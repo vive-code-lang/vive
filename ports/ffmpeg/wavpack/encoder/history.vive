@@ -62,10 +62,10 @@ fn wv_history_record edit dst passes:mutbytes count stride flags big -> used
   i = 0
   while i < term
     a = (i <<% 2) +% 16
-    history_one(dst, edit pos, edit passes, a, big)?
+    history_one(.., a, big)?
     if channels != 1
       b = a +% 32
-      history_one(dst, edit pos, edit passes, b, big)?
+      history_one(.., b, big)?
     i +%= 1
   later:
   row = 1

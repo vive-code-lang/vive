@@ -15,55 +15,55 @@ fn cue_point edit dst, track ticks segment_size cluster_start cluster_size block
   cursor = 0
   id = 0xbb # CuePoint
   width, point = 1, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit point)?
+  ebml_begin(.., edit point)?
   id = 0xb3 # CueTime
-  ebml_put_uint(edit dst, edit cursor, id, ticks)?
+  ebml_put_uint(.., ticks)?
   id = 0xb7 # CueTrackPositions
   positions = 0
-  ebml_begin(edit dst, edit cursor, id, width, edit positions)?
+  ebml_begin(.., edit positions)?
   id = 0xf7 # CueTrack
-  ebml_put_uint(edit dst, edit cursor, id, track)?
+  ebml_put_uint(.., track)?
   id = 0xf1 # CueClusterPosition
-  ebml_put_uint(edit dst, edit cursor, id, cluster)?
+  ebml_put_uint(.., cluster)?
   id = 0xf0 # CueRelativePosition
-  ebml_put_uint(edit dst, edit cursor, id, relative)?
+  ebml_put_uint(.., relative)?
   static for field in [positions, point]
-    ebml_end(edit dst, cursor, width, field)?
+    ebml_end(.., field)?
   written = cursor
 
 fn cues_prefix edit dst, size -> written
   guard 0 < size
   cursor = 0
   id = 0x1c53bb6b # Cues
-  ebml_put_header(edit dst, edit cursor, id, size)?
+  ebml_put_header(..)?
   written = cursor
 
 private fn seek_entry edit dst edit cursor, target_id segment_size target_at
   ebml_payload_offset segment_size target_at pos?
   id = 0x4dbb # Seek
   width, mark = 1, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  ebml_begin(..)?
   id = 0x53ab # SeekID contains the four raw ID bytes
   n = 4
-  ebml_put_header(edit dst, edit cursor, id, n)?
-  ebml_put_id(edit dst, edit cursor, target_id)?
+  ebml_put_header(.., n)?
+  ebml_put_id(.., target_id)?
   id = 0x53ac # SeekPosition
-  ebml_put_uint(edit dst, edit cursor, id, pos)?
-  ebml_end(edit dst, cursor, width, mark)?
+  ebml_put_uint(.., pos)?
+  ebml_end(..)?
 
 fn seekhead edit dst, segment_size info tracks tags cues -> written
   cursor = 0
   id = 0x114d9b74 # SeekHead
   width, mark = 1, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  ebml_begin(..)?
   static for (offset, source) in [(0x1549a966, info), (0x1654ae6b, tracks), (0x1254c367, tags)]
     id = offset
-    seek_entry(edit dst, edit cursor, id, segment_size, source)?
+    seek_entry(.., id, segment_size, source)?
   if cues != 0
     id = 0x1c53bb6b
-    seek_entry(edit dst, edit cursor, id, segment_size, cues)?
-  ebml_end(edit dst, cursor, width, mark)?
+    seek_entry(.., id, segment_size, cues)?
+  ebml_end(..)?
   guard cursor <= 126
   left = 128 -% cursor
-  ebml_put_void(edit dst, edit cursor, left)?
+  ebml_put_void(.., left)?
   written = cursor

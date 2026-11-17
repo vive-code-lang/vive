@@ -44,7 +44,7 @@ fn count src start edit w h -> frames keys shown first last pixels
   cap = src.len
   last_pts = first_pts = bytes = visible = intra = count = 0
   while pos != cap
-    pts, data, size, next = packet(src, pos)?
+    pts, data, size, next = packet(..)?
     vp8_header src[data,size] key ver show iw ih off part?
     select.eq first_pts count 0 pts first_pts
     last_pts = pts

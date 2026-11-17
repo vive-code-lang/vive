@@ -278,7 +278,7 @@ private fn omit_tag src at end mask -> yes
     name &= 0xdfdfdfdfdfdfdfff
     guard name != 0x454e434f4445523d else omit
   if mask != 0
-    return layout_key(src, at, end)?
+    return layout_key(..)?
     omit:
     return 1
   yes = 0
@@ -297,14 +297,14 @@ fn flac_comment_plan src channels -> first entries layout kept size
     drop(mask)
     invoke flac_stream_layout src[4,len] channels zero mask ?
     pos = 4
-    at, end = string(src, pos)?
+    at, end = string(..)?
     count = src.u32le[end]
     items = end + 4
     pos, saved = items, count
     while saved
       drop at, end
-      at, end = string(src, pos)?
-      remove = omit_tag(src, at, end, mask)?
+      at, end = string(..)?
+      remove = omit_tag(..)?
       if remove == 0
         drop(remove)
         goto keep
@@ -350,7 +350,7 @@ fn flac_comment_mode native edit dst, channels exact -> written
   entry:
   if entries != 0
     at, end = string(native, pos)?
-    remove = omit_tag(native, at, end, mask)?
+    remove = omit_tag(native, ..)?
     if remove == 0
       drop(remove)
       goto keep
@@ -375,7 +375,7 @@ fn flac_comment_mode native edit dst, channels exact -> written
   written = out
 
 fn flac_comment native edit dst, channels -> written
-  written = flac_comment_mode(native, edit dst, channels, 1)?
+  written = flac_comment_mode(.., 1)?
 
 fn flac_native_metadata header:bytes saved -> length last keep
   let kind

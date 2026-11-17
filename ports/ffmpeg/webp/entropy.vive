@@ -110,13 +110,13 @@ fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
       pending = 0
       goto emit
     code = symbol -% 256
-    count = prefix(src, edit pos, code)?
+    count = prefix(..)?
     guard count <= (pixels -% i)
     at = base +% green +% 1728
     tree_size = 144
     drop(symbol)
     symbol .. trees[at,tree_size] symbol ?
-    distance = prefix(src, edit pos, symbol)?
+    distance = prefix(.., symbol)?
     decoded_distance = distance(distance, w)?
     guard decoded_distance <= i
     reference = i -% decoded_distance

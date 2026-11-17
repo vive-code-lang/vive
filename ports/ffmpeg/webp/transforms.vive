@@ -10,13 +10,13 @@ namespace webp
 
 fn transform_header src:bytes start seen w h -> kind scale aux_w aux_h encoded_w next
   pos, width = start, 1
-  v = webp_read(src, edit pos, width)?
+  v = webp_read(..)?
   tile, x, y, encoded = 0, 0, 0, w
   if v == 0
     type = 4
     goto done
   width = 2
-  type = webp_read(src, edit pos, width)?
+  type = webp_read(..)?
   flag = 1 << type
   flag &= seen
   guard flag == 0
@@ -24,7 +24,7 @@ fn transform_header src:bytes start seen w h -> kind scale aux_w aux_h encoded_w
   if type != 3
     width = 3
     drop(v)
-    v = webp_read(src, edit pos, width)?
+    v = webp_read(..)?
     tile = v + 2
     unit = 1 << tile
     unit -= 1
@@ -35,7 +35,7 @@ fn transform_header src:bytes start seen w h -> kind scale aux_w aux_h encoded_w
     goto done
   width = 8
   drop(v)
-  v = webp_read(src, edit pos, width)?
+  v = webp_read(..)?
   x = v + 1
   y = 1
   tile = x <= 16

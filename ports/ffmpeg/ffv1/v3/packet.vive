@@ -37,10 +37,10 @@ fn open src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes cfg:bytes
   invoke ffv3_encoder_start dst rc 0 n ?
   keyflag:
   if first == 1
-    frame_key = key(src, edit dst, edit rc, write, key)?
+    frame_key = key(..)?
     goto header_fields
   frame_key = key
   header_fields:
-  header(src, edit dst, edit rc, table, edit state, cfg, edit header, write, width, height)?
-  pos = body_start(src, edit dst, edit rc, cfg, write)?
+  header(..)?
+  pos = body_start(..)?
   actual = frame_key

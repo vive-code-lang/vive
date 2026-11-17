@@ -47,7 +47,7 @@ fn repeats(edit dst, col len expand n value)
     room = len - col
     count = min(n, room)
     if expand == 0
-      byte_fill(edit dst, col, count, value)?
+      byte_fill(edit dst, col, ..)?
       return
     stop = col + count
     at = col
@@ -89,7 +89,7 @@ fn decode_row src edit dst, at held seed len pitch expand rle -> next left value
       read src[edit next] u8(value)
       goto loop
     take = min(left, limit)
-    repeats(edit dst, col, len, expand, take, value)?
+    repeats(.., take, value)?
     left -= take
     col += take
     goto loop

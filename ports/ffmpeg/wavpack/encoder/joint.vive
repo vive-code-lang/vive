@@ -34,10 +34,10 @@ fn joint_samples left right:bytes edit delta mid:mutbytes samples big
 fn prepare_joint job left right samples invalid nomem -> code
   guard samples <= 0x1fffffff else refused
   bytes = samples << 2
-  status = fit_work_plane(left, bytes, invalid, nomem)?
+  status = fit_work_plane(left, ..)?
   guard status == 0 else failure
   drop(status)
-  status = fit_work_plane(right, bytes, invalid, nomem)?
+  status = fit_work_plane(right, ..)?
   guard status == 0 else failure
   drop(status)
   transform .. else refused

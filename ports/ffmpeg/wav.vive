@@ -120,7 +120,7 @@ fn format_layout src:bytes base size -> tag channels rate align speakers
 
 fn format src:bytes base size -> tag channels rate align
   let mask
-  tag, channels, rate, align, mask = format_layout(src, base, size)?
+  tag, channels, rate, align, mask = format_layout(..)?
 
 arithmetic wrapping
 

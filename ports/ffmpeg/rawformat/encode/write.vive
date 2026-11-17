@@ -20,7 +20,7 @@ fn write_range pkt:bytes io offset count -> written
 # buffering and its latched I/O error. The pinned packet callback returns zero.
 fn packet pkt:bytes io -> written
   n = pkt.len
-  written = write_range(pkt, io, 0, n)?
+  written = write_range(.., 0, n)?
 
 fn data_streams count -> accepted
   if count == 1 return 1

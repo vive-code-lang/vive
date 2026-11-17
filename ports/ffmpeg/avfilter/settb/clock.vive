@@ -75,7 +75,7 @@ private fn emit take frame, ctx -> rc
 
 private fn changed_pts ctx pts sn sd dn dd -> out
   let show
-  out, show = settb_pts(pts, sn, sd, dn, dd)?
+  out, show = settb_pts(..)?
   if show == 0 return
   if try invoke trace(ctx, pts, out) return
   drop(out)
@@ -106,7 +106,7 @@ fn settb_activate ctx sn sd dn dd idle bug -> rc
       return
     ack ctx code .. ?
     if done
-      scaled = changed_pts(ctx, pts, sn, sd, dn, dd)?
+      scaled = changed_pts(..)?
       invoke end_output ctx code scaled ?
       return 0
     invoke wanted ctx need ?

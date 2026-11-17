@@ -129,7 +129,7 @@ fn parser_clock packet:bytes samples rate prior waiting duration tick -> shape n
   wait -= 1
   goto advance
   confirmed:
-  clock = clock(samples, rate)?
+  clock = clock(..)?
   frame = clock
   advance:
   guard frame <= (0xffffffffffffffff - tick)

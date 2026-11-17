@@ -68,7 +68,7 @@ fn jpeg src logical -> score
   if next < logical
     guard src.u8[at] == 255 else advance
     marker = src.u8[next]
-    jpeg_probe_step(marker, edit state, repeated, edit event)?
+    jpeg_probe_step(.., repeated, edit event)?
     guard !(event in [256, 0xd8]) else no
     guard !(event in [0xc0, 0xda]) else skip
     if marker == 0xe0

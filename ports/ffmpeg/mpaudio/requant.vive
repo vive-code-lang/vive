@@ -77,7 +77,7 @@ static for (order, big) in [(little, 0), (bigendian, 1)]
         else
           sample = mp3_signed_sample(bits, sign)?
       else
-        integer = mp3_large_value(shifts, mantissas, mag, e, big)?
+        integer = mp3_large_value(.., e, big)?
         if floating != 0
           sample = mp3_float_sample(integer, sign)?
         else

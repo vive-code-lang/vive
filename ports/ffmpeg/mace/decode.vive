@@ -122,7 +122,7 @@ private fn mace_clip(edit value)
 private fn emit_sample edit dst edit pos sample
   sample &= 0xff00
   sample |= sample >> 8
-  write_le16(edit dst, pos, sample)?
+  write_le16(.., pos, sample)?
   pos +%= 2
 
 private fn chomp3 edit dst edit pos level current
@@ -130,7 +130,7 @@ private fn chomp3 edit dst edit pos level current
   mace_clip(edit current)?
   sar decay current 3 64
   level = current -% decay
-  emit_sample(edit dst, edit pos, edit current)?
+  emit_sample(.., edit current)?
 
 private fn chomp6 edit dst edit pos level factor older previous current
   if ((previous ^ current) >> 63) == 0
@@ -148,9 +148,9 @@ private fn chomp6 edit dst edit pos level factor older previous current
   delta = older -% current
   sar delta delta 2 64
   first = previous +% older -% delta
-  emit_sample(edit dst, edit pos, edit first)?
+  emit_sample(.., edit first)?
   second = previous +% current +% delta
-  emit_sample(edit dst, edit pos, edit second)?
+  emit_sample(.., edit second)?
   older, previous = previous, current
 
 # MACE3 consumes the low three bits first; MACE6 consumes the high bits
@@ -159,25 +159,25 @@ private fn byte3 edit dst edit pos index level, byte
   current = 0
   code = byte & 7
   table_delta .. 0 current ?
-  chomp3(edit dst, edit pos, edit level, edit current)?
+  chomp3(..)?
   code = byte >> 3 & 3
   table_delta .. 1 current ?
-  chomp3(edit dst, edit pos, edit level, edit current)?
+  chomp3(..)?
   code = byte >> 5
   table_delta .. 0 current ?
-  chomp3(edit dst, edit pos, edit level, edit current)?
+  chomp3(..)?
 
 private fn byte6 edit dst edit pos index level factor older previous, byte
   current = 0
   code = byte >> 5
   table_delta .. 0 current ?
-  chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
+  chomp6(..)?
   code = byte >> 3 & 3
   table_delta .. 1 current ?
-  chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
+  chomp6(..)?
   code = byte & 7
   table_delta .. 0 current ?
-  chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
+  chomp6(..)?
 
 fn mace_channels channels
   guard 1 <= channels, channels <= 2
@@ -214,7 +214,7 @@ fn mace_plane src:bytes edit dst state:mutbytes channels channel mode3
     at = base
     three_byte:
     byte = src[at]
-    byte3(edit dst, edit pos, edit index, edit level, byte)?
+    byte3(..)?
     if at == base
       at = base + 1
       goto three_byte
@@ -223,7 +223,7 @@ fn mace_plane src:bytes edit dst state:mutbytes channels channel mode3
   base = channel
   while base < size
     byte = src[base]
-    byte6(edit dst, edit pos, edit index, edit level, edit factor, edit older, edit previous, byte)?
+    byte6(..)?
     base += channels
   done:
   static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]

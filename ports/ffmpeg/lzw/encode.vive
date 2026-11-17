@@ -99,7 +99,7 @@ fn encode edit state table:mutbytes src:bytes edit dst:mutbytes -> written
       goto probe
     last = entry & 4095
     goto loop
-  emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
+  emit(.., last, little, unit)?
   entry = wanted | next
   table.u32le[at] = entry
   next +%= 1
@@ -127,7 +127,7 @@ fn encode_flush edit state dst:mutbytes -> written
   total = (total +% 7 >> 3) +% pos
   guard total <= dst.len
   if last != 4096
-    emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
+    emit(.., last, little, unit)?
   emit .. 257 little unit ?
   guard gif == 0 else gif_pad
   goto bytes

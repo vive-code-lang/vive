@@ -75,20 +75,20 @@ fn fir_integer src bank:bytes edit dst:mutbytes count taps stride phases phase f
   let source index
   if unit != 2
     guard unit == 4
-  source, index = fir_window(src, bank, dst, count, taps, stride, phases, phase, fraction, denom, step, remainder, linear, big, unit, logical)?
+  source, index = fir_window(..)?
   f = fraction
   guard count != 0 else finish
   i = 0
   repeat
     start = source * unit
     row = index * stride * unit
-    a = int_dot(src, bank, start, row, taps, unit, big)?
+    a = int_dot(..)?
     if linear == 0
       value = a
       goto scale
     row += stride * unit
-    b = int_dot(src, bank, start, row, taps, unit, big)?
-    value = int_interpolate(a, b, f, denom, unit)?
+    b = int_dot(..)?
+    value = int_interpolate(.., f, denom, unit)?
     drop(b)
     scale:
     drop(a)
@@ -116,7 +116,7 @@ fn fir_integer src bank:bytes edit dst:mutbytes count taps stride phases phase f
     dst.u32be[offset] = value
     advance:
     drop(value)
-    fir_step(edit source, edit index, edit f, denom, step, remainder, phases)?
+    fir_step(edit source, edit index, edit f, ..)?
     i += 1
   until i >= count
   finish:

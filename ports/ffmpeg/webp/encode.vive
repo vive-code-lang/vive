@@ -95,10 +95,10 @@ private fn sample src:bytes i mode w packing -> pixel
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
 private fn image src:bytes edit dst:mutbytes edit pos, count mode w packing
-  first = sample(src, 0, mode, w, packing)?
+  first = sample(src, 0, ..)?
   i, variable = 1, 0
   while i < count
-    pixel = sample(src, i, mode, w, packing)?
+    pixel = sample(..)?
     changed = pixel ^ first
     variable = variable ^ changed ^ (variable & changed)
     drop(pixel)
@@ -106,19 +106,19 @@ private fn image src:bytes edit dst:mutbytes edit pos, count mode w packing
   zero = 0
   # Only the top-level image has a meta-prefix flag after color-cache control.
   select.eq fields mode 1 1 2
-  put(dst, edit pos, zero, fields)?
+  put(.., zero, fields)?
   static for index in [16, 24, 8, 0]
     shift = index
-    tree(edit dst, edit pos, first, variable, shift)?
+    tree(..)?
   fields = 0
-  tree(edit dst, edit pos, zero, fields, shift)?
+  tree(.., zero, fields, shift)?
   guard variable != 0 else done
   i = 0
   repeat
-    pixel = sample(src, i, mode, w, packing)?
+    pixel = sample(..)?
     static for index in [16, 24, 8, 0]
       shift = index
-      literal(edit dst, edit pos, pixel, variable, shift)?
+      literal(..)?
     drop(pixel)
     i +%= 1
   until i >= count
@@ -126,7 +126,7 @@ private fn image src:bytes edit dst:mutbytes edit pos, count mode w packing
 
 fn encode src palette:bytes edit dst:mutbytes w h -> written
   let bound colors alpha
-  bound, colors, alpha = plan(src, palette, w, h)?
+  bound, colors, alpha = plan(..)?
   guard bound <= dst.len
   dst.u32be[0] = 0x52494646
   write dst[8] u32be(0x57454250, 0x5650384c)
@@ -140,27 +140,27 @@ fn encode src palette:bytes edit dst:mutbytes w h -> written
   pos, packing = 200, 0
   if colors == 0
     v, bits = 0, 1
-    put(dst, edit pos, v, bits)?
+    put(.., v, bits)?
     mode = 0
     pixels = w *% h
     goto image
   # Transform-present flag and type 3 (color indexing), then table length.
   v, bits = 7, 3
-  put(dst, edit pos, v, bits)?
+  put(.., v, bits)?
   v = colors -% 1
   bits = 8
-  put(dst, edit pos, v, bits)?
+  put(.., v, bits)?
   mode = 1
-  image(palette, edit dst, edit pos, colors, mode, w, packing)?
+  image(palette, .., colors, mode, w, packing)?
   v, bits = 0, 1
-  put(dst, edit pos, v, bits)?
+  put(.., v, bits)?
   drop(packing)
   packing colors packing?
   stride = w +% (1 <<% packing) -% 1 >>% packing
   pixels = stride *% h
   mode = 2
   image:
-  image(src, edit dst, edit pos, pixels, mode, w, packing)?
+  image(.., pixels, mode, w, packing)?
   n = pos +% 7 >> 3
   size = n -% 20
   dst.u32le[16] = size

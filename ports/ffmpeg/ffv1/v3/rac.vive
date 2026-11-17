@@ -129,7 +129,7 @@ fn put_prob(edit dst rc, probability bit)
     low +%= range
     range = one
   if range < 256
-    emit(edit dst, rc, edit low, edit range)?
+    emit(..)?
   write rc[0] u32le(low, range)
 
 fn get_prob src rc probability -> bit
@@ -164,14 +164,14 @@ fn get_prob src rc probability -> bit
 
 fn put_bit edit dst rc, table bank at bit
   p = bank[at]
-  put_prob(edit dst, edit rc, p, bit)?
+  put_prob(.., p, bit)?
   i = (bit <<% 8) +% p
   next = table[i]
   bank[at] = next
 
 fn get_bit src edit rc, table bank at -> bit
   p = bank[at]
-  b = get_prob(src, rc, p)?
+  b = get_prob(.., p)?
   i = (b <<% 8) +% p
   next = table[i]
   bank[at] = next
@@ -181,13 +181,13 @@ fn finish edit dst rc, termination -> end
   guard termination <= 1
   if termination != 0
     p = 129
-    put_prob(edit dst, edit rc, p, 0)?
+    put_prob(.., p, 0)?
   low = rc.u32le[0]
   low +%= 255
   range = 255
-  emit(edit dst, rc, edit low, edit range)?
+  emit(..)?
   range = 255
-  emit(edit dst, rc, edit low, edit range)?
+  emit(..)?
   write rc[0] u32le(low, range)
   end = rc.u32le[8]
 
@@ -195,7 +195,7 @@ fn put_symbol edit dst rc, table edit bank, base value signed
   guard signed <= 1
   if value == 0
     b = 1
-    put_bit(edit dst, edit rc, table, bank, base, b)?
+    put_bit(.., base, b)?
     return
   sign = value >> 63
   if sign != 0
@@ -206,7 +206,7 @@ fn put_symbol edit dst rc, table edit bank, base value signed
   exp:
   guard abs <= 0xffffffff
   b = 0
-  put_bit(edit dst, edit rc, table, bank, base, b)?
+  put_bit(.., base, b)?
   e, top = 0, abs
   highest:
   top >>= 1
@@ -219,35 +219,35 @@ fn put_symbol edit dst rc, table edit bank, base value signed
   at = at +% base +% 1
   if i != e
     bit = 1
-    put_bit(edit dst, edit rc, table, bank, at, bit)?
+    put_bit(..)?
     i +%= 1
     goto ones
   bit = 0
-  put_bit(edit dst, edit rc, table, bank, at, bit)?
+  put_bit(..)?
   i = e
   while i
     i -%= 1
     select.le at i 9 i 9
     at = at +% base +% 22
     bit = abs >>% i & 1
-    put_bit(edit dst, edit rc, table, bank, at, bit)?
+    put_bit(..)?
   if signed
     select.le at e 10 e 10
     at = at +% base +% 11
-    put_bit(edit dst, edit rc, table, bank, at, sign)?
+    put_bit(.., sign)?
 
 arithmetic wrapping
 
 fn get_symbol src edit rc, table edit bank, base signed -> value
   guard signed <= 1
-  b = get_bit(src, edit rc, table, bank, base)?
+  b = get_bit(.., base)?
   if b == 1 return 0
   drop(b)
   e = 0
   prefix:
   select.le at e 9 e 9
   at = at + base + 1
-  b = get_bit(src, edit rc, table, bank, at)?
+  b = get_bit(..)?
   if b != 0
     drop(b)
     e += 1
@@ -259,14 +259,14 @@ fn get_symbol src edit rc, table edit bank, base signed -> value
     i -= 1
     select.le at i 9 i 9
     at = at + base + 22
-    b = get_bit(src, edit rc, table, bank, at)?
+    b = get_bit(..)?
     mag <<= 1
     mag += b
     drop(b)
   guard signed != 0 else done
   select.le at e 10 e 10
   at = at + base + 11
-  b = get_bit(src, edit rc, table, bank, at)?
+  b = get_bit(..)?
   guard b != 0 else done
   mag = 0 - mag
   done:

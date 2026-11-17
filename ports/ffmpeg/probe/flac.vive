@@ -14,5 +14,5 @@ fn info extra:bytes edit channels -> maxBlock mask
 
 fn samples packet:bytes channels rate depth maxBlock -> samples
   let block mode strategy number first
-  block, mode, strategy, number, first = flac_parse_frame_header(packet, 0, channels, rate, depth, maxBlock)?
+  block, mode, strategy, number, first = flac_parse_frame_header(packet, 0, .., depth, maxBlock)?
   samples = block

@@ -87,12 +87,12 @@ private fn header src prefix -> segmentEnd tracksStart tracksEnd scale mediaStar
 signature open_signature src -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
 fn open: open_signature
   prefix = 0
-  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(src, prefix)?
+  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(..)?
 
 # The reader retains complete metadata up to (but excluding) the first Cluster.
 fn open_prefix: open_signature
   prefix = 1
-  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(src, prefix)?
+  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(..)?
 
 # Physical TrackType is 1 for video and 2 for audio. Report both original
 # CodecPrivate and the initialization span passed to the decoder.
@@ -133,7 +133,7 @@ fn track src edit cursor, limit -> next number kind first second privateAt priva
   length = y - x
   private, id = x, 0x86
   invoke ebml_find src a b id x y ?
-  codec(src, x, y, type, edit codec)?
+  codec(src, x, y, ..)?
   guard !(codec in [6, 7]) else codec_fields
   guard delay == 0
   codec_fields:
@@ -180,7 +180,7 @@ fn track src edit cursor, limit -> next number kind first second privateAt priva
   guard height <= 2
   goto finish
   flac:
-  flac_private(src, private, length, width, height, edit bits)?
+  flac_private(src, private, length, width, height, ..)?
   init = private + 8
   initSize = 34
   finish:
@@ -214,7 +214,7 @@ fn mkv_select src start end -> video audio
   if num != 0
     guard count < 64
     count += 1
-    mkv_known(src, start, old, num, edit known)?
+    mkv_known(.., old, num, edit known)?
     guard known == 0
     if kind == 1
       guard v == 0 else advance

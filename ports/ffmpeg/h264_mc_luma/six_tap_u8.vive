@@ -65,7 +65,7 @@ private fn vertical_u8 src at stride -> raw a b
   outer = read_u8x4(src, i)?
   i += stride
   inner = read_u8x4(src, i)?
-  ca = read_u8x4(src, at)?
+  ca = read_u8x4(..)?
   i = at + stride
   static for field in [cb, near]
     field = read_u8x4(src, i)?
@@ -225,9 +225,9 @@ fn qpel_u8_centers src dst, sums:bytes at stride side x y shift
   repeat
     j, pos = 0, first
     repeat
-      da, la, ha = diagonal_pair(sums, mid, row, shift, rounding, limit, wrap)?
+      da, la, ha = diagonal_pair(..)?
       second = mid + 8
-      db, lb, hb = diagonal_pair(sums, second, row, shift, rounding, limit, wrap)?
+      db, lb, hb = diagonal_pair(sums, second, ..)?
       join_pairs da db joined?
       if x == 2
         if y == 2

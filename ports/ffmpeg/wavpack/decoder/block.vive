@@ -54,7 +54,7 @@ fn mode flags later previous s16 s32 flt -> format bytes depth multi stereo ster
 fn rate flags custom factor -> hz code
   rate = flags >> 23 & 15
   if rate != 15
-    wv_standard_rate(edit rate)?
+    wv_standard_rate(..)?
     goto multiply
   guard 0 < custom else missing
   rate = custom

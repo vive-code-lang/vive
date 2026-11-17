@@ -214,9 +214,9 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
   dst = col * unit + origin
   choose_line:
   if side == 4
-    line4(edit block, edit pixels, pos, instep, edit dst, outstep, unit, mask, pass)?
+    line4(.., mask, pass)?
     goto advance
-  line8(edit block, edit pixels, pos, instep, edit dst, outstep, unit, mask, pass)?
+  line8(.., mask, pass)?
   advance:
   col += 1
   guard col >= side else line
@@ -237,7 +237,7 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
 
 fn h264_idct_block edit pixels block, stride depth side mode -> out
   paired = 0
-  out = reconstruct_block(edit pixels, edit block, stride, depth, side, mode, paired)?
+  out = reconstruct_block(..)?
 
 # FFmpeg's scan8 indices within one luma or chroma nonzero-count cache.
 private table local_scan8 u8
@@ -300,7 +300,7 @@ fn h264_idct_group edit pixels block, offsets nnz:bytes stride depth edit kind -
   guard kind == 4, i >= 4 else positioned
   index = i + 4
   positioned:
-  at = group_position(offsets, index, low, limit)?
+  at = group_position(..)?
   guard pass != 0 else advance
   select:
   scan = index
@@ -394,16 +394,16 @@ fn h264_idct_luma_dc edit dst, src:bytes depth qmul -> out
   row = step * 4
   at = 0
   static for (source, target, value, field) in [(a0, a1, a2, a3), (b0, b1, b2, b3), (c0, c1, c2, c3)]
-    source, target, value, field = dc_row4(src, at, unit, step)?
+    source, target, value, field = dc_row4(src, ..)?
     at += row
-  d0, d1, d2, d3 = dc_row4(src, at, unit, step)?
+  d0, d1, d2, d3 = dc_row4(src, ..)?
   near = step * 16
   far = step * 64
   base = 0
   static for (source, target, value, field, offset) in [(a0, b0, c0, d0, 32), (a1, b1, c1, d1, 128), (a2, b2, c2, d2, 160)]
-    dc_column(edit dst, base, near, far, unit, qmul, source, target, value, field)?
+    dc_column(.., near, far, unit, qmul, source, target, value, field)?
     base = step * offset
-  dc_column(edit dst, base, near, far, unit, qmul, a3, b3, c3, d3)?
+  dc_column(.., near, far, unit, qmul, a3, b3, c3, d3)?
   return 16
 
 private fn dc_pair block:bytes at step unit -> sum diff
@@ -426,8 +426,8 @@ fn h264_idct_chroma_dc edit block, depth rows qmul -> out
   n = rows * pitch - step + (unit * 2)
   guard block.len >= n
   zero = 0
-  u0, v0 = dc_pair(block, zero, step, unit)?
-  u1, v1 = dc_pair(block, pitch, step, unit)?
+  u0, v0 = dc_pair(block, zero, ..)?
+  u1, v1 = dc_pair(block, pitch, ..)?
   if rows == 2
     bias, shift = 0, 7
     val = u0 + u1
@@ -440,9 +440,9 @@ fn h264_idct_chroma_dc edit block, depth rows qmul -> out
     val = v0 - v1
     quantized_dc block .. ?
     return 4
-  u2, v2 = dc_pair(block, half, step, unit)?
+  u2, v2 = dc_pair(block, half, ..)?
   at = half + pitch
-  u3, v3 = dc_pair(block, at, step, unit)?
-  dc_column(edit block, zero, pitch, half, unit, qmul, u0, u1, u2, u3)?
-  dc_column(edit block, step, pitch, half, unit, qmul, v0, v1, v2, v3)?
+  u3, v3 = dc_pair(..)?
+  dc_column(edit block, zero, pitch, .., u0, u1, u2, u3)?
+  dc_column(edit block, step, pitch, .., v0, v1, v2, v3)?
   return 8

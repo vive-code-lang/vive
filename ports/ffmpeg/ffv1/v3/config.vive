@@ -110,13 +110,13 @@ fn config src edit dst rc, defs edit trans state cfg qs initial:mutbytes write w
     if off == 8
       coder = cfg.u32le[off]
       guard coder <= 2
-      transitions_io(src, edit dst, edit rc, defs, edit state, edit trans, write, coder)?
+      transitions_io(..)?
     off += 4
   config_shape cfg width height?
   count = cfg.u32le[44]
   model = 0
   while model != count
-    contexts = quant_io(src, edit dst, edit rc, defs, edit state, qs, write, model)?
+    contexts = quant_io(src, edit dst, edit rc, defs, ..)?
     cfg.u32le[(model << 2) + 48] = contexts
     drop(contexts)
     model += 1
@@ -125,7 +125,7 @@ fn config src edit dst rc, defs edit trans state cfg qs initial:mutbytes write w
     pos = (model << 2) + 48
     size = cfg.u32le[pos]
     size <<= 5
-    initial_io(src, edit dst, edit rc, defs, edit state, edit initial, write, init_at, size)?
+    initial_io(.., init_at, size)?
     init_at += size
     model += 1
   kind, off = 0, 80

@@ -22,7 +22,7 @@ namespace ircam
 
 fn order magic -> little
   let forward version
-  forward, version = marker(magic)?
+  forward, version = marker(..)?
   parity = version & 1
   if forward == 1
     guard version <= 3
@@ -40,7 +40,7 @@ fn probe(data:bytes)
   padded_marker:
   magic = data.u24le[0]
   identify:
-  forward, version = marker(magic)?
+  forward, version = marker(..)?
   guard forward != 1 else found
   guard version <= 3
   guard 0 < data.u32le[4]

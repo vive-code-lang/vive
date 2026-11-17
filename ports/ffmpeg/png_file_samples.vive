@@ -119,9 +119,9 @@ fn pixel row pal trans:bytes bit layout key -> pixel
   color = layout & 255
   if color != 2
     guard color == 6 else sample
-  return rgb16(row, edit at, color, key)?
+  return rgb16(..)?
   sample:
-  raw = sample(row, bit, depth)?
+  raw = sample(..)?
   if color == 3
     at = raw *% 3
     if try bytes.read(rgb, pal, at, u24be)

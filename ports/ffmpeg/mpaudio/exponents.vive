@@ -69,7 +69,7 @@ fn exponents sf:bytes edit dst:mutbytes rate block mixed edit gain scale, pre g0
     width = stop - last
     width <<= 1
     last = stop
-    exp_repeat(dst, edit pos, edit width, edit exponent, big)?
+    exp_repeat(.., edit width, edit exponent, big)?
     band += 1
     idx += 1
   short_row:
@@ -87,7 +87,7 @@ fn exponents sf:bytes edit dst:mutbytes rate block mixed edit gain scale, pre g0
       val <<= scale
       exponent = gain - subgain - val
       run = width
-      exp_repeat(dst, edit pos, edit run, edit exponent, big)?
+      exp_repeat(.., edit run, edit exponent, big)?
       idx += 1
       window += 1
     until window >= 3

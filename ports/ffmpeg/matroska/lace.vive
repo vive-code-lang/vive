@@ -22,7 +22,7 @@ private fn piece src mode index limit edit pos size
     guard byte == 255 -> xiph_byte, done
   guard mode == 3
   v, w, ones, max = 0, 0, 0, 8
-  ebml_vint(src, pos, limit, max, edit v, edit w, edit ones)?
+  ebml_vint(.., limit, max, edit v, edit w, edit ones)?
   pos += w
   if index == 0
     size = v
@@ -68,7 +68,7 @@ private fn layout src start end mode align edit count data
   position, total, size, index = data, 0, 0, 0
   last = count - 1
   while index != last
-    piece(src, mode, index, end, edit position, edit size)?
+    piece(.., end, edit position, edit size)?
     residue = size & mask
     guard residue == 0
     room = end - position
@@ -93,7 +93,7 @@ fn laced_frames src start end mode channels allow time duration defaultNs scale 
   if mode != 0
     guard allow == 1
   data = count = 0
-  layout(src, start, end, mode, align, edit count, edit data)?
+  layout(..)?
   needed = count * 32
   guard needed <= table.len
   guard !(duration in [0xffffffffffffffff, 0]) else fallback
@@ -121,7 +121,7 @@ fn laced_frames src start end mode channels allow time duration defaultNs scale 
       size = end - data
       size = size / count
       goto emit
-    piece(src, mode, index, data, edit read, edit size)?
+    piece(.., data, edit read, edit size)?
     emit:
     # Floor the cumulative duration in source ticks, even when its product is wide.
     step = index + 1
@@ -146,7 +146,7 @@ fn laced_frames src start end mode channels allow time duration defaultNs scale 
   out = count
 
 fn laces src start end mode channels allow time duration defaultNs scale edit table:mutbytes -> out
-  out = laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, 0, table)?
+  out = laced_frames(.., 0, table)?
 
 arithmetic checked
 

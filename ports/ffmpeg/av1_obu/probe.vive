@@ -38,17 +38,17 @@ fn av1_obu_probe(input)
   n = input.len
   repeat
     guard pos < n
-    probe_sized_obu(input, pos, edit next, edit size, edit kind)?
+    probe_sized_obu(input, pos, edit next, ..)?
     pos = next
     guard 0 < size
-    probe_kind(kind, edit sequence, edit found)?
+    probe_kind(..)?
   until found == 1
 
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.
 private fn annex_length input at edit value next
   let length after
-  length, after = av1_obu_payload_size(input, at)?
+  length, after = av1_obu_payload_size(..)?
   guard length <= 0xffffffff
   guard input[after - 1] < 0x80
   value, next = length, after
@@ -61,10 +61,10 @@ private fn annex_unit input edit kind size
 fn av1_annexb_probe(input)
   found = next = pos = unit = frame = temporal = 0
   invoke annex_length input 0 temporal pos ?
-  annex_length(input, pos, edit frame, edit next)?
+  annex_length(input, pos, edit frame, ..)?
   guard next - pos + frame <= temporal
   pos = next
-  annex_length(input, pos, edit unit, edit next)?
+  annex_length(input, pos, edit unit, ..)?
   count = next - pos + unit
   guard count < frame
   frame -= count
@@ -74,10 +74,10 @@ fn av1_annexb_probe(input)
   pos = next + unit
   sequence = 0
   loop:
-  annex_length(input, pos, edit unit, edit next)?
+  annex_length(input, pos, edit unit, ..)?
   guard next - pos + unit <= frame
   annex_unit input[next,unit] .. ?
-  probe_kind(kind, edit sequence, edit found)?
+  probe_kind(..)?
   if found != 1
     pos = next + unit
     # The upstream scanner subtracts the unit length plus its -1 continuation result.

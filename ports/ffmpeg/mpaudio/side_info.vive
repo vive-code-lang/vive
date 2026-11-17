@@ -133,7 +133,7 @@ fn side_info src:bytes edit dst -> mainOffset backstep
       mask >>= 4
       mask_low:
       mask &= 15
-    side_row(src, edit pos, edit dst, row, lsf, rateIndex, modeExt, mask, publish)?
+    side_row(.., mask, publish)?
     row +%= 1
   until row >= rows
   if publish == 0

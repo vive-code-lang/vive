@@ -19,7 +19,7 @@ fn vint src pos end maximum edit value width ones
   guard pos < end
   byte = src[pos]
   n = marker = 0
-  width(byte, maximum, edit marker, edit n)?
+  width(.., edit n)?
   guard n <= (end -% pos)
   all = marker -% 1
   acc = byte & all
@@ -41,7 +41,7 @@ fn vint src pos end maximum edit value width ones
 # Element IDs retain their width marker, including the assigned ID 0x80.
 fn head src pos limit edit id body size unknown
   v, w, flag, max = 0, 0, 0, 4
-  vint(src, pos, limit, max, edit v, edit w, edit flag)?
+  vint(.., limit, max, edit v, edit w, edit flag)?
   guard flag == 0
   mark = 1 <<% (w *% 7)
   guard ((mark >> 7) -% 1) <= v
@@ -57,7 +57,7 @@ arithmetic wrapping
 fn element src pos limit edit id body end unknown
   guard limit <= src.len
   amount = 0
-  head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
+  head(.., edit amount, edit unknown)?
   if unknown == 0
     guard amount <= (limit - body)
     end = body + amount
@@ -74,17 +74,17 @@ fn mkv_head_need src -> need tag size unknown
   guard n != 0 else more
   byte = src[0]
   max, marker, idBytes = 4, 0, 0
-  ebml_width(byte, max, edit marker, edit idBytes)?
+  ebml_width(byte, max, .., edit idBytes)?
   required = idBytes + 1
   guard n >= required else more
   byte = src[idBytes]
   max, sizeBytes = 8, 0
-  ebml_width(byte, max, edit marker, edit sizeBytes)?
+  ebml_width(byte, max, .., edit sizeBytes)?
   required = idBytes + sizeBytes
   guard n >= required else more
   guard n == required
   open = length = body = id = zero = 0
-  ebml_head(src, zero, n, edit id, edit body, edit length, edit open)?
+  ebml_head(src, zero, n, .., edit length, edit open)?
   tag, size, unknown, need = id, length, open, required
   return
   more:
@@ -115,15 +115,15 @@ fn uint src start end edit value
 
 fn field src start end id fallback edit value
   b = a = 0
-  find(src, start, end, id, edit a, edit b)?
+  find(.., end, id, edit a, edit b)?
   if a == 0
     value = fallback
     return
-  uint(src, a, b, edit value)?
+  uint(src, a, b, ..)?
 
 # EBML signed integers are big-endian two's-complement at their stored width.
 fn sint src start end edit value
-  uint(src, start, end, edit value)?
+  uint(..)?
   n = end - start
   if n != 0
     n = n * 8 - 1
@@ -135,7 +135,7 @@ fn sint src start end edit value
 namespace
 
 fn mkv_rate src start end edit rate
-  ebml_uint(src, start, end, edit rate)?
+  ebml_uint(.., edit rate)?
   raw = rate
   width = end - start
   if width == 4

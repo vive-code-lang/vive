@@ -190,7 +190,7 @@ fn stream_packet src edit state:mutbytes channels rate bps maxBlock -> used need
   field = 0 -% pos & 7
   invoke bits_read src pos field value ?
   guard value == 0
-  consumed = frame_footer(src, start, endPos)?
+  consumed = frame_footer(.., endPos)?
   return consumed, 0
   need_prefix:
   target = pos +% 1

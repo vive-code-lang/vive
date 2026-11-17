@@ -170,12 +170,12 @@ signature wav_signature edit src -> tag ch rate align mask offset size big
 static for (kind, value) in [(demux, 1), (ffmpeg, 0)]
   fn wav_{kind}_info: wav_signature
     strict, audio, pipe = value, value, 0
-    tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
+    tag, ch, rate, align, mask, offset, size, big = wav_scan_info(.., audio)?
 
 static for (operation, value, flag) in [(wav_ffmpeg_pipe_info, 0, 1), (wav_ffmpeg_audio_info, 1, 0)]
   fn operation: wav_signature
     strict, audio, pipe = 0, value, flag
-    tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
+    tag, ch, rate, align, mask, offset, size, big = wav_scan_info(.., audio)?
 
 namespace wav
 
@@ -184,7 +184,7 @@ private fn scan_info edit src, strict pipe audio_result -> tag ch rate align mas
   let code channels hz frame speakers
   cap = src.len
   guard 12 <= cap
-  kind, left = container_start(src, strict)?
+  kind, left = container_start(..)?
   pos = 12
   facts = dsdata = rows = table = wide = 0
   if kind != 1
@@ -360,14 +360,14 @@ private fn table_find table:mutbytes id -> at n
 fn stream_step src edit table:mutbytes kind strict left seen data64 -> action length pad next flags
   let id raw found_slot
   if kind == 0
-    action, length, pad, next, flags = stream_chunk(src, left, seen)?
+    action, length, pad, next, flags = stream_chunk(..)?
     return
   if src.len == 0
     guard seen == 3
     if left != 0
       guard left == 0xffffffffffffffff
     return 3, 0, 0, 0, seen
-  id, raw = chunk_head(src, kind)?
+  id, raw = chunk_head(..)?
   slot = matched = 0
   if id == 0x20746d66
     op = 1
@@ -392,7 +392,7 @@ fn stream_step src edit table:mutbytes kind strict left seen data64 -> action le
     op, rest, p = 5, 0, 0
     goto publish
   guard raw == 0xffffffff, strict != 0 else literal
-  found_slot, n = table_find(table, id)?
+  found_slot, n = table_find(..)?
   slot, matched = found_slot, 1
   goto sized
   declared:
@@ -400,7 +400,7 @@ fn stream_step src edit table:mutbytes kind strict left seen data64 -> action le
   literal:
   n = raw
   sized:
-  p = chunk_pad(kind, strict, id, n)?
+  p = chunk_pad(.., n)?
   if left == 0xffffffffffffffff
     rest = left
     goto classify
@@ -446,5 +446,5 @@ fn wire_audio kind strict samples tag channels align wire -> n unit
   if wire == 0xffffffffffffffff
     eof_linear(tag)?
   quantum = if tag == 17 then channels * 4 else align
-  amount = payload_extent(kind, strict, samples, wire, quantum)?
+  amount = payload_extent(.., samples, wire, quantum)?
   return amount, quantum

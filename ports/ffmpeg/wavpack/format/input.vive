@@ -38,7 +38,7 @@ fn wv_file_packet_prefix header:bytes edit dst:mutbytes payload
   guard 32 <= size
   size -= 32
   guard payload <= size
-  count = byte_copy(header, edit dst)?
+  count = byte_copy(header, ..)?
   guard count == 32
 
 places item:WvFilePacket
@@ -136,7 +136,7 @@ namespace wv
 fn file_open h eof invalid unsupported external unknown -> status
   let item, pos size samples flags pts total version end tag present mark seekable count channels mask scan
   headers:
-  rc = next_header(h, eof, invalid, unsupported)?
+  rc = next_header(..)?
   guard rc == 0 else failed
   fields .. ?
   if samples == 0
@@ -210,7 +210,7 @@ fn file_read h eof invalid unsupported external -> status
     start = pos
     goto tail
     first:
-    rc = next_header(h, eof, invalid, unsupported)?
+    rc = next_header(..)?
     guard rc == 0 else failed
     drop(rc)
   fields .. ?

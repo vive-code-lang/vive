@@ -20,7 +20,7 @@ fn ffv3_header src edit dst rc, table:bytes edit state:mutbytes cfg edit header:
     guard off == 24 else field
     guard alpha != 0 else advance
     field:
-    ffv3_field(src, edit dst, edit rc, table, edit state, header, write, zero, off)?
+    ffv3_field(.., header, write, zero, off)?
     advance:
     off += 4
   read cfg[36] u32le(nx, ny)

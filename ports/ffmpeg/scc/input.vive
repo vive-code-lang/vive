@@ -15,7 +15,7 @@ places line:bytes
 
 private fn integer line at prior edit next signed effect
   raw, end = 0, at
-  ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
+  ff_avscan_decimal(line, at, prior, edit end, edit raw, ..)?
   next = end
   sext signed raw 32
 
@@ -31,13 +31,13 @@ fn time line previous -> valid stamp delta effect
   bytes.load c line i else ignored
   guard c == 58 else ignored
   at = i + 1
-  integer(line, at, status, edit j, edit m, edit one)?
+  integer(.., status, edit j, edit m, edit one)?
   status = one
   guard at < j else ignored
   bytes.load c line j else ignored
   guard c == 58 else ignored
   at = j + 1
-  integer(line, at, status, edit i, edit s, edit two)?
+  integer(.., status, edit i, edit s, edit two)?
   status = two
   guard at < i else ignored
   at = i
@@ -49,7 +49,7 @@ fn time line previous -> valid stamp delta effect
   goto separator
   frame:
   guard i < at else ignored
-  integer(line, at, status, edit j, edit f, edit one)?
+  integer(.., status, edit j, edit f, edit one)?
   status = one
   guard at < j else ignored
   time = h * 3600

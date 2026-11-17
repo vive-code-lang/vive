@@ -17,14 +17,14 @@ fn amr_unpack src map:bytes edit frame:mutbytes width big
   invoke byte_fill frame 0 size 0 ?
   at = 0
   field:
-  count = map_entry(map, at, width, big)?
+  count = map_entry(..)?
   if count != 0
     at +%= width
-    field = map_entry(map, at, width, big)?
+    field = map_entry(..)?
     at +%= width
     value = 0
     repeat
-      position = map_entry(map, at, width, big)?
+      position = map_entry(..)?
       at +%= width
       shift = position & 7
       selected = src[position >> 3]

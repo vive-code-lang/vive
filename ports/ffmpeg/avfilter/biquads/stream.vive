@@ -53,7 +53,7 @@ private fn section_row src:bytes edit dst cache:mutbytes a b:bytes wet disabled 
     w2 = section_read(cache, tmp, big, s)?
     at = width + tmp
     drop(w3)
-    w3 = section_read(cache, at, big, s)?
+    w3 = section_read(cache, .., s)?
   if mode < 4
     select.eq mask s 0 0x8000000000000000 0x80000000
     a1 ^= mask
@@ -64,32 +64,32 @@ private fn section_row src:bytes edit dst cache:mutbytes a b:bytes wet disabled 
   at = 0
   while at < n
     if separate == 0
-      x = section_read(dst, at, big, s)?
+      x = section_read(dst, .., s)?
       goto dispatch
-    x = section_read(src, at, big, s)?
+    x = section_read(.., s)?
     dispatch:
     if mode == 1
-      sum = biquad_dii(s, x, a1, a2, b0, b1, b2, edit w0, edit w1)?
+      sum = biquad_dii(.., edit w0, edit w1)?
       goto raw
     if mode == 2
-      sum, dry_input = biquad_tdi(s, x, a1, a2, b0, b1, b2, edit w0, edit w1, edit w2, edit w3)?
+      sum, dry_input = biquad_tdi(.., edit w0, edit w1, edit w2, edit w3)?
       goto output
     if mode == 3
-      sum = biquad_tdii(s, x, a1, a2, b0, b1, b2, edit w0, edit w1)?
+      sum = biquad_tdii(.., edit w0, edit w1)?
       goto raw
     if mode == 4
-      sum = biquad_lattice(s, x, a1, a2, b0, b1, b2, edit w0, edit w1)?
+      sum = biquad_lattice(.., a1, a2, b0, b1, b2, edit w0, edit w1)?
       goto raw
     if mode == 5
-      sum = biquad_svf(s, x, a1, a2, b0, b1, b2, edit w0, edit w1)?
+      sum = biquad_svf(.., edit w0, edit w1)?
       goto raw
-    sum = biquad_zdf(s, x, a0, a1, a2, b0, b1, b2, factor, edit w0, edit w1)?
+    sum = biquad_zdf(.., b0, b1, b2, factor, edit w0, edit w1)?
     raw:
     dry_input = x
     output:
     invoke biquad_product_sum s sum wet dry_input dry output ?
     select.eq output disabled 0 output dry_input
-    section_write(edit dst, at, big, s, output)?
+    section_write(.., s, output)?
     drop sum, dry_input, output, x
     at += width
   invoke section_write cache 0 big s w0 ?

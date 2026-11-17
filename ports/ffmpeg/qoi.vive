@@ -329,4 +329,4 @@ fn encode edit src edit dst, width height -> out
   guard n == (px * components)
   stride = width * components
   space = reverse = 0
-  out = encode_frame(edit src, edit dst, width, height, stride, components, reverse, space)?
+  out = encode_frame(..)?

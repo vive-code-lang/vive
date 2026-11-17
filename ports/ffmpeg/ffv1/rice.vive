@@ -71,10 +71,10 @@ arithmetic wrapping
 # zero prefix. Only publish it and the new context if it fits the sink.
 fn ffv1_rice_put value bits state available -> wire length next
   let k drift bias count
-  k, drift, bias, count = rice_context(state, bits)?
+  k, drift, bias, count = rice_context(..)?
   mapped = value - bias
   rice_fold mapped bits v?
-  signed = rice_flip(v, drift, count)?
+  signed = rice_flip(v, ..)?
   sar sign signed 63 64
   mapped = signed << 1 ^ sign
   quotient = mapped >> k
@@ -87,7 +87,7 @@ fn ffv1_rice_put value bits state available -> wire length next
   n = bits + 12
   fits:
   guard n <= 31, n <= available
-  updated = rice_update(state, v, drift, bias, count)?
+  updated = rice_update(state, v, ..)?
   return code, n, updated
 
 arithmetic checked
@@ -111,7 +111,7 @@ private fn rice_suffix src:bytes start stop width -> value
 
 fn ffv1_rice_get src:bytes start stop bits state -> value consumed next
   let drift bias count
-  k, drift, bias, count = rice_context(state, bits)?
+  k, drift, bias, count = rice_context(..)?
   guard start <= stop
   physical = src.len
   need = stop >> 3
@@ -142,10 +142,10 @@ fn ffv1_rice_get src:bytes start stop bits state -> value consumed next
   pos +%= n
   sign = 0 -% (mapped & 1)
   mapped = mapped >> 1 ^ sign
-  v = rice_flip(mapped, drift, count)?
+  v = rice_flip(mapped, ..)?
   mapped = v +% bias
   rice_fold mapped bits result?
-  updated = rice_update(state, v, drift, bias, count)?
+  updated = rice_update(state, v, ..)?
   value = result
   consumed = pos -% start
   next = updated

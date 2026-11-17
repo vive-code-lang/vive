@@ -65,7 +65,7 @@ fn hevc_annexb_config src job -> width total status
 arithmetic checked
 
 private fn hevc_span src pos width edit body size kind
-  nal_length_span(src, pos, width, edit body, edit size)?
+  nal_length_span(..)?
   guard 2 <= size
   kind = src[body]
   kind = kind >> 1 & 63
@@ -85,7 +85,7 @@ private fn hevc_irap_ps src width -> seen
   kind = size = body = prior = pos = 0
   unit:
   if pos < n
-    hevc_span(src, pos, width, edit body, edit size, edit kind)?
+    hevc_span(..)?
     irap kind -> found, check_ps
     check_ps:
     ps kind else next
@@ -103,11 +103,11 @@ namespace hevc
 
 fn annexb_packet src width extra_size job -> status
   let rc
-  seen = irap_ps(src, width)?
+  seen = irap_ps(..)?
   n = src.len
   injected = kind = size = body = pos = 0
   while pos < n
-    span(src, pos, width, edit body, edit size, edit kind)?
+    span(..)?
     extra = 0
     guard injected == 0 else grow
     irap kind -> insert, check_ps

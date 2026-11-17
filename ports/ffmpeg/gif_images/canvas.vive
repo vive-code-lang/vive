@@ -105,7 +105,7 @@ private fn expand_row indices palette:bytes alpha, dst:mutbytes
   done:
 
 fn paint_row edit canvas:mutbytes first pitch left top width height ordinal interlace, indices palette:bytes alpha
-  y = display_y(ordinal, height, interlace)?
+  y = display_y(..)?
   absolute = top + y
   n = canvas.len
   dx = left << 2

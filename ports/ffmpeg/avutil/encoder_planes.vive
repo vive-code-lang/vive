@@ -17,7 +17,7 @@ fn encoder_readable_plane address base capacity borrowed pitch edit width rows, 
   if borrowed == 0
     guard base <= address
     offset = address - base
-    owner_ok = byte_rows_within(offset, capacity, width, rows, pitch)?
+    owner_ok = byte_rows_within(.., rows, pitch)?
     guard owner_ok == 1
   low, stride = address, pitch
   steps = rows - 1

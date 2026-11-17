@@ -58,17 +58,17 @@ private fn prediction mode left top corner right -> pred
     return
   if mode > 10
     guard mode <= 13
-    a = gradient(mode, left, top, corner)?
+    a = gradient(..)?
     return a
   if mode == 10
     a = left
-    average(edit a, corner)?
+    average(.., corner)?
     b = top
     average(edit b, right)?
     goto mean
   if mode == 5
     a = left
-    average(edit a, right)?
+    average(.., right)?
     b = top
     goto mean
   select.lt a mode 8 left top
@@ -76,7 +76,7 @@ private fn prediction mode left top corner right -> pred
   select.eq b mode 6 corner top
   select.eq b mode 9 right b
   mean:
-  average(edit a, b)?
+  average(..)?
   pred = a
 
 arithmetic wrapping
@@ -105,7 +105,7 @@ fn restore_predict img:mutbytes map:bytes w h tile -> written
       corner = img.u32be[prior - 4]
       # At the right edge this is the first reconstructed pixel of the current row.
       right = img.u32be[prior + 4]
-      pred = prediction(mode, left, top, corner, right)?
+      pred = prediction(..)?
       active = pred
       drop(pred)
       add_residual:

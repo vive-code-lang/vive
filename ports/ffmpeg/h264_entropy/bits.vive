@@ -22,11 +22,11 @@ fn prefix src edit pos, limit cap -> zeros
   guard pos < limit
   room = limit -% pos -% 1
   maximum = min(room, cap)
-  zeros = bits_unary_bounded(src, edit pos, maximum)?
+  zeros = bits_unary_bounded(..)?
 
 fn code_num src edit pos, limit -> value
-  zeros = prefix(src, edit pos, limit, 63)?
-  suffix = field(src, edit pos, limit, zeros)?
+  zeros = prefix(.., 63)?
+  suffix = field(.., zeros)?
   base = (1 <<% zeros) -% 1
   value = base +% suffix
 
@@ -35,14 +35,14 @@ signature h264_signature src start limit, out:mutbytes -> next
 fn ue: h264_signature
   bit_window src start limit?
   pos = start
-  value = code_num(src, edit pos, limit)?
+  value = code_num(..)?
   out.u64le[0] = value
   next = pos
 
 fn se: h264_signature
   bit_window src start limit?
   pos = start
-  code = code_num(src, edit pos, limit)?
+  code = code_num(..)?
   odd = code & 1
   val = code >> 1
   plus = val +% 1

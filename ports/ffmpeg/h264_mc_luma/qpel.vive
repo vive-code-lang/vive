@@ -25,7 +25,7 @@ arithmetic wrapping
 # [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
 private fn six data at step unit -> out
   j = at + step
-  a = sample(data, at, unit)?
+  a = sample(..)?
   b = sample(data, j, unit)?
   total = (a + b) * 20
   drop a, b
@@ -53,13 +53,13 @@ private fn clipped edit v, shift maximum -> out
 
 private fn half data at step unit maximum -> v
   shift = 5
-  raw = six(data, at, step, unit)?
-  v = clipped(edit raw, shift, maximum)?
+  raw = six(..)?
+  v = clipped(edit raw, ..)?
 
 arithmetic checked
 
 private fn axis data at step unit maximum phase -> out
-  a = half(data, at, step, unit, maximum)?
+  a = half(..)?
   if phase == 2 return a
   near = at +% step
   select.eq near phase 3 near at
@@ -72,27 +72,27 @@ private fn diagonal_precision() -> shift = 10
 private fn interpolate src sums:bytes at mid stride row unit maximum x y -> out
   column = unit
   if x == 0
-    if y == 0 return sample(src, at, unit)?
-    return axis(src, at, stride, unit, maximum, y)?
-  if y == 0 return axis(src, at, column, unit, maximum, x)?
+    if y == 0 return sample(src, ..)?
+    return axis(src, at, stride, .., y)?
+  if y == 0 return axis(src, at, column, .., x)?
   sy = at +% stride
   select.eq sy y 3 sy at
   sx = at +% unit
   select.eq sx x 3 sx at
   guard x != 2, y != 2 else center
-  a = half(src, sy, column, unit, maximum)?
-  b = half(src, sx, stride, unit, maximum)?
+  a = half(src, sy, column, ..)?
+  b = half(src, sx, stride, ..)?
   goto mean
   center:
   temp_unit = 4
   shift = diagonal_precision()?
   total = six(sums, mid, row, temp_unit)?
-  a = clipped(edit total, shift, maximum)?
+  a = clipped(edit total, ..)?
   if x == 2
     if y == 2 return a
-    b = half(src, sy, column, unit, maximum)?
+    b = half(src, sy, column, ..)?
     goto mean
-  b = half(src, sx, stride, unit, maximum)?
+  b = half(src, sx, stride, ..)?
   mean:
   a = a +% b +% 1
   out = a >> 1
@@ -194,7 +194,7 @@ private fn transfer src edit dst:mutbytes so doff ss ds side unit avg
 arithmetic wrapping
 
 fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y -> out
-  unit = format(side, depth)?
+  unit = format(..)?
   guard 3 >= x, 3 >= y
   static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
     select.eq source x 0 0 offset
@@ -202,14 +202,14 @@ fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y -> 
   left *= unit
   cols = (cols + side) * unit
   rows += side
-  at = origin(src, stride, rows, cols, edit top, left)?
+  at = origin(src, stride, rows, cols, ..)?
   need = side * side * unit
   guard prediction.len >= need
   dst = x + y
   if dst == 0
     op = zero = 0
     dense = side * unit
-    transfer(src, edit prediction, at, zero, stride, dense, side, unit, op)?
+    transfer(src, edit prediction, at, zero, stride, dense, .., op)?
     goto done
   if depth == 8
     if y == 0
@@ -240,7 +240,7 @@ fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y -> 
   repeat
     pos, j = at, 0
     repeat
-      v = interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y)?
+      v = interpolate(src, sums, pos, ..)?
       put prediction dst unit v?
       drop(v)
       pos += unit
@@ -257,13 +257,13 @@ fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y -> 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.
 fn h264_qpel_write prediction:bytes edit dest:mutbytes stride depth side avg -> out
-  unit = format(side, depth)?
+  unit = format(..)?
   guard 1 >= avg
   width = side * unit
   need = width * side
   guard prediction.len >= need
   left = top = 0
-  at = origin(dest, stride, side, width, edit top, left)?
+  at = origin(dest, stride, side, width, ..)?
   src = 0
-  transfer(prediction, edit dest, src, at, width, stride, side, unit, avg)?
+  transfer(prediction, edit dest, src, at, width, stride, ..)?
   return side * side

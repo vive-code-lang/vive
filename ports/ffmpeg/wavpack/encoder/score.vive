@@ -32,17 +32,17 @@ fn wv_search_score left right:bytes samples channels edit limit, big -> result
   guard bytes <= right.len
   stereo:
   guard at < bytes else scored
-  prune = score_sample(left, at, big, limit, edit sum)?
+  prune = score_sample(left, ..)?
   guard prune == 0 else pruned
   drop(prune)
-  prune = score_sample(right, at, big, limit, edit sum)?
+  prune = score_sample(right, ..)?
   guard prune == 0 else pruned
   drop(prune)
   at +%= 4
   goto stereo
   mono:
   guard at < bytes else scored
-  prune = score_sample(left, at, big, limit, edit sum)?
+  prune = score_sample(left, ..)?
   guard prune == 0 else pruned
   drop(prune)
   at +%= 4

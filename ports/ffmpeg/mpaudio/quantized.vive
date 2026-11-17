@@ -12,7 +12,7 @@ namespace mp3
 private fn pairs src:bytes edit pos, limit book edit pairs, work:mutbytes edit at
   let next
   while pairs
-    next, x, y = huff_pair(src, pos, limit, book)?
+    next, x, y = huff_pair(src, pos, ..)?
     pos = next
     drop(next)
     x &= 65535
@@ -45,7 +45,7 @@ fn quantized src row:bytes start limit edit work out:mutbytes -> terms coded
   guard (r0 +% r1 +% r2) == big
   at, pos = 0, start
   static for (source, target) in [(b0, r0), (b1, r1), (b2, r2)]
-    pairs(src, edit pos, limit, source, edit target, work, edit at)?
+    pairs(.., source, edit target, work, edit at)?
   quads:
   guard at <= 1144, pos < limit else tail
   huff_quad src pos limit q next packed else tail

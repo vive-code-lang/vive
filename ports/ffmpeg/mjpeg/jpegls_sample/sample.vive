@@ -40,7 +40,7 @@ private fn color_context left above diagonal right shift near t1 t2 t3 -> ctx pr
   c = diagonal >> shift & 255
   d = right >> shift & 255
   static for (source, target, value) in [(q0, d, b), (q1, b, c), (q2, c, a)]
-    source = gradient(target, value, near, t1, t2, t3)?
+    source = gradient(target, value, ..)?
   value = q0 * 81 + (q1 * 9)
   ctx = value + q2
   lo = min(a, b)
@@ -90,7 +90,7 @@ private fn regular_sample job ctx pred near maxval span -> out
   error = 0 - decoded
   clip:
   clip estimate maxval base?
-  out = reconstruct(base, error, near, maxval, span)?
+  out = reconstruct(base, ..)?
 
 arithmetic checked
 
@@ -130,7 +130,7 @@ private fn interrupt_sample job left above shift exponent near maxval span -> ou
   b = above >> shift & 255
   interruption_error .. decoded ?
   error = if b < a then 0 - decoded else decoded
-  out = reconstruct(b, error, near, maxval, span)?
+  out = reconstruct(b, ..)?
 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
@@ -158,11 +158,11 @@ fn sample_line last:bytes dst:mutbytes job edge near t1 t2 t3 maxval span prior_
     color_context left above diagonal right offset .. source target ?
   if q0 | q1 | q2
     static for (source, target, value) in [(x, q0, p0), (y, q1, p1), (z, q2, p2)]
-      source = regular_sample(job, target, value, near, maxval, span)?
+      source = regular_sample(job, target, value, ..)?
     goto store
   rest = n - at
   divmod room rest rest 3 ?
-  count = run_length(job, room, edit index)?
+  count = run_length(..)?
   end = count * 3
   drop(count)
   end = at + end

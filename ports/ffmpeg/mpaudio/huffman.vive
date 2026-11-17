@@ -17,7 +17,7 @@ private fn huff_tree src edit pos, limit book -> symbol
   drop(bit)
   width = 1
   while node < 32768
-    bit = bits_read_bounded(src, edit at, limit, width)?
+    bit = bits_read_bounded(src, edit at, ..)?
     node <<%= 1
     node +%= bit
     drop(bit)
@@ -28,7 +28,7 @@ private fn huff_tree src edit pos, limit book -> symbol
 # Registered GetBitContext adapters advance only after receiving both outputs.
 fn huff_code src start limit book -> next symbol
   pos = start
-  raw = huff_tree(src, edit pos, limit, book)?
+  raw = huff_tree(..)?
   return pos, raw
 
 # An escaped magnitude adds linbits *before* that value's sign bit. Zeroes
@@ -50,13 +50,13 @@ fn huff_pair src start limit book -> next x y
   let sx sy
   guard book < 32
   pos = start
-  raw = huff_tree(src, edit pos, limit, book)?
+  raw = huff_tree(..)?
   linbits = book
   invoke mp3_huff_linbits linbits ?
   a = raw >> 4
   b = raw & 15
   static for (source, target) in [(sx, a), (sy, b)]
-    source = signed_magnitude(src, edit pos, limit, linbits, edit target)?
+    source = signed_magnitude(.., edit target)?
   return pos, sx, sy
 
 # Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first
@@ -65,11 +65,11 @@ fn huff_quad src start limit book -> next values
   guard book < 2
   table = book +% 32
   pos = start
-  raw = huff_tree(src, edit pos, limit, table)?
+  raw = huff_tree(.., table)?
   mask, shift, width, word = 8, 0, 1, 0
   repeat
     if raw & mask != 0
-      sign = bits_read_bounded(src, edit pos, limit, width)?
+      sign = bits_read_bounded(..)?
       select.eq value sign 0 1 255
       drop(sign)
       value <<%= shift

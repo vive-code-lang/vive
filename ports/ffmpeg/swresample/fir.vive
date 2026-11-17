@@ -4,4 +4,4 @@ import integer.vive
 # logical source advance beyond the supplied block before its first write.
 fn swr_fir_s16 src bank:bytes edit dst:mutbytes count taps stride phases phase fraction denom step remainder linear big:word -> used next tail:word
   width, logical = 2, 0
-  used, next, tail = swr_fir_integer(src, bank, edit dst, count, taps, stride, phases, phase, fraction, denom, step, remainder, linear, big, width, logical)?
+  used, next, tail = swr_fir_integer(.., width, logical)?

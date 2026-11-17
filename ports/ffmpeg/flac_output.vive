@@ -85,7 +85,7 @@ fn flac_output_header edit dst:mutbytes digest:bytes channels rate bits edit lay
   guard 16 <= digest.len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0xfffff, 8 <= bits, bits <= 32
   guard bits & 7 == 0, 16 <= block, block <= 65535, minFrame <= maxFrame, maxFrame <= 0xffffff
   guard total <= 0xfffffffff
-  mask, digits = output_layout(channels, edit layout)?
+  mask, digits = output_layout(.., edit layout)?
   size, marker = 42, 0x80000022
   if mask != 0
     size = digits + 98
@@ -101,5 +101,5 @@ fn flac_output_header edit dst:mutbytes digest:bytes channels rate bits edit lay
   static for (offset, source, target) in [(12, u24be, minFrame), (15, u24be, maxFrame), (18, u64be, fields), (26, u64be, first), (34, u64be, second)]
     bytes.write dst offset source target ?
   if mask != 0
-    output_comment(dst, mask, edit digits)?
+    output_comment(..)?
   return size

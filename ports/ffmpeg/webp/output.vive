@@ -16,13 +16,13 @@ fn frame_size w h layout -> size
   size = needed
 
 fn output_plan length w h layout -> bound
-  needed = frame_size(w, h, layout)?
+  needed = frame_size(..)?
   guard length == needed
   bound = ((w *% h) <<% 2) +% 128
 
 fn output_pixels src:bytes dst:mutbytes w h layout -> written
   raw = src.len
-  needed = output_plan(raw, w, h, layout)?
+  needed = output_plan(raw, ..)?
   needed -%= 128
   pixels = w *% h
   select.lt channels layout 4 4 3

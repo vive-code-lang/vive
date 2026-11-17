@@ -65,15 +65,15 @@ private fn eac3_map packet mode
   repeat
     pos +%= 5
     width = 1
-    flag = bsf_read_padded(packet, edit pos, width)?
+    flag = bsf_read_padded(..)?
     if flag != 0
       pos +%= 8
     drop(flag)
     channels -%= 1
   until !channels
-  flag = bsf_read_padded(packet, edit pos, width)?
+  flag = bsf_read_padded(..)?
   if flag != 0
-    map = bsf_read_padded(packet, edit pos, 16)?
+    map = bsf_read_padded(.., 16)?
     pairs = map & 0x674
     count = bit_count(edit pairs)?
     singles = bit_count(edit map)?
@@ -93,7 +93,7 @@ private fn ac3_header packet -> kind span
   sr = ratecode >> 6
   if id <= 10
     code = ratecode & 63
-    size = ac3_size(code, sr)?
+    size = ac3_size(..)?
     type = 2
     goto done
   field = packet.u16be[2]

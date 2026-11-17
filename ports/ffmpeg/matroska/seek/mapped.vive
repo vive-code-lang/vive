@@ -39,7 +39,7 @@ fn packet src seconds:bytes track -> position payload length timestamp
   half +%= scale & 1
   if remainder >= half
     ticks +%= 1
-  anchor, floor, dynamic = cue(src, media, track, ticks)?
+  anchor, floor, dynamic = cue(.., ticks)?
   if dynamic != 0
     guard 0 < floor, ticks == floor
   cursor = anchor

@@ -67,7 +67,7 @@ fn packet src:bytes wide channels complete missing edit rate, state:mutbytes
   let next channel carry duration
   guard 56 <= state.len
   read state[24] u64le(cursor, saved)
-  next, channel, carry, duration = frame_plan(src, wide, channels, cursor, saved, complete, missing)?
+  next, channel, carry, duration = frame_plan(.., cursor, saved, complete, missing)?
   guard complete == 0, next != missing else write
   read state[40] u64le(total, count)
   running_rate next .. updated else write

@@ -45,4 +45,4 @@ fn fields data:bytes base size previous -> channels speakers consumed known
 
 fn info data:bytes previous -> channels speakers consumed known
   size = data.len
-  channels, speakers, consumed, known = fields(data, 0, size, previous)?
+  channels, speakers, consumed, known = fields(data, 0, ..)?

@@ -13,31 +13,31 @@ signature avc_signature src edit pos, limit edit out
 namespace avc
 
 private fn flag: avc_signature
-  bit = h264_field(src, edit pos, limit, 1)?
+  bit = h264_field(.., 1)?
   out = bit
 
 private fn ue: avc_signature
-  v = h264_code_num(src, edit pos, limit)?
+  v = h264_code_num(..)?
   out = v
 
 # A signed Exp-Golomb value advances the same cursor as an unsigned field.
 private fn skip_codes src edit pos, limit edit count
   v = 0
   while count
-    ue(src, edit pos, limit, edit v)?
+    ue(.., edit v)?
     count -%= 1
 
 private fn scaling src edit pos, limit lists
   raw = flag = i = 0
   while i != lists
-    flag(src, edit pos, limit, edit flag)?
+    flag(.., edit flag)?
     guard flag != 0 else advance
     select.lt count i 6 16 64
     next = last = 8
     entry:
     guard count == 0 -> advance, delta
     new_delta:
-    ue(src, edit pos, limit, edit raw)?
+    ue(.., edit raw)?
     guard raw <= 256
     if raw == 255 fail
     sign = raw & 1
@@ -63,34 +63,34 @@ private fn depth src edit pos, limit profile edit chroma depth
   guard !(profile in [86, 118]) else extended
   guard profile == 128 else done
   extended:
-  ue(src, edit pos, limit, edit chroma)?
+  ue(.., edit chroma)?
   guard chroma <= 3
   if chroma == 3
     flag = 0
-    flag(src, edit pos, limit, edit flag)?
+    flag(.., edit flag)?
     guard flag == 0
   other = high = 0
   static for field in [high, other]
-    ue(src, edit pos, limit, edit field)?
+    ue(.., edit field)?
   guard high <= 6, high == other
   depth = high + 8
   pos += 1
   flag = 0
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   guard flag != 0 else done
   select.eq lists chroma 3 12 8
-  scaling(src, edit pos, limit, lists)?
+  scaling(..)?
   done:
 
 private fn hrd src edit pos, limit
   count = 0
-  ue(src, edit pos, limit, edit count)?
+  ue(.., edit count)?
   guard count < 32
   count += 1
   pos += 8
   while count
     two = 2
-    skip_codes(src, edit pos, limit, edit two)?
+    skip_codes(.., edit two)?
     pos += 1
     count -= 1
   pos += 20
@@ -100,51 +100,51 @@ private fn hrd src edit pos, limit
 # parser buffers. A baseline sequence admits no B slices even without VUI.
 private fn vui src edit pos, limit profile edit reorder
   reorder = data = flag = 0
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   guard flag != 0 else no_restriction
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   guard flag != 0 else overscan
-  count = h264_field(src, edit pos, limit, 8)?
+  count = h264_field(.., 8)?
   guard count == 255 else overscan
   pos += 32
   overscan:
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   if flag != 0
     pos += 1
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   guard flag != 0 else chroma
   pos += 4
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   guard flag != 0 else chroma
   pos += 24
   chroma:
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   if flag != 0
     n = 2
-    skip_codes(src, edit pos, limit, edit n)?
-  flag(src, edit pos, limit, edit flag)?
+    skip_codes(.., edit n)?
+  flag(.., edit flag)?
   if flag != 0
     pos += 65
   hrd = 0
-  flag(src, edit pos, limit, edit hrd)?
+  flag(.., edit hrd)?
   if hrd != 0
-    hrd(src, edit pos, limit)?
+    hrd(..)?
   second = 0
-  flag(src, edit pos, limit, edit second)?
+  flag(.., edit second)?
   if second != 0
-    hrd(src, edit pos, limit)?
+    hrd(..)?
   hrd += second
   if hrd != 0
     pos += 1
   pos += 1
-  flag(src, edit pos, limit, edit flag)?
+  flag(.., edit flag)?
   guard flag != 0 else no_restriction
   pos += 1
   n = 4
-  skip_codes(src, edit pos, limit, edit n)?
-  ue(src, edit pos, limit, edit reorder)?
+  skip_codes(.., edit n)?
+  ue(.., edit reorder)?
   dpb = 0
-  ue(src, edit pos, limit, edit dpb)?
+  ue(.., edit dpb)?
   guard reorder <= dpb, dpb <= 16
   return
   no_restriction:
@@ -156,46 +156,46 @@ private fn sequence src profile edit chroma depth reorder width height
   pos = 32
   h264_bit_window src pos limit?
   ignored = 0
-  ue(src, edit pos, limit, edit ignored)?
+  ue(.., edit ignored)?
   guard ignored <= 31
-  depth(src, edit pos, limit, profile, edit chroma, edit depth)?
-  ue(src, edit pos, limit, edit ignored)?
+  depth(..)?
+  ue(.., edit ignored)?
   guard ignored <= 12
   mode = 0
-  ue(src, edit pos, limit, edit mode)?
+  ue(.., edit mode)?
   if mode == 0
-    ue(src, edit pos, limit, edit ignored)?
+    ue(.., edit ignored)?
     guard ignored <= 12
     goto refs
   guard mode <= 2
   guard mode != 2 else refs
   pos += 1
   n = 2
-  skip_codes(src, edit pos, limit, edit n)?
+  skip_codes(.., edit n)?
   count = 0
-  ue(src, edit pos, limit, edit count)?
+  ue(.., edit count)?
   guard count <= 255
-  skip_codes(src, edit pos, limit, edit count)?
+  skip_codes(..)?
   refs:
-  ue(src, edit pos, limit, edit ignored)?
+  ue(.., edit ignored)?
   pos += 1
   static for field in [width, height]
-    ue(src, edit pos, limit, edit field)?
+    ue(.., edit field)?
   guard width < 0x07ffffff, height < 0x03ffffff
   static for field in [width, height]
     field += 1
     field *= 16
   frame = 0
-  flag(src, edit pos, limit, edit frame)?
+  flag(.., edit frame)?
   if frame == 0
     pos += 1
     height *= 2
   pos += 1
-  flag(src, edit pos, limit, edit ignored)?
+  flag(.., edit ignored)?
   if ignored != 0
     bottom = top = right = left = 0
     static for field in [left, right, top, bottom]
-      ue(src, edit pos, limit, edit field)?
+      ue(.., edit field)?
     if chroma != 1
       guard chroma == 2 -> horizontal, full
     y = x = 2
@@ -222,7 +222,7 @@ private fn sequence src profile edit chroma depth reorder width height
     top *= y
     guard top < height
     height -= top
-  vui(src, edit pos, limit, profile, edit reorder)?
+  vui(..)?
 
 # Use the first and only SPS in the admitted track. Refuse multiple parameter
 # sets until slice-to-SPS association is part of the probe.

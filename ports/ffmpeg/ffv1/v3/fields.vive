@@ -11,21 +11,21 @@ fn io src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes write kind 
   if kind != 2
     signed = kind
     if write == 0
-      v = get_symbol(src, edit rc, table, edit state, at, signed)?
+      v = get_symbol(.., edit state, at, signed)?
       value = v
       return
-    put_symbol(edit dst, edit rc, table, edit state, at, value, signed)?
+    put_symbol(.., edit state, at, value, signed)?
     return
   if write == 0
-    v = get_bit(src, edit rc, table, state, at)?
+    v = get_bit(.., state, at)?
     value = v
     return
-  put_bit(edit dst, edit rc, table, state, at, value)?
+  put_bit(.., state, at, value)?
 
 fn field src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes record:mutbytes write kind off
   at = 0
   value = record.u32le[off]
-  io(src, edit dst, edit rc, table, edit state, write, kind, at, edit value)?
+  io(..)?
   record.u32le[off] = value
 
 # Fill both halves of a custom transition table. Its producer supplies one

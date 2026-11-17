@@ -102,14 +102,14 @@ private fn mask_number: mask_signature
 
 private fn comment_layout src edit pos, stop channels edit mask
   let candidate
-  item = string(src, edit pos, stop)?
+  item = string(..)?
   drop(item)
   guard 4 <= (stop - pos)
   count = read_le32(src, pos)?
   pos += 4
   next:
   guard count != 0 else done
-  item = string(src, edit pos, stop)?
+  item = string(..)?
   mask_comment src item pos channels candidate else skip
   # FFmpeg joins duplicate comment values with a semicolon; its integer
   # parser therefore sees only the first nonempty mask value.

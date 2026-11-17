@@ -70,9 +70,9 @@ private fn advance state at delta prediction input narrow clip -> sample
 private fn ordinary edit state, side term delta pos narrow input -> sample
   let predictor slot
   start = (side <<% 5) +% 16
-  predictor, slot = history(state, start, term, pos)?
+  predictor, slot = history(..)?
   off = (side <<% 2) +% 8
-  reconstructed = advance(state, off, delta, predictor, input, narrow, 0)?
+  reconstructed = advance(state, off, delta, predictor, .., 0)?
   state.u32le[(slot <<% 2) +% start] = reconstructed
   sample = reconstructed
 
@@ -109,7 +109,7 @@ private fn decorrelate edit pass:mutbytes pos stereo narrow edit left right
   ordinary pass 1 .. right r ?
   goto save
   cross:
-  l, r = crossed(edit pass, term, delta, narrow, left, right)?
+  l, r = crossed(edit pass, ..)?
   save:
   left, right = l, r
 

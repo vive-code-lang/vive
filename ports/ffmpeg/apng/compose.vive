@@ -73,7 +73,7 @@ fn compose edit canvas:mutbytes patch:bytes edit out:mutbytes w h fw fh x y ops 
       front = patch.u32be[src_at]
       if over
         back = canvas.u32be[dst_at]
-        pixel = over(front, back)?
+        pixel = over(..)?
         goto show
       pixel = front
       show:

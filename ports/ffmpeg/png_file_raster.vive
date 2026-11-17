@@ -34,7 +34,7 @@ arithmetic wrapping
 
 private fn pass_size w h bits pass edit size
   let x y dx dy cols rows
-  x, y, dx, dy, cols, rows = pass(w, h, pass)?
+  x, y, dx, dy, cols, rows = pass(..)?
   if cols != 0
     row_bytes .. ?
     n += 1
@@ -49,7 +49,7 @@ fn extent w h bits interlace -> filtered
   size, pass = 0, interlace
   last = interlace * 7
   repeat
-    pass_size(w, h, bits, pass, edit size)?
+    pass_size(..)?
     pass += 1
   until pass > last
   filtered = size
@@ -57,7 +57,7 @@ fn extent w h bits interlace -> filtered
 private fn scatter row:bytes out:mutbytes pal trans:bytes cols layout bits key edit at, stride
   remaining, bit = cols, 0
   repeat
-    pixel = pixel(row, pal, trans, bit, layout, key)?
+    pixel = pixel(..)?
     out.u32be[at] = pixel
     drop(pixel)
     bit += bits
@@ -69,7 +69,7 @@ arithmetic checked
 
 private fn render_pass filtered:bytes edit row out:mutbytes pal trans:bytes w h layout bits key pass edit pos
   let x dx dy cols count
-  x, y, dx, dy, cols, rows = pass(w, h, pass)?
+  x, y, dx, dy, cols, rows = pass(..)?
   guard cols != 0, rows != 0 else done
   row_bytes .. ?
   bpp = bits +% 7 >> 3
@@ -84,7 +84,7 @@ private fn render_pass filtered:bytes edit row out:mutbytes pal trans:bytes w h 
     pos +%= n
     drop(count)
     at = y *% w +% x <<% 2
-    scatter(row, out, pal, trans, cols, layout, bits, key, edit at, stride)?
+    scatter(..)?
     y +%= dy
     rows -%= 1
   until 0 >= rows
@@ -100,7 +100,7 @@ private fn chunk_size src:bytes data -> size
 
 fn render src filtered:bytes edit row out:mutbytes w h layout interlace pal trns ffmpeg -> written
   bits = bits(layout)?
-  size = extent(w, h, bits, interlace)?
+  size = extent(..)?
   guard filtered.len == size
   row_bytes w bits scratch?
   guard row.len == scratch

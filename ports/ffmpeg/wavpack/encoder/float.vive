@@ -49,7 +49,7 @@ private fn float_peak plane:bytes at big edit maximum crc
 private fn float_normalize edit plane:mutbytes at big maximum edit seen marks magnitude
   let bits value shift
   expand ReadFloatParts(plane)
-  value, shift = float_value(mant, exp, maximum)?
+  value, shift = float_value(..)?
   if exp == 255
     marks |= 32
   if value == 0
@@ -87,15 +87,15 @@ fn scan_float edit left right:mutbytes samples flags big -> header checksum fiel
     guard size <= right.len
   at, maximum, crc = 0, 0, 0xffffffff
   while at < size
-    float_peak(left, at, big, edit maximum, edit crc)?
+    float_peak(left, ..)?
     if !mono
-      float_peak(right, at, big, edit maximum, edit crc)?
+      float_peak(right, ..)?
     at += 4
   shift = mag = seen = marks = at = 0
   while at < size
-    float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
+    float_normalize(edit left, .., edit mag)?
     if !mono
-      float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
+      float_normalize(edit right, .., edit mag)?
     at += 4
   if seen & 4 != 0
     marks |= 4
@@ -110,9 +110,9 @@ fn scan_float edit left right:mutbytes samples flags big -> header checksum fiel
   guard mag & 1 == 0 else header_bits
   ctz shift mag
   mag >>= shift
-  shift_plane(edit left, size, shift, big)?
+  shift_plane(edit left, ..)?
   guard mono == 0 else header_bits
-  shift_plane(edit right, size, shift, big)?
+  shift_plane(edit right, ..)?
   header_bits:
   result = flags & 0xff83ffff
   clz n mag
@@ -128,14 +128,14 @@ namespace wv_float
 private fn field edit dst edit writer, measure width value edit total
   total += width
   if measure == 0
-    bits_le_append(edit dst, edit writer, width, value)?
+    bits_le_append(..)?
 
 arithmetic checked
 
 private fn bits src:bytes at big mode maximum edit dst edit writer, measure edit total
   let bits value shift
   expand ReadFloatParts(src)
-  value, shift = value(mant, exp, maximum)?
+  value, shift = value(..)?
   if exp == 255
     if !mant
       field .. 1 0 total ?
@@ -157,7 +157,7 @@ private fn bits src:bytes at big mode maximum edit dst edit writer, measure edit
     return
   guard shift != 0 else done
   if mode & 4 != 0
-    field(edit dst, edit writer, measure, shift, mant, edit total)?
+    field(.., shift, mant, edit total)?
     return
   guard mode & 2 != 0 else done
   field .. 1 mant total ?
@@ -166,9 +166,9 @@ private fn bits src:bytes at big mode maximum edit dst edit writer, measure edit
 private fn bit_rows left right:bytes size mono big mode maximum edit dst edit writer, measure edit total
   at = 0
   while at < size
-    bits(left, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
+    bits(left, ..)?
     if !mono
-      bits(right, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
+      bits(right, ..)?
     at +%= 4
 
 namespace wv

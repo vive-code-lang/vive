@@ -31,9 +31,9 @@ private fn store_block edit state block, dst base bx by ac
   guard x0 < width, y0 < height else done
   at = state[10]?
   if at != 1
-    idct_stock(edit block, at, precision)?
+    idct_stock(.., at, precision)?
     goto copy
-  idct_equation(edit block, ac, precision)?
+  idct_equation(..)?
   copy:
   at = base + 7
   offset = state[at]?
@@ -73,7 +73,7 @@ private fn unit src edit state block edit dst, base bx by edit pos byte left
   nz = 0
   invoke jpeg_block src precision quant dc ac pred pos byte left block nz ?
   state[at] = pred
-  store_block(edit state, edit block, dst, base, bx, by, nz)?
+  store_block(.., nz)?
 
 private fn mcu src edit state block coeff edit dst, mx my edit pos byte left
   profile = state[8]?
@@ -100,9 +100,9 @@ private fn mcu src edit state block coeff edit dst, mx my edit pos byte left
           invoke jpeg_lossless_unit src state coeff dst index base bx by pos byte left ?
           goto advance
         if profile == 194
-          progress_unit(src, edit state, edit coeff, index, base, bx, by, edit pos, edit byte, edit left)?
+          progress_unit(..)?
           goto advance
-        unit(src, edit state, edit block, edit dst, base, bx, by, edit pos, edit byte, edit left)?
+        unit(..)?
         advance:
         x += 1
       until x >= hf
@@ -142,7 +142,7 @@ private fn grid edit state edit cols rows
 
 private fn scan src edit state block coeff edit dst edit pos
   rows = cols = 0
-  grid(edit state, edit cols, edit rows)?
+  grid(..)?
   state[85] = 0
   ri = state[7]?
   profile = state[8]?
@@ -167,7 +167,7 @@ private fn scan src edit state block coeff edit dst edit pos
       static for index in [38, 48, 58, 386]
         state[index] = 0
       decode:
-      mcu(src, edit state, edit block, edit coeff, edit dst, x, y, edit pos, edit byte, edit left)?
+      mcu(.., x, y, edit pos, edit byte, edit left)?
       count += 1
       x += 1
     until x >= cols
@@ -206,7 +206,7 @@ private fn render src edit state block coeff edit dst
     repeat
       bx = 0
       repeat
-        block_address(edit state, i, bx, by, edit start)?
+        block_address(edit state, i, ..)?
         k = ac = 0
         repeat
           at = start +% k
@@ -217,7 +217,7 @@ private fn render src edit state block coeff edit dst
           invoke jpeg_coefficient src quant k value block ?
           k +%= 1
         until k >= 64
-        store_block(edit state, edit block, dst, base, bx, by, ac)?
+        store_block(..)?
         bx +%= 1
       until bx >= nx
       by +%= 1
@@ -299,17 +299,17 @@ signature decode_signature edit src edit dst -> written consumed
 static for (operation, value) in [(mjpeg_decode, 0), (mjpeg_decode_equation, 1)]
   fn operation: decode_signature
     method = value
-    written, consumed = jpeg_decode_method(edit src, edit dst, method)?
+    written, consumed = jpeg_decode_method(..)?
 
 # Compare the portable simple-IDCT separately from a platform's auto selection.
 namespace mjpeg_decode
 
 fn scalar: decode_signature
   method = 2
-  written, consumed = jpeg_decode_method(edit src, edit dst, method)?
+  written, consumed = jpeg_decode_method(..)?
 
 
 # FFmpeg's x86_64 auto mode uses a separate 12-bit SIMD integer transform.
 fn x86: decode_signature
   method = 3
-  written, consumed = jpeg_decode_method(edit src, edit dst, method)?
+  written, consumed = jpeg_decode_method(..)?

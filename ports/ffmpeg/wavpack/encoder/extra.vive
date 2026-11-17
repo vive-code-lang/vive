@@ -11,14 +11,14 @@ namespace wv
 private fn extra_value src:bytes at big preshift width edit dst edit writer:LEBitWriter
   read_u32_order src at .. ?
   sar value value preshift 32
-  bits_le_append(edit dst, edit writer, width, value)?
+  bits_le_append(..)?
 
 private fn extra_rows left right:bytes edit dst edit writer:LEBitWriter size mono width preshift big
   at = 0
   while at < size
-    extra_value(left, at, big, preshift, width, edit dst, edit writer)?
+    extra_value(left, ..)?
     if !mono
-      extra_value(right, at, big, preshift, width, edit dst, edit writer)?
+      extra_value(right, ..)?
     at +%= 4
 
 fn pack_extra_integer left right:bytes edit dst, samples flags width preshift big -> written

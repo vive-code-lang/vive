@@ -42,7 +42,7 @@ private fn opaque_gray(edit v)
 
 private fn gray16_pixel(edit v)
   down16(edit v)?
-  opaque_gray(edit v)?
+  opaque_gray(..)?
 
 private fn opaque_rgb(edit v)
   v <<%= 8
@@ -86,7 +86,7 @@ private fn alpha16(edit v)
 private fn to_ya(edit v)
   luma14 v y?
   gray8(edit y)?
-  alpha16(edit v)?
+  alpha16(..)?
   down16(edit v)?
   y <<= 8
   v = y + v
@@ -95,7 +95,7 @@ private fn to_ya16(edit v)
   luma14 v y?
   round = 0
   gray16(edit y, round)?
-  alpha16(edit v)?
+  alpha16(..)?
   y <<= 16
   v = y + v
 

@@ -48,11 +48,11 @@ fn scan_integer edit left right:mutbytes samples flags wide big previous_crc -> 
   at, mag, any, every, unlike, result, packed = 0, 0, 0, 0xffffffff, 0, flags, 0
   while at < size
     read_u32_order left at big sample?
-    integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+    integer_sample(..)?
     drop(sample)
     if !mono
       read_u32_order right at big sample?
-      integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+      integer_sample(..)?
       drop(sample)
     guard wide == 0 else next
     guard any & 1 != 0 else next
@@ -93,8 +93,8 @@ fn scan_integer edit left right:mutbytes samples flags wide big previous_crc -> 
   result |= width
   guard shift != 0 else done
   result |= 256
-  shift_plane(edit left, size, shift, big)?
+  shift_plane(edit left, ..)?
   guard mono == 0 else done
-  shift_plane(edit right, size, shift, big)?
+  shift_plane(edit right, ..)?
   done:
   return result, crc, packed

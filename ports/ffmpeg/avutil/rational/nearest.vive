@@ -60,7 +60,7 @@ fn find_nearest_q_idx n d, items:bytes big -> index
       field <<= 32
       sar field field 32 64
     guard i != 0 else keep
-    relative = nearer_q(n, d, nextN, nextD, bestN, bestD)?
+    relative = nearer_q(.., nextN, nextD, bestN, bestD)?
     guard relative != 0, relative < 9223372036854775808 else discard
     drop(relative)
     goto keep

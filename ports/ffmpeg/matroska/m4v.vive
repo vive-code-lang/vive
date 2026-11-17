@@ -36,7 +36,7 @@ fn views src private:bytes at size privateAt privateLen edit key, started mode -
   if started != 0
     guard mode == 1 else filter
   pos = at
-  kind = picture(src, edit pos, size)?
+  kind = picture(.., size)?
   guard kind != 4 else admission
   if kind == 0
     key = 1
@@ -48,7 +48,7 @@ fn views src private:bytes at size privateAt privateLen edit key, started mode -
   filter:
   if mode != 0
     all = mode -% 1
-    prefix = bsf_prefix(src, at, size, private, privateAt, privateLen, all, key)?
+    prefix = bsf_prefix(src, .., private, privateAt, privateLen, all, key)?
     emit = 1
     return
   return 1, 0
@@ -56,4 +56,4 @@ fn views src private:bytes at size privateAt privateLen edit key, started mode -
   return 0, 0
 
 fn copy src:bytes at size privateAt privateLen edit key, started mode -> emit prefix
-  emit, prefix = views(src, src, at, size, privateAt, privateLen, edit key, started, mode)?
+  emit, prefix = views(src, src, ..)?

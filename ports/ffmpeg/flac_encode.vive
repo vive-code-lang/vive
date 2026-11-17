@@ -248,9 +248,9 @@ fn frame_mode pcm edit dst, channels rate bps count number requested -> pcmBytes
 # same planner, and produce all four RFC stereo layouts.
 fn frame_bits pcm edit dst, channels rate bps count number -> pcmBytes frameBytes
   requested = 0
-  pcmBytes, frameBytes = frame_mode(pcm, edit dst, channels, rate, bps, count, number, requested)?
+  pcmBytes, frameBytes = frame_mode(..)?
 
 # The registered PCM16 profile uses this entry with the same named results.
 fn frame pcm edit dst, channels rate count number -> pcmBytes frameBytes
   bps = 16
-  pcmBytes, frameBytes = frame_bits(pcm, edit dst, channels, rate, bps, count, number)?
+  pcmBytes, frameBytes = frame_bits(..)?

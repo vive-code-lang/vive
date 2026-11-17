@@ -67,7 +67,7 @@ fn update take slot picture -> status
   return 0
   retain:
   drop(picture)
-  if try qth_put(vacant, previous, empty)
+  if try qth_put(.., previous, empty)
     move why status
     return
   drop(why)

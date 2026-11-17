@@ -79,8 +79,8 @@ private fn neighbors row top:bytes x cell big q tt -> prediction ctx
   i = x + 1
   j = x + 2
   static for (source, target, value) in [(ll, row, x), (left, row, i), (lt, top, x), (above, top, i), (rt, top, j)]
-    source = sample(target, value, cell, big)?
-  prediction, ctx = pixel(q, big, left, lt, above, rt, ll, tt)?
+    source = sample(target, value, ..)?
+  prediction, ctx = pixel(.., above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
 private fn ctx_get bank:bytes context big -> value
@@ -196,17 +196,17 @@ fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_
   sign = 1 <<% (bits -% 1)
   mask = (sign <<% 1) -% 1
   while x != w
-    result0 = sample(older, x, cell, big)?
+    result0 = sample(older, x, ..)?
     sample = result0
     drop(result0)
-    result0, result1 = neighbors(row, top, x, cell, big, q, sample)?
+    result0, result1 = neighbors(.., sample)?
     pred = result0
     drop(result0)
     ctx = result1
     drop(result1)
     off = x +% 2
     drop(sample)
-    sample = sample(row, off, cell, big)?
+    sample = sample(row, off, ..)?
     diff = sample -% pred
     key = ctx >> 63
     if key != 0
@@ -219,7 +219,7 @@ fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_
     if diff == 0
       run +%= 1
       goto advance
-    result0, result1 = emit_run(edit dst, pos, edit run_index, edit run, one)?
+    result0, result1 = emit_run(.., edit run_index, edit run, one)?
     pos = result0
     drop(result0)
     run_index = result1
@@ -231,14 +231,14 @@ fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_
     result0 = ctx_get(bank, ctx, big)?
     state = result0
     drop(result0)
-    result0, result1, result2 = rice_put(diff, bits, state, bound)?
+    result0, result1, result2 = rice_put(diff, .., bound)?
     wire = result0
     drop(result0)
     n = result1
     drop(result1)
     updated = result2
     drop(result2)
-    result0 = write_bits(dst, pos, wire, n)?
+    result0 = write_bits(.., wire, n)?
     pos = result0
     drop(result0)
     ctx_set bank ctx big updated?
@@ -246,7 +246,7 @@ fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_
     advance:
     x +%= 1
   guard mode != 0 else done
-  result0, result1 = emit_run(edit dst, pos, edit run_index, edit run, zero)?
+  result0, result1 = emit_run(.., edit run_index, edit run, zero)?
   pos = result0
   drop(result0)
   run_index = result1
@@ -277,8 +277,8 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     if bits == 0
       sample = 0
       goto store
-    sample = sample(row, i, cell, big)?
-    pred, ctx = neighbors(row, top, x, cell, big, q, sample)?
+    sample = sample(row, ..)?
+    pred, ctx = neighbors(.., sample)?
     sign = ctx >> 63
     if sign != 0
       ctx = 0 -% ctx
@@ -289,14 +289,14 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     guard run == 0 else length
     guard mode == 1 else interrupted
     log = run_log(run_index)?
-    flag, pos = read_bits(src, pos, stop, one)?
+    flag, pos = read_bits(.., one)?
     if flag != 0
       run = 1 <<% log
       guard run <= w -% x else length
       run_index +%= 1
       goto length
     drop(run)
-    run, pos = read_bits(src, pos, stop, log)?
+    run, pos = read_bits(.., log)?
     mode = 2
     guard run_index != 0 else length
     run_index -%= 1
@@ -313,7 +313,7 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     read_symbol:
     state = ctx_get(bank, ctx, big)?
     drop(n)
-    diff, n, updated = rice_get(src, pos, stop, bits, state)?
+    diff, n, updated = rice_get(src, pos, ..)?
     ctx_set bank ctx big updated?
     pos +%= n
     count +%= 1
@@ -324,6 +324,6 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
       diff = 0 -% diff
     sample = pred +% diff & mask
     store:
-    store_sample(row, i, cell, big, edit sample)?
+    store_sample(row, .., edit sample)?
     x +%= 1
   return pos, run_index, count

@@ -55,7 +55,7 @@ fn block_detail src:bytes start end simple clusterTime -> track pts key blockAt 
   pad, block, stop, keyval, dt, tn, w, ones, max = 0, start, end, 0, 0xffffffffffffffff, 0, 0, 0, 8
   if simple != 1
     guard simple == 0
-    group(src, start, end, edit block, edit stop, edit keyval, edit dt, edit pad)?
+    group(.., edit keyval, edit dt, edit pad)?
   invoke ebml_vint src block stop max tn w ones ?
   guard 0 < tn
   at = block +% w
@@ -87,7 +87,7 @@ fn block_detail src:bytes start end simple clusterTime -> track pts key blockAt 
 fn pick src:bytes start end track video audio allTracks stamp -> emit
   guard track != video, track != audio else selected
   found = 0
-  known(src, start, end, track, edit found)?
+  known(.., end, track, edit found)?
   guard found == 1
   guard allTracks == 1 else skip
   selected:
@@ -146,8 +146,8 @@ fn packet_detail src:bytes segmentEnd edit cursor clusterEnd clusterTime, video 
   guard tag == 0xa0 else loop
   simple = 0
   parse:
-  tn, stamp, keyval, blk, at, stop, dt, mode, pad = block_detail(src, a, b, simple, clusterTime)?
-  selected = pick(src, tracksStart, tracksEnd, tn, video, audio, allTracks, clusterTime)?
+  tn, stamp, keyval, blk, at, stop, dt, mode, pad = block_detail(src, a, b, ..)?
+  selected = pick(src, tracksStart, tracksEnd, tn, .., clusterTime)?
   if selected != 1
     drop selected, tn, stamp, keyval, blk, at, stop, dt, mode, pad
     goto loop
@@ -158,8 +158,8 @@ fn packet_detail src:bytes segmentEnd edit cursor clusterEnd clusterTime, video 
 
 fn block src:bytes start end simple clusterTime -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
-  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = block_detail(src, start, end, simple, clusterTime)?
+  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = block_detail(..)?
 
 fn packet src:bytes segmentEnd edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
-  next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = packet_detail(src, segmentEnd, edit cursor, edit clusterEnd, edit clusterTime, video, audio, tracksStart, tracksEnd, allTracks)?
+  next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = packet_detail(..)?

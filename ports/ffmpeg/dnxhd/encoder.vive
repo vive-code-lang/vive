@@ -11,7 +11,7 @@ places: word
 namespace dnxhd
 
 fn encoder_layout cid width height rows -> frame unit header
-  size = frame_size(cid, width, height)?
+  size = frame_size(..)?
   frame = size
   if (cid -% 1241) > 3
     guard cid == 1260 else whole

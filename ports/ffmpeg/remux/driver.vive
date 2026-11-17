@@ -7,10 +7,10 @@ places input:RemuxInput
 # Audio mode: 0 omit, 1 optional, 2 required. Keep the first input index of each type.
 private fn select_streams edit input, mode -> video audio
   guard mode <= 2
-  count = remux_count(edit input)?
+  count = remux_count(..)?
   position, v, a = 0, 0xffffffffffffffff, 0xffffffffffffffff
   while position < count
-    kind = remux_kind(edit input, position)?
+    kind = remux_kind(.., position)?
     if kind == 1
       guard v == 0xffffffffffffffff else advance
       v = position

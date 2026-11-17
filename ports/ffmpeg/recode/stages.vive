@@ -10,7 +10,7 @@ resource RecodeDraining d:Decoder
 places: word
 
 fn rec_submit_packet take d:Decoder take p:Packet ?sent:SentPacket ?pending:RecodePending ?why -> d sent ! pending why
-  if try packet_send(d, p, sent, why) return
+  if try packet_send(d, p, ..) return
   pack pending ..
   fail
 
@@ -56,7 +56,7 @@ fn submit_frame edit e:Mpeg4Encoder edit w:EncodeWriter edit slot:PacketShell ta
   let ready:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, why
   prepare_frame e decoded accepted ready shell else incompatible
   send:
-  if try send_frame(e, ready, sent, retry, why)
+  if try send_frame(e, ready, ..)
     enc_release_sent sent shell else fatal
     accepted +%= 1
     return

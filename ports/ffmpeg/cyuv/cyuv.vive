@@ -52,7 +52,7 @@ fn plane extent first pitch width rows base packet readable -> low step
   return first_byte, stride
 
 fn disjoint(left lwidth lpitch right rwidth rpitch rows)
-  relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
+  relation = byte_rows_relation(left, lwidth, rows, .., rows, rpitch)?
   guard relation < 2
 
 # The tables contain signed deltas. Addition followed by truncation to

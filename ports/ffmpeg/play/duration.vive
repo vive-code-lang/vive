@@ -25,14 +25,14 @@ private fn digits src:bytes edit pos, stop edit value digits
 fn duration src:bytes -> micros
   stop = src.len
   digits = first = pos = 0
-  digits(src, edit pos, stop, edit first, edit digits)?
+  digits(.., edit first, edit digits)?
   whole = first
   guard pos < stop else fraction
   guard src[pos] == 58 else fraction
   guard digits <= 4
   pos += 1
   second = 0
-  digits(src, edit pos, stop, edit second, edit digits)?
+  digits(.., edit second, edit digits)?
   guard digits <= 2, second <= 59
   if pos < stop
     guard src[pos] != 58 else hours
@@ -42,7 +42,7 @@ fn duration src:bytes -> micros
   hours:
   pos += 1
   third = 0
-  digits(src, edit pos, stop, edit third, edit digits)?
+  digits(.., edit third, edit digits)?
   guard digits <= 2, third <= 59
   whole = first * 3600
   second *= 60

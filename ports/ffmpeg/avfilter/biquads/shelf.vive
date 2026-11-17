@@ -150,7 +150,7 @@ fn shelf_zdf edit a m:mutbytes shape tangent sqrt_gain quality gain_bits big
     goto store
   fp.from_bits m0 0x3ff0000000000000
   store:
-  zdf_taps(edit a, big, edit g, edit k)?
+  zdf_taps(..)?
   coefficients(edit m, big, edit m0, edit m1, edit m2)?
 
 fn tilt_gain edit b:mutbytes gain_bits big

@@ -197,7 +197,7 @@ namespace
 
 fn remux_write take mapped:RemuxMapped ?input ?writer ?shell edit previous -> input writer shell ! input writer shell
   unpack mapped i o p ..
-  if try remux_mux_times(previous, pts, dts, nonstrict)
+  if try remux_mux_times(..)
     raw_write o p .. else failed
     pack input i
     pack writer o

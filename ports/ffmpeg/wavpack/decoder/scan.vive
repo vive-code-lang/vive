@@ -198,7 +198,7 @@ fn wv_scan_fields job data edit pred entropy:mutbytes logical stereo hybrid bitr
   side_bits = 0
   if got_extra != 0
     side_bits = (extra_size << 3) - 32
-  kept, short_side, why = wv_metadata_finish(got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, hybrid, floating, modulation, got_extra, side_bits, samples, bits, stereo)?
+  kept, short_side, why = wv_metadata_finish(got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, .., got_extra, side_bits, samples, bits, stereo)?
   invoke keep_extra job kept ?
   if short_side != 0
     invoke trace job 20 0 0 ?

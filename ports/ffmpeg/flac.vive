@@ -62,9 +62,9 @@ private fn write_plane edit dst:mutbytes edit samples:owner count bps target
     sample <<%= shift
     sample &= mask
     if target == 16
-      write_le16(edit dst, at, sample)?
+      write_le16(.., at, sample)?
       goto advance
-    write_le32(edit dst, at, sample)?
+    write_le32(.., at, sample)?
     advance:
     drop(sample)
     at +%= stride
@@ -134,7 +134,7 @@ fn frame edit src:bytes edit dst:mutbytes channels rate bps maxBlock -> pcmBytes
   let a b:owner
   guard 4 <= bps, bps <= 32, 1 <= channels, channels <= 8, maxBlock <= 65535
   start = 0
-  block, assignment, strategy, number, first = parse_frame_header(src, start, channels, rate, bps, maxBlock)?
+  block, assignment, strategy, number, first = parse_frame_header(..)?
   guard 1 <= block, block <= maxBlock
   sampleBytes = if bps <= 16 then 2 else 4
   target = sampleBytes << 3
@@ -142,7 +142,7 @@ fn frame edit src:bytes edit dst:mutbytes channels rate bps maxBlock -> pcmBytes
   guard pcm <= dst.len
   pos = first << 3
   if channels > 2
-    consumed = surround(edit src, edit dst, edit pos, edit block, channels, bps, target)?
+    consumed = surround(..)?
     goto publish
   widthB = widthA = bps
   if assignment == 9

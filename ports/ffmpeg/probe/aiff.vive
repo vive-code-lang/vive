@@ -41,7 +41,7 @@ fn header src pipe -> codec channels rate frames tag bits align layout origin ex
   pos = cursor
   guard formEnd > pos else done
   guard total - pos >= 8 else done
-  action, at, logical, count, after = chunk(src, pos)?
+  action, at, logical, count, after = chunk(..)?
   cursor = after
   if action == 1
     drop fmt, ch, hz, declared, fourcc

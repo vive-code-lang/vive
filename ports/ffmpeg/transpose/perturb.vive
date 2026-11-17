@@ -8,7 +8,7 @@ arithmetic wrapping
 # Test-only link target. The registered filter must publish the changed bytes
 # when its checked implementation flips one bit in each visible gray sample.
 fn transpose_perturbed src:bytes edit dst:mutbytes w h first last unit sp dp sn dn dir -> out
-  written = transpose_slice(src, edit dst, w, h, first, last, unit, sp, dp, sn, dn, dir)?
+  written = transpose_slice(.., w, h, first, last, unit, sp, dp, sn, dn, dir)?
   if unit == 1
     rows = last - first
     y = 0

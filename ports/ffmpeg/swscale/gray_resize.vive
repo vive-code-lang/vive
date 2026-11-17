@@ -213,7 +213,7 @@ private fn gray8_horizontal src:bytes edit mid packed:owner sh dw ss pitch group
       while j < groups
         w = packed[cell]?
         samples = src.u32le[pos]
-        gray8_dot4(edit samples, edit w, edit sum)?
+        gray8_dot4(.., edit w, edit sum)?
         cell += 1
         pos += 4
         j += 1

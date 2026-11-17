@@ -105,7 +105,7 @@ fn av_q2intfloat edit n d -> out
   rat_log2_32 n ln?
   rat_log2_32 d ld?
   shift = ld + 23 - ln
-  first = rat_scale(n, d, shift)?
+  first = rat_scale(..)?
   key = first ^ 0x8000000000000000
   if key >= 0x8000000001000000
     shift -= 1
@@ -113,7 +113,7 @@ fn av_q2intfloat edit n d -> out
   guard key < 0x8000000000800000 else rounded
   shift += 1
   rounded:
-  scaled = rat_scale(n, d, shift)?
+  scaled = rat_scale(..)?
   exp = 150 - shift << 23
   frac = scaled - 0x800000
   value = exp ^ frac ^ exp & frac
