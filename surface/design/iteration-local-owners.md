@@ -37,3 +37,12 @@ This is sequential resource composition, not another scalar-pair connector.
 fallible launch/cancellation/capture lifetimes remain separate. No termination,
 OS/allocator guarantee, generic protocol, native theorem or token/cost gain is
 inferred here. Future integration uses Conventional Commits.
+
+## Development implementation
+
+The checker grants a capability only for the exact direct match scrutinee in an
+outermost loop body. It requires empty loop-entry/current custody and the
+standalone private-family/scalar boundary above; acquisition arguments and arms
+do not inherit the capability. Existing joins/returns/control edges retain their
+settlement checks. Lowering is unchanged. Fresh tool build, actual cyclic Core
+admission and the independent Reference/native trace gate remain pending.
