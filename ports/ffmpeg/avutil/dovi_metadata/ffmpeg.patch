@@ -1,0 +1,49 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-dovi-metadata enable the Surface Dolby Vision public metadata helpers [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_dovi_metadata
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_dovi_metadata && { require libvive_dovi_metadata vive_dovi_metadata.h vive_dovi_metadata_level -lvive_dovi_metadata;
++    avutil_extralibs="$avutil_extralibs libvive_dovi_metadata_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavutil/dovi_meta.c
++++ b/libavutil/dovi_meta.c
+@@ -24,4 +24,6 @@
+ #include "mem.h"
+ 
++#include "config.h"
++#if !CONFIG_LIBVIVE_DOVI_METADATA
+ AVDOVIDecoderConfigurationRecord *av_dovi_alloc(size_t *size)
+ {
+@@ -37,4 +39,6 @@
+ }
+ 
++#endif
++
+ typedef struct AVDOVIMetadataInternal {
+     AVDOVIMetadata metadata;
+@@ -45,4 +49,7 @@
+ } AVDOVIMetadataInternal;
+ 
++#if CONFIG_LIBVIVE_DOVI_METADATA
++#include <dovi_metadata_adapter.h>
++#else
+ AVDOVIMetadata *av_dovi_metadata_alloc(size_t *size)
+ {
+@@ -75,2 +82,3 @@
+     return NULL;
+ }
++#endif
