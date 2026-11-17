@@ -1,0 +1,83 @@
+--- a/configure
++++ b/configure
+@@ -302,4 +302,5 @@
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-swscale-setup plan standard scaling axes in Surface [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2104,4 +2105,5 @@
+     libvvenc
+     libwebp
++    libvive_swscale_setup
+     libxevd
+     libxevdb
+@@ -7434,4 +7436,6 @@
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_swscale_setup && { require libvive_swscale_setup vive_swscale_setup.h vive_swz_layout -lvive_swscale_setup;
++                                   swscale_extralibs="$swscale_extralibs libvive_swscale_setup_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -1120,4 +1120,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SWSCALE_SETUP
++#include <swscale_setup_adapter.h>
++#endif
++
+ av_cold int ff_sws_init_single_context(SwsContext *sws, SwsFilter *srcFilter,
+                                        SwsFilter *dstFilter)
+@@ -1620,4 +1624,7 @@
+ #endif
+ 
++#if CONFIG_LIBVIVE_SWSCALE_SETUP
++    SwzRequest axes = { c, srcFilter, dstFilter, cpu_flags };
++#endif
+     /* precalculate horizontal scaler filter coefficients */
+     {
+@@ -1684,4 +1691,16 @@
+         } else
+ #endif /* HAVE_MMXEXT_INLINE */
++#if CONFIG_LIBVIVE_SWSCALE_SETUP
++        {
++            ret = swz_pair(&axes, 0, flags);
++            if (ret < 0)
++                goto fail;
++        }
++    }
++    {
++        ret = swz_pair(&axes, 1, flags);
++        if (ret < 0)
++            goto fail;
++#else
+         {
+             const int filterAlign = X86_MMX(cpu_flags)     ? 4 :
+@@ -1747,4 +1766,5 @@
+         }
+ 
++#endif
+ #if HAVE_ALTIVEC
+         ret = ff_sws_init_altivec_bufs(c);
+@@ -1754,4 +1774,13 @@
+     }
+ 
++#if CONFIG_LIBVIVE_SWSCALE_SETUP
++    uint64_t workspace_status;
++    unsigned alpha = !!isALPHA(sws->src_format) | (!!isALPHA(sws->dst_format) << 1) | (CONFIG_SWSCALE_ALPHA << 2);
++    av_assert0(vive_swz_workspace((uintptr_t)&axes, sws->dst_w, dst_stride, c->dstBpc, alpha,
++                                  FF_ARRAY_ELEMS(c->dither_error), (uint32_t)AVERROR(ENOMEM), &workspace_status));
++    ret = (int)workspace_status;
++    if (ret < 0)
++        goto fail;
++#else
+     for (i = 0; i < 4; i++)
+         if (!FF_ALLOCZ_TYPED_ARRAY(c->dither_error[i], sws->dst_w + 3))
+@@ -1763,4 +1792,5 @@
+     c->uv_off   = (dst_stride>>1) + 64 / (c->dstBpc &~ 7);
+     c->uv_offx2 = dst_stride + 16;
++#endif
+ 
+     av_assert0(c->chrDstH <= dstH);
