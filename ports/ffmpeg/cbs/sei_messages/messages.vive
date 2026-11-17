@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c descriptor job table i -> present kind = ff_vive_seim_descriptor
+extern c reserve job capacity = ff_vive_seim_reserve
+extern c clear_rows job start count = ff_vive_seim_clear_rows
+extern c set_count job count = ff_vive_seim_set_count
+extern c payload_unref job i = ff_vive_seim_payload_unref
+extern c extension_unref job i = ff_vive_seim_extension_unref
+extern c free_rows job = ff_vive_seim_free_rows
+extern c row job i -> kind content = ff_vive_seim_unit
+extern c bind_list job i -> count = ff_vive_seim_list
+extern c insert_unit job i kind -> status = ff_vive_seim_insert
+extern c allocate_unit job i -> status = ff_vive_seim_allocate
+extern c remove_unit job i = ff_vive_seim_remove
+extern c header job i kind = ff_vive_seim_header
+extern c append job -> status = ff_vive_seim_append
+extern c retain job = ff_vive_seim_retain
+extern c publish job i = ff_vive_seim_publish
+extern c message job i -> kind current = ff_vive_seim_message
+extern c yield_message job i = ff_vive_seim_yield
+extern c compact job i count = ff_vive_seim_compact
+
+# Codec-specific descriptors override common ones, such as the HEVC hash.
+fn seim_lookup job goal -> found
+  table = 0
+  while table < 2
+    i = 0
+    scan:
+    present, kind = descriptor(job, table, i)?
+    guard present != 0 else next
+    if kind == goal
+      return 1
+    drop(present)
+    drop(kind)
+    i += 1
+    goto scan
+    next:
+    table += 1
+  return 0
+
+# Only the two user-data payload structures own a child reference.
+fn seim_payload_finalizer kind -> index
+  if kind == 4
+    return 1
+  if kind == 5
+    return 2
+  return 0
+
+fn seim_append_row job count capacity oom -> status
+  if count < capacity
+    clear_rows job count 1 ?
+  else
+    next = 2 * capacity + 1
+    reserve job next else failed
+    added = next - capacity
+    clear_rows job capacity added ?
+  used = count + 1
+  set_count job used ?
+  return 0
+  failed:
+  return oom
+
+private fn release job i
+  payload_unref job i ?
+  extension_unref job i ?
+
+fn seim_release_list job count
+  i = 0
+  while i < count
+    release job i ?
+    i += 1
+  free_rows job ?
+
+# The last VCL code point is inclusive. AVC has only prefix SEI.
+private fn nal_types family -> leading trailing last
+  if family == 1
+    return 6, 0, 5
+  if family == 2
+    return 39, 40, 31
+  guard family == 3
+  return 23, 24, 11
+
+# Keep opaque units intact. Existing decoded SEI wins; otherwise insert a
+# prefix before the first VCL or a suffix after the last VCL.
+private fn locate job n wanted vcl prefix -> existing at
+  i = 0
+  position = n
+  loop:
+  guard i < n else finish
+  kind, live = row(job, i)?
+  if kind == wanted && live != 0
+    return 1, i
+  if kind <= vcl
+    if prefix
+      if position == n
+        position = i
+    else
+      position = i + 1
+  drop(kind)
+  drop(live)
+  i += 1
+  goto loop
+  finish:
+  return 0, position
+
+fn seim_add job family n prefix kind has_ref invalid -> result
+  found = seim_lookup(job, kind)?
+  guard found != 0 else bad
+  nal_types family leading trailing vcl else bad
+  wanted = if prefix != 0 then leading else trailing
+  guard wanted != 0 else bad
+  existing, at = locate(job, n, wanted, vcl, prefix)?
+  if existing == 0
+    inserted = insert_unit(job, at, wanted)?
+    if (inserted >> 63) != 0
+      return inserted
+    allocated = allocate_unit(job, at)?
+    if (allocated >> 63) != 0
+      remove_unit job at ?
+      return allocated
+    header job at wanted ?
+  count = bind_list(job, at)?
+  status = append(job)?
+  if (status >> 63) != 0
+    return status
+  if has_ref
+    retain job ?
+  publish job count ?
+  return 0
+  bad:
+  return invalid
+
+private fn select_list job i leading trailing -> count
+  kind, content = row(job, i)?
+  guard content != 0
+  if kind != leading
+    guard trailing != 0, kind == trailing
+  count = bind_list(job, i)?
+
+private fn find_after job count goal edit seen -> found
+  i = 0
+  scan:
+  guard i < count else missing
+  kind, current = message(job, i)?
+  if kind == goal
+    if seen
+      yield_message job i ?
+      return 1
+    if current
+      seen = 1
+  drop(kind)
+  drop(current)
+  i += 1
+  goto scan
+  missing:
+  return 0
+
+fn seim_find job family units goal fresh missing -> result
+  nal_types family leading trailing last else none
+  i = 0
+  seen = fresh
+  scan:
+  guard i < units else none
+  select_list job i leading trailing count else advance
+  found = find_after(job, count, goal, edit seen)?
+  if found
+    return 0
+  drop(count)
+  drop(found)
+  advance:
+  i += 1
+  goto scan
+  none:
+  return missing
+
+private fn delete_matches job count goal -> left
+  i = used = count
+  while i != 0
+    i -= 1
+    kind, current = message(job, i)?
+    if kind == goal
+      release job i ?
+      used -= 1
+      set_count job used ?
+      suffix = used - i
+      if suffix
+        compact job i suffix ?
+  return used
+
+fn seim_delete job family units goal
+  nal_types family leading trailing last else done
+  i = units
+  scan:
+  guard i != 0 else done
+  i -= 1
+  select_list job i leading trailing count else advance
+  left = delete_matches(job, count, goal)?
+  if count != 0 && left == 0
+    remove_unit job i ?
+  drop(count)
+  drop(left)
+  advance:
+  goto scan
+  done:
