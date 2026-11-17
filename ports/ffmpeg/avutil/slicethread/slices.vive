@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's shared slice pool, used by codecs, filters and sample transforms.
+places: word
+arithmetic wrapping
+
+extern c job_counts ctx -> jobs active = ff_vs_job_counts
+extern c ticket ctx first -> n = ff_vs_ticket
+extern c job ctx index lane jobs active = ff_vs_job
+extern c main_call ctx = ff_vs_main
+extern c pool ctx -> threads main = ff_vs_pool
+extern c configure_jobs ctx jobs active = ff_vs_jobs
+extern c reset_ticket ctx first value = ff_vs_reset_ticket
+extern c worker_at ctx index -> worker = ff_vs_at
+extern c gate worker -> ctx mutex cond ready = ff_vs_gate
+extern c completion ctx -> mutex cond ready = ff_vs_completion
+extern c read_flag address -> value = ff_vs_flag
+extern c set_flag address value = ff_vs_set_flag
+extern c stopping ctx -> yes = ff_vs_stopping
+extern c stop ctx = ff_vs_stop
+extern c lock mutex = ff_vs_lock
+extern c unlock mutex = ff_vs_unlock
+extern c wait cond mutex = ff_vs_wait
+extern c signal cond = ff_vs_signal
+
+# Each runner receives one distinct lane and first job. Subsequent jobs are
+# taken from a common counter. The last runner notifies the caller.
+private fn jobs_on_lane ctx -> last
+  jobs, active = job_counts(ctx)?
+  lane = ticket(ctx, 1)?
+  index = lane
+  again:
+  job ctx index lane jobs active ?
+  index = ticket(ctx, 0)?
+  guard index >= jobs else again
+  return index == ((jobs + active - 1) & 0xffffffff)
+
+fn avslice_worker worker
+  ctx, m, changed, ready = gate(worker)?
+  lock m ?
+  signal changed ?
+  work:
+  set_flag ready 1 ?
+  sleeping:
+  done = read_flag(ready)?
+  if done
+    wait changed m ?
+    goto sleeping
+  finished = stopping(ctx)?
+  if finished
+    unlock m ?
+    return
+  last = jobs_on_lane(ctx)?
+  if last
+    done_mutex, complete, flag = completion(ctx)?
+    lock done_mutex ?
+    set_flag flag 1 ?
+    signal complete ?
+    unlock done_mutex ?
+  goto work
+
+private fn wake ctx count
+  i = 0
+  while i < count
+    worker = worker_at(ctx, i)?
+    parent, m, cond, ready = gate(worker)?
+    lock m ?
+    set_flag ready 0 ?
+    signal cond ?
+    unlock m ?
+    i += 1
+
+fn avslice_execute ctx jobs execute_main
+  threads, main = pool(ctx)?
+  active = min(jobs, threads)
+  configure_jobs ctx jobs active ?
+  reset_ticket ctx 1 0 ?
+  reset_ticket ctx 0 active ?
+  dedicated = main && execute_main
+  workers = active - !dedicated
+  wake ctx workers ?
+  last = 0
+  if dedicated
+    main_call ctx ?
+  else
+    last = jobs_on_lane(ctx)?
+  if !last
+    m, cond, flag = completion(ctx)?
+    lock m ?
+    awaiting:
+    done = read_flag(flag)?
+    if !done
+      wait cond m ?
+      goto awaiting
+    set_flag flag 0 ?
+    unlock m ?
+
+extern c load_context slot -> ctx = ff_vs_context
+extern c destroy object condition = ff_vs_destroy
+extern c join_thread worker = ff_vs_join
+extern c free_workers ctx = ff_vs_free_workers
+extern c free_context slot = ff_vs_free
+
+fn avslice_free slot
+  ctx = load_context(slot)?
+  guard ctx else done
+  threads, main = pool(ctx)?
+  workers = threads - !main
+  stop ctx ?
+  wake ctx workers ?
+  i = 0
+  while i < workers
+    worker = worker_at(ctx, i)?
+    parent, m, cond, flag = gate(worker)?
+    join_thread worker ?
+    destroy cond 1 ?
+    destroy m 0 ?
+    i += 1
+  m, cond, flag = completion(ctx)?
+  destroy cond 1 ?
+  destroy m 0 ?
+  free_workers ctx ?
+  free_context slot ?
+  done:
+
+extern c cpus() -> n = ff_vs_cpus
+extern c new_context slot -> ctx = ff_vs_new
+extern c new_workers ctx count -> ok = ff_vs_workers
+extern c install ctx call count = ff_vs_install
+extern c init_ticket ctx first = ff_vs_init_ticket
+extern c init_object object condition -> rc = ff_vs_init
+extern c valid_workers ctx threads = ff_vs_set_threads
+extern c bind worker ctx = ff_vs_bind
+extern c launch worker -> rc = ff_vs_launch
+
+fn avslice_create slot call n main max_auto oom -> status
+  threads = n
+  if !threads
+    count = cpus()?
+    threads = 1
+    if count > 1 && count < 0x80000000
+      threads = min(count + 1, max_auto)
+  caller = !main
+  workers = threads - caller
+  ctx = new_context(slot)?
+  guard ctx else no_memory
+  if workers
+    ok = new_workers(ctx, workers)?
+    if !ok
+      free_context slot ?
+      return oom
+  install ctx call threads ?
+  init_ticket ctx 1 ?
+  init_ticket ctx 0 ?
+  m, cond, flag = completion(ctx)?
+  rc = init_object(m, 0)?
+  if rc
+    free_workers ctx ?
+    free_context slot ?
+    return rc
+  i = 0
+  rc = init_object(cond, 1)?
+  guard rc == 0 else unwind
+  set_flag flag 0 ?
+  while i < workers
+    worker = worker_at(ctx, i)?
+    bind worker ctx ?
+    parent, wm, wc, ready = gate(worker)?
+    rc = init_object(wm, 0)?
+    guard rc == 0 else unwind
+    rc = init_object(wc, 1)?
+    if rc
+      destroy wm 0 ?
+      goto unwind
+    lock wm ?
+    set_flag ready 0 ?
+    rc = launch(worker)?
+    if rc
+      valid_workers(ctx, i + caller)?
+      unlock wm ?
+      destroy wc 1 ?
+      destroy wm 0 ?
+      avslice_free slot ?
+      return rc
+    ready_loop:
+    started = read_flag(ready)?
+    if !started
+      wait wc wm ?
+      goto ready_loop
+    unlock wm ?
+    i += 1
+  return threads
+  unwind:
+  valid_workers(ctx, i + caller)?
+  avslice_free slot ?
+  return rc
+  no_memory:
+  return oom
