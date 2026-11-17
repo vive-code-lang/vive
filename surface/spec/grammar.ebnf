@@ -130,18 +130,19 @@ logical-statements = { logical-line | logical-control } ;
 expression-list = expression, { ",", expression } ;
 logical-value = expression | "if", expression, "then", expression, "else", expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
+logical-condition = expression | "try", [ "invoke" ], frame-word, frame-arguments ;
 logical-line = ( ( "read" | "write" ), CORE-NAME, "[", expression, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | place, binary-op, "=", expression
                  | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression, [ frame-successors ]
-                 | "if", expression, ( "return" | "fail" ), [ expression-list ]
+                 | "if", logical-condition, ( "return" | "fail" ), [ expression-list ]
                  | "return", [ expression-list ] | "fail", [ expression-list ]
                  | "on", "fail", "return", [ expression-list ]
                  | ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
-                 | "until", expression | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
+                 | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", CORE-NAME, { CORE-NAME } ]
-                    | "retry" | "repeat", [ expression ] | "if", expression | "else" | "while", expression
+                    | "retry" | "repeat", [ expression ] | "if", logical-condition | "else" | "while", logical-condition
                     | "for", CORE-NAME, "in", expression
                     | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]" ),
                   NEWLINE, INDENT, logical-statements, DEDENT

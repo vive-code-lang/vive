@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 222 / contract 234 — structured conditions over operation outcomes
+
+S-FRAME-001 allows a fallible operation to drive a conditional or loop. The existing checked success and refusal frames supply the branch values, including owners returned on refusal. Tuple publication retains source evaluation order and simultaneous assignment semantics.
+
 ## Draft 221 / contract 233 — consecutive byte fields
 
 S-FRAME-001 adds typed field sequences over byte views. The frontend snapshots the initial byte offset and emits each checked access in source order. A refused field leaves earlier publications observable. Core uses the existing byte layouts and per-field refusal rules.
@@ -4219,3 +4223,5 @@ Interface review at `073e79b2aa4f2f4041896567e49de8d95d918c3e`: Reviewed typed b
 Interface review at `c56196cbe0a411f572cbe153d9d636471f44b8f4`: Review positioned success and failure places, named frame states, lexical type defaults, record forwarding and tuple iteration
 
 Interface review at `7230f2f19065ad46ce45651498702a74c56b9204`: Review packed read and write sequence expansion and per-field refusal visibility
+
+Interface review at `3396ae2166b1be2bc7370b32a963152a40025a3c`: Review direct structured operation outcomes and ordered independent scalar publication
