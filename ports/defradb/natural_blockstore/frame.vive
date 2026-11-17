@@ -3,19 +3,20 @@ import ../../../core/std/byte_order.vive
 import ../../../core/std/byte_copy.vive
 import ../../../core/std/crc32.vive
 
+places: word
+
 places past row:bytes
-places count slot:word
 
 # [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
 #  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
-private fn slot_layout(slot) -> cid start cap:word
+private fn slot_layout(slot) -> cid start cap
   guard slot <= 2
   cid = slot *% 358 +% 334
   start = cid +% 38
   select.eq(cap, slot, 2, 384, 320)
 
-fn block_slot(row, slot) -> cid start width:word
-  let c body cap:word
+fn block_slot(row, slot) -> cid start width
+  let c body cap
   c, body, cap = slot_layout(slot)?
   n = row.u16be[body -% 2]
   guard n <= cap
@@ -25,7 +26,7 @@ fn block_slot(row, slot) -> cid start width:word
 
 # The host supplies a zeroed row. Optional fields use empty views.
 fn store_block(edit row:mutbytes, slot, key body:bytes)
-  let cid start cap:word
+  let cid start cap
   cid, start, cap = slot_layout(slot)?
   keys = key.len
   size = body.len
@@ -46,7 +47,7 @@ fn store_header(edit row:mutbytes, command docid previous:bytes)
   invoke byte_copy_into(docid, row[258,40]) ?
   invoke byte_copy_into(previous, row[298,36]) ?
 
-fn store_pn_header(edit row:mutbytes, kind:word, docid version name:bytes)
+fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
   if kind == 1
     n = version.len
     guard n == 59
@@ -78,7 +79,7 @@ fn store_zero(span:bytes)
     guard v == 0
     at +%= 1
 
-fn record_envelope(edit row:mutbytes, position replay:word)
+fn record_envelope(edit row:mutbytes, position replay)
   n = row.len
   guard n == 1476
   if replay == 0
@@ -97,8 +98,8 @@ fn record_envelope(edit row:mutbytes, position replay:word)
   guard crc == stored
 
 # Locate any historic body. Zero width means absent; body starts are absolute.
-fn store_body(past, count, key:bytes) -> at width:word
-  let c start size same:word
+fn store_body(past, count, key:bytes) -> at width
+  let c start size same
   store_size(past, count)?
   n = key.len
   guard n == 36
@@ -127,8 +128,8 @@ fn store_body(past, count, key:bytes) -> at width:word
 
 # Return the latest written body of a document's slot, its own local clock,
 # and its journal ordinal. Looking up slot 2 selects the document head.
-fn store_latest(past, count, doc:bytes, slot) -> base_out at width height:word
-  let same cid start size:word
+fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
+  let same cid start size
   store_size(past, count)?
   n = doc.len
   guard n == 40
@@ -159,8 +160,8 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height:word
 
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
-fn store_retry(past, count, row) -> position:word
-  let same:word
+fn store_retry(past, count, row) -> position
+  let same
   store_size(past, count)?
   i = 0
   next:
@@ -176,8 +177,8 @@ fn store_retry(past, count, row) -> position:word
 
 # Global journal ordinals include both record families. A zero-length document
 # selects by type alone (used for the single LWW binding).
-fn store_find_record(past, count family kind:word, doc:bytes) -> first last:word
-  let same:word
+fn store_find_record(past, count family kind, doc:bytes) -> first last
+  let same
   store_size(past, count)?
   n = doc.len
   a = count
@@ -209,7 +210,7 @@ fn store_find_record(past, count family kind:word, doc:bytes) -> first last:word
   last = b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
-fn store_record_header(row) -> command width doc previous:word
+fn store_record_header(row) -> command width doc previous
   family = row.u8[3]
   guard family == 1
   opcode = row.u8[4]
@@ -222,7 +223,7 @@ fn store_record_header(row) -> command width doc previous:word
     return
   previous = 0
 
-fn store_counter_fields(row) -> kind doc version name width:word
+fn store_counter_fields(row) -> kind doc version name width
   family = row.u8[3]
   guard family == 2
   k = row.u8[4]

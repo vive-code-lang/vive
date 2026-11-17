@@ -4,11 +4,13 @@ import ../natural_counter/receiver.vive
 import ../dag_history/edges.vive
 import ../genesis_block/lww.vive
 
+places: word
+
 # PN descriptors use family 2, then 1 seed or 2 incoming. The fixed descriptor
 # holds name width, version59, padded name31, and 153 bytes of checked poststate.
 # CID/body slots keep their existing meanings: counter, other genesis LWW, root.
-private fn pn_part(row:bytes, slot:word) -> cid body width:word
-  let c at n:word
+private fn pn_part(row:bytes, slot) -> cid body width
+  let c at n
   c, at, n = block_slot(row, slot)?
   select.eq(cap, slot, 2, 384, 320)
   pad = at +% n
@@ -24,7 +26,7 @@ private fn pn_part(row:bytes, slot:word) -> cid body width:word
 # names an ordinary field, retain and authenticate its complete canonical LWW
 # body against that other named link. All genesis child links must be supplied.
 private fn pn_seed_children(row version name:bytes, edit work:mutbytes)
-  let fc f fw ec e ew rc r rw total delta lww at end major width same data limit n:word
+  let fc f fw ec e ew rc r rw total delta lww at end major width same data limit n
   invoke pn_part(row, 0, fc, f, fw) ?
   invoke pn_part(row, 1, ec, e, ew) ?
   invoke pn_part(row, 2, rc, r, rw) ?
@@ -63,8 +65,8 @@ private fn pn_seed_children(row version name:bytes, edit work:mutbytes)
     invoke pn_equal(row[selected,36], row[ec,36]) ?
   guard total == required
 
-private fn pn_transfer(src:bytes, edit dst:mutbytes, replay:word)
-  let copied:word
+private fn pn_transfer(src:bytes, edit dst:mutbytes, replay)
+  let copied
   if replay == 1
     invoke pn_equal(src, dst) ?
     return
@@ -73,7 +75,7 @@ private fn pn_transfer(src:bytes, edit dst:mutbytes, replay:word)
 # Expand the checked receiver's full state from one immutable seed plus the
 # latest verified poststate. Seed metadata and its two CIDs are stored once.
 private fn expand_pn(seed latest:bytes, edit out:mutbytes)
-  let copied:word
+  let copied
   invoke byte_copy(latest[96,9], out[0,9], copied) ?
   n = seed[5]
   out[9] = n
@@ -92,10 +94,9 @@ private fn expand_pn(seed latest:bytes, edit out:mutbytes)
   invoke byte_copy(latest[105,144], out[213,144], copied) ?
 
 places past:bytes
-places count:word
 
-fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position:word
-  let first last:word
+fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position
+  let first last
   n = out.len
   guard n == 357
   first, last = store_find_record(past, count, 2, 0, doc)?
@@ -105,8 +106,8 @@ fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position:word
     invoke expand_pn(past[seed,1476], past[latest,1476], out) ?
   position = last
 
-private fn pn_original_receipt(past, count, row:bytes) -> ticket:word
-  let same:word
+private fn pn_original_receipt(past, count, row:bytes) -> ticket
+  let same
   i = 0
   next:
   guard i < count
@@ -133,8 +134,8 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket:word
 
 # The receipt owns the journal ordinal; on a retry the returned state remains
 # current. A physically duplicated record on cold replay is corruption.
-fn store_pn_admit(past, count, edit row work post:mutbytes, replay:word) -> verdict position:word
-  let fc f fw ec e ew rc r rw first last old old_last same:word
+fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict position
+  let fc f fw ec e ew rc r rw first last old old_last same
   n = work.len
   guard 1947 <= n
   n = post.len

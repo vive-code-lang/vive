@@ -4,15 +4,16 @@ import response.vive
 import query.vive
 import schema.vive
 
+places: word
+
 places collection:TypedCollection
 places body:bytes
 places scratch:mutbytes
-places code schema:word
 
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
-private fn put_entry(edit doc:TypedDocument, edit slot:word, edit frame:bytes) -> code
-  let reason:word
+private fn put_entry(edit doc:TypedDocument, edit slot, edit frame:bytes) -> code
+  let reason
   invoke put_frame(..) -> accepted, refused
   accepted:
   return 0
@@ -21,7 +22,7 @@ private fn put_entry(edit doc:TypedDocument, edit slot:word, edit frame:bytes) -
 
 # Build the entire replacement before publishing it to the collection.
 private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
-  let size:word, i:word, slot:word, width:word, code:word, cap:word
+  let size i slot width code cap
   size = body.len
   i = 3
   cap = 4
@@ -54,9 +55,9 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
   reason = 3
   fail
 
-signature write_document_signature(edit collection, schema op:word, edit row:word, edit body, edit scratch) -> code
+signature write_document_signature(edit collection, schema op, edit row, edit body, edit scratch) -> code
 private fn write_document: write_document_signature
-  let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>, reason:word
+  let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>, reason
   invoke read_document(..) -> check, invalid
   invalid:
   return reason
@@ -142,7 +143,7 @@ fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scrat
   bad_version:
   code = 5
 
-private fn apply_batch(edit collection, schema, edit body, edit count:word, edit scratch) -> code
+private fn apply_batch(edit collection, schema, edit body, edit count, edit scratch) -> code
   let staged:TypedCollection
   guard 0 < count else malformed
   view = &collection
@@ -178,7 +179,7 @@ private fn apply_batch(edit collection, schema, edit body, edit count:word, edit
   malformed:
   code = 1
 
-fn collection_field_value(edit collection:ref<TypedCollection>, edit row:word, slot inclusive:word, edit out:mutbytes) -> code size:word
+fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot inclusive, edit out:mutbytes) -> code size
   let doc:ref<TypedDocument>, field:ref<Field>
   invoke typed_collection_get_visible(collection, row, ..) else missing_row
   invoke document_get(doc, slot, field) else missing_field
@@ -202,7 +203,7 @@ fn collection_field_value(edit collection:ref<TypedCollection>, edit row:word, s
 
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
-fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) -> size next_schema:word
+fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) -> size next_schema
   let view:ref<TypedCollection>
   next_schema = schema
   n = body.len

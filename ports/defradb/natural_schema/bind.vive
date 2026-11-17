@@ -5,19 +5,21 @@ import ../schema_block/collection.vive
 import ../bootstrap_typed_client/natural_mapping.vive
 import ../../../core/std/byte_copy.vive
 
+places: word
+
 places sdl:bytes
 places records:mutbytes
 
 # Each diagnostic record is u16be body size, the 36-byte CID, then the body.
-private fn schema_record(edit records, at size:word, identity:bytes) -> next:word
-  let copied:word
+private fn schema_record(edit records, at size, identity:bytes) -> next
+  let copied
   records.u16be[at] = size
   frame = at +% 2
   invoke byte_copy(identity[0,36], records[frame,36], copied) ?
   next = (at +% 38) +% size
 
-private fn schema_field(name:bytes, crdt scalar:word, edit records, at:word, edit scratch identity member:mutbytes) -> next:word
-  let size copied:word
+private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch identity member:mutbytes) -> next
+  let size copied
   body = at +% 38
   cap = records.len
   guard body <= cap
@@ -27,8 +29,8 @@ private fn schema_field(name:bytes, crdt scalar:word, edit records, at:word, edi
   next = schema_record(edit records, at, size, identity)?
 
 # Parse one declaration, emit its field block and append the matching slot.
-private fn mapped_field(sdl, at:word, edit bind:mutbytes, binding_at:word, edit records, record_at:word, edit scratch identity member:mutbytes) -> next bound stored:word
-  let field_at field_width kind_at kind_width scalar tag record_end copied:word
+private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, record_at, edit scratch identity member:mutbytes) -> next bound stored
+  let field_at field_width kind_at kind_width scalar tag record_end copied
   field_at, field_width, kind_at, kind_width = sdl_field_tokens(sdl, at)?
   invoke sdl_scalar(sdl[kind_at,kind_width], ..) ?
   invoke schema_field(sdl[field_at,field_width], 1, scalar, records, record_at, .., record_end) ?
@@ -44,8 +46,8 @@ private fn mapped_field(sdl, at:word, edit bind:mutbytes, binding_at:word, edit 
 # Complete framed opcode 17 plus the actual implicit field, user fields and
 # collection definition. Scratch is 256 constructor bytes, 95 identity bytes,
 # three 36-byte member CIDs and the six literal bytes of the implicit name.
-private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes:word
-  let collection_at collection_width next bound stored following copied size packed_size:word
+private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes
+  let collection_at collection_width next bound stored following copied size packed_size
   invoke sdl_collection_header(sdl, 0, collection_at, collection_width, pos) ?
   invoke schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
   bind.u16be[1] = 0x0111
@@ -85,14 +87,14 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   written = binding_at
   record_bytes = packed_size
 
-fn natural_schema_binding(sdl, edit bind records work:mutbytes) -> written record_bytes:word
+fn natural_schema_binding(sdl, edit bind records work:mutbytes) -> written record_bytes
   invoke valid_utf8(sdl) ?
   work.u32be[459] = 0x5f646f63
   work.u16be[463] = 0x4944
   invoke bind_collection(.., work[0,256], work[256,95], work[351,108], work[459,6], written, record_bytes) ?
 
 # Registry order follows the textual VersionID in each binding frame.
-fn natural_schema_version_prefix(bind:bytes) -> prefix:word = Word(bind.u64be[11])
+fn natural_schema_version_prefix(bind:bytes) -> prefix = Word(bind.u64be[11])
 
-fn natural_schema_version_order(left right:bytes) -> order:word
+fn natural_schema_version_order(left right:bytes) -> order
   invoke byte_compare(left[4,59], right[4,59], order) ?

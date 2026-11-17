@@ -3,25 +3,26 @@ import composite.vive
 import value.vive
 import ../cid_parse/decode.vive
 
+places: word
+
 # A predecessor is one typed CID. Re-encode it before writing its DAG-CBOR tag.
-private fn canonical_head(input:bytes, edit frame:mutbytes) -> size:word
-  let status version codec hash offset length consumed:word
+private fn canonical_head(input:bytes, edit frame:mutbytes) -> size
+  let status version codec hash offset length consumed
   status, version, codec, hash, offset, length, consumed = decode(input)?
   guard status == 0
   limit = input.len
   guard consumed == limit
   invoke encode(version, codec, hash, input[offset,length], frame, size) ?
 
-places written:word
 
-fn previous_head_at(edit output:mutbytes, cursor:word, input:bytes, edit scratch:mutbytes) -> written
-  let width:word
+fn previous_head_at(edit output:mutbytes, cursor, input:bytes, edit scratch:mutbytes) -> written
+  let width
   width = canonical_head(input, edit scratch)?
   invoke cbor_single_head_at(output, cursor, scratch[0,width], written) ?
 
 # Advance the document independently of the field heights and link just the writes.
-fn updated_links(version old_parent:bytes, document_priority count:word, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written
-  let delta_end links:word
+fn updated_links(version old_parent:bytes, document_priority count, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written
+  let delta_end links
   guard document_priority < 0xffffffffffffffff
   next = document_priority +% 1
   invoke composite_delta_block(3, version, next, 1, parent, delta_end) ?
@@ -29,8 +30,8 @@ fn updated_links(version old_parent:bytes, document_priority count:word, name_a 
   written = composite_links(edit parent, links, count, name_a, frame_a, name_b, frame_b, edit scratch)?
 
 # Finish a linear update by hashing the field and linking it in the next composite.
-fn update_composite(version name field old_parent:bytes, document_priority:word, edit parent work:mutbytes) -> written
-  let size:word
+fn update_composite(version name field old_parent:bytes, document_priority, edit parent work:mutbytes) -> written
+  let size
   invoke document_block_cid(field, work[0,136], work[136,36]) ?
   invoke updated_links(.., 1, name, work[136,36], name, work[136,36], parent, work[0,136], size) ?
   invoke document_block_cid(parent[0,size], work[0,136], work[172,36]) ?

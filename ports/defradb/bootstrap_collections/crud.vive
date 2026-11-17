@@ -1,8 +1,8 @@
 import collections.vive
 
-places result:word
+places: word
 
-private fn first_field(edit registry:Registry, selector handle:word) -> result
+private fn first_field(edit registry:Registry, selector handle) -> result
   field = 0
   view = &registry
   invoke collection_get(view, .., result) else missing
@@ -12,16 +12,16 @@ private fn first_field(edit registry:Registry, selector handle:word) -> result
   drop(view)
   fail
 
-private proc check_bit in mask:word actual:word wanted:word ok = err =
-surface -> mask {
-  if actual == wanted { return mask *% 2 +% 1; }
-  return mask *% 2;
-}
-end
+private fn check_bit(edit mask, actual wanted)
+  if actual == wanted
+    mask = mask *% 2 +% 1
+    return
+  mask = mask *% 2
+  return
 
 # Each observation comes from one registry while both collections keep the same local handle.
-fn history(edit initial:word, sibling updated reused which:word) -> result
-  let registry:Registry, input observations:owner, before edited peer after_delete last unexpected:word
+fn history(edit initial, sibling updated reused which) -> result
+  let registry:Registry, input observations:owner, before edited peer after_delete last unexpected
   left = 0
   right = 1
   row = 0

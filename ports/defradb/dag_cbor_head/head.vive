@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 # Number of bytes in a shortest CBOR head with this unsigned argument.
-fn cbor_head_size(value:word) -> size:word
+fn cbor_head_size(value) -> size
   if value < 24 return 1
   if value <= 255 return 2
   if value <= 65535 return 3
@@ -9,8 +11,8 @@ fn cbor_head_size(value:word) -> size:word
   return 9
 
 # Emit a CBOR data-item head for major types 0..6. No write on refusal.
-fn cbor_head(major value:word, output:mutbytes) -> written:word
-  let size:word
+fn cbor_head(major value, output:mutbytes) -> written
+  let size
   guard major < 7
   capacity = output.len
   invoke cbor_head_size(..) ?

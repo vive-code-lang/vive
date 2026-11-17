@@ -1,6 +1,8 @@
 import ../../../core/std/byte_order.vive
 import ../bootstrap_typed_fields/utf8.vive
 
+places: word
+
 # A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
 private fn natural_version(text:bytes)
   size = text.len
@@ -53,10 +55,9 @@ private fn natural_name(name:bytes)
   guard i >= n else next
 
 places layout:bytes
-places slot:word
 
 # Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
-fn natural_mapping_field(layout, slot) -> tag start width:word
+fn natural_mapping_field(layout, slot) -> tag start width
   count = layout[0]
   guard slot < count
   at = 60
@@ -75,8 +76,8 @@ fn natural_mapping_field(layout, slot) -> tag start width:word
   start = pos
   width = len
 
-private fn natural_mapping_item(layout, slot) -> at width:word
-  let tag pos len:word
+private fn natural_mapping_item(layout, slot) -> at width
+  let tag pos len
   tag, pos, len = natural_mapping_field(layout, slot)?
   guard 1 <= tag
   guard tag <= 3
@@ -85,7 +86,7 @@ private fn natural_mapping_item(layout, slot) -> at width:word
   width = len
 
 fn natural_mapping_valid(layout)
-  let a aw b bw same:word
+  let a aw b bw same
   n = layout.len
   guard 60 <= n
   invoke natural_version(layout[1,59]) ?
@@ -103,8 +104,8 @@ fn natural_mapping_valid(layout)
   guard end == n
 
 # Decode one mapped public field without allocating an owned row.
-fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset:word, size:word) -> kind bits name_at name_size:word ! reason:word
-  let declared:word, tag:word, payload:word, pos:word, len:word, number:word, k:word, start:word
+fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
+  let declared tag payload pos len number k start
   invoke natural_mapping_field(.., declared, pos, len) else outside
   guard size <= 65 else wide
   guard 0 < size else malformed

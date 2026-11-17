@@ -1,6 +1,8 @@
+places: word
+
 # No split input selects the legacy caller. Otherwise choose the write from permitted matches.
-fn upsert_action(val matched:word, val has_create has_update:bool) -> action:word ! action
-  let create update:word
+fn upsert_action(val matched, val has_create has_update:bool) -> action ! action
+  let create update
   bool-word(create, has_create)
   bool-word(update, has_update)
   if create == 0 && update == 0

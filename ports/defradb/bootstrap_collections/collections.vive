@@ -2,8 +2,9 @@ import ../bootstrap_owned_table/table.vive
 
 private record Registry tables:slots<Table>
 
+places: word
+
 places registry:Registry
-places handle selector:word
 
 fn registry_create() -> registry
   let tables:slots<Table>
@@ -31,7 +32,7 @@ private fn take_collection(take registry, edit selector) -> tables:slots<Table>,
   with move registry as tables
     slots.take(tables, selector, table) ?
 
-private fn finish_change(take tables:slots<Table>, edit selector, take table:Table, changed:word) -> registry ! registry
+private fn finish_change(take tables:slots<Table>, edit selector, take table:Table, changed) -> registry ! registry
   # The slot came from take_collection. Restore it even if the row operation refused.
   slots.put(tables, selector, table) else invalid
   pack(registry, tables)
@@ -68,7 +69,7 @@ fn collection_delete(edit registry, edit selector handle)
   restore:
   invoke finish_change(..) ?
 
-fn collection_get(edit registry:ref<Registry>, selector handle field:word) -> value:word
+fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
   let table:ref<Table>
   tables = &registry.tables
   slots.borrow(table, tables, selector) else missing
@@ -82,7 +83,7 @@ fn collection_get(edit registry:ref<Registry>, selector handle field:word) -> va
   drop(tables)
   fail
 
-fn collection_next(edit registry:ref<Registry>, selector start field filtered filter_field expected:word) -> handle present value:word
+fn collection_next(edit registry:ref<Registry>, selector start field filtered filter_field expected) -> handle present value
   let table:ref<Table>
   tables = &registry.tables
   slots.borrow(table, tables, selector) else missing

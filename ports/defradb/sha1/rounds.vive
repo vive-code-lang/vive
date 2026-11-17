@@ -1,22 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-private fn sha1_rotate(edit value count:word)
-  let left:word, right:word, shift:word
+places: word
+
+private fn sha1_rotate(edit value count)
+  let left right shift
   left = value <<% count
   shift = 32 -% count
   right = value >>% shift
   value = left | right
   value = value & 0xffffffff
 
-places round value:word
 
 private fn sha1_schedule_at(ring:bytes, round, edit value)
-  let offset:word
+  let offset
   offset = round & 15
   offset <<%= 2
   value = ring.u32be[offset]
 
 private fn sha1_schedule(edit ring:mutbytes, edit round value)
-  let index:word, part:word, offset:word, w:word
+  let index part offset w
   w = 0
   part = 0
   invoke sha1_schedule_at(.., w) ?
@@ -31,15 +32,15 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
     ring.u32be[offset] = w
   value = w
 
-private fn sha1_accumulate(context:mutbytes, offset:word, edit value)
-  let old:word
+private fn sha1_accumulate(context:mutbytes, offset, edit value)
+  let old
   old = context.u32be[offset]
   value = value +% old
   value = value & 0xffffffff
   context.u32be[offset] = value
 
-private fn sha1_round(edit ring:mutbytes, edit round, a:word, edit b:word, c d:word, edit e:word)
-  let w:word, f:word, k:word, temp:word
+private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
+  let w f k temp
   w = 0
   invoke sha1_schedule(.., w) ?
   if !(round < 20)
@@ -75,7 +76,7 @@ private fn sha1_round(edit ring:mutbytes, edit round, a:word, edit b:word, c d:w
   e = temp & 0xffffffff
 
 fn sha1_compress_portable(edit context:mutbytes)
-  let a:word, b:word, c:word, d:word, e:word, round:word
+  let a b c d e round
   a = context.u32be[0]
   b = context.u32be[4]
   c = context.u32be[8]

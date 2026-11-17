@@ -9,7 +9,9 @@ import ../../../core/std/byte_copy.vive
 # previous image means that the creation has no preceding generation.
 private record NaturalHistory original:PackedBytes current:PackedBytes previous:PackedBytes
 
-fn generation_at(image:bytes, slot:word) -> height start width:word
+places: word
+
+fn generation_at(image:bytes, slot) -> height start width
   guard slot <= 2
   priority = image.u64be[slot *% 8]
   n = image.u16be[slot *% 2 +% 24]
@@ -27,10 +29,9 @@ fn generation_at(image:bytes, slot:word) -> height start width:word
 
 places old:bytes
 places image work:mutbytes
-places a b size:word
 
-private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h:word, edit image) -> size
-  let copied:word
+private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> size
+  let copied
   n = first.len
   m = second.len
   p = parent.len
@@ -49,12 +50,12 @@ private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h:wor
   invoke byte_copy(parent, image[at,p], copied) ?
   size = at +% p
 
-private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h:word, edit image) -> value:PackedBytes
-  let n:word
+private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> value:PackedBytes
+  let n
   n = generation_image(first, a, second, b, parent, h, edit image)?
   invoke packed_from(image, 0, n, value) ?
 
-fn natural_genesis_image(first a b parent:word, work:bytes, edit image) -> size
+fn natural_genesis_image(first a b parent, work:bytes, edit image) -> size
   select.eq(first_height, a, 0, 0, 1)
   select.eq(second_height, b, 0, 0, 1)
   if first == 0
@@ -62,14 +63,14 @@ fn natural_genesis_image(first a b parent:word, work:bytes, edit image) -> size
     return
   invoke generation_image(work[400,b], second_height, work[80,a], first_height, work[720,parent], 1, ..) ?
 
-fn natural_history_new(edit body:bytes, first a b parent:word, work:bytes, edit image) -> history:NaturalHistory
-  let width:word, original current previous:PackedBytes
+fn natural_history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> history:NaturalHistory
+  let width, original current previous:PackedBytes
   invoke natural_genesis_image(.., width) else unavailable
   invoke packed_from(image, 0, width, current) else unavailable
   n = body.len
   invoke packed_from(body, 0, n, original) else drop_current
   invoke packed_from(body, 0, 0, previous) else drop_origin
-  pack(history, original, current, previous)
+  pack(history, ..)
   return
   drop_origin:
   drop(original)
@@ -80,12 +81,12 @@ fn natural_history_new(edit body:bytes, first a b parent:word, work:bytes, edit 
 
 fn natural_history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
   let original current previous:PackedBytes
-  unpack(history, original, current, previous)
+  unpack(history, ..)
   drop(previous)
   pack(history, original, next, current)
 
 fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
-  let original:ref<PackedBytes>, n:word
+  let original:ref<PackedBytes>, n
   original = &history.original
   invoke packed_len(original, n) else failed
   invoke packed_write(original, out, 0) else failed
@@ -95,8 +96,8 @@ fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes)
   drop(original)
   fail
 
-fn natural_generation(edit history:ref<NaturalHistory>, generation:word, edit image) -> length:word
-  let source:ref<PackedBytes>, n:word
+fn natural_generation(edit history:ref<NaturalHistory>, generation, edit image) -> length
+  let source:ref<PackedBytes>, n
   if generation == 0
     source = &history.current
   else
@@ -115,8 +116,8 @@ fn natural_generation(edit history:ref<NaturalHistory>, generation:word, edit im
 # 36-byte frame holds the predecessor. The final four bytes hold the field sizes.
 # Emit one dirty field from its own predecessor. The composite may already have
 # advanced while this field was unchanged, or the field may never have existed.
-private fn natural_field_bytes(version name:bytes, kind bits:word, text:bytes, slot:word, old, edit data fields hash frames previous:mutbytes, widths:mutbytes)
-  let h pos old_size data_size field_size:word
+private fn natural_field_bytes(version name:bytes, kind bits, text:bytes, slot, old, edit data fields hash frames previous:mutbytes, widths:mutbytes)
+  let h pos old_size data_size field_size
   invoke scalar_value(kind, bits, text, data, data_size) ?
   h, pos, old_size = generation_at(old, slot)?
   if old_size == 0
@@ -130,8 +131,8 @@ private fn natural_field_bytes(version name:bytes, kind bits:word, text:bytes, s
   frame_at = slot *% 36
   invoke document_block_cid(fields[field_at,field_size], hash, frames[frame_at,36]) ?
   widths.u16be[slot *% 2] = field_size
-private fn natural_updated_field(edit layout command:bytes, edit length at:word, edit old, edit work) -> slot name namesize next:word ! reason:word
-  let s:word, key:word, key_len:word, end:word, kind:word, bits:word, text:word, width:word
+private fn natural_updated_field(edit layout command:bytes, edit length at, edit old, edit work) -> slot name namesize next ! reason:word
+  let s key key_len end kind bits text width
   invoke natural_entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) -> value, refused
   value:
   invoke natural_field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4]) else unavailable
@@ -147,8 +148,8 @@ private fn natural_updated_field(edit layout command:bytes, edit length at:word,
 
 # Keep the unchanged field byte-for-byte in the new row generation. Only the
 # explicitly supplied fields are named in the composite's new links.
-private fn natural_next_field(old, slot mask:word, edit work) -> height width:word
-  let prev pos n copied:word
+private fn natural_next_field(old, slot mask, edit work) -> height width
+  let prev pos n copied
   prev, pos, n = generation_at(old, slot)?
   bits = mask >>% slot
   if (bits & 1) == 1
@@ -161,8 +162,8 @@ private fn natural_next_field(old, slot mask:word, edit work) -> height width:wo
   height = prev
   width = n
 
-private fn natural_parent(version old:bytes, count:word, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size:word
-  let h p old_size n:word
+private fn natural_parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
+  let h p old_size n
   h, p, old_size = generation_at(old, 2)?
   invoke document_block_cid(old[p,old_size], hash, previous) ?
   frame_a = a *% 36
@@ -171,8 +172,8 @@ private fn natural_parent(version old:bytes, count:word, name_a:bytes, a, name_b
   height = h +% 1
   size = n
 
-fn natural_successor(edit layout command:bytes, edit length count:word, edit old, edit work image) -> generation:PackedBytes ! reason:word
-  let a:word, name_a:word, len_a:word, next:word, b:word, name_b:word, len_b:word, end:word, mask:word, bit:word, parent:word, next_h:word, ah:word, aw:word, bh:word, bw:word
+fn natural_successor(edit layout command:bytes, edit length count, edit old, edit work image) -> generation:PackedBytes ! reason:word
+  let a name_a len_a next b name_b len_b end mask bit parent next_h ah aw bh bw
   if count == 0
     guard length == 3 else malformed
     invoke natural_composite_only(layout[1,59], old, 1, ..) else unavailable
@@ -209,8 +210,8 @@ fn natural_successor(edit layout command:bytes, edit length count:word, edit old
   fail
 
 # Empty patches and deletes advance only the composite and keep both field heads.
-fn natural_composite_only(version old:bytes, status:word, edit work image) -> generation:PackedBytes
-  let h previous width cursor size a ap aw b bp bw:word
+fn natural_composite_only(version old:bytes, status, edit work image) -> generation:PackedBytes
+  let h previous width cursor size a ap aw b bp bw
   h, previous, width = generation_at(old, 2)?
   guard h < 0xffffffffffffffff
   invoke document_block_cid(old[previous,width], work[1104,136], work[1240,36]) ?

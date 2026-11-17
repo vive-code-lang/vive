@@ -1,6 +1,8 @@
+places: word
+
 # Only the first ASCII hyphen ends the multibase version. UUID hyphens remain
 # in the second slice that Rust passes to its UUID parser.
-fn split_doc_id(text:bytes) -> offset:word ! offset
+fn split_doc_id(text:bytes) -> offset ! offset
   offset = 0
   value = 0
   scan:
@@ -11,8 +13,8 @@ fn split_doc_id(text:bytes) -> offset:word ! offset
 
 # Both formats read one unsigned LEB128 version. Binary IDs reject short input
 # before reporting a bad version and locate the UUID by canonical version size.
-fn doc_id_version(input:bytes, val binary:bool, val expected:word) -> version uuid_start:word, unsupported:bool ! version uuid_start unsupported
-  let mode:word
+fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_start, unsupported:bool ! version uuid_start unsupported
+  let mode
   version = 0
   uuid_start = 0
   bool-set(unsupported, false)

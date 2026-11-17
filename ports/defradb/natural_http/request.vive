@@ -22,11 +22,12 @@ private table http_words u8
   "/api/v1/graphql"  # /api/v1/graphql
 end
 
+places: word
+
 places collection line text wire:bytes
-places body_at body_len id_at id_len method selector_at selector_len show_deleted:word
 
 # Compare a bounded byte view with one of the fixed protocol words.
-private fn http_word(text, first width fold:word) -> same:word
+private fn http_word(text, first width fold) -> same
   size = text.len
   guard size == width else different
   i = 0
@@ -49,8 +50,8 @@ private fn http_word(text, first width fold:word) -> same:word
   same = 0
 
 # Return the first byte of the body, or zero while the header is incomplete.
-private fn http_head_end(wire) -> end:word
-  let lf:word
+private fn http_head_end(wire) -> end
+  let lf
   size = wire.len
   start = 0
   scan:
@@ -72,7 +73,7 @@ private fn http_head_end(wire) -> end:word
   end = 0
 
 private fn http_method(text) -> method
-  let same:word
+  let same
   width = text.len
   if width != 4
     guard width != 3 else get
@@ -98,8 +99,8 @@ private fn http_method(text) -> method
   method = op
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
-private fn http_route(line collection, stock:word) -> method action id_at id_len show_deleted selector_at selector_len:word
-  let stop same op name match:word
+private fn http_route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
+  let stop same op name match
   size = line.len
   stop = byte_find(line, 0, 32)?
   invoke http_method(line[0,stop], op) ?
@@ -187,7 +188,7 @@ private fn http_route(line collection, stock:word) -> method action id_at id_len
 
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
-private fn http_token_byte(ch:word)
+private fn http_token_byte(ch)
   guard ((ch | 32) -% 97) >= 26 else yes
   guard (ch -% 48) >= 10 else yes
   guard ch != 33 else yes
@@ -206,8 +207,8 @@ private fn http_token_byte(ch:word)
   yes:
 
 # Locate and validate the name and the trimmed value of one field line.
-private fn http_field(line) -> colon value_at value_len:word
-  let split:word
+private fn http_field(line) -> colon value_at value_len
+  let split
   size = line.len
   split = byte_find(line, 0, 58)?
   guard 0 < split
@@ -246,7 +247,7 @@ private fn http_field(line) -> colon value_at value_len:word
 # The development authority accepts DNS labels, IPv4 text and bracketed
 # loopback. An optional port is decimal. The socket always binds loopback.
 private fn http_host(host:bytes)
-  let next port:word
+  let next port
   size = host.len
   ch = host[0]
   if ch == 91
@@ -295,8 +296,8 @@ private fn http_host(host:bytes)
 
 # Parse framing fields once the entire head is available. This profile
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
-private fn http_body_length(header:bytes, start method:word) -> length:word
-  let lf name val count same next n:word
+private fn http_body_length(header:bytes, start method) -> length
+  let lf name val count same next n
   at = start
   host = 0
   has_length = 0
@@ -348,8 +349,8 @@ private fn http_body_length(header:bytes, start method:word) -> length:word
 
 # A zero method is a valid incomplete prefix. Completed requests return
 # borrowed offsets into wire. A malformed or overlong request returns err.
-private fn http_decode(wire collection, stock:word) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
-  let head lf op action id ids visible selector width body:word
+private fn http_decode(wire collection, stock) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
+  let head lf op action id ids visible selector width body
   size = wire.len
   guard size <= 12288
   head = http_head_end(wire)?
@@ -368,7 +369,7 @@ private fn http_decode(wire collection, stock:word) -> method id_at id_len body_
     field = 0
 
 fn natural_http_request(wire collection) -> method id_at id_len body_at body_len
-  let visible selector width:word
+  let visible selector width
   invoke http_decode(wire, collection, 0, .., visible, selector, width) ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
@@ -376,20 +377,19 @@ fn natural_http_request(wire collection) -> method id_at id_len body_at body_len
 fn natural_http_stock_request(wire collection) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
   invoke http_decode(wire, collection, 1, ..) ?
 
-private proc http_hex in byte:word value?:word ok = value err =
-surface {
-  digit := byte -% 48;
-  if digit < 10 { return digit; }
-  letter := (byte | 32) -% 97;
-  if letter >= 6 { return; }
-  return letter +% 10;
-}
-end
+private fn http_hex(byte) -> value
+  digit = byte -% 48
+  if digit < 10
+    return digit
+  letter = (byte | 32) -% 97
+  if letter >= 6
+    fail
+  return letter +% 10
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,
 # and Go discards a parameter containing an unescaped semicolon.
-private fn http_query_octet(text, at:word) -> next value:word
-  let low:word
+private fn http_query_octet(text, at) -> next value
+  let low
   ch = text[at]
   if ch != 37
     if ch == 43
@@ -422,8 +422,8 @@ private table catalog_query_words u8
   99 111 108 108 101 99 116 105 111 110 95 105 100  # collection_id
 end
 
-private fn catalog_word(encoded:bytes, start width:word) -> same:word
-  let next value:word
+private fn catalog_word(encoded:bytes, start width) -> same
+  let next value
   n = encoded.len
   i = 0
   j = 0
@@ -445,8 +445,8 @@ private fn catalog_word(encoded:bytes, start width:word) -> same:word
   same = 0
 
 # strconv.ParseBool accepts six spellings for each value.
-private fn catalog_bool(text) -> value:word
-  let next octet:word
+private fn catalog_bool(text) -> value
+  let next octet
   size = text.len
   pos = 0
   used = 0
@@ -486,8 +486,8 @@ private fn catalog_bool(text) -> value:word
 
 # Return the first name, version ID, collection ID and Boolean. Bad percent escapes drop their
 # parameter as in net/url.ParseQuery; unknown options have no catalog effect.
-private fn catalog_options(line, start tail:word) -> code selector count inactive version_at version_len collection_at collection_len:word
-  let pair key same flag:word
+private fn catalog_options(line, start tail) -> code selector count inactive version_at version_len collection_at collection_len
+  let pair key same flag
   ch = line[start]
   guard ch == 63
   at = start +% 1
@@ -563,7 +563,7 @@ private fn catalog_options(line, start tail:word) -> code selector count inactiv
   collection_len = collection_size
 
 private fn http_query_valid(text)
-  let next value:word
+  let next value
   size = text.len
   pos = 0
   scan:
@@ -575,8 +575,8 @@ private fn http_query_valid(text)
   goto scan
   done:
 
-fn natural_http_query_name(text, out:mutbytes) -> written:word
-  let next value:word
+fn natural_http_query_name(text, out:mutbytes) -> written
+  let next value
   size = text.len
   pos = 0
   i = 0
@@ -593,8 +593,8 @@ fn natural_http_query_name(text, out:mutbytes) -> written:word
   written = i
 
 # Point document paths use the stock route and the collection in that path.
-private fn http_registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len:word
-  let space op same name width:word
+private fn http_registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
+  let space op same name width
   space = byte_find(line, 0, 32)?
   invoke http_method(line[0,space], op) ?
   path = space +% 1
@@ -658,8 +658,8 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   selector_at = selector
   selector_len = count
 
-fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len:word
-  let head lf op action id ids visible selector width name name_len body:word
+fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len
+  let head lf op action id ids visible selector width name name_len body
   size = wire.len
   guard size <= 12288
   head = http_head_end(wire)?

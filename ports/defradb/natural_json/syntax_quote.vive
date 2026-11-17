@@ -2,8 +2,10 @@
 import syntax_print.vive
 import ../../../core/std/byte_copy.vive
 
+places: word
+
 # Decode one scalar. Go quotes each bad input byte separately.
-fn quote_rune(text:bytes, at:word) -> point width:word
+fn quote_rune(text:bytes, at) -> point width
   first = text[at]
   if first < 128
     return first, 1
@@ -49,7 +51,7 @@ private table quote_control u8
 end
 
 # Use two backslashes for a Go escape inside JSON, one for an outer HTML escape.
-private fn quote_hex(out:mutbytes, at slashes letter value count:word) -> next:word
+private fn quote_hex(out:mutbytes, at slashes letter value count) -> next
   out[at] = 92
   pos = at +% 1
   if slashes == 2
@@ -75,8 +77,8 @@ private fn quote_hex(out:mutbytes, at slashes letter value count:word) -> next:w
 
 # Append fmt.Sprintf("%q", text) inside an already-open Go JSON string.
 # The Go quotes around the fragment are included and escaped for JSON.
-fn syntax_quote(text:bytes, edit out:mutbytes, at:word) -> next:word
-  let scalar after printable copied:word
+fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
+  let scalar after printable copied
   size = text.len
   out.u16be[at] = 0x5c22
   pos = at +% 2

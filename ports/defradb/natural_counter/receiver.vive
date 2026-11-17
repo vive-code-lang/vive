@@ -2,12 +2,14 @@
 import blocks.vive
 import ../../../core/std/byte_ranges.vive
 
+places: word
+
 # State stores the total (0), applied count (8), name width (9), base-field
 # presence (10), version (11), field name (70), base root (101), base field
 # (137), DocID (173), sorted applied field CIDs (213) and sorted root CIDs (285).
 # With one genesis and at most two sibling updates, applied fields are also tips.
-fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output:mutbytes) -> verdict:word
-  let linked link_width nonce data_size field_size copied:word
+fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output:mutbytes) -> verdict
+  let linked link_width nonce data_size field_size copied
   n = output.len
   guard n == 357
   n = scratch.len
@@ -65,8 +67,8 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   bad_link:
   verdict = 6
 
-private fn pn_seen(tips:bytes, count:word, cid:bytes) -> found:word
-  let same:word
+private fn pn_seen(tips:bytes, count, cid:bytes) -> found
+  let same
   guard count != 0 else absent
   invoke byte_equal(tips[0,36], cid, same) ?
   guard same != 1 else present
@@ -79,8 +81,8 @@ private fn pn_seen(tips:bytes, count:word, cid:bytes) -> found:word
   absent:
   found = 0
 
-private fn pn_add_tip(old:bytes, count:word, cid:bytes, edit work next:mutbytes)
-  let order copied:word
+private fn pn_add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
+  let order copied
   if count == 0
     invoke byte_copy(cid, next[0,36], copied) ?
     return
@@ -95,8 +97,8 @@ private fn pn_add_tip(old:bytes, count:word, cid:bytes, edit work next:mutbytes)
 
 # Both claims and the full canonical field/root relationship are checked before
 # idempotence or capacity. Refusals never publish a new output image.
-fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutbytes) -> verdict:word
-  let delta nonce f r known copied:word
+fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutbytes) -> verdict
+  let delta nonce f r known copied
   n = output.len
   guard n == 357
   n = scratch.len

@@ -13,9 +13,11 @@ private table lww_history_octet u8
   0x65 0x68 0x65 0x61 0x64 0x73 0x81
 end
 
+places: word
+
 places input:bytes
 
-private fn lww_literal(input, at first stop:word) -> next:word
+private fn lww_literal(input, at first stop) -> next
   pos = at
   i = first
   again:
@@ -31,8 +33,8 @@ private fn lww_literal(input, at first stop:word) -> next:word
   next = pos
 
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
-private fn lww_string_end(input, at kind:word) -> next:word
-  let major length pos:word
+private fn lww_string_end(input, at kind) -> next
+  let major length pos
   major, length, pos = read_head(input, at)?
   guard major == kind
   room = input.len -% pos
@@ -50,8 +52,8 @@ private fn lww_string_end(input, at kind:word) -> next:word
 
 # Return a priority and, for a linear update, the range of its predecessor's CID.
 # A refusal hands the original bytes back to the typed Rust decoder.
-fn lww_history(input) -> priority head_start head_length:word
-  let major count at data data_end priority_at value priority_end field field_end version version_end link frame length:word
+fn lww_history(input) -> priority head_start head_length
+  let major count at data data_end priority_at value priority_end field field_end version version_end link frame length
   major, count, at = read_head(input, 0)?
   guard major == 5
   drop(major)

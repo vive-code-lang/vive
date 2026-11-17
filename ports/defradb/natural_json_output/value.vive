@@ -11,11 +11,12 @@ private table hex_digit u8
   48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
 end
 
+places: word
+
 places out:mutbytes
-places at next:word
 
 # Go's JSON encoder uses lowercase hex for controls, HTML and line separators.
-private fn escaped_code(value:word, out, at) -> next
+private fn escaped_code(value, out, at) -> next
   out.u16be[at] = 0x5c75
   pos = at +% 6
   n = value
@@ -33,7 +34,7 @@ private fn escaped_code(value:word, out, at) -> next
 # Append a previously validated UTF-8 slice inside an open JSON string.
 signature string_signature(text:bytes, edit out, at) -> next
 fn json_string_content: string_signature
-  let after:word
+  let after
   n = text.len
   pos = at
   i = 0
@@ -84,7 +85,7 @@ fn json_string_content: string_signature
   next = pos
 
 fn json_string: string_signature
-  let endpos:word
+  let endpos
   valid_utf8(text)?
   out[at] = 34
   start = at +% 1
@@ -94,7 +95,7 @@ fn json_string: string_signature
 
 # The CBOR argument of a negative integer is -(value + 1). Its magnitude
 # fits an unsigned word even for the signed minimum.
-fn json_integer(major argument:word, out, at) -> next
+fn json_integer(major argument, out, at) -> next
   guard argument <= 0x7fffffffffffffff
   if major != 0
     guard major == 1
@@ -127,11 +128,11 @@ fn json_integer(major argument:word, out, at) -> next
   done:
   next = pos
 
-fn json_scalar_present(data:bytes) -> present:word
+fn json_scalar_present(data:bytes) -> present
   if Word(data.len) == 0 || (Word(data.len) == 1 && Word(data[0]) == 0xf6) return 0
   return 1
 
-fn json_boolean(flag:word, out, at) -> next
+fn json_boolean(flag, out, at) -> next
   if flag == 1
     out.u32be[at] = 0x74727565
     return at +% 4
@@ -141,8 +142,8 @@ fn json_boolean(flag:word, out, at) -> next
   out[endpos] = 101
   next = endpos +% 1
 
-fn json_scalar_value(declared:word, data:bytes, edit out, at) -> next
-  let major argument payload:word
+fn json_scalar_value(declared, data:bytes, edit out, at) -> next
+  let major argument payload
   width = data.len
   major, argument, payload = read_head(data, 0)?
   if declared != 3

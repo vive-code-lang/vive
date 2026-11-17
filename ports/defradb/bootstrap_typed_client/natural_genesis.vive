@@ -1,8 +1,10 @@
 import natural_mapping.vive
 import ../genesis_block/create.vive
 
-fn natural_entry(edit layout body:bytes, limit:word, edit at:word) -> slot kind bits name_at name_size text_at text_size next:word ! reason:word
-  let width:word, value:word, s:word, k:word, num:word, pos:word, len:word, end:word, tag:word
+places: word
+
+fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
+  let width value s k num pos len end tag
   end = at +% 2
   guard end <= limit else malformed
   bytes.load(s, body, at) else malformed
@@ -42,8 +44,8 @@ fn natural_entry(edit layout body:bytes, limit:word, edit at:word) -> slot kind 
 # Work windows hold scalar CBOR at 0, the field bodies at 80 and 400, and the
 # composite at 720. Hash scratch starts at 1104. The 151-byte identity at 1312
 # contains the CID frame, its 59-byte text, the UUID and its 40-byte DocID.
-fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size:word ! reason:word
-  let slot_a:word, count:word, n:word, kind_a:word, bits_a:word, name_a:word, length_a:word, text_a:word, width_a:word, kind_b:word, bits_b:word, name_b:word, length_b:word, text_b:word, width_b:word, second:word, next:word, end:word
+fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size ! reason:word
+  let slot_a count n kind_a bits_a name_a length_a text_a width_a kind_b bits_b name_b length_b text_b width_b second next end
   n = body.len
   bytes.load(count, body, 2) else malformed
   guard count <= 2 else malformed

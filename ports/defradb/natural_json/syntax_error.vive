@@ -59,11 +59,12 @@ private table syntax_offsets u16
   0 41 60 77 98 118 145 171 196 234 245 256 280 303 333 362 402 430 447 450
 end
 
+places: word
+
 places src:bytes
 places out:mutbytes
-places at next:word
 
-private fn syntax_atom(token:word, out, at) -> next
+private fn syntax_atom(token, out, at) -> next
   first = token
   invoke syntax_offsets(first) ?
   stop = token +% 1
@@ -82,8 +83,8 @@ private fn syntax_atom(token:word, out, at) -> next
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
-private fn syntax_context(stack:bytes, depth issue:word, edit out, at) -> next
-  let end:word
+private fn syntax_context(stack:bytes, depth issue, edit out, at) -> next
+  let end
   i = 0
   pos = at
   again:
@@ -104,8 +105,8 @@ private fn syntax_context(stack:bytes, depth issue:word, edit out, at) -> next
   done:
   next = pos
 
-private fn syntax_reason(src, tail:word, stack:bytes, depth issue:word, edit out, at) -> next
-  let pos:word
+private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
+  let pos
   if issue == 1
     token = 7
     goto write
@@ -127,8 +128,8 @@ private fn syntax_reason(src, tail:word, stack:bytes, depth issue:word, edit out
 
 # startEndString clips byte positions before Go quotes the tail. This can cut
 # a multibyte rune, so the joined bytes pass through the same quote procedure.
-private fn syntax_tail(src, start:word, edit work out:mutbytes, at) -> next
-  let copied:word
+private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
+  let copied
   size = src.len
   width = size -% start
   if width <= 80
@@ -146,8 +147,8 @@ private fn syntax_tail(src, start:word, edit work out:mutbytes, at) -> next
 
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.
-fn natural_json_syntax_error(src, edit work out:mutbytes) -> written:word
-  let first tail kind depth issue end:word
+fn natural_json_syntax_error(src, edit work out:mutbytes) -> written
+  let first tail kind depth issue end
   size = src.len
   guard size <= 4096
   invoke span_space(src, 0, first) ?

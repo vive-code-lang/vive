@@ -1,47 +1,44 @@
 host Field presence:word nillable:word compatible:word array:word size:word length:word
 
+places: word
+
 # Field.presence is missing (0), null (1), or present (2). Ask for compatibility
 # only after the name and presence checks. A length of u64::MAX means uncounted.
-proc field_validation in val name:str val doc_id:str val field:Field action?:word ok action:word err action:word
-surface frame {
-  let fact:word, rule:word;
-  fact = 0;
-  rule = 0;
-  str-eq(name, doc_id) -> accept, lookup;
-lookup:
-  field(fact, field, Field.presence);
-  if fact != 2 {
-    field(rule, field, Field.nillable);
-    guard rule == 1 -> accept, required;
-  required:
-    guard fact == 0 -> missing, null;
-  }
-  field(fact, field, Field.compatible);
-  if fact == 1 {
-    field(fact, field, Field.array);
-    guard fact == 1 -> constraint, accept;
-  constraint:
-    field(rule, field, Field.size);
-    guard rule == 0 -> accept, count;
-  count:
-    field(fact, field, Field.length);
-    guard fact == 18446744073709551615 -> accept, compare;
-  compare:
-    guard fact == rule -> accept, wrong_size;
-  accept:
-    action = 0;
-    return ok;
-  missing:
-    action = 1;
-    return err;
-  null:
-    action = 2;
-    return err;
-  }
-  action = 3;
-  return err;
-wrong_size:
-  action = 4;
-  return err;
-}
-end
+fn field_validation(val name:str, val doc_id:str, val field:Field) -> action ! action
+  let fact rule
+  fact = 0
+  rule = 0
+  str-eq(name, doc_id) -> accept, lookup
+  lookup:
+  field(fact, field, Field.presence)
+  if fact != 2
+    field(rule, field, Field.nillable)
+    guard rule == 1 -> accept, required
+    required:
+    guard fact == 0 -> missing, null
+  field(fact, field, Field.compatible)
+  if fact == 1
+    field(fact, field, Field.array)
+    guard fact == 1 -> constraint, accept
+    constraint:
+    field(rule, field, Field.size)
+    guard rule == 0 -> accept, count
+    count:
+    field(fact, field, Field.length)
+    guard fact == 18446744073709551615 -> accept, compare
+    compare:
+    guard fact == rule -> accept, wrong_size
+    accept:
+    action = 0
+    return
+    missing:
+    action = 1
+    fail
+    null:
+    action = 2
+    fail
+  action = 3
+  fail
+  wrong_size:
+  action = 4
+  fail

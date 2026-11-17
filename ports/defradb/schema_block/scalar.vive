@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import field.vive
 
+places: word
+
 # Scalar and scalar-array kinds supply their already assigned wire IDs.
-fn scalar_field_definition(name:bytes, crdt scalar priority governed immutable:word, previous:bytes, edit output work identity:mutbytes) -> written:word
-  let key after_kind:word
+fn scalar_field_definition(name:bytes, crdt scalar priority governed immutable, previous:bytes, edit output work identity:mutbytes) -> written
+  let key after_kind
   guard scalar <= 255
   key = field_prefix(name, crdt, priority, governed, immutable, previous, 1, edit output)?
   after_kind = field_scalar_at(edit output, key, scalar)?

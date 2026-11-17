@@ -1,13 +1,15 @@
 private record Document fields:owner
 private record Table rows:slots<Document>
 
+places: word
+
 fn table_create() -> table:Table
   let rows:slots<Document>
   slots.init(rows, 2) ?
   pack(table, rows)
 
 private fn copy_document(edit input:owner) -> doc:Document
-  let fields:owner, value:word
+  let fields:owner, value
   size = input.len
   owner.new(fields, size) else refused
   i = 0
@@ -25,7 +27,7 @@ private fn copy_document(edit input:owner) -> doc:Document
   refused:
   fail
 
-signature table_signature(edit table:Table, edit handle:word, edit input:owner)
+signature table_signature(edit table:Table, edit handle, edit input:owner)
 fn table_insert: table_signature
   let rows:slots<Document>, doc:Document
   invoke copy_document(..) else refused
@@ -59,13 +61,13 @@ fn table_update: table_signature
     refused:
     fail
 
-fn table_delete(edit table:Table, edit handle:word)
+fn table_delete(edit table:Table, edit handle)
   let doc:Document
   with edit table as rows
     slots.take(rows, handle, doc) ?
     drop(doc)
 
-fn table_get(edit table:ref<Table>, handle field:word) -> value:word
+fn table_get(edit table:ref<Table>, handle field) -> value
   let rows:ref<slots<Document>>, doc:ref<Document>
   rows = &table.rows
   slots.borrow(doc, rows, handle) else absent
@@ -81,8 +83,8 @@ fn table_get(edit table:ref<Table>, handle field:word) -> value:word
   fail
 
 # Start is inclusive. A live row may have no selected field.
-fn table_next(edit table:ref<Table>, start field filtered filter_field expected:word) -> handle present value:word
-  let rows:ref<slots<Document>>, doc:ref<Document>, actual:word
+fn table_next(edit table:ref<Table>, start field filtered filter_field expected) -> handle present value
+  let rows:ref<slots<Document>>, doc:ref<Document>, actual
   rows = &table.rows
   slots.capacity(capacity, rows)
   i = start +% 0

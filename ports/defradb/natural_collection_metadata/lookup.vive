@@ -2,9 +2,11 @@
 import ../natural_json/syntax_quote.vive
 import ../natural_json_output/value.vive
 
+places: word
+
 # Select the primary index. Name and version are also predicates on the
 # selected row; collection ID has an effect only when it selects the index.
-fn catalog_lookup_kind(name version collection inactive:word) -> kind:word
+fn catalog_lookup_kind(name version collection inactive) -> kind
   guard name != 0 else by_version
   guard inactive != 0 else use_name
   by_version:
@@ -24,8 +26,8 @@ end
 
 # encoding/json emits an escaped replacement for each malformed input byte.
 # Valid text, including an actual U+FFFD, follows the usual JSON string rules.
-fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written:word
-  let scalar width next:word
+fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
+  let scalar width next
   pos = 0
   prefix:
   guard pos < 83 else begin

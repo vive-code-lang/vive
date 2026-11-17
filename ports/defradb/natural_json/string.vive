@@ -5,9 +5,11 @@ private table json_control_escape u8
   8 0 0 0 12 0 0 0 0 0 0 0 10 0 0 0 13 0 9
 end
 
+places: word
+
 places src:bytes
 
-private fn json_hex4(src, at:word) -> unit:word
+private fn json_hex4(src, at) -> unit
   end = at +% 4
   pos = at
   value = 0
@@ -26,8 +28,8 @@ private fn json_hex4(src, at:word) -> unit:word
   unit = value
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
-private fn json_unicode(src, at:word) -> next scalar:word
-  let first second:word
+private fn json_unicode(src, at) -> next scalar
+  let first second
   first = json_hex4(src, at)?
   pos = at +% 4
   high = first -% 0xd800
@@ -49,7 +51,7 @@ private fn json_unicode(src, at:word) -> next scalar:word
   done:
   next = pos
 
-private fn json_utf8_write(dst:mutbytes, at point:word) -> next:word
+private fn json_utf8_write(dst:mutbytes, at point) -> next
   if point < 128
     dst[at] = point
     return at +% 1
@@ -79,8 +81,8 @@ private fn json_utf8_write(dst:mutbytes, at point:word) -> next:word
   next = end
 
 # The enclosing document has already checked the raw input's UTF-8.
-fn json_string(src, start:word, edit dst:mutbytes) -> next width:word
-  let end point after:word
+fn json_string(src, start, edit dst:mutbytes) -> next width
+  let end point after
   ch = src[start]
   guard ch == 34
   at = start +% 1

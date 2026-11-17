@@ -2,15 +2,16 @@ import natural_history.vive
 import commands.vive
 import stdio.vive
 
+places: word
+
 places image old request:bytes
 places out transfer:mutbytes
-places mode op reason size ticket:word
 
 # Transfer layout in bytes: DocID40, predecessor36, three CID36 frames,
 # field bodies of up to 320 bytes each, and a composite of up to 384 bytes.
 # Only fields whose heights advanced belong in this physical commit.
-private fn canonical_block(op slot:word, old image, edit frame body hash:mutbytes) -> size
-  let h start width before ignored unused copied:word
+private fn canonical_block(op slot, old image, edit frame body hash:mutbytes) -> size
+  let h start width before ignored unused copied
   h, start, width = generation_at(image, slot)?
   guard width != 0 else absent
   guard slot != 2 else emit
@@ -24,8 +25,8 @@ private fn canonical_block(op slot:word, old image, edit frame body hash:mutbyte
   absent:
   size = 0
 
-private fn canonical_decision(op a b root:word) -> reason ticket
-  let status ordinal:word
+private fn canonical_decision(op a b root) -> reason ticket
+  let status ordinal
   status, ordinal = store_commit_blocks(op, a, b, root)?
   if status <= 1
     return 0, ordinal
@@ -47,7 +48,7 @@ fn canonical_binding(mode) -> reason ticket
   ticket = 0
 
 private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
-  let copied h at width a b root:word
+  let copied h at width a b root
   select.eq(kind, op, 32, 18, op)
   invoke byte_copy(id, transfer[0,40], copied) ?
   if kind != 18
@@ -61,7 +62,7 @@ private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) 
 # Keep the resident collection until the authoritative record is accepted. The
 # already allocated staged rows and history can then be installed without I/O.
 fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
-  let staged:TypedCollection, code ordinal:word
+  let staged:TypedCollection, code ordinal
   if 3 > mode
     invoke apply_write_member(rows, 0, command, temp, reason) ?
     ticket = 0
@@ -87,7 +88,7 @@ fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit t
   drop(staged)
   fail
 
-fn canonical_ack(mode, out, base ordinal:word) -> size
+fn canonical_ack(mode, out, base ordinal) -> size
   if 3 <= mode
     out.u64be[base] = ordinal
     return base +% 8
@@ -96,7 +97,7 @@ fn canonical_ack(mode, out, base ordinal:word) -> size
 # The cursor advances across all committed records. Only creation records add
 # a document ID to the page.
 fn canonical_scan_ids(request, edit transfer out) -> size
-  let reason count width operation copied:word
+  let reason count width operation copied
   n = request.len
   guard n == 10 else malformed
   bytes.read(cursor, request, 2, u64be) else malformed
@@ -122,7 +123,7 @@ fn canonical_scan_ids(request, edit transfer out) -> size
   size = 2
 
 fn canonical_query(op, request, edit transfer out) -> size
-  let reason total width ordinal text:word
+  let reason total width ordinal text
   n = request.len
   if op == 30
     guard n == 2 else malformed
@@ -170,7 +171,7 @@ fn canonical_query(op, request, edit transfer out) -> size
 # A staged create uses the same genesis and generation image as a single
 # create. It returns the tentative identity without installing a resident row.
 fn canonical_stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
-  let first a b parent n ticket copied:word
+  let first a b parent n ticket copied
   bytes.read(command, request, 0, u16be) else malformed
   guard command == 0x0112 else malformed
   invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal

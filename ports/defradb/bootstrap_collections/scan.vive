@@ -1,6 +1,6 @@
 import collections.vive
 
-places initial peer phase tied:word
+places: word
 
 # Field zero is the fixture's explicit ordinal. Field one can be missing.
 private fn seeded(initial, edit tied, peer) -> registry:Registry
@@ -33,7 +33,7 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
   failed:
   fail
 
-private fn history(phase initial, edit tied, peer reuse:word) -> registry:Registry
+private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   let input:owner
   left = 0
   right = 1
@@ -85,7 +85,7 @@ private fn history(phase initial, edit tied, peer reuse:word) -> registry:Regist
   fail
 
 # Visit successive matches on the same borrowed registry.
-fn scan_probe(phase selector start field filtered filter_field expected ordinal initial:word, edit tied, peer reuse:word) -> handle present value:word
+fn scan_probe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse) -> handle present value
   let registry:Registry, view:ref<Registry>
   invoke history(..) else failed
   view = &registry
@@ -109,8 +109,8 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
   fail
 
 # The CLI's reference entry exposes one scalar output at a time.
-fn observe(phase selector start field filtered filter_field expected ordinal initial:word, edit tied, peer reuse which:word) -> result:word
-  let handle present value:word
+fn observe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse which) -> result
+  let handle present value
   invoke scan_probe(..) ?
   guard which == 0 else presence
   return handle +% 0
@@ -122,8 +122,8 @@ fn observe(phase selector start field filtered filter_field expected ordinal ini
   return value +% 0
 
 # Capture an equality match, delete its lower neighbor, then scan over the hole.
-fn main() -> result:word
-  let registry:Registry, view:ref<Registry>, handle present first after:word
+fn main() -> result
+  let registry:Registry, view:ref<Registry>, handle present first after
   initial = 11
   tied = 29
   peer = 71

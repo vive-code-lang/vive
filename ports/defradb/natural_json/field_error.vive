@@ -3,7 +3,9 @@ import document.vive
 import string.vive
 import value_span.vive
 
-private fn json_type_matches(tag actual:word)
+places: word
+
+private fn json_type_matches(tag actual)
   guard actual != 1 else match
   if tag == 1
     guard actual == 4 -> match, no
@@ -17,8 +19,8 @@ private fn json_type_matches(tag actual:word)
   fail
 
 # fastjson uses its short digit loop up to position 18 and strconv thereafter.
-private fn int_issue(src:bytes, start end:word) -> code tail:word
-  let value stop:word
+private fn int_issue(src:bytes, start end) -> code tail
+  let value stop
   ch = src[start]
   digits = start
   if ch == 45
@@ -50,8 +52,8 @@ private fn int_issue(src:bytes, start end:word) -> code tail:word
 # Expected 0 is an unknown field, 1–3 are schema tags, 4 is a non-object
 # document. Codes 5–7 preserve the numeric token for int64 suffix, range
 # and syntax diagnostics.
-fn natural_json_field_error(layout src:bytes, batch_root:word, edit work field:mutbytes) -> expected actual field_width:word
-  let pos end width slot kind numeric suffix copied:word
+fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbytes) -> expected actual field_width
+  let pos end width slot kind numeric suffix copied
   invoke natural_mapping_valid(layout) ?
   n = src.len
   invoke json_space(src, 0, pos) ?
