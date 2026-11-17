@@ -120,8 +120,8 @@
      }
 +
 +#if CONFIG_LIBVIVE_SWSCALE
-+    c->hyScale = vive_hscale_luma;
-+    c->hcScale = vive_hscale_chroma;
++    ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_PORTABLE);
++    c->hcScale = c->hyScale;
 +#endif
  
      ff_sws_init_range_convert(c);
