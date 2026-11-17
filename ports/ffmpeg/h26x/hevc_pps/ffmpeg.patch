@@ -1,0 +1,64 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-pps enable the Surface HEVC picture parameter set reader [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_pps
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_pps && { require libvive_hevc_pps vive_hevc_pps.h "" -lvive_hevc_pps;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_pps_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/hevc/ps.c
++++ b/libavcodec/hevc/ps.c
+@@ -1755,4 +1755,11 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_PPS
++#include <vive_hevc_pps.h>
++static void hevc_pps_free(AVRefStructOpaque unused, void *obj)
++{
++    vive_hevc_pps_close((uintptr_t)obj);
++}
++#else
+ static void hevc_pps_free(AVRefStructOpaque unused, void *obj)
+ {
+@@ -1773,5 +1780,7 @@
+     av_freep(&pps->data);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_HEVC_PPS
+ static void colour_mapping_octants(GetBitContext *gb, HEVCPPS *pps, int inp_depth,
+                                    int idx_y, int idx_cb, int idx_cr, int inp_length)
+@@ -2035,4 +2044,5 @@
+     return 0;
+ }
++#endif
+ 
+ static inline int setup_pps(AVCodecContext *avctx, GetBitContext *gb,
+@@ -2168,4 +2178,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_PPS
++#include <pps_adapter.h>
++#else
+ int ff_hevc_decode_nal_pps(GetBitContext *gb, AVCodecContext *avctx,
+                            HEVCParamSets *ps)
+@@ -2439,4 +2452,5 @@
+     return ret;
+ }
++#endif
+ 
+ void ff_hevc_ps_uninit(HEVCParamSets *ps)
