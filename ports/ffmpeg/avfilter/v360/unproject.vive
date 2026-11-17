@@ -90,7 +90,7 @@ private fn reflect_y initial height -> result
 
 # mode 1 wraps equirectangular longitudes and rotates over a pole.
 # Mode 2 mirrors tetrahedral faces across their vertical edge.
-private fn grid u v:mutbytes, ux vy width height mode masked big
+fn v360_grid u v:mutbytes, ux vy width height mode masked offset_x offset_y big
   for row in 0..4
     y = vy + row - 1
     for col in 0..4
@@ -110,8 +110,8 @@ private fn grid u v:mutbytes, ux vy width height mode masked big
         else
           cx = wrap(x,width)?
       offset = (row * 4 + col) * 2
-      u.u16(big)[offset] = cx & 65535
-      v.u16(big)[offset] = cy & 65535
+      u.u16(big)[offset] = (offset_x + cx) & 65535
+      v.u16(big)[offset] = (offset_y + cy) & 65535
 
 fn v360_unproject u v:mutbytes, kind x_bits y_bits z_bits width height range_h range_v fov_h fov_v big -> du dv visible
   let x y z rh rv field xx yy d r c a b phi theta uf vf xf yf fx fy fz:f32
@@ -269,5 +269,5 @@ fn v360_unproject u v:mutbytes, kind x_bits y_bits z_bits width height range_h r
     fy = pixel_fraction(vf,vy)?
     fu,fv = fx.bits,fy.bits
   masked = zero_grid && !seen
-  invoke grid u v ux vy width height boundary masked big ?
+  invoke v360_grid u v ux vy width height boundary masked 0 0 big ?
   return fu,fv,seen

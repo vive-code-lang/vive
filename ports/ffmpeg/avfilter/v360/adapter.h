@@ -26,6 +26,53 @@ static int checked_unproject(const V360Context *s, const float *vec, int width, 
     return visible;
 }
 
+#define V360_VIEW(array) (const uint8_t *)(array), sizeof(array)
+
+static int checked_cube_project(const V360Context *s, int i, int j, int width, int height, float *vec)
+{
+    uint64_t x, y, z;
+    av_assert0(vive_v360_cube_project(V360_VIEW(s->out_cubemap_direction_order), V360_VIEW(s->out_cubemap_face_rotation),
+                                      s->out, i, j, width, height, s->fout_pad, av_float2int(s->out_pad),
+                                      HAVE_BIGENDIAN, &x, &y, &z));
+    vec[0] = av_int2float(x); vec[1] = av_int2float(y); vec[2] = av_int2float(z);
+    return 1;
+}
+
+static int checked_cube_unproject(const V360Context *s, const float *vec, int width, int height,
+                                  int16_t u[4][4], int16_t v[4][4], float *du, float *dv)
+{
+    uint64_t a, b;
+    av_assert0(vive_v360_cube_unproject(V360_VIEW(s->in_cubemap_face_order), V360_VIEW(s->in_cubemap_face_rotation),
+                                        (uint8_t *)u, 16 * sizeof(int16_t), (uint8_t *)v, 16 * sizeof(int16_t),
+                                        s->in, av_float2int(vec[0]), av_float2int(vec[1]), av_float2int(vec[2]),
+                                        width, height, s->fin_pad, av_float2int(s->in_pad), HAVE_BIGENDIAN, &a, &b));
+    *du = av_int2float(a); *dv = av_int2float(b);
+    return 1;
+}
+
+static int checked_atlas_project(const V360Context *s, int i, int j, int width, int height, float *vec)
+{
+    uint64_t x, y, z, visible;
+    av_assert0(vive_v360_atlas_project(s->out, i, j, width, height, av_float2int(s->flat_range[0]),
+                                       av_float2int(s->flat_range[1]), s->fout_pad, av_float2int(s->out_pad),
+                                       &x, &y, &z, &visible));
+    vec[0] = av_int2float(x); vec[1] = av_int2float(y); vec[2] = av_int2float(z);
+    return visible;
+}
+
+static int checked_atlas_unproject(const V360Context *s, const float *vec, int width, int height,
+                                   int16_t u[4][4], int16_t v[4][4], float *du, float *dv)
+{
+    uint64_t a, b;
+    av_assert0(vive_v360_atlas_unproject(V360_VIEW(s->in_cubemap_face_order), V360_VIEW(s->in_cubemap_face_rotation),
+                                         (uint8_t *)u, 16 * sizeof(int16_t), (uint8_t *)v, 16 * sizeof(int16_t),
+                                         s->in, av_float2int(vec[0]), av_float2int(vec[1]), av_float2int(vec[2]),
+                                         width, height, av_float2int(s->iflat_range[0]), av_float2int(s->iflat_range[1]),
+                                         s->fin_pad, av_float2int(s->in_pad), HAVE_BIGENDIAN, &a, &b));
+    *du = av_int2float(a); *dv = av_int2float(b);
+    return 1;
+}
+
 static void checked_kernel(const V360Context *s, float du, float dv, const XYRemap *xy,
                            int16_t *u, int16_t *v, int16_t *weights)
 {

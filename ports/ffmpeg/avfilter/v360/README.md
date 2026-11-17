@@ -5,14 +5,13 @@ and signed fixed-point tap weights in Surface. Surface traverses each worker's
 stereo views and planes, maps the pixels and clips 8- and 16-bit results. The
 adapter binds FFmpeg's signed-stride source pointers, map tables and frames.
 
-Seventeen output projections and sixteen inverse projections compute rays,
-visibility, fractions, and their 4×4 sample windows in Surface. They cover
-equirectangular, half-equirectangular, stereographic, equisolid, orthographic,
-flat, Mercator, ball, Hammer, sinusoidal, fisheye, Pannini, cylindrical,
-cylindrical equal-area, tetrahedral, octahedral and perspective (output only).
+Surface computes rays and sample windows for all 25 output projections and
+all 24 supported input projections. The cube layouts share face selection,
+rotation, edge traversal and chroma-grid rounding. EAC preserves FFmpeg's
+two-pixel padding. Dual fisheye, barrel, split barrel and truncated-square
+pyramid use their respective atlas layouts.
 
-Cube layouts, EAC, dual fisheye, barrel layouts, truncated square pyramid,
-rotation, remap-table setup, configuration and frame lifecycle still use C.
+Rotation, remap-table setup, configuration and frame lifecycle still use C.
 The generic checked row is selected on all hosts in this provider.
 
 Run `python3 -m avfilter.v360.build` with `PYTHONPATH=ports/ffmpeg` to build

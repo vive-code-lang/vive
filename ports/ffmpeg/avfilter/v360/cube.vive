@@ -1,0 +1,340 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360 projection equations, Copyright (c) 2019 Eugene Lyapustin.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+# Pixel-center and face-edge coordinates for all three cube layouts.
+private ambient face_extent f32.native_expr from_i32(x0) / from_i32(x1)
+private ambient face_index f32.native_expr lrint(floor(from_i32(x0) / x1))
+private ambient face_boundary f32.native_expr lrint(ceil(x0 * from_i32(x1)))
+private ambient face_center f32.native_expr (bits(0x40000000) * from_i32(x0) + bits(0x3f800000)) / from_i32(x1) - bits(0x3f800000)
+private ambient padded_extent f32.native_expr bits(0x3f800000) - from_i32(x0) / x1
+private ambient relative_pad f32.native_expr bits(0x3f800000) - x0
+private ambient divide f32.native_expr x0 / x1
+private ambient multiply f32.native_expr x0 * x1
+private ambient projected_pixel f32.native_expr bits(0x3f000000) * from_i32(x0) * (x1 + bits(0x3f800000)) - bits(0x3f000000)
+private ambient floor_index f32.native_expr lrint(floor(x0))
+private ambient fraction f32.native_expr x0 - from_i32(x1)
+private ambient edge_coord f32.native_expr bits(0x40000000) * from_i32(x0) / from_i32(x1) - bits(0x3f800000)
+private ambient round_face_pixel f32.native_expr lrint(bits(0x3f000000) * from_i32(x0) * (x1 + bits(0x3f800000)))
+private ambient minus_ratio f32.native_expr -x0 / x1
+private ambient phi f32.native_expr atan2(x0,x1)
+private ambient theta f32.native_expr asin(x0)
+private ambient front f64.native_expr from_f32(x0) >= -bits(0x400921fb54442d18) / bits(0x4010000000000000) && from_f32(x0) < bits(0x400921fb54442d18) / bits(0x4010000000000000)
+private ambient left f64.native_expr from_f32(x0) >= -(bits(0x3ff921fb54442d18) + bits(0x400921fb54442d18) / bits(0x4010000000000000)) && from_f32(x0) < -bits(0x400921fb54442d18) / bits(0x4010000000000000)
+private ambient right f64.native_expr from_f32(x0) >= bits(0x400921fb54442d18) / bits(0x4010000000000000) && from_f32(x0) < bits(0x3ff921fb54442d18) + bits(0x400921fb54442d18) / bits(0x4010000000000000)
+private ambient turn_left f64.native_expr from_f32(x0) + bits(0x3ff921fb54442d18)
+private ambient turn_right f64.native_expr from_f32(x0) - bits(0x3ff921fb54442d18)
+private ambient turn_back f64.native_expr from_f32(x0) + select(from_f32(x0) > bits(0x0000000000000000),-bits(0x400921fb54442d18),bits(0x400921fb54442d18))
+private ambient latitude_boundary f32.native_expr atan(cos(x0))
+private ambient below f32.native_expr x0 < -x1
+private ambient above f32.native_expr x0 > x1
+private ambient below_edge f32.native_expr x0 < -bits(0x3f800000)
+private ambient above_edge f32.native_expr x0 >= bits(0x3f800000)
+private ambient advance_face f32.native_expr x0 + bits(0x40000000)
+private ambient retreat_face f32.native_expr x0 - bits(0x40000000)
+
+# Equi-angular cubemap with two pixels of padding on each exterior edge.
+private ambient pixel_center f32.native_expr (from_i32(x0) + bits(0x3f000000)) / from_i32(x1)
+private ambient eac_pad f32.native_expr bits(0x40000000) / from_i32(x0)
+private ambient eac_horizontal f32.native_expr bits(0x40400000) * (x0 - x1) / (bits(0x3f800000) - bits(0x40000000) * x1)
+private ambient eac_left f32.native_expr x0 < bits(0x00000000)
+private ambient eac_right f32.native_expr x0 >= bits(0x40400000)
+private ambient eac_first f32.native_expr x0 - bits(0x3f000000)
+private ambient eac_last f32.native_expr x0 - bits(0x40200000)
+private ambient eac_local f32.native_expr fmod(x0,bits(0x3f800000)) - bits(0x3f000000)
+private ambient eac_row f32.native_expr lrint(floor(x0 * bits(0x40000000)))
+private ambient eac_vertical f32.native_expr (x0 - x1 - bits(0x3f000000) * from_i32(x2)) / (bits(0x3f000000) - bits(0x40000000) * x1) - bits(0x3f000000)
+private ambient eac_interior f32.native_expr x0 >= -bits(0x3f000000) && x0 < bits(0x3f000000)
+private ambient eac_angle f64.native_expr bits(0x3ff921fb54442d18) * from_f32(x0)
+private ambient eac_tangent f32.native_expr tan(x0)
+private ambient eac_twice f32.native_expr bits(0x40000000) * x0
+private ambient eac_atan f32.native_expr atan(x0)
+private ambient eac_inverse f64.native_expr (bits(0x4000000000000000) / bits(0x400921fb54442d18)) * from_f32(x0) + bits(0x3fe0000000000000)
+private ambient eac_inverse_h f32.native_expr (x0 + from_i32(x1)) * (bits(0x3f800000) - bits(0x40000000) * x2) / bits(0x40400000) + x2
+private ambient eac_inverse_v f32.native_expr x0 * (bits(0x3f000000) - bits(0x40000000) * x2) + x2 + bits(0x3f000000) * from_i32(x1)
+private ambient eac_scale f32.native_expr x0 * from_i32(x1)
+private ambient eac_align f32.native_expr x0 - bits(0x3f000000)
+
+private fn floating bits -> value:f32
+  fp.from_bits value bits ?
+
+private fn layout kind -> cols rows
+  if kind == 7 return 1,6
+  if kind == 2 return 6,1
+  return 3,2
+
+private fn rotate u v turn -> xx yy
+  if turn == 1 return v ^ 0x80000000,u
+  if turn == 2 return u ^ 0x80000000,v ^ 0x80000000
+  if turn == 3 return v,u ^ 0x80000000
+  return u,v
+
+private fn ray direction u v -> x y z
+  if direction == 0 return 0x3f800000,v,u ^ 0x80000000
+  if direction == 1 return 0xbf800000,v,u
+  if direction == 2 return u,0xbf800000,v
+  if direction == 3 return u,0x3f800000,v ^ 0x80000000
+  if direction == 4 return u,v,0x3f800000
+  return u ^ 0x80000000,v,0xbf800000
+
+private fn padding fixed:word, extent:f32, pad_bits:word -> scale:f32
+  if fixed
+    scale = padded_extent(fixed,extent)?
+  else
+    let pad:f32
+    fp.from_bits pad pad_bits ?
+    scale = relative_pad(pad)?
+
+private fn cell extent:f32, number:word -> start size
+  lo = face_boundary(extent,number)?
+  hi = face_boundary(extent,number + 1)?
+  return lo,hi - lo
+
+private fn eac_warp coord:f32 -> value:f32
+  let angle:f32, wide:f64
+  if eac_interior(coord)?
+    wide = eac_angle(coord)?
+    angle = ambient_f32_from_f64(wide)?
+    value = eac_tangent(angle)?
+  else
+    value = eac_twice(coord)?
+
+private fn eac_project i j width height -> x y z
+  let posx posy pu pv u v uf vf:f32
+  posx = pixel_center(i,width)?
+  posy = pixel_center(j,height)?
+  pu = eac_pad(width)?
+  pv = eac_pad(height)?
+  u = eac_horizontal(posx,pu)?
+  if eac_left(u)?
+    col = 0
+    u = eac_first(u)?
+  else if eac_right(u)?
+    col = 2
+    u = eac_last(u)?
+  else
+    col = floor_index(u)?
+    u = eac_local(u)?
+  row = eac_row(posy)?
+  v = eac_vertical(posy,pv,row)?
+  uf = eac_warp(u)?
+  vf = eac_warp(v)?
+  a,b = uf.bits,vf.bits
+  face = col + 3 * row
+  if face == 0 return 0xbf800000,b,a
+  if face == 1 return a,b,0x3f800000
+  if face == 2 return 0x3f800000,b,a ^ 0x80000000
+  if face == 3 return b ^ 0x80000000,0x3f800000,a ^ 0x80000000
+  if face == 4 return b ^ 0x80000000,a ^ 0x80000000,0xbf800000
+  return b ^ 0x80000000,0xbf800000,a
+
+fn v360_cube_project order turns:bytes, kind i j width height fixed pad big -> x y z
+  if kind == 3
+    invoke eac_project i j width height x y z ?
+    return
+  let ew eh sw sh u v:f32
+  cols,rows = layout(kind)?
+  ew = face_extent(width,cols)?
+  eh = face_extent(height,rows)?
+  sw = padding(fixed,ew,pad)?
+  sh = padding(fixed,eh,pad)?
+  col = face_index(i,ew)?
+  row = face_index(j,eh)?
+  face = row * cols + col
+  base_x,nx = cell(ew,col)?
+  base_y,ny = cell(eh,row)?
+  u = face_center(i - base_x,nx)?
+  v = face_center(j - base_y,ny)?
+  u = divide(u,sw)?
+  v = divide(v,sh)?
+  turn = turns.u32(big)[face * 4]
+  a,b = rotate(u.bits,v.bits,(4 - turn) & 3)?
+  direction = order.u32(big)[face * 4]
+  invoke ray direction a b x y z ?
+
+# Longitude chooses the equatorial face. Latitude can then select a pole.
+fn v360_cube_coordinates order turns:bytes, xb yb zb big -> direction ub vb
+  let x y z p t normal boundary u v:f32, wide:f64
+  fp.from_bits x xb ?
+  fp.from_bits y yb ?
+  fp.from_bits z zb ?
+  p = phi(x,z)?
+  t = theta(y)?
+  if front(p)?
+    side = 4
+    normal = p
+  else if left(p)?
+    side = 1
+    wide = turn_left(p)?
+    normal = ambient_f32_from_f64(wide)?
+  else if right(p)?
+    side = 0
+    wide = turn_right(p)?
+    normal = ambient_f32_from_f64(wide)?
+  else
+    side = 5
+    wide = turn_back(p)?
+    normal = ambient_f32_from_f64(wide)?
+  boundary = latitude_boundary(normal)?
+  if above(t,boundary)?
+    side = 3
+  else if below(t,boundary)?
+    side = 2
+  if side < 2
+    u = minus_ratio(z,x)?
+    if side == 0
+      v = divide(y,x)?
+    else
+      v = minus_ratio(y,x)?
+  else if side < 4
+    v = minus_ratio(z,y)?
+    if side == 2
+      u = minus_ratio(x,y)?
+    else
+      u = divide(x,y)?
+  else
+    u = divide(x,z)?
+    if side == 4
+      v = divide(y,z)?
+    else
+      v = minus_ratio(y,z)?
+  face = order.u32(big)[side * 4]
+  turn = turns.u32(big)[face * 4]
+  a,b = rotate(u.bits,v.bits,turn)?
+  return side,a,b
+
+# Rows index the crossed left, right, top, and bottom edge. Columns index
+# RIGHT, LEFT, UP, DOWN, FRONT and BACK as in FFmpeg's enum Direction.
+private table neighbor u8
+  4 5 1 1 1 0
+  5 4 0 0 0 1
+  2 2 5 4 2 2
+  3 3 4 5 3 3
+end
+private table edge_turn u8
+  0 0 3 1 0 0
+  0 0 1 3 0 0
+  3 1 2 0 0 2
+  1 3 0 2 0 2
+end
+
+private fn cross_face order turns:bytes, side original_u original_v big -> next_face out_u out_v
+  let u v:f32
+  face = order.u32(big)[side * 4]
+  turn = turns.u32(big)[face * 4]
+  a,b = rotate(original_u,original_v,(4 - turn) & 3)?
+  u = floating(a)?
+  v = floating(b)?
+  left_edge = below_edge(u)?
+  right_edge = above_edge(u)?
+  top_edge = below_edge(v)?
+  bottom_edge = above_edge(v)?
+  next = side
+  if !(left_edge || right_edge) || !(top_edge || bottom_edge)
+    if left_edge || right_edge || top_edge || bottom_edge
+      if left_edge
+        edge = 0
+        u = advance_face(u)?
+      else if right_edge
+        edge = 1
+        u = retreat_face(u)?
+      else if top_edge
+        edge = 2
+        v = advance_face(v)?
+      else
+        edge = 3
+        v = retreat_face(v)?
+      k = edge * 6 + side
+      next = neighbor[k]
+      a,b = rotate(u.bits,v.bits,edge_turn[k])?
+  new_face = order.u32(big)[next * 4]
+  turn = turns.u32(big)[new_face * 4]
+  a,b = rotate(a,b,turn)?
+  return new_face,a,b
+
+private fn clip value extent -> result
+  if value >> 63 return 0
+  if value >= extent return extent - 1
+  return value
+
+private fn eac_unproject u v:mutbytes, face ub vb width height big -> du dv
+  let ax ay pu pv x y:f32, wide:f64
+  x = floating(ub)?
+  y = floating(vb)?
+  ax = eac_atan(x)?
+  ay = eac_atan(y)?
+  wide = eac_inverse(ax)?
+  x = ambient_f32_from_f64(wide)?
+  wide = eac_inverse(ay)?
+  y = ambient_f32_from_f64(wide)?
+  pu = eac_pad(width)?
+  pv = eac_pad(height)?
+  x = eac_inverse_h(x,face % 3,pu)?
+  y = eac_inverse_v(y,face / 3,pv)?
+  x = eac_scale(x,width)?
+  y = eac_scale(y,height)?
+  x = eac_align(x)?
+  y = eac_align(y)?
+  ix = floor_index(x)?
+  iy = floor_index(y)?
+  x = fraction(x,ix)?
+  y = fraction(y,iy)?
+  for row in 0..4
+    for col in 0..4
+      slot = (row * 4 + col) * 2
+      u.u16(big)[slot] = clip(ix + col - 1,width)?
+      v.u16(big)[slot] = clip(iy + row - 1,height)?
+  return x.bits,y.bits
+
+fn v360_cube_unproject order turns:bytes, u v:mutbytes, kind xb yb zb width height fixed pad big -> du dv
+  let ew eh sw sh x y fx fy:f32
+  dir,ub,vb = v360_cube_coordinates(order,turns,xb,yb,zb,big)?
+  face = order.u32(big)[dir * 4]
+  if kind == 3
+    invoke eac_unproject u v face ub vb width height big du dv ?
+    return
+  cols,rows = layout(kind)?
+  ew = face_extent(width,cols)?
+  eh = face_extent(height,rows)?
+  sw = padding(fixed,ew,pad)?
+  sh = padding(fixed,eh,pad)?
+  first_x,nx = cell(ew,face % cols)?
+  first_y,ny = cell(eh,face / cols)?
+  x = floating(ub)?
+  y = floating(vb)?
+  x = multiply(x,sw)?
+  y = multiply(y,sh)?
+  x = projected_pixel(nx,x)?
+  y = projected_pixel(ny,y)?
+  ix = floor_index(x)?
+  iy = floor_index(y)?
+  fx = fraction(x,ix)?
+  fy = fraction(y,iy)?
+  for row in 0..4
+    for col in 0..4
+      px,py = ix + col - 1,iy + row - 1
+      if px < nx && py < ny
+        sx,sy = first_x,first_y
+      else
+        x = edge_coord(px,nx)?
+        y = edge_coord(py,ny)?
+        x = divide(x,sw)?
+        y = divide(y,sh)?
+        near,nu,nv = cross_face(order,turns,dir,x.bits,y.bits,big)?
+        x = floating(nu)?
+        y = floating(nv)?
+        x = multiply(x,sw)?
+        y = multiply(y,sh)?
+        sx,new_w = cell(ew,near % cols)?
+        sy,new_h = cell(eh,near / cols)?
+        px = round_face_pixel(new_w,x)?
+        py = round_face_pixel(new_h,y)?
+        px = clip(px,new_w)?
+        py = clip(py,new_h)?
+      at = (row * 4 + col) * 2
+      u.u16(big)[at] = (sx + px) & 65535
+      v.u16(big)[at] = (sy + py) & 65535
+  return fx.bits,fy.bits

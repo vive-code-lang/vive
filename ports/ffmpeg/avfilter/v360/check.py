@@ -26,6 +26,12 @@ def cases():
         for interp in INTERPOLATION:
             opts = "input=e:output=flat:ih_flip=1:h_fov=92:v_fov=70:w=79:h=51:yaw=7:roll=-3"
             yield (fmt, f"vflip,v360={opts}:interp={interp}:alpha_mask={int(fmt.startswith('yuva'))}", "rawvideo", True)
+    cube_modes = ("c3x2", "c1x6", "c6x1", "eac")
+    for i, source in enumerate(cube_modes):
+        for j, target in enumerate(cube_modes):
+            opts = "w=83:h=57:in_forder=frblud:out_forder=bdrlfu:in_frot=031203:out_frot=312013"
+            pad = "fin_pad=1:fout_pad=2" if (i+j) % 2 else "in_pad=.045:out_pad=.075"
+            yield ("yuv420p", f"v360={source}:{target}:lanczos:{opts}:{pad}:yaw=42.5:pitch=-11.25", "rawvideo", True)
     for opts in ("in_stereo=tb:out_stereo=sbs", "in_stereo=sbs:out_stereo=tb", "in_trans=1:out_trans=1",
                  "in_pad=.06:out_pad=.035:in_frot=123012:out_frot=321032:out_forder=bfudlr",
                  "fin_pad=2:fout_pad=1:d_fov=99:id_fov=179"):
