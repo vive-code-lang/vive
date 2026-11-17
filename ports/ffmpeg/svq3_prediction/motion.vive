@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Sorenson Video 3 partition motion prediction, reference scaling, and compensation.
+import ../bitstream/msb_codes.vive
+import ../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c next_vector job index -> x y = ff_vive_svq3_next_mv
+extern c put_vector job dir index x y = ff_vive_svq3_put_mv
+extern c predict_plane job dir avg third phase plane block width height x y sx sy edge fw fh = ff_vive_svq3_predict_plane
+
+private fn less a b -> value
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+private fn clip value low high -> result
+  if less(value, low)? return low
+  if less(high, value)? return high
+  return value
+
+private fn cache_word cache:bytes at big -> x y
+  vx = cache.u16(big)[4 * at]
+  vy = cache.u16(big)[4 * at + 2]
+  sext x vx 16
+  sext y vy 16
+
+private fn set_cache cache:mutbytes at x y big
+  cache.u16(big)[4 * at] = x & 65535
+  cache.u16(big)[4 * at + 2] = y & 65535
+
+private fn median a b c -> middle
+  sign = 0x8000000000000000
+  aa, bb, cc = a ^ sign, b ^ sign, c ^ sign
+  return min(max(aa, bb), max(min(aa, bb), cc)) ^ sign
+
+private fn spatial refs cache:bytes index width big -> vx vy
+  left, top, diag = index - 1, index - 8, index - 8 + width
+  if refs[diag] == 254
+    diag = index - 9
+  a, b, c = Word(refs[left]), Word(refs[top]), Word(refs[diag])
+  matches = (a == 1) + (b == 1) + (c == 1)
+  if matches == 1
+    at = if a == 1 then left else (if b == 1 then top else diag)
+    vx, vy = cache_word(cache, at, big)?
+    return vx, vy
+  if matches == 0 && b == 254 && c == 254 && a != 254
+    vx, vy = cache_word(cache, left, big)?
+    return vx, vy
+  ax, ay = cache_word(cache, left, big)?
+  bx, by = cache_word(cache, top, big)?
+  cx, cy = cache_word(cache, diag, big)?
+  return median(ax, bx, cx)?, median(ay, by, cy)?
+
+private fn temporal value distance period -> mv
+  q, _ = signed_divmod(2 * value * distance, period)?
+  n = q + 1
+  sar mv n 1 64
+
+private fn phase_axis mode pred delta -> pixel phase mv
+  if mode == 3
+    biased = pred + 1
+    sar half biased 1 64
+    third = half + delta
+    pixel = ((third + 0x30000) & 0xffffffff) / 3 - 0x10000
+    return pixel, third - 3 * pixel, 2 * third
+  if mode == 2 || mode == 4
+    half = ((pred + 0x30001) & 0xffffffff) / 3 + delta - 0x10000
+    sar pixel half 1 64
+    return pixel, half & 1, 3 * half
+  pixel = ((pred + 0x60003) & 0xffffffff) / 6 + delta - 0x10000
+  return pixel, 0, 6 * pixel
+
+fn svq3_project job dir avg third phase w h x y mvx mvy fw fh gray
+  block = 2 - (w >> 3)
+  sx, sy = x + mvx, y + mvy
+  edge = less(sx, 0)? || less(sy, 0)? || less(sx, fw - w - 1)? == 0 || less(sy, fh - h - 1)? == 0
+  if edge
+    sx = clip(sx, 0 - 16, fw - w + 15)?
+    sy = clip(sy, 0 - 16, fh - h + 15)?
+  predict_plane(job, dir, avg, third, phase, 0, block, w, h, x, y, sx, sy, edge, fw, fh)?
+  if gray return
+  ux = sx + less(sx, x)?
+  uy = sy + less(sy, y)?
+  sar u ux 1 64
+  sar v uy 1 64
+  for plane in 1..3
+    predict_plane(job, dir, avg, third, phase, plane, block + 1, w >> 1, h >> 1, x >> 1, y >> 1, u, v, edge, fw >> 1, fh >> 1)?
+
+fn svq3_motion job, src refs:bytes edit state cache:mutbytes, size mode dir avg mbx mby pitch fw fh offset period gray big -> invalid
+  w = if (size & 5) == 4 then 4 else (16 >> (size & 1))
+  h = 16 >> ((size + 1) / 3)
+  margin = if mode == 4 then (0 - 96) else 0
+  distance = if dir == 0 then offset else offset - period
+  i = 0
+  while i < 16
+    j = 0
+    while j < 16
+      x, y = 16 * mbx + j, 16 * mby + i
+      at = (x >> 2) + (y >> 2) * pitch
+      index = 12 + (j >> 2) + 8 * (i >> 2)
+      let vx vy dx dy
+      if mode == 4
+        nx, ny = next_vector(job, at)?
+        vx, vy = temporal(nx, distance, period)?, temporal(ny, distance, period)?
+        dx, dy = 0, 0
+      else
+        vx, vy = spatial(refs, cache, index, w >> 2, big)?
+        dy = ff_msb_interleaved_se(src, state)?
+        dx = ff_msb_interleaved_se(src, state)?
+        sext short_x dx 16
+        sext short_y dy 16
+        if short_x != dx || short_y != dy return 1
+      vx = clip(vx, margin - 6 * x, 6 * (fw - w - x) - margin)?
+      vy = clip(vy, margin - 6 * y, 6 * (fh - h - y) - margin)?
+      px, fx, mx = phase_axis(mode, vx, dx)?
+      py, fy, my = phase_axis(mode, vy, dy)?
+      third = mode == 3
+      phase = fx + (if third then 4 else 2) * fy
+      svq3_project(job, dir, avg, third, phase, w, h, x, y, px, py, fw, fh, gray)?
+      if mode != 4
+        if h == 8 && i < 8
+          set_cache(cache, index + 8, mx, my, big)?
+          if w == 8 && j < 8
+            set_cache(cache, index + 9, mx, my, big)?
+        if w == 8 && j < 8
+          set_cache(cache, index + 1, mx, my, big)?
+        if w == 4 || h == 4
+          set_cache(cache, index, mx, my, big)?
+      for row in 0..(h >> 2)
+        for col in 0..(w >> 2)
+          put_vector(job, dir, at + row * pitch + col, mx, my)?
+      j += w
+    i += h
+  return 0
