@@ -122,8 +122,16 @@ rules and existing word transport. [Verified evidence](../docs/research/results/
 retains the original malformed negatives and stale R3 refusal failures beside
 test-only corrections/adoptions. Records/host/owning output profiles remain
 separate; general copyability grants no permission.
+S-OWNER-015 [direct same-family stored transitions](design/iteration-local-transitions.md)
+now qualifies through tools46f96, corrected88,32Reference/64native and the
+separate exact-producer90 gate. [The qualification guide](tests/resources/iteration-local-transitions/QUALIFIED.md)
+preserves the first unused-sum assertion and exact-pin preflight failures; while
+is Source/Core-only and lastfull2874 is pre-slice. Actual stored-provider
+identity, original named take custody and selected same-family owner-first
+payloads remain separate requirements; no new Core operation or ABI.
+
 Consuming phase-transition loops are the next broader lead: current one-family,
-count-owning-sum and acquisition-only match gates plus the old one-open writer
+count multi-nominal and stored-only transition gates plus the old one-open writer
 observer need deliberate qualification. Nested/imported/public/pending and
 loop-carried protocol work remains open.
 
@@ -451,3 +459,17 @@ The [complete plan at `55943b26e`](https://github.com/vive-code-lang/vive/blob/5
 - Context, facts and recovery: [context guide](tests/context/README.md), [checkpoint history](history/README.md).
 
 The [decision ledger](DECISIONS.md), [paired specifications](../docs/spec/README.md), and machine-readable [PROGRESS](PROGRESS.json) remain authoritative for their respective contracts and checkpoint fields.
+
+## Next private phase-loop mechanism
+
+Prefer exact declared resource identities per checked call over new family/group
+syntax or inferred nominal equivalence. Keep one current duty, empty loop-entry
+custody and explicit settlement; every resource retains its own finalizer and
+provider origin. The full writer queue uses split Queued results while flush
+uses stored WriteState, so a stored-only widening would not deliver that path.
+Before implementation, decide a common checked-transfer admission fact for both
+prepared call forms, freeze split/stored and same-physical/wrong-origin refusals,
+and build a fresh per-instance observer across at least two writers. The old
+single-open handle17 actor is insufficient. Do not equate Core physical carriers,
+infer phase authority from matching layouts, grant helper/storage/header/import/
+pending/carried-owner permissions, or relabel S015 discriminator receipts.
