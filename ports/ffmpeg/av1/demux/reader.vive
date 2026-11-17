@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The Annex B and low-overhead demuxers produce OBUs for the same frame merge
+# filter. AVIO maintains stream position and both formats return its errors.
+import ../../av1_obu/annex.vive
+places: word
+
+extern c find_filter job -> found = ff_vive_a1d_filter
+extern c new_stream job -> made = ff_vive_a1d_stream
+extern c describe job pts_bits time_num time_den = ff_vive_a1d_describe
+extern c allocate_filter job -> status = ff_vive_a1d_alloc
+extern c copy_parameters job -> status = ff_vive_a1d_copy
+extern c start_filter job -> status = ff_vive_a1d_start
+extern c release_filter job = ff_vive_a1d_close
+extern c report job reason = ff_vive_a1d_log
+extern c send job -> status = ff_vive_a1d_send
+extern c receive job -> status = ff_vive_a1d_receive
+extern c packet_read job size -> status = ff_vive_a1d_packet_read
+extern c io_eof job -> ended = ff_vive_a1d_eof
+extern c at_temporal job = ff_vive_a1d_at_temporal
+extern c pending job -> temporal frame = ff_vive_a1d_pending
+extern c temporal_size job value = ff_vive_a1d_temporal
+extern c frame_size job value = ff_vive_a1d_frame
+extern c read_byte job -> byte error ended = ff_vive_a1d_byte
+extern c packet_position job pos = ff_vive_a1d_position
+extern c flush_filter job = ff_vive_a1d_flush
+extern c seekback job -> status = ff_vive_a1d_seekback
+extern c read_prefix job -> status = ff_vive_a1d_prefix
+extern c span job length -> status = ff_vive_a1d_span
+extern c rewind job length = ff_vive_a1d_rewind
+
+fn av1_demux_open job no_mem bug -> status
+  found = find_filter(job)?
+  if found == 0
+    invoke report job 0 ?
+    return bug
+  made = new_stream(job)?
+  if made == 0 return no_mem
+  invoke describe job 64 1 1200000 ?
+  rc = allocate_filter(job)?
+  if (rc >> 63) != 0 return rc
+  rc = copy_parameters(job)?
+  if (rc >> 63) != 0 return rc
+  return start_filter(job)?
+
+fn av1_demux_close job
+  release_filter .. ?
+
+private fn merge job again eof -> status
+  stage(results)
+  status = send(job)?
+  if (status >> 63) != 0
+    invoke report job 1 ?
+    return
+  status = receive(job)?
+  if (status >> 63) != 0 && status != again && status != eof
+    invoke report job 2 ?
+
+# Annex B lengths have at most eight groups and must terminate. This transport
+# commits each consumed digit to the current 32-bit length, including on EOF.
+private fn annex_length job allow_eof eof bad -> value status
+  stage(results)
+  value, i = 0, 0
+  while i < 8
+    let byte error ended
+    read_byte .. ?
+    if error != 0 return value, error
+    if ended != 0
+      if allow_eof != 0 && i == 0 return value, eof
+      return value, bad
+    let updated action
+    invoke av1_annex_digit value i byte updated action ?
+    value = updated
+    if action == 2 return value, bad
+    i +%= 1
+    if action == 1 return value, i
+    drop updated, action
+    drop byte, error, ended
+  return value, bad
+
+private fn annex_obu job eof bad -> status
+  let temporal frame
+  pending .. ?
+  ended = io_eof(job)?
+  if ended != 0
+    if (temporal | frame) != 0 return bad
+    return 0
+  if temporal == 0
+    at_temporal .. ?
+    let value rc
+    invoke annex_length job 1 eof bad value rc ?
+    temporal = value
+    temporal_size .. ?
+    if rc == eof return 0
+    if (rc >> 63) != 0 return rc
+  if frame == 0
+    let value rc
+    invoke annex_length job 0 eof bad value rc ?
+    frame = value
+    frame_size .. ?
+    if (rc >> 63) != 0 return rc
+    if temporal < frame +% rc return bad
+    temporal -%= rc
+    invoke temporal_size job temporal ?
+  let unit prefix
+  invoke annex_length job 0 eof bad unit prefix ?
+  if (prefix >> 63) != 0 return prefix
+  consumed = unit +% prefix
+  if frame < consumed return bad
+  rc = packet_read(job, unit)?
+  if (rc >> 63) != 0 return rc
+  if rc != unit return bad
+  temporal -%= consumed
+  frame -%= consumed
+  invoke temporal_size job temporal ?
+  invoke frame_size job frame ?
+  return 0
+
+fn av1_annex_packet job pos again eof bad -> status
+  stage(results)
+  status = again
+  while status == again
+    rc = annex_obu(job, eof, bad)?
+    if (rc >> 63) != 0 return rc
+    status = merge(job, again, eof)?
+  if (status >> 63) == 0
+    packet_position .. ?
+
+private fn low_overhead_obu job bad -> status
+  rc = seekback(job)?
+  if (rc >> 63) != 0 return rc
+  length = read_prefix(job)?
+  if (length >> 63) != 0 return length
+  size = span(job, length)?
+  if (size >> 63) != 0
+    invoke report job 3 ?
+    return size
+  rewind .. ?
+  got = packet_read(job, size)?
+  if got != size
+    invoke report job 4 ?
+    if (got >> 63) != 0 return got
+    return bad
+  return 0
+
+fn av1_low_overhead_packet job repositioned again eof bad -> status
+  stage(results)
+  if repositioned != 0
+    flush_filter .. ?
+  status = again
+  while status == again
+    rc = low_overhead_obu(job, bad)?
+    if (rc >> 63) != 0 && rc != eof return rc
+    status = merge(job, again, eof)?
