@@ -14,6 +14,7 @@ from ports.ffmpeg.mpaudio.float.build import REGISTERED as FLOAT_DSP, append as 
 from ports.ffmpeg.mpaudio.layers.build import objects as layer_objects
 from ports.ffmpeg.mpaudio.encoder.build import ENCODER, objects as encoder_objects
 from ports.ffmpeg.mpaudio.parser.build import PARSER, objects as parser_objects
+from ports.ffmpeg.mpaudio.decoder.build import ENTRIES as DECODER, objects as decoder_objects
 from ports.ffmpeg.mpaudio.history.build import ENTRIES as HISTORY, objects as history_objects
 from ports.ffmpeg.mpaudio.windows.build import objects as window_objects
 from ports.ffmpeg.mpaudio.tables.build import objects as table_objects
@@ -37,8 +38,8 @@ LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
     "libavcodec/mpegaudio_parser": PARSER,
     "libavcodec/mpegaudioenc": ENCODER,
-    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, *HISTORY, "mpa_table_intensity"),
-    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS, *HISTORY, "mpa_table_intensity"),
+    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, "mpa_table_intensity"),
+    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, "mpa_table_intensity"),
     "libavcodec/mpegaudiodec_common": ("mpa_table_common",),
     "libavcodec/mpegaudiodsp": ("mpa_windows_mdct",),
     "libavcodec/mpegaudiodsp_fixed": ("mpa_windows_synthesis",),
@@ -79,6 +80,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     objects.extend(table_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(encoder_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(parser_objects(out, native, ROOT / "core", cc, runtime=runtime))
+    objects.extend(decoder_objects(out, native, cc, runtime))
     objects.extend(history_objects(out, native, cc, runtime))
     objects.extend(window_objects(out, native, cc, runtime))
     objects.extend(adu_objects(out, native, cc, runtime))

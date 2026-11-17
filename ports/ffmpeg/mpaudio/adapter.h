@@ -245,19 +245,4 @@ static int vive_mp3_stereo(MPADecodeContext *s, GranuleDef *left, GranuleDef *ri
     return lines <= 576 ? 1 : AVERROR_EXTERNAL;
 }
 
-static int vive_mp3_spectral(MPADecodeContext *s, GranuleDef *g)
-{
-    uint8_t scratch[3 * 66 * 4];
-    uint8_t *hybrid = (uint8_t *)g->sb_hybrid;
-    uint64_t count;
-    if (!vive_mp3_reorder(hybrid, sizeof(g->sb_hybrid), scratch, sizeof(scratch),
-                          s->sample_rate_index, g->block_type, g->switch_point, &count))
-        return AVERROR_INVALIDDATA;
-#if !USE_FLOATS && !HAVE_MIPSDSP
-    if (!vive_mp3_antialias_fixed(hybrid, sizeof(g->sb_hybrid), g->block_type, g->switch_point,
-                                  HAVE_BIGENDIAN, &count))
-        return AVERROR_INVALIDDATA;
-#endif
-    return 0;
-}
 #endif
