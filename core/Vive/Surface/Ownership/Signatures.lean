@@ -89,7 +89,6 @@ private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : Functi
   let some result := f.result.map env.resolve | return
   let namedInputs := f.params.filter (fun p => p.type.any (fun t => namedOwnerShape env (env.resolve t)))
   unless namedInputs.isEmpty do
-    if isPublic then failAt path d.name.toSite "S_VISIBILITY" "stored owning inputs require private visibility"
     unless f.body matches .statements _ do
       failAt path d.name.toSite "S_UNSUPPORTED" "stored owning inputs require a Source body"
     unless namedInputs.size == 1 do
@@ -168,9 +167,8 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
     let .function decl := f.decl.value | continue
     for p in f.params do
       if publicOwning p.2 || namedOwnerShape env p.2 then
-        unless storedNamedOwner env p.2 && !f.decl.isPublic &&
-            !publicNames.contains f.decl.name.text && (decl.body matches .statements _) do
-          failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome inputs require an exact stored private Source contract"
+        unless storedNamedOwner env p.2 && (decl.body matches .statements _) do
+          failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome inputs require an exact stored Source contract"
     if (decl.body matches .statements _) && publicOwning f.result then
       directStoredReturn m publicNames f decl
     let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>

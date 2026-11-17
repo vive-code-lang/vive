@@ -46,7 +46,7 @@ private def formals (w : Work) : Solve Signature := do
           | .result ok _ => (env.fields ok)[0]?.any (fun f => env.isResource f.2)
           | _ => false
         let storedOwnerInput := Ownership.storedNamedOwner env t &&
-          p.mode == .take && !w.decl.isPublic && (fn.body matches .statements _)
+          p.mode == .take && (fn.body matches .statements _)
         if env.isOutcome t && !ownedProductResult && !storedOwnerInput then
           if (env.alternatives t).any (·.2.any env.isResource) then
             atSite p.name.toSite "S_RESOURCE" "an owning alternative requires a destructive match"

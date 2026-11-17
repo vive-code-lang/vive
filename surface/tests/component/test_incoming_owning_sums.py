@@ -50,6 +50,11 @@ class IncomingOwningSums(unittest.TestCase):
         for row in CASES:
             if row['expected'] != 'refuse':
                 continue
+            # S-MODULE-016 separately promotes this formerly private-only case.
+            if row['id']=='public-carrier-helper':
+                with self.checked(materialized(row)) as checked:
+                    self.assertTrue(checked.api('settle')['functions']['settle']['surface_only'])
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(materialized(row)):
                     pass

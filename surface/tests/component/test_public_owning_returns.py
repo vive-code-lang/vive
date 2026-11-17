@@ -108,12 +108,13 @@ class PublicOwningReturns(unittest.TestCase):
         helper = sources.EXCLUDED['incoming-sum']
         with self.checked(sources.contracts.client_source()+'\n'+helper) as checked:
             self.assertEqual(checked.api('run')['functions']['run']['result'], 'client.Score')
-        # Public visibility does not inherit the private carrier convention.
+        # S-MODULE-016 adds closed public Source use without a native owner ABI.
         public = helper.replace('drain(', 'pub drain(', 1)
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(sources.contracts.client_source()+'\n'+public):
-                pass
-        self.assertIn(caught.exception.code, ('S_UNSUPPORTED', 'S_VISIBILITY'))
+        with self.checked(sources.contracts.client_source()+'\n'+public) as checked:
+            self.assertTrue(checked.api('drain')['functions']['drain']['surface_only'])
+            for mode in ('inline','shared'):
+                with self.assertRaises(Diagnostic) as caught: export(checked,'drain',calls=mode)
+                self.assertEqual(caught.exception.code,'S_ENTRY')
 
     def test_zero_binding_alias_preserves_explicit_contract_and_custody(self):
         expected = dict(parameters=[['owner','writer_contract.Dirty']],
