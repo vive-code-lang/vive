@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg waveform, Copyright (c) 2012-2016 Paul B Mahol and (c) 2013 Marton Balint.
+import ../scope_samples.vive
+places: word
+arithmetic wrapping
+
+private fn diff a b -> value = if a >= b then a - b else b - a
+
+private fn splat dst:mutbytes origin stride orthogonal level size column mirror wide big op intensity top
+  axis = if mirror then size - 1 - level else level
+  at = if column then origin + axis * stride + (orthogonal << wide) else origin + orthogonal * stride + (axis << wide)
+  if op == 2
+    scope_store dst at wide big intensity ?
+  else
+    old = scope_load(dst,at,wide,big)?
+    v = if op then (if old > intensity then old - intensity else 0) else min(top,old + intensity)
+    scope_store dst at wide big v ?
+
+private fn ceilshift n shift -> rounded = (n + (1 << shift) - 1) >> shift
+
+fn waveform_lowpass src:bytes dst:mutbytes base instep stride width height sx sy ox oy top amount column mirror job jobs big
+  wide = top > 255
+  w = ceilshift(width,sx)?
+  h = ceilshift(height,sy)?
+  step = if column then 1 << sx else 1 << sy
+  xa = if column then w * job / jobs else 0
+  xb = if column then w * (job + 1) / jobs else w
+  ya = if column then 0 else h * job / jobs
+  yb = if column then h else h * (job + 1) / jobs
+  origin = oy * stride + (ox << wide)
+  for y in ya..yb
+    start = base + y * instep
+    for x in xa..xb
+      sample = min(scope_load(src,start + (x << wide),wide,big)?,top)
+      center = if column then x * step else y * step
+      for k in 0..step
+        splat(dst,origin,stride,center + k,sample,top + 1,column,mirror,wide,big,0,amount,top)?
+
+fn waveform_tint luma:bytes dst:mutbytes stride width height sx sy ox oy top bg tint column job jobs big
+  wide = top > 255
+  extent = if column then ceilshift(width,sx)? else ceilshift(height,sy)?
+  step = if column then 1 << sx else 1 << sy
+  first = (extent * job / jobs) * step
+  last = (extent * (job + 1) / jobs) * step
+  origin = oy * stride + (ox << wide)
+  for a in first..last
+    for v in 0..(top + 1)
+      at = if column then origin + v * stride + (a << wide) else origin + a * stride + (v << wide)
+      if scope_load(luma,at,wide,big)? != bg
+        scope_store dst at wide big tint ?
+
+# Components map independently to physical planes in planar GBR, as in FFmpeg.
+# Rows advance at the original chroma phase, including when a worker starts mid-plane.
+fn waveform_components s0 s1 s2 layout:bytes dst:mutbytes stride width height shift_x shift_y ox oy size top amount column mirror filter role job jobs big
+  wide = top > 255
+  mid = (top + 1) >> 1
+  px0 = shift_x & 3
+  px1 = (shift_x >> 8) & 3
+  px2 = (shift_x >> 16) & 3
+  py0 = shift_y & 3
+  py1 = (shift_y >> 8) & 3
+  py2 = (shift_y >> 16) & 3
+  xa = if column then width * job / jobs else 0
+  xb = if column then width * (job + 1) / jobs else width
+  ya = if column then 0 else height * job / jobs
+  yb = if column then height else height * (job + 1) / jobs
+  stride0 = layout.u64le[8]
+  stride1 = layout.u64le[24]
+  stride2 = layout.u64le[40]
+  a0 = layout.u64le[0]? + (ya >> py0) * stride0
+  a1 = layout.u64le[16]? + (ya >> py1) * stride1
+  a2 = layout.u64le[32]? + (ya >> py2) * stride2
+  origin = oy * stride + (ox << wide)
+  for y in ya..yb
+    for x in xa..xb
+      c0 = min(top,scope_load(s0,a0 + ((x >> px0) << wide),wide,big)?)
+      c1 = scope_load(s1,a1 + ((x >> px1) << wide),wide,big)?
+      c2 = scope_load(s2,a2 + ((x >> px2) << wide),wide,big)?
+      along = if column then x else y
+      if filter == 1
+        level = c0 + top + 1
+        if !role
+          splat dst origin stride along level size column mirror wide big 0 amount top ?
+        else
+          radius = diff(c1,mid)? + diff(c2,mid)?
+          if wide
+            radius = min(radius,top)
+          splat(dst,origin,stride,along,level - radius,size,column,mirror,wide,big,0,amount,top)?
+          splat(dst,origin,stride,along,level + radius,size,column,mirror,wide,big,0,amount,top)?
+      else
+        if filter == 3
+          reference = if wide then mid + 1 else mid - 1
+          level = diff(c1,mid)? + diff(c2,reference)?
+          if wide
+            level = min(level,top)
+          splat dst origin stride along level size column mirror wide big 0 amount top ?
+        else
+          if filter == 4 || filter == 5
+            value = if role == 0 then c0 else if role == 1 then c1 else c2
+            if filter == 5 && !role
+              splat dst origin stride along c0 size column mirror wide big 0 amount top ?
+            else
+              splat dst origin stride along c0 size column mirror wide big 2 value top ?
+          else
+            chroma = if role == 1 then min(c1,top) else min(c2,top)
+            level = if !role then c0 + mid else c0 + chroma
+            subtract = (filter == 6 && role == 2) || (filter == 7 && role != 0)
+            splat dst origin stride along level size column mirror wide big subtract amount top ?
+    if !py0 || (y & py0)
+      a0 += stride0
+    if !py1 || (y & py1)
+      a1 += stride1
+    if !py2 || (y & py2)
+      a2 += stride2
+
+fn waveform_fill dst:mutbytes stride width height top value big
+  wide = top > 255
+  for y in 0..height
+    for x in 0..width
+      scope_store(dst,y * stride + (x << wide),wide,big,value)?
