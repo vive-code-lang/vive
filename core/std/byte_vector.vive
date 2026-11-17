@@ -190,23 +190,24 @@ fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted seco
     guard width == 2, second <= 255 else refused
   guard width <= count else refused
   byte_vector_slice(..) ?
+  on fail goto held
   if width == 1
     pos = count - 1
     select.eq(pos, reverse, 0, 0, pos)
-    slice.read(value, part, pos, u8) else held
+    slice.read(value, part, pos, u8) ?
     if value != wanted
-      guard count != 1 else held
+      guard count != 1
       drop(value)
       pos = count - 2
       select.eq(pos, reverse, 0, 1, pos)
-      slice.read(value, part, pos, u8) else held
+      slice.read(value, part, pos, u8) ?
       guard value == wanted else distant
     at = pos
     goto found
     distant:
-    u8.from_word(needle, wanted) else held
+    u8.from_word(needle, wanted) ?
     octet_position(..) -> found, held
-  octet_pair_position(part, wanted, ..) else held
+  octet_pair_position(part, wanted, ..) ?
   found:
   drop(part)
   return
@@ -281,16 +282,17 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   whole = size & 0xfffffffffffffff8
   i = 0
   pos = offset
+  on fail goto held
   while i < whole
-    slice.read(byte, part, i, u64be) else held
-    bytes.write(out, pos, u64be, byte) else held
+    slice.read(byte, part, i, u64be) ?
+    bytes.write(out, pos, u64be, byte) ?
     drop(byte)
     i += 8
     pos += 8
   tail:
   guard i < size else ready
-  slice.read(byte, part, i, u8) else held
-  bytes.store(out, pos, byte) else held
+  slice.read(byte, part, i, u8) ?
+  bytes.store(out, pos, byte) ?
   drop(byte)
   i += 1
   pos += 1
@@ -519,16 +521,17 @@ fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<
   i = 0
   next:
   remaining = count - i
+  on fail goto held
   if remaining >= 8
-    slice.read(x, a, i, u64be) else held
-    slice.read(y, b, i, u64be) else held
+    slice.read(x, a, i, u64be) ?
+    slice.read(y, b, i, u64be) ?
     guard x == y else different
     drop x, y
     i += 8
     goto next
   if remaining != 0
-    slice.read(x, a, i, u8) else held
-    slice.read(y, b, i, u8) else held
+    slice.read(x, a, i, u8) ?
+    slice.read(y, b, i, u8) ?
     guard x == y else different
     drop x, y
     i += 1

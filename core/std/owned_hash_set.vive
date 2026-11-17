@@ -118,19 +118,20 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
     dirs = newmask + 1
     i = 0
     out = 0
+    on fail goto broken
     while i < top
       if try slots.take(cells, i, key)
         value.hash(hash, key)
         slots.put(fresh, out, key) else broken_key
         head = hash & newmask
-        owner.load(prev, nextmeta, head) else broken
+        owner.load(prev, nextmeta, head) ?
         link = out + 1
-        owner.store(nextmeta, head, link) else broken
+        owner.store(nextmeta, head, link) ?
         at = dirs + out
-        owner.store(nextmeta, at, prev) else broken
+        owner.store(nextmeta, at, prev) ?
         out += 1
       i += 1
-    slots.release_empty(cells) else broken
+    slots.release_empty(cells) ?
     drop(meta)
     move(fresh, cells)
     move(nextmeta, meta)
@@ -186,11 +187,12 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
   goto done
   absent:
   follow = 0
+  on fail goto broken_item
   if free != 0
     i = free - 1
     dirs = mask + 1
     at = dirs + i
-    owner.load(free, meta, at) else broken_item
+    owner.load(free, meta, at) ?
     goto put
   slots.capacity(cap, cells)
   if top >= cap
@@ -199,16 +201,16 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
     set_rehash(.., cap) else refused
     # Prior pred belongs to the old directory. Prepend to the new head instead.
     pred = hash & mask
-    owner.load(follow, meta, pred) else broken_item
+    owner.load(follow, meta, pred) ?
   i = top
   top += 1
   dirs = mask + 1
   at = dirs + i
   put:
-  owner.store(meta, at, follow) else broken_item
+  owner.store(meta, at, follow) ?
   link = i + 1
-  owner.store(meta, pred, link) else broken_item
-  slots.put(cells, i, item) else broken_item
+  owner.store(meta, pred, link) ?
+  slots.put(cells, i, item) ?
   inserted = 1
   done:
   pack(set, ..)
@@ -227,8 +229,9 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   let cells, meta, mask, free, hash, pred, i, old:K, inserted
   unpack(set, ..)
   value.hash(hash, key)
+  on fail goto broken
   if try set_find(.., key, hash, pred, i)
-    slots.take(cells, i, old) else broken
+    slots.take(cells, i, old) ?
     slots.put(cells, i, key) else broken_old
     pack(set, ..)
     replaced = 1
@@ -241,10 +244,10 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   guard top < cap else insert
   at = mask + 1
   at += top
-  owner.store(meta, at, 0) else broken
+  owner.store(meta, at, 0) ?
   link = top + 1
-  owner.store(meta, pred, link) else broken
-  slots.put(cells, top, key) else broken
+  owner.store(meta, pred, link) ?
+  slots.put(cells, top, key) ?
   top = link
   pack(set, ..)
   return
@@ -253,7 +256,7 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   if try set_insert(set, key, inserted)
     return
   replaced = 0
-  pack(returned, replaced, key)
+  pack(returned, ..)
   fail
   broken:
   fault()
@@ -270,11 +273,12 @@ fn set_replace_result<K>(take returned:HashSetReturned<K>) -> key ! key
 # its successor, then put the vacant slot on the free list.
 private fn set_unlink_at<K>(edit cells, edit meta, edit free, pred, edit slot, link_cell) -> key
   let follow
-  owner.load(follow, meta, link_cell) else broken
-  owner.store(meta, pred, follow) else broken
-  owner.store(meta, link_cell, free) else broken
+  on fail goto broken
+  owner.load(follow, meta, link_cell) ?
+  owner.store(meta, pred, follow) ?
+  owner.store(meta, link_cell, free) ?
   free = slot + 1
-  slots.take(cells, slot, key) else broken
+  slots.take(cells, slot, key) ?
   return
   broken:
   fault()
@@ -672,7 +676,7 @@ fn set_drain_next<K>(edit drain) -> key
 fn set_drain_finish_empty<K>(take drain) -> set ! drain
   let next cells
   with move drain as entries meta mask initial
-    unpack(entries, cells, next)
+    unpack(entries, ..)
     slots.len(left, cells)
     guard left == 0 else pending
     if initial != 0
@@ -682,7 +686,7 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
     pack(set, ..)
     return
     pending:
-    pack(entries, cells, next)
+    pack(entries, ..)
     fail
 
 fn set_drain_close<K>(take drain) -> set ! drain

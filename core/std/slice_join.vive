@@ -92,27 +92,28 @@ fn slice_join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest
   slice.len(count, rows)
   row = count -% 1
   length = row *% gap
+  on fail goto discard
   if size == length
     guard gap == 1 else gaps
-    slice.get(scalar, sep, 0) else discard
+    slice.get(scalar, sep, 0) ?
     ref.word(value, scalar)
     drop(scalar)
     repeat_word:
     guard row != 0 else done
     item = value
-    buffer.put(dest, item) else discard
+    buffer.put(dest, item) ?
     row -%= 1
     goto repeat_word
     gaps:
     guard row != 0 else done
-    buffer.extend_from_slice(dest, sep) else discard
+    buffer.extend_from_slice(dest, sep) ?
     row -%= 1
     goto gaps
   row = 0
   while row < count
     if row != 0
-      buffer.extend_from_slice(dest, sep) else discard
-    slice.get(inner, rows, row) else discard
+      buffer.extend_from_slice(dest, sep) ?
+    slice.get(inner, rows, row) ?
     buffer.len(length, inner)
     slice.open(contents, inner, 0, length) else bad_inner
     buffer.extend_from_slice(dest, contents) else bad_contents

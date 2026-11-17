@@ -553,14 +553,14 @@ fn map_drain_next<K,V>(edit drain) -> key, value
 fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
   let cells next
   with move drain as entries
-    unpack(entries, cells, next)
+    unpack(entries, ..)
     slots.len(count, cells)
     if count == 0
       slots.capacity(mask, cells)
       mask -%= 1
       pack(map, ..)
       return
-    pack(entries, cells, next)
+    pack(entries, ..)
     fail
 
 fn map_drain_close<K,V>(take drain) -> map ! drain

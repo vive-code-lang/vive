@@ -99,7 +99,7 @@ fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireO
   let id right
   with move rx as id
     if try invoke channel_offer_raw(id, right, wait)
-      pack(offered, id, right)
+      pack(offered, ..)
       return
     fail
 

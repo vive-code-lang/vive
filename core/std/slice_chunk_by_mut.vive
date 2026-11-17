@@ -24,10 +24,10 @@ arithmetic wrapping
 fn slice_chunk_by_mut_size_hint<P,T>(edit iter) -> low high
   let first end
   with edit iter as data policy bounds
-    unpack(bounds, first, end)
+    unpack(bounds, ..)
     high = end - first
     select.eq(low, high, 0, 0, 1)
-    pack(bounds, first, end)
+    pack(bounds, ..)
 
 private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut) -> together
   let left right:ref<T>
@@ -73,19 +73,20 @@ private fn advance_group(edit first end, val size back) -> start
 private fn chunk_mut_visit<P,T,V>(edit iter, back, edit visitor)
   let first end size start, view:slice<T>
   with edit iter as data policy bounds
-    unpack(bounds, first, end)
+    unpack(bounds, ..)
     span = end - first
-    guard span != 0 else refused
-    slice.open(view, data, first, span) else refused
+    on fail goto refused
+    guard span != 0
+    slice.open(view, data, first, span) ?
     if try chunk_mut_length(.., 0, span, back, size)
       drop(view)
-      advance_group(..) else refused
-      slice_visit_mut_range(.., visitor) else refused
-      pack(bounds, first, end)
+      advance_group(..) ?
+      slice_visit_mut_range(.., visitor) ?
+      pack(bounds, ..)
       return
     drop(view)
     refused:
-    pack(bounds, first, end)
+    pack(bounds, ..)
     fail
 
 static for (operation, reverse) in [(slice_chunk_by_mut_next, 0), (slice_chunk_by_mut_next_back, 1)]

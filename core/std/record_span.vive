@@ -177,7 +177,7 @@ fn record_compare_windows(data, edit compare) -> a b size
 fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
   guard relation <= 2 else invalid
   unpack(compare, ..)
-  unpack(progress, limit, next, root, best, step)
+  unpack(progress, ..)
   if 5 <= step
     if step == 5
       select.eq(step, relation, 2, 7, 6)
@@ -220,11 +220,11 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
   root = right
   step = 2
   ready:
-  pack(progress, limit, next, root, best, step)
+  pack(progress, ..)
   pack(order, ..)
   return
   refused:
-  pack(progress, limit, next, root, best, step)
+  pack(progress, ..)
   pack(compare, ..)
   invalid:
   fail
@@ -233,11 +233,11 @@ signature sort_signature(data, take order) -> span ! order
 fn record_sort_finish: sort_signature
   let limit next root best step
   with move order as base count width progress
-    unpack(progress, limit, next, root, best, step)
+    unpack(progress, ..)
     if step == 4
       pack(span, ..)
       return
-    pack(progress, limit, next, root, best, step)
+    pack(progress, ..)
     fail
 
 fn record_sort_cancel: sort_signature
