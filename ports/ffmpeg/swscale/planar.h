@@ -9,7 +9,7 @@
 enum ViveSwsPlanar { VIVE_SWS_YUV420P, VIVE_SWS_YUV422P, VIVE_SWS_YUV444P };
 enum ViveSwsRGB { VIVE_SWS_RGB_24, VIVE_SWS_BGR_24, VIVE_SWS_RGB0,
                   VIVE_SWS_BGR0, VIVE_SWS_RGBA_32, VIVE_SWS_BGRA_32 };
-enum ViveSwsArithmetic { VIVE_SWS_PORTABLE, VIVE_SWS_AARCH64 };
+enum ViveSwsArithmetic { VIVE_SWS_PORTABLE, VIVE_SWS_AARCH64, VIVE_SWS_X86_SSSE3, VIVE_SWS_X86_MMXEXT };
 
 /* Matrix/range/location are AVColorSpace, AVColorRange and AVChromaLocation
  * values. Views start at their lowest address. Pass each signed pitch as its

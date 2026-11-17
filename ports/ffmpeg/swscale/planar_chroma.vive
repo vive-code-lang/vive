@@ -1,5 +1,6 @@
 import weights.vive
 import planar_color.vive
+import planar_x86.vive
 
 fragment ClipChroma()
   if su < 0x8000000000000000
@@ -65,10 +66,39 @@ private fn chroma_horizontal u v:bytes edit mid plan:owner ch dw u0 v0 us vs pit
       x = x + 1
     y = y + 1
 
+# An identity horizontal phase needs neither coefficients nor a dot product.
+# Keep both components in the same 15-bit representation used by every
+# vertical writer so the two paths share reconstruction and rounding.
+private fn horizontal_rows u v:bytes edit mid:owner edit cw dw ch xs phase, u0 v0 us vs
+  if xs == 65536 && phase == 0
+    for y in 0..ch
+      ru, rv = u0 + y * us, v0 + y * vs
+      row = y * dw
+      for x in 0..dw
+        a = u[ru + x]
+        b = v[rv + x]
+        mid[row + x] = (a << 7) | (b << 23)
+    return
+  let plan:owner
+  invoke sws_axis_phase cw dw xs 2 16384 phase plan pitch taps ?
+  chroma_horizontal u v mid plan ch dw u0 v0 us vs pitch taps else release
+  drop(plan)
+  return
+  release:
+  drop(plan)
+  fail
+
 arithmetic checked
 
-private fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner edit layout kind, width height cw y0 d0 ys ds pitch edit taps, bpp edit cy rv bu gu gv off
+private fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner edit layout kind, arithmetic matrix range width height cw y0 d0 ys ds pitch edit taps, bpp edit cy rv bu gu gv off
   let rgb
+  let xcy xrv xbu xgu xgv xoff
+  native = arithmetic >= 2 && kind == 0 && layout != 0
+  if native
+    native_kind = 3
+    invoke sws_yuv_matrix matrix range native_kind xcy xrv xbu xgu xgv xoff ?
+  else
+    xcy = xrv = xbu = xgu = xgv = xoff = 0
   y = 0
   while y < height
     yr = y *% ys
@@ -78,6 +108,7 @@ private fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner ed
     base = y *% pitch
     first = plan[base]?
     # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
+    alpha = 0
     select.le bias taps 2 0 512
     guard taps == 2 else start
     cell = base +% 2
@@ -87,10 +118,25 @@ private fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner ed
     a = plan[cell]?
     a +%= c
     guard a == 4096 else general
+    alpha = c
     goto start
     general:
     bias = 512
     start:
+    # FFmpeg selects the scalar writer for the last two rows to protect the
+    # end of the destination. Its RGB0/RGBA one-tap writer is scalar too.
+    if native && y +% 2 < height
+      if bias != 0
+        mode = 0
+        goto mmx
+      if layout & 1
+        mode = if alpha < 2048 then 1 else 2
+        goto mmx
+    goto portable
+    mmx:
+    invoke sws_x86_chroma_row yplane dst mid plan layout width cw yr dr first base taps bpp mode xcy xrv xbu xgu xgv xoff ?
+    goto next_row
+    portable:
     x = 0
     while x < width
       col = x >> 1
@@ -135,6 +181,7 @@ private fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner ed
       sws_rgb_write .. ?
       drop(rgb)
       x +%= 1
+    next_row:
     y +%= 1
 
 arithmetic wrapping
@@ -143,8 +190,8 @@ arithmetic wrapping
 # its physical source phase, including a shifted axis with equal dimensions.
 namespace sws
 
-fn chroma_rgb edit y u v:bytes edit dst:mutbytes edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp
-  let xp, yp, xs, vstep, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
+fn chroma_rgb edit y u v:bytes edit dst:mutbytes edit layout matrix range location arithmetic sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp
+  let xp, yp, xs, vstep, py, ny, cy, rv, bu, gu, gv, off, yplan:owner, mid:owner
   n = w & 1
   select.eq dw n 0 cw w
   select.eq kind n 0 0 2
@@ -158,24 +205,17 @@ fn chroma_rgb edit y u v:bytes edit dst:mutbytes edit layout matrix range locati
   resize_step cw dw xs?
   resize_step ch h vstep?
   yuv_matrix .. rv bu gu gv off ?
-  mode, unit = 2, 16384
-  phase = xp << 9
-  phase = xs - phase
-  axis_phase cw dw xs .. xplan px nx ?
-  unit = 4096
-  phase = yp << 9
-  phase = vstep - phase
-  axis_phase ch h vstep .. yplan py ny else drop_x
+  xphase = xs - (xp << 9)
+  yphase = vstep - (yp << 9)
+  invoke axis_phase ch h vstep 2 4096 yphase yplan py ny ?
   n = ch * dw
   owner.new mid n else drop_y
-  chroma_horizontal u v mid xplan .. px nx else drop_mid
-  chroma_vertical y dst mid yplan layout kind w h dw y0 d0 ys ds py ny .. else drop_mid
-  drop mid, yplan, xplan
+  horizontal_rows u v mid cw dw ch xs xphase u0 v0 us vs else drop_mid
+  chroma_vertical y dst mid yplan layout kind arithmetic matrix range w h dw y0 d0 ys ds py ny .. else drop_mid
+  drop mid, yplan
   return
   drop_mid:
   drop(mid)
   drop_y:
   drop(yplan)
-  drop_x:
-  drop(xplan)
   fail

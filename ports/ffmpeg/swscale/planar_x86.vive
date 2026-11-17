@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/x86/swscale_template.c.
+# Copyright (C) 2001-2011 Michael Niedermayer.
+import planar_color.vive
+
+places: word
+arithmetic wrapping
+
+# The MMX general vertical filter accumulates the signed high word of each
+# product, beginning at half a three-bit sample. The specialized one-tap
+# writer instead selects the first row or averages two rows in 16 bits.
+private fn chroma_sample edit mid plan:owner, first col pitch base taps mode -> u v
+  src = first * pitch + col
+  if mode != 0
+    both = mid[src]?
+    sext a both 16
+    b = both >> 16
+    sext b b 16
+    if mode == 1
+      sar a a 4 64
+      sar b b 4 64
+      return a, b
+    second = mid[src + pitch]?
+    a = (a + second) & 65535
+    b = (b + (second >> 16)) & 65535
+    return a >> 5, b >> 5
+  a = b = 4
+  for j in 0..taps
+    c = plan[base + j + 1]?
+    if c != 0
+      both = mid[src]?
+      sext du both 16
+      dv = both >> 16
+      sext dv dv 16
+      static for field in [du, dv]
+        field *= c
+        sar field field 16 64
+      a += du
+      b += dv
+    src += pitch
+  return a, b
+
+fn sws_x86_chroma_row yplane:bytes edit dst:mutbytes edit mid plan:owner edit layout, width cw yr dr first base taps bpp mode edit cy rv bu gu gv off
+  # A U/V pair colors two adjacent pixels. Compute its three contributions
+  # once, then add each independent luma sample in packed destination order.
+  pairs = width >> 1
+  for col in 0..pairs
+    u, v = chroma_sample(edit mid, edit plan, first, col, cw, base, taps, mode)?
+    r, g, b = sws_high_chroma(u, v, rv, bu, gu, gv, 1024, 16)?
+    if layout & 1
+      before = r
+      r = b
+      b = before
+    x = col << 1
+    static for lane in [0, 1]
+      l = yplane[yr + x + lane] << 3
+      if mode == 0
+        l += 4
+      l = (l - off) * cy
+      sar l l 16 64
+      pixel = sws_pack_rgb(r + l, g + l, b + l)?
+      pos = dr + (x + lane) * bpp
+      if bpp == 3
+        dst.u24be[pos] = pixel
+      else
+        dst.u32be[pos] = pixel << 8 | 255

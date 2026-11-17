@@ -2,8 +2,10 @@
 import argparse
 import ctypes as ct
 import json
+import os
 import platform
 import random
+import shlex
 import subprocess
 import sys
 from collections import Counter
@@ -15,8 +17,9 @@ from tempfile import TemporaryDirectory
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent),str(HERE.parent/'upstream')]
 from pipe_test import pipe_output
-from avclient import client_link
-from check import NATIVE_C, CACHE
+from check import CACHE
+
+NATIVE_C=HERE.parents[2]/'core/.lake/build/bin/nativeC'
 
 WORD=ct.c_uint64
 BYTE=ct.c_ubyte
@@ -25,6 +28,8 @@ DIMS=[(16,12),(24,18),(31,18),(32,18),(17,13),(31,17),(18,13),(30,18),(9,9),(5,4
       (3,3),(1,1),(4,3),(12,7),(19,12),(17,11),(1,8),(17,1),(34,21),(127,97)]
 YUV=('yuv420p','yuv422p','yuv444p')
 RGB=('rgb24','bgr24','rgb0','bgr0','rgba','bgra')
+
+PROFILE_NAMES=('portable','native_aarch64','native_x86_ssse3','native_x86_mmxext')
 
 
 def build(compiler,stock,work,sanitize=False):
@@ -39,10 +44,13 @@ def build(compiler,stock,work,sanitize=False):
     opts=['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer',
           '-DPLANAR_SANITIZE','-include',hooks] if sanitize else ['-O3','-shared','-fPIC']
     output=work/('planar-sanitize' if sanitize else 'planar.so')
-    command=client_link(stock);i=command.index('ffprobe_g')
-    command[i:i+1]=[output,'-std=c11',*opts,'-I',HERE,'-I',compiler.parents[3]/'runtime',
-                    '-I',stock,'-I',(stock/'src').resolve(),HERE/'planar_frame.c',*sources]
-    subprocess.run(command,cwd=stock,check=True)
+    config=dict(line.split('=',1) for line in (stock/'ffbuild/config.mak').read_text().splitlines() if '=' in line)
+    libs=('swscale','avutil')
+    command=[*shlex.split(os.environ.get('CC',config['CC'])),'-std=c11',*opts,'-I',HERE,'-I',compiler.parents[3]/'runtime',
+             '-I',stock,'-I',(stock/'src').resolve(),HERE/'planar_frame.c',*sources]
+    command.extend(stock/('lib'+lib)/('lib'+lib+'.a') for lib in libs)
+    for lib in libs:command.extend(shlex.split(config['EXTRALIBS-'+lib]))
+    subprocess.run([*command,'-o',output],cwd=stock,check=True)
     return output
 
 
@@ -56,6 +64,7 @@ def load(binary):
     lib.planar_measure.argtypes=[ct.c_void_p,ct.c_int,ct.c_int];lib.planar_measure.restype=WORD
     lib.planar_close.argtypes=[ct.c_void_p];lib.planar_close.restype=None
     lib.planar_policy.argtypes=[ct.c_int];lib.planar_policy.restype=None
+    lib.planar_native_arithmetic.argtypes=[];lib.planar_native_arithmetic.restype=ct.c_int
     return lib
 
 
@@ -101,7 +110,7 @@ def native(lib,dims,settings,raw,direction,signs,fill,pattern=17,arm=0):
 
 def guard_subcase(dims,settings,direction):
     w,h=dims;sub,layout,_,rng,_,arithmetic=settings
-    return bool(direction and sub==0 and layout==1 and rng!=2 and arithmetic and w>=16 and not w%2 and h%2)
+    return bool(direction and sub==0 and layout==1 and rng!=2 and arithmetic==1 and w>=16 and not w%2 and h%2)
 
 
 def sample(dims,settings,direction):
@@ -150,7 +159,7 @@ def refusals(lib):
             config=params[:]; views=[v for p in data for v in (p,4096)]
             config[8:]=[64,16,8,8] if inverse else [16,8,8,64]
             words=[WORD(100+j) for j in range(3 if inverse else 1)];sinks=[ct.byref(v) for v in words]
-            changes={'range':(3,3),'matrix':(2,8),'location':(4,7),'arithmetic':(5,2),'format':(1,6),
+            changes={'range':(3,3),'matrix':(2,8),'location':(4,7),'arithmetic':(5,4),'format':(1,6),
                      'zero':(7,0),'size':(6,2147483647),'negative_stride':(8,1<<63),'short_stride':(9,1)}
             if name in changes:k,x=changes[name];config[k]=x
             if name=='short_view':views[5]=1
@@ -178,7 +187,8 @@ def whole_cli(lib,ff,arithmetic):
                     f':in_range={"pc" if inverse else color_range}:out_range={color_range if inverse else "pc"}'
                     f':{"out" if inverse else "in"}_chroma_loc={locations[loc]}')
             args=[ff,'-nostdin','-v','error','-filter_threads','1']
-            if not arithmetic:args+=['-cpuflags','0']
+            if arithmetic==0:args+=['-cpuflags','0']
+            elif arithmetic==3:args+=['-cpuflags','mmx+mmxext+cmov+sse+sse2']
             args+=['-f','rawvideo','-pixel_format',src,'-video_size',f'{w}x{h}','-i','pipe:0','-vf',filter,
                    '-frames:v','1','-threads:v','1','-pix_fmt',dst,'-f','rawvideo','pipe:1']
             expected=guarded(lib,(w,h),config,inverse,0,source,0)
@@ -208,6 +218,7 @@ def player(lib,root,arithmetic):
 def qualify_profile(binary,stock,fixtures,policy):
     lib=load(binary)
     counts=Counter();refused=Counter();padding=[];commands=[];captured={}
+    native_mode=lib.planar_native_arithmetic()
     lib.planar_policy(policy)
     for i,dims in enumerate(DIMS):
         for sub in range(3):
@@ -217,22 +228,24 @@ def qualify_profile(binary,stock,fixtures,policy):
                         matrix=(2,1,6,5,9)[(i+loc+rng+layout)%5]
                         config=(sub,layout,matrix,rng,loc,policy)
                         signs=(i*7+layout*5+loc+rng)%16
-                        for direction in range(2):
+                        for direction in (0,1):
                             try:output=guarded(lib,dims,config,direction,signs)
                             except AssertionError as error:raise AssertionError((dims,config,direction,signs,error)) from error
-                            label=('native_aarch64' if policy else 'portable')+('/rgb_to_yuv' if direction else '/yuv_to_rgb')
+                            label=PROFILE_NAMES[policy]+('/rgb_to_yuv' if direction else '/yuv_to_rgb')
                             if output is None:refused[label]+=1
                             else:counts[label]+=1
     for dims in ((8193,2),(8194,3),(2,8193),(11001,5)):
         assert guarded(lib,dims,(0,2,2,1,0,policy),0,0) is not None
     commands.extend(whole_cli(lib,stock/'ffmpeg',policy))
+    if policy and fixtures and policy==native_mode:captured=player(lib,fixtures,policy)
     if policy==1:
-        if fixtures:captured=player(lib,fixtures,policy)
         for dims in ((32,17),(34,21),(32,18)):
             config=(0,1,2,1,0,policy);raw=sample(dims,config,1)
             a=native(lib,dims,config,raw,1,0,211,0);b=native(lib,dims,config,raw,1,0,211,77)
+            for pattern,expected in [(0,a),(77,b)]:
+                assert native(lib,dims,config,raw,1,0,211,pattern,arm=3)==expected
             differences=sum(x!=y for x,y in zip(a,b));assert bool(differences)==bool(dims[1]%2)
-            padding.append({'geometry':dims,'changed_active_bytes':differences})
+            padding.append({'geometry':dims,'changed_active_bytes':differences,'matched_source_padding_patterns':2})
     return counts,refused,padding,commands,captured
 
 
@@ -245,9 +258,10 @@ def main():
     p.add_argument('--report',type=Path,required=True)
     args=p.parse_args();cc,stock=args.native_c.resolve(),args.stock_build.resolve()
     counts=Counter();refused=Counter();asans=[];captured={};padding=[];commands=[]
-    policies=(0,1) if platform.machine() in ('arm64','aarch64') else (0,)
     with TemporaryDirectory(prefix='vive-planar-') as tmp:
         work=Path(tmp);binary=build(cc,stock,work);lib=load(binary)
+        native=lib.planar_native_arithmetic()
+        policies=(0,3,2) if native==2 else (0,native) if native else (0,)
         # FFmpeg initializes rgb2rgb dispatch once per process. Give each CPU
         # policy a fresh library process before the first sws_scale_frame.
         for policy in policies:
