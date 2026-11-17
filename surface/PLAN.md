@@ -90,6 +90,15 @@ preserves the historical S018 refusal separately. Next inspect public exact form
 returns through real imported libraries, preserving closed APIs, finalizer origins
 and native S_ENTRY rather than assuming a one-file public declaration proves reuse.
 
+A prospective next candidate, after #442 and its normal-editor integration, is
+[owning results as ordinary call arguments](design/owning-call-arguments.md).
+Reuse existing call syntax and exact stored-envelope signatures; checked
+per-call temporaries must preserve single evaluation, left-to-right argument
+order, selected cleanup before later arguments, and old-name/duplicate-take
+refusals. This is an unimplemented Source design, not new admission or a rule
+edition; freeze independent behavior before implementation. Do not infer token,
+performance or complete-task gains from removing a manual binding.
+
 ## Shared lowering mechanisms: next implementation
 
 The private-signature experiment initially infers only monomorphic word types
