@@ -3254,5 +3254,14 @@
       "bytes": 51186,
       "source_revision": "2bfd13ad3310c022a57953f8b443e732f100a526"
     }
+  ],
+  "logical-surface-call-edges-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-call-edges-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 4516,
+      "source_revision": "ebc83211c8fe062d78281c3aff41c197ac32e40e"
+    }
   ]
 }
