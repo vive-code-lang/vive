@@ -19,4 +19,7 @@ def checked_sources(runtime, out):
         (tree / "core/std").symlink_to(runtime.resolve().parent / "std", target_is_directory=True)
         for source in HERE.glob("*.vive"):
             copyfile(source, port / source.name)
+        shared = port.parent / "bsf"
+        shared.mkdir()
+        copyfile(HERE.parent / "bsf/padded_bits.vive", shared / "padded_bits.vive")
         yield port

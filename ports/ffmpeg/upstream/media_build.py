@@ -84,7 +84,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/adpcm": () if "adpcm_family" in PATCHES else ("decode_ima_wav_plane",),
            "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
-           "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_cavlc", "h264_cavlc_apply"),
+           "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_registered_coefficients",),
            "libavcodec/h264_slice": CHROMA_NAMES,
            "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": FLAC_ENCODE_ROOTS,
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
