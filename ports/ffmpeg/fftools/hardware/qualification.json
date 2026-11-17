@@ -1,0 +1,332 @@
+{
+  "upstream": "FFmpeg n8.1.1",
+  "upstream_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "Darwin arm64",
+  "hardware": "Stock lists no compiled hardware acceleration methods. Direct/derived success uses controlled memory devices backed by native AVBufferRefs. Physical hardware unrun.",
+  "checks": [
+    {
+      "name": "device-build",
+      "exit_code": 0
+    },
+    {
+      "name": "composed-build",
+      "exit_code": 0
+    },
+    {
+      "name": "device-cli",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "list-accelerators",
+          "exit_code": 0,
+          "stdout_bytes": 32,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "list-device-types",
+          "exit_code": 0,
+          "stdout_bytes": 34,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "unknown-type",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 209
+        },
+        {
+          "case": "unknown-source",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 214
+        },
+        {
+          "case": "bad-options",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 227
+        },
+        {
+          "case": "unnamed-comma",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 197
+        },
+        {
+          "case": "missing-filter-device",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 156
+        },
+        {
+          "case": "configured-device-failure",
+          "exit_code": 244,
+          "stdout_bytes": 0,
+          "stderr_bytes": 195
+        },
+        {
+          "case": "software-fallback",
+          "exit_code": 0,
+          "stdout_bytes": 768,
+          "stderr_bytes": 0
+        }
+      ]
+    },
+    {
+      "name": "device-native",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "registry",
+          "binary": "stock",
+          "exit_code": 0,
+          "driver_calls": [
+            "create cuda device=memory0 mask=17 tag=blue",
+            "create cuda device=memory1 mask=34 tag=(none)",
+            "derive vulkan from cuda",
+            "create cuda device=(null) mask=3 tag=(none)",
+            "create cuda device=(null) mask=(none) tag=(none)",
+            "create cuda device=(null) mask=7 tag=(none)",
+            "create vaapi device=cardX mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=12 tag=(none)",
+            "create vaapi device=(null) mask=12 tag=a,b",
+            "create cuda device=fail mask=(none) tag=(none)",
+            "create vaapi device=fail mask=(none) tag=(none)"
+          ],
+          "cleanup": "all 12 devices released, including the retained derived chain"
+        },
+        {
+          "case": "device-options-cli",
+          "binary": "stock",
+          "exit_code": 0,
+          "output_bytes": 768
+        },
+        {
+          "case": "registry",
+          "binary": "candidate",
+          "exit_code": 0,
+          "driver_calls": [
+            "create cuda device=memory0 mask=17 tag=blue",
+            "create cuda device=memory1 mask=34 tag=(none)",
+            "derive vulkan from cuda",
+            "create cuda device=(null) mask=3 tag=(none)",
+            "create cuda device=(null) mask=(none) tag=(none)",
+            "create cuda device=(null) mask=7 tag=(none)",
+            "create vaapi device=cardX mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=12 tag=(none)",
+            "create vaapi device=(null) mask=12 tag=a,b",
+            "create cuda device=fail mask=(none) tag=(none)",
+            "create vaapi device=fail mask=(none) tag=(none)"
+          ],
+          "cleanup": "all 12 devices released, including the retained derived chain"
+        },
+        {
+          "case": "device-options-cli",
+          "binary": "candidate",
+          "exit_code": 0,
+          "output_bytes": 768
+        }
+      ]
+    },
+    {
+      "name": "composed-cli",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "list-accelerators",
+          "exit_code": 0,
+          "stdout_bytes": 32,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "list-device-types",
+          "exit_code": 0,
+          "stdout_bytes": 34,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "unknown-type",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 209
+        },
+        {
+          "case": "unknown-source",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 214
+        },
+        {
+          "case": "bad-options",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 227
+        },
+        {
+          "case": "unnamed-comma",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 197
+        },
+        {
+          "case": "missing-filter-device",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "stderr_bytes": 156
+        },
+        {
+          "case": "configured-device-failure",
+          "exit_code": 244,
+          "stdout_bytes": 0,
+          "stderr_bytes": 195
+        },
+        {
+          "case": "software-fallback",
+          "exit_code": 0,
+          "stdout_bytes": 768,
+          "stderr_bytes": 0
+        }
+      ]
+    },
+    {
+      "name": "composed-native",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "registry",
+          "binary": "stock",
+          "exit_code": 0,
+          "driver_calls": [
+            "create cuda device=memory0 mask=17 tag=blue",
+            "create cuda device=memory1 mask=34 tag=(none)",
+            "derive vulkan from cuda",
+            "create cuda device=(null) mask=3 tag=(none)",
+            "create cuda device=(null) mask=(none) tag=(none)",
+            "create cuda device=(null) mask=7 tag=(none)",
+            "create vaapi device=cardX mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=12 tag=(none)",
+            "create vaapi device=(null) mask=12 tag=a,b",
+            "create cuda device=fail mask=(none) tag=(none)",
+            "create vaapi device=fail mask=(none) tag=(none)"
+          ],
+          "cleanup": "all 12 devices released, including the retained derived chain"
+        },
+        {
+          "case": "device-options-cli",
+          "binary": "stock",
+          "exit_code": 0,
+          "output_bytes": 768
+        },
+        {
+          "case": "registry",
+          "binary": "candidate",
+          "exit_code": 0,
+          "driver_calls": [
+            "create cuda device=memory0 mask=17 tag=blue",
+            "create cuda device=memory1 mask=34 tag=(none)",
+            "derive vulkan from cuda",
+            "create cuda device=(null) mask=3 tag=(none)",
+            "create cuda device=(null) mask=(none) tag=(none)",
+            "create cuda device=(null) mask=7 tag=(none)",
+            "create vaapi device=cardX mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=(none) tag=(none)",
+            "create vaapi device=(null) mask=12 tag=(none)",
+            "create vaapi device=(null) mask=12 tag=a,b",
+            "create cuda device=fail mask=(none) tag=(none)",
+            "create vaapi device=fail mask=(none) tag=(none)"
+          ],
+          "cleanup": "all 12 devices released, including the retained derived chain"
+        },
+        {
+          "case": "device-options-cli",
+          "binary": "candidate",
+          "exit_code": 0,
+          "output_bytes": 768
+        }
+      ]
+    },
+    {
+      "name": "composed-media",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "pcm-stereo",
+          "exit_code": 0,
+          "bytes": [
+            19012,
+            39,
+            66
+          ],
+          "samples_per_frame": [
+            4096,
+            657
+          ]
+        },
+        {
+          "case": "fixed-aac",
+          "exit_code": 0,
+          "bytes": [
+            1760,
+            116,
+            178
+          ],
+          "samples_per_frame": [
+            1024,
+            1024,
+            1024,
+            1024,
+            657
+          ]
+        },
+        {
+          "case": "subtitle-ass",
+          "exit_code": 0,
+          "bytes": [
+            695
+          ]
+        },
+        {
+          "case": "subtitle-seek",
+          "exit_code": 0,
+          "bytes": [
+            634
+          ]
+        },
+        {
+          "case": "scene-key",
+          "exit_code": 0,
+          "bytes": [
+            10411,
+            75
+          ],
+          "keyframes": [
+            0,
+            3,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "caller-roots",
+      "exit_code": 0,
+      "registered": 8,
+      "referenced": 8,
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "sensitivity",
+      "exit_code": 0,
+      "observation": {
+        "change": "Select first registered filter device instead of last",
+        "fixture": "second memory device transforms input 7 with mask 34",
+        "harness_exit_code": 1,
+        "expected_assertion_observed": true
+      }
+    }
+  ]
+}
