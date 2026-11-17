@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg 8.1.1 libswresample/dither_template.c.
+import ambient.vive
+import ../../../../core/std/ieee_bits.vive
+
+places: word
+arithmetic wrapping
+
+private fn scaled_input data:bytes i fmt big inverse -> d
+  if fmt == 9
+    raw = data.u64(big)[i << 3]
+    scale = widen(inverse)?
+    return mul_wide(raw, scale)?
+  if fmt == 6
+    raw = data.u16(big)[i << 1]
+    sext raw raw 16
+    goto integer
+  raw = data.u32(big)[i << 2]
+  if fmt == 8
+    goto scale
+  integer:
+  raw = single_from_int(raw)?
+  scale:
+  x = mul_single(raw, inverse)?
+  return widen(x)?
+
+private fn write_output dst:mutbytes i fmt big value
+  if fmt == 9
+    dst.u64(big)[i << 3] = value
+    return
+  if fmt == 8
+    v = narrow(value)?
+    dst.u32(big)[i << 2] = v
+    return
+  lo = 0xc1e0000000000000
+  hi = 0x41dfffffffc00000
+  if fmt == 6
+    lo = 0xc0e0000000000000
+    hi = 0x40dfffc000000000
+  at_least_lo = f64_bits_ge(value, lo)?
+  v = value
+  if at_least_lo == 0
+    v = lo
+    goto store
+  at_least_hi = f64_bits_ge(value, hi)?
+  if at_least_hi != 0
+    v = hi
+  store:
+  raw = truncate_int(v)?
+  if fmt == 6
+    dst.u16(big)[i << 1] = raw & 65535
+    return
+  dst.u32(big)[i << 2] = raw
+
+# A four-tap group is one expression so the native compiler can contract
+# products under the same rules as the original FFmpeg expression.
+private fn feedback coeffs errors:bytes pos j big -> sum
+  static for (n, coeff, error) in [(0, c0, e0), (1, c1, e1), (2, c2, e2), (3, c3, e3)]
+    k = j + n
+    coeff = coeffs.u32(big)[k << 2]
+    error = errors.u32(big)[(pos + k) << 2]
+  return four_product(c0, e0, c1, e1, c2, e2, c3, e3)?
+
+# Caller passes an empty source to edit samples in-place. Each call describes
+# a single channel and returns that channel's cursor after the final sample.
+fn swr_dither_shape src noise coeffs:bytes edit dst errors:mutbytes count fmt taps start scale inverse big -> finish
+  pos = start
+  gain = widen(scale)?
+  for i in 0..count
+    if src.len == 0
+      d = scaled_input(dst, i, fmt, big, inverse)?
+      goto shaped
+    d = scaled_input(src, i, fmt, big, inverse)?
+    shaped:
+    j = 0
+    while j + 2 < taps
+      four = feedback(coeffs, errors, pos, j, big)?
+      delta = widen(four)?
+      d = sub_wide(d, delta)?
+      j += 4
+    if j < taps
+      w = coeffs.u32(big)[j << 2]
+      e = errors.u32(big)[(pos + j) << 2]
+      last = mul_single(w, e)?
+      delta = widen(last)?
+      d = sub_wide(d, delta)?
+    if pos == 0
+      pos = taps
+    pos -= 1
+    raw = noise.u32(big)[i << 2]
+    v = widen(raw)?
+    noisy = add_wide(d, v)?
+    rounded = nearest_integer(noisy)?
+    residue = sub_wide(rounded, d)?
+    error = narrow(residue)?
+    errors.u32(big)[pos << 2] = error
+    errors.u32(big)[(pos + taps) << 2] = error
+    output = mul_wide(rounded, gain)?
+    write_output(dst, i, fmt, big, output)?
+  return pos
