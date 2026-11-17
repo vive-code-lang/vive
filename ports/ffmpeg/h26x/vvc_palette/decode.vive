@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Palette syntax and per-component reconstruction (H.266, FFmpeg).
+import entries.vive
+import scan.vive
+import ../vvc_ctu/partition.vive
+places: word
+arithmetic wrapping
+
+extern c add_unit job -> ok width height = ff_vive_vpl_unit
+extern c shifts job c -> hs vs = ff_vive_vpl_shift
+extern c add_block job c w h -> block = ff_vive_vpl_block
+extern c mark_size job block = ff_vive_vpl_mark
+extern c escape_present job -> flag = ff_vive_vpl_present
+extern c transpose_flag job -> flag = ff_vive_vpl_transpose
+extern c qp_state job -> delta have_delta chroma have_chroma = ff_vive_vpl_qp_state
+extern c luma_qp job delta -> status = ff_vive_vpl_luma_qp
+extern c chroma_offset job = ff_vive_vpl_chroma_offset
+extern c chroma_qp job = ff_vive_vpl_chroma_qp
+extern c raster job -> w h count = ff_vive_vpl_raster
+extern c noescape paint job:word palettes work:bytes block first last lw lh transpose width escape span invalid -> status = ff_vive_vpl_paint
+
+fn vvc_palette_decode job:word palettes old work:mutbytes tree chroma intra dual_intra depth stride offset big capacity oom invalid -> status
+  start, end = vvc_ctu_channel_range(tree, chroma)?
+  ok, cw, ch = add_unit(job)?
+  if ok == 0 return oom
+  for c in start..end
+    hs, vs = shifts(job, c)?
+    block = add_block(job, c, cw >> hs, ch >> vs)?
+    if c != 2
+      mark_size(job, block)?
+  for c in 0..3
+    palettes[c * stride] = 0
+  local = tree != 0 && (intra == 0 || dual_intra == 0)
+  maximum = if tree == 0 then 31 else 15
+  rc = vvc_palette_entries(job, palettes, old, start, end, local, tree, maximum, capacity, depth, stride, offset, big, invalid)?
+  if rc != 0 return rc
+  esc = Word(palettes[start * stride])
+  escape = 0
+  if esc != 0
+    escape = escape_present(job)?
+  entries = esc + escape
+  highest = if entries != 0 then entries - 1 else 0
+  transpose = 0
+  if highest != 0
+    transpose = transpose_flag(job)?
+  delta, have_delta, offset_enabled, have_offset = qp_state(job)?
+  if tree != 2
+    result = luma_qp(job, escape != 0 && delta != 0 && have_delta == 0)?
+    if (result >> 63) != 0 return result
+  if tree != 1
+    if offset_enabled != 0 && have_offset == 0
+      chroma_offset job ?
+    chroma_qp job ?
+  w, h, blocks = raster(job)?
+  clz lead_w w
+  clz lead_h h
+  lw = 63 - lead_w
+  lh = 63 - lead_h
+  span = work.len >> 1
+  work[span] = 0
+  prev = 0
+  adjusted = 0
+  first = 0
+  while first < w * h
+    last = min(first + 16, w * h)
+    prev, adjusted = vvc_palette_indices(job, work, w, lw, lh, first, last, highest, transpose, prev, adjusted, span)?
+    for block in 0..blocks
+      code = paint(job, palettes, work, block, first, last, lw, lh, transpose, w, esc, span, invalid)?
+      if code != 0 return code
+    first = last
+  return 0
