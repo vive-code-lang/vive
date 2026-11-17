@@ -20,7 +20,8 @@ extern c initialize_mux sch idx -> result = vsch_initialize_mux
 extern c start_task sch kind idx -> result = vsch_start_task
 extern c stop_task sch kind idx -> result = vsch_stop_task
 extern c stop_scheduler sch = vsch_stop_scheduler
-extern c reschedule sch = vsch_reschedule
+extern c lock_schedule sch acquire = vsch_lock_schedule
+extern c schedule_locked sch = vsch_schedule_locked
 extern c terminate sch = vsch_terminate
 extern c set_waiter sch kind idx choked = vsch_set_waiter
 extern c thaw sch idx = vsch_thaw
@@ -120,7 +121,9 @@ fn ffmpeg_sched_start sch -> result
         if code >> 63
           goto failed
       i += 1
-  reschedule(sch)?
+  lock_schedule(sch, 1)?
+  schedule_locked(sch)?
+  lock_schedule(sch, 0)?
   return 0
   failed:
   stop_scheduler(sch)?
@@ -181,7 +184,8 @@ extern c create_thread task -> result = vsch_create_thread
 extern c task_clean sch task -> result = vsch_task_clean
 extern c join_thread task -> result = vsch_join_thread
 extern c run_task task -> result = vsch_run_task
-extern c task_failed task = vsch_task_failed
+extern c task_failed sch = vsch_task_failed
+extern c signal_finish sch = vsch_signal_finish
 extern c task_log_exit task code = vsch_task_log_exit
 
 fn ffmpeg_sched_task_start task -> result
@@ -202,6 +206,9 @@ fn ffmpeg_sched_thread sch task eof -> result
   if code == eof
     code = 0
   if code >> 63
-    task_failed(task)?
+    finish_mutex(sch, 1)?
+    task_failed(sch)?
+    signal_finish(sch)?
+    finish_mutex(sch, 0)?
   task_log_exit(task, code)?
   return code

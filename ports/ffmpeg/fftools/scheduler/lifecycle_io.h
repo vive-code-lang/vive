@@ -128,14 +128,6 @@ bool vsch_stop_scheduler(uint64_t sch)
     return true;
 }
 
-bool vsch_reschedule(uint64_t sch)
-{
-    Scheduler *s = vsch_scheduler(sch);
-    pthread_mutex_lock(&s->schedule_lock);
-    schedule_update_locked(s);
-    pthread_mutex_unlock(&s->schedule_lock);
-    return true;
-}
 
 bool vsch_terminate(uint64_t sch)
 {
@@ -245,14 +237,15 @@ bool vsch_run_task(uint64_t task, uint64_t *code)
     return true;
 }
 
-bool vsch_task_failed(uint64_t task)
+bool vsch_task_failed(uint64_t sch)
 {
-    SchTask *t = (SchTask *)(uintptr_t)task;
-    Scheduler *s = t->parent;
-    pthread_mutex_lock(&s->finish_lock);
-    s->task_failed = 1;
-    pthread_cond_signal(&s->finish_cond);
-    pthread_mutex_unlock(&s->finish_lock);
+    vsch_scheduler(sch)->task_failed = 1;
+    return true;
+}
+
+bool vsch_signal_finish(uint64_t sch)
+{
+    pthread_cond_signal(&vsch_scheduler(sch)->finish_cond);
     return true;
 }
 

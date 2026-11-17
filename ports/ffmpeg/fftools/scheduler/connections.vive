@@ -33,10 +33,25 @@ extern c mux_closed sch idx port = vsch_mux_closed
 extern c lock_schedule sch acquire = vsch_lock_schedule
 extern c schedule_locked sch = vsch_schedule_locked
 extern c finished_mux sch = vsch_finished_mux
-extern c exited sch kind idx = vsch_task_exited
+extern c mark_exited sch kind idx = vsch_task_exited
+extern c finish_mutex sch acquire = vsch_finish_mutex
+extern c signal_finish sch = vsch_signal_finish
 extern c filter_output sch idx port -> kind target stream = vsch_filter_output
 extern c encoder_send sch idx frame -> code = vsch_encoder_send
 extern c filter_send sch idx port frame -> code = vsch_filter_send
+
+private fn exited sch kind idx
+  lock_schedule(sch, 1)?
+  mark_exited(sch, kind, idx)?
+  schedule_locked(sch)?
+  lock_schedule(sch, 0)?
+
+fn ffmpeg_sched_finish_mux sch idx port
+  queue_finish(sch, 2, idx, port)?
+  lock_schedule(sch, 1)?
+  mux_closed(sch, idx, port)?
+  schedule_locked(sch)?
+  lock_schedule(sch, 0)?
 
 private fn first_error current err eof -> result
   if current == 0 && (err >> 63) && err != eof return err
@@ -63,7 +78,10 @@ fn ffmpeg_sched_cleanup sch kind idx eof -> result
       i += 1
     schedule_locked(sch)?
     lock_schedule(sch, 0)?
+    finish_mutex(sch, 1)?
     finished_mux(sch)?
+    signal_finish(sch)?
+    finish_mutex(sch, 0)?
     return 0
   if kind == 3 || kind == 4
     queue_finish(sch, kind, idx, 0)?

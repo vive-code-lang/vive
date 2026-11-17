@@ -121,3 +121,17 @@ bool vsch_stream_ready(uint64_t mux, uint64_t *ready, uint64_t *total)
     *total = m->nb_streams;
     return true;
 }
+
+bool vsch_clear_sdp_name(uint64_t sch)
+{
+    av_freep(&vsch_scheduler(sch)->sdp_filename);
+    return true;
+}
+
+bool vsch_copy_sdp_name(uint64_t sch, uint64_t name, uint64_t *allocated)
+{
+    Scheduler *s = vsch_scheduler(sch);
+    s->sdp_filename = av_strdup((const char *)(uintptr_t)name);
+    *allocated = s->sdp_filename != NULL;
+    return true;
+}

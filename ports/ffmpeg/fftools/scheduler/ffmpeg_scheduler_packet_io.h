@@ -188,14 +188,14 @@ bool vsch_finish_mux_queue(uint64_t mux, uint64_t port)
     return true;
 }
 
-bool vsch_update_stream(uint64_t sch, uint64_t ms, uint64_t pkt, uint64_t stamp)
+bool vsch_stream_stamp(uint64_t ms, uint64_t stamp)
 {
-    Scheduler *s = vsch_scheduler(sch);
-    SchMuxStream *stream = (SchMuxStream *)(uintptr_t)ms;
-    pthread_mutex_lock(&s->schedule_lock);
-    if (pkt) stream->last_dts = (int64_t)stamp;
-    else     stream->source_finished = 1;
-    schedule_update_locked(s);
-    pthread_mutex_unlock(&s->schedule_lock);
+    ((SchMuxStream *)(uintptr_t)ms)->last_dts = (int64_t)stamp;
+    return true;
+}
+
+bool vsch_stream_finished(uint64_t ms)
+{
+    ((SchMuxStream *)(uintptr_t)ms)->source_finished = 1;
     return true;
 }
