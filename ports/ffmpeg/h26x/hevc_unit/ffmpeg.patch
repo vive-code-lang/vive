@@ -1,0 +1,59 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-unit enable Surface HEVC transform-unit reconstruction [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_unit
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_unit && { require libvive_hevc_unit vive_hevc_unit.h vive_hevc_transform_scans -lvive_hevc_unit;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_unit_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -59,4 +59,8 @@
+ #include "threadprogress.h"
+ 
++#if CONFIG_LIBVIVE_HEVC_UNIT
++#include <hevc_unit_adapter.h>
++#endif
++
+ static const uint8_t hevc_pel_weight[65] = { [2] = 0, [4] = 1, [6] = 2, [8] = 3, [12] = 4, [16] = 5, [24] = 6, [32] = 7, [48] = 8, [64] = 9 };
+ 
+@@ -1307,4 +1311,9 @@
+                               int blk_idx, int cbf_luma, int *cbf_cb, int *cbf_cr)
+ {
++#if CONFIG_LIBVIVE_HEVC_UNIT
++    return checked_transform_unit(lc, l, pps, sps, x0, y0, xBase, yBase, cb_xBase,
++                                  cb_yBase, log2_cb_size, log2_trafo_size, blk_idx,
++                                  cbf_luma, cbf_cb, cbf_cr);
++#else
+     const HEVCContext *const s = lc->parent;
+     const int log2_trafo_size_c = log2_trafo_size - sps->hshift[1];
+@@ -1509,4 +1518,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+--- a/libavcodec/hevc/cabac.c
++++ b/libavcodec/hevc/cabac.c
+@@ -584,4 +584,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_UNIT && !CONFIG_LIBVIVE_HEVC_CROSS
++#include <hevc_unit_cross_cabac.h>
++#endif
++
+ int ff_hevc_cu_qp_delta_abs(HEVCLocalContext *lc)
+ {
