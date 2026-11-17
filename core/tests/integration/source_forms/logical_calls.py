@@ -36,6 +36,27 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "numbers.vive").write_text("""places: word
+fn step(x) -> out = x +% 20
+namespace lane
+private fn step(x) -> out = x +% 2
+fn advance(x) -> out = step(x)?
+fn total(step) -> out = advance(step)? +% step
+namespace
+fn ordinary(x) -> out = step(x)?
+""")
+        fn = export(work, """import numbers.vive
+places: word
+fn caller(x) -> named regular total
+  a = lane_advance(x)?
+  b = ordinary(x)?
+  c = lane_total(x)?
+  return a, b, c
+""", [WORD])
+        assert observe(fn, 3) == (5, 23, 8)
+
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 private fn step(edit calls, x) -> next ! next
   calls +%= 1

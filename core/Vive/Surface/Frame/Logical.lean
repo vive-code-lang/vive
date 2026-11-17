@@ -153,7 +153,7 @@ def signature (path : String) (line : Nat) (text : String) (defaults : PlaceType
   return (name.text,signature)
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
-    (signatures : Signatures := {}) (defaults : PlaceTypes := {}) : Except String Header := do
+    (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
   let mut tokens ← lexFrame path text line
   let mut provider := none
   if tokens[0]!.text == "extern" then
@@ -175,6 +175,9 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     let site := tokens[i+1]!
     let some sig := signatures[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
     tokens := tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
+  unless qualifier.isEmpty do
+    let name := tokens[i-1]!
+    tokens := tokens.set! (i-1) {name with text := qualifier ++ name.text}
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
   let some (contract, externalName) := provider | return h
   let proc := h.declaration.procedure.get!
@@ -457,7 +460,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) : Except String Source.Declaration := do
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String Source.Declaration := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let tokens ← if h.expression.isEmpty then lexFrame path source firstLine else do
@@ -473,7 +476,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     pure (if d.floatFamily then d.params.head? else none)
     else pure none
   let logical : LogicalExits := {
-    floatParam
+    floatParam, qualifier
     arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)

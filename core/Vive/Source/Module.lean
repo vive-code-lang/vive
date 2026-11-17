@@ -23,6 +23,17 @@ private def hasHeader (source : String) (pred : Substring → Bool) := Id.run do
 private def isPlaceDeclaration (s : Substring) :=
   ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
 
+private def isNamespace (s : Substring) :=
+  s.trimRight == "namespace".toSubstring || (s.dropPrefix? "namespace ".toSubstring).isSome
+
+private def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
+  match lineTokens s with
+  | ["namespace"] => pure ""
+  | ["namespace",name] =>
+    if Identifier.valid name then pure (name ++ "_")
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+
 private def familyHead (s : Substring) :=
   ["static for ","family ","instantiate "].any fun k => (s.dropPrefix? k.toSubstring).isSome
 private def hasLogical (s : String) := hasHeader s (fun row => logicalHead row || familyHead row)
@@ -51,6 +62,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
   let mut calls := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
+  let mut qualifier := ""
   let mut pos : String.Pos := 0
   let mut line := 0
   while !source.atEnd pos do
@@ -58,6 +70,9 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     let slice : Substring := ⟨source,pos,stop⟩
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
+    if isNamespace slice then
+      qualifier ← namespacePrefix (file.getD "<source>") line slice
+      continue
     if exportedOnly && ["private ","extern "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then continue
     if exportedOnly && ["record ","mobile record ","variant ","mobile variant ","type "].any
         (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
@@ -74,7 +89,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString defaults
       signatures := signatures.insert n sig
     else if logicalHead slice then
-      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures defaults
+      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures defaults qualifier
       let p := h.declaration.procedure.get!
       let d ← Core.declaredProc p.name
       calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name),some (h.outputs.map (·.name))⟩
@@ -113,6 +128,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
   let mut arithmetic := Surface.Frame.WordArithmetic.checked
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
+  let mut qualifier := ""
   let mut current : Option Declaration := none
   let mut pos : String.Pos := 0
   let mut number := 0
@@ -158,6 +174,9 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         | ["arithmetic", "wrapping"] => pure .wrapping
         | _ => Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
       continue
+    if current.isNone && isNamespace slice then
+      qualifier ← namespacePrefix path number slice
+      continue
     if current.isNone && isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
       continue
@@ -167,7 +186,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
       signatures := signatures.insert n sig
       continue
     if current.isNone && logicalHead slice then
-      let header ← Surface.Frame.Logical.header path file number slice.toString signatures defaults
+      let header ← Surface.Frame.Logical.header path file number slice.toString signatures defaults qualifier
       if header.declaration.words.head? == some "foreign" then
         result := {result with declarations := result.declarations.push {header.declaration with procedure := none}}
         continue
@@ -179,7 +198,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic interface.tables
+      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic interface.tables qualifier
       result := {result with declarations := result.declarations.push d}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then

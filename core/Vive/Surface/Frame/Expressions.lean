@@ -380,6 +380,7 @@ mutual
             if (← get).calls.contains target then
               let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
               return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
+      let t := {t with text := ← callTarget t.text}
       if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← get).calls.contains t.text then
         let operands ← args.mapM fun arg => word arg
         let r ← resultPlace dest
@@ -433,6 +434,7 @@ mutual
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
   partial def callResults (t : Token) (args : Array Expr) (callee : Callable) (refusal : List String := []) : Compile (Array String) := do
+    let t := {t with text := ← callTarget t.text}
     let formals := callee.frame.formals
     let inputs := formals.filter (·.live)
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"

@@ -55,7 +55,7 @@ def physicalArguments (callee : Callable) : Compile Bool := do
 def operationHead : Compile (Site × List String) := do
   let start ← peek
   let explicit ← accept "invoke"
-  let op ← wordsUntil ["("]
+  let op ← callTarget (← wordsUntil ["("])
   let invoke := explicit || ((← get).logical.isSome && (← get).calls.contains (Source.Targets.name op))
   let args ← arguments
   let raw ← if invoke then do
@@ -98,7 +98,9 @@ def operationHead : Compile (Site × List String) := do
         pure (record :: names)
       else pure args
     else pure args
-  let words := if invoke then "call" :: op :: raw else op :: raw
+  let words ← if invoke then pure ("call" :: op :: raw)
+    else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
+    else pure (op :: raw)
   let targets := Source.Targets.indices words
   let mut out := #[]
   for (w,i) in words.zipIdx do
