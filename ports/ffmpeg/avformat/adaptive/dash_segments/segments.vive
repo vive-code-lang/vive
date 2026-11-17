@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/dashenc.c, Martin Storsjo and the FFmpeg authors.
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+extern c noescape put io, text:bytes = ff_vive_dso_put
+extern c number io n = ff_vive_dso_number
+extern c string io ptr = ff_vive_dso_string
+extern c real3 io bits = ff_vive_dso_real3
+extern c clock os i -> time duration = ff_vive_dso_clock
+extern c extent os i -> offset length index_length file = ff_vive_dso_extent
+extern c hls os context representation final = ff_vive_dso_hls
+
+namespace dash_segments
+
+fn window segments index size -> first seq
+  if !size return 0, 1
+  skip = segments - size
+  n = index - size
+  if skip >> 63
+    skip = 0
+  if !n || n >> 63
+    n = 1
+  return skip, n
+
+private fn integer_attr io, name:bytes value
+  put(io, name)?
+  number(io, value)?
+  put(io, "\" ")?
+
+private fn timeline os io first count
+  at, cursor = first, 0
+  put(io, "\t\t\t\t\t<SegmentTimeline>\n")?
+  while at < count
+    start, d = clock(os, at)?
+    put(io, "\t\t\t\t\t\t<S ")?
+    if at == first || start != cursor
+      integer_attr(io, "t=\"", start)?
+    integer_attr(io, "d=\"", d)?
+    end = at + 1
+    cursor = start + d
+    while end < count
+      t, next_duration = clock(os, end)?
+      if next_duration != d || t != cursor
+        break
+      cursor += d
+      end += 1
+    if end - at > 1
+      integer_attr(io, "r=\"", end - at - 1)?
+    put(io, "/>\n")?
+    at = end
+  put(io, "\t\t\t\t\t</SegmentTimeline>\n")?
+
+private fn byte_range io, name:bytes offset length
+  put(io, name)?
+  number(io, offset)?
+  put(io, "-")?
+  number(io, offset + length - 1)?
+  put(io, "\" ")?
+
+fn output os io context rep final first seq count template use_timeline scale streaming availability presentation dur last single initname medianame initfile initpos initlen low_latency
+  if template
+    put(io, "\t\t\t\t<SegmentTemplate ")?
+    integer_attr(io, "timescale=\"", if use_timeline then scale else 1000000)?
+    emits_offset = streaming && (availability << 1) != 0
+    if !use_timeline
+      integer_attr(io, "duration=\"", dur)?
+      if emits_offset
+        put(io, "availabilityTimeOffset=\"")?
+        real3(io, availability)?
+        put(io, "\" ")?
+    if emits_offset && !final
+      put(io, "availabilityTimeComplete=\"false\" ")?
+    put(io, "initialization=\"")?
+    string(io, initname)?
+    put(io, "\" media=\"")?
+    string(io, medianame)?
+    put(io, "\" startNumber=\"")?
+    number(io, if use_timeline then seq else 1)?
+    put(io, "\"")?
+    if presentation
+      put(io, " presentationTimeOffset=\"")?
+      number(io, presentation)?
+      put(io, "\"")?
+    put(io, ">\n")?
+    if use_timeline
+      timeline(os, io, first, count)?
+    put(io, "\t\t\t\t</SegmentTemplate>\n")?
+  else
+    if single
+      put(io, "\t\t\t\t<BaseURL>")?
+      string(io, initfile)?
+      put(io, "</BaseURL>\n")?
+    put(io, "\t\t\t\t<SegmentList timescale=\"1000000\" ")?
+    lesser = if (dur ^ 0x8000000000000000) < (last ^ 0x8000000000000000) then dur else last
+    integer_attr(io, "duration=\"", lesser)?
+    put(io, "startNumber=\"")?
+    number(io, seq)?
+    put(io, "\">\n\t\t\t\t\t<Initialization ")?
+    if single
+      byte_range(io, "range=\"", initpos, initlen)?
+    else
+      put(io, "sourceURL=\"")?
+      string(io, initfile)?
+      put(io, "\" ")?
+    put(io, "/>\n")?
+    for i in first..count
+      start, len, index_len, file = extent(os, i)?
+      put(io, "\t\t\t\t\t<SegmentURL ")?
+      if single
+        byte_range(io, "mediaRange=\"", start, len)?
+        if index_len
+          byte_range(io, "indexRange=\"", start, index_len)?
+      else
+        put(io, "media=\"")?
+        string(io, file)?
+        put(io, "\" ")?
+      put(io, "/>\n")?
+    put(io, "\t\t\t\t</SegmentList>\n")?
+  if !low_latency || final
+    hls(os, context, rep, final)?
+
+fn time io micros
+  seconds, fractions = signed_divmod(micros, 1000000)?
+  sec32 = seconds & 0xffffffff
+  if sec32 >> 31
+    sec32 |= 0xffffffff00000000
+  minutes, sec = signed_divmod(sec32, 60)?
+  hours, mins = signed_divmod(minutes, 60)?
+  tenths, rem = signed_divmod(fractions, 100000)?
+  put(io, "PT")?
+  if hours
+    number(io, hours)?
+    put(io, "H")?
+  if hours || minutes
+    number(io, mins)?
+    put(io, "M")?
+  number(io, sec)?
+  put(io, ".")?
+  number(io, tenths)?
+  put(io, "S")?
