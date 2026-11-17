@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Half-pixel motion prediction from FFmpeg HpelDSP, Michael Niedermayer and Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+# At diagonal half-pixel positions the unrounded predictor uses bias one and
+# the rounded predictor uses bias two. Averaging with the destination always
+# uses the rounded two-sample average.
+fn hpel_predict src:bytes edit dst:mutbytes, first_source first_dest stride width height dx dy rounding blend
+  s, d = first_source, first_dest
+  for y in 0..height
+    for x in 0..width
+      at = s + x
+      value = src[at]
+      if dx
+        value += src[at + 1]
+      if dy
+        value += src[at + stride]
+      if dx && dy
+        value = (value + src[at + stride + 1] + 1 + rounding) >> 2
+      else
+        if dx || dy
+          value = (value + rounding) >> 1
+      if blend
+        value = (dst[d + x] + value + 1) >> 1
+      dst[d + x] = value
+    s += stride
+    d += stride
