@@ -4,7 +4,8 @@
 # instead expose the CPU behavior for NaN, infinities and range overflow.
 # x86 signed overflow yields its signed minimum, while AArch64 saturates
 # infinities and finite overflow and maps NaN to zero. i32 outputs are sign
-# extended. rint follows the caller's rounding mode. x86 floor uses SSE4.1.
+# extended. RV64 floating-point conversion saturates overflow and maps NaN
+# to the signed maximum. rint follows the rounding mode. x86 floor uses SSE4.1.
 # Grant this module assembly and foreign authority when exporting a caller.
 places: word
 
@@ -19,6 +20,10 @@ private asm proc machine_f32_trunc_i32 in bits:word result?:word ok = result err
   | movd %k[bits], %%xmm0
   | cvttss2si %%xmm0, %k[result]
   | movslq %k[result], %[result]
+  target __riscv __LP64__ __riscv_flen
+  clobber ft0
+  | fmv.w.x ft0, %[bits]
+  | fcvt.w.s %[result], ft0, rtz
 end
 
 private asm proc machine_f32_trunc_i64 in bits:word result?:word ok = result err =
