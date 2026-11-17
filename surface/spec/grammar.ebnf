@@ -84,7 +84,7 @@ loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
-arm = pattern, "=>", block ;
+arm = pattern, "=>", ( block | return ) ;
 pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
 pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;

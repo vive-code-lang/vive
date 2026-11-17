@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.254 / contract 266.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.255 / contract 267.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0999ace92e40e8c7dd899fab5d49232480e05242`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -232,6 +232,16 @@ The checker infers contexts at instructions from signatures and incoming edges. 
 
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
+
+Surface S-OUTCOME-014 permits one explicit return instead of a block after a
+Source match-arm arrow. The frontend preserves the same one-statement arm,
+logical scope/depth and authored return site, then uses existing type, return and
+ownership checks and lowering. An empty return retains ordinary refusal and
+output-publication semantics. Core continues admitting the same call/outcome and
+selected cleanup graph; no Core instruction, frame grammar, ABI or provider grant
+changes. Finite scalar and owner-transfer composition gates pass at `0999ace92`
+with tools `e6ffd9486`; no general frontend/native correspondence is established.
+[Surface arm rule](../../surface/spec/SPEC.md#s-outcome-014).
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.254 / contract 266.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.255 / contract 267.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0999ace92e40e8c7dd899fab5d49232480e05242`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -296,7 +296,7 @@ loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
-arm = pattern, "=>", block ;
+arm = pattern, "=>", ( block | return ) ;
 pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
 pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;
@@ -2567,6 +2567,39 @@ discriminates match/pattern8 from an admitted duplicate9 through6 Reference/12
 native observations under existing resource admission. Its fallback settlement
 is Source-only coverage. This finite discriminator establishes no general runtime
 call-count or native refinement theorem; whole-agent gains remain separate.
+
+<a id="s-outcome-014"></a>
+**S-OUTCOME-014 - Explicit returning match arms.** After `=>`, an arm MAY use
+an ordinary block or one explicit `return` statement. Both forms MAY occur in
+the same match. The return statement MUST end with `;`; `return;` selects the
+function's existing ordinary refusal exit and publishes no return value. An
+expression after `return` has the same result contract, evaluation and cleanup
+requirements as the corresponding return inside an arm block.
+
+```vive
+match work {
+  Ok(value) => return value;
+  Err(code) => { return; }
+}
+```
+
+The unbraced form MUST retain the same logical arm scope and nesting depth as
+`{ return ...; }`, including nested spawn blocks. It MUST retain the authored
+return token's statement-head/source site and MUST NOT bypass the block-depth
+budget. Scrutinee evaluation, selected-arm execution, checking of every arm,
+payload binding scope, ownership transfer and selected cleanup are unchanged.
+Ordinary block arms retain their existing fallthrough and statement rules.
+
+This rule does not introduce a match expression, implicit return, bare expression
+arm, arbitrary unbraced statement, comma terminator or additional unbraced
+statements. Core/physical-frame grammar is unchanged. The
+[frozen packet](../tests/match-return-arms/CONTRACT.md) separates ordinary block
+controls, scalar expectations and reuse of owning-resource contexts. Parsing is
+implemented and qualifies at `0999ace92` / tools `e6ffd9486`: 37 focused methods,
+36 Reference / 72 native scalar observations over nine contexts, and a separate
+52 Reference / 104 native owner-transfer composition replay over 13 reused
+contexts. Both call modes and O0/O2 pass. Full-task costs, native refinement and
+performance remain open; matched source pairs save six tokens only.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

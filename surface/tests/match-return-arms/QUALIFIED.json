@@ -1,0 +1,79 @@
+{
+  "status": "finite-explicit-return-arm-qualification",
+  "packet": "a147e428e",
+  "implementation": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
+  "qualified_source": "0999ace92e40e8c7dd899fab5d49232480e05242",
+  "tools_source": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
+  "focused": {
+    "actual_exit": 0,
+    "methods": 37
+  },
+  "scalar": {
+    "actual_exit": 0,
+    "commands": 24,
+    "reference": 36,
+    "native": 72,
+    "contexts": 9,
+    "retired_libraries": 8
+  },
+  "owning_composition": {
+    "actual_exit": 0,
+    "commands": 288,
+    "reference": 52,
+    "native": 104,
+    "contexts": 13,
+    "retired_executables": 8,
+    "scope": "New child-take helper pair with identical factoring; reuses frozen effects, not new actors/history/entry-timing evidence"
+  },
+  "first_failures": [
+    "Initial preparation brace-count assertion before targets",
+    "Baseline observer message assertion: actual control0/candidate2 exact S_SYNTAX saved; independent receipt review0 is not rerun",
+    "First focused test expected a type error from an unknown contextual constructor; corrected exact S_NAME plus separate Bool/numeric S_TYPE control"
+  ],
+  "source_costs": [
+    {
+      "pair": "scalar",
+      "control": "control.vive",
+      "candidate": "candidate.vive",
+      "bytes": [
+        545,
+        533
+      ],
+      "tokens": {
+        "cl100k_base": [
+          178,
+          172
+        ],
+        "o200k_base": [
+          178,
+          172
+        ]
+      }
+    },
+    {
+      "pair": "owning-composition",
+      "control": "owning-control.vive",
+      "candidate": "owning-candidate.vive",
+      "bytes": [
+        1446,
+        1434
+      ],
+      "tokens": {
+        "cl100k_base": [
+          403,
+          397
+        ],
+        "o200k_base": [
+          402,
+          396
+        ]
+      }
+    }
+  ],
+  "retention": "Pending immutable publication; original /tmp receipts retained",
+  "limits": [
+    "No match expression or implicit return",
+    "No new Core instruction, ABI or resource authority",
+    "No native theorem, whole-agent/minimum2x or runtime-size/compile-time claim"
+  ]
+}

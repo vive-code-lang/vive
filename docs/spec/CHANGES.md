@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 255 / contract 267 — explicit returning match arms
+
+S-OUTCOME-014 accepts either a block or one explicit semicolon-terminated return
+after a Source match-arm arrow. Empty return keeps ordinary refusal semantics;
+blocks and short returns may mix. Logical arm scope/depth, nested spawn budgets
+and authored return statement/source heads remain unchanged. Bare expressions,
+implicit returns, arbitrary short statements and match expressions stay excluded.
+
+Surface grammar and VC-003 metadata record this bounded parser extension. The
+Core companion continues using existing checked outcomes, return publication,
+ownership and selected cleanup without a new instruction, frame grammar, ABI or
+grant. Implementation `e6ffd9486` qualifies at `0999ace92`: 37 focused methods,
+36 Reference / 72 native scalar observations and separately 52 Reference /
+104 native owner-transfer observations. The matched sources each save six tokens;
+no full-task, runtime-performance or native-theorem claim follows.
+
 ## Draft 254 / contract 266 — private stored owning-sum consumers
 
 S-MODULE-015 admits one explicit private take parameter of an existing checked
@@ -4468,3 +4484,5 @@ Interface review at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`: Reviewed named i
 Interface review at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`: Reviewed bounded private header overlays together with direct parameter groups and named logical call input forwarding; preserve provider interfaces and both original header passes
 
 Interface review at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`: Reviewed S-MODULE-015 exact stored nominal input admission, shape-versus-provider mapping, one-owner limits and existing transfer/selected cleanup without Core instruction or ABI changes
+
+Interface review at `0999ace92e40e8c7dd899fab5d49232480e05242`: Reviewed S-OUTCOME-014 explicit return normalization, authored statement sites, arm/spawn nesting budgets and unchanged return/selected cleanup lowering

@@ -57,3 +57,20 @@ scope/depth and authored return-token site. Existing return elaboration, range
 checks, ownership transfer, cleanup and Core lowering remain unchanged. No
 match expression, implicit return or arbitrary short statement is introduced.
 Implementation qualification is pending; the original parser refusal is retained.
+
+## Finite qualification
+
+At `0999ace92` / tools `e6ffd9486`, the scalar receiver passes 24 commands,
+36 Reference / 72 native observations over nine literal contexts. The separate
+owning-composition pair passes 288 expected statuses, 52 Reference / 104 native
+observations over the same 13 prior contexts, with the child-take topology and
+unchanged complete native actor effects. Both call strategies and O0/O2 pass.
+All sixteen owned native outputs were retired after their final consumers.
+The corrected 37-method focused suite passes; the original constructor-diagnostic
+expectation failure is preserved and a separate Bool/numeric type control passes.
+
+Matched scalar sources cost 178/172 tokens on both tokenizers; owning composition
+costs 403/397 cl100k and 402/396 o200k. These are source-only six-token savings,
+not complete agent costs, a Core comparison or a minimum 2x result. See
+[QUALIFIED.json](QUALIFIED.json). Full regression and immutable retention are
+pending; native refinement and broader match expressions remain separate.

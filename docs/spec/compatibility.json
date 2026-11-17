@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.254",
+  "edition": "0.1-draft.255",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 266,
-  "core_reviewed_commit": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
+  "contract_revision": 267,
+  "core_reviewed_commit": "0999ace92e40e8c7dd899fab5d49232480e05242",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -354,6 +354,19 @@
         "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
         "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
         "tools_source": "7e9e230ade5a6457d5539c509aa7cc00a584656a"
+      },
+      "explicit_return_arms": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-OUTCOME-014",
+        "guide": "surface/tests/match-return-arms/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_match_return_arms.py",
+        "cases": "surface/tests/match-return-arms/CASES.json",
+        "negative_cases": "surface/tests/match-return-arms/NEGATIVES.json",
+        "implementation_revision": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
+        "scope": "A Source match arm accepts a block or one explicit semicolon-terminated return; forms may mix. Empty return retains ordinary refusal. Same logical arm scope/depth, nested spawn budget and authored statement-head/return site. No implicit return, match expression, bare expression, arbitrary short statement or frame-grammar extension.",
+        "core_compatibility": "Same statement arm and existing elaboration, ownership, return/cleanup lowering and Core admission. No Core instruction, exit semantics, layout, ABI, grant or proof change.",
+        "evidence_limits": "37 focused methods pass after correcting one unknown-constructor diagnostic expectation and adding a separate Bool/numeric return-type control. Scalar receiver24commands/36Reference/72native over9literal contexts; separate owning receiver288expectedcommands/52Reference/104native over13reused contexts, child-take helper topology, unchanged native actor. Six matched Source tokens saved per pair on both tokenizers, no whole-agent/performance/native-theorem claim.",
+        "qualification": "surface/tests/match-return-arms/QUALIFIED.json"
       }
     },
     {
@@ -6956,6 +6969,19 @@
       "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
       "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
       "tools_source": "7e9e230ade5a6457d5539c509aa7cc00a584656a"
+    },
+    "explicit_return_arms": {
+      "status": "finite-source-reference-native-pass",
+      "rule": "S-OUTCOME-014",
+      "guide": "surface/tests/match-return-arms/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_match_return_arms.py",
+      "cases": "surface/tests/match-return-arms/CASES.json",
+      "negative_cases": "surface/tests/match-return-arms/NEGATIVES.json",
+      "implementation_revision": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
+      "scope": "A Source match arm accepts a block or one explicit semicolon-terminated return; forms may mix. Empty return retains ordinary refusal. Same logical arm scope/depth, nested spawn budget and authored statement-head/return site. No implicit return, match expression, bare expression, arbitrary short statement or frame-grammar extension.",
+      "core_compatibility": "Same statement arm and existing elaboration, ownership, return/cleanup lowering and Core admission. No Core instruction, exit semantics, layout, ABI, grant or proof change.",
+      "evidence_limits": "37 focused methods pass after correcting one unknown-constructor diagnostic expectation and adding a separate Bool/numeric return-type control. Scalar receiver24commands/36Reference/72native over9literal contexts; separate owning receiver288expectedcommands/52Reference/104native over13reused contexts, child-take helper topology, unchanged native actor. Six matched Source tokens saved per pair on both tokenizers, no whole-agent/performance/native-theorem claim.",
+      "qualification": "surface/tests/match-return-arms/QUALIFIED.json"
     }
   }
 }
