@@ -1,0 +1,159 @@
+--- a/configure
++++ b/configure
+@@ -247,4 +247,5 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
++  --enable-libvive-modulation use checked audio tremolo and vibrato filters [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+@@ -2059,4 +2060,5 @@
+     libklvanc
+     libkvazaar
++    libvive_modulation
+     liblc3
+     liblcevc_dec
+@@ -7285,4 +7287,6 @@
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
++enabled libvive_modulation && { require libvive_modulation modulation.h vive_tremolo_row -lvive_modulation;
++                                avfilter_extralibs="$avfilter_extralibs libvive_modulation_extralibs"; }
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -172,4 +172,5 @@
+ OBJS-$(CONFIG_TILTSHELF_FILTER)              += af_biquads.o
+ OBJS-$(CONFIG_TREBLE_FILTER)                 += af_biquads.o
++OBJS-$(CONFIG_LIBVIVE_MODULATION)            += vive_modulation.o
+ OBJS-$(CONFIG_TREMOLO_FILTER)                += af_tremolo.o
+ OBJS-$(CONFIG_VIBRATO_FILTER)                += af_vibrato.o generate_wave_table.o
+--- /dev/null
++++ b/libavfilter/vive_modulation.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "config.h"
++#include <modulation_adapter.h>
+--- a/libavfilter/af_tremolo.c
++++ b/libavfilter/af_tremolo.c
+@@ -25,4 +25,8 @@
+ #include "audio.h"
+ 
++#if CONFIG_LIBVIVE_MODULATION
++#include <modulation.h>
++typedef ViveModulation TremoloContext;
++#else
+ typedef struct TremoloContext {
+     const AVClass *class;
+@@ -33,4 +37,6 @@
+     int index;
+ } TremoloContext;
++
++#endif
+ 
+ #define OFFSET(x) offsetof(TremoloContext, x)
+@@ -45,4 +51,18 @@
+ AVFILTER_DEFINE_CLASS(tremolo);
+ 
++#if CONFIG_LIBVIVE_MODULATION
++static int filter_frame(AVFilterLink *link, AVFrame *in)
++{
++    return ff_vmod_frame(link, in);
++}
++static av_cold void uninit(AVFilterContext *ctx)
++{
++    ff_vmod_uninit(ctx);
++}
++static int config_input(AVFilterLink *link)
++{
++    return ff_vmod_config(link, false);
++}
++#else
+ static int filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -114,4 +134,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad avfilter_af_tremolo_inputs[] = {
+     {
+--- a/libavfilter/af_vibrato.c
++++ b/libavfilter/af_vibrato.c
+@@ -26,4 +26,8 @@
+ #include "generate_wave_table.h"
+ 
++#if CONFIG_LIBVIVE_MODULATION
++#include <modulation.h>
++typedef ViveModulation VibratoContext;
++#else
+ typedef struct VibratoContext {
+     const AVClass *class;
+@@ -41,4 +45,6 @@
+ } VibratoContext;
+ 
++#endif
++
+ #define OFFSET(x) offsetof(VibratoContext, x)
+ #define FLAGS AV_OPT_FLAG_AUDIO_PARAM|AV_OPT_FLAG_FILTERING_PARAM
+@@ -52,4 +58,18 @@
+ AVFILTER_DEFINE_CLASS(vibrato);
+ 
++#if CONFIG_LIBVIVE_MODULATION
++static int filter_frame(AVFilterLink *link, AVFrame *in)
++{
++    return ff_vmod_frame(link, in);
++}
++static av_cold void uninit(AVFilterContext *ctx)
++{
++    ff_vmod_uninit(ctx);
++}
++static int config_input(AVFilterLink *link)
++{
++    return ff_vmod_config(link, true);
++}
++#else
+ static int filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -158,4 +178,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad avfilter_af_vibrato_inputs[] = {
+     {
+--- a/libavfilter/generate_wave_table.c
++++ b/libavfilter/generate_wave_table.c
+@@ -21,4 +21,8 @@
+ #include "avfilter.h"
+ #include "generate_wave_table.h"
++#if CONFIG_LIBVIVE_MODULATION
++#include <modulation.h>
++#include "libavutil/intfloat.h"
++#endif
+ 
+ void ff_generate_wave_table(enum WaveType wave_type,
+@@ -27,4 +31,19 @@
+                             double min, double max, double phase)
+ {
++#if CONFIG_LIBVIVE_MODULATION
++    int kind;
++    if (!table_size)
++        return;
++    switch (sample_fmt) {
++    case AV_SAMPLE_FMT_S16: kind = 0; break;
++    case AV_SAMPLE_FMT_S32: kind = 1; break;
++    case AV_SAMPLE_FMT_FLT: kind = 2; break;
++    case AV_SAMPLE_FMT_DBL: kind = 3; break;
++    default: av_assert0(0);
++    }
++    av_assert0(vive_modulation_table(table, (size_t)table_size * av_get_bytes_per_sample(sample_fmt),
++                                     wave_type, kind, av_double2int(min), av_double2int(max),
++                                     av_double2int(phase), HAVE_BIGENDIAN));
++#else
+     uint32_t i, phase_offset = phase / M_PI / 2 * table_size + 0.5;
+ 
+@@ -80,3 +99,4 @@
+         }
+     }
++#endif
+ }

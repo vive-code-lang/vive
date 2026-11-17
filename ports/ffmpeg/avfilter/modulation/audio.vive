@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A zero-length source means the allocated writable frame is also the input.
+private ambient truncate f64.trunc_i32
+private ambient interpolate f64.expr x0 + x1 * (x2 - x0)
+places: word
+places src table:bytes
+places dst ring:mutbytes
+
+private fn get_sample src dst:bytes at big -> value
+  if src.len != 0 return Word(src.u64(big)[at])
+  return Word(dst.u64(big)[at])
+
+fn tremolo_row src dst table channels start big -> next_phase
+  let wave sample:f64
+  guard channels != 0
+  phase = start
+  n = table.len >> 3
+  at = 0
+  while at < dst.len
+    pos = phase << 3
+    bits = table.u64(big)[pos]?
+    fp.from_bits wave bits
+    for c in 0..channels
+      raw = get_sample(src, dst, at, big)?
+      fp.from_bits sample raw
+      sample *= wave
+      value = sample.bits
+      dst.u64(big)[at] = value
+      at +%= 8
+    phase +%= 1
+    if phase == n
+      phase = 0
+  next_phase = phase
+
+fn vibrato_row src dst table ring depth start head big -> next_phase next_cursor
+  let amount lag whole frac lo hi value:f64, offset:word
+  phase, cursor = start, head
+  n = table.len >> 3
+  frames = ring.len >> 3
+  fp.from_bits amount depth
+  at = 0
+  while at < dst.len
+    pos = phase << 3
+    bits = table.u64(big)[pos]?
+    fp.from_bits lag bits
+    lag *= amount
+    # The table bounds the nonnegative delay by the allocated ring length.
+    invoke truncate lag offset ?
+    fp.of_word whole offset
+    frac = lag - whole
+    first = cursor +% offset
+    if first >= frames
+      first -%= frames
+    second = first +% 1
+    if second == frames
+      second = 0
+    left = first << 3
+    right = second << 3
+    a = ring.u64(big)[left]?
+    b = ring.u64(big)[right]?
+    fp.from_bits lo a
+    fp.from_bits hi b
+    invoke interpolate lo frac hi value ?
+    raw = get_sample(src, dst, at, big)?
+    output = value.bits
+    dst.u64(big)[at] = output
+    save = cursor << 3
+    ring.u64(big)[save] = raw
+    cursor +%= 1
+    phase +%= 1
+    if cursor == frames
+      cursor = 0
+    if phase == n
+      phase = 0
+    at +%= 8
+    drop offset, value
+  next_phase, next_cursor = phase, cursor
