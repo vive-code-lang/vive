@@ -1,0 +1,121 @@
+--- a/configure
++++ b/configure
+@@ -236,4 +236,5 @@
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-filter-threads run filter graph slice execution in Surface [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+@@ -2048,4 +2049,5 @@
+     libfontconfig
+     libfreetype
++    libvive_filter_threads
+     libfribidi
+     libharfbuzz
+@@ -7263,4 +7265,8 @@
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_filter_threads && { require_headers vive_filter_threads.h;
++    test_ldflags -lvive_filter_threads || die "ERROR: libvive_filter_threads not found";
++    libvive_filter_threads_extralibs="-lvive_filter_threads"
++    avfilter_extralibs="$avfilter_extralibs libvive_filter_threads_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+ enabled libharfbuzz       && require_pkg_config libharfbuzz harfbuzz hb.h hb_buffer_create
+--- a/libavfilter/avfilter.c
++++ b/libavfilter/avfilter.c
+@@ -686,4 +686,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_FILTER_THREADS
++#include <filter_filter_adapter.h>
++#else
+ static int default_execute(AVFilterContext *ctx, avfilter_action_func *func, void *arg,
+                            int *ret, int nb_jobs)
+@@ -698,4 +701,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ AVFilterContext *ff_filter_alloc(const AVFilter *filter, const char *inst_name)
+@@ -845,7 +850,13 @@
+ int ff_filter_get_nb_threads(AVFilterContext *ctx)
+ {
++#if CONFIG_LIBVIVE_FILTER_THREADS
++    uint64_t count;
++    av_assert0(vive_filter_worker_count((uint32_t)ctx->nb_threads, (uint32_t)ctx->graph->nb_threads, &count));
++    return (int32_t)count;
++#else
+     if (ctx->nb_threads > 0)
+         return FFMIN(ctx->nb_threads, ctx->graph->nb_threads);
+     return ctx->graph->nb_threads;
++#endif
+ }
+ 
+@@ -932,4 +943,7 @@
+     }
+ 
++#if CONFIG_LIBVIVE_FILTER_THREADS
++    av_assert0(vive_filter_bind_workers((uintptr_t)ctx));
++#else
+     if (ctx->filter->flags & AVFILTER_FLAG_SLICE_THREADS &&
+         ctx->thread_type & ctx->graph->thread_type & AVFILTER_THREAD_SLICE &&
+@@ -940,4 +954,6 @@
+         ctx->thread_type = 0;
+     }
++
++#endif
+ 
+     if (fffilter(ctx->filter)->init)
+--- a/libavfilter/avfiltergraph.c
++++ b/libavfilter/avfiltergraph.c
+@@ -70,4 +70,8 @@
+ };
+ 
++#if CONFIG_LIBVIVE_FILTER_THREADS
++#include <filter_graph_adapter.h>
++#endif
++
+ #if !HAVE_THREADS
+ void ff_graph_thread_free(FFFilterGraph *graph)
+@@ -77,6 +81,10 @@
+ int ff_graph_thread_init(FFFilterGraph *graph)
+ {
++#if CONFIG_LIBVIVE_FILTER_THREADS
++    av_assert0(vive_filter_graph_offline((uintptr_t)graph));
++#else
+     graph->p.thread_type = 0;
+     graph->p.nb_threads  = 1;
++#endif
+     return 0;
+ }
+@@ -172,4 +180,8 @@
+     FFFilterGraph *graphi = fffiltergraph(graph);
+ 
++#if CONFIG_LIBVIVE_FILTER_THREADS
++    if (fg_prepare(graphi) < 0)
++        return NULL;
++#else
+     if (graph->thread_type && !graphi->thread_execute) {
+         if (graph->execute) {
+@@ -183,4 +195,6 @@
+         }
+     }
++
++#endif
+ 
+     filters = av_realloc_array(graph->filters, graph->nb_filters + 1, sizeof(*filters));
+--- a/libavfilter/pthread.c
++++ b/libavfilter/pthread.c
+@@ -32,4 +32,7 @@
+ #include "avfilter_internal.h"
+ 
++#if CONFIG_LIBVIVE_FILTER_THREADS
++#include <filter_pool_adapter.h>
++#else
+ typedef struct ThreadContext {
+     AVFilterGraph *graph;
+@@ -114,2 +117,3 @@
+     av_freep(&graph->thread);
+ }
++#endif
