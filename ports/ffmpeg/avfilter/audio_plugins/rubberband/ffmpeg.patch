@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -272,4 +272,5 @@
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
++  --enable-libvive-rubberband-host use the checked Rubber Band host [no]
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_rubberband_host
+     libsoxr
+     libspeex
+@@ -7365,4 +7367,6 @@
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
++enabled libvive_rubberband_host && { require libvive_rubberband_host rubberband_host.h vive_rubberband_options -lvive_rubberband_host;
++                                      avfilter_extralibs="$avfilter_extralibs libvive_rubberband_host_extralibs"; }
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
+--- a/libavfilter/af_rubberband.c
++++ b/libavfilter/af_rubberband.c
+@@ -34,4 +34,7 @@
+     int transients, detector, phase, window,
+         smoothing, formant, opitch, channels;
++#if CONFIG_LIBVIVE_RUBBERBAND_HOST
++    uint8_t stream[40];
++#else
+     int64_t nb_samples_out;
+     int64_t nb_samples_in;
+@@ -40,4 +43,5 @@
+     int nb_samples;
+     int eof;
++#endif
+ } RubberBandContext;
+ 
+@@ -82,4 +86,7 @@
+ AVFILTER_DEFINE_CLASS(rubberband);
+ 
++#if CONFIG_LIBVIVE_RUBBERBAND_HOST
++#include "rubberband_adapter.h"
++#else
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+@@ -198,4 +205,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad rubberband_inputs[] = {
+     {

@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../avutil/time/time.vive
+
+places: word
+arithmetic wrapping
+resource AudioFrame raw:word
+
+extern c downstream_status host -> code = vrb_downstream
+extern c upstream_status host code = vrb_upstream
+extern c consume host count -> code frame = vrb_consume
+extern c acknowledge host -> valid code = vrb_ack
+extern c frame_info frame -> samples pts = vrb_frame_info
+extern c process handle frame samples eof = vrb_process
+extern c available handle -> count = vrb_available
+extern c allocate host count -> raw = vrb_allocate
+extern c frame_pts frame pts = vrb_frame_pts
+extern c retrieve handle frame count -> actual = vrb_retrieve
+extern c frame_count frame count = vrb_frame_count
+extern c free_audio frame = vrb_free
+extern c send host frame -> code = vrb_send
+extern c queued host -> count = vrb_queued
+extern c ready host = vrb_ready
+extern c end_output host code pts = vrb_end
+extern c wanted host -> yes = vrb_wanted
+extern c request_input host = vrb_request
+
+private fn release take frame:AudioFrame
+  unpack frame raw
+  invoke free_audio raw either
+
+private fn deliver host take frame:AudioFrame -> code
+  unpack frame raw
+  invoke send host raw code ?
+
+private fn output host edit stream:mutbytes handle count rate time_num time_den oom -> result check_queue
+  # The output clock is based on samples previously retrieved, even when an
+  # earlier downstream delivery returned an error.
+  prior = stream.u64le[0]
+  elapsed = av_rescale_q_rnd(prior, 1, rate, time_num, time_den, 5)?
+  pts = Word(stream.u64le[16]) + elapsed
+  let raw actual sent, frame:AudioFrame
+  invoke allocate host count raw else exhausted
+  token = raw
+  pack frame token
+  invoke frame_pts raw pts else refused
+  bytes.write stream 24 u64le pts else refused
+  invoke retrieve handle raw count actual else refused
+  invoke frame_count raw actual else refused
+  invoke deliver host frame sent ?
+  stream.u64le[0] = prior + actual
+  if sent >> 63 return sent, 1
+  return actual, 1
+  refused:
+  invoke release frame either
+  fail
+  exhausted:
+  return oom, 0
+
+private fn process_frame host edit stream:mutbytes handle source rate time_num time_den no_pts oom -> result check_queue
+  let samples pts
+  invoke frame_info source samples pts ?
+  first = stream.u64le[16]
+  if first == no_pts
+    stream.u64le[16] = pts
+  final = stream.u32le[36]
+  invoke process handle source samples final ?
+  total = stream.u64le[8]
+  stream.u64le[8] = total + samples
+  count = available(handle)?
+  if !count || count >> 63 return count, 1
+  invoke output host stream handle count rate time_num time_den oom result check_queue ?
+
+private fn filter_frame host edit stream:mutbytes handle rate time_num time_den no_pts oom take frame:AudioFrame -> result
+  unpack frame raw
+  let rc check_queue
+  invoke process_frame host stream handle raw rate time_num time_den no_pts oom rc check_queue else refused
+  invoke free_audio raw ?
+  if check_queue
+    pending = queued(host)?
+    required = stream.u32le[32]
+    if pending >= required
+      invoke ready host ?
+  return rc
+  refused:
+  invoke free_audio raw either
+  fail
+
+fn rubberband_activate host edit stream:mutbytes handle rate time_num time_den no_pts end oom idle -> result
+  downstream = downstream_status(host)?
+  if downstream != 0
+    invoke upstream_status host downstream ?
+    return 0
+  count = stream.u32le[32]
+  let rc raw changed code, frame:AudioFrame
+  invoke consume host count rc raw ?
+  # A final short frame can arrive on the same activation as the input EOF.
+  invoke acknowledge host changed code ?
+  if changed && code == end
+    stream.u32le[36] = 1
+  if rc >> 63 return rc
+  if rc != 0
+    pack frame raw
+    let processed
+    invoke filter_frame host stream handle rate time_num time_den no_pts oom frame processed ?
+    if processed != 0 return processed
+  eof = stream.u32le[36]
+  if eof
+    pts = stream.u64le[24]
+    invoke end_output host end pts ?
+    return 0
+  demand = wanted(host)?
+  if demand
+    invoke request_input host ?
+    return 0
+  return idle
