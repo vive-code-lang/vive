@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg.c. Copyright (c) 2000-2003 Fabrice Bellard.
+places: word
+
+extern c read_key -> key = ffkey_read
+extern c adjust_log direction = ffkey_log
+extern c message kind = ffkey_message
+extern c command_start job = ffkey_start
+extern c command_byte job at byte = ffkey_byte
+extern c command_end job size = ffkey_end
+extern c parse_command job -> count = ffkey_parse
+extern c parse_message job valid count = ffkey_parsed
+extern c next_output job -> hasOutput graph = ffkey_output
+extern c graph_at index -> graph = ffkey_graph
+extern c send_command job graph all = ffkey_send
+
+private fn send job graphs all
+  output:
+  next_output job more graph?
+  if more
+    if graph
+      send_command job graph all?
+    drop more, graph
+    goto output
+  for i in 0..graphs
+    graph_at i g?
+    send_command job g all?
+    drop(g)
+
+private fn command job capacity graphs all
+  command_start job?
+  i = 0
+  read:
+  read_key k?
+  if k == 10 || k == 13 || i == capacity
+    command_end job i?
+    count = 0
+    if k && !(k >> 63)
+      parse_command job n?
+      count = n
+    if !(count >> 63) && count >= 3
+      parse_message job 1 count?
+      send job graphs all?
+    else
+      parse_message job 0 count?
+    return
+  if k && !(k >> 63)
+    command_byte job i k?
+    i +%= 1
+  drop(k)
+  goto read
+
+fn ffmpeg_keyboard job now last capacity graphs quit -> status next
+  delta = now -% last
+  if delta >> 63 || delta < 100000 return 0, last
+  read_key key?
+  if key == 113
+    message 0?
+    return quit, now
+  if key == 43 || key == 45
+    higher = key == 43
+    adjust_log higher?
+  if key == 99 || key == 67
+    all = key == 67
+    command job capacity graphs all?
+  if key == 63
+    message 1?
+  return 0, now
