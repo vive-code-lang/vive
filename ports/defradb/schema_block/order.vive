@@ -90,5 +90,4 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
     source = target
     target = swap
     width <<%= 1
-  count = n
-  index_at = source
+  return n, source

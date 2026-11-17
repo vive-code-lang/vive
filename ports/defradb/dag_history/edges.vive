@@ -50,8 +50,7 @@ private fn history_key(input, at) -> token value_at
     goto candidate
   return code, value_pos
   unknown:
-  token = 0
-  value_at = value_pos
+  return 0, value_pos
 
 private fn history_major(input, at wanted)
   let major arg next
@@ -120,8 +119,7 @@ private fn history_groups(input) -> heads links
     drop endpos, token, val
     count -%= 1
   guard seen_delta == 1
-  heads = head_pos
-  links = link_pos
+  return head_pos, link_pos
 
 signature history_frame_signature(input, at) -> frame endpos
 private fn history_frame: history_frame_signature
@@ -155,8 +153,7 @@ private fn named_history_frame: history_frame_signature
     drop nextpos, token, val
     count -%= 1
   guard 0 < found
-  frame = found
-  endpos = pos
+  return found, pos
 
 private fn history_array(input, at named, output:mutbytes, writing cursor) -> next
   let major count frame after

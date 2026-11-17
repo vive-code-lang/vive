@@ -44,8 +44,7 @@ private fn int_issue(src:bytes, start end) -> code tail
   syntax:
   return 7, 0
   range:
-  code = 6
-  tail = 0
+  return 6, 0
 
 # The Go document visitor retains the last invalid member. A later valid
 # duplicate leaves that error in place. Syntax errors take precedence.

@@ -68,10 +68,4 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   why = 0
   endpos = pos +% size
   result:
-  status = why
-  version = v
-  codec = c
-  hash = h
-  offset = pos
-  length = size
-  consumed = endpos
+  return why, v, c, h, pos, size, endpos

@@ -90,8 +90,7 @@ private fn index_shape(fields conditions:bytes, unique) -> score wide
   guard unique != 0 else done
   value = value +% 3 & 0xffffffff
   done:
-  score = value
-  wide = overflow
+  return value, overflow
 
 # Index records retain input order. Flag bits encode unique, vector and estimate
 # presence. Each record carries its count and the byte length of its field IDs.

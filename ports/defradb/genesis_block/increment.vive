@@ -26,5 +26,4 @@ fn document_counter_increment(version name:bytes, increment nonce, old_field:byt
   invoke previous_head_at(field, at, old_field, work[0,136], size) ?
   parent_block:
   invoke update_composite(version, name, field[0,size], .., total) ?
-  field_size = size
-  parent_size = total
+  return size, total

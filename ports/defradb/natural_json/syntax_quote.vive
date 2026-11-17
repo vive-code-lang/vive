@@ -43,8 +43,7 @@ fn quote_rune(text:bytes, at) -> point width
   width = pos -% at
   return
   invalid:
-  point = first
-  width = 0
+  return first, 0
 
 private table quote_control u8
   97 98 116 110 118 102 114

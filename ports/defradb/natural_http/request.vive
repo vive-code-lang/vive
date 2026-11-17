@@ -175,13 +175,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   visible = 1
   suffix:
   guard end == tail
-  method = op
-  action = code
-  id_at = id
-  id_len = width
-  show_deleted = visible
-  selector_at = selector
-  selector_len = selector_size
+  return op, code, id, width, visible, selector, selector_size
 
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
@@ -538,14 +532,7 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     at = end +% 1
     drop(pair)
     drop(key)
-  code = 6
-  selector = found
-  count = length
-  inactive = include
-  version_at = version
-  version_len = version_size
-  collection_at = collection
-  collection_len = collection_size
+  return 6, found, length, include, version, version_size, collection, collection_size
 
 private fn http_query_valid(text)
   let next value

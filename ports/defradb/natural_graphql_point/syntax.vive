@@ -146,8 +146,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
   while i < 40
     out[i] = 0
     i +%= 1
-  next = end
-  empty = 1
+  return end, 1
 
 private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status
   let span kind tail pos key_end key_width code colon value value_end value_kind child
@@ -209,9 +208,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   unsupported:
   return 0, 0, 1
   malformed:
-  query = 0
-  operation = 0
-  status = 2
+  return 0, 0, 2
 
 fn graphql_request_query(json:bytes, edit work selector:mutbytes) -> query_width selector_width status
   let query operation parsed query_end size operation_end

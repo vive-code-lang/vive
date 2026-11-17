@@ -20,9 +20,7 @@ fn block_slot(row, slot) -> cid start width
   c, body, cap = slot_layout(slot)?
   n = row.u16be[body -% 2]
   guard n <= cap
-  cid = c
-  start = body
-  width = n
+  return c, body, n
 
 # The host supplies a zeroed row. Optional fields use empty views.
 fn store_block(edit row:mutbytes, slot, key body:bytes)
@@ -121,8 +119,7 @@ fn store_body(past, count, key:bytes) -> at width
       slot +%= 1
     until slot >= 3
     i +%= 1
-  at = 0
-  width = 0
+  return 0, 0
 
 # Return the latest written body of a document's slot, its own local clock,
 # and its journal ordinal. Looking up slot 2 selects the document head.
@@ -151,10 +148,7 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
         drop cid, start, size
       drop(same)
     i +%= 1
-  base_out = last
-  at = body
-  width = length
-  height = clock
+  return last, body, length, clock
 
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
@@ -204,8 +198,7 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
     b = i
     advance:
     i +%= 1
-  first = a
-  last = b
+  return a, b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
 fn store_record_header(row) -> command width doc previous
@@ -225,8 +218,4 @@ fn store_counter_fields(row) -> kind doc version name width
   family = row.u8[3]
   guard family == 2
   read row[4] u8(k, n)
-  kind = k
-  doc = 258
-  version = 6
-  name = 65
-  width = n
+  return k, 258, 6, 65, n

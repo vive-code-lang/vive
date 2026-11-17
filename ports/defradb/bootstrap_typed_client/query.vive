@@ -74,8 +74,7 @@ private fn write_matches(edit collection, edit cursor:TypedScan, project inclusi
   out[2] = count
   return 0, at
   wrong_type:
-  code = 11
-  size = 2
+  return 11, 2
 
 # Normalize field-decoder refusal into the ordinary two-byte reply. An
 # internal output-window error remains a transport failure.

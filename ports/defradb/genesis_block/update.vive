@@ -27,5 +27,4 @@ fn document_update(version name:bytes, kind number, text old_field:bytes, field_
   invoke scalar_value(kind, number, text, data, value_size) ?
   invoke updated_lww(version, name, data[0,value_size], .., work[0,136], size) ?
   invoke update_composite(version, name, field[0,size], .., total) ?
-  field_size = size
-  parent_size = total
+  return size, total

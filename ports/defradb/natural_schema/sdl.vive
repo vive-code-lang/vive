@@ -62,8 +62,7 @@ fn sdl_name(text, at) -> start width
   finish:
   count = pos -% first
   guard count <= 31
-  start = first
-  width = count
+  return first, count
 
 fn sdl_punct(text, at expected) -> next
   let pos
@@ -96,8 +95,7 @@ fn sdl_scalar(name) -> scalar tag
   guard part == 0x6561
   part = name[6]
   guard part == 0x6e
-  scalar = 2
-  tag = 2
+  return 2, 2
 
 # Scalar and root collection names in the original schema registry, and its
 # aggregate fields. Bit 7 marks an aggregate field, bit 6 a reserved type
@@ -172,9 +170,7 @@ fn sdl_collection_header(text, at) -> name_at name_len next
   invoke sdl_available(text[name,length], 0) ?
   pos = name +% length
   body = sdl_punct(text, pos, 123)?
-  name_at = name
-  name_len = length
-  next = body
+  return name, length, body
 
 # Read field and kind names without resolving the kind in a collection registry.
 fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
@@ -184,10 +180,7 @@ fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
   pos = name +% length
   colon = sdl_punct(text, pos, 58)?
   kind, width = sdl_name(text, colon)?
-  field_at = name
-  field_len = length
-  kind_at = kind
-  kind_len = width
+  return name, length, kind, width
 
 # The end of the input marks an absent second field. Retaining field starts
 # lets the error renderer inspect a single slot after validating the declaration.
@@ -214,11 +207,7 @@ fn sdl_declaration_layout(text, at) -> next name_at name_len first second
   stop = sdl_skip(text, closing)?
   width = stop -% at
   invoke valid_utf8(text[at,width]) ?
-  next = stop
-  name_at = name
-  name_len = length
-  first = fa
-  second = second_field
+  return stop, name, length, fa, second_field
 
 fn natural_sdl_declaration(text, start) -> next name_at name_len
   let first second
