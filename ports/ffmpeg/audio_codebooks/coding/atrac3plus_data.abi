@@ -1,0 +1,23 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/atrac3plus_data.h.
+# Copyright (c) 2010-2013 Maxim Poliakovski
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+atrac3plus_data_0	atrac3p_wl_cbs	uint8_t	4x12	static	0
+atrac3plus_data_0	atrac3p_ct_cbs	uint8_t	4x12	static	0
+atrac3plus_data_0	atrac3p_wl_ct_xlats	uint8_t	52	static	0
+atrac3plus_data_0	atrac3p_sf_cbs	uint8_t	8x12	static	0
+atrac3plus_data_0	atrac3p_sf_xlats	uint8_t	316	static	0
+atrac3plus_data_0	atrac3p_wl_weights	int8_t	6x32	static	0
+atrac3plus_data_0	atrac3p_sf_weights	int8_t	2x32	static	0
+atrac3plus_data_0	atrac3p_qu_num_to_seg	uint8_t	32	static	0
+atrac3plus_data_0	atrac3p_qu_to_subband	uint8_t	32	static	0
+atrac3plus_data_0	atrac3p_subband_to_num_powgrps	int	16	static	0
+atrac3plus_data_0	atrac3p_wl_shapes	int8_t	8x16x9	static	0
+atrac3plus_data_0	atrac3p_sf_shapes	int8_t	64x9	static	0
+atrac3plus_data_0	atrac3p_ct_restricted_to_full	uint8_t	2x7x4	static	0
+atrac3plus_data_0	atrac3p_spectra_cbs	int8_t	112x12	static	0
+atrac3plus_data_0	atrac3p_spectra_xlats	uint8_t	8987	static	0
+atrac3plus_data_1	atrac3p_gain_cbs	uint8_t	11x12	static	0
+atrac3plus_data_1	atrac3p_gain_xlats	uint8_t	237	static	0
+atrac3plus_data_1	atrac3p_tone_cbs	uint8_t	7x12	static	0
+atrac3plus_data_1	atrac3p_tone_xlats	uint8_t	384	static	0

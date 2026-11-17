@@ -1,0 +1,27 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/wmavoice_data.h.
+# Copyright (c) 2009 Ronald S. Bultje
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+wmavoice_data_0	wmavoice_dq_lsp10i	uint8_t	3840	static	0
+wmavoice_data_0	wmavoice_dq_lsp16i1	uint8_t	1600	static	0
+wmavoice_data_0	wmavoice_dq_lsp16i2	uint8_t	960	static	0
+wmavoice_data_0	wmavoice_dq_lsp16i3	uint8_t	768	static	0
+wmavoice_data_0	wmavoice_dq_lsp10r	uint8_t	5120	static	0
+wmavoice_data_0	wmavoice_dq_lsp16r1	uint8_t	1280	static	0
+wmavoice_data_0	wmavoice_dq_lsp16r2	uint8_t	1280	static	0
+wmavoice_data_0	wmavoice_dq_lsp16r3	uint8_t	1536	static	0
+wmavoice_data_0	wmavoice_lsp10_intercoeff_a	float	32x2x10	static	0
+wmavoice_data_0	wmavoice_lsp10_intercoeff_b	float	32x2x10	static	0
+wmavoice_data_0	wmavoice_lsp16_intercoeff_a	float	32x2x16	static	0
+wmavoice_data_0	wmavoice_lsp16_intercoeff_b	float	32x2x16	static	0
+wmavoice_data_0	wmavoice_mean_lsf10	double	2x10	static	0
+wmavoice_data_0	wmavoice_mean_lsf16	double	2x16	static	0
+wmavoice_data_0	wmavoice_std_codebook	float	1000	static	0
+wmavoice_data_0	wmavoice_gain_silence	float	256	static	0
+wmavoice_data_0	wmavoice_gain_universal	float	64	static	0
+wmavoice_data_0	wmavoice_gain_codebook_acb	float	128	static	0
+wmavoice_data_0	wmavoice_gain_codebook_fcb	float	128	static	0
+wmavoice_data_0	wmavoice_ipol1_coeffs	float	153	static	0
+wmavoice_data_0	wmavoice_ipol2_coeffs	float	32	static	0
+wmavoice_data_0	wmavoice_energy_table	float	128	static	0
+wmavoice_data_0	wmavoice_denoise_power_table	float	12x64	static	0

@@ -1,0 +1,13 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/atrac3data.h.
+# Copyright (c) 2006-2007 Maxim Poliakovski
+# Copyright (c) 2006-2007 Benjamin Larsson
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+atrac3data_0	atrac3_hufftabs	uint8_t	139x2	static	0
+atrac3data_0	huff_tab_sizes	uint8_t	7	static	0
+atrac3data_0	clc_length_tab	uint8_t	8	static	0
+atrac3data_0	mantissa_clc_tab	int8_t	4	static	0
+atrac3data_0	mantissa_vlc_tab	int8_t	18	static	0
+atrac3data_0	inv_max_quant	float	8	static	0
+atrac3data_0	subband_tab	uint16_t	33	static	0
+atrac3data_0	matrix_coeffs	float	8	static	0
