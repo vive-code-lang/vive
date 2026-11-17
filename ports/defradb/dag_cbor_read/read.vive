@@ -38,8 +38,7 @@ fn read_head(input, at) -> major argument next
   shortest_head:
   invoke cbor_head_size(value, shortest) ?
   pos +%= width
-  width = pos -% at
-  guard width == shortest
+  guard pos -% at == shortest
   finish:
   return kind, value, pos
 

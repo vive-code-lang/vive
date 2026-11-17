@@ -7,15 +7,13 @@ places: word
 private fn causal_shape(availability offsets edges:bytes)
   nodes = availability.len
   size = offsets.len
-  rem = size & 7
-  guard rem == 0
+  guard size & 7 == 0
   words = size >> 3
   guard 0 < words
   words -%= 1
   guard words == nodes
   size = edges.len
-  rem = size & 7
-  guard rem == 0
+  guard size & 7 == 0
   entries = size >> 3
   before = offsets.u64le[0]
   guard before == 0
@@ -24,15 +22,13 @@ private fn causal_shape(availability offsets edges:bytes)
     value = availability[i]
     guard value <= 2
     i +%= 1
-    at = i <<% 3
-    after = offsets.u64le[at]
+    after = offsets.u64le[i <<% 3]
     guard before <= after
     before = after
   guard before == entries
   i = 0
   while i < entries
-    at = i <<% 3
-    value = edges.u64le[at]
+    value = edges.u64le[i <<% 3]
     guard value < nodes
     i +%= 1
 
@@ -67,8 +63,7 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
     slot = depth <<% 4
     stack.u64le[slot] = node
     cursor = slot +% 8
-    at = node <<% 3
-    edge = offsets.u64le[at]
+    edge = offsets.u64le[node <<% 3]
     stack.u64le[cursor] = edge
     marks[node] = 1
     depth +%= 1
@@ -83,8 +78,7 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
     at +%= 8
     limit = offsets.u64le[at]
     guard edge < limit else finish_node
-    at = edge <<% 3
-    node = edges.u64le[at]
+    node = edges.u64le[edge <<% 3]
     guard 0 < fuel else out_of_fuel
     fuel -%= 1
     edge +%= 1

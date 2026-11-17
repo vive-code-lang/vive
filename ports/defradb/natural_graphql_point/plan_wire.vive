@@ -53,12 +53,10 @@ arithmetic checked
 fn point_plan_event(wire, at first) -> argument kind duplicate next_ordinal literal length
   id = wire.u8[at]
   guard 1 <= id, id <= 2
-  pos = at +% 1
-  flags = wire.u8[pos]
+  flags = wire.u8[at +% 1]
   ty = flags & 127
   guard ty <= 3
-  pos = at +% 2
-  seq = wire.u16le[pos]
+  seq = wire.u16le[at +% 2]
   guard first <= seq
   pos = at +% 4
   literal, length = plan_string(wire, pos)?

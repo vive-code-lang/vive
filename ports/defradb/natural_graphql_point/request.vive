@@ -109,14 +109,12 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
     goto scan
   guard 0 < seen
   current = pos + 1
-  duplicate = seen & 1
-  guard duplicate != 1 else ready
+  guard seen & 1 != 1 else ready
   collection:
   invoke byte_fill(out, 0, 40, 0) ?
   selected |= 8
   ready:
-  value = offset | limit
-  guard value == 0, events == event_start else window_data
+  guard offset | limit == 0, events == event_start else window_data
   next = current
   field_at = first
   flags = selected

@@ -106,8 +106,7 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
   next:
   guard i < count
   base = i * 1476
-  pos = base + 3
-  guard past.u16be[pos] == 0x0202 else advance
+  guard past.u16be[base + 3] == 0x0202 else advance
   pos = base + 258
   invoke byte_equal(past[pos,40], row[258,40], same) ?
   guard same != 1 else blocks

@@ -85,8 +85,7 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
   command[2] = 0
   if op == 20
     width = cmd[43]
-    end = width + 44
-    guard n == end
+    guard n == width + 44
     command[3] = selector
     command[4] = width
     invoke byte_copy(cmd[44,width], command[5,width], copied) ?

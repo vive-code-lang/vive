@@ -128,8 +128,7 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
     field = 0
   while i != count
     base = i * 1476
-    pos = base + 3
-    if past[pos] == 1
+    if past[base + 3] == 1
       pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
       if same != 0
@@ -172,11 +171,9 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
   i = 0
   while i != count
     base = i * 1476
-    pos = base + 3
-    guard past[pos] == family else advance
+    guard past[base + 3] == family else advance
     if kind != 0
-      pos = base + 4
-      guard past[pos] == kind else advance
+      guard past[base + 4] == kind else advance
     if n != 0
       pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
