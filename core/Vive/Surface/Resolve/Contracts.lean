@@ -82,14 +82,20 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
           p.type.any (fun ty => ty matches .named _) do
         s.problem p.name "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
   if (f.body matches .statements _) && f.result.any (publicOwningOutcome ds) then
-    -- Defer exact types/modes to elaboration and the resolved owning-return gate.
-    -- A source helper can call its owner's public provider, never rebind it.
-    let some (target,_) := Ownership.Signatures.directCallReturn? f
-      | s.problem d.name "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
-    let provided := ds[target.text]?.any fun a => a.decl.isPublic &&
-      (a.decl.value matches .function {body := .provider ..,..})
-    unless provided do
-      s.problem d.name "S_UNSUPPORTED" "owning returns require a direct public provider call"
+    -- Declared names were canonically resolved; token sites are not type identity.
+    -- This only defers syntax eligibility to the exact typed mapping/origin gate.
+    let formalReturn := f.params.any fun p =>
+      p.mode == .take && (match p.type,f.result with
+        | some (.named input),some (.named result) => input.text == result.text
+        | _,_ => false) && (Ownership.Signatures.directInputReturn? f p.name.text).isSome
+    unless formalReturn do
+      -- A returned call still requires its original explicit provider authority.
+      let some (target,_) := Ownership.Signatures.directCallReturn? f
+        | s.problem d.name "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
+      let provided := ds[target.text]?.any fun a => a.decl.isPublic &&
+        (a.decl.value matches .function {body := .provider ..,..})
+      unless provided do
+        s.problem d.name "S_UNSUPPORTED" "owning returns require a direct public provider call"
   let external := f.body matches .provider .. | .signature
   if external then
     let signature := (f.params.filterMap (·.type)) ++ f.result.toArray
