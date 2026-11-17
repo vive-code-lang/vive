@@ -80,3 +80,10 @@ At `7230f2f19`, 61 production modules read or write 447 fields in 125 ordered se
 ## Structured loops
 
 At `a38268270`, 452 procedures across 239 modules use structured loops in place of manually named backedges. For each retained procedure the checked instruction sequence, slot occupancy and unwind order matched the previous version. Three candidates retained their original control flow, including the PNG row worker and the channel scan. All 682 production roots passed admission. The 36 suite worker exports remained byte-identical. The resulting source costs 701,824 tokens, or 1.207× versus Core. The outstanding 2× gap is 278,383 tokens.
+
+
+## Conditional calls and tuple publication
+
+At `3396ae216`, 15 loops and nine branches use an operation's actual success or refusal as their condition. These include draining a hash map, locating a vacant bucket and testing membership in a B-tree. The checked instructions, slot occupancy and unwind order matched for all 24 procedures. A Core caller verifies both live outputs on refusal through an ordinary tuple call and through a structured condition.
+
+Another 255 procedures in 150 modules now return already-computed values together. Surface can publish a disjoint word or literal directly. A cyclic assignment still snapshots its operands before the first write. All 255 converted procedures produced identical checked instructions and unwind states to their previous assignment sequence when compiled with the new frontend. Of the 36 suite C exports, 35 stayed identical across the frontend and source changes. The AV1 header worker had identical machine text on M5 and Xeon, and its four benchmark arms passed. The corpus contains 699,235 eligible tokens against 846,883 in Core. The 2× gap is 275,794 tokens.
