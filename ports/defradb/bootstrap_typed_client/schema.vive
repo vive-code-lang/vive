@@ -37,7 +37,6 @@ fn schema_accepts(schema slot, frame:bytes)
   guard !(schema in [0, 256]) else accepted
   bytes.load(tag, frame, 0) ?
   guard tag != 0 else accepted
-  declared = schema >>% (slot <<% 1)
-  declared &= 3
+  declared = schema >>% (slot <<% 1) & 3
   guard declared == tag
   accepted:

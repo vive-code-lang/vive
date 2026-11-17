@@ -70,8 +70,7 @@ private fn round(kw a b c, edit d, e f g, edit h)
   t2 = a
   invoke sigma(t2, 2, 13, 22, 0) ?
   # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
-  part = (a ^ b) & c
-  part ^= a & b
+  part = (a ^ b) & c ^ (a & b)
   t2 += part
   d = d + t1 & 0xffffffff
   h = t1 + t2 & 0xffffffff

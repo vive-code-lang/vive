@@ -352,8 +352,7 @@ private fn catalog_bool(text) -> value
   while pos < size
     guard used < 5
     next, octet = http_query_octet(text, pos)?
-    bits <<= 8
-    bits |= octet
+    bits = bits << 8 | octet
     used += 1
     pos = next
     drop next, octet

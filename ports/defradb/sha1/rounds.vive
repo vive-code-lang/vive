@@ -44,8 +44,7 @@ private fn round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   k = 0x6ed9eba1
   goto parity
   majority:
-  f = (b | c) & d
-  f = f | b & c
+  f = (b | c) & d | b & c
   k = 0x8f1bbcdc
   goto rotate
   parity2:

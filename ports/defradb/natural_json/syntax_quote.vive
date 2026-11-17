@@ -28,8 +28,7 @@ fn quote_rune(text:bytes, at) -> point width
     bytes.load(ch, text, pos) ?
     ch -%= 128
     guard ch < 64
-    scalar <<%= 6
-    scalar |= ch
+    scalar = scalar <<% 6 | ch
     pos +%= 1
     remaining -%= 1
   until 0 >= remaining

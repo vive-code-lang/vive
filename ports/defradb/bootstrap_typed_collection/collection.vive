@@ -51,8 +51,7 @@ fn update: collection_signature
   let old copy:TypedDocument
   with edit collection as ..
     slots.has(rows, handle) else refused
-    deleted = retired >>% handle
-    deleted &= 1
+    deleted = retired >>% handle & 1
     guard deleted == 0 else refused
     document_copy(input, ..) else refused
     slots.take(rows, handle, old) else discard
@@ -73,8 +72,7 @@ fn remove(edit collection:TypedCollection, edit handle, retain)
   let old:TypedDocument
   with edit collection as ..
     slots.has(rows, handle) ?
-    bit = 1
-    bit <<%= handle
+    bit = 1 <<% handle
     guard (retired & bit) == 0
     if retain == 0
       slots.take(rows, handle, old) ?
@@ -93,8 +91,7 @@ fn deleted(edit collection, edit handle) -> deleted
   rows = &collection.rows
   if try slots.has(rows, handle)
     value = collection.retired
-    deleted = value >>% handle
-    deleted &= 1
+    deleted = value >>% handle & 1
     return
   fail
 

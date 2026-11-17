@@ -15,8 +15,7 @@ private fn merge(edit work:mutbytes, source target first middle stop)
   left = first << 3
   out = target + left
   left = source + left
-  split = middle << 3
-  split = source + split
+  split = source + (middle << 3)
   right = split
   endpos = stop << 3
   limit = target + endpos

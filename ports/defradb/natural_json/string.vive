@@ -24,8 +24,7 @@ private fn hex4(src, at) -> unit
       digit = ch - 97
       guard digit < 6
       digit += 10
-    value <<= 4
-    value |= digit
+    value = value << 4 | digit
     pos += 1
   until pos >= end
   unit = value
