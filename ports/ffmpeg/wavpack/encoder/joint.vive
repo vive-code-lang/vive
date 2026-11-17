@@ -6,12 +6,14 @@ private foreign trusted nounwind proc transform c ff_vive_wv_joint_transform in 
 
 places: word
 
+arithmetic wrapping
+
 # A joint search preserves the two input planes, storing the wrapped
 # left-right difference and right + floor(difference/2) in separate planes.
 fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
   let l r
   guard samples <= 0x1fffffff
-  size = samples <<% 2
+  size = samples << 2
   static for field in [left, right, delta, mid]
     length = field.len
     guard size <= length
@@ -19,18 +21,18 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
   while at < size
     invoke read_u32_order(left, at, big, l) ?
     invoke read_u32_order(right, at, big, r) ?
-    difference = l -% r & 0xffffffff
+    difference = l - r & 0xffffffff
     sar(half, difference, 1, 32)
-    average = r +% half & 0xffffffff
+    average = r + half & 0xffffffff
     write_u32_order(delta, at, big, difference)?
     write_u32_order(mid, at, big, average)?
     drop l, r
-    at +%= 4
+    at += 4
 
 fn wv_prepare_joint(job left right samples invalid nomem) -> code
   let status
   guard samples <= 0x1fffffff else refused
-  bytes = samples <<% 2
+  bytes = samples << 2
   status = wv_fit_work_plane(left, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)

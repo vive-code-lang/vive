@@ -30,13 +30,15 @@ private foreign trusted nounwind proc publish c ff_vive_wvf_publish in h:word po
 
 places: word
 
+arithmetic wrapping
+
 fn wv_file_packet_prefix(header:bytes, edit dst:mutbytes, payload)
   let count
   size = header.len
   guard size == 32
   size = dst.len
   guard 32 <= size
-  size -%= 32
+  size -= 32
   guard payload <= size
   count = byte_copy(header, edit dst)?
   guard count == 32
@@ -132,7 +134,7 @@ private fn read_payload(h offset size first eof invalid) -> status
 private fn inspect(h offset first samples invalid) -> status
   let valid
   if samples != 0
-    body = offset +% 32
+    body = offset + 32
     invoke parameters(h, body, first, valid) ?
     guard valid == 1 else bad
   return 0
@@ -159,7 +161,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
     off = 0
     goto stream_parameters
   kind = 1
-  amount = size +% 32
+  amount = size + 32
   invoke reserve(h, amount, 0, off, rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
@@ -190,7 +192,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   restore:
   invoke restore(h, end) else abandoned
   finish:
-  firstdata = pos +% 32
+  firstdata = pos + 32
   invoke save_first(..) else external_result
   return 0
   rejected:
@@ -223,7 +225,7 @@ fn wv_file_read(h eof invalid unsupported external) -> status
     drop(rc)
   invoke fields(h, pos, size, samples, flags, pts, total, version) ?
   start = pos
-  amount = size +% 32
+  amount = size + 32
   invoke reserve(h, amount, 0, off, rc) ?
   identity = h
   pack(item, identity)
@@ -242,7 +244,7 @@ fn wv_file_read(h eof invalid unsupported external) -> status
     invoke next_header(.., rc) else abandoned
     guard rc == 0 else rejected
     invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
-    amount = size +% 32
+    amount = size + 32
     drop(rc)
     invoke reserve(h, amount, 1, off, rc) else abandoned
     guard rc == 0 else rejected

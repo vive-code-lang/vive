@@ -46,6 +46,8 @@ fn ogg_opus_kind(packet, granule) -> kind
   huge:
   kind = 4
 
+arithmetic wrapping
+
 # FFmpeg reads ahead over complete laced packets to recover the first PTS.
 # A bad current TOC marks the packet corrupt on that path. Bad later TOCs
 # make no contribution to the page duration. A partial packet belongs to
@@ -75,17 +77,17 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   next:
   if i != n
     lace = laces[i]
-    i +%= 1
-    pos +%= lace
+    i += 1
+    pos += lace
     guard lace != 255, start != pos else next
-    len = pos -% start
+    len = pos - start
     invoke opus_toc(data, start, len, extra) else advance
-    total +%= extra
+    total += extra
     drop(extra)
     advance:
     start = pos
     goto next
-  anchor = granule -% total
+  anchor = granule - total
   goto publish
   invalid:
   guard scan == 1
@@ -101,18 +103,18 @@ fn ogg_opus_clock(anchor current coded granule eos pre start) -> pts next visibl
   if anchor != 0x8000000000000000
     if start == 0x8000000000000000
       origin = anchor
-    cursor = anchor -% pre
+    cursor = anchor - pre
     pts = cursor
-  cursor +%= coded
+  cursor += coded
   next = cursor
   visible = coded
   trim = 0
   guard eos != 0 else done
-  skip = cursor -% granule +% pre
+  skip = cursor - granule + pre
   guard skip != 0, skip < 0x8000000000000000 else done
   if skip < coded
     trim = skip
-    visible = coded -% skip
+    visible = coded - skip
     return
   guard coded != 0 else done
   trim = coded

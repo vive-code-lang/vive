@@ -71,9 +71,11 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
   sar(tmp, tmp, 1, 64)
   pred = b +% tmp
 
+arithmetic wrapping
+
 fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos byte left)
   let dc precision pt width height
-  at = base +% 4
+  at = base + 4
   dc = state[at]?
   category = 0
   jpeg_huff(src, dc, edit pos, edit byte, edit left, edit category)?
@@ -88,10 +90,10 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   jpeg_lossless_predict(edit state, edit ring, index, base, x, y, edit sample)?
   precision = state[11]?
   pt = state[80]?
-  shift = precision -% pt
-  mask = 1 <<% shift
-  mask -%= 1
-  sample = sample +% delta & mask
+  shift = precision - pt
+  mask = 1 << shift
+  mask -= 1
+  sample = sample + delta & mask
   address = 0
   jpeg_lossless_address(edit state, index, x, y, edit address)?
   ring[address] = sample
@@ -99,25 +101,25 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   guard at >= 8 else plane
   guard at > 11 else done
   plane:
-  at = base +% 8
+  at = base + 8
   width = state[at]?
   guard x < width else done
-  at = base +% 9
+  at = base + 9
   height = state[at]?
   guard y < height else done
-  at = base +% 7
+  at = base + 7
   address = state[at]?
-  at = y *% width
-  address = address +% at +% x
-  value = sample <<% pt
+  at = y * width
+  address = address + at + x
+  value = sample << pt
   if precision <= 8
-    shift = 8 -% precision
-    value <<%= shift
+    shift = 8 - precision
+    value <<= shift
     dst[address] = value
     return
-  shift = 16 -% precision
-  value <<%= shift
-  address <<%= 1
+  shift = 16 - precision
+  value <<= shift
+  address <<= 1
   dst.u16le[address] = value
   done:
 
@@ -129,28 +131,28 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
   n = state[2]?
   width = state[0]?
   pt = state[80]?
-  address = (y *% width +% x) *% n
+  address = (y * width + x) * n
   precision = state[11]?
   if precision != 9
     i = 0
     component:
     jpeg_lossless_address(edit state, i, x, y, edit at)?
     value = ring[at]?
-    value <<%= pt
+    value <<= pt
     guard n == 4, precision > 8 else reverse
     channel = i
     goto store
     reverse:
-    channel = n -% i -% 1
+    channel = n - i - 1
     store:
-    at = address +% channel
+    at = address + channel
     if precision <= 8
       dst[at] = value
       goto advance
-    at <<%= 1
+    at <<= 1
     dst.u16le[at] = value
     advance:
-    i +%= 1
+    i += 1
     guard i < n -> component, done
   i = 0
   jpeg_lossless_address(edit state, i, x, y, edit at)?
@@ -159,26 +161,26 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     i = offset
     jpeg_lossless_address(edit state, i, x, y, edit at)?
   c2 = ring[at]?
-  c0 <<%= pt
-  c1 <<%= pt
-  c2 <<%= pt
+  c0 <<= pt
+  c1 <<= pt
+  c2 <<= pt
   if n == 4
     i = 3
     jpeg_lossless_address(edit state, i, x, y, edit at)?
     value = ring[at]?
-    value <<%= pt
+    value <<= pt
     value &= 255
     dst[address] = value
-    address +%= 1
-  value = c1 +% c2 -% 512
+    address += 1
+  value = c1 + c2 - 512
   sar(value, value, 2, 64)
-  green = c0 -% value
-  value = c1 +% green & 255
+  green = c0 - value
+  value = c1 + green & 255
   dst[address] = value
-  address +%= 1
+  address += 1
   value = green & 255
   dst[address] = value
-  address +%= 1
-  value = c2 +% green & 255
+  address += 1
+  value = c2 + green & 255
   dst[address] = value
   done:

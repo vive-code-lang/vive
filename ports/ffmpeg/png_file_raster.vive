@@ -30,27 +30,29 @@ private fn png_file_pass(w h pass) -> x y dx dy cols rows
 fn png_file_row_bytes(cols bits) -> n
   return (cols *% bits +% 7) >> 3
 
+arithmetic wrapping
+
 private fn png_file_pass_size(w h bits pass, edit size)
   let x y dx dy cols rows n
   x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
   if cols != 0
     invoke png_file_row_bytes(..) ?
-    n +%= 1
-    n *%= rows
-    size +%= n
+    n += 1
+    n *= rows
+    size += n
 
 fn png_file_extent(w h bits interlace) -> filtered
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
-  size = w *% h
+  size = w * h
   guard size <= 0x4000000, interlace <= 1
   size = 0
   pass = interlace
-  last = interlace *% 7
+  last = interlace * 7
   repeat
     png_file_pass_size(w, h, bits, pass, edit size)?
-    pass +%= 1
+    pass += 1
   until pass > last
   filtered = size
 
@@ -62,10 +64,12 @@ private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layou
     pixel = png_file_pixel(row, pal, trans, bit, layout, key)?
     out.u32be[at] = pixel
     drop(pixel)
-    bit +%= bits
-    at +%= stride
-    remaining -%= 1
+    bit += bits
+    at += stride
+    remaining -= 1
   until 0 >= remaining
+
+arithmetic checked
 
 private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass, edit pos)
   let x y dx dy cols rows n count
@@ -93,11 +97,13 @@ private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans
   until 0 >= rows
   done:
 
+arithmetic wrapping
+
 # A zero offset denotes an absent optional chunk. Otherwise the checked
 # plan supplies its payload offset in the same immutable file.
 private fn png_file_chunk_size(src:bytes, data) -> size
   if data != 0
-    return src.u32be[data -% 8]
+    return src.u32be[data - 8]
   size = 0
 
 fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg) -> written
@@ -109,8 +115,8 @@ fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interla
   invoke png_file_row_bytes(w, bits, scratch) ?
   bytes = row.len
   guard bytes == scratch
-  total = w *% h
-  total <<%= 2
+  total = w * h
+  total <<= 2
   bytes = out.len
   guard total <= bytes
   pal_size = png_file_chunk_size(src, pal)?
@@ -118,10 +124,10 @@ fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interla
   invoke png_file_key(src[trns,trns_size], ..) ?
   pos = 0
   pass = interlace
-  last = interlace *% 7
+  last = interlace * 7
   repeat
     invoke png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], ..) ?
-    pass +%= 1
+    pass += 1
   until pass > last
   guard pos == size
   written = total

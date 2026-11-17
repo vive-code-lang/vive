@@ -18,46 +18,48 @@ fn vp8_alpha_info(src, w h) -> compression filter
   v = header >> 2
   filter = v & 3
 
+arithmetic wrapping
+
 # ALPH lossless data omits the VP8L header. Wrap the original entropy bytes
 # for the project's existing VP8L decoder, preserving its checked transforms.
 fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   n = src.len
   guard 1 < n
-  n -%= 1
-  payload = n +% 5
+  n -= 1
+  payload = n + 5
   pad = payload & 1
-  total = payload +% 20 +% pad
+  total = payload + 20 + pad
   cap = dst.len
   guard total <= cap
   dst.u32be[0] = 0x52494646
-  v = total -% 8
+  v = total - 8
   write dst[4] u32le(v) u32be(0x57454250, 0x5650384c) u32le(payload)
   dst[20] = 0x2f
-  field = h -% 1
-  field <<%= 14
-  v = w -% 1
-  field +%= v
+  field = h - 1
+  field <<= 14
+  v = w - 1
+  field += v
   dst.u32le[21] = field
   i = 0
   repeat
-    at = i +% 1
+    at = i + 1
     v = src[at]
-    at = i +% 25
+    at = i + 25
     dst[at] = v
-    i +%= 1
+    i += 1
   until i >= n
   if pad != 0
-    at = total -% 1
+    at = total - 1
     dst[at] = 0
   written = total
 
 fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
-  n = w *% h
+  n = w * h
   guard method <= 1, filter <= 3
   cap = dst.len
   guard n <= cap
   size = src.len
-  required = n <<% 2
+  required = n << 2
   select.eq(required, method, 0, n, required)
   guard required == size
   max = 255
@@ -69,8 +71,8 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
       if method == 0
         val = src[at]
         goto predictor
-      offset = at <<% 2
-      offset +%= 1
+      offset = at << 2
+      offset += 1
       val = src[offset]
       predictor:
       guard filter != 0 else write
@@ -78,27 +80,27 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
         guard y == 0 -> write, vertical
       guard y != 0, filter != 1 else horizontal
       guard filter != 2 else vertical
-      offset = at -% 1
+      offset = at - 1
       left = dst[offset]
-      offset = at -% w
+      offset = at - w
       top = dst[offset]
-      offset -%= 1
+      offset -= 1
       corner = dst[offset]
-      p = left +% top -% corner
+      p = left + top - corner
       vp8_clip(edit p, max)?
       goto add
       horizontal:
-      offset = at -% 1
+      offset = at - 1
       p = dst[offset]
       goto add
       vertical:
-      offset = at -% w
+      offset = at - w
       p = dst[offset]
       add:
-      val = val +% p & 255
+      val = val + p & 255
       write:
       dst[at] = val
-      x +%= 1
-      at +%= 1
-    y +%= 1
+      x += 1
+      at += 1
+    y += 1
   written = at

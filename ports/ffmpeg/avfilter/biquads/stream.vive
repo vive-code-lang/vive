@@ -17,29 +17,31 @@ private fn section_write(edit dst:mutbytes, at big single bits)
     return
   invoke write_u32_order(dst, at, big, bits) ?
 
+arithmetic wrapping
+
 private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s)
   let a0 a1 a2 b0 b1 b2 w0 w1 x sum dry
   guard 0 < mode, mode <= 6
   select.eq(width, s, 0, 8, 4)
-  mask = width -% 1
+  mask = width - 1
   n = dst.len
   tmp = n & mask
   guard tmp == 0
   separate = src.len
   if separate != 0
     guard separate == n
-  cap = width *% 3
+  cap = width * 3
   static for field in [a, b]
     tmp = field.len
     guard cap <= tmp
   tmp = cache.len
   select.eq(cap, mode, 2, 4, 2)
-  cap *%= width
+  cap *= width
   guard cap <= tmp
   biquad_finite_row(src, dst, cache, n, cap, width, big)?
   invoke section_read(a, 0, big, s, a0) ?
   a1 = section_read(a, width, big, s)?
-  tmp = width <<% 1
+  tmp = width << 1
   a2 = section_read(a, tmp, big, s)?
   invoke section_read(b, 0, big, s, b0) ?
   b1 = section_read(b, width, big, s)?
@@ -51,7 +53,7 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
   if mode == 2
     drop(w2)
     w2 = section_read(cache, tmp, big, s)?
-    at = width +% tmp
+    at = width + tmp
     drop(w3)
     w3 = section_read(cache, at, big, s)?
   if mode < 4
@@ -91,13 +93,13 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     select.eq(output, disabled, 0, output, dry_input)
     section_write(edit dst, at, big, s, output)?
     drop sum, dry_input, output, x
-    at +%= width
+    at += width
   invoke section_write(cache, 0, big, s, w0) ?
   section_write(edit cache, width, big, s, w1)?
   guard mode == 2 else return
-  tmp = width <<% 1
+  tmp = width << 1
   section_write(edit cache, tmp, big, s, w2)?
-  tmp +%= width
+  tmp += width
   section_write(edit cache, tmp, big, s, w3)?
   return:
 

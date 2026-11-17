@@ -25,6 +25,8 @@ fn imagepipe_bmp(src) -> score
   no:
   score = 0
 
+arithmetic wrapping
+
 # PBM, PGM, PPM and their float/alpha variants differ in their two magic
 # letters. A run of CRs precedes LF, followed by a comment or a decimal width.
 fn imagepipe_pnm(src, first second) -> score
@@ -37,7 +39,7 @@ fn imagepipe_pnm(src, first second) -> score
   at = 2
   repeat
     bytes.read(x, src, at, u8) else no
-    at +%= 1
+    at += 1
   until x != 13
   guard x == 10 else no
   bytes.read(x, src, at, u8) else no
@@ -63,7 +65,7 @@ fn imagepipe_jpeg(src, logical) -> score
   repeated = 1
   event = 0
   scan:
-  next = at +% 1
+  next = at + 1
   if next < logical
     value = src.u8[at]
     guard value == 255 else advance
@@ -72,11 +74,11 @@ fn imagepipe_jpeg(src, logical) -> score
     guard event != 256, event != 0xd8 else no
     guard event != 0xc0, event != 0xda else skip
     if marker == 0xe0
-      next = at +% 4
+      next = at + 4
       value = src.u32be[next]
       guard value == 0x4a464946 -> mark, skip
     if marker == 0xe1
-      next = at +% 4
+      next = at + 4
       value = src.u32be[next]
       guard value == 0x45786966 else skip
       mark:
@@ -88,17 +90,17 @@ fn imagepipe_jpeg(src, logical) -> score
     guard marker != 0xdb else skip
     guard marker == 0xfe else advance
     skip:
-    next = at +% 2
+    next = at + 2
     value = src.u16be[next]
-    at = next +% value
+    at = next + value
     goto scan
     advance:
-    at +%= 1
+    at += 1
     goto scan
   if state == 0xd9
     return 51
   if state == 0xda
-    return 25 +% tagged
+    return 25 + tagged
   return 7
   no:
   score = 0
@@ -113,14 +115,14 @@ fn imagepipe_jpegls(src) -> score
   bytes.load(tag, src, pos) else no
   guard tag == 255 else no
   repeat
-    pos +%= 1
+    pos += 1
     bytes.load(tag, src, pos) else no
   until tag != 255
   if tag != 0xf7
     guard tag != 0xdd, tag != 0xf8, tag != 0xfe else length
     guard 0xe0 <= tag, tag <= 0xef else no
     length:
-    pos +%= 1
+    pos += 1
     bytes.read(size, src, pos, u16be) else no
     if tag == 0xdd
       guard 4 <= size else no
@@ -129,7 +131,7 @@ fn imagepipe_jpegls(src) -> score
       guard 3 <= size -> skip, no
     guard 2 <= size else no
     skip:
-    pos +%= size
+    pos += size
     goto marker
   return 51
   no:
@@ -142,14 +144,14 @@ fn imagepipe_gray(src name:bytes, yuv) -> score
   length = name.len
   suffix = 0
   guard length >= 7 else choose
-  at = length -% 7
+  at = length - 7
   dot = name.u8[at]
   guard dot == 46 else choose
-  at +%= 1
+  at += 1
   word = name.u32be[at]
   word |= 0x20202020
   guard word == 0x70676d79 else choose
-  at +%= 4
+  at += 4
   tail = name.u16be[at]
   tail |= 0x2020
   suffix = tail == 0x7576

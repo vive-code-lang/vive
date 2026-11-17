@@ -27,6 +27,8 @@ private fn aa_float_write(data:mutbytes, at big value)
     return
   data.u32be[at] = value
 
+arithmetic wrapping
+
 # Eight pairs straddle each active boundary. Stage every numerical result
 # before publishing so a refused leaf cannot partially change the hybrid.
 # Scratch contains 64 bytes per active boundary, for a maximum of 1,984.
@@ -37,55 +39,55 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
   guard 2304 <= n
   select.eq(count, block, 2, mixed, 31)
   guard count != 0 else done
-  bound = count <<% 6
+  bound = count << 6
   n = scratch.len
   guard bound <= n
   band = 0
   base = 72
   at = 0
   repeat
-    left = base -% 4
+    left = base - 4
     right = base
     j = 0
     repeat
       invoke aa_float_read(hybrid, left, big, x) ?
       invoke aa_float_read(hybrid, right, big, y) ?
-      cs = j <<% 1
-      ca = cs +% 1
+      cs = j << 1
+      ca = cs + 1
       invoke aa_float_coeff(cs) ?
       invoke aa_float_coeff(ca) ?
       invoke aa_float_pair(x, y, cs, ca, lo, hi) ?
       static for field in [lo, hi]
         scratch.u32le[at] = field
-        at +%= 4
+        at += 4
       drop x, y, lo, hi
-      left -%= 4
-      right +%= 4
-      j +%= 1
+      left -= 4
+      right += 4
+      j += 1
     until j >= 8
-    base +%= 72
-    band +%= 1
+    base += 72
+    band += 1
   until band >= count
   band = 0
   base = 72
   at = 0
   repeat
-    left = base -% 4
+    left = base - 4
     right = base
     j = 0
     repeat
       static for field in [lo, hi]
         field = scratch.u32le[at]
-        at +%= 4
+        at += 4
       aa_float_write(hybrid, left, big, lo)?
       aa_float_write(hybrid, right, big, hi)?
       drop lo, hi
-      left -%= 4
-      right +%= 4
-      j +%= 1
+      left -= 4
+      right += 4
+      j += 1
     until j >= 8
-    base +%= 72
-    band +%= 1
+    base += 72
+    band += 1
   until band >= count
   done:
   boundaries = count

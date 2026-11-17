@@ -5,19 +5,21 @@ places: word
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # The remaining widths are single opaque pixels split across two checked words.
 private fn copy_wide(src, dst, at to unit)
   if unit == 6
     head = src.u32le[at]
-    s = at +% 4
+    s = at + 4
     tail = src.u16le[s]
     dst.u32le[to] = head
-    d = to +% 4
+    d = to + 4
     dst.u16le[d] = tail
     return
   head = src.u64le[at]
-  s = at +% 8
-  d = to +% 8
+  s = at + 8
+  d = to + 8
   if unit == 12
     tail = src.u32le[s]
     dst.u64le[to] = head
@@ -37,23 +39,23 @@ fn transpose_pack_row(src, edit dst, initialSrc initialDst n step unit)
       while count != 0
         v = src.layout[at]
         dst.layout[to] = v
-        count -%= 1
-        at +%= step
-        to +%= width
+        count -= 1
+        at += step
+        to += width
       return
   while count != 0
     copy_wide(src, dst, at, to, unit)?
-    count -%= 1
-    at +%= step
-    to +%= unit
+    count -= 1
+    at += step
+    to += unit
 
 # Swap groups of lanes across two machine words in the transpose network.
 fn transpose_pair(edit lo hi, shift mask)
-  t = lo >>% shift
+  t = lo >> shift
   t ^= hi
   t &= mask
   hi ^= t
-  t <<%= shift
+  t <<= shift
   lo ^= t
 
 # For backwards columns, read the contiguous source row from its low address
@@ -61,18 +63,18 @@ fn transpose_pair(edit lo hi, shift mask)
 fn transpose_tile_origin(s0 d0 colStep dstStep last) -> s d step
   if colStep <= 16
     return s0, d0, dstStep
-  delta = last *% colStep
-  s = s0 +% delta
-  delta = last *% dstStep
-  d = d0 +% delta
-  step = 0 -% dstStep
+  delta = last * colStep
+  s = s0 + delta
+  delta = last * dstStep
+  d = d0 + delta
+  step = 0 - dstStep
 
 # Read or write four eight-byte rows, advancing the local tile cursor.
 signature read_signature(src, edit at, step) -> a b c d
 fn transpose_read_four_words: read_signature
   static for field in [row0, row1, row2, d]
     field = src.u64le[at]
-    at +%= step
+    at += step
   a = row0
   b = row1
   c = row2
@@ -81,7 +83,9 @@ signature write_signature(dst, edit at, step a b c d)
 private fn transpose_write_four_words: write_signature
   static for field in [a, b, c, d]
     dst.u64le[at] = field
-    at +%= step
+    at += step
+
+arithmetic checked
 
 # Four RGB24 pixels occupy twelve bytes. Pixel c crosses the boundary
 # between the eight-byte and four-byte loads.

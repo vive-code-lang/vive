@@ -39,6 +39,8 @@ fn ogg_sample_time(samples rate) -> out
   guard seconds <= 9223372036853
   return seconds *% 1000000 +% (remaining *% 1000000 +% (rate >> 1)) / rate
 
+arithmetic wrapping
+
 private fn ogg_page_due(start end rate span) -> due
   let a b
   guard span != 0, end != 0xffffffffffffffff else no
@@ -46,11 +48,11 @@ private fn ogg_page_due(start end rate span) -> due
   if start == 0xffffffffffffffff
     one = 1
     invoke ogg_sample_time(one, rate, a) ?
-    elapsed = b +% a
+    elapsed = b + a
     goto compare
   invoke ogg_sample_time(start, rate, a) ?
   guard a <= b else no
-  elapsed = b -% a
+  elapsed = b - a
   compare:
   guard span <= elapsed else no
   return 1
@@ -71,14 +73,14 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   guard count < 255
   used = state.u64le[8]
   guard used <= 65025
-  left = n -% pos
-  room = 65025 -% used
+  left = n - pos
+  room = 65025 - used
   guard pos == 0, used != 0, left > room else copying
   return pos, 0, 1
   copying:
   divmod(q, tail, left, 255) ?
-  laces = q +% 1
-  free = 255 -% count
+  laces = q + 1
+  free = 255 - count
   if laces <= free
     put = laces
     terminal = 1
@@ -87,7 +89,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
     goto check
   put = free
   terminal = 0
-  bytes = free *% 255
+  bytes = free * 255
   final = 255
   check:
   guard bytes <= room
@@ -99,25 +101,25 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   state.u64le[32] = 1
   lacing:
   i = 0
-  at = count +% 40
+  at = count + 40
   lace:
-  i +%= 1
+  i += 1
   if i != put
     state[at] = 255
-    at +%= 1
+    at += 1
     goto lace
   state[at] = final
-  to = used +% 295
+  to = used + 295
   invoke ogg_copy(src[pos,bytes], state[to,bytes], bytes) ?
-  count +%= put
-  used +%= bytes
+  count += put
+  used += bytes
   write state[0] u64le(count, used)
   state.u64le[24] = gp
   full = 1
   guard count != 255, due != 1 else result
-  full = eof *% terminal
+  full = eof * terminal
   result:
-  next = pos +% bytes
+  next = pos + bytes
   done = terminal
   flush = full
 
@@ -133,9 +135,9 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granu
   guard used <= 65025
   read state[24] u64le(gp, flags)
   guard flags <= 1
-  flags +%= eos <<% 2
-  head = count +% 27
-  size = head +% used
+  flags += eos << 2
+  head = count + 27
+  size = head + used
   cap = dst.len
   guard size <= cap
   invoke ogg_copy(state[40,count], dst[27,count], count) ?

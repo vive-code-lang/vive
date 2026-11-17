@@ -6,14 +6,16 @@ bytefields LzwWrite 24 pos:u32le@0 cache:u64le@4 held:u8@12 width:u8@13 little:u
 
 places: word
 
+arithmetic wrapping
+
 fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
   guard 9 <= maxbits, maxbits <= 12
   if unit != 64
     guard unit == 32
   n = state.len
   le(LzwWrite.extent, n) ?
-  limit = 1 <<% maxbits
-  limit -%= 1
+  limit = 1 << maxbits
+  limit -= 1
   gif = mode == 0
   static for field in [pos, cache, held]
     bytes.write(state, LzwWrite.field, 0) ?
@@ -28,46 +30,48 @@ fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
 # Match PutBitContext's visible complete words as well as its byte count at
 # each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
 private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
-  total = held +% width
+  total = held + width
   if little != 0
-    piece = code <<% held
+    piece = code << held
     bits = cache | piece
     guard total >= unit else keep
-    left = unit -% held
-    cache = code >>% left
+    left = unit - held
+    cache = code >> left
     if unit == 64
       dst.u64le[pos] = bits
-      pos +%= 8
+      pos += 8
       goto advance
     bits &= 0xffffffff
     dst.u32le[pos] = bits
-    pos +%= 4
+    pos += 4
     goto advance
   guard total < unit else finish_high
-  bits = cache <<% width
+  bits = cache << width
   bits |= code
   keep:
   cache = bits
   held = total
   return
   finish_high:
-  left = unit -% held
-  excess = total -% unit
-  bits = cache <<% left
-  piece = code >>% excess
+  left = unit - held
+  excess = total - unit
+  bits = cache << left
+  piece = code >> excess
   bits |= piece
-  mask = 1 <<% excess
-  mask -%= 1
+  mask = 1 << excess
+  mask -= 1
   cache = code & mask
   if unit == 64
     dst.u64be[pos] = bits
-    pos +%= 8
+    pos += 8
     goto advance
   bits &= 0xffffffff
   dst.u32be[pos] = bits
-  pos +%= 4
+  pos += 4
   advance:
-  held = total -% unit
+  held = total - unit
+
+arithmetic checked
 
 # Only dictionary entries with a nonempty prefix need a slot. The code fits
 # in 12 bits and the (prefix, suffix) key in 20, leaving zero as the empty slot.

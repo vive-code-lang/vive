@@ -2,6 +2,8 @@ import extract.vive
 
 places: word
 
+arithmetic wrapping
+
 # FFmpeg rounds the opaque-background case to nearest /255. With two partial
 # alpha values its straight-alpha color division truncates, using rounded
 # output alpha. Fully transparent source pixels preserve all background bytes.
@@ -14,38 +16,40 @@ private fn apng_over(front back) -> pixel
   return back
   weights:
   ba = back & 255
-  inv = 255 -% fa
-  bw = inv *% ba
-  alpha = bw +% 127
+  inv = 255 - fa
+  bw = inv * ba
+  alpha = bw + 127
   divmod(alpha, rem, alpha, 255) ?
-  alpha = fa +% alpha
+  alpha = fa + alpha
   if ba == 255
     fw = fa
     bw = inv
     den = 255
     goto colors
-  fw = fa *% 255
-  den = alpha *% 255
+  fw = fa * 255
+  den = alpha * 255
   colors:
   color = alpha
   shift = 24
   repeat
-    f = front >>% shift
+    f = front >> shift
     f &= 255
-    b = back >>% shift
+    b = back >> shift
     b &= 255
-    f *%= fw
-    b *%= bw
-    v = f +% b
+    f *= fw
+    b *= bw
+    v = f + b
     if ba == 255
-      v +%= 127
+      v += 127
     divmod(v, rem, v, den) ?
     v &= 255
-    v <<%= shift
-    color +%= v
-    shift -%= 8
+    v <<= shift
+    color += v
+    shift -= 8
   until 0 >= shift
   pixel = color
+
+arithmetic checked
 
 # The canvas holds the state after disposal. The separate output frame captures
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.

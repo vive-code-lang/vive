@@ -257,6 +257,8 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
     at = at +% base +% 11
     ffv3_put_bit(edit dst, edit rc, table, bank, at, sign)?
 
+arithmetic wrapping
+
 fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
   let b
   guard signed <= 1
@@ -267,29 +269,29 @@ fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
   e = 0
   prefix:
   select.le(at, e, 9, e, 9)
-  at = at +% base +% 1
+  at = at + base + 1
   b = ffv3_get_bit(src, edit rc, table, bank, at)?
   if b != 0
     drop(b)
-    e +%= 1
+    e += 1
     guard e <= 31
     goto prefix
   drop(b)
   mag = 1
   i = e
   while i != 0
-    i -%= 1
+    i -= 1
     select.le(at, i, 9, i, 9)
-    at = at +% base +% 22
+    at = at + base + 22
     b = ffv3_get_bit(src, edit rc, table, bank, at)?
-    mag <<%= 1
-    mag +%= b
+    mag <<= 1
+    mag += b
     drop(b)
   guard signed != 0 else done
   select.le(at, e, 10, e, 10)
-  at = at +% base +% 11
+  at = at + base + 11
   b = ffv3_get_bit(src, edit rc, table, bank, at)?
   guard b != 0 else done
-  mag = 0 -% mag
+  mag = 0 - mag
   done:
-  value = mag -% 0
+  value = mag - 0

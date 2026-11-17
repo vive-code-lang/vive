@@ -55,6 +55,8 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
   vp8_clip(edit acc, max)?
   sample = acc
 
+arithmetic wrapping
+
 # src and dst are strided native plane spans with explicit origins. tmp holds
 # the clipped horizontal pass, including the support of the vertical pass.
 fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
@@ -67,17 +69,17 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
   guard my != 0 else layout
   if linear == 0
     halo = my & 1
-    up = 2 -% halo
-    down = up +% 1
+    up = 2 - halo
+    down = up + 1
     goto layout
   down = 1
   layout:
-  rows = h +% up +% down
-  cap = rows *% w
+  rows = h + up + down
+  cap = rows * w
   halo = tmp.len
   guard cap <= halo
-  halo = up *% ss
-  sp = origin -% halo
+  halo = up * ss
+  sp = origin - halo
   one = 1
   y = 0
   tp = 0
@@ -88,12 +90,12 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
       tmp[tp] = pixel
       drop(pixel)
       static for field in [sp, tp, x]
-        field +%= 1
+        field += 1
     until x >= w
-    sp = sp -% w +% ss
-    y +%= 1
+    sp = sp - w + ss
+    y += 1
   until y >= rows
-  tp = up *% w
+  tp = up * w
   dp = dest
   y = 0
   repeat
@@ -103,9 +105,9 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
       dst[dp] = pixel
       drop(pixel)
       static for field in [tp, dp, x]
-        field +%= 1
+        field += 1
     until x >= w
-    dp = dp -% w +% ds
-    y +%= 1
+    dp = dp - w + ds
+    y += 1
   until y >= h
-  written = w *% h
+  written = w * h

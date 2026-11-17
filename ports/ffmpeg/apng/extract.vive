@@ -6,28 +6,30 @@ places: word
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # Copy into an independent buffer. Advance the output offset for the caller.
 fn apng_copy(src, at, dst, edit pos, size)
   i = at
-  end = at +% size
-  while 8 <= (end -% i)
+  end = at + size
+  while 8 <= (end - i)
     value = src.u64be[i]
     dst.u64be[pos] = value
-    i +%= 8
-    pos +%= 8
+    i += 8
+    pos += 8
   tail:
   if i < end
     value = src[i]
     dst[pos] = value
-    i +%= 1
-    pos +%= 1
+    i += 1
+    pos += 1
     goto tail
 
 private fn apng_copy_global(src, chunk, edit dst, edit pos)
   let kind n data next
   if chunk != 0
     invoke png_file_chunk(src, chunk, kind, n, data, next) ?
-    total = next -% chunk
+    total = next - chunk
     apng_copy(src, chunk, dst, edit pos, total)?
 
 # The static decoder receives an ordinary PNG with this frame's dimensions,
@@ -54,19 +56,19 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
     invoke png_file_chunk(src, at, kind, n, data, next) ?
     guard next <= end
     if kind == 0x49444154
-      total = next -% at
+      total = next - at
       apng_copy(src, at, dst, edit pos, total)?
       goto advance
     guard kind == 0x66644154 else advance
     guard 4 <= n
-    n -%= 4
-    data +%= 4
-    offset = pos +% 8
+    n -= 4
+    data += 4
+    offset = pos + 8
     apng_copy(src, data, dst, edit offset, n)?
     kind = 0x49444154
-    total = n +% 12
+    total = n + 12
     invoke png_encode_chunk(dst[pos,total], kind, n, framed) ?
-    pos +%= framed
+    pos += framed
     drop(framed)
     advance:
     at = next
@@ -75,4 +77,4 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   kind = 0x49454e44
   n = 0
   invoke png_encode_chunk(dst[pos,12], kind, n, framed) ?
-  written = pos +% framed
+  written = pos + framed

@@ -223,6 +223,8 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   exhausted:
   reason = 8
 
+arithmetic wrapping
+
 # An EOF or malformed RLE command ends decoding, preserving the partial frame
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
 fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at width height signed_height comp depth big) -> diagnostic consumed column line run published_first published_pitch
@@ -232,7 +234,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   n = src.len
   pos = 0
   x = 0
-  y = height -% 1
+  y = height - 1
   code = 0
   reason = 9
   if depth != 4
@@ -241,27 +243,27 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
     other:
     span = pitch
     guard span >= 0x8000000000000000 else orient
-    span = 0 -% span
+    span = 0 - span
     goto orient
   span = width
   orient:
   guard comp == 1, signed_height >= 0x80000000 else scan
-  dist = y *% pitch
-  first +%= dist
-  pitch = 0 -% pitch
+  dist = y * pitch
+  first += dist
+  pitch = 0 - pitch
   scan:
-  at = y *% pitch
-  at = first +% at
+  at = y * pitch
+  at = first + at
   move = 0
   if at < left
     invoke bmp_rle_line(src, prefix[at,span], ..) ?
     goto step
-  at -%= suffix_at
+  at -= suffix_at
   invoke bmp_rle_line(src, suffix[at,span], ..) ?
   step:
   guard reason >= 10 else publish
   guard move <= y else beyond
-  y -%= move
+  y -= move
   goto scan
   beyond:
   if depth == 4
@@ -271,7 +273,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
     reason = 6
     goto publish
   reason = 5
-  temp = pos +% 2
+  temp = pos + 2
   guard temp <= n else final_bytes
   at = src.u16le[pos]
   pos = temp
@@ -283,9 +285,9 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   guard comp == 2, signed_height >= 0x80000000 else fields
   # A negative-height RLE4 frame is published with its rows reversed. RLE8
   # reversed the writer above and keeps the original allocation view at return.
-  dist = (height -% 1) *% step
-  initial +%= dist
-  step = 0 -% step
+  dist = (height - 1) * step
+  initial += dist
+  step = 0 - step
   fields:
   published_first = initial
   published_pitch = step

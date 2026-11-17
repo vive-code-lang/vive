@@ -22,6 +22,8 @@ fn dnxhd_encoder_layout(cid width height rows) -> frame unit header
   offset:
   header = dnxhd_data_offset(rows)?
 
+arithmetic wrapping
+
 # The caller lends exactly one header. Fields outside the visible header
 # are never touched, including the encoded block data that immediately follows.
 fn dnxhd_write_header(edit dst:mutbytes, cid width height rows interlaced field depth chroma444 yuv444)
@@ -30,35 +32,35 @@ fn dnxhd_write_header(edit dst:mutbytes, cid width height rows interlaced field 
   invoke byte_fill(dst, 0, n, 0) ?
   value = n & 0xffff
   bytes.write(dst, Vc3Prefix.offset, value) ?
-  tag = cid -% 1270
+  tag = cid - 1270
   select.lt(tag, tag, 5, 3, 1)
   bytes.write(dst, Vc3Prefix.tag, tag) ?
-  value = field +% 2
+  value = field + 2
   select.eq(value, interlaced, 0, 1, value)
   value &= 255
   bytes.write(dst, Vc3Prefix.field, value) ?
   bytes.write(dst, Vc3Prefix.flags, 0x80a0) ?
-  alpf = height >>% interlaced
+  alpf = height >> interlaced
   alpf &= 0xffff
   value = width & 0xffff
   static for (source, target) in [(height, alpf), (width, value), (lines, alpf)]
     bytes.write(dst, Vc3Prefix.source, target) ?
   select.eq(value, depth, 10, 0x58, 0x38)
   bytes.write(dst, Vc3Prefix.depth, value) ?
-  value = interlaced <<% 2
-  value = value +% 0x88 & 255
+  value = interlaced << 2
+  value = value + 0x88 & 255
   bytes.write(dst, Vc3Prefix.format, value) ?
   value = cid & 0xffffffff
   bytes.write(dst, Vc3Prefix.cid, value) ?
-  value = chroma444 <<% 6
+  value = chroma444 << 6
   value |= yuv444
   select.eq(tag, interlaced, 0, 0x80, 0)
   value = (value | tag) & 255
   bytes.write(dst, Vc3Picture.coding, value) ?
   bytes.write(dst, Vc3Picture.user, 1) ?
   bytes.write(dst, Vc3Picture.reserved, 2) ?
-  row_bytes = rows <<% 2
-  row_bytes = row_bytes +% 4 & 0xffff
+  row_bytes = rows << 2
+  row_bytes = row_bytes + 4 & 0xffff
   bytes.write(dst, Vc3Picture.index_bytes, row_bytes) ?
   value = rows & 0xffff
   bytes.write(dst, Vc3Picture.rows, value) ?

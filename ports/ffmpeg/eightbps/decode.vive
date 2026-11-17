@@ -20,12 +20,14 @@ fn eightbps_layout(depth pal gbr alpha, map:mutbytes) -> planes format
 places packet:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # For a shared AVBuffer, the compressed bytes must be read from the live
 # mutable view. An earlier run can overwrite a later run's control or value.
 private fn packet_byte(packet, dst, position shared offset) -> out
   if shared == 0
     return packet[position]
-  out = dst[offset +% position]
+  out = dst[offset + position]
 
 # 8BPS run lengths count encoded bytes as an unsigned 32-bit value. A run too
 # wide for the line consumes its control byte only. The native line limit
@@ -36,44 +38,46 @@ private fn scanline(packet, edit dst, shared offset size, edit pos left, base ro
   run:
   guard left != 0 else done
   guard pos < size
-  available = size -% pos
+  available = size - pos
   guard 1 < available
   ctrl = packet_byte(packet, dst, pos, shared, offset)?
-  pos +%= 1
+  pos += 1
   if ctrl <= 127
-    n = ctrl +% 1
-    end = put +% n
+    n = ctrl + 1
+    end = put + n
     guard end <= stride else done
     guard end <= room
-    available = size -% pos
+    available = size - pos
     guard n <= available
-    at = base +% put
+    at = base + put
     if shared == 0
       invoke byte_copy(packet[pos,n], dst[at,n], copied) ?
       drop(copied)
       goto literal_done
-    src = offset +% pos
+    src = offset + pos
     byte_move(edit dst, src, at, n)?
     literal_done:
-    pos +%= n
-    left = left -% n -% 1
+    pos += n
+    left = left - n - 1
     goto advance
-  n = 257 -% ctrl
-  end = put +% n
+  n = 257 - ctrl
+  end = put + n
   guard end <= stride else done
   guard end <= room
   value = packet_byte(packet, dst, pos, shared, offset)?
-  at = base +% put
+  at = base + put
   byte_fill(edit dst, at, n, value)?
   drop(value)
-  pos +%= 1
-  left -%= 2
+  pos += 1
+  left -= 2
   advance:
   drop(ctrl)
   left &= 0xffffffff
   put = end
   goto run
   done:
+
+arithmetic checked
 
 private fn decode_plane(packet, edit dst, shared offset size begin capacity origin stride height plane start) -> next
   let len
@@ -117,24 +121,26 @@ private foreign trusted nounwind proc allocate c ff_vive_eightbps_buffer in job:
 private foreign trusted nounwind proc decode c ff_vive_eightbps_plane in job:word plane:word pos:word next?:word ok = next err =
 private foreign trusted nounwind proc palette c ff_vive_eightbps_palette in job:word ok = err =
 
+arithmetic wrapping
+
 fn eightbps_frame(job size width height planes depth invalid) -> result
   let next ret
-  blocks = width +% 128
+  blocks = width + 128
   divmod(blocks, rem, blocks, 129) ?
-  limit = blocks +% 1
-  limit <<%= 1
-  limit = limit *% height *% planes & 0xffffffff
+  limit = blocks + 1
+  limit <<= 1
+  limit = limit * height * planes & 0xffffffff
   guard limit <= size else refuse
   invoke allocate(job, ret) ?
   guard ret < 0x8000000000000000 else native_error
-  pos = planes *% height
-  pos <<%= 1
+  pos = planes * height
+  pos <<= 1
   plane = 0
   while plane < planes
     invoke decode(job, plane, pos, next) else refuse
     pos = next
     drop(next)
-    plane +%= 1
+    plane += 1
   if depth <= 8
     invoke palette(job) else refuse
   return size

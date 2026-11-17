@@ -362,6 +362,8 @@ fn wav_ds64_size(src) -> size
   guard 24 <= bytes
   return bytes
 
+arithmetic wrapping
+
 # Stream work holds exactly the table bytes. Each resolved occurrence clears
 # its ID only after the chunk fits the RIFF boundary. EOF rejects unused rows.
 fn wav_table_done(table:bytes) -> entries
@@ -370,7 +372,7 @@ fn wav_table_done(table:bytes) -> entries
   while at != n
     id = table.u32le[at]
     guard id == 0
-    at +%= 12
+    at += 12
   divmod(entries, id, at, 12) ?
 
 private fn wav_table_find(table:mutbytes, id) -> at n
@@ -381,9 +383,9 @@ private fn wav_table_find(table:mutbytes, id) -> at n
   code = table.u32le[pos]
   if code != id
     drop(code)
-    pos +%= 12
+    pos += 12
     goto next
-  value = table.u64le[pos +% 4]
+  value = table.u64le[pos + 4]
   guard value <= 0x7fffffffffffffff
   return pos, value
 
@@ -441,11 +443,11 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
     rest = left
     goto classify
   guard 8 <= left
-  room = left -% 8
+  room = left - 8
   guard n <= room
-  room -%= n
+  room -= n
   guard p <= room
-  rest = room -% p
+  rest = room - p
   guard rest != 0 else classify
   guard 8 <= rest
   goto classify
@@ -474,10 +476,10 @@ fn wav_validate_table(table:bytes) -> entries
   while pos != cap
     id = table.u32le[pos]
     guard 0 < id, id != 0x61746164
-    size = table.u64le[pos +% 4]
+    size = table.u64le[pos + 4]
     guard size <= 0x7fffffffffffffff
     drop id, size
-    pos +%= 12
+    pos += 12
   divmod(entries, id, pos, 12) ?
 
 fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
@@ -485,7 +487,7 @@ fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
   if wire == 0xffffffffffffffff
     wav_eof_linear(tag)?
   if tag == 17
-    quantum = channels *% 4
+    quantum = channels * 4
     goto measured
   quantum = align
   measured:

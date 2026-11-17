@@ -93,6 +93,8 @@ private fn jpeg_dht: jpeg_signature
     guard pos <= end
   until pos >= end
 
+arithmetic wrapping
+
 private fn jpeg_geometry(edit state)
   let w h n mh mv ch cv
   let ph pv
@@ -112,9 +114,9 @@ private fn jpeg_geometry(edit state)
   goto color
   packed:
   check = state[11]?
-  layout = n -% 3 +% 8
+  layout = n - 3 + 8
   guard check > 9 else mode
-  layout +%= 2
+  layout += 2
   goto mode
   color:
   ch = state[43]?
@@ -127,13 +129,13 @@ private fn jpeg_geometry(edit state)
     if mv == cv
       layout = 1
       goto planes
-    check = cv <<% 1
+    check = cv << 1
     guard mv == check
     layout = 16
     goto narrow_extra
-  check = ch <<% 1
+  check = ch << 1
   if mh != check
-    check = ch <<% 2
+    check = ch << 2
     guard mh == check, mv == cv
     layout = 17
     narrow_extra:
@@ -143,13 +145,13 @@ private fn jpeg_geometry(edit state)
   if mv == cv
     layout = 2
     goto planes
-  check = cv *% 2
+  check = cv * 2
   guard mv == check
   layout = 3
   planes:
   check = state[11]?
   guard check > 8 else mode
-  layout +%= 4
+  layout += 4
   mode:
   state[3] = layout
   state[5] = mh
@@ -159,29 +161,29 @@ private fn jpeg_geometry(edit state)
   base = 0
   repeat
     invoke jpeg_component(i, base) ?
-    at = base +% 1
+    at = base + 1
     ph = state[at]?
-    at = base +% 2
+    at = base + 2
     pv = state[at]?
     guard layout >= 8, layout <= 11 else dimensions
     guard ph == 1, pv == 1
     dimensions:
-    tmp = w *% ph +% mh -% 1
+    tmp = w * ph + mh - 1
     divmod(pw, rem, tmp, mh) ?
-    tmp = h *% pv +% mv -% 1
+    tmp = h * pv + mv - 1
     divmod(ht, rem, tmp, mv) ?
     static for (width, source) in [(7, offset), (8, pw), (9, ht)]
-      at = base +% width
+      at = base + width
       state[at] = source
-    offset +%= pw *% ht
-    i +%= 1
+    offset += pw * ht
+    i += 1
   until i >= n
   check = state[11]?
   guard 16 > layout else publish
   guard 10 > layout else wide_size
   guard 8 > layout, check > 8 else publish
   wide_size:
-  offset <<%= 1
+  offset <<= 1
   publish:
   state[4] = offset
 
@@ -191,7 +193,7 @@ private fn jpeg_lossless_sizes(edit state)
   let w mh n hf vf
   w = state[0]?
   mh = state[5]?
-  w = w +% mh -% 1
+  w = w + mh - 1
   divmod(nx, rem, w, mh) ?
   n = state[2]?
   total = 0
@@ -199,17 +201,17 @@ private fn jpeg_lossless_sizes(edit state)
   i = 0
   repeat
     invoke jpeg_component(i, base) ?
-    at = base +% 1
+    at = base + 1
     hf = state[at]?
-    at = base +% 2
+    at = base + 2
     vf = state[at]?
-    cols = nx *% hf
-    ring_rows = vf +% 1
+    cols = nx * hf
+    ring_rows = vf + 1
     static for (offset, source) in [(360, total), (364, cols), (368, ring_rows)]
-      at = i +% offset
+      at = i + offset
       state[at] = source
-    total +%= ring_rows *% cols
-    i +%= 1
+    total += ring_rows * cols
+    i += 1
   until i >= n
   state[76] = total
 
@@ -219,10 +221,10 @@ private fn jpeg_progressive_sizes(edit state)
   h = state[1]?
   mh = state[5]?
   mv = state[6]?
-  mh <<%= 3
-  mv <<%= 3
-  w = w +% mh -% 1
-  h = h +% mv -% 1
+  mh <<= 3
+  mv <<= 3
+  w = w + mh - 1
+  h = h + mv - 1
   divmod(nx, rem, w, mh) ?
   divmod(ny, rem, h, mv) ?
   n = state[2]?
@@ -231,19 +233,19 @@ private fn jpeg_progressive_sizes(edit state)
   total = 0
   repeat
     invoke jpeg_component(i, base) ?
-    at = base +% 1
+    at = base + 1
     hf = state[at]?
-    at = base +% 2
+    at = base + 2
     vf = state[at]?
-    cols = nx *% hf
-    at = i +% 348
+    cols = nx * hf
+    at = i + 348
     state[at] = cols
-    at = i +% 344
+    at = i + 344
     state[at] = total
-    amount = ny *% vf *% cols
-    amount <<%= 6
-    total +%= amount
-    i +%= 1
+    amount = ny * vf * cols
+    amount <<= 6
+    total += amount
+    i += 1
   until i >= n
   state[76] = total
 
@@ -258,7 +260,7 @@ private fn jpeg_unique_component(edit state, count id)
     invoke jpeg_component(i, base) ?
     other = state[base]?
     if id != other
-      i +%= 1
+      i += 1
       goto search
     fail
 
@@ -277,7 +279,7 @@ private fn jpeg_color_names(edit state, count profile)
     invoke jpeg_cmyk_ids(expected) ?
     compare:
     guard id == expected else done
-    i +%= 1
+    i += 1
   until i >= count
   if count == 3
     state[12] = 1
@@ -285,6 +287,8 @@ private fn jpeg_color_names(edit state, count profile)
   guard profile != 195 else done
   state[9] = 1
   done:
+
+arithmetic checked
 
 private fn jpeg_sof(src, edit state, edit pos, end tag)
   value = state[8]?
@@ -452,6 +456,8 @@ private fn jpeg_select(src, edit state, profile index base spec ss ah)
   state[at] = offset
   done:
 
+arithmetic wrapping
+
 # Admit the pinned stock native DCT views. Layout is finalized at SOS because
 # APP14 can follow SOF. Four-component Adobe outputs use four full-sized planes.
 private fn jpeg_dct_color_layout(edit state, n)
@@ -485,12 +491,12 @@ private fn jpeg_dct_color_layout(edit state, n)
     state[3] = 12
     w = state[0]?
     h = state[1]?
-    size = w *% h
-    t = size <<% 1
+    size = w * h
+    t = size << 1
     owner.store(state, 39, t) ? # source R -> GBR plane 2
     owner.store(state, 49, 0) ? # source G -> GBR plane 0
     state[59] = size
-    size *%= 3
+    size *= 3
     state[4] = size
     return
   guard adobe <= 3
@@ -531,11 +537,11 @@ private fn jpeg_dct_color_layout(edit state, n)
   state[3] = mode
   w = state[0]?
   h = state[1]?
-  size = w *% h
+  size = w * h
   owner.load(t, state, 387) ? # fourth component's offset in samples
-  size = t +% size
+  size = t + size
   if precision != 8
-    size <<%= 1
+    size <<= 1
   state[4] = size
   return
   cmyk:
@@ -548,27 +554,27 @@ private fn jpeg_dct_color_layout(edit state, n)
   state[3] = mode
   w = state[0]?
   h = state[1]?
-  size = w *% h
+  size = w * h
   base = 0
   i = 0
   repeat
     invoke jpeg_component(i, base) ?
-    at = base +% 1
+    at = base + 1
     hf = state[at]?
-    at = base +% 2
+    at = base + 2
     vf = state[at]?
     if hf != mh
-      t = hf <<% 1
+      t = hf << 1
       guard t == mh
     if vf != mv
-      t = vf <<% 1
+      t = vf << 1
       guard t == mv
-    t = size *% i
-    at = base +% 7
+    t = size * i
+    at = base + 7
     state[at] = t
-    i +%= 1
+    i += 1
   until i >= n
-  size <<%= 2
+  size <<= 2
   state[4] = size
   done:
 
@@ -580,7 +586,7 @@ private fn jpeg_scan_component(edit state, n id, edit index base)
   invoke jpeg_component(..) ?
   named = state[base]?
   if named != id
-    index +%= 1
+    index += 1
     guard index < n
     goto search
 
@@ -594,15 +600,17 @@ private fn jpeg_range_layout(edit state)
   mode = state[3]?
   guard 1 <= mode else done
   if mode <= 3
-    mode +%= 17
+    mode += 17
     goto publish
   guard mode != 16 else rare
   guard mode == 17 else done
   rare:
-  mode +%= 5
+  mode += 5
   publish:
   state[3] = mode
   done:
+
+arithmetic checked
 
 private fn jpeg_sos(src, edit state, edit pos, end)
   let n
@@ -692,18 +700,20 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   done:
   jpeg_range_layout(edit state)?
 
+arithmetic wrapping
+
 private fn jpeg_adobe(src, edit state, pos end)
-  n = end -% pos
+  n = end - pos
   guard n >= 5 else done
   value = src.u32be[pos]
   guard value == 0x41646f62 else done
-  at = pos +% 4
+  at = pos + 4
   value = src[at]
   guard value == 101 else done
   guard 12 <= n
-  at = pos +% 11
+  at = pos + 11
   value = src[at]
-  value +%= 1
+  value += 1
   at = state[86]?
   if at != 0
     at = state[9]?
@@ -717,15 +727,15 @@ private fn jpeg_comment(src, edit state, pos end)
   frame = state[8]?
   guard frame == 0 -> read, done # Stock chooses native color range at SOF.
   read:
-  n = end -% pos
+  n = end - pos
   guard n >= 9 else done
   word = src.u64be[pos]
   guard word == 0x43533d4954553630 else done
-  at = pos +% 8
+  at = pos + 8
   byte = src[at]
   guard byte == 49 else done
   guard n != 9 else limited
-  at +%= 1
+  at += 1
   byte = src[at]
   guard byte != 0 else limited
   guard n == 10, byte == 10 else done
@@ -742,10 +752,10 @@ fn jpeg_headers(src, edit state, edit pos tag)
   if tag != 217
     length = src.u16be[pos]
     guard 2 <= length
-    value = n -% pos
+    value = n - pos
     guard length <= value
-    end = pos +% length
-    data = pos +% 2
+    end = pos + length
+    data = pos + 2
     if tag == 219
       jpeg_dqt(src, edit state, edit data, end)?
       goto next

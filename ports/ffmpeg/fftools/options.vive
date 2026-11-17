@@ -2,6 +2,8 @@
 
 places: word
 
+arithmetic wrapping
+
 # OptionDef names match whole keys or the part preceding the first stream
 # specifier. A leading slash reads the value from a file when options are applied.
 fn ff_cli_key(key:bytes) -> start length
@@ -17,11 +19,11 @@ fn ff_cli_key(key:bytes) -> start length
   guard pos != size else done
   byte = key[pos]
   guard byte != 58 else done
-  pos +%= 1
+  pos += 1
   goto next
   done:
   start = from
-  length = pos -% from
+  length = pos - from
 
 # The caller owns argv and its option registry. A lookup caches one OptionDef
 # or group index until the next token. Native leaves also retain libav's errors.
@@ -39,7 +41,7 @@ private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:wo
 private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status:word
   let next a b c role flag matched neg
   invoke read_token(host, i, a, b, c) else invalid
-  next = i +% 1
+  next = i + 1
   guard a == 45 -> dash, output
   dash:
   guard b == 45 -> double, ordinary
@@ -105,7 +107,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   status = 22
   fail
   two:
-  next +%= 1
+  next += 1
   one:
   return next, 0
 
@@ -142,7 +144,7 @@ fn ff_cli_apply(host count group) -> status
     guard shared != 0 else refuse
     write:
     invoke write_option(host, i, why) else failed
-    i +%= 1
+    i += 1
     goto next
     refuse:
     invoke wrong_group(host, i, status) ?
@@ -169,14 +171,14 @@ fn ff_cli_flat(host argc) -> status
     goto advance
     option:
     invoke flat_option(host, i, used, why) else failed
-    i +%= used
+    i += used
     drop(used)
     goto advance
     operand:
     invoke flat_operand(host, i, why) else failed
     advance:
     drop a, b, c
-    i +%= 1
+    i += 1
     goto next
     failed:
     return why

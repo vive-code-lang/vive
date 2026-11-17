@@ -81,6 +81,8 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   output:
   return type, ch, hz, bps
 
+arithmetic wrapping
+
 # table stores a serial and codec-kind word for each registered physical
 # stream, including unsupported video/data. Repeated BOS does not increment
 # either index. Modes are automatic (0), 0:a:N (1), or absolute 0:N (2).
@@ -95,14 +97,14 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   new_score = best
   scan:
   if i != rows
-    at = i <<% 4
+    at = i << 4
     seen = table.u64le[at]
     if seen != serial
-      at +%= 8
+      at += 8
       prior = table.u64le[at]
       if prior != 0
-        index +%= 1
-      i +%= 1
+        index += 1
+      i += 1
       goto scan
     static for field in [kind, ch, hz, bps]
       field = 0
@@ -111,7 +113,7 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   guard rows < slots
   n = page[26]
   guard n != 0 else unidentified
-  head = n +% 27
+  head = n + 27
   idx = 0
   last = 0
   gp = 0
@@ -128,16 +130,16 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   guard kind != 0 else store
   if mode == 1
     guard wanted == index -> selected, store
-  candidate = ch +% 1
+  candidate = ch + 1
   guard best < candidate else store
   new_score = candidate
   selected:
   take = 1
   store:
-  at = rows <<% 4
+  at = rows << 4
   table.u64le[at] = serial
-  at +%= 8
+  at += 8
   table.u64le[at] = kind
-  new_rows = rows +% 1
+  new_rows = rows + 1
   output:
   return new_rows, take, new_score, kind, index, ch, hz, bps

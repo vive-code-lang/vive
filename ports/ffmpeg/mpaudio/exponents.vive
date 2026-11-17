@@ -13,6 +13,8 @@ end
 
 places: word
 
+arithmetic wrapping
+
 # The band widths are positive. Each exponent is a native signed 16-bit
 # result, replicated once per spectral line in this band and window.
 private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
@@ -20,13 +22,13 @@ private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
   guard big == 0 else large
   little:
   dst.u16le[pos] = value
-  pos +%= 2
-  count -%= 1
+  pos += 2
+  count -= 1
   guard count == 0 -> done, little
   large:
   dst.u16be[pos] = value
-  pos +%= 2
-  count -%= 1
+  pos += 2
+  count -= 1
   guard count == 0 else large
   done:
 
@@ -35,7 +37,7 @@ private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
 # mixed short block the long prefix covers 36 lines, or 72 at 8 kHz.
 fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale, pre g0 g1 g2 big) -> written
   guard rate <= 8, block <= 3, mixed <= 1
-  n = gain +% 2
+  n = gain + 2
   guard n <= 257, scale <= 1, pre <= 1
   static for g in [g0, g1, g2]
     guard g <= 7
@@ -48,49 +50,49 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale,
     field = 0
   longEnd = 22
   shortStart = 13
-  gain +%= 190
-  scale +%= 1
+  gain += 190
+  scale += 1
   if block == 2
     longEnd = 0
     shortStart = 0
     guard mixed != 0 else short_row
     select.le(longEnd, rate, 2, 8, 6)
     shortStart = 3
-  row = rate *% 23
+  row = rate * 23
   while band != longEnd
     val = sf[idx]
     if pre != 0
       emphasis = band
       invoke mp3_preemphasis(emphasis) ?
-      val +%= emphasis
-    val <<%= scale
-    exponent = gain -% val
-    stop = row +% band +% 1
+      val += emphasis
+    val <<= scale
+    exponent = gain - val
+    stop = row + band + 1
     invoke mp3_long_bands(stop) ?
-    width = stop -% last
-    width <<%= 1
+    width = stop - last
+    width <<= 1
     last = stop
     mp3_exp_repeat(dst, edit pos, edit width, edit exponent, big)?
-    band +%= 1
-    idx +%= 1
+    band += 1
+    idx += 1
   short_row:
   band = shortStart
-  row = rate *% 13
+  row = rate * 13
   while band != 13
-    width = row +% band
+    width = row + band
     invoke mp3_short_band(width) ?
     window = 0
     repeat
       select.eq(subgain, window, 0, g0, g1)
       select.eq(subgain, window, 2, g2, subgain)
-      subgain <<%= 3
+      subgain <<= 3
       val = sf[idx]
-      val <<%= scale
-      exponent = gain -% subgain -% val
+      val <<= scale
+      exponent = gain - subgain - val
       run = width
       mp3_exp_repeat(dst, edit pos, edit run, edit exponent, big)?
-      idx +%= 1
-      window +%= 1
+      idx += 1
+      window += 1
     until window >= 3
-    band +%= 1
+    band += 1
   written = pos

@@ -56,6 +56,8 @@ private fn dvd_group(channels bits) -> lanes wire native
   native = lanes <<% 2
 
 signature dvd_signature(src, edit dst, bits channels big) -> written
+arithmetic wrapping
+
 fn dvd_decode: dvd_signature
   let lanes wire native
   if bits == 16
@@ -74,33 +76,35 @@ fn dvd_decode: dvd_signature
   to = 0
   while from != n
     high = from
-    low = lanes <<% 1
-    low +%= from
+    low = lanes << 1
+    low += from
     lane = 0
     while lane != lanes
       sample = src.u16be[high]
-      sample <<%= 16
+      sample <<= 16
       extra = src[low]
       if bits == 24
-        extra <<%= 8
-        low +%= 1
+        extra <<= 8
+        low += 1
         goto store
       tail = lane & 1
       if tail == 0
         extra &= 240
-        extra <<%= 8
+        extra <<= 8
         goto store
       extra &= 15
-      extra <<%= 12
-      low +%= 1
+      extra <<= 12
+      low += 1
       store:
-      sample +%= extra
+      sample += extra
       frame_store(dst, to, bits, big, sample)?
-      high +%= 2
-      to +%= 4
-      lane +%= 1
-    from +%= wire
+      high += 2
+      to += 4
+      lane += 1
+    from += wire
   written = to
+
+arithmetic checked
 
 fn dvd_encode: dvd_signature
   let lanes wire native sample

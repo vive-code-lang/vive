@@ -25,17 +25,19 @@ fn rechunk_setup(channels rate bits fixed num den) -> width
   guard minimum < limit
   width = sample
 
+arithmetic wrapping
+
 # Variable-duration chunks use two independently rounded endpoints.
 fn rechunk_clock(n rate fixed num den) -> samples
   let a b
   if num == 0
     return fixed
-  next = n +% 1
+  next = n + 1
   scale = 1
   near = 5
   static for (source, target) in [(a, next), (b, n)]
     source = av_rescale_q_rnd(target, rate, scale, num, den, near)?
-  samples = a -% b
+  samples = a - b
 
 # Actions are fetch, allocate-and-append, append, split a reference, move whole.
 fn rechunk_plan(incoming staged target) -> action bytes
@@ -44,7 +46,7 @@ fn rechunk_plan(incoming staged target) -> action bytes
       if incoming >= target
         guard incoming == target -> whole, split
       return 1, incoming
-    space = target -% staged
+    space = target - staged
     bytes = min(incoming, space)
     action = 2
     return
@@ -59,9 +61,9 @@ fn rechunk_advance(pts dts count) -> next_pts next_dts
   next_pts = pts
   next_dts = dts
   if pts != 0x8000000000000000
-    next_pts = pts +% count
+    next_pts = pts + count
   if dts != 0x8000000000000000
-    next_dts = dts +% count
+    next_dts = dts + count
 
 # Map the libavcodec format class to its silence byte: linear, A-law, mu-law/VIDC or unsigned 8-bit.
 fn rechunk_silence(kind) -> value

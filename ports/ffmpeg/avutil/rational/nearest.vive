@@ -4,15 +4,17 @@ import ../time/time.vive
 
 places: word
 
+arithmetic wrapping
+
 private fn rat_compare(an ad bn bd) -> out
-  left = an *% bd
-  right = bn *% ad
-  diff = left -% right
+  left = an * bd
+  right = bn * ad
+  diff = left - right
   if diff != 0
     diff = diff ^ ad ^ bd
     sar(out, diff, 63, 64)
-    out <<%= 1
-    out +%= 1
+    out <<= 1
+    out += 1
     return
   guard ad != 0 else unbounded
   guard bd == 0 else equal
@@ -20,7 +22,7 @@ private fn rat_compare(an ad bn bd) -> out
   guard an != 0, bn != 0 else invalid
   sar(left, an, 63, 64)
   sar(right, bn, 63, 64)
-  return left -% right
+  return left - right
   equal:
   return 0
   invalid:
@@ -28,10 +30,10 @@ private fn rat_compare(an ad bn bd) -> out
 
 fn av_nearer_q(n d an ad bn bd) -> near
   let up down cmp
-  top = an *% bd
-  top +%= bn *% ad
-  bottom = ad *% bd
-  bottom <<%= 1
+  top = an * bd
+  top += bn * ad
+  bottom = ad * bd
+  bottom <<= 1
   mode = 3
   up = av_rescale_rnd(top, d, bottom, mode)?
   mode = 2
@@ -42,9 +44,9 @@ fn av_nearer_q(n d an ad bn bd) -> near
   if key < (up ^ 9223372036854775808)
     direction = 1
   if y < key
-    direction -%= 1
+    direction -= 1
   cmp = rat_compare(bn, bd, an, ad)?
-  near = direction *% cmp
+  near = direction * cmp
 
 # The public ABI uses zero-denominator termination. Its adapter borrows the
 # preceding AVRational elements as bytes; each native-endian field is bounded.
@@ -54,7 +56,7 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
   static for field in [i, off, choice, bestN, bestD]
     field = 0
   while off != length
-    dt = off +% 4
+    dt = off + 4
     if big == 0
       nextN = items.u32le[off]
       nextD = items.u32le[dt]
@@ -63,7 +65,7 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
     nextD = items.u32be[dt]
     unpack:
     static for field in [nextN, nextD]
-      field <<%= 32
+      field <<= 32
       sar(field, field, 32, 64)
     guard i != 0 else keep
     relative = av_nearer_q(n, d, nextN, nextD, bestN, bestD)?
@@ -78,6 +80,6 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
     bestN = nextN
     bestD = nextD
     advance:
-    i +%= 1
-    off +%= 8
+    i += 1
+    off += 8
   index = choice

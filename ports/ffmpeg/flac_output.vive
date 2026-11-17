@@ -53,36 +53,38 @@ private fn output_layout(channels, edit requested) -> mask digits
   until work == 0
   return requested, count
 
+arithmetic wrapping
+
 # Last metadata block, a Vorbis comment with vendor "Vive" and one
 # WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x... item. Header preflights its extent.
 private fn output_comment(dst:mutbytes, mask, edit digits)
-  field = digits +% 0x84000034
+  field = digits + 0x84000034
   write dst[42] u32be(field) u32le(4) u32be(0x56697665) u32le(1)
-  field = digits +% 36
+  field = digits + 36
   dst.u32le[58] = field
   index = 0
   repeat
     c = index
     invoke flac_mask_tag(c) ?
     if c >= 97
-      c -%= 32
-    at = index +% 62
+      c -= 32
+    at = index + 62
     dst[at] = c
-    index +%= 1
+    index += 1
   until index >= 34
   dst.u16be[96] = 0x3078
   at = 98
   repeat
-    digits -%= 1
-    c = mask >>% (digits <<% 2)
+    digits -= 1
+    c = mask >> (digits << 2)
     c &= 15
     if c < 10
-      c +%= 48
+      c += 48
       goto store
-    c +%= 87
+    c += 87
     store:
     dst[at] = c
-    at +%= 1
+    at += 1
   until digits == 0
 
 # RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size
@@ -98,18 +100,18 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   size = 42
   marker = 0x80000022
   if mask != 0
-    size = digits +% 98
+    size = digits + 98
     marker = 0x22
   len = dst.len
   guard size <= len
   bytes.read(first, digest, 0, u64be) ?
   bytes.read(second, digest, 8, u64be) ?
-  fields = rate <<% 44
-  ch = channels -% 1
-  ch <<%= 41
+  fields = rate << 44
+  ch = channels - 1
+  ch <<= 41
   fields ^= ch
-  width = bits -% 1
-  width <<%= 36
+  width = bits - 1
+  width <<= 36
   fields = fields ^ width ^ total
   bytes.write(dst, 0, u32be, 0x664c6143) ?
   bytes.write(dst, 4, u32be, marker) ?

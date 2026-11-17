@@ -5,27 +5,29 @@ places: word
 
 places dst:mutbytes
 
+arithmetic wrapping
+
 private fn aiff_copy(dst, at, src:bytes)
   n = src.len
   i = 0
   while i != n
     b = src[i]
-    dst[at +% i] = b
-    i +%= 1
+    dst[at + i] = b
+    i += 1
 
 fn aiff_metadata(edit dst, which, src:bytes) -> written
   let tag stored
   n = src.len
   guard n <= 0xfffffffe
   tag, stored = aiff_metadata_fields(which, n)?
-  size = stored +% 8
+  size = stored + 8
   cap = dst.len
   guard size <= cap
   write dst[0] u32be(tag, stored)
   at = 8
   aiff_copy(dst, at, src)?
   if stored != n
-    at +%= n
+    at += n
     dst[at] = 0
   written = size
 
@@ -51,12 +53,12 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   guard n <= 0xffffffb0
   rem = n & 1
   guard rem == 0
-  header = n +% 54
+  header = n + 54
   if tag == 0x4e4f4e45
     version = 0x41494646
     goto channel
   version = 0x41494643
-  header +%= 18
+  header += 18
   channel:
   chan_chunk = 0
   guard channels > 2 else lengths
@@ -64,13 +66,13 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   # FFmpeg writes CHAN only when the input has native channel order.
   guard source_layout != 8 else lengths
   chan_chunk = 1
-  header +%= 20
+  header += 20
   lengths:
   cap = dst.len
   guard header <= cap
-  form = header +% payload +% (payload & 1) -% 8
+  form = header + payload + (payload & 1) - 8
   guard form <= 0xffffffff
-  sound = payload +% 8
+  sound = payload + 8
   if known != 1
     form = 0
     frames = 0
@@ -83,48 +85,48 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
     write dst[12] u32be(0x46564552, 4, 0xa2805140)
     pos = 24
   if chan_chunk != 0
-    layout = channels -% 3
+    layout = channels - 3
     mask = layout
     invoke aiff_layout_tag(layout) ?
     invoke aiff_layout_mask(mask) ?
     dst.u32be[pos] = 0x4348414e
-    pos +%= 4
+    pos += 4
     dst.u32be[pos] = 12
     static for field in [layout, mask]
-      pos +%= 4
+      pos += 4
       dst.u32be[pos] = field
-    pos +%= 4
+    pos += 4
     dst.u32be[pos] = 0
-    pos +%= 4
+    pos += 4
   aiff_copy(dst, pos, tags)?
-  pos +%= n
+  pos += n
   dst.u32be[pos] = 0x434f4d4d
   size = 18
   if version != 0x41494646
     size = 24
   static for (offset, source, target) in [(4, size, channels), (2, frames, bits)]
-    pos +%= offset
+    pos += offset
     dst.u32be[pos] = source
-    pos +%= 4
+    pos += 4
     dst.u16be[pos] = target
-  pos +%= 2
+  pos += 2
   exp = 16446
   mant = rate
   while 0x8000000000000000 > mant
-    mant <<%= 1
-    exp -%= 1
+    mant <<= 1
+    exp -= 1
   dst.u16be[pos] = exp
-  pos +%= 2
+  pos += 2
   dst.u64be[pos] = mant
-  pos +%= 8
+  pos += 8
   if version != 0x41494646
     dst.u32be[pos] = tag
-    pos +%= 4
+    pos += 4
     dst.u16be[pos] = 0
-    pos +%= 2
+    pos += 2
   dst.u32be[pos] = 0x53534e44
-  pos +%= 4
+  pos += 4
   dst.u32be[pos] = sound
-  pos +%= 4
+  pos += 4
   dst.u64be[pos] = 0
   written = header

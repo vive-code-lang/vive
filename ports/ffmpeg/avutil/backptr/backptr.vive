@@ -28,25 +28,27 @@ private fn fill_words(dst:mutbytes, edit tile)
   goto tail
   done:
 
+arithmetic wrapping
+
 # The input view starts at dst-back. Bytes after the requested run are intact.
 fn av_backptr(edit buf:mutbytes, back count) -> written
   if back != 0
     size = buf.len
-    guard back <= size, count <= (size -% back)
+    guard back <= size, count <= (size - back)
     guard count != 0 else done
     if back != 1
       guard back != 2 else repeat2
       guard back == 4 -> repeat4, grow
     tile = buf[0]
-    tile *%= 0x0101010101010101
+    tile *= 0x0101010101010101
     goto fill
     repeat2:
     tile = buf.u16le[0]
-    tile *%= 0x0001000100010001
+    tile *= 0x0001000100010001
     goto fill
     repeat4:
     tile = buf.u32le[0]
-    tile *%= 0x0000000100000001
+    tile *= 0x0000000100000001
     fill:
     invoke fill_words(buf[back,count], tile) ?
     goto done
@@ -56,8 +58,8 @@ fn av_backptr(edit buf:mutbytes, back count) -> written
     while left != 0
       chunk = min(left, prefix)
       invoke copy_prefix(buf[0,prefix], buf[prefix,chunk], chunk) ?
-      prefix +%= chunk
-      left -%= chunk
+      prefix += chunk
+      left -= chunk
     done:
     return count
   written = 0

@@ -53,6 +53,8 @@ private fn gif_graphics_control(body:bytes) -> alpha method
     kind = 0
   return index, kind
 
+arithmetic wrapping
+
 fn gif_next_image(src, start) -> descriptor alpha disposal eof
   let next trans method
   n = src.len
@@ -63,15 +65,15 @@ fn gif_next_image(src, start) -> descriptor alpha disposal eof
   blocks:
   guard at < n else end_stream
   tag = src[at]
-  at +%= 1
+  at += 1
   if tag != 44
     guard tag != 59 else end_stream
     guard tag == 33
     label = src[at]
-    at +%= 1
+    at += 1
     size = src[at]
     guard label == 249, size == 4 else skip
-    body = at +% 1
+    body = at + 1
     invoke gif_graphics_control(src[body,4], trans, method) ?
     index = trans
     kind = method
@@ -96,13 +98,13 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   let x y w h flags bytes
   invoke gif_dimensions(src[start,9], x, y, ..) ?
   invoke gif_color_table_bytes(flags, bytes) ?
-  at = start +% 9
+  at = start + 9
   has = 0
   if bytes == 0
     guard global == 1
     goto geometry
   invoke gif_read_colors(src[at,bytes], palette, big) ?
-  at +%= bytes
+  at += bytes
   has = 1
   geometry:
   guard x < columns, y < rows
@@ -115,15 +117,15 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   height = h
   if height == 0
     height = rows
-  room = columns -% x
+  room = columns - x
   visible = width
   if visible > room
     visible = room
-  room = rows -% y
+  room = rows - y
   if height > room
     height = room
   bits = src[at]
-  at +%= 1
+  at += 1
   n = src.len
   guard at < n
   left = x

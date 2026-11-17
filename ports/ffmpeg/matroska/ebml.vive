@@ -59,14 +59,16 @@ fn ebml_head(src, pos limit, edit id body size unknown)
   unknown = flag
   size = v
 
+arithmetic wrapping
+
 fn ebml_element(src, pos limit, edit id body end unknown)
   n = src.len
   guard limit <= n
   amount = 0
   ebml_head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
   if unknown == 0
-    guard amount <= (limit -% body)
-    end = body +% amount
+    guard amount <= (limit - body)
+    end = body + amount
     return
   end = limit
 
@@ -81,13 +83,13 @@ fn mkv_head_need(src) -> need tag size unknown
   marker = 0
   idBytes = 0
   ebml_width(byte, max, edit marker, edit idBytes)?
-  required = idBytes +% 1
+  required = idBytes + 1
   guard n >= required else more
   byte = src[idBytes]
   max = 8
   sizeBytes = 0
   ebml_width(byte, max, edit marker, edit sizeBytes)?
-  required = idBytes +% sizeBytes
+  required = idBytes + sizeBytes
   guard n >= required else more
   guard n == required
   static for field in [zero, id, body, length, open]
@@ -120,14 +122,14 @@ fn ebml_find(src, start limit wanted, edit body end)
     p = b
 
 fn ebml_uint(src, start end, edit value)
-  guard start <= end, (end -% start) <= 8
+  guard start <= end, (end - start) <= 8
   value = 0
   p = start
   while p != end
     byte = src[p]
-    value <<%= 8
+    value <<= 8
     value ^= byte
-    p +%= 1
+    p += 1
 
 fn ebml_field(src, start end id fallback, edit value)
   a = 0
@@ -141,19 +143,19 @@ fn ebml_field(src, start end id fallback, edit value)
 # EBML signed integers are big-endian two's-complement at their stored width.
 fn ebml_sint(src, start end, edit value)
   ebml_uint(src, start, end, edit value)?
-  n = end -% start
+  n = end - start
   if n != 0
-    n *%= 8
-    n -%= 1
-    sign = 1 <<% n
+    n *= 8
+    n -= 1
+    sign = 1 << n
     value ^= sign
-    value -%= sign
+    value -= sign
 
 # Extract an integral audio sampling frequency from its 32- or 64-bit EBML Float.
 fn mkv_rate(src, start end, edit rate)
   ebml_uint(src, start, end, edit rate)?
   raw = rate
-  width = end -% start
+  width = end - start
   if width == 4
     bits = 23
     bias = 127
@@ -162,19 +164,19 @@ fn mkv_rate(src, start end, edit rate)
   bits = 52
   bias = 1023
   fields:
-  exp = raw >>% bits
+  exp = raw >> bits
   guard bias <= exp
-  exp -%= bias
+  exp -= bias
   guard exp <= 30
-  base = 1 <<% bits
-  mask = base -% 1
-  mant = (raw & mask) +% base
+  base = 1 << bits
+  mask = base - 1
+  mant = (raw & mask) + base
   if exp >= bits
-    shift = exp -% bits
-    rate = mant <<% shift
+    shift = exp - bits
+    rate = mant << shift
     return
-  shift = bits -% exp
-  mask = 1 <<% shift
-  mask -%= 1
+  shift = bits - exp
+  mask = 1 << shift
+  mask -= 1
   guard (mant & mask) == 0
-  rate = mant >>% shift
+  rate = mant >> shift

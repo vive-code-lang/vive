@@ -108,6 +108,8 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
   stereo_ms(edit left, edit right, normalized, big)?
   done:
 
+arithmetic wrapping
+
 # The right granule supplies the two channels' band geometry and intensity
 # scale factors. Both 576-word native S32 spectra are mutable and distinct.
 # The result counts the lines whose right-hand value was intensity-derived.
@@ -136,22 +138,22 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   if mixed != 0
     select.le(longEnd, rate, 2, 8, 6)
     shortStart = 3
-  shortRow = rate *% 13
+  shortRow = rate * 13
   band = 13
   short_band:
   guard band != shortStart else long_row
-  band -%= 1
-  width = shortRow +% band
+  band -= 1
+  width = shortRow + band
   invoke mp3_short_band(width) ?
-  width <<%= 2
+  width <<= 2
   select.eq(sfBase, band, 12, 11, band)
-  sfBase = (sfBase -% shortStart) *% 3 +% longEnd
+  sfBase = (sfBase - shortStart) * 3 + longEnd
   window = 3
   short_window:
-  window -%= 1
-  pos -%= width
-  bit = 1 <<% window
-  idx = sfBase +% window
+  window -= 1
+  pos -= width
+  bit = 1 << window
+  idx = sfBase + window
   sf = factors[idx]
   invoke stereo_band(left[pos,width], right[pos,width], .., count) ?
   guard window == 0 -> short_band, short_window
@@ -160,14 +162,14 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   # A barred short window closes the entire remaining long prefix.
   select.eq(stops, stops, 0, 0, 1)
   bit = 1
-  longRow = rate *% 23
+  longRow = rate * 23
   band = longEnd
   repeat
-    band -%= 1
-    begin = longRow +% band
+    band -= 1
+    begin = longRow + band
     invoke mp3_long_bands(begin) ?
-    begin <<%= 3
-    width = pos -% begin
+    begin <<= 3
+    width = pos - begin
     select.eq(idx, band, 21, 20, band)
     sf = factors[idx]
     invoke stereo_band(left[begin,width], right[begin,width], .., count) ?

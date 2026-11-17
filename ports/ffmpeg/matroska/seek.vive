@@ -5,6 +5,8 @@ import packet.vive
 
 places: word
 
+arithmetic wrapping
+
 # FFmpeg takes decimal seconds here. Keep the public CLI profile unambiguous
 # at its microsecond precision, including .125, 1. and whole seconds.
 fn mkv_time_us(text:bytes) -> us
@@ -15,12 +17,12 @@ fn mkv_time_us(text:bytes) -> us
   whole:
   if p != n
     digit = text[p]
-    p +%= 1
+    p += 1
     if digit != 46
       guard 48 <= digit, digit <= 57, value <= 922337203684
-      value *%= 10
-      digit -%= 48
-      value +%= digit
+      value *= 10
+      digit -= 48
+      value += digit
       seen = 1
       goto whole
     scale = 100000
@@ -30,18 +32,18 @@ fn mkv_time_us(text:bytes) -> us
     guard 0 < scale
     digit = text[p]
     guard 48 <= digit, digit <= 57
-    digit -%= 48
-    digit *%= scale
-    part +%= digit
+    digit -= 48
+    digit *= scale
+    part += digit
     divmod(scale, digit, scale, 10) ?
-    p +%= 1
+    p += 1
     seen = 1
     goto fraction_digit
   part = 0
   combine:
   guard seen == 1
-  value *%= 1000000
-  value +%= part
+  value *= 1000000
+  value += part
   guard value <= 0x7fffffffffffffff
   us = value
 
@@ -62,8 +64,8 @@ private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found 
   guard num == track else advance
   id = 0xf1
   invoke ebml_field(src, a, b, id, none, pos) ?
-  guard pos < (limit -% base) else advance
-  pos +%= base
+  guard pos < (limit - base) else advance
+  pos += base
   invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance
   guard tag == 0x1f43b675 else advance
   offset = pos
@@ -104,7 +106,7 @@ fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
   after, a, b = mkv_child(src, edit p, end, wanted)?
   guard a != 0 else finish
   p = after
-  total +%= 1
+  total += 1
   id = 0xb3
   invoke ebml_field(src, a, b, id, none, tick) ?
   guard tick <= 0x7fffffffffffffff

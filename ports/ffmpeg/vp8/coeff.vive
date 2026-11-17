@@ -19,45 +19,47 @@ end
 
 places: word
 
+arithmetic wrapping
+
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
 private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
   let bit cat
-  at = node +% 3
+  at = node + 3
   p = cfg[at]
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    at = node +% 4
+    at = node + 4
     p = cfg[at]
     drop(bit)
     bit = vp8_bit(src, edit state, p)?
     if bit == 0
       return 2
-    at = node +% 5
+    at = node + 5
     p = cfg[at]
     drop(bit)
     bit = vp8_bit(src, edit state, p)?
-    return bit +% 3
-  at = node +% 6
+    return bit + 3
+  at = node + 6
   p = cfg[at]
   drop(bit)
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    at = node +% 7
+    at = node + 7
     p = cfg[at]
     cat = vp8_bit(src, edit state, p)?
     goto extra
-  at = node +% 8
+  at = node + 8
   p = cfg[at]
   branch = vp8_bit(src, edit state, p)?
-  at = node +% 9 +% branch
+  at = node + 9 + branch
   p = cfg[at]
   cat = vp8_bit(src, edit state, p)?
-  branch <<%= 1
-  cat = cat +% branch +% 2
+  branch <<= 1
+  cat = cat + branch + 2
   extra:
   at = cat
   invoke vp8_category_at(at) ?
-  end = cat +% 1
+  end = cat + 1
   invoke vp8_category_at(end) ?
   acc = 0
   repeat
@@ -65,42 +67,42 @@ private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
     invoke vp8_category_probs(p) ?
     drop(bit)
     bit = vp8_bit(src, edit state, p)?
-    acc <<%= 1
-    acc +%= bit
-    at +%= 1
+    acc <<= 1
+    acc += bit
+    at += 1
   until at >= end
   invoke vp8_category_base(cat) ?
-  value = cat +% acc
+  value = cat + acc
 
 private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
   let bit
   n = first
   ctx = context
-  typebase = type *% 264 +% 128
+  typebase = type * 264 + 128
   nonzero = 0
   test_eob = 1
   position:
   guard n < 16 else done
   band = n
   invoke vp8_bands(band) ?
-  node = band *% 33 +% typebase
-  at = ctx *% 11
-  node +%= at
+  node = band * 33 + typebase
+  at = ctx * 11
+  node += at
   if test_eob != 0
     p = cfg[node]
     bit = vp8_bit(src, edit state, p)?
     guard bit != 0 else done
     drop(bit)
-  at = node +% 1
+  at = node + 1
   p = cfg[at]
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
     ctx = 0
     test_eob = 0
     drop(bit)
-    n +%= 1
+    n += 1
     goto position
-  at = node +% 2
+  at = node + 2
   p = cfg[at]
   drop(bit)
   bit = vp8_bit(src, edit state, p)?
@@ -116,23 +118,25 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   bit = vp8_bit(src, edit state, p)?
   at = quant
   if n != 0
-    at +%= 2
+    at += 2
   factor = cfg.u16le[at]
-  magnitude *%= factor
-  negative = 0 -% magnitude
+  magnitude *= factor
+  negative = 0 - magnitude
   select.eq(magnitude, bit, 0, magnitude, negative)
   magnitude &= 65535
   at = n
   invoke vp8_zigzag(at) ?
-  at <<%= 1
+  at <<= 1
   coeff.u16le[at] = magnitude
   nonzero = 1
   test_eob = 1
   drop bit, magnitude
-  n +%= 1
+  n += 1
   goto position
   done:
   nz = nonzero
+
+arithmetic checked
 
 # Nine top/left context slots: four Y, two U, two V, and a second-order DC
 # slot. An I4 macroblock deliberately preserves its unused Y2 context.

@@ -5,10 +5,12 @@ import reduce.vive
 places: word
 
 signature av_signature(a b c d) -> n den
+arithmetic wrapping
+
 fn av_mul_q: av_signature
   let exact
-  num = a *% c
-  prod = b *% d
+  num = a * c
+  prod = b * d
   max = 2147483647
   n, den, exact = av_reduce(num, prod, max)?
 
@@ -17,14 +19,14 @@ fn av_div_q(a b c d) -> n den
 
 fn av_add_q: av_signature
   let exact
-  num = a *% d
-  num +%= c *% b
-  prod = b *% d
+  num = a * d
+  num += c * b
+  prod = b * d
   max = 2147483647
   n, den, exact = av_reduce(num, prod, max)?
 
 fn av_sub_q(a b c d) -> n den
-  neg = 0 -% c
-  neg <<%= 32
+  neg = 0 - c
+  neg <<= 32
   sar(neg, neg, 32, 64)
   n, den = av_add_q(a, b, neg, d)?

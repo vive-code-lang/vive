@@ -24,6 +24,8 @@ fn aiff_pcm(codec channels) -> bits align tag
 
 places src:bytes
 
+arithmetic wrapping
+
 fn aiff_form(src) -> kind left
   bytes.read(magic, src, AiffForm.id) ?
   guard magic == 0x464f524d
@@ -36,13 +38,13 @@ fn aiff_form(src) -> kind left
   guard tag == 0x41494643
   kind = 1
   done:
-  left = size -% 4
+  left = size - 4
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
 fn aiff_chunk(src, left) -> action size pad next
   read src[0] u32be(id, n)
   padding = n & 1
-  span = n +% padding +% 8
+  span = n + padding + 8
   guard span <= left
   if id == 0x434f4d4d
     action = 1
@@ -72,21 +74,23 @@ fn aiff_chunk(src, left) -> action size pad next
   done:
   size = n
   pad = padding
-  next = left -% span
+  next = left - span
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
 private fn aiff_rate(src) -> rate
   read src[8] u16be(exponent) u64be(mantissa)
   guard 16383 <= exponent, exponent <= 16413, 0x8000000000000000 <= mantissa
-  shift = 16446 -% exponent
-  bit = shift -% 1
+  shift = 16446 - exponent
+  bit = shift - 1
   value = 1
-  bit = value <<% bit
-  mantissa +%= bit
-  value = mantissa >>% shift
+  bit = value << bit
+  mantissa += bit
+  value = mantissa >> shift
   guard 1 <= value, value <= 0x7fffffff
   rate = value
+
+arithmetic checked
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
@@ -131,13 +135,15 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
   publish:
   return code, ch, hz, n, id
 
+arithmetic wrapping
+
 fn aiff_sound(src, size) -> skip length
   read src[0] u32be(offset, block)
   guard 8 <= size
-  available = size -% 8
+  available = size - 8
   guard offset <= available
   skip = offset
-  length = available -% offset
+  length = available - offset
 
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
 fn aiff_extent(bytes align frames) -> duration
@@ -149,14 +155,14 @@ fn aiff_packet(extent offset align) -> bytes pts duration
   guard offset < extent
   divmod(sample, tail, offset, align) ?
   guard tail == 0
-  left = extent -% offset
+  left = extent - offset
   divmod(count, tail, left, align) ?
   guard tail == 0
   divmod(max, tail, 4096, align) ?
   guard 0 < max
   if count > max
     count = max
-  bytes = count *% align
+  bytes = count * align
   pts = sample
   duration = count
 
@@ -182,8 +188,8 @@ fn aiff_channel(src) -> channels
   next:
   invoke aiff_layout_tag(i, =>, code) ?
   if code != tag
-    i +%= 1
+    i += 1
     goto next
   invoke aiff_layout_mask(i, =>, bits) ?
   guard bits == mask
-  channels = i +% 3
+  channels = i + 3

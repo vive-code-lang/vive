@@ -12,24 +12,26 @@ end
 
 places: word
 
+arithmetic wrapping
+
 private fn standard_rate(j) -> n d
   if j < 360
-    n = j +% 1
+    n = j + 1
     d = 12
     return
   if j < 390
-    n = j -% 329
+    n = j - 329
     d = 1
     return
   if j < 393
-    k = j -% 390
+    k = j - 390
     v = k
     invoke high_rates(v) ?
     return v, 1
-  k = j -% 393
+  k = j - 393
   v = k
   invoke ntsc_rates(v) ?
-  n = v *% 1000
+  n = v * 1000
   d = 1001
 
 private fn rate_value(n d) -> rate:f64
@@ -67,7 +69,7 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
     fp.add(sum, sum, e)
     fp.mul(tmp, e, e)
     fp.add(squares, squares, tmp)
-    i +%= 1
+    i += 1
   until i > n
   fp.of_word(count, n)
   fp.div(sum, sum, count)
@@ -80,7 +82,7 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
 # Find the closest standard rate within one percent when that decision needs it.
 private fn probe_average(n sum) -> num den
   let avg rate one err:f64, qn qd bits
-  an = (n -% 1) *% 100000
+  an = (n - 1) * 100000
   ad = sum
   invoke rate_value(an, ad, avg) ?
   fp.of_word(one, 1)
@@ -98,9 +100,11 @@ private fn probe_average(n sum) -> num den
       an = qn
       ad = qd
     drop qn, qd, rate
-    j +%= 1
+    j += 1
   until j >= 399
   return an, ad
+
+arithmetic checked
 
 # At most twenty packet intervals or half a second participate in the probe.
 fn apng_probe_rate(edit pts:span, duration:span) -> num den

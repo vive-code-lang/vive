@@ -70,31 +70,35 @@ private fn rice_update(state value drift bias count) -> out
   n <<%= 56
   out = error +% d +% b +% n
 
+arithmetic wrapping
+
 # Produce the codeword right-aligned and its full bit length, including the
 # zero prefix. Only publish it and the new context if it fits the sink.
 fn ffv1_rice_put(value bits state available) -> wire length next
   let k drift bias count v signed updated
   k, drift, bias, count = rice_context(state, bits)?
-  mapped = value -% bias
+  mapped = value - bias
   invoke rice_fold(mapped, bits, v) ?
   signed = rice_flip(v, drift, count)?
   sar(sign, signed, 63, 64)
-  mapped = signed <<% 1
+  mapped = signed << 1
   mapped ^= sign
-  quotient = mapped >>% k
+  quotient = mapped >> k
   if quotient < 12
     mask = 1
-    mask <<%= k
-    code = mask -% 1
-    code = (mapped & code) +% mask
-    n = quotient +% k +% 1
+    mask <<= k
+    code = mask - 1
+    code = (mapped & code) + mask
+    n = quotient + k + 1
     goto fits
-  code = mapped -% 11
-  n = bits +% 12
+  code = mapped - 11
+  n = bits + 12
   fits:
   guard n <= 31, n <= available
   updated = rice_update(state, v, drift, bias, count)?
   return code, n, updated
+
+arithmetic checked
 
 # Read the suffix in byte fragments. The caller has separately established
 # the exact bit limit even if the last byte also contains padding.

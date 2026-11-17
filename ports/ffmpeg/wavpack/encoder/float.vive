@@ -84,9 +84,11 @@ private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen mar
   encoded &= 0xffffffff
   invoke write_u32_order(plane, at, big, encoded) ?
 
+arithmetic wrapping
+
 fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum fields extra
   guard samples <= 0x1fffffff
-  size = samples <<% 2
+  size = samples << 2
   len = left.len
   guard size <= len
   mono = flags & 0x40000004
@@ -100,14 +102,14 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
     wv_float_peak(left, at, big, edit maximum, edit crc)?
     if mono == 0
       wv_float_peak(right, at, big, edit maximum, edit crc)?
-    at +%= 4
+    at += 4
   static for field in [at, marks, seen, mag, shift]
     field = 0
   while at < size
     wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
     if mono == 0
       wv_float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
-    at +%= 4
+    at += 4
   n = seen & 4
   if n != 0
     marks |= 4
@@ -122,18 +124,18 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   n = mag & 1
   guard n == 0 else header_bits
   ctz(shift, mag)
-  mag >>%= shift
+  mag >>= shift
   wv_shift_plane(edit left, size, shift, big)?
   guard mono == 0 else header_bits
   wv_shift_plane(edit right, size, shift, big)?
   header_bits:
   result = flags & 0xff83ffff
   clz(n, mag)
-  n = 64 -% n
-  n <<%= 18
+  n = 64 - n
+  n <<= 18
   result |= n
-  packed = shift <<% 8
-  packed = packed | (maximum <<% 16) | marks
+  packed = shift << 8
+  packed = packed | (maximum << 16) | marks
   header = result
   checksum = crc
   fields = packed
@@ -142,9 +144,11 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
 # Count the variable-length correction before writing when the packet cannot
 # hold the worst-case 33 bits per sample. A short packet keeps every byte.
 private fn wv_float_field(edit dst, edit writer, measure width value, edit total)
-  total +%= width
+  total += width
   if measure == 0
     bits_le_append(edit dst, edit writer, width, value)?
+
+arithmetic checked
 
 private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, measure, edit total)
   let bits value shift

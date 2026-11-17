@@ -16,16 +16,18 @@ private fn pred_write(plane, at unit val)
     return
   plane.u16le[at] = val
 
+arithmetic wrapping
+
 # Admit rows of width bytes without first forming (rows-1)*abs(stride).
 private fn pred_rows(plane:bytes, start stride rows width)
   n = plane.len
   guard n >= width
-  n -%= width
+  n -= width
   guard n >= start
-  last = rows -% 1
+  last = rows - 1
   guard last != 0 else done
-  room = n -% start
-  pitch = 0 -% stride
+  room = n - start
+  pitch = 0 - stride
   select.lt(room, stride, 0x8000000000000000, room, start)
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   divmod(limit, rem, room, last) ?
@@ -39,10 +41,10 @@ private fn pred_sum(plane:bytes, start step side unit) -> sum
   at = start
   repeat
     invoke pred_read(.., v) ?
-    total +%= v
+    total += v
     drop(v)
-    at +%= step
-    i +%= 1
+    at += step
+    i += 1
   until i >= side
   sum = total
 
@@ -69,7 +71,7 @@ private fn pred_row(plane, dest top width pattern copy)
     plane.u64le[pos] = v
     drop(v)
     static for field in [pos, src, off]
-      field +%= 8
+      field += 8
   until off >= width
 
 private fn pred_gradient(plane:bytes, center step unit radius) -> slope
@@ -77,22 +79,24 @@ private fn pred_gradient(plane:bytes, center step unit radius) -> slope
   total = 0
   k = 1
   repeat
-    delta = k *% step
-    above = center +% delta
-    below = center -% delta
+    delta = k * step
+    above = center + delta
+    below = center - delta
     invoke pred_read(plane, above, unit, hi) ?
     invoke pred_read(plane, below, unit, lo) ?
-    hi = (hi -% lo) *% k
-    total +%= hi
+    hi = (hi - lo) * k
+    total += hi
     drop hi, lo
-    k +%= 1
+    k += 1
   until k > radius
   if radius == 4
-    slope = total *% 17 +% 16
+    slope = total * 17 + 16
     sar(slope, slope, 5, 32)
     return
-  slope = total *% 5 +% 32
+  slope = total * 5 + 32
   sar(slope, slope, 6, 32)
+
+arithmetic checked
 
 private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
   let h v lo
@@ -143,17 +147,19 @@ private table pred_edges u8
   1 2 3 7 2 1 0   1 7 7 7 1 2
 end
 
+arithmetic wrapping
+
 private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) -> u t l
   guard 14 >= depth
-  bit = 1 <<% depth
+  bit = 1 << depth
   bit &= 0x5700
   guard bit != 0
   select.eq(unit, depth, 8, 1, 2)
-  width = cols *% unit
-  pitch = 0 -% stride
+  width = cols * unit
+  pitch = 0 - stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   guard pitch >= width
-  bit = unit -% 1 & pitch
+  bit = unit - 1 & pitch
   guard bit == 0
   pred_rows(plane, origin, stride, rows, width)?
   top = origin
@@ -162,12 +168,12 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   guard need != 0 else left_edge
   if stride < 0x8000000000000000
     guard origin >= pitch
-    top = origin -% pitch
+    top = origin - pitch
     goto corner
-  limit = plane.len -% width
-  limit -%= origin
+  limit = plane.len - width
+  limit -= origin
   guard limit >= pitch
-  top = origin +% pitch
+  top = origin + pitch
   corner:
   need = edges & 4
   guard need != 0 else left_edge
@@ -176,13 +182,15 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   need = edges & 2
   if need != 0
     guard origin >= unit
-    left = origin -% unit
+    left = origin - unit
     pred_rows(plane, left, stride, rows, unit)?
   return unit, top, left
 
 private fn pred_layout(plane:bytes, origin stride depth side edges) -> u t l
   rows = side
   u, t, l = pred_layout_grid(plane, origin, stride, depth, side, rows, edges)?
+
+arithmetic checked
 
 # Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
 # origin is the offset of the first destination sample in the admitted plane.
@@ -318,6 +326,8 @@ private fn directional_pixel(edit primary secondary extra corner, recipe, edit b
   a = a +% 2
   val = a >> 2
 
+arithmetic wrapping
+
 # FFmpeg may point right at the picture or at a four-sample fallback.
 # Its fixed native-endian representation is passed by value after copying.
 fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
@@ -326,14 +336,14 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   side = 4
   invoke pred_edges(mode, =>, edges) ?
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
-  bits = unit *% 8
+  bits = unit * 8
   select.eq(mask, unit, 1, 0xff, 0xffff)
   topbits = 0
   leftbits = 0
   corner = 0
   branch = edges & 4
   if branch != 0
-    pos = top -% unit
+    pos = top - unit
     drop(corner)
     invoke pred_read(plane, pos, unit, corner) ?
   branch = edges & 1
@@ -350,12 +360,12 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   step = 0
   repeat
     invoke pred_read(plane, pos, unit, v) ?
-    v <<%= step
-    leftbits +%= v
+    v <<= step
+    leftbits += v
     drop(v)
-    pos +%= stride
-    step +%= bits
-    i +%= 1
+    pos += stride
+    step += bits
+    i += 1
   until i >= side
   orient:
   primary = topbits
@@ -367,14 +377,14 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   primary = leftbits
   secondary = topbits
   guard mode == 12 else start
-  step = bits *% 3
-  v = leftbits >>% step
+  step = bits * 3
+  v = leftbits >> step
   v &= mask
   select.eq(step, unit, 1, 0x01010101, 0x0001000100010001)
-  extra = v *% step
+  extra = v * step
   drop(v)
   start:
-  index = (mode -% 7) *% 16
+  index = (mode - 7) * 16
   row = 0
   pos = origin
   repeat
@@ -385,12 +395,12 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
       invoke directional_pixel(.., v) ?
       invoke pred_write(.., v) ?
       drop(v)
-      at +%= unit
-      index +%= 1
-      col +%= 1
+      at += unit
+      index += 1
+      col += 1
     until col >= side
-    pos +%= stride
-    row +%= 1
+    pos += stride
+    row += 1
   until row >= side
   return 16
 
@@ -406,17 +416,19 @@ private table chroma_left_bands u8
 end
 
 private fn chroma_band_sum(plane:bytes, origin stride unit band flags) -> result
-  bit = 1 <<% band
+  bit = 1 << band
   bit &= flags
   if bit == 0
     return 0
-  pos = band *% 4 *% stride +% origin
+  pos = band * 4 * stride + origin
   if pos >= unit
-    pos -%= unit
+    pos -= unit
     rows = 4
     pred_rows(plane, pos, stride, rows, unit)?
     return pred_sum(plane, pos, stride, rows, unit)?
   fail
+
+arithmetic checked
 
 private fn chroma_dc_values(band mode midpoint left top0 top1) -> a b
   t0 = top0 +% 2 >> 2
@@ -447,6 +459,8 @@ private fn chroma_dc_values(band mode midpoint left top0 top1) -> a b
   a = l
   b = top1 +% left +% 4 >> 3
 
+arithmetic wrapping
+
 fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   let edges unit top left l0 l1 b count
   guard height != 8 else mode_check
@@ -456,7 +470,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   cols = 8
   invoke chroma_edge_flags(mode, =>, edges) ?
   unit, top, left = pred_layout_grid(plane, origin, stride, depth, cols, height, edges)?
-  width = cols *% unit
+  width = cols * unit
   select.eq(repeat, unit, 1, 0x0101010101010101, 0x0001000100010001)
   if mode == 3
     pred_plane(edit plane, origin, top, left, stride, unit, depth, cols, height)?
@@ -469,15 +483,15 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     each_row:
     if mode != 0
       invoke pred_read(plane, left, unit, a) ?
-      pattern = a *% repeat
+      pattern = a * repeat
       drop(a)
-      left +%= stride
+      left += stride
     pred_row(plane, dest, top, width, pattern, copy)?
-    dest +%= stride
-    row +%= 1
+    dest += stride
+    row += 1
     guard row < height -> each_row, done
   four = 4
-  half = four *% unit
+  half = four * unit
   invoke chroma_left_bands(mode, =>, flags) ?
   effective = mode
   tight = 0
@@ -512,10 +526,10 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     drop top0, top1
     next = unit
     top0 = pred_sum(plane, top, next, four, unit)?
-    offset = top +% half
+    offset = top + half
     top1 = pred_sum(plane, offset, next, four, unit)?
-  which = depth -% 1
-  mid = 1 <<% which
+  which = depth - 1
+  mid = 1 << which
   band = 0
   dest = origin
   copy = 0
@@ -524,19 +538,19 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   select.eq(sum, band, 2, l2, sum)
   select.eq(sum, band, 3, l3, sum)
   a, b = chroma_dc_values(band, effective, mid, sum, top0, top1)?
-  a *%= repeat
-  b *%= repeat
+  a *= repeat
+  b *= repeat
   stripe = 0
   repeat
     pred_row(plane, dest, top, half, a, copy)?
-    next = dest +% half
+    next = dest + half
     pred_row(plane, next, top, half, b, copy)?
-    dest +%= stride
-    stripe +%= 1
+    dest += stride
+    stripe += 1
   until stripe >= four
   drop a, b
-  band +%= 1
-  row = band *% four
+  band += 1
+  row = band * four
   if row < height
     guard tight == 1, band == 2 else stripe_start
     drop l2, l3
@@ -545,14 +559,14 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     l3 = chroma_band_sum(plane, origin, stride, unit, which, flags)?
     goto stripe_start
   if mode != effective
-    dest = stride *% four
-    dest = origin +% dest
-    a = mid *% repeat
+    dest = stride * four
+    dest = origin + dest
+    a = mid * repeat
     stripe = 0
     restore_row:
     pred_row(plane, dest, top, width, a, copy)?
-    dest +%= stride
-    stripe +%= 1
+    dest += stride
+    stripe += 1
     guard stripe < four -> restore_row, done
   # L0T fills from top first, then recomputes the top-left 4x4 using
   # both neighbors. This preserves FFmpeg's order for touching row edges.
@@ -560,7 +574,9 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   which = 2
   count = h264_pred_square(edit plane, origin, stride, depth, four, which)?
   done:
-  return cols *% height
+  return cols * height
+
+arithmetic checked
 
 # Filtered 8x8 luma uses 25 unsigned halfwords of scratch. Store the left edge
 # in reverse order, then the corner, then the top edge and its extension.
@@ -758,22 +774,24 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
   until y >= 8
   return 64
 
+arithmetic wrapping
+
 # Lossless vertical/horizontal residuals accumulate along a column/row. The
 # implicit conversion to FFmpeg's pixel type wraps at 8 or 16 storage bits.
 private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side mode filtered)
   let v
-  cb = unit *% 2
+  cb = unit * 2
   select.eq(mask, unit, 1, 255, 65535)
   select.eq(inner, mode, 0, stride, unit)
   select.eq(outer, mode, 0, unit, stride)
-  cstep = side *% cb
+  cstep = side * cb
   select.eq(cinc, mode, 0, cstep, cb)
   select.eq(cstep, mode, 0, cb, cstep)
   first = origin
   base = 0
   x = 0
   repeat
-    seed = first -% inner
+    seed = first - inner
     select.eq(seed, filtered, 0, seed, first)
     invoke pred_read(plane, seed, unit, v) ?
     cp = base
@@ -787,17 +805,17 @@ private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side m
       delta = block.u32le[cp]
       block.u32le[cp] = 0
       add_pixel:
-      v = v +% delta & mask
+      v = v + delta & mask
       invoke pred_write(plane, dest, unit, v) ?
       drop(delta)
-      dest +%= inner
-      cp +%= cinc
-      y +%= 1
+      dest += inner
+      cp += cinc
+      y += 1
     until y >= side
     drop(v)
-    first +%= outer
-    base +%= cstep
-    x +%= 1
+    first += outer
+    base += cstep
+    x += 1
   until x >= side
 
 # When the filter is enabled, h264_pred_luma8 snapshots all boundary samples.
@@ -811,8 +829,8 @@ fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mod
   geometry:
   select.eq(edges, mode, 0, 1, 2)
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
-  samples = side *% side
-  size = samples *% unit *% 2
+  samples = side * side
+  size = samples * unit * 2
   n = block.len
   guard n >= size else failed
   if filtered != 0
@@ -827,19 +845,19 @@ fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mod
 private fn pred_add_offset(offsets plane:bytes, origin index count) -> start
   i = index
   guard count == 8, i >= 4 else coordinate
-  i +%= 4
+  i += 4
   coordinate:
-  delta = offsets.u32le[i *% 4]
+  delta = offsets.u32le[i * 4]
   sext(delta, delta, 32)
   if delta >= 0x8000000000000000
-    n = 0 -% delta
+    n = 0 - delta
     guard origin >= n
-    return origin -% n
+    return origin - n
   n = plane.len
   guard n >= origin
-  n -%= origin
+  n -= origin
   guard n >= delta
-  return origin +% delta
+  return origin + delta
 
 # Validate the entire group before updating any tile. Groups of 4/8 chroma
 # or 16 luma coefficients are applied in the reference's dependency order.
@@ -853,7 +871,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
   begin:
   select.eq(edges, mode, 0, 1, 2)
   select.eq(span, depth, 8, 32, 64)
-  size = count *% span
+  size = count * span
   n = block.len
   guard n >= size
   side = 4
@@ -862,7 +880,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
     at = pred_add_offset(offsets, plane, origin, i, count)?
     unit, top, left = pred_layout(plane, at, stride, depth, side, edges)?
     drop at, unit, top, left
-    i +%= 1
+    i += 1
   until i >= count
   select.eq(unit, depth, 8, 1, 2)
   plain = 0
@@ -872,7 +890,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
     off = pred_add_offset(offsets, plane, origin, i, count)?
     invoke pred_add_pixels(plane, block[base,span], off, .., plain) ?
     drop(off)
-    base +%= span
-    i +%= 1
+    base += span
+    i += 1
   until i >= count
-  return count *% 16
+  return count * 16

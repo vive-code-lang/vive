@@ -79,31 +79,33 @@ fn mov_sample_size(src, index count fixed bits) -> value
   start = 12
   value = mov_size_field(src, start, index, bits)?
 
+arithmetic wrapping
+
 fn mov_stsc(src, index) -> first samples
-  at = index *% 12 +% 8
+  at = index * 12 + 8
   static for field in [a, n]
     field = src.u32be[at]
-    at +%= 4
+    at += 4
   desc = src.u32be[at]
   guard 0 < a, 0 < n, desc == 1
   return a, n
 
 fn mov_runs(src, index) -> count value
-  at = index *% 8 +% 8
+  at = index * 8 + 8
   n = src.u32be[at]
-  at +%= 4
+  at += 4
   v = src.u32be[at]
   guard 0 < n
   return n, v
 
 fn mov_offset(src, index wide) -> at
   if wide == 1
-    pos = index *% 8 +% 8
+    pos = index * 8 + 8
     value = src.u64be[pos]
     guard value <= 0x7fffffffffffffff
     goto done
   guard wide == 0
-  pos = index *% 4 +% 8
+  pos = index * 4 + 8
   value = src.u32be[pos]
   done:
   at = value
@@ -115,23 +117,23 @@ fn mov_edit(src, index) -> duration media_time
   n = src.u32be[4]
   guard index < n
   if version == 0
-    need = n *% 12 +% 8
+    need = n * 12 + 8
     guard size == need
-    at = index *% 12 +% 8
+    at = index * 12 + 8
     d = src.u32be[at]
-    at +%= 4
+    at += 4
     t = src.u32be[at]
-    t <<%= 32
+    t <<= 32
     sar(t, t, 32, 64)
-    at +%= 4
+    at += 4
     goto check
   guard version == 1
-  need = n *% 20 +% 8
+  need = n * 20 + 8
   guard size == need
-  at = index *% 20 +% 8
+  at = index * 20 + 8
   static for field in [d, t]
     field = src.u64be[at]
-    at +%= 8
+    at += 8
   check:
   rate = src.u32be[at]
   guard rate == 0x10000
@@ -150,33 +152,35 @@ fn mov_avcc(src) -> length_size
   mkv_avc_private(src, zero, n)?
   field = src[4]
   field &= 3
-  length_size = field +% 1
+  length_size = field + 1
 
 # ES descriptor lengths use 1–4 big-endian seven-bit groups.
 fn mov_descriptor(src, at limit) -> tag body end
   guard at < limit
   kind = src[at]
-  pos = at +% 1
+  pos = at + 1
   n = 0
   remaining = 4
   octet:
   guard pos < limit
   b = src[pos]
-  pos +%= 1
+  pos += 1
   digit = b & 127
-  n <<%= 7
-  n +%= digit
+  n <<= 7
+  n += digit
   if b >= 128
-    remaining -%= 1
+    remaining -= 1
     guard 0 < remaining
     goto octet
-  next = pos +% n
+  next = pos + n
   guard pos <= next, next <= limit
   return kind, pos, next
 
 table mov_aac_rate u32
   96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
 end
+
+arithmetic checked
 
 fn mov_aac_config(src) -> hz channels rate_index layout
   n = src.len

@@ -1,5 +1,7 @@
 places: word
 
+arithmetic wrapping
+
 # The outer RIFF size counts everything after its size field, including WAVE.
 # An all-ones word denotes a stream whose boundary is physical EOF.
 fn wav_stream_start(src:bytes) -> remaining
@@ -10,7 +12,7 @@ fn wav_stream_start(src:bytes) -> remaining
   guard tag == 0x45564157
   if size != 0xffffffff
     guard 12 <= size
-    return size -% 4
+    return size - 4
   return 0xffffffffffffffff
 
 # Action 0 drains an ancillary chunk, 1 reads fmt, 2 delivers data, 3 ends,
@@ -45,12 +47,12 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
     rest = 0
     goto publish
   padding = size & 1
-  span = size +% padding +% 8
+  span = size + padding + 8
   if left == 0xffffffffffffffff
     rest = left
     goto publish
   guard span <= left
-  rest = left -% span
+  rest = left - span
   guard rest != 0 else publish
   guard 8 <= rest
   publish:
@@ -71,7 +73,7 @@ fn wav_stream_extent(tag channels align length) -> frame
     invoke wav_eof_linear(tag) ?
     return align
   if tag == 17
-    unit = channels *% 4
+    unit = channels * 4
     goto check
   unit = align
   check:
@@ -89,15 +91,15 @@ fn wav_stream_frames(align left held count) -> ready carry next
     if left != 0
       guard left == 0xffffffffffffffff
     return 0, 0, 0
-  guard count <= (0xffffffffffffffff -% held)
+  guard count <= (0xffffffffffffffff - held)
   if left == 0xffffffffffffffff
     rest = left
     goto split
   guard count <= left
-  rest = left -% count
+  rest = left - count
   split:
-  total = held +% count
+  total = held + count
   divmod(frames, tail, total, align) ?
-  ready = total -% tail
+  ready = total - tail
   carry = tail
   next = rest

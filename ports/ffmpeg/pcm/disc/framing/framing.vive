@@ -89,9 +89,11 @@ fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bi
   done:
   return limit, bytes, br, b, s, f
 
+arithmetic wrapping
+
 fn dvd_send(samples spb block) -> blocks packet
   divmod(count, tail, samples, spb) ?
-  packet = count *% block +% 3
+  packet = count * block + 3
   blocks = count
 
 # Split this packet after its three-byte header into completion of the prior
@@ -99,20 +101,20 @@ fn dvd_send(samples spb block) -> blocks packet
 # FFmpeg's frame allocation fails before changing the private carry storage.
 fn dvd_receive(bytes carry block spb) -> samples prefix joined direct tail_at tail_size
   guard carry < block
-  total = bytes +% carry
+  total = bytes + carry
   divmod(count, rem, total, block) ?
-  want = block -% carry
+  want = block - carry
   head = min(bytes, want)
   select.eq(head, carry, 0, 0, head)
   assembled = head == want
-  whole = count -% assembled
-  at = whole *% block +% head
-  samples = count *% spb
+  whole = count - assembled
+  at = whole * block + head
+  samples = count * spb
   prefix = head
   joined = assembled
   direct = whole
   tail_at = at
-  tail_size = bytes -% at
+  tail_size = bytes - at
 
 # FFmpeg native channel masks in Blu-ray channel-assignment order. Zero codes
 # are reserved. The same table is used to encode the inverse mapping.
@@ -129,6 +131,8 @@ end
 private table bd_bits u8
   0 16 20 24
 end
+
+arithmetic checked
 
 # stage counts the public context updates reached by the decoder: depth, rate,
 # layout, then bitrate. A malformed header preserves earlier stages' mutations.

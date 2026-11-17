@@ -46,6 +46,8 @@ private fn ffv1_footer_words(index version ec) -> tag checksum
     return
   tag = 3
 
+arithmetic wrapping
+
 # End is the end of the still-unparsed prefix. The first slice must cover
 # the whole remaining prefix. No trailing status, CRC, or length is payload.
 fn ffv1_slice_tail(src, end index version ec) -> start total payload
@@ -53,17 +55,17 @@ fn ffv1_slice_tail(src, end index version ec) -> start total payload
   len = src.len
   guard end <= len
   tag, checksum = ffv1_footer_words(index, version, ec)?
-  footer = tag +% checksum
+  footer = tag + checksum
   guard footer <= end
-  at = end -% footer
+  at = end - footer
   if tag == 0
     n = at
     goto range
   n = src.u24be[at]
   range:
-  span = n +% footer
+  span = n + footer
   guard span <= end
-  first = end -% span
+  first = end - span
   if index == 0
     guard first == 0
   return first, span, n
@@ -73,20 +75,20 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
   size = dst.len
   guard payload <= size, ref <= 0xffffffff
   tag, checksum = ffv1_footer_words(index, version, ec)?
-  guard (tag +% checksum) <= (size -% payload)
+  guard (tag + checksum) <= (size - payload)
   at = payload
   if tag != 0
     guard payload <= 0xffffff
     dst.u24be[at] = payload
-    at +%= 3
+    at += 3
   if checksum != 0
     dst[at] = 0
-    at +%= 1
+    at += 1
     crc = ffv1_slice_crc(dst, at, ref)?
     select.eq(mask, ref, 0, 0, 0x8cd88196)
     crc ^= mask
     dst.u32le[at] = crc
-    at +%= 4
+    at += 4
   used = at
 
 # Versions 3 and 4 locate every slice backwards, including slice zero.
@@ -102,6 +104,6 @@ fn ffv1_slice_count(src, version ec limit) -> out
     guard 0 < payload
     end = start
     drop start, size, payload
-    i +%= 1
+    i += 1
   guard 0 < i
   out = i

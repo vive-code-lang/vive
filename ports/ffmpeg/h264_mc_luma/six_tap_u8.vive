@@ -64,20 +64,22 @@ private fn read_u8x4(src, at) -> out
   v = src.u32le[at]
   invoke widen_u8(..) ?
 
+arithmetic wrapping
+
 private fn vertical_u8(src, at stride) -> raw a b
   let outer inner far near ca cb
-  i = at -% stride -% stride
+  i = at - stride - stride
   outer = read_u8x4(src, i)?
-  i +%= stride
+  i += stride
   inner = read_u8x4(src, i)?
   ca = read_u8x4(src, at)?
-  i = at +% stride
+  i = at + stride
   static for field in [cb, near]
     field = read_u8x4(src, i)?
-    i +%= stride
+    i += stride
   far = read_u8x4(src, i)?
-  outer +%= far
-  inner +%= near
+  outer += far
+  inner += near
   invoke biased_u8_six(.., ca, cb, raw) ?
   a = ca
   b = cb
@@ -106,10 +108,10 @@ fn qpel_u8_axis(src, dst, val at, stride side phase step)
       dst.u32le[di] = value
       drop raw, a, b, half, mixed, value
       static for field in [di, pos, x]
-        field +%= 4
+        field += 4
     until x >= side
-    at +%= stride
-    y +%= 1
+    at += stride
+    y += 1
   until y >= side
 
 
@@ -117,9 +119,9 @@ fn qpel_u8_axis(src, dst, val at, stride side phase step)
 # right, and the horizontal filter one row down, before their rounded mean.
 fn qpel_u8_corners(src, dst, at stride side x y)
   let a b t u hp vp value
-  hy = at +% stride
+  hy = at + stride
   select.eq(hy, y, 3, hy, at)
-  vx = at +% 1
+  vx = at + 1
   select.eq(vx, x, 3, vx, at)
   i = 0
   di = 0
@@ -139,12 +141,14 @@ fn qpel_u8_corners(src, dst, at stride side x y)
       dst.u32le[di] = value
       drop a, b, t, u, hp, vp, value
       static for field in [di, h, v, j]
-        field +%= 4
+        field += 4
     until j >= side
-    hy +%= stride
-    vx +%= stride
-    i +%= 1
+    hy += stride
+    vx += stride
+    i += 1
   until i >= side
+
+arithmetic checked
 
 # Recreate the caller's original signed 32-bit intermediate workspace. Bias
 # each of two separate lanes into unsigned order before restoring its sign.
@@ -221,18 +225,20 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
   a = lo
   b = hi
 
+arithmetic wrapping
+
 fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
   let da db ha hb joined raw half value
-  tmp = shift -% 1
-  rounding = 1 <<% tmp
-  rounding *%= 0x0000000100000001
-  tmp = 393216 >>% shift
-  limit = (0x80000000 -% tmp) *% 0x0000000100000001
+  tmp = shift - 1
+  rounding = 1 << tmp
+  rounding *= 0x0000000100000001
+  tmp = 393216 >> shift
+  limit = (0x80000000 - tmp) * 0x0000000100000001
   tmp &= 255
-  wrap = (256 -% tmp) *% 0x0000000100000001
-  row = side *% 4
-  mid = row *% 2
-  tmp = at +% 1
+  wrap = (256 - tmp) * 0x0000000100000001
+  row = side * 4
+  mid = row * 2
+  tmp = at + 1
   select.eq(first, x, 3, tmp, at)
   i = 0
   di = 0
@@ -241,7 +247,7 @@ fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
     pos = first
     repeat
       da, la, ha = diagonal_pair(sums, mid, row, shift, rounding, limit, wrap)?
-      second = mid +% 8
+      second = mid + 8
       db, lb, hb = diagonal_pair(sums, second, row, shift, rounding, limit, wrap)?
       invoke join_pairs(da, db, joined) ?
       if x == 2
@@ -265,11 +271,11 @@ fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
       invoke pack_u8(corner, value) ?
       dst.u32le[di] = value
       drop value, corner, joined, da, db, la, lb, ha, hb
-      di +%= 4
-      mid +%= 16
-      pos +%= 4
-      j +%= 4
+      di += 4
+      mid += 16
+      pos += 4
+      j += 4
     until j >= side
-    first +%= stride
-    i +%= 1
+    first += stride
+    i += 1
   until i >= side

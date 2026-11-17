@@ -5,22 +5,24 @@ import ../../avutil/time/time.vive
 
 places: word
 
+arithmetic wrapping
+
 fn pcm_packet_size(align bits rate channels declared) -> size
   guard 0 < align, align <= 0x7fffffff
   divmod(max_samples, rem, 0x7fffffff, align) ?
   bitrate = declared
-  positive = bits -% 1
+  positive = bits - 1
   guard positive < 0x7fffffff else estimate
-  positive = rate -% 1
+  positive = rate - 1
   guard positive < 0x7fffffff else estimate
-  positive = channels -% 1
+  positive = channels - 1
   guard positive < 0x7fffffff else estimate
-  product = rate *% channels
+  product = rate * channels
   divmod(ceiling, rem, 0x7fffffffffffffff, bits) ?
   guard product < ceiling else estimate
-  bitrate = bits *% product
+  bitrate = bits * product
   estimate:
-  positive = bitrate -% 1
+  positive = bitrate - 1
   if positive < 0x7fffffffffffffff
     divmod(count, rem, bitrate, 80) ?
     divmod(count, rem, count, align) ?
@@ -28,14 +30,16 @@ fn pcm_packet_size(align bits rate channels declared) -> size
     if max_samples < count
       count = max_samples
     clz(zeros, count)
-    count = 1 <<% (63 -% zeros)
+    count = 1 << (63 - zeros)
     goto done
   divmod(count, rem, 4096, align) ?
   guard count == 0 else done
   one:
   count = 1
   done:
-  size = count *% align
+  size = count * align
+
+arithmetic checked
 
 fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward offset) -> position current
   let count

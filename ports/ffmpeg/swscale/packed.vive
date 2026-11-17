@@ -79,27 +79,29 @@ private fn sws_to_gray16(edit v)
   sws_gray16(edit y, round)?
   v = y
 
+arithmetic wrapping
+
 private fn sws_alpha16(edit v)
   v &= 255
   low = v & 252
-  v <<%= 8
-  v +%= low
+  v <<= 8
+  v += low
 
 private fn sws_to_ya(edit v)
   invoke sws_luma14(v, y) ?
   sws_gray8(edit y)?
   sws_alpha16(edit v)?
   sws_down16(edit v)?
-  y <<%= 8
-  v = y +% v
+  y <<= 8
+  v = y + v
 
 private fn sws_to_ya16(edit v)
   invoke sws_luma14(v, y) ?
   round = 0
   sws_gray16(edit y, round)?
   sws_alpha16(edit v)?
-  y <<%= 16
-  v = y +% v
+  y <<= 16
+  v = y + v
 
 map sws_gray_rgba u8 u32be sws_opaque_gray
 map sws_gray16_rgba u16be u32be sws_gray16_pixel

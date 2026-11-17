@@ -3,6 +3,8 @@ places: word
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # QuickTime sends an RGB555 word most-significant byte first. FFmpeg exposes
 # that word in native order. ARGB is four bytes in wire order on both hosts.
 # Indexed modes expand high-bit-first into one palette index per visible pixel.
@@ -19,22 +21,22 @@ private fn qtrle_group(src, dst, source at visible bits big)
     dst.u32be[at] = value
     return
   mask = 1
-  mask <<%= bits
-  mask -%= 1
+  mask <<= bits
+  mask -= 1
   left = visible
   pos = source
   out = at
   packed_byte:
   byte = src[pos]
-  pos +%= 1
+  pos += 1
   shift = 8
   pixel:
-  shift -%= bits
-  index = byte >>% shift
+  shift -= bits
+  index = byte >> shift
   index &= mask
   dst[out] = index
-  out +%= 1
-  left -%= 1
+  out += 1
+  left -= 1
   if left != 0
     guard shift == 0 -> packed_byte, pixel
 
@@ -47,7 +49,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   guard paint <= 1, big <= 1
   bits = depth
   if 32 < bits
-    bits -%= 32
+    bits -= 32
     guard bits <= 8
   stride = 1
   coded = 4
@@ -72,7 +74,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   guard bits == 32
   stride = 4
   header:
-  groups = width +% group -% 1
+  groups = width + group - 1
   divmod(groups, spare, groups, group) ?
   n = src.len
   flags = src.u32be[0]
@@ -89,7 +91,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   guard 14 <= stop
   row = src.u16be[6]
   lines = src.u16be[10]
-  end = row +% lines
+  end = row + lines
   guard end <= height
   pos = 14
   range:
@@ -99,9 +101,9 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   col = 0
   if paint != 0
     guard flipped <= 1
-    bytes = width *% stride
+    bytes = width * stride
     guard bytes <= pitch, pitch <= 0x80000000
-    at = (height -% 1) *% pitch +% bytes
+    at = (height - 1) * pitch + bytes
     n = dst.len
     guard at <= n
   guard bits != 1 else mono_pair
@@ -109,26 +111,26 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   guard row != end else finish
   guard pos < stop
   skip = src[pos]
-  pos +%= 1
+  pos += 1
   if skip == 0
     guard pos == stop
     goto finish
-  col = skip -% 1
+  col = skip - 1
   guard col <= groups
   command:
   guard pos < stop
   op = src[pos]
-  pos +%= 1
+  pos += 1
   if op == 255
-    row +%= 1
+    row += 1
     goto line
   guard op == 0 else length
   guard pos < stop
   skip = src[pos]
-  pos +%= 1
+  pos += 1
   guard 0 < skip
-  skip -%= 1
-  col +%= skip
+  skip -= 1
+  col += skip
   guard col <= groups
   goto command
 
@@ -136,15 +138,15 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   # carries a skip: bit 7 starts a new row, and the remaining bits skip groups
   # of 16 pixels. Opcode -1 moves only, and zero terminates the picture.
   mono_pair:
-  remain = stop -% pos
+  remain = stop - pos
   guard 2 <= remain
   static for field in [skip, op]
     field = src[pos]
-    pos +%= 1
+    pos += 1
   guard op != 0 else finish
   if skip >= 128
     guard seen != 0 else mono_first
-    row +%= 1
+    row += 1
     guard row == end else mono_first
     guard op == 255, skip == 128
     goto finish
@@ -153,7 +155,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
     col = skip & 0x7f
     goto mono_skip
   guard seen == 1
-  col +%= skip
+  col += skip
   mono_skip:
   guard col <= groups
   guard op != 255 else mono_pair
@@ -164,44 +166,44 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
     copies = run
     step = coded
     goto bounds
-  run = 256 -% op
+  run = 256 - op
   copies = 1
   step = 0
   bounds:
-  remain = groups -% col
+  remain = groups - col
   guard run <= remain
-  bytes = copies *% coded
-  remain = stop -% pos
+  bytes = copies * coded
+  remain = stop - pos
   guard bytes <= remain
   source = pos
-  pos +%= bytes
-  x = col *% group
-  remain = width -% x
-  span = run *% group
+  pos += bytes
+  x = col * group
+  remain = width - x
+  span = run * group
   select.le(span, span, remain, span, remain)
-  changed +%= span
+  changed += span
   guard paint != 0 else advance
   row_at = row
   if flipped != 0
-    row_at = height -% row -% 1
-  row_at *%= pitch
-  at = x *% stride +% row_at
+    row_at = height - row - 1
+  row_at *= pitch
+  at = x * stride + row_at
   left = span
   emit:
   select.le(visible, left, group, left, group)
   qtrle_group(src, dst, source, at, visible, bits, big)?
-  left -%= visible
+  left -= visible
   guard left != 0 else advance
-  source +%= step
-  bytes = visible *% stride
-  at +%= bytes
+  source += step
+  bytes = visible * stride
+  at += bytes
   goto emit
   advance:
-  col +%= run
+  col += run
   guard bits == 1 -> mono_pair, command
   finish:
   guard changed != 0 else unchanged
-  area = width *% height
+  area = width * height
   select.eq(out, changed, area, 2, 1)
   return
   unchanged:

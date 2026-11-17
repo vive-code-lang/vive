@@ -2,22 +2,24 @@ import ebml.vive
 
 places: word
 
+arithmetic wrapping
+
 # The timestamp in a Block is a signed 16-bit difference from the unsigned
 # Cluster Timestamp. Word inputs carry signed PTS in two's complement.
 fn mkv_relative(pts base) -> out
   guard base <= 0x7fffffffffffffff
   if pts > 0x7fffffffffffffff
-    magnitude = 0 -% pts
-    guard magnitude <= 32768, base <= (32768 -% magnitude)
+    magnitude = 0 - pts
+    guard magnitude <= 32768, base <= (32768 - magnitude)
     goto encode
   if pts < base
-    magnitude = base -% pts
+    magnitude = base - pts
     guard magnitude <= 32768
     goto encode
-  magnitude = pts -% base
+  magnitude = pts - base
   guard magnitude <= 32767
   encode:
-  out = (pts -% base) & 65535
+  out = (pts - base) & 65535
 
 # The same size bits as a size VINT, but the all-ones payload is usable.
 private fn mkv_number_width(value, edit width)
@@ -26,8 +28,8 @@ private fn mkv_number_width(value, edit width)
   while value > cap
     if n == 8
       fail
-    cap = cap *% 128 +% 127
-    n +%= 1
+    cap = cap * 128 + 127
+    n += 1
   width = n
   return
 
@@ -38,22 +40,22 @@ private fn mkv_lace_delta(prev current, edit width encoded)
   bias = 63
   loop:
   if current < prev
-    mag = prev -% current
+    mag = prev - current
     guard mag <= bias -> neg_done, wider
-  mag = current -% prev
-  guard mag > (bias +% 1) else pos_done
+  mag = current - prev
+  guard mag > (bias + 1) else pos_done
   wider:
   guard n < 8
-  n +%= 1
-  bias <<%= 7
+  n += 1
+  bias <<= 7
   bias ^= 127
   goto loop
   neg_done:
-  encoded = bias -% mag
+  encoded = bias - mag
   width = n
   return
   pos_done:
-  encoded = bias +% mag
+  encoded = bias + mag
   width = n
 
 places dst:mutbytes
@@ -69,38 +71,38 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
     guard count == 1
     goto loop
   guard 1 < count
-  last = count -% 1
+  last = count - 1
   if emit != 0
     dst[cursor] = last
-  cursor +%= 1
+  cursor += 1
   loop:
   if i < count
     size = sizes[i]
-    room = 0xfffffffffffffe -% total
+    room = 0xfffffffffffffe - total
     guard size <= room
-    total +%= size
+    total += size
     if mode == 2
       guard i != 0 else next
       guard size == prev
       goto next
-    last = i +% 1
+    last = i + 1
     guard last != count else next
     if mode == 1
       divmod(chunks, remainder, size, 255) ?
       if emit == 0
-        cursor = cursor +% chunks +% 1
+        cursor = cursor + chunks + 1
         goto next
       cap = dst.len
       guard cursor <= cap
-      room = cap -% cursor
+      room = cap - cursor
       guard chunks < room
       octet = 255
       while chunks != 0
         dst[cursor] = octet
-        cursor +%= 1
-        chunks -%= 1
+        cursor += 1
+        chunks -= 1
       dst[cursor] = remainder
-      cursor +%= 1
+      cursor += 1
       goto next
     if i == 0
       value = size
@@ -109,12 +111,12 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
     mkv_lace_delta(prev, size, edit width, edit value)?
     encoded:
     if emit == 0
-      cursor +%= width
+      cursor += width
       goto next
     ebml_put_vint(edit dst, edit cursor, width, value)?
     next:
     prev = size
-    i +%= 1
+    i += 1
     goto loop
 
 # Produce the prefix; packet payloads follow verbatim without being copied
@@ -129,20 +131,20 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
   emit = 0
   total = 0
   mkv_lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
-  body = width +% 3 +% table
-  guard body <= (0xfffffffffffffe -% total)
-  body +%= total
+  body = width + 3 + table
+  guard body <= (0xfffffffffffffe - total)
+  body += total
   cursor = 0
   id = 0xa3
   ebml_put_header(edit dst, edit cursor, id, body)?
   ebml_put_vint(edit dst, edit cursor, width, track)?
   octets = 2
   ebml_put_be(dst, edit cursor, octets, relative)?
-  flags = key <<% 7
-  octets = mode <<% 1
+  flags = key << 7
+  octets = mode << 1
   flags ^= octets
   dst[cursor] = flags
-  cursor +%= 1
+  cursor += 1
   emit = 1
   mkv_lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?
   written = cursor

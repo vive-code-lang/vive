@@ -5,17 +5,19 @@ places: word
 places src:bytes
 places coeff state:owner
 
+arithmetic wrapping
+
 # Progressive coefficients remain quantized in scan (zigzag) order until EOI.
 # Padded interleaved data units and noninterleaved scans share these block slots.
 fn jpeg_block_address(edit state, index bx by, edit start)
   let stride base
-  at = index +% 348
+  at = index + 348
   stride = state[at]?
-  at = index +% 344
+  at = index + 344
   base = state[at]?
-  start = by *% stride +% bx
-  start <<%= 6
-  start +%= base
+  start = by * stride + bx
+  start <<= 6
+  start += base
 
 private fn jpeg_eob(src, shift, edit pos byte left extra)
   bits = 0
@@ -23,45 +25,47 @@ private fn jpeg_eob(src, shift, edit pos byte left extra)
   bit = 0
   while n != shift
     jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
-    bits <<%= 1
-    bits +%= bit
-    n +%= 1
-  extra = 1 <<% shift
-  extra +%= bits
-  extra -%= 1 # current block belongs to the run
+    bits <<= 1
+    bits += bit
+    n += 1
+  extra = 1 << shift
+  extra += bits
+  extra -= 1 # current block belongs to the run
 
 private fn jpeg_progress_dc(src, edit state coeff, base start, edit pos byte left)
   let ah al table pred precision
   precision = state[11]?
-  precision +%= 3
+  precision += 3
   ah = state[79]?
   al = state[80]?
   sample = 0
   if ah == 0
-    at = base +% 4
+    at = base + 4
     table = state[at]?
     size = 0
     jpeg_huff(src, table, edit pos, edit byte, edit left, edit size)?
     guard size <= precision
     jpeg_extend(src, size, edit pos, edit byte, edit left, edit sample)?
-    at = base +% 6
+    at = base + 6
     pred = state[at]?
-    pred +%= sample
+    pred += sample
     state[at] = pred
-    sample = pred <<% al
+    sample = pred << al
     goto store
   jpeg_bit(src, edit pos, edit byte, edit left, edit sample)?
-  sample <<%= al
+  sample <<= al
   pred = coeff[start]?
-  sample +%= pred
+  sample += pred
   store:
-  limit = 1 <<% precision
-  bound = sample +% limit
-  limit <<%= 1
+  limit = 1 << precision
+  bound = sample + limit
+  limit <<= 1
   guard bound < limit
   coeff[start] = sample
 
 signature jpeg_signature(src, edit state coeff, start table, edit pos byte left)
+arithmetic checked
+
 private fn jpeg_progress_ac: jpeg_signature
   let k se al eob precision
   precision = state[11]?

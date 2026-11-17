@@ -82,12 +82,14 @@ private fn webp_prediction(mode left top corner right) -> pred
   webp_average(edit a, b)?
   pred = a
 
+arithmetic wrapping
+
 fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
   let pred
-  stride = w <<% 2
-  across = 1 <<% tile
-  across = across +% w -% 1
-  across >>%= tile
+  stride = w << 2
+  across = 1 << tile
+  across = across + w - 1
+  across >>= tile
   x = 0
   y = 0
   at = 0
@@ -98,26 +100,26 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
         if y == 0
           active = 0xff000000
           goto add_residual
-        prior = at -% stride
+        prior = at - stride
         active = img.u32be[prior]
         goto add_residual
-      offset = at -% 4
+      offset = at - 4
       left = img.u32be[offset]
       if y == 0
         active = left
         goto add_residual
-      index = y >>% tile
-      index *%= across
-      offset = x >>% tile
-      index +%= offset
-      index <<%= 2
-      index +%= 2
+      index = y >> tile
+      index *= across
+      offset = x >> tile
+      index += offset
+      index <<= 2
+      index += 2
       mode = map[index]
-      prior = at -% stride
+      prior = at - stride
       top = img.u32be[prior]
-      offset = prior -% 4
+      offset = prior - 4
       corner = img.u32be[offset]
-      offset = prior +% 4
+      offset = prior + 4
       # At the right edge this is the first reconstructed pixel of the current row.
       right = img.u32be[offset]
       pred = webp_prediction(mode, left, top, corner, right)?
@@ -127,15 +129,15 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
       residual = img.u32be[at]
       low = residual & 0x00ff00ff
       high = active & 0x00ff00ff
-      low = low +% high & 0x00ff00ff
+      low = low + high & 0x00ff00ff
       high = residual & 0xff00ff00
       active &= 0xff00ff00
-      high = high +% active & 0xff00ff00
-      high = low +% high
+      high = high + active & 0xff00ff00
+      high = low + high
       img.u32be[at] = high
-      at +%= 4
-      x +%= 1
+      at += 4
+      x += 1
       goto column
-    y +%= 1
+    y += 1
     x = 0
   written = at

@@ -130,6 +130,8 @@ fn wav_format(src:bytes, base size) -> tag channels rate align
   let mask
   tag, channels, rate, align, mask = wav_format_layout(src, base, size)?
 
+arithmetic wrapping
+
 # Publish six little-endian uint32s: format tag, channels, rate, block size,
 # data offset and data length. With 28 bytes, also publish the speaker mask
 # (zero when unspecified). No output is
@@ -148,7 +150,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   at = 4
   invoke read_le32(src, at, riff_size) ?
   guard 4 <= riff_size
-  end_pos = riff_size +% 8
+  end_pos = riff_size + 8
   guard end_pos <= available
   at = 8
   invoke read_le32(src, at, wave) ?
@@ -157,12 +159,12 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
     field = 0
   pos = 12
   while pos != end_pos
-    payload = pos +% 8
+    payload = pos + 8
     guard payload <= end_pos
     invoke read_le32(src, pos, kind) ?
-    at = pos +% 4
+    at = pos + 4
     invoke read_le32(src, at, size) ?
-    next = payload +% size +% (size & 1)
+    next = payload + size + (size & 1)
     guard next <= end_pos
     if kind == 0x20746d66
       guard fmt_pos == 0
@@ -187,7 +189,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   if tag == 17
     # Full blocks are group-aligned. A shorter final block must still contain
     # its predictors and whole groups; a single predictor group is valid.
-    unit = channels *% 4
+    unit = channels * 4
     goto data_alignment
   unit = align
   data_alignment:

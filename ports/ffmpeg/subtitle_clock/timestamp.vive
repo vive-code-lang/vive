@@ -7,10 +7,12 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # scanf stores %u through a native unsigned long into a 32-bit int here.
 private fn clock_field(src, edit pos, max continues, edit state value)
   subtitle_scan_decimal(src, edit pos, 0, max, continues, edit state, edit value)?
-  value = (value & 0xffffffff ^ 0x80000000) -% 0x80000000
+  value = (value & 0xffffffff ^ 0x80000000) - 0x80000000
 
 private fn realtext_fields(src, max fields fraction, edit state stamp)
   remaining = fields
@@ -19,16 +21,16 @@ private fn realtext_fields(src, max fields fraction, edit state stamp)
   field:
   select.eq(following, remaining, 1, fraction, 1)
   clock_field(src, edit pos, max, following, edit state, edit value)?
-  total = total *% 60 +% value
-  remaining -%= 1
+  total = total * 60 + value
+  remaining -= 1
   if remaining != 0
     subtitle_scan_literal(src, edit pos, 58)?
     goto field
   if fraction != 0
     subtitle_scan_literal(src, edit pos, 46)?
     invoke clock_field(.., 0, state, cs) ?
-  total *%= 100
-  stamp = total +% cs
+  total *= 100
+  stamp = total + cs
 
 # Try the same formats in the same order as the original. Conversions in a
 # failed longer format can change errno before a shorter timestamp matches.
@@ -47,7 +49,7 @@ fn realtext_clock(src, max) -> stamp effect
   invoke realtext_fields(.., 1, 1, state, value) -> done, fallback
   fallback:
   invoke ascii_signed(src, 0, 10, next, signed, large) ?
-  value = signed *% 100
+  value = signed * 100
   guard large != 0 else done
   state = 2
   done:
@@ -65,12 +67,12 @@ private fn subviewer_clock_part(src, edit pos, max follows, edit state millis wi
   subtitle_scan_literal(src, edit pos, 46)?
   at = pos
   clock_field(src, edit pos, max, follows, edit state, edit ms)?
-  width = pos -% at
+  width = pos - at
   select.eq(factor, width, 1, 100, 1)
   select.eq(factor, width, 2, 10, factor)
-  millis = ((h *% 60 +% m) *% 60 +% s) *% 1000
-  ms *%= factor
-  millis +%= ms
+  millis = ((h * 60 + m) * 60 + s) * 1000
+  ms *= factor
+  millis += ms
 
 private fn subviewer_pair(src, edit pos, max follows, edit state begin end a b)
   invoke subviewer_clock_part(.., 1, state, begin, a) ?
@@ -86,7 +88,7 @@ fn subviewer_event_clock(src, max) -> pts duration matched effect
   state = 0
   invoke subviewer_pair(src, pos, max, 0, ..) else miss
   guard a <= 3, b <= 3 else miss
-  duration = (end -% begin & 0xffffffff ^ 0x80000000) -% 0x80000000
+  duration = (end - begin & 0xffffffff ^ 0x80000000) - 0x80000000
   pts = begin
   matched = 1
   goto done

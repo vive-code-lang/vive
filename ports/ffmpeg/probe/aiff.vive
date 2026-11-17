@@ -7,24 +7,26 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # A declared chunk may extend to physical EOF. Return its logical size for
 # SSND offset interpretation and a separately bounded span for every read.
 private fn probe_aiff_chunk(src, pos) -> action body size available next
   let rest
   total = src.len
   guard pos <= total
-  room = total -% pos
+  room = total - pos
   guard 8 <= room
   header = 8
   limit = 0x100000010
   invoke aiff_chunk(src[pos,header], limit, .., rest) ?
-  body = pos +% 8
-  room = total -% body
+  body = pos + 8
+  room = total - body
   available = min(room, size)
-  next = body +% available
-  room = total -% next
+  next = body + available
+  room = total - next
   pad = min(room, pad)
-  next +%= pad
+  next += pad
 
 # Publish the real codec, declared duration, visible text boundary and bounded
 # physical sound span. A zero codec means SSND preceded COMM on a pipe.
@@ -32,7 +34,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   let kind frameBytes action at logical count after skip n version
   total = src.len
   kind, formEnd = aiff_form(src)?
-  formEnd +%= 12
+  formEnd += 12
   formEnd = min(total, formEnd)
   static for field in [fmt, ch, hz, declared, fourcc, depth, stride, chan, sound, length]
     field = 0
@@ -40,7 +42,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   scan:
   pos = cursor
   guard formEnd > pos else done
-  room = total -% pos
+  room = total - pos
   guard room >= 8 else done
   action, at, logical, count, after = probe_aiff_chunk(src, pos)?
   cursor = after
@@ -54,10 +56,10 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
     guard sound == 0 -> advance, close
   if action == 2
     invoke aiff_sound(src[at,count], logical, skip, n) ?
-    room = count -% 8
+    room = count - 8
     guard skip <= room
-    sound = at +% 8 +% skip
-    room = total -% sound
+    sound = at + 8 + skip
+    room = total - sound
     length = min(room, n)
     drop n, skip
     guard pipe != 0 else advance
@@ -93,7 +95,7 @@ fn probe_aiff_text(src, edit cursor, limit) -> next key at length
   total = src.len
   scan:
   guard limit > cursor else done
-  room = total -% cursor
+  room = total - cursor
   guard room >= 8 else done
   action, body, logical, count, after = probe_aiff_chunk(src, cursor)?
   cursor = after
@@ -101,10 +103,10 @@ fn probe_aiff_text(src, edit cursor, limit) -> next key at length
     offset = 0
     find_nul:
     guard offset != count else found
-    room = body +% offset
+    room = body + offset
     byte = src[room]
     guard byte != 0 else found
-    offset +%= 1
+    offset += 1
     goto find_nul
     found:
     return cursor, action, body, offset
@@ -118,13 +120,13 @@ fn probe_aiff_text(src, edit cursor, limit) -> next key at length
 fn probe_aiff_packet(extent used align) -> length pts duration
   guard used < extent
   divmod(frames, tail, extent, align) ?
-  bounded = extent -% tail
+  bounded = extent - tail
   if used < bounded
     divmod(max, rem, 4096, align) ?
-    max *%= align
+    max *= align
     length, pts, duration = aiff_packet(bounded, used, align)?
-    guard (used +% length) == bounded, length < max else done
-    length +%= tail
+    guard (used + length) == bounded, length < max else done
+    length += tail
     return
   guard used == bounded
   pts = 0x8000000000000000

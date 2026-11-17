@@ -5,6 +5,8 @@ places: word
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # Copy exactly one opaque pixel or packed group. Reading and writing with the
 # same layout preserves every bit on either host byte order, including NaNs.
 private fn pixel(src, dst, from to unit)
@@ -25,16 +27,16 @@ private fn pixel(src, dst, from to unit)
     dst.u32le[to] = value
     return
   if unit == 6
-    s = from +% 4
-    d = to +% 4
+    s = from + 4
+    d = to + 4
     value = src.u32le[from]
     tail = src.u16le[s]
     dst.u32le[to] = value
     dst.u16le[d] = tail
     return
   if unit != 8
-    s = from +% 8
-    d = to +% 8
+    s = from + 8
+    d = to + 8
     value = src.u64le[from]
     if unit == 12
       tail = src.u32le[s]
@@ -58,23 +60,23 @@ private fn pack_row(src, edit dst, initialSrc initialDst n step unit)
       while count != 0
         v = src.layout[at]
         dst.layout[to] = v
-        count -%= 1
-        at +%= step
-        to +%= width
+        count -= 1
+        at += step
+        to += width
       return
   while count != 0
     pixel(src, dst, at, to, unit)?
-    count -%= 1
-    at +%= step
-    to +%= unit
+    count -= 1
+    at += step
+    to += unit
 
 # Swap groups of lanes across two machine words in the transpose network.
 private fn transpose_pair(edit lo hi, shift mask)
-  t = lo >>% shift
+  t = lo >> shift
   t ^= hi
   t &= mask
   hi ^= t
-  t <<%= shift
+  t <<= shift
   lo ^= t
 
 signature square8_1_signature(src, dst, s0 d0 srcStep colStep dstStep)
@@ -85,13 +87,13 @@ private fn square8_1: square8_1_signature
     d = d0
     step = dstStep
     goto unpack
-  s = s0 -% 7
-  d = d0 +% dstStep *% 7
-  step = 0 -% dstStep
+  s = s0 - 7
+  d = d0 + dstStep * 7
+  step = 0 - dstStep
   unpack:
   static for field in [g0_0, g1_0, g2_0, g3_0, g4_0, g5_0, g6_0]
     field = src.u64le[s]
-    s +%= srcStep
+    s += srcStep
   g7_0 = src.u64le[s]
   transShift = 8
   transMask = 0xff00ff00ff00ff
@@ -107,7 +109,7 @@ private fn square8_1: square8_1_signature
     transpose_pair(edit source, edit target, transShift, transMask)?
   static for field in [g0_0, g1_0, g2_0, g3_0, g4_0, g5_0, g6_0]
     dst.u64le[d] = field
-    d +%= step
+    d += step
   dst.u64le[d] = g7_0
 
 private fn square4_2: square8_1_signature
@@ -117,13 +119,13 @@ private fn square4_2: square8_1_signature
     d = d0
     step = dstStep
     goto unpack
-  s = s0 -% 6
-  d = d0 +% dstStep *% 3
-  step = 0 -% dstStep
+  s = s0 - 6
+  d = d0 + dstStep * 3
+  step = 0 - dstStep
   unpack:
   static for field in [g0_0, g1_0, g2_0]
     field = src.u64le[s]
-    s +%= srcStep
+    s += srcStep
   g3_0 = src.u64le[s]
   static for (offset, width, source, target) in [(16, 0xffff0000ffff, g1_0, g2_0), (32, 0xffffffff, g2_0, g1_0)]
     transShift = offset
@@ -132,8 +134,10 @@ private fn square4_2: square8_1_signature
     transpose_pair(edit target, edit g3_0, transShift, transMask)?
   static for field in [g0_0, g1_0, g2_0]
     dst.u64le[d] = field
-    d +%= step
+    d += step
   dst.u64le[d] = g3_0
+
+arithmetic checked
 
 private fn square4_3: square8_1_signature
   let u v transShift transMask
@@ -213,6 +217,8 @@ private fn square4_3: square8_1_signature
   t = d +% 8
   dst.u32le[t] = b
 
+arithmetic wrapping
+
 private fn square4_4: square8_1_signature
   let u v a b
   if colStep == 4
@@ -220,25 +226,25 @@ private fn square4_4: square8_1_signature
     d = d0
     step = dstStep
     goto unpack
-  s = s0 -% 12
-  t = dstStep *% 3
-  d = d0 +% t
-  step = 0 -% dstStep
+  s = s0 - 12
+  t = dstStep * 3
+  d = d0 + t
+  step = 0 - dstStep
   unpack:
   g0_0 = src.u64le[s]
-  t = s +% 8
+  t = s + 8
   g0_1 = src.u64le[t]
-  s +%= srcStep
+  s += srcStep
   g1_0 = src.u64le[s]
-  t = s +% 8
+  t = s + 8
   g1_1 = src.u64le[t]
-  s +%= srcStep
+  s += srcStep
   g2_0 = src.u64le[s]
-  t = s +% 8
+  t = s + 8
   g2_1 = src.u64le[t]
-  s +%= srcStep
+  s += srcStep
   g3_0 = src.u64le[s]
-  t = s +% 8
+  t = s + 8
   g3_1 = src.u64le[t]
   static for (source, target) in [(g0_0, g1_0), (g0_1, g1_1), (g2_0, g3_0), (g2_1, g3_1)]
     transShift = 32
@@ -246,11 +252,11 @@ private fn square4_4: square8_1_signature
     transpose_pair(edit source, edit target, transShift, transMask)?
   static for (source, target) in [(g0_0, g2_0), (g1_0, g3_0), (g0_1, g2_1)]
     dst.u64le[d] = source
-    t = d +% 8
+    t = d + 8
     dst.u64le[t] = target
-    d +%= step
+    d += step
   dst.u64le[d] = g1_1
-  t = d +% 8
+  t = d + 8
   dst.u64le[t] = g3_1
 
 # The caller passes the input plane and only this job's output rows, each
@@ -266,18 +272,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   guard unit != 6, unit != 8, unit != 12, unit != 16 else shape
   guard 0 < unit, unit <= 4
   shape:
-  row = width *% unit
+  row = width * unit
   guard row <= srcPitch
-  k = height -% 1
-  span = k *% srcPitch +% row
+  k = height - 1
+  span = k * srcPitch + row
   sourceLen = src.len
   guard span <= sourceLen
-  row = height *% unit
+  row = height * unit
   guard row <= dstPitch
-  count = end -% first
+  count = end - first
   guard count != 0 else finish
-  k = count -% 1
-  span = k *% dstPitch +% row
+  k = count - 1
+  span = k * dstPitch + row
   targetLen = dst.len
   guard span <= targetLen
   flip = dir & 1 ^ srcNeg
@@ -285,26 +291,26 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
     srcBase = 0
     srcStep = srcPitch
     goto columns
-  k = height -% 1
-  srcBase = k *% srcPitch
-  srcStep = 0 -% srcPitch
+  k = height - 1
+  srcBase = k * srcPitch
+  srcStep = 0 - srcPitch
   columns:
   flip = dir & 2
   if flip == 0
-    colBase = first *% unit
+    colBase = first * unit
     colStep = unit
     goto output
-  k = width -% 1 -% first
-  colBase = k *% unit
-  colStep = 0 -% unit
+  k = width - 1 - first
+  colBase = k * unit
+  colStep = 0 - unit
   output:
   if dstNeg == 0
     dstBase = 0
     dstStep = dstPitch
     goto begin
-  k = count -% 1
-  dstBase = k *% dstPitch
-  dstStep = 0 -% dstPitch
+  k = count - 1
+  dstBase = k * dstPitch
+  dstStep = 0 - dstPitch
   begin:
   guard unit != 2, unit != 3, unit != 4 else small_tile
   tile = 8
@@ -314,18 +320,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   begin_tiles:
   yt = first
   while yt < end
-    ye = yt +% tile
+    ye = yt + tile
     ye = min(end, ye)
     xt = 0
     while xt < height
-      xe = xt +% tile
+      xe = xt + tile
       xe = min(height, xe)
-      k = xt *% srcStep
-      sourceRow = srcBase +% k +% colBase
-      k = xt *% unit
-      targetRow = dstBase +% k
-      y = ye -% yt
-      x = xe -% xt
+      k = xt * srcStep
+      sourceRow = srcBase + k + colBase
+      k = xt * unit
+      targetRow = dstBase + k
+      y = ye - yt
+      x = xe - xt
       guard x == tile, y == tile else rows_start
       if unit == 1
         square8_1(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
@@ -342,18 +348,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
       rows_start:
       y = yt
       while y < ye
-        x = xe -% xt
+        x = xe - xt
         pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-        sourceRow +%= colStep
-        targetRow +%= dstStep
-        y +%= 1
+        sourceRow += colStep
+        targetRow += dstStep
+        y += 1
       next_cols:
       xt = xe
-    advance = ye -% yt
-    k = advance *% colStep
-    colBase +%= k
-    k = advance *% dstStep
-    dstBase +%= k
+    advance = ye - yt
+    k = advance * colStep
+    colBase += k
+    k = advance * dstStep
+    dstBase += k
     yt = ye
   finish:
-  written = count *% row
+  written = count * row

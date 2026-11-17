@@ -3,10 +3,12 @@ import ../../../core/std/bit_reader.vive
 
 places: word
 
+arithmetic wrapping
+
 # FFmpeg's sequence reader advances at most eight bits past the logical end.
 # A containing packet may already hold another OBU after this one.
 private fn av1_advance(edit pos, cap width)
-  next = pos +% width
+  next = pos + width
   if next < cap
     pos = next
     return
@@ -31,9 +33,9 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   guard profile == 2, high != 0 else depth_value
   invoke av1_field(.., 1, twelve) ?
   depth_value:
-  parsed_depth = high +% twelve
-  parsed_depth <<%= 1
-  parsed_depth +%= 8
+  parsed_depth = high + twelve
+  parsed_depth <<= 1
+  parsed_depth += 8
   if profile != 1
     invoke av1_field(.., 1, parsed_mono) ?
   invoke av1_field(.., 1, parsed_description) ?
@@ -81,7 +83,7 @@ private fn av1_uvlc(src, edit pos, limit cap)
     before = pos
     invoke av1_field(.., 1, bit) ?
     guard bit != 1 else suffix
-    zeros +%= 1
+    zeros += 1
   until before >= pos
   suffix:
   if zeros < 32
@@ -99,7 +101,7 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   invoke av1_field(.., 1, model) ?
   guard model != 0 else display
   invoke av1_field(.., 5, delay_width) ?
-  delay_width +%= 1
+  delay_width += 1
   invoke av1_advance(.., 42) ?
   display:
   invoke av1_field(.., 1, initial_display) ?
@@ -114,8 +116,8 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   guard model != 0 else display_flag
   invoke av1_field(.., 1, flag) ?
   guard flag != 0 else display_flag
-  n = delay_width <<% 1
-  n +%= 1
+  n = delay_width << 1
+  n += 1
   invoke av1_advance(.., n) ?
   display_flag:
   guard initial_display != 0 else keep
@@ -127,7 +129,7 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
     parsed_level = op_level
     parsed_tier = op_tier
   if i != last
-    i +%= 1
+    i += 1
     goto point
   level = parsed_level
   tier = parsed_tier
@@ -137,7 +139,7 @@ private fn av1_sequence_tools(src, edit pos, cap reduced)
     field = 0
   static for field in [width, height]
     invoke av1_field(.., 4, field) ?
-  n = width +% height +% 2
+  n = width + height + 2
   invoke av1_advance(.., n) ?
   guard reduced != 1 else intra
   invoke av1_field(.., 1, flag) ?
@@ -170,7 +172,7 @@ fn av1_sequence_payload(src, limit) -> profile level tier depth mono chroma_x ch
   let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range
   static for field in [parsed_level, parsed_profile, parsed_tier, reduced, pos]
     field = 0
-  cap = limit +% 8
+  cap = limit + 8
   invoke av1_field(.., 3, parsed_profile) ?
   invoke av1_advance(.., 1) ?
   invoke av1_field(.., 1, reduced) ?
