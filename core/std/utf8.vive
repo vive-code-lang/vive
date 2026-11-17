@@ -27,15 +27,12 @@ private fn utf8_complete_window(val window)
   need |= x
   guard need == (high ^ lead)
   x = lead & 0x80
-  y = wide & 0x8080
-  x |= y
-  y = longest & 0x808080
-  x |= y
+  x |= wide & 0x8080
+  x |= longest & 0x808080
   guard x == 0
   # Leads C0, C1 and F5..FF cannot encode a Unicode scalar.
   word_byte_at_least_lanes(window, 0xc2c2c2c2c2c2c2c2, allowed)?
-  x = allowed & lead
-  guard x == lead
+  guard allowed & lead == lead
   guard wide != 0 else accept
   word_byte_at_least_lanes(window, 0xf5f5f5f5f5f5f5f5, exceptional)?
   guard exceptional == 0
@@ -43,15 +40,11 @@ private fn utf8_complete_window(val window)
     invoke word_byte_equal_lanes(window, offset, source) ?
   static for field in [at_e0, at_ed, at_f0, at_f4]
     field >>= 8
-  x = at_e0 & five
-  bad = x ^ at_e0
-  y = at_ed & five
-  bad |= y
+  bad = at_e0 & five ^ at_e0
+  bad |= at_ed & five
   four |= five
-  x = at_f0 & four ^ at_f0
-  bad |= x
-  y = at_f4 & four
-  bad |= y
+  bad |= at_f0 & four ^ at_f0
+  bad |= at_f4 & four
   guard bad == 0
   accept:
 
@@ -87,8 +80,7 @@ private fn utf8_window(val window room) -> used ! used, error:word
     width = 2
     # Eight bytes can contain four complete two-byte scalars.
     guard left == 8 else continuation
-    mask = window & 0xe0c0e0c0e0c0e0c0
-    guard mask == 0xc080c080c080c080 else continuation
+    guard window & 0xe0c0e0c0e0c0e0c0 == 0xc080c080c080c080 else continuation
     mask = window & 0x1e001e001e001e00
     mask -%= 0x0100010001000100
     mask &= 0x8000800080008000

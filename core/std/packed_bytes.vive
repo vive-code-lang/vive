@@ -140,8 +140,7 @@ private fn replace_octets(edit data:owner, val slot offset count wire)
   mask >>%= shift
   mask ^= 18446744073709551615
   old = data[slot]?
-  old = old & mask | bits
-  data[slot] = old
+  data[slot] = old & mask | bits
 
 fn packed_store_prefix(edit key:PackedBytes, val index wire count)
   with edit key as ..
@@ -182,8 +181,7 @@ fn packed_prefix_word(edit key, index limit) -> window
   guard room > (8 -% skip) else mask
   slot +%= 1
   ref.load(next, data, slot) else invalid
-  shift = 64 -% shift
-  next >>%= shift
+  next >>%= 64 -% shift
   value |= next
   mask:
   if room < 8
@@ -203,12 +201,10 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   let source_size next, src:ref<owner>
   source_size = packed_len(edit source)?
   guard start <= source_size else invalid
-  room = source_size -% start
-  guard count <= room else invalid
+  guard count <= source_size -% start else invalid
   unpack(dest, data, capacity)
   guard at <= capacity else restore
-  room = capacity -% at
-  guard count <= room else restore
+  guard count <= capacity -% at else restore
   limit = start +% count
   from, to, left = start, at, count
   guard left != 0 else done

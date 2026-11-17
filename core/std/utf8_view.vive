@@ -90,8 +90,7 @@ fn utf8_str_step_boundary(edit text, edit view, val index reverse) -> next
     if !reverse
       guard pos < stop
       utf8_string_byte(text, pos, byte)?
-      tag = byte & 192
-      guard tag != 128 else scan_right
+      guard byte & 192 != 128 else scan_right
       utf8_lead(..) ?
       pos = pos + 1 + tails
       goto found
@@ -107,8 +106,7 @@ fn utf8_str_step_boundary(edit text, edit view, val index reverse) -> next
     pos -= 1
     guard pos != first else found
     utf8_string_byte(text, pos, byte)?
-    tag = byte & 192
-    guard tag == 128 else found
+    guard byte & 192 == 128 else found
     drop(byte)
     goto left
     found:
@@ -519,8 +517,7 @@ private fn ascii_cached_edge(edit text, val lo hi reverse spaces, edit cache:Asc
     if !reverse
       available = 8 -% lane
       available = min(room, available)
-      shift = lane <<% 3
-      bits <<%= shift
+      bits <<%= lane <<% 3
       clz(run, bits)
       run >>= 3
       shift = min(run, available)
@@ -785,14 +782,12 @@ arithmetic checked
 private fn unicode_trim_edge: trim_edge_signature
   let vertical
   first, stop = lo, hi
-  room = stop -% first
-  guard room >= 8 else scalar
+  guard stop -% first >= 8 else scalar
   pos = stop -% 1
   select.eq(pos, reverse, 0, first, pos)
   byte = utf8_string_byte(edit text, pos)?
   guard byte < 128 else scalar
-  distance = byte -% 9
-  if distance >= 5
+  if byte -% 9 >= 5
     guard byte == 32 else unchanged
   first +%= 1
   stop -%= 1
@@ -809,8 +804,7 @@ private fn unicode_trim_edge: trim_edge_signature
   select.eq(edge, reverse, 0, first, stop)
   return
   scan:
-  room = stop -% first
-  guard room >= 8 else scalar
+  guard stop -% first >= 8 else scalar
   block:
   pos = stop -% 8
   select.eq(pos, reverse, 0, first, pos)

@@ -181,8 +181,7 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
   on fail goto broken_item
   if free != 0
     i = free - 1
-    dirs = mask + 1
-    at = dirs + i
+    at = mask + 1 + i
     owner.load(free, meta, at) ?
     goto put
   cap = cells.capacity
@@ -195,8 +194,7 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
     owner.load(follow, meta, pred) ?
   i = top
   top += 1
-  dirs = mask + 1
-  at = dirs + i
+  at = mask + 1 + i
   put:
   owner.store(meta, at, follow) ?
   link = i + 1

@@ -10,8 +10,7 @@ fn bits_peek_u8(src, pos width) -> value ! value
   offset = pos & 7
   if width == 1
     bytes.load(window, src, at) else missing
-    shift = 7 -% offset
-    value = window >>% shift & 1
+    value = window >>% 7 -% offset & 1
     return
   need = offset +% width
   complete = 1
@@ -22,10 +21,8 @@ fn bits_peek_u8(src, pos width) -> value ! value
   window <<%= 8
   complete = need <= 8
   extract:
-  shift = 16 -% need
-  value = window >>% shift
-  mask = (1 <<% width) -% 1
-  value &= mask
+  value = window >>% 16 -% need
+  value &= (1 <<% width) -% 1
   if complete == 1
     return
     missing:
@@ -128,14 +125,12 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
   if stop > n
     stop = n
   bytes.load(octet, src, at) ?
-  used = pos & 7
-  octet &= 255 >>% used
+  octet &= 255 >>% (pos & 7)
   guard octet == 0 else in_octet
   next_byte:
   at +%= 1
   scan:
-  delta = stop -% at
-  if 8 <= delta
+  if 8 <= stop -% at
     bytes.read(word, src, at, u64be) ?
     guard word == 0 else in_word
     at +%= 8
@@ -152,8 +147,7 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
     found:
     bit = (at <<% 3) +% leading
     guard bit <= last
-    delta = bit -% pos
-    zeros +%= delta
+    zeros +%= bit -% pos
     pos = bit +% 1
     return 1
   guard n <= 0x1fffffffffffffff

@@ -306,10 +306,8 @@ private fn reserve_bytes(edit vec, val additional exact)
   let rounded
   with edit vec as data cap
     size = data.len
-    room = cap - size
-    if additional > room
-      room = 9223372036854775807 - size
-      guard additional <= room
+    if additional > cap - size
+      guard additional <= 9223372036854775807 - size
       needed = size + additional
       if exact == 1
         next = needed

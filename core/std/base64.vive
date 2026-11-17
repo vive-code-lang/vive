@@ -47,8 +47,7 @@ fn base64_encode(src, edit dst, alphabet) -> used
   guard groups <= fit
   pos, out = 0, 0
   bulk:
-  left = n -% pos
-  guard left >= 12 else quantum
+  guard n -% pos >= 12 else quantum
   invoke base64_encode_four(src[pos,12], dst[out,16], alphabet[0,64]) ?
   pos +%= 12
   out +%= 16
@@ -78,11 +77,9 @@ fn base64_encode(src, edit dst, alphabet) -> used
   base64_write_quad(edit dst, out, alphabet, value)?
   out +%= 4
   guard left != 3 else done
-  next = out -% 1
-  dst[next] = 61
+  dst[out -% 1] = 61
   guard left != 2 else done
-  next = out -% 2
-  dst[next] = 61
+  dst[out -% 2] = 61
   done:
   used = out
 
@@ -150,10 +147,8 @@ fn base64_full_from_bytes(src table) -> value
   d = table[i]
   guard (a | b | c | d) < 64
   value = a <<% 18
-  i = b <<% 12
-  value |= i
-  i = c <<% 6
-  value = value | i | d
+  value |= b <<% 12
+  value = value | c <<% 6 | d
 
 # Four complete quanta pack into one eight-byte and one four-byte write.
 fn base64_decode_four(src, dst, table)
@@ -161,13 +156,11 @@ fn base64_decode_four(src, dst, table)
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
     base64_full_from_bytes(src[offset,4], table, source)?
   word = a <<% 40
-  bits = b <<% 16
-  word |= bits
+  word |= b <<% 16
   bits = c >> 8
   word |= bits
   dst.u64be[0] = word
-  word = (c <<% 24 | d) & 4294967295
-  dst.u32be[8] = word
+  dst.u32be[8] = (c <<% 24 | d) & 4294967295
 
 # Decode the longest prefix of valid symbols, writing only bytes that fit.
 # Consumed counts input symbols and written counts actual destination bytes.

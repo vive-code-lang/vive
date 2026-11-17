@@ -36,15 +36,13 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   tail:
   if index != n
     value = src[index]
-    merged = value >>% shift | carry
-    dst[at] = merged
+    dst[at] = value >>% shift | carry
     carry = value <<% inverse & 255
     index +%= 1
     at +%= 1
     goto tail
   value = dst[at]
-  value = value & mask | carry
-  dst[at] = value
+  dst[at] = value & mask | carry
   done:
   n <<%= 3
   pos +%= n

@@ -315,8 +315,7 @@ private fn tree_merge(edit nodes, parent pos left right, edit free_node)
   let count value:word
   a = parent + 1 + pos
   value = nodes[a]?
-  b = left + 5
-  nodes[b] = value
+  nodes[left + 5] = value
   a = right + 1
   b = left + 6
   length = 4
@@ -372,8 +371,7 @@ private fn tree_lend_right: lend_signature
   let n key child0:word
   at = parent + 1 + pos
   key = nodes[at]?
-  b = child + 5
-  nodes[b] = key
+  nodes[child + 5] = key
   b = sibling + 1
   key = nodes[b]?
   nodes[at] = key
@@ -384,8 +382,7 @@ private fn tree_lend_right: lend_signature
   b = sibling + 10
   child0 = nodes[b]?
   if child0 != 0
-    a = child + 15
-    nodes[a] = child0
+    nodes[child + 15] = child0
     a = b + 1
     invoke word_copy_within(nodes, a, b, n) ?
   nodes[sibling] = length
@@ -472,8 +469,7 @@ private fn tree_delete<K,V>(edit nodes, edit entries, edit needle, root, edit fr
   direction = 0
   invoke tree_extreme(nodes, right, direction, free_node, replacement) ?
   replace:
-  at = node + 1 + pos
-  nodes[at] = replacement
+  nodes[node + 1 + pos] = replacement
   return
   merge:
   tree_merge(nodes, node, ..) ?
@@ -1658,15 +1654,13 @@ private fn tree_repack(edit nodes links, edit head, count, edit root top)
   visit:
   if unit == 1
     nodes[node] = n
-    at = node + 10
-    nodes[at] = 0
+    nodes[node + 10] = 0
     i = n
     leaf_next:
     guard i != 0 else resume
     handle = head - 1
     head = links[handle]?
-    at = node + i
-    nodes[at] = handle
+    nodes[node + i] = handle
     i -= 1
     goto leaf_next
   total = n + 1
@@ -1684,8 +1678,7 @@ private fn tree_repack(edit nodes links, edit head, count, edit root top)
   child_next:
   child = top
   top += 20
-  at = node + 10 + i
-  nodes[at] = child
+  nodes[node + 10 + i] = child
   plus = i < extra
   nodes[child] = (base + plus)
   at = child + 1

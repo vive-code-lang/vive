@@ -206,8 +206,7 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
     i += 1
     goto right
   drop a, b
-  step = i - cut + 1
-  pos += step
+  pos += i - cut + 1
   memory = 0
   goto candidate
   check_left:
@@ -241,8 +240,7 @@ fn utf8_str_short_edge(edit text, edit view, val width key reverse) -> index
   start = size - count
   select.eq(start, reverse, 0, 0, start)
   sample = utf8_str_read_short_word(edit text, edit view, start, count)?
-  shift = extra << 3
-  left = sample >> shift
+  left = sample >> (extra << 3)
   shift = 8 - width
   shift <<= 3
   right = sample & (0xffffffffffffffff >> shift)

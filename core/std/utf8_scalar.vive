@@ -57,8 +57,7 @@ fn utf8_scalar_is_whitespace(edit scalar) -> yes
   on fail goto space
   if code < 128
     guard code != 32
-    distance = code -% 9
-    return distance < 5
+    return code -% 9 < 5
   if code < 0x2000
     guard !(code in [0x85, 0xa0])
     return code == 0x1680

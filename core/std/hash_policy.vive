@@ -154,8 +154,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   on fail goto broken
   if free != 0
     i = free -% 1
-    dirs = mask +% 1
-    at = dirs +% i
+    at = mask +% 1 +% i
     owner.load(free, meta, at) ?
     goto put
   cap = cells.capacity
@@ -165,8 +164,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
     policy_rehash(.., cap) else refused
   i = top
   top = top +% 1
-  dirs = mask +% 1
-  at = dirs +% i
+  at = mask +% 1 +% i
   put:
   pred = hash & mask
   owner.load(follow, meta, pred) ?

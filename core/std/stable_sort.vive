@@ -123,8 +123,7 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
     move(q, p)
     move(tmp, q)
     # This pass is final when two runs of this width cover the array.
-    room = n - width
-    if room > width
+    if n - width > width
       width += width
       goto pass
     drop(q)

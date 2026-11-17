@@ -55,8 +55,7 @@ fn word_byte_window_prefix(edit words, edit view, val index width) -> value
   if width > (8 -% skip)
     slot +%= 1
     next = window_word(edit words, slot)?
-    shift = 64 -% shift
-    first_word |= next >>% shift
+    first_word |= next >>% 64 -% shift
   pad = 8 -% width
   pad <<%= 3
   value = first_word >>% pad
