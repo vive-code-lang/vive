@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC picture setup, presentation, film grain and hash verification.
+places: word
+arithmetic wrapping
+
+extern c store_tid0 job = ff_vive_vpic_tid0
+extern c unit_kind job index -> kind = ff_vive_vpic_unit_kind
+extern c decode_prefix job index -> status = ff_vive_vpic_prefix
+extern c new_reference job -> status = ff_vive_vpic_new_ref
+extern c frame_side_data job -> status = ff_vive_vpic_side_data
+extern c grain_presence job -> h274 aom export hardware = ff_vive_vpic_grain_presence
+extern c flag_grain job needs = ff_vive_vpic_flag_grain
+extern c h274_supported job -> yes = ff_vive_vpic_h274_supported
+extern c grain_available job -> yes = ff_vive_vpic_grain_available
+extern c warn_grain job = ff_vive_vpic_warn
+extern c grain_dimensions job = ff_vive_vpic_grain_geometry
+extern c grain_storage job -> status = ff_vive_vpic_grain_storage
+extern c grain_properties job -> status = ff_vive_vpic_grain_props
+extern c bump job = ff_vive_vpic_bump
+extern c clear_output job = ff_vive_vpic_clear_output
+extern c output_picture job -> status = ff_vive_vpic_output
+extern c reference_list job -> status = ff_vive_vpic_rpl
+extern c init_thread job -> status = ff_vive_vpic_thread
+extern c ref_present job -> present = ff_vive_vpic_has_ref
+extern c unref_picture job = ff_vive_vpic_unref
+extern c clear_reference job = ff_vive_vpic_clear_ref
+extern c select_grain job -> kind = ff_vive_vpic_select_grain
+extern c draw_h274 job -> status = ff_vive_vpic_draw_h274
+extern c draw_aom job -> status = ff_vive_vpic_draw_aom
+extern c bad_grain job = ff_vive_vpic_bad_grain
+extern c digest_init job -> status = ff_vive_vpic_digest_init
+extern c verify_picture job -> status = ff_vive_vpic_verify
+extern c log_digest job status = ff_vive_vpic_log_digest
+
+private fn prefix_metadata job count prefix
+  i = 0
+  while i < count
+    kind = unit_kind(job, i)?
+    if kind == prefix
+      error = decode_prefix(job, i)?
+      if error >= 0x8000000000000000
+        return
+    i += 1
+
+private fn prepare_grain job -> status
+  h274, aom, exporting, hardware = grain_presence(job)?
+  active = if (h274 | aom) != 0 && (exporting | hardware) == 0 then 1 else 0
+  flag_grain job active ?
+  if active == 0
+    return 0
+  usable = 1
+  if h274 != 0
+    usable = h274_supported(job)?
+  if usable != 0
+    usable = grain_available(job)?
+  if usable == 0
+    warn_grain job ?
+    flag_grain job 0 ?
+    return 0
+  grain_dimensions job ?
+  error = grain_storage(job)?
+  if error >= 0x8000000000000000
+    return error
+  return grain_properties(job)?
+
+private fn start_picture job idr -> status
+  error = new_reference(job)?
+  if error >= 0x8000000000000000
+    return error
+  error = frame_side_data(job)?
+  if error >= 0x8000000000000000
+    return error
+  error = prepare_grain(job)?
+  if error >= 0x8000000000000000
+    return error
+  if idr == 0
+    bump job ?
+  clear_output job ?
+  error = output_picture(job)?
+  if error >= 0x8000000000000000
+    return error
+  error = reference_list(job)?
+  if error >= 0x8000000000000000
+    return error
+  return init_thread(job)?
+
+fn vvc_begin_picture job temporal nonref leading idr units prefix -> status
+  if (temporal | nonref | leading) == 0
+    store_tid0 job ?
+  prefix_metadata job units prefix ?
+  error = start_picture(job, idr)?
+  if error >= 0x8000000000000000
+    have = ref_present(job)?
+    if have != 0
+      unref_picture job ?
+    clear_reference job ?
+    return error
+  return 0
+
+fn vvc_finish_picture job grain hardware check digest explode bug -> status
+  if grain != 0
+    kind = select_grain(job)?
+    drawn = 0
+    if kind == 2
+      drawn = draw_h274(job)?
+    else if kind == 1
+      drawn = draw_aom(job)?
+    else if kind == 0
+      bad_grain job ?
+      return bug
+    if drawn >= 0x8000000000000000
+      return drawn
+  if hardware == 0 && check != 0 && digest != 0
+    error = digest_init(job)?
+    if error >= 0x8000000000000000
+      return error
+    error = verify_picture(job)?
+    log_digest job error ?
+    if error >= 0x8000000000000000 && explode != 0
+      return error
+  return 0

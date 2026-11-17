@@ -13,6 +13,9 @@ bool vive_mp3_float_window(const uint8_t *, size_t, const uint8_t *, size_t,
 bool vive_mp3_requant_float(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
                             const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
                             uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
+bool vive_mp3_requant_host(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                            const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+                            uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 
 static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *exponents, int pairs)
 {
@@ -26,18 +29,14 @@ static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *
                                pairs, HAVE_BIGENDIAN, &written))
         return written == 576 ? 0 : AVERROR_EXTERNAL;
 
-    /* The padded reader has already advanced. Keep FFmpeg's native arithmetic
-     * for a caller whose active FP environment the checked converter cannot use. */
-    for (int i = 0; i < 576; i++) {
-        int sample = (int16_t)AV_RL16(quant + 2 * i);
-        if (i < pairs * 2)
-            vive_mp3_pair_value(g->sb_hybrid + i, sample, exponents[i & ~1]);
-        else if (sample)
-            vive_mp3_small(g->sb_hybrid + i, exp_table_float + exponents[i], sample < 0);
-        else
-            g->sb_hybrid[i] = 0;
-    }
-    return 0;
+    if (!vive_mp3_requant_host(quant, 576 * 2, (const uint8_t *)exponents, 576 * 2,
+                               (const uint8_t *)expval_table_float, sizeof(expval_table_float),
+                               (const uint8_t *)ff_table_4_3_exp, sizeof(ff_table_4_3_exp),
+                               (const uint8_t *)ff_table_4_3_value, sizeof(ff_table_4_3_value),
+                               scratch, sizeof(scratch), (uint8_t *)g->sb_hybrid, sizeof(g->sb_hybrid),
+                               pairs, HAVE_BIGENDIAN, &written))
+        return AVERROR_INVALIDDATA;
+    return written == 576 ? 0 : AVERROR_EXTERNAL;
 }
 
 static int vive_mp3_float_aa(GranuleDef *g)

@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg CAF cookie and info readers, Copyright (c) 2007 Justin Ruggles and 2009 Peter Ross.
+import io.vive
+places: word
+arithmetic wrapping
+
+extern c cm_stream job -> codec channels rate padding extra = ff_vive_cafm_stream
+extern c cm_ids -> aac alac flac opus = ff_vive_cafm_ids
+extern c cm_esds job = ff_vive_cafm_esds
+extern c cm_preamble job -> status signature = ff_vive_cafm_preamble
+extern c cm_alloc job size -> status = ff_vive_cafm_alloc
+extern c cm_release job = ff_vive_cafm_release
+extern c cm_read_extra job offset size -> count = ff_vive_cafm_read_extra
+extern c cm_extra job size -> status = ff_vive_cafm_extra
+extern c cm_word job -> count value = ff_vive_cafm_word
+extern c cm_alac job = ff_vive_cafm_alac
+extern c cm_opus job channels rate padding = ff_vive_cafm_opus
+extern c cm_string job value -> present = ff_vive_cafm_string
+extern c cm_store job = ff_vive_cafm_store
+
+namespace caf_metadata
+
+fn alac_prefix dst:mutbytes prefix:bytes
+  write dst[0] u32be(36) u32be(0x616c6163) u32be(0)
+  for i in 0..12
+    dst[12 + i] = prefix[i]
+
+fn opus_extra dst:mutbytes channels rate padding
+  write dst[0] u64be(0x4f70757348656164) u8(1, channels) u16le(padding) u32le(rate) u16le(0) u8(0)
+
+private fn alac job size invalid -> outcome
+  if size < 24
+    cd_log(job, 1, 0, 0)?
+    cd_skip(job, size)?
+    return invalid
+  result, signature = cm_preamble(job)?
+  if result >> 63
+    cd_log(job, 2, 0, 0)?
+    return result
+  status = cm_alloc(job, 36)?
+  if status >> 63 return status
+  if signature == 0x66726d61616c6163
+    if size < 48
+      cd_log(job, 1, 0, 0)?
+      cm_release(job)?
+      return invalid
+    count = cm_read_extra(job, 0, 36)?
+    if count != 36
+      cd_log(job, 3, 0, 0)?
+      cm_release(job)?
+      return invalid
+    cd_skip(job, size - 48)?
+  else
+    cm_alac(job)?
+    count = cm_read_extra(job, 24, 12)?
+    if count != 12
+      cd_log(job, 4, 0, 0)?
+      cm_release(job)?
+      return invalid
+    cd_skip(job, size - 24)?
+  return 0
+
+private fn short_word job reason invalid -> outcome value
+  n, wire = cm_word(job)?
+  if n != 4
+    cd_log(job, reason, 0, 0)?
+    error = cd_error(job)?
+    if error >> 63 return error, 0
+    return invalid, 0
+  return 0, wire
+
+private fn flac job size invalid -> outcome
+  if size < 50
+    cd_log(job, 5, 0, 0)?
+    return invalid
+  version = cd_uint(job, 1)?
+  if version != 0
+    cd_log(job, 6, 0, 0)?
+    return invalid
+  flags = cd_uint(job, 3)?
+  status, signature = short_word(job, 7, invalid)?
+  if status != 0 return status
+  if signature != 0x64664c61
+    cd_log(job, 5, 0, 0)?
+    return invalid
+  version = cd_uint(job, 1)?
+  if version != 0
+    cd_log(job, 8, 0, 0)?
+    return invalid
+  flags = cd_uint(job, 3)?
+  status, block = short_word(job, 9, invalid)?
+  if status != 0 return status
+  if (block & 0x7fffffff) != 34
+    cd_log(job, 10, 0, 0)?
+    return invalid
+  status = cm_extra(job, 34)?
+  if status >> 63 return status
+  if !(block >> 31)
+    cd_log(job, 11, 0, 0)?
+  return 0
+
+fn read_cookie job size invalid unsupported padding_size -> outcome
+  if size > 0x7fffffff - padding_size return 0 - 1
+  codec, channels, rate, padding, present = cm_stream(job)?
+  aac_id, alac_id, flac_id, opus_id = cm_ids()?
+  if codec == aac_id
+    pos = cd_tell(job)?
+    # FFmpeg stores the AAC cookie cursor and byte skip in signed 32-bit fields.
+    start = ((pos & 0xffffffff) ^ 0x80000000) - 0x80000000
+    cm_esds(job)?
+    at = cd_tell(job)?
+    skip = (size - (at - start)) & 0xffffffff
+    codec, channels, rate, padding, present = cm_stream(job)?
+    if skip > 0x7fffffff || !present || codec != aac_id
+      cd_log(job, 0, 0, 0)?
+      return invalid
+    cd_skip(job, skip)?
+    return 0
+  if codec == alac_id return alac(job, size, invalid)?
+  if codec == flac_id return flac(job, size, invalid)?
+  if codec == opus_id
+    if channels > 2
+      cd_log(job, 12, 0, 0)?
+      return unsupported
+    status = cm_alloc(job, 19)?
+    if status >> 63 return status
+    cm_opus(job, channels, rate, padding)?
+    cd_skip(job, size)?
+    return 0
+  status = cm_extra(job, size)?
+  if status >> 63 return status
+  return 0
+
+fn read_info job size
+  entries = cd_uint(job, 4)?
+  if size >> 63 || entries * 3 > size return
+  for i in 0..entries
+    finished = cd_eof(job)?
+    if finished return
+    key = cm_string(job, 0)?
+    value = cm_string(job, 1)?
+    if key
+      cm_store(job)?

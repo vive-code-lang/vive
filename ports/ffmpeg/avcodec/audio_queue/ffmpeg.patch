@@ -1,0 +1,26 @@
+--- a/configure
++++ b/configure
+@@ -267,2 +267,3 @@
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
++  --enable-libvive-audio-queue use checked audio encoder timestamp queues [no]
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+@@ -2075,2 +2076,3 @@
+     libpulse
++    libvive_audio_queue
+     libqrencode
+@@ -7359,2 +7361,4 @@
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
++enabled libvive_audio_queue && { require libvive_audio_queue vive_audio_queue.h '' -lvive_audio_queue;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_audio_queue_extralibs"; }
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+--- a/libavcodec/audio_frame_queue.c
++++ b/libavcodec/audio_frame_queue.c
+@@ -27,2 +27,5 @@
+ 
++#if CONFIG_LIBVIVE_AUDIO_QUEUE
++#include <audio_queue_api.h>
++#else
+ av_cold void ff_af_queue_init(AVCodecContext *avctx, AudioFrameQueue *afq)
+@@ -113 +116,2 @@
+ }
++#endif

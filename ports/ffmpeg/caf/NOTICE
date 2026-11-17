@@ -1,0 +1,8 @@
+The checked CAF implementation and FFmpeg adapters adapt FFmpeg 8.1.1
+libavformat/caf.c (copyright 2007 Justin Ruggles), cafdec.c (copyright
+2007 Justin Ruggles and 2009 Peter Ross) and cafenc.c (copyright 2011
+Carl Eugen Hoyos). These files are licensed under the GNU Lesser General
+Public License, version 2.1 or later.
+
+The independent wire, waveform, and incremental stream fixtures build
+on this project's CAF work at a8a2e0dd3acf11e9aec66296d569c1103a82d1f4.

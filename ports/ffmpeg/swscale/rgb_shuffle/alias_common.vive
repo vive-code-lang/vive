@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg rgb2rgb.c and rgb2rgb_template.c, copyright 2001-2011 Michael Niedermayer.
+import pixels.vive
+import ../../avutil/overlap_view.vive
+places: word
+places prefix suffix:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws_rgb
+
+# A SIMD group reads all its source pixels before publishing the group. Both
+# address sequences are affine, so they cross at most once. Visit each side
+# in memmove order: this preserves those input values without a temporary.
+fn group prefix suffix edit dst, middle shared src_at dst_at count input output reverse swap big permutation
+  bytes, step = (input + 7) >> 3, (output + 7) >> 3
+  source = src_at + middle
+  target = dst_at + prefix.len
+  split = count
+  backward = target > source
+  if step > bytes
+    backward = split = 0
+    if source > target
+      split = min(count, (source - target) / (step - bytes))
+  if step < bytes
+    backward = 1
+    split = 0
+    if target > source
+      delta = bytes - step
+      split = min(count, (target - source + delta - 1) / delta)
+  for i in 0..count
+    x = i
+    if i < split
+      if backward != 0
+        x = split - 1 - i
+    else
+      if backward == 0
+        x = count - 1 - (i - split)
+    raw = ff_overlap_word(prefix, suffix, dst, middle, shared, src_at + x * bytes, bytes, 0)?
+    result = sws_rgb_convert_word(raw, input, output, reverse, swap, big, permutation)?
+    sws_rgb_store_storage(edit dst, dst_at + x * step, step, result)?
+
+# A few portable codelets publish a byte or 16-bit channel before reading the
+# next one. A preceding store may change that next read, even within one pixel.
+private fn narrow_channels prefix suffix edit dst, middle shared at to input output reverse big
+  if input == 24 && output == 24
+    last = ff_overlap_byte(prefix, suffix, dst, middle, shared, at + 2)?
+    value = ff_overlap_byte(prefix, suffix, dst, middle, shared, at + 1)?
+    dst[to + 1] = value
+    value = ff_overlap_byte(prefix, suffix, dst, middle, shared, at)?
+    dst[to + 2] = value
+    dst[to] = last
+    return
+  if input == 24 && big != 0
+    dst[to] = 255
+  for i in 0..3
+    lane = i
+    if input == 32 && big != 0 && reverse != 0
+      lane = 2 - i
+    index = lane
+    if reverse == big
+      index = 2 - lane
+    read = at + index
+    write = to + lane
+    if input == 32
+      read += big
+    else
+      write += big
+    value = ff_overlap_byte(prefix, suffix, dst, middle, shared, read)?
+    dst[write] = value
+  if input == 24 && big == 0
+    dst[to + 3] = 255
+
+fn scalar prefix suffix edit dst, middle shared src_at dst_at count input output reverse swap big permutation
+  bytes, step = (input + 7) >> 3, (output + 7) >> 3
+  group_size = 1
+  if reverse == 0 && ((input == 15 && output == 16) || (input == 16 && output == 15))
+    group_size = 2
+  # The baseline 32-to-16 codelets emit an eight-pixel pack from two 128-bit
+  # source loads on both supported Clang targets, even with CPU flags disabled.
+  if input == 32 && (output == 15 || output == 16)
+    group_size = 8
+  at, to = src_at, dst_at
+  x = 0
+  while x < count
+    if permutation < 256
+      # The two mask-and-shift shuffles load an entire 32-bit pixel.
+      if permutation != 0x6c && permutation != 0xc6
+        for p in 0..4
+          lane = (permutation >> (p << 1)) & 3
+          value = ff_overlap_byte(prefix, suffix, dst, middle, shared, at + lane)?
+          dst[to + p] = value
+        goto next
+    else
+      if input >= 48
+        for p in 0..3
+          lane = p
+          if reverse != 0
+            lane = 2 - p
+          value = ff_overlap_word(prefix, suffix, dst, middle, shared, at + (lane << 1), 2, 0)?
+          value = sws_rgb_order16(value, swap)?
+          dst.u16le[to + (p << 1)] = value
+        if output == 64
+          dst.u16le[to + 6] = 65535
+        goto next
+      if (input == 24 || input == 32) && (output == 24 || output == 32)
+        narrow_channels(prefix, suffix, edit dst, middle, shared, at, to, input, output, reverse, big)?
+        goto next
+      if group_size > 1 && count - x >= group_size
+        sws_rgb_group(prefix, suffix, edit dst, middle, shared, at, to, group_size, input, output, reverse, swap, big, permutation)?
+        extra = group_size - 1
+        x += extra
+        at += extra * bytes
+        to += extra * step
+        goto next
+    raw = ff_overlap_word(prefix, suffix, dst, middle, shared, at, bytes, 0)?
+    result = sws_rgb_convert_word(raw, input, output, reverse, swap, big, permutation)?
+    sws_rgb_store_storage(edit dst, to, step, result)?
+    next:
+    x += 1
+    at += bytes
+    to += step
+
+# The byte-count row ABI predates the public pixel-aligned slice API. These
+# counts describe the accesses of its portable functions when a caller grants
+# the entire selected footprint, including a partially occupied final pixel.
+fn portable_footprint bytes input output reverse big permutation -> reads writes count
+  width, step = (input + 7) >> 3, (output + 7) >> 3
+  pixels = bytes / width
+  if permutation < 256 || input == 24 || (input == 32 && (output != 24 || reverse != 0))
+    pixels = (bytes + width - 1) / width
+  if input == 48 && output == 48
+    pixels = ((bytes >> 1) + 2) / 3
+  if reverse == 0 && ((input == 15 && output == 16) || (input == 16 && output == 15))
+    pixels = (bytes >> 2) << 1
+    if (bytes & 3) != 0
+      pixels += 1
+  read_bytes, write_bytes = pixels * width, pixels * step
+  if pixels > 0
+    if input == 64
+      read_bytes -= 2
+    if input == 32 && output == 24 && big == 0
+      read_bytes -= 1
+  return read_bytes, write_bytes, pixels

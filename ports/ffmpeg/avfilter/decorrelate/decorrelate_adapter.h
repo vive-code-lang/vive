@@ -51,10 +51,9 @@ bool vdc_release_table(uint64_t ctx)
 static int config_input(AVFilterLink *link)
 {
     ADecorrelateContext *s = link->dst->priv;
-    uint8_t workspace[88], digest[16];
+    uint8_t workspace[64];
     uint64_t status;
-    if (!vive_decorrelate_config((uint8_t *)&s->c, sizeof(s->c), workspace, sizeof(workspace), digest,
-                                 sizeof(digest), (uintptr_t)link->dst, s->seed, link->ch_layout.nb_channels,
+    if (!vive_decorrelate_config((uint8_t *)&s->c, sizeof(s->c), workspace, sizeof(workspace), (uintptr_t)link->dst, s->seed, link->ch_layout.nb_channels,
                                  s->stages, link->sample_rate, HAVE_BIGENDIAN, AVERROR(ENOMEM), &status))
         return AVERROR_BUG;
     return (int)(int64_t)status;

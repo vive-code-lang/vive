@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/swscale.c, Copyright (C) 2001-2012 Michael Niedermayer.
+import ../vertical.vive
+
+places: word
+places pal coeff:bytes
+places rgb yuv:mutbytes
+arithmetic wrapping
+namespace sws_table
+
+# FFmpeg builds all 256 entries, including the unused high nibble of RGB4.
+# Its most significant field consumes the rest of the byte in those entries.
+private fn component i field top -> value
+  shift = field & 15
+  mask = (1 << (field >> 4)) - 1
+  raw = i >> shift
+  if shift != top
+    raw &= mask
+  return raw * (255 / mask)
+
+private fn channel coeff at big r g b bias -> value
+  cr = coeff.u32(big)[at]
+  cg = coeff.u32(big)[at + 4]
+  cb = coeff.u32(big)[at + 8]
+  sum = r * cr + g * cg + b * cb + bias
+  sar signed sum 15 32
+  return sws_v_clip(signed, 8)?
+
+fn palette pal coeff edit rgb, edit yuv, fields order big
+  rf = fields & 255
+  gf = (fields >> 8) & 255
+  bf = (fields >> 16) & 255
+  top = max(rf & 15, max(gf & 15, bf & 15))
+  red = order & 255
+  green = (order >> 8) & 255
+  blue = (order >> 16) & 255
+  alpha = order >> 24
+  for i in 0..256
+    r = g = b = i
+    a = 255
+    at = i << 2
+    if pal.len != 0
+      p = pal.u32(big)[at]
+      a = p >> 24
+      r = (p >> 16) & 255
+      g = (p >> 8) & 255
+      b = p & 255
+    else
+      if fields != 0
+        r = component(i, rf, top)?
+        g = component(i, gf, top)?
+        b = component(i, bf, top)?
+    l = channel(coeff, 0, big, r, g, b, 33 << 14)?
+    u = channel(coeff, 12, big, r, g, b, 257 << 14)?
+    v = channel(coeff, 24, big, r, g, b, 257 << 14)?
+    yuv.u32(big)[at] = l | (u << 8) | (v << 16) | (a << 24)
+    pixel = (r << red) + (g << green) + (b << blue) + (a << alpha)
+    rgb.u32(big)[at] = pixel & 0xffffffff

@@ -74,7 +74,11 @@ int main(void)
             const int bypass=rnd()&1, intra=rnd()&1, mode=rnd()%3 ? rnd()%35 : (rnd()&1 ? 10 : 26);
             const int qp=(int)(rnd()%(52+sps.qp_bd_offset))-sps.qp_bd_offset;
             const int offset=(int)(rnd()%25)-12;
-            const int cross=chroma && (rnd()&1), scale=(int)(rnd()%15)-7;
+            const int cross=chroma ? (rnd()&1) : trial%53==0, scale=(int)(rnd()%15)-7;
+            const int x0=trial%7, y0=trial%4;
+            sps.hshift[chroma]=chroma && sps.chroma_format_idc!=3;
+            sps.vshift[chroma]=chroma && sps.chroma_format_idc==1;
+            pps.cb_qp_offset=(trial%9)-4; pps.cr_qp_offset=3-(trial%7);
             for (int i=0;i<40*36;i++) {
                 if (unit==1) ((uint8_t*)original)[i]=rnd();
                 else original[i]=rnd()&mask;
@@ -86,17 +90,19 @@ int main(void)
             for (int a=0;a<2;a++) {
                 loc[a].cu.cu_transquant_bypass_flag=bypass;
                 loc[a].cu.pred_mode=intra ? MODE_INTRA : MODE_INTER;
-                loc[a].tu.intra_pred_mode=loc[a].tu.intra_pred_mode_c=mode;
-                loc[a].qp_y=qp; loc[a].tu.cu_qp_offset_cb=loc[a].tu.cu_qp_offset_cr=offset;
+                loc[a].tu.intra_pred_mode=mode;
+                loc[a].tu.intra_pred_mode_c=(mode+10)%35;
+                loc[a].qp_y=qp; loc[a].tu.cu_qp_offset_cb=offset; loc[a].tu.cu_qp_offset_cr=-offset;
+                s[a].sh.slice_cb_qp_offset=(trial%5)-2; s[a].sh.slice_cr_qp_offset=2-(trial%4);
                 loc[a].tu.cross_pf=cross; loc[a].tu.res_scale_val=scale;
                 memcpy(pixels[a],original,sizeof(original));
-                frames[a].data[chroma]=(uint8_t*)pixels[a]+(dir<0?(n-1)*40*unit:0);
+                frames[a].data[chroma]=(uint8_t*)pixels[a]+(dir<0?35*40*unit:0);
                 frames[a].linesize[chroma]=dir*40*unit;
             }
             seen[0]=seen[1]=phase=0;
-            ff_hevc_hls_residual_coding(&loc[0],&pps,0,0,log_n,scan,chroma);
+            ff_hevc_hls_residual_coding(&loc[0],&pps,x0,y0,log_n,scan,chroma);
             phase=1;
-            checked_hevc_residual(&loc[1],&pps,0,0,log_n,scan,chroma);
+            checked_hevc_residual(&loc[1],&pps,x0,y0,log_n,scan,chroma);
             const HEVCLocalContext *a=&loc[0],*b=&loc[1];
             int state=a->cc.low!=b->cc.low || a->cc.range!=b->cc.range ||
                       a->cc.bytestream!=b->cc.bytestream ||

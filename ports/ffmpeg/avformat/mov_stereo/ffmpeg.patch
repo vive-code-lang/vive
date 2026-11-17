@@ -1,0 +1,136 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-mov-stereo enable the Surface MOV stereo video extensions [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_mov_stereo
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_mov_stereo && { require libvive_mov_stereo vive_mov_stereo.h "" -lvive_mov_stereo;
++    avformat_extralibs="$avformat_extralibs libvive_mov_stereo_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -6632,4 +6632,11 @@
+ 
++#if CONFIG_LIBVIVE_MOV_STEREO
++#include <mov_stereo/read.h>
++#endif
++
+ static int mov_read_st3d(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
++#if CONFIG_LIBVIVE_MOV_STEREO
++    return most_read_atom(c, pb, atom, 0);
++#else
+     AVStream *st;
+@@ -6677,4 +6684,6 @@
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MOV_STEREO
+ static int mov_read_pack(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+@@ -6759,2 +6768,3 @@
+ }
++#endif
+ 
+@@ -6970,2 +6980,3 @@
+ 
++#if !CONFIG_LIBVIVE_MOV_STEREO
+ static int mov_read_eyes(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+@@ -7146,2 +7157,3 @@
+ }
++#endif
+ 
+@@ -7149,2 +7161,5 @@
+ {
++#if CONFIG_LIBVIVE_MOV_STEREO
++    return most_read_atom(c, pb, atom, 2);
++#else
+     int size;
+@@ -7207,2 +7222,3 @@
+     return 0;
++#endif
+ }
+@@ -7211,2 +7227,5 @@
+ {
++#if CONFIG_LIBVIVE_MOV_STEREO
++    return most_read_atom(c, pb, atom, 1);
++#else
+     AVStream *st;
+@@ -7236,2 +7255,3 @@
+     return 0;
++#endif
+ }
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -2268,4 +2268,14 @@
+ 
++#if CONFIG_LIBVIVE_MOV_STEREO
++#include <mov_stereo/write.h>
++#endif
++
+ static int mov_write_st3d_tag(AVFormatContext *s, AVIOContext *pb, AVStereo3D *stereo_3d)
+ {
++#if CONFIG_LIBVIVE_MOV_STEREO
++    FFMovStereoWrite job = { s, pb };
++    uint64_t size;
++    vive_mov_stereo_write_st3d((uintptr_t)&job, (uintptr_t)pb, (unsigned)stereo_3d->type, (unsigned)stereo_3d->flags, &size);
++    return size;
++#else
+     int8_t stereo_mode;
+@@ -2296,2 +2306,3 @@
+     return 13;
++#endif
+ }
+@@ -2364,2 +2375,6 @@
+ {
++#if CONFIG_LIBVIVE_MOV_STEREO
++    vive_mov_stereo_write_fov((uintptr_t)pb, (uint32_t)stereo3d->horizontal_field_of_view.num,
++                              (uint32_t)stereo3d->horizontal_field_of_view.den);
++#else
+     if (!stereo3d->horizontal_field_of_view.num)
+@@ -2370,2 +2385,3 @@
+     avio_wb32(pb, rescale_rational(stereo3d->horizontal_field_of_view, 1000));
++#endif
+ }
+@@ -2399,2 +2415,3 @@
+ 
++#if !CONFIG_LIBVIVE_MOV_STEREO
+ static int mov_write_eyes_tag(AVFormatContext *s, AVIOContext *pb,
+@@ -2456,2 +2473,3 @@
+ }
++#endif
+ 
+@@ -2461,3 +2479,5 @@
+ {
++#if !CONFIG_LIBVIVE_MOV_STEREO
+     int64_t pos;
++#endif
+ 
+@@ -2473,2 +2493,9 @@
+ 
++#if CONFIG_LIBVIVE_MOV_STEREO
++#if CONFIG_LIBVIVE_SPHERE_MUX
++    return most_vexu(s, pb, stereo3d, spherical_mapping, projection_tag);
++#else
++    return most_vexu(s, pb, stereo3d, spherical_mapping, 0);
++#endif
++#else
+     if (stereo3d && (stereo3d->type == AV_STEREO3D_2D ||
+@@ -2497,2 +2524,3 @@
+     return update_size(pb, pos);
++#endif
+ }

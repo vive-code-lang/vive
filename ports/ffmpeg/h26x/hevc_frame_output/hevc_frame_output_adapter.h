@@ -108,6 +108,7 @@ static int ff_vive_output_metadata(HEVCContext *s)
 typedef struct FFViveHash {
     HEVCContext *s;
     AVFrame *frame;
+    uint64_t written;
     char message[4 * (50 + 2 * 2 * 16)];
 } FFViveHash;
 
@@ -155,18 +156,8 @@ bool ff_vive_hhash_plane(uint64_t j, uint64_t i, uint64_t w, uint64_t rows, uint
     av_assert0(vive_hevc_hash_plane(h->frame->data[i] - origin, tail + (w << wide),
                expected, 16, workspace, sizeof(workspace), scratch, swap ? w << wide : 0,
                digest, sizeof(digest), origin, stride, w, rows, wide, swap, matched));
-#define FF_VIVE_MD5_FMT "%016" PRIx64 "%016" PRIx64
-#define FF_VIVE_MD5_ARGS(p) AV_RB64(p), AV_RB64((p)+8)
-    if (*matched)
-        av_strlcatf(h->message, sizeof(h->message), "plane %d - correct " FF_VIVE_MD5_FMT "; ",
-                    (int)i, FF_VIVE_MD5_ARGS(digest));
-    else
-        av_strlcatf(h->message, sizeof(h->message), "mismatching checksum of plane %d - "
-                    FF_VIVE_MD5_FMT " != " FF_VIVE_MD5_FMT "; ", (int)i,
-                    FF_VIVE_MD5_ARGS(digest), FF_VIVE_MD5_ARGS(expected));
-#undef FF_VIVE_MD5_FMT
-#undef FF_VIVE_MD5_ARGS
-    return true;
+    return vive_hevc_hash_message(expected, 16, digest, sizeof(digest), (uint8_t *)h->message,
+                                  sizeof(h->message), h->written, i, *matched, &h->written);
 }
 bool ff_vive_hhash_report(uint64_t j, uint64_t status)
 {

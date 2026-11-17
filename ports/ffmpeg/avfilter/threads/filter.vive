@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Per-filter worker choice and the job callback shared by serial and slice execution.
+places: word
+arithmetic wrapping
+
+extern c invoke job index count -> result = ff_fj_invoke
+extern c results job -> ptr = ff_fj_results
+extern c store ptr index value = ff_fj_store
+extern c slice_capable ctx -> yes = ff_fj_capable
+extern c permits_slice ctx -> yes = ff_fj_permitted
+extern c graph_executor ctx -> yes = ff_fj_executor
+extern c binding ctx enabled = ff_fj_bind
+
+fn filter_job_run job index count
+  value = invoke(job, index, count)?
+  output = results(job)?
+  if output
+    store output index value ?
+
+fn filter_jobs_serial job count
+  i = 0
+  while i < count && count < 0x80000000
+    filter_job_run job i count ?
+    i += 1
+
+fn filter_bind_workers ctx
+  enable = 0
+  capable = slice_capable(ctx)?
+  if capable
+    allowed = permits_slice(ctx)?
+    if allowed
+      enable = graph_executor(ctx)?
+  binding ctx enable ?
+
+fn filter_worker_count requested graph -> n
+  if requested && requested < 0x80000000
+    if (requested ^ 0x80000000) < (graph ^ 0x80000000)
+      return requested
+  return graph

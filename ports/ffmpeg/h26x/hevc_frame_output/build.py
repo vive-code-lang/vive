@@ -6,7 +6,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from bsf import annexb_build
 
-ROOTS = {"hash.vive": ("hevc_hash_plane", "hevc_verify_picture"),
+ROOTS = {"hash.vive": ("hevc_hash_plane", "hevc_hash_message", "hevc_verify_picture"),
          "output.vive": ("hevc_finish_picture", "hevc_output_metadata")}
 FLAGS = ("--enable-decoder=hevc", "--enable-parser=hevc", "--enable-demuxer=hevc,mov,matroska,mpegts",
          "--enable-muxer=framecrc,framemd5")

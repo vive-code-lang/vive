@@ -1,101 +1,31 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg rgb2rgb.c and rgb2rgb_template.c, copyright 2001-2011 Michael Niedermayer.
+import pixels.vive
 places: word
 places src:bytes
 places dst:mutbytes
 arithmetic wrapping
-
 namespace sws_rgb
 
-# Normalize an RGB field to eight bits by repeating its high bits.
-private fn widen v bits -> value
-  shift = 8 - bits
-  return (v << shift) | (v >> (bits - shift))
-
-private fn read src at depth big -> red green blue
-  if depth >= 24
-    if depth == 24
-      value = src.u24be[at]
-    else
-      value = src.u32(big)[at]
-    return (value >> 16) & 255, (value >> 8) & 255, value & 255
-  value = src.u16(big)[at]
-  if depth == 12
-    r = widen((value >> 8) & 15, 4)?
-    g = widen((value >> 4) & 15, 4)?
-    b = widen(value & 15, 4)?
-    return r, g, b
-  gbits = depth - 10
-  r = widen((value >> (5 + gbits)) & 31, 5)?
-  g = widen((value >> 5) & ((1 << gbits) - 1), gbits)?
-  b = widen(value & 31, 5)?
-  return r, g, b
-
 fn packed src edit dst, input output reverse big
-  read_size, write_size = (input + 7) >> 3, (output + 7) >> 3
-  count = src.len / read_size
-  pos = at = 0
-  for pixel in 0..count
-    if output == 12
-      # RGB444's original word permutation includes source padding bits
-      # in the middle nibble when callers supply a noncanonical word.
-      v = src.u16(big)[at]
-      dst.u16(big)[pos] = (v << 8 | (v & 240) | (v >> 8)) & 4095
-      goto advance
-    r, g, b = read(src, at, input, big)?
-    if reverse != 0
-      other, r = r, b
-      b = other
-    if output == 24
-      dst.u24be[pos] = r << 16 | g << 8 | b
-    else
-      if output == 32
-        dst.u32(big)[pos] = 0xff000000 | r << 16 | g << 8 | b
-      else
-        if output == 15
-          dst.u16(big)[pos] = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
-        else
-          # RGB555 -> RGB565 inserts a zero below the five green bits.
-          if input == 15
-            g &= 248
-          dst.u16(big)[pos] = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
-    advance:
-    at += read_size
-    pos += write_size
+  bytes, step = (input + 7) >> 3, (output + 7) >> 3
+  for x in 0..(src.len / bytes)
+    raw = sws_rgb_load_storage(src, x * bytes, bytes)?
+    color = sws_rgb_packed_pixel(raw, input, output, reverse, big)?
+    sws_rgb_store_storage(edit dst, x * step, step, color)?
 
-fn wide src edit dst, input output reverse word_swap big
-  read_size, write_size = (input + 7) >> 3, output >> 3
-  order = big ^ word_swap
-  at = pos = 0
-  for pixel in 0..(src.len / read_size)
-    if input == 30
-      value = src.u32le[at]
-      a, b, c = (value >> 20) & 1023, (value >> 10) & 1023, value & 1023
-      static for component in [a, b, c]
-        component = (component << 6) | (component >> 4)
-    else
-      a = src.u16(big)[at]
-      b = src.u16(big)[at + 2]
-      c = src.u16(big)[at + 4]
-    if reverse != 0
-      other, a = a, c
-      c = other
-    dst.u16(order)[pos] = a
-    dst.u16(order)[pos + 2] = b
-    dst.u16(order)[pos + 4] = c
-    if output == 64
-      dst.u16le[pos + 6] = 65535
-    at += read_size
-    pos += write_size
+fn wide src edit dst, input output reverse swap big
+  bytes, step = (input + 7) >> 3, output >> 3
+  # RGB64-to-RGB48 consumes the three color words and skips the source alpha.
+  colors = min(bytes, 6)
+  for x in 0..(src.len / bytes)
+    raw = sws_rgb_load_storage(src, x * bytes, colors)?
+    color = sws_rgb_wide_pixel(raw, input, output, reverse, swap, big)?
+    sws_rgb_store_storage(edit dst, x * step, step, color)?
 
-# Two bits per output byte locate its input lane. Load the entire pixel
-# before selecting its channels, including a real alpha or luma lane.
 fn shuffle src edit dst, order
-  for pixel in 0..(src.len >> 2)
-    at = pixel << 2
-    word = src.u32le[at]
-    result = 0
-    static for lane in [0, 1, 2, 3]
-      index = (order >> (2 * lane)) & 3
-      result |= ((word >> (index << 3)) & 255) << (lane << 3)
+  for x in 0..(src.len >> 2)
+    at = x << 2
+    raw = src.u32le[at]
+    result = sws_rgb_shuffle_pixel(raw, order)?
     dst.u32le[at] = result

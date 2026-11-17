@@ -1,6 +1,6 @@
 """Compare complete sws_scale allocations for packed RGB and four-byte shuffles."""
 import argparse
-import io
+from contextlib import ExitStack
 import itertools
 import json
 import subprocess
@@ -28,28 +28,37 @@ def cases():
             yield src, dst, width, height, si, di, pad, split, bottom, width, height, 16
 
 
-def rows(stock, vive):
+def rows(stock, vive, *options):
     count = 0
     for cpu in ("0", "1"):
-        streams = [io.BytesIO(subprocess.check_output([exe, cpu])) for exe in (stock, vive)]
-        while True:
-            headers = [stream.readline() for stream in streams]
-            if headers[0] != headers[1]:
-                raise ValueError(f"row inventories differ: {headers}")
-            if not headers[0]:
-                break
-            name, width, length = headers[0].decode().split()
-            data = [stream.read(int(length)) for stream in streams]
-            if data[0] != data[1]:
-                at = next(i for i, pair in enumerate(zip(*data)) if pair[0] != pair[1])
-                raise ValueError(f"{name}, {width} pixels, CPU {cpu}, byte {at-64}: {data[0][at]} != {data[1][at]}")
-            count += 1
+        with ExitStack() as stack:
+            arms = [stack.enter_context(subprocess.Popen([exe,cpu,*options],stdout=subprocess.PIPE))
+                    for exe in (stock,vive)]
+            try:
+                while True:
+                    headers = [arm.stdout.readline() for arm in arms]
+                    if headers[0] != headers[1]:
+                        raise ValueError(f"row inventories differ: {headers}")
+                    if not headers[0]:
+                        break
+                    name, shape, length = headers[0].decode().split()
+                    data = [arm.stdout.read(int(length)) for arm in arms]
+                    if data[0] != data[1] or len(data[0]) != int(length):
+                        at = next((i for i, pair in enumerate(zip(*data)) if pair[0]!=pair[1]), min(map(len,data)))
+                        raise ValueError(f"{name}, {shape}, CPU {cpu}, allocation byte {at}")
+                    count += 1
+            finally:
+                for arm in arms:
+                    arm.stdout.close()
+            for arm in arms:
+                if arm.wait():
+                    raise RuntimeError(f"{arm.args} exited {arm.returncode}")
     return count
 
 
 def observed_workers(cc, link, runtime, tmp):
     objects = []
-    for name in ("packed", "wide", "shuffle"):
+    for name in ("packed", "wide", "shuffle", "ordered"):
         stem = "sws_rgb_" + name
         obj = tmp / (stem + ".o")
         subprocess.run([cc, "-O2", "-std=c11", "-fPIC", "-I", runtime, "-I", link, "-include",
@@ -96,14 +105,19 @@ if __name__ == "__main__":
             for arm, build in (("stock", stock), ("vive", vive)):
                 exe = tmp / (arm + name)
                 options = {"source":source} if source else {}
-                if args.runtime and name == "row" and arm == "vive":
-                    options.update(objects=observed_workers(args.cc, link, args.runtime.resolve(), tmp),
-                                   cflags=["-DVIVE_RGB_OBSERVE", "-I", link])
+                if name == "row" and arm == "vive":
+                    options["cflags"] = ["-DVIVE_RGB_BACKED", "-I", link]
+                    if args.runtime:
+                        options["objects"] = observed_workers(args.cc, link, args.runtime.resolve(), tmp)
+                        options["cflags"].append("-DVIVE_RGB_OBSERVE")
                 probe(build, exe, args.cc, link if arm == "vive" else None, **options)
                 exes.append(exe)
             groups.append(exes)
         checks = rows(*groups[0])
-        result = {"row_allocations":checks, **run(*groups[1], cases)}
+        result = {"row_allocations":checks, "aliased_row_allocations":rows(*groups[0], "alias"),
+                  "backed_partial_rows":rows(*groups[0], "partial"),
+                  "guarded_byte_counts":rows(*groups[0], "bounded"),
+                  **run(*groups[1], cases, backed=True), "raw_visible":run(*groups[1], cases, visible=True)}
         if args.cli:
             result["cli"] = commands(stock / "ffmpeg", vive / "ffmpeg")
         print(json.dumps(result, indent=2))

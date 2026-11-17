@@ -3,7 +3,7 @@
 @@ -287,4 +287,5 @@
                             for DNN based filters like sr [no]
    --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
-+  --enable-libvive-raw-probe enable checked AVC, HEVC and VVC format detection [no]
++  --enable-libvive-raw-probe enable checked raw video format detection [no]
    --enable-libtheora       enable Theora encoding via libtheora [no]
    --enable-libtls          enable LibreSSL (via libtls), needed for https support
 @@ -2093,4 +2094,5 @@
@@ -93,3 +93,119 @@
 +#endif
 +
  FF_DEF_RAWVIDEO_DEMUXER(vvc, "raw H.266/VVC video", vvc_probe, "h266,266,vvc", AV_CODEC_ID_VVC)
+--- a/libavformat/mpegvideodec.c
++++ b/libavformat/mpegvideodec.c
+@@ -34,6 +34,13 @@
+ #define VIDEO_ID                0x000001e0
+ #define AUDIO_ID                0x000001c0
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_raw_video_probe_adapter.h>
++static int mpegvideo_probe(const AVProbeData *p)
++{
++    return ff_vive_raw_video_probe(p, vive_mpeg_video_probe);
++}
++#else
+ static int mpegvideo_probe(const AVProbeData *p)
+ {
+     uint32_t code= -1;
+@@ -87,5 +94,6 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ FF_DEF_RAWVIDEO_DEMUXER(mpegvideo, "raw MPEG video", mpegvideo_probe, NULL, AV_CODEC_ID_MPEG1VIDEO)
+--- a/libavformat/vc1dec.c
++++ b/libavformat/vc1dec.c
+@@ -24,6 +24,13 @@
+ #include "libavutil/intreadwrite.h"
+ #include "libavcodec/vc1_common.h"
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_raw_video_probe_adapter.h>
++static int vc1_probe(const AVProbeData *p)
++{
++    return ff_vive_raw_video_probe(p, vive_vc1_video_probe);
++}
++#else
+ static int vc1_probe(const AVProbeData *p)
+ {
+     int seq = 0, entry = 0, invalid = 0, frame = 0, i;
+@@ -82,5 +89,6 @@
+         return AVPROBE_SCORE_EXTENSION / 4;
+     return 0;
+ }
++#endif
+ 
+ FF_DEF_RAWVIDEO_DEMUXER2(vc1, "raw VC-1", vc1_probe, "vc1", AV_CODEC_ID_VC1, AVFMT_GENERIC_INDEX|AVFMT_NOTIMESTAMPS)
+--- a/libavformat/h261dec.c
++++ b/libavformat/h261dec.c
+@@ -23,6 +23,13 @@
+ #include "avformat.h"
+ #include "rawdec.h"
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_raw_video_probe_adapter.h>
++static int h261_probe(const AVProbeData *p)
++{
++    return ff_vive_raw_video_probe(p, vive_h261_video_probe);
++}
++#else
+ static int h261_probe(const AVProbeData *p)
+ {
+     int i;
+@@ -58,5 +65,6 @@
+         return AVPROBE_SCORE_EXTENSION / 2;
+     return 0;
+ }
++#endif
+ 
+ FF_DEF_RAWVIDEO_DEMUXER(h261, "raw H.261", h261_probe, "h261", AV_CODEC_ID_H261)
+--- a/libavformat/h263dec.c
++++ b/libavformat/h263dec.c
+@@ -22,6 +22,13 @@
+ #include "avformat.h"
+ #include "rawdec.h"
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_raw_video_probe_adapter.h>
++static int h263_probe(const AVProbeData *p)
++{
++    return ff_vive_raw_video_probe(p, vive_h263_video_probe);
++}
++#else
+ static int h263_probe(const AVProbeData *p)
+ {
+     uint64_t code= -1;
+@@ -74,5 +81,6 @@
+         return AVPROBE_SCORE_EXTENSION / 2;
+     return 0;
+ }
++#endif
+ 
+ FF_DEF_RAWVIDEO_DEMUXER(h263, "raw H.263", h263_probe, NULL, AV_CODEC_ID_H263)
+--- a/libavformat/m4vdec.c
++++ b/libavformat/m4vdec.c
+@@ -30,6 +30,13 @@
+ #define SLICE_STARTCODE      0x1B7
+ #define EXT_STARTCODE        0x1B8
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_raw_video_probe_adapter.h>
++static int mpeg4video_probe(const AVProbeData *p)
++{
++    return ff_vive_raw_video_probe(p, vive_mpeg4_video_probe);
++}
++#else
+ static int mpeg4video_probe(const AVProbeData *probe_packet)
+ {
+     uint32_t temp_buffer = -1;
+@@ -72,6 +79,7 @@
+         return AVPROBE_SCORE_EXTENSION/10;
+     return 0;
+ }
++#endif
+ 
+ FF_DEF_RAWVIDEO_DEMUXER2(m4v, "raw MPEG-4 video", mpeg4video_probe, "m4v",
+                          AV_CODEC_ID_MPEG4, AVFMT_GENERIC_INDEX | AVFMT_TS_DISCONT)

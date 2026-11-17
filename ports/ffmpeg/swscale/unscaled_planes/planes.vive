@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../registered/plane_rows.vive
+import ../../avutil/overlap_view.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+
+private ambient scale_unit f32.native_expr bits(0x437f0000) * x0
+
+namespace sws
+
+fn plane_copy prefix suffix:bytes edit dst:mutbytes, middle shared first sp start dp width rows
+  sws_rows_copy(prefix, suffix, edit dst, middle, shared, first, sp, start, dp, width, rows)?
+
+fn plane_fill dst:mutbytes first stride width rows value
+  for y in 0..rows
+    at = first + stride * y
+    for x in 0..width
+      dst[at + x] = value
+
+# av_clip_uint8 receives the low signed 32 bits of lrintf's result.
+private fn float_byte bits -> code
+  let value scaled:f32
+  fp.from_bits value bits ?
+  invoke scale_unit value scaled ?
+  raw = native_f32_rint_i64(scaled)?
+  signed = raw & 0xffffffff
+  if signed >= 0x80000000 return 0
+  return min(signed, 255)
+
+fn gray_float_plane prefix suffix lut:bytes edit dst:mutbytes, middle shared first sp start dp width rows from_float big
+  for y in 0..rows
+    a = first + sp * y
+    b = start + dp * y
+    for x in 0..width
+      if from_float != 0
+        bits = ff_overlap_word(prefix, suffix, dst, middle, shared, a + (x << 2), 4, big)?
+        code = float_byte(bits)?
+        dst[b + x] = code
+      else
+        code = ff_overlap_byte(prefix, suffix, dst, middle, shared, a + x)?
+        bits = lut.u32(big)[code << 2]
+        dst.u32(big)[b + (x << 2)] = bits

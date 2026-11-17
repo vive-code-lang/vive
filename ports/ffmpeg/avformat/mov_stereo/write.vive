@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MOV stereoscopic boxes, including optional children in video extension usage.
+places: word
+
+extern c put_u32 io value = ff_vive_most_put32
+extern c put_byte io value = ff_vive_most_put8
+extern c tell io -> pos = ff_vive_most_tell
+extern c close_box io pos -> size = ff_vive_most_close
+extern c rescale numerator denominator scale -> result = ff_vive_most_rescale
+extern c write_log job event value = ff_vive_most_write_log
+extern c put_projection job = ff_vive_most_put_proj
+
+private fn box io size name
+  put_u32 io size ?
+  put_u32 io name ?
+
+private fn open_box io name -> start
+  pos = tell(io)?
+  box io 0 name ?
+  return pos
+
+private fn full_box io size name
+  box io size name ?
+  put_u32 io 0 ?
+
+fn mov_stereo_write_st3d job io kind flags -> size
+  if flags != 0
+    write_log job 0 flags ?
+    return 0
+  if kind > 2
+    write_log job 1 kind ?
+    return 0
+  mode = kind
+  if kind == 1
+    mode = 2
+  else if kind == 2
+    mode = 1
+  full_box io 13 0x73743364 ?                      # st3d
+  put_byte io mode ?
+  return 13
+
+fn mov_stereo_write_fov io numerator denominator
+  if numerator != 0
+    box io 12 0x68666f76 ?                          # hfov
+    value = rescale(numerator, denominator, 1000)?
+    put_u32 io value ?
+
+private fn write_eyes io flags view eye baseline numerator denominator
+  start = open_box(io, 0x65796573)?                 # eyes
+  full_box io 13 0x73747269 ?                       # stri
+  views = 0
+  if view == 0
+    views = 3
+  else if view == 1 || view == 2
+    views = view
+  tag = views | ((flags & 1) <<% 3)
+  put_byte io tag ?
+  if eye != 0
+    full_box io 13 0x6865726f ?                     # hero
+    put_byte io eye ?
+  if baseline != 0
+    box io 24 0x63616d73 ?                          # cams
+    full_box io 16 0x626c696e ?                     # blin
+    put_u32 io baseline ?
+  if numerator != 0
+    box io 24 0x636d6679 ?                          # cmfy
+    full_box io 16 0x6461646a ?                     # dadj
+    adj = rescale(numerator, denominator, 10000)?
+    put_u32 io adj ?
+  close_box io start written ?
+
+fn mov_stereo_write_vexu job io projection stereo kind flags view eye baseline numerator denominator -> size
+  emit_eyes = stereo
+  if stereo != 0
+    if kind == 0 || ((flags & 1) == 0 && view == 3 && eye == 0 && baseline == 0 && numerator == 0)
+      write_log job 2 0 ?
+      emit_eyes = 0
+  if (projection | emit_eyes) == 0 return 0
+  start = open_box(io, 0x76657875)?                 # vexu
+  if projection != 0
+    put_projection job ?
+  if emit_eyes != 0
+    write_eyes io flags view eye baseline numerator denominator ?
+  return close_box(io, start)?

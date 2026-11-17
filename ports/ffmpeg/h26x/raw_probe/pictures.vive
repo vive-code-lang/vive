@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.261/H.263: Copyright (c) 2009 Michael Niedermayer.
+# MPEG-4 Visual: Copyright (c) 2006 Thijs Vermeir.
+places: word
+arithmetic wrapping
+
+# The next group-of-blocks number depends on whether the picture is CIF or QCIF.
+private table qcif u8
+  1 3 16 5 16 0 16 16 16 16 16 16 16 16 16 16
+end
+private table cif u8
+  1 2 3 4 5 6 7 8 9 10 11 12 0 16 16 16
+end
+
+fn h261_video_probe src:bytes n ext -> score
+  valid = invalid = expected = full = i = 0
+  while i < n
+    pair = src.u16be[i]
+    if pair != 0 && pair < 256
+      clz leading pair
+      shift = 87 - leading
+      at = if i == 0 then 0 else i - 1
+      code = (src.u64be[at] >> shift) & 0xffffffff
+      if (code >> 16) == 1
+        group = (code >> 12) & 15
+        if group == 0
+          full = code & 8
+        if group == expected
+          valid += 1
+        else
+          invalid += 1
+        if full != 0
+          expected = cif[group]
+        else
+          expected = qcif[group]
+    i += 1
+  if valid > 2 * invalid + 6 return ext
+  if valid > 2 * invalid + 2 return ext / 2
+  return 0
+
+fn h263_video_probe src:bytes n ext -> score
+  code = previous = format = 0xffffffffffffffff
+  valid = invalid = changes = group = i = 0
+  while i < n
+    code = (code << 8) | Word(src[i])
+    if (code & 0xfffffc000000) == 0x80000000
+      time = (code >> 18) & 255
+      kind = (code >> 10) & 7
+      if kind != format && format > 0 && format < 6 && kind < 6
+        changes += 1
+      if time == previous || (kind != 7 && (code & 512) == 0 && (code & 32) != 0)
+        invalid += 1
+      else
+        if (code & 0x30000) == 0x20000 && kind != 0
+          valid += 1
+          group = 0
+        else
+          invalid += 1
+        format = kind
+        previous = time
+    else if (code & 0xffff80000000) == 0x80000000
+      next = (code >> 26) & 31
+      if next < group
+        invalid += 1
+      else
+        group = next
+    i += 1
+  if valid > 2 * invalid + 2 * changes + 3 return ext
+  if valid > 2 * invalid return ext / 2
+  return 0
+
+fn mpeg4_video_probe src:bytes n ext -> score
+  history = 0xffffffff
+  objects = layers = pictures = visual = reserved = main = pos = 0
+  while pos < n
+    history = ((history << 8) | Word(src[pos])) & 0xffffffff
+    if 2 <= history && history < 512
+      if history == 0x1b6
+        pictures += 1
+      else if history == 0x1b5
+        visual += 1
+      else if 0x100 <= history && history < 0x120
+        objects += 1
+      else if 0x120 <= history && history < 0x130
+        layers += 1
+      else if history == 0x1b7 || history == 0x1b8
+        main += 1
+      else if (history <= 0x1af || history >= 0x1b7) && (history <= 0x1b9 || history >= 0x1c4)
+        reserved += 1
+    pos += 1
+  if main * 2 < pictures
+    reserved += main
+  if pictures < visual || pictures < layers || objects < layers || layers == 0 return 0
+  if reserved == 0
+    if pictures + objects > 4 return ext
+    return ext / 2
+  if pictures + objects > 4 return ext / 10
+  return 0

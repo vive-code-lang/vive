@@ -152,12 +152,9 @@ bool ff_vive_tu_cross_flag(uint64_t job, uint64_t active)
 bool ff_vive_tu_cross(uint64_t job, uint64_t plane, uint64_t luma, uint64_t *active)
 {
     FFViveTransformUnit *u = unit(job);
-    uint64_t scale;
-    vive_hevc_cross_begin((uintptr_t)u->lc, plane - 1, u->pps->cross_component_prediction_enabled_flag,
-                          luma, u->lc->cu.pred_mode == MODE_INTER, u->lc->tu.chroma_mode_c, active, &scale);
+    av_assert0(vive_hevc_cross_begin((uintptr_t)u->lc, plane, u->pps->cross_component_prediction_enabled_flag,
+                                    luma, u->lc->cu.pred_mode, MODE_INTER, u->lc->tu.chroma_mode_c, active));
     u->lc->tu.cross_pf = *active;
-    if (*active)
-        u->lc->tu.res_scale_val = (int64_t)scale;
     return true;
 }
 
@@ -167,13 +164,13 @@ bool ff_vive_tu_uncoded(uint64_t job, uint64_t plane, uint64_t log_size, uint64_
     HEVCLocalContext *lc = u->lc;
     const HEVCContext *s = lc->parent;
     const int stride = s->cur_frame->f->linesize[plane];
-    const size_t bytes = (1U << (2 * log_size)) * sizeof(int16_t);
-    uint8_t *dst = s->cur_frame->f->data[plane] +
-                   ((ptrdiff_t)y >> u->sps->vshift[plane]) * stride +
-                   (((ptrdiff_t)x >> u->sps->hshift[plane]) << u->sps->pixel_shift);
-    vive_hevc_cross_apply(lc->edge_emu_buffer, bytes, lc->edge_emu_buffer2, bytes,
-                          (int64_t)lc->tu.res_scale_val, 0, HAVE_BIGENDIAN);
-    s->hevcdsp.add_residual[log_size - 2](dst, (int16_t *)lc->edge_emu_buffer2, stride);
+    uint64_t cells, offset, worker;
+    av_assert0(vive_hevc_coefficient_layout(log_size, x, y, stride, u->sps->hshift[plane],
+                                           u->sps->vshift[plane], u->sps->pixel_shift, &cells, &offset, &worker));
+    int16_t *coeffs = (int16_t *)lc->edge_emu_buffer2;
+    av_assert0(vive_hevc_cross_apply(lc->edge_emu_buffer, cells*sizeof(*coeffs), (uint8_t *)coeffs,
+                                    cells*sizeof(*coeffs), lc->tu.res_scale_val, 0, HAVE_BIGENDIAN, plane));
+    s->hevcdsp.add_residual[worker](s->cur_frame->f->data[plane] + (ptrdiff_t)offset, coeffs, stride);
     return true;
 }
 

@@ -46,9 +46,7 @@ fn hevc_intra_filter edit top left:mutbytes log_size depth big mode chroma forma
   if min(a,b) <= threshold
     return
   n = 1 << log_size
-  unit = 1
-  if depth > 8
-    unit = 2
+  unit = hevc_sample_bytes(depth)?
   smooth = 0
   if strong != 0 && chroma == 0 && n == 32
     a = linear_edge(top, unit, big)?

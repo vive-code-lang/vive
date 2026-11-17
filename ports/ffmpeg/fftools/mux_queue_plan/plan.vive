@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_mux_init.c.
+places: word
+
+extern c count job -> streams = ffqp_count
+extern c fields job i -> kind encode variable maximum = ffqp_fields
+extern c clear_index job i = ffqp_clear
+extern c add_enc_queue job capacity -> index = ffqp_enc_queue
+extern c add_encoder job queue i limit maximum -> status = ffqp_encoder
+extern c alloc_mux_queue job capacity -> ready = ffqp_mux_queue
+extern c alloc_packet job -> ready = ffqp_packet
+extern c add_stream job i limiting -> index = ffqp_stream
+extern c limit_frames job index maximum = ffqp_limit
+
+private fn encoder_queue job n capacity shortest -> status
+  add_enc_queue job capacity queue?
+  if queue >> 63 return queue
+  for i in 0..n
+    fields job i kind encoded _ maximum?
+    if encoded && kind <= 1
+      limiting = shortest || maximum != 0x7fffffffffffffff
+      add_encoder job queue i limiting maximum code?
+      if code >> 63 return code
+      drop(code)
+    drop kind, encoded, maximum
+  return 0
+
+private fn mux_queue job n capacity shortest noMemory -> status
+  alloc_mux_queue job capacity allocated?
+  if !allocated return noMemory
+  alloc_packet job ready?
+  if !ready return noMemory
+  for i in 0..n
+    fields job i kind _ _ maximum?
+    if kind != 4
+      limit = maximum != 0x7fffffffffffffff
+      limiting = shortest || limit
+      add_stream job i limiting index?
+      if index >> 63 return index
+      if limit
+        limit_frames job index maximum?
+      drop(index)
+    drop kind, maximum
+  return 0
+
+fn ffmpeg_queue_plan job capacity shortest noMemory -> status
+  count job n?
+  av, fixed, interleaved, bounded, encodeBounded = 0, 0, 0, 0, 0
+  for i in 0..n
+    clear_index job i?
+    fields job i kind enc variable maximum?
+    eligible = enc && kind <= 1
+    limit = maximum != 0x7fffffffffffffff
+    interleaved +%= kind != 4
+    av +%= eligible
+    fixed |= enc && kind == 1 && !variable
+    bounded |= limit
+    encodeBounded |= limit && eligible
+    drop kind, enc, variable, maximum
+  if !((interleaved > 1 && shortest) || (interleaved && bounded) || fixed) return 0
+  if (shortest && av > 1) || encodeBounded || fixed
+    encoder_queue job n capacity shortest code?
+    if code >> 63 return code
+  if interleaved > av return mux_queue(job, n, capacity, shortest, noMemory)?
+  return 0

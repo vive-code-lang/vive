@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/rgb2rgb_template.c and x86/rgb2rgb.c.
+import ../../registered/planes.vive
+places: word
+arithmetic wrapping
+
+fn sws_interleave_bytes a b:bytes edit dst:mutbytes width height a0 b0 d0 as bs ds
+  invoke sws_copy_lane a dst a0 as 1 d0 ds 2 width height ?
+  second = d0 + 1
+  invoke sws_copy_lane b dst b0 bs 1 second ds 2 width height ?
+
+fn sws_deinterleave_bytes src:bytes edit a b:mutbytes width height s0 a0 b0 ss as bs
+  invoke sws_copy_lane src a s0 ss 2 a0 as 1 width height ?
+  second = s0 + 1
+  invoke sws_copy_lane src b second ss 2 b0 bs 1 width height ?

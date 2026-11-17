@@ -8,7 +8,8 @@ from bsf import annexb_build
 HERE = Path(__file__).resolve().parent
 ROOTS = ("flite_file_text", "flite_init", "flite_uninit", "flite_chunk",
          "flite_formats", "flite_config", "flite_activate")
-COMPONENTS = ("--enable-libflite", "--enable-filter=flite,amix,aresample,aformat",
+FILTER = "--enable-filter=flite"
+COMPONENTS = ("--enable-libflite", FILTER, "--enable-filter=amix,aresample,aformat",
               "--enable-encoder=pcm_s16le", "--enable-muxer=pcm_s16le,framecrc")
 
 

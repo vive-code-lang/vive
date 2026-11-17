@@ -1,0 +1,11 @@
+This Surface implementation and its native ABI adapt FFmpeg 8.1.1
+libavformat/mov_chan.c, copyright (c) 2011 Justin Ruggles, libavformat/movenc.c, copyright (c) 2003 Thomas Raivio, (c) 2004 Gildas Bazin,
+(c) 2009 Baptiste Coudurier, and libavformat/isom.c,
+copyright (c) 2001 Fabrice Bellard, (c) 2002 Francois Revol and
+(c) 2006 Baptiste Coudurier. The GNU Lesser General Public License, version
+2.1 or later, applies.
+
+The named layout and mask registries retain the pinned FFmpeg order, including
+alternate tags for the same output mask. The shared channel selection builds
+on the earlier Vive QuickTime channel work at
+a8a2e0dd3acf11e9aec66296d569c1103a82d1f4.

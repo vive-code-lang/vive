@@ -21,48 +21,75 @@
  enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
 --- a/libavformat/mov.c
 +++ b/libavformat/mov.c
-@@ -6759,4 +6759,7 @@
- }
+@@ -6760,5 +6760,8 @@
  
 +#if CONFIG_LIBVIVE_SPHERE_FORMATS
 +#include <sphere_formats/mov_adapter.h>
 +#else
  static int mov_read_sv3d(MOVContext *c, AVIOContext *pb, MOVAtom atom)
  {
-@@ -6969,4 +6972,6 @@
- }
+     AVStream *st;
+     MOVStreamContext *sc;
+@@ -6959,12 +6962,14 @@
+         return AVERROR_INVALIDDATA;
+     }
  
+     sc->spherical = av_spherical_alloc(&sc->spherical_size);
+     if (!sc->spherical)
+         return AVERROR(ENOMEM);
+ 
+     sc->spherical->projection = projection;
+ 
+     return 0;
+ }
 +#endif
 +
- static int mov_read_eyes(MOVContext *c, AVIOContext *pb, MOVAtom atom)
- {
-@@ -7237,4 +7242,5 @@
- }
+ 
+@@ -7238,5 +7243,6 @@
  
 +#if !CONFIG_LIBVIVE_SPHERE_FORMATS
  static int mov_parse_uuid_spherical(MOVStreamContext *sc, AVIOContext *pb, size_t len)
  {
-@@ -7299,4 +7305,6 @@
+     int ret = 0;
+     uint8_t *buffer = av_malloc(len + 1);
+@@ -7290,12 +7296,14 @@
+         if (val)
+             sc->spherical->pitch = strtol(val, NULL, 10) * (1 << 16);
+         val = av_stristr(buffer, "<GSpherical:InitialViewRollDegrees>");
+         if (val)
+             sc->spherical->roll = strtol(val, NULL, 10) * (1 << 16);
+     }
+ 
+ out:
+     av_free(buffer);
      return ret;
  }
-+
 +#endif
++
  
- static int mov_read_uuid(MOVContext *c, AVIOContext *pb, MOVAtom atom)
 --- a/libavformat/matroskadec.c
 +++ b/libavformat/matroskadec.c
-@@ -2360,4 +2360,7 @@
- }
+@@ -2361,5 +2361,8 @@
  
 +#if CONFIG_LIBVIVE_SPHERE_FORMATS
 +#include <sphere_formats/matroska_adapter.h>
 +#else
  static int mkv_create_display_matrix(AVStream *st,
                                       const MatroskaTrackVideoProjection *proj,
-@@ -2495,4 +2498,6 @@
+                                      void *logctx)
+ {
+@@ -2486,12 +2489,14 @@
+     spherical->bound_right  = r;
+     spherical->bound_bottom = b;
+ 
+     if (!av_packet_side_data_add(&st->codecpar->coded_side_data, &st->codecpar->nb_coded_side_data,
+                                  AV_PKT_DATA_SPHERICAL, spherical, spherical_size, 0)) {
+         av_freep(&spherical);
+         return AVERROR(ENOMEM);
+     }
+ 
      return 0;
  }
-+
 +#endif
++
  
- static int mkv_parse_dvcc_dvvc(AVFormatContext *s, AVStream *st, const MatroskaTrack *track,

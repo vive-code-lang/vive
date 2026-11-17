@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 /* Record real registered callbacks and public send/receive results, including PCM planes. */
 #include <assert.h>
+#include <fenv.h>
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -9,6 +10,7 @@
 #include "libavcodec/avcodec.h"
 #include "libavcodec/codec_internal.h"
 #include "libavutil/intreadwrite.h"
+#include "libavutil/cpu.h"
 
 static void message(void *ctx, int level, const char *format, va_list args)
 {
@@ -50,6 +52,15 @@ int main(int argc, char **argv)
     FILE *packets = fopen(argv[6], "rb"), *pcm = fopen(argv[7], "wb");
     assert(ctx && frame && pkt && packets && pcm);
     av_log_set_callback(message);
+    const char *rounding = getenv("VIVE_MPA_TEST_ROUND");
+    if (rounding) {
+        const int modes[] = { FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD };
+        assert(fesetround(modes[atoi(rounding)]) == 0);
+    }
+    if (getenv("VIVE_MPA_TEST_SCALAR"))
+        av_force_cpu_flags(0);
+    if (getenv("VIVE_MPA_TEST_BITEXACT"))
+        ctx->flags |= AV_CODEC_FLAG_BITEXACT;
     ctx->sample_rate = atoi(argv[3]);
     ctx->opaque = &deny;
     ctx->get_buffer2 = allocate;
@@ -103,6 +114,8 @@ int main(int argc, char **argv)
     av_packet_free(&pkt);
     av_frame_free(&frame);
     avcodec_free_context(&ctx);
+    if (rounding)
+        printf("fenv %d %d\n", fegetround(), fetestexcept(FE_ALL_EXCEPT));
     assert(!ferror(packets) && !ferror(pcm));
     fclose(packets);
     fclose(pcm);

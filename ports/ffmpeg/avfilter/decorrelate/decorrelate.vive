@@ -4,7 +4,7 @@ import ../../avutil/lfg/lfg.vive
 
 places: word
 places src:bytes
-places dst mx my rng workspace digest:mutbytes
+places dst mx my rng workspace:mutbytes
 arithmetic wrapping
 
 private ambient unsigned f64.from_u32
@@ -49,16 +49,16 @@ extern c allocate_stage ctx channel stage length b0 b1 a1 = vdc_allocate_stage
 extern c release_stage ctx channel stage = vdc_release_stage
 extern c release_table ctx = vdc_release_table
 
-fn decorrelate_config rng workspace digest ctx requested channels stages rate big oom -> status
+fn decorrelate_config rng workspace ctx requested channels stages rate big oom -> status
   if requested == 0xffffffffffffffff
     next_seed ctx seed ?
   else
     seed = requested
-  ff_lfg_seed rng workspace digest seed big ?
+  lfg_seed(rng, workspace, seed, big)?
   allocate_table .. else out_of_memory
   for channel in 0..channels
     for stage in 0..stages
-      draw = ff_lfg_next(rng, big)?
+      draw = lfg_draw(rng, big, 0)?
       coefficients rate draw length b0 b1 a1 ?
       allocate_stage .. else out_of_memory
       drop draw, length, b0, b1, a1

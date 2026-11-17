@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c copy_field ctx field start n -> address = vhw_copy_field
+extern c lookup_type name -> type = vhw_lookup_type
+extern c by_name name -> dev = vhw_by_name
+extern c default_name type -> name = vhw_default_name
+extern c remember_name ctx name = vhw_remember_name
+extern c suffix ctx pos -> address = vhw_suffix
+extern c parse_options ctx pos -> code = vhw_parse_options
+extern c create ctx type device -> code = vhw_create
+extern c derive ctx type src -> code = vhw_derive
+extern c append() -> dev = vhw_append
+extern c store_device ctx type dev target = vhw_store_device
+extern c error ctx reason code = vhw_error
+extern c unref_device ctx = vhw_unref
+extern c free_inputs ctx = vhw_free_inputs
+
+# The type ends at ':', '=' or '@'. A name following '=' has its own
+# delimiters, including ',' for device options without an explicit device.
+private fn token src:bytes, pos named -> stop
+  i = pos
+  while i < src.len
+    c = src[i]
+    if c == 58 || c == 64 return i
+    if named
+      if c == 44 return i
+    else
+      if c == 61 return i
+    i += 1
+  return i
+
+fn ffmpeg_hw_parse ctx, arg:bytes, target nomem invalid -> result
+  i = token(arg, 0, 0)?
+  type_name = copy_field(ctx, 0, 0, i)?
+  code = nomem
+  if type_name == 0
+    goto failed
+  type = lookup_type(type_name)?
+  if type == 0
+    reason = 1
+    goto bad
+  separator = 0
+  if i < arg.len
+    separator = arg[i]
+  if separator == 61
+    begin = i + 1
+    i = token(arg, begin, 1)?
+    name = copy_field(ctx, 1, begin, i - begin)?
+    if name == 0
+      goto failed
+    existed = by_name(name)?
+    if existed
+      reason = 2
+      goto bad
+    separator = 0
+    if i < arg.len
+      separator = arg[i]
+  else
+    name = default_name(type)?
+    if name == 0
+      goto failed
+    remember_name(ctx, name)?
+  device = 0
+  if separator == 64
+    src_name = suffix(ctx, i + 1)?
+    src = by_name(src_name)?
+    if src == 0
+      reason = 3
+      goto bad
+    code = derive(ctx, type, src)?
+    goto created
+  if separator == 58
+    begin = i + 1
+    i = begin
+    while i < arg.len
+      if arg[i] == 44
+        goto device_options
+      i += 1
+    if i != begin
+      device = suffix(ctx, begin)?
+    goto open
+    device_options:
+    if i != begin
+      device = copy_field(ctx, 2, begin, i - begin)?
+      if device == 0
+        goto failed
+    separator = 44
+  if separator == 44
+    code = parse_options(ctx, i + 1)?
+    if code >> 63
+      reason = 4
+      goto bad
+  else
+    if separator != 0
+      reason = 5
+      goto bad
+  open:
+  code = create(ctx, type, device)?
+  created:
+  if code >> 63
+    goto failed
+  dev = append()?
+  if dev == 0
+    code = nomem
+    goto failed
+  store_device(ctx, type, dev, target)?
+  code = 0
+  goto done
+  bad:
+  error(ctx, reason, invalid)?
+  code = invalid
+  goto done
+  failed:
+  error(ctx, 0, code)?
+  unref_device(ctx)?
+  done:
+  free_inputs(ctx)?
+  return code
+
+fn ffmpeg_hw_from_type ctx type device target nomem -> result
+  code = nomem
+  name = default_name(type)?
+  if name == 0
+    goto failed
+  remember_name(ctx, name)?
+  code = create(ctx, type, device)?
+  if code >> 63
+    error(ctx, 0, code)?
+    goto failed
+  dev = append()?
+  if dev == 0
+    code = nomem
+    goto failed
+  store_device(ctx, type, dev, target)?
+  return 0
+  failed:
+  free_inputs(ctx)?
+  unref_device(ctx)?
+  return code

@@ -1,4 +1,4 @@
-"""Build the original raw AVC, HEVC and VVC demuxer probes."""
+"""Build the registered raw video format probes in FFmpeg."""
 from pathlib import Path
 from shutil import copyfile
 import sys
@@ -10,16 +10,25 @@ from bsf import annexb_build
 
 AVC = ("avc_raw_probe",)
 WIDE = ("h26x_wide_raw_probe",)
-FLAGS = ("--enable-demuxer=h264,hevc,vvc", "--enable-parser=h264,hevc,vvc",
-         "--enable-decoder=h264,hevc,vvc", "--enable-muxer=rawvideo,framecrc,framemd5")
+MPEG = ("mpeg_video_probe",)
+VC1 = ("vc1_video_probe",)
+H261 = ("h261_video_probe",)
+H263 = ("h263_video_probe",)
+M4V = ("mpeg4_video_probe",)
+FLAGS = ("--enable-demuxer=h264,hevc,vvc,vc1,mpegvideo,mpegps,mpegts,mov,h261,h263,m4v", "--enable-parser=h264,hevc,vvc,vc1,mpegvideo,h261,h263,mpeg4video",
+         "--enable-bsf=extract_extradata", "--enable-decoder=h264,hevc,vvc,vc1,mpeg1video,mpeg2video,h261,h263,mpeg4", "--enable-encoder=h261,h263", "--enable-muxer=rawvideo,framecrc,framemd5,h261,h263")
 
 
 def library(out, native, cc, runtime, flags=()):
     out.mkdir(parents=True, exist_ok=True)
     header = "vive_h26x_raw_probe.h"
     copyfile(HERE / header, out / header)
+    adapter = "vive_raw_video_probe_adapter.h"
+    copyfile(HERE / adapter, out / adapter)
     return archive_exports(out, native, runtime, cc, header, "libvive_raw_probe.a",
-                           [(HERE / "annexb.vive", (*AVC, *WIDE), ())], flags)
+                           [(HERE / "annexb.vive", (*AVC, *WIDE), ()),
+                            (HERE / "startcodes.vive", (*MPEG, *VC1), ()),
+                            (HERE / "pictures.vive", (*H261, *H263, *M4V), ())], flags)
 
 
 if __name__ == "__main__":

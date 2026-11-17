@@ -1,0 +1,120 @@
+--- a/configure
++++ b/configure
+@@ -328,6 +328,7 @@
+   --enable-mediacodec      enable Android MediaCodec support [no]
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-swscale-yuv-unpack use checked packed YUV readers [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+   --enable-openal          enable OpenAL 1.1 capture support [no]
+@@ -2062,6 +2063,7 @@
+     liblcevc_dec
+     libmodplug
+     libmp3lame
++    libvive_swscale_yuv_unpack
+     libmysofa
+     liboapv
+     libopencv
+@@ -7324,6 +7326,8 @@
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_swscale_yuv_unpack && { require libvive_swscale_yuv_unpack vive_swscale_yuv_unpack.h vive_sws_unpack_yuv -lvive_swscale_yuv_unpack;
++                                        swscale_extralibs="$swscale_extralibs libvive_swscale_yuv_unpack_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+ enabled libnpp            && { test_cpp_condition "$(cd "$source_path"; pwd)/libavfilter/version_major.h" FF_API_LIBNPP_SUPPORT ||
+--- a/libswscale/rgb2rgb.c
++++ b/libswscale/rgb2rgb.c
+@@ -117,6 +117,13 @@
+ //plain C versions
+ #include "rgb2rgb_template.c"
+ 
++#if CONFIG_LIBVIVE_SWSCALE_YUV_UNPACK
++#include <swscale_yuv_unpack_adapter.h>
++#define FF_VIVE_INSTALL_UNPACK() ff_vive_install_unpack()
++#else
++#define FF_VIVE_INSTALL_UNPACK() ((void)0)
++#endif
++
+ /*
+  * RGB15->RGB16 original by Strepto/Astral
+  * ported to gcc & bugfixed : A'rpi
+@@ -127,12 +134,18 @@
+ av_cold void ff_sws_rgb2rgb_init(void)
+ {
+     rgb2rgb_init_c();
++#if !ARCH_AARCH64 && !ARCH_X86 && !ARCH_RISCV
++    FF_VIVE_INSTALL_UNPACK();
++#endif
+ #if ARCH_AARCH64
+     rgb2rgb_init_aarch64();
++    FF_VIVE_INSTALL_UNPACK();
+ #elif ARCH_RISCV
+     rgb2rgb_init_riscv();
++    FF_VIVE_INSTALL_UNPACK();
+ #elif ARCH_X86
+     rgb2rgb_init_x86();
++    FF_VIVE_INSTALL_UNPACK();
+ #elif ARCH_LOONGARCH64
+     rgb2rgb_init_loongarch();
+ #endif
+--- a/libswscale/rgb2rgb.h
++++ b/libswscale/rgb2rgb.h
+@@ -156,6 +156,17 @@
+                             int lumStride, int chromStride, int srcStride);
+ 
+ void ff_sws_rgb2rgb_init(void);
++#if CONFIG_LIBVIVE_SWSCALE_YUV_UNPACK
++struct AVFrame;
++typedef void FFViveFrameReader(const struct AVFrame *input, const struct AVFrame *output, int vs,
++                               uint8_t *y, uint8_t *u, uint8_t *v, const uint8_t *src,
++                               int w, int h, int ys, int cs, int ss);
++FFViveFrameReader ff_vive_yuyvtoyuv420, ff_vive_uyvytoyuv420;
++FFViveFrameReader ff_vive_yuyvtoyuv422, ff_vive_uyvytoyuv422;
++#define FF_READ_PACKED_YUV(name, ctx, vs, ...) ff_vive_##name(ff_vive_sws_frame(ctx, 0), ff_vive_sws_frame(ctx, 1), vs, __VA_ARGS__)
++#else
++#define FF_READ_PACKED_YUV(name, ctx, vs, ...) name(__VA_ARGS__)
++#endif
+ 
+ void rgb2rgb_init_aarch64(void);
+ void rgb2rgb_init_riscv(void);
+--- a/libswscale/swscale_unscaled.c
++++ b/libswscale/swscale_unscaled.c
+@@ -428,7 +428,7 @@
+     uint8_t *udst = dstParam[1] + dstStride[1] * srcSliceY / 2;
+     uint8_t *vdst = dstParam[2] + dstStride[2] * srcSliceY / 2;
+ 
+-    yuyvtoyuv420(ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
++    FF_READ_PACKED_YUV(yuyvtoyuv420, c, dstStride[2], ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
+                  dstStride[1], srcStride[0]);
+ 
+     if (dstParam[3])
+@@ -445,7 +445,7 @@
+     uint8_t *udst = dstParam[1] + dstStride[1] * srcSliceY;
+     uint8_t *vdst = dstParam[2] + dstStride[2] * srcSliceY;
+ 
+-    yuyvtoyuv422(ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
++    FF_READ_PACKED_YUV(yuyvtoyuv422, c, dstStride[2], ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
+                  dstStride[1], srcStride[0]);
+ 
+     return srcSliceH;
+@@ -459,7 +459,7 @@
+     uint8_t *udst = dstParam[1] + dstStride[1] * srcSliceY / 2;
+     uint8_t *vdst = dstParam[2] + dstStride[2] * srcSliceY / 2;
+ 
+-    uyvytoyuv420(ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
++    FF_READ_PACKED_YUV(uyvytoyuv420, c, dstStride[2], ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
+                  dstStride[1], srcStride[0]);
+ 
+     if (dstParam[3])
+@@ -476,7 +476,7 @@
+     uint8_t *udst = dstParam[1] + dstStride[1] * srcSliceY;
+     uint8_t *vdst = dstParam[2] + dstStride[2] * srcSliceY;
+ 
+-    uyvytoyuv422(ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
++    FF_READ_PACKED_YUV(uyvytoyuv422, c, dstStride[2], ydst, udst, vdst, src[0], c->opts.src_w, srcSliceH, dstStride[0],
+                  dstStride[1], srcStride[0]);
+ 
+     return srcSliceH;

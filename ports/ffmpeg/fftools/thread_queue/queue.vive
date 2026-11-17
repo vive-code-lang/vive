@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/thread_queue.c.
+places: word
+
+extern c shell_new -> q = fftq_alloc
+extern c init_cond q -> status = fftq_cond
+extern c init_mutex q -> status = fftq_mutex
+extern c new_streams q streams kind -> allocated = fftq_streams_alloc
+extern c new_values q kind -> allocated = fftq_values_alloc
+extern c new_indices q capacity -> allocated = fftq_indices_alloc
+extern c free_values q = fftq_values_free
+extern c free_indices q = fftq_indices_free
+extern c free_streams q = fftq_streams_free
+extern c free_cond q = fftq_cond_free
+extern c free_mutex q = fftq_mutex_free
+extern c release_shell q = fftq_free
+extern c acquire_lock q = fftq_lock
+extern c release_lock q = fftq_unlock
+extern c sleep_locked q = fftq_wait
+extern c wake_all q = fftq_wake
+extern c stream_count q -> n = fftq_count
+extern c get_state q i -> flags = fftq_flags
+extern c mark_state q i flags = fftq_mark
+extern c get_choked q -> value = fftq_choked
+extern c set_choked q value = fftq_choke
+extern c writable q -> capacity = fftq_writable
+extern c readable q -> count = fftq_readable
+extern c write_index q i -> status = fftq_index_write
+extern c write_value q data -> status = fftq_value_write
+extern c read_value q data -> status = fftq_value_read
+extern c read_index q -> stream = fftq_index_read
+extern c discard_value q data = fftq_discard
+
+fn ffmpeg_tq_free q
+  if q
+    free_values q?
+    free_indices q?
+    free_streams q?
+    free_cond q?
+    free_mutex q?
+    release_shell q?
+
+fn ffmpeg_tq_alloc streams size kind -> slot
+  shell_new q?
+  if !q return 0
+  init_cond q cond?
+  if cond
+    goto shell
+  init_mutex q mutex?
+  if mutex
+    free_cond q?
+    goto shell
+  new_streams q streams kind allocated?
+  if !allocated
+    goto release_all
+  new_values q kind values?
+  if !values
+    goto release_all
+  new_indices q size indices?
+  if indices return q
+  release_all:
+  ffmpeg_tq_free q?
+  return 0
+  shell:
+  release_shell q?
+  return 0
+
+private fn send_locked q i data bad eof -> status
+  get_state q i initial?
+  if initial & 1 return bad
+  next:
+  get_state q i flags?
+  if flags & 2
+    mark_state q i 1?
+    return eof
+  writable q room?
+  if !room
+    sleep_locked q?
+    drop room, flags
+    goto next
+  write_index q i indexResult?
+  if indexResult >> 63 return indexResult
+  write_value q data stored?
+  if !(stored >> 63)
+    wake_all q?
+  return stored
+
+fn ffmpeg_tq_send q i data bad eof -> status
+  acquire_lock q?
+  send_locked q i data bad eof sent?
+  release_lock q?
+  return sent
+
+private fn receive_one q data again eof -> status stream
+  get_choked q choked?
+  if choked return again, 0xffffffffffffffff
+  next:
+  read_value q data item?
+  if !(item >> 63)
+    read_index q i?
+    get_state q i flags?
+    if !(flags & 2) return 0, i
+    discard_value q data?
+    drop item, i, flags
+    goto next
+  stream_count q n?
+  done = 0
+  for i in 0..n
+    get_state q i state?
+    if state
+      if !(state & 2)
+        mark_state q i 2?
+        return eof, i
+      done +%= 1
+    drop(state)
+  if done == n return eof, 0xffffffffffffffff
+  return again, 0xffffffffffffffff
+
+fn ffmpeg_tq_receive q data again eof -> status stream
+  acquire_lock q?
+  next:
+  readable q before?
+  receive_one q data again eof result which?
+  readable q after?
+  if before != after
+    wake_all q?
+  if result == again
+    sleep_locked q?
+    drop before, after, result, which
+    goto next
+  release_lock q?
+  return result, which
+
+fn ffmpeg_tq_finish q i direction
+  acquire_lock q?
+  mark_state q i direction?
+  if direction == 1
+    set_choked q 0?
+  wake_all q?
+  release_lock q?
+
+fn ffmpeg_tq_choke q value
+  acquire_lock q?
+  get_choked q previous?
+  set_choked q value?
+  if previous != value
+    wake_all q?
+  release_lock q?

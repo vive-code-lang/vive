@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../rows.vive
+import ../planes.vive
+places: word
+places weights dither:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws_power
+
+private fn plane_sample rows weights x bits phase mode vector native_big -> pixel
+  bytes = 2
+  if bits == 16
+    bytes = 4
+  if mode == 1
+    raw = sws_out_row_sample(rows, 0, x, bytes)?
+    if vector != 0 && bits != 8
+      if bits == 16
+        return min(((raw + 4) & 0xffffffff) >> 3, 65535)
+      shift = 15 - bits
+      return min(((raw + (1 << (shift - 1))) & 65535) >> shift, (1 << bits) - 1)
+    if bits == 8
+      sum = raw + phase
+      sar v sum 7 32
+    else
+      shift = 15 - bits
+      if bits == 16
+        shift = 3
+      sum = raw + (1 << (shift - 1))
+      sar v sum shift 32
+    return sws_v_clip(v, bits)?
+  shift = 27 - bits
+  bias = 1 << (shift - 1)
+  if bits == 8
+    bias = phase << 12
+  if bits == 16
+    shift = 15
+    bias = 16384 - 0x40000000
+  total = sws_out_dot(rows, weights, x, bytes, native_big, bias)?
+  sar v total shift 32
+  if bits == 16
+    v += 32768
+  return sws_v_clip(v, bits)?
+
+fn plane rows weights dither edit dst, width prefix vector_end bits mode before align_correction input_correction big native_big phase
+  bytes = 1
+  if bits != 8
+    bytes = 2
+  if bits == 32
+    bytes = 4
+  for x in 0..max(prefix, width)
+    in_vector = (x >= prefix) && (x < vector_end)
+    to = before + x * bytes
+    if in_vector != 0 && bits != 8
+      # VSX's AltiVec store ignores the four low address bits. Input is
+      # loaded at the exact source address. The ABI supplies the row's
+      # displacement to that 16-byte boundary in before.
+      if to < align_correction
+        continue
+      to -= align_correction
+    if to + bytes <= dst.len
+      seed = 0
+      if bits == 8
+        seed = dither[(x + phase) & 7]
+      source_x = x
+      depth = bits
+      if bits == 32
+        depth = 16
+        if in_vector != 0
+          source_x -= input_correction
+      value = plane_sample(rows, weights, source_x, depth, seed, mode, in_vector, native_big)?
+      layout = 0
+      if bits == 32
+        layout = 32
+      invoke sws_out_write_sample dst to bits big value layout ?

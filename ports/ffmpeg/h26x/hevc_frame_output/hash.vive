@@ -31,6 +31,38 @@ fn hevc_hash_plane plane expected:bytes edit workspace scratch digest:mutbytes f
   d = digest.u64le[8]
   return (a ^ b | c ^ d) == 0
 
+private fn hex_digit bits -> digit = if bits < 10 then bits + 48 else bits + 87
+
+private fn append_digest data:bytes msg:mutbytes at -> stop
+  p = at
+  i = 0
+  while i < 16
+    v = Word(data[i])
+    hi = hex_digit(v >> 4)?
+    lo = hex_digit(v & 15)?
+    write msg[edit p] u8(hi, lo)
+    i += 1
+  return p
+
+fn hevc_hash_message expected digest:bytes edit msg:mutbytes start plane matched -> stop
+  at = start
+  if matched != 0
+    at = msg.write(at, "plane ")?
+  else
+    at = msg.write(at, "mismatching checksum of plane ")?
+  write msg[edit at] u8((48 + plane))
+  if matched != 0
+    at = msg.write(at, " - correct ")?
+  else
+    at = msg.write(at, " - ")?
+  at = append_digest(digest, msg, at)?
+  if matched == 0
+    at = msg.write(at, " != ")?
+    at = append_digest(expected, msg, at)?
+  at = msg.write(at, "; ")?
+  msg[at] = 0
+  return at
+
 extern c descriptor job -> known wide cx cy = ff_vive_hhash_desc
 extern c reserve_swap job -> status = ff_vive_hhash_swap
 extern c have_plane job index -> yes = ff_vive_hhash_has

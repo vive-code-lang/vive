@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import layout.vive
+import preferences.vive
+places: word
+arithmetic wrapping
+extern c channel job index -> id = ff_vive_qt_choice_channel
+extern c outputs job tag mask = ff_vive_qt_choice_outputs
+extern c allocate job -> made = ff_vive_qt_choice_alloc
+extern c store job index label = ff_vive_qt_choice_store
+extern c release job = ff_vive_qt_choice_free
+extern c publish job = ff_vive_qt_choice_publish
+
+namespace qt_chan
+
+private fn matches job tag count -> yes
+  if (tag & 65535) != count return 0
+  start, width = qt_chan_row(tag)?
+  if !width return 0
+  for i in 0..count
+    id = channel(job, i)?
+    if (id & 0xffffffff) != qt_chan_layouts[start + i] return 0
+  return 1
+
+private fn preferred job codec count -> tag
+  at = 0
+  scan:
+  registered = qt_chan_codecs[at]
+  if !registered return 0
+  if registered != codec
+    at += 2
+    goto scan
+  profile = qt_chan_codecs[at + 1]
+  start = qt_chan_preference_ends[profile]
+  end = qt_chan_preference_ends[profile + 1]
+  for i in start..end
+    candidate = qt_chan_preferences[i]
+    yes = matches(job, candidate, count)?
+    if yes return candidate
+  return 0
+
+private fn output_label id -> label
+  if id <= 17 return id + 1
+  if id == 31 || id == 32 return id + 4
+  if id == 35 return 37
+  if id == 29 || id == 30 return id + 9
+  return 0
+
+fn choose job codec count order mask no_system nomem -> status
+  tag = preferred(job, codec, count)?
+  outputs(job, tag, 0)?
+  if tag return 0
+  if order == 1 && mask < 0x40000
+    outputs(job, 0x10000, mask)?
+    return 0
+  if !order return no_system
+  made = allocate(job)?
+  if !made return nomem
+  for i in 0..count
+    id = channel(job, i)?
+    label = output_label(id)?
+    if !label
+      release(job)?
+      return no_system
+    store(job, i, label)?
+  publish(job)?
+  return 0

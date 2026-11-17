@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Apple Core Audio Format, FFmpeg 8.1.1, Copyright (c) 2007 Justin Ruggles.
+# Each NUL-terminated codec enum name is followed by its four wire bytes.
+# Their order selects the preferred tag for each codec.
+table caf_codecs u8
+  "AAC" 0 "aac "
+  "AAC" 0 "aacl"
+  "AC3" 0 "ac-3"
+  "ADPCM_IMA_QT" 0 "ima4"
+  "ADPCM_IMA_WAV" 0 109 115 0 17
+  "ADPCM_MS" 0 109 115 0 2
+  "ALAC" 0 "alac"
+  "AMR_NB" 0 "samr"
+  "GSM" 0 "agsm"
+  "GSM_MS" 0 109 115 0 49
+  "ILBC" 0 "ilbc"
+  "FLAC" 0 "flac"
+  "MACE3" 0 "MAC3"
+  "MACE6" 0 "MAC6"
+  "MP1" 0 ".mp1"
+  "MP2" 0 ".mp2"
+  "MP3" 0 ".mp3"
+  "MP3" 0 109 115 0 85
+  "OPUS" 0 "opus"
+  "PCM_ALAW" 0 "alaw"
+  "PCM_MULAW" 0 "ulaw"
+  "QCELP" 0 "Qclp"
+  "QDM2" 0 "QDM2"
+  "QDMC" 0 "QDMC"
+  "PCM_S8" 0 "lpcm"
+  "PCM_S16LE" 0 "lpcm"
+  "PCM_S16BE" 0 "lpcm"
+  "PCM_S24LE" 0 "lpcm"
+  "PCM_S24BE" 0 "lpcm"
+  "PCM_S32LE" 0 "lpcm"
+  "PCM_S32BE" 0 "lpcm"
+  "PCM_F32LE" 0 "lpcm"
+  "PCM_F32BE" 0 "lpcm"
+  "PCM_F64LE" 0 "lpcm"
+  "PCM_F64BE" 0 "lpcm"
+end
+
+table caf_identity u8
+  "caf" 0 "Apple CAF (Core Audio Format)" 0 "audio/x-caf"
+end
+
+# Default audio codec and internal FFOutputFormat flags.
+table caf_mux_fields u32
+  0x10001 4
+end
