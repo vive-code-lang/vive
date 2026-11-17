@@ -10,10 +10,10 @@ private fn store_weight(input) -> code
   sext(value, input, 32)
   if (value >> 63) != 0
     n = 0 -% value
-    select.lt(n, 1024, n, 1024, n)
+    n = min(1024, n)
     value = 0 -% n
     goto round
-  select.lt(value, 1024, value, 1024, value)
+  value = min(1024, value)
   n = value +% 64 >> 7
   value -%= n
   round:
@@ -88,8 +88,7 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
     row = delta <<% 5
     n |= row
     dst.u8[pos] = n
-    drop(value)
-    drop(delta)
+    drop value, delta
     pos +%= 1
     index +%= 1
   if pos != at

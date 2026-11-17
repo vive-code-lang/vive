@@ -23,10 +23,10 @@ private fn coeff(data, pos unit) -> val
 
 private fn put_coeff(data:mutbytes, pos unit, edit val)
   if unit == 1
-    val = val & 0xffff
+    val &= 0xffff
     data.u16le[pos] = val
     return
-  val = val & 0xffffffff
+  val &= 0xffffffff
   data.u32le[pos] = val
 
 private fn add_sample(pixels, pos unit maxval delta)
@@ -37,7 +37,7 @@ private fn add_sample(pixels, pos unit maxval delta)
   clip:
   sar(clipped, delta, 6, 32)
   sample +%= clipped
-  select.lt(clipped, maxval, sample, maxval, sample)
+  clipped = min(maxval, sample)
   select.lt(sample, sample, 0x8000000000000000, clipped, 0)
   if unit == 1
     pixels[pos] = sample
@@ -398,7 +398,7 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
 private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
   let result
   result = val *% qmul
-  result = result +% bias
+  result +%= bias
   sar(result, result, shift, 32)
   invoke put_coeff(dst, at, unit, result) ?
 

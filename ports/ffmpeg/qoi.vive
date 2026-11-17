@@ -172,8 +172,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     invoke qoi_pack(..) else discard
     invoke qoi_hash(..) else discard
     owner.store(table, slot, px) else discard
-    drop(slot)
-    drop(px)
+    drop slot, px
     alpha = a
     guard ch == 3 else emit
     alpha = 0xff

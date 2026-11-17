@@ -231,8 +231,7 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
     invoke enc_sample(.., x) else failed
     invoke enc_next(..) else failed
     invoke bits_write(.., x) else failed
-    drop(x)
-    drop(z)
+    drop x, z
     i +%= 1
     at +%= stride
   # The Rice parameter occupies four bits for method 0 or five for method 1.

@@ -109,8 +109,7 @@ private fn mp3_synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots chan
     invoke mp3_synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, ..) ?
     offset = next
     dither = residual
-    drop(next)
-    drop(residual)
+    drop next, residual
     slot +%= 1
   until slot >= slots
 

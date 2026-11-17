@@ -16,7 +16,7 @@ private fn scc_field(edit out, pos val, edit next)
     goto emit
   guard val < 10 else emit
   out.u8[p] = 48
-  p = p +% 1
+  p +%= 1
   emit:
   invoke ff_decimal(out, p, mag, sign, end) ?
   next = end

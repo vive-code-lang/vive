@@ -18,8 +18,7 @@ private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes,
     static for field in [x, y]
       work.u16le[at] = field
       at +%= 2
-    drop(x)
-    drop(y)
+    drop x, y
     pairs -%= 1
 
 # Decode big_values and count1 into 576 signed little-endian 16-bit words.

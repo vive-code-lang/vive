@@ -77,8 +77,7 @@ fn gif_next_image(src, start) -> descriptor alpha disposal eof
     invoke gif_graphics_control(src[body,4], trans, method) ?
     index = trans
     kind = method
-    drop(trans)
-    drop(method)
+    drop trans, method
     skip:
     next = gif_subblocks_end(src, at)?
     at = next

@@ -55,7 +55,7 @@ fn wav_info_header(header:mutbytes, extra) -> written
     size = header.u32le[4]
     guard size != 0xffffffff else done
     sum = size +% extra
-    select.lt(sum, sum, 0xffffffff, sum, 0xffffffff)
+    sum = min(sum, 0xffffffff)
     header.u32le[4] = sum
     goto done
   size = header.u64le[20]
@@ -140,8 +140,7 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> 
   else
     field = &item.mux
   ref.word(code, field)
-  drop(field)
-  drop(item)
+  drop field, item
   if code != key
     index +%= 1
     goto scan
@@ -204,8 +203,7 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
       len +%= 1
       store:
       wav_info_put(edit entries, edit src, edit id, at, len)?
-    drop(at)
-    drop(len)
+    drop at, len
     goto item
 
 # Write the common subchunk header and terminator. The caller fills the value
@@ -309,8 +307,7 @@ fn wav_info_encode(edit src, edit dst, exact pipe prefix) -> written
   invoke wav_info_read(..) else failed
   view = &entries
   invoke wav_info_render(view, ..) else release
-  drop(view)
-  drop(entries)
+  drop view, entries
   return
   release:
   drop(view)

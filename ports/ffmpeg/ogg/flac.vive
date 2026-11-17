@@ -361,8 +361,7 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
     pos = items
     saved = count
     while saved != 0
-      drop(at)
-      drop(end)
+      drop at, end
       at, end = ogg_string(src, pos)?
       remove = ogg_omit_tag(src, at, end, mask)?
       if remove == 0
@@ -428,8 +427,7 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
       out +%= 1
     next:
     pos = end
-    drop(at)
-    drop(end)
+    drop at, end
     entries -%= 1
     goto entry
   if exact == 0

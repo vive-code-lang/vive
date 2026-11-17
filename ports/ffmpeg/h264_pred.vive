@@ -84,8 +84,7 @@ private fn pred_gradient(plane:bytes, center step unit radius) -> slope
     invoke pred_read(plane, below, unit, lo) ?
     hi = (hi -% lo) *% k
     total +%= hi
-    drop(hi)
-    drop(lo)
+    drop hi, lo
     k +%= 1
   until k > radius
   if radius == 4
@@ -127,7 +126,7 @@ private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
     at = start
     repeat
       sar(sample, b, 5, 32)
-      select.lt(hi, cap, sample, cap, sample)
+      hi = min(cap, sample)
       select.lt(sample, sample, 0x8000000000000000, hi, 0)
       invoke pred_write(.., sample) ?
       at +%= unit
@@ -296,7 +295,7 @@ private fn edge4(primary secondary extra corner index bits mask) -> value
     goto extract
   packed = extra
   lane = index -% 9
-  select.lt(lane, 3, lane, 3, lane)
+  lane = min(3, lane)
   extract:
   value = packed >>% (lane *% bits)
   value &= mask
@@ -505,8 +504,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   l2 = 0
   l3 = 0
   if height != 8
-    drop(l2)
-    drop(l3)
+    drop l2, l3
     band = 2
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
     band = 3
@@ -515,8 +513,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   top1 = 0
   which = edges & 1
   if which != 0
-    drop(top0)
-    drop(top1)
+    drop top0, top1
     next = unit
     top0 = pred_sum(plane, top, next, four, unit)?
     offset = top +% half
@@ -541,15 +538,13 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     dest +%= stride
     stripe +%= 1
   until stripe >= four
-  drop(a)
-  drop(b)
+  drop a, b
   band +%= 1
   row = band *% four
   if row < height
     guard tight == 1 else stripe_start
     guard band == 2 else stripe_start
-    drop(l2)
-    drop(l3)
+    drop l2, l3
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
     which = 3
     l3 = chroma_band_sum(plane, origin, stride, unit, which, flags)?
@@ -580,7 +575,7 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
   slot = first
   sum = 0
   repeat
-    select.lt(ix, last, i, last, i)
+    ix = min(last, i)
     at = ix *% step +% start
     invoke pred_read(.., b) ?
     if last < i
@@ -593,12 +588,11 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
     invoke pred_read(.., a) ?
     following:
     ix = i +% 1
-    select.lt(ix, last, ix, last, ix)
+    ix = min(last, ix)
     at = ix *% step +% start
     invoke pred_read(.., c) ?
     tmp = b *% 2 +% a +% c +% 2 >> 2
-    drop(a)
-    drop(c)
+    drop a, c
     publish:
     at = slot *% 2
     taps.u16le[at] = tmp
@@ -645,11 +639,11 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
   third = first +% 2
   if mirror == 1
     static for field in [first, second, third]
-      select.lt(field, 16, field, 16, field)
+      field = min(16, field)
     static for field in [first, second, third]
       field = 16 -% field
     goto read
-  select.lt(third, 24, third, 24, third)
+  third = min(24, third)
   read:
   at = first *% 2
   a = taps.u16le[at]

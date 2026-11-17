@@ -11,10 +11,10 @@ places dst:mutbytes
 
 private fn mp3_put8(dst, edit at, val)
   dst[at] = val
-  at = at +% 1
+  at +%= 1
 private fn mp3_put16(dst, edit at, val)
   dst.u16le[at] = val
-  at = at +% 2
+  at +%= 2
 
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
@@ -53,7 +53,7 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
       # Long region addresses select two cumulative scalefactor-band boundaries.
       band1 = (body >> 3 & 15) +% 1
       band2 = (body & 7) +% band1 +% 1
-      select.lt(band2, 22, band2, 22, band2)
+      band2 = min(22, band2)
       base = rateIndex *% 23
       r0 = base +% band1
       invoke mp3_long_bands(r0) ?
@@ -81,7 +81,7 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
       select.eq(longEnd, mixed, 0, 0, longEnd)
       select.eq(shortStart, mixed, 0, 0, 3)
     static for r in [r0, r1]
-      select.lt(r, big, r, big, r)
+      r = min(big, r)
     r2 = big -% r1
     r1 -%= r0
     pre = tail >> 2

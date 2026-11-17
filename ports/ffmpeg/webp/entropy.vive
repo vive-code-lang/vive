@@ -51,7 +51,7 @@ fn webp_meta_count(meta:bytes) -> groups
   while at < size
     n = (meta.u32be[at]) >> 8
     n &= 65535
-    select.lt(maximum, maximum, n, n, maximum)
+    maximum = max(maximum, n)
     at +%= 4
   groups = maximum +% 1
 
@@ -73,7 +73,7 @@ private fn webp_distance(code width) -> distance
   index = code -% 1
   invoke webp_offsets(index) ?
   biased = (index >> 5) *% width +% (index & 31)
-  select.lt(biased, biased, 9, 9, biased)
+  biased = max(biased, 9)
   distance = biased -% 8
 
 # Decode one entropy image into private ARGB pixels. The five canonical
@@ -144,8 +144,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
     reference = i -% decoded_distance
     drop(decoded_distance)
     pending = count
-    drop(count)
-    drop(distance)
+    drop count, distance
     repeat
       at = reference <<% 2
       pixel = dst.u32be[at]

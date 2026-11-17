@@ -21,7 +21,7 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   guard frames != 0 else empty
   size = frames *% denom -% fraction +% increment -% 1
   divmod(n, rem, size, increment) ?
-  select.lt(n, limit, n, limit, n)
+  n = min(limit, n)
   guard n != 0 else empty
   first = fraction <<% 32
   divmod(first, rem, first, denom) ?

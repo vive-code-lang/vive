@@ -15,7 +15,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   word = src.u16le[0]
   guard word == 0x4d42 else publish
   f = src.u32le[2]
-  select.lt(limit, logical, f, logical, f)
+  limit = min(logical, f)
   read src[10] u32le(start, dib)
   word = dib +% 14
   result = 3

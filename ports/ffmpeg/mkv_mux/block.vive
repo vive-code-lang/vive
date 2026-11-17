@@ -28,7 +28,7 @@ private fn mkv_number_width(value, edit width)
     if n == 8
       fail
     cap = cap *% 128 +% 127
-    n = n +% 1
+    n +%= 1
   width = n
   return
 

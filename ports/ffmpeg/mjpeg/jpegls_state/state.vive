@@ -16,13 +16,13 @@ fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
   range = q +% 1
   clz(leading, maxval)
   width = 64 -% leading
-  select.lt(bpp, width, 2, 2, width)
-  select.lt(width, bpp, 8, 8, bpp)
+  bpp = max(width, 2)
+  width = max(bpp, 8)
   bound = bpp +% width
   bound <<%= 1
   limit = bound -% bits
   n = range +% 32 >> 6
-  select.lt(seed, n, 2, 2, n)
+  seed = max(n, 2)
 
 private fn jls_fill32(dst:mutbytes, big value)
   n = dst.len
@@ -57,7 +57,7 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
     goto clip
   divmod(candidate, unused, basic, factor) ?
   candidate +%= scaled
-  select.lt(candidate, candidate, base, base, candidate)
+  candidate = max(candidate, base)
   clip:
   guard lower <= candidate else fallback
   guard candidate <= maxval else fallback
@@ -85,7 +85,7 @@ fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 p
   factor_kind:
   if max >= 128
     large = 1
-    select.lt(n, max, 4095, max, 4095)
+    n = min(max, 4095)
     n +%= 128
     factor = n >> 8
     goto thresholds

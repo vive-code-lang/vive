@@ -12,7 +12,7 @@ places: word
 private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit cap channel stereo hybrid bitrate) -> value terminal
   let v after last
   invoke wv_residual(data, state, cursor, .., bitrate, v, after, last) else stopped
-  select.lt(cursor, cap, after, cap, after)
+  cursor = min(cap, after)
   return v, last
   stopped:
   return 0, 1
@@ -93,12 +93,10 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   drop(last)
   predict:
   l, r, next_crc, valid = wv_predict(edit prediction, terms, pos, stereo, narrow, joint, a, b, crc)?
-  drop(a)
-  drop(b)
+  drop a, b
   guard valid == 1 else too_large
   crc = next_crc
-  drop(next_crc)
-  drop(valid)
+  drop next_crc, valid
   if reconstruct == 0
     store_sample(edit left, offset, mode, big, l)?
     drop(l)

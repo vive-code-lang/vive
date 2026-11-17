@@ -14,15 +14,15 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
   y = 0
   while y < h
     yr = y *% ys
-    yr = yr +% y0
+    yr +%= y0
     dr = y *% ds
-    dr = dr +% d0
+    dr +%= d0
     row = y >> 1
     select.eq(row, sub, 0, row, y)
     ur = row *% us
-    ur = ur +% u0
+    ur +%= u0
     vr = row *% vs
-    vr = vr +% v0
+    vr +%= v0
     x = 0
     while x < written_w
       pos = yr +% x
@@ -36,16 +36,16 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
       guard kind == 2 else write
       l <<%= 9
       static for field in [u, v]
-        field = field -% 128
+        field -%= 128
         field <<%= 9
       write:
       invoke sws_yuv_rgb(kind, l, ..) ?
       pos = x *% bpp
-      pos = pos +% dr
+      pos +%= dr
       invoke sws_rgb_write(..) ?
       drop(rgb)
-      x = x +% 1
-    y = y +% 1
+      x +%= 1
+    y +%= 1
 
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
   let cw ch row bpp n y0 u0 v0 d0 ye ue ve de kind
@@ -57,10 +57,10 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   select.le(bpp, layout, 1, 3, 4)
   row = w *% bpp
   cw = w +% 1
-  cw = cw >> 1
+  cw >>= 1
   select.eq(cw, sub, 2, w, cw)
   ch = h +% 1
-  ch = ch >> 1
+  ch >>= 1
   select.eq(ch, sub, 0, ch, h)
   n = y.len
   invoke sws_plane_extent(n, ys, w, h, y0, ye) ?

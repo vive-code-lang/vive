@@ -66,14 +66,14 @@ fn rec_submit_frame(edit e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketSh
   send:
   invoke rec_send_frame(e, ready, sent, retry, why) else not_sent
   invoke enc_release_sent(sent, shell) else fatal
-  accepted = accepted +% 1
+  accepted +%= 1
   return
   not_sent:
   guard why == 1 else cancel
   drop(why)
   invoke enc_retry_receive(retry, slot, e, ready, packet, why) else cancel
   invoke enc_write(w, packet, slot) else discard
-  written = written +% 1
+  written +%= 1
   goto send
   cancel:
   invoke enc_cancel_send(retry, e, shell) -> fatal, fatal

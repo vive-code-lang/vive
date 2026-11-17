@@ -11,8 +11,7 @@ fn biquad_dii: biquad_signature
   head = biquad_add(s, x, p)?
   term = biquad_mul(s, a2, w2)?
   w = biquad_add(s, head, term)?
-  drop(head)
-  drop(term)
+  drop head, term
   head = biquad_product_sum(s, b0, w, b1, w1)?
   term = biquad_mul(s, b2, w2)?
   out = biquad_add(s, head, term)?

@@ -394,8 +394,7 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     read_symbol:
     result0 = ffv1_ctx_get(bank, ctx, big)?
     state = result0
-    drop(result0)
-    drop(n)
+    drop result0, n
     result0, n, result2 = ffv1_rice_get(src, pos, stop, bits, state)?
     diff = result0
     drop(result0)

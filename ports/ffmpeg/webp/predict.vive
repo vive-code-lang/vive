@@ -18,29 +18,29 @@ private fn webp_gradient(mode left top corner) -> predicted
     c &= 255
     guard mode == 11 else gradient
     select:
-    select.lt(lo, l, c, l, c)
-    select.lt(hi, l, c, c, l)
+    lo = min(l, c)
+    hi = max(l, c)
     sl +%= hi -% lo
-    select.lt(lo, t, c, t, c)
-    select.lt(hi, t, c, c, t)
+    lo = min(t, c)
+    hi = max(t, c)
     st +%= hi -% lo
     goto next
     gradient:
     d = l +% t
     if mode == 12
-      select.lt(d, d, c, c, d)
+      d = max(d, c)
       v = d -% c
       goto clamp
     d >>= 1
     if d < c
       step = c -% d >> 1
-      select.lt(v, d, step, step, d)
+      v = max(d, step)
       v -%= step
       goto clamp
     step = d -% c >> 1
     v = d +% step
     clamp:
-    select.lt(v, 255, v, 255, v)
+    v = min(255, v)
     v <<%= shift
     pixel +%= v
     next:

@@ -37,7 +37,7 @@ fn wv_encoder_profile(channels rate requested level previous:word) -> frames set
     if level >= 0x80000000
       index = 0
       goto lookup
-    select.lt(index, level, 8, level, 8)
+    index = min(level, 8)
     lookup:
     entry = index
     invoke wv_search_levels(entry) ?

@@ -17,8 +17,7 @@ fn av1_obu_filter_next(input:bytes) -> total start
     excluded &= 1
     if excluded != 0
       pos +%= width
-      drop(width)
-      drop(kind)
+      drop width, kind
       goto scan
     start = pos
     total = pos +% width
@@ -46,8 +45,7 @@ fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
   keep:
   length +%= end -% lead
   pos +%= end
-  drop(end)
-  drop(lead)
+  drop end, lead
   goto scan
   done:
   return length, first_at, gap_seen

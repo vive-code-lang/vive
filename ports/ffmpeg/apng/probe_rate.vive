@@ -169,8 +169,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
         best = v
         bn = qn
         bd = qd
-      drop(cmp)
-      drop(v)
+      drop cmp, v
       t = best >> 63
       guard t != 1 else choose
       guard best > 0x3e112e0be826d695 else choose

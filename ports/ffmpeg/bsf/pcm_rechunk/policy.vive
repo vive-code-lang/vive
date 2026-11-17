@@ -46,7 +46,7 @@ fn rechunk_plan(incoming staged target) -> action bytes
         guard incoming == target -> whole, split
       return 1, incoming
     space = target -% staged
-    select.lt(bytes, incoming, space, incoming, space)
+    bytes = min(incoming, space)
     action = 2
     return
     split:

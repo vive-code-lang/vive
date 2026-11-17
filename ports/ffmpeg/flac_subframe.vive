@@ -306,8 +306,7 @@ private fn flac_lpc_predict: lpc_signature
       coeff = coeffs[j]?
       past = samples[prev]?
       sum +%= coeff *% past
-      drop(coeff)
-      drop(past)
+      drop coeff, past
       j +%= 1
     until j >= order
     # Arithmetic right shift rounds a negative sum toward minus infinity.

@@ -5,7 +5,7 @@ places: word
 
 fn vp8_clip(edit value, maximum)
   sign = value >> 63
-  select.lt(value, maximum, value, maximum, value)
+  value = min(maximum, value)
   select.eq(value, sign, 0, value, 0)
 
 # Parse keyframe segmentation, preserving signed values in configuration slots.
@@ -46,8 +46,7 @@ private fn vp8_segments: vp8_signature
     store:
     at = i +% 32
     cfg[at] = value
-    drop(value)
-    drop(flag)
+    drop value, flag
     i +%= 1
   until i >= 3
   done:
@@ -126,7 +125,7 @@ private fn vp8_quantizers: vp8_signature
     index *%= 155
     factor = 100
     divmod(index, width, index, factor) ?
-    select.lt(index, index, 8, 8, index)
+    index = max(index, 8)
     cfg.u16le[at] = index
     at +%= 2
     index = q +% uvdc
@@ -184,8 +183,7 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
     v = vp8_literal(src, edit state, width)?
     write:
     cfg[i +% 128] = v
-    drop(v)
-    drop(flag)
+    drop v, flag
     i +%= 1
   until i >= 1056
   flag = vp8_bit(src, edit state, p)?

@@ -255,8 +255,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
     kind = kinds & 15
     rice = rices & 31
     invoke flac_encode_subframe(pcm, .., modeA, unit, count, bps, kind, rice) ?
-    drop(kind)
-    drop(rice)
+    drop kind, rice
     kinds >>= 4
     rices >>= 5
     modeA +%= 1

@@ -123,7 +123,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
     goto read
   n = code -% maximum
   end = stop -% pos
-  select.lt(n, n, end, n, end)
+  n = min(n, end)
   invoke byte_fill(prob, pos, n, 0) ?
   pos +%= n
   goto read

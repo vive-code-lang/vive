@@ -80,7 +80,7 @@ fn apng_fraction(num den) -> out_num out_den
   if e != 0
     z = 65535 -% b
     divmod(z, rem, z, e) ?
-    select.lt(k, z, k, z, k)
+    k = min(z, k)
   lhs = k *% e
   lhs <<%= 1
   lhs = (lhs +% b) *% d
@@ -169,11 +169,11 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
 
 # The encoder flushes the median of the last three repeat counts.
 fn apng_schedule_tail(a b c available) -> count
-  select.lt(lo, a, b, a, b)
-  select.lt(hi, a, b, b, a)
-  select.lt(mid, c, lo, lo, c)
-  select.lt(mid, hi, mid, hi, mid)
-  select.lt(count, available, mid, available, mid)
+  lo = min(a, b)
+  hi = max(a, b)
+  mid = max(c, lo)
+  mid = min(hi, mid)
+  count = min(available, mid)
 
 # Advance repeated timestamps by one tick before recording the previous delay.
 fn apng_mux_interval(last next rate scale) -> stamp num den

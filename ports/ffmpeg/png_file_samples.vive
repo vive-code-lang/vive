@@ -73,7 +73,7 @@ fn png_file_key(trans:bytes, layout ffmpeg) -> key
 # The gray/alpha conversion rounds the high byte and saturates pure white.
 private fn png_file_narrow(edit sample)
   sample = sample +% 128 >> 8
-  select.lt(sample, sample, 255, sample, 255)
+  sample = min(sample, 255)
 
 # Full-resolution RGB48/RGBA64 to RGBA8 in FFmpeg 8.1.1 passes through
 # 15-bit luma/chroma. Keep both fixed-point roundings at their source
@@ -81,7 +81,7 @@ private fn png_file_narrow(edit sample)
 private fn png_file_clip_rgb(edit channel)
   negative = channel >> 63
   channel >>= 20
-  select.lt(channel, channel, 255, channel, 255)
+  channel = min(channel, 255)
   select.eq(channel, negative, 0, channel, 0)
 
 private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel

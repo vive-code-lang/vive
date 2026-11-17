@@ -226,8 +226,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   drop left, dsdata, facts, rows
   invoke wav_ds64(src[20,raw], raw, .., dsdata, facts, rows) ?
   table = 48
-  drop(id)
-  drop(raw)
+  drop id, raw
   bounded:
   if left == 0xffffffffffffffff
     end = cap
@@ -500,8 +499,7 @@ fn wav_validate_table(table:bytes) -> entries
     guard id != 0x61746164
     size = table.u64le[pos +% 4]
     guard size <= 0x7fffffffffffffff
-    drop(id)
-    drop(size)
+    drop id, size
     pos +%= 12
   divmod(entries, id, pos, 12) ?
 

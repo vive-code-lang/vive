@@ -52,8 +52,8 @@ private fn jls_color_context(left above diagonal right shift near t1 t2 t3) -> c
   hi = q1 *% 9
   value +%= hi
   ctx = value +% q2
-  select.lt(lo, a, b, a, b)
-  select.lt(hi, a, b, b, a)
+  lo = min(a, b)
+  hi = max(a, b)
   if hi > c
     guard c <= lo -> upper, middle
   pred = lo
@@ -126,8 +126,7 @@ private fn jls_run_length(job room, edit index) -> count
     if index < 31
       index +%= 1
     guard done < room else finish
-    drop(bit)
-    drop(exponent)
+    drop bit, exponent
     goto symbol
     through_end:
     done = room

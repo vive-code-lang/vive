@@ -32,7 +32,7 @@ fn ebml_size_width(value) -> width
     if computed == 8
       fail
     limit = (limit << 7) | 127
-    computed = computed + 1
+    computed += 1
   return computed
 
 # Numeric VINT payloads (e.g. lace differences) can use all data bits.
@@ -108,8 +108,8 @@ fn ebml_uint_width(value) -> width
   computed = 1
   bits = value >> 8
   while bits != 0
-    computed = computed + 1
-    bits = bits >> 8
+    computed += 1
+    bits >>= 8
   return computed
 
 signature put_signature(edit dst, edit cursor, id value)

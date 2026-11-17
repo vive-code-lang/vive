@@ -237,8 +237,7 @@ fn wv_file_read(h eof invalid unsupported external) -> status
   primary = 0
   invoke inspect(h, off, primary, .., rc) else abandoned
   guard rc == 0 else rejected
-  drop(rc)
-  drop(off)
+  drop rc, off
   tail:
   if 0 >= (flags & 0x1000)
     drop pos, size, samples, flags, pts, total, version
@@ -256,8 +255,7 @@ fn wv_file_read(h eof invalid unsupported external) -> status
     primary = 0
     invoke inspect(h, off, primary, .., rc) else abandoned
     guard rc == 0 else rejected
-    drop(rc)
-    drop(off)
+    drop rc, off
     goto tail
   invoke put_packet(item, start, ..) else external_result
   return 0

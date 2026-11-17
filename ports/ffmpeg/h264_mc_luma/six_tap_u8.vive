@@ -130,8 +130,7 @@ fn qpel_u8_corners(src, dst, at stride side x y)
     repeat
       t, a, b = horizontal_u8(src, h)?
       hp = half_u8(t)?
-      drop(a)
-      drop(b)
+      drop a, b
       u, a, b = vertical_u8(src, v, stride)?
       vp = half_u8(u)?
       drop(t)
@@ -255,8 +254,7 @@ fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
         half = half_u8(raw)?
         drop(raw)
         goto mean
-      drop(la)
-      drop(ha)
+      drop la, ha
       raw, la, ha = vertical_u8(src, pos, stride)?
       half = half_u8(raw)?
       drop(raw)

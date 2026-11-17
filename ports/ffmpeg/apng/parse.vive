@@ -220,4 +220,4 @@ fn apng_copy_range(src, offsets:span, width height plays limit nonkey) -> skip w
   if plays != 0
     # Both frame count and play count are PNG u32 fields.
     available = plays *% n -% i
-    select.lt(wanted, available, limit, available, limit)
+    wanted = min(available, limit)

@@ -47,8 +47,7 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
     titleAt, titleSize = probe_mkv_text(src, a, b, text)?
     name = titleAt
     length = titleSize
-    drop(titleAt)
-    drop(titleSize)
+    drop titleAt, titleSize
     cursor = next
     drop next, a, b
     goto next_display
@@ -117,7 +116,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   end = pos +% size
   invoke wav_chunk_pad(kind, zero, id, size, pad) ?
   cursor = end +% pad
-  select.lt(cursor, n, cursor, n, cursor)
+  cursor = min(n, cursor)
   drop(pad)
   if id == 0x20746d66
     seen = 1
@@ -175,7 +174,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   room = end -% at
   size -%= 4
   select.lt(size, 0x7fffffff, size, 0, size)
-  select.lt(size, room, size, room, size)
+  size = min(room, size)
   end = at +% size
   pos = at
   search:
@@ -190,7 +189,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   align:
   cursor +%= cursor & 1
   count = pos -% at
-  select.lt(count, count, 511, count, 511)
+  count = min(count, 511)
   return cursor, uid, at, count
   done:
   return limit, 0, 0, 0

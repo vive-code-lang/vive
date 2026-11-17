@@ -58,7 +58,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
     until row != 0
     row -%= 1
     last = stride -% 1
-    select.lt(u, last, u, last, u)
+    u = min(last, u)
     normal:
     at = row *% stride +% u
     value = img[at]

@@ -105,7 +105,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   status = 22
   fail
   two:
-  next = next +% 1
+  next +%= 1
   one:
   return next, 0
 
@@ -118,8 +118,7 @@ fn ff_cli_split(host argc) -> status
     invoke split_token(.., why) else failed
     i = out
     escaped = literal
-    drop(out)
-    drop(literal)
+    drop out, literal
     goto token
     failed:
     return why

@@ -24,8 +24,7 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
     average = r +% half & 0xffffffff
     write_u32_order(delta, at, big, difference)?
     write_u32_order(mid, at, big, average)?
-    drop(l)
-    drop(r)
+    drop l, r
     at +%= 4
 
 fn wv_prepare_joint(job left right samples invalid nomem) -> code

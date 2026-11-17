@@ -138,8 +138,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
       guard code == 0 else failed
       drop(code)
       channel = next
-      drop(next)
-      drop(flags)
+      drop next, flags
     index = index +% samples & 0xffffffff
     invoke finish_packet(..) -> published, host_error
     published:

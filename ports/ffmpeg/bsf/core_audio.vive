@@ -39,7 +39,7 @@ private fn core_bits(packet, edit pos, width) -> value
   limit <<%= 3
   if pos < limit
     available = limit -% pos
-    select.lt(real, available, width, available, width)
+    real = min(available, width)
     cur = pos
     raw = bits_read(packet, edit cur, real)?
     value = raw <<% (width -% real)
@@ -148,7 +148,7 @@ fn bsf_eac3_core(packet) -> skip used
   kind, span = ac3_header(packet)?
   at = 0
   if kind != 1
-    select.lt(kept, size, span, size, span)
+    kept = min(size, span)
     goto done
   guard span < size else empty
   tail = size -% span

@@ -29,7 +29,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   guard x <= width else outside
   guard pos < n else empty
   code = src[pos]
-  pos = pos +% 1
+  pos +%= 1
   if code == 0
     invoke bmp_rle_byte(.., op) ?
     guard op == 0 -> newline, is_end
@@ -38,47 +38,47 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
     is_skip:
     if op == 2
       invoke bmp_rle_byte(.., delta) ?
-      x = x +% delta
+      x +%= delta
       invoke bmp_rle_byte(.., move) ?
       reason = 11
       return
     end = x +% op
     guard end <= width else short_copy
     count = op +% 1
-    count = count >> 1
+    count >>= 1
     end = pos +% count
     guard end <= n else short_copy
     i = 0
     while i < op
       at = i >> 1
-      at = at +% pos
+      at +%= pos
       value = src[at]
       shift = i & 1
       select.eq(shift, shift, 0, 4, 0)
       shr(nibble, value, shift)
-      nibble = nibble & 15
+      nibble &= 15
       row[x] = nibble
-      x = x +% 1
-      i = i +% 1
+      x +%= 1
+      i +%= 1
     i = count & 1
-    end = end +% i
-    select.lt(pos, n, end, n, end)
+    end +%= i
+    pos = min(n, end)
     goto command
   end = x +% code
   at = width +% 1
   guard end <= at else long_run
   invoke bmp_rle_byte(..) ?
-  select.lt(end, width, end, width, end)
+  end = min(width, end)
   i = 0
   run_pixel:
   guard x < end else command
   shift = i & 1
   select.eq(shift, shift, 0, 4, 0)
   shr(nibble, value, shift)
-  nibble = nibble & 15
+  nibble &= 15
   row[x] = nibble
-  i = i +% 1
-  x = x +% 1
+  i +%= 1
+  x +%= 1
   goto run_pixel
   newline:
   x = 0
@@ -157,7 +157,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   command:
   guard pos < n else exhausted
   code = src[pos]
-  pos = pos +% 1
+  pos +%= 1
   at = x *% unit
   if code == 0
     invoke bmp_rle_byte(.., op) ?
@@ -167,7 +167,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
     is_skip:
     if op == 2
       invoke bmp_rle_byte(.., count) ?
-      x = x +% count
+      x +%= count
       invoke bmp_rle_byte(.., move) ?
       guard x < width else invalid_skip
       reason = 11
@@ -187,24 +187,24 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
     invoke byte_copy_bulk(src[pos,span], row[at,span], copied) ?
     copied_literal:
     drop(copied)
-    x = x +% op
+    x +%= op
     pos = next
     guard unit == 1 else command
     count = op & 1
     next = pos +% count
-    select.lt(pos, n, next, n, next)
+    pos = min(n, next)
     goto command
     discard:
     shl(count, unit, 1)
     next = pos +% count
-    select.lt(pos, n, next, n, next)
+    pos = min(n, next)
     goto command
   span = code *% unit
   end = at +% span
   guard end <= capacity else command
   invoke bmp_rle_color(..) ?
   invoke bmp_rle_run(row, at, code, ..) ?
-  x = x +% code
+  x +%= code
   goto command
   newline:
   x = 0

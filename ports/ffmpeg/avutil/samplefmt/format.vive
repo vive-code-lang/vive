@@ -74,7 +74,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
   ones +%= 48
   prefix:
   stop = size -% 1
-  select.lt(stop, stop, 12, stop, 12)
+  stop = min(stop, 12)
   index = 0
   while index < stop
     guard fmt < 0x8000000000000000 else header

@@ -123,7 +123,7 @@ private fn mc_pack_store(plane:mutbytes, at length value)
 private fn mc_integer(source, edit target, edit so doff, stride width height unit avg)
   let a b
   bytes = width *% unit
-  select.lt(length, bytes, 8, bytes, 8)
+  length = min(bytes, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
   y = 0
   repeat

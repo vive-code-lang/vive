@@ -78,8 +78,7 @@ fn biquad_di_f64(src:bytes, edit dst cache:mutbytes, a1bits a2bits b0bits b1bits
     fp.bits(bits, y)
     fp.from_bits(o2, bits)
     at +%= 8
-    drop(raw)
-    drop(y)
+    drop raw, y
     raw = di_read(src, dst, separate, at, big)?
     fp.from_bits(x, raw)
     invoke di_sum(i1, b2, i2, b1, x, b0, o1, a2, o2, a1, y) ?

@@ -74,8 +74,8 @@ private fn rat_log2_32(raw) -> out
     high = x >> step
     if high != 0
       x = high
-      answer = answer + step
-    step = step >> 1
+      answer += step
+    step >>= 1
   return answer
 
 private fn rat_scale(n d shift) -> out

@@ -45,8 +45,7 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
       if found != 0
         sext(duration, span, 32)
       invoke save_header(job) else allocation
-      drop(found)
-      drop(span)
+      drop found, span
       goto reset
     if kind != 1
       invoke insert(job, 1) else allocation
@@ -67,8 +66,7 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
     drop has_end, end, found, pts, span
     reset:
     invoke clear(job) else broken
-    drop(n)
-    drop(kind)
+    drop n, kind
     goto read
   invoke finish(job) else broken
   code = 0

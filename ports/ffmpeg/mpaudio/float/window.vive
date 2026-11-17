@@ -86,8 +86,7 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   fp.bits(b, out)
   first_ready:
   store_sample(pcm, zero, b)?
-  drop(a)
-  drop(b)
+  drop a, b
   i = 1
   repeat
     p = 16 +% i

@@ -59,7 +59,7 @@ private fn initialize_history(take item:WvReference, count) -> item
   index = 0
   while index < count
     invoke seed_channel(address, index, 0x69) else discard
-    index = index +% 1
+    index +%= 1
   pack(item, address)
   return
   discard:

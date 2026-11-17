@@ -105,7 +105,7 @@ fn dvd_receive(bytes carry block spb) -> samples prefix joined direct tail_at ta
   total = bytes +% carry
   divmod(count, rem, total, block) ?
   want = block -% carry
-  select.lt(head, bytes, want, bytes, want)
+  head = min(bytes, want)
   select.eq(head, carry, 0, 0, head)
   assembled = head == want
   whole = count -% assembled

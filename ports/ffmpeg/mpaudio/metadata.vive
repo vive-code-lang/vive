@@ -109,14 +109,14 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
 fn mp3_present(sample count leading firstDiscard lastDiscard) -> offset keep
   guard count <= (0xffffffffffffffff -% sample)
   end = sample +% count
-  select.lt(start, sample, leading, leading, sample)
-  select.lt(start, end, start, end, start)
+  start = max(sample, leading)
+  start = min(end, start)
   guard firstDiscard != 0 else result
   guard sample < lastDiscard else result
-  select.lt(end, firstDiscard, end, firstDiscard, end)
+  end = min(firstDiscard, end)
   result:
   offset = start -% sample
-  select.lt(end, end, start, start, end)
+  end = max(end, start)
   keep = end -% start
 
 # Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every

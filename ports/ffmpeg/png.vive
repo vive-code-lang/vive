@@ -20,8 +20,8 @@ private fn png_row_shape(n capacity kind bpp)
 # value. Comparing 3*c with a+b+min or a+b+max avoids signed subtraction.
 private fn png_paeth(edit a b c) -> prediction
   let lo hi sum triple near_hi near_lo
-  select.lt(lo, a, b, a, b)
-  select.lt(hi, a, b, b, a)
+  lo = min(a, b)
+  hi = max(a, b)
   sum = a +% b
   triple = c *% 3
   near_hi = sum +% lo
@@ -43,12 +43,12 @@ private fn png_pixel(kind, edit left above corner value)
       goto reconstruct
     if kind == 3
       prediction = left +% above
-      prediction = prediction >> 1
+      prediction >>= 1
       goto reconstruct
     invoke png_paeth(left, above, corner, prediction) ?
     reconstruct:
-    value = value +% prediction
-    value = value & 255
+    value +%= prediction
+    value &= 255
 
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
@@ -77,12 +77,11 @@ private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> writ
   bytes.store(dst, i, value) ?
   left = value
   corner = above
-  drop(value)
-  drop(above)
+  drop value, above
   if i < limit
-    i = i +% bpp
+    i +%= bpp
     goto pixel
-  lane = lane +% 1
+  lane +%= 1
   guard lane < bpp -> lane_start, done
   done:
   written = n
@@ -97,8 +96,8 @@ private fn reconstruct_average(val left above corner, edit sample)
 private fn reconstruct_paeth(val left above corner, edit sample)
   let prediction
   invoke png_paeth(left, above, corner, prediction) ?
-  sample = sample +% prediction
-  sample = sample & 255
+  sample +%= prediction
+  sample &= 255
 
 bind channel_step<PngAverage> reconstruct_average
 bind channel_step<PngPaeth> reconstruct_paeth
@@ -132,17 +131,17 @@ private fn png_add_plane(edit src, edit dst, n)
   invoke png_add8(.., out) ?
   bytes.write(dst, i, u64le, out) ?
   drop a, b, out
-  i = i +% 8
+  i +%= 8
   goto group
   tail_test:
   if i < n
     bytes.load(a, src, i) ?
     bytes.load(b, dst, i) ?
     out = a +% b
-    out = out & 255
+    out &= 255
     bytes.store(dst, i, out) ?
     drop a, b, out
-    i = i +% 1
+    i +%= 1
     goto tail_test
 
 # Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
@@ -166,26 +165,25 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
     b = x <<% distance
     invoke png_add8(x, b, y) ?
     x = y
-    drop(b)
-    drop(y)
-    distance = distance +% distance
+    drop b, y
+    distance +%= distance
   bytes.write(dst, i, u64le, x) ?
   carry = x >>% back
   drop(x)
-  i = i +% 8
+  i +%= 8
   goto group
   tail_test:
   if i < n
     bytes.load(a, src, i) ?
     b = carry & 255
     x = a +% b
-    x = x & 255
+    x &= 255
     bytes.store(dst, i, x) ?
-    carry = carry >> 8
+    carry >>= 8
     b = x <<% last
-    carry = carry ^ b
+    carry ^= b
     drop a, b, x
-    i = i +% 1
+    i +%= 1
     goto tail_test
 
 fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written

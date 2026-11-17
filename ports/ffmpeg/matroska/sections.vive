@@ -68,8 +68,7 @@ private fn mkv_indexed_section(src, base limit media cursor wanted) -> body stop
       skip:
       zero = 0
       field = 0x4dbb
-      drop(a)
-      drop(b)
+      drop a, b
       goto next_item
     drop after, a, b, item, end
     goto next_head

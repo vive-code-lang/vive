@@ -81,8 +81,7 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
         at +%= 4
       aa_float_write(hybrid, left, big, lo)?
       aa_float_write(hybrid, right, big, hi)?
-      drop(lo)
-      drop(hi)
+      drop lo, hi
       left -%= 4
       right +%= 4
       j +%= 1

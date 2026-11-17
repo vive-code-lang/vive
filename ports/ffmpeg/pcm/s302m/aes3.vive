@@ -168,8 +168,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
       invoke get_native(src, at, .., field) ?
     packed = second <<% shift
     packed ^= first
-    drop(first)
-    drop(second)
+    drop first, second
     packed ^= mark
     invoke put_pair(dst, written, stride, packed) ?
     left -%= 1

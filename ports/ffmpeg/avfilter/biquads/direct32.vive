@@ -77,8 +77,7 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
     fp.from_bits(o2, stage) ?
     fp.bits(stage, y)
     fp.from_bits(o1, stage) ?
-    drop(raw)
-    drop(y)
+    drop raw, y
     at +%= 4
   fp.bits(stage, i1)
   write_u32_order(cache, 0, big, stage)?

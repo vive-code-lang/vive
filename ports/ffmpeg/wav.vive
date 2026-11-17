@@ -193,8 +193,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
     # block when its padded samples extend past this count.
     guard 4 <= size
     advance:
-    drop(kind)
-    drop(size)
+    drop kind, size
     pos = next
   guard 0 < fmt_pos
   guard 0 < data_pos

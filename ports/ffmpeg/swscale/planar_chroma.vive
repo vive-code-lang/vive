@@ -75,9 +75,9 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
   y = 0
   while y < height
     yr = y *% ys
-    yr = yr +% y0
+    yr +%= y0
     dr = y *% ds
-    dr = dr +% d0
+    dr +%= d0
     base = y *% pitch
     first = plan[base]?
     # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
@@ -88,7 +88,7 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
     guard c <= 4096 else general
     cell = base +% 1
     a = plan[cell]?
-    a = a +% c
+    a +%= c
     guard a == 4096 else general
     goto start
     general:
@@ -106,41 +106,41 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
         c = plan[cell]?
         if c != 0
           pos = first +% j
-          pos = pos *% cw
-          pos = pos +% col
+          pos *%= cw
+          pos +%= col
           both = mid[pos]?
           sext(a, both, 16)
           b = both >> 16
           sext(b, b, 16)
-          a = a *% c
-          su = su +% a
-          b = b *% c
-          sv = sv +% b
-        j = j +% 1
-        cell = cell +% 1
+          a *%= c
+          su +%= a
+          b *%= c
+          sv +%= b
+        j +%= 1
+        cell +%= 1
       pos = yr +% x
       luma = yplane[pos]
       if kind == 2
         luma <<%= 9
         static for field in [su, sv]
-          field = field -% 67108864
-        su = su +% bias
-        sv = sv +% bias
+          field -%= 67108864
+        su +%= bias
+        sv +%= bias
         static for field in [su, sv]
           sar(field, field, 10, 64)
         goto output
-      su = su +% 262144
-      sv = sv +% 262144
+      su +%= 262144
+      sv +%= 262144
       static for field in [su, sv]
         sar(field, field, 19, 64)
       output:
       invoke sws_yuv_rgb(kind, luma, su, sv, ..) ?
       pos = x *% bpp
-      pos = pos +% dr
+      pos +%= dr
       invoke sws_rgb_write(..) ?
       drop(rgb)
-      x = x +% 1
-    y = y +% 1
+      x +%= 1
+    y +%= 1
 
 # The inverse matrix and chroma siting are independent. Each axis carries
 # its physical source phase, including a shifted axis with equal dimensions.

@@ -89,8 +89,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
   if act != 2
     if act != 0
       invoke io_extent(job, extent) ?
-      drop(act)
-      drop(size)
+      drop act, size
       invoke imagepipe_size(eof, frame, parser, 1, extent, act, size) else bad
     drop(act)
     invoke allocate(job, size, code, pos) ?

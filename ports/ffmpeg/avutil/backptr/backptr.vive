@@ -55,7 +55,7 @@ fn av_backptr(edit buf:mutbytes, back count) -> written
     prefix = back
     left = count
     while left != 0
-      select.lt(chunk, left, prefix, left, prefix)
+      chunk = min(left, prefix)
       invoke copy_prefix(buf[0,prefix], buf[prefix,chunk], chunk) ?
       prefix +%= chunk
       left -%= chunk

@@ -52,8 +52,7 @@ fn av_reduce(num den max) -> rn rd exact
     static for field in [n, d]
       quo, residue = rat_divmod(field, p)?
       field = quo
-      drop(quo)
-      drop(residue)
+      drop quo, residue
   scratch = n ^ 9223372036854775808
   guard scratch <= limitKey else approximate
   scratch = d ^ 9223372036854775808
@@ -95,14 +94,12 @@ fn av_reduce(num den max) -> rn rd exact
     scratch = max -% oldN
     quo, residue = rat_divmod(scratch, curN)?
     cap = quo
-    drop(quo)
-    drop(residue)
+    drop quo, residue
   guard curD != 0 else choose
   scratch = max -% oldD
   quo, residue = rat_divmod(scratch, curD)?
   bound = quo
-  drop(quo)
-  drop(residue)
+  drop quo, residue
   guard bound < cap else choose
   cap = bound
   choose:

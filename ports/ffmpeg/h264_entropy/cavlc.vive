@@ -99,7 +99,7 @@ private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
   if i != total
     run = 0
     if zeros != 0
-      select.lt(group, zeros, 7, zeros, 7)
+      group = min(zeros, 7)
       group +%= 30
       drop(run)
       run = cavlc_symbol(src, edit pos, limit, group)?

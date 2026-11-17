@@ -148,8 +148,8 @@ fn wv_packet_view(declared data buffered offset capacity padding) -> logical phy
   guard offset <= capacity else empty
   room = capacity -% offset
   padded = size +% padding
-  select.lt(extent, room, padded, room, padded)
-  select.lt(size, size, extent, size, extent)
+  extent = min(room, padded)
+  size = min(size, extent)
   goto done
   empty:
   size = 0

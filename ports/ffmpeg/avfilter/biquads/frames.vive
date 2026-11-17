@@ -106,8 +106,7 @@ fn biquad_activate(link block not_ready) -> why
   invoke ready(link) ?
   return 0
   acknowledge:
-  drop(raw)
-  drop(code)
+  drop raw, code
   invoke input_status(link, code, pts) -> at_end, wanted
   at_end:
   if block == 0

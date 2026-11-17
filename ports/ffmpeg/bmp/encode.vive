@@ -87,7 +87,7 @@ private fn bmp_systematic(fmt index) -> color
 
 # Stored palette words are always little-endian BGR0, regardless of host order.
 private fn bmp_palette_color(edit element)
-  element = element & 0xffffff
+  element &= 0xffffff
 
 map bmp_palette_le u32le u32le bmp_palette_color
 map bmp_palette_be u32be u32le bmp_palette_color
@@ -102,8 +102,8 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     guard 54 <= avail
     avail -%= 54
     available_src = src.len
-    select.lt(avail, available_src, avail, available_src, avail)
-    select.lt(avail, avail, 1024, avail, 1024)
+    avail = min(available_src, avail)
+    avail = min(avail, 1024)
     avail &= 0xfffffffffffffffc
     if big == 0
       invoke bmp_palette_le(src[0,avail], dst[54,avail], count) ?

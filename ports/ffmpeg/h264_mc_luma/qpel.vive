@@ -30,8 +30,7 @@ private fn six(data, at step unit) -> out
   b = sample(data, j, unit)?
   total = a +% b
   total *%= 20
-  drop(a)
-  drop(b)
+  drop a, b
   i = at -% step
   j +%= step
   a = sample(data, i, unit)?
@@ -39,8 +38,7 @@ private fn six(data, at step unit) -> out
   a +%= b
   a *%= 5
   total -%= a
-  drop(a)
-  drop(b)
+  drop a, b
   i -%= step
   j +%= step
   a = sample(data, i, unit)?
@@ -53,7 +51,7 @@ private fn clipped(edit v, shift maximum) -> out
   bias = 1 <<% bias
   v +%= bias
   sar(v, v, shift, 32)
-  select.lt(cap, v, maximum, v, maximum)
+  cap = min(v, maximum)
   select.lt(out, v, 0x8000000000000000, cap, 0)
 
 private fn half(data, at step unit maximum) -> v
@@ -177,7 +175,7 @@ private fn store_chunk(data:mutbytes, at chunk v)
 private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
   let a b
   width = side *% unit
-  select.lt(chunk, width, 8, width, 8)
+  chunk = min(width, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
   sr = so
   dr = doff
