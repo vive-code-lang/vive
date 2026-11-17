@@ -56,4 +56,5 @@ private fn square4_4: square8_1_signature
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-instantiate TiledSlice(true, square4_4)
+fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
+  expand TraverseTiles(true, true, false, tile, transpose_pack_row, square4_4)

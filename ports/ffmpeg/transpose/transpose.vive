@@ -65,4 +65,5 @@ private fn rgba_tile: square8_1_signature
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-instantiate TiledSlice(false, rgba_tile)
+fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
+  expand TraverseTiles(false, true, false, tile, transpose_pack_row, rgba_tile)
