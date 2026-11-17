@@ -87,107 +87,84 @@ fn wv_scan_fields job data edit pred entropy:mutbytes logical stereo hybrid bitr
   wv_record data[0,logical] at raw begin .. code ?
   guard code == 0 else damaged_header
   tag = raw & 63
-  if tag <= 6
-    if tag != 2
-      guard tag != 3 else weights
-      guard tag != 4 else history
-      guard tag != 5 else medians
-      guard tag == 6 -> hybrid_profile, advance
-    term_list job data[begin,size] .. got_terms ?
-    goto advance
-    weights:
-    invoke weight_list job data[begin,size] .. got_weight ?
-    goto advance
-    history:
-    invoke history_list job data[begin,size] .. got_history ?
-    goto advance
-    medians:
-    wv_median_fields data[begin,size] entropy stereo else med_bad
-    got_entropy = 1
-    goto advance
-    med_bad:
-    got_entropy = 0
-    expected = stereo + 1
-    expected *= 6
-    invoke trace job 7 expected size ?
-    goto advance
-    hybrid_profile:
-    wv_hybrid_fields data[begin,size] entropy .. else hybrid_bad
-    got_hybrid = 1
-    goto advance
-    hybrid_bad:
-    got_hybrid = 0
-    invoke trace job 8 0 0 ?
-    goto advance
-  if tag != 8
-    if tag != 9
-      guard tag != 10 else primary
-      guard tag != 12 else correction
-      guard tag != 13 else channel
-      guard tag != 14 else one_bit
-      guard tag == 0x27 -> sample_rate, advance
-    integer_record job data[begin,size] .. ?
-    goto advance
-  invoke float_record job data[begin,size] float_flags float_shift float_max got_float ?
-  goto advance
-  primary:
-  physical_extent available begin .. extent ?
-  invoke pcm_plane job begin size extent c ?
-  drop(extent)
-  guard c == 0 else native_error
-  drop(c)
-  got_pcm = 1
-  goto advance
-  correction:
-  guard 4 < size else short_correction
-  physical_extent available begin .. extent ?
-  wv_extra_checksum(data[begin,extent], crc)?
-  invoke correction_plane job begin size c ?
-  guard c == 0 else native_error
-  drop(c)
-  invoke install_correction job extent crc ?
-  drop extent, crc
-  got_extra, extra_size = 1, size
-  goto advance
-  short_correction:
-  invoke trace job 14 size 0 ?
-  goto advance
-  channel:
-  wv_channel_info data[begin,size] speakers c flag detail why else channel_error
-  chan, speakers = c, flag
-  drop c, flag, detail
-  if why == 0
-    invoke trace job 16 size 0 ?
-  drop(why)
-  goto advance
-  channel_error:
-  invoke trace job 15 0 0 ?
-  goto invalid_record
-  one_bit:
-  wv_dsd_fields data[begin,size] c flag why?
-  if why == 0
-    multiply, kind = c, flag
-    drop c, flag, why
-    value = begin + 2
-    expected = size - 2
-    invoke dsd_plane job value expected ?
-    got_dsd = 1
-    goto advance
-  if why == 1
-    drop c, flag, why
-    invoke trace job 17 size 0 ?
-    goto advance
-  guard why == 3 else invalid_record
-  invoke trace job 18 flag 0 ?
-  goto invalid_record
-  sample_rate:
-  wv_custom_rate data[begin,size] 1 c else bad_rate
-  rate = c
-  drop(c)
-  goto advance
-  bad_rate:
-  invoke trace job 19 0 0 ?
-  goto invalid_record
+  match tag
+    2 =>
+      term_list job data[begin,size] .. got_terms ?
+    3 =>
+      invoke weight_list job data[begin,size] .. got_weight ?
+    4 =>
+      invoke history_list job data[begin,size] .. got_history ?
+    5 =>
+      if try wv_median_fields(data[begin,size], entropy, stereo)
+        got_entropy = 1
+      else
+        got_entropy = 0
+        expected = (stereo + 1) * 6
+        invoke trace job 7 expected size ?
+    6 =>
+      if try wv_hybrid_fields(data[begin,size], entropy, ..)
+        got_hybrid = 1
+      else
+        got_hybrid = 0
+        invoke trace job 8 0 0 ?
+    8 =>
+      invoke float_record job data[begin,size] float_flags float_shift float_max got_float ?
+    9 =>
+      integer_record job data[begin,size] .. ?
+    10 =>
+      physical_extent available begin .. extent ?
+      invoke pcm_plane job begin size extent c ?
+      drop(extent)
+      guard c == 0 else native_error
+      drop(c)
+      got_pcm = 1
+    12 =>
+      if 4 < size
+        physical_extent available begin .. extent ?
+        wv_extra_checksum(data[begin,extent], crc)?
+        invoke correction_plane job begin size c ?
+        guard c == 0 else native_error
+        drop(c)
+        invoke install_correction job extent crc ?
+        drop extent, crc
+        got_extra, extra_size = 1, size
+      else
+        invoke trace job 14 size 0 ?
+    13 =>
+      if try wv_channel_info(data[begin,size], speakers, c, flag, detail, why)
+        chan, speakers = c, flag
+        drop c, flag, detail
+        if why == 0
+          invoke trace job 16 size 0 ?
+        drop(why)
+      else
+        invoke trace job 15 0 0 ?
+        goto invalid_record
+    14 =>
+      wv_dsd_fields data[begin,size] c flag why?
+      if why == 0
+        multiply, kind = c, flag
+        drop c, flag, why
+        value = begin + 2
+        expected = size - 2
+        invoke dsd_plane job value expected ?
+        got_dsd = 1
+        goto advance
+      if why == 1
+        drop c, flag, why
+        invoke trace job 17 size 0 ?
+        goto advance
+      guard why == 3 else invalid_record
+      invoke trace job 18 flag 0 ?
+      goto invalid_record
+    39 =>
+      if try wv_custom_rate(data[begin,size], 1, c)
+        rate = c
+        drop(c)
+      else
+        invoke trace job 19 0 0 ?
+        goto invalid_record
+    _ => goto advance
   advance:
   at = next
   drop raw, begin, size, padded, next, code
