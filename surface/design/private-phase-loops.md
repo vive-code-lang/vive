@@ -51,6 +51,14 @@ ordinary edge. Header, nested-body, helper propagation, binding/construction,
 loan/pending, imported/public and carried-owner expansions remain separate.
 No scalar copy policy, default object model or calling convention changes.
 
+For this new phase profile, require each terminal's Source success and error
+payloads to be scalar, its original input absent on both physical exits and no
+owner-bearing exit output. Existing ordinary-finalizer validation consumes the
+input but does not by itself forbid a fresh owned output. Do not treat that
+older check as a no-produced-owner guarantee. Freeze a returning-owner terminal
+negative and establish its actual baseline before using the stricter eligibility
+fact; this prospective restriction does not rewrite S015's evidence.
+
 ## Evidence before implementation
 
 Freeze count/while/unrolled Source and exact Core facade inputs first. Establish
