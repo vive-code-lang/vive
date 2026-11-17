@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg G.722 encoder, copyright 2010 Martin Storsjo.
+places: word
+
+# FFmpeg rounds requested frame sizes down to even samples and restricts
+# trellis depth to 16 so its frontier and backpointers fit their word widths.
+fn g722_settings(frame depth) -> count trellis bytes
+  count = frame & 0xfffffffffffffffe
+  if frame == 0
+    count = 320
+  if frame == 1
+    count = 2
+  if frame < 0x8000000000000000
+    count = min(count, 32768)
+  trellis = min(depth, 16)
+  if depth >= 0x8000000000000000
+    trellis = 0
+  bytes = 0
+  if trellis != 0
+    bytes = 1296 <<% trellis

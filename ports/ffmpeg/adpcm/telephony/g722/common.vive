@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg 8.1.1 g722.c, g722dec.c, g722enc.c and g722dsp.c.
+# Copyright (c) CMU 1993 Computer Science, Speech Group, Chengxiang Lu and Alex Hauptmann
+# Copyright (c) 2005 Steve Underwood, 2009 Kenan Gillet, 2010 Martin Storsjo
+# Copyright (c) 2015 Peter Meerwald
+# Distributed under the GNU Lesser General Public License, version 2.1 or later.
+import ../../../../../core/std/signed_arithmetic.vive
+
+# Signed table entries use their 16-bit two's-complement representation.
+
+private table inverse_log2 u16
+  2048 2093 2139 2186 2233 2282 2332 2383
+  2435 2489 2543 2599 2656 2714 2774 2834
+  2896 2960 3025 3091 3158 3228 3298 3371
+  3444 3520 3597 3676 3756 3838 3922 4008
+end
+
+private table high_step u16
+  798 0xff2a
+end
+
+private table inverse_high u16
+  0xfc62 0xff36 926 202
+end
+
+private table low_step u16
+  0xffc4 3042 1198 538 334 172 58 0xffe2
+  3042 1198 538 334 172 58 0xffe2 0xffc4
+end
+
+private table inverse_low4 u16
+  0 0xf603 0xf9b4 0xfb9f 0xfcee 0xfdee 0xfebd 0xff6a
+  2557 1612 1121 786 530 323 150 0
+end
+
+private table inverse_low5 u16
+  0xffdd 0xffdd 0xf499 0xf76d 0xf91b 0xfa4e 0xfb3d 0xfc01
+  0xfca6 0xfd36 0xfdb5 0xfe27 0xfe8e 0xfeec 0xff42 0xff92
+  2919 2195 1765 1458 1219 1023 858 714
+  587 473 370 276 190 110 35 0xffdd
+end
+
+private table inverse_low6 u16
+  0xffef 0xffef 0xffef 0xffef 0xf3e3 0xf54e 0xf6b8 0xf7d8
+  0xf8af 0xf967 0xfa01 0xfa89 0xfb01 0xfb6e 0xfbd0 0xfc2a
+  0xfc7d 0xfcca 0xfd12 0xfd56 0xfd96 0xfdd2 0xfe0b 0xfe41
+  0xfe74 0xfea5 0xfed4 0xff02 0xff2d 0xff56 0xff7e 0xffa5
+  3101 2738 2376 2088 1873 1689 1535 1399
+  1279 1170 1072 982 899 822 750 682
+  618 558 501 447 396 347 300 254
+  211 170 130 91 54 17 0xffca 0xffef
+end
+
+private table threshold_low u16
+  35 72 110 150 190 233 276 323
+  370 422 473 530 587 650 714 786
+  858 940 1023 1121 1219 1339 1458 1612
+  1765 1980 2195 2557 2919
+end
+
+private table qmf_taps u16
+  3 0xfff5 12 32 0xff2e 951 3876 0xfcdb
+  362 0xff64 53 0xfff5
+end
+
+places: word
+places state:mutbytes
+arithmetic wrapping
+
+# Each band holds a signed predictor (0), zero estimate (4), two signs (8),
+# prior reconstruction (10), two poles (12), six differences (16), six zero
+# coefficients (40), logarithmic factor (52) and linear scale (54).
+private fn band_i16 state at -> value
+  value = state.u16le[at]
+  sext value value 16
+
+private fn band_i32 state at -> value
+  value = state.u32le[at]
+  sext value value 32
+
+private fn shift_product a b shift -> product
+  raw = a * b
+  sar product raw shift 64
+
+# The ring holds twelve oldest-to-newest pairs. After adding the newest pair
+# its successor is the oldest pair and starts the two mirrored dot products.
+private fn qmf(edit state, first second) -> even odd
+  slot = state[160]
+  at = 112 + slot * 4
+  state.u16le[at] = first & 65535
+  state.u16le[at + 2] = second & 65535
+  slot += 1
+  if slot == 12
+    slot = 0
+  state[160] = slot
+  sum_even = sum_odd = 0
+  for tap in 0..12
+    at = 112 + slot * 4
+    a = band_i16(state, at)?
+    b = band_i16(state, at + 2)?
+    weight = tap
+    reverse = 11 - tap
+    invoke qmf_taps weight ?
+    invoke qmf_taps reverse ?
+    sext weight weight 16
+    sext reverse reverse 16
+    sum_odd += a * weight
+    sum_even += b * reverse
+    slot += 1
+    if slot == 12
+      slot = 0
+  return sum_even, sum_odd
+
+fn g722_analyze(edit state, first second) -> low high
+  even, odd = qmf(edit state, first, second)?
+  sum, diff = even + odd, even - odd
+  sar low sum 14 64
+  sar high diff 14 64
+
+fn g722_synthesize(edit state, low high) -> first second
+  even, odd = qmf(edit state, low + high, low - high)?
+  sar even even 11 64
+  sar odd odd 11 64
+  a = i64_clamp(even, 0 - 32768, 32767)?
+  b = i64_clamp(odd, 0 - 32768, 32767)?
+  return a, b
+
+private fn quantizer code high bits -> value
+  entry = code
+  if high
+    invoke inverse_high entry ?
+    goto signed
+  if bits == 6
+    entry >>= 2
+    invoke inverse_low4 entry ?
+    goto signed
+  if bits == 7
+    entry >>= 1
+    invoke inverse_low5 entry ?
+    goto signed
+  invoke inverse_low6 entry ?
+  signed:
+  sext value entry 16
+
+fn g722_reconstruct(state, base high code bits) -> sample
+  scale = state.u16le[base + 54]
+  coefficient = quantizer(code, high, bits)?
+  delta = shift_product(scale, coefficient, 10)?
+  predictor = band_i16(state, base)?
+  sample = i64_clamp(predictor + delta, 0 - 16384, 16383)?
+
+private fn zero_prediction(edit state, base difference) -> estimate
+  total = 0
+  k = 6
+  repeat
+    k -= 1
+    dp = base + 16 + 4 * k
+    zp = base + 40 + 2 * k
+    coefficient = band_i16(state, zp)?
+    coefficient = shift_product(coefficient, 255, 8)?
+    if difference != 0
+      previous = band_i32(state, dp)?
+      if ((previous ^ difference) >> 63) == 0
+        coefficient += 128
+      else
+        coefficient -= 128
+    if k != 0
+      replacement = band_i32(state, dp - 4)?
+    else
+      replacement = difference * 2
+    state.u16le[zp] = coefficient & 65535
+    state.u32le[dp] = replacement & 0xffffffff
+    sext coefficient coefficient 16
+    contribution = shift_product(replacement, coefficient, 15)?
+    total += contribution
+  until k == 0
+  state.u32le[base + 4] = total & 0xffffffff
+  return total
+
+private fn predict(edit state, base difference)
+  zero = band_i32(state, base + 4)?
+  part = (zero + difference) >> 63
+  recent = state[base + 8]
+  older = state[base + 9]
+  sg0 = (part != recent) * 2 - 1
+  sg1 = (part == older) * 2 - 1
+  state[base + 9] = recent
+  state[base + 8] = part
+  pole0 = band_i16(state, base + 12)?
+  pole1 = band_i16(state, base + 14)?
+  clipped = i64_clamp(pole0, 0 - 8191, 8191)?
+  update = shift_product(sg0, clipped, 5)?
+  decay = shift_product(pole1, 127, 7)?
+  pole1 = i64_clamp(update + sg1 * 128 + decay, 0 - 12288, 12288)?
+  limit = 15360 - pole1
+  decay = shift_product(pole0, 255, 8)?
+  pole0 = i64_clamp(decay - 192 * sg0, 0 - limit, limit)?
+  state.u16le[base + 12] = pole0 & 65535
+  state.u16le[base + 14] = pole1 & 65535
+  zero = zero_prediction(edit state, base, difference)?
+  predictor = band_i16(state, base)?
+  current = i64_clamp((predictor + difference) * 2, 0 - 32768, 32767)?
+  previous = band_i16(state, base + 10)?
+  a = shift_product(pole0, current, 15)?
+  b = shift_product(pole1, previous, 15)?
+  predictor = i64_clamp(zero + a + b, 0 - 32768, 32767)?
+  state.u16le[base] = predictor & 65535
+  state.u16le[base + 10] = current & 65535
+
+# Both encoder and decoder update the low predictor using four bits, even
+# when the sample reconstruction selected a five- or six-bit quantizer.
+fn g722_advance(edit state, base high code)
+  coefficient = quantizer(code, high, 6)?
+  scale = state.u16le[base + 54]
+  difference = shift_product(scale, coefficient, 10)?
+  predict(edit state, base, difference)?
+  if high
+    step = code & 1
+    invoke high_step step ?
+    limit, bias = 22528, 20480
+  else
+    step = code >> 2
+    invoke low_step step ?
+    limit, bias = 18432, 16384
+  sext step step 16
+  log = state.u16le[base + 52]
+  log = i64_clamp((log * 127 >> 7) + step, 0, limit)?
+  state.u16le[base + 52] = log
+  exponent = log - bias
+  next = exponent >> 6 & 31
+  invoke inverse_log2 next ?
+  sar shift exponent 11 64
+  if shift >> 63
+    next >>= 0 - shift
+  else
+    next <<= shift
+  state.u16le[base + 54] = next
+
+private fn encode_difference state base sample -> magnitude negative
+  predictor = band_i16(state, base)?
+  diff = i64_clamp(sample - predictor, 0 - 32768, 32767)?
+  negative = diff >> 63
+  magnitude = diff ^ (0 - negative)
+
+fn g722_guess_low state base sample -> code
+  magnitude, negative = encode_difference(state, base, sample)?
+  scale = state.u16le[base + 54]
+  limit = (magnitude + 1) << 10
+  i = 0
+  if limit > 370 * scale
+    i = 9
+  while i < 29
+    threshold = i
+    invoke threshold_low threshold ?
+    guard limit > threshold * scale else done
+    i += 1
+  done:
+  if negative
+    if i < 2 return 63 - i
+    return 33 - i
+  return 61 - i
+
+fn g722_guess_high state base sample -> code
+  magnitude, negative = encode_difference(state, base, sample)?
+  scale = state.u16le[base + 54]
+  return (magnitude < (141 * scale >> 8)) + 2 * (1 - negative)

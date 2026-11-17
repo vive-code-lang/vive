@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg 8.1.1 g722dec.c and g722enc.c.
+# Copyright (c) CMU 1993 Computer Science, Speech Group, Chengxiang Lu and Alex Hauptmann
+# Copyright (c) 2005 Steve Underwood, 2009 Kenan Gillet, 2010 Martin Storsjo
+# Distributed under the GNU Lesser General Public License, version 2.1 or later.
+import common.vive
+
+places: word
+places src:bytes
+places dst state:mutbytes
+arithmetic wrapping
+
+fn g722_init(edit state)
+  for i in 0..164
+    state[i] = 0
+  state.u16le[54] = 8
+  state.u16le[110] = 2
+
+fn g722_decode src edit dst state bits big
+  for i in 0..src.len
+    octet = src[i]
+    lo, hi = octet & 63, octet >> 6
+    low = g722_reconstruct(state, 0, 0, lo, bits)?
+    high = g722_reconstruct(state, 56, 1, hi, bits)?
+    g722_advance(edit state, 0, 0, lo)?
+    g722_advance(edit state, 56, 1, hi)?
+    first, second = g722_synthesize(edit state, low, high)?
+    dst.u16(big)[4 * i] = first & 65535
+    dst.u16(big)[4 * i + 2] = second & 65535
+
+fn g722_encode src edit dst state big
+  at = out = 0
+  while at < src.len
+    first = src.u16(big)[at]
+    at += 2
+    second = first
+    if at < src.len
+      second = src.u16(big)[at]
+      at += 2
+    sext first first 16
+    sext second second 16
+    low, high = g722_analyze(edit state, first, second)?
+    lo = g722_guess_low(state, 0, low)?
+    hi = g722_guess_high(state, 56, high)?
+    g722_advance(edit state, 0, 0, lo)?
+    g722_advance(edit state, 56, 1, hi)?
+    dst[out] = (hi << 6) | lo
+    out += 1
