@@ -1,0 +1,20 @@
+{
+  "schema":"iteration-local-named-scalar-outcomes-1",
+  "status":"Independent literals frozen before candidate admission/implementation/targets",
+  "entry":"run",
+  "inputs":["limit:Count0..3","mode:Mode0..4"],
+  "source_report":{"name":"Report","arms":[["Ok",["Total"]],["Read",["Code"]],["Cleanup",["Code"]],["Both",["Code","Code"]],["Open",["Code"]]]},
+  "native_frame":{"words":["tag","primary","secondary"],"unused_secondary":0,"trap_sentinels":[987654321,123456789,444444444],"prototype":"bool vive_iteration_report_run(uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *)","guards":[1234605616436508552,72340172838076673,144680345676153346,9833440827789222417],"limits":"Existing named-outcome word transport; qualify actual prototype/full frame. Semantic absence of a field is not new payload meaning."},
+  "runtime_scope":{"treatments":["count","unrolled"],"call_modes":["inline","shared"],"optimizations":["0","2"],"while":"Source/API/Core admission only; no duplicate while native cohort"},
+  "existing_actors":{"path":"surface/tests/resources/iteration-local-owners/CASES.json","revision":"112518708ac64f2e81d1721285791b66cdfad5ce","lookup":"row.id = actor_ref; reuse ENTIRE expected.actor only; publication is independent here"},
+  "new_actors":{"both-read6-close7":{"events":[["open",101,true,0],["read",101,true,1],["close",101,true,0],["open",102,true,0],["read",102,false,6],["close",102,false,7]],"open_calls":2,"acquisitions":2,"read_calls":2,"close_calls":2,"live_handles":[]}},
+  "rows":[
+    {"id":"report-Ok","stimulus_origin":"three-with-settled-continue","inputs":[3,0],"script":{"open_error_at":4,"read_error_at":4,"close_error_at":4},"actor_ref":"three-with-settled-continue","expected":{"ok":true,"words":[0,6,0],"raw_words":[0,6,0],"elements_held":0}},
+    {"id":"report-Open5","stimulus_origin":"second-open-Err5","inputs":[3,0],"script":{"open_error_at":1,"read_error_at":4,"close_error_at":4},"actor_ref":"second-open-Err5","expected":{"ok":true,"words":[4,5,0],"raw_words":[4,5,0],"elements_held":0}},
+    {"id":"report-Read6","stimulus_origin":"second-read-Err6-close-once","inputs":[3,0],"script":{"open_error_at":4,"read_error_at":1,"close_error_at":4},"actor_ref":"second-read-Err6-close-once","expected":{"ok":true,"words":[1,6,0],"raw_words":[1,6,0],"elements_held":0}},
+    {"id":"report-Cleanup7","stimulus_origin":"second-consuming-close-Err7","inputs":[3,0],"script":{"open_error_at":4,"read_error_at":4,"close_error_at":1},"actor_ref":"second-consuming-close-Err7","expected":{"ok":true,"words":[2,7,0],"raw_words":[2,7,0],"elements_held":0}},
+    {"id":"report-Both6-7","stimulus_origin":"NEW independent simultaneous read6/consuming-close7","inputs":[3,0],"script":{"open_error_at":4,"read_error_at":1,"close_error_at":1},"actor_new":"both-read6-close7","expected":{"ok":true,"words":[3,6,7],"raw_words":[3,6,7],"elements_held":0}},
+    {"id":"report-primary-trap-cleanup7","stimulus_origin":"second-trap-before-close-cleanup-Err7","inputs":[3,3],"script":{"open_error_at":4,"read_error_at":4,"close_error_at":1},"actor_ref":"second-trap-before-close-cleanup-Err7","expected":{"ok":false,"words":[],"raw_words":[987654321,123456789,444444444],"elements_held":0}}
+  ],
+  "limits":["Five reused finite inputs plus one NEW simultaneous error context; mode/treatment repetitions are observations, not new histories.","All publications and the new Both actor are literal independent contracts; no generated code/observed target computes or recalibrates expected values.","Represented errors are normally published named values with native ok=true. A primary trap remains false despite consuming cleanupErr7 and preserves all3sentinels.","Reference pure script checks publication/held0 only. Native compares complete exact event/handle/count actor plus full3word frame/four guards; no real-file/OS/allocator claim.","No widening of iteration acquisition shape, family/body/mode/import/helper/nesting ownership permission, production runtime, grammar/rule/edition, termination/native proof, token/performance or whole-task gain."]
+}

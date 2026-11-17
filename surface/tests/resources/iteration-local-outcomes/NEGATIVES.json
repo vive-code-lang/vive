@@ -1,0 +1,10 @@
+{
+  "schema":"iteration-local-named-outcome-exclusions-1",
+  "expected":"Semantic refusal before targets; no guessed diagnostic priority, S_SYNTAX is not semantic evidence",
+  "new_output_recipes":["record-payload","result-record","nested-outcome"],
+  "recipe":"sources.excluded_output_source(id); returned values remain type-correct constructors of declared excluded output shape",
+  "retained_initial_refusals":{"path":"surface/tests/resources/iteration-local-owners/NEGATIVES.json","revision":"112518708ac64f2e81d1721285791b66cdfad5ce","ids":"all15 original type/mode/owner/helper/header/using/stored/public-count/incoming negatives stay refused"},
+  "retained_nested_body":{"path":"surface/tests/resources/iteration-local-owners/ADDITIONS.json","id":"nested-body","expected":"still refused; output relaxation does not broaden body-position permission"},
+  "additive_adoption":{"historical_path":"surface/tests/resources/count-iteration/rejections/cases.json","id":"acquire-without-entry-owner-in-loop","expected":"exact oldsource now admits: one standalone private family, direct fullysettled body match, named Report allscalar fields","preservation":"retain frozenJSON/receipts and initial #446Report-refusal assertions as historical; replace active blanket assertion with named reason and separate exactsource positive, no silent skip"},
+  "limits":["Do not use !linear/allcopyable as eligibility: records, host/view/loan/owning/nested payloads and Resultrecord remain outside this gate.","Existing public/native owner ABI and provider/finalizer authority restrictions stay unchanged. No packed score or generated control serves as oracle."]
+}

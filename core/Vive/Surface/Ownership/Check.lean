@@ -3,6 +3,13 @@ import Vive.Surface.Ownership.Model
 
 namespace Vive.Surface.Ownership
 
+/-- A capability for one direct full-match scrutinee, never its operands or arms. -/
+private structure IterationAcquire where
+  site : Site
+  producer : String
+  owner : Ty
+  deriving Inhabited
+
 private structure Walk where
   path : String
   model : Model
@@ -11,6 +18,11 @@ private structure Walk where
   checked : Option CheckedFunction := none
   expected : List Duty := []
   loops : Option (List Duty) := none
+  /-- Only an outermost loop BODY can request an iteration-local acquisition. -/
+  iterationBody : Bool := false
+  iterationFamily : Option String := none
+  directAcquires : Std.HashSet String := {}
+  iterationAcquire : Option IterationAcquire := none
   ownerLimit : Nat := 4
   selected : Bool := false
   authored : Std.HashSet String := {}
@@ -18,6 +30,20 @@ private structure Walk where
   produces : Std.HashSet String := {}
   terminals : Std.HashSet String := {}
   deriving Inhabited
+
+/-- Keep full Walk reconstruction outside the recursive StateT workers.
+    These helpers change compiler code structure, not ownership predicates. -/
+@[noinline] private def withIterationAcquire (c : Walk) (permit : Option IterationAcquire) : Walk :=
+  {c with iterationAcquire := permit}
+
+@[noinline] private def loopHeaderWalk (c : Walk) (flow : List Duty) (isWhile : Bool) : Walk :=
+  if isWhile then {c with loops := some flow, iterationBody := false, iterationAcquire := none} else c
+
+@[noinline] private def loopBodyWalk (c : Walk) (flow : List Duty) : Walk :=
+  {c with loops := some flow, iterationBody := c.loops.isNone, iterationAcquire := none}
+
+@[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
+  {c with expected}
 
 private structure Local where
   token : Token
@@ -70,6 +96,44 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   guard (signature.result == formal)
   return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer}
 
+/-- This grants only a checked ordinary acquisition's direct match. It does
+    not relax transitive helper acquisition, stored bindings or loop headers. -/
+@[noinline] private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := Id.run do
+  -- Explicit early returns keep these checks out of an Option guard/bind
+  -- continuation during bounded compilation; admission predicates stay exact.
+  unless c.iterationBody do return none
+  let some entry := c.loops | return none
+  unless entry.isEmpty && live.isEmpty do return none
+  let some family := c.iterationFamily | return none
+  let some checked := c.checked | return none
+  unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) do return none
+  unless c.fn.params.all (fun p => p.mode == .value) do return none
+  if checked.effects.contains "spawn" then return none
+  let scalarResult := match c.result with
+    | .result ok bad => c.model.types.isScalar ok && c.model.types.isScalar bad
+    | ty => c.model.types.isScalar ty
+  unless scalarResult do return none
+  let .call target _ := e | return none
+  unless c.directAcquires.contains target.text do return none
+  let some info := checked.exprs[e.site.key]? | return none
+  unless info.call == some (.procedure target.text) do return none
+  let some sig := c.model.types.signatures[target.text]? | return none
+  unless info.type == sig.result do return none
+  let .result owner error := sig.result | return none
+  unless owner == .named family && c.model.types.isScalar error do return none
+  unless (c.model.types.resources[family]?).any Option.isSome do return none
+  unless sig.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
+      sig.modes.size == sig.params.size && sig.modes.all (· == .value) do return none
+  return some {site := e.site, producer := target.text, owner}
+
+/-- Keep the per-call capability check opaque to recursive worker inlining. -/
+@[noinline] private def permitsIterationAcquire (permit : Option IterationAcquire)
+    (direct : Std.HashSet String) (target : Token) (sig : FunctionType) (after : List Duty) : Bool :=
+  permit.any fun p => p.site.key == target.toSite.key && p.producer == target.text &&
+    after.isEmpty && direct.contains target.text && (match sig.result with
+      | .result owner _ => owner == p.owner
+      | _ => false)
+
 private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
   if sameState live c.expected then return
   unless live.all (fun d => d.policy.isSome) && c.expected.isEmpty do
@@ -121,7 +185,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     let mut after := live
     let mut operands : Array (Option OperandTemp) := #[]
     for (a,i) in args.zipIdx do
-      after ← eval c ls after a
+      after ← eval (withIterationAcquire c none) ls after a
       let temporary : Option OperandTemp := do
         let sig ← signature
         let (_,formal) ← sig.params[i]?
@@ -135,7 +199,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         after := {source := a.site.token temp.producer, ty := temp.ty, operand := some temp.identity} :: after
       operands := operands.push temporary
     if let some sig := signature then
-      if c.loops.isSome && c.acquires.contains t.text then
+      let permitted := permitsIterationAcquire c.iterationAcquire c.directAcquires t sig after
+      if c.loops.isSome && c.acquires.contains t.text && !permitted then
         problem c t.toSite "acquisition inside an active loop requires a separate profile"
       if !after.isEmpty && c.authored.contains t.text && c.acquires.contains t.text then
         problem c t.toSite "a helper acquiring another owner requires a nested-owner profile"
@@ -266,10 +331,14 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       let some next := merged | return none
       flow := next
     | .loop cond body | .count _ cond body =>
-      let header := if st matches .loop .. then {c with loops := some flow} else c
+      -- Count endpoints retain their original once-only context. While tests
+      -- remain active-loop evaluations; neither receives a match capability.
+      let header := loopHeaderWalk c flow (st matches .loop ..)
       let entry ← eval header locals flow cond
       unless sameState flow entry do problem c s "loop header must preserve entry owner custody"
-      let after ← block {c with loops := some flow} locals flow body
+      -- No new nested-loop acquisition profile: an enclosing loop keeps this
+      -- permission off, even when its current duty tuple happens to be empty.
+      let after ← block (loopBodyWalk c flow) locals flow body
       if let some back := after then
         unless sameState back flow do problem c s "loop back edge must preserve entry owner custody"
     | .transfer _ =>
@@ -297,9 +366,11 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
         locals := ls'; flow := next
     | .matchValue _ e arms =>
       let ty := exprTy c locals e
-      let mut entry ← eval c locals flow e
+      let acquisition := iterationMatchAcquire? c flow e
+      let mut entry ← eval (withIterationAcquire c acquisition) locals flow e
       if c.model.linear ty then
-        if c.loops.isSome then problem c s "acquisition inside a loop requires a separate profile"
+        if c.loops.isSome && acquisition.isNone then
+          problem c s "acquisition inside a loop requires a separate profile"
         if let .name _ := e then entry ← takeNamed c locals entry e
         else if entry.length ≥ c.ownerLimit then problem c e.site s!"at most {c.ownerLimit} simultaneous Source owners are admitted"
       let mut alternatives := #[]
@@ -311,7 +382,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           if n.text == "_" && c.model.linear p then problem c n.toSite "an owning payload cannot be discarded"
           let (ls',next) := extend c armLocals armLive n p
           armLocals := ls'; armLive := next
-        let exit ← block c armLocals armLive body
+        let exit ← block (withIterationAcquire c none) armLocals armLive body
         if let some remaining := exit then
           if remaining.any (fun duty => ns.any fun n => duty.identity == .inl n.toSite.key) then
             problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
@@ -334,7 +405,7 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
     ls := ls.insert p.name.text ⟨p.name,ty⟩
     if c.model.linear ty then
       initial := {source := p.name, ty, retained := p.mode != .take} :: initial
-  let c := {c with expected := initial.filter (·.retained)}
+  let c := expectedWalk c (initial.filter (·.retained))
   let (endState,plan) ← (block c ls initial statements).run {}
   if let some flow := endState then
     unless sameState flow c.expected do
@@ -351,7 +422,20 @@ structure Context where
   acquires : Std.HashSet String
   produces : Std.HashSet String
   terminals : Std.HashSet String
+  directAcquires : Std.HashSet String := {}
+  iterationFamily : Option String := none
   deriving Inhabited
+
+/-- Independent boundary computation avoids inlining its Option continuation
+    into the complete module/callgraph preparation worker. -/
+@[noinline] private def standaloneIterationFamily (units : Array (String × ParsedModule))
+    (types : TypeEnv) : Option String := do
+  let #[(_,unit)] := units | none
+  guard (unit.imports.isEmpty && types.resources.size == 1)
+  let #[resource] := unit.declarations.filter (·.value matches .resource _) | none
+  guard (!resource.isPublic)
+  let .resource (some _) := resource.value | none
+  return resource.name.text
 
 def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     (typed : Array CheckedFunction) : Context := Id.run do
@@ -360,6 +444,7 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
   for f in typed do byName := byName.insert f.decl.name.text f
   let mut incoming : Std.HashMap String (Array String) := {}
   let mut direct : Std.HashSet String := {}
+  let mut directAcquires : Std.HashSet String := {}
   let mut producing : Std.HashSet String := {}
   let mut authored : Std.HashSet String := {}
   let mut terminals : Std.HashSet String := {}
@@ -370,12 +455,23 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
       if fd.body matches .statements .. then authored := authored.insert d.name.text
       else
         if let .result ok _ := sig.result then
-          if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then direct := direct.insert d.name.text
+          if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then
+            direct := direct.insert d.name.text
+            -- Keep exact external acquisition seeds separate from the closure.
+            -- Framed/operation/authored helpers gain no new loop permission.
+            if fd.body matches .provider .. | .signature then
+              directAcquires := directAcquires.insert d.name.text
         if sig.params.zip sig.modes |>.any (fun ((_,t),mode) => mode == .take && model.pending t) then terminals := terminals.insert d.name.text
       if model.linear sig.result then producing := producing.insert d.name.text
       if let some inspected := byName[d.name.text]? then
         for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
-  return ⟨model,byName,authored,closure incoming direct,closure incoming producing,terminals⟩
+  let iterationFamily := standaloneIterationFamily units types
+  return {
+    model, byName, authored
+    acquires := closure incoming direct
+    produces := closure incoming producing
+    terminals, directAcquires, iterationFamily
+  }
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
     (singleOwner : Std.HashSet String) : Except String Plan := do
@@ -411,7 +507,19 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
     if let .function fn := d.value then
       if let .statements stmts := fn.body then
         if let some sig := types.signatures[d.name.text]? then
-          let plan ← analyzeFunction {path, model, fn, result := sig.result, checked := ctx.byName[d.name.text]?, ownerLimit, selected := singleOwner.contains d.name.text, authored := ctx.authored, acquires := ctx.acquires, produces := ctx.produces, terminals := ctx.terminals} sig stmts
+          let walk : Walk := {
+            path, model, fn, ownerLimit
+            result := sig.result
+            checked := ctx.byName[d.name.text]?
+            selected := singleOwner.contains d.name.text
+            authored := ctx.authored
+            acquires := ctx.acquires
+            produces := ctx.produces
+            terminals := ctx.terminals
+            directAcquires := ctx.directAcquires
+            iterationFamily := ctx.iterationFamily
+          }
+          let plan ← analyzeFunction walk sig stmts
           funcs := funcs.insert d.name.text plan
   return ⟨model,funcs⟩
 

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.264",
+  "edition": "0.1-draft.265",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 276,
-  "core_reviewed_commit": "112518708ac64f2e81d1721285791b66cdfad5ce",
+  "contract_revision": 277,
+  "core_reviewed_commit": "60c8cdd4414224be45f11816b62b74755ee983fc",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -258,6 +258,27 @@
           "core_compatibility": "Existing Core matches/calls/guards/finalizers and ABI unchanged by this Source slice; separate contract109 Core changes retained.",
           "limits": "Retained declaration metadata only at this checkpoint. Fresh provider/Core/Reference/native, normal tools/edit and complete-agent costs remain separate gates. Transition/owning-variant producer closure controls are metadata-only."
         }
+      },
+      "iteration_local_ordinary_owners": {
+        "status": "finite-source-cyclic-Core-reference-native-qualified",
+        "rule": "S-OWNER-013",
+        "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+        "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+        "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+        "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+        "additive_revision": "6b035",
+        "implementation_revision": "01c3c2e13",
+        "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+        "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+        "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+        "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+        "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+        "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+        "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
       },
       "resource_count_composition": {
         "rule": "S-ITER-002",
@@ -569,6 +590,27 @@
         "records": "docs/research/results/module-failure-loops/normal",
         "prechange": "docs/research/results/module-failure-loops/normal-prechange.json",
         "qualification": "116 Reference/348 native normal observations;80/240 explicit controls;12/36 admitted wrong-program observations;96 public tool commands and68 freshness/grant commands;8 matched artifacts with no text regression and unchanged16336-byte ELF files. Individual receipts retain their actual source/tool revisions."
+      },
+      "iteration_local_ordinary_owners": {
+        "status": "finite-source-cyclic-Core-reference-native-qualified",
+        "rule": "S-OWNER-013",
+        "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+        "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+        "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+        "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+        "additive_revision": "6b035",
+        "implementation_revision": "01c3c2e13",
+        "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+        "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+        "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+        "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+        "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+        "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+        "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
       },
       "resource_count_composition": {
         "rule": "S-ITER-002",
@@ -1258,6 +1300,27 @@
         "evidence": "docs/research/results/surface-projection-catalog/summary.json",
         "cost_guide": "surface/tests/projection-catalog/accounting/README.md"
       },
+      "iteration_local_ordinary_owners": {
+        "status": "finite-source-cyclic-Core-reference-native-qualified",
+        "rule": "S-OWNER-013",
+        "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+        "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+        "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+        "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+        "additive_revision": "6b035",
+        "implementation_revision": "01c3c2e13",
+        "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+        "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+        "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+        "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+        "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+        "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+        "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
+      },
       "resource_count_composition": {
         "rule": "S-ITER-002",
         "status": "finite-frozen-runtime-and-informed-followups-qualified-at-recorded-pins",
@@ -1464,7 +1527,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; the region tag currently uses scalar native fallback, with scoped compiler floating settings and reserved math C symbols.",
+      "core_status": "C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; the region tag currently uses scalar native fallback, with scoped compiler floating settings and reserved math C symbols. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -1580,10 +1643,28 @@
       "native_expression_boundary": {
         "source_revision": "4a131e84058066e8198ef38c50f335d1a8731e33",
         "retained_input_revision": "5b1ac01d2a299e98966adb67f5bd335f56644478",
-        "scope": "Exact bits constants, conditional selected arms, checked unary/binary native math names; strict-call/native-call private scalar floating ABI, unchanged public word-bit ABI and module grants. Region policy tag currently takes scalar native fallback; no implemented region fusion or additional RV64D claim. Scoped controls restore enclosing compiler floating-point settings.",
+        "scope": "Exact bits constants, conditional selected arms, checked unary/binary native math names; strict-call/native-call private scalar floating ABI, unchanged public word-bit ABI and module grants. Region policy tag currently takes scalar native fallback; no implemented region fusion at4a; later0431 conditionally admits RISC-V FLEN>=64 controls, locally unrun. Scoped controls restore enclosing compiler floating-point settings.",
         "migration": "Floating native graphs refuse foreign C symbols colliding with reserved math runtime names, including precision suffixes; choose a nonconflicting provider symbol.",
         "evidence": "docs/research/results/native-expression-integration-linux-20261117.json",
-        "limits": "At048d five-tool build0, GCC/Clang local fixtures0, affected44 methods0 and specific collision admission3zero/1expectedrefusal. Finite f64 policy cohort and incomplete driver exception/FMA embedding observations; no fresh full suite, owning-native replay, cross-platform theorem or performance claim."
+        "limits": "At048d five-tool build0, GCC/Clang local fixtures0, affected44 methods0 and specific collision admission3zero/1expectedrefusal. Finite f64 policy cohort and incomplete driver exception/FMA embedding observations; no fresh full suite, owning-native replay, cross-platform theorem or performance claim.",
+        "typed_positional_inputs": {
+          "source_revisions": [
+            "6fe09fbf048a98bf4a2a723e40d229d220558b1d",
+            "906670d51378ddfe71e4c495818a868ad4ea54a7"
+          ],
+          "syntax": "from_i32/u32/i64/u64/f32/f64(xN); operand is one positional input, result uses formula precision",
+          "static": "Bare xN has formula precision; repeated uses require one identical source kind and used indices are consecutive from x0",
+          "word_transport": "Integer kinds remain Core words; signed 32-bit uses canonical 64-bit sign extension, unsigned 32-bit is 0..2^32-1; all narrow input guards refuse before formula evaluation/native conversion, leaving result vacant",
+          "private_call_boundary": "Private helpers may mix int32_t/uint32_t/int64_t/uint64_t/float/double parameters; public word-bit ABI, input retention and origin grants unchanged",
+          "logical_header": "Vive.Source.Ambient supplies the shared parser/signature for raw and logical headers; x = add(x,y)? uses ordinary checked scalar call/assignment, not new Surface floating/resource authority",
+          "qualification": "New typed/header behavior is distinct from earlier048d evidence. Integration receipts are tracked separately; no inherited full/owning-native or RISC-V cross-target claim."
+        },
+        "conditional_riscv_controls": {
+          "source_revision": "0431a0fa1",
+          "guard": "__riscv && __riscv_flen >= 64",
+          "admission": "frrm mode equals0; separate fsrm rounding and frflags/fsflags accrued-state transport",
+          "qualification": "Source reviewed; local x86 GCC fixture does not execute this conditional branch. No RISC-V cross-build/hardware evidence recorded here."
+        }
       }
     },
     {
@@ -5629,6 +5710,27 @@
         "evidence": "docs/research/results/counted-readonly-words-linux.json",
         "retention": "191files;verified download/isolatedrestore/savedreader0;firstfailures retained"
       }
+    },
+    "iteration_local_ordinary_owners": {
+      "status": "finite-source-cyclic-Core-reference-native-qualified",
+      "rule": "S-OWNER-013",
+      "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+      "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+      "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+      "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+      "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+      "additive_revision": "6b035",
+      "implementation_revision": "01c3c2e13",
+      "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+      "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+      "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+      "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+      "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+      "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+      "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+      "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+      "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
     },
     "resource_count_composition": {
       "rule": "S-ITER-002",

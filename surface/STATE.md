@@ -1,41 +1,50 @@
 # Surface recovery state
 
-Continue autonomously; no owner pause. Root Shahzad/Codex owns HEAD/index;
-helpers prepare /tmp patches. No active build, runtime or checkout hold.
+Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index;
+helpers prepare /tmp patches. No active build, runtime or source hold.
 
-S-MODULE-022 public-envelope returned Source calls (#445) is qualified. Tools
-5e3266e10 build0/focused44 pass0; receivercd266a079 passes310 expected statuses
-(294zero/eight trust1/eight owning-entry2),48 Reference/96 native, representative
-public/imported lane only. Four visibility profiles/chain have Source/Core gates.
-Sixteen executables retired512000 allocated. Full2867 passes0 atcd266,
-386.214s unittest/389.211s supervisor, stable HEAD. [Verified qualification](../docs/research/results/public-envelope-call-returns-linux-20261117.json).
-Old S020 refusal stays frozen; additive new admission is separate. No package,
-editor, whole-agent gain, helper-entry timing or native theorem follows.
+S-OWNER-013/D265/C277 iteration-local ordinary acquisition (#446) is qualified.
+Corrected tools c04400e97 build0; focused76 at76c9108d3 pass0. Runtime41100bd28
+passes308 expected statuses (302success/six missing-trust1),54 Reference/108native
+over nine contexts in count/while/unrolled controls, both call modes/O0/O2.
+Exact native handle/event/count JSON, Result words/sentinels/canaries match;
+Reference observes publication/held0 only. Twelve executables retired270336
+allocated bytes. [Verified evidence](../docs/research/results/iteration-local-owners-linux-20261117.json).
 
-Paired D264/C276 now includes S022 and reviewed D263/C275 arithmetic clauses.
-Core4a/5b1 merged at048d9780d; fresh tools build0, GCC/Clang ambient0, affected44
-pass0, collision admission0 (three success/one expected hypot refusal). [Integration](../docs/research/results/native-expression-integration-linux-20261117.json).
-Do not relabel the older full2867/runtime as new FP qualification. Region policy
-currently renders through scalar native fallback; no fused loop-region/RV64D
-support is claimed at4a. Root wrote reviewed D263 text while peer draft was pending;
-reconcile any incoming publisher text while preserving D264 and all source history.
+First implementation01c3 compile was owner-interrupted254 after215.512s with
+large memory growth. Noinline factoringbfec alone did not resolve it; prefix
+controls localized growth to iterationMatchAcquire's Option guard chain.
+Imperative early returnsde06 preserve predicates; record-layout fixc044 yields
+bounded whole-module0 in6.229s/~1.08GB and full tools0 in54.995s. Firstfocused76
+failed solely on omitted S_LIBRARY category; exacttest-only76c910 fix passes76.
+All attempts remain distinct; no general compiler benchmark follows. Four own
+scratch .olean/.c products retired5869568allocated bytes after consumers ended.
 
-S021/D262/C274 nested owning actuals was pushed733f740ef; #444 closed. Its
-176 Reference/352native and exact order traces remain separate. Forty executables
-retired1261568 allocated. Public editor #443 and original FP D261 are complete.
+Published checkpoint aa4e51853 includes S022/D264 and reviewed D263 arithmetic.
+S022 full2867/runtime48 Reference96native remain atcd266/tools5e326; separate
+048d GCC/Clang/focused44/collision integration is not a new full suite. #445closed.
+S021/D262 and editor #443 also delivered. Preserve any later peer arithmetic
+source/docs while keeping current edition; region tag at4a is scalar fallback,
+not fused-loop/RV64D evidence. Latest full2867 predates S013.
 
-NEXT iteration-local ordinary acquisition: frozen112518708 packet, nine literal
-contexts and new test-only sequential handle observer; pure Reference makes no
-host-event claim. Oldtools048d baseline: unrolledAPI0/countS_RESOURCE2/while2.
-Prepared /tmp patches: vive-iteration-local-checker.patch and
-vive-iteration-local-gates-20261117/gates.patch. Not implemented/integrated yet.
-Only outermost BODY direct full acquisition Result match, one standalone private
-ordinary family/scalar boundary/no incoming or carried owner. All back/break/
-continue/return edges must settle. Keep helper/header/using/pending/storedbind/
-nestedbody/importedpublic exclusions; old Report-returning refusal stays closed.
-Root next reviews/integrates checker+component tests, builds, then54 Reference/
-108native/12ELF finite gate through actual cyclic Core. Save first failures.
+Post-qualification integration: current installed tools are from60c8cdd44 after
+6fe typed operands and906 shared ambient parser. Fresh build0, GCC/Clang ambient0
+and affected76 pass0; paired D265 preserves earlier lifecycle/full pins. The new
+Source/Ambient path is in the863-file reviewed inventory. RISC-V CSR source is
+reviewed but local target execution/cross-build remains unrun. Upstream history
+is merged; next named-output packet60c8 is frozen but not implemented yet.
 
-Core Lean cache retained for imminent builds; no owned Rust outputs. Fable second
-consultation is complete. Minimum2x complete agent costs and broader protocol/
-concurrency/native guarantees remain open.
+NEXT named ALL-SCALAR outcome enclosing loop outputs (Report), using actual
+canonical env.sums/every-arm-scalar checks. Preserve all S013 private-family,
+outermostbody, emptyentry, direct-provider, noincomingowner and settlement rules.
+Records/Resultrecord/host/owning outputs remain separate. Historical Report
+refusal JSON/receipts stay immutable; add explicit new admission instead of
+relabeling them. Carrier prepares independent full3word Report publications,
+including authored Both(read6,close7), with selected reused Reader histories.
+PublicContractCases has read-only predicate/test adoption plan; no code yet.
+Broader consuming phase transitions require more family/match gates and a fresh
+multi-writer observer; keep that next research/implementation lead in PLAN.
+
+Core Lean cache (~2.6GiB) remains needed for imminent builds; no owned Rust
+outputs. Minimum2x complete agent costs, broader protocol/concurrency/native
+and real-adapter guarantees stay open.

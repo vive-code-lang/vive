@@ -110,11 +110,21 @@ keeps Source-only visibility/chain controls and the historical refusal distinct.
 Paired D264 includes reviewed native expression boundaries; its separate GCC/
 Clang/focused integration is not a fresh full suite or whole-agent gain.
 
-Next implement [iteration-local ordinary acquisition](design/iteration-local-owners.md)
-from frozen112518: direct outermost loop-body acquisition, complete settlement on
-all ordinary edges, one private family/scalar boundary and no carried new duty.
-Independent handles/events and actual cyclic Core are required. Broader nested,
-imported/public, pending, loop-carried and protocol phase work remains separate.
+S-OWNER-013 [iteration-local ordinary acquisition](design/iteration-local-owners.md)
+now qualifies: corrected tools/focused76, actual cyclic Core and54 Reference/
+108native over nine contexts. [Verified evidence](../docs/research/results/iteration-local-owners-linux-20261117.json)
+keeps interrupted compilation, bounded probes and test correction separate.
+
+Next extend only the enclosing output to existing named all-scalar outcomes:
+exact known sum/every-arm scalar, unchanged body/family/custody rules and existing
+word transport. Freeze explicit Report tags/full payloads and simultaneous
+operation/consuming-close error policy before implementation. Preserve historical
+refusal bytes and add separate positive adoption. Records/host/owning output
+profiles remain separate; do not grant all copyable values by a !linear test.
+Consuming phase-transition loops are the next broader lead: current one-family,
+count-owning-sum and acquisition-only match gates plus the old one-open writer
+observer need deliberate qualification. Nested/imported/public/pending and
+loop-carried protocol work remains open.
 
 ## Shared lowering mechanisms: next implementation
 

@@ -1,5 +1,38 @@
 # Specification changes
 
+## Draft 265 / contract 277 — iteration-local ordinary acquisition
+
+S-OWNER-013 permits one direct checked acquisition Result full match in an
+outermost loop body, for one standalone private ordinary finalized family,
+scalar/scalar-Result boundaries, no incoming owner and empty loop/current duties.
+Every ordinary edge explicitly settles; normal exit gains no automatic cleanup.
+The exact match capability is cleared for arguments/arms; helper, header,
+nested-body, named Report, using, stored/pending and imported/public profiles are
+not widened. Once-only count preheaders retain their existing behavior. The
+1125187 nine-context packet and separate6b035 nested refusal remain distinct;
+old named-Report refusal bytes are preserved. Corrected toolsc044 build0 and
+focused76 at76c910 pass0. Runtime41100bd passes308 expected statuses,54 Reference/
+108native through actual cyclic Core, with exact native handles/events/counts,
+Result words/sentinels and canaries; Reference observes publication/held0 only.
+Nine finite contexts repeat across controls/modes. Twelve executables retired
+270336allocated. Interrupted compile254, bounded probes, syntax corrections and
+first test-category failure stay separate in the [verified evidence](../research/results/iteration-local-owners-linux-20261117.json).
+Core instructions, representation, ABI, grants and proof scope are unchanged;
+no grammar migration, runtime/performance/task-cost or native theorem claim.
+
+### Ambient typed operands and logical header convenience
+
+VC-013 records the additive6fe09fbf0/906670d51 Core interface: typed positional
+integer/float conversions, consistent repeated input kinds and consecutive
+indices; canonical signed 32-bit word transport and range refusal before conversion;
+and mixed private scalar helper parameters. Raw and logical headers share
+`Source.Ambient`; checked `x = add(x,y)?` notation does not change public word ABI,
+input retention, origin grants or Surface resource authority. Existing homogeneous
+spellings need no migration. S-OWNER-013, S-MODULE-022, region scalar fallback and
+the explicitly unrun RISC-V branch remain unchanged. Earlier048d fixture evidence
+does not qualify this new behavior; its finite integration receipts are separate,
+with no new fullsuite/owning-native or theorem claim. Draft265/contract277 remain.
+
 ## Draft 264 / contract 276 — public-nominal returned Source calls
 
 S-MODULE-022 extends checked Source return composition to the exact public stored
@@ -4655,3 +4688,14 @@ Interface review at `f3c0b31ec48d5437bccb89efe6f5c0555266efa7`: Reviewed S-MODUL
 Interface review at `82150a15f61c8881e9b9337051e61655427b2a88`: Reviewed S-MODULE-021 checker operand identities, immediate selected cleanup and shared lowering plans in both Source routes; unchanged Core representation and ABI; focused37 and independent runtime1034 pass at recorded pins
 
 Interface review at `112518708ac64f2e81d1721285791b66cdfad5ce`: Reviewed S-MODULE-022 exact Source return composition plus 4a/5b1 ambient AST, parser, serialization, native ABI/runtime and retained floating inputs; local GCC/Clang ambient, collision admission and affected44 checks pass at048d; original full2867/runtime48/96 remain separately pinned
+
+Interface review at `cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c`: Reviewed outermost iteration-body exact acquisition capability, explicit ordinary-edge settlement and unchanged lowering; imperative helper resolves compile growth without relaxed admission; corrected76/cyclic Core/54 Reference/108native pass at their recorded pins
+
+Post-qualification source review: `0431a0fa1` adds conditional RISC-V FLEN>=64
+rounding/status CSR transport. Its local execution/cross-build remains unrun.
+Six new/changed std sources and the host GCC floating fixture pass separately
+after merge; those checks do not requalify earlier lifecycle histories.
+
+Interface review at `9855f0f61afafd1a3cddda47d060771392a611f0`: Reviewed conditional RISC-V rounding/status CSR path0431 and six std source additions; std admission and host GCC fixture pass separately, RISC-V execution/cross-build unrun; retain earlier S013 and full2867 qualification pins
+
+Interface review at `60c8cdd4414224be45f11816b62b74755ee983fc`: Reviewed 906670 typed logical ambient calls/shared parser and6fe09 input-kind inference, exact signatures/range guards/native casts/serialization; all5tools, GCC/Clang ambient and affected76 pass separately at60c8; prior S013 lifecycle/full2867 pins preserved
