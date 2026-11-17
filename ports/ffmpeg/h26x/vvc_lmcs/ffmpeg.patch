@@ -59,24 +59,41 @@
  
 --- a/libavcodec/vvc/filter_template.c
 +++ b/libavcodec/vvc/filter_template.c
-@@ -25,4 +25,7 @@
- static void FUNC(lmcs_filter_luma)(uint8_t *_dst, ptrdiff_t dst_stride, const int width, const int height, const void *_lut)
- {
+@@ -22,17 +22,26 @@
+ 
+ #include "libavcodec/h26x/h2656_sao_template.c"
+ 
+-static void FUNC(lmcs_filter_luma)(uint8_t *_dst, ptrdiff_t dst_stride, const int width, const int height, const void *_lut)
+-{
++static int FUNC(lmcs_filter_luma)(uint8_t *_dst, ptrdiff_t dst_stride, const int width, const int height, const void *_lut)
++{
 +#if CONFIG_LIBVIVE_VVC_LMCS
-+    ff_vive_lmcs_pixels(_dst,dst_stride,width,height,_lut,BIT_DEPTH);
++    return ff_vive_lmcs_pixels(_dst, dst_stride, width, height, _lut, BIT_DEPTH);
 +#else
      const pixel *lut = _lut;
      pixel *dst = (pixel*)_dst;
-@@ -34,4 +37,5 @@
+     dst_stride /= sizeof(pixel);
+ 
+     for (int y = 0; y < height; y++) {
+-        for (int x = 0; x < width; x++)
+-            dst[x] = lut[dst[x]];
++        for (int x = 0; x < width; x++) {
++            const unsigned sample = dst[x];
++            if (sample >= (1U << BIT_DEPTH))
++                return AVERROR_INVALIDDATA;
++            dst[x] = lut[sample];
++        }
          dst += dst_stride;
      }
++    return 0;
 +#endif
  }
  
+ static av_always_inline int16_t FUNC(alf_clip)(pixel curr, pixel v0, pixel v1, int16_t clip)
 --- a/libavcodec/vvc/dsp.c
 +++ b/libavcodec/vvc/dsp.c
-@@ -72,4 +72,15 @@
- #define BDOF_MIN_BLOCK_SIZE     4
+@@ -68,4 +68,15 @@
+ #define PROF_BLOCK_SIZE         (AFFINE_MIN_BLOCK_SIZE + PROF_BORDER_EXT * 2)
  
 +#if CONFIG_LIBVIVE_VVC_LMCS
 +#include <vvc_lmcs_adapter.h>
@@ -89,13 +106,16 @@
 +}
 +#endif
 +
- #define BIT_DEPTH 8
- #include "dsp_template.c"
+ #define BDOF_BORDER_EXT         1
+ #define BDOF_BLOCK_SIZE         16
 --- a/libavcodec/vvc/filter.c
 +++ b/libavcodec/vvc/filter.c
-@@ -1238,6 +1238,23 @@
+@@ -1237,8 +1237,25 @@
+ }
  
  
+-void ff_vvc_lmcs_filter(const VVCLocalContext *lc, const int x, const int y)
+-{
 +#if CONFIG_LIBVIVE_VVC_LMCS
 +#include <vvc_lmcs.h>
 +bool ff_vive_lmcs_filter_block(uint64_t job, uint64_t x, uint64_t y, uint64_t w, uint64_t h)
@@ -103,23 +123,223 @@
 +    const VVCLocalContext *lc = (VVCLocalContext *)(uintptr_t)job;
 +    const VVCFrameContext *fc = lc->fc;
 +    uint8_t *data = POS(LUMA, (int)x, (int)y);
-+    fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], w, h, &fc->ps.lmcs.inv_lut);
-+    return true;
++    return fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], w, h, &fc->ps.lmcs.inv_lut) >= 0;
 +}
 +#endif
 +
- void ff_vvc_lmcs_filter(const VVCLocalContext *lc, const int x, const int y)
- {
++int ff_vvc_lmcs_filter(const VVCLocalContext *lc, const int x, const int y)
++{
 +#if CONFIG_LIBVIVE_VVC_LMCS
 +    const VVCFrameContext *fc = lc->fc;
-+    av_assert0(vive_vvc_lmcs_filter_ctu((uintptr_t)lc, lc->sc->sh.r->sh_lmcs_used_flag,
-+                                       x, y, fc->ps.pps->width, fc->ps.pps->height, fc->ps.sps->ctb_size_y));
++    return vive_vvc_lmcs_filter_ctu((uintptr_t)lc, lc->sc->sh.r->sh_lmcs_used_flag, x, y,
++                                    fc->ps.pps->width, fc->ps.pps->height, fc->ps.sps->ctb_size_y)
++           ? 0 : AVERROR_INVALIDDATA;
 +#else
      const SliceContext *sc = lc->sc;
      const VVCFrameContext *fc = lc->fc;
-@@ -1248,3 +1265,4 @@
+     const int ctb_size = fc->ps.sps->ctb_size_y;
+@@ -1246,5 +1263,7 @@
+     const int height   = FFMIN(fc->ps.pps->height - y, ctb_size);
+     uint8_t *data      = POS(LUMA, x, y);
      if (sc->sh.r->sh_lmcs_used_flag)
-         fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], width, height, &fc->ps.lmcs.inv_lut);
+-        fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], width, height, &fc->ps.lmcs.inv_lut);
 -}
++        return fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], width, height, &fc->ps.lmcs.inv_lut);
++    return 0;
 +#endif
 +}
+--- a/libavcodec/vvc/dsp.h
++++ b/libavcodec/vvc/dsp.h
+@@ -130,8 +130,9 @@
+     void (*adaptive_color_transform)(int *y, int *u, int *v, int width, int height);
+ } VVCItxDSPContext;
+ 
++#define FF_VVC_LMCS_FILTER_STATUS 1
+ typedef struct VVCLMCSDSPContext {
+-    void (*filter)(uint8_t *dst, ptrdiff_t dst_stride, int width, int height, const void *lut);
++    int (*filter)(uint8_t *dst, ptrdiff_t dst_stride, int width, int height, const void *lut);
+ } VVCLMCSDSPContext;
+ 
+ typedef struct VVCLFDSPContext {
+--- a/libavcodec/vvc/filter.h
++++ b/libavcodec/vvc/filter.h
+@@ -31,7 +31,7 @@
+  * @param x0 x position for the CTU
+  * @param y0 y position for the CTU
+  */
+-void ff_vvc_lmcs_filter(const VVCLocalContext *lc, const int x0, const int y0);
++int ff_vvc_lmcs_filter(const VVCLocalContext *lc, const int x0, const int y0);
+ 
+ /**
+  * derive boundary strength for the CTU
+--- a/libavcodec/vvc/thread.c
++++ b/libavcodec/vvc/thread.c
+@@ -531,9 +531,7 @@
+     const int x0        = t->rx * ctu_size;
+     const int y0        = t->ry * ctu_size;
+ 
+-    ff_vvc_lmcs_filter(lc, x0, y0);
+-
+-    return 0;
++    return ff_vvc_lmcs_filter(lc, x0, y0);
+ }
+ 
+ static int run_deblock_v(VVCContext *s, VVCLocalContext *lc, VVCTask *t)
+--- a/libavcodec/vvc/inter.c
++++ b/libavcodec/vvc/inter.c
+@@ -670,7 +670,7 @@
+     return w;
+ }
+ 
+-static void pred_regular(VVCLocalContext *lc, const MvField *mvf, const MvField *orig_mvf,
++static int pred_regular(VVCLocalContext *lc, const MvField *mvf, const MvField *orig_mvf,
+     const int x0, const int y0, const int sbw, const int sbh, const int sb_bdof_flag, const int c_start)
+ {
+     const VVCFrameContext *fc = lc->fc;
+@@ -678,7 +678,7 @@
+     VVCRefPic *refp[2];
+ 
+     if (pred_get_refs(lc, refp, mvf) < 0)
+-        return;
++        return 0;
+ 
+     for (int c_idx = c_start; c_idx <= c_end; c_idx++) {
+         uint8_t *dst                 = POS(c_idx, x0, y0);
+@@ -717,11 +717,15 @@
+         if (do_ciip) {
+             const int intra_weight = ciip_derive_intra_weight(lc, x0, y0, sbw, sbh);
+             fc->vvcdsp.intra.intra_pred(lc, x0, y0, sbw, sbh, c_idx);
+-            if (!c_idx && lc->sc->sh.r->sh_lmcs_used_flag)
+-                fc->vvcdsp.lmcs.filter(inter, inter_stride, w, h, &fc->ps.lmcs.fwd_lut);
++            if (!c_idx && lc->sc->sh.r->sh_lmcs_used_flag) {
++                const int ret = fc->vvcdsp.lmcs.filter(inter, inter_stride, w, h, &fc->ps.lmcs.fwd_lut);
++                if (ret < 0)
++                    return ret;
++            }
+             fc->vvcdsp.inter.put_ciip(dst, dst_stride, w, h, inter, inter_stride, intra_weight);
+         }
+     }
++    return 0;
+ }
+ 
+ // 8.5.3.5 Parametric motion vector refinement process
+@@ -868,7 +872,7 @@
+     }
+ }
+ 
+-static void pred_regular_blk(VVCLocalContext *lc, const int skip_ciip)
++static int pred_regular_blk(VVCLocalContext *lc, const int skip_ciip)
+ {
+     const CodingUnit *cu = lc->cu;
+     PredictionUnit *pu   = &lc->cu->pu;
+@@ -877,7 +881,7 @@
+     int sbw, sbh, sb_bdof_flag = 0;
+ 
+     if (cu->ciip_flag && skip_ciip)
+-        return;
++        return 0;
+ 
+     sbw = cu->cb_width / mi->num_sb_x;
+     sbh = cu->cb_height / mi->num_sb_y;
+@@ -891,9 +895,12 @@
+                 ff_vvc_set_neighbour_available(lc, x0, y0, sbw, sbh);
+ 
+             derive_sb_mv(lc, &mv, &orig_mv, &sb_bdof_flag, x0, y0, sbw, sbh);
+-            pred_regular(lc, &mv, &orig_mv, x0, y0, sbw, sbh, sb_bdof_flag, LUMA);
+-        }
+-    }
++            const int ret = pred_regular(lc, &mv, &orig_mv, x0, y0, sbw, sbh, sb_bdof_flag, LUMA);
++            if (ret < 0)
++                return ret;
++        }
++    }
++    return 0;
+ }
+ 
+ static void derive_affine_mvc(MvField *mvc, const VVCFrameContext *fc, const MvField *mv,
+@@ -965,7 +972,7 @@
+     }
+ }
+ 
+-static void predict_inter(VVCLocalContext *lc)
++static int predict_inter(VVCLocalContext *lc)
+ {
+     const VVCFrameContext *fc = lc->fc;
+     const CodingUnit *cu      = lc->cu;
+@@ -975,13 +982,17 @@
+         pred_gpm_blk(lc);
+     else if (pu->inter_affine_flag)
+         pred_affine_blk(lc);
+-    else
+-        pred_regular_blk(lc, 1);    //intra block is not ready yet, skip ciip
++    else {
++        const int ret = pred_regular_blk(lc, 1);
++        if (ret < 0)
++            return ret;
++    }
+ 
+     if (lc->sc->sh.r->sh_lmcs_used_flag && !cu->ciip_flag) {
+         uint8_t* dst0 = POS(0, cu->x0, cu->y0);
+-        fc->vvcdsp.lmcs.filter(dst0, fc->frame->linesize[LUMA], cu->cb_width, cu->cb_height, &fc->ps.lmcs.fwd_lut);
+-    }
++        return fc->vvcdsp.lmcs.filter(dst0, fc->frame->linesize[LUMA], cu->cb_width, cu->cb_height, &fc->ps.lmcs.fwd_lut);
++    }
++    return 0;
+ }
+ 
+ static int has_inter_luma(const CodingUnit *cu)
+@@ -996,20 +1007,23 @@
+ 
+     while (cu) {
+         lc->cu = cu;
+-        if (has_inter_luma(cu))
+-            predict_inter(lc);
++        if (has_inter_luma(cu)) {
++            const int ret = predict_inter(lc);
++            if (ret < 0)
++                return ret;
++        }
+         cu = cu->next;
+     }
+ 
+     return 0;
+ }
+ 
+-void ff_vvc_predict_ciip(VVCLocalContext *lc)
++int ff_vvc_predict_ciip(VVCLocalContext *lc)
+ {
+     av_assert0(lc->cu->ciip_flag);
+ 
+     //todo: refact out ciip from pred_regular_blk
+-    pred_regular_blk(lc, 0);
++    return pred_regular_blk(lc, 0);
+ }
+ 
+ #undef POS
+--- a/libavcodec/vvc/inter.h
++++ b/libavcodec/vvc/inter.h
+@@ -37,6 +37,6 @@
+  * CIIP(Combined Inter-Intra Prediction) for a coding block
+  * @param lc local context for CTU
+  */
+-void ff_vvc_predict_ciip(VVCLocalContext *lc);
++int ff_vvc_predict_ciip(VVCLocalContext *lc);
+ 
+ #endif // AVCODEC_VVC_INTER_H
+--- a/libavcodec/vvc/intra.c
++++ b/libavcodec/vvc/intra.c
+@@ -725,9 +725,11 @@
+     while (cu) {
+         lc->cu = cu;
+ 
+-        if (cu->ciip_flag)
+-            ff_vvc_predict_ciip(lc);
+-        else if (cu->pred_mode == MODE_IBC)
++        if (cu->ciip_flag) {
++            ret = ff_vvc_predict_ciip(lc);
++            if (ret < 0)
++                return ret;
++        } else if (cu->pred_mode == MODE_IBC)
+             vvc_predict_ibc(lc);
+         else if (cu->pred_mode == MODE_PLT)
+             vvc_predict_palette(lc);
