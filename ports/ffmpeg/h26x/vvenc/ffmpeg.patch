@@ -1,0 +1,49 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvenc    enable Surface VVenC encoder adapter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_vvenc
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvenc && { require libvive_vvenc vive_vvenc.h vive_vvenc_payload -lvive_vvenc;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvenc_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/libvvenc.c
++++ b/libavcodec/libvvenc.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <vvenc/vvenc.h>
+ #include <vvenc/vvencCfg.h>
+ #include <vvenc/version.h>
+@@ -60,6 +61,9 @@
+     AVDictionary *vvenc_opts;
+ } VVenCContext;
+ 
++#if CONFIG_LIBVIVE_VVENC
++#include <vvenc_surface/config_adapter.h>
++#else
+ static void vvenc_log_callback(void *ctx, int level,
+                                const char *fmt, va_list args)
+ {
+@@ -417,6 +421,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static const enum AVPixelFormat pix_fmts_vvenc[] = {
+     AV_PIX_FMT_YUV420P10,
