@@ -4443,3 +4443,5 @@ Interface review at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`: Reviewed private
 Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules
 
 Interface review at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`: Reviewed named inputs and modes in logical call expressions
+
+Interface review at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`: Reviewed bounded private header overlays together with direct parameter groups and named logical call input forwarding; preserve provider interfaces and both original header passes

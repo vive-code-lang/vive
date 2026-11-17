@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5",
+  "reviewed_commit": "d96abafca001df7fa86d5d8268cd07d9f7e5e464",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2590,5 +2590,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed private header overlays together with namespace qualification, immutable table interfaces, imported declaration families and standalone frame operands; preserve both header passes and full peer interface"
+  "review_reason": "Reviewed bounded private header overlays together with direct parameter groups and named logical call input forwarding; preserve provider interfaces and both original header passes"
 }
