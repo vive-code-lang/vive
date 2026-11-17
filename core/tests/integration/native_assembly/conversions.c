@@ -7,6 +7,7 @@
 #include <string.h>
 
 extern bool vive_convert(uint64_t, uint64_t, uint64_t, uint64_t *);
+extern bool vive_convert_pair(uint64_t, uint64_t, uint64_t *, uint64_t *);
 
 #if (defined(__riscv) && ((defined(__LP64__) && defined(__riscv_d)) || defined(__ILP32__))) || \
     (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
@@ -89,8 +90,32 @@ static void unsigned_conversion(uint64_t bits, bool representable, uint64_t expe
 #endif
 }
 
+static void adjacent_unsigned_words(void)
+{
+    const uint64_t high = UINT64_C(0x41e0000000000000);
+    const uint64_t one = UINT64_C(0x3ff0000000000000);
+    uint64_t x = 0, y = 0;
+    feclearexcept(FE_ALL_EXCEPT);
+    assert(vive_convert(64, 5, high, &x) && x == UINT32_C(0x80000000));
+#if defined(__x86_64__) && defined(__clang__) && !defined(__AVX512F__) && !defined(VIVE_DISABLE_ASM)
+    assert(!fetestexcept(FE_INVALID));
+#endif
+    feclearexcept(FE_ALL_EXCEPT);
+    assert(vive_convert_pair(high, one, &x, &y) && x == UINT32_C(0x80000000) && y == 1);
+#if defined(__x86_64__) && defined(__clang__) && !defined(__AVX512F__) && !defined(VIVE_DISABLE_ASM)
+    assert(fetestexcept(FE_INVALID));
+#endif
+#ifdef VIVE_DISABLE_ASM
+    x = 17;
+    y = 23;
+    assert(!vive_convert_pair(one, UINT64_C(0x41f0000000000000), &x, &y));
+    assert(x == 17 && y == 23);
+#endif
+}
+
 int main(void)
 {
+    adjacent_unsigned_words();
     const uint64_t high = UINT64_C(1) << 63;
     unsigned_conversion(0, true, 0, 0);
 #if defined(__x86_64__) && !defined(__AVX512F__)

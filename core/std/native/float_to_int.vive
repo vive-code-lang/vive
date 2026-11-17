@@ -75,6 +75,114 @@ private asm proc machine_f64_trunc_i64 in bits:word result?:word ok = result err
   | cvttsd2si %%xmm0, %[result]
 end
 
+# The baseline SSE2 conversion of two adjacent unsigned words executes
+# both signed conversions around 2^31. Its exceptional result and flags
+# can differ from truncating two scalar 64-bit results to a word.
+private asm proc machine_f64_trunc_u32 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[bits]
+  | fcvtzu %w[result], d16
+  target x86_64 __AVX512F__
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | vcvttsd2usi %%xmm0, %k[result]
+  target x86_64
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | cvttsd2si %%xmm0, %[result]
+  target __riscv __LP64__ __riscv_d
+  clobber ft0
+  | fmv.d.x ft0, %[bits]
+  | fcvt.wu.d %[result], ft0, rtz
+  target __powerpc64__ __POWER8_VECTOR__
+  clobber fr0
+  | mtvsrd 0, %[bits]
+  | fctiwuz 0, 0
+  | mfvsrwz %[result], 0
+  target __arm__ __ARM_FP
+  clobber d0
+  | vmov d0, %Q[bits], %R[bits]
+  | vcvt.u32.f64 s0, d0
+  | vmov %Q[result], s0
+  | mov %R[result], #0
+  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
+  clobber f0 f2 fcc0
+  | .set push
+  | .set noreorder
+  | dmtc1 %[bits], $f0
+  | ori %[result], $zero, 0x41e0
+  | dsll32 %[result], %[result], 16
+  | dmtc1 %[result], $f2
+  | c.le.d $fcc0, $f2, $f0
+  | bc1t $fcc0, 1f
+  | nop
+  | trunc.w.d $f2, $f0
+  | b 2f
+  | mfc1 %[result], $f2
+  | 1: sub.d $f0, $f0, $f2
+  | trunc.w.d $f2, $f0
+  | mfc1 %[result], $f2
+  | nor %[result], %[result], $zero
+  | dins %[result], $zero, 31, 1
+  | nor %[result], %[result], $zero
+  | 2:
+  | .set pop
+end
+private asm proc narrow_f64_trunc_u32 in low:word high:word result?:word ok = result err =
+  target __riscv __ILP32__ __riscv_d
+  clobber ft0
+  | addi sp, sp, -16
+  | sw %[low], 0(sp)
+  | sw %[high], 4(sp)
+  | fld ft0, 0(sp)
+  | addi sp, sp, 16
+  | fcvt.wu.d %[result], ft0, rtz
+  target __i386__ __SSE2__
+  clobber xmm0 xmm1 xmm2
+  | subl $16, %%esp
+  | movl %k[low], (%%esp)
+  | movl %k[high], 4(%%esp)
+  | movl $0, 8(%%esp)
+  | movl $0x41e00000, 12(%%esp)
+  | movq (%%esp), %%xmm0
+  | movq 8(%%esp), %%xmm1
+  | addl $16, %%esp
+  | movapd %%xmm1, %%xmm2
+  | cmplepd %%xmm0, %%xmm1
+  | andpd %%xmm1, %%xmm2
+  | pslld $31, %%xmm1
+  | subpd %%xmm2, %%xmm0
+  | cvttpd2dq %%xmm0, %%xmm0
+  | pxor %%xmm1, %%xmm0
+  | movd %%xmm0, %k[result]
+end
+private asm proc packed_f64x2_trunc_u32 in a:word b:word pair?:word ok = pair err =
+  target x86_64 __AVX512F__
+  clobber xmm0 xmm1
+  | vmovq %[a], %%xmm0
+  | vmovq %[b], %%xmm1
+  | vunpcklpd %%xmm1, %%xmm0, %%xmm0
+  | vcvttpd2udq %%zmm0, %%ymm0
+  | vmovq %%xmm0, %[pair]
+  target x86_64 __clang__
+  clobber xmm0 xmm1 xmm2 xmm3 r11
+  | movq %[a], %%xmm0
+  | movq %[b], %%xmm1
+  | unpcklpd %%xmm1, %%xmm0
+  | cvttpd2dq %%xmm0, %%xmm1
+  | movdqa %%xmm1, %%xmm2
+  | psrad $31, %%xmm2
+  | movabsq $0xc1e0000000000000, %%r11
+  | movq %%r11, %%xmm3
+  | unpcklpd %%xmm3, %%xmm3
+  | addpd %%xmm3, %%xmm0
+  | cvttpd2dq %%xmm0, %%xmm3
+  | pand %%xmm2, %%xmm3
+  | por %%xmm1, %%xmm3
+  | movq %%xmm3, %[pair]
+end
+
 # Unsigned truncation follows the target ABI, including intermediate arithmetic.
 # VFP converts two unsigned 32-bit halves; MIPS partitions at 2^63. RV64 and
 # Power8 have an unsigned 64-bit instruction.
@@ -288,6 +396,7 @@ static for precision in [f32, f64]
   private ambient rounded_{precision} precision.rint
 
 private ambient widen_rint f64.from_f32
+private ambient checked_f64_u32 f64.trunc_u32
 private ambient checked_f64_u64 f64.trunc_u64
 private ambient from_integer f64.from_i64
 private ambient below_integer f64.lt
@@ -309,6 +418,29 @@ static for (precision, frac, bias) in [(f32, 23, 127), (f64, 52, 1023)]
     significand = (mag & ((1 << frac) - 1)) | (1 << frac)
     if exponent < bias + frac return significand >> (bias + frac - exponent)
     return significand << (exponent - (bias + frac))
+
+fn native_f64_trunc_u32 value:f64 -> result
+  bits = value.bits
+  let raw:word
+  invoke machine_f64_trunc_u32 bits raw else narrow
+  return raw & 0xffffffff
+  narrow:
+  low, high = bits & 0xffffffff, bits >> 32
+  invoke narrow_f64_trunc_u32 low high raw else portable
+  return raw & 0xffffffff
+  portable:
+  invoke checked_f64_u32 value result ?
+
+fn native_f64x2_trunc_u32 a b:f64 -> x y
+  let pair first:word
+  aa, bb = a.bits, b.bits
+  invoke packed_f64x2_trunc_u32 aa bb pair else scalar
+  return pair & 0xffffffff, pair >> 32
+  scalar:
+  invoke native_f64_trunc_u32 a first ?
+  invoke native_f64_trunc_u32 b y ?
+  x = first
+
 
 fn native_f64_trunc_u64 value:f64 -> result
   bits = value.bits
