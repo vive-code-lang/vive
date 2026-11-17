@@ -1,0 +1,260 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c.
+places: word
+arithmetic wrapping
+
+extern c serialize obj -> code text = vmo_group_serialize
+extern c write bp text -> length = vmo_group_write
+extern c release text = vmo_group_release
+extern c emit mux obj bp -> code = vmo_group_emit
+extern c groups mux -> n = vmo_group_groups
+extern c identity mux i -> id index = vmo_group_identity
+extern c lookup mux id -> index = vmo_group_lookup
+extern c mapped_file text -> file rest found = vmo_group_mapped_file
+extern c files() -> n = vmo_group_files
+extern c mapped_index rest file -> index end remaining count = vmo_group_mapped_index
+extern c mapped_group file i -> group = vmo_group_mapped_group
+extern c map_options address bp -> code = vmo_group_map_options
+extern c map_type address group bp -> type = vmo_group_map_type
+extern c literal bp k = vmo_group_literal
+extern c number bp index = vmo_group_number
+extern c param group k -> obj = vmo_group_param
+extern c group_children group kind -> n = vmo_group_group_children
+extern c group_child group kind i -> obj = vmo_group_group_child
+extern c subblocks obj -> n = vmo_group_subblocks
+extern c subblock obj i -> sub = vmo_group_subblock
+extern c mix_children mix -> param ne nl = vmo_group_mix_children
+extern c element mix j -> obj param id = vmo_group_element
+extern c mix_layout mix j -> obj = vmo_group_mix_layout
+extern c group_options opts -> n = vmo_group_group_options
+extern c duplicate_option opts i -> string = vmo_group_duplicate_option
+extern c first_token string -> token rest = vmo_group_first_token
+extern c parse_token mux token rest -> code = vmo_group_parse_token
+extern c parse_dict token -> code dict = vmo_group_parse_dict
+extern c dict_copy dict -> tmp = vmo_group_dict_copy
+extern c dict_get dict kind previous -> entry = vmo_group_dict_get
+extern c entry_text entry -> text = vmo_group_entry_text
+extern c map_spec mux dict entry -> code updated string = vmo_group_map_spec
+extern c group_type entry -> code type = vmo_group_group_type
+extern c create mux type tmp -> group updated = vmo_group_create
+extern c stream_count mux -> n = vmo_group_stream_count
+extern c index entry -> idx remains = vmo_group_index
+extern c add_direct mux group i -> code = vmo_group_add_direct
+extern c source_streams mux index -> n = vmo_group_source_streams
+extern c add_indirect mux group index i -> code = vmo_group_add_indirect
+extern c details mux group ptr kind -> code = vmo_group_details
+extern c clear_keys tmp -> dict = vmo_group_clear_keys
+extern c next_entry dict previous -> entry = vmo_group_next_entry
+extern c stream_key entry -> matches = vmo_group_stream_key
+extern c free_dict dict = vmo_group_free_dict
+extern c diagnostic mux event value = vmo_group_diagnostic
+
+fn ffmpeg_mo_group_serialize mux obj bp -> result
+  code, text = serialize(obj)?
+  if code >> 63
+    diagnostic(mux, 0, 0)?
+    return code
+  length = write(bp, text)?
+  release(text)?
+  return length
+
+fn ffmpeg_mo_group_index mux wanted invalid -> result
+  n = groups(mux)?
+  i = 0
+  while i < n
+    id, idx = identity(mux, i)?
+    if id == wanted return idx
+    i += 1
+  return invalid
+
+private fn append_blocks mux param bp written -> result
+  code = written
+  n = subblocks(param)?
+  if written && n
+    literal(bp, 2)?
+  i = 0
+  while i < n
+    sub = subblock(param, i)?
+    code = emit(mux, sub, bp)?
+    if code >> 63 return code
+    i += 1
+  return code
+
+private fn serialize_audio mux group bp -> result
+  k = 0
+  while k < 2
+    p = param(group, k)?
+    if p
+      literal(bp, k)?
+      code = emit(mux, p, bp)?
+      if code >> 63 return code
+      code = append_blocks(mux, p, bp, code)?
+      if code >> 63 return code
+    k += 1
+  n = group_children(group, 0)?
+  i = 0
+  while i < n
+    child = group_child(group, 0, i)?
+    literal(bp, 3)?
+    code = emit(mux, child, bp)?
+    if code >> 63 return code
+    i += 1
+  return 0
+
+private fn serialize_mix mux group bp -> result
+  n = group_children(group, 1)?
+  i = 0
+  while i < n
+    mix = group_child(group, 1, i)?
+    p, ne, nl = mix_children(mix)?
+    literal(bp, 4)?
+    code = emit(mux, mix, bp)?
+    if code >> 63 return code
+    code = append_blocks(mux, p, bp, code)?
+    if code >> 63 return code
+    j = 0
+    while j < ne
+      child, p, id = element(mix, j)?
+      idx = lookup(mux, id)?
+      if idx >> 63
+        diagnostic(mux, 4, 0)?
+        return idx
+      literal(bp, 5)?
+      code = emit(mux, child, bp)?
+      if code >> 63 return code
+      code = append_blocks(mux, p, bp, code)?
+      if code >> 63 return code
+      if code
+        literal(bp, 2)?
+      number(bp, idx)?
+      j += 1
+    j = 0
+    while j < nl
+      child = mix_layout(mix, j)?
+      literal(bp, 6)?
+      code = emit(mux, child, bp)?
+      if code >> 63 return code
+      j += 1
+    i += 1
+  return 0
+
+fn ffmpeg_mo_group_map mux address bp text invalid -> result
+  file, rest, found = mapped_file(text)?
+  n = files()?
+  if file >= n || found == 0
+    diagnostic(mux, 1, file)?
+    return invalid
+  idx, end, remaining, n = mapped_index(rest, file)?
+  if remaining || idx >= n
+    diagnostic(mux, 2, idx)?
+    return invalid
+  group = mapped_group(file, idx)?
+  code = emit(mux, group, bp)?
+  if code >> 63 return code
+  code = map_options(address, bp)?
+  if code >> 63
+    diagnostic(mux, 3, end)?
+  type = map_type(address, group, bp)?
+  if type == 1 return serialize_audio(mux, group, bp)?
+  if type == 2 return serialize_mix(mux, group, bp)?
+  diagnostic(mux, 5, type)?
+  return 0
+
+fn ffmpeg_mo_group_parse mux token tail invalid nomem -> result
+  code, dict = parse_dict(token)?
+  if code >> 63
+    diagnostic(mux, 6, token)?
+    return code
+  tmp = dict_copy(dict)?
+  string, ptr = 0, tail
+  e = dict_get(dict, 0, 0)?
+  if e
+    if ptr
+      diagnostic(mux, 7, 0)?
+      code = invalid
+      goto done
+    code, tmp, string = map_spec(mux, tmp, e)?
+    if code >> 63
+      goto done
+    ptr = string
+  e = dict_get(tmp, 1, 0)?
+  if e == 0
+    diagnostic(mux, 8, token)?
+    code = invalid
+    goto done
+  code, type = group_type(e)?
+  if code == 0 && type == 0
+    code = invalid
+  if code >> 63
+    text = entry_text(e)?
+    diagnostic(mux, 9, text)?
+    goto done
+  group, tmp = create(mux, type, tmp)?
+  if group == 0
+    code = nomem
+    goto done
+  e = dict_get(dict, 2, 0)?
+  while e
+    idx, remains = index(e)?
+    n = stream_count(mux)?
+    if remains || idx >= n
+      diagnostic(mux, 10, idx)?
+      code = invalid
+      goto done
+    code = add_direct(mux, group, idx)?
+    if code >> 63
+      goto done
+    e = dict_get(dict, 2, e)?
+  e = dict_get(dict, 3, 0)?
+  while e
+    idx, remains = index(e)?
+    n = groups(mux)?
+    if remains || idx >= n - 1
+      diagnostic(mux, 11, idx)?
+      code = invalid
+      goto done
+    n = source_streams(mux, idx)?
+    j = 0
+    while j < n
+      code = add_indirect(mux, group, idx, j)?
+      if code >> 63
+        goto done
+      j += 1
+    e = dict_get(dict, 3, e)?
+  if type != 1 && type != 2
+    diagnostic(mux, 12, type)?
+    code = invalid
+    goto done
+  code = details(mux, group, ptr, type)?
+  if code >> 63
+    goto done
+  tmp = clear_keys(tmp)?
+  e = next_entry(tmp, 0)?
+  while e
+    known = stream_key(e)?
+    if known == 0
+      diagnostic(mux, 13, e)?
+      code = invalid
+      goto done
+    e = next_entry(tmp, e)?
+  code = 0
+  done:
+  release(string)?
+  free_dict(dict)?
+  free_dict(tmp)?
+  return code
+
+fn ffmpeg_mo_groups mux opts -> result
+  n = group_options(opts)?
+  i = 0
+  while i < n
+    string = duplicate_option(opts, i)?
+    if string == 0 return 0
+    token, rest = first_token(string)?
+    code = 0
+    if token
+      code = parse_token(mux, token, rest)?
+    release(string)?
+    if code >> 63 return code
+    i += 1
+  return 0

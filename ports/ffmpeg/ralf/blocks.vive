@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RealAudio Lossless stereo reconstruction, copyright 2012 Konstantin Shishkov.
+import ../bitstream/msb.vive
+import channel.vive
+import host.vive
+places: word
+places src sizes directory cells:bytes
+places left right coeff dst0 dst1:mutbytes
+arithmetic wrapping
+namespace ralf
+
+private fn length src edit pos, limit -> count
+  prefix = 0
+  while prefix < 6
+    bit = av_msb_get(src, edit pos, limit, 1)?
+    if !bit
+      goto found
+    prefix += 1
+  found:
+  bits = 12 - prefix
+  if bits <= 7
+    bits ^= 1
+  return 1 << bits
+
+private fn output left right dst0 dst1 mode bias0 bias1 offset count big
+  for i in 0..count
+    at = 4 * i
+    store = 2 * (offset + i)
+    a = Word(left.u32le[at]) + bias0
+    if !mode
+      dst0.u16(big)[store] = a & 0xffff
+    else
+      b = Word(right.u32le[at]) + bias1
+      x, y = a, b
+      if mode == 2
+        y = a - b
+      if mode == 3
+        x, y = a + b, a
+      if mode == 4
+        middle = (a << 1) | (b & 1)
+        # Mid+side and mid-side are even in wrapping i32 arithmetic.
+        x = (middle + b) >> 1
+        y = (middle - b) >> 1
+      dst0.u16(big)[store] = x & 0xffff
+      dst1.u16(big)[store] = y & 0xffff
+
+private fn block job src limit directory cells coeff left right dst0 dst1 channels offset maximum big -> decoded
+  pos = 0
+  count = length(src, edit pos, limit)?
+  if count + offset > maximum
+    report(job, 8, 0, 0)?
+    return 0
+  mode = 0
+  if channels == 2
+    mode = av_msb_get(src, edit pos, limit, 2)? + 1
+  mid = if mode == 4 then 1 else 0
+  dc0 = channel(src, edit pos, limit, directory, cells, coeff, left, mid, count, 16)?
+  if pos > limit return 0
+  dc1 = 0
+  if channels == 2
+    side = if mode >= 2 then 2 else 0
+    depth = if side then 17 else 16
+    dc1 = channel(src, edit pos, limit, directory, cells, coeff, right, side, count, depth)?
+    if pos > limit return 0
+  output(left, right, dst0, dst1, mode, dc0, dc1, offset, count, big)?
+  return count
+
+fn blocks job src sizes directory cells coeff left right dst0 dst1 start available count channels maximum big -> samples
+  offset = 0
+  at = start
+  for i in 0..count
+    bytes = Word(sizes.u16le[2 * i])
+    if available - at < bytes
+      report(job, 9, 0, 0)?
+      return offset
+    extent = src.len - at
+    limit = bytes * 8
+    invoke block job src[at,extent] limit directory cells coeff left right dst0 dst1 channels offset maximum big decoded else bad
+    if !decoded
+      goto bad
+    offset += decoded
+    at += bytes
+    drop(decoded)
+  return offset
+  bad:
+  report(job, 10, 0, 0)?
+  return offset

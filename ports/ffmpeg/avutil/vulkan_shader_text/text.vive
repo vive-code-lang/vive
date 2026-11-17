@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's Vulkan shader source, copyright Lynne.
+table vkst_text u8
+  "common" 0 "#version 460\n\n#define IS_WITHIN(v1, v2) ((v1.x < v2.x) && (v1.y < v2.y))\n\n#extension GL_EXT_scalar_block_layout : require\n#extension GL_EXT_shader_explicit_arithmetic_types : require\n#extension GL_EXT_control_flow_attributes : require\n#extension GL_EXT_shader_image_load_formatted : require\n" 0
+  "assume" 0 "#extension GL_EXT_expect_assume : require\n" 0
+  "noassume" 0 "#define assumeEXT(x) (x)\n#define expectEXT(x, c) (x)\n" 0
+  "debug" 0 "#extension GL_EXT_debug_printf : require\n#define DEBUG\n" 0
+  "mesh" 0 "#extension GL_EXT_mesh_shader : require\n" 0
+  "newline" 0 "\n" 0
+  "close" 0 ")" 0
+  "comma" 0 ", " 0
+  "uniform" 0 " uniform" 0
+  "space" 0 " " 0
+  "unsigned" 0 "u" 0
+  "signed" 0 "i" 0
+  "open_block" 0 " {\n    " 0
+  "close_block" 0 "\n}" 0
+  "semicolon" 0 ";" 0
+  "line_end" 0 ";\n" 0
+end
+
+# Native type, GLSL type, uniform, memory qualifier, dimension, block, image.
+table vkst_descriptors u8
+  "SAMPLER sampler 1 0 0 0 0" 0
+  "SAMPLED_IMAGE texture 1 0 1 0 0" 0
+  "STORAGE_IMAGE image 1 1 1 0 1" 0
+  "INPUT_ATTACHMENT subpassInput 1 0 0 0 0" 0
+  "COMBINED_IMAGE_SAMPLER sampler 1 0 1 0 0" 0
+  "UNIFORM_BUFFER - 1 0 0 1 0" 0
+  "STORAGE_BUFFER buffer 0 1 0 1 0" 0
+  "UNIFORM_BUFFER_DYNAMIC - 1 0 0 1 0" 0
+  "STORAGE_BUFFER_DYNAMIC buffer 0 1 0 1 0" 0
+  "UNIFORM_TEXEL_BUFFER samplerBuffer 1 0 0 0 0" 0
+  "STORAGE_TEXEL_BUFFER imageBuffer 1 0 0 0 0" 0
+end
+
+table vkst_class_names u8
+  "Graphics" 0 "Compute" 0 "Raytrace" 0 "Mesh" 0
+end

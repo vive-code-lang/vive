@@ -1,0 +1,1517 @@
+{
+  "upstream": "FFmpeg 8.1.1",
+  "upstream_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "Darwin arm64",
+  "combined_packages": [
+    "ffmpeg_command_data",
+    "ffmpeg_main",
+    "ffmpeg_keyboard",
+    "ffmpeg_configure",
+    "ffmpeg_input_sync",
+    "ffmpeg_map_options",
+    "ffmpeg_option_files",
+    "ffmpeg_option_match",
+    "ffmpeg_target_presets",
+    "ffmpeg_decode",
+    "ffmpeg_demux",
+    "ffmpeg_demux_setup",
+    "ffmpeg_demux_timestamps",
+    "ffmpeg_input_open",
+    "ffmpeg_input_packets",
+    "ffmpeg_input_streams",
+    "ffmpeg_encode",
+    "ffmpeg_filtergraph",
+    "ffmpeg_hw",
+    "ffmpeg_mux",
+    "ffmpeg_mux_output",
+    "ffmpeg_mux_timestamps",
+    "ffmpeg_mux_open",
+    "ffmpeg_mux_queue_plan",
+    "ffmpeg_stream_selection",
+    "ffmpeg_scheduler",
+    "ffmpeg_sync_queue",
+    "ffmpeg_thread_queue"
+  ],
+  "checks": [
+    {
+      "gate": "media-build",
+      "exit_code": 0
+    },
+    {
+      "gate": "default-build",
+      "exit_code": 0
+    },
+    {
+      "gate": "all-command-build",
+      "exit_code": 0
+    },
+    {
+      "gate": "patch-orders",
+      "exit_code": 0,
+      "result": [
+        {
+          "order": [
+            "input_packets",
+            "demux_setup"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_packets",
+            "demux"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_packets",
+            "demux_timestamps"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_packets",
+            "input_open"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_packets",
+            "input_streams"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "demux_setup",
+            "input_packets"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "demux",
+            "input_packets"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "demux_timestamps",
+            "input_packets"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_open",
+            "input_packets"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_streams",
+            "input_packets"
+          ],
+          "exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "demux",
+            "demux_setup",
+            "demux_timestamps",
+            "input_open",
+            "input_packets",
+            "input_streams"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "input_streams",
+            "input_packets",
+            "input_open",
+            "demux_timestamps",
+            "demux_setup",
+            "demux"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "gate": "media-cli",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "base",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "copyts",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "offset",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            -2,
+            -1,
+            0
+          ],
+          "last_pts": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "case": "fractional-scale",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            3
+          ],
+          "last_pts": [
+            7,
+            9,
+            10
+          ]
+        },
+        {
+          "case": "loop",
+          "exit_code": 0,
+          "bytes": 6144,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "case": "loop-with-offset",
+          "exit_code": 0,
+          "bytes": 9216,
+          "timestamp_stages": [
+            24,
+            24,
+            24
+          ],
+          "first_pts": [
+            1,
+            2,
+            3
+          ],
+          "last_pts": [
+            22,
+            23,
+            24
+          ]
+        },
+        {
+          "case": "source-seek",
+          "exit_code": 0,
+          "bytes": 2688,
+          "timestamp_stages": [
+            7,
+            7,
+            7
+          ],
+          "first_pts": [
+            -1,
+            0,
+            1
+          ],
+          "last_pts": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "case": "input-duration",
+          "exit_code": 0,
+          "bytes": 1152,
+          "timestamp_stages": [
+            4,
+            4,
+            4
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "case": "pace",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "pace-burst",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "gate": "default-cli",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "base",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "copyts",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "offset",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            -2,
+            -1,
+            0
+          ],
+          "last_pts": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "case": "fractional-scale",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            3
+          ],
+          "last_pts": [
+            7,
+            9,
+            10
+          ]
+        },
+        {
+          "case": "loop",
+          "exit_code": 0,
+          "bytes": 6144,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "case": "loop-with-offset",
+          "exit_code": 0,
+          "bytes": 9216,
+          "timestamp_stages": [
+            24,
+            24,
+            24
+          ],
+          "first_pts": [
+            1,
+            2,
+            3
+          ],
+          "last_pts": [
+            22,
+            23,
+            24
+          ]
+        },
+        {
+          "case": "source-seek",
+          "exit_code": 0,
+          "bytes": 2688,
+          "timestamp_stages": [
+            7,
+            7,
+            7
+          ],
+          "first_pts": [
+            -1,
+            0,
+            1
+          ],
+          "last_pts": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "case": "input-duration",
+          "exit_code": 0,
+          "bytes": 1152,
+          "timestamp_stages": [
+            4,
+            4,
+            4
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "case": "pace",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "pace-burst",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "audio-clock",
+          "exit_code": 0,
+          "bytes": 16384,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            512,
+            1024
+          ],
+          "last_pts": [
+            6656,
+            7168,
+            7680
+          ]
+        },
+        {
+          "case": "audio-loop",
+          "exit_code": 0,
+          "bytes": 32768,
+          "timestamp_stages": [
+            32,
+            32,
+            32
+          ],
+          "first_pts": [
+            0,
+            512,
+            1024
+          ],
+          "last_pts": [
+            14848,
+            15360,
+            15872
+          ]
+        },
+        {
+          "case": "audio-scale-offset",
+          "exit_code": 0,
+          "bytes": 16384,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            187,
+            571,
+            955
+          ],
+          "last_pts": [
+            5179,
+            5563,
+            5947
+          ]
+        },
+        {
+          "case": "b-frame-packets",
+          "exit_code": 0,
+          "bytes": 2977,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            750,
+            250
+          ],
+          "last_pts": [
+            1000,
+            1250,
+            1750
+          ]
+        },
+        {
+          "case": "delayed-loop",
+          "exit_code": 0,
+          "bytes": 5954,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            750,
+            250
+          ],
+          "last_pts": [
+            3000,
+            3250,
+            3750
+          ]
+        },
+        {
+          "case": "discontinuity",
+          "exit_code": 0,
+          "bytes": 17908,
+          "timestamp_stages": [
+            100,
+            100,
+            100
+          ],
+          "first_pts": [
+            0,
+            10800,
+            3600
+          ],
+          "last_pts": [
+            1962000,
+            1965600,
+            1972800
+          ]
+        },
+        {
+          "case": "keep-discontinuity",
+          "exit_code": 0,
+          "bytes": 17908,
+          "timestamp_stages": [
+            100,
+            100,
+            100
+          ],
+          "first_pts": [
+            129600,
+            140400,
+            133200
+          ],
+          "last_pts": [
+            2091600,
+            2095200,
+            2102400
+          ]
+        }
+      ]
+    },
+    {
+      "gate": "all-command-cli",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "base",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "copyts",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "offset",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            -2,
+            -1,
+            0
+          ],
+          "last_pts": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "case": "fractional-scale",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            3
+          ],
+          "last_pts": [
+            7,
+            9,
+            10
+          ]
+        },
+        {
+          "case": "loop",
+          "exit_code": 0,
+          "bytes": 6144,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "case": "loop-with-offset",
+          "exit_code": 0,
+          "bytes": 9216,
+          "timestamp_stages": [
+            24,
+            24,
+            24
+          ],
+          "first_pts": [
+            1,
+            2,
+            3
+          ],
+          "last_pts": [
+            22,
+            23,
+            24
+          ]
+        },
+        {
+          "case": "source-seek",
+          "exit_code": 0,
+          "bytes": 2688,
+          "timestamp_stages": [
+            7,
+            7,
+            7
+          ],
+          "first_pts": [
+            -1,
+            0,
+            1
+          ],
+          "last_pts": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "case": "input-duration",
+          "exit_code": 0,
+          "bytes": 1152,
+          "timestamp_stages": [
+            4,
+            4,
+            4
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "case": "pace",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "pace-burst",
+          "exit_code": 0,
+          "bytes": 3072,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            1,
+            2
+          ],
+          "last_pts": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "case": "audio-clock",
+          "exit_code": 0,
+          "bytes": 16384,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            512,
+            1024
+          ],
+          "last_pts": [
+            6656,
+            7168,
+            7680
+          ]
+        },
+        {
+          "case": "audio-loop",
+          "exit_code": 0,
+          "bytes": 32768,
+          "timestamp_stages": [
+            32,
+            32,
+            32
+          ],
+          "first_pts": [
+            0,
+            512,
+            1024
+          ],
+          "last_pts": [
+            14848,
+            15360,
+            15872
+          ]
+        },
+        {
+          "case": "audio-scale-offset",
+          "exit_code": 0,
+          "bytes": 16384,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            187,
+            571,
+            955
+          ],
+          "last_pts": [
+            5179,
+            5563,
+            5947
+          ]
+        },
+        {
+          "case": "b-frame-packets",
+          "exit_code": 0,
+          "bytes": 2977,
+          "timestamp_stages": [
+            8,
+            8,
+            8
+          ],
+          "first_pts": [
+            0,
+            750,
+            250
+          ],
+          "last_pts": [
+            1000,
+            1250,
+            1750
+          ]
+        },
+        {
+          "case": "delayed-loop",
+          "exit_code": 0,
+          "bytes": 5954,
+          "timestamp_stages": [
+            16,
+            16,
+            16
+          ],
+          "first_pts": [
+            0,
+            750,
+            250
+          ],
+          "last_pts": [
+            3000,
+            3250,
+            3750
+          ]
+        },
+        {
+          "case": "discontinuity",
+          "exit_code": 0,
+          "bytes": 17908,
+          "timestamp_stages": [
+            100,
+            100,
+            100
+          ],
+          "first_pts": [
+            0,
+            10800,
+            3600
+          ],
+          "last_pts": [
+            1962000,
+            1965600,
+            1972800
+          ]
+        },
+        {
+          "case": "keep-discontinuity",
+          "exit_code": 0,
+          "bytes": 17908,
+          "timestamp_stages": [
+            100,
+            100,
+            100
+          ],
+          "first_pts": [
+            129600,
+            140400,
+            133200
+          ],
+          "last_pts": [
+            2091600,
+            2095200,
+            2102400
+          ]
+        }
+      ]
+    },
+    {
+      "gate": "default-native",
+      "exit_code": 0,
+      "result": {
+        "stock_exit": 0,
+        "checked_exit": 0,
+        "matched_bytes": 31102,
+        "rows": {
+          "predict": 384,
+          "fix": 264,
+          "process": 1,
+          "limit": 16,
+          "seek": 16,
+          "pace": 224,
+          "large-lag": 11,
+          "send": 5,
+          "worker": 3
+        }
+      }
+    },
+    {
+      "gate": "all-command-native",
+      "exit_code": 0,
+      "result": {
+        "stock_exit": 0,
+        "checked_exit": 0,
+        "matched_bytes": 31102,
+        "rows": {
+          "predict": 384,
+          "fix": 264,
+          "process": 1,
+          "limit": 16,
+          "seek": 16,
+          "pace": 224,
+          "large-lag": 11,
+          "send": 5,
+          "worker": 3
+        }
+      }
+    },
+    {
+      "gate": "demux-descriptors",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "video",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "explicit-decoder",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "unknown-decoder",
+          "exit_code": 8,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "crop-all",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "crop-codec",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "crop-container",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "crop-none",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "invalid-crop",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "rotation",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "flip",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "rotation-disabled",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "framerate",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "bad-framerate",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "drop-changed",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "reinit-conflict",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "software",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "automatic-device",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "bad-device",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "invalid-output-pixfmt",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "input-bsf",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "incompatible-bsf",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "bad-bsf",
+          "exit_code": 8,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "video-statistics",
+          "exit_code": 0,
+          "stdout_bytes": 1536,
+          "attachment_bytes": 0,
+          "stats": "Input file #0 (in.y4m):\n  Input stream #0:0 (video): 8 packets read (1536 bytes); 8 frames decoded; 0 decode errors; \n  Total: 8 packets (1536 bytes) demuxed"
+        },
+        {
+          "case": "explicit-layout",
+          "exit_code": 0,
+          "stdout_bytes": 32768,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "layout-channel-mismatch",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "bad-channel-layout",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "no-layout-guess",
+          "exit_code": 0,
+          "stdout_bytes": 32768,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "allow-layout-guess",
+          "exit_code": 0,
+          "stdout_bytes": 32768,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "audio-statistics",
+          "exit_code": 0,
+          "stdout_bytes": 32768,
+          "attachment_bytes": 0,
+          "stats": "Input file #0 (in.wav):\n  Input stream #0:0 (audio): 16 packets read (32768 bytes); 16 frames decoded; 0 decode errors (8192 samples); \n  Total: 16 packets (32768 bytes) demuxed"
+        },
+        {
+          "case": "subtitle-canvas",
+          "exit_code": 0,
+          "stdout_bytes": 38,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "bad-canvas",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "extract-tag",
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "attachment_bytes": 33,
+          "stats": null
+        },
+        {
+          "case": "extract-explicit",
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "attachment_bytes": 33,
+          "stats": null
+        },
+        {
+          "case": "reject-tag",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "reject-hidden-tag",
+          "exit_code": 234,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "extract-no-data",
+          "exit_code": 0,
+          "stdout_bytes": 0,
+          "attachment_bytes": 0,
+          "stats": null
+        },
+        {
+          "case": "heif/gain_map_tmap.heic",
+          "exit_code": 0,
+          "framecrc": "0,          0,          0,        1,   720000, 0x8ebec3c6"
+        },
+        {
+          "case": "heif-conformance/C007.heic",
+          "exit_code": 0,
+          "framecrc": "0,          0,          0,        1,  5529600, 0x3bf5d001"
+        },
+        {
+          "case": "heif-conformance/C015.heic",
+          "exit_code": 0,
+          "framecrc": "0,          0,          0,        1,  1382400, 0x01e27e89"
+        },
+        {
+          "case": "heif-conformance/C021.heic",
+          "exit_code": 0,
+          "framecrc": "0,          0,          0,        1,  1382400, 0x01e27e89"
+        }
+      ]
+    },
+    {
+      "gate": "decoder-regression",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "video",
+          "status": 0,
+          "output_bytes": 576,
+          "decoder_timestamps": 6
+        },
+        {
+          "case": "input-rate-override",
+          "status": 0,
+          "output_bytes": 576,
+          "decoder_timestamps": 6
+        },
+        {
+          "case": "loop-and-flush",
+          "status": 0,
+          "output_bytes": 1152,
+          "decoder_timestamps": 12
+        },
+        {
+          "case": "loopback",
+          "status": 0,
+          "output_bytes": 576,
+          "decoder_timestamps": 12
+        },
+        {
+          "case": "loopback-delayed-codec",
+          "status": 0,
+          "output_bytes": 288,
+          "decoder_timestamps": 12
+        },
+        {
+          "case": "missing-output",
+          "status": 234,
+          "output_bytes": 0,
+          "decoder_timestamps": 0
+        },
+        {
+          "case": "missing-stream",
+          "status": 234,
+          "output_bytes": 0,
+          "decoder_timestamps": 0
+        },
+        {
+          "case": "missing-loopback-codec",
+          "status": 8,
+          "output_bytes": 0,
+          "decoder_timestamps": 0
+        },
+        {
+          "case": "loopback-streamcopy",
+          "status": 234,
+          "output_bytes": 0,
+          "decoder_timestamps": 0
+        },
+        {
+          "case": "damaged-packet",
+          "status": 0,
+          "output_bytes": 288,
+          "decoder_timestamps": 3
+        },
+        {
+          "case": "error-rate",
+          "status": 69,
+          "output_bytes": 288,
+          "decoder_timestamps": 3
+        },
+        {
+          "case": "abort-on-corrupt-input",
+          "status": 183,
+          "output_bytes": 0,
+          "decoder_timestamps": 0
+        }
+      ]
+    },
+    {
+      "gate": "sensitivity",
+      "exit_code": 0,
+      "result": {
+        "duplicate_loop_offset": {
+          "stock_checked_mutant_final_pts": [
+            15,
+            15,
+            23
+          ],
+          "process_exits": [
+            0,
+            0,
+            0
+          ]
+        },
+        "inclusive_lag_threshold": {
+          "threshold_us": 300000,
+          "mutant_exit": -6,
+          "observer_exit": 1
+        }
+      }
+    },
+    {
+      "gate": "registered-caller",
+      "exit_code": 0,
+      "registered": 10,
+      "referenced": 10,
+      "missing": [],
+      "unexpected": []
+    }
+  ],
+  "timing_fixture": "Clock reads, sleeps, seeks, scheduler sends and selected allocation failures are deterministic in the native fixture. The CLI also runs real rate-limited jobs."
+}

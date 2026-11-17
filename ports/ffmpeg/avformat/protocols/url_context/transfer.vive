@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg unbuffered I/O, Copyright (c) 2001 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+extern c interrupted job -> yes = ff_vive_ctx_interrupted
+extern c io_call job writing at size -> count flags timeout = ff_vive_ctx_transfer
+extern c clock_now -> ticks = ff_vive_ctx_clock
+extern c pause job = ff_vive_ctx_pause
+extern c errors -> intr again eof canceled io unsupported = ff_vive_ctx_errors
+extern c seek_native job offset origin -> result = ff_vive_ctx_seek
+
+fn url_context_transfer job writing size minimum flags maximum -> count
+  intr, again, eof, canceled, io, unsupported = errors()?
+  right = if writing != 0 then 2 else 1
+  if (flags & right) == 0 return io
+  if writing != 0 && maximum != 0
+    sign = 0x8000000000000000
+    if (size ^ sign) > (maximum ^ sign) return io
+  if minimum >> 63 != 0 return 0
+  at, fast, since = 0, 5, 0
+  while at < minimum
+    if interrupted(job)? != 0 return canceled
+    result, live_flags, timeout = io_call(job, writing, at, size - at)?
+    if result != intr
+      if (live_flags & 8) != 0 return result
+      if result == again
+        if fast != 0
+          fast -= 1
+        else
+          if timeout != 0
+            now = clock_now()?
+            if since == 0
+              since = now
+            else
+              if now >= since && now - since > timeout return io
+          pause job ?
+      else
+        if result == eof return if at != 0 then at else eof
+        if result >> 63 != 0 return result
+        if result != 0
+          if fast < 2
+            fast = 2
+          since = 0
+          at += result
+  return at
+
+fn url_context_seek job offset origin force available unsupported -> result
+  if available == 0 return unsupported
+  return seek_native(job, offset, origin & (0 - 1 - force))?
+
+fn url_context_size job size_op current end set -> answer
+  result = seek_native(job, 0, size_op)?
+  if result >> 63 == 0 return result
+  position = seek_native(job, 0, current)?
+  last = seek_native(job, 0 - 1, end)?
+  if last >> 63 != 0 return last
+  restored = seek_native(job, position, set)?
+  return last + 1

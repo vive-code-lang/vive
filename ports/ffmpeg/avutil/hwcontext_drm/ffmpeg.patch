@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -296,6 +296,7 @@
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-hwdrm   use checked DRM PRIME hardware frames [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+@@ -2099,6 +2100,7 @@
+     libuavs3d
+     libv4l2
+     libvmaf
++    libvive_hwdrm
+     libvorbis
+     libvpx
+     libvvenc
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_hwdrm       && { require libvive_hwdrm vive_hwdrm.h vive_drm_access -lvive_hwdrm;
++                               avutil_extralibs="$avutil_extralibs libvive_hwdrm_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavutil/hwcontext_drm.c
++++ b/libavutil/hwcontext_drm.c
+@@ -41,6 +41,9 @@
+ #include "mem.h"
+ 
+ 
++#if CONFIG_LIBVIVE_HWDRM
++#include "drm_adapter.h"
++#else
+ static void drm_device_free(AVHWDeviceContext *hwdev)
+ {
+     AVDRMDeviceContext *hwctx = hwdev->hwctx;
+@@ -304,6 +307,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const HWContextType ff_hwcontext_type_drm = {
+     .type                   = AV_HWDEVICE_TYPE_DRM,
+     .name                   = "DRM",

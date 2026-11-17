@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's float arctangent and exponential each contain a binary64 step.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+private ambient atan_gain f64.native_expr (bits(0x4000000000000000) / bits(0x400921fb54442d18)) * x0
+private ambient exp_zero f64.native_expr x0 - bits(0x3ff0000000000000)
+
+static for (name,op) in [(finish_atan,atan_gain),(finish_exp,exp_zero)]
+  private fn {name}_f32 x:f32 -> value:f32
+    let wide scaled:f64
+    ambient_f64_from_f32 x wide ?
+    invoke op wide scaled ?
+    ambient_f32_from_f64 scaled value ?
+
+  private fn {name}_f64 x:f64 -> value:f64
+    invoke op x value ?
+
+static for (p,one,minus,two,neg_two,three,five,cubic,quintic,cut_cubic,cut_quintic,cut_sine) in [
+  (f32,0x3f800000,0xbf800000,0x40000000,0xc0000000,0x40400000,0x40a00000,0x3e17a787,0x3da7c5ac,0x3fc00000,0x3fa00000,0x3fc90fdb),
+  (f64,0x3ff0000000000000,0xbff0000000000000,0x4000000000000000,0xc000000000000000,0x4008000000000000,0x4014000000000000,0x3fc2f4f0d844d014,0x3fb4f8b588e368f1,0x3ff8000000000000,0x3ff4000000000000,0x3ff921fb54442d18)
+]
+  private ambient hard_{p} p.native_expr select(x0 > bits(minus),select(x0 > bits(one),bits(one),x0),bits(minus))
+  private ambient tangent_{p} p.native_expr tanh(x0 * x1)
+  private ambient atan_{p} p.native_expr atan(x0 * x1)
+  private ambient cubic_{p} p.native_expr select(fabs(x0) >= bits(cut_cubic),select(x0 > bits(0),bits(one),bits(minus)),x0 - bits(cubic) * pow(x0,bits(three)))
+  private ambient exp_{p} p.native_expr bits(two) / (bits(one) + exp(bits(neg_two) * x0 * x1))
+  private ambient algebraic_{p} p.native_expr x0 / sqrt(x1 + x0 * x0)
+  private ambient quintic_{p} p.native_expr select(fabs(x0) >= bits(cut_quintic),select(x0 > bits(0),bits(one),bits(minus)),x0 - bits(quintic) * pow(x0,bits(five)))
+  private ambient sine_{p} p.native_expr select(fabs(x0) >= bits(cut_sine),select(x0 > bits(0),bits(one),bits(minus)),sin(x0))
+  private ambient error_{p} p.native_expr erf(x0)
+
+  fn sc_curve_{p} kind:word, input factor param gain:p -> result:p
+    let sample next unscaled:p
+    if kind == 3
+      invoke exp_{p} input factor unscaled ?
+      invoke finish_exp_{p} unscaled next ?
+    else
+      invoke ambient_{p}_mul input factor sample ?
+      if kind == 0xffffffffffffffff
+        invoke hard_{p} sample next ?
+      else if kind == 0
+        invoke tangent_{p} sample param next ?
+      else if kind == 1
+        invoke atan_{p} sample param unscaled ?
+        invoke finish_atan_{p} unscaled next ?
+      else if kind == 2
+        invoke cubic_{p} sample next ?
+      else if kind == 4
+        invoke algebraic_{p} sample param next ?
+      else if kind == 5
+        invoke quintic_{p} sample next ?
+      else if kind == 6
+        invoke sine_{p} sample next ?
+      else
+        invoke error_{p} sample next ?
+    invoke ambient_{p}_mul next gain result ?

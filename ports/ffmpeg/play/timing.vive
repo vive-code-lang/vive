@@ -52,8 +52,8 @@ fn wave_seek_bound target samples packet -> actual
   actual = target
 
 # ffplay -t includes a whole packet by its starting timestamp. Values 0 and
-# 1 decide strictly outside/inside. Exactly at the endpoint (2), the host
-# evaluates ffplay's native binary64 expression. For example at 10 fps,
+# 1 decide strictly outside/inside. At equality (2), play_allowed evaluates
+# FFplay's binary64 endpoint expression. For example at 10 fps,
 # frame 3 is after -t 0.3 in ffplay's floating clock.
 fn event_range edit tick fn fd, start duration -> decision
   static for field in [fn, fd]

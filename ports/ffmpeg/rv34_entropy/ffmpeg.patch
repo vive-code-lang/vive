@@ -1,0 +1,82 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-rv34-entropy enable Surface RealVideo coefficient and block pattern decoding [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_rv34_entropy
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_rv34_entropy && { require libvive_rv34_entropy rv34_entropy.h vive_rv34_vlc_set -lvive_rv34_entropy;
++    avcodec_extralibs="$avcodec_extralibs libvive_rv34_entropy_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/rv34.c
++++ b/libavcodec/rv34.c
+@@ -83,6 +83,10 @@
+ 
+ static VLCElem table_data[117592];
+ 
++#if CONFIG_LIBVIVE_RV34_ENTROPY
++#include <rv34_entropy_adapter.h>
++#endif
++
+ /**
+  * Generate VLC from codeword lengths.
+  * @param bits   codeword lengths (zeroes are accepted)
+@@ -91,6 +95,7 @@
+  * @param insyms symbols for input codes (NULL for default ones)
+  * @param num    VLC table number (for static initialization)
+  */
++#if !CONFIG_LIBVIVE_RV34_ENTROPY
+ static av_cold void rv34_gen_vlc_ext(const uint8_t *bits, int size, VLC *vlc,
+                                      const uint8_t *syms, int *offset)
+ {
+@@ -122,6 +127,7 @@
+                        syms, !!syms, !!syms, VLC_INIT_STATIC_OVERLONG);
+     *offset += vlc->table_size;
+ }
++#endif
+ 
+ static av_cold void rv34_gen_vlc(const uint8_t *bits, int size, const VLCElem **vlcp,
+                                  int *offset)
+@@ -189,6 +195,7 @@
+ /**
+  * Decode coded block pattern.
+  */
++#if !CONFIG_LIBVIVE_RV34_ENTROPY
+ static int rv34_decode_cbp(GetBitContext *gb, const RV34VLC *vlc, int table)
+ {
+     int pattern, code, cbp=0;
+@@ -326,6 +333,7 @@
+     }
+     return has_ac | pattern;
+ }
++#endif
+ 
+ /**
+  * @name RV30/40 bitstream parsing
+@@ -348,6 +356,7 @@
+ /**
+  * Select VLC set for decoding from current quantizer, modifier and frame type.
+  */
++#if !CONFIG_LIBVIVE_RV34_ENTROPY
+ static inline RV34VLC* choose_vlc_set(int quant, int mod, int type)
+ {
+     if(mod == 2 && quant < 19) quant += 10;
+@@ -356,6 +365,7 @@
+     return type ? &inter_vlcs[rv34_quant_to_vlc_set[1][quant]]
+                 : &intra_vlcs[rv34_quant_to_vlc_set[0][quant]];
+ }
++#endif
+ 
+ /**
+  * Decode intra macroblock header and return CBP in case of success, -1 otherwise.

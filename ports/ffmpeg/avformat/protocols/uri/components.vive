@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg URL utilities, Copyright (c) 2000–2002 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+# FFmpeg schemes may contain options; URI punctuation, not an RFC character
+# whitelist, terminates them. Explicit end positions exclude their next byte.
+private fn boundary text:bytes, at end set -> index
+  pos = at
+  while pos < end
+    ch = text[pos]
+    if ch == 0 return pos
+    if ch == 58 && (set & 1) != 0 return pos
+    if ch == 47 && (set & 2) != 0 return pos
+    if ch == 63 && (set & 4) != 0 return pos
+    if ch == 35 && (set & 8) != 0 return pos
+    if ch == 64 && (set & 16) != 0 return pos
+    if ch == 93 && (set & 32) != 0 return pos
+    pos += 1
+  return pos
+
+fn url_uri_components text:bytes -> valid scheme_end user_start host_start port_start path_start query_start frag_start
+  end = text.len
+  se = 0
+  p = boundary(text, 0, end, 15)?
+  if p < end && text[p] == 58
+    se = p + 1
+  user, host, port, path = se, se, se, se
+  if end - se >= 2
+    if text.u16be[se] == 0x2f2f
+      user = se + 2
+      path = boundary(text, user, end, 14)?
+      at = boundary(text, user, path, 16)?
+      host = user
+      if at < path && text[at] == 64
+        host = at + 1
+      if host < path && text[host] == 91
+        last = boundary(text, host, path, 32)?
+        if last == path || text[last] != 93
+          return 0, se, user, host, 0, 0, 0, 0
+        port = last + 1
+        if port < path && text[port] != 58
+          return 0, se, user, host, 0, 0, 0, 0
+      else
+        port = boundary(text, host, path, 1)?
+  q = boundary(text, path, end, 12)?
+  f = q
+  if q < end && text[q] == 63
+    f = boundary(text, q, end, 8)?
+  return 1, se, user, host, port, path, q, f
+
+private fn dos_slash ch -> yes = if ch == 47 || ch == 92 then 1 else 0
+
+fn url_uri_dos path:bytes -> yes
+  if path.len < 2 return 0
+  a, b = path[0], path[1]
+  if dos_slash(a)? != 0 && dos_slash(b)? != 0 return 1
+  if path.len < 3 || b != 58 return 0
+  c = a | 32
+  if c < 97 || c > 122 return 0
+  return dos_slash(path[2])?

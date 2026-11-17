@@ -90,6 +90,43 @@ static SDL_AudioDeviceID capture_open(const char *device,int input,const SDL_Aud
 /* Both software renderers pass RGB0 as SDL BGR888. Record only active RGB
  * values so codec padding, texture stride and the unused byte cannot mask a
  * color or frame-order mismatch. */
+/* A failed conversion must unlock its texture too. Publish the sampled pixels
+ * only when the player presents them. Both SDL upload paths use this observer. */
+static struct {
+    uint8_t *rgb;
+    size_t size;
+    uint64_t stamp;
+    int width,height,pitch;
+} pending;
+static struct { SDL_Texture *texture; void *pixels; int pitch; } locked;
+
+static void sample_texture(SDL_Texture *texture,const void *pixels,int pitch) {
+    const char *path=getenv("VIVE_PLAY_CAPTURE");
+    if(!path) return;
+    int w,h;Uint32 format;
+    if(SDL_QueryTexture(texture,&format,NULL,&w,&h) || format!=SDL_PIXELFORMAT_BGR888) _exit(97);
+    if(raw<0) { raw=output(path,"rgb");ledger=output(path,"tsv");events(); }
+    pending.stamp=usec();
+    pending.width=w;pending.height=h;pending.pitch=pitch;
+    pending.size=3*(size_t)w*h;
+    free(pending.rgb);
+    pending.rgb=malloc(pending.size);
+    if(!pending.rgb) _exit(98);
+    for(int y=0;y<h;y++) {
+        const uint8_t *src=(const uint8_t *)pixels+(size_t)y*pitch;
+        uint8_t *row=pending.rgb+3*(size_t)y*w;
+        for(int x=0;x<w;x++) memcpy(row+3*x,src+4*x,3);
+    }
+}
+__attribute__((destructor)) static void free_pending(void) { free(pending.rgb); }
+static void publish_texture(void) {
+    if(!pending.rgb) return;
+    /* One write avoids stalling the render thread on tall, narrow frames. */
+    if(write(raw,pending.rgb,pending.size)!=(ssize_t)pending.size) _exit(99);
+    free(pending.rgb);pending.rgb=NULL;
+    dprintf(ledger,"texture %u %" PRIu64 " %d %d %s %d\n",++video_updates,pending.stamp,
+            pending.width,pending.height,SDL_GetPixelFormatName(SDL_PIXELFORMAT_BGR888),pending.pitch);
+}
 typedef int (*Update)(SDL_Texture*,const SDL_Rect*,const void*,int);
 static int capture_texture(SDL_Texture *texture,const SDL_Rect *rect,const void *pixels,int pitch) {
 #ifdef __APPLE__
@@ -97,26 +134,41 @@ static int capture_texture(SDL_Texture *texture,const SDL_Rect *rect,const void 
 #else
     Update original=(Update)dlsym(RTLD_NEXT,"SDL_UpdateTexture");
 #endif
-    const char *path=getenv("VIVE_PLAY_CAPTURE");
     int result=original(texture,rect,pixels,pitch);
-    if(result || !path) return result;
-    int w,h;Uint32 format;
-    if(SDL_QueryTexture(texture,&format,NULL,&w,&h) || rect || format!=SDL_PIXELFORMAT_BGR888) _exit(97);
-    if(!video_updates) { raw=output(path,"rgb");ledger=output(path,"tsv");events(); }
-    uint8_t *row=malloc(3*(size_t)w);
-    if(!row) _exit(98);
-    for(int y=0;y<h;y++) {
-        const uint8_t *p=(const uint8_t*)pixels+(size_t)y*(size_t)pitch;
-        for(int x=0;x<w;x++) memcpy(row+3*x,p+4*x,3);
-        if(write(raw,row,3*(size_t)w)!=3*(ssize_t)w) _exit(99);
-    }
-    free(row);
-    dprintf(ledger,"texture %u %" PRIu64 " %d %d %s %d\n",++video_updates,usec(),w,h,
-            SDL_GetPixelFormatName(format),pitch);
+    if(!result && !rect) sample_texture(texture,pixels,pitch);
     return result;
+}
+typedef int (*Lock)(SDL_Texture*,const SDL_Rect*,void**,int*);
+static int capture_lock(SDL_Texture *texture,const SDL_Rect *rect,void **pixels,int *pitch) {
+#ifdef __APPLE__
+    Lock original=SDL_LockTexture;
+#else
+    Lock original=(Lock)dlsym(RTLD_NEXT,"SDL_LockTexture");
+#endif
+    int result=original(texture,rect,pixels,pitch);
+    Uint32 format;
+    if(!result && !rect && getenv("VIVE_PLAY_CAPTURE") && !SDL_QueryTexture(texture,&format,NULL,NULL,NULL) &&
+       format==SDL_PIXELFORMAT_BGR888) {
+        locked.texture=texture;locked.pixels=*pixels;locked.pitch=*pitch;
+    }
+    return result;
+}
+typedef void (*Unlock)(SDL_Texture*);
+static void capture_unlock(SDL_Texture *texture) {
+#ifdef __APPLE__
+    Unlock original=SDL_UnlockTexture;
+#else
+    Unlock original=(Unlock)dlsym(RTLD_NEXT,"SDL_UnlockTexture");
+#endif
+    if(texture==locked.texture) {
+        sample_texture(texture,locked.pixels,locked.pitch);
+        locked.texture=NULL;
+    }
+    original(texture);
 }
 typedef void (*Present)(SDL_Renderer*);
 static void capture_present(SDL_Renderer *renderer) {
+    publish_texture();
 #ifdef __APPLE__
     Present original=SDL_RenderPresent;
 #else
@@ -140,7 +192,8 @@ static void capture_present(SDL_Renderer *renderer) {
 #ifdef __APPLE__
 __attribute__((used,section("__DATA,__interpose")))
 static const struct { const void *replacement,*original; } interpose[]={
-    {capture_open,SDL_OpenAudioDevice},{capture_texture,SDL_UpdateTexture},{capture_present,SDL_RenderPresent}
+    {capture_open,SDL_OpenAudioDevice},{capture_texture,SDL_UpdateTexture},
+    {capture_lock,SDL_LockTexture},{capture_unlock,SDL_UnlockTexture},{capture_present,SDL_RenderPresent}
 };
 #else
 SDL_AudioDeviceID SDL_OpenAudioDevice(const char *device,int input,const SDL_AudioSpec *want,SDL_AudioSpec *got,int flags) {
@@ -149,5 +202,9 @@ SDL_AudioDeviceID SDL_OpenAudioDevice(const char *device,int input,const SDL_Aud
 int SDL_UpdateTexture(SDL_Texture *texture,const SDL_Rect *rect,const void *pixels,int pitch) {
     return capture_texture(texture,rect,pixels,pitch);
 }
+int SDL_LockTexture(SDL_Texture *t,const SDL_Rect *r,void **p,int *pitch) {
+    return capture_lock(t,r,p,pitch);
+}
+void SDL_UnlockTexture(SDL_Texture *t) { capture_unlock(t); }
 void SDL_RenderPresent(SDL_Renderer *renderer) { capture_present(renderer); }
 #endif

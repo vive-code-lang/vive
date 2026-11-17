@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Hardware frame contexts and pools, adapted from FFmpeg libavutil/hwcontext.c.
+places: word
+arithmetic wrapping
+namespace hframes
+
+extern c zero size -> address = ff_vive_hf_zero
+extern c free_bytes address = ff_vive_hf_free_bytes
+extern c retain ref -> held = ff_vive_hf_retain
+extern c unref ref = ff_vive_hf_unref
+extern c wrap ctx -> ref = ff_vive_hf_wrap
+extern c publish ctx priv device = ff_vive_hf_publish
+extern c pools ctx -> source internal public = ff_vive_hf_pools
+extern c hooks ctx -> initialize uninitialize user_free getter = ff_vive_hf_hooks
+extern c close_pool ctx = ff_vive_hf_close_pool
+extern c uninit_driver ctx = ff_vive_hf_uninit_driver
+extern c free_user ctx = ff_vive_hf_free_user
+extern c drop_source ctx = ff_vive_hf_drop_source
+extern c drop_device ctx = ff_vive_hf_drop_device
+extern c drop_private ctx = ff_vive_hf_drop_private
+extern c format_at ctx i -> format = ff_vive_hf_format_at
+extern c unsupported ctx = ff_vive_hf_unsupported
+extern c dimensions ctx -> code = ff_vive_hf_dimensions
+extern c init_driver ctx -> code = ff_vive_hf_init_driver
+extern c publish_pool ctx pool = ff_vive_hf_publish_pool
+extern c pool_count ctx -> n = ff_vive_hf_pool_count
+extern c slots n -> frames = ff_vive_hf_slots
+extern c new_frame -> frame = ff_vive_hf_new_frame
+extern c hold frames i frame = ff_vive_hf_hold
+extern c free_slot frames i = ff_vive_hf_free_slot
+extern c free_frame frame = ff_vive_hf_free_frame
+extern c get_source ref frame -> code = ff_vive_hf_get_source
+extern c set_format ctx frame = ff_vive_hf_set_format
+extern c bind_frame ref frame -> held = ff_vive_hf_bind_frame
+extern c get_driver ctx frame -> code = ff_vive_hf_get_driver
+extern c unbind_frame frame = ff_vive_hf_unbind_frame
+extern c extend_frame frame = ff_vive_hf_extend_frame
+extern c map_source ctx frame src -> code = ff_vive_hf_map_source
+extern c map_failed ctx code = ff_vive_hf_map_failed
+
+fn alloc device header private_size -> result
+  ctx = zero(header)?
+  guard ctx != 0 else absent
+  priv = held = 0
+  if private_size != 0
+    priv = zero(private_size)?
+    guard priv != 0 else failed
+  held = retain(device)?
+  guard held != 0 else failed
+  reference = wrap(ctx)?
+  guard reference != 0 else failed
+  publish(ctx, priv, held)?
+  return reference
+  failed:
+  unref(held)?
+  free_bytes(priv)?
+  free_bytes(ctx)?
+  absent:
+  return 0
+
+fn release ctx
+  _, pool, _ = pools(ctx)?
+  if pool != 0
+    close_pool(ctx)?
+  _, backend, _, _ = hooks(ctx)?
+  if backend != 0
+    uninit_driver(ctx)?
+  # The device callback can replace the user's finalizer.
+  _, _, user, _ = hooks(ctx)?
+  if user != 0
+    free_user(ctx)?
+  drop_source(ctx)?
+  drop_device(ctx)?
+  drop_private(ctx)?
+  free_bytes(ctx)?
+
+# All successful frames stay live until the pool is warm. An absent AVFrame
+# ends preallocation with the last driver status.
+private fn preallocate ref ctx initial nomem -> status
+  array = slots(initial)?
+  if array == 0 return nomem
+  i = rc = 0
+  next:
+  n = pool_count(ctx)?
+  guard n < 0x8000000000000000, i < n else cleanup
+  frame = new_frame()?
+  guard frame != 0 else cleanup
+  hold(array, i, frame)?
+  rc = get_source(ref, frame)?
+  guard rc < 0x8000000000000000 else cleanup
+  i += 1
+  goto next
+  cleanup:
+  i = 0
+  release_next:
+  n = pool_count(ctx)?
+  guard n < 0x8000000000000000, i < n else done
+  free_slot(array, i)?
+  i += 1
+  goto release_next
+  done:
+  free_bytes(array)?
+  return rc
+
+fn init ref ctx wanted none unsupported_code nomem -> status
+  source, _, _ = pools(ctx)?
+  if source != 0 return 0
+  i = 0
+  scan:
+  fmt = format_at(ctx, i)?
+  if fmt == none
+    unsupported(ctx)?
+    return unsupported_code
+  if fmt != wanted
+    i += 1
+    goto scan
+  rc = dimensions(ctx)?
+  if rc >= 0x8000000000000000 return rc
+  setup, _, _, _ = hooks(ctx)?
+  if setup != 0
+    rc = init_driver(ctx)?
+    if rc >= 0x8000000000000000 return rc
+  _, internal, existing = pools(ctx)?
+  if internal != 0
+    if existing == 0
+      publish_pool(ctx, internal)?
+  count = pool_count(ctx)?
+  if count < 0x8000000000000000
+    if count != 0
+      rc = preallocate(ref, ctx, count, nomem)?
+      if rc >= 0x8000000000000000 return rc
+  return 0
+
+fn get ref ctx frame unsupported_code invalid nomem -> status
+  source, _, pool = pools(ctx)?
+  if source != 0
+    set_format(ctx, frame)?
+    kept = bind_frame(ref, frame)?
+    if kept == 0 return nomem
+    temp = new_frame()?
+    if temp == 0 return nomem
+    rc = get_source(source, temp)?
+    if rc < 0x8000000000000000
+      rc = map_source(ctx, frame, temp)?
+      if rc != 0
+        map_failed(ctx, rc)?
+    free_frame(temp)?
+    return rc
+  _, _, _, getter = hooks(ctx)?
+  if getter == 0 return unsupported_code
+  if pool == 0 return invalid
+  kept = bind_frame(ref, frame)?
+  if kept == 0 return nomem
+  rc = get_driver(ctx, frame)?
+  if rc >= 0x8000000000000000
+    unbind_frame(frame)?
+    return rc
+  extend_frame(frame)?
+  return 0

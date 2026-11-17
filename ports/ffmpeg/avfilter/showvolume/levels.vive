@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Showvolume analysis from FFmpeg, Copyright (c) 2015 Paul B Mahol.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+arithmetic wrapping
+
+private ambient peak_sample f32.native_expr fmax(x0, fabs(x1))
+private ambient accumulate f32.region_expr x0 + x1 * x1
+private ambient rms f32.native_expr sqrt(x0 / from_i32(x1))
+private ambient volume_db f64.native_expr bits(0x4034000000000000) * log10(x0)
+private ambient log_scale f64.native_expr bits(0x3fcae147ae147ae1) * log10(x0) + bits(0x3ff0000000000000)
+private ambient up_from_base f32.native_expr from_i32(x0) - from_i32(x0) * x1
+private ambient along_base f32.native_expr from_i32(x0) * x1
+private ambient gradient_level f32.native_expr from_i32(x0) / from_i32(x1)
+private ambient keep_time f64.native_expr fmax((from_i32(x0) / from_i32(x1)) * x2, bits(0x3ff0000000000000))
+private ambient opacity_byte f32.native_expr x0 * bits(0x437f0000)
+
+extern c eval_color expr channel level db -> pixel = vsv_eval_color
+
+# FFmpeg clips unordered inputs to zero. Every positive binary32 input below
+# one has the same ordering in its unsigned representation.
+private fn clipped bits -> unit
+  if bits > 0x7f800000 return 0
+  return min(bits, 0x3f800000)
+
+private fn decibels value:f32 -> energy db
+  let wide measured:f64
+  ambient_f64_from_f32 value wide ?
+  volume_db wide measured ?
+  return wide.bits, measured.bits
+
+# Keep the contiguous binary32 reduction in its own region. The native compiler
+# can select the same ordered SIMD products and scalar tail as the audio loop.
+static for (reduction, layout) in [(energy_le, u32le), (energy_be, u32be)]
+  private fn reduction src:bytes count -> energy
+    let total sample next:f32
+    fp.from_bits total 0 ?
+    for i in 0..count
+      bits = src.layout[i * 4]?
+      fp.from_bits sample bits ?
+      invoke accumulate total sample next ?
+      total = next
+      drop sample, next
+    energy = total.bits
+
+private fn peak_plane src:bytes count big -> measured:f32
+  let total sample next:f32
+  fp.from_bits total 0 ?
+  for i in 0..count
+    bits = src.u32(big)[i * 4]?
+    fp.from_bits sample bits ?
+    invoke peak_sample total sample next ?
+    total = next
+    drop sample, next
+  return total
+
+fn show_levels src:bytes mode big -> linear_bits db_bits
+  let measured:f32
+  count = src.len >> 2
+  if mode
+    let word_sum:word, energy:f32
+    if big
+      energy_be src count word_sum ?
+    else
+      energy_le src count word_sum ?
+    fp.from_bits energy word_sum ?
+    invoke rms energy count measured ?
+  else
+    peak_plane src count big measured ?
+  decibels measured unused db_bits ?
+  return clipped(measured.bits)?, db_bits
+
+fn show_extent peak_bits width vertical logarithmic -> extent
+  let peak:f32
+  fp.from_bits peak peak_bits ?
+  if logarithmic
+    let wide scaled:f64, limited:f32
+    ambient_f64_from_f32 peak wide ?
+    log_scale wide scaled ?
+    ambient_f32_from_f64 scaled limited ?
+    normalized = clipped(limited.bits)?
+    fp.from_bits peak normalized ?
+  let distance:f32
+  if vertical
+    invoke up_from_base width peak distance ?
+  else
+    invoke along_base width peak distance ?
+  ambient_f32_trunc_i32 distance extent ?
+
+fn show_gradient lut:mutbytes channel width expr
+  let peak:f32
+  last = width - 1
+  for i in 0..width
+    invoke gradient_level i last peak ?
+    decibels peak level db ?
+    eval_color expr channel level db pixel ?
+    lut.u32le[i << 2] = pixel
+    drop peak, level, db, pixel
+
+fn show_persist_count rate_num rate_den duration_bits -> frames
+  let duration count:f64
+  fp.from_bits duration duration_bits
+  invoke keep_time rate_num rate_den duration count ?
+  ambient_f64_trunc_i32 count frames ?
+
+fn show_alpha opacity_bits -> alpha
+  let opacity value:f32
+  fp.from_bits opacity opacity_bits ?
+  opacity_byte opacity value ?
+  ambient_f32_trunc_i32 value alpha ?

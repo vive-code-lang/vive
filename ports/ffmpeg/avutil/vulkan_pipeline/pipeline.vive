@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg shader specialization, descriptor layouts and GPU object ownership.
+places: word
+arithmetic wrapping
+namespace vkpl
+
+extern c info job -> pre compressed object compute subgroup sets push limit = ff_vkpl_info
+extern c range job -> bindings singular = ff_vkpl_range
+extern c choose job push = ff_vkpl_choose
+extern c set_layout job index push -> vk = ff_vkpl_set_layout
+extern c pipeline_layout job -> vk = ff_vkpl_pipeline_layout
+extern c shader_module job -> vk = ff_vkpl_shader_module
+extern c compute_pipeline job subgroup -> vk = ff_vkpl_compute_pipeline
+extern c shader_object job subgroup -> vk = ff_vkpl_shader_object
+extern c binary_size job -> vk = ff_vkpl_binary_size
+extern c release_module job = ff_vkpl_release_module
+extern c error job kind code = ff_vkpl_error
+extern c unsupported job = ff_vkpl_unsupported
+extern c spec_begin job -> base bytes = ff_vkpl_spec_begin
+extern c spec_entry job row id at = ff_vkpl_spec_entry
+extern c spec_data job count bytes = ff_vkpl_spec_data
+extern c spec_end job = ff_vkpl_spec_end
+extern c inflate job -> result = ff_vkpl_inflate
+extern c release_payload job = ff_vkpl_release_payload
+extern c sizes job -> named input expanded binary = ff_vkpl_sizes
+extern c success_name job named = ff_vkpl_success_name
+extern c success_size job kind size = ff_vkpl_success_size
+extern c success_end job = ff_vkpl_success_end
+
+private fn specialize job
+  base, bytes = spec_begin(job)?
+  for i in 0..3
+    row = base + i
+    id = 253 + i
+    at = bytes + i * 4
+    spec_entry job row id at ?
+  count = base + 3
+  n = bytes + 12
+  spec_data job count n ?
+
+private fn layouts job n push limit external -> result
+  use_push = 0
+  if n == 1 && push
+    bindings, singular = range(job)?
+    use_push = !singular && bindings <= limit
+  choose job use_push ?
+  for i in 0..n
+    vk = set_layout(job, i, use_push)?
+    if vk
+      error job 0 vk ?
+      return external
+  vk = pipeline_layout(job)?
+  if vk
+    error job 1 vk ?
+    return external
+  return 0
+
+private fn build job object compute subgroup invalid external -> result
+  if object
+    vk = shader_object(job, subgroup)?
+    if vk
+      error job 4 vk ?
+      return external
+    vk = binary_size(job)?
+    if vk return external
+    return 0
+  vk = shader_module(job)?
+  if vk
+    error job 2 vk ?
+    return external
+  result_code = 0
+  if compute
+    vk = compute_pipeline(job, subgroup)?
+    if vk
+      error job 3 vk ?
+      result_code = external
+  else
+    unsupported job ?
+    result_code = invalid
+  release_module job ?
+  return result_code
+
+private fn linked job
+  named, input, expanded, binary = sizes(job)?
+  success_name job named ?
+  if input != expanded
+    success_size job 0 input ?
+  success_size job 1 expanded ?
+  if binary != expanded
+    success_size job 2 expanded ?
+  success_end job ?
+
+fn link job invalid external -> result
+  pre, compressed, object, compute, subgroup, sets, push, limit = info(job)?
+  own = 0
+  if pre
+    specialize job ?
+    if compressed
+      code = inflate(job)?
+      if code >> 63
+        spec_end job ?
+        return code
+      own = 1
+  code = layouts(job, sets, push, limit, external)?
+  if !(code >> 63)
+    code = build(job, object, compute, subgroup, invalid, external)?
+    if !(code >> 63)
+      linked job ?
+  if pre
+    spec_end job ?
+  if own
+    release_payload job ?
+  return code
+
+extern c finish_source job -> handles sets = ff_vkpl_finish_source
+extern c destroy_object job = ff_vkpl_destroy_object
+extern c destroy_pipeline job = ff_vkpl_destroy_pipeline
+extern c destroy_layout job = ff_vkpl_destroy_layout
+extern c descriptor_at job i -> yes = ff_vkpl_descriptor_at
+extern c destroy_descriptor job i = ff_vkpl_destroy_descriptor
+
+fn release job
+  handles, sets = finish_source(job)?
+  if handles & 1
+    destroy_object job ?
+  if handles & 2
+    destroy_pipeline job ?
+  if handles & 4
+    destroy_layout job ?
+  for i in 0..sets
+    used = descriptor_at(job, i)?
+    if used
+      destroy_descriptor job i ?
+
+extern c sampler_create job mode -> vk = ff_vkpl_sampler_create
+extern c sampler_error job vk = ff_vkpl_sampler_error
+fn mode unnormalized near linear -> chosen
+  return if unnormalized then near else linear
+
+fn sampler job unnormalized near linear external -> result
+  selected = mode(unnormalized, near, linear)?
+  vk = sampler_create(job, selected)?
+  if vk
+    sampler_error job vk ?
+    return external
+  return 0
+
+extern c push_count sh -> index = ff_vkpl_push_count
+extern c push_record sh i count offset size stages = ff_vkpl_push_record
+fn push sh offset size stages
+  idx = push_count(sh)?
+  count = idx + 1
+  push_record sh idx count offset size stages ?

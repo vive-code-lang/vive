@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Decode and predict SVQ1's half-pixel 16x16 and four-vector 8x8 inter blocks.
+import ../bitstream/msb_codes.vive
+places: word
+arithmetic wrapping
+
+extern c predict job slot fx fy dx dy sx sy = ff_vive_svq1_motion_pixels
+
+private fn load_mv motion temporary:bytes index axis big -> value
+  if index == 0xffffffff
+    raw = Word(temporary.u32(big)[4 * axis])
+  else
+    raw = Word(motion.u32(big)[8 * index + 4 * axis])
+  sext value raw 32
+
+private fn median a b c -> mid
+  sign = 0x8000000000000000
+  aa, bb, cc = a ^ sign, b ^ sign, c ^ sign
+  return min(max(aa, bb), max(min(aa, bb), cc)) ^ sign
+
+private fn vector packet cells:bytes edit state motion temporary:mutbytes, first target a b c big -> invalid
+  for axis in 0..2
+    delta = ff_msb_vlc(packet, state, cells, first, 7, 2, big)?
+    if delta >> 63 return 1
+    if delta && ff_msb_take(packet, state, 1)?
+      delta = 0 - delta
+    aa, bb, cc = load_mv(motion, temporary, a, axis, big)?, load_mv(motion, temporary, b, axis, big)?, load_mv(motion, temporary, c, axis, big)?
+    sum = median(aa, bb, cc)? + delta
+    small = ((sum & 63) ^ 32) - 32
+    off = 4 * axis
+    if target == 0xffffffff
+      temporary.u32(big)[off] = small & 0xffffffff
+    else
+      motion.u32(big)[8 * target + off] = small & 0xffffffff
+  return 0
+
+private fn axis_projection mv offset position limit side -> source fraction
+  sign = 0x8000000000000000
+  low, high = (0 - 2 * position) ^ sign, (2 * (limit - position - side)) ^ sign
+  clipped = min(high, max(low, (mv + 2 * offset) ^ sign)) ^ sign
+  sar whole clipped 1 64
+  return position + whole, clipped & 1
+
+fn svq1_delta job, packet cells roots previous:bytes edit state motion temporary pixels:mutbytes, src dst pitch x y width height big -> invalid residual
+  kind = ff_msb_vlc(packet, state, cells, Word(roots.u32le[0]), 3, 1, big)?
+  at = (x >> 3) + 2
+  if kind == 0 || kind == 3
+    motion.u64le[0] = 0
+    motion.u64le[8 * at] = 0
+    motion.u64le[8 * (at + 1)] = 0
+    if kind == 3 return 0, 2
+    for j in 0..16
+      for i in 0..16
+        pixels[dst + j * pitch + i] = previous[src + x + (y + j) * pitch + i]
+    return 0, 0
+  if kind > 2 return 0, 0
+  top = if y == 0 then 0 else at
+  corner = if y == 0 then 0 else at + 2
+  tmp = 0xffffffff
+  first = Word(roots.u32le[4])
+  if vector(packet, cells, edit state, edit motion, edit temporary, first, tmp, 0, top, corner, big)? return 1, 0
+  count = 1
+  if kind == 1
+    packed = temporary.u64le[0]
+    motion.u64le[0] = packed
+    motion.u64le[8 * at] = packed
+    motion.u64le[8 * (at + 1)] = packed
+  else
+    top = if y == 0 then tmp else at + 1
+    corner = if y == 0 then tmp else corner
+    if vector(packet, cells, edit state, edit motion, edit temporary, first, 0, tmp, top, corner, big)? return 1, 0
+    if vector(packet, cells, edit state, edit motion, edit temporary, first, at, tmp, 0, at - 1, big)? return 1, 0
+    if vector(packet, cells, edit state, edit motion, edit temporary, first, at + 1, tmp, 0, at, big)? return 1, 0
+    count = 4
+  for i in 0..count
+    index = if i == 0 then tmp else (if i == 1 then 0 else at + i - 2)
+    dx, dy = 8 * (i & 1), 8 * (i >> 1)
+    side = if count == 1 then 16 else 8
+    vx, vy = load_mv(motion, temporary, index, 0, big)?, load_mv(motion, temporary, index, 1, big)?
+    sx, fx = axis_projection(vx, dx, x, width, side)?
+    sy, fy = axis_projection(vy, dy, y, height, side)?
+    predict(job, count == 4, fx, fy, dx, dy, sx, sy)?
+  return 0, 1

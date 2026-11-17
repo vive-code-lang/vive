@@ -1,0 +1,53 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-dsd    enable checked Direct Stream Digital decoding [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_dsd
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_dsd      && { require libvive_dsd dsd_checked.h vive_dsd_channel_layout -lvive_dsd;
++    avcodec_extralibs="$avcodec_extralibs libvive_dsd_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/dsd.c
++++ b/libavcodec/dsd.c
+@@ -28,4 +28,7 @@
+ #include "dsd.h"
+ 
++#if CONFIG_LIBVIVE_DSD
++#include <dsd_translate_adapter.h>
++#else
+ #define CTABLES ((HTAPS + 7) / 8) /** number of "8 MACs" lookup tables */
+ 
+@@ -133,2 +136,4 @@
+     memcpy(s->buf, buf, sizeof(buf));
+ }
++#endif
++
+--- a/libavcodec/dsddec.c
++++ b/libavcodec/dsddec.c
+@@ -34,4 +34,7 @@
+ #include "dsd.h"
+ 
++#if CONFIG_LIBVIVE_DSD
++#include <dsd_codec_adapter.h>
++#else
+ #define DSD_SILENCE 0x69
+ #define DSD_SILENCE_REVERSED 0x96
+@@ -118,4 +121,6 @@
+ }
+ 
++#endif
++
+ #define DSD_DECODER(id_, name_, long_name_) \
+ const FFCodec ff_ ## name_ ## _decoder = { \

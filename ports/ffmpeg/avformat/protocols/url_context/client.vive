@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg buffered clients and URLProtocol directory operations.
+places: word
+arithmetic wrapping
+extern c buffer_alloc job size = ff_vive_ctx_client_buffer
+extern c avio_alloc job size = ff_vive_ctx_client_avio
+extern c buffer_drop job = ff_vive_ctx_client_drop_buffer
+extern c policy_copy job which = ff_vive_ctx_client_copy_policy
+extern c discard_avio job = ff_vive_ctx_client_discard
+extern c buffer_ready job seek = ff_vive_ctx_client_ready
+
+fn url_client_fdopen job packet flags streamed policies timed default_size invalid no_mem -> result
+  size = if packet == 0 then default_size else packet
+  if flags & 2 == 0 && streamed != 0
+    if size >> 63 == 0 && size > 0x3fffffff return invalid
+    size *= 2
+  buffer_alloc job size else failed
+  avio_alloc job size else free_buffer
+  if policies & 1 != 0
+    policy_copy job 0 else free_avio
+  if policies & 2 != 0
+    policy_copy job 1 else free_avio
+  seek = if streamed != 0 then 0 else 1
+  if timed != 0
+    seek |= 2
+  buffer_ready job seek ?
+  return 0
+  free_buffer:
+  buffer_drop job ?
+  return no_mem
+  free_avio:
+  discard_avio job ?
+  failed:
+  return no_mem
+
+extern c open_lower job -> status = ff_vive_ctx_client_open_lower
+extern c wrap_lower job -> status = ff_vive_ctx_client_wrap
+extern c close_lower job which = ff_vive_ctx_client_close_lower
+
+fn url_client_open job -> result
+  ret = open_lower(job)?
+  if ret >> 63 != 0 return ret
+  ret = wrap_lower(job)?
+  if ret >> 63 != 0
+    close_lower job 0 ?
+  return ret
+
+extern c close_buffered job -> error = ff_vive_ctx_client_close_buffered
+extern c close_owner job -> status = ff_vive_ctx_client_close_owner
+
+fn url_client_close job has -> result
+  if has == 0 return 0
+  error = close_buffered(job)?
+  ret = close_owner(job)?
+  if ret >> 63 != 0 return ret
+  return error
+
+extern c accept_lower job -> result = ff_vive_ctx_client_accept
+extern c handshake_lower job -> result = ff_vive_ctx_client_handshake
+extern c connected job = ff_vive_ctx_client_connected
+
+fn url_client_accept job capable wrap bad -> result
+  if capable == 0 return bad
+  ret = accept_lower(job)?
+  if ret >> 63 != 0 || wrap == 0 return ret
+  ret = wrap_lower(job)?
+  if ret >> 63 != 0
+    close_lower job 0 ?
+  return ret
+
+fn url_client_handshake job capable -> result
+  if capable != 0
+    ret = handshake_lower(job)?
+    if ret != 0 return ret
+  connected job ?
+  return 0
+
+extern c alloc_url job which flags -> status = ff_vive_ctx_client_alloc
+extern c path_caps job -> check move erase directory options = ff_vive_ctx_client_path_caps
+extern c path_op job op flags -> status = ff_vive_ctx_client_path_op
+
+fn url_client_path job op flags unavailable -> result
+  mode = flags
+  if op == 1
+    mode = 3
+  else if op == 2
+    mode = 2
+  ret = alloc_url(job, 0, mode)?
+  if ret >> 63 != 0 return ret
+  if op == 1
+    ret = alloc_url(job, 1, 2)?
+    if ret >> 63 != 0
+      close_lower job 0 ?
+      return ret
+  path_caps job check both erase directory options ?
+  ret = unavailable
+  if op == 0
+    if check != 0
+      ret = path_op(job, 0, flags)?
+    else
+      ret = path_op(job, 3, flags)?
+      if ret >> 63 == 0
+        ret = flags
+  else if op == 1 && both != 0
+    ret = path_op(job, 1, flags)?
+  else if op == 2 && erase != 0
+    ret = path_op(job, 2, flags)?
+  close_lower job 0 ?
+  if op == 1
+    close_lower job 1 ?
+  return ret
+
+extern c dir_alloc job = ff_vive_ctx_client_dir_alloc
+extern c dir_release job = ff_vive_ctx_client_dir_release
+extern c dir_commit job = ff_vive_ctx_client_dir_commit
+extern c free_entry job = ff_vive_ctx_client_free_entry
+
+fn url_client_dir_open job no_mem unavailable -> result
+  ret = no_mem
+  dir_alloc job else fail
+  ret = alloc_url(job, 0, 1)?
+  guard ret >> 63 == 0 else fail
+  path_caps job check move erase directory options ?
+  ret = unavailable
+  guard directory != 0 else fail
+  if options != 0
+    ret = path_op(job, 4, 0)?
+    guard ret >> 63 == 0 else fail
+  ret = path_op(job, 5, 0)?
+  guard ret >> 63 == 0 else fail
+  dir_commit job ?
+  return 0
+  fail:
+  dir_release job ?
+  close_lower job 0 ?
+  return ret
+
+fn url_client_dir_read job present invalid -> result
+  if present == 0 return invalid
+  ret = path_op(job, 6, 0)?
+  if ret >> 63 != 0
+    free_entry job ?
+  return ret
+
+fn url_client_dir_close job present invalid -> result
+  if present == 0 return invalid
+  ignored = path_op(job, 7, 0)?
+  close_lower job 0 ?
+  dir_release job ?
+  return 0
+
+extern c file_op job op -> status = ff_vive_ctx_client_file_op
+extern c alloc_handle job = ff_vive_ctx_client_alloc_handle
+extern c save_handle job value = ff_vive_ctx_client_save_handle
+
+fn url_client_file job op caps unsupported no_mem -> result
+  if op == 0
+    if caps & 1 == 0 return 0xffffffffffffffff
+  else if op == 1
+    if caps & 2 == 0
+      if caps & 1 == 0 return unsupported
+      alloc_handle job else missing
+      fd = file_op(job, 0)?
+      save_handle job fd ?
+      return 0
+  else if op == 2
+    if caps & 4 == 0 return unsupported
+  else if op == 3
+    if caps & 8 == 0 return unsupported
+  else if op == 4 && caps & 16 == 0
+    return 0
+  return file_op(job, op)?
+  missing:
+  return no_mem

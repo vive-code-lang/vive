@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+table vkpl_errors u8
+  "Unable to create descriptor set layout: %s" 0 "Unable to init pipeline layout: %s\n" 0
+  "Error creating shader module: %s\n" 0 "Unable to init compute pipeline: %s\n" 0
+  "Unable to create shader object: %s\n" 0 "Unable to init sampler: %s\n" 0
+  "Unsupported shader type: %i\n" 0
+end
+table vkpl_sizes u8
+  "Shader linked, size:" 0 "Shader %s linked, size:" 0 " %zu compressed," 0 " %zu SPIR-V" 0 ", %zu binary" 0 "\n" 0
+end

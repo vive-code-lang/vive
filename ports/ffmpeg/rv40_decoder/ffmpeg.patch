@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -280,4 +280,5 @@
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
++  --enable-libvive-rv40-decoder enable Surface RealVideo 4 decoder callbacks [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+@@ -2087,4 +2088,5 @@
+     libsoxr
+     libspeex
++    libvive_rv40_decoder
+     libsrt
+     libssh
+@@ -7374,4 +7376,6 @@
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
++enabled libvive_rv40_decoder && { require libvive_rv40_decoder rv40_decoder.h vive_rv40_tables -lvive_rv40_decoder;
++    avcodec_extralibs="$avcodec_extralibs libvive_rv40_decoder_extralibs"; }
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+ enabled libsvtav1         && require_pkg_config libsvtav1 "SvtAv1Enc >= 0.9.0" EbSvtAv1Enc.h svt_av1_enc_init_handle
+--- a/libavcodec/rv40.c
++++ b/libavcodec/rv40.c
+@@ -41,4 +41,7 @@
+ #include "rv40data.h"
+ 
++#if CONFIG_LIBVIVE_RV40_DECODER
++#include <rv40_decoder_adapter.h>
++#else
+ static VLCElem aic_top_vlc[23590];
+ static const VLCElem *aic_mode1_vlc[AIC_MODE1_NUM], *aic_mode2_vlc[AIC_MODE2_NUM];
+@@ -545,4 +548,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Initialize decoder.

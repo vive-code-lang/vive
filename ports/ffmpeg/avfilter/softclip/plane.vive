@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import curves.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places src coeff:bytes
+places dst history:mutbytes
+places: word
+arithmetic wrapping
+
+private fn sc_unpack_f32 bits -> value:f32
+  fp.from_bits value bits ?
+
+private fn sc_unpack_f64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn sc_cast_f64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn sc_cast_f32 bits -> value:f32
+  let wide:f64
+  fp.from_bits wide bits
+  ambient_f32_from_f64 wide value ?
+
+private fn sc_gain_f64 bits:word, threshold:f64 -> value:f64
+  let x:f64
+  fp.from_bits x bits
+  ambient_f64_mul x threshold value ?
+
+private fn sc_gain_f32 bits:word, threshold:f32 -> value:f32
+  let wide x gain:f64
+  fp.from_bits x bits
+  ambient_f64_from_f32 threshold wide ?
+  ambient_f64_mul x wide gain ?
+  ambient_f32_from_f64 gain value ?
+
+static for (p,field,samples,offset,one_bits,half_bits) in [
+  (f32,u32,2,40,0x3f800000,0x3f000000),
+  (f64,u64,3,0,0x3ff0000000000000,0x3fe0000000000000)
+]
+  private ambient filter_value_{p} p.native_expr x0 * x1 + x2
+  private ambient first_delay_{p} p.native_expr x0 * x1 + x2 - x3 * x4
+  private ambient second_delay_{p} p.native_expr x0 * x1 - x2 * x3
+  private ambient scale_{p} p.native_expr from_i32(x0) * bits(half_bits)
+
+  private fn lowpass_{p} dst coeff history c at big
+    let b0 b1 b2 a1 a2 h0 h1 input y next0 next1:p
+    b0 = sc_unpack_{p}(coeff.u64le[c])?
+    b1 = sc_unpack_{p}(coeff.u64le[c + 8])?
+    b2 = sc_unpack_{p}(coeff.u64le[c + 16])?
+    a1 = sc_unpack_{p}(coeff.u64le[c + 24])?
+    a2 = sc_unpack_{p}(coeff.u64le[c + 32])?
+    h0 = sc_unpack_{p}(history.u64le[at])?
+    h1 = sc_unpack_{p}(history.u64le[at + 8])?
+    for i in 0..(dst.len >> samples)
+      pos = i << samples
+      input = sc_unpack_{p}(dst.field(big)[pos])?
+      invoke filter_value_{p} input b0 h0 y ?
+      invoke first_delay_{p} b1 input h1 a1 y next0 ?
+      invoke second_delay_{p} b2 input a2 y next1 ?
+      dst.field(big)[pos] = y.bits
+      h0,h1 = next0,next1
+      drop input,y,next0,next1
+    history.u64le[at] = h0.bits
+    history.u64le[at + 8] = h1.bits
+
+  private fn plane_{p} src dst coeff history os kind thresh output param_bits big
+    let threshold param gain factor one scale sample mapped acoustic:p
+    threshold = sc_cast_{p}(thresh)?
+    param = sc_cast_{p}(param_bits)?
+    gain = sc_gain_{p}(output,threshold)?
+    one = sc_unpack_{p}(one_bits)?
+    invoke ambient_{p}_div one threshold factor ?
+    n = (dst.len >> samples) / os
+    if src.len
+      for i in 0..n
+        raw = src.field(big)[i << samples]?
+        dest = i * os
+        dst.field(big)[dest << samples] = raw
+        for j in 1..os
+          dst.field(big)[(dest + j) << samples] = 0
+    slot = os - 1
+    bank = slot * 80 + offset
+    delay = slot * 32
+    if os > 1
+      lowpass_{p} dst coeff history bank delay big ?
+    for i in 0..(dst.len >> samples)
+      pos = i << samples
+      sample = sc_unpack_{p}(dst.field(big)[pos])?
+      invoke sc_curve_{p} kind sample factor param gain mapped ?
+      dst.field(big)[pos] = mapped.bits
+      drop sample,mapped
+    if os > 1
+      second = delay + 16
+      lowpass_{p} dst coeff history bank second big ?
+      invoke scale_{p} os scale ?
+    else
+      scale = one
+    for i in 0..n
+      from = (i * os) << samples
+      sample = sc_unpack_{p}(dst.field(big)[from])?
+      invoke ambient_{p}_mul sample scale acoustic ?
+      dst.field(big)[i << samples] = acoustic.bits
+      drop sample,acoustic
+
+fn sc_plane src dst coeff history os kind threshold output param width big
+  if width == 4
+    plane_f32 src dst coeff history os kind threshold output param big ?
+    return
+  plane_f64 src dst coeff history os kind threshold output param big ?

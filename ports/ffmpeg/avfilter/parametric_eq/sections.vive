@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg af_anequalizer, fourth-order Butterworth and Chebyshev sections.
+# The functions select the reduced-order form at DC and Nyquist. Each
+# polynomial uses the source expression order so the native compiler
+# can contract the same products. Signed pole terms retain the sign of
+# an exceptional result through a subtractive tap. Storage is a0..a4, b0..b4.
+places: word
+
+private ambient butterworth_a1_edge f64.native_expr bits(0x4000000000000000) * x2 * (x0 * x0 - bits(0x3ff0000000000000)) / x1
+private ambient butterworth_a2_edge f64.native_expr (x0 * x0 + bits(0x4000000000000000) * x0 * x1 + bits(0x3ff0000000000000)) / x2
+private ambient butterworth_b0_edge f64.native_expr (x2 * x2 * x0 * x0 + bits(0x4000000000000000) * x2 * x3 * x1 * x0 + x3 * x3) / x4
+private ambient butterworth_b1_edge f64.native_expr bits(0x4000000000000000) * x4 * (x1 * x1 * x0 * x0 - x2 * x2) / x3
+private ambient butterworth_b2_edge f64.native_expr (x2 * x2 * x0 * x0 + bits(0x4000000000000000) * x3 * x2 * x0 * x1 + x3 * x3) / x4
+private ambient butterworth_a1_interior f64.native_expr - bits(0x4010000000000000) * x3 * (bits(0x3ff0000000000000) + x1 * x0) / x2
+private ambient butterworth_a2_interior f64.native_expr bits(0x4000000000000000) * (bits(0x3ff0000000000000) + bits(0x4000000000000000) * x2 * x2 - x0 * x0) / x1
+private ambient butterworth_a3_interior f64.native_expr - bits(0x4010000000000000) * x3 * (bits(0x3ff0000000000000) - x1 * x0) / x2
+private ambient butterworth_a4_interior f64.native_expr (x0 * x0 + bits(0x4000000000000000) * x1 * x0 + bits(0x3ff0000000000000)) / x2
+private ambient butterworth_b1_interior f64.native_expr - bits(0x4010000000000000) * x5 * (x3 * x3 + x2 * x3 * x1 * x0) / x4
+private ambient butterworth_b2_interior f64.native_expr bits(0x4000000000000000) * (x2 * x2 * (bits(0x3ff0000000000000) + bits(0x4000000000000000) * x4 * x4) + x5 * x1 * x0 * x0) / x3
+private ambient butterworth_b3_interior f64.native_expr - bits(0x4010000000000000) * x5 * (x3 * x3 + x2 * x3 * x1 * x0) / x4
+private ambient butterworth_b4_interior f64.native_expr (x2 * x2 * x0 * x0 - bits(0x4000000000000000) * x2 * x3 * x1 * x0 + x3 * x3) / x4
+
+fn butterworth_section dst:mutbytes base big edge:word beta si g g0 D c0:f64
+  let negative_g:f64
+  negative_g = -g
+  let value negative_sine:f64
+  negative_sine = -si
+  if edge
+    dst.u64(big)[base +% 0] = 0x3ff0000000000000
+    value = butterworth_a1_edge(beta, D, c0)?
+    dst.u64(big)[base +% 8] = value.bits
+    value = butterworth_a2_edge(beta, negative_sine, D)?
+    dst.u64(big)[base +% 16] = value.bits
+    dst.u64(big)[base +% 24] = 0
+    dst.u64(big)[base +% 32] = 0
+    value = butterworth_b0_edge(beta, si, g, g0, D)?
+    dst.u64(big)[base +% 40] = value.bits
+    value = butterworth_b1_edge(beta, g, g0, D, c0)?
+    dst.u64(big)[base +% 48] = value.bits
+    value = butterworth_b2_edge(beta, negative_sine, g, g0, D)?
+    dst.u64(big)[base +% 56] = value.bits
+    dst.u64(big)[base +% 64] = 0
+    dst.u64(big)[base +% 72] = 0
+  else
+    dst.u64(big)[base +% 0] = 0x3ff0000000000000
+    value = butterworth_a1_interior(beta, si, D, c0)?
+    dst.u64(big)[base +% 8] = value.bits
+    value = butterworth_a2_interior(beta, D, c0)?
+    dst.u64(big)[base +% 16] = value.bits
+    value = butterworth_a3_interior(beta, si, D, c0)?
+    dst.u64(big)[base +% 24] = value.bits
+    value = butterworth_a4_interior(beta, negative_sine, D)?
+    dst.u64(big)[base +% 32] = value.bits
+    value = butterworth_b0_edge(beta, si, g, g0, D)?
+    dst.u64(big)[base +% 40] = value.bits
+    value = butterworth_b1_interior(beta, si, g, g0, D, c0)?
+    dst.u64(big)[base +% 48] = value.bits
+    value = butterworth_b2_interior(beta, g, g0, D, c0, negative_g)?
+    dst.u64(big)[base +% 56] = value.bits
+    value = butterworth_b3_interior(beta, negative_sine, g, g0, D, c0)?
+    dst.u64(big)[base +% 64] = value.bits
+    value = butterworth_b4_interior(beta, si, g, g0, D)?
+    dst.u64(big)[base +% 72] = value.bits
+
+private ambient chebyshev_one_a1_edge f64.native_expr bits(0x4000000000000000) * x4 * (x2 * x2 * (x0 * x0 + x1 * x1) - bits(0x3ff0000000000000)) / x3
+private ambient chebyshev_one_a2_edge f64.native_expr (x2 * x2 * (x0 * x0 + x1 * x1) + bits(0x4000000000000000) * x0 * x3 * x2 + bits(0x3ff0000000000000)) / x4
+private ambient chebyshev_one_b0_edge f64.native_expr (x1 * x1 * (x4 * x4 + x2 * x2 * x0 * x0) + bits(0x4000000000000000) * x2 * x4 * x3 * x1 * x1 + x2 * x2) / x5
+private ambient chebyshev_one_b1_edge f64.native_expr bits(0x4000000000000000) * x5 * (x1 * x1 * (x3 * x3 + x2 * x2 * x0 * x0) - x2 * x2) / x4
+private ambient chebyshev_one_b2_edge f64.native_expr (x1 * x1 * (x4 * x4 + x2 * x2 * x0 * x0) - bits(0x4000000000000000) * x2 * x4 * x3 * x1 + x2 * x2) / x5
+private ambient chebyshev_one_a1_interior f64.native_expr - bits(0x4010000000000000) * x4 * (bits(0x3ff0000000000000) + x0 * x2 * x1) / x3
+private ambient radius_product f64.native_expr (x0 * x0 + x1 * x1) * x2
+private ambient chebyshev_one_a2_interior f64.native_expr bits(0x4000000000000000) * (bits(0x3ff0000000000000) + bits(0x4000000000000000) * x3 * x3 + x0 * x1) / x2
+private ambient chebyshev_one_a4_interior f64.native_expr ((x0 * x0 + x1 * x1) * x2 * x2 + bits(0x4000000000000000) * x0 * x3 * x2 + bits(0x3ff0000000000000)) / x4
+private ambient chebyshev_one_b0_interior f64.native_expr ((x4 * x4 + x2 * x2 * x0 * x0) * x1 * x1 + bits(0x4000000000000000) * x2 * x4 * x3 * x1 + x2 * x2) / x5
+private ambient chebyshev_one_b1_interior f64.native_expr - bits(0x4010000000000000) * x5 * (x1 * x1 + x1 * x3 * x2 * x0) / x4
+private ambient chebyshev_one_b2_interior f64.native_expr bits(0x4000000000000000) * (x2 * x2 * (bits(0x3ff0000000000000) + bits(0x4000000000000000) * x5 * x5) + (x3 * x3 + x2 * x2 * x0 * x0) * x6 * x1) / x4
+private ambient chebyshev_one_b3_interior f64.native_expr - bits(0x4010000000000000) * x5 * (x1 * x1 + x1 * x3 * x2 * x0) / x4
+private ambient chebyshev_one_b4_interior f64.native_expr ((x4 * x4 + x2 * x2 * x0 * x0) * x1 * x1 - bits(0x4000000000000000) * x2 * x4 * x3 * x1 + x2 * x2) / x5
+
+fn chebyshev_one_section dst:mutbytes base big edge:word a c theta g0 si b D c0:f64
+  let negative_theta:f64
+  negative_theta = -theta
+  let value negative_sine:f64
+  negative_sine = -si
+  if edge
+    dst.u64(big)[base +% 0] = 0x3ff0000000000000
+    value = chebyshev_one_a1_edge(a, c, theta, D, c0)?
+    dst.u64(big)[base +% 8] = value.bits
+    value = chebyshev_one_a2_edge(a, c, theta, negative_sine, D)?
+    dst.u64(big)[base +% 16] = value.bits
+    dst.u64(big)[base +% 24] = 0
+    dst.u64(big)[base +% 32] = 0
+    value = chebyshev_one_b0_edge(c, theta, g0, si, b, D)?
+    dst.u64(big)[base +% 40] = value.bits
+    value = chebyshev_one_b1_edge(c, theta, g0, b, D, c0)?
+    dst.u64(big)[base +% 48] = value.bits
+    value = chebyshev_one_b2_edge(c, theta, g0, si, b, D)?
+    dst.u64(big)[base +% 56] = value.bits
+    dst.u64(big)[base +% 64] = 0
+    dst.u64(big)[base +% 72] = 0
+  else
+    dst.u64(big)[base +% 0] = 0x3ff0000000000000
+    value = chebyshev_one_a1_interior(a, theta, si, D, c0)?
+    dst.u64(big)[base +% 8] = value.bits
+    let negative_radius:f64
+    negative_radius = radius_product(a, c, theta)?
+    negative_radius = -negative_radius
+    value = chebyshev_one_a2_interior(negative_radius, theta, D, c0)?
+    dst.u64(big)[base +% 16] = value.bits
+    let negative_a:f64
+    negative_a = -a
+    value = chebyshev_one_a1_interior(negative_a, theta, si, D, c0)?
+    dst.u64(big)[base +% 24] = value.bits
+    value = chebyshev_one_a4_interior(a, c, theta, negative_sine, D)?
+    dst.u64(big)[base +% 32] = value.bits
+    value = chebyshev_one_b0_interior(c, theta, g0, si, b, D)?
+    dst.u64(big)[base +% 40] = value.bits
+    value = chebyshev_one_b1_interior(theta, g0, si, b, D, c0)?
+    dst.u64(big)[base +% 48] = value.bits
+    value = chebyshev_one_b2_interior(c, theta, g0, b, D, c0, negative_theta)?
+    dst.u64(big)[base +% 56] = value.bits
+    value = chebyshev_one_b3_interior(theta, g0, negative_sine, b, D, c0)?
+    dst.u64(big)[base +% 64] = value.bits
+    value = chebyshev_one_b4_interior(c, theta, g0, si, b, D)?
+    dst.u64(big)[base +% 72] = value.bits
+
+private ambient chebyshev_two_a1_edge f64.native_expr bits(0x4000000000000000) * x4 * (x2 * x2 - x0 * x0 - x1) / x3
+private ambient chebyshev_two_a2_edge f64.native_expr (x2 * x2 + bits(0x4000000000000000) * x2 * x0 * x3 + x0 * x0 + x1) / x4
+private ambient chebyshev_two_b0_edge f64.native_expr (x2 * x2 * x1 * x1 + bits(0x4000000000000000) * x1 * x2 * x4 * x3 + x4 * x4 + x2 * x2 * x0 * x0) / x5
+private ambient chebyshev_two_b1_edge f64.native_expr bits(0x4000000000000000) * x5 * (x2 * x2 * x1 * x1 - x3 * x3 - x2 * x2 * x0 * x0) / x4
+private ambient chebyshev_two_b2_edge f64.native_expr (x2 * x2 * x1 * x1 - bits(0x4000000000000000) * x1 * x2 * x4 * x3 + x4 * x4 + x2 * x2 * x0 * x0) / x5
+private ambient chebyshev_two_a2_interior f64.native_expr bits(0x4000000000000000) * ((x0 * x0 + x1) * (bits(0x3ff0000000000000) + bits(0x4000000000000000) * x4 * x4) - x2 * x2) / x3
+private ambient pole_norm f64.native_expr x0 * x0 + x1
+private ambient chebyshev_two_pole_tap f64.native_expr -bits(0x4010000000000000) * x4 * (x0 * x1 + x2) / x3
+private ambient chebyshev_two_a4_interior f64.native_expr (x2 * x2 - bits(0x4000000000000000) * x0 * x3 * x2 + x0 * x0 + x1) / x4
+private ambient chebyshev_two_b0_interior f64.native_expr (x2 * x2 * x1 * x1 + bits(0x4000000000000000) * x2 * x4 * x3 * x1 + x4 * x4 + x2 * x2 * x0 * x0) / x5
+private ambient chebyshev_two_b1_interior f64.native_expr - bits(0x4010000000000000) * x6 * (x4 * x4 + x2 * x2 * x0 * x0 + x2 * x4 * x3 * x1) / x5
+private ambient chebyshev_two_b2_interior f64.native_expr bits(0x4000000000000000) * ((x3 * x3 + x2 * x2 * x0 * x0) * (bits(0x3ff0000000000000) + bits(0x4000000000000000) * x5 * x5) - x2 * x2 * x1 * x1) / x4
+private ambient chebyshev_two_b3_interior f64.native_expr - bits(0x4010000000000000) * x6 * (x4 * x4 + x2 * x2 * x0 * x0 - x2 * x4 * x3 * x1) / x5
+private ambient chebyshev_two_b4_interior f64.native_expr (x2 * x2 * x1 * x1 - bits(0x4000000000000000) * x2 * x4 * x3 * x1 + x4 * x4 + x2 * x2 * x0 * x0) / x5
+
+fn chebyshev_two_section dst:mutbytes base big edge:word a c c_squared theta g si b D c0:f64
+  let value negative_sine:f64
+  negative_sine = -si
+  if edge
+    dst.u64(big)[base +% 0] = 0x3ff0000000000000
+    value = chebyshev_two_a1_edge(a, c_squared, theta, D, c0)?
+    dst.u64(big)[base +% 8] = value.bits
+    value = chebyshev_two_a2_edge(a, c_squared, theta, negative_sine, D)?
+    dst.u64(big)[base +% 16] = value.bits
+    dst.u64(big)[base +% 24] = 0
+    dst.u64(big)[base +% 32] = 0
+    value = chebyshev_two_b0_edge(c, theta, g, si, b, D)?
+    dst.u64(big)[base +% 40] = value.bits
+    value = chebyshev_two_b1_edge(c, theta, g, b, D, c0)?
+    dst.u64(big)[base +% 48] = value.bits
+    value = chebyshev_two_b2_edge(c, theta, g, si, b, D)?
+    dst.u64(big)[base +% 56] = value.bits
+    dst.u64(big)[base +% 64] = 0
+    dst.u64(big)[base +% 72] = 0
+  else
+    dst.u64(big)[base +% 0] = 0x3ff0000000000000
+    let tap radius:f64
+    tap = a * si
+    radius = pole_norm(a, c_squared)?
+    value = chebyshev_two_pole_tap(tap, theta, radius, D, c0)?
+    dst.u64(big)[base +% 8] = value.bits
+    value = chebyshev_two_a2_interior(a, c_squared, theta, D, c0)?
+    dst.u64(big)[base +% 16] = value.bits
+    tap = -tap
+    value = chebyshev_two_pole_tap(tap, theta, radius, D, c0)?
+    dst.u64(big)[base +% 24] = value.bits
+    value = chebyshev_two_a4_interior(a, c_squared, theta, si, D)?
+    dst.u64(big)[base +% 32] = value.bits
+    value = chebyshev_two_b0_interior(c, theta, g, si, b, D)?
+    dst.u64(big)[base +% 40] = value.bits
+    value = chebyshev_two_b1_interior(c, theta, g, si, b, D, c0)?
+    dst.u64(big)[base +% 48] = value.bits
+    value = chebyshev_two_b2_interior(c, theta, g, b, D, c0)?
+    dst.u64(big)[base +% 56] = value.bits
+    value = chebyshev_two_b3_interior(c, theta, g, si, b, D, c0)?
+    dst.u64(big)[base +% 64] = value.bits
+    value = chebyshev_two_b4_interior(c, theta, g, si, b, D)?
+    dst.u64(big)[base +% 72] = value.bits
+

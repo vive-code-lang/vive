@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Schannel backend, Copyright (c) 2015 Hendrik Leppkes.
+import record.vive
+places: word
+arithmetic wrapping
+
+extern c parameters job -> listen datagram mtu = ff_vive_sch_parameters
+extern c set_flags job listen datagram = ff_vive_sch_flags
+extern c first_client job -> status handshake_bytes = ff_vive_sch_first
+extern c first_send job -> rc = ff_vive_sch_first_send
+extern c first_release job = ff_vive_sch_first_release
+extern c context_ready job enabled = ff_vive_sch_context_ready
+extern c delete_context job = ff_vive_sch_context_delete
+extern c socket_peer job listen -> rc = ff_vive_sch_socket_peer
+extern c step_context job -> kind status extra = ff_vive_sch_step
+extern c supplied job -> already = ff_vive_sch_supplied
+extern c use_supplied job = ff_vive_sch_use_supplied
+extern c write_tokens job -> rc = ff_vive_sch_tokens
+extern c free_tokens job = ff_vive_sch_tokens_free
+extern c context_mtu job mtu -> rc = ff_vive_sch_mtu
+extern c set_connected job enabled = ff_vive_sch_connect_state
+extern c handshake_sizes job -> initial reserve = ff_vive_sch_growth
+
+fn url_schannel_handshake_loop job first -> rc
+  start, chunk = handshake_sizes(job)?
+  will_read = first
+  result = 0
+  static for which in [0,1]
+    size, used = sch_buffer(job, which)?
+    if size == 0
+      result = sch_resize(job, which, start, 1)?
+      if result >> 63 != 0
+        goto fail
+  sch_mode job 1 ?
+  listen, datagram, mtu = parameters(job)?
+  repeat:
+  capacity, pending = sch_buffer(job, 0)?
+  if capacity - pending < chunk
+    result = sch_resize(job, 0, pending + chunk, 1)?
+    if result >> 63 != 0
+      goto fail
+  if will_read != 0
+    received = sch_read_wire(job)?
+    if received >> 63 != 0
+      sch_notice job 6 received ?
+      result = received
+      goto fail
+    sch_received job received ?
+    if datagram != 0
+      result = socket_peer(job, listen)?
+      if result >> 63 != 0
+        goto fail
+  kind, status, extra = step_context(job)?
+  if kind == 6
+    result = sch_error(1)?
+    goto fail
+  if kind == 1
+    will_read = 1
+    goto repeat
+  context_ready job 1 ?
+  if kind == 2 && supplied(job)? == 0
+    sch_notice job 7 0 ?
+    use_supplied job ?
+    will_read = 0
+    goto repeat
+  if kind == 0 || kind == 3 || kind == 4
+    result = write_tokens(job)?
+    if result >> 63 != 0
+      goto fail
+  else
+    event = if kind == 5 then 8 else 9
+    sch_notice job event status ?
+    result = sch_error(3)?
+    goto fail
+  if kind == 4
+    will_read = 0
+    goto repeat
+  capacity, pending = sch_buffer(job, 0)?
+  if extra == 0 || pending > extra
+    sch_keep job extra ?
+    if extra != 0 && kind == 3
+      will_read = 0
+      goto repeat
+  if kind == 3
+    will_read = 1
+    goto repeat
+  return 0
+  fail:
+  free_tokens job ?
+  return result
+
+fn url_schannel_handshake job -> rc
+  listen, datagram, mtu = parameters(job)?
+  set_flags job listen datagram ?
+  if listen == 0
+    status, count = first_client(job)?
+    if status != 0
+      sch_notice job 10 status ?
+      delete_context job ?
+      return sch_error(3)?
+    context_ready job 1 ?
+    sch_mode job 1 ?
+    sent = first_send(job)?
+    first_release job ?
+    if sent != count
+      sch_notice job 11 0 ?
+      delete_context job ?
+      return sch_error(0)?
+  else
+    context_ready job 0 ?
+  result = url_schannel_handshake_loop(job, 1)?
+  if result >> 63 != 0 return result
+  if datagram != 0 && mtu != 0
+    status = context_mtu(job, mtu)?
+    if status != 0 return sch_error(6)?
+  set_connected job 1 ?
+  return 0

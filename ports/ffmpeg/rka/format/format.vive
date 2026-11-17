@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RK Audio container, FFmpeg, copyright 2023 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+fn rka_probe src:bytes extension -> score
+  if src.len < 16 return 0
+  if src.u32be[0] != 0x524b4137 || !src.u32le[4] || !src.u32le[8] return 0
+  channels = src[12]
+  bits = src[13]
+  if !channels || channels > 2 || (bits != 8 && bits != 16) || !(src[15] & 2) return 0
+  return extension + 30
+
+extern c index_location ctx -> table data = ff_vive_rka_index_location
+extern c time_base ctx rate = ff_vive_rka_time_base
+extern c seek ctx position -> result = ff_vive_rka_seek
+extern c eof ctx -> yes = ff_vive_rka_format_eof
+extern c size24 ctx -> extent = ff_vive_rka_size24
+extern c add_entry ctx position time extent -> code = ff_vive_rka_add_entry
+extern c audio ctx rate channels depth duration full_frames tail = ff_vive_rka_audio
+extern c ape_tags ctx = ff_vive_rka_tags
+
+fn rka_read_header ctx, src:bytes, seekable invalid -> code
+  samples = src.u32le[4]
+  rate = src.u32le[8]
+  channels = src[12]
+  depth = src[13]
+  if !channels || depth < 8 return invalid
+  table, position = index_location(ctx)?
+  time_base(ctx, rate)?
+  moved = seek(ctx, table)?
+  frames = (samples + 131071) >> 17
+  tail = samples & 131071
+  alignment = channels * (depth >> 3)
+  for i in 0..frames
+    finished = eof(ctx)?
+    if finished
+      break
+    extent = size24(ctx)?
+    last = 0
+    if !extent
+      last = 1
+      if table <= position
+        break
+      extent = table - position
+    index_rc = add_entry(ctx, position, i * 131072 / alignment, extent)?
+    if index_rc >> 63 != 0 return index_rc
+    position += extent
+    if last
+      break
+  audio(ctx, rate, channels, depth, 8 * samples / (channels * depth), frames, tail)?
+  if seekable
+    ape_tags(ctx)?
+  back = seek(ctx, 20)?
+  return 0
+
+extern c get_packet ctx row -> code = ff_vive_rka_get_packet
+extern c timestamp ctx row duration = ff_vive_rka_packet_timestamps
+extern c index_search ctx stream time flags -> index position = ff_vive_rka_index_search
+
+fn rka_read_packet ctx current count total tail end_of_input -> code next
+  done = eof(ctx)?
+  if done || current >= count return end_of_input, current
+  ret = get_packet(ctx, current)?
+  following = current + 1
+  select.eq duration following total tail 131072
+  timestamp(ctx, current, duration)?
+  return ret, current + 1
+
+fn rka_read_seek ctx stream time flags previous -> code row
+  i, pos = index_search(ctx, stream, time, flags)?
+  if i >> 63 != 0 return 0xffffffffffffffff, previous
+  result = seek(ctx, pos)?
+  if result >> 63 != 0 return 0xffffffffffffffff, previous
+  return 0, i

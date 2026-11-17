@@ -1,17 +1,23 @@
 """Exercise real player refusal and linked display-route identity on checked-color builds."""
 from pathlib import Path
 import re
+import sys
+import platform
 import subprocess
 from check import HERE, clean, shim_env
 from video_check import y4m
 
 
 def checked_color(args,work):
-    unit=args.vive.parent/'sws_planar_rgb.c'
+    unit=args.vive.parent/'play_video_pixels.c'
     symbols=subprocess.check_output(['nm',str(args.vive)],text=True)
-    assert re.search(r'\b_?vive_sws_planar_rgb$',symbols,re.M) and not re.search(r'\b_?sws_scale_frame$',symbols,re.M)
-    dependencies=[line.strip().split(' (')[0].split('/')[-1] for line in
-                  subprocess.check_output(['otool','-L',args.vive],text=True).splitlines()[1:]]
+    assert re.search(r'\b_?vive_play_video_pixels$',symbols,re.M) and not re.search(r'\b_?sws_scale_frame$',symbols,re.M)
+    if sys.platform=='darwin':
+        lines=subprocess.check_output(['otool','-L',args.vive],text=True).splitlines()[1:]
+        dependencies=[line.strip().split(' (')[0].split('/')[-1] for line in lines]
+    else:
+        lines=subprocess.check_output(['ldd',args.vive],text=True).splitlines()
+        dependencies=[line.strip().split()[0].split('/')[-1] for line in lines if line.strip()]
     assert not any('avutil' in name or 'swscale' in name for name in dependencies)
     hdr=work/'planar-fault.h';code=work/'planar-fault.c';obj=work/'planar-fault.o';exe=work/'vive-ffplay-fault'
     hdr.write_text('#include <stddef.h>\nvoid *test_calloc(size_t,size_t);\nvoid test_free(void *);\n'
@@ -32,9 +38,9 @@ __attribute__((destructor)) static void receipt(void) {
     flags=['-std=c11','-O1' if args.sanitize else '-O2','-I',str(HERE.parents[2]/'core/runtime')]
     if args.sanitize:flags+=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']
     subprocess.run([args.cc,*flags,'-include',hdr,'-c',unit,'-o',obj],check=True)
-    other=sorted(p for p in args.vive.parent.glob('*.o') if p.stem!='sws_planar_rgb')
+    other=sorted(p for p in args.vive.parent.glob('*.o') if p.stem!='play_video_pixels')
     subprocess.run([args.cc,*flags,'-DVIVE_PLAY_VIDEO','-DVIVE_PLAY_CHECKED_COLOR','-I',args.sdl_prefix/'include/SDL2',
-            *[HERE/s for s in ('player.c','source.c','pull.c','video.c','color_checked.c')],HERE.parent/'flac_stream.c',
+            *[HERE/s for s in ('player.c','source.c','pull.c','device.c','video.c','color_checked.c')],HERE.parent/'flac_stream.c',
             code,obj,*other,'-L',args.sdl_prefix/'lib','-lSDL2','-Wl,-rpath,'+str(args.sdl_prefix/'lib'),
             '-pthread','-lm','-o',exe],check=True)
     logs=[]
@@ -53,6 +59,6 @@ __attribute__((destructor)) static void receipt(void) {
     for fail in range(1,total+1):
         status,attempts,data=observe(fail)
         assert status!=0 and attempts==fail and data==original[:((fail-1)//per_frame)*17*13*3],(fail,status,attempts,len(data))
-    return dict(dispatch='checked M5 YUV420P to SDL BGR888',executable_bytes=args.vive.stat().st_size,
+    return dict(dispatch=platform.machine()+' YUV420P to SDL BGR888',executable_bytes=args.vive.stat().st_size,
                 linked_SDL_dependencies=dependencies,
                 checked_conversion_symbol=True,native_swscale_symbol=False,owner_refusals=logs)

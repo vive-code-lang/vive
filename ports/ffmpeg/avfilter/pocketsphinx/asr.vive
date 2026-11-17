@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg PocketSphinx ASR, Copyright (c) 2019 Paul B Mahol.
+places: word
+
+resource RateString raw:word
+resource DecoderConfig raw:word
+
+static for name in [logfn, hmm, lm, lmctl, lmname, dict]
+  extern c add_{name} argv = vasr_add_{name}
+extern c format_rate bits -> text = vasr_format_rate
+extern c add_rate argv text = vasr_add_rate
+extern c parse argv -> config = vasr_parse
+extern c drop_text raw = vasr_free_text
+extern c default_search config = vasr_default_search
+extern c decoder config -> handle = vasr_decoder
+extern c install host config handle = vasr_install
+extern c detach host -> config handle = vasr_detach
+extern c drop_config raw = vasr_free_config
+extern c drop_decoder raw = vasr_free_decoder
+extern c pcm_format formats -> rc = vasr_s16
+extern c mono_layout formats -> rc = vasr_mono
+extern c sample_rate formats rate -> rc = vasr_sample_rate
+extern c begin_utterance handle = vasr_begin
+extern c noescape process_pcm handle, pcm:bytes, count = vasr_process
+extern c in_speech handle -> active = vasr_in_speech
+extern c end_utterance handle = vasr_end
+extern c hypothesis handle -> text = vasr_hypothesis
+extern c annotate frame text = vasr_annotate
+extern c mark_speech host yes = vasr_mark_speech
+extern c forward host frame -> rc = vasr_forward
+
+private fn release_text take text:RateString
+  unpack text raw
+  invoke drop_text raw ?
+
+fn asr_rate_bits rate -> bits
+  let rounded:f32
+  fp.of_word rounded rate
+  return rounded.bits
+
+private fn build_config argv rate -> config
+  static for append in [add_logfn, add_hmm, add_lm, add_lmctl, add_lmname, add_dict]
+    invoke append argv ?
+  bits = asr_rate_bits(rate)?
+  raw = format_rate(bits)?
+  let owner:RateString
+  token = raw
+  pack owner token
+  invoke add_rate argv raw else refused
+  invoke parse argv result else refused
+  invoke release_text owner either
+  return result
+  refused:
+  invoke release_text owner either
+  fail
+
+private fn release_config take owner:DecoderConfig
+  unpack owner raw
+  invoke drop_config raw ?
+
+fn asr_init host argv rate oom -> status
+  config = build_config(argv, rate)?
+  if !config return oom
+  let owner:DecoderConfig
+  token = config
+  pack owner token
+  invoke default_search config else refused
+  invoke decoder config handle else refused
+  if !handle
+    invoke release_config owner either
+    return oom
+  unpack owner saved
+  invoke install host saved handle ?
+  return 0
+  refused:
+  invoke release_config owner either
+  fail
+
+fn asr_close host
+  invoke detach host config handle ?
+  if handle
+    invoke drop_decoder handle ?
+  if config
+    invoke drop_config config ?
+
+fn asr_formats formats rate -> status
+  ret = pcm_format(formats)?
+  if ret >> 63 return ret
+  channels = mono_layout(formats)?
+  if channels >> 63 return channels
+  return sample_rate(formats, rate)?
+
+fn asr_start handle
+  invoke begin_utterance handle ?
+
+# Each frame loans its native mono S16 data to the decoder. The first silent
+# frame following speech carries the hypothesis and starts the next utterance.
+fn asr_frame host frame handle started, pcm:bytes -> status
+  count = pcm.len / 2
+  invoke process_pcm handle pcm count ?
+  active = in_speech(handle)?
+  if active
+    if !started
+      invoke mark_speech host 1 ?
+  else
+    if started
+      invoke end_utterance handle ?
+      text = hypothesis(handle)?
+      if text
+        invoke annotate frame text ?
+      invoke begin_utterance handle ?
+      invoke mark_speech host 0 ?
+  return forward(host, frame)?

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../lpc/analysis.vive
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+# Every order starts on a 32-coefficient row in the shared libavcodec table.
+fn mlp_fit_model samples:bytes edit coefs shifts work window chosen:mutbytes, count limit precision kind passes method big arithmetic -> order shift
+  selected = ff_lpc_fit(samples, coefs, shifts, work, window, count, 1, limit, precision, kind, passes, method, 0, 15, 0, big, arithmetic)?
+  if !selected return 0, 0
+  row = selected - 1
+  at = row << 7
+  n = selected << 2
+  invoke byte_copy_into(coefs[at,n], chosen[0,n]) ?
+  return selected, shifts.u32(big)[row << 2]

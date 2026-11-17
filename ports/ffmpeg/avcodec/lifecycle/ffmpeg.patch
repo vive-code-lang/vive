@@ -1,0 +1,56 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-codec-lifecycle  use checked codec state and ownership [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_codec_lifecycle
+     libfribidi
+@@ -7264,2 +7266,6 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_codec_lifecycle && { require_headers vive_codec_lifecycle.h;
++    test_ldflags -lvive_codec_lifecycle || die "ERROR: libvive_codec_lifecycle not found";
++    libvive_codec_lifecycle_extralibs="-lvive_codec_lifecycle";
++    avcodec_extralibs="$avcodec_extralibs libvive_codec_lifecycle_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavcodec/avcodec.c
++++ b/libavcodec/avcodec.c
+@@ -101,2 +101,5 @@
+ 
++#if CONFIG_LIBVIVE_CODEC_LIFECYCLE
++#include <codec_open_api.h>
++#else
+ static void lock_avcodec(const FFCodec *codec)
+@@ -379,3 +382,7 @@
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_CODEC_LIFECYCLE
++#include <codec_lifecycle_api.h>
++#else
+ void avcodec_flush_buffers(AVCodecContext *avctx)
+@@ -495,6 +502,7 @@
+         av_freep(&avctx->subtitle_header);
+ 
+     avctx->codec = NULL;
+     avctx->active_thread_type = 0;
+ }
++#endif
+ 
+@@ -704,2 +712,5 @@
+ 
++#if CONFIG_LIBVIVE_CODEC_LIFECYCLE
++/* The checked state adapter supplies these public entry points. */
++#else
+ int avcodec_is_open(AVCodecContext *s)
+@@ -722,6 +733,7 @@
+ 
+ int avcodec_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+ {
+     return avcodec_receive_frame_flags(avctx, frame, 0);
+ }
++#endif
+ 

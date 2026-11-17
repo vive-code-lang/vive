@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Oversampling low-pass filters from FFmpeg af_asoftclip.c, Copyright (c) 2019 The FFmpeg Project.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places coeff:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient phase f64.native_expr (bits(0x4000000000000000) * bits(0x400921fb54442d18)) * from_i32(x0) / from_i32(x1)
+private ambient damping f64.native_expr sin(x0) / bits(0x3ff999999999999a)
+private ambient cosine f64.cos
+private ambient twice_negative f64.native_expr bits(0xc000000000000000) * x0
+private ambient halve f64.native_expr x0 / bits(0x4000000000000000)
+private ambient level f64.native_expr (x0 + x1 + x2) / (x3 + x4 + x5)
+extern c allocate ctx channels = vsc_state
+extern c release ctx = vsc_release_state
+
+private fn store coeff:mutbytes, base key:word, value:f64
+  let single:f32
+  ambient_f32_from_f64 value single ?
+  raw, lower = value.bits, single.bits
+  offset = base + (key << 3)
+  coeff.u64le[offset] = raw
+  coeff.u64le[offset + 40] = lower
+
+private fn section coeff base hz rate
+  let angle alpha cos freq one norm_a zero_a high center first a1 a2 b0 b1 b2 adjust first_mix center_mix:f64
+  fp.from_bits one 0x3ff0000000000000
+  invoke phase hz rate angle ?
+  invoke damping angle alpha ?
+  invoke cosine angle cos ?
+  ambient_f64_add one alpha norm_a ?
+  invoke twice_negative cos freq ?
+  ambient_f64_div freq norm_a a1 ?
+  ambient_f64_sub one alpha high ?
+  ambient_f64_div high norm_a a2 ?
+  ambient_f64_sub one cos center ?
+  invoke halve center first ?
+  ambient_f64_div first norm_a b0 ?
+  ambient_f64_div center norm_a b1 ?
+  ambient_f64_div first norm_a b2 ?
+  ambient_f64_div norm_a norm_a zero_a ?
+  invoke level zero_a a1 a2 b0 b1 b2 adjust ?
+  ambient_f64_mul b0 adjust first_mix ?
+  ambient_f64_mul b1 adjust center_mix ?
+  store coeff base 0 first_mix ?
+  store coeff base 1 center_mix ?
+  store coeff base 2 first_mix ?
+  store coeff base 3 a1 ?
+  store coeff base 4 a2 ?
+
+fn sc_config ctx coeff rate channels oom -> code
+  allocate ctx channels else memory
+  half = rate / 2
+  for i in 0..64
+    base = i * 80
+    clock = rate * (i + 1)
+    section coeff base half clock ?
+  return 0
+  memory:
+  return oom
+
+fn sc_free ctx
+  release ctx ?

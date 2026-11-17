@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Signed interleaved Exp-Golomb vector differences in FFmpeg rv34.c and golomb.h.
+import ../bitstream/msb_codes.vive
+places: word
+arithmetic wrapping
+
+private table vector_count u8
+  0 0 1 4 1 1 0 0 2 2 2 1
+end
+
+fn rv34_mv_syntax src:bytes state:mutbytes edit dmv:mutbytes kind big -> fault
+  i = 0
+  while i < 4
+    dmv.u64le[i * 8] = 0
+    i += 1
+  i = 0
+  while i < vector_count[kind]
+    x = ff_msb_interleaved_se(src, state)?
+    y = ff_msb_interleaved_se(src, state)?
+    if x == 0x80000000 || y == 0x80000000 return 1
+    dmv.u32(big)[8 * i] = x & 0xffffffff
+    dmv.u32(big)[8 * i + 4] = y & 0xffffffff
+    i += 1
+  return 0

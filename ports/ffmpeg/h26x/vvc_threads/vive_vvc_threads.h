@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+#ifndef VIVE_VVC_THREADS_H
+#define VIVE_VVC_THREADS_H
+#include <stdint.h>
+#include <stdbool.h>
+
+bool ff_vtg_zero_graph(uint64_t frame);
+bool ff_vtg_start_at(uint64_t frame, uint64_t stage, uint64_t offset);
+bool ff_vtg_register_edge(uint64_t frame, uint64_t target);
+bool ff_vtg_range(uint64_t frame, uint64_t stage, uint64_t *begin, uint64_t *end);
+bool ff_vtg_shape(uint64_t frame, uint64_t *width, uint64_t *height);
+bool ff_vtg_task(uint64_t frame, uint64_t offset, uint64_t *task);
+bool ff_vtg_increment(uint64_t task, uint64_t stage, uint64_t *score);
+bool ff_vtg_load(uint64_t task, uint64_t stage, uint64_t *score);
+bool ff_vtg_location(uint64_t task, uint64_t *fc, uint64_t *x, uint64_t *y, uint64_t *rs);
+bool ff_vtg_tile_row(uint64_t fc, uint64_t y, uint64_t *start);
+bool ff_vtg_row_info(uint64_t fc, uint64_t *width, uint64_t *sync);
+bool ff_vtg_slice_id(uint64_t fc, uint64_t rs, uint64_t *id);
+bool ff_vtg_inter_target(uint64_t task, uint64_t *score);
+bool ff_vtg_fixed_target(uint64_t task, uint64_t stage, uint64_t *score);
+bool ff_vtg_invariant(uint64_t score, uint64_t goal);
+bool ff_vtg_submit(uint64_t exec, uint64_t task, uint64_t stage, uint64_t priority);
+bool ff_vth_frame_thread(uint64_t fc, uint64_t *ft);
+bool ff_vth_grid(uint64_t fc, uint64_t *ft, uint64_t *w, uint64_t *h, uint64_t *size);
+bool ff_vth_picture_grid(uint64_t fc, uint64_t *w, uint64_t *h, uint64_t *n, uint64_t *size);
+bool ff_vth_col_boundary(uint64_t fc, uint64_t x, uint64_t *start);
+bool ff_vth_decrement_pending(uint64_t ft, uint64_t kind, uint64_t *old);
+bool ff_vth_pending_count(uint64_t ft, uint64_t kind, uint64_t *n);
+bool ff_vth_lock_grid(uint64_t ft);
+bool ff_vth_unlock_grid(uint64_t ft);
+bool ff_vth_signal_grid(uint64_t ft);
+bool ff_vth_wait_grid(uint64_t ft);
+bool ff_vth_listener_owner(uint64_t l, uint64_t *ctx, uint64_t *t, uint64_t *kind);
+bool ff_vth_increment_listeners(uint64_t ft);
+bool ff_vth_set_listener(uint64_t l, uint64_t ctx, uint64_t t, uint64_t kind, uint64_t y);
+bool ff_vth_increment_inter(uint64_t t);
+bool ff_vth_register_listener(uint64_t ref, uint64_t l);
+bool ff_vth_mv_flags(uint64_t fc, uint64_t *temporal, uint64_t *sub);
+bool ff_vth_collocated_ref(uint64_t fc, uint64_t *ref);
+bool ff_vth_ctu_shift(uint64_t fc, uint64_t *shift);
+bool ff_vth_motion_listener(uint64_t t, uint64_t *l);
+bool ff_vth_slice_count(uint64_t fc, uint64_t *n);
+bool ff_vth_slice_at(uint64_t fc, uint64_t i, uint64_t *sc);
+bool ff_vth_entry_count(uint64_t sc, uint64_t *n);
+bool ff_vth_entry_at(uint64_t sc, uint64_t i, uint64_t *ep);
+bool ff_vth_entry_index(uint64_t sc, uint64_t ep, uint64_t *i);
+bool ff_vth_entry_range(uint64_t ep, uint64_t *start, uint64_t *end);
+bool ff_vth_slice_address(uint64_t sc, uint64_t k, uint64_t *rs);
+bool ff_vth_task_slice(uint64_t t, uint64_t *sc);
+bool ff_vth_set_parse(uint64_t t, uint64_t sc, uint64_t ep, uint64_t k);
+bool ff_vth_parse_location(uint64_t t, uint64_t *ep, uint64_t *index);
+bool ff_vth_copy_entropy(uint64_t next, uint64_t ep);
+bool ff_vth_init_rice(uint64_t fc, uint64_t ep);
+bool ff_vth_increment_col(uint64_t ft, uint64_t y, uint64_t kind, uint64_t *old);
+bool ff_vth_row_progress(uint64_t ft, uint64_t kind, uint64_t *y);
+bool ff_vth_col_progress(uint64_t ft, uint64_t y, uint64_t kind, uint64_t *n);
+bool ff_vth_publish_row(uint64_t ft, uint64_t kind, uint64_t y);
+bool ff_vth_report_progress(uint64_t fc, uint64_t kind, uint64_t row);
+bool ff_vth_init_picture(uint64_t fc, uint64_t *rc);
+bool ff_vth_set_local_entry(uint64_t lc, uint64_t ep);
+bool ff_vth_coding_tree(uint64_t lc, uint64_t index, uint64_t rs, uint64_t x, uint64_t y, uint64_t *rc);
+bool ff_vth_has_dmvr(uint64_t fc, uint64_t rs, uint64_t *yes);
+bool ff_vth_deblock_disabled(uint64_t lc, uint64_t *yes);
+bool ff_vth_boundary_strength(uint64_t lc, uint64_t x, uint64_t y, uint64_t rs);
+bool ff_vth_predict_inter(uint64_t lc, uint64_t rs, uint64_t *rc);
+bool ff_vth_reconstruct(uint64_t lc, uint64_t rs, uint64_t x, uint64_t y, uint64_t *rc);
+bool ff_vth_lmcs(uint64_t lc, uint64_t x, uint64_t y);
+bool ff_vth_decode_neighbors(uint64_t lc, uint64_t x, uint64_t y, uint64_t rx, uint64_t ry, uint64_t rs);
+bool ff_vth_deblock_vertical(uint64_t lc, uint64_t x, uint64_t y, uint64_t rs);
+bool ff_vth_deblock_horizontal(uint64_t lc, uint64_t x, uint64_t y, uint64_t rs);
+bool ff_vth_sao_enabled(uint64_t fc, uint64_t *yes);
+bool ff_vth_alf_enabled(uint64_t fc, uint64_t *yes);
+bool ff_vth_copy_sao(uint64_t lc, uint64_t x, uint64_t y, uint64_t last);
+bool ff_vth_filter_sao(uint64_t lc, uint64_t x, uint64_t y);
+bool ff_vth_copy_alf(uint64_t lc, uint64_t x, uint64_t y);
+bool ff_vth_filter_alf(uint64_t lc, uint64_t x, uint64_t y);
+bool ff_vth_set_local_frame(uint64_t lc, uint64_t fc);
+bool ff_vth_set_local_slice(uint64_t lc, uint64_t sc);
+bool ff_vth_task_stage(uint64_t t, uint64_t *stage);
+bool ff_vth_set_stage(uint64_t t, uint64_t stage);
+bool ff_vth_debug_stage(uint64_t ctx, uint64_t t, uint64_t stage);
+bool ff_vth_graph_error(uint64_t ft, uint64_t *rc);
+bool ff_vth_set_first_error(uint64_t ft, uint64_t rc);
+bool ff_vth_log_error(uint64_t ctx, uint64_t t, uint64_t stage, uint64_t rc);
+bool ff_vth_destroy_mutex(uint64_t ft);
+bool ff_vth_destroy_cond(uint64_t ft);
+bool ff_vth_free_storage(uint64_t ft);
+bool ff_vth_alloc_graph(uint64_t *ft);
+bool ff_vth_set_grid(uint64_t ft, uint64_t w, uint64_t h, uint64_t count, uint64_t size);
+bool ff_vth_alloc_rows(uint64_t ft, uint64_t n, uint64_t *ok);
+bool ff_vth_alloc_tasks(uint64_t ft, uint64_t n, uint64_t *ok);
+bool ff_vth_create_cond(uint64_t ft, uint64_t *rc);
+bool ff_vth_create_mutex(uint64_t ft, uint64_t *rc);
+bool ff_vth_set_frame_thread(uint64_t fc, uint64_t ft);
+bool ff_vth_reset_error(uint64_t ft);
+bool ff_vth_reset_row(uint64_t ft, uint64_t y);
+bool ff_vth_init_task(uint64_t t, uint64_t fc, uint64_t stage, uint64_t x, uint64_t y, uint64_t rs);
+bool ff_vth_reset_score(uint64_t t, uint64_t stage);
+bool ff_vth_reset_inter(uint64_t t);
+bool ff_vth_reset_progress(uint64_t ft);
+bool ff_vth_task_count(uint64_t ft, uint64_t *n);
+bool ff_vth_log_unassigned(uint64_t ctx, uint64_t fc, uint64_t t);
+bool ff_vth_finish_picture(uint64_t fc);
+bool ff_vth_debug_finished(uint64_t ctx, uint64_t fc);
+bool ff_vth_schedule_reference_rows(uint64_t ctx, uint64_t fc, uint64_t sc, uint64_t t, uint64_t rs);
+
+#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+bool vive_vtg_ready_after(uint64_t task, uint64_t stage, uint64_t add, uint64_t *ready);
+bool vive_vvc_thread_signal(uint64_t listener);
+bool vive_vvc_thread_listen(uint64_t ctx, uint64_t t, uint64_t ref, uint64_t listener, uint64_t kind, uint64_t row);
+bool vive_vvc_thread_complete(uint64_t ctx, uint64_t ft, uint64_t x, uint64_t y, uint64_t stage);
+bool vive_vvc_thread_run(uint64_t ctx, uint64_t lc, uint64_t t);
+bool vive_vvc_thread_free(uint64_t fc);
+bool vive_vvc_thread_init(uint64_t fc, uint64_t nomem, uint64_t *status);
+bool vive_vvc_thread_submit(uint64_t ctx, uint64_t fc, uint64_t invalid, uint64_t *status);
+bool vive_vvc_thread_wait(uint64_t ctx, uint64_t fc, uint64_t *status);
+#endif
+#endif

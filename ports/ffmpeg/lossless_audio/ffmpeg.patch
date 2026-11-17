@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -292,6 +292,7 @@
+   --enable-libtorch        enable Torch as one DNN backend [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++  --enable-libvive-lossless-audiodsp use checked APE and WMA adaptive filters [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_lossless_audiodsp
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7386,6 +7388,8 @@
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
++enabled libvive_lossless_audiodsp && { require libvive_lossless_audiodsp lossless_audiodsp_exports.h vive_ll_madd -lvive_lossless_audiodsp;
++                                       avcodec_extralibs="$avcodec_extralibs libvive_lossless_audiodsp_extralibs"; }
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavcodec/lossless_audiodsp.c
++++ b/libavcodec/lossless_audiodsp.c
+@@ -24,6 +24,9 @@
+ #include "libavutil/attributes.h"
+ #include "lossless_audiodsp.h"
+ 
++#if CONFIG_LIBVIVE_LOSSLESS_AUDIODSP
++#include "lossless_audiodsp_registered.h"
++#else
+ static int32_t scalarproduct_and_madd_int16_c(int16_t *v1, const int16_t *v2,
+                                               const int16_t *v3,
+                                               int order, int mul)
+@@ -67,3 +70,4 @@
+     ff_llauddsp_init_x86(c);
+ #endif
+ }
++#endif

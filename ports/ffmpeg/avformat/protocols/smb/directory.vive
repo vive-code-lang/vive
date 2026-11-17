@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../filesystem.vive
+places: word
+arithmetic wrapping
+
+extern c next_name job -> exists skip kind = ff_vive_smb_next
+extern c create_entry job form -> okay = ff_vive_smb_entry
+
+fn url_smb_entry name:bytes, tag -> omit kind
+  if fs_dot_entry(name)? != 0 return 1, 0
+  # Samba enumerates workgroups, servers and shares as directory entries.
+  # Printer, communications and IPC shares carry no files to enumerate.
+  if tag >= 4 && tag <= 6 return 1, 0
+  if tag == 1 return 0, 5
+  if tag == 2 return 0, 4
+  if tag == 3 return 0, 3
+  if tag == 7 return 0, 2
+  if tag == 8 return 0, 1
+  return 0, 0
+
+fn url_smb_attributes mode accessed modified changed -> perms atime mtime ctime
+  p, a, m = fs_attributes(mode, accessed, modified)?
+  return p, a, m, changed * 1000000
+
+fn url_smb_next job no_memory -> status
+  again:
+  exists, skip, kind = next_name(job)?
+  if exists == 0 return 0
+  if skip != 0
+    goto again
+  if create_entry(job, kind)? == 0 return no_memory
+  return 0

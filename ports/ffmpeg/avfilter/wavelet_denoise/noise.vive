@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Profile each detail band and the final approximation, then shrink them.
+import ../../../../core/std/ambient_f64.vive
+places coeff:bytes
+places output:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient add_region f64.region_expr x0 + x1
+private ambient square_delta f64.region_expr x0 + (x1 - x2) * (x1 - x2)
+private ambient vad_sum f64.native_expr x0 + (x1 - bits(0x3ff3b645a1cac083)) * (x1 - bits(0x3ff3b645a1cac083))
+private ambient sqrt_mean f64.native_expr sqrt(x0 / from_u32(x1))
+private ambient scale_of f64.native_expr sqrt(bits(0x4000000000000000) * log(from_u32(x0)))
+private ambient preset f64.native_expr bits(0x3fe0000000000000) * x0 * x1
+private ambient below_equal f64.le
+private ambient below f64.lt
+private ambient weight f64.native_expr x0 * bits(0x3f847ae147ae147b)
+private ambient remainder f64.native_expr bits(0x3ff0000000000000) - x0
+private ambient response f64.native_expr x0 - x1 * x2 / exp(bits(0x4008000000000000) * x3 * (fabs(x0) - x2) / x2)
+private ambient blend f64.native_expr x0 * x1 + x2 * x3
+
+static for (tag,layout) in [(le,u64le),(be,u64be)]
+  private fn square_sum_{tag} coeff n, avg:f64 -> result:f64
+    let total:f64
+    fp.from_bits total 0
+    for i in 0..n
+      raw = coeff.layout[i * 8]?
+      let x next:f64
+      fp.from_bits x raw
+      invoke square_delta total x avg next ?
+      total = next
+      drop x, next
+    return total
+
+  private fn moments_{tag} coeff n -> mean absmean deviation:f64
+    let xsum asum total nf avg absv dev:f64
+    fp.from_bits xsum 0
+    fp.from_bits asum 0
+    ambient_f64_from_u32 n nf ?
+    for i in 0..n
+      raw = coeff.layout[i * 8]?
+      magnitude = raw & 0x7fffffffffffffff
+      let x positive next abs_next:f64
+      fp.from_bits x raw
+      fp.from_bits positive magnitude
+      invoke add_region xsum x next ?
+      invoke add_region asum positive abs_next ?
+      xsum = next
+      asum = abs_next
+      drop x, positive, next, abs_next
+    ambient_f64_div xsum nf avg ?
+    ambient_f64_div asum nf absv ?
+    invoke square_sum_{tag} coeff n avg total ?
+    invoke sqrt_mean total n dev ?
+    return avg, absv, dev
+
+# Profiling and voice detection use the same unscaled moments.
+fn afwtdn_measure coeff, profile known adaptive sigma_bits is_detail previous_score old_deviation old_abs big:word -> measured_deviation measured_abs reference_deviation reference_abs score
+  n = coeff.len >> 3
+  let mean absmean dev scale sigma ref_std ref_abs previous updated epsilon vad:f64
+  if big
+    moments_be coeff n mean absmean dev ?
+  else
+    moments_le coeff n mean absmean dev ?
+  if !known && profile
+    invoke scale_of n scale ?
+    ambient_f64_mul dev scale ref_std ?
+    ambient_f64_mul absmean scale ref_abs ?
+  else
+    if !known && !adaptive
+      fp.from_bits sigma sigma_bits
+      invoke scale_of n scale ?
+      invoke preset sigma scale ref_std ?
+      ref_abs = ref_std
+    else
+      fp.from_bits ref_std old_deviation
+      fp.from_bits ref_abs old_abs
+  fp.from_bits previous previous_score
+  if is_detail
+    fp.from_bits epsilon 0x3e80000000000000
+    invoke below_equal absmean epsilon quiet ?
+    if quiet
+      fp.from_bits vad 0x3ff0000000000000
+    else
+      ambient_f64_div dev absmean vad ?
+    invoke vad_sum previous vad updated ?
+  else
+    updated = previous
+  return dev.bits, absmean.bits, ref_std.bits, ref_abs.bits, updated.bits
+
+private ambient normalize_score f64.native_expr x0 * from_i32(x1) / from_i32(x2)
+fn afwtdn_adapt score_bits rate frame adaptive -> yes
+  let raw score threshold:f64
+  if !adaptive return 0
+  fp.from_bits raw score_bits
+  invoke normalize_score raw rate frame score ?
+  fp.from_bits threshold 0x3fa999999999999a
+  invoke below score threshold yes ?
+
+fn afwtdn_shrink coeff output, std_bits abs_bits measured_bits measured_abs_bits adapt softness_bits percent_bits big:word -> reference_deviation reference_abs
+  let std absmean measured measured_abs softness percent w remain scale zero one negative:f64
+  n = coeff.len >> 3
+  fp.from_bits measured measured_bits
+  fp.from_bits measured_abs measured_abs_bits
+  if adapt
+    invoke scale_of n scale ?
+    ambient_f64_mul measured scale std ?
+    ambient_f64_mul measured_abs scale absmean ?
+  else
+    fp.from_bits std std_bits
+    fp.from_bits absmean abs_bits
+  fp.from_bits percent percent_bits
+  fp.from_bits softness softness_bits
+  fp.from_bits zero 0
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits negative 0xbff0000000000000
+  invoke weight percent w ?
+  invoke remainder w remain ?
+  invoke below_equal measured std silent ?
+  for i in 0..n
+    raw = coeff.u64(big)[i*8]?
+    let x mag filtered value sign:f64
+    fp.from_bits x raw
+    if silent
+      filtered = zero
+    else
+      bits = raw & 0x7fffffffffffffff
+      fp.from_bits mag bits
+      invoke below_equal mag absmean small ?
+      if small
+        filtered = zero
+      else
+        invoke below zero x positive ?
+        if positive
+          sign = one
+        else
+          sign = negative
+        invoke response x sign absmean softness filtered ?
+        drop sign, positive
+      drop mag, small
+    invoke blend w filtered x remain value ?
+    output.u64(big)[i*8] = value.bits
+    drop x, filtered, value
+  return std.bits, absmean.bits

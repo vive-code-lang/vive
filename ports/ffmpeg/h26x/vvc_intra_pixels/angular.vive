@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 angular prediction and position-dependent prediction combination.
+import pixels.vive
+import ../vvc_intra_modes/modes.vive
+places: word
+arithmetic wrapping
+
+private fn floor_shift value n -> result
+  sar result value n 64
+
+private fn lower a b -> least
+  if (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000) return a
+  return b
+
+private fn upper a b -> greatest
+  if (a ^ 0x8000000000000000) > (b ^ 0x8000000000000000) return a
+  return b
+
+# Report the exact half-open sample intervals touched by the callback.
+# Its input pointers can point into the middle of a negative-angle edge.
+fn vvc_intra_angular_support w h mode ref vertical chroma filter pdpc -> step inverse scale main_low main_size side_low side_size
+  angle = vvc_intra_angle(mode)?
+  lines = if vertical then h else w
+  width = if vertical then w else h
+  pos = (1 + ref) * angle
+  low = 0x7fffffffffffffff
+  high = 0x8000000000000000
+  for line in 0..lines
+    q = floor_shift(pos, 5)?
+    lo = q
+    hi = q + width
+    if (pos & 31) != 0 || (chroma == 0 && filter != 0)
+      if chroma == 0
+        lo -= 1
+        hi += 2
+      else
+        hi += 1
+    low = lower(low, lo)?
+    high = upper(high, hi)?
+    pos += angle
+  inv = shift = side_at = count = 0
+  if pdpc != 0
+    inv = vvc_intra_inv_angle(angle)?
+    shift = vvc_intra_nscale(w, h, mode)?
+    active = min(width, 3 << shift)
+    first = floor_shift(256 + inv, 9)?
+    last = floor_shift(256 + active * inv, 9)?
+    side_at = lower(first, last)?
+    final = upper(first, last)?
+    count = final - side_at + lines
+  return angle, inv, shift, low, high - low, side_at, count
+
+private fn angular_sample edge table:bytes index depth big chroma filter fact -> value
+  if fact == 0 && (chroma != 0 || filter == 0)
+    return vvi_load(edge, index, depth, big)?
+  if chroma != 0
+    a = vvi_load(edge, index, depth, big)?
+    b = vvi_load(edge, index + 1, depth, big)?
+    return ((32 - fact) * a + fact * b + 16) >> 5
+  row = (filter * 32 + fact) * 4
+  sum = 32
+  for i in 0..4
+    raw = table[row + i]
+    sext coef raw 8
+    s = vvi_load(edge, index - 1 + i, depth, big)?
+    sum += coef * s
+  result = floor_shift(sum, 6)?
+  return vvi_clip(result, depth)?
+
+fn vvc_intra_angular dst:mutbytes edge side table:bytes w h stride origin main_low side_low depth big vertical chroma filter ref angle inverse scale pdpc
+  for y in 0..h
+    row = origin + y * stride
+    for x in 0..w
+      line = if vertical then y else x
+      offset = if vertical then x else y
+      pos = (1 + ref + line) * angle
+      q = floor_shift(pos, 5)?
+      at = offset + q - main_low
+      value = angular_sample(edge, table, at, depth, big, chroma, filter, pos & 31)?
+      if pdpc != 0 && offset < (3 << scale)
+        shift = min(31, (offset << 1) >> scale)
+        weight = 32 >> shift
+        delta = floor_shift(256 + (offset + 1) * inverse, 9)?
+        other = vvi_load(side, line + delta - side_low, depth, big)?
+        correction = floor_shift((other - value) * weight + 32, 6)?
+        value = vvi_clip(value + correction, depth)?
+      vvi_store(dst, row + x, depth, big, value)?

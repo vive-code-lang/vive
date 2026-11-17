@@ -1,0 +1,73 @@
+--- a/configure
++++ b/configure
+@@ -266,4 +266,5 @@
+   --enable-libplacebo      enable libplacebo library [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
++  --enable-libvive-aresample use checked audio resampler framing and negotiation [no]
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+   --enable-libquirc        enable QR decoding via libquirc [no]
+@@ -2074,4 +2075,5 @@
+     libplacebo
+     libpulse
++    libvive_aresample
+     libqrencode
+     libquirc
+@@ -7357,4 +7359,5 @@
+ }
+ enabled libplacebo        && require_pkg_config libplacebo "libplacebo >= 5.229.0" libplacebo/vulkan.h pl_vulkan_create
++enabled libvive_aresample && require_headers vive_aresample/aresample.h
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -92,4 +92,16 @@
+ OBJS-$(CONFIG_AREALTIME_FILTER)              += f_realtime.o
+ OBJS-$(CONFIG_ARESAMPLE_FILTER)              += af_aresample.o
++
++ifeq ($(CONFIG_LIBVIVE_ARESAMPLE),yes)
++OBJS-$(CONFIG_ARESAMPLE_FILTER)              += vive_ar_ars_open.o
++OBJS-$(CONFIG_ARESAMPLE_FILTER)              += vive_ar_ars_close.o
++OBJS-$(CONFIG_ARESAMPLE_FILTER)              += vive_ar_ars_formats.o
++OBJS-$(CONFIG_ARESAMPLE_FILTER)              += vive_ar_ars_config.o
++OBJS-$(CONFIG_ARESAMPLE_FILTER)              += vive_ar_ars_activate.o
++$(SUBDIR)vive_ar_%.o: CPPFLAGS += -DVIVE_ARESAMPLE_WORKER='"vive_aresample/$*.c"'
++$(SUBDIR)vive_ar_%.o: $(SRC_PATH)/libavfilter/vive_aresample_worker.c
++	$(COMPILE_C)
++endif
++
+ OBJS-$(CONFIG_AREVERSE_FILTER)               += f_reverse.o
+ OBJS-$(CONFIG_ARLS_FILTER)                   += af_arls.o
+--- /dev/null
++++ b/libavfilter/vive_aresample_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_aresample/aresample.h"
++#include VIVE_ARESAMPLE_WORKER
+--- a/libavfilter/af_aresample.c
++++ b/libavfilter/af_aresample.c
+@@ -40,10 +40,17 @@
+     const AVClass *class;
+     int sample_rate_arg;
++    struct SwrContext *swr;
++#if CONFIG_LIBVIVE_ARESAMPLE
++    uint8_t state[24];
++#else
+     double ratio;
+-    struct SwrContext *swr;
+     int64_t next_pts;
+     int more_data;
++#endif
+ } AResampleContext;
+ 
++#if CONFIG_LIBVIVE_ARESAMPLE
++#include "vive_aresample/adapter.h"
++#else
+ static av_cold int preinit(AVFilterContext *ctx)
+ {
+@@ -352,4 +359,6 @@
+ }
+ 
++#endif
++
+ static const AVClass *resample_child_class_iterate(void **iter)
+ {

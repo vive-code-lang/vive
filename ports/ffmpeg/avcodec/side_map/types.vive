@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ordered pairs in the public ff_sd_global_map. The names are the suffixes
+# of AV_PKT_DATA_* and AV_FRAME_DATA_* in the target headers.
+static for (position, packet, frame) in [
+  (0, pkt_replaygain, frm_replaygain), (1, pkt_displaymatrix, frm_displaymatrix),
+  (2, pkt_spherical, frm_spherical), (3, pkt_stereo3d, frm_stereo3d),
+  (4, pkt_audio_service_type, frm_audio_service_type),
+  (5, pkt_mastering_display_metadata, frm_mastering_display_metadata),
+  (6, pkt_content_light_level, frm_content_light_level), (7, pkt_icc_profile, frm_icc_profile),
+  (8, pkt_ambient_viewing_environment, frm_ambient_viewing_environment),
+  (9, pkt_3d_reference_displays, frm_3d_reference_displays), (10, pkt_exif, frm_exif)
+]
+  table csm_{packet}__{frame} u8
+    position
+  end

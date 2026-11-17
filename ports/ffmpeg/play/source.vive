@@ -1,0 +1,264 @@
+import ../wav_container.vive
+import ../../../core/std/byte_io.vive
+import timing.vive
+
+places: word
+places state header:mutbytes
+arithmetic wrapping
+
+# State lives with the input across pulls. The host retains the stream,
+# reusable sample buffers and the file for a data chunk that precedes fmt.
+bytefields Input 152 kind:u8@0 active:u8@1 finished:u8@2 replay:u8@3 saved:u8@4 bits:u8@5 channels:u64le@8 rate:u64le@16 align:u64le@24 tag:u64le@32 left:u64le@40 seen:u64le@48 wide_data:u64le@56 wide_samples:u64le@64 remaining:u64le@72 pad:u64le@80 saved_wire:u64le@88 first_pos:u64le@96 first_wire:u64le@104 first_left:u64le@112 first_seen:u64le@120 first_pad:u64le@128 pending_offset:u64le@136 pending_bytes:u64le@144
+
+extern c noescape source_read io edit dst:mutbytes -> count = ffplay_source_read
+extern c source_skip io count = ffplay_source_skip
+extern c source_save io count = ffplay_source_save
+extern c source_rewind_saved io = ffplay_source_rewind_saved
+extern c source_close_saved io = ffplay_source_close_saved
+extern c source_position io -> position = ffplay_source_position
+extern c source_seek io position = ffplay_source_set_position
+extern c source_flac_open io -> channels rate bits = ffplay_source_flac_open
+extern c source_flac_frame io -> bytes = ffplay_source_flac_frame
+extern c source_pcm_read io replay wanted -> bytes = ffplay_source_pcm_read
+extern c source_convert io bytes bits capacity -> written = ffplay_source_convert
+
+namespace ffplay_input
+
+# An explicit format wins. With no positional bytes (e.g. stdin), use WAVE.
+# SDL display and stream-disabling options apply to the selected stream.
+fn select prefix:bytes forced last_format flags -> selected
+  format = forced
+  if format == 0
+    format = 1
+    flac = bytes_at(prefix, 0, "fLaC")?
+    if flac != 0
+      format = 2
+    if last_format == 3
+      y4m = bytes_at(prefix, 0, "YUV4MPEG2")?
+      if y4m != 0
+        format = 3
+  if format == 3
+    guard (flags & 17) == 0
+  else
+    guard (flags & 8) == 0
+  return format
+
+private fn read_exact io edit header, count
+  invoke source_read io header[0,count] got ?
+  guard got == count
+
+private fn begin_data io edit state, seekable wire padding replay
+  static for field in [kind, wide_samples, tag, channels, align, first_pos, left, seen]
+    bytes.read field state Input.field ?
+  guard tag == 1, channels != 0
+  divmod sample remainder align channels ?
+  guard remainder == 0, sample in [1, 2, 3, 4]
+  remaining, unit = wav_wire_audio(kind, 0, wide_samples, tag, channels, align, wire)?
+  bits = sample * 8
+  bytes.write state Input.bits bits ?
+  if seekable != 0 && first_pos == 0xffffffffffffffff && replay == 0
+    position = source_position(io)?
+    bytes.write state Input.first_pos position ?
+    bytes.write state Input.first_wire remaining ?
+    bytes.write state Input.first_left left ?
+    bytes.write state Input.first_seen seen ?
+    bytes.write state Input.first_pad padding ?
+  static for field in [remaining, replay]
+    bytes.write state Input.field field ?
+  bytes.write state Input.pad padding ?
+  bytes.write state Input.active 1 ?
+
+private fn read_format io edit state edit header, kind size
+  let tag channels rate align mask
+  count = min(size, 42)
+  read_exact(io, edit header, count)?
+  if kind == 3
+    invoke wav_rifx_format header[0,count] 0 size 0 tag channels rate align mask ?
+    goto publish
+  invoke wav_format_layout header[0,count] 0 size tag channels rate align mask ?
+  publish:
+  static for field in [tag, channels, rate, align]
+    bytes.write state Input.field field ?
+
+private fn chunk io edit header, kind left seen wide_data -> action wire pad next flags
+  limit = if left == 0 then 0 else 8
+  invoke source_read io header[0,limit] count ?
+  invoke wav_stream_step header[0,count] header[42,0] kind 0 left seen wide_data action wire pad next flags ?
+
+# The shared WAVE scanner owns the RIFF rules. Fulfil one of its requests
+# at a time. A file containing data before fmt resumes from its saved bytes.
+private fn next_data io edit state edit header, seekable
+  bytes.read finished state Input.finished ?
+  if finished != 0
+    return
+  static for field in [kind, left, seen, wide_data]
+    bytes.read field state Input.field ?
+  scan:
+  action, wire, pad, next, flags = chunk(io, edit header, kind, left, seen, wide_data)?
+  left, seen = next, flags
+  static for field in [left, seen]
+    bytes.write state Input.field field ?
+  if action == 3 || action == 5
+    bytes.write state Input.finished 1 ?
+    return
+  if action == 2
+    begin_data(io, edit state, seekable, wire, pad, 0)?
+    return
+  if action == 1
+    read_format(io, edit state, edit header, kind, wire)?
+    tail = wire - min(wire, 42) + pad
+    source_skip(io, tail)?
+    bytes.read saved state Input.saved ?
+    if saved != 0
+      source_rewind_saved(io)?
+      bytes.read saved_wire state Input.saved_wire ?
+      begin_data(io, edit state, seekable, saved_wire, 0, 1)?
+      return
+    goto scan
+  if action == 4
+    source_save(io, wire)?
+    bytes.write state Input.saved 1 ?
+    bytes.write state Input.saved_wire wire ?
+    source_skip(io, pad)?
+    goto scan
+  source_skip(io, wire + pad)?
+  goto scan
+
+fn open io edit state edit header, seekable format -> flac out_channels out_rate
+  let kind left size wide_left wide_data wide_samples rows
+  if format == 2
+    channels, rate, precision = source_flac_open(io)?
+    bits = if precision <= 16 then 16 else 32
+    static for field in [bits, channels, rate]
+      bytes.write state Input.field field ?
+    return 1, channels, rate
+  guard format == 1
+  bytes.write state Input.first_pos 0xffffffffffffffff ?
+  read_exact(io, edit header, 12)?
+  invoke wav_container_start header[0,12] 0 kind left ?
+  if kind == 1 || kind == 2
+    read_exact(io, edit header, 8)?
+    invoke wav_ds64_size header[0,8] size ?
+    count = min(size, 28)
+    read_exact(io, edit header, count)?
+    invoke wav_ds64 header[0,count] size 0 wide_left wide_data wide_samples rows ?
+    static for field in [wide_data, wide_samples]
+      bytes.write state Input.field field ?
+    left = wide_left
+    source_skip(io, size - count + (size & 1))?
+  static for field in [kind, left]
+    bytes.write state Input.field field ?
+  next_data(io, edit state, edit header, seekable)?
+  bytes.read active state Input.active ?
+  guard active != 0
+  static for field in [channels, rate]
+    bytes.read field state Input.field ?
+  return 0, channels, rate
+
+private fn wave_packet io edit state edit header, seekable packet -> received
+  next:
+  bytes.read active state Input.active ?
+  if active == 0
+    next_data(io, edit state, edit header, seekable)?
+    bytes.read active state Input.active ?
+    if active == 0 return 0
+  static for field in [remaining, replay, align]
+    bytes.read field state Input.field ?
+  if remaining == 0
+    if replay != 0
+      source_close_saved(io)?
+      bytes.write state Input.saved 0 ?
+      goto consumed
+    bytes.read pad state Input.pad ?
+    source_skip(io, pad)?
+    consumed:
+    bytes.write state Input.active 0 ?
+    goto next
+  wanted = min(packet * align, remaining)
+  count = source_pcm_read(io, replay, wanted)?
+  divmod frames remainder count align ?
+  guard remainder == 0
+  if count == 0
+    guard remaining == 0xffffffffffffffff
+    bytes.write state Input.finished 1 ?
+    bytes.write state Input.active 0 ?
+    return 0
+  if remaining != 0xffffffffffffffff
+    remaining -= count
+    bytes.write state Input.remaining remaining ?
+  return count
+
+# Offset and written refer to the reusable signed-16 PCM buffer. Seeking can
+# retain a suffix of the last decoded packet without copying its samples.
+fn packet io edit state edit header, seekable compressed frame packet_frames -> byte_offset size after
+  bytes.read pending state Input.pending_bytes ?
+  if pending != 0
+    bytes.read offset state Input.pending_offset ?
+    bytes.write state Input.pending_bytes 0 ?
+    written = pending
+    goto count
+  if compressed != 0
+    bytes = source_flac_frame(io)?
+    goto convert
+  bytes = wave_packet(io, edit state, edit header, seekable, packet_frames)?
+  convert:
+  if bytes == 0 return 0, 0, frame
+  bytes.read bits state Input.bits ?
+  offset = 0
+  if bits == 16
+    # Both demuxers already supply little-endian signed 16-bit samples here.
+    # The packet loan keeps that storage alive across partial ring writes.
+    written = bytes
+    goto count
+  samples = bytes / (bits >> 3)
+  guard samples <= 0x7fffffffffffffff
+  written = source_convert(io, bytes, bits, samples * 2)?
+  count:
+  bytes.read channels state Input.channels ?
+  return offset, written, frame + written / (2 * channels)
+
+fn seek io edit state edit header, seekable compressed frame packet_frames target -> after
+  at = frame
+  wanted = target
+  if compressed != 0
+    goto forward
+  static for field in [first_pos, first_left, first_wire, align, left, remaining]
+    bytes.read field state Input.field ?
+  extent = 0xffffffffffffffff
+  if first_pos != 0xffffffffffffffff && first_left == 0
+    extent = first_wire
+    goto bound
+  if frame == 0 && left == 0
+    extent = remaining
+  bound:
+  if extent != 0xffffffffffffffff
+    wanted = play_wave_seek_bound(target, extent / align, packet_frames)?
+  if seekable == 0 || first_pos == 0xffffffffffffffff || first_wire == 0xffffffffffffffff
+    goto forward
+  if wanted <= first_wire / align && wanted <= (0x7fffffffffffffff - first_pos) / align
+    skip = wanted * align
+    source_seek(io, first_pos + skip)?
+    remaining = first_wire - skip
+    bytes.write state Input.remaining remaining ?
+    static for (field, saved) in [(left, first_left), (seen, first_seen), (pad, first_pad)]
+      bytes.read v state Input.saved ?
+      bytes.write state Input.field v ?
+    bytes.write state Input.active 1 ?
+    static for field in [finished, replay, pending_bytes]
+      bytes.write state Input.field 0 ?
+    return wanted
+  forward:
+  guard at <= wanted
+  while at < wanted
+    offset, written, next = packet(io, edit state, edit header, seekable, compressed, at, packet_frames)?
+    if written == 0 return at
+    if wanted < next
+      bytes.read channels state Input.channels ?
+      skip = (wanted - at) * 2 * channels
+      pending = written - skip
+      retained = offset + skip
+      bytes.write state Input.pending_offset retained ?
+      bytes.write state Input.pending_bytes pending ?
+      return wanted
+    at = next
+  return at

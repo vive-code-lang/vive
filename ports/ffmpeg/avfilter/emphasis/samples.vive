@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A Direct Form II section retains its two recursive states between frames.
+places: word
+private ambient feedback f64.native_expr x0 - x1*x2 - x3*x4
+private ambient feedforward f64.native_expr x0*x1 + x2*x3 + x4*x5
+
+private fn section src taps:bytes edit dst history:mutbytes base slot before after big
+  let a0 a1 a2 b1 b2 w1 w2 input_gain output_gain x tmp y:f64
+  static for (field, at) in [(a0,0),(a1,8),(a2,16),(b1,24),(b2,32)]
+    raw = taps.u64(big)[base +% at]?
+    fp.from_bits field raw
+  first = history.u64(big)[slot]?
+  second = history.u64(big)[slot +% 8]?
+  fp.from_bits w1 first
+  fp.from_bits w2 second
+  fp.from_bits input_gain before
+  fp.from_bits output_gain after
+  at = 0
+  while at < dst.len
+    if src.len == 0
+      bits = dst.u64(big)[at]?
+    else
+      bits = src.u64(big)[at]?
+    fp.from_bits x bits
+    x *= input_gain
+    invoke feedback x w1 b1 w2 b2 tmp ?
+    invoke feedforward tmp a0 w1 a1 w2 a2 y ?
+    w2 = w1
+    w1 = tmp
+    y *= output_gain
+    dst.u64(big)[at] = y.bits
+    drop tmp, y
+    at +%= 8
+  history.u64(big)[slot] = w1.bits
+  history.u64(big)[slot +% 8] = w2.bits
+
+fn emphasis_plane src taps:bytes edit dst history:mutbytes brick gain_in gain_out big
+  if brick
+    invoke section src taps dst history 40 16 gain_in 0x3ff0000000000000 big ?
+    # The second section reads the freshly filtered destination.
+    invoke section src[0,0] taps dst history 0 0 0x3ff0000000000000 gain_out big ?
+    return
+  invoke section src taps dst history 0 0 gain_in gain_out big ?

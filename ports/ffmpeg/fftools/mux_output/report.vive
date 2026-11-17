@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_mux.c
+places: word
+
+private ambient from_signed f64.from_i64
+private ambient from_unsigned f64.from_u64
+private ambient multiply f64.mul
+private ambient divide f64.div
+
+static for (name, convert) in [(signed_bits, from_signed), (unsigned_bits, from_unsigned)]
+  private fn name value -> bits
+    let x:f64
+    invoke convert value x ?
+    return x.bits
+
+static for (name, calc) in [(product, multiply), (ratio, divide)]
+  private fn name a b -> bits
+    let x y out:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke calc x y out ?
+    return out.bits
+
+extern c read_clock -> now = ffout_now
+extern c clock_at job index -> value = ffout_clock_at
+extern c total_latency job milliseconds = ffout_latency_total
+extern c stage_latency job from to milliseconds percent = ffout_latency_stage
+
+# The native latency counters use signed microseconds. Preserve the original
+# binary64 threshold and rounding even when clocks are equal or go backwards.
+private fn real_order bits -> key
+  if bits >> 63 return bits ^ 0xffffffffffffffff
+  return bits ^ 0x8000000000000000
+
+private fn latency_interval job from to previous current total
+  delta = signed_bits(current -% previous)?
+  elapsed = signed_bits(total)?
+  numerator = product(0x4059000000000000, delta)?
+  bound = product(0x4014000000000000, elapsed)?
+  left, right = real_order(numerator)?, real_order(bound)?
+  if left > right
+    ms = ratio(delta, 0x408f400000000000)?
+    percent = ratio(numerator, elapsed)?
+    # Probe 0 is demux, then pairs of probes enclose decode, filter and encode.
+    stage_latency(job, (from +% 1) >> 1, (to +% 1) >> 1, ms, percent)?
+
+fn ffmpeg_mux_latency job present probes
+  if !present return
+  now = read_clock()?
+  missing = 0x8000000000000000
+  last, stamp, total = probes, missing, missing
+  for i in 0..probes
+    current = clock_at(job, i)?
+    if current != missing
+      if last != probes
+        latency_interval(job, last, i, stamp, current, total)?
+      if total == missing
+        total = now -% current
+        elapsed = signed_bits(total)?
+        ms = ratio(elapsed, 0x408f400000000000)?
+        total_latency(job, ms)?
+      last, stamp = i, current
+    drop(current)
+  if last != probes && now != missing
+    latency_interval(job, last, probes, stamp, now, total)?
+
+extern c start_report mux = ffout_report_start
+extern c stream_totals mux i -> kind bytes extra packets encoded = ffout_stream_totals
+extern c stream_label mux i kind = ffout_report_stream
+extern c frame_count mux i = ffout_report_frames
+extern c sample_count mux i = ffout_report_samples
+extern c separator mux = ffout_report_separator
+extern c packet_count mux packets size = ffout_report_packets
+extern c all_packets mux packets size = ffout_report_totals
+extern c size_report mux video audio subs other extra known overhead = ffout_report_sizes
+
+private fn kib size -> bits
+  raw = unsigned_bits(size)?
+  return ratio(raw, 0x4090000000000000)?
+
+fn ffmpeg_mux_report mux streams fileSize
+  video, audio, subs, other, extra = 0, 0, 0, 0, 0
+  bytes, packets = 0, 0
+  start_report(mux)?
+  for i in 0..streams
+    kind, size, header, n, encoded = stream_totals(mux, i)?
+    if kind == 0
+      video +%= size
+    else
+      if kind == 1
+        audio +%= size
+      else
+        if kind == 3
+          subs +%= size
+        else
+          other +%= size
+    extra +%= header
+    bytes +%= size
+    packets +%= n
+    stream_label(mux, i, kind)?
+    if encoded
+      frame_count(mux, i)?
+      if kind == 1
+        sample_count(mux, i)?
+      separator(mux)?
+    packet_count(mux, n, size)?
+    drop kind, size, header, n, encoded
+  all_packets(mux, packets, bytes)?
+  known = bytes != 0 && !(fileSize >> 63) && fileSize >= bytes
+  overhead = 0
+  if known
+    padding = unsigned_bits(fileSize -% bytes)?
+    size = unsigned_bits(bytes)?
+    hundred = product(0x4059000000000000, padding)?
+    overhead = ratio(hundred, size)?
+  v, a, s = kib(video)?, kib(audio)?, kib(subs)?
+  o, e = kib(other)?, kib(extra)?
+  size_report(mux, v, a, s, o, e, known, overhead)?

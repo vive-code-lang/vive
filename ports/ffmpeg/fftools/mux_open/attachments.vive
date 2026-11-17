@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c
+places: word
+arithmetic wrapping
+
+extern c attachments_init_i state = vmo_attachments_init_i
+extern c attachments_i_below_o_nb_attachments state -> value = vmo_attachments_i_below_o_nb_attachments
+extern c attachments_read_avio_open2 state -> value = vmo_attachments_read_avio_open2
+extern c attachments_log_could_not_open_attachment_file state = vmo_attachments_log_could_not_open_attachment_file
+extern c attachments_read_err state -> value = vmo_attachments_read_err
+extern c attachments_avio_size_at_most_0 state -> value = vmo_attachments_avio_size_at_most_0
+extern c attachments_log_could_not_get_size_of_the_attachment state = vmo_attachments_log_could_not_get_size_of_the_attachment
+extern c attachments_has_len state -> value = vmo_attachments_has_len
+extern c attachments_set_err_len state = vmo_attachments_set_err_len
+extern c attachments_set_err_averror_invaliddata state = vmo_attachments_set_err_averror_invaliddata
+extern c attachments_len_above_int_max_minus_av_input_buffer_padding_size state -> value = vmo_attachments_len_above_int_max_minus_av_input_buffer_padding_size
+extern c attachments_log_attachment_too_large state = vmo_attachments_log_attachment_too_large
+extern c attachments_malloc state = vmo_attachments_malloc
+extern c attachments_has_attachment state -> value = vmo_attachments_has_attachment
+extern c attachments_averror state = vmo_attachments_averror
+extern c attachments_avio_read state = vmo_attachments_avio_read
+extern c attachments_log_error_reading_attachment_file state = vmo_attachments_log_error_reading_attachment_file
+extern c attachments_read_len state -> value = vmo_attachments_read_len
+extern c attachments_log_could_not_read_all state = vmo_attachments_log_could_not_read_all
+extern c attachments_avio_closep state = vmo_attachments_avio_closep
+extern c attachments_memset state = vmo_attachments_memset
+extern c attachments_has_attachment_filename state -> value = vmo_attachments_has_attachment_filename
+extern c attachments_free state = vmo_attachments_free
+extern c attachments_ost_add state = vmo_attachments_ost_add
+extern c attachments_free_2 state = vmo_attachments_free_2
+extern c attachments_ms_from_ost state = vmo_attachments_ms_from_ost
+extern c attachments_advance_i state = vmo_attachments_advance_i
+
+fn ffmpeg_mo_attachments state no_memory -> result
+  attachments_init_i(state)?
+  while attachments_i_below_o_nb_attachments(state)?
+    if (attachments_read_avio_open2(state)? >> 63)
+      attachments_log_could_not_open_attachment_file(state)?
+      return attachments_read_err(state)?
+    if attachments_avio_size_at_most_0(state)?
+      attachments_log_could_not_get_size_of_the_attachment(state)?
+      if attachments_has_len(state)?
+        attachments_set_err_len(state)?
+      else
+        attachments_set_err_averror_invaliddata(state)?
+      goto read_fail
+    if attachments_len_above_int_max_minus_av_input_buffer_padding_size(state)?
+      attachments_log_attachment_too_large(state)?
+      goto read_fail
+    attachments_malloc(state)?
+    if !attachments_has_attachment(state)?
+      attachments_averror(state)?
+      goto read_fail
+    attachments_avio_read(state)?
+    if (attachments_read_err(state)? >> 63)
+      attachments_log_error_reading_attachment_file(state)?
+    else
+      if (attachments_read_err(state)? != attachments_read_len(state)?)
+        attachments_log_could_not_read_all(state)?
+    read_fail:
+    attachments_avio_closep(state)?
+    if (attachments_read_err(state)? >> 63)
+      return attachments_read_err(state)?
+    attachments_memset(state)?
+    if !attachments_has_attachment_filename(state)?
+      attachments_free(state)?
+      return no_memory
+    attachments_ost_add(state)?
+    if (attachments_read_err(state)? >> 63)
+      attachments_free_2(state)?
+      return attachments_read_err(state)?
+    attachments_ms_from_ost(state)?
+    attachments_advance_i(state)?
+  return 0

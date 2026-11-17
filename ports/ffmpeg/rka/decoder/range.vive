@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RK Audio range decoding, FFmpeg, copyright 2023 Paul B Mahol.
+places: word
+places src:bytes
+places ac:mutbytes
+arithmetic wrapping
+
+# Byte index and 32-bit low, span and code.
+fn rka_range_start src ac
+  pos = src.len
+  value = 0
+  if src.len >= 4
+    pos = 4
+    value = src.u32be[0]
+  write ac[0] u32le(pos, 0, 0xffffffff, value)
+
+private fn normalize src ac edit low span -> ok
+  pos = ac.u32le[0]
+  code = ac.u32le[12]
+  while 1
+    if (low ^ ((span + low) & 0xffffffff)) > 0xffffff
+      if span > 0xffff
+        write ac[0] u32le(pos, low, span, code)
+        return 1
+      span = (0 - low) & 65535
+    if pos >= src.len
+      write ac[0] u32le(pos, low, span, code)
+      return 0
+    code = ((code << 8) | src[pos]) & 0xffffffff
+    span = (span << 8) & 0xffffffff
+    low = (low << 8) & 0xffffffff
+    pos += 1
+  return 0
+
+fn rka_range_bool src ac left right -> bit
+  low = ac.u32le[4]
+  span = ac.u32le[8]
+  code = ac.u32le[12]
+  total = (left + right) & 0xffffffff
+  if total == 0 return 0xffffffffffffffff
+  unit = span / total
+  split = (left * unit) & 0xffffffff
+  chosen = 0
+  if ((code - low) & 0xffffffff) >= split
+    low = (low + split) & 0xffffffff
+    split = (right * unit) & 0xffffffff
+    chosen = 1
+  valid = normalize(src, ac, edit low, edit split)?
+  if !valid return 0xffffffffffffffff
+  return chosen
+
+fn rka_frequency ac denominator previous -> value valid
+  if !denominator return previous, 0
+  span = ac.u32le[8] / denominator
+  ac.u32le[8] = span
+  if !span return previous, 0
+  low = ac.u32le[4]
+  code = ac.u32le[12]
+  return ((code - low) & 0xffffffff) / span, 1
+
+fn rka_range_update src ac frequency multiplier -> ok
+  span = ac.u32le[8]
+  low = (ac.u32le[4] + span * frequency) & 0xffffffff
+  width = (span * multiplier) & 0xffffffff
+  return normalize(src, ac, edit low, edit width)?

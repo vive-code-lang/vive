@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import io.vive
+import seek.vive
+places: word
+arithmetic wrapping
+extern c alloc_bytes job n = ff_vive_buf_alloc
+extern c install job size original start valid high = ff_vive_buf_install
+extern c copy_retained job use_new source n = ff_vive_buf_retain
+extern c checksum_consumed job = ff_vive_buf_accumulate
+extern c size_limit job -> maxsize = ff_vive_buf_limit
+extern c set_limit job n = ff_vive_buf_set_limit
+extern c truncate_note job old new nonzero = ff_vive_buf_truncate
+extern c probe_drop job = ff_vive_buf_probe_drop
+extern c probe_grow job n = ff_vive_buf_probe_grow
+extern c probe_copy job out input n = ff_vive_buf_probe_copy
+extern c probe_install job capacity size = ff_vive_buf_probe_install
+extern c checksum_set job enabled initial = ff_vive_buf_sum_init
+extern c checksum_get job -> value = ff_vive_buf_sum_finish
+extern c init_fields job writer seekable bytes valid short_seek = ff_vive_buf_init_fields
+extern c packet_size job -> packet = ff_vive_buf_packet
+extern c can_seek job -> yes = ff_vive_buf_can_seek
+
+fn avio_buf_init job size writing reader seekable short_seek
+  end = if writing != 0 || reader == 0 then size else 0
+  pos = if writing == 0 && reader == 0 then size else 0
+  init_fields job writing seekable pos end short_seek ?
+
+fn avio_buf_grow job size fresh -> rc
+  at, end, high, cap = io_window(job)?
+  if fresh == 0 && cap != 0 && (size >> 63 != 0 || size <= cap) return 0
+  alloc_bytes job size else no_memory
+  writing, direct, reader, marker, check = io_mode(job)?
+  used, start, valid, max_written = 0, 0, 0, 0
+  if fresh == 0 && cap != 0
+    used = if writing != 0 then at else end - at
+    source = if writing != 0 then 0 else at
+    if used != 0
+      copy_retained job 1 source used ?
+    if writing != 0
+      start, max_written = used, used
+    else
+      max_written = 0xffffffffffffffff
+    valid = if writing != 0 then size else used
+  else
+    valid = if writing != 0 then size else 0
+  install job size 1 start valid max_written ?
+  return 0
+  no_memory:
+  return io_err(4)?
+
+fn avio_buf_seekback job requested -> rc
+  at, end, high, cap = io_window(job)?
+  filled = end - at
+  if requested >> 63 != 0 || requested <= filled return 0
+  packet = packet_size(job)?
+  if requested > 0x7fffffff - packet return io_err(1)?
+  size = requested + packet - 1
+  writing, direct, reader, marker, check = io_mode(job)?
+  if size + at <= cap || can_seek(job)? != 0 || reader == 0 return 0
+  using_new = 0
+  if size > cap
+    alloc_bytes job size else no_memory
+    using_new, cap = 1, size
+  checksum_consumed job ?
+  copy_retained job using_new at filled ?
+  install job cap 0 0 filled 0xffffffffffffffff ?
+  return 0
+  no_memory:
+  return io_err(4)?
+
+fn avio_buf_rewind job size -> rc
+  writing, direct, reader, marker, check = io_mode(job)?
+  at, end, high, cap = io_window(job)?
+  pos, eof, err = io_state(job)?
+  start = pos - end
+  if writing != 0 || (start ^ 0x8000000000000000) > (size ^ 0x8000000000000000)
+    probe_drop job ?
+    return io_err(1)?
+  overlap = size - start
+  new_size = size + end - overlap
+  capacity = max(cap, new_size)
+  if capacity > size
+    probe_grow job capacity else no_memory
+  final = size
+  if new_size > size
+    probe_copy(job, size, overlap, end - overlap)?
+    final = new_size
+  probe_install job capacity final ?
+  return 0
+  no_memory:
+  return io_err(4)?
+
+fn avio_buf_limit job requested -> count
+  maximum = size_limit(job)?
+  if maximum >> 63 != 0 return requested
+  pos = io_seek_api(job, 0, 1)?
+  remaining = maximum - pos
+  if (remaining ^ 0x8000000000000000) < (requested ^ 0x8000000000000000)
+    real_size = url_buf_size(job)?
+    if maximum == 0 || (maximum ^ 0x8000000000000000) < (real_size ^ 0x8000000000000000)
+      maximum = if real_size == 0 then 0xffffffffffffffff else real_size
+    if maximum >> 63 == 0 && (pos ^ 0x8000000000000000) > (maximum ^ 0x8000000000000000)
+      maximum = io_err(7)?
+    set_limit job maximum ?
+    if maximum >> 63 == 0
+      remaining = maximum - pos
+  if maximum >> 63 == 0 && (remaining ^ 0x8000000000000000) < (requested ^ 0x8000000000000000) && requested >> 63 == 0 && requested > 1
+    adjusted = if remaining == 0 then 1 else remaining
+    truncate_note job requested adjusted remaining ?
+    return adjusted
+  return requested
+
+fn avio_buf_checksum job init enabled initial -> checksum
+  if init == 0 return checksum_get(job)?
+  checksum_set job enabled initial ?
+  return initial

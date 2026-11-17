@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow picture reconstruction, adapted from FFmpeg by Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c node ctx at -> vector attributes = vsdb_node
+extern c key_row job y w add = vsdp_key_row
+extern c predict job at slot step x y w h = vsdp_predict
+extern c blend job slots step mask offset stride x y w h add = vsdp_blend
+extern c export_mv job w h x y mx my sx sy source = vsdp_export
+
+fn snow_key_line edit residual:mutbytes dst:mutbytes w add big
+  for x in 0..w
+    v = residual.u16(big)[2*x]
+    if add
+      sext signed v 16
+      biased = signed + 2056
+      sar sample biased 4 32
+      if sample >> 63
+        sample = 0
+      dst[x] = min(sample,255)
+    else
+      residual.u16(big)[2*x] = (v - 2048) & 65535
+
+private fn identity ctx at -> key
+  vector,attr = node(ctx,at)?
+  if (attr >> 24) & 1 return 0x8000000000000000 | (attr & 0xffffff)
+  return vector
+
+# A cell blends the four adjacent block predictions. Equal motion/reference
+# or equal intra color reuses the first matching scratch block.
+private fn overlap job ctx bx by cols rows bw bh w h step mask add
+  cx,cy = bw*bx,bh*by
+  x,y = max(cx,bw>>1)-(bw>>1),max(cy,bh>>1)-(bh>>1)
+  if x >= w || y >= h return
+  ox,oy = max(cx,bw>>1)-cx,max(cy,bh>>1)-cy
+  width,height = min(bw-ox,w-x),min(bh-oy,h-y)
+  left,right = max(bx,1)-1,min(bx,cols-1)
+  above,below = (max(by,1)-1)*cols,min(by,rows-1)*cols
+  a,b,c,d = above+left,above+right,below+left,below+right
+  ka,kb,kc,kd = identity(ctx,a)?,identity(ctx,b)?,identity(ctx,c)?,identity(ctx,d)?
+  predict(job,a,0,step,x,y,width,height)?
+  next = 1
+  pb = pc = pd = 0
+  if kb != ka
+    pb = next
+    next += 1
+    predict(job,b,pb,step,x,y,width,height)?
+  if kc != ka
+    if kc == kb
+      pc = pb
+    else
+      pc = next
+      next += 1
+      predict(job,c,pc,step,x,y,width,height)?
+  if kd != ka
+    if kd == kb
+      pd = pb
+    else if kd == kc
+      pd = pc
+    else
+      pd = next
+      predict(job,d,pd,step,x,y,width,height)?
+  slots = (pb << 2) | (pc << 4) | (pd << 6)
+  stride = 2*bw
+  blend(job,slots,step,mask,ox + oy*stride,stride,x,y,width,height,add)?
+
+private fn eighth n -> q
+  if n >> 63 return 0 - ((0-n) >> 3)
+  return n >> 3
+
+private fn vectors job ctx by cols bw bh scale
+  for bx in 0..cols
+    packed,attr = node(ctx,bx + by*cols)?
+    if ((attr >> 24) & 255) == 0
+      upper = packed >> 16
+      sext mx packed 16
+      sext my upper 16
+      mx *= scale
+      my *= scale
+      gx,gy = bw*bx - (bw>>1),bh*by - (bh>>1)
+      sext dx gx 16
+      sext dy gy 16
+      sx,sy = dx + eighth(mx)?,dy + eighth(my)?
+      export_mv(job,bw,bh,dx,dy,mx,my,sx,sy,0-1-(packed >> 32))?
+
+private fn slice job ctx plane add by coarse_w coarse_h depth hs vs w h pitch key output_mv scale
+  cols,rows = coarse_w << depth,coarse_h << depth
+  bw = bh = 16 >> depth
+  mask = depth
+  if plane
+    bw >>= hs
+    bh >>= vs
+    mask += hs
+  if key
+    if by == rows return
+    for y in (bh*by)..min(h,bh*(by+1))
+      key_row(job,y,w,add)?
+    return
+  step = 16
+  if pitch < 112 || (pitch >> 63)
+    step *= pitch
+  for x in 0..(cols+1)
+    overlap(job,ctx,x,by,cols,rows,bw,bh,w,h,step,mask,add)?
+  if output_mv && by < rows && plane == 0
+    vectors(job,ctx,by,cols,bw,bh,scale)?
+
+fn snow_predict_slice job ctx plane add first end coarse_w coarse_h depth hs vs w h pitch key output_mv scale
+  for by in first..end
+    slice(job,ctx,plane,add,by,coarse_w,coarse_h,depth,hs,vs,w,h,pitch,key,output_mv,scale)?

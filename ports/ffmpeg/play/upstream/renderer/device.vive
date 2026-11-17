@@ -1,0 +1,247 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay_renderer.c.
+places: word
+arithmetic wrapping
+
+# The device-options ABI reads these as decimal strtol(value, NULL, 10)
+# booleans. Overflow and any nonzero signed magnitude both mean enabled.
+fn play_vk_numeric_option value:bytes -> enabled
+  n = value.len
+  at = 0
+  skip:
+  if at == n return 0
+  byte = value[at]
+  if byte == 32 || (byte >= 9 && byte <= 13)
+    at += 1
+    goto skip
+  if byte == 43 || byte == 45
+    at += 1
+  while at < n
+    byte = value[at]
+    if byte < 48 || byte > 57 return 0
+    if byte != 48 return 1
+    at += 1
+  return 0
+
+extern c config job key -> pointer = ffplay_vkd_option
+extern c number pointer -> enabled = ffplay_vkd_number
+extern c nonempty pointer = ffplay_vkd_nonempty
+extern c start_string job = ffplay_vkd_start_string
+extern c swap_extension() -> name = ffplay_vkd_swap_extension
+extern c extension_count job device -> n = ffplay_vkd_extension_count
+extern c extension job device i -> pointer = ffplay_vkd_extension
+extern c text job pointer separate = ffplay_vkd_text
+extern c finish_string job -> status address = ffplay_vkd_finish_string
+extern c assign_extension job device address -> status = ffplay_vkd_assign_extension
+extern c create_hwdevice job name -> status = ffplay_vkd_create_hwdevice
+extern c free_dictionary job = ffplay_vkd_free_dictionary
+extern c common_loader job = ffplay_vkd_common_loader
+extern c wrong_loader job = ffplay_vkd_wrong_loader
+extern c import_device job -> families graphics compute transfer = ffplay_vkd_import_fields
+extern c av_family job index -> flags family count = ffplay_vkd_av_family
+extern c import_queue job role family count = ffplay_vkd_import_queue
+extern c import_vulkan job = ffplay_vkd_import_vulkan
+extern c start_instance job debug = ffplay_vkd_start_instance
+extern c instance_handles job = ffplay_vkd_instance_handles
+extern c optional_extensions job = ffplay_vkd_optional_extensions
+extern c create_placebo job name = ffplay_vkd_create_placebo
+extern c release_extensions job = ffplay_vkd_release_extensions
+extern c new_hwdevice job = ffplay_vkd_new_hwdevice
+extern c export_device job = ffplay_vkd_export_fields
+extern c exported_queue job role slot = ffplay_vkd_export_queue
+extern c survey job -> count decode = ffplay_vkd_survey
+extern c allocate_survey job count = ffplay_vkd_allocate_survey
+extern c read_survey job -> count = ffplay_vkd_read_survey
+extern c gpu_family job index -> flags count = ffplay_vkd_gpu_family
+extern c free_survey job = ffplay_vkd_free_survey
+extern c decode_family job slot index count = ffplay_vkd_decode_family
+extern c init_hwdevice job families -> status = ffplay_vkd_init_hwdevice
+extern c make_log job = ffplay_vkd_make_log
+extern c count_sdl job -> count = ffplay_vkd_count_sdl
+extern c extension_error() = ffplay_vkd_extension_error
+extern c allocate_sdl job count = ffplay_vkd_allocate_sdl
+extern c read_sdl job = ffplay_vkd_read_sdl
+extern c release_sdl job = ffplay_vkd_release_sdl
+extern c make_surface job = ffplay_vkd_make_surface
+extern c make_swapchain job = ffplay_vkd_make_swapchain
+extern c initial_size job = ffplay_vkd_initial_size
+extern c make_renderer job = ffplay_vkd_make_renderer
+extern c make_frame job = ffplay_vkd_make_frame
+
+namespace play_vk
+
+private fn flag job key -> yes
+  ptr = config(job, key)?
+  if ptr == 0 return 0
+  yes = number(ptr)?
+
+private fn extensions job device -> result
+  start_string(job)?
+  if device != 0
+    required = swap_extension()?
+    text(job, required, 0)?
+  count = extension_count(job, device)?
+  for i in 0..count
+    ptr = extension(job, device, i)?
+    text(job, ptr, (device | i) != 0)?
+  key = if device == 0 then 3 else 4
+  extra = config(job, key)?
+  if extra != 0
+    nonempty extra else finish
+    text(job, extra, (device | count) != 0)?
+  finish:
+  code, address = finish_string(job)?
+  if code >> 63 return code
+  result = assign_extension(job, device, address)?
+
+private fn from_hwcontext job external patchwelcome -> result
+  code = extensions(job, 0)?
+  if code >> 63
+    free_dictionary(job)?
+    return code
+  code = extensions(job, 1)?
+  if code == 0
+    name = config(job, 1)?
+    code = create_hwdevice(job, name)?
+  free_dictionary(job)?
+  if code >> 63 return code
+  common_loader job else incompatible
+  families, graphics, compute, transfer = import_device(job)?
+  for i in 0..families
+    flags, family, count = av_family(job, i)?
+    # Later queue families replace an earlier choice for the same capability.
+    static for (role, mask) in [(0, graphics), (1, compute), (2, transfer)]
+      if (flags & mask) != 0
+        import_queue(job, role, family, count)?
+  import_vulkan job else refused
+  return 0
+  incompatible:
+  wrong_loader(job)?
+  return patchwelcome
+  refused:
+  return external
+
+private fn decode_queue job external nomem -> status
+  count, decode = survey(job)?
+  if count == 0 return external
+  allocate_survey job count else refused
+  n = read_survey(job)?
+  index, number = 0xffffffffffffffff, 0
+  for i in 0..n
+    flags, available = gpu_family(job, i)?
+    if (flags & decode) != 0
+      index, number = i, available
+      goto found
+  found:
+  free_survey(job)?
+  decode_family(job, 3, index, number)?
+  return 0
+  refused:
+  return nomem
+
+private fn from_placebo job external nomem -> result
+  debug = flag(job, 0)?
+  start_instance job debug else refused
+  instance_handles(job)?
+  optional_extensions job else exhausted
+  name = config(job, 1)?
+  create_placebo job name else drop
+  release_extensions(job)?
+  new_hwdevice job else exhausted
+  export_device(job)?
+  # FFmpeg stores its imported graphics, transfer and compute families in
+  # this order. The optional video-decode family occupies the fourth slot.
+  static for (role, slot) in [(0, 0), (2, 1), (1, 2)]
+    exported_queue(job, role, slot)?
+  code = decode_queue(job, external, nomem)?
+  if code >> 63 return code
+  result = init_hwdevice(job, 4)?
+  return
+  drop:
+  release_extensions(job)?
+  refused:
+  return external
+  exhausted:
+  return nomem
+
+private fn create_device job external nomem patchwelcome -> result
+  by_placebo = flag(job, 2)?
+  if by_placebo != 0
+    code = from_placebo(job, external, nomem)?
+    goto created
+  code = from_hwcontext(job, external, patchwelcome)?
+  created:
+  if code >> 63 return code
+  make_surface job else refused
+  make_swapchain job else refused
+  initial_size(job)?
+  make_renderer job else refused
+  make_frame job else exhausted
+  return 0
+  refused:
+  return external
+  exhausted:
+  return nomem
+
+fn create job external nomem patchwelcome -> result
+  make_log(job)?
+  count_sdl job count else no_extensions
+  allocate_sdl job count else exhausted
+  read_sdl(job)?
+  create_device job external nomem patchwelcome rc else cleanup
+  release_sdl(job)?
+  return rc
+  cleanup:
+  release_sdl(job)?
+  fail
+  no_extensions:
+  extension_error()?
+  return external
+  exhausted:
+  return nomem
+
+extern c free_frame ctx = ffplay_vkd_free_frame
+extern c free_formats ctx = ffplay_vkd_free_formats
+extern c free_constraints ctx = ffplay_vkd_free_constraints
+extern c free_pool ctx = ffplay_vkd_free_pool
+extern c vulkan ctx -> textures = ffplay_vkd_vulkan
+extern c free_texture ctx index = ffplay_vkd_free_texture
+extern c free_renderer ctx = ffplay_vkd_free_renderer
+extern c free_swapchain ctx = ffplay_vkd_free_swapchain
+extern c free_vulkan ctx = ffplay_vkd_free_vulkan
+extern c surface ctx = ffplay_vkd_surface
+extern c free_surface ctx = ffplay_vkd_free_surface
+extern c free_device ctx = ffplay_vkd_free_device
+extern c free_instance ctx = ffplay_vkd_free_instance
+extern c free_log ctx = ffplay_vkd_free_log
+extern c free_context ctx = ffplay_vkd_free_context
+
+fn destroy ctx
+  free_frame(ctx)?
+  free_formats(ctx)?
+  free_constraints(ctx)?
+  free_pool(ctx)?
+  vulkan ctx textures else surface
+  for i in 0..textures
+    free_texture(ctx, i)?
+  free_renderer(ctx)?
+  free_swapchain(ctx)?
+  free_vulkan(ctx)?
+  surface:
+  surface ctx else device
+  free_surface(ctx)?
+  device:
+  free_device(ctx)?
+  free_instance(ctx)?
+  free_log(ctx)?
+  free_context(ctx)?
+
+extern c allocate_shell() -> address = ffplay_vkd_allocate_shell
+extern c install_api address = ffplay_vkd_install_api
+
+fn factory available -> address
+  if available == 0 return 0
+  raw = allocate_shell()?
+  if raw != 0
+    install_api(raw)?
+  return raw

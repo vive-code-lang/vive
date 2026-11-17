@@ -1,0 +1,251 @@
+--- a/fftools/ffmpeg.c
++++ b/fftools/ffmpeg.c
+@@ -570,240 +570,18 @@
+ }
+ 
++#include "ffcommand_progress_io.h"
++#include "ffcommand_map_io.h"
++
+ static void print_report(int is_last_report, int64_t timer_start, int64_t cur_time, int64_t pts)
+ {
+-    AVBPrint buf, buf_script;
+-    int64_t total_size = of_filesize(output_files[0]);
+-    int vid;
+-    double bitrate;
+-    double speed;
+-    static int64_t last_time = -1;
+-    static int first_report = 1;
+-    uint64_t nb_frames_dup = 0, nb_frames_drop = 0;
+-    int mins, secs, ms, us;
+-    int64_t hours;
+-    const char *hours_sign;
+-    int ret;
+-    float t;
+-
+-    if (!print_stats && !is_last_report && !progress_avio)
+-        return;
+-
+-    if (!is_last_report) {
+-        if (last_time == -1) {
+-            last_time = cur_time;
+-        }
+-        if (((cur_time - last_time) < stats_period && !first_report) ||
+-            (first_report && atomic_load(&nb_output_dumped) < nb_output_files))
+-            return;
+-        last_time = cur_time;
+-    }
+-
+-    t = (cur_time-timer_start) / 1000000.0;
+-
+-    vid = 0;
+-    av_bprint_init(&buf, 0, AV_BPRINT_SIZE_AUTOMATIC);
+-    av_bprint_init(&buf_script, 0, AV_BPRINT_SIZE_AUTOMATIC);
+-
+-    for (OutputStream *ost = ost_iter(NULL); ost; ost = ost_iter(ost)) {
+-        const float q = ost->enc ? atomic_load(&ost->quality) / (float) FF_QP2LAMBDA : -1;
+-
+-        if (vid && ost->type == AVMEDIA_TYPE_VIDEO) {
+-            av_bprintf(&buf, "q=%2.1f ", q);
+-            av_bprintf(&buf_script, "stream_%d_%d_q=%.1f\n",
+-                       ost->file->index, ost->index, q);
+-        }
+-        if (!vid && ost->type == AVMEDIA_TYPE_VIDEO) {
+-            float fps;
+-            uint64_t frame_number = atomic_load(&ost->packets_written);
+-
+-            fps = t > 1 ? frame_number / t : 0;
+-            av_bprintf(&buf, "frame=%5"PRId64" fps=%3.*f q=%3.1f ",
+-                     frame_number, fps < 9.95, fps, q);
+-            av_bprintf(&buf_script, "frame=%"PRId64"\n", frame_number);
+-            av_bprintf(&buf_script, "fps=%.2f\n", fps);
+-            av_bprintf(&buf_script, "stream_%d_%d_q=%.1f\n",
+-                       ost->file->index, ost->index, q);
+-            if (is_last_report)
+-                av_bprintf(&buf, "L");
+-
+-            if (ost->filter) {
+-                nb_frames_dup  = atomic_load(&ost->filter->nb_frames_dup);
+-                nb_frames_drop = atomic_load(&ost->filter->nb_frames_drop);
+-            }
+-
+-            vid = 1;
+-        }
+-    }
+-
+-    if (copy_ts) {
+-        if (copy_ts_first_pts == AV_NOPTS_VALUE && pts > 1)
+-            copy_ts_first_pts = pts;
+-        if (copy_ts_first_pts != AV_NOPTS_VALUE)
+-            pts -= copy_ts_first_pts;
+-    }
+-
+-    us    = FFABS64U(pts) % AV_TIME_BASE;
+-    secs  = FFABS64U(pts) / AV_TIME_BASE % 60;
+-    mins  = FFABS64U(pts) / AV_TIME_BASE / 60 % 60;
+-    hours = FFABS64U(pts) / AV_TIME_BASE / 3600;
+-    hours_sign = (pts < 0) ? "-" : "";
+-
+-    bitrate = pts != AV_NOPTS_VALUE && pts && total_size >= 0 ? total_size * 8 / (pts / 1000.0) : -1;
+-    speed   = pts != AV_NOPTS_VALUE && t != 0.0 ? (double)pts / AV_TIME_BASE / t : -1;
+-
+-    if (total_size < 0) av_bprintf(&buf, "size=N/A time=");
+-    else                av_bprintf(&buf, "size=%8.0fKiB time=", total_size / 1024.0);
+-    if (pts == AV_NOPTS_VALUE) {
+-        av_bprintf(&buf, "N/A ");
+-    } else {
+-        av_bprintf(&buf, "%s%02"PRId64":%02d:%02d.%02d ",
+-                   hours_sign, hours, mins, secs, (100 * us) / AV_TIME_BASE);
+-    }
+-
+-    if (bitrate < 0) {
+-        av_bprintf(&buf, "bitrate=N/A");
+-        av_bprintf(&buf_script, "bitrate=N/A\n");
+-    }else{
+-        av_bprintf(&buf, "bitrate=%6.1fkbits/s", bitrate);
+-        av_bprintf(&buf_script, "bitrate=%6.1fkbits/s\n", bitrate);
+-    }
+-
+-    if (total_size < 0) av_bprintf(&buf_script, "total_size=N/A\n");
+-    else                av_bprintf(&buf_script, "total_size=%"PRId64"\n", total_size);
+-    if (pts == AV_NOPTS_VALUE) {
+-        av_bprintf(&buf_script, "out_time_us=N/A\n");
+-        av_bprintf(&buf_script, "out_time_ms=N/A\n");
+-        av_bprintf(&buf_script, "out_time=N/A\n");
+-    } else {
+-        av_bprintf(&buf_script, "out_time_us=%"PRId64"\n", pts);
+-        av_bprintf(&buf_script, "out_time_ms=%"PRId64"\n", pts);
+-        av_bprintf(&buf_script, "out_time=%s%02"PRId64":%02d:%02d.%06d\n",
+-                   hours_sign, hours, mins, secs, us);
+-    }
+-
+-    if (nb_frames_dup || nb_frames_drop)
+-        av_bprintf(&buf, " dup=%"PRId64" drop=%"PRId64, nb_frames_dup, nb_frames_drop);
+-    av_bprintf(&buf_script, "dup_frames=%"PRId64"\n", nb_frames_dup);
+-    av_bprintf(&buf_script, "drop_frames=%"PRId64"\n", nb_frames_drop);
+-
+-    if (speed < 0) {
+-        av_bprintf(&buf, " speed=N/A");
+-        av_bprintf(&buf_script, "speed=N/A\n");
+-    } else {
+-        av_bprintf(&buf, " speed=%4.3gx", speed);
+-        av_bprintf(&buf_script, "speed=%4.3gx\n", speed);
+-    }
+-
+-    secs = (int)t;
+-    ms = (int)((t - secs) * 1000);
+-    mins = secs / 60;
+-    secs %= 60;
+-    hours = mins / 60;
+-    mins %= 60;
+-
+-    av_bprintf(&buf, " elapsed=%"PRId64":%02d:%02d.%02d", hours, mins, secs, ms / 10);
+-
+-    if (print_stats || is_last_report) {
+-        const char end = is_last_report ? '\n' : '\r';
+-        if (print_stats==1 && AV_LOG_INFO > av_log_get_level()) {
+-            fprintf(stderr, "%s    %c", buf.str, end);
+-        } else
+-            av_log(NULL, AV_LOG_INFO, "%s    %c", buf.str, end);
+-
+-        fflush(stderr);
+-    }
+-    av_bprint_finalize(&buf, NULL);
+-
+-    if (progress_avio) {
+-        av_bprintf(&buf_script, "progress=%s\n",
+-                   is_last_report ? "end" : "continue");
+-        avio_write(progress_avio, buf_script.str,
+-                   FFMIN(buf_script.len, buf_script.size - 1));
+-        avio_flush(progress_avio);
+-        av_bprint_finalize(&buf_script, NULL);
+-        if (is_last_report) {
+-            if ((ret = avio_closep(&progress_avio)) < 0)
+-                av_log(NULL, AV_LOG_ERROR,
+-                       "Error closing progress log, loss of information possible: %s\n", av_err2str(ret));
+-        }
+-    }
+-
+-    first_report = 0;
++    static int64_t previous = -1;
++    static int first = 1;
++    FFCommandReport report = { .first = &first, .previous = &previous };
++    vive_ffmpeg_progress_report((uintptr_t)&report, !!is_last_report, timer_start, cur_time, pts);
+ }
+ 
+ static void print_stream_maps(void)
+ {
+-    av_log(NULL, AV_LOG_INFO, "Stream mapping:\n");
+-    for (InputStream *ist = ist_iter(NULL); ist; ist = ist_iter(ist)) {
+-        for (int j = 0; j < ist->nb_filters; j++) {
+-            if (!filtergraph_is_simple(ist->filters[j]->graph)) {
+-                av_log(NULL, AV_LOG_INFO, "  Stream #%d:%d (%s) -> %s",
+-                       ist->file->index, ist->index, ist->dec ? ist->dec->name : "?",
+-                       ist->filters[j]->name);
+-                if (nb_filtergraphs > 1)
+-                    av_log(NULL, AV_LOG_INFO, " (graph %d)", ist->filters[j]->graph->index);
+-                av_log(NULL, AV_LOG_INFO, "\n");
+-            }
+-        }
+-    }
+-
+-    for (OutputStream *ost = ost_iter(NULL); ost; ost = ost_iter(ost)) {
+-        if (ost->attachment_filename) {
+-            /* an attached file */
+-            av_log(NULL, AV_LOG_INFO, "  File %s -> Stream #%d:%d\n",
+-                   ost->attachment_filename, ost->file->index, ost->index);
+-            continue;
+-        }
+-
+-        if (ost->filter && !filtergraph_is_simple(ost->filter->graph)) {
+-            /* output from a complex graph */
+-            av_log(NULL, AV_LOG_INFO, "  %s", ost->filter->name);
+-            if (nb_filtergraphs > 1)
+-                av_log(NULL, AV_LOG_INFO, " (graph %d)", ost->filter->graph->index);
+-
+-            av_log(NULL, AV_LOG_INFO, " -> Stream #%d:%d (%s)\n", ost->file->index,
+-                   ost->index, ost->enc->enc_ctx->codec->name);
+-            continue;
+-        }
+-
+-        av_log(NULL, AV_LOG_INFO, "  Stream #%d:%d -> #%d:%d",
+-               ost->ist->file->index,
+-               ost->ist->index,
+-               ost->file->index,
+-               ost->index);
+-        if (ost->enc) {
+-            const AVCodec *in_codec    = ost->ist->dec;
+-            const AVCodec *out_codec   = ost->enc->enc_ctx->codec;
+-            const char *decoder_name   = "?";
+-            const char *in_codec_name  = "?";
+-            const char *encoder_name   = "?";
+-            const char *out_codec_name = "?";
+-            const AVCodecDescriptor *desc;
+-
+-            if (in_codec) {
+-                decoder_name  = in_codec->name;
+-                desc = avcodec_descriptor_get(in_codec->id);
+-                if (desc)
+-                    in_codec_name = desc->name;
+-                if (!strcmp(decoder_name, in_codec_name))
+-                    decoder_name = "native";
+-            }
+-
+-            if (out_codec) {
+-                encoder_name   = out_codec->name;
+-                desc = avcodec_descriptor_get(out_codec->id);
+-                if (desc)
+-                    out_codec_name = desc->name;
+-                if (!strcmp(encoder_name, out_codec_name))
+-                    encoder_name = "native";
+-            }
+-
+-            av_log(NULL, AV_LOG_INFO, " (%s (%s) -> %s (%s))",
+-                   in_codec_name, decoder_name,
+-                   out_codec_name, encoder_name);
+-        } else
+-            av_log(NULL, AV_LOG_INFO, " (copy)");
+-        av_log(NULL, AV_LOG_INFO, "\n");
+-    }
++    vive_ffmpeg_report_maps();
+ }
+ 

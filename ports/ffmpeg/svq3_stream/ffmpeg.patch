@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-svq3-stream enable Surface Sorenson Video 3 frame and sequence decoding [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_svq3_stream
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_svq3_stream && { require libvive_svq3_stream svq3_stream.h vive_svq3_seqh -lvive_svq3_stream;
++    avcodec_extralibs="$avcodec_extralibs libvive_svq3_stream_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/svq3.c
++++ b/libavcodec/svq3.c
+@@ -1009,6 +1009,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_SVQ3_STREAM
++#include <svq3_stream_adapter.h>
++#else
+ static int svq3_decode_slice_header(AVCodecContext *avctx)
+ {
+     SVQ3Context *s = avctx->priv_data;
+@@ -1596,6 +1599,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFCodec ff_svq3_decoder = {
+     .p.name         = "svq3",
+     CODEC_LONG_NAME("Sorenson Vector Quantizer 3 / Sorenson Video 3 / SVQ3"),

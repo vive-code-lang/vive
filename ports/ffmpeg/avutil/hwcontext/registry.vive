@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The public name catalog is independent of the compiled backend registry.
+places: word
+arithmetic wrapping
+namespace hwreg
+
+table hwdev_fallback u8
+  "" 0
+end
+table hwdev_names u8
+  "" 0 "vdpau" 0 "cuda" 0 "vaapi" 0 "dxva2" 0 "qsv" 0
+  "videotoolbox" 0 "d3d11va" 0 "drm" 0 "opencl" 0 "mediacodec" 0
+  "vulkan" 0 "d3d12va" 0 "amf" 0 "ohcodec" 0
+end
+
+fn name kind:word offsets:bytes -> at
+  if !kind return 0
+  if kind >= (offsets.len >> 2) return 0
+  return offsets.u32be[kind * 4]
+
+fn parse text names offsets:bytes -> kind
+  count = offsets.len >> 2
+  id = 1
+  while id < count
+    at = offsets.u32be[id * 4]
+    pos = 0
+    while pos < text.len
+      if text[pos] != names[at + pos]
+        goto next
+      pos += 1
+    if !names[at + pos]
+      return id
+    next:
+    id += 1
+  return 0
+
+extern c backend_at index -> ptr kind = ff_hwd_backend_at
+
+fn next previous -> selected
+  best = 0
+  i = 0
+  scan:
+  entry, kind = backend_at(i)?
+  if !entry return best
+  if previous < kind && (!best || kind < best)
+    best = kind
+  i += 1
+  goto scan
+
+fn lookup wanted -> impl
+  i = 0
+  scan:
+  entry, kind = backend_at(i)?
+  if !entry return 0
+  if wanted == kind return entry
+  i += 1
+  goto scan

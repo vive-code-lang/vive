@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RealVideo 4 adaptive deblocking and macroblock row traversal, FFmpeg rv40.c.
+places: word
+arithmetic wrapping
+
+extern c strength job at dir beta beta2 edge -> p q strong = ff_vive_rv40_row_strength
+extern c strong_edge job at dir alpha limit dither chroma = ff_vive_rv40_row_strong
+extern c weak_edge job at dir p q alpha beta limit lq lp = ff_vive_rv40_row_weak
+
+private table alpha_quant u8
+  128 128 128 128 128 128 128 128 128 128 122 96 75 59 47 37
+  29 23 18 15 13 11 10 9 8 7 6 5 4 3 2 1
+end
+private table beta_quant u8
+  0 0 0 0 0 0 0 0 3 3 3 4 4 4 6 6
+  6 7 8 8 9 9 10 10 11 11 12 13 14 15 16 17
+end
+private table clip_quant u8
+  0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1
+  1 1 1 1 1 2 2 2 2 3 3 3 3 4 5 5
+  0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1
+  1 2 2 2 2 3 3 3 4 4 5 5 5 7 8 9
+end
+
+fn rv40_filter_masks types:bytes edit luma motion chroma:mutbytes count intra separate big
+  for x in 0..count
+    t = types.u32(big)[4 * x]
+    if t & (intra | separate)
+      luma.u16(big)[2 * x] = 0xffff
+      motion.u16(big)[2 * x] = 0xffff
+    if t & intra
+      chroma[x] = 255
+
+private fn adapt job at dir alpha beta beta2 lq lp dither chroma edge
+  p, q, hard = strength(job, at, dir, beta, beta2, edge)?
+  limit = p + q + ((lq + lp) >> 1) + 1
+  if hard
+    strong_edge(job, at, dir, alpha, limit, dither, chroma)?
+    return
+  if (p & q) != 0
+    weak_edge(job, at, dir, 1, 1, alpha, beta, limit, lq, lp)?
+    return
+  if (p | q) != 0
+    weak_edge(job, at, dir, p, q, alpha, beta, limit >> 1, lq >> 1, lp >> 1)?
+
+private fn read_block codes motion types:bytes pos available fallback component hardmask big -> cbp active strong
+  if available == 0 return 0, 0, fallback
+  hard = (types.u32(big)[4 * pos] & hardmask) != 0
+  if component == 0
+    return Word(codes.u16(big)[2 * pos]), Word(motion.u16(big)[2 * pos]), hard
+  pattern = (Word(codes[pos]) >> (4 * (component - 1))) & 15
+  return pattern, pattern, hard
+
+private fn clip_if map bit clip -> lim
+  return ((map >> bit) & 1) * clip
+
+fn rv40_filter_plane job:word codes motion types quant:bytes row count height pitch stride component pixels hardmask big
+  chroma = component != 0
+  g = if chroma then 2 else 4
+  n = g * g
+  firstrow = (1 << g) - 1
+  firstcol = if chroma then 5 else 0x1111
+  bottomrow = firstrow << (n - g)
+  rightcol = firstcol << (g - 1)
+  for mx in 0..count
+    mb = row * pitch + mx
+    q = Word(quant[mb])
+    alpha = alpha_quant[q]
+    beta = beta_quant[q]
+    beta2 = beta * 3
+    if !chroma && pixels <= 176 * 144
+      beta2 += beta
+    cur, flags, hard = read_block(codes, motion, types, mb, 1, 0, component, hardmask, big)?
+    tc, tf, th = read_block(codes, motion, types, mb - pitch, row, hard, component, hardmask, big)?
+    lc, lf, lh = read_block(codes, motion, types, mb - 1, mx, hard, component, hardmask, big)?
+    bc, bf, bh = read_block(codes, motion, types, mb + pitch, row + 1 < height, hard, component, hardmask, big)?
+    drop bc
+    active = flags | (bf << n)
+    h = active | (cur << g) | ((tc & bottomrow) >> (n - g))
+    v = active | ((cur << 1) & (0xffffffffffffffff ^ firstcol)) | ((lc & rightcol) >> (g - 1))
+    if mx == 0
+      v &= (0xffffffffffffffff ^ firstcol)
+    if row == 0
+      h &= (0xffffffffffffffff ^ firstrow)
+    if row + 1 == height || (hard | bh) != 0
+      h &= (0xffffffffffffffff ^ (firstrow << n))
+    clip = clip_quant[32 * hard + q]
+    topclip = clip_quant[32 * th + q]
+    leftclip = clip_quant[32 * lh + q]
+    for by in 0..g
+      for bx in 0..g
+        k = bx + by * g
+        at = mx * 4 * g + bx * 4 + by * 4 * stride
+        hd = if by == 0 then bx * 4 else k
+        vd = hd
+        if chroma
+          hd, vd = bx * 8, by * 8
+        cur_limit = clip_if(active, k, clip)?
+        if (h >> (k + g)) & 1
+          bot_limit = clip_if(active, k + g, clip)?
+          adapt(job, at + 4 * stride, 0, alpha, beta, beta2, bot_limit, cur_limit, hd, chroma, 0)?
+        vertical = (v >> k) & 1
+        strong_left = bx == 0 && (hard | lh) != 0
+        if vertical
+          if bx == 0
+            left_limit = clip_if(lf, by * g + g - 1, leftclip)?
+          else
+            left_limit = clip_if(active, k - 1, clip)?
+          if !strong_left
+            adapt(job, at, 1, alpha, beta, beta2, cur_limit, left_limit, vd, chroma, 0)?
+        if by == 0 && ((h >> k) & 1) != 0 && (hard | th) != 0
+          top_limit = clip_if(tf, bx + n - g, topclip)?
+          adapt(job, at, 0, alpha, beta, beta2, cur_limit, top_limit, hd, chroma, 1)?
+        if vertical && strong_left
+          limit = clip_if(lf, by * g + g - 1, leftclip)?
+          adapt(job, at, 1, alpha, beta, beta2, cur_limit, limit, vd, chroma, 1)?

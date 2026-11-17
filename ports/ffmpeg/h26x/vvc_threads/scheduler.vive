@@ -1,0 +1,527 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC task scheduling, Copyright (c) 2023 Nuo Mi and Vive contributors.
+places: word
+arithmetic wrapping
+
+# Edges from a completed CTU to neighboring CTUs, in submission order.
+# Each row is [completed stage, waiting stage, dx + 1, dy + 1]. The last
+# stage ends the table. Its rows also determine each fixed readiness count.
+table spatial_edges u8
+  1 2 1 2   1 2 2 1
+  4 4 0 2   4 4 2 1   4 5 0 0   4 5 1 0   4 5 0 1
+  6 6 2 1   6 7 0 1
+  7 7 1 2   7 8 0 0   7 8 1 0   7 8 0 1   7 8 2 0   7 8 2 1
+  8 9 0 0   8 9 1 0   8 9 0 1   8 9 2 0   8 9 0 2   8 9 2 1   8 9 1 2   8 9 2 2
+  10 0 1 1
+end
+
+extern c zero_graph frame = ff_vtg_zero_graph
+extern c start_at frame stage offset = ff_vtg_start_at
+extern c register_edge frame target = ff_vtg_register_edge
+extern c range frame stage -> begin end = ff_vtg_range
+extern c shape frame -> width height = ff_vtg_shape
+extern c task_at frame offset -> task = ff_vtg_task
+extern c increment task stage -> score = ff_vtg_increment
+extern c load_score task stage -> score = ff_vtg_load
+extern c location task -> fc x y rs = ff_vtg_location
+extern c tile_row fc y -> start = ff_vtg_tile_row
+extern c row_info fc -> width sync = ff_vtg_row_info
+extern c slice_id fc rs -> id = ff_vtg_slice_id
+extern c inter_target task -> score = ff_vtg_inter_target
+extern c fixed_target task stage -> score = ff_vtg_fixed_target
+extern c invariant score goal = ff_vtg_invariant
+extern c submit exec task stage priority = ff_vtg_submit
+
+fn vtg_priority stage -> rank
+  if stage <= 1
+    return 0
+  if stage == 3
+    return 2
+  return 1
+
+fn vtg_first_row fc x y -> yes
+  boundary = tile_row(fc, y)?
+  if y == boundary
+    return 1
+  width, sync = row_info(fc)?
+  rs = y * width + x
+  previous = rs - width
+  here = slice_id(fc, rs)?
+  above = slice_id(fc, previous)?
+  return here != above
+
+private fn parse_target task -> goal
+  fc, x, y, rs = location(task)?
+  width, sync = row_info(fc)?
+  n = 3
+  if rs != 0
+    n -= 1
+  if sync
+    first = vtg_first_row(fc, x, y)?
+    if first == 0
+      n += 1
+  return n
+
+fn vtg_ready task stage score -> ready
+  if stage == 0
+    return 1
+  if stage == 1
+    target = parse_target(task)?
+  else
+    if stage == 3
+      others = inter_target(task)?
+    else
+      others = fixed_target(task, stage)?
+    target = others + 1
+  if target < score
+    invariant score target ?
+  return score == target
+
+fn vtg_ready_after task stage add -> ready
+  if 9 < stage
+    return 0
+  before = load_score(task, stage)?
+  score = (before + add) & 255
+  return vtg_ready(task, stage, score)?
+
+private fn credit exec frame width height x y stage
+  if x < width && y < height
+    offset = y * width + x
+    task = task_at(frame, offset)?
+    score = increment(task, stage)?
+    ready = vtg_ready(task, stage, score)?
+    if ready
+      pr = vtg_priority(stage)?
+      submit exec task stage pr ?
+
+fn vtg_credit exec frame x y stage
+  width, height = shape(frame)?
+  credit exec frame width height x y stage ?
+
+private fn spatial exec frame width height x y stage
+  begin, end = range(frame, stage)?
+  i = begin
+  while i < end
+    target = spatial_edges[i + 1]
+    nx = x + spatial_edges[i + 2] - 1
+    ny = y + spatial_edges[i + 3] - 1
+    credit exec frame width height nx ny target ?
+    i += 4
+
+fn vtg_complete exec frame x y stage
+  width, height = shape(frame)?
+  spatial exec frame width height x y stage ?
+
+fn vtg_seed frame
+  zero_graph frame ?
+  pos = stage = 0
+  while stage < 10
+    start_at frame stage pos ?
+    owner = spatial_edges[pos]
+    while owner == stage
+      target = spatial_edges[pos + 1]
+      register_edge frame target ?
+      pos += 4
+      owner = spatial_edges[pos]
+    stage += 1
+  start_at frame 10 pos ?
+  width, height = shape(frame)?
+  stage = 1
+  while stage < 10
+    # Virtual CTUs bordering the picture satisfy the absent neighbors.
+    # Start at -1 by encoding x + 1 in the loop index.
+    i = 0
+    while i < width + 2
+      x = i - 1
+      spatial 0 frame width height x 0xffffffffffffffff stage ?
+      spatial 0 frame width height x height stage ?
+      i += 1
+    y = 0
+    while y < height
+      spatial 0 frame width height 0xffffffffffffffff y stage ?
+      spatial 0 frame width height width y stage ?
+      y += 1
+    stage += 1
+
+extern c frame_thread fc -> ft = ff_vth_frame_thread
+extern c grid fc -> ft w h size = ff_vth_grid
+extern c picture_grid fc -> w h n size = ff_vth_picture_grid
+extern c col_boundary fc x -> start = ff_vth_col_boundary
+extern c decrement_pending ft kind -> old = ff_vth_decrement_pending
+extern c pending_count ft kind -> n = ff_vth_pending_count
+extern c lock_grid ft = ff_vth_lock_grid
+extern c unlock_grid ft = ff_vth_unlock_grid
+extern c signal_grid ft = ff_vth_signal_grid
+extern c wait_grid ft = ff_vth_wait_grid
+extern c listener_owner l -> ctx t kind = ff_vth_listener_owner
+extern c increment_listeners ft = ff_vth_increment_listeners
+extern c set_listener l ctx t kind y = ff_vth_set_listener
+extern c increment_inter t = ff_vth_increment_inter
+extern c register_listener ref l = ff_vth_register_listener
+extern c mv_flags fc -> temporal sub = ff_vth_mv_flags
+extern c collocated_ref fc -> ref = ff_vth_collocated_ref
+extern c ctu_shift fc -> shift = ff_vth_ctu_shift
+extern c motion_listener t -> l = ff_vth_motion_listener
+extern c slice_count fc -> n = ff_vth_slice_count
+extern c slice_at fc i -> sc = ff_vth_slice_at
+extern c entry_count sc -> n = ff_vth_entry_count
+extern c entry_at sc i -> ep = ff_vth_entry_at
+extern c entry_index sc ep -> i = ff_vth_entry_index
+extern c entry_range ep -> start end = ff_vth_entry_range
+extern c slice_address sc k -> rs = ff_vth_slice_address
+extern c task_slice t -> sc = ff_vth_task_slice
+extern c set_parse t sc ep k = ff_vth_set_parse
+extern c parse_location t -> ep index = ff_vth_parse_location
+extern c copy_entropy next ep = ff_vth_copy_entropy
+extern c init_rice fc ep = ff_vth_init_rice
+extern c increment_col ft y kind -> old = ff_vth_increment_col
+extern c row_progress ft kind -> y = ff_vth_row_progress
+extern c col_progress ft y kind -> n = ff_vth_col_progress
+extern c publish_row ft kind y = ff_vth_publish_row
+extern c report_progress fc kind row = ff_vth_report_progress
+extern c init_picture fc -> rc = ff_vth_init_picture
+extern c set_local_entry lc ep = ff_vth_set_local_entry
+extern c coding_tree lc index rs x y -> rc = ff_vth_coding_tree
+extern c has_dmvr fc rs -> yes = ff_vth_has_dmvr
+extern c deblock_disabled lc -> yes = ff_vth_deblock_disabled
+extern c boundary_strength lc x y rs = ff_vth_boundary_strength
+extern c predict_inter lc rs -> rc = ff_vth_predict_inter
+extern c reconstruct lc rs x y -> rc = ff_vth_reconstruct
+extern c lmcs lc x y = ff_vth_lmcs
+extern c decode_neighbors lc x y rx ry rs = ff_vth_decode_neighbors
+extern c deblock_vertical lc x y rs = ff_vth_deblock_vertical
+extern c deblock_horizontal lc x y rs = ff_vth_deblock_horizontal
+extern c sao_enabled fc -> yes = ff_vth_sao_enabled
+extern c alf_enabled fc -> yes = ff_vth_alf_enabled
+extern c copy_sao lc x y last = ff_vth_copy_sao
+extern c filter_sao lc x y = ff_vth_filter_sao
+extern c copy_alf lc x y = ff_vth_copy_alf
+extern c filter_alf lc x y = ff_vth_filter_alf
+extern c set_local_frame lc fc = ff_vth_set_local_frame
+extern c set_local_slice lc sc = ff_vth_set_local_slice
+extern c task_stage t -> stage = ff_vth_task_stage
+extern c set_stage t stage = ff_vth_set_stage
+extern c debug_stage ctx t stage = ff_vth_debug_stage
+extern c graph_error ft -> rc = ff_vth_graph_error
+extern c set_first_error ft rc = ff_vth_set_first_error
+extern c log_error ctx t stage rc = ff_vth_log_error
+extern c destroy_mutex ft = ff_vth_destroy_mutex
+extern c destroy_cond ft = ff_vth_destroy_cond
+extern c free_storage ft = ff_vth_free_storage
+extern c alloc_graph -> ft = ff_vth_alloc_graph
+extern c set_grid ft w h count size = ff_vth_set_grid
+extern c alloc_rows ft n -> ok = ff_vth_alloc_rows
+extern c alloc_tasks ft n -> ok = ff_vth_alloc_tasks
+extern c create_cond ft -> rc = ff_vth_create_cond
+extern c create_mutex ft -> rc = ff_vth_create_mutex
+extern c set_frame_thread fc ft = ff_vth_set_frame_thread
+extern c reset_error ft = ff_vth_reset_error
+extern c reset_row ft y = ff_vth_reset_row
+extern c init_task t fc stage x y rs = ff_vth_init_task
+extern c reset_score t stage = ff_vth_reset_score
+extern c reset_inter t = ff_vth_reset_inter
+extern c reset_progress ft = ff_vth_reset_progress
+extern c task_count ft -> n = ff_vth_task_count
+extern c log_unassigned ctx fc t = ff_vth_log_unassigned
+extern c finish_picture fc = ff_vth_finish_picture
+extern c debug_finished ctx fc = ff_vth_debug_finished
+extern c schedule_reference_rows ctx fc sc t rs = ff_vth_schedule_reference_rows
+
+fn scheduled_done ft kind
+  before = decrement_pending(ft, kind)?
+  if before == 1
+    lock_grid ft ?
+    signal_grid ft ?
+    unlock_grid ft ?
+
+fn vvc_thread_signal listener
+  ctx, t, kind = listener_owner(listener)?
+  stage = 1
+  if kind
+    stage = 3
+  fc, x, y, rs = location(t)?
+  ft, width, height, size = grid(fc)?
+  vtg_credit ctx ft x y stage ?
+  scheduled_done ft 1 ?
+
+fn listen ctx ft t ref listener kind row
+  increment_listeners ft ?
+  set_listener listener ctx t kind row ?
+  if kind
+    increment_inter t ?
+  register_listener ref listener ?
+
+fn colocation ctx fc ft width height t
+  fc0, x, y, rs = location(t)?
+  tmvp, sbtmvp = mv_flags(fc)?
+  if tmvp || sbtmvp
+    ref = collocated_ref(fc)?
+    boundary = col_boundary(fc, x)?
+    if ref && x == boundary
+      l = motion_listener(t)?
+      shift = ctu_shift(fc)?
+      listen(ctx, ft, t, ref, l, 0, y << shift)?
+      return
+  vtg_credit ctx ft x y 1 ?
+
+# Install the slice assignment before dispatch. INIT revisits the same entry points
+# to register reference-picture motion dependencies and admit each first CTU.
+fn visit_entries ctx fc ft width height submitting invalid -> status
+  count = slice_count(fc)?
+  for si in 0..count
+    sc = slice_at(fc, si)?
+    entries = entry_count(sc)?
+    for ei in 0..entries
+      ep = entry_at(sc, ei)?
+      start, end = entry_range(ep)?
+      for k in start..end
+        rs = slice_address(sc, k)?
+        t = task_at(ft, rs)?
+        if submitting
+          previous = task_slice(t)?
+          if previous
+            return invalid
+          set_parse t sc ep k ?
+        else
+          colocation ctx fc ft width height t ?
+      if !submitting
+        rs = slice_address(sc, start)?
+        vtg_credit(ctx, ft, rs % width, rs / width, 1)?
+  return 0
+
+fn parse_done ctx fc ft width height x y
+  rs = y * width + x
+  t = task_at(ft, rs)?
+  si = slice_id(fc, rs)?
+  sc = slice_at(fc, si)?
+  ep, index = parse_location(t)?
+  scan_width, sync = row_info(fc)?
+  if sync
+    boundary = col_boundary(fc, x)?
+    if x == boundary
+      number = entry_index(sc, ep)?
+      count = entry_count(sc)?
+      if number + 1 < count
+        first = vtg_first_row(fc, x, y + 1)?
+        if !first
+          next = entry_at(sc, number + 1)?
+          copy_entropy next ep ?
+          init_rice fc next ?
+    if y + 1 < height
+      first = vtg_first_row(fc, x, y + 1)?
+      if !first
+        vtg_credit(ctx, ft, x, y + 1, 1)?
+  start, end = entry_range(ep)?
+  if index + 1 < end
+    next_rs = slice_address(sc, index + 1)?
+    vtg_credit(ctx, ft, next_rs % width, next_rs / width, 1)?
+  schedule_reference_rows ctx fc sc t rs ?
+
+fn vvc_thread_listen ctx t ref listener kind row
+  fc, x, y, rs = location(t)?
+  ft, width, height, size = grid(fc)?
+  listen ctx ft t ref listener kind row ?
+
+fn vvc_thread_complete ctx ft x y stage
+  vtg_complete ctx ft x y stage ?
+  if stage == 1
+    width, height = shape(ft)?
+    if x < width && y < height
+      t = task_at(ft, y * width + x)?
+      fc, rx, ry, rs = location(t)?
+      parse_done ctx fc ft width height x y ?
+
+# Publish only contiguous, complete rows. A listener can enter another frame's
+# graph synchronously, so release this frame's mutex before reporting progress.
+fn report_row fc ft width height size y kind
+  before = increment_col(ft, y, kind)?
+  if before + 1 != width
+    return
+  lock_grid ft ?
+  old = row_progress(ft, kind)?
+  row = old
+  while row < height
+    finished = col_progress(ft, row, kind)?
+    if finished != width
+      break
+    row = row + 1
+  if row != old
+    publish_row ft kind row ?
+  unlock_grid ft ?
+  if row != old
+    pixels = row * size
+    if row == height
+      pixels = 2147483647
+    report_progress fc kind pixels ?
+
+fn run_stage ctx lc fc ft width height size t x y rs stage -> status
+  if stage == 0
+    rc = init_picture(fc)?
+    if rc >= 2147483648
+      return rc
+    return visit_entries(ctx, fc, ft, width, height, 0, 0)?
+  if stage == 1
+    ep, index = parse_location(t)?
+    set_local_entry lc ep ?
+    rc = coding_tree(lc, index, rs, x, y)?
+    if rc >= 2147483648
+      return rc
+    dmvr = has_dmvr(fc, rs)?
+    if !dmvr
+      report_row fc ft width height size y 0 ?
+    return 0
+  if stage == 2
+    disabled = deblock_disabled(lc)?
+    if !disabled
+      boundary_strength lc x y rs ?
+    return 0
+  if stage == 3
+    rc = predict_inter(lc, rs)?
+    if rc >= 2147483648
+      return rc
+    dmvr = has_dmvr(fc, rs)?
+    if dmvr
+      report_row fc ft width height size y 0 ?
+    return 0
+  if stage == 4
+    return reconstruct(lc, rs, x, y)?
+  left, top = x * size, y * size
+  if stage == 5
+    lmcs lc left top ?
+    return 0
+  if stage == 6 || stage == 7
+    disabled = deblock_disabled(lc)?
+    if !disabled
+      decode_neighbors lc left top x y rs ?
+      if stage == 6
+        deblock_vertical lc left top rs ?
+      else
+        deblock_horizontal lc left top rs ?
+    if stage == 7
+      sao = sao_enabled(fc)?
+      if sao
+        copy_sao(lc, x, y, y + 1 == height)?
+    return 0
+  if stage == 8
+    sao = sao_enabled(fc)?
+    if sao
+      decode_neighbors lc left top x y rs ?
+      filter_sao lc left top ?
+    alf = alf_enabled(fc)?
+    if alf
+      copy_alf lc left top ?
+    return 0
+  alf = alf_enabled(fc)?
+  if alf
+    decode_neighbors lc left top x y rs ?
+    filter_alf lc left top ?
+  report_row fc ft width height size y 1 ?
+  return 0
+
+fn vvc_thread_run ctx lc t
+  fc, x, y, rs = location(t)?
+  ft, width, height, size = grid(fc)?
+  set_local_frame lc fc ?
+  stage = task_stage(t)?
+  next:
+  debug_stage ctx t stage ?
+  sc = task_slice(t)?
+  set_local_slice lc sc ?
+  err = graph_error(ft)?
+  if !err
+    rc = run_stage(ctx, lc, fc, ft, width, height, size, t, x, y, rs, stage)?
+    if rc >= 2147483648
+      set_first_error ft rc ?
+      log_error ctx t stage rc ?
+    if !rc
+      vvc_thread_complete ctx ft x y stage ?
+  stage = stage + 1
+  set_stage t stage ?
+  if stage < 10
+    if vtg_ready_after(t, stage, 1)?
+      goto next
+    vtg_credit ctx ft x y stage ?
+  scheduled_done ft 0 ?
+
+fn vvc_thread_free fc
+  ft = frame_thread(fc)?
+  if ft
+    destroy_mutex ft ?
+    destroy_cond ft ?
+    free_storage ft ?
+    set_frame_thread fc 0 ?
+
+fn vvc_thread_init fc nomem -> status
+  width, height, count, size = picture_grid(fc)?
+  ft = frame_thread(fc)?
+  if ft
+    previous, w, h, step = grid(fc)?
+    if width == w && height == h && size == step
+      goto reset
+    vvc_thread_free fc ?
+  ft = alloc_graph()?
+  if !ft
+    return nomem
+  set_grid ft width height count size ?
+  allocated = alloc_rows(ft, height)?
+  if !allocated
+    goto nomemory
+  allocated = alloc_tasks(ft, count)?
+  if !allocated
+    goto nomemory
+  err = create_cond(ft)?
+  if err
+    goto nomemory
+  err = create_mutex(ft)?
+  if err
+    destroy_cond ft ?
+    goto nomemory
+  reset:
+  set_frame_thread fc ft ?
+  reset_error ft ?
+  for y in 0..height
+    reset_row ft y ?
+  for rs in 0..count
+    t = task_at(ft, rs)?
+    init_task(t, fc, rs != 0, rs % width, rs / width, rs)?
+    for stage in 0..10
+      reset_score t stage ?
+    reset_inter t ?
+  reset_progress ft ?
+  vtg_seed ft ?
+  return 0
+  nomemory:
+  free_storage ft ?
+  return nomem
+
+fn vvc_thread_submit ctx fc invalid -> status
+  ft, width, height, size = grid(fc)?
+  rc = visit_entries(ctx, fc, ft, width, height, 1, invalid)?
+  if rc
+    return rc
+  count = task_count(ft)?
+  for rs in 0..count
+    t = task_at(ft, rs)?
+    sc = task_slice(t)?
+    if !sc
+      log_unassigned ctx fc t ?
+      return invalid
+  vtg_credit ctx ft 0 0 0 ?
+  return 0
+
+fn vvc_thread_wait ctx fc -> status
+  ft = frame_thread(fc)?
+  lock_grid ft ?
+  pending:
+  tasks = pending_count(ft, 0)?
+  if !tasks
+    listeners = pending_count(ft, 1)?
+    if !listeners
+      goto finished
+  wait_grid ft ?
+  goto pending
+  finished:
+  unlock_grid ft ?
+  finish_picture fc ?
+  debug_finished ctx fc ?
+  return graph_error(ft)?

@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import transform.vive
+import noise.vive
+places: word
+arithmetic wrapping
+
+extern c wavelet_level job lev prior_score -> new_score = vwt_level
+extern c wavelet_apply_level job lev adapt = vwt_apply_level
+
+fn afwtdn_channel job samples taps levels sn rate adaptive -> error
+  status = afwtdn_forward(job, samples, taps, levels, sn)?
+  if status return status
+  score = 0
+  for lev in 0..(levels + 1)
+    wavelet_level job lev score next ?
+    score = next
+    drop next
+  adapt = afwtdn_adapt(score, rate, samples, adaptive)?
+  for lev in 0..(levels + 1)
+    wavelet_apply_level job lev adapt ?
+  status = afwtdn_inverse(job, samples, taps, levels, sn)?
+  return status
+
+extern c wavelet_audio job slot samples -> valid = vwt_audio
+extern c wavelet_props job target source = vwt_props
+extern c wavelet_free job slot = vwt_free
+extern c wavelet_copy_input job samples = vwt_copy_input
+extern c wavelet_promote job = vwt_promote
+extern c wavelet_get_frame job slot -> pts samples = vwt_get_frame
+extern c wavelet_pts job pts = vwt_pts
+extern c wavelet_samples job count = vwt_samples
+extern c wavelet_rescale job duration -> ticks = vwt_rescale
+extern c wavelet_state job sn eof_pts padding drop_n delay capture = vwt_state
+extern c wavelet_slice job = vwt_slice
+extern c wavelet_shift job drop_n keep = vwt_shift
+extern c wavelet_forward_status job -> forwarded = vwt_forward_status
+extern c wavelet_forward_wanted job -> requested = vwt_forward_wanted
+extern c wavelet_send job -> ret = vwt_send
+extern c wavelet_back job -> done = vwt_back
+extern c wavelet_consume job count -> ret = vwt_consume
+extern c wavelet_ack job -> got code = vwt_ack
+extern c wavelet_set_eof job = vwt_set_eof
+extern c wavelet_finish job pts = vwt_finish
+
+private fn frame job real count sn prev_eof_pts old_padding old_drop old_delay profile -> code
+  valid = wavelet_audio(job, 1, count)?
+  if !valid
+    wavelet_free job 0 ?
+    return 0 - 12
+  eof_pts = prev_eof_pts
+  pad = old_padding
+  drop_n = old_drop
+  delay = old_delay
+  input_pts = 0
+  input_n = 0
+  if real
+    wavelet_props job 1 0 ?
+    wavelet_get_frame job 0 in_pts in_n ?
+    input_pts = in_pts
+    input_n = in_n
+    eof_pts = input_pts + input_n
+  else
+    wavelet_pts(job, eof_pts - pad)?
+  if !real || input_n < count
+    valid = wavelet_audio(job, 2, count)?
+    if !valid
+      wavelet_free job 0 ?
+      wavelet_free job 1 ?
+      return 0 - 12
+    if real
+      wavelet_props job 2 0 ?
+      wavelet_copy_input job input_n ?
+    pad -= count - input_n
+    wavelet_free job 0 ?
+    wavelet_promote job ?
+  wavelet_slice job ?
+  next = sn + count
+  if drop_n >= count
+    drop_n -= count
+    delay += count
+    wavelet_state job next eof_pts pad drop_n delay profile ?
+    wavelet_free job 0 ?
+    wavelet_free job 1 ?
+    sent = wavelet_forward_status(job)?
+    if !sent
+      requested = wavelet_forward_wanted(job)?
+    return 0
+  if drop_n
+    remain = count - drop_n
+    wavelet_shift job drop_n remain ?
+    wavelet_samples job remain ?
+    wavelet_get_frame job 0 pts n ?
+    ticks = wavelet_rescale(job, delay)?
+    wavelet_pts(job, pts - ticks)?
+    delay += drop_n
+    drop_n = 0
+  else
+    if !real && pad >> 63
+      emit = count + pad
+      if emit >> 63
+        emit = 0
+      wavelet_samples job emit ?
+      pad = 0
+    if real
+      ticks = wavelet_rescale(job, delay)?
+      wavelet_pts(job, input_pts - ticks)?
+  wavelet_state job next eof_pts pad drop_n delay profile ?
+  wavelet_free job 0 ?
+  wavelet_send job code ?
+
+fn afwtdn_activate job count sn eof_state eof_pts padding drop_samples delay profile eof_code again -> code
+  done = wavelet_back(job)?
+  if done return 0
+  eof = eof_state
+  if !eof
+    ret = wavelet_consume(job, count)?
+    if ret >> 63 return ret
+    if ret
+      code = frame(job, 1, count, sn, eof_pts, padding, drop_samples, delay, profile)?
+      return
+  wavelet_ack job got ack_code ?
+  if got && ack_code == eof_code
+    eof = 1
+    wavelet_set_eof job ?
+  if eof && padding
+    code = frame(job, 0, count, sn, eof_pts, padding, drop_samples, delay, profile)?
+    return
+  if eof
+    wavelet_finish job eof_pts ?
+    return 0
+  requested = wavelet_forward_wanted(job)?
+  if requested return 0
+  return again
+
+fn afwtdn_command is_profile enabled previous -> got
+  if is_profile && enabled return 0
+  return previous

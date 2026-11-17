@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace copen
+
+extern c binding ctx -> bound kind id = ff_vive_co_binding
+extern c codec_identity codec -> kind id decoder = ff_vive_co_identity
+extern c bind_codec ctx codec = ff_vive_co_bind
+extern c live ctx -> yes = ff_vive_co_live
+extern c extra_length ctx -> bytes limit = ff_vive_co_extra
+extern c report ctx codec diagnostic = ff_vive_co_report
+extern c errors -> invalid no_memory experimental = ff_vive_co_errors
+extern c list_entry options -> entry = ff_vive_co_list_entry
+extern c set_list ctx entry -> code = ff_vive_co_set_list
+extern c whitelist ctx -> list = ff_vive_co_whitelist
+extern c matches codec list -> yes = ff_vive_co_matches
+extern c init_state ctx decoder -> state = ff_vive_co_new_state
+extern c new_frame state -> live = ff_vive_co_new_frame
+extern c new_packet state -> live = ff_vive_co_new_packet
+extern c private_info ctx codec -> size data cls = ff_vive_co_private_info
+extern c discard_binding ctx = ff_vive_co_discard_binding
+extern c allocate_private ctx size -> data = ff_vive_co_private_new
+extern c private_defaults data class = ff_vive_co_private_defaults
+extern c apply_options ctx options -> status = ff_vive_co_options
+extern c image_dimensions ctx -> cw ch w h = ff_vive_co_dimensions
+extern c preserves_coded codec -> preserve = ff_vive_co_preserve_coded
+extern c set_dimensions ctx w h -> status = ff_vive_co_set_dimensions
+extern c check_image ctx w h -> status = ff_vive_co_check_image
+extern c check_aspect ctx -> status = ff_vive_co_check_aspect
+extern c reset_aspect ctx num den = ff_vive_co_reset_aspect
+extern c audio_fields ctx codec -> rate align channels codec_channels = ff_vive_co_audio
+extern c layout_ok ctx -> yes = ff_vive_co_layout
+extern c channel_limit -> max = ff_vive_co_channel_limit
+extern c set_descriptor ctx = ff_vive_co_descriptor
+extern c experimental_settings ctx codec -> restricted strict minimum = ff_vive_co_experimental
+extern c alternative codec decoder -> found = ff_vive_co_alternative
+extern c is_experimental codec -> yes = ff_vive_co_is_experimental
+extern c report_alternative ctx codec alt = ff_vive_co_report_alternative
+extern c clock ctx -> num den = ff_vive_co_clock
+extern c set_clock ctx numerator denominator = ff_vive_co_set_clock
+extern c preinit_encoder ctx -> code = ff_vive_co_preinit_encoder
+extern c preinit_decoder ctx -> code = ff_vive_co_preinit_decoder
+extern c thread_build -> yes = ff_vive_co_threads
+extern c encoder_pool state -> pool = ff_vive_co_pool
+extern c init_callback codec -> present = ff_vive_co_has_init
+extern c init_needs_lock codec -> yes = ff_vive_co_serial
+extern c lock() = ff_vive_co_lock
+extern c unlock() = ff_vive_co_unlock
+extern c start_threads ctx -> status = ff_vive_co_threads_init
+extern c auto_threads codec -> yes = ff_vive_co_auto
+extern c set_threads ctx count = ff_vive_co_set_threads
+extern c frame_mode ctx -> yes = ff_vive_co_frame
+extern c run_init ctx codec -> status = ff_vive_co_init
+extern c cleanup_on_refusal codec -> flag = ff_vive_co_cleanup
+extern c must_close state flag = ff_vive_co_close_flag
+extern c codec_width id -> bits = ff_vive_co_width
+extern c rate_fields ctx -> kind current freq channels id = ff_vive_co_rate_fields
+extern c set_rate ctx value = ff_vive_co_set_rate
+extern c decoder_delay ctx state = ff_vive_co_delay
+extern c coded_bits ctx -> bits = ff_vive_co_coded_bits
+extern c require_private ctx codec = ff_vive_co_check_private
+extern c close ctx = ff_vive_co_close
+
+fn bitrate ctx -> result
+  kind, current, freq, channels, id = rate_fields(ctx)?
+  if kind == 0 || kind == 2 || kind == 3 || kind == 4 return current
+  if kind != 1 return 0
+  bits = codec_width(id)?
+  if bits == 0 return current
+  sample_count = freq * channels
+  if sample_count < 0x8000000000000000
+    if sample_count > 0x7fffffffffffffff / bits return 0
+  return sample_count * bits
+
+private fn geometry ctx codec -> status
+  cw, ch, w, h = image_dimensions(ctx)?
+  preserve = 0
+  if cw != 0 && ch != 0 && w != 0 && h != 0
+    preserve = preserves_coded(codec)?
+  if preserve == 0
+    rc = 0
+    if cw != 0 && ch != 0
+      rc = set_dimensions(ctx, cw, ch)?
+    else
+      if w != 0 && h != 0
+        rc = set_dimensions(ctx, w, h)?
+    if rc >= 0x8000000000000000 return rc
+  cw, ch, w, h = image_dimensions(ctx)?
+  if (cw | ch | w | h) != 0
+    code = check_image(ctx, cw, ch)?
+    if code < 0x8000000000000000
+      code = check_image(ctx, w, h)?
+    if code >= 0x8000000000000000
+      report ctx codec 4 ?
+      ignored = set_dimensions(ctx, 0, 0)?
+      return 0
+  if w != 0 && w < 0x8000000000000000 && h != 0 && h < 0x8000000000000000
+    code = check_aspect(ctx)?
+    if code >= 0x8000000000000000
+      report ctx codec 5 ?
+      reset_aspect ctx 0 1 ?
+  return 0
+
+private fn valid_layout ctx channels maximum -> yes
+  if channels != 0
+    ok = layout_ok(ctx)?
+    if ok == 0 return 0
+  return channels <= maximum
+
+private fn locked_start ctx codec threaded -> status
+  has = init_callback(codec)?
+  serial = 0
+  if has != 0
+    serial = init_needs_lock(codec)?
+  if serial != 0
+    lock()?
+  if threaded != 0
+    rc = start_threads(ctx)?
+  else
+    rc = run_init(ctx, codec)?
+  if serial != 0
+    unlock()?
+  return rc
+
+fn open ctx requested options -> status
+  already = live(ctx)?
+  if already != 0 return 0
+  invalid, no_memory, experimental_error = errors()?
+  bound, current_kind, current_id = binding(ctx)?
+  codec = requested
+  if codec == 0
+    codec = bound
+  if codec == 0
+    report ctx codec 0 ?
+    return invalid
+  if bound != 0 && bound != codec
+    report ctx codec 1 ?
+    return invalid
+  kind, id, decoder = codec_identity(codec)?
+  if current_kind != 0xffffffffffffffff && current_kind != kind
+    report ctx codec 2 ?
+    return invalid
+  if current_id != 0 && current_id != id
+    report ctx codec 2 ?
+    return invalid
+  bind_codec ctx codec ?
+  extra, limit = extra_length(ctx)?
+  if extra >= limit return invalid
+  if options != 0
+    entry = list_entry(options)?
+    if entry != 0
+      rc = set_list(ctx, entry)?
+      if rc >= 0x8000000000000000 return rc
+  list = whitelist(ctx)?
+  if list != 0
+    ok = matches(codec, list)?
+    if ok == 0
+      report ctx codec 3 ?
+      return invalid
+  state = init_state(ctx, decoder)?
+  if state == 0 return no_memory
+  rc = no_memory
+  frame = new_frame(state)?
+  pkt = new_packet(state)?
+  if frame == 0 || pkt == 0
+    goto failed
+  size, private, cls = private_info(ctx, codec)?
+  if size != 0 && size < 0x8000000000000000
+    if private == 0
+      private = allocate_private(ctx, size)?
+      if private == 0
+        goto failed
+      if cls != 0
+        private_defaults private cls ?
+  else
+    discard_binding ctx ?
+  rc = apply_options(ctx, options)?
+  if rc >= 0x8000000000000000
+    goto failed
+  rc = geometry(ctx, codec)?
+  if rc >= 0x8000000000000000
+    goto failed
+  rc = invalid
+  rate, align, channels, configures_channels = audio_fields(ctx, codec)?
+  if rate >= 0x8000000000000000 || (rate == 0 && kind == 1 && configures_channels == 0)
+    report ctx codec 6 ?
+    goto failed
+  if align >= 0x8000000000000000
+    report ctx codec 7 ?
+    goto failed
+  if kind == 1 && channels == 0 && configures_channels == 0
+    report ctx codec 8 ?
+    goto failed
+  if channels != 0
+    okay = layout_ok(ctx)?
+    if okay == 0
+      report ctx codec 9 ?
+      goto failed
+  maximum = channel_limit()?
+  if channels > maximum
+    report ctx codec 10 ?
+    goto failed
+  set_descriptor ctx ?
+  restricted, strict, minimum = experimental_settings(ctx, codec)?
+  if restricted != 0 && (strict ^ 0x8000000000000000) > (minimum ^ 0x8000000000000000)
+    report ctx codec 11 ?
+    alt = alternative(codec, decoder)?
+    if alt != 0
+      restricted_alt = is_experimental(alt)?
+      if restricted_alt == 0
+        report_alternative ctx codec alt ?
+    rc = experimental_error
+    goto failed
+  if kind == 1
+    numerator, denominator = clock(ctx)?
+    if numerator == 0 || denominator == 0
+      set_clock ctx 1 rate ?
+  if decoder != 0
+    rc = preinit_decoder(ctx)?
+  else
+    rc = preinit_encoder(ctx)?
+  if rc >= 0x8000000000000000
+    goto failed
+  enabled = thread_build()?
+  pool = encoder_pool(state)?
+  if enabled != 0
+    if pool == 0
+      rc = locked_start(ctx, codec, 1)?
+      if rc >= 0x8000000000000000
+        goto failed
+  else
+    automatic = auto_threads(codec)?
+    if automatic == 0
+      set_threads ctx 1 ?
+  threaded = frame_mode(ctx)?
+  pool = encoder_pool(state)?
+  if threaded == 0 || pool != 0
+    callback = init_callback(codec)?
+    if callback != 0
+      rc = locked_start(ctx, codec, 0)?
+      if rc >= 0x8000000000000000
+        cleanup = cleanup_on_refusal(codec)?
+        must_close state cleanup ?
+        goto failed
+    must_close state 1 ?
+  if decoder != 0
+    _kind, old_rate, _hz, _channels, _id = rate_fields(ctx)?
+    if old_rate == 0
+      inferred = bitrate(ctx)?
+      set_rate ctx inferred ?
+    decoder_delay ctx state ?
+    _rate, _align, resulting_channels, _configures = audio_fields(ctx, codec)?
+    okay = valid_layout(ctx, resulting_channels, maximum)?
+    rc = invalid
+    if okay == 0
+      goto failed
+    bits = coded_bits(ctx)?
+    if bits >= 0x8000000000000000
+      goto failed
+  if cls != 0
+    require_private ctx codec ?
+  return 0
+  failed:
+  close ctx ?
+  return rc

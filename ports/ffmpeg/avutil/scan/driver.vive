@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: MIT
+# FFmpeg avsscanf.c, derived from musl. See NOTICE.
+import format.vive
+import ../../../../core/std/ambient_f32.vive
+
+places: word
+arithmetic wrapping
+extern c input_byte context pos -> byte = ff_vive_scan_input_byte
+extern c next_window context pos -> count = ff_vive_scan_window
+extern c argument context how ordinal -> dest = ff_vive_scan_argument
+extern c put_byte address index byte = ff_vive_scan_put_byte
+extern c put_integer address size bits = ff_vive_scan_put_integer
+extern c put_pointer address bits = ff_vive_scan_put_pointer
+extern c put_float_bits address width bits = ff_vive_scan_put_float
+extern c number context pos buffered width base precision floating -> consumed bits effect next_window = ff_vive_scan_number
+extern c set_errno value = ff_vive_scan_errno
+
+# An FFmpeg string read borrows the next 257 bytes up to the first NUL.
+# An overlapping assignment may later change bytes within that window.
+private fn peek context pos end -> byte buffered
+  last = end
+  if pos >= last
+    count = next_window(context, pos)?
+    last = pos + count
+    if !count return 256, last
+  ch = input_byte(context, pos)?
+  return ch, last
+
+private fn skip_space context start end -> next buffered
+  pos, last = start, end
+  again:
+  ch, last = peek(context, pos, last)?
+  blank = ff_scan_space(ch)?
+  if !blank return pos, last
+  pos += 1
+  goto again
+
+private fn scan_text context pos end width conv dest:word, set:mutbytes, invert:word -> next buffered valid
+  n, last = 0, end
+  loop:
+  if width && n >= width
+    goto done
+  ch, last = peek(context, pos + n, last)?
+  if ch == 256
+    goto done
+  if conv == 115
+    blank = ff_scan_space(ch)?
+    if blank
+      goto done
+  if conv == 91
+    bits = set[ch >> 3]?
+    if ((bits >> (ch & 7)) & 1) == invert
+      goto done
+  if dest
+    put_byte dest n ch ?
+  n += 1
+  goto loop
+  done:
+  if !n || (conv == 99 && n != width) return pos + n, last, 0
+  if conv != 99 && dest
+    put_byte dest n 0 ?
+  return pos + n, last, 1
+
+private fn numeric_class conv -> base floating present
+  match conv
+    112 | 88 | 120 =>
+      return 16, 0, 1
+    111 =>
+      return 8, 0, 1
+    100 | 117 =>
+      return 10, 0, 1
+    105 =>
+      return 0, 0, 1
+    65 | 69 | 70 | 71 | 97 | 101 | 102 | 103 =>
+      return 0, 1, 1
+    _ =>
+      return 0, 0, 0
+
+private fn assign_number dest size conv floating bits
+  if !dest return
+  if conv == 112
+    put_pointer dest bits ?
+    return
+  if !floating
+    put_integer dest size bits ?
+    return
+  if size == 0
+    let value:f64, small:f32
+    fp.from_bits value bits
+    small = ambient_f32_from_f64(value)?
+    put_float_bits(dest, 4, small.bits)?
+  else
+    if size == 1 || size == 2
+      put_float_bits dest 8 bits ?
+  return
+
+fn ff_av_scan context:word, set:mutbytes, invalid range:word -> result
+  fmt, pos, buffered, matches = 0, 0, 0, 0
+  step:
+  c = ff_scan_format_byte(context, fmt)?
+  if !c return matches
+  blank = ff_scan_space(c)?
+  if blank
+    fmt += 1
+    c = ff_scan_format_byte(context, fmt)?
+    blank = ff_scan_space(c)?
+    while blank
+      fmt += 1
+      c = ff_scan_format_byte(context, fmt)?
+      blank = ff_scan_space(c)?
+    pos, buffered = skip_space(context, pos, buffered)?
+    goto step
+  fmt += 1
+  if c != 37
+    goto literal
+  c = ff_scan_format_byte(context, fmt)?
+  if c == 37
+    fmt += 1
+    pos, buffered = skip_space(context, pos, buffered)?
+    goto literal
+
+  fmt, mode, ordinal, width, size, conv, valid = ff_scan_directive(context, fmt)?
+  if !valid
+    goto input_failure
+  dest = 0
+  if mode != 1
+    dest = argument(context, mode, ordinal)?
+  if conv == 110
+    if dest
+      put_integer dest size pos ?
+    goto step
+  if conv != 99 && conv != 91
+    pos, buffered = skip_space(context, pos, buffered)?
+  got, buffered = peek(context, pos, buffered)?
+  if got == 256
+    goto input_failure
+
+  if conv == 115 || conv == 99 || conv == 91
+    invert = 0
+    if conv == 91
+      fmt, invert, valid = ff_scan_class(context, fmt, set)?
+      if !valid
+        goto input_failure
+    pos, buffered, valid = scan_text(context, pos, buffered, width, conv, dest, set, invert)?
+    if !valid return matches
+  else
+    base, floating, numeric = numeric_class(conv)?
+    if numeric
+      n, bits, effect, buffered = number(context, pos, buffered, width, base, size, floating)?
+      if effect
+        error = if effect == 1 then invalid else range
+        set_errno error ?
+      if !n return matches
+      pos += n
+      assign_number dest size conv floating bits ?
+  if dest
+    matches += 1
+  goto step
+
+  literal:
+  got, buffered = peek(context, pos, buffered)?
+  if got == 256
+    goto input_failure
+  if got != c return matches
+  pos += 1
+  goto step
+
+  input_failure:
+  if !matches return 0xffffffffffffffff
+  return matches

@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Samba client protocol, Copyright (c) 2014 Lukasz Marek.
+import ../filesystem.vive
+places: word
+arithmetic wrapping
+
+extern c options job -> timeout group truncate = ff_vive_smb_options
+extern c context job phase arg -> code = ff_vive_smb_context
+extern c file job mode truncate -> status = ff_vive_smb_file
+extern c dir_open job -> status = ff_vive_smb_dir_open
+extern c update_stat job = ff_vive_smb_update_stat
+extern c target_kind job -> status directory = ff_vive_smb_target
+extern c change job which -> status = ff_vive_smb_change
+extern c release job resource = ff_vive_smb_release
+extern c report job event code = ff_vive_smb_notice
+extern c io_call job write_mode -> count = ff_vive_smb_io
+extern c sizes job -> size at = ff_vive_smb_sizes
+extern c grow job end = ff_vive_smb_grow
+extern c seek_call job offset origin -> result = ff_vive_smb_seek
+
+fn url_smb_close job
+  static for part in [0,1,2]
+    release job part ?
+
+fn url_smb_open job flags read_flag write_flag operation -> status
+  timeout, group, trunc = options(job)?
+  ret = context(job, 0, 0)?
+  if ret >> 63 != 0
+    report job 0 ret ?
+    return ret
+  ret = context(job, 1, 0)?
+  if ret >> 63 != 0
+    report job 1 ret ?
+    goto finish
+  if timeout != 0 - 1
+    ret = context(job, 2, timeout)?
+  if group != 0
+    ret = context(job, 3, 0)?
+  if operation == 0
+    mode = fs_access(flags, read_flag, write_flag)?
+    ret = file(job, mode, trunc)?
+    if ret >> 63 != 0
+      report job 2 ret ?
+      goto finish
+    update_stat job ?
+    return 0
+  if operation == 1
+    ret = dir_open(job)?
+    if ret >> 63 != 0
+      report job 3 ret ?
+      goto finish
+    return 0
+  if operation == 2
+    ret, is_dir = target_kind(job)?
+    if ret >> 63 != 0
+      goto finish
+    ret = change(job, is_dir)?
+  else
+    ret = change(job, 2)?
+  finish:
+  url_smb_close job ?
+  return ret
+
+fn url_smb_seek job offset origin size_op io -> result
+  if origin == size_op
+    size, at = sizes(job)?
+    if size == 0 - 1
+      report job 4 io ?
+      return io
+    return size
+  ret = seek_call(job, offset, origin)?
+  if ret >> 63 != 0
+    report job 5 ret ?
+  return ret
+
+fn url_smb_io job writing eof -> status
+  n = io_call(job, writing)?
+  if n >> 63 != 0
+    report(job, 6 + writing, n)?
+    return n
+  if writing == 0 && n == 0 return eof
+  if writing != 0 && n != 0
+    size, at = sizes(job)?
+    if size != 0 - 1 && at >> 63 == 0 && at > size
+      grow job at ?
+  return n

@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MLP sign/magnitude matrix search, copyright 2008 Ramiro Polla.
+places: word
+arithmetic wrapping
+
+private fn abs_signed v -> absolute
+  if v >> 63 return 0 - v
+  return v
+
+private fn ordered value -> key = value ^ 0x8000000000000000
+
+# The stats record follows the two source channels through all major
+# and minor blocks. It holds signed extrema and sums, plus absolute energies.
+fn mlp_matrix_stats_init edit stats:mutbytes
+  static for (at, value) in [(0,0x7fffffff),(8,0xffffffff80000000),(16,0x7fffffff),(24,0xffffffff80000000),
+                              (32,0),(40,0),(48,0),(56,0),(64,0),(72,0)]
+    stats.u64le[at] = value
+
+fn mlp_matrix_stats left right:bytes edit stats:mutbytes, big
+  min_l = stats.u64le[0]
+  max_l = stats.u64le[8]
+  min_r = stats.u64le[16]
+  max_r = stats.u64le[24]
+  sum_l = stats.u64le[32]
+  sum_r = stats.u64le[40]
+  mid = stats.u64le[48]
+  side = stats.u64le[56]
+  energy_l = stats.u64le[64]
+  energy_r = stats.u64le[72]
+  count = left.len >> 2
+  for i in 0..count
+    at = i << 2
+    l = left.u32(big)[at]
+    r = right.u32(big)[at]
+    sext l l 32
+    sext r r 32
+    kl = ordered(l)?
+    kr = ordered(r)?
+    if kl < (min_l ^ 0x8000000000000000)
+      min_l = l
+    if kl > (max_l ^ 0x8000000000000000)
+      max_l = l
+    if kr < (min_r ^ 0x8000000000000000)
+      min_r = r
+    if kr > (max_r ^ 0x8000000000000000)
+      max_r = r
+    al = abs_signed(l)?
+    ar = abs_signed(r)?
+    am = abs_signed(l + r)?
+    as = abs_signed(l - r)?
+    sum_l += l
+    sum_r += r
+    mid += am
+    side += as
+    energy_l += al
+    energy_r += ar
+  static for (at, value) in [(0,min_l),(8,max_l),(16,min_r),(24,max_r),(32,sum_l),(40,sum_r),
+                              (48,mid),(56,side),(64,energy_l),(72,energy_r)]
+    stats.u64le[at] = value
+
+fn mlp_choose_matrix stats:bytes precision -> active side factor forward fractional
+  min_l = stats.u64le[0]
+  max_l = stats.u64le[8]
+  min_r = stats.u64le[16]
+  max_r = stats.u64le[24]
+  sum_l = stats.u64le[32]
+  sum_r = stats.u64le[40]
+  mid = stats.u64le[48]
+  delta = stats.u64le[56]
+  energy_l = stats.u64le[64]
+  energy_r = stats.u64le[72]
+  m = abs_signed(sum_l + sum_r)?
+  d = abs_signed(sum_l - sum_r)?
+  mid -= m
+  delta -= d
+  l = max_l - min_l
+  r = max_r - min_r
+  if !(mid | delta) return 0, 0, 0, 0, 0
+  if !l return 0, 0, 0, 0, 0
+  if !r return 0, 0, 0, 0, 0
+  if l + r >= 0x1000000 return 0, 0, 0, 0, 0
+  ratio = (min(l, r) << 14) / max(l, r)
+  discard = 14 - precision
+  coeff = (ratio >> discard) << discard
+  if delta > mid
+    coeff = 0 - coeff
+  other = 0 - coeff
+  mask = coeff | 16384
+  ctz low mask
+  select.lt which energy_l energy_r 1 0
+  return 1, which, coeff & 0xffffffff, other & 0xffffffff, 14 - min(14, low)
+
+# Both directions keep the target coefficient at unity (2^14). The inverse
+# matrix can miss one low bit; store that bit for each destination sample.
+fn mlp_matrix_plane edit target:mutbytes, other:bytes edit bypass:mutbytes, forward inverse big -> any
+  sext f forward 32
+  sext r inverse 32
+  store = 0
+  count = target.len >> 2
+  for i in 0..count
+    at = i << 2
+    a = target.u32(big)[at]
+    b = other.u32(big)[at]
+    sext a a 32
+    sext b b 32
+    mixed = (a << 14) + b * f
+    sar mixed mixed 14 64
+    target.u32(big)[at] = mixed & 0xffffffff
+    recovered = (mixed << 14) + b * r
+    sar recovered recovered 14 64
+    select.eq bit recovered a 0 1
+    bypass[i] = bit
+    store |= bit
+  return store

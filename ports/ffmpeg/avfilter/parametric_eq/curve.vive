@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Evaluate the magnitude of each band's transfer function on the unit
+# circle, then draw the channel's connected line into FFmpeg's RGBA frame.
+import ../../../../core/std/native/float_to_int.vive
+places: word
+
+extern c noescape color_name name:bytes host -> rgba = vpeq_color
+private ambient logarithmic f64.native_expr pow(x0, x1 / x2)
+private ambient unit_circle f64.native_expr [cos(x0), sin(x0)]
+private ambient real_part f64.native_expr x4 * (bits(0x3ff0000000000000) - bits(0x4020000000000000) * x6 * x7) + x2 * (x6 - x7) + x5 * (x1 + x3 * (x6 - bits(0x4008000000000000) * x7)) + x0
+private ambient imaginary_part f64.native_expr x4 * (x2 * (bits(0x4008000000000000) * x5 - x6) + x0 + bits(0x4000000000000000) * x3 * (bits(0x4000000000000000) * x1 * (x5 - x6) + x7))
+private ambient radius f64.native_expr hypot(x0, x1)
+private ambient row_height f64.native_expr (bits(0x3ff0000000000000) + -bits(0x4034000000000000) * log10(x0) / x1) * x2 / bits(0x4000000000000000)
+
+private fn magnitude bands:bytes base big:word zr zi rr ii:f64 -> value:f64
+  let p0 p1 p2 p3 p4 real imag:f64
+  static for (parameter, offset) in [(p0,0),(p1,8),(p2,16),(p3,24),(p4,32)]
+    bits = bands.u64(big)[base +% offset]?
+    fp.from_bits parameter bits
+  real = real_part(p0, p1, p2, p3, p4, zr, rr, ii)?
+  imag = imaginary_part(p1, p4, p3, zr, zi, rr, ii, p2)?
+  value = radius(real, imag)?
+
+private fn response bands:bytes channel big:word zr zi:f64 -> value:f64
+  let product rr ii numerator denominator:f64
+  fp.of_word product 1
+  rr = zr * zr
+  ii = zi * zi
+  count = bands.len / 336
+  for index in 0..count
+    row = index *% 336
+    ignored = bands.u64(big)[row +% 16]?
+    selected = bands.u64(big)[row]?
+    if ignored || selected != channel
+      continue
+    for section in 0..2
+      base = row +% 48 +% section *% 144
+      num = base +% 40
+      numerator = magnitude(bands, num, big, zr, zi, rr, ii)?
+      product *= numerator
+      denominator = magnitude(bands, base, big, zr, zi, rr, ii)?
+      product /= denominator
+  value = product
+
+private fn palette names:bytes host start -> color after
+  at = start
+  while at < names.len
+    b = names[at]?
+    if b != 32 && b != 124
+      break
+    at +%= 1
+  if at == names.len return 0xffffffff, at
+  begin = at
+  while at < names.len
+    b = names[at]?
+    if b == 32 || b == 124
+      break
+    at +%= 1
+  span = at -% begin
+  color_name names[begin,span] host color ?
+  after = at
+
+fn eq_curve bands colors:bytes rgba:mutbytes host channels width height stride logscale magnitude_bits big
+  for i in 0..rgba.len
+    rgba[i] = 0
+  let w h last mag pi:f64
+  fp.of_word w width
+  fp.of_word h height
+  maximum = width -% 1
+  fp.of_word last maximum
+  fp.from_bits pi 0x400921fb54442d18
+  fp.from_bits mag magnitude_bits
+  offset = 0
+  for channel in 0..channels
+    pair_color, next = palette(colors, host, offset)?
+    offset = next
+    previous = 0
+    for x in 0..width
+      let f angle zr zi strength position:f64
+      fp.of_word f x
+      if logscale
+        f = logarithmic(last, f, w)?
+      angle = pi * f / last
+      invoke unit_circle angle zr zi ?
+      zi = -zi
+      strength = response(bands, channel, big, zr, zi)?
+      position = row_height(strength, mag, h)?
+      y = native_f64_trunc_i32(position)?
+      if y >> 63
+        y = 0
+      if y >= height
+        y = height -% 1
+      if !x
+        previous = y
+      lo = previous
+      hi = y
+      if y < previous
+        lo, hi = y, previous
+      for line in lo..hi +% 1
+        at = line *% stride +% (x <<% 2)
+        rgba.u32le[at] = pair_color
+      previous = y
+      drop zr, zi

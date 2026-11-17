@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -293,4 +293,5 @@
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++  --enable-libvive-tpel    use checked third-pixel motion prediction [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+@@ -2098,4 +2099,5 @@
+     libtwolame
+     libuavs3d
++    libvive_tpel
+     libv4l2
+     libvmaf
+@@ -7387,4 +7389,6 @@
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
++enabled libvive_tpel && { require libvive_tpel tpel_vive.h vive_tpel_predict -lvive_tpel;
++    avcodec_extralibs="$avcodec_extralibs libvive_tpel_extralibs"; }
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+--- a/libavcodec/tpeldsp.c
++++ b/libavcodec/tpeldsp.c
+@@ -29,4 +29,8 @@
+ #include "tpeldsp.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_TPEL
++#include <tpel_adapter.h>
++#else
+ #define BIT_DEPTH 8
+ #include "pel_template.c"
+@@ -332,2 +336,3 @@
+     c->avg_tpel_pixels_tab[10] = avg_tpel_pixels_mc22_c;
+ }
++#endif

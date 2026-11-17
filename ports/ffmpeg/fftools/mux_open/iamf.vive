@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c.
+places: word
+arithmetic wrapping
+
+extern c param_pair group -> element demix recon = vmo_iamf_param_pair
+extern c token start cursor inner -> part next = vmo_iamf_token
+extern c trim cursor -> next = vmo_iamf_trim
+extern c prefix s k -> matched tail = vmo_iamf_prefix
+extern c parse_dict s -> code dict = vmo_iamf_parse_dict
+extern c free_dict dict = vmo_iamf_free_dict
+extern c set_opts obj dict children -> rest = vmo_iamf_set_opts
+extern c first dict -> e = vmo_iamf_first
+extern c layer e -> item = vmo_iamf_layer
+extern c block param -> item = vmo_iamf_block
+extern c layers e -> n = vmo_iamf_layers
+extern c dup s -> copy = vmo_iamf_dup
+extern c free_ptr s = vmo_iamf_free_ptr
+extern c new_mix group -> mix = vmo_iamf_new_mix
+extern c mix_param mix -> ok = vmo_iamf_mix_param
+extern c index dict -> index valid = vmo_iamf_index
+extern c group_count mux -> n = vmo_iamf_group_count
+extern c is_audio mux idx -> yes = vmo_iamf_is_audio
+extern c element mix -> item = vmo_iamf_element
+extern c element_config item mux idx -> ok = vmo_iamf_element_config
+extern c remove_stg dict -> next = vmo_iamf_remove_stg
+extern c layout mix -> item = vmo_iamf_layout
+extern c elements mix -> n = vmo_iamf_elements
+extern c notice mux group event arg = vmo_iamf_notice
+
+fn ffmpeg_mo_iamf_layers mux group cursor invalid nomem -> result
+  element, demix, recon = param_pair(group)?
+  if demix == 0 || recon == 0 return nomem
+  code, dict = 0, 0
+  s, rest = token(0, cursor, 0)?
+  while s
+    if rest
+      rest = trim(rest)?
+    k, found = 0, 0
+    while k < 3 && found == 0
+      matched, tail = prefix(s, k)?
+      if matched
+        found = k + 1
+        s = tail
+      k += 1
+    free_dict(dict)?
+    code, dict = parse_dict(s)?
+    if code >> 63
+      notice(mux, group, 0, s)?
+      goto done
+    if found == 1
+      item = layer(element)?
+      if item == 0
+        notice(mux, group, 1, 0)?
+        code = nomem
+        goto done
+      dict = set_opts(item, dict, 0)?
+    else
+      if found == 2 || found == 3
+        param = demix
+        if found == 3
+          param = recon
+        item = block(param)?
+        dict = set_opts(param, dict, 0)?
+        dict = set_opts(item, dict, 0)?
+    e = first(dict)?
+    if e
+      notice(mux, group, 2, e)?
+      code = invalid
+      goto done
+    s, rest = token(0, rest, 0)?
+  done:
+  free_dict(dict)?
+  if code == 0
+    n = layers(element)?
+    if n == 0
+      notice(mux, group, 3, 0)?
+      return invalid
+  return code
+
+fn ffmpeg_mo_iamf_submixes mux group cursor invalid nomem -> result
+  code, dict, string = 0, 0, 0
+  s, rest = token(0, cursor, 0)?
+  while s
+    if rest
+      rest = trim(rest)?
+    matched, tail = prefix(s, 3)?
+    if matched == 0
+      notice(mux, group, 4, s)?
+      goto done
+    s = tail
+    string = dup(s)?
+    if string == 0
+      goto done
+    mix = new_mix(group)?
+    if mix == 0
+      notice(mux, group, 5, 0)?
+      code = nomem
+      goto done
+    ok = mix_param(mix)?
+    if ok == 0
+      code = nomem
+      goto done
+    sub, subrest = token(string, 0, 1)?
+    while sub
+      if subrest
+        subrest = trim(subrest)?
+      k = 0
+      elem, tail = prefix(sub, 4)?
+      if elem
+        k, sub = 1, tail
+      else
+        lay, tail = prefix(sub, 5)?
+        if lay
+          k, sub = 2, tail
+      free_dict(dict)?
+      code, dict = parse_dict(sub)?
+      if code >> 63
+        notice(mux, group, 6, sub)?
+        goto done
+      if k == 1
+        idx, valid = index(dict)?
+        n = group_count(mux)?
+        if idx >= n - 1
+          valid = 0
+        if valid
+          valid = is_audio(mux, idx)?
+        if valid == 0
+          notice(mux, group, 7, sub)?
+          code = invalid
+          goto done
+        item = element(mix)?
+        if item == 0
+          notice(mux, group, 8, 0)?
+          code = nomem
+          goto done
+        ok = element_config(item, mux, idx)?
+        if ok == 0
+          code = nomem
+        dict = remove_stg(dict)?
+        dict = set_opts(item, dict, 1)?
+      else
+        if k == 2
+          item = layout(mix)?
+          if item == 0
+            notice(mux, group, 9, 0)?
+            code = nomem
+            goto done
+          dict = set_opts(item, dict, 0)?
+        else
+          dict = set_opts(mix, dict, 1)?
+      if code >> 63
+        goto done
+      e = first(dict)?
+      if e
+        notice(mux, group, 10, e)?
+        code = invalid
+        goto done
+      sub, subrest = token(0, subrest, 1)?
+    free_ptr(string)?
+    string = 0
+    n = elements(mix)?
+    if n == 0
+      notice(mux, group, 11, s)?
+      code = invalid
+    s, rest = token(0, rest, 0)?
+  done:
+  free_dict(dict)?
+  free_ptr(string)?
+  return code

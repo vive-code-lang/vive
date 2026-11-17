@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -221,2 +221,3 @@
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-hwcontext     use checked device and frame contexts [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+@@ -2039,2 +2040,3 @@
+     libass
++    libvive_hwcontext
+     libbluray
+@@ -7243,2 +7245,4 @@
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_hwcontext       && { require libvive_hwcontext vive_hwcontext.h vive_hwreg_name -lvive_hwcontext;
++                               avutil_extralibs="$avutil_extralibs libvive_hwcontext_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+--- a/libavutil/hwcontext.c
++++ b/libavutil/hwcontext.c
+@@ -77,2 +77,3 @@
+ 
++#if !CONFIG_LIBVIVE_HWCONTEXT
+ static const char *const hw_type_names[] = {
+@@ -94,2 +95,4 @@
+ 
++#endif
++
+ typedef struct FFHWDeviceContext {
+@@ -108,2 +111,6 @@
+ } FFHWDeviceContext;
++
++#if CONFIG_LIBVIVE_HWCONTEXT
++#include <hwcontext_adapter.h>
++#else
+ 
+@@ -952 +959,3 @@
+ }
++
++#endif

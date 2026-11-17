@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+resource AudioFrame raw:word
+places frame:AudioFrame
+
+static for filter in [cut, tilt]
+  extern c allocate_{filter} ctx input -> raw = veq_{filter}_allocate
+  extern c execute_{filter} ctx input output jobs = veq_{filter}_execute
+  extern c plane_{filter} ctx work channel = veq_{filter}_plane
+  extern c release_{filter} raw = veq_{filter}_release
+  extern c send_{filter} ctx raw -> status = veq_{filter}_send
+  extern c apply_{filter} ctx cmd args res len flags -> status = veq_{filter}_apply
+  extern c reconfigure_{filter} ctx -> status = veq_{filter}_reconfigure
+
+  private fn free_{filter} take frame
+    unpack frame raw
+    release_{filter} raw either
+
+  private fn deliver_{filter} ctx take frame -> status
+    unpack frame raw
+    send_{filter} .. ?
+
+  fn cascade_{filter}_command ctx cmd args res len flags -> status
+    apply_{filter} ctx cmd args res len flags result ?
+    if result >= 0x8000000000000000 return result
+    reconfigure_{filter} .. ?
+
+  fn cascade_{filter}_slice ctx work channels slice count
+    first = channels *% slice / count
+    end = channels *% (slice +% 1) / count
+    for channel in first..end
+      plane_{filter} .. ?
+
+  fn cascade_{filter}_frame ctx input writable bypass channels threads oom -> status
+    let original replacement:AudioFrame, raw
+    raw = input
+    pack original raw
+    if bypass
+      deliver_{filter} ctx original status ?
+      return
+    jobs = min(channels, threads)
+    if writable
+      execute_{filter} ctx input input jobs else invalid_input
+      deliver_{filter} ctx original status ?
+      return
+    allocate_{filter} ctx input raw else out_of_memory
+    output = raw
+    pack replacement raw
+    execute_{filter} .. else invalid_both
+    free_{filter} original either
+    deliver_{filter} ctx replacement status ?
+    return
+    out_of_memory:
+    free_{filter} original either
+    return oom
+    invalid_both:
+    free_{filter} replacement either
+    invalid_input:
+    free_{filter} original either
+    fail

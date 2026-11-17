@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c
+places: word
+arithmetic wrapping
+
+extern c unescape_set_pdst_value state = vmo_unescape_set_pdst_value
+extern c unescape_has_len state -> value = vmo_unescape_has_len
+extern c unescape_malloc state = vmo_unescape_malloc
+extern c unescape_has_dst state -> value = vmo_unescape_has_dst
+extern c unescape_set_idx state = vmo_unescape_set_idx
+extern c unescape_has_str_value state -> value = vmo_unescape_has_str_value
+extern c unescape_read_str_at state -> value = vmo_unescape_read_str_at
+extern c unescape_str_at state -> value = vmo_unescape_str_at
+extern c unescape_advance_str state = vmo_unescape_advance_str
+extern c unescape_read_str_value state -> value = vmo_unescape_read_str_value
+extern c unescape_read_delim state -> value = vmo_unescape_read_delim
+extern c unescape_set_dst_at state = vmo_unescape_set_dst_at
+extern c unescape_idx_str state = vmo_unescape_idx_str
+extern c unescape_has_idx state -> value = vmo_unescape_has_idx
+extern c unescape_freep state = vmo_unescape_freep
+extern c unescape_set_dst_at_2 state = vmo_unescape_set_dst_at_2
+extern c stats_init_next state = vmo_stats_init_next
+extern c stats_has_next_value state -> value = vmo_stats_has_next_value
+extern c stats_unescape state = vmo_stats_unescape
+extern c stats_read_ret state -> value = vmo_stats_read_ret
+extern c stats_has_val state -> value = vmo_stats_has_val
+extern c stats_grow_array state = vmo_stats_grow_array
+extern c stats_freep state = vmo_stats_freep
+extern c stats_set_c state = vmo_stats_set_c
+extern c stats_advance_next state = vmo_stats_advance_next
+extern c stats_log_empty_formatting_directive_in state = vmo_stats_log_empty_formatting_directive_in
+extern c stats_log_missing_closing_brace_in state = vmo_stats_log_missing_closing_brace_in
+extern c stats_advance_next_2 state = vmo_stats_advance_next_2
+extern c stats_set_c_2 state = vmo_stats_set_c_2
+extern c stats_init_i state = vmo_stats_init_i
+extern c stats_i_below_ff_array_elems state -> value = vmo_stats_i_below_ff_array_elems
+extern c stats_strcmp state -> value = vmo_stats_strcmp
+extern c stats_has_pre state -> value = vmo_stats_has_pre
+extern c stats_has_fmt_specs_at_post_only state -> value = vmo_stats_has_fmt_specs_at_post_only
+extern c stats_has_fmt_specs_at_pre_only state -> value = vmo_stats_has_fmt_specs_at_pre_only
+extern c stats_log_format_directive_may_only_be_used_encoding state = vmo_stats_log_format_directive_may_only_be_used_encoding
+extern c stats_set_c_type state = vmo_stats_set_c_type
+extern c stats_has_fmt_specs_at_need_input_data state -> value = vmo_stats_has_fmt_specs_at_need_input_data
+extern c stats_has_ost_ist state -> value = vmo_stats_has_ost_ist
+extern c stats_log_format_directive_is_unavailable_because state = vmo_stats_log_format_directive_is_unavailable_because
+extern c stats_advance_i state = vmo_stats_advance_i
+extern c stats_has_c_type state -> value = vmo_stats_has_c_type
+extern c stats_log_invalid_format_directive state = vmo_stats_log_invalid_format_directive
+extern c stats_pthread_mutex_init state = vmo_stats_pthread_mutex_init
+extern c stats_has_ret state -> value = vmo_stats_has_ret
+extern c stats_read_averror state -> value = vmo_stats_read_averror
+extern c stats_set_es_lock_initialized state = vmo_stats_set_es_lock_initialized
+extern c statsfile_init_i state = vmo_statsfile_init_i
+extern c statsfile_i_below_nb_enc_stats_files state -> value = vmo_statsfile_i_below_nb_enc_stats_files
+extern c statsfile_strcmp state -> value = vmo_statsfile_strcmp
+extern c statsfile_set_io_value state = vmo_statsfile_set_io_value
+extern c statsfile_advance_i state = vmo_statsfile_advance_i
+extern c statsfile_grow_array state = vmo_statsfile_grow_array
+extern c statsfile_read_ret state -> value = vmo_statsfile_read_ret
+extern c statsfile_set_esf state = vmo_statsfile_set_esf
+extern c statsfile_log_error_opening_stats_file state = vmo_statsfile_log_error_opening_stats_file
+extern c statsfile_strdup state = vmo_statsfile_strdup
+extern c statsfile_has_esf_path state -> value = vmo_statsfile_has_esf_path
+extern c statsfile_set_io_value_2 state = vmo_statsfile_set_io_value_2
+extern c closestats_init_i state = vmo_closestats_init_i
+extern c closestats_i_below_nb_enc_stats_files state -> value = vmo_closestats_i_below_nb_enc_stats_files
+extern c closestats_freep state = vmo_closestats_freep
+extern c closestats_advance_i state = vmo_closestats_advance_i
+extern c closestats_freep_2 state = vmo_closestats_freep_2
+
+fn ffmpeg_mo_unescape state no_memory -> result
+  unescape_set_pdst_value(state)?
+  if !unescape_has_len(state)?
+    return 0
+  unescape_malloc(state)?
+  if !unescape_has_dst(state)?
+    return no_memory
+  unescape_set_idx(state)?
+  while unescape_has_str_value(state)?
+    if ((unescape_read_str_at(state)? == 92) && unescape_str_at(state)?)
+      unescape_advance_str(state)?
+    else
+      if (unescape_read_str_value(state)? == unescape_read_delim(state)?)
+        break
+    unescape_set_dst_at(state)?
+    unescape_idx_str(state)?
+  if !unescape_has_idx(state)?
+    unescape_freep(state)?
+    return 0
+  unescape_set_dst_at_2(state)?
+  return 0
+
+fn ffmpeg_mo_stats_format state invalid -> result
+  stats_init_next(state)?
+  while stats_has_next_value(state)?
+    stats_unescape(state)?
+    if (stats_read_ret(state)? >> 63)
+      return stats_read_ret(state)?
+    if stats_has_val(state)?
+      stats_grow_array(state)?
+      if (stats_read_ret(state)? >> 63)
+        stats_freep(state)?
+        return stats_read_ret(state)?
+      stats_set_c(state)?
+    if !stats_has_next_value(state)?
+      break
+    stats_advance_next(state)?
+    if (stats_read_ret(state)? >> 63)
+      return stats_read_ret(state)?
+    if !stats_has_val(state)?
+      stats_log_empty_formatting_directive_in(state)?
+      return invalid
+    if !stats_has_next_value(state)?
+      stats_log_missing_closing_brace_in(state)?
+      goto fail
+    stats_advance_next_2(state)?
+    if (stats_read_ret(state)? >> 63)
+      goto fail
+    stats_set_c_2(state)?
+    stats_init_i(state)?
+    while stats_i_below_ff_array_elems(state)?
+      if !stats_strcmp(state)?
+        if ((stats_has_pre(state)? && stats_has_fmt_specs_at_post_only(state)?) || (!stats_has_pre(state)? && stats_has_fmt_specs_at_pre_only(state)?))
+          stats_log_format_directive_may_only_be_used_encoding(state)?
+          goto fail
+        stats_set_c_type(state)?
+        if (stats_has_fmt_specs_at_need_input_data(state)? && !stats_has_ost_ist(state)?)
+          stats_log_format_directive_is_unavailable_because(state)?
+        break
+      stats_advance_i(state)?
+    if !stats_has_c_type(state)?
+      stats_log_invalid_format_directive(state)?
+      goto fail
+    fail:
+    stats_freep(state)?
+    if (stats_read_ret(state)? >> 63)
+      return stats_read_ret(state)?
+  stats_pthread_mutex_init(state)?
+  if stats_has_ret(state)?
+    return stats_read_averror(state)?
+  stats_set_es_lock_initialized(state)?
+  if (stats_read_ret(state)? >> 63)
+    return stats_read_ret(state)?
+  return 0
+
+fn ffmpeg_mo_stats_file state no_memory -> result
+  statsfile_init_i(state)?
+  while statsfile_i_below_nb_enc_stats_files(state)?
+    if !statsfile_strcmp(state)?
+      statsfile_set_io_value(state)?
+      return 0
+    statsfile_advance_i(state)?
+  statsfile_grow_array(state)?
+  if (statsfile_read_ret(state)? >> 63)
+    return statsfile_read_ret(state)?
+  statsfile_set_esf(state)?
+  if (statsfile_read_ret(state)? >> 63)
+    statsfile_log_error_opening_stats_file(state)?
+    return statsfile_read_ret(state)?
+  statsfile_strdup(state)?
+  if !statsfile_has_esf_path(state)?
+    return no_memory
+  statsfile_set_io_value_2(state)?
+  return 0
+
+fn ffmpeg_mo_close_stats state
+  closestats_init_i(state)?
+  while closestats_i_below_nb_enc_stats_files(state)?
+    closestats_freep(state)?
+    closestats_advance_i(state)?
+  closestats_freep_2(state)?

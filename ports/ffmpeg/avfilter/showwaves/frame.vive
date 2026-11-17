@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg showwaves, Copyright (c) 2012 Stefano Sabatini.
+import ../../avutil/rational/rational.vive
+resource WaveFrame raw:word
+places global:mutbytes
+places: word
+arithmetic wrapping
+
+extern c backward ctx -> status = vwx_backward
+extern c stop ctx status = vwx_stop
+extern c consume ctx count -> handle status = vwx_consume
+extern c forward_status ctx -> closed = vwx_forward_status
+extern c wanted ctx -> yes = vwx_wanted
+extern c request ctx = vwx_request
+extern c request_one ctx -> code = vwx_request_one
+extern c has_picture ctx -> yes = vwx_has_picture
+extern c new_picture ctx = vwx_new_picture
+extern c prepare ctx = vwx_prepare
+extern c trace ctx input -> delay = vwx_trace
+extern c pts frame -> time = vwx_pts
+extern c submit ctx time delay -> code = vwx_submit
+extern c release frame = vwx_release
+extern c enqueue ctx frame -> count = vwx_enqueue
+extern c first_node ctx -> node = vwx_first_node
+extern c scan_node ctx node total last -> next = vwx_scan_node
+extern c no_samples ctx = vwx_too_few
+extern c column_size ctx samples = vwx_log_columns
+extern c pop ctx -> frame = vwx_pop
+extern c dispose ctx = vwx_dispose
+
+private fn discard take owned:WaveFrame
+  unpack owned raw
+  release raw either
+
+private fn ensure_picture ctx oom -> status
+  has_picture ctx has ?
+  if !has
+    new_picture ctx else memory
+    prepare ctx ?
+  return 0
+  memory:
+  return oom
+
+private fn stream ctx frame oom -> code
+  let audio:WaveFrame
+  raw = frame
+  pack audio raw
+  ensure_picture ctx oom result else abort
+  if result >> 63
+    discard audio either
+    return result
+  trace ctx frame delay else abort
+  pts frame time else abort
+  submit ctx time delay result2 else abort
+  discard audio either
+  return result2
+  abort:
+  discard audio either
+  fail
+
+fn wave_activate ctx global width n d oom not_ready -> code
+  backward ctx reversed ?
+  if reversed
+    stop ctx reversed ?
+    return 0
+  old_n = global.u64le[16]
+  old_d = global.u64le[24]
+  av_mul_q width 1 n d step step_d ?
+  av_add_q old_n old_d step step_d num den ?
+  take_count = (num + den / 2) / den
+  consume ctx take_count input status ?
+  if status >> 63 return status
+  if status
+    av_sub_q num den take_count 1 next next_d ?
+    global.u64le[16] = next
+    global.u64le[24] = next_d
+    stream ctx input oom code ?
+    return
+  forward_status ctx closed ?
+  if closed return 0
+  wanted ctx needs ?
+  if needs
+    request ctx ?
+    return 0
+  return not_ready
+
+fn wave_picture_input ctx global input oom -> code
+  let audio:WaveFrame
+  raw = input
+  pack audio raw
+  ensure_picture ctx oom result else abort
+  if result >> 63
+    discard audio either
+    return result
+  # The queue owns each frame until teardown, including after publication.
+  enqueue ctx input count else memory
+  unpack audio transferred
+  total = global.u64le[32]
+  global.u64le[32] = total + count
+  return 0
+  memory:
+  discard audio either
+  return oom
+  abort:
+  discard audio either
+  fail
+
+private fn picture ctx global width invalid -> code
+  total = global.u64le[32]
+  per_column = total / width
+  if !per_column
+    no_samples ctx ?
+    return invalid
+  last = per_column + total % width
+  column_size ctx per_column ?
+  global.u64le[40] = 0
+  global.u64le[48] = 0
+  first_node ctx start ?
+  node = start
+  while node
+    scan_node ctx node per_column last following ?
+    node = following
+    drop following
+  submit ctx 0 0 code ?
+
+fn wave_picture_request ctx global width eof invalid -> code
+  request_one ctx result ?
+  if result == eof
+    has_picture ctx has ?
+    if has
+      picture ctx global width invalid ignored ?
+  return result
+
+fn wave_uninit ctx
+  again:
+  pop ctx frame ?
+  if frame
+    release frame ?
+    drop frame
+    goto again
+  dispose ctx ?

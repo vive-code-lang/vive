@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-snow-decoder use the Surface Snow decoder [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2063,4 +2064,5 @@
+     libmodplug
+     libmp3lame
++    libvive_snow_decoder
+     libmysofa
+     liboapv
+@@ -7325,4 +7327,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_snow_decoder && { require libvive_snow_decoder snow_decoder.h vive_snow_read_code -lvive_snow_decoder;
++    avcodec_extralibs="$avcodec_extralibs libvive_snow_decoder_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavcodec/snowdec.c
++++ b/libavcodec/snowdec.c
+@@ -32,4 +32,7 @@
+ #include "mathops.h"
+ 
++#if CONFIG_LIBVIVE_SNOW_DECODER
++#include <snow_decoder_adapter.h>
++#else
+ static inline int get_symbol(RangeCoder *c, uint8_t *state, int is_signed)
+ {
+@@ -824,4 +827,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_snow_decoder = {
+     .p.name         = "snow",

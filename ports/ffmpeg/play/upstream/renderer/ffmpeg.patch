@@ -1,0 +1,152 @@
+--- a/configure
++++ b/configure
+@@ -337,4 +337,5 @@
+                            if gnutls, libtls or mbedtls is not used [no]
+   --enable-pocketsphinx    enable PocketSphinx, needed for asr filter [no]
++  --enable-libvive-ffplay-renderer run checked FFplay Vulkan device and frame control [no]
+   --disable-sndio          disable sndio support [autodetect]
+   --disable-schannel       disable SChannel SSP, needed for TLS support on
+@@ -2124,4 +2125,5 @@
+ "
+ 
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_renderer"
+ HWACCEL_AUTODETECT_LIBRARY_LIST="
+     amf
+@@ -2664,4 +2666,5 @@
+     $TOOLCHAIN_FEATURES
+     $TYPES_LIST
++    ffplay_vulkan_renderer
+     gzip
+     ioctl_posix
+@@ -7517,4 +7520,7 @@
+ fi
+ 
++enabled libvive_ffplay_renderer && { require libvive_ffplay_renderer vive_ffplay_renderer.h vive_play_vk_numeric_option -lvive_ffplay_renderer;
++                                        ffplay_extralibs="$ffplay_extralibs libvive_ffplay_renderer_extralibs"; }
++
+ if enabled sdl2; then
+     SDL2_CONFIG="${cross_prefix}sdl2-config"
+@@ -7532,4 +7538,8 @@
+     fi
+ fi
++
++enabled_all libplacebo sdl2 &&
++    test_cpp_condition SDL_version.h "SDL_VERSION_ATLEAST(2, 0, 6)" $sdl2_cflags &&
++    check_cpp_condition ffplay_vulkan_renderer libplacebo/config.h "PL_API_VER >= 278" $libplacebo_cflags
+ 
+ if enabled decklink; then
+--- a/fftools/ffplay_renderer.c
++++ b/fftools/ffplay_renderer.c
+@@ -23,13 +23,5 @@
+ #include "ffplay_renderer.h"
+ 
+-#if (SDL_VERSION_ATLEAST(2, 0, 6) && CONFIG_LIBPLACEBO)
+-/* Get PL_API_VER */
+-#include <libplacebo/config.h>
+-#define HAVE_VULKAN_RENDERER (PL_API_VER >= 278)
+-#else
+-#define HAVE_VULKAN_RENDERER 0
+-#endif
+-
+-#if HAVE_VULKAN_RENDERER
++#if HAVE_FFPLAY_VULKAN_RENDERER
+ 
+ #if defined(_WIN32) && !defined(VK_USE_PLATFORM_WIN32_KHR)
+@@ -62,5 +54,5 @@
+ };
+ 
+-#if HAVE_VULKAN_RENDERER
++#if HAVE_FFPLAY_VULKAN_RENDERER
+ 
+ typedef struct RendererContext {
+@@ -106,4 +98,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_FFPLAY_RENDERER
+ static inline int enable_debug(const AVDictionary *opt)
+ {
+@@ -112,4 +105,6 @@
+     return debug;
+ }
++
++#endif /* CONFIG_LIBVIVE_FFPLAY_RENDERER */
+ 
+ static void hwctx_lock_queue(void *priv, uint32_t qf, uint32_t qidx)
+@@ -135,4 +130,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_FFPLAY_RENDERER
+ static int add_instance_extension(const char **ext, unsigned num_ext,
+                                   const AVDictionary *opt,
+@@ -288,4 +284,6 @@
+ }
+ 
++#endif /* CONFIG_LIBVIVE_FFPLAY_RENDERER */
++
+ static void placebo_lock_queue(struct AVHWDeviceContext *dev_ctx,
+                        uint32_t queue_family, uint32_t index)
+@@ -313,4 +311,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_RENDERER
++#include "ffplay_renderer_device.h"
++#else
+ static int get_decode_queue(VkRenderer *renderer, int *index, int *count)
+ {
+@@ -540,4 +541,6 @@
+ }
+ 
++#endif /* CONFIG_LIBVIVE_FFPLAY_RENDERER */
++
+ static int get_hw_dev(VkRenderer *renderer, AVBufferRef **dev)
+ {
+@@ -548,4 +551,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_RENDERER
++#include "ffplay_renderer_frames.h"
++#else
+ static int create_hw_frame(VkRenderer *renderer, AVFrame *frame)
+ {
+@@ -801,4 +807,7 @@
+ }
+ 
++#endif /* CONFIG_LIBVIVE_FFPLAY_RENDERER */
++
++#if !CONFIG_LIBVIVE_FFPLAY_RENDERER
+ static void destroy(VkRenderer *renderer)
+ {
+@@ -832,4 +841,6 @@
+ }
+ 
++#endif /* CONFIG_LIBVIVE_FFPLAY_RENDERER */
++
+ static const AVClass vulkan_renderer_class = {
+         .class_name = "Vulkan Renderer",
+@@ -838,4 +849,5 @@
+ };
+ 
++#if !CONFIG_LIBVIVE_FFPLAY_RENDERER
+ VkRenderer *vk_get_renderer(void)
+ {
+@@ -857,6 +869,9 @@
+ }
+ 
++#endif
++
+ #else
+ 
++#if !CONFIG_LIBVIVE_FFPLAY_RENDERER
+ VkRenderer *vk_get_renderer(void)
+ {
+@@ -864,4 +879,10 @@
+ }
+ 
++#endif
++
++#endif
++
++#if CONFIG_LIBVIVE_FFPLAY_RENDERER
++#include "ffplay_renderer_factory.h"
+ #endif
+ 

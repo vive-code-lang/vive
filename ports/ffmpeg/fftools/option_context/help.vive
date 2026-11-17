@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_opt.c
+places: word
+arithmetic wrapping
+
+extern c first name -> value = voc_help_first
+extern c long_name name -> yes = voc_help_long
+extern c full_name name -> yes = voc_help_full
+extern c unknown name = voc_help_unknown
+extern c usage() = voc_help_usage
+extern c introduction() = voc_help_intro
+extern c option_flags() -> exit_flag expert file input output stream video audio sub data = voc_help_flags
+extern c section index required excluded = voc_help_section
+extern c newline() = voc_help_newline
+extern c classes() -> swscale resample codec_flags audio_flags filter_flags bsf_flags = voc_help_classes
+extern c show_class index flags = voc_help_class
+
+fn pair advanced index required excluded extra_required extra_excluded
+  section(index, required, excluded)?
+  if advanced
+    section(index + 1, extra_required, extra_excluded)?
+
+fn ffmpeg_oc_help name
+  advanced, avoptions = 0, 0
+  if name && first(name)?
+    if long_name(name)?
+      advanced = 1
+    else
+      if full_name(name)?
+        advanced, avoptions = 1, 1
+      else
+        unknown(name)?
+  usage()?
+  introduction()?
+  exit_flag, expert, file, input, output, stream, video, audio, sub, data = option_flags()?
+  all_media = video | audio | sub | data
+  pair(advanced, 0, exit_flag, expert, exit_flag | expert, 0)?
+  pair(advanced, 2, 0, file | exit_flag | expert, expert, file | exit_flag)?
+  req = file | input | output
+  omit = exit_flag | stream | all_media
+  pair(advanced, 4, req, omit | expert, req | expert, omit)?
+  req = file | input
+  omit = exit_flag | stream | output | all_media
+  pair(advanced, 6, req, omit | expert, req | expert, omit)?
+  req = file | output
+  omit = exit_flag | stream | input | all_media
+  pair(advanced, 8, req, omit | expert, req | expert, omit)?
+  omit = exit_flag | all_media
+  pair(advanced, 10, stream, omit | expert, stream | expert, omit)?
+  omit = audio | sub | data
+  pair(advanced, 12, video, omit | expert, video | expert, omit)?
+  omit = video | sub | data
+  pair(advanced, 14, audio, omit | expert, audio | expert, omit)?
+  omit = video | audio | data
+  pair(advanced, 16, sub, omit | expert, sub | expert, omit)?
+  if advanced
+    section(18, data, video | audio | sub)?
+  newline()?
+  if avoptions
+    swscale, resample, codec_flags, audio_flags, filter_flags, bsf_flags = classes()?
+    show_class(0, codec_flags)?
+    show_class(1, codec_flags)?
+    if swscale
+      show_class(2, codec_flags)?
+    if resample
+      show_class(3, audio_flags)?
+    show_class(4, filter_flags)?
+    show_class(5, bsf_flags)?

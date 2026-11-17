@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layout of the sixteen immutable VLC books used by the SVQ1 decoder.
+import ../bitstream/vlc_explicit.vive
+places: word
+arithmetic wrapping
+
+extern c materialize job book width unit first big -> next = ff_vive_svq1_materialize
+
+fn svq1_book pairs:bytes edit order twin bins stack cells:mutbytes, unit width first big -> next
+  return ff_vlc_explicit(pairs, edit order, edit twin, edit bins, edit stack, edit cells, unit, width, first, big)?
+
+fn svq1_tables job, roots:mutbytes big
+  first = 0
+  for book in 0..16
+    bits = 3
+    if book == 1
+      bits = 7
+    if book >= 2 && book < 8
+      bits = 4
+    if book >= 14
+      bits = book - 6
+    unit = 1 + (book >= 14)
+    roots.u32le[4 * book] = first
+    first = materialize(job, book, bits, unit, first, big)?

@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg's libavutil/vulkan.c.
+import select.vive
+places: word
+arithmetic wrapping
+namespace vkbuf
+
+extern c missing ctx flags = ff_vive_vkb_missing
+extern c memory_alloc ctx size index chain out -> code = ff_vive_vkb_memory_alloc
+extern c record_flags ctx index output = ff_vive_vkb_record_flags
+extern c debug_create ctx size usage flags = ff_vive_vkb_debug_create
+extern c driver_create ctx buf size usage chain -> code = ff_vive_vkb_spawn
+extern c requirements ctx buf plan -> preferred required = ff_vive_vkb_requirements
+extern c dedicated plan buf chain -> desc = ff_vive_vkb_dedicated
+extern c address_chain plan chain -> desc = ff_vive_vkb_address_chain
+extern c allocate_req ctx buf plan flags chain -> status = ff_vive_vkb_allocate_req
+extern c bind_memory ctx buf -> code = ff_vive_vkb_bind_memory
+extern c device_address ctx buf = ff_vive_vkb_device_address
+extern c publish_size buf size = ff_vive_vkb_publish_size
+extern c report ctx kind code = ff_vive_vkb_report
+
+extern c item table i -> buf = ff_vive_vkb_item
+extern c map_memory ctx buf -> addr code = ff_vive_vkb_map_memory
+extern c set_mapping buf addr = ff_vive_vkb_set_mapping
+extern c set_out table i addr = ff_vive_vkb_set_out
+extern c range_flags buf -> flags host = ff_vive_vkb_range_flags
+extern c grow work used total -> ok = ff_vive_vkb_grow
+extern c store_range work i buf offset size = ff_vive_vkb_range
+extern c writeback ctx work n -> code = ff_vive_vkb_writeback
+extern c invalidate ctx work n -> code = ff_vive_vkb_invalidate
+extern c unmap_memory ctx buf = ff_vive_vkb_unmap_memory
+
+extern c has_device ctx -> exists = ff_vive_vkb_has_device
+extern c handles buf -> raw memory host mapped = ff_vive_vkb_handles
+extern c unmap_one ctx buf = ff_vive_vkb_unmap_one
+extern c destroy_buf ctx buf = ff_vive_vkb_destroy_buf
+extern c free_memory ctx buf = ff_vive_vkb_free_memory
+extern c drop_host buf = ff_vive_vkb_drop_host
+extern c clear_handles buf = ff_vive_vkb_clear_handles
+extern c zero_record size -> p = ff_vive_vkb_zero_record
+extern c free_record p = ff_vive_vkb_free_record
+extern c wrap_record ctx buf size -> ref = ff_vive_vkb_wrap_record
+extern c set_result slot ref = ff_vive_vkb_set_result
+extern c pool_at slot -> pool = ff_vive_vkb_pool_at
+extern c new_pool ctx slot -> pool = ff_vive_vkb_new_pool
+extern c fetch pool -> ref = ff_vive_vkb_fetch
+extern c info ref -> data size = ff_vive_vkb_info
+extern c capacity buf -> size = ff_vive_vkb_capacity
+extern c reset buf = ff_vive_vkb_reset
+extern c create_buf ctx buf size chain usage flags -> code = ff_vive_vkb_create_buf
+extern c map_one ctx buf -> code = ff_vive_vkb_map_one
+extern c retain ref -> held = ff_vive_vkb_retain
+extern c drop_ref ref = ff_vive_vkb_drop
+extern c host_props ctx plan aligned want_address -> types create_chain import_chain code = ff_vive_vkb_host_props
+extern c prepare_import ctx plan size allowed = ff_vive_vkb_prepare_import
+extern c publish_host buf ref src offset size coherent = ff_vive_vkb_publish_host
+
+fn allocate ctx size index typecount requested chain flags_out mem_out invalid nomem -> status
+  if index == typecount
+    missing(ctx, requested)?
+    return invalid
+  code = memory_alloc(ctx, size, index, chain, mem_out)?
+  if code != 0 return nomem
+  if flags_out != 0
+    record_flags(ctx, index, flags_out)?
+  return 0
+
+fn create ctx buf plan size chain alloc_chain usage flags visible address alignment size_mask external -> status
+  debug_create(ctx, size, usage, flags)?
+  size_aligned = size
+  if (flags & visible) != 0
+    size_aligned = align(size, alignment)?
+    size_aligned &= size_mask
+  code = driver_create(ctx, buf, size_aligned, usage, chain)?
+  if code != 0
+    report(ctx, 0, code)?
+    return external
+  prefer, require = requirements(ctx, buf, plan)?
+  ext = alloc_chain
+  if (prefer | require) != 0
+    ext = dedicated(plan, buf, ext)?
+  if (usage & address) != 0
+    ext = address_chain(plan, ext)?
+  rc = allocate_req(ctx, buf, plan, flags, ext)?
+  if rc != 0 return rc
+  code = bind_memory(ctx, buf)?
+  if code != 0
+    report(ctx, 1, code)?
+    return external
+  if (usage & address) != 0
+    device_address(ctx, buf)?
+  publish_size(buf, size)?
+  return 0
+
+private fn submit ctx work n flush message external -> status
+  if n == 0 return 0
+  if flush != 0
+    code = writeback(ctx, work, n)?
+  else
+    code = invalidate(ctx, work, n)?
+  if code == 0 return 0
+  report(ctx, message, code)?
+  return external
+
+# Submit non-coherent ranges together. A large table can stay on the stack
+# when most entries are coherent. Grow only when the stack space is full.
+private fn batch ctx table n work inline_count coherent flush external nomem -> status
+  used = 0
+  for i in 0..n
+    b = item(table, i)?
+    flags, host = range_flags(b)?
+    if flush != 0
+      guard host == 0
+    if (flags & coherent) == 0
+      if used == inline_count
+        ok = grow(work, used, n)?
+        if ok == 0 return nomem
+      store_range(work, used, b, 0, 0xffffffffffffffff)?
+      used += 1
+  kind = 3
+  if flush != 0
+    kind = 4
+  return submit(ctx, work, used, flush, kind, external)?
+
+fn mappings ctx table output count work inline_count coherent refresh undo external nomem -> status
+  if count >= 0x8000000000000000 return 0
+  rc = 0
+  if undo == 0
+    for i in 0..count
+      b = item(table, i)?
+      addr, code = map_memory(ctx, b)?
+      if code != 0
+        report(ctx, 2, code)?
+        return external
+      set_mapping(b, addr)?
+      if output != 0
+        set_out(output, i, addr)?
+  if refresh != 0
+    rc = batch(ctx, table, count, work, inline_count, coherent, undo, external, nomem)?
+  if undo != 0
+    for i in 0..count
+      b = item(table, i)?
+      unmap_memory(ctx, b)?
+      set_mapping(b, 0)?
+  return rc
+
+fn flush_one ctx buf work offset size flush coherent external -> status
+  flags, host = range_flags(buf)?
+  if host != 0 return 0
+  if (flags & coherent) != 0 return 0
+  store_range(work, 0, buf, offset, size)?
+  return submit(ctx, work, 1, flush, 4, external)?
+
+fn release_buf ctx buf
+  guard buf != 0 else done
+  live = has_device(ctx)?
+  guard live != 0 else done
+  _, _, host, mapped = handles(buf)?
+  if mapped != 0
+    if host == 0
+      unmap_one(ctx, buf)?
+  raw, _, _, _ = handles(buf)?
+  if raw != 0
+    destroy_buf(ctx, buf)?
+  _, mem, _, _ = handles(buf)?
+  if mem != 0
+    free_memory(ctx, buf)?
+  _, _, host, _ = handles(buf)?
+  if host != 0
+    drop_host(buf)?
+  clear_handles(buf)?
+  done:
+
+fn dispose ctx buf
+  release_buf(ctx, buf)?
+  free_record(buf)?
+
+fn new_ref ctx size -> result
+  b = zero_record(size)?
+  if b == 0 return 0
+  ref = wrap_record(ctx, b, size)?
+  if ref == 0
+    free_record(b)?
+  return ref
+
+fn pooled ctx pool_slot output size chain usage props visible nomem -> status
+  set_result(output, 0)?
+  pool = pool_at(pool_slot)?
+  if pool == 0
+    pool = new_pool(ctx, pool_slot)?
+    if pool == 0 return nomem
+  ref = fetch(pool)?
+  set_result(output, ref)?
+  if ref == 0 return nomem
+  b, _ = info(ref)?
+  n = capacity(b)?
+  if n >= size return 0
+  release_buf(ctx, b)?
+  reset(b)?
+  rc = create_buf(ctx, b, size, chain, usage, props)?
+  if rc >= 0x8000000000000000
+    goto failed
+  if (props & visible) != 0
+    rc = map_one(ctx, b)?
+    if rc >= 0x8000000000000000
+      goto failed
+  return 0
+  failed:
+  drop_ref(ref)?
+  set_result(output, 0)?
+  return rc
+
+fn host_map ctx output src backing plan usage record_bytes alignment host_alignment size_mask address visible coherent invalid nomem external -> status
+  set_result(output, 0)?
+  offset = src % host_alignment
+  want = usage & address
+  types, create_ext, imp, code = host_props(ctx, plan, src - offset, want)?
+  if code != 0 return invalid
+  if types == 0 return invalid
+  ref = retain(backing)?
+  if ref == 0 return nomem
+  base, span = info(backing)?
+  n = (offset + span - (src - base)) & size_mask
+  n = align(n, alignment)?
+  n = align(n & size_mask, host_alignment)?
+  n &= size_mask
+  b = zero_record(record_bytes)?
+  if b == 0
+    drop_ref(ref)?
+    return nomem
+  prepare_import(ctx, plan, n, types)?
+  rc = allocate_req(ctx, b, plan, visible, imp)?
+  if rc >= 0x8000000000000000
+    goto abandon
+  code = driver_create(ctx, b, n, usage, create_ext)?
+  if code != 0
+    free_memory(ctx, b)?
+    rc = external
+    goto abandon
+  code = bind_memory(ctx, b)?
+  if code != 0
+    free_memory(ctx, b)?
+    destroy_buf(ctx, b)?
+    rc = external
+    goto abandon
+  if want != 0
+    device_address(ctx, b)?
+  publish_host(b, ref, src, offset, n, coherent)?
+  held = wrap_record(ctx, b, record_bytes)?
+  set_result(output, held)?
+  if held == 0
+    dispose(ctx, b)?
+    return nomem
+  return 0
+  abandon:
+  drop_ref(ref)?
+  free_record(b)?
+  return rc

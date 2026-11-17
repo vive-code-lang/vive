@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RK Audio stream parameters, per-frame channel state and planar output.
+import models.vive
+places: word
+places src left right:bytes
+places fields shared models config signal delta out_l out_r:mutbytes
+arithmetic wrapping
+
+fn rka_header src fields -> effect accepted qfactor
+  if src.len < 16 return 0, 0, 0
+  depth = src[13]
+  fields.u32le[0] = depth
+  if depth != 8 && depth != 16 return 1, 0, 0
+  channels = src[12]
+  fields.u32le[4] = channels
+  if !channels || channels > 2 return 3, 0, 0
+  alignment = channels * (depth >> 3)
+  total = src.u32le[4] / alignment
+  frame = 131072 / alignment
+  remainder = total % frame
+  flags = src[15]
+  correlated = flags & 1
+  q = src[14] & 15
+  vrq = 0
+  initial = q
+  if flags & 4 && q
+    vrq = min(q, 8)
+    initial = 2
+    q = 0 - q
+  write fields[8] u32le(frame, remainder, correlated, initial, vrq)
+  return 7, 1, q
+
+fn rka_reset_channel shared models config signal delta rate
+  rka_shared_init(shared)?
+  rka_models_init(models)?
+  config.u32le[8] = (((rate << 13) / 44100) & 0xfffffffc)
+  config.u32le[12] = 1
+  for i in 0..signal.len
+    signal[i] = 0
+  for i in 0..delta.len
+    delta[i] = 0
+
+fn rka_emit left right out_l out_r at count depth paired big
+  for i in 0..count
+    a = left.u32le[4*(2560+i)]
+    b = 0
+    if paired
+      d = right.u32le[4*(2560+i)]
+      b = ((a * 2 - d + 1) & 0xffffffff) >> 1
+      a = ((a * 2 + d + 1) & 0xffffffff) >> 1
+    if depth == 16
+      out_l.u16(big)[2*(at+i)] = a & 65535
+      if paired
+        out_r.u16(big)[2*(at+i)] = b & 65535
+    else
+      out_l[at+i] = (a + 127) & 255
+      if paired
+        out_r[at+i] = (b + 127) & 255
+
+extern c channel_start ctx ch = ff_vive_rka_channel_start
+extern c channel_run ctx ch -> count = ff_vive_rka_channel_run
+extern c acquire ctx count -> code = ff_vive_rka_frame_acquire
+extern c output ctx ch start count paired = ff_vive_rka_frame_output
+
+fn rka_packet ctx size frame final channels correlated invalid -> code emitted frames
+  for ch in 0..channels
+    channel_start(ctx, ch)?
+  rc = acquire(ctx, frame)?
+  if rc >> 63 != 0 return rc, 0, frame
+  limit = frame
+  n = 0
+  if channels == 2 && correlated
+    while n < limit
+      first = channel_run(ctx, 0)?
+      if !first
+        limit = n
+        goto finish
+      if first >> 63 != 0 || n + first > limit return invalid, 0, limit
+      second = channel_run(ctx, 1)?
+      if !second
+        limit = n
+        goto finish
+      if second >> 63 != 0 || n + second > limit return invalid, 0, limit
+      output(ctx, 0, n, second, 1)?
+      n += second
+  else
+    while n < limit
+      step = 0
+      for ch in 0..channels
+        count = channel_run(ctx, ch)?
+        if !count
+          limit = n
+          goto finish
+        if count >> 63 != 0 || n + count > limit return invalid, 0, limit
+        output(ctx, ch, n, count, 0)?
+        step = count
+      n += step
+  finish:
+  if limit < frame && limit > final
+    limit = final
+  return size, 1, limit

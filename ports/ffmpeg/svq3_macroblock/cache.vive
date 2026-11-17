@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Signed neighbor modes and 4x4 vector-cache layout from FFmpeg's SVQ3 decoder.
+import ../bitstream/msb_codes.vive
+places: word
+arithmetic wrapping
+
+fn svq3_mb_precision src:bytes state:mutbytes half third -> mode
+  if third
+    bit = ff_msb_take(src, state, 1)?
+    if half == (bit == 0) return 3
+  if half
+    bit = ff_msb_take(src, state, 1)?
+    if third == (bit == 0) return 2
+  return 1
+
+fn svq3_mb_residual_golomb src:bytes state:mutbytes signed -> number
+  if signed return ff_msb_interleaved_se(src, state)?
+  return ff_msb_interleaved_ue(src, state)?
+
+private fn ring_index mb2br:bytes at big -> pos
+  return mb2br.u32(big)[at * 4]
+
+fn svq3_mb_neighbors ring mb2br motion:bytes cache refs:mutbytes x y mb width ms pitch big
+  base = 4 * (x + y * pitch)
+  left = 0
+  if x
+    left_at = ring_index(mb2br, mb - 1, big)?
+    left = ring[left_at + 6] != 255
+  for i in 0..4
+    v = 0
+    if left
+      v = motion.u32le[4 * (base - 1 + i * pitch)]
+    cache.u32le[4 * (11 + i * 8)] = v
+  if y == 0
+    refs.u64le[3] = 0xfefefefefefefefe
+    return
+  top = ring_index(mb2br, mb - ms, big)?
+  active = if ring[top] == 255 then 254 else 1
+  for i in 0..4
+    cache.u32le[4 * (4 + i)] = motion.u32le[4 * (base - pitch + i)]
+    refs[4 + i] = active
+  flags = 254
+  if x + 1 < width
+    cache.u32le[4 * 8] = motion.u32le[4 * (base - pitch + 4)]
+    next = ring_index(mb2br, mb - ms + 1, big)?
+    if active != 254 && ring[next + 6] != 255
+      flags = 1
+  refs[8] = flags
+  flags = 254
+  if x
+    cache.u32le[4 * 3] = motion.u32le[4 * (base - pitch - 1)]
+    prev = ring_index(mb2br, mb - ms - 1, big)?
+    if ring[prev + 3] != 255
+      flags = 1
+  refs[3] = flags
+
+fn svq3_mb_zero_motion mv:mutbytes x y pitch
+  base = 4 * (x + y * pitch)
+  for i in 0..4
+    at = 4 * (base + i * pitch)
+    mv.u64le[at] = 0
+    mv.u64le[at + 8] = 0
+
+fn svq3_mb_reset ring nz:mutbytes at kind picture
+  if kind != 1
+    ring.u64le[at] = 0x0202020202020202
+  if kind != 0x20000 || picture == 3
+    for i in 1..15
+      nz.u64le[i * 8] = 0
+
+private table mode_pair u8
+  0 0 1 0 0 1 0 2 1 1
+  2 0 3 0 2 1 1 2 0 3
+  0 4 1 3 2 2 3 1 4 0
+  4 1 3 2 2 3 1 4 2 4
+  3 3 4 2 4 3 3 4 4 4
+end
+
+private table mode_by_neighbor u8
+  2 255 255 255 255 2 1 255 255 255 1 2 255 255 255
+  2 1 255 255 255 1 2 255 255 255 1 2 255 255 255
+  0 2 255 255 255 0 2 1 4 3 0 1 2 4 3
+  0 2 1 4 3 2 0 1 3 4 0 4 2 1 3
+  2 0 255 255 255 2 1 0 4 3 1 2 4 0 3
+  2 1 0 4 3 2 1 4 3 0 1 2 4 0 3
+  2 0 255 255 255 2 0 1 4 3 1 2 0 4 3
+  2 1 0 4 3 2 1 3 4 0 2 4 1 0 3
+  0 2 255 255 255 0 2 1 3 4 1 2 3 0 4
+  2 0 1 3 4 2 1 3 0 4 2 0 4 3 1
+  0 2 255 255 255 0 2 4 1 3 1 4 2 0 3
+  4 2 0 1 3 2 0 1 4 3 4 2 1 0 3
+end
+
+# Map signed missing samples (-1) to the first row or column of the mode table.
+private fn prediction upper left rank -> mode
+  row = (upper + 1) & 255
+  col = (left + 1) & 255
+  return mode_by_neighbor[(6 * row + col) * 5 + rank]
+
+fn svq3_mb_small src:bytes state:mutbytes mb2br scan:bytes ring cache:mutbytes x y mb ms raw big -> top left fault detail
+  t = if y == 0 then 0x33ff else 0xffff
+  l = if x == 0 then 0x5f5f else 0xffff
+  for i in 0..5
+    cache.u64le[i * 8] = 0xffffffffffffffff
+  if raw == 8
+    if x
+      from = ring_index(mb2br, mb - 1, big)?
+      for i in 0..4
+        cache[11 + i * 8] = ring[from + 6 - i]
+      if cache[11] == 255
+        l = 0x5f5f
+    if y
+      from = ring_index(mb2br, mb - ms, big)?
+      cache.u32le[4] = ring.u32le[from]
+      if cache[4] == 255
+        t = 0x33ff
+    for i in 0..8
+      code = ff_msb_interleaved_ue(src, state)?
+      if code >= 25 return t, l, 1, code
+      at = Word(scan[2 * i])
+      first = prediction(Word(cache[at - 8]), Word(cache[at - 1]), Word(mode_pair[2 * code]))?
+      cache[at] = first
+      second = prediction(Word(cache[at - 7]), first, Word(mode_pair[2 * code + 1]))?
+      cache[at + 1] = second
+      if first == 255 || second == 255 return t, l, 2, 0
+  else
+    for y0 in 0..4
+      cache.u32le[12 + y0 * 8] = 0x02020202
+  at = ring_index(mb2br, mb, big)?
+  ring.u32le[at] = cache.u32le[36]
+  ring[at + 4] = cache[31]
+  ring[at + 5] = cache[23]
+  ring[at + 6] = cache[15]
+  if raw == 33
+    for y0 in 0..4
+      cache.u32le[12 + y0 * 8] = 0x0b0b0b0b
+    return 0x33ff, 0x5f5f, 0, 0
+  return t, l, 0, 0
+
+fn svq3_mb_prepare_coeff dc nz:mutbytes scan:bytes slot separate mark
+  if separate
+    for i in 0..4
+      dc.u64le[8 * i] = 0
+  if mark
+    nz[Word(scan[slot])] = 1

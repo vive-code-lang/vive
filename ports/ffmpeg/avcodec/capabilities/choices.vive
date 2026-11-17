@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Both AVColorRange and AVAlphaMode use zero as the terminator. The full list
+# and its singletons share permanent storage so returned addresses stay stable.
+table mask_choices u8
+  1 2 0 1 0
+end

@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-rv34-vectors enable Surface RealVideo motion vector syntax and prediction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_rv34_vectors
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_rv34_vectors && { require libvive_rv34_vectors rv34_vectors.h vive_rv34_mv_syntax -lvive_rv34_vectors;
++    avcodec_extralibs="$avcodec_extralibs libvive_rv34_vectors_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/rv34.c
++++ b/libavcodec/rv34.c
+@@ -863,4 +863,7 @@
+ 
+ /** number of motion vectors in each macroblock type */
++#if CONFIG_LIBVIVE_RV34_VECTORS
++#include <rv34_vectors_adapter.h>
++#else
+ static const int num_mvs[RV34_MB_TYPES] = { 0, 0, 1, 4, 1, 1, 0, 0, 2, 2, 2, 1 };
+ 
+@@ -963,4 +966,5 @@
+     return 0;
+ }
++#endif
+ /** @} */ // mv group
+ 

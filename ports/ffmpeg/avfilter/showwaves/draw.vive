@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg showwaves, Copyright (c) 2012 Stefano Sabatini.
+import raster.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+private fn channel_height height channels split -> part
+  if split return height / channels
+  return height
+
+private fn draw_one pic previous:mutbytes, colors:bytes, x ch height stride depth split mode scale full sample:word
+  base = x * depth
+  if split
+    base += ch * height * stride
+  old = previous.u16le[ch * 2]
+  rgba = colors.u32le[ch * 4]
+  wave_draw pic base height stride depth mode scale full sample old rgba after ?
+  previous.u16le[ch * 2] = after
+
+fn wave_stream src:bytes, pic history previous global:mutbytes, colors:bytes, stride width height channels depth mode scale full split n d big:word -> delay
+  words = history.len / 2
+  index = global.u64le[0]
+  for i in 0..(src.len / 2)
+    value = src.u16(big)[i * 2]
+    history.u16le[index * 2] = value
+    index += 1
+    if index == words
+      index = 0
+  global.u64le[0] = index
+  carry = global.u64le[8]
+  h = channel_height(height,channels,split)?
+  column = 0
+  i = 0
+  while i < words
+    for ch in 0..channels
+      sample = history.u16le[index * 2]
+      draw_one pic previous colors column ch h stride depth split mode scale full sample ?
+      index += 1
+      if index == words
+        index = 0
+    # Each sample adds d/n pixels. The original clock resets to zero when the
+    # column is full, so the phase is an integer numerator below n.
+    carry += d
+    if carry >= n
+      carry = 0
+      column += 1
+    if column == width
+      break
+    i += 1
+  global.u64le[8] = carry
+  byte_fill(edit previous,0,previous.len,0)?
+  return words - i - 1
+
+fn wave_accumulate src:bytes, pic previous sums progress:mutbytes, colors:bytes, stride width height channels depth scale full split peak per_column last big:word
+  h = channel_height(height,channels,split)?
+  col = progress.u64le[0]
+  n = progress.u64le[8]
+  count = src.len / (channels * 2)
+  for i in 0..count
+    for ch in 0..channels
+      raw = src.u16(big)[(i * channels + ch) * 2]
+      magnitude = raw
+      if raw & 0x8000
+        magnitude = 0x10000 - raw
+      at = ch * 8
+      previous_sum = sums.u64le[at]
+      value = if peak then max(previous_sum,magnitude) else previous_sum + magnitude
+      sums.u64le[at] = value
+    n += 1
+    limit = if col + 1 == width then last else per_column
+    if n == limit
+      for ch in 0..channels
+        at = ch * 8
+        sample = sums.u64le[at]
+        if !peak
+          sample /= limit
+        draw_one pic previous colors col ch h stride depth split 3 scale full sample ?
+        sums.u64le[at] = 0
+      n = 0
+      col += 1
+  progress.u64le[0] = col
+  progress.u64le[8] = n

@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Schannel backend, Copyright (c) 2015 Hendrik Leppkes.
+# A partial encrypted write consumes plaintext once and preserves its unsent tail.
+places: word
+arithmetic wrapping
+
+extern c platform_error kind -> error = ff_vive_sch_error
+extern c host_mode job blocking = ff_vive_sch_mode
+extern c queue_state job -> present size offset = ff_vive_sch_queue
+extern c send_packet job -> rc = ff_vive_sch_send
+extern c advance_queue job n = ff_vive_sch_sent
+extern c drop_queue job = ff_vive_sch_clear_queue
+extern c report job event status = ff_vive_sch_notice
+extern c sizes job -> maximum header trailer = ff_vive_sch_sizes
+extern c refresh_sizes job -> rc = ff_vive_sch_refresh_sizes
+extern c reserve_send job size = ff_vive_sch_send_alloc
+extern c encrypt job count -> classification code used payload = ff_vive_sch_encrypt
+extern c publish_queue job size = ff_vive_sch_publish
+extern c buffer_state job decrypted -> capacity used = ff_vive_sch_buffer
+extern c resize_buffer job decrypted capacity clear_on_failure -> rc = ff_vive_sch_resize
+extern c read_wire job -> rc = ff_vive_sch_read_wire
+extern c advance_wire job n = ff_vive_sch_received
+extern c connection job -> closed notify = ff_vive_sch_connection
+extern c mark_closed job notify = ff_vive_sch_closed
+extern c decrypt job -> classification code plain extra = ff_vive_sch_decrypt
+extern c append_plain job n = ff_vive_sch_append
+extern c keep_wire job n = ff_vive_sch_keep
+extern c finish_read job n = ff_vive_sch_deliver
+extern c renegotiate job -> rc = ff_vive_sch_renegotiate
+
+fn sch_error kind -> error
+  return platform_error(kind)?
+
+fn sch_notice job event status
+  report job event status ?
+
+fn sch_mode job blocking
+  host_mode job blocking ?
+
+fn sch_buffer job plain -> capacity used
+  limit, offset = buffer_state(job, plain)?
+  return limit, offset
+
+fn sch_resize job plain size clear -> rc
+  return resize_buffer(job, plain, size, clear)?
+
+fn sch_read_wire job -> rc
+  return read_wire(job)?
+
+fn sch_received job n
+  advance_wire job n ?
+
+fn sch_keep job n
+  keep_wire job n ?
+
+fn sch_flush job -> rc
+  present, size, offset = queue_state(job)?
+  if present == 0 return 0
+  count = send_packet(job)?
+  if count == platform_error(2)? return count
+  if count >> 63 != 0
+    report job 0 0 ?
+    return platform_error(0)?
+  advance_queue job count ?
+  if offset + count < size return platform_error(2)?
+  drop_queue job ?
+  return 0
+
+fn url_schannel_write job length -> rc
+  host_mode job 0 ?
+  result = sch_flush(job)?
+  if result >> 63 != 0 return result
+  maximum, header, trailer = sizes(job)?
+  if maximum == 0
+    if refresh_sizes(job)? != 0 return platform_error(3)?
+    maximum, header, trailer = sizes(job)?
+  count = min(length, maximum - header - trailer)
+  bytes = header + count + trailer
+  reserve_send job bytes else no_memory
+  kind, status, used, payload = encrypt(job, count)?
+  if kind != 0
+    drop_queue job ?
+    report job 1 status ?
+    if kind == 1 return platform_error(1)?
+    return platform_error(0)?
+  publish_queue job used ?
+  result = sch_flush(job)?
+  if result != platform_error(2)? && result >> 63 != 0 return result
+  return payload
+  no_memory:
+  return platform_error(1)?
+
+fn url_schannel_read job length chunk -> rc
+  closed, notify = connection(job)?
+  limit, ready = buffer_state(job, 1)?
+  result = 0
+  if ready != 0 || notify != 0
+    goto deliver
+  if closed == 0
+    capacity, in_use = buffer_state(job, 0)?
+    needed = length + chunk
+    if capacity - in_use < chunk || capacity < needed
+      result = resize_buffer(job, 0, max(in_use + chunk, needed), 1)?
+      if result >> 63 != 0 return result
+    host_mode job 0 ?
+    result = read_wire(job)?
+    if result == platform_error(4)?
+      mark_closed job 0 ?
+      result = 0
+    else if result == platform_error(2)?
+      result = 0
+    else if result >> 63 != 0
+      report job 2 result ?
+      return result
+    advance_wire job result ?
+  again:
+  limit, encrypted = buffer_state(job, 0)?
+  result = 0
+  if encrypted == 0
+    goto deliver
+  kind, status, plain, extra = decrypt(job)?
+  if kind == 3
+    result = platform_error(2)?
+    goto deliver
+  if kind > 3
+    report job 3 status ?
+    result = platform_error(0)?
+    goto deliver
+  if plain != 0xffffffffffffffff
+    growth = max(plain, chunk)
+    capacity, stored = buffer_state(job, 1)?
+    if capacity - stored < growth || capacity < length
+      result = resize_buffer(job, 1, max(stored + growth, length), 1)?
+      if result >> 63 != 0 return result
+    append_plain job plain ?
+  keep_wire job extra ?
+  if kind == 1
+    if extra != 0
+      report job 4 0 ?
+      result = platform_error(3)?
+      goto deliver
+    report job 5 0 ?
+    result = renegotiate(job)?
+    if result >> 63 != 0
+      goto deliver
+    drop_queue job ?
+  else if kind == 2
+    mark_closed job 1 ?
+    result = 0
+    goto deliver
+  goto again
+  deliver:
+  dec_limit, available = buffer_state(job, 1)?
+  transfer = min(length, available)
+  if transfer != 0
+    finish_read job transfer ?
+    return transfer
+  if result >> 63 != 0 return result
+  finished, ignored = connection(job)?
+  if finished == 0 return platform_error(2)?
+  return platform_error(4)?

@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-intra-edges enable Surface VVC intra reference construction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_intra_edges
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_intra_edges && { require libvive_vvc_intra_edges vive_vvc_intra_edges.h vive_vvc_edge_shape -lvive_vvc_intra_edges;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_intra_edges_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/intra_template.c
++++ b/libavcodec/vvc/intra_template.c
+@@ -464,4 +464,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_INTRA_EDGES
++#include <vvc_intra_edges/template.h>
++#else
+ static av_always_inline void FUNC(prepare_intra_edge_params)(const VVCLocalContext *lc,
+     IntraEdgeParams* edge, const pixel *src, const ptrdiff_t stride,
+@@ -590,4 +593,5 @@
+     edge->top  = (uint8_t*)top;
+ }
++#endif
+ 
+ //8.4.1 General decoding process for coding units coded in intra prediction mode

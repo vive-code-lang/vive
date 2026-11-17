@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1, fftools/ffmpeg_mux.c.
+places: word
+arithmetic wrapping
+
+extern c sdp_allocate job count -> allocated = ffml_sdp_allocate
+extern c sdp_output index -> format rtp = ffml_sdp_output
+extern c sdp_append job index format = ffml_sdp_append
+extern c sdp_create job size -> status = ffml_sdp_create
+extern c sdp_stdout job = ffml_sdp_stdout
+extern c sdp_open job filename -> status = ffml_sdp_open
+extern c sdp_write_close job = ffml_sdp_write_close
+extern c sdp_release job = ffml_sdp_release
+extern c sdp_empty() = ffml_sdp_empty
+extern c sdp_open_error name = ffml_sdp_open_error
+
+private fn publish_sdp job count name invalid -> result
+  selected = 0
+  for i in 0..count
+    format, rtp = sdp_output(i)?
+    if rtp
+      sdp_append(job, selected, format)?
+      selected += 1
+  if !selected
+    sdp_empty()?
+    return invalid
+  status = sdp_create(job, selected)?
+  if status >> 63 return status
+  if !name
+    sdp_stdout(job)?
+    return status
+  status = sdp_open(job, name)?
+  if status >> 63
+    sdp_open_error(name)?
+  else
+    sdp_write_close(job)?
+  return status
+
+fn ffmpeg_mux_sdp job count name noMemory invalid -> result
+  ok = sdp_allocate(job, count)?
+  if !ok return noMemory
+  status = publish_sdp(job, count, name, invalid)?
+  sdp_release(job)?
+  return status
+
+extern c write_header mux -> status = ffml_write_header
+extern c header_ready mux = ffml_header_ready
+extern c header_error mux status = ffml_header_error
+
+fn ffmpeg_mux_header mux -> result
+  status = write_header(mux)?
+  if status >> 63
+    header_error(mux, status)?
+    return status
+  header_ready(mux)?
+  return 0
+
+extern c source_parameters stream -> parameters = ffml_source_parameters
+extern c target_parameters stream -> parameters = ffml_target_parameters
+extern c filter_context stream -> context = ffml_filter_context
+extern c copy_parameters dst src -> status = ffml_copy_parameters
+extern c filter_parameters ctx -> in_params out_params = ffml_filter_parameters
+extern c filter_set_input_clock stream ctx = ffml_filter_input_clock
+extern c initialize_filter ctx -> status = ffml_filter_init
+extern c filter_error stream ctx = ffml_filter_error
+extern c filter_set_output_clock stream ctx = ffml_filter_output_clock
+extern c filter_alloc_packet stream -> packet = ffml_filter_packet
+extern c stream_clock stream -> num den = ffml_timebase
+extern c use_encoder_clock stream enc = ffml_encoder_clock
+extern c apply_encoder_params stream enc -> status = ffml_encoder_params
+extern c encoder_error stream = ffml_encoder_error
+extern c stream_state stream -> duration schedulerIndex = ffml_stream_state
+extern c set_duration stream = ffml_set_duration
+extern c stream_ready mux index -> status = ffml_stream_ready
+
+private fn configure_filter stream noMemory -> result
+  src = source_parameters(stream)?
+  dst = target_parameters(stream)?
+  ctx = filter_context(stream)?
+  if !ctx return copy_parameters(dst, src)?
+  input, output = filter_parameters(ctx)?
+  status = copy_parameters(input, src)?
+  if status >> 63 return status
+  filter_set_input_clock(stream, ctx)?
+  status = initialize_filter(ctx)?
+  if status >> 63
+    filter_error(stream, ctx)?
+    return status
+  status = copy_parameters(dst, output)?
+  if status >> 63 return status
+  filter_set_output_clock(stream, ctx)?
+  packet = filter_alloc_packet(stream)?
+  if !packet return noMemory
+  return 0
+
+fn ffmpeg_mux_stream_init mux stream enc noMemory -> result
+  if enc
+    num, den = stream_clock(stream)?
+    if !num || num >> 63 || !den || den >> 63
+      use_encoder_clock(stream, enc)?
+    status = apply_encoder_params(stream, enc)?
+    if status >> 63
+      encoder_error(stream)?
+      return status
+  status = configure_filter(stream, noMemory)?
+  if status >> 63 return status
+  duration, index = stream_state(stream)?
+  if duration
+    set_duration(stream)?
+  if !(index >> 63) return stream_ready(mux, index)?
+  return 0
+
+extern c header_written mux -> written = ffml_header_written
+extern c write_trailer mux -> status = ffml_write_trailer
+extern c trailer_error mux stage status = ffml_trailer_error
+extern c save_final_size mux = ffml_save_size
+extern c mux_io mux -> context = ffml_mux_io
+extern c has_file context -> yes = ffml_has_file
+extern c close_file context -> status = ffml_close_file
+extern c final_statistics mux = ffml_final_stats
+extern c stream_count mux -> count = ffml_stream_count
+extern c output_abort_flags -> stream file = ffml_abort_flags
+extern c output_counts mux index -> packets encoded pass1 pass2 = ffml_output_counts
+extern c empty_stream mux index = ffml_empty_stream
+extern c empty_file mux fatal pass1 = ffml_empty_file
+
+private fn verify_packets mux invalid -> result
+  count = stream_count(mux)?
+  abortStream, abortFile = output_abort_flags()?
+  total, onlyPass1, status = 0, 1, 0
+  for i in 0..count
+    packets, encoded, pass1, pass2 = output_counts(mux, i)?
+    total += packets
+    if encoded && (!pass1 || pass2)
+      onlyPass1 = 0
+    if !packets && abortStream
+      empty_stream(mux, i)?
+      status = invalid
+  if !total
+    if abortFile
+      status = invalid
+    empty_file(mux, abortFile, onlyPass1)?
+  return status
+
+# FFmpeg preserves the first failure unless it was EOF and a later operation
+# supplies a more specific error.
+private fn merge_status previous next eof -> result
+  if next >> 63 && (!(previous >> 63) || previous == eof) return next
+  if previous >> 63 return previous
+  return 0
+
+fn ffmpeg_mux_trailer mux invalid eof -> result
+  written = header_written(mux)?
+  if !written
+    trailer_error(mux, 0, invalid)?
+    return invalid
+  status = write_trailer(mux)?
+  if status >> 63
+    trailer_error(mux, 1, status)?
+  save_final_size(mux)?
+  ctx = mux_io(mux)?
+  file = has_file(ctx)?
+  if file
+    closed = close_file(ctx)?
+    if closed >> 63
+      trailer_error(mux, 2, closed)?
+    status = merge_status(status, closed, eof)?
+  final_statistics(mux)?
+  checked = verify_packets(mux, invalid)?
+  return merge_status(status, checked, eof)?
+
+extern c release_handle owner -> mux = ffml_release_handle
+extern c free_queue mux = ffml_free_queue
+extern c stream_slot mux index -> slot stream = ffml_stream_slot
+extern c release_pipeline stream -> hasLog = ffml_release_pipeline
+extern c close_stream_log stream -> status = ffml_close_stream_log
+extern c stream_log_error stream = ffml_stream_log_error
+extern c release_stream_fields stream = ffml_release_stream_fields
+extern c stats_handle stream kind -> stats = ffml_stats_handle
+extern c stats_components stats -> count = ffml_stats_components
+extern c free_component stats index = ffml_free_component
+extern c free_components stats -> lock = ffml_free_components
+extern c free_lock stats = ffml_free_lock
+extern c free_owner owner = ffml_free_owner
+extern c release_mux_fields mux = ffml_release_mux_fields
+extern c release_format mux = ffml_release_format
+
+private fn release_stats stats
+  count = stats_components(stats)?
+  for i in 0..count
+    free_component(stats, i)?
+  lock = free_components(stats)?
+  if lock
+    free_lock(stats)?
+
+private fn release_stream slot stream
+  if stream
+    hasLog = release_pipeline(stream)?
+    if hasLog
+      closed = close_stream_log(stream)?
+      if closed
+        stream_log_error(stream)?
+    release_stream_fields(stream)?
+    for kind in 0..3
+      stats = stats_handle(stream, kind)?
+      release_stats(stats)?
+    free_owner(slot)?
+
+fn ffmpeg_mux_release owner
+  mux = release_handle(owner)?
+  if mux
+    free_queue(mux)?
+    count = stream_count(mux)?
+    for i in 0..count
+      slot, stream = stream_slot(mux, i)?
+      release_stream(slot, stream)?
+    release_mux_fields(mux)?
+    ctx = mux_io(mux)?
+    if ctx
+      file = has_file(ctx)?
+      if file
+        closed = close_file(ctx)?
+        drop closed
+      release_format(mux)?
+    free_owner(owner)?

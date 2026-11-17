@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Four candidate codebooks per subblock. Changing the book or its LSB width
+# costs 21 header bits. Store parents; reconstruct the winner once at the end.
+places: word
+arithmetic wrapping
+
+fn mlp_codebook_path costs:bytes edit state parents path:mutbytes, count
+  prev = best_cost = 0
+  for k in 0..4
+    state.u32le[k << 2] = 0
+  for i in 0..count
+    row = i << 2
+    next_best = 0xffffffff
+    next_book = 0
+    for k in 0..4
+      at = (row + k) << 3
+      bits = costs.u32le[at]
+      width = costs.u32le[at + 4]
+      old_width = 0
+      if i
+        old_width = costs.u32le[at - 28]
+      # Continuing book 0 at the first block needs no header. Other books
+      # initially extend the same empty (book 0) history.
+      extra = 0
+      if prev != k
+        extra = 21
+      if old_width != width
+        extra = 21
+      winner = (best_cost + bits + extra) & 0xffffffff
+      parent = prev
+      if old_width == width
+        old = state.u32le[k << 2]
+        same = (old + bits) & 0xffffffff
+        if !i
+          if k
+            same = (same + 21) & 0xffffffff
+        if same <= winner
+          winner = same
+          parent = k
+      state.u32le[k << 2] = winner
+      parents[row + k] = parent
+      if winner < next_best
+        next_best = winner
+        next_book = k
+    prev, best_cost = next_book, next_best
+  left = count
+  while left
+    left -= 1
+    path[left] = prev
+    prev = parents[(left << 2) + prev]

@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkst
+
+extern c common out = ff_vkst_common
+extern c assumes out = ff_vkst_assume
+extern c fallback out = ff_vkst_noassume
+extern c debugging out = ff_vkst_debug
+extern c mesh_text out = ff_vkst_mesh
+extern c newline out = ff_vkst_newline
+extern c comment job shader = ff_vkst_comment
+extern c subgroup job size = ff_vkst_subgroup
+extern c extension job index = ff_vkst_extension
+extern c workgroup job = ff_vkst_workgroup
+extern c line job n start count = ff_vkst_line
+
+fn stage kind compute rays -> index
+  if kind == compute return 1
+  if kind && !(kind & (kind - 1)) && (kind & rays) return 2
+  return 0
+
+fn header job out kind mesh task group waves expect debug relaxed count
+  shader = group
+  is_mesh = kind == mesh || kind == task
+  if is_mesh
+    shader = 3
+  if waves
+    subgroup job waves ?
+  comment job shader ?
+  common out ?
+  if expect
+    assumes out ?
+  else
+    fallback out ?
+  if debug && relaxed
+    debugging out ?
+  if is_mesh
+    mesh_text out ?
+  if !(count >> 63)
+    for i in 0..count
+      extension job i ?
+  newline out ?
+  workgroup job ?
+  newline out ?
+
+fn print_lines job:word, source:bytes
+  start = number = 0
+  for i in 0..source.len
+    if source[i] == 10
+      number += 1
+      next = i + 1
+      size = next - start
+      line job number start size ?
+      start = next
+
+extern c set_info job -> out compiled sets = ff_vkst_set_info
+extern c begin_set job count = ff_vkst_begin
+extern c binding job i -> kind elems = ff_vkst_binding
+extern c write_binding job i count = ff_vkst_write_binding
+extern c pool_count job -> n = ff_vkst_pool_count
+extern c pool_type job j -> kind = ff_vkst_pool_type
+extern c new_pool_type job kind at = ff_vkst_new_type
+extern c add_count job j count = ff_vkst_add_count
+extern c finish_set job count singular = ff_vkst_finish
+extern c label_info job i -> properties typename name layout qualifier content dims belem elem = ff_vkst_label
+extern c size text -> n = ff_vkst_length
+extern c byte text at -> value = ff_vkst_byte
+extern c layout_begin out set i = ff_vkst_layout_begin
+extern c dimension out dims = ff_vkst_dimension
+extern c array_size out n = ff_vkst_index
+extern c name out string = ff_vkst_string
+extern c close out = ff_vkst_close
+extern c comma out = ff_vkst_comma
+extern c uniform out = ff_vkst_uniform
+extern c space out = ff_vkst_space
+extern c uint_prefix out = ff_vkst_unsigned
+extern c int_prefix out = ff_vkst_signed
+extern c open_block out = ff_vkst_open_block
+extern c close_block out = ff_vkst_close_block
+extern c semicolon out = ff_vkst_semicolon
+extern c line_end out = ff_vkst_line_end
+
+private fn bind_count count -> n
+  if !count || (count >> 63) return 1
+  return count
+
+private fn register job n singular
+  begin_set job n ?
+  for i in 0..n
+    kind, elems = binding(job, i)?
+    count = bind_count(elems)?
+    write_binding job i count ?
+  for i in 0..n
+    kind, elems = binding(job, i)?
+    count = bind_count(elems)?
+    used = pool_count(job)?
+    j = 0
+    while j < used
+      ty = pool_type(job, j)?
+      if ty == kind
+        goto found
+      j += 1
+    new_pool_type job kind j ?
+    found:
+    add_count job j count ?
+  finish_set job n singular ?
+
+private fn image_prefix out layout
+  len = size(layout)?
+  if !len return
+  last = byte(layout, len - 1)?
+  if last != 105 return
+  if len >= 2
+    prev = byte(layout, len - 2)?
+    if prev == 117
+      uint_prefix out ?
+      return
+  int_prefix out ?
+
+private fn declaration job out set i
+  props, typename, label, layout, qualifier, content, dims, belem, elems = label_info(job, i)?
+  layout_begin out set i ?
+  if layout && !(props & 16)
+    comma out ?
+    name out layout ?
+  close out ?
+  if props & 1
+    uniform out ?
+  if (props & 2) && qualifier
+    space out ?
+    name out qualifier ?
+  if typename
+    space out ?
+    if (props & 16) && layout
+      image_prefix out layout ?
+    name out typename ?
+  if props & 4
+    dimension out dims ?
+  space out ?
+  name out label ?
+  if props & 8
+    open_block out ?
+    name out content ?
+    if belem
+      array_size out belem ?
+      semicolon out ?
+    close_block out ?
+  if elems && !(elems >> 63)
+    array_size out elems ?
+  line_end out ?
+
+fn descriptors job n singular only
+  count = if n >> 63 then 0 else n
+  if !only
+    register job count singular ?
+  out, compiled, sets = set_info(job)?
+  if !only && compiled return
+  set = if sets then sets - 1 else 0
+  for i in 0..count
+    declaration job out set i ?
+  newline out ?

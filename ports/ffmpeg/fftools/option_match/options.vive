@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_opt.c.
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/ascii_prefix.vive
+places: word
+
+extern c predicate job index -> matches = ffom_test
+extern c duplicate job index = ffom_duplicate
+extern c named_codec job -> codec = ffom_named
+extern c descriptor_codec job -> codec = ffom_descriptor
+extern c codec_type codec -> kind = ffom_type
+extern c codec_message job codec event = ffom_codec_message
+extern c unsigned_number job at -> end value = ffom_unsigned
+
+# Type-only lookup chooses the first matching field. Stream and stream-group
+# options instead choose the final match and report multiple assignments.
+fn ffmpeg_match_option job count first canonical -> result
+  found, matches = 0, 0
+  for i in 0..count
+    predicate job i hit?
+    if hit
+      found = i +% 1
+      if first return found
+      matches +%= 1
+    drop(hit)
+  if matches > 1 && canonical
+    idx = found -% 1
+    duplicate job idx?
+  return found
+
+fn ffmpeg_find_codec job expected recast unknown invalid -> status selected
+  named_codec job direct?
+  codec = direct
+  if !codec
+    descriptor_codec job alternative?
+    codec = alternative
+    if codec
+      codec_message job codec 0?
+  if !codec
+    codec_message job 0 1?
+    return unknown, 0
+  codec_type codec kind?
+  if kind != expected && !recast
+    codec_message job codec 2?
+    return invalid, 0
+  return 0, codec
+
+private fn boundary text:bytes at -> yes
+  if at == text.len return 1
+  c = text[at]
+  digit = c -% 48
+  letter = (c | 32) -% 97
+  return digit >= 10 && letter >= 26
+
+# Error leaves the cursor in place but selects the failed variant. strtoul
+# writes zero if an ID or index is missing, while a bad position preserves val.
+fn ffmpeg_parse_view job:word text:bytes previous -> consumed kind value reason
+  if text.at(0,"view:")
+    if text.at(5,"all") return 8, 4, previous, 0
+    tag = 2
+    goto number
+  if text.at(0,"vidx:")
+    tag = 1
+    goto number
+  if text.at(0,"vpos:")
+    if text.at(5,"left")
+      boundary text 9 yes?
+      if yes return 9, 3, 1, 0
+    if text.at(5,"right")
+      boundary text 10 yes?
+      if yes return 10, 3, 2, 0
+    return 0, 3, previous, 3
+  return 0, 0, previous, 0
+  number:
+  unsigned_number job 5 end raw?
+  if end == 5 return 0, tag, raw, tag
+  return end, tag, raw, 0
+
+private fn equals text:bytes word:bytes -> same
+  if text.len != word.len return 0
+  hit = 0
+  invoke ascii_prefix text 0 word 1 hit ?
+  return hit
+
+# AUTO is meaningful for an individual output stream. The retired global
+# numeric spelling remains conditional on the pinned FFmpeg configuration.
+fn ffmpeg_vsync_name text:bytes global dropMode old -> value action
+  if equals(text, "cfr")? return 1, 0
+  if equals(text, "vfr")? return 2, 0
+  if equals(text, "passthrough")? return 0, 0
+  if dropMode
+    if equals(text, "drop")? return 4, 1
+  if !global
+    if equals(text, "auto")? return 0xffffffffffffffff, 0
+    return old, 2
+  if old == 0xffffffffffffffff return old, 3
+  return old, 0

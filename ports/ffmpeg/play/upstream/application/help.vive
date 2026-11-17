@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+places: word
+extern c noescape log_text text:bytes = ffplay_help_log
+extern c noescape log_name prefix:bytes, suffix:bytes = ffplay_help_program
+extern c noescape write_text text:bytes = ffplay_help_output
+extern c log_to_help() = ffplay_help_logger
+extern c expert_flag() -> flag = ffplay_help_expert_flag
+extern c noescape show_options require reject, title:bytes = ffplay_help_options
+extern c classes() -> codec format filter decode filtering = ffplay_help_classes
+extern c children cls flags = ffplay_help_children
+
+namespace play_help
+
+fn usage()
+  log_text("Simple media player\n")?
+  log_name("usage: ", " [options] input_file\n")?
+  log_text("\n")?
+
+fn default()
+  log_to_help()?
+  usage()?
+  expert = expert_flag()?
+  show_options(0, expert, "Main options:\x00")?
+  show_options(expert, 0, "Advanced options:\x00")?
+  write_text("\n")?
+  codec, format, filter, decode, filtering = classes()?
+  children(codec, decode)?
+  children(format, decode)?
+  children(filter, filtering)?
+  write_text("\nWhile playing:\n")?
+  write_text("q, ESC              quit\n")?
+  write_text("f                   toggle full screen\n")?
+  write_text("p, SPC              pause\n")?
+  write_text("m                   toggle mute\n")?
+  write_text("9, 0                decrease and increase volume respectively\n")?
+  write_text("/, *                decrease and increase volume respectively\n")?
+  write_text("a                   cycle audio channel in the current program\n")?
+  write_text("v                   cycle video channel\n")?
+  write_text("t                   cycle subtitle channel in the current program\n")?
+  write_text("c                   cycle program\n")?
+  write_text("w                   cycle video filters or show modes\n")?
+  write_text("s                   activate frame-step mode\n")?
+  write_text("left/right          seek backward/forward by 10 seconds or a custom interval if -seek_interval is set\n")?
+  write_text("down/up             seek backward/forward 1 minute\n")?
+  write_text("page down/page up   seek to previous/next chapter or backward/forward 10 minutes if no chapters\n")?
+  write_text("right mouse click   seek to percentage in file corresponding to fraction of width\n")?
+  write_text("left double-click   toggle full screen\n")?
