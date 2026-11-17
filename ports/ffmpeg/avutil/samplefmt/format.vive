@@ -21,7 +21,7 @@ fn info(fmt) -> width planar alt
 fn alt(fmt requested) -> result
   let width planar alt
   width, planar, alt = info(fmt)?
-  select.eq(result, planar, requested, fmt, alt)
+  select.eq result planar requested fmt alt
 
 fn name_offset(fmt) -> offset
   if fmt >= 12
@@ -60,10 +60,10 @@ fn format_text(names:bytes, dst:mutbytes, fmt) -> written
   if fmt >= 0x8000000000000000
     ones = tens = at = 0
     goto prefix
-  info(..) else no_write
+  info .. else no_write
   at = fmt * 5
   bits = width << 3
-  divmod(tens, ones, bits, 10) ?
+  divmod tens ones bits 10 ?
   tens += 48
   if tens == 48
     tens = 32
@@ -114,11 +114,11 @@ fn layout(channels samples fmt align) -> line size planes
   limit = limit / width
   product = channels * n
   guard product <= limit
-  select.eq(source, planar, 1, n, product)
+  select.eq source planar 1 n product
   source *= width
   mask = boundary - 1
   line = word_round_mask(source, mask)?
-  select.eq(planes, planar, 1, channels, 1)
+  select.eq planes planar 1 channels 1
   size = line * planes
 
 arithmetic checked
@@ -128,7 +128,7 @@ fn fill(slots:mutbytes, base planes line) -> filled
   cap = slots.len
   cap >>= 3
   guard planes <= cap
-  select.eq(step, base, 0, 0, line)
+  select.eq step base 0 0 line
   i, address = 0, base
   while i < planes
     slots.u64le[i <<% 3] = address
@@ -148,7 +148,7 @@ fn range(fmt channels offset count) -> planes block start bytes silence
   block = width *% channels
   goto range
   separate:
-  select.lt(planes, channels, 0x8000000000000000, channels, 0)
+  select.lt planes channels 0x8000000000000000 channels 0
   block = width
   range:
   start = offset *% block

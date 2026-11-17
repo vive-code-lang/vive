@@ -17,11 +17,11 @@ fn prefix(edit dst, w h frames plays adam) -> written
   write dst[16] u32be(w, h, 0x08060000)
   dst[28] = adam
   kind, n = 0x49484452, 13
-  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?
+  invoke png_encode_chunk dst[8,25] kind n framed ?
   drop(framed)
   write dst[41] u32be(frames, plays)
   kind, n = 0x6163544c, 8
-  invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
+  invoke png_encode_chunk dst[33,20] kind n framed ?
   written = 33 +% framed
 
 fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
@@ -30,16 +30,16 @@ fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_imag
   dst[32] = dispose
   dst[33] = blend
   data = 8
-  invoke apng_control(dst, data, w, h, default_image) ?
+  invoke apng_control dst data w h default_image ?
   kind, n = 0x6663544c, 26
-  invoke png_encode_chunk(dst, kind, n, total) ?
+  invoke png_encode_chunk dst kind n total ?
   written = total
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
 fn encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
   let data stop total
-  invoke png_file_chunk(src, pos, kind, n, data, stop) ?
+  invoke png_file_chunk src pos kind n data stop ?
   following = seq
   if kind != 0x49444154
     return stop, following, 0
@@ -53,5 +53,5 @@ fn encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
   at = 8
   copy(src, data, dst, edit at, n)?
   frame:
-  invoke png_encode_chunk(dst, kind, n, total) ?
+  invoke png_encode_chunk dst kind n total ?
   return stop, following, total

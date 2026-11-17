@@ -167,7 +167,7 @@ fn info(src) -> width height depth maxval raster_at pixel_bytes consumed
   line_end(src, stop, edit cursor)?
   layout(w, h, d, m, edit pixels, edit payload)?
   guard 0 < tu
-  check_tuple(src, tu, tend, d, m)?
+  check_tuple src tu tend d m?
   room = src.len - cursor
   guard payload <= room
   width, height, depth, maxval, raster_at, pixel_bytes = w, h, d, m, cursor, pixels
@@ -231,7 +231,7 @@ private fn samples(src, edit from, edit dst, edit n, depth maxval)
       f, bias, shift = 1, 0, 0
       goto byte
     f = 32640 +% half
-    divmod(f, rem, f, maxval) ?
+    divmod f rem f maxval ?
     bias, shift = 64, 7
     byte:
     sample = src[from]
@@ -242,7 +242,7 @@ private fn samples(src, edit from, edit dst, edit n, depth maxval)
     to +%= 1
     guard to < n -> byte, done
   f = 2147450880 +% half
-  divmod(f, rem, f, maxval) ?
+  divmod f rem f maxval ?
   repeat
     sample = src.u16be[from]
     guard sample <= maxval

@@ -11,11 +11,11 @@ fn parameters(maxval near) -> twonear range qbpp bpp limit seed
   n = maxval +% step -% 1
   q = n / step
   twonear = step
-  clz(leading, q)
+  clz leading q
   bits = 64 -% leading
   qbpp = bits
   range = q +% 1
-  clz(leading, maxval)
+  clz leading maxval
   width = 64 -% leading
   bpp = max(width, 2)
   width = max(bpp, 8)
@@ -38,11 +38,11 @@ private fn fill32(dst:mutbytes, big value)
   done:
 
 fn contexts(edit sums biases corrections counts runs:mutbytes, big seed)
-  fill32(sums, big, seed)?
-  fill32(counts, big, 1)?
+  fill32 sums big seed?
+  fill32 counts big 1?
   static for field in [biases, corrections, runs]
     n = field.len
-    invoke byte_fill(field, 0, n, 0) ?
+    invoke byte_fill field 0 n 0 ?
 
 # An out-of-range default threshold falls back to the lower bound, even
 # when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
@@ -79,11 +79,11 @@ fn reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 perio
     goto thresholds
   large = 0
   n = max +% 1
-  divmod(factor, unused, 256, n) ?
+  divmod factor unused 256 n ?
   thresholds:
   low = near +% 1
-  threshold(a, .., 2, 3, 3, near, low, max, one) ?
-  threshold(b, .., 3, 7, 5, near, one, max, two) ?
-  threshold(c, .., 4, 21, 7, near, two, max, three) ?
+  threshold a .. 2 3 3 near low max one ?
+  threshold b .. 3 7 5 near one max two ?
+  threshold c .. 4 21 7 near two max three ?
   maxval, t1, t2, t3 = max, one, two, three
-  select.eq(period, frequency, 0, 64, frequency)
+  select.eq period frequency 0 64 frequency

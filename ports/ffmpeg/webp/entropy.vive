@@ -22,21 +22,21 @@ namespace webp
 fn entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   let flag v
   pos, width = start, 1
-  invoke webp_read(src, pos, width, flag) ?
+  invoke webp_read src pos width flag ?
   tile = cache = 0
   if flag != 0
     width = 4
-    invoke webp_read(src, pos, width, v) ?
+    invoke webp_read src pos width v ?
     guard v in 1..12
     cache = v
     drop(v)
   guard main != 0 else complete
   width = 1
   drop(flag)
-  invoke webp_read(src, pos, width, flag) ?
+  invoke webp_read src pos width flag ?
   guard flag != 0 else complete
   width = 3
-  invoke webp_read(src, pos, width, v) ?
+  invoke webp_read src pos width v ?
   tile = v +% 2
   complete:
   next, cache_bits, tile_bits = pos, cache, tile
@@ -57,7 +57,7 @@ private fn prefix(src:bytes, edit pos, code) -> value
     return code +% 1
   n = code -% 2 >> 1
   offset = (code & 1) +% 2 <<% n
-  invoke webp_read(src, pos, n, extra) ?
+  invoke webp_read src pos n extra ?
   offset +%= extra
   value = offset +% 1
 
@@ -66,7 +66,7 @@ private fn distance(code width) -> distance
   if code > 120
     return code -% 120
   index = code -% 1
-  invoke webp_offsets(index) ?
+  invoke webp_offsets index ?
   biased = (index >> 5) *% width +% (index & 31)
   biased = max(biased, 9)
   distance = biased -% 8
@@ -85,21 +85,21 @@ fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
   reference = i = group = 0
   repeat
     if tile != 0
-      divmod(y, x, i, w) ?
+      divmod y x i w ?
       x >>%= tile
       y >>%= tile
       at = y *% across +% x <<% 2
       group = meta.u32be[at] >> 8 & 65535
     base = group *% bank
-    symbol(.., trees[base,green], symbol) ?
+    symbol .. trees[base,green] symbol ?
     if symbol < 256
       g = symbol
       at = base +% green
       tree_size = 576
       static for field in [r, b]
-        symbol(.., trees[at,tree_size], field) ?
+        symbol .. trees[at,tree_size] field ?
         at +%= tree_size
-      symbol(.., trees[at,tree_size], a) ?
+      symbol .. trees[at,tree_size] a ?
       pixel = a <<% 24
       r <<%= 16
       pixel +%= r
@@ -120,7 +120,7 @@ fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
     at = base +% green +% 1728
     tree_size = 144
     drop(symbol)
-    symbol(.., trees[at,tree_size], symbol) ?
+    symbol .. trees[at,tree_size] symbol ?
     distance = prefix(src, edit pos, symbol)?
     decoded_distance = distance(distance, w)?
     guard decoded_distance <= i

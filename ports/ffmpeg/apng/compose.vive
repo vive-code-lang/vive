@@ -79,7 +79,7 @@ fn compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y o
       show:
       out.u32be[dst_at] = pixel
       if dispose != 2
-        select.eq(pixel, dispose, 1, clear, pixel)
+        select.eq pixel dispose 1 clear pixel
         canvas.u32be[dst_at] = pixel
       drop(pixel)
       src_at +%= 4

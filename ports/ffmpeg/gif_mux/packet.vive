@@ -21,7 +21,7 @@ fn delay_position(src:bytes, at) -> offset
   guard pos < n else missing
   read src[edit pos] u8(tag)
   if tag != 0xf9
-    subblocks_end(src, pos, after) else missing
+    subblocks_end src pos after else missing
     pos = after
     drop(after)
     goto extension
@@ -39,21 +39,21 @@ fn mux_layout(src:bytes, first) -> prefix body delay trailer valid
   if 0 < n
     tail = src[n - 1] == 0x3b
   guard first != 0 else scan
-  le(GifScreen.extent, n) else invalid
-  bytes.read(flags, src, GifScreen.packed) ?
-  color_table_bytes(flags, extra)?
-  add(start, GifScreen.extent, extra)
+  le GifScreen.extent n else invalid
+  bytes.read flags src GifScreen.packed ?
+  color_table_bytes flags extra?
+  add start GifScreen.extent extra
   guard start + 2 <= n else invalid
   head = start
   guard src.u16be[start] == 0x21ff else scan
   pos = start + 2
   guard pos < n else invalid
   tag = src[pos]
-  eq(tag, GifAppId.extent) else scan
+  eq tag GifAppId.extent else scan
   pos += 1
   left = n - pos
-  le(GifAppId.extent, left) else invalid
-  set(left, GifAppId.extent)
+  le GifAppId.extent left else invalid
+  set left GifAppId.extent
   loop_application_id(src[pos,left]) else scan
   guard 19 <= n - start else invalid
   guard src.u16be[start + 14] == 0x0301 else invalid
@@ -74,14 +74,14 @@ fn mux_layout(src:bytes, first) -> prefix body delay trailer valid
 fn mux_duration(previous next timed final final_delay duration retained) -> ticks
   let bounded
   if timed != 0
-    i64_saturating_sub(next, previous, delta)?
-    i64_clamp(delta, 0, 65535, bounded)?
+    i64_saturating_sub next previous delta?
+    i64_clamp delta 0 65535 bounded?
     return bounded
   guard final != 0, final_delay != 0xffffffffffffffff else packet
   return final_delay
   packet:
-  select.eq(delta, duration, 0, retained, duration)
-  i64_clamp(delta, 0, 65535, ticks)?
+  select.eq delta duration 0 retained duration
+  i64_clamp delta 0 65535 ticks?
 
 fn mux_loop(dst:mutbytes, repeats)
   guard 19 <= dst.len, repeats <= 65535

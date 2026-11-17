@@ -24,7 +24,7 @@ fn parse_frame(src:bytes, index, edit state phase size left) -> saved_state befo
     field = rolling >> 48
     guard field == 0x424d else advance
     size = rolling >> 16
-    invoke reverse32(size) ?
+    invoke reverse32 size ?
     guard 17 < size else advance
     phase = 1
     goto advance
@@ -32,7 +32,7 @@ fn parse_frame(src:bytes, index, edit state phase size left) -> saved_state befo
     phase +%= 1
     goto advance
   field = rolling & 0xffffffff
-  invoke reverse32(field) ?
+  invoke reverse32 field ?
   if field >= 12
     guard 200 < field else accepted
   phase = 0

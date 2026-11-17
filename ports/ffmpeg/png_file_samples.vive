@@ -11,7 +11,7 @@ fn bits(layout) -> bits
   depth = layout >> 8
   color = layout & 255
   channels = color
-  invoke png_file_channels(channels) ?
+  invoke png_file_channels channels ?
   guard 0 < channels
   guard depth != 8 else valid
   if depth == 16
@@ -76,7 +76,7 @@ private fn clip_rgb(edit channel)
   negative = channel >> 63
   channel >>= 20
   channel = min(channel, 255)
-  select.eq(channel, negative, 0, channel, 0)
+  select.eq channel negative 0 channel 0
 
 private fn rgb16(row:bytes, edit at, color key) -> pixel
   static for field in [r, g]
@@ -88,14 +88,14 @@ private fn rgb16(row:bytes, edit at, color key) -> pixel
     narrow(edit a)?
     goto convert
   t = ((r <<% 16) +% g <<% 16) +% b
-  select.eq(a, t, key, 0, 255)
+  select.eq a t key 0 255
   convert:
   y = r *% 8414 +% (g *% 16519)
   y = y +% b *% 3208 +% 16384 >> 16
   u = b *% 14392 -% (r *% 4865) -% g *% 9528 +% 16384
-  sar(u, u, 16, 64)
+  sar u u 16 64
   v = r *% 14392 -% (g *% 12061) -% b *% 2332 +% 16384
-  sar(v, v, 16, 64)
+  sar v v 16 64
 
   y = y *% 9539 +% 524288
   rs = v *% 13075 +% y
@@ -115,7 +115,7 @@ fn pixel(row pal trans:bytes, bit layout key) -> pixel
     return row.u32be[at]
   if layout == 0x0802
     rgb = row.u24be[at]
-    select.eq(alpha, rgb, key, 0, 255)
+    select.eq alpha rgb key 0 255
     goto emit
   depth = layout >> 8
   color = layout & 255
@@ -142,7 +142,7 @@ fn pixel(row pal trans:bytes, bit layout key) -> pixel
     guard depth == 16 else gray
     narrow(edit alpha)?
     goto gray
-  select.eq(alpha, raw, key, 0, 255)
+  select.eq alpha raw key 0 255
   gray:
   if depth == 16
     narrow(edit raw)?

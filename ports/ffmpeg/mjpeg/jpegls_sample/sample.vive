@@ -27,9 +27,9 @@ private fn gradient(a b near t1 t2 t3) -> value
   negative = 0
   quantize:
   if distance > near
-    select.lt(level, distance, t1, 1, 2)
-    select.lt(level, distance, t2, level, 3)
-    select.lt(level, distance, t3, level, 4)
+    select.lt level distance t1 1 2
+    select.lt level distance t2 level 3
+    select.lt level distance t3 level 4
     return (if !negative then level else 0 - level)
   value = 0
 
@@ -72,7 +72,7 @@ private fn reconstruct(pred error near maxval span) -> out
   wrap_high:
   value -= span
   clip:
-  clip(..) ?
+  clip .. ?
 
 private fn regular_sample(job ctx pred near maxval span) -> out
   if ctx < 0x8000000000000000
@@ -81,7 +81,7 @@ private fn regular_sample(job ctx pred near maxval span) -> out
   q = 0 - ctx
   sign = 1
   read:
-  invoke regular_error(job, q, bias, decoded) ?
+  invoke regular_error job q bias decoded ?
   if sign == 0
     estimate = pred + bias
     error = decoded
@@ -89,7 +89,7 @@ private fn regular_sample(job ctx pred near maxval span) -> out
   estimate = pred - bias
   error = 0 - decoded
   clip:
-  clip(estimate, maxval, base)?
+  clip estimate maxval base?
   out = reconstruct(base, error, near, maxval, span)?
 
 arithmetic checked
@@ -107,8 +107,8 @@ private fn run_length(job room, edit index) -> count
   let exponent bit tail
   done = 0
   symbol:
-  invoke entropy_bits(job, 1, bit) ?
-  run_exponent(..) ?
+  invoke entropy_bits job 1 bit ?
+  run_exponent .. ?
   if bit != 0
     step = 1 << exponent
     guard step <= (room - done) else through_end
@@ -121,7 +121,7 @@ private fn run_length(job room, edit index) -> count
     through_end:
     done = room
     goto finish
-  invoke entropy_bits(job, exponent, tail) ?
+  invoke entropy_bits job exponent tail ?
   done += tail
   guard done <= room
   finish:
@@ -130,7 +130,7 @@ private fn run_length(job room, edit index) -> count
 private fn interrupt_sample(job left above shift exponent near maxval span) -> out
   a = left >> shift & 255
   b = above >> shift & 255
-  interruption_error(.., decoded) ?
+  interruption_error .. decoded ?
   error = if b < a then 0 - decoded else decoded
   out = reconstruct(b, error, near, maxval, span)?
 
@@ -157,13 +157,13 @@ fn sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prio
   right = above
   contexts:
   static for (offset, source, target) in [(0, q0, p0), (8, q1, p1), (16, q2, p2)]
-    color_context(left, above, diagonal, right, offset, .., source, target) ?
+    color_context left above diagonal right offset .. source target ?
   if q0 | q1 | q2
     static for (source, target, value) in [(x, q0, p0), (y, q1, p1), (z, q2, p2)]
       source = regular_sample(job, target, value, near, maxval, span)?
     goto store
   rest = n - at
-  divmod(room, rest, rest, 3) ?
+  divmod room rest rest 3 ?
   count = run_length(job, room, edit index)?
   end = count * 3
   drop(count)
@@ -172,9 +172,9 @@ fn sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prio
     write dst[edit at] u24le(left)
   guard at < n else finish
   above = last.u24le[at]
-  run_exponent(..) ?
+  run_exponent .. ?
   static for (offset, source) in [(0, x), (8, y), (16, z)]
-    interrupt_sample(job, left, above, offset, .., source) ?
+    interrupt_sample job left above offset .. source ?
   drop(exponent)
   guard index != 0 else store
   index -= 1

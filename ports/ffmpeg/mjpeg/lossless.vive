@@ -60,11 +60,11 @@ private fn predict(edit state ring:owner, index base x y, edit pred)
     return
   if code == 5
     tmp = b -% c
-    sar(tmp, tmp, 1, 64)
+    sar tmp tmp 1 64
     pred = a +% tmp
     return
   tmp = a -% c
-  sar(tmp, tmp, 1, 64)
+  sar tmp tmp 1 64
   pred = b +% tmp
 
 arithmetic wrapping
@@ -157,7 +157,7 @@ fn color(edit state ring:owner, dst:mutbytes, x y)
     value = value << pt & 255
     write dst[edit address] u8(value)
   value = c1 + c2 - 512
-  sar(value, value, 2, 64)
+  sar value value 2 64
   green = c0 - value
   value = c1 + green & 255
   write dst[edit address] u8(value)

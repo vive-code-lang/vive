@@ -35,18 +35,18 @@ fn av_d2q(bits max) -> n d
     exp = mag >> 52
     shift = if exp <= 1023 then 62 else 1085 -% exp
     den = 1 <<% shift
-    fp.from_bits(value, bits)
-    fp.of_word(scale, den)
-    fp.from_bits(half, 0x3fe0000000000000)
+    fp.from_bits value bits
+    fp.of_word scale den
+    fp.from_bits half 0x3fe0000000000000
     product = value * scale
     biased = product + half
     raw = biased.bits
     integer = rat_floor(raw)?
-    invoke av_reduce(integer, den, max, n, d, exact) ?
+    invoke av_reduce integer den max n d exact ?
     return
   # FFmpeg raises invalid for a signaling NaN and leaves a quiet NaN alone.
-  fp.from_bits(value, bits)
-  fp.from_bits(half, 0)
+  fp.from_bits value bits
+  fp.from_bits half 0
   biased = value + half
   raw = biased.bits
   raw = raw >> 52 & 0x7ff
@@ -90,10 +90,10 @@ fn av_q2intfloat(edit n d) -> out
   if d >= 0x8000000000000000
     static for field in [d, n]
       field = 0 - field << 32
-      sar(field, field, 32, 64)
+      sar field field 32 64
   if n >= 0x8000000000000000
     n = 0 - n << 32
-    sar(n, n, 32, 64)
+    sar n n 32 64
     sign = 0x80000000
   if n == 0
     if d != 0
@@ -104,8 +104,8 @@ fn av_q2intfloat(edit n d) -> out
   if d == 0
     raw = 0x7f800000
     goto bits
-  rat_log2_32(n, ln)?
-  rat_log2_32(d, ld)?
+  rat_log2_32 n ln?
+  rat_log2_32 d ld?
   shift = ld + 23 - ln
   first = rat_scale(n, d, shift)?
   key = first ^ 0x8000000000000000
@@ -121,5 +121,5 @@ fn av_q2intfloat(edit n d) -> out
   value = exp ^ frac ^ exp & frac
   raw = (value ^ sign ^ value & sign) & 0xffffffff
   bits:
-  fp.from_bits(sample, raw) ?
+  fp.from_bits sample raw ?
   out = sample.bits

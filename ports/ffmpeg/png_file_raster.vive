@@ -13,7 +13,7 @@ namespace png_file
 
 private fn pass(w h pass) -> x y dx dy cols rows
   grid = pass
-  invoke png_file_grid(grid) ?
+  invoke png_file_grid grid ?
   x = grid >> 12
   y = grid >> 8 & 15
   sx = grid >> 4 & 15
@@ -36,7 +36,7 @@ private fn pass_size(w h bits pass, edit size)
   let x y dx dy cols rows
   x, y, dx, dy, cols, rows = pass(w, h, pass)?
   if cols != 0
-    row_bytes(..) ?
+    row_bytes .. ?
     n += 1
     n *= rows
     size += n
@@ -71,7 +71,7 @@ private fn render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w
   let x dx dy cols count
   x, y, dx, dy, cols, rows = pass(w, h, pass)?
   guard cols != 0, rows != 0 else done
-  row_bytes(..) ?
+  row_bytes .. ?
   bpp = bits +% 7 >> 3
   stride = dx <<% 2
   i = 0
@@ -80,7 +80,7 @@ private fn render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w
   until i >= n
   repeat
     read filtered[edit pos] u8(kind)
-    png_unfilter_inplace(filtered[pos,n], row[0,n], .., count) ?
+    png_unfilter_inplace filtered[pos,n] row[0,n] .. count ?
     pos +%= n
     drop(count)
     at = y *% w +% x <<% 2
@@ -103,17 +103,17 @@ fn render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal tr
   bits = bits(layout)?
   size = extent(w, h, bits, interlace)?
   guard filtered.len == size
-  row_bytes(w, bits, scratch)?
+  row_bytes w bits scratch?
   guard row.len == scratch
   total = w * h << 2
   guard total <= out.len
   pal_size = chunk_size(src, pal)?
   trns_size = chunk_size(src, trns)?
-  key(src[trns,trns_size], ..) ?
+  key src[trns,trns_size] .. ?
   pos, pass = 0, interlace
   last = interlace * 7
   repeat
-    render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], ..) ?
+    render_pass filtered row out src[pal,pal_size] src[trns,trns_size] .. ?
     pass += 1
   until pass > last
   guard pos == size

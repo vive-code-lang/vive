@@ -24,7 +24,7 @@ private fn zero(bytes:mutbytes, size)
 
 private fn build_tree(lens:bytes, edit tree:mutbytes, n)
   at = 64
-  zero(tree, at)?
+  zero tree at?
   i = single = used = 0
   while i < n
     len = lens[i]
@@ -103,7 +103,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     second = webp_read(src, edit pos, width)?
     drop(flag)
     flag = webp_read(src, edit pos, width)?
-    select.eq(width, flag, 0, 1, 8)
+    select.eq width flag 0 1 8
     a = webp_read(src, edit pos, width)?
     guard a < alphabet
     if second == 0
@@ -114,12 +114,12 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     b = webp_read(src, edit pos, width)?
     guard b < alphabet
     at = 64
-    zero(tree, at)?
+    zero tree at?
     tree.u16le[2] = 2
     write tree[64] u16le(a, b)
     return
   n = 19
-  zero(lens, n)?
+  zero lens n?
   width = 4
   v = webp_read(src, edit pos, width)?
   n = v + 4
@@ -148,7 +148,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   tokens = v + 2
   guard tokens <= alphabet
   decode:
-  zero(lens, alphabet)?
+  zero lens alphabet?
   i, previous = 0, 8
   next:
   guard i < alphabet, 0 < tokens else finish
@@ -156,15 +156,15 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   symbol = symbol(src, edit pos, code)?
   if symbol < 16
     length = symbol
-    select.eq(previous, length, 0, previous, length)
+    select.eq previous length 0 previous length
     repeat = 1
     goto emit
   if symbol == 16
     length, width, n = previous, 2, 3
     goto extra
   length = 0
-  select.eq(width, symbol, 17, 3, 7)
-  select.eq(n, symbol, 17, 3, 11)
+  select.eq width symbol 17 3 7
+  select.eq n symbol 17 3 11
   extra:
   drop(symbol)
   symbol = webp_read(src, edit pos, width)?
@@ -185,7 +185,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
 fn bank_info(bits) -> green bank
   guard bits <= 11
   cache = 1 << bits
-  select.eq(cache, bits, 0, 0, cache)
+  select.eq cache bits 0 0 cache
   size = ((cache + 280) << 1) + 64
   green = size
   # Three 256-symbol trees of 576 bytes, and the 40-symbol distance tree (144).
@@ -201,18 +201,18 @@ fn groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   pos, at, i = start, 0, 0
   repeat
     cache = 1 << bits
-    select.eq(cache, bits, 0, 0, cache)
+    select.eq cache bits 0 0 cache
     n = cache + 280
-    read_tree(.., trees[at,gsize], lens, code, n) ?
+    read_tree .. trees[at,gsize] lens code n ?
     at += gsize
     n, size, j = 256, 576, 0
     repeat
-      read_tree(.., trees[at,size], lens, code, n) ?
+      read_tree .. trees[at,size] lens code n ?
       at += size
       j += 1
     until j >= 3
     n, size = 40, 144
-    read_tree(.., trees[at,size], lens, code, n) ?
+    read_tree .. trees[at,size] lens code n ?
     at += size
     i += 1
   until i >= groups

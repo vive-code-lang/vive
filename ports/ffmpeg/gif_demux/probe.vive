@@ -8,12 +8,12 @@ namespace gif_demux
 
 fn probe(data)
   gif_signature(data)?
-  bytes.read(width, data, GifScreen.width) ?
+  bytes.read width data GifScreen.width ?
   if data.len == 9
     # The registered AVProbeData convention pads the missing high byte with zero.
     height = data[8]
     goto check
-  bytes.read(height, data, GifScreen.height) ?
+  bytes.read height data GifScreen.height ?
   check:
   guard 0 < width, 0 < height
 

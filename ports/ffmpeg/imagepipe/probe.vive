@@ -10,20 +10,20 @@ places src:bytes
 namespace imagepipe
 
 fn png(src) -> score
-  bytes.read(magic, src, 0, u64be) else no
-  select.eq(score, magic, 0x89504e470d0a1a0a, 99, 0)
+  bytes.read magic src 0 u64be else no
+  select.eq score magic 0x89504e470d0a1a0a 99 0
   return
   no:
   score = 0
 
 fn bmp(src) -> score
   on fail goto no
-  bytes.read(value, src, 0, u16be) ?
+  bytes.read value src 0 u16be ?
   guard value == 0x424d
-  bytes.read(value, src, 14, u32le) ?
+  bytes.read value src 14 u32le ?
   guard 12 <= value, value <= 255
-  bytes.read(value, src, 6, u32le) ?
-  select.eq(score, value, 0, 51, 12)
+  bytes.read value src 6 u32le ?
+  select.eq score value 0 51 12
   return
   no:
   score = 0
@@ -34,19 +34,19 @@ arithmetic wrapping
 # letters. A run of CRs precedes LF, followed by a comment or a decimal width.
 fn pnm(src, first second) -> score
   on fail goto no
-  bytes.read(x, src, 0, u8) ?
+  bytes.read x src 0 u8 ?
   guard x == 80
-  bytes.read(x, src, 1, u8) ?
+  bytes.read x src 1 u8 ?
   guard x != first else body
   guard x == second
   body:
   at = 2
   repeat
-    bytes.read(x, src, at, u8) ?
+    bytes.read x src at u8 ?
     at += 1
   until x != 13
   guard x == 10
-  bytes.read(x, src, at, u8) ?
+  bytes.read x src at u8 ?
   guard x != 35 else yes
   guard 48 <= x, x <= 57
   yes:
@@ -58,9 +58,9 @@ fn pnm(src, first second) -> score
 # MJPEG pipe. APP0/JFIF and APP1/Exif raise the score of an incomplete scan.
 fn jpeg(src, logical) -> score
   guard logical <= src.len
-  bytes.read(value, src, 0, u16be) else no
+  bytes.read value src 0 u16be else no
   guard value == 0xffd8 else no
-  bytes.read(value, src, 0, u32be) else no
+  bytes.read value src 0 u32be else no
   guard value != 0xffd8fff7 else no
   at, state, tagged, repeated, event = 2, 0xd8, 0, 1, 0
   scan:
@@ -103,22 +103,22 @@ fn jpeg(src, logical) -> score
 # Segment lengths include their two length bytes. Marker-like payload bytes are data.
 fn jpegls(src) -> score
   on fail goto no
-  bytes.read(tag, src, 0, u16be) ?
+  bytes.read tag src 0 u16be ?
   guard tag == 0xffd8
   pos = 2
   marker:
-  bytes.load(tag, src, pos) ?
+  bytes.load tag src pos ?
   guard tag == 255
   repeat
     pos += 1
-    bytes.load(tag, src, pos) ?
+    bytes.load tag src pos ?
   until tag != 255
   if tag != 0xf7
     guard !(tag in [0xdd, 0xf8, 0xfe]) else length
     guard 0xe0 <= tag, tag <= 0xef
     length:
     pos += 1
-    bytes.read(size, src, pos, u16be) ?
+    bytes.read size src pos u16be ?
     if tag == 0xdd
       guard 4 <= size
       guard size <= 6 -> skip, no

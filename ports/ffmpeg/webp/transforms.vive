@@ -39,8 +39,8 @@ fn transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded
   x = v + 1
   y = 1
   tile = x <= 16
-  select.le(tile, x, 4, 2, tile)
-  select.le(tile, x, 2, 3, tile)
+  select.le tile x 4 2 tile
+  select.le tile x 2 3 tile
   unit = 1 << tile
   unit -= 1
   encoded = w + unit
@@ -71,18 +71,18 @@ fn restore_color(img:mutbytes, map:bytes, w h tile) -> written
       r +%= g
       b +%= g
       goto store
-    divmod(y, x, i, w) ?
+    divmod y x i w ?
     y >>%= tile
     x >>%= tile
     index = y *% across +% x <<% 2
     coeff = map.u32be[index]
     factor = coeff
-    delta(factor, g, dr)?
+    delta factor g dr?
     r = r +% dr & 255
     factor = coeff >> 8
-    delta(factor, g, db)?
+    delta factor g db?
     factor = coeff >> 16
-    delta(factor, r, extra)?
+    delta factor r extra?
     b = b +% db +% extra
     drop dr, db, extra
     store:

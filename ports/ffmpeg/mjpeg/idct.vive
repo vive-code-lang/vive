@@ -37,8 +37,8 @@ fn idct_equation(edit block:owner, ac precision)
   if ac == 0
     sum = block[0]?
     sum += 4
-    sar(sum, sum, 3, 64)
-    invoke pixel(sum, precision) ?
+    sar sum sum 3 64
+    invoke pixel sum precision ?
     i = 0
     fill:
     block[i] = sum
@@ -53,8 +53,8 @@ fn idct_equation(edit block:owner, ac precision)
         at = (row << 3) + k
         term = block[at]?
         basis = (x << 3) + k
-        invoke jpeg_basis(basis) ?
-        sext(basis, basis, 16)
+        invoke jpeg_basis basis ?
+        sext basis basis 16
         term *= basis
         sum += term
         k += 1
@@ -62,7 +62,7 @@ fn idct_equation(edit block:owner, ac precision)
       if precision != 8
         # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
         sum += 16
-        sar(sum, sum, 5, 64)
+        sar sum sum 5 64
         round, shift = 67108864, 27
       at = row << 3
       block[at + x + 64] = sum
@@ -79,14 +79,14 @@ fn idct_equation(edit block:owner, ac precision)
         at = (k << 3) + x + 64
         term = block[at]?
         basis = (row << 3) + k
-        invoke jpeg_basis(basis) ?
-        sext(basis, basis, 16)
+        invoke jpeg_basis basis ?
+        sext basis basis 16
         term *= basis
         sum += term
         k += 1
       until k >= 8
-      sar(sum, sum, shift, 64)
-      invoke pixel(sum, precision) ?
+      sar sum sum shift 64
+      invoke pixel sum precision ?
       at = (row << 3) + x
       block[at] = sum
       x += 1

@@ -34,25 +34,25 @@ private fn standard_rate(j) -> n d
 
 private fn rate_value(n d) -> rate:f64
   let a b:f64
-  fp.of_word(a, n)
-  fp.of_word(b, d)
+  fp.of_word a n
+  fp.of_word b d
   rate = a / b
 
 # Above 2^52 every binary64 value is already integral. Below it, adding
 # and subtracting 2^52 rounds a nonnegative tick to nearest, ties to even.
 private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
   let bits, large clock half offset x nearest e sum squares tmp count:f64
-  fp.from_bits(large, 0x4330000000000000)
-  fp.of_word(clock, 100000)
-  fp.from_bits(half, 0x3fe0000000000000)
-  fp.of_word(offset, phase)
+  fp.from_bits large 0x4330000000000000
+  fp.of_word clock 100000
+  fp.from_bits half 0x3fe0000000000000
+  fp.of_word offset phase
   offset *= half
-  fp.of_word(sum, 0)
-  fp.of_word(squares, 0)
+  fp.of_word sum 0
+  fp.of_word squares 0
   i = 1
   repeat
     p = pts[i]
-    fp.of_word(x, p)
+    fp.of_word x p
     x *= rate
     x /= clock
     x += offset
@@ -61,14 +61,14 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
       nearest = x + large - large
       e = x - nearest
       goto accumulate
-    fp.of_word(e, 0)
+    fp.of_word e 0
     accumulate:
     sum += e
     tmp = e * e
     squares += tmp
     i += 1
   until i > n
-  fp.of_word(count, n)
+  fp.of_word count n
   sum /= count
   squares /= count
   tmp = sum * sum
@@ -81,12 +81,12 @@ private fn probe_average(n sum) -> num den
   let avg rate one err:f64, qn qd
   an = (n - 1) * 100000
   ad = sum
-  rate_value(an, ad, avg)?
-  fp.of_word(one, 1)
+  rate_value an ad avg?
+  fp.of_word one 1
   near, j = 0x3f847ae147ae147b, 0
   repeat
     qn, qd = standard_rate(j)?
-    rate_value(qn, qd, rate)?
+    rate_value qn qd rate?
     err = avg / rate
     err -= one
     bits = err.bits
@@ -114,7 +114,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   n +%= 1
   if i >= 4
     t = duration[i -% 1]
-    word_gcd(g, t, divisor)?
+    word_gcd g t divisor?
     g = divisor
     drop(divisor)
   i +%= 1
@@ -127,22 +127,22 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   goto choose
   candidates:
   last = pts[n]
-  fp.of_word(clock, last)
-  fp.of_word(total, sum)
-  fp.of_word(tmp, 1150000)
-  fp.of_word(ar, 12)
+  fp.of_word clock last
+  fp.of_word total sum
+  fp.of_word tmp 1150000
+  fp.of_word ar 12
   tmp /= ar
   window = tmp.bits
   t = n *% 100000
-  fp.of_word(tmp, t)
-  fp.from_bits(ar, 0x3fe999999999999a)
+  fp.of_word tmp t
+  fp.from_bits ar 0x3fe999999999999a
   tmp *= ar
   extent = tmp.bits
   drop(ar)
   best, j = 0x3f847ae147ae147b, 0
   repeat
     qn, qd = standard_rate(j)?
-    rate_value(qn, qd, rate)?
+    rate_value qn qd rate?
     tmp = total * rate
     bits = tmp.bits
     guard bits >= window else next
@@ -165,15 +165,15 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
     j +%= 1
   until j >= 399
   choose:
-  rate_value(bn, bd, br)?
+  rate_value bn bd br?
   bits = br.bits
-  fp.of_word(tmp, 210)
+  fp.of_word tmp 210
   t = tmp.bits
   guard t < bits else reduce
   an, ad = probe_average(n, sum)?
-  rate_value(an, ad, ar)?
+  rate_value an ad ar?
   bits = ar.bits
-  fp.of_word(tmp, 70)
+  fp.of_word tmp 70
   t = tmp.bits
   guard bits < t else reduce
   bn, bd = an, ad

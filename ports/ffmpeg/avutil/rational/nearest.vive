@@ -10,15 +10,15 @@ private fn rat_compare(an ad bn bd) -> out
   diff = an * bd - bn * ad
   if diff != 0
     diff = diff ^ ad ^ bd
-    sar(out, diff, 63, 64)
+    sar out diff 63 64
     out <<= 1
     out += 1
     return
   if ad != 0
     guard bd == 0 else equal
   guard an != 0, bn != 0 else invalid
-  sar(left, an, 63, 64)
-  sar(right, bn, 63, 64)
+  sar left an 63 64
+  sar right bn 63 64
   return left - right
   equal:
   return 0
@@ -60,7 +60,7 @@ fn find_nearest_q_idx(n d, items:bytes, big) -> index
     unpack:
     static for field in [nextN, nextD]
       field <<= 32
-      sar(field, field, 32, 64)
+      sar field field 32 64
     guard i != 0 else keep
     relative = nearer_q(n, d, nextN, nextD, bestN, bestD)?
     guard relative != 0, relative < 9223372036854775808 else discard

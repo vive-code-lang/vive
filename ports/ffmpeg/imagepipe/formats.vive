@@ -175,10 +175,10 @@ fn xwd: imagepipe_signatures
   width = src.u32be[16]
   guard 0 < width, 0 < src.u32be[20], src.u32be[28] <= 1
   v = src.u32be[32]
-  invoke xwd_unit(v) ?
+  invoke xwd_unit v ?
   guard src.u32be[36] <= 1
   pad = src.u32be[40]
-  invoke xwd_unit(pad) ?
+  invoke xwd_unit pad ?
   bpp = src.u32be[44]
   guard 0 < bpp, bpp <= 32, src.u32be[68] <= 256
   line = src.u32be[48]

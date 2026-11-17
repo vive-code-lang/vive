@@ -14,20 +14,20 @@ private fn read_colors(colors:bytes, edit dst:mutbytes, big)
   while i < n
     color = colors.u24be[i]
     color |= 0xff000000
-    write_u32_order(dst, at, big, color)?
+    write_u32_order dst at big color?
     i +%= 3
     at +%= 4
 
 fn image_screen(src, edit palette:mutbytes, big) -> columns rows global background aspect after
   signature(src)?
   static for field in [width, height]
-    bytes.read(field, src, GifScreen.field) ?
+    bytes.read field src GifScreen.field ?
   static for (source, target) in [(flags, packed), (index, background), (ratio, aspect)]
-    bytes.read(source, src, GifScreen.target) ?
-  color_table_bytes(flags, size)?
+    bytes.read source src GifScreen.target ?
+  color_table_bytes flags size?
   found = bg = 0
   if size != 0
-    invoke read_colors(src[13,size], palette, big) ?
+    invoke read_colors src[13,size] palette big ?
     at = index <<% 2
     bg = if !big then palette.u32le[at] else palette.u32be[at]
     found = 1
@@ -35,8 +35,8 @@ fn image_screen(src, edit palette:mutbytes, big) -> columns rows global backgrou
   after = size +% 13
 
 private fn graphics_control(body:bytes) -> alpha method
-  bytes.read(flags, body, GifControlBody.packed) ?
-  bytes.read(index, body, GifControlBody.transparent) ?
+  bytes.read flags body GifControlBody.packed ?
+  bytes.read index body GifControlBody.transparent ?
   if !(flags & 1)
     index = 256
   kind = flags >> 2 & 7
@@ -60,7 +60,7 @@ fn next_image(src, start) -> descriptor alpha disposal eof
     size = src[at]
     guard label == 249, size == 4 else skip
     body = at + 1
-    graphics_control(src[body,4], trans, method)?
+    graphics_control src[body,4] trans method?
     index, kind = trans, method
     drop trans, method
     skip:
@@ -73,21 +73,21 @@ fn next_image(src, start) -> descriptor alpha disposal eof
   return at, index, kind, stop
 
 private fn dimensions(body:bytes) -> left top w h flags
-  bytes.read(x, body, GifImageBody.left) ?
-  bytes.read(y, body, GifImageBody.top) ?
+  bytes.read x body GifImageBody.left ?
+  bytes.read y body GifImageBody.top ?
   static for field in [width, height, packed]
-    bytes.read(field, body, GifImageBody.field) ?
+    bytes.read field body GifImageBody.field ?
   return x, y, width, height, packed
 
 fn image_descriptor(src, start columns rows global, edit palette:mutbytes, big) -> left top read_width draw_width draw_height local interlace minimum after
-  dimensions(src[start,9], x, y, ..) ?
-  color_table_bytes(flags, bytes)?
+  dimensions src[start,9] x y .. ?
+  color_table_bytes flags bytes?
   at = start + 9
   has = 0
   if bytes == 0
     guard global == 1
     goto geometry
-  invoke read_colors(src[at,bytes], palette, big) ?
+  invoke read_colors src[at,bytes] palette big ?
   at += bytes
   has = 1
   geometry:

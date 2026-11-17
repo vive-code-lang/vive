@@ -9,7 +9,7 @@ places: word
 
 private fn i32(x) -> out
   out = x <<% 32
-  sar(out, out, 32, 64)
+  sar out out 32 64
 
 private fn magnitude(x) -> out
   if x < 0x8000000000000000 return x
@@ -23,7 +23,7 @@ private fn signed_less(x y) -> out
 # remainder is below c, so shifting it plus the next bit fits an unsigned word.
 private fn wide_quotient(hi lo c) -> out
   if hi == 0
-    divmod(out, rem, lo, c) ?
+    divmod out rem lo c ?
     return
   rem, bits, out, left = hi, lo, 0, 64
   repeat
@@ -94,21 +94,21 @@ fn av_rescale_q_rnd(a sn sd dn dd rnd) -> out
 fn av_compare_ts(ta an ad tb bn bd) -> out
   let a b
   a, b = factors(an, ad, bn, bd)?
-  magnitude(ta, x)?
-  magnitude(tb, y)?
+  magnitude ta x?
+  magnitude tb y?
   guard x <= 2147483647, y <= 2147483647, a <= 2147483647, b <= 2147483647 else scaled
   x = ta * a
   y = tb * b
   guard x != y else equal
-  signed_less(.., less) ?
+  signed_less .. less ?
   guard less == 1 -> before, after
   scaled:
   down = 2
   rx = av_rescale_rnd(ta, a, b, down)?
-  signed_less(rx, tb, less)?
+  signed_less rx tb less?
   guard less != 1 else before
   ry = av_rescale_rnd(tb, b, a, down)?
-  signed_less(ry, ta, later)?
+  signed_less ry ta later?
   guard later == 1 -> after, equal
   before:
   return 18446744073709551615
@@ -147,9 +147,9 @@ fn add_stable(tn td ts inum iden inc) -> out
   ratios:
   m, scale = factors(n, d, tn, td)?
   if scale != 0
-    magnitude(m, ma)?
-    magnitude(scale, da)?
-    divmod(q, rem, ma, da) ?
+    magnitude m ma?
+    magnitude scale da?
+    divmod q rem ma da ?
     guard rem == 0 else fallback
     integral:
     if (m ^ scale) >= 9223372036854775808
@@ -157,11 +157,11 @@ fn add_stable(tn td ts inum iden inc) -> out
     # The pinned stable-add binary compares the wrapped signed limit even for
     # a negative integral step. Spell that machine behavior as word arithmetic.
     limit = 9223372036854775807 - q
-    signed_less(limit, ts, less)?
+    signed_less limit ts less?
     guard less == 0 else fallback
     return ts + q
     fallback:
-    signed_less(m, scale, smaller)?
+    signed_less m scale smaller?
     guard smaller != 1 else unchanged
     near = 5
     old = rescale_q_rnd(ts, tn, td, n, d, near)?
@@ -169,7 +169,7 @@ fn add_stable(tn td ts inum iden inc) -> out
     guard old != 9223372036854775807, old != 9223372036854775808, oldTs != 9223372036854775808 else unchanged
     old += 1
     next = rescale_q_rnd(old, n, d, tn, td, near)?
-    signed_sub(ts, oldTs, offset)?
+    signed_sub ts oldTs offset?
     return i64_saturating_add(next, offset)?
     unchanged:
     return ts
@@ -181,48 +181,48 @@ namespace av_rescale
 fn delta(edit inum iden ts fn fd duration last onum oden) -> out nextLast
   let dur left right less twice early late rounded plus lowTwice highTwice lo hi below above base published next
   if ts != 9223372036854775808
-    i32(duration, dur)?
+    i32 duration dur?
     guard dur <= 2147483647
     near = 5
     guard last == 9223372036854775808 -> simple, has_last
     has_last:
     guard dur == 0 -> simple, scales
     scales:
-    factors(inum, iden, onum, oden, left, right)?
-    signed_less(right, left, less)?
+    factors inum iden onum oden left right?
+    signed_less right left less?
     guard less == 0 -> simple, bounds
     simple:
-    q_rnd(ts, inum, iden, fn, fd, near, base)?
-    i64_checked_add(base, dur, next)?
-    q_rnd(ts, inum, iden, onum, oden, near, published)?
+    q_rnd ts inum iden fn fd near base?
+    i64_checked_add base dur next?
+    q_rnd ts inum iden onum oden near published?
     goto done
     bounds:
     down, up, copy = 2, 3, ts
-    i64_checked_add(ts, copy, twice)?
-    signed_sub(twice, 1, early)?
-    i64_checked_add(twice, 1, late)?
-    q_rnd(early, inum, iden, fn, fd, down, a)?
-    sar(a, a, 1, 64)
-    q_rnd(late, inum, iden, fn, fd, up, rounded)?
-    i64_checked_add(rounded, 1, plus)?
-    sar(b, plus, 1, 64)
+    i64_checked_add ts copy twice?
+    signed_sub twice 1 early?
+    i64_checked_add twice 1 late?
+    q_rnd early inum iden fn fd down a?
+    sar a a 1 64
+    q_rnd late inum iden fn fd up rounded?
+    i64_checked_add rounded 1 plus?
+    sar b plus 1 64
     copy = a
-    i64_checked_add(a, copy, lowTwice)?
-    signed_sub(lowTwice, b, lo)?
-    signed_less(last, lo, below)?
+    i64_checked_add a copy lowTwice?
+    signed_sub lowTwice b lo?
+    signed_less last lo below?
     guard below == 1 -> simple, upper
     upper:
     copy = b
-    i64_checked_add(b, copy, highTwice)?
-    signed_sub(highTwice, a, hi)?
-    signed_less(hi, last, above)?
+    i64_checked_add b copy highTwice?
+    signed_sub highTwice a hi?
+    signed_less hi last above?
     guard above == 1 -> simple, clip
     clip:
     drop(below)
-    signed_less(last, a, below)?
+    signed_less last a below?
     if below != 1
       drop(above)
-      signed_less(b, last, above)?
+      signed_less b last above?
       guard above == 1 -> at_b, inside
     pos = a
     goto clipped
@@ -232,8 +232,8 @@ fn delta(edit inum iden ts fn fd duration last onum oden) -> out nextLast
     inside:
     pos = last
     clipped:
-    i64_checked_add(pos, dur, next)?
-    q_rnd(pos, fn, fd, onum, oden, near, published)?
+    i64_checked_add pos dur next?
+    q_rnd pos fn fd onum oden near published?
     done:
     out, nextLast = published, next
     return

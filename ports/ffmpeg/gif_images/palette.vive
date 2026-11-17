@@ -60,7 +60,7 @@ fn write_palette(dst:mutbytes, palette, count slots big)
   while i < count
     color:
     at = i << 2
-    read_u32_order(palette, at, big, color)?
+    read_u32_order palette at big color?
     color &= 0xffffff
     dst.u24be[out] = color
     drop(color)

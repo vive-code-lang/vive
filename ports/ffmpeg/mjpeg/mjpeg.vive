@@ -71,7 +71,7 @@ private fn unit(src, edit state block, edit dst, base bx by, edit pos byte left)
     at = target + offset
   pred = state[at]?
   nz = 0
-  invoke jpeg_block(src, precision, quant, dc, ac, pred, pos, byte, left, block, nz) ?
+  invoke jpeg_block src precision quant dc ac pred pos byte left block nz ?
   state[at] = pred
   store_block(edit state, edit block, dst, base, bx, by, nz)?
 
@@ -81,7 +81,7 @@ private fn mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
   base = i = 0
   repeat
     index = state[i + 356]?
-    component(..) ?
+    component .. ?
     if ns == 1
       vf = hf = 1
       goto start
@@ -97,7 +97,7 @@ private fn mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
         bx = mx * hf + x
         by = my * vf + y
         if profile == 195
-          invoke jpeg_lossless_unit(src, state, coeff, dst, index, base, bx, by, pos, byte, left) ?
+          invoke jpeg_lossless_unit src state coeff dst index base bx by pos byte left ?
           goto advance
         if profile == 194
           progress_unit(src, edit state, edit coeff, index, base, bx, by, edit pos, edit byte, edit left)?
@@ -113,14 +113,14 @@ private fn mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
   guard profile == 195 else done
   at = state[3]?
   guard at >= 8, at <= 11 else done
-  invoke jpeg_lossless_color(state, coeff, dst, mx, my) ?
+  invoke jpeg_lossless_color state coeff dst mx my ?
   done:
 
 private fn grid(edit state, edit cols rows)
   if state[67]? == 1
     index = state[356]?
     base = 0
-    component(..) ?
+    component .. ?
     at = base + 8
     width = state[at]?
     at = base + 9
@@ -136,9 +136,9 @@ private fn grid(edit state, edit cols rows)
     mh <<= 3
     mv <<= 3
   width = width + mh - 1
-  divmod(cols, rem, width, mh) ?
+  divmod cols rem width mh ?
   height = height + mv - 1
-  divmod(rows, rem, height, mv) ?
+  divmod rows rem height mv ?
 
 private fn scan(src, edit state block coeff, edit dst, edit pos)
   rows = cols = 0
@@ -147,7 +147,7 @@ private fn scan(src, edit state block coeff, edit dst, edit pos)
   ri = state[7]?
   profile = state[8]?
   if profile == 195
-    divmod(count, x, ri, cols) ?
+    divmod count x ri cols ?
     guard x == 0 # T.81 H.1.1 requires an integral number of MCU rows per interval.
   marker = y = left = byte = count = rst = 0
   repeat
@@ -158,8 +158,8 @@ private fn scan(src, edit state block coeff, edit dst, edit pos)
       guard count == ri else decode
       eob = state[81]?
       guard eob == 0
-      invoke jpeg_align(byte, left) ?
-      invoke jpeg_marker(src, pos, marker) ?
+      invoke jpeg_align byte left ?
+      invoke jpeg_marker src pos marker ?
       guard marker == (rst + 208)
       rst = rst + 1 & 7
       count = 0
@@ -173,7 +173,7 @@ private fn scan(src, edit state block coeff, edit dst, edit pos)
     until x >= cols
     y += 1
   until y >= rows
-  invoke jpeg_align(byte, left) ?
+  invoke jpeg_align byte left ?
   eob = state[81]?
   guard eob == 0
   profile = state[8]?
@@ -193,7 +193,7 @@ private fn render(src, edit state block coeff, edit dst)
     at = (i <<% 6) +% 88
     value = state[at]?
     guard 0 < value # Every component must have supplied its initial DC scan.
-    invoke component(i, base) ?
+    invoke component i base ?
     at = i +% 352
     quant = state[at]?
     at = base +% 8
@@ -214,7 +214,7 @@ private fn render(src, edit state block coeff, edit dst)
           guard k != 0, value != 0 else dequant
           ac = 1
           dequant:
-          invoke jpeg_coefficient(src, quant, k, value, block) ?
+          invoke jpeg_coefficient src quant k value block ?
           k +%= 1
         until k >= 64
         store_block(edit state, edit block, dst, base, bx, by, ac)?
@@ -231,16 +231,16 @@ fn mjpeg_info(edit src) -> width height layout pixel_bytes
   let state, w h mode size
   tag = src.u16be[0]
   guard tag == 0xffd8
-  owner.new(state, 390) ?
+  owner.new state 390 ?
   on fail goto cleanup
-  invoke jpeg_defaults(state) ?
+  invoke jpeg_defaults state ?
   pos = 2
-  jpeg_headers(..) ?
+  jpeg_headers .. ?
   guard tag == 218
-  owner.load(w, state, 0) ?
-  owner.load(h, state, 1) ?
-  owner.load(mode, state, 3) ?
-  owner.load(size, state, 4) ?
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  owner.load mode state 3 ?
+  owner.load size state 4 ?
   drop(state)
   return w, h, mode, size
   cleanup:
@@ -253,34 +253,34 @@ private fn decode_method(edit src, edit dst, method) -> written consumed
   let state block coeff, count done size amount profile
   tag = src.u16be[0]
   guard tag == 0xffd8
-  owner.new(state, 390) ?
-  invoke jpeg_defaults(state) else release_state
-  owner.store(state, 10, method) else release_state
-  owner.new(block, 128) else release_state
+  owner.new state 390 ?
+  invoke jpeg_defaults state else release_state
+  owner.store state 10 method else release_state
+  owner.new block 128 else release_state
   cap = dst.len
   pos = 2
   on fail goto release_block
-  headers(..) ?
+  headers .. ?
   guard tag == 218
-  owner.load(size, state, 4) ?
+  owner.load size state 4 ?
   guard size <= cap
-  prepare_alpha(..) ?
-  owner.load(amount, state, 76) ?
-  owner.new(coeff, amount) ?
+  prepare_alpha .. ?
+  owner.load amount state 76 ?
+  owner.new coeff amount ?
   repeat
-    scan(..) else cleanup
-    headers(..) else cleanup
+    scan .. else cleanup
+    headers .. else cleanup
   until tag != 218
-  owner.load(profile, state, 8) else cleanup
+  owner.load profile state 8 else cleanup
   if profile == 194
-    render(..) else cleanup
+    render .. else cleanup
     goto color
-  owner.load(count, state, 2) else cleanup
+  owner.load count state 2 else cleanup
   mask = (1 <<% count) -% 1
-  owner.load(done, state, 69) else cleanup
+  owner.load done state 69 else cleanup
   guard done == mask else cleanup
   color:
-  adobe_output(..) else cleanup
+  adobe_output .. else cleanup
   drop coeff, block, state
   return size, pos
   cleanup:

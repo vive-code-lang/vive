@@ -45,7 +45,7 @@ private fn gradient(mode left top corner) -> predicted
     shift +%= 8
   until shift >= 32
   if mode == 11
-    select.lt(predicted, st, sl, left, top)
+    select.lt predicted st sl left top
     return
   predicted = pixel
 
@@ -53,9 +53,9 @@ private fn prediction(mode left top corner right) -> pred
   if mode == 0
     return 0xff000000
   if mode <= 4
-    select.eq(a, mode, 1, left, top)
-    select.eq(a, mode, 3, right, a)
-    select.eq(pred, mode, 4, corner, a)
+    select.eq a mode 1 left top
+    select.eq a mode 3 right a
+    select.eq pred mode 4 corner a
     return
   if mode > 10
     guard mode <= 13
@@ -72,10 +72,10 @@ private fn prediction(mode left top corner right) -> pred
     average(edit a, right)?
     b = top
     goto mean
-  select.lt(a, mode, 8, left, top)
-  select.eq(a, mode, 8, corner, a)
-  select.eq(b, mode, 6, corner, top)
-  select.eq(b, mode, 9, right, b)
+  select.lt a mode 8 left top
+  select.eq a mode 8 corner a
+  select.eq b mode 6 corner top
+  select.eq b mode 9 right b
   mean:
   average(edit a, b)?
   pred = a

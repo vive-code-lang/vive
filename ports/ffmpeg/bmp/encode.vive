@@ -41,8 +41,8 @@ places dst:mutbytes
 
 fn encode_header(dst, fmt width height header total)
   bits = bmp_bit_depth[fmt]
-  select.eq(compression, fmt, 2, 3, 0)
-  select.eq(compression, fmt, 4, 3, compression)
+  select.eq compression fmt 2 3 0
+  select.eq compression fmt 4 3 compression
   image = total -% header
   write dst[0] u16le(0x4d42) u32le(total, 0, header, 40, width, height) u16le(1, bits) u32le(compression, image)
   static for index in [38, 46]
@@ -104,9 +104,9 @@ fn encode_palette(src:bytes, edit dst, fmt big)
     avail = min(avail, 1024)
     avail &= 0xfffffffffffffffc
     if !big
-      invoke bmp_palette_le(src[0,avail], dst[54,avail], count) ?
+      invoke bmp_palette_le src[0,avail] dst[54,avail] count ?
       goto complete
-    invoke bmp_palette_be(src[0,avail], dst[54,avail], count) ?
+    invoke bmp_palette_be src[0,avail] dst[54,avail] count ?
     complete:
     guard avail == 1024
     return
@@ -119,15 +119,15 @@ fn encode_palette(src:bytes, edit dst, fmt big)
       guard fmt != 11 else mono
       color = systematic(fmt, i)?
       goto store
-    select.eq(color, i, 0, 0xf800, 0x001f)
-    select.eq(color, i, 1, 0x07e0, color)
+    select.eq color i 0 0xf800 0x001f
+    select.eq color i 1 0x07e0 color
     goto store
     rgb444:
-    select.eq(color, i, 0, 0x0f00, 0x000f)
-    select.eq(color, i, 1, 0x00f0, color)
+    select.eq color i 0 0x0f00 0x000f
+    select.eq color i 1 0x00f0 color
     goto store
     mono:
-    select.eq(color, i, 0, 0, 0xffffff)
+    select.eq color i 0 0 0xffffff
     store:
     dst.u32le[offset] = color
     drop(color)
@@ -141,7 +141,7 @@ fn encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row 
   pitch = 0 - pitch
   left = prefix.len
   right = suffix.len
-  byte_rows_readable(first, left, suffix_at, right, row, height, pitch)?
+  byte_rows_readable first left suffix_at right row height pitch?
   guard row <= stride
   rows = dst.len / stride
   guard height <= rows
@@ -153,10 +153,10 @@ fn encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row 
   pos = y = 0
   while y < height
     if first < left
-      invoke byte_copy_bulk(prefix[first,row], dst[pos,row], count) ?
+      invoke byte_copy_bulk prefix[first,row] dst[pos,row] count ?
       goto copied
     at = first - suffix_at
-    invoke byte_copy_bulk(suffix[at,row], dst[pos,row], count) ?
+    invoke byte_copy_bulk suffix[at,row] dst[pos,row] count ?
     copied:
     drop(count)
     end = pos + row
@@ -176,7 +176,7 @@ fn encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row 
     dst[pos + stride - 1] = 0
     goto next
     wider:
-    invoke byte_fill(dst, end, pad, 0) ?
+    invoke byte_fill dst end pad 0 ?
     next:
     first += pitch
     pos += stride

@@ -24,8 +24,8 @@ private fn paeth(edit a b c) -> prediction
   triple = c *% 3
   near_hi = sum +% lo
   near_lo = sum +% hi
-  select.le(prediction, near_lo, triple, lo, c)
-  select.le(prediction, triple, near_hi, hi, prediction)
+  select.le prediction near_lo triple lo c
+  select.le prediction triple near_hi hi prediction
 
 places src:bytes
 places dst:mutbytes
@@ -41,7 +41,7 @@ private fn pixel(kind, edit left above corner value)
     if kind == 3
       prediction = left +% above >> 1
       goto reconstruct
-    paeth(left, above, corner, prediction)?
+    paeth left above corner prediction?
     reconstruct:
     value = value +% prediction & 255
 
@@ -50,7 +50,7 @@ private fn pixel(kind, edit left above corner value)
 private fn general(edit src previous:bytes, edit dst, edit kind bpp) -> written
   n = src.len
   cap = dst.len
-  row_shape(n, cap, ..) ?
+  row_shape n cap .. ?
   previous_n = previous.len
   if previous_n != 0
     guard n <= previous_n
@@ -62,11 +62,11 @@ private fn general(edit src previous:bytes, edit dst, edit kind bpp) -> written
   if previous_n == 0
     above = 0
     goto residual
-  bytes.load(above, previous, i) ?
+  bytes.load above previous i ?
   residual:
-  bytes.load(value, src, i) ?
-  pixel(..) ?
-  bytes.store(dst, i, value) ?
+  bytes.load value src i ?
+  pixel .. ?
+  bytes.store dst i value ?
   left, corner = value, above
   drop value, above
   if i < limit
@@ -87,7 +87,7 @@ private fn average(val left above corner, edit sample)
   return
 
 private fn paeth(val left above corner, edit sample)
-  png_paeth(left, above, corner, prediction)?
+  png_paeth left above corner prediction?
   sample = sample +% prediction & 255
 
 bind channel_step<PngAverage> reconstruct_average
@@ -97,9 +97,9 @@ namespace png
 
 private fn predict_inplace(edit src, edit row:mutbytes, edit n bpp, kind)
   if kind == 3
-    channel_scan<PngAverage>(.., n, bpp) ?
+    channel_scan<PngAverage> .. n bpp ?
     return
-  channel_scan<PngPaeth>(.., n, bpp) ?
+  channel_scan<PngPaeth> .. n bpp ?
 
 # Independent bytes share one modular addition inside every native word.
 private fn add8(a b) -> sum
@@ -117,19 +117,19 @@ private fn add_plane(edit src, edit dst, n)
   i = 0
   group:
   guard i < limit else tail_test
-  bytes.read(a, src, i, u64le) ?
-  bytes.read(b, dst, i, u64le) ?
-  add8(.., out) ?
-  bytes.write(dst, i, u64le, out) ?
+  bytes.read a src i u64le ?
+  bytes.read b dst i u64le ?
+  add8 .. out ?
+  bytes.write dst i u64le out ?
   drop a, b, out
   i +%= 8
   goto group
   tail_test:
   if i < n
-    bytes.load(a, src, i) ?
-    bytes.load(b, dst, i) ?
+    bytes.load a src i ?
+    bytes.load b dst i ?
     out = a +% b & 255
-    bytes.store(dst, i, out) ?
+    bytes.store dst i out ?
     drop a, b, out
     i +%= 1
     goto tail_test
@@ -145,26 +145,26 @@ private fn sub(edit src, edit dst, n, edit bpp)
   i = carry = 0
   group:
   guard i < limit else tail_test
-  bytes.read(a, src, i, u64le) ?
-  add8(a, carry, x)?
+  bytes.read a src i u64le ?
+  add8 a carry x?
   drop(a)
   distance = shift
   while distance < 64
     b = x <<% distance
-    add8(x, b, y)?
+    add8 x b y?
     x = y
     drop b, y
     distance +%= distance
-  bytes.write(dst, i, u64le, x) ?
+  bytes.write dst i u64le x ?
   carry = x >>% back
   drop(x)
   i +%= 8
   goto group
   tail_test:
   if i < n
-    bytes.load(a, src, i) ?
+    bytes.load a src i ?
     x = a +% (carry & 255) & 255
-    bytes.store(dst, i, x) ?
+    bytes.store dst i x ?
     carry >>= 8
     b = x <<% last
     carry ^= b
@@ -176,7 +176,7 @@ fn unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   let scratch
   n = src.len
   cap = dst.len
-  row_shape(n, cap, ..) ?
+  row_shape n cap .. ?
   prev = previous.len
   if prev != 0
     guard n <= prev
@@ -189,42 +189,42 @@ fn unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
     guard prev == 0 -> sub, predict
     predict:
     guard prev == n else fallback
-    invoke png_copy(previous, dst, scratch) ?
-    predict_inplace(src, dst, ..) ?
+    invoke png_copy previous dst scratch ?
+    predict_inplace src dst .. ?
     goto done
   guard prev == 0 -> copy, add_prior
   add_prior:
-  invoke png_copy(src, dst, scratch) ?
-  add_plane(previous, ..) ?
+  invoke png_copy src dst scratch ?
+  add_plane previous .. ?
   goto done
   copy:
-  invoke png_copy(src, dst, written) ?
+  invoke png_copy src dst written ?
   return
   sub:
-  sub(..) ?
+  sub .. ?
   done:
   written = n
   return
   fallback:
-  general(..) ?
+  general .. ?
 
 fn unfilter_inplace(edit src, edit row:mutbytes, edit kind bpp) -> written
   n = src.len
   cap = row.len
-  row_shape(n, cap, ..) ?
+  row_shape n cap .. ?
   if kind != 0
     guard kind == 1 -> sub, more
     more:
     guard kind == 2 -> up, predict
     predict:
-    predict_inplace(..) ?
+    predict_inplace .. ?
     goto done
-  invoke png_copy(src, row, written) ?
+  invoke png_copy src row written ?
   return
   sub:
-  sub(src, row, ..) ?
+  sub src row .. ?
   goto done
   up:
-  invoke add_plane(src, row, n) ?
+  invoke add_plane src row n ?
   done:
   written = n

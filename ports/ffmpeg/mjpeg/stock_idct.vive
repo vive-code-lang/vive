@@ -47,15 +47,15 @@ namespace jpeg
 
 private fn weight(edit index, weights)
   if weights == 0
-    invoke jpeg_x86_12_basis(index) ?
-    sext(index, index, 16)
+    invoke jpeg_x86_12_basis index ?
+    sext index index 16
     return
   if weights == 8
-    invoke jpeg_stock_basis(index) ?
-    sext(index, index, 16)
+    invoke jpeg_stock_basis index ?
+    sext index index 16
     return
-  invoke jpeg_stock12_basis(index) ?
-  sext(index, index, 32)
+  invoke jpeg_stock12_basis index ?
+  sext index index 32
 
 arithmetic wrapping
 
@@ -85,7 +85,7 @@ fn idct_stock(edit block:owner, method precision)
   offsets:
   value = block[0]?
   value += 4 << precision
-  invoke saturate16(value) ?
+  invoke saturate16 value ?
   block[0] = value
   y = 0
   repeat
@@ -98,19 +98,19 @@ fn idct_stock(edit block:owner, method precision)
     repeat
       at = first + k
       value = block[at]?
-      sext(value, value, 16)
+      sext value value 16
       guard value == 0 else row_x
       k += 1
     until k >= 8
     value = block[first]?
-    sext(value, value, 16)
+    sext value value 16
     if precision == 8
       value <<= 3
       goto sparse_value
     value += 1
-    sar(value, value, 1, 32)
+    sar value value 1 32
     sparse_value:
-    sext(value, value, 16)
+    sext value value 16
     first += 64
     sparse_copy:
     block[first + x] = value
@@ -121,18 +121,18 @@ fn idct_stock(edit block:owner, method precision)
     repeat
       at = (y << 3) + k
       value = block[at]?
-      sext(value, value, 16)
+      sext value value 16
       basis = (x << 3) + k
       weight(edit basis, weights)?
       value *= basis
       sum += value
       k += 1
     until k >= 8
-    sar(sum, sum, rowshift, 32)
+    sar sum sum rowshift 32
     if method == 3
-      invoke saturate16(sum) ?
+      invoke saturate16 sum ?
       goto row_store
-    sext(sum, sum, 16)
+    sext sum sum 16
     row_store:
     at = y << 3
     block[at + x + 64] = sum
@@ -153,7 +153,7 @@ fn idct_stock(edit block:owner, method precision)
         value += colbias
         if method != 3
           guard precision != 12, method != 2 else multiply
-        sext(value, value, 16)
+        sext value value 16
         multiply:
         basis = (y << 3) + k
         weight(edit basis, weights)?
@@ -161,7 +161,7 @@ fn idct_stock(edit block:owner, method precision)
         sum += value
         k += 1
       until k >= 8
-      sar(sum, sum, colshift, 32)
+      sar sum sum colshift 32
       guard sum > maximum else publish
       if sum < 0x8000000000000000
         sum = maximum

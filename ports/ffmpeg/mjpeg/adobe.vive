@@ -16,7 +16,7 @@ namespace jpeg
 
 private fn adobe_widen(edit state, dst, index w h)
   base = 0
-  component(..) ?
+  component .. ?
   at = base +% 8
   cw = state[at]?
   at = base +% 9
@@ -183,7 +183,7 @@ fn adobe_output(edit state, edit dst)
     r = (255 -% r) *% k >> 16
     static for field in [g, b]
       field = (128 -% field) *% k
-      sar(field, field, 16, 64)
+      sar field field 16 64
       field +%= 128
     dst[i] = r
     dst[p] = g

@@ -13,7 +13,7 @@ namespace png_encode
 
 private fn geometry(w h pass) -> x y dx dy cols rows
   grid = pass
-  invoke png_encode_grid(grid) ?
+  invoke png_encode_grid grid ?
   x = grid >> 12
   y = grid >> 8 & 15
   sx = grid >> 4 & 15
@@ -22,7 +22,7 @@ private fn geometry(w h pass) -> x y dx dy cols rows
   dy = 1 <<% sy
   cols = w +% dx -% 1 -% x >>% sx
   rows = h +% dy -% 1 -% y >>% sy
-  select.eq(rows, cols, 0, 0, rows)
+  select.eq rows cols 0 0 rows
 
 places frame:bytes
 places row:mutbytes
@@ -60,7 +60,7 @@ fn chunk(edit chunk:mutbytes, kind size) -> written
   write chunk[0] u32be(size, kind)
   crc = 0xffffffff
   length = size +% 4
-  invoke crc32_ieee_update(chunk[4,length], crc) ?
+  invoke crc32_ieee_update chunk[4,length] crc ?
   end = size +% 8
   crc ^= 0xffffffff
   chunk.u32be[end] = crc
@@ -77,12 +77,12 @@ fn prefix(frame, edit dst:mutbytes, w h layout adam little) -> written
   write dst[16] u32be(w, h) u16be(layout, 0)
   dst[28] = adam
   kind, size = 0x49484452, 13
-  chunk(dst[8,25], .., n) ?
+  chunk dst[8,25] .. n ?
   drop(n)
   write dst[41] u32be(0, 1)
   dst[49] = 0
   kind, size = 0x70485973, 9
-  chunk(dst[33,21], .., n) ?
+  chunk dst[33,21] .. n ?
   drop(n)
   pos = 54
   guard layout == 0x0803 else finish
@@ -95,19 +95,19 @@ fn prefix(frame, edit dst:mutbytes, w h layout adam little) -> written
     dst.u24be[rgb_at] = (entry & 0xffffff)
     dst[alpha_at] = alpha
     n +%= 1
-    select.eq(last, alpha, 255, last, n)
+    select.eq last alpha 255 last n
     index +%= 4
     rgb_at +%= 3
     alpha_at +%= 1
   until n >= 256
   drop(n)
   kind, size = 0x504c5445, 768
-  chunk(dst[54,780], .., n) ?
+  chunk dst[54,780] .. n ?
   pos +%= n
   drop(n)
   guard last != 0 else finish
   kind, size = 0x74524e53, 256
-  chunk(dst[pos,268], .., n) ?
+  chunk dst[pos,268] .. n ?
   pos +%= n
   finish:
   written = pos
@@ -174,7 +174,7 @@ fn row(frame, edit row, prior:bytes, edit scan:mutbytes, w h layout pass index p
   actual = prior.len
   if index == 0
     guard actual == 0
-    select.eq(chosen, pred, 0, 0, 1)
+    select.eq chosen pred 0 0 1
     goto gather
   guard actual == bytes
   chosen = pred
@@ -182,11 +182,11 @@ fn row(frame, edit row, prior:bytes, edit scan:mutbytes, w h layout pass index p
   y +%= dy *% index
   actual = y *% stride
   if pass == 0
-    invoke copy_row(frame[actual,bytes], row) ?
+    invoke copy_row frame[actual,bytes] row ?
     goto filter
   gather(frame, row, actual, edit x, dx, cols, bits)?
   filter:
   bpp = bits +% 7 >> 3
-  select.eq(chosen, bits, 1, 0, chosen)
+  select.eq chosen bits 1 0 chosen
   cost = choose(row, prior, edit scan, chosen, bpp)?
   written = size

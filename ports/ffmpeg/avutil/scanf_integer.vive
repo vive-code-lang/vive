@@ -6,7 +6,7 @@ places: word
 # av_sscanf skips whitespace before calling ffintscan. EOF before a field
 # preserves errno, a nonnumeric field sets EINVAL, and overflow sets ERANGE.
 fn ff_avscan_decimal(text:bytes, start previous, edit cursor value effect)
-  ascii_unsigned_decimal(text, start, 0xffffffffffffffff, next, number, large)?
+  ascii_unsigned_decimal text start 0xffffffffffffffff next number large?
   cursor, value, effect = next, number, previous
   if start < next
     if large == 0
@@ -15,7 +15,7 @@ fn ff_avscan_decimal(text:bytes, start previous, edit cursor value effect)
     return
   n = text.len
   pos = start
-  invoke ascii_skip_space(text, start, pos) ?
+  invoke ascii_skip_space text start pos ?
   if pos < n
     effect = 1
 

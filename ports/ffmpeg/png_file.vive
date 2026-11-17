@@ -12,7 +12,7 @@ fn crc(src, start end)
   crc = 0xffffffff
   if start < end
     size = end -% start
-    invoke crc32_ieee_update(src[start,size], crc) ?
+    invoke crc32_ieee_update src[start,size] crc ?
   crc ^= 0xffffffff
   guard src.u32be[end] == crc
 
@@ -21,14 +21,14 @@ private fn ihdr(src) -> width height layout interlace
   guard src.u32be[8] == 13
   guard src.u32be[12] == 0x49484452
   start, stop = 12, 29
-  crc(src, start, stop)?
+  crc src start stop?
   read src[16] u32be(w, h)
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   guard w *% h <= 0x4000000
   format = src.u16be[24]
-  invoke png_file_bits(format, _) ?
+  invoke png_file_bits format _ ?
   guard src.u16be[26] == 0
   inter = src[28]
   guard inter <= 1
@@ -69,9 +69,9 @@ fn plan(src) -> width height layout interlace palette trans compressed filtered 
   let w h format inter bits stride
   let kind n data next
   w, h, format, inter = ihdr(src)?
-  invoke png_file_bits(format, bits) ?
+  invoke png_file_bits format bits ?
   limit = extent(w, h, bits, inter)?
-  row_bytes(w, bits, stride)?
+  row_bytes w bits stride?
   depth = format >> 8
   color = format & 255
   size = src.len
@@ -82,7 +82,7 @@ fn plan(src) -> width height layout interlace palette trans compressed filtered 
   name(kind)?
   p = pos +% 4
   end = next -% 4
-  crc(src, p, end)?
+  crc src p end?
   if kind == 0x49444154
     guard phase <= 1
     phase, last = 1, total
@@ -97,7 +97,7 @@ fn plan(src) -> width height layout interlace palette trans compressed filtered 
     static for field in [phase, pal, trns]
       guard field == 0
     guard color != 0, color != 4, 0 < n, n <= 768
-    divmod(entries, remainder, n, 3) ?
+    divmod entries remainder n 3 ?
     guard remainder == 0
     if color == 3
       guard entries <= 1 <<% depth

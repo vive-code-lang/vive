@@ -46,7 +46,7 @@ fn header(src:bytes, logical) -> declared effective offset info width height dep
   result = 7
   guard compression <= 3 else publish
   guard compression == 3 else valid
-  bytes.window(masks, src, 54, 12) ?
+  bytes.window masks src 54 12 ?
   read masks[0] u32le(r, g, b)
   guard 40 < dib else valid
   a = src.u32le[66]
@@ -101,7 +101,7 @@ fn format(bpp comp offset dib red green blue alpha) -> format status
     goto done
   if red == 0xff000000
     guard green == 0x00ff0000, blue == 0x0000ff00
-    select.eq(fmt, alpha, 0, 3, 2)
+    select.eq fmt alpha 0 3 2
     goto done
   if red == 0x00ff0000
     guard green == 0x0000ff00, blue == 0x000000ff
@@ -109,10 +109,10 @@ fn format(bpp comp offset dib red green blue alpha) -> format status
     goto done
   if red == 0x0000ff00
     guard green == 0x00ff0000, blue == 0xff000000
-    select.eq(fmt, alpha, 0, 5, 4)
+    select.eq fmt alpha 0 5 4
     goto done
   guard red == 0x000000ff, green == 0x0000ff00, blue == 0x00ff0000
-  select.eq(fmt, alpha, 0, 7, 6)
+  select.eq fmt alpha 0 7 6
   goto done
   bad_mask:
   result = 8

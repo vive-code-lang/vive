@@ -52,7 +52,7 @@ fn mjpega_size(n) -> size = n + 44
 
 fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data)
   n = src.len
-  mjpega_size(..) ?
+  mjpega_size .. ?
   write dst[0] u32be(0xffd8ffe1) u16be(42) u32be(0, 0x6d6a7067)
   static for index in [14, 18]
     dst.u32be[index] = size

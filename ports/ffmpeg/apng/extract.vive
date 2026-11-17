@@ -28,7 +28,7 @@ fn apng_copy(src, at, dst, edit pos, size)
 private fn apng_copy_global(src, chunk, edit dst, edit pos)
   let next
   if chunk != 0
-    invoke png_file_chunk(src, chunk, _, _, _, next) ?
+    invoke png_file_chunk src chunk _ _ _ next ?
     total = next - chunk
     apng_copy(src, chunk, dst, edit pos, total)?
 
@@ -42,7 +42,7 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   at, pos, count = 24, 24, 5
   apng_copy(src, at, dst, edit pos, count)?
   kind, n = 0x49484452, 13
-  png_encode_chunk(dst[8,25], kind, n, framed)?
+  png_encode_chunk dst[8,25] kind n framed?
   drop(framed)
   pos = 33
   static for field in [pal, trns]
@@ -50,7 +50,7 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   at = start
   drop kind, n
   while at < end
-    invoke png_file_chunk(src, at, kind, n, data, next) ?
+    invoke png_file_chunk src at kind n data next ?
     guard next <= end
     if kind == 0x49444154
       total = next - at
@@ -64,7 +64,7 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
     apng_copy(src, data, dst, edit offset, n)?
     kind = 0x49444154
     total = n + 12
-    png_encode_chunk(dst[pos,total], kind, n, framed)?
+    png_encode_chunk dst[pos,total] kind n framed?
     pos += framed
     drop(framed)
     advance:
@@ -72,5 +72,5 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
     drop kind, n, data, next
   guard at == end
   kind, n = 0x49454e44, 0
-  png_encode_chunk(dst[pos,12], kind, n, framed)?
+  png_encode_chunk dst[pos,12] kind n framed?
   written = pos + framed

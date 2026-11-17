@@ -17,30 +17,30 @@ fn prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit sav
     cell = 0
     init:
     row = width <<% 2
-    invoke byte_fill_rows(colors[cell,4], canvas, first, pitch, row, height) ?
+    invoke byte_fill_rows colors[cell,4] canvas first pitch row height ?
     goto remember
-  bytes.read(previous, state, GifPrevious.method) ?
+  bytes.read previous state GifPrevious.method ?
   if previous != 2
     guard previous == 3 else remember
   static for field in [x, y]
-    bytes.read(field, state, GifPrevious.field) ?
-  bytes.read(columns, state, GifPrevious.width) ?
-  bytes.read(rows, state, GifPrevious.height) ?
+    bytes.read field state GifPrevious.field ?
+  bytes.read columns state GifPrevious.width ?
+  bytes.read rows state GifPrevious.height ?
   row = columns <<% 2
   dx = x <<% 2
   at = byte_row_offset(first, n, pitch, y, dx, row)?
   if previous == 2
-    invoke byte_fill_rows(state[12,4], canvas, at, pitch, row, rows) ?
+    invoke byte_fill_rows state[12,4] canvas at pitch row rows ?
     drop(at)
     goto remember
-  invoke byte_blit_rows(saved, canvas, 0, row, at, pitch, row, rows) ?
+  invoke byte_blit_rows saved canvas 0 row at pitch row rows ?
   drop(at)
   remember:
   if method == 3
     row = w <<% 2
     dx = left <<% 2
     at = byte_row_offset(first, n, pitch, top, dx, row)?
-    invoke byte_blit_rows(canvas, saved, at, pitch, 0, row, row, h) ?
+    invoke byte_blit_rows canvas saved at pitch 0 row row h ?
     drop(at)
     goto save
   guard method == 2 else save
@@ -48,10 +48,10 @@ fn prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit sav
   if alpha < 256
     cell = 4
   color = colors.u32le[cell]
-  bytes.write(state, GifPrevious.color, color) ?
+  bytes.write state GifPrevious.color color ?
   save:
   static for (source, target) in [(method, method), (x, left), (y, top), (width, w), (height, h)]
-    bytes.write(state, GifPrevious.source, target) ?
+    bytes.write state GifPrevious.source target ?
 
 # GIF interlace transmits the rows in four passes, even on very short images.
 private fn display_y(ordinal height interlace) -> row
@@ -112,11 +112,11 @@ fn paint_row(edit canvas:mutbytes, first pitch left top width height ordinal int
   dx = left << 2
   bytes = width << 2
   at = byte_row_offset(first, n, pitch, absolute, dx, bytes)?
-  expand_row(indices[0,width], .., canvas[at,bytes]) ?
+  expand_row indices[0,width] .. canvas[at,bytes] ?
 
 # Frames returned by a custom allocator may share a storage object. Their
 # active rows must remain separate while the consumer retains the old frame.
 fn canvases_disjoint(left lwidth lrows lpitch right rwidth rrows rpitch)
   let relation
-  invoke byte_rows_relation(left, lwidth, lrows, lpitch, right, rwidth, rrows, rpitch, relation) ?
+  invoke byte_rows_relation left lwidth lrows lpitch right rwidth rrows rpitch relation ?
   guard relation < 2

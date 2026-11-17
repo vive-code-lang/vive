@@ -45,16 +45,16 @@ fn plan(src) -> width height count plays first idat idat_end palette trans clear
   png_file_name(kind)?
   at = pos +% 4
   end = next -% 4
-  png_file_crc(src, at, end)?
+  png_file_crc src at end?
   if kind == 0x49444154
     guard 0 < expected, phase <= 1, mode <= 1
-    select.eq(default_at, default_at, 0, pos, default_at)
+    select.eq default_at default_at 0 pos default_at
     default_end = next
     default_bytes +%= n
     frame_bytes +%= n
     phase = 1
     goto advance
-  select.eq(phase, phase, 1, 2, phase)
+  select.eq phase phase 1 2 phase
   if kind == 0x6163544c
     guard expected == 0, phase == 0, n == 8
     expected = src.u32be[data]
@@ -70,8 +70,8 @@ fn plan(src) -> width height count plays first idat idat_end palette trans clear
     guard 0 < frame_bytes
     open_frame:
     tmp = phase == 0
-    control(src, data, w, h, tmp)?
-    select.eq(mode, phase, 0, 1, 2)
+    control src data w h tmp?
+    select.eq mode phase 0 1 2
     frame_bytes = 0
     frames +%= 1
     goto advance
@@ -84,7 +84,7 @@ fn plan(src) -> width height count plays first idat idat_end palette trans clear
     static for field in [phase, pal, trns]
       guard field == 0
     guard color != 0, color != 4, 0 < n, n <= 768
-    divmod(entries, rem, n, 3) ?
+    divmod entries rem n 3 ?
     guard rem == 0
     if color == 3
       guard entries <= 1 <<% depth
@@ -141,7 +141,7 @@ fn frame(src, pos) -> next width height x y delay ops ticks
   w, h, left, top, time, flags = frame_fields(src, pos)?
   num = time >> 16
   den = time & 65535
-  select.eq(den, den, 0, 100, den)
+  select.eq den den 0 100 den
   if num == 0
     num, den = 1, 15
   num *%= 100000

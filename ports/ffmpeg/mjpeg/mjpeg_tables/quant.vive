@@ -41,7 +41,7 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
     dst.u16be[at] = value
     sample:
     if value == 0
-      invoke zero(job, pos, explode) ?
+      invoke zero job pos explode ?
       guard explode == 0 else reject
     if i != 1
       guard i == 8, best < value else advance

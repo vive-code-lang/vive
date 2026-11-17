@@ -141,7 +141,7 @@ private fn geometry(edit state)
   state[6] = mv
   base = offset = i = 0
   repeat
-    invoke component(i, base) ?
+    invoke component i base ?
     at = base + 1
     ph = state[at]?
     at = base + 2
@@ -177,7 +177,7 @@ private fn lossless_sizes(edit state)
   n = state[2]?
   i = base = total = 0
   repeat
-    invoke component(i, base) ?
+    invoke component i base ?
     at = base + 1
     hf = state[at]?
     at = base + 2
@@ -206,7 +206,7 @@ private fn progressive_sizes(edit state)
   n = state[2]?
   total = i = base = 0
   repeat
-    invoke component(i, base) ?
+    invoke component i base ?
     at = base + 1
     hf = state[at]?
     at = base + 2
@@ -226,7 +226,7 @@ private fn unique_component(edit state, count id)
   base = i = 0
   search:
   if i != count
-    invoke component(i, base) ?
+    invoke component i base ?
     if id != state[base]
       i += 1
       goto search
@@ -236,13 +236,13 @@ private fn color_names(edit state, count profile)
   guard count != 1 else done
   base = i = 0
   repeat
-    invoke component(i, base) ?
+    invoke component i base ?
     id = state[base]?
     expected = i
     if count == 3
-      invoke jpeg_rgb_ids(expected) ?
+      invoke jpeg_rgb_ids expected ?
       goto compare
-    invoke jpeg_cmyk_ids(expected) ?
+    invoke jpeg_cmyk_ids expected ?
     compare:
     guard id == expected else done
     i += 1
@@ -300,7 +300,7 @@ private fn sof(src, edit state, edit pos, end tag)
   state[8] = tag
   base = units = i = 0
   repeat
-    invoke component(i, base) ?
+    invoke component i base ?
     id = src[pos]
     unique_component(edit state, i, id)?
     state[base] = id
@@ -499,7 +499,7 @@ private fn dct_color_layout(edit state, n)
   size = w * h
   i = base = 0
   repeat
-    invoke component(i, base) ?
+    invoke component i base ?
     at = base + 1
     hf = state[at]?
     at = base + 2
@@ -519,7 +519,7 @@ private fn dct_color_layout(edit state, n)
 private fn scan_component(edit state, n id, edit index base)
   index = 0
   search:
-  component(..) ?
+  component .. ?
   if state[base]? != id
     index += 1
     guard index < n

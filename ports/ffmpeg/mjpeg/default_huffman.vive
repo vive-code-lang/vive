@@ -55,12 +55,12 @@ fn jpeg_table_byte(src:bytes, table index:word, edit value:word)
     return
   value = index
   if table == 1
-    invoke jpeg_std_dc_luma(value) ?
+    invoke jpeg_std_dc_luma value ?
     return
   if table == 2
-    invoke jpeg_std_dc_chroma(value) ?
+    invoke jpeg_std_dc_chroma value ?
     return
   if table == 3
-    invoke jpeg_std_ac_luma(value) ?
+    invoke jpeg_std_ac_luma value ?
     return
-  invoke jpeg_std_ac_chroma(value) ?
+  invoke jpeg_std_ac_chroma value ?

@@ -35,7 +35,7 @@ fn plan(src palette:bytes, w h) -> bound colors alpha
     guard src[at] < entries
     at +%= 1
   until at >= size
-  packing(entries, bits)?
+  packing entries bits?
   max = (w +% (1 <<% bits) -% 1 >>% bits) *% h +% pal
   at = 3
   pal_alpha:
@@ -72,7 +72,7 @@ private fn sample(src:bytes, i mode w packing) -> pixel
     return cur
   per = 1 <<% packing
   stride = w +% per -% 1 >>% packing
-  divmod(y, block, i, stride) ?
+  divmod y block i stride ?
   at = y *% w
   x = block <<% packing
   at +%= x
@@ -106,7 +106,7 @@ private fn image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
     i +%= 1
   zero = 0
   # Only the top-level image has a meta-prefix flag after color-cache control.
-  select.eq(fields, mode, 1, 1, 2)
+  select.eq fields mode 1 1 2
   put(dst, edit pos, zero, fields)?
   static for index in [16, 24, 8, 0]
     shift = index
@@ -156,7 +156,7 @@ fn encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   v, bits = 0, 1
   put(dst, edit pos, v, bits)?
   drop(packing)
-  packing(colors, packing)?
+  packing colors packing?
   stride = w +% (1 <<% packing) -% 1 >>% packing
   pixels = stride *% h
   mode = 2

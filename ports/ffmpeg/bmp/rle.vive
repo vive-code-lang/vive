@@ -26,15 +26,15 @@ private fn rle4_line(edit src, row, edit pos x move reason code)
   guard pos < n else empty
   read src[edit pos] u8(code)
   if code == 0
-    rle_byte(.., op) ?
+    rle_byte .. op ?
     guard op == 0 -> newline, is_end
     is_end:
     guard op == 1 -> stop, is_skip
     is_skip:
     if op == 2
-      rle_byte(.., delta) ?
+      rle_byte .. delta ?
       x +%= delta
-      rle_byte(.., move) ?
+      rle_byte .. move ?
       reason = 11
       return
     guard x +% op <= width else short_copy
@@ -46,8 +46,8 @@ private fn rle4_line(edit src, row, edit pos x move reason code)
       at = (i >> 1) +% pos
       value = src[at]
       shift = i & 1
-      select.eq(shift, shift, 0, 4, 0)
-      shr(nibble, value, shift)
+      select.eq shift shift 0 4 0
+      shr nibble value shift
       nibble &= 15
       write row[edit x] u8(nibble)
       i +%= 1
@@ -56,14 +56,14 @@ private fn rle4_line(edit src, row, edit pos x move reason code)
     goto command
   end = x +% code
   guard end <= width +% 1 else long_run
-  rle_byte(..) ?
+  rle_byte .. ?
   end = min(width, end)
   i = 0
   run_pixel:
   guard x < end else command
   shift = i & 1
-  select.eq(shift, shift, 0, 4, 0)
-  shr(nibble, value, shift)
+  select.eq shift shift 0 4 0
+  shr nibble value shift
   nibble &= 15
   row[x] = nibble
   i +%= 1
@@ -125,34 +125,34 @@ private fn run(edit row, edit at, count unit big color)
     if unit == 3
       row.u24le[at] = color
       goto next
-    invoke write_u32_order(row, at, big, color) ?
+    invoke write_u32_order row at big color ?
     next:
     at +%= unit
 
 private fn line(edit src, edit row, depth, edit big pos x move reason code)
   let rest copied
   if depth == 4
-    bmp_rle4_line(..) ?
+    bmp_rle4_line .. ?
     return
   n = src.len
   capacity = row.len
   unit = depth >> 3
-  divmod(width, rest, capacity, unit) ?
+  divmod width rest capacity unit ?
   color = count = op = 0
   command:
   guard pos < n else exhausted
   read src[edit pos] u8(code)
   at = x *% unit
   if code == 0
-    byte(.., op) ?
+    byte .. op ?
     guard op == 0 -> newline, is_end
     is_end:
     guard op == 1 -> stop, is_skip
     is_skip:
     if op == 2
-      byte(.., count) ?
+      byte .. count ?
       x +%= count
-      byte(.., move) ?
+      byte .. move ?
       guard x < width else invalid_skip
       reason = 11
       return
@@ -163,10 +163,10 @@ private fn line(edit src, edit row, depth, edit big pos x move reason code)
     guard big == 0 -> copy, sized
     sized:
     guard unit == 4 else copy
-    invoke byte_swap32(src[pos,span], row[at,span], copied) ?
+    invoke byte_swap32 src[pos,span] row[at,span] copied ?
     goto copied_literal
     copy:
-    invoke byte_copy_bulk(src[pos,span], row[at,span], copied) ?
+    invoke byte_copy_bulk src[pos,span] row[at,span] copied ?
     copied_literal:
     drop(copied)
     x +%= op
@@ -177,13 +177,13 @@ private fn line(edit src, edit row, depth, edit big pos x move reason code)
     pos = min(n, next)
     goto command
     discard:
-    shl(count, unit, 1)
+    shl count unit 1
     next = pos +% count
     pos = min(n, next)
     goto command
   guard at +% code *% unit <= capacity else command
-  color(..) ?
-  run(row, at, code, ..) ?
+  color .. ?
+  run row at code .. ?
   x +%= code
   goto command
   newline:
@@ -231,10 +231,10 @@ fn decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at widt
   at = first + y * pitch
   move = 0
   if at < left
-    rle_line(src, prefix[at,span], ..) ?
+    rle_line src prefix[at,span] .. ?
     goto step
   at -= suffix_at
-  rle_line(src, suffix[at,span], ..) ?
+  rle_line src suffix[at,span] .. ?
   step:
   guard reason >= 10 else publish
   guard move <= y else beyond
@@ -242,7 +242,7 @@ fn decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at widt
   goto scan
   beyond:
   if depth == 4
-    select.eq(reason, pos, n, 0, 4)
+    select.eq reason pos n 0 4
     goto publish
   if reason == 11
     reason = 6
@@ -252,7 +252,7 @@ fn decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at widt
   guard temp <= n else final_bytes
   at = src.u16le[pos]
   pos = temp
-  select.eq(reason, at, 0x0100, 0, 5)
+  select.eq reason at 0x0100 0 5
   goto publish
   final_bytes:
   pos = n

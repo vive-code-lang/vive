@@ -8,8 +8,8 @@ namespace webp
 fn frame_size(w h layout) -> size
   guard 0 < w, 0 < h, w <= 16383, h <= 16383, layout <= 7
   pixels = w *% h
-  select.lt(channels, layout, 4, 4, 3)
-  select.le(channels, 6, layout, 1, channels)
+  select.lt channels layout 4 4 3
+  select.le channels 6 layout 1 channels
   needed = pixels *% channels
   if layout == 7
     needed +%= 1024
@@ -25,8 +25,8 @@ fn output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
   needed = output_plan(raw, w, h, layout)?
   needed -%= 128
   pixels = w *% h
-  select.lt(channels, layout, 4, 4, 3)
-  select.le(channels, 6, layout, 1, channels)
+  select.lt channels layout 4 4 3
+  select.le channels 6 layout 1 channels
   guard needed <= dst.len
   to = at = 0
   repeat
@@ -58,7 +58,7 @@ fn output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
     r = (rgb & 255) <<% 16
     rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
     compose:
-    select.eq(rgb, a, 0, 0, rgb)
+    select.eq rgb a 0 0 rgb
     dst.u32be[to] = (rgb <<% 8) +% a
     at +%= channels
     to +%= 4

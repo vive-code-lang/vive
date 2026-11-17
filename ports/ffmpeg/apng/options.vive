@@ -8,18 +8,18 @@ arithmetic wrapping
 
 fn apng_dimensions(text:bytes) -> width height
   n = text.len
-  ascii_uint_exact(text, 0, 0xffffffffffffffff, at, w)?
+  ascii_uint_exact text 0 0xffffffffffffffff at w?
   guard 0 < w
   guard text.u8[at] == 120
   at += 1
-  ascii_uint_exact(text, at, 0xffffffffffffffff, end, h)?
+  ascii_uint_exact text at 0xffffffffffffffff end h?
   guard end == n, 0 < h
   return w, h
 
 # FFmpeg command options accept N, N/D, N:D and a bounded decimal N.F.
 fn apng_ratio(text:bytes) -> num den
   n = text.len
-  ascii_uint_exact(text, 0, 2147483647, at, whole)?
+  ascii_uint_exact text 0 2147483647 at whole?
   d = 1
   guard at != n else reduced
   c = text.u8[at]
@@ -27,7 +27,7 @@ fn apng_ratio(text:bytes) -> num den
   guard c != 46 else decimal
   if c != 47
     guard c == 58
-  ascii_uint_exact(text, at, 2147483647, end, divisor)?
+  ascii_uint_exact text at 2147483647 end divisor?
   guard end == n
   d = divisor
   goto reduced

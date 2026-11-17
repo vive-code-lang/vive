@@ -17,37 +17,37 @@ extern c move_input(raw) = ff_vive_mja_move_input
 extern c notice(raw existing) = ff_vive_mja_notice
 
 private fn release_input(take item:JpegInput)
-  unpack(item, raw)
-  free_input(..) ?
+  unpack item raw
+  free_input .. ?
 
 private fn release_output(take item:JpegOutput)
-  unpack(item, raw)
-  unref_output(..) ?
+  unpack item raw
+  unref_output .. ?
 
 fn mjpega_filter(job) -> status
   let input:JpegInput, output:JpegOutput, raw length
-  receive(..) else reported
-  pack(input, raw)
-  mjpega_size(length, size) else input_only
-  allocate(..) else input_only
-  pack(output, raw)
-  properties(..) else discard
-  plan(..) else discard
+  receive .. else reported
+  pack input raw
+  mjpega_size length size else input_only
+  allocate .. else input_only
+  pack output raw
+  properties .. else discard
+  plan .. else discard
   if action == 1
-    render(..) else discard
-    unpack(output, raw)
+    render .. else discard
+    unpack output raw
     drop(raw)
-    release_input(input) -> success, success
+    release_input input -> success, success
   if action == 2
-    notice(job, action) either
-    release_output(output) either
-    unpack(input, raw)
-    move_input(..) -> success, success
-  notice(job, action) -> discard, discard
+    notice job action either
+    release_output output either
+    unpack input raw
+    move_input .. -> success, success
+  notice job action -> discard, discard
   discard:
-  release_output(output) -> input_only, input_only
+  release_output output -> input_only, input_only
   input_only:
-  release_input(input) either
+  release_input input either
   return 0 -% 1094995529
   success:
   status = 0

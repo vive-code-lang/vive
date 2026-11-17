@@ -23,12 +23,12 @@ fn screen_write(edit dst, palette:bytes, big width height global background num 
   if global != 0
     packed, extent = 247, 781
   guard extent <= dst.len
-  bytes.write(dst, GifSignature.prefix, 0x47494638) ?
-  bytes.write(dst, GifSignature.edition, 0x3961) ?
+  bytes.write dst GifSignature.prefix 0x47494638 ?
+  bytes.write dst GifSignature.edition 0x3961 ?
   static for field in [width, height, packed, background, aspect]
-    bytes.write(dst, GifScreen.field, field) ?
+    bytes.write dst GifScreen.field field ?
   if global != 0
-    invoke write_palette(dst[13,768], palette, 256, 256, big) ?
+    invoke write_palette dst[13,768] palette 256 256 big ?
   size = extent
 
 private fn control_write(edit dst, disposal index)
@@ -37,13 +37,13 @@ private fn control_write(edit dst, disposal index)
   if index < 256
     flags |= 1
     color = index
-  bytes.write(dst, GifControlBody.packed, flags) ?
-  bytes.write(dst, GifControlBody.delay, 5) ?
-  bytes.write(dst, GifControlBody.transparent, color) ?
+  bytes.write dst GifControlBody.packed flags ?
+  bytes.write dst GifControlBody.delay 5 ?
+  bytes.write dst GifControlBody.transparent color ?
 
 private fn descriptor_write(edit dst, left top width height packed)
   static for field in [left, top, width, height, packed]
-    bytes.write(dst, GifImageBody.field, field) ?
+    bytes.write dst GifImageBody.field field ?
 
 fn image_write(edit dst, colors:bytes, count big left top width height disposal delta_index alpha, map:bytes, delta changed image) -> size
   # An independent GIF image must advertise its active palette's alpha even
@@ -77,18 +77,18 @@ fn image_write(edit dst, colors:bytes, count big left top width height disposal 
   extent = at + 1
   guard extent <= dst.len
   dst.u24be[0] = 0x21f904
-  invoke control_write(dst[3,4], disposal, transparent) ?
+  invoke control_write dst[3,4] disposal transparent ?
   dst[7] = 0
   dst[8] = 44
-  descriptor_write(dst[9,9], ..) ?
+  descriptor_write dst[9,9] .. ?
   if slots != 0
-    write_palette(dst[18,bytes], colors, ..) ?
+    write_palette dst[18,bytes] colors .. ?
   dst[at] = 8
   size = extent
 
 fn write_subblocks(src:bytes, edit dst) -> size
   n = src.len
-  divmod(blocks, rem, n, 255) ?
+  divmod blocks rem n 255 ?
   if rem != 0
     blocks += 1
   capacity = dst.len

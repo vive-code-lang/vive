@@ -35,8 +35,8 @@ fn header(src:bytes) -> action kind id count used
 # The raw hardware table has 256 slots even when a DHT defines fewer
 # symbols. Publish only after both VLC replacements have succeeded.
 fn save(src:bytes, edit lengths values:mutbytes, count)
-  byte_copy(src[1,16], lengths, copied)?
+  byte_copy src[1,16] lengths copied?
   drop(copied)
-  byte_copy(src[17,count], values, copied)?
+  byte_copy src[17,count] values copied?
   tail = 256 -% count
-  invoke byte_fill(values, count, tail, 0) ?
+  invoke byte_fill values count tail 0 ?

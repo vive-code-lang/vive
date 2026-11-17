@@ -12,7 +12,7 @@ namespace qoi
 private fn be32(src, pos) -> value
   i, count, acc = pos, 0, 0
   repeat
-    bytes.load(byte, src, i) ?
+    bytes.load byte src i ?
     acc <<= 8
     acc += byte
     i += 1
@@ -30,27 +30,27 @@ private fn extent(width height) -> pixels
 
 private fn parse(src) -> width height channels colorspace
   pos = 0
-  be32(.., magic) ?
+  be32 .. magic ?
   guard magic == 0x716f6966 # "qoif"
   pos = 4
-  be32(.., w) ?
+  be32 .. w ?
   pos = 8
-  be32(.., h) ?
-  bytes.load(ch, src, 12) ?
-  bytes.load(space, src, 13) ?
+  be32 .. h ?
+  bytes.load ch src 12 ?
+  bytes.load space src 13 ?
   guard space <= 1
   if ch != 3
     guard ch == 4
-  extent(w, h, n)?
+  extent w h n?
   return w, h, ch, space
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
 fn header(src) -> out
-  parse(src, w, h, _, _)?
+  parse src w h _ _?
   out = (w << 32) + h
 
 fn info(src) -> out
-  parse(src, _, _, channels, space)?
+  parse src _ _ channels space?
   out = (channels << 8) + space
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
@@ -78,22 +78,22 @@ private fn hash(r g b a) -> slot
 # The marker is never an operand. Advance the cursor only after a checked read.
 private fn next(src, edit pos, end, edit byte)
   guard pos < end
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   pos += 1
 
 private fn put(edit dst, edit pos, byte)
-  bytes.store(dst, pos, byte) ?
+  bytes.store dst pos byte ?
   pos += 1
 
 private fn marker(src, end)
   i = end
   stop = i + 7
   repeat
-    bytes.load(byte, src, i) ?
+    bytes.load byte src i ?
     guard byte == 0
     i += 1
   until i >= stop
-  bytes.load(byte, src, i) ?
+  bytes.load byte src i ?
   guard byte == 1
 
 arithmetic checked
@@ -105,17 +105,17 @@ private fn decode_rows(edit src, edit dst, width height ch stride components rev
   size = src.len
   guard 23 <= size else failed
   end = size -% 8
-  marker(..) else failed
+  marker .. else failed
   limit = (width *% height) *% components
   cap = dst.len
-  layout(width, height, .., row) else failed
+  layout width height .. row else failed
   offset, left = row, width
-  owner.new(table, 64) else failed
+  owner.new table 64 else failed
   r, g, b, a, op, byte, written, pos = 0, 0, 0, 0xff, 0, 0, 0, 14
   chunk:
   on fail goto discard
   if written < limit
-    next(.., op) ?
+    next .. op ?
     run = 1
     if op != 0xfe
       guard op != 0xff else rgba
@@ -123,14 +123,14 @@ private fn decode_rows(edit src, edit dst, width height ch stride components rev
       guard op >= 0x80 else diff
       guard op < 0xc0 -> luma, repeated
     static for item in [r, g, b]
-      next(.., item) ?
+      next .. item ?
     goto ready
     rgba:
     static for item in [r, g, b, a]
-      next(.., item) ?
+      next .. item ?
     goto ready
     index:
-    owner.load(tmp, table, op) ?
+    owner.load tmp table op ?
     r = tmp >> 24
     g = tmp >> 16 & 0xff
     b = tmp >> 8 & 0xff
@@ -144,7 +144,7 @@ private fn decode_rows(edit src, edit dst, width height ch stride components rev
     b = b +% (op & 0x03) -% 2 & 0xff
     goto ready
     luma:
-    next(..) ?
+    next .. ?
     dg = (op & 0x3f) -% 32
     tmp = byte >> 4
     r = r +% dg +% tmp -% 8 & 0xff
@@ -155,18 +155,18 @@ private fn decode_rows(edit src, edit dst, width height ch stride components rev
     run = op -% 0xbf
     ready:
     guard run *% components +% written <= limit
-    qoi_pack(..) ?
-    hash(..) ?
-    owner.store(table, slot, px) ?
+    qoi_pack .. ?
+    hash .. ?
+    owner.store table slot px ?
     drop slot, px
     alpha = a
     guard ch == 3 else emit
     alpha = 0xff
     emit:
     static for field in [r, g, b]
-      invoke put(dst, offset, field) ?
+      invoke put dst offset field ?
     if components != 3
-      invoke put(dst, offset, alpha) ?
+      invoke put dst offset alpha ?
     written +%= components
     left -%= 1
     guard left == 0, written != limit else continued
@@ -188,22 +188,22 @@ private fn decode_rows(edit src, edit dst, width height ch stride components rev
   fail
 
 fn decode_frame(edit src, edit dst, stride components reverse) -> out
-  parse(src, w, h, channels, space)?
-  decode_rows(src, dst, w, h, channels, ..) ?
+  parse src w h channels space?
+  decode_rows src dst w h channels .. ?
 
 arithmetic wrapping
 
 fn decode(edit src, edit dst) -> out
-  parse(src, w, h, channels, space)?
+  parse src w h channels space?
   components, reverse = 4, 0
   stride = w * components
-  decode_rows(src, dst, w, h, channels, ..) ?
+  decode_rows src dst w h channels .. ?
 
 private fn write_be32(edit dst, edit pos, value)
   shift = 24
   write:
   byte = value >> shift & 0xff
-  put(..) ?
+  put .. ?
   if shift != 0
     shift -= 8
     goto write
@@ -211,15 +211,15 @@ private fn write_be32(edit dst, edit pos, value)
 private fn flush(edit dst, edit pos run)
   if run != 0
     tag = run + 0xbf
-    put(.., tag) ?
+    put .. tag ?
     run = 0
 
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
 private fn changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
-  hash(..) ?
+  hash .. ?
   if table[slot]? == px
-    put(.., slot) ?
+    put .. slot ?
     return
   table[slot] = px
   if a == pa
@@ -232,7 +232,7 @@ private fn changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
     tag = (red << 4) + 0x40
     green <<= 2
     tag = tag + green + blue
-    put(.., tag) ?
+    put .. tag ?
     return
     try_luma:
     green = dg + 32 & 0xff
@@ -242,53 +242,53 @@ private fn changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
     blue = db - dg + 8 & 0xff
     guard blue < 16 else rgb
     tag = green + 0x80
-    put(.., tag) ?
+    put .. tag ?
     tag = (red << 4) + blue
-    put(.., tag) ?
+    put .. tag ?
     return
     rgb:
     tag = 0xfe
-    put(.., tag) ?
+    put .. tag ?
     goto color
   tag = 0xff
-  put(.., tag) ?
+  put .. tag ?
   color:
   static for field in [r, g, b]
-    put(.., field) ?
+    put .. field ?
   if tag != 0xfe
-    put(.., a) ?
+    put .. a ?
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
 fn encode_frame(edit src, edit dst, width height stride components reverse space) -> out
   let table:owner
-  extent(..) else failed
+  extent .. else failed
   size = src.len
   guard space <= 1 else failed
-  layout(width, height, .., size, row) else failed
+  layout width height .. size row else failed
   guard 23 <= dst.len else failed
-  owner.new(table, 64) else failed
+  owner.new table 64 else failed
   pos, tag = 0, 0x716f6966
   on fail goto discard
   static for item in [tag, width, height]
-    write_be32(.., item) ?
-  put(.., components) ?
-  put(.., space) ?
+    write_be32 .. item ?
+  put .. components ?
+  put .. space ?
   r, g, b, a, pr, pg, pb, pa, prev, run, done, cursor, left = 0, 0, 0, 0xff, 0, 0, 0, 0xff, 0x000000ff, 0, 0, row, width
   next:
   guard done < pixels else last_run
   static for item in [r, g, b]
-    invoke next(src, cursor, size, item) ?
+    invoke next src cursor size item ?
   if components != 3
-    invoke next(src, cursor, size, a) ?
-  qoi_pack(..) ?
+    invoke next src cursor size a ?
+  qoi_pack .. ?
   if prev == px
     drop(px)
     run += 1
     guard run == 62 else advance
-    flush(..) ?
+    flush .. ?
     goto advance
-  flush(..) ?
-  changed(..) ?
+  flush .. ?
+  changed .. ?
   prev = px
   drop(px)
   pr, pg, pb, pa = r, g, b, a
@@ -305,14 +305,14 @@ fn encode_frame(edit src, edit dst, width height stride components reverse space
   cursor, left = row, width
   goto next
   last_run:
-  flush(..) ?
+  flush .. ?
   i = tag = 0
   repeat
-    put(.., tag) ?
+    put .. tag ?
     i += 1
   until i >= 7
   tag = 1
-  put(.., tag) ?
+  put .. tag ?
   drop(table)
   return pos
   discard:
@@ -323,7 +323,7 @@ fn encode_frame(edit src, edit dst, width height stride components reverse space
 
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
 fn encode(edit src, edit dst, width height) -> out
-  extent(.., px) ?
+  extent .. px ?
   n = src.len
   components = 4
   guard n == (px * components)

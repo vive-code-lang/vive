@@ -28,5 +28,5 @@ fn add_q: av_signature
 
 fn sub_q(a b c d) -> n den
   neg = 0 - c << 32
-  sar(neg, neg, 32, 64)
+  sar neg neg 32 64
   n, den = add_q(a, b, neg, d)?
