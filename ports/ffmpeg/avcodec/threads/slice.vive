@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Dispatch AVCodecContext slice actions to the shared AVSliceThread pool.
+places: word
+arithmetic wrapping
+
+extern c state ctx -> count height active = ff_sc_state
+extern c set_count ctx count = ff_sc_count
+extern c inactive ctx = ff_sc_inactive
+extern c cpus() -> count = ff_sc_cpus
+extern c new_pool ctx -> allocated = ff_sc_alloc
+extern c main_capable ctx -> yes = ff_sc_main_capable
+extern c create_pool ctx count main -> result = ff_sc_create
+extern c callbacks ctx = ff_sc_callbacks
+extern c drop_pool ctx = ff_sc_free_pool
+extern c free_state ctx = ff_sc_free
+
+fn codec_slice_free ctx
+  drop_pool ctx ?
+  free_state ctx ?
+
+fn codec_slice_init ctx maximum oom -> status
+  count, height, active = state(ctx)?
+  if !count
+    processors = cpus()?
+    if height
+      if height >= 0x80000000
+        processors = 1
+      else
+        processors = min(processors, (height + 15) / 16)
+    count = 1
+    if processors > 1 && processors < 0x80000000
+      count = min(processors + 1, maximum)
+    set_count ctx count ?
+  if count <= 1 || count >= 0x80000000
+    inactive ctx ?
+    return 0
+  allocated = new_pool(ctx)?
+  guard allocated else failed
+  main = main_capable(ctx)?
+  n = create_pool(ctx, count, main)?
+  if n <= 1 || n >= 0x80000000
+    codec_slice_free ctx ?
+    set_count ctx 1 ?
+    inactive ctx ?
+    if n >= 0x80000000
+      return n
+    return 0
+  set_count ctx n ?
+  callbacks ctx ?
+  return 0
+  failed:
+  return oom
+
+extern c call_parameters call -> ctx jobs = ff_sc_parameters
+extern c save_indexed call main = ff_sc_save_indexed
+extern c default_action call -> result = ff_sc_default
+extern c save_action call = ff_sc_save
+extern c has_main ctx -> present = ff_sc_main
+extern c execute ctx jobs main = ff_sc_execute
+extern c worker_parameters ctx -> pool first size = ff_sc_worker_parameters
+extern c action ctx pool offset -> result = ff_sc_action
+extern c indexed ctx pool index lane -> result = ff_sc_indexed
+extern c result_buffer pool -> address = ff_sc_result_buffer
+extern c store address index value = ff_cs_store
+
+# Mode 0 accepts separate per-job arguments. Modes 1 and 2 install an
+# indexed callback. Mode 2 also replaces the optional main-thread action.
+fn codec_slice_execute call mode -> status
+  ctx, jobs = call_parameters(call)?
+  if mode
+    save_indexed(call, mode == 2)?
+  count, height, active = state(ctx)?
+  if !active || count <= 1 || count >= 0x80000000
+    return default_action(call)?
+  if !jobs || jobs >= 0x80000000
+    return 0
+  save_action call ?
+  main = has_main(ctx)?
+  execute ctx jobs main ?
+  return 0
+
+fn codec_slice_job ctx index lane
+  pool, first, size = worker_parameters(ctx)?
+  if first
+    value = action(ctx, pool, (index * size) & 0xffffffff)?
+  else
+    value = indexed(ctx, pool, index, lane)?
+  results = result_buffer(pool)?
+  if results
+    store results index value ?

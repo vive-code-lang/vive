@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-codec-threads run codec thread selection and slice callbacks in Surface [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_codec_threads
+     libsoxr
+     libspeex
+@@ -7371,4 +7373,8 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_codec_threads && { require_headers vive_codec_threads.h;
++    test_ldflags -lvive_codec_threads || die "ERROR: libvive_codec_threads not found";
++    libvive_codec_threads_extralibs="-lvive_codec_threads"
++    avcodec_extralibs="$avcodec_extralibs libvive_codec_threads_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavcodec/avcodec.c
++++ b/libavcodec/avcodec.c
+@@ -71,4 +71,7 @@
+ 
+ 
++#if CONFIG_LIBVIVE_CODEC_THREADS
++#include <codec_serial_adapter.h>
++#else
+ int avcodec_default_execute(AVCodecContext *c, int (*func)(AVCodecContext *c2, void *arg2), void *arg, int *ret, int count, int size)
+ {
+@@ -97,4 +100,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static AVMutex codec_mutex = AV_MUTEX_INITIALIZER;
+--- a/libavcodec/pthread.c
++++ b/libavcodec/pthread.c
+@@ -38,4 +38,7 @@
+ #include "pthread_internal.h"
+ 
++#if CONFIG_LIBVIVE_CODEC_THREADS
++#include <codec_admission_adapter.h>
++#else
+ /**
+  * Set the threading algorithms used.
+@@ -125,2 +128,3 @@
+     return err;
+ }
++#endif
+--- a/libavcodec/pthread_slice.c
++++ b/libavcodec/pthread_slice.c
+@@ -49,4 +49,7 @@
+ } SliceThreadContext;
+ 
++#if CONFIG_LIBVIVE_CODEC_THREADS
++#include <codec_slice_adapter.h>
++#else
+ static void main_function(void *priv) {
+     AVCodecContext *avctx = priv;
+@@ -150,2 +153,3 @@
+     return 0;
+ }
++#endif
