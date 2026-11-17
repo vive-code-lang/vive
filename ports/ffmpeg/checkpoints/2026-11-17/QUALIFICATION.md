@@ -11,6 +11,12 @@ Use the [source checkpoint](README.md) to recover the team's work. The largest c
 | Filter format negotiation, M5 Max and Xeon Platinum 8573C | Each host matched 2,865 merge and validation records byte-for-byte, including wildcard layout queries that can rebind list owners. The M5 build with the three negotiation providers and two libavformat providers also passed all 5,341 configured FATE tests. |
 | TrueHD core filter with the Surface MLP implementation, M5 Max | Stock and selected clients matched 128 Atmos access units, 205 output packets, 219 receive statuses and seven cold-process checksum transitions. |
 
+## Linux FATE
+
+On the Intel Xeon Platinum 8573C, upstream FFmpeg passed all 5,343 selected cases. Checked revision `863d1dd73dcda7df1e7c50cabc5e5e44451a6b89` compiled successfully. Its FATE run exited 2 with 5,327 passes, 15 failed reference comparisons and one dependent case without a verdict. The original output differences were in FLAC. These are observations of this Linux revision. The final source checkpoint has no complete Linux FATE run.
+
+Restore the two original summaries, make logs and per-target table with `python3 scripts/artifacts.py restore ffmpeg-811-linux-software-fate --from release`. All five downloaded files matched the originals. [Linux evidence archive](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ffmpeg-811-linux-software-fate-20261117.tar.gz)
+
 ## What remains in C
 
 In the 481-package build, 1,435 of the 2,091 original C compilation units used only unchanged upstream source inputs. A Clang comparison found 17,205 primary-file function bodies identical to stock after preprocessing. Some of these functions call Surface workers. Regenerating exports and following archive members through linker maps traced 1,557 checked worker entries into the three binaries. Neither unit count nor function count measures the percentage of the port complete. [Definition audit](../../definition-audit.md)

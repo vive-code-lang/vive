@@ -4078,5 +4078,14 @@
       "bytes": 6224977,
       "source_revision": "5d987402c84957f9859a67caa149c4b697d7b605"
     }
+  ],
+  "ffmpeg-811-linux-software-fate": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-811-linux-software-fate-20261117.tar.gz",
+      "directory": "ports/ffmpeg/checkpoints/2026-11-17/linux-receipts",
+      "bytes": 14013234,
+      "source_revision": "863d1dd73dcda7df1e7c50cabc5e5e44451a6b89"
+    }
   ]
 }
