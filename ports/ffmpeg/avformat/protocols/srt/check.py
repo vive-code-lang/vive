@@ -2,7 +2,9 @@
 import argparse
 from contextlib import ExitStack
 import errno
+import os
 from pathlib import Path
+from select import select
 import socket
 import subprocess
 import sys
@@ -113,7 +115,7 @@ def cli_receive(ffmpeg, exe):
     port=available_port()
     uri=f'srt://127.0.0.1:{port}?mode=listener&latency=30000&listen_timeout=3000000'
     command=[ffmpeg,'-nostdin','-v','error','-probesize','32','-analyzeduration','1','-f','data',
-             '-raw_packet_size','188','-i',uri,'-map','0:0','-c','copy','-frames:d','3','-f','data','pipe:1']
+             '-raw_packet_size','188','-i',uri,'-map','0:0','-c','copy','-frames:d','3','-flush_packets','1','-f','data','pipe:1']
     client=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
         with endpoint(exe,True,False,True,'127.0.0.1',port,False) as sender:
@@ -121,9 +123,19 @@ def cli_receive(ffmpeg, exe):
             payloads=[bytes([i])*188 for i in range(1,10)]
             for item in payloads:
                 assert request(sender,'w'+item.hex())==['write','188']
-            data,errors=client.communicate(timeout=6)
-            assert client.returncode==0 and data==b''.join(payloads[:3]),(len(data),errors)
+            # FFmpeg's input thread can still be reading after the muxer emits its last frame.
+            expected = b''.join(payloads[:3])
+            received = bytearray()
+            while len(received) < len(expected):
+                assert select([client.stdout], [], [], 6)[0], (len(received), len(expected))
+                part = os.read(client.stdout.fileno(), len(expected) - len(received))
+                if not part:
+                    break
+                received.extend(part)
+            assert received == expected, len(received)
             assert request(sender,'q')==['close','0']
+            extra, errors = client.communicate(timeout=6)
+            assert client.returncode == 0 and not extra, (extra, errors)
     finally:
         if client.poll() is None:client.kill()
         client.wait()
