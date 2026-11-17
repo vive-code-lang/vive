@@ -4,7 +4,9 @@
 # with the original JPEG codec through read-only byte views.
 import ../../../../core/std/byte_copy.vive
 
-fn jfif_shape(src:bytes) -> skip size reason:word
+places: word
+
+fn jfif_shape(src:bytes) -> skip size reason
   n = src.len
   guard n >= 12 else truncated
   marker = src.u16be[0]
@@ -31,8 +33,8 @@ fn jfif_shape(src:bytes) -> skip size reason:word
 
 places dst:mutbytes
 
-private fn jpeg_huffman(edit dst, counts codes:bytes, id:word)
-  let written:word
+private fn jpeg_huffman(edit dst, counts codes:bytes, id)
+  let written
   n = codes.len
   dst[0] = id
   invoke byte_copy(counts, dst[1,16], written) ?
@@ -40,17 +42,14 @@ private fn jpeg_huffman(edit dst, counts codes:bytes, id:word)
   invoke byte_copy(codes, dst[17,n], written) ?
 
 fn jfif_header(edit dst, dc_y dc_c dc_codes ac_y ac_y_codes ac_c ac_c_codes:bytes)
-  dst.u64be[0] = 0xffd8ffe000104a46
-  dst.u64be[8] = 0x4946000101000000
-  dst.u32be[16] = 0
-  dst.u32be[20] = 0xffc401a2
+  write dst[0] u64be(0xffd8ffe000104a46, 0x4946000101000000) u32be(0, 0xffc401a2)
   invoke jpeg_huffman(dst[24,29], dc_y, dc_codes, 0) ?
   invoke jpeg_huffman(dst[53,29], dc_c, dc_codes, 1) ?
   invoke jpeg_huffman(dst[82,179], ac_y, ac_y_codes, 16) ?
   invoke jpeg_huffman(dst[261,179], ac_c, ac_c_codes, 17) ?
 
-fn jfif_write(src header:bytes, edit dst, skip:word)
-  let written:word
+fn jfif_write(src header:bytes, edit dst, skip)
+  let written
   invoke byte_copy(header[0,440], dst[0,440], written) ?
   drop(written)
   tail = src.len -% skip

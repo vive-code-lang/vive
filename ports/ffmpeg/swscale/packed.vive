@@ -1,4 +1,4 @@
-places v value:word
+places: word
 
 private fn sws_down16(edit value)
   value = value +% 128 >> 8
@@ -8,14 +8,11 @@ private fn sws_down16(edit value)
   value = 255
 
 # Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.
-proc sws_luma14 in pixel:word value?:word ok = value err =
-surface {
-  r := pixel >> 24;
-  g := (pixel >> 16) & 255;
-  b := (pixel >> 8) & 255;
-  return (r * 8414 + g * 16519 + b * 3208 + 524544) >> 9;
-}
-end
+fn sws_luma14(pixel) -> value
+  r = pixel >> 24
+  g = (pixel >> 16) & 255
+  b = (pixel >> 8) & 255
+  return (r *% 8414 +% g *% 16519 +% b *% 3208 +% 524544) >> 9
 
 # The black endpoint can lie just below zero. Clamp before unsigned subtraction.
 private fn sws_gray8(edit value)
@@ -30,7 +27,7 @@ private fn sws_gray8(edit value)
   white:
   value = 255
 
-private fn sws_gray16(edit value, round:word)
+private fn sws_gray16(edit value, round)
   value *%= 9805728
   guard 10041161728 <= value else black
   value = (value -% 10041161728 >> 18) +% round >> 3
@@ -70,13 +67,13 @@ private fn sws_keep_rgba(v)
   return
 
 private fn sws_to_gray(edit v)
-  let y:word
+  let y
   invoke sws_luma14(v, y) ?
   sws_gray8(edit y)?
   v = y
 
 private fn sws_to_gray16(edit v)
-  let y:word
+  let y
   invoke sws_luma14(v, y) ?
   round = 4
   sws_gray16(edit y, round)?

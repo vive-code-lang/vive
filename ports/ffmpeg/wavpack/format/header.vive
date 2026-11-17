@@ -3,19 +3,18 @@ import ../records.vive
 import ../channels.vive
 import ../rates.vive
 
-private proc declared_block in data:bytes size?:word ok = size err =
-surface {
-  if Word(data.u32le[0]) != 0x6b707677 { return; }
-  size := Word(data.u32le[4]);
-  if size > 1048576 { return; }
-  return size - 24;
-}
-end
+places: word
+
+private fn declared_block(data:bytes) -> size
+  guard data.u32le[0] == 0x6b707677
+  bytes = data.u32le[4]
+  guard bytes <= 1048576
+  return bytes - 24
 
 places data:bytes
 
-fn wv_file_probe(data) -> score:word
-  let payload:word
+fn wv_file_probe(data) -> score
+  let payload
   size = data.len
   guard 32 < size else absent
   invoke declared_block(data, payload) else absent
@@ -26,16 +25,13 @@ fn wv_file_probe(data) -> score:word
   absent:
   score = 0
 
-fn wv_file_block(data) -> payload version total pts samples flags:word
-  let p:word
+fn wv_file_block(data) -> payload version total pts samples flags
+  let p
   size = data.len
   guard 32 <= size
   invoke declared_block(data, p) ?
   v = data.u16le[8]
-  n = data.u32le[12]
-  at = data.u32le[16]
-  count = data.u32le[20]
-  mode = data.u32le[24]
+  read data[12] u32le(n, at, count, mode)
   payload = p
   version = v
   total = n
@@ -45,8 +41,8 @@ fn wv_file_block(data) -> payload version total pts samples flags:word
 
 # Inspect metadata from the held first block. Using its actual bytes also
 # permits a custom-rate or multi-block recording to arrive over a pipe.
-private fn read_metadata(data, start:word, edit rate factor count mask:word)
-  let id data_at size padded next status custom_rate channels speakers consumed known:word
+private fn read_metadata(data, start, edit rate factor count mask)
+  let id data_at size padded next status custom_rate channels speakers consumed known
   limit = data.len
   at = start
   while at != limit
@@ -78,13 +74,13 @@ private fn read_metadata(data, start:word, edit rate factor count mask:word)
 
 # A seek-independent ordinary stream declares its parameters in the header.
 # Only DSD, custom rates and unknown multi-block channel counts need a payload.
-fn wv_file_needs_metadata(flags prior_channels:word) -> needed:word
+fn wv_file_needs_metadata(flags prior_channels) -> needed
   if (flags >> 31) != 0 || ((flags >> 23) & 15) == 15 return 1
   if (flags & 0x1800) != 0x1800 && prior_channels == 0 return 1
   return 0
 
-fn wv_file_parameters(data, body first flags:word, edit prev_rate prev_count prev_mask prev_depth:word) -> hz channels speakers bits:word
-  let needed:word
+fn wv_file_parameters(data, body first flags, edit prev_rate prev_count prev_mask prev_depth) -> hz channels speakers bits
+  let needed
   dsd = flags >> 31
   mode = (flags & 3) +% 1
   depth = mode <<% 3
@@ -124,5 +120,5 @@ fn wv_file_parameters(data, body first flags:word, edit prev_rate prev_count pre
   speakers = prev_mask
   bits = prev_depth
 
-fn wv_file_cookie(dst:mutbytes, version:word)
+fn wv_file_cookie(dst:mutbytes, version)
   dst.u16le[0] = version

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../../core/std/byte_ranges.vive
 
+places: word
+
 # ISO/IEC 14495-1 initializes all 367 contexts at the start of a scan or restart.
-fn jls_parameters(maxval near:word) -> twonear range qbpp bpp limit seed:word
+fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
   step = near <<% 1
   step +%= 1
   n = maxval +% step -% 1
@@ -22,7 +24,7 @@ fn jls_parameters(maxval near:word) -> twonear range qbpp bpp limit seed:word
   n = range +% 32 >> 6
   select.lt(seed, n, 2, 2, n)
 
-private fn jls_fill32(dst:mutbytes, big value:word)
+private fn jls_fill32(dst:mutbytes, big value)
   n = dst.len
   at = 0
   guard big == 0 else native_big
@@ -38,7 +40,7 @@ private fn jls_fill32(dst:mutbytes, big value:word)
   goto native_big
   done:
 
-fn jls_contexts(edit sums biases corrections counts runs:mutbytes, big seed:word)
+fn jls_contexts(edit sums biases corrections counts runs:mutbytes, big seed)
   jls_fill32(sums, big, seed)?
   jls_fill32(counts, big, 1)?
   static for field in [biases, corrections, runs]
@@ -47,7 +49,7 @@ fn jls_contexts(edit sums biases corrections counts runs:mutbytes, big seed:word
 
 # An out-of-range default threshold falls back to the lower bound, even
 # when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
-private fn jls_threshold(current large factor base basic slope near lower maxval:word) -> out:word
+private fn jls_threshold(current large factor base basic slope near lower maxval) -> out
   guard current == 0 else keep
   scaled = slope *% near
   if large != 0
@@ -65,8 +67,8 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   keep:
   out = current
 
-fn jls_reset(bpp near all maximum first second third reset:word) -> maxval t1 t2 t3 period:word
-  let one two three:word
+fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
+  let one two three
   max = maximum
   a = first
   b = second

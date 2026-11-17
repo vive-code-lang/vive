@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import items.vive
 
+places: word
+
 # Write a block map and its LWW delta. The caller appends any predecessor heads.
-fn lww_delta_block(entries:word, field version data:bytes, priority:word, edit output:mutbytes) -> written:word
-  let after_data after_priority after_field rest cursor delta_at data_end priority_end field_end:word
+fn lww_delta_block(entries, field version data:bytes, priority, edit output:mutbytes) -> written
+  let after_data after_priority after_field rest cursor delta_at data_end priority_end field_end
   # Fifty-seven fixed bytes cover the maps and keys. Preflight every dynamic item.
   room = output.len
   guard 57 <= room
@@ -28,5 +30,5 @@ fn lww_delta_block(entries:word, field version data:bytes, priority:word, edit o
   field_end = cbor_field_name_at(edit output, priority_end, field)?
   written = cbor_version_at(edit output, field_end, version)?
 
-fn genesis_lww(field version data:bytes, priority:word, edit output:mutbytes) -> written:word
+fn genesis_lww(field version data:bytes, priority, edit output:mutbytes) -> written
   invoke lww_delta_block(1, ..) ?

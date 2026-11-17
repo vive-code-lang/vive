@@ -20,6 +20,9 @@ private def hasHeader (source : String) (pred : Substring → Bool) := Id.run do
     pos := ⟨stop.byteIdx+1⟩
   return false
 
+private def isPlaceDeclaration (s : Substring) :=
+  ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
+
 private def familyHead (s : Substring) := (s.dropPrefix? "static for ".toSubstring).isSome
 private def hasLogical (s : String) := hasHeader s (fun row => logicalHead row || familyHead row)
 
@@ -29,7 +32,7 @@ private def expand (file : Option String) (source : String) : Except String (Opt
 private def callables (source : String) (file : Option String) (exportedOnly := false) : Except String Surface.Frame.Callables := do
   let mut calls := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
-  let mut defaults : Surface.Frame.Logical.PlaceTypes := {}
+  let mut defaults : Surface.Frame.PlaceTypes := {}
   let mut pos : String.Pos := 0
   let mut line := 0
   while !source.atEnd pos do
@@ -38,7 +41,7 @@ private def callables (source : String) (file : Option String) (exportedOnly := 
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
     if exportedOnly && (slice.dropPrefix? "private ".toSubstring).isSome then continue
-    if (slice.dropPrefix? "places ".toSubstring).isSome then
+    if isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes (file.getD "<source>") line slice.toString defaults
     else if (slice.dropPrefix? "signature ".toSubstring).isSome then
       let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString defaults
@@ -47,13 +50,13 @@ private def callables (source : String) (file : Option String) (exportedOnly := 
       let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures defaults
       let p := h.declaration.procedure.get!
       let d ← Core.declaredProc p.name
-      calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name)⟩
+      calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name),some (h.outputs.map (·.name))⟩
     else if ["proc ","private proc ","policy proc "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let raw := lineTokens slice
       let "proc" :: n :: args := (if raw.head? == some "proc" then raw else raw.drop 1) | continue
       let frame ← Signature.parse (if args.head? == some "cold" then args.drop 1 else args)
       let d ← Core.declaredProc n
-      calls := calls.insert d.name ⟨d.params,frame,none,[]⟩
+      calls := calls.insert d.name ⟨d.params,frame,none,[],none⟩
   return calls
 
 private def parseCoreBody (source : String) (file : Option String := none) (imports : Surface.Frame.Callables := {}) : Except String Module := do
@@ -63,8 +66,9 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
     else pure imports
   let mut result : Module := { file }
   let mut shapes : Surface.Frame.RecordShapes := {}
+  let mut framePlaces : Std.HashMap String (List Formal) := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
-  let mut defaults : Surface.Frame.Logical.PlaceTypes := {}
+  let mut defaults : Surface.Frame.PlaceTypes := {}
   let mut current : Option Declaration := none
   let mut pos : String.Pos := 0
   let mut number := 0
@@ -104,7 +108,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         result := { result with declarations := result.declarations.push d }
         current := none
         continue
-    if current.isNone && (slice.dropPrefix? "places ".toSubstring).isSome then
+    if current.isNone && isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
       continue
     if current.isNone && (slice.dropPrefix? "signature ".toSubstring).isSome then
@@ -122,7 +126,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes calls
+      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes calls framePlaces defaults
       result := {result with declarations := result.declarations.push d}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
@@ -144,7 +148,15 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         let signature := if cold then raw.drop 1 else raw
         let frame ← (Signature.parse signature).mapError fun e => s!"{line.location}: {name}: {e}"
         current := some {d with procedure := some ⟨name, frame, cold⟩}
-      | "frame" :: _ | "table" :: _ | "asm" :: _ => current := some d
+      | "frame" :: name :: fields =>
+        let places ← fields.mapM fun text => do
+          let field ← SourceSlots.parse text
+          let type := match field.kind with
+            | .word => some "word" | .owner => some "owner" | .vacant => none
+          return ({name := field.name, type, live := false} : Formal)
+        framePlaces := framePlaces.insert name places
+        current := some d
+      | "table" :: _ | "asm" :: _ => current := some d
       | _ => result := { result with declarations := result.declarations.push d }
   if let some d := current then
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!

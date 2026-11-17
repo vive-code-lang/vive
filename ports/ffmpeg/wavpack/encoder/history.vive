@@ -3,10 +3,12 @@ import ../records.vive
 import ../math.vive
 import ../../../../core/std/byte_io.vive
 
+places: word
+
 # FFmpeg sends each predictor history as a signed WavPack logarithm, then
 # immediately resumes encoding from the same quantized value as the decoder.
-private fn history_one(dst:mutbytes, edit pos:word, edit passes:mutbytes, source big:word)
-  let value log restore:word
+private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
+  let value log restore
   invoke read_u32_order(passes, source, ..) ?
   sign = value >> 31
   if sign != 0
@@ -25,8 +27,8 @@ private fn history_one(dst:mutbytes, edit pos:word, edit passes:mutbytes, source
   write_u32_order(passes, source, big, restore)?
   pos +%= 2
 
-fn wv_history_record(edit dst passes:mutbytes, count stride flags big:word) -> used:word
-  let value:word
+fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
+  let value
   guard count <= 16
   guard 80 <= stride
   guard stride <= 0xffffffff

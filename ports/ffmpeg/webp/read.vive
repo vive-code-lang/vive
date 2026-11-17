@@ -1,6 +1,8 @@
+places: word
+
 # Integer fields use low bits first. Prefix codes use the bit order they
 # arrive in and accumulate their canonical codes from the most significant end.
-fn webp_read(src:bytes, edit pos:word, width:word) -> value:word
+fn webp_read(src:bytes, edit pos, width) -> value
   guard width <= 24
   result = 0
   shift = 0

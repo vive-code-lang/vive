@@ -1,7 +1,9 @@
 import ../collections.vive
 import stdio.vive
 
-private fn write_fields(edit registry:Registry, op:word, edit col row a b:word)
+places: word
+
+private fn write_fields(edit registry:Registry, op, edit col row a b)
   let input:owner
   owner.from(input, a, b) else failed
   if op == 2
@@ -15,8 +17,8 @@ private fn write_fields(edit registry:Registry, op:word, edit col row a b:word)
   failed:
   fail
 
-private fn step(edit registry:Registry) -> more:word
-  let op col row a b expected:word, view:ref<Registry>
+private fn step(edit registry:Registry) -> more
+  let op col row a b expected, view:ref<Registry>
   invoke read_request(..) ?
   if op != 0
     if op != 1
@@ -68,8 +70,8 @@ private fn step(edit registry:Registry) -> more:word
     return 1
   return 0
 
-fn session() -> result:word
-  let registry:Registry, more:word
+fn session() -> result
+  let registry:Registry, more
   invoke registry_create(registry) else failed
   count = 0
   next:

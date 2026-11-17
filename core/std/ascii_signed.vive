@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ascii.vive
 
+places: word
+
 # Scan a signed 64-bit ASCII integer in an explicit radix from 2 through 36.
 # On overflow, consume every digit and saturate. No digits returns zero with
 # the original cursor, including when whitespace or a sign was examined.
-fn ascii_signed(src:bytes, start radix:word) -> next value overflow:word
-  let end10 val10 over10:word
+fn ascii_signed(src:bytes, start radix) -> next value overflow
+  let end10 val10 over10
   size = src.len
   guard start <= size
   guard 2 <= radix

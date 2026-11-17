@@ -4,13 +4,13 @@ import seek.vive
 import ../matroska/codecs.vive
 import ../matroska/aac_ffv1.vive
 
+places: word
+
 places src:bytes
-places count index:word
 
 # ISO BMFF sizes include the header. A zero-size top-level mdat extends to EOF.
-fn mov_box(src, left:word) -> type header extent:word
-  n = src.u32be[0]
-  tag = src.u32be[4]
+fn mov_box(src, left) -> type header extent
+  read src[0] u32be(n, tag)
   h = 8
   if n == 1
     n = src.u64be[8]
@@ -25,23 +25,21 @@ fn mov_box(src, left:word) -> type header extent:word
   header = h
   extent = n
 
-fn mov_media_header(src) -> scale duration:word
-  let at:word
+fn mov_media_header(src) -> scale duration
+  let at
   version = src[0]
   if version == 0
-    hz = src.u32be[12]
-    ticks = src.u32be[16]
+    read src[12] u32be(hz, ticks)
     goto done
   guard version == 1
-  hz = src.u32be[20]
-  ticks = src.u64be[24]
+  read src[20] u32be(hz) u64be(ticks)
   done:
   guard 0 < hz
   guard hz <= 0x7fffffff
   scale = hz
   duration = ticks
 
-fn mov_track_id(src) -> track:word
+fn mov_track_id(src) -> track
   version = src[0]
   if version == 0
     n = src.u32be[12]
@@ -52,16 +50,14 @@ fn mov_track_id(src) -> track:word
   guard 0 < n
   track = n
 
-proc mov_full_table in src:bytes width:word count?:word ok = count err =
-surface {
-  count := Word(src.u32be[4]);
-  if width > 16 || 8 +% count *% width != Word(src.len) { return; }
-  return count;
-}
-end
+fn mov_full_table(src, width) -> count
+  computed = Word(src.u32be[4])
+  if width > 16 || 8 +% computed *% width != Word(src.len)
+    fail
+  return computed
 
 # stsz, stz2 share the count but differ in their per-sample storage.
-fn mov_sizes(src, compact:word) -> count fixed bits:word
+fn mov_sizes(src, compact) -> count fixed bits
   bytes = src.len
   n = src.u32be[8]
   if compact == 0
@@ -84,14 +80,14 @@ fn mov_sizes(src, compact:word) -> count fixed bits:word
   fixed = sample
   bits = depth
 
-fn mov_sample_size(src, index count fixed bits:word) -> value:word
+fn mov_sample_size(src, index count fixed bits) -> value
   guard index < count
   if fixed != 0
     return fixed
   start = 12
   value = mov_size_field(src, start, index, bits)?
 
-fn mov_stsc(src, index) -> first samples:word
+fn mov_stsc(src, index) -> first samples
   at = index *% 12 +% 8
   static for field in [a, n]
     field = src.u32be[at]
@@ -103,7 +99,7 @@ fn mov_stsc(src, index) -> first samples:word
   first = a
   samples = n
 
-fn mov_runs(src, index) -> count value:word
+fn mov_runs(src, index) -> count value
   at = index *% 8 +% 8
   n = src.u32be[at]
   at +%= 4
@@ -112,7 +108,7 @@ fn mov_runs(src, index) -> count value:word
   count = n
   value = v
 
-fn mov_offset(src, index wide:word) -> at:word
+fn mov_offset(src, index wide) -> at
   if wide == 1
     pos = index *% 8 +% 8
     value = src.u64be[pos]
@@ -125,7 +121,7 @@ fn mov_offset(src, index wide:word) -> at:word
   at = value
 
 # Edits use the movie timescale for duration and the track timescale for media_time.
-fn mov_edit(src, index) -> duration media_time:word
+fn mov_edit(src, index) -> duration media_time
   size = src.len
   version = src[0]
   n = src.u32be[4]
@@ -154,17 +150,16 @@ fn mov_edit(src, index) -> duration media_time:word
   duration = d
   media_time = t
 
-fn mov_video_desc(src) -> width height:word
+fn mov_video_desc(src) -> width height
   reference = src.u16be[6]
   guard reference == 1
-  w = src.u16be[24]
-  h = src.u16be[26]
+  read src[24] u16be(w, h)
   guard 0 < w
   guard 0 < h
   width = w
   height = h
 
-fn mov_avcc(src) -> length_size:word
+fn mov_avcc(src) -> length_size
   n = src.len
   zero = 0
   mkv_avc_private(src, zero, n)?
@@ -173,7 +168,7 @@ fn mov_avcc(src) -> length_size:word
   length_size = field +% 1
 
 # ES descriptor lengths use 1–4 big-endian seven-bit groups.
-fn mov_descriptor(src, at limit:word) -> tag body end:word
+fn mov_descriptor(src, at limit) -> tag body end
   guard at < limit
   kind = src[at]
   pos = at +% 1
@@ -201,7 +196,7 @@ table mov_aac_rate u32
   96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
 end
 
-fn mov_aac_config(src) -> hz channels rate_index layout:word
+fn mov_aac_config(src) -> hz channels rate_index layout
   n = src.len
   word = src.u16be[0]
   idx = word >> 7 & 15

@@ -2,12 +2,14 @@
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
 import ../clock/clock.vive
 
-private fn refresh_finite(bits:word)
+places: word
+
+private fn refresh_finite(bits)
   guard (bits & 0x7fffffffffffffff) < 0x7ff0000000000000
 
 # State 0 waits, 1 advances, and 2 advances and rebases a lagging timer.
-fn play_refresh_schedule(timer delay now remaining:word) -> next_timer next_remaining state:word
-  let base step time deadline difference:f64, due elapsed:word
+fn play_refresh_schedule(timer delay now remaining) -> next_timer next_remaining state
+  let base step time deadline difference:f64, due elapsed
   static for item in [timer, delay, now]
     refresh_finite(item)?
   fp.from_bits(base, timer)
@@ -48,8 +50,8 @@ fn play_refresh_schedule(timer delay now remaining:word) -> next_timer next_rema
 
 # A single step always presents. A negative framedrop policy permits a late
 # discard only when video is following another master.
-fn play_refresh_drop(step policy video_master now timer duration:word) -> drop:word
-  let base span deadline:f64, expiry:word
+fn play_refresh_drop(step policy video_master now timer duration) -> drop
+  let base span deadline:f64, expiry
   guard step == 0 else keep
   guard policy != 0 else keep
   guard policy >= 0x8000000000000000 else compare

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 places data:bytes
 
 # The three integer shift encodings can coexist in a record. Later forms
 # replace the shift while retaining the mask set by the earlier forms.
-fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or:word) -> extra shift mask_and mask_or code detail:word
+fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra shift mask_and mask_or code detail
   bits = prior_extra
   move = prior_shift
   a = prior_and
@@ -51,16 +53,14 @@ fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or:word) -> e
   code = why
   detail = note
 
-fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready:word) -> flags shift max_exp ready code detail:word
+fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags shift max_exp ready code detail
   f = prior_flags
   s = prior_shift
   m = prior_max
   valid = prior_ready
   size = data.len
   guard size == 4 else bad_size
-  f = data.u8[0]
-  s = data.u8[1]
-  m = data.u8[2]
+  read data[0] u8(f, s, m)
   guard s <= 31 else bad_shift
   valid = 1
   why = 0
@@ -82,7 +82,7 @@ fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready:word) -> 
   code = why
   detail = note
 
-fn wv_dsd_fields(data) -> factor mode code:word
+fn wv_dsd_fields(data) -> factor mode code
   scale = 0
   kind = 0
   size = data.len
@@ -111,7 +111,7 @@ fn wv_dsd_fields(data) -> factor mode code:word
 # PCM requires its corresponding predictor, entropy and sample properties.
 # An insufficient integer correction plane can be ignored while retaining
 # the primary samples. Mixed PCM and DSD blocks invalidate the packet.
-fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo:word) -> kept short_extra code:word
+fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo) -> kept short_extra code
   usable = extra
   warning = 0
   why = 0

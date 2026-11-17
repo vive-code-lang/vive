@@ -6,13 +6,14 @@ private ambient add_f32 f32.add
 private ambient sub_f32 f32.sub
 private ambient truncate f32.trunc_i32
 
-fn ambient_f32_from_u32(x:word) -> result:f32
+places: word
+
+fn ambient_f32_from_u32(x) -> result:f32
   invoke from_u32(x, result) ?
 
 fn ambient_f32_mul(edit x y:f32) -> result:f32
   invoke multiply(x, y, result) ?
 
-places result:word
 
 fn ambient_f32_trunc_i32(edit x:f32) -> result
   invoke truncate(x, result) ?
@@ -20,7 +21,7 @@ fn ambient_f32_trunc_i32(edit x:f32) -> result
 # Add a signed 2^23 to round a small magnitude to an integer in the host's
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
 fn ambient_f32_round_i32(edit x:f32) -> result
-  let bits:word, scale padded rounded:f32
+  let bits, scale padded rounded:f32
   fp.bits(bits, x)
   if 0x4b000000 > (bits & 0x7fffffff)
     bits = bits & 0x80000000 | 0x4b000000
@@ -33,8 +34,8 @@ fn ambient_f32_round_i32(edit x:f32) -> result
 
 # For a fraction in [0,1], including negative zero, each rounded product
 # stays at most the largest binary32 below 2^31, so truncation fits i32.
-fn ambient_f32_unit_scale(factor:word, edit fraction:f32) -> result
-  let bits:word, scale product:f32
+fn ambient_f32_unit_scale(factor, edit fraction:f32) -> result
+  let bits, scale product:f32
   guard factor <= 2147483520
   fp.bits(bits, fraction)
   if bits != 0x80000000

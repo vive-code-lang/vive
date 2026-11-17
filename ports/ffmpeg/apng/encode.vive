@@ -1,10 +1,12 @@
 import extract.vive
 
+places: word
+
 places dst:mutbytes
 
 # APNG fields use the same checked PNG chunk framing as the static encoder.
-fn apng_prefix(edit dst, w h frames plays adam:word) -> written:word
-  let framed:word
+fn apng_prefix(edit dst, w h frames plays adam) -> written
+  let framed
   guard 0 < w
   guard 0 < h
   static for field in [w, h]
@@ -13,30 +15,21 @@ fn apng_prefix(edit dst, w h frames plays adam:word) -> written:word
   guard 0 < frames
   guard adam <= 1
   dst.u64be[0] = 0x89504e470d0a1a0a
-  dst.u32be[16] = w
-  dst.u32be[20] = h
-  dst.u32be[24] = 0x08060000
+  write dst[16] u32be(w, h, 0x08060000)
   dst[28] = adam
   kind = 0x49484452
   n = 13
   invoke png_encode_chunk(dst[8,25], kind, n, framed) ?
   drop(framed)
-  dst.u32be[41] = frames
-  dst.u32be[45] = plays
+  write dst[41] u32be(frames, plays)
   kind = 0x6163544c
   n = 8
   invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
   written = 33 +% framed
 
-fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image:word) -> written:word
-  let total:word
-  dst.u32be[8] = seq
-  dst.u32be[12] = fw
-  dst.u32be[16] = fh
-  dst.u32be[20] = x
-  dst.u32be[24] = y
-  dst.u16be[28] = num
-  dst.u16be[30] = den
+fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
+  let total
+  write dst[8] u32be(seq, fw, fh, x, y) u16be(num, den)
   dst[32] = dispose
   dst[33] = blend
   data = 8
@@ -48,8 +41,8 @@ fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-fn apng_encode_data(src:bytes, pos:word, edit dst, seq frame_data:word) -> next after written:word
-  let n data stop total:word
+fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
+  let n data stop total
   invoke png_file_chunk(src, pos, kind, n, data, stop) ?
   following = seq
   if kind != 0x49444154

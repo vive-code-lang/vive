@@ -2,8 +2,9 @@ import order_policy.vive
 import rearrange.vive
 import binary_heap.vive
 
+places: word
+
 places vec:Vector<T>
-places end first pivot:word
 
 private fn order_small<T>(edit vec, first end)
   guard first < end else done
@@ -46,7 +47,7 @@ private fn order_sample<T>(edit vec, edit first, end, edit pivot)
 # scanned item is greater, so it can be swapped with the current item on
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
-private fn order_partition<T>(edit vec, first end, edit pivot lo hi:word)
+private fn order_partition<T>(edit vec, first end, edit pivot lo hi)
   last = end -% 1
   buffer.swap(vec, pivot, last) ?
   lo = first
@@ -83,7 +84,7 @@ private fn order_partition<T>(edit vec, first end, edit pivot lo hi:word)
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
-private fn order_median<T>(edit vec, lo hi:word, edit pivot)
+private fn order_median<T>(edit vec, lo hi, edit pivot)
   group = lo
   write = lo
   groups:
@@ -101,7 +102,7 @@ private fn order_median<T>(edit vec, lo hi:word, edit pivot)
   pivot = (write -% lo >> 1) +% lo
   invoke order_deterministic(vec, lo, write, pivot) ?
 
-private fn order_deterministic<T>(edit vec, first end nth:word)
+private fn order_deterministic<T>(edit vec, first end nth)
   lo = first
   hi = end
   pivot = 0
@@ -126,7 +127,7 @@ private fn order_deterministic<T>(edit vec, first end nth:word)
 
 # Quickselect has a linear partition budget. Once it would exceed that
 # budget, median-of-medians bounds the remaining work in the worst case.
-fn vector_select_nth<T>(edit vec, nth:word)
+fn vector_select_nth<T>(edit vec, nth)
   buffer.len(hi, vec)
   guard nth < hi
   lo = 0
@@ -157,7 +158,7 @@ fn vector_select_nth<T>(edit vec, nth:word)
   done:
 
 # Recurse only into the shorter side and iterate over the longer one.
-private fn order_sort_range<T>(edit vec, first end depth:word)
+private fn order_sort_range<T>(edit vec, first end depth)
   lo = first
   hi = end
   budget = depth
@@ -190,7 +191,7 @@ private fn order_sort_range<T>(edit vec, first end depth:word)
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
-private fn order_single_run<T>(edit vec, end, edit handled:word)
+private fn order_single_run<T>(edit vec, end, edit handled)
   i = 1
   order = 1
   direction:

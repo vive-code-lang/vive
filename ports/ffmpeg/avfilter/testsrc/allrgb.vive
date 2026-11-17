@@ -24,17 +24,19 @@ private foreign trusted nounwind proc advance c ff_vive_allrgb_advance in ctx:wo
 private foreign trusted nounwind proc advance_limit c ff_vive_allrgb_advance_limit in ctx:word count:word ok = err =
 private foreign trusted nounwind proc send_frame c ff_vive_allrgb_send in ctx:word raw:word status?:word ok = status err =
 
-fn allrgb_init(ctx rate_num rate_den:word)
-  let side:word
+places: word
+
+fn allrgb_init(ctx rate_num rate_den)
+  let side
   side = allrgb_side()?
   invoke start(ctx, side, side, 1, rate_den, rate_num, 0, 0) ?
 
-fn allrgb_config(link width height:word)
+fn allrgb_config(link width height)
   invoke map_format(link) ?
   invoke publish_config(link, width, height) ?
 
-fn allrgb_paint(frame:word)
-  let side:word
+fn allrgb_paint(frame)
+  let side
   side = allrgb_side()?
   bytes = side *% 3
   row = 0
@@ -46,31 +48,30 @@ fn allrgb_paint(frame:word)
   done:
 
 places frame:AllRgbFrame
-places ctx result:word
 
 fn allrgb_uninit(ctx)
   invoke drop_cache(ctx) ?
   invoke drop_lut(ctx) ?
 
 private fn cache(take frame, ctx)
-  let raw:word
+  let raw
   unpack(frame, raw)
   invoke store_cache(ctx, raw) ?
 
 private fn emit(take frame, ctx) -> result
-  let raw:word
+  let raw
   unpack(frame, raw)
   invoke send_frame(ctx, raw, result) ?
 
 private fn discard(take frame)
-  let raw:word
+  let raw
   unpack(frame, raw)
   invoke release_frame(raw) either
 
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
-private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug:word) -> result
-  let old:word
+private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug) -> result
+  let old
   invoke flags(raw, old) else cleanup
   value = old | key_flag
   drop(old)
@@ -91,8 +92,8 @@ private fn deliver(take frame, raw ctx pts count once key_flag interlaced pictur
   invoke discard(frame) either
   result = bug
 
-fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug:word) -> result
-  let want micros raw fresh:word, frame acquired:AllRgbFrame
+fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug) -> result
+  let want micros raw fresh, frame acquired:AllRgbFrame
   invoke wanted(ctx, want) ?
   if want != 0
     sign = duration >> 63

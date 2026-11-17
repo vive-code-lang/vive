@@ -1,7 +1,9 @@
 import ../pnm/text.vive
 
+places: word
+
 # FFmpeg's padded image-size bound also keeps the eight-byte pixel extent in range.
-private fn pam_layout(w h d m:word, edit pixels payload:word)
+private fn pam_layout(w h d m, edit pixels payload)
   guard 0 < w
   guard 0 < h
   guard w <= 2147483647
@@ -24,10 +26,9 @@ private fn pam_layout(w h d m:word, edit pixels payload:word)
 
 places src:bytes
 places dst:mutbytes
-places at depth from height id maxval start stop width:word
 
 # Up to three little-endian ASCII words describe a standard visual tuple.
-private fn pam_tuple(id, edit a b c length:word)
+private fn pam_tuple(id, edit a b c length)
   b = 0
   c = 0
   if id == 1
@@ -90,7 +91,7 @@ private fn pam_check_tuple(src, start stop depth maxval)
 
 # A P7 header line ends at LF. Only header whitespace or an inline comment may
 # follow its value. For ENDHDR the byte following this LF is already raster.
-private fn pam_line_end(src, at, edit next:word)
+private fn pam_line_end(src, at, edit next)
   next = at
   scan:
   byte = src[next]
@@ -108,7 +109,7 @@ private fn pam_line_end(src, at, edit next:word)
   done:
 
 # Separate a field name and value on the same line, then use the shared scanner.
-private fn pam_value(src, at, edit start stop next:word)
+private fn pam_value(src, at, edit start stop next)
   pos = at
   start = 0
   stop = 0
@@ -126,7 +127,7 @@ private fn pam_value(src, at, edit start stop next:word)
   guard pos >= start else gap
   pam_line_end(src, stop, edit next)?
 
-private fn pam_key(src, start stop, edit key:word)
+private fn pam_key(src, start stop, edit key)
   n = stop -% start
   pos = start
   key = 0
@@ -149,7 +150,7 @@ private fn pam_key(src, start stop, edit key:word)
   pos +%= 1
   guard pos >= stop else read
 
-fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed:word
+fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed
   key = src.u16be[0]
   guard key == 0x5037 # P7
   byte = src[2]
@@ -209,7 +210,7 @@ fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed:wor
   consumed = cursor +% payload
 
 # Full-range samples already have the public raw transport representation.
-private fn pam_copy(src, edit from, dst, edit to n:word)
+private fn pam_copy(src, edit from, dst, edit to n)
   groups:
   guard 8 <= n else tail
   value = src.u64le[from]
@@ -257,7 +258,7 @@ private fn pam_pack_mono(src, edit from, dst, width height)
 
 # FFmpeg's raw grayscale and RGB upgrade low MAXVAL with fixed-point rounding.
 # Its 8-bit alpha layouts preserve every component; all 16-bit layouts scale.
-private fn pam_samples(src, edit from, edit dst, edit n:word, depth maxval)
+private fn pam_samples(src, edit from, edit dst, edit n, depth maxval)
   to = 0
   half = maxval >> 1
   guard maxval != 255 else copy
@@ -299,8 +300,8 @@ private fn pam_samples(src, edit from, edit dst, edit n:word, depth maxval)
   guard to >= n else word
   done:
 
-fn pam_decode(src, edit dst) -> written:word
-  let w h d m pos pixels end:word
+fn pam_decode(src, edit dst) -> written
+  let w h d m pos pixels end
   w, h, d, m, pos, pixels, end = pam_info(src)?
   cap = dst.len
   guard pixels <= cap
@@ -314,7 +315,7 @@ fn pam_decode(src, edit dst) -> written:word
   done:
   written = pixels
 
-private fn pam_put(dst, edit at text n:word)
+private fn pam_put(dst, edit at text n)
   while n != 0
     dst[at] = (text & 255)
     at +%= 1
@@ -339,7 +340,7 @@ private fn pam_write_tuple(edit dst, edit at, id)
   length -%= 8
   pam_put(dst, edit at, edit c, edit length)?
 
-private fn pam_write_header(edit dst, edit at, w h d m id:word)
+private fn pam_write_header(edit dst, edit at, w h d m id)
   text = 0x0a3750 # P7 LF
   n = 3
   pam_put(dst, edit at, edit text, edit n)?
@@ -371,7 +372,7 @@ private fn pam_write_header(edit dst, edit at, w h d m id:word)
   n = 8
   pam_put(dst, edit at, edit text, edit n)?
 
-private fn pam_unpack_mono(src, dst, edit to:word, width height)
+private fn pam_unpack_mono(src, dst, edit to, width height)
   from = 0
   y = 0
   row:
@@ -393,7 +394,7 @@ private fn pam_unpack_mono(src, dst, edit to:word, width height)
   y +%= 1
   guard y >= height else row
 
-fn pam_encode(src, edit dst, width height depth maxval) -> written:word
+fn pam_encode(src, edit dst, width height depth maxval) -> written
   pixels = 0
   payload = 0
   pam_layout(width, height, depth, maxval, edit pixels, edit payload)?

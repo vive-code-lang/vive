@@ -2,10 +2,12 @@
 import quant.vive
 import ../rows/footer.vive
 
+places: word
+
 # Fixed u32le record: version, micro, coder, colorspace, depth, chroma,
 # hs, vs, alpha, columns-1, rows-1, table count, eight context counts,
 # error detection, intra. Geometry comes from the container.
-private fn ffv3_config_shape(cfg:bytes, width height:word)
+private fn ffv3_config_shape(cfg:bytes, width height)
   v = cfg.u32le[0]
   guard v == 3
   v = cfg.u32le[4]
@@ -19,14 +21,12 @@ private fn ffv3_config_shape(cfg:bytes, width height:word)
   guard v <= 16
   v = cfg.u32le[20]
   guard v == 1
-  x = cfg.u32le[24]
-  y = cfg.u32le[28]
+  read cfg[24] u32le(x, y)
   guard x <= 2
   guard y <= 2
   v = cfg.u32le[32]
   guard v <= 1
-  x = cfg.u32le[36]
-  y = cfg.u32le[40]
+  read cfg[36] u32le(x, y)
   guard x < width
   guard y < height
   x +%= 1
@@ -40,7 +40,7 @@ private fn ffv3_config_shape(cfg:bytes, width height:word)
 places defs src:bytes
 places dst rc:mutbytes
 
-private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder:word)
+private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder)
   if coder == 2
     i = 1
     signed = 1
@@ -58,7 +58,7 @@ private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes
 
 # The per-state probability banks used when coding nondefault initial states
 # begin at 64, one 32-byte bank per column of a context.
-private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write off size:word)
+private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write off size)
   n = initial.len
   guard off <= n
   n -%= off
@@ -102,8 +102,8 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     initial[at] = val
     at +%= 1
 
-fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height:word) -> used:word
-  let contexts crc stop:word
+fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
+  let contexts crc stop
   guard write <= 1
   zero = 0
   fill = 128

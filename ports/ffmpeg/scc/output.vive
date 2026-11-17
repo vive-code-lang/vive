@@ -2,10 +2,12 @@
 import ../avutil/decimal.vive
 import ../../../core/std/signed_divmod.vive
 
+places: word
+
 places out:mutbytes
 
-private fn scc_field(edit out, pos val:word, edit next:word)
-  let sign:word, mag:word, p:word, end:word
+private fn scc_field(edit out, pos val, edit next)
+  let sign mag p end
   sign = val >> 63
   p = pos
   mag = val
@@ -20,8 +22,8 @@ private fn scc_field(edit out, pos val:word, edit next:word)
   next = end
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
-fn scc_stamp(edit out, pts oldh oldm olds oldf inside:word) -> length h m s f close:word
-  let hd md sd msec q1 mm q2 ss fd r1 r2 r3:word
+fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
+  let hd md sd msec q1 mm q2 ss fd r1 r2 r3
   invoke signed_divmod(pts, 3600000, hd, r1) ?
   invoke signed_divmod(pts, 60000, md, r2) ?
   invoke signed_divmod(pts, 1000, sd, msec) ?
@@ -60,14 +62,14 @@ fn scc_stamp(edit out, pts oldh oldm olds oldf inside:word) -> length h m s f cl
   f = fd
   close = changed
 
-private fn scc_hex(c:word, edit digit:word)
+private fn scc_hex(c, edit digit)
   if c < 10
     digit = c +% 48
     return
   digit = c +% 87
 
 # Scan complete 3-byte EIA-608 entries; paired padding and other types are ignored.
-fn scc_word(data:bytes, start pts count:word, out) -> next found space nextcount:word
+fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
   if pts != 0x8000000000000000
     n = data.len
     p = start

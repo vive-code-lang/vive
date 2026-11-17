@@ -13,13 +13,15 @@ private foreign trusted nounwind proc output c ff_vive_wv_frame_buffer in job:wo
 private foreign trusted nounwind proc has_pool c ff_vive_wv_has_pool in context:word present?:word dsd?:word ok = present dsd err =
 private foreign trusted nounwind proc diagnose c ff_vive_wv_setup_log in job:word issue:word ok = err =
 
+places: word
+
 private fn drop_layout(take layout:WvBlockLayout)
-  let job:word
+  let job
   unpack(layout, job)
   invoke clear_layout(job) ?
 
-private fn commit_layout(take layout:WvBlockLayout, hz mode depth:word) -> code:word
-  let job rc:word
+private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
+  let job rc
   unpack(layout, job)
   invoke install(job, hz, mode, depth, rc) else refused
   invoke clear_layout(job) ?
@@ -30,43 +32,38 @@ private fn commit_layout(take layout:WvBlockLayout, hz mode depth:word) -> code:
 
 # A mask and a declared count must agree. Default layouts remain FFmpeg's
 # channel-layout operation, including its handling of unassigned speakers.
-private proc choose_layout in job:word multi:word stereo:word channels:word mask:word layout?:WvBlockLayout selected?:word invalid:word result?:word ok = layout selected result err =
-surface frame {
-  let n:word, count:word, raw:word;
-  if multi == 0 {
-    count = stereo +% 1;
-    goto unspecified;
-  }
-  if mask == 0 {
-    count = channels;
-  unspecified:
-    invoke default_layout(job, count) ?;
-    goto ready;
-  }
-  invoke mask_layout(job, mask, n) ?;
-  count = n;
-  guard channels == 0 -> ready, check;
-check:
-  guard count == channels -> ready, mismatch;
-mismatch:
-  invoke diagnose(job, 1) ?;
-  result = invalid;
-  goto deliver;
-ready:
-  result = 0;
-deliver:
-  raw = job;
-  pack(layout, raw);
-  selected = count;
-  return ok;
-}
-end
+private fn choose_layout(job multi stereo channels mask, ?layout:WvBlockLayout, ?selected, invalid, ?result) -> layout selected result
+  let n count raw
+  if multi == 0
+    count = stereo +% 1
+    goto unspecified
+  if mask == 0
+    count = channels
+    unspecified:
+    invoke default_layout(job, count) ?
+    goto ready
+  invoke mask_layout(job, mask, n) ?
+  count = n
+  guard channels == 0 -> ready, check
+  check:
+  guard count == channels -> ready, mismatch
+  mismatch:
+  invoke diagnose(job, 1) ?
+  result = invalid
+  goto deliver
+  ready:
+  result = 0
+  deliver:
+  raw = job
+  pack(layout, raw)
+  selected = count
+  return
 
 # Only the first coded block receives an AVFrame. The output layout is
 # released on every exit, and the prior DSD history is reset before the
 # layout and sample rate are published to the AVCodecContext.
-fn wv_setup_frame(job context offset flags custom factor multi stereo channels mask dsd mode depth samples max_channels stride invalid nomem earlier:word) -> made result:word
-  let rate why selected rc prior old_rate different history reset pool actual_dsd epoch state:word, layout:WvBlockLayout
+fn wv_setup_frame(job context offset flags custom factor multi stereo channels mask dsd mode depth samples max_channels stride invalid nomem earlier) -> made result
+  let rate why selected rc prior old_rate different history reset pool actual_dsd epoch state, layout:WvBlockLayout
   if offset != 0
     return earlier, 0
   rate, why = wv_block_rate(flags, custom, factor)?

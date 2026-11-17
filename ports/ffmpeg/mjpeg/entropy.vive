@@ -9,11 +9,13 @@ private table jpeg_zigzag u8
   58 59 52 45 38 31 39 46 53 60 61 54 47 55 62 63
 end
 
+places: word
+
 places src:bytes
 
 # Position points to the next physical byte. An entropy FF consumes its
 # stuffed zero; a real marker may only be taken between complete intervals.
-fn jpeg_bit(src, edit pos byte left bit:word)
+fn jpeg_bit(src, edit pos byte left bit)
   guard left == 0 else take
   byte = src[pos]
   pos +%= 1
@@ -27,15 +29,14 @@ fn jpeg_bit(src, edit pos byte left bit:word)
   bit = byte >>% left
   bit &= 1
 
-proc jpeg_align in byte:word left:word ok = err =
-surface -> left {
-  mask := (Word(1) << (left & 63)) -% 1;
-  if (byte & mask) != mask { return; }
-  return 0;
-}
-end
+fn jpeg_align(byte, edit left)
+  mask = (Word(1) << (left & 63)) -% 1
+  if (byte & mask) != mask
+    fail
+  left = 0
+  return
 
-fn jpeg_marker(src, edit pos tag:word)
+fn jpeg_marker(src, edit pos tag)
   tag = src[pos]
   guard tag == 255
   fill:
@@ -47,7 +48,7 @@ fn jpeg_marker(src, edit pos tag:word)
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
-fn jpeg_huff(src, table:word, edit pos byte left symbol:word)
+fn jpeg_huff(src, table, edit pos byte left symbol)
   static for field in [length, code, first, bit, count]
     field = 0
   symbols = 16
@@ -67,7 +68,7 @@ fn jpeg_huff(src, table:word, edit pos byte left symbol:word)
   at = symbols +% delta
   jpeg_table_byte(src, table, at, edit symbol)?
 
-fn jpeg_extend(src, width:word, edit pos byte left value:word)
+fn jpeg_extend(src, width, edit pos byte left value)
   count = 0
   bit = 0
   value = 0
@@ -85,7 +86,7 @@ fn jpeg_extend(src, width:word, edit pos byte left value:word)
   value -%= threshold
   done:
 
-fn jpeg_coefficient(src, table k:word, edit value:word, edit block:owner)
+fn jpeg_coefficient(src, table k, edit value, edit block:owner)
   at = table -% 1
   spec = src[at]
   if spec < 16
@@ -101,7 +102,7 @@ fn jpeg_coefficient(src, table k:word, edit value:word, edit block:owner)
   invoke jpeg_zigzag(natural) ?
   block[natural] = value
 
-fn jpeg_block(src, precision quant dc ac:word, edit predictor pos byte left:word, edit block:owner, edit nonzero:word)
+fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)
   zero = 0
   k = 0
   clear:

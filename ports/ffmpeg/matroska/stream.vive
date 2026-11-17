@@ -1,11 +1,13 @@
 import packet.vive
 
+places: word
+
 # One complete element header determines the next bounded I/O operation.
 # phase 0 expects EBML, 1 expects Segment, 2 retains its metadata, 3 visits
 # media. Zero clusterEnd is outside a Cluster; all ones is an unknown size.
 # Actions: retain element (1), retain Segment header (2), enter Cluster (3),
 # drain body (4), read time (5), borrow SimpleBlock (6), borrow BlockGroup (7).
-fn mkv_stream_plan(edit phase:word, pos:word, edit segmentEnd clusterEnd stamp:word, tag width size unknown:word) -> op nextPhase nextSegment nextCluster nextStamp:word
+fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width size unknown) -> op nextPhase nextSegment nextCluster nextStamp
   guard pos <= 0x7fffffffffffffff
   room = 0x7fffffffffffffff -% pos
   guard width <= room
@@ -76,7 +78,7 @@ fn mkv_stream_plan(edit phase:word, pos:word, edit segmentEnd clusterEnd stamp:w
   invalid:
   fail
 
-fn mkv_stream_time(src:bytes) -> value:word
+fn mkv_stream_time(src:bytes) -> value
   n = src.len
   zero = 0
   stamp = 0
@@ -85,7 +87,7 @@ fn mkv_stream_time(src:bytes) -> value:word
   value = stamp
 
 # An exact EOF, after complete initialized metadata and fully closed parents.
-fn mkv_stream_end(phase pos segmentEnd clusterEnd stamp:word) -> complete:word
+fn mkv_stream_end(phase pos segmentEnd clusterEnd stamp) -> complete
   guard 2 <= phase
   guard phase <= 3
   if segmentEnd != 0xffffffffffffffff

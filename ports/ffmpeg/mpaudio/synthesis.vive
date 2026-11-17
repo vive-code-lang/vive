@@ -96,18 +96,20 @@ private table synth_window u32
   2 2 1 1 1 1 1 1
 end
 
-private fn synth_read(src:bytes, at big:word) -> value:word
+places: word
+
+private fn synth_read(src:bytes, at big) -> value
   if big == 0 return Word(src.u32le[at])
   return Word(src.u32be[at])
 
-private fn synth_put(dst:mutbytes, at big value:word)
+private fn synth_put(dst:mutbytes, at big value)
   bits = value & 0xffffffff
   if big == 0
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
 
-private fn synth_pair(tmp:mutbytes, left right coeff shift:word)
+private fn synth_pair(tmp:mutbytes, left right coeff shift)
   a = left <<% 2
   b = right <<% 2
   x = tmp.u32le[a]
@@ -121,7 +123,7 @@ private fn synth_pair(tmp:mutbytes, left right coeff shift:word)
   tmp.u32le[a] = sum
   tmp.u32le[b] = diff
 
-private fn synth_add(tmp:mutbytes, left right:word)
+private fn synth_add(tmp:mutbytes, left right)
   a = left <<% 2
   b = right <<% 2
   x = tmp.u32le[a]
@@ -131,7 +133,7 @@ private fn synth_add(tmp:mutbytes, left right:word)
 
 # Five decreasing-width butterfly passes, followed by the pinned DCT32
 # accumulation chains and bit-reversed stores. tmp is always little-endian.
-fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big:word) -> written:word
+fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   static for field in [band, out, tmp]
     n = field.len
     guard 128 <= n
@@ -219,7 +221,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big:word) -> written:word
   written = 32
 
 # Each window tap advances by 64 native words through the mirrored history.
-private fn synth_dot(history:bytes, pos window big:word) -> value:word
+private fn synth_dot(history:bytes, pos window big) -> value
   at = pos <<% 2
   w = window
   k = 0
@@ -240,7 +242,7 @@ private fn synth_dot(history:bytes, pos window big:word) -> value:word
 
 # Clip the signed shifted accumulator to 16 bits and carry its 24-bit
 # residual to the next sample in the synthesis filter's publication order.
-private fn synth_sample(out:mutbytes, j stride big total:word) -> residual:word
+private fn synth_sample(out:mutbytes, j stride big total) -> residual
   sar(v, total, 24, 64)
   if (v +% 0x8000 & 0xffffffff) > 0xffff
     sar(v, v, 31, 32)
@@ -257,8 +259,8 @@ private fn synth_sample(out:mutbytes, j stride big total:word) -> residual:word
 
 # One channel's DCT ring has 512 words plus its wrap copy. offset indexes
 # the first 512. FFmpeg carries the dither across channels in decode order.
-fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big:word) -> next residual:word
-  let a b back count:word
+fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big) -> next residual
+  let a b back count
   guard offset <= 480
   k = offset & 31
   guard k == 0

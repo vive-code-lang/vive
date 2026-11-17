@@ -1,23 +1,23 @@
+places: word
+
 # FFmpeg 8.1.1 uses a rounded 16.16 increment. The same-size neighborhood
 # of nine fixed-point units builds an unscaled filter.
-proc sws_resize_step in src:word dst:word step?:word ok = step err =
-surface {
-  value := (src *% 65536 +% (dst >> 1)) / dst;
-  if value < 10 || value > 0x7fffffff { return; }
-  if value >= 65527 && value <= 65545 { return 65536; }
-  return value;
-}
-end
+fn sws_resize_step(src dst) -> step
+  value = (src *% 65536 +% (dst >> 1)) / dst
+  guard 10 <= value
+  guard value <= 0x7fffffff
+  if value in 65527..65546 return 65536
+  return value
 
 
-private fn weight_abs(edit v:word)
-  let sign:word
+private fn weight_abs(edit v)
+  let sign
   sar(sign, v, 63, 64)
   v = v ^ sign
   v = v -% sign
 
-private fn weight_div(v den:word) -> result:word
-  let n:word, d:word, sign:word, unused:word, q:word
+private fn weight_div(v den) -> result
+  let n d sign unused q
   sign = v ^ den
   sar(sign, sign, 63, 64)
   n = v
@@ -29,8 +29,8 @@ private fn weight_div(v den:word) -> result:word
   result = q -% sign
 
 # Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
-private fn weight_kernel(distance mode fone:word, edit scale:word) -> out:word
-  let dd:word, ddd:word, a:word, b:word, result:word
+private fn weight_kernel(distance mode fone, edit scale) -> out
+  let dd ddd a b result
   guard mode == 1 else cubic
   guard distance < 0x40000000 else zero
   a = 0x40000000 -% distance
@@ -63,11 +63,10 @@ private fn weight_kernel(distance mode fone:word, edit scale:word) -> out:word
   zero:
   out = 0
 
-places dst mode pitch src step taps:word
 
 # The table stores a source position and up to a four-word-aligned support per destination.
-private fn sws_weight_shape(edit src dst step, mode) -> fs pitch:word
-  let factor:word, size:word, rem:word, limit:word, align:word
+private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
+  let factor size rem limit align
   guard mode == 0 else filtered
   fs = 1
   pitch = 5
@@ -98,8 +97,8 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch:word
 
 # Build and trim one raw set of high-precision coefficients. Rows are prepared
 # from right to left because the next row limits how far a position may move.
-private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i:word, edit fone scale:word, cutoff:word) -> used:word
-  let base:word, first:word, center:word, last:word, j:word, cell:word, v:word, diff:word, coef:word, lo:word, tail:word, accumulated:word, unused:word, maxpos:word
+private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i, edit fone scale, cutoff) -> used
+  let base first center last j cell v diff coef lo tail accumulated unused maxpos
   base = i *% pitch
   center = i *% step
   center <<%= 1
@@ -193,8 +192,8 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
 
 # Collapse coefficients that select a sample beyond either image border before
 # quantization. Carry quantization error to the next tap as libswscale does.
-private fn weight_normalize(edit table work:owner, edit src taps base one:word)
-  let orig:word, start:word, maxpos:word, j:word, cell:word, pos:word, idx:word, v:word, prev:word, sum:word, half:word, den:word, error:word, q:word, tmp:word, rounded:word
+private fn weight_normalize(edit table work:owner, edit src taps base one)
+  let orig start maxpos j cell pos idx v prev sum half den error q tmp rounded
   orig = table[base]?
   maxpos = src -% taps
   select.lt(maxpos, src, taps, 0, maxpos)
@@ -252,8 +251,8 @@ private fn weight_normalize(edit table work:owner, edit src taps base one:word)
   goto quantize
   done:
 
-private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one phase:word) -> taps
-  let i:word, j:word, ratio:word, rem:word, scale:word, fone:word, cutoff:word, count:word, largest:word, base:word, cell:word, tmp:word, work:owner
+private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one phase) -> taps
+  let i, j, ratio, rem, scale, fone, cutoff, count, largest, base, cell, tmp, work:owner
   guard step == 65536 else choose
   guard phase == 0 -> point, choose
   choose:
@@ -328,8 +327,8 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
 
 # An axis owns its coefficient table. Allocation or construction refuses
 # before publishing either the table or its dimensions.
-fn sws_axis_phase(edit src dst step mode unit phase:word) -> plan:owner, pitch taps
-  let fs:word, row:word, count:word, n:word, working:owner
+fn sws_axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
+  let fs, row, count, n, working:owner
   invoke sws_weight_shape(.., row) ?
   n = dst *% row
   owner.new(working, n) ?
@@ -342,7 +341,7 @@ fn sws_axis_phase(edit src dst step mode unit phase:word) -> plan:owner, pitch t
   drop(working)
   fail
 # Centered pixel coordinates, used by the ordinary packed resize.
-fn sws_axis(edit src dst step mode unit:word) -> plan:owner, pitch taps
-  let phase:word
+fn sws_axis(edit src dst step mode unit) -> plan:owner, pitch taps
+  let phase
   phase = step -% 65536
   invoke sws_axis_phase(..) ?

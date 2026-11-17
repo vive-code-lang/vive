@@ -4,11 +4,13 @@
 # 2008 Vladimir Voroshilov, 2009 Colin McQuillan.
 import ../../../core/std/byte_io.vive
 
+places: word
+
 places indices:bytes
 places x y:mutbytes
 
 # The other pulse flips the base sign when it precedes the base position.
-private fn acelp_write_pair(edit x y, big base_at other_at base other negative:word)
+private fn acelp_write_pair(edit x y, big base_at other_at base other negative)
   if negative == 0
     base_y = 0x3f800000
     goto polarity
@@ -22,8 +24,8 @@ private fn acelp_write_pair(edit x y, big base_at other_at base other negative:w
   write_u32_order(x, base_at, big, base)?
   write_u32_order(y, base_at, big, base_y)?
 
-private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_bit:word)
-  let even odd:word
+private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_bit)
+  let even odd
   at = track <<% 2
   invoke read_u16_order(indices, at, big, even) ?
   at +%= 2
@@ -41,7 +43,7 @@ private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_b
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
-fn acelp_five_tracks(indices gray:bytes, bits big:word, edit x y)
+fn acelp_five_tracks(indices gray:bytes, bits big, edit x y)
   sign_bit = 1
   sign_bit <<%= bits
   field_mask = sign_bit -% 1
@@ -53,7 +55,7 @@ fn acelp_five_tracks(indices gray:bytes, bits big:word, edit x y)
 
 # The low bits select parity. The upper seven encode three base-five digits;
 # FFmpeg's reserved entries 125..127 contain zero digits.
-private fn amrnb_pulse_triplet(code:word) -> low middle high:word
+private fn amrnb_pulse_triplet(code) -> low middle high
   digits = code >> 3
   if digits >= 125
     digits = 0
@@ -69,7 +71,7 @@ private fn amrnb_pulse_triplet(code:word) -> low middle high:word
   bit = code >> 2 & 1
   high +%= bit
 
-private fn amrnb_last_pair(code:word) -> low high:word
+private fn amrnb_last_pair(code) -> low high
   bin = (code >> 2) *% 25 +% 12 >> 5
   divmod(high, low, bin, 5) ?
   bit = high & 1
@@ -82,8 +84,8 @@ private fn amrnb_last_pair(code:word) -> low high:word
   bit = code >> 1 & 1
   high +%= bit
 
-private fn amrnb_eight_track(indices, edit x y, big track:word, edit base other:word)
-  let negative:word
+private fn amrnb_eight_track(indices, edit x y, big track, edit base other)
+  let negative
   at = track <<% 1
   invoke read_u16_order(indices, at, big, negative) ?
   static for field in [base, other]
@@ -95,8 +97,8 @@ private fn amrnb_eight_track(indices, edit x y, big track:word, edit base other:
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
 # subframe. The first four input words carry the base signs.
-fn amrnb_eight_pulses(indices, big:word, edit x y)
-  let code p0 p1 p2 p3 p4 p5 p6 p7:word
+fn amrnb_eight_pulses(indices, big, edit x y)
+  let code p0 p1 p2 p3 p4 p5 p6 p7
   at = 8
   invoke read_u16_order(indices, at, big, code) ?
   p0, p4, p1 = amrnb_pulse_triplet(code)?

@@ -4,10 +4,12 @@
 
 private foreign trusted nounwind proc entry c mov_seek_entry in view:word i:word ts?:word flags?:word ok = ts flags err =
 
+places: word
+
 # left stores one plus the native lower bound, so zero represents "before
 # the first entry." Packets are indexed in decode order within one track.
-fn mov_seek_index(view count timestamp:word) -> selected:word
-  let ts flags:word
+fn mov_seek_index(view count timestamp) -> selected
+  let ts flags
   guard 0 < count
   wanted = timestamp ^ 0x8000000000000000
   left = 0

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.219 / contract 231.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `073e79b2aa4f2f4041896567e49de8d95d918c3e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.221 / contract 233.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7230f2f19065ad46ce45651498702a74c56b9204`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -39,7 +39,11 @@ Here `val x:word` passes a word by value. The question marks declare `low` and `
 
 A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as `invoke take_payload<word>(box, item) else clean;` binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning `box`, and which places are live at `clean`. It also checks operation calls such as `ref.local(key, item);` and `drop(key);` against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. [VC-004](#vc-004) · [VC-005](#vc-005) · [Worked generic owner and split-exit example](../../core/tests/integration/source_forms/frame_places.vive)
 
-A physical module can define an indented logical procedure using `fn`. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. Named fields after `->` are fresh success outputs. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal. A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
+A physical module can define an indented logical procedure using `fn`. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. The ordered list after `->` names the values returned on success. An output declared there is vacant on entry. A previously declared `take` parameter may also be returned. A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal. A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
+
+`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
+
+`pack(tree, ..)` and `unpack(tree, ..)` use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16le), (4,u32le)]`. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope.
 
 An assignment to a new scalar name declares a procedure-local word. A tuple assignment evaluates its right-hand sides before publishing its destinations. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally. Short-circuit guards, indented matches, word ranges and borrowed byte iteration use the same Core control flow. A default match case is written `_ =>`. A membership test evaluates the subject once and accepts a literal word list or a half-open interval. A post-test loop uses `repeat` and `until predicate`. `repeat n` runs a counted loop. An owning result may construct a named variant, as in `return Occupied(move entry, move value)`.
 
@@ -52,6 +56,8 @@ An explicit frame call can forward a contiguous run of same-named places. In `in
 A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
 For a mutable byte view, `dst.write(at, src)?` copies bytes in ascending source order and returns the first unwritten offset. An offset past the end refuses before writing. A short destination retains the prefix that fit and takes the ordinary refusal edge. An empty source succeeds at any offset through the end of the view. Byte literals use their exact decoded bytes, including embedded zeroes.
+
+A field sequence reads or writes consecutive packed words beginning at a byte offset. For example, `read src[at] u16le(channels) u32le(rate, average)` reads two, four and four bytes into those places. `write dst[at] u16le(channels) u32le(rate, average)` writes the same layout. The frontend evaluates the starting offset once, even when a read later replaces that place. Each field is checked before publication. A short buffer takes the current refusal continuation and retains all earlier complete fields. A read destination must be a writable word place. An unannotated local destination acquires the word type from the layout.
 
 A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s error exit when the test fails. `guard i < limit else exhausted;` sends failure to a local label. `guard i < limit -> inside, exhausted;` names both successors. In all three forms the operands are evaluated once. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 
@@ -154,7 +160,7 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-procedure | "places", typed-names, { ",", typed-names }, NEWLINE
+logical-declaration = logical-procedure | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE
                     | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]",
                       NEWLINE, INDENT, logical-program, DEDENT ;
@@ -268,18 +274,23 @@ frame-statement = frame-local | frame-exit | frame-conditional | frame-guard | "
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
 frame-guard = "guard", expression, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
-logical-procedure = [ "private" | "policy" ], "fn", frame-word,
-                    ( logical-signature | ":", CORE-NAME ),
+logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
+                    ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-signature = "(", [ logical-group, { ",", logical-group } ], ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
-logical-group = [ "edit" | "take" | "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
+frame-states = frame-state, { ",", frame-state } ;
+frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
+logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
 expression-list = expression, { ",", expression } ;
 logical-value = expression | "if", expression, "then", expression, "else", expression ;
-logical-line = ( place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
+logical-field-group = CORE-NAME, "(", expression-list, ")" ;
+logical-line = ( ( "read" | "write" ), CORE-NAME, "[", expression, "]", logical-field-group, { logical-field-group }
+                 | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | place, binary-op, "=", expression
                  | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression, [ frame-successors ]
@@ -290,7 +301,8 @@ logical-line = ( place, { ",", place }, "=", ( expression-list | logical-value )
                  | "until", expression | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", CORE-NAME, { CORE-NAME } ]
                     | "retry" | "repeat", [ expression ] | "if", expression | "else" | "while", expression
-                    | [ "static" ], "for", CORE-NAME, "in", expression ),
+                    | "for", CORE-NAME, "in", expression
+                    | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]" ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-arm = ( INT | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;

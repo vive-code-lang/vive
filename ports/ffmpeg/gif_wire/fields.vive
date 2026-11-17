@@ -8,6 +8,8 @@ bytefields GifImageBody 9 left:u16le@0 top:u16le@2 width:u16le@4 height:u16le@6 
 bytefields GifControlBody 4 packed:u8@0 delay:u16le@1 transparent:u8@3
 bytefields GifAppId 11 first:u64be@0 last:u24be@8
 
+places: word
+
 places data:bytes
 
 fn gif_signature(data)
@@ -17,7 +19,7 @@ fn gif_signature(data)
   if edition != 0x3761
     guard edition == 0x3961
 
-fn gif_color_table_bytes(packed:word) -> length:word
+fn gif_color_table_bytes(packed) -> length
   if (packed & 128) == 0 return 0
   return 6 << (packed & 7)
 
@@ -30,7 +32,7 @@ fn gif_netscape_id(data)
   guard word3 == 0x322e30
 
 # Return the first byte after a complete length-prefixed sub-block chain.
-fn gif_subblocks_end(data, start:word) -> after:word
+fn gif_subblocks_end(data, start) -> after
   n = data.len
   at = start
   next:

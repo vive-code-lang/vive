@@ -5,7 +5,9 @@ private foreign trusted nounwind proc begin_record c typed_begin_record in mode?
 private foreign trusted nounwind proc append_record c typed_append_record in - ok - err -
 private foreign trusted nounwind proc reject_record c typed_reject_record in - ok - err -
 
-fn record_source() -> mode:word
+places: word
+
+fn record_source() -> mode
   invoke begin_record(mode) ?
 
 fn save_record()
@@ -15,7 +17,7 @@ fn invalid_record()
   invoke reject_record() ?
   fail
 
-fn next_octet() -> byte:word
+fn next_octet() -> byte
   invoke read_octet(byte) ?
 
 fn send_reply(response:bytes)
@@ -26,25 +28,25 @@ fn send_reply(response:bytes)
 private foreign trusted nounwind proc commit_blocks c typed_commit_blocks in op:word a:word b:word root:word decision?:word ordinal?:word ok = decision ordinal err =
 private foreign trusted nounwind proc fetch_blocks c typed_fetch_blocks in op:word offset:word reason?:word total?:word width?:word ordinal?:word ok = reason total width ordinal err =
 
-fn store_commit_blocks(op a b root:word) -> decision ordinal:word
+fn store_commit_blocks(op a b root) -> decision ordinal
   invoke commit_blocks(op, a, b, root, decision, ordinal) ?
 
-fn store_fetch_blocks(op offset:word) -> reason total width ordinal:word
+fn store_fetch_blocks(op offset) -> reason total width ordinal
   invoke fetch_blocks(op, offset, reason, total, width, ordinal) ?
 
 # Internal store fetches 0 and 1 select an identity and stream its commands.
 # The first 40 transfer bytes hold the DocID. The separate 255-byte buffer
 # receives one command at a time; length zero ends the projection.
-fn store_select_document() -> changed:word
-  let reason total ordinal:word
+fn store_select_document() -> changed
+  let reason total ordinal
   invoke fetch_blocks(0, 0, reason, total, changed, ordinal) ?
 
-fn store_next_document() -> length:word
-  let reason total ordinal:word
+fn store_next_document() -> length
+  let reason total ordinal
   invoke fetch_blocks(1, 0, reason, total, length, ordinal) ?
 
 
 private foreign trusted nounwind proc group_control c typed_group_control in op:word count:word reason?:word ok = reason err =
 
-fn store_group_control(op count:word) -> reason:word
+fn store_group_control(op count) -> reason
   invoke group_control(op, count, reason) ?

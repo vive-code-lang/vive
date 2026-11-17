@@ -1,6 +1,8 @@
+places: word
+
 # Integer duration option. FFmpeg keeps at most six fractional digits, and
 # supports seconds, milliseconds, microseconds, MM:SS or HH:MM:SS.
-private fn play_digits(src:bytes, edit pos:word, stop:word, edit value digits:word)
+private fn play_digits(src:bytes, edit pos, stop, edit value digits)
   value = 0
   digits = 0
   scan:
@@ -18,7 +20,7 @@ private fn play_digits(src:bytes, edit pos:word, stop:word, edit value digits:wo
   done:
   guard 0 < digits
 
-fn play_duration(src:bytes) -> micros:word
+fn play_duration(src:bytes) -> micros
   stop = src.len
   pos = 0
   first = 0

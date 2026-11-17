@@ -1,15 +1,12 @@
 # Reverse the low 16 bits of a word.
-proc bits_reverse16 in value:word ok = err =
-surface -> value {
-  rev:Word := 0;
-  rest := value;
-  for i in 0..Word(16) {
-    rev = (rev *% 2) | (rest & 1);
-    rest = rest >> 1;
-  }
-  return rev;
-}
-end
+fn bits_reverse16(edit value:word)
+  rev = 0
+  rest = value
+  for i in 0..16
+    rev = (rev *% 2) | (rest & 1)
+    rest = rest >> 1
+  value = rev
+  return
 
 # The high octet of the reversed halfword is the reversed low octet.
 fn bits_reverse8(edit value:word)

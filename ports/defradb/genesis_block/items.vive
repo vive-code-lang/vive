@@ -3,11 +3,12 @@ import ../dag_cbor_head/head.vive
 import ../bootstrap_typed_fields/utf8.vive
 import ../../../core/std/byte_copy.vive
 
-places output:mutbytes
-places count cursor next value:word
+places: word
 
-fn cbor_head_at(edit output, cursor major value:word) -> next
-  let size:word
+places output:mutbytes
+
+fn cbor_head_at(edit output, cursor major value) -> next
+  let size
   room = output.len
   guard cursor <= room
   room -%= cursor
@@ -16,7 +17,7 @@ fn cbor_head_at(edit output, cursor major value:word) -> next
 
 signature cbor_signature(edit output, cursor, input:bytes) -> next
 fn cbor_raw_at: cbor_signature
-  let size:word
+  let size
   room = output.len
   guard cursor <= room
   room -%= cursor
@@ -24,16 +25,16 @@ fn cbor_raw_at: cbor_signature
   next = cursor +% size
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
-fn cbor_item_room(room value payload:word) -> rest:word
-  let head:word
+fn cbor_item_room(room value payload) -> rest
+  let head
   invoke cbor_head_size(value, head) ?
   guard head <= room
   left = room -% head
   guard payload <= left
   rest = left -% payload
 
-private fn cbor_string_at(edit output, cursor major:word, input:bytes) -> next
-  let remaining start:word
+private fn cbor_string_at(edit output, cursor major, input:bytes) -> next
+  let remaining start
   room = output.len
   guard cursor <= room
   room -%= cursor
@@ -61,7 +62,7 @@ private table cbor_key_octet u8
   0x65 0x6e 0x6f 0x6e 0x63 0x65
 end
 
-private fn cbor_key_at(output, cursor first count:word) -> next
+private fn cbor_key_at(output, cursor first count) -> next
   room = output.len
   guard cursor <= room
   room -%= cursor
@@ -82,8 +83,8 @@ private fn cbor_key_at(output, cursor first count:word) -> next
   goto copy
 
 # Verify the complete key/value extent before exposing a keyed item's first byte.
-private fn cbor_entry_key(edit output, cursor first count value payload:word) -> next
-  let rest:word
+private fn cbor_entry_key(edit output, cursor first count value payload) -> next
+  let rest
   room = output.len
   static for field in [cursor, count]
     guard field <= room
@@ -101,30 +102,30 @@ fn cbor_int_at(edit output, cursor value) -> next
   magnitude = value ^ 0xffffffffffffffff
   invoke cbor_head_at(.., 1, magnitude, next) ?
 
-fn cbor_nonce_at(edit output, cursor nonce:word) -> next
-  let at:word
+fn cbor_nonce_at(edit output, cursor nonce) -> next
+  let at
   at = cbor_key_at(output, cursor, 56, 6)?
   next = cbor_int_at(edit output, at, nonce)?
 
-fn cbor_priority_at(edit output, cursor priority:word) -> next
-  let start:word
+fn cbor_priority_at(edit output, cursor priority) -> next
+  let start
   invoke cbor_entry_key(.., 6, 9, priority, 0, start) ?
   invoke cbor_head_at(output, start, 0, priority, next) ?
 
 fn cbor_version_at(edit output, cursor, version:bytes) -> next
-  let start:word
+  let start
   size = version.len
   invoke cbor_entry_key(.., 15, 20, size, size, start) ?
   next = cbor_text_at(edit output, start, version)?
 
 fn cbor_data_at(edit output, cursor, data:bytes) -> next
-  let start:word
+  let start
   size = data.len
   invoke cbor_entry_key(.., 35, 5, size, size, start) ?
   next = cbor_bytes_at(edit output, start, data)?
 
 fn cbor_field_name_at(edit output, cursor, field:bytes) -> next
-  let start:word
+  let start
   size = field.len
   invoke cbor_entry_key(.., 40, 10, size, size, start) ?
   next = cbor_text_at(edit output, start, field)?
@@ -132,7 +133,7 @@ fn cbor_field_name_at(edit output, cursor, field:bytes) -> next
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
 signature cbor_signatures(edit output, cursor, frame:bytes) -> next
 fn cbor_cid_at: cbor_signatures
-  let tagged marker:word
+  let tagged marker
   invoke cbor_head_at(.., 6, 42, tagged) ?
   size = frame.len
   size +%= 1
@@ -141,12 +142,12 @@ fn cbor_cid_at: cbor_signatures
   first = marker +% 1
   next = cbor_raw_at(edit output, first, frame)?
 
-fn cbor_heads_at(edit output, cursor count) -> item:word
-  let array:word
+fn cbor_heads_at(edit output, cursor count) -> item
+  let array
   array = cbor_key_at(output, cursor, 50, 6)?
   invoke cbor_head_at(output, array, 4, count, item) ?
 
 fn cbor_single_head_at: cbor_signatures
-  let item:word
+  let item
   invoke cbor_heads_at(.., 1, item) ?
   next = cbor_cid_at(edit output, item, frame)?

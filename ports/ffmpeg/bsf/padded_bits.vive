@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/bit_reader.vive
 
-places pos value:word
+places: word
 
 # FFmpeg supplies zero-filled padding after each input buffer. Extend any
 # partially present bit field in registers, using only the declared bytes.
-fn bsf_read_padded(packet:bytes, edit pos, width:word) -> value
-  let raw:word
+fn bsf_read_padded(packet:bytes, edit pos, width) -> value
+  let raw
   limit = packet.len
   limit <<%= 3
   if pos < limit
@@ -21,14 +21,14 @@ fn bsf_read_padded(packet:bytes, edit pos, width:word) -> value
   pos +%= width
 
 # GetBitContext reads the whole physical field before capping its next cursor.
-fn ff_read_capped(src:bytes, edit pos, cap width:word) -> value
+fn ff_read_capped(src:bytes, edit pos, cap width) -> value
   value = bsf_read_padded(src, edit pos, width)?
   select.lt(pos, pos, cap, pos, cap)
 
 # One complete word covers an interior field of at most 56 bits even
 # when its initial bit is unaligned. The padded reader owns short tails.
-fn ff_read_padded_word(src:bytes, edit pos, width:word) -> value
-  let tail:word
+fn ff_read_padded_word(src:bytes, edit pos, width) -> value
+  let tail
   guard 0 < width else padded
   guard width <= 56 else padded
   offset = pos >> 3

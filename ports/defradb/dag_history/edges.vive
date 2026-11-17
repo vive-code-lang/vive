@@ -17,12 +17,13 @@ private table history_key_octet u8
   4 100 97 116 97
 end
 
+places: word
+
 places input:bytes
-places at:word
 
 # Return zero for an unknown text key. The complete outer item has been checked.
-private fn history_key(input, at) -> token value_at:word
-  let major size text:word
+private fn history_key(input, at) -> token value_at
+  let major size text
   major, size, text = read_head(input, at)?
   guard major == 3
   value_pos = text +% size
@@ -52,15 +53,15 @@ private fn history_key(input, at) -> token value_at:word
   token = 0
   value_at = value_pos
 
-private fn history_major(input, at wanted:word)
-  let major arg next:word
+private fn history_major(input, at wanted)
+  let major arg next
   major, arg, next = read_head(input, at)?
   guard major == wanted
 
 # The existing typed caller owns schema and UTF-8 admission. This projection
 # needs the delta variant and its unsigned priority; data items stay opaque.
 private fn history_delta(input, at)
-  let major count pos variant payload token value endpos:word
+  let major count pos variant payload token value endpos
   major, count, pos = read_head(input, at)?
   guard major == 5
   guard count == 1
@@ -90,8 +91,8 @@ private fn history_delta(input, at)
 
 # Retain the two array positions independently of the physical map key order.
 # Zero marks absence: a map value always starts after its key.
-private fn history_groups(input) -> heads links:word
-  let major count token val endpos:word
+private fn history_groups(input) -> heads links
+  let major count token val endpos
   major, count, pos = read_head(input, 0)?
   guard major == 5
   guard 1 <= count
@@ -122,9 +123,9 @@ private fn history_groups(input) -> heads links:word
   heads = head_pos
   links = link_pos
 
-signature history_frame_signature(input, at) -> frame endpos:word
+signature history_frame_signature(input, at) -> frame endpos
 private fn history_frame: history_frame_signature
-  let length start:word
+  let length start
   start, length = link_frame(input, at)?
   guard length == 36
   prefix = input.u32be[start]
@@ -133,7 +134,7 @@ private fn history_frame: history_frame_signature
   endpos = start +% length
 
 private fn named_history_frame: history_frame_signature
-  let major count token val nextpos start:word
+  let major count token val nextpos start
   major, count, pos = read_head(input, at)?
   guard major == 5
   guard count == 2
@@ -157,8 +158,8 @@ private fn named_history_frame: history_frame_signature
   frame = found
   endpos = pos
 
-private fn history_array(input, at named:word, output:mutbytes, writing cursor:word) -> next:word
-  let major count frame after:word
+private fn history_array(input, at named, output:mutbytes, writing cursor) -> next
+  let major count frame after
   written = cursor
   guard at != 0 else done
   major, count, pos = read_head(input, at)?
@@ -183,8 +184,8 @@ private fn history_array(input, at named:word, output:mutbytes, writing cursor:w
 
 # Validate and size every dependency before the first output write. Offsets are
 # little-endian u64 words into input. Preserve head order, then named-link order.
-fn dependency_offsets(input, edit output:mutbytes) -> count:word
-  let endpos heads links head_bytes total final:word
+fn dependency_offsets(input, edit output:mutbytes) -> count
+  let endpos heads links head_bytes total final
   size = input.len
   endpos = item_end(input, 0)?
   guard endpos == size

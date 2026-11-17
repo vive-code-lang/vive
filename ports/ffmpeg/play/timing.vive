@@ -1,7 +1,9 @@
 import ../avutil/time/time.vive
 
+places: word
+
 # Both FFplay's SDL period and the WAV demuxer's target packet use powers of two.
-private fn play_floor_power(n:word, edit value:word)
+private fn play_floor_power(n, edit value)
   value = 1
   loop:
   next = value <<% 1
@@ -9,7 +11,7 @@ private fn play_floor_power(n:word, edit value:word)
     value = next
     goto loop
 
-fn play_audio_layout(rate channels:word) -> period packet_frames align:word
+fn play_audio_layout(rate channels) -> period packet_frames align
   guard 0 < rate
   guard rate <= 2147483647
   guard 0 < channels
@@ -31,8 +33,8 @@ fn play_audio_layout(rate channels:word) -> period packet_frames align:word
 
 # A startup WAVE seek is in audio frame units. FFmpeg rescales the requested
 # microseconds to the stream clock, rounding halfway away from zero.
-fn play_seek_frame(micros rate:word) -> frame:word
-  let target:word
+fn play_seek_frame(micros rate) -> frame
+  let target
   guard 0 < rate
   guard rate <= 2147483647
   guard micros <= 0x7fffffffffffffff
@@ -44,7 +46,7 @@ fn play_seek_frame(micros rate:word) -> frame:word
 
 # The PCM seek index points at the last packet when a seek exceeds the
 # known data length. An exact EOF seek remains at EOF.
-fn play_wave_seek_bound(target samples packet:word) -> actual:word
+fn play_wave_seek_bound(target samples packet) -> actual
   guard 0 < packet
   if target > samples
     if samples != 0
@@ -58,8 +60,8 @@ fn play_wave_seek_bound(target samples packet:word) -> actual:word
 # 1 decide strictly outside/inside. Exactly at the endpoint (2), the host
 # evaluates ffplay's native binary64 expression. For example at 10 fps,
 # frame 3 is after -t 0.3 in ffplay's floating clock.
-fn play_event_range(edit tick fn fd:word, start duration:word) -> decision:word
-  let end:word, one:word, million:word, comparison:word
+fn play_event_range(edit tick fn fd, start duration) -> decision
+  let end one million comparison
   static for field in [fn, fd]
     guard 0 < field
     guard field <= 2147483647
@@ -85,7 +87,7 @@ fn play_event_range(edit tick fn fd:word, start duration:word) -> decision:word
 # One SDL callback consumes available whole audio frames, leaving the rest for
 # silence. FFplay estimates two hardware periods of latency. All coordinates
 # are sample frames; the signed microsecond clock can be negative at startup.
-fn play_audio_tick(at available request period rate:word) -> taken after clock_us:word
+fn play_audio_tick(at available request period rate) -> taken after clock_us
   guard 0 < period
   guard period <= 65535
   guard 0 < rate
@@ -105,7 +107,7 @@ fn play_audio_tick(at available request period rate:word) -> taken after clock_u
 
 # Once the decoded queue is exhausted at EOF, give the device two whole
 # periods after the last submitted sample before authorizing normal autoexit.
-fn play_audio_drain(eof taken waited:word) -> next done:word
+fn play_audio_drain(eof taken waited) -> next done
   guard eof <= 1
   guard waited <= 2
   value = 0

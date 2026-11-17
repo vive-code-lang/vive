@@ -5,8 +5,10 @@ private foreign trusted nounwind proc set_formats c vbi_formats in ctx:word inpu
 private foreign trusted nounwind proc apply_command c vbi_apply_command in ctx:word cmd:word args:word out:word len:word flags:word why?:word ok = why err =
 private foreign trusted nounwind proc configure c vbi_configure in ctx:word why?:word ok = why err =
 
+places: word
+
 # Named precision selects one planar sample format. Auto offers them all.
-fn biquad_formats(ctx input output precision:word) -> why:word
+fn biquad_formats(ctx input output precision) -> why
   if precision < 4
     mask = 1 <<% precision
     goto offer
@@ -16,8 +18,8 @@ fn biquad_formats(ctx input output precision:word) -> why:word
 
 # Return 0 to filter, 1 to pass frames through, and 2 to reject a command.
 # IEEE NaNs compare unordered. Both signed zeros satisfy width <= 0.
-fn biquad_frequency(angle width reset:word) -> outcome:word
-  let invalid:word
+fn biquad_frequency(angle width reset) -> outcome
+  let invalid
   invoke invalid_frequency(angle, invalid) ?
   mag = width & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000 else angle_test
@@ -33,7 +35,7 @@ fn biquad_frequency(angle width reset:word) -> outcome:word
 
 # AVOptions emits the original error for an unsupported option or spelling.
 # Only an accepted update reconfigures the existing histories.
-fn biquad_command(ctx cmd args out len flags:word) -> why:word
+fn biquad_command(ctx cmd args out len flags) -> why
   invoke apply_command(ctx, cmd, args, out, len, flags, why) ?
   if why == 0
     drop(why)

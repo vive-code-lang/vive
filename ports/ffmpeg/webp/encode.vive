@@ -1,6 +1,8 @@
 import bits.vive
 
-private fn webp_packing(colors:word) -> shift:word
+places: word
+
+private fn webp_packing(colors) -> shift
   if colors <= 2 return 3
   if colors <= 4 return 2
   if colors <= 16 return 1
@@ -8,8 +10,8 @@ private fn webp_packing(colors:word) -> shift:word
 
 # The optional RGBA table selects indexed input (one byte per pixel). Before
 # granting storage, check the whole index plane and the VP8L dimension fields.
-fn webp_plan(src palette:bytes, w h:word) -> bound colors alpha:word
-  let bits:word
+fn webp_plan(src palette:bytes, w h) -> bound colors alpha
+  let bits
   guard 0 < w
   guard 0 < h
   guard w <= 16384
@@ -61,7 +63,7 @@ fn webp_plan(src palette:bytes, w h:word) -> bound colors alpha:word
 # Return one RRGGBBAA word for any of the three entropy image roles. The
 # palette table encodes per-channel differences. The indexed image bundles
 # adjacent indexes into the green byte and restarts at each row boundary.
-private fn webp_sample(src:bytes, i mode w packing:word) -> pixel:word
+private fn webp_sample(src:bytes, i mode w packing) -> pixel
   if mode != 2
     at = i <<% 2
     cur = src.u32be[at]
@@ -109,8 +111,8 @@ private fn webp_sample(src:bytes, i mode w packing:word) -> pixel:word
 
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
-private fn webp_image(src:bytes, edit dst:mutbytes, edit pos:word, count mode w packing:word)
-  let first pixel:word
+private fn webp_image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
+  let first pixel
   i = 0
   first = webp_sample(src, i, mode, w, packing)?
   i = 1
@@ -142,14 +144,13 @@ private fn webp_image(src:bytes, edit dst:mutbytes, edit pos:word, count mode w 
   guard i >= count else write
   done:
 
-fn webp_encode(src palette:bytes, edit dst:mutbytes, w h:word) -> written:word
-  let bound colors alpha:word
+fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
+  let bound colors alpha
   bound, colors, alpha = webp_plan(src, palette, w, h)?
   capacity = dst.len
   guard bound <= capacity
   dst.u32be[0] = 0x52494646
-  dst.u32be[8] = 0x57454250
-  dst.u32be[12] = 0x5650384c
+  write dst[8] u32be(0x57454250, 0x5650384c)
   dst[20] = 0x2f
   header = w -% 1
   v = h -% 1

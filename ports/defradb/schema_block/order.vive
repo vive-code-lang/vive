@@ -2,10 +2,12 @@
 import ../cid_text/text.vive
 import ../../../core/std/byte_order.vive
 
+places: word
+
 # Merge two sorted runs of input indices. Choosing the left index on equality
 # preserves the order of equal CIDs even when they meet in different runs.
-private fn field_merge(edit work:mutbytes, source target first middle stop:word)
-  let ordering:word
+private fn field_merge(edit work:mutbytes, source target first middle stop)
+  let ordering
   left = first <<% 3
   out = target +% left
   left = source +% left
@@ -44,8 +46,8 @@ private fn field_merge(edit work:mutbytes, source target first middle stop:word)
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
-fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at:word
-  let written:word
+fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
+  let written
   size = frames.len
   divmod(n, rem, size, 36) ?
   guard rem == 0

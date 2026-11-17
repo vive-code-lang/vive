@@ -1,12 +1,13 @@
+places: word
+
 places data:span
-places key pos:word
 
 # Skip elements with order less than limit (1 for lower, 2 for upper).
 # Indices are relative to this sorted span, including when it is a subspan.
 # At each probe, pos + size is within the span. Advancing pos by half
 # while shrinking size by half preserves that bound on both outcomes.
-private fn search_bound(edit data, key limit:word) -> pos
-  let order:word
+private fn search_bound(edit data, key limit) -> pos
+  let order
   pos = 0
   size = data.len
   guard size != 0 else done

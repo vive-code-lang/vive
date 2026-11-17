@@ -4,9 +4,11 @@ import ../../../core/std/ascii.vive
 import ../natural_json/syntax_quote.vive
 
 
+places: word
+
 # Read a nullable signed Int and retain invalid scalar tokens for the GraphQL errors.
-fn graphql_int32_literal(src:bytes, start:word, edit scratch:mutbytes) -> next bound kind:word
-  let first width integral used magnitude overflow:word
+fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound kind
+  let first width integral used magnitude overflow
   ch = src[start]
   if ch == 34
     invoke json_string(src, start, scratch, end, width) ?
@@ -56,8 +58,8 @@ fn graphql_int32_literal(src:bytes, start:word, edit scratch:mutbytes) -> next b
 
 # An invalid list literal is stored as source. Printing reuses the same
 # scalar parser, Go string quoting and GraphQL separators during preflight.
-private fn window_list(src:bytes, start:word, edit work out:mutbytes, print:word) -> next written:word
-  let at after value kind added:word
+private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next written
+  let at after value kind added
   invoke sdl_punct(src, start, 91, pos) ?
   used = 0
   if print != 0
@@ -108,16 +110,16 @@ private fn window_list(src:bytes, start:word, edit work out:mutbytes, print:word
   next = at +% 1
   written = used
 
-fn point_window_list(literal:bytes, edit work out:mutbytes) -> written:word
-  let next used:word
+fn point_window_list(literal:bytes, edit work out:mutbytes) -> written
+  let next used
   invoke window_list(literal, 0, .., 1, next, used) ?
   size = literal.len
   guard next == size
   written = used
 
 # Event = argument, type/duplicate flags, source ordinal, u16 literal size, bytes.
-fn row_window_argument(src:bytes, colon argument ordinal duplicate:word, edit out:mutbytes, events:word) -> next bound end:word
-  let start after kind copied:word
+fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mutbytes, events) -> next bound end
+  let start after kind copied
   invoke sdl_skip(src, colon, start) ?
   cap = out.len
   first = events +% 6

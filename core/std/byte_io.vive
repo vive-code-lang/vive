@@ -1,10 +1,11 @@
+places: word
+
 # Preserve an element when a byte map only rearranges or re-encodes it.
-fn word_identity(element:word)
+fn word_identity(element)
   return
 
 places src:bytes
 places dst:mutbytes
-places big offset value:word
 
 fn read_le16(src, offset) -> value = src.u16le[offset]?
 
@@ -29,7 +30,7 @@ fn write_u32_order(dst, offset big value)
 # A signed halfword is represented as a sign-extended word. Reject a write
 # outside [-32768, 32767] before touching the destination.
 fn read_i16_order(src, offset big) -> value
-  let bits:word
+  let bits
   invoke read_u16_order(.., bits) ?
   sext(value, bits, 16)
 
@@ -41,7 +42,7 @@ fn write_i16_order(dst, offset value big)
 
 
 # A checked byte-pattern match at an unaligned offset. A short view is a miss.
-fn bytes_at(src, offset, pattern:bytes) -> yes:word
+fn bytes_at(src, offset, pattern:bytes) -> yes
   if offset > src.len return 0
   if pattern.len > src.len -% offset return 0
   for i in 0..pattern.len

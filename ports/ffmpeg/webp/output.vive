@@ -1,7 +1,9 @@
+places: word
+
 # Convert one FFmpeg packed rawvideo frame to the independent encoder's
 # RGBA input. This entry normalizes zero-alpha colors; the direct encoder
 # preserves them. Layouts follow output.c's raw pixel-format table.
-fn webp_frame_size(w h layout:word) -> size:word
+fn webp_frame_size(w h layout) -> size
   guard 0 < w
   guard 0 < h
   guard w <= 16383
@@ -15,15 +17,15 @@ fn webp_frame_size(w h layout:word) -> size:word
     needed +%= 1024
   size = needed
 
-fn webp_output_plan(length w h layout:word) -> bound:word
-  let needed:word
+fn webp_output_plan(length w h layout) -> bound
+  let needed
   needed = webp_frame_size(w, h, layout)?
   guard length == needed
   bound = (w *% h) <<% 2
   bound +%= 128
 
-fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout:word) -> written:word
-  let needed:word
+fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
+  let needed
   raw = src.len
   needed = webp_output_plan(raw, w, h, layout)?
   needed -%= 128

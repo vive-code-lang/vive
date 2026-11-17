@@ -2,7 +2,9 @@ import document.vive
 
 private record Stored first:TypedDocument second:TypedDocument
 
-private fn put_integer(edit doc:TypedDocument, edit slot:word, n:word)
+places: word
+
+private fn put_integer(edit doc:TypedDocument, edit slot, n)
   let field:Field
   invoke field_integer(n, field) ?
   invoke document_put(doc, slot, field) else release
@@ -11,7 +13,7 @@ private fn put_integer(edit doc:TypedDocument, edit slot:word, n:word)
   drop(field)
   fail
 
-private fn put_text(edit doc:TypedDocument, edit slot:word, edit src:bytes, limit:word)
+private fn put_text(edit doc:TypedDocument, edit slot, edit src:bytes, limit)
   let field:Field
   invoke field_text(src, limit, field) ?
   invoke document_put(doc, slot, field) else release
@@ -20,7 +22,7 @@ private fn put_text(edit doc:TypedDocument, edit slot:word, edit src:bytes, limi
   drop(field)
   fail
 
-private fn overwrite(dst:mutbytes, byte:word)
+private fn overwrite(dst:mutbytes, byte)
   n = dst.len
   i = 0
   next:
@@ -31,7 +33,7 @@ private fn overwrite(dst:mutbytes, byte:word)
   done:
 
 # Copy the source field into the second document, then clear the original.
-private fn copy_and_clear(edit first second:TypedDocument, edit at:word, edit scratch:mutbytes)
+private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch:mutbytes)
   let original:ref<Field>, copy:Field
   doc = &first
   invoke document_get(doc, at, original) else drop_doc
@@ -50,7 +52,7 @@ private fn copy_and_clear(edit first second:TypedDocument, edit at:word, edit sc
   drop(doc)
   fail
 
-private fn populate(edit src scratch:mutbytes, bits limit:word) -> rows:Stored
+private fn populate(edit src scratch:mutbytes, bits limit) -> rows:Stored
   let first second:TypedDocument, field:Field
   cap = 5
   zero = 0
@@ -76,7 +78,7 @@ private fn populate(edit src scratch:mutbytes, bits limit:word) -> rows:Stored
   poison = 42
   invoke overwrite(src, poison) else drop_both
   invoke overwrite(scratch, poison) else drop_both
-  pack(rows, first, second)
+  pack(rows, ..)
   return
   drop_field:
   drop(field)
@@ -89,8 +91,8 @@ private fn populate(edit src scratch:mutbytes, bits limit:word) -> rows:Stored
 
 # Modes select a projection for this finite witness only. The stored fields use
 # the library's named operations, independent of these observation numbers.
-fn inspect(edit src scratch:mutbytes, bits limit row slot mode index:word) -> result:word
-  let rows:Stored, view:ref<Stored>, doc:ref<TypedDocument>, field:ref<Field>, number:word
+fn inspect(edit src scratch:mutbytes, bits limit row slot mode index) -> result
+  let rows:Stored, view:ref<Stored>, doc:ref<TypedDocument>, field:ref<Field>, number
   invoke populate(..) else refused
   view = &rows
   if row != 0

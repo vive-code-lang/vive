@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
 
+places: word
+
 # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
 # zeros. The original explicit isnan guards run before these comparisons.
-proc play_key in input:word key:word ok = err =
-surface -> key {
-  if (input & 0x7fffffffffffffff) == 0 { return 0x8000000000000000; }
-  if input < 0x8000000000000000 { return input ^ 0x8000000000000000; }
-  return input ^ 0xffffffffffffffff;
-}
-end
+fn play_key(input, edit key)
+  if (input & 0x7fffffffffffffff) == 0
+    key = 0x8000000000000000
+    return
+  if input < 0x8000000000000000
+    key = input ^ 0x8000000000000000
+    return
+  key = input ^ 0xffffffffffffffff
+  return
 
-fn play_clock_read(serial queued paused pts drift last speed now:word) -> out:word
+fn play_clock_read(serial queued paused pts drift last speed now) -> out
   let d t updated rate one base elapsed adjust product result:f64
   if serial != queued
     return 0x7ff8000000000000
@@ -31,7 +35,7 @@ fn play_clock_read(serial queued paused pts drift last speed now:word) -> out:wo
   fp.sub(result, base, product)
   fp.bits(out, result)
 
-fn play_clock_set(pts serial now:word) -> base last drift new_serial:word
+fn play_clock_set(pts serial now) -> base last drift new_serial
   let value t delta:f64
   fp.from_bits(value, pts)
   fp.from_bits(t, now)
@@ -44,7 +48,7 @@ fn play_clock_set(pts serial now:word) -> base last drift new_serial:word
 # Testing a signaling NaN in FFplay's isnan raises FE_INVALID, including when
 # the decision short-circuits before subtraction. Quiet the operand in this
 # branch only, then inspect its resulting binary64 classification.
-private fn play_nan(bits:word, edit answer:word)
+private fn play_nan(bits, edit answer)
   let input zero quiet:f64
   mag = bits & 0x7fffffffffffffff
   if 0x7ff0000000000000 < mag
@@ -57,8 +61,8 @@ private fn play_nan(bits:word, edit answer:word)
     return
   answer = 0
 
-fn play_clock_sync(clock slave:word) -> copy:word
-  let c s difference:f64, bits:word
+fn play_clock_sync(clock slave) -> copy
+  let c s difference:f64, bits
   invalid = 0
   play_nan(slave, edit invalid)?
   guard invalid == 0 else no
@@ -78,7 +82,7 @@ fn play_clock_sync(clock slave:word) -> copy:word
   copy = 0
 
 # FFplay's audio (0), video (1) and external (2) master selection.
-fn play_clock_master(wanted video audio:word) -> result:word
+fn play_clock_master(wanted video audio) -> result
   if wanted == 1
     select.eq(result, video, 0, 0, 1)
     return
@@ -88,8 +92,8 @@ fn play_clock_master(wanted video audio:word) -> result:word
   result = 2
 
 # When video is master the original code does not sample either clock.
-fn play_target_delay(delay slave video master maximum:word) -> out diff:word
-  let d a b delta sum two result:f64, bits:word
+fn play_target_delay(delay slave video master maximum) -> out diff
+  let d a b delta sum two result:f64, bits
   if slave == 0
     return delay, 0
   static for field in [delay, maximum]
@@ -148,8 +152,8 @@ fn play_target_delay(delay slave video master maximum:word) -> out diff:word
   finished:
   diff = bits
 
-fn play_frame_duration(serial next_serial pts next_pts fallback maximum:word) -> out:word
-  let current next duration:f64, bits:word
+fn play_frame_duration(serial next_serial pts next_pts fallback maximum) -> out
+  let current next duration:f64, bits
   if serial != next_serial
     return 0
   fp.from_bits(current, pts)

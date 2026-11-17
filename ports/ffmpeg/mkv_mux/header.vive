@@ -1,7 +1,8 @@
 import ebml.vive
 
+places: word
+
 places dst:mutbytes
-places cursor:word
 
 private fn mkv_document(edit dst, edit cursor)
   id = 0x1a45dfa3 # EBML
@@ -32,7 +33,7 @@ private fn mkv_document(edit dst, edit cursor)
   ebml_put_uint(edit dst, edit cursor, id, field)?
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable:word, edit patch:word)
+private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit patch)
   id = 0x1549a966 # Info
   width = 1
   mark = 0
@@ -76,7 +77,7 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable:word,
   width = 1
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_track_common(edit dst, edit cursor, number kind lacing:word)
+private fn mkv_track_common(edit dst, edit cursor, number kind lacing)
   zero = 0
   spare = 0
   id = 0xd7 # TrackNumber
@@ -94,7 +95,7 @@ private fn mkv_track_common(edit dst, edit cursor, number kind lacing:word)
   id = 0x83 # TrackType
   ebml_put_uint(edit dst, edit cursor, id, kind)?
 
-private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den:word, codec_private:bytes)
+private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, codec_private:bytes)
   id = 0xae # TrackEntry
   extent = 8
   mark = 0
@@ -144,7 +145,7 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den:w
   extent = 8
   ebml_end(edit dst, cursor, extent, mark)?
 
-private fn mkv_pcm_track(edit dst, edit cursor, lacing:word)
+private fn mkv_pcm_track(edit dst, edit cursor, lacing)
   id = 0xae
   extent = 1
   mark = 0
@@ -175,7 +176,7 @@ private fn mkv_pcm_track(edit dst, edit cursor, lacing:word)
 
 # The host publishes the staging span only on success. The returned offsets
 # identify the Segment size field, Duration reservation and indexed elements.
-fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing:word) -> written segment_size duration_pos seek_pos info_pos tracks_pos:word
+fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing) -> written segment_size duration_pos seek_pos info_pos tracks_pos
   static for field in [width, height, fps_num, fps_den]
     guard 1 <= field
     guard field <= 2147483647

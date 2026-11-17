@@ -5,8 +5,10 @@ private table vp8_btree u8
   128 1 129 2 130 3 4 6 131 5 132 133 134 7 135 8 136 137
 end
 
-private fn vp8_block_mode(src:bytes, edit state:word, top left:word) -> mode:word
-  let bit:word
+places: word
+
+private fn vp8_block_mode(src:bytes, edit state, top left) -> mode
+  let bit
   base = (top *% 10 +% left) *% 9
   node = 0
   branch:
@@ -21,7 +23,7 @@ private fn vp8_block_mode(src:bytes, edit state:word, top left:word) -> mode:wor
   guard node >= 128 else branch
   mode = node -% 128
 
-fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows:word) -> next:word
+fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
   state = start
   mx = 0
   my = 0

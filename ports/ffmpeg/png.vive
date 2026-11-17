@@ -1,8 +1,10 @@
 import ../../core/std/channel_scan.vive
 
+places: word
+
 # W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
 # with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
-private fn png_row_shape(n capacity kind bpp:word)
+private fn png_row_shape(n capacity kind bpp)
   guard kind <= 4
   guard bpp <= n
   guard n <= capacity
@@ -16,8 +18,8 @@ private fn png_row_shape(n capacity kind bpp:word)
 
 # Paeth chooses the closer neighbour on either side of the upper-left
 # value. Comparing 3*c with a+b+min or a+b+max avoids signed subtraction.
-private fn png_paeth(edit a b c:word) -> prediction:word
-  let lo:word, hi:word, sum:word, triple:word, near_hi:word, near_lo:word
+private fn png_paeth(edit a b c) -> prediction
+  let lo hi sum triple near_hi near_lo
   select.lt(lo, a, b, a, b)
   select.lt(hi, a, b, b, a)
   sum = a +% b
@@ -29,10 +31,9 @@ private fn png_paeth(edit a b c:word) -> prediction:word
 
 places src:bytes
 places dst:mutbytes
-places bpp kind n written:word
 
-private fn png_pixel(kind, edit left above corner value:word)
-  let prediction:word
+private fn png_pixel(kind, edit left above corner value)
+  let prediction
   if kind != 0
     if kind == 1
       prediction = left
@@ -52,7 +53,7 @@ private fn png_pixel(kind, edit left above corner value:word)
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
 private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> written
-  let n:word, cap:word, previous_n:word, limit:word, lane:word, i:word, left:word, above:word, corner:word, value:word
+  let n cap previous_n limit lane i left above corner value
   n = src.len
   cap = dst.len
   invoke png_row_shape(n, cap, ..) ?
@@ -89,14 +90,12 @@ private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> writ
 private record PngAverage
 private record PngPaeth
 
-private proc reconstruct_average in val left:word val above:word val corner:word sample:word ok = err =
-surface -> sample {
-  return (sample +% ((left +% above) >> 1)) & 255;
-}
-end
+private fn reconstruct_average(val left above corner, edit sample)
+  sample = (sample +% ((left +% above) >> 1)) & 255
+  return
 
-private fn reconstruct_paeth(val left above corner:word, edit sample:word)
-  let prediction:word
+private fn reconstruct_paeth(val left above corner, edit sample)
+  let prediction
   invoke png_paeth(left, above, corner, prediction) ?
   sample = sample +% prediction
   sample = sample & 255
@@ -111,21 +110,18 @@ private fn png_predict_inplace(edit src, edit row:mutbytes, edit n bpp, kind)
   invoke channel_scan<PngPaeth>(.., n, bpp) ?
 
 # Independent bytes share one modular addition inside every native word.
-private proc png_add8 in a:word b:word sum?:word ok = sum err =
-surface {
-  high := (a ^ b) & 0x8080808080808080;
-  return ((a & 0x7f7f7f7f7f7f7f7f) +% (b & 0x7f7f7f7f7f7f7f7f)) ^ high;
-}
-end
+private fn png_add8(a b) -> sum
+  high = (a ^ b) & 0x8080808080808080
+  return ((a & 0x7f7f7f7f7f7f7f7f) +% (b & 0x7f7f7f7f7f7f7f7f)) ^ high
 
-private fn png_identity(sample:word)
+private fn png_identity(sample)
   return
 
 private map png_copy u8 u8 png_identity
 
 # Add the first n residual bytes into an initialized plane.
 private fn png_add_plane(edit src, edit dst, n)
-  let i:word, limit:word, a:word, b:word, out:word
+  let i limit a b out
   limit = n -% (n & 7)
   i = 0
   group:
@@ -152,7 +148,7 @@ private fn png_add_plane(edit src, edit dst, n)
 # Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
 # contains the last bpp reconstructed bytes, oldest at its low end.
 private fn png_sub(edit src, edit dst, n, edit bpp)
-  let i:word, limit:word, carry:word, shift:word, back:word, last:word, a:word, b:word, x:word, y:word, distance:word
+  let i limit carry shift back last a b x y distance
   limit = n -% (n & 7)
   shift = bpp <<% 3
   back = 64 -% shift
@@ -193,7 +189,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
     goto tail_test
 
 fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
-  let n:word, cap:word, prev:word, scratch:word
+  let n cap prev scratch
   n = src.len
   cap = dst.len
   invoke png_row_shape(n, cap, ..) ?
@@ -230,7 +226,7 @@ fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   invoke png_general(..) ?
 
 fn png_unfilter_inplace(edit src, edit row:mutbytes, edit kind bpp) -> written
-  let n:word, cap:word
+  let n cap
   n = src.len
   cap = row.len
   invoke png_row_shape(n, cap, ..) ?

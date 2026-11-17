@@ -1,12 +1,14 @@
 import ivf.vive
 import container.vive
 
+places: word
+
 places src:bytes
 
 # IVF stores time base scale/rate and a 64-bit timestamp on every frame.
 # Drivers can count actual packets even when a streaming muxer writes count 0.
-fn vp8_ivf_info(src) -> width height rate scale declared start:word
-  let w h r s n:word
+fn vp8_ivf_info(src) -> width height rate scale declared start
+  let w h r s n
   cap = src.len
   tag = src.u32be[0]
   guard tag == 0x444b4946
@@ -27,8 +29,8 @@ fn vp8_ivf_info(src) -> width height rate scale declared start:word
   declared = n
   start = pos
 
-fn vp8_ivf_packet(src, pos:word) -> timestamp data size next:word
-  let n pts:word
+fn vp8_ivf_packet(src, pos) -> timestamp data size next
+  let n pts
   cap = src.len
   guard pos <= cap
   left = cap -% pos
@@ -45,8 +47,8 @@ fn vp8_ivf_packet(src, pos:word) -> timestamp data size next:word
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-fn vp8_ivf_count(src, start:word, edit w h:word) -> frames keys shown first last pixels:word
-  let pts data size next key ver show iw ih off part:word
+fn vp8_ivf_count(src, start, edit w h) -> frames keys shown first last pixels
+  let pts data size next key ver show iw ih off part
   pos = start
   cap = src.len
   static for field in [count, intra, visible, bytes, first_pts, last_pts]

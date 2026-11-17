@@ -1,7 +1,9 @@
 import demux.vive
 
-private fn select_row(selected count:word, take row:PacketRow) -> next:word
-  let stream pts dts duration size flags:word
+places: word
+
+private fn select_row(selected count, take row:PacketRow) -> next
+  let stream pts dts duration size flags
   unpack(row, stream, pts, dts, duration, size, flags)
   if selected != 0xffffffffffffffff
     guard selected == stream else skipped
@@ -10,8 +12,8 @@ private fn select_row(selected count:word, take row:PacketRow) -> next:word
   skipped:
   return count
 
-fn show_packets(selected limit:word) -> count:word
-  let demux:Demux, empty:EmptyPacket, packet:Packet, row:PacketRow, error next:word
+fn show_packets(selected limit) -> count
+  let demux:Demux, empty:EmptyPacket, packet:Packet, row:PacketRow, error next
   invoke demux_open(demux) else refused
   invoke demux_info(demux) else close_error
   total = 0

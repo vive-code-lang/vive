@@ -2,8 +2,9 @@
 # Integer and IEEE 754 bit patterns from FFmpeg 8.1.1 libavcodec/wavpack.c.
 import ../../../../core/std/bit_reader_le.vive
 
+places: word
+
 places src:bytes
-places checksum maximum minimum position value:word
 
 # A WVX record starts with an independent four-byte checksum. It can end
 # closer to the packet’s actual boundary than a native bit-reader refill.
@@ -11,19 +12,19 @@ fn wv_extra_checksum(src) -> checksum = Word(src.u32le[0])
 
 # FFmpeg's checked bit reader saturates its cursor eight bits beyond the
 # logical end. The immutable byte view includes only actually backed padding.
-private fn wv_field(src, edit position, width cap:word) -> value
+private fn wv_field(src, edit position, width cap) -> value
   value = bits_read_le(src, edit position, width)?
   select.lt(position, cap, position, cap, position)
 
 # Shift the block limits into the signed 32-bit sample domain.
-fn wv_shift_bounds(edit minimum maximum, declared:word)
+fn wv_shift_bounds(edit minimum maximum, declared)
   static for field in [minimum, maximum]
     sar(field, field, declared, 32)
   minimum &= 0xffffffff
   maximum &= 0xffffffff
 
 # Hybrid blocks clip the signed sample before its final output shift.
-fn wv_clip_shift(edit value, hybrid minimum maximum post:word)
+fn wv_clip_shift(edit value, hybrid minimum maximum post)
   guard hybrid != 0 else scale
   key = value & 0xffffffff ^ 0x80000000
   bound = minimum ^ 0x80000000
@@ -36,8 +37,8 @@ fn wv_clip_shift(edit value, hybrid minimum maximum post:word)
   value <<%= post
   value &= 0xffffffff
 
-fn wv_integer_sample(src, edit position, limit:word, edit sample:word, extra width mask_and mask_or:word, edit shift:word, hybrid:word, edit minimum maximum post:word, flags:word, edit checksum) -> value next crc:word
-  let low:word
+fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_and mask_or, edit shift, hybrid, edit minimum maximum post, flags, edit checksum) -> value next crc
+  let low
   sample &= 0xffffffff
   declared = flags >> 13 & 31
   align = post -% declared
@@ -79,8 +80,8 @@ fn wv_integer_sample(src, edit position, limit:word, edit sample:word, extra wid
   next = position
   crc = checksum & 0xffffffff
 
-fn wv_float_sample(src, edit position, limit cap padding:word, edit sample:word, extra flags scale max_exp:word, edit checksum) -> value next crc:word
-  let shifted bits:word
+fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra flags scale max_exp, edit checksum) -> value next crc
+  let shifted bits
   start = position
   if extra != 0
     n = position +% 33

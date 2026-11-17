@@ -4,14 +4,16 @@ import ../../../../core/std/byte_io.vive
 
 private map copy_octets u8 u8 word_identity
 
+places: word
+
 # Copy at most the known history into its adjacent output. The child views
 # share an owner, including when the source count comes from a caller.
-private fn copy_prefix(history:bytes, edit output:mutbytes, count:word)
-  let copied:word
+private fn copy_prefix(history:bytes, edit output:mutbytes, count)
+  let copied
   invoke copy_octets(history[0,count], output, copied) ?
 
 # Periods of one, two or four bytes fit in one repeated 64-bit word.
-private fn fill_words(dst:mutbytes, edit tile:word)
+private fn fill_words(dst:mutbytes, edit tile)
   size = dst.len
   full = size & 0xfffffffffffffff8
   pos = 0
@@ -29,7 +31,7 @@ private fn fill_words(dst:mutbytes, edit tile:word)
   done:
 
 # The input view starts at dst-back. Bytes after the requested run are intact.
-fn av_backptr(edit buf:mutbytes, back count:word) -> written:word
+fn av_backptr(edit buf:mutbytes, back count) -> written
   if back != 0
     size = buf.len
     guard back <= size

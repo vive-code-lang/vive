@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg img2dec.c pipe packet sizing and AVIO read completion.
 
+places: word
+
 # An explicit frame size wins. Otherwise a parser consumes 4 KiB chunks and a
 # parserless image consumes the reported input size. Ask AVIO for the size only
 # in that last case. Its negative error and a file larger than INT_MAX both fail.
-fn imagepipe_size(eof frame_size parser queried extent:word) -> action size:word
+fn imagepipe_size(eof frame_size parser queried extent) -> action size
   if eof == 0
     guard frame_size != 0 else parse
     guard frame_size <= 0x7fffffff else parse
@@ -26,7 +28,7 @@ fn imagepipe_size(eof frame_size parser queried extent:word) -> action size:word
 # Reading EOF can rewind once in loop mode. A zero-length read also ends the
 # input. Other AVIO errors keep their original value, and short reads publish
 # only the bytes actually delivered.
-fn imagepipe_finish(count can_rewind:word) -> action value:word
+fn imagepipe_finish(count can_rewind) -> action value
   guard count != 0 else eof
   if count > 0x7fffffff
     if count == 0xffffffffdfb9b0bb
@@ -52,8 +54,8 @@ private foreign trusted nounwind proc dispose c ff_vive_img_dispose in job:word 
 
 places packet:ImagePacket
 
-private fn read_packet(edit packet, size:word) -> count:word
-  let got:word
+private fn read_packet(edit packet, size) -> count
+  let got
   with edit packet as job
     invoke read_bytes(job, size, got) -> read, failed
     read:
@@ -61,18 +63,18 @@ private fn read_packet(edit packet, size:word) -> count:word
     failed:
     fail
 
-private fn publish_packet(take packet, size pos count number pts:word)
-  let job:word
+private fn publish_packet(take packet, size pos count number pts)
+  let job
   unpack(packet, job)
   invoke publish(job, size, pos, 0, 1, count, number, pts) either
 
 private fn discard_packet(take packet)
-  let job:word
+  let job
   unpack(packet, job)
   invoke dispose(job) either
 
-fn imagepipe_read(job eof_set loop frame parser count number pts invalid range:word) -> status:word
-  let packet:ImagePacket, pos extent act size code got actual:word
+fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) -> status
+  let packet, pos extent act size code got actual
   # avio_feof only refills when AVIO has already observed EOF.
   if eof_set == 0
     eof = 0

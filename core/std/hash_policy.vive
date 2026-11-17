@@ -1,12 +1,14 @@
 import hash_table_storage.vive
+places: word
+
 # Directory heads and links use slot + 1. A free cell lends its link to the
 # free list. Rehash reads cached digests without calling the stored policy.
-policy fn policy_hash<P,K>(policy:ref<P>, edit key:ref<K>) -> digest:word
+policy fn policy_hash<P,K>(policy:ref<P>, edit key:ref<K>) -> digest
   ref.hash(digest, key)
 # Equal keys must have the same digest. The policy owner can specialize both
 # operations together. Ordinary structural keys use this default.
 policy fn policy_equal<P,K>(policy:ref<P>, edit left right:ref<K>)
-  let equal:word
+  let equal
   ref.eq(equal, left, right)
   guard equal == 1
 
@@ -20,7 +22,6 @@ places builder:P
 places map:PolicyMap<K,V,P>
 places set:PolicySet<K,P>
 places query:ref<K>
-places cap:word
 
 fn policy_map_with_capacity_and_hasher<K,V,P>(cap, take builder) -> map ! builder
   let cells:slots<PolicyCell<K,V>>, meta:owner
@@ -35,7 +36,7 @@ fn policy_map_with_capacity_and_hasher<K,V,P>(cap, take builder) -> map ! builde
   ready:
   top = 0
   free = 0
-  pack(map, cells, meta, mask, top, free, builder)
+  pack(map, .., builder)
   return
   release_cells:
   slots.release_empty(cells) else broken
@@ -47,13 +48,13 @@ fn policy_map_with_hasher<K,V,P>(take builder) -> map ! builder
   invoke policy_map_with_capacity_and_hasher(0, ..) ?
 fn policy_map_hasher<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> builder:ref<P>@map = &map.policy
 
-private fn policy_digest<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit key:ref<K>) -> digest:word
+private fn policy_digest<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit key:ref<K>) -> digest
   invoke policy_hash(map.policy, ..) ?
 
 
 # Move each occupied chain directly into the new directory, using cached digests.
-private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner, edit mask top free:word, next_cap:word)
-  let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash:word, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>
+private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner, edit mask top free, next_cap)
+  let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>
   slots.capacity(cap, cells)
   if next_cap != cap
     invoke chained_storage(fresh, nextmeta, next_cap, newmask) else refused
@@ -98,10 +99,10 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
   broken_key:
   fault()
 
-fn policy_map_reserve<K,V,P>(edit map, extra:word)
-  let cells:slots<PolicyCell<K,V>>, meta:owner, mask top free:word, builder:P
+fn policy_map_reserve<K,V,P>(edit map, extra)
+  let cells:slots<PolicyCell<K,V>>, meta:owner, mask top free, builder
   if extra != 0
-    unpack(map, cells, meta, mask, top, free, builder)
+    unpack(map, .., builder)
     slots.len(live, cells)
     need = live +% extra
     guard need >= live else refused
@@ -110,10 +111,10 @@ fn policy_map_reserve<K,V,P>(edit map, extra:word)
       select.lt(room, room, 4, 4, room)
       invoke chained_capacity_for(room, need) else refused
       invoke policy_rehash(.., room) else refused
-    pack(map, cells, meta, mask, top, free, builder)
+    pack(map, .., builder)
   return
   refused:
-  pack(map, cells, meta, mask, top, free, builder)
+  pack(map, .., builder)
   fail
 
 fn policy_map_capacity<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> cap
@@ -121,8 +122,8 @@ fn policy_map_capacity<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> cap
   slots.capacity(cap, cells)
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
-private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash:word) -> pred i:word, cell:ref<PolicyCell<K,V>>@map ! pred
-  let mask link:word
+private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash) -> pred i, cell:ref<PolicyCell<K,V>>@map ! pred
+  let mask link
   mask = map.mask
   dirs = mask +% 1
   pred = hash & mask
@@ -150,7 +151,7 @@ private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash:w
   fault()
 
 fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, duplicate:word
-  let hash:word, pred:word, i:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, builder:P, dirs:word, at:word, follow:word, cap:word, link:word, cell:PolicyCell<K,V>, growth:word
+  let hash, pred, i, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask, top, free, builder, dirs, at, follow, cap, link, cell:PolicyCell<K,V>, growth
   state = &map
   query = &key
   invoke policy_digest(state, query, hash) else no_digest
@@ -159,7 +160,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   duplicate = 1
   fail
   vacant:
-  unpack(map, cells, meta, mask, top, free, builder)
+  unpack(map, .., builder)
   if free != 0
     i = free -% 1
     dirs = mask +% 1
@@ -181,12 +182,12 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   owner.store(meta, at, follow) else broken
   link = i +% 1
   owner.store(meta, pred, link) else broken
-  pack(cell, hash, key, value)
+  pack(cell, ..)
   slots.put(cells, i, cell) else broken_cell
-  pack(map, cells, meta, mask, top, free, builder)
+  pack(map, .., builder)
   return
   refused:
-  pack(map, cells, meta, mask, top, free, builder)
+  pack(map, .., builder)
   duplicate = 0
   fail
   no_digest:
@@ -200,26 +201,26 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   fault()
 
 fn policy_map_get_key_value<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query) -> key:ref<K>@map, value:ref<V>@map
-  let hash pred i:word, cell:ref<PolicyCell<K,V>>
+  let hash pred i, cell:ref<PolicyCell<K,V>>
   invoke policy_digest(map, query, hash) ?
   invoke policy_find(..) ?
   key = &cell.key
   value = &cell.value
 
 fn policy_map_take_entry<K,V,P>(edit map, edit query) -> key, value:V
-  let hash pred i mask top next tag:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder:P, cell:PolicyCell<K,V>
+  let hash pred i mask top next tag, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder, cell:PolicyCell<K,V>
   state = &map
   invoke policy_digest(state, query, hash) else missing
   invoke policy_find(state, .., resident) else missing
-  unpack(map, cells, meta, mask, top, free, builder)
+  unpack(map, .., builder)
   at = (mask +% 1) +% i
   owner.load(next, meta, at) else broken
   owner.store(meta, pred, next) else broken
   owner.store(meta, at, free) else broken
   free = i +% 1
   slots.take(cells, i, cell) else broken
-  unpack(cell, tag, key, value)
-  pack(map, cells, meta, mask, top, free, builder)
+  unpack(cell, tag, ..)
+  pack(map, .., builder)
   return
   missing:
   fail
@@ -245,12 +246,12 @@ fn policy_set_capacity<K,P>(edit set:ref<PolicySet<K,P>>) -> cap
   map = &set.map
   invoke policy_map_capacity(..) ?
 
-fn policy_set_reserve<K,P>(edit set, extra:word)
+fn policy_set_reserve<K,P>(edit set, extra)
   with edit set as map
     invoke policy_map_reserve(..) ?
 
-fn policy_set_insert<K,P>(edit set, take key) -> inserted:word ! key
-  let map:PolicyMap<K,SetMember,P>, member:SetMember, duplicate:word
+fn policy_set_insert<K,P>(edit set, take key) -> inserted ! key
+  let map:PolicyMap<K,SetMember,P>, member:SetMember, duplicate
   unpack(set, map)
   pack(member)
   invoke policy_map_try_insert(.., member, duplicate) else retained

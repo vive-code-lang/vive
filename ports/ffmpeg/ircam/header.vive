@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/byte_ranges.vive
 
+places: word
+
 # The first four bytes identify both the IRCAM variant and the word order.
 # "64 A3 vv 00" and "00 vv A3 64" use opposite parity conventions.
-private fn marker(magic:word) -> forward version:word
+private fn marker(magic) -> forward version
   stage(results)
   masked = magic & 0xff00ffff
   if masked == 0x0000a364
@@ -19,8 +21,8 @@ private fn marker(magic:word) -> forward version:word
   guard 0 < version
   guard version <= 4
 
-fn ircam_order(magic:word) -> little:word
-  let forward version:word
+fn ircam_order(magic) -> little
+  let forward version
   forward, version = marker(magic)?
   parity = version & 1
   if forward == 1
@@ -33,7 +35,7 @@ fn ircam_order(magic:word) -> little:word
 # For the trailing marker, a nonzero rate and channel word are required.
 # A short last word has the same value as FFmpeg's zero-padded probe buffer.
 fn ircam_probe(data:bytes)
-  let forward version:word
+  let forward version
   bytes.read(magic, data, 0, u32le) else padded_marker
   goto identify
   padded_marker:
@@ -58,12 +60,9 @@ fn ircam_probe(data:bytes)
   goto loop
   found:
 
-fn ircam_put_header(edit dst:mutbytes, rate_bits channels tag:word)
+fn ircam_put_header(edit dst:mutbytes, rate_bits channels tag)
   guard 0 < tag
   size = dst.len
   guard 1024 <= size
-  dst.u32le[0] = 0x0001a364
-  dst.u32le[4] = rate_bits
-  dst.u32le[8] = channels
-  dst.u32le[12] = tag
+  write dst[0] u32le(0x0001a364, rate_bits, channels, tag)
   invoke byte_fill(dst, 16, 1008, 0) ?

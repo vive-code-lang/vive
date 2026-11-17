@@ -1,13 +1,15 @@
-private proc count_varint in value:word size:word ok = err =
-surface -> size {
-  rest := value >> 7;
-  count := size +% 1;
-  while rest != 0 { count = count +% 1; rest = rest >> 7; }
-  return count;
-}
-end
+places: word
 
-private fn put_varint(output:mutbytes, edit at:word, value:word)
+private fn count_varint(value, edit size)
+  rest = value >> 7
+  count = size +% 1
+  while rest != 0
+    count = count +% 1
+    rest = rest >> 7
+  size = count
+  return
+
+private fn put_varint(output:mutbytes, edit at, value)
   rest = value
   next:
   octet = rest & 127
@@ -22,7 +24,7 @@ private fn put_varint(output:mutbytes, edit at:word, value:word)
 
 # Write the binary form of a typed CID<64>. Validate the entire result extent
 # before writing any bytes so a failed append preserves the caller's buffer.
-fn encode(version codec hash:word, digest:bytes, edit output:mutbytes) -> written:word
+fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
   size = digest.len
   guard size <= 64
   capacity = output.len

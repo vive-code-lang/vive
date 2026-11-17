@@ -13,9 +13,11 @@ private foreign trusted nounwind proc encode_block c ff_vive_wv_encode_block in 
 private foreign trusted nounwind proc publish c ff_vive_wv_packet_publish in job:word used:word index:word ok = err =
 private foreign trusted nounwind proc abandon c ff_vive_wv_packet_discard in job:word ok = err =
 
+places: word
+
 # Produce the logical flags before the original block engine sees a channel group.
-fn wv_encoder_block(channels channel fmt depth hz:word) -> next flags:word
-  let width planar alternate:word
+fn wv_encoder_block(channels channel fmt depth hz) -> next flags
+  let width planar alternate
   guard channel < channels
   width, planar, alternate = sample_info(fmt)?
   guard planar == 1
@@ -60,8 +62,8 @@ fn wv_encoder_block(channels channel fmt depth hz:word) -> next flags:word
 
 places packet:WvPendingPacket
 
-private fn append_block(edit packet, flags external:word) -> code:word
-  let job capacity used bytes status:word
+private fn append_block(edit packet, flags external) -> code
+  let job capacity used bytes status
   unpack(packet, job, capacity, used)
   left = capacity -% used
   invoke encode_block(job, flags, used, left, bytes, status) -> result, fail
@@ -76,12 +78,12 @@ private fn append_block(edit packet, flags external:word) -> code:word
   code = external
 
 private fn discard_packet(take packet)
-  let job capacity used:word
+  let job capacity used
   unpack(packet, job, capacity, used)
   invoke abandon(job) ?
 
-private fn finish_packet(take packet, index:word) -> code:word
-  let job capacity used:word
+private fn finish_packet(take packet, index) -> code
+  let job capacity used
   unpack(packet, job, capacity, used)
   invoke publish(job, used, index) -> done, fail
   done:
@@ -91,8 +93,8 @@ private fn finish_packet(take packet, index:word) -> code:word
   invoke discard_packet(packet) either
   fail
 
-fn wv_encoder_frame(job channels samples fmt depth hz:word, edit index:word, padding invalid nomem external:word) -> status:word
-  let key code present extent next flags:word, packet:WvPendingPacket
+fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
+  let key code present extent next flags, packet
   guard 1 <= channels else bad
   guard channels <= 255 else bad
   guard samples <= 0x1fffffff else bad

@@ -2,8 +2,9 @@
 import ../gif_wire/fields.vive
 import ../../../core/std/byte_io.vive
 
+places: word
+
 places src:bytes
-places big:word
 
 private fn gif_read_colors(colors:bytes, edit dst:mutbytes, big)
   n = colors.len
@@ -19,8 +20,8 @@ private fn gif_read_colors(colors:bytes, edit dst:mutbytes, big)
   goto entries
   done:
 
-fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global background aspect after:word
-  let size:word
+fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global background aspect after
+  let size
   gif_signature(src)?
   static for field in [width, height]
     bytes.read(field, src, GifScreen.field) ?
@@ -46,7 +47,7 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
   aspect = ratio
   after = size +% 13
 
-private fn gif_graphics_control(body:bytes) -> alpha method:word
+private fn gif_graphics_control(body:bytes) -> alpha method
   bytes.read(flags, body, GifControlBody.packed) ?
   bytes.read(index, body, GifControlBody.transparent) ?
   if (flags & 1) == 0
@@ -57,8 +58,8 @@ private fn gif_graphics_control(body:bytes) -> alpha method:word
   alpha = index
   method = kind
 
-fn gif_next_image(src, start:word) -> descriptor alpha disposal eof:word
-  let next trans method:word
+fn gif_next_image(src, start) -> descriptor alpha disposal eof
+  let next trans method
   n = src.len
   at = start
   index = 256
@@ -94,7 +95,7 @@ fn gif_next_image(src, start:word) -> descriptor alpha disposal eof:word
   disposal = kind
   eof = stop
 
-private fn gif_dimensions(body:bytes) -> left top w h flags:word
+private fn gif_dimensions(body:bytes) -> left top w h flags
   bytes.read(x, body, GifImageBody.left) ?
   bytes.read(y, body, GifImageBody.top) ?
   static for field in [width, height, packed]
@@ -105,8 +106,8 @@ private fn gif_dimensions(body:bytes) -> left top w h flags:word
   h = height
   flags = packed
 
-fn gif_image_descriptor(src, start columns rows global:word, edit palette:mutbytes, big) -> left top read_width draw_width draw_height local interlace minimum after:word
-  let x y w h flags bytes:word
+fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, big) -> left top read_width draw_width draw_height local interlace minimum after
+  let x y w h flags bytes
   invoke gif_dimensions(src[start,9], x, y, ..) ?
   invoke gif_color_table_bytes(flags, bytes) ?
   at = start +% 9

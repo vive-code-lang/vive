@@ -13,22 +13,23 @@ private foreign trusted nounwind proc config_set c ff_vive_annexb_config_set in 
 private foreign trusted nounwind proc config_drop c ff_vive_annexb_config_drop in job:word ok = err =
 private foreign trusted nounwind proc config_publish c ff_vive_annexb_config_publish in job:word size:word width:word ok = err =
 
+places: word
+
 private fn drop_config(take item:AnnexConfig)
-  let h:word
+  let h
   unpack(item, h)
   invoke config_drop(h) ?
 
-private fn publish_config(take item:AnnexConfig, size width:word)
-  let h:word
+private fn publish_config(take item:AnnexConfig, size width)
+  let h
   unpack(item, h)
   invoke config_publish(h, size, width) ?
 
-places job:word
 
 # The published header and both old caches stay valid until both replacements
 # have been reserved. A refused update discards all staged allocations.
-fn annexb_install(job) -> status:word
-  let width split size rc:word, item:AnnexConfig
+fn annexb_install(job) -> status
+  let width split size rc, item:AnnexConfig
   raw = job
   pack(item, raw)
   invoke parse_config(job, width, split, size, rc) -> parsed, broken
@@ -67,25 +68,25 @@ private foreign trusted nounwind proc free_packet c ff_vive_annexb_free in job:w
 private foreign trusted nounwind proc unref_out c ff_vive_annexb_unref in job:word ok = err =
 
 private fn release_input(take input:AnnexInput)
-  let h:word
+  let h
   unpack(input, h)
   invoke free_packet(h) ?
 
 private fn move_input(take input:AnnexInput)
-  let h:word
+  let h
   unpack(input, h)
   invoke forward(h) ?
   invoke free_packet(h) ?
 
 private fn release_output(take out:AnnexOutput)
-  let h:word
+  let h
   unpack(out, h)
   invoke unref_out(h) ?
 
 # A newly allocated output may become publishable only after its bytes and
 # properties both succeed. Refusals retain the output for the unref edge.
-private fn finish_output(take out:AnnexOutput) -> rc:word ! out rc
-  let h wire:word
+private fn finish_output(take out:AnnexOutput) -> rc ! out rc
+  let h wire
   unpack(out, h)
   invoke render(h, wire) -> test_render, broken
   test_render:
@@ -104,8 +105,8 @@ private fn finish_output(take out:AnnexOutput) -> rc:word ! out rc
   rc = 0x8000000000000000
   fail
 
-fn annexb_filter(job) -> status:word
-  let input:AnnexInput, out:AnnexOutput, size parsed rc:word
+fn annexb_filter(job) -> status
+  let input:AnnexInput, out:AnnexOutput, size parsed rc
   invoke receive(job, rc) ?
   guard rc < 0x8000000000000000 else error
   h = job
@@ -148,11 +149,11 @@ resource AnnexCache owner:word part:word
 private foreign trusted nounwind proc release_set c ff_vive_annexb_release_set in job:word part:word ok = err =
 
 private fn release_cache(take entry:AnnexCache)
-  let h part:word
+  let h part
   unpack(entry, h, part)
   invoke release_set(h, part) ?
 
-fn annexb_close(job) -> done:word
+fn annexb_close(job) -> done
   let sps pps:AnnexCache
   h = job
   part = 0
@@ -164,6 +165,6 @@ fn annexb_close(job) -> done:word
   invoke release_cache(pps) ?
   done = 1
 
-fn annexb_reset(parsed:word) -> state:word
+fn annexb_reset(parsed) -> state
   if parsed == 0 return 0
   return 1

@@ -1,9 +1,11 @@
 import scan.vive
 
+places: word
+
 places text:bytes
 places scratch:mutbytes
 
-private fn make_field(kind bits:word, edit text) -> field:Field
+private fn make_field(kind bits, edit text) -> field:Field
   if kind != 0
     guard kind != 1 else integer
     guard kind != 2 else boolean
@@ -19,7 +21,7 @@ private fn make_field(kind bits:word, edit text) -> field:Field
   boolean:
   invoke field_boolean(bits, field) ?
 
-private fn put_field(edit doc:TypedDocument, edit slot:word, kind bits:word, edit text)
+private fn put_field(edit doc:TypedDocument, edit slot, kind bits, edit text)
   let value:Field
   invoke make_field(.., value) ?
   invoke document_put(doc, slot, value) else release
@@ -30,7 +32,7 @@ private fn put_field(edit doc:TypedDocument, edit slot:word, kind bits:word, edi
 
 # Slot 3 is explicit null on row zero and absent on row one. Slot 4 is a tie.
 # The deliberately mixed slot 5 exercises stored-kind errors in a schema-free table.
-private fn write_row(edit rows:TypedCollection, edit handle:word, edit text, edit scratch, update:word)
+private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scratch, update)
   let input:TypedDocument, doc:ref<TypedDocument>
   capacity = 6
   invoke document_new(capacity, input) ?
@@ -72,7 +74,7 @@ private fn write_row(edit rows:TypedCollection, edit handle:word, edit text, edi
   drop(input)
   fail
 
-private fn fixture(edit left right:bytes, edit scratch, stage:word) -> rows:TypedCollection
+private fn fixture(edit left right:bytes, edit scratch, stage) -> rows:TypedCollection
   lo = 0
   hi = 1
   insert = 0
@@ -98,8 +100,8 @@ private fn fixture(edit left right:bytes, edit scratch, stage:word) -> rows:Type
   fail
 
 # A scalar look at each coordinate of the actual borrowed Field.
-private fn observe(edit value:ref<Field>, aspect at:word) -> result:word
-  let ignored:word
+private fn observe(edit value:ref<Field>, aspect at) -> result
+  let ignored
   if aspect != 2
     guard aspect != 3 else kind
     guard aspect != 4 else integer
@@ -133,8 +135,8 @@ private fn observe(edit value:ref<Field>, aspect at:word) -> result:word
   length:
   invoke text_length(value, result) ?
 
-fn scan_probe(edit left right token:bytes, edit scratch, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at:word) -> result:word
-  let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found:word
+fn scan_probe(edit left right token:bytes, edit scratch, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at) -> result
+  let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found
   zero = 0
   invoke fixture(..) ?
   invoke make_field(declared_kind, zero, left, declared) else release_rows

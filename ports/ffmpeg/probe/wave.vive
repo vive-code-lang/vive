@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 # Read the bounded pre-data metadata recognized by the WAVE demuxer. fact
 # and ds64 may declare sample duration even when stdin cannot tell its size.
-fn probe_wave_meta(src:bytes, dataAt:word) -> declared listStart listEnd:word
+fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   n = src.len
   guard 8 <= dataAt
   guard dataAt <= n
@@ -56,7 +58,7 @@ fn probe_wave_meta(src:bytes, dataAt:word) -> declared listStart listEnd:word
 
 # Return one INFO pair. Only the writer interprets the public FourCC as
 # a field name. The returned value excludes its terminator and RIFF padding.
-fn probe_wave_tag(src:bytes, pos limit:word) -> next valueAt valueLen:word
+fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
   n = src.len
   guard limit <= n
   guard pos <= limit
@@ -86,7 +88,7 @@ fn probe_wave_tag(src:bytes, pos limit:word) -> next valueAt valueLen:word
 # A declared sample count survives on pipes only when the coded size supports
 # it. Some encoders store the count across channels. Files with exact-size
 # integer samples instead publish the physical whole-frame count.
-fn probe_wave_duration(size:word, edit frames:word, align channels bits pipe:word) -> out:word
+fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
   guard size <= 0x1fffffffffffffff
   totalBits = size <<% 3
   guard pipe == 0 else reported

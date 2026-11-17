@@ -15,14 +15,15 @@ private table ima_step u16
   15289 16818 18500 20350 22385 24623 27086 29794 32767
 end
 
+places: word
+
 places src:bytes
 places dst:mutbytes
-places channels out:word
 
 # Count the PCM from an entire WAVE data chunk without touching its packets.
 # Both the declared block and the data length must be whole channel groups.
 # A nonempty final remainder is then large enough to hold its own predictors.
-fn ima_wav_pcm_bytes(size block channels:word) -> out
+fn ima_wav_pcm_bytes(size block channels) -> out
   guard 1 <= channels
   guard channels <= 2
   header = channels <<% 2
@@ -42,7 +43,7 @@ fn ima_wav_pcm_bytes(size block channels:word) -> out
 
 # Bias the signed predictor by 32768 so clipping to [-32768,32767] becomes
 # unsigned clipping to [0,65535]. The three shifts round independently.
-private fn ima_nibble(edit predictor index:word, code:word)
+private fn ima_nibble(edit predictor index, code)
   step = index
   invoke ima_step(step) ?
   delta = step >> 3
@@ -77,8 +78,8 @@ private fn ima_nibble(edit predictor index:word, code:word)
   index = 88
   done:
 
-private fn ima_channel(src, edit dst, channel channels n offset stride:word)
-  let predictor:word
+private fn ima_channel(src, edit dst, channel channels n offset stride)
+  let predictor
   header = channel <<% 2
   invoke read_le16(src, header, predictor) ?
   index_at = header +% 2
@@ -111,7 +112,7 @@ private fn ima_channel(src, edit dst, channel channels n offset stride:word)
 # Input starts with one predictor/index/reserved header per channel, followed
 # by four-byte groups for each channel. Check every index, including the other
 # plane's, before publishing a PCM sample.
-private fn ima_block_layout(src, channels) -> size data:word
+private fn ima_block_layout(src, channels) -> size data
   guard 1 <= channels
   guard channels <= 2
   header = channels <<% 2
@@ -128,17 +129,15 @@ private fn ima_block_layout(src, channels) -> size data:word
   return n, packed
 
 # Each predictor takes two PCM bytes; each packed byte produces another four.
-private proc ima_required in cap:word first:word packed:word required?:word ok = required err =
-surface {
-  if first <= cap && packed <= ((cap - first) >> 2) { return packed *% 4 +% first; }
-  return;
-}
-end
+private fn ima_required(cap first packed) -> required
+  if first <= cap && packed <= ((cap - first) >> 2)
+    return packed *% 4 +% first
+  fail
 
 # Decode one complete four-bit IMA WAVE block into interleaved little-endian
 # PCM. A header-only packet contains one PCM frame.
 fn decode_ima_wav_block(src, edit dst, channels) -> out
-  let n packed required:word
+  let n packed required
   invoke ima_block_layout(.., n, packed) ?
   capacity = dst.len
   frame = channels <<% 1
@@ -153,8 +152,8 @@ fn decode_ima_wav_block(src, edit dst, channels) -> out
 
 # FFmpeg allocates independent S16P planes. Decode exactly the requested
 # plane, without writing a temporary interleaved block or touching its peer.
-fn decode_ima_wav_plane(src, edit dst, channels channel:word) -> out
-  let n packed required:word
+fn decode_ima_wav_plane(src, edit dst, channels channel) -> out
+  let n packed required
   guard channel < channels
   invoke ima_block_layout(.., n, packed) ?
   own = packed >>% (channels -% 1)

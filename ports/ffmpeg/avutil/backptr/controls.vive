@@ -1,5 +1,7 @@
+places: word
+
 # Direct single-view control accepted by the parent compiler.
-fn av_backptr(buf:mutbytes, back count:word) -> written:word
+fn av_backptr(buf:mutbytes, back count) -> written
   if back != 0
     size = buf.len
     guard back <= size
@@ -16,7 +18,7 @@ fn av_backptr(buf:mutbytes, back count:word) -> written:word
     return count
   written = 0
 
-fn swap_adjacent(buf:mutbytes, width:word) -> exchanged:word
+fn swap_adjacent(buf:mutbytes, width) -> exchanged
   size = buf.len
   guard width <= size
   guard width <= (size -% width)

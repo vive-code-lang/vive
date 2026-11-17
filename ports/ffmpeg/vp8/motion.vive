@@ -13,7 +13,9 @@ private table vp8_mc_weights u8
   0 1 12 123 6 0
 end
 
-private fn vp8_subpixel(plane:bytes, pos step phase linear:word) -> sample:word
+places: word
+
+private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
   if phase == 0
     return plane[pos]
   if linear != 0
@@ -55,8 +57,8 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear:word) -> sample:word
 
 # src and dst are strided native plane spans with explicit origins. tmp holds
 # the clipped horizontal pass, including the support of the vertical pass.
-fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear:word) -> written:word
-  let pixel:word
+fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
+  let pixel
   static for field in [w, h]
     guard 0 < field
     guard field <= 16

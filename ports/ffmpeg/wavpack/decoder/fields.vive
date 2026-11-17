@@ -3,10 +3,12 @@
 # predictor reads the same 80-byte slots directly while consuming residuals.
 import ../math.vive
 
+places: word
+
 places data:bytes
 places state:mutbytes
 
-fn wv_term_fields(data, state) -> terms:word
+fn wv_term_fields(data, state) -> terms
   n = data.len
   guard n <= 16
   i = 0
@@ -22,7 +24,7 @@ fn wv_term_fields(data, state) -> terms:word
     i +%= 1
   terms = n
 
-signature weight_signature(data, edit pos:word, state, dest:word)
+signature weight_signature(data, edit pos, state, dest)
 private fn weight: weight_signature
   value = data.u8[pos]
   pos +%= 1
@@ -33,7 +35,7 @@ private fn weight: weight_signature
   value &= 0xffffffff
   state.u32le[dest] = value
 
-signature wv_signature(data, edit state, terms stereo:word)
+signature wv_signature(data, edit state, terms stereo)
 fn wv_weight_fields: wv_signature
   size = data.len
   count = size >>% stereo
@@ -51,7 +53,7 @@ fn wv_weight_fields: wv_signature
     i +%= 1
 
 private fn sample: weight_signature
-  let value:word
+  let value
   packed = data.u16le[pos]
   pos +%= 2
   value = wv_exp2(packed)?
@@ -97,7 +99,7 @@ fn wv_history_fields: wv_signature
 
 # Residual decoding consumes two 28-byte channel records and three shared
 # words. Their medians, slow levels and rates arrive in two on-wire records.
-fn wv_median_fields(data, edit state, stereo:word)
+fn wv_median_fields(data, edit state, stereo)
   channels = stereo +% 1
   needed = channels *% 6
   size = data.len
@@ -114,7 +116,7 @@ fn wv_median_fields(data, edit state, stereo:word)
     guard i >= 3 else median
     ch +%= 1
 
-fn wv_hybrid_fields(data, edit state, stereo bitrate:word)
+fn wv_hybrid_fields(data, edit state, stereo bitrate)
   size = data.len
   channels = stereo +% 1
   pos = 0

@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # The parser keeps the last eight bytes across arbitrary packet fragments.
-private proc bmp_reverse32 in value:word ok = err =
-surface -> value {
-  return ((value & 255) << 24) | ((value >> 24) & 255) | ((value >> 8) & 0xff00) | ((value & 0xff00) << 8);
-}
-end
+private fn bmp_reverse32(edit value)
+  value = ((value & 255) << 24) | ((value >> 24) & 255) | ((value >> 8) & 0xff00) | ((value & 0xff00) << 8)
+  return
 
 # before_join is published even when ff_combine_frame saves a partial packet.
 # after_join accounts for the bytes ff_combine_frame keeps on a negative split.
-fn bmp_parse_frame(src:bytes, index:word, edit state phase size left:word) -> saved_state before_join after_join file_size remaining boundary:word
+fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state before_join after_join file_size remaining boundary
   n = src.len
   rolling = state
   i = 0

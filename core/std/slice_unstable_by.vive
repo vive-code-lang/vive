@@ -1,12 +1,13 @@
 import order_policy.vive
 import slice_child_order.vive
 
+places: word
+
 places child:mutslice<T>
 places policy:ref<P>
-places base end:word
 
-private fn child_sift<P,T>(edit child, edit policy, val base start stop:word)
-  let order:word
+private fn child_sift<P,T>(edit child, edit policy, val base start stop)
+  let order
   at = start
   parents = stop >> 1
   next:
@@ -48,8 +49,8 @@ private fn child_heap<P,T>(edit child, edit policy, val base end)
 
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
-private fn child_insertion<P,T>(edit child, edit policy, val base end probing:word) -> complete:word
-  let order available:word
+private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -> complete
+  let order available
   i = base
   moved = 0
   next:
@@ -80,8 +81,8 @@ private fn child_insertion<P,T>(edit child, edit policy, val base end probing:wo
   complete = 0
 
 # Choose among three original residents without moving any of them.
-private fn child_pivot<P,T>(edit child, edit policy, val first mid last:word) -> pivot:word
-  let order:word
+private fn child_pivot<P,T>(edit child, edit policy, val first mid last) -> pivot
+  let order
   invoke slice_order_code_at(.., first, mid, order) ?
   if order != 2
     smaller = first
@@ -100,8 +101,8 @@ private fn child_pivot<P,T>(edit child, edit policy, val first mid last:word) ->
 
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
-private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot:word) -> low high:word
-  let order:word
+private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot) -> low high
+  let order
   last = end -% 1
   slice.swap(child, pivot, last) ?
   left = base
@@ -139,8 +140,8 @@ private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot:w
   low = left
   high = equal +% 1
 
-private fn child_partition<P,T>(edit child, edit policy, val base end) -> low high:word
-  let pivot:word
+private fn child_partition<P,T>(edit child, edit policy, val base end) -> low high
+  let pivot
   last = end -% 1
   mid = end -% base >> 1
   mid = base +% mid
@@ -149,8 +150,8 @@ private fn child_partition<P,T>(edit child, edit policy, val base end) -> low hi
 
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
-private fn child_quick<P,T>(edit child, edit policy, val base end limit:word)
-  let left right complete:word
+private fn child_quick<P,T>(edit child, edit policy, val base end limit)
+  let left right complete
   lo = base
   hi = end
   depth = limit
@@ -182,8 +183,8 @@ private fn child_quick<P,T>(edit child, edit policy, val base end limit:word)
 
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
-private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n:word) -> direction:word
-  let order:word
+private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n) -> direction
+  let order
   i = 1
   prefix:
   guard i < n else ordered
@@ -217,8 +218,8 @@ private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n:word) -> 
 
 # A nearly reversed range can be repaired just as cheaply as a nearly
 # ordered one. Sample its orientation before exchanging the whole child.
-private fn child_reverse_candidate<P,T>(edit child, edit policy, val n:word) -> reverse:word
-  let order:word
+private fn child_reverse_candidate<P,T>(edit child, edit policy, val n) -> reverse
+  let order
   guard n >= 32 else keep
   last = n -% 1
   stride = last >> 3
@@ -243,7 +244,7 @@ private fn child_reverse_candidate<P,T>(edit child, edit policy, val n:word) -> 
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
 fn slice_sort_unstable_by<P,T>(edit child, edit policy)
-  let data:slice<T>, direction complete reverse_first:word
+  let data:slice<T>, direction complete reverse_first
   slice.len(n, child)
   slice.view(data, child) ?
   invoke child_direction(..) else failed
@@ -272,8 +273,8 @@ fn slice_sort_unstable_by<P,T>(edit child, edit policy)
 
 # Gather one median from each group of five at the front of this range.
 # Every exchange stays within the original child.
-private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> prefix_end:word
-  let complete:word
+private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> prefix_end
+  let complete
   pos = base
   prefix = base
   next:
@@ -293,8 +294,8 @@ private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> pr
 
 # Charge each cheap partition against a linear budget. After exhausting it,
 # select the median of the group medians, including during recursive pivot selection.
-private fn child_select_range<P,T>(edit child, edit policy, val base end rank credit:word)
-  let left right prefix complete:word
+private fn child_select_range<P,T>(edit child, edit policy, val base end rank credit)
+  let left right prefix complete
   lo = base
   hi = end
   budget = credit
@@ -329,8 +330,8 @@ private fn child_select_range<P,T>(edit child, edit policy, val base end rank cr
   done:
 
 # Selecting an endpoint needs one read-only scan and at most one swap.
-private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted:word) -> position:word
-  let candidate current:ref<T>, compared:Ordering, tag:word
+private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted) -> position
+  let candidate current:ref<T>, compared:Ordering, tag
   best = 0
   i = 1
   next:
@@ -355,8 +356,8 @@ private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted:word
 
 # Place the original rank-th element under the supplied comparison, with
 # smaller or equal elements before it and larger or equal elements after it.
-fn slice_select_nth_unstable_by<P,T>(edit child, edit policy, val rank:word)
-  let candidate:word, view:slice<T>
+fn slice_select_nth_unstable_by<P,T>(edit child, edit policy, val rank)
+  let candidate, view:slice<T>
   slice.len(n, child)
   guard rank < n else refused
   if rank != 0

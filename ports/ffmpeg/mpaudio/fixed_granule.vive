@@ -1,12 +1,13 @@
 import exponents.vive
 import requant.vive
 
+places: word
+
 # A single source-owned pipeline expands one granule's scalefactors and
 # requantizes its signed Huffman integers into the fixed hybrid filterbank.
-fn mp3_fixed_granule(quant row factors:bytes, rate:word, edit exps:mutbytes, small shifts mantissas:bytes, edit work hybrid:mutbytes, big:word) -> written:word
-  let n out:word
-  pairs = row.u16le[2]
-  gain = row.u16le[4]
+fn mp3_fixed_granule(quant row factors:bytes, rate, edit exps:mutbytes, small shifts mantissas:bytes, edit work hybrid:mutbytes, big) -> written
+  let n out
+  read row[2] u16le(pairs, gain)
   sext(gain, gain, 16)
   block = row[8]
   mixed = row[9]

@@ -2,9 +2,11 @@ import header.vive
 import lace.vive
 import m4v.vive
 
+places: word
+
 # A BlockGroup has one Block. Each ReferenceBlock makes it a dependent
 # picture, independently of where the reference sits in the group.
-private fn mkv_group(src:bytes, start end:word, edit block stop key duration padding:word)
+private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
   p = start
   static for field in [tag, a, b, open, block]
     field = 0
@@ -45,17 +47,16 @@ private fn mkv_group(src:bytes, start end:word, edit block stop key duration pad
   guard 0 < block
 
 # Only a Cluster of unknown size is terminated by a new level-one element.
-proc mkv_level_one in tag:word out:word ok = err =
-surface -> out {
-  if tag == 0x1f43b675 || tag == 0x114d9b74 || tag == 0x1549a966 || tag == 0x1654ae6b ||
-     tag == 0x1c53bb6b || tag == 0x1254c367 || tag == 0x1941a469 || tag == 0x1043a770 { return 1; }
-  return 0;
-}
-end
+fn mkv_level_one(tag, edit out)
+  if tag == 0x1f43b675 || tag == 0x114d9b74 || tag == 0x1549a966 || tag == 0x1654ae6b || tag == 0x1c53bb6b || tag == 0x1254c367 || tag == 0x1941a469 || tag == 0x1043a770
+    out = 1
+    return
+  out = 0
+  return
 
 # All returned offsets index this immutable element body. A missing Cluster
 # timestamp is checked after track selection, as in the full source reader.
-fn mkv_block_detail(src:bytes, start end simple clusterTime:word) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs:word
+fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   pad = 0
   block = start
   stop = end
@@ -108,7 +109,7 @@ fn mkv_block_detail(src:bytes, start end simple clusterTime:word) -> track pts k
   discardNs = pad
 
 # Skip a valid unselected track; malformed track references always refuse.
-fn mkv_pick(src:bytes, start end track video audio allTracks stamp:word) -> emit:word
+fn mkv_pick(src:bytes, start end track video audio allTracks stamp) -> emit
   guard track != video else selected
   guard track != audio else selected
   found = 0
@@ -123,8 +124,8 @@ fn mkv_pick(src:bytes, start end track video audio allTracks stamp:word) -> emit
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-fn mkv_packet_detail(src:bytes, segmentEnd:word, edit cursor clusterEnd clusterTime:word, video audio tracksStart tracksEnd allTracks:word) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs:word
-  let tn stamp keyval blk at stop dt mode selected pad:word
+fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
+  let tn stamp keyval blk at stop dt mode selected pad
   n = src.len
   guard segmentEnd <= n
   guard cursor <= segmentEnd
@@ -200,10 +201,10 @@ fn mkv_packet_detail(src:bytes, segmentEnd:word, edit cursor clusterEnd clusterT
   eof:
   return segmentEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0xffffffffffffffff, 0, 0
 
-fn mkv_block(src:bytes, start end simple clusterTime:word) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode:word
-  let pad:word
+fn mkv_block(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+  let pad
   track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = mkv_block_detail(src, start, end, simple, clusterTime)?
 
-fn mkv_packet(src:bytes, segmentEnd:word, edit cursor clusterEnd clusterTime:word, video audio tracksStart tracksEnd allTracks:word) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode:word
-  let pad:word
+fn mkv_packet(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+  let pad
   next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = mkv_packet_detail(src, segmentEnd, edit cursor, edit clusterEnd, edit clusterTime, video, audio, tracksStart, tracksEnd, allTracks)?

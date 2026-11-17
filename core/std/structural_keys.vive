@@ -1,8 +1,8 @@
-places order result state:word
+places: word
 
 # The compiler derives record traversal and connects these checked procedures.
 # These algorithms also compile as an ordinary, independent Vive library.
-fn fold_word(key:word, edit state)
+fn fold_word(key, edit state)
   state ^= key
   state *%= 1099511628211
 
@@ -13,13 +13,13 @@ fn fold_owner(edit key:owner, edit state)
 # Borrowed folds emit the same word stream as owning folds. Owner length
 # precedes its elements, including for an empty owner.
 fn fold_ref_word(edit key:ref<word>, edit state)
-  let value:word
+  let value
   dup(value, key)
   state ^= value
   state *%= 1099511628211
 
 fn fold_ref_owner(edit key:ref<owner>, edit state)
-  let count item:word
+  let count item
   ref.len(count, key)
   state ^= count
   state *%= 1099511628211
@@ -32,7 +32,7 @@ fn fold_ref_owner(edit key:ref<owner>, edit state)
   goto next
   done:
 
-fn equal_word(left right:word)
+fn equal_word(left right)
   if left == right
     return
   fail
@@ -65,36 +65,36 @@ private fn structural_hash_pipeline(edit key:ref<word>, edit result)
   invoke hash_finish(result) either
 
 # Three-way order: less = 0, equal = 1, greater = 2.
-fn compare_word(left right:word, edit order)
+fn compare_word(left right, edit order)
   value.cmp(order, left, right)
 
 # Octet keys widen exactly. Owning and borrowed operations feed the same
 # word fold, equality and ordering used by the existing structural keys.
 fn fold_u8(edit key:u8, edit state)
-  let value:word
+  let value
   u8.to_word(value, key)
   fold_word(value, edit state)?
 
 fn fold_ref_u8(edit key:ref<u8>, edit state)
-  let byte:u8, value:word
+  let byte:u8, value
   dup(byte, key)
   u8.to_word(value, byte)
   fold_word(value, edit state)?
 
 fn equal_u8(edit left right:u8)
-  let a b:word
+  let a b
   u8.to_word(a, left)
   u8.to_word(b, right)
   equal_word(a, b)?
 
 fn compare_u8(edit left right:u8, edit order)
-  let a b:word
+  let a b
   u8.to_word(a, left)
   u8.to_word(b, right)
   compare_word(a, b, edit order)?
 
 fn equal_ref_u8(edit left right:ref<u8>, edit order)
-  let x y:u8, a b:word
+  let x y:u8, a b
   dup(x, left)
   dup(y, right)
   u8.to_word(a, x)
@@ -107,7 +107,7 @@ fn equal_ref_u8(edit left right:ref<u8>, edit order)
   order = 0
 
 fn compare_ref_u8(edit left right:ref<u8>, edit order)
-  let x y:u8, a b:word
+  let x y:u8, a b
   dup(x, left)
   dup(y, right)
   u8.to_word(a, x)
@@ -116,13 +116,13 @@ fn compare_ref_u8(edit left right:ref<u8>, edit order)
 
 # Equality can reject different lengths before reading either owner.
 fn equal_ref_word(edit left right:ref<word>, edit order)
-  let a b:word
+  let a b
   dup(a, left)
   dup(b, right)
   order = a == b
 
 fn equal_ref_owner(edit left right:ref<owner>, edit order)
-  let n m a b:word
+  let n m a b
   ref.len(n, left)
   ref.len(m, right)
   guard n == m else different
@@ -141,7 +141,7 @@ fn equal_ref_owner(edit left right:ref<owner>, edit order)
   order = 0
 
 fn compare_ref_word(edit left right:ref<word>, edit order)
-  let a b:word
+  let a b
   dup(a, left)
   dup(b, right)
   value.cmp(order, a, b)
@@ -149,7 +149,7 @@ fn compare_ref_word(edit left right:ref<word>, edit order)
 # The first unequal pair decides. Once either end is reached the common
 # prefix is equal, so comparing lengths also handles empty and equal keys.
 fn compare_ref_owner(edit left right:ref<owner>, edit order)
-  let a b n m:word
+  let a b n m
   i = 0
   next:
   ref.load(a, left, i) else lengths

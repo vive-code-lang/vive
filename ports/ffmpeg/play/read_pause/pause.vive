@@ -2,8 +2,10 @@
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
 import ../../../../core/std/ascii_prefix.vive
 
+places: word
+
 # The demuxer name must equal "rtsp". A URL may continue after "mmsh:".
-fn play_pause_match(text:bytes, url:word) -> matched:word
+fn play_pause_match(text:bytes, url) -> matched
   hit = 0
   if url == 0
     size = text.len
@@ -25,7 +27,7 @@ private foreign trusted nounwind proc delay c vive_ffplay_pause_delay in frame:w
 
 # Re-read the shared pause state after the AVFormat callback. An SDL key can
 # change it while av_read_pause waits for a response from the remote server.
-fn play_read_pause(frame current previous:word) -> defer:word
+fn play_read_pause(frame current previous) -> defer
   guard current != previous else wait_policy
   invoke remember(frame) either
   invoke paused(frame) -> stop, resume

@@ -2,7 +2,9 @@
 # QuickTime 8BPS decoder, copyright 2003 Roberto Togni.
 import ../../../core/std/byte_ranges.vive
 
-fn eightbps_layout(depth pal gbr alpha:word, map:mutbytes) -> planes format:word
+places: word
+
+fn eightbps_layout(depth pal gbr alpha, map:mutbytes) -> planes format
   if depth == 8
     map[0] = 0
     return 1, pal
@@ -17,11 +19,10 @@ fn eightbps_layout(depth pal gbr alpha:word, map:mutbytes) -> planes format:word
 
 places packet:bytes
 places dst:mutbytes
-places height next offset origin plane size start stride:word
 
 # For a shared AVBuffer, the compressed bytes must be read from the live
 # mutable view. An earlier run can overwrite a later run's control or value.
-private fn packet_byte(packet, dst, position shared offset:word) -> out:word
+private fn packet_byte(packet, dst, position shared offset) -> out
   if shared == 0
     return packet[position]
   out = dst[offset +% position]
@@ -29,8 +30,8 @@ private fn packet_byte(packet, dst, position shared offset:word) -> out:word
 # 8BPS run lengths count encoded bytes as an unsigned 32-bit value. A run too
 # wide for the line consumes its control byte only. The native line limit
 # includes padding, while every actual store also stays within the AVBufferRef.
-private fn scanline(packet, edit dst, shared offset size:word, edit pos left:word, base room stride:word)
-  let ctrl value copied:word
+private fn scanline(packet, edit dst, shared offset size, edit pos left, base room stride)
+  let ctrl value copied
   put = 0
   run:
   guard left != 0 else done
@@ -74,8 +75,8 @@ private fn scanline(packet, edit dst, shared offset size:word, edit pos left:wor
   goto run
   done:
 
-private fn decode_plane(packet, edit dst, shared offset size begin capacity origin stride height plane start:word) -> next
-  let len:word
+private fn decode_plane(packet, edit dst, shared offset size begin capacity origin stride height plane start) -> next
+  let len
   row = 0
   pos = start
   line = origin
@@ -110,19 +111,19 @@ fn eightbps_plane(packet, edit dst, origin stride height plane start) -> next
   cap = dst.len
   invoke decode_plane(packet, dst, 0, 0, size, 0, cap, ..) ?
 
-fn eightbps_owned_plane(empty:bytes, edit dst, offset size begin capacity origin stride height plane start:word) -> next
+fn eightbps_owned_plane(empty:bytes, edit dst, offset size begin capacity origin stride height plane start) -> next
   invoke decode_plane(empty, dst, 1, ..) ?
 
 fn eightbps_palette(src:bytes, edit dst)
-  let written:word
+  let written
   invoke byte_copy(src[0,1024], dst[0,1024], written) ?
 
 private foreign trusted nounwind proc allocate c ff_vive_eightbps_buffer in job:word status?:word ok = status err =
 private foreign trusted nounwind proc decode c ff_vive_eightbps_plane in job:word plane:word pos:word next?:word ok = next err =
 private foreign trusted nounwind proc palette c ff_vive_eightbps_palette in job:word ok = err =
 
-fn eightbps_frame(job size width height planes depth invalid:word) -> result:word
-  let next ret:word
+fn eightbps_frame(job size width height planes depth invalid) -> result
+  let next ret
   blocks = width +% 128
   divmod(blocks, rem, blocks, 129) ?
   limit = blocks +% 1

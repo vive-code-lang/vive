@@ -2,13 +2,15 @@ import ../../../core/std/byte_io.vive
 
 private map mp3_copy u8 u8 word_identity
 
+places: word
+
 # The physical reservoir consists of preceding main-data slots, never headers
 # or side information. Keep its last 511 bytes. If a stream begins inside
 # another frame's history, missing tells the caller how much precedes joined.
 # Distinct checked views prevent either output from aliasing the old history.
-fn mp3_join(previous frame:bytes, mainAt back:word, edit joined following:mutbytes) -> size kept missing:word
-  let copy:word
-  let result:word
+fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -> size kept missing
+  let copy
+  let result
   old = previous.len
   guard old <= 511
   guard back <= 511

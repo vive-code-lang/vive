@@ -1,18 +1,18 @@
 import ../../../core/std/byte_layouts.vive
 
+places: word
+
 # FFmpeg uses native U8, S16, S32 and S64 frame lanes. The wire sign bit
 # toggles only when the packet and frame use different signedness.
-private fn bits(edit sample:word, bias:word)
+private fn bits(edit sample, bias)
   sample = sample ^ bias
 
 # A 24-bit sample occupies the high three bytes of its native S32 frame lane.
-private proc unpack24 in sample:word bias:word ok = err =
-surface -> sample {
-  return (sample ^ bias) *% 256;
-}
-end
+private fn unpack24(edit sample, bias)
+  sample = (sample ^ bias) *% 256
+  return
 
-private fn pack24(edit sample:word, bias:word)
+private fn pack24(edit sample, bias)
   sample = sample >> 8 ^ bias
 
 map pcm_u8 u8 u8 bits with word

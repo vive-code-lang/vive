@@ -3,10 +3,12 @@
 
 bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
 
+places: word
+
 places src:bytes
 places dst state:mutbytes
 
-fn lzw_decode_init(edit state, minimum mode:word)
+fn lzw_decode_init(edit state, minimum mode)
   guard 0 < minimum
   guard minimum < 12
   limit = state.len
@@ -25,7 +27,7 @@ fn lzw_decode_init(edit state, minimum mode:word)
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
-private fn lzw_write_chunk(dst, at data count:word)
+private fn lzw_write_chunk(dst, at data count)
   if count == 8
     dst.u64le[at] = data
     return
@@ -56,7 +58,7 @@ private fn lzw_write_chunk(dst, at data count:word)
 # gives the complete length, first byte, and the preceding full chunk. A word
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
-private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced:word
+private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced
   bytes.read(finished, state, LzwRead.finished) ?
   capacity = dst.len
   output = 0
@@ -255,7 +257,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   done:
   produced = output
 
-fn lzw_decode_tail(edit state, src) -> consumed:word
+fn lzw_decode_tail(edit state, src) -> consumed
   static for field in [pos, block, mode]
     bytes.read(field, state, LzwRead.field) ?
   n = src.len
@@ -281,5 +283,5 @@ fn lzw_decode_tail(edit state, src) -> consumed:word
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
-fn lzw_decode(edit state, src, edit dst) -> produced:word
+fn lzw_decode(edit state, src, edit dst) -> produced
   invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], ..) ?

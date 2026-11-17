@@ -3,10 +3,12 @@ import ../bootstrap_typed_client/natural_mapping.vive
 import ../natural_json_output/value.vive
 import ../../../core/std/byte_order.vive
 
+places: word
+
 # Go's inclusive fetcher compares only the current DocID of each status stream.
 # Keep the live stream first on ties. An empty span is an exhausted stream.
-fn point_scan_stream(live retired:bytes) -> stream:word
-  let order:word
+fn point_scan_stream(live retired:bytes) -> stream
+  let order
   live_size = live.len
   retired_size = retired.len
   if live_size == 0
@@ -21,8 +23,8 @@ fn point_scan_stream(live retired:bytes) -> stream:word
   stream = 1
 
 # Resolve before document lookup. A valid layout returns 3 for an unknown name.
-fn point_field(layout name:bytes) -> selection:word
-  let tag start width same:word
+fn point_field(layout name:bytes) -> selection
+  let tag start width same
   natural_mapping_valid(layout)?
   n = name.len
   if n == 6
@@ -56,8 +58,8 @@ fn point_field(layout name:bytes) -> selection:word
 
 # The host selects a row using its visibility policy. The unframed op29
 # payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
-fn point_value(layout collection doc row:bytes, selection:word, edit out:mutbytes, at:word) -> next:word
-  let declared name name_width present:word
+fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at) -> next
+  let declared name name_width present
   natural_mapping_valid(layout)?
   count = layout[0]
   n = doc.len

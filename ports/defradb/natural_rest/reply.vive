@@ -29,10 +29,11 @@ private table rest_text u8
   123 34 101 114 114 111 114 34 58 34 100 97 116 97 98 97 115 101 32 111 112 101 114 97 116 105 111 110 32 102 97 105 108 101 100 34 125 10
 end
 
-places out:mutbytes
-places status written:word
+places: word
 
-private fn reply_text(first stop:word, out, at:word) -> next:word
+places out:mutbytes
+
+private fn reply_text(first stop, out, at) -> next
   i = first
   pos = at
   copy:
@@ -46,8 +47,8 @@ private fn reply_text(first stop:word, out, at:word) -> next:word
   done:
   next = pos
 
-private fn id_entity(first stop tail tail_end:word, id:bytes, edit out) -> written
-  let at copied:word
+private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
+  let at copied
   n = id.len
   guard n == 40
   at = reply_text(first, stop, out, 0)?
@@ -55,7 +56,7 @@ private fn id_entity(first stop tail tail_end:word, id:bytes, edit out) -> writt
   end = at +% copied
   written = reply_text(tail, tail_end, out, end)?
 
-private fn json_space(c:word)
+private fn json_space(c)
   guard c != 32 else done
   guard c != 9 else done
   guard c != 10 else done
@@ -64,7 +65,7 @@ private fn json_space(c:word)
 
 # Distinguish the two parse failures for which the stock API has distinct
 # entities. Other out-of-scope JSON and HTTP errors use a bounded generic body.
-fn rest_reject(kind:word, body:bytes, edit out) -> status written
+fn rest_reject(kind, body:bytes, edit out) -> status written
   if kind == 2
     written = reply_text(193, 226, out, 0)?
     status = 404
@@ -110,7 +111,7 @@ fn rest_reject(kind:word, body:bytes, edit out) -> status written
   status = 400
 
 # Render a conflict using the staged or reconstructed natural DocID.
-fn rest_create_conflict(reason:word, doc:bytes, edit out) -> status written
+fn rest_create_conflict(reason, doc:bytes, edit out) -> status written
   if reason == 8
     invoke id_entity(5, 67, 131, 134, doc, ..) ?
     status = 409
@@ -121,8 +122,8 @@ fn rest_create_conflict(reason:word, doc:bytes, edit out) -> status written
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
-private fn duplicate_entity(reason:word, binding command:bytes, edit work out:mutbytes) -> status written
-  let slot a b root failure:word
+private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbytes) -> status written
+  let slot a b root failure
   bn = binding.len
   cn = command.len
   layout = bn -% 3
@@ -134,7 +135,7 @@ private fn duplicate_entity(reason:word, binding command:bytes, edit work out:mu
   rejected:
   fail
 
-fn rest_mutation_reply(method:word, binding command ack doc:bytes, edit work out:mutbytes) -> status written
+fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutbytes) -> status written
   reason = ack.u16be[0]
   if method == 1
     if reason == 0

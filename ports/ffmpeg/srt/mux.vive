@@ -9,8 +9,10 @@ private foreign trusted nounwind proc write_data c ff_vive_srt_write_data in eve
 private foreign trusted nounwind proc live_index c ff_vive_srt_live_index in ctx:word ordinal?:word ok = ordinal err =
 private foreign trusted nounwind proc publish_index c ff_vive_srt_publish_index in ctx:word ordinal:word ok = err =
 
+places: word
+
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
-fn srt_header(ctx codec text subrip:word)
+fn srt_header(ctx codec text subrip)
   guard codec != text else accepted
   guard codec != subrip else accepted
   invoke invalid_codec(ctx, codec) ?
@@ -22,7 +24,7 @@ fn srt_header(ctx codec text subrip:word)
   invoke publish_index(ctx, ordinal) ?
 
 # Signed division truncates toward zero. The remainder has the numerator's sign.
-private fn srt_div(edit value:word, divisor:word, edit rem:word)
+private fn srt_div(edit value, divisor, edit rem)
   sign = value >> 63
   if sign != 0
     value = 0 -% value
@@ -32,11 +34,10 @@ private fn srt_div(edit value:word, divisor:word, edit rem:word)
     rem = 0 -% rem
 
 places dst:mutbytes
-places pos:word
 
 # The registered format uses printf's signed int and widths 1, 2 and 3.
 # Width includes a negative sign and never truncates larger numbers.
-private fn srt_int(edit dst, edit pos value:word, width:word)
+private fn srt_int(edit dst, edit pos value, width)
   sar(value, value, 0, 32)
   pad = width
   if (value >> 63) != 0
@@ -57,7 +58,7 @@ private fn srt_int(edit dst, edit pos value:word, width:word)
   pnm_put_uint(dst, edit pos, value)?
 
 # Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
-private fn srt_minsec(edit dst, edit pos, stamp divisor:word)
+private fn srt_minsec(edit dst, edit pos, stamp divisor)
   part = stamp
   rem = 0
   srt_div(edit part, divisor, edit rem)?
@@ -67,7 +68,7 @@ private fn srt_minsec(edit dst, edit pos, stamp divisor:word)
   width = 2
   srt_int(edit dst, edit pos, edit rem, width)?
 
-private fn srt_time(edit dst, edit pos, stamp:word)
+private fn srt_time(edit dst, edit pos, stamp)
   part = stamp
   rem = 0
   divisor = 3600000
@@ -117,8 +118,8 @@ private fn srt_position(edit dst, edit pos, side:bytes)
 
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
-fn srt_packet(event ctx:word, edit dst, side:bytes, present ordinal stamp duration:word)
-  let current:word
+fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
+  let current
   guard stamp != 0x8000000000000000 else skip
   guard 0x7fffffffffffffff >= duration else skip
   pos = 0

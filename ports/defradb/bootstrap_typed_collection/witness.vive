@@ -1,7 +1,9 @@
 import collection.vive
 
+places: word
+
 # A sparse row owns an integer, a boolean, one explicit null and UTF-8 text.
-private fn make_row(edit text:bytes, bits flag:word, edit null_slot:word) -> doc:TypedDocument
+private fn make_row(edit text:bytes, bits flag, edit null_slot) -> doc:TypedDocument
   let field:Field
   capacity = 5
   zero = 0
@@ -25,7 +27,7 @@ private fn make_row(edit text:bytes, bits flag:word, edit null_slot:word) -> doc
   fail
 
 # Mutate and destroy the caller-owned document after either outcome.
-private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:bytes, bits flag:word, edit null_slot:word, edit scratch:mutbytes, update:word) -> accepted:word
+private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bits flag, edit null_slot, edit scratch:mutbytes, update) -> accepted
   let input:TypedDocument, view:ref<TypedDocument>
   three = 3
   invoke make_row(.., input) ?
@@ -60,8 +62,8 @@ private fn poison(bytes:mutbytes)
   done:
 
 # Stages cover insert, short-scratch update, successful update, delete and reuse.
-private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollection, accepted:word
-  let changed:word
+private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, accepted
+  let changed
   zero = 0
   one = 1
   two = 2
@@ -112,8 +114,8 @@ private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollecti
   refused:
   fail
 
-fn inspect(edit src scratch:mutbytes, stage:word, edit row:word, slot mode index:word) -> result:word
-  let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>, accepted:word
+fn inspect(edit src scratch:mutbytes, stage, edit row, slot mode index) -> result
+  let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>, accepted
   invoke scenario(..) ?
   if mode == 5
     result = accepted

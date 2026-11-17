@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-private fn prefix_view(src pattern:bytes, fold:word, edit yes:word)
+places: word
+
+private fn prefix_view(src pattern:bytes, fold, edit yes)
   n = pattern.len
   i = 0
   block:
@@ -50,7 +52,7 @@ private fn prefix_view(src pattern:bytes, fold:word, edit yes:word)
   yes = 0
 
 # Compare a bounded byte prefix. Folding accepts only ASCII letter pairs.
-fn ascii_prefix(src:bytes, at:word, pattern:bytes, fold:word, edit yes:word)
+fn ascii_prefix(src:bytes, at, pattern:bytes, fold, edit yes)
   n = pattern.len
   if n != 0
     invoke prefix_view(src[at,n], ..) else miss

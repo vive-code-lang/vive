@@ -1,22 +1,19 @@
 import block.vive
 
+places: word
+
 places context:mutbytes
 
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
 fn sha1_start(context)
-  let capacity:word
+  let capacity
   capacity = context.len
   guard 92 <= capacity
-  context.u32be[0] = 0x67452301
-  context.u32be[4] = 0xefcdab89
-  context.u32be[8] = 0x98badcfe
-  context.u32be[12] = 0x10325476
-  context.u32be[16] = 0xc3d2e1f0
-  context.u64be[20] = 0
+  write context[0] u32be(0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0) u64be(0)
 
 fn sha1_update(edit context, input:bytes)
-  let capacity:word, size:word, count:word, room:word, pos:word, at:word, octet:word
+  let capacity size count room pos at octet
   capacity = context.len
   guard 92 <= capacity
   size = input.len
@@ -42,7 +39,7 @@ fn sha1_update(edit context, input:bytes)
   goto next
   done:
 
-private fn sha1_zero(context, edit pos:word, limit:word)
+private fn sha1_zero(context, edit pos, limit)
   next:
   guard pos < limit else done
   context[pos] = 0
@@ -51,7 +48,7 @@ private fn sha1_zero(context, edit pos:word, limit:word)
   done:
 
 fn sha1_final(edit context, digest:mutbytes)
-  let capacity:word, count:word, pos:word, bits:word, value:word
+  let capacity count pos bits value
   capacity = context.len
   guard 92 <= capacity
   capacity = digest.len

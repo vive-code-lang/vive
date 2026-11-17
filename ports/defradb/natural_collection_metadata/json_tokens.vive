@@ -50,8 +50,10 @@ private table metadata_offsets u16
   0 10 25 43 287 299 309 340 365 393 462 466 469 498
 end
 
-fn metadata_literal(token:word, out:mutbytes, at:word) -> next:word
-  let first octet:word
+places: word
+
+fn metadata_literal(token, out:mutbytes, at) -> next
+  let first octet
   invoke metadata_offsets(token, =>, first) ?
   stop = token +% 1
   invoke metadata_offsets(stop) ?

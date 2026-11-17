@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
+import Vive.Surface.Frame.Family
 
 namespace Vive.Surface.Frame.Logical
 
@@ -8,8 +9,6 @@ structure Parameter where
   ty : String
   mode : String := ""
   deriving Inhabited
-
-abbrev PlaceTypes := Std.HashMap String String
 
 abbrev Signatures := Std.HashMap String (Array Token)
 
@@ -29,13 +28,14 @@ private def symbol : Parse String := do
 private def parameters (stop : List String) (withMode : Bool) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mut fields := #[]
   while !stop.contains (← Surface.peek).text do
-    let mode ← if withMode && (← Surface.peekAt 1).text != ":" && ["edit","take","val"].contains (← Surface.peek).text then
+    let mode ← if withMode && (← Surface.accept "?") then pure "out"
+      else if withMode && Identifier.valid (← Surface.peekAt 1).text && ["edit","take","val"].contains (← Surface.peek).text then
         pure (← Surface.take).text else pure ""
     let mut names := #[← symbol]
     while !(":" :: "," :: stop).contains (← Surface.peek).text do names := names.push (← symbol)
     let ty ← if ← Surface.accept ":" then some <$> parseWord ("," :: stop) else pure none
     for n in names do
-      let some type := ty <|> defaults[n]? | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
+      let some type := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
       fields := fields.push ⟨n,type,mode⟩
     unless ← Surface.accept "," do break
   return fields.toList
@@ -43,24 +43,54 @@ private def parameters (stop : List String) (withMode : Bool) (defaults : PlaceT
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
   let read : Parse PlaceTypes := do
     Surface.expect "places"
+    if ← Surface.accept ":" then
+      let ty ← parseWord ["<eof>"]
+      return {known with defaultType := some ty}
     let xs ← parameters ["<eof>"] false {}
-    let mut types := known
+    let mut types := known.named
     for x in xs do
       if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"
       types := types.insert x.name x.ty
-    return types
+    return {known with named := types}
   return (← Pass.finish read {path,tokens := ← lexFrame path text line}).1
+
+/-- A named frame carries its branded places together. Each omitted exit
+    preserves the input state. Core expands states in the defining module. -/
+private def frameStates : Parse (List String) := do
+  let mut groups := #[]
+  repeat
+    Surface.expect "%"
+    let name ← symbol
+    let state ← if ← Surface.accept "." then pure ("." ++ (← symbol)) else pure ""
+    groups := groups.push ("%" ++ name ++ state)
+    unless ← Surface.accept "," do break
+  return groups.toList
 
 private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
   let site ← Surface.peek
   let vis ← if ← Surface.accept "private" then pure ["private"]
     else if ← Surface.accept "policy" then pure ["policy"] else pure []
   Surface.expect "fn"
-  let n ← parseWord ["("]
+  let (n,cold) ← procedureName
+  let prefixWords := vis ++ ["proc",n] ++ (if cold then ["cold"] else [])
   Surface.expect "("
-  let inputs ← parameters [")"] true defaults
+  if (← Surface.peek).text == "%" then
+    let entry ← frameStates
+    Surface.expect ")"
+    let ok ← if ← Surface.accept "->" then frameStates else pure ["="]
+    let err ← if ← Surface.accept "!" then frameStates else pure ["="]
+    Surface.expect "<eof>"
+    let words := ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
+    let frame ← liftM <| Source.Signature.parse words
+    let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
+    return ⟨{header,procedure := some ⟨n,frame,cold⟩},[],[],[],#[]⟩
+  let declared ← parameters [")"] true defaults
   Surface.expect ")"
-  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] false defaults else pure []
+  let inputs := declared.filter (·.mode != "out")
+  let explicit := declared.filter (·.mode == "out")
+  let byName := Std.HashMap.ofList (declared.map fun p => (p.name,p))
+  let types := { defaults with named := declared.foldl (fun env p => env.insert p.name p.ty) defaults.named }
+  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] false types else pure []
   let mut failure := #[]
   let mut errorOutputs := #[]
   if ← Surface.accept "!" then
@@ -71,28 +101,38 @@ private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse H
         errorOutputs := errorOutputs.push ⟨field,← parseWord [",","=","<eof>"],""⟩
       discard <| Surface.accept ","
       if ["=","<eof>"].contains (← Surface.peek).text then break
-  let all := inputs ++ outputs ++ errorOutputs.toList
-  unless Vive.allDistinct (all.map (·.name)) do Surface.syntaxError site "duplicate parameter or output"
+  let returned := inputs.filter (·.mode == "take")
+  for result in outputs do
+    if let some input := byName[result.name]? then
+      unless ["out","take"].contains input.mode && result.ty == input.ty do
+        Surface.syntaxError site s!"success result '{result.name}' must match a result place or a taken input"
+  let rest := (outputs ++ errorOutputs.toList).filter fun p => !byName.contains p.name
+  for p in errorOutputs do
+    if byName[p.name]?.any (·.ty != p.ty) then
+      Surface.syntaxError site s!"conflicting failure type for '{p.name}'"
+  unless Vive.allDistinct ((declared ++ rest).map (·.name)) do Surface.syntaxError site "duplicate parameter or output"
+  unless Vive.allDistinct (outputs.map (·.name)) do Surface.syntaxError site "duplicate success output"
   unless Vive.allDistinct failure.toList do Surface.syntaxError site "duplicate failure place"
   let retained := inputs.filter (·.mode != "take") |>.map (·.name)
-  let allowed := (inputs.filter (·.mode == "take") ++ outputs ++ errorOutputs.toList).map (·.name)
+  let allowed := (returned ++ explicit ++ rest).map (·.name)
   for f in failure do
     unless allowed.contains f do Surface.syntaxError site s!"unknown or already retained failure place '{f}'"
-  let formals := inputs.flatMap fun p =>
-    (if p.mode == "val" then ["val"] else []) ++ [p.name ++ ":" ++ p.ty]
-  let args := formals ++ (outputs ++ errorOutputs.toList).map (fun p => p.name ++ "?:" ++ p.ty)
+  let formals := declared.flatMap fun p =>
+    (if p.mode == "val" then ["val"] else []) ++
+    [p.name ++ (if p.mode == "out" then "?:" else ":") ++ p.ty]
+  let args := formals ++ rest.map (fun p => p.name ++ "?:" ++ p.ty)
   let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let exit := fun (xs : List String) =>
     if retained.length == inputs.length then "=" :: xs else clause (retained ++ xs)
   let words := ["in"] ++ clause args ++ ["ok"] ++ exit (outputs.map (·.name)) ++
     ["err"] ++ exit failure.toList
   let frame ← liftM <| Source.Signature.parse words
-  let header : Source.Line := ⟨site.line,vis ++ ["proc",n] ++ words,file,site.column⟩
+  let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
   let tail ← if ← Surface.accept "=" then do
     let c ← get
     pure (c.tokens.extract c.pos (c.tokens.size-1))
     else do Surface.expect "<eof>"; pure #[]
-  return {declaration := {header, procedure := some ⟨n,frame,false⟩}, inputs,outputs,
+  return {declaration := {header, procedure := some ⟨n,frame,cold⟩}, inputs,outputs,
           failure := failure.toList, expression := tail}
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
@@ -139,21 +179,10 @@ private def expandStatic (path : String) (tokens : Array Token) : Except String 
     let head := tokens[i]!
     if head.text != "static" || tokens[i+1]!.text != "for" then
       result := result.push head; i := i+1; continue
-    if i+5 >= tokens.size then failAt path head.toSite "S_SYNTAX" "incomplete static iteration"
-    let binder := tokens[i+2]!
-    if tokens[i+3]!.text != "in" || tokens[i+4]!.text != "[" then
-      failAt path head.toSite "S_SYNTAX" "expected static for name in [literal, ...]"
-    let mut at_ := i+5
-    let mut values := #[]
-    while tokens[at_]!.text != "]" do
-      let t := tokens[at_]!
-      unless t.line == head.line && (Identifier.valid t.text || t.text.front.isDigit) do
-        failAt path t.toSite "S_SYNTAX" "expected a literal or a place in static iteration"
-      values := values.push t.text
-      at_ := at_+1
-      if tokens[at_]!.text == "," then at_ := at_+1
-      else if tokens[at_]!.text != "]" then failAt path t.toSite "S_SYNTAX" "expected comma or ]"
-    let first := at_+1
+    let mut first := i + 1
+    while first < tokens.size-1 && tokens[first]!.line == head.line do first := first+1
+    let header := (tokens.extract i first).push (head.toSite.token "<eof>")
+    let (family,_) ← Pass.finish familyHeader {path,tokens := header}
     if first >= tokens.size-1 || tokens[first]!.column <= head.column || tokens[first]!.line == head.line then
       failAt path head.toSite "S_SYNTAX" "static for requires an indented body"
     let shift := tokens[first]!.column - head.column
@@ -161,12 +190,13 @@ private def expandStatic (path : String) (tokens : Array Token) : Except String 
     while stop < tokens.size-1 do
       if (stop == first || tokens[stop-1]!.line != tokens[stop]!.line) && tokens[stop]!.column <= head.column then break
       stop := stop+1
-    for value in values do
+    for row in family.rows do
+      let bindings := Std.HashMap.ofList (family.names.toList.zip row.toList)
       -- A synthetic block scopes each copy, including single-line template bodies.
       result := result.push (head.toSite.token "{")
       for j in [first:stop] do
         let t := tokens[j]!
-        result := result.push {t with text := if t.text == binder.text then value else t.text,
+        result := result.push {t with text := bindings.getD t.text t.text,
                                       column := t.column-shift}
       result := result.push (head.toSite.token "}")
     i := stop
@@ -273,6 +303,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
     let start := i
     let t := tokens[i]!
     while i < tokens.size-1 && tokens[i]!.line == t.line do i := i+1
+    let atLine := fun (k : Nat) => if start+k < i then tokens[start+k]? else none
     let resultCount := match t.text with
       | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi" => 1
       | "divmod" => 2
@@ -289,6 +320,19 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
             if Identifier.valid n.text && !known.contains n.text then
               known := known.insert n.text
               words := words.push n.text
+    if t.text == "read" && (atLine 2).any (·.text == "[") then
+      let mut depth := 1
+      let mut j := start+3
+      while j < i && depth != 0 do
+        if tokens[j]!.text == "[" then depth := depth+1
+        if tokens[j]!.text == "]" then depth := depth-1
+        j := j+1
+      while j < i do
+        let n := tokens[j]!.text
+        if ["(",","].contains tokens[j-1]!.text && Identifier.valid n && !known.contains n then
+          known := known.insert n
+          words := words.push n
+        j := j+1
     if t.text == "let" then
       let mut inNames := true
       let mut angles := 0
@@ -314,16 +358,17 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
           words := words.push n
     else if t.text == "for" then known := known.insert tokens[start+1]!.text
     else if t.text == "static" then known := known.insert tokens[start+2]!.text
-    else if Identifier.valid t.text && !known.contains t.text && !tokens[start+2]?.any (·.text == "&") &&
-        (tokens[start+1]?.any (·.text == "=") ||
-         tokens[start+2]?.any (·.text == "=") ||
-         (tokens[start+2]?.any (·.text == "%") && tokens[start+3]?.any (·.text == "="))) then
+    else if Identifier.valid t.text && !known.contains t.text && !(atLine 2).any (·.text == "&") &&
+        ((atLine 1).any (·.text == "=") ||
+         ((atLine 1).any (fun op => ["+","-","*","/","%","&","|","^","<<",">>","+%","-%","*%","<<%",">>%"].contains op.text) &&
+          ((atLine 2).any (·.text == "=") || ((atLine 2).any (·.text == "%") && (atLine 3).any (·.text == "="))))) then
       known := known.insert t.text
       words := words.push t.text
   return words
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
-    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables) : Except String Source.Declaration := do
+    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
+    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {}) : Except String Source.Declaration := do
   let sig := h.declaration.procedure.get!.frame
   let tokens ← if h.expression.isEmpty then lexFrame path source firstLine else do
     let s := h.expression[0]!.toSite
@@ -335,12 +380,16 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     claimed.filter (fun p => ["word","bool"].contains p.ty && !fields.contains p.name) |>.map (·.name)
   let logical : LogicalExits := {
     success := h.outputs.map (·.name), failure := h.failure
-    clearSuccess := cleanup [], clearFailure := cleanup h.failure
+    clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
   let tokens ← expandStatic path tokens
-  let inferred := inferredWords tokens h.inputs (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
-  let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred
+  let groupFormals := sig.entry.flatMap fun field => match field with
+    | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
+    | _ => []
+  let places := h.inputs ++ groupFormals.map (fun f => ⟨f.name,f.type.getD "", ""⟩)
+  let inferred := inferredWords tokens places (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
+  let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred groupFormals defaults
   return {h.declaration with body}
 
 end Vive.Surface.Frame.Logical

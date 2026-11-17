@@ -2,11 +2,13 @@
 import ../../../core/std/strided_disjoint.vive
 import ../../../core/std/strided_range.vive
 
+places: word
+
 # Referenced input must fit its AVBufferRef. A bare AVFrame supplies its
 # own readable rows. Either form can repeat or overlap input rows, but the
 # packet and its required padding may not occupy any of those bytes.
-fn encoder_readable_plane(address base capacity borrowed pitch:word, edit width rows:word, packet length:word)
-  let address_ok owner_ok relation:word
+fn encoder_readable_plane(address base capacity borrowed pitch, edit width rows, packet length)
+  let address_ok owner_ok relation
   static for field in [address, width, rows]
     guard 0 < field
   address_ok = byte_rows_within(address, 0xffffffffffffffff, width, rows, pitch)?

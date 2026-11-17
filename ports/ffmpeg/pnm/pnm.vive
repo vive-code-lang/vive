@@ -1,8 +1,10 @@
 import text.vive
 
+places: word
+
 # P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
 # The packed external pixel view uses most-significant-bit first and big-endian words.
-fn pnm_layout(kind width height limit:word, edit size:word)
+fn pnm_layout(kind width height limit, edit size)
   guard 0 < width
   guard 0 < height
   guard width <= 2147483647
@@ -34,9 +36,8 @@ fn pnm_layout(kind width height limit:word, edit size:word)
 
 places src:bytes
 places dst:mutbytes
-places pos:word
 
-private fn pnm_number(src, edit pos value:word)
+private fn pnm_number(src, edit pos value)
   start = 0
   stop = 0
   next = 0
@@ -44,7 +45,7 @@ private fn pnm_number(src, edit pos value:word)
   pnm_uint(src, start, stop, edit value)?
   pos = next
 
-fn pnm_info(src) -> kind width height maxval raster pixel_bytes:word
+fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   static for field in [pos, start, stop, next]
     field = 0
   byte = src[pos]
@@ -85,7 +86,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes:word
   raster = pos
   pixel_bytes = size
 
-fn pnm_copy(src, edit pos, dst, edit out:word, n:word)
+fn pnm_copy(src, edit pos, dst, edit out, n)
   i = 0
   while i < n
     byte = src[pos]
@@ -94,7 +95,7 @@ fn pnm_copy(src, edit pos, dst, edit out:word, n:word)
       field +%= 1
 
 # Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
-private fn pnm_plain_bitmap(src, pos, dst, width height:word)
+private fn pnm_plain_bitmap(src, pos, dst, width height)
   static for field in [start, stop, following, following_next]
     field = pos
   y = 0
@@ -128,7 +129,7 @@ private fn pnm_plain_bitmap(src, pos, dst, width height:word)
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
-fn pnm_samples(src, edit pos, dst, kind limit size check_binary:word)
+fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
   out = 0
   peak = 255
   shift = 7
@@ -176,8 +177,8 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary:word)
     out +%= precision
     goto next
 
-fn pnm_decode(src, edit dst) -> written:word
-  let kind width height limit raster size:word
+fn pnm_decode(src, edit dst) -> written
+  let kind width height limit raster size
   kind, width, height, limit, raster, size = pnm_info(src)?
   capacity = dst.len
   guard size <= capacity
@@ -194,7 +195,7 @@ fn pnm_decode(src, edit dst) -> written:word
   written = size
 
 # The stock encoders emit P4, P5 or P6, at the full native sample precision.
-fn pnm_encode(src, edit dst, kind width height bits:word) -> written:word
+fn pnm_encode(src, edit dst, kind width height bits) -> written
   if kind == 4
     guard bits == 1
     limit = 1

@@ -4,6 +4,8 @@ import slice.vive
 # Element and remainder loans borrow the source directly.
 private record SliceIter<T> anchored slice<T> front:word end:word
 
+places: word
+
 places iter:SliceIter<T>@data
 places item:ref<T>@data
 places data:slice<T>
@@ -13,7 +15,7 @@ fn slice_iter<T>(edit data) -> iter
   slice.len(stop, data)
   pack(iter, first, stop)
 
-fn slice_iter_len<T>(data, edit iter) -> n:word
+fn slice_iter_len<T>(data, edit iter) -> n
   with edit iter as first stop
     n = stop -% first
 
@@ -23,14 +25,14 @@ fn slice_iter_as_slice<T>(edit data, edit iter) -> view:slice<T>@data
     slice.open(view, data, first, left) ?
 
 fn slice_iter_clone<T>(data, edit iter) -> copy:SliceIter<T>@data
-  let first stop:word
+  let first stop
   unpack(iter, first, stop)
   low = first
   high = stop
   pack(iter, first, stop)
   pack(copy, low, high)
 
-private fn slice_iter_take<T>(edit data, edit iter, skip reverse:word) -> item
+private fn slice_iter_take<T>(edit data, edit iter, skip reverse) -> item
   with edit iter as first stop
     guard skip < (stop -% first) else exhausted
     if reverse == 0
@@ -48,10 +50,10 @@ private fn slice_iter_take<T>(edit data, edit iter, skip reverse:word) -> item
     invalid:
     fail
 
-fn slice_iter_nth<T>(edit data, edit iter, skip:word) -> item
+fn slice_iter_nth<T>(edit data, edit iter, skip) -> item
   invoke slice_iter_take(.., 0, item) ?
 
-fn slice_iter_nth_back<T>(edit data, edit iter, skip:word) -> item
+fn slice_iter_nth_back<T>(edit data, edit iter, skip) -> item
   invoke slice_iter_take(.., 1, item) ?
 
 fn slice_iter_next<T>(edit data, edit iter) -> item

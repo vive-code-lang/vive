@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/byte_io.vive
 
+places: word
+
 # The public packet supplies read padding for the original fixed-width prefix.
 # logical is the file extent. The file offsets and raster never use the padding.
-fn bmp_decode_header(src:bytes, logical:word) -> declared effective offset info width height depth comp red green blue alpha status:word
+fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width height depth comp red green blue alpha status
   let masks:bytes
   static for field in [f, limit, start, dib, w, h, bpp, compression, r, g, b, a]
     field = 0
@@ -14,8 +16,7 @@ fn bmp_decode_header(src:bytes, logical:word) -> declared effective offset info 
   guard word == 0x4d42 else publish
   f = src.u32le[2]
   select.lt(limit, logical, f, logical, f)
-  start = src.u32le[10]
-  dib = src.u32le[14]
+  read src[10] u32le(start, dib)
   word = dib +% 14
   result = 3
   guard word <= start else publish
@@ -34,12 +35,10 @@ fn bmp_decode_header(src:bytes, logical:word) -> declared effective offset info 
     result = 5
     guard dib == 124 else publish
     wide:
-    w = src.u32le[18]
-    h = src.u32le[22]
+    read src[18] u32le(w, h)
     at = 26
     goto planes
-  w = src.u16le[18]
-  h = src.u16le[20]
+  read src[18] u16le(w, h)
   at = 22
   planes:
   result = 6
@@ -53,9 +52,7 @@ fn bmp_decode_header(src:bytes, logical:word) -> declared effective offset info 
   guard compression <= 3 else publish
   guard compression == 3 else valid
   bytes.window(masks, src, 54, 12) ?
-  r = masks.u32le[0]
-  g = masks.u32le[4]
-  b = masks.u32le[8]
+  read masks[0] u32le(r, g, b)
   guard 40 < dib else valid
   a = src.u32le[66]
   valid:
@@ -76,7 +73,7 @@ fn bmp_decode_header(src:bytes, logical:word) -> declared effective offset info 
   status = result
 
 # Numerical tags are independent of FFmpeg's native-endian pixel-format enum.
-fn bmp_decode_format(bpp comp offset dib red green blue alpha:word) -> format status:word
+fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
   fmt = 14
   result = 0
   if bpp != 32
@@ -153,7 +150,7 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha:word) -> format st
   status = result
   format = fmt
 
-fn bmp_decode_layout(width height depth comp bytes:word) -> stride short:word
+fn bmp_decode_layout(width height depth comp bytes) -> stride short
   bits = width *% depth
   row = bits +% 31 >> 5
   row <<%= 2

@@ -2,9 +2,11 @@
 # FFmpeg 8.1.1 libavcodec/mpegaudiodsp_template.c and x86/mpegaudiodsp.c.
 # Eight-tap synthesis window, Copyright (c) Fabrice Bellard and FFmpeg contributors.
 
+places: word
+
 # DCT32 replaces the first 32 samples in the current circular history segment.
 # Keep it separate until the whole output slot is accepted.
-private fn dot8(history dct win:bytes, p w step subtract initial:word) -> result:word
+private fn dot8(history dct win:bytes, p w step subtract initial) -> result
   let x y prod sum:f32
   fp.from_bits(sum, initial) ?
   pos = p
@@ -33,14 +35,14 @@ private fn dot8(history dct win:bytes, p w step subtract initial:word) -> result
   guard i >= 8 else tap
   fp.bits(result, sum)
 
-private fn store_sample(pcm:mutbytes, sample word:word)
+private fn store_sample(pcm:mutbytes, sample word)
   pcm.u32le[sample <<% 2] = word
 
 # path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
 # two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
 # in their treatment of signed zero on the first sample.
-fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither:word) -> produced:word
-  let a b c d:word
+fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> produced
+  let a b c d
   let left right out start:f32
   plus_flag = 0
   acc_empty = 0

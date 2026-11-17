@@ -1,7 +1,9 @@
+places: word
+
 # Zero permits a declaration. After a schema-less write, 256 retains the
 # dynamic mode permanently. A declared schema uses two kind bits per slot.
-fn declare_schema(current:word, edit body:bytes, count:word) -> schema:word ! reason:word
-  let n:word, at:word, slot:word, kind:word, shift:word, previous:word
+fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
+  let n at slot kind shift previous
   guard current == 0 else too_late
   n = body.len
   guard count == 4 else invalid
@@ -36,7 +38,7 @@ fn declare_schema(current:word, edit body:bytes, count:word) -> schema:word ! re
   fail
 
 # put_frame has already accepted this slot and its complete field encoding.
-fn schema_accepts(schema slot:word, frame:bytes)
+fn schema_accepts(schema slot, frame:bytes)
   guard schema != 0 else accepted
   guard schema != 256 else accepted
   bytes.load(tag, frame, 0) ?

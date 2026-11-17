@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 # Each condition is (field identity: u64le, FilterOp tag: u8, wrapper tag: u8).
 # Tags mirror binding.rs. Zero denotes an absent wrapper; _any and _all are 19/20.
-private fn first_field_eligible(conditions:bytes, field:word) -> usable:word
+private fn first_field_eligible(conditions:bytes, field) -> usable
   size = conditions.len
   at = 0
   loop:
@@ -28,7 +30,7 @@ private fn first_field_eligible(conditions:bytes, field:word) -> usable:word
 
 # All conditions for a covered field contribute to its shape, including those
 # that could not establish first-field eligibility on their own.
-private fn field_bonus(conditions:bytes, field:word) -> covered bonus:word
+private fn field_bonus(conditions:bytes, field) -> covered bonus
   size = conditions.len
   static for field in [at, seen, equality, membership, range]
     field = 0
@@ -61,8 +63,8 @@ private fn field_bonus(conditions:bytes, field:word) -> covered bonus:word
 # Rust computes the score in u32. Position eleven is the first possible
 # overflow, at 10 - position. The caller observes that subtraction under its
 # own overflow-check setting. The remaining score always follows wrapping u32.
-private fn index_shape(fields conditions:bytes, unique:word) -> score wide:word
-  let eligible match_result bonus_result:word
+private fn index_shape(fields conditions:bytes, unique) -> score wide
+  let eligible match_result bonus_result
   size = fields.len
   value = 0
   overflow = 0
@@ -97,8 +99,8 @@ private fn index_shape(fields conditions:bytes, unique:word) -> score wide:word
 # Index records retain input order. Flag bits encode unique, vector and estimate
 # presence. Each record carries its count and the byte length of its field IDs.
 # Zero selected means no index; otherwise it is the original ordinal plus one.
-fn rank_select(indexes conditions:bytes) -> selected wide:word
-  let result_a result_b:word
+fn rank_select(indexes conditions:bytes) -> selected wide
+  let result_a result_b
   size = indexes.len
   static for field in [at, ordinal, saw_wide, shape_best, shape_ordinal, missing, count_best, count_shape, count_ordinal]
     field = 0

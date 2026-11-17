@@ -2,11 +2,13 @@
 import rac.vive
 import ../rows/range.vive
 
+places: word
+
 places bank:mutbytes
 
 # Rice begins each context at {error_sum=4, drift=0, bias=0, count=1}.
 # Range contexts instead copy the particular table's initial probabilities.
-fn ffv3_reset(bank, initial:bytes, coder contexts:word) -> used:word
+fn ffv3_reset(bank, initial:bytes, coder contexts) -> used
   if coder == 0
     size = contexts <<% 3
     i = 0
@@ -28,8 +30,8 @@ fn ffv3_reset(bank, initial:bytes, coder contexts:word) -> used:word
 
 # Both directions traverse columns in the same order. For decode, row[x]
 # still contains the second previous line until this column is reconstructed.
-private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, row:mutbytes, top older:bytes, w bits write:word)
-  let pred ctx sign diff:word
+private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, row:mutbytes, top older:bytes, w bits write)
+  let pred ctx sign diff
   x = 0
   big = 0
   signed = 1
@@ -61,8 +63,8 @@ private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit b
 
 # Input and reconstructed planar samples live in caller-owned, little-endian
 # planes. start is the first byte in this slice; stride spans the whole picture.
-fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbytes, edit row top older:mutbytes, w h:word, edit start:word, stride bits coder write:word, edit pos:word, stop:word) -> end:word
-  let last next syms:word
+fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbytes, edit row top older:mutbytes, w h, edit start, stride bits coder write, edit pos, stop) -> end
+  let last next syms
   guard 0 < w
   guard 0 < h
   static for field in [w, h]

@@ -3,11 +3,13 @@
 import timestamp.vive
 import ../avutil/subtitle_line.vive
 
+places: word
+
 places text:bytes
 
 # Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
 # and 6 for a closing header. Styles may occur anywhere in a bracket line.
-private fn header_kind(text, edit kind:word)
+private fn header_kind(text, edit kind)
   i = 0
   found = 0
   scan:
@@ -40,8 +42,8 @@ private fn header_kind(text, edit kind:word)
 
 # Text and empty lines both try the native timestamp grammar. Even a failed
 # scan on an empty input can clear errno.
-fn subviewer_line(text, max:word) -> count kind pts span effect:word
-  let stamp duration hit state:word
+fn subviewer_line(text, max) -> count kind pts span effect
+  let stamp duration hit state
   n = 0
   subtitle_line_length(text, edit n)?
   bytes.load(c, text, 0) else event
@@ -119,8 +121,8 @@ private foreign trusted nounwind proc stamp c ff_vive_sv_stamp in job:word pos:w
 private foreign trusted nounwind proc finish c ff_vive_sv_finalize in job:word ok = err =
 private foreign trusted nounwind proc free_print c ff_vive_sv_free in job:word ok = err =
 
-private fn lines(edit buffer:SubViewerBuffer, invalid nomem:word) -> status:word
-  let job raw kind pts duration found:word
+private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
+  let job raw kind pts duration found
   unpack(buffer, job)
   fresh = 1
   start = 0x8000000000000000
@@ -176,12 +178,12 @@ private fn lines(edit buffer:SubViewerBuffer, invalid nomem:word) -> status:word
   status = code
 
 private fn close(take buffer:SubViewerBuffer)
-  let job:word
+  let job
   unpack(buffer, job)
   invoke free_print(job) ?
 
-fn subviewer_header(job invalid nomem:word) -> result:word
-  let tag status:word, buffer:SubViewerBuffer
+fn subviewer_header(job invalid nomem) -> result
+  let tag status, buffer:SubViewerBuffer
   invoke stream(job) else allocation
   invoke seekback(job, 3, code) ?
   if code < 0x8000000000000000

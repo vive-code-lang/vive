@@ -2,11 +2,13 @@ import receipts.vive
 import stdio.vive
 import natural.vive
 
+places: word
+
 # Modes 0, 1 and 2 select transient input, journal replay and journal input.
 # Modes 3 and 4 select canonical replay and canonical input.
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
-private fn record_action(mode op:word, response:bytes) -> action:word
+private fn record_action(mode op, response:bytes) -> action
   guard mode != 0 else answer
   guard mode != 4 else answer
   bytes.read(reason, response, 0, u16be) else failed
@@ -43,8 +45,8 @@ private fn record_action(mode op:word, response:bytes) -> action:word
   answer:
   action = 1
 
-private fn dispatch(mode:word, edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit natural:slots<NaturalCollection>, edit body:bytes, edit scratch out:mutbytes) -> size effective:word
-  let ignored reply:word
+private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit natural:slots<NaturalCollection>, edit body:bytes, edit scratch out:mutbytes) -> size effective
+  let ignored reply
   bytes.load(version, body, 0) else other
   guard version == 1 else other
   bytes.load(op, body, 1) else other
@@ -85,10 +87,10 @@ private fn dispatch(mode:word, edit registry:TypedRegistry, edit receipts:slots<
 # frame boundaries, including replay and switches between document projections.
 private record ClientState registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection>
 
-fn session_apply(edit state:slots<ClientState>, mode:word, edit body:bytes, edit scratch out:mutbytes) -> size action:word
-  let client:ClientState, registry:TypedRegistry, receipts:slots<PackedBytes>, natural:slots<NaturalCollection>, effective:word
+fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scratch out:mutbytes) -> size action
+  let client:ClientState, registry:TypedRegistry, receipts:slots<PackedBytes>, natural:slots<NaturalCollection>, effective
   slots.take(state, 0, client) else initialize
-  unpack(client, registry, receipts, natural)
+  unpack(client, ..)
   goto apply
   initialize:
   slots.reserve(state, 1) else failed
@@ -98,7 +100,7 @@ fn session_apply(edit state:slots<ClientState>, mode:word, edit body:bytes, edit
   apply:
   invoke dispatch(..) else release
   invoke record_action(mode, effective, out, action) else release_result
-  pack(client, registry, receipts, natural)
+  pack(client, ..)
   slots.put(state, 0, client) else impossible
   return
   release_result:
@@ -126,8 +128,8 @@ private fn frame_point_status(body:bytes, out:mutbytes)
   out.u16be[0] = 7
   done:
 
-fn session(edit input scratch out:mutbytes) -> replies:word
-  let state:slots<ClientState>, length byte mode action:word
+fn session(edit input scratch out:mutbytes) -> replies
+  let state:slots<ClientState>, length byte mode action
   count = 0
   slots.init(state, 0) else failed
   next:

@@ -1,6 +1,8 @@
+places: word
+
 # Squaring a signed byte difference in wrapping words gives its nonnegative
 # square. The largest distance is 510, so the ordering is exact.
-private fn png_encode_paeth(left up corner:word, edit value:word)
+private fn png_encode_paeth(left up corner, edit value)
   dl = up -% corner
   du = left -% corner
   dc = dl +% du
@@ -11,7 +13,7 @@ private fn png_encode_paeth(left up corner:word, edit value:word)
   select.le(closest, dl, du, dl, du)
   select.lt(value, dc, closest, corner, best)
 
-private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp:word) -> score:word
+private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
   n = row.len
   scan[0] = kind
   cost = kind
@@ -55,8 +57,8 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp:word) -> s
 # Mixed mode minimizes the sum of absolute signed residuals, counting the
 # filter byte. The first filter wins ties. Reuse one scan buffer for trials
 # and regenerate the winner, keeping workspace independent of filter mode.
-fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp:word) -> score:word
-  let cost:word
+fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
+  let cost
   if mode != 5
     return png_encode_filter(row, prior, scan, mode, bpp)?
   trial = 0

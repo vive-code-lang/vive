@@ -1,8 +1,10 @@
 import slice.vive
 
+places: word
+
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
-private fn slice_bound<T>(edit data:slice<T>, edit key:ref<T>, limit:word) -> pos:word
-  let order:word, item:ref<T>
+private fn slice_bound<T>(edit data:slice<T>, edit key:ref<T>, limit) -> pos
+  let order, item:ref<T>
   slice.len(size, data)
   pos = 0
   guard size != 0 else done
@@ -29,12 +31,12 @@ private fn slice_bound<T>(edit data:slice<T>, edit key:ref<T>, limit:word) -> po
   fail
 
 static for (kind, value) in [(lower, 1), (upper, 2)]
-  fn slice_{kind}_bound<T>(edit data:slice<T>, edit key:ref<T>) -> pos:word
+  fn slice_{kind}_bound<T>(edit data:slice<T>, edit key:ref<T>) -> pos
     limit = value
     invoke slice_bound(data, key, limit, pos) ?
 
 # The position is the first equal key or its insertion index.
-fn slice_binary_search<T>(edit data:slice<T>, edit key:ref<T>) -> pos found:word
+fn slice_binary_search<T>(edit data:slice<T>, edit key:ref<T>) -> pos found
   let item:ref<T>
   invoke slice_lower_bound(..) else invalid
   slice.len(size, data)

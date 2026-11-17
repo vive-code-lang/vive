@@ -2,8 +2,10 @@
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
 import ../../../../core/std/ascii_prefix.vive
 
+places: word
+
 # A format name must match exactly. A URL only needs its four-byte scheme.
-fn play_start_match(text:bytes, url:word) -> live:word
+fn play_start_match(text:bytes, url) -> live
   hit = 0
   if url == 0
     n = text.len
@@ -21,7 +23,7 @@ fn play_start_match(text:bytes, url:word) -> live:word
   done:
   live = hit
 
-fn play_start_target(requested origin:word) -> seek target:word
+fn play_start_target(requested origin) -> seek target
   if requested == 0x8000000000000000
     return 0, 0
   seek = 1
@@ -30,7 +32,7 @@ fn play_start_target(requested origin:word) -> seek target:word
     return
   target = requested +% origin
 
-fn play_start_buffer(setting live:word) -> result:word
+fn play_start_buffer(setting live) -> result
   value = setting & 0xffffffff
   if value >= 0x80000000 && live != 0 return 1
   return value
@@ -51,12 +53,12 @@ private foreign trusted nounwind proc show_status c vive_ffplay_start_status in 
 private foreign trusted nounwind proc dump_format c vive_ffplay_start_dump in frame:word ok = err =
 
 private fn install(take owner:PendingTitle)
-  let address:word
+  let address
   unpack(owner, address)
   invoke publish_title(address) either
 
-fn play_read_presentation(frame:word)
-  let address value:word, owner:PendingTitle
+fn play_read_presentation(frame)
+  let address value, owner:PendingTitle
   invoke have_title(frame) -> seek, lookup
   lookup:
   invoke find_title(frame) -> format, seek

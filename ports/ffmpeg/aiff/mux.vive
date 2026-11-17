@@ -1,9 +1,11 @@
 import container.vive
 import metadata.vive
 
+places: word
+
 places dst:mutbytes
 
-private fn aiff_copy(dst, at:word, src:bytes)
+private fn aiff_copy(dst, at, src:bytes)
   n = src.len
   i = 0
   while i != n
@@ -11,16 +13,15 @@ private fn aiff_copy(dst, at:word, src:bytes)
     dst[at +% i] = b
     i +%= 1
 
-fn aiff_metadata(edit dst, which:word, src:bytes) -> written:word
-  let tag stored:word
+fn aiff_metadata(edit dst, which, src:bytes) -> written
+  let tag stored
   n = src.len
   guard n <= 0xfffffffe
   tag, stored = aiff_metadata_fields(which, n)?
   size = stored +% 8
   cap = dst.len
   guard size <= cap
-  dst.u32be[0] = tag
-  dst.u32be[4] = stored
+  write dst[0] u32be(tag, stored)
   at = 8
   aiff_copy(dst, at, src)?
   if stored != n
@@ -30,8 +31,8 @@ fn aiff_metadata(edit dst, which:word, src:bytes) -> written:word
 
 # Known sizes produce seekable file bytes. Unknown sizes reproduce FFmpeg's
 # zero FORM/COMM/SSND placeholders on a nonseekable output.
-fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known:word) -> written:word
-  let bits align field:word
+fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known) -> written
+  let bits align field
   bits, align, tag = aiff_pcm(codec, channels)?
   guard preferred != 0 else valid_tag
   guard preferred != tag else valid_tag
@@ -84,9 +85,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   bytes.write(dst, AiffForm.kind, version) ?
   pos = 12
   if version != 0x41494646
-    dst.u32be[12] = 0x46564552
-    dst.u32be[16] = 4
-    dst.u32be[20] = 0xa2805140
+    write dst[12] u32be(0x46564552, 4, 0xa2805140)
     pos = 24
   if chan_chunk != 0
     layout = channels -% 3

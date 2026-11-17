@@ -3,11 +3,11 @@ import Vive.Surface.Frame.Operands
 
 namespace Vive.Surface.Frame
 
-private structure Family where
+structure Family where
   names : Array String
   rows : Array (Array String)
 
-private def familyHeader : Parse Family := do
+def familyHeader : Parse Family := do
   Surface.expect "static"; Surface.expect "for"
   let mut names := #[]
   let tuple ← Surface.accept "("

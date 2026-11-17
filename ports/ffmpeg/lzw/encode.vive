@@ -4,7 +4,9 @@ import ../../../core/std/byte_ranges.vive
 
 bytefields LzwWrite 24 pos:u32le@0 cache:u64le@4 held:u8@12 width:u8@13 little:u8@14 gif:u8@15 last:u16le@16 next:u16le@18 limit:u16le@20 unit:u8@22
 
-fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit:word)
+places: word
+
+fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
   guard 9 <= maxbits
   guard maxbits <= 12
   if unit != 64
@@ -26,7 +28,7 @@ fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit:word)
 
 # Match PutBitContext's visible complete words as well as its byte count at
 # each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
-private fn lzw_emit(dst:mutbytes, edit pos cache held:word, width code little unit:word)
+private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   total = held +% width
   if little != 0
     piece = code <<% held
@@ -70,7 +72,7 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held:word, width code little un
 
 # Only dictionary entries with a nonempty prefix need a slot. The code fits
 # in 12 bits and the (prefix, suffix) key in 20, leaving zero as the empty slot.
-fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written:word
+fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written
   n = src.len
   size = dst.len
   static for field in [pos, cache, held, width, little, gif, last, next, limit, unit]
@@ -130,7 +132,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   request = (held >> 3) +% pos
   written = request -% prior
 
-fn lzw_encode_flush(edit state dst:mutbytes) -> written:word
+fn lzw_encode_flush(edit state dst:mutbytes) -> written
   static for field in [pos, cache, held, width, little, gif, last, unit]
     bytes.read(field, state, LzwWrite.field) ?
   prior = (held >> 3) +% pos

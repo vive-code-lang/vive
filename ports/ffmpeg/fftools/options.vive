@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # OptionDef names match whole keys or the part preceding the first stream
 # specifier. A leading slash reads the value from a file when options are applied.
-fn ff_cli_key(key:bytes) -> start length:word
+fn ff_cli_key(key:bytes) -> start length
   size = key.len
   from = 0
   guard size != 0 else scan
@@ -31,12 +33,11 @@ private foreign trusted nounwind proc av_option c ffcli_avopt in host:word i:wor
 private foreign trusted nounwind proc lookup_negative c ffcli_negative in host:word i:word found?:word ok = found err =
 private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:word missing:word why?:word ok = why err =
 
-places argc host status:word
 
 # Roles: unknown, named group, flag, required argument, optional exit argument.
 # add_option's value selects the next argv entry (2), true (1) or false (0).
-private fn split_token(edit host, argc, edit i:word, escaped:word) -> out literal:word ! status:word
-  let next:word, a:word, b:word, c:word, role:word, flag:word, matched:word, neg:word
+private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status:word
+  let next a b c role flag matched neg
   invoke read_token(host, i, a, b, c) else invalid
   next = i +% 1
   guard a == 45 -> dash, output
@@ -110,7 +111,7 @@ private fn split_token(edit host, argc, edit i:word, escaped:word) -> out litera
   literal = 0
 
 fn ff_cli_split(host argc) -> status
-  let out literal why:word
+  let out literal why
   i = 1
   escaped = 0
   token:
@@ -131,8 +132,8 @@ private foreign trusted nounwind proc option_flags c ffcli_flags in host:word i:
 private foreign trusted nounwind proc write_option c ffcli_write in host:word i:word why?:word ok = err = why
 private foreign trusted nounwind proc wrong_group c ffcli_wrong_group in host:word i:word why?:word ok = why err =
 
-fn ff_cli_apply(host count group:word) -> status
-  let flags why:word
+fn ff_cli_apply(host count group) -> status
+  let flags why
   i = 0
   next:
   if i != count
@@ -158,7 +159,7 @@ private foreign trusted nounwind proc flat_option c ffcli_flat_option in host:wo
 private foreign trusted nounwind proc flat_operand c ffcli_flat_operand in host:word i:word why?:word ok = err = why
 
 fn ff_cli_flat(host argc) -> status
-  let a b c used why:word
+  let a b c used why
   i = 1
   literal = 0
   next:

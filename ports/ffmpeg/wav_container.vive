@@ -2,12 +2,13 @@ import wav.vive
 import wav_stream.vive
 import wav_layout.vive
 
+places: word
+
 places src:bytes
-places align mask rate size tag:word
 
 # kind 0 RIFF, 1 RF64, 2 BW64, 3 RIFX. The returned size excludes
 # the first 12 bytes. Wide containers get their real bound from ds64.
-fn wav_container_start(src, strict:word) -> kind left:word
+fn wav_container_start(src, strict) -> kind left
   tag = src.u32le[0]
   form = src.u32le[8]
   guard form == 0x45564157
@@ -41,7 +42,7 @@ fn wav_container_start(src, strict:word) -> kind left:word
   kind = k
   left = n
 
-fn wav_chunk_head(src, kind:word) -> tag size
+fn wav_chunk_head(src, kind) -> tag size
   k = src.u32le[0]
   if kind == 3
     n = src.u32be[4]
@@ -54,11 +55,9 @@ fn wav_chunk_head(src, kind:word) -> tag size
 # Validate ds64's fixed prefix and table extent before an entry is read.
 # riff/data zero are FFmpeg's unpatched nonseekable header. The strict reader
 # consumes to EOF in that case; stock treats the zero as an empty data chunk.
-fn wav_ds64(src, size strict:word) -> left data samples rows:word
+fn wav_ds64(src, size strict) -> left data samples rows
   guard 24 <= size
-  riff = src.u64le[0]
-  n = src.u64le[8]
-  count = src.u64le[16]
+  read src[0] u64le(riff, n, count)
   if strict == 0
     # wavdec reads only dataSize and sampleCount, both as signed offsets.
     # It ignores ds64's outer size and optional table, even on malformed input.
@@ -91,8 +90,8 @@ fn wav_ds64(src, size strict:word) -> left data samples rows:word
 
 # The ordered table includes occurrences of non-data chunks. ID ordering
 # across different names is unrestricted. Repeated names match by occurrence.
-private fn wav_match_entry(src, pos entries:word, edit used:owner, id:word) -> result:word
-  let mark:word
+private fn wav_match_entry(src, pos entries, edit used:owner, id) -> result
+  let mark
   i = 0
   posn = pos
   scan:
@@ -118,7 +117,7 @@ private fn wav_match_entry(src, pos entries:word, edit used:owner, id:word) -> r
 
 # Settle a whole encoded audio extent. Stock includes a seekable odd RF64
 # pad in dataSize. A valid RF64 sample count identifies that single pad.
-fn wav_payload_extent(kind strict count length frame:word) -> size
+fn wav_payload_extent(kind strict count length frame) -> size
   if length == 0xffffffffffffffff
     return length
   if kind != 1
@@ -142,7 +141,7 @@ fn wav_payload_extent(kind strict count length frame:word) -> size
   guard tail == 0
   size = length
 
-fn wav_rifx_format(src, base size strict:word) -> tag channels rate align mask:word
+fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   guard 14 <= size
   code = src.u16be[base]
   at = base +% 2
@@ -195,7 +194,7 @@ fn wav_rifx_format(src, base size strict:word) -> tag channels rate align mask:w
   align = block
   mask = 0
 
-signature wav_signature(edit src) -> tag ch rate align mask offset size big:word
+signature wav_signature(edit src) -> tag ch rate align mask offset size big
 static for (kind, value) in [(demux, 1), (ffmpeg, 0)]
   fn wav_{kind}_info: wav_signature
     strict = value
@@ -215,9 +214,9 @@ fn wav_ffmpeg_audio_info: wav_signature
   pipe = 0
   tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
 
-private fn wav_scan_info(edit src, strict pipe audio_result:word) -> tag ch rate align mask offset size big:word
-  let kind left id raw calculated_pad checked_count:word, used:owner
-  let code channels hz frame speakers:word
+private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate align mask offset size big
+  let kind left id raw calculated_pad checked_count, used:owner
+  let code channels hz frame speakers
   cap = src.len
   guard 12 <= cap
   kind, left = wav_container_start(src, strict)?
@@ -371,7 +370,7 @@ private map wav_swap16 u16be u16le word_identity
 private map wav_swap24 u24be u24le word_identity
 private map wav_swap32 u32be u32le word_identity
 
-fn wav_swap_pcm(src, edit dst:mutbytes, bits:word) -> written:word
+fn wav_swap_pcm(src, edit dst:mutbytes, bits) -> written
   if bits == 8
     invoke wav_swap8(src, dst, written) ?
     return
@@ -384,18 +383,15 @@ fn wav_swap_pcm(src, edit dst:mutbytes, bits:word) -> written:word
   guard bits == 32
   invoke wav_swap32(src, dst, written) ?
 
-proc wav_ds64_size in src:bytes size?:word ok = size err =
-surface {
-  if Word(src.u32le[0]) != 0x34367364 { return; }
-  size := Word(src.u32le[4]);
-  if size < 24 { return; }
-  return size;
-}
-end
+fn wav_ds64_size(src) -> size
+  guard src.u32le[0] == 0x34367364
+  bytes = src.u32le[4]
+  guard 24 <= bytes
+  return bytes
 
 # Stream work holds exactly the table bytes. Each resolved occurrence clears
 # its ID only after the chunk fits the RIFF boundary. EOF rejects unused rows.
-fn wav_table_done(table:bytes) -> entries:word
+fn wav_table_done(table:bytes) -> entries
   n = table.len
   at = 0
   while at != n
@@ -404,7 +400,7 @@ fn wav_table_done(table:bytes) -> entries:word
     at +%= 12
   divmod(entries, id, at, 12) ?
 
-private fn wav_table_find(table:mutbytes, id:word) -> at n:word
+private fn wav_table_find(table:mutbytes, id) -> at n
   cap = table.len
   pos = 0
   next:
@@ -419,8 +415,8 @@ private fn wav_table_find(table:mutbytes, id:word) -> at n:word
   at = pos
   n = value
 
-fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64:word) -> action length pad next flags:word
-  let id raw found_slot:word
+fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> action length pad next flags
+  let id raw found_slot
   if kind == 0
     action, length, pad, next, flags = wav_stream_chunk(src, left, seen)?
     return
@@ -509,7 +505,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64:word) 
   flags = after
 
 
-fn wav_validate_table(table:bytes) -> entries:word
+fn wav_validate_table(table:bytes) -> entries
   cap = table.len
   pos = 0
   while pos != cap
@@ -523,8 +519,8 @@ fn wav_validate_table(table:bytes) -> entries:word
     pos +%= 12
   divmod(entries, id, pos, 12) ?
 
-fn wav_wire_audio(kind strict samples tag channels align wire:word) -> n unit:word
-  let amount:word
+fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
+  let amount
   if wire == 0xffffffffffffffff
     wav_eof_linear(tag)?
   if tag == 17

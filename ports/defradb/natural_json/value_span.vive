@@ -2,33 +2,30 @@
 import string.vive
 import ../bootstrap_typed_fields/utf8.vive
 
-proc span_space in src:bytes at:word next?:word ok = next err =
-surface {
-  pos := at;
-  while pos < Word(src.len) {
-    ch := Word(src[pos]);
-    if ch != 32 && ch != 9 && ch != 10 && ch != 13 { break; }
-    pos = pos +% 1;
-  }
-  return pos;
-}
-end
+places: word
 
-private proc span_digits in src:bytes at:word next?:word ok = next err =
-surface {
-  pos := at;
-  while pos < Word(src.len) && Word(src[pos]) -% 48 < 10 { pos = pos +% 1; }
-  if at < pos { return pos; }
-  return;
-}
-end
+fn span_space(src:bytes, at) -> next
+  pos = at
+  while pos < Word(src.len)
+    ch = Word(src[pos])
+    if ch != 32 && ch != 9 && ch != 10 && ch != 13
+      break
+    pos = pos +% 1
+  return pos
+
+private fn span_digits(src:bytes, at) -> next
+  pos = at
+  while pos < Word(src.len) && Word(src[pos]) -% 48 < 10
+    pos = pos +% 1
+  if at < pos
+    return pos
+  fail
 
 places src:bytes
-places at:word
 
 # Scan a number without converting it. integer_end precedes any fraction or exponent.
-fn span_number(src, at) -> next integer_end:word
-  let end:word
+fn span_number(src, at) -> next integer_end
+  let end
   pos = at
   ch = src[pos]
   if ch == 45
@@ -67,8 +64,8 @@ fn span_number(src, at) -> next integer_end:word
 
 # A container token opens one stack frame. Its closing delimiter is checked
 # by the enclosing scanner before the root kind can be returned.
-private fn span_token(src, at, edit work:mutbytes) -> next kind:word
-  let width:word
+private fn span_token(src, at, edit work:mutbytes) -> next kind
+  let width
   ch = src[at]
   if ch != 110
     guard ch != 116 else truth
@@ -117,8 +114,8 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind:word
 # reason 0 completed, 1 missing value, 2 closing delimiter in value position,
 # 3 EOF after opening, 4 EOF after value, 5 missing comma, 6 missing key,
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
-fn json_span_walk(src, first:word, edit scratch:mutbytes, diagnostic:word) -> next kind nesting reason:word
-  let end token:word
+fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
+  let end token
   size = src.len
   guard size <= 4096
   cap = scratch.len
@@ -241,8 +238,8 @@ fn json_span_walk(src, first:word, edit scratch:mutbytes, diagnostic:word) -> ne
 # is skipped. Trailing whitespace and enclosing delimiters are left to the
 # caller. One byte per open container and space for the current decoded
 # string share scratch. A 4096-byte scratch covers every supported input.
-fn json_value_span(src, at, edit scratch:mutbytes) -> next kind:word
-  let first pos root depth issue end:word
+fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
+  let first pos root depth issue end
   width = src.len
   guard width <= 4096
   invoke span_space(.., first) ?

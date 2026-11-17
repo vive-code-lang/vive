@@ -3,7 +3,9 @@
 import packet.vive
 import ../../avformat/packet/read.vive
 
-fn pcm_raw_read(io packet align bits rate channels bitrate corrupt:word) -> result:word
-  let size:word
+places: word
+
+fn pcm_raw_read(io packet align bits rate channels bitrate corrupt) -> result
+  let size
   size = pcm_packet_size(align, bits, rate, channels, bitrate)?
   result = ff_packet_read(io, packet, size, corrupt)?

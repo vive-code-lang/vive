@@ -1,5 +1,13 @@
 # Specification changes
 
+## Draft 221 / contract 233 — consecutive byte fields
+
+S-FRAME-001 adds typed field sequences over byte views. The frontend snapshots the initial byte offset and emits each checked access in source order. A refused field leaves earlier publications observable. Core uses the existing byte layouts and per-field refusal rules.
+
+## Draft 220 / contract 232 — ordered results and shared place declarations
+
+S-FRAME-001 adds positioned vacant formals, return of taken inputs, named frame states and lexical default place types. Calls bind results in the order declared on success. Record construction and destructuring can forward named fields. Static statement loops accept tuple rows. Core applies its existing physical occupancy, record field and loan rules to the expanded procedures.
+
 ## Draft 219 / contract 231 — borrowed values and record field reads
 
 S-FRAME-001 extends borrow expressions to local bindings and return operands. A named scalar field read uses the declaring module's visibility and duplication rules. VC-005 admits same-view position fields alongside ordinary state inside a private anchored record. Packing and unpacking check the exact origin of each position.
@@ -4207,3 +4215,7 @@ Interface review at `9fb0998c74b0228dc91916775e07a0e1fa057e50`: Reviewed logical
 Interface review at `fb932fd07d993cd76196568f79961a12d564d90a`: Reviewed inferred local loans, direct record field reads and borrowed result publishing against the existing Core lifetime rules.
 
 Interface review at `073e79b2aa4f2f4041896567e49de8d95d918c3e`: Reviewed typed borrow expressions, projected field reads and exact immutable-view admission for nested position fields with ordinary state.
+
+Interface review at `c56196cbe0a411f572cbe153d9d636471f44b8f4`: Review positioned success and failure places, named frame states, lexical type defaults, record forwarding and tuple iteration
+
+Interface review at `7230f2f19065ad46ce45651498702a74c56b9204`: Review packed read and write sequence expansion and per-field refusal visibility

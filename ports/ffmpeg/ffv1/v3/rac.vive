@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 places src table:bytes
 places bank dst rc:mutbytes
-places bit:word
 
 # The seven u32 fields are low, range, cursor, deferred byte (0xffffffff if
 # absent), deferred count, virtual zero count, and exclusive physical end.
-fn ffv3_fill(dst, at size value:word)
+fn ffv3_fill(dst, at size value)
   n = dst.len
   guard at <= n
   left = n -% at
@@ -76,22 +77,19 @@ fn ffv3_default_table(edit dst)
     dst[pos] = n
     pos +%= 1
 
-fn ffv3_encoder_start(dst rc, start limit:word)
+fn ffv3_encoder_start(dst rc, start limit)
   n = dst.len
   guard limit <= n
   guard start <= limit
   guard limit <= 0xffffffff
   n = rc.len
   guard 28 <= n
-  rc.u32le[0] = 0
-  rc.u32le[4] = 0xff00
-  rc.u32le[8] = start
-  rc.u32le[12] = 0xffffffff
+  write rc[0] u32le(0, 0xff00, start, 0xffffffff)
   static for index in [16, 20]
     rc.u32le[index] = 0
   rc.u32le[24] = limit
 
-fn ffv3_decoder_start(src, rc, start limit:word)
+fn ffv3_decoder_start(src, rc, start limit)
   n = src.len
   guard limit <= n
   guard start <= limit
@@ -102,20 +100,15 @@ fn ffv3_decoder_start(src, rc, start limit:word)
   low = src.u16be[start]
   guard low < 0xff00
   pos = start +% 2
-  rc.u32le[0] = low
-  rc.u32le[4] = 0xff00
-  rc.u32le[8] = pos
-  rc.u32le[12] = 0xffffffff
+  write rc[0] u32le(low, 0xff00, pos, 0xffffffff)
   static for index in [16, 20]
     rc.u32le[index] = 0
   rc.u32le[24] = limit
 
 # Flush a carry into the deferred byte and its pending 0xff sequence once the
 # interval is unambiguous. No write occurs past the declared end.
-private fn ffv3_emit(edit dst, rc, edit low range:word)
-  pos = rc.u32le[8]
-  deferred = rc.u32le[12]
-  count = rc.u32le[16]
+private fn ffv3_emit(edit dst, rc, edit low range)
+  read rc[8] u32le(pos, deferred, count)
   limit = rc.u32le[24]
   if low >= 0xff01
     guard low < 0x10000 else carry_out
@@ -141,20 +134,17 @@ private fn ffv3_emit(edit dst, rc, edit low range:word)
   ffv3_fill(dst, pos, count, fill)?
   pos +%= count
   deferred = low >> 8
-  rc.u32le[8] = pos
-  rc.u32le[12] = deferred
-  rc.u32le[16] = 0
+  write rc[8] u32le(pos, deferred, 0)
   shift:
   low &= 255
   low <<%= 8
   range <<%= 8
 
-fn ffv3_put_prob(edit dst rc, probability bit:word)
+fn ffv3_put_prob(edit dst rc, probability bit)
   guard 0 < probability
   guard probability <= 255
   guard bit <= 1
-  low = rc.u32le[0]
-  range = rc.u32le[4]
+  read rc[0] u32le(low, range)
   one = range *% probability >> 8
   guard 0 < one
   guard one < range
@@ -164,14 +154,12 @@ fn ffv3_put_prob(edit dst rc, probability bit:word)
     range = one
   if range < 256
     ffv3_emit(edit dst, rc, edit low, edit range)?
-  rc.u32le[0] = low
-  rc.u32le[4] = range
+  write rc[0] u32le(low, range)
 
-fn ffv3_get_prob(src, rc, probability:word) -> bit
+fn ffv3_get_prob(src, rc, probability) -> bit
   guard 0 < probability
   guard probability <= 255
-  low = rc.u32le[0]
-  range = rc.u32le[4]
+  read rc[0] u32le(low, range)
   one = range *% probability >> 8
   guard 0 < one
   guard one < range
@@ -199,11 +187,10 @@ fn ffv3_get_prob(src, rc, probability:word) -> bit
   over +%= 1
   rc.u32le[20] = over
   save:
-  rc.u32le[0] = low
-  rc.u32le[4] = range
+  write rc[0] u32le(low, range)
   bit = found
 
-fn ffv3_put_bit(edit dst rc, table, bank, at bit:word)
+fn ffv3_put_bit(edit dst rc, table, bank, at bit)
   p = bank[at]
   ffv3_put_prob(edit dst, edit rc, p, bit)?
   i = bit <<% 8
@@ -211,8 +198,8 @@ fn ffv3_put_bit(edit dst rc, table, bank, at bit:word)
   next = table[i]
   bank[at] = next
 
-fn ffv3_get_bit(src, edit rc, table, bank, at:word) -> bit
-  let b:word
+fn ffv3_get_bit(src, edit rc, table, bank, at) -> bit
+  let b
   p = bank[at]
   b = ffv3_get_prob(src, rc, p)?
   i = b <<% 8
@@ -221,7 +208,7 @@ fn ffv3_get_bit(src, edit rc, table, bank, at:word) -> bit
   bank[at] = next
   bit = b
 
-fn ffv3_finish(edit dst rc, termination:word) -> end:word
+fn ffv3_finish(edit dst rc, termination) -> end
   guard termination <= 1
   if termination != 0
     p = 129
@@ -233,11 +220,10 @@ fn ffv3_finish(edit dst rc, termination:word) -> end:word
   ffv3_emit(edit dst, rc, edit low, edit range)?
   range = 255
   ffv3_emit(edit dst, rc, edit low, edit range)?
-  rc.u32le[0] = low
-  rc.u32le[4] = range
+  write rc[0] u32le(low, range)
   end = rc.u32le[8]
 
-fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed:word)
+fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
   guard signed <= 1
   if value == 0
     b = 1
@@ -284,8 +270,8 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed:word)
     at = at +% base +% 11
     ffv3_put_bit(edit dst, edit rc, table, bank, at, sign)?
 
-fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed:word) -> value:word
-  let b:word
+fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
+  let b
   guard signed <= 1
   b = ffv3_get_bit(src, edit rc, table, bank, base)?
   if b == 1

@@ -1,15 +1,16 @@
 import extract.vive
 import ../../../core/std/rational.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
-places duration next:word
 
 # The stock muxer on a nonseekable output stores UINT32_MAX because it
 # cannot go back to fill the count. Count only for this recognized encoding;
 # the ordinary plan validates every chunk again after fixing that one field.
-fn apng_pipe_count(src) -> control frames:word
-  let width height kind size data next:word
+fn apng_pipe_count(src) -> control frames
+  let width height kind size data next
   invoke png_file_header(src, width, height) ?
   at = 33
   actl = 0
@@ -41,8 +42,8 @@ fn apng_pipe_count(src) -> control frames:word
   control = actl
   frames = count
 
-fn apng_pipe_fix(edit dst, control frames:word) -> written:word
-  let size:word
+fn apng_pipe_fix(edit dst, control frames) -> written
+  let size
   dst.u32be[control +% 8] = frames
   kind = 0x6163544c
   n = 8
@@ -51,7 +52,7 @@ fn apng_pipe_fix(edit dst, control frames:word) -> written:word
 
 # Nearest rational whose numerator and denominator both fit a PNG u16.
 # Convergents of the continued fraction bound both fields simultaneously.
-fn apng_fraction(num den:word) -> out_num out_den:word
+fn apng_fraction(num den) -> out_num out_den
   n, d = word_fraction(num, den)?
   static for field in [n, d]
     guard field <= 0x7fffffff
@@ -94,8 +95,8 @@ fn apng_fraction(num den:word) -> out_num out_den:word
 
 # Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
-fn apng_schedule(pts duration next:word, edit fn:word, fd mode:word) -> count previous start:word
-  let unit:word, p:word, end:word, base:word, delta:word, scale:word, threshold:word, frames:word, prior:word, at:word, rem:word
+fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
+  let unit p end base delta scale threshold frames prior at rem
   guard 0 < fn
   guard 0 < fd
   guard mode <= 2
@@ -171,7 +172,7 @@ fn apng_schedule(pts duration next:word, edit fn:word, fd mode:word) -> count pr
   start = at
 
 # The encoder flushes the median of the last three repeat counts.
-fn apng_schedule_tail(a b c available:word) -> count:word
+fn apng_schedule_tail(a b c available) -> count
   select.lt(lo, a, b, a, b)
   select.lt(hi, a, b, b, a)
   select.lt(mid, c, lo, lo, c)
@@ -179,8 +180,8 @@ fn apng_schedule_tail(a b c available:word) -> count:word
   select.lt(count, available, mid, available, mid)
 
 # Advance repeated timestamps by one tick before recording the previous delay.
-fn apng_mux_interval(last next rate scale:word) -> stamp num den:word
-  let n d:word
+fn apng_mux_interval(last next rate scale) -> stamp num den
+  let n d
   at = last +% 1
   select.lt(at, last, next, next, at)
   tick = at -% last
@@ -194,8 +195,8 @@ fn apng_mux_interval(last next rate scale:word) -> stamp num den:word
 
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
-fn apng_mux_header(src, edit dst, single:word) -> first written:word
-  let kind n data next:word
+fn apng_mux_header(src, edit dst, single) -> first written
+  let kind n data next
   at = 0
   pos = 0
   size = 8
@@ -218,8 +219,8 @@ fn apng_mux_header(src, edit dst, single:word) -> first written:word
 
 # Repair an unspecified packet delay. The last packet inherits its predecessor
 # unless the command supplied an explicit final delay.
-fn apng_mux_control(edit src, edit at:word, edit dst, edit duration, last:word, edit fn fd:word, pn pd:word) -> num den written:word
-  let n:word, pos:word, kind:word, size:word, a:word, b:word, freq:word
+fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd, pn pd) -> num den written
+  let n pos kind size a b freq
   if last == 0
     freq = 100000
     invoke apng_fraction(duration, freq, a, b) ?
@@ -233,8 +234,7 @@ fn apng_mux_control(edit src, edit at:word, edit dst, edit duration, last:word, 
   n = 38
   pos = 0
   invoke apng_copy(.., n) ?
-  dst.u16be[28] = a
-  dst.u16be[30] = b
+  write dst[28] u16be(a, b)
   n = 26
   kind = 0x6663544c
   invoke png_encode_chunk(dst, kind, n, size) ?
@@ -244,8 +244,8 @@ fn apng_mux_control(edit src, edit at:word, edit dst, edit duration, last:word, 
 
 # Recognize APNG as soon as its required pre-IDAT control appears. Structural
 # and raster errors after that point belong to the selected APNG decoder.
-fn apng_probe(src) -> found:word
-  let width height kind size data next:word
+fn apng_probe(src) -> found
+  let width height kind size data next
   invoke png_file_header(src, width, height) ?
   pos = 33
   scan:
@@ -261,14 +261,11 @@ fn apng_probe(src) -> found:word
   guard 0 < frames
   return 1
 
-private proc packet_ticks in num:word den:word ticks?:word ok = ticks err =
-surface {
-  return (num *% 100000 +% (den >> 1)) / den;
-}
-end
+private fn packet_ticks(num den) -> ticks
+  return (num *% 100000 +% (den >> 1)) / den
 
-fn apng_raw_clock(index rate scale:word) -> pts duration:word
-  let a b:word
+fn apng_raw_clock(index rate scale) -> pts duration
+  let a b
   divmod(bound, r, 184467440737095, scale) ?
   guard index < bound
   start = index *% scale
@@ -280,8 +277,8 @@ fn apng_raw_clock(index rate scale:word) -> pts duration:word
 
 # FFmpeg's demux path narrows the packet duration to signed 32 bits. A
 # nonpositive packet duration leaves the stream clock at the current PTS.
-fn apng_packet_clock(num den max_fps default_fps pts:word) -> duration next
-  let ticks:word
+fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
+  let ticks
   n = num
   select.eq(d, den, 0, 100, den)
   guard n != 0 else fallback
@@ -303,10 +300,11 @@ fn apng_packet_clock(num den max_fps default_fps pts:word) -> duration next
   duration = packet
   next = pts +% packet
 
-proc apng_frame_bytes in width:word height:word bits:word size?:word ok = size err =
-surface {
-  if width == 0 || height == 0 || width > 0x4000000 || height > 0x4000000 { return; }
-  if width *% height > 0x4000000 || bits > 48 { return; }
-  return ((width *% bits +% 7) >> 3) *% height;
-}
-end
+fn apng_frame_bytes(width height bits) -> size
+  guard 0 < width
+  guard 0 < height
+  guard width <= 0x4000000
+  guard height <= 0x4000000
+  guard width *% height <= 0x4000000
+  guard bits <= 48
+  return ((width *% bits +% 7) >> 3) *% height

@@ -8,8 +8,10 @@ private table key_octet u8
   100 101 108 116 97 108 119 119 100 97 116 97
 end
 
+places: word
+
 fn snapshot_begin(target:bytes, edit state:mutbytes)
-  let copied:word
+  let copied
   width = target.len
   guard width == 36
   static for index in [0, 46, 113]
@@ -25,7 +27,7 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
 
 # Keep the newest field value encountered on the requested ancestry.
 private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
-  let delta lww data at end copied:word
+  let delta lww data at end copied
   filled = slot[0]
   guard filled == 0 else done
   width = body.len
@@ -44,7 +46,7 @@ private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
   done:
 
 # A field CID selects only that field. Go suppresses a field-only null.
-private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible:word
+private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
   snapshot_field(body, keys, edit slot)?
   width = slot[0]
   guard width == 1 else show
@@ -57,8 +59,8 @@ private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible:word
 
 # Feed committed records newest first. Follow the actual parent CID so
 # interleaved documents or unrelated revisions cannot supply a value.
-fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal:word) -> finished:word
-  let same copied visible:word
+fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal) -> finished
+  let same copied visible
   invoke byte_equal(wanted_doc, doc, same) ?
   guard same == 1 else skip
   drop(same)
@@ -107,8 +109,8 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
   skip:
   finished = 0
 
-fn snapshot_result(state:bytes, show_deleted:word, edit output:mutbytes) -> size:word
-  let copied:word
+fn snapshot_result(state:bytes, show_deleted, edit output:mutbytes) -> size
+  let copied
   phase = state[0]
   guard phase == 2 else empty
   deleted = state[1]

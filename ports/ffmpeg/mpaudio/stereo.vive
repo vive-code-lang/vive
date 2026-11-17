@@ -17,13 +17,15 @@ private table stereo_lsf_attenuation u32
   0x200000 0x1ae8a0 0x16a09e 0x1306fe 0x100000 0x0d7450 0x0b504f 0x09837f 0x080000
 end
 
-private fn stereo_get(src:bytes, edit at:word, big:word)
+places: word
+
+private fn stereo_get(src:bytes, edit at, big)
   if big == 0
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
-private fn stereo_put(dst:mutbytes, at big x:word)
+private fn stereo_put(dst:mutbytes, at big x)
   bits = x & 0xffffffff
   if big == 0
     dst.u32le[at] = bits
@@ -32,13 +34,13 @@ private fn stereo_put(dst:mutbytes, at big x:word)
 
 # FFmpeg MULLx first casts its input to signed 32 bits. The fixed
 # intensity and normalization coefficients are nonnegative Q23 words.
-private fn stereo_q23(edit x:word, coeff:word)
+private fn stereo_q23(edit x, coeff)
   sar(x, x, 0, 32)
   x = x *% coeff >> 23 & 0xffffffff
 
 places left right:mutbytes
 
-private fn stereo_ms(edit left right, normalized big:word)
+private fn stereo_ms(edit left right, normalized big)
   end = left.len
   at = 0
   coeff = 0x5a827a
@@ -59,7 +61,7 @@ private fn stereo_ms(edit left right, normalized big:word)
 
 # A nonzero right-channel line permanently closes this short window's
 # intensity region. An out-of-range scale factor skips only its own band.
-private fn stereo_band(edit left right, sf lsf compress mode big bit:word, edit stops intensity:word)
+private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops intensity)
   end = right.len
   flag = stops & bit
   guard flag == 0 else fallback
@@ -109,7 +111,7 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit:word, edit 
 # The right granule supplies the two channels' band geometry and intensity
 # scale factors. Both 576-word native S32 spectra are mutable and distinct.
 # The result counts the lines whose right-hand value was intensity-derived.
-fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compress mode big:word) -> intensityLines:word
+fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compress mode big) -> intensityLines
   guard rate <= 8
   guard block <= 3
   guard mixed <= 1

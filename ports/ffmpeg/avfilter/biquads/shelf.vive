@@ -4,14 +4,16 @@ import sample_io.vive
 
 private foreign trusted nounwind proc shelf_sqrt c vbi_square_root in input:word bits?:word ok = bits err =
 
+places: word
+
 private fn pair_room(a b:bytes)
   static for field in [a, b]
     n = field.len
     guard 24 <= n
 
 # Bass and treble calculate beta through this cancellation-sensitive identity.
-fn biquad_shelf_beta(gain_bits:word) -> result:word
-  let gain one left right:f64, raw:word
+fn biquad_shelf_beta(gain_bits) -> result
+  let gain one left right:f64, raw
   fp.from_bits(gain, gain_bits)
   fp.from_bits(one, 0x3ff0000000000000)
   fp.mul(left, gain, gain)
@@ -23,8 +25,8 @@ fn biquad_shelf_beta(gain_bits:word) -> result:word
   invoke shelf_sqrt(raw, result) ?
 
 # Low and high one-pole shelves differ in ro and the signs of their middle taps.
-fn biquad_shelf_one(edit a b:mutbytes, high gain_bits ro_bits big:word)
-  let one zero half gain ro plus minus alpha n temp root beta0 beta1 a0 a1 b0 b1:f64, raw root_bits:word
+fn biquad_shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
+  let one zero half gain ro plus minus alpha n temp root beta0 beta1 a0 a1 b0 b1:f64, raw root_bits
   pair_room(a, b)?
   guard high <= 1
   guard 0 < gain_bits
@@ -77,7 +79,7 @@ fn biquad_shelf_one(edit a b:mutbytes, high gain_bits ro_bits big:word)
   coefficients(edit a, big, edit a0, edit a1, edit zero)?
   coefficients(edit b, big, edit b0, edit b1, edit zero)?
 
-fn biquad_shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bits big:word)
+fn biquad_shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bits big)
   let one two negtwo gain trig term negative_term alpha plus minus pc mc left right a0 a1 a2 b0 b1 b2 scale:f64
   pair_room(a, b)?
   guard high <= 1
@@ -122,7 +124,7 @@ fn biquad_shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bit
   coefficients(edit b, big, edit b0, edit b1, edit b2)?
 
 # The three output mixes are low shelf, high shelf and tilt shelf.
-fn biquad_shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big:word)
+fn biquad_shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big)
   let g root q gain one k m0 m1 m2:f64
   pair_room(a, m)?
   guard shape <= 2
@@ -155,8 +157,8 @@ fn biquad_shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits
   zdf_taps(edit a, big, edit g, edit k)?
   coefficients(edit m, big, edit m0, edit m1, edit m2)?
 
-fn biquad_tilt_gain(edit b:mutbytes, gain_bits big:word)
-  let raw:word, gain b0 b1 b2:f64
+fn biquad_tilt_gain(edit b:mutbytes, gain_bits big)
+  let raw, gain b0 b1 b2:f64
   n = b.len
   guard 24 <= n
   fp.from_bits(gain, gain_bits)

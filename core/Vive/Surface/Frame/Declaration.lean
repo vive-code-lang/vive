@@ -39,13 +39,7 @@ private def clause (words : List String) := if words.isEmpty then ["-"] else wor
 def parseDeclaration (path : String) (file : Option String) : Parse Declaration := do
   let site ← Surface.peek
   Surface.expect "proc"
-  let first ← Surface.peek
-  let name ← if first.text == "cold" then do
-    discard Surface.take
-    let tail ← if (← Surface.peek).text == "<" then parseWord ["cold","("] else pure ""
-    pure ("cold" ++ tail)
-  else parseWord ["cold","("]
-  let cold ← Surface.accept "cold"
+  let (name,cold) ← procedureName
   let args ← parameters
   Surface.expect "ok"
   let yes ← parseArguments

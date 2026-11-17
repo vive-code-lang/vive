@@ -19,10 +19,10 @@ private foreign trusted nounwind proc comment_start c ff_vive_gifd_comment_start
 private foreign trusted nounwind proc comment_read c ff_vive_gifd_comment_read in job:word size:word ok = err =
 private foreign trusted nounwind proc comment_end c ff_vive_gifd_comment_end in job:word keep:word ok = err =
 
-places job:word
+places: word
 
-private fn signature(job) -> begin:word
-  let b pos:word
+private fn signature(job) -> begin
+  let b pos
   invoke seekback(job, GifScreen.extent) ?
   window = 0
   scan:
@@ -37,14 +37,14 @@ private fn signature(job) -> begin:word
   invoke position(job, pos) ?
   sub(begin, pos, GifSignature.extent)
 
-private fn palette(job flags:word)
-  let size:word
+private fn palette(job flags)
+  let size
   invoke gif_color_table_bytes(flags, size) ?
   if size != 0
     invoke skip(job, size, _) ?
 
 private fn blocks(job)
-  let pending ended reached:word
+  let pending ended reached
   again:
   invoke block_window(job, pending, ended) ?
   guard ended != 1 else done
@@ -58,12 +58,12 @@ private fn blocks(job)
   done:
 
 resource Comment owner:word
-private fn close_comment(take token:Comment, keep:word)
-  let job:word
+private fn close_comment(take token:Comment, keep)
+  let job
   unpack(token, job)
   invoke comment_end(job, keep) ?
 private fn finish_comment(job, take token:Comment)
-  let size:word
+  let size
   block:
   invoke read(job, 1, size, _) else stop
   if size != 0
@@ -82,8 +82,8 @@ private fn comment(job)
   pack(token, owner)
   invoke finish_comment(..) ?
 
-private fn graphic_control(job default_delay:word) -> elapsed:word
-  let n data:word
+private fn graphic_control(job default_delay) -> elapsed
+  let n data
   invoke read(job, 1, n, _) ?
   eq(n, GifControlBody.extent) -> control, other
   control:
@@ -100,8 +100,8 @@ private fn graphic_control(job default_delay:word) -> elapsed:word
 
 # NETSCAPE2.0 and ANIMEXTS1.0 carry the same repetition record.
 # A short positive AVIO read cannot supply bytes missing from a loop record.
-private fn application(job) -> stop:word
-  let n recognized got payload size:word
+private fn application(job) -> stop
+  let n recognized got payload size
   invoke read(job, 1, n, _) ?
   guard n != 0 else end_record
   eq(n, GifAppId.extent) -> identifier, discard
@@ -129,8 +129,8 @@ private fn application(job) -> stop:word
   end_record:
   stop = 1
 
-private fn scan(job default_delay gflags:word) -> frames ticks:word
-  let type subtype elapsed stop flags:word
+private fn scan(job default_delay gflags) -> frames ticks
+  let type subtype elapsed stop flags
   images = 0
   duration = 0
   palette(job, gflags)?
@@ -170,8 +170,8 @@ private fn scan(job default_delay gflags:word) -> frames ticks:word
   frames = images
   ticks = duration
 
-fn gif_demux_header(job seekable default_delay:word)
-  let begin screen:word
+fn gif_demux_header(job seekable default_delay)
+  let begin screen
   begin = signature(job)?
   invoke read(job, 7, screen, _) ?
   width = screen & 65535

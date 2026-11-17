@@ -4,9 +4,11 @@ import timestamp.vive
 
 resource RealTextBuffer job:word
 
+places: word
+
 # Classify the chunk using the native tag prefixes: window (2), timed event
 # (1) or continuation (0). Both prefix matches ignore ASCII case.
-fn realtext_chunk(text:bytes) -> kind:word
+fn realtext_chunk(text:bytes) -> kind
   match = 0
   invoke ascii_prefix(text, 0, "<window", 1, match) ?
   if match == 1
@@ -28,8 +30,8 @@ private foreign trusted nounwind proc clear c ff_vive_rt_clear in job:word ok = 
 private foreign trusted nounwind proc finish c ff_vive_rt_finalize in job:word ok = err =
 private foreign trusted nounwind proc free_print c ff_vive_rt_free in job:word ok = err =
 
-private fn events(edit buffer:RealTextBuffer, edit duration:word, invalid nomem:word) -> status:word
-  let job n kind found has_end pts end:word
+private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> status
+  let job n kind found has_end pts end
   unpack(buffer, job)
   read:
   invoke chunk(job, n, kind) else broken
@@ -84,12 +86,12 @@ private fn events(edit buffer:RealTextBuffer, edit duration:word, invalid nomem:
   status = code
 
 private fn close_buffer(take buffer:RealTextBuffer)
-  let job:word
+  let job
   unpack(buffer, job)
   invoke free_print(job) ?
 
-fn realtext_header(job max invalid nomem:word) -> result:word
-  let made duration effect status:word, buffer:RealTextBuffer
+fn realtext_header(job max invalid nomem) -> result
+  let made duration effect status, buffer:RealTextBuffer
   invoke stream(job, made) ?
   invoke realtext_clock("60", max, duration, effect) ?
   invoke scan_state(effect) ?

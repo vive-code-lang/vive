@@ -4,13 +4,14 @@ import stock_idct.vive
 import progressive.vive
 import adobe.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
 places block coeff state:owner
-places pos:word
 
-private fn jpeg_store_block(edit state block, dst, base bx by ac:word)
-  let width height offset precision:word
+private fn jpeg_store_block(edit state block, dst, base bx by ac)
+  let width height offset precision
   precision = state[11]?
   at = base +% 8
   width = state[at]?
@@ -63,8 +64,8 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac:word)
   guard row >= 8 else row
   done:
 
-private fn jpeg_unit(src, edit state block, edit dst, base bx by:word, edit pos byte left:word)
-  let quant dc ac pred precision:word
+private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte left)
+  let quant dc ac pred precision
   precision = state[11]?
   at = base +% 3
   quant = state[at]?
@@ -81,8 +82,8 @@ private fn jpeg_unit(src, edit state block, edit dst, base bx by:word, edit pos 
   state[at] = pred
   jpeg_store_block(edit state, edit block, dst, base, bx, by, nz)?
 
-private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my:word, edit pos byte left:word)
-  let ns index profile:word
+private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
+  let ns index profile
   profile = state[8]?
   ns = state[67]?
   i = 0
@@ -126,8 +127,8 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my:word, edit pos 
   invoke jpeg_lossless_color(state, coeff, dst, mx, my) ?
   done:
 
-private fn jpeg_grid(edit state, edit cols rows:word)
-  let ns index width height:word
+private fn jpeg_grid(edit state, edit cols rows)
+  let ns index width height
   ns = state[67]?
   if ns == 1
     index = state[356]?
@@ -155,7 +156,7 @@ private fn jpeg_grid(edit state, edit cols rows:word)
   divmod(rows, rem, height, mv) ?
 
 private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
-  let ri mask done eob profile:word
+  let ri mask done eob profile
   cols = 0
   rows = 0
   jpeg_grid(edit state, edit cols, edit rows)?
@@ -202,8 +203,8 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
 
 # Progressive coefficients are dequantized exactly once, after the final scan.
 private fn jpeg_render(src, edit state block coeff, edit dst)
-  let n width height:word
-  let value quant:word
+  let n width height
+  let value quant
   n = state[2]?
   i = 0
   base = 0
@@ -247,8 +248,8 @@ private fn jpeg_render(src, edit state block coeff, edit dst)
   i +%= 1
   guard i >= n else plane
 
-fn mjpeg_info(edit src) -> width height layout pixel_bytes:word
-  let state:owner, w h mode size:word
+fn mjpeg_info(edit src) -> width height layout pixel_bytes
+  let state, w h mode size
   tag = src.u16be[0]
   guard tag == 0xffd8
   owner.new(state, 390) ?
@@ -266,8 +267,8 @@ fn mjpeg_info(edit src) -> width height layout pixel_bytes:word
   drop(state)
   fail
 
-private fn jpeg_decode_method(edit src, edit dst, method:word) -> written consumed:word
-  let state block coeff:owner, count done size amount profile:word
+private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
+  let state block coeff, count done size amount profile
   tag = src.u16be[0]
   guard tag == 0xffd8
   owner.new(state, 390) ?
@@ -310,7 +311,7 @@ private fn jpeg_decode_method(edit src, edit dst, method:word) -> written consum
 
 # The public command selects the pinned integer transform. The equation export
 # permits the same entropy/scan path to be checked against the mathematical IDCT.
-signature decode_signature(edit src, edit dst) -> written consumed:word
+signature decode_signature(edit src, edit dst) -> written consumed
 fn mjpeg_decode: decode_signature
   method = 0
   written, consumed = jpeg_decode_method(edit src, edit dst, method)?

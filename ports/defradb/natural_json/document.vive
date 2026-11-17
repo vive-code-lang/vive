@@ -4,21 +4,20 @@ import ../../../core/std/ascii.vive
 import ../../../core/std/byte_copy.vive
 import ../bootstrap_typed_client/natural_mapping.vive
 
-# JSON whitespace is narrower than the standard ASCII whitespace class.
-proc json_space in src:bytes at:word next?:word ok = next err =
-surface {
-  pos := at;
-  while pos < Word(src.len) {
-    ch := Word(src[pos]);
-    if ch != 32 && ch != 9 && ch != 10 && ch != 13 { break; }
-    pos = pos +% 1;
-  }
-  return pos;
-}
-end
+places: word
 
-fn json_integer(src:bytes, at:word) -> next bits:word
-  let end magnitude:word
+# JSON whitespace is narrower than the standard ASCII whitespace class.
+fn json_space(src:bytes, at) -> next
+  pos = at
+  while pos < Word(src.len)
+    ch = Word(src[pos])
+    if ch != 32 && ch != 9 && ch != 10 && ch != 13
+      break
+    pos = pos +% 1
+  return pos
+
+fn json_integer(src:bytes, at) -> next bits
+  let end magnitude
   ch = src[at]
   pos = at
   if ch == 45
@@ -41,8 +40,8 @@ fn json_integer(src:bytes, at:word) -> next bits:word
     return
   bits = magnitude
 
-fn json_field_slot(layout key:bytes) -> slot kind:word
-  let tag start width same:word
+fn json_field_slot(layout key:bytes) -> slot kind
+  let tag start width same
   count = layout[0]
   i = 0
   find:
@@ -56,8 +55,8 @@ fn json_field_slot(layout key:bytes) -> slot kind:word
   slot = i
   kind = tag
 
-private fn json_scalar(src:bytes, at kind:word, edit dst:mutbytes) -> next width:word
-  let bits:word
+private fn json_scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
+  let bits
   ch = src[at]
   if ch == 110
     marker = src.u32be[at]
@@ -94,8 +93,8 @@ private fn json_scalar(src:bytes, at kind:word, edit dst:mutbytes) -> next width
   next = end
 
 # Validate every occurrence, retaining the last scalar for each declared key.
-private fn json_members(src layout:bytes, edit work:mutbytes) -> first second:word
-  let pos end slot kind key_width width:word
+private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
+  let pos end slot kind key_width width
   invoke json_space(src, 0, pos) ?
   ch = src[pos]
   guard ch == 123
@@ -144,8 +143,8 @@ private fn json_members(src layout:bytes, edit work:mutbytes) -> first second:wo
   first = a
   second = b
 
-private fn json_emit_field(work:bytes, slot width:word, edit out:mutbytes, at:word) -> next:word
-  let copied:word
+private fn json_emit_field(work:bytes, slot width, edit out:mutbytes, at) -> next
+  let copied
   if width == 0
     return at
   out[at] = slot
@@ -158,8 +157,8 @@ private fn json_emit_field(work:bytes, slot width:word, edit out:mutbytes, at:wo
 
 # Consume the SDL binder's framed request and emit one framed natural mutation.
 # An empty DocID selects create. A 40-byte DocID selects a multi-field patch.
-fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used:word
-  let a b after end copied:word
+fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
+  let a b after end copied
   n = src.len
   guard n <= 4096
   invoke valid_utf8(src) ?

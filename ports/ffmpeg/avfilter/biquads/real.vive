@@ -2,7 +2,9 @@
 
 # Samples in S16P and FLTP use binary32 arithmetic in FFmpeg. S32P and DBLP
 # use binary64. Each concrete row supplies a fixed precision.
-signature biquad_signature(single a b:word) -> out:word
+places: word
+
+signature biquad_signature(single a b) -> out
 static for kind in [add, sub, mul]
   fn biquad_{kind}: biquad_signature
     let x32 y32:f32, x64 y64:f64
@@ -17,8 +19,8 @@ static for kind in [add, sub, mul]
     fp.kind(x32, x32, y32)
     fp.bits(out, x32)
 
-fn biquad_product_sum(single x a y b:word) -> sum:word
-  let left right:word
+fn biquad_product_sum(single x a y b) -> sum
+  let left right
   left = biquad_mul(single, x, a)?
   right = biquad_mul(single, y, b)?
   sum = biquad_add(single, left, right)?

@@ -1,9 +1,9 @@
 import collections.vive
 
-places a b result:word
+places: word
 
 # Reuse one caller-owned buffer in both tables, then drop it before any get.
-private fn populated(edit a b, c d:word) -> registry:Registry
+private fn populated(edit a b, c d) -> registry:Registry
   let input:owner
   left = 0
   right = 1
@@ -37,7 +37,7 @@ private fn populated(edit a b, c d:word) -> registry:Registry
   failed:
   fail
 
-fn observe(edit a b, c d selector handle field:word) -> result
+fn observe(edit a b, c d selector handle field) -> result
   let registry:Registry, view:ref<Registry>
   invoke populated(..) else failed
   view = &registry
@@ -51,23 +51,23 @@ fn observe(edit a b, c d selector handle field:word) -> result
   failed:
   fail
 
-private fn match_field(edit view:ref<Registry>, selector row field expected:word, edit mask:word)
-  let value:word
+private fn match_field(edit view:ref<Registry>, selector row field expected, edit mask)
+  let value
   mask <<%= 1
   invoke collection_get(view, selector, row, ..) else done
   guard value == expected else done
   mask +%= 1
   done:
 
-private fn match_absent(edit view:ref<Registry>, selector row field:word, edit mask:word)
-  let value:word
+private fn match_absent(edit view:ref<Registry>, selector row field, edit mask)
+  let value
   mask <<%= 1
   invoke collection_get(view, selector, row, ..) else absent
   return
   absent:
   mask +%= 1
 
-fn observe_all(edit a b, c d:word) -> result
+fn observe_all(edit a b, c d) -> result
   let registry:Registry, view:ref<Registry>
   left = 0
   right = 1

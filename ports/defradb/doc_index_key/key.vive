@@ -1,5 +1,7 @@
+places: word
+
 # A zero short ID omits the numeric segment. Alias prefixes end in a slash.
-fn doc_index_key(dst:mutbytes, val id:word, alias:word) -> used:word
+fn doc_index_key(dst:mutbytes, val id, alias) -> used
   guard alias <= 1
   # Big-endian "/d/s" for the primary key and "/d/r" for aliases.
   select.eq(header, alias, 0, 0x2f642f73, 0x2f642f72)

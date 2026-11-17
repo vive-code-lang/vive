@@ -4,13 +4,15 @@ import utf8_search.vive
 # later empty separators advance by one scalar. State 2 is fused.
 private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word reverse:word kind:word remaining:word state:word pending:word
 
+places: word
+
 places iter:Utf8Split@text&pat
 places needle:Utf8Str@pat
 places view:Utf8Str@text
 places pat text:ref<Utf8String>
 
-private fn open_split(edit text, edit view, edit pat, edit needle, val backward policy limit:word) -> iter
-  let hay:Utf8Str@text, pattern:Utf8Str@pat, size width:word
+private fn open_split(edit text, edit view, edit pat, edit needle, val backward policy limit) -> iter
+  let hay:Utf8Str@text, pattern:Utf8Str@pat, size width
   invoke utf8_str_len(text, view, size) ?
   if limit <= 1
     invoke utf8_str_len(pat, needle, width) ?
@@ -25,7 +27,7 @@ private fn open_split(edit text, edit view, edit pat, edit needle, val backward 
   remaining = limit
   state = 0
   pending = 0
-  pack(iter, hay, pattern, width, key, reverse, kind, remaining, state, pending)
+  pack(iter, ..)
   return
   held:
   drop(hay)
@@ -38,7 +40,7 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}: str_signature
     invoke open_split(text, view, pat, needle, value, 0, 18446744073709551615, iter) ?
 
-signature str_signatures(edit text, edit view, edit pat, edit needle, val limit:word) -> iter
+signature str_signatures(edit text, edit view, edit pat, edit needle, val limit) -> iter
 static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
   fn utf8_str_{kind}: str_signatures
     invoke open_split(text, view, pat, needle, value, 0, limit, iter) ?
@@ -52,8 +54,8 @@ fn utf8_str_split_inclusive: str_signature
 
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
-private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending:word) -> at rest:word
-  let octets:slice<u8>, value:word
+private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending) -> at rest
+  let octets:slice<u8>, value
   if pending != 0
     mask = pending
     goto hit
@@ -75,7 +77,7 @@ private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending:wo
   fail
 
 fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
-  let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest:word
+  let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest
   with edit iter as hay pattern width key reverse kind remaining state pending
     next:
     guard state != 2 else exhausted

@@ -1,6 +1,8 @@
 import table.vive
 
-private fn seeded(edit target sibling first:word, kept:word) -> table:Table
+places: word
+
+private fn seeded(edit target sibling first, kept) -> table:Table
   let input:owner
   invoke table_create(table) else refused
   owner.from(input, first) else drop_table
@@ -16,7 +18,7 @@ private fn seeded(edit target sibling first:word, kept:word) -> table:Table
   refused:
   fail
 
-private fn read_table(edit table:Table, handle field:word) -> value:word
+private fn read_table(edit table:Table, handle field) -> value
   view = &table
   invoke table_get(view, ..) else absent
   drop(view)
@@ -28,8 +30,8 @@ private fn read_table(edit table:Table, handle field:word) -> value:word
 # Phase 0 reports update admission. Phases 1, 2, and 4 read after update,
 # delete, and reuse. Phase 3 checks the vacant and out-of-range refusals.
 # Phase 5 returns the updated first field after a full same-table history.
-fn point(edit target:word, which field phase:word, edit first:word, kept:word, edit next tail:word, reuse:word) -> result:word
-  let table:Table, input:owner, saved actual:word
+fn point(edit target, which field phase, edit first, kept, edit next tail, reuse) -> result
+  let table:Table, input:owner, saved actual
   zero = 0
   outside = 2
   sibling = target ^ 1
@@ -95,7 +97,7 @@ fn point(edit target:word, which field phase:word, edit first:word, kept:word, e
   refused:
   fail
 
-fn main() -> result:word
+fn main() -> result
   target = 0
   which = 0
   field = 0

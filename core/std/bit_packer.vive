@@ -4,15 +4,17 @@
 # whole output word. Finishing or cancelling consumes it.
 resource LEBitWriter next:word cache:word held:word
 
+places: word
+
 places writer:LEBitWriter
 
-fn bits_le_begin(start:word) -> writer
+fn bits_le_begin(start) -> writer
   next = start
   cache = 0
   held = 0
-  pack(writer, next, cache, held)
+  pack(writer, ..)
 
-fn bits_le_position(edit writer) -> pos:word
+fn bits_le_position(edit writer) -> pos
   with edit writer as next cache held
     guard held <= 31
     n = 0xffffffffffffffff -% held >> 3
@@ -23,7 +25,7 @@ fn bits_le_position(edit writer) -> pos:word
 
 # Append at most 32 low bits. On success, write a complete little-endian word
 # whenever available. The remaining bits are owned by the writer.
-fn bits_le_append(edit dst:mutbytes, edit writer, width value:word)
+fn bits_le_append(edit dst:mutbytes, edit writer, width value)
   with edit writer as next cache held
     guard width <= 32
     guard held <= 31
@@ -48,7 +50,7 @@ fn bits_le_append(edit dst:mutbytes, edit writer, width value:word)
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.
-fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes:word ! writer
+fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes ! writer
   with move writer as next cache held
     guard held <= 31
     size = dst.len
@@ -64,5 +66,5 @@ fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes:word ! writer
     return next
 
 fn bits_le_cancel(take writer)
-  let next cache held:word
-  unpack(writer, next, cache, held)
+  let next cache held
+  unpack(writer, ..)

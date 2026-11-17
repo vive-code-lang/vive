@@ -1,29 +1,30 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/bit_reader.vive
 
+places: word
+
 # FFmpeg's sequence reader advances at most eight bits past the logical end.
 # A containing packet may already hold another OBU after this one.
-private proc av1_advance in pos:word cap:word width:word ok = err =
-surface -> pos {
-  next := pos +% width;
-  if next < cap { return next; }
-  return cap;
-}
-end
+private fn av1_advance(edit pos, cap width)
+  next = pos +% width
+  if next < cap
+    pos = next
+    return
+  pos = cap
+  return
 
 places src:bytes
-places cap limit pos:word
 
 # FFmpeg consumes the padded value on both complete and truncated fields.
-private fn av1_field(src, edit pos, cap width:word, edit value:word)
-  let field:word
+private fn av1_field(src, edit pos, cap width, edit value)
+  let field
   invoke bits_peek_u8(.., field) else advance
   advance:
   value = field
   invoke av1_advance(..) ?
 
 # The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
-private fn av1_color(src, edit pos, cap profile:word) -> depth mono chroma_x chroma_y position description primaries transfer matrix range:word
+private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y position description primaries transfer matrix range
   static for field in [high, parsed_description, parsed_matrix, parsed_primaries, parsed_transfer, twelve, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_range]
     field = 0
   invoke av1_field(.., 1, high) ?
@@ -97,7 +98,7 @@ private fn av1_uvlc(src, edit pos, limit cap)
   if zeros < 32
     invoke av1_advance(.., zeros) ?
 
-private fn av1_operating_points(src, edit pos, limit cap, edit level tier:word)
+private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   static for field in [flag, initial_display, last, op_level, op_tier, parsed_level, parsed_tier, model, delay_width]
     field = 0
   invoke av1_field(.., 1, flag) ?
@@ -142,7 +143,7 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier:word)
   level = parsed_level
   tier = parsed_tier
 
-private fn av1_sequence_tools(src, edit pos, cap reduced:word)
+private fn av1_sequence_tools(src, edit pos, cap reduced)
   static for field in [flag, height, order_hint, screen, width]
     field = 0
   static for field in [width, height]
@@ -176,8 +177,8 @@ private fn av1_sequence_tools(src, edit pos, cap reduced:word)
 
 # A truncated sequence still publishes its parsed parameters. Keep the final
 # logical length status separate from the thirteen fields.
-fn av1_sequence_payload(src, limit) -> profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid:word
-  let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range:word
+fn av1_sequence_payload(src, limit) -> profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid
+  let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range
   static for field in [parsed_level, parsed_profile, parsed_tier, reduced, pos]
     field = 0
   cap = limit +% 8

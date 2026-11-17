@@ -1,9 +1,11 @@
 import ../bootstrap_typed_fields/document.vive
 
+places: word
+
 # One input view contains one kind byte and at most 64 payload bytes.
 # Ordinary refusal returns a reason. Unsupported kinds retain their tag.
 fn decode_field(edit frame:bytes) -> field:Field ! reason:word
-  let size:word, tag:word, payload:word, bits:word
+  let size tag payload bits
   size = frame.len
   guard size <= 65 else too_large
   bytes.load(tag, frame, 0) else malformed
@@ -49,7 +51,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
 
 # Decode before touching the document. The insertion consumes the new field
 # only when the destination is empty and in range.
-fn put_frame(edit doc:TypedDocument, edit slot:word, edit frame:bytes) ! reason:word
+fn put_frame(edit doc:TypedDocument, edit slot, edit frame:bytes) ! reason:word
   let field:Field
   invoke decode_field(..) -> insert, refused
   insert:

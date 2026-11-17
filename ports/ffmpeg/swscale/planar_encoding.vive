@@ -1,6 +1,8 @@
+places: word
+
 # Three signed 16-bit coefficients packed R, G, B from low to high. Each
 # row is the corresponding inverse matrix quantized to FFmpeg's Q15 scale.
-fn sws_rgb_matrix(matrix:word) -> yy uu vv:word
+fn sws_rgb_matrix(matrix) -> yy uu vv
   if matrix != 1
     guard matrix == 2 -> rec601, other
     other:
@@ -23,10 +25,9 @@ fn sws_rgb_matrix(matrix:word) -> yy uu vv:word
   vv = 0xf6e4d0e33838
 
 places src:bytes
-places value:word
 
-fn sws_read_rgb(src, layout pos:word) -> r g b:word
-  let rgb:word, tmp:word
+fn sws_read_rgb(src, layout pos) -> r g b
+  let rgb tmp
   if layout <= 1
     rgb = src.u24be[pos]
     goto split
@@ -44,8 +45,8 @@ fn sws_read_rgb(src, layout pos:word) -> r g b:word
   r = b
   b = tmp
 
-fn sws_rgb_dot(r g b:word, edit weights:word) -> value
-  let weight:word, term:word
+fn sws_rgb_dot(r g b, edit weights) -> value
+  let weight term
   sext(weight, weights, 16)
   value = r *% weight
   weight = weights >> 16
@@ -59,8 +60,8 @@ fn sws_rgb_dot(r g b:word, edit weights:word) -> value
 
 # Convert the signed 15-bit intermediate from limited to full range. These
 # integer factors map 16..235 luma or 16..240 chroma to 0..255.
-fn sws_expand_range(edit value, range:word, edit uv:word)
-  let coeff:word, offset:word
+fn sws_expand_range(edit value, range, edit uv)
+  let coeff offset
   guard range == 2 else done
   select.eq(coeff, uv, 0, 19078, 18652)
   select.eq(offset, uv, 0, 39084288, 38207488)
@@ -75,8 +76,8 @@ fn sws_clamp_byte(edit value)
   select.lt(value, value, 0x8000000000000000, value, 0)
   select.le(value, value, 255, value, 255)
 
-fn sws_luma_plane(edit src, dst:mutbytes, edit layout range:word, w h s0 y0 ss ys bpp:word, edit yy:word, special:word)
-  let y:word, x:word, rp:word, wp:word, r:word, g:word, b:word, value:word, zero:word
+fn sws_luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp, edit yy, special)
+  let y x rp wp r g b value zero
   zero = 0
   y = 0
   row:
@@ -115,8 +116,8 @@ fn sws_luma_plane(edit src, dst:mutbytes, edit layout range:word, w h s0 y0 ss y
 
 # Packed RGB reader's effective chroma grid. On even-width 4:2:x inputs the
 # horizontal pair is combined before the Q14 chroma sample is rounded.
-fn sws_rgb_samples(edit src, edit image:owner, edit layout:word, iw h s0 ss bpp:word, edit half uu vv:word)
-  let y:word, x:word, pos:word, index:word, r:word, g:word, b:word, nr:word, ng:word, nb:word, u:word, v:word, bias:word, shift:word
+fn sws_rgb_samples(edit src, edit image:owner, edit layout, iw h s0 ss bpp, edit half uu vv)
+  let y x pos index r g b nr ng nb u v bias shift
   select.eq(bias, half, 0, 4194560, 8389120)
   select.eq(shift, half, 0, 9, 10)
   index = 0

@@ -2,7 +2,9 @@
 import ../flac_framing.vive
 import ../flac_layout.vive
 
-fn probe_flac_info(extra:bytes, edit channels:word) -> maxBlock mask:word
+places: word
+
+fn probe_flac_info(extra:bytes, edit channels) -> maxBlock mask
   n = extra.len
   guard n == 34
   limit = extra.u16be[2]
@@ -10,8 +12,8 @@ fn probe_flac_info(extra:bytes, edit channels:word) -> maxBlock mask:word
   maxBlock = limit
   mask = channels
 
-fn probe_flac_samples(packet:bytes, channels rate depth maxBlock:word) -> samples:word
-  let block mode strategy number first:word
+fn probe_flac_samples(packet:bytes, channels rate depth maxBlock) -> samples
+  let block mode strategy number first
   zero = 0
   block, mode, strategy, number, first = flac_parse_frame_header(packet, zero, channels, rate, depth, maxBlock)?
   samples = block

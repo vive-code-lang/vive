@@ -2,13 +2,15 @@
 import config.vive
 import slice.vive
 
+places: word
+
 # A call uses either a physical input slice (including its trailer) or an
 # output buffer. Its first byte belongs to one range coder throughout.
-fn ffv3_model(edit q:mutbytes, depth model:word) -> used:word
+fn ffv3_model(edit q:mutbytes, depth model) -> used
   invoke ffv3_quant_defaults(q, depth, model) ?
   used = 2560
 
-fn ffv3_tables(edit defs trans:mutbytes, custom:word) -> ready:word
+fn ffv3_tables(edit defs trans:mutbytes, custom) -> ready
   invoke ffv3_default_table(defs) ?
   if custom == 1
     invoke ffv3_stock_transitions(trans) ?
@@ -17,8 +19,8 @@ fn ffv3_tables(edit defs trans:mutbytes, custom:word) -> ready:word
   done:
   ready = 1
 
-fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload:word) -> actual pos:word
-  let crc:word
+fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload) -> actual pos
+  let crc
   zero = 0
   if write == 0
     n = src.len

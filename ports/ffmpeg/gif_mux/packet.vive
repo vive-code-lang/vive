@@ -3,9 +3,11 @@
 import ../gif_wire/fields.vive
 import ../../../core/std/signed_arithmetic.vive
 
+places: word
+
 # Only a leading sequence of extension blocks can contain the packet delay.
-fn gif_delay_position(src:bytes, at:word) -> offset:word
-  let after:word
+fn gif_delay_position(src:bytes, at) -> offset
+  let after
   n = src.len
   pos = at
   extension:
@@ -30,8 +32,8 @@ fn gif_delay_position(src:bytes, at:word) -> offset:word
 
 # Plan writes before FFmpeg releases the preceding packet. On a bad first
 # application block the original writer has already emitted the screen header.
-fn gif_mux_layout(src:bytes, first:word) -> prefix body delay trailer valid:word
-  let extra found:word
+fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
+  let extra found
   n = src.len
   head = 0
   start = 0
@@ -90,8 +92,8 @@ fn gif_mux_layout(src:bytes, first:word) -> prefix body delay trailer valid:word
 
 # Input presence is supplied by the host. Signed arithmetic handles timestamps
 # across the full AVPacket time domain before reducing to centiseconds.
-fn gif_mux_duration(previous next timed final final_delay duration retained:word) -> ticks:word
-  let bounded:word
+fn gif_mux_duration(previous next timed final final_delay duration retained) -> ticks
+  let bounded
   if timed != 0
     invoke i64_saturating_sub(next, previous, delta) ?
     invoke i64_clamp(delta, 0, 65535, bounded) ?
@@ -103,13 +105,8 @@ fn gif_mux_duration(previous next timed final final_delay duration retained:word
   select.eq(delta, duration, 0, retained, duration)
   invoke i64_clamp(delta, 0, 65535, ticks) ?
 
-fn gif_mux_loop(dst:mutbytes, repeats:word)
+fn gif_mux_loop(dst:mutbytes, repeats)
   n = dst.len
   guard 19 <= n
   guard repeats <= 65535
-  dst.u24be[0] = 0x21ff0b
-  dst.u64be[3] = 0x4e45545343415045
-  dst.u24be[11] = 0x322e30
-  dst.u16be[14] = 0x0301
-  dst.u16le[16] = repeats
-  dst.u8[18] = 0
+  write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

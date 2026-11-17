@@ -1,9 +1,10 @@
+places: word
+
 places src:bytes
 places dst:mutbytes
-places big bits channels written:word
 
 # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
-private fn frame_load(src, at bits big:word) -> x:word
+private fn frame_load(src, at bits big) -> x
   if bits == 16
     if big == 0
       return src.u16le[at]
@@ -12,7 +13,7 @@ private fn frame_load(src, at bits big:word) -> x:word
     return src.u32le[at]
   x = src.u32be[at]
 
-private fn frame_store(dst, at bits big x:word)
+private fn frame_store(dst, at bits big x)
   if bits == 16
     if big == 0
       dst.u16le[at] = x
@@ -24,7 +25,7 @@ private fn frame_store(dst, at bits big x:word)
     return
   dst.u32be[at] = x
 
-private fn dvd_s16(src, edit dst, big encode:word) -> size:word
+private fn dvd_s16(src, edit dst, big encode) -> size
   bits = 16
   n = src.len
   room = dst.len
@@ -45,7 +46,7 @@ private fn dvd_s16(src, edit dst, big encode:word) -> size:word
 
 # Mono stores pairs of high words followed by their low bits. Multichannel
 # groups have four lanes in interleaved frame order.
-private fn dvd_group(channels bits) -> lanes wire native:word
+private fn dvd_group(channels bits) -> lanes wire native
   guard 1 <= channels
   guard channels <= 8
   if channels == 1
@@ -58,7 +59,7 @@ private fn dvd_group(channels bits) -> lanes wire native:word
 
 signature dvd_signature(src, edit dst, bits channels big) -> written
 fn dvd_decode: dvd_signature
-  let lanes wire native:word
+  let lanes wire native
   if bits == 16
     tail = 0
     return dvd_s16(src, edit dst, big, tail)?
@@ -104,7 +105,7 @@ fn dvd_decode: dvd_signature
   written = to
 
 fn dvd_encode: dvd_signature
-  let lanes wire native sample:word
+  let lanes wire native sample
   if bits == 16
     tail = 1
     return dvd_s16(src, edit dst, big, tail)?
@@ -139,7 +140,7 @@ fn dvd_encode: dvd_signature
 
 # The Blu-ray header's channel assignment selects the frame lane for a
 # physical wire channel. In all odd layouts the final wire channel is padding.
-private fn bluray_lane(layout slot:word) -> lane:word
+private fn bluray_lane(layout slot) -> lane
   guard slot >= 3 else same
   if layout == 9
     select.eq(lane, slot, 5, 3, slot)
@@ -159,8 +160,8 @@ private fn bluray_lane(layout slot:word) -> lane:word
   same:
   lane = slot
 
-private fn bluray_transfer(src, edit dst, bits channels layout big encode:word) -> written
-  let lane:word
+private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> written
+  let lane
   guard 1 <= channels
   guard channels <= 8
   if bits == 16
@@ -226,7 +227,7 @@ private fn bluray_transfer(src, edit dst, bits channels layout big encode:word) 
     frames -%= 1
   select.eq(written, encode, 1, wire, base)
 
-signature bluray_signature(src, edit dst, bits channels layout big:word) -> written
+signature bluray_signature(src, edit dst, bits channels layout big) -> written
 static for (kind, value) in [(decode, 0), (encode, 1)]
   fn bluray_{kind}: bluray_signature
     encode = value

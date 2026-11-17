@@ -13,18 +13,20 @@ private foreign trusted nounwind proc free_input c ff_vive_jfif_free in raw:word
 private foreign trusted nounwind proc unref_output c ff_vive_jfif_unref in raw:word ok = err =
 private foreign trusted nounwind proc log_invalid c ff_vive_jfif_log in job:word reason:word ok = err =
 
+places: word
+
 private fn free(take item:JfifInput)
-  let raw:word
+  let raw
   unpack(item, raw)
   invoke free_input(raw) ?
 
 private fn discard(take item:JfifOutput)
-  let raw:word
+  let raw
   unpack(item, raw)
   invoke unref_output(raw) ?
 
-fn jfif_filter(job:word) -> status:word
-  let input:JfifInput, output:JfifOutput, raw skip size reason:word
+fn jfif_filter(job) -> status
+  let input:JfifInput, output:JfifOutput, raw skip size reason
   invoke fetch(job, raw, status) -> received, done
   received:
   pack(input, raw)

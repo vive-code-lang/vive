@@ -1,6 +1,8 @@
 import slice_order_by.vive
 
-fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b:word) -> order:word
+places: word
+
+fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b) -> order
   let left right:ref<T>, compared:Ordering
   slice.get(left, data, a) ?
   slice.get(right, data, b) else release_left
@@ -16,7 +18,7 @@ fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b
   fail
 
 # The read view ends on both comparator exits, before the caller can swap.
-fn slice_order_code_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val a b:word) -> order:word
+fn slice_order_code_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val a b) -> order
   let data:slice<T>
   slice.view(data, child) ?
   invoke slice_view_order_code_at(..) else refused

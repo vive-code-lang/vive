@@ -3,9 +3,11 @@
 import sections.vive
 import packet.vive
 
+places: word
+
 # FFmpeg takes decimal seconds here. Keep the public CLI profile unambiguous
 # at its microsecond precision, including .125, 1. and whole seconds.
-fn mkv_time_us(text:bytes) -> us:word
+fn mkv_time_us(text:bytes) -> us
   n = text.len
   p = 0
   value = 0
@@ -48,8 +50,8 @@ fn mkv_time_us(text:bytes) -> us:word
 
 # One CuePoint can carry separate positions for several tracks. Validate the
 # claimed relative offset against the actual Cluster ID before borrowing it.
-private fn mkv_cue_position(src:bytes, edit p:word, end track base limit:word, edit found offset:word)
-  let next a b:word
+private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found offset)
+  let next a b
   wanted = 0xb7
   none = 0xffffffffffffffff
   static for field in [num, pos, tag, body, stop, open, found]
@@ -78,8 +80,8 @@ private fn mkv_cue_position(src:bytes, edit p:word, end track base limit:word, e
 # Return the eligible CuePoint and whether the remaining physical packets
 # must extend the index (a missing or last cue). FFmpeg indexes clusters by
 # CueTime, even when the first delay-adjusted packet falls before that time.
-fn mkv_seek_cue(src:bytes, media track target:word) -> anchor floor dynamic:word
-  let next end after a b:word
+fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
+  let next end after a b
   n = src.len
   static for field in [at, tag, base, limit, open]
     field = 0

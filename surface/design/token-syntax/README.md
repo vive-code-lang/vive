@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/073e79b2aa4f2f4041896567e49de8d95d918c3e), the eligible corpus uses **727,960 tokens**. That gives **1.163×** and leaves **304,519 tokens** to remove for 2×. The 16 proposal modules use 4,409 tokens in executable production source versus 7,962 in Core, or **1.80×**. Run `python3 surface/design/token-syntax/count.py --working-tree` to measure the checkout.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/7230f2f19065ad46ce45651498702a74c56b9204), the eligible corpus uses **706,019 tokens**, or **1.200×** as compact as Core. Reaching 2× requires removing **282,578 more tokens**. All 682 roots pass admission. Every paired procedure now uses a logical Surface declaration. The 16 design-sample modules take 4,380 tokens in production versus 7,962 in Core, or 1.82×.
 
-| Production files | Files | Core tokens | Migrated tokens |
+| Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 161,071 |
-| DefraDB | 139 | 125,247 | 111,184 |
-| FFmpeg | 407 | 526,826 | 455,705 |
+| Stdlib | 136 | 194,810 | 153,906 |
+| DefraDB | 139 | 125,247 | 108,785 |
+| FFmpeg | 407 | 526,826 | 443,328 |
 
-The native comparison covers 117 workload shapes on both hosts, plus paired measurements and failure observations for changed image probes and protocol writers. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. The M5 and Xeon evidence includes the 117 suite workloads, direct callers for the 82 migrated scalar procedures, the B-tree iterators, four transpose workers and the changed protocol and image paths. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 

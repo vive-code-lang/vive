@@ -3,13 +3,14 @@ import ../bootstrap_typed_input/frame.vive
 import response.vive
 import schema.vive
 
+places: word
+
 places out:mutbytes
 places collection:ref<TypedCollection>
-places code size:word
 
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
-private fn declared_field(tag:word, edit frame:bytes) -> field:Field ! reason:word
-  let zero:word
+private fn declared_field(tag, edit frame:bytes) -> field:Field ! reason:word
+  let zero
   zero = 0
   if tag != 0
     guard tag == 1 -> integer, boolean_tag
@@ -36,8 +37,8 @@ private fn declared_field(tag:word, edit frame:bytes) -> field:Field ! reason:wo
 
 # Inclusive projections place one deletion byte between the handle and field width.
 # Missing has width zero and an explicit null has width one in both modes.
-private fn append_match(edit collection, edit handle:word, slot inclusive:word, edit out, at:word) -> next:word
-  let projected:ref<Field>, span deleted:word
+private fn append_match(edit collection, edit handle, slot inclusive, edit out, at) -> next
+  let projected:ref<Field>, span deleted
   out[at] = handle
   field_at = at
   if inclusive != 0
@@ -58,8 +59,8 @@ private fn append_match(edit collection, edit handle:word, slot inclusive:word, 
   drop(projected)
   fail
 
-private fn write_matches(edit collection, edit cursor:TypedScan, project inclusive:word, edit out) -> code size
-  let next found handle:word
+private fn write_matches(edit collection, edit cursor:TypedScan, project inclusive, edit out) -> code size
+  let next found handle
   count = 0
   at = 3
   next_row:
@@ -78,7 +79,7 @@ private fn write_matches(edit collection, edit cursor:TypedScan, project inclusi
 
 # Normalize field-decoder refusal into the ordinary two-byte reply. An
 # internal output-window error remains a transport failure.
-private fn run_query(edit collection, layout:word, edit frame:bytes, start project limit mode key tag inclusive:word, edit out) -> code size
+private fn run_query(edit collection, layout, edit frame:bytes, start project limit mode key tag inclusive, edit out) -> code size
   let operand declared:Field, schema:ref<Field>, cursor:TypedScan
   if mode == 0
     invoke field_null(operand) else unavailable
@@ -110,7 +111,7 @@ private fn run_query(edit collection, layout:word, edit frame:bytes, start proje
   drop(cursor)
   fail
 
-fn apply_query_with_schema(edit collection, layout:word, edit body:bytes, start:word, edit out) -> code size
+fn apply_query_with_schema(edit collection, layout, edit body:bytes, start, edit out) -> code size
   n = body.len
   guard 6 <= n else malformed
   bytes.load(op, body, 1) else malformed
@@ -144,6 +145,6 @@ fn apply_query_with_schema(edit collection, layout:word, edit body:bytes, start:
   empty:
   size = 2
 
-fn apply_query(edit collection, edit body:bytes, start:word, edit out) -> code size
+fn apply_query(edit collection, edit body:bytes, start, edit out) -> code size
   open = 0
   code, size = apply_query_with_schema(edit collection, open, edit body, start, edit out)?

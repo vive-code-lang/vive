@@ -18,6 +18,15 @@ private def continuation : Compile (List String) := do
     return "->" :: labels.toList
   return []
 
+/-- A range forwards matching place names in declaration order. Explicit
+    operands before and after it keep their physical positions. -/
+private def forwardPlaces (site : Token) (args fields : List String) : Compile (List String) := do
+  let (before,rest) := args.span (· != "..")
+  let after := rest.drop 1
+  unless !after.contains ".." && before.length + after.length ≤ fields.length do
+    problem site "expected one forwarded argument range within the declared places"
+  return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
+
 private def operation : Compile Unit := do
   let start ← peek
   let invoke ← accept "invoke"
@@ -27,12 +36,12 @@ private def operation : Compile Unit := do
     let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"
     let formals := call.frame.formals
     unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
-    let (before,rest) := args.span (· != "..")
-    let after := rest.drop 1
-    unless !after.contains ".." && before.length+after.length ≤ formals.length do
-      problem start "expected one forwarded argument range within the call frame"
-    let forwarded := (formals.drop before.length).take (formals.length-before.length-after.length)
-    pure (before ++ forwarded.map (·.name) ++ after)
+    forwardPlaces start args (formals.map (·.name))
+    else if ["pack","unpack"].contains op && args.contains ".." then do
+      let record :: parts := args | problem start "expected a record place"
+      let some ty ← placeType record | problem start "forwarding requires a typed record place"
+      let fields ← liftM <| (← get).shapes.fields ty
+      pure (record :: (← forwardPlaces start parts (fields.map (·.1))))
     else pure args
   let words := if invoke then "call" :: op :: raw else op :: raw
   let targets := Source.Targets.indices words
@@ -56,9 +65,10 @@ private def localPlaces : Compile Unit := do
     discard <| accept "?"
     if (← get).logical.isSome then
       while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
-    let ty ← if ← accept ":" then wordsUntil [",",";","="] else pure ""
+    let ty ← if ← accept ":" then some <$> wordsUntil [",",";","="] else pure none
+    let context := (← get).placeTypes
     for n in names do
-      let dst ← declare n ty
+      let dst ← declare n ((ty <|> context.lookup n.text).getD "")
       if names.size == 1 && (← accept "=") then expressionInto dst
     if !(← accept ",") then break
   expect ";"
@@ -224,7 +234,7 @@ private def tupleAssign : Compile Unit := do
   if let .call t args := rhs then
     if (← peek).text == ";" then
       let some c ← lookupCall t | problem t "tuple call requires a declared signature"
-      let outs := c.freshOn c.frame.ok
+      let outs := c.successResults
       unless names.size == outs.length do problem t "call result arity mismatch"
       let mut bound := #[]
       for (n,f) in names.toList.zip outs do
@@ -266,6 +276,8 @@ mutual
         emit n.toSite [t.text,← resolve n.text]
         if !(← accept ",") then break
       expect ";"
+    else if logical.isSome && ["read","write"].contains t.text &&
+        Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
       let n ← name; discard take
@@ -382,8 +394,9 @@ end
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (signature : Source.Signature)
-    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array String := #[]) : Except String (Array Source.Line) := do
-  let formals := signature.formals
+    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array String := #[])
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) : Except String (Array Source.Line) := do
+  let formals := signature.formals ++ groupFormals
   let scope := inferred.foldl (fun s n => s.insert n) (Std.HashSet.ofList (formals.map (·.name)))
   let types := inferred.foldl (fun s n => s.insert n "word")
     (Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty)))
@@ -408,7 +421,7 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         emit start [st.failureLabel ++ ":"]
         for n in l.clearFailure do emit start ["clear",n]
         emit start ["return","err"]
-  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,locals := inferred.map (· ++ ":word")}
+  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,locals := inferred.map (· ++ ":word")}
   if s.locals.isEmpty then return s.lines
   return #[⟨start.line,"locals" :: s.locals.toList,file,start.column⟩] ++ s.lines
 

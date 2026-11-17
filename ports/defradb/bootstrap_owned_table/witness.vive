@@ -1,6 +1,6 @@
 import table.vive
 
-places a b c d result:word
+places: word
 
 # Both inserts borrow the contents of one reusable owner. Drop it before reads.
 private fn populated(edit a b, c d) -> table:Table
@@ -24,7 +24,7 @@ private fn populated(edit a b, c d) -> table:Table
   refused:
   fail
 
-fn observe(edit a b, c d handle field:word) -> result
+fn observe(edit a b, c d handle field) -> result
   let table:Table, view:ref<Table>
   invoke populated(..) else refused
   view = &table
@@ -38,8 +38,8 @@ fn observe(edit a b, c d handle field:word) -> result
   refused:
   fail
 
-private fn agrees(edit view:ref<Table>, handle field expected:word) -> bit:word
-  let value:word
+private fn agrees(edit view:ref<Table>, handle field expected) -> bit
+  let value
   invoke table_get(view, ..) ?
   guard value == expected else differs
   return 1
@@ -48,7 +48,7 @@ private fn agrees(edit view:ref<Table>, handle field expected:word) -> bit:word
 
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
 fn observe_all(edit a b, c d) -> result
-  let table:Table, view:ref<Table>, acc:word
+  let table:Table, view:ref<Table>, acc
   invoke populated(..) else refused
   view = &table
   zero = 0

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../seek.vive
 
-private fn mkv_seek_pcm(src:bytes, tracks limit track:word)
-  let next a b pos start stop:word
+places: word
+
+private fn mkv_seek_pcm(src:bytes, tracks limit track)
+  let next a b pos start stop
   cursor = tracks
   zero = 0
   audio = 2
@@ -30,10 +32,10 @@ private fn mkv_seek_pcm(src:bytes, tracks limit track:word)
 # Return the first complete, unlaced packet of an indexed PCM track from
 # its cue. The caller lends the source bytes and receives a payload window.
 # Dynamic indexing and codec-delay adjustment belong to the registered path.
-fn mkv_seek_packet(src seconds:bytes, track:word) -> position payload length timestamp:word
-  let us limit tracks trackEnd scale media width bits:word
-  let anchor floor dynamic:word
-  let next stop clock tn pts key pos a b duration lace pad:word
+fn mkv_seek_packet(src seconds:bytes, track) -> position payload length timestamp
+  let us limit tracks trackEnd scale media width bits
+  let anchor floor dynamic
+  let next stop clock tn pts key pos a b duration lace pad
   us = mkv_time_us(seconds)?
   invoke mkv_open(src, limit, tracks, trackEnd, scale, media, width, bits) ?
   mkv_seek_pcm(src, tracks, trackEnd, track)?

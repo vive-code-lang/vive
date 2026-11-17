@@ -1,9 +1,11 @@
 import lines.vive
 
+places: word
+
 # The arithmetic coder owns the per-context probability state. Both directions
 # use the same checked median and unsigned context index before accessing it.
-fn ffv1_range_predict(q:bytes, big left lt top rt ll tt:word) -> pred context sign:word
-  let signed estimate:word
+fn ffv1_range_predict(q:bytes, big left lt top rt ll tt) -> pred context sign
+  let signed estimate
   estimate, signed = ffv1_pixel(q, big, left, lt, top, rt, ll, tt)?
   pred = estimate
   sign = signed >> 63
@@ -12,21 +14,19 @@ fn ffv1_range_predict(q:bytes, big left lt top rt ll tt:word) -> pred context si
     return
   context = 0 -% signed
 
-proc ffv1_range_difference in value:word pred:word sign:word bits:word diff?:word ok = diff err =
-surface {
-  if bits == 0 || bits > 19 { return; }
-  raw := value -% pred;
-  if sign != 0 { raw = 0 -% raw; }
-  bit := Word(1) << (bits - 1);
-  return ((raw & (bit *% 2 -% 1)) ^ bit) -% bit;
-}
-end
+fn ffv1_range_difference(value pred sign bits) -> diff
+  if bits == 0 || bits > 19
+    fail
+  raw = value -% pred
+  if sign != 0
+    raw = 0 -% raw
+  bit = Word(1) << (bits - 1)
+  return ((raw & (bit *% 2 -% 1)) ^ bit) -% bit
 
-proc ffv1_range_restore in residual:word pred:word sign:word bits:word value?:word ok = value err =
-surface {
-  if bits == 0 || bits > 19 { return; }
-  diff := residual;
-  if sign != 0 { diff = 0 -% residual; }
-  return (pred +% diff) & ((Word(1) << bits) - 1);
-}
-end
+fn ffv1_range_restore(residual pred sign bits) -> value
+  if bits == 0 || bits > 19
+    fail
+  diff = residual
+  if sign != 0
+    diff = 0 -% residual
+  return (pred +% diff) & ((Word(1) << bits) - 1)

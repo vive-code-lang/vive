@@ -1,9 +1,11 @@
 import weights.vive
 
+places: word
+
 # A gray sample enters the vertical filter with seven (8-bit) or three
 # (16-bit) fractional bits. Horizontal clipping happens before vertical work.
-private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps bytes channels channel fmt:word)
-  let first w:word
+private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps bytes channels channel fmt)
+  let first w
   select.eq(shift, bytes, 1, 7, 11)
   select.eq(max, bytes, 1, 32767, 524287)
   select.eq(shift, bytes, 0, 13, shift)
@@ -70,8 +72,8 @@ private table geometry_dither_x u8
   0 48 12 60 3 51 15 63
 end
 
-private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps bytes channels channel fmt:word)
-  let first coeff:word
+private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps bytes channels channel fmt)
+  let first coeff
   select.eq(shift, bytes, 2, 15, 19)
   select.eq(max, bytes, 2, 65535, 255)
   bias = shift -% 1
@@ -174,8 +176,8 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
 
 # Check all weights before replacing a row of coefficients by four signed
 # 16-bit lanes per word; other formats and exceptional filters keep full words.
-private fn gray8_fits(edit plan:owner, sw dw pitch taps:word) -> groups:word
-  let c:word
+private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
+  let c
   guard 4 <= taps
   guard taps <= sw
   i = taps & 3
@@ -199,7 +201,7 @@ private fn gray8_fits(edit plan:owner, sw dw pitch taps:word) -> groups:word
   done:
   groups = taps >> 2
 
-private fn gray8_pack(edit plan:owner, dw pitch groups:word)
+private fn gray8_pack(edit plan:owner, dw pitch groups)
   x = 0
   next:
   guard x < dw else done
@@ -229,7 +231,7 @@ private fn gray8_pack(edit plan:owner, dw pitch groups:word)
   goto next
   done:
 
-private fn gray8_dot4(edit samples weights sum:word)
+private fn gray8_dot4(edit samples weights sum)
   value = samples & 255
   sext(coeff, weights, 16)
   value *%= coeff
@@ -253,8 +255,8 @@ private fn gray8_dot4(edit samples weights sum:word)
   value *%= coeff
   sum +%= value
 
-private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch groups:word)
-  let first w:word
+private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch groups)
+  let first w
   target = 0
   y = 0
   row:
@@ -292,8 +294,8 @@ private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch gro
   goto row
   done:
 
-fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys:word)
-  let groups px py nx ny:word, xplan yplan mid:owner
+fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys)
+  let groups px py nx ny, xplan yplan mid:owner
   select.eq(bytes, fmt, 3, 2, 1)
   select.le(bytes, fmt, 1, 0, bytes)
   select.eq(bytes, fmt, 8, 2, bytes)

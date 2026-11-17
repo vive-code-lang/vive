@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import sample_io.vive
 
+places: word
+
 places a b:mutbytes
-places big:word
 
 fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
-  let bits:word
+  let bits
   fp.bits(bits, x)
   write_u64_order(dst, 0, big, bits)?
   fp.bits(bits, y)
@@ -14,7 +15,7 @@ fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
   write_u64_order(dst, 16, big, bits)?
 
 # The native math library supplies exp(-w0) for one pole and cos(w0) for two.
-fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big:word)
+fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
   let one zero two_bits trig alpha a0 a1 a2 b0 b1 b2:f64
   static for field in [a, b]
     n = field.len
@@ -61,7 +62,7 @@ fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big:word)
   coefficients(edit b, big, edit b0, edit b1, edit b2)?
 
 # Bandpass uses alpha at its peak or sin(w0)/2 for constant skirt gain.
-fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big:word)
+fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big)
   let one zero alpha trig a0 a1 a2 b0 b2:f64
   static for field in [a, b]
     n = field.len
@@ -93,7 +94,7 @@ fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big:word)
   coefficients(edit b, big, edit b0, edit zero, edit b2)?
 
 # The two-pole allpass numerator is the denominator in reverse order.
-fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big:word)
+fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
   let one zero trig alpha a0 a1 a2 den:f64
   static for field in [a, b]
     n = field.len
@@ -130,7 +131,7 @@ fn zdf_taps(edit a, big, edit g k:f64)
   fp.mul(a2, g, a1)
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
 
-fn biquad_equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big:word)
+fn biquad_equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
   let one gain alpha trig feedback feedforward middle a0 a2 b0 b2:f64
   static for field in [a, b]
     n = field.len
@@ -150,7 +151,7 @@ fn biquad_equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big:word)
   coefficients(edit a, big, edit a0, edit middle, edit a2)?
   coefficients(edit b, big, edit b0, edit middle, edit b2)?
 
-fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big:word)
+fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
   let g q gain one zero k mid:f64
   static for field in [a, m]
     n = field.len
@@ -169,7 +170,7 @@ fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big:word)
   coefficients(edit m, big, edit one, edit mid, edit zero)?
 
 # Shapes select lowpass, highpass, peak bandpass, skirt bandpass, bandreject, or allpass.
-fn biquad_pass_zdf(edit a m:mutbytes, shape tangent quality big:word)
+fn biquad_pass_zdf(edit a m:mutbytes, shape tangent quality big)
   let g q k one m0 m1 m2:f64
   static for field in [a, m]
     n = field.len

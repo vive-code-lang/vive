@@ -2,7 +2,9 @@
 # FFmpeg libavutil/rational.c and rational.h, Copyright (c) 2003 Michael Niedermayer.
 import ../time/time.vive
 
-private fn rat_compare(an ad bn bd:word) -> out:word
+places: word
+
+private fn rat_compare(an ad bn bd) -> out
   left = an *% bd
   right = bn *% ad
   diff = left -% right
@@ -25,8 +27,8 @@ private fn rat_compare(an ad bn bd:word) -> out:word
   invalid:
   out = 18446744071562067968
 
-fn av_nearer_q(n d an ad bn bd:word) -> near:word
-  let up down cmp:word
+fn av_nearer_q(n d an ad bn bd) -> near
+  let up down cmp
   top = an *% bd
   top +%= bn *% ad
   bottom = ad *% bd
@@ -47,8 +49,8 @@ fn av_nearer_q(n d an ad bn bd:word) -> near:word
 
 # The public ABI uses zero-denominator termination. Its adapter borrows the
 # preceding AVRational elements as bytes; each native-endian field is bounded.
-fn av_find_nearest_q_idx(n d:word, items:bytes, big:word) -> index:word
-  let relative:word
+fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
+  let relative
   length = items.len
   static for field in [i, off, choice, bestN, bestD]
     field = 0

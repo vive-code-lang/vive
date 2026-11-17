@@ -1,13 +1,14 @@
 method visit_disjoint_mut<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
 
+places: word
+
 places state:P
 places child:mutslice<T>
-places a b:word
 
-fn slice_get_disjoint_mut<P,T>(edit child, val a b c d:word, edit state)
+fn slice_get_disjoint_mut<P,T>(edit child, val a b c d, edit state)
   ranges.call(visit_disjoint_mut<P,T>, child, a, b, c, d, state) ?
 
-fn slice_get_disjoint_inclusive_mut<P,T>(edit child, val a b c d:word, edit state)
+fn slice_get_disjoint_inclusive_mut<P,T>(edit child, val a b c d, edit state)
   slice.len(n, child)
   guard a <= b
   guard c <= d

@@ -2,9 +2,11 @@
 import ../../../../core/std/byte_copy.vive
 import ../../../../core/std/byte_ranges.vive
 
+places: word
+
 # An invalid selector consumes one byte. An excessive symbol count consumes
 # the selector and all sixteen code-length counts, as in the registered decoder.
-fn jpeg_huff_header(src:bytes) -> action kind id count used:word
+fn jpeg_huff_header(src:bytes) -> action kind id count used
   n = src.len
   static for field in [code, class, table, total, pos]
     field = 0
@@ -37,8 +39,8 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used:word
 
 # The raw hardware table has 256 slots even when a DHT defines fewer
 # symbols. Publish only after both VLC replacements have succeeded.
-fn jpeg_huff_save(src:bytes, edit lengths values:mutbytes, count:word)
-  let copied:word
+fn jpeg_huff_save(src:bytes, edit lengths values:mutbytes, count)
+  let copied
   invoke byte_copy(src[1,16], lengths, copied) ?
   drop(copied)
   invoke byte_copy(src[17,count], values, copied) ?

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # AIFF packet scheduling from FFmpeg 8.1.1. Copyright (c) 2006 Patrick Guimond.
 
+places: word
+
 # Compressed block codecs request one block. PCM rounds down to a block
 # boundary. The final physical packet may contain part of a sample.
-fn aiff_packet_request(left align single:word) -> size:word
+fn aiff_packet_request(left align single) -> size
   guard left > 0 && align > 0
   target = align
   if single == 0
@@ -14,5 +16,5 @@ fn aiff_packet_request(left align single:word) -> size:word
 
 # FFmpeg clears the corrupt flag from the requested size, including a short
 # AVIO read. Duration counts only complete blocks actually returned.
-fn aiff_packet_finish(request received align block_duration:word) -> whole duration:word
+fn aiff_packet_finish(request received align block_duration) -> whole duration
   return request >= align, (received / align) *% block_duration

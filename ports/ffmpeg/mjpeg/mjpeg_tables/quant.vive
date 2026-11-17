@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # FFmpeg leaves a short trailing DQT fragment unread. A rejected descriptor
 # consumes its selector before stopping, including a truncated 16-bit table.
-fn jpeg_quant_header(src:bytes) -> action wide id:word
+fn jpeg_quant_header(src:bytes) -> action wide id
   n = src.len
   code = 0
   precision = 0
@@ -30,7 +32,7 @@ fn jpeg_quant_header(src:bytes) -> action wide id:word
 
 private foreign trusted nounwind proc zero c ff_vive_jpeg_quant_zero in job:word used:word explode:word ok = err =
 
-fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job:word) -> used scale refused:word
+fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scale refused
   pos = 0
   best = 0
   i = 0

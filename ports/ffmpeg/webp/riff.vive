@@ -1,6 +1,8 @@
+places: word
+
 # RIFF chunk data excludes its optional zero pad. Bound every size against the
 # remaining original bytes before computing the following chunk's position.
-fn webp_chunk(src:bytes, pos:word) -> kind size data next:word
+fn webp_chunk(src:bytes, pos) -> kind size data next
   len = src.len
   guard pos <= len
   left = len -% pos
@@ -26,8 +28,8 @@ fn webp_chunk(src:bytes, pos:word) -> kind size data next:word
 # Static VP8L file. Preserve the VP8L alpha hint independently of VP8X and
 # treat unknown chunk data as opaque. Animation and lossy image chunks have
 # their own layouts and are outside this static lossless profile.
-fn webp_info(src:bytes) -> width height alpha payload count:word
-  let kind size data next:word
+fn webp_info(src:bytes) -> width height alpha payload count
+  let kind size data next
   len = src.len
   guard 12 <= len
   form = src.u32be[0]
@@ -106,11 +108,14 @@ fn webp_info(src:bytes) -> width height alpha payload count:word
 
 # Locate one complete RIFF packet within an image pipe. webp_info validates
 # its chunks after the demuxer selects exactly this byte span.
-proc webp_packet_size in src:bytes size?:word ok = size err =
-surface {
-  if Word(src.u32be[0]) != 0x52494646 || Word(src.u32be[8]) != 0x57454250 { return; }
-  n := Word(src.u32le[4]);
-  if n < 4 || n + 8 > Word(src.len) { return; }
-  return n + 8;
-}
-end
+fn webp_packet_size(src:bytes) -> size
+  guard src.u32be[0] == 0x52494646
+  guard src.u32be[8] == 0x57454250
+  n = src.u32le[4]
+  guard n >= 4
+  size = n +% 8
+  guard size <= src.len else invalid
+  return
+  invalid:
+  clear(size)
+  fail

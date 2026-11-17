@@ -1,9 +1,11 @@
 import ../../core/std/byte_io.vive
 import ../../core/std/ascii.vive
 
+places: word
+
 # The padded image limit is the one used by FFmpeg's av_image_get_buffer_size.
 # For odd dimensions, each chroma plane rounds both axes up independently.
-fn y4m_size(width height:word) -> size:word
+fn y4m_size(width height) -> size
   guard 0 < width
   guard 0 < height
   guard width <= 2147483647
@@ -21,10 +23,9 @@ fn y4m_size(width height:word) -> size:word
 
 places src:bytes
 places dst:mutbytes
-places pos stop written:word
 
 # The stream line may occupy at most 128 bytes including LF; a frame line 80.
-private fn y4m_line(src, start limit:word) -> next:word
+private fn y4m_line(src, start limit) -> next
   pos = start
   count = 0
   read:
@@ -38,7 +39,7 @@ private fn y4m_line(src, start limit:word) -> next:word
     goto read
   return pos
 
-private fn y4m_number(src, edit pos, stop, edit value:word)
+private fn y4m_number(src, edit pos, stop, edit value)
   start = pos
   value = 0
   scan:
@@ -54,7 +55,7 @@ private fn y4m_number(src, edit pos, stop, edit value:word)
   done:
   guard start < pos
 
-private fn y4m_pair(src, edit pos, stop, edit num den:word)
+private fn y4m_pair(src, edit pos, stop, edit num den)
   invoke y4m_number(.., num) ?
   guard pos < stop
   bytes.load(byte, src, pos) ?
@@ -64,7 +65,7 @@ private fn y4m_pair(src, edit pos, stop, edit num den:word)
   guard pos == stop
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
-private fn y4m_token(src, edit pos, stop, edit code:word)
+private fn y4m_token(src, edit pos, stop, edit code)
   guard (stop -% pos) <= 8
   code = 0
   while pos < stop
@@ -76,9 +77,9 @@ private fn y4m_token(src, edit pos, stop, edit code:word)
 # Seven LE32 fields: width, height, FPS numerator/denominator, sample aspect
 # numerator/denominator (0:0 is unknown), chroma siting (0 center, 1 left).
 # The scalar result is the offset of the first FRAME marker, possibly EOF.
-fn y4m_header(src, edit info:mutbytes) -> first:word
-  let next:word
-  let size:word
+fn y4m_header(src, edit info:mutbytes) -> first
+  let next
+  let size
   cap = info.len
   guard 28 <= cap
   pos = 0
@@ -186,8 +187,8 @@ fn y4m_header(src, edit info:mutbytes) -> first:word
   invoke write_le32(info, pos, chroma) ?
   return next
 
-private fn y4m_marker(src, pos) -> payload:word
-  let next prefix:word
+private fn y4m_marker(src, pos) -> payload
+  let next prefix
   limit = 80
   invoke y4m_line(src, pos, ..) ?
   guard 6 <= (next -% pos)
@@ -202,8 +203,8 @@ private fn y4m_marker(src, pos) -> payload:word
     guard byte == 32 # optional frame tags follow a space
   return next
 
-fn y4m_frame(src, pos size:word) -> payload:word
-  let next:word
+fn y4m_frame(src, pos size) -> payload
+  let next
   guard 0 < size
   invoke y4m_marker(.., next) ?
   cap = src.len
@@ -212,7 +213,7 @@ fn y4m_frame(src, pos size:word) -> payload:word
   return next
 
 # Reduce the frame rate before writing, as FFmpeg's YUV4MPEG2 muxer does.
-private fn y4m_reduce(edit num den:word)
+private fn y4m_reduce(edit num den)
   guard den != 1 else done
   a = num
   b = den
@@ -231,7 +232,7 @@ private fn y4m_reduce(edit num den:word)
 # Emit FFmpeg's progressive C420jpeg / C420mpeg2 spelling, including its
 # redundant XYSCSS extension. Validate the dimensions, ratios and the entire
 # destination capacity before the first write.
-fn y4m_write_header(edit dst, edit width height fn fd an:word, ad chroma:word) -> written
+fn y4m_write_header(edit dst, edit width height fn fd an, ad chroma) -> written
   size = y4m_size(width, height)?
   guard fn in 1..2147483648 && fd in 1..2147483648
   y4m_reduce(edit fn, edit fd)?
@@ -270,8 +271,8 @@ fn y4m_write_frame(edit dst) -> written
 # metadata outside this profile. Return zero to request it. Once selected,
 # propagate checked failure and publish an eighth LE32 field for AVFormat's
 # color range (0 unspecified, 1 limited, 2 full). The standalone ABI has seven.
-fn y4m_select(src, edit info:mutbytes) -> chosen:word
-  let first:word
+fn y4m_select(src, edit info:mutbytes) -> chosen
+  let first
   cap = src.len
   guard 10 <= cap else other
   endpos = cap -% 1
@@ -349,7 +350,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen:word
   return 0
 
 # Append FFmpeg's color range extension to a completed stream header.
-fn y4m_range(edit dst, length range:word) -> written
+fn y4m_range(edit dst, length range) -> written
   let field:mutbytes
   cap = dst.len
   guard 0 < length
@@ -370,8 +371,8 @@ fn y4m_range(edit dst, length range:word) -> written
 
 # FFmpeg's timestamp uses the physical file offset and the size of an
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
-fn y4m_packet(header:bytes, base pos size:word) -> pts:word
-  let next:word
+fn y4m_packet(header:bytes, base pos size) -> pts
+  let next
   zero = 0
   invoke y4m_marker(header, zero, next) ?
   n = header.len
@@ -386,21 +387,21 @@ fn y4m_packet(header:bytes, base pos size:word) -> pts:word
 
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.
-proc y4m_seek in base:word size:word pts:word backward:word position?:word ok = position err =
-surface {
-  if size == 0 || size > 2147483641 || base > 0x7fffffffffffffff { return; }
-  frame := pts;
-  if backward != 0 && pts != 0 { frame = pts - 1; }
-  stride := size + 6;
-  if frame <= (0x7fffffffffffffff - base) / stride { return base + frame * stride; }
-  return;
-}
-end
+fn y4m_seek(base size pts backward) -> position
+  guard 0 < size
+  guard size <= 2147483641
+  guard base <= 0x7fffffffffffffff
+  frame = pts
+  if backward != 0 && pts != 0
+    frame -%= 1
+  stride = size +% 6
+  guard frame <= (0x7fffffffffffffff -% base) / stride
+  return base +% frame *% stride
 
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.
-fn y4m_plane(width height index:word) -> dimensions:word
-  let size:word
+fn y4m_plane(width height index) -> dimensions
+  let size
   size = y4m_size(width, height)?
   guard index <= 2
   w = width

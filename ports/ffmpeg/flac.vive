@@ -2,10 +2,12 @@ import flac_framing.vive
 import flac_subframe.vive
 import ../../core/std/byte_io.vive
 
+places: word
+
 # RFC 9639 §§9.2–9.3. A frame ends on a byte boundary followed by a big-endian
 # CRC-16. src begins at the sync word and may contain further complete frames.
-private fn flac_end(src:bytes, edit pos:word) -> consumed:word
-  let padding:word
+private fn flac_end(src:bytes, edit pos) -> consumed
+  let padding
   gap = 0 -% pos & 7
   if gap != 0
     invoke bits_read(src, pos, gap, padding) ?
@@ -16,8 +18,8 @@ private fn flac_end(src:bytes, edit pos:word) -> consumed:word
 
 # Undo interchannel decorrelation into the two private sample owners. Check
 # both complete planes before publishing a byte to the borrowed destination.
-private fn flac_stereo(edit a b:owner, count assignment bps:word)
-  let left:word
+private fn flac_stereo(edit a b:owner, count assignment bps)
+  let left
   # The two independent subframes already fit their coded precision.
   guard assignment != 1 else done
   span = 1 <<% bps
@@ -51,7 +53,7 @@ private fn flac_stereo(edit a b:owner, count assignment bps:word)
   goto next
   done:
 
-private fn flac_write_plane(edit dst:mutbytes, edit samples:owner, count bps target:word)
+private fn flac_write_plane(edit dst:mutbytes, edit samples:owner, count bps target)
   at = 0
   stride = target >> 3
   shift = target -% bps
@@ -72,7 +74,7 @@ private fn flac_write_plane(edit dst:mutbytes, edit samples:owner, count bps tar
     i +%= 1
 
 # Write both channels together after decorrelation and frame validation.
-private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target:word)
+private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target)
   stride = target >> 2
   shift = target -% bps
   mask = 1 <<% target
@@ -97,8 +99,8 @@ private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target:word
 
 # Independent surround channels arrive as whole subframes. Keep the interleaved
 # output private until every channel and the frame footer have been accepted.
-private fn flac_collect_plane(edit plane packed:owner, count channel channels:word)
-  let sample:word
+private fn flac_collect_plane(edit plane packed:owner, count channel channels)
+  let sample
   i = 0
   at = channel
   while i < count
@@ -108,8 +110,8 @@ private fn flac_collect_plane(edit plane packed:owner, count channel channels:wo
     at +%= channels
     i +%= 1
 
-private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block:word, channels bps target:word) -> consumed:word
-  let used:word, plane packed:owner
+private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, channels bps target) -> consumed
+  let used, plane packed:owner
   total = block *% channels
   owner.new(plane, block) ?
   owner.new(packed, total) else drop_plane
@@ -133,9 +135,9 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block:word,
 # Decode left-aligned interleaved S16LE (up to 16 bits) or S32LE. Return
 # the bytes written and the source bytes consumed. Invalid input, a short dst, or allocation failure
 # leaves the destination and both host result words untouched.
-fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock:word) -> pcmBytes consumedBytes:word
-  let block assignment strategy number first:word
-  let consumed:word, a b:owner
+fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> pcmBytes consumedBytes
+  let block assignment strategy number first
+  let consumed, a b:owner
   guard 4 <= bps
   guard bps <= 32
   guard 1 <= channels

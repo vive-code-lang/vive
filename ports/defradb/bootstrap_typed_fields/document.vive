@@ -2,10 +2,11 @@ import fields.vive
 
 private record TypedDocument fields:slots<Field>
 
-places doc:TypedDocument
-places index:word
+places: word
 
-fn document_new(capacity:word) -> doc
+places doc:TypedDocument
+
+fn document_new(capacity) -> doc
   let fields:slots<Field>
   slots.init(fields, capacity) ?
   pack(doc, fields)
@@ -30,41 +31,38 @@ fn document_clear(edit doc, edit index)
     drop(old)
 
 # Fill only the draft's omitted fields. A refused copy discards the whole draft.
-proc document_inherit in source:ref<TypedDocument> scratch:mutbytes draft:TypedDocument ok = err source scratch
-surface frame {
-  let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity:word, next:word, pos:word;
-  ref.field(fields, source, fields);
-  slots.capacity(capacity, fields);
-  unpack(draft, owned);
-  next = 0;
-scan:
-  guard next < capacity else complete;
-  slots.find(pos, fields, next, capacity);
-  guard pos < capacity else complete;
-  slots.has(owned, pos) -> advance, copy_field;
-copy_field:
-  slots.borrow(original, fields, pos) else discard;
-  invoke field_copy(original, scratch, cloned) else copy_failed;
-  drop(original);
-  slots.put(owned, pos, cloned) else put_failed;
-advance:
-  next = pos +% 1;
-  goto scan;
-complete:
-  drop(fields);
-  pack(draft, owned);
-  return ok;
-copy_failed:
-  drop(original);
-  goto discard;
-put_failed:
-  drop(cloned);
-discard:
-  drop(owned);
-  drop(fields);
-  return err;
-}
-end
+fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDocument) -> draft
+  let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity, next, pos
+  ref.field(fields, source, fields)
+  slots.capacity(capacity, fields)
+  unpack(draft, owned)
+  next = 0
+  scan:
+  guard next < capacity else complete
+  slots.find(pos, fields, next, capacity)
+  guard pos < capacity else complete
+  slots.has(owned, pos) -> advance, copy_field
+  copy_field:
+  slots.borrow(original, fields, pos) else discard
+  invoke field_copy(original, scratch, cloned) else copy_failed
+  drop(original)
+  slots.put(owned, pos, cloned) else put_failed
+  advance:
+  next = pos +% 1
+  goto scan
+  complete:
+  drop(fields)
+  pack(draft, owned)
+  return
+  copy_failed:
+  drop(original)
+  goto discard
+  put_failed:
+  drop(cloned)
+  discard:
+  drop(owned)
+  drop(fields)
+  fail
 
 # An empty draft inherits every occupied field and retains the source capacity.
 fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument

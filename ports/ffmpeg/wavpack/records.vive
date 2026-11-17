@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # Metadata lengths count 16-bit units. The odd flag excludes one padding
 # byte from the logical payload, while the following record stays aligned.
-fn wv_record(src:bytes, pos:word) -> id start size padded next status:word
+fn wv_record(src:bytes, pos) -> id start size padded next status
   static for field in [tag, units, bytes, count]
     field = 0
   at = pos
@@ -42,7 +44,7 @@ fn wv_record(src:bytes, pos:word) -> id start size padded next status:word
   status = code
 
 # A short metadata header stores its length in padded 16-bit words.
-fn wv_short_record(dst:mutbytes, at kind bytes:word)
+fn wv_short_record(dst:mutbytes, at kind bytes)
   odd = bytes & 1
   odd <<%= 6
   header = (bytes +% 1 >> 1) <<% 8

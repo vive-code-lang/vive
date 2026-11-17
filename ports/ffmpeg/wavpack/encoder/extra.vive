@@ -2,14 +2,16 @@
 import ../../../../core/std/bit_packer.vive
 import ../../../../core/std/byte_io.vive
 
+places: word
+
 places dst:mutbytes
 
-private fn wv_extra_value(src:bytes, at big preshift width:word, edit dst, edit writer:LEBitWriter)
+private fn wv_extra_value(src:bytes, at big preshift width, edit dst, edit writer:LEBitWriter)
   invoke read_u32_order(src, at, ..) ?
   sar(value, value, preshift, 32)
   bits_le_append(edit dst, edit writer, width, value)?
 
-private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big:word)
+private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big)
   at = 0
   next:
   guard at < size else done
@@ -20,8 +22,8 @@ private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, si
   goto next
   done:
 
-fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big:word) -> written:word
-  let writer:LEBitWriter, total:word
+fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big) -> written
+  let writer:LEBitWriter, total
   if width != 0
     guard width <= 8
     guard preshift <= 31

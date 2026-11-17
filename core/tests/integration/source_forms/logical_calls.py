@@ -64,13 +64,31 @@ end
         fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
 proc caller in val x:word value?:word unused?:word accepted?:word ok = value unused accepted err =
   call recover_owned x value ?
-  set unused 0
+  call observe_exchange x unused else refused
   set accepted 1
   return ok
+refused: clear value
+  return err
 end
 """, [WORD])
         for x in (0, 2, 3):
-            assert observe(fn, x) == (((x+1) << 4) | (3 if x<3 else 7), 0, 1)
+            assert observe(fn, x) == (((x+1) << 4) | (3 if x<3 else 7), 30+x, 1)
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
+proc caller in src:bytes a?:word b?:word accepted?:word ok = a b accepted err =
+  locals at:word
+  set at 1
+  call read_field_prefix src at a b -> yes no
+yes: set accepted 1
+  return ok
+no: set accepted 0
+  return ok
+end
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 7)(0, 255, 255, 1, 2, 3, 4)
+        for size in range(8):
+            assert observe(fn, data, size) == (513 if size >= 5 else 91,
+                                               1027 if size >= 7 else 92, size == 7)
     print("Core callers observed both tuple outputs and partial decoder results on refusal.")
 
 

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../core/std/byte_order.vive
 
+places: word
+
 places wire:bytes
 places positions:span
-places at:word
 
 # The request producer writes nonempty length-prefixed names. A window-error
 # event uses the same encoding for its literal, which may be empty.
-private fn plan_string(wire, at) -> start size:word
+private fn plan_string(wire, at) -> start size
   n = wire.len
   len = wire.u16le[at]
   pos = at +% 2
@@ -15,8 +16,8 @@ private fn plan_string(wire, at) -> start size:word
   start = pos
   size = len
 
-private fn plan_names(wire, at) -> response rsize source ssize:word
-  let a b c d:word
+private fn plan_names(wire, at) -> response rsize source ssize
+  let a b c d
   a, b = plan_string(wire, at)?
   guard 0 < b
   pos = a +% b
@@ -27,8 +28,8 @@ private fn plan_names(wire, at) -> response rsize source ssize:word
   source = c
   ssize = d
 
-fn point_plan_header(wire) -> flags response rsize source ssize offset limit errors esize fields:word
-  let a b c d:word
+fn point_plan_header(wire) -> flags response rsize source ssize offset limit errors esize fields
+  let a b c d
   f = wire.u8[0]
   invoke plan_names(wire, 41, a, b, c, d) ?
   at = c +% d
@@ -55,13 +56,13 @@ fn point_plan_header(wire) -> flags response rsize source ssize offset limit err
   esize = z
   fields = at
 
-fn point_plan_field(wire, at) -> ordinal response rsize source ssize:word
+fn point_plan_field(wire, at) -> ordinal response rsize source ssize
   id = wire.u16le[at]
   pos = at +% 2
   response, rsize, source, ssize = plan_names(wire, pos)?
   ordinal = id
 
-fn point_plan_event(wire, at first:word) -> argument kind duplicate next_ordinal literal length:word
+fn point_plan_event(wire, at first) -> argument kind duplicate next_ordinal literal length
   id = wire.u8[at]
   guard 1 <= id
   guard id <= 2
@@ -80,8 +81,8 @@ fn point_plan_event(wire, at first:word) -> argument kind duplicate next_ordinal
   next_ordinal = seq +% 1
 
 # Field records are grouped by response name in the emitted request.
-private fn field_name(wire, positions, index source:word) -> at size:word
-  let start n:word
+private fn field_name(wire, positions, index source) -> at size
+  let start n
   pos = positions[index] +% 2
   start, n = plan_string(wire, pos)?
   if source == 0
@@ -89,15 +90,15 @@ private fn field_name(wire, positions, index source:word) -> at size:word
   pos = start +% n
   at, size = plan_string(wire, pos)?
 
-private fn same_field_name(wire, edit positions, i j source:word) -> yes:word
-  let a b n m:word
+private fn same_field_name(wire, edit positions, i j source) -> yes
+  let a b n m
   a, n = field_name(wire, positions, i, source)?
   b, m = field_name(wire, positions, j, source)?
   invoke byte_equal(wire[a,n], wire[b,m], yes) ?
 
 # Only the first member visits a group. Its stop is exclusive.
-fn point_alias_group(wire, edit positions, index:word) -> stop:word
-  let same:word
+fn point_alias_group(wire, edit positions, index) -> stop
+  let same
   n = positions.len
   guard index < n
   if index != 0
@@ -118,8 +119,8 @@ fn point_alias_group(wire, edit positions, index:word) -> stop:word
   stop = j
 
 # Resume after a reported pair. A pair at stop marks the end of the group.
-fn point_conflict_pair(wire, edit positions, first second stop:word) -> left right:word
-  let same:word
+fn point_conflict_pair(wire, edit positions, first second stop) -> left right
+  let same
   i = first
   j = second
   outer:

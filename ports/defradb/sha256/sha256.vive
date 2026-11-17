@@ -9,15 +9,7 @@ places context:mutbytes
 fn sha256_start(context)
   capacity = context.len
   guard 104 <= capacity
-  context.u32be[0] = 0x6a09e667
-  context.u32be[4] = 0xbb67ae85
-  context.u32be[8] = 0x3c6ef372
-  context.u32be[12] = 0xa54ff53a
-  context.u32be[16] = 0x510e527f
-  context.u32be[20] = 0x9b05688c
-  context.u32be[24] = 0x1f83d9ab
-  context.u32be[28] = 0x5be0cd19
-  context.u64be[32] = 0
+  write context[0] u32be(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19) u64be(0)
 
 fn sha256_update(edit context, input:bytes)
   capacity = context.len

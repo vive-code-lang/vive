@@ -26,9 +26,11 @@ private table mp3_lsf_radices u16
   0x544 0x540 0x300 0x660 0x440 0x300
 end
 
+places: word
+
 # The four slen values are mixed-radix digits of the compressed field.
 # For a missing radix the digit is zero and the quotient stays in sf.
-private fn mp3_lsf_widths(edit sf class:word) -> packed:word
+private fn mp3_lsf_widths(edit sf class) -> packed
   invoke mp3_lsf_radices(class) ?
   widths = 0
   steps = 3
@@ -46,10 +48,9 @@ private fn mp3_lsf_widths(edit sf class:word) -> packed:word
   widths <<%= 4
   packed = widths +% sf
 
-places block counts intensity mixed scfsi sf widths:word
 
-private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre:word
-  let slen:word
+private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre
+  let slen
   guard sf <= 511
   flag = 0
   if intensity == 0
@@ -85,7 +86,7 @@ private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre:wor
   widths = slen
   pre = flag
 
-private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span:word
+private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span
   invoke mp3_slen_pair(sf) ?
   if block == 2
     counts = 0x1212 -% mixed
@@ -101,7 +102,7 @@ private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span:word
   span = 22
 
 # Count only transmitted bits. SCFSI group bits run from MSB to LSB.
-private fn mp3_sf_bits(edit counts widths copy:word) -> bits:word
+private fn mp3_sf_bits(edit counts widths copy) -> bits
   sum = 0
   step = 4
   next:
@@ -118,8 +119,8 @@ private fn mp3_sf_bits(edit counts widths copy:word) -> bits:word
 
 # The registered decoder can inspect the same exact transmission cost
 # before choosing the pinned decoder's malformed-granule concealment path.
-private fn mp3_sf_plan(lsf:word, edit sf, block mixed scfsi intensity initial:word) -> counts widths span pre copy bits:word
-  let c w cost:word
+private fn mp3_sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> counts widths span pre copy bits
+  let c w cost
   guard lsf <= 1
   guard block <= 3
   guard mixed <= 1
@@ -147,8 +148,8 @@ private fn mp3_sf_plan(lsf:word, edit sf, block mixed scfsi intensity initial:wo
   copy = mask
   bits = cost
 
-fn mp3_scalefactor_bits(lsf:word, edit sf, block mixed scfsi intensity) -> required:word
-  let counts widths span pre copy bits:word
+fn mp3_scalefactor_bits(lsf, edit sf, block mixed scfsi intensity) -> required
+  let counts widths span pre copy bits
   initial = 0
   counts, widths, span, pre, copy, bits = mp3_sf_plan(lsf, edit sf, block, mixed, scfsi, intensity, initial)?
   required = bits
@@ -156,8 +157,8 @@ fn mp3_scalefactor_bits(lsf:word, edit sf, block mixed scfsi intensity) -> requi
 # src is the current contiguous reservoir view. prev is a separate previous
 # granule only for MPEG-1 long SCFSI. Check every input extent and the
 # declared part2_3 bit budget before writing the first destination factor.
-fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos:word, part lsf:word, edit sf, block mixed scfsi intensity initial:word) -> next preflag:word
-  let counts widths span pre bits:word
+fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, block mixed scfsi intensity initial) -> next preflag
+  let counts widths span pre bits
   guard part <= 4095
   raw = dst.len
   guard 40 <= raw

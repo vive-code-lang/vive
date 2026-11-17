@@ -1,12 +1,13 @@
 import ../rice.vive
 
+places: word
+
 places q src:bytes
 places bank dst:mutbytes
-places big cell end next pos value:word
 
 # Sample rows and quantization tables belong to the caller. Rows use native
 # signed 16- or 32-bit elements. Quantization entries are signed 16-bit.
-private fn ffv1_sample(src, i cell big:word) -> value
+private fn ffv1_sample(src, i cell big) -> value
   off = i *% cell
   if cell == 2
     if big == 0
@@ -24,7 +25,7 @@ private fn ffv1_sample(src, i cell big:word) -> value
   signed32:
   sext(value, raw, 32)
 
-private fn ffv1_store_sample(dst, i cell big:word, edit v:word)
+private fn ffv1_store_sample(dst, i cell big, edit v)
   off = i *% cell
   if cell == 2
     v &= 65535
@@ -40,15 +41,15 @@ private fn ffv1_store_sample(dst, i cell big:word, edit v:word)
     return
   dst.u32be[off] = v
 
-private fn ffv1_quant(q, group a b big:word) -> v:word
+private fn ffv1_quant(q, group a b big) -> v
   two = 2
   slot = a -% b & 255
   slot +%= group <<% 8
   v = ffv1_sample(q, slot, two, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
-fn ffv1_pixel(q, big left lt top rt ll tt:word) -> prediction context:word
-  let group t extra:word
+fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
+  let group t extra
   zero = 0
   one = 1
   two = 2
@@ -89,8 +90,8 @@ fn ffv1_pixel(q, big left lt top rt ll tt:word) -> prediction context:word
   prediction = mid
   context = group
 
-private fn ffv1_neighbors(row top:bytes, x cell big:word, q, tt:word) -> prediction ctx:word
-  let ll left lt above rt:word
+private fn ffv1_neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
+  let ll left lt above rt
   i = x +% 1
   j = x +% 2
   ll = ffv1_sample(row, x, cell, big)?
@@ -101,7 +102,7 @@ private fn ffv1_neighbors(row top:bytes, x cell big:word, q, tt:word) -> predict
   prediction, ctx = ffv1_pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
-private fn ffv1_ctx_get(bank:bytes, context big:word) -> value
+private fn ffv1_ctx_get(bank:bytes, context big) -> value
   off = context <<% 3
   if big == 0
     return bank.u64le[off]
@@ -120,7 +121,7 @@ private fn ffv1_ctx_get(bank:bytes, context big:word) -> value
   acc ^= c
   value = acc
 
-private fn ffv1_ctx_set(bank, context big state:word)
+private fn ffv1_ctx_set(bank, context big state)
   off = context <<% 3
   if big == 0
     bank.u64le[off] = state
@@ -137,18 +138,18 @@ private fn ffv1_ctx_set(bank, context big state:word)
   part = state >> 56
   bank[off] = part
 
-private proc ffv1_run_log in index:word log?:word ok = log err =
-surface {
-  if index > 40 { return; }
-  if index < 16 { return index >> 2; }
-  if index < 24 { return ((index - 16) >> 1) + 4; }
-  return index - 16;
-}
-end
+private fn ffv1_run_log(index) -> log
+  if index > 40
+    fail
+  if index < 16
+    return index >> 2
+  if index < 24
+    return ((index - 16) >> 1) + 4
+  return index - 16
 
 # A new partial byte starts at zero. When appending to a partial byte keep
 # only its already-written high bits. This also zeroes final alignment padding.
-private fn ffv1_write_bits(dst, pos value n:word) -> end
+private fn ffv1_write_bits(dst, pos value n) -> end
   left = n
   size = dst.len
   cursor = pos
@@ -176,7 +177,7 @@ private fn ffv1_write_bits(dst, pos value n:word) -> end
     left -%= count
   end = cursor
 
-private fn ffv1_read_bits(src, pos stop n:word) -> value end
+private fn ffv1_read_bits(src, pos stop n) -> value end
   left = n
   guard pos <= stop
   guard left <= (stop -% pos)
@@ -199,8 +200,8 @@ private fn ffv1_read_bits(src, pos stop n:word) -> value end
   value = acc
   end = cursor
 
-private fn ffv1_emit_run(edit dst, pos, edit index run:word, interrupted:word) -> end next
-  let result0:word
+private fn ffv1_emit_run(edit dst, pos, edit index run, interrupted) -> end next
+  let result0
   one = 1
   p = pos
   again:
@@ -235,8 +236,8 @@ private fn ffv1_emit_run(edit dst, pos, edit index run:word, interrupted:word) -
   next = index
 
 # The immutable encoder rows start at sample[-2], top[-1], and older[0].
-fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start:word, edit run_index:word) -> end next symbols:word
-  let result0 result1 result2:word
+fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit run_index) -> end next symbols
+  let result0 result1 result2
   zero = 0
   one = 1
   bound = 31
@@ -318,8 +319,8 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start:wor
 
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
-fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop:word, edit run_index:word) -> end next symbols:word
-  let result0 result1 result2:word
+fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop, edit run_index) -> end next symbols
+  let result0 result1 result2
   one = 1
   two = 2
   guard bits <= 19

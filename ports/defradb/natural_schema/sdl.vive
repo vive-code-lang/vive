@@ -2,8 +2,9 @@
 import ../../../core/std/byte_order.vive
 import ../bootstrap_typed_fields/utf8.vive
 
+places: word
+
 places name text:bytes
-places at next:word
 
 # Ignore GraphQL separators, the UTF-8 byte order mark and line comments.
 fn sdl_skip(text, at) -> next
@@ -36,8 +37,8 @@ fn sdl_skip(text, at) -> next
   next = pos
 
 # Natural slot names start with a letter and have at most 31 ASCII characters.
-fn sdl_name(text, at) -> start width:word
-  let first:word
+fn sdl_name(text, at) -> start width
+  let first
   first = sdl_skip(text, at)?
   ch = text[first]
   lower = ch | 32
@@ -64,15 +65,15 @@ fn sdl_name(text, at) -> start width:word
   start = first
   width = count
 
-fn sdl_punct(text, at expected:word) -> next
-  let pos:word
+fn sdl_punct(text, at expected) -> next
+  let pos
   pos = sdl_skip(text, at)?
   ch = text[pos]
   guard ch == expected
   next = pos +% 1
 
 # Schema scalar-kind IDs and natural client value tags have separate encodings.
-fn sdl_scalar(name) -> scalar tag:word
+fn sdl_scalar(name) -> scalar tag
   size = name.len
   if size != 3
     guard size == 7 -> boolean, string
@@ -126,7 +127,7 @@ private table sdl_predefined u8
   0
 end
 
-private fn sdl_not_listed(name, mask group:word)
+private fn sdl_not_listed(name, mask group)
   width = name.len
   at = 0
   entry:
@@ -151,7 +152,7 @@ private fn sdl_not_listed(name, mask group:word)
     at +%= length
     goto entry
 
-fn sdl_available(name, group:word)
+fn sdl_available(name, group)
   sdl_not_listed(name, 128, group)?
 
 # The two original databases accept ten bare scalar field kinds. Other
@@ -160,7 +161,7 @@ fn sdl_unresolved_kind(name)
   sdl_not_listed(name, 192, 0)?
 
 # Read the common type keyword, available collection name and opening brace.
-fn sdl_collection_header(text, at) -> name_at name_len next:word
+fn sdl_collection_header(text, at) -> name_at name_len next
   let keyword width name length body:word
   keyword, width = sdl_name(text, at)?
   guard width == 4
@@ -176,7 +177,7 @@ fn sdl_collection_header(text, at) -> name_at name_len next:word
   next = body
 
 # Read field and kind names without resolving the kind in a collection registry.
-fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len:word
+fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
   let colon name length kind width:word
   name, length = sdl_name(text, at)?
   invoke sdl_available(text[name,length], 128) ?
@@ -190,7 +191,7 @@ fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len:word
 
 # The end of the input marks an absent second field. Retaining field starts
 # lets the error renderer inspect a single slot after validating the declaration.
-fn sdl_declaration_layout(text, at) -> next name_at name_len first second:word
+fn sdl_declaration_layout(text, at) -> next name_at name_len first second
   let fa fw ka kw after fb bw kb tw same name length stop:word
   size = text.len
   guard size <= 4096
@@ -219,6 +220,6 @@ fn sdl_declaration_layout(text, at) -> next name_at name_len first second:word
   first = fa
   second = second_field
 
-fn natural_sdl_declaration(text, start:word) -> next name_at name_len:word
-  let first second:word
+fn natural_sdl_declaration(text, start) -> next name_at name_len
+  let first second
   next, name_at, name_len, first, second = sdl_declaration_layout(text, start)?

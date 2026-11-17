@@ -3,12 +3,14 @@ import planar_encoding.vive
 import planar_chroma.vive
 import weights.vive
 
+places: word
+
 places src:bytes
 
 # FFmpeg's unscaled BGR24 → limited 4:2:0 has a separate 2×2 integer
 # conversion. Its scalar tail averages components before applying the matrix.
-private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs:word, edit arithmetic uu vv:word)
-  let x:word, y:word, i:word, j:word, row:word, pos:word, up:word, vp:word, r:word, g:word, b:word, sr:word, sg:word, sb:word, u:word, v:word, shift:word, accelerated:word, last:word, layout:word
+private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit arithmetic uu vv)
+  let x y i j row pos up vp r g b sr sg sb u v shift accelerated last layout
   layout = 1
   accelerated = w & 0xfffffffffffffff0
   select.eq(accelerated, arithmetic, 0, 0, accelerated)
@@ -76,8 +78,8 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs:word,
   goto row
   done:
 
-private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word, edit range:word)
-  let x:word, y:word, row:word, base:word, first:word, j:word, cell:word, w:word, both:word, a:word, b:word, su:word, sv:word, ix:word, one:word
+private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edit range)
+  let x y row base first j cell w both a b su sv ix one
   one = 1
   ix = 0
   y = 0
@@ -133,8 +135,8 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word
   goto row
   done:
 
-private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs pitch taps:word)
-  let x:word, y:word, ur:word, vr:word, base:word, first:word, j:word, cell:word, pos:word, weight:word, both:word, a:word, b:word, su:word, sv:word
+private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs pitch taps)
+  let x y ur vr base first j cell pos weight both a b su sv
   y = 0
   row:
   guard y < ch else done
@@ -184,8 +186,8 @@ private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs
   goto row
   done:
 
-private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range location sub:word, w:word, edit h cw ch s0 u0 v0 ss us vs bpp uu vv:word)
-  let iw:word, half:word, hs:word, vsamp:word, dir:word, target:word, step:word, phase:word, mode:word, unit:word, n:word, px:word, py:word, nx:word, ny:word, xp:owner, yp:owner, image:owner, mid:owner
+private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range location sub, w, edit h cw ch s0 u0 v0 ss us vs bpp uu vv)
+  let iw, half, hs, vsamp, dir, target, step, phase, mode, unit, n, px, py, nx, ny, xp:owner, yp:owner, image:owner, mid:owner
   iw = w
   half = 0
   guard sub == 2 -> axes, maybe
@@ -235,8 +237,8 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   drop(xp)
   fail
 
-fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs:word) -> yw uw vw:word
-  let cw:word, ch:word, n:word, bpp:word, row:word, s0:word, y0:word, u0:word, v0:word, se:word, ye:word, ue:word, ve:word, yy:word, uu:word, vv:word, special:word
+fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs) -> yw uw vw
+  let cw ch n bpp row s0 y0 u0 v0 se ye ue ve yy uu vv special
   invoke sws_planar_shape(..) ?
   guard sub <= 2
   guard layout <= 5

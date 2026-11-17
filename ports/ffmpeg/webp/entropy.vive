@@ -15,8 +15,10 @@ private table webp_offsets u16
   175 161 144 238 226 207 193 176 239 225 208 240
 end
 
-fn webp_entropy_header(src:bytes, start main:word) -> cache_bits tile_bits next:word
-  let flag v:word
+places: word
+
+fn webp_entropy_header(src:bytes, start main) -> cache_bits tile_bits next
+  let flag v
   pos = start
   width = 1
   invoke webp_read(src, pos, width, flag) ?
@@ -42,7 +44,7 @@ fn webp_entropy_header(src:bytes, start main:word) -> cache_bits tile_bits next:
   cache_bits = cache
   tile_bits = tile
 
-fn webp_meta_count(meta:bytes) -> groups:word
+fn webp_meta_count(meta:bytes) -> groups
   size = meta.len
   at = 0
   maximum = 0
@@ -53,8 +55,8 @@ fn webp_meta_count(meta:bytes) -> groups:word
     at +%= 4
   groups = maximum +% 1
 
-private fn webp_prefix(src:bytes, edit pos:word, code:word) -> value:word
-  let extra:word
+private fn webp_prefix(src:bytes, edit pos, code) -> value
+  let extra
   if code < 4
     return code +% 1
   n = code -% 2 >> 1
@@ -64,8 +66,8 @@ private fn webp_prefix(src:bytes, edit pos:word, code:word) -> value:word
   offset +%= extra
   value = offset +% 1
 
-private fn webp_distance(code width:word) -> distance:word
-  let offset:word
+private fn webp_distance(code width) -> distance
+  let offset
   if code > 120
     return code -% 120
   index = code -% 1
@@ -76,8 +78,8 @@ private fn webp_distance(code width:word) -> distance:word
 
 # Decode one entropy image into private ARGB pixels. The five canonical
 # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
-fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile:word) -> next:word
-  let green bank symbol b a count distance decoded_distance:word
+fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
+  let green bank symbol b a count distance decoded_distance
   green, bank = webp_bank_info(bits)?
   pos = start
   guard 0 < w

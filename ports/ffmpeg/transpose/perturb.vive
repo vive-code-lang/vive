@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import transpose.vive
 
+places: word
+
 # Test-only link target. The registered filter must publish the changed bytes
 # when its checked implementation flips one bit in each visible gray sample.
-fn transpose_perturbed(src:bytes, edit dst:mutbytes, w h first last unit sp dp sn dn dir:word) -> out:word
-  let written:word
+fn transpose_perturbed(src:bytes, edit dst:mutbytes, w h first last unit sp dp sn dn dir) -> out
+  let written
   written = transpose_slice(src, edit dst, w, h, first, last, unit, sp, dp, sn, dn, dir)?
   guard unit == 1 else done
   rows = last -% first

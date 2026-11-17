@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
 places state:mutbytes
 
 # One decorrelation pass holds delta, term, two weights and two eight-sample
 # histories, all signed 32-bit values. The read cursor rotates modulo eight.
-private fn history(state, start term pos:word) -> prediction index:word
+private fn history(state, start term pos) -> prediction index
   t = term & 0x80000000
   guard t == 0 else ring
   guard 8 >= term else recent
@@ -28,7 +30,7 @@ private fn history(state, start term pos:word) -> prediction index:word
   sar(prediction, prediction, 1, 32)
   index = 0
 
-private fn advance(state, at delta prediction input narrow clip:word) -> sample:word
+private fn advance(state, at delta prediction input narrow clip) -> sample
   weight = state.u32le[at]
   sar(w, weight, 0, 32)
   sar(a, prediction, 0, 32)
@@ -71,8 +73,8 @@ private fn advance(state, at delta prediction input narrow clip:word) -> sample:
   done:
   sample = reconstructed
 
-private fn ordinary(edit state, side term delta pos narrow input:word) -> sample:word
-  let predictor slot reconstructed:word
+private fn ordinary(edit state, side term delta pos narrow input) -> sample
+  let predictor slot reconstructed
   start = side <<% 5
   start +%= 16
   predictor, slot = history(state, start, term, pos)?
@@ -84,8 +86,8 @@ private fn ordinary(edit state, side term delta pos narrow input:word) -> sample
   state.u32le[off] = reconstructed
   sample = reconstructed
 
-private fn crossed(edit state, term delta narrow left right:word) -> l r:word
-  let x y:word
+private fn crossed(edit state, term delta narrow left right) -> l r
+  let x y
   if term == 0xffffffff
     pred = state.u32le[16]
     x = advance(state, 8, delta, pred, left, narrow, 1)?
@@ -106,10 +108,9 @@ private fn crossed(edit state, term delta narrow left right:word) -> l r:word
   r = y
 
 # Offsets are relative to one checked 80-byte decorrelation pass.
-private fn decorrelate(edit pass:mutbytes, pos stereo narrow:word, edit left right:word)
-  let l r:word
-  delta = pass.u32le[0]
-  term = pass.u32le[4]
+private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
+  let l r
+  read pass[0] u32le(delta, term)
   if stereo == 0
     invoke ordinary(pass, 0, .., left, l) ?
     left = l
@@ -126,13 +127,13 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow:word, edit left rig
   left = l
   right = r
 
-private fn absolute32(value:word) -> result:word
+private fn absolute32(value) -> result
   sar(result, value, 0, 32)
   if (result >> 63) != 0
     result = 0 -% result
 
-fn wv_predict(edit state, terms pos stereo narrow joint left right checksum:word) -> l r crc valid:word
-  let a b:word
+fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> l r crc valid
+  let a b
   guard terms <= 16
   guard pos < 8
   end = terms *% 80

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./header.vive
 
+places: word
+
 # Find the first requested configuration OBU. An empty payload or a
 # forbidden kind is invalid. Exhaustion returns the input length in both positions.
-fn av1_select_config_obu(input:bytes, kinds forbidden:word) -> end begin payload_at payload_bytes tag:word
-  let width lead body kind:word
+fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at payload_bytes tag
+  let width lead body kind
   n = input.len
   pos = 0
   scan:
@@ -32,5 +34,5 @@ fn av1_select_config_obu(input:bytes, kinds forbidden:word) -> end begin payload
   payload_bytes = 0
   tag = 0
 
-fn av1_sequence_unit(input:bytes) -> payload_at payload_bytes:word
+fn av1_sequence_unit(input:bytes) -> payload_at payload_bytes
   invoke av1_select_config_obu(input, 0x2, 0, _, _, .., _) ?

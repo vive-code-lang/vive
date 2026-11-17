@@ -2,15 +2,17 @@ import ../bootstrap_typed_fields/document.vive
 
 private record TypedCollection rows:slots<TypedDocument> retired:word
 
+places: word
+
 fn typed_collection_new() -> collection:TypedCollection
   let rows:slots<TypedDocument>
   slots.init(rows, 2) ?
   retired = 0
-  pack(collection, rows, retired)
+  pack(collection, ..)
 
 # An independent collection copy owns every row and its variable-width fields.
 fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:TypedCollection
-  let handle retired:word, doc:ref<TypedDocument>, rows:slots<TypedDocument>, mask:ref<word>
+  let handle retired, doc:ref<TypedDocument>, rows:slots<TypedDocument>, mask:ref<word>
   invoke typed_collection_new(staged) else failed
   start = 0
   inclusive = 1
@@ -23,12 +25,12 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
   drop(handle)
   goto next
   done:
-  unpack(staged, rows, retired)
+  unpack(staged, ..)
   drop(retired)
   mask = &source.retired
   ref.word(retired, mask)
   drop(mask)
-  pack(staged, rows, retired)
+  pack(staged, ..)
   return
   refused:
   drop(doc)
@@ -38,18 +40,17 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
 
 places collection:ref<TypedCollection>
 places doc:ref<TypedDocument>@collection
-places handle:word
 
 signature collection_signature(edit collection:TypedCollection, edit handle, edit input:ref<TypedDocument>, edit scratch:mutbytes)
 fn typed_collection_insert: collection_signature
-  let rows:slots<TypedDocument>, copy:TypedDocument, retired:word
+  let rows:slots<TypedDocument>, copy:TypedDocument, retired
   invoke document_copy(input, ..) else refused
-  unpack(collection, rows, retired)
+  unpack(collection, ..)
   slots.put(rows, handle, copy) else occupied
-  pack(collection, rows, retired)
+  pack(collection, ..)
   return
   occupied:
-  pack(collection, rows, retired)
+  pack(collection, ..)
   drop(copy)
   refused:
   fail
@@ -77,7 +78,7 @@ fn typed_collection_update: collection_signature
     fail
 
 # Physical removal releases the row. Retained removal marks the same owned slot.
-fn typed_collection_remove(edit collection:TypedCollection, edit handle, retain:word)
+fn typed_collection_remove(edit collection:TypedCollection, edit handle, retain)
   let old:TypedDocument
   with edit collection as rows retired
     slots.has(rows, handle) ?
@@ -96,8 +97,8 @@ fn typed_collection_delete(edit collection:TypedCollection, edit handle)
   typed_collection_remove(edit collection, edit handle, retain)?
 
 # Status exists only for an occupied slot.
-fn typed_collection_deleted(edit collection, edit handle) -> deleted:word
-  let value:word
+fn typed_collection_deleted(edit collection, edit handle) -> deleted
+  let value
   rows = &collection.rows
   slots.has(rows, handle) else outside
   drop(rows)
@@ -111,8 +112,8 @@ fn typed_collection_deleted(edit collection, edit handle) -> deleted:word
   drop(rows)
   fail
 
-fn typed_collection_get_visible(edit collection, edit handle, inclusive:word) -> doc
-  let rows:ref<slots<TypedDocument>>, deleted:word
+fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
+  let rows:ref<slots<TypedDocument>>, deleted
   if inclusive == 0
     invoke typed_collection_deleted(..) else absent
     guard deleted == 0 else absent
@@ -130,7 +131,7 @@ fn typed_collection_get(edit collection, edit handle) -> doc
   invoke typed_collection_get_visible(..) ?
 
 # Borrow the first visible row in physical handle order at or after start.
-fn typed_collection_next_visible(edit collection, start inclusive:word) -> handle, doc
+fn typed_collection_next_visible(edit collection, start inclusive) -> handle, doc
   rows = &collection.rows
   slots.capacity(capacity, rows)
   at = start
@@ -152,6 +153,6 @@ fn typed_collection_next_visible(edit collection, start inclusive:word) -> handl
   drop(rows)
   fail
 
-fn typed_collection_next(edit collection, start:word) -> handle, doc
+fn typed_collection_next(edit collection, start) -> handle, doc
   inclusive = 0
   invoke typed_collection_next_visible(..) ?

@@ -15,11 +15,13 @@ private foreign trusted nounwind proc raw_unref c vp_unref in handle:word ok = e
 private foreign trusted nounwind proc raw_free c vp_free in handle:word ok - err -
 private foreign trusted nounwind proc raw_write c vp_write in count:word stream:word pts:word dts:word duration:word size:word flags:word ok = err =
 
+places: word
+
 places demux:Demux
 places empty:EmptyPacket
 
 fn demux_open() -> demux
-  let handle:word
+  let handle
   invoke raw_open(handle) ?
   pack(demux, handle)
 
@@ -28,18 +30,18 @@ fn demux_info(edit demux)
     invoke raw_info(handle) ?
 
 fn demux_close(take demux)
-  let handle:word
+  let handle
   unpack(demux, handle)
   invoke raw_close(handle) ?
 
 fn packet_new() -> empty
-  let handle:word
+  let handle
   invoke raw_alloc(handle) ?
   pack(empty, handle)
 
 # On EOF (error = 0) or a read error, the caller still owns the allocated slot.
 fn demux_read(edit demux, take empty) -> packet:Packet ! empty, error:word
-  let ctx:word, handle:word
+  let ctx handle
   unpack(demux, ctx)
   unpack(empty, handle)
   invoke raw_read(ctx, handle, error) else ended
@@ -52,18 +54,18 @@ fn demux_read(edit demux, take empty) -> packet:Packet ! empty, error:word
   fail
 
 fn empty_free(take empty)
-  let handle:word
+  let handle
   unpack(empty, handle)
   invoke raw_free(handle) ?
 
 # Both outcomes release the payload and return the same shell for the next read.
 fn packet_row(take packet:Packet) -> empty, row:PacketRow ! empty
-  let handle stream pts dts duration size flags:word
+  let handle stream pts dts duration size flags
   unpack(packet, handle)
   invoke raw_fields(handle, stream, pts, dts, duration, size, flags) else release
   invoke raw_unref(handle) else refused
   pack(empty, handle)
-  pack(row, stream, pts, dts, duration, size, flags)
+  pack(row, ..)
   return
   release:
   invoke raw_unref(handle) -> refused, refused
@@ -71,5 +73,5 @@ fn packet_row(take packet:Packet) -> empty, row:PacketRow ! empty
   pack(empty, handle)
   fail
 
-fn write_row(count stream pts dts duration size flags:word)
+fn write_row(count stream pts dts duration size flags)
   invoke raw_write(count, stream, pts, dts, duration, size, flags) ?

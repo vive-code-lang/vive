@@ -5,29 +5,30 @@ import ../h264_entropy/bits.vive
 import ../h264_nal.vive
 import ../matroska/codecs.vive
 
-places src:bytes
-places limit pos profile:word
+places: word
 
-signature avc_signature(src, edit pos, limit, edit out:word)
+places src:bytes
+
+signature avc_signature(src, edit pos, limit, edit out)
 private fn avc_flag: avc_signature
-  let bit:word
+  let bit
   one = 1
   bit = h264_field(src, edit pos, limit, one)?
   out = bit
 
 private fn avc_ue: avc_signature
-  let v:word
+  let v
   v = h264_code_num(src, edit pos, limit)?
   out = v
 
 # A signed Exp-Golomb value advances the same cursor as an unsigned field.
-private fn avc_skip_codes(src, edit pos, limit, edit count:word)
+private fn avc_skip_codes(src, edit pos, limit, edit count)
   v = 0
   while count != 0
     avc_ue(src, edit pos, limit, edit v)?
     count -%= 1
 
-private fn avc_scaling(src, edit pos, limit lists:word)
+private fn avc_scaling(src, edit pos, limit lists)
   i = 0
   flag = 0
   raw = 0
@@ -63,7 +64,7 @@ private fn avc_scaling(src, edit pos, limit lists:word)
     i +%= 1
 
 # Prefix shared by all high profiles supported by the admitted AVC record.
-private fn avc_depth(src, edit pos, limit profile, edit chroma depth:word)
+private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
   chroma = 1
   depth = 8
   guard profile != 100 else extended
@@ -113,8 +114,8 @@ private fn avc_hrd(src, edit pos, limit)
 
 # VUI bitstream restrictions state exactly how many reordered pictures a
 # parser buffers. A baseline sequence admits no B slices even without VUI.
-private fn avc_vui(src, edit pos, limit profile, edit reorder:word)
-  let count:word
+private fn avc_vui(src, edit pos, limit profile, edit reorder)
+  let count
   flag = 0
   data = 0
   reorder = 0
@@ -170,8 +171,8 @@ private fn avc_vui(src, edit pos, limit profile, edit reorder:word)
   no_restriction:
   guard profile == 66
 
-private fn avc_sequence(src, profile, edit chroma depth reorder width height:word)
-  let limit:word
+private fn avc_sequence(src, profile, edit chroma depth reorder width height)
+  let limit
   min = 1
   trim = 1
   limit = h264_nal_bits(src, min, trim)?
@@ -253,8 +254,8 @@ private fn avc_sequence(src, profile, edit chroma depth reorder width height:wor
 
 # Use the first and only SPS in the admitted track. Refuse multiple parameter
 # sets until slice-to-SPS association is part of the probe.
-fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level length depth chroma reorder width height:word
-  let used:word
+fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level length depth chroma reorder width height
+  let used
   n = src.len
   pos = 0
   mkv_avc_private(src, pos, n)?
@@ -309,7 +310,7 @@ private fn avc_same(left right:bytes)
 
 # One coded picture per packet. Repeated SPS/PPS must match the checked
 # decoder configuration. NAL lengths are validated before reading the header.
-fn probe_avc_packet(src extra:bytes, width physicalKey:word) -> key:word
+fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
   n = src.len
   sps = extra.u16be[6]
   ppsAt = sps +% 8
@@ -364,7 +365,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey:word) -> key:word
 
 # Matroska AVC supplies presentation timestamps. The demuxer determines DTS
 # from the earliest PTS in its decoder-delay window. Missing slots sort first.
-fn probe_avc_clock(queue:mutbytes, initial delay stamp:word) -> dts:word
+fn probe_avc_clock(queue:mutbytes, initial delay stamp) -> dts
   guard delay <= 16
   need = (delay +% 1) *% 8
   n = queue.len

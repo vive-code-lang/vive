@@ -5,25 +5,26 @@ import plane.vive
 # field. Each resize or drop settles that field before projecting another one.
 private foreign trusted nounwind proc pool_slot c ff_vive_wv_pool_slot in job:word kind:word row:word channel:word slot?:word ok = slot err =
 
+places: word
+
 # Native takes these selectors by value. The explicit copies keep its ABI
 # from writing back into a caller's literal or the active loop counters.
-private fn project_slot(job kind row channel:word) -> slot:word
+private fn project_slot(job kind row channel) -> slot
   field = kind
   index = row
   lane = channel
   invoke pool_slot(job, field, index, lane, slot) ?
 
-places code job:word
 
-private fn fit_pool_slot(job kind row channel bytes invalid nomem:word) -> code
-  let slot:word
+private fn fit_pool_slot(job kind row channel bytes invalid nomem) -> code
+  let slot
   slot = project_slot(job, kind, row, channel)?
   code = wv_fit_work_plane(slot, bytes, invalid, nomem)?
 
 # Each predictor term needs an input plane. Two more hold the original and
 # best result for the trial. Mono and false stereo share a single active lane.
-fn wv_term_planes(job terms flags samples invalid nomem:word) -> code
-  let status:word
+fn wv_term_planes(job terms flags samples invalid nomem) -> code
+  let status
   guard terms <= 16 else bad
   guard samples <= 0x1fffffff else bad
   rows = terms +% 2
@@ -53,8 +54,8 @@ fn wv_term_planes(job terms flags samples invalid nomem:word) -> code
 
 # Each pass moves between two temporary rows, sharing the best buffer for
 # its channel. Preserve FFmpeg's resize order when the allocator refuses.
-fn wv_search_planes(job flags samples invalid nomem:word) -> code
-  let status:word
+fn wv_search_planes(job flags samples invalid nomem) -> code
+  let status
   guard samples <= 0x1fffffff else bad
   bytes = samples <<% 2
   mono = flags & 0x40000004
@@ -83,8 +84,8 @@ fn wv_search_planes(job flags samples invalid nomem:word) -> code
   refused:
   code = status
 
-private fn drop_slot(job kind row channel:word)
-  let slot:word
+private fn drop_slot(job kind row channel)
+  let slot
   slot = project_slot(job, kind, row, channel)?
   wv_release_work_plane(slot)?
 

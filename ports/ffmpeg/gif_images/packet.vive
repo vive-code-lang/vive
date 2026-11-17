@@ -3,10 +3,11 @@ import ../gif_wire/fields.vive
 import palette.vive
 import ../../../core/std/byte_copy.vive
 
-places dst:mutbytes
-places size:word
+places: word
 
-fn gif_screen_write(edit dst, palette:bytes, big width height global background num den:word) -> size
+places dst:mutbytes
+
+fn gif_screen_write(edit dst, palette:bytes, big width height global background num den) -> size
   aspect = 0
   guard den != 0 else header
   divided = num *% 64
@@ -31,7 +32,7 @@ fn gif_screen_write(edit dst, palette:bytes, big width height global background 
     invoke gif_write_palette(dst[13,768], palette, 256, 256, big) ?
   size = extent
 
-private fn gif_control_write(edit dst, disposal index:word)
+private fn gif_control_write(edit dst, disposal index)
   flags = disposal <<% 2
   color = 31
   guard index < 256 else write
@@ -42,11 +43,11 @@ private fn gif_control_write(edit dst, disposal index:word)
   bytes.write(dst, GifControlBody.delay, 5) ?
   bytes.write(dst, GifControlBody.transparent, color) ?
 
-private fn gif_descriptor_write(edit dst, left top width height packed:word)
+private fn gif_descriptor_write(edit dst, left top width height packed)
   static for field in [left, top, width, height, packed]
     bytes.write(dst, GifImageBody.field, field) ?
 
-fn gif_image_write(edit dst, colors:bytes, count big left top width height disposal delta_index alpha:word, map:bytes, delta changed image:word) -> size
+fn gif_image_write(edit dst, colors:bytes, count big left top width height disposal delta_index alpha, map:bytes, delta changed image) -> size
   # An independent GIF image must advertise its active palette's alpha even
   # when it has no previous frame and uses the global color table.
   transparent = delta_index
@@ -117,7 +118,7 @@ fn gif_write_subblocks(src:bytes, edit dst) -> size
   dst[out] = 0
   size = out +% 1
 
-fn gif_transform_row(cur ref map:bytes, transparent:word, dst)
+fn gif_transform_row(cur ref map:bytes, transparent, dst)
   n = cur.len
   room = dst.len
   guard n <= room

@@ -2,10 +2,12 @@
 import ../../../core/std/strided_disjoint.vive
 import ../../../core/std/strided_range.vive
 
+places: word
+
 # Locate the low address of the signed row grid within an actual AVBufferRef
 # and reject active writes into either the AVPacket or its decoder padding.
-fn decoder_writable_plane(extent offset pitch width rows base packet readable:word) -> low step:word
-  let fits relation:word
+fn decoder_writable_plane(extent offset pitch width rows base packet readable) -> low step
+  let fits relation
   guard 0 < width
   guard 0 < rows
   fits = byte_rows_within(offset, extent, width, rows, pitch)?
@@ -21,7 +23,7 @@ fn decoder_writable_plane(extent offset pitch width rows base packet readable:wo
   low = address
   step = stride
 
-fn decoder_planes_disjoint(left lwidth lpitch right rwidth rpitch rows:word)
-  let relation:word
+fn decoder_planes_disjoint(left lwidth lpitch right rwidth rpitch rows)
+  let relation
   relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
   guard relation < 2
