@@ -641,7 +641,8 @@
       "methods": 2843,
       "test_seconds": 488.573,
       "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
-      "scope": "Full Surface discovery after optional-owner extension; historical failures and earlier checkpoints retain their own pins."
+      "scope": "Full Surface discovery after optional-owner extension; historical failures and earlier checkpoints retain their own pins.",
+      "evidence": "docs/research/results/optional-owning-consumers-full-linux-20261117.json"
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -1201,7 +1202,7 @@
       "guide": "surface/tests/modules/optional-owning-consumers/README.md",
       "limits": "Repetitions of14 placement/refinement contexts, not independent histories. Native words/sentinels/canaries only; exact native finalizer/free/OS counts unobserved. No new owning ABI, theorem, performance or whole-agent gain.",
       "evidence": "docs/research/results/optional-owning-consumers-linux-20261117.json",
-      "retention": "Verified immutable private Release/download/restore; full regression raw receipts are a separate pending follow-up"
+      "retention": "Runtime and separate full regression immutable private Releases/downloads/restores verified"
     }
   },
   "history": {

@@ -27,4 +27,4 @@ finalizer/OS guarantee, whole-agent cost or performance improvement.
 
 [Verified runtime evidence](../../../../docs/research/results/optional-owning-consumers-linux-20261117.json) retains the original baselines and target receipts. The separate full Surface
 regression passes 2,843 methods at `87b71c89c` (exit 0); its raw receipts are outside
-this runtime asset.
+this runtime asset: [full receipts](../../../../docs/research/results/optional-owning-consumers-full-linux-20261117.json).
