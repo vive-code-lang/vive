@@ -30,15 +30,18 @@ BASE = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disa
 def library(link, compiler, cc, volume_source):
     headers = link / "avfilter/volume"
     headers.mkdir(parents=True, exist_ok=True)
-    for name in ("control.h", "control_adapter.h", "volume_adapter.h", "rounding.h"):
+    for name in ("control.h", "control_adapter.h", "volume_adapter.h"):
         shutil.copyfile(MODULE / name, headers / name)
     shutil.copyfile(HERE / "volume_vive.h", link / "volume_vive.h")
     real32, real64 = (CORE / "std" / f"ambient_f{size}.vive" for size in (32, 64))
+    control = MODULE / "control.vive"
+    conversion = CORE / "std/native/float_to_int.vive"
     roots = [(volume_source, ("volume_s16le", "volume_plane"), (real32, real64)),
              (MODULE / "frame.vive", ("volume_frame",), (MODULE / "frame.vive", real64)),
-             (MODULE / "control.vive", CONTROL_ROOTS, (MODULE / "control.vive", real32, real64))]
+             (control, CONTROL_ROOTS, (control, real32, real64, conversion))]
     return archive_exports(link, compiler, CORE / "runtime", cc, "volume_vive.h",
-                           "libvive_volume.a", roots, flags=("-O3", "-fno-fast-math"))
+                           "libvive_volume.a", roots, flags=("-O3", "-fno-fast-math"),
+                           asm_modules={control: (conversion,)})
 
 
 def build(out, archive, mode, compiler, cc, jobs, volume_source, fate=False):

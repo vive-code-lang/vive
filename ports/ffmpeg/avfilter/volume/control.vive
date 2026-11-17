@@ -2,6 +2,7 @@
 # FFmpeg af_volume, Stefano Sabatini (2011) and Justin Ruggles (2012).
 import ../../../../core/std/ambient_f32.vive
 import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
 
 places: word
 arithmetic wrapping
@@ -11,12 +12,15 @@ extern c install ctx expr = vvc_install
 extern c evaluate ctx -> bits = vvc_evaluate
 extern c invalid_gain ctx per_frame = vvc_invalid_gain
 extern c evaluated ctx requested applied fixed q = vvc_evaluated
-extern c host_int32 bits -> value = vvc_host_int32
+extern c report_gain ctx db = vvc_report_gain
+extern c use_kernel ctx policy = vvc_use_kernel
+extern c fixed_kernels ctx -> sse2 atom avx = vvc_fixed_kernels
 extern c set_variable ctx key bits = vvc_set_variable
 extern c configured ctx = vvc_configured
 extern c replay_fields frame -> track track_peak album album_peak = vvc_replay_fields
 extern c remove_replay frame = vvc_remove_replay
-extern c exp10 bits -> value = vvc_exp10
+private ambient replay_amplitude f64.native_expr exp2(bits(0x400a934f0979a371) * x0)
+private ambient decibels f64.native_expr bits(0x4034000000000000) * log10(x0)
 extern c replayed ctx gain applied q missing = vvc_replayed
 extern c set_clock ctx pts seconds count first = vvc_set_clock
 
@@ -34,20 +38,25 @@ fn volume_init_expr ctx text -> status
     install .. ?
   return rc
 
-# Truncate toward zero. Preserve the host C conversion for out-of-range
-# inputs: FFmpeg does not define a portable int result for those values.
+# The x86 S32 backends choose different numerical policies. AVX supersedes
+# Atom's symmetric clipping when both are available.
+private fn rounding_policy ctx -> policy
+  let sse2 atom avx
+  fixed_kernels .. ?
+  if avx return 1
+  if atom return 2
+  if sse2 return 1
+  return 0
+
 private fn q8 bits -> result
-  let v scale half product biased:f64, integer
+  let v scale half product biased:f64
   fp.from_bits v bits
   fp.from_bits scale 0x4070000000000000
   fp.from_bits half 0x3fe0000000000000
   ambient_f64_mul v scale product ?
   ambient_f64_add product half biased ?
-  ambient_f64_trunc_i32 biased integer else overflow
+  integer = native_f64_trunc_i32(biased)?
   return integer & 0xffffffff
-  overflow:
-  raw = biased.bits
-  host_int32 raw result ?
 
 private fn set_volume ctx per_frame fixed invalid -> status
   let requested q applied, value scale snapped:f64
@@ -66,6 +75,13 @@ private fn set_volume ctx per_frame fixed invalid -> status
     ambient_f64_div value scale snapped ?
     applied = snapped.bits
   evaluated .. ?
+  let level db_value:f64
+  fp.from_bits level applied
+  db_value = decibels(level)?
+  db = db_value.bits
+  report_gain .. ?
+  policy = rounding_policy(ctx)?
+  use_kernel .. ?
   return 0
 
 # var_names indices in af_volume.c. The sample count and consumed count
@@ -124,8 +140,9 @@ private fn replay ctx frame mode preamp noclip
   fp.from_bits twenty 0x4034000000000000
   ambient_f64_add wide bias sum ?
   ambient_f64_div sum twenty ratio ?
-  exponent = ratio.bits
-  applied = exp10(exponent)?
+  let amplitude:f64
+  amplitude = replay_amplitude(ratio)?
+  applied = amplitude.bits
   if noclip
     fp.from_bits one 0x3ff0000000000000
     ambient_f64_div one peak cap ?
@@ -136,6 +153,8 @@ private fn replay ctx frame mode preamp noclip
   q = q8(applied)?
   gain_bits = wide.bits
   replayed ctx gain_bits applied q missing ?
+  policy = rounding_policy(ctx)?
+  use_kernel .. ?
   remove_replay .. ?
   done:
 
