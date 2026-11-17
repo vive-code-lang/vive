@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c read_row job i -> flags poc sequence occupied = ff_vdp_row
+
+fn vdp_row job i -> flags poc sequence occupied
+  flags, poc, sequence, occupied = read_row(job, i)?
+
+fn vdp_find job slots sequence poc modulus full -> index
+  mask = if full then 0xffffffff else modulus - 1
+  i = 0
+  while i < slots
+    flags, number, owner, occupied = read_row(job, i)?
+    if occupied && owner == sequence && (number & mask) == (poc & 0xffffffff)
+      return i
+    i += 1
+  return slots
+
+fn vdp_mark flags mark -> kept
+  return (flags & 0xfffffffffffffff9) | mark
+
+# The spatial prediction code passes luma samples and asks for their CTB's
+# reference list. The native decoder owns the table of typed list pointers.
+fn vdp_ctb x y shift columns -> index
+  return (y >> shift) * columns + (x >> shift)

@@ -1,0 +1,135 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-dpb use Surface VVC decoded-picture buffer ordering and admission [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_dpb
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_dpb && { require libvive_vvc_dpb vive_vvc_dpb.h vive_vdp_mark -lvive_vvc_dpb;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_dpb_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/refs.c
++++ b/libavcodec/vvc/refs.c
+@@ -73,14 +73,24 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_DPB
++#include <vvc_dpb_adapter.h>
++#endif
++
+ const RefPicList *ff_vvc_get_ref_list(const VVCFrameContext *fc, const VVCFrame *ref, int x0, int y0)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB
++    uint64_t index;
++    vive_vdp_ctb(x0, y0, fc->ps.sps->ctb_log2_size_y, fc->ps.pps->ctb_width, &index);
++    return (const RefPicList *)ref->rpl_tab[index];
++#else
+     const int x_cb         = x0 >> fc->ps.sps->ctb_log2_size_y;
+     const int y_cb         = y0 >> fc->ps.sps->ctb_log2_size_y;
+     const int pic_width_cb = fc->ps.pps->ctb_width;
+     const int ctb_addr_rs  = y_cb * pic_width_cb + x_cb;
+ 
+     return (const RefPicList *)ref->rpl_tab[ctb_addr_rs];
++#endif
+ }
+ 
+ void ff_vvc_clear_refs(VVCFrameContext *fc)
+@@ -194,6 +204,7 @@
+     return NULL;
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_DPB
+ static void set_pict_type(AVFrame *frame, const VVCContext *s, const VVCFrameContext *fc)
+ {
+     bool has_b = false, has_inter = false;
+@@ -223,9 +234,13 @@
+     else
+         frame->pict_type = AV_PICTURE_TYPE_P;
+ }
++#endif
+ 
+ int ff_vvc_set_new_ref(VVCContext *s, VVCFrameContext *fc, AVFrame **frame)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB
++    return ff_vdp_admit(s, fc, frame);
++#else
+     const VVCPH *ph= &fc->ps.ph;
+     const int poc = ph->poc;
+     VVCFrame *ref;
+@@ -265,10 +280,14 @@
+     ref->frame->crop_bottom = fc->ps.pps->r->pps_conf_win_bottom_offset << fc->ps.sps->vshift[CHROMA];
+ 
+     return 0;
++#endif
+ }
+ 
+ int ff_vvc_output_frame(VVCContext *s, VVCFrameContext *fc, AVFrame *out, const int no_output_of_prior_pics_flag, int flush)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB
++    return ff_vdp_output(s, fc, out, no_output_of_prior_pics_flag, flush);
++#else
+     const VVCSPS *sps = fc->ps.sps;
+     do {
+         int nb_output = 0;
+@@ -332,10 +351,14 @@
+             break;
+     } while (1);
+     return 0;
++#endif
+ }
+ 
+ void ff_vvc_bump_frame(VVCContext *s, VVCFrameContext *fc)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB
++    ff_vdp_bump(s, fc);
++#else
+     const VVCSPS *sps = fc->ps.sps;
+     const int poc = fc->ps.ph.poc;
+     int dpb = 0;
+@@ -373,10 +396,14 @@
+ 
+         dpb--;
+     }
++#endif
+ }
+ 
+ static VVCFrame *find_ref_idx(VVCContext *s, VVCFrameContext *fc, int poc, uint8_t use_msb)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB
++    return ff_vdp_find(s, fc, poc, use_msb);
++#else
+     const unsigned mask = use_msb ? ~0 : fc->ps.sps->max_pic_order_cnt_lsb - 1;
+ 
+     for (int i = 0; i < FF_ARRAY_ELEMS(fc->DPB); i++) {
+@@ -387,12 +414,19 @@
+         }
+     }
+     return NULL;
++#endif
+ }
+ 
+ static void mark_ref(VVCFrame *frame, int flag)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB
++    uint64_t kept;
++    vive_vdp_mark(frame->flags, flag, &kept);
++    frame->flags = kept;
++#else
+     frame->flags &= ~(VVC_FRAME_FLAG_LONG_REF | VVC_FRAME_FLAG_SHORT_REF);
+     frame->flags |= flag;
++#endif
+ }
+ 
+ static VVCFrame *generate_missing_ref(VVCContext *s, VVCFrameContext *fc, int poc)
