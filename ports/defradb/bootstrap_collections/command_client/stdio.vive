@@ -1,8 +1,8 @@
-private foreign trusted nounwind proc read_line c bootstrap_read in op?:word col?:word row?:word a?:word b?:word expected?:word ok op col row a b expected err -
-private foreign trusted nounwind proc write_line c bootstrap_write in code:word value:word present:word projected:word ok = err =
+extern c read_line() -> op col row a b expected:word = bootstrap_read
+extern c write_line(code value present projected:word) = bootstrap_write
 
 fn read_request() -> op col row a b expected:word
-  invoke read_line(op, col, row, a, b, expected) ?
+  read_line(..) ?
 
 fn write_answer(code value present projected:word)
-  invoke write_line(code, value, present, projected) ?
+  write_line(..) ?

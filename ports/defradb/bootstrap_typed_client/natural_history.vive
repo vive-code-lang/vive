@@ -72,7 +72,6 @@ fn natural_history_new(edit body:bytes, first a b parent, work:bytes, edit image
   fail
 
 fn natural_history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
-  let original current previous:PackedBytes
   unpack(history, ..)
   drop(previous)
   pack(history, original, next, current)

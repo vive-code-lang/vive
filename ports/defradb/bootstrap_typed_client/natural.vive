@@ -437,7 +437,7 @@ private fn natural_project(edit rows, edit histories, op, edit body, edit scratc
   reason = 0
 
 fn apply_natural(mode, edit store:slots<NaturalCollection>, op, edit body, edit scratch out) -> size
-  let entry:NaturalCollection, layout:PackedBytes, rows, histories, mapping:ref<PackedBytes>, reply code
+  let entry:NaturalCollection, mapping:ref<PackedBytes>, reply code
   n = body.len
   guard 3 <= n else malformed
   if op == 17
