@@ -32,9 +32,13 @@ static void record(const uint8_t *base, const CABACContext *c, int run, int step
     at_end[op] += c->bytestream >= c->bytestream_end;
 }
 
-/* Sweep every 14-bit probability value and cycle all 10-bit probabilities
- * for every pair of adaptation rates. Include threshold equality and both
- * sides of the arithmetic interval. */
+/* Sweep every probability and adaptation rate on both sides of each interval.
+ * Initializing low adds 2 or 512. Subtracting the interval edge (range << 17)
+ * preserves the low 16 bits. Normalization can shift their marker by at most
+ * seven positions. If it leaves the low 16 bits, refill adds an odd word
+ * shifted by ctz(low) - 16, restoring a marker in positions 0 to 6.
+ * An exact edge therefore cannot be the input to a bin. The +/-0x8000
+ * cases exercise the highest marker position on entry. */
 static void probabilities(void)
 {
     _Alignas(64) uint8_t data[128];
@@ -51,8 +55,9 @@ static void probabilities(void)
             const int p = states[1].state[1] + (states[1].state[0] << 4);
             const int lps = ((range >> 5) * ((p & 16384 ? 32767 - p : p) >> 9) >> 1) + 4;
             const int edge = (range - lps) << 17;
-            const int prefix[] = {edge - 1, edge, edge + 1, 0x200, (int)(sample() % (range << 17))};
-            CABACContext c = {.low = prefix[i % 5], .range = range, .bytestream_start = data,
+            const int prefix[] = {edge - 1, edge + 1, edge - 0x8000, edge + 0x8000,
+                                  0x200, (int)(sample() % (range << 17)) | 1};
+            CABACContext c = {.low = prefix[i % FF_ARRAY_ELEMS(prefix)], .range = range, .bytestream_start = data,
                 .bytestream = data + 4, .bytestream_end = data + 3 + i % 4};
             int bit = vvc_get_cabac(&c, states, 1);
             record(data, &c, rate, i, VVC, bit, 0, states + 1);
