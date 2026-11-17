@@ -1,0 +1,77 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-raw-demux enable checked elementary-stream headers, partial reads and MJPEG probe [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2011,6 +2012,7 @@
+     gmp
+     libaribb24
+     liblensfun
++    libvive_raw_demux
+     libopencore_amrnb
+     libopencore_amrwb
+     libvo_amrwbenc
+@@ -7276,6 +7278,8 @@
+ fi
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_raw_demux && { require libvive_raw_demux raw_demux_vive.h vive_raw_stream_header -lvive_raw_demux;
++                               avformat_extralibs="$avformat_extralibs libvive_raw_demux_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+--- a/libavformat/rawdec.c
++++ b/libavformat/rawdec.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+ #include "avformat.h"
+@@ -30,6 +31,9 @@
+ 
+ #define RAW_PACKET_SIZE 1024
+ 
++#if CONFIG_LIBVIVE_RAW_DEMUX
++#include "raw_demux_native.h"
++#else
+ int ff_raw_read_partial_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+     FFRawDemuxerContext *raw = s->priv_data;
+@@ -113,6 +117,8 @@
+     st->start_time = 0;
+     return 0;
+ }
++
++#endif
+ 
+ /* Note: Do not forget to add new entries to the Makefile as well. */
+ 
+@@ -161,6 +167,12 @@
+ #if CONFIG_MJPEG_DEMUXER
+ static int mjpeg_probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_RAW_DEMUX
++    static const uint8_t multipart[] = "\r\nContent-Type: image/jpeg\r\n";
++    uint64_t score;
++    return vive_raw_mjpeg_probe(p->buf, p->buf_size, multipart, sizeof(multipart) - 1,
++                                AVPROBE_SCORE_EXTENSION, &score) ? score : 0;
++#else
+     int i;
+     int state = -1;
+     int nb_invalid = 0;
+@@ -230,6 +242,7 @@
+         return AVPROBE_SCORE_EXTENSION / 4;
+ 
+     return 0;
++#endif
+ }
+ 
+ FF_DEF_RAWVIDEO_DEMUXER2(mjpeg, "raw MJPEG video", mjpeg_probe, "mjpg,mjpeg,mpo", AV_CODEC_ID_MJPEG, AVFMT_GENERIC_INDEX|AVFMT_NOTIMESTAMPS)
