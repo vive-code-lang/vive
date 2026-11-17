@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC CTU sample adaptive offset from FFmpeg, copyright 2021 Nuo Mi.
+import ../sao_cache.vive
+import ../../../../core/std/strided_copy.vive
+places: word
+arithmetic wrapping
+
+fn vvc_sao_blit src:bytes edit dst:mutbytes source ss target ds width height
+  byte_blit_rows(src, edit dst, source, ss, target, ds, width, height)?
+
+fn vvc_sao_cache src:bytes edit horizontal vertical:mutbytes source stride x y width height plane_w plane_h cx cy shift top
+  sides = if top == 0 then 1 else 0
+  sao_cache_save(.., top, sides)?
+
+# Neighbor rows and columns always come from the pre-filter cache. The row
+# includes its available diagonal pixels; the columns start at the CTU.
+fn vvc_sao_extend src horizontal vertical:bytes edit dst:mutbytes source ss target ds x y width height plane_w plane_h cx cy shift borders
+  unit = 1 << shift
+  row = width << shift
+  left = if (borders & 1) == 0 then unit else 0
+  right = if (borders & 4) == 0 then unit else 0
+  span = left + row + right
+  if (borders & 2) == 0
+    at = (((2 * cy - 1) * plane_w + x) << shift) - left
+    byte_blit_rows(horizontal, edit dst, at, span, target - ds - left, ds, span, 1)?
+  if (borders & 8) == 0
+    at = (((2 * cy + 2) * plane_w + x) << shift) - left
+    byte_blit_rows(horizontal, edit dst, at, span, target + height * ds - left, ds, span, 1)?
+  if left != 0
+    at = ((2 * cx - 1) * plane_h + y) << shift
+    byte_blit_rows(vertical, edit dst, at, unit, target - unit, ds, unit, height)?
+  if right != 0
+    at = ((2 * cx + 2) * plane_h + y) << shift
+    byte_blit_rows(vertical, edit dst, at, unit, target + row, ds, unit, height)?
+  byte_blit_rows(src, edit dst, source, ss, target, ds, row, height)?
+
+# Restore both samples adjacent to an internal horizontal or vertical
+# virtual boundary. The input and output are independently pitched planes.
+fn vvc_sao_restore_vb src:bytes edit dst:mutbytes source ss target ds width height position shift vertical
+  index = position - 1
+  if vertical != 0
+    dx = index << shift
+    byte_blit_rows(src, edit dst, source + dx, ss, target + dx, ds, 2 << shift, height)?
+    return
+  byte_blit_rows(src, edit dst, source + index * ss, ss, target + index * ds, ds, width << shift, 2)?

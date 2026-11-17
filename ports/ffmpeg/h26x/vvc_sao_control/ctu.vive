@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC sample adaptive offset, based on FFmpeg's vvc/filter.c.
+# Copyright 2021 Nuo Mi.
+places: word
+arithmetic wrapping
+
+fn vvc_sao_virtual_boundary positions:bytes enabled origin size big -> boundary
+  if enabled != 0
+    i = 0
+    while i < positions.len
+      p = positions.u16(big)[i]
+      if origin <= p && p - origin < size
+        return p
+      i += 2
+  return 0
+
+extern c picture job -> width height cols rows log_size size chroma shift maximum padding = ff_vive_vvc_sao_picture
+extern c layout job channel -> hs vs stride = ff_vive_vvc_sao_layout
+extern c mode job rs -> kind direction = ff_vive_vvc_sao_mode
+extern c restrictions job -> across_tiles tiles across_slices subpics across_sub virtuals = ff_vive_vvc_sao_restrictions
+extern c slice_index job rs -> slice = ff_vive_vvc_sao_slice_index
+extern c tile_start job pos vertical -> tile = ff_vive_vvc_sao_tile_start
+extern c subpicture job -> left top wminus1 hminus1 = ff_vive_vvc_sao_subpicture
+extern c virtual_at job pos vertical -> boundary = ff_vive_vvc_sao_virtual_at
+extern c save job origin stride x y w h rx ry top = ff_vive_vvc_sao_save
+extern c prepare job scratch pitch origin stride w h x y rx ry flags = ff_vive_vvc_sao_prepare
+extern c band job slot origin stride w h = ff_vive_vvc_sao_band_dispatch
+extern c edge job slot origin stride scratch w h = ff_vive_vvc_sao_edge_dispatch
+extern c restore job action flags origin stride scratch pitch w h = ff_vive_vvc_sao_restore_dispatch
+extern c restore_vb job origin stride scratch pitch w h at vertical = ff_vive_vvc_sao_restore_vb
+
+private fn cache job rx ry width height log_size size channels shift top
+  xpos, ypos = rx << log_size, ry << log_size
+  channel = 0
+  while channel < channels
+    hs, vs, stride = layout(job, channel)?
+    x, y = xpos >> hs, ypos >> vs
+    w, h = min(size >> hs, (width >> hs) - x), min(size >> vs, (height >> vs) - y)
+    origin = y * stride + (x << shift)
+    save job origin stride x y w h rx ry top ?
+    channel += 1
+
+# Deblocking finishes the bottom edge and sides of the preceding row before
+# the top of the current row is published. The final row flushes both sides.
+fn vvc_sao_save_edges job rx ry last_row
+  width, height, _, _, log_size, size, chroma, shift, _, _ = picture(job)?
+  channels = if chroma == 0 then 1 else 3
+  if ry != 0
+    cache(job, rx, ry - 1, width, height, log_size, size, channels, shift, 0)?
+  cache job rx ry width height log_size size channels shift 1 ?
+  if last_row != 0
+    cache job rx ry width height log_size size channels shift 0 ?
+
+private fn border_mask rx ry cols rows -> border
+  bits = 0
+  if rx == 0
+    bits |= 1
+  if ry == 0
+    bits |= 2
+  if rx + 1 == cols
+    bits |= 4
+  if ry + 1 == rows
+    bits |= 8
+  return bits
+
+# The four side bits describe closed tile, subpicture or virtual boundaries.
+# Comparison with slice indices is independent for each of the eight neighbours.
+private fn edge_mask job rx ry cols border rs log_size -> action flags vb_x vb_y
+  across_tile, tiles, across_slice, subpics, across_sub, virtuals = restrictions(job)?
+  tile = if 1 < tiles && across_tile == 0 then 1 else 0
+  sub = if subpics != 0 && across_sub == 0 then 1 else 0
+  restricted = if tile != 0 || sub != 0 || across_slice == 0 || virtuals != 0 then 1 else 0
+  mx = my = sides = 0
+  mask = border
+  if restricted == 0
+    return 0, mask, 0, 0
+  if virtuals != 0
+    mx = virtual_at(job, rx, 1)?
+    my = virtual_at(job, ry, 0)?
+    if (border & 1) == 0 && mx == (rx << log_size)
+      sides |= 1
+    if (border & 2) == 0 && my == (ry << log_size)
+      sides |= 2
+    if (border & 4) == 0
+      vx = virtual_at(job, rx + 1, 1)?
+      if vx == ((rx + 1) << log_size)
+        sides |= 4
+    if (border & 8) == 0
+      vy = virtual_at(job, ry + 1, 0)?
+      if vy == ((ry + 1) << log_size)
+        sides |= 8
+  if tile != 0
+    col = tile_start(job, rx, 1)?
+    row = tile_start(job, ry, 0)?
+    if (border & 1) == 0 && rx == col
+      sides |= 1
+    if (border & 2) == 0 && ry == row
+      sides |= 2
+    if (border & 4) == 0
+      after = tile_start(job, rx + 1, 1)?
+      if after != col
+        sides |= 4
+    if (border & 8) == 0
+      after = tile_start(job, ry + 1, 0)?
+      if after != row
+        sides |= 8
+  if sub != 0
+    left, top, span_x, span_y = subpicture(job)?
+    if (border & 1) == 0 && rx == left
+      sides |= 1
+    if (border & 2) == 0 && ry == top
+      sides |= 2
+    if (border & 4) == 0 && rx == left + span_x
+      sides |= 4
+    if (border & 8) == 0 && ry == top + span_y
+      sides |= 8
+  here = 0
+  if across_slice == 0
+    here = slice_index(job, rs)?
+  l, t, r, b = rs - 1, rs - cols, rs + 1, rs + cols
+  ul, ur, lr, ll = t - 1, t + 1, b + 1, b - 1
+  static for (adjacent, flag, neighbor) in [(1,16,l), (2,64,t), (4,32,r), (8,128,b), (3,256,ul), (6,512,ur), (12,1024,lr), (9,2048,ll)]
+    if (border & adjacent) == 0
+      if (sides & adjacent) != 0
+        mask |= flag
+      else if across_slice == 0
+        other = slice_index(job, neighbor)?
+        if other != here
+          mask |= flag
+  return 1, mask, mx, my
+
+fn vvc_sao_filter_ctu job xpos ypos
+  width, height, cols, rows, log_size, size, chroma, shift, maximum, padding = picture(job)?
+  rx, ry = xpos >> log_size, ypos >> log_size
+  rs = ry * cols + rx
+  border = border_mask(rx, ry, cols, rows)?
+  repair, flags, vx, vy = edge_mask(job, rx, ry, cols, border, rs, log_size)?
+  pitch = maximum * 2 + padding
+  scratch = pitch + padding
+  channels = if chroma == 0 then 1 else 3
+  channel = 0
+  while channel < channels
+    hs, vs, stride = layout(job, channel)?
+    kind, direction = mode(job, rs)?
+    origin = (ypos >> vs) * stride + ((xpos >> hs) << shift)
+    w, h = min(size, width - xpos) >> hs, min(size, height - ypos) >> vs
+    slot = 0
+    if 8 < w
+      groups = (w + 7) >> 3
+      slot = (groups + 1) >> 1
+    if kind == 1
+      band job slot origin stride w h ?
+    else if kind == 2
+      prepare job scratch pitch origin stride w h xpos ypos rx ry border ?
+      edge job slot origin stride scratch w h ?
+      restore job repair flags origin stride scratch pitch w h ?
+      if xpos < vx && direction != 1
+        restore_vb(job, origin, stride, scratch, pitch, w, h, (vx - xpos) >> hs, 1)?
+      if ypos < vy && direction != 0
+        restore_vb(job, origin, stride, scratch, pitch, w, h, (vy - ypos) >> vs, 0)?
+    channel += 1
