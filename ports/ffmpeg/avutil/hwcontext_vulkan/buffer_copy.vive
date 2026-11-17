@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhwb
+
+extern c description job -> fmt none entry planes images = ff_vkhwb_description
+extern c dimensions job -> w h max_w max_h = ff_vkhwb_dimensions
+extern c policy job -> host nvidia external_memory avoid_import = ff_vkhwb_policy
+extern c host_copy job -> status = ff_vkhwb_host_copy
+extern c log_format job = ff_vkhwb_log_format
+extern c measure job i -> width height stride = ff_vkhwb_measure
+extern c region job i offset stride width height = ff_vkhwb_region
+extern c alignment job -> pitch offset = ff_vkhwb_alignment
+extern c pooled job bytes -> status = ff_vkhwb_pooled
+extern c buffer_count_limit -> n = ff_vkhwb_buffer_count_limit
+extern c buffer_at job i -> ptr = ff_vkhwb_buffer_at
+extern c import_plane job i -> status = ff_vkhwb_import
+extern c buffer_offset job buffer plane source -> offset = ff_vkhwb_offset
+extern c set_offset job i offset = ff_vkhwb_set_offset
+extern c release job i = ff_vkhwb_release
+extern c cpu_plane job plane upload = ff_vkhwb_cpu_plane
+extern c flush job upload -> status = ff_vkhwb_flush
+extern c log_flush job upload status = ff_vkhwb_log_flush
+extern c acquire job = ff_vkhwb_acquire
+extern c begin job = ff_vkhwb_begin
+extern c add_frame job -> status = ff_vkhwb_add_frame
+extern c add_software job -> status = ff_vkhwb_add_software
+extern c add_buffers job n -> status = ff_vkhwb_add_buffers
+extern c barrier job upload = ff_vkhwb_barrier
+extern c record_barrier job = ff_vkhwb_record_barrier
+extern c pitch job plane -> bytes step = ff_vkhwb_pitch
+extern c command_plane job upload plane buf img pitch = ff_vkhwb_command_plane
+extern c submit job -> status = ff_vkhwb_submit
+extern c wait job = ff_vkhwb_wait
+extern c discard job = ff_vkhwb_discard
+
+private fn aligned value boundary -> out
+  return (value + boundary - 1) & (0 - boundary)
+
+private fn drop_buffers job n
+  i = 0
+  while i < n
+    release job i ?
+    i += 1
+
+# Host imports can share a single AVBufferRef across all planes, or use
+# one per plane. Every successfully imported buffer is retained until submit.
+private fn import_buffers job planes invalid unsupported -> result buffers
+  i = 0
+  while i < planes
+    w, h, stride = measure(job, i)?
+    if stride >> 63 return invalid, 0
+    i += 1
+  limit = buffer_count_limit()?
+  n = 0
+  while n < limit
+    ptr = buffer_at(job, n)?
+    if !ptr
+      goto counted
+    n += 1
+  counted:
+  if n == 1
+    status = import_plane(job, 0)?
+    if status >> 63 return status, 0
+    i = 0
+    while i < planes
+      offset = buffer_offset(job, 0, i, 0)?
+      set_offset job i offset ?
+      i += 1
+    return 0, 1
+  if n != planes return unsupported, 0
+  i = 0
+  while i < planes
+    status = import_plane(job, i)?
+    if status >> 63
+      drop_buffers job i ?
+      return status, 0
+    offset = buffer_offset(job, i, i, i)?
+    set_offset job i offset ?
+    i += 1
+  return 0, n
+
+private fn pooled_buffer job planes -> result
+  pitch_align, offset_align = alignment(job)?
+  total = 0
+  i = 0
+  while i < planes
+    w, h, stride = measure(job, i)?
+    pitch = aligned(stride, pitch_align)?
+    pitch = pitch & 0xffffffff
+    region job i total pitch w h ?
+    extent = (h * pitch) & 0xffffffff
+    padded = aligned(extent, offset_align)?
+    total += padded
+    i += 1
+  return pooled(job, total)?
+
+private fn flush_buffer job upload external_error -> code
+  status = flush(job, upload)?
+  if status
+    log_flush job upload status ?
+    return external_error
+  return 0
+
+private fn cpu_copy job planes upload external_error -> code
+  if !upload
+    status = flush_buffer(job, upload, external_error)?
+    if status return status
+  i = 0
+  while i < planes
+    cpu_plane job i upload ?
+    i += 1
+  if upload return flush_buffer(job, upload, external_error)?
+  return 0
+
+private fn commands job planes images buffers upload imported external_error -> code
+  acquire job ?
+  begin job ?
+  status = add_frame(job)?
+  if status >> 63 return status
+  if upload
+    if imported
+      status = add_software(job)?
+      if status >> 63
+        goto abandon
+    status = add_buffers(job, buffers)?
+    if status >> 63
+      goto abandon
+  barrier job upload ?
+  record_barrier job ?
+  i = 0
+  while i < planes
+    buf = min(i, buffers - 1)
+    image = min(i, images - 1)
+    bytes, step = pitch(job, i)?
+    pixels = bytes / step
+    command_plane job upload i buf image pixels ?
+    i += 1
+  status = submit(job)?
+  if status >> 63
+    goto abandon
+  if !upload
+    wait job ?
+    if !imported return cpu_copy(job, planes, upload, external_error)?
+  return status
+  abandon:
+  discard job ?
+  return status
+
+fn transfer job upload invalid unsupported external_error -> code
+  fmt, none, entry, planes, images = description(job)?
+  if fmt != none && !entry
+    log_format job ?
+    return invalid
+  w, h, max_w, max_h = dimensions(job)?
+  sign = 0x8000000000000000
+  if (w ^ sign) > (max_w ^ sign) return invalid
+  if (h ^ sign) > (max_h ^ sign) return invalid
+  host, nvidia, external_memory, avoid_import = policy(job)?
+  if host && !nvidia return host_copy(job)?
+  i = 0
+  while i < planes
+    w, h, stride = measure(job, i)?
+    region job i 0 stride w h ?
+    i += 1
+  imported = 0
+  n = 0
+  if external_memory && !avoid_import
+    status, n = import_buffers(job, planes, invalid, unsupported)?
+    if (status >> 63) == 0
+      imported = 1
+  if !imported
+    status = pooled_buffer(job, planes)?
+    if status >> 63 return status
+    n = 1
+    if upload
+      status = cpu_copy(job, planes, upload, external_error)?
+      if status >> 63
+        goto done
+  status = commands(job, planes, images, n, upload, imported, external_error)?
+  done:
+  drop_buffers job n ?
+  return status

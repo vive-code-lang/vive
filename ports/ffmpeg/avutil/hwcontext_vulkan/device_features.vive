@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhwd
+extern c feature_head storage -> head = ff_vkhwd_feature_head
+extern c feature_row i -> offset flag tag = ff_vkhwd_feature_row
+extern c attach storage tail offset tag -> node = ff_vkhwd_attach
+extern c next node -> link = ff_vkhwd_next
+extern c copy_field dst src i = ff_vkhwd_copy_field
+
+# The SDK walks these structures in list order. Keep the tail as we append.
+fn chain storage enabled unconditional count
+  tail = feature_head(storage)?
+  i = 0
+  while i < count
+    offset, flag, tag = feature_row(i)?
+    if flag == unconditional || (enabled & flag)
+      tail = attach(storage, tail, offset, tag)?
+      after = next(tail)?
+      while after
+        tail = after
+        after = next(tail)?
+    i += 1
+
+fn needed dst src count
+  i = 0
+  while i < count
+    copy_field dst src i ?
+    i += 1

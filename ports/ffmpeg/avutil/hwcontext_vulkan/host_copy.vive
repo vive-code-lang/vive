@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhwh
+
+extern c shape job -> images planes allowed = ff_vkhwh_shape
+extern c lock job = ff_vkhwh_lock
+extern c unlock job = ff_vkhwh_unlock
+extern c layout job i -> value = ff_vkhwh_layout
+extern c allowed_layout job i -> value = ff_vkhwh_allowed
+extern c append_transition job out image = ff_vkhwh_append
+extern c wait_images job n = ff_vkhwh_wait
+extern c change_layouts job n = ff_vkhwh_change
+extern c plane job i -> width height stride step = ff_vkhwh_plane
+extern c copy_plane job upload plane image width height stride = ff_vkhwh_copy
+
+private fn supported job current n -> found
+  i = 0
+  while i < n
+    allowed = allowed_layout(job, i)?
+    if allowed == current return 1
+    i += 1
+  return 0
+
+private fn row_pixels stride step -> out
+  if stride >> 63
+    return 0 - ((0 - stride) / step)
+  return stride / step
+
+# One Vulkan image can contain several software planes. Each copy uses that
+# plane's aspect and texel stride, and the layout of the image it belongs to.
+fn copy job upload -> result
+  images, planes, allowed = shape(job)?
+  lock job ?
+  changes = 0
+  i = 0
+  while i < images
+    current = layout(job, i)?
+    present = supported(job, current, allowed)?
+    if !present
+      append_transition job changes i ?
+      changes += 1
+    i += 1
+  wait_images job images ?
+  if changes
+    change_layouts job changes ?
+  i = 0
+  while i < planes
+    image = min(i, images - 1)
+    width, height, stride, step = plane(job, i)?
+    pitch = row_pixels(stride, step)?
+    copy_plane job upload i image width height pitch ?
+    i += 1
+  unlock job ?
+  return 0

@@ -1,0 +1,179 @@
+--- a/configure
++++ b/configure
+@@ -297,4 +297,5 @@
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-hwcontext-vulkan use checked Vulkan hardware devices and frames [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_hwcontext_vulkan
+     libvorbis
+     libvpx
+@@ -7393,4 +7395,6 @@
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_hwcontext_vulkan && { require libvive_hwcontext_vulkan vk_hwcontext_api.h vive_vkhwf_lookup -lvive_hwcontext_vulkan;
++                                       avutil_extralibs="$avutil_extralibs libvive_hwcontext_vulkan_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+--- a/libavutil/hwcontext_vulkan.c
++++ b/libavutil/hwcontext_vulkan.c
+@@ -212,4 +212,7 @@
+ 
+ /* Initialize all structs in VulkanDeviceFeatures */
++#if CONFIG_LIBVIVE_HWCONTEXT_VULKAN
++#include <vk_hwfeature_adapter.h>
++#else
+ static void device_features_init(AVHWDeviceContext *ctx, VulkanDeviceFeatures *feats)
+ {
+@@ -390,8 +393,12 @@
+ #undef COPY_VAL
+ }
++#endif
+ 
+ #define ASPECT_2PLANE (VK_IMAGE_ASPECT_PLANE_0_BIT | VK_IMAGE_ASPECT_PLANE_1_BIT)
+ #define ASPECT_3PLANE (VK_IMAGE_ASPECT_PLANE_0_BIT | VK_IMAGE_ASPECT_PLANE_1_BIT | VK_IMAGE_ASPECT_PLANE_2_BIT)
+ 
++#if CONFIG_LIBVIVE_HWCONTEXT_VULKAN
++#include <vk_hwformat_adapter.h>
++#else
+ static const struct FFVkFormatEntry {
+     VkFormat vkf;
+@@ -622,4 +629,5 @@
+     return AVERROR(EINVAL);
+ }
++#endif
+ 
+ #if CONFIG_VULKAN_STATIC
+@@ -1495,4 +1503,7 @@
+ 
+ /* Picks the least used qf with the fewest unneeded flags, or -1 if none found */
++#if CONFIG_LIBVIVE_HWCONTEXT_VULKAN
++#include <vk_hwqueue_adapter.h>
++#else
+ static inline int pick_queue_family(VkQueueFamilyProperties2 *qf, uint32_t num_qf,
+                                     VkQueueFlagBits flags)
+@@ -1744,4 +1755,5 @@
+     return 0;
+ }
++#endif
+ 
+ /* Only resources created by vulkan_device_create should be released here,
+@@ -2267,4 +2279,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_HWCONTEXT_VULKAN
+ static int vulkan_frames_get_constraints(AVHWDeviceContext *ctx,
+                                          const void *hwconfig,
+@@ -2313,4 +2326,5 @@
+ }
+ 
++#endif
+ static int alloc_mem(AVHWDeviceContext *ctx, VkMemoryRequirements *req,
+                      VkMemoryPropertyFlagBits req_flags, const void *alloc_extension,
+@@ -2525,4 +2539,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_HWCONTEXT_VULKAN
++#include <vk_hwsync_adapter.h>
++#else
+ static void switch_new_props(enum PrepMode pmode, VkImageLayout *new_layout,
+                              VkAccessFlags2 *new_access)
+@@ -2700,4 +2717,5 @@
+     *h = AV_CEIL_RSHIFT(frame_h, desc->log2_chroma_h);
+ }
++#endif
+ 
+ static int create_frame(AVHWFramesContext *hwfc, AVVkFrame **frame,
+@@ -3214,4 +3232,42 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HWCONTEXT_VULKAN
++#if CONFIG_LIBDRM
++static void vulkan_unmap_from_drm(AVHWFramesContext *hwfc, HWMapDescriptor *hwmap)
++{
++    vulkan_frame_free(hwfc, hwmap->priv);
++}
++
++static const struct {
++    uint32_t drm_fourcc;
++    VkFormat vk_format;
++} vulkan_drm_format_map[] = {
++    { DRM_FORMAT_R8,       VK_FORMAT_R8_UNORM       },
++    { DRM_FORMAT_R16,      VK_FORMAT_R16_UNORM      },
++    { DRM_FORMAT_GR88,     VK_FORMAT_R8G8_UNORM     },
++    { DRM_FORMAT_RG88,     VK_FORMAT_R8G8_UNORM     },
++    { DRM_FORMAT_GR1616,   VK_FORMAT_R16G16_UNORM   },
++    { DRM_FORMAT_RG1616,   VK_FORMAT_R16G16_UNORM   },
++    { DRM_FORMAT_ARGB8888, VK_FORMAT_B8G8R8A8_UNORM },
++    { DRM_FORMAT_XRGB8888, VK_FORMAT_B8G8R8A8_UNORM },
++    { DRM_FORMAT_ABGR8888, VK_FORMAT_R8G8B8A8_UNORM },
++    { DRM_FORMAT_XBGR8888, VK_FORMAT_R8G8B8A8_UNORM },
++    { DRM_FORMAT_ARGB2101010, VK_FORMAT_A2B10G10R10_UNORM_PACK32 },
++    { DRM_FORMAT_ABGR2101010, VK_FORMAT_A2R10G10B10_UNORM_PACK32 },
++    { DRM_FORMAT_XRGB2101010, VK_FORMAT_A2B10G10R10_UNORM_PACK32 },
++    { DRM_FORMAT_XBGR2101010, VK_FORMAT_A2R10G10B10_UNORM_PACK32 },
++
++    // All these DRM_FORMATs were added in the same libdrm commit.
++#ifdef DRM_FORMAT_XYUV8888
++    { DRM_FORMAT_XYUV8888, VK_FORMAT_R8G8B8A8_UNORM     },
++    { DRM_FORMAT_XVYU2101010, VK_FORMAT_A2R10G10B10_UNORM_PACK32 } ,
++    { DRM_FORMAT_XVYU12_16161616, VK_FORMAT_R12X4G12X4B12X4A12X4_UNORM_4PACK16 } ,
++    { DRM_FORMAT_XVYU16161616, VK_FORMAT_R16G16B16A16_UNORM } ,
++#endif
++};
++
++#include <vk_drm_adapter.h>
++#endif
++#else
+ static int vulkan_transfer_get_formats(AVHWFramesContext *hwfc,
+                                        enum AVHWFrameTransferDirection dir,
+@@ -3745,4 +3801,5 @@
+ #endif
+ #endif
++#endif
+ 
+ #if CONFIG_CUDA
+@@ -4090,4 +4147,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_HWCONTEXT_VULKAN
+ #if CONFIG_LIBDRM
+ typedef struct VulkanDRMMapping {
+@@ -4274,4 +4332,5 @@
+ #endif
+ 
++#endif
+ static int vulkan_map_from(AVHWFramesContext *hwfc, AVFrame *dst,
+                            const AVFrame *src, int flags)
+@@ -4300,4 +4359,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HWCONTEXT_VULKAN
++#include <vk_hwhost_adapter.h>
++
++#include <vk_hwbuffer_adapter.h>
++#else
+ static int copy_buffer_data(AVHWFramesContext *hwfc, AVBufferRef *buf,
+                             AVFrame *swf, VkBufferImageCopy *region,
+@@ -4718,4 +4782,5 @@
+     return err;
+ }
++#endif
+ 
+ static int vulkan_transfer_data_to(AVHWFramesContext *hwfc, AVFrame *dst,
+@@ -4869,4 +4934,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_HWCONTEXT_VULKAN
+ AVVkFrame *av_vk_frame_alloc(void)
+ {
+@@ -4892,4 +4958,5 @@
+ }
+ 
++#endif
+ const HWContextType ff_hwcontext_type_vulkan = {
+     .type                   = AV_HWDEVICE_TYPE_VULKAN,

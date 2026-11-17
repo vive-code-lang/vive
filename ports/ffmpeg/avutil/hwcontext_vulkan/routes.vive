@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhwr
+
+extern c call_map job callback -> status = ff_vkhwr_map
+extern c call_cuda job callback -> status = ff_vkhwr_cuda
+extern c software job upload -> status = ff_vkhwr_software
+
+fn map job format drm vaapi drm_callback va_callback modifier unavailable -> code
+  if !modifier return unavailable
+  selected = 0
+  if format == drm
+    selected = drm_callback
+  if format == vaapi
+    selected = va_callback
+  if !selected return unavailable
+  return call_map(job, selected)?
+
+fn transfer job upload format cuda callback hardware external_memory external_semaphore unavailable -> code
+  if format == cuda && callback && external_memory && external_semaphore
+    return call_cuda(job, callback)?
+  if hardware return unavailable
+  return software(job, upload)?
