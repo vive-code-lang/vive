@@ -65,7 +65,9 @@
     "evidence_commit": "cf19ccc8a",
     "all_verification_exits": 0,
     "prior_catalog_groups_preserved": 272,
-    "Source_replay_status": "pending source/assignment phase retention"
+    "Source_replay_status": "release/download/isolated-restore/saved-inspection verified",
+    "Source_replay_group": "logical-source-replay-linux-20261116",
+    "Source_replay_commit": "2e0dbdca8"
   },
   "limits": [
     "Three/two pure accessor observations repeat each history; optimization profiles are not independent histories.",
@@ -96,7 +98,8 @@
       "native_O0_O2": 442,
       "generated_C_equal": false
     },
-    "limits": "Each lane repeats the same79histories. Checked Source elaboration/reference/native observations do not establish C identity, native theorem, runtime/size gain, whole-agent cost or broader ownership profiles."
+    "limits": "Each lane repeats the same79histories. Checked Source elaboration/reference/native observations do not establish C identity, native theorem, runtime/size gain, whole-agent cost or broader ownership profiles.",
+    "retention": "docs/research/results/logical-source-replay-linux-20261116.json"
   },
   "candidate_adapter": {
     "revision": "dc0e9539831135f8d2e5a94329879f232839489f",

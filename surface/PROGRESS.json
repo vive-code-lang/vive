@@ -676,7 +676,7 @@
     },
     "next": {
       "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
-      "status": "Finite #433 Source acceptance is now met, pending published evidence/checkpoint. Independent typed-assignment Source/control also passes; planned assignment fault controls remain separate.",
+      "status": "Finite #433 Source acceptance and verified evidence complete; publish/close the narrow issue, then intake latest upstream. Assignment fault controls and broader language/min2x remain open.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
@@ -708,15 +708,16 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": "logical-source-replay-linux-20261116",
-      "catalog_groups": 274,
+      "pending": null,
+      "catalog_groups": 275,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
       "owning_returns": "docs/research/results/owning-returns-linux-20261116.json",
       "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json",
       "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json",
-      "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json"
+      "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json",
+      "logical_Source_replay": "docs/research/results/logical-source-replay-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,

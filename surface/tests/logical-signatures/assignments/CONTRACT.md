@@ -108,3 +108,6 @@ not additional independent histories.
 from actual Source elaboration. The three proposed fault families remain
 unexecuted; broader ownership/aliasing, native proof and efficiency gates remain
 open. No production numeric default follows from these word controls.
+
+[Verified Source/control replay receipts and restoration](../../../../docs/research/results/logical-source-replay-linux-20261116.json)
+retain the exact producing/build pins, matched repetitions and first failures.

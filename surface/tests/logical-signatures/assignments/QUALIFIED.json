@@ -31,7 +31,12 @@
   },
   "witness": "C06-published-wrap-on-error returns value0 in both native optimization profiles and lanes; no rollback toMAX.",
   "fault_controls": "planned; not executed",
-  "retention": "pending combined source replay phase",
+  "retention": {
+    "status": "release/download/isolated-restore/saved-inspection verified",
+    "group": "logical-source-replay-linux-20261116",
+    "summary": "docs/research/results/logical-source-replay-linux-20261116.json",
+    "commit": "2e0dbdca8"
+  },
   "limits": [
     "New independently authored Core controls, not imported or generated baseline.",
     "Two accessor observations and two optimizations repeat each18-history lane; Source/control lanes are matched repetitions.",

@@ -55,9 +55,9 @@ published callee edits on failure (MAX→0 stays0). Scalar host inputs passbyval
 Read both [qualifications](surface/tests/logical-signatures/QUALIFIED.json) and
 [assignment qualification](surface/tests/logical-signatures/assignments/QUALIFIED.json).
 
-Retention helper finalizes `logical-source-replay-linux-20261116` from completed
-raw receipts, including original/corrected old-tool adapter controls. Root owns
-all source/HEAD/index. No runtime helper edit scope or active qualification hold.
+[Source replay evidence](docs/research/results/logical-source-replay-linux-20261116.json)
+is verified and committed at `2e0dbdca8`, including original/corrected old-tool
+adapter controls. All helpers are idle; Root owns source/HEAD/index. No hold.
 Publish the evidence and close finite acceptance [#433](https://github.com/vive-code-lang/vive/issues/433);
 then intake peer1557a58f5/D218C230. Avoid restarting pinned builds for each peer
 push. Broader language guarantees, authored/whole-agent minimum2x, native proofs

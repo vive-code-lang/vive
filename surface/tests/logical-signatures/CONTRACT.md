@@ -154,3 +154,6 @@ before Reference/native execution; no fallback substitutes the imported Core.
 The first validation expected the diagnostic to quote `fn`; the old parser
 instead reports its accepted declaration kinds. The corrected predicate is
 checked against that pinned parser source. Both validation attempts are retained.
+
+[Verified Source/control replay receipts and restoration](../../../docs/research/results/logical-source-replay-linux-20261116.json)
+retain the exact producing/build pins, matched repetitions and first failures.
