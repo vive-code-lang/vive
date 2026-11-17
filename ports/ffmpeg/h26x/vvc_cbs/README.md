@@ -32,3 +32,18 @@ adds `--enable-libvive-vvc-cbs`. The checker runs the actual opaque and
 decomposed unit paths using single- and multilayer streams, truncated units,
 bit-exact metadata edits, reference ownership, and the upstream decoded-frame
 references.
+
+The [complete coded-bitstream check](chain.py) combines the NAL splitter,
+parser, parameter sets, picture and slice headers, reference lists, filters,
+and common CBS services in one FFmpeg. It compares complete VVC metadata
+rewrites, decodes both the input and rewritten streams against the upstream
+FATE picture references, and round-trips both VVC MP4 sample-entry types
+through length-prefixed packets, Annex B and decoded video planes.
+
+```sh
+python3 ports/ffmpeg/h26x/vvc_cbs/chain.py "$NATIVE_BUILD" "$SURFACE_BUILD" "$FATE_SAMPLES"
+```
+
+Use the pinned native build with the providers' native corrections and the
+same codec, filter and muxer options as the checked build. Include the MP4
+muxer, MOV demuxer, rawvideo muxer and `vvc_mp4toannexb`.
