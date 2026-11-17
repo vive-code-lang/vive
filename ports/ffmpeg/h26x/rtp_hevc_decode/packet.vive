@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC RTP payload format. Copyright 2014 Thomas Volkert.
+import ../nal_headers/header.vive
 places: word
 arithmetic wrapping
 
@@ -17,7 +18,8 @@ extern c paci_missing job -> status = ff_vive_rhevc_paci
 extern c assign_stream job = ff_vive_rhevc_stream
 
 fn rtp_hevc_header first second -> kind layer temporal
-  return (first >> 1) & 63, ((first & 1) << 5) | (second >> 3), second & 7
+  type, nal_layer = hevc_wire_fields((first << 8) | second)?
+  return type, nal_layer, second & 7
 
 fn rtp_hevc_receive src:bytes job don -> status
   size = src.len

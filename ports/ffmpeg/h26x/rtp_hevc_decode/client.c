@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <stdio.h>
+#include <stdlib.h>
 #include <limits.h>
 #include "libavcodec/defs.h"
 #include "libavformat/avformat.h"
@@ -16,7 +17,7 @@ typedef struct Session {
     RTPDemuxContext *rtp;
 } Session;
 
-static int session_init(Session *s, const RTPDynamicProtocolHandler *h, unsigned queue)
+static int session_init(Session *s, const RTPDynamicProtocolHandler *h, unsigned queue, int payload_type)
 {
     s->handler = h;
     s->format = avformat_alloc_context();
@@ -29,7 +30,7 @@ static int session_init(Session *s, const RTPDynamicProtocolHandler *h, unsigned
     s->stream->codecpar->codec_type = h->codec_type;
     s->stream->codecpar->codec_id = h->codec_id;
     s->stream->time_base = (AVRational){ 1, 90000 };
-    s->rtp = ff_rtp_parse_open(s->format, s->stream, 96, queue);
+    s->rtp = ff_rtp_parse_open(s->format, s->stream, payload_type, queue);
     if (!s->rtp)
         return -1;
     ff_rtp_parse_set_dynamic_protocol(s->rtp, s->payload, h);
@@ -90,7 +91,13 @@ int main(void)
         }
         if (op == 0) {
             session_close(&s);
-            ret = session_init(&s, h, flags);
+            if (size && data[0] == '#')
+                h = ff_rtp_handler_find_by_id(atoi((const char *)data + 1), AVMEDIA_TYPE_VIDEO);
+            else if (size)
+                h = ff_rtp_handler_find_by_name((const char *)data, AVMEDIA_TYPE_VIDEO);
+            if (!h)
+                return 1;
+            ret = session_init(&s, h, flags, seq ? seq : 96);
             if (ret < 0)
                 return 1;
         } else if (op == 1) {
