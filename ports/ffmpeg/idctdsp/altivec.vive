@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Michel Lespinasse's libmpeg2 inverse DCT, integrated into FFmpeg by Dieter Shirley.
+import basis.vive
+import layout.vive
+import ../../../core/std/byte_io.vive
+places: word
+arithmetic wrapping
+namespace idct_ppc
+
+private table scale u16
+  16384 22725 21407 19266
+  22725 31521 29692 26722
+  21407 29692 27969 25172
+  19266 26722 25172 22654
+end
+private table frequency u8
+  0 1 2 3 0 3 2 1
+end
+
+private fn sat value -> out
+  out = value
+  idct_basis_saturate16(edit out)?
+
+private fn madd a b c -> out
+  product = a*b + 16384
+  sar rounded product 15 32
+  out = sat(rounded + c)?
+
+# Each butterfly operates on the original signed fractional halfwords. Both
+# the multiply-round-add and the intermediate add/subtract saturate.
+private fn butterfly a b c d e f g h -> v0 v1 v2 v3 v4 v5 v6 v7
+  mh = sat(0 - h)?
+  mg = sat(0 - g)?
+  t1 = madd(6518,h,b)?
+  t8 = madd(6518,b,mh)?
+  t7 = madd(21895,f,d)?
+  t3 = madd(0xffffffffffffaa79,d,f)?
+  t5 = sat(a + e)?
+  t0 = sat(a - e)?
+  t2 = madd(13573,g,c)?
+  t4 = madd(13573,c,mg)?
+  t6 = sat(t8 + t3)?
+  t3 = sat(t8 - t3)?
+  t8 = sat(t1 - t7)?
+  t1 = sat(t1 + t7)?
+  t7 = sat(t5 + t2)?
+  t2 = sat(t5 - t2)?
+  t5 = sat(t0 + t4)?
+  t0 = sat(t0 - t4)?
+  t4 = sat(t8 - t3)?
+  t3 = sat(t8 + t3)?
+  r0 = sat(t7 + t1)?
+  r7 = sat(t7 - t1)?
+  r1 = madd(23170,t3,t5)?
+  r6 = madd(0xffffffffffffa57e,t3,t5)?
+  r2 = madd(23170,t4,t0)?
+  r5 = madd(0xffffffffffffa57e,t4,t0)?
+  r3 = sat(t2 + t6)?
+  r4 = sat(t2 - t6)?
+  return r0,r1,r2,r3,r4,r5,r6,r7
+
+fn transform edit block:mutbytes tmp:mutbytes dst:mutbytes first pitch mode big
+  for lane in 0..8
+    let a b c d e f g h
+    static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+      raw = block.u16(big)[(k*8 + lane)*2]
+      shifted = raw << 4
+      sext signed shifted 16
+      factor = scale[frequency[k]*4 + frequency[lane]]
+      v = madd(signed,factor,0)?
+    p,q,r,s,t,u,v,w = butterfly(a,b,c,d,e,f,g,h)?
+    static for (k,value) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
+      tmp.u16le[(lane*8+k)*2] = value & 65535
+  for x in 0..8
+    let a b c d e f g h
+    static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+      v = read_i16_order(tmp, (k*8+x)*2,0)?
+    a = sat(a + 32 - (x & 1))?
+    p,q,r,s,t,u,v,w = butterfly(a,b,c,d,e,f,g,h)?
+    static for (k,value) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
+      sar pixel value 6 16
+      if mode == 0
+        block.u16(big)[(k*8+x)*2] = pixel & 65535
+      else
+        off = first + k*pitch + x
+        if mode == 2
+          pixel += dst[off]
+        sample = idct_clip(pixel,255)?
+        dst[off] = sample

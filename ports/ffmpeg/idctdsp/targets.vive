@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+table idct_cpu_neon u8
+  1
+end
+table idct_cpu_x86 u8
+  2
+end
+table idct_cpu_xvid_sse u8
+  4
+end
+table idct_cpu_altivec u8
+  8
+end
+table idct_cpu_lasx u8
+  16
+end
+table idct_cpu_arm u16
+  32
+end
+table idct_cpu_armv5te u16
+  64
+end
+table idct_cpu_armv6 u16
+  128
+end
+table idct_cpu_x86_32 u16
+  256
+end
+table idct_cpu_msa u16
+  512
+end
+table idct_cpu_mmi u16
+  1024
+end

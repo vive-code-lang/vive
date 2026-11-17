@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+places: word
+arithmetic wrapping
+namespace idct
+
+# The 32-bit MMX layout groups frequency pairs for pmaddwd. Each entry is
+# the destination element of the natural, row-major input coefficient.
+private table mmx_permutation u8
+   0  8  4  9  1 12  5 13
+  16 24 20 25 17 28 21 29
+  32 40 36 41 33 44 37 45
+  18 26 22 27 19 30 23 31
+   2 10  6 11  3 14  7 15
+  48 56 52 57 49 60 53 61
+  34 42 38 43 35 46 39 47
+  50 58 54 59 51 62 55 63
+end
+
+fn position kind i -> placed
+  if kind == 1 || kind == 5 return (i & 56) | ((i & 6) >> 1) | ((i & 1) << 2)
+  if kind == 2 return mmx_permutation[i]
+  if kind == 3 return ((i & 7) << 3) | (i >> 3)
+  if kind == 4 return (i & 36) | ((i & 3) << 3) | ((i >> 3) & 3)
+  return i
+
+fn permutation edit dst:mutbytes kind x86 x86_32 -> supported
+  if kind > 5 || (kind == 2 && !x86_32) || (kind == 5 && !x86) return 0
+  for i in 0..64
+    at = position(kind, i)?
+    dst[i] = at
+  return 1
+
+fn scan src:bytes permutation:bytes edit dst:mutbytes
+  for i in 0..64
+    dst[i] = permutation[src[i]]
+
+fn clip value maxval -> clipped
+  if value >= 0x8000000000000000 return 0
+  if value > maxval return maxval
+  return value
+
+# Mode 0 replaces a pixel, 1 adds a residual, 2 biases a signed picture.
+# The NEON widening add wraps the combined value at 16 bits (mode 3).
+fn pixels block:bytes edit dst:mutbytes width first pitch mode big
+  # The baseline ARM callback clips from the ninth bit, then packs four
+  # lanes with 32-bit ORs. Preserve the carry bits on full-range residuals.
+  if mode == 5
+    for y in 0..width
+      row = first + y*pitch
+      for group in 0..2
+        base = row+4*group
+        old = dst.u32(big)[base]
+        packed = 0
+        for lane in 0..4
+          shift = lane*8
+          residual = read_i16_order(block,(y*8+group*4+lane)*2,big)?
+          sum = ((old >> shift) & 255) + residual
+          if sum & 256
+            sum = if residual >= 0x8000000000000000 then 0 else 255
+          packed |= sum << shift
+        dst.u32(big)[base] = packed & 0xffffffff
+    return
+  for y in 0..width
+    row = first + y * pitch
+    for x in 0..width
+      at = (y * 8 + x) * 2
+      sample = read_i16_order(block, at, big)?
+      if mode == 1 || mode == 3
+        sample += dst[row + x]
+        if mode == 3
+          sext sample sample 16
+      if mode == 2 || mode == 4
+        sample += 128
+        if mode == 4
+          sext sample sample 16
+      pixel = clip(sample, 255)?
+      dst[row + x] = pixel
