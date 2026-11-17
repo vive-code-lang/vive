@@ -25,7 +25,7 @@ refuses `S_ENTRY`. Public visibility grants no provider binding authority.
 An importing helper calls the defining module's checked operation; it cannot
 rebind it or replace its private finalizers.
 
-Incoming owning-sum parameters, inferred carrier result contracts, forwarding
+Incoming owning-sum parameters, inferred carrier result contracts, bound/helper-chain forwarding
 aliases, stored/named carrier returns, carrier constructors, nested owning
 expressions, multiple input owners, record/view extras, nested/borrowed/pending
 payloads and native owning entries remain excluded. Existing explicit matching,
@@ -107,3 +107,25 @@ Retained direct-return receipts: [qualification and restoration](../../../../doc
 
 The separate [merged integration and normal-edit receipts](../../../../docs/research/results/owning-return-edits-linux-20261116.json)
 are release/download/restore verified; all earlier artifact groups are preserved.
+
+## Exact provider forwarding aliases
+
+The additive alias profile permits `relay = w.flush_outcome();`, optionally
+public. The empty binding list forwards every formal; it does not call the
+provider with zero actuals. Resolution copies the provider's parameter names,
+types, modes and exact named result, then constructs the same direct returned
+call as the explicit helper. It does not infer a resource contract from layout.
+
+The target must be an already public, explicitly checked provider. The existing
+resolved S-MODULE-014 gate still requires one ordinary take-owner, scalar value
+extras and an existing stored nominal result mapping. Native owning entries
+remain refused. Bound arguments (including scalar constants), authored-helper
+targets, alias chains, incoming owning outcomes and zero-owner factories remain
+excluded. Private provider visibility and defining-module finalizer authority
+are unchanged. The original forwarding refusal recipe stays frozen in
+`sources.EXCLUDED`; current additive tests distinguish it from remaining refusals.
+
+Component and alias-specific runtime qualification are pending. The earlier
+explicit-helper entry marker is not an observation of an alias's authored body:
+an alias has no such body. Reused file/event and selected-owner cleanup histories
+must be checked through actual alias lowering before runtime credit.

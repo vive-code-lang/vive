@@ -157,8 +157,14 @@ partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardSt
   modify fun st => {st with active := st.active.insert name}
   let targetDecl := (ctx.declarations.get! target.text).decl
   let targetFn ← ctx.resolve target.text
-  if targetFn.result.any (publicOwningOutcome ctx.declarations) ||
-      targetFn.params.any (fun p => p.type.any (publicOwningOutcome ctx.declarations)) then
+  let owningInput := targetFn.params.any (fun p => p.type.any (publicOwningOutcome ctx.declarations))
+  let owningResult := targetFn.result.any (publicOwningOutcome ctx.declarations)
+  -- A zero-binding alias only copies an already public provider contract.
+  -- The resolved S-MODULE-014 gate still checks its exact stored nominal,
+  -- one take owner and scalar extras; no new provider authority is inferred.
+  let directOwningProvider := bindings.isEmpty && targetDecl.isPublic &&
+    (targetDecl.value matches .function {body := .provider ..,..})
+  if owningInput || (owningResult && !directOwningProvider) then
     s.problem target "S_UNSUPPORTED" "owning outcome forwarding requires a separate Source carrier profile"
   if targetFn.params.any (fun p => p.type.any (·.spelling == "Words")) then
     unless targetDecl.value matches .function {body := .statements _, ..} do
