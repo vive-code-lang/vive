@@ -1,0 +1,112 @@
+{
+  "schema": "iteration-private-phases-source-corrections-1",
+  "correction": "explicit-byte-operands-1",
+  "original_packet": "dd6ebcbe0c59197894d55fe7192ca1567a95b988",
+  "original_files_preserved": {
+    "sources.py": {
+      "git_blob": "496361a9cde3ba4135a575288738387d8226841f",
+      "sha256": "e0ebf1a7f8f6203e65bd7d8c4fd9e86565963e149a604a0095fffd1823eda500"
+    },
+    "provider-native.vive": {
+      "git_blob": "729cebadd07b53cc316766209320defaf0c720f0",
+      "sha256": "85b3a3cd4da7fd5ac404d470c4228262f33b7db4a699d8fccffef8f04c069845"
+    },
+    "CASES.json": {
+      "git_blob": "332fcd6f1d4342f0ec35173874c50e06c02f59b0",
+      "sha256": "b98754cf6e2d083c9bc343319fb99a2a120d3c86995dd578e12d10f3342bbdfb"
+    },
+    "CONTRACT.md": {
+      "git_blob": "f51ca443d665f07c642843900da1aca3c9b0f53a",
+      "sha256": "a007b6e76bdfa108f7873d296e67794d4ffb2476b3d2db99f3fd405f8c7e0191"
+    },
+    "ORIGINS.json": {
+      "git_blob": "32e522e9a983832d1fc0dd407ee282eb60626a1e",
+      "sha256": "b0b52c5688a054889605d239263e586eacd757fdfd7fc01fa6ce77cf62414a4a"
+    }
+  },
+  "corrected_recipe": "source_corrections.py",
+  "changes": [
+    {
+      "original": "Byte(17+i)",
+      "replacement": "Byte(17)+Byte(i)"
+    },
+    {
+      "original": "Byte(33+i)",
+      "replacement": "Byte(33)+Byte(i)"
+    }
+  ],
+  "reason": "Count0..2 intermediate arithmetic was guarded at2 before the outer Byte conversion; explicit Byte operands select the intended existing Byte arithmetic. No compiler numeric rule is changed.",
+  "first_failure": {
+    "path": "/tmp/vive-private-phases-runtime-first-20261117/report.json",
+    "receiver_exit": 1,
+    "commands": 15,
+    "reference_command_exit": 0,
+    "first_observation": {
+      "id": "two-clean-generations",
+      "ok": false,
+      "words": [],
+      "elements_held": 0
+    },
+    "native_observations": 0
+  },
+  "bounded_diagnostic": {
+    "revision_and_tool_source": "05056478e8daa20277de80bbb4ab6c8a63b80c14",
+    "path": "/tmp/vive-private-phases-domain-correction-probes-20261117/report.json",
+    "receiver_exit": 0,
+    "commands": 9,
+    "command_exit0": 9,
+    "Core_checked_procedures": 13,
+    "original": {
+      "0": [
+        true,
+        [
+          0,
+          0
+        ]
+      ],
+      "1": [
+        false,
+        []
+      ],
+      "2": [
+        false,
+        []
+      ]
+    },
+    "corrected": {
+      "0": [
+        true,
+        [
+          0,
+          0
+        ]
+      ],
+      "1": [
+        true,
+        [
+          0,
+          1
+        ]
+      ],
+      "2": [
+        true,
+        [
+          0,
+          2
+        ]
+      ],
+      "mode1_limit2": [
+        false,
+        []
+      ]
+    },
+    "all_elements_held": 0,
+    "native_observations": 0
+  },
+  "limits": [
+    "CASES inputs/publications/actor events/scripts/provider bytes are unchanged; original source and first failure retained.",
+    "The correction is additive authored Source, not evidence that the original Source passed.",
+    "Seven diagnostic Reference observations are not the full actor/runtime matrix and add no native or phase implementation claim.",
+    "Root must run the full unchanged runtime expectations with the explicit corrected recipe."
+  ]
+}

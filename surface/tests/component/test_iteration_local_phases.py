@@ -21,7 +21,7 @@ def module(name, path):
     return result
 
 
-sources = module('iteration_private_phases', PACKET/'sources.py')
+sources = module('iteration_private_phases', PACKET/'source_corrections.py')
 finalizers = module('iteration_phase_bad_terminal', PACKET/'finalizer_outputs.py')
 CASES = json.loads((PACKET/'CASES.json').read_text())
 ADOPTION = json.loads((PACKET/'ADOPTION.json').read_text())
@@ -108,7 +108,7 @@ class IterationLocalPhases(unittest.TestCase):
         for kind in ('bad_using','unused_bad_member'):
             def source(treatment):
                 if kind=='bad_using':
-                    return finalizers.source(treatment, repo=ROOT)
+                    return sources.correct(finalizers.source(treatment, repo=ROOT))
                 return sources.source(treatment)+controls[kind]['source_append']
             with self.subTest(control=kind, treatment='unrolled'), \
                     self.checked(source('unrolled'), bad_provider=True) as (checked, _):

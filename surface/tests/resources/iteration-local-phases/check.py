@@ -75,7 +75,7 @@ def main():
         provider = out/'provider-native.vive'
         reference = ROOT/'surface/tests/host-ordering/HostReference.lean'
         selected = [Path(__file__).resolve(),HERE/'sources.py',HERE/'CASES.json',HERE/'CONTRACT.md',HERE/'ORIGINS.json',
-                    HERE/'provider-native.vive',HERE/'actor.c',HERE/'actor.h',HERE/'reference.py',HERE/'host.c',HERE/'RUNTIME.md',
+                    HERE/'provider-native.vive',HERE/'source_corrections.py',HERE/'SOURCE-CORRECTIONS.json',HERE/'actor.c',HERE/'actor.h',HERE/'reference.py',HERE/'host.c',HERE/'RUNTIME.md',
                     reference,ROOT/'surface/vive',ROOT/'core/lean-toolchain',
                     *[ROOT/p for p in origins['references']],*sorted((ROOT/'core/runtime').rglob('*.h'))]
         blobs = {}
@@ -119,8 +119,12 @@ def main():
             require(r.returncode==expected,label+': unexpected exit '+str(r.returncode))
             guard();return r.stdout
 
-        sources = load(HERE/'sources.py')
+        sources = load(HERE/'source_corrections.py')
         scripts_recipe = load(HERE/'reference.py')
+        correction = json.loads((HERE/'SOURCE-CORRECTIONS.json').read_text())
+        require(correction['original_packet']==PACKET and correction['correction']==sources.CORRECTION,'source correction identity differs')
+        for name,identity in correction['original_files_preserved'].items():
+            require(sha(HERE/name)==identity['sha256'] and blobs[(HERE/name).relative_to(ROOT).as_posix()]==identity['git_blob'],'original correction input differs: '+name)
         rows=deepcopy(cases['rows'])
         require(len(rows)==len({r['id'] for r in rows})==8,'eight literal contexts required')
         require(cases['publication']['all_rows_held_after']==0,'held0 contract differs')
@@ -154,7 +158,7 @@ def main():
                   'Broader Core phase condition is UNIMPLEMENTED at receiver preparation. This protocol is not a compiler-admission or implementation result.',
                   'Selected input/tool guards are cooperative, not clean-room/full SDK attestation. No new production ABI/runtime or cost/performance claim.']
         plan=dict(revision=args.revision,tools_source_declared=args.tools_source,packet_revision=PACKET,input_blobs=blobs,inputs=identities,
-                  rows=rows,script_protocol=scripts_recipe.SCRIPTS,expected_api=EXPECTED_API,
+                  rows=rows,script_protocol=scripts_recipe.SCRIPTS,expected_api=EXPECTED_API,source_correction=correction,
                   treatments=['unrolled','count'],calls=['inline','shared'],optimizations=['0','2'],
                   expected_counts=dict(reference=32,native=64,cells=4,executables=8,commands=197,exit0=193,exit1=4),limits=limits,
                   native_prototype='bool vive_iteration_run(uint64_t,uint64_t,uint64_t *,uint64_t *)',
@@ -163,7 +167,7 @@ def main():
                   boundaries='Queue actual trap retains oldClean; selected Code64 refines only after returnedUncertain tracked; consuming releaseErr7 preserves primaryfalse',
                   memory=dict(sentinels=[987654321,123456789],canaries=[1234605616436508552,72340172838076673,9833440827789222417]))
         (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n')
-        report.update(status='running',revision=args.revision,tools_source_declared=args.tools_source,packet_revision=PACKET,input_blobs=blobs,inputs=identities,limits=limits)
+        report.update(status='running',revision=args.revision,tools_source_declared=args.tools_source,packet_revision=PACKET,input_blobs=blobs,inputs=identities,source_correction=correction,limits=limits)
         run('native-provider-Core',[tools['vive'],'check',provider])
         for ident,script in scripts.items():
             run(ident+'-provider-Core',[tools['vive'],'check',script])
