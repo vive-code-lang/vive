@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -247,4 +247,5 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
++  --enable-libvive-shorten-format use checked raw Shorten probing [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+@@ -2015,4 +2016,5 @@
+     libopencore_amrwb
+     libvo_amrwbenc
++    libvive_shorten_format
+     mbedtls
+     rkmpp
+@@ -7284,4 +7286,6 @@
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
++enabled libvive_shorten_format && { require libvive_shorten_format shorten_format_exports.h vive_shorten_probe -lvive_shorten_format;
++                                    avformat_extralibs="$avformat_extralibs libvive_shorten_format_extralibs"; }
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+--- a/libavformat/shortendec.c
++++ b/libavformat/shortendec.c
+@@ -27,4 +27,12 @@
+ #include "libavcodec/golomb.h"
+ 
++#if CONFIG_LIBVIVE_SHORTEN_FORMAT
++#include "shorten_format_exports.h"
++static int shn_probe(const AVProbeData *p)
++{
++    uint64_t score;
++    return vive_shorten_probe(p->buf,p->buf_size,&score) ? score : 0;
++}
++#else
+ static int shn_probe(const AVProbeData *p)
+ {
+@@ -67,4 +75,6 @@
+ }
+ 
++#endif
++
+ const FFInputFormat ff_shorten_demuxer = {
+     .p.name         = "shn",
