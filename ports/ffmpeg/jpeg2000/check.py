@@ -36,7 +36,7 @@ def main():
         raise RuntimeError(f"No ISO/ITU codestreams found under {root}")
     def read(extra=()):
         return ["-threads", "1", *extra, "-c:v", "jpeg2000"]
-    output = ["-map", "0:v:0", "-frames:v", "1", "-threads", "1", "-f", "framecrc", "-"]
+    output = ["-map", "0:v:0", "-frames:v", "1", "-threads", "1", "-f", "framecrc", "pipe:1"]
     for path in streams:
         for flags in ((), ("-flags", "+bitexact")):
             compare(f"{path.relative_to(root)} {list(flags)}", [*read(flags), "-i", str(path), *output])
@@ -53,16 +53,16 @@ def main():
             for reversible in (0, 1):
                 name = f"{fmt} {codec_format} pred={reversible}"
                 ffargs = ["-threads", "1", "-f", "rawvideo", "-pixel_format", fmt, "-video_size", f"{w}x{h}",
-                          "-i", "-", "-c:v", "jpeg2000", "-threads", "1", "-frames:v", "1",
+                          "-i", "pipe:0", "-c:v", "jpeg2000", "-threads", "1", "-frames:v", "1",
                           "-format", codec_format, "-pred", str(reversible), "-tile_width", "37",
-                          "-tile_height", "29", "-f", "image2pipe", "-"]
+                          "-tile_height", "29", "-f", "image2pipe", "pipe:1"]
                 packet = compare("packet " + name, ffargs, raw)
-                compare("decode " + name, [*read(), "-f", "j2k_pipe", "-i", "-", *output], packet)
-    # Exact diagnostics are tested by the public API driver. These cases compare CLI exits/output.
+                compare("decode " + name, [*read(), "-f", "j2k_pipe", "-i", "pipe:0", *output], packet)
+    # Exercise malformed inputs through the same demuxer and registered decoder.
     original = streams[0].read_bytes()
     for name, data in (("empty", b""), ("truncated marker", b"\xff\x4f\xff"),
                        ("truncated tile", original[:len(original)//3]), ("no SOC", bytes(47))):
-        compare(name, ["-xerror", *read(), "-f", "j2k_pipe", "-i", "-", *output], data, success=False)
+        compare(name, ["-xerror", *read(), "-f", "j2k_pipe", "-i", "pipe:0", *output], data, success=False)
 
     args.output.write_text(json.dumps(dict(cases=results, failures=failures), indent=2)+"\n")
     print(f"{len(results)-len(failures)}/{len(results)} paired CLI cases matched")

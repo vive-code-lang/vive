@@ -10,7 +10,7 @@ The FFmpeg 8.1.1 DCA, On2 AVC and Vorbis decoders use checked Surface tables for
 
 Each `.vive` file holds the word representations, including the exact IEEE binary32 and binary64 coefficients. Its `.abi` file records the enclosing native declaration. The package reads the checked words from `nativeC tables` and emits C static initializers at build time. Decoding requires no table allocation, initialization routine or per-element foreign call.
 
-To reproduce the import, run `python3 import_tables.py FFMPEG_SOURCE CONFIGURED_FFMPEG_BUILD`. The importer reads the 8.1.1 C declarations, expands their source macros, accounts for aggregate zero initialization, and asks Clang to evaluate each distinct typed scalar expression at compile time. It emits the Surface source, ABI descriptions and configure/source patch.
+To reproduce the import, run `python3 import_tables.py FFMPEG_SOURCE CONFIGURED_FFMPEG_BUILD`. The shared importer reads the 8.1.1 C declarations, expands their macros, and accounts for aggregate zero initialization. Clang evaluates array dimensions and distinct typed scalar expressions in the declaring codec’s compilation context. It emits the Surface source, ABI descriptions and configure/source patch.
 
 The data comes from FFmpeg n8.1.1 at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. Each module retains its upstream authors and license. [LGPL-2.1-or-later](../upstream/licenses/COPYING.LGPLv2.1)
 

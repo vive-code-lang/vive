@@ -41,10 +41,6 @@ def layouts(module):
             if line and not line.startswith("#")]
 
 
-def single_table(layout):
-    return [(layout.name, layout.shape)]
-
-
 def c_value(word, ctype):
     width = WIDTH[ctype]
     if ctype in ("float", "double"):
@@ -64,7 +60,7 @@ def initializer(values, shape):
     return "{\n" + ",\n".join(initializer(values, shape[1:]) for _ in range(shape[0])) + "\n}"
 
 
-def materialize(directory, native, modules, *, banks=single_table, members=None):
+def materialize(directory, native, modules, *, members=None):
     directory.mkdir(parents=True, exist_ok=True)
     for module in modules:
         rows = {name: (width, words) for name, width, words in checked_tables(native, module)}
@@ -72,13 +68,11 @@ def materialize(directory, native, modules, *, banks=single_table, members=None)
             with (directory / (section + ".h")).open("w") as header:
                 print("/* SPDX-License-Identifier: LGPL-2.1-or-later */", file=header)
                 for table in group:
-                    values = []
-                    for name, shape in banks(table):
-                        width, words = rows.pop(name)
-                        if (width, len(words)) != (WIDTH[table.ctype], prod(shape)):
-                            raise ValueError(f"{module}: {name} does not fit its C declaration")
-                        values.extend(c_value(word, table.ctype) for word in words)
-                    body = initializer(iter(values), table.shape)
+                    width, words = rows.pop(table.name)
+                    if (width, len(words)) != (WIDTH[table.ctype], prod(table.shape)):
+                        raise ValueError(f"{module}: {table.name} does not fit its C declaration")
+                    values = (c_value(word, table.ctype) for word in words)
+                    body = initializer(values, table.shape)
                     if section == members:
                         print(f".{table.name} = {body},", file=header)
                     else:

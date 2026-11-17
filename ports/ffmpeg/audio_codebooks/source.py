@@ -1,5 +1,5 @@
 """Translate declarative FFmpeg C initializers into reproducible checked Surface tables."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from difflib import unified_diff
 from itertools import groupby
 from math import prod
@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from .images import Layout, WIDTH, single_table
+from .images import Layout, WIDTH
 
 PIN = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 TYPE = "|".join(WIDTH)
@@ -77,8 +77,8 @@ def flatten(rows, dims):
     return entries + ["0"] * (total - len(entries))
 
 
-def read_arrays(clang, ffmpeg, config, file, caller, raw, exclude_prefixes):
-    decls = [m for m in DECL.finditer(raw) if not (m["name"] or m["aname"]).startswith(exclude_prefixes)]
+def read_arrays(clang, ffmpeg, config, file, caller, raw, select):
+    decls = [m for m in DECL.finditer(raw) if select(m["name"] or m["aname"])]
     path = ffmpeg / "libavcodec" / file
     pre = subprocess.check_output([clang, "-E", "-P", "-I", config, "-I", ffmpeg, path], text=True)
     declarations = []
@@ -152,28 +152,20 @@ def configure_option(source, feature, description, header):
 
 
 def import_package(ffmpeg, config, clang, dest, feature, description, header, units, *,
-                   extra_arrays=None, exclude_prefixes=(), banks=single_table):
+                   extra_arrays=None, select=lambda name: True):
     dest.mkdir(exist_ok=True, parents=True)
     original = (ffmpeg / "configure").read_text()
     files = [("configure", original, configure_option(original, feature, description, header))]
     for file, caller in units.items():
         rel = "libavcodec/" + file
         raw = (ffmpeg / rel).read_text()
-        data = read_arrays(clang, ffmpeg, config, file, caller, raw, exclude_prefixes)
+        data = read_arrays(clang, ffmpeg, config, file, caller, raw, select)
         if extra_arrays and file in extra_arrays:
             data.extend(extra_arrays[file](raw))
             data.sort(key=lambda a: a.start)
         words = evaluate(clang, ffmpeg, config, caller, data)
-        surface = []
-        for table in data:
-            offset = 0
-            for bank, shape in banks(table.layout):
-                count = prod(shape)
-                surface.append(replace(table, layout=replace(table.layout, name=bank, shape=shape),
-                                       entries=table.entries[offset:offset + count]))
-                offset += count
         heading = notice(raw, rel)
-        (dest / Path(file).with_suffix(".vive")).write_text(module(surface, words, heading))
+        (dest / Path(file).with_suffix(".vive")).write_text(module(data, words, heading))
         (dest / Path(file).with_suffix(".abi")).write_text(heading + "\n" + "\n".join(t.layout.line() for t in data) + "\n")
         files.append((rel, raw, source_overlay(raw, data, feature, header.split("/")[0])))
     with (dest / "ffmpeg.patch").open("w") as patch:
