@@ -1635,33 +1635,26 @@ fn into_drop<K,V>(take iter)
 # The projection owns the pair iterator, including every unread resident.
 resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
 
-fn into_keys<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTreeKeys> ! table
-  into_iter table iter.inner?
-
 namespace
 
-private fn tree_into_keys_step<K,V> edit iter:BTreeIntoProjection<K,V,BTreeKeys> val reverse -> item:K
-  let pair:KeyValue<K,V>, other:V
-  tree_into_step iter.inner .. ?
-  unpack pair item other
-  drop(other)
+family IntoProjection(kind, Mode, Item, Other, left, right)
+  fn btree_into_{kind}<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,Mode> ! table
+    btree_into_iter table iter.inner?
 
-static for (operation, reverse) in [(btree_into_keys_next, 0), (btree_into_keys_next_back, 1)]
-  fn operation<K,V>(edit iter:BTreeIntoProjection<K,V,BTreeKeys>) -> item:K
-    tree_into_keys_step iter reverse item?
+  private fn tree_into_{kind}_step<K,V> edit iter:BTreeIntoProjection<K,V,Mode> val reverse -> item:Item
+    let pair:KeyValue<K,V>, other:Other
+    tree_into_step iter.inner .. ?
+    unpack pair left right
+    drop(other)
 
-fn btree_into_values<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTreeValues> ! table
-  btree_into_iter table iter.inner?
+  fn btree_into_{kind}_next<K,V>(edit iter:BTreeIntoProjection<K,V,Mode>) -> item:Item
+    tree_into_{kind}_step iter 0 item?
 
-private fn tree_into_values_step<K,V> edit iter:BTreeIntoProjection<K,V,BTreeValues> val reverse -> item:V
-  let pair:KeyValue<K,V>, other:K
-  tree_into_step iter.inner .. ?
-  unpack pair other item
-  drop(other)
+  fn btree_into_{kind}_next_back<K,V>(edit iter:BTreeIntoProjection<K,V,Mode>) -> item:Item
+    tree_into_{kind}_step iter 1 item?
 
-static for (operation, reverse) in [(btree_into_values_next, 0), (btree_into_values_next_back, 1)]
-  fn operation<K,V>(edit iter:BTreeIntoProjection<K,V,BTreeValues>) -> item:V
-    tree_into_values_step iter reverse item?
+instantiate IntoProjection(keys, BTreeKeys, K, V, item, other)
+instantiate IntoProjection(values, BTreeValues, V, K, other, item)
 
 namespace btree_into
 
