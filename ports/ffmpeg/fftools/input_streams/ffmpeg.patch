@@ -1,0 +1,224 @@
+--- a/fftools/ffmpeg_demux.c
++++ b/fftools/ffmpeg_demux.c
+@@ -932,212 +932,24 @@
+     av_freep(pf);
+ }
+ 
++#include "ffmpeg_input_bind_service.h"
++
+ int ist_use(InputStream *ist, int decoding_needed,
+             const ViewSpecifier *vs, SchedulerNode *src)
+ {
+-    Demuxer      *d = demuxer_from_ifile(ist->file);
+-    DemuxStream *ds = ds_from_ist(ist);
+-    int ret;
+-
+-    if (ist->user_set_discard == AVDISCARD_ALL) {
+-        av_log(ist, AV_LOG_ERROR, "Cannot %s a disabled input stream\n",
+-               decoding_needed ? "decode" : "streamcopy");
+-        return AVERROR(EINVAL);
+-    }
+-
+-    if (decoding_needed && !ist->dec) {
+-        av_log(ist, AV_LOG_ERROR,
+-               "Decoding requested, but no decoder found for: %s\n",
+-                avcodec_get_name(ist->par->codec_id));
+-        return AVERROR(EINVAL);
+-    }
+-
+-    if (ds->sch_idx_stream < 0) {
+-        ret = sch_add_demux_stream(d->sch, d->f.index);
+-        if (ret < 0)
+-            return ret;
+-        ds->sch_idx_stream = ret;
+-    }
+-
+-    if (ds->discard) {
+-        ds->discard = 0;
+-        d->nb_streams_used++;
+-    }
+-
+-    ist->st->discard      = ist->user_set_discard;
+-    ds->decoding_needed   |= decoding_needed;
+-    ds->streamcopy_needed |= !decoding_needed;
+-
+-    if (decoding_needed && ds->sch_idx_dec < 0) {
+-        int is_audio = ist->st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO;
+-        int is_unreliable = !!(d->f.ctx->iformat->flags & AVFMT_NOTIMESTAMPS);
+-        int64_t use_wallclock_as_timestamps;
+-
+-        ret = av_opt_get_int(d->f.ctx, "use_wallclock_as_timestamps", 0, &use_wallclock_as_timestamps);
+-        if (ret < 0)
+-            return ret;
+-
+-        if (use_wallclock_as_timestamps)
+-            is_unreliable = 0;
+-
+-        ds->dec_opts.flags |= (!!ist->fix_sub_duration * DECODER_FLAG_FIX_SUB_DURATION) |
+-                              (!!is_unreliable * DECODER_FLAG_TS_UNRELIABLE) |
+-                              (!!(d->loop && is_audio) * DECODER_FLAG_SEND_END_TS)
+-#if FFMPEG_OPT_TOP
+-                              | ((ist->top_field_first >= 0) * DECODER_FLAG_TOP_FIELD_FIRST)
+-#endif
+-                             ;
+-
+-        if (ist->framerate.num) {
+-            ds->dec_opts.flags     |= DECODER_FLAG_FRAMERATE_FORCED;
+-            ds->dec_opts.framerate  = ist->framerate;
+-        } else
+-            ds->dec_opts.framerate  = ist->st->avg_frame_rate;
+-
+-        if (ist->dec->id == AV_CODEC_ID_DVB_SUBTITLE &&
+-           (ds->decoding_needed & DECODING_FOR_OST)) {
+-            av_dict_set(&ds->decoder_opts, "compute_edt", "1", AV_DICT_DONT_OVERWRITE);
+-            if (ds->decoding_needed & DECODING_FOR_FILTER)
+-                av_log(ist, AV_LOG_WARNING,
+-                       "Warning using DVB subtitles for filtering and output at the "
+-                       "same time is not fully supported, also see -compute_edt [0|1]\n");
+-        }
+-
+-        snprintf(ds->dec_name, sizeof(ds->dec_name), "%d:%d", ist->file->index, ist->index);
+-        ds->dec_opts.name = ds->dec_name;
+-
+-        ds->dec_opts.codec = ist->dec;
+-        ds->dec_opts.par   = ist->par;
+-
+-        ds->dec_opts.log_parent = ist;
+-
+-        ds->decoded_params = av_frame_alloc();
+-        if (!ds->decoded_params)
+-            return AVERROR(ENOMEM);
+-
+-        ret = dec_init(&ist->decoder, d->sch,
+-                       &ds->decoder_opts, &ds->dec_opts, ds->decoded_params);
+-        if (ret < 0)
+-            return ret;
+-        ds->sch_idx_dec = ret;
+-
+-        ret = sch_connect(d->sch, SCH_DSTREAM(d->f.index, ds->sch_idx_stream),
+-                                  SCH_DEC_IN(ds->sch_idx_dec));
+-        if (ret < 0)
+-            return ret;
+-
+-        d->have_audio_dec |= is_audio;
+-    }
+-
+-    if (decoding_needed && ist->par->codec_type == AVMEDIA_TYPE_VIDEO) {
+-        ret = dec_request_view(ist->decoder, vs, src);
+-        if (ret < 0)
+-            return ret;
+-    } else {
+-        *src = decoding_needed                             ?
+-               SCH_DEC_OUT(ds->sch_idx_dec, 0)             :
+-               SCH_DSTREAM(d->f.index, ds->sch_idx_stream);
+-    }
+-
+-    return 0;
++    FFViveInputBinding job = {.ist = ist, .vs = vs, .source = src};
++    uint64_t status;
++    return vive_ffmpeg_use_stream((uintptr_t)&job, decoding_needed, (uint64_t)(int64_t)AVERROR(EINVAL), &status)
++           ? (int)status : AVERROR_BUG;
+ }
+ 
+ int ist_filter_add(InputStream *ist, InputFilter *ifilter, int is_simple,
+                    const ViewSpecifier *vs, InputFilterOptions *opts,
+                    SchedulerNode *src)
+ {
+-    Demuxer      *d = demuxer_from_ifile(ist->file);
+-    DemuxStream *ds = ds_from_ist(ist);
+-    int64_t tsoffset = 0;
+-    int ret;
+-
+-    ret = ist_use(ist, is_simple ? DECODING_FOR_OST : DECODING_FOR_FILTER,
+-                  vs, src);
+-    if (ret < 0)
+-        return ret;
+-
+-    ret = GROW_ARRAY(ist->filters, ist->nb_filters);
+-    if (ret < 0)
+-        return ret;
+-
+-    ist->filters[ist->nb_filters - 1] = ifilter;
+-
+-    if (ist->par->codec_type == AVMEDIA_TYPE_VIDEO) {
+-        const AVPacketSideData *sd = av_packet_side_data_get(ist->par->coded_side_data,
+-                                                             ist->par->nb_coded_side_data,
+-                                                             AV_PKT_DATA_FRAME_CROPPING);
+-        if (ist->framerate.num > 0 && ist->framerate.den > 0) {
+-            opts->framerate = ist->framerate;
+-            opts->flags |= IFILTER_FLAG_CFR;
+-        } else
+-            opts->framerate = av_guess_frame_rate(d->f.ctx, ist->st, NULL);
+-        if (sd && sd->size >= sizeof(uint32_t) * 4) {
+-            opts->crop_top    = AV_RL32(sd->data +  0);
+-            opts->crop_bottom = AV_RL32(sd->data +  4);
+-            opts->crop_left   = AV_RL32(sd->data +  8);
+-            opts->crop_right  = AV_RL32(sd->data + 12);
+-            if (ds->apply_cropping && ds->apply_cropping != CROP_CODEC &&
+-                (opts->crop_top | opts->crop_bottom | opts->crop_left | opts->crop_right))
+-                opts->flags |= IFILTER_FLAG_CROP;
+-        }
+-    } else if (ist->par->codec_type == AVMEDIA_TYPE_SUBTITLE) {
+-        /* Compute the size of the canvas for the subtitles stream.
+-           If the subtitles codecpar has set a size, use it. Otherwise use the
+-           maximum dimensions of the video streams in the same file. */
+-        opts->sub2video_width  = ist->par->width;
+-        opts->sub2video_height = ist->par->height;
+-        if (!(opts->sub2video_width && opts->sub2video_height)) {
+-            for (int j = 0; j < d->f.nb_streams; j++) {
+-                AVCodecParameters *par1 = d->f.streams[j]->par;
+-                if (par1->codec_type == AVMEDIA_TYPE_VIDEO) {
+-                    opts->sub2video_width  = FFMAX(opts->sub2video_width,  par1->width);
+-                    opts->sub2video_height = FFMAX(opts->sub2video_height, par1->height);
+-                }
+-            }
+-        }
+-
+-        if (!(opts->sub2video_width && opts->sub2video_height)) {
+-            opts->sub2video_width  = FFMAX(opts->sub2video_width,  720);
+-            opts->sub2video_height = FFMAX(opts->sub2video_height, 576);
+-        }
+-
+-        if (!d->pkt_heartbeat) {
+-            d->pkt_heartbeat = av_packet_alloc();
+-            if (!d->pkt_heartbeat)
+-                return AVERROR(ENOMEM);
+-        }
+-        ds->have_sub2video = 1;
+-    }
+-
+-    ret = av_frame_copy_props(opts->fallback, ds->decoded_params);
+-    if (ret < 0)
+-        return ret;
+-    opts->fallback->format = ds->decoded_params->format;
+-    opts->fallback->width  = ds->decoded_params->width;
+-    opts->fallback->height = ds->decoded_params->height;
+-
+-    ret = av_channel_layout_copy(&opts->fallback->ch_layout, &ds->decoded_params->ch_layout);
+-    if (ret < 0)
+-        return ret;
+-
+-    if (copy_ts) {
+-        tsoffset = d->f.start_time == AV_NOPTS_VALUE ? 0 : d->f.start_time;
+-        if (!start_at_zero && d->f.ctx->start_time != AV_NOPTS_VALUE)
+-            tsoffset += d->f.ctx->start_time;
+-    }
+-    opts->trim_start_us = ((d->f.start_time == AV_NOPTS_VALUE) || !d->accurate_seek) ?
+-                          AV_NOPTS_VALUE : tsoffset;
+-    opts->trim_end_us   = d->recording_time;
+-
+-    opts->name = av_strdup(ds->dec_name);
+-    if (!opts->name)
+-        return AVERROR(ENOMEM);
+-
+-    opts->flags |= IFILTER_FLAG_AUTOROTATE * !!(ds->autorotate) |
+-                   IFILTER_FLAG_REINIT     * !!(ds->reinit_filters) |
+-                   IFILTER_FLAG_DROPCHANGED* !!(ds->drop_changed);
+-
+-    return 0;
++    FFViveInputBinding job = {.ist = ist, .filter = ifilter, .vs = vs, .options = opts, .source = src};
++    uint64_t status;
++    return vive_ffmpeg_stream_filter((uintptr_t)&job, is_simple, &status) ? (int)status : AVERROR_BUG;
+ }
+ 
+ static int choose_decoder(const OptionsContext *o, void *logctx,

@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_demux.c.
+places: word
+
+extern c info job -> disabled decoder registered opened kind = ffib_info
+extern c refusal job reason requested = ffib_error
+extern c add_scheduler_stream job -> status = ffib_register
+extern c enable job requested = ffib_enable
+extern c wall_clock job -> status enabled = ffib_wall
+extern c decoder_flags job -> noTime loopAudio fix top forced = ffib_flags
+extern c set_decoder_flags job unreliable sendEnd fix top forced = ffib_set_flags
+extern c dvb job -> dvb output filter = ffib_dvb
+extern c set_dvb job notify = ffib_set_dvb
+extern c create_decoder job -> status = ffib_decoder
+extern c connect_decoder job -> status = ffib_connect
+extern c mark_audio job = ffib_audio
+extern c request_view job -> status = ffib_view
+extern c return_node job decode = ffib_node
+
+fn ffmpeg_use_stream job requested invalid -> status
+  info job disabled decoder registered opened kind?
+  if disabled
+    refusal job 0 requested?
+    return invalid
+  if requested && !decoder
+    refusal job 1 requested?
+    return invalid
+  if !registered
+    add_scheduler_stream job added?
+    if added >> 63 return added
+  enable job requested?
+  if requested && !opened
+    wall_clock job read wall?
+    if read >> 63 return read
+    decoder_flags job noTime loopAudio fix top forced?
+    unreliable = noTime && !wall
+    set_decoder_flags job unreliable loopAudio fix top forced?
+    dvb job subtitle output filter?
+    if subtitle && output
+      set_dvb job filter?
+    create_decoder job prepared?
+    if prepared >> 63 return prepared
+    connect_decoder job connected?
+    if connected >> 63 return connected
+    if kind == 1
+      mark_audio job?
+  if requested && kind == 0 return request_view(job)?
+  return_node job requested?
+  return 0
+
+extern c use_for_filter job simple -> status = ffib_filter_use
+extern c grow_filters job -> status = ffib_filter_add
+extern c stream_type job -> kind = ffib_type
+extern c video_rate job -> forced = ffib_video_rate
+extern c set_video_rate job forced = ffib_set_rate
+extern c crop job -> present mode width height left right = ffib_crop
+extern c save_crop job top bottom left right active = ffib_save_crop
+extern c canvas job -> width height count = ffib_canvas
+extern c geometry job index -> kind width height = ffib_geometry
+extern c save_canvas job width height -> status = ffib_save_canvas
+extern c fallback job -> status = ffib_fallback
+extern c trim job -> copy zero start origin accurate end = ffib_trim
+extern c filter_options job start end -> status = ffib_filter_options
+
+private fn video_filter job
+  video_rate job forced?
+  set_video_rate job forced?
+  crop job present mode top bottom left right?
+  if present
+    enabled = mode != 0 && mode != 2 && (top | bottom | left | right)
+    save_crop job top bottom left right enabled?
+
+private fn subtitle_canvas job -> status
+  canvas job width height n?
+  x, y = width, height
+  if !x || !y
+    for i in 0..n
+      geometry job i kind w h?
+      if kind == 0
+        x, y = max(x, w), max(y, h)
+      drop kind, w, h
+  if !x || !y
+    x, y = max(x, 720), max(y, 576)
+  return save_canvas(job, x, y)?
+
+fn ffmpeg_stream_filter job simple -> status
+  use_for_filter job simple used?
+  if used >> 63 return used
+  grow_filters job added?
+  if added >> 63 return added
+  stream_type job kind?
+  if kind == 0
+    video_filter job?
+  if kind == 3
+    subtitle_canvas job sized?
+    if sized >> 63 return sized
+  fallback job copied?
+  if copied >> 63 return copied
+  trim job copy zero start origin accurate end?
+  missing = 0x8000000000000000
+  value = 0
+  if copy
+    if start != missing
+      value = start
+    if !zero && origin != missing
+      value +%= origin
+  if start == missing || !accurate
+    value = missing
+  return filter_options(job, value, end)?
