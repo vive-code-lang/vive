@@ -46,11 +46,22 @@ def operationHead : Compile (Site × List String) := do
     let formals := call.frame.formals
     unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
     forwardPlaces start args (formals.map (·.name))
-    else if ["pack","unpack"].contains op && args.contains ".." then do
+    else if ["pack","unpack"].contains op && (args.contains ".." ||
+        (op == "unpack" && (← get).logical.isSome)) then do
       let record :: parts := args | problem start "expected a record place"
-      let some ty ← placeType record | problem start "forwarding requires a typed record place"
-      let fields ← liftM <| (← get).shapes.fields ty
-      pure (record :: (← forwardPlaces start parts (fields.map (·.1))))
+      let shapes := (← get).shapes
+      let ty ← placeType record
+      let fields ← if parts.contains ".." then do
+        let some ty := ty | problem start "forwarding requires a typed record place"
+        some <$> liftM (shapes.fields ty)
+        else pure (ty.bind fun t => (shapes.fields t).toOption)
+      if let some fields := fields then
+        let names ← if parts.contains ".." then forwardPlaces start parts (fields.map (·.1)) else pure parts
+        if op == "unpack" && (← get).logical.isSome then
+          for (n,(_,ty)) in names.zip fields do
+            if Identifier.valid n && (← placeType n).isNone then discard <| declare (start.toSite.token n) ty
+        pure (record :: names)
+      else pure args
     else pure args
   let words := if invoke then "call" :: op :: raw else op :: raw
   let targets := Source.Targets.indices words
