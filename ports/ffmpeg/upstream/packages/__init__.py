@@ -19,6 +19,9 @@ class Package:
     native_patches: tuple[str, ...] = ()
     caller_conditions: tuple[tuple[str, str], ...] = ()
 
+    # Source-only command components are linked into this program after configure.
+    program_library: tuple[str, str] | None = None
+
     @property
     def upstream_patch(self):
         return "../" + self.patch.removesuffix(".patch")

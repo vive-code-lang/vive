@@ -166,6 +166,29 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
         shutil.copyfile(merged, src / "configure")
 
 
+def configure_providers(configure, features, packages):
+    """Link source-only command workers into the program that calls them."""
+    programs = {}
+    source_only = set()
+    for package in packages:
+        if package.program_library is not None:
+            program, library = package.program_library
+            programs.setdefault(program, []).append(library)
+            source_only.add(package.feature)
+    if programs:
+        source = configure.read_text()
+        anchor = 'for linkunit in $LIBRARY_LIST $PROGRAM_LIST'
+        if anchor not in source:
+            raise ValueError(f"{configure}: FFmpeg link dependency collection is missing")
+        lines = []
+        for name, libraries in programs.items():
+            for library in libraries:
+                lines.append(f'{library}_extralibs="-l{library}"')
+                lines.append(f'append {name}_extralibs {library}_extralibs')
+        configure.write_text(source.replace(anchor, "\n".join(lines) + "\n\n" + anchor, 1))
+    return ["--enable-libvive-" + name for name in features if name not in source_only]
+
+
 def libraries(out, compiler, cc, jobs=1):
     generations = out / "native-libraries"
     generations.mkdir(exist_ok=True)
@@ -312,7 +335,7 @@ def build(args):
             includes = [link / "provider-headers", link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
                         *(PORT / package.directory for package in PACKAGES)]
-            flags += [*("--enable-libvive-" + name for name in PATCHES),
+            flags += [*configure_providers(src / "configure", PATCHES, PACKAGES),
                       "--extra-cflags=" + " ".join("-I" + str(path) for path in includes)]
             ldflags.append(f"-L{link}")
         if ldflags:
