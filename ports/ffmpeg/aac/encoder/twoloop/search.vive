@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ISO 13818-7 two-loop AAC quantizer search, based on FFmpeg.
+import ../bandwidth.vive
+import ../psy/math.vive
+import state.vive
+import thresholds.vive
+import pressure.vive
+import quality.vive
+places: word
+arithmetic wrapping
+extern c rate_settings job -> bitrate rate channels cutoff = ff_vive_aactl_rate
+extern c quality_settings job -> qscale quality allocation stereo pns intensity = ff_vive_aactl_quality
+extern c set_cutoff job cutoff = ff_vive_aactl_set_cutoff
+private ambient zeros_threshold f32.native_expr pow(bits(0x42f00000)/x0,bits(0x3e800000))
+
+extern c noescape budget_pass job:word, work:mutbytes, iteration upper lower -> bits dirty = ff_vive_aactl_rate_pass
+extern c noescape measure_pass job:word, work:mutbytes -> bits = ff_vive_aactl_measure_pass
+
+fn aac_twoloop_search job:word, work:mutbytes windows bands lambda_bits big
+  bitrate,rate,channels,cut = rate_settings(job)?
+  qscale,quality,allocated,stereo,pns,intensity = quality_settings(job)?
+  let lambda zero_f:f32
+  fp.from_bits lambda lambda_bits ?
+  reference = aac_reference_bits(bitrate,rate,channels,qscale,lambda)?
+  budget = reference
+  if allocated < 0x80000000
+    weight = if quality then quality else 120
+    requested = psy_number(allocated)?
+    factor = psy_number(weight)?
+    relative = psy_div(lambda_bits,factor)?
+    scaled = psy_mul(requested,relative)?
+    budget = psy_int(scaled)?
+  ratio = psy_div(0x43700000,lambda_bits)?
+  lower_rd = psy_max(ratio,0x3d800000)?
+  capped = psy_min(lower_rd,0x41800000)?
+  rd = psy_root(capped)?
+  zero_scale = 0x3f800000
+  above = psy_lt(0x42f00000,lambda_bits)?
+  if above
+    invoke zeros_threshold lambda zero_f ?
+    floor = psy_max(zero_f.bits,0x3d800000)?
+    zero_scale = psy_min(floor,0x3f800000)?
+  iters = 30
+  offset = 0
+  upper = budget + budget/8
+  lower = budget - budget/8
+  if qscale
+    if stereo
+      budget *= 2
+    upper = 5800
+    lower = budget/16
+    offset = psy_number(windows-1)?
+    iters = 60
+  if !cut || cut > 0x7fffffff
+    cut = aac_rate_bandwidth_for(bitrate,rate,channels,qscale,reference,pns || intensity)?
+    set_cutoff job cut ?
+  window = 1024/windows
+  limit = cut*2*window/rate
+  pns_start = 8000*window/rate
+  budget = min(budget,5800)
+  upper = min(upper,5800)
+  lower = min(lower,5800)
+  active,initial,spread_lo,spread_hi = aac_twoloop_thresholds(job,work,windows,bands,limit,qscale,zero_scale,offset,rd,big)?
+  if !active return
+  run = 1
+  i = 0
+  while run && i < iters
+    total,dirty = budget_pass(job,work,i,upper,lower)?
+    run = total < lower
+    if dirty
+      total = measure_pass(job,work)?
+    if pns && i > iters/2 && total > lower
+      removed = tl_pressure(job,work,windows,bands,i,iters,total,upper,lower,pns_start,spread_lo,spread_hi,big)?
+      dirty = removed != 0
+      if removed
+        run = 1
+    if dirty
+      total = measure_pass(job,work)?
+    changed = tl_refine(job,work,windows,bands,i,iters,total,budget,lower,big)?
+    run = run || changed
+    i += 1
+  tl_finish(job,work,windows,bands,big)?
