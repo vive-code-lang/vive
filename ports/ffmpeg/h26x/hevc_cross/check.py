@@ -8,7 +8,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
-from h26x.hevc_scaling.check import relink
+from upstream.native_probe import relink
 
 CASES = ("QMATRIX_A_RExt_Sony_1", "PERSIST_RPARAM_A_RExt_Sony_3", "IPCM_B_RExt_NEC",
          "WPP_HIGH_TP_444_8BIT_RExt_Apple_2", "Main_422_10_A_RExt_Sony_1")
