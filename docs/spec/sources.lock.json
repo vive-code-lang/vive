@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "85c46ef24447e5e4d43b046ff7baf8594318bfcb",
+  "reviewed_commit": "ef4852be139198622b706dc971ff205f0f1d4eec",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review typed floating expressions and bit-preserving copies in logical frames"
+  "review_reason": "Review floating expression results and private finite floating families in logical frames"
 }

@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 242 / contract 254 — floating results and families
+
+S-FRAME-001 accepts floating expressions in return positions and snapshots a tuple of declared floating places before assignment. A private finite float family checks the same arithmetic at both Core precisions.
+
 ## Draft 241 / contract 253 — typed floating expressions
 
 S-FRAME-001 evaluates arithmetic on declared floating places at their binary32 or binary64 precision. Copies preserve bits, and an author can read those bits as a word. VC-007 supplies the arithmetic and rounding rules.
@@ -4349,3 +4353,5 @@ Interface review at `b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752`: Review dispatch 
 Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure-local inference for scalar expression tuples and join initialization.
 
 Interface review at `85c46ef24447e5e4d43b046ff7baf8594318bfcb`: Review typed floating expressions and bit-preserving copies in logical frames
+
+Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating expression results and private finite floating families in logical frames
