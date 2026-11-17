@@ -177,7 +177,7 @@ private table flac_number_min u32
   0 0 128 2048 65536 2097152 67108864 2147483648
 end
 
-private fn number src edit pos -> value
+private fn number src edit pos, canonical -> value
   cur = pos
   read src[edit cur] u8(first)
   if first < 128
@@ -191,6 +191,9 @@ private fn number src edit pos -> value
     mask >>= 1
     goto prefix
   guard 2 <= count
+  if !canonical
+    # libavutil GET_UTF8 accepts overlong prefixes through six bytes.
+    guard count <= 6
   mask -%= 1
   raw = first & mask
   left = count -% 1
@@ -203,8 +206,9 @@ private fn number src edit pos -> value
     cur +%= 1
     left -%= 1
   until !left
-  limit = count
-  guard flac_number_min[limit] <= raw
+  if canonical
+    limit = count
+    guard flac_number_min[limit] <= raw
   done:
   pos, value = cur, raw
 
@@ -224,37 +228,32 @@ private fn block_size src edit pos, code -> samples
   done:
   samples = count
 
-private fn check_rate src edit pos, code rate
-  if code != 0
-    if code < 12
-      actual = code
-      invoke flac_rate_code actual ?
-      goto match
-    if code == 12
-      width, scale = 1, 1000
-      goto extra
-    if code == 13
-      scale = 1
-      goto word
-    guard code == 14
-    scale = 10
-    word:
-    width = 2
-    extra:
-    actual = uint(.., width)?
-    actual *%= scale
-    match:
-    guard actual == rate
+private fn rate_value src edit pos, code -> rate
+  if code < 12
+    rate = flac_rate_code[code]
+    return
+  if code == 12
+    width, scale = 1, 1000
+    goto extra
+  if code == 13
+    scale = 1
+    goto word
+  guard code == 14
+  scale = 10
+  word:
+  width = 2
+  extra:
+  raw = uint(.., width)?
+  rate = raw *% scale
 
 # Frame bit-depth codes from RFC 9639 §9.1.4. Zero inherits STREAMINFO.
 private table flac_depth_code u8
   0 8 12 0 16 20 24 32
 end
 
-# This scalar form lets the packet decoder validate before it touches PCM.
-# Number is a frame number for fixed blocks, or a sample number otherwise.
-fn parse_frame_header src start channels rate bps maxBlock -> block assignment strategy number first
-  guard 1 <= rate, rate <= 0xfffff, 4 <= bps, bps <= 32, 16 <= maxBlock, maxBlock <= 65535
+# Both decoder entry points use the same wire fields. A zero depth or rate
+# identifies a value inherited from the surrounding stream.
+fn read_frame_fields src start canonical -> first block assignment channels rate bps number strategy
   pos, width = start, 2
   raw = uint(.., width)?
   variable = raw & 1
@@ -264,28 +263,42 @@ fn parse_frame_header src start channels rate bps maxBlock -> block assignment s
   bcode = raw >> 4
   rcode = raw & 15
   read src[edit pos] u8(raw)
-  depth = raw & 15
-  guard depth & 1 == 0
-  if depth
-    depth >>= 1
-    invoke flac_depth_code depth ?
-    guard depth == bps
+  guard raw & 1 == 0
+  depth = (raw >> 1) & 7
+  guard depth != 3
+  decoded_depth = flac_depth_code[depth]
   mode = raw >> 4
   if mode < 8
-    guard mode +% 1 == channels
+    n = mode +% 1
     goto coded_number
-  guard channels == 2, mode <= 10
+  guard mode <= 10
+  n = 2
   coded_number:
   num = number(..)?
-  if !variable
-    guard num <= 0x7fffffff
+  if canonical
+    if !variable
+      guard num <= 0x7fffffff
   count = block_size(.., bcode)?
-  guard count <= maxBlock
-  check_rate(.., rcode, rate)?
+  hz = rate_value(.., rcode)?
+  if canonical
+    if rcode
+      guard hz != 0
   crc = crc8(.., pos)?
   guard crc == src[pos]
   block, assignment, strategy, number = count, mode, variable, num
+  channels, rate, bps = n, hz, decoded_depth
   first = pos +% 1
+
+# Validate the standalone decoder's stream contract before publishing PCM.
+fn parse_frame_header src start channels rate bps maxBlock -> block assignment strategy number first
+  guard 1 <= rate, rate <= 0xfffff, 4 <= bps, bps <= 32, 16 <= maxBlock, maxBlock <= 65535
+  after, count, mode, n, hz, depth, num, variable = read_frame_fields(src, start, 1)?
+  guard n == channels, count <= maxBlock
+  if hz
+    guard hz == rate
+  if depth
+    guard depth == bps
+  return count, mode, variable, num, after
 
 # info contains little-endian words: block samples, channel assignment,
 # blocking strategy, followed by the low and high words of the coded number.

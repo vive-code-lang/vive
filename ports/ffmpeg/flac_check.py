@@ -485,7 +485,8 @@ def cli_failures(cli, compiler, cc, tmp, prefixes, max_allocations, sanitize):
 # Each native call has already been compared to FFmpeg, a known vector, or an
 # expected refusal. Replay its original input, output capacity and allocation
 # denial in the checked interpreter without importing any generated C.
-LEAN_REFERENCE = '''import Vive.Core.Run
+LEAN_REFERENCE = '''import Vive.Compiler.Load
+import Vive.Core.Run
 
 open Vive.Core
 

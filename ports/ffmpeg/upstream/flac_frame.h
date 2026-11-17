@@ -1,61 +1,159 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: LGPL-2.1-or-later
+ * FFmpeg FLAC decoder, copyright 2003 Alex Beregszaszi.
+ * Bind the checked packet controller to FFmpeg's layout, buffer and frame APIs.
+ */
 #ifndef VIVE_FFMPEG_FLAC_FRAME_H
 #define VIVE_FFMPEG_FLAC_FRAME_H
-
 #include "flac_vive.h"
-#include "libavutil/intreadwrite.h"
+#if ARCH_X86 && HAVE_X86ASM
+#include "libavutil/x86/cpu.h"
+#endif
 
-/* Only real STREAMINFO with an ordered legal block range can select Vive.
-   FFmpeg also synthesizes 65535 when decoding headerless native frames. */
-static int vive_flac_bound(const uint8_t *info)
+typedef struct FLACContext {
+    AVClass *class;
+    uint8_t state[9];
+    int buggy_lpc;
+    uint8_t *pcm;
+    unsigned pcm_capacity;
+} FLACContext;
+
+typedef struct FlacDecodeJob {
+    AVCodecContext *ctx;
+    AVFrame *frame;
+    const AVPacket *packet;
+} FlacDecodeJob;
+
+static FlacDecodeJob *flac_job(uint64_t job) { return (FlacDecodeJob *)(uintptr_t)job; }
+
+bool ff_vive_flac_current_layout(uint64_t job, uint64_t *count, uint64_t *specified)
 {
-    int min = AV_RB16(info), max = AV_RB16(info + 2);
-    return min >= FLAC_MIN_BLOCKSIZE && min <= max ? max : 0;
+    const AVChannelLayout *layout = &flac_job(job)->ctx->ch_layout;
+    *count = layout->nb_channels;
+    *specified = layout->order != AV_CHANNEL_ORDER_UNSPEC;
+    return true;
 }
 
-static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *packet)
+bool ff_vive_flac_install_layout(uint64_t job, uint64_t mask)
 {
-    int channels = s->stream_info.channels;
-    enum AVSampleFormat fmt = s->avctx->sample_fmt;
-    int planar = av_sample_fmt_is_planar(fmt);
-    int width = s->stream_info.bps <= 16 ? 2 : 4;
-    int output_width = av_get_bytes_per_sample(fmt);
-    int direct = !HAVE_BIGENDIAN && width == output_width && (!planar || channels == 1);
-    size_t expected = (size_t)s->blocksize * channels * width;
-    uint64_t pcm_bytes, consumed_bytes;
-    uint8_t *packed;
-    int ret;
+    AVChannelLayout *layout = &flac_job(job)->ctx->ch_layout;
+    av_channel_layout_uninit(layout);
+    return av_channel_layout_from_mask(layout, mask) >= 0;
+}
 
-    frame->nb_samples = s->blocksize;
-    ret = ff_thread_get_buffer(s->avctx, frame, 0);
-    if (ret < 0)
-        return ret;
+bool ff_vive_flac_set_rate(uint64_t job, uint64_t rate)
+{
+    flac_job(job)->ctx->sample_rate = rate;
+    return true;
+}
 
-    /* The existing decode scratch holds maxBlock S32 samples per channel. */
-    packed = direct ? frame->extended_data[0] : s->decoded_buffer;
-    if (!vive_flac_frame(packet->data, packet->size, packed, expected, channels,
-                         s->stream_info.samplerate, s->stream_info.bps, s->vive_max_block,
-                         &pcm_bytes, &consumed_bytes))
-        return AVERROR_INVALIDDATA;
-    if (pcm_bytes != expected || !consumed_bytes || consumed_bytes > (uint64_t)packet->size)
-        return AVERROR_EXTERNAL;
+bool ff_vive_flac_set_depth(uint64_t job, uint64_t bps)
+{
+    flac_job(job)->ctx->bits_per_raw_sample = bps;
+    return true;
+}
 
-    if (!direct) {
-        for (int ch = 0; ch < channels; ++ch) {
-            uint8_t *plane = frame->extended_data[planar ? ch : 0];
-            for (int i = 0; i < s->blocksize; ++i) {
-                size_t index = (size_t)i * channels + ch;
-                size_t dst = planar ? (size_t)i : index;
-                if (width == 4)
-                    AV_WN32(plane + 4 * dst, AV_RL32(packed + 4 * index));
-                else if (output_width == 4)
-                    AV_WN32(plane + 4 * dst, (uint32_t)AV_RL16(packed + 2 * index) << 16);
-                else
-                    AV_WN16(plane + 2 * dst, AV_RL16(packed + 2 * index));
-            }
-        }
+bool ff_vive_flac_set_format(uint64_t job, uint64_t width)
+{
+    AVCodecContext *ctx = flac_job(job)->ctx;
+    enum AVSampleFormat fmt = width == 2 ? AV_SAMPLE_FMT_S16 : AV_SAMPLE_FMT_S32;
+    ctx->sample_fmt = av_sample_fmt_is_planar(ctx->request_sample_fmt) ? av_get_planar_sample_fmt(fmt) : fmt;
+    return true;
+}
+
+bool ff_vive_flac_reserve(uint64_t job, uint64_t channels, uint64_t max_block, uint64_t *status)
+{
+    FLACContext *s = flac_job(job)->ctx->priv_data;
+    int size = av_samples_get_buffer_size(NULL, channels, max_block, AV_SAMPLE_FMT_S32P, 0);
+    if (size >= 0) {
+        av_fast_malloc(&s->pcm, &s->pcm_capacity, size);
+        size = s->pcm ? 0 : AVERROR(ENOMEM);
     }
-    return (int)consumed_bytes;
+    *status = size;
+    return true;
 }
 
+bool ff_vive_flac_reconstruct(uint64_t job, const uint8_t *src, size_t size, uint64_t expected,
+                              uint64_t channels, uint64_t bps, uint64_t block, uint64_t assignment,
+                              uint64_t first, uint64_t crc_mode, uint64_t buggy,
+                              uint64_t *pcm_used, uint64_t *consumed, uint64_t *crc_action)
+{
+    AVCodecContext *ctx = flac_job(job)->ctx;
+    FLACContext *s = ctx->priv_data;
+    unsigned packing = 0;
+#if ARCH_X86 && HAVE_X86ASM
+    /* Packed S16 paths using PACKSSDW in flacdsp_init_x86: correlated stereo,
+       independent four/six channels, and independent eight channels. */
+    if (ctx->sample_fmt == AV_SAMPLE_FMT_S16) {
+        int flags = av_get_cpu_flags();
+        packing = !!EXTERNAL_SSE2(flags) | (!!EXTERNAL_SSSE3(flags) << 1) |
+                  ((ARCH_X86_64 && (EXTERNAL_SSSE3(flags) || EXTERNAL_AVX(flags))) << 2);
+    }
+#endif
+    return vive_flac_decode_body(src, size, s->pcm, expected, channels, bps, block, assignment,
+                                 first, crc_mode, buggy, packing, pcm_used, consumed, crc_action);
+}
+
+bool ff_vive_flac_request_frame(uint64_t job, uint64_t block, uint64_t *status,
+                                uint64_t *width, uint64_t *planar)
+{
+    FlacDecodeJob *j = flac_job(job);
+    j->frame->nb_samples = block;
+    *status = ff_thread_get_buffer(j->ctx, j->frame, 0);
+    *width = av_get_bytes_per_sample(j->frame->format);
+    *planar = av_sample_fmt_is_planar(j->frame->format);
+    return true;
+}
+
+bool ff_vive_flac_deliver_plane(uint64_t job, uint64_t pcm_used, uint64_t channels,
+                                uint64_t ch, uint64_t planar, uint64_t input_width, uint64_t width)
+{
+    FlacDecodeJob *j = flac_job(job);
+    FLACContext *s = j->ctx->priv_data;
+    AVFrame *frame = j->frame;
+    return vive_flac_output_plane(s->pcm, pcm_used, frame->extended_data[ch], frame->linesize[0],
+                                  channels, ch, planar, input_width, width, HAVE_BIGENDIAN);
+}
+
+bool ff_vive_flac_diagnose(uint64_t job, uint64_t crc)
+{
+    FlacDecodeJob *j = flac_job(job);
+    if (crc) av_log(j->ctx, AV_LOG_ERROR, "CRC error at PTS %"PRId64"\n", j->packet->pts);
+    else     av_log(j->ctx, AV_LOG_ERROR, "invalid frame header\n");
+    return true;
+}
+
+static av_cold int flac_decode_init(AVCodecContext *ctx)
+{
+    FLACContext *s = ctx->priv_data;
+    FlacDecodeJob job = { .ctx = ctx };
+    uint64_t status;
+    if (!ctx->extradata)
+        return 0;
+    return vive_flac_decoder_open((uintptr_t)&job, ctx->extradata, ctx->extradata_size,
+                                  s->state, sizeof(s->state), 0, av_get_bytes_per_sample(ctx->request_sample_fmt),
+                                  AVERROR_INVALIDDATA, &status) ? (int)status : AVERROR_INVALIDDATA;
+}
+
+static int flac_decode_frame(AVCodecContext *ctx, AVFrame *frame, int *got_frame, AVPacket *packet)
+{
+    FLACContext *s = ctx->priv_data;
+    FlacDecodeJob job = { ctx, frame, packet };
+    uint64_t status, published;
+    int flags = ctx->err_recognition;
+    int crc = (flags & (AV_EF_CRCCHECK | AV_EF_COMPLIANT)) ? 1 + !!(flags & AV_EF_EXPLODE) : 0;
+    *got_frame = 0;
+    if (!vive_flac_decoder_receive((uintptr_t)&job, packet->data, packet->size, s->state, sizeof(s->state),
+                                   av_get_bytes_per_sample(ctx->request_sample_fmt), crc, s->buggy_lpc,
+                                   AVERROR_INVALIDDATA, AVERROR_EXTERNAL, &status, &published))
+        return AVERROR_INVALIDDATA;
+    *got_frame = published;
+    return (int)status;
+}
+
+static av_cold int flac_decode_close(AVCodecContext *ctx)
+{
+    FLACContext *s = ctx->priv_data;
+    av_freep(&s->pcm);
+    return 0;
+}
 #endif
