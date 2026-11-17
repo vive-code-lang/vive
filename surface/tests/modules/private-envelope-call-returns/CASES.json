@@ -1,0 +1,38 @@
+{
+  "schema": "private-envelope-returned-calls-1",
+  "status": "Additive independent literals frozen before new baseline/implementation/targets",
+  "entries": [
+    "receive_direct",
+    "receive_chain"
+  ],
+  "input_order": [
+    "mode",
+    "number",
+    "leaf_gate",
+    "wrapper_gate",
+    "caller_gate"
+  ],
+  "native_prototype": "bool vive_result(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*,uint64_t*)",
+  "cohorts": {
+    "normal_stimuli_reused": 3,
+    "existing_guard_stimuli_reused": 4,
+    "additive_wrapper_guard_contexts": 1,
+    "literal_contexts": 8,
+    "new_independent_history_claim": false
+  },
+  "rows": [
+    {"id":"normal-empty","inputs":[0,10,0,0,0],"expected_reference":{"ok":true,"words":[0,11],"elements_held":0},"expected_native":{"ok":true,"words":[0,11],"raw_words":[0,11]},"provenance":"original Empty10; S018 normal-empty"},
+    {"id":"normal-granted","inputs":[1,42,0,0,0],"expected_reference":{"ok":true,"words":[0,42],"elements_held":0},"expected_native":{"ok":true,"words":[0,42],"raw_words":[0,42]},"provenance":"original Granted42; S018 normal-granted"},
+    {"id":"normal-denied","inputs":[2,29,0,0,0],"expected_reference":{"ok":true,"words":[0,7],"elements_held":0},"expected_native":{"ok":true,"words":[0,7],"raw_words":[0,7]},"provenance":"original Denied29/returned7; S018 normal-denied"},
+    {"id":"leaf-trap-granted","inputs":[1,42,1,0,0],"expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]},"provenance":"reused S018 helper-trap-granted stimulus; leaf owns selected Ticket"},
+    {"id":"wrapper-trap-granted","inputs":[1,42,0,1,0],"expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]},"provenance":"additive stage guard placement over retained Granted42; wrapper owns selected Ticket"},
+    {"id":"caller-trap-granted","inputs":[1,42,0,0,1],"expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]},"provenance":"reused S018 caller-trap-granted stimulus; caller owns returned Ticket"},
+    {"id":"caller-trap-empty","inputs":[0,10,0,0,1],"expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]},"provenance":"reused S018 caller-trap-empty stimulus; no Ticket terminal"},
+    {"id":"leaf-trap-denied","inputs":[2,29,1,0,0],"expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]},"provenance":"reused S018 helper-trap-denied stimulus; scalar-only carrier"}
+  ],
+  "limits": [
+    "Both entries/treatments/call modes repeat the same eight literals, not separate independent histories.",
+    "Full bool/Result words/sentinels and Reference held0; no independent native terminal counts or helper-entry timing.",
+    "Unchanged private Delivery/Ticket/provider; no new public return, inference, constructor, alias, factory, representation or ABI convention."
+  ]
+}

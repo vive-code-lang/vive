@@ -1,0 +1,90 @@
+{
+  "schema": "private-envelope-returned-call-neighbors-1",
+  "status": "Prospective semantic refusals; preserve first actual phases/codes",
+  "rows": [
+    {
+      "id": "public-wrapper",
+      "replace": [
+        "\nstage_middle(take",
+        "\npub stage_middle(take"
+      ],
+      "expected": "refuse public carrier-return permission"
+    },
+    {
+      "id": "nonexact-result",
+      "replace": [
+        "stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)->Delivery",
+        "stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)->Value"
+      ],
+      "expected": "refuse Delivery returned as Value"
+    },
+    {
+      "id": "two-take-carriers",
+      "replace": [
+        "stage_middle(take held:Delivery,",
+        "stage_middle(take held:Delivery,take second:Delivery,"
+      ],
+      "expected": "refuse two incoming carriers before presumed support"
+    },
+    {
+      "id": "consumed-actual",
+      "replace": [
+        "  return stage_leaf(held,leaf_gate);",
+        "  consumed := consume_scalar(held);\n  return stage_leaf(held,leaf_gate);"
+      ],
+      "append": "\nconsume_scalar(take held:Delivery)->Value { match held { Empty => { return 0; } Granted(ticket) => { done := settle(ticket); return 0; } Denied(reason) => { return 0; } } }\n",
+      "expected": "refuse take of already consumed original formal"
+    },
+    {
+      "id": "inferred-result",
+      "replace": [
+        "stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)->Delivery",
+        "stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)"
+      ],
+      "expected": "refuse absent explicit output"
+    },
+    {
+      "id": "provider-factory-target",
+      "replace": [
+        "  return stage_leaf(held,leaf_gate);",
+        "  return issue(0,0);"
+      ],
+      "expected": "refuse existing provider factory as a private Source relay target"
+    },
+    {
+      "id": "alias-actual",
+      "replace": [
+        "  return stage_leaf(held,leaf_gate);",
+        "  moved := held;\n  return stage_leaf(moved,leaf_gate);"
+      ],
+      "expected": "refuse non-scalar prefix/nonoriginal formal actual; not a claim that rename copies"
+    },
+    {
+      "id": "recursive",
+      "replace": [
+        "  return stage_leaf(held,leaf_gate);",
+        "  return stage_middle(held,leaf_gate,wrapper_gate);"
+      ],
+      "expected": "existing recursive Source graph refusal after eligibility extension"
+    },
+    {
+      "id": "mutual-recursive",
+      "replace": [
+        "  return stage_leaf(held,leaf_gate);",
+        "  return stage_outer(held,leaf_gate,wrapper_gate);"
+      ],
+      "expected": "existing mutual recursive Source graph refusal after eligibility extension"
+    }
+  ],
+  "depth_controls": [
+    {
+      "wrappers": 10,
+      "expected": "admit; global Source height12 = receive_chain +10 wrappers +stage_leaf"
+    },
+    {
+      "wrappers": 11,
+      "expected": "existing S_LIMIT; global Source height13, not a new owning-chain budget"
+    }
+  ],
+  "history": "Keep S018 private-envelope-returns/NEIGHBORS direct-returned-call exclusion unchanged; this is a separate additive extension."
+}

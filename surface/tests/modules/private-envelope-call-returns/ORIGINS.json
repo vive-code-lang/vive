@@ -1,0 +1,12 @@
+{
+  "status": "Source/literal attribution only, no target or build receipt",
+  "prior_packet": "8f9c76005",
+  "inputs": {
+    "surface/tests/modules/private-envelope-returns/sources.py": "23da50a0586d486126aa50a267c010fe5b71b9e2162339d1d87ddbc4fb2e43ba",
+    "surface/tests/modules/private-envelope-returns/CASES.json": "d9df08ecb6010bf19110abdba38b75b8e4cebbb00ff78c86a297d8e3fe95f139",
+    "surface/tests/modules/private-envelope-returns/NEIGHBORS.json": "b611c750daf0e64b7cabe4e751beedb01bdfa0a84a356ea65f5b73ee20e1f43a",
+    "surface/tests/libraries/variant-results/owners.vive": "445ba64b0f3518eabc6790d0f5788518eca317f59f9da62a16da7da5924360de",
+    "surface/tests/libraries/variant-results/provider.vive": "96a72a26094ffa5b2f515589a1abcb2f279b176d0edb9b42915e23f4c05d8e3e"
+  },
+  "reuse": "Existing private-envelope DOMAINS/MATCH and original owners prefix; new explicit stage/caller factoring and literal gate contexts. No production-under-test or target output supplies an oracle."
+}
