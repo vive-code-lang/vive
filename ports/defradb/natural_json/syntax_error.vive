@@ -52,7 +52,9 @@ places out:mutbytes
 
 arithmetic wrapping
 
-private fn syntax_atom(token, out, at) -> next
+namespace syntax
+
+private fn atom(token, out, at) -> next
   first = token
   invoke syntax_offsets(first) ?
   stop = token + 1
@@ -68,33 +70,33 @@ private fn syntax_atom(token, out, at) -> next
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
-private fn syntax_context(stack:bytes, depth issue, edit out, at) -> next
+private fn context(stack:bytes, depth issue, edit out, at) -> next
   i, pos = 0, at
   again:
   guard i < depth else done
   frame = stack[i]
   select.eq(token, frame, 6, 3, 4)
-  end = syntax_atom(token, out, pos)?
+  end = atom(token, out, pos)?
   pos = end
   drop(end)
   i += 1
   if i >= depth
     guard issue <= 2 else done
   token += 2
-  end = syntax_atom(token, out, pos)?
+  end = atom(token, out, pos)?
   pos = end
   drop(end)
   goto again
   done:
   next = pos
 
-private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
+private fn reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
   if issue == 1
     token = 7
     goto write
   if issue == 2
-    pos = syntax_atom(8, out, at)?
-    syntax_quote(src[tail,1], out, pos, next)?
+    pos = atom(8, out, at)?
+    quote(src[tail,1], out, pos, next)?
     return
   if issue <= 5
     frame = stack[depth - 1]
@@ -104,15 +106,15 @@ private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> n
     goto write
   token = issue + 9
   write:
-  next = syntax_atom(token, out, at)?
+  next = atom(token, out, at)?
 
 # startEndString clips byte positions before Go quotes the tail. This can cut
 # a multibyte rune, so the joined bytes pass through the same quote procedure.
-private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
+private fn tail(src, start, edit work out:mutbytes, at) -> next
   size = src.len
   width = size - start
   if width <= 80
-    syntax_quote(src[start,width], ..) ?
+    quote(src[start,width], ..) ?
     return
   byte_copy(src[start,40], work[0,40], copied)?
   guard copied == 40
@@ -122,10 +124,12 @@ private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
   final = size - 40
   byte_copy(src[final,40], work[43,40], copied)?
   guard copied == 40
-  syntax_quote(work[0,83], ..) ?
+  quote(work[0,83], ..) ?
 
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.
+namespace
+
 fn natural_json_syntax_error(src, edit work out:mutbytes) -> written
   let tail kind depth issue
   size = src.len

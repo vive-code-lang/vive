@@ -142,7 +142,9 @@ private fn status_reply(out, code) -> size
   out.u16be[0] = code
   size = 2
 
-private fn apply_to(edit registry, edit scope, edit body, edit scratch out) -> size effective
+namespace apply
+
+private fn to(edit registry, edit scope, edit body, edit scratch out) -> size effective
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema next_schema
   bytes.load(effective, body, 1) -> select, unknown
   unknown:
@@ -151,7 +153,7 @@ private fn apply_to(edit registry, edit scope, edit body, edit scratch out) -> s
   unpack(registry, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
-  apply_command(data, ..) else failed
+  command(data, ..) else failed
   restore(.., next_schema, data, registry) else invalid
   return
   failed:
@@ -169,7 +171,7 @@ private fn apply_to(edit registry, edit scope, edit body, edit scratch out) -> s
   fault()
 
 # Return the selected inner opcode for journal settlement. The host retains the full envelope.
-fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
+fn registry(edit registry, edit body, edit scratch out) -> size effective
   n = body.len
   guard 3 <= n else implicit
   bytes.load(version, body, 0) else implicit
@@ -183,12 +185,12 @@ fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
   guard op != 10 else scoped
   implicit:
   scope = 0
-  size, effective = apply_to(edit registry, edit scope, edit body, edit scratch, edit out)?
+  size, effective = to(edit registry, edit scope, edit body, edit scratch, edit out)?
   return
   scoped:
   scope = body[2]
   inner = n - 3
-  apply_to(registry, scope, body[3,inner], ..) ?
+  to(registry, scope, body[3,inner], ..) ?
   return
   lifecycle:
   guard n == 3 else malformed

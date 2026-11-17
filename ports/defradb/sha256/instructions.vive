@@ -193,14 +193,16 @@ end
 
 places context:mutbytes
 
-private fn sha256_instruction_blocks(edit context, data:bytes)
+namespace sha256
+
+private fn instruction_blocks(edit context, data:bytes)
   invoke finish_wide_vectors() either
   invoke sha256_rounds_isa(context, data) ?
 
-fn sha256_resident(edit context)
-  invoke sha256_instruction_blocks(context[0,104], context[104,0]) ?
+fn resident(edit context)
+  invoke instruction_blocks(context[0,104], context[104,0]) ?
 
-fn sha256_blocks(edit context, data:bytes)
+fn blocks(edit context, data:bytes)
   n = data.len
   guard 0 < n, (n & 63) == 0
-  invoke sha256_instruction_blocks(context[0,104], data) ?
+  invoke instruction_blocks(context[0,104], data) ?

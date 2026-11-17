@@ -8,29 +8,31 @@ places: word
 # presence (10), version (11), field name (70), base root (101), base field
 # (137), DocID (173), sorted applied field CIDs (213) and sorted root CIDs (285).
 # With one genesis and at most two sibling updates, applied fields are also tips.
-fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output:mutbytes) -> verdict
+namespace pn
+
+fn seed(version name root_cid root field_cid field:bytes, edit scratch output:mutbytes) -> verdict
   let linked link_width nonce data_size field_size copied
   guard output.len == 357
   guard 1590 <= scratch.len
   guard version.len == 59 else invalid
   name_width = name.len
   guard name_width in 1..32 else invalid
-  invoke pn_keys(scratch[0,34]) ?
+  invoke keys(scratch[0,34]) ?
   invoke genesis_identity(root, scratch[34,136], scratch[170,151]) else bad_root
-  pn_equal(root_cid, scratch[170,36]) else bad_root
-  pn_genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
+  equal(root_cid, scratch[170,36]) else bad_root
+  genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
   guard field_cid.len == link_width else bad_link
   if link_width == 0
     guard field.len == 0 else bad_link
     amount = present = 0
     goto prepare
-  pn_equal(root[linked,36], field_cid) else bad_link
-  pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
-  pn_operands(field, scratch[0,34], amount, nonce) else bad_field
+  equal(root[linked,36], field_cid) else bad_link
+  claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
+  operands(field, scratch[0,34], amount, nonce) else bad_field
   guard nonce == 0 else bad_field
   invoke cbor_int_at(scratch[1025,16], 0, amount, data_size) else bad_field
   invoke counter_delta_block(1, name, version, scratch[1025,data_size], 0, 1, scratch[321,320], field_size) else bad_field
-  pn_equal(field, scratch[321,field_size]) else bad_field
+  equal(field, scratch[321,field_size]) else bad_field
   present = 1
   prepare:
   invoke byte_fill(scratch[1233,357], 0, 357, 0) ?
@@ -60,7 +62,7 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   bad_link:
   verdict = 6
 
-private fn pn_seen(tips:bytes, count, cid:bytes) -> found
+private fn seen(tips:bytes, count, cid:bytes) -> found
   let same
   guard count != 0 else absent
   invoke byte_equal(tips[0,36], cid, same) ?
@@ -73,7 +75,7 @@ private fn pn_seen(tips:bytes, count, cid:bytes) -> found
   absent:
   found = 0
 
-private fn pn_add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
+private fn add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
   let order copied
   if count == 0
     invoke byte_copy(cid, next[0,36], copied) ?
@@ -89,7 +91,7 @@ private fn pn_add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
 
 # Both claims and the full canonical field/root relationship are checked before
 # idempotence or capacity. Refusals never publish a new output image.
-fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutbytes) -> verdict
+fn receive(old field_cid field root_cid root:bytes, edit scratch output:mutbytes) -> verdict
   let delta nonce f r known copied
   guard output.len == 357
   guard 1590 <= scratch.len
@@ -101,20 +103,20 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
   bytes.load(base, old, 10) else invalid
   guard base <= 1 else invalid
   field_width = base *% 36
-  pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
-  pn_claim(root_cid, root, scratch[34,136], scratch[170,36]) else bad_root_cid
-  invoke pn_keys(scratch[0,34]) ?
-  pn_operands(field, scratch[0,34], ..) else bad_field
+  claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
+  claim(root_cid, root, scratch[34,136], scratch[170,36]) else bad_root_cid
+  invoke keys(scratch[0,34]) ?
+  operands(field, scratch[0,34], ..) else bad_field
   invoke document_counter_increment(old[11,59], old[70,name_width], delta, nonce, old[137,field_width], base, old[101,36], 1, scratch[321,320], scratch[641,384], scratch[1025,208], f, r) else bad_field
-  pn_equal(field, scratch[321,f]) else bad_field
-  pn_equal(root, scratch[641,r]) else bad_link
-  pn_seen(old[213,72], count, field_cid, known)?
+  equal(field, scratch[321,f]) else bad_field
+  equal(root, scratch[641,r]) else bad_link
+  seen(old[213,72], count, field_cid, known)?
   if known != 1
     guard count < 2 else full
     invoke byte_copy(old, scratch[1233,357], copied) ?
     drop(copied)
     static for (offset, source, width) in [(213, field_cid, 1446), (285, root_cid, 1518)]
-      invoke pn_add_tip(old[offset,72], count, source, scratch[1025,208], scratch[width,72]) ?
+      invoke add_tip(old[offset,72], count, source, scratch[1025,208], scratch[width,72]) ?
     total = old.u64be[0]
     total +%= delta
     scratch.u64be[1233] = total

@@ -47,20 +47,24 @@ fn read_boolean(edit field) -> value
   case(field, Boolean, flag) ?
   dup(value, flag)
 
-private fn text_ref(edit field) -> text:ref<PackedBytes>@field
+namespace text
+
+private fn ref(edit field) -> text:ref<PackedBytes>@field
   case(field, Text, text) ?
 
-fn text_length(edit field) -> size
+fn length(edit field) -> size
   let text:ref<PackedBytes>
-  text_ref(..) ?
+  ref(..) ?
   size = packed_len(edit text)?
 
-fn text_byte(edit field, index) -> byte
+fn byte(edit field, index) -> byte
   let text:ref<PackedBytes>
-  text_ref(..) ?
+  ref(..) ?
   byte = packed_get(edit text, index)?
 
-fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
+namespace field
+
+fn copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
   let scalar:ref<word>, value, text:ref<PackedBytes>, size
   match(source, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, clone_text)
   null:
@@ -76,7 +80,7 @@ fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
   invoke packed_write(text, scratch, 0) ?
   packed_field(scratch[0,size], copy)?
 
-fn field_same_kind(edit left right:ref<Field>)
+fn same_kind(edit left right:ref<Field>)
   let scalar:ref<word>, text:ref<PackedBytes>
   match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, string)
   null:
@@ -93,7 +97,7 @@ fn field_same_kind(edit left right:ref<Field>)
   fail
 
 # Comparing unlike fields refuses before publishing an equality result.
-fn field_equal(edit left right:ref<Field>) -> equal
+fn equal(edit left right:ref<Field>) -> equal
   let scalar:ref<word>, l r:ref<PackedBytes>, x y
   match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, l, ->, text)
   null:

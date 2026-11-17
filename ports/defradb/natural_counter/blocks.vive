@@ -13,23 +13,25 @@ end
 
 places: word
 
-fn pn_keys(buffer:mutbytes)
+namespace pn
+
+fn keys(buffer:mutbytes)
   at = 0
   repeat
     value = pn_key_byte[at]
     write buffer[edit at] u8(value)
   until at >= 34
 
-fn pn_equal(a b:bytes)
+fn equal(a b:bytes)
   let same
   invoke byte_equal(a, b, same) ?
   guard same == 1
 
-fn pn_claim(cid body:bytes, edit hash frame:mutbytes)
+fn claim(cid body:bytes, edit hash frame:mutbytes)
   invoke document_block_cid(body, hash, frame) ?
-  invoke pn_equal(cid, frame[0,36]) ?
+  invoke equal(cid, frame[0,36]) ?
 
-private fn pn_i64(body:bytes, at end) -> value
+private fn i64(body:bytes, at end) -> value
   let major arg next
   major, arg, next = read_head(body, at)?
   guard next == end, arg <= 0x7fffffffffffffff
@@ -40,7 +42,7 @@ private fn pn_i64(body:bytes, at end) -> value
 
 # The stored delta is one signed CBOR integer inside a byte string. The nonce
 # is a separate signed integer. Canonical re-encoding checks the full envelope.
-fn pn_operands(field keys:bytes) -> delta nonce
+fn operands(field keys:bytes) -> delta nonce
   let outer counter data inner end at
   map_value(field, 0, keys[0,5], outer, end)?
   drop(end)
@@ -49,13 +51,13 @@ fn pn_operands(field keys:bytes) -> delta nonce
   map_value(field, counter, keys[12,4], data, end)?
   drop(end)
   inner, end = embedded_value(field, data)?
-  amount = pn_i64(field, inner, end)?
+  amount = i64(field, inner, end)?
   drop(end)
   map_value(field, counter, keys[16,5], at, end)?
-  token = pn_i64(field, at, end)?
+  token = i64(field, at, end)?
   return amount, token
 
-private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size frame_at
+private fn child(root:bytes, links index, keys:bytes) -> name_at name_size frame_at
   let item end label major width text link frame length
   item, end = array_value(root, links, index)?
   drop(end)
@@ -71,17 +73,17 @@ private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size fr
 
 # Authenticate the complete active genesis composite by rebuilding its canonical
 # named links. Return the mapped counter child, or a zero-width range if absent.
-fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -> at length
+fn genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -> at length
   let links end major count start a aw af n same
   map_value(root, 0, keys[21,5], links, end)?
   major, count, start = read_head(root, links)?
   guard major == 4
-  pn_child(.., 0, keys, a, aw, af) ?
+  child(.., 0, keys, a, aw, af) ?
   if count == 1
     b, bw, bf = a, aw, af
     goto rebuild
   guard count == 2
-  pn_child(.., 1, keys, b, bw, bf) ?
+  child(.., 1, keys, b, bw, bf) ?
   invoke byte_equal(root[a,aw], root[b,bw], same) ?
   guard same == 0
   drop(same)
@@ -90,7 +92,7 @@ fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -
   drop(same)
   rebuild:
   invoke genesis_composite(version, count, root[a,aw], root[af,36], root[b,bw], root[bf,36], sort, canonical, n) ?
-  invoke pn_equal(root, canonical[0,n]) ?
+  invoke equal(root, canonical[0,n]) ?
   invoke byte_equal(root[a,aw], name, same) ?
   if same == 1
     selected, width = af, 36

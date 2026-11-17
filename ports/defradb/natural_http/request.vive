@@ -12,11 +12,13 @@ places collection line text wire:bytes
 
 arithmetic wrapping
 
-private fn http_exact(text expected:bytes) -> same
+namespace http
+
+private fn exact(text expected:bytes) -> same
   bytes.equal(same, text, expected)
 
 # Return the first byte of the body, or zero while the header is incomplete.
-private fn http_head_end(wire) -> end
+private fn head_end(wire) -> end
   size = wire.len
   start = 0
   scan:
@@ -34,7 +36,7 @@ private fn http_head_end(wire) -> end
   guard size < 8192
   end = 0
 
-private fn http_method(text) -> method
+private fn method(text) -> method
   match text
     "POST" => 1
     "GET" => 2
@@ -43,28 +45,28 @@ private fn http_method(text) -> method
     _ => fail
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
-private fn http_route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
+private fn route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
   let same op name match
   size = line.len
   stop = byte_find(line, 0, 32)?
-  http_method(line[0,stop], op)?
+  method(line[0,stop], op)?
   path = stop + 1
   guard 9 <= size
   tail = size - 9
   pos = line[tail]
   guard pos == 32
   version = tail + 1
-  invoke http_exact(line[version,8], "HTTP/1.1", same) ?
+  invoke exact(line[version,8], "HTTP/1.1", same) ?
   guard same == 1
   drop(same)
   selector_size = selector = visible = v1 = metadata = 0
-  invoke http_exact(line[path,20], "/api/v0/collections/", same) ?
+  invoke exact(line[path,20], "/api/v0/collections/", same) ?
   if same == 1
     pos = path + 20
     goto name_start
   guard stock == 1
   drop(same)
-  invoke http_exact(line[path,19], "/api/v1/collections", same) ?
+  invoke exact(line[path,19], "/api/v1/collections", same) ?
   guard same == 1
   v1 = 1
   pos = path + 19
@@ -78,7 +80,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
     goto name_start
   guard op == 2
   drop(same)
-  invoke http_exact(line[pos,6], "?name=", same) ?
+  invoke exact(line[pos,6], "?name=", same) ?
   guard same == 1
   pos += 6
   selector, metadata = pos, 1
@@ -101,7 +103,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   goto suffix
   with_id:
   drop(same)
-  invoke http_exact(line[end,10], "/document/", same) ?
+  invoke exact(line[end,10], "/document/", same) ?
   guard same == 1
   id = end + 10
   width = 40
@@ -110,7 +112,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   guard end != tail else suffix
   guard v1 == 1, op == 2
   drop(same)
-  invoke http_exact(line[end,18], "?show_deleted=true", same) ?
+  invoke exact(line[end,18], "?show_deleted=true", same) ?
   guard same == 1
   end += 18
   visible = 1
@@ -119,12 +121,12 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   return op, code, id, width, visible, selector, selector_size
 
 # RFC field-name tchar. A character belongs if its byte occurs in this literal.
-private fn http_token_byte(ch)
+private fn token_byte(ch)
   guard ch in "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 # A known name including its colon has already passed token validation.
 # Check every byte of an unknown name before trimming or ignoring its value.
-private fn http_field(line) -> kind value_at value_len
+private fn field(line) -> kind value_at value_len
   size = line.len
   first = line[0] | 32
   known = role = 0
@@ -146,7 +148,7 @@ private fn http_field(line) -> kind value_at value_len
   i = 0
   while i < split
     ch = line[i]
-    http_token_byte(ch)?
+    token_byte(ch)?
     i += 1
   value_start:
   i = split + 1
@@ -172,7 +174,7 @@ private fn http_field(line) -> kind value_at value_len
 
 # The development authority accepts DNS labels, IPv4 text and bracketed
 # loopback. An optional port is decimal. The socket always binds loopback.
-private fn http_host(host:bytes)
+private fn host(host:bytes)
   let next port
   size = host.len
   if host[0] == 91
@@ -213,18 +215,18 @@ private fn http_host(host:bytes)
 
 # Parse framing fields once the entire head is available. This profile
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
-private fn http_body_length(header:bytes, start method) -> length
+private fn body_length(header:bytes, start method) -> length
   let kind val count next n
   at, host, has_length, body = start, 0, 0, 0
   line:
   lf = byte_find(header, at, 10)?
   width = (lf - 1) - at
   if width != 0
-    http_field(header[at,width], kind, val, count)?
+    field(header[at,width], kind, val, count)?
     if kind == 1
       guard host == 0
       pos = at + val
-      invoke http_host(header[pos,count]) ?
+      invoke host(header[pos,count]) ?
       host = 1
       goto advance
     if kind == 2
@@ -251,17 +253,17 @@ private fn http_body_length(header:bytes, start method) -> length
 
 # A zero method is a valid incomplete prefix. Completed requests return
 # borrowed offsets into wire. A malformed or overlong request returns err.
-private fn http_decode(wire collection, stock) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
+private fn decode(wire collection, stock) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
   let op action id ids visible selector width body
   size = wire.len
   guard size <= 12288
-  head = http_head_end(wire)?
+  head = head_end(wire)?
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1
-  http_route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
+  route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
   start = lf + 1
-  http_body_length(wire[0,head], start, op, body)?
+  body_length(wire[0,head], start, op, body)?
   end = head + body
   guard size >= end else pending
   guard size == end
@@ -269,15 +271,19 @@ private fn http_decode(wire collection, stock) -> method id_at id_len body_at bo
   pending:
   selector_len = selector_at = show_deleted = body_len = body_at = id_len = id_at = method = 0
 
-fn natural_http_request(wire collection) -> method id_at id_len body_at body_len
+namespace natural_http
+
+fn request(wire collection) -> method id_at id_len body_at body_len
   http_decode(wire, collection, 0, .., visible, selector, width) ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
 # requests. Visibility belongs to the point GET, including an update pre-read.
-fn natural_http_stock_request(wire collection) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
+fn stock_request(wire collection) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
   http_decode(wire, collection, 1, ..) ?
 
-private fn http_hex(byte) -> value
+namespace http
+
+private fn hex(byte) -> value
   digit = byte - 48
   if digit < 10
     return digit
@@ -288,7 +294,7 @@ private fn http_hex(byte) -> value
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,
 # and Go discards a parameter containing an unescaped semicolon.
-private fn http_query_octet(text, at) -> next value
+private fn query_octet(text, at) -> next value
   ch = text[at]
   if ch != 37
     if ch == 43
@@ -305,10 +311,10 @@ private fn http_query_octet(text, at) -> next value
     return
   pos = at + 1
   ch = text[pos]
-  http_hex(ch, high)?
+  hex(ch, high)?
   pos += 1
   ch = text[pos]
-  http_hex(ch, low)?
+  hex(ch, low)?
   high <<= 4
   value = high | low
   next = pos + 1
@@ -319,6 +325,8 @@ private table catalog_query_words u8
   "version_id"
   "collection_id"
 end
+
+namespace
 
 private fn catalog_word(encoded:bytes, start width) -> same
   let next value
@@ -448,10 +456,12 @@ fn natural_http_query_name(text, out:mutbytes) -> written
   written = i
 
 # Point document paths use the stock route and the collection in that path.
-private fn http_registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
+namespace http
+
+private fn registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
   let op same name width
   space = byte_find(line, 0, 32)?
-  http_method(line[0,space], op)?
+  method(line[0,space], op)?
   path = space + 1
   size = line.len
   guard 9 <= size
@@ -460,22 +470,22 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   ch = line[tail]
   guard ch == 32
   version = tail + 1
-  invoke http_exact(line[version,8], "HTTP/1.1", same) ?
+  invoke exact(line[version,8], "HTTP/1.1", same) ?
   guard same == 1
   drop(same)
   path_len = tail - path
-  invoke http_exact(line[path,path_len], "/api/v1/graphql", same) ?
+  invoke exact(line[path,path_len], "/api/v1/graphql", same) ?
   if same == 1
     guard op == 1
     code, selector, count = 9, 0, 0
     goto result
   drop(same)
-  invoke http_exact(line[path,19], "/api/v0/collections", same) ?
+  invoke exact(line[path,19], "/api/v0/collections", same) ?
   if same == 1
     v1 = 0
     goto target
   drop(same)
-  invoke http_exact(line[path,19], "/api/v1/collections", same) ?
+  invoke exact(line[path,19], "/api/v1/collections", same) ?
   guard same == 1
   v1 = 1
   target:
@@ -485,7 +495,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
     pos += 1
     name, width = sdl_name(line, pos)?
     guard name == pos
-    http_route(line, line[name,width], 1, ..) ?
+    route(line, line[name,width], 1, ..) ?
     collection_at, collection_len = name, width
     return
   count = selector = 0
@@ -503,6 +513,8 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   collection_len = collection_at = id_len = id_at = show_deleted = 0
   finish:
   method, action, selector_at, selector_len = op, code, selector, count
+
+namespace
 
 fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len
   let op action id ids visible selector width name name_len body

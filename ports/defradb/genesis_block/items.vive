@@ -9,15 +9,17 @@ places output:mutbytes
 
 arithmetic wrapping
 
-fn cbor_head_at(edit output, cursor major value) -> next
+namespace cbor
+
+fn head_at(edit output, cursor major value) -> next
   room = output.len
   guard cursor <= room
   room -= cursor
-  cbor_head(.., output[cursor,room], size) ?
+  head(.., output[cursor,room], size) ?
   next = cursor + size
 
 signature cbor_signature(edit output, cursor, input:bytes) -> next
-fn cbor_raw_at: cbor_signature
+fn raw_at: cbor_signature
   room = output.len
   guard cursor <= room
   room -= cursor
@@ -25,28 +27,28 @@ fn cbor_raw_at: cbor_signature
   next = cursor + size
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
-fn cbor_item_room(room value payload) -> rest
-  cbor_head_size(value, head)?
+fn item_room(room value payload) -> rest
+  head_size(value, head)?
   guard head <= room
   left = room - head
   guard payload <= left
   rest = left - payload
 
-private fn cbor_string_at(edit output, cursor major, input:bytes) -> next
+private fn string_at(edit output, cursor major, input:bytes) -> next
   room = output.len
   guard cursor <= room
   room -= cursor
   size = input.len
-  remaining = cbor_item_room(room, size, size)?
-  start = cbor_head_at(edit output, cursor, major, size)?
-  next = cbor_raw_at(edit output, start, input)?
+  remaining = item_room(room, size, size)?
+  start = head_at(edit output, cursor, major, size)?
+  next = raw_at(edit output, start, input)?
 
-fn cbor_bytes_at: cbor_signature
-  cbor_string_at(.., 2, input, next) ?
+fn bytes_at: cbor_signature
+  string_at(.., 2, input, next) ?
 
-fn cbor_text_at: cbor_signature
+fn text_at: cbor_signature
   valid_utf8(input)?
-  cbor_string_at(.., 3, input, next) ?
+  string_at(.., 3, input, next) ?
 
 # Canonical text keys, including each item's text header.
 # delta, priority, collectionVersionID, data, fieldName, heads, nonce
@@ -60,7 +62,7 @@ private table cbor_key_octet u8
   "enonce"
 end
 
-private fn cbor_key_at(output, cursor first count) -> next
+private fn key_at(output, cursor first count) -> next
   room = output.len
   guard cursor <= room
   room -= cursor
@@ -77,62 +79,62 @@ private fn cbor_key_at(output, cursor first count) -> next
   goto copy
 
 # Verify the complete key/value extent before exposing a keyed item's first byte.
-private fn cbor_entry_key(edit output, cursor first count value payload) -> next
+private fn entry_key(edit output, cursor first count value payload) -> next
   room = output.len
   static for field in [cursor, count]
     guard field <= room
     room -= field
-  rest = cbor_item_room(room, value, payload)?
-  next = cbor_key_at(output, cursor, first, count)?
+  rest = item_room(room, value, payload)?
+  next = key_at(output, cursor, first, count)?
 
-fn cbor_delta_key_at(edit output, cursor) -> next = cbor_key_at(output, cursor, 0, 6)?
+fn delta_key_at(edit output, cursor) -> next = key_at(output, cursor, 0, 6)?
 
 # The input word holds the two's-complement bits of a signed 64-bit integer.
-fn cbor_int_at(edit output, cursor value) -> next
+fn int_at(edit output, cursor value) -> next
   if value < 0x8000000000000000
-    cbor_head_at(.., 0, value, next) ?
+    head_at(.., 0, value, next) ?
     return
   magnitude = value ^ 0xffffffffffffffff
-  cbor_head_at(.., 1, magnitude, next) ?
+  head_at(.., 1, magnitude, next) ?
 
-fn cbor_nonce_at(edit output, cursor nonce) -> next
-  at = cbor_key_at(output, cursor, 56, 6)?
-  next = cbor_int_at(edit output, at, nonce)?
+fn nonce_at(edit output, cursor nonce) -> next
+  at = key_at(output, cursor, 56, 6)?
+  next = int_at(edit output, at, nonce)?
 
-fn cbor_priority_at(edit output, cursor priority) -> next
-  cbor_entry_key(.., 6, 9, priority, 0, start) ?
-  cbor_head_at(output, start, 0, priority, next)?
+fn priority_at(edit output, cursor priority) -> next
+  entry_key(.., 6, 9, priority, 0, start) ?
+  head_at(output, start, 0, priority, next)?
 
-fn cbor_version_at(edit output, cursor, version:bytes) -> next
+fn version_at(edit output, cursor, version:bytes) -> next
   size = version.len
-  cbor_entry_key(.., 15, 20, size, size, start) ?
-  next = cbor_text_at(edit output, start, version)?
+  entry_key(.., 15, 20, size, size, start) ?
+  next = text_at(edit output, start, version)?
 
-fn cbor_data_at(edit output, cursor, data:bytes) -> next
+fn data_at(edit output, cursor, data:bytes) -> next
   size = data.len
-  cbor_entry_key(.., 35, 5, size, size, start) ?
-  next = cbor_bytes_at(edit output, start, data)?
+  entry_key(.., 35, 5, size, size, start) ?
+  next = bytes_at(edit output, start, data)?
 
-fn cbor_field_name_at(edit output, cursor, field:bytes) -> next
+fn field_name_at(edit output, cursor, field:bytes) -> next
   size = field.len
-  cbor_entry_key(.., 40, 10, size, size, start) ?
-  next = cbor_text_at(edit output, start, field)?
+  entry_key(.., 40, 10, size, size, start) ?
+  next = text_at(edit output, start, field)?
 
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
 signature cbor_signatures(edit output, cursor, frame:bytes) -> next
-fn cbor_cid_at: cbor_signatures
-  cbor_head_at(.., 6, 42, tagged) ?
+fn cid_at: cbor_signatures
+  head_at(.., 6, 42, tagged) ?
   size = frame.len
   size += 1
-  cbor_head_at(output, tagged, 2, size, marker)?
+  head_at(output, tagged, 2, size, marker)?
   output[marker] = 0
   first = marker + 1
-  next = cbor_raw_at(edit output, first, frame)?
+  next = raw_at(edit output, first, frame)?
 
-fn cbor_heads_at(edit output, cursor count) -> item
-  array = cbor_key_at(output, cursor, 50, 6)?
-  cbor_head_at(output, array, 4, count, item)?
+fn heads_at(edit output, cursor count) -> item
+  array = key_at(output, cursor, 50, 6)?
+  head_at(output, array, 4, count, item)?
 
-fn cbor_single_head_at: cbor_signatures
-  cbor_heads_at(.., 1, item) ?
-  next = cbor_cid_at(edit output, item, frame)?
+fn single_head_at: cbor_signatures
+  heads_at(.., 1, item) ?
+  next = cid_at(edit output, item, frame)?

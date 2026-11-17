@@ -25,7 +25,9 @@ fn block_slot(row, slot) -> cid start width
   return c, body, n
 
 # The host supplies a zeroed row. Optional fields use empty views.
-fn store_block(edit row:mutbytes, slot, key body:bytes)
+namespace store
+
+fn block(edit row:mutbytes, slot, key body:bytes)
   let cid start cap
   cid, start, cap = slot_layout(slot)?
   keys = key.len
@@ -38,7 +40,7 @@ fn store_block(edit row:mutbytes, slot, key body:bytes)
   row.u16be[start - 2] = size
   invoke byte_copy_into(body, row[start,size]) ?
 
-fn store_header(edit row:mutbytes, command docid previous:bytes)
+fn header(edit row:mutbytes, command docid previous:bytes)
   n = command.len
   guard n <= 255
   row.u8[2] = n
@@ -46,7 +48,7 @@ fn store_header(edit row:mutbytes, command docid previous:bytes)
   invoke byte_copy_into(docid, row[258,40]) ?
   invoke byte_copy_into(previous, row[298,36]) ?
 
-fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
+fn pn_header(edit row:mutbytes, kind, docid version name:bytes)
   if kind == 1
     guard version.len == 59
     n = name.len
@@ -61,16 +63,18 @@ fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
   write row[2] u8(246, 2, kind)
   invoke byte_copy_into(docid, row[258,40]) ?
 
-private fn store_size(past, count)
+private fn size(past, count)
   guard count <= 4096
   guard past.len == (count * 1476)
 
-fn store_zero(span:bytes)
+fn zero(span:bytes)
   size = span.len
   at = 0
   while at != size
     guard span[at] == 0
     at += 1
+
+namespace
 
 fn record_envelope(edit row:mutbytes, position replay)
   guard row.len == 1476
@@ -88,9 +92,11 @@ fn record_envelope(edit row:mutbytes, position replay)
   guard crc == row.u32be[1472]
 
 # Locate any historic body. Zero width means absent; body starts are absolute.
-fn store_body(past, count, key:bytes) -> at width
+namespace store
+
+fn body(past, count, key:bytes) -> at width
   let start size same
-  store_size(past, count)?
+  size(past, count)?
   guard key.len == 36
   i = 0
   while i != count
@@ -116,9 +122,9 @@ fn store_body(past, count, key:bytes) -> at width
 
 # Return the latest written body of a document's slot, its own local clock,
 # and its journal ordinal. Looking up slot 2 selects the document head.
-fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
+fn latest(past, count, doc:bytes, slot) -> base_out at width height
   let same cid start size
-  store_size(past, count)?
+  size(past, count)?
   guard doc.len == 40, slot <= 2
   clock = length = body = last = i = 0
   while i != count
@@ -140,8 +146,8 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
 
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
-fn store_retry(past, count, row) -> position
-  store_size(past, count)?
+fn retry(past, count, row) -> position
+  size(past, count)?
   i = 0
   next:
   guard i != count else done
@@ -156,9 +162,9 @@ fn store_retry(past, count, row) -> position
 
 # Global journal ordinals include both record families. A zero-length document
 # selects by type alone (used for the single LWW binding).
-fn store_find_record(past, count family kind, doc:bytes) -> first last
+fn find_record(past, count family kind, doc:bytes) -> first last
   let same
-  store_size(past, count)?
+  size(past, count)?
   n = doc.len
   a, b, i = count, count, 0
   while i != count
@@ -181,7 +187,7 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
   return a, b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
-fn store_record_header(row) -> command width doc previous
+fn record_header(row) -> command width doc previous
   guard row.u8[3] == 1
   opcode = row.u8[4]
   n = row.u8[2]
@@ -192,7 +198,7 @@ fn store_record_header(row) -> command width doc previous
     return
   previous = 0
 
-fn store_counter_fields(row) -> kind doc version name width
+fn counter_fields(row) -> kind doc version name width
   guard row.u8[3] == 2
   read row[4] u8(k, n)
   return k, 258, 6, 65, n

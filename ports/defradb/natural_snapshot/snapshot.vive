@@ -54,7 +54,9 @@ private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
 
 # Feed committed records newest first. Follow the actual parent CID so
 # interleaved documents or unrelated revisions cannot supply a value.
-fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal) -> finished
+namespace snapshot
+
+fn step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal) -> finished
   let same copied visible
   invoke byte_equal(wanted_doc, doc, same) ?
   guard same == 1 else skip
@@ -90,8 +92,8 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
     state[1] = deleted
     state.u64be[2] = ordinal
     state[0] = 1
-  invoke snapshot_field(a_body, state[180,12], state[46,67]) ?
-  invoke snapshot_field(b_body, state[180,12], state[113,67]) ?
+  invoke field(a_body, state[180,12], state[46,67]) ?
+  invoke field(b_body, state[180,12], state[113,67]) ?
   n = previous.len
   if n != 0
     guard n == 36
@@ -103,7 +105,7 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
   skip:
   finished = 0
 
-fn snapshot_result(state:bytes, show_deleted, edit output:mutbytes) -> size
+fn result(state:bytes, show_deleted, edit output:mutbytes) -> size
   let copied
   guard state[0] == 2 else empty
   if state[1] != 0

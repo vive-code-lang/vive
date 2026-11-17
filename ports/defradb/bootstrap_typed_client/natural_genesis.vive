@@ -5,7 +5,9 @@ places: word
 
 arithmetic wrapping
 
-fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
+namespace natural
+
+fn entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
   let pos len
   end = at + 2
   on fail goto malformed
@@ -20,10 +22,10 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
   if tag == 0
     guard width == 1
     drop(tag)
-    natural_mapping_field(layout, s, tag, pos, len) else outside
+    mapping_field(layout, s, tag, pos, len) else outside
     k, num = 3, 0
     goto decoded
-  natural_scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
+  scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
   decoded:
   slot, kind, bits, name_at, name_size, next = s, k, num, pos, len, end
   text_at = value + 1
@@ -40,7 +42,7 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
 # Work windows hold scalar CBOR at 0, the field bodies at 80 and 400, and the
 # composite at 720. Hash scratch starts at 1104. The 151-byte identity at 1312
 # contains the CID frame, its 59-byte text, the UUID and its 40-byte DocID.
-fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size ! reason:word
+fn genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size ! reason:word
   let slot_a kind_a bits_a name_a length_a text_a width_a kind_b bits_b name_b length_b text_b width_b
   n = body.len
   bytes.load(count, body, 2) else malformed
@@ -49,14 +51,14 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
     width_a = text_a = length_a = name_a = bits_a = kind_a = slot_a = 0
     next = 3
     goto only
-  natural_entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) else refused
+  entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) else refused
   guard count == 2 -> another, only
   only:
   width_b = text_b = length_b = name_b = bits_b = kind_b = 0
   end = next
   goto finish
   another:
-  natural_entry(.., n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) else refused
+  entry(.., n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) else refused
   guard second == slot_a else finish
   reason = 4
   fail

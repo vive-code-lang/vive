@@ -6,13 +6,15 @@ places context:mutbytes
 
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
-fn sha1_start(context)
+namespace sha1
+
+fn start(context)
   guard 92 <= context.len
   write context[0] u32be(0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0) u64be(0)
 
 arithmetic wrapping
 
-fn sha1_update(edit context, input:bytes)
+fn update(edit context, input:bytes)
   guard 92 <= context.len
   size = input.len
   count = context.u64be[20]
@@ -30,16 +32,16 @@ fn sha1_update(edit context, input:bytes)
   pos += 1
   guard pos < 92 -> next, full
   full:
-  invoke sha1_compress(context) ?
+  invoke compress(context) ?
   pos = 28
   goto next
   done:
 
-private fn sha1_zero(context, edit pos, limit)
+private fn zero(context, edit pos, limit)
   while pos < limit
     write context[edit pos] u8(0)
 
-fn sha1_final(edit context, digest:mutbytes)
+fn final(edit context, digest:mutbytes)
   guard 92 <= context.len
   guard 20 <= digest.len
   count = context.u64be[20]
@@ -48,12 +50,12 @@ fn sha1_final(edit context, digest:mutbytes)
   context[pos] = 0x80
   pos = pos + 1
   if !(pos <= 84)
-    sha1_zero(.., 92) ?
-    invoke sha1_compress(context) ?
+    zero(.., 92) ?
+    invoke compress(context) ?
     pos = 28
-  sha1_zero(.., 84) ?
+  zero(.., 84) ?
   context.u64be[84] = count << 3
-  invoke sha1_compress(context) ?
+  invoke compress(context) ?
   pos = 0
   while pos < 20
     value = context.u32be[pos]

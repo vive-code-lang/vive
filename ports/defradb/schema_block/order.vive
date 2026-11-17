@@ -8,7 +8,9 @@ arithmetic wrapping
 
 # Merge two sorted runs of input indices. Choosing the left index on equality
 # preserves the order of equal CIDs even when they meet in different runs.
-private fn field_merge(edit work:mutbytes, source target first middle stop)
+namespace field
+
+private fn merge(edit work:mutbytes, source target first middle stop)
   let ordering
   left = first << 3
   out = target + left
@@ -43,7 +45,7 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
-fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
+fn cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   size = frames.len
   divmod(n, rem, size, 36) ?
   guard rem == 0
@@ -78,7 +80,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
       short_right:
       stop = n
       merge_runs:
-      field_merge(edit work, source, target, first, middle, stop)?
+      merge(edit work, source, target, first, middle, stop)?
       first = stop
     swap, source = source, target
     target = swap

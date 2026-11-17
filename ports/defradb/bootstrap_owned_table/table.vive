@@ -25,7 +25,9 @@ private fn copy_document(edit input:owner) -> doc:Document
   fail
 
 signature table_signature(edit table:Table, edit handle, edit input:owner)
-fn table_insert: table_signature
+namespace table
+
+fn insert: table_signature
   let rows:slots<Document>, doc:Document
   if try copy_document(..)
     unpack(table, rows)
@@ -36,7 +38,7 @@ fn table_insert: table_signature
     drop(doc)
   fail
 
-fn table_update: table_signature
+fn update: table_signature
   let old replacement:Document
   with edit table as ..
     slots.has(rows, handle) else refused
@@ -54,13 +56,13 @@ fn table_update: table_signature
     refused:
     fail
 
-fn table_delete(edit table:Table, edit handle)
+fn delete(edit table:Table, edit handle)
   let doc:Document
   with edit table as ..
     slots.take(rows, handle, doc) ?
     drop(doc)
 
-fn table_get(edit table:ref<Table>, handle field) -> value
+fn get(edit table:ref<Table>, handle field) -> value
   let rows:ref<slots<Document>>, doc:ref<Document>
   rows = &table.rows
   if try slots.borrow(doc, rows, handle)
@@ -72,7 +74,7 @@ fn table_get(edit table:ref<Table>, handle field) -> value
   fail
 
 # Start is inclusive. A live row may have no selected field.
-fn table_next(edit table:ref<Table>, start field filtered filter_field expected) -> handle present value
+fn next(edit table:ref<Table>, start field filtered filter_field expected) -> handle present value
   let rows:ref<slots<Document>>, doc:ref<Document>, actual
   rows = &table.rows
   capacity = rows.capacity

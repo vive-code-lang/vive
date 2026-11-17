@@ -34,7 +34,9 @@ private fn escaped_code(value, out, at) -> next
 signature string_signature(text:bytes, edit out, at) -> next
 arithmetic wrapping
 
-fn json_string_content: string_signature
+namespace json
+
+fn string_content: string_signature
   n = text.len
   pos, i = at, 0
   again:
@@ -77,17 +79,17 @@ fn json_string_content: string_signature
   finish:
   next = pos
 
-fn json_string: string_signature
+fn string: string_signature
   valid_utf8(text)?
   out[at] = 34
   start = at + 1
-  endpos = json_string_content(text, edit out, start)?
+  endpos = string_content(text, edit out, start)?
   out[endpos] = 34
   next = endpos + 1
 
 # The CBOR argument of a negative integer is -(value + 1). Its magnitude
 # fits an unsigned word even for the signed minimum.
-fn json_integer(major argument, out, at) -> next
+fn integer(major argument, out, at) -> next
   guard argument <= 0x7fffffffffffffff
   if major != 0
     guard major == 1
@@ -115,11 +117,11 @@ fn json_integer(major argument, out, at) -> next
     right -= 1
   next = pos
 
-fn json_scalar_present(data:bytes) -> present
+fn scalar_present(data:bytes) -> present
   if Word(data.len) == 0 || (Word(data.len) == 1 && Word(data[0]) == 0xf6) return 0
   return 1
 
-fn json_boolean(flag, out, at) -> next
+fn boolean(flag, out, at) -> next
   if flag == 1
     out.u32be[at] = 0x74727565
     return at + 4
@@ -129,7 +131,7 @@ fn json_boolean(flag, out, at) -> next
   out[endpos] = 101
   next = endpos + 1
 
-fn json_scalar_value(declared, data:bytes, edit out, at) -> next
+fn scalar_value(declared, data:bytes, edit out, at) -> next
   let major payload
   width = data.len
   major, argument, payload = read_head(data, 0)?
@@ -138,10 +140,10 @@ fn json_scalar_value(declared, data:bytes, edit out, at) -> next
     guard declared == 2 else integer
     guard major == 7, 20 <= argument
     argument -= 20
-    return json_boolean(argument, out, at)?
+    return boolean(argument, out, at)?
   guard major == 3, argument <= 64, (payload + argument) == width
-  json_string(data[payload,argument], ..) ?
+  string(data[payload,argument], ..) ?
   return
   integer:
   guard declared == 1
-  next = json_integer(major, argument, out, at)?
+  next = integer(major, argument, out, at)?

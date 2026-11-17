@@ -16,7 +16,9 @@ places input:bytes
 arithmetic wrapping
 
 # Return zero for an unknown text key. The complete outer item has been checked.
-private fn history_key(input, at) -> token value_at
+namespace history
+
+private fn key(input, at) -> token value_at
   let major size text
   major, size, text = read_head(input, at)?
   guard major == 3
@@ -43,32 +45,32 @@ private fn history_key(input, at) -> token value_at
   unknown:
   return 0, value_pos
 
-private fn history_major(input, at wanted)
+private fn major(input, at wanted)
   let major arg next
   major, arg, next = read_head(input, at)?
   guard major == wanted
 
 # The existing typed caller owns schema and UTF-8 admission. This projection
 # needs the delta variant and its unsigned priority; data items stay opaque.
-private fn history_delta(input, at)
+private fn delta(input, at)
   let major pos variant payload token value
   major, count, pos = read_head(input, at)?
   guard major == 5, count == 1
-  variant, payload = history_key(input, pos)?
+  variant, payload = key(input, pos)?
   guard 4 <= variant, variant <= 6
   drop major, count
   major, count, cursor = read_head(input, payload)?
   guard major == 5
   seen = 0
   while count
-    token, value = history_key(input, cursor)?
+    token, value = key(input, cursor)?
     if token == 7
       guard seen == 0
-      history_major(input, value, 0)?
+      major(input, value, 0)?
       seen = 1
       goto next
     guard token == 10 else next
-    history_major(input, value, 2)?
+    major(input, value, 2)?
     next:
     endpos = item_end(input, value)?
     cursor = endpos
@@ -78,16 +80,16 @@ private fn history_delta(input, at)
 
 # Retain the two array positions independently of the physical map key order.
 # Zero marks absence: a map value always starts after its key.
-private fn history_groups(input) -> heads links
+private fn groups(input) -> heads links
   let major token val
   major, count, pos = read_head(input, 0)?
   guard major == 5, 1 <= count, count <= 3
   link_pos = head_pos = seen_delta = 0
   while count
-    token, val = history_key(input, pos)?
+    token, val = key(input, pos)?
     if token == 1
       guard seen_delta == 0
-      history_delta(input, val)?
+      delta(input, val)?
       seen_delta = 1
       goto next
     if token == 2
@@ -105,13 +107,15 @@ private fn history_groups(input) -> heads links
   return head_pos, link_pos
 
 signature history_frame_signature(input, at) -> frame endpos
-private fn history_frame: history_frame_signature
+private fn frame: history_frame_signature
   let length start
   start, length = link_frame(input, at)?
   guard length == 36
   guard input.u32be[start] == 0x01711220
   frame = start
   endpos = start + length
+
+namespace
 
 private fn named_history_frame: history_frame_signature
   let major token val start

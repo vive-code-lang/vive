@@ -6,7 +6,9 @@ places: word
 arithmetic wrapping
 
 # A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
-private fn natural_version(text:bytes)
+namespace natural
+
+private fn version(text:bytes)
   guard text.len == 59
   guard text.u32be[0] == 0x62616679
   guard text.u16be[4] == 0x7265
@@ -28,7 +30,7 @@ private fn natural_version(text:bytes)
     goto next
   guard (digit & 3) == 0
 
-private fn natural_name(name:bytes)
+private fn name(name:bytes)
   n = name.len
   guard n in 1..32
   i = 0
@@ -50,7 +52,7 @@ private fn natural_name(name:bytes)
 places layout:bytes
 
 # Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
-fn natural_mapping_field(layout, slot) -> tag start width
+fn mapping_field(layout, slot) -> tag start width
   guard slot < layout[0]
   at = 60
   if slot != 0
@@ -64,24 +66,24 @@ fn natural_mapping_field(layout, slot) -> tag start width
   guard end <= layout.len
   return t, pos, len
 
-private fn natural_mapping_item(layout, slot) -> at width
+private fn mapping_item(layout, slot) -> at width
   let tag pos len
-  tag, pos, len = natural_mapping_field(layout, slot)?
+  tag, pos, len = mapping_field(layout, slot)?
   guard 1 <= tag, tag <= 3
-  invoke natural_name(layout[pos,len]) ?
+  invoke name(layout[pos,len]) ?
   return pos, len
 
-fn natural_mapping_valid(layout)
+fn mapping_valid(layout)
   n = layout.len
   guard 60 <= n
-  invoke natural_version(layout[1,59]) ?
+  invoke version(layout[1,59]) ?
   count = layout[0]
-  natural_mapping_item(layout, 0, a, aw)?
+  mapping_item(layout, 0, a, aw)?
   if count == 1
     end = a + aw
     goto done
   guard count == 2
-  natural_mapping_item(layout, 1, b, bw)?
+  mapping_item(layout, 1, b, bw)?
   byte_equal(layout[a,aw], layout[b,bw], same)?
   guard same == 0
   end = b + bw
@@ -89,8 +91,8 @@ fn natural_mapping_valid(layout)
   guard end == n
 
 # Decode one mapped public field without allocating an owned row.
-fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
-  natural_mapping_field(.., declared, pos, len) else outside
+fn scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
+  mapping_field(.., declared, pos, len) else outside
   guard size <= 65 else wide
   on fail goto malformed
   guard 0 < size

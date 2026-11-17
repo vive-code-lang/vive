@@ -54,15 +54,17 @@ private fn graphql_word(name:bytes) -> code
     return i
   code = 0
 
-fn graphql_selection(src, at) -> key width field field_width next
+namespace graphql
+
+fn selection(src, at) -> key width field field_width next
   let start size
-  start, size = graphql_name(src, at)?
+  start, size = name(src, at)?
   after = start + size
   pos = sdl_skip(src, after)?
   bytes.load(ch, src, pos) else simple
   guard ch == 58 else simple
   after = pos + 1
-  field, field_width = graphql_name(src, after)?
+  field, field_width = name(src, after)?
   next = field + field_width
   goto done
   simple:
@@ -70,14 +72,14 @@ fn graphql_selection(src, at) -> key width field field_width next
   done:
   key, width = start, size
 
-fn graphql_put_name(name:bytes, edit out, at) -> next
+fn put_name(name:bytes, edit out, at) -> next
   size = name.len
   out.u16le[at] = size
   pos = at + 2
   byte_copy(name, out[pos,size], _)?
   next = pos + size
 
-fn graphql_open_gap(out, at end width)
+fn open_gap(out, at end width)
   from = end
   while at < from
     from -= 1
@@ -85,18 +87,18 @@ fn graphql_open_gap(out, at end width)
     ch = out[from]
     out[to] = ch
 
-fn graphql_operation(src selector:bytes) -> open
+fn operation(src selector:bytes) -> open
   let name size keyword operation operation_width same
   selector_width = selector.len
   at = sdl_skip(src, 0)?
   if src[at] != 123
-    name, size = graphql_name(src, at)?
+    name, size = name(src, at)?
     graphql_word(src[name,size], keyword)?
     guard keyword == 1
     after = name + size
     pos = sdl_skip(src, after)?
     if src[pos] != 123
-      operation, operation_width = graphql_name(src, pos)?
+      operation, operation_width = name(src, pos)?
       if selector_width != 0
         invoke byte_equal(src[operation,operation_width], selector, same) ?
         guard same == 1
@@ -107,12 +109,12 @@ fn graphql_operation(src selector:bytes) -> open
   guard selector_width == 0
   open = at + 1
 
-fn graphql_operation_end(src, at)
+fn operation_end(src, at)
   close = sdl_punct(src, at, 125)?
   end = sdl_skip(src, close)?
   guard end == src.len
 
-fn graphql_document_id(src, at, edit out) -> next empty
+fn document_id(src, at, edit out) -> next empty
   let end size integer_end
   start = sdl_skip(src, at)?
   if src[start] == 34
@@ -132,7 +134,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
     write out[edit i] u8(0)
   return end, 1
 
-private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status
+private fn envelope(json:bytes, edit work:mutbytes) -> query operation status
   let span kind tail pos key_end key_width code value value_end value_kind child
   n = json.len
   json_value_span(json, 0, work, span, kind) else malformed
@@ -184,9 +186,9 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   malformed:
   return 0, 0, 2
 
-fn graphql_request_query(json:bytes, edit work selector:mutbytes) -> query_width selector_width status
+fn request_query(json:bytes, edit work selector:mutbytes) -> query_width selector_width status
   let query operation parsed query_end size operation_end
-  query, operation, parsed = graphql_envelope(json, edit work)?
+  query, operation, parsed = envelope(json, edit work)?
   if parsed != 0
     return 0, 0, parsed
   invoke json_string(json, query, work, query_end, size) ?

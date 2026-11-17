@@ -14,59 +14,61 @@ places: word
 
 arithmetic wrapping
 
-private fn sha256_rotate(edit value, count)
+namespace sha256
+
+private fn rotate(edit value, count)
   right = value >> count
   value = ((value << (32 - count)) | right) & 0xffffffff
 
 # The schedule uses a right shift for the third term. The round functions
 # rotate all three terms. All inputs and outputs are 32-bit words.
-private fn sha256_sigma(edit value, first second third shift)
+private fn sigma(edit value, first second third shift)
   y = x = value
-  sha256_rotate(edit x, first)?
-  sha256_rotate(edit y, second)?
+  rotate(edit x, first)?
+  rotate(edit y, second)?
   x ^= y
   if shift == 0
-    sha256_rotate(edit value, third)?
+    rotate(edit value, third)?
     goto combine
   value >>= third
   combine:
   value ^= x
 
-private fn sha256_schedule_at(ring:bytes, round, edit value)
+private fn schedule_at(ring:bytes, round, edit value)
   offset = (round & 15) << 2
   value = ring.u32be[offset]
 
-private fn sha256_schedule(edit ring:mutbytes, round, edit value)
+private fn schedule(edit ring:mutbytes, round, edit value)
   part = w = 0
-  sha256_schedule_at(ring, round, edit w)?
+  schedule_at(ring, round, edit w)?
   if round >= 16
     # The current slot still contains W[t-16].
     index = round - 15
-    sha256_schedule_at(ring, index, edit part)?
-    invoke sha256_sigma(part, 7, 18, 3, 1) ?
+    schedule_at(ring, index, edit part)?
+    invoke sigma(part, 7, 18, 3, 1) ?
     static for item in [7, 2]
       w += part
       index = round - item
-      sha256_schedule_at(ring, index, edit part)?
-    invoke sha256_sigma(part, 17, 19, 10, 1) ?
+      schedule_at(ring, index, edit part)?
+    invoke sigma(part, 17, 19, 10, 1) ?
     w = w + part & 0xffffffff
     offset = (round & 15) << 2
     ring.u32be[offset] = w
   value = w
 
-private fn sha256_accumulate(context:mutbytes, offset, edit value)
+private fn accumulate(context:mutbytes, offset, edit value)
   old = context.u32be[offset]
   value = value + old & 0xffffffff
   context.u32be[offset] = value
 
-private fn sha256_round(kw a b c, edit d, e f g, edit h)
+private fn round(kw a b c, edit d, e f g, edit h)
   t1 = e
-  invoke sha256_sigma(t1, 6, 11, 25, 0) ?
+  invoke sigma(t1, 6, 11, 25, 0) ?
   # Ch(e,f,g) = g xor (e and (f xor g)).
   part = (f ^ g) & e ^ g
   t1 = t1 + part + h + kw
   t2 = a
-  invoke sha256_sigma(t2, 2, 13, 22, 0) ?
+  invoke sigma(t2, 2, 13, 22, 0) ?
   # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
   part = (a ^ b) & c
   part ^= a & b
@@ -74,23 +76,23 @@ private fn sha256_round(kw a b c, edit d, e f g, edit h)
   d = d + t1 & 0xffffffff
   h = t1 + t2 & 0xffffffff
 
-fn sha256_compress_portable(edit context:mutbytes)
+fn compress_portable(edit context:mutbytes)
   read context[0] u32be(a, b, c, d, e, f, g, h)
   # Two rounds share the schedule cursor. Rotate the working words as two groups.
   w = round = 0
   while round < 64
-    invoke sha256_schedule(context[40,64], round, w) ?
+    invoke schedule(context[40,64], round, w) ?
     k = sha256_constant[round]
     w += k
-    sha256_round(w, a, b, c, edit d, e, f, g, edit h)?
+    round(w, a, b, c, edit d, e, f, g, edit h)?
     round += 1
-    invoke sha256_schedule(context[40,64], round, w) ?
+    invoke schedule(context[40,64], round, w) ?
     k = sha256_constant[round]
     w += k
-    sha256_round(w, h, a, b, edit c, d, e, f, edit g)?
+    round(w, h, a, b, edit c, d, e, f, edit g)?
     round += 1
     w, g, e, c = g, e, c, a
     a, w, h, f, d = w, h, f, d, b
     b = w
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d), (16, e), (20, f), (24, g), (28, h)]
-    sha256_accumulate(context, offset, edit source)?
+    accumulate(context, offset, edit source)?

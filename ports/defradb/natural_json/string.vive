@@ -11,7 +11,9 @@ places src:bytes
 
 arithmetic wrapping
 
-private fn json_hex4(src, at) -> unit
+namespace json
+
+private fn hex4(src, at) -> unit
   end = at + 4
   pos, value = at, 0
   repeat
@@ -29,8 +31,8 @@ private fn json_hex4(src, at) -> unit
   unit = value
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
-private fn json_unicode(src, at) -> next scalar
-  first = json_hex4(src, at)?
+private fn unicode(src, at) -> next scalar
+  first = hex4(src, at)?
   pos = at + 4
   high = first - 0xd800
   if high >= 0x400
@@ -39,7 +41,7 @@ private fn json_unicode(src, at) -> next scalar
     goto done
   guard src.u16be[pos] == 0x5c75
   pos += 2
-  second = json_hex4(src, pos)?
+  second = hex4(src, pos)?
   low = second - 0xdc00
   guard low < 0x400
   high <<= 10
@@ -51,7 +53,7 @@ private fn json_unicode(src, at) -> next scalar
 
 arithmetic checked
 
-private fn json_utf8_write(dst:mutbytes, at point) -> next
+private fn utf8_write(dst:mutbytes, at point) -> next
   if point < 128
     dst[at] = point
     return at +% 1
@@ -78,7 +80,7 @@ private fn json_utf8_write(dst:mutbytes, at point) -> next
 arithmetic wrapping
 
 # The enclosing document has already checked the raw input's UTF-8.
-fn json_string(src, start, edit dst:mutbytes) -> next width
+fn string(src, start, edit dst:mutbytes) -> next width
   let end point
   guard src[start] == 34
   at = start + 1
@@ -97,8 +99,8 @@ fn json_string(src, start, edit dst:mutbytes) -> next width
       write:
       write dst[edit out] u8(ch)
       goto read
-    end, point = json_unicode(src, at)?
-    after = json_utf8_write(dst, out, point)?
+    end, point = unicode(src, at)?
+    after = utf8_write(dst, out, point)?
     at, out = end, after
     drop end, point, after
     goto read

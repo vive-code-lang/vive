@@ -19,7 +19,9 @@ places: word
 
 places output:mutbytes
 
-private fn field_token(output, at first stop) -> next
+namespace field
+
+private fn token(output, at first stop) -> next
   pos, i = at, first
   while i < stop
     value = i
@@ -30,7 +32,7 @@ private fn field_token(output, at first stop) -> next
   next = pos
 
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.
-fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind, edit output) -> next
+fn prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind, edit output) -> next
   let at delta map after_crdt after_name after_priority
   guard crdt <= 255, governed <= 1, immutable <= 1
   committed = governed & immutable
@@ -38,28 +40,30 @@ fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, ha
   entries = if previous.len == 0 then 1 else 2
   invoke cbor_head_at(output, 0, 5, entries, at) ?
   invoke cbor_delta_key_at(output, at, delta) ?
-  variant = field_token(output, delta, 0, 17)?
+  variant = token(output, delta, 0, 17)?
   invoke cbor_head_at(output, variant, 5, fields, map) ?
-  crdt_at = field_token(output, map, 17, 22)?
+  crdt_at = token(output, map, 17, 22)?
   invoke cbor_head_at(output, crdt_at, 0, crdt, after_crdt) ?
-  name_at = field_token(output, after_crdt, 22, 27)?
+  name_at = token(output, after_crdt, 22, 27)?
   invoke cbor_text_at(output, name_at, name, after_name) ?
   invoke cbor_priority_at(output, after_name, priority, after_priority) ?
   if committed == 1
-    return field_token(output, after_priority, 27, 38)?
+    return token(output, after_priority, 27, 38)?
   next = after_priority
 
-fn field_scalar_at(edit output, at scalar) -> next
-  value = field_token(output, at, 38, 49)?
+fn scalar_at(edit output, at scalar) -> next
+  value = token(output, at, 38, 49)?
   invoke cbor_head_at(output, value, 0, scalar, next) ?
 
-fn field_relative_at(edit output, at relative) -> next
-  value = field_token(output, at, 49, 60)?
+fn relative_at(edit output, at relative) -> next
+  value = token(output, at, 49, 60)?
   invoke cbor_int_at(output, value, relative, next) ?
 
-fn field_collection_at(edit output, at, collection_id:bytes) -> next
-  value = field_token(output, at, 60, 73)?
+fn collection_at(edit output, at, collection_id:bytes) -> next
+  value = token(output, at, 60, 73)?
   invoke cbor_text_at(output, value, collection_id, next) ?
+
+namespace
 
 fn finish_field(edit output, after_delta, previous:bytes, edit work identity:mutbytes) -> written
   if previous.len == 0

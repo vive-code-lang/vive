@@ -9,7 +9,9 @@ places name text:bytes
 arithmetic wrapping
 
 # Ignore GraphQL separators, the UTF-8 byte order mark and line comments.
-fn sdl_skip(text, at) -> next
+namespace sdl
+
+fn skip(text, at) -> next
   size = text.len
   pos = at
   scan:
@@ -34,8 +36,8 @@ fn sdl_skip(text, at) -> next
   next = pos
 
 # Natural slot names start with a letter and have at most 31 ASCII characters.
-fn sdl_name(text, at) -> start width
-  first = sdl_skip(text, at)?
+fn name(text, at) -> start width
+  first = skip(text, at)?
   lower = text[first] | 32
   guard 97 <= lower, lower <= 122
   size = text.len
@@ -56,13 +58,13 @@ fn sdl_name(text, at) -> start width
   guard count <= 31
   return first, count
 
-fn sdl_punct(text, at expected) -> next
-  pos = sdl_skip(text, at)?
+fn punct(text, at expected) -> next
+  pos = skip(text, at)?
   guard text[pos] == expected
   next = pos + 1
 
 # Schema scalar-kind IDs and natural client value tags have separate encodings.
-fn sdl_scalar(name) -> scalar tag
+fn scalar(name) -> scalar tag
   size = name.len
   if size != 3
     guard size == 7 -> boolean, string
@@ -82,71 +84,73 @@ fn sdl_scalar(name) -> scalar tag
 
 # Each predefined name belongs to a scalar field, a reserved schema type
 # or an aggregate. An unrecognized identifier remains available.
-private fn sdl_name_class(name) -> kind
+private fn name_class(name) -> kind
   match name
     "Blob" | "Boolean" | "DateTime" | "Float" | "Float32" | "Float64" | "ID" | "Int" | "JSON" | "String" => 1
     "Any" | "Query" | "Mutation" | "Subscription" => 2
     "AVG" | "COUNT" | "GROUP" | "MAX" | "MIN" | "SIMILARITY" | "SUM" => 3
     _ => 0
 
-fn sdl_available(name, group)
-  kind = sdl_name_class(name)?
+fn available(name, group)
+  kind = name_class(name)?
   if !group
     guard !(kind in [1, 2])
   if group == 128
     guard kind != 3
 
-fn sdl_unresolved_kind(name)
-  guard sdl_name_class(name)? != 1
+fn unresolved_kind(name)
+  guard name_class(name)? != 1
 
 # Read the common type keyword, available collection name and opening brace.
-fn sdl_collection_header(text, at) -> name_at name_len next
+fn collection_header(text, at) -> name_at name_len next
   let keyword width name length:word
-  keyword, width = sdl_name(text, at)?
+  keyword, width = name(text, at)?
   guard width == 4
   guard text.u32be[keyword] == 0x74797065
   pos = keyword + width
-  name, length = sdl_name(text, pos)?
-  invoke sdl_available(text[name,length], 0) ?
+  name, length = name(text, pos)?
+  invoke available(text[name,length], 0) ?
   pos = name + length
-  body = sdl_punct(text, pos, 123)?
+  body = punct(text, pos, 123)?
   return name, length, body
 
 # Read field and kind names without resolving the kind in a collection registry.
-fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
+fn field_tokens(text, at) -> field_at field_len kind_at kind_len
   let name length kind width:word
-  name, length = sdl_name(text, at)?
-  invoke sdl_available(text[name,length], 128) ?
+  name, length = name(text, at)?
+  invoke available(text[name,length], 128) ?
   pos = name + length
-  colon = sdl_punct(text, pos, 58)?
-  kind, width = sdl_name(text, colon)?
+  colon = punct(text, pos, 58)?
+  kind, width = name(text, colon)?
   return name, length, kind, width
 
 # The end of the input marks an absent second field. Retaining field starts
 # lets the error renderer inspect a single slot after validating the declaration.
-fn sdl_declaration_layout(text, at) -> next name_at name_len first second
+fn declaration_layout(text, at) -> next name_at name_len first second
   let fa fw ka kw fb bw kb tw same name length:word
   size = text.len
   guard size <= 4096
-  name, length, pos = sdl_collection_header(text, at)?
-  fa, fw, ka, kw = sdl_field_tokens(text, pos)?
+  name, length, pos = collection_header(text, at)?
+  fa, fw, ka, kw = field_tokens(text, pos)?
   pos = ka + kw
-  after = sdl_skip(text, pos)?
+  after = skip(text, pos)?
   if text[after] == 125
     second_field = size
     closing = after + 1
     goto trailing
-  fb, bw, kb, tw = sdl_field_tokens(text, after)?
+  fb, bw, kb, tw = field_tokens(text, after)?
   byte_equal(text[fa,fw], text[fb,bw], same)?
   guard same == 0
   second_field = fb
   pos = kb + tw
-  closing = sdl_punct(text, pos, 125)?
+  closing = punct(text, pos, 125)?
   trailing:
-  stop = sdl_skip(text, closing)?
+  stop = skip(text, closing)?
   width = stop - at
   invoke valid_utf8(text[at,width]) ?
   return stop, name, length, fa, second_field
+
+namespace
 
 fn natural_sdl_declaration(text, start) -> next name_at name_len
   let first second

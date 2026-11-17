@@ -81,13 +81,15 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   bind[0] = (binding_at - 1)
   return binding_at, packed_size
 
-fn natural_schema_binding(sdl, edit bind records work:mutbytes) -> written record_bytes
+namespace natural_schema
+
+fn binding(sdl, edit bind records work:mutbytes) -> written record_bytes
   invoke valid_utf8(sdl) ?
   write work[459] u32be(0x5f646f63) u16be(0x4944)
   bind_collection(.., work[0,256], work[256,95], work[351,108], work[459,6], written, record_bytes) ?
 
 # Registry order follows the textual VersionID in each binding frame.
-fn natural_schema_version_prefix(bind:bytes) -> prefix = Word(bind.u64be[11])
+fn version_prefix(bind:bytes) -> prefix = Word(bind.u64be[11])
 
-fn natural_schema_version_order(left right:bytes) -> order
+fn version_order(left right:bytes) -> order
   invoke byte_compare(left[4,59], right[4,59], order) ?

@@ -6,7 +6,9 @@ places: word
 
 arithmetic wrapping
 
-fn span_space(src:bytes, at) -> next
+namespace span
+
+fn space(src:bytes, at) -> next
   pos = at
   while pos < Word(src.len)
     ch = Word(src[pos])
@@ -15,7 +17,7 @@ fn span_space(src:bytes, at) -> next
     pos += 1
   return pos
 
-private fn span_digits(src:bytes, at) -> next
+private fn digits(src:bytes, at) -> next
   pos = at
   while pos < Word(src.len) && Word(src[pos]) - 48 < 10
     pos += 1
@@ -26,7 +28,7 @@ private fn span_digits(src:bytes, at) -> next
 places src:bytes
 
 # Scan a number without converting it. integer_end precedes any fraction or exponent.
-fn span_number(src, at) -> next integer_end
+fn number(src, at) -> next integer_end
   pos = at
   ch = src[pos]
   if ch == 45
@@ -36,7 +38,7 @@ fn span_number(src, at) -> next integer_end
     pos += 1
     goto fraction
   guard (ch - 49) < 9
-  span_digits(src, pos, end)?
+  digits(src, pos, end)?
   pos = end
   drop(end)
   fraction:
@@ -44,7 +46,7 @@ fn span_number(src, at) -> next integer_end
   bytes.load(ch, src, pos) else done
   if ch == 46
     pos += 1
-    span_digits(src, pos, end)?
+    digits(src, pos, end)?
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else done
@@ -56,14 +58,14 @@ fn span_number(src, at) -> next integer_end
     guard ch == 45 else digits
   pos += 1
   digits:
-  span_digits(src, pos, end)?
+  digits(src, pos, end)?
   pos = end
   done:
   return pos, integral
 
 # A container token opens one stack frame. Its closing delimiter is checked
 # by the enclosing scanner before the root kind can be returned.
-private fn span_token(src, at, edit work:mutbytes) -> next kind
+private fn token(src, at, edit work:mutbytes) -> next kind
   let width
   ch = src[at]
   if ch != 110
@@ -89,7 +91,7 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
   kind = 3
   return
   number:
-  next, tail = span_number(src, at)?
+  next, tail = number(src, at)?
   kind = 4
   return
   string:
@@ -109,7 +111,9 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
 # reason 0 completed, 1 missing value, 2 closing delimiter in value position,
 # 3 EOF after opening, 4 EOF after value, 5 missing comma, 6 missing key,
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
-fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
+namespace json
+
+fn span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
   guard src.len <= 4096
   cap = scratch.len
   pos, depth, root = first, 0, 0
@@ -153,7 +157,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   bytes.load(ch, src, pos) else missing_key
   guard ch == 34 else missing_key
   room = cap - depth
-  json_string(src, pos, scratch[depth,room], end, width)?
+  string(src, pos, scratch[depth,room], end, width)?
   pos = end
   drop end, width
   span_space(src, pos, end)?
@@ -220,11 +224,11 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
 # is skipped. Trailing whitespace and enclosing delimiters are left to the
 # caller. One byte per open container and space for the current decoded
 # string share scratch. A 4096-byte scratch covers every supported input.
-fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
+fn value_span(src, at, edit scratch:mutbytes) -> next kind
   let pos root depth issue
   guard src.len <= 4096
   span_space(.., first) ?
-  pos, root, depth, issue = json_span_walk(src, first, edit scratch, 0)?
+  pos, root, depth, issue = span_walk(src, first, edit scratch, 0)?
   guard issue == 0
   bytes.load(ch, src, pos) else finish
   guard !(ch in [44, 93, 125]) else finish

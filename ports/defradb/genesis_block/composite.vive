@@ -30,15 +30,19 @@ private fn composite_token(output, at start size) -> next
   next = pos
 
 # Child frames come from CIDv1(DAG-CBOR, SHA2-256) of a field block.
-fn cbor_named_link_at(edit output, at, name frame:bytes) -> next
-  item = composite_token(output, at, 25, 6)?
-  frame_end = cbor_cid_at(edit output, item, frame)?
-  name_at = composite_token(output, frame_end, 31, 5)?
-  next = cbor_text_at(edit output, name_at, name)?
+namespace cbor
 
-fn cbor_links_at(edit output, cursor count) -> item
+fn named_link_at(edit output, at, name frame:bytes) -> next
+  item = composite_token(output, at, 25, 6)?
+  frame_end = cid_at(edit output, item, frame)?
+  name_at = composite_token(output, frame_end, 31, 5)?
+  next = text_at(edit output, name_at, name)?
+
+fn links_at(edit output, cursor count) -> item
   array = composite_token(output, cursor, 19, 6)?
-  cbor_head_at(output, array, 4, count, item)?
+  head_at(output, array, 4, count, item)?
+
+namespace
 
 private fn two_links(edit output, at, name_a frame_a name_b frame_b) -> next
   middle = cbor_named_link_at(edit output, at, name_a, frame_a)?

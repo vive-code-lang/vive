@@ -7,7 +7,9 @@ arithmetic wrapping
 
 # The instruction leaf consumes complete blocks. The stream owns its byte
 # count, buffered prefix and suffix, refusal behavior and final padding.
-fn sha256_update_native(edit context:mutbytes, input:bytes)
+namespace sha256
+
+fn update_native(edit context:mutbytes, input:bytes)
   guard 104 <= context.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
@@ -18,26 +20,26 @@ fn sha256_update_native(edit context:mutbytes, input:bytes)
   body = size - prefix & 0xffffffffffffffc0
   guard body else portable
   if prefix
-    invoke sha256_update(context, input[0,prefix]) ?
-  sha256_blocks(context[0,104], input[prefix,body]) else fallback
+    invoke update(context, input[0,prefix]) ?
+  blocks(context[0,104], input[prefix,body]) else fallback
   stop = prefix + body
   count += stop
   context.u64be[32] = count
   tail = size - stop
-  invoke sha256_update(context, input[stop,tail]) ?
+  invoke update(context, input[stop,tail]) ?
   return
   fallback:
   tail = size - prefix
-  invoke sha256_update(context, input[prefix,tail]) ?
+  invoke update(context, input[prefix,tail]) ?
   return
   portable:
-  sha256_update(edit context, input)?
+  update(edit context, input)?
 
-fn sha256_final_native(edit context digest:mutbytes)
+fn final_native(edit context digest:mutbytes)
   guard 32 <= digest.len
-  sha256_pad(edit context)?
-  sha256_resident(context[0,104]) -> publish, portable
+  pad(edit context)?
+  resident(context[0,104]) -> publish, portable
   portable:
   invoke sha256_compress(context) ?
   publish:
-  sha256_copy_digest(context, digest)?
+  copy_digest(context, digest)?

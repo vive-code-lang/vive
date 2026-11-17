@@ -46,7 +46,9 @@ private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edi
   n = generation_image(first, a, second, b, parent, h, edit image)?
   packed_from(image, 0, n, value)?
 
-fn natural_genesis_image(first a b parent, work:bytes, edit image) -> size
+namespace natural
+
+fn genesis_image(first a b parent, work:bytes, edit image) -> size
   select.eq(first_height, a, 0, 0, 1)
   select.eq(second_height, b, 0, 0, 1)
   if !first
@@ -54,9 +56,9 @@ fn natural_genesis_image(first a b parent, work:bytes, edit image) -> size
     return
   generation_image(work[400,b], second_height, work[80,a], first_height, work[720,parent], 1, ..) ?
 
-fn natural_history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> history:NaturalHistory
+fn history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> history:NaturalHistory
   let width, original current previous:PackedBytes
-  natural_genesis_image(.., width) else unavailable
+  genesis_image(.., width) else unavailable
   packed_from(image, 0, width, current) else unavailable
   n = body.len
   if try packed_from(body, 0, n, original)
@@ -68,12 +70,12 @@ fn natural_history_new(edit body:bytes, first a b parent, work:bytes, edit image
   unavailable:
   fail
 
-fn natural_history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
+fn history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
   unpack(history, ..)
   drop(previous)
   pack(history, original, next, current)
 
-fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
+fn creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
   let original:ref<PackedBytes>
   original = &history.original
   packed_len(original, n) else failed
@@ -82,7 +84,7 @@ fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes)
   failed:
   fail
 
-fn natural_generation(edit history:ref<NaturalHistory>, generation, edit image) -> length
+fn generation(edit history:ref<NaturalHistory>, generation, edit image) -> length
   let source:ref<PackedBytes>
   if generation == 0
     source = &history.current
@@ -100,7 +102,7 @@ fn natural_generation(edit history:ref<NaturalHistory>, generation, edit image) 
 # 36-byte frame holds the predecessor. The final four bytes hold the field sizes.
 # Emit one dirty field from its own predecessor. The composite may already have
 # advanced while this field was unchanged, or the field may never have existed.
-private fn natural_field_bytes(version name:bytes, kind bits, text:bytes, slot, old, edit data fields hash frames previous:mutbytes, widths:mutbytes)
+private fn field_bytes(version name:bytes, kind bits, text:bytes, slot, old, edit data fields hash frames previous:mutbytes, widths:mutbytes)
   let h pos old_size data_size field_size
   invoke scalar_value(kind, bits, text, data, data_size) ?
   h, pos, old_size = generation_at(old, slot)?
@@ -115,10 +117,10 @@ private fn natural_field_bytes(version name:bytes, kind bits, text:bytes, slot, 
   frame_at = slot * 36
   invoke document_block_cid(fields[field_at,field_size], hash, frames[frame_at,36]) ?
   widths.u16be[slot * 2] = field_size
-private fn natural_updated_field(edit layout command:bytes, edit length at, edit old, edit work) -> slot name namesize next ! reason:word
+private fn updated_field(edit layout command:bytes, edit length at, edit old, edit work) -> slot name namesize next ! reason:word
   let s key key_len end kind bits text width
-  natural_entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) else refused
-  if try natural_field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4])
+  entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) else refused
+  if try field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4])
     slot, name, namesize, next = s, key, key_len, end
     return
   reason = 3
@@ -127,7 +129,7 @@ private fn natural_updated_field(edit layout command:bytes, edit length at, edit
 
 # Keep the unchanged field byte-for-byte in the new row generation. Only the
 # explicitly supplied fields are named in the composite's new links.
-private fn natural_next_field(old, slot mask, edit work) -> height width
+private fn next_field(old, slot mask, edit work) -> height width
   let prev pos n copied
   prev, pos, n = generation_at(old, slot)?
   if ((mask >> slot) & 1) == 1
@@ -139,7 +141,7 @@ private fn natural_next_field(old, slot mask, edit work) -> height width
   byte_copy(old[pos,n], work[at,n], copied)?
   return prev, n
 
-private fn natural_parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
+private fn parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
   let h p old_size n
   h, p, old_size = generation_at(old, 2)?
   invoke document_block_cid(old[p,old_size], hash, previous) ?
@@ -149,27 +151,27 @@ private fn natural_parent(version old:bytes, count, name_a:bytes, a, name_b:byte
   height = h + 1
   size = n
 
-fn natural_successor(edit layout command:bytes, edit length count, edit old, edit work image) -> generation:PackedBytes ! reason:word
+fn successor(edit layout command:bytes, edit length count, edit old, edit work image) -> generation:PackedBytes ! reason:word
   let a name_a len_a next bit parent next_h ah aw bh bw
   on fail goto unavailable
   if count == 0
     guard length == 3 else malformed
-    natural_composite_only(layout[1,59], old, 1, ..) ?
+    composite_only(layout[1,59], old, 1, ..) ?
     return
-  natural_updated_field(.., 3, old, work, a, name_a, len_a, next, reason) else refused
+  updated_field(.., 3, old, work, a, name_a, len_a, next, reason) else refused
   shl(mask, 1, a)
   if count != 2
     b, name_b, len_b, end = a, name_a, len_a, next
     goto composite
-  natural_updated_field(.., next, old, work, b, name_b, len_b, end, reason) else refused
+  updated_field(.., next, old, work, b, name_b, len_b, end, reason) else refused
   if a != b
     shl(bit, 1, b)
     mask |= bit
     composite:
     guard end == length else malformed
-    natural_parent(layout[1,59], .., layout[name_a,len_a], a, layout[name_b,len_b], b, work[1240,72], work[1312,36], work[720,384], work[1104,136], next_h, parent) ?
-    natural_next_field(old, 0, .., ah, aw) ?
-    natural_next_field(old, 1, .., bh, bw) ?
+    parent(layout[1,59], .., layout[name_a,len_a], a, layout[name_b,len_b], b, work[1240,72], work[1312,36], work[720,384], work[1104,136], next_h, parent) ?
+    next_field(old, 0, .., ah, aw) ?
+    next_field(old, 1, .., bh, bw) ?
     generation_pack(work[80,aw], ah, work[400,bw], bh, work[720,parent], next_h, image, generation)?
     return
   reason = 4
@@ -183,7 +185,7 @@ fn natural_successor(edit layout command:bytes, edit length count, edit old, edi
   fail
 
 # Empty patches and deletes advance only the composite and keep both field heads.
-fn natural_composite_only(version old:bytes, status, edit work image) -> generation:PackedBytes
+fn composite_only(version old:bytes, status, edit work image) -> generation:PackedBytes
   let h previous width cursor size a ap aw b bp bw
   h, previous, width = generation_at(old, 2)?
   guard h < 0xffffffffffffffff

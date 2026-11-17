@@ -28,7 +28,9 @@ fn document_clear(edit doc, edit index)
     drop(old)
 
 # Fill only the draft's omitted fields. A refused copy discards the whole draft.
-fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDocument) -> draft
+namespace document
+
+fn inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDocument) -> draft
   let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity, next, pos
   ref.field(fields, source, fields)
   capacity = fields.capacity
@@ -61,8 +63,8 @@ fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft
   fail
 
 # An empty draft inherits every occupied field and retains the source capacity.
-fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
+fn copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
   let fields:ref<slots<Field>>
   capacity = source.fields.capacity
-  document_new(capacity, copy)?
-  document_inherit(.., copy) ?
+  new(capacity, copy)?
+  inherit(.., copy) ?

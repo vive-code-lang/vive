@@ -17,7 +17,9 @@ places input:bytes
 
 arithmetic wrapping
 
-private fn lww_literal(input, at first stop) -> next
+namespace lww
+
+private fn literal(input, at first stop) -> next
   pos, i = at, first
   while i < stop
     actual = input[pos]
@@ -28,7 +30,7 @@ private fn lww_literal(input, at first stop) -> next
   next = pos
 
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
-private fn lww_string_end(input, at kind) -> next
+private fn string_end(input, at kind) -> next
   let major length
   major, length, pos = read_head(input, at)?
   guard major == kind
@@ -43,26 +45,26 @@ private fn lww_string_end(input, at kind) -> next
 
 # Return a priority and, for a linear update, the range of its predecessor's CID.
 # A refusal hands the original bytes back to the typed Rust decoder.
-fn lww_history(input) -> priority head_start head_length
+fn history(input) -> priority head_start head_length
   let major count at value priority_end frame length
   major, count, at = read_head(input, 0)?
   guard major == 5
   drop(major)
   guard 1 <= count, count <= 2
-  data = lww_literal(input, at, 0, 17)?
-  data_end = lww_string_end(input, data, 2)?
-  priority_at = lww_literal(input, data_end, 17, 26)?
+  data = literal(input, at, 0, 17)?
+  data_end = string_end(input, data, 2)?
+  priority_at = literal(input, data_end, 17, 26)?
   major, value, priority_end = read_head(input, priority_at)?
   guard major == 0
-  field = lww_literal(input, priority_end, 26, 36)?
-  field_end = lww_string_end(input, field, 3)?
-  version = lww_literal(input, field_end, 36, 56)?
-  version_end = lww_string_end(input, version, 3)?
+  field = literal(input, priority_end, 26, 36)?
+  field_end = string_end(input, field, 3)?
+  version = literal(input, field_end, 36, 56)?
+  version_end = string_end(input, version, 3)?
   size = input.len
   if count == 1
     guard version_end == size
     return value, 0, 0
-  link = lww_literal(input, version_end, 56, 63)?
+  link = literal(input, version_end, 56, 63)?
   frame, length = link_frame(input, link)?
   guard length == 36
   guard input.u32be[frame] == 0x01711220, (frame + length) == size

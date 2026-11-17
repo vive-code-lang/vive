@@ -10,7 +10,9 @@ places out transfer:mutbytes
 # Transfer layout in bytes: DocID40, predecessor36, three CID36 frames,
 # field bodies of up to 320 bytes each, and a composite of up to 384 bytes.
 # Only fields whose heights advanced belong in this physical commit.
-private fn canonical_block(op slot, old image, edit frame body hash:mutbytes) -> size
+namespace canonical
+
+private fn block(op slot, old image, edit frame body hash:mutbytes) -> size
   let h start width before ignored unused copied
   h, start, width = generation_at(image, slot)?
   guard width != 0 else absent
@@ -24,7 +26,7 @@ private fn canonical_block(op slot, old image, edit frame body hash:mutbytes) ->
   absent:
   size = 0
 
-private fn canonical_decision(op a b root) -> reason ticket
+private fn decision(op a b root) -> reason ticket
   let status ordinal
   status, ordinal = store_commit_blocks(op, a, b, root)?
   if status <= 1
@@ -39,13 +41,13 @@ private fn canonical_decision(op a b root) -> reason ticket
   declined:
   ticket = 0
 
-fn canonical_binding(mode) -> reason ticket
+fn binding(mode) -> reason ticket
   if 3 <= mode
-    canonical_decision(17, 0, 0, 0, ..) ?
+    decision(17, 0, 0, 0, ..) ?
     return
   return 0, 0
 
-private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
+private fn event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let copied h at width a b root
   select.eq(kind, op, 32, 18, op)
   invoke byte_copy(id, transfer[0,40], copied) ?
@@ -53,11 +55,13 @@ private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) 
     h, at, width = generation_at(old, 2)?
     invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?
   static for (offset, width, bits, value, source) in [(0, 76, 184, 320, a), (1, 112, 504, 320, b), (2, 148, 824, 384, root)]
-    canonical_block(kind, offset, .., transfer[width,36], transfer[bits,value], hash, source) ?
-  reason, ticket = canonical_decision(op, a, b, root)?
+    block(kind, offset, .., transfer[width,36], transfer[bits,value], hash, source) ?
+  reason, ticket = decision(op, a, b, root)?
 
 # Keep the resident collection until the authoritative record is accepted. The
 # already allocated staged rows and history can then be installed without I/O.
+namespace
+
 fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let staged:TypedCollection, code ordinal
   if 3 > mode
@@ -85,7 +89,9 @@ fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit t
 
 arithmetic wrapping
 
-fn canonical_ack(mode, out, base ordinal) -> size
+namespace canonical
+
+fn ack(mode, out, base ordinal) -> size
   if 3 <= mode
     out.u64be[base] = ordinal
     return base + 8
@@ -93,7 +99,7 @@ fn canonical_ack(mode, out, base ordinal) -> size
 
 # The cursor advances across all committed records. Only creation records add
 # a document ID to the page.
-fn canonical_scan_ids(request, edit transfer out) -> size
+fn scan_ids(request, edit transfer out) -> size
   let reason count width operation copied
   guard request.len == 10 else malformed
   bytes.read(cursor, request, 2, u64be) else malformed
@@ -117,7 +123,7 @@ fn canonical_scan_ids(request, edit transfer out) -> size
   out.u16be[0] = 1
   size = 2
 
-fn canonical_query(op, request, edit transfer out) -> size
+fn query(op, request, edit transfer out) -> size
   let reason total width ordinal text
   n = request.len
   if op == 30
@@ -164,13 +170,13 @@ fn canonical_query(op, request, edit transfer out) -> size
 
 # A staged create uses the same genesis and generation image as a single
 # create. It returns the tentative identity without installing a resident row.
-fn canonical_stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
+fn stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
   let first a b parent ticket copied
   bytes.read(command, request, 0, u16be) else malformed
   guard command == 0x0112 else malformed
   invoke natural_genesis(layout, request, work, first, a, b, parent, reason) else refusal
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
-  canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
+  event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
   out.u16be[0] = reason
   guard !(reason in [0, 8]) else identity
   guard reason == 20 else short
@@ -184,7 +190,7 @@ fn canonical_stage_create(layout request:bytes, edit work image transfer out:mut
   short:
   size = 2
 
-fn canonical_group_request(op, request, out) -> size
+fn group_request(op, request, out) -> size
   n = request.len
   if op == 31
     guard n == 4 else malformed
