@@ -15,8 +15,7 @@ fn transform_header src:bytes start seen w h -> kind scale aux_w aux_h encoded_w
   if v == 0
     type = 4
     goto done
-  width = 2
-  type = webp_read(..)?
+  type = webp_read(.., 2)?
   flag = 1 << type
   flag &= seen
   guard flag == 0

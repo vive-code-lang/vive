@@ -79,8 +79,7 @@ fn next_visible edit collection edit cursor, inclusive -> found handle
     fail
 
 fn next edit collection edit cursor -> found handle
-  inclusive = 0
-  found, handle = next_visible(..)?
+  found, handle = next_visible(.., 0)?
 
 # A matched row may have an absent projected slot or an occupied null Field.
 fn project_visible edit collection edit handle, slot inclusive -> projected:ref<Field>@collection

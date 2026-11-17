@@ -140,6 +140,5 @@ fn cluster edit dst, base -> written size_at
   ebml_put_id(..)?
   mark, width = cursor, 8
   ebml_put_unknown(..)?
-  id = 0xe7
-  ebml_put_uint(.., base)?
+  ebml_put_uint(.., 0xe7, base)?
   return cursor, mark

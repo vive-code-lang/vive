@@ -29,13 +29,10 @@ private fn extent width height -> pixels
   return width * height
 
 private fn parse src -> width height channels colorspace
-  pos = 0
-  be32 .. magic ?
+  be32 .. 0 magic ?
   guard magic == 0x716f6966 # "qoif"
-  pos = 4
-  be32 .. w ?
-  pos = 8
-  be32 .. h ?
+  be32 .. 4 w ?
+  be32 .. 8 h ?
   bytes.load ch src 12 ?
   bytes.load space src 13 ?
   guard space <= 1

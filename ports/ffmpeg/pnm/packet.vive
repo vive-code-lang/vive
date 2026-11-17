@@ -198,8 +198,7 @@ private fn scan src eof recover -> status kind width height maxval raster pixel_
 namespace pnm
 
 fn packet src eof -> status kind width height maxval raster pixel_bytes consumed
-  recover = 0
-  status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(..)?
+  status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(.., 0)?
 
 # On an already rejected, header-valid packet, recover the framing separately
 # from sample decoding. For plain data, discard everything scanned so far and

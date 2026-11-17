@@ -161,8 +161,7 @@ fn header src edit info:mutbytes -> first
   return next
 
 private fn marker src pos -> payload
-  limit = 80
-  line src pos .. ?
+  line src pos 80 .. ?
   guard 6 <= (next - pos)
   read_le32 src pos prefix?
   guard prefix == 0x4d415246 # FRAM

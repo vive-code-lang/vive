@@ -135,8 +135,7 @@ private fn sf_plan lsf edit sf, block mixed scfsi intensity initial -> counts wi
 
 fn scalefactor_bits lsf edit sf, block mixed scfsi intensity -> required
   let counts widths span pre copy bits
-  initial = 0
-  counts, widths, span, pre, copy, bits = sf_plan(..)?
+  counts, widths, span, pre, copy, bits = sf_plan(.., 0)?
   required = bits
 
 # src is the current contiguous reservoir view. prev is a separate previous

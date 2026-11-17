@@ -84,8 +84,7 @@ fn void edit dst edit cursor, total
     guard width < 8
     width += 1
     goto choose
-  id = 0xec
-  id(..)?
+  id(.., 0xec)?
   vint(.., size)?
   zero = 0
   while size

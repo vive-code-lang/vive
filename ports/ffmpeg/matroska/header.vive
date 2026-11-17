@@ -86,13 +86,11 @@ private fn header src prefix -> segmentEnd tracksStart tracksEnd scale mediaStar
 
 signature open_signature src -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
 fn open: open_signature
-  prefix = 0
-  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(..)?
+  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(.., 0)?
 
 # The reader retains complete metadata up to (but excluding) the first Cluster.
 fn open_prefix: open_signature
-  prefix = 1
-  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(..)?
+  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(.., 1)?
 
 # Physical TrackType is 1 for video and 2 for audio. Report both original
 # CodecPrivate and the initialization span passed to the decoder.

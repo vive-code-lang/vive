@@ -43,8 +43,7 @@ namespace slice
 
 fn concat<T> edit rows -> scan
   let dest:Vector<T>
-  gap = 0
-  joined_length .. count ?
+  joined_length .. 0 count ?
   buffer.init dest count ?
   index = row = 0
   pack scan .. count

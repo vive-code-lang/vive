@@ -240,8 +240,7 @@ private fn write_value edit dst edit pos, key edit item:ref<WaveInfoEntry>
 
 private fn identity edit dst edit pos, key
   let next
-  n = 13
-  at, next = field(..)?
+  at, next = field(.., 13)?
   # The pinned muxer ID is "Lavf62.12.101".
   write dst[edit at] u64be(0x4c61766636322e31) u32be(0x322e3130)
   dst[at] = 0x31
