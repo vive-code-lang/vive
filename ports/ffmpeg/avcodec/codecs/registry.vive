@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_order.vive
+places: word
+arithmetic wrapping
+namespace cset
+
+extern c capacity -> count = ff_vive_cset_capacity
+extern c codec_at row -> codec = ff_vive_cset_at
+extern c inside_initializer -> active = ff_vive_cset_inside
+extern c mark_initializer active = ff_vive_cset_mark
+extern c initialize_once() = ff_vive_cset_once
+extern c callback_info codec -> present media = ff_vive_cset_callback
+extern c pixel_formats codec -> table = ff_vive_cset_pixels
+extern c fill_config codec kind = ff_vive_cset_fill
+extern c cursor_value holder -> row = ff_vive_cset_cursor
+extern c advance holder row = ff_vive_cset_advance
+extern c public_codec codec -> view = ff_vive_cset_public
+extern c attributes codec -> id decoder experimental = ff_vive_cset_attributes
+extern c names_equal codec key bytes -> yes = ff_vive_cset_names_equal
+extern c descriptor id -> desc = ff_vive_cset_descriptor
+extern c checked_descriptor desc = ff_vive_cset_check
+
+fn equal left right:bytes -> matching
+  matching = byte_equal(left, right)?
+
+private fn ready()
+  inside = inside_initializer()?
+  if inside == 0
+    initialize_once()?
+
+fn initialize -> done
+  mark_initializer 1 ?
+  n = capacity()?
+  for row in 0..n
+    codec = codec_at(row)?
+    if codec == 0
+      goto complete
+    callback, media = callback_info(codec)?
+    if callback != 0
+      if media == 0
+        pixels = pixel_formats(codec)?
+        if pixels == 0
+          fill_config codec 0 ?
+      else
+        if media == 1
+          static for kind in [3, 2, 4]
+            fill_config codec kind ?
+  complete:
+  mark_initializer 0 ?
+  return 1
+
+fn next holder -> output
+  row = cursor_value(holder)?
+  n = capacity()?
+  if row >= n return 0
+  # The initializer can call an FFmpeg API that inspects this same list.
+  codec = codec_at(row)?
+  ready()?
+  if codec == 0 return 0
+  following = row + 1
+  advance holder following ?
+  output = public_codec(codec)?
+
+fn find key bytes by_name want_decoder -> output
+  desc = 0
+  if by_name != 0
+    if key == 0 return 0
+  else
+    desc = descriptor(key)?
+  first_experimental = 0
+  n = capacity()?
+  for row in 0..n
+    codec = codec_at(row)?
+    if row == 0
+      ready()?
+    if codec == 0
+      goto exhausted
+    id, decoder, experimental = attributes(codec)?
+    if decoder == want_decoder
+      if by_name != 0
+        same = names_equal(codec, key, bytes)?
+        if same != 0
+          output = public_codec(codec)?
+          return
+      else
+        if id == key
+          checked_descriptor desc ?
+          if experimental == 0 || first_experimental != 0
+            output = public_codec(codec)?
+            return
+          first_experimental = public_codec(codec)?
+  exhausted:
+  return first_experimental
