@@ -1,0 +1,11 @@
+[package]
+name = "tree_words_private_types"
+version = "1"
+
+[[module]]
+name = "sizes"
+core = ["explicit.vive"]
+
+[exports]
+"sizes.tree_words_status" = "vive_tree_words_status"
+"sizes.tree_words_value" = "vive_tree_words_value"

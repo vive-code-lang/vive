@@ -1,0 +1,338 @@
+{
+  "version": 1,
+  "status": "Prospective independent semantic cases; all compiler/target admission and execution UNRUN",
+  "dialect": "Plain logical fn in Core-facing files; raw operation calls use current parenthesized syntax; R05 is explicit Core proc control.",
+  "diagnostic_policy": {
+    "promised": "Semantic admit/refuse only",
+    "exact_code": null,
+    "note": "No new diagnostic identifier is allocated; exact existing category/code policy belongs to the implementation review."
+  },
+  "word_control": {
+    "bits": 64,
+    "arithmetic": "Raw Core add/sub wrap unsigned64. This does not select a new logical numeric default."
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "source": "R01-readonly-expression.vive",
+      "expect": "refuse",
+      "reason": "Expression assignment writes an ordinary logical readonly input; explicit edit is required."
+    },
+    {
+      "id": "R02",
+      "source": "R02-readonly-raw-add.vive",
+      "expect": "refuse",
+      "reason": "Raw add writes that same logical input; physical spelling cannot bypass the permission."
+    },
+    {
+      "id": "R03",
+      "source": "R03-edit-raw-add.vive",
+      "expect": "admit",
+      "reason": "Explicit edit permits wrapping mutation of an initialized local, while the caller readonly input is unchanged.",
+      "rows": [
+        {
+          "id": "zero",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "id": "top-bit",
+          "inputs": [
+            9223372036854775808
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              9223372036854775809,
+              9223372036854775808
+            ]
+          }
+        },
+        {
+          "id": "max-wrap",
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0,
+              18446744073709551615
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R04",
+      "source": "R04-val-local-mutation.vive",
+      "expect": "admit",
+      "reason": "val permits mutating the callee-local detached word; the caller sees its original input and a separate returned changed word.",
+      "rows": [
+        {
+          "id": "zero",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "id": "top-bit",
+          "inputs": [
+            9223372036854775808
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              9223372036854775809,
+              9223372036854775808
+            ]
+          }
+        },
+        {
+          "id": "max-wrap",
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0,
+              18446744073709551615
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R05",
+      "source": "R05-explicit-Core-proc.vive",
+      "expect": "admit",
+      "reason": "Explicit Core proc semantics are unchanged: retained ordinary word places may be written.",
+      "rows": [
+        {
+          "id": "zero",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              1
+            ]
+          }
+        },
+        {
+          "id": "top-bit",
+          "inputs": [
+            9223372036854775808
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              9223372036854775809
+            ]
+          }
+        },
+        {
+          "id": "max-wrap",
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R06",
+      "source": "R06-readonly-callee-OK.vive",
+      "expect": "refuse",
+      "reason": "A raw physical call writes the logical readonly actual on the callee OK exit, even though its formal remains live."
+    },
+    {
+      "id": "R07",
+      "source": "R07-readonly-callee-ERR.vive",
+      "expect": "refuse",
+      "reason": "A callee write on ordinary ERR is also a write to the readonly actual; success-only effect checking is insufficient."
+    },
+    {
+      "id": "R08",
+      "source": "R08-readonly-nonwriting-callee.vive",
+      "expect": "admit",
+      "reason": "A complete nonwriting callee preserves readonly actuals on both exits; retaining formals alone is not the proof.",
+      "rows": [
+        {
+          "id": "OK-zero",
+          "inputs": [
+            0,
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0
+            ]
+          }
+        },
+        {
+          "id": "ERR-top-bit",
+          "inputs": [
+            9223372036854775808,
+            1
+          ],
+          "expected": {
+            "ok": false,
+            "words": [
+              9223372036854775808
+            ]
+          }
+        },
+        {
+          "id": "ERR-max-nonboolean",
+          "inputs": [
+            18446744073709551615,
+            2
+          ],
+          "expected": {
+            "ok": false,
+            "words": [
+              18446744073709551615
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R09",
+      "source": "R09-repeated-readonly-actuals.vive",
+      "expect": "admit",
+      "reason": "Both repeated actual occurrences have a proved nonwriting callee contract; this uses existing readonly-repeat admission, not a new mutable-alias rule.",
+      "rows": [
+        {
+          "id": "zero",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "top-bit",
+          "inputs": [
+            9223372036854775808
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0,
+              9223372036854775808
+            ]
+          }
+        },
+        {
+          "id": "max",
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0,
+              18446744073709551615
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R10",
+      "source": "R10-local-scalar-copy.vive",
+      "expect": "admit",
+      "reason": "A normal scalar binding is a copied value, not an alias to the input place. Mutating the new local does not grant a write to its origin.",
+      "rows": [
+        {
+          "id": "zero",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "id": "top-bit",
+          "inputs": [
+            9223372036854775808
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              9223372036854775809,
+              9223372036854775808
+            ]
+          }
+        },
+        {
+          "id": "max-wrap",
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0,
+              18446744073709551615
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "Q11",
+      "source": "Q11-readonly-self-write.vive",
+      "expect": "decision-pending",
+      "question": "Does readonly prohibit every physical write or permit a self-write proved to retain the entry value? No admission or refusal is frozen yet."
+    },
+    {
+      "id": "Q12",
+      "source": "Q12-readonly-restore.vive",
+      "expect": "decision-pending",
+      "question": "Does a temporary mutation followed by exact restoration need edit, even when both ordinary exits retain the original value? No policy is assumed."
+    }
+  ],
+  "observation_contract": "Rows observe the selected inner procedure exit and its complete declared scalar words through checked callers. Refusal payloads and multiple words require scalar accessors if the selected native root is one-word-only; do not infer data from a false host return or pack high bits away.",
+  "limits": [
+    "10 promised semantic source cases plus2 pending policy probes, not12 implemented tests.",
+    "No real mutable scalar alias syntax was established by source inspection. R10 tests ordinary value copying; R06/R07 exercise actual place passing. No invented alias grammar.",
+    "Repeated accessor/call-mode/profile observations are not independent new histories.",
+    "No host input-region, pointer/lifetime, native ABI or proof claim follows from these pure scalar cases."
+  ]
+}

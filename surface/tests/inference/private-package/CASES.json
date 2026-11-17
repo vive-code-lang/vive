@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "status": "Independent literal expectations frozen before candidate/control admission or execution",
+  "real_helper": "core/std/btree.vive:11-16",
+  "input_order": [
+    "cap",
+    "initial_words"
+  ],
+  "result_contract": "ordinary helper status plus complete retained words place; q=floor(cap/4)+3 is published before guard; multiply20 only after guard success",
+  "cases": [
+    {
+      "id": "T01-zero",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": 60
+      }
+    },
+    {
+      "id": "T02-four",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": 80
+      }
+    },
+    {
+      "id": "T03-last-accepted-cap",
+      "inputs": [
+        3689348814741910311,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": 18446744073709551600
+      }
+    },
+    {
+      "id": "T04-first-refused-cap",
+      "inputs": [
+        3689348814741910312,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": 922337203685477581
+      }
+    },
+    {
+      "id": "T05-top-bit",
+      "inputs": [
+        9223372036854775808,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": 2305843009213693955
+      }
+    },
+    {
+      "id": "T06-u64-max",
+      "inputs": [
+        18446744073709551615,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": 4611686018427387906
+      }
+    }
+  ],
+  "provenance": "Manual unsigned64 arithmetic from the explicit tree_words contract; no production/compiler output is an oracle.",
+  "limits": [
+    "No final numeric default, implicit edit or implements inference.",
+    "Status and full words need separate observations; repeated pure-helper accessors are not independent histories.",
+    "All current diagnostics are static source-path findings; no compiler invocation or runtime qualification has occurred."
+  ]
+}

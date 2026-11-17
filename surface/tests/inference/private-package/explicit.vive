@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Frozen helper body and explicit Core callers; candidate differs only in private type annotations.
+private fn tree_words(cap:word, edit words:word)
+  words = (cap >> 2) +% 3
+  guard words <= 922337203685477580
+  words *%= 20
+
+proc tree_words_probe in val cap:word words?:word ok = words err = words
+  set words 0
+  call tree_words cap words -> success refused
+success:
+  return ok
+refused:
+  return err
+end
+
+proc tree_words_status in val cap:word out?:word ok = out err =
+  locals words:word
+  set words 0
+  set out 1
+  call tree_words cap words -> observed refused
+refused:
+  set out 0
+  jump observed
+observed:
+  drop words
+  return ok
+end
+
+proc tree_words_value in val cap:word out?:word ok = out err =
+  locals words:word
+  set words 0
+  call tree_words cap words -> observed observed
+observed:
+  set out words
+  drop words
+  return ok
+end

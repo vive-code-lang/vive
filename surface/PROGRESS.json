@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Exact owning-provider aliases pass64 component methods normal/-O and32Reference/64native,186expected commands atfe3. Assignmentfault retention is verified. Continue upstream spec reconciliation, then private package inference #434.",
+    "status": "Internal private word inference passes solver/package/Reference/native with verified replay evidence; source saving4tokens only. Logical readonly effects are next:12 frozen cases and a pre-fix baseline with5missing refusals; reviewed implementation patch awaits build. No production inference hook selected.",
     "current_Core": {
       "source_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
       "build": "All five developer tools build actual/supervisor0,185.264104s, stableHEAD.",
@@ -676,8 +676,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify exact owning-provider forwarding aliases, then bounded private package helper inference under #434.",
-      "status": "Alias build/components/runtime and both new evidence groups are verified. Shared specs reconciled; continue private-helper inference #434. Local tools remainfe3 until deliberate later-source rebuild.",
+      "task": "Fix logical readonly effects for explicit operations and both callee exits before broader private edit/result inference; Jeff delegated this under #434.",
+      "status": "Current internal type-only feasibility gate complete; preserve controls and costs. A prebuiltfe3 scratch probe accepts raw add on ordinary input while refusing the equivalent expression assignment. Coordinate focused fix; explicit Core proc semantics stay intact.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open.",
       "issue": "https://github.com/vive-code-lang/vive/issues/434"
@@ -711,7 +711,7 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 288,
+      "catalog_groups": 296,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
@@ -721,7 +721,8 @@
       "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json",
       "logical_Source_replay": "docs/research/results/logical-source-replay-linux-20261116.json",
       "logical_assignment_faults": "docs/research/results/logical-assignment-faults-linux-20261117.json",
-      "owning_provider_alias": "docs/research/results/owning-provider-alias-linux-20261117.json"
+      "owning_provider_alias": "docs/research/results/owning-provider-alias-linux-20261117.json",
+      "private_word_inference": "docs/research/results/private-word-inference-linux-20261117.json"
     },
     "atlas": {
       "port": 8791,
@@ -1016,6 +1017,27 @@
       "contract_revision": 233,
       "local_fresh_build": false,
       "scope": "Latest logical declaration/protocol/loan updates imported; local qualifying replay remains pinned to compiled2aa."
+    },
+    "private_signature_experiment": {
+      "issue": 434,
+      "packet": "dfc5c73ecec674e2190aa5bcff8462a9673b491b",
+      "guide": "surface/tests/inference/private-package/CONTRACT.md",
+      "cases": 6,
+      "control_admission_exit": 0,
+      "package_admission_exit": 0,
+      "original_type_hole_exit": 1,
+      "expected_diagnostic": "S_SYNTAX: missing type for cap",
+      "tools_source": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+      "candidate_status": "Internal solver/package and matched12Reference/24native per lane pass. Four fixture tokens saved, no production hook. Eight post-model controls pass; original Lean CLI type failure preserved.",
+      "qualification": "surface/tests/inference/private-package/QUALIFIED.json",
+      "retention": "verified private Release/download/restore"
+    },
+    "readonly_effects": {
+      "corpus": "surface/tests/readonly-effects/CONTRACT.md",
+      "packet_revision": "dbf0b3666",
+      "state": "Independent corpus frozen; prebuiltfe3 baseline observes5missing refusals, not a passing target gate. Implementation review complete; source patch/build unrun.",
+      "owner": "Shahzad/Codex",
+      "trust": "Source requests must be checked by existing ScalarInputs.acceptsReadOnly, never become proof/compiled permissions. Explicit Core proc and val ABI remain unchanged."
     }
   },
   "history": {

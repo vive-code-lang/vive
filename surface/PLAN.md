@@ -6,8 +6,8 @@ The current production direction is logical declarations, typed expression
 publication, projected places, reusable protocols and structured loops. These
 mechanisms are implemented in the bounded profiles recorded by the paired
 references; the proposal below preserves their original motivation. Peer
-production measurements at `a38268270` report 701,824 eligible tokens against
-846,883 Core tokens (1.207×), still 278,383 above the minimum 2× budget. Complete
+production measurements at `62f5f18bb` report 678,983 eligible tokens against
+846,883 Core tokens (1.247×), still 255,542 above the minimum 2× budget. Complete
 agent-task costs remain a separate open gate. See the
 [maintained corpus and exclusions](design/token-syntax/README.md).
 
@@ -17,8 +17,12 @@ assignment histories through actual Source, matched Core and native O0/O2.
 compiler pin `2aa35762d`; later production source has separate peer evidence.
 Do not rerun these completed cohorts merely because documentation changes.
 
-Next finish the three bounded assignment-publication fault controls, then select
-one missing compositional authoring mechanism from the current production gaps.
+The three admitted assignment-publication faults are now detected and retained.
+Exact zero-binding public owning-provider aliases also qualify through real
+Reference/native callers; their [gate](tests/modules/public-owning-returns/ALIASES.json)
+retains the earlier explicit-helper evidence separately. Next execute the bounded
+[private-helper inference experiment](tests/inference/private-package/CONTRACT.md)
+under [#434](https://github.com/vive-code-lang/vive/issues/434).
 Coordinate shared compiler paths with Jeff, freeze independent behavior before
 implementation, and keep public custody/error policy explicit. Wider loan,
 owning-carrier and protocol coverage must be qualified independently. Prefer a
@@ -34,6 +38,17 @@ now qualify through both CLI emitters, checked Core, Reference and native.
 Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
 ## Shared lowering mechanisms: next implementation
+
+The private-signature experiment initially infers only monomorphic word types
+from explicit physical caller frames. Keep `edit`, output occupancy and refusal
+payloads authored. Existing `places` defaults and `implements` inheritance are
+controls, not new inference. Plain logical `fn` text enters Source.Module header
+collection through Core-facing package files; it does not use the separate
+`frame module` parser. An internal adapter must reproduce the frozen explicit
+source, then pass real Core/Reference/native checks before any production hook.
+Preserve missing/conflicting-type refusals and source sites; charge the adapter,
+context and existing default-type alternatives before claiming token gains.
+Mode/result/exit inference and broader generic/loan constraints are later work.
 
 The [post-Lean review](../docs/research/lean-surface-contract-derivation.md)
 now has an internal scalar binding-draft experiment with existing syntax and

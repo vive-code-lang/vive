@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private fn bump(edit value:word)
+  add(value, value, 1)
+
+fn probe(value:word) -> changed original:word
+  current = value
+  invoke bump(current) ?
+  return current, value

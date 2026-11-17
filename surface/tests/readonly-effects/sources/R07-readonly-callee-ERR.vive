@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc bump_err in value:word ok = err =
+  add value value 1
+  return err
+end
+
+fn probe(value:word) -> out:word ! out
+  invoke bump_err(value) else refused
+  return value
+  refused:
+  out = value
+  fail

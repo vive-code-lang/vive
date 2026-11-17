@@ -1,0 +1,9 @@
+{
+  "helper_source_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+  "helper_source_path": "core/std/btree.vive",
+  "helper_source_blob": "52747c0e1d5ea727729ac5630d803d545337cb1b",
+  "scope": "Three arithmetic statements retained from tree_words; explicit helper types and Core observation callers authored for this experiment. Literal expectations independently specified, not extracted from production outputs.",
+  "dialect": "Plain Core-facing logical Surface via package [[module]].core; not module/semicolon or frame module syntax.",
+  "tools_source_declared": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+  "status": "No adapter or control admission/runtime run at packet freeze."
+}
