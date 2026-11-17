@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-motion-edges enable Surface VVC motion compensation edges [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_motion_edges
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_motion_edges && { require libvive_vvc_motion_edges vive_vvc_motion_edges.h vive_vvc_motion_edges -lvive_vvc_motion_edges;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_motion_edges_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/inter.c
++++ b/libavcodec/vvc/inter.c
+@@ -31,4 +31,7 @@
+ static const int bcw_w_lut[] = {4, 5, 3, 10, -2};
+ 
++#if CONFIG_LIBVIVE_VVC_MOTION_EDGES
++#include <vvc_motion_edge_adapter.h>
++#else
+ static void subpic_get_rect(VVCRect *r, const VVCFrame *src_frame, const int subpic_idx, const int is_chroma)
+ {
+@@ -184,4 +187,5 @@
+     *src_stride = dst_stride;
+ }
++#endif
+ 
+ #define MC_EMULATED_EDGE(dst, src, src_stride, x_off, y_off)                                                                    \

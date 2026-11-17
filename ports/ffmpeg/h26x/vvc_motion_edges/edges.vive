@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC motion-compensation reference boundaries, from FFmpeg, Copyright 2022 Nuo Mi.
+places: word
+arithmetic wrapping
+
+private fn less a b -> flag
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+private fn smaller a b -> value
+  return if less(a, b)? then a else b
+
+private fn larger a b -> value
+  return if less(a, b)? then b else a
+
+# Coordinates are signed. Intersect the subblock with the subpicture on
+# each axis, retaining the boundary sample when the two are disjoint.
+private fn clip_axis pos lo hi block_lo block_hi dmvr -> at size
+  if dmvr == 0 return pos - lo, hi - lo
+  start = larger(lo, block_lo)?
+  start = smaller(start, hi - 1)?
+  end = smaller(hi, block_hi)?
+  end = larger(end, lo + 1)?
+  return pos - start, end - start
+
+private fn copy_request plan:mutbytes at dst src w h x y pw ph big
+  plan.u64(big)[at] = dst
+  plan.u64(big)[at + 8] = src
+  plan.u64(big)[at + 16] = w
+  plan.u64(big)[at + 24] = h
+  plan.u64(big)[at + 32] = x
+  plan.u64(big)[at + 40] = y
+  plan.u64(big)[at + 48] = pw
+  plan.u64(big)[at + 56] = ph
+
+# The selected pixel plane keeps its original byte stride until VideoDSP
+# materializes a padded or wrapped block in the edge-emulation buffer.
+fn vvc_motion_edges plan:mutbytes xs ys widths heights:bytes index hs vs min_cb pic_width wrap_offset reference_ps current_ps edge_pitch stride sb_x sb_y x y w h wrap_enabled before after big -> copies offset new_stride
+  i = index << 1
+  sl = Word(xs.u16(big)[i]) >> hs
+  st = Word(ys.u16(big)[i]) >> vs
+  sr = sl + (Word(widths.u16(big)[i]) >> hs)
+  sb = st + (Word(heights.u16(big)[i]) >> vs)
+  pic = pic_width >> hs
+  wrap = wrap_offset << (min_cb - hs)
+  extra = before + after
+  bw = w + extra
+  bh = h + extra
+  bl = sb_x - before
+  br = sb_x + w + after
+  bt = sb_y - before
+  bb = sb_y + h + after
+  dmvr = sb_x != x || sb_y != y
+  dl = larger(x, sb_x)?
+  dl -= before
+  dr = smaller(x, sb_x)?
+  dr += w + after
+  left_out = less(dl, 0)?
+  right_out = less(pic, dr)?
+  wholly_left = less(0, dr)? == 0
+  wholly_right = less(dl, pic)? == 0
+  if wrap_enabled == 0 || (left_out == 0 && right_out == 0) || wholly_left || wholly_right
+    shift = 0
+    if wrap_enabled != 0 && (left_out != 0 || right_out != 0)
+      if wholly_left
+        shift = wrap
+      else if wholly_right
+        shift = 0 - wrap
+    px = x + shift
+    physical = y * stride + (px << current_ps)
+    cx, pw = clip_axis(px, sl, sr, bl + shift, br + shift, dmvr)?
+    cy, ph = clip_axis(y, st, sb, bt, bb, dmvr)?
+    left_pad = less(cx, before)?
+    top_pad = less(cy, before)?
+    right_fits = less(cx, pw - w - after)?
+    bottom_fits = less(cy, ph - h - after)?
+    if dmvr == 0 && left_pad == 0 && top_pad == 0 && right_fits != 0 && bottom_fits != 0
+      return 0, physical, stride
+    pitch = edge_pitch << current_ps
+    padding = before * stride + (before << current_ps)
+    sext source_pad padding 32
+    source = physical - source_pad
+    copy_request(plan, 0, 0, source, bw, bh, cx - before, cy - before, pw, ph, big)?
+    return 1, before * pitch + (before << current_ps), pitch
+
+  # Both halves share the vertical subpicture intersection. Draw each half
+  # from its wrapped position before returning the interior of the buffer.
+  left = x - before
+  top = y - before
+  if left_out
+    first_w, x0, x1 = 0 - left, left + wrap, 0
+    l0, r0, l1, r1 = bl + wrap, wrap, 0, br
+  else
+    first_w, x0, x1 = pic - left, left, pic - wrap
+    l0, r0, l1, r1 = bl, pic, pic - wrap, br - wrap
+  cx0, pw0 = clip_axis(x0, sl, sr, l0, r0, dmvr)?
+  cx1, pw1 = clip_axis(x1, sl, sr, l1, r1, dmvr)?
+  cy, ph = clip_axis(top, st, sb, bt, bb, dmvr)?
+  row = top * stride
+  copy_request(plan, 0, 0, row + (x0 << reference_ps), first_w, bh, cx0, cy, pw0, ph, big)?
+  copy_request(plan, 64, first_w << reference_ps, row + (x1 << reference_ps), bw - first_w, bh, cx1, cy, pw1, ph, big)?
+  pitch = edge_pitch << reference_ps
+  return 2, before * pitch + (before << reference_ps), pitch
