@@ -2479,7 +2479,7 @@
 +
 +#include "scheduler_io.h"
 +#include "lifecycle_io.h"
-+#include "packet_io.h"
++#include "ffmpeg_scheduler_packet_io.h"
 +#include "mux_io.h"
 +#include "encoder_io.h"
 +#include "streams_io.h"
