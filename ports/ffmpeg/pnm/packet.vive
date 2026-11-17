@@ -155,14 +155,14 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   w = 0
   # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
   # Reject positive prefixes too large for even one line, without waiting for EOF.
-  divmod(ceiling, rem, 2147483646, 1032) ?
+  ceiling = 2147483646 / 1032
   ceiling -= 128
   mode = 1
   packet_field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
   guard got == 1 else wait
   h = 0
   field = (w + 128) * 8
-  divmod(ceiling, rem, 2147483646, field) ?
+  ceiling = 2147483646 / field
   ceiling -= 128
   packet_field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
   guard got == 1 else wait
@@ -277,7 +277,7 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
       acc = 0
       goto next
     value = value *% peak +% half
-    divmod(value, rem, value, limit) ?
+    value = value / limit
     guard peak == 255 else word
     dst[out] = value
     out +%= 1

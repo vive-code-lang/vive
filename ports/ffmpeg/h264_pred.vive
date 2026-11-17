@@ -30,7 +30,7 @@ private fn pred_rows(plane:bytes, start stride rows width)
     pitch = 0 - stride
     select.lt(room, stride, 0x8000000000000000, room, start)
     select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-    divmod(limit, rem, room, last) ?
+    limit = room / last
     guard limit >= pitch
 
 private fn pred_sum(plane:bytes, start step side unit) -> sum

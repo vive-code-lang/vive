@@ -24,7 +24,7 @@ fn pnm_layout(kind width height limit, edit size)
   guard 255 < limit else extent
   row *%= 2
   extent:
-  divmod(room, rem, 2147483647, height) ?
+  room = 2147483647 / height
   guard row <= room
   size = row *% height
 
@@ -126,7 +126,7 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
   half = limit >> 1
   factor = peak <<% shift
   factor +%= half
-  divmod(factor, rem, factor, limit) ?
+  factor = factor / limit
   precision = 1
   guard limit > 255 else next
   precision = 2
@@ -137,7 +137,7 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
       pnm_number(src, edit pos, edit sample)?
       guard sample <= limit
       value = sample *% peak +% half
-      divmod(value, rem, value, limit) ?
+      value = value / limit
       goto write
     if precision == 1
       sample = src[pos]

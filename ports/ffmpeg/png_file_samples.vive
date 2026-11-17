@@ -174,7 +174,7 @@ fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
     goto repeat_gray
   size = 1 <<% depth
   size -%= 1
-  divmod(scale, remainder, 255, size) ?
+  scale = 255 / size
   raw *%= scale
   repeat_gray:
   rgb = raw *% 0x010101

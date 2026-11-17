@@ -16,7 +16,7 @@ private fn play_floor_power(n, edit value)
 fn play_audio_layout(rate channels) -> period packet_frames align
   guard 0 < rate, rate <= 2147483647, 0 < channels, channels <= 8
   v = 0
-  divmod(n, rem, rate, 30) ?
+  n = rate / 30
   play_floor_power(n, edit v)?
   v <<= 1
   if v < 512
@@ -24,7 +24,7 @@ fn play_audio_layout(rate channels) -> period packet_frames align
   # SDL_AudioSpec.samples is an unsigned 16-bit value.
   guard v <= 65535
   block = v
-  divmod(n, rem, rate, 10) ?
+  n = rate / 10
   play_floor_power(n, edit v)?
   packet_frames = v
   period = block
@@ -48,7 +48,7 @@ fn play_wave_seek_bound(target samples packet) -> actual
   if target > samples
     if samples != 0
       last = samples - 1
-      divmod(index, rest, last, packet) ?
+      index = last / packet
       return index * packet
     return 0
   actual = target

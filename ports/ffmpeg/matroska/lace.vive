@@ -115,10 +115,10 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   goto time_range
   fallback:
   # Divide the product only after proving it is representable.
-  divmod(max, residue, 0xffffffffffffffff, count) ?
+  max = 0xffffffffffffffff / count
   guard defaultNs <= max
   total = defaultNs * count
-  divmod(total, residue, total, scale) ?
+  total = total / scale
   time_range:
   guard total <= 0x7fffffffffffffff
   if time != 0x8000000000000000
@@ -135,7 +135,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
       goto emit
     if mode == 2
       size = end - data
-      divmod(size, residue, size, count) ?
+      size = size / count
       goto emit
     mkv_piece(src, mode, index, data, edit read, edit size)?
     emit:

@@ -112,7 +112,7 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, 
   ebml_put_text(edit dst, edit cursor, id, n, first, m, second)?
   id = 0x23e383 # DefaultDuration is in nanoseconds, truncated
   dur = 1000000000 *% fps_den
-  divmod(dur, rem, dur, fps_num) ?
+  dur = dur / fps_num
   ebml_put_uint(edit dst, edit cursor, id, dur)?
   id = 0xe0 # Video
   extent = 1

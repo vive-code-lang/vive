@@ -168,9 +168,9 @@ private fn jpeg_geometry(edit state)
     guard ph == 1, pv == 1
     dimensions:
     tmp = w * ph + mh - 1
-    divmod(pw, rem, tmp, mh) ?
+    pw = tmp / mh
     tmp = h * pv + mv - 1
-    divmod(ht, rem, tmp, mv) ?
+    ht = tmp / mv
     static for (width, source) in [(7, offset), (8, pw), (9, ht)]
       at = base + width
       state[at] = source
@@ -192,7 +192,7 @@ private fn jpeg_lossless_sizes(edit state)
   w = state[0]?
   mh = state[5]?
   w = w + mh - 1
-  divmod(nx, rem, w, mh) ?
+  nx = w / mh
   n = state[2]?
   total = 0
   base = 0
@@ -223,8 +223,8 @@ private fn jpeg_progressive_sizes(edit state)
   mv <<= 3
   w = w + mh - 1
   h = h + mv - 1
-  divmod(nx, rem, w, mh) ?
-  divmod(ny, rem, h, mv) ?
+  nx = w / mh
+  ny = h / mv
   n = state[2]?
   base = 0
   i = 0

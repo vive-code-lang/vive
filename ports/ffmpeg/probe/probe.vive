@@ -73,8 +73,8 @@ fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts 
     goto clock
   n = batch
   clock:
-  divmod(stamp, rem, used, align) ?
-  divmod(dt, rem, n, align) ?
+  stamp = used / align
+  dt = n / align
   pos = origin + used
   length = n
   pts = stamp

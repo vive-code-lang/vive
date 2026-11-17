@@ -47,7 +47,7 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
     guard field <= 0x7fffffff
   static for (source, target, value, field) in [(width, sx, x, nx), (height, sy, y, ny), (width, sw, w, nx), (height, sh, h, ny)]
     tmp = source * target
-    divmod(value, rem, tmp, field) ?
+    value = tmp / field
   w -= x
   h -= y
   guard 0 < w, 0 < h

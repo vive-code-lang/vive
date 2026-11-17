@@ -63,7 +63,7 @@ fn play_duration(src:bytes) -> micros
   guard 48 <= byte, byte <= 57 else suffix
   byte = (byte - 48) * factor
   part += byte
-  divmod(factor, rest, factor, 10) ?
+  factor = factor / 10
   pos += 1
   goto fraction_digits
   suffix:
@@ -74,7 +74,7 @@ fn play_duration(src:bytes) -> micros
     if byte != 115
       if byte == 109
         unit = 1000
-        divmod(part, rest, part, 1000) ?
+        part = part / 1000
         goto last_s
       guard byte == 117
       unit = 1
@@ -85,7 +85,7 @@ fn play_duration(src:bytes) -> micros
       pos += 1
     guard pos == stop
   room = 0x7fffffffffffffff - part
-  divmod(room, rest, room, unit) ?
+  room = room / unit
   guard whole <= room
   whole *= unit
   micros = whole + part

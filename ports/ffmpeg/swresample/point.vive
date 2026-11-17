@@ -15,21 +15,21 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
     guard size <= available
   guard frames != 0 else empty
   size = frames *% denom -% fraction +% increment -% 1
-  divmod(n, rem, size, increment) ?
+  n = size / increment
   n = min(limit, n)
   guard n != 0 else empty
   first = fraction <<% 32
-  divmod(first, rem, first, denom) ?
+  first = first / denom
   first = first +% (index <<% 32) +% 1
   step = increment <<% 32
-  divmod(step, rem, step, denom) ?
+  step = step / denom
   step +%= 1
   # Dividing the available address range first avoids overflow when a foreign
   # caller supplies individually valid but incompatible cursor/step/count.
   bound = frames <<% 32
   guard first < bound
   room = bound -% first -% 1
-  divmod(room, rem, room, step) ?
+  room = room / step
   guard (n -% 1) <= room
   advance = n *% increment +% fraction
   divmod(consumed, frac, advance, denom) ?

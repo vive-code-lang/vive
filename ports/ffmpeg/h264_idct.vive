@@ -11,7 +11,7 @@ private fn geometry(pixels block:bytes, stride) -> origin
   n = pixels.len
   guard n >= 4
   n -= 4
-  divmod(limit, rem, n, 3) ?
+  limit = n / 3
   magnitude = 0 - stride
   select.lt(magnitude, stride, 0x8000000000000000, stride, magnitude)
   guard limit >= magnitude

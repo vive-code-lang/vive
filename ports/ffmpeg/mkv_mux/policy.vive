@@ -112,7 +112,7 @@ fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks
   guard use <= 0x7fffffffffffffff
   if use != 0
     use += 500
-    divmod(ticks, rem, use, 1000) ?
+    ticks = use / 1000
     known = 1
     return
   return 0, 0

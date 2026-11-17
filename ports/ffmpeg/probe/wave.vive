@@ -96,9 +96,9 @@ fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
   divmod(count, rem, frames, channels) ?
   guard rem == 0 else sanity
   value = bits * 13
-  divmod(max, ignore, 0xffffffffffffffff, value) ?
+  max = 0xffffffffffffffff / value
   guard frames <= max else sanity
-  divmod(max, ignore, 0xffffffffffffffff, 10) ?
+  max = 0xffffffffffffffff / 10
   guard totalBits <= max else sanity
   value = frames * bits
   upper = value * 13

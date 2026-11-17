@@ -50,8 +50,8 @@ fn rawenc_adx_trailer(io seekable size channels) -> patched
   negative = count >> 63
   if negative != 0
     count = 0 -% count
-  divmod(count, spare, count, channels) ?
-  divmod(count, spare, count, 18) ?
+  count = count / channels
+  count = count / 18
   count <<%= 5
   if negative != 0
     count = 0 -% count

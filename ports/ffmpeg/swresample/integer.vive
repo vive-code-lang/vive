@@ -60,7 +60,7 @@ private fn swr_int_interpolate(a b fraction denom unit) -> out
   sar(sign, delta, 63, 64)
   delta ^= sign
   delta -= sign
-  divmod(q, rem, delta, denom) ?
+  q = delta / denom
   q ^= sign
   q -= sign
   if unit == 2

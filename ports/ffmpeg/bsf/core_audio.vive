@@ -64,7 +64,7 @@ private fn ac3_size(code sr) -> total
     goto done
   words = rate *% 320
   scale = 147
-  divmod(words, rest, words, scale) ?
+  words = words / scale
   words +%= code & 1
   done:
   total = words <<% 1

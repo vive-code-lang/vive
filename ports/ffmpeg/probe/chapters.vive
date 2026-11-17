@@ -122,7 +122,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
     guard seen != 0, size >= 4 else scan
     count = src.u32le[pos]
     room = size - 4
-    divmod(max, rem, room, 24) ?
+    max = room / 24
     guard count <= max else scan
     start = pos + 4
     room = count * 24

@@ -149,7 +149,7 @@ fn avi_index_bitrate(bytes first last scale rate) -> bitrate
   let value
   guard first < last, 0 < scale, rate <= 0x7fffffff
   ticks = last - first
-  divmod(cap, rem, 0x7fffffffffffffff, scale) ?
+  cap = 0x7fffffffffffffff / scale
   guard ticks <= cap
   den = ticks * scale
   num = rate * 8

@@ -21,7 +21,7 @@ fn rechunk_setup(channels rate bits fixed num den) -> width
   minimum = av_rescale_q_rnd(frame, rate, one, num, den, round)?
   validate:
   guard 0 < minimum
-  divmod(limit, rest, 0x7fffffff, sample) ?
+  limit = 0x7fffffff / sample
   guard minimum < limit
   width = sample
 

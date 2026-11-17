@@ -92,7 +92,7 @@ fn rechunk_filter(job samples width pad silence_class eof) -> status
   drop(rc)
   append:
   invoke copy_bytes(job, count) ?
-  divmod(drained, rem, count, width) ?
+  drained = count / width
   invoke drain(job, count, drained) ?
   if (inbytes -% count) == 0
     invoke clear_input(job) ?
@@ -119,7 +119,7 @@ fn rechunk_filter(job samples width pad silence_class eof) -> status
   invoke sizes(job, inbytes, staged) ?
   guard staged != 0 else failed
   if pad == 0
-    divmod(duration, rem, staged, width) ?
+    duration = staged / width
     invoke move_staged(job) ?
     goto finish
   invoke rechunk_silence(silence_class, fill) ?

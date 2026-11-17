@@ -75,7 +75,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   stride = 4
   header:
   groups = width + group - 1
-  divmod(groups, spare, groups, group) ?
+  groups = groups / group
   n = src.len
   flags = src.u32be[0]
   stop = flags & 0x3fffffff

@@ -59,7 +59,7 @@ private fn amr_running_rate(size total count) -> sum blocks rate
   guard total < (0xffffffffffffffff -% size)
   bytes = total +% size
   frames = count +% 1
-  divmod(average, remainder, bytes, frames) ?
+  average = bytes / frames
   rate = average *% 400
   sum = bytes
   blocks = frames

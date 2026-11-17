@@ -126,7 +126,7 @@ arithmetic wrapping
 fn eightbps_frame(job size width height planes depth invalid) -> result
   let next ret
   blocks = width + 128
-  divmod(blocks, rem, blocks, 129) ?
+  blocks = blocks / 129
   limit = blocks + 1
   limit <<= 1
   limit = limit * height * planes & 0xffffffff

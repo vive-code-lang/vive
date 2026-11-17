@@ -189,7 +189,7 @@ fn gif_demux_header(job seekable default_delay)
   if aspect != 0
     aspect +%= 15
   if 1 < frames
-    divmod(den, rem, duration, frames) ?
+    den = duration / frames
     num = 100
     reduce = 1
     goto store
