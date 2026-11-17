@@ -80,6 +80,13 @@ or OS close effects. Native owning ABI and broader incoming conventions remain
 excluded. Continue beyond the open minimum
 2x whole-task goal rather than treating punctuation savings as its gate.
 
+S-MODULE-018 now qualifies exact private stored-envelope returns from the original
+explicit take formal after scalar work. Its [gate](tests/modules/private-envelope-returns/README.md)
+passes 23 focused methods and 36 Reference / 72 native observations, preserving
+exact mapping, selected cleanup and the Source-only owner ABI. Next inspect direct
+returned private helper calls as ordinary acyclic composition; avoid per-depth
+special cases and preserve exact signatures, custody and public authority.
+
 ## Shared lowering mechanisms: next implementation
 
 The private-signature experiment initially infers only monomorphic word types

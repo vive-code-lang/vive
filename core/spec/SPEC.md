@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.257 / contract 269.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.258 / contract 270.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -341,6 +341,18 @@ the modeled-machine/native correspondence boundary. Reference held0 and native
 word/sentinel/canary observations do not establish native exact-finalizer/free
 counts or OS once-close behavior.
 [Surface optional-owner rule](../../surface/spec/SPEC.md#s-module-017).
+
+Surface S-MODULE-018 separately admits an exact private named-envelope formal
+return after scalar work. Core uses existing typed moves, consumed input masks,
+distinct success-only stored outputs and ordinary call/cleanup continuations.
+The frontend checks the private exact nominal, provider mapping and formal
+origin; it preserves the public-provider and public-consumer return exclusions.
+No Core instruction, representation, native owning ABI, grant or proof changes.
+The 23-method focused suite and finite gate at `df50ab3a5` / tools `f3ba2aeab`
+pass 36 Reference and 72 native observations across four cells over nine repeated
+contexts. Words/sentinels/canaries and held0 do not measure exact native finalizer
+counts or helper entry, or prove general frontend/native correspondence.
+[Surface private-return rule](../../surface/spec/SPEC.md#s-module-018).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

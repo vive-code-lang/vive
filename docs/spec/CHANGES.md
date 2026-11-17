@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 258 / contract 270 — exact private stored-envelope returns
+
+S-MODULE-018 admits an explicit private helper returning its exact private stored
+input envelope from the original take formal after scalar bind/assign work.
+Mapping, nominal identity, formal origin, custody and conditional cleanup remain
+checked. Public helper/result promotion, inferred outputs, returned aliases,
+constructors and direct returned calls remain excluded. S-MODULE-014/016/017 and
+existing product/Result profiles retain their separate boundaries.
+
+Both references and VC-003/VC-012 mappings use existing Core moves, consumed input
+masks and success-only stored outputs; no instruction, layout, ABI, grant or proof
+changes. Implementation/tools f3ba2aeab passes 23 focused methods. The finite gate
+at df50ab3a5 passes 26 commands, 36 Reference and 72 native observations over nine
+repeated contexts/four cells. Finalizer counts and helper entry remain unobserved;
+no full-task, performance or native theorem claim follows. Source review remains
+separate and must be refreshed by the integrating owner.
+
 ## Draft 257 / contract 269 — optional ownership in stored-sum inputs
 
 S-MODULE-017 extends private/public stored-sum consumers with empty/scalar-only
@@ -4536,3 +4553,5 @@ no edition/contract bump or interface-lock refresh is required for these finite
 receipts. General editor, captured-basis, cost and native-proof limits remain.
 
 Interface review at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`: Reviewed S-MODULE-017 optional-owner shape: existential ordinary owner with per-arm owner/field bounds, exact stored mapping, existing conditional cleanup and unchanged copyable sums, closure/modes/ABI
+
+Interface review at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`: Reviewed S-MODULE-018 private exact stored-envelope returns, explicit formal origins, scalar prefix eligibility and unchanged Core call/cleanup boundaries

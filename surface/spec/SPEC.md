@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.257 / contract 269.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.258 / contract 270.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4592,8 +4592,8 @@ result MUST be scalar or `Result` with scalar success and error contracts. The
 helper in S-MODULE-015 MUST have a private Source statement body. Public
 consumers require the separate S-MODULE-016 profile; provider bindings,
 incoming-carrier inference and native owning entries remain excluded.
-Nested owning outcomes/products, borrowed or pending payloads and carrier returns
-are not admitted by this rule. Existing product/Result consumers retain their
+Nested owning outcomes/products and borrowed/pending payloads remain excluded.
+Exact private formal returns require the separate S-MODULE-018 profile. Existing product/Result consumers retain their
 separate contract; this rule does not alter that profile.
 
 ```vive
@@ -4720,7 +4720,9 @@ finalize. Nominal identity, original finalizer origin, public closure and provid
 binding authority are unchanged. This extension grants no nested/product/loan/
 pending payload, extra owning input, carrier inference or constructor permission.
 Unmapped lookalikes remain excluded; public owning entries still refuse `S_ENTRY`.
-There is no new ABI, default, representation or automatic normal-exit policy.
+Exact private formal returns require separate S-MODULE-018; public carrier
+returns are not granted. There is no new ABI, default, representation or automatic
+normal-exit policy.
 
 The [optional-owner packet](../tests/modules/optional-owning-consumers/README.md)
 reuses the existing stored `Delivery` provider and matching control. The private
@@ -4736,6 +4738,49 @@ All 206 commands have their expected statuses, including eight native-entry
 words, sentinels and canaries. Neither measures exact native finalizer/free counts
 or external OS close behavior. Zero held elements do not remove those limits.
 No native theorem, whole-agent cost or performance gain is established.
+
+<a id="s-module-018"></a>
+**S-MODULE-018 - Exact private stored-envelope returns.** A private authored
+helper MAY return its original explicitly taken stored named envelope. Both the
+helper and result nominal MUST be private. The explicit result MUST be the exact
+input Source nominal with an existing checked provider storage mapping. There
+MUST be exactly one explicit `take` envelope input; extras MUST have explicit
+scalar value contracts. S-MODULE-015/017 arm-shape and linearity rules still apply.
+
+The final statement MUST be `return formal;`, naming that original input binding.
+Preceding statements MAY only bind or assign scalar values under existing type,
+range, effect and custody checks. The resolved return origin MUST be the formal;
+an alias or equal physical carrier cannot substitute for that identity.
+
+```vive
+relay_delivery(take held:Delivery,gate:Guard)->Delivery {
+  checked:Tiny := Tiny(gate);
+  return held;
+}
+```
+
+Successful return moves the complete active envelope into the caller's distinct
+success-only output without destructuring, retagging, copying or finalizing it.
+Caller arguments evaluate before transfer; a helper guard trap selects only its
+active input cleanup and publishes no envelope. After successful return the
+caller owns the returned envelope and its later trap/settlement obligations;
+the old caller input and helper duty MUST NOT be finalized a second time.
+Empty/scalar-only arms remain linear envelopes but introduce no resource duty.
+
+Public helper/result promotion, inferred outputs, returned aliases, constructors,
+direct returned helper calls, additional owners and nested/pending payloads are
+not granted. S-MODULE-014 public-provider returns and S-MODULE-016 public consumers
+retain their separate conditions. Provider/finalizer authority and native owning
+entry refusal remain unchanged; there is no new representation or ABI.
+
+The [frozen packet](../tests/modules/private-envelope-returns/CONTRACT.md) retains
+its earlier scalar-output refusal separately. The 23-method focused suite passes.
+The finite gate at `df50ab3a5` / tools `f3ba2aeab` passes 36 Reference and 72 native
+O0/O2 observations across four control/candidate and call-mode cells, repeating
+nine normal/helper-guard/caller-guard contexts. All 26 commands exit0. Both Result
+words, sentinels/canaries and Reference held0 are observed; exact native finalizer
+counts and helper entry are not. No whole-agent cost, performance or native
+refinement theorem follows from these repeated finite observations.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

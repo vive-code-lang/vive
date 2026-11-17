@@ -1,0 +1,31 @@
+# Private envelope returns
+
+A private helper can validate scalar inputs and return its exact stored envelope
+without unpacking it. The explicit result and taken formal share the same mapped
+private nominal; ordinary ownership checks transfer custody to the caller.
+
+```vive
+relay_delivery(take held:Delivery,gate:Guard)->Delivery {
+  checked:Tiny := Tiny(gate);
+  return held;
+}
+```
+
+[S-MODULE-018](../../../spec/SPEC.md#s-module-018) defines the bounded profile.
+The frozen [contract](CONTRACT.md), source recipes and expected values predate
+implementation. Their original "unimplemented" status is historical.
+
+The baseline at `8f9c76005` passes six expected command statuses: both control
+Source/Core paths admit, while both candidates refuse the original scalar-output
+gate. Implementation and all five tools at `f3ba2aeab` pass 23 focused methods.
+The [runtime receiver](check.py) at `df50ab3a5` passes 26 commands, 36 Reference
+and 72 native observations across four cells, inline/shared calls and O0/O2.
+Nine contexts reuse three normal stimuli plus six helper/caller guard placements.
+Both Result words, trap sentinels and output canaries match. All eight owned
+libraries were closed and retired (131,072 allocated bytes).
+
+Native finalizer/free counts, helper-entry timing and OS effects are unobserved.
+This adds no public owning return, constructor, inferred result, alias/direct-call
+return convention or native owner ABI. The earlier full 2,843-test checkpoint
+belongs to `87b71c89c`, before this feature; no fresh full, performance, deployment
+or whole-agent token claim follows from this gate.

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.257",
+  "edition": "0.1-draft.258",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 269,
-  "core_reviewed_commit": "05af412ca0f5bb3aec144cd6c9dff857e13a86e3",
+  "contract_revision": 270,
+  "core_reviewed_commit": "7ad8526b1d3b552305653f8f1e0c9f288a284b6d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -349,7 +349,7 @@
         "profile_cases": "surface/tests/modules/incoming-owning-sums/PROFILE-CASES.json",
         "behavior_cases": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
         "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
-        "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. Public helpers require separate S-MODULE-016; no native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention. Optional-owner alternatives require separate S-MODULE-017.",
+        "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. Public helpers require separate S-MODULE-016; no native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention. Optional-owner alternatives require separate S-MODULE-017. Exact private formal returns require S-MODULE-018.",
         "core_compatibility": "Existing exact provider nominal mapping, typed calls, consumed-input exit masks, stored variants and selected finalizers. No Core instruction, layout, ABI, grant or proof change; Source visibility and finalizer authority remain unchanged.",
         "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
         "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
@@ -394,12 +394,26 @@
         "public_facade": "surface/tests/modules/optional-owning-consumers/public.py",
         "existing_provider": "surface/tests/libraries/variant-results/provider.vive",
         "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
-        "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission.",
+        "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission. Exact private formal returns require separate S-MODULE-018; no public carrier-return promotion.",
         "core_compatibility": "Existing typed case/match, stored carrier transfers, consumed-input exits and conditional selected cleanup. Entirely scalar sums retain copyable value behavior; no Core instruction, representation, word ABI, grant or proof change.",
         "evidence_limits": "20 focused admission methods pass. Guarded runtime: 112 Reference/224 native observations across 32 cells over 14 repeated placement/refinement contexts; 206 commands, 198 zero and eight expected native-entry S_ENTRY wrapper exits 2; process/outer exit 0. Original private/public baselines remain distinct. Reference observes both Result words and held0; native observes words/sentinels/canaries, not finalizer/free counts or OS/file effects. No independent-history inflation, native theorem, whole-agent cost or performance claim.",
         "runtime_receiver": "surface/tests/modules/optional-owning-consumers/check.py",
         "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
         "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f"
+      },
+      "private_envelope_returns": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-MODULE-018",
+        "guide": "surface/tests/modules/private-envelope-returns/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_private_envelope_returns.py",
+        "cases": "surface/tests/modules/private-envelope-returns/CASES.json",
+        "negative_cases": "surface/tests/modules/private-envelope-returns/NEIGHBORS.json",
+        "implementation_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+        "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
+        "tools_source": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+        "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI.",
+        "core_compatibility": "Existing typed move to distinct success-only output, consumed-input exits and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. S-MODULE-014/publicOwning gates and product/Result return profiles remain separate.",
+        "evidence_limits": "23 focused methods pass. Runtime: 26 commands all exit0, 36 Reference/72 native observations across four cells repeating nine normal/helper/caller guard contexts; process/outer0. Both Result words/sentinels/canaries and Reference held0 observed, not exact native finalizer counts or helper entry. Eight libraries closed/retired (131072 allocated bytes). Original refusal retained; no independent-history inflation, whole-agent cost, performance or native theorem."
       }
     },
     {
@@ -1240,7 +1254,7 @@
         "profile_cases": "surface/tests/modules/incoming-owning-sums/PROFILE-CASES.json",
         "behavior_cases": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
         "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
-        "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. Public helpers require separate S-MODULE-016; no native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention. Optional-owner alternatives require separate S-MODULE-017.",
+        "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. Public helpers require separate S-MODULE-016; no native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention. Optional-owner alternatives require separate S-MODULE-017. Exact private formal returns require S-MODULE-018.",
         "core_compatibility": "Existing exact provider nominal mapping, typed calls, consumed-input exit masks, stored variants and selected finalizers. No Core instruction, layout, ABI, grant or proof change; Source visibility and finalizer authority remain unchanged.",
         "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
         "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
@@ -1272,12 +1286,26 @@
         "public_facade": "surface/tests/modules/optional-owning-consumers/public.py",
         "existing_provider": "surface/tests/libraries/variant-results/provider.vive",
         "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
-        "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission.",
+        "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission. Exact private formal returns require separate S-MODULE-018; no public carrier-return promotion.",
         "core_compatibility": "Existing typed case/match, stored carrier transfers, consumed-input exits and conditional selected cleanup. Entirely scalar sums retain copyable value behavior; no Core instruction, representation, word ABI, grant or proof change.",
         "evidence_limits": "20 focused admission methods pass. Guarded runtime: 112 Reference/224 native observations across 32 cells over 14 repeated placement/refinement contexts; 206 commands, 198 zero and eight expected native-entry S_ENTRY wrapper exits 2; process/outer exit 0. Original private/public baselines remain distinct. Reference observes both Result words and held0; native observes words/sentinels/canaries, not finalizer/free counts or OS/file effects. No independent-history inflation, native theorem, whole-agent cost or performance claim.",
         "runtime_receiver": "surface/tests/modules/optional-owning-consumers/check.py",
         "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
         "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f"
+      },
+      "private_envelope_returns": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-MODULE-018",
+        "guide": "surface/tests/modules/private-envelope-returns/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_private_envelope_returns.py",
+        "cases": "surface/tests/modules/private-envelope-returns/CASES.json",
+        "negative_cases": "surface/tests/modules/private-envelope-returns/NEIGHBORS.json",
+        "implementation_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+        "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
+        "tools_source": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+        "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI.",
+        "core_compatibility": "Existing typed move to distinct success-only output, consumed-input exits and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. S-MODULE-014/publicOwning gates and product/Result return profiles remain separate.",
+        "evidence_limits": "23 focused methods pass. Runtime: 26 commands all exit0, 36 Reference/72 native observations across four cells repeating nine normal/helper/caller guard contexts; process/outer0. Both Result words/sentinels/canaries and Reference held0 observed, not exact native finalizer counts or helper entry. Eight libraries closed/retired (131072 allocated bytes). Original refusal retained; no independent-history inflation, whole-agent cost, performance or native theorem."
       }
     },
     {
@@ -7030,7 +7058,7 @@
       "profile_cases": "surface/tests/modules/incoming-owning-sums/PROFILE-CASES.json",
       "behavior_cases": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
       "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
-      "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. Public helpers require separate S-MODULE-016; no native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention. Optional-owner alternatives require separate S-MODULE-017.",
+      "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. Public helpers require separate S-MODULE-016; no native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention. Optional-owner alternatives require separate S-MODULE-017. Exact private formal returns require S-MODULE-018.",
       "core_compatibility": "Existing exact provider nominal mapping, typed calls, consumed-input exit masks, stored variants and selected finalizers. No Core instruction, layout, ABI, grant or proof change; Source visibility and finalizer authority remain unchanged.",
       "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
       "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
@@ -7075,12 +7103,26 @@
       "public_facade": "surface/tests/modules/optional-owning-consumers/public.py",
       "existing_provider": "surface/tests/libraries/variant-results/provider.vive",
       "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
-      "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission.",
+      "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission. Exact private formal returns require separate S-MODULE-018; no public carrier-return promotion.",
       "core_compatibility": "Existing typed case/match, stored carrier transfers, consumed-input exits and conditional selected cleanup. Entirely scalar sums retain copyable value behavior; no Core instruction, representation, word ABI, grant or proof change.",
       "evidence_limits": "20 focused admission methods pass. Guarded runtime: 112 Reference/224 native observations across 32 cells over 14 repeated placement/refinement contexts; 206 commands, 198 zero and eight expected native-entry S_ENTRY wrapper exits 2; process/outer exit 0. Original private/public baselines remain distinct. Reference observes both Result words and held0; native observes words/sentinels/canaries, not finalizer/free counts or OS/file effects. No independent-history inflation, native theorem, whole-agent cost or performance claim.",
       "runtime_receiver": "surface/tests/modules/optional-owning-consumers/check.py",
       "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
       "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f"
+    },
+    "private_envelope_returns": {
+      "status": "finite-source-reference-native-pass",
+      "rule": "S-MODULE-018",
+      "guide": "surface/tests/modules/private-envelope-returns/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_private_envelope_returns.py",
+      "cases": "surface/tests/modules/private-envelope-returns/CASES.json",
+      "negative_cases": "surface/tests/modules/private-envelope-returns/NEIGHBORS.json",
+      "implementation_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+      "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
+      "tools_source": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+      "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI.",
+      "core_compatibility": "Existing typed move to distinct success-only output, consumed-input exits and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. S-MODULE-014/publicOwning gates and product/Result return profiles remain separate.",
+      "evidence_limits": "23 focused methods pass. Runtime: 26 commands all exit0, 36 Reference/72 native observations across four cells repeating nine normal/helper/caller guard contexts; process/outer0. Both Result words/sentinels/canaries and Reference held0 observed, not exact native finalizer counts or helper entry. Eight libraries closed/retired (131072 allocated bytes). Original refusal retained; no independent-history inflation, whole-agent cost, performance or native theorem."
     }
   }
 }
