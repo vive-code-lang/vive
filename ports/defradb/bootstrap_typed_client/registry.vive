@@ -39,7 +39,7 @@ private fn create_collection: create_collection_signature
 
 private fn drop_collection: create_collection_signature
   let entry:CollectionEntry
-  with edit registry as entries
+  with edit registry as ..
     if try slots.take(entries, scope, entry)
       drop(entry)
       code = 0
