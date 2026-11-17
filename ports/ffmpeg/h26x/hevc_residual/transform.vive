@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC residual reconstruction (H.265 8.6), FFmpeg hevc/cabac.c.
+import ../hevc_dsp/transform.vive
+places: word
+arithmetic wrapping
+
+fn hevc_residual_transform edit coeffs tmp:mutbytes log_size depth big chroma bypass intra mode skip rdpcm direction implicit rotate x y
+  n = 1 << log_size
+  axial = mode == 10 || mode == 26
+  if bypass != 0
+    if rdpcm != 0 || (implicit != 0 && axial != 0)
+      vertical = direction
+      if implicit != 0
+        vertical = mode == 26
+      hevc_rdpcm(edit coeffs, n, vertical, big)?
+    return
+  if skip != 0
+    if rotate != 0 && log_size == 2 && intra != 0
+      i = 0
+      while i < 8
+        a = i * 2
+        b = (15 - i) * 2
+        first = coeffs.u16le[a]
+        second = coeffs.u16le[b]
+        coeffs.u16le[a] = second
+        coeffs.u16le[b] = first
+        i += 1
+    hevc_dequant(edit coeffs, log_size, depth, big)?
+    if rdpcm != 0 || (implicit != 0 && intra != 0 && axial != 0)
+      vertical = mode == 26
+      if rdpcm != 0
+        vertical = direction
+      hevc_rdpcm(edit coeffs, n, vertical, big)?
+    return
+  if intra != 0 && chroma == 0 && log_size == 2
+    hevc_inverse_transform(edit coeffs, edit tmp, 4, 4, depth, big, 1)?
+    return
+  furthest = max(x, y)
+  if furthest == 0
+    hevc_inverse_dc(edit coeffs, depth, big)?
+    return
+  limit = x + y + 4
+  if furthest < 4
+    limit = min(limit, 4)
+  else if furthest < 8
+    limit = min(limit, 8)
+  else if furthest < 12
+    limit = min(limit, 24)
+  hevc_inverse_transform(edit coeffs, edit tmp, n, limit, depth, big, 0)?
