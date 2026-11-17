@@ -104,28 +104,6 @@
 +#endif
  }
  
---- a/libswscale/rgb2rgb.c
-+++ b/libswscale/rgb2rgb.c
-@@ -118,4 +118,19 @@
- #include "rgb2rgb_template.c"
- 
-+#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
-+int ff_vive_pack422_slice(SwsInternal *c, const uint8_t *const src[], const int ss[],
-+                          int y, int h, uint8_t *const dst[], const int ds[], int vertical, int uyvy)
-+{
-+    int group = HAVE_FAST_64BIT ? 2 : 1;
-+#if ARCH_X86
-+    if (yv12toyuy2 != yv12toyuy2_c)
-+        group = 8;
-+#endif
-+    return pack_422_planes(ff_vive_sws_frame(c, 0), ff_vive_sws_frame(c, 1), src[0], src[1], src[2],
-+                           dst[0] + (ptrdiff_t)y * ds[0], c->opts.src_w, h, ss[0], ss[1],
-+                           ss[2], ds[0], vertical, uyvy, group);
-+}
-+#endif
-+
- /*
-  * RGB15->RGB16 original by Strepto/Astral
 --- a/libswscale/swscale_internal.h
 +++ b/libswscale/swscale_internal.h
 @@ -1006,4 +1006,8 @@
@@ -133,7 +111,7 @@
   */
 +#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
 +int ff_vive_pack422_slice(SwsInternal *c, const uint8_t *const src[], const int ss[],
-+                          int y, int h, uint8_t *const dst[], const int ds[], int vertical, int uyvy);
++                          int y, int h, uint8_t *const dst[], const int ds[], int vertical, int uyvy, int group);
 +#endif
  void ff_get_unscaled_swscale(SwsInternal *c);
  void ff_get_unscaled_swscale_ppc(SwsInternal *c);
@@ -144,7 +122,7 @@
  {
 +#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
 +    return ff_vive_pack422_slice(c, src, srcStride, srcSliceY, srcSliceH,
-+                                        dstParam, dstStride, 2, 0);
++                                        dstParam, dstStride, 2, 0, 0);
 +#else
      uint8_t *dst = dstParam[0] + dstStride[0] * srcSliceY;
  
@@ -159,7 +137,7 @@
  {
 +#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
 +    return ff_vive_pack422_slice(c, src, srcStride, srcSliceY, srcSliceH,
-+                                        dstParam, dstStride, 2, 1);
++                                        dstParam, dstStride, 2, 1, 0);
 +#else
      uint8_t *dst = dstParam[0] + dstStride[0] * srcSliceY;
  
@@ -174,7 +152,7 @@
  {
 +#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
 +    return ff_vive_pack422_slice(c, src, srcStride, srcSliceY, srcSliceH,
-+                                        dstParam, dstStride, 1, 0);
++                                        dstParam, dstStride, 1, 0, 0);
 +#else
      uint8_t *dst = dstParam[0] + dstStride[0] * srcSliceY;
  
@@ -189,12 +167,42 @@
  {
 +#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
 +    return ff_vive_pack422_slice(c, src, srcStride, srcSliceY, srcSliceH,
-+                                        dstParam, dstStride, 1, 1);
++                                        dstParam, dstStride, 1, 1, 0);
 +#else
      uint8_t *dst = dstParam[0] + dstStride[0] * srcSliceY;
  
 @@ -419,4 +438,5 @@
  
+     return srcSliceH;
++#endif
+ }
+ 
+--- a/libswscale/ppc/yuv2yuv_altivec.c
++++ b/libswscale/ppc/yuv2yuv_altivec.c
+@@ -38,4 +38,7 @@
+                                        const int dstStride_a[])
+ {
++#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
++    return ff_vive_pack422_slice(c, src, srcStride, srcSliceY, srcSliceH, dstParam, dstStride_a, 2, 0, 16);
++#else
+     uint8_t *dst = dstParam[0] + dstStride_a[0] * srcSliceY;
+     // yv12toyuy2(src[0], src[1], src[2], dst, c->opts.src_w, srcSliceH,
+@@ -107,4 +110,5 @@
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+@@ -114,4 +118,7 @@
+                                        const int dstStride_a[])
+ {
++#if CONFIG_LIBVIVE_SWSCALE_YUVPACK
++    return ff_vive_pack422_slice(c, src, srcStride, srcSliceY, srcSliceH, dstParam, dstStride_a, 2, 1, 16);
++#else
+     uint8_t *dst = dstParam[0] + dstStride_a[0] * srcSliceY;
+     // yv12toyuy2(src[0], src[1], src[2], dst, c->opts.src_w, srcSliceH,
+@@ -182,4 +189,5 @@
+     }
      return srcSliceH;
 +#endif
  }
