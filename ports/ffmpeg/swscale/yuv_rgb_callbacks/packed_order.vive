@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswscale/yuv2rgb.c, Copyright (c) 2001-2007 Michael Niedermayer.
+import ordered_io.vive
+import scalar_order.vive
+import lookup_offsets.vive
+import ../planar_color.vive
+import ../direct_rgb.vive
+
+places: word
+places table entries:bytes
+arithmetic wrapping
+
+private fn native_pixels job row x start end bpp round nv rs gs bs ashift cy rv bu gu gv bias y0 y1 y2 y3 u0 u1 u2 u3 v0 v1 a0 a1 a2 a3
+  let u v
+  for i in start..end
+    col = i >> 1
+    if nv != 0
+      pos = col << 1
+      u = sws_yuv_lane(u0, u1, u2, u3, pos + nv - 1)?
+      v = sws_yuv_lane(u0, u1, u2, u3, pos + 2 - nv)?
+    else
+      u = sws_yuv_lane(u0, u1, 0, 0, col)?
+      v = sws_yuv_lane(v0, v1, 0, 0, col)?
+    rc, gc, bc = sws_high_chroma(u << 3, v << 3, rv, bu, gu, gv, 1024, 16 - round)?
+    l = sws_yuv_lane(y0, y1, y2, y3, i)?
+    r, g, b = sws_direct_pixel(l, bias, cy, round, rc, gc, bc)?
+    value = r << rs | g << gs | b << bs
+    if bpp == 4
+      a = sws_yuv_lane(a0, a1, a2, a3, i)?
+      value |= a << ashift
+    sws_yuv_write(job, 0, row, (x + i) * bpp, bpp, value)?
+
+private fn native_group job row cr x count rows kind nv bpp alpha rs gs bs ashift cy rv bu gu gv bias
+  y0, y1, y2, y3 = sws_yuv_words(job, 0, row, x, count)?
+  z0 = z1 = z2 = z3 = 0
+  if rows == 2
+    z0, z1, z2, z3 = sws_yuv_words(job, 0, row + 1, x, count)?
+  let u0 u1 u2 u3
+  v0 = v1 = 0
+  if nv == 0
+    u0, u1, u2, u3 = sws_yuv_words(job, 1, cr, x >> 1, count >> 1)?
+    v0, v1, _, _ = sws_yuv_words(job, 2, cr, x >> 1, count >> 1)?
+  else
+    u0, u1, u2, u3 = sws_yuv_words(job, 1, cr, x, count)?
+  a0 = a1 = a2 = a3 = 0xffffffffffffffff
+  if alpha
+    a0, a1, a2, a3 = sws_yuv_words(job, 3, row, x, count)?
+  round = kind == 1
+  # LSX publishes the first eight pixels of both rows before the high halves.
+  step = if kind == 4 then 8 else count
+  start = 0
+  while start < count
+    end = min(count, start + step)
+    native_pixels(job, row, x, start, end, bpp, round, nv, rs, gs, bs, ashift, cy, rv, bu, gu, gv, bias, y0, y1, y2, y3, u0, u1, u2, u3, v0, v1, a0, a1, a2, a3)?
+    if rows == 2
+      native_pixels(job, row + 1, x, start, end, bpp, round, nv, rs, gs, bs, ashift, cy, rv, bu, gu, gv, bias, z0, z1, z2, z3, u0, u1, u2, u3, v0, v1, a0, a1, a2, a3)?
+    start = end
+
+fn sws_yuv_packed_order job table entries layout bpp kind sub width height alpha nv rs gs bs ashift cy rv bu gu gv bias
+  row = 0
+  while row < height
+    rows = 1
+    if kind == 0 || kind >= 4
+      rows = min(2, height - row)
+    if kind == 0
+      sws_yuv_scalar_pairs(job, table, entries, row, rows, 0, width, sub, layout, bpp, alpha, 0, 0)?
+    else
+      cr = row
+      if sub == 0
+        cr = row >> 1
+        if kind == 1
+          cr = (row + (height & 1)) >> 1
+      x = 0
+      while x < width
+        count = min(16, width - x)
+        if kind == 5 && count < 16 && count > 8
+          count = 8
+        if kind == 4 && count < 16
+          # LSX samples chroma once and writes the top then bottom pair.
+          for pair in (x >> 1)..(width >> 1)
+            u = sws_yuv_read(job, 1, cr, pair, 1)?
+            v = sws_yuv_read(job, 2, cr, pair, 1)?
+            rl, gl, bl = sws_yuv_offsets(entries, u, v)?
+            for dy in 0..rows
+              sws_yuv_put_pair(job, table, entries, rl, gl, bl, row + dy, pair << 1, layout, bpp, 0, 0, 0, 0)?
+          x = width
+        else
+          native_group(job, row, cr, x, count, rows, kind, nv, bpp, alpha, rs, gs, bs, ashift, cy, rv, bu, gu, gv, bias)?
+          x += count
+    row += rows
