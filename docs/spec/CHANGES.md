@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 225 / contract 237 — frame calls with visible signatures
+
+S-FRAME-001 resolves an ordinary procedure as a frame call when its explicit continuation, forwarding operands or operation condition select that convention. The physical argument positions, loan origins and refusal payloads retain their Core meaning.
+
 ## Draft 224 / contract 236 — explicit word arithmetic for logical procedures
 
 S-FRAME-001 admits a lexical choice of checked or wrapping 64-bit arithmetic. The frontend emits the existing Core word operations. Source modules choose their own semantics independently of the importer.
@@ -4237,3 +4241,5 @@ Interface review at `3396ae2166b1be2bc7370b32a963152a40025a3c`: Review direct st
 Interface review at `d052ab0c859ab746b21cbe3458363762ab876ebe`: Review checked byte-view equality, exact quoted pattern matches and ordered guards.
 
 Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical checked and wrapping word arithmetic in logical Surface procedures.
+
+Interface review at `65c137e4fffd885dc7c0e30bf66456ec9c8014f8`: Review declared frame calls with explicit outcomes or forwarded places.
