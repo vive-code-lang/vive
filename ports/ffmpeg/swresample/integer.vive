@@ -75,6 +75,7 @@ fn fir_integer src bank:bytes edit dst:mutbytes count taps stride phases phase f
   let source index
   if unit != 2
     guard unit == 4
+  lanes = 1
   source, index = fir_window(..)?
   f = fraction
   guard count != 0 else finish

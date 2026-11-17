@@ -1,4 +1,4 @@
-"""Run registered upstream integer and nearest-neighbor FATE cases and verify each receipt."""
+"""Run FFmpeg's configured swresample FATE targets and read each result receipt."""
 import argparse
 import json
 import os
@@ -8,8 +8,7 @@ import subprocess
 
 def selected(target):
     names=subprocess.check_output(['make','-s','fate-list'],cwd=target,text=True).splitlines()
-    return sorted(n for n in names if n.startswith('fate-swr-resample') and
-                  ('-s16p-' in n or '-s32p-' in n or 'resample_nn-fltp-' in n))
+    return sorted(n for n in names if n.startswith('fate-swr-'))
 
 
 def run_targets(target,names,jobs,out,env=None):
@@ -29,6 +28,7 @@ def check(build,jobs):
         run_targets(build/mode,names,jobs,work/(mode+'.log'))
     measured={}
     cases=['fate-swr-resample-s16p-44100-48000','fate-swr-resample-s32p-48000-44100',
+           'fate-swr-resample-fltp-44100-48000','fate-swr-resample_lin-dblp-48000-44100',
            'fate-swr-resample_lin-s16p-48000-44100','fate-swr-resample_nn-s16p-8000-44100',
            'fate-swr-resample_nn-fltp-8000-44100']
     for case in cases:

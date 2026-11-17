@@ -40,7 +40,7 @@ from pcm.s302m.build import library as s302m_library
 from h264_entropy.build import archive as cavlc_archive
 from h264_mc_chroma.native_build import NAMES as CHROMA_NAMES, library as chroma_library
 from bsf.build import library as bsf_library
-from swresample.build import library as swr_library
+from swresample.build import library as swr_library, SWR_CALLERS, SWR_CONFIGURED_ROOTS, SWR_PATCHES
 from transpose.build import library as transpose_library
 from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS
 from ffv1.build import library as ffv1_library
@@ -66,7 +66,7 @@ PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 NATIVE_PREREQUISITES = ("../srt/native-device-packet", "../srt/native-end-time")
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
-                  *(fix for package in PACKAGES for fix in package.upstream_fixes))
+                  *SWR_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
@@ -95,7 +95,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write", "bsf_imx_write"),
            **MPEG_REGISTERED_CALLERS,
            "fftools/cmdutils": ("ff_cli_key", "ff_cli_split", "ff_cli_apply", "ff_cli_flat"),
-           "libswresample/resample": ("swr_fir_integer", "swr_point"), "libavfilter/vf_transpose": ("transpose_slice",),
+           **SWR_CALLERS, "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
            "libavfilter/af_volume": ("volume_s16le",),
@@ -249,6 +249,8 @@ def symbols(target, mode):
     configured = {}
     for package in PACKAGES:
         configured.setdefault(package.caller, []).extend(package.configured_roots)
+    for unit, roots in SWR_CONFIGURED_ROOTS.items():
+        configured.setdefault(unit, []).extend(roots)
     for unit, expected in CALLERS.items():
         if unit == "fftools/ffplay" and "#define CONFIG_FFPLAY 0" in config:
             continue
