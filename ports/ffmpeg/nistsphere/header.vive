@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/nistspheredec.c, NIST SPHERE line grammar.
+import ../../../core/std/ascii.vive
+import ../../../core/std/ascii_unsigned.vive
+import ../../../core/std/ascii_prefix.vive
+
+places: word
+arithmetic wrapping
+
+fn nist_probe src:bytes -> score
+  if src.len < 8 return 0
+  if src.u64be[0] == 0x4e4953545f31410a return 100
+  return 0
+
+# scanf leaves the old field alone if no digits follow the optional sign.
+# Signed conversions saturate their long magnitude before narrowing an int.
+fn nist_value src:bytes start previous unsigned -> number
+  if unsigned
+    end, n, overflow = ascii_unsigned_decimal(src, start, 0xffffffffffffffff)?
+    if end == start return previous
+    return n
+  pos = start
+  ascii_skip_space(src, start, edit pos)?
+  if pos >= src.len return previous
+  sign = src[pos]
+  minus = 0
+  if sign == 45 || sign == 43
+    pos += 1
+    if sign == 45
+      minus = 1
+  maximum = 0x7fffffffffffffff + minus
+  let end n overflow
+  invoke ascii_uint src pos maximum end n overflow else empty
+  if minus return 0 - n
+  return n
+  empty:
+  return previous
+
+private fn nist_token src:bytes offset width -> begin end
+  start = offset
+  ascii_skip_space(src, offset, edit start)?
+  stop = min(src.len, start + width)
+  pos = start
+  while pos < stop
+    c = src[pos]
+    if c == 32 || c - 9 < 5 return start, pos
+    pos += 1
+  return start, pos
+
+private fn nist_field src:bytes -> key
+  found = 0
+  static for (spelling, index) in [("end_head",0), ("channel_count",1), ("sample_byte_format",2),
+      ("sample_coding",3), ("sample_count",4), ("sample_n_bytes",5), ("sample_rate",6), ("sample_sig_bits",7)]
+    invoke ascii_prefix src 0 spelling 0 found ?
+    if found return index
+  return 8
+
+private fn nist_encoding src:bytes -> codec
+  found = 0
+  static for (name, length, index) in [("pcm",3,0), ("alaw",4,1), ("ulaw",4,2), ("mu-law",6,2)]
+    if src.len == length
+      invoke ascii_prefix src 0 name 1 found ?
+      if found return index
+  invoke ascii_prefix(src, 0, "pcm,embedded-shorten", 1, found) ?
+  if found return 3
+  return 4
+
+private fn nist_order src:bytes -> order
+  found = 0
+  static for (name, length, index) in [("01",2,0), ("10",2,1), ("mu-law",6,2), ("1",1,3)]
+    if src.len == length
+      invoke ascii_prefix src 0 name 1 found ?
+      if found return index
+  return 4
+
+# Field actions are end, append tag, warn, unsupported format, remember coding,
+# and publish a successfully read numeric value to the actual AVStream.
+fn nist_line src:bytes state:mutbytes -> action key keysize value valuesize
+  let order codec
+  field = nist_field(src)?
+  if !field return 1, 0, 0, 0, 0
+  maxkey = if field == 8 then 31 else 255
+  first, end = nist_token(src, 0, maxkey)?
+  typ, after = nist_token(src, end, 255)?
+  val, stop = nist_token(src, after, 31)?
+  length = stop - val
+  if field == 8
+    if !length return 3, 0, 0, 0, 0
+    return 2, first, end - first, val, length
+  if field == 2
+    if !length return 0, 0, 0, 0, 0
+    invoke nist_order src[val,length] order ?
+    if order < 2
+      state.u64le[40] = order
+    if order == 2
+      state.u64le[48] = 1
+      return 6, 2, 0, 1, 0
+    if order == 4 return 4, 0, 0, val, length
+    return 0, 0, 0, 0, 0
+  if field == 3
+    if !length return 0, 0, 0, 0, 0
+    invoke nist_encoding src[val,length] codec ?
+    state.u64le[56] = codec
+    return 5, 0, 0, val, length
+  offset = if field == 1 then 0 else if field == 4 then 32 else if field == 5 then 16 else if field == 6 then 8 else 24
+  prior = state.u64le[offset]
+  select.eq unsigned field 1 1 0
+  n = nist_value(src, val, prior, unsigned)?
+  if field != 4
+    n &= 0xffffffff
+  state.u64le[offset] = n
+  return 6, field, 0, n, 0
+
+fn nist_layout state:bytes -> codec rate bits align endian
+  ch = state.u64le[0]
+  hz = state.u64le[8]
+  width = state.u64le[24]
+  if !width
+    width = state.u64le[16] << 3
+  be = state.u64le[40]
+  override = state.u64le[48]
+  kind = state.u64le[56]
+  if kind == 0 && override
+    kind = 2
+  else if kind == 4
+    kind += override
+  return kind, hz, width, (ch * width) >> 3, be
