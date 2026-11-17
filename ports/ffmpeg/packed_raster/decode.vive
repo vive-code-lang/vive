@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# PTX, Alias PIX, and WBMP retain their format-specific validation and
+# consumed-byte rules while sharing single-plane AVFrame ownership.
+places: word
+arithmetic wrapping
+resource PackedFrame read context:word
+
+extern c format job mode = ff_raster_format
+extern c dimensions job width height ! reason = ff_raster_dimensions
+extern c notice job kind a b = ff_raster_notice
+extern c acquire job ! reason = ff_raster_acquire
+extern c render job start width height row option -> used why a b = ff_raster_render
+extern c publish job is_i = ff_raster_publish
+extern c discard job = ff_raster_discard
+
+private fn read_frame job start width height row option is_i invalid -> code
+  let frame:PackedFrame, used, why, a, b
+  acquire job code else done
+  owner = job
+  pack frame owner
+  on fail goto cancel
+  invoke render job start width height row option used why a b ?
+  if why
+    invoke notice job why a b ?
+    guard why == 1
+  unpack frame owner
+  code = used
+  publish owner is_i -> done, done
+  cancel:
+  code = invalid
+  unpack frame owner
+  discard owner -> done, done
+  done:
+
+fn ptx_frame job, src:bytes invalid unsupported -> code
+  size = src.len
+  guard size >= 14 else invalid_data
+  at = src.u16le[0]
+  width, height = src.u16le[8], src.u16le[10]
+  bits = src.u16le[12]
+  if (bits >> 3) != 2
+    invoke notice job 5 0 0 ?
+    return unsupported
+  invoke format job 0 ?
+  guard at <= size else invalid_data
+  if at != 44
+    invoke notice job 6 0 0 ?
+  row = width * 2
+  guard row <= size - at else invalid_data
+  dimensions job width height code else done
+  invoke read_frame job at width height row 0 1 invalid code ?
+  return
+  invalid_data:
+  code = invalid
+  done:
+
+fn alias_pix_frame job, src:bytes invalid unsupported -> code
+  size = src.len
+  if size < 10
+    invoke notice job 7 size 0 ?
+    return invalid
+  width, height, bits = src.u16be[0], src.u16be[2], src.u16be[8]
+  if bits == 8
+    mode, depth = 1, 1
+    goto setup
+  if bits != 24
+    invoke notice job 8 0 0 ?
+    return invalid
+  mode, depth = 2, 3
+  setup:
+  invoke format job mode ?
+  dimensions job width height code else done
+  guard (width * height) / 255 <= size - 10 else short
+  row = width * depth
+  invoke read_frame job 10 width height row depth 0 invalid code ?
+  return
+  short:
+  code = invalid
+  done:
+
+# WAP multi-byte integers are big-endian groups of seven payload bits.
+# The upstream bounded reader supplies a zero byte after a truncated group.
+private fn multibyte src:bytes start -> value next
+  stage(results)
+  value, next = 0, start
+  n = src.len
+  read_group:
+  value = (value << 7) & 0xffffffff
+  guard next < n else done
+  read src[edit next] u8(group)
+  value |= group & 127
+  guard group < 128 else read_group
+  done:
+
+fn wbmp_frame job, src:bytes invalid unsupported -> code
+  let tag at width height next start
+  invoke multibyte src 0 tag at ?
+  guard tag == 0 else bad
+  at = min(at + 1, src.len)
+  invoke multibyte src at width next ?
+  invoke multibyte src next height start ?
+  dimensions job width height code else done
+  invoke format job 3 ?
+  row = (width + 7) >> 3
+  invoke read_frame job start width height row 1 0 invalid code ?
+  return
+  bad:
+  code = invalid
+  done:

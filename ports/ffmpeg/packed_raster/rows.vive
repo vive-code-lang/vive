@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/strided_copy.vive
+import ../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+namespace raster
+
+# PTX accepts complete rows up to the end of a short packet. WBMP also copies
+# the available prefix of its last row. Unwritten frame bytes are retained.
+fn raw_rows src:bytes edit dst:mutbytes, at origin stride width height row partial -> used why a b
+  let copied
+  stage(results)
+  total = src.len
+  available = total - at
+  n = min(available, row * height)
+  divmod rows tail n row ?
+  if rows
+    invoke byte_blit_rows src dst at row origin stride row rows ?
+  why = a = b = 0
+  if partial
+    if tail
+      start = at + rows * row
+      dest = origin + rows * stride
+      invoke byte_copy_bulk src[start,tail] dst[dest,tail] copied ?
+    used = total
+    return
+  if rows < height
+    why, used = 1, total
+    return
+  used = at + n
+
+# An Alias PIX packet is a one-byte run length and a gray or big-endian BGR
+# sample. Runs stop at row boundaries. A short sample reads as zero in FFmpeg.
+fn alias_rows src:bytes edit dst:mutbytes, at origin stride width height row depth -> used why a b
+  stage(results)
+  size = src.len
+  cursor, x, y = at, 0, 0
+  used, why, a, b = size, 0, 0, 0
+  while cursor < size
+    if x == width
+      x = 0
+      y += 1
+      if y == height
+        why, a = 2, size - cursor
+        return
+    read src[edit cursor] u8(count)
+    if count == 0
+      goto invalid
+    guard count <= width - x else invalid
+    dest = origin + y * stride + x * depth
+    value = 0
+    if depth <= size - cursor
+      if depth == 1
+        read src[edit cursor] u8(value)
+        goto paint
+      read src[edit cursor] u24be(value)
+      goto paint
+    cursor = size
+    paint:
+    if depth == 1
+      invoke byte_fill dst dest count value ?
+      goto advance
+    stop = dest + count * 3
+    while dest < stop
+      write dst[edit dest] u24be(value)
+    advance:
+    x += count
+  if x != width
+    goto short
+  guard y + 1 == height else short
+  return
+  invalid:
+  why, a = 3, count
+  return
+  short:
+  why, a, b = 4, x, y + 1

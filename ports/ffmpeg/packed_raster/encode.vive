@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+resource PackedPacket read context:word
+extern c invalid_size job width height = ff_raster_size_error
+extern c allocate job capacity ! reason = ff_raster_allocate
+extern c write_image job width height depth -> size = ff_raster_write
+extern c publish job size = ff_raster_packet_publish
+extern c discard job = ff_raster_packet_discard
+
+private fn write_packet job capacity width height depth invalid -> code
+  let packet:PackedPacket, size
+  allocate job capacity code else done
+  owner = job
+  pack packet owner
+  on fail goto cancel
+  invoke write_image job width height depth size ?
+  unpack packet owner
+  code = 0
+  publish owner size -> done, done
+  cancel:
+  code = invalid
+  unpack packet owner
+  discard owner -> done, done
+  done:
+
+fn alias_pix_encode job width height mode invalid bad_format -> code
+  guard width <= 65535, height <= 65535, width * height < 536870901 else bad
+  if mode == 1
+    depth = 1
+    goto encode
+  guard mode == 2 else unsupported
+  depth = 3
+  encode:
+  capacity = 10 + 4 * width * height
+  invoke write_packet job capacity width height depth invalid code ?
+  return
+  bad:
+  invoke invalid_size job width height ?
+  return invalid
+  unsupported:
+  return bad_format
+
+fn wbmp_encode job width height mode invalid bad_format -> code
+  row = (width + 7) >> 3
+  capacity = row * height + 32
+  invoke write_packet job capacity width height 0 invalid code ?
