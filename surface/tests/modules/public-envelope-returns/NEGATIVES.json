@@ -1,0 +1,97 @@
+{
+  "schema": "public-nominal-formal-refusals-1",
+  "base": "candidate/a",
+  "expected": "semantic refusal; preserve actual code and site, no unrun diagnostic priority claim",
+  "rows": [
+    {
+      "id": "private-exposed-guard",
+      "policy_replace": [
+        "pub domain Guard =",
+        "domain Guard ="
+      ],
+      "reason": "public signature closure"
+    },
+    {
+      "id": "relay-value-mode",
+      "policy_replace": [
+        "relay(take report:w.WriteState",
+        "relay(report:w.WriteState"
+      ],
+      "reason": "take remains explicit"
+    },
+    {
+      "id": "relay-inferred-input",
+      "policy_replace": [
+        "relay(take report:w.WriteState",
+        "relay(take report"
+      ],
+      "reason": "carrier input stays explicit"
+    },
+    {
+      "id": "relay-inferred-output",
+      "policy_replace": [
+        "relay(take report:w.WriteState,gate:Guard)->w.WriteState",
+        "relay(take report:w.WriteState,gate:Guard)"
+      ],
+      "reason": "owning output remains explicit"
+    },
+    {
+      "id": "relay-two-take",
+      "policy_append": "\npub two(take report:w.WriteState,take spare:w.Clean)->w.WriteState { done := w.close_clean(spare); return report; }\n",
+      "reason": "one carrier and scalar extras only"
+    },
+    {
+      "id": "public-source-call-return",
+      "policy_append": "\npub forwarded(take report:w.WriteState,gate:Guard)->w.WriteState { return relay(report,gate); }\n",
+      "reason": "public-nominal direct returned Source calls remain excluded"
+    },
+    {
+      "id": "post-take-old-reuse",
+      "client_replace": [
+        "          returned := p.relay(report,p.Guard(gate));",
+        "          returned := p.relay(report,p.Guard(gate));\n          duplicate := p.relay(report,p.Guard(0));"
+      ],
+      "reason": "formal relay does not duplicate custody"
+    },
+    {
+      "id": "same-layout-wrong-nominal",
+      "contract_append": "\npub sum OtherState { Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code) }\npub other_outcome(take owner:Dirty)->OtherState = flush_outcome;\n",
+      "client_replace": [
+        "w.flush_outcome(dirty)",
+        "w.other_outcome(dirty)"
+      ],
+      "reason": "physical mapping is not Source nominal identity"
+    },
+    {
+      "id": "omit-policy-conversion",
+      "client_replace": [
+        "p.Guard(gate)",
+        "gate"
+      ],
+      "reason": "equal domains do not unify distinct nominal guards"
+    },
+    {
+      "id": "private-finalizer-call",
+      "client_append": "\nforbidden(take clean:w.Clean)->Result[w.DoneValue,w.Code] { return w.drop_clean(clean); }\n",
+      "reason": "public closure does not grant private finalizer calls"
+    },
+    {
+      "id": "foreign-provider-rebinding",
+      "client_append": "\nthief(take owner:w.Dirty)->w.WriteState = flush_outcome;\n",
+      "reason": "public nominal return does not grant provider rebinding"
+    }
+  ],
+  "source_controls": [
+    {
+      "id": "private-local-positive",
+      "recipe": "materialize_local(import_private=False)",
+      "expected": "admit; local_relay takes/returns public w.WriteState but remains absent from public client API"
+    },
+    {
+      "id": "private-import-refusal",
+      "recipe": "materialize_local(import_private=True)",
+      "expected": "refuse at use of imported private local_relay; binding site avoids owned-return profile mask"
+    }
+  ],
+  "retained_controls": "Original private-envelope-returns public-return-helper with private nominal remains refused unchanged; existing incoming-owning-sums missing consumption/duplicate/rename/finalizer controls remain unchanged."
+}

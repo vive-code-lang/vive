@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.259 / contract 271.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `71188affb74724e1adf06cf2445fa10b6fa7849f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.260 / contract 272.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f3c0b31ec48d5437bccb89efe6f5c0555266efa7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4767,8 +4767,9 @@ caller owns the returned envelope and its later trap/settlement obligations;
 the old caller input and helper duty MUST NOT be finalized a second time.
 Empty/scalar-only arms remain linear envelopes but introduce no resource duty.
 
-Public helper/result promotion, inferred outputs, returned aliases, constructors,
-additional owners and nested/pending payloads are not granted. Direct returned
+S-MODULE-018 retains private helpers/private nominals; S-MODULE-020 separately
+admits exact formal returns of public nominals. Inferred outputs, returned aliases,
+constructors, additional owners and nested/pending payloads are not granted. Direct returned
 private Source calls require the separate S-MODULE-019 extension. S-MODULE-014 public-provider returns and S-MODULE-016 public consumers
 retain their separate conditions. Provider/finalizer authority and native owning
 entry refusal remain unchanged; there is no new representation or ABI.
@@ -4827,6 +4828,57 @@ admission suite passes. The finite gate at `71188affb` / tools `bd7b613d8` passe
 exit0. Eight contexts repeat through two entries, treatments and call modes, not
 192 independent histories. Exact native finalizer counts and helper entry remain
 unobserved. No native theorem, whole-agent cost or performance claim follows.
+
+<a id="s-module-020"></a>
+**S-MODULE-020 - Exact formal returns of public stored nominals.** An authored
+Source helper MAY return its original taken envelope when its explicit input and
+result are the same public named owning sum with an existing checked provider
+storage mapping. The helper MAY be private or public: function visibility controls
+call availability and API publication, not custody authority. There MUST be one
+explicit named `take` input, explicit scalar value extras and only scalar
+bind/assign work before the final `return formal;`. Existing arm-shape, linearity,
+exact Source type and formal-origin checks remain mandatory.
+
+```vive
+pub relay(take report:w.WriteState,gate:Guard)->w.WriteState {
+  checked:Tiny := Tiny(gate);
+  return report;
+}
+```
+
+A scalar client MAY import this public policy, store its returned envelope and
+later match or transfer it under the existing settlement rules. An importing
+client MAY instead keep its own formal-return helper private. Such a helper does
+not become importable. Published helper signatures MUST satisfy public closure;
+selected APIs expose exact qualified sum/resource/domain schemas, `take` access
+and `surface_only`. Private finalizers retain their defining-module origins and
+remain unavailable to imported Source calls. Public owning entries still refuse
+`S_ENTRY`; private entries may encounter visibility refusal first.
+
+Declaration spelling only selects the pre-elaboration formal-return case; the
+resolved exact nominal, provider map, original binding origin, modes and ordinary
+ownership checks remain authority. Success transfers the complete envelope once;
+a trap uses only the current selected cleanup and publishes no envelope. Empty
+arms introduce no resource duty but do not make the carrier copyable.
+
+S-MODULE-018/019 private-nominal profiles remain separate. Public helpers returning
+private nominals, public-nominal direct returned Source calls, returned aliases,
+constructors, output inference, extra owners and nested/pending payloads remain
+excluded. Existing direct public PROVIDER returns retain S-MODULE-014's distinct
+authority. No provider rebinding, finalizer replacement, native owning ABI,
+representation or new automatic settlement is granted.
+
+The [qualification](../../docs/research/results/public-envelope-returns-linux-20261117.json)
+retains the frozen packet, first failed harness run and corrected 33-method pass
+separately. At `e7be1a941` / tools `9d5c39fa4`, the main two-client gate passes
+104 Reference / 208 native observations; the separate private-client-helper subset
+passes 6 Reference / 12 native observations. All 629 statuses are expected
+(615 zero, ten trust refusals1, four public `S_ENTRY` refusals2). These repeat
+retained contexts, not new independent histories. The writer actor observes finite
+file/event/terminal counts; supplemented host canaries are checked. Independent
+helper-entry timing, allocator counts and general native correctness remain
+unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
+merge has a separate 33-method pass. No whole-agent cost or performance gain follows.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

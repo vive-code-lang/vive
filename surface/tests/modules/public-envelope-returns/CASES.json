@@ -1,0 +1,301 @@
+{
+  "schema": "public-nominal-formal-returns-1",
+  "status": "Independent proposed expectations frozen before #442 implementation or target execution",
+  "existing_effects": {
+    "path": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+    "git_blob": "fbbcdc8b22ae096ded84d9aa8eea84d5245bceb2",
+    "sha256": "ec22995f032ccba33654a1edfd55233a8be34738a8eed09366b959b4e1fc09da",
+    "lookup": "unique row.id = publication row.effects_id; require inputs and actor_scenario exact",
+    "reuse_fields": [
+      "actions",
+      "model_flags",
+      "expected_native.actor (entire object)"
+    ]
+  },
+  "policy_api": {
+    "candidate": {
+      "module": "writer_policy",
+      "profile": "scalar-0",
+      "functions": {
+        "relay": {
+          "parameters": [
+            [
+              "report",
+              "writer_contract.WriteState"
+            ],
+            [
+              "gate",
+              "writer_policy.Guard"
+            ]
+          ],
+          "result": "writer_contract.WriteState",
+          "surface_only": true,
+          "access": {
+            "report": "take"
+          }
+        }
+      },
+      "domains": {
+        "writer_policy.Guard": [
+          0,
+          1
+        ],
+        "writer_contract.Code": [
+          0,
+          63
+        ]
+      },
+      "resources": [
+        "writer_contract.Clean",
+        "writer_contract.Dirty",
+        "writer_contract.Uncertain"
+      ],
+      "sums": {
+        "writer_contract.WriteState": [
+          [
+            "Cleaned",
+            [
+              "writer_contract.Clean"
+            ]
+          ],
+          [
+            "DirtyLeft",
+            [
+              "writer_contract.Dirty",
+              "writer_contract.Code"
+            ]
+          ],
+          [
+            "NoReceipt",
+            [
+              "writer_contract.Uncertain",
+              "writer_contract.Code"
+            ]
+          ]
+        ]
+      },
+      "forbidden_api_keys": [
+        "native_words",
+        "record_words",
+        "records"
+      ],
+      "forbidden_api_types": [
+        "writer_policy.Tiny",
+        "writer_contract.Byte",
+        "writer_contract.DoneValue",
+        "writer_contract.Queued",
+        "writer_contract.Retry",
+        "writer_contract.ResolvedState"
+      ]
+    },
+    "control": {
+      "module": "writer_policy",
+      "profile": "scalar-0",
+      "functions": {
+        "validate": {
+          "parameters": [
+            [
+              "gate",
+              "writer_policy.Guard"
+            ]
+          ],
+          "result": "writer_contract.DoneValue"
+        }
+      },
+      "domains": {
+        "writer_policy.Guard": [
+          0,
+          1
+        ],
+        "writer_contract.DoneValue": [
+          0,
+          0
+        ]
+      },
+      "absent": [
+        "resources",
+        "sums",
+        "records",
+        "record_words"
+      ],
+      "function_absent": [
+        "surface_only",
+        "access",
+        "native_words"
+      ]
+    }
+  },
+  "client_api": {
+    "a": {
+      "module": "client_a",
+      "profile": "scalar-0",
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "a",
+              "writer_contract.Byte"
+            ],
+            [
+              "b",
+              "writer_contract.Byte"
+            ],
+            [
+              "post",
+              "Bool"
+            ],
+            [
+              "gate",
+              "client_a.Guard"
+            ]
+          ],
+          "result": "client_a.Score"
+        }
+      },
+      "domains": {
+        "writer_contract.Byte": [
+          0,
+          255
+        ],
+        "client_a.Guard": [
+          0,
+          1
+        ],
+        "client_a.Score": [
+          0,
+          63
+        ]
+      },
+      "absent": [
+        "resources",
+        "sums",
+        "records",
+        "record_words"
+      ],
+      "function_absent": [
+        "surface_only",
+        "access",
+        "native_words"
+      ]
+    },
+    "b": {
+      "module": "client_b",
+      "profile": "scalar-0",
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "a",
+              "writer_contract.Byte"
+            ],
+            [
+              "b",
+              "writer_contract.Byte"
+            ],
+            [
+              "post",
+              "Bool"
+            ],
+            [
+              "gate",
+              "client_b.Guard"
+            ]
+          ],
+          "result": "client_b.Score"
+        }
+      },
+      "domains": {
+        "writer_contract.Byte": [
+          0,
+          255
+        ],
+        "client_b.Guard": [
+          0,
+          1
+        ],
+        "client_b.Score": [
+          0,
+          1
+        ]
+      },
+      "absent": [
+        "resources",
+        "sums",
+        "records",
+        "record_words"
+      ],
+      "function_absent": [
+        "surface_only",
+        "access",
+        "native_words"
+      ]
+    }
+  },
+  "context_finalizers": {
+    "writer_contract.Clean": "writer_contract.drop_clean",
+    "writer_contract.Dirty": "writer_contract.drop_dirty",
+    "writer_contract.Uncertain": "writer_contract.drop_uncertain"
+  },
+  "native_entry": {
+    "root": "writer_policy.vive",
+    "entry": "relay",
+    "modes": [
+      "inline",
+      "shared"
+    ],
+    "expected_code_after_source_admission": "S_ENTRY"
+  },
+  "entry": "run",
+  "input_order": [
+    "a",
+    "b",
+    "post",
+    "gate"
+  ],
+  "cohorts": {
+    "contexts": 13,
+    "reused_normal_stimuli": 6,
+    "reused_gate1_inputs_at_new_stage": 6,
+    "reused_malformed_payload": 1,
+    "new_independent_histories": 0,
+    "prospective_reference": 104,
+    "prospective_native": 208,
+    "prospective_owned_libraries": 16
+  },
+  "limits": [
+    "Complete actor objects, actions and malformed model flags are reused unchanged from the pinned independent contract; never derive them from observed target output.",
+    "Both treatments flush and store before stage validation, then call existing finish with explicit Guard(0). Gate1 now fails before finish even when post=1. Historical effect IDs containing post-match do not credit post-match failure coverage.",
+    "Control retains report across scalar validate; candidate transfers report into relay and returns exact formal. Identical complete terminal effects do not prove helper entry, timing or intermediate custody. No entry marker.",
+    "Code64 refuses during checked flush_outcome result before stage. Selected Uncertain cleanup only; never old Dirty.",
+    "Elements held is Reference-only; raw_words and entire actor are native-only. No new provider, ABI, native owning entry, actor, finalizer, grammar, call-return permission or cost claim.",
+    "Relay API is selected with --entry relay; its closure excludes finish-only DoneValue. Canonical fingerprints are observed separately, not invented literals."
+  ],
+  "local_runtime_subset": {
+    "ids": [
+      "clean-complete",
+      "unknown-zero-partial-release-error-seven",
+      "provider-selected-Code64"
+    ],
+    "recipe": "materialize_local(import_private=False), client a only, inline/shared and O0/O2",
+    "reference": 6,
+    "native": 12,
+    "cells": 2,
+    "libraries": 4,
+    "limits": "Separate additive reused subset, not new actor histories or helper-entry timing; provider-selected Code64 fails before local helper."
+  },
+  "rows": [
+    {"id":"clean-complete","effects_id":"clean-complete","inputs":[17,33,0,0],"actor_scenario":0,"failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"known-suffix-discard-seven","effects_id":"known-suffix-discard-seven","inputs":[17,33,0,0],"actor_scenario":1,"failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"unknown-zero-no-progress","effects_id":"unknown-zero-no-progress","inputs":[17,33,0,0],"actor_scenario":2,"failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"unknown-zero-complete-progress","effects_id":"unknown-zero-complete-progress","inputs":[17,33,0,0],"actor_scenario":3,"failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"unknown-zero-partial-release-error-seven","effects_id":"unknown-zero-partial-release-error-seven","inputs":[17,33,0,0],"actor_scenario":4,"failure_location":"none","clients":{"a":{"ok":true,"words":[7],"raw_words":[7],"elements_held":0},"b":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0}}},
+    {"id":"unknown-zero-confirmation-unused","effects_id":"unknown-zero-confirmation-unused","inputs":[17,33,1,0],"actor_scenario":5,"failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"pre-match-clean","effects_id":"pre-match-clean","inputs":[17,33,0,1],"actor_scenario":0,"failure_location":"stage-validation-before-finish","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"pre-match-dirty","effects_id":"pre-match-dirty","inputs":[17,33,0,1],"actor_scenario":1,"failure_location":"stage-validation-before-finish","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"pre-match-unknown","effects_id":"pre-match-unknown","inputs":[17,33,0,1],"actor_scenario":2,"failure_location":"stage-validation-before-finish","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"post-match-clean","effects_id":"post-match-clean","inputs":[17,33,1,1],"actor_scenario":0,"failure_location":"stage-validation-before-finish","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"post-match-dirty","effects_id":"post-match-dirty","inputs":[17,33,1,1],"actor_scenario":1,"failure_location":"stage-validation-before-finish","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"post-match-unknown","effects_id":"post-match-unknown","inputs":[17,33,1,1],"actor_scenario":2,"failure_location":"stage-validation-before-finish","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"provider-selected-Code64","effects_id":"provider-selected-Code64","inputs":[17,33,0,0],"actor_scenario":8,"failure_location":"provider-result-before-stage","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}}
+  ]
+}

@@ -35,9 +35,9 @@ def directCallReturn? (f : FunctionDecl) : Option (Token × Array Expr) := do
       | _ => false) do none
   return (target,args)
 
-/-- The first private stored-envelope return profile returns its original named
-    formal after scalar work. This is syntax eligibility, not an availability proof. -/
-private def directInputReturn? (f : FunctionDecl) (formal : String) : Option Token := do
+/-- Recognize the original named formal after a bind/assign prefix. This is
+    syntax eligibility, not a type, mapping, visibility or availability proof. -/
+def directInputReturn? (f : FunctionDecl) (formal : String) : Option Token := do
   let some (.named _) := f.result | none
   let .statements body := f.body | none
   let some (.ret _ (some (.name actual))) := body.back? | none
@@ -112,8 +112,8 @@ private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : Functi
         unless p.mode == .value && p.type.any (fun t => env.isScalar (env.resolve t)) do
           failAt path p.name.toSite "S_UNSUPPORTED" "stored owning helpers require explicit scalar value extras"
     unless scalarReturn env result do
-      if isPublic then
-        failAt path d.name.toSite "S_VISIBILITY" "stored envelope returns require private visibility"
+      if isPublic && (directInputReturn? f input.name.text).isNone then
+        failAt path d.name.toSite "S_VISIBILITY" "public stored envelope returns require the original named input"
       unless (directInputReturn? f input.name.text).isSome || (directCallReturn? f).isSome do
         failAt path d.name.toSite "S_UNSUPPORTED" "stored envelope returns require a named input or private direct call"
     return
@@ -183,14 +183,19 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
       if publicOwning p.2 || namedOwnerShape env p.2 then
         unless storedNamedOwner env p.2 && (decl.body matches .statements _) do
           failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome inputs require an exact stored Source contract"
-    if (decl.body matches .statements _) && publicOwning f.result then
+    let publicFormal := match f.params.filter (fun (_,t) => namedOwnerShape env t) with
+      | #[(name,input)] => publicOwning f.result && input == f.result &&
+          (directInputReturn? decl name).isSome && decl.params.any (fun p =>
+            p.name.text == name && p.mode == .take && (p.type.any (fun ty => ty matches .named _)))
+      | _ => false
+    if (decl.body matches .statements _) && publicOwning f.result && !publicFormal then
       directStoredReturn m publicNames f decl
     if namedOwnerShape env f.result && f.params.any (fun (_,t) => namedOwnerShape env t) then
       let unsupported := fun (s : Site) => failAt f.path s "S_UNSUPPORTED"
         "stored envelope returns require a named input or checked private direct call and scalar work"
-      unless !f.decl.isPublic && !publicNames.contains f.decl.name.text &&
-          !publicNames.contains f.result.spelling do
-        failAt f.path f.decl.name.toSite "S_VISIBILITY" "stored envelope returns require a private helper and nominal"
+      unless publicFormal || (!f.decl.isPublic && !publicNames.contains f.decl.name.text &&
+          !publicNames.contains f.result.spelling) do
+        failAt f.path f.decl.name.toSite "S_VISIBILITY" "stored envelope returns require a private nominal or exact public formal"
       let #[(name,input)] := f.params.filter (fun (_,t) => namedOwnerShape env t)
         | failAt f.path f.decl.name.toSite "S_RESOURCE" "stored envelope returns require one owner input"
       unless input == f.result do

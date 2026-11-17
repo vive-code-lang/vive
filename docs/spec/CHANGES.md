@@ -1,5 +1,25 @@
 # Specification changes
 
+## Draft 260 / contract 272 — public-nominal formal returns
+
+S-MODULE-020 permits private/public Source helpers to return their original take
+formal of the same exact mapped PUBLIC nominal after scalar work. Public API
+closure, private import visibility, finalizer origin, modes and custody remain
+checked. Private-nominal S018/S019 and public explicit-provider S014 stay separate;
+public-nominal returned Source calls, aliases, constructors and inference stay
+excluded. Core moves/calls, representation, ABI, grants and proof are unchanged.
+
+Code/tools9d5c39fa4 qualifies at e7be1a941: corrected33 focused methods and full2856
+pass. The first33 failed on four harness import assertions/one root-name KeyError;
+test-only6c49 fixed them without compiler changes. Runtime629 statuses are expected
+(615zero/10trust1/4public S_ENTRY2): main104 Reference/208native plus local6/12.
+The writer actor observes finite events/terminal counts; supplemental hostfe0a0
+adds output canaries without relabeling older receipts. No independent entry
+timing, allocator or native theorem is established. Twenty executable ELFs were
+retired (614400 allocated bytes). Later ports/adler32 merge5a8 has separate33
+focused pass and adler Core check0, with no core/Vive/runtime difference vs9d5.
+No whole-agent cost/performance gain or independent-history inflation is claimed.
+
 ## Draft 259 / contract 271 — private returned-call composition
 
 S-MODULE-019 permits direct returned calls between checked private same-unit
@@ -4576,3 +4596,5 @@ Interface review at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`: Reviewed S-MODUL
 Interface review at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`: Reviewed S-MODULE-018 private exact stored-envelope returns, explicit formal origins, scalar prefix eligibility and unchanged Core call/cleanup boundaries
 
 Interface review at `71188affb74724e1adf06cf2445fa10b6fa7849f`: Reviewed S-MODULE-019 exact private Source returned-call signatures, formal origins and existing acyclic/depth and custody authority
+
+Interface review at `f3c0b31ec48d5437bccb89efe6f5c0555266efa7`: Reviewed S-MODULE-020 public-nominal formal return deferral and exact typed custody authority; retained private profiles and reviewed additive std/adler32 from the port merge

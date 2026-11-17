@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
+  "reviewed_core_revision": "f3c0b31ec48d5437bccb89efe6f5c0555266efa7",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Inspect and freeze bounded incoming stored resource outcomes with empty/scalar-only alternatives using the existing Delivery control, then baseline before implementation.",
   "milestones": [
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.259",
-    "contract_revision": 271,
+    "edition": "0.1-draft.260",
+    "contract_revision": 272,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
+    "reviewed_core_revision": "f3c0b31ec48d5437bccb89efe6f5c0555266efa7",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,11 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Direct private returned-call composition passes focused, Source cycle/depth and Reference/native gates; paired S-MODULE-019 specification and immutable evidence are being finalized.",
+    "status": "Public-nominal exact-formal returns (#442) pass full/runtime/focused gates with verified evidence; paired S-MODULE-020 D260/C272 publication is being finalized.",
     "current_Core": {
-      "source_revision": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
-      "build": "All five developer tools build exit 0, 61.829472109 seconds, stable HEAD.",
-      "limits": "Selected local incremental tools; no clean-room/native theorem or whole-agent claim."
+      "source_revision": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
+      "build": "All five developer tools build exit0,64.869804132 seconds, stable HEAD.",
+      "limits": "Selected local incremental tools; later port merge changes no core/Vive/runtime source. New std/adler32 check and postmerge33 focused tests pass separately."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -623,8 +623,8 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
-      "head_after": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+      "revision": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
+      "head_after": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
       "stable_head": true,
       "actual_exit": 0,
       "argv": [
@@ -637,12 +637,12 @@
         "-p",
         "test_*.py"
       ],
-      "seconds": 492.6605540699966,
-      "methods": 2843,
-      "test_seconds": 488.573,
-      "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
-      "scope": "Full Surface discovery after optional-owner extension; historical failures and earlier checkpoints retain their own pins.",
-      "evidence": "docs/research/results/optional-owning-consumers-full-linux-20261117.json"
+      "seconds": 447.1406878940179,
+      "tools_source_owner_declared": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
+      "methods": 2856,
+      "test_seconds": 443.359,
+      "evidence": "docs/research/results/public-envelope-returns-linux-20261117.json",
+      "scope": "Completed original e7be checkpoint; later port merge/postmerge checks are separate."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -688,8 +688,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish #441, then inspect public exact stored-envelope formal returns with actual imported-library clients.",
-      "constraints": "Reuse existing public closure, finalizer origins, stored mapping and native S_ENTRY; preserve private composition and ordinary acyclic/depth authority."
+      "task": "Publish qualified #442 with paired specs/evidence, then run the frozen public-envelope normal editor transaction and actual saved-phase runtime.",
+      "prepared": "surface/tests/modules/public-envelope-returns/normal-tools/",
+      "later_candidate": "surface/design/owning-call-arguments.md",
+      "constraints": "Preserve independent phase expectations, actual snapshots, complete actors, custody/closure/finalizer authority and original failed receipts. No source-cost claim."
     },
     "retention": {
       "verified": [
@@ -1238,6 +1240,54 @@
       "limits": "Eight contexts repeat 3 normal/4 guard stimuli plus1 new wrapper-guard placement; cycles/depth remain Source-only. Native words/sentinels/canaries do not observe exact finalizer/free/entry/OS counts. No fresh full, performance or whole-agent claim.",
       "evidence": "docs/research/results/private-envelope-call-returns-linux-20261117.json",
       "retention": "Verified immutable private Release/download/inventory/restore/optimized saved-reader"
+    },
+    "public_envelope_returns": {
+      "issue": 442,
+      "rule": "S-MODULE-020",
+      "packet": "183d5be25c984fea024a7de6354e68643b1ed139",
+      "implementation_and_tools": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
+      "test_only_correction": "6c49d12977eeca3aa3229953dc546fe51ea712ad",
+      "host_supplement": "fe0a0cef64d36282928c3a2c86c29aec9f32b453",
+      "runtime_and_full": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
+      "focused_first": {
+        "exit": 1,
+        "methods": 33,
+        "failures": 4,
+        "errors": 1,
+        "reason": "Harness output_directory/root-local name assumptions"
+      },
+      "focused_corrected": {
+        "exit": 0,
+        "methods": 33
+      },
+      "runtime": {
+        "exit": 0,
+        "commands": 629,
+        "command_exits": {
+          "0": 615,
+          "1": 10,
+          "2": 4
+        },
+        "main_reference": 104,
+        "main_native": 208,
+        "local_reference": 6,
+        "local_native": 12,
+        "executables": 20,
+        "retired_allocated_bytes": 614400
+      },
+      "full": {
+        "exit": 0,
+        "methods": 2856
+      },
+      "postmerge": {
+        "revision": "5a8add6f053066e14b75907b2c55836e334aaf57",
+        "focused_methods": 33,
+        "exit": 0,
+        "new_std_adler32_Core_check": 0,
+        "compiler_runtime_diff_vs_tools_source": "none"
+      },
+      "evidence": "docs/research/results/public-envelope-returns-linux-20261117.json",
+      "limits": "Reused complete actor histories with finite event/count observations and output guards; no independent helper-entry timing, generic allocator/OS/native theorem, performance or whole-agent gain. Gate1 failures are prefinish, not postmatch despite historical row IDs."
     }
   },
   "history": {
