@@ -1,0 +1,212 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-opt-arrays use Surface AVOption arrays and option ownership [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2063,4 +2064,5 @@
+     libmodplug
+     libmp3lame
++    libvive_opt_arrays
+     libmysofa
+     liboapv
+@@ -7325,4 +7327,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_opt_arrays && { require libvive_opt_arrays vive_opt_arrays.h vive_ff_arr_pod -lvive_opt_arrays;
++    avutil_extralibs="$avutil_extralibs libvive_opt_arrays_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavutil/opt.c
++++ b/libavutil/opt.c
+@@ -84,7 +84,18 @@
+ };
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++#include <vive_opt_arrays.h>
++#endif
++
+ // option is plain old data
++#if !CONFIG_LIBVIVE_OPT_ARRAYS || (defined(CONFIG_LIBVIVE_OPTION_STRING) && CONFIG_LIBVIVE_OPTION_STRING)
+ static int opt_is_pod(enum AVOptionType type)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint64_t plain;
++    av_assert0(vive_ff_arr_pod(type, &plain));
++    return plain;
++#else
+     switch (type) {
+     case AV_OPT_TYPE_FLAGS:
+@@ -106,5 +117,7 @@
+     }
+     return 0;
+-}
++#endif
++}
++#endif
+ 
+ static uint8_t opt_array_sep(const AVOption *o)
+@@ -115,4 +128,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_OPT_ARRAYS || (defined(CONFIG_LIBVIVE_OPTION_STRING) && CONFIG_LIBVIVE_OPTION_STRING)
+ static void *opt_array_pelem(const AVOption *o, void *array, unsigned idx)
+ {
+@@ -120,4 +134,5 @@
+     return (uint8_t *)array + idx * opt_type_desc[TYPE_BASE(o->type)].size;
+ }
++#endif
+ 
+ static unsigned *opt_array_pcount(const void *parray)
+@@ -126,4 +141,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_OPT_ARRAYS
+ static void opt_free_elem(enum AVOptionType type, void *ptr)
+ {
+@@ -155,4 +171,5 @@
+     *count = 0;
+ }
++#endif
+ 
+ /**
+@@ -757,4 +774,10 @@
+                          const char *val, void *dst)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint64_t code;
++    av_assert0(vive_ff_arr_from_text((uintptr_t)obj, (uintptr_t)target_obj, (uintptr_t)o,
++                                     (uintptr_t)val, (uintptr_t)dst, &code));
++    return (int)(int64_t)code;
++#else
+     const AVOptionArrayDef *arr = o->default_val.arr;
+     const size_t      elem_size = opt_type_desc[TYPE_BASE(o->type)].size;
+@@ -831,4 +854,5 @@
+     opt_free_array(o, &elems, &nb_elems);
+     return ret;
++#endif
+ }
+ 
+@@ -1155,4 +1179,11 @@
+ static int opt_get_array(const AVOption *o, void *dst, uint8_t **out_val)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint8_t scratch[128];
++    uint64_t code, text;
++    av_assert0(vive_ff_arr_to_text((uintptr_t)o, (uintptr_t)dst, (uintptr_t)scratch, SIZE_MAX, &code, &text));
++    *out_val = (uint8_t *)(uintptr_t)text;
++    return (int)(int64_t)code;
++#else
+     const unsigned count = *opt_array_pcount(dst);
+     const uint8_t    sep = opt_array_sep(o);
+@@ -1210,5 +1241,6 @@
+     *out_val = str;
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -1953,4 +1985,7 @@
+ void av_opt_free(void *obj)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    av_assert0(vive_ff_arr_object_free((uintptr_t)obj));
++#else
+     const AVOption *o = NULL;
+     while ((o = av_opt_next(obj, o))) {
+@@ -1962,4 +1997,5 @@
+             opt_free_elem(o->type, pitem);
+     }
++#endif
+ }
+ 
+@@ -2071,4 +2107,9 @@
+ #endif
+ 
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++#include <opt_arrays_storage.h>
++#include <opt_arrays_numbers.h>
++#include <opt_arrays_text.h>
++#else
+ static int opt_copy_elem(void *logctx, enum AVOptionType type,
+                          void *dst, const void *src)
+@@ -2152,7 +2193,13 @@
+     return 0;
+ }
++#endif
+ 
+ int av_opt_copy(void *dst, const void *src)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint64_t code;
++    av_assert0(vive_ff_arr_object_copy((uintptr_t)dst, (uintptr_t)src, &code));
++    return (int)(int64_t)code;
++#else
+     const AVOption *o = NULL;
+     const AVClass *c;
+@@ -2176,5 +2223,6 @@
+             ret = err;
+     }
+     return ret;
++#endif
+ }
+ 
+@@ -2182,4 +2230,11 @@
+                           unsigned int *out_val)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint64_t code, count;
++    av_assert0(vive_ff_arr_size((uintptr_t)obj, (uintptr_t)name, search_flags, AVERROR_OPTION_NOT_FOUND,
++                                &code, &count));
++    if (!code) *out_val = count;
++    return (int)(int64_t)code;
++#else
+     void *target_obj, *parray;
+     const AVOption *o;
+@@ -2194,5 +2249,6 @@
+     *out_val = *opt_array_pcount(parray);
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2201,4 +2257,12 @@
+                      enum AVOptionType out_type, void *out_val)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint8_t scratch[128];
++    uint64_t code;
++    av_assert0(vive_ff_arr_get((uintptr_t)obj, (uintptr_t)name, search_flags, start_elem, nb_elems,
++                               out_type, (uintptr_t)out_val, (uintptr_t)scratch,
++                               AVERROR_OPTION_NOT_FOUND, AVERROR(ENOSYS), &code));
++    return (int)(int64_t)code;
++#else
+     const size_t elem_size_out = opt_type_desc[TYPE_BASE(out_type)].size;
+ 
+@@ -2283,4 +2347,5 @@
+         opt_free_elem(out_type, (uint8_t*)out_val + i * elem_size_out);
+     return ret;
++#endif
+ }
+ 
+@@ -2289,4 +2354,10 @@
+                      enum AVOptionType val_type, const void *val)
+ {
++#if CONFIG_LIBVIVE_OPT_ARRAYS
++    uint64_t code;
++    av_assert0(vive_ff_arr_set((uintptr_t)obj, (uintptr_t)name, search_flags, start_elem,
++                               nb_elems, val_type, (uintptr_t)val, AVERROR(ENOSYS), &code));
++    return (int)(int64_t)code;
++#else
+     const size_t elem_size_val = opt_type_desc[TYPE_BASE(val_type)].size;
+ 
+@@ -2469,5 +2540,6 @@
+     opt_free_array(o, &new_elems, &nb_elems);
+ 
+     return ret;
++#endif
+ }
+ 
