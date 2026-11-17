@@ -76,24 +76,25 @@ private fn shelf_direction kind -> high
 
 private fn shelf_direct edit a b, kind poles angle db gain alpha big
   high = shelf_direction(kind)?
+  # Even a one-pole filter exposes the floating-point flags raised by beta.
+  if kind == 2 || kind == 3
+    beta = biquad_shelf_beta(gain)?
+  else
+    root = config_sqrt(gain)?
+    beta = product_bits(0x4000000000000000, root)?
   if poles == 1
     linear = gain_for(db, 0x4034000000000000)?
     ro = shelf_ro(angle, high)?
     biquad_shelf_one(edit a, edit b, high, linear, ro, big)?
     return
   cosine = config_cos(angle)?
-  if kind == 2 || kind == 3
-    beta = biquad_shelf_beta(gain)?
-  else
-    root = config_sqrt(gain)?
-    beta = product_bits(0x4000000000000000, root)?
   biquad_shelf_two(edit a, edit b, high, gain, cosine, beta, alpha, big)?
 
 private fn direct_taps input_a input_b edit a b, kind width_kind poles csg order angle frequency width db gain big
+  alpha = biquad_width(0, width_kind, angle, frequency, width, gain)?
   if !kind
     biquad_user_taps(input_a, input_b, edit a, edit b)?
     return
-  alpha = biquad_width(0, width_kind, angle, frequency, width, gain)?
   if kind == 1
     cosine = config_cos(angle)?
     biquad_equalizer_coefficients(edit a, edit b, cosine, alpha, gain, big)?
@@ -165,20 +166,21 @@ private fn zdf_taps_for input_a input_b edit a b, kind width_kind csg angle freq
   biquad_pass_zdf(edit a, edit b, shape, tangent, quality, big)?
 
 fn biquad_configure input_a input_b edit a b a32 b32, link reset kind width_kind poles csg mode normalize order block rate frequency width gain_db big invalid no_mem -> why
+  # Gain and frequency evaluation affect the caller even when filtering is bypassed.
+  db = gain_db
+  if kind == 11
+    db = product_bits(gain_db, 0x4000000000000000)?
+  gain = gain_for(db, 0x4044000000000000)?
   angle = angle_bits(0x401921fb54442d18, frequency, rate)?
-  outcome = 0
-  if kind
-    outcome = biquad_frequency(angle, width, reset)?
+  outcome = biquad_frequency(angle, width, reset)?
+  if !kind
+    outcome = 0
   if outcome == 1
     set_bypass link 1 ?
     warn_frequency link ?
     return 0
   set_bypass link 0 ?
   if outcome == 2 return invalid
-  db = gain_db
-  if kind == 11
-    db = product_bits(gain_db, 0x4000000000000000)?
-  gain = gain_for(db, 0x4044000000000000)?
   direct_taps(input_a, input_b, edit a, edit b, kind, width_kind, poles, csg, order, angle, frequency, width, db, gain, big)?
   log_taps link a b big ?
   biquad_normalize(edit a, edit b, normalize, big)?
