@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RealVideo 3 motion interpolation from FFmpeg rv30dsp.c, copyright 2007 Konstantin Shishkov.
+places: word
+arithmetic wrapping
+
+# Pixels are unsigned bytes. The separable intermediate holds signed sums
+# before the single rounding step at the end of the second pass.
+private fn sample data:bytes at unit -> value
+  if unit == 1 return Word(data[at])
+  bits = data.u16le[at]
+  sext value bits 16
+
+private fn axis data:bytes at step unit phase smooth -> value
+  b = sample(data, at, unit)?
+  if phase == 0 return b
+  c = sample(data, at + step, unit)?
+  d = sample(data, at + 2 * step, unit)?
+  # The two-thirds diagonal uses [6, 9, 1] on both axes.
+  if smooth != 0 return 6 * b + 9 * c + d
+  a = sample(data, at - step, unit)?
+  if phase == 1 return 12 * b + 6 * c - a - d
+  return 6 * b + 12 * c - a - d
+
+private fn render data:bytes edit dst:mutbytes src_origin src_stride dst_origin dst_stride side step unit phase smooth shift bias avg
+  for y in 0..side
+    from = src_origin + y * src_stride
+    to = dst_origin + y * dst_stride
+    for x in 0..side
+      sum = axis(data, from + x * unit, step, unit, phase, smooth)?
+      sum += bias
+      sar value sum shift 32
+      cap = min(value, 255)
+      select.lt value value 0x8000000000000000 cap 0
+      at = to + x
+      if avg != 0
+        old = dst[at]
+        value = (value + old + 1) >> 1
+      dst[at] = value
+
+fn rv30_luma src:bytes edit dst tmp:mutbytes origin target stride side fx fy avg
+  if fx == 0 || fy == 0
+    step = stride
+    if fy == 0
+      step = 1
+    phase = fx + fy
+    bias = 8
+    shift = 4
+    if phase == 0
+      bias = shift = 0
+    render(src, edit dst, origin, stride, target, stride, side, step, 1, phase, 0, shift, bias, avg)?
+    return
+  before = 1
+  smooth = 0
+  if fx == 2 && fy == 2
+    before = 0
+    smooth = 1
+  rows = side + before + 2
+  pitch = side * 2
+  for row in 0..rows
+    base = origin + (row - before) * stride
+    for x in 0..side
+      raw = axis(src, base + x, 1, 1, fx, smooth)?
+      tmp.u16le[row * pitch + 2 * x] = raw & 0xffff
+  render(tmp, edit dst, before * pitch, pitch, target, stride, side, pitch, 2, fy, smooth, 8, 128, avg)?
