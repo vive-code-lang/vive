@@ -9,13 +9,13 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
-def observer(target, output, libraries, cc):
+def observer(target, output, libraries, cc, source_file=HERE / 'observe.c', *, cflags=()):
     config = dict(line.split('=', 1) for line in (target / 'ffbuild/config.mak').read_text().splitlines()
                   if '=' in line)
-    source = Path(config['SRC_PATH'])
+    source = target / config['SRC_PATH']
     names = ['avformat', 'avcodec', 'avutil']
     flags = [flag for name in names for flag in shlex.split(config.get('EXTRALIBS-' + name, ''))]
-    subprocess.run([cc, '-std=c17', '-I', str(target), '-I', str(source), str(HERE / 'observe.c'),
+    subprocess.run([cc, '-std=c17', '-I', str(target), '-I', str(source), *cflags, str(source_file),
                     *(str(target / f'lib{name}/lib{name}.a') for name in names),
                     *(['-L' + str(libraries)] if libraries else []), *flags, '-o', str(output)], check=True)
     return output
@@ -24,6 +24,16 @@ def observer(target, output, libraries, cc):
 def capture(command, **kw):
     p = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
     return p.returncode, p.stdout, p.stderr
+
+
+def verify_callbacks(build, callers):
+    for unit, roots in callers.items():
+        wanted = {'vive_' + name for name in roots}
+        for mode in ('stock', 'vive'):
+            output = subprocess.check_output(['nm', '-u', build / mode / 'libavformat' / (unit + '.o')], text=True)
+            actual = wanted & {row.split()[-1].lstrip('_') for row in output.splitlines() if row.split()}
+            if actual != (wanted if mode == 'vive' else set()):
+                raise ValueError(f'{mode}/{unit}.o has {sorted(actual)} of {sorted(wanted)}')
 
 
 def main():
