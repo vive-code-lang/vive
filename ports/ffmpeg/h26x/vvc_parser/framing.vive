@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 picture framing, FFmpeg 8.1.1, copyright Nuo Mi.
+places: word
+arithmetic wrapping
+
+fn vvc_is_slice kind
+  guard kind <= 3 || (7 <= kind && kind <= 10)
+
+fn vvc_frame_end src:bytes history active -> window found offset
+  roll, started = history, active
+  at = 0
+  scan:
+  guard at < src.len else exhausted
+  byte = src[at]
+  roll = (roll << 8) | byte
+  guard ((roll >> 24) & 0xffffff) == 1 else advance
+  kind = (roll >> 11) & 31
+  if (12 <= kind && kind <= 17) || kind == 20 || kind == 26 || kind == 28 || kind == 29
+    guard started != 0 -> boundary, advance
+  if kind != 19
+    vvc_is_slice kind else advance
+    guard 128 <= byte else advance
+  guard started == 0 else boundary
+  started = 1
+  advance:
+  at += 1
+  goto scan
+  boundary:
+  if ((roll >> 48) & 255) == 0
+    return roll, 0, at - 6
+  return roll, 0, at - 5
+  exhausted:
+  return roll, started, 0 - 100
+
+# VTM wraps relative to the low bits of the previous temporal-layer-zero
+# POC. The two half-period ties intentionally differ.
+fn vvc_picture_order bits previous low kind signalled cycle -> poc
+  period = 1 << bits
+  if signalled
+    return (cycle * period + low) & 0xffffffff
+  if kind == 7 || kind == 8
+    return low
+  prior = previous & (period - 1)
+  high = previous - prior
+  if low < prior
+    if (period >> 1) <= (prior - low)
+      high += period
+  if prior < low
+    if (period >> 1) < (low - prior)
+      high -= period
+  return (high + low) & 0xffffffff
