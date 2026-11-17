@@ -441,7 +441,7 @@ private fn set_side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@
 # 11/12 drain the left except its first/last key, shared with the other set.
 private fn set_algebra_mode<K>(edit a b, request) -> mode
   let n m lo hi
-  guard request != 0, request != 3 else ordinary
+  guard !(request in [0, 3]) else ordinary
   invoke btree_set_read_len(a, n) ?
   invoke btree_set_read_len(b, m) ?
   guard n != 0 else empty
@@ -534,7 +534,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
   with edit cursor as left right mode n m
     if mode != 7
-      guard mode != 8, mode != 9 else single
+      guard !(mode in [8, 9]) else single
       if mode != 0
         guard mode != 1 else common
         guard mode != 2 else subtract
