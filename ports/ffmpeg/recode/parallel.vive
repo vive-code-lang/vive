@@ -20,7 +20,7 @@ places input:RecodeInput
 
 private fn par_ready(edit tx, edit input, stream)
   let access:ParallelAccess
-  with edit tx as job
+  with edit tx as ..
     pack(access)
     invoke par_gate_ready(access, job, input, stream) else refused
     unpack(access)
@@ -31,7 +31,7 @@ private fn par_ready(edit tx, edit input, stream)
 
 private fn par_open_encoder(edit rx) -> encoder:Mpeg4Encoder
   let access:ParallelAccess
-  with edit rx as job
+  with edit rx as ..
     pack(access)
     invoke par_gate_encoder(access, job, encoder) else refused
     unpack(access)
@@ -42,7 +42,7 @@ private fn par_open_encoder(edit rx) -> encoder:Mpeg4Encoder
 
 private fn par_route(edit tx, index, take packet:Packet) -> empty:EmptyPacket ! empty
   let access:ParallelAccess
-  with edit tx as job
+  with edit tx as ..
     pack(access)
     invoke par_gate_route(access, job, index, packet, empty) else failed
     unpack(access)
@@ -53,7 +53,7 @@ private fn par_route(edit tx, index, take packet:Packet) -> empty:EmptyPacket ! 
 
 private fn par_take_audio(edit rx, take writer:EncodeWriter, take empty:PacketShell) -> audio:PendingAudio ! writer empty
   let access:ParallelAccess
-  with edit rx as job
+  with edit rx as ..
     pack(access)
     invoke par_gate_take_audio(access, job, writer, empty, audio) else failed
     unpack(access)
@@ -64,7 +64,7 @@ private fn par_take_audio(edit rx, take writer:EncodeWriter, take empty:PacketSh
 
 private fn par_offer(edit tx, take picture:RecodePicture) -> shell ! picture
   let access:ParallelAccess
-  with edit tx as job
+  with edit tx as ..
     pack(access)
     invoke par_gate_offer(access, job, picture, shell) else refused
     unpack(access)
@@ -87,11 +87,11 @@ private fn par_take(edit rx, take shell) -> picture:RecodePicture ! shell, why:w
   fail
 
 private fn par_alive(edit tx)
-  with edit tx as job
+  with edit tx as ..
     par_raw_alive(..) ?
 
 private fn par_begin(edit rx)
-  with edit rx as job
+  with edit rx as ..
     par_raw_start(..) ?
 
 private fn par_close_tx(take tx, success)

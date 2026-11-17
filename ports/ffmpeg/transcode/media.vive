@@ -39,7 +39,7 @@ fn input_open() -> input:Input
   pack(input, h)
 
 fn stream_count(edit input:Input) -> count
-  with edit input as h
+  with edit input as ..
     invoke raw_streams(h, count) ?
 
 places decoder:Decoder
@@ -49,7 +49,7 @@ places access:ParallelAccess
 places input:RecodeInput
 
 fn stream_video(edit input:Input, index) -> video
-  with edit input as h
+  with edit input as ..
     raw_video(..) ?
 
 fn decoder_open(edit input:Input, index) -> decoder
@@ -113,7 +113,7 @@ fn release_sent(take sent:SentPacket) -> empty ! empty
 
 fn decoder_flush(edit decoder) ! why:word
   let h
-  with edit decoder as h
+  with edit decoder as ..
     if try invoke raw_flush(h, why)
       return
     fail
@@ -178,7 +178,7 @@ fn rec_close_input(take input)
 
 fn rec_select_decoder(edit input) -> stream, decoder
   let count video
-  with edit input as inner
+  with edit input as ..
     invoke stream_count(inner, count) ?
     i = 0
     next:
@@ -193,14 +193,14 @@ fn rec_select_decoder(edit input) -> stream, decoder
 
 fn rec_read_packet(edit input, take empty) -> packet, index ! empty, why:word
   let inner:Input
-  with edit input as inner
+  with edit input as ..
     if try packet_read(inner, ..)
       return
     fail
 
 fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
   let handle, access:RecodeAccess
-  with edit input as inner
+  with edit input as ..
     unpack(inner, handle)
     pack(access)
     if try rec_gate_open(access, handle, ..)
@@ -246,7 +246,7 @@ fn par_gate_route(access, job index, take packet) -> empty ! empty
 # can inspect this same opened stream only until it releases the producer.
 fn par_gate_ready(access, job, edit input, stream)
   let h
-  with edit input as inner
+  with edit input as ..
     unpack(inner, h)
     if try invoke par_raw_ready(job, h, stream)
       pack(inner, h)

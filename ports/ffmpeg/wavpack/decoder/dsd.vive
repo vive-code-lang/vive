@@ -70,7 +70,7 @@ resource WvDsdRange position:word low:word high:word code:word
 arithmetic checked
 
 private fn dsd_normalize(src, edit interval)
-  with edit interval as at low high code
+  with edit interval as at ..
     length = src.len
     loop:
     diff = low ^ high

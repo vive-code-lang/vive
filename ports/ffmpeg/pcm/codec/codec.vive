@@ -133,7 +133,7 @@ places item:BuiltPcm
 
 private fn copy_plane(edit item, index offset wire native kind) -> code
   let result
-  with edit item as handle
+  with edit item as ..
     transfer(handle, .., result) else refused
     return result
     refused:

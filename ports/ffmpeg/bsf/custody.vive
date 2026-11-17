@@ -80,7 +80,7 @@ private fn allocate<Shell>(edit input:BsfPacket<Shell>, edit size) -> out:BsfAll
 
 private fn copy_props<Shell>(edit input:BsfPacket<Shell>, take out:BsfAllocated) -> copied:BsfWithProperties ! out, why:word
   let h
-  with move out as h
+  with move out as ..
     if try invoke io_props(input.h, h, why)
       pack(copied, h)
       return

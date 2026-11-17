@@ -40,11 +40,11 @@ fn remux_open() -> input
   pack(input, h)
 
 fn remux_count(edit input) -> n
-  with edit input as h
+  with edit input as ..
     raw_count(..) ?
 
 fn remux_kind(edit input, index) -> kind
-  with edit input as h
+  with edit input as ..
     raw_kind(..) ?
 
 fn remux_new() -> config
@@ -64,7 +64,7 @@ fn remux_add(edit input, edit config, index) -> dest
   fail
 
 fn remux_header(take config) -> writer ! config
-  with move config as h
+  with move config as ..
     raw_header(..) ?
     pack(writer, h)
 
