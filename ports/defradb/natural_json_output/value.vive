@@ -48,9 +48,8 @@ fn json_string_content: string_signature
     short = ch
     invoke control_escape(short) ?
     guard short == 0 -> hex, pair
-  guard ch != 34 else slash
-  guard ch == 92 else html
-  slash:
+  if ch != 34
+    guard ch == 92 else html
   short = ch
   pair:
   short |= 0x5c00
@@ -69,9 +68,8 @@ fn json_string_content: string_signature
   guard ch == 0xe2 else copy
   # UTF-8 was validated, so an E2 lead byte has two following bytes.
   two = text.u16be[i]
-  guard two != 0x80a8 else line
-  guard two == 0x80a9 else copy
-  line:
+  if two != 0x80a8
+    guard two == 0x80a9 else copy
   scalar = (two & 1) + 0x2028
   after = escaped_code(scalar, out, pos)?
   pos = after

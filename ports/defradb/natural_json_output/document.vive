@@ -96,20 +96,19 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -
   natural_mapping_valid(layout)?
   count = layout[0]
   n = row.len
-  guard n != 0 else missing
-  deleted = row[0]
-  guard deleted <= 1
-  aw = row[9]
-  guard aw <= 66
-  b = 10 + aw
-  bw = row[b]
-  guard bw <= 66
-  b += 1
-  guard n == (b + bw)
-  if count != 2
-    guard bw == 0
-  guard deleted > show_deleted else document
-  missing:
+  if n != 0
+    deleted = row[0]
+    guard deleted <= 1
+    aw = row[9]
+    guard aw <= 66
+    b = 10 + aw
+    bw = row[b]
+    guard bw <= 66
+    b += 1
+    guard n == (b + bw)
+    if count != 2
+      guard bw == 0
+    guard deleted > show_deleted else document
   size = not_found(out)?
   status = 404
   return

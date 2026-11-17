@@ -55,9 +55,8 @@ fn put_frame(edit doc:TypedDocument, edit slot, edit frame:bytes) ! reason:word
   let field:Field
   invoke decode_field(..) -> insert, refused
   insert:
-  invoke document_put(doc, slot, field) else no_slot
-  return
-  no_slot:
+  if try invoke document_put(doc, slot, field)
+    return
   drop(field)
   reason = 4
   refused:

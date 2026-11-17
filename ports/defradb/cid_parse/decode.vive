@@ -8,19 +8,18 @@ private fn read_varint(input:bytes, edit pos value reason:word)
   shift = 0
   reason = 0
   next:
-  guard pos < size else eof
-  octet = input[pos]
-  pos += 1
-  part = octet & 127
-  part <<= shift
-  value |= part
-  if octet >= 128
-    guard shift != 63 else invalid
-    shift += 7
-    goto next
-  guard octet == 0 else done
-  guard shift == 0 -> done, invalid
-  eof:
+  if pos < size
+    octet = input[pos]
+    pos += 1
+    part = octet & 127
+    part <<= shift
+    value |= part
+    if octet >= 128
+      guard shift != 63 else invalid
+      shift += 7
+      goto next
+    guard octet == 0 else done
+    guard shift == 0 -> done, invalid
   reason = 1
   return
   invalid:

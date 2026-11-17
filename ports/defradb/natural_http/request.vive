@@ -53,18 +53,17 @@ private fn http_head_end(wire) -> end
   start = 0
   scan:
   lf = byte_find(wire, start, 10)?
-  guard lf < size else incomplete
-  guard lf < 8192, start < lf
-  cr = lf - 1
-  ch = wire[cr]
-  guard ch == 13
-  next = lf + 1
-  if start != cr
-    start = next
-    drop(lf)
-    goto scan
-  return next
-  incomplete:
+  if lf < size
+    guard lf < 8192, start < lf
+    cr = lf - 1
+    ch = wire[cr]
+    guard ch == 13
+    next = lf + 1
+    if start != cr
+      start = next
+      drop(lf)
+      goto scan
+    return next
   guard size < 8192
   end = 0
 
@@ -161,13 +160,11 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
 # and control bytes in values so ignored headers cannot hide another line.
 private fn http_token_byte(ch)
   guard ((ch | 32) - 97) >= 26, (ch - 48) >= 10, ch != 33 else yes
-  guard 35 <= ch else star
-  guard ch > 39 else yes
-  star:
+  if 35 <= ch
+    guard ch > 39 else yes
   guard ch != 42, ch != 43, ch != 45, ch != 46 else yes
-  guard 94 <= ch else bar
-  guard ch > 96 else yes
-  bar:
+  if 94 <= ch
+    guard ch > 96 else yes
   guard ch != 124 else yes
   guard ch == 126
   yes:
@@ -295,9 +292,8 @@ private fn http_body_length(header:bytes, start method) -> length
     drop lf, name, val, count
     goto line
   guard host == 1
-  guard method != 1 else write
-  guard method == 3 else read
-  write:
+  if method != 1
+    guard method == 3 else read
   guard has_length == 1
   goto finish
   read:
@@ -441,14 +437,13 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
   static for field in [found, length, include, have_flag, version, version_size, collection, collection_size]
     field = 0
   raw:
-  guard at < tail else begin
-  ch = line[at]
-  guard 32 < ch
-  if ch != 127
-    at += 1
-    goto raw
-  fail
-  begin:
+  if at < tail
+    ch = line[at]
+    guard 32 < ch
+    if ch != 127
+      at += 1
+      goto raw
+    fail
   at = start + 1
   while at < tail
     width = tail - at

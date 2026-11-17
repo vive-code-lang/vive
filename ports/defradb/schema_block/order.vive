@@ -20,17 +20,16 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
   limit = target + endpos
   endpos = source + endpos
   while out < limit
-    guard left < split else only_right
-    a = work.u64le[left]
-    guard right < endpos else take_left
-    b = work.u64le[right]
-    key_a = a * 59
-    key_b = b * 59
-    invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?
-    chosen = ordering
-    drop(ordering)
-    guard chosen < 2 -> take_left, take_right
-    only_right:
+    if left < split
+      a = work.u64le[left]
+      guard right < endpos else take_left
+      b = work.u64le[right]
+      key_a = a * 59
+      key_b = b * 59
+      invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?
+      chosen = ordering
+      drop(ordering)
+      guard chosen < 2 -> take_left, take_right
     b = work.u64le[right]
     take_right:
     chosen = b

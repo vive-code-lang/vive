@@ -103,9 +103,8 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     after = quote_hex(out, pos, 2, 120, scalar, 2)?
     goto wrote
     quotation:
-    guard scalar != 34 else slash
-    guard scalar == 92 else html
-    slash:
+    if scalar != 34
+      guard scalar == 92 else html
     out.u32be[pos] = (scalar | 0x5c5c5c00)
     pos += 4
     goto advance

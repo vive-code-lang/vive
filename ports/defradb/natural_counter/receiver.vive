@@ -70,12 +70,11 @@ private fn pn_seen(tips:bytes, count, cid:bytes) -> found
   let same
   guard count != 0 else absent
   invoke byte_equal(tips[0,36], cid, same) ?
-  guard same != 1 else present
-  guard count == 2 else absent
-  drop(same)
-  invoke byte_equal(tips[36,36], cid, same) ?
-  guard same == 1 else absent
-  present:
+  if same != 1
+    guard count == 2 else absent
+    drop(same)
+    invoke byte_equal(tips[36,36], cid, same) ?
+    guard same == 1 else absent
   return 1
   absent:
   found = 0

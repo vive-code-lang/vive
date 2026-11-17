@@ -14,10 +14,9 @@ fn point_scan_stream(live retired:bytes) -> stream
   if live_size == 0
     guard 0 < retired_size
     goto take_retired
-  guard retired_size != 0 else take_live
-  order = byte_compare(live, retired)?
-  guard order != 2 else take_retired
-  take_live:
+  if retired_size != 0
+    order = byte_compare(live, retired)?
+    guard order != 2 else take_retired
   return 0
   take_retired:
   stream = 1
@@ -76,9 +75,8 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   guard b_width <= 66
   b += 1
   guard n == (b + b_width)
-  guard count == 1 else select
-  guard b_width == 0
-  select:
+  if count == 1
+    guard b_width == 0
   if selection != 0
     if selection == 4
       return json_boolean(deleted, out, at)?

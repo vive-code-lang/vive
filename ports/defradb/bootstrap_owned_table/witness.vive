@@ -26,22 +26,19 @@ private fn populated(edit a b, c d) -> table:Table
 
 fn observe(edit a b, c d handle field) -> result
   let table:Table, view:ref<Table>
-  invoke populated(..) else refused
-  view = &table
-  invoke table_get(view, .., result) else absent
-  drop view, table
-  return
-  absent:
-  drop view, table
-  refused:
+  if try invoke populated(..)
+    view = &table
+    if try invoke table_get(view, .., result)
+      drop view, table
+      return
+    drop view, table
   fail
 
 private fn agrees(edit view:ref<Table>, handle field expected) -> bit
   let value
   invoke table_get(view, ..) ?
-  guard value == expected else differs
-  return 1
-  differs:
+  if value == expected
+    return 1
   return 0
 
 arithmetic wrapping

@@ -112,7 +112,6 @@ fn field_equal(edit left right:ref<Field>) -> equal
   invoke text_ref(right, r) ?
   x = packed_len(edit l)?
   y = packed_len(edit r)?
-  guard x == y else different_size
-  return packed_starts_with(edit l, edit r)?
-  different_size:
+  if x == y
+    return packed_starts_with(edit l, edit r)?
   equal = 0

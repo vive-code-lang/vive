@@ -39,12 +39,11 @@ private fn lww_string_end(input, at kind) -> next
   room = input.len - pos
   guard length <= room
   endpos = pos + length
-  guard kind != 2 else done
-  while pos < endpos
-    octet = input[pos]
-    guard octet < 128
-    pos += 1
-  done:
+  if kind != 2
+    while pos < endpos
+      octet = input[pos]
+      guard octet < 128
+      pos += 1
   next = endpos
 
 # Return a priority and, for a linear update, the range of its predecessor's CID.

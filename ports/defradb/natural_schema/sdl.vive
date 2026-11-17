@@ -47,9 +47,8 @@ fn sdl_name(text, at) -> start width
   guard pos < size else finish
   ch = text[pos]
   lower = ch | 32
-  guard 97 <= lower else underscore
-  guard lower > 122 else advance
-  underscore:
+  if 97 <= lower
+    guard lower > 122 else advance
   guard ch != 95 else advance
   guard 48 <= ch, ch <= 57 else finish
   advance:

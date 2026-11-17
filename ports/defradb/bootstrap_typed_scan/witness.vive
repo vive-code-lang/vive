@@ -24,9 +24,8 @@ private fn make_field(kind bits, edit text) -> field:Field
 private fn put_field(edit doc:TypedDocument, edit slot, kind bits, edit text)
   let value:Field
   invoke make_field(.., value) ?
-  invoke document_put(doc, slot, value) else release
-  return
-  release:
+  if try invoke document_put(doc, slot, value)
+    return
   drop(value)
   fail
 
@@ -46,11 +45,10 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scr
   slot = 2
   kind = 3
   invoke put_field(input, ..) else release
-  guard handle == 0 else common
-  slot = 3
-  kind = 0
-  invoke put_field(input, ..) else release
-  common:
+  if handle == 0
+    slot = 3
+    kind = 0
+    invoke put_field(input, ..) else release
   slot = 4
   kind = 1
   bits = 7

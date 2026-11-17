@@ -40,13 +40,11 @@ private fn create_collection: create_collection_signature
 private fn drop_collection: create_collection_signature
   let entry:CollectionEntry
   with edit registry as entries
-    slots.take(entries, scope, entry) else missing
-    drop(entry)
-    code = 0
-    goto finish
-    missing:
-    code = 15
-    finish:
+    if try slots.take(entries, scope, entry)
+      drop(entry)
+      code = 0
+    else
+      code = 15
 
 # A fresh registry starts with the original v1 collection in scope zero.
 fn typed_registry_new() -> registry
@@ -66,23 +64,21 @@ fn typed_registry_new() -> registry
 private fn restore(take entries:slots<CollectionEntry>, take scope schema, take data:TypedCollection, ?registry) -> scope registry
   let entry:CollectionEntry
   pack(entry, ..)
-  slots.put(entries, scope, entry) else invalid
-  pack(registry, entries)
-  return
-  invalid:
+  if try slots.put(entries, scope, entry)
+    pack(registry, entries)
+    return
   fault()
 
 private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:CollectionEntry
   let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema
   data = &source.data
-  invoke typed_collection_copy(data, scratch, copied) else failed
-  drop(data)
-  kind = &source.schema
-  ref.word(schema, kind)
-  drop(kind)
-  pack(entry, schema, copied)
-  return
-  failed:
+  if try invoke typed_collection_copy(data, scratch, copied)
+    drop(data)
+    kind = &source.schema
+    ref.word(schema, kind)
+    drop(kind)
+    pack(entry, schema, copied)
+    return
   drop(data)
   fail
 

@@ -53,9 +53,8 @@ fn span_number(src, at) -> next integer_end
   guard ch == 101 else done
   pos += 1
   ch = src[pos]
-  guard ch != 43 else sign
-  guard ch == 45 else digits
-  sign:
+  if ch != 43
+    guard ch == 45 else digits
   pos += 1
   digits:
   invoke span_digits(src, pos, end) ?

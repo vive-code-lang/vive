@@ -217,7 +217,6 @@ fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written
   invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?
   if parsed != 0
     return 0, parsed
-  invoke point_graphql(work[0,width], selector_width, plan, result) else unsupported
-  return result, 0
-  unsupported:
+  if try invoke point_graphql(work[0,width], selector_width, plan, result)
+    return result, 0
   return 0, 1

@@ -329,10 +329,9 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   guard handle < 2 else missing_row
   if op != 21
     guard op != 22, op != 23 else read_generation
-    guard op != 26 else check_slot
-    guard deleted == 0 else retired_row
-    guard op != 25, op != 24 else mutate
-    check_slot:
+    if op != 26
+      guard deleted == 0 else retired_row
+      guard op != 25, op != 24 else mutate
     count = layout[0]
     guard slot < count else missing_field
     guard op != 20 else mutate

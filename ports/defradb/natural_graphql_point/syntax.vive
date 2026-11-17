@@ -43,22 +43,21 @@ private fn graphql_word(name:bytes) -> code
   size = name.len
   i = 0
   next:
-  guard i < 3 else unknown
-  start = i
-  invoke graphql_word_offsets(start) ?
-  i += 1
-  end = i
-  invoke graphql_word_offsets(end) ?
-  guard (end - start) == size else next
-  at = 0
-  while at < size
-    match = start + at
-    invoke graphql_words(match) ?
-    ch = name[at]
-    guard ch == match else next
-    at += 1
-  return i
-  unknown:
+  if i < 3
+    start = i
+    invoke graphql_word_offsets(start) ?
+    i += 1
+    end = i
+    invoke graphql_word_offsets(end) ?
+    guard (end - start) == size else next
+    at = 0
+    while at < size
+      match = start + at
+      invoke graphql_words(match) ?
+      ch = name[at]
+      guard ch == match else next
+      at += 1
+    return i
   code = 0
 
 fn graphql_selection(src, at) -> key width field field_width next

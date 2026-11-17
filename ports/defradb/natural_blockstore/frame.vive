@@ -181,11 +181,10 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
     pos = base + 3
     v = past[pos]
     guard v == family else advance
-    guard kind != 0 else check_doc
-    pos = base + 4
-    op = past[pos]
-    guard op == kind else advance
-    check_doc:
+    if kind != 0
+      pos = base + 4
+      op = past[pos]
+      guard op == kind else advance
     if n != 0
       pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?

@@ -48,13 +48,12 @@ private fn append_match(edit collection, edit handle, slot inclusive, edit out, 
     invoke typed_collection_deleted(collection, handle, deleted) ?
     out[field_at] = deleted
   width_pos = field_at + 1
-  invoke typed_scan_project_visible(..) else missing
-  room = out.len - field_at
-  invoke emit_value(projected, out[field_at,room], span) else release
-  drop(projected)
-  out[width_pos] = (span - 2)
-  return field_at + span
-  missing:
+  if try invoke typed_scan_project_visible(..)
+    room = out.len - field_at
+    invoke emit_value(projected, out[field_at,room], span) else release
+    drop(projected)
+    out[width_pos] = (span - 2)
+    return field_at + span
   out[width_pos] = 0
   return field_at + 2
   release:
@@ -66,16 +65,15 @@ private fn write_matches(edit collection, edit cursor:TypedScan, project inclusi
   count = 0
   at = 3
   next_row:
-  invoke typed_scan_next_visible(..) else wrong_type
-  if found != 0
-    next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
-    at = next
-    drop next, handle, found
-    count += 1
-    goto next_row
-  out[2] = count
-  return 0, at
-  wrong_type:
+  if try invoke typed_scan_next_visible(..)
+    if found != 0
+      next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
+      at = next
+      drop next, handle, found
+      count += 1
+      goto next_row
+    out[2] = count
+    return 0, at
   return 11, 2
 
 # Normalize field-decoder refusal into the ordinary two-byte reply. An
@@ -91,12 +89,11 @@ private fn run_query(edit collection, layout, edit frame:bytes, start project li
   if mode != 0
     invoke schema_accepts(layout, key, frame) else wrong_slot
   schema = &declared
-  invoke typed_scan_open(.., mode, key, schema, operand, cursor) else wrong_type
-  drop schema, declared
-  invoke write_matches(..) else release_cursor
-  drop(cursor)
-  return
-  wrong_type:
+  if try invoke typed_scan_open(.., mode, key, schema, operand, cursor)
+    drop schema, declared
+    invoke write_matches(..) else release_cursor
+    drop(cursor)
+    return
   drop(schema)
   wrong_slot:
   drop(declared)

@@ -17,10 +17,9 @@ fn document_put(edit doc, edit index, take field:Field) ! field
 
 fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
   fields = &doc.fields
-  slots.borrow(field, fields, index) else absent
-  drop(fields)
-  return
-  absent:
+  if try slots.borrow(field, fields, index)
+    drop(fields)
+    return
   drop(fields)
   fail
 

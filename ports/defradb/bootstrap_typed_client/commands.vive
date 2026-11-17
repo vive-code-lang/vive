@@ -171,22 +171,18 @@ private fn apply_batch(edit collection, schema, edit body, edit count, edit scra
 
 fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot inclusive, edit out:mutbytes) -> code size
   let doc:ref<TypedDocument>, field:ref<Field>
-  invoke typed_collection_get_visible(collection, row, ..) else missing_row
-  invoke document_get(doc, slot, field) else missing_field
-  invoke emit_value(..) else failed
-  drop field, doc
-  code = 0
-  return
-  failed:
-  drop field, doc
-  fail
-  missing_field:
-  drop(doc)
-  code = 9
-  goto no_value
-  missing_row:
-  code = 7
-  no_value:
+  if try invoke typed_collection_get_visible(collection, row, ..)
+    if try invoke document_get(doc, slot, field)
+      if try invoke emit_value(..)
+        drop field, doc
+        code = 0
+        return
+      drop field, doc
+      fail
+    drop(doc)
+    code = 9
+  else
+    code = 7
   size = 2
 
 # One versioned command. The reply starts with a two-byte reason. Successful
@@ -252,9 +248,8 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   status_only:
   size = 2
   reply:
-  bytes.write(out, 0, u16be, code) else release_size
-  return
-  release_size:
+  if try bytes.write(out, 0, u16be, code)
+    return
   drop(size)
   failed:
   drop(next_schema)

@@ -20,10 +20,9 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
   owner.store(input, 1, peer) else drop_input
   invoke collection_insert(registry, right, row0, input) else drop_input
   owner.from(short, right) else drop_input
-  invoke collection_insert(registry, right, row1, short) else drop_short
-  drop short, input
-  return
-  drop_short:
+  if try invoke collection_insert(registry, right, row1, short)
+    drop short, input
+    return
   drop(short)
   drop_input:
   drop(input)
@@ -38,14 +37,12 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   right = 1
   row0 = 0
   row1 = 1
-  guard phase == 7 else create
-  invoke registry_create(registry) else failed
-  return
-  create:
+  if phase == 7
+    invoke registry_create(registry) else failed
+    return
   invoke seeded(..) else failed
-  guard phase == 0 else update
-  return
-  update:
+  if phase == 0
+    return
   owner.from(input, left, tied) else drop_registry
   invoke collection_update(registry, left, row0, input) else drop_input
   guard phase == 1 else erase
@@ -88,32 +85,28 @@ arithmetic wrapping
 # Visit successive matches on the same borrowed registry.
 fn scan_probe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse) -> handle present value
   let registry:Registry, view:ref<Registry>
-  invoke history(..) else failed
-  view = &registry
-  cursor = start + 0
-  remaining = ordinal + 0
-  while try invoke collection_next(view, selector, cursor, ..)
-    guard remaining == 0 else advance
+  if try invoke history(..)
+    view = &registry
+    cursor = start + 0
+    remaining = ordinal + 0
+    while try invoke collection_next(view, selector, cursor, ..)
+      if remaining == 0
+        drop view, registry
+        return
+      cursor = handle + 1
+      drop handle, present, value
+      remaining -= 1
     drop view, registry
-    return
-    advance:
-    cursor = handle + 1
-    drop handle, present, value
-    remaining -= 1
-  drop view, registry
-  failed:
   fail
 
 # The CLI's reference entry exposes one scalar output at a time.
 fn observe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse which) -> result
   let handle present value
   invoke scan_probe(..) ?
-  guard which == 0 else presence
-  return handle + 0
-  presence:
-  guard which == 1 else selected
-  return present + 0
-  selected:
+  if which == 0
+    return handle + 0
+  if which == 1
+    return present + 0
   guard which == 2
   return value + 0
 

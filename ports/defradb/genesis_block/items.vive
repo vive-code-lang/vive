@@ -73,9 +73,8 @@ private fn cbor_key_at(output, cursor first count) -> next
   pos = cursor
   left = count
   copy:
-  guard left == 0 else put
-  return pos
-  put:
+  if left == 0
+    return pos
   octet = index
   invoke cbor_key_octet(octet) ?
   output[pos] = octet

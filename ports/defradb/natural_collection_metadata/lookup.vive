@@ -7,9 +7,8 @@ places: word
 # Select the primary index. Name and version are also predicates on the
 # selected row; collection ID has an effect only when it selects the index.
 fn catalog_lookup_kind(name version collection inactive) -> kind
-  guard name != 0 else by_version
-  guard inactive != 0 else use_name
-  by_version:
+  if name != 0
+    guard inactive != 0 else use_name
   if version == 0
     guard collection == 0 else use_collection
     guard name == 0 else use_name

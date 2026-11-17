@@ -65,13 +65,11 @@ fn natural_history_new(edit body:bytes, first a b parent, work:bytes, edit image
   invoke natural_genesis_image(.., width) else unavailable
   invoke packed_from(image, 0, width, current) else unavailable
   n = body.len
-  invoke packed_from(body, 0, n, original) else drop_current
-  invoke packed_from(body, 0, 0, previous) else drop_origin
-  pack(history, ..)
-  return
-  drop_origin:
-  drop(original)
-  drop_current:
+  if try invoke packed_from(body, 0, n, original)
+    if try invoke packed_from(body, 0, 0, previous)
+      pack(history, ..)
+      return
+    drop(original)
   drop(current)
   unavailable:
   fail
@@ -132,13 +130,12 @@ private fn natural_updated_field(edit layout command:bytes, edit length at, edit
   let s key key_len end kind bits text width
   invoke natural_entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) -> value, refused
   value:
-  invoke natural_field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4]) else unavailable
-  slot = s
-  name = key
-  namesize = key_len
-  next = end
-  return
-  unavailable:
+  if try invoke natural_field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4])
+    slot = s
+    name = key
+    namesize = key_len
+    next = end
+    return
   reason = 3
   refused:
   fail

@@ -20,10 +20,9 @@ private fn seeded(edit target sibling first, kept) -> table:Table
 
 private fn read_table(edit table:Table, handle field) -> value
   view = &table
-  invoke table_get(view, ..) else absent
-  drop(view)
-  return
-  absent:
+  if try invoke table_get(view, ..)
+    drop(view)
+    return
   drop(view)
   fail
 
@@ -37,12 +36,10 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   sibling = target ^ 1
   invoke seeded(..) else refused
   owner.from(input, next, tail) else drop_table
-  invoke table_update(table, target, input) else rejected
-  accepted = 1
-  goto updated
-  rejected:
-  accepted = 0
-  updated:
+  if try invoke table_update(table, target, input)
+    accepted = 1
+  else
+    accepted = 0
   guard phase == 0 else inspect
   result = accepted +% 0
   goto finish

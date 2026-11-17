@@ -51,10 +51,9 @@ private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
 private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
   snapshot_field(body, keys, edit slot)?
   width = slot[0]
-  guard width == 1 else show
-  octet = slot[1]
-  guard octet != 246 else hide
-  show:
+  if width == 1
+    octet = slot[1]
+    guard octet != 246 else hide
   return 2
   hide:
   visible = 3
