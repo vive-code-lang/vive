@@ -5,7 +5,7 @@ import struct
 import subprocess
 import tempfile
 
-from avfilter.linked_tests import linked_tests
+from avfilter.linked_tests import compare_linked_output
 
 
 def pcm(width, channels, samples, *, silence=False):
@@ -115,15 +115,8 @@ def check_shared(stock, candidate):
 
 
 def check_rounding(stock, candidate):
-    payloads = []
-    source = Path(__file__).with_name("rounding.c").resolve()
-    with tempfile.TemporaryDirectory() as temp:
-        for exe in (stock, candidate):
-            binary, = linked_tests(exe.resolve().parent, Path(temp), [source])
-            payloads.append(subprocess.check_output([binary]))
-    if len(payloads[0]) != 4 * 4 * 521 * (4 + 8) or payloads[0] != payloads[1]:
-        mismatch = next((i for i, (a, b) in enumerate(zip(*payloads)) if a != b), None)
-        raise ValueError(f"denorm floating rounding observations differ at byte {mismatch}")
+    source = Path(__file__).with_name("rounding.c")
+    compare_linked_output(stock, candidate, source, 4 * 4 * 521 * (4 + 8))
     print("32 mono planes matched across all host rounding modes, including NaN payloads and frame metadata")
 
 

@@ -12,12 +12,6 @@ typedef struct {
 static AVFilterLink *vden_link(uint64_t raw) { return (AVFilterLink *)(uintptr_t)raw; }
 static AVFrame *vden_frame(uint64_t raw)     { return (AVFrame *)(uintptr_t)raw; }
 
-bool vden_exp(uint64_t arg, uint64_t *bits)
-{
-    *bits = av_double2int(exp(av_int2double(arg)));
-    return true;
-}
-
 bool vden_allocate(uint64_t link, uint64_t input, uint64_t *raw)
 {
     AVFrame *out = ff_get_audio_buffer(vden_link(link)->dst->outputs[0], vden_frame(input)->nb_samples);

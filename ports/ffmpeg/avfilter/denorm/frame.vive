@@ -5,8 +5,7 @@ places owner:NoiseFrame
 places: word
 arithmetic wrapping
 
-private ambient exponent f64.expr (x0 / x1) * x2
-extern c exp_bits arg -> result = vden_exp
+private ambient from_decibels f64.native_expr exp((x0 / bits(0x4034000000000000)) * bits(0x40026bb1bbb55516))
 extern c allocate link input -> raw = vden_allocate
 extern c copy_props input output = vden_copy_props
 extern c execute link input output jobs level = vden_execute
@@ -16,13 +15,10 @@ extern c submit link raw -> code = vden_submit
 extern c channel row index = vden_channel
 
 private fn amplitude db -> level
-  let d factor ln10 log_amp:f64
+  let d gain:f64
   fp.from_bits d db
-  fp.from_bits factor 0x4034000000000000
-  fp.from_bits ln10 0x40026bb1bbb55516
-  invoke exponent d factor ln10 log_amp ?
-  arg = log_amp.bits
-  exp_bits arg level ?
+  invoke from_decibels d gain ?
+  level = gain.bits
 
 private fn drop_frame take owner
   unpack owner raw
