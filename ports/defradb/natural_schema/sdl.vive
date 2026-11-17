@@ -18,8 +18,7 @@ fn sdl_skip(text, at) -> next
   guard !(ch in [32, 9, 10, 13, 44]) else advance
   guard ch != 35 else comment
   guard ch == 239 else finish
-  pair = text.u16be[pos + 1]
-  guard pair == 0xbbbf else finish
+  guard text.u16be[pos + 1] == 0xbbbf else finish
   pos += 3
   goto scan
   comment:
@@ -60,8 +59,7 @@ fn sdl_name(text, at) -> start width
 
 fn sdl_punct(text, at expected) -> next
   pos = sdl_skip(text, at)?
-  ch = text[pos]
-  guard ch == expected
+  guard text[pos] == expected
   next = pos + 1
 
 # Schema scalar-kind IDs and natural client value tags have separate encodings.
@@ -134,8 +132,7 @@ private fn sdl_not_listed(name, mask group)
     guard i < length
     expected = at + i
     invoke sdl_predefined(expected) ?
-    ch = name[i]
-    guard ch == expected else skip
+    guard name[i] == expected else skip
     i += 1
     goto compare
     skip:
@@ -155,8 +152,7 @@ fn sdl_collection_header(text, at) -> name_at name_len next
   let keyword width name length:word
   keyword, width = sdl_name(text, at)?
   guard width == 4
-  key = text.u32be[keyword]
-  guard key == 0x74797065
+  guard text.u32be[keyword] == 0x74797065
   pos = keyword + width
   name, length = sdl_name(text, pos)?
   invoke sdl_available(text[name,length], 0) ?
@@ -184,8 +180,7 @@ fn sdl_declaration_layout(text, at) -> next name_at name_len first second
   fa, fw, ka, kw = sdl_field_tokens(text, pos)?
   pos = ka + kw
   after = sdl_skip(text, pos)?
-  ch = text[after]
-  if ch == 125
+  if text[after] == 125
     second_field = size
     closing = after + 1
     goto trailing

@@ -53,8 +53,7 @@ private fn graphql_word(name:bytes) -> code
     while at < size
       match = start + at
       invoke graphql_words(match) ?
-      ch = name[at]
-      guard ch == match else next
+      guard name[at] == match else next
       at += 1
     return i
   code = 0
@@ -174,8 +173,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
       guard value_kind == 6 else unsupported
       member = value + 1
       invoke span_space(json, member, child) ?
-      marker = json[child]
-      guard marker == 125 else unsupported
+      guard json[child] == 125 else unsupported
       drop child, member
       goto recorded
     flag = 2

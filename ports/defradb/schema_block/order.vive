@@ -53,8 +53,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   guard n <= available
   at = 0
   while at < size
-    prefix = frames.u32be[at]
-    guard prefix == 0x01711220
+    guard frames.u32be[at] == 0x01711220
     at += 36
   source = n * 59
   target = n * 67

@@ -32,8 +32,7 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
   value = w
 
 private fn sha1_accumulate(context:mutbytes, offset, edit value)
-  old = context.u32be[offset]
-  value += old
+  value += context.u32be[offset]
   value &= 0xffffffff
   context.u32be[offset] = value
 

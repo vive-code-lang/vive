@@ -7,8 +7,7 @@ places: word
 # A mapped LWW field may be assigned for the first time in an existing document.
 fn updated_lww(version name data old_field:bytes, field_priority, edit field scratch:mutbytes) -> written
   let end
-  width = old_field.len
-  if width == 0
+  if old_field.len == 0
     guard field_priority == 0
     genesis_lww(name, .., 1, field, written) ?
     return

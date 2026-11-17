@@ -28,8 +28,7 @@ private fn packed_field(edit src:bytes) -> field:Field
   return Text(move text)
 
 fn field_text(edit src:bytes, limit) -> field:Field
-  size = src.len
-  guard size <= limit
+  guard src.len <= limit
   valid_utf8(src)?
   packed_field(..) ?
 

@@ -51,14 +51,12 @@ private fn definition_delta(previous members, edit output) -> delta
 # Field and collection CIDs share the anonymous link encoding and CID text order.
 private fn finish_definition(previous members, edit output, after_delta, edit work identity) -> written
   let count next text_size
-  head_size = previous.len
-  if head_size != 0
+  if previous.len != 0
     after_head = previous_head_at(edit output, after_delta, previous, edit work)?
     goto links
   after_head = after_delta
   links:
-  member_size = members.len
-  if member_size == 0
+  if members.len == 0
     size = after_head
     goto identify
   count, index_at = field_cid_order(members, edit work)?

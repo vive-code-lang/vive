@@ -39,8 +39,7 @@ private fn lww_string_end(input, at kind) -> next
   endpos = pos + length
   if kind != 2
     while pos < endpos
-      octet = input[pos]
-      guard octet < 128
+      guard input[pos] < 128
       pos += 1
   next = endpos
 
@@ -68,6 +67,5 @@ fn lww_history(input) -> priority head_start head_length
   link = lww_literal(input, version_end, 56, 63)?
   frame, length = link_frame(input, link)?
   guard length == 36
-  prefix = input.u32be[frame]
-  guard prefix == 0x01711220, (frame + length) == size
+  guard input.u32be[frame] == 0x01711220, (frame + length) == size
   return value, frame, length

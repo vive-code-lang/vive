@@ -14,8 +14,7 @@ arithmetic wrapping
 
 fn snapshot_begin(target:bytes, edit state:mutbytes)
   let copied
-  width = target.len
-  guard width == 36
+  guard target.len == 36
   static for index in [0, 46, 113]
     state[index] = 0
   invoke byte_copy(target, state[10,36], copied) ?
@@ -30,8 +29,7 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
 # Keep the newest field value encountered on the requested ancestry.
 private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
   let delta lww data at end copied
-  filled = slot[0]
-  guard filled == 0 else done
+  guard slot[0] == 0 else done
   width = body.len
   guard width != 0 else done
   invoke map_value(body, 0, keys[0,5], delta, end) ?
@@ -50,10 +48,8 @@ private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
 # A field CID selects only that field. Go suppresses a field-only null.
 private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
   snapshot_field(body, keys, edit slot)?
-  width = slot[0]
-  if width == 1
-    octet = slot[1]
-    guard octet != 246 else hide
+  if slot[0] == 1
+    guard slot[1] != 246 else hide
   return 2
   hide:
   visible = 3
@@ -111,10 +107,8 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
 
 fn snapshot_result(state:bytes, show_deleted, edit output:mutbytes) -> size
   let copied
-  phase = state[0]
-  guard phase == 2 else empty
-  deleted = state[1]
-  if deleted != 0
+  guard state[0] == 2 else empty
+  if state[1] != 0
     guard show_deleted == 1 else empty
   invoke byte_copy(state[1,9], output[0,9], copied) ?
   a_size = state[46] + 1

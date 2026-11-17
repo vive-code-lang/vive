@@ -116,8 +116,7 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
 fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
   let end token
-  size = src.len
-  guard size <= 4096
+  guard src.len <= 4096
   cap = scratch.len
   pos = first
   depth = 0

@@ -47,8 +47,7 @@ private fn reply_text(first stop, out, at) -> next
 
 private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
   let copied
-  n = id.len
-  guard n == 40
+  guard id.len == 40
   at = reply_text(first, stop, out, 0)?
   invoke byte_copy(id, out[at,40], copied) ?
   end = at + copied
@@ -93,8 +92,7 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
   goto trailing
   check:
   guard (end - start) == 4 else generic
-  bits = body.u32be[start]
-  guard bits == 0x6e756c6c else generic
+  guard body.u32be[start] == 0x6e756c6c else generic
   written = reply_text(335, 425, out, 0)?
   status = 400
   return
@@ -134,8 +132,7 @@ fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutb
   reason = ack.u16be[0]
   if method == 1
     if reason == 0
-      n = ack.len
-      guard n == 109
+      guard ack.len == 109
       id_entity(0, 2, 2, 5, ack[2,40], ..) ?
       status = 200
       return

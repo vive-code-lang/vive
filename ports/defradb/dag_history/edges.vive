@@ -114,8 +114,7 @@ private fn history_frame: history_frame_signature
   let length start
   start, length = link_frame(input, at)?
   guard length == 36
-  prefix = input.u32be[start]
-  guard prefix == 0x01711220
+  guard input.u32be[start] == 0x01711220
   frame = start
   endpos = start + length
 

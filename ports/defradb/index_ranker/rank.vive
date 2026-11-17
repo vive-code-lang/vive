@@ -11,8 +11,7 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
   at = 0
   loop:
   guard at < size else absent
-  name = conditions.u64le[at]
-  guard name == field else next
+  guard conditions.u64le[at] == field else next
   tag_at = at + 8
   op = conditions[tag_at]
   guard 0 < op, op < 13 else next
@@ -34,15 +33,13 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
   static for field in [at, seen, equality, membership, range]
     field = 0
   while at < size
-    name = conditions.u64le[at]
-    guard name == field else next
+    guard conditions.u64le[at] == field else next
     seen = 1
     tag_at = at + 8
     op = conditions[tag_at]
     if op == 1
       tag_at += 1
-      wrapper = conditions[tag_at]
-      guard wrapper != 21 else next
+      guard conditions[tag_at] != 21 else next
       equality = 5
       goto next
     if op == 7

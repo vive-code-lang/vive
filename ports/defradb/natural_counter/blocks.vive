@@ -67,8 +67,7 @@ private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size fr
   invoke map_value(root, item, keys[30,4], link, end) ?
   frame, length = link_frame(root, link)?
   guard length == 36
-  prefix = root.u32be[frame]
-  guard prefix == 0x01711220
+  guard root.u32be[frame] == 0x01711220
   return text, width, frame
 
 # Authenticate the complete active genesis composite by rebuilding its canonical

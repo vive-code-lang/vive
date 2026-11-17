@@ -29,10 +29,8 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
   fresh:
   n = batch.len
   guard 3 <= n else malformed
-  version = batch[0]
-  guard version == 1 else bad_version
-  op = batch[1]
-  guard op == 12 else unsupported
+  guard batch[0] == 1 else bad_version
+  guard batch[1] == 12 else unsupported
   zero = 0
   if try packed_from(batch, zero, n, copy)
     cap = key +% 1

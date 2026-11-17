@@ -58,8 +58,7 @@ fn json_field_slot(layout key:bytes) -> slot kind
 
 private fn json_scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
   let bits
-  ch = src[at]
-  if ch == 110
+  if src[at] == 110
     marker = src.u32be[at]
     guard marker == 0x6e756c6c
     dst[0] = 0
@@ -164,8 +163,7 @@ fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
   prefix = bind[0]
   n = prefix + 1
   guard n == bind_len
-  opcode = bind.u16be[1]
-  guard opcode == 0x0111
+  guard bind.u16be[1] == 0x0111
   n = bind_len - 3
   invoke natural_mapping_valid(bind[3,n]) ?
   invoke json_members(src, bind[3,n], work, a, b) ?

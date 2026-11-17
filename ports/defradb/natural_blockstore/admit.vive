@@ -111,8 +111,7 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
 
 private fn matches_delete(layout cmd row old:bytes, edit work)
   let h pos width size
-  n = cmd.len
-  guard n == 42
+  guard cmd.len == 42
   invoke same_bytes(cmd[2,40], row[258,40]) ?
   static for index in [0, 1]
     invoke match_body(row, index, cmd[0,0]) ?

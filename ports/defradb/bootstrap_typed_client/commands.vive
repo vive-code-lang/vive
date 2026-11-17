@@ -100,8 +100,7 @@ private fn mutate: write_document_signature
   guard !(op in [1, 3, 7]) else write
   if op != 4
     guard op == 14 else bad_opcode
-  n = body.len
-  guard n == 3 else malformed
+  guard body.len == 3 else malformed
   retain = op == 14
   typed_collection_remove(collection, row, retain) else missing
   return 0

@@ -68,8 +68,7 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
   start = at
   repeat
     kind, name, n = natural_mapping_field(layout, slot)?
-    ch = layout[name]
-    if ch < 95
+    if layout[name] < 95
       guard upper == 1 -> include, advance
     guard upper == 0 else advance
     include:

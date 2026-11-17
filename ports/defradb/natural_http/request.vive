@@ -30,8 +30,7 @@ arithmetic wrapping
 
 # Compare a bounded byte view with one of the fixed protocol words.
 private fn http_word(text, first width fold) -> same
-  size = text.len
-  guard size == width else different
+  guard text.len == width else different
   i = 0
   while i < width
     ch = text[i]
@@ -55,8 +54,7 @@ private fn http_head_end(wire) -> end
   if lf < size
     guard lf < 8192, start < lf
     cr = lf - 1
-    ch = wire[cr]
-    guard ch == 13
+    guard wire[cr] == 13
     next = lf + 1
     if start != cr
       start = next

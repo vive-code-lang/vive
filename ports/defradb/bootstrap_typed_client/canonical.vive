@@ -97,8 +97,7 @@ fn canonical_ack(mode, out, base ordinal) -> size
 # a document ID to the page.
 fn canonical_scan_ids(request, edit transfer out) -> size
   let reason count width operation copied
-  n = request.len
-  guard n == 10 else malformed
+  guard request.len == 10 else malformed
   bytes.read(cursor, request, 2, u64be) else malformed
   pos = 10
   repeat

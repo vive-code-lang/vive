@@ -65,20 +65,17 @@ fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
 
 private fn store_size(past, count)
   guard count <= 4096
-  n = past.len
-  guard n == (count * 1476)
+  guard past.len == (count * 1476)
 
 fn store_zero(span:bytes)
   size = span.len
   at = 0
   while at != size
-    v = span[at]
-    guard v == 0
+    guard span[at] == 0
     at += 1
 
 fn record_envelope(edit row:mutbytes, position replay)
-  n = row.len
-  guard n == 1476
+  guard row.len == 1476
   if replay == 0
     row.u16be[0] = position
     goto check
@@ -98,8 +95,7 @@ fn record_envelope(edit row:mutbytes, position replay)
 fn store_body(past, count, key:bytes) -> at width
   let start size same
   store_size(past, count)?
-  n = key.len
-  guard n == 36
+  guard key.len == 36
   i = 0
   while i != count
     base = i * 1476
@@ -127,15 +123,13 @@ fn store_body(past, count, key:bytes) -> at width
 fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
   let same cid start size
   store_size(past, count)?
-  n = doc.len
-  guard n == 40, slot <= 2
+  guard doc.len == 40, slot <= 2
   static for field in [i, last, body, length, clock]
     field = 0
   while i != count
     base = i * 1476
     pos = base + 3
-    family = past[pos]
-    if family == 1
+    if past[pos] == 1
       pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
       if same != 0
@@ -179,12 +173,10 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
   while i != count
     base = i * 1476
     pos = base + 3
-    v = past[pos]
-    guard v == family else advance
+    guard past[pos] == family else advance
     if kind != 0
       pos = base + 4
-      op = past[pos]
-      guard op == kind else advance
+      guard past[pos] == kind else advance
     if n != 0
       pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
@@ -201,8 +193,7 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
 fn store_record_header(row) -> command width doc previous
-  family = row.u8[3]
-  guard family == 1
+  guard row.u8[3] == 1
   opcode = row.u8[4]
   n = row.u8[2]
   command = 3
@@ -214,7 +205,6 @@ fn store_record_header(row) -> command width doc previous
   previous = 0
 
 fn store_counter_fields(row) -> kind doc version name width
-  family = row.u8[3]
-  guard family == 2
+  guard row.u8[3] == 2
   read row[4] u8(k, n)
   return k, 258, 6, 65, n

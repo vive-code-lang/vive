@@ -139,8 +139,7 @@ fn link_frame(input, at) -> start length
   drop(major)
   major, size, payload = read_head(input, pos)?
   guard major == 2, 0 < size
-  marker = input[payload]
-  guard marker == 0
+  guard input[payload] == 0
   payload += 1
   size -= 1
   decode(input[payload,size], .., digest, digest_len, consumed) ?

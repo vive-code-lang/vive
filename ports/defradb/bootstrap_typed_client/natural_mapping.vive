@@ -7,12 +7,9 @@ arithmetic wrapping
 
 # A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
 private fn natural_version(text:bytes)
-  size = text.len
-  guard size == 59
-  prefix = text.u32be[0]
-  guard prefix == 0x62616679
-  part = text.u16be[4]
-  guard part == 0x7265
+  guard text.len == 59
+  guard text.u32be[0] == 0x62616679
+  guard text.u16be[4] == 0x7265
   ch = text[6]
   guard ch == 105
   ch = text[7]

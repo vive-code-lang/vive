@@ -165,8 +165,7 @@ private fn point_fields(src, at, edit out, first) -> next written
   ordinal = 0
   scan:
   invoke sdl_skip(src, current, pos) ?
-  ch = src[pos]
-  guard ch != 125 else done
+  guard src[pos] != 125 else done
   field:
   invoke graphql_selection(src, pos, key, width, field, size, after) ?
   point_insert(src[key,width], src[field,size], .., used, end) ?

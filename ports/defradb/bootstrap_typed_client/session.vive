@@ -48,8 +48,7 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
     guard op <= 34 else unavailable
     if op == 32
       reply = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
-      reason = out.u16be[0]
-      guard reason != 0 else group_done
+      guard out.u16be[0] != 0 else group_done
       invoke store_group_control(35, 0, ignored) ?
       goto group_done
     invoke canonical_group_request(op, body, out, reply) ?
@@ -102,8 +101,7 @@ private fn frame_point_status(body:bytes, out:mutbytes)
   guard !(command in [0x0114, 0x0118]) else retired
   guard command == 0x0119 else done
   retired:
-  reason = out.u16be[0]
-  guard reason == 20 else done
+  guard out.u16be[0] == 20 else done
   out.u16be[0] = 7
   done:
 
