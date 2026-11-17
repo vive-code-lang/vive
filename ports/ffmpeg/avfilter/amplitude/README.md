@@ -4,6 +4,7 @@ The registered FFmpeg 8.1.1 filters use these Surface routines when FFmpeg is co
 
 | Filter | Negotiated sample formats | Work in Surface |
 | --- | --- | --- |
+| `deesser` | Planar double | Update two alternating IIR histories per channel and select the input, filtered output or removed signal. [De-essing](../deesser/README.md) |
 | `acontrast` | Packed and planar float or double | Normalize the binary32 option, shape each sample with two sines at its native precision, and write the result. |
 | `dcshift` | Planar signed 32-bit | Calculate the limiter threshold, shift and limit each channel, truncate, and saturate to signed PCM. |
 | `acrusher` | Packed double | Derive coefficients from AVOptions, hold samples per channel, quantize on a linear or logarithmic scale, mix, and advance the oscillator. |
