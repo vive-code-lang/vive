@@ -1,0 +1,32 @@
+{
+  "status": "finite-normal-edit-core-transaction-pass-native-pending",
+  "source": "9e6d4027cb37849cf9c3972ab651ebb3afd70da0",
+  "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
+  "actual_exit": 0,
+  "commands": 39,
+  "command_exits": {
+    "0": 37,
+    "2": 2
+  },
+  "stale_edits": 2,
+  "publications": 2,
+  "phases": [
+    "before",
+    "narrowed-policy-before-client-body-edit",
+    "client-a-edited",
+    "restored"
+  ],
+  "observations": [
+    "Root APIs remain identical while policy Guard domain/API fingerprint and graph revisions change",
+    "Both stale edit attempts reject without changing source/provider bytes",
+    "Fresh contexts expose new policy bounds and unchanged finalizer origins",
+    "Only client A body changes on a successful fresh edit; sibling B remains unchanged",
+    "Core admission passes both clients/call modes after edit and restoration",
+    "Original graph bytes, APIs and revisions restored exactly"
+  ],
+  "runtime": "Not run by normal-tools receiver; saved phase runtime qualification pending",
+  "limits": [
+    "No complete agent costs or general editor correctness claim",
+    "No fresh full suite, captured-worker/facts basis, native theorem or new compiler semantics"
+  ]
+}
