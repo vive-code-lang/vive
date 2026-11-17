@@ -31,6 +31,20 @@ private structure Walk where
   terminals : Std.HashSet String := {}
   deriving Inhabited
 
+/-- Keep full Walk reconstruction outside the recursive StateT workers.
+    These helpers change compiler code structure, not ownership predicates. -/
+@[noinline] private def withIterationAcquire (c : Walk) (permit : Option IterationAcquire) : Walk :=
+  {c with iterationAcquire := permit}
+
+@[noinline] private def loopHeaderWalk (c : Walk) (flow : List Duty) (isWhile : Bool) : Walk :=
+  if isWhile then {c with loops := some flow, iterationBody := false, iterationAcquire := none} else c
+
+@[noinline] private def loopBodyWalk (c : Walk) (flow : List Duty) : Walk :=
+  {c with loops := some flow, iterationBody := c.loops.isNone, iterationAcquire := none}
+
+@[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
+  {c with expected}
+
 private structure Local where
   token : Token
   type : Ty
@@ -84,7 +98,7 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
 
 /-- This grants only a checked ordinary acquisition's direct match. It does
     not relax transitive helper acquisition, stored bindings or loop headers. -/
-private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := do
+@[noinline] private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := do
   guard c.iterationBody
   let some entry := c.loops | none
   guard (entry.isEmpty && live.isEmpty)
@@ -108,6 +122,14 @@ private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Op
   guard (sig.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
     sig.modes.size == sig.params.size && sig.modes.all (· == .value))
   return {site := e.site, producer := target.text, owner}
+
+/-- Keep the per-call capability check opaque to recursive worker inlining. -/
+@[noinline] private def permitsIterationAcquire (permit : Option IterationAcquire)
+    (direct : Std.HashSet String) (target : Token) (sig : FunctionType) (after : List Duty) : Bool :=
+  permit.any fun p => p.site.key == target.toSite.key && p.producer == target.text &&
+    after.isEmpty && direct.contains target.text && (match sig.result with
+      | .result owner _ => owner == p.owner
+      | _ => false)
 
 private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
   if sameState live c.expected then return
@@ -160,7 +182,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     let mut after := live
     let mut operands : Array (Option OperandTemp) := #[]
     for (a,i) in args.zipIdx do
-      after ← eval {c with iterationAcquire := none} ls after a
+      after ← eval (withIterationAcquire c none) ls after a
       let temporary : Option OperandTemp := do
         let sig ← signature
         let (_,formal) ← sig.params[i]?
@@ -174,11 +196,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         after := {source := a.site.token temp.producer, ty := temp.ty, operand := some temp.identity} :: after
       operands := operands.push temporary
     if let some sig := signature then
-      let permitted := c.iterationAcquire.any fun permit =>
-        permit.site.key == t.toSite.key && permit.producer == t.text && after.isEmpty &&
-        c.directAcquires.contains t.text && (match sig.result with
-          | .result owner _ => owner == permit.owner
-          | _ => false)
+      let permitted := permitsIterationAcquire c.iterationAcquire c.directAcquires t sig after
       if c.loops.isSome && c.acquires.contains t.text && !permitted then
         problem c t.toSite "acquisition inside an active loop requires a separate profile"
       if !after.isEmpty && c.authored.contains t.text && c.acquires.contains t.text then
@@ -312,15 +330,12 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .loop cond body | .count _ cond body =>
       -- Count endpoints retain their original once-only context. While tests
       -- remain active-loop evaluations; neither receives a match capability.
-      let header := if st matches .loop .. then
-          {c with loops := some flow, iterationBody := false, iterationAcquire := none}
-        else c
+      let header := loopHeaderWalk c flow (st matches .loop ..)
       let entry ← eval header locals flow cond
       unless sameState flow entry do problem c s "loop header must preserve entry owner custody"
       -- No new nested-loop acquisition profile: an enclosing loop keeps this
       -- permission off, even when its current duty tuple happens to be empty.
-      let after ← block {c with loops := some flow, iterationBody := c.loops.isNone,
-        iterationAcquire := none} locals flow body
+      let after ← block (loopBodyWalk c flow) locals flow body
       if let some back := after then
         unless sameState back flow do problem c s "loop back edge must preserve entry owner custody"
     | .transfer _ =>
@@ -349,7 +364,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .matchValue _ e arms =>
       let ty := exprTy c locals e
       let acquisition := iterationMatchAcquire? c flow e
-      let mut entry ← eval {c with iterationAcquire := acquisition} locals flow e
+      let mut entry ← eval (withIterationAcquire c acquisition) locals flow e
       if c.model.linear ty then
         if c.loops.isSome && acquisition.isNone then
           problem c s "acquisition inside a loop requires a separate profile"
@@ -364,7 +379,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           if n.text == "_" && c.model.linear p then problem c n.toSite "an owning payload cannot be discarded"
           let (ls',next) := extend c armLocals armLive n p
           armLocals := ls'; armLive := next
-        let exit ← block {c with iterationAcquire := none} armLocals armLive body
+        let exit ← block (withIterationAcquire c none) armLocals armLive body
         if let some remaining := exit then
           if remaining.any (fun duty => ns.any fun n => duty.identity == .inl n.toSite.key) then
             problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
@@ -387,7 +402,7 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
     ls := ls.insert p.name.text ⟨p.name,ty⟩
     if c.model.linear ty then
       initial := {source := p.name, ty, retained := p.mode != .take} :: initial
-  let c := {c with expected := initial.filter (·.retained)}
+  let c := expectedWalk c (initial.filter (·.retained))
   let (endState,plan) ← (block c ls initial statements).run {}
   if let some flow := endState then
     unless sameState flow c.expected do
@@ -407,6 +422,17 @@ structure Context where
   directAcquires : Std.HashSet String := {}
   iterationFamily : Option String := none
   deriving Inhabited
+
+/-- Independent boundary computation avoids inlining its Option continuation
+    into the complete module/callgraph preparation worker. -/
+@[noinline] private def standaloneIterationFamily (units : Array (String × ParsedModule))
+    (types : TypeEnv) : Option String := do
+  let #[(_,unit)] := units | none
+  guard (unit.imports.isEmpty && types.resources.size == 1)
+  let #[resource] := unit.declarations.filter (·.value matches .resource _) | none
+  guard (!resource.isPublic)
+  let .resource (some _) := resource.value | none
+  return resource.name.text
 
 def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     (typed : Array CheckedFunction) : Context := Id.run do
@@ -436,13 +462,7 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
       if model.linear sig.result then producing := producing.insert d.name.text
       if let some inspected := byName[d.name.text]? then
         for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
-  let iterationFamily : Option String := do
-    let #[(_,unit)] := units | none
-    guard (unit.imports.isEmpty && types.resources.size == 1)
-    let #[resource] := unit.declarations.filter (·.value matches .resource _) | none
-    guard (!resource.isPublic)
-    let .resource (some _) := resource.value | none
-    return resource.name.text
+  let iterationFamily := standaloneIterationFamily units types
   return {model, byName, authored, acquires := closure incoming direct,
     produces := closure incoming producing, terminals, directAcquires, iterationFamily}
 
