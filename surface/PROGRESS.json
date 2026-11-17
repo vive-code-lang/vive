@@ -679,9 +679,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify existing shorter numeric operand syntax, then bounded private numeric templates with fresh per-call constraints and exact closed nominal instances.",
+      "task": "#451 implement scoped private numeric templates with fresh per-call constraints and exact closed nominal instances; numeric existing-form control is delivered.",
       "design_intake": "surface/design/private-domain-generics.md",
-      "constraints": "Preserve numeric guards and unmarked monomorphic helpers. Freeze independent behavior before grammar changes; no Core IR/ABI or automatic cross-instance sharing required. Context/edit/package freshness have separate gates."
+      "constraints": "Preserve numeric guards and unmarked monomorphic helpers. Freeze independent behavior before grammar changes; no Core IR/ABI or automatic cross-instance sharing required. Context/edit/package freshness have separate gates.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/451"
     },
     "retention": {
       "verified": [
@@ -1513,6 +1514,19 @@
       "retired_executables": 8,
       "retired_allocated_bytes": 131072,
       "limits": "Pure provider and scalar Payload5 positive only; preguard full2883 not rerun; no native theorem or external lifecycle claim."
+    },
+    "numeric_conversion_operands": {
+      "revision": "0cd70609bb21b63b17d524da5f82ad0b69aac058",
+      "tools_source": "8a2ed37a653d1fe75983225554a6a7635797a984",
+      "exit": 0,
+      "commands": 49,
+      "reference": 18,
+      "native": 36,
+      "histories": 9,
+      "retired_allocated_bytes": 65536,
+      "guide": "surface/tests/numeric/conversion-operands/QUALIFIED.md",
+      "evidence": "docs/research/results/conversion-operands-linux-20261117.json",
+      "limits": "Existing syntax/guards only; unchanged phase recipe, no new inference or performance/token gate."
     }
   },
   "history": {

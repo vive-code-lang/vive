@@ -22,9 +22,17 @@ The additive explicit-operand recipe `Byte(17)+Byte(i)` then produced totals0/1/
 the intended later argument trap remained a trap. The frozen source, provider,
 actor and result literals are preserved. [Correction and verified evidence](results/iteration-local-phases-linux-20261117.json)
 
-A source review recommends qualifying the existing shorter form `17+Byte(i)`
-next. It is **unrun** in this finding; keep the delivered explicit recipe intact.
-Compare bounds0/1/2, limit errors, high-byte overflow, differing nominal domains,
+The existing shorter form `17+Byte(i)` is now independently qualified in the
+[nine-case packet](../../surface/tests/numeric/conversion-operands/CONTRACT.md).
+At `0cd70609b`, tools `8a2ed37a6` pass49 commands,18 Reference and36 native
+observations: short and explicit forms produce17/18/19 for i0/1/2; the original
+Count-intermediate form traps at all three inputs. Both call modes and GCC O0/O2
+preserve full words, false sentinels and canaries. Four executables were retired
+(65536 allocated bytes). [Verified evidence](results/conversion-operands-linux-20261117.json)
+retains exact source/tool pins. Keep the delivered phase recipe intact.
+
+This is existing behavior, not new inference or a complete numeric-policy gate.
+Future policy work must compare limit errors, high-byte overflow, differing nominal domains,
 constant-only expressions, casts after intermediates and effect/guard order.
 Use equally factored Core controls before claiming agent/task token gains.
 
