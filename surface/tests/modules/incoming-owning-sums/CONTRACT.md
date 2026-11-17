@@ -36,7 +36,7 @@ after preparation; a same-layout nominal is not interchangeable. Existing
 destructive matching, transfer and selected trap cleanup perform the work.
 Public/native owning entry, inferred carriers, extra owners, nested products and
 new finalizer authority remain excluded. These are implementation conditions;
-the new profile and runtime targets remain unrun until recorded below.
+the finite qualification below records the implemented target results.
 
 ## Materialization and current-versus-proposed admission
 
@@ -137,3 +137,24 @@ prospective counts, not passes or156 new independent histories. API, negative
 profiles, grants and Core admission have separate command/status receipts.
 Source-only snapshot/edit freshness and normal-edit carrier authoring remain
 separate obligations; this packet makes no edit/native-theorem/task-cost/2x claim.
+
+## Qualified execution
+
+At source `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0` and tools
+`7e9e230ade5a6457d5539c509aa7cc00a584656a`, the receiver and supervisor exit 0:
+288 commands have expected statuses (284 zero, four missing-grant refusals), with
+52 Reference and 104 full native observations over the same 13 contexts. Both
+call strategies and native O0/O2 are covered. The focused 65-test ownership,
+contract and existing product/Result suite separately exits 0. Eight owned native
+executables were retired after their consumers (245,760 allocated bytes).
+
+Preserve the original control Code/Score preparation failure; the corrected
+baseline at `1e0dff852` passes five control commands and three intended candidate
+refusals. The first focused run failed one obsolete incoming-refusal assertion;
+its replacement accepts the private helper and still refuses its public form.
+The first runtime launch used an incorrectly entered Git revision and refused
+before any target command; the corrected launch obtains its pins from Git/build
+metadata. None of these earlier receipts is relabeled as a passing run.
+
+Release retention is in progress. Complete normal edit/freshness transactions,
+agent costs, general incoming sums and native refinement remain separate gates.

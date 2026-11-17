@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.253 / contract 265.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.254 / contract 266.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -246,8 +246,9 @@ Surface S-MODULE-013 separately exposes bounded Source-only public owning
 contracts. Source owner-origin checks follow named outcome payloads, while Core
 continues to admit the same exact formal masks, calls, variant storage and
 explicit settlement. Public Source schemas confer no native owning ABI or
-provider grant. Incoming public owning-sum parameters and authored/forwarded
-carrier returns remain outside this first Surface profile. This extends the
+provider grant. Incoming owning-sum helpers require the separate private
+S-MODULE-015 profile; public incoming helpers remain excluded. Direct returned
+carriers and eligible aliases use S-MODULE-014. This extends the
 frontend's admission and visibility checks; it changes no Core instruction,
 ordinary execution rule, C transport or proof boundary.
 
@@ -280,6 +281,20 @@ zero-binding Source alias to an immediate public explicit provider copies this
 exact contract and lowers to the same direct returned call. Its eligibility is
 a frontend rule; Core instructions, masks, carrier layout, grants and ABI remain
 unchanged. General owning alias chains and bound arguments are not admitted.
+
+Surface S-MODULE-015 additionally admits a private authored helper taking one
+exact stored named owning sum. Every alternative has one ordinary finalized
+owner and at most one scalar; extras and the result remain scalar contracts
+(or a scalar Result output). The frontend requires an existing provider mapping,
+explicit take, exact Source nominal identity and original finalizer authority.
+Core uses its existing typed call masks, stored variant transfer and destructive
+case rules. The carrier is absent from both retained exits after consumption;
+selected cleanup and payload refinements remain frontend obligations. This adds
+no Core instruction, carrier layout, native ABI, foreign grant or modeled-machine
+proof. Source-only helper export stays refused. Finite qualification at
+`c1db61819` with tools `7e9e230ad` passes 52 Reference / 104 native observations
+over 13 contexts; this does not prove general frontend/native correspondence.
+The [Surface rule](../../surface/spec/SPEC.md#s-module-015) defines its limits.
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 
