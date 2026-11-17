@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 production roots admit at `ebe436300`. The eligible corpus uses 645,197 Surface tokens against 846,883 Core (1.3126×), leaving 221,756 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Storage-property reads retained identical checked code in all 60 affected modules. Composed scalar expressions retained complete Clang objects for 327 public exports and all 36 suite workers on M5 Max and Xeon. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#storage-properties-and-scalar-expressions)
+Peer production checkpoint: All 682 production roots admit at `47fd2bc43`. The eligible corpus uses 644,581 Surface tokens against 846,883 Core (1.3139×), leaving 221,140 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Nested storage projections retained C or native objects for 80 tested specializations and all 36 suite workers on M5 Max and Xeon. M5 compiler time for 1,024 three-level reads was 62.78 ms using direct projections and 88.44 ms using named loans. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#nested-collection-fields)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

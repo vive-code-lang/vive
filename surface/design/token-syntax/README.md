@@ -6,12 +6,12 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/ebe436300bc1e6335a61ba8df16cca4e508d0f33), the eligible corpus uses **645,197 tokens**, or **1.3126×** as compact as Core. Reaching 2× requires removing **221,756 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,911 tokens against 7,962 in Core, or 2.04×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/47fd2bc43c6c8dc6528328fc4c1100bb390072d8), the eligible corpus uses **644,581 tokens**, or **1.3139×** as compact as Core. Reaching 2× requires removing **221,140 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,911 tokens against 7,962 in Core, or 2.04×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 143,909 |
-| DefraDB | 139 | 125,247 | 97,032 |
+| Stdlib | 136 | 194,810 | 143,340 |
+| DefraDB | 139 | 125,247 | 96,985 |
 | FFmpeg | 407 | 526,826 | 404,256 |
 
 Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges both shared transpose modules once across their importers, including their 1,742 eligible tokens. Direct calls now introduce typed result places. The 1,024-call compiler workload took 69.07 ms with inferred destinations and 71.31 ms with explicit local bindings. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The 21-name schema registry matched 31,755 observations per host and improved all 18 timed comparisons on both hosts. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)

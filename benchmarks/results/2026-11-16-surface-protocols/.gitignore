@@ -1090,3 +1090,25 @@
 /storage-and-arithmetic/suite.json
 /storage-and-arithmetic/suite_check.py
 # end
+
+# evidence-2026-11-05/logical-surface-nested-storage-20261117.tar.gz
+/nested-properties/Workers.lean
+/nested-properties/caller.txt
+/nested-properties/compare.py
+/nested-properties/conformance.txt
+/nested-properties/count.txt
+/nested-properties/export.py
+/nested-properties/forwarded-fields.json
+/nested-properties/migrate.py
+/nested-properties/names.json
+/nested-properties/report.json
+/nested-properties/results-arm64.json
+/nested-properties/results-x86_64.json
+/nested-properties/roots.txt
+/nested-properties/scaling.json
+/nested-properties/scaling.py
+/nested-properties/spec.txt
+/nested-properties/suite-m5.json
+/nested-properties/suite-xeon.json
+/nested-properties/suite.json
+# end
