@@ -1,0 +1,179 @@
+{
+  "schema": "private-template-auxiliary-package-forecast-1",
+  "status": "independent forecast; targets unrun",
+  "original_packet": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+  "mutation": {
+    "replace_exact": "adjust[T](value:T,extra:Count)->T { return value+T(extra); }",
+    "with_text": "adjust[T](value:T,extra:Byte)->T { return value+T(extra); }"
+  },
+  "steps": [
+    {
+      "id": "cold",
+      "command": "check",
+      "source": "original",
+      "expected_exit": 0
+    },
+    {
+      "id": "warm",
+      "command": "check",
+      "source": "original",
+      "expected_exit": 0
+    },
+    {
+      "id": "count-false",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.pick_count",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 2
+      }
+    },
+    {
+      "id": "count-true",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.pick_count",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 1
+      }
+    },
+    {
+      "id": "byte-false",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.pick_byte",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 33
+      }
+    },
+    {
+      "id": "byte-true",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.pick_byte",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 17
+      }
+    },
+    {
+      "id": "adjust",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.adjusted",
+      "inputs": [
+        17,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 19
+      }
+    },
+    {
+      "id": "adjust-trap",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.adjusted",
+      "inputs": [
+        254,
+        2
+      ],
+      "expected": {
+        "status": "err",
+        "result": null
+      }
+    },
+    {
+      "id": "inferred-false",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.pick_inferred",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 33
+      }
+    },
+    {
+      "id": "inferred-true",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.pick_inferred",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 17
+      }
+    },
+    {
+      "id": "wrong-auxiliary",
+      "command": "check",
+      "source": "wrong-auxiliary",
+      "expected_exit": 1,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "restored-check",
+      "command": "check",
+      "source": "original",
+      "expected_exit": 0
+    },
+    {
+      "id": "restored-adjust",
+      "command": "run",
+      "source": "original",
+      "expected_exit": 0,
+      "entry": "template_auxiliary.adjusted",
+      "inputs": [
+        17,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "result": 19
+      }
+    }
+  ],
+  "expected_counts": {
+    "commands": 13,
+    "exit0": 12,
+    "exit1": 1,
+    "reference_observations": 9,
+    "reused_histories": 8,
+    "caches": 1
+  },
+  "limits": [
+    "Source/package/Reference/cache only; no native, archive, corruption, performance or generic public API claim.",
+    "Public declaration lines remain identical during the private-header mutation; invalid-program API equality is not asserted.",
+    "Cache statistics are observations; no cache-hit count or internal schema acceptance promise.",
+    "The final adjust19 observation repeats the frozen adjust history after exact source restoration."
+  ]
+}

@@ -1,0 +1,7 @@
+[package]
+name = "template_auxiliary_package"
+version = "1"
+
+[[module]]
+name = "template_auxiliary"
+surface = ["source.vive"]
