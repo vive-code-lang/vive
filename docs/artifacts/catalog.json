@@ -3546,5 +3546,14 @@
       "bytes": 2255023,
       "source_revision": "f0a4af2533da7c7fe3089d4f5e24bf900a29ceb9"
     }
+  ],
+  "logical-surface-protocol-families-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-protocol-families-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 9554,
+      "source_revision": "3b79ca631c6b15cad2031a3af117295479060fae"
+    }
   ]
 }

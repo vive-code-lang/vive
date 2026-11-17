@@ -1280,3 +1280,23 @@
 /production-runtime/xeon-verification.json
 /production-runtime/xeon-wrap-words-phase-fill-crossover.json
 # end
+
+# evidence-2026-11-05/logical-surface-protocol-families-20261117.tar.gz
+/protocol-families/caller.txt
+/protocol-families/conformance.txt
+/protocol-families/encode/Trial.lean
+/protocol-families/encode/by-name.txt
+/protocol-families/encode/custody.json
+/protocol-families/encode/driver.py
+/protocol-families/encode/drivers.txt
+/protocol-families/encode/results-arm64.json
+/protocol-families/encode/results-x86_64.json
+/protocol-families/final-count.txt
+/protocol-families/final-trial.txt
+/protocol-families/integrated-suite.json
+/protocol-families/report.json
+/protocol-families/resize-histories/qualification.json
+/protocol-families/roots.txt
+/protocol-families/spec.txt
+/protocol-families/suite.json
+# end
