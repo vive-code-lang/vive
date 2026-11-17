@@ -284,5 +284,5 @@ static int decode_slice_data(HEVCContext *s, const HEVCLayerContext *l,
 {
     FFViveSliceJob job = { s, l, nal, gb, NULL };
     uint64_t status;
-    return vive_hevc_slice_entry((uintptr_t)&job, &status) ? (int32_t)status : AVERROR_INVALIDDATA;
+    return vive_hevc_run_slice_segments((uintptr_t)&job, &status) ? (int32_t)status : AVERROR_INVALIDDATA;
 }

@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC CTB and wavefront row execution from FFmpeg's hevc/hevcdec.c.
+# Copyright 2012–2013 Guillaume Martres, Mickael Raulet, Gildas Cocherel
+# and Wassim Hamidouche.
 places: word
 arithmetic wrapping
 

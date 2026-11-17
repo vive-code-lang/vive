@@ -11,7 +11,7 @@ from h26x.hevc_parser.build import FLAGS
 
 MODULES = {
     "offsets.vive": ("hevc_entry_header", "hevc_entry_offsets"),
-    "scheduling.vive": ("hevc_slice_entry",),
+    "scheduling.vive": ("hevc_run_slice_segments",),
     "row.vive": ("hevc_decode_row",),
 }
 ROOTS = tuple(root for group in MODULES.values() for root in group)
