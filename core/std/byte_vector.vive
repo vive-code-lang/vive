@@ -226,12 +226,9 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
   scan:
   remaining = count -% i
   if remaining >= 32
-    slice.read(a, part, i, u64le) ?
-    j = i +% 8
-    slice.read(b, part, j, u64le) ?
-    j = i +% 16
-    slice.read(c, part, j, u64le) ?
-    j = i +% 24
+    static for (source, target, offset) in [(a, i, 8), (b, j, 16), (c, j, 24)]
+      slice.read(source, part, target, u64le) ?
+      j = i +% offset
     slice.read(d, part, j, u64le) ?
     high = (a | b | c | d) & 0x8080808080808080
     drop a, b, c, d

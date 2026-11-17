@@ -39,10 +39,8 @@ private fn utf8_complete_window(val window)
   guard wide != 0 else accept
   invoke word_byte_at_least_lanes(window, 0xf5f5f5f5f5f5f5f5, exceptional) ?
   guard exceptional == 0
-  invoke word_byte_equal_lanes(window, 0xe0e0e0e0e0e0e0e0, at_e0) ?
-  invoke word_byte_equal_lanes(window, 0xedededededededed, at_ed) ?
-  invoke word_byte_equal_lanes(window, 0xf0f0f0f0f0f0f0f0, at_f0) ?
-  invoke word_byte_equal_lanes(window, 0xf4f4f4f4f4f4f4f4, at_f4) ?
+  static for (offset, source) in [(0xe0e0e0e0e0e0e0e0, at_e0), (0xedededededededed, at_ed), (0xf0f0f0f0f0f0f0f0, at_f0), (0xf4f4f4f4f4f4f4f4, at_f4)]
+    invoke word_byte_equal_lanes(window, offset, source) ?
   static for field in [at_e0, at_ed, at_f0, at_f4]
     field >>= 8
   x = at_e0 & five

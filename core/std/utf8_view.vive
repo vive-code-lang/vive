@@ -947,10 +947,8 @@ private fn unicode_word(edit text, edit iter:Utf8Whitespace@text, val reverse) -
     select.eq(back, reverse, 0, back, edge)
     guard front < back
     invoke unicode_space_edge(text, front, back, reverse, 0, inner) ?
-    select.eq(first, reverse, 0, front, inner)
-    select.eq(stop, reverse, 0, inner, back)
-    select.eq(front, reverse, 0, inner, front)
-    select.eq(back, reverse, 0, back, inner)
+    static for (source, target, value) in [(first, front, inner), (stop, inner, back), (front, inner, front), (back, back, inner)]
+      select.eq(source, reverse, 0, target, value)
     pack(item, ..)
 
 signature whitespace_next_signature(edit text, edit iter:Utf8Whitespace@text) -> item

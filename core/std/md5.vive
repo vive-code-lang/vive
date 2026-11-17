@@ -78,23 +78,17 @@ private fn md5_block(src, pos, edit a b c d)
     b = x & 0xffffffff
     i +%= 1
   until i >= 64
-  a = a +% aa & 0xffffffff
-  b = b +% bb & 0xffffffff
-  c = c +% cc & 0xffffffff
-  d = d +% dd & 0xffffffff
+  static for (source, target) in [(a, aa), (b, bb), (c, cc), (d, dd)]
+    source = source +% target & 0xffffffff
 
 private fn md5_load(ctx:bytes) -> a b c d
-  bytes.read(w, ctx, 0, u32le) ?
-  bytes.read(x, ctx, 4, u32le) ?
-  bytes.read(y, ctx, 8, u32le) ?
-  bytes.read(z, ctx, 12, u32le) ?
+  static for (source, offset) in [(w, 0), (x, 4), (y, 8), (z, 12)]
+    bytes.read(source, ctx, offset, u32le) ?
   return w, x, y, z
 
 private fn md5_store(edit dst, a b c d)
-  bytes.write(dst, 0, u32le, a) ?
-  bytes.write(dst, 4, u32le, b) ?
-  bytes.write(dst, 8, u32le, c) ?
-  bytes.write(dst, 12, u32le, d) ?
+  static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
+    bytes.write(dst, offset, u32le, source) ?
 
 private fn md5_zero(edit dst, edit at, stop)
   while at < stop

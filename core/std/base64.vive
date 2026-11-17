@@ -27,15 +27,10 @@ fn base64_write_quad(edit dst, at, alphabet, value)
 
 # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
 fn base64_encode_four(src, edit dst, alphabet)
-  value = src.u32be[0]
-  value >>= 8
-  invoke base64_write_span(dst[0,4], ..) ?
-  value = src.u32be[3]
-  value >>= 8
-  invoke base64_write_span(dst[4,4], ..) ?
-  value = src.u32be[6]
-  value >>= 8
-  invoke base64_write_span(dst[8,4], ..) ?
+  static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
+    value = src.u32be[offset]
+    value >>= 8
+    invoke base64_write_span(dst[width,4], ..) ?
   # The last three bytes are the low 24 bits of the word ending at byte 12.
   value = src.u32be[8]
   invoke base64_write_span(dst[12,4], ..) ?
@@ -168,10 +163,8 @@ fn base64_full_from_bytes(src table) -> value
 # Four complete quanta pack into one eight-byte and one four-byte write.
 fn base64_decode_four(src, dst, table)
   let a b c d
-  invoke base64_full_from_bytes(src[0,4], table, a) ?
-  invoke base64_full_from_bytes(src[4,4], table, b) ?
-  invoke base64_full_from_bytes(src[8,4], table, c) ?
-  invoke base64_full_from_bytes(src[12,4], table, d) ?
+  static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
+    invoke base64_full_from_bytes(src[offset,4], table, source) ?
   word = a <<% 40
   bits = b <<% 16
   word |= bits

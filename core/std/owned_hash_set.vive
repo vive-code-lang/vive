@@ -376,9 +376,8 @@ fn set_filter_next<K>(take scan) -> probe ! scan
     goto seek
   slot = link -% 1
   link_cell = dirs +% slot
-  pack(set, ..)
-  pack(scan, ..)
-  pack(probe, ..)
+  static for source in [set, scan, probe]
+    pack(source, ..)
   return
   exhausted:
   pack(set, ..)
@@ -409,9 +408,8 @@ fn set_filter_keep<K>(take probe) -> scan ! scan
 
 fn set_filter_take<K>(take probe) -> scan, item ! probe
   let set, cells, meta, mask top free bucket pred slot link_cell
-  unpack(probe, ..)
-  unpack(scan, ..)
-  unpack(set, ..)
+  static for source in [probe, scan, set]
+    unpack(source, ..)
   invoke set_unlink_at(.., item) else broken
   pack(set, ..)
   pack(scan, ..)

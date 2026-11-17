@@ -46,12 +46,10 @@ fn hash_seed(edit result)
 
 # Apply the finalizer once after folding the complete key.
 fn hash_finish(edit result)
-  shifted = result >> 30
-  result ^= shifted
-  result *%= 13787848793156543929
-  shifted = result >> 27
-  result ^= shifted
-  result *%= 10723151780598845931
+  static for (offset, width) in [(30, 13787848793156543929), (27, 10723151780598845931)]
+    shifted = result >> offset
+    result ^= shifted
+    result *%= width
   shifted = result >> 31
   result ^= shifted
 
