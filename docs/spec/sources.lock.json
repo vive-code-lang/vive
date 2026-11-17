@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d052ab0c859ab746b21cbe3458363762ab876ebe",
+  "reviewed_commit": "d6665cdd90e952819fb08e087b04e98a2c2e8023",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review checked byte-view equality, exact quoted pattern matches and ordered guards."
+  "review_reason": "Reviewed merged byte-view equality/ordered-guard source and exact provider aliases; preserve independently pinned runtime cohorts and unchanged alias Core ABI"
 }
