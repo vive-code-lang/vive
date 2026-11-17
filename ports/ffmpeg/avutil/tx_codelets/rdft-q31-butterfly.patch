@@ -1,0 +1,41 @@
+--- a/libavutil/tx_template.c
++++ b/libavutil/tx_template.c
+@@ -1625,4 +1625,14 @@
+     tab = (TXSample *)s->exp;
+ 
++/* The odd half of a packed real-spectrum butterfly is scaled immediately.
++ * The biased product needs modular arithmetic at -2^31 * -2^32. */
++#ifdef TX_INT32
++#define TX_RDFT_PAIR(x) ((int64_t)(x))
++#define TX_RDFT_MULT(f, x) ((int32_t)(uint32_t)(((uint64_t)(int64_t)(f) * (uint64_t)(x) + UINT64_C(0x40000000)) >> 31))
++#else
++#define TX_RDFT_PAIR(x) (x)
++#define TX_RDFT_MULT(f, x) MULT(f, x)
++#endif
++
+     f = 2*M_PI/len;
+ 
+@@ -1761,6 +1771,6 @@
+         else                                                                   \
+             tmp[0] = MULT(fact[5], (sf.im - sl.im));                           \
+-        tmp[1] = MULT(fact[6], (sf.im + sl.im));                               \
+-        tmp[2] = MULT(fact[7], (sf.re - sl.re));                               \
++        tmp[1] = TX_RDFT_MULT(fact[6], (TX_RDFT_PAIR(sf.im) + sl.im));                    \
++        tmp[2] = TX_RDFT_MULT(fact[7], (TX_RDFT_PAIR(sf.re) - sl.re));                    \
+                                                                                \
+         if (mode == AV_TX_REAL_TO_REAL) {                                      \
+@@ -1784,6 +1794,6 @@
+             tmp[0] = MULT(fact[5], (sf.im - sl.im));                           \
+                                                                                \
+-        tmp[1] = MULT(fact[6], (sf.im + sl.im));                               \
+-        tmp[2] = MULT(fact[7], (sf.re - sl.re));                               \
++        tmp[1] = TX_RDFT_MULT(fact[6], (TX_RDFT_PAIR(sf.im) + sl.im));                    \
++        tmp[2] = TX_RDFT_MULT(fact[7], (TX_RDFT_PAIR(sf.re) - sl.re));                    \
+                                                                                \
+         if (mode == AV_TX_REAL_TO_REAL) {                                      \
+@@ -1829,4 +1839,5 @@
+ DECL_RDFT_HALF(r2i,      AV_TX_REAL_TO_IMAGINARY, 0)
+ DECL_RDFT_HALF(r2i_mod2, AV_TX_REAL_TO_IMAGINARY, 1)
++
+ 
+ static av_cold int TX_NAME(ff_tx_dct_init)(AVTXContext *s,

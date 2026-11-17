@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_priv.h and tx_template.c, Copyright (c) 2018-2026 Lynne.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+private ambient phase_product f64.native_expr x0 * x1 * x2
+# The native compiler can lower the pair to its platform sincos routine.
+private ambient unit_circle f64.native_expr [cos(x0), sin(x0)]
+private ambient quantize f64.native_expr x0 * bits(0x41e0000000000000)
+
+fn tx_phase count inverse -> result:f64
+  let circle width:f64
+  turn = 0xc01921fb54442d18
+  if inverse != 0
+    turn = 0x401921fb54442d18
+  fp.from_bits circle turn
+  ambient_f64_from_u32 count width ?
+  ambient_f64_div circle width result ?
+
+fn tx_rescale_f32 x:f64 -> bits
+  let narrow:f32
+  ambient_f32_from_f64 x narrow ?
+  bits = narrow.bits
+
+fn tx_rescale_f64 x:f64 -> bits
+  bits = x.bits
+
+fn tx_rescale_q31 x:f64 -> bits
+  let scaled:f64, narrow:f32
+  invoke quantize x scaled ?
+  ambient_f32_from_f64 scaled narrow ?
+  value = native_f32_rint_i64(narrow)?
+  signed = value ^ 0x8000000000000000
+  if signed < 0x7fffffff80000000 return 0x80000000
+  if 0x800000007fffffff < signed return 0x7fffffff
+  bits = value & 0xffffffff
+
+static for kind in [f32, f64, q31]
+  fn tx_twiddle_{kind} phase:f64, i j -> real imag
+    let first second angle c s:f64
+    ambient_f64_from_u32 i first ?
+    ambient_f64_from_u32 j second ?
+    invoke phase_product phase first second angle ?
+    invoke unit_circle angle c s ?
+    a = tx_rescale_{kind}(c)?
+    b = tx_rescale_{kind}(s)?
+    return a, b

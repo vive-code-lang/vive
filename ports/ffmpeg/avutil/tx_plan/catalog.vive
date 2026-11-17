@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The compiled registry and typed initializer pointers are FFmpeg ABI data.
+# Each candidate's admission and priority come from the checked plan policy.
+import order.vive
+
+places: word
+arithmetic wrapping
+
+extern c entry group index -> token = ff_vive_tx_catalog_entry
+extern c matches token mode family backward flags cpu length -> accepted priority split leftover compound = ff_vive_tx_catalog_match
+extern c append_match frame index token priority -> placed = ff_vive_tx_append_match
+
+fn tx_plan_collect frame groups family length backward flags cpu -> added complete
+  count, group = 0, groups
+  while group != 0
+    group -= 1
+    index = 0
+    token = entry(group, index)?
+    while token != 0
+      hit, rank, split, leftover, compound = matches(token, 0, family, backward, flags, cpu, length)?
+      if hit != 0
+        ok = append_match(frame, count, token, rank)?
+        if ok == 0 return count, 0
+        count += 1
+      index += 1
+      token = entry(group, index)?
+  return count, 1
+
+# Keep the first codelet's output direction when a duplicate split improves
+# its priority. Equal priorities retain the order of the pinned registry sort.
+private fn add_split rows:mutbytes, count split leftover rank compound -> updated
+  i = 0
+  while i < count
+    at = i << 4
+    existing = rows.u32le[at]
+    if existing == split
+      before = rows.u32le[at + 8]
+      if (rank ^ 0x80000000) > (before ^ 0x80000000)
+        rows.u32le[at + 8] = rank
+      return count
+    i += 1
+  at = count << 4
+  rows.u32le[at] = split
+  rows.u32le[at + 4] = leftover
+  rows.u32le[at + 8] = rank
+  rows.u32le[at + 12] = compound
+  return count + 1
+
+fn tx_plan_decompose rows dst:mutbytes, groups family length backward cpu big -> added
+  count, group, available = 0, groups, rows.len >> 4
+  while group != 0
+    group -= 1
+    index = 0
+    token = entry(group, index)?
+    while token != 0
+      if count == available
+        goto finished
+      hit, rank, split, leftover, compound = matches(token, 1, family, backward, 0, cpu, length)?
+      if hit != 0
+        count = add_split(rows, count, split, leftover, rank, compound)?
+      index += 1
+      token = entry(group, index)?
+  finished:
+  tx_plan_order(rows, count, 16, 8, 0)?
+  for i in 0..count
+    at = i << 4
+    compound = rows.u32le[at + 12]
+    off = at
+    if compound != 0
+      off += 4
+    value = rows.u32le[off]
+    if big != 0
+      dst.u32be[i << 2] = value
+    else
+      dst.u32le[i << 2] = value
+  return count

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Compiled with timestamp.c so its floating policy determines the decimal precision.
+places: word
+arithmetic wrapping
+private ambient seconds f64.native_expr (from_i32(x0) / from_i32(x1)) * from_i64(x2)
+private ambient order f64.native_expr floor(log10(fabs(x0)))
+# A finite negative order is already integral. The selected precision reaches printf as a native integer.
+private ambient decimal_places f64.native_expr select(x0 > bits(0xfff0000000000000) && x0 < bits(0), lrint(bits(0x4014000000000000) - x0), lrint(bits(0x4018000000000000)))
+
+fn ff_timestamp_number ts numerator denominator -> raw digits
+  let value magnitude:f64
+  value = seconds(numerator, denominator, ts)?
+  fp.from_bits magnitude 0xfff0000000000000
+  if value.bits & 0x7fffffffffffffff
+    magnitude = order(value)?
+  selected = decimal_places(magnitude)?
+  return value.bits, selected

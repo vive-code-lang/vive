@@ -1,0 +1,11 @@
+--- a/libavutil/tx_template.c
++++ b/libavutil/tx_template.c
+@@ -1951,7 +1951,7 @@
+ 
+     for (int i = len - 2; i >= 2; i -= 2) {
+         TXSample val1 = src[i - 0];
+-        TXSample val2 = src[i - 1] - src[i + 1];
++        TXSample val2 = (TXUSample)src[i - 1] - src[i + 1];
+ 
+         CMUL(src[i + 1], src[i], exp[len - i], exp[i], val1, val2);
+     }

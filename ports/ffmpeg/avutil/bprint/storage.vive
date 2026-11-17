@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# libavutil/bprint.c, Copyright (c) 2012 Nicolas George.
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+extern c bp_state job -> length size maximum allocated = ff_vive_bp_state
+extern c bp_begin job storage size maximum = ff_vive_bp_begin
+extern c bp_resize job size hold = ff_vive_bp_resize
+extern c bp_set_length job length = ff_vive_bp_set_length
+extern c bp_set_size job size = ff_vive_bp_set_size
+extern c bp_write_byte job at value = ff_vive_bp_store_byte
+extern c bp_fill_native job at value count = ff_vive_bp_fill_at
+extern c noescape bp_copy_at job at, src:bytes = ff_vive_bp_copy_at
+extern c bp_copy_live job at live count = ff_vive_bp_copy_live
+extern c bp_detach job -> storage = ff_vive_bp_detach
+extern c bp_realloc storage size -> next = ff_vive_bp_realloc
+extern c bp_dup job size -> storage = ff_vive_bp_dup
+extern c bp_free job = ff_vive_bp_free
+
+fn bp_store_byte job at value
+  bp_write_byte(job, at, value)?
+
+fn bp_fill_at job at value count
+  bp_fill_native(job, at, value, count)?
+
+fn bp_fill_span edit dst:mutbytes value
+  at = 0
+  while at < dst.len
+    dst[at] = value
+    at += 1
+
+fn bp_copy_span src:bytes edit dst:mutbytes
+  byte_copy_into(src, edit dst)?
+
+fn bp_move_span before after:bytes edit dst:mutbytes middle shared backwards
+  i = 0
+  while i < dst.len
+    at = i
+    if backwards
+      at = dst.len - i - 1
+    if at < before.len
+      octet = before[at]
+    else
+      offset = at - before.len
+      if offset < shared
+        octet = dst[middle + offset]
+      else
+        octet = after[offset - shared]
+    dst[at] = octet
+    i += 1
+
+fn bp_length job -> n
+  length, size, maximum, allocated = bp_state(job)?
+  return length
+
+fn bp_room job -> n
+  length, size, maximum, allocated = bp_state(job)?
+  return size - min(length, size)
+
+# Refusal means no further capacity can be obtained. Append operations still
+# advance the logical length of a truncated or count-only buffer.
+fn bp_alloc_held job requested hold
+  length, size, maximum, allocated = bp_state(job)?
+  guard size < maximum
+  guard length < size
+  minimum = min(maximum, length + 1 + requested)
+  new_size = max(minimum, min(maximum, size * 2))
+  bp_resize(job, new_size, hold)?
+
+fn bp_alloc job requested
+  bp_alloc_held(job, requested, 0)?
+
+fn bp_init job internal extent external initial maximum
+  if external != 0 && initial != 0
+    bp_begin(job, external, initial, initial)?
+    return
+  limit = maximum
+  if limit == 1
+    limit = extent
+  size = min(extent, limit)
+  bp_begin(job, internal, size, limit)?
+  if size < initial
+    requested = initial - 1
+    bp_alloc job requested either
+
+fn bp_grow job extra
+  length, size, maximum, allocated = bp_state(job)?
+  # The upstream ABI has unsigned 32-bit fields and reserves five positions
+  # below UINT_MAX when saturating the advertised length.
+  allowance = (0xfffffffa - length) & 0xffffffff
+  next = (length + min(extra, allowance)) & 0xffffffff
+  bp_set_length(job, next)?
+  if size != 0
+    bp_store_byte(job, min(next, size - 1), 0)?
+
+fn bp_append_space job count -> n
+  again:
+  room = bp_room(job)?
+  if count < room
+    return count
+  bp_alloc(job, count) else partial
+  goto again
+  partial:
+  if room == 0 return 0
+  return room - 1
+
+fn bp_chars job value count
+  n = bp_append_space(job, count)?
+  if n != 0
+    at = bp_length(job)?
+    bp_fill_at(job, at, value, n)?
+  bp_grow(job, count)?
+
+fn bp_append job, src:bytes count live
+  n = bp_append_space(job, count)?
+  if n != 0
+    at = bp_length(job)?
+    if live
+      bp_copy_live(job, at, live, n)?
+    else
+      invoke bp_copy_at(job, at, src[0,n]) ?
+  bp_grow(job, count)?
+
+fn bp_append_data job, src:bytes
+  bp_append(job, src, src.len, 0)?
+
+fn bp_buffer job requested -> actual
+  room = bp_room(job)?
+  if room < requested
+    bp_alloc(job, requested) either
+    room = bp_room(job)?
+  return room
+
+fn bp_clear job
+  length = bp_length(job)?
+  if length != 0
+    bp_store_byte(job, 0, 0)?
+    bp_set_length(job, 0)?
+
+fn bp_finish job want nomem -> storage status
+  length, size, maximum, allocated = bp_state(job)?
+  final = min((length + 1) & 0xffffffff, size)
+  ptr = error = 0
+  if want != 0
+    if allocated != 0
+      old = bp_detach(job)?
+      ptr = bp_realloc(old, final)?
+      if ptr == 0
+        ptr = old
+    else
+      ptr = bp_dup(job, final)?
+      if ptr == 0
+        error = nomem
+  else
+    if allocated != 0
+      bp_free(job)?
+  bp_set_size(job, final)?
+  return ptr, error

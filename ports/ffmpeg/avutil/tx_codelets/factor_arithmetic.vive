@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) 2018-2026 Lynne.
+import numeric.vive
+import x86_fft_numeric.vive
+
+places: word
+arithmetic wrapping
+
+# The native floating-point expressions retain the host compiler's rounding
+# and contraction. Q31 accumulates wide products and rounds the entire sum.
+static for kind in [f32, f64]
+  private ambient product3_dd_{kind} kind.native_expr x0 * x1 - x2 * x3 - x4 * x5
+  private ambient product3_sd_{kind} kind.native_expr x0 * x1 + x2 * x3 - x4 * x5
+  private ambient product3_ss_{kind} kind.native_expr x0 * x1 + x2 * x3 + x4 * x5
+  private ambient add_product_{kind} kind.native_expr x0 + x1 * x2
+
+static for (kind, signs) in [(f32, dd), (f64, dd), (f32, sd), (f64, sd), (f32, ss), (f64, ss)]
+  fn tx_products_{signs}_{kind} a b c d e f -> bits
+    let a1 b1 c1 d1 e1 f1 result:kind
+    invoke tx_from_bits_{kind} a a1 ?
+    invoke tx_from_bits_{kind} b b1 ?
+    invoke tx_from_bits_{kind} c c1 ?
+    invoke tx_from_bits_{kind} d d1 ?
+    invoke tx_from_bits_{kind} e e1 ?
+    invoke tx_from_bits_{kind} f f1 ?
+    invoke product3_{signs}_{kind} a1 b1 c1 d1 e1 f1 result ?
+    bits = result.bits
+
+static for kind in [f32, f64]
+  fn tx_add_product_{kind} a b c -> bits
+    let a1 b1 c1 result:kind
+    invoke tx_from_bits_{kind} a a1 ?
+    invoke tx_from_bits_{kind} b b1 ?
+    invoke tx_from_bits_{kind} c c1 ?
+    invoke add_product_{kind} a1 b1 c1 result ?
+    bits = result.bits
+
+  fn tx_three_mix_{kind} dc sum diff cosine sine -> left right
+    even = tx_mul_{kind}(cosine, sum)?
+    odd = tx_mul_{kind}(sine, diff)?
+    base = tx_sub_{kind}(dc, even)?
+    x = tx_add_{kind}(base, odd)?
+    y = tx_sub_{kind}(base, odd)?
+    return x, y
+
+static for (signs, subtraction, last_subtraction) in [(dd, 1, 1), (sd, 0, 1), (ss, 0, 0)]
+  fn tx_products_{signs}_q31 a b c d e f -> bits
+    x = tx_wide_product(a, b)?
+    y = tx_wide_product(c, d)?
+    z = tx_wide_product(e, f)?
+    first = if subtraction then x - y else x + y
+    total = if last_subtraction then first - z else first + z
+    bits = tx_round_q31(total)?
+
+fn tx_add_product_q31 a b c -> bits
+  part = tx_mul_q31(b, c)?
+  bits = tx_add_q31(a, part)?
+
+fn tx_three_mix_q31 dc sum diff cosine sine -> left right
+  plus = tx_psum_q31(cosine, sum, sine, diff)?
+  minus = tx_pdiff_q31(cosine, sum, sine, diff)?
+  x = tx_sub_q31(dc, plus)?
+  y = tx_sub_q31(dc, minus)?
+  return x, y
+
+# Rounding the signed middle twiddle before the sum differs from subtracting
+# its positive rounded product when the caller selects directed rounding.
+static for kind in [f32, f64]
+  fn tx_seven_difference_{kind} a b c d e f signed_twiddle -> value
+    if signed_twiddle & 1
+      negative = tx_neg_{kind}(c)?
+      return tx_products_sd_{kind}(a, b, negative, d, e, f)?
+    return tx_products_dd_{kind}(a, b, c, d, e, f)?
+
+fn tx_seven_difference_q31 a b c d e f signed_twiddle -> value
+  return tx_products_dd_q31(a, b, c, d, e, f)?
+
+
+# The x86 FMA forward FFT7 rounds its negative middle product in bins 3/4,
+# then adds the first and last products with separate fused instructions.
+fn tx_seven_third_f32 a b c d e f signed_twiddle -> bits
+  if (signed_twiddle & 2) == 0
+    return tx_products_dd_f32(a, b, c, d, e, f)?
+  middle = x86_fft_mul(d, c ^ 0x80000000)?
+  first = x86_fft_fma231(a, b, middle)?
+  return x86_fft_fma213(e ^ 0x80000000, f, first)?
+
+static for kind in [f64, q31]
+  fn tx_seven_third_{kind} a b c d e f signed_twiddle -> bits
+    return tx_products_dd_{kind}(a, b, c, d, e, f)?

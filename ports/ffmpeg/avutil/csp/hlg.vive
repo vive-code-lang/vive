@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ARIB STD-B67 uses a scalar camera curve and a coupled RGB display model.
+places: word
+arithmetic wrapping
+namespace csp
+
+# HLG with the HEVC peak-white normalization.
+static for (a, b, c, knee) in [(0x3fc6e3fe014d320d, 0x3fd23803fd659be6, 0x3fe1eac9e840f18d, 0x3fb5555555555555)]
+  private ambient trc_forward_hlg f64.native_expr select(bits(0) > x0, bits(0), select(x0 <= bits(knee), sqrt(bits(0x4008000000000000) * x0), bits(a) * log(bits(0x4028000000000000) * x0 - bits(b)) + bits(c)))
+  private ambient trc_inverse_hlg f64.region_expr select(bits(0) > x0, bits(0), select(x0 <= bits(0x3fe0000000000000), x0 * x0 / bits(0x4008000000000000), (exp((x0 - bits(c)) / bits(a)) + bits(b)) / bits(0x4028000000000000)))
+
+fn hlg_scalar inverse, x:f64 -> result:f64
+  if inverse == 0
+    invoke trc_forward_hlg x result ?
+  else
+    invoke trc_inverse_hlg x result ?
+
+private fn hlg_word inverse raw -> bits
+  let x y:f64
+  fp.from_bits x raw
+  y = hlg_scalar(inverse, x)?
+  return y.bits
+
+# HLG has a display-dependent system gamma, a black-level lift and a
+# cross-channel luminance. Keep the dot product's source evaluation order.
+private ambient hlg_gamma_native f64.region_expr fmax(bits(0x3ff3333333333333) + bits(0x3fdae147ae147ae1) * log10(x0 / bits(0x408f400000000000)), bits(0x3ff0000000000000))
+private ambient hlg_beta_native f64.region_expr sqrt(bits(0x4008000000000000) * pow(x0 / x1, bits(0x3ff0000000000000) / x2))
+private ambient hlg_lift_native f64.region_expr (bits(0x3ff0000000000000) - x0) * x1 + x0
+private ambient hlg_unlift_native f64.native_expr (x1 - x0) / (bits(0x3ff0000000000000) - x0)
+private ambient hlg_luma_native f64.region_expr bits(0x3fd0d013a92a3055) * x0 + bits(0x3fe5b22d0e560419) * x1 + bits(0x3fae5c91d14e3bcd) * x2
+private ambient hlg_scene_power_native f64.region_expr pow(fmax(x0, bits(0)), x1 - bits(0x3ff0000000000000))
+private ambient hlg_display_native f64.region_expr x0 * (x1 * x2)
+private ambient hlg_scene_scale_native f64.native_expr x0 * (x1 / x2)
+private ambient hlg_display_power_native f64.native_expr pow(x0 / x1, (bits(0x3ff0000000000000) - x2) / x2)
+private ambient positive_value f64.gt
+private ambient ordered_equal f64.eq
+
+static for (worker, primitive) in [(hlg_gamma, hlg_gamma_native)]
+  private fn worker a -> bits
+    let x answer:f64
+    fp.from_bits x a
+    invoke primitive x answer ?
+    return answer.bits
+
+static for (worker, primitive) in [(hlg_unlift, hlg_unlift_native)]
+  private fn worker a b -> bits
+    let x y answer:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke primitive x y answer ?
+    return answer.bits
+
+static for (worker, primitive) in [(hlg_beta, hlg_beta_native), (hlg_luma, hlg_luma_native), (hlg_scene_scale, hlg_scene_scale_native), (hlg_display_power, hlg_display_power_native)]
+  private fn worker a b c -> bits
+    let x y z answer:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    fp.from_bits z c
+    invoke primitive x y z answer ?
+    return answer.bits
+
+# The native if on luminance is false for an unordered value. A quiet NaN
+# on that path preserves exception flags; an sNaN still signals invalid.
+private fn positive raw -> yes
+  let x zero:f64
+  fp.from_bits x raw
+  fp.from_bits zero 0
+  if (raw & 0x7fffffffffffffff) > 0x7ff0000000000000
+    invoke ordered_equal x zero yes ?
+  else
+    invoke positive_value x zero yes ?
+
+private fn hlg_channel rgb:mutbytes, big index -> value
+  return Word(rgb.u64(big)[index * 8])
+
+private fn triplet_luma rgb:mutbytes, big -> luma
+  r = hlg_channel(rgb, big, 0)?
+  g = hlg_channel(rgb, big, 1)?
+  b = hlg_channel(rgb, big, 2)?
+  luma = hlg_luma(r, g, b)?
+
+# HLG's display transform couples all channels through one luminance.
+# Keep the first transfer, weighted sum, and final scale in the same region.
+static for (worker, layout) in [(hlg_forward_le, u64le), (hlg_forward_be, u64be)]
+  private fn worker edit rgb:mutbytes, white black:f64
+    let gamma beta x linear encoded r g b light gain out:f64
+    invoke hlg_gamma_native white gamma ?
+    invoke hlg_beta_native black white gamma beta ?
+    for i in 0..3
+      raw = rgb.layout[i * 8]?
+      fp.from_bits x raw
+      invoke hlg_lift_native beta x encoded ?
+      invoke trc_inverse_hlg encoded linear ?
+      rgb.layout[i * 8] = linear.bits
+      drop x, encoded, linear
+    rbits = rgb.layout[0]?
+    gbits = rgb.layout[8]?
+    bbits = rgb.layout[16]?
+    fp.from_bits r rbits
+    fp.from_bits g gbits
+    fp.from_bits b bbits
+    invoke hlg_luma_native r g b light ?
+    invoke hlg_scene_power_native light gamma gain ?
+    for i in 0..3
+      sample = rgb.layout[i * 8]?
+      fp.from_bits x sample
+      invoke hlg_display_native x white gain out ?
+      rgb.layout[i * 8] = out.bits
+      drop x, out
+
+fn hlg_display_rgb edit rgb:mutbytes, big inverse white black
+  if inverse == 0
+    let w b:f64
+    fp.from_bits w white
+    fp.from_bits b black
+    if big == 0
+      hlg_forward_le(edit rgb, w, b)?
+    else
+      hlg_forward_be(edit rgb, w, b)?
+    return
+  gamma = hlg_gamma(white)?
+  beta = hlg_beta(black, white, gamma)?
+  luma = triplet_luma(rgb, big)?
+  lit = positive(luma)?
+  power = 0
+  if lit != 0
+    power = hlg_display_power(luma, white, gamma)?
+  for i in 0..3
+    if lit != 0
+      x = hlg_channel(rgb, big, i)?
+      y = hlg_scene_scale(x, power, white)?
+    else
+      y = 0
+    code = hlg_word(0, y)?
+    z = hlg_unlift(beta, code)?
+    rgb.u64(big)[i * 8] = z
+

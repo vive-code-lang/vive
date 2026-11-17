@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) 2018-2026 Lynne.
+places: word
+places indices leaders source:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# Complex float and Q31 samples occupy eight bytes, doubles sixteen. Moving
+# these chunks preserves NaN payloads and also works on unaligned views.
+private fn get_pair source index width -> low high
+  at = index * width
+  first = source.u64le[at]?
+  second = 0
+  if width == 16
+    second = source.u64le[at + 8]?
+  return first, second
+
+private fn set_pair dst index width low high
+  at = index * width
+  dst.u64le[at] = low
+  if width == 16
+    dst.u64le[at + 8] = high
+
+fn tx_fft_gather source indices dst count width first step big
+  output = first
+  i = 0
+  while i < count
+    index = indices.u32(big)[i * 4]?
+    lo, hi = get_pair(source, index, width)?
+    set_pair(dst, output, width, lo, hi)?
+    output += step
+    i += 1
+
+private fn cycle indices dst start width big
+  a, b = get_pair(dst, start, width)?
+  index = indices.u32(big)[start * 4]?
+  while index != start
+    lo, hi = get_pair(dst, index, width)?
+    set_pair(dst, index, width, a, b)?
+    a = lo
+    b = hi
+    index = indices.u32(big)[index * 4]?
+  set_pair(dst, start, width, a, b)?
+
+fn tx_fft_cycles indices leaders dst width big
+  at = 0
+  first = leaders.u32(big)[at]?
+  repeat:
+  cycle(indices, dst, first, width, big)?
+  at += 4
+  first = leaders.u32(big)[at]?
+  if first != 0
+    goto repeat
+
+# Reorder each prime-factor input block with the child's map. The native plan
+# lends the beginning of its complex temporary as one row of int32 storage.
+fn tx_fft_flatten indices:bytes, dst scratch:mutbytes, width big
+  step = width * 4
+  block = 0
+  while block < dst.len
+    pos = 0
+    while pos < step
+      value = dst.u32(big)[block + pos]?
+      scratch.u32(big)[pos] = value
+      pos += 4
+    pos = 0
+    while pos < step
+      source = indices.u32(big)[pos]?
+      value = scratch.u32(big)[source * 4]?
+      dst.u32(big)[block + pos] = value
+      pos += 4
+    block += step

@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) 2018-2026 Lynne.
+import tables.vive
+
+places: word
+arithmetic wrapping
+
+# The C boundary holds FFmpeg contexts, child function pointers and the native
+# allocator. Each call here returns the exact FFmpeg error code as a signed word.
+static for kind in [f32, f64, q31]
+  extern c clear_{kind} frame = vive_tx_plan_clear_{kind}
+  extern c child_{kind} frame length inverse flags mapping -> code = vive_tx_plan_child_{kind}
+  extern c allocate_{kind} frame exp count -> code = vive_tx_plan_allocate_{kind}
+  extern c make_map_{kind} frame mode n m -> code = vive_tx_plan_map_{kind}
+  extern c decompose_{kind} frame length inverse -> code first = vive_tx_plan_decompose_{kind}
+  extern c sizes_{kind} frame -> n m inplace = vive_tx_plan_sizes_{kind}
+  extern c flatten_{kind} frame n = vive_tx_plan_flatten_{kind}
+
+  private fn subpair_{kind} frame n m inverse requested ip op shuffle gather scatter oom -> code
+    flags = requested
+    clear_{kind}(frame)?
+    flags = (flags | op | shuffle) & (ip ^ 0xffffffffffffffff)
+    first = child_{kind}(frame, n, inverse, flags, gather)?
+    if first == oom return first
+    if first >= 0x8000000000000000
+      flags = flags & (shuffle ^ 0xffffffffffffffff)
+      again = child_{kind}(frame, n, inverse, flags, gather)?
+      if again >= 0x8000000000000000 return again
+    flags = flags | shuffle
+    retry:
+    flags = (flags | ip) & (op ^ 0xffffffffffffffff)
+    second = child_{kind}(frame, m, inverse, flags, scatter)?
+    if second == oom return second
+    if second < 0x8000000000000000 return second
+    flags = (flags | op) & (ip ^ 0xffffffffffffffff)
+    other = child_{kind}(frame, m, inverse, flags, scatter)?
+    if other == oom return other
+    if other < 0x8000000000000000 return other
+    if (flags & shuffle) == 0 return other
+    flags = flags & (shuffle ^ 0xffffffffffffffff)
+    drop second
+    drop other
+    goto retry
+
+  private fn pfa_{kind} frame length inverse flags ip op shuffle gather scatter oom -> code
+    count, a = decompose_{kind}(frame, length, inverse)?
+    if count >= 0x8000000000000000 return count
+    if count != 0
+      b = length / a
+      if (b & (b - 1)) != 0
+        temp = a
+        a = b
+        b = temp
+      result = subpair_{kind}(frame, a, b, inverse, flags, ip, op, shuffle, gather, scatter, oom)?
+      if result >= 0x8000000000000000 return result
+    n, m, inplace = sizes_{kind}(frame)?
+    combined = make_map_{kind}(frame, 4, n, m)?
+    if combined >= 0x8000000000000000 return combined
+    tmp = allocate_{kind}(frame, 0, length)?
+    if tmp >= 0x8000000000000000 return tmp
+    flatten_{kind}(frame, n)?
+    if inplace == 0 return allocate_{kind}(frame, 1, length)?
+    # The original local flag is C int, while shuffle is a high uint64 flag.
+    if ((flags & shuffle) & 0xffffffff) == 0 return allocate_{kind}(frame, 1, n)?
+    return 0
+
+  fn tx_fft_init_{kind} frame mode length inverse requested ip op shuffle gather scatter oom -> code
+    flags = requested
+    if mode == 4 return pfa_{kind}(frame, length, inverse, flags, ip, op, shuffle, gather, scatter, oom)?
+    if mode == 0
+      tx_fft_tables_{kind}(length)?
+      if length == 15 return make_map_{kind}(frame, 0, 3, 5)?
+      if (flags & shuffle) != 0 return make_map_{kind}(frame, 1, length, 0)?
+      return 0
+    if mode == 1
+      tx_fft_tables_{kind}(length)?
+      return make_map_{kind}(frame, 2, length, 0)?
+    if mode == 3
+      allocated = allocate_{kind}(frame, 0, length)?
+      if allocated >= 0x8000000000000000 return allocated
+      flags = flags & (ip ^ 0xffffffffffffffff)
+    in_place = flags & ip
+    mapping = gather
+    if in_place != 0
+      mapping = scatter
+    flags = (flags | ip | shuffle) & (op ^ 0xffffffffffffffff)
+    child = child_{kind}(frame, length, inverse, flags, mapping)?
+    if child != 0 return child
+    if in_place != 0 return make_map_{kind}(frame, 3, length, 0)?
+    return 0

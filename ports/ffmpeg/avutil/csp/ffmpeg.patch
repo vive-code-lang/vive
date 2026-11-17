@@ -1,0 +1,47 @@
+--- a/configure
++++ b/configure
+@@ -298,6 +298,7 @@
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
++  --enable-libvive-csp use checked color spaces and transfer curves [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+@@ -2023,6 +2024,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_LIST="
++    libvive_csp
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_csp && { require libvive_csp vive_csp.h vive_csp_luma_row -lvive_csp;
++                                avutil_extralibs="$avutil_extralibs libvive_csp_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/csp.c
++++ b/libavutil/csp.c
+@@ -34,6 +34,12 @@
+ #include "csp.h"
+ #include "pixfmt.h"
+ #include "rational.h"
++#include "config.h"
++
++#if CONFIG_LIBVIVE_CSP
++#include <csp_vive.h>
++#include <transfer_vive.h>
++#else
+ 
+ #define AVR(d) { (int)(d * 100000 + 0.5), 100000 }
+ 
+@@ -713,3 +719,4 @@
+         return NULL;
+     return eotf_inv_funcs[trc];
+ }
++#endif

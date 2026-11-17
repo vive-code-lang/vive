@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's AVX2 fifteen-point butterfly is a 3×5 prime-factor transform.
+# Preserve each binary32 rounding and operand order, including the sign
+# changes that act on NaN payloads before a subsequent arithmetic operation.
+import x86_fft_numeric.vive
+places: word
+arithmetic wrapping
+
+private fn input source map:bytes dst:mutbytes origin block lane shuffled -> real imaginary
+  index = block + lane
+  if shuffled == 0
+    index = map.u32le[index << 2]?
+  at = origin + (index << 3)
+  if source.len == 0
+    return dst.u32le[at]?, dst.u32le[at + 4]?
+  return source.u32le[at]?, source.u32le[at + 4]?
+
+# The DC three-point group uses subtract-by-sign-flip before the add.
+# The four adjacent groups use a separately rounded subtraction.
+private fn three table:bytes first second third a b axis special -> zero one two
+  sum = x86_fft_add(first, second)?
+  if special
+    sum = x86_fft_add(second, first)?
+    delta = x86_fft_add(b ^ 0x80000000, a)?
+  else
+    delta = x86_fft_sub(a, b)?
+  co = table.u32le[(10 + axis) << 2]?
+  si = table.u32le[(8 + axis) << 2]?
+  weighted = x86_fft_mul(sum, co)?
+  cross = x86_fft_mul(delta, si)?
+  if special
+    low = x86_fft_add(cross ^ 0x80000000, weighted)?
+  else
+    low = x86_fft_sub(weighted, cross)?
+  high = x86_fft_add(weighted, cross)?
+  if special
+    dc = x86_fft_add(sum, third)?
+  else
+    dc = x86_fft_add(third, sum)?
+  if axis
+    return dc, x86_fft_add(third, low)?, x86_fft_add(third, high)?
+  return dc, x86_fft_sub(third, low)?, x86_fft_sub(third, high)?
+
+private fn five_axis stage:mutbytes table:bytes base axis dc -> center p q x y
+  at = base + (axis << 2)
+  a = stage.u32le[at]?
+  b = stage.u32le[at + 8]?
+  c = stage.u32le[at + 16]?
+  d = stage.u32le[at + 24]?
+  first = x86_fft_add(d, a)?
+  second = x86_fft_add(c, b)?
+  left = x86_fft_add(b, c ^ 0x80000000)?
+  right = x86_fft_add(a, d ^ 0x80000000)?
+  k0 = table.u32le[axis << 2]?
+  k1 = table.u32le[(axis + 2) << 2]?
+  k2 = table.u32le[(axis + 4) << 2]?
+  k3 = table.u32le[(axis + 6) << 2]?
+  c0 = x86_fft_mul(first, k0)?
+  c1 = x86_fft_mul(second, k1)?
+  c2 = x86_fft_mul(second, k0)?
+  c3 = x86_fft_mul(first, k1)?
+  s0 = x86_fft_mul(left, k2)?
+  s1 = x86_fft_mul(right, k3)?
+  s2 = x86_fft_mul(right, k2)?
+  s3 = x86_fft_mul(left, k3)?
+  value = x86_fft_add(x86_fft_add(first, second)?, dc)?
+  u0 = x86_fft_add(c0, c1 ^ 0x80000000)?
+  u1 = x86_fft_add(c2, c3 ^ 0x80000000)?
+  odd0 = x86_fft_add(s0, s1 ^ 0x80000000)?
+  odd1 = x86_fft_add(s2, s3)?
+  return value, u0, u1, odd0, odd1
+
+private fn bin edit dst:mutbytes origin stride n r i
+  at = origin + n * stride
+  dst.u32le[at] = r
+  dst.u32le[at + 4] = i
+
+private fn five stage:mutbytes table:bytes edit dst:mutbytes group origin stride
+  base = group * 32
+  dc = 96 + (group << 3)
+  dr = stage.u32le[dc]?
+  di = stage.u32le[dc + 4]?
+  cr, pr, qr, xr, yr = five_axis(stage, table, base, 0, dr)?
+  ci, pi, qi, xi, yi = five_axis(stage, table, base, 1, di)?
+  if group == 0
+    center, a, b, c, d = 0, 6, 12, 3, 9
+  else
+    if group == 1
+      center, a, b, c, d = 10, 1, 7, 13, 4
+    else
+      center, a, b, c, d = 5, 11, 2, 8, 14
+  bin(edit dst, origin, stride, center, cr, ci)?
+  static for (n, re1, re2, im1, im2, neg_real, neg_imag) in [(a, yi, pr, pi, yr, 0, 1), (b, qr, xi, xr, qi, 1, 0), (c, xi, qr, qi, xr, 0, 1), (d, pr, yi, yr, pi, 1, 0)]
+    rr = x86_fft_add(re1, re2 ^ (neg_real << 31))?
+    ii = x86_fft_add(im1, im2 ^ (neg_imag << 31))?
+    rr = x86_fft_add(dr, rr)?
+    ii = x86_fft_add(di, ii)?
+    bin(edit dst, origin, stride, n, rr, ii)?
+
+# stage is exactly fifteen complex samples owned by the entrypoint. All
+# input loads precede any output write, including in-place, strided FFTs.
+fn tx_x86_fft15 source map table:bytes edit dst stage:mutbytes source0 block out0 stride shuffled
+  for lane in 0..5
+    if lane == 0
+      ai, bi, ci, dest = 0, 1, 2, 96
+    else
+      ai, bi, ci, dest = lane + 2, lane + 6, lane + 10, (lane - 1) << 3
+    ar, am = input(source, map, dst, source0, block, ai, shuffled)?
+    br, bm = input(source, map, dst, source0, block, bi, shuffled)?
+    cr, cm = input(source, map, dst, source0, block, ci, shuffled)?
+    special = lane == 0
+    r0,r1,r2 = three(table, ar, br, cr, am, bm, 0, special)?
+    i0,i1,i2 = three(table, am, bm, cm, ar, br, 1, special)?
+    gap = if special then 8 else 32
+    static for (gr, real, imag) in [(0, r0, i0), (1, r1, i1), (2, r2, i2)]
+      at = dest + gr * gap
+      stage.u32le[at] = real
+      stage.u32le[at + 4] = imag
+  for group in 0..3
+    five(stage, table, edit dst, group, out0, stride)?
+
+extern c noescape pfa_child context edit row:mutbytes = ff_vive_tx_x86_pfa_child
+
+# A 15×M product first factors each input column into three-by-five, then
+# runs the live M-point child on each of its 15 contiguous rows. The input
+# may alias the final output. No final store occurs until the last child call.
+fn tx_x86_pfa15 source maps child_map table:bytes edit work stage:mutbytes context columns shuffled
+  row_bytes = columns << 3
+  for c in 0..columns
+    target = child_map.u32le[c << 2]?
+    block = c * 15
+    at = target << 3
+    invoke tx_x86_fft15 source maps table work stage 0 block at row_bytes shuffled ?
+  for row in 0..15
+    at = row * row_bytes
+    invoke pfa_child context work[at,row_bytes] ?
+
+# The input loan is finished before output scatter, including exact in-place use.
+fn tx_x86_pfa15_scatter work maps:bytes edit output:mutbytes length out0 stride
+  for i in 0..length
+    index = maps.u32le[(length + i) << 2]?
+    at = index << 3
+    dest = out0 + stride * i
+    output.u64le[dest] = work.u64le[at]?
+
+# The fifteen-point input layout makes three contiguous groups of five
+# lanes, with the first three inputs collected before the other columns.
+fn tx_x86_pfa15_map edit indices stage:mutbytes blocks embed
+  for block in 0..blocks
+    base = block * 60
+    for j in 0..15
+      if j < 3
+        source = (j + 1) % 3
+      else
+        group = (j - 3) >> 2
+        row = 1 + ((j - 3) & 3)
+        source = row * 3 + (group + 1) % 3
+      if embed
+        source = ((source / 3) * 3 + (source % 3) * 5) % 15
+      value = indices.u32le[base + (source << 2)]?
+      stage.u32le[j << 2] = value
+    for j in 0..15
+      indices.u32le[base + (j << 2)] = stage.u32le[j << 2]?
+
+extern c pfa_tables frame length = ff_vive_tx_x86_pfa_tables
+extern c pfa_allocate frame length -> status = ff_vive_tx_x86_pfa_allocate
+extern c pfa_map frame columns factor inverse compound -> status = ff_vive_tx_x86_pfa_map
+extern c pfa_choose frame flags columns inverse -> status = ff_vive_tx_x86_pfa_choose
+
+fn tx_x86_pfa15_init frame length factor flags inverse out_of_place required compound -> status
+  columns = length / factor
+  if compound == 0
+    pfa_tables frame length ?
+  else
+    wanted = (flags & (out_of_place ^ 0xffffffffffffffff)) | required
+    code = pfa_choose(frame, wanted, columns, inverse)?
+    if code != 0 return code
+  code = pfa_map(frame, columns, factor, inverse, compound)?
+  if code != 0 return code
+  if compound
+    code = pfa_allocate(frame, length)?
+    if code != 0 return code
+    pfa_tables frame factor ?
+  return 0

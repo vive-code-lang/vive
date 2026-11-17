@@ -1,0 +1,405 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ascii_prefix.vive
+
+resource OptionMap pointer:word
+
+extern c load_slot(slot:word) -> value:word = vive_optmap_load
+extern c store_slot(slot value:word) = vive_optmap_store
+extern c free_map(take value:word) = vive_optmap_free
+extern c parse(text:word) -> value:word, code:word = vive_optmap_parse
+extern c copy(destination source flags:word) -> value:word, code:word = vive_optmap_copy
+extern c null_text(out:word) = vive_optmap_null_text
+extern c stringify(map out:word) -> code:word = vive_optmap_stringify
+extern c next_entry(map previous:word) -> entry:word = vive_optmap_next
+extern c same_field(a b field:word) -> same:word = vive_optmap_same_field
+
+private fn map_drop(take held:OptionMap)
+  let raw:word
+  unpack(held, raw)
+  invoke free_map(raw) -> done, done
+  done:
+  return
+
+private fn map_install(edit slot:word, take held:OptionMap)
+  let raw:word
+  unpack(held, raw)
+  invoke store_slot(slot, raw) ?
+  return
+
+private fn map_parse(edit text:word) -> held:OptionMap, code:word
+  let raw:word
+  invoke parse(text, raw, code) ?
+  pack(held, raw)
+  return
+
+private fn map_copy(edit original from flags:word) -> held:OptionMap, code:word
+  let raw:word
+  invoke copy(original, from, flags, raw, code) ?
+  pack(held, raw)
+  return
+
+fn optmap_clear(edit slot:word) -> cleared:word
+  let old:word, held:OptionMap, empty:word
+  invoke load_slot(slot, old) ?
+  empty = 0
+  invoke store_slot(slot, empty) ?
+  pack(held, old)
+  invoke map_drop(held) -> done, done
+  done:
+  cleared = 1
+  return
+
+# av_opt_set(string) parses transactionally. A malformed later pair frees
+# the retained prefix and leaves the old option in place.
+fn optmap_set_text(edit slot text:word) -> code:word
+  let fresh:OptionMap, status cleared:word
+  invoke map_parse(text, fresh, status) ?
+  guard status < 0x80000000 -> commit, discard
+  commit:
+  invoke optmap_clear(slot, cleared) else failed_clear
+  invoke map_install(slot, fresh) ?
+  code = status
+  return
+  failed_clear:
+  status = 0xffffffea
+  discard:
+  invoke map_drop(fresh) -> failed, failed
+  failed:
+  code = status
+  return
+
+# A direct set/copy first discards an independently owned destination. An
+# earlier shallow object copy may still point to the source's dictionary.
+# A failed copy publishes the successfully copied prefix, as libavutil does.
+fn optmap_same_slot(slot fromSlot:word) -> same:word
+  guard slot == fromSlot -> yes, no
+  yes:
+  same = 1
+  return
+  no:
+  same = 0
+  return
+
+fn optmap_replace(edit slot source fromSlot:word) -> code:word
+  let old empty flags same:word, retired fresh:OptionMap, status:word
+  invoke optmap_same_slot(slot, fromSlot, same) ?
+  guard same == 1 -> identity, open
+  open:
+  invoke load_slot(slot, old) ?
+  empty = 0
+  invoke store_slot(slot, empty) ?
+  guard old == source -> copy_value, independent
+  independent:
+  pack(retired, old)
+  invoke map_drop(retired) -> copy_value, copy_value
+  copy_value:
+  flags = 0
+  invoke map_copy(empty, source, flags, fresh, status) ?
+  invoke map_install(slot, fresh) ?
+  code = status
+  return
+  identity:
+  code = 0
+  return
+
+# The getter merges into an existing caller-owned dictionary. Preserve a
+# partial merge on error, including keys that predated this call.
+fn optmap_get(edit slot fromSlot:word) -> code:word
+  let current source base flags same:word, merged:OptionMap, status:word
+  invoke optmap_same_slot(slot, fromSlot, same) ?
+  guard same == 1 -> identity, open
+  open:
+  invoke load_slot(fromSlot, source) ?
+  invoke load_slot(slot, current) ?
+  guard current == source -> borrowed, independent
+  # The output may borrow the selected option's map. Copy from empty storage
+  # so the caller receives an owned map, including on partial allocation failure.
+  borrowed:
+  base = 0
+  goto merge
+  independent:
+  base = current
+  merge:
+  flags = 0
+  invoke map_copy(base, source, flags, merged, status) ?
+  invoke map_install(slot, merged) ?
+  code = status
+  return
+  identity:
+  code = 0
+  return
+
+fn optmap_format(edit map out:word, flags:word) -> code:word
+  let allow:word
+  guard map == 0 -> nullable, print
+  nullable:
+  allow = flags & 4
+  guard allow == 0 -> print, null
+  null:
+  invoke null_text(out) ?
+  code = 0
+  return
+  print:
+  invoke stringify(map, out, code) ?
+  return
+
+fn optmap_text_equal(edit left right:bytes) -> yes:word
+  let n k at fold hit:word
+  n = left.len
+  k = right.len
+  guard n == k -> content, different
+  content:
+  at = 0
+  fold = 0
+  hit = 0
+  invoke ascii_prefix(left, at, right, fold, hit) ?
+  yes = hit
+  return
+  different:
+  yes = 0
+  return
+
+private fn map_matches(edit defaults:OptionMap, edit current:word) -> yes:word
+  let raw borrowed left right a b equal result field:word
+  unpack(defaults, raw)
+  borrowed = raw
+  pack(defaults, raw)
+  left = 0
+  right = 0
+  loop:
+  invoke next_entry(borrowed, left, a) ?
+  invoke next_entry(current, right, b) ?
+  guard a == 0 -> end_left, both
+  end_left:
+  guard b == 0 -> same, different
+  both:
+  guard b == 0 -> different, compare
+  compare:
+  field = 0
+  invoke same_field(a, b, field, equal) ?
+  guard equal == 0 -> different, compare_value
+  compare_value:
+  drop(equal)
+  field = 1
+  invoke same_field(a, b, field, equal) ?
+  guard equal == 0 -> different, advance
+  advance:
+  left = a
+  right = b
+  drop(a)
+  drop(b)
+  drop(equal)
+  goto loop
+  same:
+  result = 1
+  goto done
+  different:
+  result = 0
+  done:
+  yes = result
+  return
+
+fn optmap_is_default(edit current text:word) -> result:word
+  let defaults:OptionMap, code same answer:word
+  invoke map_parse(text, defaults, code) ?
+  guard code < 0x80000000 -> compare, invalid
+  compare:
+  invoke map_matches(defaults, current, same) else failed_compare
+  answer = same
+  goto cleanup
+  failed_compare:
+  answer = 0xffffffea
+  goto cleanup
+  invalid:
+  answer = code
+  cleanup:
+  invoke map_drop(defaults) -> done, done
+  done:
+  result = answer
+  return
+
+# A successful apply replaces the caller's dictionary with its unmatched
+# entries. On error the same original input is returned. Individual option
+# setters that already succeeded retain their normal side effects.
+resource OptionInput slot:word original:word
+
+extern c resolve(state entry:word) -> slot:word, current:word, count:word, code:word = vive_optmap_resolve
+extern c array_item(base index:word) -> slot:word, current:word = vive_optmap_array_item
+extern c assign(state entry:word) -> code:word = vive_optmap_assign
+extern c remember(value entry flags:word) -> next:word, code:word = vive_optmap_remember
+extern c log_failure(state entry:word) = vive_optmap_log
+extern c exchange(slot value:word) -> old:word ! old = vive_optmap_exchange
+
+private fn optmap_leftover(edit rest:OptionMap, edit entry:word) -> code:word
+  let raw updated flags:word
+  unpack(rest, raw)
+  # Preserve the order and spelling of every unknown key, including duplicates.
+  flags = 64
+  invoke remember(raw, entry, flags, updated, code) else restore
+  pack(rest, updated)
+  return
+  restore:
+  pack(rest, raw)
+  fail
+
+# Replacing an array containing the caller's actual output slot would destroy
+# the address at which we must return leftovers. Refuse before any mutation.
+# A distinct caller slot may instead borrow an array element's dictionary.
+# Give the array its own copy before dispatch, preserving duplicate entries.
+private fn optmap_array_apply(edit state entry:word, owner:word, edit source base:word, count:word) -> code:word
+  let index cell value empty multi:word, held:OptionMap, status:word
+  index = 0
+  scan:
+  guard index < count -> location, prepare
+  location:
+  invoke array_item(base, index, cell, value) ?
+  guard cell == owner -> invalid, scanned
+  scanned:
+  drop(cell)
+  drop(value)
+  index = index +% 1
+  goto scan
+  prepare:
+  index = 0
+  empty = 0
+  multi = 64
+  guard source == 0 -> ready, copy_loop
+  copy_loop:
+  guard index < count -> borrow, ready
+  borrow:
+  invoke array_item(base, index, cell, value) ?
+  guard value == source -> separate, advance
+  separate:
+  invoke map_copy(empty, source, multi, held, status) ?
+  invoke map_install(cell, held) ?
+  guard status < 0x80000000 -> copied, refused
+  copied:
+  drop(status)
+  advance:
+  drop(cell)
+  drop(value)
+  index = index +% 1
+  goto copy_loop
+  ready:
+  invoke assign(state, entry, code) ?
+  return
+  invalid:
+  code = 0xffffffea
+  return
+  refused:
+  code = status
+  return
+
+private fn optmap_apply_one(edit state entry owner source:word, missing:word, edit rest:OptionMap) -> code:word
+  let slot current count found result old stray empty:word
+  invoke resolve(state, entry, slot, current, count, found) ?
+  guard found == missing -> unknown, admitted
+  unknown:
+  invoke optmap_leftover(rest, entry, code) ?
+  return
+  admitted:
+  guard found < 0x80000000 -> ready, failed
+  failed:
+  code = found
+  return
+  ready:
+  guard count == 0 -> ordinary, array
+  array:
+  invoke optmap_array_apply(state, entry, owner, source, slot, count, code) ?
+  return
+  ordinary:
+  guard slot == 0 -> set, dictionary
+  dictionary:
+  guard source == 0 -> set, compare_slot
+  compare_slot:
+  guard current == source -> preserve, set
+  set:
+  invoke assign(state, entry, code) ?
+  return
+  # This input can itself be a dictionary-valued option. Hold its backing
+  # through the assignment so the outer iteration and error log remain valid.
+  preserve:
+  empty = 0
+  invoke exchange(slot, empty, old) -> held, held
+  held:
+  invoke assign(state, entry, result) else restore_error
+  guard result < 0x80000000 -> changed, restore
+  changed:
+  code = result
+  return
+  restore:
+  code = result
+  goto reattach
+  restore_error:
+  code = 0xffffffea
+  reattach:
+  invoke exchange(slot, old, stray) -> cleanup, cleanup
+  cleanup:
+  invoke free_map(stray) -> done, done
+  done:
+  return
+
+private fn optmap_finish(take input:OptionInput, take rest:OptionMap, commit:word)
+  let slot original leftover fresh retired prior:word
+  unpack(input, slot, original)
+  unpack(rest, leftover)
+  guard commit == 0 -> restore, publish
+  restore:
+  fresh = original
+  retired = leftover
+  goto swap
+  publish:
+  fresh = leftover
+  retired = original
+  swap:
+  invoke exchange(slot, fresh, prior) -> detached, detached
+  detached:
+  guard prior == original -> retire, transient
+  transient:
+  invoke free_map(prior) -> retire, retire
+  retire:
+  invoke free_map(retired) -> done, done
+  done:
+  return
+
+fn optmap_apply(edit state owner missing:word) -> status:word
+  let source:word, input:OptionInput, rest:OptionMap, empty owner_copy previous entry result code commit:word
+  guard owner == 0 -> absent, open
+  open:
+  invoke load_slot(owner, source) ?
+  empty = 0
+  pack(rest, empty)
+  previous = source
+  owner_copy = owner
+  pack(input, owner_copy, previous)
+  previous = 0
+  loop:
+  invoke next_entry(source, previous, entry) else interrupted
+  guard entry == 0 -> success, apply
+  apply:
+  invoke optmap_apply_one(state, entry, owner, source, missing, rest, result) else interrupted
+  guard result < 0x80000000 -> advance, fail
+  advance:
+  previous = entry
+  drop(entry)
+  drop(result)
+  goto loop
+  fail:
+  code = result
+  invoke log_failure(state, entry) -> refusing, refusing
+  interrupted:
+  code = 0xffffffea
+  refusing:
+  commit = 0
+  goto finish
+  success:
+  code = 0
+  commit = 1
+  finish:
+  invoke optmap_finish(input, rest, commit) -> done, done
+  done:
+  status = code
+  return
+  absent:
+  status = 0
+  return

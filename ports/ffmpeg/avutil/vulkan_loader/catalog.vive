@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extension names and Vulkan function layout from FFmpeg, copyright Lynne.
+table vkl_extensions u8
+  "VK_EXT_debug_utils - FF_VK_EXT_DEBUG_UTILS" 0
+  "VK_EXT_external_memory_dma_buf - FF_VK_EXT_EXTERNAL_DMABUF_MEMORY" 0
+  "VK_EXT_external_memory_host - FF_VK_EXT_EXTERNAL_HOST_MEMORY" 0
+  "VK_EXT_host_image_copy - FF_VK_EXT_HOST_IMAGE_COPY" 0
+  "VK_EXT_image_drm_format_modifier - FF_VK_EXT_DRM_MODIFIER_FLAGS" 0
+  "VK_EXT_physical_device_drm - FF_VK_EXT_DEVICE_DRM" 0
+  "VK_EXT_shader_atomic_float - FF_VK_EXT_ATOMIC_FLOAT" 0
+  "VK_EXT_shader_long_vector VK_EXT_shader_long_vector FF_VK_EXT_LONG_VECTOR" 0
+  "VK_EXT_shader_object - FF_VK_EXT_SHADER_OBJECT" 0
+  "VK_EXT_shader_replicated_composites VK_EXT_shader_replicated_composites FF_VK_EXT_REPLICATED_COMPOSITES" 0
+  "VK_EXT_zero_initialize_device_memory VK_EXT_zero_initialize_device_memory FF_VK_EXT_ZERO_INITIALIZE" 0
+  "VK_KHR_cooperative_matrix - FF_VK_EXT_COOP_MATRIX" 0
+  "VK_KHR_external_memory_fd - FF_VK_EXT_EXTERNAL_FD_MEMORY" 0
+  "VK_KHR_external_memory_win32 _WIN32 FF_VK_EXT_EXTERNAL_WIN32_MEMORY" 0
+  "VK_KHR_external_semaphore_fd - FF_VK_EXT_EXTERNAL_FD_SEM" 0
+  "VK_KHR_external_semaphore_win32 _WIN32 FF_VK_EXT_EXTERNAL_WIN32_SEM" 0
+  "VK_KHR_push_descriptor - FF_VK_EXT_PUSH_DESCRIPTOR" 0
+  "VK_KHR_shader_expect_assume VK_KHR_shader_expect_assume FF_VK_EXT_EXPECT_ASSUME" 0
+  "VK_KHR_shader_relaxed_extended_instruction VK_KHR_shader_relaxed_extended_instruction FF_VK_EXT_RELAXED_EXTENDED_INSTR" 0
+  "VK_KHR_shader_subgroup_rotate - FF_VK_EXT_SUBGROUP_ROTATE" 0
+  "VK_KHR_video_decode_av1 - FF_VK_EXT_VIDEO_DECODE_AV1" 0
+  "VK_KHR_video_decode_h264 - FF_VK_EXT_VIDEO_DECODE_H264" 0
+  "VK_KHR_video_decode_h265 - FF_VK_EXT_VIDEO_DECODE_H265" 0
+  "VK_KHR_video_decode_queue - FF_VK_EXT_VIDEO_DECODE_QUEUE" 0
+  "VK_KHR_video_decode_vp9 VK_KHR_video_decode_vp9 FF_VK_EXT_VIDEO_DECODE_VP9" 0
+  "VK_KHR_video_encode_av1 VK_KHR_video_encode_av1 FF_VK_EXT_VIDEO_ENCODE_AV1" 0
+  "VK_KHR_video_encode_h264 - FF_VK_EXT_VIDEO_ENCODE_H264" 0
+  "VK_KHR_video_encode_h265 - FF_VK_EXT_VIDEO_ENCODE_H265" 0
+  "VK_KHR_video_encode_queue - FF_VK_EXT_VIDEO_ENCODE_QUEUE" 0
+  "VK_KHR_video_maintenance1 - FF_VK_EXT_VIDEO_MAINTENANCE_1" 0
+  "VK_KHR_video_maintenance2 VK_KHR_video_maintenance2 FF_VK_EXT_VIDEO_MAINTENANCE_2" 0
+  "VK_KHR_video_queue - FF_VK_EXT_VIDEO_QUEUE" 0
+  "VK_KHR_workgroup_memory_explicit_layout - FF_VK_EXT_EXPLICIT_MEM_LAYOUT" 0
+  "VK_NV_optical_flow - FF_VK_EXT_OPTICAL_FLOW" 0
+end
+
+# Instance, device, enabling extension and Vulkan command.
+table vkl_functions u8
+  "0 0 FF_VK_EXT_NO_FLAG EnumerateInstanceExtensionProperties" 0
+  "0 0 FF_VK_EXT_NO_FLAG EnumerateInstanceLayerProperties" 0
+  "0 0 FF_VK_EXT_NO_FLAG CreateInstance" 0
+  "1 0 FF_VK_EXT_NO_FLAG DestroyInstance" 0
+  "1 0 FF_VK_EXT_NO_FLAG CreateDebugUtilsMessengerEXT" 0
+  "1 0 FF_VK_EXT_NO_FLAG DestroyDebugUtilsMessengerEXT" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetDeviceProcAddr" 0
+  "1 0 FF_VK_EXT_NO_FLAG CreateDevice" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceFeatures2" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceProperties" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceExternalSemaphoreProperties" 0
+  "1 0 FF_VK_EXT_VIDEO_QUEUE GetPhysicalDeviceVideoCapabilitiesKHR" 0
+  "1 0 FF_VK_EXT_VIDEO_QUEUE GetPhysicalDeviceVideoFormatPropertiesKHR" 0
+  "1 0 FF_VK_EXT_NO_FLAG DeviceWaitIdle" 0
+  "1 0 FF_VK_EXT_NO_FLAG DestroyDevice" 0
+  "1 0 FF_VK_EXT_NO_FLAG EnumeratePhysicalDevices" 0
+  "1 0 FF_VK_EXT_NO_FLAG EnumerateDeviceExtensionProperties" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceProperties2" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceMemoryProperties" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceFormatProperties2" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceImageFormatProperties2" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceQueueFamilyProperties" 0
+  "1 0 FF_VK_EXT_NO_FLAG GetPhysicalDeviceQueueFamilyProperties2" 0
+  "1 0 FF_VK_EXT_COOP_MATRIX GetPhysicalDeviceCooperativeMatrixPropertiesKHR" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateCommandPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyCommandPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG AllocateCommandBuffers" 0
+  "1 1 FF_VK_EXT_NO_FLAG BeginCommandBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG EndCommandBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG FreeCommandBuffers" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdDispatch" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdDispatchBase" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetDeviceQueue" 0
+  "1 1 FF_VK_EXT_NO_FLAG QueueSubmit" 0
+  "1 1 FF_VK_EXT_NO_FLAG QueueSubmit2" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateFence" 0
+  "1 1 FF_VK_EXT_NO_FLAG WaitForFences" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetFenceStatus" 0
+  "1 1 FF_VK_EXT_NO_FLAG ResetFences" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyFence" 0
+  "1 1 FF_VK_EXT_EXTERNAL_FD_SEM GetSemaphoreFdKHR" 0
+  "1 1 FF_VK_EXT_EXTERNAL_FD_SEM ImportSemaphoreFdKHR" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateSemaphore" 0
+  "1 1 FF_VK_EXT_NO_FLAG WaitSemaphores" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroySemaphore" 0
+  "1 1 FF_VK_EXT_EXTERNAL_FD_MEMORY GetMemoryFdKHR" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetMemoryFdPropertiesKHR" 0
+  "1 1 FF_VK_EXT_EXTERNAL_HOST_MEMORY GetMemoryHostPointerPropertiesEXT" 0
+  "1 1 FF_VK_EXT_NO_FLAG AllocateMemory" 0
+  "1 1 FF_VK_EXT_NO_FLAG MapMemory" 0
+  "1 1 FF_VK_EXT_NO_FLAG FlushMappedMemoryRanges" 0
+  "1 1 FF_VK_EXT_NO_FLAG InvalidateMappedMemoryRanges" 0
+  "1 1 FF_VK_EXT_NO_FLAG UnmapMemory" 0
+  "1 1 FF_VK_EXT_NO_FLAG FreeMemory" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdBindDescriptorSets" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdPushConstants" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdBindPipeline" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdPipelineBarrier" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdCopyBufferToImage" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdCopyImageToBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdClearColorImage" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdCopyBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdUpdateBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetBufferMemoryRequirements2" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG BindBufferMemory" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetBufferDeviceAddress" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdFillBuffer" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyBuffer" 0
+  "1 1 FF_VK_EXT_DRM_MODIFIER_FLAGS GetImageDrmFormatModifierPropertiesEXT" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetImageMemoryRequirements2" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateImage" 0
+  "1 1 FF_VK_EXT_NO_FLAG BindImageMemory2" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetImageSubresourceLayout" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyImage" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateImageView" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyImageView" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateDescriptorSetLayout" 0
+  "1 1 FF_VK_EXT_NO_FLAG AllocateDescriptorSets" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateDescriptorPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyDescriptorPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyDescriptorSetLayout" 0
+  "1 1 FF_VK_EXT_NO_FLAG UpdateDescriptorSetWithTemplate" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateDescriptorUpdateTemplate" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyDescriptorUpdateTemplate" 0
+  "1 1 FF_VK_EXT_NO_FLAG UpdateDescriptorSets" 0
+  "1 1 FF_VK_EXT_PUSH_DESCRIPTOR CmdPushDescriptorSetKHR" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateQueryPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG GetQueryPoolResults" 0
+  "1 1 FF_VK_EXT_NO_FLAG ResetQueryPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdBeginQuery" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdEndQuery" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdResetQueryPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyQueryPool" 0
+  "1 1 FF_VK_EXT_NO_FLAG CmdPipelineBarrier2" 0
+  "1 1 FF_VK_EXT_HOST_IMAGE_COPY TransitionImageLayoutEXT" 0
+  "1 1 FF_VK_EXT_HOST_IMAGE_COPY CopyMemoryToImageEXT" 0
+  "1 1 FF_VK_EXT_HOST_IMAGE_COPY CopyImageToMemoryEXT" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE CreateVideoSessionKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE CreateVideoSessionParametersKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE GetVideoSessionMemoryRequirementsKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE BindVideoSessionMemoryKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE CmdBeginVideoCodingKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE CmdControlVideoCodingKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE CmdEndVideoCodingKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE DestroyVideoSessionParametersKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_QUEUE DestroyVideoSessionKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_DECODE_QUEUE CmdDecodeVideoKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_ENCODE_QUEUE CmdEncodeVideoKHR" 0
+  "1 1 FF_VK_EXT_VIDEO_ENCODE_QUEUE GetEncodedVideoSessionParametersKHR" 0
+  "1 0 FF_VK_EXT_VIDEO_ENCODE_QUEUE GetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreatePipelineLayout" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyPipelineLayout" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateComputePipelines" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyPipeline" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateSamplerYcbcrConversion" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroySamplerYcbcrConversion" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateSampler" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroySampler" 0
+  "1 1 FF_VK_EXT_OPTICAL_FLOW BindOpticalFlowSessionImageNV" 0
+  "1 1 FF_VK_EXT_OPTICAL_FLOW CmdOpticalFlowExecuteNV" 0
+  "1 1 FF_VK_EXT_OPTICAL_FLOW CreateOpticalFlowSessionNV" 0
+  "1 1 FF_VK_EXT_OPTICAL_FLOW DestroyOpticalFlowSessionNV" 0
+  "1 0 FF_VK_EXT_OPTICAL_FLOW GetPhysicalDeviceOpticalFlowImageFormatsNV" 0
+  "1 1 FF_VK_EXT_NO_FLAG CreateShaderModule" 0
+  "1 1 FF_VK_EXT_NO_FLAG DestroyShaderModule" 0
+  "1 1 FF_VK_EXT_SHADER_OBJECT CmdBindShadersEXT" 0
+  "1 1 FF_VK_EXT_SHADER_OBJECT CreateShadersEXT" 0
+  "1 1 FF_VK_EXT_SHADER_OBJECT DestroyShaderEXT" 0
+  "1 1 FF_VK_EXT_SHADER_OBJECT GetShaderBinaryDataEXT" 0
+end
+
+# Instance, device, enabling extension and Vulkan command.
+table vkl_win32 u8
+  "1 1 FF_VK_EXT_EXTERNAL_WIN32_SEM GetSemaphoreWin32HandleKHR" 0
+  "1 1 FF_VK_EXT_EXTERNAL_WIN32_MEMORY GetMemoryWin32HandleKHR" 0
+end

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Clipping a declared AVOption format range to the native enumeration.
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+private ambient fp_less f64.lt
+
+fn ff_media_in_range value low high -> yes
+  key = (value & 0xffffffff) ^ 0x80000000
+  first = (low & 0xffffffff) ^ 0x80000000
+  last = (high & 0xffffffff) ^ 0x80000000
+  return key >= first && key <= last
+
+# Text setters interpret a declared [0, 0] as the full format range.
+# Typed setters retain the literal declared range.
+fn ff_media_format_limits count spelling low high -> first last
+  let minimum maximum floor ceiling:f64
+  fp.from_bits minimum low
+  fp.from_bits maximum high
+  fp.from_bits floor 0xbff0000000000000
+  ceiling = ambient_f64_from_i32(count - 1)?
+  lower = 0xffffffffffffffff
+  upper = count - 1
+  if fp_less(floor, minimum)?
+    lower = native_f64_trunc_i32(minimum)?
+  if fp_less(maximum, ceiling)?
+    upper = native_f64_trunc_i32(maximum)?
+  if spelling && !lower && !upper
+    lower = 0xffffffffffffffff
+    upper = count - 1
+  return lower, upper

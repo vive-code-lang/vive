@@ -1,0 +1,171 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-opt-values use Surface AVOption media fields [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_opt_values
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_opt_values && { require libvive_opt_values vive_opt_values.h vive_ff_media_in_range -lvive_opt_values;
++    avutil_extralibs="$avutil_extralibs libvive_opt_values_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavutil/opt.c
++++ b/libavutil/opt.c
+@@ -921,23 +921,32 @@
++
++#include "config.h"
++#if CONFIG_LIBVIVE_OPT_VALUES
++#include <values_adapter.h>
++#endif
+ 
+ int av_opt_set_image_size(void *obj, const char *name, int w, int h, int search_flags)
+ {
++#if CONFIG_LIBVIVE_OPT_VALUES
++    return ff_media_write(obj, name, search_flags, AV_OPT_TYPE_IMAGE_SIZE, (uint32_t)w, (uint32_t)h, 0);
++#else
+     const AVOption *o;
+     int *dst;
+     int ret;
+ 
+     ret = opt_set_init(obj, name, search_flags, AV_OPT_TYPE_IMAGE_SIZE,
+                        NULL, &o, (void**)&dst);
+     if (ret < 0)
+         return ret;
+ 
+     if (w<0 || h<0) {
+         av_log(obj, AV_LOG_ERROR,
+                "Invalid negative size value %dx%d for size '%s'\n", w, h, o->name);
+         return AVERROR(EINVAL);
+     }
+ 
+     dst[0] = w;
+     dst[1] = h;
+ 
+     return 0;
++#endif
+ }
+@@ -950,23 +959,27 @@
+ static int set_format(void *obj, const char *name, int fmt, int search_flags,
+                       enum AVOptionType type, const char *desc, int nb_fmts)
+ {
++#if CONFIG_LIBVIVE_OPT_VALUES
++    return ff_media_write(obj, name, search_flags, type, (uint32_t)fmt, 0, nb_fmts);
++#else
+     const AVOption *o;
+     int *dst;
+     int min, max, ret;
+ 
+     ret = opt_set_init(obj, name, search_flags, type, NULL, &o, (void**)&dst);
+     if (ret < 0)
+         return ret;
+ 
+     min = FFMAX(o->min, -1);
+     max = FFMIN(o->max, nb_fmts-1);
+ 
+     if (fmt < min || fmt > max) {
+         av_log(obj, AV_LOG_ERROR,
+                "Value %d for parameter '%s' out of %s format range [%d - %d]\n",
+                fmt, name, desc, min, max);
+         return AVERROR(ERANGE);
+     }
+     *dst = fmt;
+     return 0;
++#endif
+ }
+@@ -1000,14 +1013,18 @@
+ int av_opt_set_chlayout(void *obj, const char *name,
+                         const AVChannelLayout *channel_layout,
+                         int search_flags)
+ {
++#if CONFIG_LIBVIVE_OPT_VALUES
++    return ff_media_write(obj, name, search_flags, AV_OPT_TYPE_CHLAYOUT, (uintptr_t)channel_layout, 0, 0);
++#else
+     AVChannelLayout *dst;
+     int ret;
+ 
+     ret = opt_set_init(obj, name, search_flags, AV_OPT_TYPE_CHLAYOUT, NULL, NULL,
+                        (void**)&dst);
+     if (ret < 0)
+         return ret;
+ 
+     return av_channel_layout_copy(dst, channel_layout);
++#endif
+ }
+@@ -1316,17 +1333,21 @@
+ int av_opt_get_image_size(void *obj, const char *name, int search_flags, int *w_out, int *h_out)
+ {
++#if CONFIG_LIBVIVE_OPT_VALUES
++    return ff_media_read(obj, name, search_flags, AV_OPT_TYPE_IMAGE_SIZE, w_out, h_out);
++#else
+     void *dst, *target_obj;
+     const AVOption *o = av_opt_find2(obj, name, NULL, 0, search_flags, &target_obj);
+     if (!o || !target_obj)
+         return AVERROR_OPTION_NOT_FOUND;
+     if (o->type != AV_OPT_TYPE_IMAGE_SIZE) {
+         av_log(obj, AV_LOG_ERROR,
+                "The value for option '%s' is not a image size.\n", name);
+         return AVERROR(EINVAL);
+     }
+ 
+     dst = ((uint8_t*)target_obj) + o->offset;
+     if (w_out) *w_out = *(int *)dst;
+     if (h_out) *h_out = *((int *)dst+1);
+     return 0;
++#endif
+ }
+@@ -1339,21 +1360,25 @@
+ static int get_format(void *obj, const char *name, int search_flags, void *out_fmt,
+                       enum AVOptionType type, const char *desc)
+ {
++#if CONFIG_LIBVIVE_OPT_VALUES
++    return ff_media_read(obj, name, search_flags, type, out_fmt, NULL);
++#else
+     void *dst, *target_obj;
+     const AVOption *o = av_opt_find2(obj, name, NULL, 0, search_flags, &target_obj);
+     if (!o || !target_obj)
+         return AVERROR_OPTION_NOT_FOUND;
+     if (o->type != type) {
+         av_log(obj, AV_LOG_ERROR,
+                "The value for option '%s' is not a %s format.\n", desc, name);
+         return AVERROR(EINVAL);
+     }
+ 
+     dst = ((uint8_t*)target_obj) + o->offset;
+     if (type == AV_OPT_TYPE_PIXEL_FMT)
+         *(enum AVPixelFormat *)out_fmt = *(enum AVPixelFormat *)dst;
+     else
+         *(enum AVSampleFormat*)out_fmt = *(enum AVSampleFormat*)dst;
+ 
+     return 0;
++#endif
+ }
+@@ -1371,15 +1396,19 @@
+ int av_opt_get_chlayout(void *obj, const char *name, int search_flags, AVChannelLayout *cl)
+ {
++#if CONFIG_LIBVIVE_OPT_VALUES
++    return ff_media_read(obj, name, search_flags, AV_OPT_TYPE_CHLAYOUT, cl, NULL);
++#else
+     void *dst, *target_obj;
+     const AVOption *o = av_opt_find2(obj, name, NULL, 0, search_flags, &target_obj);
+     if (!o || !target_obj)
+         return AVERROR_OPTION_NOT_FOUND;
+     if (o->type != AV_OPT_TYPE_CHLAYOUT) {
+         av_log(obj, AV_LOG_ERROR,
+                "The value for option '%s' is not a channel layout.\n", name);
+         return AVERROR(EINVAL);
+     }
+ 
+     dst = ((uint8_t*)target_obj) + o->offset;
+     return av_channel_layout_copy(cl, dst);
++#endif
+ }

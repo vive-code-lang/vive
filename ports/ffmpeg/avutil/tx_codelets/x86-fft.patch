@@ -1,0 +1,114 @@
+--- a/libavutil/x86/tx_float_init.c
++++ b/libavutil/x86/tx_float_init.c
+@@ -68,6 +68,19 @@
+ 
+ TX_DECL_FN(fft_pfa_15xM_asm, avx2)
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "x86_fft_entries.h"
++#define DECL_INIT_FN(basis, interleave)                                        \
++static av_cold int b ##basis## _i ##interleave(AVTXContext *s,                 \
++                                               const FFTXCodelet *cd,          \
++                                               uint64_t flags,                 \
++                                               FFTXCodeletOptions *opts,       \
++                                               int len, int inv,               \
++                                               const void *scale)              \
++{                                                                              \
++    return vive_x86_fft_setup(s, cd, opts, len, inv, basis, interleave);       \
++}
++#else
+ #define DECL_INIT_FN(basis, interleave)                                        \
+ static av_cold int b ##basis## _i ##interleave(AVTXContext *s,                 \
+                                                const FFTXCodelet *cd,          \
+@@ -83,6 +96,8 @@
+         return ff_tx_gen_split_radix_parity_revtab(s, len, inv, opts,          \
+                                                    basis, interleave);         \
+ }
++#endif
++
+ 
+ DECL_INIT_FN(8, 0)
+ DECL_INIT_FN(8, 2)
+--- a/libavutil/x86/tx_float.asm
++++ b/libavutil/x86/tx_float.asm
+@@ -811,6 +811,71 @@
+     SPLIT_RADIX_COMBINE_DEINTERLEAVE_2 4, 2, %1, %1*2, %2, offset
+ %endmacro
+ 
++%if CONFIG_LIBVIVE_TX_CODELETS
++; The assembler's private entries pass the public arguments in r0..r3 and
++; preserve those registers, the length/map pair and the last four parent GPRs.
++; Enter ordinary C with the platform stack alignment and Win64 shadow space.
++%macro VIVE_PRIVATE_FFT 3
++INIT_XMM %3
++cextern %2
++cglobal %1, 0, 0, 0
++%if ARCH_X86_64
++    push r0q
++    push r1q
++    push r2q
++    push r3q
++    push r4q
++    push r5q
++    push r10q
++    push r11q
++    push r12q
++    push r13q
++    push rbp
++    mov  rbp, rsp
++    and  rsp, -16
++%if WIN64
++    sub  rsp, 32
++%endif
++    call %2
++    mov  rsp, rbp
++    pop  rbp
++    pop  r13q
++    pop  r12q
++    pop  r11q
++    pop  r10q
++    pop  r5q
++    pop  r4q
++    pop  r3q
++    pop  r2q
++    pop  r1q
++    pop  r0q
++%else
++    pushad
++    mov  ebp, esp
++    and  esp, -16
++    push r3d
++    push r2d
++    push r1d
++    push r0d
++    call %2
++    mov  esp, ebp
++    popad
++%endif
++    ret
++%endmacro
++
++VIVE_PRIVATE_FFT fft2_asm_float,     fft2_float_sse3,     sse3
++VIVE_PRIVATE_FFT fft4_fwd_asm_float, fft4_fwd_float_sse2, sse2
++VIVE_PRIVATE_FFT fft4_inv_asm_float, fft4_inv_float_sse2, sse2
++VIVE_PRIVATE_FFT fft8_asm_float,     fft8_ns_float_sse3,  sse3
++VIVE_PRIVATE_FFT fft8_asm_float,     fft8_ns_float_avx,   avx
++VIVE_PRIVATE_FFT fft16_asm_float,    fft16_ns_float_avx,  avx
++VIVE_PRIVATE_FFT fft16_asm_float,    fft16_ns_float_fma3, fma3
++%if ARCH_X86_64
++VIVE_PRIVATE_FFT fft32_asm_float,    fft32_ns_float_avx,  avx
++VIVE_PRIVATE_FFT fft32_asm_float,    fft32_ns_float_fma3, fma3
++%endif
++%else
+ INIT_XMM sse3
+ cglobal fft2_asm_float, 0, 0, 0, ctx, out, in, stride
+     movaps m0, [inq]
+@@ -1080,6 +1145,8 @@
+ FFT32_FN avx,  1
+ FFT32_FN fma3, 0
+ FFT32_FN fma3, 1
++%endif
++
+ %endif
+ 
+ %macro FFT_SPLIT_RADIX_DEF 1-2
