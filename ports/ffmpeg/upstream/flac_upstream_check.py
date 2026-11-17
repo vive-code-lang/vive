@@ -342,6 +342,45 @@ def packing_routes(clients, temp):
     return results
 
 
+def stream_messages(clients, temp):
+    raw, _ = raw_frame(0, 16, [[-21]])
+    head = bytearray(raw[:6])
+    head[2] |= 9
+    explicit = footer(bytes(head) + bytes([crc(head, 8, 7)]) + raw[7:-2])
+    info = stream_for(raw, 16, 1)[8:42]
+    bad_bound = info[:2] + b"\0\3" + info[4:]
+    field = (int.from_bytes(info[10:18], "big") & ~(31 << 36)) | (1 << 36)
+    bad_depth = info[:10] + field.to_bytes(8, "big") + info[18:]
+    cases = (
+        ("headerless", None, [explicit], b"Max Blocksize: 65535"),
+        ("skipped headers", None, [b"\x7fFLAC\0", b"\x84", explicit], b"skipping vorbis comment"),
+        ("two frames in one packet", info, [explicit + explicit], b"underread:"),
+        ("extra bare data", info + b"extra", [raw], b"extradata contains -5 bytes too many."),
+        ("short bare data", info[:12], [raw], b"extradata NULL or too small."),
+        ("short native wrapper", b"fLaC" + bytes(30), [raw], b"extradata too small."),
+        ("bad metadata bound", bad_bound, [raw], b"invalid max blocksize: 3"),
+        ("bad metadata precision", bad_depth, [raw], b"invalid bps: 2"),
+        ("bad inline first block", None, [b"fLaC\x81\0\0\x22" + info], b"invalid header"),
+        ("bad inline bound", None, [b"fLaC\x80\0\0\x22" + bad_bound], b"invalid max blocksize: 3"),
+    )
+    rows = []
+    for name, metadata, data, expected in cases:
+        source = "-"
+        if metadata is not None:
+            source = temp / "trace.streaminfo"
+            source.write_bytes(metadata)
+        packets = batch(temp / "trace.frames", data)
+        results = []
+        for kind in ("stock", "vive"):
+            result = api(clients[kind], packets, source, "s16", temp / "trace.pcm", VIVE_FLAC_TRACE_LOG="1")
+            messages = re.findall(rb"^\[flac @ [^]]+\] (.*)", result.stderr, re.MULTILINE)
+            results.append((result.returncode, messages))
+        assert any(expected in m for m in results[0][1]), (name, results[0])
+        assert results[0] == results[1], (name, results)
+        rows.append(dict(case=name, messages=[m.decode() for m in results[0][1]]))
+    return rows
+
+
 def packet_error_messages(clients, temp):
     cases = []
     for name, count, fields, diagnostic in (
@@ -812,6 +851,7 @@ def main():
                       widened_routes=precision_routes(root, clients, temp),
                       errors=strict_and_refusal(root, clients, temp),
                       diagnostic_packets=packet_error_messages(clients, temp),
+                      stream_messages=stream_messages(clients, temp),
                       named_outputs=named_results(root, args.cc, temp, fixtures[1]),
                       output_planes=plane_layouts(root, args.cc, temp),
                       partition_boundary=partition_results,

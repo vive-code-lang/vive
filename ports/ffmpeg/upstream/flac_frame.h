@@ -11,7 +11,7 @@
 
 typedef struct FLACContext {
     AVClass *class;
-    uint8_t state[9];
+    uint8_t state[12];
     int buggy_lpc;
     uint8_t *pcm;
     unsigned pcm_capacity;
@@ -119,6 +119,27 @@ bool ff_vive_flac_deliver_plane(uint64_t job, uint64_t pcm_used, uint64_t channe
 bool ff_vive_flac_diagnose(uint64_t job, uint64_t event, uint64_t first, uint64_t second)
 {
     FlacDecodeJob *j = flac_job(job);
+    static const struct { int level; const char *message; } stream_events[] = {
+        { AV_LOG_ERROR,   "invalid header\n" },
+        { AV_LOG_ERROR,   "extradata NULL or too small.\n" },
+        { AV_LOG_ERROR,   "extradata too small.\n" },
+        { AV_LOG_WARNING, "extradata contains %"PRId64" bytes too many.\n" },
+        { AV_LOG_WARNING, "invalid max blocksize: %"PRId64"\n" },
+        { AV_LOG_ERROR,   "invalid bps: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "skipping flac header packet 1\n" },
+        { AV_LOG_DEBUG,   "skipping vorbis comment\n" },
+        { AV_LOG_DEBUG,   "underread: %"PRId64" orig size: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Max Blocksize: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Max Framesize: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Samplerate: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Channels: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Bits: %"PRId64"\n" },
+    };
+    if (event >= 25) {
+        av_log(j->ctx, stream_events[event - 25].level, stream_events[event - 25].message,
+               (int64_t)first, (int64_t)second);
+        return true;
+    }
     switch (event) {
     case 1:
         av_log(j->ctx, AV_LOG_ERROR, "CRC error at PTS %"PRId64"\n", j->packet->pts);

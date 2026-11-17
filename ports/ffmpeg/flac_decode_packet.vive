@@ -28,17 +28,24 @@ private fn set_channels job channels
   if mask
     install_layout(..)?
 
-# Nine bytes in the private decoder context retain ready, channels, depth,
-# the 16-bit block bound and the 20-bit rate. C only holds the storage.
+# The private context holds readiness, channels, depth, the block bound,
+# sample rate and STREAMINFO’s maximum encoded frame size. C only holds the storage.
 fn decoder_open job src edit state, inline_header requested invalid -> status
-  max_block, max_frame, rate, channels, bps, samples, stage = decode_streaminfo(src, inline_header)?
+  let at extra error
+  invoke streaminfo_offset src inline_header at extra error else bad_envelope
+  if extra
+    diagnose(job, 28, 0 -% extra, 0)?
+  max_block, max_frame, rate, channels, bps, samples, stage, field = streaminfo_fields(..)?
   state.u16le[3] = max_block
   if stage == 1
+    diagnose(job, 29, field, 0)?
     return invalid
   state[1] = channels
   state[2] = bps
   state.u32le[5] = rate
+  state.u24le[9] = max_frame
   if stage
+    diagnose(job, 30, field, 0)?
     return invalid
   set_rate(..)?
   set_depth(..)?
@@ -50,16 +57,25 @@ fn decoder_open job src edit state, inline_header requested invalid -> status
   set_format(..)?
   state[0] = 1
   return 0
+  bad_envelope:
+  if error
+    diagnose(job, error, 0, 0)?
+  return invalid
 
 fn decoder_receive job src edit state, requested crc_mode buggy invalid external -> result published
   ready = state[0]
   kind = packet_kind(src, ready)?
   if !kind
     return src.len, 0
+  if kind >= 4
+    event = kind + 27
+    diagnose(job, event, 0, 0)?
+    return src.len, 0
   if kind != 3
     if kind == 1
       rc = decoder_open(job, src, edit state, 1, requested, invalid)?
       if rc
+        diagnose(job, 25, 0, 0)?
         return rc, 0
     consumed = metadata_bytes(src)?
     return consumed, 0
@@ -76,6 +92,7 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
     if old_channels != channels
       rc = reserve_pcm(job, channels, old_max)?
       if rc
+        diagnose(job, 6, 0, 0)?
         return rc, 0
   bps, rate, max_block, stage = frame_context(..)?
   if stage == 1
@@ -97,8 +114,12 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
   if !ready
     rc = reserve_pcm(..)?
     if rc
+      diagnose(job, 6, 0, 0)?
       return rc, 0
     state[0] = 1
+    max_frame = state.u24le[9]
+    static for (event, value) in [(34, max_block), (35, max_frame), (36, rate), (37, channels), (38, bps)]
+      diagnose(job, event, value, 0)?
 
   input_width = decode_width(bps, 0)?
   expected = block * channels * input_width
@@ -130,6 +151,8 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
   if overread
     diagnose(job, 24, overread, 0)?
     return invalid, 0
+  if consumed < src.len
+    diagnose(job, 33, src.len - consumed, src.len)?
   return consumed, 1
   bad_header:
   diagnose(job, issue, arg, 0)?
