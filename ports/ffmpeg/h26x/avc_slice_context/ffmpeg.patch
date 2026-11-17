@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-slice-context enable the Surface AVC decoder context setup and format negotiation [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_slice_context
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_slice_context && { require libvive_avc_slice_context vive_avc_slice_context.h vive_avc_slice_formats -lvive_avc_slice_context;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_slice_context_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -334,4 +334,7 @@
+ 
+ static int h264_slice_header_init(H264Context *h);
++#if CONFIG_LIBVIVE_AVC_SLICE_CONTEXT
++#include <avc_slice_context_adapter.h>
++#endif
+ 
+ int ff_h264_update_thread_context(AVCodecContext *dst,
+@@ -786,4 +789,7 @@
+ static enum AVPixelFormat get_pixel_format(H264Context *h, int force_callback)
+ {
++#if CONFIG_LIBVIVE_AVC_SLICE_CONTEXT
++    return avc_decoder_pixel_format(h, force_callback);
++#else
+ #define HWACCEL_MAX (CONFIG_H264_DXVA2_HWACCEL + \
+                      (CONFIG_H264_D3D11VA_HWACCEL * 2) + \
+@@ -919,6 +925,8 @@
+             return pix_fmts[i];
+     return ff_get_format(h->avctx, pix_fmts);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_AVC_SLICE_CONTEXT
+ /* export coded and cropped frame dimensions to AVCodecContext */
+ static void init_dimensions(H264Context *h)
+@@ -1167,4 +1175,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static int h264_export_frame_props(H264Context *h)
