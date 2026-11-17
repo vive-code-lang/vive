@@ -254,7 +254,7 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
     return {body := .forwarding target bindings}
   let typeParameters ← if ← accept "[" then do
     let at_ ← peek
-    unless !isPublic && role == .source do
+    unless !isPublic && role != .interface do
       parseError at_ "S_UNSUPPORTED" "numeric template headers require a private Source definition"
     let binder ← identifier
     unless ← accept "]" do

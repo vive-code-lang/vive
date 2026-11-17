@@ -54,14 +54,33 @@ def Names.resolve (ctx : Names) (t : Token) : Result Token := do
   if let some sym := module.core[name]? then return {t with text := sym}
   throw s!"{ctx.file}:{t.line}: unknown or private member {qualifier}.{name}"
 
-private def Names.rewrite (ctx : Names) : NameRewrite := {
-  call := fun t => do return {← ctx.resolve t with constructorName := some t.text}
+/-- Preserve lexical template binders without changing resolution of free
+    names, package visibility, or concrete shared interface contracts. -/
+private def Names.scopedName (ctx : Names) (parameters : Array Token) (t : Token) : Result Token :=
+  if parameters.any (·.text == t.text) then pure t else ctx.resolve t
+
+private def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
+    (mode := ParamMode.value) : Result TypeRef := do
+  if parameters.isEmpty then return ← ctx.scope.resolveRef ctx.owner ref mode
+  let named := fun t : Token => do
+    if parameters.any (·.text == t.text) then return t
+    let ty ← ctx.scope.resolveRef ctx.owner (.named t)
+    return {t with text := ty.spelling}
+  match ref with
+  | .named t =>
+    if parameters.any (·.text == t.text) then return ref
+    ctx.scope.resolveRef ctx.owner ref mode
+  | .result ok err => return .result (← named ok) (← named err)
+  | _ => ctx.scope.resolveRef ctx.owner ref mode
+
+private def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
+  call := fun t => do return {← ctx.scopedName parameters t with constructorName := some t.text}
   annotation := fun t => do
     if t.text.startsWith "Result[" then
       if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
-        let ty ← ctx.scope.resolveRef ctx.owner (.result {t with text := ok} {t with text := err})
+        let ty ← ctx.scopedRef parameters (.result {t with text := ok} {t with text := err})
         return {t with text := ty.spelling}
-    return ← ctx.resolve t
+    return ← ctx.scopedName parameters t
   field := fun root _ => do
     if let .name n := root then
       if ctx.owner.imports.contains n.text then
@@ -69,8 +88,8 @@ private def Names.rewrite (ctx : Names) : NameRewrite := {
 }
 
 def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
-  let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (ctx.scope.resolveRef ctx.owner · p.mode)}
-  let result ← f.result.mapM (ctx.scope.resolveRef ctx.owner ·)
+  let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (ctx.scopedRef f.typeParameters · p.mode)}
+  let result ← f.result.mapM (ctx.scopedRef f.typeParameters ·)
   let body ← match f.body with
     | .framed p lines => do
       let ls ← lines.mapM fun ln => do
@@ -78,9 +97,9 @@ def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
           return (← ctx.resolve ((Site.atPosition ln.number ln.column).token n)).text
         return {ln with words}
       pure (.framed p ls)
-    | .statements b => do pure <| .statements (← b.mapM ctx.rewrite.stmt)
+    | .statements b => do pure <| .statements (← b.mapM (ctx.rewrite f.typeParameters).stmt)
     | .forwarding n args => do
-      let args ← args.mapM fun (t,e) => do return (t,← ctx.rewrite.expr e)
+      let args ← args.mapM fun (t,e) => do return (t,← (ctx.rewrite f.typeParameters).expr e)
       pure <| .forwarding (← ctx.resolve n) args
     | other => pure other
   return {f with params,result,body}
