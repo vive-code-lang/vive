@@ -1,4 +1,5 @@
 import ../pnm/text.vive
+import ../../../core/std/byte_io.vive
 
 places: word
 
@@ -21,55 +22,28 @@ private fn layout w h d m edit pixels payload
 places src:bytes
 places dst:mutbytes
 
-# Up to three little-endian ASCII words describe a standard visual tuple.
-private fn tuple id edit a b c length
-  c = b = 0
-  if id == 1
-    a = 0x4c41435359415247 # GRAYSCALE
-    b, length = 0x45, 9
-    return
-  if id == 2
-    a = 0x4c41435359415247 # GRAYSCALE_ALPHA
-    b, length = 0x4148504c415f45, 15
-    return
-  if id == 3
-    a = 0x424752 # RGB
-    length = 3
-    return
-  if id == 4
-    a = 0x48504c415f424752 # RGB_ALPHA
-    b, length = 0x41, 9
-    return
-  if id == 5
-    a = 0x444e414b43414c42 # BLACKANDWHITE
-    b, length = 0x4554494857, 13
-    return
-  guard id == 6
-  a = 0x444e414b43414c42 # BLACKANDWHITE_ALPHA
-  b, c, length = 0x4c415f4554494857, 0x414850, 19
+# Checking and writing select the same tuple spelling.
+fragment SelectName(visit)
+  static for (number, spelling) in [(1, "GRAYSCALE"), (2, "GRAYSCALE_ALPHA"), (3, "RGB"), (4, "RGB_ALPHA"), (5, "BLACKANDWHITE"), (6, "BLACKANDWHITE_ALPHA")]
+    if id == number
+      expand visit(spelling)
+      return
+  fail
+
+fragment ExpectName(text)
+  bytes.len length text
+  guard length == stop -% start
+  guard bytes_at(src, start, text)? == 1
+
+fragment PutName(text)
+  at = dst.write(at, text)?
 
 private fn check_tuple src start stop depth maxval
   id = depth
   if src[start] == 66
     guard maxval == 1, depth <= 2
     id = depth +% 4
-  length = c = b = a = 0
-  tuple(..)?
-  size = stop -% start
-  guard size == length
-  i, at = 0, start
-  repeat
-    if i == 8
-      a = b
-      goto read
-    guard i == 16 else read
-    a = c
-    read:
-    guard src[at] == (a & 255)
-    a >>= 8
-    at +%= 1
-    i +%= 1
-  until i >= size
+  expand SelectName(ExpectName)
 
 arithmetic wrapping
 
@@ -267,60 +241,23 @@ fn decode src edit dst -> written
   done:
   written = pixels
 
-private fn put dst edit at text n
-  while n
-    write dst[edit at] u8((text & 255))
-    text >>= 8
-    n -%= 1
-
 arithmetic wrapping
 
-private fn write_tuple edit dst edit at, id
-  length = c = b = a = 0
-  tuple(..)?
-  if length <= 8
-    put(.., edit a, edit length)?
-    return
-  n = 8
-  put(.., edit a, edit n)?
-  length -= 8
-  if length <= 8
-    put(.., edit b, edit length)?
-    return
-  n = 8
-  put(.., edit b, edit n)?
-  length -= 8
-  put(.., edit c, edit length)?
+private fn name dst edit at, id
+  expand SelectName(PutName)
 
 private fn write_header edit dst edit at, w h d m id
-  text = 0x0a3750 # P7 LF
-  n = 3
-  put(..)?
-  text = 0x204854444957 # WIDTH SP
-  n = 6
-  put(..)?
+  at = dst.write(at, "P7\nWIDTH ")?
   pnm_put_uint(.., w)?
-  text = 0x205448474945480a # LF HEIGHT SP
-  n = 8
-  put(..)?
+  at = dst.write(at, "\nHEIGHT ")?
   pnm_put_uint(.., h)?
-  text = 0x2048545045440a # LF DEPTH SP
-  n = 7
-  put(..)?
+  at = dst.write(at, "\nDEPTH ")?
   pnm_put_uint(.., d)?
-  text = 0x204c415658414d0a # LF MAXVAL SP
-  n = 8
-  put(..)?
+  at = dst.write(at, "\nMAXVAL ")?
   pnm_put_uint(.., m)?
-  write dst[edit at] u8(10)
-  text = 0x455059544c505554 # TUPLTYPE
-  n = 8
-  put(..)?
-  write dst[edit at] u8(32)
-  write_tuple(..)?
-  text = 0x0a524448444e450a # LF ENDHDR LF
-  n = 8
-  put(..)?
+  at = dst.write(at, "\nTUPLTYPE ")?
+  name(dst, edit at, id)?
+  at = dst.write(at, "\nENDHDR\n")?
 
 private fn unpack_mono src dst edit to, width height
   y = from = 0
