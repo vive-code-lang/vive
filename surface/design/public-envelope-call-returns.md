@@ -9,3 +9,13 @@ The current blockers are Resolve.Contracts' provider-only returned-call deferral
 The independent packet at ../tests/modules/public-envelope-call-returns freezes four Source visibility profiles and six reused writer contexts, including prefix-before-transfer, inner and after-return traps. A local two-stage Source chain rejects leaf-only exceptions. Literal full-actor references, exact public APIs/finalizer origins, nominal/mode/origin/visibility/provider/cycle refusals and late selected Code64 refinement precede targets. Whole-list entry traces are not added; terminal counts cannot prove helper entry. Retain the older frozen public-source-call refusal unchanged and qualify additive admission separately.
 
 This completes an ordinary composition edge; it is not a new resource connector. Wider loop-carried duties/protocol phase obligations stay planned. No novelty, token/performance/whole-task gain or native theorem is established. Future integration uses Conventional Commits, e.g. feat(surface): compose public stored envelope returns.
+
+## Development checkpoint
+
+The development implementation now defers the direct returned-call shape to
+resolved type/origin/mode checks and reuses ordinary return lowering. Imported
+public targets use the linker's original canonical visibility metadata, because
+linked declarations hide imported function exports. Private targets require the
+same checked unit. The four-profile prebuilt baseline preserves four successful
+controls and four expected S_UNSUPPORTED candidate refusals. New build, focused
+Core admission and representative Reference/native qualification remain pending.

@@ -84,12 +84,16 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
   if (f.body matches .statements _) && f.result.any (publicOwningOutcome ds) then
     -- Declared names were canonically resolved; token sites are not type identity.
     -- This only defers syntax eligibility to the exact typed mapping/origin gate.
-    let formalReturn := f.params.any fun p =>
-      p.mode == .take && (match p.type,f.result with
-        | some (.named input),some (.named result) => input.text == result.text
-        | _,_ => false) && (Ownership.Signatures.directInputReturn? f p.name.text).isSome
-    unless formalReturn do
-      -- A returned call still requires its original explicit provider authority.
+    let sameInput := fun (p : ParamDecl) => p.mode == .take && (match p.type,f.result with
+      | some (.named input),some (.named result) => input.text == result.text
+      | _,_ => false)
+    let formalReturn := f.params.any fun p => sameInput p &&
+      (Ownership.Signatures.directInputReturn? f p.name.text).isSome
+    let sourceCallReturn := f.params.any fun p => sameInput p &&
+      (Ownership.Signatures.directInputCallReturn? f p.name.text).isSome
+    unless formalReturn || sourceCallReturn do
+      -- No stored-input Source return was deferred. Preserve the separate
+      -- ordinary-resource direct provider authority path unchanged.
       let some (target,_) := Ownership.Signatures.directCallReturn? f
         | s.problem d.name "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
       let provided := ds[target.text]?.any fun a => a.decl.isPublic &&

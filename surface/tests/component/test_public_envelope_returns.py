@@ -134,35 +134,49 @@ class PublicEnvelopeReturns(unittest.TestCase):
                 pass
         self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
-    def test_authority_modes_types_and_public_nominal_direct_calls_stay_closed(self):
+    def test_authority_modes_types_and_unsuperseded_refusals_stay_closed(self):
         categories = {
             'private-exposed-guard': ('S_VISIBILITY',),
             'relay-value-mode': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'relay-inferred-input': ('S_SIGNATURE', 'S_INFERENCE', 'S_UNSUPPORTED', 'S_RESOURCE'),
             'relay-inferred-output': ('S_SIGNATURE', 'S_INFERENCE', 'S_UNSUPPORTED'),
             'relay-two-take': ('S_RESOURCE', 'S_UNSUPPORTED'),
-            'public-source-call-return': ('S_UNSUPPORTED',),
             'post-take-old-reuse': ('S_RESOURCE',),
             'same-layout-wrong-nominal': ('S_TYPE',),
             'omit-policy-conversion': ('S_TYPE',),
             'private-finalizer-call': ('S_VISIBILITY',),
             'foreign-provider-rebinding': ('S_VISIBILITY',),
         }
-        self.assertEqual(set(categories), {row['id'] for row in NEGATIVES})
+        self.assertEqual(set(categories) | {'public-source-call-return'},
+                         {row['id'] for row in NEGATIVES})
         for row in NEGATIVES:
+            # S-MODULE-022 separately admits this frozen S020 refusal; retain its bytes.
+            if row['id'] == 'public-source-call-return':
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(row=row):
                     pass
             self.assertIn(caught.exception.code, categories[row['id']], str(caught.exception))
-        # Visibility-neutral formal returns must not accidentally admit private
-        # helpers directly returning Source calls with that same PUBLIC nominal.
+
+    def test_historical_public_nominal_call_rows_have_separate_additive_admission(self):
+        # Preserve the exact old S020 row and its private mutation. S-MODULE-022
+        # deliberately admits both; this does not rewrite the frozen refusal.
         original = next(row for row in NEGATIVES if row['id'] == 'public-source-call-return')
         extra = dict(original, policy_append=sources.replace_once(original['policy_append'],
                             '\npub forwarded(', '\nforwarded('))
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(row=extra):
-                pass
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        for public, row in ((True, original), (False, extra)):
+            with self.subTest(public=public), self.checked(row=row, policy=True) as (checked, _):
+                fn = checked.functions['forwarded']
+                self.assertEqual(fn['parameters'], [['report', 'writer_contract.WriteState'],
+                                                    ['gate', 'writer_policy.Guard']])
+                self.assertEqual(fn['result'], 'writer_contract.WriteState')
+                self.assertEqual(fn['access'], {'report':'take'})
+                self.assertEqual(fn['public'], public)
+                for mode in ('inline', 'shared'):
+                    with self.assertRaises(Diagnostic) as caught:
+                        export(checked, 'forwarded', calls=mode)
+                    self.assertIn(caught.exception.code,
+                                  ('S_ENTRY',) if public else ('S_VISIBILITY', 'S_ENTRY'))
 
 
 if __name__ == '__main__':
