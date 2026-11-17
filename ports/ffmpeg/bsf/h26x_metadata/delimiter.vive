@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC and VVC use the first AUD and derive its fields from the access unit.
+family AccessDelimiter(codec, aud_type, vvc)
+  places: word
+  arithmetic wrapping
+
+  extern c unit_type job i -> kind = ff_meta_{codec}_type
+  extern c nal job i -> kind tid layer = ff_meta_{codec}_nal
+  extern c slice_type job i -> slice = ff_meta_{codec}_slice
+  extern c picture_header job i -> irap = ff_meta_{codec}_picture
+  extern c slice_header job i -> embedded irap = ff_meta_{codec}_embedded
+  extern c delete_unit job i = ff_meta_{codec}_delete
+  extern c insert_aud job pic_type tid layer irap = ff_meta_{codec}_insert
+  extern c missing_header job = ff_meta_{codec}_missing
+
+  fn {codec}_metadata_delimiter job count packet mode
+    if count != 0
+      first = unit_type(job, 0)?
+      if first == aud_type
+        if mode == 2
+          delete_unit job 0 ?
+        return
+    guard packet != 0, mode == 1 else done
+    pic_type, tid, layer, irap = 0, 9, 0, 0
+    seen_slice = seen_header = i = 0
+    while i < count
+      kind, unit_tid, unit_layer = nal(job, i)?
+      if kind >= 64
+        goto next
+      tid = min(tid, unit_tid)
+      static if vvc
+        if kind == 19
+          irap = picture_header(job, i)?
+          seen_header = 1
+          goto next
+        if kind > 10
+          goto next
+        if kind >= 4
+          if kind < 7
+            goto next
+      static if !vvc
+        if kind > 31
+          goto next
+      layer = unit_layer
+      slice = slice_type(job, i)?
+      if slice == 0
+        pic_type = 2
+      if slice == 1
+        pic_type = max(pic_type, 1)
+      static if vvc
+        if seen_slice == 0
+          seen_slice = 1
+          embedded, embedded_irap = slice_header(job, i)?
+          if embedded != 0
+            irap = embedded_irap
+            seen_header = 1
+          if seen_header == 0
+            goto finish
+      next:
+      i += 1
+    finish:
+    static if vvc
+      if seen_header == 0
+        missing_header job ?
+        fail
+    insert_aud job pic_type tid layer irap ?
+    done:

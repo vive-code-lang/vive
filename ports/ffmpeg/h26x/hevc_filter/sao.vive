@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC sample adaptive offset, H.265 section 8.7.3.
+# Adapted from FFmpeg's shared HEVC/VVC DSP, copyright 2024 Nuo Mi and
+# 2012–2013 Guillaume Martres.
+import ../../../../core/std/byte_io.vive
+places: word
+arithmetic wrapping
+
+private fn pixel src:bytes at unit big -> value
+  if unit == 1
+    return src[at]
+  return src.u16(big)[at]
+
+private fn write_pixel edit dst:mutbytes at unit big value
+  if unit == 1
+    dst[at] = value
+  else
+    dst.u16(big)[at] = value
+
+private fn correct value delta limit -> sample
+  sum = value + delta
+  if limit < sum
+    select.lt sum sum 0x8000000000000000 limit 0
+  return sum
+
+fn hevc_sao_band src:bytes edit dst:mutbytes offsets:bytes source target src_pitch dst_pitch width height depth big first
+  unit = if depth == 8 then 1 else 2
+  limit = (1 << depth) - 1
+  y = 0
+  sr, dr = source, target
+  while y < height
+    s, d, x = sr, dr, 0
+    while x < width
+      if src.len == 0
+        value = pixel(dst, d, unit, big)?
+      else
+        value = pixel(src, s, unit, big)?
+      band = ((value >> (depth - 5)) - first) & 31
+      delta = 0
+      if band < 4
+        delta = read_i16_order(offsets, (band + 1) * 2, big)?
+      value = correct(value, delta, limit)?
+      write_pixel(edit dst, d, unit, big, value)?
+      x += 1
+      s += unit
+      d += unit
+    y += 1
+    sr += src_pitch
+    dr += dst_pitch
+
+private table edge_category u8
+  1 2 0 3 4
+end
+
+private fn ordering value other -> bias
+  if value < other
+    return 0
+  if value == other
+    return 1
+  return 2
+
+fn hevc_sao_edge src:bytes edit dst:mutbytes offsets:bytes source target src_pitch dst_pitch width height depth big direction
+  unit = if depth == 8 then 1 else 2
+  limit = (1 << depth) - 1
+  step = unit
+  if direction == 1
+    step = src_pitch
+  if direction == 2
+    step = src_pitch + unit
+  if direction == 3
+    step = src_pitch - unit
+  y = 0
+  sr, dr = source, target
+  while y < height
+    s, d, x = sr, dr, 0
+    while x < width
+      value = pixel(src, s, unit, big)?
+      before = pixel(src, s - step, unit, big)?
+      after = pixel(src, s + step, unit, big)?
+      a = ordering(value, before)?
+      b = ordering(value, after)?
+      index = a + b
+      invoke edge_category index ?
+      delta = read_i16_order(offsets, index * 2, big)?
+      value = correct(value, delta, limit)?
+      write_pixel(edit dst, d, unit, big, value)?
+      s += unit
+      d += unit
+      x += 1
+    sr += src_pitch
+    dr += dst_pitch
+    y += 1
+
+private fn line src:bytes edit dst:mutbytes source target src_step dst_step start stop unit big delta limit
+  s = source + start * src_step
+  d = target + start * dst_step
+  i = start
+  while i < stop
+    v = pixel(src, s, unit, big)?
+    v = correct(v, delta, limit)?
+    write_pixel(edit dst, d, unit, big, v)?
+    s += src_step
+    d += dst_step
+    i += 1
+
+# A physical picture edge receives offset zero's value. Across a disabled
+# slice or tile boundary the original sample is restored. A corner shared by
+# two regions can still be filtered when its diagonal neighbour is available.
+# Flags follow FFmpeg's clockwise border order (left, top, right, bottom),
+# then its two vertical, two horizontal, and four diagonal exclusions.
+fn hevc_sao_restore src:bytes edit dst:mutbytes source target src_pitch dst_pitch width height depth big direction delta flags
+  unit = if depth == 8 then 1 else 2
+  limit = (1 << depth) - 1
+  left = flags & 1
+  top = (flags >> 1) & 1
+  right = (flags >> 2) & 1
+  bottom = (flags >> 3) & 1
+  x0 = y0 = 0
+  xe, ye = width, height
+  if direction != 1
+    if left != 0
+      line(src, edit dst, source, target, src_pitch, dst_pitch, 0, height, unit, big, delta, limit)?
+      x0 = 1
+    if right != 0
+      xe -= 1
+      offset = xe * unit
+      line(src, edit dst, source + offset, target + offset, src_pitch, dst_pitch, 0, height, unit, big, delta, limit)?
+  if direction != 0
+    if top != 0
+      line(src, edit dst, source, target, unit, unit, x0, xe, unit, big, delta, limit)?
+      y0 = 1
+    if bottom != 0
+      ye -= 1
+      line(src, edit dst, source + ye * src_pitch, target + ye * dst_pitch, unit, unit, x0, xe, unit, big, delta, limit)?
+  guard flags >= 16 else done
+  ul = ur = lr = ll = 0
+  if direction == 2
+    if (flags & 0x103) == 0
+      ul = 1
+    if (flags & 0x40c) == 0
+      lr = 1
+  if direction == 3
+    if (flags & 0x206) == 0
+      ur = 1
+    if (flags & 0x809) == 0
+      ll = 1
+  last_x = (xe - 1) * unit
+  last_s, last_d = (ye - 1) * src_pitch, (ye - 1) * dst_pitch
+  if direction != 1
+    if (flags & 16) != 0
+      line(src, edit dst, source, target, src_pitch, dst_pitch, y0 + ul, max(ye, ll) - ll, unit, big, 0, 65535)?
+    if (flags & 32) != 0
+      line(src, edit dst, source + last_x, target + last_x, src_pitch, dst_pitch, y0 + ur, max(ye, lr) - lr, unit, big, 0, 65535)?
+  if direction != 0
+    if (flags & 64) != 0
+      line(src, edit dst, source, target, unit, unit, x0 + ul, max(xe, ur) - ur, unit, big, 0, 65535)?
+    if (flags & 128) != 0
+      line(src, edit dst, source + last_s, target + last_d, unit, unit, x0 + ll, max(xe, lr) - lr, unit, big, 0, 65535)?
+  if direction == 2
+    if (flags & 256) != 0
+      line(src, edit dst, source, target, unit, unit, 0, 1, unit, big, 0, 65535)?
+    if (flags & 1024) != 0
+      line(src, edit dst, source + last_s + last_x, target + last_d + last_x, unit, unit, 0, 1, unit, big, 0, 65535)?
+  if direction == 3
+    if (flags & 512) != 0
+      line(src, edit dst, source + last_x, target + last_x, unit, unit, 0, 1, unit, big, 0, 65535)?
+    if (flags & 2048) != 0
+      line(src, edit dst, source + last_s, target + last_d, unit, unit, 0, 1, unit, big, 0, 65535)?
+  done:

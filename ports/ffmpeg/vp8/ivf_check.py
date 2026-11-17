@@ -4,10 +4,13 @@ import json
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import struct
+import sys
 
-from ivf_build import HERE, NAMES, ROOT
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ivf_build import HERE, NAMES, ROOT, library
 from registered_check import input_pixels
 from qoi_upstream_check import link_line
 
@@ -70,7 +73,8 @@ def api(build, work, runtime, cc, checked):
         sources.extend(build.parent / "link" / (name + ".c") for name in NAMES)
     for src in sources:
         obj = work / (src.stem + ".o")
-        subprocess.run([cc, *flags, "-c", src, "-o", obj], check=True)
+        host = ["-include", HERE / "ivf_vive.h"] if checked and src.parent == build.parent / "link" else []
+        subprocess.run([cc, *flags, *host, "-c", src, "-o", obj], check=True)
         objs.append(obj)
     args = [x for x in link_line(build) if x != "-Qunused-arguments" and
             not (x.startswith("fftools/") and x.endswith(".o"))]
@@ -92,13 +96,8 @@ def altered(work, build, entry, original, replacement, tool, native, runtime, cc
     text = (HERE / "ivf.vive").read_text()
     assert text.count(original) == 1
     src.write_text(text.replace(original, replacement))
-    obj = folder / (entry + ".o")
-    emitted = subprocess.check_output([native, "export", src, entry, "vive_" + entry])
-    subprocess.run([cc, "-O3", "-std=c11", "-fPIC", "-I", runtime, "-x", "c", "-c", "-", "-o", obj],
-                   input=emitted, check=True)
-    lib = folder / "libvive_ivf.a"
-    subprocess.run(["ar", "rcs", lib, *(obj if n == entry else build.parent / "link" / (n + ".o")
-                                       for n in NAMES)], check=True)
+    shutil.copyfile(HERE / "ivf_callbacks.vive", folder / "ivf_callbacks.vive")
+    lib = library(folder, native, cc, runtime, source=folder)
     target = tool + "_g"
     lines = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", target],
                                     cwd=build, text=True).splitlines()
@@ -139,7 +138,8 @@ def main():
     observed = [api(b, work / f"api-{i}", a.runtime.resolve(), a.cc, bool(i)) for i, b in enumerate(builds)]
     assert observed[0] == observed[1]
     rows = observed[0].splitlines()
-    report["public_avio"] = {"read_cases": sum(row.startswith(b"read ") for row in rows),
+    report["public_avio"] = {"probe_prefixes": sum(row.startswith(b"probe ") for row in rows),
+                             "read_cases": sum(row.startswith(b"read ") for row in rows),
                              "write_cases": sum(row.startswith(b"write ") for row in rows),
                              "buffers": [1, 7, 32], "read_fragment": 3, "injected_failure_after": [3, 12, 24, 35, 45, 72],
                              "direct": [False, True], "seekable_output": [False, True], "equal_observation_rows": len(rows)}
@@ -198,20 +198,20 @@ def main():
         report["errors"].append({"case": label, "exit": s0[0], "packets": len(s0[1].get("packets", []))})
     checked = builds[1]
     kwargs = (a.native_c.resolve(), a.runtime.resolve(), a.cc)
-    no_probe = altered(work, checked, "ivf_probe", "set matched 1", "set matched 0", "ffprobe", *kwargs)
+    no_probe = altered(work, checked, "ivf_probe", "== 0x0020000046494b44 return 1", "== 0x0020000046494b44 return 0", "ffprobe", *kwargs)
     assert probe(no_probe, bytes(original))[0] != 0
-    pts = altered(work, checked, "ivf_packet_fields", "set pts t", "add pts t 1", "ffprobe", *kwargs)
+    pts = altered(work, checked, "ivf_packet_fields", "return n, t", "return n, t +% 1", "ffprobe", *kwargs)
     stock_packets = probe(builds[0], bytes(original), True)[1]["packets"]
     mutant_packets = probe(pts, bytes(original), True)[1]["packets"]
     assert [p["pts"] + 1 for p in stock_packets] == [p["pts"] for p in mutant_packets]
-    trailer = altered(work, checked, "ivf_trailer", "bytes.write dst 0 u32le count",
-                      "add count count 1\n  bytes.write dst 0 u32le count", "ffmpeg", *kwargs)
+    trailer = altered(work, checked, "ivf_trailer", "dst.u32le[0] = count",
+                      "dst.u32le[0] = (count +% 1) & 0xffffffff", "ffmpeg", *kwargs)
     output, _ = remux(trailer, bytes(original), work / "trailer-mutant.ivf")
     expected, _ = remux(builds[0], bytes(original), work / "trailer-stock.ivf")
     assert output[:24] == expected[:24] and output[28:] == expected[28:]
     assert int.from_bytes(output[24:28], "little") == len(stock_packets) + 1
     assert remux(trailer, bytes(original), None) == remux(builds[0], bytes(original), None)
-    mode = altered(work, checked, "ivf_mux_mode", "set mode 1", "set mode 0", "ffmpeg", *kwargs)
+    mode = altered(work, checked, "ivf_mux_mode", "    return 1\n  mode = 0", "    return 0\n  mode = 0", "ffmpeg", *kwargs)
     _, inserted = remux(mode, work / "vp9.ivf", None)
     assert not inserted
     report["source_mutations"] = {"probe": "disabled auto-detection", "packet_pts": "all seven timestamps advanced by one",

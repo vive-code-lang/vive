@@ -1,0 +1,92 @@
+--- a/configure
++++ b/configure
+@@ -247,4 +247,5 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
++  --enable-libvive-stereo-effects use checked stereo audio processors [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+@@ -2059,4 +2060,5 @@
+     libklvanc
+     libkvazaar
++    libvive_stereo_effects
+     liblc3
+     liblcevc_dec
+@@ -7285,4 +7287,6 @@
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
++enabled libvive_stereo_effects && { require libvive_stereo_effects stereo_effects.h vive_extrastereo -lvive_stereo_effects;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_stereo_effects_extralibs"; }
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -30,4 +30,6 @@
+ OBJS-$(HAVE_LIBC_MSVCRT)                     += file_open.o
+ OBJS-$(HAVE_THREADS)                         += pthread.o
++
++OBJS-$(CONFIG_LIBVIVE_STEREO_EFFECTS)           += vive_stereo_effects.o
+ 
+ # subsystems
+--- a/libavfilter/af_extrastereo.c
++++ b/libavfilter/af_extrastereo.c
+@@ -69,4 +69,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_STEREO_EFFECTS
++#define VIVE_EXTRASTEREO
++#include "stereo_effects_adapter.h"
++#else
+ static int filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -115,4 +119,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad inputs[] = {
+     {
+--- a/libavfilter/af_stereowiden.c
++++ b/libavfilter/af_stereowiden.c
+@@ -81,4 +81,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_STEREO_EFFECTS
++#define VIVE_STEREOWIDEN
++#include "stereo_effects_adapter.h"
++#else
+ static int config_input(AVFilterLink *inlink)
+ {
+@@ -146,4 +150,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+--- /dev/null
++++ b/libavfilter/vive_stereo_effects.c
+@@ -0,0 +1,5 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "audio.h"
++#include "filters.h"
++#define VIVE_STEREO_SHELLS
++#include "stereo_effects_adapter.h"
+--- a/libavfilter/af_haas.c
++++ b/libavfilter/af_haas.c
+@@ -107,4 +107,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_STEREO_EFFECTS
++#define VIVE_HAAS
++#include "stereo_effects_adapter.h"
++#else
+ static int config_input(AVFilterLink *inlink)
+ {
+@@ -202,4 +206,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {

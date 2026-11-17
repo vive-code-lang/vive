@@ -16,6 +16,6 @@ packages = (
     Package("mov", "mov/registered/ffmpeg.patch", "libavformat/mov",
             mov.NAMES, mov.library, ("--enable-demuxer=mov",)),
     Package("ivf", "vp8/ivf.patch", "libavformat/ivfdec",
-            ("ivf_probe", "ivf_stream_fields", "ivf_packet_fields"), ivf.library, ("--enable-demuxer=ivf", "--enable-muxer=ivf"),
-            additional_callers=(("libavformat/ivfenc", ("ivf_mux_mode", "ivf_write_header", "ivf_write_packet", "ivf_trailer")),)),
+            ivf.DEMUX, ivf.library, ("--enable-demuxer=ivf", "--enable-muxer=ivf"),
+            additional_callers=(("libavformat/ivfenc", ivf.MUX),)),
 )

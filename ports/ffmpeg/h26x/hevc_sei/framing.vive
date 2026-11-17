@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavcodec/hevc/sei.c. Guillaume Martres, Gildas Cocherel,
+# and Vittorio Giovara, 2012–2013.
+places: word
+
+# Each 0xff extends the field. At least one size byte must remain after
+# the final type byte, and already-counted payload must fit after each size byte.
+fn hevc_sei_header src:bytes start -> kind begin length
+  pos, tag, size = start, 0, 0
+  tag_byte:
+  guard pos < src.len, src.len -% pos >= 2, tag <= 0x7fffff00
+  b = src[pos]
+  tag +%= b
+  pos +%= 1
+  guard b != 255 else tag_byte
+  size_byte:
+  guard pos < src.len, size < (src.len -% pos)
+  b = src[pos]
+  size +%= b
+  pos +%= 1
+  guard b != 255 else size_byte
+  guard size <= (src.len -% pos)
+  return tag, pos, size

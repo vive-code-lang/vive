@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 parser picture metadata, adapted from FFmpeg's h264_parser.c.
+# Copyright (c) 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c idr_reset ctx = vaps_idr_reset
+extern c ue_long ctx -> value = vaps_ue_long
+extern c ue31 ctx -> value = vaps_ue31
+extern c ue ctx -> value = vaps_ue
+extern c se ctx -> value = vaps_se
+extern c bits ctx count -> value = vaps_bits
+extern c picture_type ctx kind key = vaps_picture_type
+extern c pps_range_error ctx id = vaps_pps_range_error
+extern c select_pps ctx id = vaps_select_pps
+extern c coding ctx -> mbw mbh left right top bottom depth chroma framebits frameonly refs listrefs = vaps_coding
+extern c image ctx number cw ch w h fmt key = vaps_image
+extern c poc_inputs ctx -> mode width present zero lsb lower d0 d1 = vaps_poc_inputs
+extern c compute_poc ctx structure lsb lower d0 d1 -> top bottom msb frameoffset = vaps_compute_poc
+extern c mmco ctx -> reset = vaps_mmco
+extern c previous_frame ctx number offset = vaps_previous_frame
+extern c previous_ref ctx msb lsb = vaps_previous_ref
+extern c timing_present ctx -> present = vaps_timing_present
+extern c process_timing ctx = vaps_process_timing
+extern c clear_timing ctx = vaps_clear_timing
+extern c presentation_inputs ctx -> specified timing lastnum laststruct = vaps_presentation_inputs
+extern c presentation ctx repeat structure order = vaps_presentation
+extern c previous_field ctx number structure = vaps_previous_field
+extern c clock_inputs ctx -> present tick scale build = vaps_clock_inputs
+extern c frame_rate ctx numerator denominator = vaps_frame_rate
+
+private table picture_kind u8
+  2 3 1 6 5
+end
+
+# The nine FFmpeg native-endian YUV formats, grouped by sample depth.
+private fn pixel_format depth chroma -> fmt
+  if depth < 8 return 0
+  if depth > 10 return 0
+  base = 1 + ((depth - 8) * 3)
+  if chroma == 3 return base + 2
+  if chroma == 2 return base + 1
+  return base
+
+# Presentation codes 0..8 follow H.264 D.2.3. The parser's public field
+# order values are unknown, progressive, top coded first, bottom coded first.
+private table sei_repeats u8
+  1 0 0 1 1 2 2 3 5
+end
+
+private fn display ctx structure number top bottom
+  specified, timing, lastnum, laststruct = presentation_inputs(ctx)?
+  repeat = if structure == 3 then 1 else 0
+  if specified
+    if timing < 9
+      repeat = timing
+      invoke sei_repeats repeat ?
+  order = 0
+  if structure == 3
+    order = 1
+    if specified
+      if timing == 3
+        order = 2
+      if timing == 5
+        order = 2
+      if timing == 4
+        order = 3
+      if timing == 6
+        order = 3
+    else
+      first = top ^ 0x8000000000000000
+      last = bottom ^ 0x8000000000000000
+      if first < last
+        order = 2
+      if last < first
+        order = 3
+  else
+    if number == lastnum
+      if laststruct != 0
+        if laststruct != 3
+          if laststruct != structure
+            order = if laststruct == 1 then 2 else 3
+    previous_field ctx number structure ?
+  presentation ctx repeat structure order ?
+
+private fn picture_order ctx structure ref idr number
+  mode, width, present, zero, lsb, lower, d0, d1 = poc_inputs(ctx)?
+  if idr
+    discarded = ue_long(ctx)?
+  if mode == 0
+    lsb = bits(ctx, width)?
+    if present == 1
+      if structure == 3
+        lower = se(ctx)?
+  if mode == 1
+    if zero == 0
+      d0 = se(ctx)?
+      if present == 1
+        if structure == 3
+          d1 = se(ctx)?
+  top, bottom, msb, offset = compute_poc(ctx, structure, lsb, lower, d0, d1)?
+  reset = 0
+  if ref
+    if idr == 0
+      reset = mmco(ctx)?
+  if reset
+    previous_frame ctx 0 0 ?
+    if ref
+      if structure == 2
+        top_lsb = 0
+      else
+        top_lsb = top
+      previous_ref ctx 0 top_lsb ?
+  else
+    previous_frame ctx number offset ?
+    if ref
+      previous_ref ctx msb lsb ?
+  present = timing_present(ctx)?
+  if present
+    process_timing ctx else timing_error
+  present_picture:
+  display ctx structure number top bottom ?
+  return
+  timing_error:
+  clear_timing ctx ?
+  goto present_picture
+
+fn avc_parse_slice ctx idr ref recovery
+  if idr
+    idr_reset ctx ?
+  discarded = ue_long(ctx)?
+  kind = ue31(ctx)?
+  kind = kind % 5
+  invoke picture_kind kind ?
+  key = idr | recovery
+  picture_type ctx kind key ?
+  id = ue(ctx)?
+  if id >= 256
+    pps_range_error ctx id ?
+    fail
+  select_pps ctx id ?
+  mbw, mbh, left, right, top, bottom, depth, chroma, framebits, frameonly, refs, listrefs = coding(ctx)?
+  if kind == 1
+    if refs <= 1
+      if listrefs <= 1
+        key = 1
+  number = bits(ctx, framebits)?
+  cw = mbw << 4
+  ch = mbh << 4
+  w = cw
+  h = ch
+  if left + right < cw
+    if top + bottom < ch
+      w = cw - left - right
+      h = ch - top - bottom
+  fmt = pixel_format(depth, chroma)?
+  image ctx number cw ch w h fmt key ?
+  structure = 3
+  if frameonly == 0
+    flag = bits(ctx, 1)?
+    if flag
+      flag = bits(ctx, 1)?
+      structure = 1 + flag
+  picture_order ctx structure ref idr number ?
+  present, tick, scale, build = clock_inputs(ctx)?
+  if present
+    if build < 44
+      scale <<= 1
+    tick = (tick * 2) & 0xffffffff
+    frame_rate ctx tick scale ?

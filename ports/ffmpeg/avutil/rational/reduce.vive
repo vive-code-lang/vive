@@ -21,7 +21,7 @@ private fn rat_divmod a b -> q r
   r -%= am
 
 # FFmpeg's zero-operand cases return the other signed operand unchanged.
-private fn rat_gcd a b -> g
+fn av_gcd a b -> g
   if a != 0
     if b != 0
       sar sign a 63 64
@@ -43,7 +43,7 @@ fn av_reduce num den max -> rn rd exact
   n = (num ^ p) -% p
   sar p den 63 64
   d = (den ^ p) -% p
-  gcdValue = rat_gcd(n, d)?
+  gcdValue = av_gcd(n, d)?
   p = gcdValue
   drop(gcdValue)
   if p != 0
@@ -104,12 +104,12 @@ fn av_reduce num den max -> rn rd exact
 
 fn av_gcd_q an ad bn bd max defN defD -> n d
   let q rem
-  g = rat_gcd(ad, bd)?
+  g = av_gcd(ad, bd)?
   guard g != 0 else fallback
   q, rem = rat_divmod(ad, g)?
   lcm = q *% bd
   guard (lcm ^ 9223372036854775808) < (max ^ 9223372036854775808) else fallback
-  n = rat_gcd(an, bn)?
+  n = av_gcd(an, bn)?
   d = lcm
   return
   fallback:

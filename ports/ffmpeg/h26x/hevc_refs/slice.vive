@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC 8.3.4 / F.8.3.4. Derived from FFmpeg's hevc/refs.c.
+places: word
+arithmetic wrapping
+
+extern c slice_layout ctx -> slice allocated first end = ff_vive_hrpl_layout
+extern c ctb_store ctx at slice = ff_vive_hrpl_ctb
+extern c bind_lists ctx first = ff_vive_hrpl_bind
+extern c sizes ctx -> before after long_term inter0 inter1 = ff_vive_hrpl_sizes
+extern c selection ctx -> style current maximum collocated col_index = ff_vive_hrpl_selection
+extern c output_spec ctx list -> requested modified existing = ff_vive_hrpl_spec
+extern c modification ctx list at -> source = ff_vive_hrpl_modification
+extern c clear_list ctx list = ff_vive_hrpl_clear
+extern c copy_ref ctx list at group index long_ref = ff_vive_hrpl_copy
+extern c set_current ctx list at = ff_vive_hrpl_current
+extern c set_length ctx list size = ff_vive_hrpl_length
+extern c collocate ctx list at = ff_vive_hrpl_collocate
+extern c empty_list ctx = ff_vive_hrpl_empty
+extern c invalid_index ctx = ff_vive_hrpl_invalid
+
+# Each list cycles through five reference groups, then the current picture if
+# enabled. L1 interchanges the two short-term and the two inter-layer groups.
+# Index this logical sequence directly, including unused but addressable
+# entries at the end of the final repetition.
+private fn candidate source list before after long_term inter0 inter1 -> group offset
+  first = if list == 0 then before else after
+  near = if list == 0 then inter0 else inter1
+  second = if list == 0 then after else before
+  far = if list == 0 then inter1 else inter0
+  if source < first
+    return list, source
+  n = source - first
+  if n < near
+    return 3 + list, n
+  n -= near
+  if n < second
+    return 1 - list, n
+  n -= second
+  if n < long_term
+    return 2, n
+  n -= long_term
+  if n < far
+    return 4 - list, n
+  return 5, 0
+
+fn hevc_slice_rpl ctx
+  slice, allocated, first, end = slice_layout(ctx)?
+  guard slice < allocated
+  at = first
+  while at < end
+    ctb_store ctx at slice ?
+    at += 1
+  bind_lists ctx first ?
+
+  before, after, long_term, inter0, inter1 = sizes(ctx)?
+  style, current, maximum, collocated, col_index = selection(ctx)?
+  cycle = before + after + long_term + inter0 + inter1 + current
+  guard cycle != 0 else no_refs
+  lists = if style == 0 then 2 else 1
+  l0 = list = 0
+  while list < lists
+    wanted, modified, existing = output_spec(ctx, list)?
+    if list == 0
+      l0 = wanted
+    repeats = (wanted + cycle - 1) / cycle
+    available = min(repeats * cycle, maximum)
+    length = wanted
+    writes = available
+    if modified != 0
+      writes = wanted
+      length = existing
+    else
+      clear_list ctx list ?
+    at = 0
+    while at < writes
+      source = at
+      if modified != 0
+        source = modification(ctx, list, at)?
+        if source >= available
+          set_length ctx list length ?
+          invalid_index ctx ?
+          fail
+        length += 1
+      pick = source % cycle
+      group, offset = candidate(pick, list, before, after, long_term, inter0, inter1)?
+      is_long = if group < 2 then 0 else 1
+      copy_ref ctx list at group offset is_long ?
+      at += 1
+    set_length ctx list length ?
+    if current != 0 && modified == 0 && l0 < available
+      set_current(ctx, list, l0 - 1)?
+    if list == collocated && col_index < length
+      collocate ctx list col_index ?
+    list += 1
+  return
+  no_refs:
+  empty_list ctx ?
+  fail

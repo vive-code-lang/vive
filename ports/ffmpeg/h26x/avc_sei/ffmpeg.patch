@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-sei enable the Surface AVC SEI reader [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_sei
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_sei && { require libvive_avc_sei vive_avc_sei.h vive_avc_sei_stereo -lvive_avc_sei;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_sei_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_sei.c
++++ b/libavcodec/h264_sei.c
+@@ -26,4 +26,5 @@
+  */
+ 
++#include "config.h"
+ #include <limits.h>
+ #include <stdio.h>
+@@ -42,4 +43,7 @@
+ #define AVERROR_PS_NOT_FOUND      FFERRTAG(0xF8,'?','P','S')
+ 
++#if CONFIG_LIBVIVE_AVC_SEI
++#include <avc_sei_adapter.h>
++#else
+ static const uint8_t sei_num_clock_ts_table[9] = {
+     1, 1, 1, 2, 2, 3, 3, 2, 3
+@@ -347,2 +351,3 @@
+     }
+ }
++#endif

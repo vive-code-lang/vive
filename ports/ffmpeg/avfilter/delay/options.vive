@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg af_adelay.c, Copyright (c) 2013 Paul B Mahol
+
+places: word
+arithmetic wrapping
+
+extern c next_token cursor -> token = vad_opt_next
+extern c integer_suffix token -> integer suffix = vad_opt_integer
+extern c scan_float token -> bits = vad_opt_float
+extern c signed_samples bits -> amount = vad_opt_signed
+extern c report cursor reason = vad_opt_report
+extern c prepare cursor = vad_opt_prepare
+extern c duplicate_args cursor prefix = vad_opt_duplicate
+extern c channel_delay cursor channel -> amount = vad_opt_read
+extern c assign_delay cursor channel amount = vad_opt_write
+extern c padding_time cursor padding = vad_opt_padding
+extern c allocate_ring cursor channel size = vad_opt_allocate
+extern c clear_ring cursor channel = vad_opt_clear
+extern c resize_ring cursor channel size -> status = vad_opt_resize
+
+private ambient rate_as_float f32.from_u32
+private ambient scaled_duration f32.expr x0 * x1 / x2
+private ambient truncate_samples f32.trunc_i64
+
+# The suffix is the character immediately after the integer part. FFmpeg uses
+# "S" for exact samples and "s" for seconds. Other tokens use milliseconds.
+# Both arithmetic operations round to binary32 before signed truncation.
+private fn parse_delay cursor rate invalid -> amount status
+  let token integer suffix bits samples, delay sample_rate divisor scaled:f32
+  next_token .. ?
+  if token == 0 return 0, 1
+  integer_suffix .. ?
+  if suffix == 83
+    samples = integer
+    goto sign
+  scan_float .. else bad
+  fp.from_bits delay bits ?
+  invoke rate_as_float rate sample_rate ?
+  if suffix == 115
+    fp.from_bits divisor 0x3f800000 ?
+  else
+    fp.from_bits divisor 0x447a0000 ?
+  invoke scaled_duration delay sample_rate divisor scaled ?
+  if try invoke truncate_samples(scaled, samples)
+    goto sign
+  # FFmpeg also accepts text outside the C conversion's defined range.
+  # The native cast reproduces the host's result for those values.
+  bits = scaled.bits
+  signed_samples bits samples ?
+  sign:
+  if samples < 0x8000000000000000 return samples, 0
+  invoke report cursor 1 ?
+  return 0, invalid
+  bad:
+  invoke report cursor 0 ?
+  return 0, invalid
+
+# Every channel shares the shortest delay as leading silence. Only the
+# remainder needs ring storage and contributes to the tail after the input.
+fn adelay_config cursor count rate repeat prior limit invalid oom -> maximum status
+  prepare cursor else no_memory
+  i = 0
+  last = 0
+  while i < count
+    parse_delay cursor rate invalid amount code ?
+    if code == 1
+      goto repeat_last
+    if code != 0 return prior, code
+    assign_delay cursor i amount ?
+    last = amount
+    drop amount, code
+    i += 1
+  repeat_last:
+  if repeat
+    while i < count
+      assign_delay cursor i last ?
+      i += 1
+  padding = channel_delay(cursor, 0)?
+  i = 1
+  while i < count
+    raw = channel_delay(cursor, i)?
+    if raw < padding
+      padding = raw
+    i += 1
+  padding_time cursor padding ?
+  tail = prior
+  i = 0
+  while i < count
+    raw = channel_delay(cursor, i)?
+    size = raw - padding
+    assign_delay cursor i size ?
+    if size
+      if size > limit
+        invoke report cursor 2 ?
+        return tail, invalid
+      allocate_ring cursor i size else no_ring
+      if size > tail
+        tail = size
+    i += 1
+  return tail, 0
+  no_memory:
+  return prior, oom
+  no_ring:
+  return tail, oom
+
+private fn change cursor channel size -> status
+  old = channel_delay(cursor, channel)?
+  if old == size return 0
+  if !size
+    clear_ring .. ?
+    return 0
+  resize_ring .. ?
+
+# A channel list changes the parsed prefix, including on a later invalid
+# token. The all: form requires one valid delay before changing any channel.
+fn adelay_command cursor known broadcast count rate prior invalid oom unsupported -> maximum status
+  tail = prior
+  if !known return tail, unsupported
+  duplicate_args cursor broadcast else no_memory
+  size = 0
+  if broadcast
+    parse_delay cursor rate invalid one code ?
+    if code != 0 return tail, invalid
+    size = one
+  index = 0
+  while index < count
+    if !broadcast
+      parse_delay cursor rate invalid amount code ?
+      if code != 0 return tail, 0
+      size = amount
+      drop code, amount
+    result = change(cursor, index, size)?
+    if result != 0 return tail, result
+    if tail < size
+      tail = size
+    index += 1
+  return tail, 0
+  no_memory:
+  return tail, oom

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource StereoFrame raw:word
+places: word
+places frame:StereoFrame
+
+extern c alloc_output job input -> raw = vse_alloc
+extern c render job input output = vse_render
+extern c drop_shell raw = vse_drop
+extern c send_shell job raw -> status = vse_send
+
+private fn release take frame
+  unpack frame raw
+  drop_shell raw either
+
+private fn forward job take frame -> status
+  unpack frame raw
+  send_shell .. ?
+
+fn stereo_frame job input writable oom -> status
+  let original replacement:StereoFrame, raw
+  raw = input
+  pack original raw
+  if writable
+    output = input
+    render .. else abort_input
+    forward job original status ?
+    return
+  alloc_output .. raw else refused
+  output = raw
+  pack replacement raw
+  render .. else abort_both
+  release original either
+  forward job replacement status ?
+  return
+  refused:
+  release original either
+  return oom
+  abort_both:
+  release replacement either
+  abort_input:
+  release original either
+  fail

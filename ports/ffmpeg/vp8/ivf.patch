@@ -15,7 +15,7 @@
 @@ -7360,4 +7362,6 @@
  enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
  enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
-+enabled libvive_ivf      && { require libvive_ivf ivf_vive.h "vive_ivf_probe vive_ivf_stream_fields vive_ivf_packet_fields vive_ivf_mux_mode vive_ivf_write_header vive_ivf_write_packet vive_ivf_trailer" -lvive_ivf;
++enabled libvive_ivf      && { require libvive_ivf ivf_vive.h vive_ivf_input_probe -lvive_ivf;
 +                               avformat_extralibs="$avformat_extralibs libvive_ivf_extralibs"; }
  enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
  enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new

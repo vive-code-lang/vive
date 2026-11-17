@@ -1,0 +1,49 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-dsp enable Surface HEVC coefficient reconstruction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2050,6 +2051,7 @@
+     libfribidi
+     libharfbuzz
+     libglslang
++    libvive_hevc_dsp
+     libgme
+     libgsm
+     libiec61883
+@@ -7274,6 +7276,8 @@
+                             -lglslang -lMachineIndependent -lOSDependent -lHLSL -lOGLCompiler -lGenericCodeGen \
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_dsp  && { require libvive_hevc_dsp hevc_dsp.h vive_hevc_inverse_transform -lvive_hevc_dsp;
++                               avcodec_extralibs="$avcodec_extralibs libvive_hevc_dsp_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+--- a/libavcodec/hevc/dsp.c
++++ b/libavcodec/hevc/dsp.c
+@@ -22,7 +22,11 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "dsp.h"
++#if CONFIG_LIBVIVE_HEVC_DSP
++#include "hevc_dsp_adapter.h"
++#endif
+ 
+ static const int8_t transform[32][32] = {
+     { 64,  64,  64,  64,  64,  64,  64,  64,  64,  64,  64,  64,  64,  64,  64,  64,
+@@ -276,4 +280,7 @@
+ #elif ARCH_LOONGARCH
+     ff_hevc_dsp_init_loongarch(hevcdsp, bit_depth);
+ #endif
++#if CONFIG_LIBVIVE_HEVC_DSP
++    vive_hevc_reconstruction_init(hevcdsp, bit_depth);
++#endif
+ }

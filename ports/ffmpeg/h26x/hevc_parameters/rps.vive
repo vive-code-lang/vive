@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Short-term reference picture sets, adapted from FFmpeg libavcodec/hevc/ps.c.
+places: word
+places deltas fields:mutbytes
+arithmetic wrapping
+
+# The FFmpeg bitreader retains its cursor on success and refusal alike.
+extern c bit job -> v = ff_vive_rps_bit
+extern c ue job -> v = ff_vive_rps_ue
+extern c previous job -> count = ff_vive_rps_previous
+extern c indexed job slot -> count = ff_vive_rps_indexed
+extern c reference_delta job slot -> value = ff_vive_rps_delta
+
+private fn load_delta deltas at big -> value
+  offset = at << 2
+  if big != 0
+    return deltas.u32be[offset]
+  return deltas.u32le[offset]
+
+private fn store_delta deltas at big value
+  offset = at << 2
+  word = value & 0xffffffff
+  if big != 0
+    deltas.u32be[offset] = word
+  else
+    deltas.u32le[offset] = word
+
+private fn swap_usage mask a b -> flags
+  differs = ((mask >> a) ^ (mask >> b)) & 1
+  return mask ^ ((differs << a) | (differs << b))
+
+# Keep the use bit attached to each picture. The HEVC ordering puts the
+# nearest negative displacement first, followed by positive displacements.
+private fn order_deltas deltas big count negative flags -> used
+  mask = flags
+  i = 1
+  while i < count
+    value = load_delta(deltas, i, big)?
+    j = i
+    search:
+    guard j != 0 else insert
+    k = j - 1
+    other = load_delta(deltas, k, big)?
+    guard (value ^ 0x80000000) < (other ^ 0x80000000) else insert
+    store_delta(deltas, j, big, other)?
+    mask = swap_usage(mask, j, k)?
+    j = k
+    goto search
+    insert:
+    store_delta(deltas, j, big, value)?
+    i += 1
+  i = 0
+  while i < (negative >> 1)
+    j = negative - 1 - i
+    a = load_delta(deltas, i, big)?
+    b = load_delta(deltas, j, big)?
+    store_delta(deltas, i, big, b)?
+    store_delta(deltas, j, big, a)?
+    mask = swap_usage(mask, i, j)?
+    i += 1
+  return mask
+
+# fields transports only the narrow and bitfield members in ShortTermRPS.
+# The signed displacement array stays in the original decoder object.
+fn hevc_short_term_rps job total first slice big edit fields deltas -> used error detail
+  pred = 0
+  if first == 0 && total != 0
+    pred = bit(job)?
+  fields[7] = pred
+  mask = 0
+  if pred != 0
+    if slice != 0
+      n = ue(job)?
+      index = (n + 1) & 255
+      fields[0] = index
+      guard index <= total else invalid_index
+      count = indexed(job, total - index)?
+      fields[3] = count
+      goto predict
+    count = previous(job)?
+    predict:
+    sign = bit(job)?
+    fields[6] = sign
+    n = ue(job)?
+    magnitude = (n + 1) & 65535
+    fields.u16le[4] = magnitude
+    guard magnitude <= 32768 else invalid_magnitude
+    offset = if sign == 0 then magnitude else (0 - magnitude)
+    i = k = neg = 0
+    while i <= count
+      take = bit(job)?
+      add = 0
+      if take == 0
+        add = bit(job)?
+      fields[8] = add
+      if take != 0 || add != 0
+        value = offset
+        if i < count
+          prior = reference_delta(job, i)?
+          value += prior
+        store_delta(deltas, k, big, value)?
+        if (value & 0x80000000) != 0
+          neg += 1
+        mask |= take << k
+        k += 1
+      i += 1
+    guard k < 32 else invalid_count
+    fields[1] = neg
+    fields[2] = k
+    mask = order_deltas(deltas, big, k, neg, mask)?
+    return mask, 0, 0
+  n = ue(job)?
+  neg = n & 255
+  fields[1] = neg
+  pos = ue(job)?
+  guard neg < 16 && pos < 16 else too_many
+  count = neg + pos
+  fields[2] = count
+  value = i = 0
+  while i < count
+    n = ue(job)?
+    step = (n + 1) & 0xffffffff
+    guard 1 <= step && step <= 32768 else invalid_step
+    if i < neg
+      value -= step
+    else
+      if i == neg
+        value = 0
+      value += step
+    store_delta(deltas, i, big, value)?
+    take = bit(job)?
+    mask |= take << i
+    i += 1
+  return mask, 0, 0
+  invalid_index:
+  return 0, 1, index
+  invalid_magnitude:
+  return 0, 2, magnitude
+  invalid_count:
+  return 0, 3, k
+  too_many:
+  return 0, 4, 0
+  invalid_step:
+  return mask, 5, step

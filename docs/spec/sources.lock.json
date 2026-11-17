@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f3c0b31ec48d5437bccb89efe6f5c0555266efa7",
+  "reviewed_commit": "f18afdd4a05406e7b3f714495aa3a72353c4a144",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2590,5 +2590,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-MODULE-020 public-nominal formal return deferral and exact typed custody authority; retained private profiles and reviewed additive std/adler32 from the port merge"
+  "review_reason": "Reviewed public-nominal formal returns (S-MODULE-020) and the binary32/binary64 ambient operations, conversions and contraction rules of VC-013 at their integrated revision."
 }

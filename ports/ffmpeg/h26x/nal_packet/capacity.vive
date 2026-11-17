@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+# Zero selects the existing owned or uniquely referenced workspace.
+fn h26x_rbsp_capacity requested padding capacity writable -> size
+  guard requested <= 2147483647 - padding
+  needed = requested + padding
+  if needed <= capacity
+    if writable
+      return 0
+  return min(needed + needed / 16 + 32, 2147483647)

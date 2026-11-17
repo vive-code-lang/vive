@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg dts2pts, Copyright (c) 2022 James Almer.
+import h264.vive
+import hevc.vive
+import order.vive
+places: word
+arithmetic wrapping
+
+extern c fifo_space job -> space = ff_vive_d2p_space
+extern c fifo_count job -> count = ff_vive_d2p_count
+extern c take_packet job -> ended = ff_vive_d2p_take
+extern c parse_packet job -> units = ff_vive_d2p_parse
+extern c unit_type job index -> nal = ff_vive_d2p_unit_type
+extern c finish_access job retained = ff_vive_d2p_finish
+extern c report_empty job = ff_vive_d2p_empty
+
+# Flush resets POC history; AVC keeps the most recently observed field spacing.
+fn tr_reset state:mutbytes hevc delay
+  state.u64le[0] = 0 - delay
+  state.u64le[8] = 0
+  state.u64le[16] = 0
+  state.u64le[24] = 0xffffffff80000000
+  if hevc != 0
+    state.u64le[32] = 0xffffffffffffffff
+    state.u64le[40] = 0
+    return
+  state.u64le[0] = 0 - delay * 2
+  state.u64le[32] = 0xffffffff80000000
+  static for offset in [48, 56, 64, 72, 80]
+    state.u64le[offset] = 0
+
+private fn consume_access job, state:mutbytes hevc capacity
+  retained = 0
+  parse_packet job count else reject
+  i = 0
+  seen = 0xffffffff80000000
+  unit:
+  guard i < count else end
+  nal = unit_type(job, i)?
+  if hevc != 0
+    hevc_queue job state capacity i nal next_retained else reject
+    retained = next_retained
+    drop next_retained
+    if retained != 0
+      goto success
+  else
+    if nal == 1 || nal == 5
+      avc_queue job state capacity i nal retained next_seen next_retained else reject
+      seen = next_seen
+      retained = next_retained
+      drop next_seen, next_retained
+  i += 1
+  goto unit
+  end:
+  if seen != 0xffffffff80000000
+    goto success
+  report_empty job ?
+  reject:
+  finish_access job retained ?
+  fail
+  success:
+  finish_access job retained ?
+
+fn tr_receive job, state:mutbytes hevc capacity -> ended
+  fill:
+  eof = state.u64le[16]
+  if eof != 0
+    goto output
+  space = fifo_space(job)?
+  if space == 0
+    goto output
+  finished = take_packet(job)?
+  if finished != 0
+    state.u64le[16] = 1
+    goto fill
+  consume_access job state hevc capacity ?
+  goto fill
+  output:
+  count = fifo_count(job)?
+  if count == 0 return 1
+  output_picture job eof ?
+  return 0

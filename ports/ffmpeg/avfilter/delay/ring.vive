@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg af_adelay.c, Copyright (c) 2013 Paul B Mahol
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+private fn smaller a b -> value
+  if a < b return a
+  return b
+
+private fn copy_run src:bytes edit dst:mutbytes from to count
+  let copied
+  invoke byte_copy src[from,count] dst[to,count] copied ?
+
+# Ring positions use samples. Copy a contiguous run up to each wrap, preserving
+# opaque integer or floating-point payloads without converting samples.
+fn adelay_row src:bytes edit dst ring:mutbytes width fill delay head filled -> next used
+  cursor, primed = head, filled
+  if delay == 0
+    invoke byte_copy_into src dst ?
+    goto done
+  left = src.len / width
+  at = 0
+  if primed < delay
+    take_n = smaller(left, delay - primed)?
+    count = take_n * width
+    to = primed * width
+    invoke copy_run src ring at to count ?
+    invoke byte_fill dst at count fill ?
+    at += count
+    left -= take_n
+    primed += take_n
+  while left
+    run = 1
+    if cursor < delay
+      run = smaller(left, delay - cursor)?
+    count = run * width
+    from = cursor * width
+    invoke copy_run ring dst from at count ?
+    invoke copy_run src ring at from count ?
+    cursor += run
+    if cursor >= delay
+      cursor = 0
+    at += count
+    left -= run
+  done:
+  next, used = cursor, primed
+
+# av_fast_realloc keeps the old bytes on shrink. Match the original order
+# when an in-flight command changes the delay partway through a ring cycle.
+fn adelay_rearrange edit ring:mutbytes width fill old size head filled -> next used
+  cursor, primed = head, filled
+  if size < old
+    if head > size
+      cursor -= size
+      from = size * width
+      count = cursor * width
+      invoke byte_move ring from 0 count ?
+      primed = size
+      goto done
+    if filled > head
+      from = (head + old - size) * width
+      to = head * width
+      count = (size - head) * width
+      invoke byte_move ring from to count ?
+      primed -= old - size
+    goto done
+  gap = size - old
+  if filled >= old
+    from = head * width
+    to = (head + gap) * width
+    count = (old - head) * width
+    invoke byte_move ring from to count ?
+    primed = size
+  else
+    primed += gap
+  to = head * width
+  count = gap * width
+  invoke byte_fill ring to count fill ?
+  done:
+  next, used = cursor, primed

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1, libavcodec/h2645_parse.c
+places: word
+
+# The reader supplies its next 16 bits, most significant first. On malformed
+# headers FFmpeg exposes every field assigned before the error and the exact
+# bit at which it stopped. NAL records are reused between packets.
+fn h26x_header wire format old_kind old_ref old_layer old_time -> used valid kind ref layer time
+  kind, ref, layer, time = old_kind, old_ref, old_layer, old_time
+  used, valid = 1, 0
+  guard wire < 32768 else done
+  if format == 0
+    ref = wire >> 13 & 3
+    kind = wire >> 8 & 31
+    used, valid = 8, 1
+    return
+  if format == 3
+    used = 2
+    guard (wire & 16384) != 0 else done
+    kind = wire >> 9 & 31
+    used, valid = 7, 1
+    return
+  used = 16
+  time = (wire & 7) -% 1
+  if format == 1
+    kind = wire >> 9 & 63
+    layer = wire >> 3 & 63
+  else
+    kind = wire >> 3 & 31
+    layer = wire >> 8 & 63
+    if 7 <= kind
+      if kind <= 11
+        guard time == 0 else done
+  guard time < 7 else done
+  valid = 1
+  done:

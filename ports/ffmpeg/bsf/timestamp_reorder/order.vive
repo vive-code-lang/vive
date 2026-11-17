@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg dts2pts, Copyright (c) 2022 James Almer.
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c log_queued job poc gop position stamp = ff_vive_d2p_log_queued
+extern c log_generated job poc gop previous = ff_vive_d2p_log_generated
+extern c log_output job poc gop = ff_vive_d2p_log_output
+extern c tree_insert job poc gop stamp duration = ff_vive_d2p_insert
+extern c tree_shift job amount one_gop gop = ff_vive_d2p_shift
+extern c tree_find job poc gop -> exact lower upper = ff_vive_d2p_find
+extern c tree_node node -> poc stamp duration = ff_vive_d2p_node
+extern c tree_remove job node = ff_vive_d2p_remove
+extern c enqueue job poc step gop = ff_vive_d2p_enqueue
+extern c dequeue job -> poc step gop duration = ff_vive_d2p_dequeue
+extern c missing_stamp job poc = ff_vive_d2p_missing
+extern c set_pts job stamp = ff_vive_d2p_pts
+extern c packet_times job -> dts duration = ff_vive_d2p_packet_times
+
+fn shift_positions job amount one_gop gop
+  tree_shift job amount one_gop gop ?
+
+# Symmetric POC wrap for AVC and HEVC. Exactly half the range wraps only
+# when the new low bits are smaller. Compare the sign-extended words.
+fn tr_unwrap previous_low previous_high low period -> high
+  down = previous_low - low
+  if (low ^ 0x8000000000000000) < (previous_low ^ 0x8000000000000000)
+    if down >= (period >> 1) return previous_high + period
+  if (previous_low ^ 0x8000000000000000) < (low ^ 0x8000000000000000)
+    if low - previous_low > (period >> 1) return previous_high - period
+  return previous_high
+
+fn record_times job first_stamp duration first_poc step gop
+  stamp = first_stamp
+  poc = first_poc
+  i = 0
+  entry:
+  guard i < step else done
+  if i != 0
+    if stamp != 0x8000000000000000
+      delta, remainder = signed_divmod(duration, step)?
+      stamp += delta
+  tree_insert job poc gop stamp duration ?
+  poc += 1
+  i += 1
+  goto entry
+  done:
+
+# Shared timeline: next DTS position at byte 0, GOP at 8, EOF at 16,
+# highest observed POC at 24. Each codec keeps its own history after byte 32.
+fn queue_picture job, state:mutbytes poc step queued
+  position = state.u64le[0]
+  gop = state.u64le[8]
+  stamp, duration = packet_times(job)?
+  record_times job stamp duration position step gop ?
+  log_queued job poc gop position stamp ?
+  state.u64le[0] = position + step
+  if queued == 0
+    enqueue job poc step gop ?
+
+fn advance_gop state:mutbytes capacity poc
+  next = state.u64le[0]
+  highest = state.u64le[24]
+  if (highest ^ 0x8000000000000000) < (next ^ 0x8000000000000000)
+    state.u64le[0] = 0
+    gop = state.u64le[8] + 1
+    state.u64le[8] = gop % capacity
+    state.u64le[24] = poc
+
+# EOF keeps the tree so a later packet can derive its stamp from its
+# predecessor. Before EOF the chosen entry and matching field duplicates expire.
+fn output_picture job eof
+  poc, step, gop, out_duration = dequeue(job)?
+  found, lower, upper = tree_find(job, poc, gop)?
+  if found == 0
+    found = lower
+    if upper != 0
+      upper_poc, stamp, duration = tree_node(upper)?
+      if upper_poc == poc
+        found = upper
+  if found != 0
+    node_poc, stamp, duration = tree_node(found)?
+    if node_poc == poc
+      goto matched
+  if eof == 0 || poc == 0xffffffff80000000
+    goto missing
+  previous = poc - 1
+  found, lower, upper = tree_find(job, previous, gop)?
+  if found == 0
+    goto missing
+  node_poc, stamp, duration = tree_node(found)?
+  if node_poc != previous
+    goto missing
+  if stamp != 0x8000000000000000
+    stamp += duration
+  set_pts job stamp ?
+  record_times job stamp out_duration poc step gop ?
+  log_generated job poc gop found ?
+  goto done
+  missing:
+  missing_stamp job poc ?
+  goto done
+  matched:
+  set_pts job stamp ?
+  if eof != 0
+    goto done
+  next = poc + 1
+  remove:
+  guard step != 0, found != 0 else done
+  node_poc, node_stamp, duration = tree_node(found)?
+  guard node_stamp == stamp else done
+  tree_remove job found ?
+  found, lower, upper = tree_find(job, next, gop)?
+  next += 1
+  step -= 1
+  goto remove
+  done:
+  log_output job poc gop ?

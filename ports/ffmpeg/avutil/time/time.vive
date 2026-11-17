@@ -128,14 +128,23 @@ private fn scaled_fraction num den inc -> rn rd
 
 # Check the signed intermediates used by the stateful functions. The two-word
 # rescale above handles its own sentinel as part of the published FFmpeg API.
-private fn signed_sub a b -> out
+private fn time_sub a b checked -> out
   diff = a - b
-  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 fail
+  if checked && ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 fail
   return diff
+
+private fn time_add a b checked -> out
+  if checked return i64_checked_add(a, b)?
+  return a +% b
+
+fn av_compare_mod a b mod -> out
+  distance = (a - b) & (mod - 1)
+  if distance > (mod >> 1) return distance - mod
+  return distance
 
 namespace av
 
-fn add_stable tn td ts inum iden inc -> out
+private fn stable tn td ts inum iden inc checked -> out
   let m scale ma da less smaller offset
   if inc == 1
     n = i32(inum)?
@@ -167,16 +176,23 @@ fn add_stable tn td ts inum iden inc -> out
     guard old != 9223372036854775807, old != 9223372036854775808, oldTs != 9223372036854775808 else unchanged
     old += 1
     next = rescale_q_rnd(old, n, d, tn, td, near)?
-    signed_sub ts oldTs offset?
+    time_sub ts oldTs checked offset?
     return i64_saturating_add(next, offset)?
     unchanged:
     return ts
   fail
 
-# last and nextLast are separate words so a refused call cannot modify state.
+fn add_stable tn td ts inum iden inc -> out
+  return stable(tn, td, ts, inum, iden, inc, 1)?
+
+fn timestamp_add tn td ts inum iden inc -> out
+  return stable(tn, td, ts, inum, iden, inc, 0)?
+
+# Checked callers request overflow refusal. At FFmpeg's public ABI the integer
+# intermediates have the two's-complement behavior of its configured build.
 namespace av_rescale
 
-fn delta edit inum iden ts fn fd duration last onum oden -> out nextLast
+private fn delta_mode edit inum iden ts fn fd duration last onum oden checked -> out nextLast
   let dur left right less twice early late rounded plus lowTwice highTwice lo hi below above base published next
   if ts != 9223372036854775808
     i32 duration dur?
@@ -191,28 +207,28 @@ fn delta edit inum iden ts fn fd duration last onum oden -> out nextLast
     guard less == 0 -> simple, bounds
     simple:
     q_rnd ts inum iden fn fd near base?
-    i64_checked_add base dur next?
+    time_add base dur checked next?
     q_rnd ts inum iden onum oden near published?
     goto done
     bounds:
     down, up, copy = 2, 3, ts
-    i64_checked_add ts copy twice?
-    signed_sub twice 1 early?
-    i64_checked_add twice 1 late?
+    time_add ts copy checked twice?
+    time_sub twice 1 checked early?
+    time_add twice 1 checked late?
     q_rnd early inum iden fn fd down a?
     sar a a 1 64
     q_rnd late inum iden fn fd up rounded?
-    i64_checked_add rounded 1 plus?
+    time_add rounded 1 checked plus?
     sar b plus 1 64
     copy = a
-    i64_checked_add a copy lowTwice?
-    signed_sub lowTwice b lo?
+    time_add a copy checked lowTwice?
+    time_sub lowTwice b checked lo?
     signed_less last lo below?
     guard below == 1 -> simple, upper
     upper:
     copy = b
-    i64_checked_add b copy highTwice?
-    signed_sub highTwice a hi?
+    time_add b copy checked highTwice?
+    time_sub highTwice a checked hi?
     signed_less hi last above?
     guard above == 1 -> simple, clip
     clip:
@@ -230,9 +246,16 @@ fn delta edit inum iden ts fn fd duration last onum oden -> out nextLast
     inside:
     pos = last
     clipped:
-    i64_checked_add pos dur next?
+    time_add pos dur checked next?
     q_rnd pos fn fd onum oden near published?
     done:
     out, nextLast = published, next
     return
   fail
+
+
+fn delta edit inum iden ts fn fd duration last onum oden -> out nextLast
+  delta_mode inum iden ts fn fd duration last onum oden 1 out nextLast?
+
+fn timestamp_delta edit inum iden ts fn fd duration last onum oden -> out nextLast
+  delta_mode inum iden ts fn fd duration last onum oden 0 out nextLast?

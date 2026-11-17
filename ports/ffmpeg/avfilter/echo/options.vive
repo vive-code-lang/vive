@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The option strings use FFmpeg's scanf float syntax. An unparseable field
+# contributes no tap. Match av_strtok's in-place delimiter termination.
+places bits:word
+places: word
+arithmetic wrapping
+
+extern c noescape scan token:bytes -> bits = ve_scan
+private ambient below_or_equal f32.le
+private ambient above f32.gt
+
+fn echo_slots text:bytes -> slots
+  n = 1
+  for i in 0..text.len
+    if text[i]? == 124
+      n += 1
+  slots = n
+
+fn echo_parse edit text values:mutbytes, big -> count
+  at = 0
+  used = 0
+  end = text.len - 1
+  while at < end
+    if text[at]? == 124
+      at += 1
+    else
+      start = at
+      while at < end
+        if text[at]? == 124
+          text[at] = 0
+          goto scan
+        at += 1
+      scan:
+      length = at + 1 - start
+      invoke scan text[start,length] bits else skipped
+      values.u32(big)[used * 4] = bits
+      used += 1
+      drop bits
+      skipped:
+      at += 1
+  count = used
+
+private fn outside raw limit -> flag
+  let value zero bound:f32, low high
+  fp.from_bits value raw ?
+  fp.from_bits zero 0 ?
+  fp.from_bits bound limit ?
+  invoke below_or_equal value zero low ?
+  if low return 1
+  invoke above value bound high ?
+  flag = high
+
+
+fn echo_validate delays decays:bytes big -> issue position
+  at = 0
+  while at < delays.len
+    raw = delays.u32(big)[at]?
+    if outside(raw, 0x47afc800)?
+      issue, position = 1, at / 4
+      return
+    raw = decays.u32(big)[at]?
+    if outside(raw, 0x3f800000)?
+      issue, position = 2, at / 4
+      return
+    at += 4
+  issue, position = 0, 0
+
+extern c capacities ctx -> ds cs = ve_capacities
+extern c reserve_options ctx ds cs = ve_reserve_options
+extern c parse_options ctx ds cs -> delays decays = ve_parse
+extern c reserve_offsets ctx delays = ve_reserve_offsets
+extern c check_taps ctx -> field position = ve_validate
+extern c report ctx kind a b = ve_problem
+extern c start ctx = ve_start
+
+fn echo_init ctx invalid oom -> status
+  let ds cs delays decays field position
+  capacities .. else missing
+  reserve_options .. else no_memory
+  parse_options .. ?
+  if delays != decays
+    invoke report ctx 1 delays decays ?
+    return invalid
+  if !delays
+    invoke report ctx 2 0 0 ?
+    return invalid
+  reserve_offsets .. else no_memory
+  check_taps .. ?
+  if field
+    kind = field + 2
+    invoke report ctx kind position 0 ?
+    return invalid
+  start .. ?
+  return 0
+  missing:
+  invoke report ctx 0 0 0 ?
+  return invalid
+  no_memory:
+  return oom

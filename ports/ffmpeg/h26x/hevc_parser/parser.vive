@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg HEVC parser, copyright 2012–2013 Guillaume Martres.
+import framing.vive
+places: word
+arithmetic wrapping
+
+# The job refers to one invocation of FFmpeg's AVCodecParser callback. It
+# owns no memory. FFmpeg retains the parameter sets, SEI and frame buffer.
+extern c parser_state job -> has_extra parsed complete window active = ff_vive_hevc_parser_state
+extern c decode_extra job = ff_vive_hevc_parser_extra
+extern c store_scan job window active = ff_vive_hevc_parser_scan
+extern c combine job next -> failed current original = ff_vive_hevc_parser_combine
+extern c publish job present = ff_vive_hevc_parser_publish
+extern c picture_defaults job pict key structure = ff_vive_hevc_parser_defaults
+extern c reset_sei job = ff_vive_hevc_parser_reset_sei
+extern c split_packet job -> error count = ff_vive_hevc_parser_split
+extern c nal_info job index -> kind layer temporal timing = ff_vive_hevc_parser_nal
+extern c decode_vps job = ff_vive_hevc_parser_vps
+extern c decode_sps job = ff_vive_hevc_parser_sps
+extern c decode_pps job = ff_vive_hevc_parser_pps
+extern c decode_sei job = ff_vive_hevc_parser_sei
+extern c repeat_picture job count = ff_vive_hevc_parser_repeat
+extern c structure job value = ff_vive_hevc_parser_structure
+extern c key_picture job = ff_vive_hevc_parser_key
+extern c read_bits job width -> value = ff_vive_hevc_parser_bits
+extern c read_pps_id job -> value = ff_vive_hevc_parser_pps_id
+extern c read_slice_type job -> value = ff_vive_hevc_parser_slice_type
+extern c lookup_pps job id -> exists = ff_vive_hevc_parser_lookup
+extern c geometry job -> width height left right top bottom = ff_vive_hevc_parser_geometry
+extern c set_geometry job width height = ff_vive_hevc_parser_set_geometry
+extern c timing_sources job -> has_vps vnum vden has_sps snum sden = ff_vive_hevc_parser_timing
+extern c set_rate job num den = ff_vive_hevc_parser_rate
+extern c slice_placement job -> dependent ctb_width ctb_height = ff_vive_hevc_parser_placement
+extern c slice_flags job -> extra output plane bits previous = ff_vive_hevc_parser_flags
+extern c picture_type job value = ff_vive_hevc_parser_type
+extern c store_poc job poc update_previous = ff_vive_hevc_parser_poc
+extern c bad_pps job value = ff_vive_hevc_parser_bad_pps
+extern c bad_address job value = ff_vive_hevc_parser_bad_address
+extern c bad_type job value = ff_vive_hevc_parser_bad_type
+extern c missing_picture job = ff_vive_hevc_parser_missing
+
+private fn slice_header job kind temporal timing -> dependent
+  first = read_bits(job, 1)?
+  structure job timing ?
+  if 16 <= kind && kind <= 23
+    key_picture job ?
+    read_bits job 1 _ ?
+  id = read_pps_id(job)?
+  guard id < 64 else no_pps
+  exists = lookup_pps(job, id)?
+  guard exists != 0 else no_pps
+  width, height, left, right, top, bottom = geometry(job)?
+  set_geometry(job, width - left - right, height - top - bottom)?
+  has_vps, vnum, vden, has_sps, snum, sden = timing_sources(job)?
+  if has_vps != 0
+    numerator, denominator = vnum, vden
+    goto rate
+  if has_sps != 0
+    numerator, denominator = snum, sden
+    goto rate
+  goto address
+  rate:
+  if 0 < numerator && numerator <= 0x7fffffff && 0 < denominator && denominator <= 0x7fffffff
+    set_rate job numerator denominator ?
+  address:
+  if first == 0
+    enabled, columns, rows = slice_placement(job)?
+    part = 0
+    if enabled != 0
+      part = read_bits(job, 1)?
+    count = columns * rows
+    last = count - 1
+    clz zeros last
+    addr = read_bits(job, (64 - zeros))?
+    guard addr < count else invalid_address
+    if part != 0
+      return 1
+  extra, output, plane, bits, previous = slice_flags(job)?
+  read_bits job extra _ ?
+  style = read_slice_type(job)?
+  guard style < 3 else invalid_type
+  picture_type(job, 3 - style)?
+  if output != 0
+    read_bits job 1 _ ?
+  if plane != 0
+    read_bits job 2 _ ?
+  poc = 0
+  if kind != 19 && kind != 20
+    low = read_bits(job, bits)?
+    poc = hevc_picture_order(bits, previous, low, kind)?
+  update = 0
+  if temporal == 0 && kind != 0 && kind != 2 && kind != 4 && kind != 6 && kind != 8 && kind != 7 && kind != 9
+    update = 1
+  store_poc job poc update ?
+  return 0
+  no_pps:
+  bad_pps job id ?
+  fail
+  invalid_address:
+  bad_address job addr ?
+  fail
+  invalid_type:
+  bad_type job style ?
+  fail
+
+private fn inspect_picture job
+  picture_defaults job 1 0 0 ?
+  reset_sei job ?
+  error, count = split_packet(job)?
+  guard error == 0
+  i = 0
+  while i < count
+    kind, layer, temporal, timing = nal_info(job, i)?
+    i += 1
+    if layer == 0
+      if kind == 32
+        decode_vps job ?
+      else if kind == 33
+        decode_sps job ?
+      else if kind == 34
+        decode_pps job ?
+      else if kind == 39 || kind == 40
+        decode_sei job ?
+      else if kind <= 9 || (16 <= kind && kind <= 21)
+        if timing == 7 || timing == 8
+          repeat_picture(job, timing - 6)?
+        dependent = slice_header(job, kind, temporal, timing)?
+        if dependent == 0
+          return
+  missing_picture job ?
+
+# FFmpeg publishes a packet even when its metadata is malformed. An
+# incomplete packet stays in the native parser accumulator for the next call.
+fn hevc_parse_packet src:bytes job -> consumed
+  has_extra, parsed, complete, window, active = parser_state(job)?
+  if has_extra != 0 && parsed == 0
+    decode_extra job ?
+  next = src.len
+  original = 1
+  if complete == 0
+    roll, found, next = hevc_frame_end(src, window, active)?
+    store_scan job roll found ?
+    failed, size, original = combine(job, next)?
+    if failed != 0
+      publish job 0 ?
+      return size
+  if src.len != 0 || original == 0
+    inspect_picture job else packet
+  packet:
+  publish job 1 ?
+  return next
