@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -270,4 +270,5 @@
+   --enable-librabbitmq     enable RabbitMQ library [no]
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
++  --enable-libvive-vvc-threads run the VVC decoder task graph in Surface [no]
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
+@@ -2078,4 +2079,5 @@
+     librabbitmq
+     librav1e
++    libvive_vvc_threads
+     librist
+     librsvg
+@@ -7362,4 +7364,8 @@
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
++enabled libvive_vvc_threads && { require_headers vive_vvc_threads.h;
++    test_ldflags -lvive_vvc_threads || die "ERROR: libvive_vvc_threads not found";
++    libvive_vvc_threads_extralibs="-lvive_vvc_threads"
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_threads_extralibs"; }
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+--- a/libavcodec/vvc/thread.c
++++ b/libavcodec/vvc/thread.c
+@@ -101,2 +101,5 @@
+     int row_progress[VVC_PROGRESS_LAST];
++#if CONFIG_LIBVIVE_VVC_THREADS
++    unsigned stage_offsets[VVC_TASK_STAGE_LAST + 1], stage_inputs[VVC_TASK_STAGE_LAST];
++#endif
+ 
+@@ -106,2 +109,5 @@
+ 
++#if CONFIG_LIBVIVE_VVC_THREADS
++#include <vvc_threads_adapter.h>
++#else
+ #define PRIORITY_LOWEST 2
+@@ -315,2 +321,3 @@
+ }
++#endif
+ 
+@@ -337,2 +344,3 @@
+ 
++#if !CONFIG_LIBVIVE_VVC_THREADS
+ static void parse_task_done(VVCContext *s, VVCFrameContext *fc, const int rx, const int ry)
+@@ -851 +859,2 @@
+ }
++#endif

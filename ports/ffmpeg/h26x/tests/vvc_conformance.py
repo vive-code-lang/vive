@@ -29,15 +29,18 @@ def rewrite(native, checked, samples, destination):
     print(f"{completed}/{len(sources)} complete VVC metadata rewrites, {size:,} output bytes match")
 
 
-def decoded_references(build, samples, work):
+def decoded_references(build, samples, work, *, threads=None):
     source = build / "src"
     reports = work / "tests/data/fate"
     reports.mkdir(parents=True, exist_ok=True)
     passed = 0
     for name, options in fate_targets(source, samples):
+        if threads is not None:
+            options = ["-threads", str(threads), *options]
         subprocess.run([source / "tests/fate-run.sh", "fate-" + name, samples, "", build,
                         shlex.join(["framecrc", *map(str, options)])], cwd=work, check=True)
         if (reports / (name + ".rep")).read_text().split(":")[:2] != [name, "0"]:
             raise ValueError(f"{name}: missing or unsuccessful FATE report")
         passed += 1
-    print(f"{passed} VVC decoder FATE references passed")
+    workers = f" with {threads} decoder threads" if threads is not None else ""
+    print(f"{passed} VVC decoder FATE references passed{workers}")
