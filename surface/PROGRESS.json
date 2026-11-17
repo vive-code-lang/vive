@@ -1722,7 +1722,7 @@
         "archive_bytes": 11390,
         "archive_sha256": "bf6a24d413092f10fb7d5d31f5a008b8ec98af1dcb3b06d6ceb07ad317f727cb",
         "retired_allocated_bytes": 1179648,
-        "retention": "pending368"
+        "retention": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
       }
     }
   },

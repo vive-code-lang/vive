@@ -34,7 +34,7 @@ Separatee7bc native/archive gate passes20commands0/12native observations
 values and closed Count inputs retain behavior and false publication. Provider
 path offline during both consumers, exact archive bytes and source restore pass.
 Four hosts/two libraries/archive/two caches retire1179648allocated bytes.
-Evidence368 retention pending. No new full, native theorem or whole-agent gain.
+Verified evidence368 retained. No new full, native theorem or whole-agent gain.
 
 ## Integration and next step
 

@@ -19,9 +19,10 @@ before and after reuse. Source is restored exactly. Four hosts, two libraries,
 the archive and two caches are retired and absent:1174654logical/1179648allocated
 bytes. Retired archive bytes are not silently regenerated for saved inspection.
 
-Raw receipts are saved under
-`/tmp/vive-template-auxiliary-native-archive-first-20261117`; release retention
-is pending. The earlier standalone full/runtime and Source/cache package
+[Verified release evidence and restore inventory](../../../../../../docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json)
+retain exact source, generated C, plan/report and archive metadata. The saved
+reader verifies receipts; consumed archive bytes were retired after their users
+and cannot be freshly hashed from this payload. The earlier standalone full/runtime and Source/cache package
 [qualification](../QUALIFIED.md) keep their separate source pins. No open generic
 archive ABI, new source instantiation from the artifact, adversarial corruption,
 performance, native theorem or whole-agent claim follows.
