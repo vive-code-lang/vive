@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_mux.c.
+places: word
+
+extern c initialize job -> status = ffmx_initialize
+extern c set_name job = ffmx_name
+extern c receive_packet job -> status stream = ffmx_receive
+extern c route_packet job stream = ffmx_route
+extern c filter_packet job hasPacket -> status ended = ffmx_filter
+extern c release_packet job = ffmx_unref
+extern c finish_stream job stream = ffmx_finish_stream
+extern c message job event = ffmx_message
+extern c release_mux job = ffmx_release
+
+private fn mux_packets job eof -> status
+  next:
+  receive_packet job received stream?
+  if stream >> 63
+    message job 0?
+    return 0
+  route_packet job stream?
+  hasPacket = !(received >> 63)
+  filter_packet job hasPacket code ended?
+  release_packet job?
+  if code == eof
+    if !ended
+      message job 1?
+      return 0
+    finish_stream job stream?
+  else
+    if code >> 63
+      message job 2?
+      return code
+  drop received, stream, code, ended
+  goto next
+
+fn ffmpeg_mux_worker job eof -> status
+  initialize job opened?
+  if opened >> 63
+    result = opened
+  else
+    set_name job?
+    mux_packets job eof code?
+    result = code
+  release_mux job?
+  return result
