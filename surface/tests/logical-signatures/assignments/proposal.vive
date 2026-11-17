@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# PROPOSED, unimplemented spellings for these explicit word-control contracts.
+# + refuses on unsigned64 overflow; +% wraps. No final numeric-default claim.
+fn assign_checked_add(edit value: word, val amount: word)
+  value = value + amount
+
+fn maybe_value(val fail offered: word) -> out: word
+  guard fail == 0
+  offered
+
+fn assign_maybe_value(edit value: word, val fail offered: word)
+  value = maybe_value(fail, offered)?
+
+fn editing_producer(edit value: word, val fail offered: word) -> out: word
+  value = value +% 1
+  guard fail == 0
+  offered
+
+fn assign_editing_producer(edit value: word, val fail offered: word)
+  value = editing_producer(edit value, fail, offered)?

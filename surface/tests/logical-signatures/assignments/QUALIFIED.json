@@ -1,0 +1,46 @@
+{
+  "schema": "logical-assignment-qualification/1",
+  "status": "finite handwritten-Core and logical-Source paths passed",
+  "packet_revision": "49c82390746c92f9256ae511f1598af630b02233",
+  "receiver_revision": "9c62a2944b50de32fe33e0eef7e33456c2521874",
+  "compiled_tools_source": "2aa35762d07c4cc426d77371067b4386a15546c0",
+  "histories": 18,
+  "lanes": {
+    "handwritten-Core-control": {
+      "runner_exit": 0,
+      "supervisor_exit": 0,
+      "HEAD_stable": true,
+      "commands": 5,
+      "Reference": 36,
+      "native_O0_O2": 72,
+      "prototypes_checked": 6,
+      "retired_shared_libraries": 2,
+      "allocated_bytes_recovered": 32768
+    },
+    "logical-Source-candidate": {
+      "runner_exit": 0,
+      "supervisor_exit": 0,
+      "HEAD_stable": true,
+      "commands": 5,
+      "Reference": 36,
+      "native_O0_O2": 72,
+      "prototypes_checked": 6,
+      "retired_shared_libraries": 2,
+      "allocated_bytes_recovered": 32768
+    }
+  },
+  "witness": "C06-published-wrap-on-error returns value0 in both native optimization profiles and lanes; no rollback toMAX.",
+  "fault_controls": "planned; not executed",
+  "retention": {
+    "status": "release/download/isolated-restore/saved-inspection verified",
+    "group": "logical-source-replay-linux-20261116",
+    "summary": "docs/research/results/logical-source-replay-linux-20261116.json",
+    "commit": "2e0dbdca8"
+  },
+  "limits": [
+    "New independently authored Core controls, not imported or generated baseline.",
+    "Two accessor observations and two optimizations repeat each18-history lane; Source/control lanes are matched repetitions.",
+    "Host arguments are by value; no input-storage mutation or external buffer/owner proof.",
+    "No default numeric width, general rollback policy, native theorem, performance, size or token gain is selected."
+  ]
+}

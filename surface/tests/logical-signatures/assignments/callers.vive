@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# New authored observation adapters; admission UNRUN. Concatenate after controls.
+# Each root initializes an internal editable word from its by-value host input.
+# Both callee exits become outer OK with exactly one observed scalar word.
+proc checked_add_status in initial:word amount:word result?:word ok result err -
+  locals value:word
+  set value initial
+  set result 1
+  call assign_checked_add value amount -> observed refused
+refused:
+  set result 0
+  jump observed
+observed:
+  drop value
+  drop initial
+  drop amount
+  return ok
+end
+
+proc checked_add_value in initial:word amount:word result?:word ok result err -
+  locals value:word
+  set value initial
+  call assign_checked_add value amount -> observed observed
+observed:
+  set result value
+  drop value
+  drop initial
+  drop amount
+  return ok
+end
+
+proc maybe_assign_status in initial:word fail:word offered:word result?:word ok result err -
+  locals value:word
+  set value initial
+  set result 1
+  call assign_maybe_value value fail offered -> observed refused
+refused:
+  set result 0
+  jump observed
+observed:
+  drop value
+  drop initial
+  drop fail
+  drop offered
+  return ok
+end
+
+proc maybe_assign_value in initial:word fail:word offered:word result?:word ok result err -
+  locals value:word
+  set value initial
+  call assign_maybe_value value fail offered -> observed observed
+observed:
+  set result value
+  drop value
+  drop initial
+  drop fail
+  drop offered
+  return ok
+end
+
+proc editing_assign_status in initial:word fail:word offered:word result?:word ok result err -
+  locals value:word
+  set value initial
+  set result 1
+  call assign_editing_producer value fail offered -> observed refused
+refused:
+  set result 0
+  jump observed
+observed:
+  drop value
+  drop initial
+  drop fail
+  drop offered
+  return ok
+end
+
+proc editing_assign_value in initial:word fail:word offered:word result?:word ok result err -
+  locals value:word
+  set value initial
+  call assign_editing_producer value fail offered -> observed observed
+observed:
+  set result value
+  drop value
+  drop initial
+  drop fail
+  drop offered
+  return ok
+end

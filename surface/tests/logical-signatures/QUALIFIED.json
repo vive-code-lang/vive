@@ -1,6 +1,6 @@
 {
   "schema": "logical-exit-qualification/1",
-  "status": "positive Core baseline and admitted fault controls qualified; proposed Source syntax pending",
+  "status": "finite logical Source/caller path and matched Core control qualified; broader language gates open",
   "packet_revision": "df870d45c",
   "receiver_revision": "a40606c38677eaf3f8bdbfe5944e647c00ba9403",
   "actual_runner_exit": 0,
@@ -64,7 +64,10 @@
     "summary": "docs/research/results/logical-exit-baseline-linux-20261116.json",
     "evidence_commit": "cf19ccc8a",
     "all_verification_exits": 0,
-    "prior_catalog_groups_preserved": 272
+    "prior_catalog_groups_preserved": 272,
+    "Source_replay_status": "release/download/isolated-restore/saved-inspection verified",
+    "Source_replay_group": "logical-source-replay-linux-20261116",
+    "Source_replay_commit": "2e0dbdca8"
   },
   "limits": [
     "Three/two pure accessor observations repeat each history; optimization profiles are not independent histories.",
@@ -73,5 +76,39 @@
     "Core word transport is a test control; no default Surface numeric width or new ownership/finalizer policy is selected.",
     "No compiler-time/runtime performance, token gain, complete-agent cost or database-parity claim."
   ],
-  "open_work": "https://github.com/vive-code-lang/vive/issues/433"
+  "candidate": {
+    "status": "passed actual logical Source elaboration",
+    "revision": "2aa35762d07c4cc426d77371067b4386a15546c0",
+    "local_compiler_build_exit": 0,
+    "build_seconds": 655.1555156660033,
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true,
+    "source_inputs": "Git-bound proposals/backward_next.vive + proposals/read_uvarint.vive, concatenated with unchanged authored Core callers",
+    "commands": 8,
+    "Reference": 221,
+    "native_O0_O2": 442,
+    "histories": 79,
+    "matched_new_compiler_control": {
+      "runner_exit": 0,
+      "supervisor_exit": 0,
+      "commands": 8,
+      "Reference": 221,
+      "native_O0_O2": 442,
+      "generated_C_equal": false
+    },
+    "limits": "Each lane repeats the same79histories. Checked Source elaboration/reference/native observations do not establish C identity, native theorem, runtime/size gain, whole-agent cost or broader ownership profiles.",
+    "retention": "docs/research/results/logical-source-replay-linux-20261116.json"
+  },
+  "candidate_adapter": {
+    "revision": "dc0e9539831135f8d2e5a94329879f232839489f",
+    "default_control_program_bytes_unchanged": true,
+    "old_7d_candidate_child_exit": 1,
+    "old_7d_failure_stage": "fn source declaration at line3; no Reference/native execution",
+    "first_validation_exit": 1,
+    "corrected_validation_exit": 0,
+    "correction": "Expected parser diagnostic verified against pinned7d RawProc.lean; no compiler or oracle change."
+  },
+  "tracking_issue": "https://github.com/vive-code-lang/vive/issues/433",
+  "tracking_issue_status": "closed after finite acceptance; broader language/minimum2x gates remain open"
 }

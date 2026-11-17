@@ -1,8 +1,8 @@
 # Independent logical-signature acceptance packet
 
-This packet freezes observable contracts for two **proposed, unimplemented**
-logical signatures. It does not adopt the token-syntax grammar, change a
-production compiler/specification or claim admission/execution of the proposed syntax. The proposal
+This packet freezes observable contracts for two logical signatures first frozen before this packet
+ran their Source elaborator. It does not adopt the token-syntax grammar, change a
+production compiler/specification or select production defaults. Current lane results are recorded below. The proposal
 inputs come from [the syntax design](../../design/token-syntax/README.md) and
 [its complete sketches](../../design/token-syntax/sketches.md). Their spellings
 are review inputs; there is no test that requires them to remain unsupported.
@@ -92,8 +92,8 @@ tools, without new Frame syntax. Only after a separately recorded candidate
 elaborator/build exists may a second lane replace the callee with its emitted
 candidate Core. Retain that exact Source/compiler revision and generated Core.
 A generated candidate file is derived output, never an authored Core baseline.
-The imported-control lane now qualifies below; the candidate lane remains
-unrun. Do not count unavailable stages as passes.
+Both the imported-control and separately pinned logical Source lanes now
+qualify below. Do not count unavailable stages as passes.
 
 `FAULTS.json` independently freezes same-payload OK4, nonboolean input,
 premature-bias/shift, staged-output, leading-zero rejection and clipping faults.
@@ -114,7 +114,7 @@ prototypes were checked before ctypes setup. Two owned shared libraries were
 retired, recovering 32 KiB of allocated storage.
 
 [Current qualification](QUALIFIED.json) separates this positive baseline from
-proposed-syntax elaboration and the separate eight admitted fault witnesses. The
+the later Source elaboration and separate eight admitted fault witnesses. The
 original import/case statuses record the pre-run freeze. Prebuilt tools declare
 source `7d47d780e`; there is no fresh SDK/build or native-refinement claim.
 Existing Core words are a control, not a chosen default numeric type for Vive.
@@ -137,3 +137,23 @@ candidate runs and their compiler/build pins distinct.
 
 [Retained baseline/fault receipts and restoration](../../../docs/research/results/logical-exit-baseline-linux-20261116.json)
 keep both producing revisions, source/tool boundaries and preparation failures.
+
+## Actual logical Source replay
+
+The locally built compiler at `2aa35762d` now elaborates the two Git-bound
+Source inputs with the same authored callers. All eight commands exit 0; all
+221 Reference and 442 native O0/O2 observations match the 79 literal histories.
+A separate Core-control replay using the same compiler also passes. These two
+lanes repeat the same histories and must not be added as independent cases.
+Their five generated C files differ: no byte identity, binary-size or runtime
+win is inferred from matching outputs.
+
+The replay adapter's default Core program remains byte-identical. A causality
+control using the old pinned compiler rejects the actual `fn` declaration
+before Reference/native execution; no fallback substitutes the imported Core.
+The first validation expected the diagnostic to quote `fn`; the old parser
+instead reports its accepted declaration kinds. The corrected predicate is
+checked against that pinned parser source. Both validation attempts are retained.
+
+[Verified Source/control replay receipts and restoration](../../../docs/research/results/logical-source-replay-linux-20261116.json)
+retain the exact producing/build pins, matched repetitions and first failures.

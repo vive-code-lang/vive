@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "status": "planned; all Core/caller admission, Reference/native and candidate lanes UNRUN",
+  "materialization": "controls.vive + newline + callers.vive -> fresh owned /tmp/assignments.vive; both files are newly hand-authored controls, not imported/generated implementations",
+  "families": [
+    {
+      "cases": "checked_add",
+      "procedure": "assign_checked_add",
+      "inputs": [
+        "initial",
+        "amount"
+      ],
+      "status": "checked_add_status",
+      "value": "checked_add_value"
+    },
+    {
+      "cases": "maybe_value",
+      "procedure": "assign_maybe_value",
+      "inputs": [
+        "initial",
+        "fail",
+        "offered"
+      ],
+      "status": "maybe_assign_status",
+      "value": "maybe_assign_value"
+    },
+    {
+      "cases": "editing_producer",
+      "procedure": "assign_editing_producer",
+      "inputs": [
+        "initial",
+        "fail",
+        "offered"
+      ],
+      "status": "editing_assign_status",
+      "value": "editing_assign_value"
+    }
+  ],
+  "accessor_contract": {
+    "host_ok": true,
+    "words": 1,
+    "status_encoding": {
+      "inner_OK": 1,
+      "inner_ERR": 0
+    },
+    "value": "exact full unsigned64 destination after either inner exit",
+    "counting": "18 histories; two scalar accessor repeats per history are observations, not independent new histories"
+  },
+  "reference": {
+    "path": "surface/tests/host-ordering/HostReference.lean",
+    "row": "{id,procedure,inputs:[{kind:word,value:exact word},...]}; input-only tape, no expected answers"
+  },
+  "native": "Export each actual checked one-word accessor, use actual generated C prototypes and exact unsigned64 arguments/results; compare host OK and one complete word. No packed score or host-input writeback claim.",
+  "candidate": "proposal.vive is unimplemented. A later recorded compiler/source/build pin must elaborate the proposed contracts and link the same callers; do not add permanent tests requiring unsupported syntax.",
+  "no_dependencies": "No resource owners, cursor/byte regions, foreign grants, OS adapters or Rust/Cargo builds."
+}

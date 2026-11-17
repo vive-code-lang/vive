@@ -3164,6 +3164,16 @@
       "source_revision": "e728efd96d8e2b1c3a69d6a77f4339aa97d90dbd"
     }
   ],
+  "logical-source-replay-linux-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-source-replay-linux-20261116.tar.gz",
+      "bytes": 204012,
+      "directory": ".research-cache/evidence/pattern-in-scope/logical-source-replay-linux-20261116",
+      "inventory": "docs/artifacts/inventories/logical-source-replay-linux-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "logical-surface-protocols-20261116": [
     {
       "tag": "evidence-2026-11-05",

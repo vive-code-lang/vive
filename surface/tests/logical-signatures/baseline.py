@@ -1,7 +1,8 @@
-"""Positive baseline: five scalar accessors over frozen logical-signature cases.
+"""Five frozen accessors through retained Core or a separately pinned candidate.
 
-Uses retained plain Core controls, not proposed frontend syntax. Seventy-nine
-histories produce 221 Reference and 442 O0/O2 native accessor observations.
+The default control uses retained plain Core; candidate uses actual proposed
+Source with the same callers. Seventy-nine histories produce 221 Reference and
+442 O0/O2 native accessor observations in either separately identified lane.
 """
 import argparse
 import ctypes as C
@@ -54,13 +55,14 @@ def main():
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--cc',default='cc')
     parser.add_argument('--tools',type=Path,default=ROOT/'core/.lake/build/bin')
-    parser.add_argument('--tools-source',default='7d47',help='declared prebuilt Core source; not a fresh build attestation')
+    parser.add_argument('--lane',choices=('control','candidate'),default='control')
+    parser.add_argument('--tools-source',help='declared prebuilt source; candidate requires an explicit full commit')
     args = parser.parse_args()
     require(args.output.is_absolute(),'absolute fresh output required')
     out = args.output.resolve()
     require(out.is_relative_to(Path('/tmp')),'baseline outputs belong under /tmp')
     out.mkdir(parents=True,exist_ok=False)
-    report = dict(status='running',commands=[],reference=[],native=[],retired=[])
+    report = dict(status='running',lane=args.lane,commands=[],reference=[],native=[],retired=[])
     owned, code = [], 1
 
     def save():
@@ -72,6 +74,22 @@ def main():
     try:
         revision = git('rev-parse','HEAD').decode().strip()
         require(revision == git('rev-parse',args.revision).decode().strip(),'HEAD differs')
+        if args.lane == 'candidate':
+            require(args.tools_source is not None and re.fullmatch(r'[0-9a-fA-F]{40}',args.tools_source),
+                    'candidate requires explicit --tools-source FULL40HEXCOMMIT')
+            require(git('cat-file','-t',args.tools_source).decode().strip() == 'commit',
+                    'candidate tools source must identify an available Git commit')
+        tools_source = args.tools_source or '7d47'
+        callee_dir = 'controls' if args.lane == 'control' else 'proposals'
+        stem = 'baseline' if args.lane == 'control' else 'candidate'
+        candidate_sources = {}
+        if args.lane == 'candidate':
+            for name in ('backward_next.vive','read_uvarint.vive'):
+                path = HERE/callee_dir/name
+                selected = path.relative_to(ROOT).as_posix()
+                require(path.read_bytes() == git('show',revision+':'+selected),
+                        'candidate proposal differs from pinned Git source: '+selected)
+                candidate_sources[selected] = git('rev-parse',revision+':'+selected).decode().strip()
         require(args.lake.is_absolute() and args.lake.is_file(),'absolute Lake required')
         require(args.tools.is_absolute(),'absolute tool directory required')
         cc = shutil.which(args.cc)
@@ -90,6 +108,8 @@ def main():
                  HERE/'controls/backward_next.vive',HERE/'callers/backward_next.vive',
                  HERE/'controls/read_uvarint.vive',HERE/'callers/read_uvarint.vive',
                  *[ROOT/row['path'] for row in origins['observers']]]
+        if args.lane == 'candidate':
+            files += [HERE/'proposals/backward_next.vive',HERE/'proposals/read_uvarint.vive']
         require(not git('status','--porcelain','--untracked-files=no','--',*files).strip(),'selected inputs dirty')
         input_stats = {str(path):(path.stat().st_size,path.stat().st_mtime_ns) for path in files}
         cases = json.loads((HERE/'CASES.json').read_text())
@@ -104,9 +124,11 @@ def main():
                 require(type(row['expected']['ok']) is bool,'invalid internal status oracle')
                 require(all(type(expected(row,name)) is int and 0 <= expected(row,name) <= MAX_WORD and
                             expected(row,name) != INITIAL for name in names),'invalid output/sentinel oracle')
-        program = out/'baseline.vive'
-        parts = [HERE/name for name in ('controls/backward_next.vive','callers/backward_next.vive',
-                                       'controls/read_uvarint.vive','callers/read_uvarint.vive')]
+        program = out/(stem+'.vive')
+        parts = [HERE/callee_dir/'backward_next.vive',HERE/'callers/backward_next.vive',
+                 HERE/callee_dir/'read_uvarint.vive',HERE/'callers/read_uvarint.vive']
+        # Candidate bytes go directly to Compiler.load through normal check,
+        # Reference and NativeC routes. No replacement with generated/manual Core.
         program.write_bytes(b'\n'.join(path.read_bytes() for path in parts))
         cursor_tape = out/'cursor-inputs.json'
         cursor_tape.write_text(json.dumps([dict(id=row['id']+'/'+name,procedure=name,
@@ -123,11 +145,13 @@ def main():
                   *[value for name in NAMES for value in (name,'vive_'+name)]]
         compile_commands = []
         for opt in ('0','2'):
-            library = out/('baseline-O'+opt+'.so')
+            library = out/(stem+'-O'+opt+'.so')
             owned.append(library)
             compile_commands.append([cc,'-std=c11','-shared','-fPIC','-O'+opt,'-I',ROOT/'core/runtime',
                 *[generated/('vive_'+name+'.c') for name in NAMES],'-o',library])
-        plan = dict(revision=revision,histories=dict(cursor=16,uvarint=63,total=79),
+        plan = dict(revision=revision,lane=args.lane,
+            candidate_sources=candidate_sources,tools_source_declared=tools_source,
+            histories=dict(cursor=16,uvarint=63,total=79),
             accessors=list(NAMES),expected_counts=dict(reference=221,native=442),
             materialization=[str(path.relative_to(ROOT)) for path in parts],
             program_sha256=hashlib.sha256(program.read_bytes()).hexdigest(),
@@ -139,10 +163,14 @@ def main():
             export=list(map(str,export)),compile=[list(map(str,cmd)) for cmd in compile_commands],
             memory=dict(prefix=PREFIX.hex(),suffix=SUFFIX.hex(),output_before=hex(BEFORE),
                         output_after=hex(AFTER),output_initial=hex(INITIAL)),
-            scope='Positive retained Core/caller baseline only. Repeated pure accessors and optimization levels are observations, not new histories. No proposed syntax, fault-control execution, native theorem, performance or token claim.')
+            scope=('Positive retained Core/caller baseline only. Repeated pure accessors and optimization levels are observations, not new histories. No proposed syntax, fault-control execution, native theorem, performance or token claim.'
+                if args.lane == 'control' else
+                'Candidate logical Source plus the same authored Core callers, loaded by the declared new compiler. Not the retained Core baseline; source elaboration is required by the normal Compiler.load route. Same79histories/221Reference/442native observations; no fault-control, native theorem, performance or token claim.'),
+            candidate_assumption=None if args.lane == 'control' else
+                'The selected compiler must actually accept mixed proposed fn Source and Core proc callers; unsupported input must fail normally. No fallback/generated-Core substitution is implemented.')
         (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n')
         report.update(revision=revision,scope=plan['scope'],fault_controls_executed=False,
-            prebuilt_tools_source_declared=args.tools_source,
+            prebuilt_tools_source_declared=tools_source,candidate_sources=candidate_sources,
             build='Prebuilt tools only; selected inputs/tool hashes and stat guards. No fresh SDK/import-closure provenance or compiler build claimed.',
             inputs={str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in files},
             tools={name:dict(path=str(path),sha256=hashlib.sha256(path.read_bytes()).hexdigest())
@@ -156,6 +184,8 @@ def main():
                         for path,value in input_stats.items()),'selected input changed')
 
         def run(label,argv):
+            if args.lane == 'candidate':
+                label = 'candidate-'+label
             guard()
             command = list(map(str,argv))
             try:
@@ -233,7 +263,7 @@ def main():
             del functions,library
         report['active_native'] = None
         guard()
-        require((len(report['reference']),len(report['native'])) == (221,442),'incomplete baseline matrix')
+        require((len(report['reference']),len(report['native'])) == (221,442),'incomplete accessor matrix')
         report.update(status='passed',counts=dict(histories=79,reference=221,native=442))
         code = 0
     except Exception as error:
@@ -249,7 +279,7 @@ def main():
                     path.unlink()
         save()
         (out/'actual.exit').write_text(str(code)+'\n')
-    print(json.dumps({key:report.get(key) for key in ('status','failure','counts')}))
+    print(json.dumps({key:report.get(key) for key in ('status','lane','failure','counts')}))
     return code
 
 

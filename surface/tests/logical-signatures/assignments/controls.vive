@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# New, independently hand-authored plain Core controls; admission UNRUN.
+# Explicit unsigned64 checking here does not choose a Surface numeric default.
+proc assign_checked_add in value:word val amount:word ok = err =
+  locals room:word
+  sub room 18446744073709551615 value
+  le amount room -> publish refused
+publish:
+  drop room
+  add value value amount
+  return ok
+refused:
+  drop room
+  return err
+end
+
+# A fresh output exists only on ordinary success.
+proc maybe_value in val fail:word val offered:word out?:word ok = out err =
+  eq fail 0 -> publish refused
+publish:
+  set out offered
+  return ok
+refused:
+  return err
+end
+
+proc assign_maybe_value in value:word val fail:word val offered:word ok = err =
+  locals fresh:word
+  call maybe_value fail offered fresh else refused
+  set value fresh
+  drop fresh
+  return ok
+refused:
+  return err
+end
+
+# Publish the edit first; refusal retains that exact edit with no fresh output.
+proc editing_producer in value:word val fail:word val offered:word out?:word ok = out err =
+  add value value 1
+  eq fail 0 -> publish refused
+publish:
+  set out offered
+  return ok
+refused:
+  return err
+end
+
+proc assign_editing_producer in value:word val fail:word val offered:word ok = err =
+  locals fresh:word
+  call editing_producer value fail offered fresh else refused
+  set value fresh
+  drop fresh
+  return ok
+refused:
+  return err
+end
