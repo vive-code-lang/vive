@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2011 Mina Nagy Zaki
+# Copyright (c) 2000 Edward Beingessner And Sundry Contributors.
+# This source code is freely redistributable and may be used for any purpose.
+# This copyright notice must be maintained. Edward Beingessner And Sundry
+# Contributors are not responsible for the consequences of using this software.
+
+# FFmpeg's libsox earwax impulse responses, oldest sample first. Each
+# packed word contains the signed 30-degree (low) and 330-degree (high) taps.
+private table response u16
+  0xfa04 0xf504 0xfbff 0x0303 0x05fe 0x00fb 0x0109 0x0306
+  0xfffc 0xfdfb 0xfbfe 0x01f9 0xf906 0xe31e 0xfd0c 0x04f5
+  0x07fd 0x17ec 0x0002 0xfa01 0xfbf2 0xee0f 0x0706 0xf60f
+  0x16f2 0xfef9 0x09fc 0xf406 0xfa06 0xf500 0xfb00 0x0004
+end
+
+places: word
+arithmetic wrapping
+
+private fn clipped x -> y
+  if (x + 32768) <= 65535 return x
+  if x >> 63 return 0xffffffffffff8000
+  return 32767
+
+private fn mix first second -> bits
+  sar a first 7 64
+  sar b second 7 64
+  a = clipped(a)?
+  b = clipped(b)?
+  sum = clipped(a + b)?
+  return sum & 65535
+
+# Each output uses the preceding 32 pairs. Both inputs enter the ring only
+# after their four dot products have been mixed and independently saturated.
+fn earwax_samples left right:bytes edit outL outR history:mutbytes head big -> next
+  guard head < 32, history.len == 128, left.len == right.len
+  guard outL.len == left.len, outR.len == left.len, (left.len & 1) == 0
+  cursor = head
+  at = 0
+  while at < left.len
+    ln, lf, rn, rf = 0, 0, 0, 0
+    tap = 0
+    while tap < 32
+      slot = ((cursor + tap) & 31) << 2
+      pair = history.u32le[slot]
+      sext l pair 16
+      r = pair >> 16
+      sext r r 16
+      coeff = tap
+      invoke response coeff ?
+      sext near coeff 8
+      far = coeff >> 8
+      sext far far 8
+      ln += l * near
+      lf += l * far
+      rn += r * near
+      rf += r * far
+      tap += 1
+    bits = mix(lf, rn)?
+    outL.u16(big)[at] = bits
+    bits = mix(ln, rf)?
+    outR.u16(big)[at] = bits
+    l = left.u16(big)[at]
+    r = right.u16(big)[at]
+    history.u32le[cursor << 2] = (r << 16) | l
+    cursor = (cursor + 1) & 31
+    at += 2
+  return cursor

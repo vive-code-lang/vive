@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource AudioFrame raw:word
+places: word
+places frame:AudioFrame
+
+extern c allocate link source -> raw = vew_allocate
+extern c filter_samples link source target = vew_filter
+extern c dispose raw = vew_dispose
+extern c send_frame link raw -> status = vew_send
+
+private fn release take frame
+  unpack frame raw
+  dispose raw either
+
+private fn send link take frame -> status
+  unpack frame raw
+  send_frame .. ?
+
+fn earwax_frame link source no_memory -> status
+  let input output:AudioFrame, raw
+  raw = source
+  pack input raw
+  allocate .. raw else allocation_failed
+  target = raw
+  pack output raw
+  filter_samples .. else invalid
+  release input either
+  send link output status ?
+  return
+  allocation_failed:
+  release input either
+  return no_memory
+  invalid:
+  release output either
+  release input either
+  fail
