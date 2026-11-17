@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2012 Konstantin Shishkov.
+
+# Codec tag, minimum and maximum quantizer, luma and chroma matrix indices,
+# followed by the four nominal bit budgets per macroblock.
+table ks_profile_data u32
+  0x6f637061 4 8 0 1  300  242  220  194
+  0x73637061 1 9 2 2  720  560  490  440
+  0x6e637061 1 6 3 3 1050  808  710  632
+  0x68637061 1 6 4 4 1566 1216 1070  950
+  0x68347061 1 6 4 4 2350 1828 1600 1425
+  0x78347061 1 6 4 4 3525 2742 2400 2137
+end
+
+table ks_profile_names u8
+  "proxy" 0 "LT" 0 "standard" 0 "high quality" 0 "4444" 0 "4444XQ" 0
+end
+
+table ks_mb_limits u16
+  1620 2700 6075 9216
+end

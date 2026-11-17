@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Coefficient coding from FFmpeg libavcodec/proresenc_anatoliy.c.
+import ../codebooks.vive
+import ../encode_bits.vive
+import ../../../../core/std/bit_writer.vive
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/signed_divmod.vive
+
+places: word
+places blocks qmat scan:bytes
+places dst:mutbytes
+namespace prores_aw
+
+private fn scale_at qmat at big -> scale
+  bits = qmat.u32(big)[at]
+  sext scale bits 32
+
+private fn quantize blocks at big bias scale -> level
+  sample = read_i16_order(blocks, at, big)?
+  sample -%= bias
+  invoke signed_divmod sample scale level remainder ?
+
+private fn put_code edit dst edit pos, book value
+  width, bits = prores_bits_vlc(book, value)?
+  bits_write(edit dst, edit pos, width, bits)?
+
+private fn put_dc blocks edit dst edit pos, count big scale
+  previous = quantize(blocks, 0, big, 0x4000, scale)?
+  first = prores_bits_signed(previous)?
+  put_code(edit dst, edit pos, 0xb8, first)?
+  index, history, sign = 1, 5, 0
+  while index < count
+    current = quantize(blocks, index <<% 7, big, 0x4000, scale)?
+    value, next_sign = prores_bits_dc_delta(current, previous, sign)?
+    book = history
+    invoke prores_dc_book book ?
+    put_code(edit dst, edit pos, book, value)?
+    history, sign = min(value, 6), next_sign
+    previous = current
+    index +%= 1
+
+private fn put_ac blocks qmat scan edit dst edit pos, count big
+  run_history, level_history, run, band = 4, 2, 0, 1
+  while band < 64
+    lane = scan[band]
+    scale = scale_at(qmat, lane <<% 2, big)?
+    block = 0
+    while block < count
+      at = (block <<% 7) +% (lane <<% 1)
+      level = quantize(blocks, at, big, 0, scale)?
+      if level == 0
+        run +%= 1
+      else
+        sign = level >> 63
+        mask = 0 -% sign
+        magnitude = (level ^ mask) -% mask
+        book = run_history
+        invoke prores_run_book book ?
+        put_code(edit dst, edit pos, book, run)?
+        book = level_history
+        invoke prores_level_book book ?
+        put_code(edit dst, edit pos, book, magnitude -% 1)?
+        bits_write(edit dst, edit pos, 1, sign)?
+        run_history = min(run, 15)
+        level_history = min(magnitude, 9)
+        run = 0
+      block +%= 1
+    band +%= 1
+
+# FFmpeg presents contiguous native int16 blocks, native int32 divisors and a
+# byte permutation. DC uses a 10-bit sample midpoint and AC follows scan order
+# across the blocks, carrying its zero run across coefficient bands.
+fn coefficients blocks qmat scan edit dst, count big -> written
+  guard 0 < count
+  scale = scale_at(qmat, 0, big)?
+  pos = 0
+  put_dc(blocks, edit dst, edit pos, count, big, scale)?
+  put_ac(blocks, qmat, scan, edit dst, edit pos, count, big)?
+  padding = (0 -% pos) & 7
+  bits_write(edit dst, edit pos, padding, 0)?
+  written = pos >> 3

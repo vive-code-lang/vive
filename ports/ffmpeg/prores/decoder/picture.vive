@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/bit_count.vive
+
+places: word
+places data:bytes
+
+extern c pr_problem job reason = ff_vive_pr_bad
+extern c pr_size job -> width height = ff_vive_pr_size
+extern c pr_geometry job mbw mbh widest count -> replace = ff_vive_pr_geometry
+extern c pr_table_reset job = ff_vive_pr_table_reset
+extern c pr_table_alloc job count -> array = ff_vive_pr_table_alloc
+extern c pr_table_adopt job array count = ff_vive_pr_table_adopt
+extern c pr_slice job index offset length x y count = ff_vive_pr_slice
+
+resource ProresSliceTable array:word
+
+private fn adopt_table job take table:ProresSliceTable count
+  unpack table array
+  pr_table_adopt .. ?
+
+private fn prepare_table job mbw mbh widest count
+  let replace array, table:ProresSliceTable
+  pr_geometry .. ?
+  if replace != 0
+    pr_table_reset .. ?
+    pr_table_alloc .. ?
+    pack table array
+    invoke adopt_table job table count ?
+
+# The recorded count is advisory. The macroblock geometry determines which
+# power-of-two slice widths fill the right edge of each row.
+fn prores_read_picture job data start field -> extent count
+  stage(results)
+  let width height
+  n = data.len
+  guard start <= n
+  remaining = n -% start
+  head = data[start] >> 3
+  guard 8 <= head, head <= remaining else bad_header
+  extent = data.u32be[start +% 1]
+  guard extent <= remaining else bad_extent
+  packed = data[start +% 7]
+  logw = packed >> 4
+  guard logw <= 3, (packed & 15) == 0 else bad_shape
+  pr_size .. ?
+  widest = 1 <<% logw
+  mbw = (width +% 15) >> 4
+  mbh = (height +% 15) >> 4
+  if field != 0
+    mbh = (height +% 31) >> 5
+  tails = bits_count_ones(mbw & (widest -% 1))?
+  count = ((mbw >> logw) +% tails) *% mbh
+  prepare_table .. ?
+  guard 0 < count else no_slices
+  index = start +% head
+  payload = index +% (count <<% 1)
+  guard payload <= n else short_table
+  current = widest
+  i = x = y = 0
+  while i < count
+    length = data.u16be[index]
+    room = mbw -% x
+    while room < current
+      current >>= 1
+    invoke pr_slice job i payload length x y current ?
+    guard 6 <= length else bad_slice
+    payload +%= length
+    guard payload <= n else overrun
+    x +%= current
+    if x == mbw
+      x = 0
+      y +%= 1
+      current = widest
+    i +%= 1
+    index +%= 2
+  guard x == 0, y == mbh else bad_count
+  return
+  bad_header:
+  invoke pr_problem job 5 ?
+  fail
+  bad_extent:
+  invoke pr_problem job 6 ?
+  fail
+  bad_shape:
+  invoke pr_problem job 7 ?
+  fail
+  no_slices:
+  invoke pr_problem job 8 ?
+  fail
+  short_table:
+  invoke pr_problem job 9 ?
+  fail
+  bad_slice:
+  invoke pr_problem job 10 ?
+  fail
+  overrun:
+  invoke pr_problem job 11 ?
+  fail
+  bad_count:
+  invoke pr_problem job 12 ?
+  fail

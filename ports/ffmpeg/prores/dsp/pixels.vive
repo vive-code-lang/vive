@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2010-2011 Maxim Poliakovski
+import ../../../../core/std/signed_arithmetic.vive
+import ../../../../core/std/strided_range.vive
+
+places: word
+places dst data:mutbytes
+places block:bytes
+arithmetic wrapping
+
+# Normal callbacks supply a byte pitch. The RAW callback advances by two
+# samples in each dimension, with its input pitch measured in halfwords.
+fn prores_dsp_window stride bayer -> first pitch span
+  stage(results)
+  width, pitch = 16, stride & 0xfffffffffffffffe
+  if bayer != 0
+    guard bayer == 1
+    width, pitch = 30, stride << 2
+    sar reversed pitch 2 64
+    guard reversed == stride
+  magnitude = pitch
+  if pitch >= 0x8000000000000000
+    magnitude = 0 - pitch
+  guard magnitude <= ((0x7fffffffffffffff - width) / 7)
+  travel = magnitude * 7
+  span = travel + width
+  select.lt first pitch 0x8000000000000000 0 travel
+
+private fn layout capacity first pitch depth bayer -> spacing maximum shift
+  stage(results)
+  guard depth == 10 || depth == 12
+  spacing, width, shift = 2, 16, 0
+  if bayer != 0
+    guard bayer == 1, depth == 12
+    spacing, width, shift = 4, 30, 4
+  maximum = (Word(1) << depth) - 5
+  byte_rows_within first capacity width 8 pitch fits?
+  guard fits == 1
+
+private fn pixel value maximum shift -> sample
+  sext signed value 16
+  i64_clamp signed 4 maximum clipped?
+  sample = clipped << shift
+
+fn prores_dsp_write block edit dst, first pitch depth bayer big
+  guard block.len >= 128
+  capacity = dst.len
+  layout capacity first pitch depth bayer spacing maximum shift?
+  for y in 0..8
+    row = first + y * pitch
+    for x in 0..8
+      value = block.u16(big)[y * 16 + x * 2]?
+      pixel value maximum shift sample?
+      dst.u16(big)[row + x * spacing] = sample
+      drop sample
+
+# A caller can place the output inside the transformed coefficients. One edit
+# of the overlapping span preserves the original read-then-write sample order.
+fn prores_dsp_write_alias edit data, source first pitch depth bayer big
+  capacity = data.len
+  guard source <= capacity, 128 <= (capacity - source)
+  layout capacity first pitch depth bayer spacing maximum shift?
+  for y in 0..8
+    row = first + y * pitch
+    for x in 0..8
+      value = data.u16(big)[source + y * 16 + x * 2]?
+      pixel value maximum shift sample?
+      data.u16(big)[row + x * spacing] = sample
+      drop sample

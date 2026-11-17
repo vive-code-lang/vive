@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Plane gathering in FFmpeg's ProRes software encoder.
+# Copyright (c) 2012 Konstantin Shishkov.
+import ../forward_dct.vive
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+# The input view starts at the lowest backed address. Origin names the
+# first displayed row, including when rows run backwards through the view.
+private fn ks_transform_block src:bytes edit block:mutbytes, origin stride width height x y big
+  for dy in 0..8
+    row = origin + min(y + dy, height - 1) * stride
+    for dx in 0..8
+      at = row + 2 * min(x + dx, width - 1)
+      sample = src.u16le[at]?
+      block.u16le[dy * 16 + dx * 2] = sample
+  prores_fdct10(edit block, big)?
+
+# Luma scans TL,TR,BL,BR; full-width chroma scans TL,BL,TR,BR.
+# Subsampled chroma has two vertically stacked blocks. A macroblock
+# starting beyond the plane contributes zero coefficients.
+fn prores_ks_blocks src:bytes edit dst:mutbytes, origin stride width height count per chroma big
+  pixels = per << 2
+  for mb in 0..count
+    left = mb * pixels
+    begin = mb * per << 7
+    if left >= width
+      remaining = (count - mb) * per << 7
+      byte_fill(edit dst, begin, remaining, 0)?
+      return
+    guard height != 0
+    for i in 0..per
+      if per == 2
+        bx, by = 0, i
+      else if chroma
+        bx, by = i >> 1, i & 1
+      else
+        bx, by = i & 1, i >> 1
+      x = left + (bx << 3)
+      y = by << 3
+      at = begin + (i << 7)
+      invoke ks_transform_block src dst[at,128] origin stride width height x y big ?
