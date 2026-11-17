@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP56, Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+# FFmpeg libavcodec/vp56.c, Copyright (C) 2006 Aurelien Jacobs.
+
+places: word
+places grid offsets owners:bytes
+places candidates:mutbytes
+arithmetic wrapping
+namespace vp56
+
+# Neighbour coordinates are stored in signed 16-bit VP56mv components.
+# A zero vector contributes no predictor, including when its reference differs.
+private fn neighbor grid offsets owners width height row column reference stride type_at vector_at owner_stride rank -> motion
+  at = rank << 1
+  dx = offsets[at]
+  sext dx dx 8
+  x = column + dx
+  sext x x 16
+  if x >= width return 0
+  dy = offsets[at + 1]
+  sext dy dy 8
+  y = row + dy
+  sext y y 16
+  if y >= height return 0
+  block = (y * width + x) * stride
+  kind = grid[block + type_at]
+  if owners[kind * owner_stride] != reference return 0
+  return grid.u32le[block + vector_at]?
+
+# Motion vectors are opaque four-byte values. Using the same byte order for
+# both load and store preserves their signed components on either host.
+fn vector_predictors grid offsets owners width height row column reference stride type_at vector_at owner_stride prior_rank edit candidates -> first_rank context
+  first, second, selected = 0, 0, prior_rank
+  for rank in 0..12
+    motion = neighbor(..)?
+    if motion != 0 && motion != first
+      if first != 0
+        second = motion
+        goto publish
+      first, selected = motion, rank
+  publish:
+  candidates.u32le[0] = first
+  candidates.u32le[4] = second
+  if second != 0 return selected, 0
+  if first != 0 return selected, 2
+  return selected, 1

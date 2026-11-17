@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VP5/VP6 macroblock prediction from FFmpeg libavcodec/vp56.c.
+# Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+import ../../../core/std/byte_io.vive
+
+places: word
+places model probs indices src:bytes
+places vectors above left previous coeffs dst:mutbytes
+arithmetic wrapping
+extern c motion_bit state probability -> bit = ff_vp56_read_prob
+extern c motion_candidates state row column reference -> selector first second = ff_vp56_motion_candidates
+extern c motion_type state row column kind = ff_vp56_motion_type
+extern c motion_adjust state initial -> adjusted = ff_vp56_motion_adjust
+namespace vp56
+
+private fn leaf state probs index low high -> kind
+  bit = motion_bit(state, probs[index])?
+  return if bit then high else low
+
+# The first bit keeps the previous type. The other nine nodes index the
+# probability row constructed for this exact type and candidate context.
+private fn mb_kind state probs prior -> kind
+  keep = motion_bit(state, probs[0])?
+  if keep return prior
+  side = motion_bit(state, probs[1])?
+  if side == 0
+    side = motion_bit(state, probs[2])?
+    if side == 0 return leaf(state, probs, 4, 0, 2)?
+    return leaf(state, probs, 5, 3, 4)?
+  side = motion_bit(state, probs[3])?
+  if side == 0 return leaf(state, probs, 6, 1, 7)?
+  side = motion_bit(state, probs[7])?
+  if side == 0 return leaf(state, probs, 8, 5, 6)?
+  return leaf(state, probs, 9, 8, 9)?
+
+private fn vector_at src at big -> packed
+  x = src.u16(big)[at]
+  y = src.u16(big)[at + 2]
+  return x | (y << 16)
+
+private fn put_vector edit vectors, at big packed
+  vectors.u16(big)[at] = packed & 65535
+  vectors.u16(big)[at + 2] = packed >> 16
+
+private fn repeat_vector edit vectors, big packed
+  for b in 0..6
+    put_vector(edit vectors, b << 2, big, packed)?
+
+private fn quarter bits -> sample
+  sext total bits 16
+  # RSHIFT rounds a signed sum to nearest, with ties away from zero.
+  bias = if total >> 63 then 1 else 2
+  total += bias
+  sar sample total 2 64
+
+private fn four_vectors state edit vectors, first second big -> representative
+  tags = 0
+  for b in 0..4
+    high = motion_bit(state, 128)?
+    low = motion_bit(state, 128)?
+    tags |= ((high << 1) | low) << (2 * b)
+  sx = sy = last = 0
+  for b in 0..4
+    tag = (tags >> (2 * b)) & 3
+    packed = 0
+    if tag == 1
+      old = vector_at(vectors, b << 2, big)?
+      packed = motion_adjust(state, old)?
+    if tag == 2
+      packed = first
+    if tag == 3
+      packed = second
+    put_vector(edit vectors, b << 2, big, packed)?
+    sx += packed & 65535
+    sy += packed >> 16
+    last = packed
+  # The native sum is narrowed to int16 before selecting the chroma mean.
+  x = quarter(sx)?
+  y = quarter(sy)?
+  chroma = (x & 65535) | ((y & 65535) << 16)
+  put_vector(edit vectors, 16, big, chroma)?
+  put_vector(edit vectors, 20, big, chroma)?
+  return last
+
+fn decode_motion state model edit vectors, row column prior big -> representative
+  selector, first, second = motion_candidates(state, row, column, 1)?
+  at = (selector * 10 + prior) * 10
+  invoke mb_kind state model[at,10] prior kind ?
+  motion_type(state, row, column, kind)?
+  if kind == 7 return four_vectors(state, edit vectors, first, second, big)?
+  if kind in [6,8,9]
+    unused, first, second = motion_candidates(state, row, column, 2)?
+  packed = 0
+  if kind in [2,6]
+    packed = motion_adjust(state, 0)?
+  if kind in [3,8]
+    packed = first
+  if kind in [4,9]
+    packed = second
+  repeat_vector(edit vectors, big, packed)?
+  return packed
+
+fn conceal_motion state edit vectors, row column -> representative
+  motion_type(state, row, column, 0)?
+  repeat_vector(edit vectors, 0, 0)?
+  return 0
+
+# FFmpeg stores the reference as a native enum. Inspect all of its bytes,
+# including the high bytes of the sentinel for an unavailable reference.
+private fn add_dc src base reference ref_at ref_size dc_at big edit count edit total
+  offset = base + ref_at
+  for i in 0..ref_size
+    n = if big then ref_size - 1 - i else i
+    if src[offset + i] != ((reference >> (n << 3)) & 255) return
+  dc = read_i16_order(src, base + dc_at, big)?
+  total += dc
+  count += 1
+
+private fn save_dc edit dst, base reference ref_at ref_size dc_at big value
+  dst.u16(big)[base + dc_at] = value
+  for i in 0..ref_size
+    n = if big then ref_size - 1 - i else i
+    dst[base + ref_at + i] = (reference >> (n << 3)) & 255
+
+fn predict_dc indices edit above edit left edit previous edit coeffs, reference vp5 scan quant stride ref_at ref_size dc_at big
+  for b in 0..6
+    column = indices.u32(big)[b << 2]
+    top = column * stride
+    # The four luma blocks share two left slots and one history plane.
+    slot = if b < 4 then b >> 1 else b - 2
+    plane = if b < 4 then 0 else b - 3
+    side = slot * stride
+    count = total = 0
+    add_dc(left, side, reference, ref_at, ref_size, dc_at, big, edit count, edit total)?
+    add_dc(above, top, reference, ref_at, ref_size, dc_at, big, edit count, edit total)?
+    if vp5
+      if count < 2
+        add_dc(above, top - stride, reference, ref_at, ref_size, dc_at, big, edit count, edit total)?
+      if count < 2
+        add_dc(above, top + stride, reference, ref_at, ref_size, dc_at, big, edit count, edit total)?
+    history = (plane * 3 + reference) << 1
+    if count == 0
+      total = read_i16_order(previous, history, big)?
+    if count == 2
+      total += total >> 63
+      sar total total 1 64
+    at = ((b << 6) + scan) << 1
+    coded = coeffs.u16(big)[at]
+    value = (coded + total) & 65535
+    previous.u16(big)[history] = value
+    save_dc(edit above, top, reference, ref_at, ref_size, dc_at, big, value)?
+    save_dc(edit left, side, reference, ref_at, ref_size, dc_at, big, value)?
+    coeffs.u16(big)[at] = (value * quant) & 65535
