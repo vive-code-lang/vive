@@ -550,20 +550,7 @@ def condition (yes no : String) : Compile Unit := do
     emit site (words ++ ["->",yes,no])
   else branch (← syntaxP Vive.Surface.expression) yes no
 
-/-- Test a predicate against the enclosing failure continuation or named exits.
-    A single success edge falls through, as does a successful bounds check. -/
-def guardEdges : Compile Unit := do
-  let start ← take
-  let e ← syntaxP Vive.Surface.expression
-  if ← accept "->" then
-    let yes ← name
-    expect ","
-    let no ← name
-    expect ";"
-    return ← branch e yes.text no.text
-  let refusal ← if ← accept "else" then pure ["else",(← name).text]
-    else pure ["?"]
-  expect ";"
+private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
   let (predicate,negated) := match e with
     | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
     | _ => (e,false)
@@ -584,7 +571,24 @@ def guardEdges : Compile Unit := do
         mark t.toSite label; emitFailure t.toSite
       mark t.toSite next
       return
-  emit start.toSite (["lt","0",(← word e)] ++ refusal)
+  emit e.site (["lt","0",(← word e)] ++ refusal)
+
+/-- Evaluate each predicate in order and stop at the first rejected guard. -/
+def guardEdges : Compile Unit := do
+  expect "guard"
+  let first ← syntaxP Surface.expression
+  let mut conditions := #[first]
+  while ← accept "," do conditions := conditions.push (← syntaxP Surface.expression)
+  if ← accept "->" then
+    let yes ← name
+    expect ","
+    let no ← name
+    expect ";"
+    for e in conditions.pop do guardPredicate e ["else",no.text]
+    return ← branch conditions.back! yes.text no.text
+  let refusal ← if ← accept "else" then pure ["else",(← name).text] else pure ["?"]
+  expect ";"
+  for e in conditions do guardPredicate e refusal
 
 def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true
