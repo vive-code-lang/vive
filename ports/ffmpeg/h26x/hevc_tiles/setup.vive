@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg HEVC PPS addressing, copyright 2012–2013 Guillaume Martres,
+# Mickael Raulet and Gildas Cocherel, and 2013 Vittorio Giovara.
+places: word
+arithmetic wrapping
+
+extern c column_bounds tables count -> present = ff_vive_htile_alloc_col_bd
+extern c row_bounds tables count -> present = ff_vive_htile_alloc_row_bd
+extern c column_index tables count -> present = ff_vive_htile_alloc_col_idxX
+extern c column_widths tables count -> present = ff_vive_htile_alloc_column_width
+extern c row_heights tables count -> present = ff_vive_htile_alloc_row_height
+extern c raster_to_tile tables count -> present = ff_vive_htile_alloc_ctb_addr_rs_to_ts
+extern c tile_to_raster tables count -> present = ff_vive_htile_alloc_ctb_addr_ts_to_rs
+extern c tile_ids tables count -> present = ff_vive_htile_alloc_tile_id
+extern c transform_map tables count -> present = ff_vive_htile_alloc_min_tb_addr_zs_tab
+extern c origins tables count -> present = ff_vive_htile_alloc_tile_pos_rs
+extern c fill_axes tables width height uniform = ff_vive_htile_axes
+extern c fill_scan tables width = ff_vive_htile_scan
+extern c fill_origins tables width = ff_vive_htile_origins
+extern c set_transform_origin tables index = ff_vive_htile_origin
+extern c fill_transform tables width bits pitch = ff_vive_htile_transform
+
+# A refused allocation still publishes its null pointer. Finish each FFmpeg
+# allocation group before testing it; the PPS destructor owns every success.
+fn hevc_tile_setup tables columns rows width height mask log_ctb log_tb uniform have_columns have_rows no_memory invalid -> status
+  bounds_x = column_bounds(tables, columns + 1)?
+  bounds_y = row_bounds(tables, rows + 1)?
+  lookup = column_index(tables, width)?
+  if (bounds_x & bounds_y & lookup) == 0
+    return no_memory
+
+  widths = have_columns
+  heights = have_rows
+  if uniform != 0 && widths == 0
+    widths = column_widths(tables, columns)?
+    heights = row_heights(tables, rows)?
+  if (widths & heights) == 0
+    return no_memory
+  fill_axes tables width height uniform else bad
+
+  cells = width * height
+  pitch = mask + 2
+  raster = raster_to_tile(tables, cells)?
+  scan = tile_to_raster(tables, cells)?
+  ids = tile_ids(tables, cells)?
+  map = transform_map(tables, pitch * pitch)?
+  if (raster & scan & ids & map) == 0
+    return no_memory
+  fill_scan tables width else bad
+
+  present = origins(tables, columns * rows)?
+  if present == 0
+    return no_memory
+  fill_origins tables width else bad
+  set_transform_origin(tables, pitch + 1)?
+  bits = log_ctb - log_tb
+  fill_transform tables width bits pitch else bad
+  return 0
+
+  bad:
+  return invalid
