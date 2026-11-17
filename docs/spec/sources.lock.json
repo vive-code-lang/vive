@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3396ae2166b1be2bc7370b32a963152a40025a3c",
+  "reviewed_commit": "a1f9720ad95a0e1b335f22746eb8922499cd9bdb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review direct structured operation outcomes and ordered independent scalar publication"
+  "review_reason": "Reviewed zero-binding immediate public owning-provider aliases in Resolve.Contracts; existing exact S-MODULE-014 custody, types, finalizers and Core ABI remain unchanged"
 }

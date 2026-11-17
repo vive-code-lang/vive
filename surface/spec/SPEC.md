@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.222 / contract 234.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3396ae2166b1be2bc7370b32a963152a40025a3c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.223 / contract 235.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4445,10 +4445,18 @@ old input's finalizer. Retry, discard and application-error policy remain author
 
 Public helpers MUST satisfy the existing closed Source-only API rules; native
 owning entry export remains `S_ENTRY`. Incoming owning-sum parameters, inferred
-carrier results, forwarding aliases, stored-name/constructor/nested owning
+carrier results, bound/helper-chain forwarding aliases, stored-name/constructor/nested owning
 returns, multiple ordinary inputs, record/view extras and unmapped split-exit
 carriers remain outside this profile. Private finalizers retain defining-module
 origin and explicit provider binding authority is unchanged.
+
+A zero-binding forwarding declaration, `relay = provider();`, MAY abbreviate
+this exact helper when its immediate target is a public explicit provider.
+Resolution MUST copy all parameter names, types and modes and the exact result,
+then apply the same resolved S-MODULE-014 admission and cleanup checks. An empty
+binding list forwards all formals; it does not invoke a zero-argument operation.
+Bound arguments, authored-helper targets and alias chains remain excluded for
+owning results. This abbreviation grants no provider or finalizer authority.
 
 The [frozen return packet](../tests/modules/public-owning-returns/CONTRACT.md)
 retains the earlier standalone refusal and independent transfer duties. Its

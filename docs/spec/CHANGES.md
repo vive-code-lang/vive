@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 223 / contract 235 — exact owning-provider aliases
+
+S-MODULE-014 admits a zero-binding forwarding declaration to an immediate public explicit provider with an existing stored owning outcome. It copies the exact checked contract and retains the one ordinary take-owner/scalar-extra gate. Bound arguments, authored-helper targets/chains and incoming owning outcomes remain excluded. Core uses the same calls, exit masks, variants and finalizers; no instruction, ABI, grant or native proof changes. Alias-specific qualification remains separate from earlier explicit-helper receipts.
+
 ## Draft 222 / contract 234 — structured conditions over operation outcomes
 
 S-FRAME-001 allows a fallible operation to drive a conditional or loop. The existing checked success and refusal frames supply the branch values, including owners returned on refusal. Tuple publication retains source evaluation order and simultaneous assignment semantics.
@@ -4225,3 +4229,5 @@ Interface review at `c56196cbe0a411f572cbe153d9d636471f44b8f4`: Review positione
 Interface review at `7230f2f19065ad46ce45651498702a74c56b9204`: Review packed read and write sequence expansion and per-field refusal visibility
 
 Interface review at `3396ae2166b1be2bc7370b32a963152a40025a3c`: Review direct structured operation outcomes and ordered independent scalar publication
+
+Interface review at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`: Reviewed zero-binding immediate public owning-provider aliases in Resolve.Contracts; existing exact S-MODULE-014 custody, types, finalizers and Core ABI remain unchanged
