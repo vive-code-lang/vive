@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP5 edge filter, Copyright (C) 2006 Aurelien Jacobs and 2010 Mans Rullgard.
+places: word
+arithmetic wrapping
+
+private fn clipped value -> sample
+  if value >> 63 return 0
+  return min(255, value)
+
+fn vp5_edge edit plane:mutbytes, origin across along threshold
+  pos = origin
+  for i in 0..12
+    before, after = plane[pos - across], plane[pos]
+    change = (plane[pos - 2 * across] + 3 * (after - before) - plane[pos + across] + 4) >> 3
+    sext change change 16
+    magnitude = change
+    if change >> 63
+      magnitude = 0 - change
+    delta = 0
+    if magnitude < 2 * threshold
+      delta = magnitude
+      if threshold < magnitude
+        delta = 2 * threshold - magnitude
+    if change >> 63
+      delta = 0 - delta
+    plane[pos - across] = clipped(before + delta)?
+    plane[pos] = clipped(after - delta)?
+    pos += along
