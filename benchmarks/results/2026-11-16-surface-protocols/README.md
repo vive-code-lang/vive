@@ -75,3 +75,8 @@ Restore the two-arm workers, paired samples, correctness counts and build measur
 ## Packed field sequences
 
 At `7230f2f19`, 61 production modules read or write 447 fields in 125 ordered sequences. A byte offset advances by each layout's width. All 61 modules expanded to exactly the preceding Core headers and operation operands. All 36 benchmark worker C exports were byte-identical. A native caller exercised short inputs between fields and replacement of the original offset by the first read. A separate writer exercised 44 combinations of start offset and extent, comparing the complete destination including canaries. All 682 production roots passed admission. The eligible source now measures 706,019 tokens, leaving 282,578 to remove for 2×.
+
+
+## Structured loops
+
+At `a38268270`, 452 procedures across 239 modules use structured loops in place of manually named backedges. For each retained procedure the checked instruction sequence, slot occupancy and unwind order matched the previous version. Three candidates retained their original control flow, including the PNG row worker and the channel scan. All 682 production roots passed admission. The 36 suite worker exports remained byte-identical. The resulting source costs 701,824 tokens, or 1.207× versus Core. The outstanding 2× gap is 278,383 tokens.
