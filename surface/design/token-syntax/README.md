@@ -6,11 +6,11 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/df1a9929b56c620b38f51044f3809fe8018478d5), the eligible corpus uses **576,884 tokens**, or **1.4680×** as compact as Core. Reaching 2× requires removing **153,443 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,796 tokens against 7,962 in Core, or 2.10×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/2e92aa1f49e6d6f14ce4d7920c4f00a0daf5e38c), the eligible corpus uses **576,886 tokens**, or **1.4680×** as compact as Core. Reaching 2× requires removing **153,445 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,796 tokens against 7,962 in Core, or 2.10×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 128,151 |
+| Stdlib | 136 | 194,810 | 128,153 |
 | DefraDB | 139 | 125,247 | 87,960 |
 | FFmpeg | 407 | 526,826 | 360,773 |
 

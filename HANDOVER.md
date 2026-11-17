@@ -22,7 +22,7 @@ two experiments with maintained generated fixtures. Three emitted observers
 are byte-identical across five lanes. These are finite results, not a theorem.
 [Release/download/restore-verified evidence](docs/research/results/private-ebml-header-linux-20261117.json)
 
-Peer production checkpoint: All 682 roots pass at `df1a9929b`. Surface uses 576,884 eligible tokens against 846,883 Core (1.4680×), leaving 153,443 for 2×. All 36 benchmark workers retained their code after the subscript edits. The M5 reserved set remains open. [Corpus](surface/design/token-syntax/README.md) · [Subscript comparison](benchmarks/results/2026-11-16-surface-protocols/README.md#single-use-subscripts)
+Peer production checkpoint: Surface uses 576,886 eligible tokens against 846,883 Core (1.4680×) at `2e92aa1f4`. All 117 native cases passed correctness on M5 and Xeon. Reserved-set reruns now measure 0.9867×/0.9983×. The Xeon half-retained B-tree remains under investigation. [Corpus](surface/design/token-syntax/README.md) · [Fresh native runtime](benchmarks/results/2026-11-16-surface-protocols/README.md#native-runtime-after-hash-set-lookup-changes)
 
 Declaration contexts cost 23 explicit / 16 default / 15 type-hole tokens on both retained
 tokenizers. Compiler/task costs and broader inference remain open under #434;
