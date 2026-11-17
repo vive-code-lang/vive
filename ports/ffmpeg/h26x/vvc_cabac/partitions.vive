@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import bins.vive
+import contexts.vive
+places: word
+arithmetic wrapping
+
+extern c grid job -> pitch ctb_log min_log left top = ff_vcb_grid
+extern c tables job plane -> heights widths depths modes = ff_vcb_tables
+extern c native_byte storage index -> value = ff_vcb_byte
+
+private fn locations job x y -> at pitch have_left have_top
+  cols, ctb_log, min_log, left, top = grid(job)?
+  mask = (1 << ctb_log) - 1
+  return (x >> min_log) + (y >> min_log) * cols, cols, left || (x & mask) != 0, top || (y & mask) != 0
+
+fn vcb_neighbors job x y left_map top_map dl dt -> left top
+  at, pitch, l, t = locations(job, x, y)?
+  a = dl
+  b = dt
+  if l
+    a = native_byte(left_map, at - 1)?
+  if t
+    b = native_byte(top_map, at - pitch)?
+  return a, b
+
+fn vcb_inc job x y storage -> inc
+  l, t = vcb_neighbors(job, x, y, storage, storage, 0, 0)?
+  return (l + t) & 255
+
+fn vcb_split_flag job x y w h plane qt bv bh tv th pic_w pic_h -> value
+  if x + w > pic_w || y + h > pic_h
+    return 1
+  allowed = bv + bh + tv + th + 2 * qt
+  if allowed == 0
+    return 0
+  heights, widths, _, _ = tables(job, plane)?
+  l, t = vcb_neighbors(job, x, y, heights, widths, h, w)?
+  inc = (l < h) + (t < w) + ((allowed - 1) / 2) * 3
+  return vcb_decision(job, vcb_ctx_split_cu_flag()? + inc)?
+
+private fn quad job x y plane depth -> value
+  _, _, depths, _ = tables(job, plane)?
+  l, t = vcb_neighbors(job, x, y, depths, depths, 0, 0)?
+  inc = (l > depth) + (t > depth) + 3 * (depth >= 2)
+  return vcb_decision(job, vcb_ctx_split_qt_flag()? + inc)?
+
+private fn vertical job x y w h plane v hcount -> value
+  if hcount == 0
+    return 1
+  if v == 0
+    return 0
+  inc = 0
+  if v > hcount
+    inc = 4
+  else if v < hcount
+    inc = 3
+  else
+    at, pitch, left, top = locations(job, x, y)?
+    if left && top
+      heights, widths, _, _ = tables(job, plane)?
+      da = w / native_byte(widths, at - pitch)?
+      dl = h / native_byte(heights, at - 1)?
+      inc = if da < dl then 1 else 2 * (da > dl)
+  return vcb_decision(job, vcb_ctx_mtt_split_cu_vertical_flag()? + inc)?
+
+fn vcb_split_mode job x y w h cqt mtt plane qt bv bh tv th -> mode
+  non_quad = bv || bh || tv || th
+  if non_quad == 0
+    return 5
+  if qt
+    if quad(job, x, y, plane, cqt)?
+      return 5
+  v = vertical(job, x, y, w, h, plane, bv + tv, bh + th)?
+  bin = if v then bv else bh
+  tern = if v then tv else th
+  if bin && tern
+    bin = vcb_decision(job, vcb_ctx_mtt_split_cu_binary_flag()? + 2 * v + (mtt <= 1))?
+  return 1 + 2 * v + bin
+
+fn vcb_non_inter job x y plane -> value
+  _, _, _, modes = tables(job, plane)?
+  l, t = vcb_neighbors(job, x, y, modes, modes, 0, 0)?
+  return vcb_decision(job, vcb_ctx_non_inter_flag()? + (l == 1 || t == 1))?
