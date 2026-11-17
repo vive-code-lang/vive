@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b6fd3bc49316029cd0662464bfecf211abd35797",
+  "reviewed_commit": "cde9d46ba4425bd73b2baa11eac9d14712505dd9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "S-FRAME-001 admits immutable table indexing and ordered iteration over declared rows with existing Core lookup and refusal behavior"
+  "review_reason": "S-FRAME-001 qualifies imported declaration families, nested static selection, FFmpeg host custody and exact tiled transposes"
 }
