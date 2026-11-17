@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c log_colour job field value = ff_vvt_colour
+extern c bad_chroma job chroma = ff_vvt_chroma_error
+extern c cursor job -> position = ff_vvt_cursor
+extern c extension object -> address = ff_vvt_extension
+extern c ext_size job ext -> bits reading = ff_vvt_ext_size
+extern c ext_present job bytes start -> present = ff_vvt_ext_present
+extern c peek_after job skip width -> tail = ff_vvt_peek
+extern c bad_tail job = ff_vvt_tail_error
+extern c alloc_bits job ext bits bytes = ff_vvt_alloc
+extern c payload_byte job ext index width high = ff_vvt_payload_byte
+extern c marker job bit = ff_vvt_marker
+
+private fn default_colour job object
+  infer_vui_colour_primaries job object 2 _ ?
+  infer_vui_transfer_characteristics job object 2 _ ?
+  infer_vui_matrix_coeffs job object 2 _ ?
+  infer_vui_full_range_flag job object 0 _ ?
+
+private fn default_location job object
+  infer_vui_chroma_sample_loc_type_frame job object 6 _ ?
+  infer_vui_chroma_sample_loc_type_top_field job object 6 _ ?
+  infer_vui_chroma_sample_loc_type_bottom_field job object 6 _ ?
+
+private fn default_aspect job object
+  infer_vui_aspect_ratio_constant_flag job object 0 _ ?
+  infer_vui_aspect_ratio_idc job object 0 _ ?
+
+fn vvt_vui_default job object
+  infer_vui_progressive_source_flag job object 0 _ ?
+  infer_vui_interlaced_source_flag job object 0 _ ?
+  infer_vui_non_packed_constraint_flag job object 0 _ ?
+  infer_vui_non_projected_constraint_flag job object 0 _ ?
+  default_aspect job object ?
+  infer_vui_overscan_info_present_flag job object 0 _ ?
+  default_colour job object ?
+  default_location job object ?
+
+fn vvt_vui job object chroma
+  progressive = vui_progressive_source_flag(job, object)?
+  interlaced = vui_interlaced_source_flag(job, object)?
+  vui_non_packed_constraint_flag job object _ ?
+  vui_non_projected_constraint_flag job object _ ?
+  has_aspect = vui_aspect_ratio_info_present_flag(job, object)?
+  if has_aspect
+    vui_aspect_ratio_constant_flag job object _ ?
+    aspect = vui_aspect_ratio_idc(job, object)?
+    if aspect == 255
+      vui_sar_width job object _ ?
+      vui_sar_height job object _ ?
+  else
+    default_aspect job object ?
+  overscan = vui_overscan_info_present_flag(job, object)?
+  if overscan
+    vui_overscan_appropriate_flag job object _ ?
+  colour = vui_colour_description_present_flag(job, object)?
+  if colour
+    primaries = vui_colour_primaries(job, object)?
+    log_colour job 0 primaries ?
+    transfer = vui_transfer_characteristics(job, object)?
+    log_colour job 1 transfer ?
+    matrix = vui_matrix_coeffs(job, object)?
+    log_colour job 2 matrix ?
+    vui_full_range_flag job object _ ?
+  else
+    default_colour job object ?
+  location = vui_chroma_loc_info_present_flag(job, object)?
+  if location
+    if chroma != 1
+      bad_chroma job chroma ?
+      fail
+    if progressive && interlaced == 0
+      vui_chroma_sample_loc_type_frame job object _ ?
+    else
+      vui_chroma_sample_loc_type_top_field job object _ ?
+      vui_chroma_sample_loc_type_bottom_field job object _ ?
+  else
+    if chroma == 1
+      default_location job object ?
+
+private fn read_extension job ext bytes position -> length
+  present = ext_present(job, bytes, position)?
+  guard present != 0 else absent
+  left = bytes * 8 - position
+  width = min(left, 8)
+  skip = left - width
+  tail = peek_after(job, skip, width)?
+  if tail == 0
+    bad_tail job ?
+    fail
+  zeros = 0
+  scan:
+  guard (tail & 1) == 0 else sized
+  tail >>= 1
+  zeros += 1
+  goto scan
+  sized:
+  bits = left - zeros - 1
+  size = (bits + 7) / 8
+  alloc_bits job ext bits size ?
+  return bits
+  absent:
+  return 0
+
+fn vvt_payload_extension job ext bytes position
+  count, reading = ext_size(job, ext)?
+  if reading
+    count = read_extension(job, ext, bytes, position)?
+  offset = index = 0
+  scan:
+  guard offset < count else end
+  width = min(count - offset, 8)
+  high = (1 << width) - 1
+  payload_byte job ext index width high ?
+  drop(width)
+  drop(high)
+  offset += 8
+  index += 1
+  goto scan
+  end:
+
+fn vvt_payload job object bytes chroma
+  start = cursor(job)?
+  vvt_vui job object chroma ?
+  now = cursor(job)?
+  consumed = now - start
+  if consumed < bytes * 8
+    ext = extension(object)?
+    vvt_payload_extension job ext bytes consumed ?
+    marker job 1 ?
+    pos = cursor(job)?
+    padding = (8 - (pos & 7)) & 7
+    while padding
+      marker job 0 ?
+      padding -= 1
