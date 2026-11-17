@@ -26,14 +26,14 @@ bool vive_frame_storage(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64
 bool vive_frame_unref(uint64_t, uint64_t *);
 bool vive_frame_writable(uint64_t, uint64_t *);
 
-bool ff_vive_crop_box(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-bool ff_vive_crop_commit(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-bool ff_vive_crop_component(uint64_t, uint64_t, uint64_t *, uint64_t *);
-bool ff_vive_crop_format(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-bool ff_vive_crop_left(uint64_t, uint64_t);
-bool ff_vive_crop_plane(uint64_t, uint64_t, uint64_t *, uint64_t *);
-bool ff_vive_crop_save(uint64_t, uint64_t, uint64_t);
-bool ff_vive_crop_shift(uint64_t, uint64_t);
+bool ff_vive_frame_crop_box(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_frame_crop_commit(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_vive_frame_crop_component(uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_frame_crop_format(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_frame_crop_left(uint64_t, uint64_t);
+bool ff_vive_frame_crop_plane(uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_frame_crop_save(uint64_t, uint64_t, uint64_t);
+bool ff_vive_frame_crop_shift(uint64_t, uint64_t);
 bool ff_vive_f_add_side(uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vive_f_alloc_extra(uint64_t, uint64_t);
 bool ff_vive_f_allocate_plane(uint64_t, uint64_t, uint64_t, uint64_t *);
