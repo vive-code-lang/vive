@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswresample/swresample.c, copyright 2011–2013 Michael Niedermayer.
+import audio.vive
+
+places: word
+arithmetic wrapping
+
+extern c prime ctx queue input samples -> border = ff_vive_swr_prime
+extern c filter_span ctx dest dest_n source source_n readable -> done used = ff_vive_swr_filter_span
+extern c allocation_samples audio -> samples = ff_vive_swr_allocation_samples
+extern c constrained ctx -> yes = ff_vive_swr_constrained
+extern c set_constraint ctx value = ff_vive_swr_set_constraint
+
+# The filter may consume fewer samples than offered. The queue keeps the
+# unread suffix; the original input can be reused when that suffix still
+# lies inside the input block's initial border.
+fn swr_stream_refill ctx output out_count input in_count temp tail_room flushed invalid -> status
+  let index count wrote used
+  queue = queued_audio(ctx)?
+  border = prime(ctx, queue, input, in_count)?
+  if border == 2147483647 return 0
+  if border >> 63 return border
+  left = in_count
+  space = out_count
+  if border
+    offset(input, input, border)?
+    left -= border
+    set_constraint(ctx, 0)?
+  sign_bit = 0x8000000000000000
+  padding = tail_room
+  produced = 0
+  queue_state ctx index count ?
+  again:
+  if count >> 63
+    goto debt
+  limited = constrained(ctx)?
+  if limited == 0
+    if count
+      offset(temp, queue, index)?
+      available = allocation_samples(queue)?
+      wrote, used = filter_span(ctx, output, space, temp, count, available - index)?
+      if wrote >> 63 return wrote
+      space -= wrote
+      produced += wrote
+      offset(output, output, wrote)?
+      count -= used
+      index += used
+      set_queue(ctx, index, count)?
+      drop wrote, used
+      guard left != 0 else finish
+      if count >> 63
+        goto debt
+      if count <= border
+        offset(input, input, 0 - count)?
+        left += count
+        index = count = border = 0
+        set_queue(ctx, index, count)?
+  if count == 0
+    if flushed == 0
+      guard (padding ^ sign_bit) < (left ^ sign_bit) else append
+    index = 0
+    set_queue(ctx, index, count)?
+    available = 0
+    if (left ^ sign_bit) > (padding ^ sign_bit)
+      available = left - padding
+    wrote, used = filter_span(ctx, output, space, input, available, left)?
+    if wrote >> 63 return wrote
+    if used > left return invalid
+    space -= wrote
+    produced += wrote
+    offset(output, output, wrote)?
+    left -= used
+    offset(input, input, used)?
+    drop wrote, used
+  append:
+  code = swr_queue_space(ctx, queue, temp, index, count, left)?
+  if code >> 63 return code
+  drop index, count
+  queue_state ctx index count ?
+  guard left != 0 else finish
+  take_count = left
+  if count
+    if space
+      threshold = count + 2
+      if (threshold ^ sign_bit) < (take_count ^ sign_bit)
+        take_count = threshold
+  offset(temp, queue, index + count)?
+  blit(temp, input, take_count)?
+  count += take_count
+  set_queue(ctx, index, count)?
+  left -= take_count
+  border += take_count
+  offset(input, input, take_count)?
+  set_constraint(ctx, 0)?
+  guard count == take_count, left == 0 else again
+  if padding
+    padding = 0
+    goto again
+  goto finish
+  # A one-tap clock can skip beyond the last queued sample it reads. A
+  # negative residual records that many leading samples to skip next time.
+  # Repay it from actual input before handing a span to the filter or copier.
+  debt:
+  guard left != 0 else finish
+  paid = min(left, 0 - count)
+  offset(input, input, paid)?
+  left -= paid
+  count += paid
+  if count != 0
+    set_queue(ctx, index, count)?
+    goto finish
+  index = border = 0
+  set_queue(ctx, index, count)?
+  set_constraint(ctx, 0)?
+  goto again
+  finish:
+  set_constraint(ctx, space != 0)?
+  return produced
