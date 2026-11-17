@@ -70,3 +70,8 @@ Four transpose workers express their packed row loop using five compile-time lay
 On M5, paired Core/Surface median check times were 43.65/52.36 ms for B-tree. QOI export took 31.63/35.26 ms and uvarint export took 24.45/25.03 ms. Across ten paired package builds, cold build took 314.40/321.55 ms, no-op build 184.53/173.63 ms and a one-helper edit 294.72/304.76 ms. The edited decoder returned the new value through the rebuilt native product.
 
 Restore the two-arm workers, paired samples, correctness counts and build measurements with `python3 scripts/artifacts.py restore logical-surface-frames-20261117 --from release`.
+
+
+## Packed field sequences
+
+At `7230f2f19`, 61 production modules read or write 447 fields in 125 ordered sequences. A byte offset advances by each layout's width. All 61 modules expanded to exactly the preceding Core headers and operation operands. All 36 benchmark worker C exports were byte-identical. A native caller exercised short inputs between fields and replacement of the original offset by the first read. A separate writer exercised 44 combinations of start offset and extent, comparing the complete destination including canaries. All 682 production roots passed admission. The eligible source now measures 706,019 tokens, leaving 282,578 to remove for 2×.

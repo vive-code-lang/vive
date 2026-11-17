@@ -7,7 +7,7 @@ Private machine configuration and credentials never enter Git or release assets.
 
 ## Logical Surface migration
 
-Production at `c56196cbe` uses 708,517 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 285,076 tokens. All paired procedures use logical declarations. Positioned and recovered values preserve the physical call ABI. The 33 affected suite workloads emitted identical worker machine text on both hosts. Scalar and transpose measurements also cover private procedures outside the suite. [Corpus](surface/design/token-syntax/README.md) · [Runtime and build measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
+Production at `7230f2f19` uses 706,019 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 282,578 tokens. All paired procedures use logical declarations. Positioned and recovered values preserve the physical call ABI. The 33 affected suite workloads emitted identical worker machine text on both hosts. Scalar and transpose measurements also cover private procedures outside the suite. [Corpus](surface/design/token-syntax/README.md) · [Runtime and build measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Production Surface procedures
 
