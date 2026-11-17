@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import sync.vive
+import ../../../avutil/samplefmt/format.vive
+import ../../../../../core/std/ambient_f64.vive
+import ../../../../../core/std/signed_divmod.vive
+
+places: word
+arithmetic wrapping
+
+extern c paused state -> yes = ffplay_ad_paused
+extern c timed_wait() -> windows = ffplay_ad_timed_wait
+extern c queue_remaining state -> count = ffplay_ad_queue_remaining
+extern c wait_state state -> now callback capacity bytes_per_second = ffplay_ad_wait_state
+extern c wait_one_ms() = ffplay_ad_wait_one_ms
+extern c peek state -> frame = ffplay_ad_peek
+extern c advance state = ffplay_ad_advance
+extern c serials state frame -> serial current = ffplay_ad_serials
+extern c frame_params frame -> channels samples format rate = ffplay_ad_frame_params
+extern c source_params state -> format rate = ffplay_ad_source_params
+extern c target_params state -> channels format rate = ffplay_ad_target_params
+extern c same_layout state frame = ffplay_ad_same_layout
+extern c has_resampler state -> yes = ffplay_ad_has_resampler
+extern c close_resampler state = ffplay_ad_close_resampler
+extern c open_resampler state frame = ffplay_ad_open_resampler
+extern c init_resampler state = ffplay_ad_init_resampler
+extern c copy_layout state frame = ffplay_ad_copy_layout
+extern c set_source state format rate = ffplay_ad_set_source
+extern c compensate state delta distance = ffplay_ad_compensate
+extern c reserve state size = ffplay_ad_reserve
+extern c convert state frame capacity samples -> count = ffplay_ad_convert
+extern c use_conversion state = ffplay_ad_use_conversion
+extern c use_frame state frame = ffplay_ad_use_frame
+extern c frame_time frame -> pts serial = ffplay_ad_frame_time
+extern c set_clock state bits serial = ffplay_ad_set_clock
+extern c format_error state frame = ffplay_ad_format_error
+extern c message code = ffplay_ad_message
+
+private fn output_size channels samples format align invalid -> result
+  let line size planes
+  invoke sample_layout channels samples format align line size planes else error
+  return size
+  error:
+  return invalid
+
+# swr_convert gets the rate-adjusted sample count plus a delay allowance.
+fn play_audio_capacity wanted target_rate frame_rate -> capacity
+  product = wanted * target_rate
+  q, _ = signed_divmod(product, frame_rate)?
+  raw = q + 256
+  sext capacity raw 32
+
+private fn timed_frame state -> frame
+  loop:
+  remaining = queue_remaining(state)?
+  if remaining == 0
+    now, callback, size, rate = wait_state(state)?
+    elapsed = now - callback
+    scaled = 1000000 * size
+    window, _ = signed_divmod(scaled, rate)?
+    window, _ = signed_divmod(window, 2)?
+    if (window ^ 0x8000000000000000) < (elapsed ^ 0x8000000000000000) return 0
+    wait_one_ms()?
+    goto loop
+  frame = peek(state)?
+
+private fn current_frame state -> frame
+  windows = timed_wait()?
+  read:
+  if windows != 0
+    selected = timed_frame(state)?
+  else
+    selected = peek(state)?
+  if selected == 0 return 0
+  advance(state)?
+  serial, current = serials(state, selected)?
+  if serial != current
+    goto read
+  return selected
+
+private fn rebuild state frame format rate -> ok
+  close_resampler(state)?
+  open_resampler state frame else error
+  init_resampler state else error
+  copy_layout state frame else no
+  set_source(state, format, rate)?
+  return 1
+  error:
+  format_error(state, frame)?
+  close_resampler(state)?
+  no:
+  return 0
+
+# FFplay evaluates the compensation products as signed int before division.
+private fn compensation_units samples target_rate frame_rate -> units
+  raw = samples * target_rate
+  sext product raw 32
+  units, _ = signed_divmod(product, frame_rate)?
+
+private fn resample state frame samples rate wanted invalid nomem -> size
+  channels, format, target_rate = target_params(state)?
+  capacity = play_audio_capacity(wanted, target_rate, rate)?
+  required = output_size(channels, capacity, format, 0, invalid)?
+  if required >> 63
+    message(0)?
+    return 0xffffffffffffffff
+  if wanted != samples
+    raw = wanted - samples
+    sext change raw 32
+    delta = compensation_units(change, target_rate, rate)?
+    distance = compensation_units(wanted, target_rate, rate)?
+    compensate state delta distance else refused_compensation
+  reserve state required else exhausted
+  count = convert(state, frame, capacity, samples)?
+  if count >> 63
+    message(2)?
+    return 0xffffffffffffffff
+  if count == capacity
+    message(3)?
+    init_resampler state else close
+  goto publish
+  close:
+  close_resampler(state)?
+  publish:
+  use_conversion(state)?
+  width, planar, alt = sample_info(format)?
+  bytes = count * channels * width
+  sext size bytes 32
+  return
+  exhausted:
+  return nomem
+  refused_compensation:
+  message(1)?
+  return 0xffffffffffffffff
+
+private fn frame_clock state frame samples rate
+  pts, serial = frame_time(frame)?
+  if (pts & 0x7fffffffffffffff) > 0x7ff0000000000000
+    set_clock(state, 0x7ff8000000000000, serial)?
+    return
+  let start count hz span next:f64
+  fp.from_bits start pts
+  count = ambient_f64_from_i32(samples)?
+  hz = ambient_f64_from_i32(rate)?
+  span = ambient_f64_div(count, hz)?
+  next = ambient_f64_add(start, span)?
+  bits = next.bits
+  set_clock(state, bits, serial)?
+
+fn play_audio_decode_frame state invalid nomem -> size
+  stopped = paused(state)?
+  if stopped != 0 return 0xffffffffffffffff
+  frame = current_frame(state)?
+  if frame == 0 return 0xffffffffffffffff
+  channels, samples, format, rate = frame_params(frame)?
+  bytes = output_size(channels, samples, format, 1, invalid)?
+  wanted = play_audio_synchronize(state, samples)?
+  source_format, source_rate = source_params(state)?
+  if format != source_format
+    goto configure
+  same_layout state frame else configure
+  if rate != source_rate
+    goto configure
+  active = has_resampler(state)?
+  if wanted == samples || active != 0
+    goto select
+  configure:
+  ok = rebuild(state, frame, format, rate)?
+  if ok == 0 return 0xffffffffffffffff
+  active = 1
+  select:
+  if active != 0
+    bytes = resample(state, frame, samples, rate, wanted, invalid, nomem)?
+    if bytes >> 63 return bytes
+  else
+    use_frame(state, frame)?
+  frame_clock(state, frame, samples, rate)?
+  return bytes
