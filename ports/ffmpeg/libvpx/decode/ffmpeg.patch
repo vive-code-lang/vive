@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -299,4 +299,5 @@
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
++  --enable-libvive-libvpx-decode use checked libvpx decoder frame and buffer handling [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+@@ -2101,4 +2102,5 @@
+     libvmaf
+     libvorbis
++    libvive_libvpx_decode
+     libvpx
+     libvvenc
+@@ -7398,4 +7400,7 @@
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_libvpx_decode && { require libvive_libvpx_decode vive_libvpx_decode.h vive_libvpx_image_format -lvive_libvpx_decode;
++    avcodec_extralibs="$avcodec_extralibs libvive_libvpx_decode_extralibs"; }
++
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+--- a/libavcodec/libvpxdec.c
++++ b/libavcodec/libvpxdec.c
+@@ -51,4 +51,7 @@
+ 
+ 
++#if CONFIG_LIBVIVE_LIBVPX_DECODE
++#include <libvpx_decode_host.h>
++#else
+ static int get_frame_buffer(void *priv, size_t min_size, vpx_codec_frame_buffer_t *fb)
+ {
+@@ -351,4 +354,5 @@
+     return 0;
+ }
++#endif
+ 
+ #if CONFIG_LIBVPX_VP8_DECODER
