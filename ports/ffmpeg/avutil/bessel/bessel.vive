@@ -33,7 +33,7 @@ private ambient add f64.add
 private ambient divide f64.div
 private ambient equal f64.eq
 private ambient square_root f64.sqrt
-extern c exponential bits -> value = vive_bessel_exp
+private ambient exponential f64.exp
 
 # IEEE binary64 coefficients for the two numerator/denominator pairs.
 private table coefficients u64
@@ -100,8 +100,7 @@ fn bessel_i0 raw -> value
   numerator = polynomial(y, 21, 28)?
   denominator = polynomial(y, 28, 36)?
   invoke divide numerator denominator ratio ?
-  exp_bits = exponential(magnitude)?
-  fp.from_bits exp_value exp_bits
+  invoke exponential x exp_value ?
   invoke square_root x root ?
   invoke divide exp_value root factor ?
   invoke multiply factor ratio out ?

@@ -8,14 +8,14 @@
    --enable-libflite        enable flite (voice synthesis) support via libflite [no]
    --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
    --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
-@@ -2008,6 +2009,7 @@
+@@ -2023,6 +2024,7 @@
  "
  
- EXTERNAL_LIBRARY_VERSION3_LIST="
+ EXTERNAL_LIBRARY_LIST="
 +    libvive_bessel
-     gmp
-     libaribb24
-     liblensfun
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
 @@ -7397,6 +7399,8 @@
  
  enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
