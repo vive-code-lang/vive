@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+namespace netpbm
+places: word
+arithmetic wrapping
+
+# Native binary16 conversion observes the caller's rounding mode. Software
+# FFmpeg uses a table that truncates without raising floating exceptions.
+# Modes are software, nearest-even, downward, upward and toward zero.
+# Raise the native flags for inexact, underflow, overflow and signaling NaN.
+fn narrow_half bits mode -> result flags
+  mag = bits & 0x7fffffff
+  sign = (bits >> 16) & 0x8000
+  exp = (bits >> 23) & 255
+  mant = bits & 0x7fffff
+  if exp == 255
+    payload = mant >> 13
+    status = 0
+    if mode && mant
+      if (mant & 0x400000) == 0
+        status = 8
+      payload |= 512
+    return sign | 0x7c00 | payload, status
+  outward = (mode == 2 && sign != 0) || (mode == 3 && sign == 0)
+  guard exp < 143 else overflow
+  if exp < 102
+    if mode && mag
+      return sign | outward, 3
+    return sign, 0
+  if exp < 113
+    shift = 126 - exp
+    mant |= 0x800000
+    base = 0
+  else
+    shift = 13
+    base = (exp - 112) << 10
+  after = mant >> shift
+  fraction = mant & ((1 << shift) - 1)
+  status = 0
+  if mode && fraction
+    status = 1
+    halfway = 1 << (shift - 1)
+    if outward || (mode == 1 && (halfway < fraction || (halfway == fraction && (after & 1))))
+      after += 1
+    if exp < 113
+      status |= 2
+  short = base + after
+  if short == 0x7c00
+    status |= 4
+  return sign | short, status
+  overflow:
+  if mode == 0 return sign | 0x7c00, 0
+  if mode == 1 || outward
+    return sign | 0x7c00, 5
+  return sign | 0x7bff, 5
+
+fn widen_half bits native -> result
+  sign = (bits & 0x8000) << 16
+  exp = bits >> 10 & 31
+  mant = bits & 1023
+  if exp == 31
+    # Software quiets signaling NaNs without raising invalid. For a native
+    # conversion the following ambient multiply quiets them and sets invalid.
+    if mant && native == 0
+      mant |= 512
+    return sign | 0x7f800000 | (mant << 13)
+  if exp == 0
+    guard mant != 0 else zero
+    clz zeros mant
+    amount = zeros - 53
+    mant = (mant << amount) & 1023
+    exp = 113 - amount
+  else
+    exp += 112
+  return sign | (exp << 23) | (mant << 13)
+  zero:
+  return sign

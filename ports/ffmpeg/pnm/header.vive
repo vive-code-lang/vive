@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Netpbm header semantics. Copyright (c) 2002, 2003 Fabrice Bellard.
+import ../../../core/std/byte_io.vive
+
+namespace netpbm
+places: word
+places src:bytes
+arithmetic wrapping
+
+private fn space byte -> yes
+  yes = byte == 32 || byte == 9 || byte == 10 || byte == 13
+
+# pnm_get stores at most 31 bytes, consumes one lookahead, and C string
+# consumers see only characters preceding the first embedded NUL.
+private fn token src edit at -> first last
+  n = src.len
+  start = stop = at
+  skip:
+  guard at < n else empty
+  read src[edit at] u8(c)
+  if c == 35
+    while at < n
+      read src[edit at] u8(c)
+      guard c != 10 else skip
+    goto empty
+  if space(c)?
+    goto skip
+  start = at - 1
+  stop = start
+  count = nul = 0
+  while at < n
+    guard count < 31 else done
+    if space(c)?
+      goto done
+    if c == 0
+      nul = 1
+    if nul == 0
+      stop += 1
+    count += 1
+    read src[edit at] u8(c)
+  done:
+  return start, stop
+  empty:
+  return at, at
+
+# FFmpeg uses atoi/strtol in base 10. The field may contain a suffix.
+# Saturate at the host long boundary before narrowing the result to int.
+private fn integer src start stop long_max -> value
+  number = negative = 0
+  pos = start
+  spaces:
+  guard pos < stop else done
+  c = src[pos]
+  if c == 32 || (c - 9) < 5
+    pos += 1
+    goto spaces
+  if c == 45 || c == 43
+    negative = c == 45
+    pos += 1
+  ceiling = long_max + negative
+  while pos < stop
+    digit = src[pos] - 48
+    guard digit < 10 else finish
+    room = (ceiling - digit) / 10
+    guard number <= room else saturate
+    number = number * 10 + digit
+    pos += 1
+  finish:
+  if negative
+    number = 0 - number
+  number &= 0xffffffff
+  done:
+  return number
+  saturate:
+  number = ceiling
+  goto finish
+
+private fn number src edit at, long_max -> result
+  let start stop
+  start, stop = token(src, edit at)?
+  result = integer(..)?
+
+# Pixel format tags index the native AVPixelFormat table. Choose the sample
+# representation at the same point at which FFmpeg advertises it to callers.
+private fn pixel_format magic channels limit yuv -> tag
+  if magic > 55
+    return 14 + (channels == 3)
+  if magic == 49 || magic == 52
+    return 0
+  if magic == 55 && channels == 1 && limit == 1
+    return 1
+  if yuv && (magic == 50 || magic == 53)
+    if limit < 256 return 10
+    if limit < 512 return 11
+    if limit < 1024 return 12
+    return 13
+  return (channels * 2) + (limit > 255)
+
+# The parser uses the cursor even on a malformed header to resynchronize
+# concatenated packets. Status bits publish the pixel format (1), dimensions
+# (2), sample limit (4), success (8), and an invalid MAXVAL diagnostic (16).
+fn header src yuv long_max -> status consumed kind w coded_h h format maxval scale_start scale_length bad_limit
+  state = at = magic = width = coded_height = height = channels = limit = scale_at = scale_bytes = invalid_limit = tag = 0
+  n = src.len
+  guard n >= 3, src[0] == 80 else bad_magic
+  magic = src[1]
+  guard magic in [49,50,51,52,53,54,55,70,102,72,104] else bad_magic
+  let start stop
+  start, stop = token(src, edit at)?
+  guard magic == 55 else classic
+  tuple = 0
+  keys:
+  start, stop = token(src, edit at)?
+  length = stop - start
+  if length == 6 && src.at(start,"ENDHDR")
+    goto pam_done
+  static for (spelling, size, field) in [("WIDTH",5,width), ("HEIGHT",6,coded_height), ("DEPTH",5,channels), ("MAXVAL",6,limit)]
+    if length == size && src.at(start,spelling)
+      field = number(src, edit at, long_max)?
+      goto keys
+  if length == 8 && src.at(start,"TUPLTYPE")
+    goto named
+  guard length == 9, src.at(start,"TUPLETYPE") else done
+  named:
+  start, stop = token(src, edit at)?
+  tuple = start < stop
+  goto keys
+  pam_done:
+  guard tuple, channels in 1..2147483648, limit in 1..65536, space(src[at - 1])? else done
+  goto dimensions
+  classic:
+  channels = 1
+  if magic in [51,54,70,72]
+    channels = 3
+  tag = pixel_format(magic, channels, 1, yuv)?
+  state = 1
+  width = number(src, edit at, long_max)?
+  coded_height = number(src, edit at, long_max)?
+  dimensions:
+  guard width in 1..2147483648, coded_height in 1..2147483648, at < n else done
+  guard (width + 128) * (coded_height + 128) <= 268435455 else done
+  height = coded_height
+  state |= 2
+  if magic == 55
+    guard channels <= 4 else done
+    tag = pixel_format(..)?
+    state |= 5
+    goto separator
+  if magic in [70,102,72,104]
+    start, stop = token(src, edit at)?
+    scale_at, scale_bytes, limit = start, stop - start, 0xffffffff
+    goto classified
+  limit = 1
+  guard !(magic in [49,52]) else classified
+  limit = number(src, edit at, long_max)?
+  if limit == 0 || limit > 65535
+    invalid_limit = limit
+    state |= 16
+    limit = 255
+  classified:
+  tag = pixel_format(..)?
+  state |= 4
+  separator:
+  guard space(src[at - 1])? else done
+  if yuv && (magic == 50 || magic == 53)
+    guard (width & 1) == 0, (coded_height % 3) == 0 else done
+    height = (coded_height / 3) * 2
+  state |= 8
+  done:
+  return state, at, magic, width, coded_height, height, tag, limit, scale_at, scale_bytes, invalid_limit
+  bad_magic:
+  at = n
+  if 2 < n
+    at = 2
+  goto done
+
+# The last scanned byte is the restart position on a split comment. FFmpeg
+# buffers the partial line and returns its offset to our next invocation.
+fn ascii_boundary src start already skip -> found next resume
+  at = start + already
+  last = start
+  while at < src.len
+    last = at
+    read src[edit at] u8(c)
+    if c == 80
+      return 1, last + skip, 0
+    if c == 35
+      while at < src.len
+        read src[edit at] u8(c)
+        guard c != 10 else finished_line
+    finished_line:
+  return 0, 0, last - start + skip
+
+# FFmpeg uses -100 as END_NOT_FOUND and signed negative offsets for a
+# boundary already buffered by ff_combine_frame.
+fn parse_remaining remaining size -> left next
+  if remaining <= size
+    return 0, remaining
+  return remaining - size, 0xffffffffffffff9c
+
+fn parse_boundary src at magic half image_size skip buffered already size -> next left resume
+  saved = already
+  if magic < 52
+    let found end scanned
+    scan = if buffered then already else 0
+    found, end, scanned = ascii_boundary(src, at, scan, skip)?
+    saved = scanned
+    guard found else waiting
+    boundary = end
+  else
+    boundary = at + skip
+    bytes = image_size
+    if bytes <= 2147483647
+      if half
+        bytes >>= 1
+      if boundary + bytes <= 2147483647
+        boundary += bytes
+  if boundary >= buffered
+    relative = boundary - buffered
+    if size < relative
+      return 0xffffffffffffff9c, relative - size, saved
+  return boundary - buffered, 0, saved
+  waiting:
+  return 0xffffffffffffff9c, 0, saved
