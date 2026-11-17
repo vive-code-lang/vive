@@ -23,18 +23,19 @@ private fn cavlc_symbol(src, edit pos, limit group) -> symbol
 
 # nC selects columns of Table 9-5; the two chroma DC contexts are -1/-2.
 private fn cavlc_group(nc maximum) -> group
-  if maximum != 4
-    guard maximum == 8 -> dc422, ordinary
-  guard nc == 0xffffffffffffffff
-  return 4
-  dc422:
-  guard nc == 0xfffffffffffffffe
-  return 5
-  ordinary:
-  guard 15 <= maximum, maximum <= 16, nc <= 16
-  select.lt(group, nc, 2, 0, 1)
-  select.lt(group, nc, 4, group, 2)
-  select.lt(group, nc, 8, group, 3)
+  match maximum
+    4 =>
+      guard nc == 0xffffffffffffffff
+      return 4
+    8 =>
+      guard nc == 0xfffffffffffffffe
+      return 5
+    15 | 16 =>
+      guard nc <= 16
+      select.lt(group, nc, 2, 0, 1)
+      select.lt(group, nc, 4, group, 2)
+      select.lt(group, nc, 8, group, 3)
+    _ => fail
 
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
