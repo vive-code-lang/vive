@@ -198,89 +198,25 @@
  
  /* Following is an optimized code for
              INTFLOAT v = *src
-@@ -754,11 +810,15 @@
+@@ -753,8 +809,11 @@
+     *(dst) = (*(src) ^ v) - v;
  #endif
  
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_entropy_adapter.h"
++#else
  static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
 -                          int16_t *exponents, int end_pos2)
 +                          int16_t *exponents, int end_pos2, int use_vive)
  {
      int s_index;
      int i;
-     int last_pos, bits_left;
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    uint8_t quant[576 * 2] = { 0 };
-+    int big_pairs;
-+#endif
-     VLC *vlc;
-     int end_pos = FFMIN(end_pos2, s->gb.size_in_bits - s->extrasize * 8);
+@@ -901,10 +960,12 @@
  
-@@ -793,6 +853,17 @@
-                 if (pos >= end_pos)
-                     break;
-             }
-+#if CONFIG_LIBVIVE_MPAUDIO
-+            if (use_vive) {
-+                uint32_t values;
-+                int ret = vive_mp3_signed(s, pos, end_pos2, k, &values);
-+                if (ret < 0)
-+                    return ret;
-+                AV_WL32(quant + 2 * s_index, values);
-+                s_index += 2;
-+                continue;
-+            }
+     return 0;
+ }
 +#endif
-             y = get_vlc2(&s->gb, vlctab, 7, 3);
  
-             if (!y) {
-@@ -846,6 +917,9 @@
-         }
-     }
- 
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    big_pairs = s_index >> 1;
-+#endif
-     /* high frequencies */
-     vlc = &ff_huff_quad_vlc[g->count1table_select];
-     last_pos = 0;
-@@ -869,6 +943,18 @@
-         }
-         last_pos = pos;
- 
-+#if CONFIG_LIBVIVE_MPAUDIO
-+        if (use_vive) {
-+            uint32_t values;
-+            int ret = vive_mp3_signed(s, pos, end_pos2, 32 + g->count1table_select, &values);
-+            if (ret < 0)
-+                return ret;
-+            for (int j = 0; j < 4; ++j)
-+                AV_WL16(quant + 2 * (s_index + j), (int8_t)(values >> (8 * j)));
-+            s_index += 4;
-+            continue;
-+        }
-+#endif
-         code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
-         ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
-         g->sb_hybrid[s_index + 0] =
-@@ -893,7 +979,16 @@
-         av_log(s->avctx, AV_LOG_ERROR, "bits_left=%d\n", bits_left);
-         s_index = 0;
-     }
--    memset(&g->sb_hybrid[s_index], 0, sizeof(*g->sb_hybrid) * (576 - s_index));
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    if (use_vive) {
-+        int ret;
-+        memset(quant + 2 * s_index, 0, 2 * (576 - s_index));
-+        ret = vive_mp3_requant(g, quant, exponents, big_pairs);
-+        if (ret < 0)
-+            return ret;
-+    } else
-+#endif
-+        memset(&g->sb_hybrid[s_index], 0, sizeof(*g->sb_hybrid) * (576 - s_index));
-     skip_bits_long(&s->gb, bits_left);
- 
-     i = get_bits_count(&s->gb);
-@@ -905,6 +1000,7 @@
  /* Reorder short blocks from bitstream order to interleaved order. It
     would be faster to do it in parsing, but the code would be far more
     complicated */
@@ -288,7 +224,7 @@
  static void reorder_block(MPADecodeContext *s, GranuleDef *g)
  {
      int i, j, len;
-@@ -937,6 +1033,8 @@
+@@ -937,6 +998,8 @@
          memcpy(ptr1, tmp, len * 3 * sizeof(*ptr1));
      }
  }
@@ -297,7 +233,7 @@
  
  #define ISQRT2 FIXR(0.70710678118654752440)
  
-@@ -1080,7 +1178,7 @@
+@@ -1080,7 +1143,7 @@
  #endif /* HAVE_MIPSDSP */
  #endif /* USE_FLOATS */
  
@@ -306,7 +242,7 @@
  #if USE_FLOATS
  #define AA(j) do {                                                      \
          float tmp0 = ptr[-1-j];                                         \
-@@ -1132,6 +1230,10 @@
+@@ -1132,6 +1195,10 @@
  static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
                            INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
  {
@@ -317,7 +253,7 @@
      INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
      INTFLOAT out2[12];
      int i, j, mdct_long_end, sblimit;
-@@ -1208,6 +1310,10 @@
+@@ -1208,6 +1275,10 @@
      }
  }
  
@@ -328,7 +264,7 @@
  /* main layer3 decoding function */
  static int mp_decode_layer3(MPADecodeContext *s)
  {
-@@ -1449,7 +1555,7 @@
+@@ -1449,7 +1520,7 @@
              exponents_from_scale_factors(s, g, exponents);
  
              /* read Huffman coded residue */
@@ -337,7 +273,7 @@
          } /* ch */
  
          if (s->mode == MPA_JSTEREO)
-@@ -1554,6 +1660,11 @@
+@@ -1554,6 +1625,11 @@
      return nb_frames * 32 * sizeof(OUT_INT) * s->nb_channels;
  }
  
@@ -349,7 +285,7 @@
  static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
                          int *got_frame_ptr, AVPacket *avpkt)
  {
-@@ -1626,6 +1737,9 @@
+@@ -1626,6 +1702,9 @@
      return buf_size + skipped;
  }
  
@@ -359,7 +295,7 @@
  static av_cold void mp_flush(MPADecodeContext *ctx)
  {
      memset(ctx->synth_buf, 0, sizeof(ctx->synth_buf));
-@@ -1634,11 +1748,16 @@
+@@ -1634,11 +1713,16 @@
      ctx->dither_state = 0;
  }
  
@@ -376,7 +312,7 @@
  #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
  static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
                              int *got_frame_ptr, AVPacket *avpkt)
-@@ -1896,3 +2015,4 @@
+@@ -1896,3 +1980,4 @@
      return buf_size;
  }
  #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */

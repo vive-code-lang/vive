@@ -126,43 +126,6 @@ static int vive_mp3_exponents_for(MPADecodeContext *s, GranuleDef *g, int16_t *e
     return written == 576 * sizeof(*exponents) ? 0 : AVERROR_EXTERNAL;
 }
 
-/* A symbol may run past the declared granule and be rewound. At the
- * physical end, the padded reader commits each codebook and sign field
- * using the same cursor limit as the decoder's configured bitreader. */
-static int vive_mp3_signed(MPADecodeContext *s, int pos, int end, int book, uint32_t *values)
-{
-    uint64_t complete, next, packed;
-    int limit = end + (book < 32 ? 47 : 10);
-    if (pos < 0 || !vive_mp3_huff_try(s->gb.buffer, s->gb.size_in_bits >> 3, pos, limit, book,
-                                      &complete, &next, &packed))
-        return AVERROR_INVALIDDATA;
-    if (complete == 0) {
-        if (next != (unsigned)pos || packed)
-            return AVERROR_EXTERNAL;
-        uint64_t cap = vive_mpa_cursor_limit(&s->gb);
-        if (!vive_mp3_huff_padded(s->gb.buffer, vive_mpa_reader_storage(s), pos, cap,
-                                  book, &next, &packed))
-            return AVERROR_INVALIDDATA;
-        if (next > cap || next < (unsigned)pos)
-            return AVERROR_EXTERNAL;
-    } else if (complete != 1 || next <= (unsigned)pos || next > (unsigned)FFMIN(limit, s->gb.size_in_bits)) {
-        return AVERROR_EXTERNAL;
-    }
-    if (packed > UINT32_MAX)
-        return AVERROR_EXTERNAL;
-    if (book < 32) {
-        if (abs((int16_t)packed) > 8206 || abs((int16_t)(packed >> 16)) > 8206)
-            return AVERROR_EXTERNAL;
-    } else {
-        for (int i = 0; i < 4; ++i)
-            if (abs((int8_t)(packed >> (8 * i))) > 1)
-                return AVERROR_EXTERNAL;
-    }
-    skip_bits_long(&s->gb, (int)next - pos);
-    *values = packed;
-    return 1;
-}
-
 #if USE_FLOATS
 static void vive_mp3_small(INTFLOAT *dest, const void *magnitude, int negative)
 {

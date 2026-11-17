@@ -15,6 +15,7 @@ from ports.ffmpeg.mpaudio.layers.build import objects as layer_objects
 from ports.ffmpeg.mpaudio.encoder.build import ENCODER, objects as encoder_objects
 from ports.ffmpeg.mpaudio.parser.build import PARSER, objects as parser_objects
 from ports.ffmpeg.mpaudio.decoder.build import ENTRIES as DECODER, objects as decoder_objects
+from ports.ffmpeg.mpaudio.entropy.build import ENTRY as ENTROPY, objects as entropy_objects
 from ports.ffmpeg.mpaudio.history.build import ENTRIES as HISTORY, objects as history_objects
 from ports.ffmpeg.mpaudio.windows.build import objects as window_objects
 from ports.ffmpeg.mpaudio.tables.build import objects as table_objects
@@ -24,7 +25,7 @@ OUT = CACHE/"mpaudio-registered/full-fixed"
 COMMON = {
     "mpa_packet_regular": "packet/regular", "mpa_protected_crc": "crc", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
     "mp3_scalefactor_bits": "scalefactors", "mp3_scalefactors": "scalefactors",
-    "mp3_huff_try": "huffman_try", "mp3_huff_padded": "huffman_try",
+    
     "mp3_scalefactors_padded": "scalefactors", "mp3_exponents": "exponents",
 }
 FIXED_DSP = {
@@ -32,14 +33,15 @@ FIXED_DSP = {
     "mp3_stereo_fixed": "stereo", "mp3_imdct_fixed": "imdct", "mp3_synth_fixed": "synthesis",
 }
 HEADER = {"mpa_header_fields": "frame", "mpa_valid_header": "frame"}
-EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info": "side_info"}
+EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info": "side_info",
+                                             "mp3_huff_try": "huffman_try", "mp3_huff_padded": "huffman_try"}
 
 LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
     "libavcodec/mpegaudio_parser": PARSER,
     "libavcodec/mpegaudioenc": ENCODER,
-    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, "mpa_table_intensity"),
-    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, "mpa_table_intensity"),
+    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, ENTROPY, "mpa_table_intensity"),
+    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, ENTROPY, "mpa_table_intensity"),
     "libavcodec/mpegaudiodec_common": ("mpa_table_common",),
     "libavcodec/mpegaudiodsp": ("mpa_windows_mdct",),
     "libavcodec/mpegaudiodsp_fixed": ("mpa_windows_synthesis",),
@@ -81,6 +83,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     objects.extend(encoder_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(parser_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(decoder_objects(out, native, cc, runtime))
+    objects.extend(entropy_objects(out, native, cc, runtime))
     objects.extend(history_objects(out, native, cc, runtime))
     objects.extend(window_objects(out, native, cc, runtime))
     objects.extend(adu_objects(out, native, cc, runtime))
