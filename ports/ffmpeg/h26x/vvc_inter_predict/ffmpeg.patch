@@ -63,33 +63,17 @@
  
  // 8.5.3.5 Parametric motion vector refinement process
  static int parametric_mv_refine(const int *sad, const int stride)
-@@ -850,6 +858,7 @@
-     }
- }
- 
-+#if !CONFIG_LIBVIVE_VVC_INTER_PREDICT
- static void derive_sb_mv(VVCLocalContext *lc, MvField *mv, MvField *orig_mv, int *sb_bdof_flag,
-     const int x0, const int y0, const int sbw, const int sbh)
- {
-@@ -895,6 +904,7 @@
-         }
-     }
- }
-+#endif
- 
- static void derive_affine_mvc(MvField *mvc, const VVCFrameContext *fc, const MvField *mv,
-     const int x0, const int y0, const int sbw, const int sbh)
-@@ -965,6 +975,9 @@
-     }
+@@ -989,6 +997,9 @@
+     return (cu->pred_mode == MODE_INTER || cu->pred_mode == MODE_SKIP) && cu->tree_type != DUAL_TREE_CHROMA;
  }
  
 +#if CONFIG_LIBVIVE_VVC_INTER_PREDICT
 +#include <vvc_inter_predict/blocks.h>
 +#else
- static void predict_inter(VVCLocalContext *lc)
+ int ff_vvc_predict_inter(VVCLocalContext *lc, const int rs)
  {
      const VVCFrameContext *fc = lc->fc;
-@@ -1011,5 +1024,6 @@
+@@ -1011,5 +1022,6 @@
      //todo: refact out ciip from pred_regular_blk
      pred_regular_blk(lc, 0);
  }
