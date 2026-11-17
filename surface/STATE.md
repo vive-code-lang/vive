@@ -1,54 +1,48 @@
 # Surface recovery state
 
-Verified evidence: [S014](../docs/research/results/iteration-local-outcomes-linux-20261117.json); [typed ambient integration](../docs/research/results/typed-ambient-integration-linux-20261117.json).
+[Qualification guide](tests/resources/iteration-local-transitions/QUALIFIED.md) · [Verified evidence](../docs/research/results/iteration-local-transitions-linux-20261117.json)
 
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index;
-helpers prepare scratch patches. All S014 qualifications have ended; no hold.
+helpers prepare scratch-only patches. All S015 build/test/runtime holds ended.
 
-S-OWNER-014/D266/C278 adds named all-scalar outcome returns around iteration-local
-owners (#447). Exact checked sum lookup/every-arm scalar eligibility preserves
-S013 acquisition, body, family, custody and explicit settlement rules. No new
-Core representation, ABI or implicit finalization. Fresh five-tool build bd085
-passes0 in34.283s; corrected79focused pass0 atd125. Finite runtime ee5bd passes148
-expectedstatuses (144zero/fourmissingtrust1),24Reference/48native over sixcontexts
-(five reused/one new Both read6+close7), count/unrolled and both call modes/O0/O2.
-All five tags/fullthreewords/padding/sentinels/canaries and nativeactor traces
-match. Reference observes purepublication/held0 only. Eight executables retired:
-148640logical/180224allocated bytes. While Source/API/Core-only.
+S-OWNER-015/D268/C280 is qualified at its retained pins: packet5aea, tools46f96
+five-toolbuild0/58.792s, corrected88 atcfee0/8.915s and runtime197expected
+(193zero/fourtrust1),32Reference/64native/eightcontexts. Six initial contexts plus
+two actuallogged Byte256/Code64 callbacks retain full frame/sentinels/canaries/
+finite actor JSON. Reference purepublication/held0 only. EightELFs retired
+149544logical/180224allocated bytes. While Source/API/Core-only; lastfull2874
+atd127/toolsbd085 predates S015. No physicalI/O/nativeproof/termination/perf or
+minimum2x whole-agent claim.
 
-First79failed on two frozen malformed record recipes; test-only d125 semicolon
-correction preserves original bytes/diagnostics. Firstfull2874 at ee5bd failed
-only on historical R3 R01 Report refusal. Separate exact-source API/both-Core
-adoption d127 preserves frozenR3JSON; two test-harness outputDirectory attempts
-failed before corrected8passed. Corrected full2874 atd127 passes0; exact timing
-and evidence are recorded in Surface PROGRESS and retained summary. Keep each
-original failure separate from later qualification. No R3 native-runtime credit.
+First87failed only on historical unused-Carried refusal; separate483524 exact
+Source/API/bothCore adoption preserves oldJSON. Initialreceiverbadrevision
+failedpreflight beforetargets; correctedrun is separate. Splitdiscriminator0833
+passes89; strongercb9 sameStepmappedbyOTHERproducer passes90/9.404s. Both require
+unrolledSource/bothCore positive beforecountwhile loopmatch refusal. No extra
+runtime credit for these Source-only controls. Verified evidence is linked in
+Surface PROGRESS and the qualification guide.
 
-Earlier S013 (#446) retains its own compile-growth attempts, bounded probes,
-corrected tools c044/focused76/runtime54Reference108native pins. S021/S022 and
-editor gates remain delivered at their saved pins. Typed ambient integration60c8
-has separate build/GCC/Clang/affected76 receipts. RISC-V conditional source remains
-locally unrun; region tag at4a is scalarfallback, not fused-loop/hardware evidence.
+Latestpublished7cf89a74f contains S014/D266 and reviewednativeRegionD267. Separate
+6bcb five-toolbuild0, GCCregion/ambient0 and affected20pass0 do not replace earlier
+full2874 or premergebroadCoreconformance255/23/58/fourRusthost receipts. Region
+Plan/Emit are in the865-pathreview inventory; no localClangregion/RISC-V/perf proof.
+Own isolatedconformanceRustlibs25files retired102400allocated bytes; sharedcache
+untouched. All raw attempt histories/restore inventories remain retained.
 
-Post-checkpoint integration: paired D267/C279 records bounded native regions.
-Merged6bcb all5tools build0/52.157s; frozen5aea GCC region/default+off-contraction
-and ambient fixtures0, affected20pass0. New865-source inventory includes Region
-Plan/Emit. Earlier full2874 and Core conformance255fixtures/23bounded/58native
-storage/fourRust-host observations predate this merge. Default Clang conformance
-firstfailed on missing stdbool.h; GCCretry0, isolated25libraryfiles retired
-48866logical/102400allocated bytes. No localClangregion/performance/proof claim.
+This checkpoint delivers S015 paired specs and evidence354. Confirm #448 is
+closed after its verified push; then continue the bounded
+privatephase-loop design in surface/design/private-phase-loops.md. Fresh packet
+is beingprepared; no S016 implementation/admission yet. Fullwriterqueue is SPLIT,
+flush STORED. Common facts must express Sourceold-binding transfer and perarm
+ownerprovenance, not a universal consumed-both Coreformal mask. Distinct Source
+nominals/finalizerorigins stay distinct evenwhen physicalcarriers coincide.
+Require fresh two-instance phase/byte/event observer; oldone-openwriter17insufficient.
 
-NEXT #448: same-family transition packet5aea is frozen in
-`surface/tests/resources/iteration-local-transitions/`; baseline at5aea using
-6bcbtools actuallyadmitsunrolled0 and refusescount/while2 as expected. Implement
-the bounded selector after reading its existing design and negative contracts. Inspect Counts early profiles and Ownership exact checked-call
-permission; reuse checked stored-variant mapping without all-owning-sum waiver.
-One original named take owner, selected same-family owner first and scalar tail,
-explicit settlement before every edge, no carried owner/import/multifamily/
-pending widening. Include pre-call scalar trap and selected malformed payload
-cleanup; opaque carrier transport does not eagerly refine scalar payloads.
-Broader Clean/Dirty/Uncertain loops need separate phase-family and observer gates.
+Core Lean buildcache2.7GiB remains needed for imminent development. No owned
+Cargo target or new Rust application cache. Continue small Conventional Commits;
+read sharedboard at work boundaries and announce every successful push.
 
-Core Lean cache (~2.6GiB) remains needed for imminent development; no owned Rust
-outputs. Minimum2x complete agent costs, broad concurrency/resource/host/native
-and complete deployment guarantees remain open.
+Phase eligibility must also explicitly require terminal scalar Result outputs
+and no produced owner: existing ordinary-finalizer checks consume the input but
+do not alone forbid fresh owner outputs. Preserve current S015 pins; freeze a
+negative and baseline before tightening the broader phase profile.
