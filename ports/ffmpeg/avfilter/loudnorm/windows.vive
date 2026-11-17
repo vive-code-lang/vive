@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import state.vive
+import control.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/byte_copy.vive
+places src:bytes
+places dst history look state gains:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient multiply f64.native_expr x0 * x1
+private ambient gain_sample f64.native_expr (x0 * x1) * x2
+private ambient interpolate f64.native_expr x0 + (x2 / x3) * (x1 - x0)
+
+private fn input src kept:bytes offset big:word -> bits
+  if src.len
+    return src.u64(big)[offset]?
+  return kept.u64(big)[offset]?
+
+private fn load data:bytes offset big:word -> sample:f64
+  raw = data.u64(big)[offset]?
+  fp.from_bits sample raw
+
+private fn next position channels size -> index
+  after = position + channels
+  if after == size return 0
+  return after
+
+fn loudnorm_linear src dst, state:bytes, big:word
+  let sample gain scaled:f64
+  bits = ln_offset(state)?
+  fp.from_bits gain bits
+  for i in 0..dst.len >> 3
+    at = i << 3
+    raw = input(src,dst,at,big)?
+    fp.from_bits sample raw
+    invoke multiply sample gain scaled ?
+    dst.u64(big)[at] = scaled.bits
+    drop scaled
+
+# Warm the 210 ms peak lookahead from the beginning of the 3 s window.
+fn loudnorm_seed src, dst:bytes, history look state gains, big:word
+  if src.len
+    byte_copy_into(src,edit history)?
+  else
+    byte_copy_into(dst,edit history)?
+  index = ln_gain_index(state)?
+  let gain offset sample scaled:f64
+  gain = ln_real(gains,index << 3)?
+  bits = ln_offset(state)?
+  fp.from_bits offset bits
+  for i in 0..look.len >> 3
+    at = i << 3
+    sample = load(history,at,big)?
+    invoke gain_sample sample gain offset scaled ?
+    look.u64(big)[at] = scaled.bits
+    drop scaled
+  ln_set_read_pos(state,look.len >> 3)?
+  ln_set_look_pos state 0 ?
+  ln_set_write_pos state 0 ?
+
+fn loudnorm_ramp src, dst:bytes, history look state, gains:bytes, samples channels big:word
+  let gain end_gain offset sample scale scaled n count:f64
+  i = ln_gain_index(state)?
+  gain = loudnorm_weighted(gains,i)?
+  end_gain = loudnorm_weighted(gains,(i + 1) % 30)?
+  raw = ln_offset(state)?
+  fp.from_bits offset raw
+  ambient_f64_from_u32 samples count ?
+  read = ln_read_pos(state)?
+  write = ln_write_pos(state)?
+  ahead = ln_look_pos(state)?
+  for frame in 0..samples
+    ambient_f64_from_u32 frame n ?
+    invoke interpolate gain end_gain n count scale ?
+    for ch in 0..channels
+      at = ((frame * channels) + ch) << 3
+      raw = input(src,dst,at,big)?
+      history.u64(big)[(write + ch) << 3] = raw
+      sample = load(history,(read + ch) << 3,big)?
+      invoke gain_sample sample scale offset scaled ?
+      look.u64(big)[(ahead + ch) << 3] = scaled.bits
+      drop scaled
+    read = next(read,channels,history.len >> 3)?
+    write = next(write,channels,history.len >> 3)?
+    ahead = next(ahead,channels,look.len >> 3)?
+    drop n, scale
+  hop = ln_hop(state)?
+  ahead = (ahead + (hop - samples) * channels) % (look.len >> 3)
+  ln_set_read_pos state read ?
+  ln_set_write_pos state write ?
+  ln_set_look_pos state ahead ?
+
+# Continue the peak ring from a view onto the final input. Its trailing
+# samples are silence after the 3 s history is exhausted.
+fn loudnorm_fill src, dst:bytes, look, first sample_count position channels big:word, gain offset:f64 -> consumed
+  seen = first
+  index = position
+  stride = channels << 3
+  end = max(src.len,dst.len) / stride
+  let sample scaled:f64
+  for frame in 0..sample_count
+    for ch in 0..channels
+      bits = 0
+      if seen < end
+        at = ((seen * channels) + ch) << 3
+        raw = input(src,dst,at,big)?
+        fp.from_bits sample raw
+        invoke gain_sample sample gain offset scaled ?
+        bits = scaled.bits
+        drop scaled
+      look.u64(big)[(index + ch) << 3] = bits
+    if seen < end
+      seen += 1
+    index = next(index,channels,look.len >> 3)?
+  return seen
+
+# The unplayed 2.9 s begins just before the current lookahead read head.
+fn loudnorm_history_frame state, history:bytes, dst, channels:word
+  hop = ln_hop(state)?
+  hold = ln_lookahead(state)?
+  read = ln_read_pos(state)?
+  count = history.len >> 3
+  first = (read + count - (hold - hop) * channels) % count
+  bytes = dst.len
+  start = first << 3
+  prefix = min(bytes,history.len - start)
+  invoke byte_copy_into history[start,prefix] dst[0,prefix] ?
+  tail = bytes - prefix
+  invoke byte_copy_into history[0,tail] dst[prefix,tail] ?
+  after = (first + (bytes >> 3)) % count
+  ln_set_read_pos state after ?
