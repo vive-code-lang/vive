@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-gnutls use checked GnuTLS TLS and DTLS sessions [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_gnutls
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_gnutls && { require libvive_url_gnutls vive_url_gnutls.h vive_url_gnutls_callback -lvive_url_gnutls;
++                                avformat_extralibs="$avformat_extralibs libvive_url_gnutls_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/tls_gnutls.c
++++ b/libavformat/tls_gnutls.c
+@@ -46,6 +46,9 @@
+ 
+ #define MAX_MD_SIZE 64
+ 
++#if CONFIG_LIBVIVE_URL_GNUTLS
++#include <gnutls_material.h>
++#else
+ static int pkey_to_pem_string(gnutls_x509_privkey_t key, char *out, size_t out_sz)
+ {
+     size_t required_sz = out_sz - 1;
+@@ -329,6 +332,8 @@
+         gnutls_x509_privkey_deinit(key);
+     return ret;
+ }
++
++#endif
+ 
+ typedef struct TLSContext {
+     TLSShared tls_shared;
+@@ -386,6 +391,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_URL_GNUTLS
++#include <gnutls_session.h>
++#else
+ static int print_tls_error(URLContext *h, int ret)
+ {
+     TLSContext *c = h->priv_data;
+@@ -723,6 +731,8 @@
+     return print_tls_error(h, ret);
+ }
+ 
++#endif
++
+ static int tls_get_file_handle(URLContext *h)
+ {
+     TLSContext *c = h->priv_data;
