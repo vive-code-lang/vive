@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource AmplitudeFrame raw:word
+places: word
+places frame:AmplitudeFrame
+
+extern c make job input -> output = vamp_allocate
+extern c process job input output plane = vamp_plane
+extern c release_shell raw = vamp_free
+extern c send_shell job raw -> status = vamp_send
+
+private fn release take frame
+  unpack frame raw
+  release_shell raw either
+
+private fn forward job take frame -> status
+  unpack frame raw
+  send_shell .. ?
+
+private fn planes job input output count
+  plane = 0
+  while plane < count
+    process .. ?
+    plane +%= 1
+
+# Filter writable input directly. A shared input remains live until the last
+# plane has been read, including on a failed allocation or a refused worker.
+fn amplitude_frame job input count writable oom -> status
+  let source replacement:AmplitudeFrame, output
+  raw = input
+  pack source raw
+  if writable
+    planes job input input count else abort_input
+    forward job source status ?
+    return
+  make .. else no_output
+  raw = output
+  pack replacement raw
+  planes .. else abort_both
+  release source either
+  forward job replacement status ?
+  return
+  abort_both:
+  release replacement either
+  abort_input:
+  release source either
+  fail
+  no_output:
+  release source either
+  return oom
