@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/byte_ranges.vive
+
+places: word
+places input output dst:mutbytes
+arithmetic wrapping
+
+extern c noescape read_child job edit target:mutbytes -> got = ff_vive_crypto_read
+extern c noescape decrypt_blocks job, encrypted:bytes edit plain:mutbytes = ff_vive_crypto_decrypt
+
+# One block stays buffered until EOF distinguishes the final padding block.
+fn url_crypto_read job edit input output dst, available input_at output_at pending position ended eof_code -> status have used start left next eof
+  n, at, begin, remaining, pos, done = available, input_at, output_at, pending, position, ended
+  retry:
+  if remaining != 0 && remaining >> 63 == 0
+    width = min(dst.len, remaining)
+    invoke byte_copy_into(output[begin,width], dst[0,width]) ?
+    begin += width
+    remaining -= width
+    pos += width
+    result = width
+    goto finish
+  while n - at < 32
+    room = input.len - n
+    read_child job input[n,room] got ?
+    if got == 0 || got >> 63 != 0
+      done = 1
+      drop(got)
+      goto decrypt
+    n += got
+    drop(got)
+  decrypt:
+  blocks = (n - at) >> 4
+  if blocks == 0
+    result = eof_code
+    goto finish
+  if done == 0
+    blocks -= 1
+  bytes = blocks << 4
+  invoke decrypt_blocks(job, input[at,bytes], output[0,bytes]) ?
+  begin, remaining = 0, bytes
+  at += bytes
+  if at >= input.len / 2
+    keep = n - at
+    byte_move(edit input, at, 0, keep)?
+    n, at = keep, 0
+  if done != 0
+    # The original decoder uses the last octet even for noncanonical padding.
+    # A negative remainder means this final block supplies no output.
+    remaining -= output[bytes - 1]
+  goto retry
+  finish:
+  return result, n, at, begin, remaining, pos, done
