@@ -184,34 +184,25 @@ private fn hm_insert_at<K,V>(edit cells, edit mask pos, take hash, take key, tak
 # Replacement keeps the resident key. A duplicate insertion keeps the whole
 # resident pair. Only a refused growth returns the incoming pair to the caller.
 private fn hm_write<K,V>(edit map, take key, take value, replace) -> inserted ! key value
-  let cells, mask hash pos tag, bucket:HmBucket<K,V>, resident:K, old:V
-  unpack(map, ..)
-  hm_probe(..) else absent
-  if replace == 0
-    drop(value)
-    goto keep
-  slots.take(cells, pos, bucket) else broken
-  unpack(bucket, tag, resident, old)
-  drop(old)
-  pack(bucket, tag, resident, value)
-  slots.put(cells, pos, bucket) else broken_update
-  keep:
-  drop(key)
-  inserted = 0
-  goto done
-  absent:
-  hm_insert_at(..) else refused
-  inserted = 1
-  done:
-  pack(map, ..)
-  return
-  refused:
-  pack(map, ..)
-  fail
-  broken:
-  fault()
-  broken_update:
-  fault()
+  let hash pos tag, bucket:HmBucket<K,V>, resident:K, old:V
+  with edit map as cells mask
+    if try hm_probe(..)
+      if replace == 0
+        drop(value)
+      else
+        slots.take(cells, pos, bucket) else broken
+        unpack(bucket, tag, resident, old)
+        drop(old)
+        pack(bucket, tag, resident, value)
+        slots.put(cells, pos, bucket) else broken_update
+      drop(key)
+      return 0
+    hm_insert_at(..) ?
+    return 1
+    broken:
+    fault()
+    broken_update:
+    fault()
 
 fn map_put<K,V>(edit map, take key, take value) ! key value
   let inserted
@@ -308,14 +299,9 @@ fn map_vacant_close<K,V>(take entry:MapVacant<K,V>) -> map, key ! entry
   unpack(entry, ..)
 
 fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry value
-  let cells mask
   with move entry as map pos hash key
-    unpack(map, ..)
-    if try hm_insert_at(..)
-      pack(map, ..)
-      return
-    pack(map, ..)
-    fail
+    with edit map as cells mask
+      hm_insert_at(..) ?
 
 # The occupied value is already with the caller. Remove the resident key and
 # close the hole in its probe chain before returning the map.
