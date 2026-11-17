@@ -1,0 +1,87 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-mbedtls use checked mbedtls URL procedures [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_mbedtls
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_mbedtls && { require libvive_url_mbedtls vive_url_mbedtls.h vive_url_mbed_fingerprint -lvive_url_mbedtls;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_mbedtls_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/tls_mbedtls.c
++++ b/libavformat/tls_mbedtls.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <mbedtls/version.h>
+ #include <mbedtls/ctr_drbg.h>
+ #include <mbedtls/entropy.h>
+@@ -42,6 +43,9 @@
+ #include "libavutil/avstring.h"
+ #include "libavutil/random_seed.h"
+ 
++#if CONFIG_LIBVIVE_URL_MBEDTLS
++#include <mbed_material.h>
++#else
+ static int mbedtls_x509_fingerprint(char *cert_buf, size_t cert_sz, char **fingerprint)
+ {
+     unsigned char md[32];
+@@ -240,6 +244,8 @@
+     mbedtls_pk_free(&key);
+     return ret;
+ }
++
++#endif
+ 
+ typedef struct dtls_srtp_keys {
+     unsigned char master_secret[48];
+@@ -261,6 +267,9 @@
+     dtls_srtp_keys srtp_key;
+     struct sockaddr_storage dest_addr;
+     socklen_t dest_addr_len;
++#if CONFIG_LIBVIVE_URL_MBEDTLS
++    int read_eof;
++#endif
+ } TLSContext;
+ 
+ int ff_tls_set_external_socket(URLContext *h, URLContext *sock)
+@@ -276,6 +285,11 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_URL_MBEDTLS
++#define OFFSET(x) offsetof(TLSContext,x)
++#include <mbed_session.h>
++#include <mbed_log.h>
++#else
+ #if defined(MBEDTLS_SSL_DTLS_SRTP)
+ static void dtls_srtp_key_derivation(void *p_expkey,
+                                      mbedtls_ssl_key_export_type secret_type,
+@@ -765,6 +779,8 @@
+     TLSContext *s = h->priv_data;
+     return ffurl_get_short_seek(s->tls_shared.tcp);
+ }
++
++#endif
+ 
+ static const AVOption options[] = {
+     TLS_COMMON_OPTIONS(TLSContext, tls_shared), \

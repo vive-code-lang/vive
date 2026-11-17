@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Mbed TLS certificate material, Copyright (c) 2018 Thomas Volkert.
+import ../tls/fingerprint.vive
+places: word
+arithmetic wrapping
+
+extern c key_action job stage -> status = ff_vive_mbed_key_action
+extern c cert_action job stage -> status = ff_vive_mbed_cert_action
+extern c pem_read job field -> status size = ff_vive_mbed_pem_read
+extern c material_action job stage -> status = ff_vive_mbed_material_action
+extern c material_error job area stage status = ff_vive_mbed_material_error
+
+fn url_mbed_key job -> status
+  static for stage in [0,1,2]
+    rc = key_action(job, stage)?
+    if rc != 0
+      material_error job 0 stage rc ?
+      return rc
+  return 0
+
+fn url_mbed_certificate job -> status
+  # Seed the generator, select issuer and subject, set the version and digest,
+  # assign a random serial, set one year's validity and write a signed PEM.
+  static for stage in [0,1,2,3,4,5,6,7,8]
+    rc = cert_action(job, stage)?
+    if rc != 0
+      material_error job 1 stage rc ?
+      return rc
+  return 0
+
+fn url_mbed_generate job -> status
+  static for stage in [0,1,2,3]
+    rc = material_action(job, stage)?
+    if rc != 0
+      if stage == 3
+        material_error job 2 stage rc ?
+      return rc
+  return 0
+
+fn url_mbed_load job key_cap cert_cap small -> status
+  rc, k = pem_read(job, 0)?
+  if rc >> 63 != 0
+    material_error job 3 0 rc ?
+    return rc
+  rc, c = pem_read(job, 1)?
+  if rc >> 63 != 0
+    material_error job 3 1 rc ?
+    return rc
+  if key_cap <= k || cert_cap <= c
+    material_error job 3 2 small ?
+    return small
+  rc = material_action(job, 4)?
+  if rc != 0
+    material_error job 2 3 rc ?
+    return rc
+  return material_action(job, 5)?
+
+fn url_mbed_copy_pem src:bytes edit dst:mutbytes
+  for i in 0..src.len
+    dst[i] = src[i]
+  dst[src.len] = 0
+
+fn url_mbed_fingerprint digest:bytes edit dst:mutbytes -> count
+  return tls_fingerprint(digest, edit dst)?
