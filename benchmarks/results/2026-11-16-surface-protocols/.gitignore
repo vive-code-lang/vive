@@ -724,3 +724,14 @@
 /field-cursors/table-equivalence.lean
 /field-cursors/worker-controls.json
 # end
+
+# evidence-2026-11-05/logical-surface-settlement-20261117.tar.gz
+/resource-settlement/changed-modules.txt
+/resource-settlement/checked-differences.txt
+/resource-settlement/checked-operations.lean
+/resource-settlement/count.txt
+/resource-settlement/generic-alias.lean
+/resource-settlement/generic-alias.txt
+/resource-settlement/native-caller.txt
+/resource-settlement/roots.txt
+# end
