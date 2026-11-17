@@ -15,8 +15,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
   pixels = w *% h
   size = src.len
   pal = palette.len
-  entries = 0
-  transparent = 0
+  entries, transparent = 0, 0
   if pal == 0
     max = pixels <<% 2
     guard max == size
@@ -51,8 +50,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
   done:
   # Two sets of five prefix trees, 25-byte header, byte alignment and RIFF pad.
   bound = max +% 128
-  colors = entries
-  alpha = transparent
+  colors, alpha = entries, transparent
 
 # Return one RRGGBBAA word for any of the three entropy image roles. The
 # palette table encodes per-channel differences. The indexed image bundles
@@ -82,9 +80,7 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
   x = block <<% packing
   at +%= x
   width = 8 >>% packing
-  shift = 0
-  packed = 0
-  n = 0
+  shift, packed, n = 0, 0, 0
   index:
   index = src[at]
   index <<%= shift
@@ -104,8 +100,7 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
 private fn webp_image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
   i = 0
   first = webp_sample(src, i, mode, w, packing)?
-  i = 1
-  variable = 0
+  i, variable = 1, 0
   while i < count
     pixel = webp_sample(src, i, mode, w, packing)?
     changed = pixel ^ first
@@ -147,26 +142,22 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   v = alpha <<% 28
   header +%= v
   dst.u32le[21] = header
-  pos = 200
-  packing = 0
+  pos, packing = 200, 0
   if colors == 0
-    v = 0
-    bits = 1
+    v, bits = 0, 1
     webp_put(dst, edit pos, v, bits)?
     mode = 0
     pixels = w *% h
     goto image
   # Transform-present flag and type 3 (color indexing), then table length.
-  v = 7
-  bits = 3
+  v, bits = 7, 3
   webp_put(dst, edit pos, v, bits)?
   v = colors -% 1
   bits = 8
   webp_put(dst, edit pos, v, bits)?
   mode = 1
   webp_image(palette, edit dst, edit pos, colors, mode, w, packing)?
-  v = 0
-  bits = 1
+  v, bits = 0, 1
   webp_put(dst, edit pos, v, bits)?
   drop(packing)
   webp_packing(colors, packing)?

@@ -61,11 +61,7 @@ fn imagepipe_jpeg(src, logical) -> score
   guard value == 0xffd8 else no
   bytes.read(value, src, 0, u32be) else no
   guard value != 0xffd8fff7 else no
-  at = 2
-  state = 0xd8
-  tagged = 0
-  repeated = 1
-  event = 0
+  at, state, tagged, repeated, event = 2, 0xd8, 0, 1, 0
   scan:
   next = at + 1
   if next < logical

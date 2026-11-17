@@ -25,8 +25,7 @@ private fn jpeg_scan_tag(src, edit pos byte)
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
 fn jpeg_find_marker(src) -> used marker
   n = src.len
-  start = 0
-  tag = 0
+  start, tag = 0, 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -37,12 +36,10 @@ fn jpeg_find_marker(src) -> used marker
   jpeg_scan_tag(src, edit pos, edit tag)?
   start = pos
   guard tag >= 192, tag <= 254 else search
-  marker = tag
-  used = start
+  marker, used = tag, start
   return
   absent:
-  marker = 0
-  used = n
+  marker, used = 0, n
 
 # A stuffed FF00 emits one FF. A restart marker is consumed, while the
 # following ordinary marker is left for the outer frame parser.
@@ -50,9 +47,7 @@ signature unescape_signature(src, edit dst:mutbytes, padding) -> used written
 fn jpeg_unescape: unescape_signature
   let copied
   n = src.len
-  start = 0
-  out = 0
-  tag = 0
+  start, out, tag = 0, 0, 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -81,8 +76,7 @@ fn jpeg_unescape: unescape_signature
   start = n
   finish:
   invoke byte_fill(dst, out, padding, 0) ?
-  written = out
-  used = start
+  written, used = out, start
 
 arithmetic checked
 
@@ -90,9 +84,7 @@ arithmetic checked
 # unaligned when the next run of verbatim bytes arrives.
 fn jpeg_unescape_ls: unescape_signature
   n = src.len
-  start = 0
-  bits = 0
-  tag = 0
+  start, bits, tag = 0, 0, 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -121,5 +113,4 @@ fn jpeg_unescape_ls: unescape_signature
   invoke bits_write(dst, bits, fill, 0) ?
   size = bits >> 3
   invoke byte_fill(dst, size, padding, 0) ?
-  written = size
-  used = start
+  written, used = size, start

@@ -85,9 +85,7 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
   stride = w << 2
   across = 1 << tile
   across = across + w - 1 >> tile
-  x = 0
-  y = 0
-  at = 0
+  x, y, at = 0, 0, 0
   while y < h
     column:
     if x < w

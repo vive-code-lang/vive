@@ -26,9 +26,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   if count <<% 2 > available
     step = 3
     guard count *% 3 <= available else short
-  i = 0
-  at = start
-  out = 0
+  i, at, out = 0, start, 0
   entry:
   guard i < count else done
   if step == 3
@@ -112,8 +110,7 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   copy = max(copy, active)
   grid:
   byte_rows_readable(first, left, suffix_at, right, copy, height, pitch)?
-  pos = 0
-  y = 0
+  pos, y = 0, 0
   while y < height
     line = stride
     guard !(bpp in [1, 4]) else source_row

@@ -4,9 +4,7 @@ places: word
 # arrive in and accumulate their canonical codes from the most significant end.
 fn webp_read(src:bytes, edit pos, width) -> value
   guard width <= 24
-  result = 0
-  shift = 0
-  left = width
+  result, shift, left = 0, 0, width
   while 0 < left
     offset = pos & 7
     byte = src[pos >> 3]

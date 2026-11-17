@@ -19,9 +19,7 @@ fn jpeg_block_address(edit state, index bx by, edit start)
   start += base
 
 private fn jpeg_eob(src, shift, edit pos byte left extra)
-  bits = 0
-  n = 0
-  bit = 0
+  bits, n, bit = 0, 0, 0
   while n != shift
     jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
     bits <<= 1
@@ -76,8 +74,7 @@ private fn jpeg_progress_ac: jpeg_signature
   se = state[78]?
   al = state[80]?
   end = se +% 1
-  sym = 0
-  value = 0
+  sym, value = 0, 0
   repeat
     jpeg_huff(src, table, edit pos, edit byte, edit left, edit sym)?
     run = sym >> 4
@@ -150,8 +147,7 @@ private fn jpeg_refine_ac: jpeg_signature
     new = 0 -% power
     goto walk
   if zeros == 15
-    mode = 2
-    zeros = 16
+    mode, zeros = 2, 16
     goto walk
   jpeg_eob(src, zeros, edit pos, edit byte, edit left, edit eob)?
   state[81] = eob

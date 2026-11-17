@@ -72,9 +72,7 @@ private fn jpeg_dht: jpeg_signature
     state[slot] = pos
     last = pos +% 16
     guard last <= end
-    at = pos
-    left = 1
-    symbols = 0
+    at, left, symbols = pos, 1, 0
     repeat
       count = src[at]
       left <<%= 1
@@ -149,9 +147,7 @@ private fn jpeg_geometry(edit state)
   state[3] = layout
   state[5] = mh
   state[6] = mv
-  i = 0
-  offset = 0
-  base = 0
+  i, offset, base = 0, 0, 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -187,9 +183,7 @@ private fn jpeg_lossless_sizes(edit state)
   w = w + mh - 1
   nx = w / mh
   n = state[2]?
-  total = 0
-  base = 0
-  i = 0
+  total, base, i = 0, 0, 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -218,9 +212,7 @@ private fn jpeg_progressive_sizes(edit state)
   nx = w / mh
   ny = h / mv
   n = state[2]?
-  base = 0
-  i = 0
-  total = 0
+  base, i, total = 0, 0, 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -242,8 +234,7 @@ private fn jpeg_progressive_sizes(edit state)
 # Frame component identifiers are arbitrary distinct bytes. Apply a color
 # interpretation to a named tuple only when every identifier matches.
 private fn jpeg_unique_component(edit state, count id)
-  i = 0
-  base = 0
+  i, base = 0, 0
   search:
   if i != count
     invoke jpeg_component(i, base) ?
@@ -255,8 +246,7 @@ private fn jpeg_unique_component(edit state, count id)
 
 private fn jpeg_color_names(edit state, count profile)
   guard count != 1 else done
-  i = 0
-  base = 0
+  i, base = 0, 0
   repeat
     invoke jpeg_component(i, base) ?
     id = state[base]?
@@ -323,9 +313,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   state[1] = h
   state[2] = n
   state[8] = tag
-  i = 0
-  units = 0
-  base = 0
+  i, units, base = 0, 0, 0
   repeat
     invoke jpeg_component(i, base) ?
     id = src[pos]
@@ -340,8 +328,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
     guard n == 1 else store
     grayscale:
     # A noninterleaved grayscale MCU is one data unit regardless of its factors.
-    x = 1
-    y = 1
+    x, y = 1, 1
     store:
     at = base +% 1
     state[at] = x
@@ -533,8 +520,7 @@ private fn jpeg_dct_color_layout(edit state, n)
   w = state[0]?
   h = state[1]?
   size = w * h
-  base = 0
-  i = 0
+  base, i = 0, 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -627,9 +613,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   state[80] = al
   state[81] = 0
   used = state[69]?
-  mask = 0
-  base = 0
-  i = 0
+  mask, base, i = 0, 0, 0
   repeat
     id = src[pos]
     index = 0

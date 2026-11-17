@@ -52,9 +52,7 @@ private fn qtre_offset(y height pitch flipped) -> at
   return (height - y - 1) * pitch
 
 private fn qtre_equal(src prev, a b count) -> equal
-  left = count
-  cur = a
-  old = b
+  left, cur, old = count, a, b
   while left >= 8
     x = src.u64le[cur]
     y = prev.u64le[old]
@@ -94,20 +92,13 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
   at = i * 8
   work.u32le[at] = 0
   best = 0x3fffffff
-  next = best
-  bestAt = width
-  nextAt = width
+  next, bestAt, nextAt = best, width, width
   bulk = unit + 1
-  skip = 0
-  repeat = 0
-  neighbor = 0
+  skip, repeat, neighbor = 0, 0, 0
   repeat
     i -= 1
     if i + 127 < bestAt
-      best = next
-      bestAt = nextAt
-      next = 0x3fffffff
-      nextAt = width
+      best, bestAt, next, nextAt = next, nextAt, 0x3fffffff, width
     if i == 0
       static for field in [bulk, best, next]
         field += 1
@@ -116,12 +107,9 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     cost += bulk
     guard cost <= next else current
     if cost <= best
-      next = 0x3fffffff
-      best = cost
-      bestAt = j
+      next, best, bestAt = 0x3fffffff, cost, j
       goto current
-    next = cost
-    nextAt = j
+    next, nextAt = cost, j
     current:
     at = i * unit
     j = base + at
@@ -140,8 +128,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     skipcost -= 1
     goto repeated
     no_skip:
-    skip = 0
-    skipcost = 0
+    skip, skipcost = 0, 0
     repeated:
     guard repeat != 0, here == neighbor else one
     repeat += 1
@@ -163,9 +150,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     skip_or_bulk:
     guard skip != 0 else use_bulk
     use_skip:
-    cost = skipcost
-    code = 0
-    step = skip
+    cost, code, step = skipcost, 0, skip
     goto save
     use_bulk:
     cost = best
@@ -244,8 +229,7 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   guard bound <= n
   row = groups * unit
   qtre_plane(src, height, row, pitch, flipped)?
-  first = 0
-  end = height
+  first, end = 0, height
   n = prev.len
   guard n != 0, gop != 0 else keyframe
   divmod(y, field, ordinal, gop) ?

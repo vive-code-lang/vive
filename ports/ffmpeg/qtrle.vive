@@ -15,9 +15,7 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   bytes.read(field, src, 4, u16be) ?
   field &= 8
   if field == 0
-    start = 0
-    lines = height
-    pos = 6
+    start, lines, pos = 0, height, 6
     goto rows
   guard 14 <= stop
   bytes.read(start, src, 6, u16be) ?
@@ -27,9 +25,7 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   end = start +% lines
   guard end <= height
   guard lines != 0 else unchanged
-  row = start
-  row_at = 0
-  changed = 0
+  row, row_at, changed = start, 0, 0
   guard paint != 0 else line
   guard flipped <= 1
   rowbytes = width *% 3
@@ -69,12 +65,10 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
       goto command
     if byte < 128
       run = byte
-      copies = run
-      step = 3
+      copies, step = run, 3
       goto span
     run = 256 -% byte
-    copies = 1
-    step = 0
+    copies, step = 1, 0
     span:
     guard run <= width -% col
     pixels = copies *% 3

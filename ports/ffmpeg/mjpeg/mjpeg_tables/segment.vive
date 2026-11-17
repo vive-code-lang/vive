@@ -26,12 +26,9 @@ fn jpeg_marker_length(src:bytes) -> used declared payload valid
 fn jpeg_restart(src:bytes) -> used interval valid
   let parsed declared body accepted
   parsed, declared, body, accepted = jpeg_marker_length(src)?
-  cursor = parsed
-  value = 0
-  ready = 0
+  cursor, value, ready = parsed, 0, 0
   guard accepted == 1, declared == 4 else done
   value = src.u16be[2]
-  ready = 1
-  cursor = 4
+  ready, cursor = 1, 4
   done:
   return cursor, value, ready

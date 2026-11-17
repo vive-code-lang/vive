@@ -56,9 +56,7 @@ private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> writ
   limit = n -% bpp
   lane = 0
   lane_start:
-  i = lane
-  left = 0
-  corner = 0
+  i, left, corner = lane, 0, 0
   pixel:
   if previous_n == 0
     above = 0
@@ -68,8 +66,7 @@ private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> writ
   bytes.load(value, src, i) ?
   png_pixel(..) ?
   bytes.store(dst, i, value) ?
-  left = value
-  corner = above
+  left, corner = value, above
   drop value, above
   if i < limit
     i +%= bpp
@@ -141,8 +138,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   shift = bpp <<% 3
   back = 64 -% shift
   last = shift -% 8
-  carry = 0
-  i = 0
+  carry, i = 0, 0
   group:
   guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?

@@ -44,8 +44,7 @@ fn png_file_extent(w h bits interlace) -> filtered
   static for field in [w, h]
     guard field <= 0x4000000
   guard w * h <= 0x4000000, interlace <= 1
-  size = 0
-  pass = interlace
+  size, pass = 0, interlace
   last = interlace * 7
   repeat
     png_file_pass_size(w, h, bits, pass, edit size)?
@@ -54,8 +53,7 @@ fn png_file_extent(w h bits interlace) -> filtered
   filtered = size
 
 private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key, edit at, stride)
-  remaining = cols
-  bit = 0
+  remaining, bit = cols, 0
   repeat
     pixel = png_file_pixel(row, pal, trans, bit, layout, key)?
     out.u32be[at] = pixel
@@ -113,8 +111,7 @@ fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interla
   pal_size = png_file_chunk_size(src, pal)?
   trns_size = png_file_chunk_size(src, trns)?
   png_file_key(src[trns,trns_size], ..) ?
-  pos = 0
-  pass = interlace
+  pos, pass = 0, interlace
   last = interlace * 7
   repeat
     png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], ..) ?

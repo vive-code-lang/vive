@@ -7,13 +7,9 @@ arithmetic wrapping
 # Parse one transform and derive both the entropy subimage dimensions and the
 # width of the image encoded after it. Kind four marks the end of the list.
 fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
-  pos = start
-  width = 1
+  pos, width = start, 1
   v = webp_read(src, edit pos, width)?
-  tile = 0
-  x = 0
-  y = 0
-  encoded = w
+  tile, x, y, encoded = 0, 0, 0, w
   if v == 0
     type = 4
     goto done
@@ -122,8 +118,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   mask = 1 << width
   mask -= 1
   palette_n = palette.len
-  y = 0
-  n = 0
+  y, n = 0, 0
   while y < h
     row:
     row = y * stride

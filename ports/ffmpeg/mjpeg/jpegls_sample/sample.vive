@@ -85,8 +85,7 @@ private fn jls_reconstruct(pred error near maxval span) -> out
 
 private fn jls_regular_sample(job ctx pred near maxval span) -> out
   if ctx < 0x8000000000000000
-    q = ctx
-    sign = 0
+    q, sign = ctx, 0
     goto read
   q = 0 - ctx
   sign = 1
@@ -155,14 +154,12 @@ private fn jls_interrupt_sample(job left above shift exponent near maxval span) 
 fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
   let q0 q1 q2 p0 p1 p2 x y z exponent
   n = dst.len
-  index = prior_index
-  at = 0
+  index, at = prior_index, 0
   pixel:
   guard at < n else finish
   above = last.u24le[at]
   if at == 0
-    left = above
-    diagonal = edge
+    left, diagonal = above, edge
     goto lookahead
   prev = at - 3
   left = dst.u24le[prev]

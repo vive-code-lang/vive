@@ -73,24 +73,13 @@ private fn jpeg_saturate16(edit value)
 # Mode 3 follows x86 SSE2/AVX, including signed row saturation and a
 # wrapping word-sized column bias. JPEG supplies its level shift before IDCT.
 fn jpeg_idct_stock(edit block:owner, method precision)
-  weights = precision
-  rowshift = 11
-  colshift = 20
-  colbias = 32
-  rowround = 1024
-  maximum = 255
+  weights, rowshift, colshift, colbias, rowround, maximum = precision, 11, 20, 32, 1024, 255
   guard precision != 8 else offsets
-  maximum = 4095
-  colbias = 2
+  maximum, colbias = 4095, 2
   if method == 3
-    weights = 0
-    rowshift = 15
-    colshift = 16
-    rowround = 16384
+    weights, rowshift, colshift, rowround = 0, 15, 16, 16384
     goto offsets
-  rowshift = 16
-  colshift = 17
-  rowround = 32768
+  rowshift, colshift, rowround = 16, 17, 32768
   offsets:
   value = block[0]?
   value += 4 << precision
@@ -127,8 +116,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
     x += 1
     guard x < 8 -> sparse_copy, next_row
     row_x:
-    k = 0
-    sum = rowround
+    k, sum = 0, rowround
     repeat
       at = y << 3
       at += k
@@ -159,8 +147,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
   repeat
     x = 0
     repeat
-      k = 0
-      sum = 0
+      k, sum = 0, 0
       repeat
         at = k << 3
         at = at + x + 64

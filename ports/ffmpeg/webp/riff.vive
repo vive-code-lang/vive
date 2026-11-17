@@ -62,8 +62,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
       w = (v & 0x3fff) +% 1
       h = (v >> 14 & 0x3fff) +% 1
       a = v >> 28 & 1
-      image = data
-      image_n = size
+      image, image_n = data, size
       guard extended != 0 else advance
       guard w == canvas_w, h == canvas_h
       goto advance

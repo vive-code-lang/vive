@@ -39,12 +39,9 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   let next
   dst.u64be[0] = 0x89504e470d0a1a0a
   write dst[16] u32be(w, h)
-  at = 24
-  pos = 24
-  count = 5
+  at, pos, count = 24, 24, 5
   apng_copy(src, at, dst, edit pos, count)?
-  kind = 0x49484452
-  n = 13
+  kind, n = 0x49484452, 13
   png_encode_chunk(dst[8,25], kind, n, framed)?
   drop(framed)
   pos = 33
@@ -74,7 +71,6 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
     at = next
     drop kind, n, data, next
   guard at == end
-  kind = 0x49454e44
-  n = 0
+  kind, n = 0x49454e44, 0
   png_encode_chunk(dst[pos,12], kind, n, framed)?
   written = pos + framed
