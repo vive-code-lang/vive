@@ -326,6 +326,12 @@ def build(args):
         flags = [flag for flag in flags if flag not in ("--enable-ffplay", "--disable-ffplay")]
         flags += ["--enable-sdl2", "--enable-ffplay"] if ffplay else ["--disable-ffplay"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
+        if mode == "stock":
+            pkg_config = shutil.which("pkg-config")
+            for package in PACKAGES:
+                for flag, module in package.stock_pkgconfig:
+                    if pkg_config and subprocess.run([pkg_config, "--exists", module], env=env).returncode == 0:
+                        flags.append(flag)
         ldflags = list(sdl_rpath)
         if mode == "vive":
             apply_patches(stock, src, out)

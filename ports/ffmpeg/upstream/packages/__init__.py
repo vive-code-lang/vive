@@ -21,6 +21,7 @@ class Package:
 
     # Source-only command components are linked into this program after configure.
     program_library: tuple[str, str] | None = None
+    stock_pkgconfig: tuple[tuple[str, str], ...] = ()
 
     @property
     def upstream_patch(self):
