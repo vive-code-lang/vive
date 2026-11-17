@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavutil/pixdesc.c. Each row is enum ID (big-endian u16) and public spelling.
+
+table pd_color_range u8
+  0 0 "unknown" 0
+  0 1 "tv" 0
+  0 2 "pc" 0
+end
+
+table pd_color_primaries u8
+  0 0 "reserved" 0
+  0 1 "bt709" 0
+  0 2 "unknown" 0
+  0 3 "reserved" 0
+  0 4 "bt470m" 0
+  0 5 "bt470bg" 0
+  0 6 "smpte170m" 0
+  0 7 "smpte240m" 0
+  0 8 "film" 0
+  0 9 "bt2020" 0
+  0 10 "smpte428" 0
+  0 11 "smpte431" 0
+  0 12 "smpte432" 0
+  0 22 "ebu3213" 0
+  1 0 "vgamut" 0
+end
+
+table pd_color_transfer u8
+  0 0 "reserved" 0
+  0 1 "bt709" 0
+  0 2 "unknown" 0
+  0 3 "reserved" 0
+  0 4 "bt470m" 0
+  0 5 "bt470bg" 0
+  0 6 "smpte170m" 0
+  0 7 "smpte240m" 0
+  0 8 "linear" 0
+  0 9 "log100" 0
+  0 10 "log316" 0
+  0 11 "iec61966-2-4" 0
+  0 12 "bt1361e" 0
+  0 13 "iec61966-2-1" 0
+  0 14 "bt2020-10" 0
+  0 15 "bt2020-12" 0
+  0 16 "smpte2084" 0
+  0 17 "smpte428" 0
+  0 18 "arib-std-b67" 0
+  1 0 "vlog" 0
+end
+
+table pd_color_space u8
+  0 0 "gbr" 0
+  0 1 "bt709" 0
+  0 2 "unknown" 0
+  0 3 "reserved" 0
+  0 4 "fcc" 0
+  0 5 "bt470bg" 0
+  0 6 "smpte170m" 0
+  0 7 "smpte240m" 0
+  0 8 "ycgco" 0
+  0 9 "bt2020nc" 0
+  0 10 "bt2020c" 0
+  0 11 "smpte2085" 0
+  0 12 "chroma-derived-nc" 0
+  0 13 "chroma-derived-c" 0
+  0 14 "ictcp" 0
+  0 15 "ipt-c2" 0
+  0 16 "ycgco-re" 0
+  0 17 "ycgco-ro" 0
+end
+
+table pd_chroma_location u8
+  0 0 "unspecified" 0
+  0 1 "left" 0
+  0 2 "center" 0
+  0 3 "topleft" 0
+  0 4 "top" 0
+  0 5 "bottomleft" 0
+  0 6 "bottom" 0
+end
+
+table pd_alpha_mode u8
+  0 0 "unspecified" 0
+  0 1 "premultiplied" 0
+  0 2 "straight" 0
+end
