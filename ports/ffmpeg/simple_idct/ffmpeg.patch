@@ -1,0 +1,27 @@
+--- a/configure
++++ b/configure
+@@ -247,2 +247,3 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
++  --enable-libvive-simple-idct use checked fixed inverse transforms [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+@@ -2059,2 +2060,3 @@
+     libklvanc
++    libvive_simple_idct
+     libkvazaar
+@@ -7285,2 +7287,4 @@
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
++enabled libvive_simple_idct && { require libvive_simple_idct simple_idct_vive.h vive_idct_compact -lvive_simple_idct;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_simple_idct_extralibs"; }
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+--- a/libavcodec/simple_idct.c
++++ b/libavcodec/simple_idct.c
+@@ -31,2 +31,6 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_SIMPLE_IDCT
++#include <simple_idct_adapter.h>
++#else
+ #define IN_IDCT_DEPTH 16
+@@ -232 +236,2 @@
+ }
++#endif
