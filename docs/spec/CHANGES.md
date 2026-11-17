@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 234 / contract 246 — destinations introduced by direct calls
+
+S-FRAME-001 can introduce a typed local in a vacant formal position of an expanded, visible procedure frame. Existing destinations keep their types. Explicit type arguments specialize a generic result, and scoped result roots follow the supplied input places. The call’s Core exit masks govern later uses on both edges.
+
 ## Draft 233 / contract 245 — quoted byte sets
 
 S-FRAME-001 accepts a literal byte set as the right operand of `in`. It evaluates the word once and tests membership in the decoded bytes. Every decoded octet has its usual value, including zero. This uses the existing Core comparison and word operations.
@@ -4301,3 +4305,5 @@ Interface review at `e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d`: Reviewed importe
 Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped record field ranges, inference sites and both cleanup paths against explicit positional bindings.
 
 Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering.
+
+Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explicit and forwarded result slots, generic substitution and borrow roots, including separate storage for anonymous discards on success and recovery on refusal.
