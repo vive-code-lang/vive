@@ -59,7 +59,7 @@ fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> ->
 
 fn splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
   drain = &splice.removed
-  if try drain_len(drain, count) return
+  if try drain_len(.., count) return
   fail
 
 namespace

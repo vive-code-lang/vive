@@ -31,4 +31,4 @@ fn capacity_grow edit cap val shift
 fn capacity_for(edit cap, need)
   shift = 1
   while need > cap
-    capacity_grow(edit cap, shift)?
+    capacity_grow(..)?

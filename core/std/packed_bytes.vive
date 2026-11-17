@@ -91,15 +91,15 @@ private fn write_packed_prefix: packed_prefix_signature
     until !tail
 
 fn packed_write edit key edit out:mutbytes offset
-  size = packed_len(edit key)?
-  write_packed_prefix(edit key, edit out, offset, size)?
+  size = packed_len(..)?
+  write_packed_prefix(..)?
 
 namespace packed
 
 fn write_prefix: packed_prefix_signature
-  limit = len(edit key)?
+  limit = len(..)?
   guard size <= limit
-  write_packed_prefix(edit key, edit out, offset, size)?
+  write_packed_prefix(..)?
 
 private fn extent val size -> words
   whole = size >> 3
@@ -161,14 +161,14 @@ fn packed_store_prefix edit key:PackedBytes val index wire count
 fn packed_set edit key:PackedBytes index byte
   guard byte <= 255
   wire = byte <<% 56
-  packed_store_prefix(edit key, index, wire, 1)?
+  packed_store_prefix(.., 1)?
 
 # Load the next one to eight bytes, left-aligned in a big-endian word.
 # Ignore every byte after the caller's logical limit, including spare space.
 namespace packed
 
 fn prefix_word edit key, index limit -> window
-  capacity = len(edit key)?
+  capacity = len(..)?
   guard index < limit, limit <= capacity else refused
   data = &key.data
   slot = index >> 3
@@ -268,7 +268,7 @@ fn copy_range edit dest:PackedBytes edit source:ref<PackedBytes> val at start co
 # prefix is counted when its last word also contains unused capacity.
 fn ascii_end edit key, start limit -> next
   let other
-  capacity = len(edit key)?
+  capacity = len(..)?
   guard start <= limit, limit <= capacity else refused
   data = &key.data
   at = start

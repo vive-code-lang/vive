@@ -23,7 +23,7 @@ fn borrow_len data edit view -> size
     size = stop - first
 
 fn borrow_is_empty data edit view -> empty
-  size = borrow_len(data, edit view)?
+  size = borrow_len(..)?
   empty = size == 0
 
 namespace

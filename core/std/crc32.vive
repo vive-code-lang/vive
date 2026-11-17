@@ -2,4 +2,4 @@
 import crc32_portable.vive
 
 fn crc32_ieee_update src:bytes edit crc:word
-  crc32_ieee_update_portable(src, edit crc)?
+  crc32_ieee_update_portable(..)?

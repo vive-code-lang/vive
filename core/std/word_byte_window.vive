@@ -51,17 +51,17 @@ fn prefix edit words edit view val index width -> value
   slot = start >> 3
   skip = start & 7
   shift = skip <<% 3
-  first_word = window_word(edit words, slot)?
+  first_word = window_word(..)?
   first_word <<%= shift
   if width > (8 -% skip)
     slot +%= 1
-    next = window_word(edit words, slot)?
+    next = window_word(..)?
     first_word |= next >>% 64 -% shift
   pad = 8 -% width <<% 3
   value = first_word >>% pad <<% pad
 
 fn get edit words edit view val index -> byte
-  prefix = prefix(edit words, edit view, index, 1)?
+  prefix = prefix(.., 1)?
   byte = prefix >> 56
 
 fn read_be64 edit words edit view val index -> value = prefix(edit words, edit view, index, 8)?

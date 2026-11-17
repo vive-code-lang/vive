@@ -54,7 +54,7 @@ fn encode src edit dst, alphabet -> used
   if 3 < left
     value = src.u32be[pos]
     value >>= 8
-    write_quad(edit dst, out, alphabet, value)?
+    write_quad(edit dst, out, ..)?
     pos +%= 3
     out +%= 4
     goto quantum
@@ -71,7 +71,7 @@ fn encode src edit dst, alphabet -> used
   small = src[next]
   value |= small
   last:
-  write_quad(edit dst, out, alphabet, value)?
+  write_quad(edit dst, out, ..)?
   out +%= 4
   guard left != 3 else done
   dst[out -% 1] = 61
@@ -188,7 +188,7 @@ fn decode_prefix src edit dst, table -> consumed written
     out +%= 3
     goto next
     limited:
-    store_prefix(dst, edit out, value, count)?
+    store_prefix(dst, edit out, ..)?
     pos +%= count
     guard count == 4 -> next, done
   guard left != 0 else done
@@ -200,9 +200,9 @@ fn decode_prefix src edit dst, table -> consumed written
     word |= c
     shift -%= 8
     read +%= 1
-  read_quad(table, word, edit value, edit count)?
+  read_quad(..)?
   count = min(left, count)
-  store_prefix(dst, edit out, value, count)?
+  store_prefix(dst, edit out, ..)?
   pos +%= count
   done:
   return pos, out

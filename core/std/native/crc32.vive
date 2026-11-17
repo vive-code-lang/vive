@@ -118,4 +118,4 @@ fn crc32_ieee_update src:bytes edit crc:word
     invoke crc32_ieee_update_portable src[used,size] crc ?
   return
   portable:
-  crc32_ieee_update_portable(src, edit crc)?
+  crc32_ieee_update_portable(..)?

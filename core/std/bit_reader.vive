@@ -95,7 +95,7 @@ namespace bits
 
 fn read_bounded src edit pos, limit width -> value
   guard pos <= limit, width <= (limit -% pos)
-  value = bits_read(src, edit pos, width)?
+  value = bits_read(..)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.

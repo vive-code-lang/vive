@@ -183,7 +183,7 @@ fn append<T>(edit deq donor:Deque<T>)
   let src dst:slots<T>, sh dh
   unpack donor src sh
   count = src.len
-  if try deque_reserve(deq, count)
+  if try deque_reserve(.., count)
     unpack deq dst dh
     dest = dst.len
     dest = dh + dest

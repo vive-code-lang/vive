@@ -19,7 +19,7 @@ fn byte_rows_end base width rows pitch -> end
 private fn grid_end base width rows pitch -> end
   if rows > 1
     guard width <= pitch
-  end = byte_rows_end(base, width, rows, pitch)?
+  end = byte_rows_end(..)?
 
 # Return 0 for separate envelopes, 1 for disjoint active rows in overlapping
 # envelopes, or 2 for intersecting active bytes. Touching endpoints are disjoint.
