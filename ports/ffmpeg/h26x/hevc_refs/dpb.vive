@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg HEVC decoded picture buffer, copyright 2012–2013 Guillaume Martres
+# and Gildas Cocherel.
+places: word
+arithmetic wrapping
+
+# layer and context are borrowed FFmpeg objects. The adapter exposes slot
+# fields, AVFrame custody and FIFO publication. POCs cross as 32-bit patterns.
+extern c layer_at context index -> layer = ff_vive_hdpb_layer
+extern c slot layer index -> live poc flags base = ff_vive_hdpb_slot
+extern c output_flags layer index -> flags = ff_vive_hdpb_flags
+extern c release layer index mask = ff_vive_hdpb_release
+extern c emit context layer index corrupt -> status = ff_vive_hdpb_emit
+extern c log_output context layer index output = ff_vive_hdpb_log
+
+fn hevc_ref_flags flags mask -> remaining
+  value = flags & (mask ^ 0xffffffff)
+  if value == 16
+    return 0
+  return value
+
+fn hevc_ref_mark flags type -> marked
+  return (flags & 0xfffffff9) | type
+
+fn hevc_ref_ctb x y shift width -> raster
+  return (y >> shift) * width + (x >> shift)
+
+# Both the duplicate-picture test and reference lookup require the first
+# occupied match in DPB order. An LSB-only match excludes the current POC.
+fn hevc_ref_find layer count wanted bits full current -> position
+  mask = 0xffffffff
+  if full == 0
+    mask = (1 << bits) - 1
+  i = 0
+  while i < count
+    live, poc, _, _ = slot(layer, i)?
+    if live != 0 && (poc & mask) == wanted
+      if full != 0 || poc != current
+        return i
+    i += 1
+  return count
+
+fn hevc_ref_locate layer count wanted bits full current kind -> position report
+  i = hevc_ref_find(layer, count, wanted, bits, full, current)?
+  if i == count && kind != 21 && (kind < 16 || 18 < kind)
+    return i, 1
+  return i, 0
+
+# Apply a release mask to every matching slot. Zero predicate selects all
+# slots, used for normal references, EOF drain and DPB teardown.
+fn hevc_ref_clear layer count predicate mask
+  i = 0
+  while i < count
+    flags = output_flags(layer, i)?
+    if predicate == 0 || (flags & predicate) != 0
+      release layer i mask ?
+    i += 1
+
+fn hevc_ref_flush context layers capacity
+  n = 0
+  while n < layers
+    layer = layer_at(context, n)?
+    hevc_ref_clear layer capacity 0 0xffffffff ?
+    n += 1
+
+fn hevc_ref_vacant layer count -> index
+  i = 0
+  while i < count
+    live, _, _, _ = slot(layer, i)?
+    if live == 0
+      return i
+    i += 1
+  return count
+
+# An IRAP or an explicitly requested damaged picture may be output while
+# recovering. Compare signed 32-bit POCs; the endpoints denote no recovery.
+fn hevc_ref_new_flags nal poc recovery requested show_corrupt -> flags
+  if requested == 0
+    return 2
+  if nal < 16 || nal > 23
+    if show_corrupt == 0 && recovery != 0x7fffffff && recovery != 0x80000000
+      if (poc ^ 0x80000000) < (recovery ^ 0x80000000)
+        return 2
+  return 3
+
+# Missing references get a neutral sample in every active plane. The
+# byte-plane path includes row padding; high-depth planes only write samples.
+fn hevc_ref_neutral dst:mutbytes columns rows stride first negative bits wide big
+  neutral = 1 << (bits - 1)
+  if wide == 0
+    i = 0
+    while i < dst.len
+      dst[i] = neutral
+      i += 1
+    return
+  y = 0
+  at = first
+  while y < rows
+    x = 0
+    while x < columns
+      pos = at + (x << 1)
+      if big == 0
+        dst.u16le[pos] = neutral
+      else
+        dst.u16be[pos] = neutral
+      x += 1
+    y += 1
+    if negative == 0
+      at += stride
+    else
+      at -= stride
+
+# One output unit may contain two layers. Count it once if both its base
+# and enhancement pictures await output, but choose the smallest signed POC
+# across both layers. Equal POCs are delivered in layer and then slot order.
+fn hevc_ref_output context layers capacity decode display reorder buffering discard -> status
+  base = layer_at(context, 0)?
+  again:
+  pending = maximum = 0
+  selected = layers
+  choice = order = 0
+  n = 0
+  while n < layers
+    if (decode & (1 << n)) != 0
+      layer = layer_at(context, n)?
+      occupied = 0
+      i = 0
+      while i < capacity
+        _, poc, flags, parent = slot(layer, i)?
+        if flags != 0
+          occupied += 1
+        if (flags & 1) != 0
+          paired = 0
+          if parent < 0x80000000
+            base_flags = output_flags(base, parent)?
+            paired = base_flags & 1
+          pending += 1 - paired
+          rank = poc ^ 0x80000000
+          if selected == layers || rank < order
+            selected, choice, order = n, i, rank
+        i += 1
+      maximum = max(maximum, occupied)
+    n += 1
+  if pending == 0 || (pending <= reorder && maximum <= buffering)
+    return 0
+  layer = layer_at(context, selected)?
+  output = 0
+  ret = 0
+  if discard == 0 && (display & (1 << selected)) != 0
+    output = 1
+    flags = output_flags(layer, choice)?
+    ret = emit(context, layer, choice, flags & 16)?
+  release layer choice 1 ?
+  if ret >= 0x80000000
+    return ret
+  log_output context selected choice output ?
+  goto again
