@@ -30,8 +30,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
   invoke field_boolean(bits, field) else unavailable
   return
   text:
-  invoke field_text(frame[1,payload], 64, field) -> accepted, text_refused
-  accepted:
+  invoke field_text(frame[1,payload], 64, field) else text_refused
   return
   text_refused:
   invoke valid_utf8(frame[1,payload]) -> unavailable, malformed
@@ -52,8 +51,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
 # only when the destination is empty and in range.
 fn put_frame(edit doc:TypedDocument, edit slot, edit frame:bytes) ! reason:word
   let field:Field
-  decode_field(..) -> insert, refused
-  insert:
+  decode_field(..) else refused
   if try document_put(doc, slot, field)
     return
   drop(field)

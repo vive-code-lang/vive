@@ -13,11 +13,9 @@ private fn receipt_ack(out:mutbytes, key) -> size
 
 private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit key, edit batch:bytes, edit scratch out:mutbytes) -> size effective
   let previous:ref<PackedBytes>, copy:PackedBytes, equal inner
-  slots.has(receipts, key) -> used, fresh
-  used:
+  slots.has(receipts, key) else fresh
   slots.borrow(previous, receipts, key) else broken
-  packed_eq_bytes(previous, batch, equal) -> compared, unreadable
-  compared:
+  packed_eq_bytes(previous, batch, equal) else unreadable
   drop(previous)
   if equal == 1
     size = receipt_ack(out, key)?

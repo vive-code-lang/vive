@@ -66,8 +66,7 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
   inclusive = 1
   next:
   if at < 2
-    invoke typed_collection_get_visible(rows, at, inclusive, doc) -> inspect, empty
-    inspect:
+    invoke typed_collection_get_visible(rows, at, inclusive, doc) else empty
     identity_slot = 2
     invoke document_get(doc, identity_slot, field) else invalid_doc
     invoke emit_value(field, temp, size) else invalid_field
@@ -102,8 +101,7 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
 # origin and initial generation are allocated before the row is published.
 private fn natural_insert(mode, edit rows, edit histories, edit layout body, edit temp command work image transfer out) -> size
   let first a b parent handle vacant deleted copied ordinal, origin:NaturalHistory
-  invoke natural_genesis(layout, body, work, first, a, b, parent, reason) -> identify, refused
-  identify:
+  invoke natural_genesis(layout, body, work, first, a, b, parent, reason) else refused
   view = &rows
   natural_find(view, work[1423,40], temp, handle, ..) else release_view
   drop(view)
@@ -240,8 +238,7 @@ private fn natural_preimage(edit histories:ref<slots<NaturalHistory>>, handle, e
   slots.borrow(history, histories, handle) else impossible
   invoke natural_creation_request(history, original, length) else invalid
   drop(history)
-  invoke natural_genesis(layout, original[0,length], work, first, a, b, parent, reason) -> select, impossible
-  select:
+  invoke natural_genesis(layout, original[0,length], work, first, a, b, parent, reason) else impossible
   if which != 2
     if which != first
       guard which < 2, 0 < b else missing
@@ -392,8 +389,7 @@ private fn natural_operation(mode, edit rows, edit histories, op, edit body, edi
 private fn natural_projection_key(layout, op, body, edit work id:mutbytes) -> reason
   let slot which offset at a b parent code copied
   if op == 18
-    invoke natural_genesis(layout, body, work, slot, a, b, parent, code) -> derived, refused
-    derived:
+    invoke natural_genesis(layout, body, work, slot, a, b, parent, code) else refused
     invoke byte_copy(work[1423,40], id, copied) ?
     goto ready
   n = body.len

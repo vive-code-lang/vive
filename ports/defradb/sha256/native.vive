@@ -20,8 +20,7 @@ fn sha256_update_native(edit context:mutbytes, input:bytes)
   guard 0 < body else portable
   if prefix != 0
     invoke sha256_update(context, input[0,prefix]) ?
-  sha256_blocks(context[0,104], input[prefix,body]) -> consumed, fallback
-  consumed:
+  sha256_blocks(context[0,104], input[prefix,body]) else fallback
   stop = prefix + body
   count += stop
   context.u64be[32] = count

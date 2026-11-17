@@ -18,8 +18,7 @@ fn field_validation(val name:str, val doc_id:str, val field:Field) -> action ! a
   field(fact, field, Field.compatible)
   if fact == 1
     field(fact, field, Field.array)
-    guard fact == 1 -> constraint, accept
-    constraint:
+    guard fact == 1 else accept
     field(rule, field, Field.size)
     guard rule == 0 -> accept, count
     count:

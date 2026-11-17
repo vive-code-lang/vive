@@ -39,8 +39,7 @@ fn table_insert: table_signature
 fn table_update: table_signature
   let old replacement:Document
   with edit table as rows
-    slots.has(rows, handle) -> occupied, refused
-    occupied:
+    slots.has(rows, handle) else refused
     copy_document(input, replacement) else refused
     slots.take(rows, handle, old) else discard
     if try slots.put(rows, handle, replacement)

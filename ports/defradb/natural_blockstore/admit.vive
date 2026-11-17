@@ -55,8 +55,7 @@ private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
 
 private fn matches_create(layout cmd row, edit work)
   let first a b p reason
-  invoke natural_genesis(layout, cmd, work, first, a, b, p, reason) -> compare, invalid
-  compare:
+  invoke natural_genesis(layout, cmd, work, first, a, b, p, reason) else invalid
   other = first ^ 1
   invoke match_body(row, first, work[80,a]) ?
   invoke match_body(row, other, work[400,b]) ?
@@ -100,8 +99,7 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
   end = width + 3
   count = selector
   generate:
-  natural_successor(layout, command, end, ..) -> compare, invalid
-  compare:
+  natural_successor(layout, command, end, ..) else invalid
   drop(generation)
   static for index in [0, 1]
     invoke match_changed_field(row, index, old, image) ?

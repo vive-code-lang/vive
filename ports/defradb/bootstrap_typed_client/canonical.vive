@@ -172,8 +172,7 @@ fn canonical_stage_create(layout request:bytes, edit work image transfer out:mut
   let first a b parent ticket copied
   bytes.read(command, request, 0, u16be) else malformed
   guard command == 0x0112 else malformed
-  invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal
-  stage:
+  invoke natural_genesis(layout, request, work, first, a, b, parent, reason) else refusal
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
   canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
   out.u16be[0] = reason

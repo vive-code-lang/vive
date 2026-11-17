@@ -125,8 +125,7 @@ private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbyte
   cn = command.len
   layout = bn - 3
   size = cn - 1
-  natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected
-  built:
+  natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) else rejected
   rest_create_conflict(reason, work[1423,40], ..) ?
   return
   rejected:

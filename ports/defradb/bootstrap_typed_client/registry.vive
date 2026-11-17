@@ -123,8 +123,7 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   unpack(staged, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
-  apply_write_member(data, schema, member[1,size], ..) -> applied, failed
-  applied:
+  apply_write_member(data, schema, member[1,size], ..) else failed
   guard code == 0, schema == 0 else store
   schema = 256
   store:
@@ -191,8 +190,7 @@ private fn apply_to(edit registry, edit scope, edit body, edit scratch out) -> s
   unpack(registry, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
-  apply_command(data, ..) -> applied, failed
-  applied:
+  apply_command(data, ..) else failed
   restore(.., next_schema, data, registry) else invalid
   return
   failed:

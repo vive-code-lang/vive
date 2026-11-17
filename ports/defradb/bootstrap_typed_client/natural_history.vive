@@ -127,8 +127,7 @@ private fn natural_field_bytes(version name:bytes, kind bits, text:bytes, slot, 
   widths.u16be[slot * 2] = field_size
 private fn natural_updated_field(edit layout command:bytes, edit length at, edit old, edit work) -> slot name namesize next ! reason:word
   let s key key_len end kind bits text width
-  natural_entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) -> value, refused
-  value:
+  natural_entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) else refused
   if try natural_field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4])
     slot = s
     name = key
@@ -170,8 +169,7 @@ fn natural_successor(edit layout command:bytes, edit length count, edit old, edi
     guard length == 3 else malformed
     natural_composite_only(layout[1,59], old, 1, ..) else unavailable
     return
-  natural_updated_field(.., 3, old, work, a, name_a, len_a, next, reason) -> field, refused
-  field:
+  natural_updated_field(.., 3, old, work, a, name_a, len_a, next, reason) else refused
   shl(mask, 1, a)
   if count != 2
     b = a
@@ -179,8 +177,7 @@ fn natural_successor(edit layout command:bytes, edit length count, edit old, edi
     len_b = len_a
     end = next
     goto composite
-  natural_updated_field(.., next, old, work, b, name_b, len_b, end, reason) -> distinct, refused
-  distinct:
+  natural_updated_field(.., next, old, work, b, name_b, len_b, end, reason) else refused
   if a != b
     shl(bit, 1, b)
     mask |= bit

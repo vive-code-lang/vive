@@ -9,8 +9,7 @@ fn limit_export(edit data:owner) -> result:word ! result
   load(offset, data, 2) else refused
   load(row, data, 3) else refused
   load(returned, data, 4) else refused
-  limit_action(with, bounded, result, offset, row, returned, action) -> done, failed
-  done:
+  limit_action(with, bounded, result, offset, row, returned, action) else failed
   move(action, result)
   return
   failed:
