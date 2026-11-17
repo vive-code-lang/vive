@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/graph/graphprint.c, Copyright (c) 2018-2025 softworkz.
+places: word
+arithmetic wrapping
+
+extern c begin_id job = ffgraph_id_begin
+extern c prefix job = ffgraph_id_prefix
+extern c span job at n literal = ffgraph_id_span
+extern c field job = ffgraph_id_field
+extern c header job = ffgraph_id_header
+extern c close_id job = ffgraph_id_close
+
+private fn alnum value -> yes
+  return (value >= 48 && value <= 57) || (value >= 65 && value <= 90) || (value >= 97 && value <= 122)
+
+# Batch runs so ordinary identifiers reach the writer in a single append.
+fn ffmpeg_graph_identifier job, source:bytes, exists isHeader key skip
+  if !exists || (!isHeader && !key) return
+  begin_id(job)?
+  if !skip
+    prefix(job)?
+  if source.len
+    start = 0
+    previous = alnum(source[0])?
+    for i in 1..source.len
+      current = alnum(source[i])?
+      if current != previous
+        span(job, start, i - start, previous)?
+        start, previous = i, current
+    span(job, start, source.len - start, previous)?
+  if isHeader
+    header(job)?
+  else
+    field(job)?
+  close_id(job)?
