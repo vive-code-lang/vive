@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's public digest index order. Each row holds the backend family and
+# output size followed by the static, nul-terminated name.
+table digest_catalog u8
+  0 16
+  "MD5"
+  0 0 0 0 0 0 0 0 0 0 0
+  1 16
+  "murmur3"
+  0 0 0 0 0 0 0
+  2 16
+  "RIPEMD128"
+  0 0 0 0 0
+  2 20
+  "RIPEMD160"
+  0 0 0 0 0
+  2 32
+  "RIPEMD256"
+  0 0 0 0 0
+  2 40
+  "RIPEMD320"
+  0 0 0 0 0
+  3 20
+  "SHA160"
+  0 0 0 0 0 0 0 0
+  3 28
+  "SHA224"
+  0 0 0 0 0 0 0 0
+  3 32
+  "SHA256"
+  0 0 0 0 0 0 0 0
+  4 28
+  "SHA512/224"
+  0 0 0 0
+  4 32
+  "SHA512/256"
+  0 0 0 0
+  4 48
+  "SHA384"
+  0 0 0 0 0 0 0 0
+  4 64
+  "SHA512"
+  0 0 0 0 0 0 0 0
+  5 4
+  "CRC32"
+  0 0 0 0 0 0 0 0 0
+  6 4
+  "adler32"
+  0 0 0 0 0 0 0
+end
+
+places: word
+
+fn hash_shape id -> family width name_offset
+  guard id < 15
+  at = id <<% 4
+  backend = digest_catalog[at]
+  size = digest_catalog[at +% 1]
+  return backend, size, at +% 2
+
+private fn folded c -> lower
+  if 65 <= c && c <= 90 return c +% 32
+  return c
+
+private fn named id, name:bytes
+  at = (id <<% 4) +% 2
+  pos = 0
+  while pos < name.len
+    a = digest_catalog[at +% pos]
+    left = folded(a)?
+    right = folded(name[pos])?
+    guard left == right
+    pos +%= 1
+  end = digest_catalog[at +% pos]
+  guard end == 0
+
+fn hash_find name:bytes -> id
+  guard name.len < 14
+  i = 0
+  next:
+  guard i < 15
+  named i name else more
+  return i
+  more:
+  i +%= 1
+  goto next
