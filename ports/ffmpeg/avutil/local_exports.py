@@ -1,7 +1,9 @@
 """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
 import argparse
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -28,7 +30,7 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
     archive = directory / library
     with tempfile.TemporaryDirectory(dir=directory) as staging:
         fresh = Path(staging) / library
-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+        subprocess.run([*shlex.split(os.environ.get('AR', 'ar')), 'rcs', fresh, *objects], check=True)
         fresh.replace(archive)
     return archive
 
