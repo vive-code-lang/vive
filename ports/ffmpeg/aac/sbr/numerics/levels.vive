@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ISO/IEC 14496-3 SBR envelope and noise dequantization.
+# Adapted from FFmpeg aacsbr.c and aacsbr_fixed.c.
+import ../../main/softfloat.vive
+import numeric.vive
+places: word
+arithmetic wrapping
+
+extern c dequant_float_plane context channel noise coupled = ff_vive_sbr_dequant_float_plane
+extern c dequant_fixed_plane context channel noise coupled = ff_vive_sbr_dequant_fixed_plane
+
+static for (entry, plane) in [(aac_sbr_dequant_float, dequant_float_plane), (aac_sbr_dequant_fixed, dequant_fixed_plane)]
+  fn entry context pair coupling
+    coupled = pair & coupling
+    channels = 1 + (pair - coupled)
+    channel = 0
+    while channel < channels
+      plane(context, channel, 0, coupled)?
+      plane(context, channel, 1, coupled)?
+      channel += 1
+
+private ambient widen_level f64.from_f32
+private ambient scale_level f64.mul
+private ambient round_level f32.from_f64
+private ambient energy_share f32.native_expr x0 / (bits(0x3f800000) + x1)
+private ambient energy_product f32.mul
+
+private fn power_of_two exponent -> bits
+  if exponent + 126 <= 254
+    return (exponent + 127) << 23
+  if exponent + 149 < 23
+    return 1 << (exponent + 149)
+  if (exponent >> 63) == 0
+    return 0x7f800000
+  return 0
+
+# Both profiles express levels in half-octaves. Fixed-point values retain
+# their separate mantissa and exponent until the QMF adjustment stage.
+private fn dequant_power half_octaves fixed -> bits
+  sar exponent half_octaves 1 64
+  odd = half_octaves & 1
+  if fixed
+    mantissa = 0x20000000
+    if odd
+      mantissa = 759250125
+    return sf_pair(mantissa, exponent + 1)?
+  power = power_of_two(exponent)?
+  if odd
+    let x y:f32, wide sqrt_two scaled:f64
+    fp.from_bits x power ?
+    invoke widen_level x wide ?
+    fp.from_bits sqrt_two 0x3ff6a09e667f3bcd
+    invoke scale_level wide sqrt_two scaled ?
+    invoke round_level scaled y ?
+    return y.bits
+  return power
+
+private fn split_energy total balance fixed -> left right
+  if fixed
+    one = 0x120000000
+    rhs = balance
+    invoke sf_add one rhs denominator ?
+    energy_word = total
+    invoke sf_div energy_word denominator first ?
+    lhs = first
+    rhs = balance
+    invoke sf_mul lhs rhs second ?
+    return first, second
+  let energy pan a b:f32
+  fp.from_bits energy total ?
+  fp.from_bits pan balance ?
+  invoke energy_share energy pan a ?
+  invoke energy_product a pan b ?
+  return a.bits, b.bits
+
+fn aac_sbr_dequant_plane freq a b:bytes left right:mutbytes rows low high amplitude noise coupled fixed big -> overflows
+  warnings = 0
+  alpha = 1 + amplitude
+  pan_offset = 24 >> amplitude
+  stride = 48
+  if noise
+    stride = 5
+  row = 1
+  while row <= rows
+    count = low
+    if noise == 0 && freq[row] != 0
+      count = high
+    k = 0
+    while k < count
+      index = row * stride + k
+      level = a[index]
+      exponent = level * alpha + 12 + 2 * coupled
+      if noise
+        exponent = (6 + coupled - level) * 2
+      else
+        # The fixed decoder tests the SoftFloat exponent, whereas the
+        # floating decoder compares the rounded energy with 1e20.
+        if exponent >= 133 - fixed
+          warnings += 1
+          exponent = 0
+      first = dequant_power(exponent, fixed)?
+      if coupled
+        pan = b[index]
+        balance = (pan_offset - pan) * alpha
+        if noise
+          balance = (12 - pan) * 2
+        ratio = dequant_power(balance, fixed)?
+        first, second = split_energy(first, ratio, fixed)?
+        sbr_put_level(right, index, second, fixed, big)?
+      sbr_put_level(left, index, first, fixed, big)?
+      k += 1
+    row += 1
+  return warnings

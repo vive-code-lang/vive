@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later AND BSD-3-Clause
+# Copyright (c) 2013
+#      MIPS Technologies, Inc., California.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+# 3. Neither the name of the MIPS Technologies, Inc., nor the names of its
+#    contributors may be used to endorse or promote products derived from
+#    this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE MIPS TECHNOLOGIES, INC. ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE MIPS TECHNOLOGIES, INC. BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+# OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+# HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+# OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+# SUCH DAMAGE.
+#
+import ../../../main/softfloat_sqrt.vive
+import ../../../main/softfloat.vive
+import ../numeric.vive
+import envelope.vive
+instantiate SBRGain(fixed, 1, 0xffffff6b00000000)
+places: word
+arithmetic wrapping
+
+table sbr_limiter_soft u64
+  0x2d4f0d84 0x120000000 0x12d338716 0x222540be40
+end
+
+# Align the mantissas before comparison, preserving the signed rounding that
+# FFmpeg applies when an exponent gap drops significant bits.
+private fn sbr_gain_greater a b -> yes
+  invoke sf_parts a x e ?
+  invoke sf_parts b y f ?
+  t = e - f
+  if t & 0x8000000000000000
+    shift = f - e
+    if 31 < shift
+      x = 0
+    else
+      sar(x, x, shift, 32)
+  else
+    if 31 < t
+      y = 0
+    else
+      sar(y, y, t, 32)
+  return (x ^ 0x8000000000000000) > (y ^ 0x8000000000000000)
+
+private fn sbr_gain_min a b -> low
+  higher = sbr_gain_greater(a, b)?
+  if higher return b
+  return a
+
+# Normalize the unsigned sinusoid flag as an integer-valued SoftFloat.
+private fn sbr_gain_integer raw -> value
+  if raw == 0 return 0xffffff6b00000000
+  clz(leading, raw)
+  highest = 63 - leading
+  mant = raw << (29 - highest)
+  return sf_pair(mant, highest + 1)?
+
+fn sbr_gain_add_fixed a b -> sum
+  return sbr_soft_add(a, b)?
+
+fn sbr_gain_mul_fixed a b -> product
+  return sbr_soft_mul(a, b)?
+
+fn sbr_gain_start_fixed target current noise marked sinus delta:word, roots:bytes, big -> q sine gain
+  one = 0x120000000
+  noisy = sbr_soft_add(one, noise)?
+  temp = sbr_soft_div(target, noisy)?
+  product = sbr_soft_mul(temp, noise)?
+  qv = sf_sqrt(product, roots, big)?
+  harmonic = sbr_gain_integer(sinus)?
+  product = sbr_soft_mul(temp, harmonic)?
+  sv = sf_sqrt(product, roots, big)?
+  denominator = sbr_soft_add(one, current)?
+  numerator = target
+  if marked != 0
+    numerator = sbr_soft_mul(target, noise)?
+  if marked != 0 || delta != 0
+    denominator = sbr_soft_mul(denominator, noisy)?
+  power = sbr_soft_div(numerator, denominator)?
+  magnitude = sf_sqrt(power, roots, big)?
+  g = sbr_soft_add(magnitude, 0xffffff6b20000000)?
+  return qv, sv, g
+
+private fn sbr_gain_ratio_fixed target measured:word, roots:bytes, big -> ratio
+  e = sbr_soft_add(0xfffffff029f16b12, target)?
+  m = sbr_soft_add(0xfffffff029f16b12, measured)?
+  square = sbr_soft_div(e, m)?
+  return sf_sqrt(square, roots, big)?
+
+fn sbr_gain_ceiling_fixed target measured limiter:word, roots:bytes, big -> result
+  scale = sbr_limiter_soft[limiter]
+  ratio = sbr_gain_ratio_fixed(target, measured, roots, big)?
+  upper = sbr_soft_mul(scale, ratio)?
+  return sbr_gain_min(upper, 0x1130d40000)?
+
+fn sbr_gain_limit_fixed gain noise cap -> g q
+  scaled = sbr_soft_mul(noise, cap)?
+  upper = sbr_soft_div(scaled, gain)?
+  qv = sbr_gain_min(noise, upper)?
+  gv = sbr_gain_min(gain, cap)?
+  return gv, qv
+
+fn sbr_gain_energy_fixed total current gain sine noise delta -> result
+  level = sbr_soft_mul(current, gain)?
+  level = sbr_soft_mul(level, gain)?
+  sum = sbr_soft_add(total, level)?
+  tone = sbr_soft_mul(sine, sine)?
+  sum = sbr_soft_add(sum, tone)?
+  if delta != 0 && (sine & 0xffffffff) == 0
+    floor = sbr_soft_mul(noise, noise)?
+    sum = sbr_soft_add(sum, floor)?
+  return sum
+
+fn sbr_gain_boost_fixed target measured:word, roots:bytes, big -> result
+  ratio = sbr_gain_ratio_fixed(target, measured, roots, big)?
+  return sbr_gain_min(ratio, 0x132b771ed)?

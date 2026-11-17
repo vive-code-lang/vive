@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SBR two-pole prediction from the QMF autocorrelation matrix (14496-3).
+# Adapted from FFmpeg aacsbr.c and aacsbr_fixed.c.
+import numeric.vive
+import ../../main/softfloat.vive
+places: word
+arithmetic wrapping
+
+extern c noescape correlation_float dsp band:word, scratch:mutbytes = ff_vive_sbr_corr_float
+extern c noescape correlation_fixed dsp band:word, scratch:mutbytes = ff_vive_sbr_corr_fixed
+
+private ambient inverse_det f32.native_expr x0 * x1 - (x2 * x2 + x3 * x3) / bits(0x3f800008)
+private ambient inverse_real f32.native_expr x0 * x1 - x2 * x3 - x4 * x5
+private ambient inverse_imag f32.native_expr x0 * x1 + x2 * x3 - x4 * x5
+private ambient residual_real f32.native_expr x0 + x1 * x2 + x3 * x4
+private ambient residual_imag f32.native_expr x0 + x1 * x2 - x3 * x4
+private ambient inverse_div f32.div
+private ambient inverse_norm f32.native_expr x0 * x0 + x1 * x1
+
+private fn corr_f32 phi:bytes index big -> value:f32
+  bits = sbr_native_get32(phi, 4 * index, big)?
+  fp.from_bits value bits ?
+
+private fn solve_float phi:bytes big -> p q r s
+  let x y u v a b c d determinant first second re im nr ni xr xi yr yi z0 z1:f32
+  x = corr_f32(phi, 0, big)?
+  y = corr_f32(phi, 1, big)?
+  u = corr_f32(phi, 2, big)?
+  v = corr_f32(phi, 3, big)?
+  a = corr_f32(phi, 4, big)?
+  b = corr_f32(phi, 6, big)?
+  c = corr_f32(phi, 7, big)?
+  d = corr_f32(phi, 10, big)?
+  invoke inverse_det d a b c determinant ?
+  if (determinant.bits & 0x7fffffff) != 0
+    invoke inverse_real x b y c u a first ?
+    invoke inverse_imag x c y b v a second ?
+    invoke inverse_div first determinant yr ?
+    invoke inverse_div second determinant yi ?
+  else
+    fp.from_bits yr 0 ?
+    fp.from_bits yi 0 ?
+  if (a.bits & 0x7fffffff) != 0
+    invoke residual_real x yr b yi c re ?
+    invoke residual_imag y yi b yr c im ?
+    neg_real = re.bits ^ 0x80000000
+    neg_imag = im.bits ^ 0x80000000
+    fp.from_bits nr neg_real ?
+    fp.from_bits ni neg_imag ?
+    invoke inverse_div nr a xr ?
+    invoke inverse_div ni a xi ?
+  else
+    fp.from_bits xr 0 ?
+    fp.from_bits xi 0 ?
+  invoke inverse_norm xr xi z0 ?
+  invoke inverse_norm yr yi z1 ?
+  # Squared magnitudes are nonnegative. An unordered estimate keeps the
+  # IEEE result, just like the ordered comparison against sixteen.
+  if z0.bits >= 0x41800000 && z0.bits <= 0x7f800000
+    return 0, 0, 0, 0
+  if z1.bits >= 0x41800000 && z1.bits <= 0x7f800000
+    return 0, 0, 0, 0
+  return xr.bits, xi.bits, yr.bits, yi.bits
+
+private fn inverse_q29 value -> q
+  let mant exp:word
+  invoke sf_parts value mant exp ?
+  if exp + 29 >= 32
+    if (exp >> 63) != 0
+      return 0
+    return 0x7fffffff
+  if exp == 2
+    return (mant << 1) & 0xffffffff
+  if exp == 1
+    return mant & 0xffffffff
+  shift = 1 - exp
+  biased = mant + (1 << (shift - 1))
+  sar rounded biased shift 32
+  return rounded & 0xffffffff
+
+private fn large_pair x y -> large
+  sar a x 1 32
+  sar b y 1 32
+  squared = a * a + b * b + 0x40000000
+  return (squared >> 31) >= 0x20000000
+
+private fn soft_neg value -> result
+  return (value & 0xffffffff00000000) | ((0 - value) & 0xffffffff)
+
+private fn solve_fixed phi:bytes big -> p q r s
+  x = sbr_soft_at(phi, 0, big)?
+  y = sbr_soft_at(phi, 1, big)?
+  u = sbr_soft_at(phi, 2, big)?
+  v = sbr_soft_at(phi, 3, big)?
+  a = sbr_soft_at(phi, 4, big)?
+  b = sbr_soft_at(phi, 6, big)?
+  c = sbr_soft_at(phi, 7, big)?
+  d = sbr_soft_at(phi, 10, big)?
+  cross = sbr_soft_add(sbr_soft_mul(b, b)?, sbr_soft_mul(c, c)?)?
+  determinant = sbr_soft_sub(sbr_soft_mul(d, a)?, sbr_soft_mul(cross, 0x3ffffbce)?)?
+  yr = 0xffffff6b00000000
+  yi = 0xffffff6b00000000
+  if (determinant & 0xffffffff) != 0
+    real = sbr_soft_sub(sbr_soft_mul(x, b)?, sbr_soft_mul(y, c)?)?
+    imag = sbr_soft_add(sbr_soft_mul(x, c)?, sbr_soft_mul(y, b)?)?
+    yr = sbr_soft_div(sbr_soft_sub(real, sbr_soft_mul(u, a)?)?, determinant)?
+    yi = sbr_soft_div(sbr_soft_sub(imag, sbr_soft_mul(v, a)?)?, determinant)?
+  xr = 0xffffff6b00000000
+  xi = 0xffffff6b00000000
+  if (a & 0xffffffff) != 0
+    real = sbr_soft_add(x, sbr_soft_add(sbr_soft_mul(yr, b)?, sbr_soft_mul(yi, c)?)?)?
+    imag = sbr_soft_add(y, sbr_soft_sub(sbr_soft_mul(yi, b)?, sbr_soft_mul(yr, c)?)?)?
+    xr = sbr_soft_div(soft_neg(real)?, a)?
+    xi = sbr_soft_div(soft_neg(imag)?, a)?
+  x0 = inverse_q29(xr)?
+  y0 = inverse_q29(xi)?
+  x1 = inverse_q29(yr)?
+  y1 = inverse_q29(yi)?
+  if large_pair(x0, y0)? || large_pair(x1, y1)?
+    return 0, 0, 0, 0
+  return x0, y0, x1, y1
+
+static for (name, corr, solve) in [(aac_sbr_inverse_float, correlation_float, solve_float), (aac_sbr_inverse_fixed, correlation_fixed, solve_fixed)]
+  fn name alpha0 alpha1 phi:mutbytes dsp count big
+    band = 0
+    while band < count
+      corr(dsp, band, phi)?
+      x0, y0, x1, y1 = solve(phi, big)?
+      i = 8 * band
+      sbr_native_put32(alpha0, i, x0, big)?
+      sbr_native_put32(alpha0, i + 4, y0, big)?
+      sbr_native_put32(alpha1, i, x1, big)?
+      sbr_native_put32(alpha1, i + 4, y1, big)?
+      band += 1
