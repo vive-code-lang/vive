@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# These video codecs can keep separately initialized coded and display sizes.
+static for codec in [h264, vp6f, dxv]
+  table keep_dimensions_{codec} u8
+    1
+  end
+
+static for (key, text) in [
+  (no_codec, "No codec provided to avcodec_open2()"),
+  (wrong_codec, "This AVCodecContext was allocated for %s, but %s passed to avcodec_open2()"),
+  (mismatch, "Codec type or id mismatches"),
+  (whitelist, "Codec (%s) not on whitelist '%s'"),
+  (dimensions, "Ignoring invalid width/height values"),
+  (aspect, "ignoring invalid SAR: %u/%u"),
+  (rate, "Invalid sample rate: %d"),
+  (alignment, "Invalid block align: %d"),
+  (channels_required, "%s requires channel layout to be set"),
+  (layout, "Invalid channel layout"),
+  (channels_limit, "Too many channels: %d"),
+  (experimental, "The %s '%s' is experimental but experimental codecs are not enabled, add '-strict %d' if you want to use it."),
+  (alternative, "Alternatively use the non experimental %s '%s'.")
+]
+  table message_{key} u8
+    text
+  end
