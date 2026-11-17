@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP3/VP4, Copyright (C) 2003-2004 the FFmpeg project, 2019 Peter Ross.
+import ../geometry.vive
+
+places: word
+arithmetic wrapping
+
+extern c set_version ctx version = ff_vp3_open_version
+extern c missing_vp4 ctx = ff_vp3_missing_vp4
+extern c image ctx width height = ff_vp3_open_image
+extern c init_dsp ctx is_theora = ff_vp3_open_dsp
+extern c chroma ctx -> x y status = ff_vp3_chroma
+extern c grid ctx level yw yh cw ch y_count c_count total v_start = ff_vp3_grid
+extern c codec_defaults ctx modern = ff_vp3_open_defaults
+extern c copy_vlcs ctx -> shared = ff_vp3_vlcs_shared
+extern c alloc_vlcs ctx -> present = ff_vp3_vlcs_new
+extern c init_vlc ctx table theora modern -> status = ff_vp3_init_vlc
+extern c once ctx = ff_vp3_static_tables
+extern c free_array ctx slot = ff_vp3_free_array
+extern c alloc_array ctx slot count clear -> present = ff_vp3_alloc_array
+extern c invalidate_counts ctx = ff_vp3_invalidate_counts
+extern c map_blocks ctx = ff_vp3_map_blocks
+extern c drop_frame ctx slot = ff_vp3_drop_frame
+extern c close_tables ctx = ff_vp3_close_tables
+extern c release_vlcs ctx = ff_vp3_release_vlcs
+extern c free_vlc object index = ff_vp3_free_vlc
+extern c static_table job kind axis index = ff_vp3_static_table
+extern c share_frame dst src slot = ff_vp3_share_frame
+extern c thread_quant dst src index = ff_vp3_thread_quant
+extern c thread_bounds dst src = ff_vp3_thread_bounds
+extern c thread_params dst src = ff_vp3_thread_params
+
+table vp3_release_order u8
+  0 1 3 2 4 7 8 9 5 6
+end
+
+private fn free_arrays ctx
+  for i in 0..10
+    free_array(ctx, vp3_release_order[i])?
+
+# Frame data, two retained lists and predictor state are allocated independently.
+# FFmpeg attempts every allocation so its codec-close callback can release a partial set.
+private fn allocate ctx sb_total mb_total frag_total y_frag c_frag sb_width mb_count -> status
+  free_arrays ctx ?
+  ok = 1
+  for slot in 0..10
+    count = frag_total
+    if slot == 0
+      count = max(sb_total, mb_total)
+    if slot == 4
+      count = frag_total * 64
+    if slot == 5
+      count = y_frag
+    if slot == 6
+      count = c_frag
+    if slot == 7
+      count = sb_total * 16
+    if slot == 8
+      count = mb_count + 1
+    if slot == 9
+      count = sb_width * 4
+    present = alloc_array(ctx, slot, count, slot != 9)?
+    ok &= present
+    if slot == 3
+      invalidate_counts ctx ?
+  if ok == 0 return 0 - 1
+  map_blocks ctx ?
+  return 0
+
+private fn set_grid ctx level yw yh cw ch -> y_count c_count total
+  y, c = yw * yh, cw * ch
+  n = y + c * 2
+  grid(ctx, level, yw, yh, cw, ch, y, c, n, y + c)?
+  return y, c, n
+
+fn vp3_decoder_init ctx tag coded_w coded_h is_theora got_tables vp4 big:word zig:bytes edit scan:mutbytes edit permutation:mutbytes edit qps:mutbytes, missing unsupported nomem -> status
+  version = 1
+  if tag == 0x30345056
+    version = 3
+  else
+    if tag == 0x30335056
+      version = 0
+  set_version ctx version ?
+  if version == 3 && !vp4
+    missing_vp4 ctx ?
+    return missing
+  w, h = (coded_w + 15) & 0xfffffffffffffff0, (coded_h + 15) & 0xfffffffffffffff0
+  image ctx w h ?
+  if w < 18 return unsupported
+  init_dsp ctx is_theora ?
+  for i in 0..64
+    pos = zig[i]
+    permutation[i] = vp3_transposed(i)?
+    scan[i] = vp3_transposed(pos)?
+  for i in 0..3
+    qps.u32(big)[i * 4] = 0xffffffff
+  xs, ys, rc = chroma(ctx)?
+  if rc return rc
+  cw, ch = w >> xs, h >> ys
+  ys_w = (w + 31) >> 5
+  y_sb, c_sb, sb_total = set_grid(ctx, 0, ys_w, (h + 31) >> 5, (cw + 31) >> 5, (ch + 31) >> 5)?
+  y_mb, c_mb, mb_total = set_grid(ctx, 1, (w + 15) >> 4, (h + 15) >> 4, (cw + 15) >> 4, (ch + 15) >> 4)?
+  y_frag, c_frag, all_frag = set_grid(ctx, 2, w >> 3, h >> 3, cw >> 3, ch >> 3)?
+  if !got_tables
+    codec_defaults(ctx, version >= 2)?
+  copied = copy_vlcs(ctx)?
+  if !copied
+    ok = alloc_vlcs(ctx)?
+    if !ok return nomem
+    for i in 0..80
+      rc = init_vlc(ctx, i, got_tables, vp4 && version >= 2)?
+      if rc >> 63 return rc
+  once ctx ?
+  return allocate(ctx, sb_total, mb_total, all_frag, y_frag, c_frag, ys_w, y_mb)?
+
+fn vp3_codec_defaults ydc:bytes cdc:bytes ac:bytes luma:bytes chroma:bytes inter:bytes limits:bytes edit dc_out:mutbytes edit ac_out:mutbytes edit base:mutbytes edit filter:mutbytes edit ranges:mutbytes edit sizes:mutbytes edit bases:mutbytes, big
+  for i in 0..64
+    dc_out.u16(big)[2 * i] = ydc[i]
+    dc_out.u16(big)[2 * (64 + i)] = cdc[i]
+    ac_out.u32(big)[4 * i] = ac.u16(big)[2 * i]?
+    base[i] = luma[i]
+    base[64 + i] = chroma[i]
+    base[128 + i] = inter[i]
+    filter[i] = limits[i]
+  for i in 0..6
+    ref = if 3 <= i then 2 else (i != 0)
+    ranges[i] = 1
+    sizes[64 * i] = 63
+    bases.u16(big)[128 * i] = ref
+    bases.u16(big)[128 * i + 2] = ref
+
+fn vp3_static_codebooks job vp4
+  for i in 0..4
+    invoke static_table job i 0 0 ?
+  if vp4
+    for axis in 0..2
+      for i in 0..7
+        invoke static_table job 4 axis i ?
+    for i in 0..2
+      invoke static_table job 5 0 i ?
+
+fn vp3_free_codebooks object count
+  for i in 0..count
+    free_vlc object i ?
+
+fn vp3_flush ctx
+  for i in 0..3
+    drop_frame ctx i ?
+
+fn vp3_end ctx
+  free_arrays ctx ?
+  close_tables ctx ?
+  vp3_flush ctx ?
+  release_vlcs ctx ?
+
+# The shared frame-thread callback compares each destination slot with the
+# source's second QP before copying that quantization matrix.
+fn vp3_sync dst src same big:word old:bytes incoming:bytes
+  invoke share_frame dst src 0 ?
+  invoke share_frame dst src 1 ?
+  if same return
+  changed = 0
+  reference = incoming.u32(big)[4]
+  for i in 0..3
+    if old.u32(big)[4 * i] != reference
+      thread_quant dst src i ?
+      changed = 1
+  if old.u32(big)[0] != incoming.u32(big)[0]
+    thread_bounds dst src ?
+  if changed
+    thread_params dst src ?

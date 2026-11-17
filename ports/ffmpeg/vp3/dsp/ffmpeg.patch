@@ -1,0 +1,32 @@
+--- a/configure
++++ b/configure
+@@ -278,2 +278,3 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-vp3-dsp   use checked VP3-family inverse transforms and loop filters [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+@@ -2085,2 +2086,3 @@
+     libsmbclient
++    libvive_vp3_dsp
+     libsnappy
+@@ -7371,2 +7373,4 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_vp3_dsp && { require libvive_vp3_dsp vp3_dsp_vive.h vive_vp3_idct -lvive_vp3_dsp;
++                            avcodec_extralibs="$avcodec_extralibs libvive_vp3_dsp_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+--- a/libavcodec/vp3dsp.c
++++ b/libavcodec/vp3dsp.c
+@@ -36,6 +36,9 @@
+ #include "rnd_avg.h"
+ #include "vp3dsp.h"
+ 
++#if CONFIG_LIBVIVE_VP3_DSP
++#include "vp3_dsp_adapter.h"
++#else
+ #define IdctAdjustBeforeShift 8
+ #define xC1S7 64277
+ #define xC2S6 60547
+@@ -501,3 +504,4 @@
+     bounding_values[129] = bounding_values[130] = filter_limit * 0x02020202U;
+ #endif
+ }
++#endif

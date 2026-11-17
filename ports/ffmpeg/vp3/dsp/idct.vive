@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2004 The FFmpeg project.
+import ../../../../core/std/byte_io.vive
+import pixels.vive
+
+places: word
+arithmetic wrapping
+
+# VP3 takes the high signed half of a wrapping 32-bit fixed-point product.
+private fn product k x -> result
+  high = (k * x) >> 16
+  sext result high 16
+
+# The first axis writes int16 intermediates in place. The second axis
+# normalizes into the destination. IDCT10 only defines the first four inputs.
+private fn axis edit block:mutbytes edit dst:mutbytes, base step compact output put origin stride big
+  let p0 p1 p2 p3
+  static for (i, sample) in [(0, p0), (1, p1), (2, p2), (3, p3)]
+    at = base + i * step
+    read_i16_order block at big sample?
+  let p4 p5 p6 p7
+  if compact
+    p4, p5, p6, p7 = 0, 0, 0, 0
+  else
+    static for (i, sample) in [(4, p4), (5, p5), (6, p6), (7, p7)]
+      at = base + i * step
+      read_i16_order block at big sample?
+  if output == 0
+    if (p0 | p1 | p2 | p3 | p4 | p5 | p6 | p7) == 0 return
+
+  a = product(64277, p1)? + product(12785, p7)?
+  b = product(12785, p1)? - product(64277, p7)?
+  c = product(54491, p3)? + product(36410, p5)?
+  d = product(54491, p5)? - product(36410, p3)?
+  ad, bd = product(46341, a - c)?, product(46341, b - d)?
+  cd, dd = a + c, b + d
+  e, f = product(46341, p0 + p4)?, product(46341, p0 - p4)?
+  g = product(60547, p2)? + product(25080, p6)?
+  h = product(25080, p2)? - product(60547, p6)?
+  evensum, evendiff = e + g, e - g
+  oddsuma, odddiffa = f + ad, f - ad
+  oddsumb, odddiffb = bd + h, bd - h
+  f0, f7 = evensum + cd, evensum - cd
+  f1, f2 = oddsuma + oddsumb, oddsuma - oddsumb
+  f3, f4 = evendiff + dd, evendiff - dd
+  f5, f6 = odddiffa + odddiffb, odddiffa - odddiffb
+  static for (i, value) in [(0, f0), (1, f1), (2, f2), (3, f3), (4, f4), (5, f5), (6, f6), (7, f7)]
+    if output
+      at = origin + i * stride
+      rounded = (value + 8) >> 4
+      sext delta rounded 32
+      prediction = if put then 128 else dst[at]
+      dst[at] = vp3_pixel(prediction + delta)?
+    else
+      block.u16(big)[base + i * step] = value & 65535
+
+fn vp3_idct edit dst:mutbytes, origin stride edit block:mutbytes, mode big
+  if mode == 4
+    dc = read_i16_order(block, 0, big)?
+    high = (dc + 15) >> 5
+    sext delta high 16
+    for y in 0..8
+      for x in 0..8
+        at = origin + y * stride + x
+        dst[at] = vp3_pixel(dst[at] + delta)?
+    block.u16(big)[0] = 0
+    return
+  compact, put = 2 <= mode, (mode & 1) == 0
+  columns = if compact then 4 else 8
+  for x in 0..columns
+    axis(edit block, edit dst, x << 1, 16, compact, 0, put, origin, stride, big)?
+  for x in 0..8
+    axis(edit block, edit dst, x << 4, 2, compact, 1, put, origin + x, stride, big)?
+  for i in 0..16
+    block.u64le[i << 3] = 0

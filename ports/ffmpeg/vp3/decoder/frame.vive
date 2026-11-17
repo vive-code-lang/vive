@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP3/VP4/Theora, Copyright (C) 2003-2004 the FFmpeg project, 2019 Peter Ross.
+import ../../bitstream/msb.vive
+
+places: word
+arithmetic wrapping
+
+extern c message job reason = ff_vp3_frame_message
+extern c end_decoder job = ff_vp3_end_decoder
+extern c config_packet job setup pos -> status = ff_vp3_config_packet
+extern c restart job -> status = ff_vp3_restart
+extern c key_flag job key = ff_vp3_key_flag
+extern c controls job -> version have_blocks frame_threads skip_frame skip_filter have_vp4 = ff_vp3_controls
+extern c quantizers job count skip = ff_vp3_quantizers
+extern c rebuild_filter job = ff_vp3_rebuild_filter
+extern c rebuild_quant job index = ff_vp3_rebuild_quant
+extern c borrow_frame job golden -> status = ff_vp3_borrow_frame
+extern c begin_picture job key -> scratch pitch = ff_vp3_begin_picture
+extern c workspace job bytes -> present = ff_vp3_workspace
+extern c set_version job version = ff_vp3_set_version
+extern c mb_size job -> w h = ff_vp3_mb_size
+extern c set_golden job = ff_vp3_set_golden
+extern c has_golden job -> present = ff_vp3_has_golden
+extern c seed_reference job = ff_vp3_seed_reference
+extern c prepare_data job pos = ff_vp3_prepare_data
+extern c unpack job stage -> status = ff_vp3_unpack
+extern c damage job = ff_vp3_damage
+extern c display_shape job -> height cy flipped slices = ff_vp3_display_shape
+extern c display_stride job plane -> pitch = ff_vp3_display_stride
+extern c display_offset job plane offset = ff_vp3_display_offset
+extern c start_slices job = ff_vp3_start_slices
+extern c render_slice job index = ff_vp3_render_slice
+extern c filter_row job plane row = ff_vp3_filter_row
+extern c finish_picture job height = ff_vp3_finish_picture
+extern c crop_sizes job -> x y width height coded_w coded_h = ff_vp3_crop_sizes
+extern c publish job left right top bottom -> status = ff_vp3_publish
+
+private fn discarded setting threshold -> yes
+  if setting >> 63 return 0
+  return threshold <= setting
+
+private fn configuration job typ after size threads unsupported -> status
+  if threads
+    invoke message job 0 ?
+    return unsupported
+  if typ != 0 && typ != 2
+    invoke message job 1 ?
+    return 0 - 1
+  end_decoder job ?
+  rc = config_packet(job, typ == 2, after)?
+  if (rc >> 63) == 0
+    rc = restart(job)?
+  if rc >> 63
+    end_decoder job ?
+    return rc
+  return size
+
+private fn quality job:word data:bytes edit pos:word, limit key theora discard_filter big:word edit qps:mutbytes, filters:bytes
+  a, b, c = qps.u32(big)[0], qps.u32(big)[4], qps.u32(big)[8]
+  first = av_msb_get(data, edit pos, limit, 6)?
+  qps.u32(big)[0] = first
+  count = 1
+  while 0x030200 <= theora && count < 3
+    more = av_msb_get(data, edit pos, limit, 1)?
+    if more == 0
+      break
+    qps.u32(big)[count * 4] = av_msb_get(data, edit pos, limit, 6)?
+    count += 1
+  for i in count..3
+    qps.u32(big)[i * 4] = 0xffffffff
+  threshold = if key then 48 else 32
+  skipped = discarded(discard_filter, threshold)?
+  quantizers(job, count, (filters[first] == 0) || skipped)?
+  if first != a
+    rebuild_filter job ?
+  for i in 0..count
+    qp = qps.u32(big)[i * 4]
+    previous = if i == 0 then a else b
+    if i == 2
+      previous = c
+    if first != a || qp != previous
+      rebuild_quant job i ?
+
+private fn picture_header job:word data:bytes edit pos:word, limit key theora original vp4 missing -> ver status
+  version = original
+  if key == 0
+    present = has_golden(job)?
+    if !present
+      invoke message job 7 ?
+      rc = borrow_frame(job, 1)?
+      if rc >> 63 return version, rc
+      seed_reference job ?
+    return version, 0
+  if !theora
+    av_msb_skip(edit pos, limit, 8)?
+    if version
+      version = av_msb_get(data, edit pos, limit, 5)?
+      if !vp4 && 2 <= version
+        invoke message job 3 ?
+        return version, missing
+      set_version job version ?
+  if version || theora
+    special = av_msb_get(data, edit pos, limit, 1)?
+    if special
+      invoke message job 4 ?
+    av_msb_skip(edit pos, limit, 2)?
+    if vp4 && 2 <= version
+      rows = av_msb_get(data, edit pos, limit, 8)?
+      cols = av_msb_get(data, edit pos, limit, 8)?
+      width, height = mb_size(job)?
+      if width != cols || height != rows
+        invoke message job 5 ?
+      x = av_msb_get(data, edit pos, limit, 5)?
+      dx = av_msb_get(data, edit pos, limit, 3)?
+      y = av_msb_get(data, edit pos, limit, 5)?
+      dy = av_msb_get(data, edit pos, limit, 3)?
+      if x != 1 || y != 1 || dx != 1 || dy != 1
+        invoke message job 6 ?
+      extra = av_msb_get(data, edit pos, limit, 2)?
+      if extra
+        invoke message job 8 ?
+  set_golden job ?
+  return version, 0
+
+private fn decode_layers job ver vp4 -> status
+  for i in 0..5
+    stage = i + 1
+    run = 1
+    if i == 0 || i == 4
+      stage = if i == 0 then 0 else 5
+      if 2 <= ver
+        if vp4
+          stage += 1
+        else
+          run = 0
+    if run
+      rc = unpack(job, stage)?
+      if (rc >> 63) || (stage == 3 && rc)
+        message(job, 10 + stage)?
+        return rc
+  return 0
+
+private fn display job ver -> status
+  height, cy, flipped, slices = display_shape(job)?
+  for p in 0..3
+    h = if p then height >> cy else height
+    offset = 0
+    if !flipped
+      pitch = display_stride(job, p)?
+      offset = (h - 1) * pitch
+    display_offset job p offset ?
+  start_slices job ?
+  for i in 0..slices
+    render_slice job i ?
+  if ver < 2
+    for p in 0..3
+      shift = if p then 3 + cy else 3
+      filter_row(job, p, (height >> shift) - 1)?
+  finish_picture job height ?
+  x, y, width, h, coded_w, coded_h = crop_sizes(job)?
+  return publish(job, x, coded_w - width - x, y, coded_h - h - y)?
+
+fn vp3_frame job:word data:bytes, size theora big:word edit qps:mutbytes, filters:bytes unsupported:word missing nomem -> status
+  limit, pos = size << 3, 0
+  version, blocks, threads, skip_frame, skip_filter, vp4 = controls(job)?
+  if theora
+    header = av_msb_get(data, edit pos, limit, 1)?
+    if header
+      typ = av_msb_get(data, edit pos, limit, 7)?
+      av_msb_skip(edit pos, limit, 48)?
+      return configuration(job, typ, pos, size, threads, unsupported)?
+  inter = av_msb_get(data, edit pos, limit, 1)?
+  key = inter == 0
+  key_flag job key ?
+  if !blocks
+    invoke message job 2 ?
+    return 0 - 1
+  if !theora
+    av_msb_skip(edit pos, limit, 1)?
+  quality(job, data, edit pos, limit, key, theora, skip_filter, big, edit qps, filters)?
+  skip = discarded(skip_frame, 32)?
+  if skip && !key return size
+  rc = borrow_frame(job, 0)?
+  if rc >> 63 return rc
+  scratch, pitch = begin_picture(job, key)?
+  if !scratch
+    bytes = if pitch >> 63 then 0 - pitch else pitch
+    ok = workspace(job, bytes * 9)?
+    if !ok
+      damage job ?
+      return nomem
+  version, rc = picture_header(job, data, edit pos, limit, key, theora, version, vp4, missing)?
+  if (rc >> 63) == 0
+    prepare_data job pos ?
+    rc = decode_layers(job, version, vp4)?
+  if rc
+    damage job ?
+    return rc
+  rc = display(job, version)?
+  if rc >> 63 return rc
+  return size

@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP3/VP4/Theora decoder, Copyright (C) 2003-2004 The FFmpeg project and 2019 Peter Ross.
+import ../geometry.vive
+import syntax.vive
+import fragments.vive
+import vp4_predict.vive
+
+places: word
+arithmetic wrapping
+
+
+private fn bases edit positions:mutbytes, luma chroma
+  offset = 0
+  for plane in 0..3
+    step = if plane then chroma else luma
+    for level in 0..64
+      positions.u64le[((plane << 6) + level) << 3] = offset
+      offset += step
+
+private fn publish job:word positions:bytes
+  for plane in 0..3
+    for level in 0..64
+      offset = positions.u64le[((plane << 6) + level) << 3]?
+      vp3t_mark(job, plane, level, offset)?
+
+private fn emit_one edit tokens:mutbytes edit positions:mutbytes, plane level packed big
+  at = ((plane << 6) + level) << 3
+  offset = positions.u64le[at]?
+  tokens.u16(big)[offset << 1] = packed & 65535
+  positions.u64le[at] = offset + 1
+
+private fn block_tokens job edit fragments:mutbytes edit tokens:mutbytes edit positions:mutbytes edit scratch:mutbytes, plane fragment dc_book ac_book big -> status
+  level = 0
+  while level < 64
+    track = level << 2
+    skip = scratch.u32le[track]?
+    if skip
+      emit_one(edit tokens, edit positions, plane, level, 0, big)?
+      scratch.u32le[track] = (skip - 1) & 0xffffffff
+      return 0
+    if vp3t_available(job)? == 0 return 0 - 1
+    book = dc_book
+    if level
+      book = ac_book + vp3t_band(level)?
+    kind, coefficient, run = vp3t_token(job, book)?
+    if kind == 3 return 0 - 1
+    if kind == 0
+      emit_one(edit tokens, edit positions, plane, level, 0, big)?
+      scratch.u32le[track] = (run - 1) & 0xffffffff
+      return 0
+    if kind == 1
+      if 64 < level + run
+        vp3t_problem(job, 2, run, 64 - level)?
+        run = 64 - level
+    else
+      if level == 0
+        vp3t_dc_set(edit fragments, fragment, coefficient, big)?
+    packed = vp3t_packed(kind, coefficient, run)?
+    emit_one(edit tokens, edit positions, plane, level, packed, big)?
+    level += 1 + run
+  return 0
+
+fn vp4_read_coefficients job edit fragments:mutbytes edit tokens:mutbytes edit positions:mutbytes edit scratch:mutbytes edit row:mutbytes, width height cw ch gray big invalid -> status
+  if vp3t_available(job)? < 16 return invalid
+  ydc, cdc = vp3t_bits(job, 4)?, vp3t_bits(job, 4)?
+  yac, cac = vp3t_bits(job, 4)?, vp3t_bits(job, 4)?
+  ycount, ccount = width * height, cw * ch
+  bases(edit positions, ycount, ccount)?
+  for i in 0..3
+    scratch.u32le[544 + (i << 2)] = 0
+  planes = if gray then 1 else 3
+  for plane in 0..planes
+    w, h = width, height
+    first, dc_book, ac_book = 0, ydc, yac
+    if plane
+      w, h = cw, ch
+      first, dc_book, ac_book = ycount + (plane - 1) * ccount, cdc, cac
+    vp4t_reset(edit scratch, edit row, w, big)?
+    for sy in 0..(h + 3) / 4
+      for sx in 0..(w + 3) / 4
+        left = sx << 2
+        vp4t_before(edit scratch, row, left, w, big)?
+        for z in 0..16
+          at = vp3_hilbert[z]
+          hx, hy = at & 3, at >> 2
+          x, y = left + hx, (sy << 2) + hy
+          if (x < w) && (y < h)
+            frag = first + y * w + x
+            reference = vp3t_ref(fragments, frag)?
+            if reference < 3
+              answer = block_tokens(job, edit fragments, edit tokens, edit positions, edit scratch, plane, frag, dc_book, ac_book, big)?
+              if answer
+                publish(job, positions)?
+                return answer
+              delta = vp3t_dc(fragments, frag, big)?
+              cell = (hy + 1) * 6 + hx + 1
+              value = vp4t_correct(edit scratch, cell, reference, delta)?
+              vp3t_dc_set(edit fragments, frag, value, big)?
+        vp4t_after(edit scratch, edit row, left, big)?
+  bases(edit positions, ycount, ccount)?
+  publish(job, positions)?
+  return 0
