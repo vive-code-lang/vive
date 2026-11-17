@@ -1,0 +1,4 @@
+Adapted from FFmpeg 8.1.1 libavcodec/libtwolame.c, Copyright (c) 2012 Paul B Mahol.
+The adapted code and retained FFmpeg patch context use the GNU Lesser General
+Public License, version 2.1 or later. FFmpeg distributes COPYING.LGPLv2.1.
+TwoLAME is linked separately under its original terms.
