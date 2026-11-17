@@ -236,8 +236,7 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
   return count
 
 fn h264_idct_block edit pixels block, stride depth side mode -> out
-  paired = 0
-  out = reconstruct_block(..)?
+  out = reconstruct_block(.., 0)?
 
 # FFmpeg's scan8 indices within one luma or chroma nonzero-count cache.
 private table local_scan8 u8

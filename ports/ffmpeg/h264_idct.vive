@@ -93,8 +93,7 @@ fn add: idct_signature
 
 fn dc_add: idct_signature
   geometry .. ?
-  pos = 0
-  coefficient .. dc ?
+  coefficient .. 0 dc ?
   dc += 32
   static for index in [0, 1]
     bytes.store block index 0 ?

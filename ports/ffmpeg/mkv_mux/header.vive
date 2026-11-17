@@ -13,8 +13,7 @@ private fn document edit dst edit cursor
   id = 0x4286 # EBMLVersion
   field = 1
   ebml_put_uint(.., field)?
-  id = 0x42f7 # EBMLReadVersion
-  ebml_put_uint(.., field)?
+  ebml_put_uint(.., 0x42f7, field)? # EBMLReadVersion
   id = 0x42f2 # EBMLMaxIDLength
   field = 4
   ebml_put_uint(.., field)?
@@ -37,25 +36,20 @@ private fn info edit dst edit cursor, uid:bytes known ticks seekable edit patch
   width, mark, spare = 1, 0, 0
   ebml_begin(..)?
   id = 0x2ad7b1 # TimestampScale, nanoseconds
-  value = 1000000
-  ebml_put_uint(..)?
+  ebml_put_uint(.., 1000000)?
   width = 4
   value = 0x56697665 # Vive
-  id = 0x4d80 # MuxingApp
-  ebml_put_text(.., width, value, 0, spare)?
-  id = 0x5741 # WritingApp
-  ebml_put_text(.., width, value, 0, spare)?
+  ebml_put_text(.., 0x4d80, width, value, 0, spare)? # MuxingApp
+  ebml_put_text(.., 0x5741, width, value, 0, spare)? # WritingApp
   uidlen = uid.len
   if uidlen != 0
     guard uidlen == 16
     if uid.u64be[0] == 0
       guard 0 < uid.u64be[8]
-    id = 0x73a4 # SegmentUUID
-    ebml_put_blob(.., uid)?
+    ebml_put_blob(.., 0x73a4, uid)? # SegmentUUID
   patch = cursor
   if known == 1
-    id = 0x4489 # Duration in TimestampScale ticks
-    ebml_put_float(.., ticks)?
+    ebml_put_float(.., 0x4489, ticks)? # Duration in TimestampScale ticks
     goto close
   if seekable == 1
     # Eleven bytes occupy exactly the space of a Duration element at finish.
@@ -72,20 +66,15 @@ private fn info edit dst edit cursor, uid:bytes known ticks seekable edit patch
 
 private fn track_common edit dst edit cursor, number kind lacing
   spare = 0
-  id = 0xd7 # TrackNumber
-  ebml_put_uint(.., number)?
-  id = 0x73c5 # TrackUID, unique in this Segment
-  ebml_put_uint(.., number)?
-  id = 0x9c # FlagLacing
-  ebml_put_uint(.., lacing)?
+  ebml_put_uint(.., 0xd7, number)? # TrackNumber
+  ebml_put_uint(.., 0x73c5, number)? # TrackUID, unique in this Segment
+  ebml_put_uint(.., 0x9c, lacing)? # FlagLacing
   id = 0x22b59c # Language
   n = 3
   value = 0x756e64 # und
   ebml_put_text(.., value, 0, spare)?
-  id = 0x88 # FlagDefault
-  ebml_put_uint(.., 0)?
-  id = 0x83 # TrackType
-  ebml_put_uint(.., kind)?
+  ebml_put_uint(.., 0x88, 0)? # FlagDefault
+  ebml_put_uint(.., 0x83, kind)? # TrackType
 
 private fn video_track edit dst edit cursor, width height fps_num fps_den, codec_private:bytes
   id = 0xae # TrackEntry
@@ -103,10 +92,8 @@ private fn video_track edit dst edit cursor, width height fps_num fps_den, codec
   id = 0xe0 # Video
   extent, video = 1, 0
   ebml_begin(.., extent, edit video)?
-  id = 0xb0
-  ebml_put_uint(.., width)?
-  id = 0xba
-  ebml_put_uint(.., height)?
+  ebml_put_uint(.., 0xb0, width)?
+  ebml_put_uint(.., 0xba, height)?
   id = 0x9a # progressive
   field = 2
   ebml_put_uint(.., field)?
@@ -116,16 +103,14 @@ private fn video_track edit dst edit cursor, width height fps_num fps_den, codec
   id = 0x55b9 # broadcast range
   field = 1
   ebml_put_uint(.., field)?
-  id = 0x55b7 # chroma siting, left
-  ebml_put_uint(.., field)?
+  ebml_put_uint(.., 0x55b7, field)? # chroma siting, left
   id = 0x55b8 # chroma siting, vertically centered
   field = 2
   ebml_put_uint(.., field)?
   static for field in [colour, video]
     ebml_end(.., extent, field)?
   if codec_private.len != 0
-    id = 0x63a2 # MPEG-4 visual object / VOL
-    ebml_put_blob(.., codec_private)?
+    ebml_put_blob(.., 0x63a2, codec_private)? # MPEG-4 visual object / VOL
   extent = 8
   ebml_end(.., extent, mark)?
 
@@ -158,8 +143,7 @@ fn header edit dst, uid codec_private:bytes width height fps_num fps_den known t
     guard field <= 1
   cursor = 0
   document(..)?
-  id = 0x18538067 # Segment
-  ebml_put_id(..)?
+  ebml_put_id(.., 0x18538067)? # Segment
   segment, extent = cursor, 8
   ebml_put_unknown(.., extent)?
   seek = 0

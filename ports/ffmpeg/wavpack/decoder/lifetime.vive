@@ -83,8 +83,7 @@ fn wv_reset_refs ctx channels max_channels stride invalid nomem -> code
     guard raw != 0 else failed
     pack owner raw
     invoke initialize_history owner channels ?
-    slot = 0
-    publish_ref owner .. ?
+    publish_ref owner .. 0 ?
     set_channels .. ?
     dsd_table .. ?
   return 0
@@ -130,8 +129,7 @@ fn wv_finish_thread ctx pool dsd nomem -> made code
       pack previous raw
       slot = 2
       publish_ref previous .. else discard
-      slot = 1
-      publish_ref epoch .. ?
+      publish_ref epoch .. 1 ?
       state = 1
     finish_thread .. ?
   return state, 0

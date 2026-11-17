@@ -35,8 +35,7 @@ private fn adts_pce packet start edit dst -> consumed side
   width = 4
   pce_mix(..)?
   pce_mix(..)?
-  width = 3
-  pce_mix(..)?
+  pce_mix(.., 3)?
   five *%= 5
   four *%= 4
   endpos = pos +% five +% four

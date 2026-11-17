@@ -292,11 +292,9 @@ static for (operation, value) in [(mjpeg_decode, 0), (mjpeg_decode_equation, 1)]
 namespace mjpeg_decode
 
 fn scalar: decode_signature
-  method = 2
-  written, consumed = jpeg_decode_method(..)?
+  written, consumed = jpeg_decode_method(.., 2)?
 
 
 # FFmpeg's x86_64 auto mode uses a separate 12-bit SIMD integer transform.
 fn x86: decode_signature
-  method = 3
-  written, consumed = jpeg_decode_method(..)?
+  written, consumed = jpeg_decode_method(.., 3)?

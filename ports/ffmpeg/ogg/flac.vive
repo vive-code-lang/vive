@@ -296,8 +296,7 @@ fn flac_comment_plan src channels -> first entries layout kept size
     zero = 0
     drop(mask)
     invoke flac_stream_layout src[4,len] channels zero mask ?
-    pos = 4
-    at, end = string(..)?
+    at, end = string(.., 4)?
     count = src.u32le[end]
     items = end + 4
     pos, saved = items, count

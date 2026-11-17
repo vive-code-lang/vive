@@ -247,8 +247,7 @@ fn frame_mode pcm edit dst, channels rate bps count number requested -> pcmBytes
 # when that representation is smaller. Explicit stereo assignments use the
 # same planner, and produce all four RFC stereo layouts.
 fn frame_bits pcm edit dst, channels rate bps count number -> pcmBytes frameBytes
-  requested = 0
-  pcmBytes, frameBytes = frame_mode(..)?
+  pcmBytes, frameBytes = frame_mode(.., 0)?
 
 # The registered PCM16 profile uses this entry with the same named results.
 fn frame pcm edit dst, channels rate count number -> pcmBytes frameBytes

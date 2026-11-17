@@ -140,8 +140,7 @@ fn rgb24_pass src:bytes edit dst:mutbytes width height pitch flipped paint -> ou
 # Standalone callers can update an existing plane atomically with this entry.
 # The FFmpeg adapter uses the same two passes around its refcounted allocation.
 fn rgb24 src:bytes edit dst:mutbytes width height pitch flipped -> out
-  paint = 0
-  rgb24_pass .. kind ?
+  rgb24_pass .. 0 kind ?
   if kind != 0
     paint = 1
     rgb24_pass .. ?
