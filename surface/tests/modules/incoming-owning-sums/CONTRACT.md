@@ -1,7 +1,13 @@
 # Private incoming stored owning sums: prospective cases
 
-Preparation only at 49bfa9fc388f0205a1d3e225162ca6b451b6a052. No target admission,
-compiler build or runtime executed. No stable feature/error ID reserved.
+The original packet was frozen before implementation at `2ab9bd5d3`. Its first
+admission at `dad055b34` preserved a control preparation failure: imported Code
+requires explicit conversion to local Score (`S_TYPE`, wrapper exit 2). The
+candidate refused at the intended incoming-outcome guard (`S_UNSUPPORTED`,
+wrapper exit 2). Both fixtures now convert their three root error-code returns
+with `Score(code)`; expected values, events and policy are unchanged. The original
+source and receipt remain retained; corrected admission is not yet run. No stable
+feature/error ID is reserved.
 Suggested future subject: `test(surface): freeze incoming owning-sum consumers`.
 
 `candidate.vive` privately takes the actual existing stored nominal

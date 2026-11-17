@@ -25,14 +25,14 @@ settle(take dirty:w.Dirty,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
 
 pub run(a:w.Byte,b:w.Byte,post:Bool,gate:Guard)->Score {
   match w.open_writer() {
-    Err(code) => { return code; }
+    Err(code) => { return Score(code); }
     Ok(clean) => {
       match w.queue(clean,a,b) {
-        Err(empty,code) => { done := w.close_clean(empty); return code; }
+        Err(empty,code) => { done := w.close_clean(empty); return Score(code); }
         Ok(dirty) => {
           match settle(dirty,gate,post) {
             Ok(_) => { return 0; }
-            Err(code) => { return code; }
+            Err(code) => { return Score(code); }
           }
         }
       }
