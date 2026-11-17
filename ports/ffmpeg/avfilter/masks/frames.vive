@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 threshold, maskedclamp, maskedthreshold, maskedmerge and maskedminmax.
+places: word
+arithmetic wrapping
+
+extern c dimensions ctx index -> w h = ff_mask_dimensions
+extern c mismatch ctx index -> code = ff_mask_size_error
+extern c start_sync ctx count -> code = ff_mask_start
+extern c set_input ctx index after = ff_mask_input
+extern c finish_sync ctx -> code = ff_mask_configured
+
+fn mask_config ctx count after -> status
+  w, h = dimensions(ctx, 0)?
+  for i in 1..count
+    iw, ih = dimensions(ctx, i)?
+    if iw != w || ih != h return mismatch(ctx, i)?
+  code = start_sync(ctx, count)?
+  if code >> 63 return code
+  for i in 0..count
+    set_input(ctx, i, after)?
+  return finish_sync(ctx)?
+
+resource MaskOutput handle:word
+extern c fetch ctx index -> code = ff_mask_fetch
+extern c output_buffer ctx clone -> raw = ff_mask_output
+extern c properties ctx = ff_mask_properties
+extern c dispatch ctx tasks -> status = ff_mask_dispatch
+extern c release dst = ff_mask_release
+extern c publish ctx dst -> status = ff_mask_publish
+extern c row ctx plane y active bytes unit maximum -> valid = ff_mask_row
+
+fn mask_slice ctx planes mask job jobs width height hshift vshift depth -> success
+  unit = (depth + 7) / 8
+  maximum = (1 << depth) - 1
+  for p in 0..planes
+    columns = width
+    rows = height
+    if p == 1 || p == 2
+      columns = (width + (1 << hshift) - 1) >> hshift
+      rows = (height + (1 << vshift) - 1) >> vshift
+    bytes = columns * unit
+    first = rows * job / jobs
+    last = rows * (job + 1) / jobs
+    for y in first..last
+      if !row(ctx, p, y, (mask >> p) & 1, bytes, unit, maximum)? return 0
+  return 1
+
+private fn send ctx, take out:MaskOutput -> status
+  let raw
+  unpack(out, raw)
+  return publish(ctx, raw)?
+
+private fn discard take out:MaskOutput
+  let raw
+  unpack(out, raw)
+  release(raw)?
+
+fn mask_frame ctx count disabled height threads nomem -> status
+  for i in 0..count
+    code = fetch(ctx, i)?
+    if code >> 63 return code
+  raw = output_buffer(ctx, disabled)?
+  if !raw return nomem
+  let out:MaskOutput
+  pack(out, raw)
+  if !disabled
+    invoke properties(ctx) else invalid
+    jobs = min(height, threads)
+    let code
+    invoke dispatch(ctx, jobs, code) else invalid
+    if code >> 63
+      invoke discard(out) -> failed, failed
+      failed:
+      return code
+  invoke send(ctx, out, status) ?
+  return
+  invalid:
+  invoke discard(out) -> refused, refused
+  refused:
+  fail

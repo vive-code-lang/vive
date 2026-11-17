@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 threshold and mask filters, Paul B Mahol (2015–2018).
+places: word
+arithmetic wrapping
+
+private fn distance a b -> result
+  return max(a, b) - min(a, b)
+
+# FFmpeg narrows the two unsigned weighted terms separately. This also
+# determines the outcome when a high-depth frame contains unused high bits.
+fn mask_pixel operation base a b c option limit maximum -> result
+  if operation == 0
+    if base <= a return b
+    return c
+  if operation == 1
+    if option
+      if a <= base + limit return max(a, limit) - limit
+      return base
+    if distance(base, a)? <= limit return base
+    return a
+  if operation == 2
+    low = max(a, option) - option
+    return min(max(base, low), b + limit)
+  if operation == 3
+    if maximum == 255
+      first = base * ((255 - b) & 255) & 65535
+      second = (b * a + 127) & 65535
+      return (first + second) / 255
+    first = base * ((maximum - b) & 65535) & 0xffffffff
+    second = (b * a + (maximum >> 1)) & 0xffffffff
+    return ((first + second) & 0xffffffff) / maximum
+  d1 = distance(base, a)?
+  d2 = distance(base, b)?
+  if option
+    if d2 < d1 return b
+  else
+    if d2 > d1 return b
+  return a
+
+private ambient merge_f32 f32.region_expr x0 * (bits(0x3f800000) - x2) + (x2 * x1 + bits(0)) + bits(0)
+private ambient difference_f32 f32.sub
+private ambient less_f32 f32.lt
+
+# Give Clang the complete three-input float loop, including each explicitly
+# rounded expression in FFmpeg’s weighted blend. This preserves the native
+# vector prefix and scalar tail on NaNs and signed zero.
+static for (suffix, element) in [(le, u32le), (be, u32be)]
+  private fn blend_{suffix} source overlay mask:bytes edit dst:mutbytes count
+    for i in 0..count
+      at = i * 4
+      let x y z v:f32
+      px = source.element[at]
+      py = overlay.element[at]
+      pz = mask.element[at]
+      fp.from_bits x px ?
+      fp.from_bits y py ?
+      fp.from_bits z pz ?
+      invoke merge_f32 x y z v ?
+      dst.element[at] = v.bits
+      drop x, y, z, v
+
+private fn mask_distance_float source a b minimum -> raw
+  let x y z:f32
+  fp.from_bits x source ?
+  fp.from_bits y a ?
+  fp.from_bits z b ?
+  let d1 d2 f1 f2:f32
+  invoke difference_f32 x y d1 ?
+  invoke difference_f32 x z d2 ?
+  k1 = d1.bits & 0x7fffffff
+  k2 = d2.bits & 0x7fffffff
+  fp.from_bits f1 k1 ?
+  fp.from_bits f2 k2 ?
+  if minimum
+    if less_f32(f2, f1)? return b
+  else
+    if less_f32(f1, f2)? return b
+  return a
+
+fn mask_row source a b c:bytes edit dst:mutbytes operation active width big option limit maximum
+  length = dst.len
+  if !active
+    for i in 0..length
+      if operation == 1
+        dst[i] = a[i]
+      else
+        dst[i] = source[i]
+    return
+  if operation == 3 && width == 4
+    samples = length >> 2
+    if big
+      invoke blend_be source a b dst samples ?
+    else
+      invoke blend_le source a b dst samples ?
+    return
+  count = length / width
+  for x in 0..count
+    offset = x * width
+    if width == 1
+      base = source[offset]
+      p = a[offset]
+      q = 0
+      k = 0
+      if operation != 1
+        q = b[offset]
+      if operation == 0
+        k = c[offset]
+      dst[offset] = mask_pixel(operation, base, p, q, k, option, limit, maximum)?
+    else
+      if width == 2
+        base = source.u16(big)[offset]
+        p = a.u16(big)[offset]
+        q = 0
+        k = 0
+        if operation != 1
+          q = b.u16(big)[offset]
+        if operation == 0
+          k = c.u16(big)[offset]
+        dst.u16(big)[offset] = mask_pixel(operation, base, p, q, k, option, limit, maximum)?
+      else
+        base = source.u32(big)[offset]
+        p = a.u32(big)[offset]
+        q = b.u32(big)[offset]
+        dst.u32(big)[offset] = mask_distance_float(base, p, q, option)?
