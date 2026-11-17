@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+#ifndef FFMPEG_VIVE_URL_SCHANNEL_H
+#define FFMPEG_VIVE_URL_SCHANNEL_H
+#include <stdbool.h>
+#include <stdint.h>
+#include <stddef.h>
+bool vive_url_schannel_open(uint64_t, uint64_t *);
+bool vive_url_schannel_close(uint64_t, uint64_t *);
+bool vive_url_schannel_handshake(uint64_t, uint64_t *);
+bool vive_url_schannel_handshake_loop(uint64_t, uint64_t, uint64_t *);
+bool vive_url_schannel_read(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_url_schannel_write(uint64_t, uint64_t, uint64_t *);
+bool vive_url_schannel_materials(uint64_t, uint64_t, uint64_t *);
+bool vive_url_schannel_identity(uint64_t, uint64_t, uint64_t *);
+bool vive_url_schannel_load(uint64_t, uint64_t *);
+bool vive_url_schannel_export(uint64_t, uint64_t *);
+bool vive_url_schannel_keys(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t *);
+bool vive_url_schannel_pem(const uint8_t *,size_t,const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t *);
+bool vive_tls_fingerprint(const uint8_t *,size_t,uint8_t *,size_t,uint64_t *);
+bool ff_vive_sch_ksp(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_create_key(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_key_property(uint64_t ref,uint64_t which,uint64_t *rc);
+bool ff_vive_sch_finalize_key(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_subject(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_extension(uint64_t ref,uint64_t index,uint64_t *rc);
+bool ff_vive_sch_sign(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_decode_pem(uint64_t ref,uint64_t cert,uint64_t *rc);
+bool ff_vive_sch_import_key(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_import_cert(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_attach_key(uint64_t ref,uint64_t index,uint64_t *rc);
+bool ff_vive_sch_finish_identity(uint64_t ref,uint64_t failed);
+bool ff_vive_sch_read_url(uint64_t ref,uint64_t cert,uint64_t *rc);
+bool ff_vive_sch_finish_input(uint64_t ref);
+bool ff_vive_sch_export_key(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_write_pem(uint64_t ref,uint64_t cert,uint64_t *rc);
+bool ff_vive_sch_fingerprint(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_finish_export(uint64_t ref);
+bool ff_vive_sch_crypto_step(uint64_t ref,uint64_t step,uint64_t *rc);
+bool ff_vive_sch_material_release(uint64_t ref);
+bool ff_vive_sch_error(uint64_t kind, uint64_t *rc);
+bool ff_vive_sch_mode(uint64_t ref, uint64_t blocking);
+bool ff_vive_sch_queue(uint64_t ref, uint64_t *present, uint64_t *size, uint64_t *offset);
+bool ff_vive_sch_send(uint64_t ref, uint64_t *rc);
+bool ff_vive_sch_sent(uint64_t ref, uint64_t n);
+bool ff_vive_sch_clear_queue(uint64_t ref);
+bool ff_vive_sch_notice(uint64_t ref, uint64_t kind, uint64_t code);
+bool ff_vive_sch_sizes(uint64_t ref, uint64_t *maximum, uint64_t *header, uint64_t *trailer);
+bool ff_vive_sch_refresh_sizes(uint64_t ref, uint64_t *rc);
+bool ff_vive_sch_send_alloc(uint64_t ref, uint64_t size);
+bool ff_vive_sch_encrypt(uint64_t ref, uint64_t n, uint64_t *kind, uint64_t *rc, uint64_t *used, uint64_t *plain);
+bool ff_vive_sch_publish(uint64_t ref, uint64_t n);
+bool ff_vive_sch_buffer(uint64_t ref, uint64_t plain, uint64_t *capacity, uint64_t *offset);
+bool ff_vive_sch_resize(uint64_t ref, uint64_t plain, uint64_t capacity, uint64_t clear, uint64_t *rc);
+bool ff_vive_sch_read_wire(uint64_t ref, uint64_t *rc);
+bool ff_vive_sch_received(uint64_t ref, uint64_t n);
+bool ff_vive_sch_connection(uint64_t ref, uint64_t *closed, uint64_t *notify);
+bool ff_vive_sch_closed(uint64_t ref, uint64_t notify);
+bool ff_vive_sch_decrypt(uint64_t ref, uint64_t *kind, uint64_t *rc, uint64_t *plain, uint64_t *extra);
+bool ff_vive_sch_append(uint64_t ref, uint64_t n);
+bool ff_vive_sch_keep(uint64_t ref, uint64_t n);
+bool ff_vive_sch_deliver(uint64_t ref, uint64_t n);
+bool ff_vive_sch_renegotiate(uint64_t ref, uint64_t *rc);
+bool ff_vive_sch_parameters(uint64_t ref, uint64_t *listen, uint64_t *datagram, uint64_t *mtu);
+bool ff_vive_sch_flags(uint64_t ref, uint64_t listen, uint64_t datagram);
+bool ff_vive_sch_first(uint64_t ref, uint64_t *rc, uint64_t *bytes);
+bool ff_vive_sch_first_send(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_first_release(uint64_t ref);
+bool ff_vive_sch_context_ready(uint64_t ref,uint64_t value);
+bool ff_vive_sch_context_delete(uint64_t ref);
+bool ff_vive_sch_socket_peer(uint64_t ref,uint64_t listen,uint64_t *rc);
+bool ff_vive_sch_step(uint64_t ref,uint64_t *kind,uint64_t *code,uint64_t *extra);
+bool ff_vive_sch_supplied(uint64_t ref,uint64_t *already);
+bool ff_vive_sch_use_supplied(uint64_t ref);
+bool ff_vive_sch_tokens_free(uint64_t ref);
+bool ff_vive_sch_tokens(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_mtu(uint64_t ref,uint64_t mtu,uint64_t *rc);
+bool ff_vive_sch_connect_state(uint64_t ref,uint64_t value);
+bool ff_vive_sch_growth(uint64_t ref,uint64_t *initial,uint64_t *reserve);
+bool ff_vive_sch_options(uint64_t ref,uint64_t *external,uint64_t *listen,uint64_t *datagram,
+                         uint64_t *verify,uint64_t *store,uint64_t *memory,uint64_t *files);
+bool ff_vive_sch_socket_open(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_identity(uint64_t ref,uint64_t source,uint64_t *rc);
+bool ff_vive_sch_acquire(uint64_t ref,uint64_t listen,uint64_t datagram,uint64_t verify,uint64_t *rc);
+bool ff_vive_sch_release_identity(uint64_t ref);
+bool ff_vive_sch_is_connected(uint64_t ref,uint64_t *connected,uint64_t *listen);
+bool ff_vive_sch_shutdown_token(uint64_t ref,uint64_t *rc);
+bool ff_vive_sch_shutdown_step(uint64_t ref,uint64_t listen,uint64_t *again,uint64_t *code,uint64_t *size);
+bool ff_vive_sch_shutdown_send(uint64_t ref,uint64_t size,uint64_t *rc);
+bool ff_vive_sch_shutdown_done(uint64_t ref);
+bool ff_vive_sch_release(uint64_t ref);
+#endif
