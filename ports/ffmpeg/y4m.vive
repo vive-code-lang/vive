@@ -294,7 +294,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     fps = 1
     goto advance
   if key != 88
-    guard !(key in [87, 72]) else advance
+    guard !(key in "WH") else advance
     guard key == 65 else other
     goto advance
   # Other vendor tags have no effect on a stream's explicit C420 layout.
