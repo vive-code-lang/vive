@@ -67,8 +67,7 @@ private fn find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> found va
   next:
   if at < 2
     invoke typed_collection_get_visible rows at inclusive doc else empty
-    identity_slot = 2
-    invoke document_get doc identity_slot field else invalid_doc
+    invoke document_get doc 2 field else invalid_doc
     invoke emit_value field temp size else invalid_field
     drop field, doc
     guard size == 43
