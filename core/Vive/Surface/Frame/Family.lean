@@ -86,6 +86,7 @@ structure DeclarationFamily where
   file : String
   firstLine : Nat
   indent : Nat
+  statements : Bool
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
@@ -112,12 +113,13 @@ def declarationFamilies (path source : String) : Except String DeclarationFamili
   while i < lines.size do
     let header := lines[i]!
     i := i+1
-    unless header.startsWith "family " do continue
+    let statements := header.startsWith "fragment "
+    unless statements || header.startsWith "family " do continue
     let read := do
-      Surface.expect "family"
+      Surface.expect (if statements then "fragment" else "family")
       let n ← Surface.identifier
       Surface.expect "("
-      let args ← parameters true
+      let args ← if ← Surface.accept ")" then pure #[] else parameters true
       Surface.expect "<eof>"
       return (n,args)
     let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
@@ -125,28 +127,28 @@ def declarationFamilies (path source : String) : Except String DeclarationFamili
     let stop := bodyEnd lines i
     let body := lines.extract i stop
     let indent ← bodyIndent path (i+1) body
-    -- Dependencies and new family definitions are top-level module items. A
-    -- family supplies declarations using the caller's existing lexical scope.
     for j in [:body.size] do
-      let line := (body[j]!.drop indent)
-      if ["import ","family ","instantiate ","static for "].any line.startsWith then
-        failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "expected declarations in a family body"
-    families := families.insert n.text ⟨args,body,path,i+1,indent⟩
+      let line := body[j]!.drop indent
+      if ["import ","family ","fragment ","instantiate "].any line.startsWith ||
+          (!statements && line.startsWith "static for ") then
+        failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
+    families := families.insert n.text ⟨args,body,path,i+1,indent,statements⟩
     i := stop
   return families
 
-private def application (path line : String) (number : Nat) (families : DeclarationFamilies) : Except String (DeclarationFamily × Std.HashMap String String) := do
+private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
   let read := do
-    Surface.expect "instantiate"
+    Surface.expect (if statements then "expand" else "instantiate")
     let name ← Surface.identifier
     let some family := families[name.text]? | Surface.syntaxError name s!"unknown declaration family '{name.text}'"
+    if family.statements != statements then Surface.syntaxError name "template used in the wrong context"
     Surface.expect "("
     let mut bindings := {}
     for i in [:family.parameters.size] do
       if i > 0 then Surface.expect ","
       bindings := bindings.insert family.parameters[i]! (← familyValue)
     Surface.expect ")"; Surface.expect "<eof>"
-    return (family,bindings)
+    return (name.text,family,bindings)
   return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
 
 structure Expansion where
@@ -160,7 +162,8 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut rows := #[]
   let mut origins := #[]
   let lines := (source.splitOn "\n").toArray
-  let families ← if lines.any (·.startsWith "family ") then do
+  let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
+  let families ← if lines.any defines then do
     let own ← declarationFamilies path source
     pure (own.fold (fun env n f => env.insert n f) imports)
     else pure imports
@@ -169,11 +172,11 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
-    if line.startsWith "family " then
+    if defines line then
       expanded := true
       i := bodyEnd lines (i+1)
     else if line.startsWith "instantiate " then
-      let (family,bindings) ← application path line (i+1) families
+      let (_,family,bindings) ← application path line (i+1) families
       for j in [:family.body.size] do
         templates := templates.insert rows.size (family.file,family.firstLine+j)
         origins := origins.push (i+1)
@@ -204,6 +207,31 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           let body := lines[j]!
           rows := rows.push (instantiate (body.drop indent) bindings)
           origins := origins.push (j+1)
+  if rows.any (fun row => row.front.isWhitespace && row.trimLeft.startsWith "expand ") then
+    let mut output := #[]
+    let mut sites := #[]
+    let mut templateSites := {}
+    for j in [:rows.size] do
+      let row := rows[j]!
+      let origin := origins[j]!
+      let at_ := templates[j]?.getD (path,origin)
+      let mut stack := [(row,at_,([] : List String))]
+      while !stack.isEmpty do
+        let (text,site,active) := stack.head!
+        stack := stack.tail!
+        if text.front.isWhitespace && text.trimLeft.startsWith "expand " then
+          let (n,fragment,bindings) ← application site.1 text site.2 families true
+          if active.contains n then
+            failAt site.1 (Site.atPosition site.2 1) "S_SYNTAX" s!"recursive statement fragment '{n}'"
+          let indentation := text.take (text.length-text.trimLeft.length)
+          for k in (Array.range fragment.body.size).reverse do
+            let part := instantiate (fragment.body[k]!.drop fragment.indent) bindings
+            stack := (indentation ++ part,(fragment.file,fragment.firstLine+k),n::active) :: stack
+        else
+          if !active.isEmpty || templates.contains j then templateSites := templateSites.insert output.size site
+          output := output.push text
+          sites := sites.push origin
+    return some ⟨String.intercalate "\n" output.toList,sites,templateSites⟩
   return if expanded then some ⟨String.intercalate "\n" rows.toList,origins,templates⟩ else none
 
 end Vive.Surface.Frame

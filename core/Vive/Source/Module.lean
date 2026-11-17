@@ -35,7 +35,8 @@ private def namespacePrefix (path : String) (line : Nat) (s : Substring) : Excep
   | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
 
 private def familyHead (s : Substring) :=
-  ["static for ","family ","instantiate "].any fun k => (s.dropPrefix? k.toSubstring).isSome
+  ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
+    (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
 private def hasLogical (s : String) := hasHeader s (fun row => logicalHead row || familyHead row)
 
 private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -384,7 +385,7 @@ private def Files.bindFrameImports (files : Files) : Except String Files := do
     let sources := Std.HashMap.ofList texts
     let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
     for (file,src) in texts do
-      if hasHeader src (fun line => (line.dropPrefix? "family ".toSubstring).isSome) then
+      if hasHeader src (fun line => ["family ","fragment "].any fun k => (line.dropPrefix? k.toSubstring).isSome) then
         available := available.insert file (← Surface.Frame.declarationFamilies file src)
     let importedFamilies := fun (file : String) => Id.run do
       let mut fs := {}

@@ -37,6 +37,35 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        (work / "walk.vive").write_text("""fragment Next(position)
+  position +%= 1
+fragment Read(source, position, output)
+  output = source[position]
+  expand Next(position)
+""")
+        fn = export(work, """import walk.vive
+places: word
+fn caller(src:bytes) -> first second cursor
+  first, second, cursor = 91, 92, 0
+  on fail goto done
+  expand Read(src, cursor, first)
+  expand Read(src, cursor, second)
+  done:
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 2)(3, 7)
+        assert [observe(fn, data, size) for size in range(3)] == [
+            (91, 92, 0), (3, 92, 1), (3, 7, 2)]
+        (work / "cycle.vive").write_text("""fragment Cycle()
+  expand Cycle()
+fn cycle()
+  expand Cycle()
+""")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", work / "cycle.vive"],
+                                text=True, capture_output=True)
+        assert result.returncode == 1 and "recursive statement fragment" in result.stderr
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
         (work / "numbers.vive").write_text("""places: word
 fn step(x) -> out = x +% 20
 namespace lane
