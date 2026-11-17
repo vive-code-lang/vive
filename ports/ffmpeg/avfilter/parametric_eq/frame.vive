@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c run_band job index channel = vpeq_band
+extern c schedule host input = vpeq_schedule
+extern c image host input -> status = vpeq_image
+extern c audio host input -> status = vpeq_audio
+extern c discard input = vpeq_discard
+
+fn eq_slice bands:bytes job channels slice count big
+  start = channels *% slice / count
+  stop = channels *% (slice +% 1) / count
+  n = bands.len / 336
+  for index in 0..n
+    at = index *% 336
+    disabled = bands.u64(big)[at +% 16]?
+    ch = bands.u64(big)[at]?
+    gain = bands.u64(big)[at +% 40]?
+    if !disabled && start <= ch && ch < stop && (gain <<% 1)
+      run_band job index ch ?
+
+fn eq_frame host input disabled curves bug -> status
+  if !disabled
+    schedule .. else failed
+  if curves
+    let image_status
+    image host input image_status else failed
+    if image_status >> 63
+      discard input either
+      return image_status
+  audio .. status ?
+  return
+  failed:
+  discard input either
+  return bug
