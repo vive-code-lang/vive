@@ -1,0 +1,93 @@
+--- a/configure
++++ b/configure
+@@ -301,6 +301,7 @@
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-sws-startup    use checked scaler callback selection [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+   --enable-libxeve         enable EVC encoding via libxeve [no]
+@@ -2103,6 +2104,7 @@
+     libvpx
+     libvvenc
+     libwebp
++    libvive_sws_startup
+     libxevd
+     libxevdb
+     libxeve
+@@ -7433,6 +7435,8 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_sws_startup && { require libvive_sws_startup vive_sws_startup.h vive_sws_start_horizontal -lvive_sws_startup;
++                                 swscale_extralibs="$swscale_extralibs libvive_sws_startup_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libswscale/swscale.c
++++ b/libswscale/swscale.c
+@@ -624,8 +624,15 @@
+                         &c->chrConvertRange_coeff, &c->chrConvertRange_offset);
+ }
+ 
++#if defined(CONFIG_LIBVIVE_SWS_STARTUP) && CONFIG_LIBVIVE_SWS_STARTUP
++#include <swscale_startup.h>
++#endif
++
+ av_cold void ff_sws_init_range_convert(SwsInternal *c)
+ {
++#if defined(CONFIG_LIBVIVE_SWS_STARTUP) && CONFIG_LIBVIVE_SWS_STARTUP
++    av_assert0(vive_sws_start_range((uintptr_t)c, c->opts.src_range, c->opts.dst_range, c->dstBpc));
++#else
+     c->lumConvertRange = NULL;
+     c->chrConvertRange = NULL;
+     if (c->opts.src_range != c->opts.dst_range && !isAnyRGB(c->opts.dst_format) && c->dstBpc < 32) {
+@@ -658,10 +665,16 @@
+         ff_sws_init_range_convert_x86(c);
+ #endif
+     }
++#endif
+ }
+ 
+ static av_cold void sws_init_swscale(SwsInternal *c)
+ {
++#if defined(CONFIG_LIBVIVE_SWS_STARTUP) && CONFIG_LIBVIVE_SWS_STARTUP
++    uint64_t family;
++    av_assert0(vive_sws_start_horizontal(c->srcBpc, c->dstBpc, &family));
++    av_assert0(vive_sws_start_portable((uintptr_t)c, family, !!(c->opts.flags & SWS_FAST_BILINEAR)));
++#else
+     enum AVPixelFormat srcFormat = c->opts.src_format;
+ 
+     ff_sws_init_xyzdsp(c);
+@@ -693,10 +706,19 @@
+     if (!(isGray(srcFormat) || isGray(c->opts.dst_format) ||
+           srcFormat == AV_PIX_FMT_MONOBLACK || srcFormat == AV_PIX_FMT_MONOWHITE))
+         c->needs_hcscale = 1;
++#endif
+ }
+ 
+ void ff_sws_init_scale(SwsInternal *c)
+ {
++#if defined(CONFIG_LIBVIVE_SWS_STARTUP) && CONFIG_LIBVIVE_SWS_STARTUP
++#if defined(CONFIG_LIBVIVE_SWSCALE_INPUT) && CONFIG_LIBVIVE_SWSCALE_INPUT
++    av_assert0(vive_sws_start_platform((uintptr_t)c, 1));
++#else
++    av_assert0(vive_sws_start_platform((uintptr_t)c, 0));
++#endif
++    return;
++#endif
+     sws_init_swscale(c);
+ 
+ #if ARCH_PPC
+--- a/tests/checkasm/Makefile
++++ b/tests/checkasm/Makefile
+@@ -119,7 +119,7 @@
+ CHECKASM := tests/checkasm/checkasm$(EXESUF)
+ 
+ $(CHECKASM): $(CHECKASMOBJS) $(FF_STATIC_DEP_LIBS)
+-	$(call LINK,$(LDFLAGS) $(LDEXEFLAGS) $(LD_O) $(CHECKASMOBJS) $(FF_STATIC_DEP_LIBS) $(EXTRALIBS-avcodec) $(EXTRALIBS-avfilter) $(EXTRALIBS-avformat) $(EXTRALIBS-avutil) $(EXTRALIBS-swresample) $(EXTRALIBS))
++	$(call LINK,$(LDFLAGS) $(LDEXEFLAGS) $(LD_O) $(CHECKASMOBJS) $(FF_STATIC_DEP_LIBS) $(EXTRALIBS-avcodec) $(EXTRALIBS-avfilter) $(EXTRALIBS-avformat) $(EXTRALIBS-avutil) $(EXTRALIBS-swresample) $(EXTRALIBS-swscale) $(EXTRALIBS))
+ 
+ run-checkasm: $(CHECKASM)
+ run-checkasm:
