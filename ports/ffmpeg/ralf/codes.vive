@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../bitstream/msb.vive
+import ../bitstream/vlc.vive
+places: word
+places src directory cells:bytes
+arithmetic wrapping
+namespace ralf
+
+fn symbol src edit pos, limit directory cells book -> value
+  at = book * 8
+  return av_msb_vlc(src, edit pos, limit, cells, directory.u32le[at], directory[at + 4], 2, 0)?
+
+# FFmpeg exposes its 32-bit cache to Golomb codes. An overlong code
+# advances the cursor before returning AVERROR_INVALIDDATA.
+private fn unsigned_golomb src edit pos, limit -> value
+  cache = (Word(src.u32be[pos >> 3]) << (pos & 7)) & 0xffffffff
+  clz zeros cache
+  zeros = min(31, zeros - 32)
+  av_msb_skip(edit pos, limit, 2 * zeros + 1)?
+  if zeros > 12 return 0xbebbb1b7
+  return (cache >> (31 - 2 * zeros)) - 1
+
+fn extend src edit pos, limit code range bits -> value
+  base = code - range
+  if !code
+    extra = unsigned_golomb(src, edit pos, limit)?
+    base -= extra
+  if code == 2 * range
+    extra = unsigned_golomb(src, edit pos, limit)?
+    base += extra
+  if !bits return base & 0xffffffff
+  low = av_msb_get(src, edit pos, limit, bits)?
+  return ((base << bits) | low) & 0xffffffff

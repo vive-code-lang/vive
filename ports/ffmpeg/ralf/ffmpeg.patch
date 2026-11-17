@@ -1,0 +1,47 @@
+--- a/configure
++++ b/configure
+@@ -275,4 +275,5 @@
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
++  --enable-libvive-ralf    decode RealAudio Lossless with Vive [no]
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+@@ -2082,4 +2083,5 @@
+     librtmp
+     libshaderc
++    libvive_ralf
+     libshine
+     libsmbclient
+@@ -7367,4 +7369,6 @@
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
++enabled libvive_ralf      && { require libvive_ralf ralf_exports.h vive_ralf_flush -lvive_ralf;
++                               avcodec_extralibs="$avcodec_extralibs libvive_ralf_extralibs"; }
+ enabled libshine          && require_pkg_config libshine shine shine/layer3.h shine_encode_buffer
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+--- a/libavcodec/ralf.c
++++ b/libavcodec/ralf.c
+@@ -35,4 +35,8 @@
+ #include "golomb.h"
+ #include "unary.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_RALF
++#include <ralf_adapter.h>
++#else
+ #include "ralfdata.h"
+ 
+@@ -513,4 +517,6 @@
+ 
+ 
++#endif
++
+ const FFCodec ff_ralf_decoder = {
+     .p.name         = "ralf",
+@@ -520,5 +526,7 @@
+     .priv_data_size = sizeof(RALFContext),
+     .init           = decode_init,
++#if !CONFIG_LIBVIVE_RALF
+     .close          = decode_close,
++#endif
+     FF_CODEC_DECODE_CB(decode_frame),
+     .flush          = decode_flush,

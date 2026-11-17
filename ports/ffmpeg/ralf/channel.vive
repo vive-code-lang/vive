@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RealAudio Lossless channel decoding, copyright 2012 Konstantin Shishkov.
+import ../bitstream/msb.vive
+import ../../../core/std/byte_ranges.vive
+import codes.vive
+places: word
+places src directory cells:bytes
+places coeff audio:mutbytes
+arithmetic wrapping
+namespace ralf
+
+private fn read_filter src edit pos, limit directory cells coeff bank precision order
+  context = 5
+  prior = 0
+  for i in 0..order
+    id = bank + 3 + 11 * precision + context
+    token = symbol(src, edit pos, limit, directory, cells, id)?
+    t = extend(src, edit pos, limit, token, 21, precision)?
+    if context == 5
+      prior -= 12 << precision
+    prior = (t - prior) & 0xffffffff
+    coeff.u32le[4 * i] = prior
+    sar signed prior precision 32
+    sext signed signed 32
+    context = 5
+    if signed
+      negative = signed >> 63
+      magnitude = if negative then 0 - signed else signed
+      clz zeros magnitude
+      shift = min(5, 64 - zeros)
+      context = if negative then 5 - shift else 5 + shift
+
+private fn residuals src edit pos, limit directory cells audio bank count
+  mode = symbol(src, edit pos, limit, directory, cells, bank + 2)?
+  width = 0
+  range = 6
+  id = bank + 113 + mode
+  if mode >= 15
+    width = min(10, (mode / 5 - 3) / 2)
+    if width == 10 && mode % 5 != 2
+      width -= 1
+    range = 10
+  alphabet = 2 * range + 1
+  for pair in 0..count >> 1
+    token = symbol(src, edit pos, limit, directory, cells, id)?
+    x = extend(src, edit pos, limit, token / alphabet, range, 0)?
+    y = extend(src, edit pos, limit, token % alphabet, range, 0)?
+    if width
+      lo = av_msb_get(src, edit pos, limit, width)?
+      x = (x << width) | lo
+      lo = av_msb_get(src, edit pos, limit, width)?
+      y = (y << width) | lo
+    audio.u32le[pair * 8] = x & 0xffffffff
+    audio.u32le[pair * 8 + 4] = y & 0xffffffff
+
+private fn restore coeff audio order precision count depth
+  bias = 1 << (precision - 1)
+  minimum = 0 - (1 << depth)
+  maximum = (1 << depth) - 1
+  for i in 1..count
+    acc = 0
+    for j in 0..min(i, order)
+      acc += Word(coeff.u32le[4 * j]) * Word(audio.u32le[4 * (i - j - 1)])
+    acc &= 0xffffffff
+    if acc >> 31
+      acc = (acc + bias - 1) & 0xffffffff
+      sar rounded acc precision 32
+      sext rounded rounded 32
+      if (rounded >> 63) && rounded < minimum
+        rounded = minimum
+      increment = rounded
+    else
+      increment = min((acc + bias) >> precision, maximum)
+    at = 4 * i
+    audio.u32le[at] = (Word(audio.u32le[at]) + increment) & 0xffffffff
+
+fn channel src edit pos, limit directory cells coeff audio mode count depth -> bias
+  bank = mode * 253
+  filter = symbol(src, edit pos, limit, directory, cells, bank)?
+  if filter == 642
+    for i in 0..count
+      audio.u32le[4 * i] = av_msb_get(src, edit pos, limit, depth)?
+    return 0
+  token = symbol(src, edit pos, limit, directory, cells, bank + 1)?
+  dc = extend(src, edit pos, limit, token, 127, 4)?
+  if !filter
+    byte_fill(edit audio, 0, 4 * count, 0)?
+    return dc
+  precision = 0
+  order = 0
+  if filter > 1
+    precision = (filter - 2) >> 6
+    order = (filter - 2) % 64 + 1
+    read_filter(src, edit pos, limit, directory, cells, coeff, bank, precision, order)?
+  residuals(src, edit pos, limit, directory, cells, audio, bank, count)?
+  if order
+    restore(coeff, audio, order, precision + 3, count, depth)?
+  return dc
