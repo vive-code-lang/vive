@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 241 / contract 253 — typed floating expressions
+
+S-FRAME-001 evaluates arithmetic on declared floating places at their binary32 or binary64 precision. Copies preserve bits, and an author can read those bits as a word. VC-007 supplies the arithmetic and rounding rules.
+
 ## Draft 240 / contract 252 — scalar bindings at control-flow joins
 
 S-FRAME-001 infers the destinations of a scalar expression tuple in the same procedure scope as scalar assignments. The expression parser distinguishes a result tuple from a generic or multi-argument call. Core checks initialization on every incoming edge.
@@ -4343,3 +4347,5 @@ Interface review at `9c8ef870bd93b5d1eee9036d6f66dd01de7ed580`: Review ordered l
 Interface review at `b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752`: Review dispatch of a full visible frame with live inputs, vacant results and a refusal continuation.
 
 Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure-local inference for scalar expression tuples and join initialization.
+
+Interface review at `85c46ef24447e5e4d43b046ff7baf8594318bfcb`: Review typed floating expressions and bit-preserving copies in logical frames
