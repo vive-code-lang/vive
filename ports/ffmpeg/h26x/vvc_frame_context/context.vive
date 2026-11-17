@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC frame-context allocation, decoded reference inheritance and cleanup.
+places: word
+arithmetic wrapping
+extern c new_output job -> yes = ff_vive_vfc_new_output
+extern c new_frame job index grain -> yes = ff_vive_vfc_new_frame
+extern c new_unit_pool job transform -> yes = ff_vive_vfc_new_unit_pool
+extern c free_slices job = ff_vive_vfc_slices
+extern c drop_pool job transform = ff_vive_vfc_drop_pool
+extern c unref_picture job index = ff_vive_vfc_unref
+extern c drop_frames job index = ff_vive_vfc_drop_frames
+extern c free_thread job = ff_vive_vfc_thread
+extern c free_tables job = ff_vive_vfc_tables
+extern c free_output job = ff_vive_vfc_output
+extern c free_parameters job = ff_vive_vfc_parameters
+extern c clear_sei job = ff_vive_vfc_sei
+extern c select_previous job index = ff_vive_vfc_prev
+extern c has_previous_ref job index -> yes = ff_vive_vfc_has_ref
+extern c copy_frame job index grain -> status = ff_vive_vfc_copy_frame
+extern c copy_parameters job index = ff_vive_vfc_copy_ps
+extern c grain_flag job index -> grain = ff_vive_vfc_grain
+extern c set_grain job index grain = ff_vive_vfc_set_grain
+extern c copy_references job index = ff_vive_vfc_copy_refs
+extern c copy_fields job index = ff_vive_vfc_copy_fields
+extern c replace_sei job -> status = ff_vive_vfc_copy_sei
+extern c clear_references job = ff_vive_vfc_clear_refs
+extern c prepare_tables job -> status = ff_vive_vfc_prepare_tables
+extern c init_dsp job = ff_vive_vfc_dsp
+
+fn vvc_context_open job count nomem -> status
+  ok = new_output(job)?
+  if ok == 0
+    return nomem
+  i = 0
+  while i < count
+    ok = new_frame(job, i, 0)?
+    if ok == 0
+      return nomem
+    ok = new_frame(job, i, 1)?
+    if ok == 0
+      return nomem
+    i += 1
+  ok = new_unit_pool(job, 0)?
+  if ok == 0
+    return nomem
+  ok = new_unit_pool(job, 1)?
+  if ok == 0
+    return nomem
+  return 0
+
+fn vvc_context_close job count
+  free_slices job ?
+  drop_pool job 1 ?
+  drop_pool job 0 ?
+  i = 0
+  while i < count
+    unref_picture job i ?
+    drop_frames job i ?
+    i += 1
+  free_thread job ?
+  free_tables job ?
+  free_output job ?
+  free_parameters job ?
+  clear_sei job ?
+
+private fn assign_reference job i -> status
+  error = copy_frame(job, i, 0)?
+  if error >= 0x8000000000000000
+    return error
+  copy_parameters job i ?
+  grain = grain_flag(job, i)?
+  if grain != 0
+    error = copy_frame(job, i, 1)?
+    if error >= 0x8000000000000000
+      return error
+    set_grain job i grain ?
+  copy_references job i ?
+  copy_fields job i ?
+  return 0
+
+fn vvc_context_setup job pictures slots current idr count -> status
+  if pictures != 0 && slots > 1
+    previous = if current == 0 then slots - 1 else current - 1
+    select_previous job previous ?
+    i = 0
+    while i < count
+      unref_picture job i ?
+      present = has_previous_ref(job, i)?
+      if present != 0
+        error = assign_reference(job, i)?
+        if error >= 0x8000000000000000
+          return error
+      i += 1
+    error = replace_sei(job)?
+    if error >= 0x8000000000000000
+      return error
+  if idr != 0
+    clear_references job ?
+  error = prepare_tables(job)?
+  if error >= 0x8000000000000000
+    return error
+  init_dsp job ?
+  return 0
