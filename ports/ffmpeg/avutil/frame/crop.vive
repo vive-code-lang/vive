@@ -3,14 +3,14 @@ places: word
 arithmetic wrapping
 namespace frame
 
-extern c crop_box job -> width height left right top bottom = ff_vive_crop_box
-extern c crop_format job -> known opaque palette xs ys components = ff_vive_crop_format
-extern c crop_plane job i -> present stride = ff_vive_crop_plane
-extern c crop_component job j -> i step = ff_vive_crop_component
-extern c save_offset job i offset = ff_vive_crop_save
-extern c shift_plane job i = ff_vive_crop_shift
-extern c set_left job x = ff_vive_crop_left
-extern c commit_box job width height left top = ff_vive_crop_commit
+extern c crop_box job -> width height left right top bottom = ff_vive_frame_crop_box
+extern c crop_format job -> known opaque palette xs ys components = ff_vive_frame_crop_format
+extern c crop_plane job i -> present stride = ff_vive_frame_crop_plane
+extern c crop_component job j -> i step = ff_vive_frame_crop_component
+extern c save_offset job i offset = ff_vive_frame_crop_save
+extern c shift_plane job i = ff_vive_frame_crop_shift
+extern c set_left job x = ff_vive_frame_crop_left
+extern c commit_box job width height left top = ff_vive_frame_crop_commit
 extern c crop_error kind -> code = ff_vive_f_error
 
 private fn trailing value -> count
