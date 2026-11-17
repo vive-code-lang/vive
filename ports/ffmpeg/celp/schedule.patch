@@ -1,0 +1,28 @@
+--- a/configure
++++ b/configure
+@@ -8839,2 +8839,25 @@
+ 
+ cp_if_changed $TMPH ffbuild/config.sh
++
++if enabled_any libvive_celp vive_celp_profile; then
++    celp_probe_flags=
++    celp_probe_libs=$libvive_celp_extralibs
++    if ! enabled libvive_celp; then
++        celp_probe_flags=-DVIVE_CELP_POLE_ONLY
++        celp_probe_libs=$libm_extralibs
++    fi
++    celp_schedule=
++    if ! enabled cross_compile || test -n "$target_exec"; then
++        { echo '#include "libavutil/common.h"'; echo '#define av_assert2(x) ((void)0)';
++          sed -n '/^void ff_celp_circ_addf(/,/^}/p; /^void ff_celp_lp_synthesis_filterf(/,/^}/p; /^void ff_celp_lp_zero_synthesis_filterf(/,/^}/p' "$source_path/libavcodec/celp_filters.c"; } |
++            test_cc -I. -I"$source_path" -Wno-missing-prototypes &&
++            cp "$TMPO" "$TMPO.celp.o" &&
++            echo '#include <vive_celp/schedule_probe.h>' | test_cc $celp_probe_flags -I. -I"$source_path" &&
++            test_cmd $ld $LDFLAGS $LDEXEFLAGS $(ld_o "$TMPE") "$TMPO" "$TMPO.celp.o" -lvive_celp_probe $celp_probe_libs $extralibs &&
++            celp_schedule=$($target_exec $target_exec_args "$TMPE")
++        test -n "$celp_schedule" || warn "using the default CELP floating schedules"
++    fi
++    echo "/* CELP arithmetic measured with this build's C flags. */" > "$TMPH"
++    test -z "$celp_schedule" || echo "$celp_schedule" >> "$TMPH"
++    cp_if_changed "$TMPH" ffbuild/celp_schedule.h
++fi

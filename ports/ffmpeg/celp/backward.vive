@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg G.728 hybrid window and LPC recursion, copyright 2006 Justin Ruggles.
+import scalar_product.vive
+
+places: word
+arithmetic wrapping
+
+private ambient window_widen f64.from_f32
+private ambient window_narrow f32.from_f64
+private ambient window_add f32.add
+private ambient window_mul f32.mul
+private ambient window_div f32.native_expr select(x1 != bits(0), x0/x1, x0)
+private ambient window_mac f32.native_expr x0+x1*x2
+private ambient window_msub f32.native_expr x0-x1*x2
+private ambient window_posterior f32.native_expr x0*(bits(0x3f800000)-x1*x1)
+private ambient window_decay_wide f64.native_expr x0*x1+x2
+private ambient window_decay_float f32.native_expr x0*x1+x2
+private ambient window_lt f32.lt
+
+static for (name, op) in [(plus,window_add),(product,window_mul),(quotient,window_div)]
+  private fn rw_{name} a b -> result
+    let x y z:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    invoke op x y z ?
+    result = z.bits
+
+static for (name, op) in [(mac,window_mac),(msub,window_msub)]
+  private fn rw_{name} a b c -> result
+    let x y z v:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    fp.from_bits z c ?
+    invoke op x y z v ?
+    result = v.bits
+
+private fn rw_negative a -> result
+  let x zero:f32
+  fp.from_bits x a ?
+  fp.from_bits zero 0 ?
+  invoke window_lt x zero result ?
+
+private fn rw_decay previous correlation attenuation wide -> result
+  let x y out:f32
+  fp.from_bits x previous ?
+  fp.from_bits y correlation ?
+  if wide
+    let a b factor sum:f64
+    invoke window_widen x a ?
+    invoke window_widen y b ?
+    fp.from_bits factor attenuation
+    invoke window_decay_wide a factor b sum ?
+    invoke window_narrow sum out ?
+  else
+    let factor:f32
+    fp.from_bits factor attenuation ?
+    invoke window_decay_float x factor y out ?
+  result = out.bits
+
+private fn rw_error error reflection -> result
+  let e r next:f32
+  fp.from_bits e error ?
+  fp.from_bits r reflection ?
+  invoke window_posterior e r next ?
+  result = next.bits
+
+# The G.728 hybrid window calls libavutil's portable C scalar product
+# on two overlapping, read-only windows of the weighted history.
+private fn rw_dot work:bytes at lag count big -> result
+  length = count << 2
+  start = at << 2
+  earlier = (at - lag) << 2
+  invoke celp_dot work[start,length] work[earlier,length] count big result ?
+
+# Update LPC in place. On a failed normalization FFmpeg retains the
+# coefficients written through the failing order and skips bandwidth scaling.
+fn celp_lpc_update autoc:bytes lpc:mutbytes start order saved checked big group -> residual accepted
+  error = saved
+  if !start
+    error = autoc.u32(big)[0]
+  if checked
+    edge = autoc.u32(big)[order << 2]
+    if !(edge & 0x7fffffff) || !(error & 0x7fffffff) return error, 0
+    if rw_negative(error)? return error, 0
+  for i in start..order
+    lag = autoc.u32(big)[(i + 1) << 2]
+    reflection = lag ^ 0x80000000
+    separate = 0
+    if group
+      separate = i - i % group
+    for j in 0..i
+      coef = lpc.u32(big)[j << 2]
+      lag = autoc.u32(big)[(i - j) << 2]
+      if j < separate
+        prod = rw_product(coef ^ 0x80000000, lag)?
+        reflection = rw_plus(reflection, prod)?
+      else
+        reflection = rw_msub(reflection, coef, lag)?
+    reflection = rw_quotient(reflection, error)?
+    error = rw_error(error, reflection)?
+    lpc.u32(big)[i << 2] = reflection
+    pairs = (i + 1) >> 1
+    for j in 0..pairs
+      low = j << 2
+      high = (i - j - 1) << 2
+      front = lpc.u32(big)[low]
+      back = lpc.u32(big)[high]
+      left = rw_mac(front, reflection, back)?
+      right = rw_mac(back, reflection, front)?
+      lpc.u32(big)[low] = left
+      lpc.u32(big)[high] = right
+    if checked
+      if rw_negative(error)? return error, 0
+  return error, 1
+
+
+# Weighted samples comprise the predictor history, recursive interval and
+# finite tail. The source type selects the precision of the decay step.
+fn celp_hybrid work:bytes rec autoc:mutbytes order count tail attenuation wide big
+  for lag in 0..order + 1
+    first = rw_dot(work, order, lag, count, big)?
+    later = rw_dot(work, order + count, lag, tail, big)?
+    at = lag << 2
+    update = rw_decay(rec.u32(big)[at], first, attenuation, wide)?
+    rec.u32(big)[at] = update
+    value = rw_plus(update, later)?
+    autoc.u32(big)[at] = value
+  value = rw_product(autoc.u32(big)[0], 0x3f808000)?
+  autoc.u32(big)[0] = value
+
+fn celp_window_product a b -> value
+  return rw_product(a, b)?
