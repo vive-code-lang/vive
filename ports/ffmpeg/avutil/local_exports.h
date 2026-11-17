@@ -10,4 +10,12 @@
 #endif
 #undef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 #undef VIVE_FFMPEG_HOST_HEADER
+/* HEVC names its reference lists L0 and L1. Keep those macros out of the
+ * generated procedure bodies, which use function-local C labels. */
+#pragma push_macro("L0")
+#pragma push_macro("L1")
+#undef L0
+#undef L1
 #include "checked.h"
+#pragma pop_macro("L1")
+#pragma pop_macro("L0")

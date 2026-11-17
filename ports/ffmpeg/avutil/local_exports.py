@@ -10,11 +10,13 @@ from native_exports import export_arguments, export_sources
 
 
 def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
+                    library: str, groups, flags=(), *, procedures=None, value_roots=(), asm_modules=None):
     """Build the external roots using exactly the declaring modules granted by each group."""
     objects = []
     for source, names, grants in groups:
         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+        for module in (asm_modules or {}).get(source, ()):
+            trust.extend(('--trust-asm-module', module))
         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
                                 value_roots=value_roots, grants=trust):
             obj = c.with_suffix('.o')
@@ -33,8 +35,8 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
                   *, procedures=None, value_roots=()):
     directory = adapter.parent / (adapter.stem + '_exports')
     directory.mkdir(exist_ok=True)
-    for name in ('vive_core.h', 'allocation.h'):
-        shutil.copyfile(runtime / name, directory / name)
+    for header_path in runtime.glob('*.h'):
+        shutil.copyfile(header_path, directory / header_path.name)
 
     command = [native, 'export-local', '--host-prototypes']
     for index, (source, names, trusted) in enumerate(groups):
