@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement narrow iteration-local ordinary acquisition using frozen112518 packet and old-tool control/refusal baseline; preserve settlement on all ordinary edges and actual cyclic Core qualification.",
+  "next_milestone": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
   "milestones": [
     {
       "id": "S0",
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S022 public returned-call composition qualified; paired D264/C276 includes reviewed D263 native expression clauses. Next iteration-local ordinary resource acquisition.",
+    "status": "S-OWNER-013 iteration-local ordinary acquisition qualifies through corrected build, focused76, cyclic Core and finite lifecycle replay; next named scalar-payload loop outcomes.",
     "current_Core": {
-      "source_revision": "048d9780dae4f8a8eadc1ee840c0819409f12cea",
-      "build": "Fresh all-five-tool build0,366.425292658s, stable HEAD.",
-      "limits": "Separate GCC/Clang ambient fixtures0, affected44 tests0 and reserved-symbol admission0. Old full2867 and owning runtime48/96 remain at cd266/tools5e326; no new full/native theorem claim.",
-      "evidence": "docs/research/results/native-expression-integration-linux-20261117.json"
+      "source_revision": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+      "build": "All five tools build0 in54.994694667s, stable HEAD after imperative eligibility/syntax corrections.",
+      "limits": "Corrected76 focused methods0; actual cyclic Core and54Reference/108native pass at41100bd. Original interrupted254, bounded probes, imperative syntax errors and first focusedcategory failure remain distinct. Latest full2867 remains cd266 before this extension.",
+      "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -679,11 +679,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Implement narrow iteration-local ordinary acquisition using frozen112518 packet and old-tool control/refusal baseline; preserve settlement on all ordinary edges and actual cyclic Core qualification.",
-      "design": "surface/design/iteration-local-owners.md",
-      "packet": "112518708ac64f2e81d1721285791b66cdfad5ce",
-      "baseline": "Oldtools048d unrolledAPI0/countS_RESOURCE2/whileS_RESOURCE2, outerexit0.",
-      "constraints": "Standalone private ordinary family, scalar/scalarResult entry, outermost loopBODY direct acquisition match only. No incoming/carried owner, nestedbody, header/helper/using/pending/stored/publicimported widening."
+      "task": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
+      "design_intake": "surface/STATE.md",
+      "constraints": "Actual known env.sums lookup/everyarmfieldscalar; no !linear/allcopyable fallback, records/Resultrecords/hosts/owners remain separate. Preserve oldReportrefusalbytes, qualify additiveadmission. Phase transitions need broader family/match gates and fresh writer observer."
     },
     "retention": {
       "verified": [
@@ -1350,6 +1348,28 @@
       "limits": "Representative public/imported runtime only; other visibility profiles/chain Source/Core-only. Old frozen refusal and additive qualification separate. No package/editor/whole-agent/native theorem gain.",
       "edition": "0.1-draft.264",
       "contract_revision": 276
+    },
+    "iteration_local_ordinary_owners": {
+      "rule": "S-OWNER-013",
+      "edition": "0.1-draft.265",
+      "contract_revision": 277,
+      "initial_implementation": "01c3c2e13213fed7df3c76cb56b54cfbb051c7f9",
+      "corrected_tools": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+      "qualification": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+      "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+      "actual_exit": 0,
+      "focused": 76,
+      "Reference": 54,
+      "native": 108,
+      "commands": 308,
+      "expected_exits": {
+        "0": 302,
+        "1": 6
+      },
+      "retired_executables": 12,
+      "retired_allocated_bytes": 270336,
+      "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json",
+      "limits": "Nine finite contexts repeat across count/while/unrolled/modes. Native exacthandleevents/counts/publication/sentinels/canaries; Referencepurepublicationheld0. No realfile/OS/allocator/termination/fullsuite/whole-task/native theorem."
     }
   },
   "history": {
