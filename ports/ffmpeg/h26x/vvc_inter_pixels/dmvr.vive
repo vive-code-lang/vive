@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 decoder-side motion vector refinement, FFmpeg VVC decoder.
+import ../vvc_intra_pixels/pixels.vive
+places: word
+arithmetic wrapping
+
+private fn blend a b fraction shift -> result
+  return ((16 - fraction) * a + fraction * b + (1 << (shift - 1))) >> shift
+
+private fn horizontal_sample src:bytes at depth big fraction -> sample
+  a = vvi_load(src, at, depth, big)?
+  b = vvi_load(src, at + 1, depth, big)?
+  return blend(a, b, fraction, depth - 6)?
+
+fn vvc_dmvr dst:mutbytes src:bytes w h stride origin pitch depth big mx my horizontal vertical
+  if horizontal && vertical
+    # Keep the first horizontal pass in the next destination row until its
+    # vertical pass consumes it. Both stages round independently.
+    for x in 0..w
+      upper = horizontal_sample(src, origin + x, depth, big, mx)?
+      dst.u16(big)[2 * x] = upper
+    for y in 0..h
+      next_src = origin + (y + 1) * stride
+      out = y * pitch
+      for x in 0..w
+        lower = horizontal_sample(src, next_src + x, depth, big, mx)?
+        upper = dst.u16(big)[2 * (out + x)]
+        dst.u16(big)[2 * (out + x)] = blend(upper, lower, my, 4)?
+        if y + 1 < h
+          dst.u16(big)[2 * (out + pitch + x)] = lower
+    return
+  step = if horizontal then 1 else stride
+  fraction = if horizontal then mx else my
+  for y in 0..h
+    row = origin + y * stride
+    for x in 0..w
+      a = vvi_load(src, row + x, depth, big)?
+      b = a
+      if horizontal || vertical
+        b = vvi_load(src, row + x + step, depth, big)?
+      dst.u16(big)[2 * (y * pitch + x)] = blend(a, b, fraction, depth - 6)?
+
+fn vvc_dmvr_sad src0 src1:bytes w h pitch dx dy big -> sad
+  total = 0
+  for pair in 0..((h + 1) >> 1)
+    row0 = (2 * pair + dy) * pitch + dx
+    row1 = (2 * pair + 4 - dy) * pitch + 4 - dx
+    for x in 0..w
+      # Bias both signed i16s into unsigned order, preserving their distance.
+      a = src0.u16(big)[2 * (row0 + x)] ^ 0x8000
+      b = src1.u16(big)[2 * (row1 + x)] ^ 0x8000
+      total += max(a, b) - min(a, b)
+  return total
