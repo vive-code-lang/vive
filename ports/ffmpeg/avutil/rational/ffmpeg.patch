@@ -16,79 +16,28 @@
      $EXTERNAL_LIBRARY_GPL_LIST
      $EXTERNAL_LIBRARY_NONFREE_LIST
      $EXTERNAL_LIBRARY_VERSION3_LIST
-@@ -4300,7 +4302,7 @@
- avfilter_suggest="libm stdatomic zlib spirv_library"
- avformat_deps="avcodec avutil"
- avformat_suggest="libm network zlib stdatomic"
--avutil_suggest="clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
-+avutil_suggest="libvive_rational clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
- swresample_deps="avutil"
- swresample_suggest="libm libsoxr stdatomic"
- swscale_deps="avutil"
-@@ -7397,6 +7399,7 @@
+@@ -7397,6 +7399,8 @@
  
  enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
  
-+enabled libvive_rational  && require libvive_rational vive_rational.h vive_av_reduce -lvive_rational
++enabled libvive_rational && { require libvive_rational vive_rational.h vive_av_reduce -lvive_rational;
++                         avutil_extralibs="$avutil_extralibs libvive_rational_extralibs"; }
  enabled libvpx            && {
      enabled libvpx_vp8_decoder && {
          check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
 --- a/libavutil/rational.c
 +++ b/libavutil/rational.c
-@@ -32,6 +32,10 @@
+@@ -32,6 +32,9 @@
  #include "mathematics.h"
  #include "rational.h"
  
 +#if CONFIG_LIBVIVE_RATIONAL
-+#include <fenv.h>
 +#include <rational_vive.h>
 +#else
  int av_reduce(int *dst_num, int *dst_den,
                int64_t num, int64_t den, int64_t max)
  {
-@@ -103,11 +107,19 @@
-     return av_add_q(b, (AVRational) { -c.num, c.den });
- }
- 
-+#endif
-+
- AVRational av_d2q(double d, int max)
- {
-     AVRational a;
-     int exponent;
-     int64_t den;
-+#if CONFIG_LIBVIVE_RATIONAL
-+    uint64_t bits, n, reduced_den;
-+    memcpy(&bits, &d, sizeof(bits));
-+    if (vive_av_d2q(bits, max, &n, &reduced_den))
-+        return (AVRational){ (int)n, (int)reduced_den };
-+#endif
-     if (isnan(d))
-         return (AVRational) { 0,0 };
-     if (fabs(d) > INT_MAX + 3LL)
-@@ -117,11 +129,21 @@
-     den = 1LL << (62 - exponent);
-     // (int64_t)rint() and llrint() do not work with gcc on ia64 and sparc64,
-     // see Ticket2713 for affected gcc/glibc versions
-+#if CONFIG_LIBVIVE_RATIONAL
-+    // Upward rounding can reach 2^63. Preserve the x86 conversion result and
-+    // invalid exception without changing how the compiler handles floor below.
-+    if (d * den + 0.5 >= 0x1p63) {
-+        feraiseexcept(FE_INVALID);
-+        av_reduce(&a.num, &a.den, INT64_MIN, den, max);
-+        return a;
-+    }
-+#endif
-     av_reduce(&a.num, &a.den, floor(d * den + 0.5), den, max);
- 
-     return a;
- }
- 
-+#if !CONFIG_LIBVIVE_RATIONAL
- int av_nearer_q(AVRational q, AVRational q1, AVRational q2)
- {
-     /* n/d is q, a/b is the median between q1 and q2 */
-@@ -189,3 +211,4 @@
+@@ -189,3 +192,4 @@
      lcm = (a.den / gcd) * b.den;
      return lcm < max_den ? av_make_q(av_gcd(a.num, b.num), lcm) : def;
  }

@@ -3,8 +3,10 @@ import argparse
 import json
 from pathlib import Path
 import struct
+import sys
 
-from check import run
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from avutil.rational.check import run
 
 
 def registered(stock, checked, binary32=None, nearest=None, gcd=None):

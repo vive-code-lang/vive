@@ -1,6 +1,6 @@
 # Public rational arithmetic
 
-Enable `--enable-libvive-rational` to replace the ten out-of-line FFmpeg 8.1.1 rational functions with Vive implementations. The public C signatures and `AVRational` layout are unchanged. Enable the provider with `--enable-libvive-rational`. [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.c) · [License](../../upstream/licenses/COPYING.LGPLv2.1)
+Enable `--enable-libvive-rational` to replace the ten out-of-line FFmpeg 8.1.1 rational functions with Vive implementations. The public C signatures and `AVRational` layout are unchanged. [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.c) · [License](../../upstream/licenses/COPYING.LGPLv2.1)
 
 | Functions | Work in Vive |
 | --- | --- |
@@ -8,17 +8,17 @@ Enable `--enable-libvive-rational` to replace the ten out-of-line FFmpeg 8.1.1 r
 | `av_nearer_q`, `av_find_nearest_q_idx` | Compare the bounds around the midpoint and keep the first index on ties. The C adapter locates the list terminator before borrowing its bounded span. |
 | `av_gcd_q` | Compute the numerator GCD and denominator LCM, applying the caller’s strict denominator limit. If both denominators are zero, return the caller’s default. Upstream C divides by zero on this input. |
 | `av_q2intfloat` | Normalize and round to the exact binary32 payload, including the FFmpeg infinity and NaN encodings. |
-| `av_d2q` | Convert the input binary64 value in the calling thread’s supported default floating-point environment. The original FFmpeg calculation runs when the export declines another environment. |
+| `av_d2q` | Scale and round the binary64 input under the caller’s floating-point controls, convert the floored value to a signed word, and reduce the fraction. |
 
 The four inline helpers `av_make_q`, `av_cmp_q`, `av_inv_q` and `av_q2d` stay in the upstream header. The provider uses the existing checked timestamp rescaler. The timestamp step and standalone probe also import the checked reducer. [FFmpeg public header](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.h)
 
-## Linux qualification
+## Numerical and media coverage
 
-Each build exercised 133,119 individual public calls. Both unmodified stock compilers agreed on all but five binary32 encodings. Upstream normalizes the numerator by negating a signed `int`. Negating `INT_MIN` overflows. The checked result on the five inputs follows the observed GCC 13 result. The tests independently pin the checked bits and record the stock Clang 18 results. The tests also compare 12,592 sets of binary64 exception flags, eleven thread environments and 1,002 lists in both byte orders. The native public ABI ran on little-endian Linux x86-64.
+The checked binary64 conversion preserves the host’s exception flags. For example, the binary64 value just below 2 can scale to 2⁶³ under upward rounding. The standard library uses the CPU’s floor-to-integer instruction sequence so arm64 produces `INT64_MAX` and x86-64 produces `INT64_MIN`. Both raise the invalid-operation flag. [Native conversions](../../../../core/std/native/float_to_int.vive)
 
-With upward rounding, native `av_d2q` can round its scaled value to `2^63` before casting it to `int64_t`. The selected fallback explicitly raises the invalid exception and uses the same integer result as both reference builds on x86-64. The two binary64 inputs immediately below 2 and 2³¹ exercised this path at four bounds. The direct checked export declined these environments without touching the output pair.
+On Apple M5 and Linux Xeon, 12,592 binary64 cases matched stock FFmpeg 8.1.1 on the fraction, rounding mode and sticky flags. The public test also exercised 133,119 rational calls, including four rounding modes on both hosts and seven additional x86 floating environments. The checked binary32 encoder uses wide magnitudes. All 20,049 binary32 outputs matched Apple’s stock build. Six Xeon comparisons with `INT_MIN` as the denominator differed where the upstream C negates a signed `INT_MIN`, which overflows. The test checks those six outputs against an independent numeric expectation.
 
-Freshly configured FFmpeg and FFprobe matched six rawvideo rates over files and pipes, the IRCAM header and PCM payload, untile framecrc and an MPEG-1 bitstream. Five independent changes to Vive source changed the corresponding output fields. The configured build also passed FFmpeg’s rational test and all 41 available `fate-libavutil` targets. The shared reducer’s timestamp and standalone-probe consumers ran in ordinary and sanitizer builds. [Results and exact coverage](linux-public.json)
+Registered FFmpeg and FFprobe matched stock on six rawvideo rates over files and pipes, an IRCAM header and PCM payload, untile frame checksums and an MPEG-1 bitstream. An earlier Linux qualification retains its compiler revisions, mutation experiments and 41 `fate-libavutil` targets. [Historical Linux receipt](linux-public.json)
 
 ## Reproduce
 
@@ -32,7 +32,7 @@ for mode in rate float binary32 nearest gcd; do
     --out "$WORK/$mode" "--mutate-$mode"
 done
 
-base=4437e901d9975a1a5adaf8e829efef90df9e23be
+base=${VIVE_REVISION}
 for build in normal san; do
   case "$build" in normal) set -- ;; san) set -- --sanitize ;; esac
   python3 check.py --stock "$STOCK" --checked "$WORK/$build" \

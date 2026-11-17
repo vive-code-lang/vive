@@ -16,19 +16,13 @@ MODULES = {
 
 
 CONTROLS = {
-    'rate': ("reduce.vive", "  set rn n\n  set rd d", '''  set rn n
-  eq n 30000 -> watch_rate publish
-watch_rate:
-  eq d 1001 -> drift publish
-drift:
-  add rn rn 1
-publish:
-  set rd d'''),
-    'float': ("float.vive", "fp.mul product value scale", "fp.add product value scale"),
-    'binary32': ("float.vive", "fp.bits out sample", "fp.bits out sample\n  xor out out 1"),
-    'nearest': ("nearest.vive", "set index choice", "set index 0"),
-    'gcd': ("reduce.vive", "call rat_gcd an bn n ?\n  set d lcm",
-            "call rat_gcd an bn n ?\n  add n n 1\n  set d lcm"),
+    'rate': ("reduce.vive", "  rn, rd, exact = n, d, 1", """  rn, rd, exact = n, d, 1
+  if n == 30000 && d == 1001
+    rn +%= 1"""),
+    'float': ("float.vive", "f64.expr x0 * x1 + x2", "f64.expr x0 + x1 + x2"),
+    'binary32': ("float.vive", "out = sample.bits", "out = sample.bits ^ 1"),
+    'nearest': ("nearest.vive", "index = choice", "index = 0"),
+    'gcd': ("reduce.vive", "  n = av_gcd(an, bn)?", "  n = av_gcd(an, bn)?\n  n +%= 1"),
 }
 
 
@@ -46,7 +40,11 @@ def library(out, native, cc, runtime=None, source=None, flags=(), ieee_native=No
         for name in names:
             generated = out / (name + ".c")
             with generated.open('wb') as sink:
-                subprocess.run([compiler, "export", directory / module, name, "vive_" + name], stdout=sink, check=True)
+                source_path = directory / module
+                conversion = (directory / "../../../../core/std/native/float_to_int.vive").resolve()
+                grant = (["--trust-foreign-module", source_path, "--trust-foreign-module", conversion,
+                          "--trust-asm-module", conversion] if name == "av_d2q" else [])
+                subprocess.run([compiler, "export", source_path, name, "vive_" + name, *grant], stdout=sink, check=True)
             obj = out / (name + ".o")
             subprocess.run([cc, "-std=c11", "-O2", "-fPIC", "-I", headers, *ieee, *flags,
                             "-c", generated, "-o", obj], check=True)
@@ -70,8 +68,13 @@ def relink(stock, out, native, cc, sanitize=False, mutation=None, ieee_native=No
     upstream = (stock / "src").resolve()
     source = None
     if mutation:
-        source = out / "mutant/avutil/rational"
+        tree = out / "mutant"
+        source = tree / "ports/ffmpeg/avutil/rational"
         source.mkdir(parents=True, exist_ok=True)
+        (tree / "core").mkdir(exist_ok=True)
+        std = tree / "core/std"
+        if not std.exists():
+            std.symlink_to(HERE.parents[3] / "core/std", target_is_directory=True)
         for name in MODULES:
             shutil.copyfile(HERE / name, source / name)
         time = source.parent / "time"
