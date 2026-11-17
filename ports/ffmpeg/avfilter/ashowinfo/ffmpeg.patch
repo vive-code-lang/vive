@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -249,4 +249,5 @@
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
++  --enable-libvive-ashowinfo  use the checked audio frame information filter [no]
+   --enable-liblensfun      enable lensfun lens correction [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
+@@ -2049,4 +2050,5 @@
+     libfreetype
+     libfribidi
++    libvive_ashowinfo
+     libharfbuzz
+     libglslang
+@@ -7286,4 +7288,6 @@
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
++enabled libvive_ashowinfo   && { require libvive_ashowinfo ashowinfo/showinfo.h vive_ashowinfo_checksum -lvive_ashowinfo;
++                                 avfilter_extralibs="$avfilter_extralibs libvive_ashowinfo_extralibs"; }
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
+ enabled liblcevc_dec      && require_pkg_config liblcevc_dec "lcevc_dec >= 4.0.0" "LCEVC/lcevc_dec.h" LCEVC_CreateDecoder
+--- a/libavfilter/af_ashowinfo.c
++++ b/libavfilter/af_ashowinfo.c
+@@ -54,4 +54,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_ASHOWINFO
++#include "ashowinfo/showinfo_adapter.h"
++#else
+ static void dump_matrixenc(AVFilterContext *ctx, AVFrameSideData *sd)
+ {
+@@ -234,4 +237,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad inputs[] = {
+     {

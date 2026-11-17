@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio frame information, Copyright (c) 2011 Stefano Sabatini.
+import ../../../../core/std/adler32.vive
+import ../../../../core/std/ambient_f32.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape message job warning, text:bytes = vash_message
+extern c reserve job count = vash_reserve
+extern c checksum_plane job index length -> sum = vash_plane
+extern c header job total = vash_header
+extern c print_plane job index = vash_print_plane
+extern c side_schema job index -> kind size minimum = vash_side
+extern c enum_value job -> value = vash_enum
+extern c downmix_levels job = vash_levels
+extern c gains job -> track peak album maximum = vash_gains
+extern c decimal job bits = vash_decimal
+extern c unknown_side job = vash_unknown
+extern c send_frame job raw -> status = vash_forward
+extern c free_frame raw = vash_free
+
+fn ashowinfo_checksum src:bytes -> sum = adler32_update(src, 0)?
+
+# Appending a plane adds its two zero-seeded Adler sums. Every byte in the
+# new plane also contributes the previous running byte sum to the second sum.
+private fn concatenate previous part length -> value
+  base = previous & 65535
+  low = (base + (part & 65535)) % 65521
+  high = ((previous >> 16) + (part >> 16) + base * (length % 65521)) % 65521
+  return high << 16 | low
+
+private fn matrix job value
+  static for (id, name) in [
+    (0, "none"), (1, "Dolby Surround"), (2, "Dolby Pro Logic II"),
+    (3, "Dolby Pro Logic IIx"), (4, "Dolby Pro Logic IIz"),
+    (5, "Dolby EX"), (6, "Dolby Headphone")
+  ]
+    if value == id
+      message job 0 name ?
+      return
+  message job 1 "unknown" ?
+
+private fn downmix job value
+  static for (id, name) in [(1, "Lo/Ro"), (2, "Lt/Rt"), (3, "Dolby Pro Logic II")]
+    if value == id
+      message job 0 name ?
+      return
+  message job 1 "unknown" ?
+
+private fn service job value
+  static for (id, name) in [
+    (0, "Main Audio Service"), (1, "Effects"), (2, "Visually Impaired"),
+    (3, "Hearing Impaired"), (4, "Dialogue"), (5, "Commentary"),
+    (6, "Emergency"), (7, "Voice Over"), (8, "Karaoke")
+  ]
+    if value == id
+      message job 0 name ?
+      return
+  message job 0 "unknown" ?
+
+private fn replay_value job raw signed
+  let number scale value:f32
+  if signed
+    if raw == 0xffffffff80000000
+      goto unknown
+    ambient_f32_from_i32 raw number ?
+  else
+    if !raw
+      goto unknown
+    ambient_f32_from_u32 raw number ?
+  fp.from_bits scale 0x47c35000 ?
+  ambient_f32_div number scale value ?
+  bits = value.bits
+  decimal job bits ?
+  goto done
+  unknown:
+  message job 0 "unknown" ?
+  done:
+  message job 0 ", " ?
+
+private fn print_side job index
+  let kind size minimum value track peak album maximum
+  side_schema .. ?
+  message job 0 "  side data - " ?
+  static for (code, prefix) in [(1, "matrix encoding: "), (2, "downmix: "), (3, "replaygain: "), (4, "audio service type: ")]
+    if kind == code
+      message job 0 prefix ?
+  if !kind
+    unknown_side job ?
+    goto newline
+  if size < minimum
+    message job 0 "invalid data" ?
+    goto newline
+  if kind == 3
+    gains .. ?
+    static for (label, source, signed) in [
+      ("track gain - ", track, 1), ("track peak - ", peak, 0),
+      ("album gain - ", album, 1), ("album peak - ", maximum, 0)
+    ]
+      message job 0 label ?
+      replay_value job source signed ?
+    goto newline
+  enum_value job value ?
+  if kind == 1
+    matrix .. ?
+    goto newline
+  if kind == 2
+    message job 0 "preferred downmix type - " ?
+    downmix .. ?
+    downmix_levels job ?
+    goto newline
+  service .. ?
+  newline:
+  message job 0 "\x0a" ?
+
+resource InfoFrame shell:word
+places owned:InfoFrame
+
+private fn forward job take owned -> status
+  unpack owned raw
+  send_frame .. ?
+
+private fn discard take owned
+  unpack owned raw
+  free_frame raw either
+
+private fn describe job samples channels width planar sides
+  planes = channels
+  length = samples * width
+  if !planar
+    planes = 1
+    length *= channels
+  total = 0
+  for index in 0..planes
+    part = checksum_plane(job, index, length)?
+    total = concatenate(total, part, length)?
+  header job total ?
+  message job 0 "plane_checksums: [ " ?
+  for index in 0..planes
+    print_plane job index ?
+  message job 0 "]\x0a" ?
+  for index in 0..sides
+    print_side job index ?
+
+fn ashowinfo_frame job raw samples channels width planar sides oom -> status
+  let owned
+  shell = raw
+  pack owned shell
+  reserve job channels else refused
+  describe job samples channels width planar sides else abort
+  forward job owned status ?
+  return
+  refused:
+  discard owned either
+  return oom
+  abort:
+  discard owned either
+  fail
