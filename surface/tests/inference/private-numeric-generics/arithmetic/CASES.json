@@ -1,0 +1,26 @@
+{
+ "schema":"private-numeric-template-arithmetic-1",
+ "status":"independent pre-target literal freeze; no Source/Core/Reference/native execution",
+ "treatments":{"candidate":"candidate.vive","concrete-control":"concrete-control.vive"},
+ "integer_convention":"Integers through2^53-1 are JSON numbers; larger words use canonical decimal strings. Future harness int(string) is exact transport decoding, never expected arithmetic recomputation. HostReference requires its input word value as JSON Nat, so serialize decoded Python integers exactly for its tape. Do not round through binary64 or clip high bits.",
+ "api_literal":{"profile":"scalar-0","module":"template_arithmetic","domains":{"Count":[0,2],"Byte":[0,255],"Word":[0,"18446744073709551615"]},"functions":{"run_count":{"parameters":[["n","Count"]],"result":"Count"},"run_byte":{"parameters":[["n","Byte"]],"result":"Byte"},"run_word":{"parameters":[["n","Word"]],"result":"Word"},"run_difference":{"parameters":[["a","Word"],["b","Word"]],"result":"Word"},"run_zero":{"parameters":[["n","Count"]],"result":"Count"},"run_wide":{"parameters":[["n","Count"]],"result":"Word"}}},
+ "arities":{"run_count":1,"run_byte":1,"run_word":1,"run_difference":2,"run_zero":1,"run_wide":1},
+ "native_memory":{"output_words":1,"sentinel":"18446744073709551614","canaries":["1234605616436508552","9833440827789222417"],"policy":"future actual scalar one-word native output pointer, full raw output and both canaries; false must retain sentinel, successfulzero must publishzero"},
+ "admission_forecast":"BOTH complete Source files admit through existing S-INFER-003/existing checked unsigned arithmetic; both requested Core call modes must be admitted before execution. Intentionally dynamic traps stay admitted. No new compiler/numeric policy presumed.",
+ "rows":[
+  {"id":"Count-boundary-success","entry":"run_count","inputs":[1],"expected":{"ok":true,"words":[2],"elements_held":0},"native":{"ok":true,"words":[2],"raw_words":[2]}},
+  {"id":"Count-domain-trap","entry":"run_count","inputs":[2],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"]}},
+  {"id":"Byte-boundary-success","entry":"run_byte","inputs":[254],"expected":{"ok":true,"words":[255],"elements_held":0},"native":{"ok":true,"words":[255],"raw_words":[255]}},
+  {"id":"Byte-domain-trap","entry":"run_byte","inputs":[255],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"]}},
+  {"id":"Word-boundary-success","entry":"run_word","inputs":["18446744073709551614"],"expected":{"ok":true,"words":["18446744073709551615"],"elements_held":0},"native":{"ok":true,"words":["18446744073709551615"],"raw_words":["18446744073709551615"]}},
+  {"id":"Word-carry-trap","entry":"run_word","inputs":["18446744073709551615"],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"]}},
+  {"id":"difference-underflow","entry":"run_difference","inputs":[0,1],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"]}},
+  {"id":"difference-fullword-successful-zero","entry":"run_difference","inputs":["18446744073709551615","18446744073709551615"],"expected":{"ok":true,"words":[0],"elements_held":0},"native":{"ok":true,"words":[0],"raw_words":[0]}},
+  {"id":"later-zero-valid","entry":"run_zero","inputs":[0],"expected":{"ok":true,"words":[0],"elements_held":0},"native":{"ok":true,"words":[0],"raw_words":[0]}},
+  {"id":"later-zero-cannot-rescue","entry":"run_zero","inputs":[2],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"]}},
+  {"id":"broader-conversion-valid","entry":"run_wide","inputs":[1],"expected":{"ok":true,"words":[2],"elements_held":0},"native":{"ok":true,"words":[2],"raw_words":[2]}},
+  {"id":"broader-conversion-cannot-rescue","entry":"run_wide","inputs":[2],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"]}}
+ ],
+ "closed_instance_forecast":{"bump":["Count","Byte","Word"],"difference":["Word"],"zero_after":["Count"],"limits":"five exact nominal checked instances; no new public generic API or code-sharing/physical-call-count promise"},
+ "limits":["Exactly12independent literal arithmetic/publication histories; repetitions across controls/modes/opts are observations, not additional histories.","False here is ordinary execution trap/failure with no value, not Result.Err and not successful numericzero.","Every supplied input satisfies its public entry domain, including2 for run_zero/run_wide; refusals arise inside arithmetic, not public input guards.","Template params/results remain exactT. The broader Word conversion is authored OUTSIDE bump in concrete public wrapper; it cannot retarget the Count instantiation.","No order callbacks, host actor, effects, ownership, signed/float/general generic cases, new syntax/rules/IR/ABI, package/cache or performance/token/whole-agent claim.","Original max/bump-cache/normal-editor packets and earlier expected values/receipts remain unchanged."]
+}

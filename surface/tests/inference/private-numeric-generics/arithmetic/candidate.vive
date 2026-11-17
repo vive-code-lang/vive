@@ -1,0 +1,13 @@
+module template_arithmetic;
+pub domain Count = 0..2;
+pub domain Byte = 0..255;
+pub domain Word = 0..18446744073709551615;
+bump[T](n:T)->T { return n+1; }
+difference[T](a:T,b:T)->T { return a-b; }
+zero_after[T](n:T)->T { return (n+1)*0; }
+pub run_count(n:Count)->Count { return bump(n); }
+pub run_byte(n:Byte)->Byte { return bump(n); }
+pub run_word(n:Word)->Word { return bump(n); }
+pub run_difference(a:Word,b:Word)->Word { return difference(a,b); }
+pub run_zero(n:Count)->Count { return zero_after(n); }
+pub run_wide(n:Count)->Word { return Word(bump(n)); }
