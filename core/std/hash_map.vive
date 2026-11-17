@@ -56,7 +56,7 @@ private fn map_address(mask group, edit pos, shift, edit tmp)
   tmp = shift >> 2
   pos +%= tmp
 
-signature map_signature(edit data, key value mask hash, edit group pos shift tag bits tmp ctrl)
+signature map_signature(edit data, key value mask, edit hash group pos shift tag bits tmp ctrl)
 private fn map_seek: map_signature
   map_hash(..) ?
   tag = (hash >> 57) +% 128
