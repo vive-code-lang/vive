@@ -1,0 +1,43 @@
+--- a/libavcodec/vvc/dec.c
++++ b/libavcodec/vvc/dec.c
+@@ -615,2 +615,10 @@
+ 
++static av_unused VVCFrameContext *queued_frame(const VVCContext *s, unsigned behind)
++{
++    const uint64_t next = s->nb_frames % s->nb_fcs;
++    const unsigned distance = behind % s->nb_fcs;
++    const unsigned index = next < distance ? next + s->nb_fcs - distance : next - distance;
++    return s->fcs + index;
++}
++
+ static int ref_frame(VVCFrame *dst, const VVCFrame *src)
+@@ -1124,3 +1132,3 @@
+ {
+-    VVCFrameContext *delayed = get_frame_context(s, s->fcs, s->nb_frames - s->nb_delayed);
++    VVCFrameContext *delayed = queued_frame(s, s->nb_delayed);
+     int ret                  = ff_vvc_frame_wait(s, delayed);
+@@ -1144,3 +1152,3 @@
+     if (s->avctx->hwaccel) {
+-        if (ret = FF_HW_SIMPLE_CALL(s->avctx, end_frame) < 0) {
++        if ((ret = FF_HW_SIMPLE_CALL(s->avctx, end_frame)) < 0) {
+             av_log(s->avctx, AV_LOG_ERROR,
+@@ -1151,3 +1159,3 @@
+     } else {
+-        if (ret = ff_vvc_frame_submit(s, fc) < 0) {
++        if ((ret = ff_vvc_frame_submit(s, fc)) < 0) {
+             ff_vvc_report_frame_finished(fc->ref);
+@@ -1178,3 +1186,3 @@
+         //we still have frames cached in dpb.
+-        VVCFrameContext *last = get_frame_context(s, s->fcs, s->nb_frames - 1);
++        VVCFrameContext *last = queued_frame(s, 1);
+ 
+@@ -1198,3 +1206,3 @@
+ 
+-    fc = get_frame_context(s, s->fcs, s->nb_frames);
++    fc = queued_frame(s, 0);
+ 
+@@ -1226,3 +1234,3 @@
+     if (s->fcs) {
+-        VVCFrameContext *last = get_frame_context(s, s->fcs, s->nb_frames - 1);
++        VVCFrameContext *last = queued_frame(s, 1);
+         ff_vvc_sei_reset(&last->sei);

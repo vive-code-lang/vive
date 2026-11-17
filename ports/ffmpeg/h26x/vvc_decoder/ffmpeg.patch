@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-decoder enable the Surface VVC decoder lifecycle [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_vvc_decoder
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_decoder && { require libvive_vvc_decoder vvc_decoder/vive_vvc_decoder.h "" -lvive_vvc_decoder;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_decoder_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/vvc/dec.c
++++ b/libavcodec/vvc/dec.c
+@@ -1122,2 +1122,3 @@
+ 
++#if !CONFIG_LIBVIVE_VVC_DECODER
+ static int wait_delayed_frame(VVCContext *s, AVFrame *output, int *got_output)
+@@ -1255,2 +1256,4 @@
+ 
++#endif
++
+ static av_cold void init_default_scale_m(void)
+@@ -1261,2 +1264,5 @@
+ #define VVC_MAX_DELAYED_FRAMES 16
++#if CONFIG_LIBVIVE_VVC_DECODER
++#include <vvc_decoder/adapter.h>
++#else
+ static av_cold int vvc_decode_init(AVCodecContext *avctx)
+@@ -1306,2 +1312,4 @@
+ }
++
++#endif
+ 
