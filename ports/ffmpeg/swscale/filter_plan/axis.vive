@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Filter construction from FFmpeg 8.1.1, Michael Niedermayer.
+import kernel.vive
+places: word
+arithmetic wrapping
+namespace swf
+
+private fn parameter raw fallback -> value
+  if raw == 0x40fe240000000000 return fallback
+  return raw
+
+private fn factor mode a -> n
+  if mode == 32 return 1
+  if mode == 2 return 2
+  if mode == 4 return 4
+  if mode == 8 return 8
+  if mode == 128 return 8
+  if mode != 512 return 20
+  if a == 0x40fe240000000000 return 6
+  let p check:f64
+  fp.from_bits p a
+  p += p
+  integer = trunc64(p)?
+  fp.of_word check integer
+  if p.bits > check.bits return integer + 1
+  return integer
+
+# The raw table uses a power-of-two unit with eight bits reserved for
+# large downscales. The exact and two-tap modes use 16.16 source coordinates.
+fn shape flags step src width src_pos dst_pos a -> mode taps unit
+  ratio = src / width
+  shift = 54
+  while ratio > 1
+    guard shift != 46 else precision
+    shift -= 1
+    ratio >>= 1
+  precision:
+  u = 1 << shift
+  if step in 65527..65546
+    if src_pos == dst_pos return 0, 1, u
+  # BICUBLIN remains on the context after FFmpeg selects BICUBIC for luma
+  # and BILINEAR for chroma. Each axis receives that concrete kernel bit.
+  mode_bits = flags & 1983
+  if mode_bits == 16 return 16, 1, u
+  if mode_bits == 1 return 1, 2, u
+  if mode_bits == 32
+    if step <= 65536 return 1, 2, u
+  size = factor(mode_bits, a)?
+  guard size in 1..51
+  n = size
+  if step > 65536
+    n = (size * src + width - 1) / width
+  available = max(src, 3) - 2
+  return mode_bits, min(n + 1, available), u
+
+private fn fixed24 raw -> value
+  let p scale:f64
+  fp.from_bits p raw
+  fp.from_bits scale 0x4170000000000000
+  p *= scale
+  return trunc64(p)?
+
+fn raw edit weights:mutbytes, edit positions:mutbytes, mode taps unit src width step src_pos dst_pos a b big fused
+  # The nearest and fast-linear modes advance a 16.16 center. The
+  # remaining kernels use an additional phase bit for chroma positions.
+  if mode == 0
+    for i in 0..width
+      positions.u32(big)[i * 4] = i
+      weights.u64le[i * 8] = unit
+    return
+  if mode == 16
+    goto simple
+  if mode == 1
+    simple:
+    product = dst_pos * step
+    sar center product 8 64
+    center -= src_pos * 256
+    for i in 0..width
+      first = center - ((taps - 1) << 15) + (1 << 15)
+      sar first first 16 64
+      positions.u32(big)[i * 4] = first & 0xffffffff
+      for j in 0..taps
+        coeff = unit
+        if mode == 1
+          delta = ((first + j) << 16) - center
+          sar sign delta 63 64
+          distance = (delta ^ sign) - sign
+          coeff = unit - distance * (unit >> 16)
+          if coeff >= 0x8000000000000000
+            coeff = 0
+        weights.u64le[(i * taps + j) * 8] = coeff
+      center += step
+    return
+  p = parameter(a, 0x4008000000000000)?
+  if mode == 8
+    p = parameter(a, 0x3ff0000000000000)?
+  cb = cc = 0
+  if mode == 4
+    val = parameter(a, 0)?
+    cb = fixed24(val)?
+    val = parameter(b, 0x3fe3333333333333)?
+    cc = fixed24(val)?
+  product = dst_pos * step
+  sar center product 7 64
+  center -= src_pos * 512
+  for i in 0..width
+    top = center - ((taps - 2) << 16)
+    sar sign top 63 64
+    top += sign & 131071
+    sar first top 17 64
+    positions.u32(big)[i * 4] = first & 0xffffffff
+    for j in 0..taps
+      d = ((first + j) << 17) - center
+      sar sign d 63 64
+      d = ((d ^ sign) - sign) << 13
+      if step > 65536
+        d = (d * width) / src
+      value = kernel(mode, d, step, unit, cb, cc, p, fused)?
+      weights.u64le[(i * taps + j) * 8] = value
+    center += step + step
+
+private fn weighted weight sample current fused -> value
+  let a v old next:f64
+  fp.from_bits a weight
+  invoke i64_to_f64 sample v ?
+  invoke i64_to_f64 current old ?
+  if fused
+    fp.fma next a v old
+  else
+    next = a * v
+    next += old
+  return trunc64(next)?
+
+# A client-supplied source vector is convolved into each raw row. The
+# pinned destination vector affects the support and phase only.
+fn expand raw:bytes vector:bytes edit weights:mutbytes, edit positions:mutbytes, width taps extended big fused
+  length = vector.len >> 3
+  for i in 0..width
+    source = i * taps
+    dest = i * extended
+    if length == 0
+      for j in 0..taps
+        cell = raw.u64le[(source + j) * 8]
+        weights.u64le[(dest + j) * 8] = cell
+    else
+      for k in 0..length
+        f = vector.u64(big)[k * 8]
+        for j in 0..taps
+          sample = raw.u64le[(source + j) * 8]
+          at = (dest + k + j) * 8
+          current = weights.u64le[at]
+          cell = weighted(f, sample, current, fused)?
+          weights.u64le[at] = cell
+    pos = positions.u32(big)[i * 4]
+    pos += ((taps - 1) >> 1) - ((extended - 1) >> 1)
+    positions.u32(big)[i * 4] = pos & 0xffffffff
