@@ -21,10 +21,7 @@ fn lww_delta_block(entries, field version data:bytes, priority, edit output:mutb
   invoke cbor_head_at(output, 0, 5, entries, cursor) ?
   delta_at = cbor_delta_key_at(edit output, cursor)?
   # { "lww": { ...four entries... } }
-  output.u32be[delta_at] = 0xa1636c77
-  delta_at +%= 4
-  output.u16be[delta_at] = 0x77a4
-  delta_at +%= 2
+  write output[edit delta_at] u32be(0xa1636c77) u16be(0x77a4)
   data_end = cbor_data_at(edit output, delta_at, data)?
   priority_end = cbor_priority_at(edit output, data_end, priority)?
   field_end = cbor_field_name_at(edit output, priority_end, field)?

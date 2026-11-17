@@ -18,8 +18,7 @@ fn pn_keys(buffer:mutbytes)
   repeat
     value = at
     invoke pn_key_byte(value) ?
-    buffer[at] = value
-    at +%= 1
+    write buffer[edit at] u8(value)
   until at >= 34
 
 fn pn_equal(a b:bytes)

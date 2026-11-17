@@ -26,8 +26,7 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   end, kind = json_value_span(src, pos, edit scratch)?
   width = end - pos
   static for field in [pos, width]
-    spans.u16be[used] = field
-    used += 2
+    write spans[edit used] u16be(field)
   spans[used] = kind
   drop(kind)
   used += 1

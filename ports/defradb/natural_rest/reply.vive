@@ -41,8 +41,7 @@ private fn reply_text(first stop, out, at) -> next
   while i < stop
     octet = i
     invoke rest_text(octet) ?
-    out[pos] = octet
-    pos += 1
+    write out[edit pos] u8(octet)
     i += 1
   next = pos
 

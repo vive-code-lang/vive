@@ -125,8 +125,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   width = events - event_start
   out.u16le[first] = width
   cursor = first + 2
-  out.u64le[cursor] = offset
-  cursor += 8
+  write out[edit cursor] u64le(offset)
   out.u64le[cursor] = limit
   next = current
   field_at = events
@@ -143,13 +142,11 @@ private fn point_insert(key field:bytes, ordinal, edit out, first end) -> next
   scan:
   guard pos < end else insert
   at = pos + 2
-  count = out.u16le[at]
-  at += 2
+  read out[edit at] u16le(count)
   invoke byte_compare(key, out[at,count], order) ?
   guard order != 0 else insert
   at += count
-  count = out.u16le[at]
-  at += 2
+  read out[edit at] u16le(count)
   pos = at + count
   drop(order)
   goto scan

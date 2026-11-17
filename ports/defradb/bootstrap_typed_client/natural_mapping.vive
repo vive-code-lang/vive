@@ -62,8 +62,7 @@ fn natural_mapping_field(layout, slot) -> tag start width
     guard slot == 1
     len = layout[61]
     at = 62 + len
-  t = layout[at]
-  at += 1
+  read layout[edit at] u8(t)
   len = layout[at]
   pos = at + 1
   end = pos + len

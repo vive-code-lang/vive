@@ -148,8 +148,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   if token <= 5
     drop(token)
     goto completed
-  scratch[depth] = token
-  depth += 1
+  write scratch[edit depth] u8(token)
   parent = token
   drop(token)
   invoke span_space(src, pos, end) ?

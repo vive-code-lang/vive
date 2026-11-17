@@ -16,8 +16,7 @@ private fn docid_text(uuid:bytes, text:mutbytes)
     guard !(i in [4, 6, 8]) else hyphen
     guard i == 10 else digits
     hyphen:
-    text[at] = 45
-    at +%= 1
+    write text[edit at] u8(45)
     digits:
     value = uuid[i]
     high = value >> 4
@@ -25,8 +24,7 @@ private fn docid_text(uuid:bytes, text:mutbytes)
     invoke hex_digit(high) ?
     invoke hex_digit(low) ?
     static for field in [high, low]
-      text[at] = field
-      at +%= 1
+      write text[edit at] u8(field)
     i +%= 1
 
 # Output is CID bytes, CID text, UUID bytes, and versioned DocID text, in order.

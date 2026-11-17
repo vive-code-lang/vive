@@ -53,10 +53,8 @@ private fn quote_hex(out:mutbytes, at slashes letter value count) -> next
   out[at] = 92
   pos = at +% 1
   if slashes == 2
-    out[pos] = 92
-    pos +%= 1
-  out[pos] = letter
-  pos +%= 1
+    write out[edit pos] u8(92)
+  write out[edit pos] u8(letter)
   stop = pos +% count
   i = stop
   n = value
@@ -92,10 +90,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     delta = scalar - 7
     if delta < 7
       invoke quote_control(delta) ?
-      out.u16be[pos] = 0x5c5c
-      pos += 2
-      out[pos] = delta
-      pos += 1
+      write out[edit pos] u16be(0x5c5c) u8(delta)
       goto advance
     guard scalar >= 32 else byte_escape
     guard scalar == 127 else quotation
@@ -105,8 +100,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     quotation:
     if scalar != 34
       guard scalar == 92 else html
-    out.u32be[pos] = (scalar | 0x5c5c5c00)
-    pos += 4
+    write out[edit pos] u32be((scalar | 0x5c5c5c00))
     goto advance
     html:
     guard !(scalar in [38, 60]) else html_escape

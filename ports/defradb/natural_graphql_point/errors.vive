@@ -117,8 +117,7 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance
     j = 0
     option:
   until j < m
-  candidate_byte = candidate[j]
-  j += 1
+  read candidate[edit j] u8(candidate_byte)
   slot = j * 8
   above = row.u64le[slot]
   select.eq(change, field_byte, candidate_byte, 0, 1)
@@ -172,8 +171,7 @@ private fn point_suggestions(field names:bytes, edit work) -> count
       guard threshold >= distance else discard
       guard used < 12
       here = used *% 16
-      work.u64le[here] = cursor
-      here +%= 8
+      write work[edit here] u64le(cursor)
       work.u64le[here] = distance
       used +%= 1
       insert:
@@ -230,8 +228,7 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
         pos = after
         drop(after)
       name_at = work.u64le[i * 16]
-      width = names.u16le[name_at]
-      name_at += 2
+      read names[edit name_at] u16le(width)
       invoke point_name(names[name_at,width], 1, work, pos, after) ?
       pos = after
       drop(after)

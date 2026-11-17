@@ -24,7 +24,6 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
       goto emit
     digit +%= 24
     emit:
-    text[at] = digit
-    at +%= 1
+    write text[edit at] u8(digit)
     bit +%= 5
   written = at

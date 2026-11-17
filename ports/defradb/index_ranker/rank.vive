@@ -104,8 +104,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide
   flags = indexes[at]
   at += 1
   static for field in [count, width]
-    field = indexes.u64le[at]
-    at += 8
+    read indexes[edit at] u64le(field)
   end = size - at
   if end >= width
     end = at + width

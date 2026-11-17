@@ -142,8 +142,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
   missing:
   i = 0
   while i < 40
-    out[i] = 0
-    i += 1
+    write out[edit i] u8(0)
   return end, 1
 
 private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status

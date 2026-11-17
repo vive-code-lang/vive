@@ -148,8 +148,7 @@ private fn json_emit_field(work:bytes, slot width, edit out:mutbytes, at) -> nex
     return at
   out[at] = slot
   pos = at + 1
-  out[pos] = width
-  pos += 1
+  write out[edit pos] u8(width)
   start = slot * 65
   invoke byte_copy(work[start,width], out[pos,width], copied) ?
   next = pos + copied

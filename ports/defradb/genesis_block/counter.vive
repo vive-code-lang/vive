@@ -11,10 +11,7 @@ fn counter_delta_block(entries, field version data:bytes, nonce priority, edit o
   # The one-entry variant map contains "counter" and its five-entry payload.
   output.u32be[delta] = 0xa167636f
   at = delta +% 4
-  output.u32be[at] = 0x756e7465
-  at +%= 4
-  output.u16be[at] = 0x72a5
-  at +%= 2
+  write output[edit at] u32be(0x756e7465) u16be(0x72a5)
   data_end = cbor_data_at(edit output, at, data)?
   nonce_end = cbor_nonce_at(edit output, data_end, nonce)?
   priority_end = cbor_priority_at(edit output, nonce_end, priority)?

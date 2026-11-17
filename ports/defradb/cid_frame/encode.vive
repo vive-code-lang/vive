@@ -16,11 +16,9 @@ private fn put_varint(output:mutbytes, edit at, value)
   rest >>= 7
   if rest != 0
     octet |= 128
-    output[at] = octet
-    at +%= 1
+    write output[edit at] u8(octet)
     goto next
-  output[at] = octet
-  at +%= 1
+  write output[edit at] u8(octet)
 
 arithmetic wrapping
 
@@ -39,17 +37,14 @@ fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
   invoke count_varint(codec, need) ?
   invoke count_varint(hash, need) ?
   guard need <= capacity
-  output[at] = 1
-  at += 1
+  write output[edit at] u8(1)
   put_varint(output, edit at, codec)?
   multihash:
   put_varint(output, edit at, hash)?
-  output[at] = size
-  at += 1
+  write output[edit at] u8(size)
   i = 0
   while i < size
     octet = digest[i]
-    output[at] = octet
-    at += 1
+    write output[edit at] u8(octet)
     i += 1
   written = at

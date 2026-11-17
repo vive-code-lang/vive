@@ -41,8 +41,7 @@ fn sha1_update(edit context, input:bytes)
 
 private fn sha1_zero(context, edit pos, limit)
   while pos < limit
-    context[pos] = 0
-    pos += 1
+    write context[edit pos] u8(0)
 
 fn sha1_final(edit context, digest:mutbytes)
   capacity = context.len

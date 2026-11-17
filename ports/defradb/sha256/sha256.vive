@@ -45,8 +45,7 @@ fn sha256_update(edit context, input:bytes)
 
 private fn sha256_zero(context, edit pos:word, limit:word)
   while pos < limit
-    context[pos] = 0
-    pos += 1
+    write context[edit pos] u8(0)
 
 fn sha256_pad(edit context)
   capacity = context.len
@@ -54,8 +53,7 @@ fn sha256_pad(edit context)
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
   pos = (count & 63) + 40
-  context[pos] = 0x80
-  pos += 1
+  write context[edit pos] u8(0x80)
   if pos > 96
     sha256_zero(context, edit pos, 104)?
     sha256_compress(edit context)?
@@ -68,8 +66,7 @@ fn sha256_copy_digest(context:bytes, digest:mutbytes)
   pos = 0
   while pos < 32
     value = context.u32be[pos]
-    digest.u32be[pos] = value
-    pos += 4
+    write digest[edit pos] u32be(value)
 
 
 fn sha256_final(edit context digest:mutbytes)

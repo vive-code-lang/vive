@@ -24,8 +24,7 @@ private fn not_found(out) -> size
   repeat
     value = i
     invoke error_octet(value) ?
-    out[i] = value
-    i += 1
+    write out[edit i] u8(value)
   until i >= 59
   size = i
 
@@ -119,8 +118,7 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -
   drop(pos)
   out.u64be[key] = 0x225f646f63494422
   start = key + 8
-  out[start] = 58
-  start += 1
+  write out[edit start] u8(58)
   value = json_string(doc, edit out, start)?
   pos = fields(layout, count, first, 0, row, aw, b, bw, edit out, value)?
   out.u16be[pos] = 0x7d0a

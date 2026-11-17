@@ -26,8 +26,7 @@ private fn composite_token(output, at start size) -> next
   while i < size
     value = start +% i
     invoke composite_octet(value) ?
-    output[pos] = value
-    pos +%= 1
+    write output[edit pos] u8(value)
     i +%= 1
   next = pos
 

@@ -93,13 +93,11 @@ fn json_string(src, start, edit dst:mutbytes) -> next width
   at = start + 1
   out = 0
   read:
-  ch = src[at]
-  at += 1
+  read src[edit at] u8(ch)
   if ch != 34
     guard 32 <= ch
     guard ch == 92 else write
-    ch = src[at]
-    at += 1
+    read src[edit at] u8(ch)
     guard !(ch in [34, 47, 92]) else write
     if ch != 117
       index = ch - 98
@@ -107,8 +105,7 @@ fn json_string(src, start, edit dst:mutbytes) -> next width
       guard 0 < index
       ch = index
       write:
-      dst[out] = ch
-      out += 1
+      write dst[edit out] u8(ch)
       goto read
     end, point = json_unicode(src, at)?
     after = json_utf8_write(dst, out, point)?

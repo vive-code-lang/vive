@@ -506,8 +506,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
   i = 0
   while pos < size
     next, value = http_query_octet(text, pos)?
-    out[i] = value
-    i += 1
+    write out[edit i] u8(value)
     pos = next
     drop next, value
   written = i

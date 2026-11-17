@@ -74,8 +74,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     after, value, kind = graphql_int32_literal(src, at, edit work)?
     guard print != 0 else advance
     if first != 1
-      out.u16be[used] = 0x2c20
-      used += 2
+      write out[edit used] u16be(0x2c20)
     if kind == 80
       drop(after)
       invoke json_string(src, at, work, after, width) ?
@@ -86,14 +85,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
       goto advance
     if kind == 0
       # The pinned AST printer spells this list element <nil>. Go JSON escapes its angles.
-      out.u64be[used] = 0x5c75303033636e69
-      used += 8
-      out.u32be[used] = 0x6c5c7530
-      used += 4
-      out.u16be[used] = 0x3033
-      used += 2
-      out[used] = 101
-      used += 1
+      write out[edit used] u64be(0x5c75303033636e69) u32be(0x6c5c7530) u16be(0x3033) u8(101)
       goto advance
     width = after - at
     invoke byte_copy(src[at,width], out[used,width], added) ?
@@ -106,8 +98,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     drop at, after, value, kind
     goto scan
   if print != 0
-    out[used] = 93
-    used += 1
+    write out[edit used] u8(93)
   next = at + 1
   written = used
 
@@ -161,10 +152,7 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
     goto done
   out[events] = argument
   pos = events + 1
-  out[pos] = mode
-  pos += 1
-  out.u16le[pos] = ordinal
-  pos += 2
+  write out[edit pos] u8(mode) u16le(ordinal)
   out.u16le[pos] = width
   end = first + width
   done:

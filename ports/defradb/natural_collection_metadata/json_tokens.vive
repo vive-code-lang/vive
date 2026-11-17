@@ -60,7 +60,6 @@ fn metadata_literal(token, out:mutbytes, at) -> next
   pos = at
   while first < stop
     invoke metadata_octets(first, =>, octet) ?
-    out[pos] = octet
-    pos +%= 1
+    write out[edit pos] u8(octet)
     first +%= 1
   next = pos

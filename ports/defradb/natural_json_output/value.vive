@@ -41,8 +41,7 @@ fn json_string_content: string_signature
   i = 0
   again:
   guard i < n else finish
-  ch = text[i]
-  i += 1
+  read text[edit i] u8(ch)
   if ch < 32
     short = ch
     invoke control_escape(short) ?
@@ -52,8 +51,7 @@ fn json_string_content: string_signature
   short = ch
   pair:
   short |= 0x5c00
-  out.u16be[pos] = short
-  pos += 2
+  write out[edit pos] u16be(short)
   goto again
   html:
   guard !(ch in [38, 60]) else hex
@@ -76,8 +74,7 @@ fn json_string_content: string_signature
   i += 2
   goto again
   copy:
-  out[pos] = ch
-  pos += 1
+  write out[edit pos] u8(ch)
   goto again
   finish:
   next = pos
@@ -107,8 +104,7 @@ fn json_integer(major argument, out, at) -> next
   repeat
     divmod(quotient, digit, magnitude, 10) ?
     digit += 48
-    out[pos] = digit
-    pos += 1
+    write out[edit pos] u8(digit)
     magnitude = quotient
   until 0 >= magnitude
   left = start
