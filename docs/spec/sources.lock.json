@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0999ace92e40e8c7dd899fab5d49232480e05242",
+  "reviewed_commit": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2590,5 +2590,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-OUTCOME-014 explicit return normalization, authored statement sites, arm/spawn nesting budgets and unchanged return/selected cleanup lowering"
+  "review_reason": "Reviewed S-MODULE-016 public Source-only policy admission, root/imported publicNames, exact stored mapping and existing closed APIs, transfer/finalizer authority and native S_ENTRY without Core ABI changes"
 }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.255 / contract 267.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0999ace92e40e8c7dd899fab5d49232480e05242`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.256 / contract 268.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c4e3e97f09fc295b24a2a580b814f2f22621fd59`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -257,7 +257,7 @@ contracts. Source owner-origin checks follow named outcome payloads, while Core
 continues to admit the same exact formal masks, calls, variant storage and
 explicit settlement. Public Source schemas confer no native owning ABI or
 provider grant. Incoming owning-sum helpers require the separate private
-S-MODULE-015 profile; public incoming helpers remain excluded. Direct returned
+S-MODULE-015 profile or its public Source-only S-MODULE-016 counterpart. Direct returned
 carriers and eligible aliases use S-MODULE-014. This extends the
 frontend's admission and visibility checks; it changes no Core instruction,
 ordinary execution rule, C transport or proof boundary.
@@ -305,6 +305,20 @@ proof. Source-only helper export stays refused. Finite qualification at
 `c1db61819` with tools `7e9e230ad` passes 52 Reference / 104 native observations
 over 13 contexts; this does not prove general frontend/native correspondence.
 The [Surface rule](../../surface/spec/SPEC.md#s-module-015) defines its limits.
+
+Surface S-MODULE-016 separately publishes the S-MODULE-015 stored-sum policy
+through a closed Source-only contract. Root and imported public declarations
+retain the same checked provider mapping, exact nominal input, one take carrier,
+scalar extras/results and defining-module finalizers. Public schemas and take
+metadata grant no native owning entry, provider binding or private-finalizer
+call authority. Core admits the same calls, consumed-input exit masks, stored
+variant transfers and selected cleanup graph; no instruction, representation,
+ABI, grant or modeled-machine proof changes. The focused admission/API suite
+passes 71 methods; the separate public gate at `c4e3e97f0` / tools `876cc78d8`
+passes 104 Reference / 208 native observations over 13 retained contexts through
+two clients. Existing typed Core calls and selected cleanup are unchanged;
+this is finite evidence, not general frontend/native correspondence.
+[Surface public-policy rule](../../surface/spec/SPEC.md#s-module-016).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

@@ -1,0 +1,43 @@
+{
+  "status": "finite-public-stored-policy-qualification",
+  "packet": "d005a1bd3",
+  "implementation": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
+  "source": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
+  "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
+  "baseline": {
+    "source": "091cf1f03d144a0519fda9ef7a9dc5e00dfb7847",
+    "actual_exit": 0,
+    "commands": 18,
+    "control_successes": 11,
+    "candidate_refusals": 7
+  },
+  "focused": {
+    "actual_exit": 0,
+    "methods": 71
+  },
+  "runtime": {
+    "actual_exit": 0,
+    "commands": 590,
+    "successful": 574,
+    "trust_refusals": 8,
+    "native_entry_refusals": 8,
+    "reference": 104,
+    "native": 208,
+    "contexts": 13,
+    "clients": 2,
+    "retired_executables": 16,
+    "retired_logical": 451008,
+    "retired_allocated": 491520
+  },
+  "observations": {
+    "apis": 8,
+    "provider_bound_read_contexts": 4,
+    "scope": "Candidate/control and two distinct client scalar policies reuse exact retained effects; repetitions are not new independent histories."
+  },
+  "retention": "In progress; original /tmp receipts preserved",
+  "limits": [
+    "No fresh full suite; earlier2835/e6ffd checkpoint remains separate",
+    "No complete normal edit/freshness or whole-agent cost qualification",
+    "No new Core instruction, native owner ABI, authority, inferred mode or native theorem"
+  ]
+}

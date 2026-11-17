@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.255 / contract 267.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0999ace92e40e8c7dd899fab5d49232480e05242`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.256 / contract 268.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c4e3e97f09fc295b24a2a580b814f2f22621fd59`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1539,7 +1539,8 @@ S-MODULE-012 separately admits private module-local consuming variants behind
 a closed value API. S-MODULE-013 admits bounded public Source-only contracts
 with same-module public owner payloads and explicit provider targets.
 S-MODULE-015 separately admits private consumers of an exact stored named owning
-sum; its selected-arm cleanup uses the same existing ownership machinery.
+sum; S-MODULE-016 publishes that bounded policy through a closed Source-only
+contract. Both use the same existing selected-arm ownership machinery.
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
@@ -4503,7 +4504,7 @@ inferred from public visibility or physical equality.
 Clients MAY match these operation results, move stored outcomes once and settle
 the selected owner through the published operations. Retry, discard, resolution
 and error precedence remain authored policy. Incoming owning-sum parameters
-require the separate private S-MODULE-015 profile below. Explicit direct
+require the separate private S-MODULE-015 or public S-MODULE-016 profile below. Explicit direct
 Source-body returns and eligible zero-binding aliases require S-MODULE-014.
 Inferred carrier results and broader forwarding aliases remain outside these
 bounded profiles. Nested
@@ -4551,8 +4552,8 @@ escapes. An invalid payload selects that returned owner's finalizer, never the
 old input's finalizer. Retry, discard and application-error policy remain authored.
 
 Public helpers MUST satisfy the existing closed Source-only API rules; native
-owning entry export remains `S_ENTRY`. Private incoming owning-sum parameters
-use the separate S-MODULE-015 profile. Inferred carrier results, bound/helper-chain
+owning entry export remains `S_ENTRY`. Incoming owning-sum parameters use
+the separate private S-MODULE-015 or public S-MODULE-016 profile. Inferred carrier results, bound/helper-chain
 forwarding aliases, stored-name/constructor/nested owning
 returns, multiple ordinary inputs, record/view extras and unmapped split-exit
 carriers remain outside this profile. Private finalizers retain defining-module
@@ -4585,8 +4586,9 @@ convention. Existing public closure and defining-module authority still apply.
 There MUST be exactly one such carrier input and no additional owning input.
 Additional parameters MUST have explicit scalar value contracts. The declared
 result MUST be scalar or `Result` with scalar success and error contracts. The
-helper MUST have a private Source statement body; public helpers, provider
-bindings, incoming-carrier inference and native owning entries are excluded.
+helper in S-MODULE-015 MUST have a private Source statement body. Public
+consumers require the separate S-MODULE-016 profile; provider bindings,
+incoming-carrier inference and native owning entries remain excluded.
 Nested owning outcomes/products, borrowed or pending payloads and carrier returns
 are not admitted by this rule. Existing product/Result consumers retain their
 separate contract; this rule does not alter that profile.
@@ -4626,6 +4628,53 @@ All 288 commands have their expected statuses, including four missing-grant
 refusals. The 65-test focused ownership/contract suite passes separately. These
 are reused/additive contexts, not 156 independent histories; broader edit/task
 costs, resource families and native refinement remain open.
+
+<a id="s-module-016"></a>
+**S-MODULE-016 - Public Source-only stored-sum policies.** A module MAY publish
+an authored Source consumer of an already checked stored named owning sum.
+This is the public counterpart of S-MODULE-015: it replaces only that profile's
+private-visibility condition. Its exact stored provider mapping, one explicit
+`take` carrier, one finalized ordinary owner per alternative, at most one
+numeric-domain or Bool companion, explicit scalar value extras and scalar or
+scalar-Result output requirements MUST still hold. No new carrier is synthesized.
+
+Every public parameter/result and exposed dependency MUST satisfy public closure.
+An imported call MUST resolve to the original qualified policy and exact nominal
+parameter contract. Equal layouts or scalar ranges do not establish conversion;
+clients use existing explicit domain conversions when their contracts differ.
+The same published policy MAY be called by separate scalar clients without
+copying its settlement body. Evaluation, transfer, destructive match, linear move,
+normal settlement and trap cleanup retain the S-MODULE-015 rules.
+
+```vive
+pub finish(take report:w.WriteState)->Result[w.DoneValue,w.Code] {
+  match report {
+    Cleaned(clean) => { return w.close_clean(clean); }
+    DirtyLeft(dirty,cause) => { return w.discard_dirty(dirty); }
+    NoReceipt(unknown,cause) => { return w.release_unknown(unknown); }
+  }
+}
+```
+
+The public API MUST expose the closed qualified resource/sum/domain schemas,
+`take` access and `surface_only` classification. An owning policy entry remains
+refused with `S_ENTRY`; scalar callers use their ordinary separate export path.
+Private finalizers retain defining-module origin and remain unavailable to
+importing source calls. Publishing an authored consumer grants no provider
+rebinding, private-finalizer, forwarding-alias or native owning-ABI authority.
+Incoming-carrier inference, extra owners, nested/borrowed/pending payloads and
+carrier outputs remain outside this profile.
+
+The [shared-policy packet](../tests/modules/public-owning-consumers/README.md)
+retains equally factored take-Dirty and take-WriteState controls, two scalar
+clients and the original writer effects. The 71-method focused admission/API
+suite passes, including exact closure and ten authority/type/mode neighbors.
+The separate public gate at `c4e3e97f0` / tools `876cc78d8` passes 590 expected
+command statuses, 104 Reference / 208 full native observations over 13 reused
+contexts, two clients, both call modes and O0/O2. Eight exact APIs, four checked
+provider-bound contexts and distinct native-entry/grant refusals pass. These are
+finite public-boundary results; private-profile receipts remain separate. No complete agent-cost, performance
+or native-refinement claim follows from sharing the policy.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

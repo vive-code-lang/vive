@@ -1,5 +1,24 @@
 # Specification changes
 
+## Draft 256 / contract 268 — public stored owning-sum policies
+
+S-MODULE-016 publishes S-MODULE-015's exact stored-sum consumer as a closed
+Source-only contract. One explicit take carrier, finalized one-owner alternatives,
+scalar extras/results, original provider mapping and private finalizer origins
+remain mandatory. Imported calls retain canonical policy/nominal identity; public
+visibility grants no provider rebinding, owning-input alias or native owner ABI.
+S-MODULE-015 remains the private profile, with its original receipts unchanged.
+
+Both references and VC-003/VC-012 metadata describe the separate public boundary.
+Core retains existing typed calls, masks, variants, cleanup, instructions, layout,
+ABI, grants and proof boundary. Implementation 876cc78d8 passes the 71-method
+focused admission/API suite, including exact schemas and ten refusal neighbors.
+The separate public gate at `c4e3e97f0` / tools `876cc78d8` passes 590 expected
+command statuses, 104 Reference / 208 native observations, eight exact APIs and
+four provider-bound contexts. Two scalar clients and equally factored controls
+reuse thirteen retained contexts; no whole-agent cost, performance or native
+theorem follows. Native-entry and declaring-provider trust refusals stay distinct.
+
 ## Draft 255 / contract 267 — explicit returning match arms
 
 S-OUTCOME-014 accepts either a block or one explicit semicolon-terminated return
@@ -4486,3 +4505,5 @@ Interface review at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`: Reviewed bounded
 Interface review at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`: Reviewed S-MODULE-015 exact stored nominal input admission, shape-versus-provider mapping, one-owner limits and existing transfer/selected cleanup without Core instruction or ABI changes
 
 Interface review at `0999ace92e40e8c7dd899fab5d49232480e05242`: Reviewed S-OUTCOME-014 explicit return normalization, authored statement sites, arm/spawn nesting budgets and unchanged return/selected cleanup lowering
+
+Interface review at `c4e3e97f09fc295b24a2a580b814f2f22621fd59`: Reviewed S-MODULE-016 public Source-only policy admission, root/imported publicNames, exact stored mapping and existing closed APIs, transfer/finalizer authority and native S_ENTRY without Core ABI changes

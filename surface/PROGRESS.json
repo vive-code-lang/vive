@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "0999ace92e40e8c7dd899fab5d49232480e05242",
+  "reviewed_core_revision": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish qualified explicit return arms and retained evidence, then baseline public Source-only stored-sum policy reuse.",
+  "next_milestone": "Publish and retain public Source-only stored-sum policy reuse, then qualify complete normal edit/freshness transactions at a stable checkpoint.",
   "milestones": [
     {
       "id": "S0",
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.255",
-    "contract_revision": 267,
+    "edition": "0.1-draft.256",
+    "contract_revision": 268,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "0999ace92e40e8c7dd899fab5d49232480e05242",
+    "reviewed_core_revision": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -1141,6 +1141,22 @@
         "stable_head": true
       },
       "evidence": "docs/research/results/explicit-return-arms-linux-20261117.json"
+    },
+    "public_owning_consumers": {
+      "issue": 437,
+      "rule": "S-MODULE-016",
+      "status": "Finite admission/API/Reference/native gate passed, retention pending",
+      "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json",
+      "source": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
+      "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
+      "focused_methods": 71,
+      "commands": 590,
+      "reference": 104,
+      "native": 208,
+      "contexts": 13,
+      "clients": 2,
+      "actual_exit": 0,
+      "limits": "Public Source only, one exact take stored carrier; no native owning ABI, new authority, general inference or complete task-cost claim."
     }
   },
   "history": {
