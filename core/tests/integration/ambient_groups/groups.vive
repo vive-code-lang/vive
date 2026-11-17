@@ -33,3 +33,14 @@ fn envelope_bits raw limit other -> yes bits
   fp.from_bits c other
   invoke envelope a b c yes selected ?
   return yes, selected.bits
+
+private ambient half_scale f32.native_expr ldexp(x0, x1)
+private ambient full_scale f64.native_expr scalbn(x0, x1)
+
+fn scaled_bits narrow wide exponent -> low high
+  let x a:f32, y b:f64
+  fp.from_bits x narrow ?
+  fp.from_bits y wide
+  a = half_scale(x, exponent)?
+  b = full_scale(y, exponent)?
+  return a.bits, b.bits
