@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg timecode.c and timecode_internal.c. Copyright 2006 Smartjog S.A.S.,
+# Baptiste Coudurier and 2011–2012 Smartjog S.A.S., Clément Bœsch.
+import ../../../../core/std/ascii_signed.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+private fn div_signed n d -> quotient
+  q, _ = signed_divmod(n, d)?
+  return q
+
+private fn mod_signed n d -> remainder
+  _, r = signed_divmod(n, d)?
+  return r
+
+private fn i32 value -> signed
+  sext signed value 32
+
+# The field mark at exactly 50 Hz occupies bit 7. Other high rates use bit
+# 23. Compare exact signed rationals, including FFmpeg's infinite rates.
+private fn field_mark num den -> mark
+  delta = num - den * 30
+  if delta == 0 || ((delta ^ den) >> 63) != 0
+    return 0
+  if num == den * 50 && den != 0
+    return 128
+  return 0x800000
+
+fn tc_adjust frame fps -> adjusted
+  factor, rem = signed_divmod(fps, 30)?
+  if fps == 0 || rem != 0 return frame
+  drop = factor * 2
+  ten = i32(factor * 17982)?
+  groups, left = signed_divmod(frame, ten)?
+  minute = div_signed(ten, 10)?
+  skipped = div_signed(left - drop, minute)?
+  return i32(frame + drop * (9 * groups + skipped))?
+
+private fn bcd value -> packed
+  tens, ones = signed_divmod(value, 10)?
+  return (tens << 4) | ones
+
+private fn minutes value -> clipped
+  if value >= 0x8000000000000000 return 0
+  return min(59, value)
+
+fn tc_smpte num den drop hh mm ss ff -> word
+  mark = field_mark(num, den)?
+  field = 0
+  frames = ff
+  if mark != 0
+    frames, odd = signed_divmod(ff, 2)?
+    if odd == 1
+      field = mark
+  h = mod_signed(hh, 24)?
+  f = mod_signed(frames, 40)?
+  h = bcd(h)?
+  m = minutes(mm)?
+  m = bcd(m)?
+  s = minutes(ss)?
+  s = bcd(s)?
+  f = bcd(f)?
+  return ((drop << 30) | (f << 24) | (s << 16) | (m << 8) | h | field) & 0xffffffff
+
+fn tc_frame_smpte num den start flags fps frame -> packed
+  ticks = i32(frame + start)?
+  drop = flags & 1
+  if drop != 0
+    ticks = tc_adjust(ticks, fps)?
+  # FFmpeg's frame and second expressions use the unsigned fps member.
+  unsigned = ticks & 0xffffffff
+  divmod whole ff unsigned fps ?
+  mm = div_signed(ticks, fps * 60)?
+  mm = mod_signed(mm, 60)?
+  hh = div_signed(ticks, fps * 3600)?
+  hh = mod_signed(hh, 24)?
+  return tc_smpte(num, den, drop, hh, mm, whole % 60, ff)?
+
+private fn from_bcd value -> result
+  lo = value & 15
+  hi = value >> 4
+  if lo > 9 || hi > 9 return 0
+  return hi * 10 + lo
+
+fn tc_decode_smpte num den word prevent skip -> drop hh mm ss ff
+  h = from_bcd(word & 63)?
+  m = from_bcd((word >> 8) & 127)?
+  s = from_bcd((word >> 16) & 127)?
+  f = from_bcd((word >> 24) & 63)?
+  mark = field_mark(num, den)?
+  if mark != 0
+    f *= 2
+    if skip == 0 && (word & mark) != 0
+      f += 1
+  d = 0
+  if prevent == 0
+    d = (word >> 30) & 1
+  return d, h, m, s, f
+
+private fn padded edit dst:mutbytes at value width -> end
+  digits = ascii_decimal_width(value)?
+  pos = at
+  while digits < width
+    dst[pos] = 48
+    pos += 1
+    digits += 1
+  stop = ascii_write_decimal(dst, pos, value)?
+  return stop
+
+private fn text edit dst:mutbytes neg drop hh mm ss ff width
+  at = 0
+  if neg != 0
+    dst[at] = 45
+    at += 1
+  static for component in [hh, mm]
+    at = padded(edit dst, at, component, 2)?
+    dst[at] = 58
+    at += 1
+  at = padded(edit dst, at, ss, 2)?
+  separator = if drop == 0 then 58 else 59
+  dst[at] = separator
+  at = padded(edit dst, at + 1, ff, width)?
+  dst[at] = 0
+
+fn tc_print_smpte edit dst:mutbytes num den word prevent skip
+  d, h, m, s, f = tc_decode_smpte(num, den, word, prevent, skip)?
+  text(edit dst, 0, d, h, m, s, f, 2)?
+
+fn tc_print_mpeg edit dst:mutbytes word
+  text(edit dst, 0, (word >> 24) & 1, (word >> 19) & 31, (word >> 13) & 63, (word >> 6) & 63, word & 63, 2)?
+
+fn tc_print_frame edit dst:mutbytes start flags fps frame
+  ticks = frame + start
+  if (flags & 1) != 0
+    narrow = i32(ticks)?
+    ticks = tc_adjust(narrow, fps)?
+  neg = 0
+  if ticks >= 0x8000000000000000
+    ticks = 0 - ticks
+    neg = flags & 4
+  divmod seconds ff ticks fps ?
+  ss = seconds % 60
+  mm = (seconds / 60) % 60
+  hh = seconds / 3600
+  if (flags & 2) != 0
+    hh = hh % 24
+  width = 1
+  static for limit in [10, 100, 1000, 10000]
+    if fps > limit
+      width += 1
+  text(edit dst, neg, flags & 1, hh, mm, ss, ff, width)?
+
+private fn standard fps
+  guard fps == 24 || fps == 25 || fps == 30 || fps == 48 || fps == 50 || fps == 60 || fps == 100 || fps == 120 || fps == 150
+
+# Diagnostics distinguish an invalid rate, a drop-frame mismatch and a
+# permitted nonstandard rate. Initialization publishes the rate in all cases.
+fn tc_rate num den flags -> fps diagnostic
+  rate = 0xffffffff
+  if num != 0 && den != 0
+    half = div_signed(den, 2)?
+    q = div_signed(num + half, den)?
+    rate = q & 0xffffffff
+  if rate == 0 || rate >= 0x80000000 return rate, 1
+  if (flags & 1) != 0 && rate % 30 != 0 return rate, 2
+  standard rate else uncommon
+  return rate, 0
+  uncommon:
+  return rate, 3
+
+fn tc_component_start fps flags hh mm ss ff -> start
+  total = hh * 3600 + mm * 60 + ss
+  narrow = i32(total)?
+  guard narrow == total
+  total = total * fps + ff
+  narrow = i32(total)?
+  guard narrow == total
+  if (flags & 1) != 0
+    mins = i32(60 * hh + mm)?
+    groups = div_signed(mins, 10)?
+    total -= (fps / 30 * 2) * (mins - groups)
+  return i32(total)?
+
+private fn number src:bytes at -> next value
+  n, raw, _ = ascii_signed(src, at, 10)?
+  guard n != at
+  v = i32(raw)?
+  return n, v
+
+fn tc_parse src:bytes -> flags hh mm ss ff
+  at, h = number(src, 0)?
+  guard src[at] == 58
+  at, m = number(src, at + 1)?
+  guard src[at] == 58
+  at, s = number(src, at + 1)?
+  separator = src[at]
+  _, f = number(src, at + 1)?
+  d = if separator == 58 then 0 else 1
+  return d, h, m, s, f
