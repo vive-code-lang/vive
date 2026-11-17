@@ -23,7 +23,7 @@ arithmetic wrapping
 
 fn slice_chunk_by_mut_size_hint<P,T>(edit iter) -> low high
   let first end
-  with edit iter as data policy bounds
+  with edit iter as ..
     unpack(bounds, ..)
     high = end - first
     select.eq(low, high, 0, 0, 1)
@@ -72,7 +72,7 @@ private fn advance_group(edit first end, val size back) -> start
 
 private fn chunk_mut_visit<P,T,V>(edit iter, back, edit visitor)
   let first end size start, view:slice<T>
-  with edit iter as data policy bounds
+  with edit iter as ..
     unpack(bounds, ..)
     span = end - first
     on fail goto refused

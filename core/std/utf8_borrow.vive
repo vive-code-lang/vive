@@ -17,7 +17,7 @@ fn utf8_from_bytes(edit data) -> view ! valid:word, error:word
 arithmetic wrapping
 
 fn utf8_borrow_len(data, edit view) -> size
-  with edit view as first stop
+  with edit view as ..
     size = stop - first
 
 fn utf8_borrow_is_empty(data, edit view) -> empty
@@ -30,7 +30,7 @@ private fn borrow_boundary(data, first stop pos) -> result
   return 1
 
 fn utf8_borrow_is_char_boundary(data, edit view, index) -> result
-  with edit view as first stop
+  with edit view as ..
     if index <= (stop - first)
       pos = first + index
       borrow_boundary(..) ?
@@ -38,14 +38,14 @@ fn utf8_borrow_is_char_boundary(data, edit view, index) -> result
       result = 0
 
 fn utf8_borrow_byte(data, edit view, index) -> byte
-  with edit view as first stop
+  with edit view as ..
     guard index < (stop - first)
     pos = first + index
     bytes.load(byte, data, pos) ?
 
 fn utf8_borrow_get(data, edit view, lo hi) -> part:BorrowedStr@data
   let boundary
-  with edit view as first stop
+  with edit view as ..
     guard lo <= hi, hi <= (stop - first)
     start = first + lo
     end = first + hi
@@ -58,7 +58,7 @@ fn utf8_borrow_get(data, edit view, lo hi) -> part:BorrowedStr@data
 
 fn utf8_borrow_split_at_checked(data, edit view, mid) -> left right:BorrowedStr@data
   let boundary
-  with edit view as first stop
+  with edit view as ..
     guard mid <= (stop - first)
     cut = first + mid
     borrow_boundary(.., cut, boundary) ?

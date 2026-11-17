@@ -54,7 +54,7 @@ private fn take_bounds(edit bounds:SliceTakeBounds, take range) -> start size
 
 fn slice_split_off_mut<P,T>(edit cursor, take range, edit visitor:P)
   let start size
-  with edit cursor as data bounds
+  with edit cursor as ..
     take_bounds(..) ?
     slice_visit_mut_range(.., visitor) ?
 
@@ -62,7 +62,7 @@ private fn edit_edge<P,T>(prefix:mutslice<T>, edit tail:mutslice<T>, edit state:
   invoke slice_first_mut(tail, state) ?
 
 private fn take_edge<P,T>(edit cursor, edit state:P, back)
-  with edit cursor as data bounds
+  with edit cursor as ..
     unpack(bounds, ..)
     guard first != end else refused
     if back == 0

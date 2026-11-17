@@ -50,7 +50,7 @@ fn slice_as_rchunks<T>(edit data, val width) -> rest, rows
 
 fn slice_chunk_rows_len<T>(data, edit rows) -> n
   let meta:ref<ChunkRowShape>
-  with edit rows as first shape
+  with edit rows as first ..
     meta = &shape
     if try chunk_row_count(meta, n)
       drop(meta)

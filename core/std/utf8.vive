@@ -307,7 +307,7 @@ fn utf8_string_capacity(edit text:ref<Utf8String>) -> capacity
   fail
 
 private fn shorten_string(edit text, val length)
-  with edit text as encoded
+  with edit text as ..
     byte_vector_truncate(encoded, length) else failed
     return
     failed:
@@ -334,7 +334,7 @@ fn utf8_string_truncate(edit text, val length)
 
 static for (operation, worker) in [(utf8_string_reserve, byte_vector_reserve), (utf8_string_reserve_exact, byte_vector_reserve_exact)]
   fn operation(edit text, val additional)
-    with edit text as encoded
+    with edit text as ..
       worker(encoded, additional) else refused
       return
       refused:
@@ -562,7 +562,7 @@ fn utf8_mut_str_finish(take view) -> text
 
 private fn edit_mut_str_ascii(edit view, val upper)
   let bytes:ByteVector
-  with edit view as text first stop
+  with edit view as ..
     unpack(text, bytes)
     byte_vector_make_ascii_case_range(bytes, ..) else refused
     pack(text, bytes)

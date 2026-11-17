@@ -53,7 +53,7 @@ private fn record_exchange(edit data, val base width i j)
   record_swap_bytes(data, edit a, edit b, edit left)?
 
 fn record_span_swap(edit data, edit span, val i j)
-  with edit span as base count width
+  with edit span as ..
     guard i < count, j < count
     if i != j
       record_exchange(..) ?
@@ -106,7 +106,7 @@ fn record_sort_begin(data, take span) -> order ! span
 arithmetic checked
 
 fn record_sort_probe(edit data, take order) -> compare ! order
-  with move order as base count width progress
+  with move order as ..
     unpack(progress, ..)
     if 5 <= step
       if next < count
@@ -169,7 +169,7 @@ fn record_sort_probe(edit data, take order) -> compare ! order
 
 # The caller can lend these exact windows to a noescape byte comparator.
 fn record_compare_windows(data, edit compare) -> a b size
-  with edit compare as base count width progress left right
+  with edit compare as ..
     a = left *% width +% base
     b = right *% width +% base
     size = width
@@ -232,7 +232,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
 signature sort_signature(data, take order) -> span ! order
 fn record_sort_finish: sort_signature
   let limit next root best step
-  with move order as base count width progress
+  with move order as ..
     unpack(progress, ..)
     if step == 4
       pack(span, ..)

@@ -77,7 +77,7 @@ private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending) -
 
 fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest
-  with edit iter as hay pattern width key reverse kind remaining state pending
+  with edit iter as ..
     next:
     on fail goto exhausted
     guard state != 2, remaining != 0

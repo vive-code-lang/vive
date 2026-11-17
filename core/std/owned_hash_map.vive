@@ -66,7 +66,7 @@ fn map_drop<K,V>(take map)
   drop(map)
 
 fn map_release_empty<K,V>(take map) ! map
-  with move map as cells mask
+  with move map as ..
     slots.release_empty(cells) ?
 
 # Skip occupied buckets with a different hash and report the first vacancy.
@@ -184,7 +184,7 @@ private fn hm_insert_at<K,V>(edit cells, edit mask pos, take hash, take key, tak
 # resident pair. Only a refused growth returns the incoming pair to the caller.
 private fn hm_write<K,V>(edit map, take key, take value, replace) -> inserted ! key value
   let hash pos tag, bucket:HmBucket<K,V>, resident:K, old:V
-  with edit map as cells mask
+  with edit map as ..
     if try hm_probe(..)
       if replace == 0
         drop(value)
@@ -232,7 +232,7 @@ private fn hm_close<K,V>(edit cells, mask, edit hole)
 # remove the same resident bucket and close its probe chain exactly once.
 private fn hm_take_at<K,V>(edit map, edit pos) -> stored, value
   let tag, bucket:HmBucket<K,V>
-  with edit map as cells mask
+  with edit map as ..
     slots.take(cells, pos, bucket) ?
     unpack(bucket, tag, stored, value)
     hm_close(.., pos) either
@@ -298,8 +298,8 @@ fn map_vacant_close<K,V>(take entry:MapVacant<K,V>) -> map, key ! entry
 
 fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry value
   let cells mask
-  with move entry as map pos hash key
-    with edit map as cells mask
+  with move entry as ..
+    with edit map as ..
       if try hm_insert_at(..)
         return
       fail
@@ -315,7 +315,7 @@ fn map_occupied_remove<K,V>(take entry) -> map, key ! entry
 # The ticket identifies the vacant bucket, so close needs no hash or allocation.
 fn map_close<K,V>(take entry, take value) -> map ! entry value
   let cells, mask, b:HmBucket<K,V>
-  with move entry as map pos tag resident
+  with move entry as .. tag resident
     unpack(map, ..)
     pack(b, tag, resident, value)
     if try slots.put(cells, pos, b)
@@ -433,7 +433,7 @@ static for (operation, Kind) in [(map_keys, MapOnlyKeys), (map_values, MapOnlyVa
 
 private fn hm_iter_bucket<K,V,M>(edit map:ref<HashMap<K,V>>, edit iter) -> bucket:ref<HmBucket<K,V>>@map
   let cells:ref<slots<HmBucket<K,V>>>
-  with edit iter as next_group ready left
+  with edit iter as ..
     if left != 0
       cells = &map.cells
       scan:
@@ -484,7 +484,7 @@ fn map_into_iter<K,V>(take map) -> iter:HashMapIntoIter<K,V> ! map
 
 fn map_into_next<K,V>(edit iter:HashMapIntoIter<K,V>) -> key, value
   let hash, bucket:HmBucket<K,V>
-  with edit iter as cells next
+  with edit iter as ..
     slots.len(count, cells)
     guard count != 0
     scan:
@@ -494,11 +494,11 @@ fn map_into_next<K,V>(edit iter:HashMapIntoIter<K,V>) -> key, value
     unpack(bucket, ..)
 
 fn map_into_len<K,V>(edit iter:HashMapIntoIter<K,V>) -> count
-  with edit iter as cells next
+  with edit iter as ..
     slots.len(count, cells)
 
 fn map_into_release_empty<K,V>(take iter:HashMapIntoIter<K,V>) ! iter
-  with move iter as cells next
+  with move iter as ..
     slots.release_empty(cells) ?
 
 # The projection owns the pair iterator, including every unread resident.
@@ -547,12 +547,12 @@ fn map_drain_len<K,V>(edit drain:ref<HashMapDrain<K,V>>) -> count
   slots.len(count, cells)
 
 fn map_drain_next<K,V>(edit drain) -> key, value
-  with edit drain as entries
+  with edit drain as ..
     map_into_next(entries, ..) ?
 
 fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
   let cells next
-  with move drain as entries
+  with move drain as ..
     unpack(entries, ..)
     slots.len(count, cells)
     if count == 0
@@ -607,7 +607,7 @@ fn map_filter_key<K,V>(edit visit:ref<HashMapFilterVisit<K,V>>) -> key:ref<K>@vi
 
 fn map_filter_keep<K,V>(take visit, take value) -> scan ! visit value
   let cells, mask pos left, bucket:HmBucket<K,V>
-  with move visit as scan hash key
+  with move visit as ..
     unpack(scan, ..)
     pack(bucket, ..)
     if try slots.put(cells, pos, bucket)
@@ -761,7 +761,7 @@ fn map_get_disjoint_mut<K,V>(take map, edit queries:slice<K>) -> held:MapDisjoin
 # values between positions or supply replacements of the same type.
 fn map_disjoint_close<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>) -> map ! held values
   let cells, ticket:HmDisjointKey<K>, original:HmBucket<K,V>, key, value, mask pos tag
-  with move held as map keys n
+  with move held as .. n
     slots.len(present, keys)
     slots.len(returned, values)
     guard present == returned

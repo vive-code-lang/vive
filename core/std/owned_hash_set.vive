@@ -32,7 +32,7 @@ places query:ref<K>
 places cells:slots<K>
 
 fn set_len<K>(edit set) -> n
-  with edit set as cells meta mask top free
+  with edit set as ..
     slots.len(n, cells)
 
 fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty
@@ -147,7 +147,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   fault()
 
 fn set_reserve<K>(edit set, additional)
-  with edit set as cells meta mask top free
+  with edit set as ..
     slots.len(live, cells)
     need = live + additional
     guard need >= live
@@ -156,7 +156,7 @@ fn set_reserve<K>(edit set, additional)
     set_rehash(.., cap) ?
 
 fn set_shrink_to<K>(edit set, minimum)
-  with edit set as cells meta mask top free
+  with edit set as ..
     slots.capacity(cap, cells)
     if cap > minimum
       slots.len(live, cells)
@@ -170,7 +170,7 @@ fn set_shrink_to_fit<K>(edit set)
 
 fn set_contains<K>(edit set, edit query:K) -> found
   let hash pred i
-  with edit set as cells meta mask top free
+  with edit set as ..
     value.hash(hash, query)
     if try set_find(.., query, hash, pred, i)
       found = 1
@@ -327,7 +327,7 @@ fn set_cursor_next<K>(take cursor) -> visit:HashSetVisit<K> ! cursor
 
 fn set_visit_close<K>(take visit:HashSetVisit<K>) -> cursor ! visit
   let set, cells, meta, mask top free i
-  with move visit as cursor pos key
+  with move visit as cursor pos ..
     unpack(cursor, set, i)
     unpack(set, ..)
     if try slots.put(cells, pos, key)
@@ -423,12 +423,12 @@ private fn set_algebra_open<K>(take left right, mode) -> iter ! left right
   pack(iter, cur, right, copy, phase)
 
 private fn set_visit_in<K>(edit item:HashSetVisit<K>, edit other:HashSet<K>) -> found
-  with edit item as cur pos key
+  with edit item as cur pos ..
     invoke set_contains(other, key, found) ?
 
 fn set_algebra_next<K>(take iter) -> visit:HashSetAlgebraVisit<K> ! iter
   let first:HashSet<K>, found, item:HashSetVisit<K>
-  with move iter as cur other mode phase
+  with move iter as cur ..
     scan:
     set_cursor_next(cur, item) else boundary
     if mode == 0
@@ -464,12 +464,12 @@ fn set_algebra_next<K>(take iter) -> visit:HashSetAlgebraVisit<K> ! iter
 
 fn set_algebra_visit_close<K>(take visit:HashSetAlgebraVisit<K>) -> iter ! visit
   let cur:HashSetCursor<K>
-  with move visit as item other mode phase
+  with move visit as ..
     invoke set_visit_close(item, cur) ?
     pack(iter, cur, ..)
 
 fn set_algebra_close<K>(take iter) -> left right ! iter
-  with move iter as cur other mode phase
+  with move iter as cur ..
     if phase == 0
       invoke set_cursor_close(cur, left) ?
       move(other, right)
@@ -616,11 +616,11 @@ fn set_iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
   pack(iter, ..)
 
 fn set_iter_len<K>(set:ref<HashSet<K>>, edit iter:HashSetIter<K>@set) -> n
-  with edit iter as next left
+  with edit iter as ..
     n = left
 
 fn set_iter_next<K>(edit set:ref<HashSet<K>>, edit iter:HashSetIter<K>@set) -> key:ref<K>@set
-  with edit iter as next left
+  with edit iter as ..
     guard left != 0
     set_scan_next(..) ?
     left -%= 1
@@ -635,7 +635,7 @@ fn set_into_iter<K>(take set) -> iter:HashSetIntoIter<K> ! set
   pack(iter, ..)
 
 fn set_into_next<K>(edit iter:HashSetIntoIter<K>) -> key
-  with edit iter as cells next
+  with edit iter as ..
     slots.len(count, cells)
     guard count != 0
     scan:
@@ -644,11 +644,11 @@ fn set_into_next<K>(edit iter:HashSetIntoIter<K>) -> key
     slots.take(cells, at, key) else scan
 
 fn set_into_len<K>(edit iter:HashSetIntoIter<K>) -> count
-  with edit iter as cells next
+  with edit iter as ..
     slots.len(count, cells)
 
 fn set_into_release_empty<K>(take iter:HashSetIntoIter<K>) ! iter
-  with move iter as cells next
+  with move iter as ..
     slots.release_empty(cells) ?
 
 # The directory stays with the drain. Neither lookup nor insertion can observe
@@ -670,12 +670,12 @@ fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count
   drop cells, entries
 
 fn set_drain_next<K>(edit drain) -> key
-  with edit drain as entries meta mask initial
+  with edit drain as ..
     invoke set_into_next(entries, key) ?
 
 fn set_drain_finish_empty<K>(take drain) -> set ! drain
   let next cells
-  with move drain as entries meta mask initial
+  with move drain as ..
     unpack(entries, ..)
     slots.len(left, cells)
     guard left == 0 else pending

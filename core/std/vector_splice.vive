@@ -68,12 +68,12 @@ places splice:VectorSplice<T>
 
 static for (operation, worker) in [(vector_splice_next, vector_drain_next), (vector_splice_next_back, vector_drain_next_back)]
   fn operation<T>(edit splice) -> item:T
-    with edit splice as drain other cut mode
+    with edit splice as drain .. mode
       worker(..) ?
 
 fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
   let recovered:Vector<T>
-  with move splice as drain other cut mode
+  with move splice as drain .. mode
     invoke vector_drain_finish_empty(drain, recovered) ?
     if mode == 0
       move(other, vec)

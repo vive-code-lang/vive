@@ -45,7 +45,7 @@ fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
 
 # The visit holds the vacancy while the caller exclusively owns the element.
 fn vector_retain_visit<T>(take scan) -> visit, item ! scan
-  with move scan as cursor left
+  with move scan as ..
     guard left != 0
     compact.next(cursor, item) ?
     left -%= 1

@@ -150,7 +150,7 @@ private fn replace_octets(edit data:owner, val slot offset count wire)
   data[slot] = old
 
 fn packed_store_prefix(edit key:PackedBytes, val index wire count)
-  with edit key as data size
+  with edit key as ..
     guard index <= size
     room = size -% index
     guard count <= room, count <= 8

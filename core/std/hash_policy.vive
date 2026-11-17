@@ -243,7 +243,7 @@ fn policy_set_capacity<K,P>(edit set:ref<PolicySet<K,P>>) -> cap
   policy_map_capacity(..) ?
 
 fn policy_set_reserve<K,P>(edit set, extra)
-  with edit set as map
+  with edit set as ..
     policy_map_reserve(..) ?
 
 fn policy_set_insert<K,P>(edit set, take key) -> inserted ! key
@@ -267,6 +267,6 @@ fn policy_set_get<K,P>(edit set:ref<PolicySet<K,P>>, edit query) -> key:ref<K>@s
 
 fn policy_set_take<K,P>(edit set, edit query) -> key
   let member:SetMember
-  with edit set as map
+  with edit set as ..
     policy_map_take_entry(.., member) ?
     drop(member)

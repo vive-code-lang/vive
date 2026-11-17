@@ -19,7 +19,7 @@ fn word_byte_window(edit words, val logical first count) -> view
   pack(view, start, size)
 
 fn word_byte_window_len(words, edit view) -> size
-  with edit view as first count
+  with edit view as ..
     size = count
 
 # The child remains anchored to the original slice after the parent is dropped.
