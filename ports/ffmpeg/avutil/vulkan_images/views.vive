@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import format.vive
+places: word
+arithmetic wrapping
+namespace vkimg
+
+extern c shape job -> images planes source rep usage = ff_vki_shape
+extern c physical job plane -> format = ff_vki_physical
+extern c constants -> color first excluded invalid external nomem = ff_vki_constants
+extern c create_view job slot image format aspect usage -> vk = ff_vki_create
+extern c report_format job fmt = ff_vki_bad_format
+extern c report_driver job vk = ff_vki_driver_error
+extern c output job -> handle = ff_vki_output
+extern c set_aspect job flags = ff_vki_publish_aspect
+extern c reserve count -> owner = ff_vki_reserve
+extern c handle_at owner at -> slot = ff_vki_handle_at
+extern c record_count owner count = ff_vki_record_count
+extern c owned_count owner -> count = ff_vki_owned_count
+extern c destroy_view ctx owner at = ff_vki_destroy_view
+extern c free_view_array owner = ff_vki_free_views
+extern c context job -> ctx = ff_vki_context
+extern c wrap_views job owner count -> buffer = ff_vki_wrap
+extern c retain_dependency job buffer -> status = ff_vki_add_dep
+extern c drop_buffer buffer = ff_vki_unref
+extern c publish job owner count = ff_vki_publish
+
+private fn acquire job slot plane:word, info forms:bytes -> code flags
+  images, planes, source, rep, usage = shape(job)?
+  color, first, excluded, invalid, external, nomem = constants()?
+  fmt = physical(job, plane)?
+  view = view_format(forms, fmt, rep)?
+  if !view
+    report_format job fmt ?
+    return invalid, 0
+  is_aspect = aspect(info, source, images, planes, plane, color, first)?
+  last = images - 1
+  index = if plane < last then plane else last
+  vk = create_view(job, slot, index, view, is_aspect, usage & (0xffffffffffffffff ^ excluded))?
+  if vk
+    report_driver job vk ?
+    return external, 0
+  return 0, is_aspect
+
+fn one job plane:word, info forms:bytes -> result
+  slot = output(job)?
+  code, flags = acquire(job, slot, plane, info, forms)?
+  if !code
+    set_aspect job flags ?
+  return code
+
+fn dispose ctx owner
+  n = owned_count(owner)?
+  for i in 0..n
+    destroy_view ctx owner i ?
+  free_view_array owner ?
+
+fn many job:word, info forms:bytes -> result
+  images, planes, source, rep, usage = shape(job)?
+  color, first, excluded, invalid, external, nomem = constants()?
+  owner = reserve(planes)?
+  if !owner return nomem
+  ctx = context(job)?
+  for i in 0..planes
+    slot = handle_at(owner, i)?
+    code, flags = acquire(job, slot, i, info, forms)?
+    if code
+      dispose ctx owner ?
+      return code
+    made = i + 1
+    record_count owner made ?
+  ref = wrap_views(job, owner, planes)?
+  if !ref
+    dispose ctx owner ?
+    return nomem
+  code = retain_dependency(job, ref)?
+  if code >> 63
+    drop_buffer ref ?
+    return code
+  publish job owner planes ?
+  return code
+
+extern c barrier_shape job -> key deps images start = ff_vki_barrier_shape
+extern c dependency job index -> key changed = ff_vki_dependency
+extern c from_dependency job index -> access layout family = ff_vki_from_dep
+extern c from_image job index -> access layout family = ff_vki_from_image
+extern c put_barrier job position index access layout family = ff_vki_put_barrier
+extern c remember job start = ff_vki_remember
+
+private fn prior job cached i -> a l q
+  if cached
+    access, layout, family = from_dependency(job, cached - 1)?
+    return access, layout, family
+  access, layout, family = from_image(job, i)?
+  return access, layout, family
+
+fn barrier job
+  key, deps, images, start = barrier_shape(job)?
+  cached = 0
+  for j in 0..deps
+    previous, changed = dependency(job, j)?
+    if previous == key
+      if changed
+        cached = j + 1
+      goto write
+  write:
+  for i in 0..images
+    access, layout, family = prior(job, cached, i)?
+    position = start + i
+    put_barrier job position i access layout family ?
+  remember job start ?
