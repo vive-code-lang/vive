@@ -29,3 +29,5 @@ constructor/alias/inferred result conventions and native owner ABI remain outsid
 this profile. The original S018 direct-call exclusion stays historical, with a
 separate additive admission test. Earlier full regression pins remain distinct;
 no fresh full, performance, token or whole-agent claim follows here.
+
+[Verified evidence](../../../../docs/research/results/private-envelope-call-returns-linux-20261117.json) retains the original baseline/build/focused/runtime receipts and exact frozen inputs.

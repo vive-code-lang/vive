@@ -1235,7 +1235,9 @@
       "compile_cells": 8,
       "actual_exit": 0,
       "guide": "surface/tests/modules/private-envelope-call-returns/CONTRACT.md",
-      "limits": "Eight contexts repeat 3 normal/4 guard stimuli plus1 new wrapper-guard placement; cycles/depth remain Source-only. Native words/sentinels/canaries do not observe exact finalizer/free/entry/OS counts. No fresh full, performance or whole-agent claim."
+      "limits": "Eight contexts repeat 3 normal/4 guard stimuli plus1 new wrapper-guard placement; cycles/depth remain Source-only. Native words/sentinels/canaries do not observe exact finalizer/free/entry/OS counts. No fresh full, performance or whole-agent claim.",
+      "evidence": "docs/research/results/private-envelope-call-returns-linux-20261117.json",
+      "retention": "Verified immutable private Release/download/inventory/restore/optimized saved-reader"
     }
   },
   "history": {

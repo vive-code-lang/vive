@@ -9,7 +9,7 @@ At `71188affb` / tools `bd7b613d8`, all 50 runtime commands pass: 64 Reference /
 128 native observations across eight cells, two entries, both modes and O0/O2.
 Both Result words, raw sentinels and canaries match; all 16 owned libraries were
 closed and retired (262,144 allocated bytes). Exact native finalizer/free/entry/OS
-counts are unobserved. Paired D259/C271 records this feature; immutable evidence is being retained.
+counts are unobserved. Paired D259/C271 records this feature; immutable baseline/build/focused/runtime evidence is verified and catalogued.
 
 Checked private Source stages compose using the same mapped private nominal,
 one explicit take from the original formal, scalar extras/prefix and checked
