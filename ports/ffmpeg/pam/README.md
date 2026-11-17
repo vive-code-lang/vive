@@ -1,5 +1,7 @@
 # PAM (P7)
 
+The registered FFmpeg PAM encoder and decoder use Surface for P7 headers and rasters. They preserve FFmpeg’s tuple and MAXVAL rules. The standalone API below provides its stricter single-image interface. [Registered codecs and differential tests](../pnm/README.md#registered-ffmpeg-codecs)
+
 The checked codec reads and writes one Netpbm PAM image.
 
 The caller supplies nonoverlapping input and output buffers. Header parsing, size checks, sample conversion, monochrome packing and header generation are in [pam.vive](pam.vive). The PNM family shares [token scanning and decimal I/O](../pnm/text.vive). The codec has no native callbacks. [Netpbm PAM specification](https://netpbm.sourceforge.net/doc/pam.html)
