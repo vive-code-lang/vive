@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -250,6 +250,7 @@
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+   --enable-liblensfun      enable lensfun lens correction [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
++  --enable-libvive-mpv-quant use Surface MPEG and H.263 inverse quantization [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+   --enable-liboapv         enable APV encoding via liboapv [no]
+@@ -2061,6 +2062,7 @@
+     liblc3
+     liblcevc_dec
+     libmodplug
++    libvive_mpv_quant
+     libmp3lame
+     libmysofa
+     liboapv
+@@ -7322,6 +7324,8 @@
+ fi
+ 
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
++enabled libvive_mpv_quant && { require libvive_mpv_quant vive_mpv_quant.h vive_mpv_inverse_quant -lvive_mpv_quant;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpv_quant_extralibs"; }
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+--- a/libavcodec/mpegvideo_unquantize.c
++++ b/libavcodec/mpegvideo_unquantize.c
+@@ -33,6 +33,9 @@
+ #include "mpegvideodata.h"
+ #include "mpegvideo_unquantize.h"
+ 
++#if CONFIG_LIBVIVE_MPV_QUANT
++#include "mpv_quant_adapter.h"
++#else
+ av_cold void ff_init_scantable(const uint8_t *permutation, ScanTable *st,
+                                const uint8_t *src_scantable)
+ {
+@@ -259,6 +262,8 @@
+         }
+     }
+ }
++
++#endif
+ 
+ av_cold void ff_mpv_unquantize_init(MPVUnquantDSPContext *s,
+                                     int bitexact, int q_scale_type)
