@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/rkmppenc.c, Copyright (c) 2025 Zhao Zhili.
+places: word
+arithmetic wrapping
+extern c dimensions job width height pitch rows = ff_vive_rke_dimensions
+extern c format job layout = ff_vive_rke_format
+extern c colors job -> space primaries transfer range us up ut = ff_vive_rke_colors
+extern c rates job -> num den gop mode target buffer maximum minimum drop = ff_vive_rke_rates
+extern c set_space job value = ff_vive_rke_set_space
+extern c set_primaries job value = ff_vive_rke_set_primaries
+extern c set_transfer job value = ff_vive_rke_set_transfer
+extern c set_range job value = ff_vive_rke_set_range
+extern c set_in_flex job value = ff_vive_rke_set_in_flex
+extern c set_out_flex job value = ff_vive_rke_set_out_flex
+extern c set_in_num job value = ff_vive_rke_set_in_num
+extern c set_in_den job value = ff_vive_rke_set_in_den
+extern c set_out_num job value = ff_vive_rke_set_out_num
+extern c set_out_den job value = ff_vive_rke_set_out_den
+extern c set_gop job value = ff_vive_rke_set_gop
+extern c set_mode job value = ff_vive_rke_set_mode
+extern c set_target job value = ff_vive_rke_set_target
+extern c set_seconds job value = ff_vive_rke_set_seconds
+extern c set_maximum job value = ff_vive_rke_set_maximum
+extern c set_minimum job value = ff_vive_rke_set_minimum
+extern c set_drop job value = ff_vive_rke_set_drop
+
+fn rke_config job width height pixel drm nv12 planar semi planar_code bug -> status
+  pitch, rows = (width + 15) & 0xfffffff0, (height + 15) & 0xfffffff0
+  dimensions job width height pitch rows?
+  layout = semi
+  if pixel != drm && pixel != nv12
+    if pixel != planar return bug
+    layout = planar_code
+  format job layout?
+  space, primaries, transfer, range, us, up, ut = colors(job)?
+  if space != us
+    set_space job space?
+  if primaries != up
+    set_primaries job primaries?
+  if transfer != ut
+    set_transfer job transfer?
+  set_range job range?
+  set_in_flex job 0?
+  set_out_flex job 0?
+  num, den, gop, mode, target, buffer, maximum, minimum, drop = rates(job)?
+  if num != 0 && den != 0 && (num >> 63) == 0 && (den >> 63) == 0
+    set_in_num job num?
+    set_in_den job den?
+    set_out_num job num?
+    set_out_den job den?
+  if (gop >> 63) == 0
+    set_gop job gop?
+  set_mode job mode?
+  if target != 0 && (target >> 63) == 0
+    set_target job target?
+    if (buffer >> 63) == 0 && buffer >= target
+      seconds = min((2 * buffer + target) / (2 * target), 60)
+      set_seconds job seconds?
+  if maximum != 0 && (maximum >> 63) == 0
+    set_maximum job maximum?
+  if minimum != 0 && (minimum >> 63) == 0
+    set_minimum job minimum?
+  set_drop job drop?
+  return 0

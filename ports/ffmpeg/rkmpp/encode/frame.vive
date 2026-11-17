@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/rkmppenc.c, Copyright (c) 2025 Zhao Zhili.
+places: word
+arithmetic wrapping
+extern c hw_layout job -> ok pitch uv_offset previous_pitch previous_rows = ff_vive_rke_hw_layout
+extern c strides job pitch rows = ff_vive_rke_strides
+extern c set_config job -> r = ff_vive_rke_set_config
+extern c frame_strides job pitch rows = ff_vive_rke_frame_strides
+extern c import_buffer job -> r = ff_vive_rke_import_buffer
+extern c assign_import job = ff_vive_rke_assign_import
+extern c begin_write job = ff_vive_rke_begin_write
+extern c pointers job -> r = ff_vive_rke_plane_pointers
+extern c copy_planes job = ff_vive_rke_copy_planes
+extern c end_write job = ff_vive_rke_end_write
+extern c assign_pixels job = ff_vive_rke_assign_pixels
+extern c new_picture job -> r = ff_vive_rke_new_picture
+extern c release_picture job = ff_vive_rke_release_picture
+extern c describe job = ff_vive_rke_describe
+extern c eos_picture job = ff_vive_rke_eos_picture
+extern c submit job -> r = ff_vive_rke_submit
+extern c get job -> r have = ff_vive_rke_get
+extern c output job -> r = ff_vive_rke_output
+extern c finish_packet job = ff_vive_rke_finish_packet
+extern c eof_state job -> sent = ff_vive_rke_eof_state
+extern c input job -> have hardware = ff_vive_rke_input
+extern c next job -> r = ff_vive_rke_next
+extern c mark_eos job = ff_vive_rke_mark_eos
+extern c unref job = ff_vive_rke_unref
+
+private fn set_hw job invalid external -> status
+  ok, pitch, offset, old_pitch, old_rows = hw_layout(job)?
+  if !ok return invalid
+  rows = offset / pitch
+  if pitch != old_pitch || rows != old_rows
+    strides job pitch rows?
+    r = set_config(job)?
+    if r return external
+  frame_strides job pitch rows?
+  r = import_buffer(job)?
+  if r return external
+  assign_import job?
+  return 0
+
+private fn set_sw job -> status
+  begin_write job?
+  r = pointers(job)?
+  if (r >> 63) == 0
+    copy_planes job?
+    r = 0
+  end_write job?
+  if !r
+    assign_pixels job?
+  return r
+
+private fn send job present hardware invalid external -> status
+  r = new_picture(job)?
+  if r
+    release_picture job?
+    return external
+  if present
+    if hardware
+      r = set_hw(job, invalid, external)?
+    else
+      r = set_sw(job)?
+    if (r >> 63) == 0
+      describe job?
+  else
+    eos_picture job?
+  if (r >> 63) == 0
+    r = submit(job)?
+    if r
+      r = external
+  release_picture job?
+  return r
+
+fn rke_receive job invalid external eof -> status
+  while 1
+    code, ready = get(job)?
+    if code == 0 && ready
+      r = output(job)?
+      finish_packet job?
+      return r
+    done = eof_state(job)?
+    if !done
+      present, hardware = input(job)?
+      if !present
+        code = next(job)?
+        if (code >> 63) != 0 && code != eof return code
+        present, hardware = input(job)?
+      code = send(job, present, hardware, invalid, external)?
+      if (code >> 63) != 0 return code
+      if present
+        unref job?
+      else
+        mark_eos job?
+  return eof
