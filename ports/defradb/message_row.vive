@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Append one diagnostic message. A short destination retains the bytes that fit.
+fragment WriteMessage(row, offsets, octets, byte)
+  first = row
+  invoke offsets first ?
+  stop = row + 1
+  invoke offsets stop ?
+  pos = at
+  while first < stop
+    byte = first
+    invoke octets byte ?
+    out[pos] = byte
+    first += 1
+    pos += 1
+  next = pos

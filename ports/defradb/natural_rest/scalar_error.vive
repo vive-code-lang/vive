@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../message_row.vive
 import ../natural_json_output/value.vive
 import ../../../core/std/byte_copy.vive
 
@@ -51,18 +52,7 @@ places: word
 arithmetic wrapping
 
 private fn error_literal token, out:mutbytes at -> next
-  first = token
-  invoke error_offsets first ?
-  stop = token + 1
-  invoke error_offsets stop ?
-  pos = at
-  while first < stop
-    ch = first
-    invoke error_octets ch ?
-    out[pos] = ch
-    first += 1
-    pos += 1
-  next = pos
+  expand WriteMessage(token, error_offsets, error_octets, ch)
 
 # Escape the complete Go message, including any field name supplied in JSON.
 fn rest_scalar_error expected actual, field:bytes edit work out:mutbytes -> written

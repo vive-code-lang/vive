@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../message_row.vive
 import ../natural_json_output/value.vive
 import ../natural_json/syntax_quote.vive
 import ../../../core/std/byte_copy.vive
@@ -60,18 +61,7 @@ arithmetic wrapping
 namespace point
 
 private fn literal part out at -> next
-  first = part
-  invoke point_message_offsets first ?
-  stop = part + 1
-  invoke point_message_offsets stop ?
-  pos = at
-  while first < stop
-    ch = first
-    invoke point_message_bytes ch ?
-    out[pos] = ch
-    first += 1
-    pos += 1
-  next = pos
+  expand WriteMessage(part, point_message_offsets, point_message_bytes, ch)
 
 private fn name name:bytes quoted edit out, at -> next
   n = name.len
