@@ -7,7 +7,7 @@ places: word
 private fn put_integer(edit doc:TypedDocument, edit slot, n)
   let field:Field
   invoke field_integer(n, field) ?
-  if try invoke document_put(doc, slot, field)
+  if try document_put(doc, slot, field)
     return
   drop(field)
   fail
@@ -15,7 +15,7 @@ private fn put_integer(edit doc:TypedDocument, edit slot, n)
 private fn put_text(edit doc:TypedDocument, edit slot, edit src:bytes, limit)
   let field:Field
   invoke field_text(src, limit, field) ?
-  if try invoke document_put(doc, slot, field)
+  if try document_put(doc, slot, field)
     return
   drop(field)
   fail
@@ -31,10 +31,10 @@ private fn overwrite(dst:mutbytes, byte)
 private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch:mutbytes)
   let original:ref<Field>, copy:Field
   doc = &first
-  if try invoke document_get(doc, at, original)
+  if try document_get(doc, at, original)
     if try invoke field_copy(original, scratch, copy)
       drop original, doc
-      if try invoke document_put(second, at, copy)
+      if try document_put(second, at, copy)
         document_clear(edit first, edit at)?
         return
       drop(copy)
@@ -54,21 +54,21 @@ private fn populate(edit src scratch:mutbytes, bits limit) -> rows:Stored
   size = src.len
   guard zero < size else refused
   suffix = size -% 1
-  invoke document_new(cap, first) else refused
-  invoke document_new(cap, second) else drop_first
-  invoke put_integer(first, zero, bits) else drop_both
+  document_new(cap, first) else refused
+  document_new(cap, second) else drop_first
+  put_integer(first, zero, bits) else drop_both
   invoke field_boolean(flag, field) else drop_both
-  invoke document_put(first, one, field) else drop_field
-  invoke put_text(first, two, src[1,suffix], limit) else drop_both
+  document_put(first, one, field) else drop_field
+  put_text(first, two, src[1,suffix], limit) else drop_both
   invoke field_null(field) else drop_both
-  invoke document_put(first, three, field) else drop_field
-  invoke put_text(second, zero, src[0,one], limit) else drop_both
-  invoke put_integer(second, one, flag) else drop_both
-  invoke copy_and_clear(.., two, scratch) else drop_both
-  invoke put_text(second, three, src[0,zero], limit) else drop_both
+  document_put(first, three, field) else drop_field
+  put_text(second, zero, src[0,one], limit) else drop_both
+  put_integer(second, one, flag) else drop_both
+  copy_and_clear(.., two, scratch) else drop_both
+  put_text(second, three, src[0,zero], limit) else drop_both
   poison = 42
-  invoke overwrite(src, poison) else drop_both
-  invoke overwrite(scratch, poison) else drop_both
+  overwrite(src, poison) else drop_both
+  overwrite(scratch, poison) else drop_both
   pack(rows, ..)
   return
   drop_field:
@@ -84,14 +84,14 @@ private fn populate(edit src scratch:mutbytes, bits limit) -> rows:Stored
 # the library's named operations, independent of these observation numbers.
 fn inspect(edit src scratch:mutbytes, bits limit row slot mode index) -> result
   let rows:Stored, view:ref<Stored>, doc:ref<TypedDocument>, field:ref<Field>, number
-  invoke populate(..) else refused
+  populate(..) else refused
   view = &rows
   if row != 0
     guard row == 1 else drop_view
     doc = &view.second
   else
     doc = &view.first
-  invoke document_get(doc, slot, field) else drop_doc
+  document_get(doc, slot, field) else drop_doc
   if mode == 0
     invoke read_integer(field, result) -> success, close
   if mode == 1

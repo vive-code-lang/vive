@@ -21,7 +21,7 @@ private fn record_action(mode op, response:bytes) -> action
   not_mutation:
   if mode != 1
     guard mode == 3 else answer
-  invoke invalid_record() else failed
+  invalid_record() else failed
   failed:
   fail
   replayed:
@@ -65,7 +65,7 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
   out.u16be[0] = 6
   return 2, 0
   ordinary:
-  invoke apply_client(.., scratch[0,64], out, size, effective) ?
+  apply_client(.., scratch[0,64], out, size, effective) ?
 
 # The store is empty on first use. Its single resident owns the state across
 # frame boundaries, including replay and switches between document projections.
@@ -80,8 +80,8 @@ fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scra
     invoke typed_registry_new(registry) else failed
     slots.init(receipts, 0) else release_registry
     slots.init(natural, 0) else release_receipts
-  if try invoke dispatch(..)
-    if try invoke record_action(mode, effective, out, action)
+  if try dispatch(..)
+    if try record_action(mode, effective, out, action)
       pack(client, ..)
       slots.put(state, 0, client) else impossible
       return
@@ -112,30 +112,30 @@ fn session(edit input scratch out:mutbytes) -> replies
   count = 0
   slots.init(state, 0) else failed
   next:
-  invoke record_source(mode) else release
-  invoke next_octet(length) else release
+  record_source(mode) else release
+  next_octet(length) else release
   if length != 256
     at = 0
     while at < length
-      invoke next_octet(byte) else release
+      next_octet(byte) else release
       guard byte != 256 else truncated
       store:
       bytes.store(input, at, byte) else release
       drop(byte)
       at +%= 1
-    invoke session_apply(state, mode, input[0,length], ..) else release
+    session_apply(state, mode, input[0,length], ..) else release
     if action != 0
       if action == 2
-        invoke save_record() else release
-      invoke frame_point_status(input[0,length], out[0,size]) else release
-      invoke send_reply(out[0,size]) else release
+        save_record() else release
+      frame_point_status(input[0,length], out[0,size]) else release
+      send_reply(out[0,size]) else release
       count +%= 1
     drop action, mode, size, length
     goto next
     truncated:
     bytes.write(out, 0, u16be, 1) else release
     size = 2
-    invoke send_reply(out[0,size]) else release
+    send_reply(out[0,size]) else release
     count +%= 1
   replies = count
   drop(state)

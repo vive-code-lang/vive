@@ -32,7 +32,7 @@ private fn metadata_field_id(records, ordinal, edit out, at) -> next
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
 private fn metadata_field(layout records, ordinal, edit out, at) -> next
   let pos name_at name_len tag
-  invoke metadata_literal(4, .., pos) ?
+  metadata_literal(4, .., pos) ?
   after = metadata_field_id(records, ordinal, edit out, pos)?
   drop(pos)
   invoke metadata_literal(5, out, after, pos) ?
@@ -65,7 +65,7 @@ private fn metadata_users(layout records, edit out, at) -> next
   out[at] = 44
   pos = at + 1
   if count == 1
-    invoke metadata_field(.., 1, out, pos, next) ?
+    metadata_field(.., 1, out, pos, next) ?
     return
   first, second = metadata_user_order(layout)?
   after = metadata_field(layout, records, first, edit out, pos)?
@@ -85,7 +85,7 @@ private fn metadata_collection(name layout records:bytes, edit out) -> written
   drop(pos)
   invoke metadata_literal(3, out, after, pos) ?
   drop(after)
-  invoke metadata_field(.., 0, out, pos, after) ?
+  metadata_field(.., 0, out, pos, after) ?
   drop(pos)
   pos = metadata_users(layout, records, edit out, after)?
   invoke metadata_literal(10, out, pos, written) ?
@@ -106,5 +106,5 @@ fn natural_collection_metadata(sdl selector:bytes, has_name, edit out work:mutby
   return
   selected:
   layout_len = bound - 3
-  invoke metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], ..) ?
+  metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], ..) ?
   status = 200

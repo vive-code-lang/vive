@@ -27,7 +27,7 @@ private fn copy_document(edit input:owner) -> doc:Document
 signature table_signature(edit table:Table, edit handle, edit input:owner)
 fn table_insert: table_signature
   let rows:slots<Document>, doc:Document
-  if try invoke copy_document(..)
+  if try copy_document(..)
     unpack(table, rows)
     if try slots.put(rows, handle, doc)
       pack(table, rows)
@@ -41,7 +41,7 @@ fn table_update: table_signature
   with edit table as rows
     slots.has(rows, handle) -> occupied, refused
     occupied:
-    invoke copy_document(input, replacement) else refused
+    copy_document(input, replacement) else refused
     slots.take(rows, handle, old) else discard
     if try slots.put(rows, handle, replacement)
       drop(old)

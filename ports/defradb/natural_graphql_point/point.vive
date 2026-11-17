@@ -95,4 +95,4 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   if present == 0
     out.u32be[at] = 0x6e756c6c
     return at + 4
-  invoke json_scalar_value(declared, row[start,width], ..) ?
+  json_scalar_value(declared, row[start,width], ..) ?

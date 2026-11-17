@@ -10,11 +10,11 @@ fn updated_lww(version name data old_field:bytes, field_priority, edit field scr
   width = old_field.len
   if width == 0
     guard field_priority == 0
-    invoke genesis_lww(name, .., 1, field, written) ?
+    genesis_lww(name, .., 1, field, written) ?
     return
   guard field_priority < 0xffffffffffffffff
   next = field_priority +% 1
-  invoke lww_delta_block(2, name, .., next, field, end) ?
+  lww_delta_block(2, name, .., next, field, end) ?
   written = previous_head_at(edit field, end, old_field, edit scratch)?
 
 # Append one changed LWW field and a composite linking only that new field.
@@ -24,6 +24,6 @@ fn document_update(version name:bytes, kind number, text old_field:bytes, field_
   width = old_field.len
   guard 0 < width
   invoke scalar_value(kind, number, text, data, value_size) ?
-  invoke updated_lww(version, name, data[0,value_size], .., work[0,136], size) ?
-  invoke update_composite(version, name, field[0,size], .., total) ?
+  updated_lww(version, name, data[0,value_size], .., work[0,136], size) ?
+  update_composite(version, name, field[0,size], .., total) ?
   return size, total

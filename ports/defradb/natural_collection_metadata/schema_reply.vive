@@ -57,7 +57,7 @@ fn natural_collection_duplicate(sdl:bytes, edit out work:mutbytes) -> status wri
   let bound records name_at name_len body
   invoke natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, records) ?
   invoke sdl_collection_header(sdl, 0, name_at, name_len, body) ?
-  invoke natural_collection_name_conflict(sdl[name_at,name_len], ..) ?
+  natural_collection_name_conflict(sdl[name_at,name_len], ..) ?
 
 # This diagnostic describes this server's bounded SDL grammar.
 fn natural_collection_invalid(edit out) -> status written

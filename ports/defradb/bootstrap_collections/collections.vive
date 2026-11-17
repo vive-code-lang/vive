@@ -18,7 +18,7 @@ fn collection_create(edit registry, edit selector)
   guard selector < capacity else refused
   slots.has(tables, selector) -> refused, vacant
   vacant:
-  invoke table_create(table) else refused
+  table_create(table) else refused
   slots.put(tables, selector, table) else invalid
   pack(registry, tables)
   return
@@ -57,18 +57,18 @@ static for (kind, variant) in [(insert, inserted), (update, changed)]
 
 fn collection_delete(edit registry, edit selector handle)
   let tables:slots<Table>, table:Table
-  invoke take_collection(..) ?
-  if try invoke table_delete(..)
+  take_collection(..) ?
+  if try table_delete(..)
     changed = 1
   else
     changed = 0
-  invoke finish_change(..) ?
+  finish_change(..) ?
 
 fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
   let table:ref<Table>
   tables = &registry.tables
   if try slots.borrow(table, tables, selector)
-    if try invoke table_get(..)
+    if try table_get(..)
       drop table, tables
       return
     drop(table)
@@ -79,7 +79,7 @@ fn collection_next(edit registry:ref<Registry>, selector start field filtered fi
   let table:ref<Table>
   tables = &registry.tables
   if try slots.borrow(table, tables, selector)
-    if try invoke table_next(..)
+    if try table_next(..)
       drop table, tables
       return
     drop(table)

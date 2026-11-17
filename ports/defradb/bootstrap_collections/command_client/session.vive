@@ -19,7 +19,7 @@ private fn write_fields(edit registry:Registry, op, edit col row a b)
 
 private fn step(edit registry:Registry) -> more
   let op col row a b expected, view:ref<Registry>
-  invoke read_request(..) ?
+  read_request(..) ?
   if op != 0
     if op != 1
       guard op != 2, op != 3 else fields
@@ -27,14 +27,14 @@ private fn step(edit registry:Registry) -> more
       guard op != 5 else get
       guard op != 6 else scan_all
       guard op == 7 -> scan_equal, invalid
-    invoke collection_create(registry, col) -> accepted, refused
+    collection_create(registry, col) -> accepted, refused
     fields:
-    invoke write_fields(..) -> accepted, refused
+    write_fields(..) -> accepted, refused
     remove:
-    invoke collection_delete(registry, col, row) -> accepted, refused
+    collection_delete(registry, col, row) -> accepted, refused
     get:
     view = &registry
-    invoke collection_get(view, col, row, a, value) else absent
+    collection_get(view, col, row, a, value) else absent
     drop(view)
     code = 1
     goto scalar
@@ -45,7 +45,7 @@ private fn step(edit registry:Registry) -> more
     filtered = 1
     scan:
     view = &registry
-    invoke collection_next(view, col, row, a, filtered, b, expected, value, present, projected) else absent
+    collection_next(view, col, row, a, filtered, b, expected, value, present, projected) else absent
     drop(view)
     code = 4
     goto reply
@@ -65,16 +65,16 @@ private fn step(edit registry:Registry) -> more
     present = 0
     projected = 0
     reply:
-    invoke write_answer(..) ?
+    write_answer(..) ?
     return 1
   return 0
 
 fn session() -> result
   let registry:Registry, more
-  invoke registry_create(registry) else failed
+  registry_create(registry) else failed
   count = 0
   next:
-  if try invoke step(..)
+  if try step(..)
     if more != 0
       drop(more)
       count +%= 1

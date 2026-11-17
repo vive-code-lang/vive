@@ -23,7 +23,7 @@ private fn make_field(kind bits, edit text) -> field:Field
 
 private fn put_field(edit doc:TypedDocument, edit slot, kind bits, edit text)
   let value:Field
-  invoke make_field(.., value) ?
+  make_field(.., value) ?
   if try invoke document_put(doc, slot, value)
     return
   drop(value)
@@ -38,25 +38,25 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scr
   slot = 0
   kind = 1
   select.eq(bits, handle, 0, 18446744073709551609, 0)
-  invoke put_field(input, ..) else release
+  put_field(input, ..) else release
   slot = 1
   kind = 2
-  invoke put_field(input, .., handle, text) else release
+  put_field(input, .., handle, text) else release
   slot = 2
   kind = 3
-  invoke put_field(input, ..) else release
+  put_field(input, ..) else release
   if handle == 0
     slot = 3
     kind = 0
-    invoke put_field(input, ..) else release
+    put_field(input, ..) else release
   slot = 4
   kind = 1
   bits = 7
-  invoke put_field(input, ..) else release
+  put_field(input, ..) else release
   slot = 5
   select.eq(kind, handle, 0, 2, 1)
   bits = 0
-  invoke put_field(input, ..) else release
+  put_field(input, ..) else release
   doc = &input
   if update == 0
     invoke typed_collection_insert(rows, handle, doc, scratch) else rejected
@@ -77,11 +77,11 @@ private fn fixture(edit left right:bytes, edit scratch, stage) -> rows:TypedColl
   insert = 0
   update = 1
   invoke typed_collection_new(rows) ?
-  invoke write_row(rows, hi, right, scratch, insert) else failed
-  invoke write_row(rows, lo, left, scratch, insert) else failed
+  write_row(rows, hi, right, scratch, insert) else failed
+  write_row(rows, lo, left, scratch, insert) else failed
   guard stage != 0 else done
   if stage == 4
-    invoke write_row(rows, hi, left, ..) else failed
+    write_row(rows, hi, left, ..) else failed
     return
   invoke typed_collection_delete(rows, lo) else failed
   guard stage != 1 else done
@@ -89,7 +89,7 @@ private fn fixture(edit left right:bytes, edit scratch, stage) -> rows:TypedColl
     invoke typed_collection_delete(rows, hi) else failed
     return
   guard stage == 3 else failed
-  invoke write_row(rows, lo, right, scratch, insert) else failed
+  write_row(rows, lo, right, scratch, insert) else failed
   done:
   return
   failed:
@@ -135,17 +135,17 @@ private fn observe(edit value:ref<Field>, aspect at) -> result
 fn scan_probe(edit left right token:bytes, edit scratch, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at) -> result
   let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found
   zero = 0
-  invoke fixture(..) ?
-  invoke make_field(declared_kind, zero, left, declared) else release_rows
-  invoke make_field(operand_kind, bits, token, operand) else release_declared
+  fixture(..) ?
+  make_field(declared_kind, zero, left, declared) else release_rows
+  make_field(operand_kind, bits, token, operand) else release_declared
   schema = &declared
-  invoke typed_scan_open(.., filter, schema, operand, cursor) else bad_plan
+  typed_scan_open(.., filter, schema, operand, cursor) else bad_plan
   drop schema, declared
   table = &rows
   remaining = ordinal
   guard aspect != 8 else no_read
   next:
-  invoke typed_scan_next(table, ..) else bad_resident
+  typed_scan_next(table, ..) else bad_resident
   if found != 0
     if remaining != 0
       drop found, handle
@@ -153,8 +153,8 @@ fn scan_probe(edit left right token:bytes, edit scratch, stage operation start l
       goto next
     if aspect != 0
       guard aspect != 1 else row
-      invoke typed_scan_project(table, handle, project, field) else absent
-      invoke observe(field, ..) else bad_projection
+      typed_scan_project(table, handle, project, field) else absent
+      observe(field, ..) else bad_projection
       drop(field)
       goto answered
       absent:

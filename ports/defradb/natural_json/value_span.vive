@@ -127,7 +127,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   if diagnostic != 0
     guard depth < 300
   room = cap - depth
-  invoke span_token(src, pos, scratch[depth,room], end, token) else bad_token
+  span_token(src, pos, scratch[depth,room], end, token) else bad_token
   pos = end
   drop(end)
   guard diagnostic != 0, token == 4 else recorded
@@ -235,7 +235,7 @@ fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
   let first pos root depth issue end
   width = src.len
   guard width <= 4096
-  invoke span_space(.., first) ?
+  span_space(.., first) ?
   pos, root, depth, issue = json_span_walk(src, first, edit scratch, 0)?
   guard issue == 0
   bytes.load(ch, src, pos) else finish

@@ -28,18 +28,18 @@ fn document_delete(version heads:bytes, max_priority, edit parent work frame:mut
   guard prefix == 0x01711220
   entries = 2
   delta:
-  invoke composite_delta_block(.., 2, parent, at) ?
+  composite_delta_block(.., 2, parent, at) ?
   if length == 0
     size = at
     goto finish
   if length == 36
     invoke cbor_single_head_at(parent, at, heads, size) ?
     goto finish
-  invoke document_cid_order(heads[0,36], heads[36,36], ..) ?
+  document_cid_order(heads[0,36], heads[36,36], ..) ?
   if order == 2
     invoke delete_heads(parent, at, heads[36,36], heads[0,36], size) ?
     goto finish
   invoke delete_heads(parent, at, heads[0,36], heads[36,36], size) ?
   finish:
-  invoke document_block_cid(parent[0,size], ..) ?
+  document_block_cid(parent[0,size], ..) ?
   written = size

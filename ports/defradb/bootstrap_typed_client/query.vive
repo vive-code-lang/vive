@@ -48,9 +48,9 @@ private fn append_match(edit collection, edit handle, slot inclusive, edit out, 
     invoke typed_collection_deleted(collection, handle, deleted) ?
     out[field_at] = deleted
   width_pos = field_at + 1
-  if try invoke typed_scan_project_visible(..)
+  if try typed_scan_project_visible(..)
     room = out.len - field_at
-    invoke emit_value(projected, out[field_at,room], span) else release
+    emit_value(projected, out[field_at,room], span) else release
     drop(projected)
     out[width_pos] = (span - 2)
     return field_at + span
@@ -65,7 +65,7 @@ private fn write_matches(edit collection, edit cursor:TypedScan, project inclusi
   count = 0
   at = 3
   next_row:
-  if try invoke typed_scan_next_visible(..)
+  if try typed_scan_next_visible(..)
     if found != 0
       next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
       at = next
@@ -83,15 +83,15 @@ private fn run_query(edit collection, layout, edit frame:bytes, start project li
   if mode == 0
     invoke field_null(operand) else unavailable
     goto declaration
-  invoke decode_field(frame, operand, reason) else refused
+  decode_field(frame, operand, reason) else refused
   declaration:
-  invoke declared_field(.., declared, reason) else release_operand
+  declared_field(.., declared, reason) else release_operand
   if mode != 0
-    invoke schema_accepts(layout, key, frame) else wrong_slot
+    schema_accepts(layout, key, frame) else wrong_slot
   schema = &declared
-  if try invoke typed_scan_open(.., mode, key, schema, operand, cursor)
+  if try typed_scan_open(.., mode, key, schema, operand, cursor)
     drop schema, declared
-    invoke write_matches(..) else release_cursor
+    write_matches(..) else release_cursor
     drop(cursor)
     return
   drop(schema)
@@ -124,12 +124,12 @@ fn apply_query_with_schema(edit collection, layout, edit body:bytes, start, edit
     guard key < 4 else bad_slot
     bytes.load(tag, body, 7) else malformed
     width = n - 8
-    invoke run_query(collection, layout, body[8,width], ..) ?
+    run_query(collection, layout, body[8,width], ..) ?
     return
   guard n == 6 else malformed
   key = 0
   tag = 0
-  invoke run_query(collection, layout, body[0,0], ..) ?
+  run_query(collection, layout, body[0,0], ..) ?
   return
   malformed:
   code = 1

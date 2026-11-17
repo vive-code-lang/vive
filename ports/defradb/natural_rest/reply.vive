@@ -81,7 +81,7 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
   leading:
   guard start < n else empty
   c = body[start]
-  invoke json_space(c) else found
+  json_space(c) else found
   start += 1
   goto leading
   found:
@@ -89,7 +89,7 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
   trailing:
   at = end - 1
   c = body[at]
-  invoke json_space(c) else check
+  json_space(c) else check
   end = at
   goto trailing
   check:
@@ -110,11 +110,11 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
 # Render a conflict using the staged or reconstructed natural DocID.
 fn rest_create_conflict(reason, doc:bytes, edit out) -> status written
   if reason == 8
-    invoke id_entity(5, 67, 131, 134, doc, ..) ?
+    id_entity(5, 67, 131, 134, doc, ..) ?
     status = 409
     return
   guard reason == 20
-  invoke id_entity(67, 131, 131, 134, doc, ..) ?
+  id_entity(67, 131, 131, 134, doc, ..) ?
   status = 400
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
@@ -125,9 +125,9 @@ private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbyte
   cn = command.len
   layout = bn - 3
   size = cn - 1
-  invoke natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected
+  natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected
   built:
-  invoke rest_create_conflict(reason, work[1423,40], ..) ?
+  rest_create_conflict(reason, work[1423,40], ..) ?
   return
   rejected:
   fail
@@ -138,7 +138,7 @@ fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutb
     if reason == 0
       n = ack.len
       guard n == 109
-      invoke id_entity(0, 2, 2, 5, ack[2,40], ..) ?
+      id_entity(0, 2, 2, 5, ack[2,40], ..) ?
       status = 200
       return
     if reason != 8
@@ -151,7 +151,7 @@ fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutb
     return 200, 0
   if reason != 7
     guard reason == 20 else internal
-    invoke id_entity(67, 131, 131, 134, doc, ..) ?
+    id_entity(67, 131, 131, 134, doc, ..) ?
     status = 400
     return
   written = reply_text(134, 193, out, 0)?

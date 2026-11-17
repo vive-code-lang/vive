@@ -13,11 +13,11 @@ fn typed_collection_new() -> collection:TypedCollection
 # An independent collection copy owns every row and its variable-width fields.
 fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:TypedCollection
   let handle retired, doc:ref<TypedDocument>, rows:slots<TypedDocument>, mask:ref<word>
-  invoke typed_collection_new(staged) else failed
+  typed_collection_new(staged) else failed
   start = 0
   inclusive = 1
-  while try invoke typed_collection_next_visible(source, ..)
-    invoke typed_collection_insert(staged, handle, doc, scratch) else refused
+  while try typed_collection_next_visible(source, ..)
+    typed_collection_insert(staged, handle, doc, scratch) else refused
     drop(doc)
     start = handle +% 1
     drop(handle)
@@ -39,7 +39,7 @@ places doc:ref<TypedDocument>@collection
 signature collection_signature(edit collection:TypedCollection, edit handle, edit input:ref<TypedDocument>, edit scratch:mutbytes)
 fn typed_collection_insert: collection_signature
   let rows:slots<TypedDocument>, copy:TypedDocument, retired
-  if try invoke document_copy(input, ..)
+  if try document_copy(input, ..)
     unpack(collection, ..)
     if try slots.put(rows, handle, copy)
       pack(collection, ..)
@@ -55,7 +55,7 @@ fn typed_collection_update: collection_signature
     deleted = retired >>% handle
     deleted &= 1
     guard deleted == 0 else refused
-    invoke document_copy(input, ..) else refused
+    document_copy(input, ..) else refused
     slots.take(rows, handle, old) else discard
     if try slots.put(rows, handle, copy)
       drop(old)
@@ -106,7 +106,7 @@ fn typed_collection_deleted(edit collection, edit handle) -> deleted
 fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
   let rows:ref<slots<TypedDocument>>, deleted
   if inclusive == 0
-    invoke typed_collection_deleted(..) else absent
+    typed_collection_deleted(..) else absent
     guard deleted == 0 else absent
   rows = &collection.rows
   if try slots.borrow(doc, rows, handle)
@@ -118,7 +118,7 @@ fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
 
 fn typed_collection_get(edit collection, edit handle) -> doc
   inclusive = 0
-  invoke typed_collection_get_visible(..) ?
+  typed_collection_get_visible(..) ?
 
 # Borrow the first visible row in physical handle order at or after start.
 fn typed_collection_next_visible(edit collection, start inclusive) -> handle, doc
@@ -129,7 +129,7 @@ fn typed_collection_next_visible(edit collection, start inclusive) -> handle, do
   guard at < capacity else empty
   slots.find(handle, rows, at, capacity)
   guard handle < capacity else missing
-  invoke typed_collection_get_visible(..) -> found, skip
+  typed_collection_get_visible(..) -> found, skip
   skip:
   at = handle +% 1
   drop(handle)
@@ -145,4 +145,4 @@ fn typed_collection_next_visible(edit collection, start inclusive) -> handle, do
 
 fn typed_collection_next(edit collection, start) -> handle, doc
   inclusive = 0
-  invoke typed_collection_next_visible(..) ?
+  typed_collection_next_visible(..) ?

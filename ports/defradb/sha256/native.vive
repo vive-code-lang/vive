@@ -20,7 +20,7 @@ fn sha256_update_native(edit context:mutbytes, input:bytes)
   guard 0 < body else portable
   if prefix != 0
     invoke sha256_update(context, input[0,prefix]) ?
-  invoke sha256_blocks(context[0,104], input[prefix,body]) -> consumed, fallback
+  sha256_blocks(context[0,104], input[prefix,body]) -> consumed, fallback
   consumed:
   stop = prefix + body
   count += stop
@@ -39,7 +39,7 @@ fn sha256_final_native(edit context digest:mutbytes)
   capacity = digest.len
   guard 32 <= capacity
   sha256_pad(edit context)?
-  invoke sha256_resident(context[0,104]) -> publish, portable
+  sha256_resident(context[0,104]) -> publish, portable
   portable:
   invoke sha256_compress(context) ?
   publish:

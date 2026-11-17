@@ -5,7 +5,7 @@ places: word
 private fn first_field(edit registry:Registry, selector handle) -> result
   field = 0
   view = &registry
-  if try invoke collection_get(view, .., result)
+  if try collection_get(view, .., result)
     drop(view)
     return
   drop(view)
@@ -24,37 +24,37 @@ fn history(edit initial, sibling updated reused which) -> result
   left = 0
   right = 1
   row = 0
-  invoke registry_create(registry) else failed
-  invoke collection_create(registry, left) else drop_registry
-  invoke collection_create(registry, right) else drop_registry
+  registry_create(registry) else failed
+  collection_create(registry, left) else drop_registry
+  collection_create(registry, right) else drop_registry
   owner.from(input, initial) else drop_registry
   invoke collection_insert(registry, left, row, input) else drop_both
   owner.store(input, 0, sibling) else drop_both
   invoke collection_insert(registry, right, row, input) else drop_both
-  invoke first_field(registry, left, row, before) else drop_both
+  first_field(registry, left, row, before) else drop_both
   owner.store(input, 0, updated) else drop_both
   invoke collection_update(registry, left, row, input) else drop_both
   owner.store(input, 0, reused) else drop_both
-  invoke first_field(registry, left, row, edited) else drop_both
-  invoke first_field(registry, right, row, peer) else drop_both
-  invoke collection_delete(registry, right, row) else drop_both
-  invoke first_field(registry, right, row, unexpected) -> drop_both, absent
+  first_field(registry, left, row, edited) else drop_both
+  first_field(registry, right, row, peer) else drop_both
+  collection_delete(registry, right, row) else drop_both
+  first_field(registry, right, row, unexpected) -> drop_both, absent
   absent:
   invoke collection_update(registry, right, row, input) -> drop_both, still_absent
   still_absent:
-  invoke collection_delete(registry, right, row) -> drop_both, reusable
+  collection_delete(registry, right, row) -> drop_both, reusable
   reusable:
-  invoke first_field(registry, left, row, after_delete) else drop_both
+  first_field(registry, left, row, after_delete) else drop_both
   invoke collection_insert(registry, right, row, input) else drop_both
   drop(input)
-  invoke first_field(registry, right, row, last) else drop_registry
+  first_field(registry, right, row, last) else drop_registry
   drop(registry)
   mask = 0
-  invoke check_bit(mask, before, initial) else failed
-  invoke check_bit(mask, edited, updated) else failed
-  invoke check_bit(mask, peer, sibling) else failed
-  invoke check_bit(mask, after_delete, updated) else failed
-  invoke check_bit(mask, last, reused) else failed
+  check_bit(mask, before, initial) else failed
+  check_bit(mask, edited, updated) else failed
+  check_bit(mask, peer, sibling) else failed
+  check_bit(mask, after_delete, updated) else failed
+  check_bit(mask, last, reused) else failed
   owner.from(observations, before, edited, peer, after_delete, last, mask) else failed
   if try owner.load(result, observations, which)
     drop(observations)

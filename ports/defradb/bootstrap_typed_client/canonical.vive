@@ -41,7 +41,7 @@ private fn canonical_decision(op a b root) -> reason ticket
 
 fn canonical_binding(mode) -> reason ticket
   if 3 <= mode
-    invoke canonical_decision(17, 0, 0, 0, ..) ?
+    canonical_decision(17, 0, 0, 0, ..) ?
     return
   return 0, 0
 
@@ -53,7 +53,7 @@ private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) 
     h, at, width = generation_at(old, 2)?
     invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?
   static for (offset, width, bits, value, source) in [(0, 76, 184, 320, a), (1, 112, 504, 320, b), (2, 148, 824, 384, root)]
-    invoke canonical_block(kind, offset, .., transfer[width,36], transfer[bits,value], hash, source) ?
+    canonical_block(kind, offset, .., transfer[width,36], transfer[bits,value], hash, source) ?
   reason, ticket = canonical_decision(op, a, b, root)?
 
 # Keep the resident collection until the authoritative record is accepted. The
@@ -67,10 +67,10 @@ fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit t
   view = &rows
   invoke typed_collection_copy(view, temp, staged) else unavailable
   drop(view)
-  invoke apply_write_member(staged, 0, command, temp, code) else fail
+  apply_write_member(staged, 0, command, temp, code) else fail
   guard code == 0 else refused
   drop(code)
-  invoke canonical_event(.., code, ordinal) else fail
+  canonical_event(.., code, ordinal) else fail
   guard code == 0 else refused
   drop(rows)
   move(staged, rows)
@@ -175,7 +175,7 @@ fn canonical_stage_create(layout request:bytes, edit work image transfer out:mut
   invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal
   stage:
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
-  invoke canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
+  canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
   out.u16be[0] = reason
   guard reason != 0, reason != 8 else identity
   guard reason == 20 else short

@@ -311,7 +311,7 @@ private fn http_decode(wire collection, stock) -> method id_at id_len body_at bo
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1
-  invoke http_route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
+  http_route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
   start = lf + 1
   invoke http_body_length(wire[0,head], start, op, body) ?
   end = head + body
@@ -324,12 +324,12 @@ private fn http_decode(wire collection, stock) -> method id_at id_len body_at bo
 
 fn natural_http_request(wire collection) -> method id_at id_len body_at body_len
   let visible selector width
-  invoke http_decode(wire, collection, 0, .., visible, selector, width) ?
+  http_decode(wire, collection, 0, .., visible, selector, width) ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
 # requests. Visibility belongs to the point GET, including an update pre-read.
 fn natural_http_stock_request(wire collection) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
-  invoke http_decode(wire, collection, 1, ..) ?
+  http_decode(wire, collection, 1, ..) ?
 
 private fn http_hex(byte) -> value
   digit = byte - 48
@@ -454,8 +454,8 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     if value_at < end
       value_at += 1
     value_size = end - value_at
-    invoke http_query_valid(line[at,key]) else skip_pair
-    invoke http_query_valid(line[value_at,value_size]) else skip_pair
+    http_query_valid(line[at,key]) else skip_pair
+    http_query_valid(line[value_at,value_size]) else skip_pair
     invoke catalog_word(line[at,key], 0, 4, same) ?
     if same == 1
       guard found == 0 else advance
@@ -466,7 +466,7 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     invoke catalog_word(line[at,key], 4, 12, same) ?
     if same == 1
       guard have_flag == 0 else advance
-      invoke catalog_bool(line[value_at,value_size], flag) else bad_bool
+      catalog_bool(line[value_at,value_size], flag) else bad_bool
       include = flag
       have_flag = 1
       drop(flag)
@@ -554,7 +554,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
     pos += 1
     name, width = sdl_name(line, pos)?
     guard name == pos
-    invoke http_route(line, line[name,width], 1, ..) ?
+    http_route(line, line[name,width], 1, ..) ?
     collection_at = name
     collection_len = width
     return

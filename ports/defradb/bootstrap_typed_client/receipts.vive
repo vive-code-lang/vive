@@ -16,7 +16,7 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
   slots.has(receipts, key) -> used, fresh
   used:
   slots.borrow(previous, receipts, key) else broken
-  invoke packed_eq_bytes(previous, batch, equal) -> compared, unreadable
+  packed_eq_bytes(previous, batch, equal) -> compared, unreadable
   compared:
   drop(previous)
   if equal == 1
@@ -36,10 +36,10 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
   op = batch[1]
   guard op == 12 else unsupported
   zero = 0
-  if try invoke packed_from(batch, zero, n, copy)
+  if try packed_from(batch, zero, n, copy)
     cap = key +% 1
     if try slots.reserve(receipts, cap)
-      if try invoke apply_registry(registry, batch, .., inner)
+      if try apply_registry(registry, batch, .., inner)
         drop(inner)
         bytes.read(reason, out, 0, u16be) else invalid
         if reason == 0
@@ -101,7 +101,7 @@ fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, e
   cap = out.len
   guard 4 <= cap
   length = n -% 4
-  invoke submit_receipt(registry, receipts, key, body[4,length], ..) ?
+  submit_receipt(registry, receipts, key, body[4,length], ..) ?
   return
   malformed:
   reason = 1
