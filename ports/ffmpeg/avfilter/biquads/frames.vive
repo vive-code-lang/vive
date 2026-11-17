@@ -142,13 +142,10 @@ private foreign trusted nounwind proc drop_layout c vbi_drop_layout in ctx:word 
 # ENOMEM. Reset clears each reused plane; a command update preserves history.
 fn biquad_storage(link reset block history no_mem) -> why
   slot = 0
-  invoke ensure_frame(link, slot, history) -> has_cache, lost_cache
-  has_cache:
-  ok_cache = 1
-  goto clipping
-  lost_cache:
-  ok_cache = 0
-  clipping:
+  if try invoke ensure_frame(link, slot, history)
+    ok_cache = 1
+  else
+    ok_cache = 0
   invoke ensure_clips(link) else failed
   guard ok_cache != 0 else failed
   guard reset != 0 else ready
