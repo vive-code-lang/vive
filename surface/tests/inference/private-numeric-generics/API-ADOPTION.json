@@ -1,0 +1,62 @@
+{
+  "schema": "private-numeric-template-api-adoption-1",
+  "status": "Additive pre-rerun expectations, frozen AFTER the first full-API failure and BEFORE new selected-API/Core/Reference/native targets",
+  "packet_revision": "87032dd6d46a63b06922f5a6af6174695d0b0f53",
+  "core_control_revision": "8ab10facf5377f2b1b26d68c1a9ad4faee04538a",
+  "first_failure": {
+    "receipt": "/tmp/vive-private-numeric-templates-runtime-first-20261117/report.json",
+    "sha256": "6edc6bb6ebcb522f16f42e234739e41171eb0f00ff44b574a36ed3c02719283e",
+    "revision": "fb4066f170809c881f0a105b2fe4b368f1c5cdd0",
+    "tools_source": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
+    "receiver_exit": 1,
+    "commands": 5,
+    "all_child_exits": 0,
+    "failure": "core-control-corrected: exact five-entry API differs",
+    "Core_cells": 0,
+    "Reference_observations": 0,
+    "native_observations": 0
+  },
+  "policy": {
+    "source": "core/Vive/Surface/Driver/Request.lean:31-43",
+    "full_API": "standalone full API inventories every numeric domain including private Code0 in corrected Core control",
+    "selected_entry_API": "one callable signature plus exact nominal domain closure; same across all three treatments",
+    "claim": "callable entry APIs equal; complete module APIs intentionally differ; no module-API equality claim"
+  },
+  "expected_full_api_by_treatment": {
+    "candidate": {"profile": "scalar-0", "module": "generic_max", "domains": {"Count": [0, 2], "Byte": [0, 255], "Twin": [0, 2]}, "functions": {"run_count": {"parameters": [["a", "Count"], ["b", "Count"]], "result": "Count"}, "run_byte": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}, "run_twin": {"parameters": [["a", "Twin"], ["b", "Twin"]], "result": "Twin"}, "run_repeated": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}, "run_literals": {"parameters": [], "result": "Byte"}}, "fingerprint": "7029603aff2206f3e9b9516de0b17d277a85e49debe132464e741bbc241f1bc0"},
+    "concrete-control": {"profile": "scalar-0", "module": "generic_max", "domains": {"Count": [0, 2], "Byte": [0, 255], "Twin": [0, 2]}, "functions": {"run_count": {"parameters": [["a", "Count"], ["b", "Count"]], "result": "Count"}, "run_byte": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}, "run_twin": {"parameters": [["a", "Twin"], ["b", "Twin"]], "result": "Twin"}, "run_repeated": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}, "run_literals": {"parameters": [], "result": "Byte"}}, "fingerprint": "7029603aff2206f3e9b9516de0b17d277a85e49debe132464e741bbc241f1bc0"},
+    "core-control-corrected": {"profile": "scalar-0", "module": "generic_max", "domains": {"Count": [0, 2], "Byte": [0, 255], "Twin": [0, 2], "Code": [0, 0]}, "functions": {"run_count": {"parameters": [["a", "Count"], ["b", "Count"]], "result": "Count"}, "run_byte": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}, "run_twin": {"parameters": [["a", "Twin"], ["b", "Twin"]], "result": "Twin"}, "run_repeated": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}, "run_literals": {"parameters": [], "result": "Byte"}}, "fingerprint": "c4e7ce35e276ecf6fa5cc7e36bb80c88a2431212ad77cee745abd7b607cbde56"}
+  },
+  "expected_selected_entry_api": {
+    "run_count": {"profile": "scalar-0", "module": "generic_max", "domains": {"Count": [0, 2]}, "functions": {"run_count": {"parameters": [["a", "Count"], ["b", "Count"]], "result": "Count"}}, "fingerprint": "f0ba268d2033805803cf50c919affc6dd8b6b8561bcc8af44bf41d48cb5934eb"},
+    "run_byte": {"profile": "scalar-0", "module": "generic_max", "domains": {"Byte": [0, 255]}, "functions": {"run_byte": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}}, "fingerprint": "71fdfdae571d775903ae03bade93b2c3dfd96835ef0a6bebf570110407ab683e"},
+    "run_twin": {"profile": "scalar-0", "module": "generic_max", "domains": {"Twin": [0, 2]}, "functions": {"run_twin": {"parameters": [["a", "Twin"], ["b", "Twin"]], "result": "Twin"}}, "fingerprint": "8be30a62de9df29e5688ebd33f3ef95099f389c2791cc20c94ba879980be76e7"},
+    "run_repeated": {"profile": "scalar-0", "module": "generic_max", "domains": {"Byte": [0, 255]}, "functions": {"run_repeated": {"parameters": [["a", "Byte"], ["b", "Byte"]], "result": "Byte"}}, "fingerprint": "20a92964d8000ef8c6245b639d080d7960bd7d33705a5707c69f3b195d49efad"},
+    "run_literals": {"profile": "scalar-0", "module": "generic_max", "domains": {"Byte": [0, 255]}, "functions": {"run_literals": {"parameters": [], "result": "Byte"}}, "fingerprint": "d96b77c92f440ae524883c6268fb6e9d1aecb76c4ca843222c74ae1cdb7b77e0"}
+  },
+  "expected_API_queries": {
+    "full": 3,
+    "selected": 15
+  },
+  "expected_runtime": {
+    "commands": 297,
+    "exit0": 297,
+    "Core_cells": 30,
+    "Reference_commands": 30,
+    "Reference_observations": 48,
+    "native_observations": 96,
+    "owned_ELFs": 60
+  },
+  "preserved": [
+    "All original frozen files and CASES numeric words/publications",
+    "ADOPTION.json treatment/source pins and corrected Core provider",
+    "Original first failed receiver/report and all five successful child command receipts",
+    "Original 282-command receiver is historical in Git; this correction adds15 real selected-entry CLI queries"
+  ],
+  "limits": [
+    "The auxiliary Code0 and its full-API fingerprint are disclosed/accounted; raw Result wrapper/error-lifecycle behavior is not newly observed.",
+    "API inventory correction does not calibrate numeric values from target results or change compiler/source policy.",
+    "No selected-entry/Core/Reference/native result is claimed before rerun.",
+    "Earlier correction metadata saying no public-boundary expansion concerns callable entry closures, not equality of standalone full domain inventories."
+  ]
+}

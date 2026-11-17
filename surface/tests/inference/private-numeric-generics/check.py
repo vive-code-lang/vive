@@ -45,7 +45,7 @@ def main():
     args=parser.parse_args()
     require(args.output.is_absolute() and args.output.resolve().is_relative_to(Path('/tmp')),'fresh absolute /tmp output required')
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
-    report=dict(status='preparing',commands=[],reference=[],native=[],apis={},cells=[],retired=[])
+    report=dict(status='preparing',commands=[],reference=[],native=[],apis={},selected_apis={},cells=[],retired=[])
     owned=[];code=1
     def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def git(*argv):return subprocess.check_output(['git',*argv],cwd=ROOT,text=True).strip()
@@ -58,7 +58,7 @@ def main():
         tools={n:ROOT/'core/.lake/build/bin'/n for n in ('vive','surfaceCompiler','nativeC','declarations')}
         tools.update(lake=args.lake,lean=args.lake.parent/'lean',cc=args.cc)
         observer=ROOT/'surface/tests/host-ordering/HostReference.lean'
-        selected=[HERE/n for n in [*FROZEN,*ADDED,'ADOPTION.json','DECISIONS.md','host.c','check.py']]
+        selected=[HERE/n for n in [*FROZEN,*ADDED,'ADOPTION.json','API-ADOPTION.json','DECISIONS.md','host.c','check.py']]
         selected += [observer,ROOT/'surface/vive',ROOT/'core/lean-toolchain',*sorted((ROOT/'core/runtime').rglob('*.h'))]
         blobs={}
         for path in selected:
@@ -109,8 +109,25 @@ def main():
         grouped={entry:[r for r in rows if r['entry']==entry] for entry in entries}
         arities={entry:len(cases['api_literal']['functions'][entry]['parameters']) for entry in entries}
         require([len(grouped[e]) for e in entries]==[2,2,2,1,1] and [arities[e] for e in entries]==[2,2,2,2,0],'frozen entry literals/arity differ')
-        expected_api=deepcopy(cases['api_literal'])
-        expected_api['fingerprint']=hashlib.sha256(json.dumps(cases['api_literal'],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+        api_adoption=json.loads((HERE/'API-ADOPTION.json').read_text())
+        require(api_adoption['schema']=='private-numeric-template-api-adoption-1' and api_adoption['packet_revision']==PACKET and api_adoption['core_control_revision']==CORRECTION,'API adoption identity differs')
+        expected_full_apis=api_adoption['expected_full_api_by_treatment']
+        expected_entry_apis=api_adoption['expected_selected_entry_api']
+        def fingerprinted(contract):
+            value=deepcopy(contract)
+            value['fingerprint']=hashlib.sha256(json.dumps(contract,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+            return value
+        # Independently project the frozen public CASES contract; no actual query
+        # result supplies expected selected closures or numeric publications.
+        for entry,signature in cases['api_literal']['functions'].items():
+            types={signature['result'],*[ty for _,ty in signature['parameters']]}
+            projected=dict(profile=cases['api_literal']['profile'],module=cases['api_literal']['module'],
+                functions={entry:signature},domains={n:v for n,v in cases['api_literal']['domains'].items() if n in types})
+            require(exact(expected_entry_apis[entry],fingerprinted(projected)),'API adoption differs from frozen callable projection: '+entry)
+        for treatment in TREATMENTS:
+            contract=deepcopy(cases['api_literal'])
+            if treatment=='core-control-corrected':contract['domains']['Code']=[0,0]
+            require(exact(expected_full_apis[treatment],fingerprinted(contract)),'full API literal differs from disclosed Source inventory: '+treatment)
         provider=out/'provider.vive';provider.write_bytes((HERE/'max-word-core.vive').read_bytes())
         clients={};cells=[]
         for treatment,selection in TREATMENTS.items():
@@ -124,7 +141,7 @@ def main():
                     cells.append((treatment,entry,calls,work))
         for path in out.rglob('*'):
             if path.is_file():register(path)
-        limits=adoption['limits']+['Eight original literals repeated across three treatments/two modes/two native opts, not additional independent histories.',
+        limits=adoption['limits']+['Callable entry APIs agree; full corrected-Core API additionally inventories private Code0 and has a distinct fingerprint.','Eight original literals repeated across three treatments/two modes/two native opts, not additional independent histories.',
                 'Order/overflow/negative forecasts remain unrun here; no counter/callback/effect/entry/lifecycle/generic package/edit/cache observations.',
                 'All literals succeed; MAX-1 sentinel is initialized and raw output checked, but this gate does not qualify a deliberate native false-publication path.',
                 'Pure max_word has no foreign dependency or trust grant. Corrected control includes all Result/Code/wrapper source accounting; old raw scalar control/failure remain unchanged.',
@@ -132,18 +149,25 @@ def main():
                 'Declared tool-source pin and cooperative input guards are not clean-room build attestation.']
         plan=dict(revision=args.revision,tools_source_declared=args.tools_source,packet_revision=PACKET,core_control_revision=CORRECTION,
                   input_blobs=blobs,inputs=identities,adoption=adoption,core_control_correction=correction,
-                  positive_literals=rows,expected_api=expected_api,arities=arities,sentinel=SENTINEL,canaries=CANARIES,
+                  positive_literals=rows,api_adoption=api_adoption,expected_full_apis=expected_full_apis,expected_entry_apis=expected_entry_apis,arities=arities,sentinel=SENTINEL,canaries=CANARIES,
                   calls=['inline','shared'],optimizations=['0','2'],reference_cwd=str(ROOT/'core'),
                   native_prototypes={'arity0':'bool vive_generic_run(uint64_t *)','arity2':'bool vive_generic_run(uint64_t,uint64_t,uint64_t *)'},
-                  expected_counts=dict(commands=282,exit0=282,reference_commands=30,reference=48,native=96,cells=30,executables=60),limits=limits)
+                  expected_counts=dict(commands=297,exit0=297,selected_API_queries=15,reference_commands=30,reference=48,native=96,cells=30,executables=60),limits=limits)
         (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n')
-        report.update(status='running',revision=args.revision,tools_source_declared=args.tools_source,packet_revision=PACKET,core_control_revision=CORRECTION,input_blobs=blobs,inputs=identities,adoption=adoption,limits=limits)
+        report.update(status='running',revision=args.revision,tools_source_declared=args.tools_source,packet_revision=PACKET,core_control_revision=CORRECTION,input_blobs=blobs,inputs=identities,adoption=adoption,api_adoption=api_adoption,limits=limits)
         run('provider-Core',[tools['vive'],'check',provider])
         before=json.loads(run('provider-before',[tools['declarations'],'--snapshot',provider]))
         options=['--core-library',provider,'--core-query','compiled','--lake',args.lake]
         for treatment,source in clients.items():
             observed=json.loads(run(treatment+'-API',[ROOT/'surface/vive','api',source,*options]))
-            report['apis'][treatment]=observed;save();require(exact(observed,expected_api),treatment+': exact five-entry API differs')
+            report['apis'][treatment]=observed;save()
+            require(exact(observed,expected_full_apis[treatment]),treatment+': exact disclosed full API differs')
+        for treatment,source in clients.items():
+            report['selected_apis'][treatment]={}
+            for entry in entries:
+                observed=json.loads(run(treatment+'-'+entry+'-selected-API',[ROOT/'surface/vive','api',source,*options,'--entry',entry]))
+                report['selected_apis'][treatment][entry]=observed;save()
+                require(exact(observed,expected_entry_apis[entry]),treatment+'-'+entry+': exact callable entry API differs')
         for treatment,entry,calls,work in cells:
             label=treatment+'-'+entry+'-'+calls;core=work/'program.vive';c=work/'native.c';arity=arities[entry]
             run(label+'-emit',[ROOT/'surface/vive','emit-core-export',clients[treatment],*options,'--entry',entry,'--calls',calls,'--output',core]);register(core)
@@ -166,9 +190,10 @@ def main():
                     expected=dict(ok=literal['expected']['ok'],words=literal['expected']['words'],raw_words=literal['expected']['words'])
                     require(exact(observed,expected),label+': complete NativeJSON differs')
         require(exact(before,json.loads(run('provider-after',[tools['declarations'],'--snapshot',provider]))),'provider before/after differs')
-        require((len(report['commands']),len(report['reference']),len(report['native']),len(report['cells']),len(owned))==(282,48,96,30,60),'incomplete matrix')
+        require((len(report['commands']),len(report['reference']),len(report['native']),len(report['cells']),len(owned))==(297,48,96,30,60),'incomplete matrix')
+        require(sum(len(rows) for rows in report['selected_apis'].values())==15,'incomplete selected-entry API matrix')
         require(all(row['exit']==0 for row in report['commands']),'unexpected child status');guard()
-        report.update(status='passed',counts=dict(commands=282,reference_commands=30,reference=48,native=96,cells=30,executables=60,histories=8),command_exits={'0':282});code=0
+        report.update(status='passed',counts=dict(commands=297,selected_API_queries=15,reference_commands=30,reference=48,native=96,cells=30,executables=60,histories=8),command_exits={'0':297});code=0
     except Exception as e:report.update(status='failed',failure=str(e))
     finally:
         if report.get('child_timeout'):report['retained_after_timeout']=[str(p) for p in owned if p.exists()]
