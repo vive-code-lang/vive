@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 244 / contract 256 — bounded private word headers
+
+S-FRAME-001 resolves local monomorphic call-free private word-input holes from
+explicit physical caller places. The same per-line overlay feeds both header
+passes; original body defaults, modes, result occupancy, public interfaces and
+source bytes remain intact. Existing defaults/inherited contracts stay controls.
+Unsupported or conflicting evidence requires annotations. The Core companion
+continues checking resolved declarations without a new type, ABI or permission.
+Integrated candidate qualification is pending; no meaningful or whole-agent
+efficiency improvement is established by the small annotation comparison.
+
 ## Draft 243 / contract 255 — enforce logical scalar readonly effects
 
 Correction: concrete readonly checking also visits ordinary generic roots when the method table is empty. The frozen generic swap distinguishes source admission from the run path that already rejected it; explicit edit and Core controls remain unchanged. Three affected conformance entries retain that boundary.
@@ -4373,3 +4384,5 @@ Interface review at `9a74408a178e1391d2cb8f78ac6207ff549016a8`: Reviewed readonl
 Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating expression results and private finite floating families in logical frames
 
 Interface review at `820a8547c4d8616c93e65c0ec84a8fb6312837ce`: Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups
+
+Interface review at `19f672263a59e06c211435d1b124bb18af5ebc8d`: Reviewed bounded private word-input equality inference at both Source.Module header passes, call-free local profile, explicit public/mode/result/exit policy and unchanged checked Core authority
