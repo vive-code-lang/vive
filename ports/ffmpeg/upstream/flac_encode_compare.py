@@ -1,6 +1,7 @@
-"""Rebuild and compare three checked FLAC planners with the pinned stock encoder."""
+"""Replay the historical PCM16 planner comparison with its original registered FFmpeg build."""
 import argparse
 import ctypes as C
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import statistics
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -21,6 +23,7 @@ from flac_encode_check import CASES, independent, packet_api, profile_input, sto
 from flac_upstream_check import RELEASE, REVISION
 
 BASE = "c9dd996663799e97a09eec5ce938ba0c182aa668"
+SELECTED = "af16365297bd40a10cc24cfee380168a0bf027d6"
 OUT = CACHE / "vive-flac-encode"
 PATCH = HERE.parent / "results/flac-encode/left-bound.patch"
 MODES = ("stock", "original", "left_only", "stereo_intervals")
@@ -28,13 +31,20 @@ SEED = 20261026
 
 
 def clients(builds, native, cc, tmp):
+    sources = ("core/std/bit_writer.vive", "core/std/bit_reader.vive", "core/std/byte_io.vive",
+               "ports/ffmpeg/flac_encode.vive", "ports/ffmpeg/flac_encode_subframe.vive",
+               "ports/ffmpeg/flac_framing.vive")
+    for name, revision in (("original", BASE), ("stereo_intervals", SELECTED)):
+        paths = sources
+        if revision == SELECTED:
+            paths += ("core/runtime", "ports/ffmpeg/upstream/flac_encode_vive.h")
+        data = subprocess.check_output(["git", "archive", revision, *paths], cwd=REPO)
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            archive.extractall(tmp / name, filter="data")
+    selected = tmp / "stereo_intervals"
+    header = selected / "ports/ffmpeg/upstream/flac_encode_vive.h"
+    runtime = selected / "core/runtime"
     original = tmp / "original"
-    for rel in ("core/std/bit_writer.vive", "core/std/bit_reader.vive", "core/std/byte_io.vive",
-                "ports/ffmpeg/flac_encode.vive", "ports/ffmpeg/flac_encode_subframe.vive",
-                "ports/ffmpeg/flac_framing.vive"):
-        dest = original / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(subprocess.check_output(["git", "show", f"{BASE}:{rel}"], cwd=REPO))
     left = tmp / "left_only"
     shutil.copytree(original, left)
     subprocess.run(["git", "apply", PATCH], cwd=left, check=True,
@@ -47,13 +57,12 @@ def clients(builds, native, cc, tmp):
         libs = [token for lib in ("avcodec", "avutil") for token in shlex.split(config["EXTRALIBS-" + lib])]
         assert libs.count("-lvive_flac_encode") == (name != "stock")
         if name != "stock":
-            root = REPO if name == "stereo_intervals" else tmp / name
+            root = tmp / name
             source, obj = tmp / f"{name}.c", tmp / f"{name}.o"
             with source.open("wb") as out:
                 subprocess.run([native, "export", root / "ports/ffmpeg/flac_encode.vive",
                                 "flac_encode_frame", "vive_flac_encode_frame"], stdout=out, check=True)
-            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", REPO / "core/runtime", "-include",
-                            HERE / "flac_encode_vive.h", "-c", source, "-o", obj], check=True)
+            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", runtime, "-include", header, "-c", source, "-o", obj], check=True)
             libs[libs.index("-lvive_flac_encode")] = obj
         programs[name] = tmp / ("api-" + name)
         subprocess.run([cc, "-std=c11", "-O3", "-I", build, "-I", (build / "src").resolve(),
@@ -198,7 +207,7 @@ def report(rows, pairs, target, cc):
                 arch=platform.machine(), cpu=cpu,
                 compiler=subprocess.check_output([cc, "--version"], text=True).splitlines()[0],
                 original_revision=BASE, left_control="results/flac-encode/left-bound.patch",
-                selected="ports/ffmpeg/flac_encode.vive and flac_encode_subframe.vive in this revision",
+                selected_revision=SELECTED,
                 seed=SEED, input_seed=3421, pairs=pairs, target=target, warmup_corpus_passes=1,
                 observations=rows, summaries=summaries,
                 ratio_order=["median", "25th percentile", "75th percentile"],
@@ -208,8 +217,10 @@ def report(rows, pairs, target, cc):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--build-root", type=Path, default=OUT)
-    p.add_argument("--native-c", type=Path, default=REPO / "core/.lake/build/bin/nativeC")
+    p.add_argument("--build-root", type=Path, default=OUT,
+                   help="stock and Vive FFmpeg trees built at the original PCM16 comparison revision")
+    p.add_argument("--native-c", type=Path, default=REPO / "core/.lake/build/bin/nativeC",
+                   help=f"nativeC built from the historical compiler at {SELECTED}")
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
     p.add_argument("--pairs", type=int, default=16)
     p.add_argument("--samples", type=int, default=131072)

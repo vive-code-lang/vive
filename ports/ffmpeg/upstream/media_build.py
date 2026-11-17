@@ -16,7 +16,7 @@ ROOT = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import prepare
 from flac_build import library as flac_library
-from flac_encode_build import library as flac_encoder_library
+from flac_encode_build import library as flac_encoder_library, REGISTERED_ROOTS as FLAC_ENCODE_ROOTS
 from h264_idct_build import NAMES as IDCT_NAMES, BLOCK_NAMES, library as idct_library
 from h264_nal_build import library as nal_library
 from h264_pred_build import ENTRIES as PRED_NAMES, library as pred_library
@@ -86,8 +86,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
            "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_cavlc", "h264_cavlc_apply"),
            "libavcodec/h264_slice": CHROMA_NAMES,
-           "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": ("flac_encode_frame_bits", "flac_encode_frame_mode",
-               *(("flac_pack24_le",) if sys.byteorder == "little" else ("flac_pack24_be", "flac_pack16_be", "flac_pack32_be"))),
+           "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": FLAC_ENCODE_ROOTS,
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
            "libavcodec/bsf/chomp": ("bsf_filter_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_filter_dump",),
