@@ -514,3 +514,13 @@ without introducing a new runtime or treating source counts as performance.
 Automatic cross-instance sharing, owning/host/public generics and complete costs
 remain separate. Use focused checks during implementation and full regression
 at stable checkpoints; continue beyond the open minimum2x whole-task gate.
+
+## Next extension: closed scalar template auxiliaries
+
+The [bounded proposal](design/private-template-auxiliaries.md) permits closed
+Bool/domain parameters beside T, preserving fresh numeric inference and exact
+closed contracts. Independent fixtures are frozen at56f6; candidate refuses the
+old declaration gate while the concrete control passes. Complete the argument-
+order gate separately, then update declaration/constraint/discovery paths with
+focused tests and paired specs. No new generic public ABI or kind system is
+implied. Keep the older all-T template qualification at its original pins.
