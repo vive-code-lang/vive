@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import io.vive
+places: word
+arithmetic wrapping
+extern c line_clear job = ff_vive_bprint_clear
+extern c noescape line_append job, text:bytes = ff_vive_bprint_append
+extern c line_result job -> complete size = ff_vive_bprint_result
+extern c noescape bulk_read job edit data:mutbytes -> amount = ff_vive_bprint_read
+extern c print_to_device job count = ff_vive_bprint_printf
+extern c set_error job error = ff_vive_bprint_set_error
+extern c option_value job name -> found used = ff_vive_buf_get_option
+extern c option_set job name -> rc = ff_vive_buf_set_option
+extern c option_discard job = ff_vive_buf_discard_option
+extern c string_part job index -> present = ff_vive_buf_string_part
+extern c clock_seek job stream time flags -> rc = ff_vive_buf_seek_time
+extern c seek_offset job -> pos = ff_vive_buf_seek_offset
+extern c store_offset job pos = ff_vive_buf_store_offset
+extern c pass_pause job paused -> rc = ff_vive_buf_pause
+extern c borrow_ptr job at = ff_vive_buf_borrow
+extern c string_length job -> size = ff_vive_buf_cstring_length
+
+fn avio_buf_bprint job edit scratch:mutbytes, line maxlen -> count
+  line_clear job ?
+  total, n, c = 0, 0, 0
+  if maxlen == 0 return 0
+  again:
+  c = io_next_byte(job)?
+  if c == 0 || (line != 0 && (c == 13 || c == 10))
+    goto flush
+  write scratch[edit n] u8(c)
+  if n == scratch.len
+    invoke line_append(job, scratch[0,n]) ?
+    total += n
+    n = 0
+  if maxlen >> 63 != 0 || total + n < maxlen
+    goto again
+  flush:
+  invoke line_append(job, scratch[0,n]) ?
+  total += n
+  if line != 0 && c == 13 && io_next_byte(job)? != 10 && url_buf_feof(job)? == 0
+    skipped = io_seek_api(job, 0xffffffffffffffff, 1)?
+  if c == 0
+    pos, eof, error = io_state(job)?
+    if error != 0 return error
+    if total == 0 && url_buf_feof(job)? != 0 return io_err(0)?
+  complete, size = line_result(job)?
+  if complete == 0 return io_err(4)?
+  return size
+
+fn avio_buf_read_print job edit scratch:mutbytes, maxlen -> rc
+  remain = maxlen
+  while remain != 0
+    n = min(remain, scratch.len)
+    invoke bulk_read(job, scratch[0,n], got) ?
+    if got == io_err(0)? return 0
+    if got == 0 || got >> 63 != 0 return got
+    invoke line_append(job, scratch[0,got]) ?
+    complete, size = line_result(job)?
+    if complete == 0 return io_err(4)?
+    remain -= got
+    drop got
+  return 0
+
+fn avio_buf_printf job -> result
+  complete, size = line_result(job)?
+  if complete != 0
+    print_to_device job size ?
+    return size
+  error = io_err(4)?
+  set_error job error ?
+  return error
+
+fn avio_buf_options job -> rc
+  static for kind in [0,1,2,3,4,5,6]
+    found, used = option_value(job, kind)?
+    if found != 0
+      if used != 0
+        result = option_set(job, kind)?
+        if result >> 63 != 0 return result
+      else
+        option_discard job ?
+  return 0
+
+fn avio_buf_strings job
+  i = 0
+  while string_part(job, i)? != 0
+    i += 1
+
+fn avio_buf_put_string job null -> count
+  if null != 0
+    url_buf_write job 1 1 ?
+    return 1
+  n = string_length(job)? + 1
+  url_buf_write job n 0 ?
+  return n
+
+fn avio_buf_pause job paused -> rc
+  return pass_pause(job, paused)?
+
+fn avio_buf_seek_time job stream time flags -> rc
+  answer = clock_seek(job, stream, time, flags)?
+  if answer >> 63 != 0 return answer
+  at, end, high, cap = io_window(job)?
+  io_ptrs job end end high ?
+  pos = seek_offset(job)?
+  if pos >> 63 == 0
+    store_offset job pos ?
+  else if pos != io_err(2)?
+    answer = pos
+  return answer
+
+fn avio_buf_checked_read job n indirect -> rc
+  if indirect != 0
+    at, end, high, cap = io_window(job)?
+    writing, direct, reader, marker, check = io_mode(job)?
+    if writing == 0 && end - at >= n
+      borrow_ptr job at ?
+      io_ptrs(job, at + n, end, high)?
+      return n
+  got = url_buf_read(job, n, 0)?
+  if indirect != 0 || got == n return got
+  if got >> 63 != 0 && got != io_err(0)? return got
+  return io_err(5)?

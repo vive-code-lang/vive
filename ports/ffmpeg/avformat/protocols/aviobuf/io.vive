@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg buffered I/O, Copyright (c) 2000,2001 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+# Offsets belong to the active public AVIO buffer. A callback may inspect or
+# replace the context, so each transition is published before the next one.
+extern c window job -> at end high capacity = ff_vive_io_window
+extern c mode job -> writing direct reader writer checksum = ff_vive_io_mode
+extern c status job -> pos eof error = ff_vive_io_status
+extern c packet job -> preferred original = ff_vive_io_packet
+extern c output_meta job -> type time ignore minpacket = ff_vive_io_output_meta
+extern c set_meta job type time = ff_vive_io_set_meta
+extern c ptrs job at end high = ff_vive_io_ptrs
+extern c output_call job internal at count -> rc = ff_vive_io_out
+extern c output_result job attempted rc count type = ff_vive_io_out_result
+extern c checksum_span job end next = ff_vive_io_checksum_span
+extern c restore_size job capacity = ff_vive_io_restore
+extern c input_call job internal at count -> rc = ff_vive_io_in
+extern c input_result job at size direct eof = ff_vive_io_in_result
+extern c byte_buffer job at -> value = ff_vive_io_byte
+extern c move_input job source target count = ff_vive_io_take
+extern c move_output job target source count fill = ff_vive_io_put
+extern c mark_eof job flag = ff_vive_io_eof
+extern c seek_api job offset whence -> rc = ff_vive_io_seek_api
+extern c code kind -> error = ff_vive_io_error
+extern c partial_read job size -> rc = ff_vive_io_partial
+
+fn io_err kind -> value
+  return code(kind)?
+
+fn io_window job -> at end high capacity
+  a, b, c, n = window(job)?
+  return a, b, c, n
+
+fn io_state job -> pos eof error
+  p, stop, err = status(job)?
+  return p, stop, err
+
+fn io_mode job -> writing direct reader writer checksum
+  w, d, r, o, c = mode(job)?
+  return w, d, r, o, c
+
+fn io_ptrs job at end high
+  ptrs job at end high ?
+
+fn io_eof job flag
+  mark_eof job flag ?
+
+fn io_seek_api job offset whence -> rc
+  return seek_api(job, offset, whence)?
+
+private fn writeout job internal at n
+  p, eof, previous = status(job)?
+  rc = previous
+  if previous == 0
+    rc = output_call(job, internal, at, n)?
+  kind, time, ignore, packet = output_meta(job)?
+  next_type = if kind == 1 || kind == 2 then 3 else kind
+  output_result(job, previous == 0, rc, n, next_type)?
+
+fn io_flush_buffer job
+  at, end, high, capacity = window(job)?
+  high = if (high ^ 0x8000000000000000) > (at ^ 0x8000000000000000) then high else at
+  ptrs job at end high ?
+  writing, direct, reader, writer, check = mode(job)?
+  if writing != 0 && high != 0
+    writeout job 1 0 high ?
+    at, end, high, capacity = window(job)?
+    writing, direct, reader, writer, check = mode(job)?
+    if check != 0
+      checksum_span job high 0 ?
+      at, end, high, capacity = window(job)?
+      writing, direct, reader, writer, check = mode(job)?
+  next_end = if writing != 0 then end else 0
+  ptrs job 0 next_end 0 ?
+
+fn url_buf_flush job
+  at, end, high, cap = window(job)?
+  writing, direct, reader, writer, check = mode(job)?
+  back = 0
+  if writing != 0 && (at ^ 0x8000000000000000) < (high ^ 0x8000000000000000)
+    back = at - high
+  io_flush_buffer job ?
+  if back != 0
+    ignored = seek_api(job, back, 1)?
+
+# fill=1 repeats one byte. A regular data write can bypass the buffer.
+fn url_buf_write job size fill
+  if size == 0 || size >> 63 != 0 return
+  writing, direct, reader, writer, check = mode(job)?
+  if fill == 0 && direct != 0 && check == 0
+    url_buf_flush job ?
+    writeout job 0 0 size ?
+    return
+  done = 0
+  while done < size
+    at, end, high, cap = window(job)?
+    n = min(end - at, size - done)
+    move_output job at done n fill ?
+    after = at + n
+    ptrs job after end high ?
+    if after >= end
+      io_flush_buffer job ?
+    done += n
+
+fn url_buf_marker job time type
+  at, end, high, cap = window(job)?
+  old, previous, ignore, minimum = output_meta(job)?
+  if type == 5
+    if at >= minimum
+      url_buf_flush job ?
+    return
+  writing, direct, reader, marker, check = mode(job)?
+  if marker == 0 return
+  chosen = type
+  if type == 2 && ignore != 0
+    chosen = 3
+  if chosen == 3 && old != 0 && old != 4 return
+  if (chosen == 0 || chosen == 4) && chosen == old return
+  url_buf_flush job ?
+  set_meta job chosen time ?
+
+fn io_fill_buffer job
+  at, end, high, cap = window(job)?
+  writing, direct, reader, writer, check = mode(job)?
+  pos, eof, error = status(job)?
+  if reader == 0 && at >= end
+    mark_eof job 1 ?
+    return
+  if eof != 0 return
+  preferred, original = packet(job)?
+  dst = 0
+  if end + preferred <= cap
+    dst = end
+  count = cap - dst
+  if check != 0 && dst == 0
+    checksum_span job end 0 ?
+  if reader != 0 && original != 0 && cap > original && count >= original
+    if dst == 0 && at != 0
+      restore_size job original ?
+    count = original
+  got = input_call(job, 1, dst, count)?
+  last = code(0)?
+  input_result job dst got 0 last ?
+
+fn url_buf_feof job -> reached
+  pos, eof, error = status(job)?
+  if eof != 0
+    mark_eof job 0 ?
+    io_fill_buffer job ?
+    pos, eof, error = status(job)?
+  return eof
+
+fn io_next_byte job -> value
+  at, end, high, cap = window(job)?
+  if at >= end
+    io_fill_buffer job ?
+    at, end, high, cap = window(job)?
+  if at >= end return 0
+  b = byte_buffer(job, at)?
+  ptrs(job, at + 1, end, high)?
+  return b
+
+fn url_buf_read job size partial -> rc
+  if partial != 0 && size >> 63 != 0 return code(1)?
+  done = 0
+  writing, direct, reader, writer, check = mode(job)?
+  if partial != 0 && writing != 0 && reader != 0 return partial_read(job, size)?
+  if partial != 0 && size == 0
+    pa, pe, ph, pc = window(job)?
+    if pa == pe
+      io_fill_buffer job ?
+  while done < size && size >> 63 == 0
+    writing, direct, reader, writer, check = mode(job)?
+    at, end, high, cap = window(job)?
+    n = min(end - at, size - done)
+    if partial == 0 && (n == 0 || writing != 0)
+      if (direct != 0 || size - done > cap) && check == 0 && reader != 0
+        got = input_call(job, 0, done, size - done)?
+        reached = code(0)?
+        input_result job 0 got 1 reached ?
+        if got >> 63 != 0
+          goto finish
+        done += got
+      else
+        io_fill_buffer job ?
+        at, end, high, cap = window(job)?
+        if at == end
+          goto finish
+    else
+      if n == 0
+        io_fill_buffer job ?
+        at, end, high, cap = window(job)?
+        n = min(end - at, size - done)
+      if n != 0
+        move_input job at done n ?
+        ptrs(job, at + n, end, high)?
+        done += n
+      if partial != 0
+        goto finish
+  finish:
+  if done == 0
+    pos, eof, err = status(job)?
+    if err != 0 return err
+    if url_buf_feof(job)? != 0 return code(0)?
+  return done
