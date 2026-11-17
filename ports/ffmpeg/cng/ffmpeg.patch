@@ -1,0 +1,87 @@
+--- a/configure
++++ b/configure
+@@ -225,4 +225,5 @@
+   --enable-libcelt         enable CELT decoding via libcelt [no]
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
++  --enable-libvive-cng    enable checked RFC 3389 comfort noise [no]
+   --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
+   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
+@@ -2042,4 +2043,5 @@
+     libcaca
+     libcelt
++    libvive_cng
+     libcodec2
+     libdav1d
+@@ -7249,4 +7251,6 @@
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
++enabled libvive_cng       && { require libvive_cng vive_cng.h vive_cng_decoder_seed -lvive_cng $libm_extralibs;
++    avcodec_extralibs="$avcodec_extralibs libvive_cng_extralibs"; enable vive_celp_profile; }
+ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
+ enabled libdavs2          && require_pkg_config libdavs2 "davs2 >= 1.6.0" davs2.h davs2_decoder_open
+--- a/libavcodec/cngenc.c
++++ b/libavcodec/cngenc.c
+@@ -29,8 +29,15 @@
+ #include "encode.h"
+ #include "lpc.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_CNG
++#include <lpc_arithmetic.h>
++#endif
+ 
+ typedef struct CNGContext {
+     LPCContext lpc;
+     int order;
++#if CONFIG_LIBVIVE_CNG
++    unsigned vive_arithmetic;
++#endif
+     int32_t *samples32;
+     double *ref_coef;
+@@ -59,8 +66,14 @@
+     if (!p->samples32 || !p->ref_coef)
+         return AVERROR(ENOMEM);
++#if CONFIG_LIBVIVE_CNG
++    p->vive_arithmetic = vive_lpc_arithmetic(p->order);
++#endif
+ 
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_CNG
++#include <cng_encode_adapter.h>
++#else
+ static int cng_encode_frame(AVCodecContext *avctx, AVPacket *avpkt,
+                             const AVFrame *frame, int *got_packet_ptr)
+@@ -99,4 +112,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_comfortnoise_encoder = {
+     .p.name         = "comfortnoise",
+--- a/libavcodec/cngdec.c
++++ b/libavcodec/cngdec.c
+@@ -32,4 +32,8 @@
+ #include "libavutil/lfg.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_CNG
++#include <cng_decode_adapter.h>
++#else
+ typedef struct CNGContext {
+     float *refl_coef, *target_refl_coef;
+@@ -164,4 +168,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_comfortnoise_decoder = {
+     .p.name         = "comfortnoise",
+@@ -173,5 +179,7 @@
+     FF_CODEC_DECODE_CB(cng_decode_frame),
+     .flush          = cng_decode_flush,
++#if !CONFIG_LIBVIVE_CNG
+     .close          = cng_decode_close,
++#endif
+     .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_CHANNEL_CONF,
+     .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP,
