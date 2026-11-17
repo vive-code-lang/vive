@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg supplies its ABI pixel-format numbers and public image-plane geometry.
+places: word
+arithmetic wrapping
+extern c plane_counts job -> y u v = ff_vive_afgs1_plane_counts
+extern c copy_plane job plane width height = ff_vive_afgs1_copy_plane
+extern c synthesize_8 job -> status = ff_vive_afgs1_synth8
+extern c synthesize_high job depth -> status = ff_vive_afgs1_synth_high
+
+# Native-word planar YUV 4:2:0, 4:2:2, 4:4:4 and grayscale. An AVComponentDescriptor
+# row contains its plane, sample stride, byte offset, bit shift and sample depth.
+fn afgs1_format components:bytes count properties subx suby native_big -> depth
+  if count != 1 && count != 3
+    return 0
+  # Pixel format flag bits zero and four denote big endian and planar storage.
+  if (properties & 17) != properties
+    return 0
+  planar = (properties >> 4) & 1
+  if count == 1 && (planar | subx | suby) != 0
+    return 0
+  if count == 3 && (planar == 0 || subx > 1 || suby > subx)
+    return 0
+  bits = components.u32(native_big)[16]
+  if bits != 8 && bits != 9 && bits != 10 && bits != 12
+    return 0
+  big = if bits == 8 then 0 else native_big
+  if (properties & 1) != big
+    return 0
+  bytes = (bits + 7) >> 3
+  i = 0
+  while i < count
+    at = i * 20
+    plane = components.u32(native_big)[at]
+    step = components.u32(native_big)[at + 4]
+    offset = components.u32(native_big)[at + 8]
+    shift = components.u32(native_big)[at + 12]
+    plane_bits = components.u32(native_big)[at + 16]
+    if plane != i || step != bytes || (offset | shift) != 0 || plane_bits != bits
+      return 0
+    i += 1
+  return bits
+
+fn afgs1_apply job width height subx suby step depth invalid -> status
+  ny, nu, nv = plane_counts(job)?
+  if ny == 0
+    copy_plane(job, 0, width * step, height)?
+  cw = ((width + ((1 << subx) - 1)) >> subx) * step
+  ch = (height + ((1 << suby) - 1)) >> suby
+  if nu == 0
+    copy_plane job 1 cw ch ?
+  if nv == 0
+    copy_plane job 2 cw ch ?
+  if depth == 8
+    return synthesize_8(job)?
+  if depth != 0
+    return synthesize_high(job, depth)?
+  return invalid
