@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../udp/query/query.vive
+import ../../../../../core/std/byte_search.vive
+places: word
+arithmetic wrapping
+
+private fn decode src:bytes edit dst:mutbytes
+  n = url_percent_decode(src, "", edit dst, 0, 0, 0, 1)?
+
+fn amqp_address credentials path:bytes edit username password vhost:mutbytes
+  sep = byte_find(credentials, 0, 58)?
+  if sep == 0
+    decode("guest", edit username)?
+  else
+    invoke decode(credentials[0,sep], username) ?
+  if sep == credentials.len || sep + 1 == credentials.len
+    decode("guest", edit password)?
+  else
+    start = sep + 1
+    n = credentials.len - start
+    invoke decode(credentials[start,n], password) ?
+  end = byte_find(path, 0, 63)?
+  if end == 0
+    decode("/", edit vhost)?
+  else
+    n = end - 1
+    invoke decode(path[1,n], vhost) ?
+
+extern c prepare job = ff_vive_amqp_prepare
+extern c host_note job event code = ff_vive_amqp_note
+extern c session job step -> ok = ff_vive_amqp_session
+extern c socket_open job port timeout -> result = ff_vive_amqp_socket_open
+extern c close_broker job level reason = ff_vive_amqp_close_broker
+
+fn amqp_close job stage code
+  if stage >= 3
+    close_broker job 3 code ?
+  if stage >= 2
+    close_broker job 2 code ?
+  if stage >= 1
+    close_broker job 1 code ?
+
+fn amqp_open job host port flags conn_timeout rw_timeout invalid external access channel internal -> result
+  prepare job ?
+  number = if port >> 63 != 0 then 5672 else port
+  if host == 0 || number == 0 || number > 65535
+    host_note job 0 0 ?
+    return invalid
+  if session(job, 0)? == 0
+    host_note job 1 0 ?
+    return external
+  stage, reason = 1, 0
+  if session(job, 1)? == 0
+    host_note job 2 0 ?
+    goto fail
+  timeout = conn_timeout
+  if timeout >> 63 != 0
+    timeout = if rw_timeout != 0 && rw_timeout >> 63 == 0 then rw_timeout else 5000000
+  status = socket_open(job, number, timeout)?
+  if status != 0
+    host_note job 3 status ?
+    goto fail
+  stage = 2
+  if session(job, 2)? == 0
+    host_note job 4 0 ?
+    reason = access
+    goto fail
+  if session(job, 3)? == 0
+    host_note job 5 0 ?
+    reason = channel
+    goto fail
+  stage, reason = 3, internal
+  if flags & 1 != 0
+    static for (step, message) in [(4,6), (5,7), (6,8)]
+      if session(job, step)? == 0
+        host_note job message 0 ?
+        goto fail
+  return 0
+  fail:
+  amqp_close(job, stage, reason)?
+  return external
+
+extern c socket_wait job write -> status = ff_vive_amqp_wait
+extern c noescape publish job, data:bytes type:bytes -> status = ff_vive_amqp_publish
+extern c buffered job -> yes = ff_vive_amqp_buffered
+extern c envelope job -> ok size = ff_vive_amqp_envelope
+extern c noescape take job edit dst:mutbytes = ff_vive_amqp_take
+extern c overflow job n = ff_vive_amqp_overflow
+
+fn amqp_write job, data:bytes external -> result
+  ret = socket_wait(job, 1)?
+  if ret != 0 return ret
+  ret = publish(job, data, "octet/stream")?
+  if ret != 0
+    host_note job 9 ret ?
+    return external
+  return data.len
+
+fn amqp_read job edit dst:mutbytes, highwater external -> result
+  # One TCP read may contain several complete deliveries. rabbitmq-c owns
+  # those frames after consuming the first envelope.
+  if buffered(job)? == 0
+    ret = socket_wait(job, 0)?
+    if ret != 0 return ret
+  envelope job ok size ?
+  if ok == 0 return external
+  if size > dst.len
+    overflow(job, max(size, highwater))?
+  n = min(size, dst.len)
+  invoke take(job, dst[0,n]) ?
+  return n
