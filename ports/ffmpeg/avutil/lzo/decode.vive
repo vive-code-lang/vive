@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# LZO1X, adapted from FFmpeg's libavutil/lzo.c (Reimar Doeffinger, 2006).
+import ../backptr/backptr.vive
+import ../overlap_view.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+namespace lzo
+
+# Length extensions use a checked read. Each zero extends the run by 255.
+# Ordinary opcodes and offsets can read the API's eight-byte input padding.
+private fn length prefix suffix:bytes dst:mutbytes middle shared next limit token mask errors -> count after flags
+  n = token & mask
+  i, err = next, errors
+  if n != 0 return n, i, err
+  extend:
+  if i < limit
+    x = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+    i += 1
+  else
+    x = 1
+    err |= 1
+  if x != 0 return n + mask + x, i, err
+  if n >= 2147482647 return n + mask, i, err | 8
+  n += 255
+  goto extend
+
+# FFmpeg copies the first four bytes as one word even for a short literal.
+# Its logical input and output cursors advance only by the admitted length.
+private fn literals prefix suffix:bytes dst:mutbytes middle shared input output start written requested errors -> after produced flags
+  size, err = requested, errors
+  if start > input
+    size = 0
+    err |= 1
+  else
+    rem = input - start
+    if size > rem
+      size = rem
+      err |= 1
+  room = output - written
+  if size > room
+    size = room
+    err |= 2
+  word = ff_overlap_word(prefix, suffix, dst, middle, shared, start, 4, 0)?
+  dst.u32le[written] = word
+  if size > 4
+    a = start + 4
+    b = written + 4
+    n = size - 4
+    if shared == 0
+      byte_copy(prefix[a,n], dst[b,n], _)?
+    else
+      # When input and output share storage, finish this copy before another
+      # opcode can observe it. Locate both windows in one address order.
+      src = middle + a
+      dest = prefix.len + b
+      if src < dest
+        if (dest - src) < n
+          while n
+            n -= 1
+            item = ff_overlap_byte(prefix, suffix, dst, middle, shared, a + n)?
+            dst[b + n] = item
+          goto done
+      for i in 0..n
+        item = ff_overlap_byte(prefix, suffix, dst, middle, shared, a + i)?
+        dst[b + i] = item
+  done:
+  return start + size, written + size, err
+
+fn decode prefix suffix:bytes dst:mutbytes middle shared input output -> inleft outleft status
+  err = 0
+  if input == 0
+    err |= 1
+  if input >= 0x80000000
+    err |= 1
+  if output == 0
+    err |= 2
+  if output >= 0x80000000
+    err |= 2
+  if err != 0 return input, output, err
+  state = written = 0
+  i = 1
+  x = ff_overlap_byte(prefix, suffix, dst, middle, shared, 0)?
+  if x > 17
+    i, written, err = literals(prefix, suffix, dst, middle, shared, input, output, i, written, x - 17, err)?
+    x = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+    i += 1
+    if x < 16
+      err |= 8
+  if i > input
+    err |= 1
+
+  dispatch:
+  guard err == 0 else done
+  if x > 63
+    n = (x >> 5) - 1
+    lo = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+    i += 1
+    back = (lo << 3) + ((x >> 2) & 7) + 1
+    goto match
+  if x > 15
+    mask = 7
+    base = 16384 + ((x & 8) << 11)
+    if x > 31
+      mask = 31
+      base = 1
+    n, i, err = length(prefix, suffix, dst, middle, shared, i, input, x, mask, err)?
+    x = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+    lo = ff_overlap_byte(prefix, suffix, dst, middle, shared, i + 1)?
+    i += 2
+    back = base + (lo << 6) + (x >> 2)
+    if base == 16384
+      if back == base
+        if n != 1
+          err |= 8
+        goto done
+    goto match
+
+  back = 1
+  n = 0
+  if state == 0
+    n, i, err = length(prefix, suffix, dst, middle, shared, i, input, x, 15, err)?
+    i, written, err = literals(prefix, suffix, dst, middle, shared, input, output, i, written, n + 3, err)?
+    x = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+    i += 1
+    if x > 15
+      goto dispatch
+    n = 1
+    back = 2049
+  lo = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+  i += 1
+  back += (lo << 2) + (x >> 2)
+
+  match:
+  if back > written
+    err |= 4
+  else
+    size = n + 2
+    room = output - written
+    if size > room
+      size = room
+      err |= 2
+    first = written - back
+    window = back + size
+    av_backptr(dst[first,window], back, size, _)?
+    written += size
+  state = x & 3
+  i, written, err = literals(prefix, suffix, dst, middle, shared, input, output, i, written, state, err)?
+  x = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+  i += 1
+  goto dispatch
+  done:
+  return input - min(i, input), output - written, err
