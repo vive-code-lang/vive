@@ -678,21 +678,19 @@ private record SetRetainVisit<K> pos:BTreeReadVisit<K,word>
 
 fn btree_set_retain<K>(take set:BTreeSet<K>) -> scan ! set
   let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
-  unpack(set, tree)
-  if try btree_retain(tree, inner)
-    pack(scan, inner)
-    return
-  pack(set, tree)
-  fail
+  with move set as tree
+    if try btree_retain(tree, inner)
+      pack(scan, inner)
+      return
+    fail
 
 fn btree_set_retain_next<K>(take scan) -> visit ! scan
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
-  unpack(scan, inner)
-  if try btree_retain_read_next(inner, pos)
-    pack(visit, pos)
-    return
-  pack(scan, inner)
-  fail
+  with move scan as inner
+    if try btree_retain_read_next(inner, pos)
+      pack(visit, pos)
+      return
+    fail
 
 fn btree_set_retain_key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visit
   pos = &visit.pos
@@ -700,32 +698,29 @@ fn btree_set_retain_key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visi
 
 fn btree_set_retain_keep<K>(take visit) -> scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
-  unpack(visit, pos)
-  if try btree_retain_read_keep(pos, inner)
-    pack(scan, inner)
-    return
-  pack(visit, pos)
-  fail
+  with move visit as pos
+    if try btree_retain_read_keep(pos, inner)
+      pack(scan, inner)
+      return
+    fail
 
 fn btree_set_retain_remove<K>(take visit) -> key:K, scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit
-  unpack(visit, pos)
-  if try btree_retain_read_take(pos, pair, inner)
-    unpack(pair, key, unit)
-    drop(unit)
-    pack(scan, inner)
-    return
-  pack(visit, pos)
-  fail
+  with move visit as pos
+    if try btree_retain_read_take(pos, pair, inner)
+      unpack(pair, key, unit)
+      drop(unit)
+      pack(scan, inner)
+      return
+    fail
 
 fn btree_set_retain_finish<K>(take scan) -> set:BTreeSet<K> ! scan
   let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
-  unpack(scan, inner)
-  if try btree_retain_finish(inner, tree)
-    pack(set, tree)
-    return
-  pack(scan, inner)
-  fail
+  with move scan as inner
+    if try btree_retain_finish(inner, tree)
+      pack(set, tree)
+      return
+    fail
 
 fn btree_set_split_off<K>(edit set:BTreeSet<K>, edit query:ref<K>) -> upper:BTreeSet<K>
   let high:BTreeMap<K,word>

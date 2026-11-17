@@ -50,11 +50,10 @@ fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
 
 fn vector_extend_within_finish<T>(take edit) -> vec ! edit
   let pos stop
-  unpack(edit, vec, pos, stop)
-  if pos == stop
-    return
-  pack(edit, vec, pos, stop)
-  fail
+  with move edit as vec pos stop
+    if pos == stop
+      return
+    fail
 
 fn vector_extend_within_into_partial<T>(take edit) -> vec ! vec
   let pos stop
