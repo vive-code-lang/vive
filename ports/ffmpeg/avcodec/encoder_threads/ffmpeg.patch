@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -263,4 +263,5 @@
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-encoder-threads run frame encoder workers and packet scheduling in Surface [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+@@ -2071,4 +2072,5 @@
+     libopenmpt
+     libopenvino
++    libvive_encoder_threads
+     libopus
+     libplacebo
+@@ -7348,4 +7350,8 @@
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_encoder_threads && { require_headers vive_encoder_threads.h;
++    test_ldflags -lvive_encoder_threads || die "ERROR: libvive_encoder_threads not found";
++    libvive_encoder_threads_extralibs="-lvive_encoder_threads"
++    avcodec_extralibs="$avcodec_extralibs libvive_encoder_threads_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+--- a/libavcodec/frame_thread_encoder.c
++++ b/libavcodec/frame_thread_encoder.c
+@@ -76,4 +76,7 @@
+ #undef OFF
+ 
++#if CONFIG_LIBVIVE_ENCODER_THREADS
++#include <encoder_threads_adapter.h>
++#else
+ static void * attribute_align_arg worker(void *v){
+     AVCodecContext *avctx = v;
+@@ -339,2 +342,3 @@
+     return outtask->return_code;
+ }
++#endif
