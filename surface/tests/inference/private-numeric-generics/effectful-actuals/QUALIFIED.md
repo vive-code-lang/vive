@@ -30,8 +30,9 @@ real native export requires the existing provider's declaring-module grant.
 Provider declarations match before/after. No writer actor is linked.
 
 All 24 owned executables are removed and absent: 382752 logical/393216 allocated
-bytes. Raw plan/report/Core/C/tapes remain under
-`/tmp/vive-private-template-effectful-actuals-first-20261117`; durable retention
-is pending. No implementation, purity policy, Core instruction or ABI changed.
+bytes. [Verified release evidence and restore inventory](../../../../../docs/research/results/private-template-effectful-actuals-linux-20261117.json)
+retain the plan, report, Core/C, exact tapes and unchanged provider/actor inputs.
+The isolated saved reader checks Reference publication and native event scopes
+separately without rerunning targets. No implementation, purity policy, Core instruction or ABI changed.
 Callback refusal/malformed values, resource lifecycle, performance, native proof,
 whole-agent gains and a fresh full regression are outside this finite gate.

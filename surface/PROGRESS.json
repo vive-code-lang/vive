@@ -1672,7 +1672,7 @@
       "retired_ELFs": 24,
       "retired_allocated_bytes": 393216,
       "guide": "surface/tests/inference/private-numeric-generics/effectful-actuals/QUALIFIED.md",
-      "retention": "pending366",
+      "retention": "docs/research/results/private-template-effectful-actuals-linux-20261117.json",
       "limits": "Referencepurestub publicationonly; no purecalleeentry/malformedcallback/Err/lifecycle/perf/whole-agent or newfull claim."
     },
     "private_numeric_template_auxiliaries": {

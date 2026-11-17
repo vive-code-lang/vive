@@ -57,7 +57,7 @@ Effectful caller arguments at115003/tools2512 pass135 expected statuses,
 16 Reference publications and32 native trace/publication observations. Four
 histories preserve left/right/repeated effects and exact trap prefixes. Native
 foreign grant required; unchanged Reference stub observes no events.24ELFs
-retired393216allocated bytes. Retention366 pending; no production fix needed.
+retired393216allocated bytes. Verified release evidence366 retained; no production fix needed.
 
 NEXT: #457 closed scalar auxiliary template parameters, plan67d704 and frozen
 packet56f6. Baseline candidate2/S_UNSUPPORTED at old declaration all-T gate;
