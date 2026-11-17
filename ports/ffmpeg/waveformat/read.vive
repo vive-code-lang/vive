@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# WAVEFORMAT, PCMWAVEFORMAT and extensible audio descriptions, FFmpeg 8.1.1.
+places: word
+arithmetic wrapping
+
+extern c wr_uint job width big -> value = ff_vive_wr_uint
+extern c wr_skip job bytes = ff_vive_wr_skip
+extern c wr_log job reason field = ff_vive_wr_log
+extern c wr_begin job = ff_vive_wr_begin
+extern c wr_hz job rate = ff_vive_wr_hz
+extern c wr_align job align = ff_vive_wr_align
+extern c wr_bits job bits = ff_vive_wr_bits
+extern c wr_bitrate job bitrate = ff_vive_wr_bitrate
+extern c wr_tag job tag = ff_vive_wr_tag
+extern c wr_codec job id = ff_vive_wr_codec
+extern c wr_mask job mask = ff_vive_wr_mask
+extern c wr_layout job channels = ff_vive_wr_layout
+extern c wr_guid job -> base high low = ff_vive_wr_guid
+extern c wr_guid_codec job -> id = ff_vive_wr_guid_codec
+extern c wr_extra job size -> status = ff_vive_wr_extra
+extern c wr_xma job -> count rate = ff_vive_wr_xma
+extern c wr_xma_channels job count -> channels = ff_vive_wr_xma_channels
+extern c wr_fields job -> rate id channels latm g726 = ff_vive_wr_fields
+extern c wr_lookup tag -> codec linear floating ima zork = ff_vive_wr_lookup
+extern c wr_pcm bits floating signs -> codec = ff_vive_wr_pcm
+
+namespace waveformat
+
+fn codec_id tag bits -> result
+  id, linear, floating, ima, zork = wr_lookup(tag)?
+  if !id || id >> 63 return id
+  if id == linear
+    id = wr_pcm(bits, 0, 0xfffffffe)?
+  else if id == floating
+    id = wr_pcm(bits, 1, 0)?
+  if id == ima && bits == 8 return zork
+  return id
+
+# Three Microsoft-compatible GUID suffixes use the first four bytes as a RIFF tag.
+# Other GUIDs go through the same codec registry as ASF.
+private fn extension job previous
+  valid = wr_uint(job, 2, 0)?
+  bits = previous
+  if valid != 0
+    wr_bits(job, valid)?
+    bits = valid
+  mask = wr_uint(job, 4, 0)?
+  wr_mask(job, mask)?
+  tag, high, low = wr_guid(job)?
+  standard = high == 0x00001000800000aa && low == 0x00389b71
+  ambisonic = high == 0x2107d3118644c8c1 && low == 0xca000000
+  broken = high == 0x0000000000001000 && low == 0x800000aa
+  if standard || ambisonic || broken
+    wr_tag(job, tag)?
+    id = codec_id(tag, bits)?
+    wr_codec(job, id)?
+  else
+    id = wr_guid_codec(job)?
+    wr_codec(job, id)?
+    if !id
+      wr_log(job, 4, 0)?
+
+private fn extra job size id big bits unsupported -> outcome
+  amount = wr_uint(job, 2, 0)?
+  if big
+    wr_log(job, 1, 0)?
+    return unsupported
+  remaining = size - 18
+  length = min(amount, remaining)
+  if length >= 22 && id == 0xfffe
+    extension(job, bits)?
+    length -= 22
+    remaining -= 22
+  else if length >= 12 && id == 0x1610
+    payload = wr_uint(job, 2, 0)?
+    if payload == 3
+      hz, codec, channels, latm, g726 = wr_fields(job)?
+      wr_codec(job, latm)?
+    wr_skip(job, 2)?
+    structure = wr_uint(job, 2, 0)?
+    if structure != 0
+      wr_log(job, 2, structure)?
+      return unsupported
+    wr_skip(job, 2)?
+    wr_skip(job, 4)?
+    length -= 12
+    remaining -= 12
+  if length != 0
+    ret = wr_extra(job, length)?
+    if ret >> 63 return ret
+    remaining -= length
+  if remaining != 0
+    wr_skip(job, remaining)?
+  return 0
+
+fn read job size big invalid unsupported -> outcome
+  if size < 14 || size >> 63
+    wr_log(job, 0, 0)?
+    return invalid
+  wr_begin(job)?
+  id = wr_uint(job, 2, big)?
+  bitrate = 0
+  channels = 0
+  if big || id != 0x0165
+    channels = wr_uint(job, 2, big)?
+    hz = wr_uint(job, 4, big)?
+    wr_hz(job, hz)?
+    speed = wr_uint(job, 4, big)?
+    bitrate = speed << 3
+    alignment = wr_uint(job, 2, big)?
+    wr_align(job, alignment)?
+  bits = 8
+  if size != 14
+    bits = wr_uint(job, 2, big)?
+  wr_bits(job, bits)?
+  if id == 0xfffe
+    wr_tag(job, 0)?
+  else
+    wr_tag(job, id)?
+    code = codec_id(id, bits)?
+    wr_codec(job, code)?
+  if size >= 18 && id != 0x0165
+    ret = extra(job, size, id, big, bits, unsupported)?
+    if ret >> 63 return ret
+  else if id == 0x0165 && size >= 32
+    stored = size - 4
+    ret = wr_extra(job, stored)?
+    if ret >> 63 return ret
+    count, hz = wr_xma(job)?
+    wr_hz(job, hz)?
+    bitrate = 0
+    if stored < 8 + count * 20 return invalid
+    channels = wr_xma_channels(job, count)?
+  wr_bitrate(job, bitrate)?
+  rate, code, previous, latm, g726 = wr_fields(job)?
+  if !rate || rate >> 63
+    wr_log(job, 3, rate)?
+    return invalid
+  if code == latm
+    channels = 0
+    rate = 0
+    wr_hz(job, rate)?
+  if code == g726 && rate
+    wr_bits(job, bitrate / rate)?
+  if channels != previous
+    wr_layout(job, channels)?
+  return 0
+
+fn xma_channels data:bytes streams -> total
+  sum = 0
+  for i in 0..streams
+    sum += data[25 + i * 20]
+  return sum
