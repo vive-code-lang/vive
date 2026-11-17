@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import components.vive
+places: word
+arithmetic wrapping
+
+private fn copy_path src:bytes edit dst:mutbytes, begin end at -> next okay
+  n = end - begin
+  if n > dst.len - 1 - at return at, 0
+  for i in 0..n
+    dst[at + i] = src[begin + i]
+  return at + n, 1
+
+private fn append_path src:bytes edit dst:mutbytes, begin end at root -> next okay
+  p, out = begin, at
+  if p < end && src[p] == 47
+    p += 1
+  while p < end
+    last = p
+    while last < end && src[last] != 47 && src[last] != 0
+      last += 1
+    # A caller-provided URL is NUL-terminated before it reaches resolution.
+    following = if last < end then last + 1 else last
+    len = last - p
+    if len == 1 && src[p] == 46
+      p = following
+    else if len == 2 && src.u16be[p] == 0x2e2e
+      if out - root > 1
+        out -= 1
+        while out > root && dst[out - 1] != 47
+          out -= 1
+      p = following
+    else
+      out, ok = copy_path(src, edit dst, p, following, out)?
+      if ok == 0 return out, 0
+      p = following
+  return out, 1
+
+fn url_uri_error edit dst:mutbytes, message:bytes
+  if dst.len == 0 return
+  n = min(message.len, dst.len - 1)
+  for i in 0..n
+    dst[i] = message[i]
+  dst[n] = 0
+
+fn url_uri_resolve base rel:bytes edit dst:mutbytes, dos invalid no_space -> status
+  if dst.len == 0 return no_space
+  good, bs, bu, bh, bp, path, q, f = url_uri_components(base)?
+  if good == 0
+    goto syntax
+  good, rs, ru, rh, rp, rpath, rq, rf = url_uri_components(rel)?
+  if good == 0
+    goto syntax
+  blen = base.len
+  backslash = 0
+  if dos != 0
+    file = 0
+    if blen >= 5
+      if base.u32be[0] == 0x66696c65 && base[4] == 58
+        file = 1
+    if path == 0 || file != 0 || url_uri_dos(base)? != 0
+      backslash = 1
+      if url_uri_dos(rel)? != 0
+        bs, path, q, f, blen = 0, 0, 0, 0, 0
+  keep, simplify = 0, 0
+  if rs == 0 && bs > keep
+    keep = bs
+  if rpath == 0 && path > keep
+    keep, simplify = path, 1
+  if rq == 0 && q > keep
+    keep = q
+  if rf == 0 && f > keep
+    keep = f
+  if rel.len == 0 && blen > keep
+    keep = blen
+  out, ok = copy_path(base, edit dst, 0, keep, 0)?
+  if ok == 0
+    goto truncated
+  out, ok = copy_path(rel, edit dst, 0, rpath, out)?
+  if ok == 0
+    goto truncated
+  use_base = if q > path && keep <= path && rpath == 0 then 1 else 0
+  if rq > rpath && rel[rpath] == 47
+    use_base = 0
+  base_end = q
+  if use_base != 0 && rq > rpath
+    while base_end > path
+      ch = base[base_end - 1]
+      if ch == 47 || (backslash != 0 && ch == 92)
+        goto parent_found
+      base_end -= 1
+  parent_found:
+  if keep > path || rs != 0
+    simplify = 0
+  if ru > rs
+    simplify = 1
+  if use_base == 0 && rq == rpath
+    simplify = 0
+  if simplify != 0
+    if out >= dst.len - 1
+      goto truncated
+    dst[out] = 47
+    out += 1
+    root = out
+    if use_base != 0
+      out, ok = append_path(base, edit dst, path, base_end, out, root)?
+      if ok == 0
+        goto truncated
+    if rq > rpath
+      out, ok = append_path(rel, edit dst, rpath, rq, out, root)?
+      if ok == 0
+        goto truncated
+  else
+    if use_base != 0
+      out, ok = copy_path(base, edit dst, path, base_end, out)?
+      if ok == 0
+        goto truncated
+    out, ok = copy_path(rel, edit dst, rpath, rq, out)?
+    if ok == 0
+      goto truncated
+  out, ok = copy_path(rel, edit dst, rq, rel.len, out)?
+  if ok == 0
+    goto truncated
+  dst[out] = 0
+  return 0
+  truncated:
+  url_uri_error(edit dst, "invalid:truncated")?
+  return no_space
+  syntax:
+  url_uri_error(edit dst, "invalid:syntax_error")?
+  return invalid

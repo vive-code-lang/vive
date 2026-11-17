@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-uri use checked protocol uri [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_uri
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_uri && { require libvive_url_uri vive_url_uri.h vive_url_uri_components -lvive_url_uri;
++                             avformat_extralibs="$avformat_extralibs libvive_url_uri_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/url.c
++++ b/libavformat/url.c
+@@ -37,6 +37,9 @@
+  * URL utility functions.
+  */
+ 
++#if CONFIG_LIBVIVE_URL_URI
++#include <uri_abi.h>
++#else
+ int ff_url_join(char *str, int size, const char *proto,
+                 const char *authorization, const char *hostname,
+                 int port, const char *fmt, ...)
+@@ -324,6 +327,8 @@
+     return ff_make_absolute_url2(buf, size, base, rel, HAVE_DOS_PATHS);
+ }
+ 
++#endif
++
+ AVIODirEntry *ff_alloc_dir_entry(void)
+ {
+     AVIODirEntry *entry = av_mallocz(sizeof(AVIODirEntry));
