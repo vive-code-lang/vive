@@ -662,3 +662,36 @@
 /word-divisions/roots.txt
 /word-divisions/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-collections-20261117.tar.gz
+/collection-families/binding-modules.txt
+/collection-families/count.txt
+/collection-families/edge-comparison.lean
+/collection-families/edge-differences.txt
+/collection-families/edge-modules.txt
+/collection-families/family-comparison.lean
+/collection-families/family-differences.jsonl
+/collection-families/family-modules.txt
+/collection-families/local-binding-comparison.lean
+/collection-families/local-binding-differences.txt
+/collection-families/m5-compile.json
+/collection-families/m5-worker-check.json
+/collection-families/m5-worker-runtime.json
+/collection-families/member-differences.txt
+/collection-families/member-modules.txt
+/collection-families/provider-edges.txt
+/collection-families/roots.txt
+/collection-families/timestamp/after-chains.json
+/collection-families/timestamp/after-numeric.json
+/collection-families/timestamp/after_av_rescale_rnd.c
+/collection-families/timestamp/before-chains.json
+/collection-families/timestamp/before-numeric.json
+/collection-families/timestamp/before_av_rescale_rnd.c
+/collection-families/timestamp/clock.py
+/collection-families/timestamp/m5.json
+/collection-families/timestamp/runtime.c
+/collection-families/timestamp/xeon.json
+/collection-families/worker-controls.json
+/collection-families/xeon-worker-check.json
+/collection-families/xeon-worker-runtime.json
+# end

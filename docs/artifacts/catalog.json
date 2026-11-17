@@ -3292,5 +3292,14 @@
       "bytes": 38032,
       "source_revision": "62f5f18bbc6097b61b51de87815863a17489725a"
     }
+  ],
+  "logical-surface-collections-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-collections-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 66868,
+      "source_revision": "c49ee7a635173d04a17215f578526e080685c770"
+    }
   ]
 }
