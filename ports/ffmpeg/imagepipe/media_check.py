@@ -5,8 +5,10 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 
-from build import PIPES
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from imagepipe.build import PIPES
 
 FATE = ("dds-argb dds-dxt1 dpx-probe exr-rgb-scanline-none-negative-red pictor sgi-gray16-rle "
         "sunraster-1bit-raw webp-rgb-lossless bmp-15bit bmpparser jpeg2000dec-p0_01 jpegls-2bpc "
