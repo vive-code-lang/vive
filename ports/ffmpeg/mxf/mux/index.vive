@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MXF IndexTableSegment serialization, including temporally reordered GOPs.
+import io.vive
+places: word
+arithmetic wrapping
+
+extern c stream_index ctx stream -> reordered slice frame = ff_vive_mxf_mux_stream_index
+extern c entry ctx i -> flags temporal offset slice = ff_vive_mxf_mux_entry
+extern c random_access ctx i flags = ff_vive_mxf_mux_random_access
+extern c remember ctx last_key max_gop b_count = ff_vive_mxf_mux_remember
+extern c segment_end ctx last_key next_unit = ff_vive_mxf_mux_segment_end
+extern c bad_offset ctx offset = ff_vive_mxf_mux_bad_offset
+extern c missing_frames ctx = ff_vive_mxf_mux_missing_frames
+
+private fn field ctx io tag width value
+  mxf_tag(ctx, width, tag)?
+  mxf_be(io, width, value)?
+
+private fn emit_offset ctx io offset -> bad
+  if offset + 128 > 255
+    bad_offset(ctx, offset)?
+    return 1
+  mxf_be(io, 1, offset)?
+  return 0
+
+fn mxf_mux_index ctx io tracks fixed count start prior_key prior_gop prior_b num den index_type unsupported -> status
+  if count == 0 && fixed == 0 return 0
+  mxf_ul(io, 5)? # IndexTableSegment
+  mxf_ber(io, 3, 0)?
+  pos = mxf_tell(io)?
+  mxf_tag(ctx, 16, 0x3c0a)?
+  mxf_uuid(io, index_type, start)?
+  mxf_tag(ctx, 8, 0x3f0b)?
+  mxf_be(io, 4, den)?
+  mxf_be(io, 4, num)?
+  field(ctx, io, 0x3f0c, 8, start)?
+  field(ctx, io, 0x3f0d, 8, if fixed then 0 else count)?
+  field(ctx, io, 0x3f05, 4, fixed)?
+  field(ctx, io, 0x3f06, 4, 2)?
+  field(ctx, io, 0x3f07, 4, 1)?
+  field(ctx, io, 0x3f08, 1, fixed == 0)?
+  mxf_tag(ctx, 8 + (tracks + 1) * 6, 0x3f09)?
+  mxf_be(io, 4, tracks + 1)?
+  mxf_be(io, 4, 6)?
+  mxf_zeros(io, 6)?
+  audio_size, reordered = 0, 0
+  for i in 0..tracks
+    temporal, slice, size = stream_index(ctx, i)?
+    if temporal
+      reordered = 1
+    mxf_be(io, 1, temporal)?
+    if fixed
+      mxf_be(io, 1, 0)?
+      mxf_be(io, 4, slice)?
+    else if i == 0
+      mxf_be(io, 1, 0)?
+      mxf_be(io, 4, 512)?
+    else
+      if audio_size == 0
+        audio_size = size + mxf_mux_padding(size)?
+      mxf_be(io, 1, 1)?
+      mxf_be(io, 4, (i - 1) * audio_size)?
+  if fixed == 0
+    mxf_tag(ctx, 8 + count * 15, 0x3f0a)?
+    mxf_be(io, 4, count)?
+    mxf_be(io, 4, 15)?
+    key, last, max_gop, b_count, previous = prior_key, prior_key, prior_gop, prior_b, 0
+    for i in 0..count
+      flags, ref, offset, slice = entry(ctx, i)?
+      if (flags & 0x33) == 0
+        distance = i - last
+        if (distance ^ 0x8000000000000000) > (max_gop ^ 0x8000000000000000)
+          max_gop = distance
+        last, key = key, i
+        remember(ctx, last, max_gop, b_count)?
+      delta = 0
+      if reordered && i - key != ref
+        found, j = 0, key
+        while j < count && found == 0
+          other_flags, other, other_offset, other_slice = entry(ctx, j)?
+          drop other_flags, other_offset, other_slice
+          if i - key == other
+            found = 1
+          else
+            j += 1
+        if j == count
+          missing_frames(ctx)?
+        delta = j - i
+      if emit_offset(ctx, io, delta)? return unsupported
+      if (flags & 0x30) == 0x30
+        if emit_offset(ctx, io, last - i)? return unsupported
+        b_count = max(b_count, i - previous)
+        remember(ctx, last, max_gop, b_count)?
+      else
+        if emit_offset(ctx, io, key - i)? return unsupported
+        if flags & 0x20
+          last = key
+          remember(ctx, last, max_gop, b_count)?
+        previous = i
+      if (flags & 0x33) == 0 && (flags & 0x40) && delta == 0
+        flags |= 0x80
+        random_access(ctx, i, flags)?
+      mxf_be(io, 1, flags)?
+      mxf_be(io, 8, offset)?
+      mxf_be(io, 4, if tracks > 1 then slice else 0)?
+    segment_end(ctx, key - count, start + count)?
+  mxf_mux_rewrite_length(io, pos)?
+  return 0
