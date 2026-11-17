@@ -11,6 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import fixtures
+from registered.build import NAMES
 from check import invoke, public_args
 
 
@@ -88,8 +89,9 @@ def qualify(build, stock_gen, work, seed_encoder):
         label=invoke([root/"ffprobe","-version"]).stdout.decode().splitlines()
         assert label[0].startswith("ffprobe version 8.1.1 ")
         imports=invoke(["nm","-u",root/"libavformat/mov.o"]).stdout.decode().splitlines()
-        selected=[s.strip() for s in imports if "vive_mov_" in s]
-        assert bool(selected) == (mode != "stock")
+        owned = {"vive_" + name for name in NAMES}
+        selected = sorted({s.split()[-1].lstrip("_") for s in imports if s.split()} & owned)
+        assert set(selected) == (set() if mode == "stock" else owned)
         provenance[mode] = {"tool": label[0], "mov_object_imports": selected}
     assert invoke([stock_gen/"ffmpeg","-version"]).stdout.startswith(b"ffmpeg version 8.1.1 ")
     seed=work/"seed.mp4";fixtures.video_seed(seed_encoder,seed)
@@ -125,7 +127,7 @@ def qualify(build, stock_gen, work, seed_encoder):
     errors=[packets(build/mode/"ffprobe",invalid) for mode in ("stock","vive")]
     assert errors[0][:2] == errors[1][:2] and all(b"Invalid sample field size" in x[2] for x in errors)
     return {"ffmpeg":"8.1.1","upstream":"239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
-            "core":"e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7","profiles":provenance,"files":results,
+            "profiles":provenance,"files":results,
             "stock_stream_copies":copies,"subtitle_table_sizes":sizes,"direct":direct(build,work),
             "invalid_width_exit":errors[0][0],"mutant":{"stock_packet_sizes":original,"changed_packet_sizes":changed}}
 

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../mpaudio/frame.vive
+
+places: word
+
+fn mov_mp3_parser src:bytes -> full
+  if src.len <= 4 return 0
+  header = src.u32be[0]
+  invoke mpa_valid_header header else resync
+  return 0
+  resync:
+  return 1
