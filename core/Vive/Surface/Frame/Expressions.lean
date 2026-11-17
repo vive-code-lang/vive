@@ -556,6 +556,16 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
   let (predicate,negated) := match e with
     | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
     | _ => (e,false)
+  if negated then
+    if let .call t args := predicate then
+      if t.text == "in []" then
+        if let ["else",target] := refusal then
+          let subject ← word args[0]!
+          for member in args.extract 1 args.size do
+            let next ← freshLabel
+            emit t.toSite ["eq",subject,← word member,"->",target,next]
+            mark t.toSite next
+          return
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
