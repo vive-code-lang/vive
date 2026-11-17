@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Emit the Dolby Vision reshaping curves and non-linear inverse quantization.
+import bits.vive
+places: word
+arithmetic wrapping
+
+private ambient coefficient_word f32.from_u64
+private ambient coefficient_ratio f32.div
+extern c dve_layout header -> kind shift base enhancement = ff_vive_dvemap_layout
+extern c dve_shape mapping -> space chroma nlq x y = ff_vive_dvemap_shape
+extern c dve_curve mapping c -> curve count = ff_vive_dvemap_curve
+extern c dve_pivot curve i -> value = ff_vive_dvemap_pivot
+extern c dve_method curve i -> method = ff_vive_dvemap_method
+extern c dve_poly_order curve i -> order = ff_vive_dvemap_poly_order
+extern c dve_poly_value curve i k -> value = ff_vive_dvemap_poly_value
+extern c dve_mmr curve i -> order constant = ff_vive_dvemap_mmr
+extern c dve_mmr_value curve i j k -> value = ff_vive_dvemap_mmr_value
+extern c dve_nlq_pivots mapping -> first second = ff_vive_dvemap_nlq_pivots
+extern c dve_nlq mapping c -> offset maximum slope threshold = ff_vive_dvemap_nlq
+
+private fn put_coefficient pb kind shift signed_part value
+  if kind == 0
+    integer = value >> shift
+    if signed_part != 0
+      sext high integer 32
+      dv_se pb high ?
+    else
+      dv_ue pb integer ?
+    fraction = value & ((1 << shift) - 1)
+    dv_write pb shift fraction ?
+  else if kind == 1
+    # FFmpeg converts both stored coefficient forms from an unsigned word
+    # before dividing in binary32, including signed polynomial coefficients.
+    let numerator divisor ratio:f32
+    invoke coefficient_word value numerator ?
+    scale_bits = (127 + shift) << 23
+    fp.from_bits divisor scale_bits ?
+    invoke coefficient_ratio numerator divisor ratio ?
+    raw = ratio.bits
+    dv_write pb shift raw ?
+
+private fn put_piece pb kind shift curve i method
+  dv_ue pb method ?
+  if method == 0
+    order = dve_poly_order(curve, i)?
+    power = order - 1
+    dv_ue pb power ?
+    if order == 1
+      dv_write pb 1 0 ?
+    n = order + 1
+    for k in 0..n
+      value = dve_poly_value(curve, i, k)?
+      put_coefficient pb kind shift 1 value ?
+  else if method == 1
+    order, constant = dve_mmr(curve, i)?
+    power = order - 1
+    dv_write pb 2 power ?
+    put_coefficient pb kind shift 1 constant ?
+    for j in 0..order
+      for k in 0..7
+        value = dve_mmr_value(curve, i, j, k)?
+        put_coefficient pb kind shift 1 value ?
+
+fn dovi_encode_mapping_budget mapping -> budget
+  size = 160
+  for c in 0..3
+    curve, count = dve_curve(mapping, c)?
+    i = 0
+    while i + 1 < count
+      method = dve_method(curve, i)?
+      if method == 0
+        size += 26
+      else if method == 1
+        size += 177
+      i += 1
+  return size
+
+fn dovi_encode_mapping pb header mapping
+  kind, shift, base, enhancement = dve_layout(header)?
+  space, chroma, nlq, x, y = dve_shape(mapping)?
+  dv_ue pb space ?
+  dv_ue pb chroma ?
+  for c in 0..3
+    curve, count = dve_curve(mapping, c)?
+    extra = count - 2
+    dv_ue pb extra ?
+    previous = 0
+    for i in 0..count
+      pivot = dve_pivot(curve, i)?
+      delta = pivot - previous
+      dv_write pb base delta ?
+      previous = pivot
+
+  if nlq != 0xffffffffffffffff
+    dv_write pb 3 nlq ?
+    first, second = dve_nlq_pivots(mapping)?
+    dv_write pb base first ?
+    delta = second - first
+    dv_write pb base delta ?
+  x -= 1
+  y -= 1
+  dv_ue pb x ?
+  dv_ue pb y ?
+
+  for c in 0..3
+    curve, count = dve_curve(mapping, c)?
+    i = 0
+    while i + 1 < count
+      method = dve_method(curve, i)?
+      put_piece pb kind shift curve i method ?
+      i += 1
+  if nlq != 0xffffffffffffffff
+    for c in 0..3
+      offset, maximum, slope, threshold = dve_nlq(mapping, c)?
+      dv_write pb enhancement offset ?
+      put_coefficient pb kind shift 0 maximum ?
+      if nlq == 0
+        put_coefficient pb kind shift 0 slope ?
+        put_coefficient pb kind shift 0 threshold ?
