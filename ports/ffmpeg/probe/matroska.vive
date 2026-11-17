@@ -35,8 +35,7 @@ fn probe_mkv_text(src, start stop id) -> at length
   cur = a
   next:
   guard cur != b else finish
-  byte = src[cur]
-  guard byte != 0 else finish
+  guard src[cur] != 0 else finish
   cur +%= 1
   goto next
   finish:
@@ -110,8 +109,7 @@ fn probe_m4v_profile(src, edit start, length) -> profile level
   seek:
   left = stop -% start
   if left >= 5
-    tag = src.u32be[start]
-    if tag != 0x000001b0
+    if src.u32be[start] != 0x000001b0
       start +%= 1
       goto seek
     start +%= 4

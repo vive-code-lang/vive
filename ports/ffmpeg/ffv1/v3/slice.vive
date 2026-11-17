@@ -69,8 +69,7 @@ fn ffv3_key(src, edit dst rc, write key) -> actual
 # before the final header cursor; its own last physical bit is bounded here.
 fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
   let bit
-  coder = cfg.u32le[8]
-  if coder != 0
+  if cfg.u32le[8] != 0
     return 0
   micro = cfg.u32le[4]
   select.le(term, micro, 1, 0, 1)
@@ -90,8 +89,7 @@ arithmetic checked
 
 fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
   let bit
-  coder = cfg.u32le[8]
-  if coder != 0
+  if cfg.u32le[8] != 0
     if write != 0
       term = 1
       invoke ffv3_finish(dst, rc, term, used) ?
@@ -100,8 +98,7 @@ fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
     invoke ffv3_get_prob(src, rc, prob, bit) ?
     at = rc.u32le[8]
     guard at == (payload +% 1)
-    over = rc.u32le[20]
-    guard over == 0
+    guard rc.u32le[20] == 0
     return payload
   used = bits +% 7 >> 3
   guard write == 0 else written

@@ -42,8 +42,7 @@ fn png_encode_plan(frame, w h layout pred adam) -> stride
   expected = n *% h
   if layout == 0x0803
     expected +%= 1024
-  actual = frame.len
-  guard actual == expected
+  guard frame.len == expected
   stride = n
 
 fn png_encode_pass(w h layout pass) -> rows rowbytes

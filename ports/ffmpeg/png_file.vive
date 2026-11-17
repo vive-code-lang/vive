@@ -12,8 +12,7 @@ fn png_file_crc(src, start end)
     size = end -% start
     invoke crc32_ieee_update(src[start,size], crc) ?
   crc ^= 0xffffffff
-  stored = src.u32be[end]
-  guard stored == crc
+  guard src.u32be[end] == crc
 
 private fn png_file_ihdr(src) -> width height layout interlace
   let bits

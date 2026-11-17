@@ -131,13 +131,11 @@ fn mov_edit(src, index) -> duration media_time
   static for field in [d, t]
     read src[edit at] u64be(field)
   check:
-  rate = src.u32be[at]
-  guard rate == 0x10000
+  guard src.u32be[at] == 0x10000
   return d, t
 
 fn mov_video_desc(src) -> width height
-  reference = src.u16be[6]
-  guard reference == 1
+  guard src.u16be[6] == 1
   read src[24] u16be(w, h)
   guard 0 < w, 0 < h
   return w, h

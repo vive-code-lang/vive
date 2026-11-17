@@ -353,11 +353,9 @@ fn y4m_packet(header:bytes, base pos size) -> pts
   let next
   zero = 0
   invoke y4m_marker(header, zero, next) ?
-  n = header.len
-  guard n == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
+  guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
   stride = size + 6
-  delta = pos - base
-  pts = delta / stride
+  pts = (pos - base) / stride
 
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.

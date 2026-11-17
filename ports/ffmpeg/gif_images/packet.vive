@@ -125,8 +125,7 @@ fn gif_transform_row(cur ref map:bytes, transparent, dst)
   while x < n
     value = cur[x]
     guard transparent < 256 else map_color
-    old = ref[x]
-    guard old == value else map_color
+    guard ref[x] == value else map_color
     value = transparent
     goto store
     map_color:

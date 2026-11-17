@@ -72,8 +72,7 @@ fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
   cur = at
   scan:
   guard cur != end else found
-  byte = src[cur]
-  guard byte != 0 else found
+  guard src[cur] != 0 else found
   cur += 1
   goto scan
   found:

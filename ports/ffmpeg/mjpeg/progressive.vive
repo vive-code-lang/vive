@@ -184,13 +184,11 @@ private fn jpeg_refine_ac: jpeg_signature
 fn jpeg_progress_unit(src, edit state coeff, index base bx by, edit pos byte left)
   start = 0
   jpeg_block_address(edit state, index, bx, by, edit start)?
-  ss = state[77]?
-  if ss == 0
+  if state[77]? == 0
     jpeg_progress_dc(src, edit state, edit coeff, base, start, edit pos, edit byte, edit left)?
     return
   table = state[base +% 5]?
-  ah = state[79]?
-  if ah == 0
+  if state[79]? == 0
     jpeg_progress_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?
     return
   jpeg_refine_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?

@@ -137,8 +137,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   guard eof <= 1
   n = src.len
   guard 0 < n else wait
-  byte = src[0]
-  guard byte == 80
+  guard src[0] == 80
   guard 1 < n else wait
   k = src[1]
   guard 49 <= k, k <= 54

@@ -220,8 +220,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   rows += side
   at = origin(src, stride, rows, cols, edit top, left)?
   need = side * side * unit
-  size = prediction.len
-  guard size >= need
+  guard prediction.len >= need
   dst = x + y
   if dst == 0
     zero = 0
@@ -282,8 +281,7 @@ fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) 
   guard 1 >= avg
   width = side * unit
   need = width * side
-  size = prediction.len
-  guard size >= need
+  guard prediction.len >= need
   top = 0
   left = 0
   at = origin(dest, stride, side, width, edit top, left)?

@@ -21,8 +21,7 @@ private fn reorder_take(edit bits, width, edit target)
 # At most 52 uncompressed-header bits determine reference and display order.
 # A short packet is zero-padded once, using only its declared bytes.
 fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh reason detail
-  n = src.len
-  guard n <= 268435391
+  guard src.len <= 268435391
   bits = reorder_prefix(src)?
   static for field in [v, low, high, resilient, p, show_old, at, kind, visible, flags, why, bad]
     field = 0

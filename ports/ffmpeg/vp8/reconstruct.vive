@@ -110,8 +110,7 @@ fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only) -> 
 fn vp8_add_block(edit image coeff:mutbytes, stride x y)
   at = 0
   scan:
-  val = coeff.u64le[at]
-  if val == 0
+  if coeff.u64le[at] == 0
     at +%= 8
     guard at < 32 -> scan, done
   pos = y *% stride +% x

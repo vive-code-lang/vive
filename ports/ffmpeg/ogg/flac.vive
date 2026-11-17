@@ -12,8 +12,7 @@ fn ogg_flac_ident(src, strict) -> channels rate bits bound following
   let ch hz bps block header
   n = src.len
   guard 51 <= n
-  m = src.u32be[0]
-  guard m == 0x7f464c41
+  guard src.u32be[0] == 0x7f464c41
   v = src[4]
   guard v == 0x43
   v = src[5]
@@ -182,8 +181,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     guard at == n
     rem = state.u64le[40]
     guard strict != 0 else header_progress
-    first = state.u64le[56]
-    if first == 0
+    if state.u64le[56] == 0
       guard value == 4
     if value == 4
       ch = state.u64le[8]
@@ -215,8 +213,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
   read state[8] u64le(ch, hz, bps, block)
   at, samples, end = ogg_flac_range(packet, ch, hz, bps, block, strict)?
   guard strict != 0 else put_audio
-  previous = state.u64le[48]
-  guard previous == at
+  guard state.u64le[48] == at
   guard gp != 0xffffffffffffffff else put_audio
   guard gp == end
   put_audio:
@@ -248,8 +245,7 @@ fn ogg_flac_pcm_footer(edit packet:mutbytes, strict) -> changed
   changed = 0
 
 fn ogg_flac_finish(state:bytes, strict pending eos) -> samples
-  phase = state.u64le[0]
-  guard phase == 2
+  guard state.u64le[0] == 2
   end = state.u64le[48]
   if strict == 0
     # The registered Ogg demuxer requires the first non-header packet.
@@ -260,8 +256,7 @@ fn ogg_flac_finish(state:bytes, strict pending eos) -> samples
   samples = end
 
 fn ogg_flac_shape(state:bytes) -> channels rate bits block capacity
-  phase = state.u64le[0]
-  guard phase == 2
+  guard state.u64le[0] == 2
   read state[8] u64le(ch, hz, bps, max)
   if bps <= 16
     width = 2

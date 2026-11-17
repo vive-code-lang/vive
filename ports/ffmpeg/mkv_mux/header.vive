@@ -52,8 +52,7 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   uidlen = uid.len
   if uidlen != 0
     guard uidlen == 16
-    high = uid.u64be[0]
-    if high == 0
+    if uid.u64be[0] == 0
       low = uid.u64be[8]
       guard 0 < low
     id = 0x73a4 # SegmentUUID

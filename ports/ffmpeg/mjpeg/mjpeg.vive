@@ -121,8 +121,7 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   done:
 
 private fn jpeg_grid(edit state, edit cols rows)
-  ns = state[67]?
-  if ns == 1
+  if state[67]? == 1
     index = state[356]?
     base = 0
     jpeg_component(..) ?

@@ -208,8 +208,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     key = i -% 16
     invoke synth_odd_partner(key) ?
     at = key <<% 2
-    y = tmp.u32le[at]
-    x +%= y
+    x +%= tmp.u32le[at]
     place:
     at = i
     invoke synth_destination(at) ?

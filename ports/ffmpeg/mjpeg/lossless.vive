@@ -11,17 +11,14 @@ private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
   cols = state[at]?
   at = index +% 368
   rows = state[at]?
-  row = y % rows
-  address = row *% cols +% x +% offset
+  address = (y % rows) *% cols +% x +% offset
 
 private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pred)
   at = 0
   start_y = state[85]?
-  n = state[67]?
-  if n != 1
+  if state[67]? != 1
     at = base +% 2
-    vf = state[at]?
-    start_y *%= vf
+    start_y *%= state[at]?
   if y == start_y
     if x == 0
       precision = state[11]?

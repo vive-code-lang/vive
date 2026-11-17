@@ -5,8 +5,7 @@ places: word
 places src:bytes
 
 private fn apng_sequence(src, data, edit sequence)
-  n = src.u32be[data]
-  guard n == sequence
+  guard src.u32be[data] == sequence
   sequence +%= 1
 
 # Check the frame rectangle and operation bytes before reserving any image

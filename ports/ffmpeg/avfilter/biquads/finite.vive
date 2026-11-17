@@ -28,8 +28,7 @@ private fn finite_span(data:bytes, length stride big)
 
 fn biquad_finite_row(src dst cache:bytes, samples history stride big)
   finite_span(cache, history, stride, big)?
-  separate = src.len
-  if separate == 0
+  if src.len == 0
     finite_span(dst, samples, stride, big)?
     return
   finite_span(src, samples, stride, big)?

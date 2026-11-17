@@ -117,8 +117,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   at = quant
   if n != 0
     at += 2
-  factor = cfg.u16le[at]
-  magnitude *= factor
+  magnitude *= cfg.u16le[at]
   negative = 0 - magnitude
   select.eq(magnitude, bit, 0, magnitude, negative)
   magnitude &= 65535

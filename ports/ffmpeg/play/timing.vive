@@ -47,8 +47,7 @@ fn play_wave_seek_bound(target samples packet) -> actual
   if target > samples
     if samples != 0
       last = samples - 1
-      index = last / packet
-      return index * packet
+      return (last / packet) * packet
     return 0
   actual = target
 

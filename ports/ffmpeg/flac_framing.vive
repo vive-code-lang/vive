@@ -121,8 +121,7 @@ fn flac_crc8(src, start stop) -> out
   p = start
   acc = 0
   while p != stop
-    octet = src[p]
-    acc ^= octet
+    acc ^= src[p]
     flac_crc8_entry(edit acc)?
     p += 1
   out = acc

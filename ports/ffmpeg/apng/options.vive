@@ -11,8 +11,7 @@ fn apng_dimensions(text:bytes) -> width height
   n = text.len
   invoke ascii_uint_exact(text, 0, 0xffffffffffffffff, at, w) ?
   guard 0 < w
-  c = text.u8[at]
-  guard c == 120
+  guard text.u8[at] == 120
   at += 1
   invoke ascii_uint_exact(text, at, 0xffffffffffffffff, end, h) ?
   guard end == n, 0 < h

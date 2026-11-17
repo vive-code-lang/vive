@@ -147,8 +147,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   right = suffix.len
   byte_rows_readable(first, left, suffix_at, right, row, height, pitch)?
   guard row <= stride
-  cap = dst.len
-  rows = cap / stride
+  rows = dst.len / stride
   guard height <= rows
   pad = stride - row
   guard pad == 0, big16 == 0 else init

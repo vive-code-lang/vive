@@ -87,10 +87,8 @@ private fn eac3_map(packet, mode)
 # convertible independent frames. E-AC-3's substream id must be zero.
 private fn ac3_header(packet) -> kind span
   # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
-  length = packet.len
-  guard length < 268435392
-  sync = packet.u16be[0]
-  guard sync == 0x0b77
+  guard packet.len < 268435392
+  guard packet.u16be[0] == 0x0b77
   at = 5
   id = core_octet(packet, at)?
   id >>= 3

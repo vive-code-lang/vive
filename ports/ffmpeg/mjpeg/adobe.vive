@@ -69,8 +69,7 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
 # A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
 # the stock 16-bit fourth-plane resizer can expose bytes from the coded block.
 fn jpeg_prepare_alpha(edit state, dst)
-  flag = state[13]?
-  if flag != 0
+  if state[13]? != 0
     at = state[387]?
     at <<%= 1
     end = state[4]?

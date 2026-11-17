@@ -155,8 +155,7 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
   v = cfg[0]
   level = cfg[4]
   if v != 0
-    segment = mb[0]
-    at = segment <<% 1
+    at = mb[0] <<% 1
     at +%= 24
     delta = cfg.u16le[at]
     sext(delta, delta, 16)

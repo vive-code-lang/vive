@@ -148,8 +148,7 @@ fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
   at = first + 3
   x = 0
   while x < width
-    byte = src[at]
-    guard byte == 0 else present
+    guard src[at] == 0 else present
     at += 4
     x += 1
   first += pitch

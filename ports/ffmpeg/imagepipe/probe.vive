@@ -144,8 +144,7 @@ fn imagepipe_gray(src name:bytes, yuv) -> score
   suffix = 0
   guard length >= 7 else choose
   at = length - 7
-  dot = name.u8[at]
-  guard dot == 46 else choose
+  guard name.u8[at] == 46 else choose
   at += 1
   word = name.u32be[at]
   word |= 0x20202020

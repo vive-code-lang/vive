@@ -41,8 +41,7 @@ private fn wv_flush_parts(edit dst, edit writer, state)
     bits_le_append(edit dst, edit writer, one, part)?
     reset:
     state.u32le[8] = 0
-  held = state.u32le[16]
-  if held != 0
+  if state.u32le[16] != 0
     bits_le_append(.., 1, 0) ?
     state.u32le[16] = 0
   count = state.u32le[20]
@@ -60,8 +59,7 @@ private fn wv_flush_parts(edit dst, edit writer, state)
 # low word. Write them together when possible. The original sequence handles
 # long words and reproduces partial writes if a complete append does not fit.
 private fn wv_flush_words(edit dst, edit writer, edit state)
-  zeros = state.u32le[12]
-  guard zeros == 0 else slow
+  guard state.u32le[12] == 0 else slow
   ones = state.u32le[8]
   guard ones < 16 else slow
   held = state.u32le[16]
@@ -200,8 +198,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   one &= 0xffffffff
   state.u32le[8] = one
   wv_residual_tail(state, sample, edit sign, low, high)?
-  again = state.u32le[16]
-  if again == 0
+  if state.u32le[16] == 0
     wv_flush_words(edit dst, edit writer, edit state)?
 
 private fn wv_encode_rows(edit state dst, edit writer, left right:bytes, samples stereo big)

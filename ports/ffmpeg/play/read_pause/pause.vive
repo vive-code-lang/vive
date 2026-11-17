@@ -8,8 +8,7 @@ places: word
 fn play_pause_match(text:bytes, url) -> matched
   hit = 0
   if url == 0
-    size = text.len
-    guard size == 4 else done
+    guard text.len == 4 else done
     invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?
     goto done
   invoke ascii_prefix(text, 0, "mmsh:", 0, hit) ?

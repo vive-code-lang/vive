@@ -153,8 +153,7 @@ arithmetic checked
 # each of two separate lanes into unsigned order before restoring its sign.
 private fn signed_u32_pair(val raw) -> out
   x = raw & 0xffffffff
-  pair = ((x << 16) | x) & 0x0000ffff0000ffff
-  return (pair + 0x7ffff0007ffff000) ^ 0x8000000080000000
+  return ((((x << 16) | x) & 0x0000ffff0000ffff) + 0x7ffff0007ffff000) ^ 0x8000000080000000
 
 fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
   let a b pair

@@ -7,8 +7,7 @@ places: word
 places src:bytes
 
 fn vvc_annexb_existing(src) -> pass
-  n = src.len
-  if n < 23
+  if src.len < 23
     return 1
   pass = nal_start_coded(src)?
 
@@ -52,8 +51,7 @@ private fn vvc_ptl(src, edit pos, job)
   if constraints > 1
     size = constraints -% 1
     skip(src, edit pos, size)?
-  layers = format >> 4 & 7
-  if layers > 1
+  if (format >> 4 & 7) > 1
     # The original consumes the presence byte, but no sublayer level bytes.
     skip(src, edit pos, 1)?
   octet(src, edit pos, edit profiles)?

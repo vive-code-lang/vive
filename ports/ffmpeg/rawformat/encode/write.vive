@@ -29,8 +29,7 @@ fn rawenc_data_streams(count) -> accepted
 # MP4-to-Annex-B when a first packet of at least five bytes lacks a start code.
 fn rawenc_filter(packet:bytes, always) -> install
   if always == 0
-    n = packet.len
-    guard n >= 5 else passthrough
+    guard packet.len >= 5 else passthrough
     code = packet.u32be[0]
     guard code != 1 else passthrough
     code >>= 8

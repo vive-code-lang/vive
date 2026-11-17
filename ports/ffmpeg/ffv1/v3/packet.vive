@@ -24,8 +24,7 @@ fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, 
   zero = 0
   if write == 0
     n = src.len
-    ec = cfg.u32le[80]
-    if ec != 0
+    if cfg.u32le[80] != 0
       error = payload +% 3
       error = src[error]
       guard error == 0

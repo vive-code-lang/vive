@@ -9,8 +9,7 @@ arithmetic wrapping
 
 # FFmpeg AV_PIX_FMT_PAL8 uses 256 native-order ARGB words. GIF uses RGB triplets.
 fn gif_palette_alpha(palette, big) -> index
-  n = palette.len
-  guard n == 1024
+  guard palette.len == 1024
   chosen = 256
   least = 128
   i = 0
@@ -47,8 +46,7 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
     j = 0
     while j != used
       offset = j << 2
-      candidate = colors.u32le[offset]
-      guard candidate != color else mapped
+      guard colors.u32le[offset] != color else mapped
       j += 1
     offset = j << 2
     colors.u32le[offset] = color

@@ -8,8 +8,7 @@ places src:bytes
 
 # The HEVC registry forwards every header shorter than the 23-byte hvcC prefix.
 fn hevc_annexb_existing(src) -> pass
-  n = src.len
-  if n < 23
+  if src.len < 23
     return 1
   pass = nal_start_coded(src)?
 

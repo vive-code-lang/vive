@@ -7,8 +7,7 @@ places data:bytes
 fn gif_demux_probe(data)
   gif_signature(data)?
   bytes.read(width, data, GifScreen.width) ?
-  size = data.len
-  if size == 9
+  if data.len == 9
     # The registered AVProbeData convention pads the missing high byte with zero.
     height = data[8]
     goto check

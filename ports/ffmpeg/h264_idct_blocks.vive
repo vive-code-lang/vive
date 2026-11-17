@@ -342,8 +342,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   coeff(block, .., first) ?
   if paired == 1
     scan ^= 1
-    neighbor = nnz[scan]
-    hits += neighbor
+    hits += nnz[scan]
     guard hits == 0 -> intra_dc, full
   if kind != 0
     guard kind == 2 else intra

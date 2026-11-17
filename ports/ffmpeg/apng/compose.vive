@@ -123,8 +123,7 @@ fn apng_mode(src:bytes, first w h fw fh ops clear) -> effective
       guard (ops >> 8) != 1 else source
       opaque:
       guard clear != 255 else source
-      depth = src[24]
-      guard depth <= 8
+      guard src[24] <= 8
     return ops
     source:
     mode = ops & 0xff00

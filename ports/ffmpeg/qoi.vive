@@ -237,8 +237,7 @@ private fn qoi_flush(edit dst, edit pos run)
 private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
   let slot
   qoi_hash(..) ?
-  old = table[slot]?
-  if old == px
+  if table[slot]? == px
     qoi_put(.., slot) ?
     return
   table[slot] = px

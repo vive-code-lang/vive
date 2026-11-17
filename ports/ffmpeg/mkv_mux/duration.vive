@@ -20,8 +20,7 @@ private fn mkv_clock_fields(text, start first colon) -> finish seconds
   width = middle - i
   guard width <= 2, b <= 59
   if middle < size
-    ch = text[middle]
-    guard ch != 58 else hours
+    guard text[middle] != 58 else hours
   width = colon - start
   guard width <= 2, first <= 59
   n = first * 60
@@ -126,8 +125,7 @@ private fn mkv_duration_positive(text) -> us
   nonnegative:
   guard outer == 0
   bound = 0x7fffffffffffffff
-  cap = bound - fraction
-  limit = cap / scale
+  limit = (bound - fraction) / scale
   guard whole <= limit
   n = whole * scale
   us = n + fraction

@@ -163,8 +163,7 @@ fn ffv3_get_prob(src, rc, probability) -> bit
   pos = rc.u32le[8]
   limit = rc.u32le[24]
   if pos < limit
-    byte = src[pos]
-    low +%= byte
+    low +%= src[pos]
     pos +%= 1
     rc.u32le[8] = pos
     goto save

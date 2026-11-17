@@ -377,8 +377,7 @@ private fn imdct_limit(hybrid:bytes) -> count
   base = 2232
   scan:
   at -= 4
-  x = hybrid.u32le[at]
-  guard x == 0 else done
+  guard hybrid.u32le[at] == 0 else done
   guard at == base else scan
   bands -= 1
   guard bands != 2 else done

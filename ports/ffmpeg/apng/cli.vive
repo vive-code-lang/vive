@@ -21,8 +21,7 @@ fn apng_pipe_count(src) -> control frames
   invoke png_file_chunk(src, at, kind, size, data, next) ?
   if kind == 0x6163544c
     guard actl == 0, size == 8
-    old = src.u32be[data]
-    guard old == 0xffffffff
+    guard src.u32be[data] == 0xffffffff
     start = at + 4
     end = next - 4
     invoke png_file_crc(src, start, end) ?

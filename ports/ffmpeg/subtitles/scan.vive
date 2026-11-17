@@ -35,6 +35,5 @@ fn subtitle_scan_decimal(src:bytes, edit pos, signed max continues, edit state v
   done:
 
 fn subtitle_scan_literal(src:bytes, edit pos, want)
-  c = src[pos]
-  guard c == want
+  guard src[pos] == want
   pos +%= 1

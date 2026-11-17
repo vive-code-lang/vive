@@ -300,8 +300,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
   n = src.len
   sps = extra.u16be[6]
   ppsAt = sps + 8
-  count = extra[ppsAt]
-  guard count == 1
+  guard extra[ppsAt] == 1
   ppsAt += 1
   read extra[edit ppsAt] u16be(pps)
   pos = 0

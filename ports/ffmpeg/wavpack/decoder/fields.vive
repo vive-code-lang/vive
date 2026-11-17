@@ -36,8 +36,7 @@ private fn weight: weight_signature
 
 signature wv_signature(data, edit state, terms stereo)
 fn wv_weight_fields: wv_signature
-  size = data.len
-  count = size >>% stereo
+  count = data.len >>% stereo
   guard count <= terms
   i = 0
   pos = 0
@@ -100,8 +99,7 @@ arithmetic wrapping
 fn wv_median_fields(data, edit state, stereo)
   channels = stereo + 1
   needed = channels * 6
-  size = data.len
-  guard size == needed
+  guard data.len == needed
   ch = 0
   pos = 0
   while ch < channels

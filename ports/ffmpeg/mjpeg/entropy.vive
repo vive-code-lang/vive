@@ -20,8 +20,7 @@ fn jpeg_bit(src, edit pos byte left bit)
   read src[edit pos] u8(byte)
   left = 8
   guard byte == 255 else take
-  stuffed = src[pos]
-  guard stuffed == 0
+  guard src[pos] == 0
   pos +%= 1
   take:
   left -%= 1
@@ -91,8 +90,7 @@ fn jpeg_extend(src, width, edit pos byte left value)
 
 fn jpeg_coefficient(src, table k, edit value, edit block:owner)
   at = table -% 1
-  spec = src[at]
-  if spec < 16
+  if src[at] < 16
     at = table +% k
     quant = src[at]
     goto store

@@ -20,8 +20,7 @@ fn wav_stream_start(src:bytes) -> remaining
 # seen is a bitset in the same order. A finite RIFF must contain each
 # complete chunk, including its mandatory padding, before the next header.
 fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
-  available = src.len
-  if available == 0
+  if src.len == 0
     guard seen == 3
     if left != 0
       guard left == 0xffffffffffffffff

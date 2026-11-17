@@ -10,8 +10,7 @@ places src:bytes
 # the first 12 bytes. Wide containers get their real bound from ds64.
 fn wav_container_start(src, strict) -> kind left
   tag = src.u32le[0]
-  form = src.u32le[8]
-  guard form == 0x45564157
+  guard src.u32le[8] == 0x45564157
   if tag != 0x46464952
     if tag != 0x34364652
       guard tag == 0x34365742 -> bw64, rifx
@@ -155,8 +154,7 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   # checked classic PCM extension with no private payload.
   guard strict == 1, 18 <= size
   at = base +% 16
-  extra = src.u16be[at]
-  guard extra == 0
+  guard src.u16be[at] == 0
   codec:
   if code == 1
     guard 8 <= bits, bits <= 32
@@ -386,8 +384,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   if kind == 0
     action, length, pad, next, flags = wav_stream_chunk(src, left, seen)?
     return
-  available = src.len
-  if available == 0
+  if src.len == 0
     guard seen == 3
     if left != 0
       guard left == 0xffffffffffffffff

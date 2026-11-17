@@ -101,8 +101,7 @@ fn dvd_send(samples spb block) -> blocks packet
 # FFmpeg's frame allocation fails before changing the private carry storage.
 fn dvd_receive(bytes carry block spb) -> samples prefix joined direct tail_at tail_size
   guard carry < block
-  total = bytes + carry
-  count = total / block
+  count = (bytes + carry) / block
   want = block - carry
   head = min(bytes, want)
   select.eq(head, carry, 0, 0, head)

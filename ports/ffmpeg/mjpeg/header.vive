@@ -400,14 +400,12 @@ private fn jpeg_select(src, edit state, profile index base spec ss ah)
   offset = 0
   guard profile != 195 else selectors
   at = base +% 3
-  id = state[at]?
-  at = id +% 16
+  at = state[at]? +% 16
   quant = state[at]?
   guard 0 < quant
   if profile == 192
     at = quant -% 1
-    byte = src[at]
-    guard byte < 16
+    guard src[at] < 16
   at = index +% 352
   offset = state[at]?
   guard offset == 0 else selectors
@@ -563,8 +561,7 @@ private fn jpeg_scan_component(edit state, n id, edit index base)
   index = 0
   search:
   jpeg_component(..) ?
-  named = state[base]?
-  if named != id
+  if state[base]? != id
     index += 1
     guard index < n
     goto search
@@ -573,8 +570,7 @@ private fn jpeg_scan_component(edit state, n id, edit index base)
 # It does not rescale the samples. Above eight bits the native storage already
 # has one shared YUV format name, independent of color range.
 private fn jpeg_range_layout(edit state)
-  flag = state[87]?
-  guard flag != 0 else done
+  guard state[87]? != 0 else done
   mode = state[3]?
   guard 1 <= mode else done
   if mode <= 3
@@ -701,8 +697,7 @@ private fn jpeg_comment(src, edit state, pos end)
   read:
   n = end - pos
   guard n >= 9 else done
-  word = src.u64be[pos]
-  guard word == 0x43533d4954553630 else done
+  guard src.u64be[pos] == 0x43533d4954553630 else done
   at = pos + 8
   byte = src[at]
   guard byte == 49 else done
