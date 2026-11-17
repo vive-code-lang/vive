@@ -22,41 +22,43 @@ private def assignWord (s : Site) (dest : Option String) (value : String) : Comp
 
 private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
+  let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
+      ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
   -- Checked addition observes the sum before it can publish the assignment.
-  let out ← resultPlace (if t.text == "+" then none else dest)
-  if let some cmp := comparison? t.text then
+  let out ← resultPlace (if op == "+" then none else dest)
+  if let some cmp := comparison? op then
     let (op,l,r) := cmp.operands x y
     emit s ["select." ++ op,out,l,r,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
     return out
-  match t.text with
+  match op with
   | "+" | "+%" =>
     emit s ["add",out,x,y]
-    if t.text == "+" then
+    if op == "+" then
       emit s ["le",x,out,"?"]
       return ← assignWord s dest out
   | "-" | "-%" =>
-    if t.text == "-" then emit s ["le",y,x,"?"]
+    if op == "-" then emit s ["le",y,x,"?"]
     emit s ["sub",out,x,y]
   | "*" | "*%" =>
-    if t.text == "*" then
+    if op == "*" then
       let high ← freshWord
       emit s ["mulhi",high,x,y]
       emit s ["eq",high,"0","?"]
     emit s ["mul",out,x,y]
   | "/" | "%" =>
     let other ← freshWord
-    let (q,r) := if t.text == "/" then (out,other) else (other,out)
+    let (q,r) := if op == "/" then (out,other) else (other,out)
     emit s ["divmod",q,r,x,y,"?"]
-  | "<<%" | ">>%" => emit s [if t.text == "<<%" then "shl" else "shr",out,x,y]
+  | "<<%" | ">>%" => emit s [if op == "<<%" then "shl" else "shr",out,x,y]
   | "<<" | ">>" =>
     if let some count := y.toNat? then
       if count >= 64 then emit s ["le",y,"63","?"]
     else emit s ["le",y,"63","?"]
-    if t.text == "<<" then
+    if op == "<<" then
       let limit ← freshWord
       emit s ["shr",limit,toString wordMax,y]
       emit s ["le",x,limit,"?"]
-    emit s [if t.text == "<<" then "shl" else "shr",out,x,y]
+    emit s [if op == "<<" then "shl" else "shr",out,x,y]
   | "&" => emit s ["and",out,x,y]
   | "^" => emit s ["xor",out,x,y]
   | "|" => emit s ["or",out,x,y]

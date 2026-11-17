@@ -99,6 +99,23 @@ proc caller in val x:word a?:word b?:word accepted?:word ok = a b accepted err =
 end
 """, [WORD])
         assert observe(fn, 17) == (3, 17, 1)
+    with tempfile.TemporaryDirectory() as directory:
+        source = os.path.relpath(Path(__file__).with_suffix(".vive").resolve(), Path(directory).resolve())
+        fn = export(Path(directory), f"""import {source}
+proc caller in val x:word val k:word a?:word b?:word accepted?:word ok = a b accepted err =
+  locals checked:word
+  call wrap_lanes x k a b ?
+  call checked_increment x checked -> fits overflow
+fits: set accepted 1
+  return ok
+overflow: set accepted 0
+  return ok
+end
+""", [WORD, WORD])
+        mask = 2**64 - 1
+        for x in (0, 1, 2**63, mask):
+            for shift in (0, 63, 64, 65):
+                assert observe(fn, x, shift) == ((x + 1) & mask, ((x * 3 - 1) << (shift % 64)) & mask, x != mask)
     print("Core callers observed both tuple outputs and partial decoder results on refusal.")
 
 
