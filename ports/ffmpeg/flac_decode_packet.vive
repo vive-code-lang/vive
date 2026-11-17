@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg FLAC packet handling, copyright 2003 Alex Beregszaszi.
 import flac_decode_header.vive
+import flac_framing.vive
 import flac_decode_output.vive
 import flac_layout.vive
 
@@ -17,7 +18,7 @@ extern c reserve_pcm job channels max_block -> status = ff_vive_flac_reserve
 extern c noescape reconstruct job src expected channels bps block assignment first crc_mode buggy -> pcm_used consumed crc_action = ff_vive_flac_reconstruct
 extern c request_frame job block -> status width planar = ff_vive_flac_request_frame
 extern c deliver_plane job pcm_used channels plane planar input_width width = ff_vive_flac_deliver_plane
-extern c diagnose job crc = ff_vive_flac_diagnose
+extern c diagnose job event first second = ff_vive_flac_diagnose
 
 namespace flac
 
@@ -63,11 +64,8 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
     consumed = metadata_bytes(src)?
     return consumed, 0
 
-  if try invoke decode_header(src, first, block, assignment, channels, header_rate, header_bps, number, variable)
-    goto audio
-  diagnose(job, 0)?
-  return invalid, 0
-  audio:
+  let first block assignment channels header_rate header_bps number variable issue arg
+  invoke flac_inspect_frame_fields src 0 0 first block assignment channels header_rate header_bps number variable issue arg else bad_header
   old_channels = state[1]
   old_bps = state[2]
   old_max = state.u16le[3]
@@ -81,6 +79,8 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
         return rc, 0
   bps, rate, max_block, stage = frame_context(..)?
   if stage == 1
+    event = if old_bps then 3 else 2
+    diagnose(job, event, 0, 0)?
     return invalid, 0
   if !old_bps
     state[2] = bps
@@ -89,6 +89,8 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
     set_format(..)?
   state.u16le[3] = max_block
   if stage
+    event = if stage == 2 then 4 else 5
+    diagnose(job, event, block, max_block)?
     return invalid, 0
   state.u32le[5] = rate
   set_rate(..)?
@@ -100,10 +102,14 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
 
   input_width = decode_width(bps, 0)?
   expected = block * channels * input_width
-  pcm_used, consumed, crc_action = reconstruct(..)?
+  if try invoke reconstruct(job, src, expected, channels, bps, block, assignment, first, crc_mode, buggy, pcm_used, consumed, crc_action)
+    goto decoded
+  diagnose(job, 6, 0, 0)?
+  return invalid, 0
+  decoded:
   guard pcm_used == expected, 0 < consumed, consumed <= src.len else bad_counts
   if crc_action
-    diagnose(job, 1)?
+    diagnose(job, 1, 0, 0)?
     if crc_action == 2
       return invalid, 0
   rc, width, planar = request_frame(..)?
@@ -115,5 +121,8 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
     deliver_plane(..)?
     plane += 1
   return consumed, 1
+  bad_header:
+  diagnose(job, issue, arg, 0)?
+  return invalid, 0
   bad_counts:
   return external, 0

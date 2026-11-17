@@ -45,7 +45,7 @@ bool ff_vive_flac_set_rate(uint64_t job, uint64_t rate);
 bool ff_vive_flac_set_depth(uint64_t job, uint64_t depth);
 bool ff_vive_flac_set_format(uint64_t job, uint64_t width);
 bool ff_vive_flac_reserve(uint64_t job, uint64_t channels, uint64_t bound, uint64_t *status);
-bool ff_vive_flac_diagnose(uint64_t job, uint64_t crc);
+bool ff_vive_flac_diagnose(uint64_t job, uint64_t event, uint64_t first, uint64_t second);
 bool ff_vive_flac_reconstruct(uint64_t job, const uint8_t *src, size_t size, uint64_t expected,
                               uint64_t channels, uint64_t bps, uint64_t block, uint64_t assignment,
                               uint64_t first, uint64_t crc_mode, uint64_t buggy,

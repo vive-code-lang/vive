@@ -114,11 +114,29 @@ bool ff_vive_flac_deliver_plane(uint64_t job, uint64_t pcm_used, uint64_t channe
                                   channels, ch, planar, input_width, width, HAVE_BIGENDIAN);
 }
 
-bool ff_vive_flac_diagnose(uint64_t job, uint64_t crc)
+bool ff_vive_flac_diagnose(uint64_t job, uint64_t event, uint64_t first, uint64_t second)
 {
     FlacDecodeJob *j = flac_job(job);
-    if (crc) av_log(j->ctx, AV_LOG_ERROR, "CRC error at PTS %"PRId64"\n", j->packet->pts);
-    else     av_log(j->ctx, AV_LOG_ERROR, "invalid frame header\n");
+    switch (event) {
+    case 1:
+        av_log(j->ctx, AV_LOG_ERROR, "CRC error at PTS %"PRId64"\n", j->packet->pts);
+        return true;
+    case 2: av_log(j->ctx, AV_LOG_ERROR, "bps not found in STREAMINFO or frame header\n"); break;
+    case 3: av_log(j->ctx, AV_LOG_ERROR, "switching bps mid-stream is not supported\n"); break;
+    case 4: av_log(j->ctx, AV_LOG_ERROR, "blocksize %"PRIu64" > %"PRIu64"\n", first, second); break;
+    case 5: av_log(j->ctx, AV_LOG_ERROR, "sample rate not found in STREAMINFO or frame header\n"); break;
+    case 7: av_log(j->ctx, AV_LOG_ERROR, "invalid sync code\n"); break;
+    case 8: av_log(j->ctx, AV_LOG_ERROR, "invalid channel mode: %"PRIu64"\n", first); break;
+    case 9: av_log(j->ctx, AV_LOG_ERROR, "invalid sample size code (%"PRIu64")\n", first); break;
+    case 10: av_log(j->ctx, AV_LOG_ERROR, "broken stream, invalid padding\n"); break;
+    case 11: av_log(j->ctx, AV_LOG_ERROR, "sample/frame number invalid; utf8 fscked\n"); break;
+    case 12: av_log(j->ctx, AV_LOG_ERROR, "reserved blocksize code: 0\n"); break;
+    case 13: av_log(j->ctx, AV_LOG_ERROR, "illegal sample rate code %"PRIu64"\n", first); break;
+    case 14: av_log(j->ctx, AV_LOG_ERROR, "header crc mismatch\n"); break;
+    }
+    if (event >= 7)
+        av_log(j->ctx, AV_LOG_ERROR, "invalid frame header\n");
+    av_log(j->ctx, AV_LOG_ERROR, "decode_frame() failed\n");
     return true;
 }
 
