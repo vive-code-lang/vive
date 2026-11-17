@@ -275,7 +275,8 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     let start := i
     while i < tokens.size - 1 && tokens[i]!.line == first.line do i := i+1
     let line := tokens.extract start i
-    let arm := if line.size > 1 && line[1]!.text == "=>" then some 1 else none
+    let arm := if line[1]?.any (·.text == "=>") then some 1
+      else if line[1]?.any (·.text == "|") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
     pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
     if let some recovery := line.findIdx? (·.text == "or") then
@@ -299,6 +300,17 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
         pending := false
         continue
     if let some arrow := arm then
+      -- A constant return needs no shared computation. Keeping that exit at
+      -- each byte match lets the extent dispatch specialize its own bucket.
+      if first.text.startsWith "\"" && arrow > 1 && line.size == arrow+2 && line.back!.text.front.isDigit then
+        let alternatives := line.extract 0 arrow
+        if alternatives.size % 2 == 1 && alternatives.toList.zipIdx.all (fun (key,i) =>
+            if i % 2 == 0 then key.text.startsWith "\"" else key.text == "|") then
+          for key in alternatives do
+            if key.text == "|" then continue
+            result := result ++ #[key.toSite.token "case",key,line[arrow]!,key.toSite.token "{",
+              key.toSite.token "return",line.back!,key.toSite.token ";",key.toSite.token "}"]
+          continue
       result := result.push (first.toSite.token "case") ++ line.extract 0 (arrow+1)
       if !pending then
         let body := line.extract (arrow+1) line.size

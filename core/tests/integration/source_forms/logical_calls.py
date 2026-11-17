@@ -37,6 +37,29 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private fn count(edit visits, n) -> value
+  visits +%= 1
+  return n
+fn caller(name:bytes, n) -> visits category chosen
+  visits = 0
+  match count(edit visits, n)?
+    2 | 5 | 6 => chosen = 1
+    6 | 9 => chosen = 2
+    _ => chosen = 0
+  match name
+    "small" | "x" =>
+      visits +%= 1
+      category = 11
+    "x" | "other" => category = 12
+    _ => category = 13
+""", [c.c_void_p, c.c_size_t, WORD])
+        for name, n, expected in [(b"x", 6, (2, 11, 1)), (b"small", 9, (2, 11, 2)),
+                                   (b"other", 2, (1, 12, 1)), (b"", 7, (1, 13, 0))]:
+            data = c.create_string_buffer(name)
+            assert observe(fn, data, len(name), n) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 private record Leaf cells:slots<word> used:word
 private record Branch leaf:Leaf
 private record Tree branch:Branch
