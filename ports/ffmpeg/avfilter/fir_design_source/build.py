@@ -2,7 +2,7 @@
 from pathlib import Path
 import shutil
 
-from avfilter.fir_sources.support import add_window_math, install_headers
+from avfilter.fir_sources.support import install_headers
 from avutil.local_exports import archive_exports
 from bsf import annexb_build
 
@@ -19,16 +19,15 @@ COMPONENTS = (FILTERS, "--enable-filter=afireqsrc,aformat,aresample",
 
 def build_library(out, core, native, cc, flags, local):
     install_headers(out)
-    for header in ("fir_design_source.h", "fir_design_adapter.h"):
-        shutil.copyfile(HERE / header, out / header)
+    for header in (HERE / "fir_design_source.h", HERE / "fir_design_adapter.h", FIR / "vive_fir_points.h"):
+        shutil.copyfile(header, out / header.name)
     design, stream, window = HERE / "design.vive", HERE / "stream.vive", FIR / "window.vive"
     groups = ((design, DESIGN, (design,)), (stream, STREAM, (stream,)),
               (window, ("afirsrc_window",), (window, HERE.parents[1] / "avutil/bessel/bessel.vive")))
-    archive = archive_exports(out, native, core / "runtime", cc, "fir_design_source.h",
-                              "libvive_fir_design_source.a", groups,
-                              ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags),
-                              procedures={"afirsrc_window": "fir_window"})
-    return add_window_math(archive, cc, flags)
+    return archive_exports(out, native, core / "runtime", cc, "fir_design_source.h",
+                           "libvive_fir_design_source.a", groups,
+                           ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags),
+                           procedures={"afirsrc_window": "fir_window"})
 
 
 def library(out, native, cc, runtime):

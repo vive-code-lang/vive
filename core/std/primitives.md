@@ -25,6 +25,13 @@ Use `call_expr` when a strict expression must run at a native scalar function bo
 
 An explicit conversion inside a formula declares the original type of that input. For example, `f64.native_expr from_u64(x0)` receives a Core word, passes a `uint64_t` to the native function and converts it to binary64 using the driver's policy. A formula can combine `from_f32(x0)` with an ordinary binary64 `x1`, or use `from_i32`, `from_u32` or `from_i64` for a signed or unsigned integer. Narrow integer input limits are checked at entry. Repeated occurrences of an input have one source type.
 
+A `native_expr` can return several results at the same precision. For example,
+`private ambient circle f32.native_expr [sin(x0), cos(x0)]` publishes the sine
+first and the cosine second. All formulas share the same typed inputs. The C
+backend evaluates the formulas in source order in one private helper, allowing
+the platform compiler to combine related library calls. The ordinary checked
+caller receives each result in its own fresh slot. [Mixed-input and grouped-result example](../tests/integration/ambient_groups/groups.vive)
+
 Use `ambient_f32_unit_scale` to multiply a factor up to 2,147,483,520 by a fraction from zero through one and truncate the result. The input bounds establish that the signed result fits. `ambient_f32_round_i32` rounds to an integer in the caller’s rounding mode. Grant `ambient_f32.vive` with `--trust-foreign-module` when exporting these instructions. The native compiler emits the operations inline under strict floating-point settings. Existing builds can remove `-include core/runtime/ambient_f32.h`.
 
 `byte_rows_within` tests whether every row lies in one allocation. It accepts an offset, capacity, row width, count and signed byte stride. Zero rows or zero width touch no bytes. For three five-byte rows beginning at byte 16 with stride −8, a 21-byte allocation suffices, and 20 bytes do not. [Source](strided_range.vive) · [Signed 128-bit reference](../bench/strided-range/check.c)

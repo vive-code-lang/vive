@@ -4,10 +4,10 @@
 static av_cold int config_props(AVFilterLink *out)
 {
     ANoiseSrcContext *s = out->src->priv;
-    uint8_t workspace[88], digest[16];
+    uint8_t block[64];
     uint64_t seed;
     if (!vive_source_noise_seed(s->rng, sizeof(s->rng), s->history, sizeof(s->history),
-                                workspace, sizeof(workspace), digest, sizeof(digest), s->seed,
+                                block, sizeof(block), s->seed,
                                 av_double2int(s->amplitude), av_double2int(s->density), s->color, &seed))
         return AVERROR_BUG;
     s->seed = seed;

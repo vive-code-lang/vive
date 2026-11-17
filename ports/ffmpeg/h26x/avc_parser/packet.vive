@@ -22,7 +22,7 @@ extern c packet_bad_size call size remaining = vv_avcp_bad_size
 extern c packet_missing call size = vv_avcp_missing
 
 fn avc_packet_nals src:bytes call avc width oom -> status
-  let cursor limit
+  let cursor limit count
   cursor = 0
   size = src.len
   limit = if avc then 0 else size
@@ -31,16 +31,10 @@ fn avc_packet_nals src:bytes call avc width oom -> status
   packet_reserve call size else unavailable
   next:
   if cursor >= limit
-    guard width < (size - cursor) else exhausted
-    count = 0
-    repeat_width = width
-    while repeat_width != 0
-      octet = src[cursor]
-      count = (count << 8 | octet) & 0xffffffff
-      cursor += 1
-      repeat_width -= 1
-    remaining = size - cursor
-    guard count != 0, count <= remaining else invalid_size
+    end, count, error = h264_nal_length(src, cursor, width)?
+    cursor = end
+    guard error != 1 else exhausted
+    guard error == 0 else invalid_size
     limit = cursor + count
   else
     span = limit - cursor
@@ -76,6 +70,7 @@ fn avc_packet_nals src:bytes call avc width oom -> status
   packet_slice call else error
   goto success
   invalid_size:
+  remaining = size - cursor
   packet_bad_size call count remaining ?
   exhausted:
   if size >= 4

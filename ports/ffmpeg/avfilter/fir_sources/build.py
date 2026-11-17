@@ -4,7 +4,7 @@ import shutil
 
 from avutil.local_exports import archive_exports
 from bsf import annexb_build
-from .support import add_window_math, install_headers
+from .support import install_headers
 
 HERE = Path(__file__).resolve().parent
 DRIVER = ("fir_coeff_activate", "fir_coeff_formats", "fir_coeff_copy")
@@ -20,10 +20,9 @@ def build_library(out, core, native, cc, flags, local):
         shutil.copyfile(HERE / name, out / name)
     groups = [(HERE / module, roots, (HERE / module,))
               for module, roots in (("driver.vive", DRIVER), ("delay.vive", DELAY))]
-    archive = archive_exports(out, native, core / "runtime", cc, "fir_sources.h",
-                              "libvive_fir_sources.a", groups,
-                              ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags))
-    return add_window_math(archive, cc, flags)
+    return archive_exports(out, native, core / "runtime", cc, "fir_sources.h",
+                           "libvive_fir_sources.a", groups,
+                           ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags))
 
 
 def library(out, native, cc, runtime):

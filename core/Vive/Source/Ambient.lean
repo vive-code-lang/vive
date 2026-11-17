@@ -43,31 +43,43 @@ private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE
     return .binary op (← ambientExpr p l) (← ambientExpr p r)
   | _ => throw "expected an arithmetic expression over positional floating inputs"
 
-private def ambientFormula (p : IEEE.Precision) (source : List String) : Result IEEE.Expression := do
+private def ambientFormulas (p : IEEE.Precision) (source : List String) (allowGroup : Bool) :
+    Result (IEEE.Expression × List IEEE.Expression) := do
   let parse := do
-    let e ← Vive.Surface.expression
+    let grouped ← if allowGroup then Vive.Surface.accept "[" else pure false
+    let first ← Vive.Surface.expression
+    let mut rest := #[]
+    if grouped then
+      while ← Vive.Surface.accept "," do rest := rest.push (← Vive.Surface.expression)
+      Vive.Surface.expect "]"
     Vive.Surface.expect "<eof>"
-    return e
+    return (first, rest)
   let tokens ← Vive.Surface.lexFrame "<ambient>" (String.intercalate " " source) 1
-  ambientExpr p (← Vive.Surface.Pass.finish parse {path := "<ambient>",tokens}).1
+  let (first, rest) := (← Vive.Surface.Pass.finish parse {path := "<ambient>",tokens}).1
+  return (← ambientExpr p first, ← rest.toList.mapM (ambientExpr p))
 
 def operation (spelling : String) (expr : List String) : Result AmbientOp := do
   match spelling with
-    | "f32.expr" => do pure (.expression .binary32 (← ambientFormula .binary32 expr))
-    | "f64.expr" => do pure (.expression .binary64 (← ambientFormula .binary64 expr))
-    | "f32.call_expr" | "f32.native_expr" | "f32.region_expr" => do
-      pure (.expressionCall .binary32 (← ambientFormula .binary32 expr) (policy spelling))
-    | "f64.call_expr" | "f64.native_expr" | "f64.region_expr" => do
-      pure (.expressionCall .binary64 (← ambientFormula .binary64 expr) (policy spelling))
+    | "f32.expr" | "f64.expr" =>
+      let p := precision spelling
+      return .expression p (← ambientFormulas p expr false).1
+    | "f32.call_expr" | "f32.native_expr" | "f32.region_expr" |
+      "f64.call_expr" | "f64.native_expr" | "f64.region_expr" =>
+      let p := precision spelling
+      let policy := if spelling.endsWith ".call_expr" then ExpressionPolicy.strictCall
+                    else if spelling.endsWith ".region_expr" then .region else .nativeCall
+      let (first, rest) ← ambientFormulas p expr (policy == .nativeCall)
+      match rest with
+      | [] => return .expressionCall p first policy
+      | second :: more => return .expressionGroup p first second more
     | _ => do
       let some op := AmbientOp.operation? spelling | throw s!"unknown ambient instruction '{spelling}'"
       unless expr.isEmpty do throw s!"unexpected operands after '{spelling}'"
       pure op
 where
-  policy (s : String) : ExpressionPolicy :=
-    if s.endsWith ".call_expr" then .strictCall else if s.endsWith ".region_expr" then .region else .nativeCall
+  precision (s : String) := if s.startsWith "f32." then IEEE.Precision.binary32 else .binary64
 
 def signature (op : AmbientOp) : Result (List String) := do
-  return ["in"] ++ (← op.signature) ++ ["ok", "=", "result", "err", "="]
+  return ["in"] ++ (← op.signature) ++ ["ok", "="] ++ op.outputNames ++ ["err", "="]
 
 end Vive.Source.Ambient

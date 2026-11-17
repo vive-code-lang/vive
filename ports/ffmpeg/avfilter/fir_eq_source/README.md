@@ -9,7 +9,8 @@ FFmpeg supplies its public preset table and option parser.
 or cubic method, reflects it across the spectrum, and computes linear-phase
 or minimum-phase coefficients. The minimum-phase path folds the cepstrum
 before transforming it back. The linear-phase path preserves the zero endpoint
-taps. FFmpeg supplies the AVTX transforms and libm supplies scalar math.
+taps. FFmpeg supplies the AVTX transforms. Surface converts decibels with a binary64
+scale and computes both components of each complex exponential in one native call.
 
 The [finite FIR streamer](../fir_sources/stream.vive) owns frame sizing, PTS,
 negotiation, delivery and EOF. `afirsrc` and `afireqsrc` can be enabled

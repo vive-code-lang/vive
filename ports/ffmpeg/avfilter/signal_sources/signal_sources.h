@@ -24,7 +24,7 @@ bool vive_source_sine_table(uint8_t *, size_t);
 bool vive_source_sine_phase(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool vive_source_sine_row(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 bool vive_source_noise_seed(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
-                            uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 typedef bool ViveNoisePlane(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
                             uint64_t, uint64_t);
 ViveNoisePlane vive_source_noise_white, vive_source_noise_pink, vive_source_noise_brown,

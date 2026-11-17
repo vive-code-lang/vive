@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../h264_nal.vive
+places: word
+places src:bytes
+
+extern c borrow job size = ff_vive_nal_borrow
+extern c grow_positions job capacity visited = ff_vive_nal_positions
+extern c unpack_payload job raw size track skipped -> wrote = ff_vive_nal_unpack
+extern c native_position job index = ff_vive_nal_native_position
+extern c publish_payload job raw size skipped = ff_vive_nal_publish
+
+fn h264_nal_materialize src job plan small used capacity padding track initial big oom invalid -> result
+  raw = plan & 0xffffffff
+  size = plan >> 32
+  skipped = raw - size
+  if small
+    if skipped == 0
+      borrow job raw ?
+      return raw
+  guard used <= capacity else invalid_data
+  room = capacity - used
+  guard raw <= room, padding <= room else invalid_data
+  guard size <= (room - padding) else invalid_data
+  published = 0
+  if track
+    current = initial
+    while current < skipped
+      visited = current + 1
+      next = max(1, current * 2)
+      grow_positions job next visited else partial
+      current = next
+    published = skipped
+  wrote = unpack_payload(job, raw, size, track, published)?
+  guard wrote == size else invalid_data
+  if big
+    index = 0
+    while index < published
+      native_position job index ?
+      index += 1
+  publish_payload job raw size published ?
+  return raw
+  partial:
+  prefix = h264_nal_escape_end(src, visited)?
+  bytes = prefix - visited
+  unpack_payload job prefix bytes 0 0 wrote ?
+  return oom
+  invalid_data:
+  return invalid

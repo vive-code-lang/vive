@@ -424,6 +424,7 @@ inductive AmbientOp where
   | compare (p : IEEE.Precision) (op : IEEE.Comparison)
   | expression (p : IEEE.Precision) (formula : IEEE.Expression)
   | expressionCall (p : IEEE.Precision) (formula : IEEE.Expression) (policy : ExpressionPolicy)
+  | expressionGroup (p : IEEE.Precision) (first second : IEEE.Expression) (rest : List IEEE.Expression)
   | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
   | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision)
   deriving Repr, Inhabited
@@ -476,6 +477,7 @@ def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
   | .fromU64 _ => pure #[.u64] | .fromI64 _ => pure #[.i64]
   | .binary p _ | .compare p _ => pure #[.fp p, .fp p]
   | .expression p e | .expressionCall p e _ => e.argumentKinds p
+  | .expressionGroup p first second rest => first.argumentKinds p (second :: rest)
   | .fma p => pure #[.fp p, .fp p, .fp p]
   | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => pure #[.fp p]
 
@@ -487,10 +489,15 @@ def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
 def AmbientOp.result : AmbientOp → Ty
   | .truncI32 _ | .truncI64 _ | .compare .. => .word
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
-    .expression p _ | .expressionCall p .. | .fma p | .sqrt p | .rint p => .fp p
+    .expression p _ | .expressionCall p .. | .expressionGroup p .. | .fma p | .sqrt p | .rint p => .fp p
+
+def AmbientOp.outputNames : AmbientOp → List String
+  | .expressionGroup _ _ _ rest => (List.range (rest.length + 2)).map fun i => s!"result{i}"
+  | _ => ["result"]
 
 def AmbientOp.signature (op : AmbientOp) : Result (List String) := do
-  return ((← op.inputs).zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
+  return ((← op.inputs).zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++
+    op.outputNames.map fun name => name ++ "?:" ++ op.result.spelling
 
 /-- Internal native call to an independently admitted concrete worker. The
     package linker issues these only after specialization and grant checking. -/

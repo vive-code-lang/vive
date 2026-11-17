@@ -12,5 +12,7 @@ def library(out, native, cc, runtime):
     for name in ("vive_display.h", "display_adapter.h"):
         copyfile(HERE / name, out / name)
     source = HERE / "matrix.vive"
+    native_cast = runtime.parent / "std/native/float_to_int.vive"
     return archive_exports(out, native, runtime, cc, "vive_display.h", "libvive_display.a",
-                           [(source, ROOTS, (source, runtime.parent / "std/ambient_f64.vive"))])
+                           [(source, ROOTS, (source, runtime.parent / "std/ambient_f64.vive", native_cast))],
+                           asm_modules={source: (native_cast,)})

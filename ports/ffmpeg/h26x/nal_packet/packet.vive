@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 common NAL packet framing and resource lifecycle.
 import storage.vive
+import ../../h264_nal.vive
 
 places: word
 places src:bytes
@@ -38,6 +39,7 @@ private fn classify job count minimum trim hevc -> accepted
 # A length-prefixed unit can contain an Annex B start code. Resume prefix
 # parsing at the declared end even when RBSP extraction stops earlier.
 fn h26x_packet_split src job width nalff padding hevc initial limit oom invalid -> status
+  let size
   length = src.len
   required = length + padding
   workspace job required else no_memory
@@ -51,16 +53,10 @@ fn h26x_packet_split src job width nalff padding hevc initial limit oom invalid 
   left = length - at
   guard 4 <= left else done
   if at == boundary
-    guard width < left else invalid_data
-    size = 0
-    index = 0
-    while index < width
-      octet = src[at]
-      size = ((size <<% 8) | octet) & 0xffffffff
-      at += 1
-      index += 1
-    left = length - at
-    guard size != 0, size <= left, size <= 2147483647 else bad_prefix
+    end, size, error = h264_nal_length(src, at, width)?
+    at = end
+    guard error != 1 else invalid_data
+    guard error == 0 else bad_prefix
     boundary = at + size
   else
     if boundary < at
@@ -104,6 +100,7 @@ fn h26x_packet_split src job width nalff padding hevc initial limit oom invalid 
   invalid_data:
   return invalid
   bad_prefix:
+  left = length - at
   message job 4 size left ?
   return invalid
   no_memory:

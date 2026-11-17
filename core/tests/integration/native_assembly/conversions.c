@@ -32,8 +32,36 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     assert(raised < 0 ? (flags & FE_DIVBYZERO) != 0 : flags == (raised | FE_DIVBYZERO));
 }
 
+static void unsigned_conversion(uint64_t bits, bool representable, uint64_t expected, int raised)
+{
+    uint64_t output = 123;
+    feclearexcept(FE_ALL_EXCEPT);
+    bool ok = vive_convert(64, 4, bits, &output);
+#if defined(VIVE_DISABLE_ASM) || (!defined(__aarch64__) && !defined(__x86_64__))
+    assert(ok == representable && output == (ok ? expected : 123));
+#else
+    assert(ok && output == expected && fetestexcept(FE_ALL_EXCEPT) == raised);
+#endif
+}
+
 int main(void)
 {
+    const uint64_t high = UINT64_C(1) << 63;
+    unsigned_conversion(0, true, 0, 0);
+#if defined(__x86_64__) && !defined(__AVX512F__)
+    unsigned_conversion(UINT64_C(0x43e0000000000000), true, high, FE_INVALID);
+    unsigned_conversion(UINT64_C(0x43f0000000000000), false, high, FE_INVALID);
+    unsigned_conversion(UINT64_C(0x7ff8000000000042), false, high, FE_INVALID);
+#else
+    unsigned_conversion(UINT64_C(0x43e0000000000000), true, high, 0);
+    unsigned_conversion(UINT64_C(0x43f0000000000000), false, UINT64_MAX, FE_INVALID);
+#if defined(__aarch64__)
+    unsigned_conversion(UINT64_C(0x7ff8000000000042), false, 0, FE_INVALID);
+#else
+    unsigned_conversion(UINT64_C(0x7ff8000000000042), false, UINT64_MAX, FE_INVALID);
+#endif
+#endif
+
     const uint64_t minus_1_5[] = {UINT32_C(0xbfc00000), UINT64_C(0xbff8000000000000)};
     const uint64_t inf[] = {UINT32_C(0x7f800000), UINT64_C(0x7ff0000000000000)};
     const uint64_t nan[] = {UINT32_C(0x7fc00001), UINT64_C(0x7ff8000000000001)};

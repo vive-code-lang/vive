@@ -2,7 +2,6 @@
 #ifndef VIVE_FIR_DESIGN_SOURCE_H
 #define VIVE_FIR_DESIGN_SOURCE_H
 #include "vive_fir_stream.h"
-#include "windows_io.h"
 #include "bessel_vive.h"
 
 VIVE_FIR_API(afirsrc);
@@ -33,5 +32,4 @@ bool vfd_fill_spectrum(uint64_t, uint64_t);
 bool vfd_inverse(uint64_t, uint64_t);
 bool vfd_fill_taps(uint64_t, uint64_t);
 bool vfd_start_clock(uint64_t);
-bool vfd_trig(uint64_t, uint64_t *, uint64_t *);
 #endif

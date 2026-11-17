@@ -11,8 +11,10 @@ the target's float-to-int conversion used by the Kaiser table lookup.
 [phase.vive](phase.vive) converts a linear impulse to the requested phase.
 It unwraps the spectrum, applies the log-magnitude cepstral window, mixes
 the phase, finds the impulse peak and selects the forward or reversed output
-interval. FFmpeg supplies the four in-place AVTX calls, libm, the public
-`av_bessel_i0` entry and buffer allocation. The [shared FIR source](../fir_sources/)
+interval. Checked math expressions call libm in the original precision. The
+paired sine and cosine expression lets the target compiler use its joint
+trigonometric routine. FFmpeg supplies the four in-place AVTX calls, the
+public `av_bessel_i0` entry and buffer allocation. The [shared FIR source](../fir_sources/)
 negotiates the sample format, delivers partial frames and signals EOF.
 The original AVOptions, pad and filter descriptor remain registered.
 

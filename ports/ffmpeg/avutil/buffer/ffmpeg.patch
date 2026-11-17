@@ -23,7 +23,10 @@
 +#include <buffer_vive.h>
 +#else
  
-@@ -257,2 +262,4 @@
+@@ -254,5 +259,7 @@
+     av_buffer_unref(pdst);
+     *pdst = tmp;
+     return 0;
  }
 +
 +#endif

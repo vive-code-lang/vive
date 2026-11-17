@@ -4,17 +4,8 @@
 #include "vive_fir_stream.h"
 
 VIVE_FIR_API(sincsrc);
-bool vsinc_logf(uint64_t, uint64_t *);
-bool vsinc_magnitude_log(uint64_t, uint64_t *);
-bool vsinc_powf(uint64_t, uint64_t, uint64_t *);
-bool vsinc_ceilf(uint64_t, uint64_t *);
-bool vsinc_sinf(uint64_t, uint64_t *);
-bool vsinc_sqrtf(uint64_t, uint64_t *);
+bool vsinc_invalid_magnitude(uint64_t);
 bool vsinc_bessel(uint64_t, uint64_t *);
-bool vsinc_atan2f(uint64_t, uint64_t, uint64_t *);
-bool vsinc_expf(uint64_t, uint64_t *);
-bool vsinc_exp(uint64_t, uint64_t *);
-bool vsinc_sincosf(uint64_t, uint64_t *, uint64_t *);
 bool vsinc_transform(uint8_t *, size_t, uint64_t, uint64_t);
 
 bool vive_sinc_plan(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,

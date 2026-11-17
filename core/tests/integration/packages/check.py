@@ -24,6 +24,24 @@ def worker_recovery(work):
     assert "wire_read" in json.loads(output.read_text())["checked"]
 
 
+def published_scalar_expression(work):
+    """Open a scalar native expression emitted before grouped results existed."""
+    tool = ROOT / "core/.lake/build/bin/packageCore"
+    request, result = work / "scalar-request.json", work / "scalar-result.json"
+    module = HERE.parent / "ambient_f32"
+    request.write_text(json.dumps(dict(identity="numeric@1", directory=str(module),
+                                       sources=["policy.vive"], providers=[], imports=[])))
+    subprocess.run([tool, "admit", request, result], check=True)
+    image = json.loads(result.read_text())["image"]
+    member = next(m for m in image["members"] if m["signature"]["name"].startswith("abs_sum@"))
+    previous = json.loads((HERE / "native-scalar-leaf.json").read_text())
+    member["signature"]["nativeLeaf"] = member["body"]["decl"]["nativeLeaf"] = previous
+    unit = work / "scalar-unit.json"
+    unit.write_text(json.dumps(image))
+    request.write_text(json.dumps([str(unit)]))
+    subprocess.run([tool, "declarations", request, result], check=True)
+
+
 def invoke(manifest, cache, action="build", *options, success=True):
     proc = subprocess.run([ROOT/"vive", "package", action, manifest, "--cache", cache, *options],
                           capture_output=True, text=True)
@@ -417,6 +435,7 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         worker_recovery(Path(directory))
+        published_scalar_expression(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))

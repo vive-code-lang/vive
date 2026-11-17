@@ -107,7 +107,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | continue
       let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{file.getD "<source>"}:{line}: {msg}"
       let frame ← Signature.parse (← Ambient.signature op)
-      calls := calls.insert name ⟨[],frame,some [],[],some ["result"]⟩
+      calls := calls.insert name ⟨[],frame,some [],[],some op.outputNames⟩
     else if ["proc ","private proc ","policy proc "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let raw := lineTokens slice
       let "proc" :: n :: args := (if raw.head? == some "proc" then raw else raw.drop 1) | continue

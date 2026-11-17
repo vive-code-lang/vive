@@ -11,7 +11,8 @@ sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 
 OUT = CACHE / "vive-h264-nal-substitution"
-NAMES = ("h264_nal_next", "h264_nal_plan", "h264_nal_unpack", "h264_nal_bits")
+NAMES = ("h264_nal_next", "h264_nal_length", "h264_nal_plan", "h264_nal_unpack",
+         "h264_nal_bits", "h264_nal_materialize")
 FLAGS = [
     "--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
     "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
@@ -23,13 +24,15 @@ FLAGS = [
 def library(link, native, cc, source_file=HERE.parent/"h264_nal.vive"):
     link.mkdir(exist_ok=True)
     objects = []
+    policy = HERE.parent / "h26x/nal_payload/materialize.vive"
     for name in NAMES:
+        module, grants = (policy, ["--trust-foreign-module", policy]) if name == "h264_nal_materialize" else (source_file, [])
         source, obj = link / f"{name}.c", link / f"{name}.o"
         with source.open("w") as f:
-            subprocess.run([native, "export", source_file, name,
-                            "vive_"+name], stdout=f, check=True)
+            subprocess.run([native, "export", module, name,
+                            "vive_"+name, *grants], stdout=f, check=True)
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", REPO/"core/runtime",
-                        "-c", source, "-o", obj], check=True)
+                        "-include", HERE/"h264_nal.h", "-c", source, "-o", obj], check=True)
         objects.append(obj)
     subprocess.run(["ar", "rcs", link/"libvive_nal.a", *objects], check=True)
 

@@ -39,6 +39,8 @@ class Probe:
         self.lib.probe.restype = INT
         self.lib.probe_denied_positions.argtypes = []
         self.lib.probe_denied_positions.restype = INT
+        self.lib.probe_length.argtypes = [PTR, INT, INT, ct.POINTER(INT), ct.POINTER(INT)]
+        self.lib.probe_length.restype = INT
         self.lib.measure.argtypes = [PTR, INT, INT, INT]
         self.lib.measure.restype = ct.c_uint64
 
@@ -56,6 +58,27 @@ def compare(a, b, data, flags):
     if old != new:
         raise AssertionError(f"NAL mismatch {data.hex()[:200]}, flags={flags}, stock={old}, Vive={new}")
     return old
+
+
+def check_prefixes(a, b):
+    def read(probe, data, width, start):
+        cursor, diagnostics = INT(start), INT()
+        size = probe.lib.probe_length(data, len(data), width, ct.byref(cursor), ct.byref(diagnostics))
+        return size, cursor.value, diagnostics.value
+
+    calls = 0
+    for width, offset in itertools.product(range(-1, 6), range(4)):
+        field_bytes = max(width, 0)
+        limit = (1 << (8 * field_bytes)) - 1
+        for size, following in itertools.product((0, 1, 2, 8, 255, limit, 0x80000000), (0, 1, 2, 8)):
+            header = (size & limit).to_bytes(field_bytes, "big")
+            data = bytes(offset) + header + bytes(following)
+            for cut in range(offset, len(data) + 1):
+                x, y = (read(probe, data[:cut], width, offset) for probe in (a, b))
+                if x != y:
+                    raise AssertionError(f"length prefix {width}/{offset}/{data[:cut].hex()}: {x} != {y}")
+                calls += 1
+    return calls
 
 
 def check_host_views(b):
@@ -279,13 +302,13 @@ if __name__=="__main__":
                               "cc":subprocess.check_output([os.environ.get("CC","cc"),"--version"],
                                                           text=True).splitlines()[0]},
                   "directed_cases":160, "seeded_cases":12000, "seed":2645,
-                  "differential_cases":directed_and_fuzz(a,b), "streams":[]}
+                  "differential_cases":directed_and_fuzz(a,b), "nal_length_cases":check_prefixes(a,b), "streams":[]}
         fixture = tmp/"pcm.h264"
         stream, pixels = pcm_fixture()
         fixture.write_bytes(stream)
         report["streams"].append(check_real(stock,vive,a,b,fixture,3,len(pixels),pixels))
         prove_dispatch(vive,tmp,fixture)
-        report["checks"] = ["four external symbols in patched parser only", "actual decoder planner refusal",
+        report["checks"] = ["checked payload and materialization symbols in patched parser only", "actual decoder planner refusal",
                             "stock and substituted position-list allocation refusal and cleanup",
                             "overlapping or short output views refuse and preserve the result sentinel"]
         if args.encoder:

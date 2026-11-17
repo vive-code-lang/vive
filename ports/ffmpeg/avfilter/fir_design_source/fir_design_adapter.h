@@ -1,21 +1,15 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "fir_design_source.h"
 #include "vive_fir_adapter.h"
-#include "libavutil/intfloat.h"
+#include "vive_fir_points.h"
 
 VIVE_FIR_HOST(afirsrc)
 VIVE_FIR_TABLE_SOURCE(afirsrc, afirsrc, AudioFIRSourceContext, nb_taps, taps)
 
-typedef struct ViveFirPoints {
-    const char *text;
-    float **values;
-    int *count, *capacity;
-} ViveFirPoints;
-
 typedef struct ViveFirDesign {
     AVFilterContext *ctx;
     AudioFIRSourceContext *s;
-    ViveFirPoints points[3];
+    ViveFirPointList points[3];
 } ViveFirDesign;
 
 static inline ViveFirDesign *vfd(uint64_t host)
@@ -40,45 +34,7 @@ static av_cold int init(AVFilterContext *ctx)
     return 0;
 }
 
-bool vfd_begin_list(uint64_t host, uint64_t column, uint64_t *present)
-{
-    ViveFirPoints *p = &vfd(host)->points[column];
-    float *first = av_fast_realloc(NULL, p->capacity, sizeof(float));
-    if (!first)
-        return false;
-    *p->values = first;
-    *present = p->text != NULL;
-    return true;
-}
-
-bool vfd_read_number(uint64_t host, uint64_t column, uint64_t offset,
-                     uint64_t *bits, uint64_t *end, uint64_t *more)
-{
-    const char *text = vfd(host)->points[column].text;
-    char *tail;
-    *bits = av_double2int(av_strtod(text + offset, &tail));
-    *end = tail - text;
-    *more = *tail && tail[1];
-    return true;
-}
-
-bool vfd_store_number(uint64_t host, uint64_t column, uint64_t index, uint64_t bits)
-{
-    ViveFirPoints *p = &vfd(host)->points[column];
-    (*p->values)[index] = av_int2float(bits);
-    *p->count = index + 1;
-    return true;
-}
-
-bool vfd_reserve_list(uint64_t host, uint64_t column, uint64_t count)
-{
-    ViveFirPoints *p = &vfd(host)->points[column];
-    float *grown = av_fast_realloc(*p->values, p->capacity, count * sizeof(float));
-    if (!grown)
-        return false;
-    *p->values = grown;
-    return true;
-}
+VIVE_FIR_POINTS(vfd, vfd)
 
 bool vfd_point_check(uint64_t host, uint64_t *reason)
 {
@@ -164,14 +120,6 @@ bool vfd_fill_taps(uint64_t host, uint64_t size)
 bool vfd_start_clock(uint64_t host)
 {
     vfd(host)->s->pts = 0;
-    return true;
-}
-
-bool vfd_trig(uint64_t bits, uint64_t *cosine, uint64_t *sine)
-{
-    const float phase = av_int2float(bits);
-    *cosine = av_float2int(cosf(phase));
-    *sine = av_float2int(sinf(phase));
     return true;
 }
 

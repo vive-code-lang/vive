@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg raw AVC, HEVC and VVC probes (Michael Niedermayer, Dirk Farin, Nuo Mi).
-import ../../h264_nal.vive
+import ../annexb.vive
 import ../golomb.vive
 import ../../bsf/padded_bits.vive
 places: word
@@ -10,7 +10,7 @@ arithmetic wrapping
 private fn next_header src:bytes edit pos, n following -> octet
   guard pos <= n
   left = n - pos
-  invoke h264_nal_next src[pos,left] delta ?
+  invoke annexb_prefix_end src[pos,left] delta ?
   pos += delta
   guard following < (n - pos)
   return src[pos]?

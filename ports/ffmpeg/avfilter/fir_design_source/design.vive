@@ -1,23 +1,22 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg afirsrc, Copyright (c) 2020 Paul B Mahol.
+import ../fir_sources/points.vive
+instantiate FirPointReader(vfd)
+
 places: word
 arithmetic wrapping
 
 private ambient float_count f32.from_u32
-private ambient narrow f32.from_f64
 private ambient lower f32.lt
 private ambient at_most f32.le
 private ambient divide f32.div
 private ambient lerp f32.native_expr x0 * (x2 - x1) + x1
 private ambient position f32.native_expr (x0 - x1) / (x2 - x1)
+private ambient phase_parts f32.native_expr [cos(x0), sin(x0)]
 private ambient product f32.mul
 private ambient windowed f32.native_expr (x0 * x1) * x2
 
 extern c warn_even host count = vfd_warn_even
-extern c begin_list host column -> present = vfd_begin_list
-extern c read_number host column offset -> bits tail more = vfd_read_number
-extern c store_number host column index bits = vfd_store_number
-extern c reserve_list host column count = vfd_reserve_list
 extern c point_check host -> reason = vfd_point_check
 extern c log_issue host reason = vfd_log_issue
 extern c reserve_spectrum host size = vfd_reserve_spectrum
@@ -29,37 +28,11 @@ extern c fill_spectrum host size = vfd_fill_spectrum
 extern c inverse host size = vfd_inverse
 extern c fill_taps host size = vfd_fill_taps
 extern c start_clock host = vfd_start_clock
-extern c trig bits -> cosine sine = vfd_trig
 
 fn fir_design_init host count -> odd
   if count & 1 return count
   warn_even .. ?
   odd = count | 1
-
-# av_strtod accepts numeric suffixes and stops at the first unparsed byte.
-# The upstream list reader skips exactly one such separator, even on an
-# empty field, and always parses at least one value.
-private fn parse_list host column invalid oom -> status
-  let raw:f64, sample:f32
-  begin_list host column present else exhausted
-  if !present return invalid
-  index = 0
-  offset = 0
-  loop:
-  read_number host column offset bits tail more ?
-  fp.from_bits raw bits
-  invoke narrow raw sample ?
-  encoded = sample.bits
-  store_number host column index encoded ?
-  index += 1
-  capacity = index + 2
-  reserve_list host column capacity else exhausted
-  if !more return 0
-  offset = tail + 1
-  drop bits, tail, more, raw, sample, encoded, capacity
-  goto loop
-  exhausted:
-  return oom
 
 # The count test in FFmpeg is a conjunction. A longer magnitude or phase
 # list is accepted when the other has the frequency count.
@@ -95,7 +68,7 @@ private fn interpolate data:bytes index big edit fraction:f32 -> value:f32
 # Keeping the interval cursor also preserves the first matching point when
 # two adjacent frequencies coincide.
 fn fir_design_spectrum freq magnitudes phases:bytes edit spectrum:mutbytes, count bins big
-  let found, width bin x lo hi fraction mg ph cosv sinv real imag:f32
+  let found, width bin x lo hi fraction mg ph cosine sine real imag:f32
   invoke float_count bins width ?
   j = 1
   for i in 0..bins
@@ -114,16 +87,13 @@ fn fir_design_spectrum freq magnitudes phases:bytes edit spectrum:mutbytes, coun
     invoke position x lo hi fraction ?
     invoke interpolate magnitudes j big fraction mg ?
     invoke interpolate phases j big fraction ph ?
-    angle = ph.bits
-    trig angle cosine sine ?
-    fp.from_bits cosv cosine ?
-    fp.from_bits sinv sine ?
-    invoke product mg cosv real ?
-    invoke product mg sinv imag ?
+    invoke phase_parts ph cosine sine ?
+    invoke product mg cosine real ?
+    invoke product mg sine imag ?
     at = i << 3
     spectrum.u32(big)[at] = real.bits
     spectrum.u32(big)[at + 4] = imag.bits
-    drop bin, x, lo, hi, found, fraction, mg, ph, cosine, sine, cosv, sinv, real, imag
+    drop bin, x, lo, hi, found, fraction, mg, ph, cosine, sine, real, imag
 
 # Mirror the real part of the inverse transform around the middle tap.
 # The FFT provider leaves its output unscaled.
@@ -144,7 +114,7 @@ fn fir_design_taps samples win:bytes edit taps:mutbytes size big
 
 fn fir_design_config host count invalid oom -> status
   for column in 0..3
-    code = parse_list(host, column, invalid, oom)?
+    code = vfd_parse(host, column, invalid, oom)?
     if code return code
   reason = point_check(host)?
   if reason
