@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Admission and partial construction of per-frame encoder contexts.
+places: word
+arithmetic wrapping
+
+extern c requested ctx -> yes = ff_en_requested
+extern c capable ctx -> yes = ff_en_capable
+extern c settings ctx -> count mjpeg huffyuv fixed pass1 = ff_en_settings
+extern c count ctx -> n = ff_eq_threads
+extern c set_count ctx n = ff_en_set_count
+extern c cpus() -> n = ff_en_cpus
+extern c option ctx nondeterministic -> rc value = ff_en_option
+extern c warn ctx reason = ff_en_warn
+extern c allocate ctx -> state = ff_en_alloc
+extern c pool ctx -> state = ff_eq_pool
+extern c init_lock_group state -> rc = ff_en_init_group
+extern c destroy_lock_group state = ff_en_destroy_group
+extern c init_exit state = ff_en_init_exit
+extern c stop state = ff_en_stop
+extern c ring_size state -> n = ff_eq_size
+extern c set_size state n = ff_en_size
+extern c task_at state i -> job = ff_eq_task
+extern c new_input job -> ok = ff_en_input
+extern c new_packet job -> ok = ff_en_packet
+extern c free_input job = ff_en_free_input
+extern c free_packet job = ff_en_free_packet
+extern c locks state -> mutex ready finished complete = ff_eq_locks
+extern c lock mutex = ff_eq_lock
+extern c unlock mutex = ff_eq_unlock
+extern c wake_all cond = ff_eq_broadcast
+extern c join state i = ff_en_join
+extern c release_pool ctx = ff_en_release
+extern c parameters() -> par = ff_en_parameters
+extern c free_parameters par = ff_en_free_parameters
+extern c from_context par ctx -> rc = ff_en_from
+extern c to_context child par -> rc = ff_en_to
+extern c new_context ctx -> child = ff_en_new_ctx
+extern c copy_options dst src specific -> rc = ff_en_copy_options
+extern c private_options ctx -> has = ff_en_private
+extern c disable_frame child = ff_en_disable
+extern c has_matrix ctx kind -> has = ff_en_has_matrix
+extern c copy_matrix dst src kind -> ok = ff_en_matrix
+extern c copy_callbacks dst src = ff_en_callbacks
+extern c open_context child parent -> rc = ff_en_open
+extern c bind child state = ff_en_bind
+extern c launch state i child -> rc = ff_en_launch
+extern c active ctx = ff_en_active
+extern c close_ctx ctx = ff_eq_close_ctx
+
+fn encoder_pool_free ctx
+  state = pool(ctx)?
+  n = count(ctx)?
+  if n && n < 0x80000000
+    m, cond, finished, complete = locks(state)?
+    lock m ?
+    stop state ?
+    wake_all cond ?
+    unlock m ?
+    i = 0
+    while i < n
+      join state i ?
+      i += 1
+  slots = ring_size(state)?
+  i = 0
+  while i < slots
+    job = task_at(state, i)?
+    free_input job ?
+    free_packet job ?
+    i += 1
+  destroy_lock_group state ?
+  release_pool ctx ?
+
+private fn allowed_threads ctx maximum -> result
+  n, mjpeg, huffyuv, fixed, first_pass = settings(ctx)?
+  if mjpeg && !fixed
+    if !n
+      warn ctx 0 ?
+      n = 1
+      set_count ctx n ?
+    else if n > 1 && n < 0x80000000
+      warn ctx 1 ?
+  if huffyuv
+    one = first_pass
+    if !one
+      rc, context = option(ctx, 0)?
+      if rc < 0x80000000 && context && context < 0x8000000000000000
+        rc, nondeterministic = option(ctx, 1)?
+        one = rc >= 0x80000000 || !nondeterministic
+    if one
+      warn ctx 2 ?
+      n = 1
+      set_count ctx n ?
+  if !n
+    n = cpus()?
+    if n < 0x80000000
+      n = min(n, maximum)
+    set_count ctx n ?
+  return n
+
+fn encoder_pool_init ctx maximum oom invalid -> status
+  enabled = requested(ctx)?
+  guard enabled else unused
+  can = capable(ctx)?
+  guard can else unused
+  n = allowed_threads(ctx, maximum)?
+  if n <= 1 || n >= 0x80000000
+    return 0
+  if n > maximum
+    return invalid
+  state = allocate(ctx)?
+  guard state else no_state
+  spawned = 0
+  par = 0
+  child = 0
+  rc = init_lock_group(state)?
+  guard rc < 0x80000000 else unwind
+  init_exit state ?
+  n = count(ctx)?
+  slots = n + 2
+  set_size state slots ?
+  i = 0
+  while i < slots
+    job = task_at(state, i)?
+    got = new_input(job)?
+    guard got else no_memory
+    got = new_packet(job)?
+    guard got else no_memory
+    i += 1
+  par = parameters()?
+  guard par else no_memory
+  rc = from_context(par, ctx)?
+  guard rc < 0x80000000 else unwind
+  next:
+  n = count(ctx)?
+  if spawned < n
+    child = new_context(ctx)?
+    guard child else no_memory
+    rc = to_context(child, par)?
+    guard rc < 0x80000000 else unwind
+    rc = copy_options(child, ctx, 0)?
+    guard rc < 0x80000000 else unwind
+    has = private_options(ctx)?
+    if has
+      rc = copy_options(child, ctx, 1)?
+      guard rc < 0x80000000 else unwind
+    disable_frame child ?
+    static for kind in [0, 1, 2]
+      has = has_matrix(ctx, kind)?
+      if has
+        ok = copy_matrix(child, ctx, kind)?
+        guard ok else no_memory
+    copy_callbacks child ctx ?
+    rc = open_context(child, ctx)?
+    guard rc < 0x80000000 else unwind
+    bind child state ?
+    rc = launch(state, spawned, child)?
+    guard rc == 0 else unwind
+    spawned += 1
+    goto next
+  free_parameters par ?
+  active ctx ?
+  return 0
+  no_memory:
+  rc = oom
+  unwind:
+  free_parameters par ?
+  close_ctx child ?
+  set_count ctx spawned ?
+  warn ctx 3 ?
+  encoder_pool_free ctx ?
+  return rc
+  no_state:
+  return oom
+  unused:
+  return 0
