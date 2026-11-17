@@ -22,6 +22,9 @@ lengths and checksums, flush, EOF, packet lifetime and writable-copy refusal.
 
 A separate process checks the CRC table before and after public MLP parser
 initialization. A valid Atmos header needs the initialized table. A fixture
-with the cold table's checksum exercises the reverse transition.
+with the cold table's checksum exercises the reverse transition. Surface computes
+the MLP checksum with polynomial `0x002d`. The adapter exposes the initialization
+state because FFmpeg can store a byte lookup table or CLMUL parameters in the same
+opaque CRC allocation.
 
 [Upstream Atmos sample](https://fate-suite.ffmpeg.org/truehd/atmos.thd)
