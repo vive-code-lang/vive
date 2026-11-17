@@ -445,7 +445,7 @@
       "directory": "docs/research/results/surface-custody-context/focused-edited-runtime",
       "bytes": 25792373,
       "source_revision": "7bd9e27da99b53e37bf50e213e21cec5f6e4aea2",
-      "source_revision_scope": "Independent original/restored saved-reader receipts and13 fixed faults\u00d72 reader modes, with26 unchanged-copy positives,26 retired clones and exact compressed before/after witnesses. No target replay."
+      "source_revision_scope": "Independent original/restored saved-reader receipts and13 fixed faults×2 reader modes, with26 unchanged-copy positives,26 retired clones and exact compressed before/after witnesses. No target replay."
     }
   ],
   "focused-real-full": [
@@ -4068,6 +4068,15 @@
       "directory": ".research-cache/evidence/pattern-in-scope/public-numeric-schemes-linux-20261117",
       "inventory": "docs/artifacts/inventories/public-numeric-schemes-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "ffmpeg-811-surface-functional-checkpoint": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-811-surface-functional-checkpoint-20261117.tar.gz",
+      "directory": "ports/ffmpeg/checkpoints/2026-11-17/receipts",
+      "bytes": 6224977,
+      "source_revision": "5d987402c84957f9859a67caa149c4b697d7b605"
     }
   ]
 }
