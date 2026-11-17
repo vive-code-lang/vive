@@ -1,0 +1,9 @@
+{
+  "status": "Additive clarification; frozen publication bytes and all16values unchanged",
+  "normal_transaction_revision": "be4925d9a1c49a5c070c62ffed8aec879bb6d542",
+  "old_normal_producing_revision": "9e6d4027cb37849cf9c3972ab651ebb3afd70da0",
+  "old_publication_file_revision": "7172ddcf0af734fd5df998a9cc2dc4503ea523d0",
+  "old_publication_file": "surface/tests/modules/public-owning-consumers/argument-domain/PHASE-PUBLICATIONS.json",
+  "old_publication_sha256": "ca1d69c325701aacb24488027f6e3ccff18388612aba756303f50d85d3c45b8a",
+  "clarification": "PHASE-PUBLICATIONS.publication_origin.source identifies the old normal producing revision, not the later Git revision adding that file. Exact old-file reads use7172. This clarification adds no new output oracle, qualification or history."
+}
