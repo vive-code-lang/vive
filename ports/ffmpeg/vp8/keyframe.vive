@@ -1,4 +1,5 @@
 import container.vive
+import range.vive
 import modes.vive
 import coeff.vive
 import reconstruct.vive
@@ -6,19 +7,38 @@ import filter.vive
 
 # Decode all macroblocks to padded 4:2:0 planes. Partition range
 # states continue between rows assigned to the same token partition.
-fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes -> written:word
-  let key ver show w h control len pos count next inner done:word
-  key, ver, show, w, h, control, len = vp8_header(src)?
+fn vp8_key_raster_filter src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes packet_size apply_filter registered:word -> decoded:word
+  let key ver show w h control len pos count next inner done seed n available limit ended:word
+  vp8_frame_header src[0,packet_size] key ver show w h control len?
+  if !registered
+    guard ver <= 3
   guard key == 1
   cols = w +% 15 >> 4
   rows = h +% 15 >> 4
-  invoke vp8_key_config src[control,len] cfg pos count ?
-  vp8_key_modes src[control,len] cfg modes pos .. ?
+  look, limit = len, 0xffffffffffffffff
+  zero_tail = registered <<% 63
+  if registered
+    drop(limit)
+    limit = vp8_end_position(len)?
+    look = max(3, len | 1)
+    look = min(look, src.len -% control)
+  invoke vp8_key_config src[control,look] cfg zero_tail pos count ?
+  invoke vp8_key_modes src[control,look] cfg modes pos cols rows limit next available ?
   start = control +% len
-  n = vp8_partitions(src, parts, ..)?
+  vp8_partitions src[0,packet_size] parts start count n?
   at = 0
   repeat
-    write states[edit at] u64le(0)
+    initial = 0
+    if registered
+      loc = parts.u32le[at]
+      length = parts.u32le[at +% 4]
+      guard length != 0
+      length = min(max(3, length | 1), src.len -% loc)
+      invoke vp8_start src[loc,length] seed ?
+      initial = seed | zero_tail
+      states[64 +% (at >> 3)] = 0
+      drop(seed)
+    write states[edit at] u64le(initial)
   until at >= n
   ctxsize = (cols +% 1) *% 9
   at = 0
@@ -27,14 +47,28 @@ fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes sta
     at +%= 1
   until at >= ctxsize
   mb = y = 0
+  guard available != 0 else filter_rows
   repeat
     x = 0
     group = (count -% 1 & y) <<% 3
     body = parts.u32le[group]
     bytes = parts.u32le[group +% 4]
+    coefficient_end = 0xffffffffffffffff
+    if registered
+      drop(coefficient_end)
+      coefficient_end = vp8_end_position(bytes)?
+      bytes = min(max(3, bytes | 1), src.len -% body)
     state = states.u64le[group]
     repeat
       offset = mb <<% 5
+      if registered
+        if modes[offset +% 1] == 0
+          ended = vp8_at_end(state, coefficient_end)?
+          counter_at = 64 +% (group >> 3)
+          exhausted = states[counter_at] +% ended
+          guard exhausted <= 10 else filter_rows
+          states[counter_at] = exhausted
+          drop(ended)
       drop(next)
       vp8_residual src[body,bytes] cfg modes[offset,32] context coeff state x .. ?
       state = next
@@ -44,11 +78,16 @@ fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes sta
       drop(done)
       x +%= 1
       mb +%= 1
+      guard mb < available else filter_rows
     until x >= cols
     states.u64le[group] = state
     y +%= 1
   until y >= rows
-  if cfg[4] != 0
+  filter_rows:
+  completed = mb
+  divmod full remainder completed cols ?
+  if full != 0
+    guard apply_filter != 0, cfg[4] != 0 else finish
     mb = y = 0
     repeat
       x = 0
@@ -60,5 +99,12 @@ fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes sta
         mb +%= 1
       until x >= cols
       y +%= 1
-    until y >= rows
-  written = cols *% rows *% 384
+    until y >= full
+  finish:
+  decoded = completed
+
+fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes -> written:word
+  let decoded:word
+  size = src.len
+  invoke vp8_key_raster_filter src cfg modes context coeff edge parts states yp up vp size 1 0 decoded ?
+  written = decoded *% 384

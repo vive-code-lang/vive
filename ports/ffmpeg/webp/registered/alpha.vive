@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace webp
+
+# Source pixels are tightly packed ARGB (green at offset two), or raw
+# alpha residuals. Raw truncated rows preserve their existing destination.
+fn registered_alpha src:bytes dst:mutbytes first pitch width height compressed filter
+  si, row, y = 0, first, 0
+  while y < height
+    x = 0
+    while x < width
+      at = row + x
+      if compressed
+        value = src[si + 2]
+        si += 4
+        goto predict
+      if si < src.len
+        value = src[si]
+      else
+        value = dst[at]
+      si += 1
+      predict:
+      guard filter != 0 else pixel
+      if x == 0
+        guard y != 0 else pixel
+        value += dst[at - pitch]
+        goto pixel
+      if y == 0
+        goto horizontal
+      if filter == 1
+        horizontal:
+        value += dst[at - 1]
+        goto pixel
+      top = dst[at - pitch]
+      if filter == 2
+        value += top
+        goto pixel
+      sum = dst[at - 1] + top
+      corner = dst[at - pitch - 1]
+      if sum >= corner
+        value += min(255, sum - corner)
+      pixel:
+      dst[at] = value & 255
+      x += 1
+    row += pitch
+    y += 1

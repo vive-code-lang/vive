@@ -4,12 +4,11 @@ places: word
 # dimension bits are display scale hints; stored YUV geometry is the low 14.
 namespace vp8
 
-fn header src:bytes -> key version display width height control size
+fn frame_header src:bytes -> key version display width height control size
   cap = src.len
   tag = src.u24le[0]
   type = tag & 1
   ver = tag >> 1 & 7
-  guard ver <= 3
   show = tag >> 4 & 1
   part = tag >> 5
   guard 0 < part
@@ -27,6 +26,14 @@ fn header src:bytes -> key version display width height control size
   guard (at +% part) < cap
   key = type ^ 1
   version, display, width, height, control, size = ver, show, w, h, at, part
+
+# The standalone VP8 reader accepts the four defined profiles. The registered
+# WebP decoder also decodes intra pictures tagged with a reserved profile.
+fn header src:bytes -> key version display width height control size
+  let profile:word
+  tag, profile, show, w, h, at, n = frame_header(src)?
+  guard profile <= 3
+  return tag, profile, show, w, h, at, n
 
 arithmetic wrapping
 
