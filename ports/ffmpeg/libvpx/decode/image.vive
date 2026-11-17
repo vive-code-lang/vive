@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2010, Google, Inc.
+places: word
+arithmetic wrapping
+
+# Four SDK sampling IDs select 420, 422, 440 or 444. RGB uses the 444 planes.
+# The pixel table has rows for 8, 10 and 12 bits, with native alpha variants.
+fn libvpx_image_format formats:bytes, fmt high depth rgb alpha vp9 previous big -> profile pixel
+  base = fmt & (high ^ 0xffffffffffffffff)
+  family = 0
+  while family < 4 && formats.u32(big)[family * 4] != base
+    family += 1
+  wide = (fmt & high) != 0
+  if family == 4 || (vp9 == 0 && (family != 0 || wide != 0)) return previous, 255
+  profile = previous
+  if vp9 != 0
+    profile = if family == 0 then 0 else 1
+    if wide != 0
+      profile += 2
+  row = 0
+  if wide != 0
+    if depth != 10 && depth != 12 return profile, 255
+    row = if depth == 10 then 1 else 2
+  if family == 3 && rgb != 0
+    family = 4
+  use_alpha = alpha
+  if family == 2 || (row == 2 && family < 2)
+    use_alpha = 0
+  return profile, ((row * 5 + family) * 2) + use_alpha
