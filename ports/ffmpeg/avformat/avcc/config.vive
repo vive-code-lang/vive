@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC container configuration from FFmpeg's avc.c (Baptiste Coudurier, 2006).
+import ../../../../core/std/byte_copy.vive
+places: word
+places src:bytes
+arithmetic wrapping
+
+extern c open_group job group -> status = ff_vive_avcc_open
+extern c close_group job group = ff_vive_avcc_close
+extern c append_group job group offset size = ff_vive_avcc_append
+extern c group_size job group -> size = ff_vive_avcc_group_size
+extern c group_byte job offset -> value = ff_vive_avcc_group_byte
+extern c write_byte job value = ff_vive_avcc_byte
+extern c write_group job group = ff_vive_avcc_write_group
+extern c parse_sps job -> status chroma luma_depth chroma_depth = ff_vive_avcc_parse_sps
+
+private fn annexb src
+  guard 4 <= src.len
+  lead = src.u32be[0]
+  guard lead == 1 || (lead >> 8) == 1
+
+fn avcc_convert src -> convert
+  guard 6 < src.len
+  annexb src else raw
+  return 1
+  raw:
+  return 0
+
+fn avcc_annexb_plan src -> total sequence picture
+  annexb src else config
+  return 0, 0, 0
+  config:
+  guard 11 <= src.len
+  header = src[0]
+  guard header == 1
+  sps = src.u16be[6]
+  guard 11 + sps <= src.len
+  pps = src.u16be[9 + sps]
+  guard 11 + sps + pps <= src.len
+  return 8 + sps + pps, sps, pps
+
+fn avcc_annexb_write src edit dst:mutbytes sps pps
+  dst.u32be[0] = 1
+  invoke byte_copy src[8,sps] dst[4,sps] _ ?
+  dst.u32be[4 + sps] = 1
+  source = 11 + sps
+  target = 8 + sps
+  invoke byte_copy src[source,pps] dst[target,pps] _ ?
+
+# Auxiliary streams hold per-type records. FFmpeg releases all three
+# buffers, including the ones whose open never succeeded, on every exit.
+fn avcc_write_record src job error_code -> status
+  ret = 0
+  group = 0
+  while group < 3
+    ret = open_group(job, group)?
+    guard ret == 0 else close
+    group += 1
+  sequence = picture = extension = at = 0
+  while (src.len - at) > 4
+    length = src.u32be[at]
+    at += 4
+    length = min(length, src.len - at)
+    header = src[at]
+    kind = header & 31
+    if kind == 7
+      sequence += 1
+      guard sequence < 32 && length <= 65535 else malformed
+      append_group job 0 at length ?
+    else if kind == 8
+      picture += 1
+      guard picture < 256 && length <= 65535 else malformed
+      append_group job 1 at length ?
+    else if kind == 13
+      extension += 1
+      guard extension < 256 && length <= 65535 else malformed
+      append_group job 2 at length ?
+    at += length
+  n = group_size(job, 0)?
+  m = group_size(job, 1)?
+  guard n >= 6 && m != 0 else malformed
+  profile = group_byte(job, 3)?
+  constraints = group_byte(job, 4)?
+  level = group_byte(job, 5)?
+  write_byte job 1 ?
+  write_byte job profile ?
+  write_byte job constraints ?
+  write_byte job level ?
+  write_byte job 255 ?
+  write_byte(job, 224 | sequence)?
+  write_group job 0 ?
+  write_byte job picture ?
+  write_group job 1 ?
+  if profile != 66 && profile != 77 && profile != 88
+    ret, chroma, luma_depth, chroma_depth = parse_sps(job)?
+    guard ret == 0 else close
+    write_byte(job, 252 | chroma)?
+    write_byte(job, 248 | (luma_depth - 8))?
+    write_byte(job, 248 | (chroma_depth - 8))?
+    write_byte job extension ?
+    if extension != 0
+      write_group job 2 ?
+  goto close
+  malformed:
+  ret = error_code
+  close:
+  group = 0
+  while group < 3
+    close_group job group ?
+    group += 1
+  return ret
