@@ -73,6 +73,4 @@ fn ascii_signed(src:bytes, start radix) -> next value overflow
     n = 0 -% n
   return pos, n, large
   empty:
-  next = start
-  value = 0
-  overflow = 0
+  return start, 0, 0

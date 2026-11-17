@@ -45,5 +45,4 @@ fn mkv_seek_index(host count target back any) -> entry native
   found:
   return selected, 0
   fallback:
-  entry = 0
-  native = 1
+  return 0, 1

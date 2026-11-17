@@ -100,8 +100,7 @@ private fn probe_average(n sum) -> num den
     drop qn, qd, rate
     j +%= 1
   until j >= 399
-  num = an
-  den = ad
+  return an, ad
 
 # At most twenty packet intervals or half a second participate in the probe.
 fn apng_probe_rate(edit pts:span, duration:span) -> num den
@@ -199,5 +198,4 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   num, den = word_fraction(bn, bd)?
   return
   default:
-  num = 100000
-  den = 1
+  return 100000, 1

@@ -53,8 +53,7 @@ private fn maximal_suffix(edit text, edit view, val n reverse greater) -> cut pe
   drop(a)
   goto next
   done:
-  cut = left
-  period = p
+  return left, p
 
 # A short period lets the scan remember an already matched prefix when it
 # shifts. For a long period, the two sides determine a safe lower bound.

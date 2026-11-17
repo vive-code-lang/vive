@@ -145,12 +145,8 @@ fn vector_release_empty<T>(take vec) ! vec
 
 fn vector_drop<T>(take vec)
   let item
-  next:
-  buffer.take(vec, item) -> one, empty
-  one:
-  drop(item)
-  goto next
-  empty:
+  while try buffer.take(vec, item)
+    drop(item)
   drop(vec)
 
 # Compare live elements without opening a hole or releasing either owner.

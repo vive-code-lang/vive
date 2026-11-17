@@ -153,5 +153,4 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
   if publish == 0
     publish = 1
     goto begin_pass
-  mainOffset = stop
-  backstep = back
+  return stop, back

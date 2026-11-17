@@ -91,18 +91,15 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
   view = &registry
   cursor = start +% 0
   remaining = ordinal +% 0
-  next:
-  invoke collection_next(view, selector, cursor, ..) else exhausted
-  guard remaining == 0 else advance
-  drop(view)
-  drop(registry)
-  return
-  advance:
-  cursor = handle +% 1
-  drop handle, present, value
-  remaining -%= 1
-  goto next
-  exhausted:
+  while try invoke collection_next(view, selector, cursor, ..)
+    guard remaining == 0 else advance
+    drop(view)
+    drop(registry)
+    return
+    advance:
+    cursor = handle +% 1
+    drop handle, present, value
+    remaining -%= 1
   drop(view)
   drop(registry)
   failed:

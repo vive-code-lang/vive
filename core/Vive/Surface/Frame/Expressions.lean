@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.Operations
 import Vive.Surface.Bounds
 import Vive.Core.ByteLayout
 import Vive.Core.ByteLiterals
@@ -544,7 +544,11 @@ def store : Compile Unit := do
     emit t.toSite [carrier ++ ".store",root,idx,v,"?"]
 
 def condition (yes no : String) : Compile Unit := do
-  branch (← syntaxP Vive.Surface.expression) yes no
+  if (← get).logical.isSome && (← peek).text == "try" && Identifier.valid (← peekAt 1).text then
+    discard take
+    let (site,words) ← operationHead
+    emit site (words ++ ["->",yes,no])
+  else branch (← syntaxP Vive.Surface.expression) yes no
 
 /-- Test a predicate against the enclosing failure continuation or named exits.
     A single success edge falls through, as does a successful bounds check. -/

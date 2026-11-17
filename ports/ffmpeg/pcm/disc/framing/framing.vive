@@ -51,14 +51,7 @@ fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
   b = 0
   s = 0
   done:
-  state = kind
-  key = tag
-  bits = d
-  rate = r
-  channels = ch
-  bitrate = br
-  block = b
-  spb = s
+  return kind, tag, d, r, ch, br, b, s
 
 # init returns the bitrate and block alignment even when the bitrate is refused.
 fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bitrate block spb frame
@@ -97,12 +90,7 @@ fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bi
   static for field in [b, s, f, limit]
     field = 0
   done:
-  allowed = limit
-  align = bytes
-  bitrate = br
-  block = b
-  spb = s
-  frame = f
+  return limit, bytes, br, b, s, f
 
 fn dvd_send(samples spb block) -> blocks packet
   divmod(count, tail, samples, spb) ?
@@ -187,15 +175,7 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   all:
   eaten = body
   done:
-  stage = level
-  bits = d
-  rate = r
-  mask = m
-  bitrate = br
-  assignment = layout
-  samples = frames
-  payload = used
-  consumed = eaten
+  return level, d, r, m, br, layout, frames, used, eaten
 
 fn bd_config(bits rate mask) -> tag frame
   if bits == 16

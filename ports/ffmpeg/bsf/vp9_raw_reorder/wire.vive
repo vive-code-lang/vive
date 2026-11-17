@@ -78,14 +78,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
   read_flags:
   invoke reorder_take(bits, 8, flags) ?
   publish:
-  profile = p
-  existing = show_old
-  slot = at
-  inter = kind
-  shown = visible
-  refresh = flags
-  reason = why
-  detail = bad
+  return p, show_old, at, kind, visible, flags, why, bad
 
 # Encode the two-byte show-existing frame for a previously retained slot.
 fn vp9_reorder_show(dst:mutbytes, profile slot)

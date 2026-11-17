@@ -37,6 +37,4 @@ fn document_genesis(version:bytes, count, name_a:bytes, kind_a number_a, text_a 
   parent_block:
   invoke genesis_composite(.., work[136,36], name_b, work[172,36], work[0,118], parent, size) ?
   invoke genesis_identity(parent[0,size], work[0,136], identity) ?
-  a_size = a
-  b_size = b
-  parent_size = size
+  return a, b, size

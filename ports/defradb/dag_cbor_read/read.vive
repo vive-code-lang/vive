@@ -41,9 +41,7 @@ fn read_head(input, at) -> major argument next
   width = pos -% at
   guard width == shortest
   finish:
-  major = kind
-  argument = value
-  next = pos
+  return kind, value, pos
 
 # Every pending child needs at least one input byte. Check the remaining budget
 # before adding children, including twice the number of entries in a map.
@@ -133,8 +131,7 @@ fn embedded_value(input, at) -> result limit
   guard major == 2
   finish = item_end(input, start)?
   guard (finish -% start) == size
-  result = start
-  limit = finish
+  return start, finish
 
 # Tag 42 wraps one byte string containing a zero prefix and one entire CID.
 fn link_frame(input, at) -> start length
@@ -153,5 +150,4 @@ fn link_frame(input, at) -> start length
   invoke decode(input[payload,size], .., digest, digest_len, consumed) ?
   guard status == 0
   guard consumed == size
-  start = payload
-  length = size
+  return payload, size

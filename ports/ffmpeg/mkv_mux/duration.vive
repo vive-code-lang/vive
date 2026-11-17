@@ -77,8 +77,7 @@ private fn mkv_duration_unit(text, start) -> scale fraction
   guard ch == 117
   return 1, 0
   seconds:
-  scale = 1000000
-  fraction = n
+  return 1000000, n
 
 # The leading '-' negates the complete duration. A second sign in the scalar
 # seconds form belongs to the signed integer, before the fraction is added.

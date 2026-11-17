@@ -70,8 +70,7 @@ private fn split_mut_find<P,T>(edit view:slice<T>, edit policy, back inclusive) 
   separated:
   return pos, 1
   whole:
-  index = end
-  found = 0
+  return end, 0
 
 private fn split_mut_take<P,T>(edit data, edit policy, edit bounds:MutableSplitBounds, other) -> start size
   let rel found, view:slice<T>

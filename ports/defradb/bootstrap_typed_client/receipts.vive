@@ -96,13 +96,10 @@ fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, e
   guard key < 4096 else outside
   if op == 16
     guard n == 4 else malformed
-    slots.has(receipts, key) -> present, absent
-    present:
-    seen = 1
-    goto answer
-    absent:
-    seen = 0
-    answer:
+    if try slots.has(receipts, key)
+      seen = 1
+    else
+      seen = 0
     out.u16be[0] = 0
     out[2] = seen
     return 3, 0

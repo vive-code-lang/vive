@@ -51,8 +51,7 @@ private fn output_layout(channels, edit requested) -> mask digits
     count +%= 1
     work >>= 4
   until work == 0
-  mask = requested
-  digits = count
+  return requested, count
 
 # Last metadata block, a Vorbis comment with vendor "Vive" and one
 # WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x... item. Header preflights its extent.

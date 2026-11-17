@@ -14,8 +14,7 @@ fn ogg_opus_ident(packet) -> channels pre
   guard version < 16
   ch = packet[9]
   skip = packet.u16le[10]
-  channels = ch
-  pre = skip
+  return ch, skip
 
 # BOS carries the identification header. Exactly one comment header follows
 # it, including an eight-byte empty OpusTags marker accepted by libavformat.
@@ -91,9 +90,7 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   goto publish
   invalid:
   guard scan == 1
-  coded = 0
-  anchor = last
-  corrupt = 1
+  return 0, last, 1
 
 # All clocks are signed 64-bit sample counts carried in words. START and
 # LAST can each be AV_NOPTS_VALUE. The demuxer keeps the coded cursor even

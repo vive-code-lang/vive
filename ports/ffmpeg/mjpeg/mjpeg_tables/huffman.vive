@@ -31,11 +31,7 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used
   invalid:
   code = 2
   done:
-  action = code
-  kind = class
-  id = table
-  count = total
-  used = pos
+  return code, class, table, total, pos
 
 # The raw hardware table has 256 slots even when a DHT defines fewer
 # symbols. Publish only after both VLC replacements have succeeded.

@@ -116,6 +116,4 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
   out_of_fuel:
   code = 5
   failed:
-  status = code
-  count = 0
-  problem = node
+  return code, 0, node

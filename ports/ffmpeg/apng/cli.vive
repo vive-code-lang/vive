@@ -39,8 +39,7 @@ fn apng_pipe_count(src) -> control frames
   guard 0 < actl
   guard 0 < count
   guard count <= 0xffffffff
-  control = actl
-  frames = count
+  return actl, count
 
 fn apng_pipe_fix(edit dst, control frames) -> written
   let size
@@ -90,8 +89,7 @@ fn apng_fraction(num den) -> out_num out_den
   e = k *% e +% b
   done:
   guard 0 < e
-  out_num = c
-  out_den = e
+  return c, e
 
 # Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
@@ -167,9 +165,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   # Stock drops a request for more than 3,240,000 copies of one frame.
   if !(frames <= 3240000)
     frames = 0
-  count = frames
-  previous = prior
-  start = at
+  return frames, prior, at
 
 # The encoder flushes the median of the last three repeat counts.
 fn apng_schedule_tail(a b c available) -> count
@@ -189,9 +185,7 @@ fn apng_mux_interval(last next rate scale) -> stamp num den
   guard tick <= limit
   tick *%= scale
   n, d = apng_fraction(tick, rate)?
-  stamp = at
-  num = n
-  den = d
+  return at, n, d
 
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
@@ -214,8 +208,7 @@ fn apng_mux_header(src, edit dst, single) -> first written
     at = next
     drop kind, n, data, next
     goto scan
-  first = at
-  written = pos
+  return at, pos
 
 # Repair an unspecified packet delay. The last packet inherits its predecessor
 # unless the command supplied an explicit final delay.
@@ -238,9 +231,7 @@ fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd
   n = 26
   kind = 0x6663544c
   invoke png_encode_chunk(dst, kind, n, size) ?
-  num = a
-  den = b
-  written = size
+  return a, b, size
 
 # Recognize APNG as soon as its required pre-IDAT control appears. Structural
 # and raster errors after that point belong to the selected APNG decoder.

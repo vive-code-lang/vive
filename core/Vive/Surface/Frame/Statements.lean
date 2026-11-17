@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions
-import Vive.Source.Targets
 
 namespace Vive.Surface.Frame
 
@@ -18,45 +17,17 @@ private def continuation : Compile (List String) := do
     return "->" :: labels.toList
   return []
 
-/-- A range forwards matching place names in declaration order. Explicit
-    operands before and after it keep their physical positions. -/
-private def forwardPlaces (site : Token) (args fields : List String) : Compile (List String) := do
-  let (before,rest) := args.span (· != "..")
-  let after := rest.drop 1
-  unless !after.contains ".." && before.length + after.length ≤ fields.length do
-    problem site "expected one forwarded argument range within the declared places"
-  return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
-
 private def operation : Compile Unit := do
-  let start ← peek
-  let invoke ← accept "invoke"
-  let op ← wordsUntil ["("]
-  let args ← arguments
-  let raw ← if invoke && args.contains ".." then do
-    let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"
-    let formals := call.frame.formals
-    unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
-    forwardPlaces start args (formals.map (·.name))
-    else if ["pack","unpack"].contains op && args.contains ".." then do
-      let record :: parts := args | problem start "expected a record place"
-      let some ty ← placeType record | problem start "forwarding requires a typed record place"
-      let fields ← liftM <| (← get).shapes.fields ty
-      pure (record :: (← forwardPlaces start parts (fields.map (·.1))))
-    else pure args
-  let words := if invoke then "call" :: op :: raw else op :: raw
-  let targets := Source.Targets.indices words
-  let mut out := #[]
-  for (w,i) in words.zipIdx do
-    out := out.push (← if i == 0 || targets.contains i then pure w else resolveArgument w)
+  let (site,words) ← operationHead
   if ← accept "either" then
     expect ";"
     let next ← freshLabel
-    emit start.toSite (out.toList ++ ["->",next,next])
-    emit start.toSite [next ++ ":"]
+    emit site (words ++ ["->",next,next])
+    emit site [next ++ ":"]
   else
     let suffix ← continuation
     expect ";"
-    emit start.toSite (out.toList ++ suffix)
+    emit site (words ++ suffix)
 
 private def localPlaces : Compile Unit := do
   expect "let"
@@ -161,14 +132,46 @@ private def ownedResult (dst : String) (e : Expr) : Compile String := do
   | _ => problem (e.site.token "") "expected an owning constructor or move"
   return tmp
 
+/-- A literal or a scalar in disjoint storage already holds its value.
+    Preserve the usual tuple snapshot for expressions that can refuse or
+    read a destination overwritten earlier in the publication. -/
+private def independentScalars (destinations : List String) (es : List Expr) :
+    Compile (Option (Array String)) := do
+  if !Vive.allDistinct destinations then return none
+  let mut args := #[]
+  let mut written : Std.HashSet String := {}
+  for (dst,e) in destinations.zip es do
+    if (← get).types[dst]?.any (· != "word") then return none
+    let mut value := ""
+    match e with
+    | .name t =>
+      let src ← resolve t.text
+      if written.contains src || (← get).types[src]? != some "word" then return none
+      value := src
+    | .literal t n =>
+      if n > wordMax then problem (t.token "") "integer does not fit in a word"
+      value := toString n
+    | .boolean _ v => value := if v then "1" else "0"
+    | _ => return none
+    args := args.push value
+    if value != dst then written := written.insert dst
+  return some args
+
 private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   let failing := t.text == "fail"
   let destinations := if failing then exits.failure else exits.success
   if !(← accept ";") then
+    let mut values := #[]
+    for _ in destinations do
+      if !values.isEmpty then expect ","
+      values := values.push (← syntaxP Surface.expression)
+    expect ";"
     let mut staged := #[]
-    for n in destinations do
-      if !staged.isEmpty then expect ","
-      let e ← syntaxP Surface.expression
+    let direct ← if destinations.length > 1 then independentScalars destinations values.toList else pure none
+    for ((n,e),i) in (destinations.zip values.toList).zipIdx do
+      if let some vs := direct then
+        staged := staged.push (n,vs[i]!)
+        continue
       if let .name src := e then
         if (← resolve src.text) == n then
           staged := staged.push (n,n)
@@ -201,7 +204,6 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
         let tmp ← freshWord
         expressionTo tmp e
         staged := staged.push (n,tmp)
-    expect ";"
     for (dst,src) in staged do
       if dst != src then
         emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
@@ -252,10 +254,13 @@ private def tupleAssign : Compile Unit := do
   while ← accept "," do exprs := exprs.push (← syntaxP Surface.expression)
   expect ";"
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
-  for e in exprs do
-    let tmp ← freshWord
-    expressionTo tmp e
-    values := values.push tmp
+  if let some direct ← independentScalars destinations.toList exprs.toList then
+    values := direct
+  else
+    for e in exprs do
+      let tmp ← freshWord
+      expressionTo tmp e
+      values := values.push tmp
   for (n,tmp) in names.toList.zip values.toList do
     let dst ← resolve n.text
     let dst ← if (← get).types.contains dst then pure dst else declare n "word"

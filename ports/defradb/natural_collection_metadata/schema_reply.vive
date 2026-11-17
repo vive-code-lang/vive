@@ -123,12 +123,7 @@ fn natural_collection_unknown_type(text:bytes, start field, edit out) -> field_a
   invoke byte_copy(text[ka,kw], out[pos,kw], copied) ?
   pos +%= copied
   reply_text(43, 46, out, pos)?
-  field_at = fa
-  field_len = fw
-  kind_at = ka
-  kind_len = kw
-  status = 400
-  written = required
+  return fa, fw, ka, kw, 400, required
 
 private fn error_envelope(data:bytes)
   size = data.len

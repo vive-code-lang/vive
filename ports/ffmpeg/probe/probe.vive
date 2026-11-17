@@ -21,8 +21,7 @@ fn probe_format(src:bytes) -> format score
     return 1, 100
     wave:
     return 1, 99
-  format = 2
-  score = 100
+  return 2, 100
 
 # Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
 # 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
@@ -118,9 +117,7 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
     goto done
   clock = previous
   done:
-  dts = clock
-  duration = span
-  reference = last
+  return clock, span, last
 
 # Matroska's ffprobe frame-rate limit is 30000 for both terms. Oversized
 # periods round to zero; an absent period denotes an unknown rate.
@@ -134,8 +131,7 @@ fn probe_video_rate(nanos) -> num den
     return
   return 0, 0
   zero:
-  num = 0
-  den = 1
+  return 0, 1
 
 # Sample clocks with no physical duration may gain the first known duration
 # when FFmpeg finishes collecting stream information. Later untimed samples
@@ -150,9 +146,7 @@ fn probe_audio_fill(edit stamp dt, initial leading, edit clock) -> pts duration 
   guard stamp != 0x8000000000000000 else publish
   clock = stamp +% dt
   publish:
-  pts = stamp
-  duration = dt
-  next = clock
+  return stamp, dt, clock
 
 # Positive container sizes and sample timestamps must fit signed presentation
 # time. Share the checked libavutil rounding used by the native CLI.

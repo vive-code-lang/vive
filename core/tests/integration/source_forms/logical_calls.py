@@ -35,18 +35,19 @@ def observe(fn, *inputs):
 
 
 def main():
-    with tempfile.TemporaryDirectory() as directory:
-        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
+    for callee in ("observe", "observe_choice"):
+        with tempfile.TemporaryDirectory() as directory:
+            fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
 proc caller in val x:word a?:word b?:word accepted?:word ok = a b accepted err =
-  call observe x a b -> yes no
+  call {callee} x a b -> yes no
 yes: set accepted 1
   return ok
 no: set accepted 0
   return ok
 end
 """, [WORD])
-        for x in (0, 7, 8, 15, 2**64-1):
-            assert observe(fn, x) == (x, (x+1) % 2**64, x<8)
+            for x in (0, 7, 8, 15, 2**64-1):
+                assert observe(fn, x) == (x, (x+1) % 2**64, x<8)
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), f"""import {os.path.relpath(ROOT/'ports/defradb/uvarint/read.vive', Path(directory).resolve())}
 proc caller in src:bytes width?:word value?:word accepted?:word ok = width value accepted err =
@@ -89,6 +90,15 @@ end
         for size in range(8):
             assert observe(fn, data, size) == (513 if size >= 5 else 91,
                                                1027 if size >= 7 else 92, size == 7)
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
+proc caller in val x:word a?:word b?:word accepted?:word ok = a b accepted err =
+  call cycle_words x a b ?
+  set accepted 1
+  return ok
+end
+""", [WORD])
+        assert observe(fn, 17) == (3, 17, 1)
     print("Core callers observed both tuple outputs and partial decoder results on refusal.")
 
 

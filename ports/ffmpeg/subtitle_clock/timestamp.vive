@@ -51,8 +51,7 @@ fn realtext_clock(src, max) -> stamp effect
   guard large != 0 else done
   state = 2
   done:
-  stamp = value
-  effect = state
+  return value, state
 
 # SubViewer's %n includes the whitespace and sign consumed by the fractional
 # field. The native reader accepts only one, two or three consumed bytes.

@@ -73,6 +73,4 @@ fn lww_history(input) -> priority head_start head_length
   prefix = input.u32be[frame]
   guard prefix == 0x01711220
   guard (frame +% length) == size
-  priority = value
-  head_start = frame
-  head_length = length
+  return value, frame, length

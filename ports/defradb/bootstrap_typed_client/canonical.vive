@@ -44,8 +44,7 @@ fn canonical_binding(mode) -> reason ticket
   if 3 <= mode
     invoke canonical_decision(17, 0, 0, 0, ..) ?
     return
-  reason = 0
-  ticket = 0
+  return 0, 0
 
 private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let copied h at width a b root

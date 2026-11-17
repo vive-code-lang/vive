@@ -81,8 +81,7 @@ fn wv_block_rate(flags custom factor) -> hz code
   missing:
   return 0, 1
   overflow:
-  hz = 0
-  code = 2
+  return 0, 2
 
 # An excess channel after already-decoded blocks is ignored unless strict
 # errors were requested. The first block cannot succeed without a channel.

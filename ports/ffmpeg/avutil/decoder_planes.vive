@@ -20,8 +20,7 @@ fn decoder_writable_plane(extent offset pitch width rows base packet readable) -
     address -%= (rows -% 1) *% stride
   invoke byte_rows_relation(address, width, rows, stride, packet, readable, 1, 0, relation) ?
   guard relation < 2
-  low = address
-  step = stride
+  return address, stride
 
 fn decoder_planes_disjoint(left lwidth lpitch right rwidth rpitch rows)
   let relation

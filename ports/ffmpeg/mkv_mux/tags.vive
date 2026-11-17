@@ -139,6 +139,4 @@ fn mkv_tags(edit dst, global video audio:bytes, seek) -> written video_pos audio
   apos = 0
   mkv_track_tags(edit dst, edit cursor, uid, audio, seek, edit apos)?
   ebml_end(edit dst, cursor, width, mark)?
-  written = cursor
-  video_pos = vpos
-  audio_pos = apos
+  return cursor, vpos, apos

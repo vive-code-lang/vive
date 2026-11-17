@@ -84,11 +84,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   status = 0
   pos = 0
   finish:
-  prefix = head
-  body = start
-  delay = pos
-  trailer = tail
-  valid = status
+  return head, start, pos, tail, status
 
 # Input presence is supplied by the host. Signed arithmetic handles timestamps
 # across the full AVPacket time domain before reducing to centiseconds.

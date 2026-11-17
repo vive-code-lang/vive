@@ -107,8 +107,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   two:
   next = next +% 1
   one:
-  out = next
-  literal = 0
+  return next, 0
 
 fn ff_cli_split(host argc) -> status
   let out literal why

@@ -50,6 +50,4 @@ fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
   drop(lead)
   goto scan
   done:
-  size = length
-  offset = first_at
-  fragmented = gap_seen
+  return length, first_at, gap_seen

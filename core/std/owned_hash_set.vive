@@ -174,13 +174,10 @@ fn set_contains<K>(edit set, edit query:K) -> found
   let hash pred i
   with edit set as cells meta mask top free
     value.hash(hash, query)
-    invoke set_find(.., query, hash, pred, i) -> present, missing
-    present:
-    found = 1
-    goto done
-    missing:
-    found = 0
-    done:
+    if try invoke set_find(.., query, hash, pred, i)
+      found = 1
+    else
+      found = 0
 
 fn set_insert<K>(edit set, take item) -> inserted ! item
   let cells, meta, mask top free hash
@@ -719,9 +716,6 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
 
 fn set_drain_close<K>(take drain) -> set ! drain
   let key
-  next:
-  invoke set_drain_next(..) else empty
-  drop(key)
-  goto next
-  empty:
+  while try invoke set_drain_next(..)
+    drop(key)
   invoke set_drain_finish_empty(..) ?

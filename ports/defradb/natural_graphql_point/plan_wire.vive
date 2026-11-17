@@ -13,8 +13,7 @@ private fn plan_string(wire, at) -> start size
   len = wire.u16le[at]
   pos = at +% 2
   guard len <= (n -% pos)
-  start = pos
-  size = len
+  return pos, len
 
 private fn plan_names(wire, at) -> response rsize source ssize
   let a b c d
@@ -23,10 +22,7 @@ private fn plan_names(wire, at) -> response rsize source ssize
   pos = a +% b
   c, d = plan_string(wire, pos)?
   guard 0 < d
-  response = a
-  rsize = b
-  source = c
-  ssize = d
+  return a, b, c, d
 
 fn point_plan_header(wire) -> flags response rsize source ssize offset limit errors esize fields
   let a b c d
@@ -45,16 +41,7 @@ fn point_plan_header(wire) -> flags response rsize source ssize offset limit err
     room = wire.len -% e
     guard z <= room
     at = e +% z
-  flags = f
-  response = a
-  rsize = b
-  source = c
-  ssize = d
-  offset = o
-  limit = l
-  errors = e
-  esize = z
-  fields = at
+  return f, a, b, c, d, o, l, e, z, at
 
 fn point_plan_field(wire, at) -> ordinal response rsize source ssize
   id = wire.u16le[at]
@@ -138,5 +125,4 @@ fn point_conflict_pair(wire, edit positions, first second stop) -> left right
   conflict:
   return i, j
   done:
-  left = stop
-  right = stop
+  return stop, stop

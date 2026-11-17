@@ -60,8 +60,7 @@ fn mkv_m4v_views(src private:bytes, at size privateAt privateLen, edit key, star
     return
   return 1, 0
   skip:
-  emit = 0
-  prefix = 0
+  return 0, 0
 
 fn mkv_m4v_copy(src:bytes, at size privateAt privateLen, edit key, started mode) -> emit prefix
   emit, prefix = mkv_m4v_views(src, src, at, size, privateAt, privateLen, edit key, started, mode)?

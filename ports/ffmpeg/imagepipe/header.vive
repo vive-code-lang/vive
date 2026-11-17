@@ -43,7 +43,4 @@ fn imagepipe_stream(video audio registered pixel width height) -> codec is_video
 
 # Named pipe streams begin at image zero and use the full packet parser.
 fn imagepipe_initial() -> count number pipe parsing
-  count = 0
-  number = 0
-  pipe = 1
-  parsing = 1
+  return 0, 0, 1, 1

@@ -154,8 +154,7 @@ private fn natural_next_field(old, slot mask, edit work) -> height width
     return
   at = slot *% 320 +% 80
   invoke byte_copy(old[pos,n], work[at,n], copied) ?
-  height = prev
-  width = n
+  return prev, n
 
 private fn natural_parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
   let h p old_size n

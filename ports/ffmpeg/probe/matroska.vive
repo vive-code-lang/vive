@@ -26,8 +26,7 @@ fn probe_mkv_metadata(src, media) -> infoStart infoEnd
   start = 0
   end = 0
   invoke ebml_find(src, a, media, section, start, end) ?
-  infoStart = start
-  infoEnd = end
+  return start, end
 
 # Matroska textual fields are C strings when exposed by ffprobe. An absent
 # field is distinguished from a present empty value by its nonzero offset.
@@ -69,8 +68,7 @@ fn probe_mkv_target(src, start stop) -> scope uid
   invoke ebml_field(src, a, b, id, zero, value) ?
   select.eq(kind, value, 0, 0, 1)
   done:
-  scope = kind
-  uid = value
+  return kind, value
 
 private fn probe_flag(src, start stop id fallback bit, edit flags)
   value = 0
@@ -139,8 +137,7 @@ fn probe_m4v_profile(src, edit start, length) -> profile level
   p = 16
   l = 0
   done:
-  profile = p
-  level = l
+  return p, l
 
 private table probe_aspect_num u8
   0 1 12 10 16 40 0 0 0 0 0 0 0 0 0
@@ -222,6 +219,4 @@ fn probe_m4v_vol(src, edit start, length) -> reorder aspectNum aspectDen
   x = 0
   y = 1
   done:
-  reorder = delay
-  aspectNum = x
-  aspectDen = y
+  return delay, x, y

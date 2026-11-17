@@ -97,13 +97,7 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   publish:
   guard 0 < ta
   guard 0 < tick
-  segmentEnd = publishedEnd
-  tracksStart = ta
-  tracksEnd = tb
-  scale = tick
-  mediaStart = cursor
-  durationWidth = width
-  durationBits = bits
+  return publishedEnd, ta, tb, tick, cursor, width, bits
 
 signature open_signature(src) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
 fn mkv_open: open_signature
@@ -215,19 +209,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   init = private +% 8
   initSize = 34
   finish:
-  next = cursor
-  number = num
-  kind = type
-  first = width
-  second = height
-  privateAt = private
-  privateLen = length
-  defaultNs = ns
-  allowLacing = allowed
-  codecId = codec
-  bitDepth = bits
-  initAt = init
-  initLen = initSize
+  return cursor, num, type, width, height, private, length, ns, allowed, codec, bits, init, initSize
 
 # Match a physical TrackNumber, including non-selected tracks. Header admission
 # uses the same scan over each preceding prefix to reject duplicate numbers.
@@ -273,5 +255,4 @@ fn mkv_select(src, start end) -> video audio
     drop nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize
     goto next
   guard 0 < count
-  video = v
-  audio = a
+  return v, a

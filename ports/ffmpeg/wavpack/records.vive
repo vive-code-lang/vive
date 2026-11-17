@@ -36,12 +36,7 @@ fn wv_record(src:bytes, pos) -> id start size padded next status
   over:
   code = 3
   result:
-  id = tag
-  start = at
-  size = count
-  padded = bytes
-  next = end
-  status = code
+  return tag, at, count, bytes, end, code
 
 # A short metadata header stores its length in padded 16-bit words.
 fn wv_short_record(dst:mutbytes, at kind bytes)

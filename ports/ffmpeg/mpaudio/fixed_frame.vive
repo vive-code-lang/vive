@@ -128,6 +128,4 @@ fn mp3_pcm_frame(sbL sbR:bytes, edit ringL ringR tmp pcm:mutbytes, groups channe
   if channels != 1
     ch = 1
     mp3_synth_channel(sbR, edit ringR, edit tmp, edit pcm, slots, channels, ch, edit right, edit carry, big)?
-  nextL = left
-  nextR = right
-  nextDither = carry
+  return left, right, carry

@@ -73,12 +73,7 @@ fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
   moff = moff +% 32768
   goto publish
   publish:
-  cy = mcy
-  r = mr
-  b = mb
-  gu = mgu
-  gv = mgv
-  off = moff
+  return mcy, mr, mb, mgu, mgv, moff
 
 private fn planar_clip(edit value)
   select.lt(value, value, 0x8000000000000000, value, 0)

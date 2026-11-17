@@ -238,5 +238,4 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   base64_store_prefix(dst, edit out, value, count)?
   pos +%= count
   done:
-  consumed = pos
-  written = out
+  return pos, out

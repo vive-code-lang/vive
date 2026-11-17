@@ -140,8 +140,7 @@ private fn ac3_header(packet) -> kind span
   mode = ratecode >> 1 & 7
   eac3_map(packet, mode)?
   done:
-  kind = type
-  span = size
+  return type, size
 
 fn bsf_eac3_core(packet) -> skip used
   let span kind next next_size
@@ -161,5 +160,4 @@ fn bsf_eac3_core(packet) -> skip used
   empty:
   kept = 0
   done:
-  skip = at
-  used = kept
+  return at, kept

@@ -55,12 +55,7 @@ fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   continuation:
   cursor = 0
   finished:
-  length = cursor
-  h = hours
-  m = mm
-  s = ss
-  f = fd
-  close = changed
+  return cursor, hours, mm, ss, fd, changed
 
 private fn scc_hex(c, edit digit)
   if c < 10
@@ -112,7 +107,4 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
     return
   return start, 2, 0, count
   done:
-  next = n
-  found = 0
-  space = 0
-  nextcount = count
+  return n, 0, 0, count

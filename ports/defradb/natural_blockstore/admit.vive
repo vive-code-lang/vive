@@ -233,5 +233,4 @@ fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision posit
   full:
   code = 6
   finish:
-  decision = code
-  position = ticket
+  return code, ticket

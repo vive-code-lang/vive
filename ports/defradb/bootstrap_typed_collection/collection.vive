@@ -16,15 +16,11 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
   invoke typed_collection_new(staged) else failed
   start = 0
   inclusive = 1
-  next:
-  invoke typed_collection_next_visible(source, ..) -> copy, done
-  copy:
-  invoke typed_collection_insert(staged, handle, doc, scratch) else refused
-  drop(doc)
-  start = handle +% 1
-  drop(handle)
-  goto next
-  done:
+  while try invoke typed_collection_next_visible(source, ..)
+    invoke typed_collection_insert(staged, handle, doc, scratch) else refused
+    drop(doc)
+    start = handle +% 1
+    drop(handle)
   unpack(staged, ..)
   drop(retired)
   mask = &source.retired

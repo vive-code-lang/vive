@@ -60,13 +60,10 @@ static for (kind, variant) in [(insert, inserted), (update, changed)]
 fn collection_delete(edit registry, edit selector handle)
   let tables:slots<Table>, table:Table
   invoke take_collection(..) ?
-  invoke table_delete(..) -> accepted, refused
-  accepted:
-  changed = 1
-  goto restore
-  refused:
-  changed = 0
-  restore:
+  if try invoke table_delete(..)
+    changed = 1
+  else
+    changed = 0
   invoke finish_change(..) ?
 
 fn collection_get(edit registry:ref<Registry>, selector handle field) -> value

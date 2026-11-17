@@ -45,5 +45,4 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   drop(pos)
   invoke span_space(.., pos) ?
   guard pos == size
-  array = 1
-  count = members
+  return 1, members

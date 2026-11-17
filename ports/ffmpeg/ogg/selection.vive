@@ -81,10 +81,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   ch = src.u16le[45]
   type = 5
   output:
-  kind = type
-  channels = ch
-  rate = hz
-  bits = bps
+  return type, ch, hz, bps
 
 # table stores a serial and codec-kind word for each registered physical
 # stream, including unsupported video/data. Repeated BOS does not increment
@@ -146,11 +143,4 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   table.u64le[at] = kind
   new_rows = rows +% 1
   output:
-  next_rows = new_rows
-  choose = take
-  score = new_score
-  codec = kind
-  audio_index = index
-  channels = ch
-  rate = hz
-  bits = bps
+  return new_rows, take, new_score, kind, index, ch, hz, bps

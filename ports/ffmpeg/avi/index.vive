@@ -35,10 +35,7 @@ fn avi_odml(src, extent) -> type count tag base
   fits:
   size = n *% size +% 24
   guard size <= extent
-  type = kind
-  count = n
-  tag = id
-  base = off
+  return kind, n, id, off
 
 fn avi_leaf(src, base) -> header size key
   read src[0] u32le(offset, len)
@@ -53,9 +50,7 @@ fn avi_super(src) -> pos span duration
   read src[0] u64le(at) u32le(len, n)
   guard 32 <= len
   guard at <= 0x7fffffffffffffff
-  pos = at
-  span = len
-  duration = n
+  return at, len, n
 
 fn avi_write_chunk(dst, tag size) -> written
   n = dst.len

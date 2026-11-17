@@ -56,8 +56,7 @@ fn pn_operands(field keys:bytes) -> delta nonce
   drop(end)
   invoke map_value(field, counter, keys[16,5], at, end) ?
   token = pn_i64(field, at, end)?
-  delta = amount
-  nonce = token
+  return amount, token
 
 private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size frame_at
   let item end label major width text link frame length
@@ -74,9 +73,7 @@ private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size fr
   guard length == 36
   prefix = root.u32be[frame]
   guard prefix == 0x01711220
-  name_at = text
-  name_size = width
-  frame_at = frame
+  return text, width, frame
 
 # Authenticate the complete active genesis composite by rebuilding its canonical
 # named links. Return the mapped counter child, or a zero-width range if absent.
@@ -118,5 +115,4 @@ fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -
   selected = 0
   width = 0
   done:
-  at = selected
-  length = width
+  return selected, width

@@ -163,12 +163,7 @@ private fn apng_frame_fields(src, pos) -> w h left top time flags
     field = src.u32be[at]
     at +%= 4
   ops = src.u16be[at]
-  w = width
-  h = height
-  left = x
-  top = y
-  time = delay
-  flags = ops
+  return width, height, x, y, delay, ops
 
 # After plan accepts the stream, one fcTL and its data end at the next fcTL
 # or IEND. The encoded delay is preserved as two 16-bit fields; the default
@@ -194,14 +189,7 @@ fn apng_frame(src, pos) -> next width height x y delay ops ticks
   drop kind, n, data, stop
   goto scan
   done:
-  next = at
-  width = w
-  height = h
-  x = left
-  y = top
-  delay = time
-  ops = flags
-  ticks = duration
+  return at, w, h, left, top, time, flags, duration
 
 # Plan a stream copy over the already indexed frame controls. Zero plays
 # means unlimited repeats; skip applies only to the first play.

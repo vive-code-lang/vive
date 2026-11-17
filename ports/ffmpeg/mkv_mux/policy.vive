@@ -70,8 +70,7 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   candidate = pts
   validate:
   first_delta = mkv_relative(pts, candidate)?
-  fresh = 1
-  next_base = candidate
+  return 1, candidate
 
 # End timestamp in the current output time base. Negative starts are valid,
 # but never contribute a wrapped positive duration.
@@ -118,7 +117,6 @@ fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks
     divmod(ticks, rem, use, 1000) ?
     known = 1
     return
-  known = 0
-  ticks = 0
+  return 0, 0
 
 fn mkv_clock() -> denom = 1000

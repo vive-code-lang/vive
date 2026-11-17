@@ -35,10 +35,7 @@ fn bmp_encode_layout(fmt width height) -> row stride header packet
   divmod(size, remainder, size, height) ?
   guard padded <= size
   size = padded *% height +% start
-  row = bytes
-  stride = padded
-  header = start
-  packet = size
+  return bytes, padded, start, size
 
 places dst:mutbytes
 

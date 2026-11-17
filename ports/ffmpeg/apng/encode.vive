@@ -59,6 +59,4 @@ fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after writ
   apng_copy(src, data, dst, edit at, n)?
   frame:
   invoke png_encode_chunk(dst, kind, n, total) ?
-  next = stop
-  after = following
-  written = total
+  return stop, following, total

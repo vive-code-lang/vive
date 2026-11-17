@@ -36,6 +36,4 @@ fn gif_demux_block_window(data) -> used pending ended:word
     return pos, n, 0
   return pos, 0, 0
   end_block:
-  used = pos
-  pending = 0
-  ended = 1
+  return pos, 0, 1

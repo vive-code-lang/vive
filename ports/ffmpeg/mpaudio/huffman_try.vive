@@ -22,6 +22,4 @@ fn mp3_huff_try(src:bytes, start limit book) -> complete next values
   done:
   return 1, pos, packed
   incomplete:
-  complete = 0
-  next = start
-  values = 0
+  return 0, start, 0

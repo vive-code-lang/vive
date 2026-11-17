@@ -112,6 +112,4 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   guard mono == 0 else done
   wv_shift_plane(edit right, size, shift, big)?
   done:
-  header = result
-  checksum = crc
-  fields = packed
+  return result, crc, packed

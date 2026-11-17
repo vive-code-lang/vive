@@ -59,8 +59,7 @@ fn span_number(src, at) -> next integer_end
   invoke span_digits(src, pos, end) ?
   pos = end
   done:
-  next = pos
-  integer_end = integral
+  return pos, integral
 
 # A container token opens one stack frame. Its closing delimiter is checked
 # by the enclosing scanner before the root kind can be returned.
@@ -229,10 +228,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
     goto finish
   issue = 0
   finish:
-  next = pos
-  kind = root
-  nesting = depth
-  reason = issue
+  return pos, root, depth, issue
 
 # Return the exclusive end of one UTF-8 JSON value. Leading JSON whitespace
 # is skipped. Trailing whitespace and enclosing delimiters are left to the
@@ -254,5 +250,4 @@ fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
   finish:
   width = pos -% first
   invoke valid_utf8(src[first,width]) ?
-  next = pos
-  kind = root
+  return pos, root

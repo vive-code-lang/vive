@@ -127,13 +127,10 @@ fn btree_contains<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> found
     pos = 0
     slot = 0
     needle = &query
-    invoke tree_find(tree.nodes, tree.entries, needle, tree.root, .., slot) -> present, missing
-    present:
-    found = 1
-    goto done
-    missing:
-    found = 0
-    done:
+    if try invoke tree_find(tree.nodes, tree.entries, needle, tree.root, .., slot)
+      found = 1
+    else
+      found = 0
     drop(needle)
 
 private fn tree_grow<K,V>(edit nodes links, edit entries, cap)
@@ -511,13 +508,10 @@ private fn tree_shrink_root(edit nodes, edit root free_node)
 fn btree_remove_entry<K,V>(edit tree:BTreeMap<K,V>, edit query) -> item
   with edit tree
     slot = 0
-    invoke tree_delete(tree.nodes, tree.entries, query, tree.root, tree.free_node, slot) -> hit, miss
-    hit:
-    found = 1
-    goto close
-    miss:
-    found = 0
-    close:
+    if try invoke tree_delete(tree.nodes, tree.entries, query, tree.root, tree.free_node, slot)
+      found = 1
+    else
+      found = 0
     invoke tree_shrink_root(tree.nodes, tree.root, tree.free_node) ?
     guard found != 0
     take:
@@ -1684,13 +1678,10 @@ fn btree_clear<K,V>(edit tree:BTreeMap<K,V>)
 
 private fn tree_into_drain<K,V>(edit iter)
   let pair:KeyValue<K,V>, key, value
-  drain:
-  invoke btree_into_next(..) else done
-  unpack(pair, key, value)
-  drop(key)
-  drop(value)
-  goto drain
-  done:
+  while try invoke btree_into_next(..)
+    unpack(pair, key, value)
+    drop(key)
+    drop(value)
 
 # Preserve the original capacity when the caller intends to refill it.
 fn btree_clear_reuse<K,V>(edit tree:BTreeMap<K,V>)
@@ -1924,14 +1915,11 @@ fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
   unpack(tree, ..)
   view = &nodes
   slot = 0
-  suffix:
-  invoke tree_advance(view, ..) else pack_nodes
-  link:
-  owner.store(links, slot, head) -> linked, link
-  linked:
-  head = slot +% 1
-  goto suffix
-  pack_nodes:
+  while try invoke tree_advance(view, ..)
+    link:
+    owner.store(links, slot, head) -> linked, link
+    linked:
+    head = slot +% 1
   drop(view)
   slots.len(count, entries)
   build_head = head

@@ -21,9 +21,7 @@ fn mov_box(src, left) -> type header extent
   fits:
   guard h <= n
   guard n <= left
-  type = tag
-  header = h
-  extent = n
+  return tag, h, n
 
 fn mov_media_header(src) -> scale duration
   let at
@@ -36,8 +34,7 @@ fn mov_media_header(src) -> scale duration
   done:
   guard 0 < hz
   guard hz <= 0x7fffffff
-  scale = hz
-  duration = ticks
+  return hz, ticks
 
 fn mov_track_id(src) -> track
   version = src[0]
@@ -76,9 +73,7 @@ fn mov_sizes(src, compact) -> count fixed bits
   fit:
   guard ((n *% depth +% 7 >> 3) +% 12) == bytes
   done:
-  count = n
-  fixed = sample
-  bits = depth
+  return n, sample, depth
 
 fn mov_sample_size(src, index count fixed bits) -> value
   guard index < count
@@ -96,8 +91,7 @@ fn mov_stsc(src, index) -> first samples
   guard 0 < a
   guard 0 < n
   guard desc == 1
-  first = a
-  samples = n
+  return a, n
 
 fn mov_runs(src, index) -> count value
   at = index *% 8 +% 8
@@ -105,8 +99,7 @@ fn mov_runs(src, index) -> count value
   at +%= 4
   v = src.u32be[at]
   guard 0 < n
-  count = n
-  value = v
+  return n, v
 
 fn mov_offset(src, index wide) -> at
   if wide == 1
@@ -147,8 +140,7 @@ fn mov_edit(src, index) -> duration media_time
   check:
   rate = src.u32be[at]
   guard rate == 0x10000
-  duration = d
-  media_time = t
+  return d, t
 
 fn mov_video_desc(src) -> width height
   reference = src.u16be[6]
@@ -156,8 +148,7 @@ fn mov_video_desc(src) -> width height
   read src[24] u16be(w, h)
   guard 0 < w
   guard 0 < h
-  width = w
-  height = h
+  return w, h
 
 fn mov_avcc(src) -> length_size
   n = src.len
@@ -188,9 +179,7 @@ fn mov_descriptor(src, at limit) -> tag body end
   next = pos +% n
   guard pos <= next
   guard next <= limit
-  tag = kind
-  body = pos
-  end = next
+  return kind, pos, next
 
 table mov_aac_rate u32
   96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
@@ -208,7 +197,4 @@ fn mov_aac_config(src) -> hz channels rate_index layout
     ch = 8
   zero = 0
   mkv_aac_private(src, zero, n, rate, ch)?
-  hz = rate
-  channels = ch
-  rate_index = idx
-  layout = config
+  return rate, ch, idx, config

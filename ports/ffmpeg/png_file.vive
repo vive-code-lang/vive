@@ -40,10 +40,7 @@ private fn png_file_ihdr(src) -> width height layout interlace
   guard x == 0
   inter = src[28]
   guard inter <= 1
-  width = w
-  height = h
-  layout = format
-  interlace = inter
+  return w, h, format, inter
 
 # Read just the first IHDR, so a caller may determine allocation size.
 fn png_file_header(src) -> width height

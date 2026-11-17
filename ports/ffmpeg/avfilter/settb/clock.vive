@@ -49,8 +49,7 @@ fn settb_pts(pts sn sd dn dd) -> out traced
   traced = 1
   return
   same:
-  out = pts
-  traced = 0
+  return pts, 0
 
 resource TimedFrame handle:word
 private foreign trusted nounwind proc backwards c ff_vive_settb_backwards in ctx:word status?:word ok = status err =

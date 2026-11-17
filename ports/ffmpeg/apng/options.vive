@@ -15,8 +15,7 @@ fn apng_dimensions(text:bytes) -> width height
   invoke ascii_uint_exact(text, at, 0xffffffffffffffff, end, h) ?
   guard end == n
   guard 0 < h
-  width = w
-  height = h
+  return w, h
 
 # FFmpeg command options accept N, N/D, N:D and a bounded decimal N.F.
 fn apng_ratio(text:bytes) -> num den

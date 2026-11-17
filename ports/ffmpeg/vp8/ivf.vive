@@ -11,17 +11,11 @@ fn ivf_probe(src) -> matched
 
 fn ivf_stream_fields(src) -> codec width height rate scale declared
   read src[0] u32le(tag) u16le(w, h) u32le(r, s, n)
-  codec = tag
-  width = w
-  height = h
-  rate = r
-  scale = s
-  declared = n
+  return tag, w, h, r, s, n
 
 fn ivf_packet_fields(src) -> size pts
   read src[0] u32le(n) u64le(t)
-  size = n
-  pts = t
+  return n, t
 
 # Select the packet preparation required by the public muxer registry.
 # VP8 is passed through, VP9 merges superframes, AV1 inserts temporal delimiters.

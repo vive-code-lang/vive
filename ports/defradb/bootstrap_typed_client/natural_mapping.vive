@@ -72,9 +72,7 @@ fn natural_mapping_field(layout, slot) -> tag start width
   end = pos +% len
   n = layout.len
   guard end <= n
-  tag = t
-  start = pos
-  width = len
+  return t, pos, len
 
 private fn natural_mapping_item(layout, slot) -> at width
   let tag pos len
@@ -82,8 +80,7 @@ private fn natural_mapping_item(layout, slot) -> at width
   guard 1 <= tag
   guard tag <= 3
   invoke natural_name(layout[pos,len]) ?
-  at = pos
-  width = len
+  return pos, len
 
 fn natural_mapping_valid(layout)
   let a aw b bw same

@@ -937,11 +937,8 @@ fn deque_drain_finish_empty<T>(take drain) -> deq ! drain
 # before finish_empty. This convenience form uses the element's disposer.
 fn deque_drain_close<T>(take drain) -> deq ! drain
   let item
-  next:
-  invoke deque_drain_next(..) else empty
-  drop(item)
-  goto next
-  empty:
+  while try invoke deque_drain_next(..)
+    drop(item)
   invoke deque_drain_finish_empty(..) ?
 
 private record DequeSearch<T> anchored Deque<T> base:word size:word back:word found:word start:word offset:word

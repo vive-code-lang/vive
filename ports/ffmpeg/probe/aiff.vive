@@ -87,17 +87,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   guard chan != 0 else publish
   guard ch == chan
   publish:
-  codec = fmt
-  channels = ch
-  rate = hz
-  frames = declared
-  tag = fourcc
-  bits = depth
-  align = stride
-  layout = chan
-  origin = sound
-  extent = length
-  tagsEnd = metadataEnd
+  return fmt, ch, hz, declared, fourcc, depth, stride, chan, sound, length, metadataEnd
 
 # Iterate visible text in original chunk order. Embedded NUL ends an AIFF text
 # field when exposed via the stock dictionary.
@@ -124,10 +114,7 @@ fn probe_aiff_text(src, edit cursor, limit) -> next key at length
   drop action, body, logical, count, after
   goto scan
   done:
-  next = limit
-  key = 0
-  at = 0
-  length = 0
+  return limit, 0, 0, 0
 
 # Keep the shared block-aligned schedule. A final fractional sample remains
 # visible in the physical packet, without adding a frame to its duration.

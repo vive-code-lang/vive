@@ -14,9 +14,7 @@ fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> leng
   let at back n k gap
   at, back = mp3_side_info(packet, edit side)?
   n, k, gap = mp3_join(previous, packet, at, back, edit main, edit following)?
-  length = n
-  kept = k
-  missing = gap
+  return n, k, gap
 
 # end is the first bit of the following granule, including any stuffing bits
 # left after its last complete count1 symbol. Factors and work are private
@@ -33,9 +31,7 @@ fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edi
   initial = row[16]
   pos, pre = mp3_scalefactors(main, previous, factors, edit start, part, lsf, edit sf, block, mixed, scfsi, intensity, initial)?
   used, coded = mp3_quantized(main, row, pos, stop, edit work, edit out)?
-  end = stop
-  preflag = pre
-  terms = used
+  return stop, pre, used
 
 # Incomplete initial reservoir history conceals *whole* granules across all
 # channels, as in the original decoder. The bit cursor still advances by each
@@ -99,5 +95,4 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
     grp +%= 1
   until grp >= groups
   invoke mp3_emit_spectra(staged[0,need], out[0,need], emitted) ?
-  rows = count
-  concealed = skipped
+  return count, skipped

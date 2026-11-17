@@ -314,8 +314,7 @@ fn pnm_packet_decode(src, edit dst:mutbytes, eof) -> written consumed
   out = 0
   pnm_samples(src, edit raster, dst, k, limit, size, out)?
   done:
-  written = size
-  consumed = stop
+  return size, stop
 
 # Once an image has been delivered, stock can discard an unrecognized suffix.
 # Protect a real next magic and keep a split 'P'. The initial one or two

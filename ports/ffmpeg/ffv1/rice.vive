@@ -98,9 +98,7 @@ fn ffv1_rice_put(value bits state available) -> wire length next
   guard n <= 31
   guard n <= available
   updated = rice_update(state, v, drift, bias, count)?
-  wire = code
-  length = n
-  next = updated
+  return code, n, updated
 
 # Read the suffix in byte fragments. The caller has separately established
 # the exact bit limit even if the last byte also contains padding.
