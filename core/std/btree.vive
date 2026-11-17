@@ -1420,15 +1420,9 @@ static for (operation, reverse) in [(btree_iter_mut_next, 0), (btree_iter_mut_ne
 fn btree_iter_mut_key<K,V,S>(edit entry:ref<BTreeMutEntry<K,V,BTreePairs,S>>) -> key:ref<K>@entry = &entry.key
 
 fn btree_iter_mut_put<K,V,M,S>(take entry, take value) -> iter:BTreeIterMut<K,V,M,S> ! entry value
-  let tree:BTreeMap<K,V>, position:TreeMutPosition, left
   with move entry as ..
-    unpack(iter, ..)
-    tree_restore(..) else retained
-    pack(iter, ..)
-    return
-    retained:
-    pack(iter, ..)
-    fail
+    with edit iter as ..
+      tree_restore(..) ?
 
 fn btree_iter_mut_close<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> tree:BTreeMap<K,V> ! iter
   unpack(iter, ..)

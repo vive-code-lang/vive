@@ -306,22 +306,19 @@ fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry 
 # close the hole in its probe chain before returning the map.
 fn map_occupied_remove<K,V>(take entry) -> map, key ! entry
   unpack(entry, ..)
-  unpack(map, ..)
-  hm_close(.., pos) either
-  pack(map, ..)
+  with edit map as ..
+    hm_close(.., pos) either
 
 # The ticket identifies the vacant bucket, so close needs no hash or allocation.
 fn map_close<K,V>(take entry, take value) -> map ! entry value
-  let cells, mask, b:HmBucket<K,V>
+  let b:HmBucket<K,V>
   with move entry as .. tag resident
-    unpack(map, ..)
-    pack(b, tag, resident, value)
-    if try slots.put(cells, pos, b)
-      pack(map, ..)
-      return
-    unpack(b, tag, resident, value)
-    pack(map, ..)
-    fail
+    with edit map as ..
+      pack(b, tag, resident, value)
+      if try slots.put(cells, pos, b)
+        return
+      unpack(b, tag, resident, value)
+      fail
 
 private fn hm_parts<K,V>(edit map:ref<HashMap<K,V>>) -> cells:ref<slots<HmBucket<K,V>>>@map, mask
   cells = &map.cells
