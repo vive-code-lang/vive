@@ -14,11 +14,22 @@ from play.upstream.reader.check import fixture
 
 def inject(source):
     helpers = "static const char *input_filename;"
-    start = "    is = stream_open(input_filename, file_iformat);"
-    assert source.count(helpers) == source.count(start) == 1
+    after_stream_open = "static void show_usage(void)\n{"
+    assert source.count(helpers) == source.count(after_stream_open) == 1
     source = source.replace(helpers, helpers + "\n" + (HERE / "tests/faults.h").read_text())
-    return source.replace(start, "    observed_main = SDL_ThreadID(); opening = 1;\n" +
-                          start + "\n    opening = 0;")
+    # Both startup implementations call the same native FFplay entry.
+    wrapper = """
+static VideoState *observed_stream_open(const char *name, const AVInputFormat *format)
+{
+    observed_main = SDL_ThreadID();
+    opening = 1;
+    VideoState *state = stream_open(name, format);
+    opening = 0;
+    return state;
+}
+#define stream_open observed_stream_open
+"""
+    return source.replace(after_stream_open, wrapper + "\n" + after_stream_open)
 
 
 def run(exe, media, extra, env, trace, denial):

@@ -6,6 +6,7 @@ int ffplay_program_main(int, char **);
 #include VIVE_FFPLAY_SOURCE
 #undef main
 #include <assert.h>
+#include <fenv.h>
 
 static void packet(PacketQueue *q, AVPacket *p, int64_t pts, uint8_t fill)
 {
@@ -67,11 +68,9 @@ static void timeline(int id, int policy, int master, int64_t pts, double now,
     av_free(s);
 }
 
-int main(void)
+static void decisions(void)
 {
     const double clocks[] = {NAN, -INFINITY, 1.0, 2.0, 11.0, 11.0001};
-    SDL_SetMainReady();
-    assert(SDL_Init(SDL_INIT_TIMER) == 0);
     int id = 0;
     for (unsigned time = 0; time < FF_ARRAY_ELEMS(clocks); time++)
         for (int policy = -1; policy <= 1; policy++)
@@ -82,6 +81,18 @@ int main(void)
     timeline(id++, 1, AV_SYNC_EXTERNAL_CLOCK, 1000, 2.0, 0.0, 0, 1);
     timeline(id++, 1, AV_SYNC_EXTERNAL_CLOCK, 1000, 2.0, 0.0, 1, 0);
     timeline(id++, 1, AV_SYNC_EXTERNAL_CLOCK, AV_NOPTS_VALUE, 2.0, 0.0, 1, 1);
+}
+
+int main(void)
+{
+    const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
+    SDL_SetMainReady();
+    assert(SDL_Init(SDL_INIT_TIMER) == 0);
+    for (unsigned i = 0; i < FF_ARRAY_ELEMS(modes); i++) {
+        assert(fesetround(modes[i]) == 0);
+        decisions();
+    }
+    assert(fesetround(FE_TONEAREST) == 0);
     SDL_Quit();
     return 0;
 }
