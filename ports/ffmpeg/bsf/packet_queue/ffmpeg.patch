@@ -1,0 +1,49 @@
+--- a/configure
++++ b/configure
+@@ -308,4 +308,5 @@
+   --enable-libxevd         enable EVC decoding via libxevd [no]
+   --enable-libxevdb        enable EVC decoding via libxevd (Base profile) [no]
++  --enable-libvive-bsf-queue use checked packet queue transitions [no]
+   --enable-libxavs         enable AVS encoding via xavs [no]
+   --enable-libxavs2        enable AVS2 encoding via xavs2 [no]
+@@ -2104,4 +2105,5 @@
+     libvvenc
+     libwebp
++    libvive_bsf_queue
+     libxevd
+     libxevdb
+@@ -7432,4 +7434,6 @@
+ enabled libx265           && require_pkg_config libx265 x265 x265.h x265_api_get &&
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
++enabled libvive_bsf_queue && { require libvive_bsf_queue vive_bsf_queue.h vive_bsf_queue_ready -lvive_bsf_queue
++                               avcodec_extralibs="$avcodec_extralibs libvive_bsf_queue_extralibs"; }
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
+--- a/libavcodec/bsf.c
++++ b/libavcodec/bsf.c
+@@ -200,4 +200,8 @@
+ }
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF_QUEUE
++#include <bsf_queue_adapter.h>
++#else
+ int av_bsf_send_packet(AVBSFContext *ctx, AVPacket *pkt)
+ {
+@@ -227,4 +231,5 @@
+     return 0;
+ }
++#endif
+ 
+ int av_bsf_receive_packet(AVBSFContext *ctx, AVPacket *pkt)
+@@ -233,4 +238,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_BSF_QUEUE
+ int ff_bsf_get_packet(AVBSFContext *ctx, AVPacket **pkt)
+ {
+@@ -268,3 +274,4 @@
+     return 0;
+ }
++#endif
+ 
