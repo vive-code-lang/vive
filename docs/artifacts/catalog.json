@@ -3410,5 +3410,14 @@
       "bytes": 22595,
       "source_revision": "eeddbbb740a9b6b24f42eb289e9dbdf46f5d2172"
     }
+  ],
+  "logical-surface-scoped-fields-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-scoped-fields-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 282242,
+      "source_revision": "7d81d12400681642b7384b13ac1b79cc4f5826ee"
+    }
   ]
 }

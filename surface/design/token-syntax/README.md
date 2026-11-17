@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/eeddbbb740a9b6b24f42eb289e9dbdf46f5d2172), the eligible corpus uses **648,925 tokens**, or **1.3051×** as compact as Core. Reaching 2× requires removing **225,484 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,059 tokens against 7,962 in Core, or 1.96×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/7d81d12400681642b7384b13ac1b79cc4f5826ee), the eligible corpus uses **647,695 tokens**, or **1.3075×** as compact as Core. Reaching 2× requires removing **224,254 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,919 tokens against 7,962 in Core, or 2.03×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 145,155 |
-| DefraDB | 139 | 125,247 | 97,715 |
-| FFmpeg | 407 | 526,826 | 406,055 |
+| Stdlib | 136 | 194,810 | 144,469 |
+| DefraDB | 139 | 125,247 | 97,500 |
+| FFmpeg | 407 | 526,826 | 405,726 |
 
-Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges both shared transpose modules once across their importers, including their 1,742 eligible tokens. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. The membership-guard and image-probe changes reproduced all 36 suite C workers and all affected native objects on both hosts. The preceding scalar migration reproduced all 177 inventoried public exports as C or complete native objects on both hosts. The row and packed transpose experiments reproduced their former C. The field and refusal-handler migration reproduced all 36 suite C workers, and three changed image exports retained identical objects on both machines. The preceding arithmetic migration reproduced the preceding C or entire native object for 540 exports on M5 and Xeon. Four standard suite workers changed C and retained their machine text on both hosts. The two Layer III entry points ran faster on all 28 targeted workloads on M5 and Xeon. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges both shared transpose modules once across their importers, including their 1,742 eligible tokens. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 

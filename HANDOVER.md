@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 production roots admit at `eeddbbb74`. The eligible corpus uses 648,925 tokens against 846,883 Core tokens (1.3051×), leaving 225,484 to reach 2×. Membership guards evaluate each subject once. Five changed procedures in the linked corpus reproduced all affected public export objects on M5 and Xeon. All 36 standard suite workers retained C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#membership-guards-and-image-probes)
+Peer production checkpoint: All 682 roots admit at `7d81d1240`. The full corpus uses 647,695 Surface tokens against 846,883 Core (1.3075×), leaving 224,254 to reach 2×. The sixteen design examples use 3,919 / 7,962 (2.03×). Scoped records reproduce explicit field bindings. G.711, CRC and qualified FFV1 rows retain native objects on M5 and Xeon. The nine HTTP parser workloads had median runtime ratios of 0.882–0.968 on M5 and 0.914–0.996 on Xeon. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#scoped-fields-g711-crc-and-http-headers)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
