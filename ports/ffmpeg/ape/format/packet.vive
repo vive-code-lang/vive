@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Monkey's Audio demuxing from FFmpeg, Copyright (c) 2007 Benjamin Zores.
+import index.vive
+resource APEInputPacket handle:word
+
+places: word
+arithmetic wrapping
+
+extern c at_eof h -> eof = ff_vive_apef_eof
+extern c entry h index -> pos size skip pts = ff_vive_apef_frame
+extern c seek_pos h pos -> result = ff_vive_apef_seek
+extern c allocate h size -> lease result = ff_vive_apef_packet
+extern c payload h header size blocks skip -> result = ff_vive_apef_payload
+extern c publish h bytes pts stream duration = ff_vive_apef_publish
+extern c unref h = ff_vive_apef_unref
+extern c bad_size h size = ff_vive_apef_bad_size
+extern c search_index h stream ts flags -> index = ff_vive_apef_find
+extern c index_pos h stream index -> pos = ff_vive_apef_index_pos
+
+# A covered packet remains owned by the caller after an ordinary AVIO error.
+# A refusal at the foreign boundary has a distinct cleanup.
+private fn release take item:APEInputPacket
+  unpack item handle
+  unref(handle)?
+
+private fn settle take item:APEInputPacket size blocks skip pts external -> status
+  unpack item handle
+  payload handle 8 size blocks skip rc else refused
+  if rc >= 0x8000000000000000 return rc
+  sext duration blocks 32
+  actual = rc + 8
+  publish handle actual pts 0 duration else refused
+  return 0
+  refused:
+  pack item handle
+  release item -> failure, failure
+  failure:
+  return external
+
+fn ape_read_packet job current total full final eof invalid external -> status next
+  let item:APEInputPacket
+  ended = at_eof(job)?
+  if ended || current >= total return eof, current
+  pos, size, skip, pts = entry(job, current)?
+  rc = seek_pos(job, pos)?
+  if rc >= 0x8000000000000000 return rc, current
+  if !size || size > 2147483639
+    bad_size(job, size)?
+    return invalid, current + 1
+  handle, rc2 = allocate(job, size + 8)?
+  if rc2 return rc2, current
+  pack item handle
+  index = current + 1
+  blocks = if index == total then final else full
+  rc3 = settle(move item, size, blocks, skip, pts, external)?
+  if rc3 return rc3, current
+  return 0, index
+
+fn ape_read_seek job stream timestamp flags current -> status next
+  index = search_index(job, stream, timestamp, flags)?
+  if index >= 0x8000000000000000 return 0xffffffffffffffff, current
+  pos = index_pos(job, stream, index)?
+  ret = seek_pos(job, pos)?
+  if ret >= 0x8000000000000000 return ret, current
+  return 0, index

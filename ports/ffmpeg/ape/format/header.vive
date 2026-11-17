@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Monkey's Audio demuxing from FFmpeg, Copyright (c) 2007 Benjamin Zores.
+import table.vive
+import reader.vive
+resource APEHeader descriptor:word header:word seek:word wav:word tail:word level:word flags:word blocks:word final:word count:word depth:word channels:word rate:word
+
+places: word
+arithmetic wrapping
+
+extern c tell job -> pos = ff_vive_apef_tell
+extern c ape_start job junk version = ff_vive_apef_start
+extern c read_md5 job size = ff_vive_apef_md5
+extern c source_fields job padding audio high = ff_vive_apef_source_fields
+extern c lengths job descriptor header seek wav tail = ff_vive_apef_lengths
+extern c ape_fields job level flags blocks final count depth channels rate = ff_vive_apef_fields
+extern c geometry job first total current = ff_vive_apef_geometry
+extern c debug_table job = ff_vive_apef_debug
+extern c new_stream job -> handle = ff_vive_apef_new_stream
+extern c stream_fields job handle type codec tag channels rate depth count duration start bits basis = ff_vive_apef_stream
+extern c ape_extra handle bytes -> status = ff_vive_apef_extra
+extern c write_extra handle version level flags = ff_vive_apef_cookie
+extern c table_ref job -> reference = ff_vive_apef_table_ref
+extern c seek_mode job -> mode = ff_vive_apef_seek_mode
+extern c parse_tags job = ff_vive_apef_tags
+extern c rewind_io job pos = ff_vive_apef_rewind
+
+private fn modern job -> layout:APEHeader
+  padding = ape_io_word(job)?
+  descriptor = ape_io_dword(job)?
+  header = ape_io_dword(job)?
+  seek = ape_io_dword(job)?
+  wav = ape_io_dword(job)?
+  audio = ape_io_dword(job)?
+  high = ape_io_dword(job)?
+  tail = ape_io_dword(job)?
+  source_fields(job, padding, audio, high)?
+  read_md5(job, 16)?
+  if descriptor > 52
+    ape_io_skip(job, descriptor - 52)?
+  level = ape_io_word(job)?
+  flags = ape_io_word(job)?
+  blocks = ape_io_dword(job)?
+  final = ape_io_dword(job)?
+  count = ape_io_dword(job)?
+  depth = ape_io_word(job)?
+  channels = ape_io_word(job)?
+  rate = ape_io_dword(job)?
+  pack layout descriptor header seek wav tail level flags blocks final count depth channels rate
+
+private fn legacy job version -> layout:APEHeader
+  level = ape_io_word(job)?
+  flags = ape_io_word(job)?
+  channels = ape_io_word(job)?
+  rate = ape_io_dword(job)?
+  wav = ape_io_dword(job)?
+  tail = ape_io_dword(job)?
+  count = ape_io_dword(job)?
+  final = ape_io_dword(job)?
+  descriptor, header, entries = 0, 32, count
+  if flags & 4
+    ape_io_skip(job, 4)?
+    header += 4
+  if flags & 16
+    entries = ape_io_dword(job)?
+    header += 4
+  seek = (entries << 2) & 0xffffffff
+  depth = 16
+  if flags & 8
+    depth = 24
+  if flags & 1
+    depth = 8
+  blocks = 9216
+  if version >= 3900 || level >= 4000
+    blocks = 73728
+  if version >= 3950
+    blocks = 294912
+  if !(flags & 32)
+    ape_io_skip(job, wav)?
+  pack layout descriptor header seek wav tail level flags blocks final count depth channels rate
+
+fn ape_header_cookie dst:mutbytes version level flags
+  write dst[0] u16le(version, level, flags)
+
+private fn finish take layout:APEHeader job junk version stride type codec badparam invalid nomem external -> status
+  unpack layout descriptor header seek wav tail level flags blocks final count depth channels rate
+  lengths(job, descriptor, header, seek, wav, tail)?
+  ape_fields(job, level, flags, blocks, final, count, depth, channels, rate)?
+  if !count
+    goto empty
+  ended = ape_io_ended(job)?
+  if ended
+    goto empty
+  if count * stride > 0xffffffff
+    ape_log(job, 1, count, 0)?
+    return invalid
+  entries = seek >> 2
+  if entries < count
+    ape_log(job, 2, entries, count)?
+    return invalid
+  first = junk + descriptor + header + seek + wav
+  if version < 3810
+    first += count
+  first &= 0xffffffff
+  duration = (count - 1) * blocks + final
+  geometry(job, first, duration & 0xffffffff, 0)?
+  rc = ape_frame_table(job, version, junk, first, seek, tail, count, blocks, final, stride, invalid, nomem, external)?
+  if rc return rc
+  debug_table(job)?
+  ape_log(job, 5, version, level)?
+  handle = new_stream(job)?
+  if !handle return nomem
+  stream_fields(job, handle, type, codec, 0x20455041, channels, rate, depth, count, duration, 0, 64, 1)?
+  rc = ape_extra(handle, 6)?
+  if rc return rc
+  write_extra handle version level flags else bad_cookie
+  reference = table_ref(job)?
+  ape_index_stream(handle, reference, count)?
+  mode = seek_mode(job)?
+  if mode & 1
+    parse_tags(job)?
+    rewind_io(job, 0)?
+  return 0
+  bad_cookie:
+  return external
+  empty:
+  ape_log(job, 0, count, 0)?
+  return badparam
+
+fn ape_read_header job stride type codec badparam invalid unsupported nomem external -> status
+  let layout:APEHeader
+  junk = tell(job)?
+  junk &= 0xffffffff
+  tag = ape_io_dword(job)?
+  if tag != 0x2043414d return invalid
+  version = ape_io_word(job)?
+  ape_start(job, junk, version)?
+  if version < 3800 || version > 3990
+    ape_log(job, 6, version, 0)?
+    return unsupported
+  if version >= 3980
+    modern job layout ?
+  else
+    legacy job version layout ?
+  return finish(move layout, job, junk, version, stride, type, codec, badparam, invalid, nomem, external)?
