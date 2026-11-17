@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9855f0f61afafd1a3cddda47d060771392a611f0",
+  "reviewed_commit": "60c8cdd4414224be45f11816b62b74755ee983fc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -20,6 +20,9 @@
     },
     {
       "path": "core/Vive/Source/Module.lean"
+    },
+    {
+      "path": "core/Vive/Source/Ambient.lean"
     },
     {
       "path": "core/Vive/Source/PrivateTypes.lean"
@@ -2590,5 +2593,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed conditional RISC-V rounding/status CSR path0431 and six std source additions; std admission and host GCC fixture pass separately, RISC-V execution/cross-build unrun; retain earlier S013 and full2867 qualification pins"
+  "review_reason": "Reviewed 906670 typed logical ambient calls/shared parser and6fe09 input-kind inference, exact signatures/range guards/native casts/serialization; all5tools, GCC/Clang ambient and affected76 pass separately at60c8; prior S013 lifecycle/full2867 pins preserved"
 }

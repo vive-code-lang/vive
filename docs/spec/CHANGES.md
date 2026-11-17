@@ -20,6 +20,19 @@ first test-category failure stay separate in the [verified evidence](../research
 Core instructions, representation, ABI, grants and proof scope are unchanged;
 no grammar migration, runtime/performance/task-cost or native theorem claim.
 
+### Ambient typed operands and logical header convenience
+
+VC-013 records the additive6fe09fbf0/906670d51 Core interface: typed positional
+integer/float conversions, consistent repeated input kinds and consecutive
+indices; canonical signed 32-bit word transport and range refusal before conversion;
+and mixed private scalar helper parameters. Raw and logical headers share
+`Source.Ambient`; checked `x = add(x,y)?` notation does not change public word ABI,
+input retention, origin grants or Surface resource authority. Existing homogeneous
+spellings need no migration. S-OWNER-013, S-MODULE-022, region scalar fallback and
+the explicitly unrun RISC-V branch remain unchanged. Earlier048d fixture evidence
+does not qualify this new behavior; its finite integration receipts are separate,
+with no new fullsuite/owning-native or theorem claim. Draft265/contract277 remain.
+
 ## Draft 264 / contract 276 — public-nominal returned Source calls
 
 S-MODULE-022 extends checked Source return composition to the exact public stored
@@ -4684,3 +4697,5 @@ Six new/changed std sources and the host GCC floating fixture pass separately
 after merge; those checks do not requalify earlier lifecycle histories.
 
 Interface review at `9855f0f61afafd1a3cddda47d060771392a611f0`: Reviewed conditional RISC-V rounding/status CSR path0431 and six std source additions; std admission and host GCC fixture pass separately, RISC-V execution/cross-build unrun; retain earlier S013 and full2867 qualification pins
+
+Interface review at `60c8cdd4414224be45f11816b62b74755ee983fc`: Reviewed 906670 typed logical ambient calls/shared parser and6fe09 input-kind inference, exact signatures/range guards/native casts/serialization; all5tools, GCC/Clang ambient and affected76 pass separately at60c8; prior S013 lifecycle/full2867 pins preserved
