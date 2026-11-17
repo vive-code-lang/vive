@@ -3,10 +3,9 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.native import Diagnostic, Provider, check, export
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/modules/optional-owning-consumers'
@@ -30,9 +29,8 @@ class OptionalOwningConsumers(unittest.TestCase):
         cls.provider=Provider.for_source(PROVIDER,json.loads(result.stdout)['interface'])
 
     def checked(self,source):
-        with tempfile.TemporaryDirectory() as directory:
-            path=Path(directory)/'tickets.vive';path.write_text(source)
-            return load(path,self.provider)
+        # Keep the authored root in the request for later API/export operations.
+        return check(source,self.provider,source_profile='readonly-bytes')
 
     def test_both_guard_placements_and_refinements_admit_exact_consumers(self):
         for placement in ('before','after'):
