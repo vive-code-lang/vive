@@ -1,0 +1,100 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-cbs-syntax use Surface VVC NAL, profile and auxiliary syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_cbs_syntax
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_cbs_syntax && { require libvive_vvc_cbs_syntax vive_vvc_cbs_syntax.h vive_vvcsyn_padding -lvive_vvc_cbs_syntax;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_cbs_syntax_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h266_syntax_template.c
++++ b/libavcodec/cbs_h266_syntax_template.c
+@@ -17,4 +17,7 @@
+  */
+ 
++#if CONFIG_LIBVIVE_VVC_CBS_SYNTAX
++#include <vvc_syntax_template.h>
++#else
+ static int FUNC(rbsp_trailing_bits) (CodedBitstreamContext *ctx,
+                                      RWContext *rw)
+@@ -211,4 +214,6 @@
+ }
+ 
++#endif /* CONFIG_LIBVIVE_VVC_CBS_SYNTAX */
++
+ static int FUNC(vui_parameters_default) (CodedBitstreamContext *ctx,
+                                          RWContext *rw, H266RawVUI *current)
+@@ -365,4 +370,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_CBS_SYNTAX
+ static int FUNC(extension_data) (CodedBitstreamContext *ctx, RWContext *rw,
+                                  H266RawExtensionData *current)
+@@ -391,4 +397,6 @@
+     return 0;
+ }
++
++#endif /* CONFIG_LIBVIVE_VVC_CBS_SYNTAX */
+ 
+ static int FUNC(dpb_parameters) (CodedBitstreamContext *ctx, RWContext *rw,
+@@ -641,4 +649,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_CBS_SYNTAX
+ static int FUNC(opi)(CodedBitstreamContext *ctx, RWContext *rw,
+                      H266RawOPI *current)
+@@ -691,4 +700,6 @@
+     return 0;
+ }
++
++#endif /* CONFIG_LIBVIVE_VVC_CBS_SYNTAX */
+ 
+ static int FUNC(vps) (CodedBitstreamContext *ctx, RWContext *rw,
+@@ -2545,4 +2556,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_CBS_SYNTAX
+ static int FUNC(aud) (CodedBitstreamContext *ctx, RWContext *rw,
+                      H266RawAUD *current)
+@@ -2561,4 +2573,6 @@
+     return 0;
+ }
++
++#endif /* CONFIG_LIBVIVE_VVC_CBS_SYNTAX */
+ 
+ static int FUNC(pred_weight_table) (CodedBitstreamContext *ctx, RWContext *rw,
+@@ -3050,4 +3064,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_CBS_SYNTAX
+ static int FUNC(ph) (CodedBitstreamContext *ctx, RWContext *rw,
+                      H266RawPH *current)
+@@ -3062,4 +3077,6 @@
+     return 0;
+ }
++
++#endif /* CONFIG_LIBVIVE_VVC_CBS_SYNTAX */
+ 
+ static int FUNC(slice_header) (CodedBitstreamContext *ctx, RWContext *rw,
+@@ -3533,4 +3550,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_CBS_SYNTAX
+ static int FUNC(sei) (CodedBitstreamContext *ctx, RWContext *rw,
+                       H266RawSEI *current, int prefix)
+@@ -3553,2 +3571,3 @@
+     return 0;
+ }
++#endif /* CONFIG_LIBVIVE_VVC_CBS_SYNTAX */
