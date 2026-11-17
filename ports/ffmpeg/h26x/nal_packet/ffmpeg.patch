@@ -1,0 +1,89 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-nal-packet use the Surface AVC-family packet splitter [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_nal_packet
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_nal_packet && { require libvive_nal_packet vive_nal_packet.h vive_h26x_rbsp_capacity -lvive_nal_packet;
++    avcodec_extralibs="$avcodec_extralibs libvive_nal_packet_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/h2645_parse.c
++++ b/libavcodec/h2645_parse.c
+@@ -478,6 +478,17 @@
+ }
+ 
++#if CONFIG_LIBVIVE_NAL_PACKET
++#include <rbsp_adapter.h>
++#endif
++
+ static void alloc_rbsp_buffer(H2645RBSP *rbsp, unsigned int size, int use_ref)
+ {
++#if CONFIG_LIBVIVE_NAL_PACKET
++    uint64_t capacity = 0;
++    int shared = !!rbsp->rbsp_buffer_ref;
++    bool valid = vive_h26x_rbsp_capacity(size, AV_INPUT_BUFFER_PADDING_SIZE, rbsp->rbsp_buffer_alloc_size,
++                                         !shared || av_buffer_is_writable(rbsp->rbsp_buffer_ref), &capacity);
++    vive_h26x_rbsp_refresh((uintptr_t)rbsp, size, valid, capacity, shared, use_ref);
++#else
+     int min_size = size;
+ 
+@@ -523,5 +534,10 @@
+ 
+     return;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_NAL_PACKET
++#include <nal_packet_adapter.h>
++#endif
+ 
+ int ff_h2645_packet_split(H2645Packet *pkt, const uint8_t *buf, int length,
+@@ -529,4 +545,15 @@
+                           enum AVCodecID codec_id, int flags)
+ {
++#if CONFIG_LIBVIVE_NAL_PACKET
++    FFViveNALJob job = { pkt, logctx, codec_id, flags, buf };
++    uint64_t ret;
++    if (!vive_h26x_packet_split(buf, length, (uintptr_t)&job, FFMAX(nal_length_size, 0),
++                                !!(flags & H2645_FLAG_IS_NALFF),
++                                (flags & H2645_FLAG_SMALL_PADDING) ? 0 : MAX_MBPAIR_SIZE,
++                                codec_id == AV_CODEC_ID_HEVC, pkt->nals_allocated,
++                                INT_MAX / sizeof(*pkt->nals), AVERROR(ENOMEM), AVERROR_INVALIDDATA, &ret))
++        return AVERROR_BUG;
++    return (int)(int64_t)ret;
++#else
+     GetByteContext bc;
+     int consumed, ret = 0;
+@@ -663,8 +690,13 @@
+ 
+     return 0;
++#endif
+ }
+ 
+ void ff_h2645_packet_uninit(H2645Packet *pkt)
+ {
++#if CONFIG_LIBVIVE_NAL_PACKET
++    FFViveNALJob job = { .pkt = pkt };
++    vive_h26x_packet_close((uintptr_t)&job, pkt->nals_allocated);
++#else
+     int i;
+     for (i = 0; i < pkt->nals_allocated; i++) {
+@@ -679,3 +711,4 @@
+         av_freep(&pkt->rbsp.rbsp_buffer);
+     pkt->rbsp.rbsp_buffer_alloc_size = pkt->rbsp.rbsp_buffer_size = 0;
+-}
++#endif
++}
