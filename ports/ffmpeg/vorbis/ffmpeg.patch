@@ -88,3 +88,39 @@
 +
  const FFCodec ff_vorbis_encoder = {
      .p.name         = "vorbis",
+--- a/libavcodec/vorbis_parser.c
++++ b/libavcodec/vorbis_parser.c
+@@ -41,6 +41,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_VORBIS
++#include <vorbis_parser_host.h>
++#else
+ static int parse_id_header(AVVorbisParseContext *s,
+                            const uint8_t *buf, int buf_size)
+ {
+@@ -183,6 +186,7 @@
+     av_free(rev_buf);
+     return ret;
+ }
++#endif
+ 
+ static int vorbis_parse_init(AVVorbisParseContext *s,
+                              const uint8_t *extradata, int extradata_size)
+@@ -213,6 +217,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_VORBIS
+ int av_vorbis_parse_frame_flags(AVVorbisParseContext *s, const uint8_t *buf,
+                                 int buf_size, int *flags)
+ {
+@@ -264,6 +269,7 @@
+ 
+     return duration;
+ }
++#endif
+ 
+ int av_vorbis_parse_frame(AVVorbisParseContext *s, const uint8_t *buf,
+                           int buf_size)

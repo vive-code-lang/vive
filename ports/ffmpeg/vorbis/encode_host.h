@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * Native Vorbis encoder, copyright 2006 Oded Shimon. */
-#include <vorbis_checked.h>
+#include "vorbis_checked.h"
 #include "libavutil/intfloat.h"
 
 bool vbe_capacity(uint64_t writer, uint64_t *left)
@@ -21,12 +21,6 @@ bool vbe_symbol(uint64_t raw, uint64_t entry, uint64_t *width, uint64_t *value)
     *width = book->lens[entry];
     *value = book->codewords[entry];
     return true;
-}
-
-static inline int put_codeword(PutBitContext *pb, vorbis_enc_codebook *book, int entry)
-{
-    uint64_t ok;
-    return vive_vorbis_write_codeword((uintptr_t)pb, (uintptr_t)book, entry, &ok) && ok ? 0 : AVERROR(EINVAL);
 }
 
 bool vbe_book(uint64_t ctx, uint64_t index, uint64_t *result)

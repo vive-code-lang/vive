@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg packet duration parser, adapted from Justin Ruggles (2012).
+places: word
+arithmetic wrapping
+
+private fn header data:bytes tag minimum -> error
+  if data.len < minimum return 1
+  if data[0] != tag return 2
+  if data.u32le[1] != 0x62726f76 return 3
+  if data.u16le[5] != 0x7369 return 3
+  return 0
+
+fn vp_ident data:bytes -> error small large
+  err = header(data, 1, 30)?
+  if err return err, 0, 0
+  if !(data[29] & 1) return 4, 0, 0
+  sizes = data[28]
+  return 0, 1 << (sizes & 15), 1 << (sizes >> 4)
+
+# The last mode follows variable-sized codebooks. Read the setup suffix
+# backwards, MSB first in each byte, directly from the borrowed packet.
+private fn tail data:bytes pos width -> value
+  at = pos
+  v = 0
+  for i in 0..width
+    byte = data[data.len - 1 - (at >> 3)]
+    v = (v << 1) | ((byte >> (7 - (at & 7))) & 1)
+    at += 1
+  return v
+
+fn vp_modes data:bytes modes:mutbytes big -> error count mask prev
+  err = header(data, 5, 7)?
+  if err return err, 0, 0, 0
+  end = data.len * 8
+  pos = 0
+  while pos + 97 < end
+    bit = tail(data, pos, 1)?
+    pos += 1
+    if bit
+      goto scan
+  return 4, 0, 0, 0
+  scan:
+  # Keep the last run whose preceding six bits encode its length minus one.
+  # Each mode takes 41 bits: mapping, transform, window, block flag.
+  start = pos
+  n, last = 0, 0
+  while pos + 97 <= end
+    mapping = tail(data, pos, 8)?
+    reserved = tail(data, pos + 8, 32)?
+    if mapping > 63 || reserved || n == 64
+      break
+    n += 1
+    pos += 41
+    encoded = tail(data, pos, 6)?
+    if encoded + 1 == n
+      last = n
+  if !last return 4, 0, 0, 0
+  if last == 64 return 5, last, 0, 0
+  for i in 0..last
+    long = tail(data, start + 41*i + 40, 1)?
+    modes.u32(big)[4*(last-1-i)] = long
+  prior = 4
+  while (prior >> 1) < last
+    prior <<= 1
+  return 0, last, prior - 2, prior
+
+fn vp_duration modes:bytes big count mask prev_mask small large previous byte flags -> error duration current flag
+  if byte & 1
+    if !flags return 1, 0, previous, 0
+    if byte == 1 return 0, 0, previous, 1
+    if byte == 3 return 0, 0, previous, 2
+    if byte == 5 return 0, 0, previous, 4
+    return 3, 0, previous, 0
+  mode = if count == 1 then 0 else (byte & mask) >> 1
+  if mode >= count return 2, 0, previous, 0
+  long = modes.u32(big)[4 * mode]
+  if long
+    old = if byte & prev_mask then large else small
+    return 0, (old + large) >> 2, large, 0
+  return 0, (previous + small) >> 2, small, 0

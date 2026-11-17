@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include <vorbis_checked.h>
+#include "vorbis_checked.h"
 #include "libavutil/avassert.h"
 
 static void vorbis_checked_inverse_coupling(float *mag, float *ang, ptrdiff_t count)

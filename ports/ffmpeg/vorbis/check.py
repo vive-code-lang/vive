@@ -12,6 +12,24 @@ from array import array
 import sys
 
 
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from upstream.registered_client import link_client
+from upstream.packages.vorbis import package
+
+
+def codec_imports(build, selected):
+    imports = {}
+    for unit, roots in ((package.caller, package.roots), *package.additional_callers):
+        symbols = subprocess.check_output(["nm", "-u", build / (unit + ".o")], text=True)
+        found = {line.split()[-1].lstrip("_") for line in symbols.splitlines() if line.split()}
+        wanted = {"vive_" + name for name in roots}
+        imports[unit] = sorted(found & wanted)
+        if found & wanted != (wanted if selected else set()):
+            raise ValueError(f"{unit} has unexpected Vorbis imports: {imports[unit]}")
+    return imports
+
+
 def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n")
 
@@ -50,6 +68,8 @@ def capture(build, samples, out, fate):
         raise ValueError(f"no Vorbis inputs in {samples}")
     result = {"machine": model(), "architecture": platform.machine(), "build": str(build),
               "versions": versions, "commands": {}, "products": []}
+    result["selected"] = "#define CONFIG_LIBVIVE_VORBIS 1" in (build / "config.h").read_text().splitlines()
+    result["imports"] = codec_imports(build, result["selected"])
     failures = []
 
     def run(label, command, output):
@@ -61,6 +81,9 @@ def capture(build, samples, out, fate):
         if status or not path.stat().st_size:
             failures.append(label)
         return path
+
+    api = link_client(build, HERE / "check_api.c", out / "check-api")
+    run("parser-setup", [api, names[0]], "parser-setup.trace")
 
     for src in names:
         # Frame boundaries, timestamps and hashes over interleaved IEEE float PCM
@@ -133,6 +156,10 @@ def compare(stock, checked, output):
     baseline, candidate = [(p / "snapshot.json").read_text() for p in (stock, checked)]
     baseline, candidate = json.loads(baseline), json.loads(candidate)
     failures = list(baseline["failures"]) + list(candidate["failures"])
+    if baseline["selected"] or not candidate["selected"]:
+        failures.append("expected a stock/Surface pair")
+    if baseline.get("fate", {}).get("targets") != candidate.get("fate", {}).get("targets"):
+        failures.append("different FATE results")
     rows = {}
     for name in sorted(set(baseline["products"]) | set(candidate["products"])):
         a, b = [p / "products" / name for p in (stock, checked)]

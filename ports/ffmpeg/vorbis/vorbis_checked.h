@@ -43,9 +43,6 @@ bool vive_vorbis_floor_render(const uint8_t *posts, size_t posts_bytes, const ui
                               size_t levels_bytes, const uint8_t *flags, size_t flags_bytes, const uint8_t *db,
                               size_t db_bytes, uint8_t *out, size_t out_bytes, uint64_t count,
                               uint64_t multiplier, uint64_t samples, uint64_t big);
-bool vive_vorbis_floor_unpack(const uint8_t *posts, size_t posts_bytes, const uint8_t *delta, size_t delta_bytes,
-                              uint8_t *levels, size_t levels_bytes, uint8_t *flags, size_t flags_bytes,
-                              uint64_t count, uint64_t range, uint64_t big);
 bool vive_vorbis_nearest(const uint8_t *lens, size_t lens_bytes, const uint8_t *powers, size_t powers_bytes,
                          const uint8_t *vectors, size_t vectors_bytes, const uint8_t *input, size_t input_bytes,
                          uint64_t dimensions, uint64_t big, uint64_t *result);
@@ -62,6 +59,11 @@ bool vive_vorbis_residue_classes(const uint8_t *coeffs, size_t coeffs_bytes, con
                                  uint64_t big);
 bool vive_vorbis_subtract(uint8_t *coeffs, size_t coeffs_bytes, const uint8_t *code, size_t code_bytes,
                           uint64_t start, uint64_t dimensions, uint64_t samples, uint64_t channels, uint64_t big);
-bool vive_vorbis_write_codeword(uint64_t writer, uint64_t book, uint64_t entry, uint64_t *result);
+bool vive_vp_ident(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
+bool vive_vp_modes(const uint8_t *, size_t, uint8_t *, size_t, uint64_t,
+                   uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_vp_duration(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                      uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                      uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 #endif
 #endif

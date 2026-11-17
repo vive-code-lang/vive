@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * Native Vorbis encoder by Oded Shimon. This adapter owns FFmpeg's typed
  * allocation, transform and frame-queue APIs for the checked preset. */
-#include <ves_abi.h>
+#include "ves_abi.h"
 #include "libavutil/intfloat.h"
 
 typedef struct VESConfiguration {
