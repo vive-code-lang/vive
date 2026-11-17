@@ -10,6 +10,8 @@
 #define vive_mp3_antialias_fixed real_vive_mp3_antialias_fixed
 #define vive_mp3_scalefactor_bits real_vive_mp3_scalefactor_bits
 #define vive_mp3_scalefactors real_vive_mp3_scalefactors
+#define vive_mp3_scalefactors_padded real_vive_mp3_scalefactors_padded
+#define vive_mp3_huff_padded real_vive_mp3_huff_padded
 #define vive_mp3_huff_try real_vive_mp3_huff_try
 #define vive_mp3_exponents real_vive_mp3_exponents
 #define vive_mp3_requant_fixed real_vive_mp3_requant_fixed
@@ -23,6 +25,8 @@
 #undef vive_mp3_imdct_fixed
 #undef vive_mp3_scalefactor_bits
 #undef vive_mp3_scalefactors
+#undef vive_mp3_scalefactors_padded
+#undef vive_mp3_huff_padded
 #undef vive_mp3_huff_try
 #undef vive_mp3_exponents
 #undef vive_mpa_header
@@ -33,25 +37,20 @@
 static int active, frame_number, fault_frame, frame_exponents, frame_slots;
 static uint64_t synth_strides[3];
 static const char *failure;
-static uint64_t books[34], native_books[34], native_scales;
+static uint64_t books[34], padded_books[34], padded_scales;
 void mpa_probe_begin(void) {
     const char *frame = getenv("VIVE_MPA_FAIL_FRAME");
     active = 1;
     failure = getenv("VIVE_MPA_FAIL");
     fault_frame = frame ? atoi(frame) : 0;
 }
-void mpa_probe_fallback(int book) {
-    if (!active) return;
-    if (book < 0) ++native_scales;
-    else ++native_books[book];
-}
 void mpa_probe_end(void) {
     if (synth_strides[1] || synth_strides[2])
         fprintf(stderr,"SYNTH %llu %llu\n",(unsigned long long)synth_strides[1],(unsigned long long)synth_strides[2]);
-    if (native_scales) fprintf(stderr,"NATIVE_SCALE %llu\n",(unsigned long long)native_scales);
+    if (padded_scales) fprintf(stderr,"PADDED_SCALE %llu\n",(unsigned long long)padded_scales);
     for (int b=0;b<34;++b)
-        if (books[b] || native_books[b])
-            fprintf(stderr,"BOOK %d %llu %llu\n",b,(unsigned long long)books[b],(unsigned long long)native_books[b]);
+        if (books[b] || padded_books[b])
+            fprintf(stderr,"BOOK %d %llu %llu\n",b,(unsigned long long)books[b],(unsigned long long)padded_books[b]);
 }
 
 static int fault(const char *name) {
@@ -67,11 +66,11 @@ bool vive_mpa_header(const uint8_t *p, size_t n, uint8_t *i, size_t cap, uint64_
     return ok;
 }
 bool vive_mp3_side_fields(const uint8_t *p, size_t n, uint8_t *rows, size_t cap, uint64_t rate,
-                          uint64_t channels, uint64_t mode, uint64_t crc, uint64_t *end, uint64_t *back,
+                          uint64_t channels, uint64_t mode, uint64_t crc, uint64_t limit, uint64_t *end, uint64_t *back,
                           uint64_t *reason, uint64_t *cursor, uint64_t *complete) {
     if (active) fprintf(stderr,"CALL S\n");
     if (fault("side")) return false;
-    bool ok = real_vive_mp3_side_fields(p,n,rows,cap,rate,channels,mode,crc,end,back,reason,cursor,complete);
+    bool ok = real_vive_mp3_side_fields(p,n,rows,cap,rate,channels,mode,crc,limit,end,back,reason,cursor,complete);
     if (ok && active) fprintf(stderr,"SIDE %llu %llu\n",(unsigned long long)*end,(unsigned long long)*back);
     if (ok && fault("side-offset")) *end = UINT64_C(1) << 40;
     if (ok && fault("backstep")) *back = 513;
@@ -116,6 +115,19 @@ bool vive_mp3_scalefactors(const uint8_t *src,size_t n,const uint8_t *prev,size_
     if (ok && fault("scale-next")) *next = UINT64_MAX;
     if (ok && fault("scale-preflag")) *pre = 2;
     return ok;
+}
+bool vive_mp3_scalefactors_padded(const uint8_t *src, size_t n, const uint8_t *prev, size_t pn,
+                                 uint8_t *dst, size_t cap, uint64_t pos, uint64_t lsf, uint64_t sf,
+                                 uint64_t block, uint64_t mix, uint64_t scfsi, uint64_t intensity,
+                                 uint64_t initial, uint64_t limit, uint64_t *next, uint64_t *pre) {
+    if (active) ++padded_scales;
+    return real_vive_mp3_scalefactors_padded(src,n,prev,pn,dst,cap,pos,lsf,sf,block,mix,scfsi,
+                                             intensity,initial,limit,next,pre);
+}
+bool vive_mp3_huff_padded(const uint8_t *src, size_t n, uint64_t pos, uint64_t cap, uint64_t book,
+                         uint64_t *next, uint64_t *values) {
+    if (active) ++padded_books[book];
+    return real_vive_mp3_huff_padded(src,n,pos,cap,book,next,values);
 }
 bool vive_mp3_huff_try(const uint8_t *src,size_t n,uint64_t pos,uint64_t limit,uint64_t book,
                        uint64_t *complete,uint64_t *next,uint64_t *values) {

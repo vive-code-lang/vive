@@ -11,17 +11,24 @@ static int vive_mp3_side_bytes(const MPADecodeContext *s)
     return s->lsf ? (s->nb_channels == 1 ? 9 : 17) : (s->nb_channels == 1 ? 17 : 32);
 }
 
-static int vive_mp3_admitted(const MPADecodeContext *s, int payload_bytes)
+static uint64_t vive_mpa_cursor_limit(const GetBitContext *gb)
 {
-    return s->layer == 3 &&
-           payload_bytes >= 2 * s->error_protection + vive_mp3_side_bytes(s);
+    return UNCHECKED_BITSTREAM_READER ? UINT64_MAX : (uint64_t)gb->size_in_bits + 8;
+}
+
+static size_t vive_mpa_reader_storage(const MPADecodeContext *s)
+{
+    return s->gb.buffer == s->last_buf ? sizeof(s->last_buf) :
+           get_bits_bytesize(&s->gb, 1) + AV_INPUT_BUFFER_PADDING_SIZE;
 }
 
 static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
 {
     uint8_t rows[4 * 32];
     const uint8_t *wire = s->gb.buffer - HEADER_SIZE;
-    size_t bytes = HEADER_SIZE + (s->gb.size_in_bits >> 3);
+    size_t bytes = HEADER_SIZE + vive_mpa_reader_storage(s);
+    uint64_t limit = UNCHECKED_BITSTREAM_READER ? UINT64_MAX :
+                     HEADER_SIZE * 8 + vive_mpa_cursor_limit(&s->gb);
     int side = vive_mp3_side_bytes(s);
     uint64_t offset, back, reason, cursor, complete;
     int ret;
@@ -32,7 +39,7 @@ static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
         return ret;
     }
     if (!vive_mp3_side_fields(wire, bytes, rows, sizeof(rows), s->sample_rate_index,
-                              s->nb_channels, s->mode_ext, s->error_protection,
+                              s->nb_channels, s->mode_ext, s->error_protection, limit,
                               &offset, &back, &reason, &cursor, &complete))
         return AVERROR_INVALIDDATA;
     if (offset != HEADER_SIZE + 2 * s->error_protection + side || back > BACKSTEP_SIZE)
@@ -73,33 +80,35 @@ static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
     return 0;
 }
 
-/* Return zero only for stock's padded-input/over-budget scalefactor behavior.
- * An admitted call must succeed or terminate the frame. */
 static int vive_mp3_scales(MPADecodeContext *s, GranuleDef *g, int ch, int pos)
 {
     int intensity = s->lsf && (s->mode_ext & MODE_EXT_I_STEREO) && ch == 1;
     int scfsi = s->lsf ? 0 : g->scfsi;
-    uint64_t bits, next, preflag;
-    const uint8_t *prior = NULL;
+    const uint8_t *prior = scfsi && g->block_type != 2 ? s->granules[ch][0].scale_factors : NULL;
+    size_t size = sizeof(g->scale_factors);
+    uint64_t bits, next, preflag, limit = vive_mpa_cursor_limit(&s->gb);
     if (!vive_mp3_scalefactor_bits(s->lsf, g->scalefac_compress, g->block_type,
                                    g->switch_point, scfsi, intensity, &bits))
         return AVERROR_INVALIDDATA;
-    if (bits > sizeof(g->scale_factors) * CHAR_BIT)
+    if (bits > size * CHAR_BIT || pos < 0)
         return AVERROR_EXTERNAL;
-    if (pos < 0 || pos > s->gb.size_in_bits || bits > g->part2_3_length ||
-        bits > (unsigned)(s->gb.size_in_bits - pos))
-        return 0;
-    if (scfsi && g->block_type != 2)
-        prior = s->granules[ch][0].scale_factors;
-    if (!vive_mp3_scalefactors(s->gb.buffer, s->gb.size_in_bits >> 3, prior,
-                              prior ? sizeof(g->scale_factors) : 0, g->scale_factors,
-                              sizeof(g->scale_factors), pos, g->part2_3_length, s->lsf,
-                              g->scalefac_compress, g->block_type, g->switch_point, scfsi,
-                              intensity, g->preflag, &next, &preflag))
+    bool ok;
+    if (pos <= s->gb.size_in_bits && bits <= g->part2_3_length && bits <= s->gb.size_in_bits - pos) {
+        ok = vive_mp3_scalefactors(s->gb.buffer, s->gb.size_in_bits >> 3, prior, prior ? size : 0,
+                                   g->scale_factors, size, pos, g->part2_3_length, s->lsf,
+                                   g->scalefac_compress, g->block_type, g->switch_point, scfsi,
+                                   intensity, g->preflag, &next, &preflag);
+    } else {
+        ok = vive_mp3_scalefactors_padded(s->gb.buffer, vive_mpa_reader_storage(s), prior, prior ? size : 0,
+                                          g->scale_factors, size, pos, s->lsf, g->scalefac_compress,
+                                          g->block_type, g->switch_point, scfsi, intensity, g->preflag,
+                                          limit, &next, &preflag);
+    }
+    if (!ok)
         return AVERROR_INVALIDDATA;
-    if (next != pos + bits || preflag > 1)
+    if (next != FFMIN(limit, pos + bits) || preflag > 1)
         return AVERROR_EXTERNAL;
-    skip_bits_long(&s->gb, (int)bits);
+    skip_bits_long(&s->gb, (int)next - pos);
     g->preflag = preflag;
     return 1;
 }
@@ -117,22 +126,29 @@ static int vive_mp3_exponents_for(MPADecodeContext *s, GranuleDef *g, int16_t *e
     return written == 576 * sizeof(*exponents) ? 0 : AVERROR_EXTERNAL;
 }
 
-/* The stock decoder can complete a symbol just past its logical granule,
- * then rewind. Signing and linbits belong to the same bounded checked read.
- * Incomplete physical input selects stock's padded-reader behavior. */
+/* A symbol may run past the declared granule and be rewound. At the
+ * physical end, the padded reader commits each codebook and sign field
+ * using the same cursor limit as the decoder's configured bitreader. */
 static int vive_mp3_signed(MPADecodeContext *s, int pos, int end, int book, uint32_t *values)
 {
     uint64_t complete, next, packed;
     int limit = end + (book < 32 ? 47 : 10);
-    if (pos < 0)
-        return 0;
-    if (!vive_mp3_huff_try(s->gb.buffer, s->gb.size_in_bits >> 3, pos, limit, book,
-                           &complete, &next, &packed))
+    if (pos < 0 || !vive_mp3_huff_try(s->gb.buffer, s->gb.size_in_bits >> 3, pos, limit, book,
+                                      &complete, &next, &packed))
         return AVERROR_INVALIDDATA;
-    if (!complete)
-        return next == (unsigned)pos && !packed ? 0 : AVERROR_EXTERNAL;
-    if (complete != 1 || next <= (unsigned)pos || next > (unsigned)FFMIN(limit, s->gb.size_in_bits) ||
-        packed > UINT32_MAX)
+    if (complete == 0) {
+        if (next != (unsigned)pos || packed)
+            return AVERROR_EXTERNAL;
+        uint64_t cap = vive_mpa_cursor_limit(&s->gb);
+        if (!vive_mp3_huff_padded(s->gb.buffer, vive_mpa_reader_storage(s), pos, cap,
+                                  book, &next, &packed))
+            return AVERROR_INVALIDDATA;
+        if (next > cap || next < (unsigned)pos)
+            return AVERROR_EXTERNAL;
+    } else if (complete != 1 || next <= (unsigned)pos || next > (unsigned)FFMIN(limit, s->gb.size_in_bits)) {
+        return AVERROR_EXTERNAL;
+    }
+    if (packed > UINT32_MAX)
         return AVERROR_EXTERNAL;
     if (book < 32) {
         if (abs((int16_t)packed) > 8206 || abs((int16_t)(packed >> 16)) > 8206)
@@ -166,37 +182,6 @@ static void vive_mp3_pair_value(INTFLOAT *dest, int sample, int exponent)
         int value = l3_unscale(magnitude, exponent);
         *dest = sample < 0 ? -value : value;
     }
-}
-
-#endif
-
-#if !USE_FLOATS || defined(VIVE_FLOAT_REQUANT)
-/* The classified reader can leave a symbol to FFmpeg when its physical input
- * ends early. These two operations retain FFmpeg's padded GetBitContext. */
-static int vive_mp3_padded_value(MPADecodeContext *s, int magnitude, int linbits)
-{
-    if (magnitude == 15)
-        magnitude += get_bitsz(&s->gb, linbits);
-    return magnitude && get_bits1(&s->gb) ? -magnitude : magnitude;
-}
-static uint32_t vive_mp3_padded_pair(MPADecodeContext *s, const VLCElem *table, int linbits)
-{
-    int code = get_vlc2(&s->gb, table, 7, 3);
-    uint16_t x = vive_mp3_padded_value(s, code >> 5, linbits);
-    uint16_t y = vive_mp3_padded_value(s, code & 15, linbits);
-    return x | (uint32_t)y << 16;
-}
-static uint32_t vive_mp3_padded_quad(MPADecodeContext *s, const VLC *vlc)
-{
-    int code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
-    uint32_t values = 0;
-    for (int j = 0; j < 4; ++j) {
-        if (code & (8 >> j)) {
-            uint8_t value = get_bits1(&s->gb) ? -1 : 1;
-            values |= (uint32_t)value << (8 * j);
-        }
-    }
-    return values;
 }
 
 #endif

@@ -21,7 +21,8 @@ OUT = CACHE/"mpaudio-registered/full-fixed"
 COMMON = {
     "mpa_packet_regular": "packet/regular", "mpa_protected_crc": "crc", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
     "mp3_scalefactor_bits": "scalefactors", "mp3_scalefactors": "scalefactors",
-    "mp3_huff_try": "huffman_try", "mp3_exponents": "exponents",
+    "mp3_huff_try": "huffman_try", "mp3_huff_padded": "huffman_try",
+    "mp3_scalefactors_padded": "scalefactors", "mp3_exponents": "exponents",
 }
 FIXED_DSP = {
     "mp3_antialias_fixed": "spectral", "mp3_requant_fixed": "requant",

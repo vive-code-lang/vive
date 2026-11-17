@@ -38,32 +38,12 @@ def decoder_object(build, temp, name, mode, flags=()):
     for flag, path in [("-MF", obj.with_suffix(".d")), ("-MT", obj), ("-o", obj)]:
         command[command.index(flag) + 1] = str(path)
     sanitizer = SAN if mode == "sanitize" else ()
-    run(command[0], "-I"+str(temp/"include"), *command[1:], *flags, *sanitizer, cwd=build)
+    run(*command, *flags, *sanitizer, cwd=build)
     return obj
-
-
-def observe_admission(root, temp):
-    # The production adapter has two explicit native return paths. Trace only
-    # these branches in test-only decoder objects. The release still uses its
-    # original compiled objects and is compared separately on every AVFrame.
-    header = (root/"link/include/vive_mpaudio_adapter.h").read_text()
-    branches = [("bits > (unsigned)(s->gb.size_in_bits - pos))", "-1"),
-                ("if (pos < 0)", "book")]
-    for condition, book in branches:
-        branch = condition + "\n        return 0;"
-        assert header.count(branch)==1
-        header=header.replace(branch, condition+" {\n        mpa_probe_fallback("+book+");\n        return 0;\n    }")
-    condition="        return next == (unsigned)pos && !packed ? 0 : AVERROR_EXTERNAL;"
-    assert header.count(condition)==1
-    header=header.replace(condition, " {\n        if (next == (unsigned)pos && !packed) mpa_probe_fallback(book);\n"+condition+"\n    }")
-    directory=temp/"include"
-    directory.mkdir(exist_ok=True)
-    (directory/"vive_mpaudio_adapter.h").write_text("void mpa_probe_fallback(int);\n"+header)
 
 
 def clients(root, cc, temp, sanitize):
     result = {}
-    observe_admission(root, temp)
     for mode in ["stock", "vive", "probe"] + (["sanitize"] if sanitize else []):
         build = root / ("stock" if mode == "stock" else "vive")
         probe = mode in ("probe", "sanitize")
@@ -127,15 +107,15 @@ def stats(stderr):
 
 def entropy(stderr):
     books, native, scales = {}, {}, Counter()
-    native_scales = 0
+    padded_scales = 0
     for line in stderr.splitlines():
         w = line.split()
         if w[:1] == ["BOOK"]:
             book, entered, skipped = map(int, w[1:])
             if entered: books[book] = entered
             if skipped: native[book] = skipped
-        elif w[:1] == ["NATIVE_SCALE"]:
-            native_scales = int(w[1])
+        elif w[:1] == ["PADDED_SCALE"]:
+            padded_scales = int(w[1])
         elif w[:1] == ["SCALE"]:
             lsf, block, mixed, scfsi, intensity, consumed = map(int, w[1:])
             scales["lsf" if lsf else "mpeg1"] += 1
@@ -143,8 +123,8 @@ def entropy(stderr):
             if scfsi and block!=2 and not lsf: scales["scfsi_long"] += 1
             if intensity: scales["intensity_right"] += 1
             scales["bits"] += consumed
-    return {"book_calls":books,"native_incomplete":native,
-            "scalefactors":dict(scales),"native_scalefactors":native_scales}
+    return {"book_calls":books,"padded_huffman":native,
+            "scalefactors":dict(scales),"padded_scalefactors":padded_scales}
 
 
 def fixed_stages(stderr):
@@ -205,9 +185,9 @@ def positives(root, executables, samples, temp, inputs=None):
                     assert stats(tested_modes["sanitize"]) == (calls, reorder, alias, sides)
                     assert entropy(tested_modes["sanitize"]) == code
                     assert fixed_stages(tested_modes["sanitize"]) == stages
-                assert calls["P"] == calls["C"] + code["native_scalefactors"]
-                assert calls["C"] == calls["E"] == calls["R"] and code["native_scalefactors"] == 0
-                assert not code["native_incomplete"]
+                assert calls["P"] == calls["C"] + code["padded_scalefactors"]
+                assert calls["C"] == calls["E"] == calls["R"] and code["padded_scalefactors"] == 0
+                assert not code["padded_huffman"]
                 if codec=="mp3":
                     assert calls["Q"]==calls["E"] and calls["T"]==sum(stages["stereo_modes"].values())
                     assert calls["I"]==calls["R"]+stages["concealed_imdct"]==sum(stages["imdct_active_bands"].values())
@@ -314,7 +294,7 @@ def controls(executables, samples, temp):
                 elif stage=="pair": assert sum(v for k,v in books.items() if k<32)==1
                 elif stage=="quad": assert sum(v for k,v in books.items() if k>=32)==1
                 else: assert sum(books.values())==1
-                assert not info["native_scalefactors"] and not info["native_incomplete"]
+                assert not info["padded_scalefactors"] and not info["padded_huffman"]
                 outcomes.append({"calls":dict(calls),"books":books,"codec":codec,"fault":fault,"error":int(a[1][-1][1])})
             assert all(x==outcomes[0] for x in outcomes)
             ret["entropy_refusals"].append(outcomes[0])
@@ -350,20 +330,21 @@ def controls(executables, samples, temp):
                     observed_entropy=entropy(b[3])
                     assert calls["H"]==1
                     if mutation=="short":
-                        assert calls=={"H":1} and a[0]==0 and len(a[2])>0
+                        assert calls["S"] == 1 and observed_entropy["padded_scalefactors"] == 4
+                        assert a[0] == 0 and a[2]
                     elif mutation in ("big","free") or (mutation=="crc" and crc=="strict"):
                         assert not a[2] and a[0]==23
                     elif mutation and mutation.startswith("part-"):
                         assert a[0]==0 and len(a[2])>0
-                        if mutation!="part-614": assert entropy(b[3])["native_scalefactors"]>0
+                        if mutation!="part-614": assert entropy(b[3])["padded_scalefactors"]>0
                     elif mutation and mutation.startswith("bytes-"):
                         assert a[0]==0 and len(a[2])>0
-                        assert sum(observed_entropy["native_incomplete"].values()) == (mutation=="bytes-50")
+                        assert sum(observed_entropy["padded_huffman"].values()) == (mutation=="bytes-50")
                     elif mutation=="crc":
                         assert a[2]==stock_one[2] and "CRC mismatch" in b[3]
             ret["malformed"].append({"decoder":codec,"mutation": mutation,"crc":crc,
                 "status":a[0],"frames":int(a[1][-1][3]),"pcm_bytes":len(a[2]),"calls":dict(calls),
-                "legacy_short_side":int(mutation=="short"), "entropy":observed_entropy})
+                "padded_side":int(mutation=="short"), "entropy":observed_entropy})
     return ret
 
 
