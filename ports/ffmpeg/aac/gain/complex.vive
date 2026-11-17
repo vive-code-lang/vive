@@ -1,40 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../scale/vlc.vive
 
-# Preserve this translation unit's native arithmetic for a nonfinite history.
-private foreign trusted nounwind proc alpha_native c ff_vive_aac_alpha_native in history:word symbol:word value?:word ok = value err =
+private ambient alpha_delta f32.native_expr x0 + from_i32(x1) * bits(0x3dcccccd)
 
-private fn alpha_add(edit history symbol:word, fused:word) -> out:word
-  let exponent magnitude raw:word, previous unit positive delta product sum:f32
-  exponent = history & 0x7f800000
-  guard exponent == 0x7f800000 -> special, normal
-  special:
-  invoke alpha_native(history, symbol, out) ?
-  return
-  normal:
-  fp.from_bits(previous, history) ?
-  raw = 0x3dcccccd
-  fp.from_bits(unit, raw) ?
-  guard symbol <= 60 -> nonnegative, negative
-  nonnegative:
-  magnitude = 60 -% symbol
-  fp.of_word(delta, magnitude)
-  goto accumulate
-  negative:
-  magnitude = symbol -% 60
-  fp.of_word(positive, magnitude)
-  fp.neg(delta, positive)
-  accumulate:
-  guard fused == 0 -> separate, combined
-  separate:
-  fp.mul(product, delta, unit)
-  fp.add(sum, previous, product)
-  goto done
-  combined:
-  fp.fma(sum, delta, unit, previous)
-  done:
-  fp.bits(out, sum)
-  return
+private fn alpha_add(history symbol:word) -> out:word
+  let prior updated:f32, difference:word
+  fp.from_bits prior history ?
+  difference = 60 -% symbol
+  invoke alpha_delta prior difference updated ?
+  return updated.bits
 
 private fn alpha_history(edit real imag prev_real prev_imag:bytes, group band bands old_groups short_pair time:word, edit big:word) -> x:word, y:word
   let row index at ar ai:word
@@ -79,7 +53,7 @@ private fn alpha_history(edit real imag prev_real prev_imag:bytes, group band ba
 
 # The USAC parser transmits one selection bit and up to two signed VLC deltas
 # per pair of bands. The odd band inherits both coefficients from its partner.
-fn aac_usac_complex(edit data:bytes, start:word, edit cap:word, edit table:bytes, used:mutbytes, edit real imag:mutbytes, edit prev_real prev_imag:bytes, groups:word, edit bands old_groups short_pair:word, independent:word, edit big fused:word) -> end_pos:word, direction:word, complex:word, use_prev:word
+fn aac_usac_complex(edit data:bytes, start:word, edit cap:word, edit table:bytes, used:mutbytes, edit real imag:mutbytes, edit prev_real prev_imag:bytes, groups:word, edit bands old_groups short_pair:word, independent:word, edit big:word) -> end_pos:word, direction:word, complex:word, use_prev:word
   let pos field all dir pair old time g b i at odd bit x y symbol value:word
   pos = start
   field = 1
@@ -143,14 +117,14 @@ fn aac_usac_complex(edit data:bytes, start:word, edit cap:word, edit table:bytes
   previous:
   invoke alpha_history(real, imag, prev_real, prev_imag, g, b, bands, old_groups, short_pair, time, big, x, y) ?
   invoke aac_scale_vlc(data, pos, cap, table, big, symbol) ?
-  invoke alpha_add(x, symbol, fused, value) ?
+  invoke alpha_add(x, symbol, value) ?
   x = value
   drop(symbol)
   drop(value)
   guard pair == 0 -> write, imaginary
   imaginary:
   invoke aac_scale_vlc(data, pos, cap, table, big, symbol) ?
-  invoke alpha_add(y, symbol, fused, value) ?
+  invoke alpha_add(y, symbol, value) ?
   y = value
   drop(symbol)
   drop(value)
