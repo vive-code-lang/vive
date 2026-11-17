@@ -4,29 +4,28 @@ import lifetime.vive
 
 resource WvBlockLayout job:word
 
-private foreign trusted nounwind proc default_layout c ff_vive_wv_default_layout in job:word count:word ok = err =
-private foreign trusted nounwind proc mask_layout c ff_vive_wv_mask_layout in job:word mask:word count?:word ok = count err =
-private foreign trusted nounwind proc clear_layout c ff_vive_wv_clear_layout in job:word ok = err =
-private foreign trusted nounwind proc previous c ff_vive_wv_previous_layout in job:word channels?:word rate?:word different?:word had_dsd?:word ok = channels rate different had_dsd err =
-private foreign trusted nounwind proc install c ff_vive_wv_install_layout in job:word rate:word format:word precision:word result?:word ok = result err =
-private foreign trusted nounwind proc output c ff_vive_wv_frame_buffer in job:word samples:word result?:word ok = result err =
-private foreign trusted nounwind proc has_pool c ff_vive_wv_has_pool in context:word present?:word dsd?:word ok = present dsd err =
-private foreign trusted nounwind proc diagnose c ff_vive_wv_setup_log in job:word issue:word ok = err =
-
 places: word
 
+extern c default_layout(job count) = ff_vive_wv_default_layout
+extern c mask_layout(job mask) -> count = ff_vive_wv_mask_layout
+extern c clear_layout(job) = ff_vive_wv_clear_layout
+extern c previous(job) -> channels rate different had_dsd = ff_vive_wv_previous_layout
+extern c install(job rate format precision) -> result = ff_vive_wv_install_layout
+extern c output(job samples) -> result = ff_vive_wv_frame_buffer
+extern c has_pool(context) -> present dsd = ff_vive_wv_has_pool
+extern c diagnose(job issue) = ff_vive_wv_setup_log
+
 private fn drop_layout(take layout:WvBlockLayout)
-  let job
   unpack(layout, job)
-  invoke clear_layout(job) ?
+  clear_layout(..) ?
 
 private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
-  let job rc
+  let rc
   unpack(layout, job)
   if try invoke install(job, hz, mode, depth, rc)
-    invoke clear_layout(job) ?
+    clear_layout(..) ?
     return rc
-  invoke clear_layout(job) either
+  clear_layout(..) either
   fail
 
 # A mask and a declared count must agree. Default layouts remain FFmpeg's
@@ -39,9 +38,9 @@ private fn choose_layout(job multi stereo channels mask, ?layout:WvBlockLayout, 
   if mask == 0
     count = channels
     unspecified:
-    invoke default_layout(job, count) ?
+    default_layout(..) ?
     goto ready
-  invoke mask_layout(job, mask, n) ?
+  mask_layout(.., n) ?
   count = n
   guard channels == 0 -> ready, check
   check:
@@ -70,7 +69,7 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
   choose_layout(.., rc) ?
   guard rc == 0 else bad_layout
   drop(rc)
-  invoke previous(job, prior, old_rate, different, history) else lost
+  previous(job, prior, old_rate, different, history) else lost
   if dsd == 0
     guard history != 0 else publish
     target = 0
@@ -86,7 +85,7 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
   commit_layout(layout, rate, .., rc) ?
   guard rc == 0 else copied_error
   drop(rc)
-  invoke output(job, samples, rc) ?
+  output(.., rc) ?
   guard rc == 0 else copied_error
   drop(rc)
   invoke has_pool(context, pool, actual_dsd) ?
@@ -103,7 +102,7 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
   status = rc
   goto discard
   bad_history:
-  invoke diagnose(job, 2) else lost
+  diagnose(job, 2) else lost
   status = reset
   discard:
   invoke drop_layout(layout) ?

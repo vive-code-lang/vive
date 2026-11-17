@@ -2,10 +2,10 @@
 import lifetime.vive
 import ../../../../core/std/byte_ranges.vive
 
-private foreign trusted nounwind proc clear_fields c ff_vive_wv_reset_fields in frame:word value:word ok = err =
-private foreign trusted nounwind proc report c ff_vive_wv_decode_log in context:word event:word first:word second:word ok = err =
-
 places: word
+
+extern c clear_fields(frame value) = ff_vive_wv_reset_fields
+extern c report(context event first second) = ff_vive_wv_decode_log
 
 # The original block index increases sequentially within each packet. A
 # packet may reuse a previously allocated block or append exactly one.
@@ -47,7 +47,7 @@ fn wv_decode_status(context dsd bits remaining first second invalid) -> result
     invoke report(context, 2, 0, 0) ?
   bit = bits & 16
   guard bit != 0 else finish
-  invoke report(context, 3, first, second) ?
+  report(context, 3, ..) ?
   finish:
   bit = bits & 1
   select.eq(result, bit, 0, 0, invalid)

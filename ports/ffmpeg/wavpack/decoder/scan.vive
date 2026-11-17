@@ -9,17 +9,17 @@ import ../rates.vive
 # The native leaves install opaque FFmpeg bitstream readers or project a
 # scalar into the original private frame. Record dispatch, cursors, lengths,
 # statuses and the choice of diagnostics remain here.
-private foreign trusted nounwind proc trace c ff_vive_wv_field_log in job:word event:word arg:word other:word ok = err =
-private foreign trusted nounwind proc int_state c ff_vive_wv_int_state in job:word bits:word shift:word mask_and:word mask_or:word ok = err =
-private foreign trusted nounwind proc float_state c ff_vive_wv_float_state in job:word flags:word shift:word max_exp:word ok = err =
-private foreign trusted nounwind proc terms_state c ff_vive_wv_term_count in job:word terms:word ok = err =
-private foreign trusted nounwind proc pcm_plane c ff_vive_wv_primary_plane in job:word at:word size:word capacity:word code?:word ok = code err =
-private foreign trusted nounwind proc correction_plane c ff_vive_wv_correction_plane in job:word at:word size:word code?:word ok = code err =
-private foreign trusted nounwind proc install_correction c ff_vive_wv_install_correction in job:word capacity:word crc:word ok = err =
-private foreign trusted nounwind proc dsd_plane c ff_vive_wv_dsd_plane in job:word at:word size:word ok = err =
-private foreign trusted nounwind proc keep_extra c ff_vive_wv_extra_state in job:word has:word ok = err =
-
 places: word
+
+extern c trace(job event arg other) = ff_vive_wv_field_log
+extern c int_state(job bits shift mask_and mask_or) = ff_vive_wv_int_state
+extern c float_state(job flags shift max_exp) = ff_vive_wv_float_state
+extern c terms_state(job terms) = ff_vive_wv_term_count
+extern c pcm_plane(job at size capacity) -> code = ff_vive_wv_primary_plane
+extern c correction_plane(job at size) -> code = ff_vive_wv_correction_plane
+extern c install_correction(job capacity crc) = ff_vive_wv_install_correction
+extern c dsd_plane(job at size) = ff_vive_wv_dsd_plane
+extern c keep_extra(job has) = ff_vive_wv_extra_state
 
 places data:bytes
 
@@ -34,7 +34,7 @@ private fn term_list(job, data, edit pred:mutbytes, edit terms present)
   present = 0
   invoke trace(job, 4, 0, 0) ?
   store:
-  invoke terms_state(job, terms) ?
+  terms_state(..) ?
 
 signature weight_list_signature(job, data, edit pred:mutbytes, terms stereo got_terms, edit ready)
 static for (kind, value) in [(weight, 5), (history, 6)]
@@ -56,10 +56,10 @@ private fn integer_record(job, data, edit bits shift mask_and mask_or)
   shift = s
   mask_and = a
   mask_or = o
-  invoke int_state(job, bits, shift, mask_and, mask_or) ?
+  int_state(..) ?
   if why != 0
     event = why +% 8
-    invoke trace(job, event, detail, 0) ?
+    trace(.., detail, 0) ?
 
 private fn float_record(job, data, edit flags shift max_exp ready)
   let f s m r why detail
@@ -68,10 +68,10 @@ private fn float_record(job, data, edit flags shift max_exp ready)
   shift = s
   max_exp = m
   ready = r
-  invoke float_state(job, flags, shift, max_exp) ?
+  float_state(..) ?
   if why != 0
     event = why +% 11
-    invoke trace(job, event, detail, 0) ?
+    trace(.., detail, 0) ?
 
 private fn physical_extent(available at size padding) -> capacity
   room = available - at

@@ -3,12 +3,12 @@ import ../../../../core/std/byte_copy.vive
 
 # FFmpeg's bit-reader and model structs are opaque here. Each host operation
 # passes the admitted frame planes to one existing numerical decoder.
-private foreign trusted nounwind proc pcm c ff_vive_wv_render_pcm in job:word coded_stereo:word code?:word ok = code err =
-private foreign trusted nounwind proc dsd_raw c ff_vive_wv_render_raw in job:word coded_stereo:word code?:word ok = code err =
-private foreign trusted nounwind proc dsd_fast c ff_vive_wv_render_fast in job:word coded_stereo:word code?:word ok = code err =
-private foreign trusted nounwind proc dsd_high c ff_vive_wv_render_high in job:word coded_stereo:word code?:word ok = code err =
-
 places: word
+
+extern c pcm(job coded_stereo) -> code = ff_vive_wv_render_pcm
+extern c dsd_raw(job coded_stereo) -> code = ff_vive_wv_render_raw
+extern c dsd_fast(job coded_stereo) -> code = ff_vive_wv_render_fast
+extern c dsd_high(job coded_stereo) -> code = ff_vive_wv_render_high
 
 # The root sees both true output planes even when one coded channel is
 # duplicated. Their disjoint check precedes the first compressed sample.

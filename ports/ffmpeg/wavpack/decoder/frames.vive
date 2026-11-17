@@ -2,18 +2,18 @@
 
 resource WavPackFrame native:word
 
-private foreign trusted nounwind proc begin c ff_vive_wv_begin in h:word samples:word ok = err =
-private foreign trusted nounwind proc modulation c ff_vive_wv_modulation in h:word dsd:word ok = err =
-private foreign trusted nounwind proc decode_block c ff_vive_wv_block in h:word block:word offset:word extent:word status?:word ok = status err =
-private foreign trusted nounwind proc state c ff_vive_wv_state in h:word coded?:word channels?:word pending?:word ok = coded channels pending err =
-private foreign trusted nounwind proc wait_previous c ff_vive_wv_await in h:word ok = err =
-private foreign trusted nounwind proc translate c ff_vive_wv_translate in h:word channels:word lsb:word input_stride:word output_stride:word ok = err =
-private foreign trusted nounwind proc signal_current c ff_vive_wv_signal in h:word ok = err =
-private foreign trusted nounwind proc diagnostic c ff_vive_wv_diagnostic in h:word event:word index:word value:word left:word ok = err =
-private foreign trusted nounwind proc unref c ff_vive_wv_unref in h:word ok = err =
-private foreign trusted nounwind proc got c ff_vive_wv_got in h:word ok = err =
-
 places: word
+
+extern c begin(h samples) = ff_vive_wv_begin
+extern c modulation(h dsd) = ff_vive_wv_modulation
+extern c decode_block(h block offset extent) -> status = ff_vive_wv_block
+extern c state(h) -> coded channels pending = ff_vive_wv_state
+extern c wait_previous(h) = ff_vive_wv_await
+extern c translate(h channels lsb input_stride output_stride) = ff_vive_wv_translate
+extern c signal_current(h) = ff_vive_wv_signal
+extern c diagnostic(h event index value left) = ff_vive_wv_diagnostic
+extern c unref(h) = ff_vive_wv_unref
+extern c got(h) = ff_vive_wv_got
 
 # The chunk size counts the bytes after its eight-byte marker and size. The
 # decoder receives the portion starting at the sample count, twenty bytes in.
@@ -29,30 +29,28 @@ fn wv_block_extent(declared remaining) -> size valid
   valid = 0
 
 private fn release_frame(take item:WavPackFrame)
-  let h
   unpack(item, h)
-  invoke unref(h) ?
+  unref(..) ?
 
 private fn publish_frame(take item:WavPackFrame)
-  let h
   unpack(item, h)
-  invoke got(h) else failed
+  got(..) else failed
   return
   failed:
-  invoke unref(h) either
+  unref(..) either
   fail
 
 # DSD frame workers must release the new progress epoch even when an error
 # follows its allocation. PCM packets and already-completed epochs skip it.
 private fn failed_progress(h)
   let coded channels flags
-  invoke state(h, coded, channels, flags) ?
+  state(.., flags) ?
   bit = flags & 8
   if bit != 0
     bit = flags & 1
     if bit != 0
-      invoke wait_previous(h) ?
-    invoke signal_current(h) ?
+      wait_previous(..) ?
+    signal_current(..) ?
 
 fn wv_receive(job, packet:bytes, declared invalid external) -> result
   let frame:WavPackFrame, extent valid rc coded channels pending
@@ -78,7 +76,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   wv_block_extent(field, left, extent, valid) else aborted
   offset = pos +% 20
   guard valid == 1 else bad_size
-  invoke decode_block(job, block, offset, extent, rc) else aborted
+  decode_block(job, .., rc) else aborted
   guard rc < 0x8000000000000000 else block_failed
   pos = offset +% extent
   drop rc, extent, valid
@@ -86,25 +84,25 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   goto blocks
   bad_size:
   left -%= 20
-  invoke diagnostic(job, 1, block, extent, left) else aborted
+  diagnostic(job, 1, block, extent, left) else aborted
   goto invalid_packet
   finish:
-  invoke state(job, coded, channels, pending) else aborted
+  state(job, ..) else aborted
   guard coded == channels else missing
   bit = pending & 4
   guard bit != 0 else publish
   bit = pending & 1
   if bit != 0
-    invoke wait_previous(job) else aborted
-  invoke translate(job, channels, 0, 4, 1) else aborted
+    wait_previous(job) else aborted
+  translate(job, channels, 0, 4, 1) else aborted
   bit = pending & 2
   guard bit != 0 else publish
-  invoke signal_current(job) else aborted
+  signal_current(job) else aborted
   publish:
   publish_frame(frame) else external_result
   return total
   missing:
-  invoke diagnostic(job, 2, 0, 0, 0) else aborted
+  diagnostic(job, 2, 0, 0, 0) else aborted
   invalid_packet:
   status = invalid
   goto cancel

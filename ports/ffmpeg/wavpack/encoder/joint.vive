@@ -2,9 +2,9 @@
 import plane.vive
 import ../../../../core/std/byte_io.vive
 
-private foreign trusted nounwind proc transform c ff_vive_wv_joint_transform in job:word samples:word ok = err =
-
 places: word
+
+extern c transform(job samples) = ff_vive_wv_joint_transform
 
 arithmetic wrapping
 
@@ -38,7 +38,7 @@ fn wv_prepare_joint(job left right samples invalid nomem) -> code
   status = wv_fit_work_plane(right, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
-  invoke transform(job, samples) else refused
+  transform(..) else refused
   return 0
   failure:
   return status

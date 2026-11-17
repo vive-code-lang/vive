@@ -3,14 +3,14 @@
 # Copyright (c) 2013 Konstantin Shishkov, 2012 Paul B Mahol.
 import ../format/header.vive
 
-private foreign trusted nounwind proc set_count c ff_vive_wvm_count in context:word total:word ok = err =
-private foreign trusted nounwind proc write c ff_vive_wvm_write in context:word packet:word ok = err =
-private foreign trusted nounwind proc patch_bytes c ff_vive_wvm_patch in context:word a:word b:word c0:word d:word ok = err =
-private foreign trusted nounwind proc tell c ff_vive_wvm_tell in context:word position?:word ok = position err =
-private foreign trusted nounwind proc seek c ff_vive_wvm_seek in context:word position:word ok = err =
-private foreign trusted nounwind proc tags c ff_vive_wvm_tags in context:word ok = err =
-
 places: word
+
+extern c set_count(context total) = ff_vive_wvm_count
+extern c write(context packet) = ff_vive_wvm_write
+extern c patch_bytes(context a b c0 d) = ff_vive_wvm_patch
+extern c tell(context) -> position = ff_vive_wvm_tell
+extern c seek(context position) = ff_vive_wvm_seek
+extern c tags(context) = ff_vive_wvm_tags
 
 fn wv_mux_samples(data:bytes, declared) -> count
   let payload version total pts samples flags
@@ -26,7 +26,7 @@ fn wv_mux_packet(context packet, data:bytes, declared running invalid) -> status
   if try wv_mux_samples(.., samples)
     next = running +% samples
     invoke set_count(context, next) ?
-    invoke write(context, packet) ?
+    write(..) ?
     return 0
   status = invalid
 
@@ -41,7 +41,7 @@ fn wv_mux_trailer(context seekable samples, prefix:mutbytes)
   invoke tell(context, pos) ?
   invoke seek(context, 12) ?
   read prefix[0] u8(a, b, c0, d)
-  invoke patch_bytes(context, a, b, c0, d) ?
+  patch_bytes(..) ?
   invoke seek(context, pos) ?
   finish:
-  invoke tags(context) ?
+  tags(..) ?
