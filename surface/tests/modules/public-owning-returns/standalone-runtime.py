@@ -42,6 +42,8 @@ def main():
     parser.add_argument('--revision', required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--cc', default='cc')
+    parser.add_argument('--forwarding-aliases', action='store_true',
+                        help='qualify uninstrumented private/public provider aliases only')
     args = parser.parse_args()
     require(args.output.is_absolute(), '--output must be an absolute fresh /tmp directory')
     out = args.output.resolve()
@@ -133,36 +135,49 @@ def main():
         host.write_text(sources.contracts.replace_once((PRIOR/'host.c').read_text(),
             'bw_actor_report(); puts("}");',
             'bw_actor_report(); printf(",\\"helper_entry_calls\\":%" PRIu64 "}\\n",bw_helper_entry_calls());'))
+        direct_kinds = (('private-alias','public-alias') if args.forwarding_aliases
+                        else ('private-direct','public-direct'))
+        kinds = direct_kinds if args.forwarding_aliases else sources.ACCEPTED
         clients = {}
-        for kind in sources.ACCEPTED:
+        for kind in kinds:
             directory = inputs/kind
             directory.mkdir()
-            clients[kind] = str(sources.materialize(directory,client=helpers.instrument(sources,kind)))
+            if args.forwarding_aliases:
+                original = sources.client_source(kind.replace('-alias','-direct'))
+                public = 'pub ' if kind == 'public-alias' else ''
+                client = sources.contracts.replace_once(original, public+sources.DIRECT,
+                    public+'relay = w.flush_outcome();\n')
+                require('mark_entry' not in client, 'alias client must be uninstrumented')
+            else:
+                client = helpers.instrument(sources,kind)
+            clients[kind] = str(sources.materialize(directory,client=client))
         native_provider = inputs/'native-provider.vive'
         native_provider.write_text((PRIOR/'provider.vive').read_text()+helpers.NATIVE_MARKER)
         steps = []
-        for kind in sources.ACCEPTED:
-            indexes = range(6) if kind in ('private-direct','public-direct') else (0,)
+        for kind in kinds:
+            indexes = range(6) if kind in direct_kinds else (0,)
             for index in indexes:
                 row = cases[index]
                 steps.append(dict(id=kind+'-'+row['id'],kind=kind,cohort='reused-original',
                     scenario=index,actions=row['actions'],inputs=list(map(int,row['inputs'])),
                     expected=dict(ok=True,words=wires[index]['words'],elements_held=0),
-                    original_case=index,helper_entry_calls=1))
-            if kind in ('private-direct','public-direct'):
+                    original_case=index,helper_entry_calls=0 if args.forwarding_aliases else 1))
+            if kind in direct_kinds:
                 for index in (1,2):
                     row = controls[index]
                     steps.append(dict(id=kind+'-'+row['id'],kind=kind,cohort='reused-cleanup',
                         scenario=index+6,actions=cases[2 if index == 2 else 0]['actions'],
                         inputs=list(map(int,row['inputs'])),expected=dict(ok=False,words=[],elements_held=0),
                         core_refusal=index == 1,invalid_payload=index == 2,cleanup=row['expected'],
-                        helper_entry_calls=1))
+                        helper_entry_calls=0 if args.forwarding_aliases else 1))
             else:
                 steps.append(dict(id=kind+'-guard1',kind=kind,cohort='entry-timing',scenario=6,
                     actions=cases[0]['actions'],inputs=[17,33,0,1],
                     expected=dict(ok=False,words=[],elements_held=0),cleanup=controls[0]['expected'],
                     helper_entry_calls=1 if kind == 'scalar-extra' else 0))
-        require(len(steps) == 20,'bounded matrix changed')
+        require(len(steps) == (16 if args.forwarding_aliases else 20),'bounded matrix changed')
+        expected_counts = dict(reference=len(steps)*2,native=len(steps)*4,grants=2)
+        expected_commands = 186 if args.forwarding_aliases else 246
         for step in steps:
             provider = inputs/(step['id']+'-provider.vive')
             provider.write_text(model.source(step['actions'],core_refusal=step.get('core_refusal',False),
@@ -186,7 +201,7 @@ def main():
             directory = out/mode
             directory.mkdir()
             entries = []
-            for kind in sources.ACCEPTED:
+            for kind in kinds:
                 work = directory/kind
                 work.mkdir()
                 core,c = work/'native.vive',work/'native.c'
@@ -197,7 +212,7 @@ def main():
                     check=list(map(str,[tools['vive'],'check',core])),
                     render=list(map(str,[tools['nativeC'],'export',core,'surface_export','vive_writer_run',
                         '--trust-foreign-module',native_provider])),native=[])
-                if kind == 'private-direct':
+                if kind == direct_kinds[0]:
                     entry['missing_grant'] = dict(argv=entry['render'][:-2],expected_exit=1,
                         diagnostic='requires host trust for declaring module')
                 for profile in profiles:
@@ -221,7 +236,7 @@ def main():
                     run=list(map(str,[args.lake,'env','lean','--run',REFERENCE,core,step['tape']]))))
             modes.append(dict(mode=mode,reference=reference,variants=entries))
         plan = dict(revision=revision,steps=steps,modes=modes,profiles=profiles,
-            expected_counts=dict(reference=40,native=80,grants=2),
+            expected_counts=expected_counts,
             original_cases=cases,wire=wires,cleanup_controls=controls,
             eligibility='Existing stored Core WriteState nominal only; no split-exit Queued/Retry or constructor representation synthesis.',
             scope='Actual standalone Source/Core/Reference and nativeO0/O2 observations through inline/shared; existing-package evidence is separate.',
@@ -235,6 +250,15 @@ def main():
                 'Prebuilt frontend/Core tools and selected input/tool stat guards do not establish full SDK closure or tool build provenance. No compiler build, package CLI, native owning ABI, native theorem or performance claim.',
             ],input_hashes={str(path.relative_to(out)):sha256(path)
                 for path in [*inputs.rglob('*'),*support.iterdir()] if path.is_file()})
+        if args.forwarding_aliases:
+            plan.update(gate='forwarding-aliases',expected_commands=expected_commands,
+                scope='Actual uninstrumented private/public forwarding aliases through standalone Source/Core/Reference and nativeO0/O2, inline/shared; no direct-helper entry timing claim.',
+                topology='Actor and unused entry-marker objects compile once per optimization profile; each alias scalar-root executable links each object once.',
+                alias_recipe='Replace only the complete final direct relay definition with relay = w.flush_outcome();, retaining pub for the public alias.',
+                caveats=[
+                    'Alias clients have no mark_entry declaration or invocation. The retained native counter must stay0; this is an unused-marker check, not alias entry-timing evidence. Reference makes no counter observation.',
+                    *plan['caveats'][2:],
+                ])
         (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n')
         for path in [*inputs.rglob('*'),*support.iterdir()]:
             if path.is_file():
@@ -242,6 +266,9 @@ def main():
         report.update(status='running',revision=revision,scope=plan['scope'],topology=plan['topology'],
             caveats=plan['caveats'],tools={name:dict(path=str(path),
                 size=stats[str(path)][0],mtime_ns=stats[str(path)][1]) for name,path in tools.items()})
+        if args.forwarding_aliases:
+            report.update(gate=plan['gate'],expected_counts=expected_counts,
+                          expected_commands=expected_commands)
         save()
         # All Source/provider inputs, literal outcomes and commands precede the
         # first actual frontend/Core/Reference/native command.
@@ -295,10 +322,11 @@ def main():
                             observer.compare_native(observed,cases[index],wires[index])
                         else:
                             helpers.compare_cleanup(observed,step['cleanup'])
-        require(tuple(len(report[key]) for key in ('reference','native','grants')) == (40,80,2),
+        require(all(len(report[key]) == count for key,count in expected_counts.items()),
                 'incomplete standalone matrix')
+        require(len(report['commands']) == expected_commands, 'standalone command count differs')
         guard()
-        report.update(status='passed',counts=dict(reference=40,native=80,grants=2),
+        report.update(status='passed',counts=expected_counts,
             command_exits={str(value):sum(row['exit'] == value for row in report['commands'])
                 for value in {row['exit'] for row in report['commands']}})
         code = 0
