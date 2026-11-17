@@ -3509,5 +3509,14 @@
       "bytes": 161880,
       "source_revision": "eece6a7bbbf07d1a677ef55a6ccc57433e45e11b"
     }
+  ],
+  "logical-surface-entry-restoration-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-entry-restoration-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 322433,
+      "source_revision": "320b54cc9c36aef7eae1a7ddf9246af13a8d4a72"
+    }
   ]
 }

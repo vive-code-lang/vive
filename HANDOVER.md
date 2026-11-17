@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 production roots admit at `eece6a7bb`. The eligible corpus uses 638,497 Surface tokens against 846,883 Core (1.3264×), leaving 215,056 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Core ends the local loans in 134 migrated procedures at their last uses. All 204 retained specializations and 36 standard workers reproduce their C or complete native objects on M5 Max and Xeon. The shared transpose traversal was slower for narrow rows on both hosts and stays in the experiment receipt. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#end-local-loans-at-last-use)
+Peer production checkpoint: All 682 roots admit at `320b54cc9`. Production uses 638,435 eligible Surface tokens against 846,883 Core (1.3265×), with 214,994 tokens still needed for 2×. The sixteen examples use 3,911 / 7,962. Three occupied-entry operations retained native objects on M5 Max and Xeon, and the 36 standard workers retained their C. M5 owner histories passed against Rust, explicit reference execution and the independent map model. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#restore-occupied-entries-through-scoped-edits)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

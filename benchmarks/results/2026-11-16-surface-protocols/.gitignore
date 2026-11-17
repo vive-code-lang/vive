@@ -1203,3 +1203,26 @@
 /local-loan-ends/transpose-x86_64.json
 /local-loan-ends/trial-held.json
 # end
+
+# evidence-2026-11-05/logical-surface-entry-restoration-20261117.tar.gz
+/entry-restoration/Workers.lean
+/entry-restoration/btree-histories.tsv.gz
+/entry-restoration/btree-history.txt
+/entry-restoration/btree-reference.tsv
+/entry-restoration/final-count.txt
+/entry-restoration/final-roots.txt
+/entry-restoration/map-oracle.txt
+/entry-restoration/migrate.py
+/entry-restoration/names.json
+/entry-restoration/report.json
+/entry-restoration/results-arm64.json
+/entry-restoration/results-x86_64.json
+/entry-restoration/suite.json
+/entry-restoration/transpose-clock.c
+/entry-restoration/transpose-guard.c
+/entry-restoration/transpose-host.py
+/entry-restoration/transpose-results-arm64.json
+/entry-restoration/transpose-results-x86_64.json
+/entry-restoration/transpose-transpose_api.h
+/entry-restoration/transpose-trial.py
+# end
