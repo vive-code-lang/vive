@@ -13,18 +13,18 @@ private fn json_hex4(src, at) -> unit
   end = at +% 4
   pos = at
   value = 0
-  next:
-  ch = src[pos]
-  digit = ch -% 48
-  if digit >= 10
-    ch |= 32
-    digit = ch -% 97
-    guard digit < 6
-    digit +%= 10
-  value <<%= 4
-  value |= digit
-  pos +%= 1
-  guard pos >= end else next
+  repeat
+    ch = src[pos]
+    digit = ch -% 48
+    if digit >= 10
+      ch |= 32
+      digit = ch -% 97
+      guard digit < 6
+      digit +%= 10
+    value <<%= 4
+    value |= digit
+    pos +%= 1
+  until pos >= end
   unit = value
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.

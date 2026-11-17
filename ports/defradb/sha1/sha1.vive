@@ -40,12 +40,9 @@ fn sha1_update(edit context, input:bytes)
   done:
 
 private fn sha1_zero(context, edit pos, limit)
-  next:
-  guard pos < limit else done
-  context[pos] = 0
-  pos = pos +% 1
-  goto next
-  done:
+  while pos < limit
+    context[pos] = 0
+    pos = pos +% 1
 
 fn sha1_final(edit context, digest:mutbytes)
   let capacity count pos bits value
@@ -68,10 +65,7 @@ fn sha1_final(edit context, digest:mutbytes)
   context.u64be[84] = bits
   invoke sha1_compress(context) ?
   pos = 0
-  copy:
-  guard pos < 20 else done
-  value = context.u32be[pos]
-  digest.u32be[pos] = value
-  pos = pos +% 4
-  goto copy
-  done:
+  while pos < 20
+    value = context.u32be[pos]
+    digest.u32be[pos] = value
+    pos = pos +% 4

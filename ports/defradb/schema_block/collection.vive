@@ -19,15 +19,12 @@ places identity output work:mutbytes
 private fn collection_token(output, at first stop) -> next
   pos = at
   i = first
-  copy:
-  guard i < stop else done
-  value = i
-  invoke collection_octet(value) ?
-  output[pos] = value
-  i +%= 1
-  pos +%= 1
-  goto copy
-  done:
+  while i < stop
+    value = i
+    invoke collection_octet(value) ?
+    output[pos] = value
+    i +%= 1
+    pos +%= 1
   next = pos
 
 # Root entries are ordered delta, heads, links. Empty heads and links are omitted.
@@ -65,15 +62,13 @@ private fn finish_definition(previous members, edit output, after_delta, edit wo
   count, index_at = field_cid_order(members, edit work)?
   invoke cbor_links_at(output, after_head, count, size) ?
   i = 0
-  emit:
-  guard i < count else identify
-  member_at = (work.u64le[index_at]) *% 36
-  invoke cbor_named_link_at(output, size, members[0,0], members[member_at,36], next) ?
-  size = next
-  drop(next)
-  index_at +%= 8
-  i +%= 1
-  goto emit
+  while i < count
+    member_at = (work.u64le[index_at]) *% 36
+    invoke cbor_named_link_at(output, size, members[0,0], members[member_at,36], next) ?
+    size = next
+    drop(next)
+    index_at +%= 8
+    i +%= 1
   identify:
   invoke document_block_cid(output[0,size], work, identity[0,36]) ?
   invoke cid_text(identity[0,36], identity[36,59], text_size) ?

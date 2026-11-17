@@ -19,13 +19,10 @@ private fn metadata_field_id(records, ordinal, edit out, at) -> next
   let width
   pos = 0
   index = 0
-  seek:
-  guard index < ordinal else emit
-  size = records.u16be[pos]
-  pos = pos +% 38 +% size
-  index +%= 1
-  goto seek
-  emit:
+  while index < ordinal
+    size = records.u16be[pos]
+    pos = pos +% 38 +% size
+    index +%= 1
   frame = pos +% 2
   invoke cid_text(records[frame,36], out[at,59], width) ?
   next = at +% width

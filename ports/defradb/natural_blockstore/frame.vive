@@ -105,21 +105,21 @@ fn store_body(past, count, key:bytes) -> at width
   while i != count
     base = i *% 1476
     slot = 0
-    one:
-    invoke block_slot(past[base,1476], slot, c, start, size) ?
-    guard size != 0 else advance
-    c +%= base
-    invoke byte_equal(past[c,36], key, same) ?
-    if same != 1
-      drop(same)
-      goto advance
-    at = base +% start
-    width = size
-    return
-    advance:
-    drop c, start, size
-    slot +%= 1
-    guard slot >= 3 else one
+    repeat
+      invoke block_slot(past[base,1476], slot, c, start, size) ?
+      guard size != 0 else advance
+      c +%= base
+      invoke byte_equal(past[c,36], key, same) ?
+      if same != 1
+        drop(same)
+        goto advance
+      at = base +% start
+      width = size
+      return
+      advance:
+      drop c, start, size
+      slot +%= 1
+    until slot >= 3
     i +%= 1
   at = 0
   width = 0

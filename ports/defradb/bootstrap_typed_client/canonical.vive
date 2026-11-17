@@ -102,18 +102,18 @@ fn canonical_scan_ids(request, edit transfer out) -> size
   guard n == 10 else malformed
   bytes.read(cursor, request, 2, u64be) else malformed
   pos = 10
-  row:
-  invoke store_fetch_blocks(2, cursor, reason, count, width, operation) ?
-  guard cursor <= count else malformed
-  guard cursor != count else finish
-  cursor +%= 1
-  if operation == 18
-    guard width == 40
-    invoke byte_copy(transfer[0,40], out[pos,40], copied) ?
-    drop(copied)
-    pos +%= 40
-  drop reason, count, width, operation
-  guard pos >= 250 else row
+  repeat
+    invoke store_fetch_blocks(2, cursor, reason, count, width, operation) ?
+    guard cursor <= count else malformed
+    guard cursor != count else finish
+    cursor +%= 1
+    if operation == 18
+      guard width == 40
+      invoke byte_copy(transfer[0,40], out[pos,40], copied) ?
+      drop(copied)
+      pos +%= 40
+    drop reason, count, width, operation
+  until pos >= 250
   finish:
   write out[0] u16be(0) u64be(cursor)
   return pos

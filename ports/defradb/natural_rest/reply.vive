@@ -36,15 +36,12 @@ places out:mutbytes
 private fn reply_text(first stop, out, at) -> next
   i = first
   pos = at
-  copy:
-  guard i < stop else done
-  octet = i
-  invoke rest_text(octet) ?
-  out[pos] = octet
-  pos +%= 1
-  i +%= 1
-  goto copy
-  done:
+  while i < stop
+    octet = i
+    invoke rest_text(octet) ?
+    out[pos] = octet
+    pos +%= 1
+    i +%= 1
   next = pos
 
 private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written

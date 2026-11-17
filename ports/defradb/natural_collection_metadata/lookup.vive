@@ -29,14 +29,11 @@ end
 fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
   let scalar width next
   pos = 0
-  prefix:
-  guard pos < 83 else begin
-  byte = pos
-  invoke version_missing_text(byte) ?
-  out[pos] = byte
-  pos +%= 1
-  goto prefix
-  begin:
+  while pos < 83
+    byte = pos
+    invoke version_missing_text(byte) ?
+    out[pos] = byte
+    pos +%= 1
   n = id.len
   at = 0
   start = 0

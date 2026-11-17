@@ -23,13 +23,10 @@ fn emit_value(edit field:ref<Field>, edit out:mutbytes) -> size:word
   count = text_length(edit field)?
   bytes.store(out, 2, 3) ?
   at = 0
-  copy:
-  guard at < count else done
-  value = text_byte(edit field, at)?
-  pos = at +% 3
-  bytes.store(out, pos, value) ?
-  drop(value)
-  at +%= 1
-  goto copy
-  done:
+  while at < count
+    value = text_byte(edit field, at)?
+    pos = at +% 3
+    bytes.store(out, pos, value) ?
+    drop(value)
+    at +%= 1
   size = count +% 3

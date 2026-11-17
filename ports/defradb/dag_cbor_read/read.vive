@@ -52,43 +52,43 @@ fn item_end(input, at) -> endpos
   size = input.len
   pos = at
   pending = 1
-  next:
-  begin = pos
-  major, arg, nextpos = read_head(input, pos)?
-  pos = nextpos
-  drop(nextpos)
-  pending -%= 1
-  left = size -% pos
-  guard pending <= left
-  room = left -% pending
-  guard major >= 2 else advanced
-  if major < 4
-    guard arg <= room
-    pos +%= arg
-    goto advanced
-  if major == 4
-    guard arg <= room
-    pending +%= arg
-    goto advanced
-  if major == 5
-    room >>= 1
-    guard arg <= room
-    arg <<%= 1
-    pending +%= arg
-    goto advanced
-  if major == 6
-    guard arg == 42
-    frame, length = link_frame(input, begin)?
-    pos = frame +% length
-    drop(frame)
-    drop(length)
-    goto advanced
-  guard 20 <= arg
-  guard arg <= 22
-  advanced:
-  drop(major)
-  drop(arg)
-  guard pending == 0 else next
+  repeat
+    begin = pos
+    major, arg, nextpos = read_head(input, pos)?
+    pos = nextpos
+    drop(nextpos)
+    pending -%= 1
+    left = size -% pos
+    guard pending <= left
+    room = left -% pending
+    guard major >= 2 else advanced
+    if major < 4
+      guard arg <= room
+      pos +%= arg
+      goto advanced
+    if major == 4
+      guard arg <= room
+      pending +%= arg
+      goto advanced
+    if major == 5
+      room >>= 1
+      guard arg <= room
+      arg <<%= 1
+      pending +%= arg
+      goto advanced
+    if major == 6
+      guard arg == 42
+      frame, length = link_frame(input, begin)?
+      pos = frame +% length
+      drop(frame)
+      drop(length)
+      goto advanced
+    guard 20 <= arg
+    guard arg <= 22
+    advanced:
+    drop(major)
+    drop(arg)
+  until pending == 0
   endpos = pos
 
 # Look up a text key in a structurally complete map with unique keys.

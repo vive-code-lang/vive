@@ -17,32 +17,29 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
   endpos = stop <<% 3
   limit = target +% endpos
   endpos = source +% endpos
-  merge:
-  guard out < limit else done
-  guard left < split else only_right
-  a = work.u64le[left]
-  guard right < endpos else take_left
-  b = work.u64le[right]
-  key_a = a *% 59
-  key_b = b *% 59
-  invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?
-  chosen = ordering
-  drop(ordering)
-  guard chosen < 2 -> take_left, take_right
-  only_right:
-  b = work.u64le[right]
-  take_right:
-  chosen = b
-  right +%= 8
-  goto emit
-  take_left:
-  chosen = a
-  left +%= 8
-  emit:
-  work.u64le[out] = chosen
-  out +%= 8
-  goto merge
-  done:
+  while out < limit
+    guard left < split else only_right
+    a = work.u64le[left]
+    guard right < endpos else take_left
+    b = work.u64le[right]
+    key_a = a *% 59
+    key_b = b *% 59
+    invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?
+    chosen = ordering
+    drop(ordering)
+    guard chosen < 2 -> take_left, take_right
+    only_right:
+    b = work.u64le[right]
+    take_right:
+    chosen = b
+    right +%= 8
+    goto emit
+    take_left:
+    chosen = a
+    left +%= 8
+    emit:
+    work.u64le[out] = chosen
+    out +%= 8
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
@@ -55,55 +52,43 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   divmod(available, rem, cap, 75) ?
   guard n <= available
   at = 0
-  validate:
-  guard at < size else fill
-  prefix = frames.u32be[at]
-  guard prefix == 0x01711220
-  at +%= 36
-  goto validate
-  fill:
+  while at < size
+    prefix = frames.u32be[at]
+    guard prefix == 0x01711220
+    at +%= 36
   source = n *% 59
   target = n *% 67
   index = source
   i = 0
   at = 0
   text_at = 0
-  key:
-  guard i < n else sort
-  invoke cid_text(frames[at,36], work[text_at,59], written) ?
-  drop(written)
-  work.u64le[index] = i
-  at +%= 36
-  text_at +%= 59
-  index +%= 8
-  i +%= 1
-  goto key
-  sort:
+  while i < n
+    invoke cid_text(frames[at,36], work[text_at,59], written) ?
+    drop(written)
+    work.u64le[index] = i
+    at +%= 36
+    text_at +%= 59
+    index +%= 8
+    i +%= 1
   width = 1
-  pass:
-  guard width < n else done
-  first = 0
-  run:
-  guard first < n else next_pass
-  middle = first +% width
-  guard middle <= n else short_left
-  stop = middle +% width
-  guard stop <= n else short_right
-  goto merge_runs
-  short_left:
-  middle = n
-  short_right:
-  stop = n
-  merge_runs:
-  field_merge(edit work, source, target, first, middle, stop)?
-  first = stop
-  goto run
-  next_pass:
-  swap = source
-  source = target
-  target = swap
-  width <<%= 1
-  goto pass
-  done:
+  while width < n
+    first = 0
+    while first < n
+      middle = first +% width
+      guard middle <= n else short_left
+      stop = middle +% width
+      guard stop <= n else short_right
+      goto merge_runs
+      short_left:
+      middle = n
+      short_right:
+      stop = n
+      merge_runs:
+      field_merge(edit work, source, target, first, middle, stop)?
+      first = stop
+    swap = source
+    source = target
+    target = swap
+    width <<%= 1
   count = n
   index_at = source

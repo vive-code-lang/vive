@@ -54,12 +54,9 @@ private fn poison(bytes:mutbytes)
   length = bytes.len
   i = 0
   value = 42
-  next:
-  guard i < length else done
-  bytes[i] = value
-  i +%= 1
-  goto next
-  done:
+  while i < length
+    bytes[i] = value
+    i +%= 1
 
 # Stages cover insert, short-scratch update, successful update, delete and reuse.
 private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, accepted

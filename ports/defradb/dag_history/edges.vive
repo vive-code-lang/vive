@@ -164,21 +164,19 @@ private fn history_array(input, at named, output:mutbytes, writing cursor) -> ne
   guard at != 0 else done
   major, count, pos = read_head(input, at)?
   guard major == 4
-  entry:
-  guard count != 0 else done
-  if named == 0
-    frame, after = history_frame(input, pos)?
-    goto emit
-  frame, after = named_history_frame(input, pos)?
-  emit:
-  if writing != 0
-    output.u64le[written] = frame
-  written +%= 8
-  pos = after
-  drop(after)
-  drop(frame)
-  count -%= 1
-  goto entry
+  while count != 0
+    if named == 0
+      frame, after = history_frame(input, pos)?
+      goto emit
+    frame, after = named_history_frame(input, pos)?
+    emit:
+    if writing != 0
+      output.u64le[written] = frame
+    written +%= 8
+    pos = after
+    drop(after)
+    drop(frame)
+    count -%= 1
   done:
   next = written
 

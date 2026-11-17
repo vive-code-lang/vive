@@ -48,12 +48,9 @@ fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
   output[at] = size
   at +%= 1
   i = 0
-  copy:
-  guard i < size else done
-  octet = digest[i]
-  output[at] = octet
-  at +%= 1
-  i +%= 1
-  goto copy
-  done:
+  while i < size
+    octet = digest[i]
+    output[at] = octet
+    at +%= 1
+    i +%= 1
   written = at

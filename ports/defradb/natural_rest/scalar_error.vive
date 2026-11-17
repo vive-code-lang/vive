@@ -58,15 +58,12 @@ private fn error_literal(token, out:mutbytes, at) -> next
   stop = token +% 1
   invoke error_offsets(stop) ?
   pos = at
-  copy:
-  guard first < stop else done
-  ch = first
-  invoke error_octets(ch) ?
-  out[pos] = ch
-  first +%= 1
-  pos +%= 1
-  goto copy
-  done:
+  while first < stop
+    ch = first
+    invoke error_octets(ch) ?
+    out[pos] = ch
+    first +%= 1
+    pos +%= 1
   next = pos
 
 # Escape the complete Go message, including any field name supplied in JSON.

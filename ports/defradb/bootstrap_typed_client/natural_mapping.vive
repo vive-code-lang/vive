@@ -37,22 +37,22 @@ private fn natural_name(name:bytes)
   guard 0 < n
   guard n <= 31
   i = 0
-  next:
-  ch = name[i]
-  guard 65 <= ch else other
-  guard ch > 90 else advance
-  if 97 <= ch
-    guard ch <= 122 -> advance, other
-  guard ch == 95 else other
-  guard 0 < i
-  goto advance
-  other:
-  guard 0 < i
-  guard 48 <= ch
-  guard ch <= 57
-  advance:
-  i +%= 1
-  guard i >= n else next
+  repeat
+    ch = name[i]
+    guard 65 <= ch else other
+    guard ch > 90 else advance
+    if 97 <= ch
+      guard ch <= 122 -> advance, other
+    guard ch == 95 else other
+    guard 0 < i
+    goto advance
+    other:
+    guard 0 < i
+    guard 48 <= ch
+    guard ch <= 57
+    advance:
+    i +%= 1
+  until i >= n
 
 places layout:bytes
 

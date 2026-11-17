@@ -25,12 +25,9 @@ private fn put_text(edit doc:TypedDocument, edit slot, edit src:bytes, limit)
 private fn overwrite(dst:mutbytes, byte)
   n = dst.len
   i = 0
-  next:
-  guard i < n else done
-  dst[i] = byte
-  i +%= 1
-  goto next
-  done:
+  while i < n
+    dst[i] = byte
+    i +%= 1
 
 # Copy the source field into the second document, then clear the original.
 private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch:mutbytes)

@@ -137,16 +137,13 @@ fn session(edit input scratch out:mutbytes) -> replies
   invoke next_octet(length) else release
   if length != 256
     at = 0
-    fill:
-    guard at < length else apply
-    invoke next_octet(byte) else release
-    guard byte != 256 else truncated
-    store:
-    bytes.store(input, at, byte) else release
-    drop(byte)
-    at +%= 1
-    goto fill
-    apply:
+    while at < length
+      invoke next_octet(byte) else release
+      guard byte != 256 else truncated
+      store:
+      bytes.store(input, at, byte) else release
+      drop(byte)
+      at +%= 1
     invoke session_apply(state, mode, input[0,length], ..) else release
     if action != 0
       guard action == 2 else answer

@@ -26,15 +26,12 @@ places out:mutbytes
 private fn reply_text(first end_at, out, at)
   i = first
   pos = at
-  copy:
-  guard i < end_at else finish
-  octet = i
-  invoke reply_octets(octet) ?
-  out[pos] = octet
-  i +%= 1
-  pos +%= 1
-  goto copy
-  finish:
+  while i < end_at
+    octet = i
+    invoke reply_octets(octet) ?
+    out[pos] = octet
+    i +%= 1
+    pos +%= 1
 
 # A preflighted name can conflict even if its field kinds cannot be bound.
 fn natural_collection_name_conflict(name:bytes, edit out) -> status written
