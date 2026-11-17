@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
+private ambient ordered_dot f64.region_expr ordered x0 + x1 * x2
+private ambient scale f64.region_expr ordered x0 * x1
+
+fn dot x y:bytes count -> result
+  let a b sum next:f64
+  fp.from_bits sum 0
+  for i in 0..count
+    left = x.u64le[i * 8]?
+    right = y.u64le[i * 8]?
+    fp.from_bits a left
+    fp.from_bits b right
+    invoke ordered_dot sum a b next ?
+    sum = next
+    drop next, a, b
+  result = sum.bits
+
+# The same policy on an elementwise map does not turn it into a fold.
+# Each row starts a new fold and the last loop combines the rows.
+fn windows x y:bytes edit output:mutbytes rows width -> result
+  let a b sum next:f64
+  for row in 0..rows
+    fp.from_bits sum 0
+    for i in 0..width
+      left = x.u64le[(row * width + i) * 8]?
+      right = y.u64le[(row * width + i) * 8]?
+      fp.from_bits a left
+      fp.from_bits b right
+      invoke ordered_dot sum a b next ?
+      sum = next
+      drop next, a, b
+    output.u64le[row * 8] = sum.bits
+    drop sum
+  for i in 0..rows
+    raw = x.u64le[i * 8]?
+    fp.from_bits a raw
+    invoke scale a a next ?
+    output.u64le[(rows + i) * 8] = next.bits
+    drop next, a
+  fp.from_bits sum 0
+  for i in 0..rows
+    first = output.u64le[i * 8]?
+    second = output.u64le[(rows + i) * 8]?
+    fp.from_bits a first
+    fp.from_bits b second
+    invoke ordered_dot sum a b next ?
+    sum = next
+    drop next, a, b
+  result = sum.bits

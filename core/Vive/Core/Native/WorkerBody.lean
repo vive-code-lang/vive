@@ -371,7 +371,7 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   body ++ "\n\n" ++ C.function prototype (lines.map Statement.text)
 
 private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
-    (prototype : String) (sites : List Parallel.Site) (regionLeaves : Option Region.Leaves) :
+    (prototype : String) (sites : List Parallel.Site) (regions : Option Region.Configuration) :
     Result String := do
   let e := w.toEmitter
   if let some (.linked worker) := e.proc.decl.nativeLeaf then
@@ -392,7 +392,7 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
-  let region := regionLeaves.bind (Region.emit? e)
+  let region := regions.bind (Region.emit? e)
   let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
@@ -401,13 +401,22 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
     (scanDefinitions : List Scan.Kernel → Result (List String)) : Result (List String) := do
   let ⟨read,workers⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
-  let regionLeaves := workers.head?.bind fun w => Region.leaves w.graph.procs
+  let regions := workers.head?.bind fun w => Region.Configuration.ofProcs? w.graph.procs
+  let strict := workers.any fun w => w.fpEnvironment || match w.proc.decl.nativeLeaf with
+    | some (.ambient op) => !op.driverInline
+    | _ => false
+  let driverInline := workers.any fun w => match w.proc.decl.nativeLeaf with
+    | some (.ambient op) => op.driverInline
+    | _ => false
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit read prototype sites regionLeaves
+    let body ← e.emit read prototype sites regions
+    if strict then
+      if let some (.ambient op) := e.proc.decl.nativeLeaf then
+        if op.driverInline then return "VV_IEEE_NATIVE_BEGIN\n" ++ body ++ "\nVV_IEEE_NATIVE_END"
     if sites.isEmpty then return body
     let helpers ← sites.mapM (e.toEmitter.joinTrampoline)
     return String.intercalate "\n\n" (helpers ++ [body])
@@ -435,10 +444,9 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
   let kernels ← scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
   let packedDefs := if packed.isEmpty then [] else ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ packed.toList ++ ["#endif"]
-  let floating := workers.any fun w =>
-    w.fpEnvironment || (w.proc.decl.nativeLeaf matches some (.ambient _))
-  let headers := if floating then ["#include \"ieee.h\"", "VV_IEEE_STRICT_BEGIN"] else []
-  let closing := if floating then ["VV_IEEE_STRICT_END"] else []
+  let headers := (if strict || driverInline then ["#include \"ieee.h\""] else []) ++
+    (if strict then ["VV_IEEE_STRICT_BEGIN"] else [])
+  let closing := if strict then ["VV_IEEE_STRICT_END"] else []
   return String.intercalate "\n" (headers ++ kernels ++ packedDefs ++ declarations ++ helpers) :: definitions ++ closing
 
 end Native

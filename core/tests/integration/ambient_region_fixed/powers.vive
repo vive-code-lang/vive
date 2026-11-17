@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+private ambient float_index f64.from_u32
+private ambient band_power f64.region_expr pow(x0, x1)
+
+static for (tag,layout) in [(le,u64le), (be,u64be)]
+  private fn basis_{tag} b c:mutbytes
+    for degree in 0..5
+      for band in 0..15
+        let base exponent v:f64
+        invoke float_index band base ?
+        invoke float_index degree exponent ?
+        invoke band_power base exponent v ?
+        b.layout[(degree * 15 + band) * 8] = v.bits
+        drop base, exponent, v
+    for band in 0..15
+      for degree in 0..5
+        let base exponent v:f64
+        invoke float_index band base ?
+        invoke float_index degree exponent ?
+        invoke band_power base exponent v ?
+        c.layout[(band * 5 + degree) * 8] = v.bits
+        drop base, exponent, v
+
+  fn fill_{tag} b c:mutbytes fixed offset
+    if fixed
+      invoke basis_{tag} b[offset,600] c[offset,600] ?
+    else
+      invoke basis_{tag} b c ?
+
+private fn first data:mutbytes
+  let zero one:f64
+  fp.from_bits zero 0
+  invoke band_power zero zero one ?
+  data.u64le[0] = one.bits
+
+fn huge_window data:mutbytes
+  invoke first data[0,0x7ffffffffffffff8] ?

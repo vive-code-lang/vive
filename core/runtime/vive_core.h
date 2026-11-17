@@ -243,6 +243,16 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
     return width < n || y + tail - x < width;
 }
 
+/* Writers occupy the prefix. All readable extents may coincide with each
+   other, while a writer must be independent of every other accessed span. */
+static inline bool vv_byte_views_disjoint(const vv_bytes *views, size_t writers, size_t count) {
+    for (size_t i = 0; i < writers; ++i)
+        for (size_t j = i + 1; j < count; ++j)
+            if (vv_byte_ranges_overlap(views[i].data, views[i].len, views[j].data, views[j].len))
+                return false;
+    return true;
+}
+
 /* Entry guards for counted Core loops. All arithmetic is in the mathematical
    word range. A false result transfers control to the original checked loop. */
 enum vv_loop_relation {

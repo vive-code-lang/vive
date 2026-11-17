@@ -3,6 +3,41 @@ places: word
 arithmetic wrapping
 private ambient accumulate f64.region_expr x0 + x1*x1
 private ambient accumulate32 f32.region_expr x0 + x1*x1
+private ambient divide_by_magnitude f32.region_expr x0 / select(x1 >= bits(0), x1, -x1)
+private ambient sum_magnitude f32.region_expr x0 + select(x1 >= bits(0), x1, -x1)
+private ambient count_f64 f64.from_u32
+private ambient widen_f32 f64.from_f32
+
+# One sample word has both integer and floating interpretations.
+fn encoded_energy sample:bytes -> bits
+  let x:f32, n wide total:f64
+  raw = sample.u32le[0]?
+  fp.from_bits x raw ?
+  invoke count_f64 raw n ?
+  invoke widen_f32 x wide ?
+  invoke accumulate n wide total ?
+  return total.bits
+
+static for (update, entry, layout) in [(add_le, magnitude_le, u32le), (add_be, magnitude_be, u32be)]
+  private fn update edit cell:mutbytes, x:f32
+    let prior next:f32
+    raw = cell.layout[0]?
+    fp.from_bits prior raw ?
+    invoke sum_magnitude prior x next ?
+    cell.layout[0] = next.bits
+
+  fn entry edit cell:mutbytes bits
+    let x:f32
+    fp.from_bits x bits ?
+    invoke update cell x ?
+
+fn relative_sample samples:bytes index total_bits -> result
+  let total x ratio:f32
+  fp.from_bits total total_bits ?
+  raw = samples.u32le[index * 4]?
+  fp.from_bits x raw ?
+  invoke divide_by_magnitude total x ratio ?
+  return ratio.bits
 
 private fn add_energy samples:bytes count, seed:f32 -> total:f32
   let sum x next:f32
@@ -21,6 +56,22 @@ fn seeded_energy samples:bytes count seed_bits -> result
   invoke add_energy samples count seed sum ?
   return sum.bits
 
+fn strided_energy samples:bytes edit output:mutbytes stride -> tail
+  let acc x next:f32
+  fp.from_bits acc 0 ?
+  output.u32le[0] = acc.bits
+  count = samples.len
+  rest = stride
+  divmod count rest count rest ?
+  for i in 0..count
+    raw = samples.u32le[i * stride]?
+    fp.from_bits x raw ?
+    invoke accumulate32 acc x next ?
+    acc = next
+    drop x, next
+  output.u32le[0] = acc.bits
+  return rest
+
 # One energy per row. A short later row must leave earlier results visible.
 static for (name, layout) in [(energy, u64le), (network_energy, u64be)]
   fn {name} samples:bytes edit output:mutbytes rows width -> written
@@ -36,3 +87,17 @@ static for (name, layout) in [(energy, u64le), (network_energy, u64be)]
       output.layout[row * 8] = sum.bits
       drop(sum)
     return rows
+
+private ambient narrow_window f32.region_expr from_f64(x0)
+private ambient widen_window f64.region_expr from_f32(x0)
+
+static for (entry, layout) in [(cast_le, u64le), (cast_be, u64be)]
+  fn entry input:bytes edit output:mutbytes count
+    let input_value result:f64, narrow:f32
+    for i in 0..count
+      raw = input.layout[i * 8]?
+      fp.from_bits input_value raw
+      invoke narrow_window input_value narrow ?
+      invoke widen_window narrow result ?
+      output.layout[i * 8] = result.bits
+      drop input_value, narrow, result

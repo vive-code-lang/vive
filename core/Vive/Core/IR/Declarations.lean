@@ -412,7 +412,11 @@ structure ChildWindow where
   deriving Repr, Inhabited
 
 /-- Strict scalar ABI, driver scalar ABI, or a target-evaluated loop region. -/
-inductive ExpressionPolicy where | strictCall | nativeCall | region
+inductive ExpressionPolicy where | strictCall | nativeCall | region | orderedRegion
+  deriving Repr, Inhabited, BEq
+
+/-- Materialize a cast in the floating environment or let the native driver inline it. -/
+inductive CastEvaluation where | strict | driverInline
   deriving Repr, Inhabited, BEq
 
 /-- Native IEEE operations that observe the caller's floating controls and flags. -/
@@ -420,6 +424,7 @@ inductive AmbientOp where
   | fromU32 (p : IEEE.Precision) | fromI32 (p : IEEE.Precision)
   | fromU64 (p : IEEE.Precision) | fromI64 (p : IEEE.Precision)
   | convert (src dst : IEEE.Precision)
+  | fromBinary16Bits (evaluation : CastEvaluation) | toBinary16Bits (evaluation : CastEvaluation)
   | binary (p : IEEE.Precision) (op : IEEE.Binary)
   | compare (p : IEEE.Precision) (op : IEEE.Comparison)
   | expression (p : IEEE.Precision) (formula : IEEE.Expression)
@@ -440,6 +445,10 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   | "from_i32" => some (.fromI32 p)
   | "from_u64" => some (.fromU64 p)
   | "from_i64" => some (.fromI64 p)
+  | "from_f16_bits" | "to_f16_bits" | "native_from_f16_bits" | "native_to_f16_bits" =>
+    guard (p == .binary32)
+    let evaluation := if name.startsWith "native_" then CastEvaluation.driverInline else .strict
+    return if name.endsWith "from_f16_bits" then .fromBinary16Bits evaluation else .toBinary16Bits evaluation
   | "from_f32" => if p == .binary64 then some (.convert .binary32 p) else none
   | "from_f64" => if p == .binary32 then some (.convert .binary64 p) else none
   | "add" => some (.binary p .add)
@@ -470,13 +479,23 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
     else none
 
 def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
-  | .expressionCall p formula .region => do
-    let kinds ← (formula.argumentKinds p).toOption
-    guard ((← formula.resultType.toOption) == .number && kinds.all (· == .fp p))
+  | .expressionCall p formula .region | .expressionCall p formula .orderedRegion => do
+    guard ((← formula.resultType.toOption) == .number)
     return (p,formula)
   | _ => none
 
+/-- The source requests iteration-order evaluation for a native region. -/
+def AmbientOp.orderedRegion : AmbientOp → Bool
+  | .expressionCall _ _ .orderedRegion => true
+  | _ => false
+
+def AmbientOp.driverInline : AmbientOp → Bool
+  | .fromBinary16Bits .driverInline | .toBinary16Bits .driverInline => true
+  | _ => false
+
 def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
+  | .fromBinary16Bits _ => pure #[.u64]
+  | .toBinary16Bits _ => pure #[.fp .binary32]
   | .fromU32 _ => pure #[.u32] | .fromI32 _ => pure #[.i32]
   | .fromU64 _ => pure #[.u64] | .fromI64 _ => pure #[.i64]
   | .binary p _ | .compare p _ => pure #[.fp p, .fp p]
@@ -494,6 +513,8 @@ private def expressionResult (p : IEEE.Precision) (e : IEEE.Expression) : Result
   return if (← e.resultType) == .number then .fp p else .word
 
 def AmbientOp.outputs : AmbientOp → Result (List Ty)
+  | .fromBinary16Bits _ => pure [.fp .binary32]
+  | .toBinary16Bits _ => pure [.word]
   | .expression p e | .expressionCall p e _ => return [← expressionResult p e]
   | .expressionGroup p first second rest => (first :: second :: rest).mapM (expressionResult p)
   | .truncI32 _ | .truncI64 _ | .truncU32 _ | .truncU64 _ | .compare .. => pure [.word]

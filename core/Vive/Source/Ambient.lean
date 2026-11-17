@@ -18,9 +18,6 @@ private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE
     if let some kind := IEEE.InputKind.conversion? t.text then
       let #[.name n] := args | throw s!"expected {t.text}(positional input)"
       return .convertInput kind (← inputIndex n.text)
-    if let some fn := IEEE.mathIndex? IEEE.exponentMath t.text then
-      let #[x, .name exponent] := args | throw s!"expected {t.text}(value, signed-i32 input)"
-      return .mathExponent fn (← ambientExpr p x) (← inputIndex exponent.text)
     if let some fn := IEEE.mathIndex? IEEE.integerMath t.text then
       let #[x] := args | throw s!"expected {t.text}(value)"
       return .mathInteger fn (← ambientExpr p x)
@@ -81,9 +78,11 @@ def operation (spelling : String) (expr : List String) : Result AmbientOp := do
     | "f32.call_expr" | "f32.native_expr" | "f32.region_expr" |
       "f64.call_expr" | "f64.native_expr" | "f64.region_expr" =>
       let p := precision spelling
+      let region := spelling.endsWith ".region_expr"
+      let ordered := region && expr.head? == some "ordered"
       let policy := if spelling.endsWith ".call_expr" then ExpressionPolicy.strictCall
-                    else if spelling.endsWith ".region_expr" then .region else .nativeCall
-      let (first, rest) ← ambientFormulas p expr (policy == .nativeCall)
+                    else if ordered then .orderedRegion else if region then .region else .nativeCall
+      let (first, rest) ← ambientFormulas p (if ordered then expr.drop 1 else expr) (policy == .nativeCall)
       match rest with
       | [] => return .expressionCall p first policy
       | second :: more => return .expressionGroup p first second more

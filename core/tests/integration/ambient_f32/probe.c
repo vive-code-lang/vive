@@ -15,6 +15,7 @@
 
 bool vive_evaluate(uint64_t, uint64_t, uint64_t, uint64_t *);
 void check_wide(void);
+void check_half(void);
 
 static float decode(uint32_t bits) {
     float x;
@@ -38,6 +39,7 @@ static bool reference(unsigned op, uint64_t a, uint32_t b, uint64_t *out) {
 
 int main(void) {
     check_wide();
+    check_half();
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
     const uint32_t cases[] = {0, 1, 0x80000000, 0x80000001, 0x3f000000,
         0x3fc00000, 0xbfc00000, 0x40200000, 0xc0200000, 0x3f800001, 0x7f800000,

@@ -26,6 +26,39 @@ private asm proc machine_f32_trunc_i32 in bits:word result?:word ok = result err
   clobber ft0
   | fmv.w.x ft0, %[bits]
   | fcvt.w.s %[result], ft0, rtz
+  target __arm__ __ARM_FP __ARM_EABI__
+  clobber s14
+  | vmov s14, %Q[bits]
+  | vcvt.s32.f32 s14, s14
+  | vmov %Q[result], s14
+  | asr %R[result], %Q[result], #31
+  target __powerpc64__ __POWER8_VECTOR__
+  clobber fr0
+  | sldi %[result], %[bits], 32
+  | mtvsrd 0, %[result]
+  | xscvspdpn 0, 0
+  | fctiwz 0, 0
+  | mfvsrwz %[result], 0
+  | extsw %[result], %[result]
+  target __mips64 __mips_hard_float
+  clobber $f0
+  | mtc1 %[bits], $f0
+  | trunc.w.s $f0, $f0
+  | mfc1 %[result], $f0
+  target __mips__ __mips_hard_float __mips_isa_rev
+  clobber $f0
+  | mtc1 %L[bits], $f0
+  | trunc.w.s $f0, $f0
+  | mfc1 %L[result], $f0
+  | sra %M[result], %L[result], 31
+end
+
+# A 32-bit x86 output register supplies the low half of a Core word.
+private asm proc i386_trunc_f32_low in bits:word low?:word ok = low err =
+  target __i386__ __SSE2__
+  clobber xmm0
+  | movd %k[bits], %%xmm0
+  | cvttss2si %%xmm0, %k[low]
 end
 
 private asm proc machine_f32_trunc_i64 in bits:word result?:word ok = result err =
@@ -402,12 +435,18 @@ private ambient from_integer f64.from_i64
 private ambient below_integer f64.lt
 
 # Targets without a machine variant can still convert representable values.
-static for (precision, width) in [(f32, i32), (f32, i64), (f64, i32), (f64, i64)]
+static for (precision, width, split_output) in [(f32, i32, true), (f32, i64, false), (f64, i32, false), (f64, i64, false)]
   fn native_{precision}_trunc_{width} value:precision -> result
     bits = value.bits
-    invoke machine_{precision}_trunc_{width} bits result else portable
+    invoke machine_{precision}_trunc_{width} bits result else narrow
     return
-    portable:
+    narrow:
+    static if split_output
+      let low:word
+      invoke i386_trunc_f32_low bits low else portable
+      sext result low 32
+      return
+      portable:
     invoke checked_{precision}_{width} value result ?
 
 # Decode the integer part of a finite nonnegative IEEE magnitude known to fit.

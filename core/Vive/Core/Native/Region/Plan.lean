@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.Native.Region.Ordered
 import Vive.ControlFlow.Loops
 import Vive.IEEE
 
@@ -8,17 +8,24 @@ import Vive.IEEE
 namespace Vive.Core.Native.Region
 
 inductive Leaf where
-  | expression (precision : IEEE.Precision) (formula : IEEE.Expression)
+  | expression (precision : IEEE.Precision) (formula : IEEE.Expression) (kinds : Array IEEE.InputKind) (ordered : Bool)
   | fromWord
   | convert (src dst : IEEE.Precision)
   deriving Inhabited
 
 abbrev Leaves := Std.HashMap String Leaf
 
+def Leaf.integerOperands (leaf : Leaf) (actuals : List Nat) : List (Nat × IEEE.InputKind) :=
+  match leaf with
+  | .expression _ _ kinds _ => (actuals.zip kinds.toList).filter fun a => !(a.2 matches .fp _)
+  | .fromWord => actuals.head?.toList.map fun i => (i, .u32)
+  | .convert .. => []
+
 private def arithmetic : IEEE.Expression → Bool
-  | .input _ | .bits _ => true
-  | .neg x => arithmetic x
-  | .binary _ x y => arithmetic x && arithmetic y
+  | .input _ | .bits _ | .convertInput .. => true
+  | .neg x | .math1 _ x => arithmetic x
+  | .binary _ x y | .math2 _ x y => arithmetic x && arithmetic y
+  | .select _ x y yes no => arithmetic x && arithmetic y && arithmetic yes && arithmetic no
   | _ => false
 
 def leaves (procs : List CheckedProc) : Option Leaves := Id.run do
@@ -28,8 +35,9 @@ def leaves (procs : List CheckedProc) : Option Leaves := Id.run do
     let some (.ambient op) := p.decl.nativeLeaf | continue
     if let some (precision,formula) := op.regionExpression? then
       if arithmetic formula then
+        let .ok kinds := op.argumentKinds | continue
         enabled := true
-        table := table.insert p.decl.name (.expression precision formula)
+        table := table.insert p.decl.name (.expression precision formula kinds op.orderedRegion)
     else
       match op with
       | .fromU32 .binary64 => table := table.insert p.decl.name .fromWord
@@ -67,9 +75,12 @@ structure Plan where
   body : Array Body
   /-- Width of a word holding sample bits. Zero denotes integer geometry. -/
   payload : Array Nat
+  /-- Locals used only to transport one floating-point precision. -/
+  floatWords : Array (Option IEEE.Precision)
   elements : Array (Option Element)
   scales : Array (Option Scale)
   lengths : Array Bool
+  order : Ordered.Schedule
 
 private def edges (code : Array Instr) := code.map fun
   | .jump next => [next]
@@ -103,12 +114,14 @@ private def loopShape? (p : CheckedProc) (r : Vive.ControlFlow.NaturalLoop)
         match p.code[prior]! with
         | .step (.bin _ d x y) .. => if needed.contains d then
             needed := (inputs x y).foldl (·.insert ·) (needed.erase d)
+        | .step (.divmod q rem x y) .. => if needed.contains q || needed.contains rem then
+            needed := (inputs x y).foldl (·.insert ·) ((needed.erase q).erase rem)
         | .step (.set d (.reg x)) .. => if needed.contains d then needed := (needed.erase d).insert x
         | _ => pure ()
       let rankSlot ← phis.find? fun i => slots[i]!.ty == .word && needed.contains i
       return ⟨r.header,before,pc,positive,if positive then yes else no,if positive then no else yes,rankSlot⟩
     guard (yes > pc && r.covers rank[yes]!)
-    guard (op matches .set .. | .bin .. | .len .. | .clear .. | .drop ..)
+    guard (op matches .set .. | .bin .. | .divmod .. | .len .. | .clear .. | .drop ..)
     before := before.push pc
     pc := yes
   none
@@ -178,6 +191,30 @@ private def destination? : Op → Option Nat
   | .call _ _ actuals [] => actuals.getLast?
   | _ => none
 
+/-- Project a word as a floating carrier only when every producer and
+    consumer agrees on its width. Geometry and public word slots keep their ABI. -/
+private def floatingCarriers (p : CheckedProc) (payload : Array Nat) (leaves : Leaves) : Array (Option IEEE.Precision) := Id.run do
+  let mut uniform := Array.replicate payload.size true
+  let mut floating := Array.replicate payload.size false
+  for ins in p.code do
+    let .step op .. := ins | continue
+    if let .call name _ actuals [] := op then
+      if let some leaf := leaves[name]? then
+        for (i,_) in leaf.integerOperands actuals do uniform := uniform.set! i false
+    let role := match op with
+      | .byteLoad d _ _ l | .byteStore _ _ (.reg d) l => some (d, 8*l.bytes, false)
+      | .scalar d (.bits f _) | .scalar _ (.fromBits f (.reg d)) => some (d, f.width, true)
+      | _ => none
+    if let some (i, width, fp) := role then
+      if payload[i]! != width then uniform := uniform.set! i false
+      if fp then floating := floating.set! i true
+  let argc := p.decl.args.length
+  return payload.mapIdx fun i width =>
+    if i < argc || !uniform[i]! || !floating[i]! then none
+    else if width == 64 then some .binary64
+    else if width == 32 then some .binary32
+    else none
+
 private def safeBin : Bin → Bool
   | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
   | _ => false
@@ -197,16 +234,18 @@ def plan? (p : CheckedProc) (table : Leaves) : Option Plan := do
     | .step (.scalar d (.bits prec _)) .. => payload := payload.modify d (max prec.width)
     | _ => pure ()
   let geometry := fun (a : Arg) => match a with | .reg i => payload[i]! == 0 | .lit _ => true
+  let writable := fun d => d ≥ argc || !slots[d]!.live
   let fits := fun (a : Arg) (bits : Nat) => match a with
     | .reg i => payload[i]! == 0 || payload[i]! ≤ bits
     | .lit _ => true
   let mut elements := Array.replicate p.code.size none
   let mut scales := Array.replicate p.code.size none
   let mut lengths := Array.replicate argc false
+  let mut wantsOrder := false
   for h : pc in [:p.code.size] do
     let .step op _ _ := p.code[pc] | continue
     if let some d := destination? op then
-      guard (d ≥ argc || !slots[d]!.live)
+      guard (writable d)
       if payload[d]! != 0 then guard (op matches .byteLoad .. | .scalar _ (.bits ..))
     let access := match op with
       | .byteLoad _ _ i l | .byteStore _ i _ l => some (i,l)
@@ -220,6 +259,8 @@ def plan? (p : CheckedProc) (table : Leaves) : Option Plan := do
     | .cmp _ a b => guard (geometry a && geometry b)
     | .set _ a => guard (geometry a)
     | .bin b _ a c => guard (safeBin b && geometry a && geometry c)
+    | .divmod q rem a b =>
+      guard (writable q && writable rem && geometry (.reg q) && geometry (.reg rem) && geometry a && geometry b)
     | .len _ v => guard (v < argc); lengths := lengths.set! v true
     | .byteLoad .. | .clear .. | .drop .. => pure ()
     | .byteStore _ _ value l => guard (fits value (l.bytes*8))
@@ -228,11 +269,20 @@ def plan? (p : CheckedProc) (table : Leaves) : Option Plan := do
     | .scalar _ (.copy s) | .move s _ => guard (!slots[s]!.ty.isByteView && payload[s]! == 0)
     | .call name _ actuals [] =>
       let leaf ← table[name]?
-      if leaf matches .fromWord then guard (geometry (.reg actuals.head!))
+      if leaf matches .expression _ _ _ true then wantsOrder := true
+      for (i,kind) in leaf.integerOperands actuals do
+        match kind with
+        | .u32 => guard (fits (.reg i) 32)
+        -- Shape preflight never reads payloads. A raw 32-bit sign bit could
+        -- require rejection, whereas a byte or 16-bit word is always valid.
+        | .i32 => guard (payload[i]! < 32)
+        | _ => pure ()
     | _ => none
   let succ := edges p.code
   let forest := Vive.ControlFlow.LoopForest.discover succ
-  guard (forest.irreducible.isEmpty && !forest.loops.isEmpty)
+  guard (forest.irreducible.isEmpty && (!forest.loops.isEmpty || p.code.any fun
+    | .step (.byteLoad ..) .. | .step (.byteStore ..) .. => true
+    | _ => false))
   let mut parameters := Array.replicate p.code.size []
   for param in p.graph.parameters do
     if let .param pc i := param.value then parameters := parameters.modify pc (i :: ·)
@@ -252,6 +302,14 @@ def plan? (p : CheckedProc) (table : Leaves) : Option Plan := do
   let joins := postdominators succ forest.reachable
   let (body,seen) ← (structureFrom p loops joins 0 p.code.size).run (Array.replicate p.code.size false)
   guard (forest.reachable.all (fun pc => seen[pc]!))
-  return ⟨body,payload,elements,scales,lengths⟩
+  let order ← if wantsOrder then
+    Ordered.schedule? p forest
+      (fun name => table[name]? matches some (.expression _ _ _ true))
+      (fun name => match table[name]? with
+        | some (.expression _ f _ _) => f.inputs
+        | some _ => [0]
+        | none => [])
+  else pure {}
+  return ⟨body,payload,floatingCarriers p payload table,elements,scales,lengths,order⟩
 
 end Vive.Core.Native.Region

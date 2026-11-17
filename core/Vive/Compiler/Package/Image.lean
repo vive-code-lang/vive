@@ -124,6 +124,7 @@ deriving instance ToJson, FromJson for IEEE.Logical
 deriving instance ToJson, FromJson for IEEE.InputKind
 deriving instance ToJson, FromJson for IEEE.Expression
 deriving instance ToJson, FromJson for Core.ExpressionPolicy
+deriving instance ToJson, FromJson for Core.CastEvaluation
 deriving instance ToJson, FromJson for Core.AmbientOp
 deriving instance ToJson, FromJson for Core.LinkedWorker
 deriving instance ToJson, FromJson for Core.LinkedCall

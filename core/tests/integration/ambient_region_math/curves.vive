@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
+private ambient negative_power f64.region_expr select(x0 < bits(0), pow(x0, bits(0x3fdccccccccccccd)), x0 + bits(0x3ff0000000000000))
+private ambient cholesky_pivot f64.region_expr sqrt(select(x0 < bits(0x3f50624dd2f1a9fc), bits(0x3ff0000000000000), x0))
+private ambient scalar_power f64.native_expr select(x0 < bits(0), pow(x0, bits(0x3fdccccccccccccd)), x0 + bits(0x3ff0000000000000))
+private ambient scalar_pivot f64.native_expr sqrt(select(x0 < bits(0x3f50624dd2f1a9fc), bits(0x3ff0000000000000), x0))
+
+static for (name, primitive, layout) in [(power_le, negative_power, u64le), (power_be, negative_power, u64be), (pivot_le, cholesky_pivot, u64le), (pivot_be, cholesky_pivot, u64be), (scalar_power_le, scalar_power, u64le), (scalar_power_be, scalar_power, u64be), (scalar_pivot_le, scalar_pivot, u64le), (scalar_pivot_be, scalar_pivot, u64be)]
+  fn name samples:bytes edit output:mutbytes, count
+    let x y:f64
+    for i in 0..count
+      raw = samples.layout[i * 8]?
+      fp.from_bits x raw
+      invoke primitive x y ?
+      output.layout[i * 8] = y.bits
+      drop x, y

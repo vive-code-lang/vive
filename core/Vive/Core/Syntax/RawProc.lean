@@ -88,7 +88,9 @@ def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : 
         return feature
       variants := {arch, features} :: previous
     | "clobber" :: regs, v :: tail =>
-      unless regs.all (fun r => Vive.Identifier.valid r) do throw s!"{line.location}: invalid register clobber"
+      unless regs.all (fun r => Vive.Identifier.valid
+        (if r.startsWith "$" then (r.toSubstring.drop 1).toString else r)) do
+        throw s!"{line.location}: invalid register clobber"
       variants := {v with clobbers := v.clobbers ++ regs} :: tail
     | ["|", instruction], v :: tail =>
       variants := {v with instructions := v.instructions.push instruction} :: tail
