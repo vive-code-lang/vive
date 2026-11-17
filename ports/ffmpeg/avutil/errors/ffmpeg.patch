@@ -1,0 +1,28 @@
+--- a/configure
++++ b/configure
+@@ -221,2 +221,3 @@
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-averror     use checked error messages [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+@@ -2039,2 +2040,3 @@
+     libass
++    libvive_averror
+     libbluray
+@@ -7243,2 +7245,4 @@
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_averror       && { require libvive_averror vive_errors.h vive_averror_fallback -lvive_averror;
++                               avutil_extralibs="$avutil_extralibs libvive_averror_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+--- a/libavutil/error.c
++++ b/libavutil/error.c
+@@ -28,2 +28,6 @@
+ #define AVERROR_INPUT_AND_OUTPUT_CHANGED (AVERROR_INPUT_CHANGED | AVERROR_OUTPUT_CHANGED)
++
++#if CONFIG_LIBVIVE_AVERROR
++#include <errors_adapter.h>
++#else
+ 
+@@ -151 +155,3 @@
+ }
++
++#endif
