@@ -1,0 +1,10 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/ralfdata.h.
+# Copyright (c) 2012 Konstantin Shishkov
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+ralfdata_0	filter_param_def	uint8_t	3x324	static	0
+ralfdata_0	bias_def	uint8_t	3x128	static	0
+ralfdata_0	coding_mode_def	uint8_t	3x72	static	0
+ralfdata_0	filter_coeffs_def	uint8_t	3x10x11x24	static	0
+ralfdata_0	short_codes_def	uint8_t	3x15x88	static	0
+ralfdata_0	long_codes_def	uint8_t	3x125x224	static	0
