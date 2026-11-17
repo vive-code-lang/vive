@@ -14,5 +14,13 @@ bool vive_rv40_chroma(const uint8_t *, size_t, uint8_t *, size_t, uint64_t so, u
 bool vive_rv40_weight(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
                       uint64_t origin, uint64_t stride, uint64_t size, uint64_t w1,
                       uint64_t w2, uint64_t scaled);
+bool vive_rv40_edge_strength(const uint8_t *, size_t, uint64_t origin, uint64_t step, uint64_t advance,
+                             uint64_t beta, uint64_t beta2, uint64_t edge,
+                             uint64_t *p, uint64_t *q, uint64_t *strong);
+bool vive_rv40_edge_weak(uint8_t *, size_t, uint64_t origin, uint64_t step, uint64_t advance,
+                         uint64_t p, uint64_t q, uint64_t alpha, uint64_t beta,
+                         uint64_t limit, uint64_t q_limit, uint64_t p_limit);
+bool vive_rv40_edge_strong(uint8_t *, size_t, uint64_t origin, uint64_t step, uint64_t advance,
+                           uint64_t alpha, uint64_t limit, uint64_t dmode, uint64_t chroma);
 #endif
 #endif
