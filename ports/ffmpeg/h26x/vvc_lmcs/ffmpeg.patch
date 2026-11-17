@@ -1,0 +1,125 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-lmcs enable Surface VVC luma mapping and chroma scaling [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_lmcs
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_lmcs && { require libvive_vvc_lmcs vvc_lmcs.h vive_vvc_lmcs_tables -lvive_vvc_lmcs;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_lmcs_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/ps.c
++++ b/libavcodec/vvc/ps.c
+@@ -837,6 +837,13 @@
+ 
+ //8.8.2.2 Inverse mapping process for a luma sample
++#include "config.h"
++#if CONFIG_LIBVIVE_VVC_LMCS
++#include <vvc_lmcs_adapter.h>
++#endif
+ static int lmcs_derive_lut(VVCLMCS *lmcs, const H266RawAPS *rlmcs, const H266RawSPS *sps)
+ {
++#if CONFIG_LIBVIVE_VVC_LMCS
++    return ff_vive_lmcs_derive(lmcs,rlmcs,sps);
++#else
+     const int bit_depth = (sps->sps_bitdepth_minus8 + 8);
+     const int max       = (1 << bit_depth);
+@@ -919,4 +926,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+--- a/libavcodec/vvc/intra_template.c
++++ b/libavcodec/vvc/intra_template.c
+@@ -432,4 +432,7 @@
+     const int width, const int height, const int x0_cu, const int y0_cu)
+ {
++#if CONFIG_LIBVIVE_VVC_LMCS
++    ff_vive_lmcs_coeffs(lc,coeff,width,height,x0_cu,y0_cu,BIT_DEPTH);
++#else
+     const int chroma_scale = FUNC(lmcs_derive_chroma_scale)(lc, x0_cu, y0_cu);
+ 
+@@ -445,4 +448,5 @@
+         }
+     }
++#endif
+ }
+ 
+--- a/libavcodec/vvc/filter_template.c
++++ b/libavcodec/vvc/filter_template.c
+@@ -25,4 +25,7 @@
+ static void FUNC(lmcs_filter_luma)(uint8_t *_dst, ptrdiff_t dst_stride, const int width, const int height, const void *_lut)
+ {
++#if CONFIG_LIBVIVE_VVC_LMCS
++    ff_vive_lmcs_pixels(_dst,dst_stride,width,height,_lut,BIT_DEPTH);
++#else
+     const pixel *lut = _lut;
+     pixel *dst = (pixel*)_dst;
+@@ -34,4 +37,5 @@
+         dst += dst_stride;
+     }
++#endif
+ }
+ 
+--- a/libavcodec/vvc/dsp.c
++++ b/libavcodec/vvc/dsp.c
+@@ -72,4 +72,15 @@
+ #define BDOF_MIN_BLOCK_SIZE     4
+ 
++#if CONFIG_LIBVIVE_VVC_LMCS
++#include <vvc_lmcs_adapter.h>
++bool ff_vive_lmcs_neighbours(uint64_t job, uint64_t x, uint64_t y, uint64_t *above, uint64_t *left)
++{
++    VVCLocalContext *lc = (VVCLocalContext *)(uintptr_t)job;
++    *above = ff_vvc_get_top_available(lc,x,y,1,0);
++    *left = ff_vvc_get_left_available(lc,x,y,1,0);
++    return true;
++}
++#endif
++
+ #define BIT_DEPTH 8
+ #include "dsp_template.c"
+--- a/libavcodec/vvc/filter.c
++++ b/libavcodec/vvc/filter.c
+@@ -1238,6 +1238,23 @@
+ 
+ 
++#if CONFIG_LIBVIVE_VVC_LMCS
++#include <vvc_lmcs.h>
++bool ff_vive_lmcs_filter_block(uint64_t job, uint64_t x, uint64_t y, uint64_t w, uint64_t h)
++{
++    const VVCLocalContext *lc = (VVCLocalContext *)(uintptr_t)job;
++    const VVCFrameContext *fc = lc->fc;
++    uint8_t *data = POS(LUMA, (int)x, (int)y);
++    fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], w, h, &fc->ps.lmcs.inv_lut);
++    return true;
++}
++#endif
++
+ void ff_vvc_lmcs_filter(const VVCLocalContext *lc, const int x, const int y)
+ {
++#if CONFIG_LIBVIVE_VVC_LMCS
++    const VVCFrameContext *fc = lc->fc;
++    av_assert0(vive_vvc_lmcs_filter_ctu((uintptr_t)lc, lc->sc->sh.r->sh_lmcs_used_flag,
++                                       x, y, fc->ps.pps->width, fc->ps.pps->height, fc->ps.sps->ctb_size_y));
++#else
+     const SliceContext *sc = lc->sc;
+     const VVCFrameContext *fc = lc->fc;
+@@ -1248,3 +1265,4 @@
+     if (sc->sh.r->sh_lmcs_used_flag)
+         fc->vvcdsp.lmcs.filter(data, fc->frame->linesize[LUMA], width, height, &fc->ps.lmcs.inv_lut);
+-}
++#endif
++}
