@@ -1,0 +1,9 @@
+{
+  "status": "Read-only source association; not a build or target receipt",
+  "base": "surface/tests/libraries/variant-results/owners.vive",
+  "base_sha256": "445ba64b0f3518eabc6790d0f5788518eca317f59f9da62a16da7da5924360de",
+  "existing_provider": "surface/tests/libraries/variant-results/provider.vive",
+  "provider_sha256": "96a72a26094ffa5b2f515589a1abcb2f279b176d0edb9b42915e23f4c05d8e3e",
+  "retained": "All original declarations through issue/settle are retained unchanged; Delivery and Ticket remain private. Added scalar guard types, control/candidate helper and explicit scalar root are authored fixtures.",
+  "independence": "Literal outcomes manually authored from issue Empty/Granted/Denied7 and settle semantics, not from an actual target or emitted program."
+}

@@ -1,0 +1,250 @@
+{
+  "schema": "private-exact-envelope-return-1",
+  "status": "Independent literals frozen before baseline admission/implementation/runtime",
+  "entry": "receive",
+  "input_order": [
+    "mode",
+    "number",
+    "helper_gate",
+    "caller_gate"
+  ],
+  "cohorts": {
+    "retained_normal_stimuli": 3,
+    "additive_guard_contexts": 6,
+    "contexts": 9,
+    "new_independent_writer_history_claim": false
+  },
+  "native_prototype": "bool vive_result(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*,uint64_t*)",
+  "rows": [
+    {
+      "id": "normal-empty",
+      "inputs": [
+        0,
+        10,
+        0,
+        0
+      ],
+      "provenance_and_obligation": "retained original Empty stimulus; no Ticket",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0,
+          11
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0,
+          11
+        ],
+        "raw_words": [
+          0,
+          11
+        ]
+      }
+    },
+    {
+      "id": "normal-granted",
+      "inputs": [
+        1,
+        42,
+        0,
+        0
+      ],
+      "provenance_and_obligation": "retained original Granted stimulus; caller settles returned Ticket",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0,
+          42
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0,
+          42
+        ],
+        "raw_words": [
+          0,
+          42
+        ]
+      }
+    },
+    {
+      "id": "normal-denied",
+      "inputs": [
+        2,
+        29,
+        0,
+        0
+      ],
+      "provenance_and_obligation": "retained original Denied7 stimulus; no Ticket",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "raw_words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "helper-trap-empty",
+      "inputs": [
+        0,
+        10,
+        1,
+        0
+      ],
+      "provenance_and_obligation": "additive helper guard trap before envelope return; no Ticket",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          65261,
+          65261
+        ]
+      }
+    },
+    {
+      "id": "helper-trap-granted",
+      "inputs": [
+        1,
+        42,
+        1,
+        0
+      ],
+      "provenance_and_obligation": "additive helper guard trap before envelope return; helper-owned Ticket cleanup",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          65261,
+          65261
+        ]
+      }
+    },
+    {
+      "id": "helper-trap-denied",
+      "inputs": [
+        2,
+        29,
+        1,
+        0
+      ],
+      "provenance_and_obligation": "additive helper guard trap before envelope return; scalar-only envelope",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          65261,
+          65261
+        ]
+      }
+    },
+    {
+      "id": "caller-trap-empty",
+      "inputs": [
+        0,
+        10,
+        0,
+        1
+      ],
+      "provenance_and_obligation": "additive caller guard trap after exact envelope return; no Ticket",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          65261,
+          65261
+        ]
+      }
+    },
+    {
+      "id": "caller-trap-granted",
+      "inputs": [
+        1,
+        42,
+        0,
+        1
+      ],
+      "provenance_and_obligation": "additive caller guard trap after exact envelope return; caller-owned Ticket cleanup",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          65261,
+          65261
+        ]
+      }
+    },
+    {
+      "id": "caller-trap-denied",
+      "inputs": [
+        2,
+        29,
+        0,
+        1
+      ],
+      "provenance_and_obligation": "additive caller guard trap after exact envelope return; scalar-only envelope",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          65261,
+          65261
+        ]
+      }
+    }
+  ],
+  "observer_limits": [
+    "Only actual status/full Result words/sentinels and Reference elements_held are qualified by the inherited observer plan.",
+    "Finalizer/ownership obligations are required semantics, not independently observed native finalizer counts or helper-entry timing.",
+    "No public helper or public nominal result convention, inferred output, constructor, direct returned call, alias-return, nested/general carrier, new provider or native owning ABI."
+  ]
+}

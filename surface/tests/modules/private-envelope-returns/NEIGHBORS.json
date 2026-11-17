@@ -1,0 +1,93 @@
+{
+  "schema": "private-exact-envelope-return-neighbors-1",
+  "status": "Prospective semantic refusals; no new stable code/category allocated",
+  "base": "candidate.vive",
+  "rows": [
+    {
+      "id": "public-return-helper",
+      "replace": [
+        "\nrelay_delivery(take",
+        "\npub relay_delivery(take"
+      ],
+      "expected": "refuse public helper returning the private stored nominal; no new public permission"
+    },
+    {
+      "id": "inferred-output",
+      "replace": [
+        "relay_delivery(take held:Delivery,gate:Guard)->Delivery",
+        "relay_delivery(take held:Delivery,gate:Guard)"
+      ],
+      "expected": "refuse missing explicit result contract"
+    },
+    {
+      "id": "nonexact-scalar-return",
+      "replace": [
+        "relay_delivery(take held:Delivery,gate:Guard)->Delivery",
+        "relay_delivery(take held:Delivery,gate:Guard)->Value"
+      ],
+      "expected": "refuse Delivery returned as Value; preserve existing scalar consumer profile"
+    },
+    {
+      "id": "old-name-reuse",
+      "replace": [
+        "  return held;",
+        "  moved := held;\n  return held;"
+      ],
+      "expected": "refuse old binding after move; do not call a legal single move a copy"
+    },
+    {
+      "id": "alias-return-outside-initial-profile",
+      "replace": [
+        "  return held;",
+        "  moved := held;\n  return moved;"
+      ],
+      "expected": "refuse this separately excluded return form, not a claim that rename copies"
+    },
+    {
+      "id": "constructor-return-outside-initial-profile",
+      "replace": [
+        "  return held;",
+        "  return Empty;"
+      ],
+      "expected": "refuse constructor output; this profile returns the exact incoming formal only"
+    },
+    {
+      "id": "direct-returned-call-outside-initial-profile",
+      "append": "\ncall_return(take held:Delivery,gate:Guard)->Delivery { return relay_delivery(held,gate); }\n",
+      "expected": "refuse authored direct call return; no recursion or new constructor convention"
+    },
+    {
+      "id": "second-caller-use",
+      "replace": [
+        "  returned := relay_delivery(held,helper_gate);",
+        "  returned := relay_delivery(held,helper_gate);\n  twice := relay_delivery(held,helper_gate);"
+      ],
+      "expected": "refuse second take of old caller held"
+    },
+    {
+      "id": "missing-selected-consumption",
+      "replace": [
+        "Granted(ticket) => { return settle(ticket); }",
+        "Granted(ticket) => { return Ok(number); }"
+      ],
+      "expected": "refuse live selected Ticket on normal return"
+    },
+    {
+      "id": "duplicate-selected-consumption",
+      "replace": [
+        "Granted(ticket) => { return settle(ticket); }",
+        "Granted(ticket) => { first := settle(ticket); return settle(ticket); }"
+      ],
+      "expected": "refuse second terminal after Ticket consumed"
+    },
+    {
+      "id": "missing-whole-envelope-consumption",
+      "replace": [
+        "  match returned {\n    Empty => { changed:Value := number + 1; return Ok(changed); }\n    Granted(ticket) => { return settle(ticket); }\n    Denied(reason) => { return Ok(reason); }\n  }\n}\n",
+        "  return Ok(number);\n}\n"
+      ],
+      "expected": "refuse returned envelope abandoned even if a runtime input could select Empty"
+    }
+  ],
+  "preserve": "Current public stored/direct-provider return gates and delivered #431 product/Result returns remain unchanged."
+}
