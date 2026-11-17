@@ -132,14 +132,46 @@ private def ownedResult (dst : String) (e : Expr) : Compile String := do
   | _ => problem (e.site.token "") "expected an owning constructor or move"
   return tmp
 
+/-- A literal or a scalar in disjoint storage already holds its value.
+    Preserve the usual tuple snapshot for expressions that can refuse or
+    read a destination overwritten earlier in the publication. -/
+private def independentScalars (destinations : List String) (es : List Expr) :
+    Compile (Option (Array String)) := do
+  if !Vive.allDistinct destinations then return none
+  let mut args := #[]
+  let mut written : Std.HashSet String := {}
+  for (dst,e) in destinations.zip es do
+    if (← get).types[dst]?.any (· != "word") then return none
+    let mut value := ""
+    match e with
+    | .name t =>
+      let src ← resolve t.text
+      if written.contains src || (← get).types[src]? != some "word" then return none
+      value := src
+    | .literal t n =>
+      if n > wordMax then problem (t.token "") "integer does not fit in a word"
+      value := toString n
+    | .boolean _ v => value := if v then "1" else "0"
+    | _ => return none
+    args := args.push value
+    if value != dst then written := written.insert dst
+  return some args
+
 private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   let failing := t.text == "fail"
   let destinations := if failing then exits.failure else exits.success
   if !(← accept ";") then
+    let mut values := #[]
+    for _ in destinations do
+      if !values.isEmpty then expect ","
+      values := values.push (← syntaxP Surface.expression)
+    expect ";"
     let mut staged := #[]
-    for n in destinations do
-      if !staged.isEmpty then expect ","
-      let e ← syntaxP Surface.expression
+    let direct ← if destinations.length > 1 then independentScalars destinations values.toList else pure none
+    for ((n,e),i) in (destinations.zip values.toList).zipIdx do
+      if let some vs := direct then
+        staged := staged.push (n,vs[i]!)
+        continue
       if let .name src := e then
         if (← resolve src.text) == n then
           staged := staged.push (n,n)
@@ -172,7 +204,6 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
         let tmp ← freshWord
         expressionTo tmp e
         staged := staged.push (n,tmp)
-    expect ";"
     for (dst,src) in staged do
       if dst != src then
         emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
@@ -223,10 +254,13 @@ private def tupleAssign : Compile Unit := do
   while ← accept "," do exprs := exprs.push (← syntaxP Surface.expression)
   expect ";"
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
-  for e in exprs do
-    let tmp ← freshWord
-    expressionTo tmp e
-    values := values.push tmp
+  if let some direct ← independentScalars destinations.toList exprs.toList then
+    values := direct
+  else
+    for e in exprs do
+      let tmp ← freshWord
+      expressionTo tmp e
+      values := values.push tmp
   for (n,tmp) in names.toList.zip values.toList do
     let dst ← resolve n.text
     let dst ← if (← get).types.contains dst then pure dst else declare n "word"

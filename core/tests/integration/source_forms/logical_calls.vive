@@ -52,3 +52,8 @@ fn read_field_prefix(src:bytes, edit at) -> first second ! first second
   first = 91
   second = 92
   read src[at] u16le(at) u16le(first) u16le(second)
+
+fn cycle_words(val x) -> first second
+  first = x
+  second = 3
+  first, second = second, first

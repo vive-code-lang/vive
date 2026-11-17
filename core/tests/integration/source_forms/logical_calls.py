@@ -90,6 +90,15 @@ end
         for size in range(8):
             assert observe(fn, data, size) == (513 if size >= 5 else 91,
                                                1027 if size >= 7 else 92, size == 7)
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
+proc caller in val x:word a?:word b?:word accepted?:word ok = a b accepted err =
+  call cycle_words x a b ?
+  set accepted 1
+  return ok
+end
+""", [WORD])
+        assert observe(fn, 17) == (3, 17, 1)
     print("Core callers observed both tuple outputs and partial decoder results on refusal.")
 
 
