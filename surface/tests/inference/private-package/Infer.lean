@@ -173,20 +173,22 @@ private def infer (path source : String) : Except String (String × Json) := do
 end PrivateTypeExperiment
 
 def main (args : List String) : IO UInt32 := do
-  let [input,output] := args | IO.eprintln "expected INPUT OUTPUT"; return 2
+  let [input,output] := args | do
+    IO.eprintln "expected INPUT OUTPUT"
+    return (2 : UInt32)
   try
     if ← (System.FilePath.mk output).pathExists then
       IO.eprintln "output already exists; choose a fresh path"
-      return 2
+      return (2 : UInt32)
     let source ← IO.FS.readFile input
     match PrivateTypeExperiment.infer input source with
     | .error error =>
       IO.eprintln (Json.compress (Json.mkObj [("status",toJson "refused"),("error",toJson error)]))
-      return 1
+      return (1 : UInt32)
     | .ok (text,summary) =>
       IO.FS.writeFile output text
       IO.println summary.compress
-      return 0
+      return (0 : UInt32)
   catch error =>
     IO.eprintln s!"{error}"
-    return 1
+    return (1 : UInt32)
