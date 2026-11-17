@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2020 John Stebbins
+# FFmpeg 8.1.1 HDMV PGS display-set assembly.
+places: word
+arithmetic wrapping
+
+extern c input_flags job flags = ff_vive_pgs_input_flags
+extern c copy_props job = ff_vive_pgs_copy_props
+extern c append job length = ff_vive_pgs_append
+extern c release_input job = ff_vive_pgs_release_input
+extern c advance job length = ff_vive_pgs_advance
+extern c emit job buffered flags = ff_vive_pgs_emit
+extern c parse_warning job = ff_vive_pgs_parse_warning
+
+# The retained state records presentation_seen and the accumulated AVPacket flags.
+private fn output job, state:mutbytes, buffered
+  flags = state[1]
+  if state[0] == 0
+    flags |= 2
+  state[0] = 0
+  state[1] = 0
+  emit job buffered flags ?
+
+fn pgs_merge job, data:bytes, state:mutbytes, buffered flags eof -> waiting
+  if eof != 0
+    state[1] = state[1] | 2
+    output job state 1 ?
+    return 0
+  size = data.len
+  if size == 0
+    release_input job ?
+    return 1
+  cleared = flags & 0xfffffffe
+  input_flags job cleared ?
+  at = display = presentation = 0
+  segment:
+  guard size - at >= 3 else parsed
+  kind = data[at]
+  length = 3 + data.u16be[at + 1]
+  guard length <= size - at else parsed
+  if kind == 0x16
+    guard state[0] == 0, length >= 11 else parsed
+    state[0] = 1
+    presentation = 1
+    state[1] = state[1] & 0xfe
+    if (data[at + 10] & 0xc0) != 0
+      state[1] = state[1] | 1
+  at += length
+  if kind != 0x80
+    goto segment
+  size = at
+  display = 1
+  if buffered == 0
+    if size == data.len
+      output job state 0 ?
+      return 0
+  parsed:
+  if display == 0
+    if at != size
+      parse_warning job ?
+      state[1] = state[1] | 2
+      display = 1
+  if presentation != 0
+    copy_props job ?
+  append job size ?
+  if size == data.len
+    release_input job ?
+  else
+    advance job size ?
+  if display == 0 return 1
+  output job state 1 ?
+  return 0
