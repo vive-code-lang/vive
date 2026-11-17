@@ -7,11 +7,11 @@ Private machine configuration and credentials never enter Git or release assets.
 
 ## Logical Surface migration
 
-Production at `073e79b2a` uses 727,960 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 304,519 tokens. The 117-case native suite retains its qualified generated C or identical worker machine text on each host. Paired M5 and Xeon timings cover the changed image probes and protocol writers. [Corpus](surface/design/token-syntax/README.md) · [Runtime, compile and rebuild measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
+Production at `c56196cbe` uses 708,517 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 285,076 tokens. All paired procedures use logical declarations. Positioned and recovered values preserve the physical call ABI. The 33 affected suite workloads emitted identical worker machine text on both hosts. Scalar and transpose measurements also cover private procedures outside the suite. [Corpus](surface/design/token-syntax/README.md) · [Runtime and build measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Production Surface procedures
 
-All 4,311 physical procedure bodies in the stdlib, DefraDB and FFmpeg inventory are authored in Surface. The files retain their physical declarations and import paths. Comparisons cover all 682 physical files, 36 benchmark worker exports, the 12 previously sensitive callers, and 117 runtime workloads on M5 Max and Xeon Platinum 8573C. The source still costs more tokens than its Core baseline. [Measurements and qualification scope](benchmarks/results/2026-11-16-production-frame-lift/README.md)
+All 4,311 physical procedure bodies in the stdlib, DefraDB and FFmpeg inventory are authored in Surface. The files retain their physical declarations and import paths. Comparisons cover all 682 physical files, 36 benchmark worker exports, the 12 previously sensitive callers, and 117 runtime workloads on M5 Max and Xeon Platinum 8573C. The original physical transcription cost more tokens than its Core baseline. The logical migration above measures the current source. [Measurements and qualification scope](benchmarks/results/2026-11-16-production-frame-lift/README.md)
 
 ## Latest continuation
 

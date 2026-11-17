@@ -55,3 +55,18 @@ At `073e79b2a`, a full B-tree iterator stores its range alongside the remaining 
 The final eligible corpus uses **727,960 tokens**. The stdlib contributes 161,071, DefraDB 111,184 and FFmpeg 455,705. All 682 roots passed admission. All 36 workload exports produced identical C to the preceding borrowed-place revision. A separate iterator driver exercised the change on M5 and Xeon with 8, 64 and 127 keys, forward and mixed traversal, and cloned map and set iterators. Across 25 interleaved process pairs per case, the twelve median runtime ratios ranged from 0.365 to 0.879 on M5 and 0.719 to 0.986 on Xeon.
 
 The Rust comparison checked 5,466 ordinary map/set histories and 645 forced allocation histories. A second comparison checked the same counts for key/value projections. Each comparison also replayed 165 complete iterator frames in the reference executor. An earlier implementation that unpacked the range for each step slowed Xeon map traversal. The retained trial timings and final paired samples are available via `python3 scripts/artifacts.py restore logical-surface-iterators-20261116 --from release`.
+
+
+## Logical signatures throughout production
+
+At `c56196cbe`, the 682-file corpus uses 708,517 eligible tokens against 846,883 Core tokens. The remaining 154 physical headers were migrated, including 82 scalar bodies, the named map and sequence frames, and initially vacant caller scratch space. A taken value can return on either exit. Multiple results bind in their declared order even when they occupy earlier formal positions. The integration caller checks reversal of two taken words and observes both outputs of a refused call.
+
+Among 36 suite exports, nine C units changed from `073e79b2a`. All nine produced identical worker machine text on M5 and Xeon. The 33 affected workload shapes ran in 12 paired blocks per host with independent correctness checks on all four arms. Median Surface/prior time across shapes was 0.9994 on M5 and 0.9987 on Xeon.
+
+A Core caller read the success flag and scalar result of each of the 82 scalar procedures, including private workers and edited input words. Both source versions agreed for 1,024 inputs per procedure per host (83,968 observations on each). All 82 caller assemblies matched on M5. On Xeon 81 matched. The remaining Matroska end-tick caller took 1.001× baseline across 16 paired blocks. The original QOI extent lift took 1.204× on M5. Explicit extent guards bound both factors, and the final QOI and Y4M workers recovered the baseline assembly on both CPUs.
+
+Four transpose workers express their packed row loop using five compile-time layout rows. The complete native assembly matched each baseline on both hosts. Each version of each worker passed 18,816 pixel comparisons and 15 refusal cases. Runtime samples exercise five packed and three wide pixel sizes, including a narrow partial tile and a larger rectangle. These are direct worker observations.
+
+On M5, paired Core/Surface median check times were 43.65/52.36 ms for B-tree. QOI export took 31.63/35.26 ms and uvarint export took 24.45/25.03 ms. Across ten paired package builds, cold build took 314.40/321.55 ms, no-op build 184.53/173.63 ms and a one-helper edit 294.72/304.76 ms. The edited decoder returned the new value through the rebuilt native product.
+
+Restore the two-arm workers, paired samples, correctness counts and build measurements with `python3 scripts/artifacts.py restore logical-surface-frames-20261117 --from release`.
