@@ -43,7 +43,7 @@ from h264_mc_chroma.native_build import NAMES as CHROMA_NAMES, library as chroma
 from bsf.build import library as bsf_library
 from swresample.build import library as swr_library, SWR_CALLERS, SWR_CONFIGURED_ROOTS, SWR_PATCHES
 from transpose.build import library as transpose_library
-from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS
+from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, MPEG_CONFIGURED_ROOTS, MPEG_CALLER_CONDITIONS
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
@@ -107,6 +107,8 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
 for package in PACKAGES:
     for caller, roots in ((package.caller, package.roots), *package.additional_callers):
         CALLERS[caller] = (*CALLERS.get(caller, ()), *roots)
+    for caller, _, _ in package.caller_features:
+        CALLERS.setdefault(caller, ())
 
 
 def run(*args, **kw):
@@ -231,29 +233,47 @@ def libraries(out, compiler, cc, jobs=1):
     return link
 
 
-def symbols(target, mode):
+def symbols(target, mode, *, callers=None, patches=None):
     found = {}
+    added_units = set()
+    if mode == "stock":
+        patch_list = source_patches() if patches is None else patches
+        summary = (run("git", "apply", "--summary", "--exclude=configure", *patch_list,
+                       cwd=target, capture_output=True, text=True).stdout if patch_list else "")
+        added_units = {line.split()[-1][:-2] for line in summary.splitlines()
+                       if line.lstrip().startswith("create ") and line.endswith(".c")}
     config = {line for header in ("config.h", "config_components.h")
               for line in (target / header).read_text().splitlines()}
-    conditions = dict(pair for package in PACKAGES for pair in package.caller_conditions)
-    configured = {}
+    def enabled_flag(flags):
+        atoms = (flags,) if isinstance(flags, str) else flags
+        return all((f"#define {name.removeprefix('!')} 1" in config) != name.startswith("!")
+                   for name in atoms)
+
+    conditions = {"fftools/ffplay": ["CONFIG_FFPLAY"]}
+    for unit, flags in MPEG_CALLER_CONDITIONS.items():
+        conditions.setdefault(unit, []).append(flags)
+    configured = {"libavcodec/adpcm": [("!CONFIG_LIBVIVE_ADPCM_FAMILY", "decode_ima_wav_plane")]}
     for package in PACKAGES:
         configured.setdefault(package.caller, []).extend(package.configured_roots)
-    for unit, roots in SWR_CONFIGURED_ROOTS.items():
+        for unit, flags in package.caller_conditions:
+            conditions.setdefault(unit, []).append(flags)
+        for unit, flags, roots in package.caller_features:
+            configured.setdefault(unit, []).extend((flags, root) for root in roots)
+    for unit, roots in (*SWR_CONFIGURED_ROOTS.items(), *MPEG_CONFIGURED_ROOTS.items()):
         configured.setdefault(unit, []).extend(roots)
-    for unit, expected in CALLERS.items():
-        if unit == "fftools/ffplay" and "#define CONFIG_FFPLAY 0" in config:
+    for unit in CALLERS if callers is None else callers:
+        expected = CALLERS[unit]
+        if unit in added_units:
             continue
-        if unit in conditions and f"#define {conditions[unit]} 1" not in config:
+        if unit in conditions and not any(map(enabled_flag, conditions[unit])):
             continue
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
         seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
         selected = {s for s in seen if s.startswith("vive_")}
-        enabled = mode == "vive" and (unit not in ("libavcodec/h264dsp", "libavcodec/h264pred", "libavcodec/h264_slice") or sys.byteorder == "little")
+        enabled = mode == "vive"
         wanted = {"vive_" + x for x in expected} if enabled else set()
         if enabled:
-            wanted.update("vive_" + root for flag, root in configured.get(unit, ())
-                          if f"#define {flag} 1" in config)
+            wanted.update("vive_" + root for flag, root in configured.get(unit, ()) if enabled_flag(flag))
         if selected != wanted:
             raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
         found[unit] = sorted(selected)
