@@ -56,7 +56,7 @@ fn alpha_restore(src, dst:mutbytes, w h method filter) -> written
   guard n <= cap
   size = src.len
   required = n << 2
-  select.eq(required, method, 0, n, required)
+  select.eq required method 0 n required
   guard required == size
   max, y, at = 255, 0, 0
   while y < h

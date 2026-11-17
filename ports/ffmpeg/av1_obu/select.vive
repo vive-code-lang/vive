@@ -16,7 +16,7 @@ fn select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at paylo
   scan:
   if pos != n
     room = n - pos
-    obu_header(input[pos,room], width, lead, body, kind, _, _)?
+    obu_header input[pos,room] width lead body kind _ _?
     flag = 1 << kind
     if kinds & flag == 0
       pos += width
@@ -31,4 +31,4 @@ fn select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at paylo
   return n, n, n, 0, 0
 
 fn sequence_unit(input:bytes) -> payload_at payload_bytes
-  select_config_obu(input, 0x2, 0, _, _, .., _) ?
+  select_config_obu input 0x2 0 _ _ .. _ ?

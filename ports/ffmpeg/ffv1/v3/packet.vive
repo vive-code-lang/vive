@@ -9,15 +9,15 @@ places: word
 namespace ffv3
 
 fn model(edit q:mutbytes, depth model) -> used
-  invoke ffv3_quant_defaults(q, depth, model) ?
+  invoke ffv3_quant_defaults q depth model ?
   used = 2560
 
 fn tables(edit defs trans:mutbytes, custom) -> ready
-  invoke ffv3_default_table(defs) ?
+  invoke ffv3_default_table defs ?
   if custom == 1
-    invoke ffv3_stock_transitions(trans) ?
+    invoke ffv3_stock_transitions trans ?
     goto done
-  invoke ffv3_default_table(trans) ?
+  invoke ffv3_default_table trans ?
   done:
   ready = 1
 
@@ -29,12 +29,12 @@ fn open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:b
       error = payload +% 3
       guard src[error] == 0
       ref = 0
-      invoke ffv1_slice_crc(src, n, ref, crc) ?
+      invoke ffv1_slice_crc src n ref crc ?
       guard crc == ref
-    invoke ffv3_decoder_start(src, rc, 0, n) ?
+    invoke ffv3_decoder_start src rc 0 n ?
     goto keyflag
   n = dst.len
-  invoke ffv3_encoder_start(dst, rc, 0, n) ?
+  invoke ffv3_encoder_start dst rc 0 n ?
   keyflag:
   if first == 1
     frame_key = key(src, edit dst, edit rc, write, key)?

@@ -21,36 +21,36 @@ places src:bytes
 
 # FFmpeg consumes the padded value on both complete and truncated fields.
 private fn field(src, edit pos, cap width, edit value)
-  bits_peek_u8(.., field) else advance
+  bits_peek_u8 .. field else advance
   advance:
   value = field
-  advance(..) ?
+  advance .. ?
 
 # The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
 private fn color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y position description primaries transfer matrix range
   parsed_range = parsed_position = parsed_chroma_y = parsed_chroma_x = parsed_mono = twelve = parsed_transfer = parsed_primaries = parsed_matrix = parsed_description = high = 0
-  field(.., 1, high) ?
+  field .. 1 high ?
   guard profile == 2, high != 0 else depth_value
-  field(.., 1, twelve) ?
+  field .. 1 twelve ?
   depth_value:
   parsed_depth = (high + twelve << 1) + 8
   if profile != 1
-    field(.., 1, parsed_mono) ?
-  field(.., 1, parsed_description) ?
+    field .. 1 parsed_mono ?
+  field .. 1 parsed_description ?
   if parsed_description != 0
     static for item in [parsed_primaries, parsed_transfer, parsed_matrix]
-      field(.., 8, item) ?
+      field .. 8 item ?
     goto layout
   parsed_matrix = parsed_transfer = parsed_primaries = 2
   layout:
   if parsed_mono == 1
-    field(.., 1, parsed_range) ?
+    field .. 1 parsed_range ?
     parsed_chroma_y = parsed_chroma_x = 1
     goto done
   guard parsed_primaries == 1, parsed_transfer == 13 else color_range
   guard parsed_matrix != 0 else uv_delta
   color_range:
-  field(.., 1, parsed_range) ?
+  field .. 1 parsed_range ?
   if profile == 0
     parsed_chroma_y = parsed_chroma_x = 1
     goto chroma_position
@@ -58,14 +58,14 @@ private fn color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y pos
   if twelve == 0
     parsed_chroma_x = 1
     goto uv_delta
-  field(.., 1, parsed_chroma_x) ?
+  field .. 1 parsed_chroma_x ?
   guard parsed_chroma_x != 0 else uv_delta
-  field(.., 1, parsed_chroma_y) ?
+  field .. 1 parsed_chroma_y ?
   guard parsed_chroma_y != 0 else uv_delta
   chroma_position:
-  field(.., 2, parsed_position) ?
+  field .. 2 parsed_position ?
   uv_delta:
-  advance(.., 1) ?
+  advance .. 1 ?
   done:
   return parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range
 
@@ -74,47 +74,47 @@ private fn uvlc(src, edit pos, limit cap)
   repeat
     guard pos != limit else suffix
     before = pos
-    field(.., 1, bit) ?
+    field .. 1 bit ?
     guard bit != 1 else suffix
     zeros += 1
   until before >= pos
   suffix:
   if zeros < 32
-    advance(.., zeros) ?
+    advance .. zeros ?
 
 private fn operating_points(src, edit pos, limit cap, edit level tier)
   delay_width = model = parsed_tier = parsed_level = op_tier = op_level = last = initial_display = flag = 0
-  field(.., 1, flag) ?
+  field .. 1 flag ?
   guard flag != 0 else display
-  advance(.., 64) ?
-  field(.., 1, flag) ?
+  advance .. 64 ?
+  field .. 1 flag ?
   if flag != 0
     uvlc(src, edit pos, limit, cap)?
-  field(.., 1, model) ?
+  field .. 1 model ?
   guard model != 0 else display
-  field(.., 5, delay_width) ?
+  field .. 5 delay_width ?
   delay_width += 1
-  advance(.., 42) ?
+  advance .. 42 ?
   display:
-  field(.., 1, initial_display) ?
-  field(.., 5, last) ?
+  field .. 1 initial_display ?
+  field .. 5 last ?
   i = 0
   point:
-  advance(.., 12) ?
-  field(.., 5, op_level) ?
+  advance .. 12 ?
+  field .. 5 op_level ?
   op_tier = 0
   if 7 < op_level
-    field(.., 1, op_tier) ?
+    field .. 1 op_tier ?
   guard model != 0 else display_flag
-  field(.., 1, flag) ?
+  field .. 1 flag ?
   guard flag != 0 else display_flag
   n = (delay_width << 1) + 1
-  advance(.., n) ?
+  advance .. n ?
   display_flag:
   guard initial_display != 0 else keep
-  field(.., 1, flag) ?
+  field .. 1 flag ?
   guard flag != 0 else keep
-  advance(.., 4) ?
+  advance .. 4 ?
   keep:
   if i == 0
     parsed_level, parsed_tier = op_level, op_tier
@@ -128,32 +128,32 @@ namespace
 private fn av1_sequence_tools(src, edit pos, cap reduced)
   width = screen = order_hint = height = flag = 0
   static for field in [width, height]
-    av1_field(.., 4, field) ?
+    av1_field .. 4 field ?
   n = width + height + 2
-  av1_advance(.., n) ?
+  av1_advance .. n ?
   guard reduced != 1 else intra
-  av1_field(.., 1, flag) ?
+  av1_field .. 1 flag ?
   guard flag != 0 else intra
-  av1_advance(.., 7) ?
+  av1_advance .. 7 ?
   intra:
-  av1_advance(.., 3) ?
+  av1_advance .. 3 ?
   guard reduced != 1 else restoration
-  av1_advance(.., 4) ?
-  av1_field(.., 1, order_hint) ?
+  av1_advance .. 4 ?
+  av1_field .. 1 order_hint ?
   if order_hint != 0
-    av1_advance(.., 2) ?
-  av1_field(.., 1, screen) ?
+    av1_advance .. 2 ?
+  av1_field .. 1 screen ?
   if screen != 1
-    av1_field(.., 1, screen) ?
+    av1_field .. 1 screen ?
     guard screen != 0 else order_width
-  av1_field(.., 1, flag) ?
+  av1_field .. 1 flag ?
   guard flag == 0 else order_width
-  av1_advance(.., 1) ?
+  av1_advance .. 1 ?
   order_width:
   guard order_hint != 0 else restoration
-  av1_advance(.., 3) ?
+  av1_advance .. 3 ?
   restoration:
-  av1_advance(.., 3) ?
+  av1_advance .. 3 ?
 
 # A truncated sequence still publishes its parsed parameters. Keep the final
 # logical length status separate from the thirteen fields.
@@ -163,17 +163,17 @@ fn sequence_payload(src, limit) -> profile level tier depth mono chroma_x chroma
   let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range
   pos = reduced = parsed_tier = parsed_profile = parsed_level = 0
   cap = limit + 8
-  field(.., 3, parsed_profile) ?
-  advance(.., 1) ?
-  field(.., 1, reduced) ?
+  field .. 3 parsed_profile ?
+  advance .. 1 ?
+  field .. 1 reduced ?
   if reduced == 1
-    field(.., 5, parsed_level) ?
+    field .. 5 parsed_level ?
     parsed_tier = 0
     goto tools
   operating_points(src, edit pos, limit, cap, edit parsed_level, edit parsed_tier)?
   tools:
   sequence_tools(src, edit pos, cap, reduced)?
   parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range = color(src, edit pos, cap, parsed_profile)?
-  advance(.., 1) ?
+  advance .. 1 ?
   parsed_valid = pos == limit
   return parsed_profile, parsed_level, parsed_tier, parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range, parsed_valid

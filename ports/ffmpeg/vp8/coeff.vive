@@ -102,7 +102,7 @@ private fn coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context f
     at += 2
   magnitude *= cfg.u16le[at]
   negative = 0 - magnitude
-  select.eq(magnitude, bit, 0, magnitude, negative)
+  select.eq magnitude bit 0 magnitude negative
   magnitude &= 65535
   at = n
   at = vp8_zigzag[at]
@@ -145,7 +145,7 @@ fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx co
     goto done
   if state == 0
     drop(state)
-    start(..) ?
+    start .. ?
   if lmode != 10
     ta = top +% 8
     la = left +% 8
@@ -154,7 +154,7 @@ fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx co
     sum = a +% b
     type, first = 1, 0
     quant = base +% 4
-    coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
+    coeff_block src cfg coeff[768,32] state type sum .. ?
     context[ta] = nz
     context[la] = nz
     any = nz
@@ -164,8 +164,8 @@ fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx co
     if block < 16
       a = block & 3
       b = block >> 2
-      select.eq(type, lmode, 10, 3, 0)
-      select.eq(first, lmode, 10, 0, 1)
+      select.eq type lmode 10 3 0
+      select.eq first lmode 10 0 1
       quant = base
       goto contexts
     k = block -% 16
@@ -184,7 +184,7 @@ fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx co
     sum = a +% b
     pos = block <<% 5
     size = 32
-    coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
+    coeff_block src cfg coeff[pos,size] state type sum .. ?
     context[ta] = nz
     context[la] = nz
     any +%= nz
@@ -193,5 +193,5 @@ fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx co
   until block >= 24
   done:
   any = 0 < any
-  select.eq(inner, lmode, 10, 1, any)
+  select.eq inner lmode 10 1 any
   next = state

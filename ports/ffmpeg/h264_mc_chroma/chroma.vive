@@ -25,8 +25,8 @@ private fn mc_span(plane:bytes, origin stride rows cols unit)
   room -= width
   last = rows - 1
   pitch = 0 - stride
-  select.lt(room, stride, 0x8000000000000000, room, origin)
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  select.lt room stride 0x8000000000000000 room origin
+  select.lt pitch stride 0x8000000000000000 stride pitch
   guard (room / last) >= pitch
   done:
 
@@ -37,21 +37,21 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   guard !(width in [2, 4]) else sample_unit
   guard width == 8
   sample_unit:
-  select.eq(u, depth, 8, 1, 2)
+  select.eq u depth 8 1 2
   if height == 0
     return u, width, 0, 0, 0
   pitch = 0 - stride
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  select.lt pitch stride 0x8000000000000000 stride pitch
   guard u - 1 & pitch == 0, pitch >= (width * u)
-  select.eq(nx, x, 0, 0, 1)
-  select.eq(ny, y, 0, 0, 1)
+  select.eq nx x 0 0 1
+  select.eq ny y 0 0 1
   if height == 0xffffffffffffffff
     guard ny == 0
   unit = u
   cols = width + nx
   rows = height + ny
-  select.eq(sx, nx, 0, 0, u)
-  select.eq(sy, ny, 0, 0, stride)
+  select.eq sx nx 0 0 u
+  select.eq sy ny 0 0 stride
 
 private fn mc_weights(x y) -> a b c d
   wx = 8 - x
@@ -64,24 +64,24 @@ private fn mc_weights(x y) -> a b c d
 arithmetic checked
 
 private fn mc_filter(source, at sx sy unit a b c d) -> value
-  mc_load(source, at, unit, sample)?
+  mc_load source at unit sample?
   total = a *% sample
   drop(sample)
   if b != 0
     pos = at +% sx
-    mc_load(source, .., sample) ?
+    mc_load source .. sample ?
     sample = b *% sample
     total +%= sample
     drop(sample)
   if c != 0
     pos = at +% sy
-    mc_load(source, .., sample) ?
+    mc_load source .. sample ?
     sample = c *% sample
     total +%= sample
     drop(sample)
   if d != 0
     pos = at +% sy +% sx
-    mc_load(source, .., sample) ?
+    mc_load source .. sample ?
     total +%= d *% sample
   total +%= 32
   value = total >> 6
@@ -89,7 +89,7 @@ private fn mc_filter(source, at sx sy unit a b c d) -> value
 private fn mc_write(edit target, at unit avg, edit value)
   let old
   if avg != 0
-    mc_load(target, at, unit, old)?
+    mc_load target at unit old?
     value = value +% old +% 1 >> 1
   if unit == 1
     target[at] = value
@@ -119,14 +119,14 @@ private fn integer(source, edit target, edit so doff, stride width height unit a
   let b
   bytes = width *% unit
   length = min(bytes, 8)
-  select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
+  select.eq mask unit 1 0x7f7f7f7f7f7f7f7f 0x7fff7fff7fff7fff
   y = 0
   repeat
     x, si, di = 0, so, doff
     repeat
-      pack_load(source, si, length, a)?
+      pack_load source si length a?
       if avg != 0
-        pack_load(target, di, length, b)?
+        pack_load target di length b?
         mix = a ^ b
         a &= b
         a +%= mix
@@ -134,7 +134,7 @@ private fn integer(source, edit target, edit so doff, stride width height unit a
         mix &= mask
         a -%= mix
         drop(b)
-      pack_store(target, di, length, a)?
+      pack_store target di length a?
       drop(a)
       si +%= length
       di +%= length
@@ -153,8 +153,8 @@ family Chroma(operation, frame, input, output, separate)
   fn operation: frame
     let unit cols rows sx sy a b c d
     unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
-    mc_span(input, so, stride, rows, cols, unit)?
-    mc_span(output, doff, stride, height, width, unit)?
+    mc_span input so stride rows cols unit?
+    mc_span output doff stride height width unit?
     guard height != 0 else done
     static if separate
       if x + y == 0

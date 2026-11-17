@@ -13,7 +13,7 @@ arithmetic wrapping
 # is derived in words 10..13, never taken from an unchecked packet offset.
 fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit header:mutbytes, write width height)
   zero, size, fill = 0, 32, 128
-  invoke ffv3_fill(state, zero, size, fill) ?
+  invoke ffv3_fill state zero size fill ?
   alpha = cfg.u32le[32]
   off = 0
   while off != 40
@@ -57,9 +57,9 @@ fn key(src, edit dst rc, write key) -> actual
   let v
   p = 128
   if write == 0
-    invoke ffv3_get_prob(src, rc, p, v) ?
+    invoke ffv3_get_prob src rc p v ?
     return v
-  invoke ffv3_put_prob(dst, rc, p, key) ?
+  invoke ffv3_put_prob dst rc p key ?
   actual = key
 
 # The RAC decoder reads one byte beyond the last encoded byte. Version 3
@@ -69,14 +69,14 @@ fn body_start(src, edit dst rc, cfg, write) -> pos
   if cfg.u32le[8] != 0
     return 0
   micro = cfg.u32le[4]
-  select.le(term, micro, 1, 0, 1)
+  select.le term micro 1 0 1
   if write != 0
-    invoke ffv3_finish(dst, rc, term, at) ?
+    invoke ffv3_finish dst rc term at ?
     pos = at << 3
     return
   if term != 0
     prob = 129
-    invoke ffv3_get_prob(src, rc, prob, _) ?
+    invoke ffv3_get_prob src rc prob _ ?
   at = rc.u32le[8]
   guard 1 <= at
   at -= 1
@@ -88,10 +88,10 @@ fn body_end(src, edit dst rc, cfg, write bits payload) -> size
   if cfg.u32le[8] != 0
     if write != 0
       term = 1
-      invoke ffv3_finish(dst, rc, term, used) ?
+      invoke ffv3_finish dst rc term used ?
       return used
     prob = 129
-    invoke ffv3_get_prob(src, rc, prob, _) ?
+    invoke ffv3_get_prob src rc prob _ ?
     guard rc.u32le[8] == (payload +% 1)
     guard rc.u32le[20] == 0
     return payload

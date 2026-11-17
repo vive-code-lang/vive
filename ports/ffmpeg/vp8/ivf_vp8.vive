@@ -17,7 +17,7 @@ fn info(src) -> width height rate scale declared start
   pos = src.u16le[6]
   guard 32 <= pos, pos <= cap
   drop(tag)
-  ivf_stream_fields(src[8,20], tag, w, h, r, s, n)?
+  ivf_stream_fields src[8,20] tag w h r s n?
   guard tag == 0x30385056
   static for field in [w, h, r, s]
     guard 0 < field
@@ -28,7 +28,7 @@ fn packet(src, pos) -> timestamp data size next
   guard pos <= cap
   left = cap -% pos
   guard 12 <= left
-  ivf_packet_fields(src[pos,12], n, pts)?
+  ivf_packet_fields src[pos,12] n pts?
   guard 0 < n
   left -%= 12
   guard n <= left
@@ -45,14 +45,14 @@ fn count(src, start, edit w h) -> frames keys shown first last pixels
   last_pts = first_pts = bytes = visible = intra = count = 0
   while pos != cap
     pts, data, size, next = packet(src, pos)?
-    vp8_header(src[data,size], key, ver, show, iw, ih, off, part)?
-    select.eq(first_pts, count, 0, pts, first_pts)
+    vp8_header src[data,size] key ver show iw ih off part?
+    select.eq first_pts count 0 pts first_pts
     last_pts = pts
     count +%= 1
     intra +%= key
     visible +%= show
-    select.eq(w, key, 1, iw, w)
-    select.eq(h, key, 1, ih, h)
+    select.eq w key 1 iw w
+    select.eq h key 1 ih h
     if show != 0
       y = w *% h
       u = w +% 1 >> 1

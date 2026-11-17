@@ -57,16 +57,16 @@ private fn pixel(src, dst, fmt read write)
 # destination coordinates. The active bits still come from the selected sample.
 private fn mono_row(src, dst, fmt sw dw xs y)
   p = y & 1
-  select.eq(pad, p, 0, 0xaa, 0x55)
+  select.eq pad p 0 0xaa 0x55
   p = y & 7
-  select.eq(pad, p, 4, 0xab, pad)
+  select.eq pad p 4 0xab pad
   if fmt != 1
     pad ^= 255
   drop(p)
   packed = col = i = x = 0
   next:
   guard x < dw else tail
-  index(x, xs, sw, p)?
+  index x xs sw p?
   raw = p >> 3
   bit = src[raw] >>% 7 -% (p & 7) & 1
   packed <<%= 1
@@ -91,10 +91,10 @@ private fn point_row(src, edit dst, fmt sw dw xs bpp)
   let p
   x = 0
   while x < dw
-    index(x, xs, sw, p)?
+    index x xs sw p?
     read = p *% bpp
     write = x *% bpp
-    pixel(src, dst, fmt, read, write)?
+    pixel src dst fmt read write?
     drop(p)
     x +%= 1
 
@@ -118,12 +118,12 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   guard y < dh else done
   si = y *% ss
   di = y *% ds
-  invoke resize_copy(src[si,srow], dst[di,drow], drow) ?
+  invoke resize_copy src[si,srow] dst[di,drow] drow ?
   y +%= 1
   goto copy
   scaling:
-  invoke sws_resize_step(sw, dw, xs) ?
-  invoke sws_resize_step(sh, dh, ys) ?
+  invoke sws_resize_step sw dw xs ?
+  invoke sws_resize_step sh dh ys ?
   guard filter == 0 else interpolated
   guard fmt > 1 else mono_rows
   packed:
@@ -138,19 +138,19 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   bpp = sws_row_bytes(fmt, tmp)?
   rows:
   guard y < dh else done
-  resize_index(y, ys, sh, pos)?
+  resize_index y ys sh pos?
   si = pos *% ss
   di = y *% ds
-  resize_point_row(src[si,srow], dst[di,drow], ..) ?
+  resize_point_row src[si,srow] dst[di,drow] .. ?
   drop(pos)
   y +%= 1
   goto rows
   mono_rows:
   guard y < dh else done
-  resize_index(y, ys, sh, pos)?
+  resize_index y ys sh pos?
   si = pos *% ss
   di = y *% ds
-  resize_mono_row(src[si,srow], dst[di,drow], ..) ?
+  resize_mono_row src[si,srow] dst[di,drow] .. ?
   drop(pos)
   y +%= 1
   goto mono_rows

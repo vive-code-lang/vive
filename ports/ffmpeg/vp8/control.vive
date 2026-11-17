@@ -8,7 +8,7 @@ namespace vp8
 fn clip(edit value, maximum)
   sign = value >> 63
   value = min(maximum, value)
-  select.eq(value, sign, 0, value, 0)
+  select.eq value sign 0 value 0
 
 # Parse keyframe segmentation, preserving signed values in configuration slots.
 signature vp8_signature(src:bytes, cfg:mutbytes, edit state)
@@ -27,7 +27,7 @@ private fn segments: vp8_signature
     cfg[2] = absolute
     i = 0
     repeat
-      select.lt(width, i, 4, 7, 6)
+      select.lt width i 4 7 6
       value = optional_signed(src, edit state, width)?
       value &= 65535
       cfg.u16le[(i << 1) + 16] = value
@@ -83,10 +83,10 @@ private fn quantizers: vp8_signature
   repeat
     at = (s << 1) + 16
     q = cfg.u16le[at]
-    sext(q, q, 16)
-    select.eq(index, absolute, 0, base, 0)
+    sext q q 16
+    select.eq index absolute 0 base 0
     q += index
-    select.eq(q, enabled, 0, base, q)
+    select.eq q enabled 0 base q
     at = s * 12 + 64
     max = 127
     index = q + ydc
@@ -107,14 +107,14 @@ private fn quantizers: vp8_signature
     index = vp8_ac_quant[index]
     index *= 155
     factor = 100
-    divmod(index, width, index, factor) ?
+    divmod index width index factor ?
     index = max(index, 8)
     static for (source, offset, target) in [(uvdc, 117, vp8_dc_quant), (uvac, 127, vp8_ac_quant)]
       write cfg[edit at] u16le(index)
       index = q + source
       max = offset
       clip(edit index, max)?
-      invoke target(index) ?
+      invoke target index ?
     cfg.u16le[at] = index
     s += 1
   until s >= 4
@@ -129,7 +129,7 @@ fn key_config(src:bytes, edit cfg:mutbytes) -> next parts
   until i >= 128
   cfg[2] = 1
   cfg.u24le[32] = 0xffffff
-  start(..) ?
+  start .. ?
   width = 2
   v = literal(src, edit state, width)?
   segments(src, cfg, edit state)?

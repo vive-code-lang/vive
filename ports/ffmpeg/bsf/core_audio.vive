@@ -9,7 +9,7 @@ places packet:bytes
 # FFmpeg's bounded byte reader returns zero for an incomplete size field.
 fn bsf_dts_core(packet) -> skip used
   size = packet.len
-  bytes.read(sync, packet, 0, u32be) else entire
+  bytes.read sync packet 0 u32be else entire
   guard sync == 0x7ffe8001 else entire
   if try bytes.read(field, packet, 5, u24be)
     field = field >> 4 & 0x3fff
@@ -38,7 +38,7 @@ private fn core_octet(packet, pos) -> value
 private fn ac3_size(code sr) -> total
   guard code <= 37, sr < 3
   rate = code >> 1
-  invoke ac3_rates(rate) ?
+  invoke ac3_rates rate ?
   if sr == 0
     words = rate <<% 1
     goto done
@@ -63,7 +63,7 @@ private fn bit_count(edit bits) -> count
 # Six of its locations denote pairs of distinct speakers (A/52 Table E2.16).
 private fn eac3_map(packet, mode)
   pos = 45
-  select.eq(channels, mode, 0, 2, 1)
+  select.eq channels mode 0 2 1
   repeat
     pos +%= 5
     width = 1
@@ -113,7 +113,7 @@ private fn ac3_header(packet) -> kind span
     guard code < 3
   guard type == 1 else done
   mode = ratecode >> 1 & 7
-  eac3_map(packet, mode)?
+  eac3_map packet mode?
   done:
   return type, size
 
@@ -127,7 +127,7 @@ fn bsf_eac3_core(packet) -> skip used
     goto done
   guard span < size else empty
   tail = size -% span
-  ac3_header(packet[span,tail], next, next_size)?
+  ac3_header packet[span,tail] next next_size?
   guard next != 1 else empty
   at, kept = span, tail
   goto done

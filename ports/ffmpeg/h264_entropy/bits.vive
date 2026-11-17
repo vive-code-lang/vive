@@ -34,20 +34,20 @@ fn code_num(src, edit pos, limit) -> value
 # Exported values are written little-endian; next is the first unread bit.
 signature h264_signature(src, start limit, out:mutbytes) -> next
 fn ue: h264_signature
-  bit_window(src, start, limit)?
+  bit_window src start limit?
   pos = start
   value = code_num(src, edit pos, limit)?
   out.u64le[0] = value
   next = pos
 
 fn se: h264_signature
-  bit_window(src, start, limit)?
+  bit_window src start limit?
   pos = start
   code = code_num(src, edit pos, limit)?
   odd = code & 1
   val = code >> 1
   plus = val +% 1
   minus = 0 -% val
-  select.eq(val, odd, 1, plus, minus)
+  select.eq val odd 1 plus minus
   out.u64le[0] = val
   next = pos

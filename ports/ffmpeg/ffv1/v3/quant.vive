@@ -17,22 +17,22 @@ private fn quant_level(depth shape input) -> value
     if shape == 1
       level = 5
       static for (offset, width) in [(34, 4), (11, 3), (4, 2), (1, 1)]
-        select.le(level, i, offset, width, level)
-      select.eq(level, i, 0, 0, level)
+        select.le level i offset width level
+      select.eq level i 0 0 level
       goto sign
     level = 2
-    select.le(level, i, 3, 1, level)
-    select.eq(level, i, 0, 0, level)
+    select.le level i 3 1 level
+    select.eq level i 0 0 level
     goto sign
   guard 9 <= depth, depth <= 16
   if shape == 1
     level = 4
     static for (offset, width) in [(55, 3), (26, 2), (12, 1), (4, 0)]
-      select.le(level, i, offset, width, level)
+      select.le level i offset width level
     goto sign
   level = 2
-  select.le(level, i, 49, 1, level)
-  select.le(level, i, 10, 0, level)
+  select.le level i 49 1 level
+  select.le level i 10 0 level
   sign:
   if input < 128
     return level
@@ -41,7 +41,7 @@ private fn quant_level(depth shape input) -> value
 # One table has five groups of 256 signed little-endian 16-bit entries.
 fn quant_defaults(q:mutbytes, depth model)
   guard model <= 1
-  select.eq(levels, depth, 8, 11, 9)
+  select.eq levels depth 8 11 9
   group, at, scale = 0, 0, 1
   while group != 5
     shape = 1
@@ -74,7 +74,7 @@ fn quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, q
   gbase = model *% 2560
   bank, size, fill = 32, 32, 128
   while group != 5
-    invoke ffv3_fill(state, bank, size, fill) ?
+    invoke ffv3_fill state bank size fill ?
     pos = groups = 0
     while pos != 128
       if write == 0
@@ -103,7 +103,7 @@ fn quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, q
       groups +%= 1
     j = 1
     while j != 129
-      select.le(ix, j, 127, j, 127)
+      select.le ix j 127 j 127
       off = (ix <<% 1) +% gbase
       value = qs.u16le[off]
       qs.u16le[(256 -% j <<% 1) +% gbase] = 0 -% value & 65535
@@ -120,6 +120,6 @@ fn quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, q
 # FFmpeg n8.1.1 ffv1enc.c ver2_state, the stock single-pass encoder's
 # 256-entry custom probability table, LGPL-2.1-or-later.
 fn stock_transitions(edit table:mutbytes)
-  invoke ffv3_default_table(table) ?
+  invoke ffv3_default_table table ?
   write table[256] u64le(0x1010100a0a0a0a00, 0x3114312a1d10101c, 0x21211f1b1a1a193b, 0x2727264325222221, 0x2d2d2c2b4f292828, 0x3458343332403030, 0x3c4a3a3a39374a35, 0x45444242543e3d65, 0x4b52494961475257, 0x615351574e5e4d6f, 0x635a5963565e5355, 0x6269625f865d5c6f, 0x6a6776666c666e69, 0x7d747072706d716a, 0x797d777e75757473, 0x817f837e7c917b79, 0x889187858a8482a5, 0x94908e8f8d928b89, 0x9d98969795979b93, 0xa0a1a29ea89c9a99, 0xaaa7b8a6a4a9a3ac, 0xb2b4b0b6adabaeb1, 0xb9c0b7bab5b3bdaf, 0xc4c1c5bebcbfbbc8, 0xc9c7cac6c4c3c2c5, 0xd6d0cecdcccfcbd2, 0xd8e0d7d5d4ddd3d1, 0xe1dfe4dedcdbdad9, 0xe8e7e6f0e5e3e0e2, 0xf2edefeeecebeae9, 0xf8f7f6f5f4f2f3f1, 0xfffefdfcfcfbfaf9)
   reflect(table)?

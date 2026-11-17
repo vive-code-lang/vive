@@ -34,7 +34,7 @@ fn webp_packet(src:bytes) -> offset count alpha alpha_count
       goto advance
     if kind == 0x56503820
       guard vp == 0
-      header(src[data,size], key, ver, show, iw, ih, body, first)?
+      header src[data,size] key ver show iw ih body first?
       guard key == 1, show == 1
       vp, vn = data, size
       if ext != 0
@@ -66,7 +66,7 @@ fn webp_packet(src:bytes) -> offset count alpha alpha_count
   v = flags & 44
   guard profile + exif + xmp == v
   v = flags & 16
-  select.eq(tag, ap, 0, 0, 16)
+  select.eq tag ap 0 0 16
   guard tag == v
   return vp, vn, ap, an
 

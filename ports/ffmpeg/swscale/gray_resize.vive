@@ -5,10 +5,10 @@ places: word
 # A gray sample enters the vertical filter with seven (8-bit) or three
 # (16-bit) fractional bits. Horizontal clipping happens before vertical work.
 private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps bytes channels channel fmt)
-  select.eq(shift, bytes, 1, 7, 11)
-  select.eq(max, bytes, 1, 32767, 524287)
-  select.eq(shift, bytes, 0, 13, shift)
-  select.eq(max, bytes, 0, 32767, max)
+  select.eq shift bytes 1 7 11
+  select.eq max bytes 1 32767 524287
+  select.eq shift bytes 0 13 shift
+  select.eq max bytes 0 32767 max
   y = 0
   while y < sh
     x = 0
@@ -42,9 +42,9 @@ private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps b
           sample *%= w
           sum +%= sample
         j +%= 1
-      sar(value, sum, shift, 64)
+      sar value sum shift 64
       if value < 0x8000000000000000
-        select.le(value, value, max, value, max)
+        select.le value value max value max
       mid[y *% dw +% x] = value
       x +%= 1
     y +%= 1
@@ -58,8 +58,8 @@ private table geometry_dither_x u8
 end
 
 private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps bytes channels channel fmt)
-  select.eq(shift, bytes, 2, 15, 19)
-  select.eq(max, bytes, 2, 65535, 255)
+  select.eq shift bytes 2 15 19
+  select.eq max bytes 2 65535 255
   bias = 1 <<% shift -% 1
   y = 0
   while y < dh
@@ -69,7 +69,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     if bytes != 0
       guard channels != 1 else start
     if taps == 1
-      select.eq(rounded, bytes, 2, 0, bias)
+      select.eq rounded bytes 2 0 bias
       goto start
     guard taps == 2 else general
     cell = base +% 2
@@ -87,7 +87,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     start:
     acc = 0
     ry = y & 7
-    invoke geometry_dither_y(ry) ?
+    invoke geometry_dither_y ry ?
     x = 0
     while x < dw
       j, sum = 0, rounded
@@ -100,20 +100,20 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
           value *%= coeff
           sum +%= value
         j +%= 1
-      sar(value, sum, shift, 64)
+      sar value sum shift 64
       if bytes != 0
         guard channels != 1, bytes == 2, channel == 1, taps == 1, (value & 256) == 0 else clip
         value &= 65535
         goto position
         clip:
-        select.lt(value, value, 0x8000000000000000, value, 0)
-        select.le(value, value, max, value, max)
+        select.lt value value 0x8000000000000000 value 0
+        select.le value value max value max
         goto position
       rx = x & 7
-      invoke geometry_dither_x(rx) ?
+      invoke geometry_dither_x rx ?
       rx = (rx ^ ry) *% 220 +% 32 >> 6
-      select.lt(value, value, 0x8000000000000000, value, 0)
-      select.le(value, value, 255, value, 255)
+      select.lt value value 0x8000000000000000 value 0
+      select.le value value 255 value 255
       value +%= rx
       acc <<%= 1
       value = 234 <= value
@@ -150,7 +150,7 @@ private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
     i = 0
     while i < taps
       c = plan[cell]?
-      sext(s, c, 16)
+      sext s c 16
       guard s == c
       cell +%= 1
       i +%= 1
@@ -182,25 +182,25 @@ arithmetic checked
 
 private fn gray8_dot4(edit samples weights sum)
   value = samples & 255
-  sext(coeff, weights, 16)
+  sext coeff weights 16
   value *%= coeff
   sum +%= value
   samples >>= 8
   weights >>= 16
   value = samples & 255
-  sext(coeff, weights, 16)
+  sext coeff weights 16
   value *%= coeff
   sum +%= value
   samples >>= 8
   weights >>= 16
   value = samples & 255
-  sext(coeff, weights, 16)
+  sext coeff weights 16
   value *%= coeff
   sum +%= value
   samples >>= 8
   weights >>= 16
   value = samples & 255
-  sext(coeff, weights, 16)
+  sext coeff weights 16
   value *%= coeff
   sum +%= value
 
@@ -224,9 +224,9 @@ private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch gro
         cell += 1
         pos += 4
         j += 1
-      sar(sum, sum, 7, 64)
+      sar sum sum 7 64
       if sum < 0x8000000000000000
-        select.le(sum, sum, 32767, sum, 32767)
+        select.le sum sum 32767 sum 32767
       mid[target] = sum
       target += 1
       x += 1
@@ -234,29 +234,29 @@ private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch gro
 
 fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys)
   let groups px py nx ny, xplan yplan mid:owner
-  select.eq(bytes, fmt, 3, 2, 1)
-  select.le(bytes, fmt, 1, 0, bytes)
-  select.eq(bytes, fmt, 8, 2, bytes)
-  select.lt(channels, fmt, 7, 1, 2)
+  select.eq bytes fmt 3 2 1
+  select.le bytes fmt 1 0 bytes
+  select.eq bytes fmt 8 2 bytes
+  select.lt channels fmt 7 1 2
   scale = 16384
-  sws_axis(sw, dw, xs, mode, scale, xplan, px, nx)?
+  sws_axis sw dw xs mode scale xplan px nx?
   scale = 4096
-  sws_axis(sh, dh, ys, mode, scale, yplan, py, ny) else drop_x
+  sws_axis sh dh ys mode scale yplan py ny else drop_x
   n = dw * sh
-  owner.new(mid, n) else drop_y
+  owner.new mid n else drop_y
   channel = 0
   while channel < channels
     guard fmt == 2, dw < sw else horizontal
-    gray8_fits(xplan, .., px, nx, groups) else horizontal
+    gray8_fits xplan .. px nx groups else horizontal
     on fail goto drop_mid
-    invoke gray8_pack(xplan, dw, px, groups) ?
-    gray8_horizontal(src, mid, xplan, .., px, groups) ?
+    invoke gray8_pack xplan dw px groups ?
+    gray8_horizontal src mid xplan .. px groups ?
     drop(groups)
     goto vertical
     horizontal:
-    gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) ?
+    gray_horizontal src mid xplan sh dw ss px nx .. ?
     vertical:
-    gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) ?
+    gray_vertical dst mid yplan dw dh ds py ny .. ?
     channel += 1
   drop mid, yplan, xplan
   return

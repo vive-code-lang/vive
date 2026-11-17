@@ -15,7 +15,7 @@ private fn remove_pair(edit v)
 
 fn rgb_rgba(src:bytes, edit dst:mutbytes, w)
   let n
-  divmod(groups, tail, w, 4) ?
+  divmod groups tail w 4 ?
   o = i = 0
   while groups
     read src[edit i] u64le(a) u32le(b)
@@ -30,11 +30,11 @@ fn rgb_rgba(src:bytes, edit dst:mutbytes, w)
   if tail != 0
     si = tail *% 3
     so = tail <<% 2
-    invoke sws_rgb24_rgba(src[i,si], dst[o,so], n) ?
+    invoke sws_rgb24_rgba src[i,si] dst[o,so] n ?
 
 fn rgba_rgb(src:bytes, edit dst:mutbytes, w)
   let n
-  divmod(groups, tail, w, 4) ?
+  divmod groups tail w 4 ?
   o = i = 0
   while groups
     static for field in [a, b]
@@ -49,4 +49,4 @@ fn rgba_rgb(src:bytes, edit dst:mutbytes, w)
   if tail != 0
     si = tail <<% 2
     so = tail *% 3
-    invoke sws_rgba_rgb24(src[i,si], dst[o,so], n) ?
+    invoke sws_rgba_rgb24 src[i,si] dst[o,so] n ?

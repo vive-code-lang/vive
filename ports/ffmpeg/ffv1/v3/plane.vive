@@ -42,16 +42,16 @@ private fn range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, 
     read top[edit at] u16le(t)
     rt = top.u16le[at]
     static for field in [left, lt, t, rt, ll, tt]
-      sext(field, field, 16)
+      sext field field 16
     pred, ctx, sign = ffv1_range_predict(q, big, left, lt, t, rt, ll, tt)?
     base = ctx << 5
     if write == 0
       diff = get_symbol(src, edit rc, table, edit bank, base, signed)?
-      ffv1_range_restore(diff, .., val) ?
+      ffv1_range_restore diff .. val ?
       row.u16le[at] = val
       goto advance
     val = row.u16le[at]
-    ffv1_range_difference(val, ..) ?
+    ffv1_range_difference val .. ?
     put_symbol(edit dst, edit rc, table, edit bank, base, diff, signed)?
     advance:
     drop val, diff, pred, sign, ctx
@@ -73,10 +73,10 @@ fn plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbyt
   max = 1 << bits
   zero, origin, cell, big, run, y = 0, 0, 2, 0, 0, 0
   size = w << 1
-  fill(older, origin, size, zero)?
+  fill older origin size zero?
   size += 4
   static for field in [row, top]
-    fill(field, origin, size, zero)?
+    fill field origin size zero?
   size = w * step
   guard size <= stride
   n = (h - 1) * stride + size
@@ -108,9 +108,9 @@ fn plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbyt
       range_row(src, edit dst, edit rc, table, q, edit bank, row, top, older, w, bits, write)?
       goto store
     if write == 0
-      invoke ffv1_line_get(row, top, q, bank, src, w, cell, big, bits, pos, stop, run, last, next, syms) ?
+      invoke ffv1_line_get row top q bank src w cell big bits pos stop run last next syms ?
       goto cursor
-    invoke ffv1_line_put(row, top, older, q, bank, dst, w, cell, big, bits, pos, run, last, next, syms) ?
+    invoke ffv1_line_put row top older q bank dst w cell big bits pos run last next syms ?
     cursor:
     pos, run = last, next
     drop last, next, syms

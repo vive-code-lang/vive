@@ -10,7 +10,7 @@ private fn finite_span(data:bytes, length stride big)
   guard stride == 8 else narrow
   wide:
   guard at != length else done
-  read_u64_order(data, at, big, bits)?
+  read_u64_order data at big bits?
   bits &= 0x7ff0000000000000
   guard bits < 0x7ff0000000000000
   drop(bits)
@@ -18,7 +18,7 @@ private fn finite_span(data:bytes, length stride big)
   goto wide
   narrow:
   guard at != length else done
-  invoke read_u32_order(data, at, big, bits) ?
+  invoke read_u32_order data at big bits ?
   bits &= 0x7f800000
   guard bits < 0x7f800000
   drop(bits)
@@ -27,8 +27,8 @@ private fn finite_span(data:bytes, length stride big)
   done:
 
 fn biquad_finite_row(src dst cache:bytes, samples history stride big)
-  finite_span(cache, history, stride, big)?
+  finite_span cache history stride big?
   if src.len == 0
-    finite_span(dst, samples, stride, big)?
+    finite_span dst samples stride big?
     return
-  finite_span(src, samples, stride, big)?
+  finite_span src samples stride big?

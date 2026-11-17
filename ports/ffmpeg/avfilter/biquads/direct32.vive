@@ -15,40 +15,40 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
   separate = src.len
   if separate != 0
     guard separate == n
-  biquad_finite_row(.., n, 16, 4, big) ?
+  biquad_finite_row .. n 16 4 big ?
   static for (source, ab) in [(a1, ab1), (a2, ab2)]
-    fp.from_bits(source, ab) ?
+    fp.from_bits source ab ?
     source = -source
-  fp.from_bits(b0, bb0) ?
-  fp.from_bits(b1, bb1) ?
-  fp.from_bits(b2, bb2) ?
-  fp.from_bits(wet, mix) ?
-  fp.from_bits(dry, 0x3f800000) ?
+  fp.from_bits b0 bb0 ?
+  fp.from_bits b1 bb1 ?
+  fp.from_bits b2 bb2 ?
+  fp.from_bits wet mix ?
+  fp.from_bits dry 0x3f800000 ?
   dry -= wet
   static for (offset, source) in [(0, i1), (4, i2), (8, o1), (12, o2)]
-    read_u32_order(cache, offset, big, raw)?
-    fp.from_bits(source, raw) ?
+    read_u32_order cache offset big raw?
+    fp.from_bits source raw ?
     drop(raw)
   tail = n & 0xfffffffffffffff8
   at = 0
   while at < n
     if separate == 0
-      read_u32_order(dst, at, big, raw)?
+      read_u32_order dst at big raw?
       goto calculate
-    read_u32_order(src, at, big, raw)?
+    read_u32_order src at big raw?
     calculate:
-    fp.from_bits(x, raw) ?
+    fp.from_bits x raw ?
     if at < tail
-      di32_sum(i2, b2, i1, b1, x, b0, o2, a2, o1, a1, y)?
+      di32_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 y?
       goto store
-    di32_sum(x, b0, i1, b1, i2, b2, o1, a1, o2, a2, y)?
+    di32_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 y?
     store:
     m = y * wet
     term = x * dry
     m += term
     stage = m.bits
-    select.eq(stage, disabled, 0, stage, raw)
-    write_u32_order(dst, at, big, stage)?
+    select.eq stage disabled 0 stage raw
+    write_u32_order dst at big stage?
     i2 = i1
     i1 = x
     o2 = o1
@@ -57,4 +57,4 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
     at +%= 4
   static for (source, offset) in [(i1, 0), (i2, 4), (o1, 8), (o2, 12)]
     stage = source.bits
-    write_u32_order(cache, offset, big, stage)?
+    write_u32_order cache offset big stage?

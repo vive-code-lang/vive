@@ -11,7 +11,7 @@ fn prefix(octet available:word)
 fn record(src:bytes) -> profile level tier depth mono chroma_x chroma_y position:word
   size = src.len
   version = src[0]
-  prefix(version, size)?
+  prefix version size?
   syntax = src[1]
   flags = src[2]
   profile = syntax >> 5

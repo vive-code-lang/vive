@@ -29,7 +29,7 @@ fn emit(output display same slots) -> action slot
     action = 1
     return
   if slots != 0
-    ctz(slot, slots)
+    ctz slot slots
     action = 3
     return
   action = 4
@@ -37,7 +37,7 @@ fn emit(output display same slots) -> action slot
 # Enumerating the set bits visits exactly the slots replaced by this frame.
 fn next(mask) -> slot remaining
   guard 0 < mask
-  ctz(slot, mask)
+  ctz slot mask
   remaining = mask -% 1 & mask
 
 fn drain(slot pending references)

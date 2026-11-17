@@ -60,7 +60,7 @@ fn lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
   q = biquad_mul(s, t, k1)?
   t1 = biquad_add(s, q, h0)?
   term = biquad_mul(s, t1, v2)?
-  biquad_add(s, 0, term, accum)?
+  biquad_add s 0 term accum?
   drop(p)
   p = biquad_mul(s, k0, h1)?
   t0 = biquad_sub(s, t, p)?

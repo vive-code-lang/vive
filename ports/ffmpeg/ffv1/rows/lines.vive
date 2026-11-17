@@ -15,11 +15,11 @@ private fn sample(src, i cell big) -> value
   off = i * cell
   if cell == 2
     raw = if !big then src.u16le[off] else src.u16be[off]
-    sext(value, raw, 16)
+    sext value raw 16
     return
   guard cell == 4
   raw = if !big then src.u32le[off] else src.u32be[off]
-  sext(value, raw, 32)
+  sext value raw 32
 
 private fn store_sample(dst, i cell big, edit v)
   off = i * cell
@@ -48,15 +48,15 @@ fn pixel(q, big left lt top rt ll tt) -> prediction context
   zero, one, two, three, four, q3flag, q4flag = 0, 1, 2, 3, 4, 895, 1151
   a = left ^ 0x8000000000000000
   b = top ^ 0x8000000000000000
-  select.le(low, a, b, left, top)
-  select.le(high, a, b, top, left)
+  select.le low a b left top
+  select.le high a b top left
   mid = left + top - lt
   key = mid ^ 0x8000000000000000
   a = low ^ 0x8000000000000000
-  select.le(mid, key, a, low, mid)
+  select.le mid key a low mid
   key = mid ^ 0x8000000000000000
   b = high ^ 0x8000000000000000
-  select.le(mid, key, b, mid, high)
+  select.le mid key b mid high
   group = quant(q, zero, left, lt, big)?
   t = quant(q, one, lt, top, big)?
   group += t
@@ -138,7 +138,7 @@ private fn write_bits(dst, pos value n) -> end
     guard at < size
     offset = cursor & 7
     free = 8 -% offset
-    select.le(count, left, free, left, free)
+    select.le count left free left free
     part = value >>% left -% count
     mask = (1 <<% count) -% 1
     part &= mask
@@ -159,7 +159,7 @@ private fn read_bits(src, pos stop n) -> value end
   while left
     octet = src[cursor >> 3]
     free = 8 -% (cursor & 7)
-    select.le(count, left, free, left, free)
+    select.le count left free left free
     octet >>%= free -% count
     mask = (1 <<% count) -% 1
     octet &= mask
@@ -246,7 +246,7 @@ fn line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit ru
     result0 = write_bits(dst, pos, wire, n)?
     pos = result0
     drop(result0)
-    ctx_set(bank, ctx, big, updated)?
+    ctx_set bank ctx big updated?
     count +%= 1
     advance:
     x +%= 1
@@ -271,7 +271,7 @@ fn line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits star
   physical = src.len
   n = stop >> 3
   k = stop & 7
-  select.eq(k, k, 0, 0, 1)
+  select.eq k k 0 0 1
   n +%= k
   guard n <= physical
   x, pos, run, mode, count, mask = 0, start, 0, 0, 0, 1
@@ -319,7 +319,7 @@ fn line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits star
     state = ctx_get(bank, ctx, big)?
     drop(n)
     diff, n, updated = rice_get(src, pos, stop, bits, state)?
-    ctx_set(bank, ctx, big, updated)?
+    ctx_set bank ctx big updated?
     pos +%= n
     count +%= 1
     guard adjust != 0, diff < 0x8000000000000000 else apply

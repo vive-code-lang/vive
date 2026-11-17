@@ -12,20 +12,20 @@ extern c hyperbolic_sine(input) -> bits = vbi_sinh
 fn biquad_width(quality kind angle frequency width gain) -> result
   let raw hyper, w f theta a sinw v denom x one two scale:f64
   guard quality <= 1
-  fp.from_bits(sinw, 0)
-  fp.from_bits(w, width)
-  fp.from_bits(f, frequency)
-  fp.from_bits(theta, angle)
-  fp.from_bits(a, gain)
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(two, 0x4000000000000000)
+  fp.from_bits sinw 0
+  fp.from_bits w width
+  fp.from_bits f frequency
+  fp.from_bits theta angle
+  fp.from_bits a gain
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
   if kind == 0
-    select.eq(result, quality, 0, 0, width)
+    select.eq result quality 0 0 width
     return
   if quality != 0
     guard kind == 2 else kind_q
-  invoke sine(angle, raw) ?
-  fp.from_bits(sinw, raw)
+  invoke sine angle raw ?
+  fp.from_bits sinw raw
   drop(raw)
   kind_q:
   if kind == 3
@@ -36,7 +36,7 @@ fn biquad_width(quality kind angle frequency width gain) -> result
     goto emit
   if kind != 1
     guard kind == 5 else check_octave
-    fp.from_bits(scale, 0x408f400000000000)
+    fp.from_bits scale 0x408f400000000000
     w *= scale
   if quality == 0
     denom = two * f
@@ -47,14 +47,14 @@ fn biquad_width(quality kind angle frequency width gain) -> result
   goto emit
   check_octave:
   if kind == 2
-    fp.from_bits(scale, 0x3fd62e42fefa39ef)
+    fp.from_bits scale 0x3fd62e42fefa39ef
     x = scale * w
     x *= theta
     x /= sinw
     raw = x.bits
     drop(x)
-    invoke hyperbolic_sine(raw, hyper) ?
-    fp.from_bits(x, hyper)
+    invoke hyperbolic_sine raw hyper ?
+    fp.from_bits x hyper
     if quality == 0
       v = sinw * x
       goto emit
@@ -70,8 +70,8 @@ fn biquad_width(quality kind angle frequency width gain) -> result
   x += two
   raw = x.bits
   drop(x)
-  invoke square_root(raw, hyper) ?
-  fp.from_bits(x, hyper)
+  invoke square_root raw hyper ?
+  fp.from_bits x hyper
   if quality == 0
     v = sinw / two
     v *= x

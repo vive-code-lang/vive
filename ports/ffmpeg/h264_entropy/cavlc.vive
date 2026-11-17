@@ -33,9 +33,9 @@ private fn group(nc maximum) -> group
       return 5
     15 | 16 =>
       guard nc <= 16
-      select.lt(group, nc, 2, 0, 1)
-      select.lt(group, nc, 4, group, 2)
-      select.lt(group, nc, 8, group, 3)
+      select.lt group nc 2 0 1
+      select.lt group nc 4 group 2
+      select.lt group nc 8 group 3
     _ => fail
 
 # Decode one signed level. In escape mode the suffix width depends on the
@@ -46,7 +46,7 @@ private fn level(src, edit pos, limit, edit suffix, first) -> level
   width = suffix
   if prefix < 15
     if prefix == 14
-      select.eq(width, suffix, 0, 4, suffix)
+      select.eq width suffix 0 4 suffix
     code = prefix <<% suffix
     goto read
   width = prefix -% 3
@@ -62,8 +62,8 @@ private fn level(src, edit pos, limit, edit suffix, first) -> level
   odd = code & 1
   mag = (code >> 1) +% 1
   neg = 0 -% mag
-  select.eq(level, odd, 1, neg, mag)
-  select.eq(suffix, suffix, 0, 1, suffix)
+  select.eq level odd 1 neg mag
+  select.eq suffix suffix 0 1 suffix
   x = suffix -% 1
   threshold = 3 <<% x
   guard suffix < 6, threshold < mag else done
@@ -113,11 +113,11 @@ private fn levels(src, edit pos, limit maximum total ones i, edit suffix, edit b
     if i < ones
       width = 1
       sign = h264_field(src, edit pos, limit, width)?
-      select.eq(level, sign, 0, 1, 0xffffffffffffffff)
+      select.eq level sign 0 1 0xffffffffffffffff
       goto descend
     first = 0
     if i == ones
-      select.lt(first, ones, 3, 2, 0)
+      select.lt first ones 3 2 0
     level = level(src, edit pos, limit, edit suffix, first)?
     descend:
     nexti = i + 1
@@ -138,7 +138,7 @@ arithmetic checked
 namespace
 
 fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
-  h264_bit_window(src, start, limit)?
+  h264_bit_window src start limit?
   guard 68 <= block.len
   group = cavlc_group(nc, maximum)?
   pos = start

@@ -5,7 +5,7 @@ places: word
 private fn planar_coefficient(edit value cy, kind)
   if kind != 0
     value +%= 4
-    sar(value, value, 3, 64)
+    sar value value 3 64
     return
   value <<%= 16
   value +%= 32768
@@ -35,12 +35,12 @@ fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
     moff = 0
     goto prepare
   mcy = 76309
-  select.eq(moff, kind, 1, 16, 8192)
+  select.eq moff kind 1 16 8192
   prepare:
   static for field in [mgu, mgv]
     field = 0 -% field
   static for item in [mr, mb, mgu, mgv]
-    invoke planar_coefficient(item, mcy, kind) ?
+    invoke planar_coefficient item mcy kind ?
   if kind != 0
     mcy +%= 4
     mcy >>= 3
@@ -56,15 +56,15 @@ fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
   return mcy, mr, mb, mgu, mgv, moff
 
 private fn planar_clip(edit value)
-  select.lt(value, value, 0x8000000000000000, value, 0)
-  select.le(value, value, 255, value, 255)
+  select.lt value value 0x8000000000000000 value 0
+  select.le value value 255 value 255
 
 arithmetic wrapping
 
 private fn planar_delta(edit c, sample) -> delta
   delta = sample * c
-  sar(delta, delta, 16, 64)
-  sar(neutral, c, 9, 64)
+  sar delta delta 16 64
+  sar neutral c 9 64
   delta -= neutral
 
 # kind 0 is FFmpeg's integer lookup, 1 its AArch64 direct integer transform,
@@ -72,13 +72,13 @@ private fn planar_delta(edit c, sample) -> delta
 fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   if kind != 0
     guard kind == 1 -> fast, full
-  invoke planar_clip(u) ?
-  invoke planar_clip(v) ?
-  planar_delta(rv, v, r)?
-  planar_delta(gu, u, g)?
-  planar_delta(gv, v, t)?
+  invoke planar_clip u ?
+  invoke planar_clip v ?
+  planar_delta rv v r?
+  planar_delta gu u g?
+  planar_delta gv v t?
   g += t
-  planar_delta(bu, u, b)?
+  planar_delta bu u b?
   static for field in [r, g, b]
     field += y
     field = field * cy + off
@@ -89,13 +89,13 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   u -= 128
   v -= 128
   y *= cy
-  sar(y, y, 12, 64)
+  sar y y 12 64
   static for (source, target, value) in [(r, v, rv), (g, u, gu), (t, v, gv)]
     source = target * value
-    sar(source, source, 12, 64)
+    sar source source 12 64
   g += t
   b = u * bu
-  sar(b, b, 12, 64)
+  sar b b 12 64
   y += 1
   static for field in [r, g, b]
     field += y
@@ -109,13 +109,13 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   b = u * bu + y
   # Stock accumulates in an unsigned C word, then clips its signed result.
   static for field in [r, g, b]
-    sext(field, field, 32)
+    sext field field 32
   shift = 22
   clip:
   static for field in [r, g, b]
-    sar(field, field, shift, 64)
+    sar field field shift 64
   static for item in [r, g, b]
-    invoke planar_clip(item) ?
+    invoke planar_clip item ?
   rgb = r << 16
   g <<= 8
   rgb = rgb + g + b

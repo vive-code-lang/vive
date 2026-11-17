@@ -16,7 +16,7 @@ fn filter_next(input:bytes) -> total start
   scan:
   if pos != n
     remaining = n - pos
-    header(input[pos,remaining], width, _, _, kind, _, _)?
+    header input[pos,remaining] width _ _ kind _ _?
     if 0x8184 >> kind & 1 != 0
       pos += width
       drop width, kind
@@ -34,7 +34,7 @@ fn filter_plan(input:bytes) -> size offset fragmented
   scan:
   guard pos != n else done
   remaining = n - pos
-  filter_next(input[pos,remaining], end, lead)?
+  filter_next input[pos,remaining] end lead?
   guard end != lead else done
   at = pos + lead
   if length == 0

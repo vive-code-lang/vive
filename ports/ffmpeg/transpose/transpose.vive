@@ -46,8 +46,8 @@ private fn rgba_pair_rows: square8_1_signature
   shift, mask = 32, 0xffffffff
   static for (source, target) in [(r0, r1), (r2, r3), (r4, r5), (r6, r7)]
     transpose_pair(edit source, edit target, shift, mask)?
-  invoke write_rgba_row(dst[d,32], r0, r2, r4, r6) ?
-  invoke write_rgba_row(dst[next,32], r1, r3, r5, r7) ?
+  invoke write_rgba_row dst[d,32] r0 r2 r4 r6 ?
+  invoke write_rgba_row dst[next,32] r1 r3 r5 r7 ?
 
 private fn rgba_tile: square8_1_signature
   s, d = s0, d0

@@ -63,4 +63,4 @@ fn optional_signed: vp8_signature
   mag = literal(src, edit state, width)?
   sign = bit(src, edit state, prob)?
   neg = 0 -% mag
-  select.eq(value, sign, 0, mag, neg)
+  select.eq value sign 0 mag neg

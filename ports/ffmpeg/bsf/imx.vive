@@ -10,4 +10,4 @@ fn bsf_imx_write(packet:bytes, edit dst:mutbytes)
   guard size <= room
   write dst[0] u64be(0x060e2b3401020101, 0x0d01030105010100)
   dst.u32be[16] = (size & 0xffffff | 0x83000000)
-  byte_copy(packet, dst[20,size], _)?
+  byte_copy packet dst[20,size] _?

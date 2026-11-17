@@ -66,12 +66,12 @@ private fn keep_rgba(v)
   return
 
 private fn to_gray(edit v)
-  luma14(v, y)?
+  luma14 v y?
   gray8(edit y)?
   v = y
 
 private fn to_gray16(edit v)
-  luma14(v, y)?
+  luma14 v y?
   round = 4
   gray16(edit y, round)?
   v = y
@@ -85,7 +85,7 @@ private fn alpha16(edit v)
   v += low
 
 private fn to_ya(edit v)
-  luma14(v, y)?
+  luma14 v y?
   gray8(edit y)?
   alpha16(edit v)?
   down16(edit v)?
@@ -93,7 +93,7 @@ private fn to_ya(edit v)
   v = y + v
 
 private fn to_ya16(edit v)
-  luma14(v, y)?
+  luma14 v y?
   round = 0
   gray16(edit y, round)?
   alpha16(edit v)?

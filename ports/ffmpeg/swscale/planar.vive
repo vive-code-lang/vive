@@ -8,22 +8,22 @@ places: word
 # Unsampled 4:4:4 uses the full-chroma matrix without allocating filter rows.
 private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit layout matrix range kind sub w, h y0 u0 v0 d0 ys us vs ds bpp)
   let cy rv bu gu gv off rgb
-  sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
+  sws_yuv_matrix .. rv bu gu gv off ?
   written_w = w & 0xfffffffffffffffe
-  select.eq(written_w, sub, 2, w, written_w)
+  select.eq written_w sub 2 w written_w
   y = 0
   while y < h
     yr = y *% ys +% y0
     dr = y *% ds +% d0
     row = y >> 1
-    select.eq(row, sub, 0, row, y)
+    select.eq row sub 0 row y
     ur = row *% us +% u0
     vr = row *% vs +% v0
     x = 0
     while x < written_w
       l = yplane[yr +% x]
       col = x >> 1
-      select.eq(col, sub, 2, x, col)
+      select.eq col sub 2 x col
       u = uplane[ur +% col]
       v = vplane[vr +% col]
       guard kind == 2 else write
@@ -31,37 +31,37 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
       static for field in [u, v]
         field = field -% 128 <<% 9
       write:
-      sws_yuv_rgb(kind, l, ..) ?
+      sws_yuv_rgb kind l .. ?
       pos = x *% bpp +% dr
-      sws_rgb_write(..) ?
+      sws_rgb_write .. ?
       drop(rgb)
       x +%= 1
     y +%= 1
 
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
   let y0 u0 v0 d0 ye ue ve de
-  sws_planar_shape(..) ?
+  sws_planar_shape .. ?
   guard sub <= 2, layout <= 5, location <= 6, arithmetic <= 1
-  select.le(bpp, layout, 1, 3, 4)
+  select.le bpp layout 1 3 4
   row = w *% bpp
   cw = w +% 1 >> 1
-  select.eq(cw, sub, 2, w, cw)
+  select.eq cw sub 2 w cw
   ch = h +% 1 >> 1
-  select.eq(ch, sub, 0, ch, h)
+  select.eq ch sub 0 ch h
   expand PlaneExtents()
   n = dst.len
-  sws_plane_extent(n, ds, .., d0, de) ?
+  sws_plane_extent n ds .. d0 de ?
   guard sub == 2 else select
   kind = 2
   goto direct
   select:
   guard (h & 1) == 0 else filter
   n = w & 15
-  select.eq(kind, n, 0, arithmetic, 0)
+  select.eq kind n 0 arithmetic 0
   direct:
-  planar_direct(y, u, v, ..) ?
+  planar_direct y u v .. ?
   goto done
   filter:
-  sws_chroma_rgb(..) ?
+  sws_chroma_rgb .. ?
   done:
   written = de

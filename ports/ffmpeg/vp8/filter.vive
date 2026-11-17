@@ -77,32 +77,32 @@ private fn filter_sample(edit img, edge step threshold interior hev simple outer
   wide_pair:
   weight = i *% 9
   delta = (27 -% weight) *% a +% 63
-  sar(delta, delta, 7, 64)
+  sar delta delta 7 64
   off = i *% step
   at = edge -% off -% step
-  adjust(img, at, delta)?
+  adjust img at delta?
   at = edge +% off
   delta = 0 -% delta
-  adjust(img, at, delta)?
+  adjust img at delta?
   i +%= 1
   guard i < 3 -> wide_pair, done
   narrow:
   static for (source, offset) in [(f1, 4), (f2, 3)]
     source = a +% offset
     signed_clip(edit source)?
-    sar(source, source, 3, 64)
+    sar source source 3 64
   at = edge -% step
-  adjust(img, at, f2)?
+  adjust img at f2?
   delta = 0 -% f1
-  adjust(img, edge, delta)?
+  adjust img edge delta?
   guard include != 1 else done
   delta = f1 +% 1
-  sar(delta, delta, 1, 64)
+  sar delta delta 1 64
   at -%= step
-  adjust(img, at, delta)?
+  adjust img at delta?
   at = edge +% step
   delta = 0 -% delta
-  adjust(img, at, delta)?
+  adjust img at delta?
   done:
 
 arithmetic wrapping
@@ -119,9 +119,9 @@ private fn filter_plane(edit img, stride dim mx my level interior hev simple inn
   base = my * dim * stride + (mx * dim)
   axis = 0
   repeat
-    select.eq(normal, axis, 0, 1, stride)
-    select.eq(along, axis, 0, stride, 1)
-    select.eq(coord, axis, 0, mx, my)
+    select.eq normal axis 0 1 stride
+    select.eq along axis 0 stride 1
+    select.eq coord axis 0 mx my
     offset = 0
     repeat
       if offset == 0
@@ -151,15 +151,15 @@ fn filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
     at = mb[0] <<% 1
     at +%= 24
     delta = cfg.u16le[at]
-    sext(delta, delta, 16)
+    sext delta delta 16
     v = cfg[2]
-    select.eq(level, v, 0, level, 0)
+    select.eq level v 0 level 0
     level +%= delta
   guard cfg[6] != 0 else clip
   ref = mb[21]
   at = (ref <<% 1) +% 36
   delta = cfg.u16le[at]
-  sext(delta, delta, 16)
+  sext delta delta 16
   level +%= delta
   mode = mb[2]
   if ref == 0
@@ -169,7 +169,7 @@ fn filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
   at = (mb[22] <<% 1) +% 44
   mode_delta:
   delta = cfg.u16le[at]
-  sext(delta, delta, 16)
+  sext delta delta 16
   level +%= delta
   clip:
   max = 63
@@ -182,12 +182,12 @@ fn filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
     v = 9 -% sharp
     interior = min(interior, v)
   interior = max(interior, 1)
-  select.lt(hev, level, 15, 0, 1)
+  select.lt hev level 15 0 1
   if key == 1
-    select.le(hev, 40, level, 2, hev)
+    select.le hev 40 level 2 hev
     goto filter
-  select.le(hev, 20, level, 2, hev)
-  select.le(hev, 40, level, 3, hev)
+  select.le hev 20 level 2 hev
+  select.le hev 40 level 3 hev
   filter:
   simple = cfg[3]
   inner = mb[20]

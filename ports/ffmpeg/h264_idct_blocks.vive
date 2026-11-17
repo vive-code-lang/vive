@@ -14,10 +14,10 @@ places block dst pixels:mutbytes
 private fn coeff(data, pos unit) -> val
   if unit == 1
     val = data.u16le[pos]
-    sext(val, val, 16)
+    sext val val 16
     return
   val = data.u32le[pos]
-  sext(val, val, 32)
+  sext val val 32
 
 private fn put_coeff(data:mutbytes, pos unit, edit val)
   if unit == 1
@@ -31,10 +31,10 @@ arithmetic wrapping
 
 private fn add_sample(pixels, pos unit maxval delta)
   sample = if unit == 1 then pixels[pos] else pixels.u16le[pos]
-  sar(clipped, delta, 6, 32)
+  sar clipped delta 6 32
   sample += clipped
   clipped = min(maxval, sample)
-  select.lt(sample, sample, 0x8000000000000000, clipped, 0)
+  select.lt sample sample 0x8000000000000000 clipped 0
   if unit == 1
     pixels[pos] = sample
     return
@@ -54,14 +54,14 @@ private fn transform4(data, pos step unit) -> y0 y1 y2 y3
   let x0 x1 x2
   at = pos
   static for x in [x0, x1, x2]
-    coeff(data, at, unit, x)?
+    coeff data at unit x?
     at += step
-  coeff(data, at, unit, x3)?
+  coeff data at unit x3?
   a0 = x0 + x2
   a1 = x0 - x2
-  sar(a2, x1, 1, 32)
+  sar a2 x1 1 32
   a2 -= x3
-  sar(a3, x3, 1, 32)
+  sar a3 x3 1 32
   a3 = x1 + a3
   y0 = a0 + a3
   y1 = a1 + a2
@@ -74,55 +74,55 @@ private fn line4: line4_signature
   if pass != 0
     guard pass == 2 else second
     static for y in [y0, y1, y2, y3]
-      sext(y, y, 16)
+      sext y y 16
     goto second
   static for y in [y0, y1, y2]
-    invoke put_coeff(block, dst, unit, y) ?
+    invoke put_coeff block dst unit y ?
     dst += outstep
-  invoke put_coeff(block, dst, unit, y3) ?
+  invoke put_coeff block dst unit y3 ?
   return
   second:
   static for y in [y0, y1, y2]
-    add_sample(pixels, dst, unit, maxval, y)?
+    add_sample pixels dst unit maxval y?
     dst += outstep
-  add_sample(pixels, dst, unit, maxval, y3)?
+  add_sample pixels dst unit maxval y3?
 
 private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7
   let x0 x1 x2 x3 x4 x5 x6
   at = pos
   static for x in [x0, x1, x2, x3, x4, x5, x6]
-    coeff(data, at, unit, x)?
+    coeff data at unit x?
     at += step
-  coeff(data, at, unit, x7)?
+  coeff data at unit x7?
   a0 = x0 + x4
   a2 = x0 - x4
-  sar(a4, x2, 1, 32)
+  sar a4 x2 1 32
   a4 -= x6
-  sar(a6, x6, 1, 32)
+  sar a6 x6 1 32
   a6 += x2
   b0 = a0 + a6
   b2 = a2 + a4
   b4 = a2 - a4
   b6 = a0 - a6
   a1 = x5 - x3 - x7
-  sar(half, x7, 1, 32)
+  sar half x7 1 32
   a1 -= half
   a3 = x1 + x7 - x3
-  sar(half, x3, 1, 32)
+  sar half x3 1 32
   a3 -= half
   a5 = x7 - x1 + x5
-  sar(half, x5, 1, 32)
+  sar half x5 1 32
   a5 += half
   a7 = x3 + x5 + x1
-  sar(half, x1, 1, 32)
+  sar half x1 1 32
   a7 += half
-  sar(b1, a7, 2, 32)
+  sar b1 a7 2 32
   b1 += a1
-  sar(b3, a5, 2, 32)
+  sar b3 a5 2 32
   b3 = a3 + b3
-  sar(b5, a3, 2, 32)
+  sar b5 a3 2 32
   b5 -= a5
-  sar(half, a1, 2, 32)
+  sar half a1 2 32
   b7 = a7 - half
   y0 = b0 + b7
   y1 = b2 + b5
@@ -138,19 +138,19 @@ private fn line8: line4_signature
   y0, y1, y2, y3, y4, y5, y6, y7 = transform8(block, pos, instep, unit)?
   if pass == 0
     static for y in [y0, y1, y2, y3, y4, y5, y6]
-      invoke put_coeff(block, dst, unit, y) ?
+      invoke put_coeff block dst unit y ?
       dst += outstep
-    invoke put_coeff(block, dst, unit, y7) ?
+    invoke put_coeff block dst unit y7 ?
     return
   static for y in [y0, y1, y2, y3, y4, y5, y6]
-    add_sample(pixels, dst, unit, maxval, y)?
+    add_sample pixels dst unit maxval y?
     dst += outstep
-  add_sample(pixels, dst, unit, maxval, y7)?
+  add_sample pixels dst unit maxval y7?
 
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
 private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
-  pixel_size(..) ?
+  pixel_size .. ?
   if side != 4
     guard side == 8
   guard 2 >= mode
@@ -164,21 +164,21 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   n = pixels.len
   guard n >= rowbytes
   pitch = 0 - stride
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  select.lt pitch stride 0x8000000000000000 stride pitch
   avail = n - rowbytes
-  divmod(quo, rem, avail, dim) ?
+  divmod quo rem avail dim ?
   guard quo >= pitch
   guard pitch & unit - 1 == 0
   origin = pitch * dim
-  select.lt(origin, stride, 0x8000000000000000, 0, origin)
+  select.lt origin stride 0x8000000000000000 0 origin
   mask = (1 << depth) - 1
   if mode == 2
     pos = row = 0
     bypass_row:
     col, at = 0, origin
     repeat
-      coeff(block, ..) ?
-      add_bypass(pixels, at, unit, val)?
+      coeff block .. ?
+      add_bypass pixels at unit val?
       drop(val)
       pos += coefsize
       at += unit
@@ -188,23 +188,23 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     row += 1
     guard row < side -> bypass_row, clear
   at = 0
-  coeff(block, at, ..) ?
+  coeff block at .. ?
   val += 32
   if mode == 1
     rem = 0
-    invoke put_coeff(block, at, unit, rem) ?
+    invoke put_coeff block at unit rem ?
     row = 0
     dc_row:
     col, at = 0, origin
     repeat
-      add_sample(pixels, at, unit, mask, val)?
+      add_sample pixels at unit mask val?
       at += unit
       col += 1
     until col >= side
     origin += stride
     row += 1
     guard row < side -> dc_row, done
-  put_coeff(block, at, ..) ?
+  put_coeff block at .. ?
   pass, col, instep, outstep = 0, 0, coefficient_row, coefficient_row
   line:
   if pass == 0
@@ -260,19 +260,19 @@ private fn group_position(offsets:bytes, index low limit) -> at
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
 fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind) -> out
-  pixel_size(..) ?
+  pixel_size .. ?
   paired = kind == 5
   if paired == 1
     guard depth == 8
     kind = 3
   guard 4 >= kind
-  select.lt(width, kind, 3, 16, 8)
-  select.eq(height, kind, 3, 8, 16)
-  select.eq(side, kind, 2, 8, 4)
-  select.eq(inc, kind, 2, 4, 1)
-  select.lt(slots, kind, 3, 16, 8)
-  select.eq(slots, kind, 3, 4, slots)
-  select.eq(offsize, kind, 4, 12, slots)
+  select.lt width kind 3 16 8
+  select.eq height kind 3 8 16
+  select.eq side kind 2 8 4
+  select.eq inc kind 2 4 1
+  select.lt slots kind 3 16 8
+  select.eq slots kind 3 4 slots
+  select.eq offsize kind 4 12 slots
   offsize *= 4
   guard offsets.len >= offsize
   guard nnz.len >= 40
@@ -284,15 +284,15 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   n = pixels.len
   guard n >= rowbytes
   pitch = 0 - stride
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  select.lt pitch stride 0x8000000000000000 stride pitch
   guard unit - 1 & pitch == 0
   rem = n - rowbytes
   height -= 1
-  divmod(quo, rem, rem, height) ?
+  divmod quo rem rem height ?
   guard quo >= pitch
   height += 1
   low = (height - side) * pitch
-  select.lt(low, stride, 0x8000000000000000, 0, low)
+  select.lt low stride 0x8000000000000000 0 low
   span = (side - 1) * pitch + (side * unit)
   limit = n - span
   i = pass = total = 0
@@ -305,10 +305,10 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   guard pass != 0 else advance
   select:
   scan = index
-  invoke local_scan8(scan) ?
+  invoke local_scan8 scan ?
   hits = nnz[scan]
   pos = i * coeffslot
-  coeff(block, .., first) ?
+  coeff block .. first ?
   if paired == 1
     scan ^= 1
     hits += nnz[scan]
@@ -328,7 +328,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   full:
   dc = 0
   apply:
-  reconstruct_block(pixels[at,span], block[pos,coeffspan], .., dc, paired, count) ?
+  reconstruct_block pixels[at,span] block[pos,coeffspan] .. dc paired count ?
   total += count
   drop(count)
   advance_one:
@@ -348,9 +348,9 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
   let a b c
   pos = at
   static for field in [a, b, c]
-    coeff(.., field) ?
+    coeff .. field ?
     pos += step
-  coeff(.., d) ?
+  coeff .. d ?
   ab = a + b
   diffab = a - b
   cd = c + d
@@ -362,8 +362,8 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
 
 private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
   result = val * qmul + bias
-  sar(result, result, shift, 32)
-  invoke put_coeff(dst, at, unit, result) ?
+  sar result result shift 32
+  invoke put_coeff dst at unit result ?
 
 private fn dc_column(edit dst, base step half unit qmul a b c d)
   z0 = a + c
@@ -372,21 +372,21 @@ private fn dc_column(edit dst, base step half unit qmul a b c d)
   z3 = b + d
   bias, shift = 128, 8
   val = z0 + z3
-  quantized_dc(dst, base, ..) ?
+  quantized_dc dst base .. ?
   at = base + step
   val = z1 + z2
-  quantized_dc(..) ?
+  quantized_dc .. ?
   at = base + half
   val = z1 - z2
-  quantized_dc(..) ?
+  quantized_dc .. ?
   at += step
   val = z0 - z3
-  quantized_dc(..) ?
+  quantized_dc .. ?
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
 fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
-  pixel_size(..) ?
+  pixel_size .. ?
   step = unit * 2
   static for (offset, source) in [(16, src), (241, dst)]
     need = step * offset
@@ -408,9 +408,9 @@ fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   return 16
 
 private fn dc_pair(block:bytes, at step unit) -> sum diff
-  coeff(block, at, unit, a)?
+  coeff block at unit a?
   next = at + step
-  coeff(block, next, unit, b)?
+  coeff block next unit b?
   sum = a + b
   diff = a - b
 
@@ -418,7 +418,7 @@ private fn dc_pair(block:bytes, at step unit) -> sum diff
 # before reuse of their slots; the remaining AC coefficients stay untouched.
 fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   let u0 v0 u1 v1 u2 v2 u3 v3
-  pixel_size(..) ?
+  pixel_size .. ?
   if rows != 2
     guard rows == 4
   step = unit * 32
@@ -432,14 +432,14 @@ fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   if rows == 2
     bias, shift = 0, 7
     val = u0 + u1
-    quantized_dc(block, zero, ..) ?
+    quantized_dc block zero .. ?
     val = v0 + v1
-    quantized_dc(block, step, ..) ?
+    quantized_dc block step .. ?
     val = u0 - u1
-    quantized_dc(block, pitch, ..) ?
+    quantized_dc block pitch .. ?
     at = pitch + step
     val = v0 - v1
-    quantized_dc(block, ..) ?
+    quantized_dc block .. ?
     return 4
   u2, v2 = dc_pair(block, half, step, unit)?
   at = half + pitch

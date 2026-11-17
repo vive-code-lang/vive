@@ -37,7 +37,7 @@ private fn edges(img:bytes, edge:mutbytes, stride x y dim)
   save_corner:
   edge[36] = value
   n = 0
-  select.eq(limit, dim, 4, 8, dim)
+  select.eq limit dim 4 8 dim
   repeat
     guard y == 0 else has_top
     repeat
@@ -70,7 +70,7 @@ arithmetic checked
 
 fn prediction(edit img edge:mutbytes, stride x y dim mode)
   let code
-  edges(img, edge, stride, x, y, dim)?
+  edges img edge stride x y dim?
   max, dc = 255, 0
   guard mode == 0 else raster
   n = count = sum = 0
@@ -94,7 +94,7 @@ fn prediction(edit img edge:mutbytes, stride x y dim mode)
     goto raster
   v = count >> 1
   sum +%= v
-  divmod(dc, v, sum, count) ?
+  divmod dc v sum count ?
   raster:
   py = 0
   c = edge[36]
@@ -112,10 +112,10 @@ fn prediction(edit img edge:mutbytes, stride x y dim mode)
         clip(edit v, max)?
         goto write
       if dim != 4
-        select.eq(v, mode, 2, t, l)
+        select.eq v mode 2 t l
         goto write
       index = (mode -% 2 <<% 4) +% (py <<% 2) +% px
-      invoke vp8_stencils(index) ?
+      invoke vp8_stencils index ?
       right = index & 15
       middle = index >> 4 & 15
       left = (index >> 8) +% 48

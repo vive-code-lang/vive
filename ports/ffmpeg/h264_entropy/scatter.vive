@@ -9,9 +9,9 @@ fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:wor
   guard count <= maximum
   guard count != 0 else done
   guard maximum <= scan.len
-  select.eq(unit, wide, 0, 2, 4)
+  select.eq unit wide 0 2 4
   bytes = plane.len
-  select.eq(cap, wide, 0, 1, 2)
+  select.eq cap wide 0 1 2
   cap = bytes >>% cap
   fs = factors.len
   if fs != 0
@@ -34,7 +34,7 @@ fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:wor
       factor = if !big then factors.u32le[at] else factors.u32be[at]
       # Stock applies the multiplication/add in uint32, then shifts signed int32.
       value = value *% factor +% 32
-      sar(value, value, 6, 32)
+      sar value value 6 32
     if wide == 0
       value &= 65535
       if !big

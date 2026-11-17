@@ -7,22 +7,22 @@ places: word
 
 private fn section_read(src:bytes, at big single) -> out
   if single == 0
-    read_u64_order(src, at, big, out)?
+    read_u64_order src at big out?
     return
-  invoke read_u32_order(src, at, big, out) ?
+  invoke read_u32_order src at big out ?
 
 private fn section_write(edit dst:mutbytes, at big single bits)
   if single == 0
-    write_u64_order(dst, at, big, bits)?
+    write_u64_order dst at big bits?
     return
-  invoke write_u32_order(dst, at, big, bits) ?
+  invoke write_u32_order dst at big bits ?
 
 arithmetic wrapping
 
 private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s)
   let a0 b0 w0 dry
   guard mode in 1..7
-  select.eq(width, s, 0, 8, 4)
+  select.eq width s 0 8 4
   mask = width - 1
   n = dst.len
   guard n & mask == 0
@@ -34,18 +34,18 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     tmp = field.len
     guard cap <= tmp
   tmp = cache.len
-  select.eq(cap, mode, 2, 4, 2)
+  select.eq cap mode 2 4 2
   cap *= width
   guard cap <= tmp
-  biquad_finite_row(src, dst, cache, n, cap, width, big)?
-  section_read(a, 0, big, s, a0)?
+  biquad_finite_row src dst cache n cap width big?
+  section_read a 0 big s a0?
   a1 = section_read(a, width, big, s)?
   tmp = width << 1
   a2 = section_read(a, tmp, big, s)?
-  section_read(b, 0, big, s, b0)?
+  section_read b 0 big s b0?
   b1 = section_read(b, width, big, s)?
   b2 = section_read(b, tmp, big, s)?
-  section_read(cache, 0, big, s, w0)?
+  section_read cache 0 big s w0?
   w1 = section_read(cache, width, big, s)?
   w3 = w2 = 0
   if mode == 2
@@ -55,12 +55,12 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     drop(w3)
     w3 = section_read(cache, at, big, s)?
   if mode < 4
-    select.eq(mask, s, 0, 0x8000000000000000, 0x80000000)
+    select.eq mask s 0 0x8000000000000000 0x80000000
     a1 ^= mask
     a2 ^= mask
-  select.eq(tmp, s, 0, 0x3ff0000000000000, 0x3f800000)
-  select.eq(factor, s, 0, 0x4000000000000000, 0x40000000)
-  invoke biquad_sub(s, tmp, wet, dry) ?
+  select.eq tmp s 0 0x3ff0000000000000 0x3f800000
+  select.eq factor s 0 0x4000000000000000 0x40000000
+  invoke biquad_sub s tmp wet dry ?
   at = 0
   while at < n
     if separate == 0
@@ -87,12 +87,12 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     raw:
     dry_input = x
     output:
-    invoke biquad_product_sum(s, sum, wet, dry_input, dry, output) ?
-    select.eq(output, disabled, 0, output, dry_input)
+    invoke biquad_product_sum s sum wet dry_input dry output ?
+    select.eq output disabled 0 output dry_input
     section_write(edit dst, at, big, s, output)?
     drop sum, dry_input, output, x
     at += width
-  invoke section_write(cache, 0, big, s, w0) ?
+  invoke section_write cache 0 big s w0 ?
   section_write(edit cache, width, big, s, w1)?
   if mode == 2
     tmp = width << 1
@@ -104,7 +104,7 @@ signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet d
 namespace biquad_section
 
 fn f64: section_signature
-  section_row(.., 0) ?
+  section_row .. 0 ?
 
 fn f32: section_signature
-  section_row(.., 1) ?
+  section_row .. 1 ?

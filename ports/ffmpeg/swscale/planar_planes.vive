@@ -1,10 +1,10 @@
 fragment PlaneExtents()
   n = y.len
-  sws_plane_extent(n, ys, w, h, y0, ye)?
+  sws_plane_extent n ys w h y0 ye?
   n = u.len
-  sws_plane_extent(n, us, cw, ch, u0, ue)?
+  sws_plane_extent n us cw ch u0 ue?
   n = v.len
-  sws_plane_extent(n, vs, cw, ch, v0, ve)?
+  sws_plane_extent n vs cw ch v0 ve?
 
 places: word
 
@@ -35,5 +35,5 @@ fn plane_extent(length, edit stride, row h) -> first extent
   rest = h - 1
   guard rest <= n
   last = rest * mag
-  select.lt(first, stride, 0x8000000000000000, 0, last)
+  select.lt first stride 0x8000000000000000 0 last
   extent = last + row

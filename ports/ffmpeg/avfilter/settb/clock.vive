@@ -18,24 +18,24 @@ private fn positive_int(x) -> yes
 
 fn settb_config(ctx src_num src_den rate invalid) -> result
   let bits code n d yes
-  geometry(..) ?
-  invoke variable(ctx, 0, 1, 1000000) ?
-  invoke variable(ctx, 1, src_num, src_den) ?
-  invoke variable(ctx, 2, rate, 1) ?
-  evaluate(..) ?
+  geometry .. ?
+  invoke variable ctx 0 1 1000000 ?
+  invoke variable ctx 1 src_num src_den ?
+  invoke variable ctx 2 rate 1 ?
+  evaluate .. ?
   if (code >> 63) == 0
-    invoke rational(bits, 2147483647, n, d) ?
-    positive_int(n, yes)?
+    invoke rational bits 2147483647 n d ?
+    positive_int n yes?
     guard yes == 1 else bad_time
     drop(yes)
-    positive_int(d, yes)?
+    positive_int d yes?
     guard yes == 1 else bad_time
-    invoke configured(ctx, n, d) ?
+    invoke configured ctx n d ?
     return 0
-  invalid_expression(..) ?
+  invalid_expression .. ?
   return code
   bad_time:
-  invalid_ratio(..) ?
+  invalid_ratio .. ?
   result = invalid
 
 # A changed clock uses FFmpeg's original nearest rescale for every input value.
@@ -43,7 +43,7 @@ fn settb_config(ctx src_num src_den rate invalid) -> result
 fn settb_pts(pts sn sd dn dd) -> out traced
   if sd != 0
     guard (sn *% dd) != (dn *% sd) else same
-  av_rescale_q_rnd(pts, .., 5, out) ?
+  av_rescale_q_rnd pts .. 5 out ?
   traced = 1
   return
   same:
@@ -66,12 +66,12 @@ extern c request(ctx) = ff_vive_settb_request
 places frame:TimedFrame
 
 private fn discard(take frame)
-  unpack(frame, raw)
-  release(..) either
+  unpack frame raw
+  release .. either
 
 private fn emit(take frame, ctx) -> rc
-  unpack(frame, raw)
-  send(.., rc) ?
+  unpack frame raw
+  send .. rc ?
 
 private fn changed_pts(ctx pts sn sd dn dd) -> out
   let show
@@ -85,38 +85,38 @@ private fn changed_pts(ctx pts sn sd dn dd) -> out
 
 private fn forward(take frame, raw ctx sn sd dn dd bug) -> rc
   let pts duration
-  fields(..) else refused
-  changed_pts(.., next) else refused
-  av_rescale_q_rnd(duration, .., 5, length) else refused
-  set_stamp(raw, next, length) else refused
-  emit(..) ?
+  fields .. else refused
+  changed_pts .. next else refused
+  av_rescale_q_rnd duration .. 5 length else refused
+  set_stamp raw next length else refused
+  emit .. ?
   return
   refused:
-  discard(frame) either
+  discard frame either
   rc = bug
 
 fn settb_activate(ctx sn sd dn dd idle bug) -> rc
   let back raw count code pts done need, frame
-  invoke backwards(ctx, back) ?
+  invoke backwards ctx back ?
   if back == 0
-    take(.., count) ?
+    take .. count ?
     guard (count >> 63) == 0 else failed
     if count != 0
       token = raw
-      pack(frame, token)
-      forward(..) ?
+      pack frame token
+      forward .. ?
       return
-    ack(ctx, code, ..) ?
+    ack ctx code .. ?
     if done
       scaled = changed_pts(ctx, pts, sn, sd, dn, dd)?
-      invoke end_output(ctx, code, scaled) ?
+      invoke end_output ctx code scaled ?
       return 0
-    invoke wanted(ctx, need) ?
+    invoke wanted ctx need ?
     if need != 0
-      request(..) ?
+      request .. ?
       return 0
     return idle
-  invoke stop_input(ctx, back) ?
+  invoke stop_input ctx back ?
   return 0
   failed:
   rc = count

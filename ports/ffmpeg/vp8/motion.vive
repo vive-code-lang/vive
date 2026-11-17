@@ -36,7 +36,7 @@ private fn subpixel(plane:bytes, pos step phase linear) -> sample
   repeat
     v = plane[at]
     weight = table +% i
-    invoke vp8_mc_weights(weight) ?
+    invoke vp8_mc_weights weight ?
     v *%= weight
     if i != 1
       guard i == 4 else add
@@ -48,7 +48,7 @@ private fn subpixel(plane:bytes, pos step phase linear) -> sample
     at +%= step
     i +%= 1
   until i >= end
-  sar(acc, acc, 7, 64)
+  sar acc acc 7 64
   max = 255
   clip(edit acc, max)?
   sample = acc

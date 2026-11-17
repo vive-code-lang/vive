@@ -4,13 +4,13 @@ import sample_io.vive
 places: word
 
 private fn tap(table:bytes, index big) -> value:f64
-  read_u64_order(table, index, big, word)?
-  fp.from_bits(value, word)
+  read_u64_order table index big word?
+  fp.from_bits value word
 
 private fn put_tap(edit table:mutbytes, index big, edit value:f64)
   let word
   word = value.bits
-  write_u64_order(table, index, big, word)?
+  write_u64_order table index big word?
 
 namespace biquad
 
@@ -18,9 +18,9 @@ fn normalize(edit a b:mutbytes, normalize big)
   let a0 a1 a2 b0 b1 b2 den num factor:f64
   expand RequireCoefficients()
   static for (source, target, value, field) in [(a, a0, a1, a2), (b, b0, b1, b2)]
-    tap(source, 0, big, target)?
-    tap(source, 8, big, value)?
-    tap(source, 16, big, field)?
+    tap source 0 big target?
+    tap source 8 big value?
+    tap source 16 big field?
   static for field in [a1, a2, b0, b1, b2, a0]
     field /= a0
   guard normalize != 0 else save
@@ -36,22 +36,22 @@ fn normalize(edit a b:mutbytes, normalize big)
     b *= factor
   save:
   static for (source, offset, target) in [(a, 0, a0), (a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
-    invoke put_tap(source, offset, big, target) ?
+    invoke put_tap source offset big target ?
 
 # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
 fn transform(edit a b:mutbytes, mode big)
   let a1 a2 b0 b1 b2 first second v0 v1 v2 tmp one:f64
   expand RequireCoefficients()
   static for (source, offset, target) in [(a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
-    tap(source, offset, big, target)?
+    tap source offset big target?
   if mode == 4
-    fp.from_bits(one, 0x3ff0000000000000)
+    fp.from_bits one 0x3ff0000000000000
     tmp = one + a2
     first = a1 / tmp
     n = a2.bits
-    fp.from_bits(second, n)
+    fp.from_bits second n
     n = b2.bits
-    fp.from_bits(v2, n)
+    fp.from_bits v2 n
     tmp = v2 * a1
     v1 = b1 - tmp
     tmp = v1 * first
@@ -67,10 +67,10 @@ fn transform(edit a b:mutbytes, mode big)
   tmp = a2 * b0
   v1 = b2 - tmp
   n = b0.bits
-  fp.from_bits(v2, n)
+  fp.from_bits v2 n
   save:
   static for (source, offset, target) in [(a, 8, first), (a, 16, second), (b, 0, v0), (b, 8, v1), (b, 16, v2)]
-    invoke put_tap(source, offset, big, target) ?
+    invoke put_tap source offset big target ?
 
 fn taps_f32(src:bytes, edit dst:mutbytes, big)
   let bits, wide:f64, small:f32
@@ -78,10 +78,10 @@ fn taps_f32(src:bytes, edit dst:mutbytes, big)
   guard 12 <= dst.len
   to = pos = 0
   while pos < 24
-    tap(src, pos, big, wide)?
-    fp.convert(small, wide)
+    tap src pos big wide?
+    fp.convert small wide
     bits = small.bits
-    invoke write_u32_order(dst, to, big, bits) ?
+    invoke write_u32_order dst to big bits ?
     drop(wide)
     pos +%= 8
     to +%= 4

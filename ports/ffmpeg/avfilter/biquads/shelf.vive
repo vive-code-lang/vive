@@ -14,38 +14,38 @@ namespace biquad
 
 fn shelf_beta(gain_bits) -> result
   let gain one left right:f64, raw
-  fp.from_bits(gain, gain_bits)
-  fp.from_bits(one, 0x3ff0000000000000)
+  fp.from_bits gain gain_bits
+  fp.from_bits one 0x3ff0000000000000
   left = gain * gain
   left += one
   right = gain - one
   right *= right
   left -= right
   raw = left.bits
-  invoke shelf_sqrt(raw, result) ?
+  invoke shelf_sqrt raw result ?
 
 # Low and high one-pole shelves differ in ro and the signs of their middle taps.
 fn shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
   let one zero half gain ro plus minus alpha n temp root beta0 beta1 a0 a1 b0 b1:f64, raw
-  pair_room(a, b)?
+  pair_room a b?
   guard high <= 1, 0 < gain_bits, gain_bits < 0x7ff0000000000000
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(zero, 0)
-  fp.from_bits(half, 0x3fe0000000000000)
-  fp.from_bits(gain, gain_bits)
-  fp.from_bits(ro, ro_bits)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits gain gain_bits
+  fp.from_bits ro ro_bits
   plus = one + gain
   minus = one - gain
   if gain_bits == 0x3ff0000000000000
-    fp.from_bits(alpha, 0)
+    fp.from_bits alpha 0
     goto weights
   temp = gain - one
   n = plus / temp
   temp = n * n
   temp -= one
   raw = temp.bits
-  invoke shelf_sqrt(raw, root_bits) ?
-  fp.from_bits(root, root_bits)
+  invoke shelf_sqrt raw root_bits ?
+  fp.from_bits root root_bits
   if 0x3ff0000000000000 < gain_bits
     alpha = n - root
     goto weights
@@ -77,15 +77,15 @@ fn shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
 
 fn shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bits big)
   let one two negtwo gain trig term negative_term alpha plus minus pc mc left right a0 a1 a2 b0 b1 b2 scale:f64
-  pair_room(a, b)?
+  pair_room a b?
   guard high <= 1
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(two, 0x4000000000000000)
-  fp.from_bits(negtwo, 0xc000000000000000)
-  fp.from_bits(gain, gain_bits)
-  fp.from_bits(trig, cosine)
-  fp.from_bits(term, beta_bits)
-  fp.from_bits(alpha, alpha_bits)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
+  fp.from_bits negtwo 0xc000000000000000
+  fp.from_bits gain gain_bits
+  fp.from_bits trig cosine
+  fp.from_bits term beta_bits
+  fp.from_bits alpha alpha_bits
   negative_term = -term
   static for field in [negative_term, term]
     field *= alpha
@@ -122,13 +122,13 @@ fn shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bits big)
 # The three output mixes are low shelf, high shelf and tilt shelf.
 fn shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big)
   let g root q gain one k m0 m1 m2:f64
-  pair_room(a, m)?
+  pair_room a m?
   guard shape <= 2
-  fp.from_bits(g, tangent)
-  fp.from_bits(root, sqrt_gain)
-  fp.from_bits(q, quality)
-  fp.from_bits(gain, gain_bits)
-  fp.from_bits(one, 0x3ff0000000000000)
+  fp.from_bits g tangent
+  fp.from_bits root sqrt_gain
+  fp.from_bits q quality
+  fp.from_bits gain gain_bits
+  fp.from_bits one 0x3ff0000000000000
   k = one / q
   if shape == 1
     g *= root
@@ -148,7 +148,7 @@ fn shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big)
     static for m in [m1, m2]
       m /= gain
     goto store
-  fp.from_bits(m0, 0x3ff0000000000000)
+  fp.from_bits m0 0x3ff0000000000000
   store:
   zdf_taps(edit a, big, edit g, edit k)?
   coefficients(edit m, big, edit m0, edit m1, edit m2)?
@@ -156,13 +156,13 @@ fn shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big)
 fn tilt_gain(edit b:mutbytes, gain_bits big)
   let raw, gain b0 b1 b2:f64
   guard 24 <= b.len
-  fp.from_bits(gain, gain_bits)
+  fp.from_bits gain gain_bits
   static for (offset, source) in [(0, b0), (8, b1)]
-    read_u64_order(b, offset, big, raw)?
-    fp.from_bits(source, raw)
+    read_u64_order b offset big raw?
+    fp.from_bits source raw
     drop(raw)
-  read_u64_order(b, 16, big, raw)?
-  fp.from_bits(b2, raw)
+  read_u64_order b 16 big raw?
+  fp.from_bits b2 raw
   static for b in [b0, b1, b2]
     b /= gain
   coefficients(edit b, big, edit b0, edit b1, edit b2)?

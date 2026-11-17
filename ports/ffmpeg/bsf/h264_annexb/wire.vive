@@ -26,7 +26,7 @@ private fn annexb_put(src, edit dst, edit at, prefix emit)
     write dst[edit at] u16be(0)
     dst[at] = 1
     copy:
-    invoke byte_copy(src, dst[padded,size], copied) ?
+    invoke byte_copy src dst[padded,size] copied ?
   at = next
 
 # FFmpeg grows the partially built header after each validated SPS/PPS.
@@ -52,7 +52,7 @@ fn annexb_config(src, job) -> width split total status
     guard size <= remaining
     if part == 0
       guard size < remaining
-    invoke grow_config(job, cursor, size, at, rc) ?
+    invoke grow_config job cursor size at rc ?
     guard rc < 0x8000000000000000 else failed
     drop(rc)
     at += 4
@@ -107,11 +107,11 @@ fn plan(src, width job initial sps pps) -> changed total
     span(src, pos, width, edit body, edit size, edit kind, edit second)?
     if kind != 7
       guard kind == 8 -> save_p, normal
-    save_set(.., first_s, body, size) ?
+    save_set .. first_s body size ?
     first_s, dirty = 0, 1
     goto advance
     save_p:
-    save_set(.., first_p, body, size) ?
+    save_set .. first_p body size ?
     first_p, dirty = 0, 1
     goto advance
     normal:
@@ -119,11 +119,11 @@ fn plan(src, width job initial sps pps) -> changed total
     next, sets, note = decide(kind, second, state, sps, pps)?
     state = next
     flag = sets & 1
-    select.eq(add_s, flag, 0, 0, sps)
+    select.eq add_s flag 0 0 sps
     flag = sets & 2
-    select.eq(add_p, flag, 0, 0, pps)
+    select.eq add_p flag 0 0 pps
     at = at + add_s + add_p
-    prefix(..) ?
+    prefix .. ?
     at = at + prefix + size
     drop next, sets, note
     advance:
@@ -167,7 +167,7 @@ fn decide(kind second state have_s have_p) -> next insert warning
       idr = 1
     guard p == 0
     if s == 0
-      select.eq(sets, have_s, 0, 0, 1)
+      select.eq sets have_s 0 0 1
       if have_p != 0
         sets += 2
       idr = 0
@@ -196,7 +196,7 @@ fn walk(src sps pps:bytes, edit dst, width initial emit job) -> total final
       next, sets, note = decide(kind, second, state, s, p)?
       state = next
       guard emit != 0, note != 0 else insert_s
-      invoke warn(job, note) ?
+      invoke warn job note ?
       insert_s:
       flag = sets & 1
       if flag
@@ -204,8 +204,8 @@ fn walk(src sps pps:bytes, edit dst, width initial emit job) -> total final
       flag = sets & 2
       if flag
         put(pps, edit dst, edit at, zero, emit)?
-      prefix(..) ?
-      put(src[body,size], ..) ?
+      prefix .. ?
+      put src[body,size] .. ?
       drop next, sets, note
     pos = body + size
   until pos >= n

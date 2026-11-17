@@ -15,17 +15,17 @@ private fn nal_event(src, edit pos, mode) -> kind
   guard 3 <= n else end_of_input
   limit = n - 3
   next:
-  byte_find(src, pos, 0, candidate)?
+  byte_find src pos 0 candidate?
   guard candidate <= limit else end_of_input
   pos = candidate
   drop(candidate)
   at = pos + 1
-  bytes.load(second, src, at) ?
+  bytes.load second src at ?
   if second != 0
     pos += 2
     goto next
   at = pos + 2
-  bytes.load(byte, src, at) ?
+  bytes.load byte src at ?
   if byte == 0
     pos += 1
     goto next
@@ -45,7 +45,7 @@ private fn nal_event(src, edit pos, mode) -> kind
 # Return the position after the first 00 00 01, or the view length if none.
 fn h264_nal_next(src) -> out
   pos, mode = 0, 2
-  nal_event(..) ?
+  nal_event .. ?
   if kind != 0
     pos += 3
   return pos
@@ -56,7 +56,7 @@ fn h264_nal_plan(src) -> out
   guard src.len <= 0x7fffffff
   removed = mode = pos = 0
   next:
-  nal_event(..) ?
+  nal_event .. ?
   if kind == 3
     removed += 1
     pos += 3
@@ -75,8 +75,8 @@ private fn nal_copy_run(src, from stop, edit dst:mutbytes, edit di)
   while i < count
     s = from + i
     d = di + i
-    bytes.load(octet, src, s) ?
-    bytes.store(dst, d, octet) ?
+    bytes.load octet src s ?
+    bytes.store dst d octet ?
     i += 1
   di += count
 
@@ -91,19 +91,19 @@ fn nal_unpack(src, edit dst positions:mutbytes, track) -> out
   guard n <= 0x7fffffff
   mode = at = di = from = pos = 0
   search:
-  nal_event(..) ?
+  nal_event .. ?
   if kind == 3
     next = pos + 2
-    nal_copy_run(.., next, dst, di) ?
+    nal_copy_run .. next dst di ?
     pos += 3
     from = pos
     drop(kind)
     guard track != 0 else search
     offset = di - 1
-    invoke write_le32(positions, at, offset) ?
+    invoke write_le32 positions at offset ?
     at += 4
     goto search
-  nal_copy_run(.., n, dst, di) ?
+  nal_copy_run .. n dst di ?
   return di
 
 arithmetic checked
@@ -118,7 +118,7 @@ fn nal_bits(src, minimum skip) -> out
   trim:
   guard size != 0 else empty
   at = size -% 1
-  bytes.load(byte, src, at) ?
+  bytes.load byte src at ?
   guard byte == 0 else extent
   size = at
   goto trim
@@ -130,7 +130,7 @@ fn nal_bits(src, minimum skip) -> out
     size = minimum
     goto encode
   at = size -% 1
-  bytes.load(byte, src, at) ?
+  bytes.load byte src at ?
   guard byte != 0 else encode
   repeat
     tail +%= 1

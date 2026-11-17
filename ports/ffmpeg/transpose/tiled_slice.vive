@@ -75,16 +75,16 @@ fragment TraverseTiles(compactTile, tiled, packedWorkers, increment, rowWriter, 
           y = ye - yt
           guard xe - xt == tile, y == tile else rows_start
           if unit == 1
-            square8_1(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+            square8_1 src dst sourceRow targetRow srcStep colStep dstStep?
             goto next_cols
           if unit == 2
-            square4_2(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+            square4_2 src dst sourceRow targetRow srcStep colStep dstStep?
             goto next_cols
           if unit == 3
-            square4_3(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+            square4_3 src dst sourceRow targetRow srcStep colStep dstStep?
             goto next_cols
           guard unit == 4 else rows_start
-          square4_4(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+          square4_4 src dst sourceRow targetRow srcStep colStep dstStep?
           goto next_cols
           rows_start:
         static if !packedWorkers
@@ -130,6 +130,6 @@ family Rgb24Tile(bounded)
       source, target, value, field = transpose_read_rgb4(src, edit s, srcStep)?
     static for (source, target, value, field) in [(p00, p10, p20, p30), (p01, p11, p21, p31), (p02, p12, p22, p32), (p03, p13, p23, p33)]
       static if bounded
-        invoke write_rgb4(dst[d,12], d, step, source, target, value, field) ?
+        invoke write_rgb4 dst[d,12] d step source target value field ?
       static if !bounded
         write_rgb4(dst, edit d, step, source, target, value, field)?

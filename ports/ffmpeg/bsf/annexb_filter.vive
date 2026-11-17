@@ -16,22 +16,22 @@ family AnnexB(codec)
   extern c free_header(job) = ff_vive_{codec}_free_header
 
   private fn accept_header(take header:Header, width size)
-    unpack(header, h)
-    install(h, ..) ?
+    unpack header h
+    install h .. ?
 
   private fn discard_header(take header:Header)
-    unpack(header, h)
-    invoke free_header(h) ?
+    unpack header h
+    invoke free_header h ?
 
   fn {codec}_annexb_install(job) -> status
     let header:Header
     h = job
-    pack(header, h)
-    parse(.., status) else refuse
-    accept_header(..) ?
+    pack header h
+    parse .. status else refuse
+    accept_header .. ?
     return 0
     refuse:
-    discard_header(header) either
+    discard_header header either
 
   extern c receive(job) ! failure = ff_vive_{codec}_receive
   extern c forward(job) = ff_vive_{codec}_forward
@@ -41,43 +41,43 @@ family AnnexB(codec)
   extern c discard(job) = ff_vive_{codec}_discard
 
   private fn release_input(take input:Detached)
-    unpack(input, h)
-    invoke free_input(h) ?
+    unpack input h
+    invoke free_input h ?
 
   private fn pass_input(take input:Detached)
-    unpack(input, h)
-    invoke forward(h) ?
-    invoke free_input(h) ?
+    unpack input h
+    invoke forward h ?
+    invoke free_input h ?
 
   private fn release_output(take out:Staged)
-    unpack(out, h)
-    invoke discard(h) ?
+    unpack out h
+    invoke discard h ?
 
   # The output can own several grown NALs before a later length or allocation is
   # refused. Publication consumes the staged reference only after property copy.
   private fn finish(take out:Staged) ! out, rc:word
-    unpack(out, h)
-    rewrite(h, rc) else retained
-    properties(h, rc) else retained
+    unpack out h
+    rewrite h rc else retained
+    properties h rc else retained
     return
     retained:
-    pack(out, h)
+    pack out h
     fail
 
   fn {codec}_annexb_filter(job parsed) -> status
     let input:Detached, out:Staged
-    receive(job, status) else refused
+    receive job status else refused
     h = job
-    pack(input, h)
+    pack input h
     if parsed == 0
-      invoke pass_input(input) ?
+      invoke pass_input input ?
       return 0
     h = job
-    pack(out, h)
-    finish(out, status) else failed
-    invoke release_input(input) ?
+    pack out h
+    finish out status else failed
+    invoke release_input input ?
     return 0
     failed:
-    release_output(out) either
-    release_input(input) -> refused, refused
+    release_output out either
+    release_input input -> refused, refused
     refused:

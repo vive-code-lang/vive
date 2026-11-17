@@ -30,13 +30,13 @@ fn fill(dst, at size value)
 # is zero_state[256] followed by one_state[256], as in native RangeCoder.
 fn default_table(edit dst)
   pos, n, delta = 0, 512, 0
-  fill(dst, pos, n, delta)?
+  fill dst pos n delta?
   p, last, pos = 0x80000000, 0, 0
   while pos != 128
     p8 = p <<% 8
     p8 = p8 +% 0x80000000 >> 32
     next = last +% 1
-    select.le(p8, p8, last, next, p8)
+    select.le p8 p8 last next p8
     guard last != 0, p8 <= 248, last < 256 else step
     idx = last +% 256
     dst[idx] = p8
@@ -56,8 +56,8 @@ fn default_table(edit dst)
       p8 = p <<% 8
       p8 = p8 +% 0x80000000 >> 32
       next = pos +% 1
-      select.le(p8, p8, pos, next, p8)
-      select.le(p8, p8, 248, p8, 248)
+      select.le p8 p8 pos next p8
+      select.le p8 p8 248 p8 248
       dst[idx] = p8
     pos +%= 1
   pos = 1
@@ -104,13 +104,13 @@ private fn emit(edit dst, rc, edit low range)
   publish:
   guard pos <= limit
   left = limit -% pos
-  select.eq(needed, deferred, 0xffffffff, 0, 1)
+  select.eq needed deferred 0xffffffff 0 1
   needed +%= count
   guard needed <= left
   if deferred != 0xffffffff
     dst[pos] = (deferred +% carry & 255)
     pos +%= 1
-  fill(dst, pos, count, fill)?
+  fill dst pos count fill?
   pos +%= count
   deferred = low >> 8
   write rc[8] u32le(pos, deferred, 0)
@@ -215,7 +215,7 @@ fn put_symbol(edit dst rc, table, edit bank, base value signed)
     goto highest
   i = 0
   ones:
-  select.le(at, i, 9, i, 9)
+  select.le at i 9 i 9
   at = at +% base +% 1
   if i != e
     bit = 1
@@ -227,12 +227,12 @@ fn put_symbol(edit dst rc, table, edit bank, base value signed)
   i = e
   while i
     i -%= 1
-    select.le(at, i, 9, i, 9)
+    select.le at i 9 i 9
     at = at +% base +% 22
     bit = abs >>% i & 1
     put_bit(edit dst, edit rc, table, bank, at, bit)?
   if signed
-    select.le(at, e, 10, e, 10)
+    select.le at e 10 e 10
     at = at +% base +% 11
     put_bit(edit dst, edit rc, table, bank, at, sign)?
 
@@ -246,7 +246,7 @@ fn get_symbol(src, edit rc, table, edit bank, base signed) -> value
   drop(b)
   e = 0
   prefix:
-  select.le(at, e, 9, e, 9)
+  select.le at e 9 e 9
   at = at + base + 1
   b = get_bit(src, edit rc, table, bank, at)?
   if b != 0
@@ -258,14 +258,14 @@ fn get_symbol(src, edit rc, table, edit bank, base signed) -> value
   mag, i = 1, e
   while i
     i -= 1
-    select.le(at, i, 9, i, 9)
+    select.le at i 9 i 9
     at = at + base + 22
     b = get_bit(src, edit rc, table, bank, at)?
     mag <<= 1
     mag += b
     drop(b)
   guard signed != 0 else done
-  select.le(at, e, 10, e, 10)
+  select.le at e 10 e 10
   at = at + base + 11
   b = get_bit(src, edit rc, table, bank, at)?
   guard b != 0 else done

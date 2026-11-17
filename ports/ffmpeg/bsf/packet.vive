@@ -34,7 +34,7 @@ private fn prefix_views(packet extra, frequency flags) -> prefix
   prefix = 0
 
 fn prefix(packet, at size, extra, start length frequency flags) -> prefix
-  prefix_views(packet[at,size], extra[start,length], ..) ?
+  prefix_views packet[at,size] extra[start,length] .. ?
 
 private fn copy(src:bytes, dst:mutbytes)
   size = src.len
@@ -50,6 +50,6 @@ fn prepend(extra packet, edit dst:mutbytes) -> used
   length = extra.len
   size = packet.len
   guard length <= cap, size <= (cap - length)
-  invoke copy(extra, dst[0,length]) ?
-  invoke copy(packet, dst[length,size]) ?
+  invoke copy extra dst[0,length] ?
+  invoke copy packet dst[length,size] ?
   used = length + size

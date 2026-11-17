@@ -12,8 +12,8 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
   guard key == 1
   cols = w +% 15 >> 4
   rows = h +% 15 >> 4
-  invoke vp8_key_config(src[control,len], cfg, pos, count) ?
-  vp8_key_modes(src[control,len], cfg, modes, pos, ..) ?
+  invoke vp8_key_config src[control,len] cfg pos count ?
+  vp8_key_modes src[control,len] cfg modes pos .. ?
   start = control +% len
   n = vp8_partitions(src, parts, start, count)?
   at = 0
@@ -36,11 +36,11 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
     repeat
       offset = mb <<% 5
       drop(next)
-      vp8_residual(src[body,bytes], cfg, modes[offset,32], context, coeff, state, x, ..) ?
+      vp8_residual src[body,bytes] cfg modes[offset,32] context coeff state x .. ?
       state = next
       modes[offset +% 20] = inner
       drop(inner)
-      vp8_intra_reconstruct(yp, up, vp, .., modes[offset,32], x, y, cols, done) ?
+      vp8_intra_reconstruct yp up vp .. modes[offset,32] x y cols done ?
       drop(done)
       x +%= 1
       mb +%= 1
@@ -54,7 +54,7 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
       x = 0
       repeat
         offset = mb <<% 5
-        vp8_filter_mb(cfg, modes[offset,32], .., x, y, cols, key, done) ?
+        vp8_filter_mb cfg modes[offset,32] .. x y cols key done ?
         drop(done)
         x +%= 1
         mb +%= 1

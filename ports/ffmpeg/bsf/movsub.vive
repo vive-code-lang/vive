@@ -25,8 +25,8 @@ fn textmov_size(size) -> total
 fn textmov_write(packet:bytes, edit dst:mutbytes) -> written
   let copied
   size = packet.len
-  textmov_size(..) ?
+  textmov_size .. ?
   guard total <= dst.len
-  invoke bsf_copy_text(packet, dst[2,size], copied) ?
+  invoke bsf_copy_text packet dst[2,size] copied ?
   dst.u16be[0] = size
   written = total

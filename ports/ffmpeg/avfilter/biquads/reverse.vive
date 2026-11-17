@@ -37,5 +37,5 @@ fn biquad_reverse(src:bytes, edit dst:mutbytes, width input output count:word)
   to = output << shift
   while begin < end
     end -= width
-    reverse_sample(src, dst, end, to, width)?
+    reverse_sample src dst end to width?
     to += width

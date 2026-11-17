@@ -26,9 +26,9 @@ fn slice_crc(src, size ref) -> out
 
 private fn footer_words(index version ec) -> tag checksum
   guard version <= 4, ec <= 2
-  select.eq(checksum, ec, 0, 0, 5)
+  select.eq checksum ec 0 0 5
   if 2 >= version
-    select.eq(tag, index, 0, 0, 3)
+    select.eq tag index 0 0 3
     return
   tag = 3
 

@@ -3,7 +3,7 @@ import sample_io.vive
 
 fragment PassDenominator()
   a0 = one + alpha
-  fp.from_bits(a1, 0xc000000000000000)
+  fp.from_bits a1 0xc000000000000000
   a1 *= trig
   a2 = one - alpha
 
@@ -15,35 +15,35 @@ fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
   let bits
   static for (source, offset) in [(x, 0), (y, 8), (z, 16)]
     bits = source.bits
-    write_u64_order(dst, offset, big, bits)?
+    write_u64_order dst offset big bits?
 
 # The native math library supplies exp(-w0) for one pole and cos(w0) for two.
 fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
   let one zero two_bits trig alpha a0 a1 a2 b0 b1 b2:f64
   expand RequireCoefficients()
   guard high <= 1
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(zero, 0)
-  fp.from_bits(two_bits, 0x4000000000000000)
-  fp.from_bits(trig, trig_bits)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits two_bits 0x4000000000000000
+  fp.from_bits trig trig_bits
   if poles == 1
     a1 = -trig
     if high != 1
       # The native filter subtracts the original exponential on this path.
       # Keeping its sign separate from a1 preserves the stored NaN payload.
       b0 = one - trig
-      fp.from_bits(b1, 0)
+      fp.from_bits b1 0
       goto single_store
     b0 = one + trig
     b0 /= two_bits
     b1 = -b0
     single_store:
     coefficients(edit a, big, edit one, edit a1, edit zero)?
-    fp.from_bits(b2, 0)
+    fp.from_bits b2 0
     coefficients(edit b, big, edit b0, edit b1, edit b2)?
     return
   guard poles == 2
-  fp.from_bits(alpha, alpha_bits)
+  fp.from_bits alpha alpha_bits
   expand PassDenominator()
   b1 = if high != 1 then one - trig else one + trig
   b0 = b1 / two_bits
@@ -51,7 +51,7 @@ fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
     b1 = -b1
   # The two outer feed-forward coefficients have the same stored bits.
   n = b0.bits
-  fp.from_bits(b2, n)
+  fp.from_bits b2 n
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
   coefficients(edit b, big, edit b0, edit b1, edit b2)?
 
@@ -60,10 +60,10 @@ fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big)
   let one zero alpha trig a0 a1 a2 b0 b2:f64
   expand RequireCoefficients()
   guard shape <= 2
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(zero, 0)
-  fp.from_bits(alpha, alpha_bits)
-  fp.from_bits(trig, cosine)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits alpha alpha_bits
+  fp.from_bits trig cosine
   expand PassDenominator()
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
   if shape == 2
@@ -71,13 +71,13 @@ fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big)
     return
   if shape == 1
     # The native Clang filter scales the sine independently by +0.5 and -0.5.
-    fp.from_bits(trig, sine)
-    fp.from_bits(b0, 0x3fe0000000000000)
+    fp.from_bits trig sine
+    fp.from_bits b0 0x3fe0000000000000
     b0 *= trig
-    fp.from_bits(b2, 0xbfe0000000000000)
+    fp.from_bits b2 0xbfe0000000000000
     b2 = trig * b2
     goto store
-  fp.from_bits(b0, alpha_bits)
+  fp.from_bits b0 alpha_bits
   b2 = -b0
   store:
   coefficients(edit b, big, edit b0, edit zero, edit b2)?
@@ -86,11 +86,11 @@ fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big)
 fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
   let one zero trig alpha a0 a1 a2 den:f64
   expand RequireCoefficients()
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(zero, 0)
-  fp.from_bits(trig, trig_bits)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits trig trig_bits
   if order == 1
-    fp.from_bits(a1, 0xbff0000000000000)
+    fp.from_bits a1 0xbff0000000000000
     a1 += trig
     den = trig + one
     a1 /= den
@@ -98,7 +98,7 @@ fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
     coefficients(edit b, big, edit a1, edit one, edit zero)?
     return
   guard order == 2
-  fp.from_bits(alpha, alpha_bits)
+  fp.from_bits alpha alpha_bits
   expand PassDenominator()
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
   coefficients(edit b, big, edit a2, edit a1, edit a0)?
@@ -106,11 +106,11 @@ fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
 # The first three coefficients share the same Q and tangent computation.
 fn zdf_taps(edit a, big, edit g k:f64)
   let one a0 a1 a2:f64
-  fp.from_bits(one, 0x3ff0000000000000)
+  fp.from_bits one 0x3ff0000000000000
   a0 = g + k
   a0 = g * a0
   static for field in [add, div]
-    fp.field(a0, one, a0)
+    fp.field a0 one a0
   a1 = g * a0
   a2 = g * a1
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
@@ -120,13 +120,13 @@ namespace biquad
 fn equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
   let one gain alpha trig feedback feedforward middle a0 a2 b0 b2:f64
   expand RequireCoefficients()
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(gain, gain_bits)
-  fp.from_bits(alpha, alpha_bits)
-  fp.from_bits(trig, cosine)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits gain gain_bits
+  fp.from_bits alpha alpha_bits
+  fp.from_bits trig cosine
   feedback = alpha / gain
   feedforward = alpha * gain
-  fp.from_bits(middle, 0xc000000000000000)
+  fp.from_bits middle 0xc000000000000000
   middle *= trig
   a0 = one + feedback
   a2 = one - feedback
@@ -140,11 +140,11 @@ fn equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
   static for field in [a, m]
     n = field.len
     guard 24 <= n
-  fp.from_bits(one, 0x3ff0000000000000)
-  fp.from_bits(zero, 0)
-  fp.from_bits(g, tangent)
-  fp.from_bits(q, quality)
-  fp.from_bits(gain, gain_bits)
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  fp.from_bits g tangent
+  fp.from_bits q quality
+  fp.from_bits gain gain_bits
   k = q * gain
   k = one / k
   zdf_taps(edit a, big, edit g, edit k)?
@@ -160,38 +160,38 @@ fn pass_zdf(edit a m:mutbytes, shape tangent quality big)
     n = field.len
     guard 24 <= n
   guard shape <= 5
-  fp.from_bits(g, tangent)
-  fp.from_bits(q, quality)
-  fp.from_bits(one, 0x3ff0000000000000)
+  fp.from_bits g tangent
+  fp.from_bits q quality
+  fp.from_bits one 0x3ff0000000000000
   k = one / q
   zdf_taps(edit a, big, edit g, edit k)?
   if shape != 0
     guard shape == 1 -> highpass, band
-  fp.from_bits(m0, 0)
-  fp.from_bits(m1, 0)
-  fp.from_bits(m2, 0x3ff0000000000000)
+  fp.from_bits m0 0
+  fp.from_bits m1 0
+  fp.from_bits m2 0x3ff0000000000000
   goto store
   highpass:
-  fp.from_bits(m0, 0x3ff0000000000000)
+  fp.from_bits m0 0x3ff0000000000000
   m1 = -k
-  fp.from_bits(m2, 0xbff0000000000000)
+  fp.from_bits m2 0xbff0000000000000
   goto store
   band:
-  fp.from_bits(m2, 0)
+  fp.from_bits m2 0
   if shape == 5
-    fp.from_bits(m0, 0x3ff0000000000000)
-    fp.from_bits(m1, 0xc000000000000000)
+    fp.from_bits m0 0x3ff0000000000000
+    fp.from_bits m1 0xc000000000000000
     m1 *= k
     goto store
   if shape == 4
-    fp.from_bits(m0, 0x3ff0000000000000)
+    fp.from_bits m0 0x3ff0000000000000
     m1 = -k
     goto store
-  fp.from_bits(m0, 0)
+  fp.from_bits m0 0
   if shape == 3
-    fp.from_bits(m1, 0x3ff0000000000000)
+    fp.from_bits m1 0x3ff0000000000000
     goto store
   n = k.bits
-  fp.from_bits(m1, n)
+  fp.from_bits m1 n
   store:
   coefficients(edit m, big, edit m0, edit m1, edit m2)?

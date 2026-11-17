@@ -16,12 +16,12 @@ extern c config_drop(job) = ff_vive_annexb_config_drop
 extern c config_publish(job size width) = ff_vive_annexb_config_publish
 
 private fn drop_config(take item:AnnexConfig)
-  unpack(item, h)
-  invoke config_drop(h) ?
+  unpack item h
+  invoke config_drop h ?
 
 private fn publish_config(take item:AnnexConfig, size width)
-  unpack(item, h)
-  config_publish(h, ..) ?
+  unpack item h
+  config_publish h .. ?
 
 
 # The published header and both old caches stay valid until both replacements
@@ -29,24 +29,24 @@ private fn publish_config(take item:AnnexConfig, size width)
 fn annexb_install(job) -> status
   let width split size rc, item:AnnexConfig
   raw = job
-  pack(item, raw)
-  parse_config(..) else broken
+  pack item raw
+  parse_config .. else broken
   guard rc < 0x8000000000000000 else abandon
   zero = part = 0
   drop(rc)
-  config_set(.., zero, split, rc) else broken
+  config_set .. zero split rc else broken
   guard rc < 0x8000000000000000 else abandon
   part = 1
   tail = size -% split
   drop(rc)
-  config_set(.., split, tail, rc) else broken
+  config_set .. split tail rc else broken
   guard rc < 0x8000000000000000 else abandon
-  publish_config(..) ?
+  publish_config .. ?
   return 0
   abandon:
-  drop_config(item) -> failed, failed
+  drop_config item -> failed, failed
   broken:
-  drop_config(item) either
+  drop_config item either
   fail
   failed:
   status = rc
@@ -62,68 +62,68 @@ extern c free_packet(job) = ff_vive_annexb_free
 extern c unref_out(job) = ff_vive_annexb_unref
 
 private fn release_input(take input:AnnexInput)
-  unpack(input, h)
-  invoke free_packet(h) ?
+  unpack input h
+  invoke free_packet h ?
 
 private fn move_input(take input:AnnexInput)
-  unpack(input, h)
-  invoke forward(h) ?
-  invoke free_packet(h) ?
+  unpack input h
+  invoke forward h ?
+  invoke free_packet h ?
 
 private fn release_output(take out:AnnexOutput)
-  unpack(out, h)
-  invoke unref_out(h) ?
+  unpack out h
+  invoke unref_out h ?
 
 # A newly allocated output may become publishable only after its bytes and
 # properties both succeed. Refusals retain the output for the unref edge.
 private fn finish_output(take out:AnnexOutput) -> rc ! out rc
   let wire
-  unpack(out, h)
-  render(h, wire) else broken
+  unpack out h
+  render h wire else broken
   guard wire < 0x8000000000000000 else retained
   drop(wire)
-  copy_props(h, wire) else broken
+  copy_props h wire else broken
   guard wire < 0x8000000000000000 else retained
   return 0
   retained:
-  pack(out, h)
+  pack out h
   rc = wire
   fail
   broken:
-  pack(out, h)
+  pack out h
   rc = 0x8000000000000000
   fail
 
 fn annexb_filter(job) -> status
   let input:AnnexInput, out:AnnexOutput, size parsed rc
-  receive(..) ?
+  receive .. ?
   guard rc < 0x8000000000000000 else error
   h = job
-  pack(input, h)
+  pack input h
   drop(rc)
-  prepare(..) else broken
+  prepare .. else broken
   guard rc < 0x8000000000000000 else discard
   if parsed == 0
-    invoke move_input(input) ?
+    invoke move_input input ?
     return 0
   drop(rc)
-  measure(..) else broken
+  measure .. else broken
   guard rc < 0x8000000000000000 else discard
   drop(rc)
-  allocate(..) else broken
+  allocate .. else broken
   guard rc < 0x8000000000000000 else discard
   h = job
-  pack(out, h)
+  pack out h
   drop(rc)
-  finish_output(..) else release
-  invoke release_input(input) ?
+  finish_output .. else release
+  invoke release_input input ?
   return 0
   release:
-  release_output(out) -> discard, discard
+  release_output out -> discard, discard
   discard:
-  release_input(input) -> error, error
+  release_input input -> error, error
   broken:
-  release_input(input) either
+  release_input input either
   fail
   error:
   status = rc
@@ -134,16 +134,16 @@ resource AnnexCache owner:word part:word
 extern c release_set(job part) = ff_vive_annexb_release_set
 
 private fn release_cache(take entry:AnnexCache)
-  unpack(entry, h, part)
-  invoke release_set(h, part) ?
+  unpack entry h part
+  invoke release_set h part ?
 
 fn annexb_close(job) -> done
   let sps pps:AnnexCache
   static for (offset, source) in [(0, sps), (1, pps)]
     h, part = job, offset
-    pack(source, h, part)
-  release_cache(sps) either
-  invoke release_cache(pps) ?
+    pack source h part
+  release_cache sps either
+  invoke release_cache pps ?
   done = 1
 
 fn annexb_reset(parsed) -> state

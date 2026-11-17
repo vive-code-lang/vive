@@ -44,5 +44,5 @@ fn nal_length_span(src, pos width, edit body size)
 fn nal_copy_start4(src, edit dst:mutbytes) -> used
   size = src.len
   dst.u32be[0] = 1
-  byte_copy(src, dst[4,size], moved)?
+  byte_copy src dst[4,size] moved?
   used = moved + 4

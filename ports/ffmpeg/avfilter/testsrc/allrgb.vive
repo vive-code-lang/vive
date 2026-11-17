@@ -30,99 +30,99 @@ namespace allrgb
 
 fn init(ctx rate_num rate_den)
   side = side()?
-  invoke start(ctx, side, side, 1, rate_den, rate_num, 0, 0) ?
+  invoke start ctx side side 1 rate_den rate_num 0 0 ?
 
 fn config(link width height)
-  map_format(..) ?
-  publish_config(..) ?
+  map_format .. ?
+  publish_config .. ?
 
 fn paint(frame)
   side = side()?
   bytes = side *% 3
   row = 0
   while row < side
-    write_row(..) ?
+    write_row .. ?
     row +%= 1
 
 places frame:AllRgbFrame
 
 fn uninit(ctx)
-  drop_cache(..) ?
-  drop_lut(..) ?
+  drop_cache .. ?
+  drop_lut .. ?
 
 namespace
 
 private fn cache(take frame, ctx)
-  unpack(frame, raw)
-  invoke store_cache(ctx, raw) ?
+  unpack frame raw
+  invoke store_cache ctx raw ?
 
 private fn emit(take frame, ctx) -> result
-  unpack(frame, raw)
-  send_frame(.., result) ?
+  unpack frame raw
+  send_frame .. result ?
 
 private fn discard(take frame)
-  unpack(frame, raw)
-  release_frame(..) either
+  unpack frame raw
+  release_frame .. either
 
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
 private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug) -> result
-  flags(raw, old) else cleanup
+  flags raw old else cleanup
   value = old | key_flag
   drop(old)
   value &= interlaced ^ 0xffffffff
-  stamp(.., 1, value, picture) else cleanup
+  stamp .. 1 value picture else cleanup
   if once == 0
-    fill_frame(..) else cleanup
+    fill_frame .. else cleanup
   next_count = count +% 1 & 0xffffffff
   if pts != 0x7fffffffffffffff
     next_pts = pts +% 1
-    advance(ctx, next_pts, next_count) else cleanup
+    advance ctx next_pts next_count else cleanup
     goto transfer
-  advance_limit(ctx, next_count) else cleanup
+  advance_limit ctx next_count else cleanup
   transfer:
-  emit(..) ?
+  emit .. ?
   return
   cleanup:
-  discard(frame) either
+  discard frame either
   result = bug
 
 fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug) -> result
   let want micros raw fresh, frame acquired:AllRgbFrame
-  invoke wanted(ctx, want) ?
+  invoke wanted ctx want ?
   if want != 0
     sign = duration >> 63
     guard sign == 0 else choose
-    av_rescale_q_rnd(pts, num, den, 1, 1000000, 5, micros) else choose
+    av_rescale_q_rnd pts num den 1 1000000 5 micros else choose
     sign = micros >> 63
     if sign == 0
       guard duration > micros else eof_reached
     drop(micros)
     goto choose
     eof_reached:
-    invoke end_output(ctx, eof, pts) ?
+    invoke end_output ctx eof pts ?
     return 0
     choose:
     if once != 0
       current = cached
       if reset != 0
-        drop_cache(..) ?
-        reset_done(..) ?
+        drop_cache .. ?
+        reset_done .. ?
         current = 0
       if current == 0
-        new_frame(ctx, fresh) else exhausted
+        new_frame ctx fresh else exhausted
         cache_token = current = fresh
-        pack(acquired, cache_token)
-        invoke cache(acquired, ctx) ?
+        pack acquired cache_token
+        invoke cache acquired ctx ?
         drop(fresh)
-        invoke fill_frame(ctx, current) ?
-      clone_frame(current, raw) else exhausted
+        invoke fill_frame ctx current ?
+      clone_frame current raw else exhausted
       goto acquired_frame
-    new_frame(..) else exhausted
+    new_frame .. else exhausted
     acquired_frame:
     token = raw
-    pack(frame, token)
-    deliver(..) ?
+    pack frame token
+    deliver .. ?
     return
   return idle
   exhausted:

@@ -28,7 +28,7 @@ fn hevc_annexb_config(src, job) -> width total status
   arrays = src[22]
   used, pos = 0, 23
   while arrays
-    bytes.load(kind, src, pos) -> have_type, missing_type
+    bytes.load kind src pos -> have_type, missing_type
     missing_type:
     kind = 0
     goto invalid_type
@@ -38,10 +38,10 @@ fn hevc_annexb_config(src, job) -> width total status
     guard kind >= 32 else invalid_type
     guard kind > 34, kind != 39, kind != 40 else read_count
     invalid_type:
-    bad_type(..) ?
+    bad_type .. ?
     fail
     read_count:
-    bytes.read(count, src, pos, u16be) -> count_ok, short_count
+    bytes.read count src pos u16be -> count_ok, short_count
     short_count:
     count, pos = 0, n
     goto next_array
@@ -53,7 +53,7 @@ fn hevc_annexb_config(src, job) -> width total status
       pos += 2
       guard size <= n - pos
       guard (size + 68) <= 0xffffffffffffffff - used
-      grow_header(job, pos, .., rc) else failed
+      grow_header job pos .. rc else failed
       pos += size
       used = used + size + 4
       count -= 1
@@ -87,9 +87,9 @@ private fn hevc_irap_ps(src, width) -> seen
   unit:
   if pos < n
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
-    irap(kind) -> found, check_ps
+    irap kind -> found, check_ps
     check_ps:
-    ps(kind) else next
+    ps kind else next
     prior = 1
     next:
     pos = body + size
@@ -111,15 +111,15 @@ fn annexb_packet(src, width extra_size job) -> status
     span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
     guard injected == 0 else grow
-    irap(kind) -> insert, check_ps
+    irap kind -> insert, check_ps
     check_ps:
     guard seen != 0 else grow
-    ps(kind) -> insert, grow
+    ps kind -> insert, grow
     insert:
     extra, injected = extra_size, 1
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
-    grow_packet(job, body, .., rc) else failed
+    grow_packet job body .. rc else failed
     pos = body + size
   return 0
   failed:
@@ -129,6 +129,6 @@ fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   let copied written
   prefix = extra.len
   n = src.len + 4
-  invoke byte_copy(extra, dst[0,prefix], copied) ?
-  nal_copy_start4(src, dst[prefix,n], written)?
+  invoke byte_copy extra dst[0,prefix] copied ?
+  nal_copy_start4 src dst[prefix,n] written?
   used = prefix + written

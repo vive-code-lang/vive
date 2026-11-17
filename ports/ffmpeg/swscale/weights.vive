@@ -12,16 +12,16 @@ fn sws_resize_step(src dst) -> step
 namespace weight
 
 private fn abs(edit v)
-  sar(sign, v, 63, 64)
+  sar sign v 63 64
   v ^= sign
   v -%= sign
 
 private fn div(v den) -> result
   sign = v ^ den
-  sar(sign, sign, 63, 64)
+  sar sign sign 63 64
   n, d = v, den
-  invoke abs(n) ?
-  invoke abs(d) ?
+  invoke abs n ?
+  invoke abs d ?
   q = n / d
   q ^= sign
   result = q -% sign
@@ -43,7 +43,7 @@ private fn kernel(distance mode fone, edit scale) -> out
     a = 140928618 *% ddd -% (241591914 *% dd) +% 0x180000000000000
   else
     a = 301989870 *% dd -% (60397974 *% ddd) -% (483183792 *% distance) +% (241591896 <<% 30)
-  div(a, scale, result)?
+  div a scale result?
   out = result
   return
   zero:
@@ -65,11 +65,11 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   size:
   size = factor *% src +% dst -% 1
   size = size / dst
-  select.le(size, step, 65536, factor, size)
+  select.le size step 65536 factor size
   size = size +% 1
-  select.lt(limit, src, 3, 3, src)
+  select.lt limit src 3 3 src
   limit = limit -% 2
-  select.le(size, size, limit, size, limit)
+  select.le size size limit size limit
   align = size +% 3
   align = align >> 2
   align <<%= 2
@@ -93,21 +93,21 @@ private fn raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i
   v = fs - 2
   v <<= 16
   first = center - v
-  sar(v, first, 63, 64)
+  sar v first 63 64
   v = v & 131071
   first = first + v
-  sar(first, first, 17, 64)
+  sar first first 17 64
   j = 0
   while j < fs
     v = first + j
     v <<= 17
     diff = v - center
-    invoke abs(diff) ?
+    invoke abs diff ?
     diff <<= 13
     if !(step <= 65536)
       diff = diff * dst
-      divmod(diff, unused, diff, src) ?
-    kernel(diff, .., coef) ?
+      divmod diff unused diff src ?
+    kernel diff .. coef ?
     cell = base + j
     cell = cell + 1
     table[cell] = coef
@@ -125,7 +125,7 @@ private fn raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i
   cell = base + lo
   cell = cell + 1
   v = table[cell]?
-  invoke abs(v) ?
+  invoke abs v ?
   accumulated = accumulated + v
   guard accumulated <= cutoff else left_done
   # Signed comparison for the candidate and successor source positions.
@@ -160,7 +160,7 @@ private fn raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i
   guard 1 < tail else done
   cell = base + tail
   v = table[cell]?
-  invoke abs(v) ?
+  invoke abs v ?
   accumulated = accumulated + v
   guard accumulated <= cutoff else done
   tail = tail - 1
@@ -176,9 +176,9 @@ private fn normalize(edit table work:owner, edit src taps base one)
   let q
   orig = table[base]?
   maxpos = src -% taps
-  select.lt(maxpos, src, taps, 0, maxpos)
-  select.lt(start, orig, 0x8000000000000000, orig, 0)
-  select.le(start, start, maxpos, start, maxpos)
+  select.lt maxpos src taps 0 maxpos
+  select.lt start orig 0x8000000000000000 orig 0
+  select.le start start maxpos start maxpos
   j = 0
   while j < taps
     work[j] = 0
@@ -186,9 +186,9 @@ private fn normalize(edit table work:owner, edit src taps base one)
   sum = j = 0
   while j < taps
     pos = orig +% j
-    select.lt(pos, pos, 0x8000000000000000, pos, 0)
+    select.lt pos pos 0x8000000000000000 pos 0
     tmp = src -% 1
-    select.le(pos, pos, tmp, pos, tmp)
+    select.le pos pos tmp pos tmp
     idx = pos -% start
     cell = base +% j +% 1
     v = table[cell]?
@@ -198,18 +198,18 @@ private fn normalize(edit table work:owner, edit src taps base one)
     j = j +% 1
   half = one >> 1
   sum = sum +% half
-  div(sum, one, den)?
-  select.eq(den, den, 0, 1, den)
+  div sum one den?
+  select.eq den den 0 1 den
   table[base] = start
   error = j = 0
-  sar(half, den, 1, 64)
+  sar half den 1 64
   while j < taps
     v = work[j]?
     v = v +% error
     rounded = v +% half
     tmp = v -% half
-    select.lt(rounded, v, 0x8000000000000000, rounded, tmp)
-    div(rounded, den, q)?
+    select.lt rounded v 0x8000000000000000 rounded tmp
+    div rounded den q?
     error = v -% q *% den
     cell = base +% j
     table[cell +% 1] = q
@@ -233,9 +233,9 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
     cell <<%= 1
     cell = cell +% phase
     cell = cell +% 65536
-    sar(cell, cell, 17, 64)
-    select.lt(cell, cell, 0x8000000000000000, cell, 0)
-    select.le(tmp, cell, tmp, cell, tmp)
+    sar cell cell 17 64
+    select.lt cell cell 0x8000000000000000 cell 0
+    select.le tmp cell tmp cell tmp
     table[base] = tmp
     cell = base +% 1
     table[cell] = one
@@ -243,7 +243,7 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
   taps = 1
   return
   filtered:
-  divmod(ratio, rem, src, dst) ?
+  divmod ratio rem src dst ?
   scale = 1
   scale_loop:
   tmp = scale <<% 1
@@ -252,13 +252,13 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
   goto scale_loop
   scaled:
   tmp = 0x40000000000000
-  divmod(fone, rem, tmp, scale) ?
-  divmod(cutoff, rem, fone, 500) ?
+  divmod fone rem tmp scale ?
+  divmod cutoff rem fone 500 ?
   largest, i = 1, dst
   while i
     i = i -% 1
-    weight_raw(.., count) ?
-    select.lt(largest, largest, count, count, largest)
+    weight_raw .. count ?
+    select.lt largest largest count count largest
     drop(count)
   if one == 16384
     largest = largest +% 3
@@ -271,11 +271,11 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
   largest = largest >> 1
   largest <<%= 1
   work:
-  owner.new(work, largest) ?
+  owner.new work largest ?
   i = 0
   while i < dst
     base = i *% pitch
-    weight_normalize(.., largest, base, one) else release
+    weight_normalize .. largest base one else release
     i = i +% 1
   drop(work)
   taps = largest
@@ -288,11 +288,11 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
 # before publishing either the table or its dimensions.
 fn axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
   let fs, row, count, working:owner
-  weight_shape(.., row) ?
+  weight_shape .. row ?
   n = dst *% row
-  owner.new(working, n) ?
+  owner.new working n ?
   if try weights(working, .., row, unit, phase, count)
-    move(working, plan)
+    move working plan
     pitch, taps = row, count
     return
   drop(working)
@@ -300,4 +300,4 @@ fn axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
 # Centered pixel coordinates, used by the ordinary packed resize.
 fn axis(edit src dst step mode unit) -> plan:owner, pitch taps
   phase = step -% 65536
-  axis_phase(..) ?
+  axis_phase .. ?

@@ -31,7 +31,7 @@ fn capped(src:bytes, edit pos, cap width) -> value
 fn padded_word(src:bytes, edit pos, width) -> value
   guard width in 1..57 else padded
   offset = pos >> 3
-  bytes.read(word, src, offset, u64be) else padded
+  bytes.read word src offset u64be else padded
   word <<%= pos & 7
   part = word >>% (64 -% width)
   pos +%= width

@@ -8,7 +8,7 @@ namespace av1
 
 fn config_next(input:bytes, seen) -> end begin payload_at payload_bytes sequence
   let kind
-  select.eq(forbidden, seen, 0, 0, 0x2)
+  select.eq forbidden seen 0 0 0x2
   end, begin, payload_at, payload_bytes, kind = select_config_obu(input, 0x22, forbidden)?
   sequence = kind == 1
 
@@ -18,9 +18,9 @@ arithmetic wrapping
 fn config_header(profile level tier depth mono chroma_x chroma_y position) -> header
   syntax = (profile << 5 | level) << 16
   flags = tier << 7
-  select.lt(bit, 8, depth, 0x40, 0)
+  select.lt bit 8 depth 0x40 0
   flags |= bit
-  select.eq(bit, depth, 12, 0x20, 0)
+  select.eq bit depth 12 0x20 0
   static for (source, offset) in [(mono, 4), (chroma_x, 3), (chroma_y, 2)]
     flags |= bit
     bit = source << offset
