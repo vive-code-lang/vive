@@ -1,0 +1,5 @@
+# Test-only pure Reference stub; no observable trace claim.
+proc arg_stamp in tag:word data?:word ok tag data err -
+  set data 0
+  return ok
+end

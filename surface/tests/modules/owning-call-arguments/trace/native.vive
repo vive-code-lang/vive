@@ -1,0 +1,8 @@
+# Test-only scalar host marker, no owning ABI or runtime change.
+private foreign trusted nounwind proc raw_arg_stamp c bw_arg_stamp in tag:word data?:word ok tag data err -
+proc arg_stamp in tag:word data?:word ok tag data err -
+  call raw_arg_stamp tag data else refused
+  return ok
+refused:
+  return err
+end

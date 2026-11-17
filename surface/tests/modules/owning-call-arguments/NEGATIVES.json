@@ -1,0 +1,15 @@
+{
+  "schema": "nested-stored-call-refusals-1",
+  "base": "candidate/a",
+  "expected": "semantic refusal; actual category/site retained at baseline, no guessed exact priority",
+  "rows": [
+    {"id":"old-use-after-transfer","client_replace":["          match p.finish(","          discarded := p.finish(report,p.Guard(0),false);\n          match p.finish("],"reason":"original report cannot be consumed before nested relay also takes it"},
+    {"id":"old-use-in-later-actual","client_append":"\nagain(take held:w.WriteState)->p.Guard { done := p.finish(held,p.Guard(0),false); return p.Guard(0); }\n","client_replace":["p.Guard(Tiny(gate))","again(report)"],"reason":"inner relay consumes report before later actual tries to take it again"},
+    {"id":"duplicate-take-signature","policy_append":"\npub two(take first:w.WriteState,take second:w.WriteState)->Result[w.DoneValue,w.Code] { one := finish(first,Guard(0),false); return finish(second,Guard(0),false); }\n","reason":"nested syntax cannot widen one ordinary carrier input convention"},
+    {"id":"same-layout-nonexact","contract_append":"\npub sum OtherState { Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code) }\npub other_outcome(take owner:Dirty)->OtherState = flush_outcome;\n","client_replace":["w.flush_outcome(dirty)","w.other_outcome(dirty)"],"reason":"checked physical mapping does not erase Source nominal identity"},
+    {"id":"missing-take","policy_replace":["relay(take report:w.WriteState","relay(report:w.WriteState"],"reason":"explicit take remains required"},
+    {"id":"edit-mode-return","policy_replace":["relay(take report:w.WriteState","relay(edit report:w.WriteState"],"reason":"borrow/edit is not transfer authority"},
+    {"id":"unsupported-split-result","client_replace":["p.relay(report,stage_guard(post))","w.queue(report,17,33)"],"reason":"split result/nominal mismatch cannot be guessed into stored take position; semantic refusal, no priority promise"}
+  ],
+  "retained": "Existing public direct-return, opaque non-name resource, loan, constructor, consumed reuse and native owning-entry restrictions remain unchanged."
+}

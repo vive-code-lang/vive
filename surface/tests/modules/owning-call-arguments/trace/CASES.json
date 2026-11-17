@@ -1,0 +1,51 @@
+{
+  "schema": "nested-stored-argument-native-trace-1",
+  "status": "Independent literal scalar-host trace frozen before targets/implementation",
+  "entry": "trace_run",
+  "inputs": [
+    "left",
+    "inner",
+    "right"
+  ],
+  "native_prototype": "bool vive_trace_run(uint64_t,uint64_t,uint64_t,uint64_t *)",
+  "actor_scenario": 0,
+  "writer_inputs": [
+    17,
+    33
+  ],
+  "effects_id": "clean-complete",
+  "effects_source": {
+    "path": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+    "git_blob": "fbbcdc8b22ae096ded84d9aa8eea84d5245bceb2",
+    "sha256": "ec22995f032ccba33654a1edfd55233a8be34738a8eed09366b959b4e1fc09da",
+    "lookup": "unique row.id = effects_id; reuse actor_scenario/actions/model_flags/ENTIRE expected_native.actor; publication and inputs are literal here, not old row inputs",
+    "reuse_fields": [
+      "actions",
+      "model_flags",
+      "expected_native.actor (entire object)"
+    ]
+  },
+  "rows": [
+    {"id":"ordered-normal","inputs":[0,0,0],"trace":[10,20,30,40],"publication":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0}},
+    {"id":"left-trap","inputs":[1,0,0],"trace":[10],"publication":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}},
+    {"id":"inner-trap","inputs":[0,1,0],"trace":[10,20],"publication":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}},
+    {"id":"right-trap","inputs":[0,0,1],"trace":[10,20,30],"publication":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}
+  ],
+  "trace_contract": {
+    "10": "left scalar step enters before its Tiny check",
+    "20": "inner traced_relay enters before its Tiny check",
+    "30": "right scalar step enters before its Tiny check",
+    "40": "outer ordered helper enters only after all actuals complete"
+  },
+  "provider_support": {
+    "Reference": "trace/reference.vive appended to scripted writer provider; pure stub, no trace claim",
+    "native": "trace/native.vive appended to unchanged writer provider; trace/trace.c+trace/host.c, explicit trust for combined declaring provider module"
+  },
+  "limits": [
+    "Separate controlled ordering cohort, not unchanged writer histories and not an implementation of a production runtime.",
+    "Native stamp is retained external host effect; compare entire list and length for order/single evaluation, not a packed score or finalizer count.",
+    "Reset trace per invocation; compare publication, output guards, complete writer actor, trace array and overflow=false.",
+    "Reference may compare scalar publication/held0 using pure stub but cannot certify the C trace.",
+    "All four rows select existing clean-complete actor: flush/store precedes first step; failed later processing closes selected Clean once. No actor entry inference."
+  ]
+}

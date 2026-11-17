@@ -1,0 +1,54 @@
+{
+  "schema": "nested-stored-call-actuals-1",
+  "status": "Independent literals frozen before candidate target admission or implementation",
+  "source_origin": {
+    "packet": "183d5be25c984fea024a7de6354e68643b1ed139",
+    "recipe": "surface/tests/modules/public-envelope-returns/sources.py",
+    "design_inspected_source": "e7be1a941",
+    "design_compiler_code": "9d5c39fa4"
+  },
+  "entry": "run",
+  "inputs": [
+    "a",
+    "b",
+    "post: inner relay guard selector",
+    "gate: later scalar conversion"
+  ],
+  "existing_effects": {
+    "path": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+    "git_blob": "fbbcdc8b22ae096ded84d9aa8eea84d5245bceb2",
+    "sha256": "ec22995f032ccba33654a1edfd55233a8be34738a8eed09366b959b4e1fc09da",
+    "lookup": "unique row.id = effects_id; reuse actor_scenario/actions/model_flags/ENTIRE expected_native.actor; publication and inputs are literal here, not old row inputs",
+    "reuse_fields": [
+      "actions",
+      "model_flags",
+      "expected_native.actor (entire object)"
+    ]
+  },
+  "context_finalizers": {
+    "writer_contract.Clean": "writer_contract.drop_clean",
+    "writer_contract.Dirty": "writer_contract.drop_dirty",
+    "writer_contract.Uncertain": "writer_contract.drop_uncertain"
+  },
+  "rows": [
+    {"id":"normal-clean","inputs":[17,33,0,0],"actor_scenario":0,"effects_id":"clean-complete","failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"normal-dirty","inputs":[17,33,0,0],"actor_scenario":1,"effects_id":"known-suffix-discard-seven","failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"normal-unknown-err7","inputs":[17,33,0,0],"actor_scenario":4,"effects_id":"unknown-zero-partial-release-error-seven","failure_location":"none","clients":{"a":{"ok":true,"words":[7],"raw_words":[7],"elements_held":0},"b":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0}}},
+    {"id":"inner-trap-clean","inputs":[17,33,1,0],"actor_scenario":0,"effects_id":"clean-complete","failure_location":"relay Tiny(post-derived Guard)","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"inner-trap-dirty","inputs":[17,33,1,0],"actor_scenario":1,"effects_id":"known-suffix-discard-seven","failure_location":"relay Tiny(post-derived Guard)","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"inner-trap-unknown-err7","inputs":[17,33,1,0],"actor_scenario":4,"effects_id":"unknown-zero-partial-release-error-seven","failure_location":"relay Tiny(post-derived Guard)","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"later-argument-trap-clean","inputs":[17,33,0,1],"actor_scenario":0,"effects_id":"clean-complete","failure_location":"caller Tiny(gate), after relay success and before finish invocation","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"later-argument-trap-dirty","inputs":[17,33,0,1],"actor_scenario":1,"effects_id":"known-suffix-discard-seven","failure_location":"caller Tiny(gate), after relay success and before finish invocation","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"later-argument-trap-unknown-err7","inputs":[17,33,0,1],"actor_scenario":4,"effects_id":"unknown-zero-partial-release-error-seven","failure_location":"caller Tiny(gate), after relay success and before finish invocation","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"selected-Code64","inputs":[17,33,0,0],"actor_scenario":8,"effects_id":"provider-selected-Code64","failure_location":"finish selected-field Source refinement during destructive match; normal relay/later guards; no pre-materialization rejection claim","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}}
+  ],
+  "chain_source_control": "materialize(...,chain=True); same gates plus second relay Guard0, compare explicit two-binding control; no separate actor/history credit",
+  "limits": [
+    "Reused writer stimuli and complete actor objects, not new independent histories or timing markers.",
+    "Source carrier remains opaque across relay. Selected scalar fields are refined by finish match, preserving explicit-binding control. Physical ownership must be protected before a later argument trap even before payload refinement.",
+    "Cleanup Err7 consumes selected Uncertain but does not replace a primary trap; false/empty/held0 and raw sentinel remain required.",
+    "Two clients retain previous scalar result policy; post input here selects inner guard, not post-match behavior. Finish post is authored false.",
+    "Separate trace group is mandatory ordering evidence before admission; writer terminal counts are not entry/order evidence.",
+    "No new ABI, required runtime, public signature, provider authority, grammar, new rule, token/performance/proof claim."
+  ]
+}
