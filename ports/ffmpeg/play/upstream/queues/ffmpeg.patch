@@ -1,0 +1,322 @@
+--- a/configure
++++ b/configure
+@@ -215,4 +215,5 @@
+   --enable-ladspa          enable LADSPA audio filtering [no]
+   --enable-lcms2           enable ICC profile support via LittleCMS 2 [no]
++  --enable-libvive-ffplay-queues  use checked packet and frame queues in FFplay [no]
+   --enable-libaom          enable AV1 video encoding/decoding via libaom [no]
+   --enable-libaribb24      enable ARIB text and caption decoding via libaribb24 [no]
+@@ -2035,4 +2036,5 @@
+     ladspa
+     lcms2
++    libvive_ffplay_queues
+     libaom
+     libaribcaption
+@@ -7233,4 +7235,6 @@
+ enabled ladspa            && require_headers "ladspa.h dlfcn.h"
+ enabled lcms2             && require_pkg_config lcms2 "lcms2 >= 2.13" lcms2.h cmsCreateContext
++enabled libvive_ffplay_queues && { require libvive_ffplay_queues vive_ffplay_queues.h vive_ffplay_fq_available -lvive_ffplay_queues;
++                                    ffplay_extralibs="$ffplay_extralibs libvive_ffplay_queues_extralibs"; }
+ enabled libaom            && require_pkg_config libaom "aom >= 2.0.0" aom/aom_codec.h aom_codec_version
+ enabled liboapv           && require_pkg_config liboapv "oapv >= 0.2.0.0" "oapv/oapv.h" oapve_encode
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -418,4 +418,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++#include "ffplay_queue_bridge.h"
++#endif
++
++#if !CONFIG_LIBVIVE_FFPLAY_QUEUES
+ static int packet_queue_put_private(PacketQueue *q, AVPacket *pkt)
+ {
+@@ -440,7 +445,13 @@
+     return 0;
+ }
++#endif
+ 
+ static int packet_queue_put(PacketQueue *q, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_pq_put((uintptr_t)q, (uintptr_t)pkt, &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     AVPacket *pkt1;
+     int ret;
+@@ -461,10 +472,17 @@
+ 
+     return ret;
++#endif
+ }
+ 
+ static int packet_queue_put_nullpacket(PacketQueue *q, AVPacket *pkt, int stream_index)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_pq_put_null((uintptr_t)q, (uintptr_t)pkt, stream_index, &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     pkt->stream_index = stream_index;
+     return packet_queue_put(q, pkt);
++#endif
+ }
+ 
+@@ -472,4 +490,9 @@
+ static int packet_queue_init(PacketQueue *q)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_pq_init((uintptr_t)q, AVERROR(ENOMEM), &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     memset(q, 0, sizeof(PacketQueue));
+     q->pkt_list = av_fifo_alloc2(1, sizeof(MyAVPacketList), AV_FIFO_FLAG_AUTO_GROW);
+@@ -488,8 +511,13 @@
+     q->abort_request = 1;
+     return 0;
++#endif
+ }
+ 
+ static void packet_queue_flush(PacketQueue *q)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_pq_flush((uintptr_t)q);
++    return;
++#else
+     MyAVPacketList pkt1;
+ 
+@@ -502,16 +530,26 @@
+     q->serial++;
+     SDL_UnlockMutex(q->mutex);
++#endif
+ }
+ 
+ static void packet_queue_destroy(PacketQueue *q)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_pq_destroy((uintptr_t)q);
++    return;
++#else
+     packet_queue_flush(q);
+     av_fifo_freep2(&q->pkt_list);
+     SDL_DestroyMutex(q->mutex);
+     SDL_DestroyCond(q->cond);
++#endif
+ }
+ 
+ static void packet_queue_abort(PacketQueue *q)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_pq_abort((uintptr_t)q);
++    return;
++#else
+     SDL_LockMutex(q->mutex);
+ 
+@@ -521,12 +559,18 @@
+ 
+     SDL_UnlockMutex(q->mutex);
++#endif
+ }
+ 
+ static void packet_queue_start(PacketQueue *q)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_pq_start((uintptr_t)q);
++    return;
++#else
+     SDL_LockMutex(q->mutex);
+     q->abort_request = 0;
+     q->serial++;
+     SDL_UnlockMutex(q->mutex);
++#endif
+ }
+ 
+@@ -534,4 +578,9 @@
+ static int packet_queue_get(PacketQueue *q, AVPacket *pkt, int block, int *serial)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_pq_get((uintptr_t)q, (uintptr_t)pkt, block, (uintptr_t)serial, &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     MyAVPacketList pkt1;
+     int ret;
+@@ -564,4 +613,5 @@
+     SDL_UnlockMutex(q->mutex);
+     return ret;
++#endif
+ }
+ 
+@@ -683,4 +733,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_FFPLAY_QUEUES
+ static void frame_queue_unref_item(Frame *vp)
+ {
+@@ -688,7 +739,13 @@
+     avsubtitle_free(&vp->sub);
+ }
++#endif
+ 
+ static int frame_queue_init(FrameQueue *f, PacketQueue *pktq, int max_size, int keep_last)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_init((uintptr_t)f, (uintptr_t)pktq, max_size, keep_last, FRAME_QUEUE_SIZE, AVERROR(ENOMEM), &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     int i;
+     memset(f, 0, sizeof(FrameQueue));
+@@ -708,8 +765,13 @@
+             return AVERROR(ENOMEM);
+     return 0;
++#endif
+ }
+ 
+ static void frame_queue_destroy(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_fq_destroy((uintptr_t)f);
++    return;
++#else
+     int i;
+     for (i = 0; i < f->max_size; i++) {
+@@ -720,30 +782,59 @@
+     SDL_DestroyMutex(f->mutex);
+     SDL_DestroyCond(f->cond);
++#endif
+ }
+ 
+ static void frame_queue_signal(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_fq_signal((uintptr_t)f);
++    return;
++#else
+     SDL_LockMutex(f->mutex);
+     SDL_CondSignal(f->cond);
+     SDL_UnlockMutex(f->mutex);
++#endif
+ }
+ 
+ static Frame *frame_queue_peek(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_peek((uintptr_t)f, 0, &result)) return NULL;
++    return (Frame *)(uintptr_t)result;
++#else
+     return &f->queue[(f->rindex + f->rindex_shown) % f->max_size];
++#endif
+ }
+ 
+ static Frame *frame_queue_peek_next(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_peek((uintptr_t)f, 1, &result)) return NULL;
++    return (Frame *)(uintptr_t)result;
++#else
+     return &f->queue[(f->rindex + f->rindex_shown + 1) % f->max_size];
++#endif
+ }
+ 
+ static Frame *frame_queue_peek_last(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_last((uintptr_t)f, &result)) return NULL;
++    return (Frame *)(uintptr_t)result;
++#else
+     return &f->queue[f->rindex];
++#endif
+ }
+ 
+ static Frame *frame_queue_peek_writable(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_wait((uintptr_t)f, 1, &result)) return NULL;
++    return (Frame *)(uintptr_t)result;
++#else
+     /* wait until we have space to put a new frame */
+     SDL_LockMutex(f->mutex);
+@@ -758,8 +849,14 @@
+ 
+     return &f->queue[f->windex];
++#endif
+ }
+ 
+ static Frame *frame_queue_peek_readable(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_wait((uintptr_t)f, 0, &result)) return NULL;
++    return (Frame *)(uintptr_t)result;
++#else
+     /* wait until we have a readable a new frame */
+     SDL_LockMutex(f->mutex);
+@@ -774,8 +871,13 @@
+ 
+     return &f->queue[(f->rindex + f->rindex_shown) % f->max_size];
++#endif
+ }
+ 
+ static void frame_queue_push(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_fq_push((uintptr_t)f);
++    return;
++#else
+     if (++f->windex == f->max_size)
+         f->windex = 0;
+@@ -784,8 +886,13 @@
+     SDL_CondSignal(f->cond);
+     SDL_UnlockMutex(f->mutex);
++#endif
+ }
+ 
+ static void frame_queue_next(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    vive_ffplay_fq_next((uintptr_t)f);
++    return;
++#else
+     if (f->keep_last && !f->rindex_shown) {
+         f->rindex_shown = 1;
+@@ -799,4 +906,5 @@
+     SDL_CondSignal(f->cond);
+     SDL_UnlockMutex(f->mutex);
++#endif
+ }
+ 
+@@ -804,5 +912,11 @@
+ static int frame_queue_nb_remaining(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_available(f->size, f->rindex_shown, &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     return f->size - f->rindex_shown;
++#endif
+ }
+ 
+@@ -810,4 +924,9 @@
+ static int64_t frame_queue_last_pos(FrameQueue *f)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_QUEUES
++    uint64_t result;
++    if (!vive_ffplay_fq_last_pos((uintptr_t)f, &result)) return -1;
++    return (int64_t)result;
++#else
+     Frame *fp = &f->queue[f->rindex];
+     if (f->rindex_shown && fp->serial == f->pktq->serial)
+@@ -815,4 +934,5 @@
+     else
+         return -1;
++#endif
+ }
+ 
