@@ -160,14 +160,12 @@ private record ListCursor<T> list:LinkedList<T> node:word
 private record ListVisit<T> list:LinkedList<T> node:word
 
 fn list_cursor<T>(take list, reverse) -> cur ! list
-  let entries, links, first last top free
   unpack(list, ..)
   select.eq(node, reverse, 0, first, last)
   pack(list, ..)
   pack(cur, ..)
 
 fn list_cursor_close<T>(take cur) -> list ! cur
-  let node
   unpack(cur, ..)
 
 # Zero marks an exhausted cursor. Stepping again leaves it exhausted.
@@ -216,7 +214,6 @@ fn list_cursor_insert<T>(edit cur, take item, before) ! item
     fail
 
 fn list_cursor_remove<T>(edit cur) -> item
-  let list, entries, links, first last top free node
   unpack(cur, ..)
   unpack(list, ..)
   right = 0
@@ -300,7 +297,6 @@ fn list_extract_take<T>(take visit) -> scan ! visit
     fail
 
 fn list_extract_close<T>(take scan) -> list ! scan
-  let cur node
   unpack(scan, cur)
   unpack(cur, ..)
 
@@ -499,7 +495,6 @@ resource ListIterMut<T> list:LinkedList<T> front:word back:word left:word
 resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
 
 fn list_iter_mut<T>(take list) -> iter ! list
-  let entries, links, first last top free
   unpack(list, ..)
   slots.len(left, entries)
   front = first
@@ -546,5 +541,4 @@ fn list_iter_mut_put<T>(take held, take item) -> iter ! held item
     pack(iter, ..)
 
 fn list_iter_mut_close<T>(take iter) -> list ! iter
-  let front back left
   unpack(iter, ..)

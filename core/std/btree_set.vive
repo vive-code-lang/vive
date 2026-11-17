@@ -381,7 +381,6 @@ static for (operation, worker) in [(btree_set_clear, btree_clear), (btree_set_cl
       invoke worker(tree) ?
 
 fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
-  let inner:BTreeIntoIter<K,word>
   unpack(iter, inner)
   invoke btree_into_drop(inner) ?
 
@@ -730,7 +729,6 @@ fn btree_set_split_off<K>(edit set:BTreeSet<K>, edit query:ref<K>) -> upper:BTre
 
 # On a duplicate, keep the original representative from other.
 fn btree_set_append<K>(edit set other:BTreeSet<K>)
-  let tree source:BTreeMap<K,word>
   unpack(set, tree)
   unpack(other, source)
   if try btree_append(tree, source)

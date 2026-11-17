@@ -207,7 +207,7 @@ fn packed_prefix_word(edit key, index limit) -> window
 # aligned sources copy whole words; a shifted source needs just one new
 # word per iteration after loading the carry.
 fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at start count)
-  let data:owner, capacity source_size next, src:ref<owner>
+  let source_size next, src:ref<owner>
   source_size = packed_len(edit source)?
   guard start <= source_size else invalid
   room = source_size -% start

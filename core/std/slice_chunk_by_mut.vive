@@ -93,7 +93,6 @@ static for (operation, reverse) in [(slice_chunk_by_mut_next, 0), (slice_chunk_b
     invoke chunk_mut_visit(iter, reverse, visitor) ?
 
 fn slice_chunk_by_mut_close<P,T>(take iter) -> data:buffer<T>, policy ! iter
-  let bounds:MutableGroupBounds
   unpack(iter, ..)
   drop(bounds)
 

@@ -348,7 +348,6 @@ fn byte_vector_shrink_to(edit vec, val minimum)
 
 signature vector_signature(edit vec, val first stop)
 fn byte_vector_extend_within: vector_signature
-  let data:buffer<u8>, cap
   unpack(vec, data, cap)
   buffer.len(size, data)
   guard first <= stop, stop <= size else restore
@@ -390,7 +389,7 @@ fn byte_vector_append_word(edit vec, val wire count)
 # Insert up to one left-aligned wire word. Reserve and publish the new length
 # before moving the original suffix; all remaining writes are in that extent.
 fn byte_vector_insert_word(edit vec, val at wire count)
-  let n cap, data:buffer<u8>, byte:u8
+  let n, byte:u8
   view = &vec
   byte_vector_len(view, n) else held
   drop(view)
@@ -499,7 +498,7 @@ fn byte_vector_push(edit vec, byte)
   byte_vector_append_word(edit vec, wire, 1)?
 
 fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start count)
-  let data:buffer<u8>, cap, part
+  let part
   byte_vector_slice(source, start, ..) ?
   byte_vector_reserve(vec, count) else held
   unpack(vec, data, cap)

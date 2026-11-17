@@ -106,7 +106,6 @@ static for (kind, value) in [(front, 1), (back, 0)]
     invoke deque_push_end(deq, item, front) ?
 
 private fn deque_pop_end<T>(edit deq, ?item, front) -> item
-  let cells
   unpack(deq, ..)
   slots.len(len, cells)
   guard len == 0 -> empty, position
@@ -191,7 +190,6 @@ fn deque_append<T>(edit deq donor:Deque<T>)
   fail
 
 fn deque_split_off<T>(edit deq, at) -> suffix:Deque<T>
-  let src dst:slots<T>, sh dh
   unpack(deq, src, sh)
   slots.len(n, src)
   guard at <= n else refused
@@ -214,7 +212,6 @@ fn deque_len<T>(edit deq) -> size
 # Move out an indexed item, keeping the sole deque in a ticket until the
 # slot is filled again. Dropping the ticket destroys the remaining items.
 fn deque_open<T>(take deq, index) -> entry:DequeEntry<T>, item ! deq
-  let cells head
   unpack(deq, ..)
   slots.len(len, cells)
   guard index < len else missing
@@ -487,7 +484,7 @@ fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
 # A checked half-open logical range uses the same borrowed position as the
 # complete deque. Crossing the physical wrap does not split the iterator.
 fn deque_range<T>(edit deq:ref<Deque<T>>, start stop) -> iter
-  let all:DequeIter<T>@deq, front cap
+  let all:DequeIter<T>@deq
   guard start <= stop
   invoke deque_iter(deq, all) ?
   unpack(all, ..)
@@ -547,7 +544,7 @@ private fn deque_contains_run<T>(edit cells:ref<slots<T>>, edit needle:ref<T>, v
     found = 0
 
 fn deque_contains<T>(edit deq:ref<Deque<T>>, edit needle:ref<T>) -> found
-  let front back:DequeRun<T>@deq, first width seen
+  let front back:DequeRun<T>@deq, seen
   invoke deque_runs(deq, front, back) ?
   cells = &deq.cells
   unpack(front, first, width)
@@ -620,7 +617,6 @@ fn deque_resize_words(edit deq:Deque<word>, target value)
   fail
 
 fn deque_clear<T>(edit deq)
-  let cells
   zero = 0
   invoke deque_truncate(deq, zero) ?
   unpack(deq, ..)
@@ -629,7 +625,6 @@ fn deque_clear<T>(edit deq)
 
 # Replace the requested resident with an endpoint and return the original item.
 private fn deque_swap_remove_end<T>(edit deq, index front) -> item
-  let cells head
   unpack(deq, ..)
   slots.len(len, cells)
   guard index < len else missing
@@ -749,7 +744,6 @@ resource DequeFilter<T> cells:slots<T> head:word mask:word read:word write:word 
 resource DequeFilterVisit<T> scan:DequeFilter<T>
 
 fn deque_filter<T>(take deq) -> scan ! deq
-  let cells head
   unpack(deq, ..)
   slots.capacity(mask, cells)
   mask -= 1
@@ -790,7 +784,6 @@ fn deque_filter_keep_current<T>(edit scan)
     left -= 1
 
 fn deque_filter_next<T>(take scan) -> visit, item ! scan
-  let cells, head mask write
   unpack(scan, ..)
   cap = mask + 1
   guard left != 0 else refused
@@ -860,7 +853,6 @@ fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size
   size = back - front
 
 private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
-  let cells head start stop
   unpack(drain, ..)
   guard front == back -> empty, select_end
   select_end:

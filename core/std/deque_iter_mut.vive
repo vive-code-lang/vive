@@ -39,7 +39,7 @@ fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n
 # deque_open takes the resident out of its actual ring slot. The cursor
 # advances only after a successful open, and cannot be used while held.
 private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
-  let deq:Deque<T>, entry:DequeEntry<T>, first, end, last, pos
+  let entry:DequeEntry<T>, last, pos
   unpack(iter, ..)
   guard first < end else exhausted
   last = end -% 1
@@ -67,5 +67,4 @@ fn deque_iter_mut_put<T>(take held, take item) -> iter ! held item
     pack(iter, ..)
 
 fn deque_iter_mut_close<T>(take iter) -> deq:Deque<T> ! iter
-  let first end
   unpack(iter, ..)

@@ -3,21 +3,21 @@
 mobile resource BufferSender<T> id:word
 mobile resource BufferReceiver<T> id:word
 
-private foreign trusted threadsafe nounwind proc channel_new_raw c vv_owned_channel_new in id?:word ok id err -
-private foreign trusted transfer nounwind proc channel_send_raw<T> c vv_owned_channel_send in id:word data:buffer<T> wait:word ok id wait err =
-private foreign trusted transfer nounwind proc channel_receive_raw<T> c vv_owned_channel_receive in id:word data?:buffer<T> wait:word ok = data err =
-private foreign trusted threadsafe nounwind proc channel_select_raw c vv_owned_channel_select in id:word right:word wait:word ok = err =
-private foreign trusted threadsafe nounwind proc channel_offer_raw c vv_owned_channel_offer in id:word right?:word wait:word ok = right err =
-private foreign trusted threadsafe nounwind proc channel_end_send_raw c vv_owned_channel_end_send in id:word ok = err =
-private foreign trusted threadsafe nounwind proc channel_end_receive_raw c vv_owned_channel_end_receive in id:word ok = err =
-
 places: word
+
+extern c threadsafe channel_new_raw() -> id = vv_owned_channel_new
+extern c transfer channel_send_raw<T>(id, take data:buffer<T>, wait) ! data = vv_owned_channel_send
+extern c transfer channel_receive_raw<T>(id, ?data:buffer<T>, wait) -> data = vv_owned_channel_receive
+extern c threadsafe channel_select_raw(id right wait) = vv_owned_channel_select
+extern c threadsafe channel_offer_raw(id, ?right, wait) -> right = vv_owned_channel_offer
+extern c threadsafe channel_end_send_raw(id) = vv_owned_channel_end_send
+extern c threadsafe channel_end_receive_raw(id) = vv_owned_channel_end_receive
 
 places tx:BufferSender<T>
 
 fn buffer_channel<T>() -> tx, rx:BufferReceiver<T>
   let id
-  invoke channel_new_raw(id) ?
+  channel_new_raw(..) ?
   other = id
   pack(tx, id)
   pack(rx, other)
@@ -62,7 +62,7 @@ mobile resource WireOffered<L,R> id:word right:word
 
 fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
   let id
-  invoke channel_new_raw(id) ?
+  channel_new_raw(..) ?
   other = id
   pack(tx, id)
   pack(rx, other)
@@ -105,7 +105,6 @@ fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireO
 
 # Both exits consume the offer. The chosen continuation owns the same receiving endpoint.
 fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! right:WireReceiver<R>
-  let id tag
   unpack(offered, id, tag)
   if tag == 0
     pack(left, id)

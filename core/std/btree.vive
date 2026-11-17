@@ -772,7 +772,6 @@ fn btree_visit_close<K,V>(take visit, take value) -> cur ! visit value
     fail
 
 fn btree_cursor_close<K,V>(take cur) -> tree:BTreeMap<K,V> ! cur
-  let path, depth reverse
   unpack(cur, ..)
   drop(path)
 
@@ -806,7 +805,7 @@ fn btree_entry_recover_key<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?occu
 # Replace only a key that compares equal. The occupied entry owns the precise
 # vacant slot left by its take; restoring this slot needs no allocation.
 fn btree_replace_or_vacant<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?displaced:K, ?vacant:BTreeVacant<K,V>) -> tree displaced ! vacant
-  let occupied:BTreeOccupied<K,V>, value, slot
+  let occupied:BTreeOccupied<K,V>, value
   invoke btree_entry_recover_key(tree, candidate, occupied, value, vacant) ?
   unpack(occupied, .., displaced)
   restore:
@@ -823,7 +822,6 @@ fn btree_occupied_close<K,V>(take entry:BTreeOccupied<K,V>, take value) -> tree:
     tree_restore(..) ?
 
 fn btree_vacant_close<K,V>(take entry:BTreeVacant<K,V>) -> tree:BTreeMap<K,V>, key ! entry
-  let node pos
   unpack(entry, ..)
 
 fn btree_vacant_insert<K,V>(take entry:BTreeVacant<K,V>, take value) -> tree:BTreeMap<K,V> ! entry value
@@ -1396,7 +1394,6 @@ fn btree_range_mut_all<K,V>(take tree:BTreeMap<K,V>) -> iter:BTreeIterMut<K,V,BT
 # Only stack storage and stable slot handles cross from the temporary shared
 # view into its owning iterator. Neither endpoint retains the caller's bound.
 private fn tree_mut_positions<K,V>(view:ref<BTreeMap<K,V>>, take range:BTreeRange<K,V>@view) -> position:TreeMutPosition
-  let front back:TreeSide, first last
   unpack(range, ..)
   pack(position, ..)
 
@@ -1477,7 +1474,6 @@ fn btree_iter_mut_put<K,V,M,S>(take entry, take value) -> iter:BTreeIterMut<K,V,
     fail
 
 fn btree_iter_mut_close<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> tree:BTreeMap<K,V> ! iter
-  let position:TreeMutPosition, left
   unpack(iter, ..)
   drop(position)
 
@@ -1702,7 +1698,6 @@ fn btree_into_projection_release_empty<K,V,M>(take iter:BTreeIntoProjection<K,V,
     invoke btree_into_release_empty(pairs) ?
 
 fn btree_into_projection_drop<K,V,M>(take iter:BTreeIntoProjection<K,V,M>)
-  let pairs:BTreeIntoIter<K,V>
   unpack(iter, pairs)
   invoke btree_into_drop(pairs) ?
 
@@ -1796,7 +1791,7 @@ fn btree_retain<K,V>(take tree:BTreeMap<K,V>) -> scan ! tree
   pack(scan, cur, ..)
 
 fn btree_retain_next<K,V>(take scan) -> visit:BTreeRetainVisit<K,V>, value ! scan
-  let cur, pos:BTreeVisit<K,V>, head, removed
+  let pos:BTreeVisit<K,V>
   unpack(scan, cur, ..)
   btree_cursor_next(cur, pos, value) else end_of_tree
   pack(visit, pos, ..)
@@ -1840,7 +1835,6 @@ fn btree_retain_keep<K,V>(take visit:BTreeRetainVisit<K,V>, take value) -> scan 
 # The caller already holds the current V. Return the precise original K;
 # each can require explicit settlement.
 fn btree_retain_remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
-  let cur, pos:BTreeVisit<K,V>, head, removed, tree:BTreeMap<K,V>, path, depth, reverse, slot, nodes, entries, links, root, top_node, free_node, top, free
   unpack(visit, pos, ..)
   unpack(pos, cur, ..)
   unpack(cur, ..)
@@ -1860,7 +1854,7 @@ fn btree_retain_remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! vis
   fail
 
 fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
-  let cur head removed path depth reverse slot nodes entries links root top_node free_node top free count build_head
+  let path depth reverse slot count build_head
   unpack(scan, cur, ..)
   if removed == 0
     unpack(cur, ..)
@@ -1892,7 +1886,7 @@ fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
 private record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 
 fn btree_retain_read_next<K,V>(take scan) -> visit:BTreeReadVisit<K,V> ! scan
-  let cur, tree:BTreeMap<K,V>, path, depth, reverse, head, removed, slot
+  let slot
   unpack(scan, cur, ..)
   unpack(cur, ..)
   slot = 0

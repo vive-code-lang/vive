@@ -249,7 +249,6 @@ private fn heap_build_range<T>(edit vec, first size)
 resource HeapRetain<T> cells:Vector<T> left:word repair:word
 
 fn heap_retain<T>(take heap) -> scan ! heap
-  let cells:Vector<T>
   unpack(heap, cells)
   buffer.len(left, cells)
   repair = 0
@@ -277,7 +276,6 @@ fn heap_retain_keep<T>(edit scan)
     fail
 
 fn heap_retain_remove<T>(edit scan) -> item
-  let cells:Vector<T>, left
   unpack(scan, ..)
   guard left != 0 else empty
   pos = left -% 1
@@ -350,7 +348,6 @@ private fn heap_extend<T>(edit base tail:buffer<T>, edit n, m, edit total)
 
 # Move every donor element into the receiver. The donor stays usable and empty.
 fn heap_append<T>(edit heap donor:BinaryHeap<T>)
-  let a b:buffer<T>
   unpack(heap, a)
   unpack(donor, b)
   buffer.len(n, a)
@@ -440,7 +437,7 @@ fn heap_peek_mut_pop<T>(take guard) -> heap, item ! guard
 resource HeapRootEdit<T> cursor:compact<T>
 
 fn heap_peek_mut_edit<T>(take guard) -> edit, item ! guard
-  let heap, cells:buffer<T>, cursor:compact<T>
+  let cursor:compact<T>
   unpack(guard, heap)
   unpack(heap, cells)
   compact.open(cursor, cells)
@@ -464,7 +461,6 @@ private fn heap_close_root<T>(take cursor:compact<T>) -> heap ! cursor
   pack(heap, cells)
 
 fn heap_edit_close<T>(take edit, take item) -> heap ! edit, item
-  let cursor:compact<T>
   unpack(edit, cursor)
   compact.keep(cursor, item) else refused
   close:

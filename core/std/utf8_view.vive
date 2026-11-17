@@ -30,7 +30,6 @@ fn utf8_str_is_empty(edit text, edit view) -> empty
 # Both views retain their own source and positions. Suffix matching computes
 # its start only after checking that the pattern fits.
 private fn literal_edge(edit text, edit view, edit pattern, edit needle, val suffix) -> equal
-  let first stop
   unpack(view, ..)
   start = first
   limit = stop
@@ -64,7 +63,6 @@ fn utf8_str_is_char_boundary(edit text, edit view, index) -> result
     done:
 
 private fn find_octets(edit text, edit view, val wanted second width reverse) -> at
-  let first stop
   unpack(view, ..)
   start = first
   count = stop - first
@@ -216,7 +214,6 @@ fn utf8_str_take_ascii_segment(edit text, edit view, val wanted reverse kind) ->
 # Consume a checked separator from the current view. The returned segment
 # may include the separator; both results retain the original string loan.
 fn utf8_str_take_split(edit text, edit view, val lo hi reverse kind) -> item
-  let first stop start end
   utf8_str_get(.., item) ?
   unpack(item, start, end)
   unpack(view, ..)
@@ -231,7 +228,6 @@ fn utf8_str_take_split(edit text, edit view, val lo hi reverse kind) -> item
 # Return a checked range and advance the original view past it in the
 # requested direction. A refusal leaves the original view unchanged.
 fn utf8_str_take_range(edit text, edit view, val lo hi reverse) -> part
-  let start end
   utf8_str_get(..) ?
   unpack(view, ..)
   unpack(part, start, end)
@@ -374,7 +370,7 @@ fn utf8_str_encode_utf16(text, edit view) -> iter:Utf16Encoding@text
 arithmetic checked
 
 fn utf16_encode_next(edit text, edit iter:Utf16Encoding@text) -> unit:Utf16Unit
-  let front back, chars, scalar
+  let chars, scalar
   unpack(iter, ..)
   if pending != 0
     value = pending
@@ -614,7 +610,7 @@ static for (operation, value, flag) in [(utf8_str_trim_ascii_start, 1, 0), (utf8
 private record Utf8AsciiWords anchored Utf8String front:word back:word forward:AsciiLaneCache backward:AsciiLaneCache
 
 fn utf8_str_split_ascii_whitespace(text, edit view) -> iter:Utf8AsciiWords@text
-  let first stop, fcache bcache:AsciiLaneCache
+  let fcache bcache:AsciiLaneCache
   unpack(view, ..)
   front = first
   back = stop
@@ -669,7 +665,6 @@ fn utf8_str_as_bytes(edit text, edit view) -> part:slice<u8>@text
 private record Utf8Lines anchored Utf8String front:word back:word
 
 fn utf8_str_lines(text, edit view) -> iter
-  let first stop
   unpack(view, ..)
   front = first
   back = stop
@@ -721,7 +716,7 @@ private fn line_feed(edit text, val start count reverse) -> offset
 arithmetic wrapping
 
 private fn line_step(edit text, edit iter, val reverse) -> item
-  let front back offset byte
+  let offset byte
   unpack(iter, ..)
   guard front < back else empty
   next_front = front
@@ -900,7 +895,6 @@ static for (kind, variant) in [(left, start), (right, end)]
 private record Utf8Whitespace anchored Utf8String front:word back:word
 
 fn utf8_str_split_whitespace(text, edit view) -> iter:Utf8Whitespace@text
-  let first stop
   unpack(view, ..)
   front = first
   back = stop
@@ -933,7 +927,7 @@ fn utf8_whitespace_next_back: whitespace_next_signature
   unicode_word(.., 1, item) ?
 
 private fn ascii_copy(edit text, edit view, val upper) -> copy:Utf8String
-  let first stop, editable:Utf8StrMut
+  let editable:Utf8StrMut
   unpack(view, ..)
   lo = first
   hi = stop

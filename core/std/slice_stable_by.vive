@@ -319,7 +319,6 @@ private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   pack(plan, direction, indices)
 
 private fn apply_cached_plan<T>(edit child, take plan)
-  let direction, indices:owner
   unpack(plan, direction, indices)
   if direction != 2
     drop(indices)

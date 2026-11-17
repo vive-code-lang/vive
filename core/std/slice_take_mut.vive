@@ -84,6 +84,5 @@ static for (kind, value) in [(first, 0), (last, 1)]
     invoke take_edge(cursor, state, value) ?
 
 fn slice_take_mut_close<T>(take cursor) -> data, first end ! cursor
-  let bounds:SliceTakeBounds
   unpack(cursor, ..)
   unpack(bounds, first, end)

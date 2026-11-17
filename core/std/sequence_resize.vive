@@ -28,7 +28,6 @@ fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
   return
 
 fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
-  let ring
   unpack(edit, ring, need)
   guard need == 0 -> refused, append
   append:
@@ -42,7 +41,6 @@ fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
   fail
 
 fn deque_resize_finish<T>(take edit) -> ring ! ring
-  let remaining
   unpack(edit, ..)
 
 # The seed stays in the resize operation until its final move or cancellation.
@@ -79,11 +77,9 @@ fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>@edit
 # Cancellation returns the partial collection and its unspent seed. This is
 # also how a caller recovers the seed when no growth was necessary.
 fn resize_clone_cancel<C,T>(take edit:ResizeClone<C,T>) -> collection:C, seed ! collection, seed
-  let remaining
   unpack(edit, ..)
 
 fn vector_resize_clone_put<T>(edit edit:ResizeClone<Vector<T>,T>, take item) -> remaining ! item
-  let vec:Vector<T>, seed, left
   unpack(edit, vec, seed, left)
   guard 1 < left else refused
   buffer.put(vec, item) else refused
@@ -96,7 +92,6 @@ fn vector_resize_clone_put<T>(edit edit:ResizeClone<Vector<T>,T>, take item) -> 
   fail
 
 fn deque_resize_clone_put<T>(edit edit:ResizeClone<Deque<T>,T>, take item) -> remaining ! item
-  let ring seed
   unpack(edit, ring, seed, left)
   guard 1 < left else refused
   invoke deque_push_back(ring, item) else refused
@@ -109,7 +104,6 @@ fn deque_resize_clone_put<T>(edit edit:ResizeClone<Deque<T>,T>, take item) -> re
   fail
 
 fn vector_resize_last<T>(take edit:ResizeClone<Vector<T>,T>) -> vec:Vector<T> ! edit
-  let seed left
   unpack(edit, vec, seed, left)
   guard left == 1 else refused
   buffer.put(vec, seed) else refused
@@ -119,7 +113,6 @@ fn vector_resize_last<T>(take edit:ResizeClone<Vector<T>,T>) -> vec:Vector<T> ! 
   fail
 
 fn deque_resize_last<T>(take edit:ResizeClone<Deque<T>,T>) -> ring ! edit
-  let seed left
   unpack(edit, ring, seed, left)
   guard left == 1 else refused
   invoke deque_push_back(ring, seed) else refused

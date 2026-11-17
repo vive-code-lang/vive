@@ -29,7 +29,6 @@ fn slice_search_probe<T>(edit data, take scan) -> pending, item:ref<T>@data ! sc
 # The ordering uses the same less/equal/greater words as ref.cmp. An invalid
 # word leaves the pending decision available for correction.
 fn slice_search_answer<T>(data, take pending, order) -> scan ! pending
-  let remaining
   guard order <= 2
   unpack(pending, ..)
   if remaining != 0

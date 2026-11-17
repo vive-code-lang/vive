@@ -37,7 +37,6 @@ fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:
   fail
 
 fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
-  let vec stop
   unpack(edit, vec, pos, stop)
   guard pos < stop else refused
   buffer.put(vec, clone) else refused
@@ -56,12 +55,11 @@ fn vector_extend_within_finish<T>(take edit) -> vec ! edit
     fail
 
 fn vector_extend_within_into_partial<T>(take edit) -> vec ! vec
-  let pos stop
   unpack(edit, vec, pos, stop)
 
 # Reserve once, then copy the original elements directly into the vacant tail.
 fn vector_extend_copy_within<T>(edit vec, first stop)
-  let edit, begin end
+  let edit
   vector_extend_from_within(..) ?
   unpack(edit, vec, begin, end)
   buffer.extend_within(vec, begin, end) ?

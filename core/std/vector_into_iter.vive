@@ -43,7 +43,6 @@ fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
 
 # Recover the remaining owners in their original order and capacity.
 fn vector_into_remaining<T>(take iter) -> vec ! vec
-  let cursor:compact<T>
   unpack(iter, cursor)
   compact_finish(cursor, vec) either
 

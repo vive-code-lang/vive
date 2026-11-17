@@ -50,7 +50,6 @@ fn slice_chunk_by_probe<T>(edit data, take scan) -> probe:GroupProbe<T>@data, le
     fail
 
 fn slice_chunk_by_answer<T>(data, take probe:GroupProbe<T>@data, together) -> scan ! probe
-  let first end back
   unpack(probe, ..)
   if together != 0
     after = cut + 1

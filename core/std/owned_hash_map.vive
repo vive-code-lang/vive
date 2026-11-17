@@ -294,7 +294,6 @@ static for (kind, typeName) in [(occupied, Entry), (vacant, Vacant)]
     ref.field(key, entry, key)
 
 fn map_vacant_close<K,V>(take entry:MapVacant<K,V>) -> map, key ! entry
-  let hash pos
   unpack(entry, ..)
 
 fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry value
@@ -308,7 +307,6 @@ fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry 
 # The occupied value is already with the caller. Remove the resident key and
 # close the hole in its probe chain before returning the map.
 fn map_occupied_remove<K,V>(take entry) -> map, key ! entry
-  let cells, mask hash pos
   unpack(entry, ..)
   unpack(map, ..)
   hm_close(.., pos) either
@@ -480,7 +478,6 @@ static for (operation, Kind, field, Element) in [(map_keys_next, MapOnlyKeys, ke
 private record HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word
 
 fn map_into_iter<K,V>(take map) -> iter:HashMapIntoIter<K,V> ! map
-  let cells mask
   unpack(map, ..)
   next = 0
   pack(iter, ..)
@@ -578,7 +575,6 @@ resource HashMapFilter<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:w
 resource HashMapFilterVisit<K,V> scan:HashMapFilter<K,V> hash:word key:K
 
 fn map_filter<K,V>(take map) -> scan ! map
-  let cells mask
   unpack(map, ..)
   slots.len(left, cells)
   pos = mask +% 1
@@ -625,7 +621,6 @@ fn map_filter_keep<K,V>(take visit, take value) -> scan ! visit value
 # The value stays with the caller. Return the matching original key and
 # inspect this same position again if deletion moved another resident here.
 fn map_filter_take<K,V>(take visit) -> scan, key ! visit
-  let cells, mask pos left hash
   unpack(visit, ..)
   unpack(scan, ..)
   hole = pos
@@ -633,7 +628,6 @@ fn map_filter_take<K,V>(take visit) -> scan, key ! visit
   pack(scan, ..)
 
 fn map_filter_close<K,V>(take scan) -> map ! scan
-  let cells, mask pos left
   unpack(scan, ..)
   pack(map, ..)
 
@@ -642,7 +636,7 @@ resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V>
 resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
 
 private fn hm_iter_mut<K,V,M>(take map) -> iter:HashMapIterMut<K,V,M> ! map
-  let cells mask scan
+  let scan
   unpack(map, ..)
   slots.len(left, cells)
   # Every visit restores its own bucket. The scan can start at zero without

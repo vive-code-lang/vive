@@ -25,7 +25,6 @@ fn vector_resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! v
 # A full edit returns the offered owner unchanged. Each accepted value is
 # already part of the vector if the caller stops producing on the next step.
 fn vector_resize_put<T>(edit edit, take item:T) -> remaining ! item
-  let vec:Vector<T>, need
   unpack(edit, vec, need)
   guard need == 0 -> refused, append
   append:
@@ -39,5 +38,4 @@ fn vector_resize_put<T>(edit edit, take item:T) -> remaining ! item
   fail
 
 fn vector_resize_finish<T>(take edit) -> vec:Vector<T> ! vec
-  let need
   unpack(edit, vec, need)

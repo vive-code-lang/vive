@@ -128,6 +128,5 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
     fail
 
 fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
-  let width:FixedWidth<W>, rows
   unpack(table, flat, ..)
   drop(width)

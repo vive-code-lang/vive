@@ -31,20 +31,17 @@ fn vector_dedup_pair<T>(take scan) -> pair, later earlier ! scan
 
 # The caller keeps the later duplicate and can settle it explicitly.
 fn vector_dedup_same<T>(take pair, take earlier) -> scan ! scan
-  let cursor:compact<T>
   unpack(pair, cursor)
   pack(scan, ..)
 
 # A comparison owns two original vacancies. Refill the earlier one and carry later.
 fn vector_dedup_distinct<T>(take pair, take later earlier) -> scan ! scan
-  let cursor:compact<T>
   unpack(pair, cursor)
   keep:
   compact.keep(cursor, earlier) else keep
   pack(scan, cursor, later)
 
 fn vector_dedup_finish<T>(take scan) -> vec ! vec
-  let cursor:compact<T>, earlier
   unpack(scan, ..)
   keep:
   compact.keep(cursor, earlier) else keep

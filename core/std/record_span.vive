@@ -22,7 +22,6 @@ fn record_span_mut(data, val first count width) -> span
   pack(span, base, size, stride)
 
 fn record_span_close(data, take span) ! span
-  let base count width
   unpack(span, ..)
 
 # The two records are either identical or disjoint. Both indices are validated
@@ -94,7 +93,7 @@ private fn record_reverse(edit data, val base width count)
   done:
 
 fn record_sort_begin(data, take span) -> order ! span
-  let base count width, progress:RecordProgress
+  let progress:RecordProgress
   unpack(span, ..)
   limit = count
   best = 0
@@ -176,7 +175,6 @@ fn record_compare_windows(data, edit compare) -> a b size
     size = width
 
 fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
-  let base count width limit left right, progress:RecordProgress
   guard relation <= 2 else invalid
   unpack(compare, ..)
   unpack(progress, limit, next, root, best, step)
@@ -243,13 +241,11 @@ fn record_sort_finish: sort_signature
     fail
 
 fn record_sort_cancel: sort_signature
-  let base count width, progress:RecordProgress
   unpack(order, ..)
   drop(progress)
   pack(span, ..)
 
 fn record_sort_cancel_compare(data, take compare) -> span ! compare
-  let base count width left right, progress:RecordProgress
   unpack(compare, ..)
   drop(progress)
   pack(span, ..)

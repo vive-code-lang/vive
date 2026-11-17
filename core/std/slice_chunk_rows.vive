@@ -59,7 +59,7 @@ fn slice_chunk_rows_len<T>(data, edit rows) -> n
     fail
 
 fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
-  let first width, shape:ChunkRowShape
+  let width
   unpack(rows, first, shape)
   meta = &shape
   if try row_offset(meta, ..)

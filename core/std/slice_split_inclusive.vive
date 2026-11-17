@@ -48,7 +48,6 @@ fn slice_split_inclusive_probe<T>(edit data, take scan) -> probe:InclusiveProbe<
     pack(probe, ..)
 
 fn slice_split_inclusive_answer<T>(data, take probe:InclusiveProbe<T>@data, separator) -> scan ! probe
-  let first end back
   unpack(probe, ..)
   select.eq(stopped, separator, 0, 0, 1)
   next = cut + 1

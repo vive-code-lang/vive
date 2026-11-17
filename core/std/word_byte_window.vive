@@ -42,7 +42,6 @@ private fn window_word(edit words, val slot) -> value
 # Return up to eight bytes left-aligned in a word. A short read masks the
 # trailing bits, even when the backing buffer retains more initialized data.
 fn word_byte_window_prefix(edit words, edit view, val index width) -> value
-  let first length
   unpack(view, first, length)
   start = first
   size = length
@@ -75,7 +74,6 @@ fn word_byte_window_read_be64(edit words, edit view, val index) -> value = word_
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
 fn word_byte_window_words(edit words, edit view) -> head, middle:slice<word>@words, tail
-  let first count
   unpack(view, ..)
   base = first
   size = count
