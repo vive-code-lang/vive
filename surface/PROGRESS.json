@@ -1370,6 +1370,16 @@
       "retired_allocated_bytes": 270336,
       "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json",
       "limits": "Nine finite contexts repeat across count/while/unrolled/modes. Native exacthandleevents/counts/publication/sentinels/canaries; Referencepurepublicationheld0. No realfile/OS/allocator/termination/fullsuite/whole-task/native theorem."
+    },
+    "typed_ambient_integration": {
+      "source_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+      "build_actual_exit": 0,
+      "build_seconds": 227.64984105498297,
+      "gcc_actual_exit": 0,
+      "clang_actual_exit": 0,
+      "affected_methods": 76,
+      "affected_actual_exit": 0,
+      "scope": "Separate integration after6fe typed positional operands/906 shared ambient parser; no new lifecycle/full/RISC-V hardware qualification."
     }
   },
   "history": {

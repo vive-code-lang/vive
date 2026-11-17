@@ -27,6 +27,13 @@ S021/D262 and editor #443 also delivered. Preserve any later peer arithmetic
 source/docs while keeping current edition; region tag at4a is scalar fallback,
 not fused-loop/RV64D evidence. Latest full2867 predates S013.
 
+Post-qualification integration: current installed tools are from60c8cdd44 after
+6fe typed operands and906 shared ambient parser. Fresh build0, GCC/Clang ambient0
+and affected76 pass0; paired D265 preserves earlier lifecycle/full pins. The new
+Source/Ambient path is in the863-file reviewed inventory. RISC-V CSR source is
+reviewed but local target execution/cross-build remains unrun. Upstream history
+is merged; next named-output packet60c8 is frozen but not implemented yet.
+
 NEXT named ALL-SCALAR outcome enclosing loop outputs (Report), using actual
 canonical env.sums/every-arm-scalar checks. Preserve all S013 private-family,
 outermostbody, emptyentry, direct-provider, noincomingowner and settlement rules.
