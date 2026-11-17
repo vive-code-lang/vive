@@ -285,7 +285,7 @@ if __name__=="__main__":
         fixture.write_bytes(stream)
         report["streams"].append(check_real(stock,vive,a,b,fixture,3,len(pixels),pixels))
         prove_dispatch(vive,tmp,fixture)
-        report["checks"] = ["four external symbols in patched parser only", "actual decoder planner refusal",
+        report["checks"] = ["checked payload and materialization symbols in patched parser only", "actual decoder planner refusal",
                             "stock and substituted position-list allocation refusal and cleanup",
                             "overlapping or short output views refuse and preserve the result sentinel"]
         if args.encoder:

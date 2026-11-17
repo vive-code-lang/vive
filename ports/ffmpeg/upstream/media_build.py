@@ -18,7 +18,7 @@ from build import prepare
 from flac_build import library as flac_library, REGISTERED as FLAC_DECODE_ROOTS
 from flac_encode_build import library as flac_encoder_library, REGISTERED_ROOTS as FLAC_ENCODE_ROOTS
 from h264_idct_build import NAMES as IDCT_NAMES, BLOCK_NAMES, library as idct_library
-from h264_nal_build import library as nal_library
+from h264_nal_build import NAMES as NAL_NAMES, library as nal_library
 from h264_pred_build import ENTRIES as PRED_NAMES, library as pred_library
 from ima_build import library as ima_library
 from pcm24_build import library as pcm24_library
@@ -82,7 +82,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",),
            "libavcodec/adpcm": () if "adpcm_family" in PATCHES else ("decode_ima_wav_plane",),
-           "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
+           "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": NAL_NAMES,
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
            "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_registered_coefficients",),
            "libavcodec/h264_slice": CHROMA_NAMES,

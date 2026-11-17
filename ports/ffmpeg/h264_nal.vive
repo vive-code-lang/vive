@@ -86,6 +86,20 @@ private fn nal_copy_run src from stop edit dst:mutbytes edit di
 # the zero run, so 00 00 03 03 retains the second 03.
 namespace h264
 
+# End of the requested emulation-prevention octet. FFmpeg publishes the
+# decoded prefix even if growing its position table fails at this escape.
+fn nal_escape_end src target -> end
+  found = pos = mode = 0
+  search:
+  nal_event .. ?
+  guard kind == 3
+  pos += 3
+  found += 1
+  if found == target
+    return pos
+  drop(kind)
+  goto search
+
 fn nal_unpack src edit dst positions:mutbytes track -> out
   n = src.len
   guard n <= 0x7fffffff
