@@ -2,25 +2,9 @@ import ../docid/text.vive
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../natural_schema/sdl.vive
 import ../../../core/std/ascii.vive
+import ../../../core/std/ascii_prefix.vive
 import ../../../core/std/byte_order.vive
 import ../../../core/std/byte_search.vive
-
-private table http_words u8
-  "POST"  # POST
-  "GET"  # GET
-  "PATCH"  # PATCH
-  "DELETE"  # DELETE
-  "/api/v0/collections/"  # /api/v0/collections/
-  "/document/"  # /document/
-  "HTTP/1.1"  # HTTP/1.1
-  "content-length"  # content-length
-  "transfer-encoding"  # transfer-encoding
-  "host"  # host
-  "/api/v1/collections"  # /api/v1/collections
-  "?name="  # ?name=
-  "?show_deleted=true"  # ?show_deleted=true
-  "/api/v1/graphql"  # /api/v1/graphql
-end
 
 places: word
 
@@ -28,22 +12,8 @@ places collection line text wire:bytes
 
 arithmetic wrapping
 
-# Compare a bounded byte view with one of the fixed protocol words.
-private fn http_word(text, first width fold) -> same
-  guard text.len == width else different
-  i = 0
-  while i < width
-    ch = text[i]
-    expected = first + i
-    invoke http_words(expected) ?
-    guard fold != 0, 65 <= ch, ch <= 90 else compare
-    ch += 32
-    compare:
-    guard ch == expected else different
-    i += 1
-  return 1
-  different:
-  same = 0
+private fn http_exact(text expected:bytes) -> same
+  bytes.equal(same, text, expected)
 
 # Return the first byte of the body, or zero while the header is incomplete.
 private fn http_head_end(wire) -> end
@@ -84,18 +54,18 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   pos = line[tail]
   guard pos == 32
   version = tail + 1
-  invoke http_word(line[version,8], 48, 8, 0, same) ?
+  invoke http_exact(line[version,8], "HTTP/1.1", same) ?
   guard same == 1
   drop(same)
   static for field in [metadata, v1, visible, selector, selector_size]
     field = 0
-  invoke http_word(line[path,20], 18, 20, 0, same) ?
+  invoke http_exact(line[path,20], "/api/v0/collections/", same) ?
   if same == 1
     pos = path + 20
     goto name_start
   guard stock == 1
   drop(same)
-  invoke http_word(line[path,19], 91, 19, 0, same) ?
+  invoke http_exact(line[path,19], "/api/v1/collections", same) ?
   guard same == 1
   v1 = 1
   pos = path + 19
@@ -110,7 +80,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
     goto name_start
   guard op == 2
   drop(same)
-  invoke http_word(line[pos,6], 110, 6, 0, same) ?
+  invoke http_exact(line[pos,6], "?name=", same) ?
   guard same == 1
   pos += 6
   selector = pos
@@ -136,7 +106,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   goto suffix
   with_id:
   drop(same)
-  invoke http_word(line[end,10], 38, 10, 0, same) ?
+  invoke http_exact(line[end,10], "/document/", same) ?
   guard same == 1
   id = end + 10
   width = 40
@@ -145,7 +115,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   guard end != tail else suffix
   guard v1 == 1, op == 2
   drop(same)
-  invoke http_word(line[end,18], 116, 18, 0, same) ?
+  invoke http_exact(line[end,18], "?show_deleted=true", same) ?
   guard same == 1
   end += 18
   visible = 1
@@ -153,22 +123,35 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   guard end == tail
   return op, code, id, width, visible, selector, selector_size
 
-# RFC token characters for field names. Reject whitespace before the colon
-# and control bytes in values so ignored headers cannot hide another line.
+# RFC field-name tchar is A–Z, a–z, 0–9 and !#$%&'*+-.^_`|~.
+# The two masks cover ASCII codes 0..63 and 64..127 respectively.
 private fn http_token_byte(ch)
-  guard ((ch | 32) - 97) >= 26, (ch - 48) >= 10, ch != 33 else yes
-  if 35 <= ch
-    guard ch > 39 else yes
-  guard !(ch in [42, 43, 45, 46]) else yes
-  if 94 <= ch
-    guard ch > 96 else yes
-  guard ch != 124 else yes
-  guard ch == 126
-  yes:
+  guard ch < 128
+  mask = if ch < 64 then 0x3ff6cfa00000000 else 0x57ffffffc7fffffe
+  guard (mask >> ch) & 1
 
-# Locate and validate the name and the trimmed value of one field line.
-private fn http_field(line) -> colon value_at value_len
+# A known name including its colon has already passed token validation.
+# Check every byte of an unknown name before trimming or ignoring its value.
+private fn http_field(line) -> kind value_at value_len
   size = line.len
+  first = line[0] | 32
+  role = 0
+  known = 0
+  if first == 104
+    invoke ascii_prefix(line, 0, "host:", 1, known) ?
+    if known
+      role = 1
+      split = 4
+      goto value_start
+  if first == 99
+    invoke ascii_prefix(line, 0, "content-length:", 1, known) ?
+    if known
+      role = 2
+      split = 14
+      goto value_start
+  if first == 116
+    invoke ascii_prefix(line, 0, "transfer-encoding:", 1, known) ?
+    guard !known
   split = byte_find(line, 0, 58)?
   guard 0 < split, split < size
   i = 0
@@ -176,6 +159,7 @@ private fn http_field(line) -> colon value_at value_len
     ch = line[i]
     http_token_byte(ch)?
     i += 1
+  value_start:
   i = split + 1
   start = size
   last = size
@@ -193,7 +177,7 @@ private fn http_field(line) -> colon value_at value_len
     i += 1
     goto scan
     done:
-    colon = split
+    kind = role
     value_at = start
     value_len = last - start
     return
@@ -249,7 +233,7 @@ private fn http_host(host:bytes)
 # Parse framing fields once the entire head is available. This profile
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
 private fn http_body_length(header:bytes, start method) -> length
-  let name val count same next n
+  let kind val count next n
   at = start
   host = 0
   has_length = 0
@@ -258,18 +242,14 @@ private fn http_body_length(header:bytes, start method) -> length
   lf = byte_find(header, at, 10)?
   width = (lf - 1) - at
   if width != 0
-    invoke http_field(header[at,width], name, val, count) ?
-    if name == 4
-      invoke http_word(header[at,name], 87, 4, 1, same) ?
-      guard same == 1 else known
+    invoke http_field(header[at,width], kind, val, count) ?
+    if kind == 1
       guard host == 0
       pos = at + val
       invoke http_host(header[pos,count]) ?
       host = 1
-      goto known
-    if name == 14
-      invoke http_word(header[at,name], 56, 14, 1, same) ?
-      guard same == 1 else known
+      goto advance
+    if kind == 2
       guard has_length == 0
       pos = at + val
       invoke ascii_uint_exact(header[pos,count], 0, 4096, next, n) ?
@@ -277,15 +257,10 @@ private fn http_body_length(header:bytes, start method) -> length
       body = n
       has_length = 1
       drop next, n
-      goto known
-    guard name == 17 else advance
-    invoke http_word(header[at,name], 70, 17, 1, same) ?
-    guard same == 0
-    known:
-    drop(same)
+      goto advance
     advance:
     at = lf + 1
-    drop lf, name, val, count
+    drop lf, kind, val, count
     goto line
   guard host == 1
   if method != 1
@@ -522,11 +497,11 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   ch = line[tail]
   guard ch == 32
   version = tail + 1
-  invoke http_word(line[version,8], 48, 8, 0, same) ?
+  invoke http_exact(line[version,8], "HTTP/1.1", same) ?
   guard same == 1
   drop(same)
   path_len = tail - path
-  invoke http_word(line[path,path_len], 134, 15, 0, same) ?
+  invoke http_exact(line[path,path_len], "/api/v1/graphql", same) ?
   if same == 1
     guard op == 1
     code = 9
@@ -534,12 +509,12 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
     count = 0
     goto result
   drop(same)
-  invoke http_word(line[path,19], 18, 19, 0, same) ?
+  invoke http_exact(line[path,19], "/api/v0/collections", same) ?
   if same == 1
     v1 = 0
     goto target
   drop(same)
-  invoke http_word(line[path,19], 91, 19, 0, same) ?
+  invoke http_exact(line[path,19], "/api/v1/collections", same) ?
   guard same == 1
   v1 = 1
   target:
