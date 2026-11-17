@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Sony Wave64 chunk traversal in FFmpeg 8.1.1, Copyright (c) 2009 Daniel Verkamp.
+import summary.vive
+
+places: word
+arithmetic wrapping
+
+extern c w64_eof io -> ended = ff_vive_w64_summary_eof
+extern c w64_tell io -> position = ff_vive_w64_summary_position
+extern c w64_skip io size = ff_vive_w64_summary_skip
+
+extern c next_guid ctx -> complete head tail = ff_vive_w64_next_guid
+extern c read64 io -> value = ff_vive_w64_read64
+extern c seekable io -> value = ff_vive_w64_seekable
+extern c format_header ctx bytes -> code = ff_vive_w64_format_header
+extern c format_fields ctx -> align channels bits = ff_vive_w64_format_fields
+extern c warn_align ctx old = ff_vive_w64_warn_align
+extern c put_align ctx value = ff_vive_w64_put_align
+extern c publish_pts ctx = ff_vive_w64_publish_pts
+extern c duration ctx -> value = ff_vive_w64_duration
+extern c put_duration ctx value = ff_vive_w64_put_duration
+extern c data_end ctx value = ff_vive_w64_data_end
+extern c unknown ctx = ff_vive_w64_unknown
+extern c convert_wav ctx = ff_vive_w64_wav_metadata
+extern c convert_info ctx = ff_vive_w64_info_metadata
+extern c stream_probe ctx = ff_vive_w64_stream_probe
+extern c raw_parse ctx = ff_vive_w64_raw_parse
+extern c seek_data io at = ff_vive_w64_seek_data
+extern c spdif ctx = ff_vive_w64_spdif
+extern c packet_size ctx = ff_vive_w64_max_size
+
+private fn w64_read_format ctx io bytes padded max_channels -> result
+  code = format_header(ctx, bytes)?
+  if code >= 0x80000000 return code
+  w64_skip(io, padded - bytes)?
+  align, channels, bits = format_fields(ctx)?
+  minimum = w64_block_align(align, channels, bits, max_channels)?
+  if minimum != align
+    warn_align(ctx, align)?
+    put_align(ctx, minimum)?
+  publish_pts(ctx)?
+  return 1
+
+private fn w64_read_fact ctx io padded
+  samples = read64(io)?
+  previous = duration(ctx)?
+  value = w64_fact(samples, previous)?
+  put_duration(ctx, value)?
+  w64_skip(io, padded - 8)?
+
+# One means continue. A pipe stops at its first data block, whereas a file
+# continues scanning and selects the last data block encountered.
+private fn w64_read_one ctx format io key max_channels invalid at -> result next_at
+  let action bytes padded code
+  done = w64_eof(io)?
+  if done return 0, at
+  complete, head, tail = next_guid(ctx)?
+  if !complete return 0, at
+  size = read64(io)?
+  position = w64_tell(io)?
+  kind = w64_guid_words(head, tail)?
+  invoke w64_chunk_fields kind size position at action bytes padded else bad
+  if action == 3
+    code = w64_read_format(ctx, io, bytes, padded, max_channels)?
+    return code, at
+  if action == 4
+    w64_read_fact(ctx, io, padded)?
+    return 1, at
+  if action == 5
+    pos = w64_tell(io)?
+    data_end(ctx, pos + bytes)?
+    offset = w64_tell(io)?
+    can_seek = seekable(io)?
+    if !can_seek return 0, offset
+    w64_skip(io, bytes)?
+    return 1, offset
+  if action == 6
+    invoke w64_summary_list format io key padded invalid code ?
+    if code >= 0x80000000 return code, at
+    return 1, at
+  if action == 8 return 0, at
+  unknown(ctx)?
+  w64_skip(io, padded)?
+  return 1, at
+  bad:
+  return invalid, at
+
+fn w64_read_chunks ctx format io key max_channels invalid no_data -> result
+  offset, code = 0, 1
+  while code == 1
+    code, offset = w64_read_one(ctx, format, io, key, max_channels, invalid, offset)?
+  if code return code
+  if !offset return no_data
+  convert_wav(ctx)?
+  convert_info(ctx)?
+  stream_probe(ctx)?
+  raw_parse(ctx)?
+  seek_data(io, offset)?
+  spdif(ctx)?
+  packet_size(ctx)?
+  return 0
