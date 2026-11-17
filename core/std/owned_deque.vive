@@ -106,7 +106,7 @@ static for (kind, value) in [(front, 1), (back, 0)]
     invoke deque_push_end(deq, item, front) ?
 
 private fn deque_pop_end<T>(edit deq, ?item, front) -> item
-  let cells head len cap pos
+  let cells
   unpack(deq, ..)
   slots.len(len, cells)
   guard len == 0 -> empty, position
@@ -265,7 +265,6 @@ fn deque_capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
   drop(cells)
 
 fn deque_get<T>(edit deq:ref<Deque<T>>, index) -> item:ref<T>@deq
-  let bucket
   cells = &deq.cells
   slots.len(len, cells)
   guard index < len else missing
@@ -287,7 +286,6 @@ fn deque_front<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
   deque_get(..) ?
 
 fn deque_back<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
-  let index
   invoke deque_len_ref(deq, index) ?
   guard index != 0
   index -= 1
@@ -796,7 +794,7 @@ fn deque_filter_keep_current<T>(edit scan)
     left -= 1
 
 fn deque_filter_next<T>(take scan) -> visit, item ! scan
-  let cells, head mask write left
+  let cells, head mask write
   unpack(scan, ..)
   cap = mask + 1
   guard left != 0 else refused
@@ -866,7 +864,7 @@ fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size
   size = back - front
 
 private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
-  let cells head start stop front back cap pos
+  let cells head start stop
   unpack(drain, ..)
   guard front == back -> empty, select_end
   select_end:

@@ -79,7 +79,7 @@ fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
 # The numeric result is big-endian and left-aligned. A short suffix is
 # padded with zero bits without reading past the end of its borrowed slice.
 fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
-  let part size
+  let part
   size = byte_vector_len(edit vec)?
   guard index < size else refused
   width = size - index
@@ -125,7 +125,7 @@ private fn octet_pair_mask(edit part, val pos left right) -> mask
 # A candidate must contain both octets. Search for the leading one in the
 # traversal direction, then skip starts preceding the first possible partner.
 private fn octet_pair_position(edit part, val first second reverse) -> at
-  let value anchor mask lane, needle:u8
+  let value lane, needle:u8
   slice.len(size, part)
   starts = size - 1
   pos = starts - 1
@@ -262,7 +262,7 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
 arithmetic wrapping
 
 fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
-  let size prefix, part
+  let prefix, part
   size = byte_vector_len(edit vec)?
   if start <= size
     count = size - start
@@ -274,7 +274,7 @@ fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
   fail
 
 fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
-  let size byte, part
+  let byte, part
   size = byte_vector_len(edit vec)?
   cap = out.len
   guard offset <= cap, size <= (cap - offset) else refused

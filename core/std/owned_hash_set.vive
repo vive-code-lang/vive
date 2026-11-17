@@ -178,7 +178,7 @@ fn set_contains<K>(edit set, edit query:K) -> found
       found = 0
 
 fn set_insert<K>(edit set, take item) -> inserted ! item
-  let cells, meta, mask top free hash
+  let cells, meta, mask free hash
   unpack(set, ..)
   value.hash(hash, item)
   set_find(.., i) -> duplicate, absent
@@ -226,7 +226,7 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
 private record HashSetReturned<K> replaced:word key:K
 
 fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
-  let cells, meta, mask, top, free, hash, pred, i, old:K, replaced, inserted, cap, at, link
+  let cells, meta, mask, free, hash, pred, i, old:K, inserted
   unpack(set, ..)
   value.hash(hash, key)
   if try set_find(.., key, hash, pred, i)
@@ -309,7 +309,7 @@ fn set_cursor<K>(take set) -> cursor ! set
   pack(cursor, ..)
 
 fn set_cursor_next<K>(take cursor) -> visit:HashSetVisit<K> ! cursor
-  let set, cells, meta, mask top free i, key
+  let set, cells, meta, mask top free, key
   unpack(cursor, set, i)
   unpack(set, ..)
   scan:
@@ -358,7 +358,7 @@ fn set_filter<K>(take set) -> scan ! set
   pack(scan, ..)
 
 fn set_filter_next<K>(take scan) -> probe ! scan
-  let set, cells, meta, mask top free bucket link
+  let set, cells, meta, mask top free link
   unpack(scan, ..)
   unpack(set, ..)
   dirs = mask + 1

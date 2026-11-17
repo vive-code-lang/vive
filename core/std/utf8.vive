@@ -60,7 +60,7 @@ private fn utf8_complete_window(val window)
 # lead byte. On refusal, used is the valid prefix and error is the length of
 # the malformed subsequence, or zero for truncation at the actual input end.
 private fn utf8_window(val window room) -> used ! used, error:word
-  let limit left lead width low high mask step shift consumed byte
+  let shift
   guard 8 <= room -> block, scalar_entry
   block:
   utf8_complete_window(window) -> eight, scalar_entry
@@ -169,7 +169,7 @@ private fn borrowed_prefix(src, val pos end room) -> window
   window = acc
 
 fn utf8_validate(edit src) -> valid ! valid, error:word
-  let n room window used
+  let window used
   n = src.len
   valid = 0
   scan:
@@ -220,12 +220,11 @@ fn utf8_string_len(edit text:ref<Utf8String>) -> size
   fail
 
 fn utf8_string_is_empty(edit text:ref<Utf8String>) -> result
-  let size
   size = utf8_string_len(edit text)?
   result = size == 0
 
 fn utf8_string_is_char_boundary(edit text:ref<Utf8String>, index) -> result
-  let size byte
+  let size
   encoded = &text.encoded
   byte_vector_len(encoded, size) else refused
   if index >= size
@@ -275,7 +274,7 @@ fn utf8_string_byte(edit text:ref<Utf8String>, index) -> value
   fail
 
 private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, error:word
-  let n room window used
+  let n window used
   valid = 0
   byte_vector_len(vec, n) else truncated
   scan:
@@ -418,7 +417,6 @@ fn utf8_string_insert(edit text, val at, edit scalar:Utf8Scalar)
   fail
 
 private fn string_boundary_range(edit text:ref<Utf8String>, val first stop)
-  let boundary
   guard first <= stop
   boundary = utf8_string_is_char_boundary(edit text, first)?
   guard boundary == 1
@@ -559,7 +557,6 @@ fn utf8_string_bytes_range(edit text:ref<Utf8String>, val first count) -> part:s
   fail
 
 fn utf8_string_as_bytes(edit text:ref<Utf8String>) -> part:slice<u8>@text
-  let size
   size = utf8_string_len(edit text)?
   invoke utf8_string_bytes_range(text, 0, size, part) ?
 

@@ -25,7 +25,6 @@ fn chunk_row_count(edit shape) -> n
   drop(count)
 
 private fn row_offset(edit shape, val index) -> start width
-  let count
   count = chunk_row_count(edit shape)?
   guard index < count
   size = &shape.width

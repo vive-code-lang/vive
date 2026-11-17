@@ -21,7 +21,7 @@ fn ambient_f32_trunc_i32(edit x:f32) -> result
 # Add a signed 2^23 to round a small magnitude to an integer in the host's
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
 fn ambient_f32_round_i32(edit x:f32) -> result
-  let bits, scale padded rounded:f32
+  let scale padded rounded:f32
   fp.bits(bits, x)
   if 0x4b000000 > (bits & 0x7fffffff)
     bits = bits & 0x80000000 | 0x4b000000

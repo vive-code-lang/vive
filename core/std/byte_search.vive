@@ -51,7 +51,6 @@ fn byte_trim_end(src, value) -> used
 # Return the last equal byte, or the view length. Each high bit in hits
 # marks an exactly equal lane. The masked addition cannot carry between bytes.
 fn byte_rfind(src, value) -> at
-  let hits
   n = src.len
   guard value < 256 else absent
   end = n

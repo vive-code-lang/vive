@@ -51,7 +51,7 @@ arithmetic wrapping
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
 private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -> complete
-  let order available
+  let order
   i = base
   moved = 0
   next:

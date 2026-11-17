@@ -71,7 +71,6 @@ fn map_release_empty<K,V>(take map) ! map
 
 # Skip occupied buckets with a different hash and report the first vacancy.
 private fn hm_candidate<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask hash, edit pos) -> bucket:ref<HmBucket<K,V>>@cells
-  let cached
   probe:
   slots.borrow(bucket, cells, pos) ?
   cached = bucket.hash

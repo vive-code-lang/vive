@@ -18,7 +18,6 @@ private fn search_byte(edit text, edit view, val size reverse index) -> value
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
 private fn maximal_suffix(edit text, edit view, val n reverse greater) -> cut period
-  let a b
   left = 0
   right = 1
   offset = 0
@@ -59,7 +58,7 @@ private fn maximal_suffix(edit text, edit view, val n reverse greater) -> cut pe
 # A short period lets the scan remember an already matched prefix when it
 # shifts. For a long period, the two sides determine a safe lower bound.
 private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift memory
-  let a ap b bp left right
+  let a ap b bp
   a, ap = maximal_suffix(edit pattern, edit needle, n, reverse, 0)?
   b, bp = maximal_suffix(edit pattern, edit needle, n, reverse, 1)?
   split = max(b, a)
@@ -87,7 +86,6 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
 # The 64-bit filter may have collisions. A clear bit proves the byte is
 # absent from the entire needle, so the next possible start is one needle away.
 private fn search_byte_set(edit pattern, edit needle, val n) -> bits
-  let value
   set_bits = 0
   i = 0
   while i < n
@@ -103,7 +101,6 @@ private fn search_byte_set(edit pattern, edit needle, val n) -> bits
 # one from the far side. Its first occurrence bounds the earliest possible
 # start without assuming anything about byte frequencies.
 private fn first_possible(edit text, edit view, edit pattern, edit needle, val size n reverse) -> pos
-  let first other at
   first = search_byte(edit pattern, edit needle, n, reverse, 0)?
   at = utf8_str_find_byte(edit text, edit view, first, reverse)?
   rank = size - 1 - at
@@ -128,7 +125,6 @@ private fn first_possible(edit text, edit view, edit pattern, edit needle, val s
   pos = 0
 
 private fn critical_pair_start(edit text, edit view, edit pattern, edit needle, val size n reverse cut lower) -> pos
-  let a b hit
   i = n - 2
   i = min(cut, i)
   next = i + 1
@@ -146,7 +142,7 @@ private fn critical_pair_start(edit text, edit view, edit pattern, edit needle, 
   pos = lower
 
 private fn literal_search(edit text, edit view, edit pattern, edit needle, val reverse) -> result
-  let size n pos cut shift saved bits a b equal, trial:Utf8Str@text
+  let cut shift saved, trial:Utf8Str@text
   size = utf8_str_len(text, edit view)?
   n = utf8_str_len(pattern, edit needle)?
   guard n <= size
@@ -243,7 +239,6 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
 # Test the two edge alignments of a short literal using one checked word.
 # Eight-byte literals occupy the whole word and test only the nearer edge.
 fn utf8_str_short_edge(edit text, edit view, val width key reverse) -> index
-  let size sample
   guard 0 < width
   size = utf8_str_len(text, edit view)?
   guard width <= size
@@ -285,7 +280,6 @@ fn utf8_str_contains(edit text, edit view, edit pattern, edit needle) -> found
   found = 0
 
 private fn split_literal_once(edit text, edit view, edit pattern, edit needle, val reverse) -> left right:Utf8Str@text
-  let at n size
   at = literal_search(edit text, edit view, edit pattern, edit needle, reverse)?
   n = utf8_str_len(pattern, edit needle)?
   size = utf8_str_len(text, edit view)?

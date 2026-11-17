@@ -6,7 +6,6 @@ arithmetic wrapping
 
 # Compare equal-length views. The last word can overlap because all earlier bytes match.
 private fn byte_compare_prefix(a b:bytes) -> result
-  let limit m last pair i x y
   limit = a.len
   m = b.len
   guard limit == m
@@ -64,7 +63,7 @@ private fn byte_compare_prefix(a b:bytes) -> result
 
 
 fn byte_compare(left right:bytes) -> order
-  let n m common relation
+  let relation
   n = left.len
   m = right.len
   common = min(n, m)
@@ -79,7 +78,7 @@ fn byte_compare(left right:bytes) -> order
 
 # Unequal lengths cannot compare equal, even if their shared prefix matches.
 fn byte_equal(left right:bytes) -> equal
-  let n m order
+  let order
   n = left.len
   m = right.len
   if n == m

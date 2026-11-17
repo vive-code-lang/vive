@@ -14,7 +14,7 @@ places item seed:T
 arithmetic wrapping
 
 fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
-  let len need
+  let len
   invoke deque_len(ring, len) ?
   if len < target
     need = target - len
@@ -28,7 +28,7 @@ fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
   return
 
 fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
-  let ring need
+  let ring
   unpack(edit, ring, need)
   guard need == 0 -> refused, append
   append:
@@ -96,7 +96,7 @@ fn vector_resize_clone_put<T>(edit edit:ResizeClone<Vector<T>,T>, take item) -> 
   fail
 
 fn deque_resize_clone_put<T>(edit edit:ResizeClone<Deque<T>,T>, take item) -> remaining ! item
-  let ring seed left
+  let ring seed
   unpack(edit, ring, seed, left)
   guard 1 < left else refused
   invoke deque_push_back(ring, item) else refused

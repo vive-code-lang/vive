@@ -25,7 +25,6 @@ arithmetic wrapping
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
 private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end)
-  let left right
   i = first
   j = middle
   out = first
@@ -55,7 +54,6 @@ private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end)
 # Given p[dest] = source, swap along each cycle and mark visited edges as
 # fixed points. A cycle of k elements takes k-1 swaps.
 private fn sort_permute<K,V>(edit vec, edit p:owner, n)
-  let source
   first = 0
   while first < n
     at = first

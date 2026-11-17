@@ -9,7 +9,6 @@ places vec:Vector<T>
 places edit:VectorExtendWithin<T>
 
 fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
-  let len count pos end
   buffer.len(len, vec)
   guard first <= stop, stop <= len
   count = stop -% first
@@ -38,7 +37,7 @@ fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:
   fail
 
 fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
-  let vec pos stop
+  let vec stop
   unpack(edit, vec, pos, stop)
   guard pos < stop else refused
   buffer.put(vec, clone) else refused

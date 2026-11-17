@@ -108,7 +108,6 @@ fn record_sort_begin(data, take span) -> order ! span
 arithmetic checked
 
 fn record_sort_probe(edit data, take order) -> compare ! order
-  let next
   with move order as base count width progress
     unpack(progress, ..)
     if 5 <= step

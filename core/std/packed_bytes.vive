@@ -101,12 +101,10 @@ private fn write_packed_prefix: packed_prefix_signature
     until tail == 0
 
 fn packed_write(edit key, edit out:mutbytes, offset)
-  let size
   size = packed_len(edit key)?
   write_packed_prefix(edit key, edit out, offset, size)?
 
 fn packed_write_prefix: packed_prefix_signature
-  let limit
   limit = packed_len(edit key)?
   guard size <= limit
   write_packed_prefix(edit key, edit out, offset, size)?
@@ -136,7 +134,6 @@ fn packed_grow(edit key:PackedBytes, size)
 # Replace a fragment within one word. The caller has split the store at
 # the word boundary, so an eight-byte fragment always starts at offset zero.
 private fn replace_octets(edit data:owner, val slot offset count wire)
-  let old
   if count == 8
     data[slot] = wire
     return
@@ -178,7 +175,6 @@ fn packed_set(edit key:PackedBytes, index byte)
 # Load the next one to eight bytes, left-aligned in a big-endian word.
 # Ignore every byte after the caller's logical limit, including spare space.
 fn packed_prefix_word(edit key, index limit) -> window
-  let capacity
   capacity = packed_len(edit key)?
   guard index < limit, limit <= capacity else refused
   data = &key.data
@@ -289,7 +285,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
 fn packed_ascii_end(edit key, start limit) -> next
-  let capacity lanes other
+  let other
   capacity = packed_len(edit key)?
   guard start <= limit, limit <= capacity else refused
   data = &key.data
