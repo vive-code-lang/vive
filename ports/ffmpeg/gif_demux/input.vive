@@ -39,7 +39,7 @@ private fn signature(job) -> begin
 
 private fn palette(job flags)
   let size
-  invoke gif_color_table_bytes(flags, size) ?
+  gif_color_table_bytes(flags, size)?
   if size != 0
     invoke skip(job, size, _) ?
 

@@ -104,7 +104,7 @@ fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interla
   size = png_file_extent(w, h, bits, interlace)?
   bytes = filtered.len
   guard bytes == size
-  invoke png_file_row_bytes(w, bits, scratch) ?
+  png_file_row_bytes(w, bits, scratch)?
   bytes = row.len
   guard bytes == scratch
   total = w * h << 2

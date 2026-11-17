@@ -117,7 +117,7 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   gp = 0
   invoke ogg_piece(page, idx, head, last, gp, next, len, complete, stamp) ?
   guard complete != 0 else unidentified
-  invoke ogg_registered_codec(page[head,len], kind, ch, hz, bps) ?
+  ogg_registered_codec(page[head,len], kind, ch, hz, bps)?
   goto select
   unidentified:
   static for field in [kind, ch, hz, bps]

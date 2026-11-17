@@ -109,8 +109,8 @@ fn av_q2intfloat(edit n d) -> out
   if d == 0
     raw = 0x7f800000
     goto bits
-  invoke rat_log2_32(n, ln) ?
-  invoke rat_log2_32(d, ld) ?
+  rat_log2_32(n, ln)?
+  rat_log2_32(d, ld)?
   shift = ld + 23 - ln
   first = rat_scale(n, d, shift)?
   key = first ^ 0x8000000000000000

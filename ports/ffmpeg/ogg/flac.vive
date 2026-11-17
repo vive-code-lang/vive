@@ -124,8 +124,8 @@ fn ogg_flac_range(packet:bytes, channels rate bits bound verify) -> pts duration
 # does. Two equal times and an unfinished page preserve insertion order.
 fn ogg_flac_earlier(a rate_a b rate_b) -> earlier
   guard a != 0xffffffffffffffff, b != 0xffffffffffffffff else no
-  invoke ogg_sample_time(a, rate_a, left) ?
-  invoke ogg_sample_time(b, rate_b, right) ?
+  ogg_sample_time(a, rate_a, left)?
+  ogg_sample_time(b, rate_b, right)?
   guard left < right else no
   return 1
   no:

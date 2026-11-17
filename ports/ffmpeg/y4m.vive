@@ -172,7 +172,7 @@ private fn y4m_marker(src, pos) -> payload
   limit = 80
   y4m_line(src, pos, ..) ?
   guard 6 <= (next - pos)
-  invoke read_le32(src, pos, prefix) ?
+  read_le32(src, pos, prefix)?
   guard prefix == 0x4d415246 # FRAM
   at = pos + 4
   bytes.load(byte, src, at) ?
@@ -345,7 +345,7 @@ fn y4m_range(edit dst, length range) -> written
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
 fn y4m_packet(header:bytes, base pos size) -> pts
   zero = 0
-  invoke y4m_marker(header, zero, next) ?
+  y4m_marker(header, zero, next)?
   guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
   stride = size + 6
   pts = (pos - base) / stride

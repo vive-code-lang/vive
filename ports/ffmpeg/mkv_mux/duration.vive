@@ -7,7 +7,7 @@ places text:bytes
 # Scan one unbroken decimal field into a magnitude no larger than 2^63.
 # Keep its end position so a clock separator, fraction or unit can follow.
 private fn mkv_decimal(text, start) -> finish value
-  invoke ascii_uint_exact(text, start, 0x8000000000000000, finish, value) ?
+  ascii_uint_exact(text, start, 0x8000000000000000, finish, value)?
 
 arithmetic wrapping
 

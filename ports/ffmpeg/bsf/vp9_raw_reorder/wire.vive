@@ -10,7 +10,7 @@ private fn reorder_prefix(src:bytes) -> bits
   if try bytes.read(bits, src, 0, u64be)
     return
   pos = 0
-  invoke bsf_read_padded(src, pos, 56, tail) ?
+  bsf_read_padded(src, pos, 56, tail)?
   bits = tail << 8
 
 private fn reorder_take(edit bits, width, edit target)

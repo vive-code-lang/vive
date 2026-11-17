@@ -77,7 +77,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
   w, h, format, inter = png_file_ihdr(src)?
   invoke png_file_bits(format, bits) ?
   limit = png_file_extent(w, h, bits, inter)?
-  invoke png_file_row_bytes(w, bits, stride) ?
+  png_file_row_bytes(w, bits, stride)?
   depth = format >> 8
   color = format & 255
   size = src.len

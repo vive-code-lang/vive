@@ -177,16 +177,16 @@ fn rec_close_input(take input)
 fn rec_select_decoder(edit input) -> stream, decoder
   let count video
   with edit input as ..
-    invoke stream_count(inner, count) ?
+    stream_count(inner, count)?
     i = 0
     next:
     guard i < count
-    invoke stream_video(inner, i, video) ?
+    stream_video(inner, i, video)?
     if video != 1
       drop(video)
       i +%= 1
       goto next
-    invoke decoder_open(inner, i, decoder) ?
+    decoder_open(inner, i, decoder)?
     stream = i
 
 fn rec_read_packet(edit input, take empty) -> packet, index ! empty, why:word

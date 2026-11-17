@@ -28,7 +28,7 @@ private fn rat_gcd(a b) -> g
       x = (a ^ sign) -% sign
       sar(sign, b, 63, 64)
       y = (b ^ sign) -% sign
-      invoke word_gcd(x, y, g) ?
+      word_gcd(x, y, g)?
       return
     return a
   g = b

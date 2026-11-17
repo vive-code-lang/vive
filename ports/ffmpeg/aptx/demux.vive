@@ -16,7 +16,7 @@ fn aptx_read_header(format codec hd nomem) -> status
   let stream block
   new_stream(..) ?
   if stream != 0
-    invoke aptx_block_size(hd, block) ?
+    aptx_block_size(hd, block)?
     channels = 2
     start = 0
     describe(..) ?
@@ -37,7 +37,7 @@ private fn finish(take item:PacketRead, edit block, corrupt) -> result
 
 fn aptx_read_packet(io packet hd corrupt) -> status
   let block, pending:PacketRead
-  invoke aptx_block_size(hd, block) ?
+  aptx_block_size(hd, block)?
   size = block <<% 8
   ff_packet_receive(.., pending) ?
   finish(pending, .., status) ?

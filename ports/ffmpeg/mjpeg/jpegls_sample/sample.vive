@@ -99,7 +99,7 @@ private fn jls_regular_sample(job ctx pred near maxval span) -> out
   estimate = pred - bias
   error = 0 - decoded
   clip:
-  invoke jls_clip(estimate, maxval, base) ?
+  jls_clip(estimate, maxval, base)?
   out = jls_reconstruct(base, error, near, maxval, span)?
 
 arithmetic checked

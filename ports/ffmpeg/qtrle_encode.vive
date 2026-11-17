@@ -125,10 +125,10 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     current:
     at = i * unit
     j = base + at
-    invoke qtre_pixel(src, j, unit, here) ?
+    qtre_pixel(src, j, unit, here)?
     guard key != 1 else no_skip
     j = previous + at
-    invoke qtre_pixel(prev, j, unit, other) ?
+    qtre_pixel(prev, j, unit, other)?
     j = here == other
     drop(other)
     guard j == 1 else no_skip

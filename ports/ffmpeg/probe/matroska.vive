@@ -190,7 +190,7 @@ fn probe_m4v_vol(src, edit start, length) -> reorder aspectNum aspectDen
       goto seek
     start +%= 4
     left = end -% start
-    invoke probe_vol_header(src[start,left], delay, x, y) ?
+    probe_vol_header(src[start,left], delay, x, y)?
     goto done
   delay = 0
   x = 0

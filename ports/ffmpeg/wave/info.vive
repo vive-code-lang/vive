@@ -164,7 +164,7 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
   missing:
   drop(view)
   append:
-  invoke packed_from(src, at, len, text) ?
+  packed_from(src, at, len, text)?
   pack(item, ..)
   if try vector_push(entries, item)
     return
@@ -281,7 +281,7 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
   goto keys
   finish:
   if found
-    invoke wav_info_list(dst[0,pos], start) ?
+    wav_info_list(dst[0,pos], start)?
     guard pipe != 0 else sized
     # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.
     start = prefix + pos
@@ -299,7 +299,7 @@ arithmetic checked
 fn wav_info_encode(edit src, edit dst, exact pipe prefix) -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
-  invoke vector_init(entries, reserve) ?
+  vector_init(entries, reserve)?
   if try wav_info_read(..)
     view = &entries
     if try wav_info_render(view, ..)

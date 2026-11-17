@@ -73,7 +73,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
       guard next < size
       other = size - next
       limit = min(limit, other)
-      invoke byte_find(src[next,limit], 0, 128, n) ?
+      byte_find(src[next,limit], 0, 128, n)?
       if n != 0
         sun_literals(src[next,n], ..) ?
         col += n
@@ -177,7 +177,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
     cap = 256 - held
     cap = min(cap, room)
     guard cap >= 8 else count
-    invoke byte_unequal_bounds(src[i,cap], saved, equal, after) ?
+    byte_unequal_bounds(src[i,cap], saved, equal, after)?
     held += equal
     i += equal
     drop equal, after

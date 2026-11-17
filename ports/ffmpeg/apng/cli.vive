@@ -204,10 +204,10 @@ fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd
   let size
   if !last
     freq = 100000
-    invoke apng_fraction(duration, freq, a, b) ?
+    apng_fraction(duration, freq, a, b)?
     goto encode
   if fn != 0
-    invoke apng_fraction(fn, fd, a, b) ?
+    apng_fraction(fn, fd, a, b)?
     goto encode
   a = pn
   b = pd
@@ -250,8 +250,8 @@ fn apng_raw_clock(index rate scale) -> pts duration
   guard index < bound
   start = index *% scale
   stop = start +% scale
-  invoke packet_ticks(start, rate, a) ?
-  invoke packet_ticks(stop, rate, b) ?
+  packet_ticks(start, rate, a)?
+  packet_ticks(stop, rate, b)?
   pts = a
   duration = b -% a
 
@@ -269,7 +269,7 @@ fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
   d = default_fps
   guard d != 0 else zero
   convert:
-  invoke packet_ticks(n, d, ticks) ?
+  packet_ticks(n, d, ticks)?
   packet = ticks & 0xffffffff
   guard packet > 0x7fffffff else advance
   zero:

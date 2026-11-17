@@ -50,7 +50,7 @@ fn subviewer_line(text, max) -> count kind pts span effect
   invoke header_kind(text[0,n], k) ?
   return n, k, 0, 0, 0
   event:
-  invoke subviewer_event_clock(text[0,n], max, stamp, duration, hit, state) ?
+  subviewer_event_clock(text[0,n], max, stamp, duration, hit, state)?
   count = n
   select.eq(k, n, 0, 0, 1)
   select.eq(kind, hit, 1, 2, k)

@@ -37,7 +37,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
     guard v < entries
     at +%= 1
   until at >= size
-  invoke webp_packing(entries, bits) ?
+  webp_packing(entries, bits)?
   stride = w +% (1 <<% bits) -% 1 >>% bits
   max = stride *% h +% pal
   at = 3
@@ -169,7 +169,7 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   bits = 1
   webp_put(dst, edit pos, v, bits)?
   drop(packing)
-  invoke webp_packing(colors, packing) ?
+  webp_packing(colors, packing)?
   stride = w +% (1 <<% packing) -% 1 >>% packing
   pixels = stride *% h
   mode = 2

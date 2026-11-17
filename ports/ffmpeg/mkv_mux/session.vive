@@ -49,7 +49,7 @@ private fn mkv_discard(take packet:MkvQueuedPacket) -> writer ! writer
   io_drop(..) ?
 
 private fn mkv_patch_extent(job pos endpos)
-  invoke ebml_payload_offset(pos, endpos, size) ?
+  ebml_payload_offset(pos, endpos, size)?
   io_patch_size(..) ?
 
 private fn mkv_close_cluster(job)

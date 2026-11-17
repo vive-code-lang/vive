@@ -8,9 +8,9 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
   let code g1 g2 g3
   guard 22 <= extra
   at = base +% 18
-  invoke read_le16(src, at, valid) ?
+  read_le16(src, at, valid)?
   at = base +% 20
-  invoke read_le32(src, at, mask) ?
+  read_le32(src, at, mask)?
   layout = mask
   # Zero means no speaker positions were specified.
   if mask != 0
@@ -22,11 +22,11 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
     guard count == channels
   static for (offset, source) in [(24, code), (28, g1)]
     at = base +% offset
-    invoke read_le32(src, at, source) ?
+    read_le32(src, at, source)?
   guard g1 == 0x00100000
   static for (offset, source, width) in [(32, g2, 0xaa000080), (36, g3, 0x719b3800)]
     at = base +% offset
-    invoke read_le32(src, at, source) ?
+    read_le32(src, at, source)?
     guard source == width
   # PCM valid bits may leave low padding bits in its container. When the
   # widths round to different byte counts, FFmpeg selects a different codec
@@ -51,7 +51,7 @@ private fn wav_ima_block(src:bytes, base extra channels bits block)
   guard group <= block
   guard block & group -% 1 == 0
   at = base +% 18
-  invoke read_le16(src, at, samples) ?
+  read_le16(src, at, samples)?
   tail = block -% group
   tail +%= tail
   tail >>%= channels -% 1
@@ -61,28 +61,28 @@ private fn wav_ima_block(src:bytes, base extra channels bits block)
 fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   layout = 0
   guard 14 <= size
-  invoke read_le16(src, base, code) ?
+  read_le16(src, base, code)?
   at = base +% 2
-  invoke read_le16(src, at, ch) ?
+  read_le16(src, at, ch)?
   guard 1 <= ch, ch <= 8
   at = base +% 4
-  invoke read_le32(src, at, hz) ?
+  read_le32(src, at, hz)?
   guard 0 < hz, hz <= 2147483647
   at = base +% 8
-  invoke read_le32(src, at, average) ?
+  read_le32(src, at, average)?
   at = base +% 12
-  invoke read_le16(src, at, block) ?
+  read_le16(src, at, block)?
   # Fourteen-byte WAVEFORMAT headers imply eight bits per sample.
   if size == 14
     bits = 8
     goto codec
   guard 16 <= size
   at = base +% 14
-  invoke read_le16(src, at, bits) ?
+  read_le16(src, at, bits)?
   guard size != 16 else codec
   guard 18 <= size
   at = base +% 16
-  invoke read_le16(src, at, extra) ?
+  read_le16(src, at, extra)?
   guard 18 +% extra <= size
   if code == 17
     wav_ima_block(.., ch, bits, block) ?
@@ -99,7 +99,7 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   maybe_float:
   # Cool Edit's two-byte value 1 reclassifies tagged PCM32 as float16.
   guard code == 1, bits == 32, extra == 2 else codec
-  invoke read_le16(src, at, width) ?
+  read_le16(src, at, width)?
   guard width != 1
   codec:
   if code == 1
@@ -134,15 +134,15 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   available = src.len
   guard 12 <= available
   at = 0
-  invoke read_le32(src, at, riff) ?
+  read_le32(src, at, riff)?
   guard riff == 0x46464952
   at = 4
-  invoke read_le32(src, at, riff_size) ?
+  read_le32(src, at, riff_size)?
   guard 4 <= riff_size
   end_pos = riff_size + 8
   guard end_pos <= available
   at = 8
-  invoke read_le32(src, at, wave) ?
+  read_le32(src, at, wave)?
   guard wave == 0x45564157
   static for field in [fmt_pos, fmt_size, data_pos, data_size]
     field = 0
@@ -150,9 +150,9 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   while pos != end_pos
     payload = pos + 8
     guard payload <= end_pos
-    invoke read_le32(src, pos, kind) ?
+    read_le32(src, pos, kind)?
     at = pos + 4
-    invoke read_le32(src, at, size) ?
+    read_le32(src, at, size)?
     next = payload + size + (size & 1)
     guard next <= end_pos
     if kind == 0x20746d66

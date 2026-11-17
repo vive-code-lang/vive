@@ -89,14 +89,14 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
 private fn close_font(job, stack:bytes, depth)
   cur = depth * 136
   last = cur - 136
-  invoke byte_find(stack[cur,128], 0, 0, n) ?
-  invoke byte_find(stack[last,128], 0, 0, m) ?
+  byte_find(stack[cur,128], 0, 0, n)?
+  byte_find(stack[last,128], 0, 0, m)?
   at = cur + 128
   static for (source, target, offset) in [(size, last, 128), (prior, cur, 132), (rgb, last, 132)]
     source = stack.u32le[at]
     at = target + offset
   prior_rgb = stack.u32le[at]
-  invoke html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags) ?
+  html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags)?
   t = flags & 1
   if t
     invoke output(job, 3, 0, 0) ?

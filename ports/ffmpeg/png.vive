@@ -39,7 +39,7 @@ private fn png_pixel(kind, edit left above corner value)
     if kind == 3
       prediction = left +% above >> 1
       goto reconstruct
-    invoke png_paeth(left, above, corner, prediction) ?
+    png_paeth(left, above, corner, prediction)?
     reconstruct:
     value +%= prediction
     value &= 255
@@ -87,7 +87,7 @@ private fn reconstruct_average(val left above corner, edit sample)
   return
 
 private fn reconstruct_paeth(val left above corner, edit sample)
-  invoke png_paeth(left, above, corner, prediction) ?
+  png_paeth(left, above, corner, prediction)?
   sample +%= prediction
   sample &= 255
 
@@ -146,12 +146,12 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   group:
   guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?
-  invoke png_add8(a, carry, x) ?
+  png_add8(a, carry, x)?
   drop(a)
   distance = shift
   while distance < 64
     b = x <<% distance
-    invoke png_add8(x, b, y) ?
+    png_add8(x, b, y)?
     x = y
     drop b, y
     distance +%= distance

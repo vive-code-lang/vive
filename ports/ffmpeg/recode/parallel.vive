@@ -138,12 +138,12 @@ private fn par_decode_feed(edit tx, edit input, take d:Decoder, edit empty:Empty
   par_publish(..) else abandon_retry
   if offered != limit
     rec_retry_packet(..) -> sent_packet, not_sent
-  invoke rec_drop_retry(..) else bad_active
+  rec_drop_retry(..) else bad_active
   goto close_active
   abandon_pending:
-  invoke rec_drop_pending(..) -> bad_active, bad_active
+  rec_drop_pending(..) -> bad_active, bad_active
   abandon_retry:
-  invoke rec_drop_retry(..) -> bad_active, bad_active
+  rec_drop_retry(..) -> bad_active, bad_active
   read_event:
   if why == 1
     drop(why)

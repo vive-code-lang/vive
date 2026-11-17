@@ -41,16 +41,16 @@ private fn qoi_parse(src) -> width height channels colorspace
   guard space <= 1
   if ch != 3
     guard ch == 4
-  invoke qoi_extent(w, h, n) ?
+  qoi_extent(w, h, n)?
   return w, h, ch, space
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
 fn qoi_header(src) -> out
-  invoke qoi_parse(src, w, h, _, _) ?
+  qoi_parse(src, w, h, _, _)?
   out = (w << 32) + h
 
 fn qoi_info(src) -> out
-  invoke qoi_parse(src, _, _, channels, space) ?
+  qoi_parse(src, _, _, channels, space)?
   out = (channels << 8) + space
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
@@ -195,13 +195,13 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   fail
 
 fn qoi_decode_frame(edit src, edit dst, stride components reverse) -> out
-  invoke qoi_parse(src, w, h, channels, space) ?
+  qoi_parse(src, w, h, channels, space)?
   qoi_decode_rows(src, dst, w, h, channels, ..) ?
 
 arithmetic wrapping
 
 fn qoi_decode(edit src, edit dst) -> out
-  invoke qoi_parse(src, w, h, channels, space) ?
+  qoi_parse(src, w, h, channels, space)?
   components = 4
   reverse = 0
   stride = w * components

@@ -8,7 +8,7 @@ fn play_video_stamp(edit frame fn fd) -> micros
   guard 0 < fn, 0 < fd, frame <= 0x7fffffffffffffff
   million = 1000000
   rounding = 5
-  invoke av_rescale_q_rnd(frame, fd, fn, 1, million, rounding, value) ?
+  av_rescale_q_rnd(frame, fd, fn, 1, million, rounding, value)?
   guard value <= 0x7fffffffffffffff
   micros = value
 
@@ -16,7 +16,7 @@ fn play_video_seek_tick(edit micros fn fd) -> frame
   guard 0 < fn, 0 < fd, micros <= 0x7fffffffffffffff
   million = 1000000
   rounding = 5
-  invoke av_rescale_q_rnd(micros, 1, million, fd, fn, rounding, value) ?
+  av_rescale_q_rnd(micros, 1, million, fd, fn, rounding, value)?
   guard value <= 0x7fffffffffffffff
   frame = value
 

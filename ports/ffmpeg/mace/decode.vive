@@ -206,7 +206,7 @@ fn mace_packet(size channels mode3) -> used samples tail
 fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
   let index factor older previous level
   static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
-    invoke read_i16_order(state, offset, 0, source) ?
+    read_i16_order(state, offset, 0, source)?
   size = src.len
   pos = 0
   if mode3 == 1

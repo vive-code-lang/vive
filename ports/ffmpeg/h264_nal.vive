@@ -15,7 +15,7 @@ private fn nal_event(src, edit pos, mode) -> kind
   guard 3 <= n else end_of_input
   limit = n - 3
   next:
-  invoke byte_find(src, pos, 0, candidate) ?
+  byte_find(src, pos, 0, candidate)?
   guard candidate <= limit else end_of_input
   pos = candidate
   drop(candidate)

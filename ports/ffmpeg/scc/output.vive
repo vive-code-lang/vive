@@ -17,20 +17,20 @@ private fn scc_field(edit out, pos val, edit next)
   out.u8[p] = 48
   p +%= 1
   emit:
-  invoke ff_decimal(out, p, mag, sign, end) ?
+  ff_decimal(out, p, mag, sign, end)?
   next = end
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
 fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   let hd md sd msec r1 r2
   static for (offset, source, target) in [(3600000, hd, r1), (60000, md, r2), (1000, sd, msec)]
-    invoke signed_divmod(pts, offset, source, target) ?
+    signed_divmod(pts, offset, source, target)?
   sext(hours, hd, 32)
   sext(minutes, md, 32)
   sext(seconds, sd, 32)
-  invoke signed_divmod(minutes, 60, _, mm) ?
-  invoke signed_divmod(seconds, 60, _, ss) ?
-  invoke signed_divmod(msec, 33, fd, _) ?
+  signed_divmod(minutes, 60, _, mm)?
+  signed_divmod(seconds, 60, _, ss)?
+  signed_divmod(msec, 33, fd, _)?
   changed = 1
   guard hours == oldh, mm == oldm, ss == olds, fd == oldf else publish
   changed = 0

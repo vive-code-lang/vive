@@ -45,7 +45,7 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   apng_copy(src, at, dst, edit pos, count)?
   kind = 0x49484452
   n = 13
-  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?
+  png_encode_chunk(dst[8,25], kind, n, framed)?
   drop(framed)
   pos = 33
   static for field in [pal, trns]
@@ -67,7 +67,7 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
     apng_copy(src, data, dst, edit offset, n)?
     kind = 0x49444154
     total = n + 12
-    invoke png_encode_chunk(dst[pos,total], kind, n, framed) ?
+    png_encode_chunk(dst[pos,total], kind, n, framed)?
     pos += framed
     drop(framed)
     advance:
@@ -76,5 +76,5 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   guard at == end
   kind = 0x49454e44
   n = 0
-  invoke png_encode_chunk(dst[pos,12], kind, n, framed) ?
+  png_encode_chunk(dst[pos,12], kind, n, framed)?
   written = pos + framed

@@ -132,7 +132,7 @@ fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
 fn avi_video_packet(src, codec width height) -> key
   let result
   if codec == 0x46465631
-    invoke avi_ffv1_key(src, result) ?
+    avi_ffv1_key(src, result)?
     return result
   if codec == 0x4d4a5047
     guard src.u16be[0] == 0xffd8

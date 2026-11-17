@@ -84,13 +84,13 @@ private fn probe_average(n sum) -> num den
   let avg rate one err:f64, qn qd
   an = (n - 1) * 100000
   ad = sum
-  invoke rate_value(an, ad, avg) ?
+  rate_value(an, ad, avg)?
   fp.of_word(one, 1)
   near = 0x3f847ae147ae147b
   j = 0
   repeat
     qn, qd = standard_rate(j)?
-    invoke rate_value(qn, qd, rate) ?
+    rate_value(qn, qd, rate)?
     fp.div(err, avg, rate)
     fp.sub(err, err, one)
     fp.bits(bits, err)
@@ -124,7 +124,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   n +%= 1
   if i >= 4
     t = duration[i -% 1]
-    invoke word_gcd(g, t, divisor) ?
+    word_gcd(g, t, divisor)?
     g = divisor
     drop(divisor)
   i +%= 1
@@ -154,7 +154,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   j = 0
   repeat
     qn, qd = standard_rate(j)?
-    invoke rate_value(qn, qd, rate) ?
+    rate_value(qn, qd, rate)?
     fp.mul(tmp, total, rate)
     fp.bits(bits, tmp)
     guard bits >= window else next
@@ -179,13 +179,13 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
     j +%= 1
   until j >= 399
   choose:
-  invoke rate_value(bn, bd, br) ?
+  rate_value(bn, bd, br)?
   fp.bits(bits, br)
   fp.of_word(tmp, 210)
   fp.bits(t, tmp)
   guard t < bits else reduce
   an, ad = probe_average(n, sum)?
-  invoke rate_value(an, ad, ar) ?
+  rate_value(an, ad, ar)?
   fp.bits(bits, ar)
   fp.of_word(tmp, 70)
   fp.bits(t, tmp)

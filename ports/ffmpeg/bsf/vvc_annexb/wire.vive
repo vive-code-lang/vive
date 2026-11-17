@@ -165,5 +165,5 @@ fn vvc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   prefix = extra.len
   n = src.len + 4
   invoke byte_copy(extra, dst[0,prefix], copied) ?
-  invoke nal_copy_start4(src, dst[prefix,n], written) ?
+  nal_copy_start4(src, dst[prefix,n], written)?
   used = prefix + written

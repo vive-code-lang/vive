@@ -35,9 +35,9 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   invoke rec_drop_retry(..) ?
   goto close_active
   abandon_pending:
-  invoke rec_drop_pending(..) -> bad_active, bad_active
+  rec_drop_pending(..) -> bad_active, bad_active
   abandon_retry:
-  invoke rec_drop_retry(..) -> classify_active, classify_active
+  rec_drop_retry(..) -> classify_active, classify_active
   read_event:
   if why == 1
     drop(why)
