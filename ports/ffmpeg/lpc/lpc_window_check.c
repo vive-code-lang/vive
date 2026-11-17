@@ -32,7 +32,7 @@ static int compare(const char *stage, const double *stock, const uint8_t *surfac
 static int check_rounding(int available, int rounding, unsigned *comparisons)
 {
     static const int sizes[] = {
-        2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 19, 31, 32,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 19, 31, 32,
         33, 63, 64, 65, 97, 127, 128, 192, 257, 512, 1152, 4095, 4608
     };
     static const int orders[] = { 1, 2, 3, 4, 7, 8, 10, 12, 16, 24, 31, 32 };
@@ -58,8 +58,6 @@ static int check_rounding(int available, int rounding, unsigned *comparisons)
         for (size_t n = 0; n < sizeof(sizes) / sizeof(*sizes); ++n)
             for (size_t k = 0; k < sizeof(orders) / sizeof(*orders); ++k) {
                 int count = sizes[n], lag = orders[k];
-                if (lag >= count)
-                    continue;
                 LPCContext ctx = { 0 };
                 if (ff_lpc_init(&ctx, count, lag, FF_LPC_TYPE_LEVINSON) < 0)
                     return 2;

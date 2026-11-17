@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/lpc.c, copyright 2006 Justin Ruggles.
-import lpc_window.vive
+import dsp.vive
 
 places: word
 private ambient widen_sample f64.from_f32
@@ -57,8 +57,7 @@ private fn window_sample samples:bytes window:mutbytes index big weight
   weighted = lpc_fmul(weight, sample)?
   window.u64le[index <<% 3] = weighted
 
-fn ff_lpc_ref_f32 samples:bytes refs window work:mutbytes count order big mode -> ratio
-  fused = mode & 8
+private fn hann samples:bytes window:mutbytes count big fused
   length = lpc_ffrom_u(count)?
   divisor = lpc_fsub(length, 0x3ff0000000000000)?
   stop = (count >> 1) + 1
@@ -71,7 +70,15 @@ fn ff_lpc_ref_f32 samples:bytes refs window work:mutbytes count order big mode -
     window_sample samples window i big weight ?
     other = count - 1 - i
     window_sample samples window other big weight ?
-  invoke ff_lpc_correlate(window, work[8448,264], count, order, mode) ?
+
+fn ff_lpc_ref_f32 samples:bytes refs window work:mutbytes count order origin big mode -> ratio
+  fused = mode & 8
+  offset = origin <<% 3
+  size = count <<% 3
+  invoke hann samples window[offset,size] count big fused ?
+  # The registered context retains padding and samples from earlier, longer
+  # windows. A paired reduction can read the old lane after an odd block.
+  invoke ff_lpc_callback_correlate(window, work[8448,264], origin, count, order, 0, mode) ?
   reflection work refs order big fused 1 mean ?
   if (mean & 0x7fffffffffffffff) == 0 return 0x7ff8000000000000
   signal = work.u64le[8448]

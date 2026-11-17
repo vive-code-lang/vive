@@ -15,14 +15,19 @@
 /* FLAC quantizes a sequence of floating reductions to integer coefficients.
  * Match the accumulation order selected by the configured libavcodec and
  * libavutil, including av_force_cpu_flags() from the public interface. */
-static inline unsigned vive_lpc_arithmetic(unsigned max_order)
+static inline unsigned vive_lpc_scalar_mode(void)
 {
 #ifdef VIVE_LPC_BUILD_MODE
-    unsigned mode = VIVE_LPC_BUILD_MODE;
+    return VIVE_LPC_BUILD_MODE;
 #else
     /* Cross builds without a target runner determine this once at open. */
-    unsigned mode = vive_lpc_build_mode();
+    return vive_lpc_build_mode();
 #endif
+}
+
+static inline unsigned vive_lpc_arithmetic(unsigned max_order)
+{
+    unsigned mode = vive_lpc_scalar_mode();
 #if ARCH_X86
     int flags = av_get_cpu_flags();
     if (INLINE_SSE2_SLOW(flags))

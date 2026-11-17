@@ -8,6 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOTS = {"analysis.vive": ("ff_lpc_fit",),
+         "dsp.vive": ("ff_lpc_callback_window", "ff_lpc_callback_correlate"),
          "reflection.vive": ("ff_lpc_ref_i32", "ff_lpc_ref_f32")}
 
 

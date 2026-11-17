@@ -133,24 +133,24 @@ private fn lpc_welch_forward samples:bytes edit window:mutbytes count big c
     w = lpc_weight(b, 0)?
     lpc_put_window(.., j, big, w)?
 
-private fn lpc_dot window:bytes start stop lag fused edit sum
+fn lpc_dot window:bytes start stop lag big fused edit sum
   for i in start..stop
-    a = window.u64le[i << 3]
-    b = window.u64le[(i - lag) << 3]
+    a = window.u64(big)[i << 3]?
+    b = window.u64(big)[(i - lag) << 3]?
     if fused
       sum = lpc_ffma(a, b, sum)?
     else
       product = lpc_fmul(a, b)?
       sum = lpc_fadd(sum, product)?
 
-private fn lpc_dot_pair window:bytes count lag -> sum
+fn lpc_dot_pair window:bytes start stop lag parity big -> sum
   even = 0x3ff0000000000000
   odd = 0
-  for i in lag..count
-    a = window.u64le[i << 3]
-    b = window.u64le[(i - lag) << 3]
+  for i in start..stop
+    a = window.u64(big)[i << 3]?
+    b = window.u64(big)[(i - lag) << 3]?
     product = lpc_fmul(a, b)?
-    if i & 1
+    if (i ^ parity) & 1
       odd = lpc_fadd(odd, product)?
     else
       even = lpc_fadd(even, product)?
@@ -160,6 +160,10 @@ private fn lpc_dot_pair window:bytes count lag -> sum
 # variable-length window. The following bits select paired reduction,
 # contracted scalar math, and the variable-length fused reduction.
 fn ff_lpc_autocorr samples:bytes edit window autoc:mutbytes count max_order big mode
+  ff_lpc_welch(samples, edit window, count, big, mode)?
+  ff_lpc_correlate(window, autoc, count, max_order, mode)?
+
+fn ff_lpc_welch samples:bytes edit window:mutbytes count big mode
   odd = count & 1
   if odd
     window.u64le[(count >> 1) << 3] = 0
@@ -179,7 +183,6 @@ fn ff_lpc_autocorr samples:bytes edit window autoc:mutbytes count max_order big 
       lanes = 1 << profile
       fused = profile == 2
       lpc_welch_lanes(..)?
-  ff_lpc_correlate(window, autoc, count, max_order, mode)?
 
 # Analyze an already-windowed array. The floating input path supplies its
 # Hann window here while integer LPC callers use the Welch construction.
@@ -187,8 +190,9 @@ fn ff_lpc_correlate window:bytes autoc:mutbytes count max_order mode
   stop = max_order + 1
   for lag in 0..stop
     sum = 0x3ff0000000000000
+    guard lag < count else record_sum
     if mode & 4
-      sum = lpc_dot_pair(window, count, lag)?
+      sum = lpc_dot_pair(window, lag, count, lag, 0, 0)?
     else
       start = lag
       fused = mode & 24
@@ -203,7 +207,8 @@ fn ff_lpc_correlate window:bytes autoc:mutbytes count max_order mode
               origin = lag - 1
               end = count - (count - origin) % group
               if end > start
-                lpc_dot(window, start, end, lag, 0, edit sum)?
+                lpc_dot(window, start, end, lag, 0, 0, edit sum)?
                 start = end
-      lpc_dot(window, start, count, lag, fused, edit sum)?
+      lpc_dot(window, start, count, lag, 0, fused, edit sum)?
+    record_sum:
     autoc.u64le[lag << 3] = sum
