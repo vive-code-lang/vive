@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# libavutil/base64.c, Copyright (c) 2006 Ryan Martell.
+import ../../../../core/std/base64.vive
+import ../overlap_view.vive
+
+places: word
+places before after alphabet table:bytes
+places dst:mutbytes
+
+# An overlapping output can overwrite the input's original NUL. Only bytes
+# beyond *both* supplied views come through the caller's C-string boundary.
+extern c read_tail tail at -> byte = ff_vive_b64_tail_byte
+
+fn av_b64_encoded_size size capacity -> need
+  guard size < 1073741823
+  length = (size + 2) / 3 * 4 + 1
+  guard length <= capacity
+  return length
+
+fn av_b64_encode before after edit dst, alphabet middle shared
+  if shared == 0
+    used = base64_encode(before, edit dst, alphabet)?
+    dst[used] = 0
+    return
+  size = before.len + shared + after.len
+  at = out = 0
+  while at < size
+    width = min(3, size - at)
+    value = lane = 0
+    while lane < width
+      pos = at + lane
+      octet = ff_overlap_byte(before, after, dst, middle, shared, pos)?
+      value = value << 8 | octet
+      lane += 1
+    value <<= (3 - width) * 8
+    base64_write_quad(edit dst, out, alphabet, value)?
+    if width < 3
+      dst[out + 3] = 61
+      if width == 1
+        dst[out + 2] = 61
+    out += 4
+    at += width
+  dst[out] = 0
+
+fn av_b64_decode before after edit dst, table middle shared tail -> written
+  if shared == 0
+    consumed, out = base64_decode_prefix(before, edit dst, table)?
+    # A stock four-byte store leaves a zero directly after a complete group
+    # if the following group writes no bytes and output space remains.
+    if 3 <= out
+      if out < dst.len
+        if out % 3 == 0
+          dst[out] = 0
+    stop = before[consumed]
+    guard stop in [0, 61]
+    return out
+  end = before.len + shared + after.len
+  at = out = 0
+  quantum:
+  count = value = 0
+  while count < 4
+    if at < end
+      octet = ff_overlap_byte(before, after, dst, middle, shared, at)?
+    else
+      pos = at - end
+      octet = read_tail(tail, pos)?
+    digit = table[octet]
+    guard digit < 64 else stopped
+    value = value << 6 | digit
+    count += 1
+    at += 1
+  room = dst.len - out
+  base64_store_prefix(dst, edit out, value, count)?
+  if 3 < room
+    dst[out] = 0
+  goto quantum
+  stopped:
+  value <<= (4 - count) * 6
+  base64_store_prefix(dst, edit out, value, count)?
+  guard octet in [0, 61]
+  return out
