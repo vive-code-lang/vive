@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 240 / contract 252 — scalar bindings at control-flow joins
+
+S-FRAME-001 infers the destinations of a scalar expression tuple in the same procedure scope as scalar assignments. The expression parser distinguishes a result tuple from a generic or multi-argument call. Core checks initialization on every incoming edge.
+
 ## Draft 239 / contract 251 — complete call frames
 
 S-FRAME-001 recognizes a propagated statement call that supplies every place of a visible, expanded frame with a vacant destination. The frame's success and refusal masks apply to those named places. Expression calls continue to take the live inputs.
@@ -4337,3 +4341,5 @@ Interface review at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`: Review nested fi
 Interface review at `9c8ef870bd93b5d1eee9036d6f66dd01de7ed580`: Review ordered literal alternatives within a single word or byte match arm.
 
 Interface review at `b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752`: Review dispatch of a full visible frame with live inputs, vacant results and a refusal continuation.
+
+Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure-local inference for scalar expression tuples and join initialization.
