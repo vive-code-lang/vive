@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.229 / contract 241.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `92de4397bb05257a9a5ab6f608aae60e59e13238`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.230 / contract 242.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `41c528589dd5f2d05d374ebde87e9b65946236d4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2086,6 +2086,8 @@ A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instruction
 A quoted byte sequence (`QUOTED-BYTES`) in a `u8` table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). Numeric entries and strings can appear together. For example, `0 "é"` contributes `0 195 169`. The 65,536-entry limit applies after decoding.
 
 A table row also accepts the single token `be"..."` (`BE-QUOTED-BYTES`). Core decodes the quoted contents using the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). The decoded bytes MUST fill the declared width exactly. The first byte occupies the most significant eight bits, independent of the target's byte order. For example, `be"(c) "` in a `u32` table denotes `0x28632920`. The trailing space supplies the low byte. This spelling is local to table rows. [Checked table examples](../bench/tabulate/literals.py)
+
+The optional header clause `offsets index index-width` declares a second table with the same visibility. Its first value is zero. Each subsequent entry is the number of elements through the end of the corresponding data row. A quoted byte sequence in a u8 table contributes its decoded length. An empty string can delimit an empty fragment. Blank and comment-only lines contribute no row. Both tables obey ordinary entry-count and width checks. For example, rows `"é"` and `7 8` produce endpoints `0 2 4`.
 
 The declaration defines a nongeneric, in-place word procedure. `call name index else outside` replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. A public table can be called across imports, and `private` limits it to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as `table.lookup`.
 

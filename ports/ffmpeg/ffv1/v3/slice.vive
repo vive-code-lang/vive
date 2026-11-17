@@ -105,8 +105,7 @@ fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
   guard used == payload
   rem = bits & 7
   guard rem != 0 else written
-  at = used -% 1
-  octet = src[at]
+  octet = src[used -% 1]
   rem = 8 -% rem
   mask = 1
   mask <<%= rem

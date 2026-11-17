@@ -38,12 +38,10 @@ fn byte_move(edit data, src dst count)
   zero = 0
   left = count
   if src < dst
-    gap = dst - src
-    guard gap >= count else backward
+    guard dst - src >= count else backward
     invoke byte_move_disjoint(data[0,dst], data[dst,count], src, zero, count) ?
     return
-  gap = src - dst
-  if gap >= count
+  if src - dst >= count
     invoke byte_move_disjoint(data[src,count], data[0,src], zero, dst, count) ?
     return
   a = src

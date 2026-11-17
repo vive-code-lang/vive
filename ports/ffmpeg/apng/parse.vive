@@ -16,10 +16,8 @@ fn apng_control(src, data w h default_image)
     read src[edit at] u32be(field)
   y = src.u32be[at]
   guard 0 < fw, 0 < fh, fw <= w, fh <= h
-  limit = w -% fw
-  guard x <= limit
-  limit = h -% fh
-  guard y <= limit
+  guard x <= w -% fw
+  guard y <= h -% fh
   if default_image != 0
     guard fw == w, fh == h
   at = data +% 24
@@ -62,8 +60,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     guard expected == 0, phase == 0, n == 8
     expected = src.u32be[data]
     guard 0 < expected
-    at = data +% 4
-    loops = src.u32be[at]
+    loops = src.u32be[data +% 4]
     goto advance
   if kind == 0x6663544c
     guard frames < expected, n == 26
@@ -82,8 +79,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   if kind == 0x66644154
     guard mode == 2, 4 <= n
     apng_sequence(src, data, edit sequence)?
-    tmp = n -% 4
-    frame_bytes +%= tmp
+    frame_bytes +%= n -% 4
     goto advance
   if kind == 0x504c5445
     static for field in [phase, pal, trns]
@@ -92,8 +88,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     divmod(entries, rem, n, 3) ?
     guard rem == 0
     if color == 3
-      tmp = 1 <<% depth
-      guard entries <= tmp
+      guard entries <= 1 <<% depth
     pal = pos
     goto advance
   if kind == 0x74524e53
@@ -109,8 +104,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     trns = pos
     goto advance
   if kind != 0x49454e44
-    tmp = kind & 0x20000000
-    guard 0 < tmp
+    guard 0 < kind & 0x20000000
     advance:
     pos = next
     drop kind, n, data, next

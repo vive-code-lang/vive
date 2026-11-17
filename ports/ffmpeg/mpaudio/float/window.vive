@@ -21,8 +21,7 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
       goto weight_at
     sample = history.u32le[at]
     weight_at:
-    at = coeff << 2
-    weight = win.u32le[at]
+    weight = win.u32le[coeff << 2]
     fp.from_bits(x, sample) ?
     fp.from_bits(y, weight) ?
     fp.mul(prod, x, y)

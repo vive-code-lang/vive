@@ -31,8 +31,7 @@ fn mjpega_plan(src:bytes) -> action quant huff frame scan data ! action quant hu
       goto loop
     if tag != 218
       guard tag == 225, left >= 12 else loop
-      cursor = at + 8
-      tag = src.u32be[cursor]
+      tag = src.u32be[at + 8]
       cursor = at + 1
       guard tag == 0x6d6a7067 else loop
       action = 2

@@ -23,11 +23,9 @@ fn wv_block_header(data:bytes, expected) -> samples flags crc code
   crc = 0
 
 fn wv_block_mode(flags later previous s16 s32 flt) -> format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode
-  field = flags & 3
-  bits = field +% 1
+  bits = (flags & 3) +% 1
   bits <<%= 3
-  field = flags & 0x80000080
-  if field != 0
+  if flags & 0x80000080 != 0
     fmt = flt
     storage = 2
     bpp = 4
@@ -54,16 +52,14 @@ fn wv_block_mode(flags later previous s16 s32 flt) -> format bytes depth multi s
   post = shift
   field = flags & 0x1800
   select.eq(multi, field, 0x1800, 0, 1)
-  field = flags & 4
-  st = field == 0
+  st = flags & 4 == 0
   stereo = st
   field = flags & 0x40000000
   select.eq(stereo_in, field, 0, st, 0)
   joint = flags & 16
   hybrid = flags & 8
   bitrate = flags & 0x200
-  field = bits -% 1
-  bound = 1 <<% field
+  bound = 1 <<% bits -% 1
   minclip = (0 -% bound) & 0xffffffff
   maxclip = bound -% 1
 

@@ -84,8 +84,7 @@ private fn aiff_rate(src) -> rate
   shift = 16446 - exponent
   bit = shift - 1
   value = 1
-  bit = value << bit
-  mantissa += bit
+  mantissa += value << bit
   value = mantissa >> shift
   guard 1 <= value, value <= 0x7fffffff
   rate = value

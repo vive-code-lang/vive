@@ -133,8 +133,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   # carries a skip: bit 7 starts a new row, and the remaining bits skip groups
   # of 16 pixels. Opcode -1 moves only, and zero terminates the picture.
   mono_pair:
-  remain = stop - pos
-  guard 2 <= remain
+  guard 2 <= stop - pos
   static for field in [skip, op]
     read src[edit pos] u8(field)
   guard op != 0 else finish
@@ -164,11 +163,9 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   copies = 1
   step = 0
   bounds:
-  remain = groups - col
-  guard run <= remain
+  guard run <= groups - col
   bytes = copies * coded
-  remain = stop - pos
-  guard bytes <= remain
+  guard bytes <= stop - pos
   source = pos
   pos += bytes
   x = col * group
@@ -189,8 +186,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   left -= visible
   guard left != 0 else advance
   source += step
-  bytes = visible * stride
-  at += bytes
+  at += visible * stride
   goto emit
   advance:
   col += run

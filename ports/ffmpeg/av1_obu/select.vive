@@ -16,13 +16,11 @@ fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at p
     room = n - pos
     invoke av1_obu_header(input[pos,room], width, lead, body, kind, _, _) ?
     flag = 1 << kind
-    keep = kinds & flag
-    if keep == 0
+    if kinds & flag == 0
       pos += width
       drop width, lead, body, kind
       goto scan
-    keep = forbidden & flag
-    guard keep == 0, 0 < body
+    guard forbidden & flag == 0, 0 < body
     begin = pos
     end = pos + width
     payload_at = pos + lead

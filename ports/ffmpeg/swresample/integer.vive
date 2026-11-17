@@ -87,8 +87,7 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
     if linear == 0
       value = a
       goto scale
-    offset = stride * unit
-    row += offset
+    row += stride * unit
     b = swr_int_dot(src, bank, start, row, taps, unit, big)?
     value = swr_int_interpolate(a, b, f, denom, unit)?
     drop(b)
@@ -96,8 +95,7 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
     drop(a)
     if unit == 2
       sar(value, value, 15, 64)
-      bias = value + 32768
-      if bias > 65535
+      if value + 32768 > 65535
         sar(sign, value, 63, 64)
         value = sign ^ 32767
       offset = i << 1
@@ -108,8 +106,7 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
       dst.u16be[offset] = value
       goto advance
     sar(value, value, 30, 64)
-    bias = value + 0x80000000
-    if bias > 0xffffffff
+    if value + 0x80000000 > 0xffffffff
       sar(sign, value, 63, 64)
       value = sign ^ 0x7fffffff
     offset = i << 2

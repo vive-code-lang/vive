@@ -32,8 +32,7 @@ fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
   flags = src[5]
   select.eq(valid, major, 2, 0xc0, 0xe0)
   select.eq(valid, major, 4, 0xf0, valid)
-  mask = flags & valid
-  guard mask == flags
+  guard flags & valid == flags
   mask = (src.u32be[6]) & 0x80808080
   guard mask == 0
   size = 0

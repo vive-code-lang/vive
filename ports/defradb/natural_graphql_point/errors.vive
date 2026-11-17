@@ -4,7 +4,7 @@ import ../natural_json/syntax_quote.vive
 import ../../../core/std/byte_copy.vive
 import ../../../core/std/byte_order.vive
 
-private table point_message_bytes u8
+private table point_message_bytes u8 offsets point_message_offsets u16
   # 0 "Cannot query field "
   "Cannot query field "
   # 1 " on type "
@@ -49,10 +49,6 @@ private table point_message_bytes u8
   "limit"
   # 21 'offset'
   "offset"
-end
-
-private table point_message_offsets u16
-  0 19 28 29 43 45 49 54 55 62 80 85 106 135 211 234 255 287 290 328 330 335 341
 end
 
 places: word

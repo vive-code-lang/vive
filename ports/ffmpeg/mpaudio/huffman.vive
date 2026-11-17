@@ -73,8 +73,7 @@ fn mp3_huff_quad(src, start limit book) -> next values
   width = 1
   word = 0
   repeat
-    value = raw & mask
-    if value != 0
+    if raw & mask != 0
       sign = bits_read_bounded(src, edit pos, limit, width)?
       select.eq(value, sign, 0, 1, 255)
       drop(sign)

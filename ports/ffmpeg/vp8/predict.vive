@@ -25,9 +25,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
     if x == 0
       value = 129
       goto save_left
-    row = y + n
-    at = row * stride + x - 1
-    value = img[at]
+    value = img[(y + n) * stride + x - 1]
     save_left:
     write edge[edit n] u8(value)
   until n >= dim
@@ -37,9 +35,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
   if x == 0
     value = 129
     goto save_corner
-  row = y - 1
-  at = row * stride + x - 1
-  value = img[at]
+  value = img[(y - 1) * stride + x - 1]
   save_corner:
   edge[36] = value
   n = 0
@@ -59,8 +55,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
     last = stride - 1
     u = min(last, u)
     normal:
-    at = row * stride + u
-    value = img[at]
+    value = img[row * stride + u]
     save_top:
     edge[n + 16] = value
     n += 1
@@ -93,8 +88,7 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
     check_top:
     if dim != 4
       guard y != 0 else next_dc
-    at = n +% 16
-    v = edge[at]
+    v = edge[n +% 16]
     sum +%= v
     count +%= 1
     next_dc:
@@ -114,8 +108,7 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
     plane = (py +% y) *% stride +% x
     l = edge[py]
     repeat
-      at = px +% 16
-      t = edge[at]
+      t = edge[px +% 16]
       if mode == 0
         v = dc
         goto write
@@ -128,8 +121,7 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
         goto write
       index = mode -% 2
       index <<%= 4
-      at = py <<% 2
-      index = index +% at +% px
+      index = index +% (py <<% 2) +% px
       invoke vp8_stencils(index) ?
       right = index & 15
       middle = index >> 4 & 15

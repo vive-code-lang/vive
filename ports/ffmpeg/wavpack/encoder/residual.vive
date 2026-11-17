@@ -137,8 +137,7 @@ private fn wv_residual_tail(state, sample, edit sign, low high)
   extra = extra -% maximum -% 1 & 0xffffffff
   n = width -% 1
   if code < extra
-    prefix = code <<% count
-    bits |= prefix
+    bits |= code <<% count
     count +%= n
     goto sign_bit
   code = code +% extra & 0xffffffff

@@ -17,8 +17,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
     kind = 80
     goto invalid
   guard ch != 45 else number
-  mark = ch - 48
-  guard mark >= 10 else number
+  guard ch - 48 >= 10 else number
   word:
   first, width = graphql_name(src, start)?
   end = first + width
@@ -31,8 +30,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   invoke span_number(src, start, end, integral) ?
   # Leading-zero forms cannot be split into two adjacent number tokens.
   if try bytes.load(ch, src, end)
-    mark = ch - 48
-    guard 10 <= mark
+    guard 10 <= ch - 48
   guard end == integral else wrong
   ch = src[start]
   digits = start

@@ -2,7 +2,7 @@
 import ../natural_json_output/value.vive
 import ../../../core/std/byte_copy.vive
 
-private table error_octets u8
+private table error_octets u8 offsets error_offsets u16
   # 0 "value doesn't contain "
   "value doesn't contain "
   # 1 'number'
@@ -39,10 +39,6 @@ private table error_octets u8
   "\": value out of range"
   # 17 '": invalid syntax'
   "\": invalid syntax"
-end
-
-private table error_offsets u16
-  0 22 28 32 38 52 56 60 65 71 76 114 187 232 236 237 264 285 302
 end
 
 # Map each validated input token to its Go type name.

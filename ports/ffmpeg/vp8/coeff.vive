@@ -23,35 +23,28 @@ arithmetic wrapping
 
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
 private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
-  at = node + 3
-  p = cfg[at]
+  p = cfg[node + 3]
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    at = node + 4
-    p = cfg[at]
+    p = cfg[node + 4]
     drop(bit)
     bit = vp8_bit(src, edit state, p)?
     if bit == 0
       return 2
-    at = node + 5
-    p = cfg[at]
+    p = cfg[node + 5]
     drop(bit)
     bit = vp8_bit(src, edit state, p)?
     return bit + 3
-  at = node + 6
-  p = cfg[at]
+  p = cfg[node + 6]
   drop(bit)
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    at = node + 7
-    p = cfg[at]
+    p = cfg[node + 7]
     cat = vp8_bit(src, edit state, p)?
     goto extra
-  at = node + 8
-  p = cfg[at]
+  p = cfg[node + 8]
   branch = vp8_bit(src, edit state, p)?
-  at = node + 9 + branch
-  p = cfg[at]
+  p = cfg[node + 9 + branch]
   cat = vp8_bit(src, edit state, p)?
   branch <<= 1
   cat = cat + branch + 2
@@ -84,15 +77,13 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   band = n
   invoke vp8_bands(band) ?
   node = band * 33 + typebase
-  at = ctx * 11
-  node += at
+  node += ctx * 11
   if test_eob != 0
     p = cfg[node]
     bit = vp8_bit(src, edit state, p)?
     guard bit != 0 else done
     drop(bit)
-  at = node + 1
-  p = cfg[at]
+  p = cfg[node + 1]
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
     ctx = 0
@@ -100,8 +91,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
     drop(bit)
     n += 1
     goto position
-  at = node + 2
-  p = cfg[at]
+  p = cfg[node + 2]
   drop(bit)
   bit = vp8_bit(src, edit state, p)?
   if bit == 0

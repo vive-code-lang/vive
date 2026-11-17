@@ -29,8 +29,7 @@ private fn png_file_ihdr(src) -> width height layout interlace
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
-  x = w *% h
-  guard x <= 0x4000000
+  guard w *% h <= 0x4000000
   format = src.u16be[24]
   invoke png_file_bits(format, bits) ?
   x = src.u16be[26]
@@ -110,8 +109,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
     divmod(entries, remainder, n, 3) ?
     guard remainder == 0
     if color == 3
-      v = 1 <<% depth
-      guard entries <= v
+      guard entries <= 1 <<% depth
     pal = data
     goto advance
     trns:
@@ -128,8 +126,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
     goto advance
     ancillary:
     # Unknown critical chunks and APNG controls are outside this static profile.
-    v = kind & 0x20000000
-    guard v == 0x20000000, kind != 0x6163544c, kind != 0x6663544c, kind != 0x66644154
+    guard kind & 0x20000000 == 0x20000000, kind != 0x6163544c, kind != 0x6663544c, kind != 0x66644154
     advance:
     pos = next
     drop kind, n, data, next

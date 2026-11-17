@@ -6,8 +6,7 @@ places state:mutbytes
 # One decorrelation pass holds delta, term, two weights and two eight-sample
 # histories, all signed 32-bit values. The read cursor rotates modulo eight.
 private fn history(state, start term pos) -> prediction index
-  t = term & 0x80000000
-  if t == 0
+  if term & 0x80000000 == 0
     guard 8 >= term else recent
   at = pos <<% 2
   at +%= start
@@ -19,8 +18,7 @@ private fn history(state, start term pos) -> prediction index
   at = start +% 4
   two = state.u32le[at]
   state.u32le[at] = one
-  t = term & 1
-  if t != 0
+  if term & 1 != 0
     prediction = one <<% 1
     prediction = prediction -% two & 0xffffffff
     index = 0
@@ -44,8 +42,7 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
   guard a != 0 else done
   out = input & 0xffffffff
   guard out != 0 else done
-  sign = (out ^ a) & 0x80000000
-  if sign == 0
+  if (out ^ a) & 0x80000000 == 0
     weight +%= delta
     guard clip != 0 else store
     sar(w, weight, 0, 32)
@@ -61,8 +58,7 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
   sar(w, weight, 0, 32)
   sign = w >> 63
   guard sign != 0 else store
-  a = 0 -% w
-  guard a <= 1024 else lowest
+  guard 0 -% w <= 1024 else lowest
   goto store
   lowest:
   weight = 0xfffffc00

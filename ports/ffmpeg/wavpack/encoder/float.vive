@@ -40,10 +40,8 @@ private fn wv_float_peak(plane:bytes, at big, edit maximum crc)
   exp = bits >> 23 & 255
   sign = bits >> 31
   crc *%= 27
-  term = mant *% 9
-  crc +%= term
-  term = exp *% 3
-  crc = crc +% term +% sign & 0xffffffff
+  crc +%= mant *% 9
+  crc = crc +% exp *% 3 +% sign & 0xffffffff
   if exp != 255
     maximum = max(maximum, exp)
 
@@ -59,8 +57,7 @@ private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen mar
   if exp == 255
     marks |= 32
   if value == 0
-    low = exp | mant
-    if low != 0
+    if exp | mant != 0
       marks |= 8
       goto store
     guard sign != 0 else store
@@ -110,8 +107,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
     if mono == 0
       wv_float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
     at += 4
-  n = seen & 4
-  if n != 0
+  if seen & 4 != 0
     marks |= 4
     goto header_bits
   if seen == 2
@@ -121,8 +117,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
     marks |= 2
     goto header_bits
   guard mag != 0 else header_bits
-  n = mag & 1
-  guard n == 0 else header_bits
+  guard mag & 1 == 0 else header_bits
   ctz(shift, mag)
   mag >>= shift
   wv_shift_plane(edit left, size, shift, big)?
@@ -165,13 +160,10 @@ private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, 
     wv_float_field(.., 23, mant, total) ?
     return
   if value == 0
-    n = mode & 8
-    guard n != 0 else done
-    n = exp | mant
-    if n == 0
+    guard mode & 8 != 0 else done
+    if exp | mant == 0
       wv_float_field(.., 1, 0, total) ?
-      n = mode & 16
-      guard n == 0 -> done, sign_field
+      guard mode & 16 == 0 -> done, sign_field
     wv_float_field(.., 1, 1, total) ?
     wv_float_field(.., 23, mant, total) ?
     guard 25 <= maximum else sign_field
@@ -180,12 +172,10 @@ private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, 
     wv_float_field(.., 1, sign, total) ?
     return
   guard shift != 0 else done
-  n = mode & 4
-  if n != 0
+  if mode & 4 != 0
     wv_float_field(edit dst, edit writer, measure, shift, mant, edit total)?
     return
-  n = mode & 2
-  guard n != 0 else done
+  guard mode & 2 != 0 else done
   wv_float_field(.., 1, mant, total) ?
   done:
 

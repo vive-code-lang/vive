@@ -31,8 +31,7 @@ private fn png_file_sample(row:bytes, bit depth) -> sample
     return row.u16be[at]
   raw = row[at]
   shift = (bit & 7) +% depth
-  shift = 8 -% shift
-  raw >>%= shift
+  raw >>%= 8 -% shift
   mask = 1 <<% depth
   mask -%= 1
   sample = raw & mask
@@ -98,29 +97,21 @@ private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   select.eq(a, t, key, 0, 255)
   convert:
   y = r *% 8414
-  t = g *% 16519
-  y +%= t
-  t = b *% 3208
-  y = y +% t +% 16384 >> 16
+  y +%= g *% 16519
+  y = y +% b *% 3208 +% 16384 >> 16
   u = b *% 14392
-  t = r *% 4865
-  u -%= t
-  t = g *% 9528
-  u = u -% t +% 16384
+  u -%= r *% 4865
+  u = u -% g *% 9528 +% 16384
   sar(u, u, 16, 64)
   v = r *% 14392
-  t = g *% 12061
-  v -%= t
-  t = b *% 2332
-  v = v -% t +% 16384
+  v -%= g *% 12061
+  v = v -% b *% 2332 +% 16384
   sar(v, v, 16, 64)
 
   y = y *% 9539 +% 524288
   rs = v *% 13075 +% y
-  t = u *% 3209
-  gs = y -% t
-  t = v *% 6660
-  gs -%= t
+  gs = y -% u *% 3209
+  gs -%= v *% 6660
   bs = u *% 16525 +% y
   static for field in [rs, gs, bs]
     png_file_clip_rgb(edit field)?

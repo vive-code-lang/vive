@@ -181,8 +181,7 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
   f = 1
   last:
   if done != 0
-    octet = eos << 2
-    f += octet
+    f += eos << 2
   head = count + 27
   total = head + payload
   cap = dst.len

@@ -102,8 +102,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide
   at += 1
   static for field in [count, width]
     read indexes[edit at] u64le(field)
-  end = size - at
-  if end >= width
+  if size - at >= width
     end = at + width
     guard (flags & 2) == 0 else next
     unique = flags & 1

@@ -156,8 +156,7 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   guard m != 0 else done
   ch = layout
   invoke bd_channels(ch) ?
-  tail = ch & 1
-  ch +%= tail
+  ch +%= ch & 1
   width = ch *% d
   br = width *% r
   width >>= 3

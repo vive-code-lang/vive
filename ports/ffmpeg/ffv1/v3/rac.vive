@@ -10,14 +10,12 @@ places bank dst rc:mutbytes
 fn ffv3_fill(dst, at size value)
   n = dst.len
   guard at <= n
-  left = n -% at
-  guard size <= left, value <= 255
+  guard size <= n -% at, value <= 255
   block = value *% 0x0101010101010101
   pos = at
   end = at +% size
   wide:
-  left = end -% pos
-  guard left >= 8 else tail
+  guard end -% pos >= 8 else tail
   write dst[edit pos] u64le(block)
   goto wide
   tail:
@@ -67,8 +65,7 @@ fn ffv3_default_table(edit dst)
     pos +%= 1
   pos = 1
   while pos != 255
-    idx = 512 -% pos
-    n = dst[idx]
+    n = dst[512 -% pos]
     n = 256 -% n & 255
     dst[pos] = n
     pos +%= 1

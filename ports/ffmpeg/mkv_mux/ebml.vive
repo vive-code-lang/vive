@@ -9,8 +9,7 @@ fn ebml_put_be(dst, edit cursor, width value)
   guard cursor <= size, width <= (size -% cursor)
   bits = width *% 8
   if width != 8
-    n = value >>% bits
-    guard n == 0
+    guard value >>% bits == 0
   n = width
   bits = value
   pos = cursor +% width
@@ -68,8 +67,7 @@ fn ebml_put_id(edit dst, edit cursor, id)
     width += 1
     marker <<= 7
     goto select
-  low = marker + low
-  guard low <= id
+  guard marker + low <= id
   past -= 1
   guard id < past
   ebml_put_be(dst, edit cursor, width, id)?
@@ -178,8 +176,7 @@ fn ebml_float_bits(value) -> bits
     e +%= 1
     goto log
   if e <= 52
-    shift = 52 -% e
-    mantissa = value <<% shift
+    mantissa = value <<% 52 -% e
     goto pack
   shift = e -% 52
   mantissa = value >>% shift

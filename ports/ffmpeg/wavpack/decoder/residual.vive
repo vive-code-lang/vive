@@ -41,16 +41,14 @@ private fn wv_tail(data, edit pos, maximum) -> value
   if maximum != 0
     clz(width, maximum)
     width = 63 - width
-    n = width + 1
-    cut = 1 << n
+    cut = 1 << width + 1
     cut = cut - maximum - 1
     v = bits_read_le(data, edit pos, width)?
     cut &= 0xffffffff
     if v >= cut
       invoke bits_read_le(data, pos, 1, bit) ?
       n = v << 1
-      n = n - cut + bit
-      return n & 0xffffffff
+      return n - cut + bit & 0xffffffff
     return v
   value = 0
 
@@ -63,16 +61,13 @@ private fn level_decay(level) -> value
 arithmetic checked
 
 private fn wv_bitrate(state, at) -> rate level
-  off = at +% 20
-  acc = state.u32le[off]
-  off = at +% 24
-  delta = state.u32le[off]
+  acc = state.u32le[at +% 20]
+  delta = state.u32le[at +% 24]
   sum = acc +% delta
   guard sum <= 0xffffffff
   off = at +% 20
   state.u32le[off] = sum
-  off = at +% 12
-  slow = state.u32le[off]
+  slow = state.u32le[at +% 12]
   decay = level_decay(slow)?
   rate = sum >> 16
   level = decay
@@ -234,8 +229,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   guard 2 > m0 else prefix
   bytes.read(m1, state, 28, u32le) else stop
   guard 2 > m1 else prefix
-  bit = zero | one
-  guard bit == 0 else prefix
+  guard zero | one == 0 else prefix
   bytes.read(zeros, state, 64, u32le) else stop
   if zeros != 0
     zeros -= 1

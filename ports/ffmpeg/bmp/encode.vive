@@ -81,8 +81,7 @@ private fn bmp_systematic(fmt index) -> color
   pack:
   red <<%= 16
   green <<%= 8
-  red = red +% green +% blue
-  color = red & 0xffffff
+  color = red +% green +% blue & 0xffffff
 
 # Stored palette words are always little-endian BGR0, regardless of host order.
 private fn bmp_palette_color(edit element)

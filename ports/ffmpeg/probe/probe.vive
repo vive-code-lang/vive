@@ -65,8 +65,7 @@ fn probe_wave_stream(tag channels rate align big) -> codec bits batch
 fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts duration
   total = src.len
   guard origin <= total
-  left = total - origin
-  guard size <= left, used < size, 0 < batch
+  guard size <= total - origin, used < size, 0 < batch
   left = size - used
   if batch >= left
     n = left

@@ -77,20 +77,17 @@ fn opus_packet: opus_signature
   guard 0 < count, duration <= 5760
   if code >= 2
     guard code != 2 else vbr
-    value = flags & 64
-    if value != 0
+    if flags & 64 != 0
       repeat
         guard pos < end
         read src[edit pos] u8(value)
         width = value
         if value == 255
           width = 254
-        room = end - pos
-        guard width <= room
+        guard width <= end - pos
         end -= width
       until value != 255
-    value = flags & 128
-    guard value == 0 else vbr
+    guard flags & 128 == 0 else vbr
   room = end - pos
   divmod(width, residue, room, count) ?
   guard residue == 0, width <= 1275
@@ -110,7 +107,6 @@ fn opus_packet: opus_signature
     explicit -= 1
   room = end - pos
   guard sum <= room
-  width = room - sum
-  guard width <= 1275
+  guard room - sum <= 1275
   publish:
   samples = duration

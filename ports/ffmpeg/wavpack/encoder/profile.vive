@@ -14,19 +14,16 @@ fn wv_encoder_profile(channels rate requested level previous:word) -> frames set
     n = requested
     goto preset
   guard 1 <= rate, rate <= 0x7fffffff else bad_rate
-  product = rate & 1
-  if product == 0
+  if rate & 1 == 0
     n = rate >> 1
     goto shrink
   n = rate
   shrink:
-  product = n *% channels
-  guard product > 150000 else grow
+  guard n *% channels > 150000 else grow
   n >>= 1
   goto shrink
   grow:
-  product = n *% channels
-  guard 40000 > product else preset
+  guard 40000 > n *% channels else preset
   n <<%= 1
   goto grow
   preset:

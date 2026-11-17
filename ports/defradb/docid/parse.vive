@@ -36,8 +36,7 @@ fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_st
     goto scan
   if i == 9
     guard b <= 1
-  chunk = b <<% shift
-  version +%= chunk
+  version +%= b <<% shift
   if version != expected
     bool-set(unsupported, true)
     fail
@@ -49,5 +48,4 @@ fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_st
     while high != 0
       uuid_start +%= 1
       high >>= 7
-    uuid_end = uuid_start +% 16
-    guard uuid_end <= length
+    guard uuid_start +% 16 <= length

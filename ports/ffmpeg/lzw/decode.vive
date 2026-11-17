@@ -166,8 +166,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     av = first
     goto add_entry
   head = pm & 4095
-  shift = part <<% 3
-  av = first <<% shift
+  av = first <<% (part <<% 3)
   av |= pt
   add_entry:
   length +%= 1
@@ -207,8 +206,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   guard head != 0 else complete
   tail_index = head <<% 3
   tail_index +%= 16384
-  index = head <<% 2
-  cm = table.u32le[index]
+  cm = table.u32le[head <<% 2]
   ct = table.u64le[tail_index]
   cursor -%= 8
   dst.u64le[cursor] = ct
@@ -219,8 +217,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   guard part != 8 else full_stack
   short_chunk:
   part -%= 1
-  shift = part <<% 3
-  suffix = ct >>% shift
+  suffix = ct >>% (part <<% 3)
   suffix &= 255
   write stack[edit pending] u8(suffix)
   guard 0 < part -> short_chunk, stack_parent
@@ -231,8 +228,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   guard head != 0 else drain
   tail_index = head <<% 3
   tail_index +%= 16384
-  index = head <<% 2
-  cm = table.u32le[index]
+  cm = table.u32le[head <<% 2]
   ct = table.u64le[tail_index]
   goto full_stack
   stop:

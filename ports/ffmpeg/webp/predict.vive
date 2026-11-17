@@ -99,25 +99,21 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
         if y == 0
           active = 0xff000000
           goto add_residual
-        prior = at - stride
-        active = img.u32be[prior]
+        active = img.u32be[at - stride]
         goto add_residual
-      offset = at - 4
-      left = img.u32be[offset]
+      left = img.u32be[at - 4]
       if y == 0
         active = left
         goto add_residual
       index = y >> tile
       index *= across
-      offset = x >> tile
-      index += offset
+      index += x >> tile
       index <<= 2
       index += 2
       mode = map[index]
       prior = at - stride
       top = img.u32be[prior]
-      offset = prior - 4
-      corner = img.u32be[offset]
+      corner = img.u32be[prior - 4]
       offset = prior + 4
       # At the right edge this is the first reconstructed pixel of the current row.
       right = img.u32be[offset]
@@ -127,8 +123,7 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
       add_residual:
       residual = img.u32be[at]
       low = residual & 0x00ff00ff
-      high = active & 0x00ff00ff
-      low = low + high & 0x00ff00ff
+      low = low + (active & 0x00ff00ff) & 0x00ff00ff
       high = residual & 0xff00ff00
       active &= 0xff00ff00
       high = high + active & 0xff00ff00

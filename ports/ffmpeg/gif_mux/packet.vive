@@ -40,16 +40,14 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   tail = 2
   status = 1
   if 0 < n
-    pos = n - 1
-    tag = src[pos]
+    tag = src[n - 1]
     tail = tag == 0x3b
   guard first != 0 else scan
   le(GifScreen.extent, n) else invalid
   bytes.read(flags, src, GifScreen.packed) ?
   invoke gif_color_table_bytes(flags, extra) ?
   add(start, GifScreen.extent, extra)
-  pos = start + 2
-  guard pos <= n else invalid
+  guard start + 2 <= n else invalid
   head = start
   tag = src.u16be[start]
   guard tag == 0x21ff else scan
@@ -62,13 +60,10 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   le(GifAppId.extent, left) else invalid
   set(left, GifAppId.extent)
   gif_loop_application_id(src[pos,left]) else scan
-  left = n - start
-  guard 19 <= left else invalid
-  pos = start + 14
-  tag = src.u16be[pos]
+  guard 19 <= n - start else invalid
+  tag = src.u16be[start + 14]
   guard tag == 0x0301 else invalid
-  pos = start + 18
-  tag = src[pos]
+  tag = src[start + 18]
   guard tag == 0 else invalid
   start += 19
   guard start < n else invalid

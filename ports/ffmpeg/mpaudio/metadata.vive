@@ -33,11 +33,9 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   read_flags:
   at +%= 4
   read src[edit at] u32be(flags)
-  flag = flags & 1
-  if flag != 0
+  if flags & 1 != 0
     read src[edit at] u32be(frames)
-  flag = flags & 2
-  guard flag != 0 else toc
+  guard flags & 2 != 0 else toc
   read src[edit at] u32be(declared)
   guard declared != 0 else toc
   # FFmpeg loses the declared frame count for a concatenated stream and on a
@@ -48,12 +46,10 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
     guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
   frames = 0
   toc:
-  flag = flags & 4
-  if flag != 0
+  if flags & 4 != 0
     at +%= 100
     guard at <= n
-  flag = flags & 8
-  if flag != 0
+  if flags & 8 != 0
     at +%= 4
     guard at <= n
   bytes.read(marker, src, at, u32be) else vbri

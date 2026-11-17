@@ -22,17 +22,14 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   mask = 1 <<% inverse
   mask -%= 1
   carry = dst[at]
-  high = mask ^ 255
-  carry &= high
+  carry &= mask ^ 255
   index = 0
   words:
-  left = n -% index
-  guard left >= 8 else tail
+  guard n -% index >= 8 else tail
   word:
   value = src.u64be[index]
   merged = value >>% shift
-  high = carry <<% 56
-  merged |= high
+  merged |= carry <<% 56
   dst.u64be[at] = merged
   carry = value <<% inverse
   carry &= 255

@@ -158,8 +158,7 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   half = 0
   guard sub == 2 -> axes, maybe
   maybe:
-  n = w & 1
-  guard n == 0 else axes
+  guard w & 1 == 0 else axes
   half = 1
   iw = cw
   axes:
@@ -227,16 +226,14 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   guard sub == 0, layout == 1 else filter
   guard range == 2 -> filter, width
   width:
-  n = w & 1
-  guard n == 0 else filter
+  guard w & 1 == 0 else filter
   # Native ARM reads a second padded source row for the last vector block.
   # An input view containing exactly the active odd-height frame cannot supply it.
   guard arithmetic == 0 -> direct, vector
   vector:
   guard w < 16 -> direct, height
   height:
-  n = h & 1
-  guard n == 0
+  guard h & 1 == 0
   direct:
   special = 1
   bgr_420(src, u, v, ..) ?

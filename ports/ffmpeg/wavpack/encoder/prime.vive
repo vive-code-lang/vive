@@ -23,11 +23,9 @@ private fn wv_prime_update(edit state:mutbytes, lane, edit raw, grow)
   if sign != 0
     change = 0 -% change
   if grow == 0
-    term = change <<% 1
-    raw -%= term
+    raw -%= change <<% 1
     goto write
-  term = change *% 5
-  raw +%= term
+  raw +%= change *% 5
   write:
   state.u32le[lane <<% 2] = raw
 

@@ -7,14 +7,11 @@ places: word
 # then right at each position, before either plane is normalized.
 private fn wv_integer_sample(sample wide, edit mag any every unlike crc)
   sar(sign, sample, 31, 32)
-  value = (sample ^ sign) & 0xffffffff
-  mag |= value
+  mag |= (sample ^ sign) & 0xffffffff
   any |= sample
   every &= sample
   bit = sample & 1
-  bit = 0 -% bit
-  value = (sample ^ bit) & 0xffffffff
-  unlike |= value
+  unlike |= (sample ^ 0 -% bit) & 0xffffffff
   if wide != 0
     low = sample & 65535
     high = sample >> 16
@@ -65,12 +62,9 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
       wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
       drop(sample)
     guard wide == 0 else next
-    test = any & 1
-    guard test != 0 else next
-    test = every & 1
-    guard test == 0 else next
-    test = unlike & 2
-    guard test == 0 else done
+    guard any & 1 != 0 else next
+    guard every & 1 == 0 else next
+    guard unlike & 2 == 0 else done
     next:
     at += 4
   result = flags & 0xff83ffff
@@ -81,19 +75,16 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   clz(width, mag)
   width = 64 - width
   shift = 0
-  bit = any & 1
-  if bit == 0
+  if any & 1 == 0
     ctz(shift, any)
     packed = shift << 8
     goto reduce
-  bit = every & 1
-  if bit != 0
+  if every & 1 != 0
     test = every ^ 0xffffffff
     ctz(shift, test)
     packed = shift << 16
     goto reduce
-  bit = unlike & 2
-  guard bit == 0 else reduce
+  guard unlike & 2 == 0 else reduce
   ctz(shift, unlike)
   shift -= 1
   packed = shift << 24

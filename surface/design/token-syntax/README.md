@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/c0089d3b1590317d056ccb2b69b38fac153be7e4), the eligible corpus uses **655,318 tokens**, or **1.2923×** as compact as Core. Reaching 2× requires removing **231,877 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,354 tokens against 7,962 in Core, or 1.83×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/ef053505b809b58442b60296af6929239efb2f09), the eligible corpus uses **652,157 tokens**, or **1.2986×** as compact as Core. Reaching 2× requires removing **228,716 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,354 tokens against 7,962 in Core, or 1.83×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 145,826 |
-| DefraDB | 139 | 125,247 | 98,495 |
-| FFmpeg | 407 | 526,826 | 410,997 |
+| Stdlib | 136 | 194,810 | 145,706 |
+| DefraDB | 139 | 125,247 | 98,190 |
+| FFmpeg | 407 | 526,826 | 408,211 |
 
-Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges the shared transpose module once across its importers, including its 1,261 eligible tokens. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. The shared Layer III migration reproduced the previous C for all 36 suite workers. Its two codec entry points ran faster on all 28 targeted workloads on M5 and Xeon. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges the shared transpose module once across its importers, including its 1,261 eligible tokens. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. The latest arithmetic migration reproduced the preceding C or entire native object for 540 exports on M5 and Xeon. Four standard suite workers changed C and retained their machine text on both hosts. The two Layer III entry points ran faster on all 28 targeted workloads on M5 and Xeon. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 

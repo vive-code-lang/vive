@@ -17,25 +17,19 @@ private fn mkv_clock_fields(text, start first colon) -> finish seconds
   size = text.len
   i = colon + 1
   middle, b = mkv_decimal(text, i)?
-  width = middle - i
-  guard width <= 2, b <= 59
+  guard middle - i <= 2, b <= 59
   if middle < size
     guard text[middle] != 58 else hours
-  width = colon - start
-  guard width <= 2, first <= 59
-  n = first * 60
-  seconds = n + b
+  guard colon - start <= 2, first <= 59
+  seconds = first * 60 + b
   finish = middle
   return
   hours:
-  width = colon - start
-  guard width <= 4
+  guard colon - start <= 4
   i = middle + 1
   third, c = mkv_decimal(text, i)?
-  width = third - i
-  guard width <= 2, c <= 59
-  n = (first * 60 + b) * 60
-  seconds = n + c
+  guard third - i <= 2, c <= 59
+  seconds = (first * 60 + b) * 60 + c
   finish = third
 
 # Fractional digits beyond six are consumed without affecting microseconds.
@@ -52,9 +46,7 @@ private fn mkv_duration_unit(text, start) -> scale fraction
   guard i < size else seconds
   ch = text[i]
   guard 48 <= ch, ch <= 57 else unit
-  digit = ch - 48
-  part = place * digit
-  n += part
+  n += place * (ch - 48)
   place = place / 10
   i += 1
   goto digit_loop
@@ -127,8 +119,7 @@ private fn mkv_duration_positive(text) -> us
   bound = 0x7fffffffffffffff
   limit = (bound - fraction) / scale
   guard whole <= limit
-  n = whole * scale
-  us = n + fraction
+  us = whole * scale + fraction
 
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.

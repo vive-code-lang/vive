@@ -33,8 +33,7 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
     group = count -% 1 & y
     group <<%= 3
     body = parts.u32le[group]
-    at = group +% 4
-    bytes = parts.u32le[at]
+    bytes = parts.u32le[group +% 4]
     state = states.u64le[group]
     repeat
       offset = mb <<% 5

@@ -44,8 +44,7 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
     return u, width, 0, 0, 0
   pitch = 0 - stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-  bit = u - 1 & pitch
-  guard bit == 0, pitch >= (width * u)
+  guard u - 1 & pitch == 0, pitch >= (width * u)
   select.eq(nx, x, 0, 0, 1)
   select.eq(ny, y, 0, 0, 1)
   if height == 0xffffffffffffffff
@@ -85,8 +84,7 @@ private fn mc_filter(source, at sx sy unit a b c d) -> value
   if d != 0
     pos = at +% sy +% sx
     mc_load(source, .., sample) ?
-    sample = d *% sample
-    total +%= sample
+    total +%= d *% sample
   total +%= 32
   value = total >> 6
 
@@ -158,8 +156,7 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
   mc_span(source, so, stride, rows, cols, unit)?
   mc_span(target, doff, stride, height, width, unit)?
   guard height != 0 else done
-  i = x + y
-  if i == 0
+  if x + y == 0
     mc_integer(source, edit target, edit so, edit doff, stride, width, height, unit, avg)?
     goto done
   a, b, c, d = mc_weights(x, y)?

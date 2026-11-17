@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Fixed JSON syntax and default attributes of an ordinary active scalar collection.
-private table metadata_octets u8
+private table metadata_octets u8 offsets metadata_offsets u16
   # 0 collection "[{\"Name\":\""
   "[{\"Name\":\""
   # 1 version "\",\"VersionID\":\""
@@ -28,10 +28,6 @@ private table metadata_octets u8
   "[]\n"
   # 12 nullable Boolean
   "\",\"Kind\":\"Boolean\",\"Typ\":\"lww"
-end
-
-private table metadata_offsets u16
-  0 10 25 43 287 299 309 340 365 393 462 466 469 498
 end
 
 places: word

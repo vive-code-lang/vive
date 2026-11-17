@@ -96,8 +96,7 @@ private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
       pixels |= shifted
     nibble = third >> 4
     cyuv_delta(yt, nibble, edit ypred)?
-    shifted = ypred <<% 24
-    pixels |= shifted
+    pixels |= ypred <<% 24
     write y[edit ly] u32le(pixels)
     group +%= 1
   until group >= groups

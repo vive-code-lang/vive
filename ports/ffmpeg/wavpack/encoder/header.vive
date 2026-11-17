@@ -9,8 +9,7 @@ places: word
 fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers channels hz) -> used
   layout = 0
   mask = 0
-  n = flags & 2048
-  guard n != 0 else rate
+  guard flags & 2048 != 0 else rate
   if order != 0
     guard order == 1, speakers != 4, speakers != 3 else rate
     n = speakers >> 32
@@ -21,8 +20,7 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
   custom = n == 15
   size = layout <<% 3
   size +%= 32
-  n = custom *% 6
-  size +%= n
+  size +%= custom *% 6
   n = dst.len
   guard size <= n
   write dst[0] u64le(0x6b707677, 0x410) u32le(index, samples, flags, crc)
@@ -62,7 +60,6 @@ fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent z
     n = ones & 255
     n <<%= 16
     field |= n
-    n = dups <<% 24
-    field |= n
+    field |= dups <<% 24
     dst.u32le[pos] = field
   used = size

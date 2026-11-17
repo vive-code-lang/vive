@@ -10,8 +10,7 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
     guard other.len == n
   p = 0
   left:
-  available = n -% p
-  guard available >= 8 else left_tail
+  guard n -% p >= 8 else left_tail
   a = src.u64le[p]
   if repeated == 0
     b = other.u64le[p]
@@ -40,8 +39,7 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
     found:
     stop = n
     right:
-    available = stop -% p
-    guard available >= 8 else right_tail
+    guard stop -% p >= 8 else right_tail
     available = stop -% 8
     a = src.u64le[available]
     if repeated == 0

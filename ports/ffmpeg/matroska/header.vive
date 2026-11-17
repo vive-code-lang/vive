@@ -12,8 +12,7 @@ private fn mkv_document(src, start end)
   b = 0
   word = 0
   invoke ebml_find(src, start, end, id, a, b) ?
-  word = b - a
-  guard word == 8
+  guard b - a == 8
   word = src.u64be[a]
   guard word == 0x6d6174726f736b61
   id = 0x42f7

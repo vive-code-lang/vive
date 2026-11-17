@@ -36,8 +36,7 @@ fn quote_rune(text:bytes, at) -> point width
     remaining -%= 1
   until 0 >= remaining
   guard minimum <= scalar, scalar <= 0x10ffff else invalid
-  ch = scalar -% 0xd800
-  guard ch >= 0x800 else invalid
+  guard scalar -% 0xd800 >= 0x800 else invalid
   point = scalar
   width = pos -% at
   return

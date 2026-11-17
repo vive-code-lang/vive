@@ -304,16 +304,14 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
   rcode = raw & 15
   read src[edit pos] u8(raw)
   depth = raw & 15
-  code = depth & 1
-  guard code == 0
+  guard depth & 1 == 0
   if depth != 0
     depth >>= 1
     invoke flac_depth_code(depth) ?
     guard depth == bps
   mode = raw >> 4
   if mode < 8
-    code = mode +% 1
-    guard code == channels
+    guard mode +% 1 == channels
     goto coded_number
   guard channels == 2, mode <= 10
   coded_number:

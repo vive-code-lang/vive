@@ -125,11 +125,9 @@ private fn error_envelope(data:bytes)
   guard value == 0x7b226572726f7222
   value = data.u16be[8]
   guard value == 0x3a22
-  pos = size - 3
-  value = data.u16be[pos]
+  value = data.u16be[size - 3]
   guard value == 0x227d
-  pos = size - 1
-  value = data[pos]
+  value = data[size - 1]
   guard value == 10
 
 # Join previously escaped messages without decoding or re-escaping their text.

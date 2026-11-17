@@ -28,8 +28,7 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) ->
     last = newest_dts ^ 0x8000000000000000
     guard head <= last, 10000 < (last - head) else wait
     return which
-  which = video_done & audio_done
-  guard which == 1 -> done, wait
+  guard video_done & audio_done == 1 -> done, wait
   emit_video:
   return 1
   emit_audio:

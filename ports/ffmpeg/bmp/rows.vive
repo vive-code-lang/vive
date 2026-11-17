@@ -26,8 +26,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   step = 4
   if size > available
     step = 3
-    size = count *% 3
-    guard size <= available else short
+    guard count *% 3 <= available else short
   i = 0
   at = start
   out = 0
@@ -65,9 +64,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
   guard i < output else done
   at = i >> 3
   color = src[at]
-  bits = i & 7
-  shift = 7 -% bits
-  color >>%= shift
+  color >>%= 7 -% (i & 7)
   color &= 1
   write dst[edit i] u8(color)
   goto bit

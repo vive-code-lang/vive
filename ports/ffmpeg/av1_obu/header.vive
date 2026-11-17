@@ -31,16 +31,14 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial
   n = input.len
   header = input[0]
   guard header < 0x80
-  flag = header & 4
-  if flag == 0
+  if header & 4 == 0
     extension = 0
     pos = 1
     goto length
   extension = input[1]
   pos = 2
   length:
-  flag = header & 2
-  if flag == 0
+  if header & 2 == 0
     start = pos
     payload = n -% pos
     total = n
@@ -61,10 +59,8 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial
 fn av1_sized_obu_header(input) -> span payload kind
   let start size
   header = input[0]
-  flags = header & 0x82
-  guard flags == 2
-  flags = header & 4
-  if flags == 0
+  guard header & 0x82 == 2
+  if header & 4 == 0
     pos = 1
     goto length
   pos = 2

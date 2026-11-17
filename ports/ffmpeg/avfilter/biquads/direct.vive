@@ -32,8 +32,7 @@ private fn di_output(edit dst:mutbytes, at big disabled raw, edit x y wet dry:f6
 fn biquad_di_f64(src:bytes, edit dst cache:mutbytes, a1bits a2bits b0bits b1bits b2bits mix disabled big)
   let bits, a1 a2 b0 b1 b2 wet dry i1 i2 o1 o2 x y:f64
   n = dst.len
-  raw = n & 7
-  guard raw == 0
+  guard n & 7 == 0
   raw = cache.len
   guard 32 <= raw
   separate = src.len

@@ -8,8 +8,7 @@ places: word
 fn mkv_m4v_picture(src:bytes, edit pos, length) -> kind
   n = src.len
   guard pos <= n
-  left = n -% pos
-  guard length <= left
+  guard length <= n -% pos
   end = pos +% length
   type = 4
   scan:
@@ -30,12 +29,10 @@ fn mkv_m4v_picture(src:bytes, edit pos, length) -> kind
 fn mkv_m4v_views(src private:bytes, at size privateAt privateLen, edit key, started mode) -> emit prefix
   n = src.len
   guard at <= n
-  room = n -% at
-  guard size <= room
+  guard size <= n -% at
   n = private.len
   guard privateAt <= n
-  room = n -% privateAt
-  guard privateLen <= room, mode <= 2
+  guard privateLen <= n -% privateAt, mode <= 2
   if started != 0
     guard mode == 1 else filter
   pos = at

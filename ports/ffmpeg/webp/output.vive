@@ -56,8 +56,7 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
     a = v >> 24
     rgb = v & 0xffffff
     order:
-    v = layout & 1
-    guard v != 0 else compose
+    guard layout & 1 != 0 else compose
     r = rgb & 255
     r <<%= 16
     rgb = r +% (rgb & 0xff00) +% (rgb >> 16)

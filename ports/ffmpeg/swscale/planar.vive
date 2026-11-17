@@ -25,14 +25,11 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
     vr +%= v0
     x = 0
     while x < written_w
-      pos = yr +% x
-      l = yplane[pos]
+      l = yplane[yr +% x]
       col = x >> 1
       select.eq(col, sub, 2, x, col)
-      pos = ur +% col
-      u = uplane[pos]
-      pos = vr +% col
-      v = vplane[pos]
+      u = uplane[ur +% col]
+      v = vplane[vr +% col]
       guard kind == 2 else write
       l <<%= 9
       static for field in [u, v]

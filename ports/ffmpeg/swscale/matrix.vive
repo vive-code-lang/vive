@@ -14,20 +14,14 @@ private fn sws_clip_channel(edit value, shift maximum)
 # wide is 1 for a 16-bit source, 0 for an 8-bit source.
 fn sws_wide_rgb(r g b wide) -> pixel
   y = r *% 8414
-  n = g *% 16519
-  y +%= n
-  n = b *% 3208
-  y +%= n
+  y +%= g *% 16519
+  y +%= b *% 3208
   u = b *% 14392
-  n = r *% 4865
-  u -%= n
-  n = g *% 9528
-  u -%= n
+  u -%= r *% 4865
+  u -%= g *% 9528
   v = r *% 14392
-  n = g *% 12061
-  v -%= n
-  n = b *% 2332
-  v -%= n
+  v -%= g *% 12061
+  v -%= b *% 2332
 
   if wide == 0
     # 8→16 uses 14-bit samples, then scales them by eight for the RGB matrix.
@@ -52,14 +46,11 @@ fn sws_wide_rgb(r g b wide) -> pixel
   inverse:
   y = (y -% 8192) *% 9539
   n = shift -% 1
-  n = 1 <<% n
-  y +%= n
+  y +%= 1 <<% n
   red = v *% 13075 +% y
   blue = u *% 16525 +% y
-  n = u *% 3209
-  green = y -% n
-  n = v *% 6660
-  green -%= n
+  green = y -% u *% 3209
+  green -%= v *% 6660
   static for field in [red, green, blue]
     sws_clip_channel(edit field, shift, max)?
   pixel = red <<% bits

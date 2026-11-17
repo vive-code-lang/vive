@@ -31,8 +31,7 @@ fn avi_odml(src, extent) -> type count tag base
   guard kind == 0, width == 4, off == 0
   size = 16
   fits:
-  size = n *% size +% 24
-  guard size <= extent
+  guard n *% size +% 24 <= extent
   return kind, n, id, off
 
 fn avi_leaf(src, base) -> header size key

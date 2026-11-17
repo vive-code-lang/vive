@@ -3,8 +3,7 @@ fn webp_pack(src:bytes, dst:mutbytes, layout:word) -> written:word
   if layout != 5
     guard 1 <= layout, layout <= 3
   size = src.len
-  v = size & 3
-  guard v == 0
+  guard size & 3 == 0
   cap = dst.len
   v = size
   if layout == 5

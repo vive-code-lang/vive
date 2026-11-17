@@ -6,8 +6,7 @@ places src:bytes
 
 fn mov_tfhd(src, default_duration default_size default_flags) -> track base_kind base duration size flags
   mask = src.u32be[0]
-  bit = mask & 0xfffcffc4
-  guard bit == 0
+  guard mask & 0xfffcffc4 == 0
   id = src.u32be[4]
   guard 0 < id
   pos = 8
@@ -16,29 +15,23 @@ fn mov_tfhd(src, default_duration default_size default_flags) -> track base_kind
   d = default_duration
   n = default_size
   f = default_flags
-  bit = mask & 1
-  if bit != 0
+  if mask & 1 != 0
     off = src.u64be[pos]
     guard off <= 0x7fffffffffffffff
     pos +%= 8
     mode = 1
     goto description
-  bit = mask & 0x20000
-  guard bit != 0 else description
+  guard mask & 0x20000 != 0 else description
   mode = 2
   description:
-  bit = mask & 2
-  if bit != 0
+  if mask & 2 != 0
     guard src.u32be[pos] == 1
     pos +%= 4
-  bit = mask & 8
-  if bit != 0
+  if mask & 8 != 0
     read src[edit pos] u32be(d)
-  bit = mask & 16
-  if bit != 0
+  if mask & 16 != 0
     read src[edit pos] u32be(n)
-  bit = mask & 32
-  if bit != 0
+  if mask & 32 != 0
     read src[edit pos] u32be(f)
   bytes = src.len
   guard pos == bytes
@@ -57,22 +50,18 @@ fn mov_tfdt(src) -> base
 
 fn mov_trun(src) -> mask count offset first_flags start width
   f = src.u32be[0]
-  b = f & 0xfefff0fa
-  guard b == 0
+  guard f & 0xfefff0fa == 0
   n = src.u32be[4]
   pos = 8
   delta = 0
   first = 0
-  b = f & 1
-  if b != 0
+  if f & 1 != 0
     delta = src.u32be[pos]
     delta <<%= 32
     sar(delta, delta, 32, 64)
     pos +%= 4
-  b = f & 4
-  if b != 0
-    b = f & 0x400
-    guard b == 0
+  if f & 4 != 0
+    guard f & 0x400 == 0
     read src[edit pos] u32be(first)
   num = f >> 8 & 15
   stride = 0
@@ -92,20 +81,15 @@ fn mov_fragment_sample(src, mask pos default_duration default_size default_flags
   n = default_size
   f = default_flags
   t = 0
-  b = mask & 0x100
-  if b != 0
+  if mask & 0x100 != 0
     read src[edit at] u32be(d)
-  b = mask & 0x200
-  if b != 0
+  if mask & 0x200 != 0
     read src[edit at] u32be(n)
-  b = mask & 0x400
-  if b != 0
+  if mask & 0x400 != 0
     read src[edit at] u32be(f)
-  b = mask & 0x800
-  guard b != 0 else done
+  guard mask & 0x800 != 0 else done
   t = src.u32be[at]
-  b = mask & 0x01000000
-  guard b != 0 else done
+  guard mask & 0x01000000 != 0 else done
   t <<%= 32
   sar(t, t, 32, 64)
   done:
@@ -153,8 +137,7 @@ fn mov_fragment_step(position size dts duration cts flags) -> next_pos next_dts 
     room = 0x7fffffffffffffff - source
     guard target <= room
   if cts < 0x8000000000000000
-    room = 0x7fffffffffffffff - cts
-    guard dts <= room
+    guard dts <= 0x7fffffffffffffff - cts
   next_pos = position + size
   next_dts = dts + duration
   pts = dts + cts

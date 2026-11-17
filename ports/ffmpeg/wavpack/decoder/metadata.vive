@@ -121,8 +121,7 @@ fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields p
   usable = 0
   warning = 1
   packed:
-  want = pcm | dsd
-  guard 0 < want else no_samples
+  guard 0 < pcm | dsd else no_samples
   if pcm != 0
     guard modulation == 0 else mixed
   guard dsd != 0 else done

@@ -41,8 +41,7 @@ fn vp8_partitions(src:bytes, dst:mutbytes, start count) -> wrote
   cap = src.len
   guard 0 < count, count <= 8
   n = count - 1
-  i = n & count
-  guard i == 0
+  guard n & count == 0
   n *= 3
   data = start + n
   guard data <= cap

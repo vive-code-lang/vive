@@ -15,16 +15,14 @@ fn mkv_codec(src, start end type, edit codec)
     if len == 6
       first = src.u32be[start]
       guard first == 0x565f4646
-      at = start + 4
-      last = src.u16be[at]
+      last = src.u16be[start + 4]
       guard last == 0x5631
       codec = 5
       return
     guard len == 15
     first = src.u64be[start]
     guard first == 0x565f4d504547342f
-    at = end - 8
-    last = src.u64be[at]
+    last = src.u64be[end - 8]
     if last == 0x2f49534f2f415350
       codec = 1
       return
@@ -35,8 +33,7 @@ fn mkv_codec(src, start end type, edit codec)
   if len == 5
     first = src.u32be[start]
     guard first == 0x415f4141
-    at = start + 4
-    last = src[at]
+    last = src[start + 4]
     guard last == 0x43
     codec = 6
     return
@@ -44,14 +41,12 @@ fn mkv_codec(src, start end type, edit codec)
     guard len == 13
     first = src.u64be[start]
     guard first == 0x415f50434d2f494e
-    at = end - 8
-    last = src.u64be[at]
+    last = src.u64be[end - 8]
     guard last == 0x2f494e542f4c4954
     codec = 2
     return
   first = src.u32be[start]
-  at = start + 4
-  last = src.u16be[at]
+  last = src.u16be[start + 4]
   if first != 0x415f464c
     guard first == 0x415f4f50, last == 0x5553
     codec = 7
@@ -76,11 +71,9 @@ fn mkv_opus_private(src, at size rate channels track end delay)
 
 private fn mkv_avc_sets(src, edit at, end, edit count, nalType)
   while count != 0
-    room = end - at
-    guard 2 <= room
+    guard 2 <= end - at
     read src[edit at] u16be(len)
-    room = end - at
-    guard 0 < len, len <= room
+    guard 0 < len, len <= end - at
     first = src[at]
     first &= 0x9f
     guard first == nalType
@@ -96,14 +89,12 @@ fn mkv_avc_private(src, start length)
   guard byte == 1
   at = start + 4
   byte = src[at]
-  reserved = byte & 0xfc
-  guard reserved == 0xfc
+  guard byte & 0xfc == 0xfc
   byte &= 3
   if byte != 2
     at += 1
     byte = src[at]
-    reserved = byte & 0xe0
-    guard reserved == 0xe0
+    guard byte & 0xe0 == 0xe0
     count = byte & 31
     guard 0 < count
     at += 1
@@ -118,8 +109,7 @@ fn mkv_avc_private(src, start length)
     if at != end
       guard 4 <= (end - at)
       byte = src[at]
-      reserved = byte & 0xfc
-      guard reserved == 0xfc
+      guard byte & 0xfc == 0xfc
       at += 1
       byte = src[at]
       static for field in [byte, count]
@@ -143,12 +133,10 @@ fn mkv_flac_private(src, start length rate channels, edit bits)
   guard 42 <= length
   raw = src.u32be[start]
   guard raw == 0x664c6143
-  at = start +% 4
-  raw = src.u32be[at]
+  raw = src.u32be[start +% 4]
   raw &= 0x7fffffff
   guard raw == 34
-  at = start +% 18
-  raw = src.u32be[at]
+  raw = src.u32be[start +% 18]
   cell = raw >> 12
   guard cell == rate
   cell = (raw >> 9 & 7) +% 1
@@ -175,12 +163,10 @@ fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key sta
   guard started == 0 else emit_packet
   n = src.len
   guard pos <= n
-  room = n - pos
-  guard size <= room
+  guard size <= n - pos
   n = private.len
   guard privateAt <= n
-  room = n - privateAt
-  guard privateLen <= room, 5 <= privateLen
+  guard privateLen <= n - privateAt, 5 <= privateLen
   width = private[privateAt + 4]
   width &= 3
   width += 1
@@ -188,13 +174,11 @@ fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key sta
   length = 0
   idr = 0
   while pos != end
-    room = end - pos
-    guard width <= room
+    guard width <= end - pos
     field = pos + width
     invoke ebml_uint(src, pos, field, length) ?
     guard 0 < length
-    room = end - field
-    guard length <= room
+    guard length <= end - field
     nal = src[field]
     guard nal < 128
     nal &= 31

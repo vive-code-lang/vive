@@ -8,8 +8,7 @@ fn vp9_frame_class(packet:bytes) -> profile key:word
   high = first >> 3 & 2
   profile |= high
   if profile == 3
-    high = first & 8
-    guard high == 0
+    guard first & 8 == 0
     mask = 6
     goto classify
   mask = 12

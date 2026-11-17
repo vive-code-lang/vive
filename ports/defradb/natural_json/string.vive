@@ -35,8 +35,7 @@ private fn json_unicode(src, at) -> next scalar
   pos = at + 4
   high = first - 0xd800
   if high >= 0x400
-    low = first - 0xdc00
-    guard 0x400 <= low
+    guard 0x400 <= first - 0xdc00
     scalar = first
     goto done
   guard src.u16be[pos] == 0x5c75

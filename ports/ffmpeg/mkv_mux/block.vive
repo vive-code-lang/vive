@@ -13,11 +13,9 @@ fn mkv_relative(pts base) -> out
     guard magnitude <= 32768, base <= (32768 - magnitude)
     goto encode
   if pts < base
-    magnitude = base - pts
-    guard magnitude <= 32768
+    guard base - pts <= 32768
     goto encode
-  magnitude = pts - base
-  guard magnitude <= 32767
+  guard pts - base <= 32767
   encode:
   out = (pts - base) & 65535
 
@@ -78,15 +76,13 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
   loop:
   if i < count
     size = sizes[i]
-    room = 0xfffffffffffffe - total
-    guard size <= room
+    guard size <= 0xfffffffffffffe - total
     total += size
     if mode == 2
       guard i != 0 else next
       guard size == prev
       goto next
-    last = i + 1
-    guard last != count else next
+    guard i + 1 != count else next
     if mode == 1
       divmod(chunks, remainder, size, 255) ?
       if emit == 0
@@ -94,8 +90,7 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
         goto next
       cap = dst.len
       guard cursor <= cap
-      room = cap - cursor
-      guard chunks < room
+      guard chunks < cap - cursor
       octet = 255
       while chunks != 0
         write dst[edit cursor] u8(octet)
@@ -138,8 +133,7 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
   octets = 2
   ebml_put_be(dst, edit cursor, octets, relative)?
   flags = key << 7
-  octets = mode << 1
-  flags ^= octets
+  flags ^= mode << 1
   write dst[edit cursor] u8(flags)
   emit = 1
   mkv_lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?

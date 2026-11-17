@@ -69,10 +69,8 @@ fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
   i = 0
   while i < count
     at = i <<% 2
-    offset = at +% 2
-    g = img[offset]
-    offset = at +% 1
-    r = img[offset]
+    g = img[at +% 2]
+    r = img[at +% 1]
     offset = at +% 3
     b = img[offset]
     if tile == 0
@@ -137,8 +135,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
       at += 2
       packed = src[at]
       shift = per - 1
-      shift = (x & shift) * width
-      index = packed >> shift
+      index = packed >> (x & shift) * width
       index &= mask
       index <<= 2
       if index < palette_n
@@ -157,8 +154,7 @@ fn webp_rgba(src:bytes, dst:mutbytes) -> written
   size = src.len
   cap = dst.len
   guard size <= cap
-  v = size & 3
-  guard v == 0
+  guard size & 3 == 0
   at = 0
   while at < size
     v = src.u32be[at]

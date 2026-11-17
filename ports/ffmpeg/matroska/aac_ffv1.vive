@@ -24,8 +24,7 @@ fn mkv_aac_private(src, at size rate channels)
   config = src.u16be[at]
   cell = config >> 11
   guard cell == 2
-  cell = config & 7
-  guard cell == 0
+  guard config & 7 == 0
   cell = config >> 7 & 15
   invoke mkv_aac_rate(cell) ?
   guard cell == rate

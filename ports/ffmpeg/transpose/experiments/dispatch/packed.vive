@@ -147,13 +147,11 @@ private fn square4_3: square8_1_signature
     step = dstStep
     goto unpack
   s = s0 -% 9
-  t = dstStep *% 3
-  d = d0 +% t
+  d = d0 +% dstStep *% 3
   step = 0 -% dstStep
   unpack:
   a = src.u64le[s]
-  t = s +% 8
-  b = src.u32le[t]
+  b = src.u32le[s +% 8]
   b0_0 = a & 0xffffff
   b0_1 = a >> 24 & 0xffffff
   b0_2 = a >> 48
@@ -163,8 +161,7 @@ private fn square4_3: square8_1_signature
   b0_3 = b >> 8
   s +%= srcStep
   a = src.u64le[s]
-  t = s +% 8
-  b = src.u32le[t]
+  b = src.u32le[s +% 8]
   b1_0 = a & 0xffffff
   b1_1 = a >> 24 & 0xffffff
   b1_2 = a >> 48
@@ -174,8 +171,7 @@ private fn square4_3: square8_1_signature
   b1_3 = b >> 8
   s +%= srcStep
   a = src.u64le[s]
-  t = s +% 8
-  b = src.u32le[t]
+  b = src.u32le[s +% 8]
   b2_0 = a & 0xffffff
   b2_1 = a >> 24 & 0xffffff
   b2_2 = a >> 48
@@ -185,8 +181,7 @@ private fn square4_3: square8_1_signature
   b2_3 = b >> 8
   s +%= srcStep
   a = src.u64le[s]
-  t = s +% 8
-  b = src.u32le[t]
+  b = src.u32le[s +% 8]
   b3_0 = a & 0xffffff
   b3_1 = a >> 24 & 0xffffff
   b3_2 = a >> 48
@@ -208,11 +203,9 @@ private fn square4_3: square8_1_signature
     d +%= step
   a = b1_3 <<% 24
   a ^= b0_3
-  t = b2_3 <<% 48
-  a ^= t
+  a ^= b2_3 <<% 48
   b = b2_3 >> 16
-  t = b3_3 <<% 8
-  b ^= t
+  b ^= b3_3 <<% 8
   dst.u64le[d] = a
   t = d +% 8
   dst.u32le[t] = b
@@ -227,25 +220,20 @@ private fn square4_4: square8_1_signature
     step = dstStep
     goto unpack
   s = s0 - 12
-  t = dstStep * 3
-  d = d0 + t
+  d = d0 + dstStep * 3
   step = 0 - dstStep
   unpack:
   g0_0 = src.u64le[s]
-  t = s + 8
-  g0_1 = src.u64le[t]
+  g0_1 = src.u64le[s + 8]
   s += srcStep
   g1_0 = src.u64le[s]
-  t = s + 8
-  g1_1 = src.u64le[t]
+  g1_1 = src.u64le[s + 8]
   s += srcStep
   g2_0 = src.u64le[s]
-  t = s + 8
-  g2_1 = src.u64le[t]
+  g2_1 = src.u64le[s + 8]
   s += srcStep
   g3_0 = src.u64le[s]
-  t = s + 8
-  g3_1 = src.u64le[t]
+  g3_1 = src.u64le[s + 8]
   static for (source, target) in [(g0_0, g1_0), (g0_1, g1_1), (g2_0, g3_0), (g2_1, g3_1)]
     transShift = 32
     transMask = 0xffffffff
@@ -274,42 +262,35 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   shape:
   row = width * unit
   guard row <= srcPitch
-  k = height - 1
-  span = k * srcPitch + row
+  span = (height - 1) * srcPitch + row
   sourceLen = src.len
   guard span <= sourceLen
   row = height * unit
   guard row <= dstPitch
   count = end - first
   guard count != 0 else finish
-  k = count - 1
-  span = k * dstPitch + row
+  span = (count - 1) * dstPitch + row
   targetLen = dst.len
   guard span <= targetLen
-  flip = dir & 1 ^ srcNeg
-  if flip == 0
+  if dir & 1 ^ srcNeg == 0
     srcBase = 0
     srcStep = srcPitch
     goto columns
-  k = height - 1
-  srcBase = k * srcPitch
+  srcBase = (height - 1) * srcPitch
   srcStep = 0 - srcPitch
   columns:
-  flip = dir & 2
-  if flip == 0
+  if dir & 2 == 0
     colBase = first * unit
     colStep = unit
     goto output
-  k = width - 1 - first
-  colBase = k * unit
+  colBase = (width - 1 - first) * unit
   colStep = 0 - unit
   output:
   if dstNeg == 0
     dstBase = 0
     dstStep = dstPitch
     goto begin
-  k = count - 1
-  dstBase = k * dstPitch
+  dstBase = (count - 1) * dstPitch
   dstStep = 0 - dstPitch
   begin:
   guard !(unit in [2, 3, 4]) else small_tile
@@ -326,13 +307,10 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
     while xt < height
       xe = xt + tile
       xe = min(height, xe)
-      k = xt * srcStep
-      sourceRow = srcBase + k + colBase
-      k = xt * unit
-      targetRow = dstBase + k
+      sourceRow = srcBase + xt * srcStep + colBase
+      targetRow = dstBase + xt * unit
       y = ye - yt
-      x = xe - xt
-      guard x == tile, y == tile else rows_start
+      guard xe - xt == tile, y == tile else rows_start
       if unit == 1
         square8_1(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
         goto next_cols
@@ -356,10 +334,8 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
       next_cols:
       xt = xe
     advance = ye - yt
-    k = advance * colStep
-    colBase += k
-    k = advance * dstStep
-    dstBase += k
+    colBase += advance * colStep
+    dstBase += advance * dstStep
     yt = ye
   finish:
   written = count * row

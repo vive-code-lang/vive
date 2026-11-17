@@ -57,14 +57,15 @@ def invalid(bins, source, text, line, reason):
 
 def check(bins):
     with tempfile.TemporaryDirectory(prefix="vive-literal-tables-") as temp:
-        d = Path(temp)
+        d = Path(temp).resolve()
         src, lib = d / "client.vive", d / "data.vive"
         lib.write_text("private table hidden u8\n  7\nend\n")
         assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
-        invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 4, "is private")
-        lib.write_text('table bytes u8\n  0 "é # " "\\xFF\\0"\nend\n')
-        row = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).split()
-        assert row == ["bytes", "8", "0", "195", "169", "32", "35", "32", "255", "0"]
+        invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 3, "is private")
+        lib.write_text('table bytes u8 offsets ends u16\n  0 "é # "\n  ""\n  "\\xFF\\0"\nend\n')
+        rows = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).splitlines()
+        assert rows[0].split() == ["bytes", "8", "0", "195", "169", "32", "35", "32", "255", "0"]
+        assert rows[1].split() == ["ends", "16", "0", "6", "6", "8"]
         for width, spelling, packed in [
             (8, r'be"\0"', 0),
             (16, 'be"é"', 0xC3A9),
@@ -103,19 +104,19 @@ end
             expected = {"status": "ok" if word is not None else "err", "result": word}
             assert observe(bins, src, "composed", x) == expected == run(x)
 
-        invalid(bins, src, "table bad u24\n  1\nend", 2, "unsupported table width")
-        invalid(bins, src, "table bad u8\nend", 2, "at least one entry")
+        invalid(bins, src, "table bad u24\n  1\nend", 1, "unsupported table width")
+        invalid(bins, src, "table bad u8\nend", 1, "at least one entry")
         for token, reason in [("256", "does not fit in u8"), ("0xGG", "malformed hexadecimal"),
                               ("word", "expected a word literal"), ("0x10000000000000000", "out of range"),
                               ('be""', "0 bytes, expected 1"), ('be"é"', "2 bytes, expected 1"),
-                              (r'be"\xGG"', "expected two hex digits"), ('"A"', "expected a word literal")]:
-            invalid(bins, src, f"private table bad u8\n  1 2\n  3 {token}\nend", 4, reason)
+                              (r'be"\xGG"', "expected two hex digits")]:
+            invalid(bins, src, f"private table bad u8\n  1 2\n  3 {token}\nend", 3, reason)
 
         size = 65536
         words = [((i * 257) ^ (i >> 8) ^ 0xA5A5) & 65535 for i in range(size)]
         rows = "\n".join(" ".join(map(str, words[i:i + 64])) for i in range(0, size, 64))
         head = "private table data u16\n" + rows
-        invalid(bins, src, head + "\n0\nend\n", 3 + size // 64, "more than 65536 entries")
+        invalid(bins, src, head + "\n0\nend\n", 2 + size // 64, "more than 65536 entries")
         src.write_text(head + "\nend\n" + wrapper("data") + """
 proc digest in count:word out?:word ok = out err =
   locals i:word v:word

@@ -31,8 +31,7 @@ fn ffv3_field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes,
 fn ffv3_reflect(table:mutbytes)
   i = 1
   while i != 256
-    at = i +% 256
-    value = table[at]
+    value = table[i +% 256]
     value = 256 -% value & 255
     at = 256 -% i
     table[at] = value

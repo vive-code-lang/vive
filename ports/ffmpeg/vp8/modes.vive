@@ -40,8 +40,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
         goto save_segment
       p = cfg[32]
       invoke vp8_bit(src, state, p, a) ?
-      offset = a +% 33
-      p = cfg[offset]
+      p = cfg[a +% 33]
       invoke vp8_bit(src, state, p, b) ?
       a <<%= 1
       a +%= b
@@ -86,25 +85,21 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
           goto save_mode
         x = i & 3
         if (i >> 2) != 0
-          neighbor = at +% i
-          t = modes[neighbor]
+          t = modes[at +% i]
           goto left_side
         if my == 0
           t = 0
           goto left_side
         neighbor = cols <<% 5
-        neighbor = at -% neighbor +% 16 +% x
-        t = modes[neighbor]
+        t = modes[at -% neighbor +% 16 +% x]
         left_side:
         if x != 0
-          neighbor = at +% i +% 3
-          l = modes[neighbor]
+          l = modes[at +% i +% 3]
           goto decide
         if mx == 0
           l = 0
           goto decide
-        neighbor = at -% 32 +% i +% 7
-        l = modes[neighbor]
+        l = modes[at -% 32 +% i +% 7]
         decide:
         k = vp8_block_mode(src, edit state, t, l)?
         save_mode:

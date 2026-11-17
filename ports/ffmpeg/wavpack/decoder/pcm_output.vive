@@ -27,8 +27,7 @@ fn wv_shift_bounds(edit minimum maximum, declared)
 fn wv_clip_shift(edit value, hybrid minimum maximum post)
   guard hybrid != 0 else scale
   key = value & 0xffffffff ^ 0x80000000
-  bound = minimum ^ 0x80000000
-  if key < bound
+  if key < minimum ^ 0x80000000
     value = minimum
     goto scale
   bound = maximum ^ 0x80000000
@@ -80,8 +79,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
   let shifted bits
   start = position
   if extra != 0
-    n = position +% 33
-    guard n <= (limit +% padding) else missing
+    guard position +% 33 <= (limit +% padding) else missing
   sample &= 0xffffffff
   if sample != 0
     v = sample <<% scale
@@ -93,8 +91,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
       if extra == 0
         exp = max_exp
         reduce:
-        n = v & 0x0f000000
-        if n != 0
+        if v & 0x0f000000 != 0
           v >>= 1
           exp +%= 1
           goto reduce
@@ -120,16 +117,13 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     exp -%= shift
     guard shift != 0 else trim
     v <<%= shift
-    n = flags & 1
-    guard 0 >= n else ones
+    guard 0 >= flags & 1 else ones
     guard extra != 0 else trim
-    n = flags & 2
-    if n != 0
+    if flags & 2 != 0
       wv_field(.., 1, cap, bits) else missing
       guard bits == 0 else ones
       drop(bits)
-    n = flags & 4
-    guard n != 0 else trim
+    guard flags & 4 != 0 else trim
     wv_field(.., shift, cap, bits) else missing
     v |= bits
     goto trim
@@ -144,8 +138,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
   exp = 0
   v = 0
   guard extra != 0 else commit
-  n = flags & 8
-  guard n != 0 else commit
+  guard flags & 8 != 0 else commit
   wv_field(.., 1, cap, bits) else missing
   if bits != 0
     drop(bits)
@@ -158,21 +151,17 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     drop(bits)
     goto read_sign
   drop(bits)
-  n = flags & 16
-  guard n != 0 else commit
+  guard flags & 16 != 0 else commit
   read_sign:
   wv_field(.., 1, cap, bits) else missing
   sign = bits
   commit:
   checksum *%= 27
-  tmp = v *% 9
-  checksum +%= tmp
-  tmp = exp *% 3
-  checksum = checksum +% tmp +% sign
+  checksum +%= v *% 9
+  checksum = checksum +% exp *% 3 +% sign
   crc = checksum & 0xffffffff
   tmp = sign <<% 31
-  n = exp <<% 23
-  tmp |= n
+  tmp |= exp <<% 23
   value = tmp | v
   next = position
   return

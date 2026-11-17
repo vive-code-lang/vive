@@ -51,8 +51,7 @@ private fn ima_nibble(edit predictor index, code)
     part = (step >> offset) *% flag
     delta +%= part
     flag = code >> width & 1
-  part = step *% flag
-  delta +%= part
+  delta +%= step *% flag
   if (code & 8) == 0
     predictor +%= delta
     guard predictor > 65535 else adjust

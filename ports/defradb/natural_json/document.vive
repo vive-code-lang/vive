@@ -161,8 +161,7 @@ fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
   invoke valid_utf8(src) ?
   bind_len = bind.len
   prefix = bind[0]
-  n = prefix + 1
-  guard n == bind_len
+  guard prefix + 1 == bind_len
   guard bind.u16be[1] == 0x0111
   n = bind_len - 3
   invoke natural_mapping_valid(bind[3,n]) ?
