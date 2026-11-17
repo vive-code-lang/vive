@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libavcodec/vvc/intra.c, copyright 2021 Nuo Mi.
+# H.266 inverse transform of a dequantized block (8.7.4).
+places: word
+arithmetic wrapping
+
+extern c noescape transform_line job edit coeffs:mutbytes kind table first stride nonzero = ff_vive_it_line
+
+private fn rounded value shift -> result
+  total = value + (1<<(shift-1))
+  sar result total shift 32
+
+private fn signed_clip value bits -> result
+  bound = 1<<bits
+  if (value>>63) != 0 return max(value,0-bound)
+  return min(value,bound-1)
+
+# The first pass rounds and clips the transformed columns. The remaining
+# columns must be zero before the horizontal kernels read the rectangle.
+private fn round_columns edit coeffs:mutbytes width height count precision big
+  for y in 0..height
+    for x in 0..width
+      at = 4*(y*width+x)
+      result = 0
+      if x < count
+        raw = Word(coeffs.u32(big)[at])
+        value = rounded(raw,7)?
+        result = signed_clip(value,precision)?
+      coeffs.u32(big)[at] = result & 0xffffffff
+
+# The inverse DCT's DC column is constant 64. FFmpeg has a DC-only shortcut
+# for square 2D DCT blocks and for either axis of a 1D DCT.
+fn vvc_it_inverse job:word edit coeffs:mutbytes width height log_w log_h max_x max_y hor vert dct precision depth big
+  nzw, nzh = max_x+1, max_y+1
+  twod = width > 1 && height > 1
+  if twod != 0
+    dc_only = width == height && nzw == 1 && nzh == 1 && hor == dct && vert == dct
+    shift = 5+precision-depth
+  else
+    dc_only = (width > 1 && nzw == 1 && hor == dct) || (height > 1 && nzh == 1 && vert == dct)
+    shift = 6+precision-depth
+  cells = width*height
+  if dc_only != 0
+    value = Word(coeffs.u32(big)[0])
+    if twod != 0
+      value = rounded(value*64,7)?
+    result = rounded(value*64,shift)?
+    for k in 0..cells
+      coeffs.u32(big)[k*4] = result & 0xffffffff
+    return
+  if twod != 0
+    for x in 0..nzw
+      transform_line(job,edit coeffs,vert,log_h-1,x,width,nzh)?
+    round_columns(edit coeffs,width,height,nzw,precision,big)?
+    for y in 0..height
+      transform_line(job,edit coeffs,hor,log_w-1,y*width,1,nzw)?
+  else
+    if width > 1
+      transform_line(job,edit coeffs,hor,log_w-1,0,1,nzw)?
+    else
+      transform_line(job,edit coeffs,vert,log_h-1,0,1,nzh)?
+  for k in 0..cells
+    value = Word(coeffs.u32(big)[4*k])
+    result = rounded(value,shift)?
+    coeffs.u32(big)[4*k] = result & 0xffffffff
