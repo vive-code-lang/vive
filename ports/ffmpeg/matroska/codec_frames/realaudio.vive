@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/matroskadec.c, RealMedia-style interleaving and drain.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+extern c saved_time host time = ff_vive_mkv_real_time
+extern c counts host group pending = ff_vive_mkv_real_counts
+extern c reorder host = ff_vive_mkv_real_sipr
+extern c new_packet host size -> status = ff_vive_mkv_real_new
+extern c noescape write_packet host:word src:bytes = ff_vive_mkv_real_copy
+extern c after_copy host pending pos = ff_vive_mkv_real_stamp
+extern c enqueue host -> status = ff_vive_mkv_codec_put
+extern c discard host = ff_vive_mkv_codec_clear
+extern c diagnostic host mode = ff_vive_mkv_real_log
+namespace mkv_codec
+
+private fn rearrange src:bytes dst:mutbytes mode sps cfs h w y -> valid
+  if mode == 1
+    if src.len < (cfs * h) / 2 return 0
+    x = 0
+    while x < h / 2
+      from = x * cfs
+      to = x * 2 * w + y * cfs
+      invoke byte_copy_into src[from,cfs] dst[to,cfs] ?
+      x += 1
+    return 1
+  if src.len < w return 0
+  if mode == 2
+    to = y * w
+    invoke byte_copy_into src[0,w] dst[to,w] ?
+    return 1
+  x, slots = 0, w / sps
+  while x < slots
+    from = x * sps
+    to = sps * (h * x + ((h + 1) / 2) * (y & 1) + (y >> 1))
+    invoke byte_copy_into src[from,sps] dst[to,sps] ?
+    x += 1
+  return 1
+
+fn real host:word src:bytes dest:mutbytes mode align sps cfs h w group count time pos invalid nomem -> status
+  pending = count
+  if pending == 0
+    if group == 0
+      saved_time host time ?
+    let valid
+    rearrange src dest mode sps cfs h w group valid ?
+    if valid == 0
+      diagnostic host mode ?
+      return invalid
+    next = group + 1
+    if next < h
+      counts host next 0 ?
+      return 0
+    if mode == 2
+      reorder host ?
+    pending = h * w / align
+    counts host 0 pending ?
+  total = h * w / align
+  while pending != 0
+    let allocated
+    new_packet host align allocated ?
+    if allocated >= 0x8000000000000000 return allocated
+    at = align * (total - pending)
+    invoke write_packet host dest[at,align] ?
+    pending -= 1
+    after_copy host pending pos ?
+    let queued
+    enqueue host queued ?
+    if queued >= 0x8000000000000000
+      discard host ?
+      return nomem
+    drop allocated, queued
+  return 0
