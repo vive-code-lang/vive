@@ -55,16 +55,20 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
     let fn := if p == .binary32 then "fmaf(" else "fma("
     return fpBits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
-private def truncateSigned (p : IEEE.Precision) (wide : Bool) (x : String) : List String × String := Id.run do
-  -- The first inadmissible representation in each sign half accounts for
-  -- negative fractions which still truncate to the minimum signed value.
-  let (negative, positive) := match p, wide with
-    | .binary32, false => ("0xcf000001", "0x4f000000")
-    | .binary32, true => ("0xdf000001", "0x5f000000")
-    | .binary64, false => ("0xc1e0000000200000", "0x41e0000000000000")
-    | .binary64, true => ("0xc3e0000000000001", "0x43e0000000000000")
-  let sign := if p == .binary32 then "0x80000000" else "0x8000000000000000"
-  let cast := if wide then "(uint64_t)(int64_t)" else "(uint64_t)(int64_t)(int32_t)"
+private inductive Truncation where | i32 | i64 | u64
+
+/-- Test representations so refusal cannot disturb the exception flags. The
+    negative bound includes fractions whose integer part is still in range. -/
+private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : String) :
+    List String × String := Id.run do
+  let (signed, magnitudeBits, cast) := match target with
+    | .i32 => (true, 31, "(uint64_t)(int64_t)(int32_t)")
+    | .i64 => (true, 63, "(uint64_t)(int64_t)")
+    | .u64 => (false, 64, "(uint64_t)")
+  let sign := 2^(p.width - 1)
+  let power := fun e => (p.bias.toNat + e) * 2^p.fractionBits
+  let positive := power magnitudeBits
+  let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else power 0)
   return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
           cast ++ fpLoad p x)
 
@@ -119,6 +123,9 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     if op matches .expression .. then
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body
+  let truncate := fun p target =>
+    let (checks, expr) := truncateInteger p target x
+    emit checks expr
   match op with
   | .expressionCall p formula policy =>
     return expressionCallBody p formula [] policy symbol prototype kinds input guards.reverse
@@ -135,8 +142,8 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
   | .rint p =>
     let fn := if p == .binary32 then "rintf(" else "rint("
     return emit [] (fpBits p (fn ++ fpLoad p x ++ ")"))
-  | .truncI32 p | .truncI64 p =>
-    let (checks,expr) := truncateSigned p (op matches .truncI64 _) x
-    return emit checks expr
+  | .truncI32 p => return truncate p .i32
+  | .truncI64 p => return truncate p .i64
+  | .truncU64 p => return truncate p .u64
 
 end Vive.Core.Native

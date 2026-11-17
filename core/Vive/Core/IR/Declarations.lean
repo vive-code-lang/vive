@@ -426,7 +426,7 @@ inductive AmbientOp where
   | expressionCall (p : IEEE.Precision) (formula : IEEE.Expression) (policy : ExpressionPolicy)
   | expressionGroup (p : IEEE.Precision) (first second : IEEE.Expression) (rest : List IEEE.Expression)
   | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
-  | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision)
+  | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision) | truncU64 (p : IEEE.Precision)
   deriving Repr, Inhabited
 
 def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
@@ -458,6 +458,7 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   | "rint" => some (.rint p)
   | "trunc_i32" => some (.truncI32 p)
   | "trunc_i64" => some (.truncI64 p)
+  | "trunc_u64" => some (.truncU64 p)
   | _ =>
     if let some fn := IEEE.mathIndex? IEEE.unaryMath name then
       some (.expression p (.math1 fn (.input 0)))
@@ -479,7 +480,7 @@ def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
   | .expression p e | .expressionCall p e _ => e.argumentKinds p
   | .expressionGroup p first second rest => first.argumentKinds p (second :: rest)
   | .fma p => pure #[.fp p, .fp p, .fp p]
-  | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => pure #[.fp p]
+  | .convert p _ | .truncI32 p | .truncI64 p | .truncU64 p | .rint p | .sqrt p => pure #[.fp p]
 
 def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
   return (← op.argumentKinds).toList.map fun
@@ -487,7 +488,7 @@ def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
     | _ => .word
 
 def AmbientOp.result : AmbientOp → Ty
-  | .truncI32 _ | .truncI64 _ | .compare .. => .word
+  | .truncI32 _ | .truncI64 _ | .truncU64 _ | .compare .. => .word
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
     .expression p _ | .expressionCall p .. | .expressionGroup p .. | .fma p | .sqrt p | .rint p => .fp p
 
