@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
+#include <fenv.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,15 +10,14 @@
 
 bool vive_fir_window(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 
-int main(void)
+static int check_lengths(const int *lengths, size_t count)
 {
-    static const int lengths[] = { 2, 3, 8, 9, 11, 16, 17, 31, 64, 129, 512, 1025, 2205, 8192, 32767, 65535 };
     int errors = 0;
     size_t coefficients = 0;
 
     for (int kind = 0; kind < NB_WFUNC; kind++) {
         int failed = 0;
-        for (size_t k = 0; k < sizeof(lengths) / sizeof(*lengths); k++) {
+        for (size_t k = 0; k < count; k++) {
             int n = lengths[k];
             float *stock = malloc(n * sizeof(*stock)), overlap;
             uint8_t *actual = malloc(n * sizeof(*stock));
@@ -52,6 +52,21 @@ int main(void)
         errors += failed;
     }
     printf("%d window kinds, %zu lengths, both byte orders, %zu coefficients, %d errors\n",
-           NB_WFUNC, sizeof(lengths) / sizeof(*lengths), coefficients, errors);
+           NB_WFUNC, count, coefficients, errors);
     return errors != 0;
+}
+
+
+int main(void)
+{
+    static const int lengths[] = { 2, 3, 8, 9, 11, 16, 17, 31, 64, 129, 512, 1025, 2205, 8192, 32767, 65535 };
+    static const int edge_lengths[] = { 3, 16, 31, 64, 128, 255, 512 };
+    static const int modes[] = { FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO };
+    if (fesetround(FE_TONEAREST) || check_lengths(lengths, sizeof(lengths) / sizeof(*lengths)))
+        return 1;
+    for (size_t m = 0; m < sizeof(modes) / sizeof(*modes); ++m) {
+        if (fesetround(modes[m]) || check_lengths(edge_lengths, sizeof(edge_lengths) / sizeof(*edge_lengths)))
+            return 1;
+    }
+    return 0;
 }
