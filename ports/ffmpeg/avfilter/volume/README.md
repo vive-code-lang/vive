@@ -2,9 +2,9 @@
 
 FFmpeg's registered `volume` filter uses [Surface sample maps](../../volume.vive) for U8, S16, S32, float and double audio. The same scalar processes packed and planar frames. A writable frame is edited in place. A shared frame writes directly into a new plane. Only logical samples belong to the view passed to Surface.
 
-FFmpeg's S32 kernels disagree at exact half-sample boundaries. The portable kernel rounds halves upward, SSE2 and AVX follow the caller's floating-point rounding mode, and the Atom kernel rounds halves away from zero and clips to a symmetric range. The adapter reads the selected arithmetic policy. Surface expresses the frame arithmetic with the standard library's ambient floating-point operations where the caller controls the result.
+FFmpeg's S32 kernels disagree at exact half-sample boundaries. The portable kernel rounds halves upward, SSE2 and AVX follow the caller's floating-point rounding mode, and the Atom kernel rounds halves away from zero and clips to a symmetric range. The adapter reports the available FFmpeg kernels. Surface selects the matching policy and uses the standard library's floating-point operations for the caller's rounding mode.
 
-[control.vive](control.vive) selects accepted formats, evaluates volume changes, handles ReplayGain metadata and updates expression variables. FFmpeg supplies the expression parser and evaluator, logging, frame side data and the platform math functions. In fixed precision a finite Q8 value that fits in `int32_t` converts in Surface. An out-of-range conversion uses the same native cast as the original FFmpeg build.
+[control.vive](control.vive) selects accepted formats, evaluates volume changes, handles ReplayGain metadata and updates expression variables. FFmpeg supplies the expression evaluator, logging and frame side-data APIs. Surface computes ReplayGain and its decibel report, and converts the fixed-point gain with the standard library’s native float-to-integer operation.
 
 [frame.vive](frame.vive) owns forwarding, allocation, silence, plane traversal and disposal. Unity forwards the original frame, including shared inputs. A nonpositive fixed gain allocates a silent frame. The native adapter uses FFmpeg's frame, buffer and channel-layout APIs. The Surface workers replace FFmpeg's auxiliary floating-point DSP allocation.
 
