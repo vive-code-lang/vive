@@ -306,6 +306,33 @@ private def patterns : Compile (Array Token) := do
   expect "=>"
   return members
 
+/-- A literal match can reject holes in one word before testing individual
+    arms. The unsigned span check prevents a wrapped shift from matching
+    another group. Dynamic patterns keep their original evaluation order. -/
+private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compile Unit := do
+  if ctx.arms ≤ 4 then return
+  let some keys := ctx.literals | return
+  let some fallback := ctx.fallback | return
+  let some first := keys[0]? | return
+  let lo := keys.foldl min first
+  let hi := keys.foldl max first
+  if hi - lo ≥ 64 then return
+  let base := if hi < 64 then 0 else lo
+  -- Alternatives with one body can share a comparison in native code.
+  -- Charge the range check, shift, bit test, branch and optional subtraction.
+  if base != 0 && ctx.arms ≤ 5 then return
+  let mask := keys.foldl (fun bits k => bits ||| (1 <<< (k-base))) 0
+  let offset ← if base == 0 then pure ctx.subject else freshWord
+  let bit ← freshWord
+  let file := (← get).file
+  let line := fun words => Source.Line.mk site.line words file site.column
+  let mut guardLines := #[]
+  if base != 0 then guardLines := guardLines.push (line ["sub",offset,ctx.subject,toString base])
+  guardLines := guardLines ++ #[line ["lt",offset,"64","else",fallback],
+    line ["shr",bit,toString mask,offset], line ["and",bit,bit,"1"],
+    line ["eq",bit,"0","->",fallback,ctx.nextLabel]]
+  modify fun s => {s with matchGuards := s.matchGuards.insert entry guardLines}
+
 /-- Byte literals of different lengths cannot match the same view. Dispatch
     on its extent once, then test same-length arms in their authored order. -/
 private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : Compile Unit := do
@@ -412,25 +439,30 @@ mutual
       expressionTo subject source
       let done_ ← freshLabel
       let next_ ← freshLabel
+      let entry := (← get).lines.size
       let outer := (← get).matchStack
-      modify fun s => {s with matchStack := ⟨subject,done_,next_,false⟩ :: outer}
+      modify fun s => {s with matchStack := {subject,doneLabel := done_,nextLabel := next_} :: outer}
       block
-      unless (← get).matchStack.head!.exhaustive do problem t "word match requires a default case"
+      let ctx := (← get).matchStack.head!
+      unless ctx.fallback.isSome do problem t "word match requires a default case"
+      matchGuard t.toSite entry {ctx with nextLabel := next_}
       modify fun s => {s with matchStack := outer}
       emit t.toSite [done_ ++ ":"]
     else if logical.isSome && t.text == "case" && next != "(" then
       discard take
       let ctx :: outer := (← get).matchStack | problem t "case must be inside match"
-      if ctx.exhaustive then problem t "unreachable case after default"
+      if ctx.fallback.isSome then problem t "unreachable case after default"
       let skip ← freshLabel
       emit t.toSite [ctx.nextLabel ++ ":"]
       let wild ← accept "_"
+      let mut literals := ctx.literals
       if !wild && (← peekAt 1).text == "|" then
         let members ← patterns
         let enter ← freshLabel
         for (key,i) in members.toList.zipIdx do
           let value ← syntaxP (Surface.number key)
           if value > wordMax then problem key "integer does not fit in a word"
+          literals := literals.map (·.push value)
           if i+1 == members.size then emit key.toSite ["eq",ctx.subject,toString value,"else",skip]
           else
             let next ← freshLabel
@@ -438,9 +470,17 @@ mutual
             emit key.toSite [next ++ ":"]
         emit t.toSite [enter ++ ":"]
       else
-        unless wild do emit t.toSite ["eq",ctx.subject,← operand,"else",skip]
+        unless wild do
+          let key ← operand
+          literals := do return (← literals).push (← key.toNat?)
+          emit t.toSite ["eq",ctx.subject,key,"else",skip]
         expect "=>"
-      modify fun s => {s with matchStack := {ctx with nextLabel := skip,exhaustive := wild} :: outer}
+      let updated := {ctx with
+        nextLabel := skip
+        literals
+        arms := if wild then ctx.arms else ctx.arms+1
+        fallback := if wild then some ctx.nextLabel else none}
+      modify fun s => {s with matchStack := updated :: outer}
       block
       if ← fallsThrough then emit t.toSite ["jump",ctx.doneLabel]
     else if logical.isSome && t.text == "retry" then
@@ -551,7 +591,12 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
   let inferredAt := inferred.foldl (fun m n => m.insert n.text n.line) ({} : Std.HashMap String Nat)
   let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes,inferredAt}
   let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":word") else none) ++ s.locals
-  if locals.isEmpty then return s.lines
-  return #[⟨start.line,"locals" :: locals.toList,file,start.column⟩] ++ s.lines
+  let mut lines := #[]
+  if !locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: locals.toList,file,start.column⟩
+  if s.matchGuards.isEmpty then return lines ++ s.lines
+  for h : i in [:s.lines.size] do
+    if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
+    lines := lines.push s.lines[i]
+  return lines
 
 end Vive.Surface.Frame

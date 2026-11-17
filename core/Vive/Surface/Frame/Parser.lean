@@ -9,7 +9,9 @@ structure MatchContext where
   subject : String
   doneLabel : String
   nextLabel : String
-  exhaustive : Bool := false
+  fallback : Option String := none
+  literals : Option (Array Nat) := some #[]
+  arms : Nat := 0
   deriving Inhabited
 
 inductive WordArithmetic where
@@ -82,6 +84,7 @@ structure State where
   calls : Callables := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
+  matchGuards : Std.HashMap Nat (Array Source.Line) := {}
   logical : Option LogicalExits := none
   shapes : RecordShapes := {}
   opened : List OpenRecord := []
