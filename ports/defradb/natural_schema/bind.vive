@@ -14,14 +14,12 @@ arithmetic wrapping
 
 # Each diagnostic record is u16be body size, the 36-byte CID, then the body.
 private fn schema_record(edit records, at size, identity:bytes) -> next
-  let copied
   records.u16be[at] = size
   frame = at + 2
   invoke byte_copy(identity[0,36], records[frame,36], copied) ?
   next = (at + 38) + size
 
 private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch identity member:mutbytes) -> next
-  let size copied
   body = at + 38
   cap = records.len
   guard body <= cap
@@ -32,7 +30,7 @@ private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch 
 
 # Parse one declaration, emit its field block and append the matching slot.
 private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, record_at, edit scratch identity member:mutbytes) -> next bound stored
-  let field_at field_width kind_at kind_width scalar tag record_end copied
+  let field_at field_width kind_at kind_width
   field_at, field_width, kind_at, kind_width = sdl_field_tokens(sdl, at)?
   sdl_scalar(sdl[kind_at,kind_width], ..) ?
   schema_field(sdl[field_at,field_width], 1, scalar, records, record_at, .., record_end) ?
@@ -49,7 +47,7 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
 # collection definition. Scratch is 256 constructor bytes, 95 identity bytes,
 # three 36-byte member CIDs and the six literal bytes of the implicit name.
 private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes
-  let collection_at collection_width next bound stored copied size
+  let next bound stored
   invoke sdl_collection_header(sdl, 0, collection_at, collection_width, pos) ?
   schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
   bind.u16be[1] = 0x0111

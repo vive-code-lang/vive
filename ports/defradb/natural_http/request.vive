@@ -291,7 +291,6 @@ private fn http_decode(wire collection, stock) -> method id_at id_len body_at bo
     field = 0
 
 fn natural_http_request(wire collection) -> method id_at id_len body_at body_len
-  let visible selector width
   http_decode(wire, collection, 0, .., visible, selector, width) ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
@@ -311,7 +310,6 @@ private fn http_hex(byte) -> value
 # Decode one form-query octet. An unescaped ampersand separates parameters,
 # and Go discards a parameter containing an unescaped semicolon.
 private fn http_query_octet(text, at) -> next value
-  let low
   ch = text[at]
   if ch != 37
     if ch == 43

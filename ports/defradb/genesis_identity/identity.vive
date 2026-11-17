@@ -29,7 +29,7 @@ private fn docid_text(uuid:bytes, text:mutbytes)
 
 # Output is CID bytes, CID text, UUID bytes, and versioned DocID text, in order.
 fn genesis_identity(block:bytes, edit work output:mutbytes)
-  let frame_len text_len:word
+  let frame_len:word
   cap = work.len
   guard 136 <= cap
   cap = output.len

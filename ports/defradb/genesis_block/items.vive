@@ -10,7 +10,6 @@ places output:mutbytes
 arithmetic wrapping
 
 fn cbor_head_at(edit output, cursor major value) -> next
-  let size
   room = output.len
   guard cursor <= room
   room -= cursor
@@ -19,7 +18,6 @@ fn cbor_head_at(edit output, cursor major value) -> next
 
 signature cbor_signature(edit output, cursor, input:bytes) -> next
 fn cbor_raw_at: cbor_signature
-  let size
   room = output.len
   guard cursor <= room
   room -= cursor
@@ -28,7 +26,6 @@ fn cbor_raw_at: cbor_signature
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
 fn cbor_item_room(room value payload) -> rest
-  let head
   invoke cbor_head_size(value, head) ?
   guard head <= room
   left = room - head
@@ -106,24 +103,20 @@ fn cbor_nonce_at(edit output, cursor nonce) -> next
   next = cbor_int_at(edit output, at, nonce)?
 
 fn cbor_priority_at(edit output, cursor priority) -> next
-  let start
   cbor_entry_key(.., 6, 9, priority, 0, start) ?
   invoke cbor_head_at(output, start, 0, priority, next) ?
 
 fn cbor_version_at(edit output, cursor, version:bytes) -> next
-  let start
   size = version.len
   cbor_entry_key(.., 15, 20, size, size, start) ?
   next = cbor_text_at(edit output, start, version)?
 
 fn cbor_data_at(edit output, cursor, data:bytes) -> next
-  let start
   size = data.len
   cbor_entry_key(.., 35, 5, size, size, start) ?
   next = cbor_bytes_at(edit output, start, data)?
 
 fn cbor_field_name_at(edit output, cursor, field:bytes) -> next
-  let start
   size = field.len
   cbor_entry_key(.., 40, 10, size, size, start) ?
   next = cbor_text_at(edit output, start, field)?
@@ -131,7 +124,6 @@ fn cbor_field_name_at(edit output, cursor, field:bytes) -> next
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
 signature cbor_signatures(edit output, cursor, frame:bytes) -> next
 fn cbor_cid_at: cbor_signatures
-  let tagged marker
   cbor_head_at(.., 6, 42, tagged) ?
   size = frame.len
   size += 1
@@ -145,6 +137,5 @@ fn cbor_heads_at(edit output, cursor count) -> item
   invoke cbor_head_at(output, array, 4, count, item) ?
 
 fn cbor_single_head_at: cbor_signatures
-  let item
   cbor_heads_at(.., 1, item) ?
   next = cbor_cid_at(edit output, item, frame)?

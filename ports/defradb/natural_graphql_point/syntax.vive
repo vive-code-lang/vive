@@ -77,7 +77,6 @@ fn graphql_selection(src, at) -> key width field field_width next
   width = size
 
 fn graphql_put_name(name:bytes, edit out, at) -> next
-  let copied
   size = name.len
   out.u16le[at] = size
   pos = at + 2

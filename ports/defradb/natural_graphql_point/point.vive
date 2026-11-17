@@ -24,7 +24,7 @@ arithmetic wrapping
 
 # Resolve before document lookup. A valid layout returns 3 for an unknown name.
 fn point_field(layout name:bytes) -> selection
-  let tag start width same
+  let tag start width
   natural_mapping_valid(layout)?
   n = name.len
   if n == 6
@@ -59,7 +59,7 @@ fn point_field(layout name:bytes) -> selection
 # The host selects a row using its visibility policy. The unframed op29
 # payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
 fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at) -> next
-  let declared name name_width present
+  let declared name name_width
   natural_mapping_valid(layout)?
   count = layout[0]
   n = doc.len

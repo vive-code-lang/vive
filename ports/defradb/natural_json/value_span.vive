@@ -27,7 +27,6 @@ places src:bytes
 
 # Scan a number without converting it. integer_end precedes any fraction or exponent.
 fn span_number(src, at) -> next integer_end
-  let end
   pos = at
   ch = src[pos]
   if ch == 45
@@ -115,7 +114,6 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
 # 3 EOF after opening, 4 EOF after value, 5 missing comma, 6 missing key,
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
 fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
-  let end token
   guard src.len <= 4096
   cap = scratch.len
   pos = first
@@ -230,7 +228,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
 # caller. One byte per open container and space for the current decoded
 # string share scratch. A 4096-byte scratch covers every supported input.
 fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
-  let first pos root depth issue end
+  let pos root depth issue
   width = src.len
   guard width <= 4096
   span_space(.., first) ?

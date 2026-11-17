@@ -38,11 +38,9 @@ fn store_fetch_blocks(op offset) -> reason total width ordinal
 # The first 40 transfer bytes hold the DocID. The separate 255-byte buffer
 # receives one command at a time; length zero ends the projection.
 fn store_select_document() -> changed
-  let reason total ordinal
   fetch_blocks(0, 0, .., changed, ordinal) ?
 
 fn store_next_document() -> length
-  let reason total ordinal
   fetch_blocks(1, 0, .., length, ordinal) ?
 
 

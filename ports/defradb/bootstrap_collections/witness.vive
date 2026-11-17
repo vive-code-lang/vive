@@ -49,7 +49,6 @@ fn observe(edit a b, c d selector handle field) -> result
   fail
 
 private fn match_field(edit view:ref<Registry>, selector row field expected, edit mask)
-  let value
   mask <<%= 1
   collection_get(view, selector, row, ..) else done
   guard value == expected else done

@@ -13,7 +13,6 @@ places scratch:mutbytes
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
 private fn put_entry(edit doc:TypedDocument, edit slot, edit frame:bytes) -> code
-  let reason
   put_frame(..) else refused
   return 0
   refused:
@@ -55,7 +54,7 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
 
 signature write_document_signature(edit collection, schema op, edit row, edit body, edit scratch) -> code
 private fn write_document: write_document_signature
-  let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>, reason
+  let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>
   read_document(..) -> check, invalid
   invalid:
   return reason

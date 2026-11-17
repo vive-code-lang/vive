@@ -46,7 +46,6 @@ private fn two_links(edit output, at, name_a frame_a name_b frame_b) -> next
   next = cbor_named_link_at(edit output, middle, name_b, frame_b)?
 
 fn composite_delta_block(entries, version:bytes, priority status, edit output) -> written
-  let start after_status
   invoke cbor_head_at(output, 0, 5, entries, start) ?
   delta = cbor_delta_key_at(edit output, start)?
   status_at = composite_token(output, delta, 0, 19)?
@@ -55,13 +54,11 @@ fn composite_delta_block(entries, version:bytes, priority status, edit output) -
   written = cbor_version_at(edit output, after_priority, version)?
 
 fn composite_one_link(edit output, cursor, name frame:bytes) -> written
-  let item
   cbor_links_at(.., 1, item) ?
   written = cbor_named_link_at(edit output, item, name, frame)?
 
 # Compare the canonical base32 spellings of two document block CIDs.
 fn document_cid_order(a b:bytes, edit work:mutbytes) -> order
-  let size_a size_b
   invoke cid_text(a, work[0,59], size_a) ?
   invoke cid_text(b, work[59,59], size_b) ?
   invoke byte_compare(work[0,size_a], work[59,size_b], order) ?
@@ -84,7 +81,6 @@ fn composite_links(edit output, cursor count, name_a frame_a name_b frame_b, edi
   written = two_links(edit output, at, name_a, frame_a, name_b, frame_b)?
 
 fn genesis_composite(version:bytes, count, name_a frame_a name_b frame_b, edit order_work output:mutbytes) -> written
-  let links
   if count == 0
     composite_delta_block(1, version, 1, 1, ..) ?
     return

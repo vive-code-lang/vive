@@ -5,7 +5,6 @@ places: word
 
 # The enclosing block has one entry without a head, two with one linear head.
 fn counter_delta_block(entries, field version data:bytes, nonce priority, edit output:mutbytes) -> written
-  let cursor
   invoke cbor_head_at(output, 0, 5, entries, cursor) ?
   delta = cbor_delta_key_at(edit output, cursor)?
   # The one-entry variant map contains "counter" and its five-entry payload.

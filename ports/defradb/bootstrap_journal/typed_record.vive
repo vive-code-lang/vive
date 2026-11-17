@@ -21,7 +21,6 @@ fn crc32(data:bytes) -> value
 # V2 stores the position, the complete V1 payload, then its big-endian checksum.
 # Status 1 means a misplaced record. Status 2 means its checksum does not match.
 fn typed_record(edit data:mutbytes, position writing) -> status
-  let checksum
   guard data.len == 262, position <= 65535
   if writing != 0
     data.u16be[0] = position

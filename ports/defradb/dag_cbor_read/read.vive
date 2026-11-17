@@ -9,7 +9,6 @@ places input:bytes
 
 # Read one shortest definite head. The exclusive cursor does not consume its operand.
 fn read_head(input, at) -> major argument next
-  let shortest
   octet = input[at]
   kind = octet >> 5
   info = octet & 31

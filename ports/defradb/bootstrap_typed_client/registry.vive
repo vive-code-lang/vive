@@ -48,7 +48,7 @@ private fn drop_collection: create_collection_signature
 
 # A fresh registry starts with the original v1 collection in scope zero.
 fn typed_registry_new() -> registry
-  let entries:slots<CollectionEntry>, code
+  let entries:slots<CollectionEntry>
   slots.init(entries, 2) else failed
   pack(registry, entries)
   zero = 0

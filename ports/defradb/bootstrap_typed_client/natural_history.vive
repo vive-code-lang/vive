@@ -31,7 +31,6 @@ places old:bytes
 places image work:mutbytes
 
 private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> size
-  let copied
   n = first.len
   m = second.len
   p = parent.len
@@ -77,7 +76,7 @@ fn natural_history_advance(edit history:NaturalHistory, take next:PackedBytes) !
   pack(history, original, next, current)
 
 fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
-  let original:ref<PackedBytes>, n
+  let original:ref<PackedBytes>
   original = &history.original
   packed_len(original, n) else failed
   packed_write(original, out, 0) else failed
@@ -88,7 +87,7 @@ fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes)
   fail
 
 fn natural_generation(edit history:ref<NaturalHistory>, generation, edit image) -> length
-  let source:ref<PackedBytes>, n
+  let source:ref<PackedBytes>
   if generation == 0
     source = &history.current
   else

@@ -46,7 +46,6 @@ private fn reply_text(first stop, out, at) -> next
   next = pos
 
 private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
-  let copied
   guard id.len == 40
   at = reply_text(first, stop, out, 0)?
   invoke byte_copy(id, out[at,40], copied) ?
@@ -117,7 +116,6 @@ fn rest_create_conflict(reason, doc:bytes, edit out) -> status written
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
 private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbytes) -> status written
-  let slot a b root failure
   bn = binding.len
   cn = command.len
   layout = bn - 3
