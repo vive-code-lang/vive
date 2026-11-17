@@ -601,11 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Actual logical Source79 and matched newCore control pass at2aa (221Ref442native each);18new assignment Source/control paths pass at9c62 withcompiled2aa (36Ref72native each). Raw source replay retention pending; broader language/2x gates remain open.",
+    "status": "Logical Source and matched Core exit/assignment acceptance is complete with verified retained evidence; #433 closed. Continue assignment fault controls, then a coordinated bounded compiler mechanism. Broader language/minimum2x gates remain open.",
     "current_Core": {
       "source_revision": "2aa35762d07c4cc426d77371067b4386a15546c0",
       "build": "Local incremental vive/nativeC build actual/supervisor0,655.155516s, stableHEAD.",
-      "limits": "Selected local build association, not clean-room SDK or native correctness theorem. New1557upstream protocol edition awaits intake after this pinned checkpoint."
+      "limits": "Local vive/nativeC build association at2aa, not a clean-room SDK or native theorem. Current source integrates bf0ad13b8/D221C233; later loans/protocols require deliberate local rebuild before new qualification."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -675,7 +675,7 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
+      "task": "Detect the three frozen assignment publication faults, then implement a nonoverlapping compositional authoring gap against the current plan.",
       "status": "Finite #433 closed after published verified Source/control acceptance. Next: targeted later-loan/protocol and assignment-fault coverage; broader language/min2x remains open. Local qualifying tools stay2aa until a deliberate rebuild.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
