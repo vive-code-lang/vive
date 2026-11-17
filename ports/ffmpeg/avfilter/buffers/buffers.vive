@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+# Each acquired heap shell must reach the graph, the peek slot, the caller, or free.
+resource FilterFrame h:word
+
+private foreign trusted nounwind proc source_reset c vfb_source_reset in ctx:word eof?:word last?:word ok = eof last err =
+private foreign trusted nounwind proc source_stamp c vfb_source_stamp in ctx:word input:word counted?:word ok = counted err =
+private foreign trusted nounwind proc source_check c vfb_source_check in ctx:word input:word why?:word ok = err = why
+private foreign trusted nounwind proc source_alloc c vfb_source_alloc in raw?:word why?:word ok raw err why
+private foreign trusted nounwind proc source_move c vfb_source_move in raw:word input:word ok = err =
+private foreign trusted nounwind proc source_clone c vfb_source_clone in input:word raw?:word why?:word ok = raw err = why
+private foreign trusted nounwind proc source_submit c vfb_source_submit in ctx:word raw:word why?:word ok = err = why
+private foreign trusted nounwind proc source_end c vfb_source_end in ctx:word pts:word ok = err =
+private foreign trusted nounwind proc graph_step c vfb_graph_step in ctx:word kind?:word why?:word ok = kind why err =
+
+private foreign trusted nounwind proc sink_cached c vfb_sink_cached in ctx:word raw?:word ok = raw err =
+private foreign trusted nounwind proc sink_consume c vfb_sink_consume in ctx:word samples:word raw?:word why?:word ok = raw err = why
+private foreign trusted nounwind proc sink_status c vfb_sink_status in ctx:word why?:word ok = why err =
+private foreign trusted nounwind proc sink_wanted c vfb_sink_wanted in ctx:word ok = err =
+private foreign trusted nounwind proc sink_request c vfb_sink_request in ctx:word ok = err =
+private foreign trusted nounwind proc sink_park c vfb_sink_park in ctx:word raw:word ok = err =
+private foreign trusted nounwind proc sink_ref c vfb_sink_ref in ctx:word out:word why?:word ok = err = why
+private foreign trusted nounwind proc sink_deliver c vfb_sink_deliver in out:word raw:word ok = err =
+private foreign trusted nounwind proc frame_free c vfb_frame_free in raw:word ok = err =
+
+private fn source_acquire(edit input:word, counted flags:word) -> frame:FilterFrame ! why:word
+  let raw keep:word
+  guard counted == 0 -> clone, check_keep
+  check_keep:
+  keep = flags & 8
+  guard keep == 0 -> move, clone
+  move:
+  invoke source_alloc(raw, why) else refused
+  invoke source_move(raw, input) -> owned, owned
+  clone:
+  invoke source_clone(input, raw, why) else refused
+  owned:
+  pack(frame, raw)
+  return
+  refused:
+  fail
+
+private fn submit(edit ctx:word, take frame:FilterFrame) ! why:word
+  let raw:word
+  unpack(frame, raw)
+  invoke source_submit(ctx, raw, why) else refused
+  return
+  refused:
+  fail
+
+# graph_step returns progress, EAGAIN, an empty buffer source, or another error.
+private fn maybe_push(edit ctx:word, flags:word) -> status:word
+  let bit kind:word
+  bit = flags & 4
+  guard bit == 0 -> done, run
+  run:
+  invoke graph_step(ctx, kind, status) ?
+  guard kind == 1 -> done, more
+  more:
+  guard kind == 3 -> failed, resume
+  resume:
+  drop(kind)
+  drop(status)
+  goto run
+  done:
+  status = 0
+  failed:
+  return
+
+fn buffer_source_close(edit ctx pts flags:word) -> status:word
+  invoke source_end(ctx, pts) ?
+  invoke maybe_push(ctx, flags, status) ?
+  return
+
+fn buffer_source_add(edit ctx input flags:word) -> status:word
+  let last counted skip:word, frame:FilterFrame
+  invoke source_reset(ctx, status, last) ?
+  guard input == 0 -> close, check_eof
+  check_eof:
+  guard status == 0 -> arrival, done
+  arrival:
+  drop(status)
+  invoke source_stamp(ctx, input, counted) ?
+  skip = flags & 1
+  guard skip == 0 -> validate, acquire
+  validate:
+  invoke source_check(ctx, input, status) else done
+  acquire:
+  invoke source_acquire(input, counted, flags, frame, status) else done
+  invoke submit(ctx, frame, status) else done
+  invoke maybe_push(ctx, flags, status) ?
+  return
+  close:
+  drop(status)
+  invoke buffer_source_close(ctx, last, flags, status) ?
+  done:
+  return
+
+private fn park(edit ctx:word, take frame:FilterFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke sink_park(ctx, raw) ?
+  return
+
+private fn deliver(edit out:word, take frame:FilterFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke sink_deliver(out, raw) ?
+  return
+
+private fn return_frame(edit ctx out:word, flags:word, take frame:FilterFrame) -> status:word
+  let peek:word
+  peek = flags & 1
+  guard peek == 0 -> forward, keep
+  keep:
+  invoke park(ctx, frame) ?
+  guard out == 0 -> done, copy
+  copy:
+  invoke sink_ref(ctx, out, status) else failed
+  goto done
+  forward:
+  invoke deliver(out, frame) ?
+  done:
+  status = 0
+  failed:
+  return
+
+fn buffer_sink_pull(edit ctx out flags samples:word, again:word) -> status:word
+  let raw:word, frame:FilterFrame, empty kind bit:word
+  invoke sink_cached(ctx, raw) ?
+  guard raw == 0 -> start, found
+  start:
+  empty = 0
+  drop(raw)
+  consume:
+  invoke sink_consume(ctx, samples, raw, status) else finished
+  guard raw == 0 -> acknowledge, found
+  found:
+  pack(frame, raw)
+  invoke return_frame(ctx, out, flags, frame, status) ?
+  return
+  acknowledge:
+  drop(raw)
+  invoke sink_status(ctx, status) -> finished, poll
+  poll:
+  bit = flags & 2
+  guard bit == 0 -> wanted_check, retry_later
+  wanted_check:
+  invoke sink_wanted(ctx) -> run, request
+  run:
+  invoke graph_step(ctx, kind, status) ?
+  guard kind == 0 -> resume, stalled
+  stalled:
+  guard kind == 2 -> mark_empty, again_check
+  mark_empty:
+  empty = 1
+  resume:
+  drop(kind)
+  drop(status)
+  goto consume
+  again_check:
+  guard kind == 1 -> retry_check, finished
+  retry_check:
+  guard empty == 0 -> ask_again, finished
+  ask_again:
+  drop(kind)
+  drop(status)
+  request:
+  invoke sink_request(ctx) ?
+  goto consume
+  retry_later:
+  status = again
+  finished:
+  return
+
+private fn drop_frame(take frame:FilterFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke frame_free(raw) ?
+  return
+
+fn buffer_sink_discard(edit ctx:word) -> released:word
+  let raw:word, frame:FilterFrame
+  invoke sink_cached(ctx, raw) ?
+  guard raw == 0 -> empty, release
+  release:
+  pack(frame, raw)
+  released = 1
+  invoke drop_frame(frame) -> done, done
+  empty:
+  released = 0
+  done:
+  return
