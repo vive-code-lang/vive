@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 8.7.2 edge selection and boundary strengths. Adapted from FFmpeg.
+places: word
+places nnz refs mv:bytes
+arithmetic wrapping
+
+extern c mb_kind ctx mb -> kind = ff_vive_avc_dir_mb_kind
+extern c neighbor_coeff ctx mb coded_pattern -> bits = ff_vive_avc_dir_neighbor_coeff
+extern c neighbor_qp ctx mb -> y cb cr = ff_vive_avc_dir_neighbor_qp
+extern c apply_edge ctx plane operation x y stride strengths qp boundary = ff_vive_avc_dir_apply
+extern c trace_edge ctx dir qp stride strengths detailed = ff_vive_avc_dir_trace
+
+# The partition shape determines which internal edges need distinct vectors.
+private table partition_mask u8
+  0 3 3 3 1 1 1 1
+  0 3 1 1 3 3 3 3
+end
+
+private fn far a b limit -> yes
+  if a < b return b - a >= limit
+  return a - b >= limit
+
+private fn moved mv a b limit big -> yes
+  ax = mv.u16(big)[a * 4] ^ 32768
+  bx = mv.u16(big)[b * 4] ^ 32768
+  if far(ax, bx, 4)? return 1
+  ay = mv.u16(big)[a * 4 + 2] ^ 32768
+  by = mv.u16(big)[b * 4 + 2] ^ 32768
+  return far(ay, by, limit)?
+
+# Bidirectionally predicted blocks can encode the same two reference pictures
+# in opposite list order. Test both pairings before declaring a difference.
+private fn motion refs mv a b lists limit big -> changed
+  ar = refs[a]
+  br = refs[b]
+  different = ar != br
+  if different == 0
+    if ar != 255
+      different = moved(mv, a, b, limit, big)?
+  if lists != 2 return different
+  a1 = a + 40
+  b1 = b + 40
+  ar1 = refs[a1]
+  br1 = refs[b1]
+  if different == 0
+    if ar1 == br1
+      if moved(mv, a1, b1, limit, big)? == 0 return 0
+  if ar != br1 return 1
+  if ar1 != br return 1
+  if moved(mv, a, b1, limit, big)? return 1
+  return moved(mv, a1, b, limit, big)?
+
+# A segment with either coded block uses bS=2. Otherwise use the shared
+# partition strength (0/1), or compare the segment's own reference pair.
+private fn segments nnz refs mv base across along shared lists limit big -> strengths
+  packed = 0
+  for i in 0..4
+    at = base + i * along
+    prev = at - across
+    value = shared
+    if nnz[at] | nnz[prev]
+      value = 2
+    else
+      if shared == 2
+        value = motion(refs, mv, at, prev, lists, limit, big)?
+    packed |= value << (4 * i)
+  return packed
+
+private fn plane_edge ctx dir plane narrow offset row stride strengths qp boundary
+  operation = 2 * dir + narrow
+  x, y = offset, row
+  if dir
+    x, y = 0, row + offset
+  apply_edge ctx plane operation x y stride strengths qp boundary ?
+
+private fn filter_planes ctx dir strengths qp cb cr y_offset c_offset row stride emit_y emit_c format boundary
+  if emit_y
+    plane_edge ctx dir 0 0 y_offset row stride strengths qp boundary ?
+  if emit_c
+    narrow = format != 3
+    plane_edge ctx dir 1 narrow c_offset row stride strengths cb boundary ?
+    plane_edge ctx dir 2 narrow c_offset row stride strengths cr boundary ?
+
+private fn boundary ctx dir mb strengths qp cb cr row stride chroma format intra
+  ny, ncb, ncr = neighbor_qp(ctx, mb)?
+  y = (qp + ny + 1) >> 1
+  u = (cb + ncb + 1) >> 1
+  v = (cr + ncr + 1) >> 1
+  trace_edge ctx dir y stride strengths 1 ?
+  filter_planes ctx dir strengths y u v 0 0 row stride 1 chroma format intra ?
+
+# A frame MB below a pair of field MBs has a separate top boundary for
+# each field. The bottom row of a CAVLC 8x8 transform comes from its CBP.
+private fn field_strength ctx nnz mb type cabac -> strengths
+  kind = mb_kind(ctx, mb)?
+  if (kind | type) & 7 return 0x3333
+  cbp = 0
+  if cabac == 0
+    cbp = (kind >> 24) & 1
+  neighbor = neighbor_coeff(ctx, mb, cbp)?
+  packed = 0
+  for i in 0..4
+    if cbp
+      existing = (neighbor >> (14 + (i >> 1))) & 1
+    else
+      existing = (neighbor >> (8 * i)) & 255
+    present = nnz[12 + i] | existing
+    strength = if present then 2 else 1
+    packed |= strength << (4 * i)
+  return packed
+
+fn avc_deblock_direction ctx, nnz refs mv dir mb mb_y mb_stride top left_type top_type type mbaff field_picture cabac cbp lists limit big qp cb cr format chroma first
+  across, along, neighbor, kind = 1, 8, mb - 1, left_type
+  if dir
+    across, along, neighbor, kind = 8, 1, top, top_type
+  mask = dir * 8 + ((type >> 3) & 7)
+  invoke partition_mask mask ?
+  par_mask = 8 | (32 >> dir)
+  shared_partition = type & par_mask
+  edges = 4
+  if mask == 3
+    if (cbp & 15) == 0
+      edges = 1
+  if kind == 0
+    goto internal
+  if first
+    goto internal
+  if mbaff && dir && (mb_y & 1) == 0 && (kind & (type ^ 0xffffffff) & 128) != 0
+    for j in 0..2
+      n = mb - (2 - j) * mb_stride
+      strengths = field_strength(ctx, nnz, n, type, cabac)?
+      boundary ctx dir n strengths qp cb cr j 2 chroma format 0 ?
+    goto internal
+  if (type | kind) & 7
+    strengths = 0x3333
+    if ((type | kind) & 128) == 0 || (dir == 0 && (mbaff | field_picture) != 0)
+      strengths = 0x4444
+  else
+    common = 2
+    if dir && mbaff && ((type ^ kind) & 128) != 0
+      common = 1
+    else
+      if shared_partition && (kind & par_mask) != 0
+        common = motion(refs, mv, 12, 12 - across, lists, limit, big)?
+    strengths = segments(nnz, refs, mv, 12, across, along, common, lists, limit, big)?
+  if strengths
+    boundary ctx dir neighbor strengths qp cb cr 0 1 chroma format 1 ?
+  internal:
+  for edge in 1..edges
+    emit_y = ((type >> 24) & edge & 1) == 0
+    if emit_y == 0 && (format != 2 || dir == 0)
+      goto next
+    strengths = 0x3333
+    if (type & 7) == 0
+      common = 2
+      base = 12 + edge * across
+      if edge & mask
+        common = 0
+      else
+        if shared_partition
+          common = motion(refs, mv, base, base - across, lists, limit, big)?
+      strengths = segments(nnz, refs, mv, base, across, along, common, lists, limit, big)?
+      if strengths == 0
+        goto next
+    full_chroma = format == 3 || (dir != 0 && format == 2)
+    emit_c = chroma
+    c_offset = 4 * edge
+    if full_chroma == 0
+      c_offset = 2 * edge
+      if edge & 1
+        emit_c = 0
+    trace_edge ctx dir qp 1 strengths 0 ?
+    y_offset = 4 * edge
+    filter_planes ctx dir strengths qp cb cr y_offset c_offset 0 1 emit_y emit_c format 0 ?
+    next:
