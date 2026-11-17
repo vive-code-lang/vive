@@ -5,11 +5,11 @@ import ../../../core/std/byte_copy.vive
 
 # {"error":"document not found or not authorized to access"} followed by LF.
 private table error_octet u8
-  123 34 101 114 114 111 114 34 58 34 100 111 99 117
-  109 101 110 116 32 110 111 116 32 102 111 117 110 100
-  32 111 114 32 110 111 116 32 97 117 116 104 111 114
-  105 122 101 100 32 116 111 32 97 99 99 101 115 115
-  34 125 10
+  "{\"error\":\"docu"
+  "ment not found"
+  " or not author"
+  "ized to access"
+  "\"}\n"
 end
 
 places: word

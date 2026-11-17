@@ -5,7 +5,7 @@ import ../../../core/std/byte_copy.vive
 # Phase, deleted, ordinal:u64, wanted CID:36, two (length,CBOR:66) fields,
 # and the map keys delta/lww/data. A zero field width means absent.
 private table key_octet u8
-  100 101 108 116 97 108 119 119 100 97 116 97
+  "deltalwwdata"
 end
 
 places: word

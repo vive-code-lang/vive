@@ -4,17 +4,9 @@ import ../dag_cbor_read/read.vive
 # Length-prefixed key names. Token IDs 1..10 follow the two groups below.
 private table history_key_octet u8
   # 1 delta, 2 heads, 3 links, 4 lww, 5 counter, 6 composite
-  5 100 101 108 116 97
-  5 104 101 97 100 115
-  5 108 105 110 107 115
-  3 108 119 119
-  7 99 111 117 110 116 101 114
-  9 99 111 109 112 111 115 105 116 101
+  "\x05delta\x05heads\x05links\x03lww\x07counter\tcomposite"
   # 7 priority, 8 link, 9 name, 10 data
-  8 112 114 105 111 114 105 116 121
-  4 108 105 110 107
-  4 110 97 109 101
-  4 100 97 116 97
+  "\x08priority\x04link\x04name\x04data"
 end
 
 places: word

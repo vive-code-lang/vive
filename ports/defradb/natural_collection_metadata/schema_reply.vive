@@ -4,19 +4,15 @@ import json_tokens.vive
 
 private table reply_octets u8
   # '{"error":"collection already exists. Name: '
-  123 34 101 114 114 111 114 34 58 34 99 111 108 108 101 99 116 105 111 110 32 97 108 114
-  101 97 100 121 32 101 120 105 115 116 115 46 32 78 97 109 101 58 32
+  "{\"error\":\"collection already exists. Name: "
   # '"}\n'
-  34 125 10
+  "\"}\n"
   # '{"error":"unsupported scalar SDL"}\n'
-  123 34 101 114 114 111 114 34 58 34 117 110 115 117 112 112 111 114 116 101 100 32 115 99
-  97 108 97 114 32 83 68 76 34 125 10
+  "{\"error\":\"unsupported scalar SDL\"}\n"
   # '{"error":"no type found for given name. Field: '
-  123 34 101 114 114 111 114 34 58 34 110 111 32 116 121 112 101 32 102 111 117 110
-  100 32 102 111 114 32 103 105 118 101 110 32 110 97 109 101 46 32 70 105 101 108
-  100 58 32
+  "{\"error\":\"no type found for given name. Field: "
   # ', Kind: '
-  44 32 75 105 110 100 58 32
+  ", Kind: "
 end
 
 places: word

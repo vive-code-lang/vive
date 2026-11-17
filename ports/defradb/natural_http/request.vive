@@ -367,10 +367,10 @@ private fn http_query_octet(text, at) -> next value
   next = pos + 1
 
 private table catalog_query_words u8
-  110 97 109 101  # name
-  103 101 116 95 105 110 97 99 116 105 118 101  # get_inactive
-  118 101 114 115 105 111 110 95 105 100  # version_id
-  99 111 108 108 101 99 116 105 111 110 95 105 100  # collection_id
+  "name"
+  "get_inactive"
+  "version_id"
+  "collection_id"
 end
 
 private fn catalog_word(encoded:bytes, start width) -> same

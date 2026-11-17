@@ -45,7 +45,7 @@ fn quote_rune(text:bytes, at) -> point width
   return first, 0
 
 private table quote_control u8
-  97 98 116 110 118 102 114
+  "abtnvfr"
 end
 
 # Use two backslashes for a Go escape inside JSON, one for an outer HTML escape.

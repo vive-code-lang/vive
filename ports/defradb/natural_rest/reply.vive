@@ -4,29 +4,29 @@ import ../../../core/std/byte_copy.vive
 
 private table rest_text u8
   # array_open 0..2 "[\""
-  91 34
+  "[\""
   # array_close 2..5 "\"]\n"
-  34 93 10
+  "\"]\n"
   # duplicate 5..67 "{\"error\":\"a document with the given ID already exists. DocID: "
-  123 34 101 114 114 111 114 34 58 34 97 32 100 111 99 117 109 101 110 116 32 119 105 116 104 32 116 104 101 32 103 105 118 101 110 32 73 68 32 97 108 114 101 97 100 121 32 101 120 105 115 116 115 46 32 68 111 99 73 68 58 32
+  "{\"error\":\"a document with the given ID already exists. DocID: "
   # retired 67..131 "{\"error\":\"a document with the given ID has been deleted. DocID: "
-  123 34 101 114 114 111 114 34 58 34 97 32 100 111 99 117 109 101 110 116 32 119 105 116 104 32 116 104 101 32 103 105 118 101 110 32 73 68 32 104 97 115 32 98 101 101 110 32 100 101 108 101 116 101 100 46 32 68 111 99 73 68 58 32
+  "{\"error\":\"a document with the given ID has been deleted. DocID: "
   # error_close 131..134 "\"}\n"
-  34 125 10
+  "\"}\n"
   # missing 134..193 "{\"error\":\"document not found or not authorized to access\"}\n"
-  123 34 101 114 114 111 114 34 58 34 100 111 99 117 109 101 110 116 32 110 111 116 32 102 111 117 110 100 32 111 114 32 110 111 116 32 97 117 116 104 111 114 105 122 101 100 32 116 111 32 97 99 99 101 115 115 34 125 10
+  "{\"error\":\"document not found or not authorized to access\"}\n"
   # collection 193..226 "{\"error\":\"collection not found\"}\n"
-  123 34 101 114 114 111 114 34 58 34 99 111 108 108 101 99 116 105 111 110 32 110 111 116 32 102 111 117 110 100 34 125 10
+  "{\"error\":\"collection not found\"}\n"
   # empty_json 226..335 "{\"error\":\"failed to parse document JSON: cannot parse JSON: cannot parse empty string; unparsed tail: \\\"\\\"\"}\n"
-  123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 112 97 114 115 101 32 100 111 99 117 109 101 110 116 32 74 83 79 78 58 32 99 97 110 110 111 116 32 112 97 114 115 101 32 74 83 79 78 58 32 99 97 110 110 111 116 32 112 97 114 115 101 32 101 109 112 116 121 32 115 116 114 105 110 103 59 32 117 110 112 97 114 115 101 100 32 116 97 105 108 58 32 92 34 92 34 34 125 10
+  "{\"error\":\"failed to parse document JSON: cannot parse JSON: cannot parse empty string; unparsed tail: \\\"\\\"\"}\n"
   # null_json 335..425 "{\"error\":\"failed to parse document JSON: value doesn't contain object; it contains null\"}\n"
-  123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 112 97 114 115 101 32 100 111 99 117 109 101 110 116 32 74 83 79 78 58 32 118 97 108 117 101 32 100 111 101 115 110 39 116 32 99 111 110 116 97 105 110 32 111 98 106 101 99 116 59 32 105 116 32 99 111 110 116 97 105 110 115 32 110 117 108 108 34 125 10
+  "{\"error\":\"failed to parse document JSON: value doesn't contain object; it contains null\"}\n"
   # bad_json 425..459 "{\"error\":\"invalid document JSON\"}\n"
-  123 34 101 114 114 111 114 34 58 34 105 110 118 97 108 105 100 32 100 111 99 117 109 101 110 116 32 74 83 79 78 34 125 10
+  "{\"error\":\"invalid document JSON\"}\n"
   # bad_request 459..492 "{\"error\":\"invalid HTTP request\"}\n"
-  123 34 101 114 114 111 114 34 58 34 105 110 118 97 108 105 100 32 72 84 84 80 32 114 101 113 117 101 115 116 34 125 10
+  "{\"error\":\"invalid HTTP request\"}\n"
   # internal 492..530 "{\"error\":\"database operation failed\"}\n"
-  123 34 101 114 114 111 114 34 58 34 100 97 116 97 98 97 115 101 32 111 112 101 114 97 116 105 111 110 32 102 97 105 108 101 100 34 125 10
+  "{\"error\":\"database operation failed\"}\n"
 end
 
 places: word

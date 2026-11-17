@@ -5,9 +5,9 @@ import ../natural_schema/sdl.vive
 import ../../../core/std/byte_copy.vive
 
 private table graphql_words u8
-  113 117 101 114 121                           # query
-  111 112 101 114 97 116 105 111 110 78 97 109 101  # operationName
-  118 97 114 105 97 98 108 101 115               # variables
+  "query"
+  "operationName"
+  "variables"
 end
 private table graphql_word_offsets u8
   0 5 18 27

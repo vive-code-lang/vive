@@ -6,53 +6,43 @@ import ../../../core/std/byte_copy.vive
 # Fixed words in fastjson v1.6.10 parser errors, with Go JSON escaping.
 private table syntax_octets u8
   # 0 "{\"error\":\"failed to parse document JSON: "
-  123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 112 97 114
-  115 101 32 100 111 99 117 109 101 110 116 32 74 83 79 78 58 32
+  "{\"error\":\"failed to parse document JSON: "
   # 1 "cannot parse JSON: "
-  99 97 110 110 111 116 32 112 97 114 115 101 32 74 83 79 78 58 32
+  "cannot parse JSON: "
   # 2 "unexpected tail: "
-  117 110 101 120 112 101 99 116 101 100 32 116 97 105 108 58 32
+  "unexpected tail: "
   # 3 "cannot parse object: "
-  99 97 110 110 111 116 32 112 97 114 115 101 32 111 98 106 101 99 116 58 32
+  "cannot parse object: "
   # 4 "cannot parse array: "
-  99 97 110 110 111 116 32 112 97 114 115 101 32 97 114 114 97 121 58 32
+  "cannot parse array: "
   # 5 "cannot parse object value: "
-  99 97 110 110 111 116 32 112 97 114 115 101 32 111 98 106 101 99 116 32 118 97 108
-  117 101 58 32
+  "cannot parse object value: "
   # 6 "cannot parse array value: "
-  99 97 110 110 111 116 32 112 97 114 115 101 32 97 114 114 97 121 32 118 97 108 117
-  101 58 32
+  "cannot parse array value: "
   # 7 "cannot parse empty string"
-  99 97 110 110 111 116 32 112 97 114 115 101 32 101 109 112 116 121 32 115 116 114 105
-  110 103
+  "cannot parse empty string"
   # 8 "cannot parse number: unexpected char: "
-  99 97 110 110 111 116 32 112 97 114 115 101 32 110 117 109 98 101 114 58 32 117 110
-  101 120 112 101 99 116 101 100 32 99 104 97 114 58 32
+  "cannot parse number: unexpected char: "
   # 9 "missing '}'"
-  109 105 115 115 105 110 103 32 39 125 39
+  "missing '}'"
   # 10 "missing ']'"
-  109 105 115 115 105 110 103 32 39 93 39
+  "missing ']'"
   # 11 "unexpected end of object"
-  117 110 101 120 112 101 99 116 101 100 32 101 110 100 32 111 102 32 111 98 106 101 99
-  116
+  "unexpected end of object"
   # 12 "unexpected end of array"
-  117 110 101 120 112 101 99 116 101 100 32 101 110 100 32 111 102 32 97 114 114 97 121
+  "unexpected end of array"
   # 13 "missing ',' after object value"
-  109 105 115 115 105 110 103 32 39 44 39 32 97 102 116 101 114 32 111 98 106 101 99
-  116 32 118 97 108 117 101
+  "missing ',' after object value"
   # 14 "missing ',' after array value"
-  109 105 115 115 105 110 103 32 39 44 39 32 97 102 116 101 114 32 97 114 114 97 121
-  32 118 97 108 117 101
+  "missing ',' after array value"
   # 15 "cannot find opening '\"\" for object key"
-  99 97 110 110 111 116 32 102 105 110 100 32 111 112 101 110 105 110 103 32 39 92 34
-  92 34 32 102 111 114 32 111 98 106 101 99 116 32 107 101 121
+  "cannot find opening '\\\"\\\" for object key"
   # 16 "missing ':' after object key"
-  109 105 115 115 105 110 103 32 39 58 39 32 97 102 116 101 114 32 111 98 106 101 99
-  116 32 107 101 121
+  "missing ':' after object key"
   # 17 "; unparsed tail: "
-  59 32 117 110 112 97 114 115 101 100 32 116 97 105 108 58 32
+  "; unparsed tail: "
   # 18 "\"}\n"
-  34 125 10
+  "\"}\n"
 end
 
 private table syntax_offsets u16
