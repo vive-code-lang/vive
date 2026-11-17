@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/vp8.c, segmentation, reference selection and intra modes.
+import ../native_bits.vive
+import ../tables.vive
+
+places: word
+places src:bytes
+places modes top left:mutbytes
+arithmetic wrapping
+
+# Native H.264 DSP prediction numbers differ from the VP8 4x4 probability order.
+private table from_native u8
+  2 3 0 6 4 5 8 7 9 1
+end
+private table to_native u8
+  2 9 0 1 4 5 3 7 6 8
+end
+private table block_tree u8
+  128 1 129 2 130 3 4 6 131 5 132 133 134 7 135 8 136 137
+end
+private table inter_probs u8
+  120 90 79 133 87 85 80 111 151
+end
+private table macroblock_trees u8
+  132 1 2 3 128 130 129 131
+  128 1 2 3 130 129 131 132
+  128 1 130 2 129 131
+end
+private table uniform_context u8
+  2 1 0 9
+end
+
+private fn mb_tree src, edit high count code pos, probs base -> mode
+  node = 0
+  repeat
+    choice = vp8_cursor_bit(.., (probs >> (node * 8)) & 255)?
+    node = macroblock_trees[base + node * 2 + choice]
+    drop(choice)
+  until node >= 128
+  return node - 128
+
+private fn intra_blocks src modes top left, edit high count code pos, key
+  n = 0
+  while n < 16
+    x, y, base = n & 3, n >> 2, 0
+    if key
+      above = from_native[Word(top[x])]
+      beside = from_native[Word(left[y])]
+      base = (above * 10 + beside) * 9
+    node = 0
+    repeat
+      if key
+        p = vp8_intra4_probs[base + node]
+      else
+        p = inter_probs[node]
+      choice = vp8_cursor_bit(.., p)?
+      node = block_tree[node * 2 + choice]
+      drop(choice)
+    until node >= 128
+    mode = to_native[node - 128]
+    modes[n] = mode
+    if key
+      top[x] = mode
+      left[y] = mode
+    n += 1
+
+fn vp8_native_mb_header src modes top left, initial_high initial_count initial_code flags current previous top_word segment_probs probabilities initial_y initial_uv -> range progress
+  high, count, code = initial_high, initial_count, initial_code
+  y_probs, uv_probs = initial_y, initial_uv
+  pos, segment, skip = 0, current, 0
+  if (flags & 1) != 0
+    upper = vp8_cursor_bit(.., segment_probs & 255)?
+    lower = vp8_cursor_bit(.., (segment_probs >> ((upper + 1) * 8)) & 255)?
+    segment = upper * 2 + lower
+  else if (flags & 2) != 0
+    segment = previous
+  if (flags & 4) != 0
+    skip = vp8_cursor_bit(.., probabilities & 255)?
+  key, ref, reset, mode, uv = flags & 8, 0, 0, 0, 0
+  if key
+    y_probs, uv_probs, base = 0x80a39c91, 0xb7728e, 0
+  else
+    inter = vp8_cursor_bit(.., (probabilities >> 8) & 255)?
+    if inter
+      ref = 1
+      long_term = vp8_cursor_bit(.., (probabilities >> 16) & 255)?
+      if long_term
+        altref = vp8_cursor_bit(.., probabilities >> 24)?
+        ref = 2 + altref
+      goto done
+    base, reset = 8, 1
+  mode = mb_tree(.., y_probs, base)?
+  if mode == 4
+    if (flags & 16) != 0
+      top.u32le[0] = top_word
+    intra_blocks(..)?
+  else if key
+    fill = uniform_context[mode] * 0x01010101
+    top.u32le[0] = fill
+    left.u32le[0] = fill
+  uv = mb_tree(.., uv_probs, 16)?
+  done:
+  fields = (reset << 16) + (uv << 14) + (mode << 11) + (ref << 9) + (skip << 8) + segment
+  return (code << 32) + count, (pos << 25) + (fields << 8) + high

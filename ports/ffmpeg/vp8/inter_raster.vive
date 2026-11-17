@@ -1,0 +1,289 @@
+import range.vive
+import control.vive
+import reconstruct.vive
+import filter.vive
+import coeff.vive
+import mv.vive
+import inter.vive
+import motion.vive
+import motion_window.vive
+
+places: word
+arithmetic wrapping
+namespace vp8
+
+# The padded source and destination planes have the same stride.
+private fn copy_pixels src:bytes dst:mutbytes source target stride w h
+  origin, dest = source, target
+  row = 0
+  repeat
+    if w == 4
+      dst.u32le[dest] = src.u32le[origin]
+      goto advance
+    dst.u64le[dest] = src.u64le[origin]
+    if w == 16
+      dst.u64le[dest + 8] = src.u64le[origin + 8]
+    advance:
+    origin += stride
+    dest += stride
+    row += 1
+  until row >= h
+
+private fn copy_zero src:bytes dst:mutbytes base stride mx my size
+  at = (my * stride + mx) * size
+  origin = at + base
+  copy_pixels(src, dst, origin, at, stride, size, size)?
+
+private fn zero_predict ref:bytes yp up vp:mutbytes cols rows mx my
+  stride = cols << 4
+  copy_zero(ref, yp, 0, stride, mx, my, 16)?
+  stride >>= 1
+  base = (cols * rows) << 8
+  copy_zero(ref, up, base, stride, mx, my, 8)?
+  base += base >> 2
+  copy_zero(ref, vp, base, stride, mx, my, 8)?
+
+# Fractional motion reads a separable filter footprint. At picture edges,
+# populate a 21x21 tile using the nearest padded-canvas sample.
+private fn mc_plane src:bytes dst work:mutbytes base x y width height w h dx dy linear
+  sx, fx = subpel_position(x, dx)?
+  sy, fy = subpel_position(y, dy)?
+  dest = y * width + x
+  max_x, max_y = width - w, height - h
+  guard sx <= max_x, sy <= max_y else edge
+  origin = base + sy * width + sx
+  if fx == 0
+    if fy == 0
+      copy_pixels(src, dst, origin, dest, width, w, h)?
+      goto done
+  select.eq left fx 0 0 2
+  select.eq top fy 0 0 2
+  if linear == 1
+    left, top = 0, 0
+  guard left <= sx, top <= sy else edge
+  left += 1
+  top += 1
+  select.eq right fx 0 0 left
+  select.eq bottom fy 0 0 top
+  max_x -= sx
+  max_y -= sy
+  guard right <= max_x, bottom <= max_y else edge
+  invoke vp8_motion src work[441,336] dst origin width dest width w h fx fy linear _ ?
+  goto done
+  edge:
+  sx -= 2
+  sy -= 2
+  max_x, max_y = width - 1, height - 1
+  stride, row = 21, 0
+  repeat
+    ty = sy + row
+    clip(edit ty, max_y)?
+    pos = base + ty * width
+    col = 0
+    repeat
+      tx = sx + col
+      clip(edit tx, max_x)?
+      work[row * stride + col] = src[pos + tx]
+      col += 1
+    until col >= w + 5
+    row += 1
+  until row >= h + 5
+  invoke vp8_motion work[0,441] work[441,336] dst 44 stride dest width w h fx fy linear _ ?
+  done:
+
+private fn split_predict ref:bytes yp up vp work:mutbytes vectors:bytes cols rows mx my version
+  linear = version != 0
+  width, height, x, y = cols << 4, rows << 4, mx << 4, my << 4
+  k = 0
+  repeat
+    mv = vectors.u32le[k << 2]
+    dx, dy = unpack_mv(mv)?
+    dx <<= 1
+    dy <<= 1
+    xx = x + ((k & 3) << 2)
+    yy = y + ((k >> 2) << 2)
+    mc_plane(ref, yp, work, 0, xx, yy, width, height, 4, 4, dx, dy, linear)?
+    drop dx, dy
+    k += 1
+  until k >= 16
+  base = width * height
+  chroma = base + (base >> 2)
+  width >>= 1
+  height >>= 1
+  x >>= 1
+  y >>= 1
+  k = 0
+  repeat
+    col, row = k & 1, k >> 1
+    first = (row << 3) + (col << 1)
+    dx, dy = chroma_vector(vectors, first, 0, 0)?
+    if version == 3
+      dx &= 0xfffffffffffffff8
+      dy &= 0xfffffffffffffff8
+    xx = x + (col << 2)
+    yy = y + (row << 2)
+    static for (plane, offset) in [(up, base), (vp, chroma)]
+      mc_plane(ref, plane, work, offset, xx, yy, width, height, 4, 4, dx, dy, linear)?
+    drop dx, dy
+    k += 1
+  until k >= 4
+
+private fn frame_predict ref:bytes yp up vp work:mutbytes vectors:bytes cols rows mx my vector mode version
+  if mode == 3
+    split_predict(..)?
+    goto done
+  if vector == 0
+    zero_predict(..)?
+    goto done
+  dx, dy = unpack_mv(vector)?
+  linear = version != 0
+  lx, ly = dx << 1, dy << 1
+  width, height, x, y = cols << 4, rows << 4, mx << 4, my << 4
+  mc_plane(ref, yp, work, 0, x, y, width, height, 16, 16, lx, ly, linear)?
+  base = width * height
+  chroma = base + (base >> 2)
+  width >>= 1
+  height >>= 1
+  x >>= 1
+  y >>= 1
+  if version == 3
+    dx &= 0xfffffffffffffff8
+    dy &= 0xfffffffffffffff8
+  static for (plane, offset) in [(up, base), (vp, chroma)]
+    mc_plane(ref, plane, work, offset, x, y, width, height, 8, 8, dx, dy, linear)?
+  done:
+
+private fn inter_add yp up vp coeff:mutbytes cols mx my mode
+  if mode != 3
+    luma_dc(edit coeff)?
+  stride, x, y = cols << 4, mx << 4, my << 4
+  k = 0
+  repeat
+    xx = x + ((k & 3) << 2)
+    yy = y + ((k >> 2) << 2)
+    at = k << 5
+    invoke vp8_add_block yp coeff[at,32] stride xx yy ?
+    k += 1
+  until k >= 16
+  stride >>= 1
+  x >>= 1
+  y >>= 1
+  chroma_residual(up, vp, coeff, stride, x, y)?
+
+private fn inter_blocks src cfg prior:bytes modes:mutbytes last golden alternate:bytes context coeff edge mc vectors:mutbytes parts:bytes states yp up vp:mutbytes cols rows start size pos count version discard padded -> decoded
+  control, look = pos, size
+  mode_end = 0xffffffffffffffff
+  if padded != 0
+    drop(mode_end)
+    mode_end = end_position(size)?
+    look = min(max(3, size | 1), src.len - start)
+    control |= 0x8000000000000000
+  exhausted = 0
+  at, limit = 0, count << 3
+  repeat
+    initial = 0
+    if padded != 0
+      off = parts.u32le[at]
+      length = parts.u32le[at + 4]
+      guard length != 0
+      length = min(max(3, length | 1), src.len - off)
+      invoke vp8_start src[off,length] seed ?
+      initial = seed | 0x8000000000000000
+      states[64 + (at >> 3)] = 0
+      drop(seed)
+    write states[edit at] u64le(initial)
+  until at >= limit
+  at, limit = 0, (cols + 1) * 9
+  repeat
+    context[at] = 0
+    at += 1
+  until at >= limit
+  y, mb = 0, 0
+  repeat
+    if padded != 0
+      end = at_end(control, mode_end)?
+      exhausted += end
+      drop(end)
+      guard exhausted <= 10 else filter
+    x = 0
+    group = ((count - 1) & y) << 3
+    off = parts.u32le[group]
+    len = parts.u32le[group + 4]
+    token_end = 0xffffffffffffffff
+    if padded != 0
+      drop(token_end)
+      token_end = end_position(len)?
+      len = min(max(3, len | 1), src.len - off)
+    state = states.u64le[group]
+    repeat
+      if padded != 0
+        end = at_end(control, mode_end)?
+        exhausted += end
+        drop(end)
+        guard exhausted <= 10 else filter
+      offset = mb << 5
+      invoke vp8_inter_mode src[start,look] cfg prior modes edge vectors control x y cols rows mb ?
+      if padded != 0
+        if modes[offset + 1] == 0
+          end = at_end(state, token_end)?
+          counter = 64 + (group >> 3)
+          hits = states[counter] + end
+          guard hits <= 10 else filter
+          states[counter] = hits
+          drop(end)
+      invoke vp8_residual src[off,len] cfg modes[offset,32] context coeff state x cols next inner ?
+      state = next
+      modes[offset + 20] = inner
+      drop next, inner
+      ref = modes[offset + 21]
+      if ref == 0
+        invoke vp8_intra_reconstruct yp up vp coeff edge modes[offset,32] x y cols _ ?
+        goto advance
+      mv = modes.u32le[offset + 24]
+      mode = modes[offset + 22]
+      vpos = mb << 6
+      if ref == 1
+        invoke vp8_frame_predict last yp up vp mc vectors[vpos,64] cols rows x y mv mode version ?
+        goto residual
+      if ref == 2
+        invoke vp8_frame_predict golden yp up vp mc vectors[vpos,64] cols rows x y mv mode version ?
+        goto residual
+      invoke vp8_frame_predict alternate yp up vp mc vectors[vpos,64] cols rows x y mv mode version ?
+      residual:
+      if modes[offset + 1] != 1
+        inter_add(yp, up, vp, coeff, cols, x, y, mode)?
+      advance:
+      x += 1
+      mb += 1
+    until x >= cols
+    states.u64le[group] = state
+    y += 1
+  until y >= rows
+  filter:
+  completed = mb
+  divmod full remainder completed cols ?
+  guard full != 0 else finish
+  threshold = vp8_discard_threshold(cfg, 0)?
+  if discard < threshold
+    if cfg[4] != 0
+      y, mb = 0, 0
+      repeat
+        x = 0
+        repeat
+          offset = mb << 5
+          invoke vp8_filter_mb cfg modes[offset,32] yp up vp x y cols 0 _ ?
+          mb += 1
+          x += 1
+        until x >= cols
+        y += 1
+      until y >= full
+  finish:
+  decoded = completed
+
+fn inter_raster src cfg prior:bytes modes:mutbytes last golden alternate:bytes context coeff edge mc vectors:mutbytes parts:bytes states yp up vp:mutbytes cols rows start size pos count version discard -> written
+  invoke vp8_inter_blocks src cfg prior modes last golden alternate context coeff edge mc vectors parts states yp up vp cols rows start size pos count version discard 0 decoded ?
+  written = decoded * 384
+
+# The caller supplies the padded AVPacket span. Partition sizes remain logical.
+fn padded_inter_raster src cfg prior:bytes modes:mutbytes last golden alternate:bytes context coeff edge mc vectors:mutbytes parts:bytes states yp up vp:mutbytes cols rows start size pos count version discard -> decoded
+  invoke vp8_inter_blocks src cfg prior modes last golden alternate context coeff edge mc vectors parts states yp up vp cols rows start size pos count version discard 1 decoded ?

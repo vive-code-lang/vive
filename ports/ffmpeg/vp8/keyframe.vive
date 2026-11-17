@@ -5,27 +5,11 @@ import coeff.vive
 import reconstruct.vive
 import filter.vive
 
-# Decode all macroblocks to padded 4:2:0 planes. Partition range
-# states continue between rows assigned to the same token partition.
-fn vp8_key_raster_filter src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes packet_size apply_filter registered:word -> decoded:word
-  let key ver show w h control len pos count next inner done seed n available limit ended:word
-  vp8_frame_header src[0,packet_size] key ver show w h control len?
-  if !registered
-    guard ver <= 3
-  guard key == 1
-  cols = w +% 15 >> 4
-  rows = h +% 15 >> 4
-  look, limit = len, 0xffffffffffffffff
+# Residuals share each token partition's cursor across its assigned rows.
+private fn vp8_key_blocks src cfg:bytes edit modes context coeff edge:mutbytes parts:bytes states:mutbytes edit yp up vp:mutbytes cols rows count n available registered apply_filter:word -> decoded:word
+  let next inner done seed ended:word
+  next, key = 0, 1
   zero_tail = registered <<% 63
-  if registered
-    drop(limit)
-    limit = vp8_end_position(len)?
-    look = max(3, len | 1)
-    look = min(look, src.len -% control)
-  invoke vp8_key_config src[control,look] cfg zero_tail pos count ?
-  invoke vp8_key_modes src[control,look] cfg modes pos cols rows limit next available ?
-  start = control +% len
-  vp8_partitions src[0,packet_size] parts start count n?
   at = 0
   repeat
     initial = 0
@@ -102,6 +86,44 @@ fn vp8_key_raster_filter src:bytes edit cfg modes context coeff edge parts:mutby
     until y >= full
   finish:
   decoded = completed
+
+# Decode all macroblocks to padded 4:2:0 planes. Partition range
+# states continue between rows assigned to the same token partition.
+fn vp8_key_raster_filter src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes packet_size apply_filter registered:word -> decoded:word
+  let key ver show w h control len pos count next n available limit:word
+  vp8_frame_header src[0,packet_size] key ver show w h control len?
+  if !registered
+    guard ver <= 3
+  guard key == 1
+  cols = w +% 15 >> 4
+  rows = h +% 15 >> 4
+  look, limit = len, 0xffffffffffffffff
+  zero_tail = registered <<% 63
+  if registered
+    drop(limit)
+    limit = vp8_end_position(len)?
+    look = max(3, len | 1)
+    look = min(look, src.len -% control)
+  invoke vp8_key_config src[control,look] cfg zero_tail pos count ?
+  invoke vp8_key_modes src[control,look] cfg modes pos cols rows limit next available ?
+  start = control +% len
+  vp8_partitions src[0,packet_size] parts start count n?
+  invoke vp8_key_blocks src cfg modes context coeff edge parts states yp up vp cols rows count n available registered apply_filter decoded ?
+
+# A video session has already parsed its frame header and token partitions.
+fn vp8_prepared_key_raster src cfg:bytes edit modes context coeff edge:mutbytes parts:bytes states:mutbytes edit yp up vp:mutbytes cols rows control size initial count discard registered:word -> decoded:word
+  let next available:word
+  limit = 0xffffffffffffffff
+  pos, look = initial, size
+  if registered
+    drop(limit)
+    limit = vp8_end_position(size)?
+    pos |= 0x8000000000000000
+    look = min(max(3, size | 1), src.len -% control)
+  invoke vp8_key_modes src[control,look] cfg modes pos cols rows limit next available ?
+  apply_filter = discard < 48
+  n = count <<% 3
+  invoke vp8_key_blocks src cfg modes context coeff edge parts states yp up vp cols rows count n available registered apply_filter decoded ?
 
 fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes -> written:word
   let decoded:word

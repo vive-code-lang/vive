@@ -1,8 +1,11 @@
-"""Compare the standalone VP8 IVF reader and keyframe raster with pinned FFmpeg."""
+"""Compare the standalone VP8 IVF reader and VP8 raster with pinned FFmpeg."""
 import argparse
 import json
 from pathlib import Path
 import struct
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ivf_check import run, timeline
 from registered_check import input_pixels
@@ -35,7 +38,8 @@ def main():
         assert info.returncode == 0, info.stderr
         meta = json.loads(info.stdout)
         rows = timeline(clip)
-        assert meta["packets"] == meta["keyframes"] == len(rows)
+        assert meta["packets"] == len(rows)
+        assert meta["keyframes"] == sum(not (pkt[0] & 1) for _, _, pkt in rows)
         assert meta["shown"] == sum(bool(pkt[0] & 16) for _, _, pkt in rows)
         assert (meta["first_pts"], meta["last_pts"]) == (rows[0][1], rows[-1][1])
         expected = decode(clip)
@@ -87,6 +91,28 @@ def main():
         struct.pack_into("<Q", timestamp, pos + 4, (1 << 40) + 7 * i)
     check("wide-timestamps", timestamp)
 
+    chroma = ((w + 1) // 2) * ((h + 1) // 2)
+    static = input_pixels(w, h, 1)
+    patterns = {
+        "solid": (bytes([82]) * (w*h) + bytes([90]) * chroma + bytes([240]) * chroma) * frames,
+        "static-texture": static * frames,
+        "color-change": b"".join(bytes([82+i]) * (w*h) + bytes([90+i]) * chroma +
+                                 bytes([240-i]) * chroma for i in range(frames)),
+        "moving": input_pixels(w, h, frames),
+    }
+    for profile in range(4):
+        for name, samples in patterns.items():
+            path = work / "mixed-profile.ivf"
+            p = run([a.encoder, "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                     "-s", f"{w}x{h}", "-r", "12", "-i", "pipe:0", "-c:v", "libvpx",
+                     "-threads", "1", "-g", "100", "-auto-alt-ref", "0", "-lag-in-frames", "0",
+                     "-profile:v", str(profile), "-slices", str(1 << profile), "-b:v", "180k",
+                     "-f", "ivf", "-y", path], samples)
+            assert p.returncode == 0, p.stderr
+            clip = path.read_bytes()
+            assert sum(bool(pkt[0] & 1) for _, _, pkt in timeline(clip)) == frames-1
+            check(f"{name}-profile-{profile}", clip)
+
     interframe = bytearray(sample)
     interframe[rows[-1][0] + 12] |= 1
     mixed = work / "interframes.ivf"
@@ -94,16 +120,22 @@ def main():
              "-r", "12", "-i", "pipe:0", "-c:v", "libvpx", "-threads", "1", "-g", "4",
              "-b:v", "180k", "-f", "ivf", "-y", mixed], input_pixels(w, h, frames))
     assert p.returncode == 0, p.stderr
+    check("mixed-key-inter", mixed.read_bytes())
     mixed_info = json.loads(run([candidate, "info", "ivf", mixed, "-"]).stdout)
     actual_keys = sum(not (pkt[0] & 1) for _, _, pkt in timeline(mixed.read_bytes()))
     assert mixed_info["packets"] == mixed_info["shown"] == frames and 0 < actual_keys < frames
     assert mixed_info["keyframes"] == actual_keys
+    mixed_rows = timeline(mixed.read_bytes())
+    missing_key = mixed.read_bytes()[:32] + mixed.read_bytes()[mixed_rows[1][0]:]
+    hidden_inter = bytearray(mixed.read_bytes())
+    hidden_inter[mixed_rows[1][0] + 12] &= ~16
+    check("hidden-interframe", hidden_inter)
     damaged = bytearray(sample)
     damaged[rows[-1][0] + 12 + 3] ^= 0xff
     target = work / "keep"
     failures = []
-    for label, data in (("truncated container", sample[:-1]), ("late interframe", interframe),
-                        ("real interframes", mixed.read_bytes()),
+    for label, data in (("truncated container", sample[:-1]), ("corrupted late frame type", interframe),
+                        ("interframe without a keyframe", missing_key),
                         ("late damaged sync code", damaged)):
         target.write_bytes(b"keep existing")
         absent = work / (label + ".absent")

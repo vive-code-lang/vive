@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -303,2 +303,3 @@
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-vp8-decoder enable the Vive VP8 software decoder [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+@@ -2022,3 +2023,5 @@
+     libsmbclient
+ "
++
++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_vp8_decoder"
+ 
+@@ -3308,2 +3311,3 @@
+ vp8_decoder_select="h264pred videodsp vp8dsp"
++vp8_vive_decoder_deps="libvive_vp8_decoder"
+ vp9_decoder_select="videodsp vp9_parser cbs_vp9 vp9_superframe_split_bsf"
+@@ -7422,2 +7426,5 @@
+ enabled libvvenc          && require_pkg_config libvvenc "libvvenc >= 1.6.1" "vvenc/vvenc.h" vvenc_get_version
++enabled libvive_vp8_decoder && { require libvive_vp8_decoder vp8_picture.h vp8_video_step -lvive_vp8_decoder &&
++                                 avcodec_extralibs="$avcodec_extralibs libvive_vp8_decoder_extralibs"; }
++
+ enabled libwebp           && {
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -812,6 +812,7 @@
+ OBJS-$(CONFIG_VP6_DECODER)             += vp6.o vp56.o vp56data.o \
+                                           vp6dsp.o vpx_rac.o
+ OBJS-$(CONFIG_VP7_DECODER)             += vp8.o vp8data.o vpx_rac.o
++OBJS-$(CONFIG_VP8_VIVE_DECODER)        += vp8_vive.o
+ OBJS-$(CONFIG_VP8_DECODER)             += vp8.o vp8data.o vpx_rac.o
+ OBJS-$(CONFIG_VP8_CUVID_DECODER)       += cuviddec.o
+ OBJS-$(CONFIG_VP8_MEDIACODEC_DECODER)  += mediacodecdec.o
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -385,6 +385,7 @@
+ extern const FFCodec ff_vp6f_decoder;
+ extern const FFCodec ff_vp7_decoder;
+ extern const FFCodec ff_vp8_decoder;
++extern const FFCodec ff_vp8_vive_decoder;
+ extern const FFCodec ff_vp8_rkmpp_decoder;
+ extern const FFCodec ff_vp8_v4l2m2m_decoder;
+ extern const FFCodec ff_vp9_decoder;
+--- /dev/null
++++ b/libavcodec/vp8_vive.c
+@@ -0,0 +1 @@
++#include "vp8_avcodec.h"

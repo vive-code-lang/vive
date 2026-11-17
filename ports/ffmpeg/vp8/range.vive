@@ -1,3 +1,5 @@
+import ../vpx_range/interval.vive
+
 places: word
 
 places src:bytes
@@ -34,7 +36,7 @@ fn bit src edit state, prob -> bit
     range <<%= 1
     value <<%= 1
     value +%= next
-  split = ((range -% 1) *% prob >> 8) +% 1
+  split = vpx_split(range, prob)?
   if value < split
     bit, range = 0, split
     goto save

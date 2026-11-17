@@ -1,7 +1,7 @@
 import control.vive
 
 # Nine-node intra 4x4 decision tree; high bit marks a mode leaf.
-private table vp8_btree u8
+table vp8_btree u8
   128 1 129 2 130 3 4 6 131 5 132 133 134 7 135 8 136 137
 end
 

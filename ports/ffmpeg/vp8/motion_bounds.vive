@@ -1,0 +1,22 @@
+import control.vive
+
+places: word
+arithmetic wrapping
+namespace vp8
+
+# A macroblock spans 64 quarter-pixels. The search extends one macroblock
+# beyond the padded canvas on either side.
+fn axis_bounds extent coordinate -> low high
+  low = 0 - ((coordinate + 1) << 6)
+  high = (extent - coordinate) << 6
+
+fn axis_advance low high step -> next_low next_high
+  distance = step << 6
+  return low - distance, high - distance
+
+fn limit_motion_axis edit value, low high
+  lo = low + 32768
+  hi = high + 32768
+  clip(edit lo, 65535)?
+  clip(edit hi, 65535)?
+  value = min(hi, max(lo, value + 32768)) - 32768

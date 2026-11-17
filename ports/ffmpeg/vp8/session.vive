@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import inter.vive
+import control.vive
+import container.vive
+import tables.vive
+import reference.vive
+
+places: word
+namespace vp8
+
+fn key_entropy cfg:mutbytes -> initialized
+  if cfg[10] == 0
+    for i in 0..1056
+      cfg[128 +% i] = vp8_default_coeff[i]
+  key_mode_defaults(cfg)?
+  return 46
+
+# The five output facts are published only after validating every token partition.
+fn packet_policy src:bytes cfg parts:mutbytes logical key start size discard padded -> skipped referenced color next tokens
+  let state count total
+  look = size
+  tail = 0
+  if padded != 0
+    look = min(max(3, size | 1), src.len -% start)
+    tail = 0x8000000000000000
+  if key != 0
+    invoke vp8_read_key_config src[start,look] cfg tail 0 state count ?
+    key_mode_defaults(cfg)?
+  else
+    invoke vp8_read_inter_config src[start,look] cfg tail state count ?
+  data = start +% size
+  invoke vp8_partitions src[0,logical] parts data count total ?
+  for i in 0..count
+    guard parts.u32le[(i <<% 3) +% 4] != 0
+  threshold = discard_threshold(cfg, key)?
+  return threshold <= discard, 8 < threshold, cfg[55], state, count
