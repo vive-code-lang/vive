@@ -106,7 +106,7 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
     name = src[22]
     name +%= 23
     guard name <= size
-  guard id != 0x4e4f4e45, id != 0x74776f73 else integer
+  guard !(id in [0x4e4f4e45, 0x74776f73]) else integer
   if id == 0x736f7774
     code = 5
     goto exact

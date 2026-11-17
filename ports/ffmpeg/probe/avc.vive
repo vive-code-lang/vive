@@ -69,8 +69,8 @@ arithmetic wrapping
 private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
   chroma = 1
   depth = 8
-  guard profile != 100, profile != 110, profile != 122, profile != 244, profile != 44, profile != 83 else extended
-  guard profile != 86, profile != 118 else extended
+  guard !(profile in [100, 110, 122, 244, 44, 83]) else extended
+  guard !(profile in [86, 118]) else extended
   guard profile == 128 else done
   extended:
   avc_ue(src, edit pos, limit, edit chroma)?

@@ -16,7 +16,7 @@ fn png_file_bits(layout) -> bits
     guard color == 3 -> invalid, valid
   if color != 0
     guard color == 3
-  guard depth != 1, depth != 2 else valid
+  guard !(depth in [1, 2]) else valid
   guard depth == 4
   valid:
   return channels *% depth

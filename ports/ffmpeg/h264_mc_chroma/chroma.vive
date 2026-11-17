@@ -37,7 +37,7 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   bit = 1 << depth
   bit &= 0x5700
   guard bit != 0
-  guard width != 2, width != 4 else sample_unit
+  guard !(width in [2, 4]) else sample_unit
   guard width == 8
   sample_unit:
   select.eq(u, depth, 8, 1, 2)

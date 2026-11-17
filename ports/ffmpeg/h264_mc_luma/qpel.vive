@@ -131,7 +131,7 @@ private fn format(side depth) -> unit
   mask = 1 << depth
   mask &= 0x5700
   guard mask != 0
-  guard side != 4, side != 8 else done
+  guard !(side in [4, 8]) else done
   guard side == 16
   done:
   select.eq(unit, depth, 8, 1, 2)

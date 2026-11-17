@@ -60,7 +60,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
     at +%= 4
     guard at <= n
   bytes.read(marker, src, at, u32be) else vbri
-  guard marker != 0x4c414d45, marker != 0x4c617666 else lame
+  guard !(marker in [0x4c414d45, 0x4c617666]) else lame
   guard marker == 0x4c617663 else vbri
   lame:
   # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate

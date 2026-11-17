@@ -123,7 +123,7 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   y = 0
   while y < height
     line = stride
-    guard bpp != 1, bpp != 4 else source_row
+    guard !(bpp in [1, 4]) else source_row
     line = copy
     source_row:
     if first < left

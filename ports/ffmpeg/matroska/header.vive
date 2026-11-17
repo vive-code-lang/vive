@@ -150,7 +150,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   id = 0x86
   invoke ebml_find(src, a, b, id, x, y) ?
   mkv_codec(src, x, y, type, edit codec)?
-  guard codec != 6, codec != 7 else codec_fields
+  guard !(codec in [6, 7]) else codec_fields
   guard delay == 0
   codec_fields:
   init = private

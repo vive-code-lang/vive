@@ -14,7 +14,7 @@ fn pnm_layout(kind width height limit, edit size)
   color:
   guard 0 < limit, limit <= 65535
   row = width
-  guard kind != 3, kind != 6 else rgb
+  guard !(kind in [3, 6]) else rgb
   guard kind != 2 else depth
   guard kind == 5
   goto depth
@@ -56,7 +56,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   static for field in [w, h]
     pnm_number(src, edit pos, edit field)?
   limit = 1
-  guard k != 1, k != 4 else dimensions
+  guard !(k in [1, 4]) else dimensions
   pnm_number(src, edit pos, edit limit)?
   dimensions:
   size = 0

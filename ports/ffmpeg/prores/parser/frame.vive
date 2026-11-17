@@ -11,7 +11,7 @@ private fn prores_pixel(tag flags, edit alpha) -> pixel
   guard 2 <= chroma else unchanged
   alpha &= 15
   guard alpha <= 2 else unchanged
-  guard tag != 0x6f637061, tag != 0x73637061, tag != 0x6e637061, tag != 0x68637061 else ten
+  guard !(tag in [0x6f637061, 0x73637061, 0x6e637061, 0x68637061]) else ten
   guard tag != 0x68347061 else twelve
   guard tag == 0x78347061 -> twelve, unchanged
   ten:

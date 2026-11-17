@@ -161,7 +161,7 @@ fn apng_frame(src, pos) -> next width height x y delay ops ticks
   at = pos +% 38
   scan:
   kind, n, data, stop = png_file_chunk(src, at)?
-  guard kind != 0x6663544c, kind != 0x49454e44 else done
+  guard !(kind in [0x6663544c, 0x49454e44]) else done
   at = stop
   drop kind, n, data, stop
   goto scan

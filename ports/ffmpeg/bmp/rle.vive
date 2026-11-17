@@ -236,7 +236,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   code = 0
   reason = 9
   if depth != 4
-    guard depth != 8, depth != 24 else other
+    guard !(depth in [8, 24]) else other
     guard depth == 32 else publish
     other:
     span = pitch

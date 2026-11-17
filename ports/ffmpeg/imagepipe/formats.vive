@@ -137,7 +137,7 @@ fn imagepipe_gem: imagepipe_signatures
   bytes.read(v, src, 14, u16be) else miss
   guard 0 < v else miss
   if try bytes.read(v, src, 16, u32be)
-    guard v != 0x53545454, v != 0x54494d47, v != 0x58494d47 else hit
+    guard !(v in [0x53545454, 0x54494d47, 0x58494d47]) else hit
   return 12
   hit:
   return 51
@@ -176,7 +176,7 @@ fn imagepipe_svg: imagepipe_signatures
   51
 
 private fn imagepipe_xwd_unit(value)
-  guard value != 8, value != 16 else done
+  guard !(value in [8, 16]) else done
   guard value == 32
   done:
 

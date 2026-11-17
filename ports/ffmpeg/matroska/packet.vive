@@ -32,7 +32,7 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
       guard 0 < width, width <= 8
       key = 0
       goto advance
-    guard tag != 0x75a1, tag != 0xa4 else unsupported
+    guard !(tag in [0x75a1, 0xa4]) else unsupported
     guard tag == 0x75a2 else advance
     guard havePadding == 0
     havePadding = 1

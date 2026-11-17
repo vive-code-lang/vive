@@ -168,7 +168,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
     tmp = dw & 7
     guard tmp == 0
     goto gray
-  guard fmt != 2, fmt != 3 else gray
+  guard !(fmt in [2, 3]) else gray
   guard 7 <= fmt else color
   goto gray
   color:

@@ -14,7 +14,7 @@ fn probe_format(src:bytes) -> format score
     if magic == 0x464f524d
       kind, bytes = aiff_form(src)?
       return 3, 100
-    guard magic != 0x52494646, magic != 0x52494658 else wave
+    guard !(magic in [0x52494646, 0x52494658]) else wave
     if magic != 0x52463634
       guard magic == 0x42573634
     return 1, 100

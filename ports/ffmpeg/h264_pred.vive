@@ -489,7 +489,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   effective = mode
   tight = 0
   guard height == 16, width == stride else initial_band
-  guard mode != 4, mode != 10 else split_halves
+  guard !(mode in [4, 10]) else split_halves
   guard mode == 9 else initial_band
   # The reference writes the upper two left-DC bands, reads the lower
   # two, then paints over band 1. With pitch == width, row 8's left
@@ -859,7 +859,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
   guard 1 >= mode
   n = plane.len
   guard n >= origin
-  guard count != 4, count != 8 else begin
+  guard !(count in [4, 8]) else begin
   guard count == 16
   begin:
   select.eq(edges, mode, 0, 1, 2)

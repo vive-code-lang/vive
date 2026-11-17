@@ -147,7 +147,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard i < 128 else raw
   at = base + i
   invoke peek(job, at, c) ?
-  guard c != 0, c != 60 else raw
+  guard !(c in [0, 60]) else raw
   if c != 62
     buf[i] = c
     i += 1
@@ -205,7 +205,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard width == 1 else br
   lower = buf[first]
   lower |= 32
-  guard lower != 98, lower != 105, lower != 115 else style
+  guard !(lower in [98, 105, 115]) else style
   guard lower == 117 else unknown
   style:
   tmp = closing << 8
@@ -316,7 +316,7 @@ fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   observed:
   drop(c)
   invoke peek(job, pos, c) ?
-  guard c != 32, c != 13, c != 10 else step
+  guard !(c in [32, 13, 10]) else step
   line = 0
   step:
   pos += 1

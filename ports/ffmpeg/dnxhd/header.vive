@@ -10,7 +10,7 @@ fn dnxhd_hr_prefix(prefix)
   guard 0x0280 <= offset, offset <= 0x2170, (offset & 3) == 0
 
 fn dnxhd_prefix(prefix)
-  guard prefix != 0x000002800100, prefix != 0x000002800200 else matched
+  guard !(prefix in [0x000002800100, 0x000002800200]) else matched
   dnxhd_hr_prefix(prefix)?
   matched:
 

@@ -110,7 +110,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   needed = count * 32
   cap = table.len
   guard needed <= cap
-  guard duration != 0xffffffffffffffff, duration != 0 else fallback
+  guard !(duration in [0xffffffffffffffff, 0]) else fallback
   total = duration
   goto time_range
   fallback:

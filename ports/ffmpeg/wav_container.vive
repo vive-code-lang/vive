@@ -67,7 +67,7 @@ fn wav_ds64(src, size strict) -> left data samples rows
   guard 28 <= size
   entries = src.u32le[24]
   guard (entries *% 12 +% 28) <= size
-  guard riff != 0, riff != 0xffffffffffffffff else open
+  guard !(riff in [0, 0xffffffffffffffff]) else open
   guard riff <= 0x7fffffffffffffff
   lower = size +% (size & 1) +% 12
   guard lower <= riff

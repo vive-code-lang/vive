@@ -167,7 +167,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   packet_field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
   guard got == 1 else wait
   limit = 1
-  guard k != 1, k != 4 else extent
+  guard !(k in [1, 4]) else extent
   mode = 2
   ceiling = 65535
   packet_field(src, edit at, mode, ceiling, edit limit, edit got, edit sep)?

@@ -71,8 +71,8 @@ fn imagepipe_jpeg(src, logical) -> score
     guard value == 255 else advance
     marker = src.u8[next]
     jpeg_probe_step(marker, edit state, repeated, edit event)?
-    guard event != 256, event != 0xd8 else no
-    guard event != 0xc0, event != 0xda else skip
+    guard !(event in [256, 0xd8]) else no
+    guard !(event in [0xc0, 0xda]) else skip
     if marker == 0xe0
       next = at + 4
       value = src.u32be[next]
@@ -119,7 +119,7 @@ fn imagepipe_jpegls(src) -> score
     bytes.load(tag, src, pos) else no
   until tag != 255
   if tag != 0xf7
-    guard tag != 0xdd, tag != 0xf8, tag != 0xfe else length
+    guard !(tag in [0xdd, 0xf8, 0xfe]) else length
     guard 0xe0 <= tag, tag <= 0xef else no
     length:
     pos += 1

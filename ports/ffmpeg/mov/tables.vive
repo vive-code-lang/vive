@@ -63,7 +63,7 @@ fn mov_sizes(src, compact) -> count fixed bits
     goto done
   guard compact == 1
   depth = src[7]
-  guard depth != 4, depth != 8 else permitted
+  guard !(depth in [4, 8]) else permitted
   guard depth == 16
   permitted:
   sample = 0
