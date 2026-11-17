@@ -18,8 +18,31 @@ methods with exit 0 in 0.118 seconds. The [frozen forecast](CASES.json) checks:
   context for the original template still refuses E_ENTRY.
 
 [Retained evidence](../../../../../docs/research/results/private-template-packages-linux-20261117.json)
-includes this separate editor gate. The eight min-result literals in the
-forecast have not yet been executed through edited Source/Core/Reference/native.
-This is Source/editor/API/context qualification, not edited-runtime, performance
-or whole-agent cost evidence. Package body-change execution has its own
-[qualification](../package/QUALIFIED.md).
+includes this separate Source-only editor gate. It remains distinct from the
+later actual edited-runtime qualification below. Package body-change execution
+has its own [qualification](../package/QUALIFIED.md).
+
+## Saved edited and restored runtime
+
+At `e8b597f208a90cf2ae329fbef73107557c7aee9f`, tools
+`1cd60a03f8f2c80027c01a7afa76aa401e311ec4`, the [runtime receiver](runtime.py)
+passes all 193 expected commands: 191 exit zero, plus the expected S_CONSTANT and
+E_STALE exit-two refusals. Seven real editor CLI calls capture actual min-edited
+and exactly restored live bytes. Both full public APIs retain the frozen contract.
+The min snapshot has Git blob `ebebc5a8b25de7b89656e1e2787a92081154fec9`;
+the restored snapshot recovers `8ddb34e4176ed59e5018546912fb143db17856ce`.
+
+Twenty actual generated Core cells pass admission. Thirty-two Reference and
+64 native observations cover eight independently frozen min literals and eight
+reused max literals, both call modes and native O0/O2. These are two intentional
+policies, not 96 independent histories. Actual arity-zero/two C prototypes,
+complete words, initialized publication storage and two canaries are checked.
+All runtime literals succeed; native false-publication behavior is untested here.
+
+All forty owned executables are retired and absent: 627584 logical/655360
+allocated bytes. Raw report and plan are saved under
+`/tmp/vive-private-template-editor-runtime-first-20261117`; durable release
+retention is pending. This extends edited Source/Core/Reference/native evidence,
+without changing editor authority, Core semantics, the ABI or D272/C284 rules.
+No order/lifecycle/package-native, performance, native proof or whole-agent cost
+claim follows. The earlier standalone full2906 is not a fresh full at this pin.

@@ -482,8 +482,10 @@ No complete-agent, speed or binary-size gain follows.
 The [normal authored-template editor](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md)
 passes two Source-only methods: invalid body without publication, valid min edit,
 stale revision refusal and exact restore. Generated clones retain no authored
-editing/public entry permission. The eight independent edited-min literals still
-need saved-snapshot Core/Reference/native execution.
+editing/public entry permission. The later saved-snapshot gate at e8b597/tools1cd
+passes193 expected commands,32Reference/64native for actual min/restored Source
+in both call modes and O0/O2. Restore bytes and public APIs match exactly; old
+max histories are reused and the earlier Source-only gate remains separate.
 
 [Package composition](tests/inference/private-numeric-generics/package/QUALIFIED.md)
 now shares the same instance pipeline, with lexical private binders and encoded

@@ -18,8 +18,11 @@ Evidence360 records exact source/tool pins and original failures.
 
 The normal authored-body editor separately passes2 Source-only methods0 at
 628909/tools a674: invalid body no publication, min edit, stale refusal, exact
-restore and generated-name authority refusals. Its eight edited-min literals
-have NOT yet run through Core/Reference/native.
+restore and generated-name authority refusals. Its later actual-runtime gate at e8b597/tools1cd passes193 expected commands
+(191zero/two expected2),32Reference64native across min/restored snapshots in both
+call modes/O0/O2. Exact restore/API and actual arity0/2 publication/canaries pass.
+Forty ELF outputs retire655360allocated bytes. Retention363 pending. Earlier
+Source-only and reused max histories stay separate; no newfull/nativeproofclaim.
 
 Private package implementation templates now use the same pipeline. Corrected
 lexical binder/worker-name tools d07cf02f6 build0/10.147651s and focused19pass0.
@@ -39,8 +42,8 @@ Jeff owns D273/C285. No cross-architecture or new full-suite claim. D272/C284 ad
 S-INFER-003; both HTML editions generated, static checks0,880 reviewed paths.
 No new native theorem, performance/size or minimum2x whole-agent gain follows.
 
-NEXT: save ordinary editor min/restored snapshots, run independent literals
-through real Core/Reference/native, then package-native/archive follow-up. Broad
+NEXT: #454 package-native/archive follow-up using maintained build/pack/artifact
+tools, exact Count/Byte wrappers and source-offline repeated consumer builds. Broad
 language/resources/concurrency and complete-agent gates remain open. Use focused
 checks during implementation and full regression at stable milestones.
 

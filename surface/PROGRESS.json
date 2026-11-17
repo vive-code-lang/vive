@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Execute saved normal-editor min/restored snapshots through Source/Core/Reference/native; then qualify private-template package native/archive reuse while preserving closed nominal contracts.",
+  "next_milestone": "Qualify private-template package native build and immutable archive-only consumers through existing package tools (#454), preserving exact closed domains and source-offline reuse.",
   "milestones": [
     {
       "id": "S0",
@@ -685,9 +685,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Execute saved normal-editor min/restored snapshots through Source/Core/Reference/native; then qualify private-template package native/archive reuse while preserving closed nominal contracts.",
+      "task": "Qualify private-template package native build and immutable archive-only consumers through existing package tools (#454), preserving exact closed domains and source-offline reuse.",
       "design_intake": "surface/design/private-domain-generics.md",
-      "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim."
+      "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/454"
     },
     "retention": {
       "verified": [
@@ -1605,7 +1606,24 @@
       "exit": 0,
       "seconds": 0.118,
       "guide": "surface/tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md",
-      "limits": "Source/editor/context/API only; eight min native/Reference literals not yet run."
+      "limits": "Earlier2methods Source-only; later runtime193 separately qualifies actualmin/restored positive scalar snapshots. No nativefalse/order/lifecycle/package/performance/whole-agent claim.",
+      "runtime": {
+        "revision": "e8b597f208a90cf2ae329fbef73107557c7aee9f",
+        "tools_source": "1cd60a03f8f2c80027c01a7afa76aa401e311ec4",
+        "exit": 0,
+        "commands": 193,
+        "expected_child_exits": {
+          "0": 191,
+          "2": 2
+        },
+        "reference": 32,
+        "native": 64,
+        "Core_cells": 20,
+        "retired_ELFs": 40,
+        "retired_allocated_bytes": 655360,
+        "source_restored": true,
+        "retention": "pending363"
+      }
     }
   },
   "history": {
