@@ -1,0 +1,17 @@
+{
+  "schema": "public-numeric-schemes-adoption-1",
+  "packet_revision": "2004ff8cf",
+  "status": "additive test forecast; targets unrun",
+  "historical": {
+    "cases": "surface/tests/inference/private-numeric-generics/CASES.json",
+    "id": "public-template",
+    "source": "module public_generic; pub domain Count=0..2; pub max[T](a:T,b:T)->T{if a<b{return b;}return a;} pub run(a:Count,b:Count)->Count{return max(a,b);}",
+    "initial_result": "refusal in initial private-only profile; original receipts remain unchanged"
+  },
+  "new_admission": "Source-only public scheme plus one closed Count instance; no generic native or compiled-package scheme transport",
+  "additional_parse_adoptions": [
+    "module numeric_templates; domain N=0..9; pub max[T](a:T,b:T)->T { return a; }",
+    "module excluded; pub domain Byte=0..255; pub choose[T](flag:Bool,a:T)->T{return a;}"
+  ],
+  "limits": "Historical package/interface refusal stays active; no old receipt is relabeled. Runtime and editor qualification remain separate."
+}

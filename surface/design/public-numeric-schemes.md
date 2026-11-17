@@ -1,6 +1,8 @@
 # Public numeric schemes across Source modules
 
-This is the next bounded S4 proposal, not implemented public generic support.
+The bounded S4 implementation is under qualification. Public scheme admission,
+API/context and exact instantiation are implemented in the development source;
+new-tool build and runtime results must be recorded before claiming support.
 Reuse the existing exact nominal instance pass; no second backend or generic
 native ABI is needed. The private-template and closed-auxiliary qualifications
 remain separate evidence.
@@ -56,3 +58,9 @@ concrete exports. Normal edits must invalidate body/helper/domain dependencies,
 refuse stale revisions without publication and restore exact bytes. Public
 compiled-artifact scheme transport, unrestricted kinds, owning generics,
 automatic instance sharing and whole-agent cost gains remain separate gates.
+
+The frozen packet is at `2004ff8cf`. Its pre-change baseline with tools45a7
+rejects the candidate2/S_UNSUPPORTED at the old private-header gate and admits
+the concrete control0/fourteen functions. Both explicitly leave Core admission
+not run. Provider prerequisites are corrected additively at `7bea0f420`; their
+three original failures remain in PROVIDER-ADOPTION.json.

@@ -57,6 +57,13 @@ private def closedLeaf (ds : Declarations) (owner : Scope) (at_ ref : Token) : E
 private def closed (ds : Declarations) (owner : Scope) (at_ : Token) (ty : TypeRef) : Except String Unit := do
   for ref in leaves ty do closedLeaf ds owner at_ ref
 
+/-- Scheme binders are lexical syntax, not same-spelled global declarations.
+    Every fixed auxiliary leaf still requires the ordinary public closure. -/
+private def closedParameters (ds : Declarations) (owner : Scope) (at_ : Token)
+    (parameters : Array Token) (ty : TypeRef) : Except String Unit := do
+  for ref in leaves ty do
+    unless parameters.any (·.text == ref.text) do closedLeaf ds owner at_ ref
+
 private def resultTags (ds : Declarations) (r : Option TypeRef) : Array String := Id.run do
   match r with
   | some (.result ..) => return #["Ok","Err"]
@@ -73,6 +80,16 @@ def checkResultName (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl
 
 private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl) : Except String Unit := do
   if f.body matches .forwarding .. then return
+  -- Lexical scheme binders must not acquire ownership or outcome rules from a
+  -- same-spelled global declaration. Template admission validates their kind.
+  if !f.typeParameters.isEmpty then
+    if d.isPublic then
+      for p in f.params do
+        let some ty := p.type | s.problem p.name "S_SIGNATURE" "public parameters require explicit types"
+        closedParameters ds s p.name f.typeParameters ty
+      let some result := f.result | s.problem d.name "S_SIGNATURE" "public functions require an explicit result"
+      closedParameters ds s d.name f.typeParameters result
+    return
   checkResultName ds s d f
   for p in f.params do
     if p.type.any (publicOwningOutcome ds) then
@@ -115,9 +132,9 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
       let some ty := p.type | s.problem p.name "S_SIGNATURE" "public parameters require explicit types"
       if isOwnerRef ds ty && !(ds.get! ty.spelling).decl.isPublic then
         s.problem p.name "S_UNSUPPORTED" s!"public input exposes private resource {ty.spelling}"
-      closed ds s p.name ty
+      closedParameters ds s p.name f.typeParameters ty
     let some result := f.result | s.problem d.name "S_SIGNATURE" "public functions require an explicit result"
-    closed ds s d.name result
+    closedParameters ds s d.name f.typeParameters result
 
 /-- Every public type exposed by a signature is resolved in its declaring unit.
     Resource providers additionally belong to the module defining the resource. -/

@@ -168,10 +168,22 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
   let mut bodies : Std.HashSet String := {}
   let mut pending := entry :: expand.toList
   let mut selection : Selection := {}
+  let schemes := Std.HashMap.ofList (m.numericSchemes.toList.map fun scheme => (scheme.decl.name.text,scheme))
+  let mut selectedSchemes : Std.HashSet String := {}
   while !pending.isEmpty do
     let name := pending.head!
     pending := pending.tail
-    if bodies.contains name then continue
+    if bodies.contains name || selectedSchemes.contains name then continue
+    if let some scheme := schemes[name]? then
+      selectedSchemes := selectedSchemes.insert name
+      if let .function fn := scheme.decl.value then
+        let binders := fn.typeParameters.map (·.text)
+        let closed := fn.params.filterMap fun p => do
+          let ref ← p.type
+          if binders.contains ref.spelling then none else some (m.types.resolve ref)
+        selection := selection.use m.types closed.toList
+      if dependencies then pending := scheme.calls.toList.filter (fun n => byName.contains n || schemes.contains n) ++ pending
+      continue
     let some f := byName[name]? | throw s!"E_ENTRY: function does not exist: {name}"
     unless hasBody f do throw s!"E_ENTRY: binding declaration has no Surface body: {name}"
     bodies := bodies.insert name
@@ -180,6 +192,7 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
     if dependencies then pending := f.calls.toList.filter (fun n => (byName[n]?).any hasBody) ++ pending
   let mut rows := []
   let mut templates : Std.HashMap String (Array String × Bool) := {}
+  for name in selectedSchemes do templates := templates.insert name (#[],true)
   let mut seen : Std.HashSet String := {}
   let mut queue := selection.functions.toList
   while !queue.isEmpty do
@@ -200,7 +213,9 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
   let mut templateRows := []
   for (name,(instances,selected)) in templates do
     let some origin := s.origins[name]? | throw s!"missing authored template origin for {name}"
-    templateRows := (name,← templateRow s origin instances selected)::templateRows
+    let row ← templateRow s origin instances selected
+    let row := if schemes.contains name then row.setObjVal! "checking" (toJson "per-closed-instance") else row
+    templateRows := (name,row)::templateRows
   let boundary := Json.mkObj [("signatures","not behavior summaries"),("custody","no flow-sensitive obligation map"),
     ("core_admission","not-run"),("revision","source bytes only; compiler and libraries unbound")]
   let mut fields := [("module",toJson s.moduleName),("entry",toJson entry),("domains",Json.mkObj selection.domains),

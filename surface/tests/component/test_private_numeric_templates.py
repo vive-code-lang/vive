@@ -51,8 +51,11 @@ class PrivateNumericTemplates(unittest.TestCase):
         import json
         cases=json.loads((PACKET/'CASES.json').read_text())
         expected={'Bool-kind-only':'S_TYPE','unresolved-literal-call':'S_INFERENCE',
-                  'unmarked-monomorphic-unchanged':'S_TYPE','public-template':'S_UNSUPPORTED'}
+                  'unmarked-monomorphic-unchanged':'S_TYPE'}
         for row in cases['isolated_negative_snippets']:
+            if row['id']=='public-template':
+                # Frozen S-INFER-003 refusal adopted separately by public schemes.
+                continue
             with self.subTest(case=row['id']):self.refuses(row['source'],expected[row['id']])
         good='module inferred; pub domain Byte=0..255; pick[T](a:T,b:T)->T{return a;} pub run()->Byte{x:=pick(17,33);return x;}'
         self.assertEqual(self.checked(good).functions['run']['result'],'Byte')

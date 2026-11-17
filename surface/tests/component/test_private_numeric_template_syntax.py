@@ -61,7 +61,7 @@ class PrivateNumericTemplateSyntax(unittest.TestCase):
 
     def test_unsupported_header_shapes_do_not_gain_template_permission(self):
         for signature, suffix in [
-            ('pub max[T](a:T,b:T)->T', '{ return a; }'),
+            # Historical public row is preserved in public-numeric-schemes/ADOPTION.json.
             ('max[T,U](a:T,b:T)->T', '{ return a; }'),
             ('max[T](a,b:T)->T', '{ return a; }'),
             # The historical closed-N/T row is preserved by auxiliary/ADOPTION.json

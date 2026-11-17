@@ -60,16 +60,110 @@ def shape (template : NumericTemplate) : Except String Shape := do
   let s ← statements template.path template.binder.text body
   return {s with nodes := s.nodes+fn.params.size+1}
 
-def collect (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String (Std.HashMap String NumericTemplate) := do
+/-- Closed domain conversions are not procedure/cycle/purity edges. The
+    original syntax charge still includes every conversion and actual. -/
+def calls (env : TypeEnv) (template : NumericTemplate) : Except String (Array String) := do
+  return (← shape template).calls.filter fun name => (env.domain (env.asType name)).isNone
+
+private def annotation (env : TypeEnv) (path binder : String) (t : Token) : Except String Unit := do
+  if t.text == binder then return
+  let ty := env.annotation t.text
+  validateType env path t.toSite ty
+  unless env.isScalar ty do
+    failAt path t.toSite "S_UNSUPPORTED" "numeric scheme local annotations require the binder or a closed scalar"
+
+mutual
+  private partial def scopedExpression (env : TypeEnv) (definitions : Std.HashMap String FunctionDecl)
+      (path binder : String) (locals : Std.HashSet String) (e : Expr) : Except String Unit := do
+    match e with
+    | .literal .. | .boolean .. => pure ()
+    | .name t =>
+      unless locals.contains t.text do failAt path t.toSite "S_NAME" s!"unbound name {t.text}"
+    | .unary _ a => scopedExpression env definitions path binder locals a
+    | .binary _ a b =>
+      scopedExpression env definitions path binder locals a
+      scopedExpression env definitions path binder locals b
+    | .call t args =>
+      if t.text == binder || (env.domain (env.asType t.text)).isSome then
+        unless args.size == 1 do failAt path t.toSite "S_ARITY" "domain conversion expects one argument"
+      else
+        let some fn := definitions[t.text]?
+          | failAt path t.toSite "S_NAME" s!"unknown function {t.text}"
+        unless fn.params.size == args.size do
+          failAt path t.toSite "S_ARITY" s!"{t.text} expects {fn.params.size} arguments"
+      for a in args do scopedExpression env definitions path binder locals a
+    | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
+
+  /-- This checks lexical validity without choosing a representative domain.
+      Numeric constraints/constant results remain per-closed-instance judgments. -/
+  private partial def scopedStatements (env : TypeEnv) (definitions : Std.HashMap String FunctionDecl)
+      (path binder : String) (visible scope indices : Std.HashSet String) (depth : Nat)
+      (body : Array Stmt) : Except String Bool := do
+    let mut locals := visible
+    let mut bound := scope
+    let mut indices := indices
+    let mut terminal := false
+    for stmt in body do
+      if terminal then failAt path stmt.site "S_UNSUPPORTED" "unreachable statements are outside scalar-0"
+      match stmt with
+      | .bind t ty e =>
+        if let some ty := ty then annotation env path binder ty
+        scopedExpression env definitions path binder locals e
+        if bound.contains t.text then failAt path t.toSite "S_DUPLICATE" "duplicate local binding"
+        locals := locals.insert t.text
+        bound := bound.insert t.text
+        indices := indices.erase t.text
+      | .assign t e =>
+        unless locals.contains t.text do failAt path t.toSite "S_NAME" s!"unbound name {t.text}"
+        if indices.contains t.text then failAt path t.toSite "S_CONTROL" "count iteration indices cannot be assigned"
+        scopedExpression env definitions path binder locals e
+      | .ret _ (some e) =>
+        scopedExpression env definitions path binder locals e
+        terminal := true
+      | .branch e yes no =>
+        scopedExpression env definitions path binder locals e
+        let y ← scopedStatements env definitions path binder locals {} indices depth yes
+        let n ← scopedStatements env definitions path binder locals {} indices depth no
+        terminal := y && n
+      | .loop e xs =>
+        scopedExpression env definitions path binder locals e
+        discard <| scopedStatements env definitions path binder locals {} indices (depth+1) xs
+      | .count t e xs =>
+        scopedExpression env definitions path binder locals e
+        discard <| scopedStatements env definitions path binder (locals.insert t.text)
+          (({} : Std.HashSet String).insert t.text) (indices.insert t.text) (depth+1) xs
+      | .transfer t =>
+        if depth == 0 then failAt path t.toSite "S_CONTROL" s!"{t.text} outside a loop"
+        terminal := true
+      | _ => failAt path stmt.site "S_UNSUPPORTED" "numeric templates require ordinary scalar statements"
+    return terminal
+end
+
+private def preflight (env : TypeEnv) (definitions : Std.HashMap String FunctionDecl)
+    (template : NumericTemplate) : Except String Unit := do
+  let .function fn := template.decl.value | unreachable!
+  let .statements body := fn.body | unreachable!
+  -- Source parsing bounds expressions/blocks at 48/32, tokens at 8192/file,
+  -- and imports at 32 modules/256 KiB. This lexical walk never expands calls.
+  let mut locals : Std.HashSet String := {}
+  for p in fn.params do
+    if locals.contains p.name.text then
+      failAt template.path p.name.toSite "S_DUPLICATE" "duplicate local binding"
+    locals := locals.insert p.name.text
+  unless ← scopedStatements env definitions template.path template.binder.text locals locals {} 0 body do
+    failAt template.path template.decl.name.toSite "S_RETURN" "function can finish without returning a value"
+
+def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
+    (publicNames : Std.HashSet String := {}) : Except String (Std.HashMap String NumericTemplate) := do
   let mut templates := {}
   for (path,m) in sources do
     for decl in m.declarations do
       let .function fn := decl.value | continue
       let some binder := fn.typeParameters[0]? | continue
-      unless fn.typeParameters.size == 1 && !decl.isPublic && fn.effects.isNone &&
+      unless fn.typeParameters.size == 1 && fn.effects.isNone &&
           (fn.result matches some (.named _)) && (fn.body matches .statements _) &&
           fn.params.all (fun p => p.mode == .value && p.type.isSome) do
-        failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one private numeric binder and explicit value contracts"
+        failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one numeric binder and explicit value contracts"
       unless fn.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) do
         failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter"
       let mut parameterTypes := #[]
@@ -85,6 +179,12 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except 
         validateType env path p.name.toSite closed
         unless env.isScalar closed do
           failAt path p.name.toSite "S_UNSUPPORTED" "numeric template auxiliary parameters require closed scalar contracts"
+        if publicNames.contains decl.name.text then
+          -- Single scalar modules do not run linked resource closure. Reuse
+          -- canonical declaration authority for these fixed contracts too.
+          if let .named name := closed then
+            unless (name == "Bool" && !env.declared name) || publicNames.contains name do
+              failAt path p.name.toSite "S_VISIBILITY" s!"public signature exposes private type {name}"
         parameterTypes := parameterTypes.push (some closed)
       let template : NumericTemplate := {path,decl,binder,arity := fn.params.size,parameterTypes}
       discard <| shape template
@@ -96,7 +196,8 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except 
     for d in m.declarations do
       if let .function fn := d.value then definitions := definitions.insert d.name.text fn
   for (_,template) in templates do
-    for name in (← shape template).calls do
+    if publicNames.contains template.decl.name.text then preflight env definitions template
+    for name in (← calls env template) do
       if templates.contains name then continue
       if let some fn := definitions[name]? then
         unless fn.params.all (·.type.isSome) do
@@ -151,5 +252,26 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
       unless index.contains callee do
         failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies cannot call an external provider"
       pending := callee :: pending
+
+/-- An uninstantiated public scheme cannot hide an effectful/provider callee.
+    Template-to-template edges are traversed before seeding the same checked
+    ordinary-callee predicate used for real closed instances. -/
+def checkPublicPure (env : TypeEnv) (functions : Array CheckedFunction)
+    (templates : Std.HashMap String NumericTemplate) (publicNames : Std.HashSet String) : Except String Unit := do
+  -- Seen template/function sets bound traversal by the captured definition graph;
+  -- cycles/depth were already checked before closed expansion.
+  let mut pending := templates.toList.filterMap fun (name,_) => if publicNames.contains name then some name else none
+  let mut seen : Std.HashSet String := {}
+  let mut roots : Std.HashSet String := {}
+  while !pending.isEmpty do
+    let name := pending.head!
+    pending := pending.tail!
+    if seen.contains name then continue
+    seen := seen.insert name
+    let template := templates.get! name
+    for callee in (← calls env template) do
+      if templates.contains callee then pending := callee :: pending
+      else roots := roots.insert callee
+  checkPure env functions roots
 
 end Vive.Surface.Elaboration.Templates

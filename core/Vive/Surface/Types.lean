@@ -155,9 +155,18 @@ def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site
 
 def CheckedFunction.bindingType (f : CheckedFunction) (t : Token) := f.bindings.get! t.toSite.key
 
+/-- A public authored numeric scheme is not a ground checked function. Closed
+    instances retain their own checked function and exact nominal provenance. -/
+structure NumericScheme where
+  path : String
+  decl : Decl
+  calls : Array String := #[]
+  deriving Inhabited
+
 structure CheckedModule where
   types : TypeEnv
   functions : Array CheckedFunction
+  numericSchemes : Array NumericScheme := #[]
   deriving Inhabited
 
 end Vive.Surface

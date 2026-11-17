@@ -235,10 +235,11 @@ private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : Excep
     types := {types with signatures := types.signatures.insert f.decl.name.text signature}
   if functions.any (!·.calls.isEmpty) then
     validateCalls (functions.map CallSite.ofFunction)
-  return ⟨types,functions⟩
+  return {types := types,functions := functions}
 
-def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (externalNames : Std.HashSet String := {}) : Except String CheckedModule := do
-  let templates ← Templates.collect sources env
+def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (externalNames : Std.HashSet String := {})
+    (publicNames : Std.HashSet String := {}) : Except String CheckedModule := do
+  let templates ← Templates.collect sources env publicNames
   let work := workList sources
   let checker ← prepare work env externalNames templates
   let run := do
@@ -248,8 +249,8 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
     if !templates.isEmpty then
       let mut graph := rows.map fun row => (⟨row.work.path,row.work.decl.name,row.calls⟩ : CallSite)
       for (_,template) in templates do
-        let shape ← liftM <| Templates.shape template
-        graph := graph.push ⟨template.path,template.decl.name,shape.calls⟩
+        let calls ← liftM <| Templates.calls env template
+        graph := graph.push ⟨template.path,template.decl.name,calls⟩
       liftM <| validateCalls graph
     solveConstraints
     let mut instances : Std.HashMap (String × Ty) String := {}
@@ -291,7 +292,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
       origins := origins.insert name {origin with requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩}
       target := target.alter request.functionName fun found => some ((found.getD {}).insert request.site.key name)
     for (name,template) in templates do
-      unless counts.contains name do
+      unless counts.contains name || publicNames.contains name do
         liftM <| failAt template.path template.binder.toSite "S_INFERENCE" "unused numeric template has no checked closed instance"
     let mut functions := #[]
     for row in rows do
@@ -306,7 +307,12 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
   let ((functions,instances),_) ← Pass.finish run checker.problem
   let checked ← assemble env functions
   Templates.checkPure checked.types checked.functions instances
-  return checked
+  Templates.checkPublicPure checked.types checked.functions templates publicNames
+  let mut numericSchemes : Array NumericScheme := #[]
+  for (name,template) in templates do
+    if publicNames.contains name then
+      numericSchemes := numericSchemes.push {path := template.path,decl := template.decl,calls := ← Templates.calls env template}
+  return {checked with numericSchemes}
 
 def checkProgram (sources : Array (String × ParsedModule)) (imports : TypeEnv := {}) : Except String CheckedModule := do
   checkPrepared sources (← environment sources imports)

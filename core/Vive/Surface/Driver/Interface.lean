@@ -136,16 +136,43 @@ private def hostSchemas (i : Interface) (functions : Array CheckedFunction) : Ex
   hostSchemasFor i.provider <| functions.flatMap fun fn => fn.params.filterMap fun (_,ty) => match ty with
     | .host n => some n | _ => none
 
+/-- A stable scheme header describes required relationships, not checked body
+    instances or optimizer summaries. Source graph identity governs body reuse. -/
+def numericSchemeJson (scheme : NumericScheme) : Json := Id.run do
+  let .function fn := scheme.decl.value | return .null
+  return json [("type_parameters",.arr <| fn.typeParameters.map fun t =>
+      .arr #[toJson t.text,toJson "NumericDomain"]),
+    ("parameters",.arr <| fn.params.map fun p =>
+      .arr #[toJson p.name.text,toJson (p.type.map TypeRef.spelling |>.getD "")]),
+    ("result",toJson (fn.result.map TypeRef.spelling |>.getD "")),
+    ("checking",toJson "per-closed-instance"),("surface_only",toJson true)]
+
+private def schemeRoots (env : TypeEnv) (scheme : NumericScheme) : Array Ty := Id.run do
+  let .function fn := scheme.decl.value | return #[]
+  let binders := fn.typeParameters.map (·.text)
+  return fn.params.filterMap fun p => do
+    let ref ← p.type
+    if binders.contains ref.spelling then none else some (env.resolve ref)
+
 def Interface.api (i : Interface) (entry : Option String := none) : Except String Json := do
   let env := i.checked.types
   let mut functions := #[]
-  if let some n := entry then functions := #[(n,← i.lookup n)]
+  let mut schemes : Array (String × NumericScheme) := #[]
+  let schemeIndex := Std.HashMap.ofList (i.checked.numericSchemes.toList.map fun s => (s.decl.name.text,s))
+  if let some n := entry then
+    let canonical := i.publicNames.getD n n
+    if i.publicNames.contains n then
+      if let some scheme := schemeIndex[canonical]? then schemes := #[(n,scheme)]
+      else functions := #[(n,← i.lookup n)]
+    else functions := #[(n,← i.lookup n)]
   else
     let byName := Std.HashMap.ofList (i.checked.functions.toList.map fun f => (f.decl.name.text,f))
     for (localName,canonical) in i.publicNames do
       if let some fn := byName[canonical]? then functions := functions.push (localName,fn)
+      if let some scheme := schemeIndex[canonical]? then schemes := schemes.push (localName,scheme)
   let fs := functions.map (·.2)
-  let roots := fs.flatMap fun fn => (fn.params.map (·.2)).push fn.result
+  let roots := (fs.flatMap fun fn => (fn.params.map (·.2)).push fn.result) ++
+    schemes.flatMap (schemeRoots env ·.2)
   let roots := if entry.isSome then roots else roots ++ i.publicTypes.toArray.map Ty.named
   let used := selectedTypes env roots
   let mut fields : Object := [("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
@@ -164,6 +191,8 @@ def Interface.api (i : Interface) (entry : Option String := none) : Except Strin
       defn := defn.setObjVal! "access" modes
     definitions := definitions.push (n,defn)
   fields := ("functions",json definitions.toList) :: fields
+  unless schemes.isEmpty do
+    fields := ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,numericSchemeJson scheme)) :: fields
   fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
   let records := env.records.toList.filterMap fun (n,r) => if used.contains n then some (n,recordJson r) else none
   if !records.isEmpty then fields := ("records",json records) :: fields
@@ -191,10 +220,16 @@ def Interface.inspect (i : Interface) (observations := false) : Except String Js
       | none => data
     (n,if observations then data.setObjVal! "expressions" (defSites f) else data)
   let types := i.checked.types
-  return json [("api",← i.api),("functions",json functions),("module",i.moduleName),
+  let result := json [("api",← i.api),("functions",json functions),("module",i.moduleName),
     ("domains",json <| types.domains.toList.map fun (n,d) => (n,domainJson d)),
     ("records",json <| types.records.toList.map fun (n,r) => (n,recordJson r)),
     ("sums",json <| types.sums.toList.map fun (n,s) => (n,sumJson s)),
     ("resources",toJson (types.resources.toList.map (·.1)))]
+  if i.checked.numericSchemes.isEmpty then return result
+  let schemes := i.checked.numericSchemes.toList.map fun scheme =>
+    let instances := (i.checked.functions.filter fun f =>
+      f.templateOrigin.any (·.declaration == scheme.decl.name.text)).map (·.decl.name.text)
+    (scheme.decl.name.text,(numericSchemeJson scheme).setObjVal! "checked_instances" (toJson instances.qsort))
+  return result.setObjVal! "schemes" (json schemes)
 
 end Vive.Surface.Driver

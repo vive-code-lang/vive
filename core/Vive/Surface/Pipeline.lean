@@ -34,7 +34,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
     Ownership.ProductBodies.admit headers units
   let (types,providers) ← Provider.prepareModule units headers provider externals
   if !types.resources.isEmpty then Ownership.Product.admit types providers units
-  let checked ← Effects.check (← Elaboration.checkPrepared units types externals) publicNames
+  let checked ← Effects.check (← Elaboration.checkPrepared units types externals publicNames) publicNames
   Profiles.checkSigned checked provider.isSome
   Concurrency.validate checked
   let mut ownership := #[]

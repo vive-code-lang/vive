@@ -76,7 +76,7 @@ class PrivateNumericTemplateAuxiliaries(unittest.TestCase):
     def test_public_modes_and_provider_template_boundaries_stay_closed(self):
         prefix='module excluded; pub domain Byte=0..255; '
         for declaration in [
-            'pub choose[T](flag:Bool,a:T)->T{return a;}',
+            # Historical public row is adopted separately by public schemes.
             'choose[T](edit flag:Bool,a:T)->T{return a;}',
             'choose[T](take flag:Bool,a:T)->T{return a;}',
             'choose[T](view flag:Bool,a:T)->T{return a;}',
