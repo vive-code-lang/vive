@@ -658,3 +658,98 @@
  
  #endif /* CONFIG_HARDCODED_TABLES */
  #endif /* AVCODEC_MPEGAUDIODEC_COMMON_TABLEGEN_H */
+--- a/libavcodec/mpegaudiodsp.c
++++ b/libavcodec/mpegaudiodsp.c
+@@ -24,11 +24,20 @@
+ #include "mpegaudio.h"
+ #include "mpegaudiodsp.h"
+ #include "dct32.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "libavutil/avassert.h"
++#include "vive_mpa_windows.h"
++#endif
+ 
+ static AVOnce mpadsp_table_init = AV_ONCE_INIT;
+ 
+ static av_cold void mpadsp_init_tabs(void)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_windows_mdct((uint8_t *)ff_mdct_win_fixed, sizeof(ff_mdct_win_fixed),
++                                     (uint8_t *)ff_mdct_win_float, sizeof(ff_mdct_win_float),
++                                     HAVE_BIGENDIAN));
++#else
+     int i, j;
+     /* compute mdct windows */
+     for (i = 0; i < 36; i++) {
+@@ -72,6 +81,7 @@
+             ff_mdct_win_fixed[j + 4][i + 1] = -ff_mdct_win_fixed[j][i + 1];
+         }
+     }
++#endif
+ 
+ #if ARCH_X86
+     ff_mpadsp_init_x86_tabs();
+--- a/libavcodec/mpegaudiodsp_template.c
++++ b/libavcodec/mpegaudiodsp_template.c
+@@ -25,6 +25,10 @@
+ #include "libavutil/thread.h"
+ 
+ #include "dct32.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "libavutil/avassert.h"
++#include "vive_mpa_windows.h"
++#endif
+ #include "mathops.h"
+ #include "mpegaudiodsp.h"
+ #include "mpegaudio.h"
+@@ -196,6 +200,10 @@
+ 
+ static av_cold void mpa_synth_init(MPA_INT *window)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_windows_synthesis((uint8_t *)window, sizeof(RENAME(ff_mpa_synth_window)),
++                                          HAVE_BIGENDIAN, USE_FLOATS));
++#else
+     int i, j;
+ 
+     /* max = 18760, max sum over all 16 coefs : 44736 */
+@@ -221,6 +229,7 @@
+     for(i=0; i < 8; i++)
+         for(j=0; j < 16; j++)
+             window[512+128+16*i+j] = window[64*i+48-j];
++#endif
+ }
+ 
+ static av_cold void mpa_synth_window_init(void)
+--- a/libavcodec/x86/mpegaudiodsp.c
++++ b/libavcodec/x86/mpegaudiodsp.c
+@@ -28,6 +28,10 @@
+ #include "libavutil/x86/asm.h"
+ #include "libavutil/x86/cpu.h"
+ #include "libavcodec/mpegaudiodsp.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "libavutil/avassert.h"
++#include "vive_mpa_windows.h"
++#endif
+ 
+ #define DECL(CPU)\
+ static void imdct36_blocks_ ## CPU(float *out, float *buf, float *in, int count, int switch_point, int block_type);\
+@@ -241,6 +245,10 @@
+ 
+ av_cold void ff_mpadsp_init_x86_tabs(void)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_windows_packed((const uint8_t *)ff_mdct_win_float, sizeof(ff_mdct_win_float),
++                                       (uint8_t *)mdct_win_sse, sizeof(mdct_win_sse)));
++#else
+     int i, j;
+     for (j = 0; j < 4; j++) {
+         for (i = 0; i < 40; i ++) {
+@@ -254,6 +262,7 @@
+             mdct_win_sse[1][j][4*i + 3] = ff_mdct_win_float[j + 4][i];
+         }
+     }
++#endif
+ }
+ 
+ av_cold void ff_mpadsp_init_x86(MPADSPContext *s)

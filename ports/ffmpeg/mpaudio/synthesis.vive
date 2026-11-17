@@ -98,6 +98,11 @@ end
 
 places: word
 
+# Fundamental half of the ISO synthesis window. The filter's expanded table
+# above also serves its hot 64-word stride without a reflected lookup per tap.
+fn mpa_synthesis_basis index -> coefficient
+  coefficient = synth_window[index]
+
 private fn synth_read src:bytes at big -> value
   if !big return Word(src.u32le[at])
   return Word(src.u32be[at])
