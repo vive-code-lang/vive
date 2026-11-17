@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "92bd466ce9179154ec38369b5087af696d81da10",
+  "reviewed_commit": "9789c2d0edae185538fdbc4f323ad06bf5c378f8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review the ordered field cursor and per-field failure publication in S-FRAME-001"
+  "review_reason": "Review field projection for local mobile resources and record aliases in S-FRAME-001"
 }
