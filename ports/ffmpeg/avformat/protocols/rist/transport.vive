@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's Reliable Internet Stream Transport adapter.
+places: word
+arithmetic wrapping
+
+extern c configure_log job -> result = ff_vive_rist_logging
+extern c create job writing -> status = ff_vive_rist_create
+extern c defaults job -> status = ff_vive_rist_defaults
+extern c parse job -> status = ff_vive_rist_parse
+extern c set_fifo job -> status = ff_vive_rist_fifo
+extern c query_secret job -> option_bits supplied peer_bits peer_secret = ff_vive_rist_settings
+extern c set_secret job = ff_vive_rist_secret
+extern c set_encryption job bits = ff_vive_rist_key
+extern c recovery job time = ff_vive_rist_recovery
+extern c packet_limit job size = ff_vive_rist_max
+extern c attach_peer job -> status = ff_vive_rist_peer
+extern c begin job -> status = ff_vive_rist_start
+extern c release job -> status = ff_vive_rist_release
+extern c notice job kind = ff_vive_rist_notice
+extern c receive job interval -> status length overflow = ff_vive_rist_receive
+extern c copy_payload job length = ff_vive_rist_copy
+extern c release_payload job = ff_vive_rist_free_block
+extern c send_packet job -> status = ff_vive_rist_send
+
+fn rist_error code allocation no_memory external -> status
+  if code == allocation return no_memory
+  return external
+
+fn url_rist_close job allocation no_memory external -> status
+  result = release(job)?
+  if result == 0 return 0
+  return rist_error(result, allocation, no_memory, external)?
+
+fn url_rist_open job read write configured maximum buffer invalid allocation no_memory external -> status
+  if read != 0 && write != 0 return invalid
+  result = configure_log(job)?
+  if result >> 63 != 0 return rist_error(result, allocation, no_memory, external)?
+  if write != 0
+    packet_limit job configured ?
+    result = create(job, 1)?
+    if result >> 63 != 0
+      goto fail
+  if read != 0
+    packet_limit job maximum ?
+    result = create(job, 0)?
+    if result >> 63 != 0
+      goto fail
+  result = defaults(job)?
+  if result >> 63 != 0
+    goto fail
+  result = parse(job)?
+  if result >> 63 != 0
+    goto fail
+  if read != 0
+    result = set_fifo(job)?
+    if result != 0
+      goto fail
+  option, supplied, peer, present = query_secret(job)?
+  encrypted = if option == 128 || option == 256 then 1 else 0
+  peer_encrypted = if peer == 128 || peer == 256 then 1 else 0
+  if (encrypted != 0 && supplied == 0) || (peer_encrypted != 0 && present == 0)
+    notice job 0 ?
+    result = release(job)?
+    return invalid
+  if supplied != 0 && present == 0
+    set_secret job ?
+  if supplied != 0 && encrypted != 0
+    set_encryption job option ?
+  if buffer != 0
+    recovery job buffer ?
+  result = attach_peer(job)?
+  if result >> 63 != 0
+    goto fail
+  result = begin(job)?
+  if result >> 63 != 0
+    goto fail
+  return 0
+  fail:
+  closed = release(job)?
+  return rist_error(result, allocation, no_memory, external)?
+
+fn url_rist_read job capacity maximum nonfatal interval again io allocation no_memory external -> status
+  result, length, overflow = receive(job, interval)?
+  if result >> 63 != 0 return rist_error(result, allocation, no_memory, external)?
+  if result == 0 return again
+  if length > maximum
+    result = external
+  else if overflow != 0 && nonfatal == 0
+    notice job 1 ?
+    result = io
+  else
+    result = min(length, capacity)
+    copy_payload job result ?
+  release_payload job ?
+  return result
+
+fn url_rist_write job allocation no_memory external -> status
+  result = send_packet(job)?
+  if result >> 63 != 0 return rist_error(result, allocation, no_memory, external)?
+  return result
