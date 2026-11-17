@@ -8,14 +8,9 @@ import finite.vive
 private fn di32_sum(edit x bx y by z bz u au v av:f32) -> out:f32
   let p:f32
   fp.mul(out, x, bx)
-  fp.mul(p, y, by)
-  fp.add(out, out, p)
-  fp.mul(p, z, bz)
-  fp.add(out, out, p)
-  fp.mul(p, u, au)
-  fp.add(out, out, p)
-  fp.mul(p, v, av)
-  fp.add(out, out, p)
+  static for (source, target) in [(y, by), (z, bz), (u, au), (v, av)]
+    fp.mul(p, source, target)
+    fp.add(out, out, p)
 
 fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix disabled big:word)
   let raw:word, a1 a2 b0 b1 b2 wet dry i1 i2 o1 o2 x y m term:f32
@@ -28,28 +23,19 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
   if separate != 0
     guard separate == n
   invoke biquad_finite_row(.., n, 16, 4, big) ?
-  fp.from_bits(a1, ab1) ?
-  fp.neg(a1, a1)
-  fp.from_bits(a2, ab2) ?
-  fp.neg(a2, a2)
+  static for (source, ab) in [(a1, ab1), (a2, ab2)]
+    fp.from_bits(source, ab) ?
+    fp.neg(source, source)
   fp.from_bits(b0, bb0) ?
   fp.from_bits(b1, bb1) ?
   fp.from_bits(b2, bb2) ?
   fp.from_bits(wet, mix) ?
   fp.from_bits(dry, 0x3f800000) ?
   fp.sub(dry, dry, wet)
-  invoke read_u32_order(cache, 0, big, raw) ?
-  fp.from_bits(i1, raw) ?
-  drop(raw)
-  invoke read_u32_order(cache, 4, big, raw) ?
-  fp.from_bits(i2, raw) ?
-  drop(raw)
-  invoke read_u32_order(cache, 8, big, raw) ?
-  fp.from_bits(o1, raw) ?
-  drop(raw)
-  invoke read_u32_order(cache, 12, big, raw) ?
-  fp.from_bits(o2, raw) ?
-  drop(raw)
+  static for (offset, source) in [(0, i1), (4, i2), (8, o1), (12, o2)]
+    invoke read_u32_order(cache, offset, big, raw) ?
+    fp.from_bits(source, raw) ?
+    drop(raw)
   tail = n & 0xfffffffffffffff8
   at = 0
   while at < n
@@ -79,11 +65,6 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
     fp.from_bits(o1, stage) ?
     drop raw, y
     at +%= 4
-  fp.bits(stage, i1)
-  write_u32_order(cache, 0, big, stage)?
-  fp.bits(stage, i2)
-  write_u32_order(cache, 4, big, stage)?
-  fp.bits(stage, o1)
-  write_u32_order(cache, 8, big, stage)?
-  fp.bits(stage, o2)
-  write_u32_order(cache, 12, big, stage)?
+  static for (source, offset) in [(i1, 0), (i2, 4), (o1, 8), (o2, 12)]
+    fp.bits(stage, source)
+    write_u32_order(cache, offset, big, stage)?

@@ -207,12 +207,10 @@ fn pnm_encode(src, edit dst, kind width height bits) -> written
   pos = 2
   dst[pos] = 10
   pos = 3
-  pnm_put_uint(dst, edit pos, width)?
-  dst[pos] = 32
-  pos +%= 1
-  pnm_put_uint(dst, edit pos, height)?
-  dst[pos] = 10
-  pos +%= 1
+  static for (source, offset) in [(width, 32), (height, 10)]
+    pnm_put_uint(dst, edit pos, source)?
+    dst[pos] = offset
+    pos +%= 1
   if kind != 4
     pnm_put_uint(dst, edit pos, limit)?
     dst[pos] = 10

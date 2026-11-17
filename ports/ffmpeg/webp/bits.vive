@@ -65,12 +65,10 @@ fn webp_tree(edit dst, edit pos, first variable shift)
     webp_put(dst, edit pos, ch, w)?
     return
   # Normal code, 12 code-length-code lengths; only the 12th (symbol 8) is 1.
-  v = 0
-  w = 1
-  webp_put(dst, edit pos, v, w)?
-  v = 8
-  w = 4
-  webp_put(dst, edit pos, v, w)?
+  static for (offset, width) in [(0, 1), (8, 4)]
+    v = offset
+    w = width
+    webp_put(dst, edit pos, v, w)?
   v = 0
   w = 3
   i = 0
@@ -81,9 +79,7 @@ fn webp_tree(edit dst, edit pos, first variable shift)
   static for field in [v, w]
     field = 1
     webp_put(dst, edit pos, v, w)?
-  v = 3
-  w = 3
-  webp_put(dst, edit pos, v, w)?
-  v = 254
-  w = 8
-  webp_put(dst, edit pos, v, w)?
+  static for (offset, width) in [(3, 3), (254, 8)]
+    v = offset
+    w = width
+    webp_put(dst, edit pos, v, w)?

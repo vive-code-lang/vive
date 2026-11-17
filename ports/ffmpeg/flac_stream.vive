@@ -41,21 +41,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
   guard 128 <= n
   n = src.len
   guard n <= 0x1fffffffffffffff
-  bytes.read(stage, state, 0, u64le) ?
-  bytes.read(pos, state, 8, u64le) ?
-  bytes.read(block, state, 16, u64le) ?
-  bytes.read(mode, state, 24, u64le) ?
-  bytes.read(plane, state, 32, u64le) ?
-  bytes.read(depth, state, 40, u64le) ?
-  bytes.read(kind, state, 48, u64le) ?
-  bytes.read(order, state, 56, u64le) ?
-  bytes.read(paramBits, state, 64, u64le) ?
-  bytes.read(parts, state, 72, u64le) ?
-  bytes.read(partSize, state, 80, u64le) ?
-  bytes.read(part, state, 88, u64le) ?
-  bytes.read(remaining, state, 96, u64le) ?
-  bytes.read(param, state, 104, u64le) ?
-  bytes.read(zeros, state, 112, u64le) ?
+  read state[0] u64le(stage, pos, block, mode, plane, depth, kind, order, paramBits, parts, partSize, part, remaining, param, zeros)
   start = 0
   if stage != 0
     # These are the RFC maxima of a reachable checkpoint. Bound externally
@@ -236,19 +222,5 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
   need_bits:
   target = (target +% 7 >> 3) +% 2
   save:
-  bytes.write(state, 0, u64le, stage) ?
-  bytes.write(state, 8, u64le, pos) ?
-  bytes.write(state, 16, u64le, block) ?
-  bytes.write(state, 24, u64le, mode) ?
-  bytes.write(state, 32, u64le, plane) ?
-  bytes.write(state, 40, u64le, depth) ?
-  bytes.write(state, 48, u64le, kind) ?
-  bytes.write(state, 56, u64le, order) ?
-  bytes.write(state, 64, u64le, paramBits) ?
-  bytes.write(state, 72, u64le, parts) ?
-  bytes.write(state, 80, u64le, partSize) ?
-  bytes.write(state, 88, u64le, part) ?
-  bytes.write(state, 96, u64le, remaining) ?
-  bytes.write(state, 104, u64le, param) ?
-  bytes.write(state, 112, u64le, zeros) ?
+  write state[0] u64le(stage, pos, block, mode, plane, depth, kind, order, paramBits, parts, partSize, part, remaining, param, zeros)
   return 0, target

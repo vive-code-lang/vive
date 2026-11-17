@@ -18,12 +18,10 @@ fn biquad_normalize(edit a b:mutbytes, normalize big)
   static for field in [a, b]
     n = field.len
     guard 24 <= n
-  invoke tap(a, 0, big, a0) ?
-  invoke tap(a, 8, big, a1) ?
-  invoke tap(a, 16, big, a2) ?
-  invoke tap(b, 0, big, b0) ?
-  invoke tap(b, 8, big, b1) ?
-  invoke tap(b, 16, big, b2) ?
+  static for (source, target, value, field) in [(a, a0, a1, a2), (b, b0, b1, b2)]
+    invoke tap(source, 0, big, target) ?
+    invoke tap(source, 8, big, value) ?
+    invoke tap(source, 16, big, field) ?
   static for field in [a1, a2, b0, b1, b2, a0]
     fp.div(field, field, a0)
   guard normalize != 0 else save
@@ -38,12 +36,8 @@ fn biquad_normalize(edit a b:mutbytes, normalize big)
   static for b in [b0, b1, b2]
     fp.mul(b, b, factor)
   save:
-  invoke put_tap(a, 0, big, a0) ?
-  invoke put_tap(a, 8, big, a1) ?
-  invoke put_tap(a, 16, big, a2) ?
-  invoke put_tap(b, 0, big, b0) ?
-  invoke put_tap(b, 8, big, b1) ?
-  invoke put_tap(b, 16, big, b2) ?
+  static for (source, offset, target) in [(a, 0, a0), (a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
+    invoke put_tap(source, offset, big, target) ?
 
 # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
 fn biquad_transform(edit a b:mutbytes, mode big)
@@ -51,11 +45,8 @@ fn biquad_transform(edit a b:mutbytes, mode big)
   static for field in [a, b]
     n = field.len
     guard 24 <= n
-  invoke tap(a, 8, big, a1) ?
-  invoke tap(a, 16, big, a2) ?
-  invoke tap(b, 0, big, b0) ?
-  invoke tap(b, 8, big, b1) ?
-  invoke tap(b, 16, big, b2) ?
+  static for (source, offset, target) in [(a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
+    invoke tap(source, offset, big, target) ?
   if mode == 4
     fp.from_bits(one, 0x3ff0000000000000)
     fp.add(tmp, one, a2)
@@ -81,11 +72,8 @@ fn biquad_transform(edit a b:mutbytes, mode big)
   fp.bits(n, b0)
   fp.from_bits(v2, n)
   save:
-  invoke put_tap(a, 8, big, first) ?
-  invoke put_tap(a, 16, big, second) ?
-  invoke put_tap(b, 0, big, v0) ?
-  invoke put_tap(b, 8, big, v1) ?
-  invoke put_tap(b, 16, big, v2) ?
+  static for (source, offset, target) in [(a, 8, first), (a, 16, second), (b, 0, v0), (b, 8, v1), (b, 16, v2)]
+    invoke put_tap(source, offset, big, target) ?
 
 fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big)
   let bits, wide:f64, small:f32

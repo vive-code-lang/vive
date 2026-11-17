@@ -91,12 +91,10 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   i +%= 1
   guard i < 3 -> wide_pair, done
   narrow:
-  f1 = a +% 4
-  vp8_signed_clip(edit f1)?
-  sar(f1, f1, 3, 64)
-  f2 = a +% 3
-  vp8_signed_clip(edit f2)?
-  sar(f2, f2, 3, 64)
+  static for (source, offset) in [(f1, 4), (f2, 3)]
+    source = a +% offset
+    vp8_signed_clip(edit source)?
+    sar(source, source, 3, 64)
   at = edge -% step
   vp8_adjust(img, at, f2)?
   delta = 0 -% f1

@@ -170,12 +170,9 @@ private fn jpeg_geometry(edit state)
     divmod(pw, rem, tmp, mh) ?
     tmp = h *% pv +% mv -% 1
     divmod(ht, rem, tmp, mv) ?
-    at = base +% 7
-    state[at] = offset
-    at = base +% 8
-    state[at] = pw
-    at = base +% 9
-    state[at] = ht
+    static for (width, source) in [(7, offset), (8, pw), (9, ht)]
+      at = base +% width
+      state[at] = source
     offset +%= pw *% ht
     i +%= 1
   until i >= n
@@ -208,12 +205,9 @@ private fn jpeg_lossless_sizes(edit state)
     vf = state[at]?
     cols = nx *% hf
     ring_rows = vf +% 1
-    at = i +% 360
-    state[at] = total
-    at = i +% 364
-    state[at] = cols
-    at = i +% 368
-    state[at] = ring_rows
+    static for (offset, source) in [(360, total), (364, cols), (368, ring_rows)]
+      at = i +% offset
+      state[at] = source
     total +%= ring_rows *% cols
     i +%= 1
   until i >= n

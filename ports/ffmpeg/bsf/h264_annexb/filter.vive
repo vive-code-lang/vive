@@ -155,12 +155,10 @@ private fn release_cache(take entry:AnnexCache)
 
 fn annexb_close(job) -> done
   let sps pps:AnnexCache
-  h = job
-  part = 0
-  pack(sps, h, part)
-  h = job
-  part = 1
-  pack(pps, h, part)
+  static for (offset, source) in [(0, sps), (1, pps)]
+    h = job
+    part = offset
+    pack(source, h, part)
   invoke release_cache(sps) either
   invoke release_cache(pps) ?
   done = 1

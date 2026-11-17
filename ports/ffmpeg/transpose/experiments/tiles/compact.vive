@@ -132,22 +132,16 @@ private fn square8_1: square8_1_signature
   r4, r5, r6, r7 = read_four_words(src, edit s, srcStep)?
   shift = 8
   mask = 0x00ff00ff00ff00ff
-  transpose_pair(edit r0, edit r1, shift, mask)?
-  transpose_pair(edit r2, edit r3, shift, mask)?
-  transpose_pair(edit r4, edit r5, shift, mask)?
-  transpose_pair(edit r6, edit r7, shift, mask)?
+  static for (source, target) in [(r0, r1), (r2, r3), (r4, r5), (r6, r7)]
+    transpose_pair(edit source, edit target, shift, mask)?
   shift = 16
   mask = 0x0000ffff0000ffff
-  transpose_pair(edit r0, edit r2, shift, mask)?
-  transpose_pair(edit r1, edit r3, shift, mask)?
-  transpose_pair(edit r4, edit r6, shift, mask)?
-  transpose_pair(edit r5, edit r7, shift, mask)?
+  static for (source, target) in [(r0, r2), (r1, r3), (r4, r6), (r5, r7)]
+    transpose_pair(edit source, edit target, shift, mask)?
   shift = 32
   mask = 0xffffffff
-  transpose_pair(edit r0, edit r4, shift, mask)?
-  transpose_pair(edit r1, edit r5, shift, mask)?
-  transpose_pair(edit r2, edit r6, shift, mask)?
-  transpose_pair(edit r3, edit r7, shift, mask)?
+  static for (source, target) in [(r0, r4), (r1, r5), (r2, r6), (r3, r7)]
+    transpose_pair(edit source, edit target, shift, mask)?
   write_four_words(dst, edit d, step, r0, r1, r2, r3)?
   write_four_words(dst, edit d, step, r4, r5, r6, r7)?
 
@@ -156,14 +150,11 @@ private fn square4_2: square8_1_signature
   last = 3
   s, d, step = tile_origin(s0, d0, colStep, dstStep, last)?
   a, b, c, e = read_four_words(src, edit s, srcStep)?
-  shift = 16
-  mask = 0x0000ffff0000ffff
-  transpose_pair(edit a, edit b, shift, mask)?
-  transpose_pair(edit c, edit e, shift, mask)?
-  shift = 32
-  mask = 0xffffffff
-  transpose_pair(edit a, edit c, shift, mask)?
-  transpose_pair(edit b, edit e, shift, mask)?
+  static for (offset, width, source, target) in [(16, 0x0000ffff0000ffff, b, c), (32, 0xffffffff, c, b)]
+    shift = offset
+    mask = width
+    transpose_pair(edit a, edit source, shift, mask)?
+    transpose_pair(edit target, edit e, shift, mask)?
   write_four_words(dst, edit d, step, a, b, c, e)?
 
 # Name the sixteen pixels by input row and column; emit one column per output row.
@@ -173,14 +164,10 @@ private fn square4_3: square8_1_signature
   let s d step
   last = 3
   s, d, step = tile_origin(s0, d0, colStep, dstStep, last)?
-  p00, p01, p02, p03 = read_rgb4(src, edit s, srcStep)?
-  p10, p11, p12, p13 = read_rgb4(src, edit s, srcStep)?
-  p20, p21, p22, p23 = read_rgb4(src, edit s, srcStep)?
-  p30, p31, p32, p33 = read_rgb4(src, edit s, srcStep)?
-  write_rgb4(dst, edit d, step, p00, p10, p20, p30)?
-  write_rgb4(dst, edit d, step, p01, p11, p21, p31)?
-  write_rgb4(dst, edit d, step, p02, p12, p22, p32)?
-  write_rgb4(dst, edit d, step, p03, p13, p23, p33)?
+  static for (source, target, value, field) in [(p00, p01, p02, p03), (p10, p11, p12, p13), (p20, p21, p22, p23), (p30, p31, p32, p33)]
+    source, target, value, field = read_rgb4(src, edit s, srcStep)?
+  static for (source, target, value, field) in [(p00, p10, p20, p30), (p01, p11, p21, p31), (p02, p12, p22, p32), (p03, p13, p23, p33)]
+    write_rgb4(dst, edit d, step, source, target, value, field)?
 
 # Each word holds two pixels. Exchange 32-bit lanes between adjacent rows,
 # then pair the upper and lower halves of each output column.
@@ -189,20 +176,14 @@ private fn square4_4: square8_1_signature
   let s d step
   last = 3
   s, d, step = tile_origin(s0, d0, colStep, dstStep, last)?
-  a0, a1 = read_pair(src, edit s, srcStep)?
-  b0, b1 = read_pair(src, edit s, srcStep)?
-  c0, c1 = read_pair(src, edit s, srcStep)?
-  e0, e1 = read_pair(src, edit s, srcStep)?
+  static for (source, target) in [(a0, a1), (b0, b1), (c0, c1), (e0, e1)]
+    source, target = read_pair(src, edit s, srcStep)?
   shift = 32
   mask = 0xffffffff
-  transpose_pair(edit a0, edit b0, shift, mask)?
-  transpose_pair(edit a1, edit b1, shift, mask)?
-  transpose_pair(edit c0, edit e0, shift, mask)?
-  transpose_pair(edit c1, edit e1, shift, mask)?
-  write_pair(dst, edit d, step, a0, c0)?
-  write_pair(dst, edit d, step, b0, e0)?
-  write_pair(dst, edit d, step, a1, c1)?
-  write_pair(dst, edit d, step, b1, e1)?
+  static for (source, target) in [(a0, b0), (a1, b1), (c0, e0), (c1, e1)]
+    transpose_pair(edit source, edit target, shift, mask)?
+  static for (source, target) in [(a0, c0), (b0, e0), (a1, c1), (b1, e1)]
+    write_pair(dst, edit d, step, source, target)?
 
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical

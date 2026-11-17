@@ -22,9 +22,8 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
   gif_signature(src)?
   static for field in [width, height]
     bytes.read(field, src, GifScreen.field) ?
-  bytes.read(flags, src, GifScreen.packed) ?
-  bytes.read(index, src, GifScreen.background) ?
-  bytes.read(ratio, src, GifScreen.aspect) ?
+  static for (source, target) in [(flags, packed), (index, background), (ratio, aspect)]
+    bytes.read(source, src, GifScreen.target) ?
   invoke gif_color_table_bytes(flags, size) ?
   bg = 0
   found = 0

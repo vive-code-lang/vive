@@ -46,9 +46,8 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
   guard (r0 +% r1 +% r2) == big
   at = 0
   pos = start
-  mp3_pairs(src, edit pos, limit, b0, edit r0, work, edit at)?
-  mp3_pairs(src, edit pos, limit, b1, edit r1, work, edit at)?
-  mp3_pairs(src, edit pos, limit, b2, edit r2, work, edit at)?
+  static for (source, target) in [(b0, r0), (b1, r1), (b2, r2)]
+    mp3_pairs(src, edit pos, limit, source, edit target, work, edit at)?
   quads:
   guard at <= 1144, pos < limit else tail
   invoke mp3_huff_quad(src, pos, limit, q, next, packed) else tail

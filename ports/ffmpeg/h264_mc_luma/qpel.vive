@@ -208,10 +208,9 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   let unit at v
   unit = format(side, depth)?
   guard 3 >= x, 3 >= y
-  select.eq(cols, x, 0, 0, 5)
-  select.eq(rows, y, 0, 0, 5)
-  select.eq(left, x, 0, 0, 2)
-  select.eq(top, y, 0, 0, 2)
+  static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
+    select.eq(source, x, 0, 0, offset)
+    select.eq(target, y, 0, 0, offset)
   left *%= unit
   cols = (cols +% side) *% unit
   rows +%= side

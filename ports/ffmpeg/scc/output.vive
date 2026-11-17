@@ -24,9 +24,8 @@ private fn scc_field(edit out, pos val, edit next)
 # C narrows minutes and seconds to an int before taking their signed remainder.
 fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   let hd md sd msec q1 mm q2 ss fd r1 r2 r3
-  invoke signed_divmod(pts, 3600000, hd, r1) ?
-  invoke signed_divmod(pts, 60000, md, r2) ?
-  invoke signed_divmod(pts, 1000, sd, msec) ?
+  static for (offset, source, target) in [(3600000, hd, r1), (60000, md, r2), (1000, sd, msec)]
+    invoke signed_divmod(pts, offset, source, target) ?
   sext(hours, hd, 32)
   sext(minutes, md, 32)
   sext(seconds, sd, 32)
@@ -78,18 +77,13 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
     guard a == 128 else emit
     guard b != 128 else loop
     emit:
-    hi = a >> 4
-    lo = a & 15
-    scc_hex(hi, edit ch)?
-    out.u8[0] = ch
-    scc_hex(lo, edit ch)?
-    out.u8[1] = ch
-    hi = b >> 4
-    lo = b & 15
-    scc_hex(hi, edit ch)?
-    out.u8[2] = ch
-    scc_hex(lo, edit ch)?
-    out.u8[3] = ch
+    static for (source, offset, width) in [(a, 0, 1), (b, 2, 3)]
+      hi = source >> 4
+      lo = source & 15
+      scc_hex(hi, edit ch)?
+      out.u8[offset] = ch
+      scc_hex(lo, edit ch)?
+      out.u8[width] = ch
     next = p
     found = 1
     i = (count & 0xffffffff) -% 1

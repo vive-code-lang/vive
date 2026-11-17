@@ -125,10 +125,8 @@ private fn enc_next(x order, edit h0 h1 h2 h3) -> z
   h1 = a
   h2 = b
   h3 = c
-  select.eq(z, order, 0, x, a)
-  select.eq(z, order, 2, b, z)
-  select.eq(z, order, 3, c, z)
-  select.eq(z, order, 4, d, z)
+  static for (offset, source, target) in [(0, x, a), (2, b, z), (3, c, z), (4, d, z)]
+    select.eq(z, order, offset, source, target)
   invoke enc_fold(z) -> done, impossible
   done:
   return
@@ -173,16 +171,9 @@ fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   best = n *% width +% 8
   choice = 1
   k = 0
-  order = 0
-  invoke enc_consider(.., s0, best, choice, k) ?
-  order = 1
-  invoke enc_consider(.., s1, best, choice, k) ?
-  order = 2
-  invoke enc_consider(.., s2, best, choice, k) ?
-  order = 3
-  invoke enc_consider(.., s3, best, choice, k) ?
-  order = 4
-  invoke enc_consider(.., s4, best, choice, k) ?
+  static for (offset, source) in [(0, s0), (1, s1), (2, s2), (3, s3), (4, s4)]
+    order = offset
+    invoke enc_consider(.., source, best, choice, k) ?
   kind = choice
   rice = k
   bits = best

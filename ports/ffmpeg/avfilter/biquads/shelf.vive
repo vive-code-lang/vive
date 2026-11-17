@@ -51,12 +51,10 @@ fn biquad_shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
     goto weights
   fp.add(alpha, n, root)
   weights:
-  fp.mul(beta0, minus, alpha)
-  fp.add(beta0, plus, beta0)
-  fp.mul(beta0, beta0, half)
-  fp.mul(beta1, plus, alpha)
-  fp.add(beta1, minus, beta1)
-  fp.mul(beta1, beta1, half)
+  static for (beta, source, target) in [(beta0, minus, plus), (beta1, plus, minus)]
+    fp.mul(beta, source, alpha)
+    fp.add(beta, target, beta)
+    fp.mul(beta, beta, half)
   fp.mul(a0, ro, alpha)
   fp.add(a0, one, a0)
   fp.mul(temp, ro, beta1)
@@ -160,12 +158,10 @@ fn biquad_tilt_gain(edit b:mutbytes, gain_bits big)
   n = b.len
   guard 24 <= n
   fp.from_bits(gain, gain_bits)
-  invoke read_u64_order(b, 0, big, raw) ?
-  fp.from_bits(b0, raw)
-  drop(raw)
-  invoke read_u64_order(b, 8, big, raw) ?
-  fp.from_bits(b1, raw)
-  drop(raw)
+  static for (offset, source) in [(0, b0), (8, b1)]
+    invoke read_u64_order(b, offset, big, raw) ?
+    fp.from_bits(source, raw)
+    drop(raw)
   invoke read_u64_order(b, 16, big, raw) ?
   fp.from_bits(b2, raw)
   static for b in [b0, b1, b2]

@@ -60,8 +60,8 @@ fn mp3_huff_pair(src, start limit book) -> next x y
   invoke mp3_huff_linbits(linbits) ?
   a = raw >> 4
   b = raw & 15
-  sx = mp3_signed_magnitude(src, edit pos, limit, linbits, edit a)?
-  sy = mp3_signed_magnitude(src, edit pos, limit, linbits, edit b)?
+  static for (source, target) in [(sx, a), (sy, b)]
+    source = mp3_signed_magnitude(src, edit pos, limit, linbits, edit target)?
   return pos, sx, sy
 
 # Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first

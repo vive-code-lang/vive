@@ -95,22 +95,16 @@ private fn square8_1: square8_1_signature
   g7_0 = src.u64le[s]
   transShift = 8
   transMask = 0xff00ff00ff00ff
-  transpose_pair(edit g0_0, edit g1_0, transShift, transMask)?
-  transpose_pair(edit g2_0, edit g3_0, transShift, transMask)?
-  transpose_pair(edit g4_0, edit g5_0, transShift, transMask)?
-  transpose_pair(edit g6_0, edit g7_0, transShift, transMask)?
+  static for (source, target) in [(g0_0, g1_0), (g2_0, g3_0), (g4_0, g5_0), (g6_0, g7_0)]
+    transpose_pair(edit source, edit target, transShift, transMask)?
   transShift = 16
   transMask = 0xffff0000ffff
-  transpose_pair(edit g0_0, edit g2_0, transShift, transMask)?
-  transpose_pair(edit g1_0, edit g3_0, transShift, transMask)?
-  transpose_pair(edit g4_0, edit g6_0, transShift, transMask)?
-  transpose_pair(edit g5_0, edit g7_0, transShift, transMask)?
+  static for (source, target) in [(g0_0, g2_0), (g1_0, g3_0), (g4_0, g6_0), (g5_0, g7_0)]
+    transpose_pair(edit source, edit target, transShift, transMask)?
   transShift = 32
   transMask = 0xffffffff
-  transpose_pair(edit g0_0, edit g4_0, transShift, transMask)?
-  transpose_pair(edit g1_0, edit g5_0, transShift, transMask)?
-  transpose_pair(edit g2_0, edit g6_0, transShift, transMask)?
-  transpose_pair(edit g3_0, edit g7_0, transShift, transMask)?
+  static for (source, target) in [(g0_0, g4_0), (g1_0, g5_0), (g2_0, g6_0), (g3_0, g7_0)]
+    transpose_pair(edit source, edit target, transShift, transMask)?
   static for field in [g0_0, g1_0, g2_0, g3_0, g4_0, g5_0, g6_0]
     dst.u64le[d] = field
     d +%= step
@@ -131,14 +125,11 @@ private fn square4_2: square8_1_signature
     field = src.u64le[s]
     s +%= srcStep
   g3_0 = src.u64le[s]
-  transShift = 16
-  transMask = 0xffff0000ffff
-  transpose_pair(edit g0_0, edit g1_0, transShift, transMask)?
-  transpose_pair(edit g2_0, edit g3_0, transShift, transMask)?
-  transShift = 32
-  transMask = 0xffffffff
-  transpose_pair(edit g0_0, edit g2_0, transShift, transMask)?
-  transpose_pair(edit g1_0, edit g3_0, transShift, transMask)?
+  static for (offset, width, source, target) in [(16, 0xffff0000ffff, g1_0, g2_0), (32, 0xffffffff, g2_0, g1_0)]
+    transShift = offset
+    transMask = width
+    transpose_pair(edit g0_0, edit source, transShift, transMask)?
+    transpose_pair(edit target, edit g3_0, transShift, transMask)?
   static for field in [g0_0, g1_0, g2_0]
     dst.u64le[d] = field
     d +%= step
@@ -199,39 +190,18 @@ private fn square4_3: square8_1_signature
   t <<%= 16
   b3_2 ^= t
   b3_3 = b >> 8
-  a = b1_0 <<% 24
-  a ^= b0_0
-  t = b2_0 <<% 48
-  a ^= t
-  b = b2_0 >> 16
-  t = b3_0 <<% 8
-  b ^= t
-  dst.u64le[d] = a
-  t = d +% 8
-  dst.u32le[t] = b
-  d +%= step
-  a = b1_1 <<% 24
-  a ^= b0_1
-  t = b2_1 <<% 48
-  a ^= t
-  b = b2_1 >> 16
-  t = b3_1 <<% 8
-  b ^= t
-  dst.u64le[d] = a
-  t = d +% 8
-  dst.u32le[t] = b
-  d +%= step
-  a = b1_2 <<% 24
-  a ^= b0_2
-  t = b2_2 <<% 48
-  a ^= t
-  b = b2_2 >> 16
-  t = b3_2 <<% 8
-  b ^= t
-  dst.u64le[d] = a
-  t = d +% 8
-  dst.u32le[t] = b
-  d +%= step
+  static for (source, target, value, field) in [(b1_0, b0_0, b2_0, b3_0), (b1_1, b0_1, b2_1, b3_1), (b1_2, b0_2, b2_2, b3_2)]
+    a = source <<% 24
+    a ^= target
+    t = value <<% 48
+    a ^= t
+    b = value >> 16
+    t = field <<% 8
+    b ^= t
+    dst.u64le[d] = a
+    t = d +% 8
+    dst.u32le[t] = b
+    d +%= step
   a = b1_3 <<% 24
   a ^= b0_3
   t = b2_3 <<% 48
@@ -270,30 +240,15 @@ private fn square4_4: square8_1_signature
   g3_0 = src.u64le[s]
   t = s +% 8
   g3_1 = src.u64le[t]
-  transShift = 32
-  transMask = 0xffffffff
-  transpose_pair(edit g0_0, edit g1_0, transShift, transMask)?
-  transShift = 32
-  transMask = 0xffffffff
-  transpose_pair(edit g0_1, edit g1_1, transShift, transMask)?
-  transShift = 32
-  transMask = 0xffffffff
-  transpose_pair(edit g2_0, edit g3_0, transShift, transMask)?
-  transShift = 32
-  transMask = 0xffffffff
-  transpose_pair(edit g2_1, edit g3_1, transShift, transMask)?
-  dst.u64le[d] = g0_0
-  t = d +% 8
-  dst.u64le[t] = g2_0
-  d +%= step
-  dst.u64le[d] = g1_0
-  t = d +% 8
-  dst.u64le[t] = g3_0
-  d +%= step
-  dst.u64le[d] = g0_1
-  t = d +% 8
-  dst.u64le[t] = g2_1
-  d +%= step
+  static for (source, target) in [(g0_0, g1_0), (g0_1, g1_1), (g2_0, g3_0), (g2_1, g3_1)]
+    transShift = 32
+    transMask = 0xffffffff
+    transpose_pair(edit source, edit target, transShift, transMask)?
+  static for (source, target) in [(g0_0, g2_0), (g1_0, g3_0), (g0_1, g2_1)]
+    dst.u64le[d] = source
+    t = d +% 8
+    dst.u64le[t] = target
+    d +%= step
   dst.u64le[d] = g1_1
   t = d +% 8
   dst.u64le[t] = g3_1

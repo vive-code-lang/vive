@@ -8,14 +8,9 @@ places: word
 private fn di_sum(edit x bx y by z bz u au v av:f64) -> result:f64
   let term:f64
   fp.mul(result, x, bx)
-  fp.mul(term, y, by)
-  fp.add(result, result, term)
-  fp.mul(term, z, bz)
-  fp.add(result, result, term)
-  fp.mul(term, u, au)
-  fp.add(result, result, term)
-  fp.mul(term, v, av)
-  fp.add(result, result, term)
+  static for (source, target) in [(y, by), (z, bz), (u, au), (v, av)]
+    fp.mul(term, source, target)
+    fp.add(result, result, term)
 
 private fn di_read(src dst:bytes, separate at big) -> raw
   if separate == 0
@@ -55,15 +50,10 @@ fn biquad_di_f64(src:bytes, edit dst cache:mutbytes, a1bits a2bits b0bits b1bits
   fp.from_bits(wet, mix)
   fp.from_bits(dry, 0x3ff0000000000000)
   fp.sub(dry, dry, wet)
-  invoke read_u64_order(cache, 0, big, bits) ?
-  fp.from_bits(i1, bits)
-  drop(bits)
-  invoke read_u64_order(cache, 8, big, bits) ?
-  fp.from_bits(i2, bits)
-  drop(bits)
-  invoke read_u64_order(cache, 16, big, bits) ?
-  fp.from_bits(o1, bits)
-  drop(bits)
+  static for (offset, source) in [(0, i1), (8, i2), (16, o1)]
+    invoke read_u64_order(cache, offset, big, bits) ?
+    fp.from_bits(source, bits)
+    drop(bits)
   invoke read_u64_order(cache, 24, big, bits) ?
   fp.from_bits(o2, bits)
   at = 0
@@ -101,11 +91,6 @@ fn biquad_di_f64(src:bytes, edit dst cache:mutbytes, a1bits a2bits b0bits b1bits
     fp.from_bits(o2, bits)
     fp.bits(bits, y)
     fp.from_bits(o1, bits)
-  fp.bits(bits, i1)
-  write_u64_order(cache, 0, big, bits)?
-  fp.bits(bits, i2)
-  write_u64_order(cache, 8, big, bits)?
-  fp.bits(bits, o1)
-  write_u64_order(cache, 16, big, bits)?
-  fp.bits(bits, o2)
-  write_u64_order(cache, 24, big, bits)?
+  static for (source, offset) in [(i1, 0), (i2, 8), (o1, 16), (o2, 24)]
+    fp.bits(bits, source)
+    write_u64_order(cache, offset, big, bits)?

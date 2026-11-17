@@ -91,14 +91,11 @@ private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
     u.u8[group] = upred
     v.u8[group] = vpred
     pixels = ypred
-    nibble = second & 15
-    cyuv_delta(yt, nibble, edit ypred)?
-    shifted = ypred <<% 8
-    pixels |= shifted
-    nibble = third & 15
-    cyuv_delta(yt, nibble, edit ypred)?
-    shifted = ypred <<% 16
-    pixels |= shifted
+    static for (source, offset) in [(second, 8), (third, 16)]
+      nibble = source & 15
+      cyuv_delta(yt, nibble, edit ypred)?
+      shifted = ypred <<% offset
+      pixels |= shifted
     nibble = third >> 4
     cyuv_delta(yt, nibble, edit ypred)?
     shifted = ypred <<% 24

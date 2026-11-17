@@ -67,14 +67,9 @@ private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte 
   let quant dc ac pred precision
   precision = state[11]?
   at = base +% 3
-  quant = state[at]?
-  at = quant +% 16
-  quant = state[at]?
-  at = base +% 4
-  dc = state[at]?
-  at = base +% 5
-  ac = state[at]?
-  at = base +% 6
+  static for (source, target, offset) in [(quant, quant, 16), (quant, base, 4), (dc, base, 5), (ac, base, 6)]
+    source = state[at]?
+    at = target +% offset
   pred = state[at]?
   nz = 0
   invoke jpeg_block(src, precision, quant, dc, ac, pred, pos, byte, left, block, nz) ?

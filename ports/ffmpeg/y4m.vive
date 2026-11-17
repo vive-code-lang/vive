@@ -163,20 +163,9 @@ fn y4m_header(src, edit info:mutbytes) -> first
   invoke y4m_size(..) ?
   if ad == 2147483648
     ad = 0
-  pos = 0
-  invoke write_le32(info, pos, width) ?
-  pos = 4
-  invoke write_le32(info, pos, height) ?
-  pos = 8
-  invoke write_le32(info, pos, fn) ?
-  pos = 12
-  invoke write_le32(info, pos, fd) ?
-  pos = 16
-  invoke write_le32(info, pos, an) ?
-  pos = 20
-  invoke write_le32(info, pos, ad) ?
-  pos = 24
-  invoke write_le32(info, pos, chroma) ?
+  static for (offset, source) in [(0, width), (4, height), (8, fn), (12, fd), (16, an), (20, ad), (24, chroma)]
+    pos = offset
+    invoke write_le32(info, pos, source) ?
   return next
 
 private fn y4m_marker(src, pos) -> payload

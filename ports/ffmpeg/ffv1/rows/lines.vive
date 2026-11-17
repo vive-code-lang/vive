@@ -80,12 +80,10 @@ fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
   guard extra == 0 else five
   guard t != 0 else done
   five:
-  drop(t)
-  t = ffv1_quant(q, three, ll, left, big)?
-  group +%= t
-  drop(t)
-  t = ffv1_quant(q, four, tt, top, big)?
-  group +%= t
+  static for (source, target, value) in [(three, ll, left), (four, tt, top)]
+    drop(t)
+    t = ffv1_quant(q, source, target, value, big)?
+    group +%= t
   done:
   return mid, group
 
@@ -93,11 +91,8 @@ private fn ffv1_neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
   let ll left lt above rt
   i = x +% 1
   j = x +% 2
-  ll = ffv1_sample(row, x, cell, big)?
-  left = ffv1_sample(row, i, cell, big)?
-  lt = ffv1_sample(top, x, cell, big)?
-  above = ffv1_sample(top, i, cell, big)?
-  rt = ffv1_sample(top, j, cell, big)?
+  static for (source, target, value) in [(ll, row, x), (left, row, i), (lt, top, x), (above, top, i), (rt, top, j)]
+    source = ffv1_sample(target, value, cell, big)?
   prediction, ctx = ffv1_pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.

@@ -55,10 +55,9 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
       band2 = (body & 7) +% band1 +% 1
       band2 = min(22, band2)
       base = rateIndex *% 23
-      r0 = base +% band1
-      invoke mp3_long_bands(r0) ?
-      r1 = base +% band2
-      invoke mp3_long_bands(r1) ?
+      static for (source, band) in [(r0, band1), (r1, band2)]
+        source = base +% band
+        invoke mp3_long_bands(source) ?
       goto bands
     mixed = body >> 19 & 1
     t0 = body >> 14 & 31

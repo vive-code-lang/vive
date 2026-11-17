@@ -7,12 +7,9 @@ places a b:mutbytes
 
 fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
   let bits
-  fp.bits(bits, x)
-  write_u64_order(dst, 0, big, bits)?
-  fp.bits(bits, y)
-  write_u64_order(dst, 8, big, bits)?
-  fp.bits(bits, z)
-  write_u64_order(dst, 16, big, bits)?
+  static for (source, offset) in [(x, 0), (y, 8), (z, 16)]
+    fp.bits(bits, source)
+    write_u64_order(dst, offset, big, bits)?
 
 # The native math library supplies exp(-w0) for one pole and cos(w0) for two.
 fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)

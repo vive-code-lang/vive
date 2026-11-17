@@ -343,15 +343,10 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   target = sample & 0x100000
   n = target -% a
   sar(n, n, 6, 32)
-  a +%= n
-  n = target -% b
-  sar(n, n, 4, 32)
-  b +%= n
-  n = b -% c
-  sar(n, n, 4, 32)
-  c +%= n
-  n = c -% d
-  sar(n, n, 4, 32)
+  static for (source, value, field) in [(a, target, b), (b, b, c), (c, c, d)]
+    source +%= n
+    n = value -% field
+    sar(n, n, 4, 32)
   d +%= n
   tmp = d -% e
   sar(tmp, tmp, 4, 32)

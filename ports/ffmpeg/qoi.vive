@@ -241,9 +241,8 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     dr = r -% pr
     dg = g -% pg
     db = b -% pb
-    red = dr +% 2 & 0xff
-    green = dg +% 2 & 0xff
-    blue = db +% 2 & 0xff
+    static for (source, target) in [(red, dr), (green, dg), (blue, db)]
+      source = target +% 2 & 0xff
     guard red < 4, green < 4, blue < 4 else try_luma
     tag = red <<% 4
     tag +%= 0x40

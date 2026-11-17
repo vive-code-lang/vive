@@ -53,18 +53,11 @@ private fn vp8_segments: vp8_signature
 
 private fn vp8_filter_header: vp8_signature
   let v flag
-  p = 128
-  v = vp8_bit(src, edit state, p)?
-  cfg[3] = v
-  drop(v)
-  width = 6
-  v = vp8_literal(src, edit state, width)?
-  cfg[4] = v
-  drop(v)
-  width = 3
-  v = vp8_literal(src, edit state, width)?
-  cfg[5] = v
-  drop(v)
+  static for (source, offset, target, width) in [(p, 128, vp8_bit, 3), (width, 6, vp8_literal, 4), (width, 3, vp8_literal, 5)]
+    source = offset
+    v = target(src, edit state, source)?
+    cfg[width] = v
+    drop(v)
   v = vp8_bit(src, edit state, p)?
   cfg[6] = v
   guard v != 0 else done
@@ -126,18 +119,13 @@ private fn vp8_quantizers: vp8_signature
     factor = 100
     divmod(index, width, index, factor) ?
     index = max(index, 8)
-    cfg.u16le[at] = index
-    at +%= 2
-    index = q +% uvdc
-    max = 117
-    vp8_clip(edit index, max)?
-    invoke vp8_dc_quant(index) ?
-    cfg.u16le[at] = index
-    at +%= 2
-    index = q +% uvac
-    max = 127
-    vp8_clip(edit index, max)?
-    invoke vp8_ac_quant(index) ?
+    static for (source, offset, target) in [(uvdc, 117, vp8_dc_quant), (uvac, 127, vp8_ac_quant)]
+      cfg.u16le[at] = index
+      at +%= 2
+      index = q +% source
+      max = offset
+      vp8_clip(edit index, max)?
+      invoke target(index) ?
     cfg.u16le[at] = index
     s +%= 1
   until s >= 4

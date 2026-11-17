@@ -33,8 +33,8 @@ fn rechunk_clock(n rate fixed num den) -> samples
   next = n +% 1
   scale = 1
   near = 5
-  a = av_rescale_q_rnd(next, rate, scale, num, den, near)?
-  b = av_rescale_q_rnd(n, rate, scale, num, den, near)?
+  static for (source, target) in [(a, next), (b, n)]
+    source = av_rescale_q_rnd(target, rate, scale, num, den, near)?
   samples = a -% b
 
 # Actions are fetch, allocate-and-append, append, split a reference, move whole.

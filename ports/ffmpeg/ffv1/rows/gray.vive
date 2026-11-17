@@ -64,18 +64,15 @@ private fn ffv1_gray_init(q bank row top older, w key)
     signed = 0
     scale:
     v = 5
-    select.le(v, ix, 34, 4, v)
-    select.le(v, ix, 11, 3, v)
-    select.le(v, ix, 4, 2, v)
-    select.le(v, ix, 1, 1, v)
+    static for (offset, width) in [(34, 4), (11, 3), (4, 2), (1, 1)]
+      select.le(v, ix, offset, width, v)
     select.eq(v, ix, 0, 0, v)
     if signed != 0
       v = 0 -% v
     ix = i >> 8
     mul = 0
-    select.eq(mul, ix, 0, 1, mul)
-    select.eq(mul, ix, 1, 11, mul)
-    select.eq(mul, ix, 2, 121, mul)
+    static for (offset, width) in [(0, 1), (1, 11), (2, 121)]
+      select.eq(mul, ix, offset, width, mul)
     v = v *% mul & 65535
     off = i <<% 1
     q.u16le[off] = v

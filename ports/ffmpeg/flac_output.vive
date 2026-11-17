@@ -115,11 +115,8 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   bytes.write(dst, 4, u32be, marker) ?
   static for index in [8, 10]
     bytes.write(dst, index, u16be, block) ?
-  bytes.write(dst, 12, u24be, minFrame) ?
-  bytes.write(dst, 15, u24be, maxFrame) ?
-  bytes.write(dst, 18, u64be, fields) ?
-  bytes.write(dst, 26, u64be, first) ?
-  bytes.write(dst, 34, u64be, second) ?
+  static for (offset, source, target) in [(12, u24be, minFrame), (15, u24be, maxFrame), (18, u64be, fields), (26, u64be, first), (34, u64be, second)]
+    bytes.write(dst, offset, source, target) ?
   if mask != 0
     output_comment(dst, mask, edit digits)?
   return size

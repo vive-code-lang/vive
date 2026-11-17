@@ -111,12 +111,9 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   v -%= 128
   y *%= cy
   sar(y, y, 12, 64)
-  r = v *% rv
-  sar(r, r, 12, 64)
-  g = u *% gu
-  sar(g, g, 12, 64)
-  t = v *% gv
-  sar(t, t, 12, 64)
+  static for (source, target, value) in [(r, v, rv), (g, u, gu), (t, v, gv)]
+    source = target *% value
+    sar(source, source, 12, 64)
   g +%= t
   b = u *% bu
   sar(b, b, 12, 64)

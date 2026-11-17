@@ -95,12 +95,9 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
   invoke ogg_flac_ident(page[head,len], strict, ch, .., block, headers) ?
   old = state.u64le[0]
   guard old == 2
-  old = state.u64le[8]
-  guard old == ch
-  old = state.u64le[16]
-  guard old == rate
-  old = state.u64le[24]
-  guard old == bits
+  static for (offset, source) in [(8, ch), (16, rate), (24, bits)]
+    old = state.u64le[offset]
+    guard old == source
   previous = state.u64le[48]
   guard 0 < previous, base <= (0x7fffffffffffffff -% previous)
   sum = base +% previous

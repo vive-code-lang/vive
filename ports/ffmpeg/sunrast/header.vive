@@ -94,12 +94,8 @@ fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   colors = 768
   head:
   bytes.write(dst, RasterHeader.magic, 0x59a66a95) ?
-  bytes.write(dst, RasterHeader.width, w) ?
-  bytes.write(dst, RasterHeader.height, h) ?
-  bytes.write(dst, RasterHeader.depth, depth) ?
-  bytes.write(dst, RasterHeader.type, kind) ?
-  bytes.write(dst, RasterHeader.map, map) ?
-  bytes.write(dst, RasterHeader.palette, colors) ?
+  static for (source, target) in [(width, w), (height, h), (depth, depth), (type, kind), (map, map), (palette, colors)]
+    bytes.write(dst, RasterHeader.source, target) ?
   guard n != 0 else done
   i = 0
   repeat

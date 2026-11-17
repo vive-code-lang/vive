@@ -21,17 +21,14 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
       count +%= 1
     until mask == 0
     guard count == channels
-  at = base +% 24
-  invoke read_le32(src, at, code) ?
-  at = base +% 28
-  invoke read_le32(src, at, g1) ?
+  static for (offset, source) in [(24, code), (28, g1)]
+    at = base +% offset
+    invoke read_le32(src, at, source) ?
   guard g1 == 0x00100000
-  at = base +% 32
-  invoke read_le32(src, at, g2) ?
-  guard g2 == 0xaa000080
-  at = base +% 36
-  invoke read_le32(src, at, g3) ?
-  guard g3 == 0x719b3800
+  static for (offset, source, width) in [(32, g2, 0xaa000080), (36, g3, 0x719b3800)]
+    at = base +% offset
+    invoke read_le32(src, at, source) ?
+    guard source == width
   # PCM valid bits may leave low padding bits in its container. When the
   # widths round to different byte counts, FFmpeg selects a different codec
   # framing, including Cool Edit's floating-point 24-valid-in-32 form.
@@ -196,18 +193,9 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   data_alignment:
   divmod(frames, tail, data_size, unit) ?
   guard tail == 0
-  at = 0
-  invoke write_le32(info, at, tag) ?
-  at = 4
-  invoke write_le32(info, at, channels) ?
-  at = 8
-  invoke write_le32(info, at, rate) ?
-  at = 12
-  invoke write_le32(info, at, align) ?
-  at = 16
-  invoke write_le32(info, at, data_pos) ?
-  at = 20
-  invoke write_le32(info, at, data_size) ?
+  static for (offset, source) in [(0, tag), (4, channels), (8, rate), (12, align), (16, data_pos), (20, data_size)]
+    at = offset
+    invoke write_le32(info, at, source) ?
   if 28 <= capacity
     at = 24
     invoke write_le32(info, at, mask) ?

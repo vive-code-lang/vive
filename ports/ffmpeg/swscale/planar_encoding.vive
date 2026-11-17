@@ -47,14 +47,11 @@ fn sws_rgb_dot(r g b, edit weights) -> value
   let weight term
   sext(weight, weights, 16)
   value = r *% weight
-  weight = weights >> 16
-  sext(weight, weight, 16)
-  term = g *% weight
-  value +%= term
-  weight = weights >> 32
-  sext(weight, weight, 16)
-  term = b *% weight
-  value +%= term
+  static for (offset, source) in [(16, g), (32, b)]
+    weight = weights >> offset
+    sext(weight, weight, 16)
+    term = source *% weight
+    value +%= term
 
 # Convert the signed 15-bit intermediate from limited to full range. These
 # integer factors map 16..235 luma or 16..240 chroma to 0..255.

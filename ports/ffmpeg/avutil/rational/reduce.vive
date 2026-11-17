@@ -81,10 +81,9 @@ fn av_reduce(num den max) -> rn rd exact
   guard scratch <= limitKey else limit
   oldN = curN
   oldD = curD
-  curN = newN <<% 32
-  sar(curN, curN, 32, 64)
-  curD = newD <<% 32
-  sar(curD, curD, 32, 64)
+  static for (source, target) in [(curN, newN), (curD, newD)]
+    source = target <<% 32
+    sar(source, source, 32, 64)
   n = d
   d = rem
   goto convergent

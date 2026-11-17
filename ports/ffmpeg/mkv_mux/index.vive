@@ -59,12 +59,9 @@ fn mkv_seekhead(edit dst, segment_size info tracks tags cues) -> written
   width = 1
   mark = 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
-  id = 0x1549a966
-  mkv_seek_entry(edit dst, edit cursor, id, segment_size, info)?
-  id = 0x1654ae6b
-  mkv_seek_entry(edit dst, edit cursor, id, segment_size, tracks)?
-  id = 0x1254c367
-  mkv_seek_entry(edit dst, edit cursor, id, segment_size, tags)?
+  static for (offset, source) in [(0x1549a966, info), (0x1654ae6b, tracks), (0x1254c367, tags)]
+    id = offset
+    mkv_seek_entry(edit dst, edit cursor, id, segment_size, source)?
   if cues != 0
     id = 0x1c53bb6b
     mkv_seek_entry(edit dst, edit cursor, id, segment_size, cues)?

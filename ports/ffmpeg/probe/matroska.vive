@@ -82,21 +82,10 @@ fn probe_mkv_track_info(src, start stop) -> uid flags
   out = 0
   id = 0x88
   bit = 1
-  fallback = 1
-  probe_flag(src, start, stop, id, fallback, bit, edit out)?
-  id = 0x55aa
-  bit = 64
-  probe_flag(src, start, stop, id, zero, bit, edit out)?
-  id = 0x55af
-  bit = 8
-  probe_flag(src, start, stop, id, zero, bit, edit out)?
-  id = 0x55ab
-  bit = 128
-  probe_flag(src, start, stop, id, zero, bit, edit out)?
-  id = 0x55ac
-  bit = 256
-  probe_flag(src, start, stop, id, zero, bit, edit out)?
-  id = 0x55ae
+  static for (source, offset, target, width) in [(fallback, 1, fallback, 0x55aa), (bit, 64, zero, 0x55af), (bit, 8, zero, 0x55ab), (bit, 128, zero, 0x55ac), (bit, 256, zero, 0x55ae)]
+    source = offset
+    probe_flag(src, start, stop, id, target, bit, edit out)?
+    id = width
   a = 0
   b = 0
   invoke ebml_find(src, start, stop, id, a, b) ?
@@ -153,10 +142,9 @@ private fn probe_vol_header(src) -> reorder aspectNum aspectDen
   pos = 1
   vo = 0
   flag = 0
-  width = 8
-  probe_bits(src, edit pos, width, edit vo)?
-  width = 1
-  probe_bits(src, edit pos, width, edit flag)?
+  static for (offset, source) in [(8, vo), (1, flag)]
+    width = offset
+    probe_bits(src, edit pos, width, edit source)?
   if flag != 0
     pos +%= 7
   width = 4

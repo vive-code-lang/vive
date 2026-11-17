@@ -9,12 +9,10 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   guard width != 2, width != 4 else extent
   guard width == 8
   extent:
-  size = frames *% width
-  available = src.len
-  guard size <= available
-  size = limit *% width
-  available = dst.len
-  guard size <= available
+  static for (source, target) in [(frames, src), (limit, dst)]
+    size = source *% width
+    available = target.len
+    guard size <= available
   guard frames != 0 else empty
   size = frames *% denom -% fraction +% increment -% 1
   divmod(n, rem, size, increment) ?

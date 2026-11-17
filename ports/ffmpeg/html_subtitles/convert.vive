@@ -94,12 +94,9 @@ private fn close_font(job, stack:bytes, depth)
   invoke byte_find(stack[cur,128], 0, 0, n) ?
   invoke byte_find(stack[last,128], 0, 0, m) ?
   at = cur +% 128
-  size = stack.u32le[at]
-  at = last +% 128
-  prior = stack.u32le[at]
-  at = cur +% 132
-  rgb = stack.u32le[at]
-  at = last +% 132
+  static for (source, target, offset) in [(size, last, 128), (prior, cur, 132), (rgb, last, 132)]
+    source = stack.u32le[at]
+    at = target +% offset
   prior_rgb = stack.u32le[at]
   invoke html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags) ?
   t = flags & 1

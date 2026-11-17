@@ -102,14 +102,11 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   size = 18
   if version != 0x41494646
     size = 24
-  pos +%= 4
-  dst.u32be[pos] = size
-  pos +%= 4
-  dst.u16be[pos] = channels
-  pos +%= 2
-  dst.u32be[pos] = frames
-  pos +%= 4
-  dst.u16be[pos] = bits
+  static for (offset, source, target) in [(4, size, channels), (2, frames, bits)]
+    pos +%= offset
+    dst.u32be[pos] = source
+    pos +%= 4
+    dst.u16be[pos] = target
   pos +%= 2
   exp = 16446
   mant = rate

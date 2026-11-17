@@ -96,10 +96,8 @@ fn wv_file_parameters(data, body first flags, edit prev_rate prev_count prev_mas
   guard 0 < rate, (rate *% factor) < 0x7fffffff
   resolve:
   requested = rate *% factor
-  select.eq(prev_depth, prev_depth, 0, depth, prev_depth)
-  select.eq(prev_count, prev_count, 0, count, prev_count)
-  select.eq(prev_mask, prev_mask, 0, mask, prev_mask)
-  select.eq(prev_rate, prev_rate, 0, requested, prev_rate)
+  static for (source, target) in [(prev_depth, depth), (prev_count, count), (prev_mask, mask), (prev_rate, requested)]
+    select.eq(source, source, 0, target, source)
   guard flags != 0 else commit
   guard depth == prev_depth
   if multi == 0x1800

@@ -152,12 +152,10 @@ private table imdct_cos_frac u32
 end
 
 private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
-  distance = 4
-  stop = 4
-  imdct_prefix(edit hybrid, big, distance, stop)?
-  distance = 8
-  stop = 12
-  imdct_prefix(edit hybrid, big, distance, stop)?
+  static for (offset, width) in [(4, 4), (8, 12)]
+    distance = offset
+    stop = width
+    imdct_prefix(edit hybrid, big, distance, stop)?
   static for index in [0, 4]
     invoke imdct_nine(hybrid[index,68], tmp[index,68], big) ?
   j = 0
@@ -209,16 +207,9 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
 # padded 40-word window row. All caller-visible writes follow admission.
 fn mp3_imdct36_fixed(edit hybrid buf out, win, edit tmp, big) -> written
   guard big <= 1
-  n = hybrid.len
-  guard 72 <= n
-  n = buf.len
-  guard 276 <= n
-  n = out.len
-  guard 2180 <= n
-  n = win.len
-  guard 160 <= n
-  n = tmp.len
-  guard 72 <= n
+  static for (source, offset) in [(hybrid, 72), (buf, 276), (out, 2180), (win, 160), (tmp, 72)]
+    n = source.len
+    guard offset <= n
   imdct36_band(edit hybrid, edit buf, edit out, win, edit tmp, big)?
   written = 18
 

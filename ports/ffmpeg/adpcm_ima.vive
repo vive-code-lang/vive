@@ -47,12 +47,10 @@ private fn ima_nibble(edit predictor index, code)
   invoke ima_step(step) ?
   delta = step >> 3
   flag = code & 1
-  part = (step >> 2) *% flag
-  delta +%= part
-  flag = code >> 1 & 1
-  part = (step >> 1) *% flag
-  delta +%= part
-  flag = code >> 2 & 1
+  static for (offset, width) in [(2, 1), (1, 2)]
+    part = (step >> offset) *% flag
+    delta +%= part
+    flag = code >> width & 1
   part = step *% flag
   delta +%= part
   if (code & 8) == 0

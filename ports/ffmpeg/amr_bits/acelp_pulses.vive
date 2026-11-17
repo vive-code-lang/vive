@@ -19,10 +19,9 @@ private fn acelp_write_pair(edit x y, big base_at other_at base other negative)
   other_y = base_y
   if other < base
     other_y ^= 0x80000000
-  write_u32_order(x, other_at, big, other)?
-  write_u32_order(y, other_at, big, other_y)?
-  write_u32_order(x, base_at, big, base)?
-  write_u32_order(y, base_at, big, base_y)?
+  static for (source, target, value) in [(other_at, other, other_y), (base_at, base, base_y)]
+    write_u32_order(x, source, big, target)?
+    write_u32_order(y, source, big, value)?
 
 private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_bit)
   let even odd
@@ -101,20 +100,12 @@ fn amrnb_eight_pulses(indices, big, edit x y)
   let code p0 p1 p2 p3 p4 p5 p6 p7
   at = 8
   invoke read_u16_order(indices, at, big, code) ?
-  p0, p4, p1 = amrnb_pulse_triplet(code)?
-  drop(code)
-  at +%= 2
-  invoke read_u16_order(indices, at, big, code) ?
-  p2, p6, p5 = amrnb_pulse_triplet(code)?
-  drop(code)
-  at +%= 2
-  invoke read_u16_order(indices, at, big, code) ?
+  static for (source, target, value) in [(p0, p4, p1), (p2, p6, p5)]
+    source, target, value = amrnb_pulse_triplet(code)?
+    drop(code)
+    at +%= 2
+    invoke read_u16_order(indices, at, big, code) ?
   p3, p7 = amrnb_last_pair(code)?
-  track = 0
-  amrnb_eight_track(indices, edit x, edit y, big, track, edit p0, edit p4)?
-  track = 1
-  amrnb_eight_track(indices, edit x, edit y, big, track, edit p1, edit p5)?
-  track = 2
-  amrnb_eight_track(indices, edit x, edit y, big, track, edit p2, edit p6)?
-  track = 3
-  amrnb_eight_track(indices, edit x, edit y, big, track, edit p3, edit p7)?
+  static for (offset, source, target) in [(0, p0, p4), (1, p1, p5), (2, p2, p6), (3, p3, p7)]
+    track = offset
+    amrnb_eight_track(indices, edit x, edit y, big, track, edit source, edit target)?

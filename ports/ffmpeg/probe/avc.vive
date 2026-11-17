@@ -266,12 +266,9 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   pf = rbsp[1]
   flags = rbsp[2]
   lv = rbsp[3]
-  byte = src[1]
-  guard pf == byte
-  byte = src[2]
-  guard flags == byte
-  byte = src[3]
-  guard lv == byte
+  static for (offset, source) in [(1, pf), (2, flags), (3, lv)]
+    byte = src[offset]
+    guard source == byte
   len = src[4]
   len &= 3
   len +%= 1

@@ -80,14 +80,9 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
     p +%= len
     drop(len)
     goto metadata
-  at = 0
-  write_le32(edit info, at, channels)?
-  at = 4
-  write_le32(edit info, at, rate)?
-  at = 8
-  write_le32(edit info, at, bps)?
-  at = 12
-  write_le32(edit info, at, maxBlock)?
+  static for (offset, source) in [(0, channels), (4, rate), (8, bps), (12, maxBlock)]
+    at = offset
+    write_le32(edit info, at, source)?
   out = p
 
 # After flac_stream_info admits the stream, read its 36-bit sample count.
@@ -358,12 +353,9 @@ fn flac_frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) 
   n = info.len
   guard 20 <= n
   block, mode, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
-  at = 0
-  write_le32(edit info, at, block)?
-  at = 4
-  write_le32(edit info, at, mode)?
-  at = 8
-  write_le32(edit info, at, strategy)?
+  static for (offset, source) in [(0, block), (4, mode), (8, strategy)]
+    at = offset
+    write_le32(edit info, at, source)?
   at = 12
   part = number & 0xffffffff
   write_le32(edit info, at, part)?
