@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/mpeg12.c and mpeg12dec.c, Fabrice Bellard and Michael Niedermayer.
+import ../../bitstream/msb.vive
+places: word
+arithmetic wrapping
+
+# The dialect uses FFmpeg's unchecked reader over padded packet storage.
+# Its 32-bit cache shifts in zeroes until an explicit refill.
+private fn cache_at src:bytes pos -> bits
+  raw = src.u32be[pos >> 3]?
+  return (raw << (pos & 7)) & 0xffffffff
+
+private fn signed_bits value width -> signed
+  high = 1 << (width - 1)
+  return ((value & ((high << 1) - 1)) ^ high) - high
+
+fn mpeg12_vlc src book:bytes edit pos:word, width big -> symbol
+  p = av_msb_peek(src, pos, width)?
+  entry = p << 2
+  code = book.u16(big)[entry]?
+  size = book.u16(big)[entry + 2]?
+  if size & 0x8000
+    pos += width
+    p = av_msb_peek(src, pos, (0 - size) & 0xffff)?
+    entry = (code + p) << 2
+    code = book.u16(big)[entry]?
+    size = book.u16(big)[entry + 2]?
+  pos += size
+  return sext(code, 16)
+
+fn mpeg12_motion src book:bytes begin fcode prediction big -> finish vector
+  pos = begin
+  code = mpeg12_vlc(src, book, edit pos, 8, big)?
+  if code == 0 return pos, prediction
+  if code >> 63 return pos, 0xffff
+  sign = av_msb_peek(src, pos, 1)?
+  pos += 1
+  shift = fcode - 1
+  low = av_msb_peek(src, pos, shift)?
+  pos += shift
+  delta = ((code - 1) << shift) + low + 1
+  if sign
+    delta = 0 - delta
+  return pos, signed_bits(prediction + delta, 5 + shift)?
+
+fn mpeg12_dual_prime src:bytes begin -> finish delta
+  present = av_msb_peek(src, begin, 1)?
+  if present == 0 return begin + 1, 0
+  sign = av_msb_peek(src, begin + 1, 1)?
+  return begin + 2, 1 - (sign << 1)
+
+# FFmpeg uses a nine-bit prefix and a second table for longer run/level codes.
+# One table cell holds a signed 16-bit level or offset, a signed length and a run.
+private fn read_rl book:bytes cache big -> next length level run
+  bits = cache
+  entry = (bits >> 23) << 2
+  value = book.u16(big)[entry]?
+  width = book[entry + 2]?
+  first = 0
+  if width & 128
+    first = 9
+    bits = (bits << 9) & 0xffffffff
+    extra = 256 - width
+    entry = (value + (bits >> (32 - extra))) << 2
+    value = book.u16(big)[entry]?
+    width = book[entry + 2]?
+  count = book[entry + 3]?
+  return (bits << width) & 0xffffffff, first + width, value, count
+
+private fn magnitude value intra scale weight mpeg2 -> output
+  k = value
+  if intra == 0
+    k = 2 * k + 1
+  k = sar(k * scale * weight, 5 - intra, 32)
+  if mpeg2 == 0
+    k = (k - 1) | 1
+  return k
+
+# Return the consumed bit position and the last touched coefficient even
+# when a bad run ends the block. MPEG-2 also publishes mismatch parity.
+fn mpeg12_decode_block src rlbook dcbook order matrix:bytes block:mutbytes begin previous qscale precision intra mpeg2 big -> finish dc last damaged
+  pos, predictor, index, parity = begin, previous, 0xffffffffffffffff, 1
+  if intra
+    width = mpeg12_vlc(src, dcbook, edit pos, 9, big)?
+    if width > 11 return pos, predictor, 65, 1
+    delta = av_msb_peek(src, pos, width)?
+    pos += width
+    if width && (delta >> (width - 1)) == 0
+      delta -= (1 << width) - 1
+    predictor = (predictor + delta) & 0xffffffff
+    scale = matrix.u16(big)[0]?
+    if mpeg2
+      scale = 1 << (3 - precision)
+    initial = (predictor * scale) & 0xffff
+    block.u16(big)[0] = initial
+    index = 0
+    parity ^= initial
+  bits = cache_at(src, pos)?
+  if intra
+    if mpeg2 == 0 && (bits >> 30) == 2
+      goto short_end
+  else if bits >> 31
+    weight = matrix.u16(big)[0]?
+    value = magnitude(1, 0, qscale, weight, mpeg2)?
+    if (bits >> 30) & 1
+      value = 0 - value
+    block.u16(big)[0] = value & 0xffff
+    index = 0
+    parity ^= value
+    bits = (bits << 2) & 0xffffffff
+    pos += 2
+    if (bits >> 30) == 2
+      goto short_end
+  coefficient:
+  bits, used, level, run = read_rl(rlbook, bits, big)?
+  pos += used
+  if intra && mpeg2 && level == 127
+    goto finish_block
+  if level
+    index += run
+    if index > 63
+      goto bad_run
+    sign = bits >> 31
+    bits = (bits << 1) & 0xffffffff
+    pos += 1
+  else
+    run = (bits >> 26) + 1
+    pos += 6
+    if intra && mpeg2
+      bits = (bits << 6) & 0xffffffff
+    else
+      bits = cache_at(src, pos)?
+    width = 8 + mpeg2 * 4
+    level = signed_bits(bits >> (32 - width), width)?
+    bits = (bits << width) & 0xffffffff
+    pos += width
+    if mpeg2 == 0 && (level == 0 || level == 0xffffffffffffff80)
+      high = level
+      level = bits >> 24
+      if high
+        level -= 256
+      bits = (bits << 8) & 0xffffffff
+      pos += 8
+    index += run
+    if index > 63
+      goto bad_run
+    sign = level >> 63
+    if sign
+      level = 0 - level
+  j = order[index]?
+  weight = matrix.u16(big)[j << 1]?
+  value = magnitude(level, intra, qscale, weight, mpeg2)?
+  if sign
+    value = 0 - value
+  block.u16(big)[j << 1] = value & 0xffff
+  parity ^= value
+  if (intra & mpeg2) == 0 && (bits >> 30) == 2
+    goto short_end
+  bits = cache_at(src, pos)?
+  goto coefficient
+  bad_run:
+  if intra && mpeg2
+    goto finish_block
+  short_end:
+  pos += 2
+  finish_block:
+  if mpeg2
+    tail = block.u16(big)[126]?
+    block.u16(big)[126] = tail ^ (parity & 1)
+  return pos, predictor, index, index > 63
+
+# Convert generic VLC symbol/length cells to the run/level layout in place.
+fn mpeg12_rl_cells cells:mutbytes runs levels:bytes count illegal big
+  for i in 0..cells.len >> 2
+    at = i << 2
+    symbol = cells.u16(big)[at]?
+    size = cells.u16(big)[at + 2]?
+    value, run = symbol, 0
+    if size == 0
+      value, run = illegal, 65
+    else if (size & 0x8000) == 0
+      if symbol == count
+        value, run = 0, 65
+      else if symbol == count + 1
+        value = 127
+      else
+        run = (Word(runs[symbol]) + 1) & 255
+        value = levels[symbol]?
+    cells.u16(big)[at] = value
+    cells[at + 2] = size & 255
+    cells[at + 3] = run

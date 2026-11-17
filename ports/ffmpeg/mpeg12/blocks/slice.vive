@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-1/2 video slice syntax and row traversal, FFmpeg libavcodec/mpeg12dec.c.
+import macroblock.vive
+import decode.vive
+import ../qscale.vive
+import ../../bitstream/msb.vive
+places: word
+arithmetic wrapping
+
+fn mpeg12_slice_open data book:bytes limit extended nonlinear slif width big -> finish qscale column issue
+  pos = extended * 3
+  q = mpeg12_qscale(av_msb_peek(data, pos, 5)?, nonlinear)?
+  pos += 5
+  if q == 0 return pos, 0, 0, 1
+  while pos < limit
+    more = av_msb_peek(data, pos, 1)?
+    pos += 1
+    if more == 0
+      goto address
+    pos += 8
+  return pos, q, 0, 2
+  address:
+  x = 0
+  if slif
+    pos += 1
+  else
+    while pos < limit
+      code = mpeg12_vlc(data, book, edit pos, 9, big)?
+      if code >> 63 return pos, q, x, 3
+      if code < 33
+        x += code
+        break
+      if code == 33
+        x += 33
+  if x >= width return pos, q, x, 4
+  return pos, q, x, 0
+
+# Copy the two directional half-block vectors into a plane of 2x2 entries,
+# retaining native int16 storage and FFmpeg's separate reference-index map.
+fn mpeg12_export_motion vectors selectors:bytes dst refs:mutbytes stride direction intra picture mode field big
+  for i in 0..2
+    x, y = 0, 0
+    if intra == 0 && (direction == 0 || picture == 3)
+      part = i
+      if mode == 0 || (mode == 3 && field)
+        part = 0
+      at = direction * 32 + part * 8
+      x = vectors.u32(big)[at]? & 0xffff
+      y = vectors.u32(big)[at + 4]? & 0xffff
+    select = selectors.u32(big)[direction * 8 + i * 4]? & 0xff
+    for j in 0..2
+      at = (i * stride + j) * 4
+      dst.u16(big)[at] = x
+      dst.u16(big)[at + 2] = y
+      refs[i * 2 + j] = select
+
+fn mpeg12_slice_reset indices dc vectors history selectors:mutbytes picture structure precision direction start big -> mode motion_direction
+  for i in 0..3
+    dc.u32(big)[i << 2] = 128 << precision
+  if start
+    for i in 0..4
+      history.u64le[i << 3] = 0
+    return 0, direction
+  for i in 0..12
+    indices.u32(big)[i << 2] = 0xffffffff
+  layout = 0
+  if structure != 3
+    layout = 3
+  field = (structure - 1) & 1
+  selectors.u32(big)[0] = field
+  if picture == 2
+    vectors.u64le[0] = 0
+    history.u64le[0] = 0
+    history.u64le[8] = 0
+    return layout, 1
+  vectors.u64le[0] = history.u64le[0]?
+  vectors.u64le[32] = history.u64le[16]?
+  selectors.u32(big)[8] = field
+  return layout, direction
+
+fn mpeg12_slice_increment data book:bytes begin picture big -> finish run action
+  pos, skipped = begin, 0
+  again:
+  code = mpeg12_vlc(data, book, edit pos, 9, big)?
+  if code >> 63 return pos, skipped, 2
+  if code < 33
+    skipped += code
+    if skipped && picture == 1 return pos, skipped, 4
+    return pos, skipped, 0
+  if code == 33
+    skipped += 33
+  else if code == 35
+    if skipped || av_msb_peek(data, pos, 15)? return pos, skipped, 3
+    return pos, 0, 1
+  goto again
+
+fn mpeg12_slice_row data:bytes pos limit row mb_height height progressive_sequence skip_run chroma picture profile level precision nonlinear alternate progressive_frame strict -> action markers head
+  over = pos > limit
+  left = limit - min(pos, limit)
+  if row < mb_height
+    if row >= ((height + 15) >> 4) && progressive_sequence == 0 && over == 0 && left <= 25 && skip_run == 0xffffffff
+      if left == 0 || av_msb_peek(data, pos, left)? == 0 return 1, 0, 0
+    return 0, 0, 0
+  d10 = chroma == 2 && picture == 1 && profile == 0 && level == 5 && precision == 2 && nonlinear == 1 && alternate == 0 && progressive_frame == 0
+  flags = 0
+  if left >= 32 && d10 == 0
+    aligned = (pos + 7) & 0xfffffffffffffff8
+    if av_msb_peek(data, aligned, 24)? == 0x060e2b
+      flags = 1
+      d10 = 1
+    if left > 32 && av_msb_peek(data, aligned, 32)? == 0x201 return 1, flags | 2, 0
+  head = av_msb_peek(data, pos, min(left, 23))?
+  if over || (head && d10 == 0) || (strict && left > 8) return 2, flags, head
+  return 1, flags, head

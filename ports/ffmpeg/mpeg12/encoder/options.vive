@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/mpeg12enc.c and mpeg12framerate.c.
+import ../../avutil/rational/nearest.vive
+import ../../avutil/rational/rational.vive
+import ../../../../core/std/rational.vive
+places: word
+arithmetic wrapping
+
+private fn rate_at rates:bytes i big -> n d
+  return rates.u32(big)[i * 8]?, rates.u32(big)[i * 8 + 4]?
+
+# The native encoder chooses the closest absolute frequency. When the same
+# distance is representable without an extension, prefer that encoding.
+fn mpeg12_encoder_rate rates:bytes n d mpeg2 strict big -> code extension_n extension_d exact
+  best_n, best_d, pick, ext_n, ext_d = 0, 0, 0, 1, 1
+  last = 9
+  if strict >> 63
+    last = 14
+  numerators, denominators = 2, 2
+  if mpeg2
+    numerators, denominators = 5, 33
+  for i in 1..last
+    a, b = rate_at(rates, i, big)?
+    for num in 1..numerators
+      for den in 1..denominators
+        gcd = word_gcd(num, den)?
+        if gcd == 1
+          qn, qd = av_mul_q(num, den, a, b)?
+          use = best_n == 0
+          if use == 0
+            near = av_nearer_q(n, d, best_n, best_d, qn, qd)?
+            use = (near >> 63) != 0 || (num == 1 && den == 1 && near == 0)
+          if use
+            best_n, best_d, pick, ext_n, ext_d = qn, qd, i, num, den
+  cmp = av_cmp_q(n, d, best_n, best_d)?
+  return pick, ext_n, ext_d, cmp == 0
+
+# The rate helper used by hardware encoders minimizes relative error. Try
+# every base rate before inspecting the optional MPEG-2 extension.
+fn mpeg12_relative_rate rates:bytes n d extensions nonstandard big -> code ext_n ext_d
+  last = 9
+  if nonstandard
+    last = 13
+  for i in 1..last
+    base_n, base_d = rate_at(rates, i, big)?
+    cmp = av_cmp_q(n, d, base_n, base_d)?
+    if cmp == 0 return i, 0, 0
+  best_n, best_d, pick, en, ed = 0x7fffffff, 1, 4, 1, 1
+  numerators, denominators = 2, 2
+  if extensions
+    numerators, denominators = 5, 33
+  for i in 1..last
+    a, b = rate_at(rates, i, big)?
+    for num in 1..numerators
+      for den in 1..denominators
+        qn, qd = av_mul_q(a, b, num, den)?
+        cmp = av_cmp_q(qn, qd, n, d)?
+        if cmp == 0 return i, num - 1, den - 1
+        rn, rd = 0, 0
+        if cmp >> 63
+          rn, rd = av_div_q(n, d, qn, qd)?
+        else
+          rn, rd = av_div_q(qn, qd, n, d)?
+        cmp = av_cmp_q(rn, rd, best_n, best_d)?
+        if (cmp >> 63) != 0 || (cmp == 0 && num == 1 && den == 1)
+          best_n, best_d, pick, en, ed = rn, rd, i, num, den
+  return pick, en - 1, ed - 1
+
+fn mpeg12_admit width height mpeg2 is420 strict nonlinear qmax orig_profile orig_level local legacy legacy_dc -> issue maximum profile level precision limit
+  size, range = 4095, 255
+  if mpeg2
+    size, range = 16383, 2047
+  prof, lev, dc = orig_profile, orig_level, local
+  if size < width || size < height return 1, size, prof, lev, dc, range
+  if (width & 0xfff) == 0 && (height & 0xfff) == 1 return 2, size, prof, lev, dc, range
+  if (strict >> 63) == 0 && ((width & 0xfff) == 0 || (height & 0xfff) == 0) return 3, size, prof, lev, dc, range
+  if nonlinear == 1 && qmax > 28 return 4, size, prof, lev, dc, range
+  unknown = 0xffffffffffffff9d
+  if prof == unknown
+    if lev != unknown return 5, size, prof, lev, dc, range
+    prof = 0
+    if is420
+      prof = 4
+  if lev == unknown
+    if prof == 0
+      lev = 2
+      if width <= 720 && height <= 608
+        lev = 5
+    else
+      if prof != 1 && is420 == 0 return 6, size, prof, lev, dc, range
+      lev = 4
+      if width <= 720 && height <= 576
+        lev = 8
+      else if width <= 1440
+        lev = 6
+  if mpeg2 && legacy && (dc >> 63)
+    dc = legacy_dc
+    if dc >> 63
+      dc += 8
+    else if dc >= 8
+      dc -= 8
+    if dc >> 63 return 7, size, prof, lev, dc, range
+    if dc > 3 return 8, size, prof, lev, dc, range
+  return 0, size, prof, lev, dc, range
+
+fn mpeg12_rebalance rows:mutbytes mpeg2 big -> changed
+  n = rows.len >> 3
+  if mpeg2 || n < 2 return 0
+  last = n - 1
+  if rows.u32(big)[last << 3]? <= 174 return 0
+  for i in 0..last
+    rows.u32(big)[i << 3] = (174 * i + last / 2) / last
+    rows.u32(big)[(i << 3) + 4] = (174 * (i + 1) + last / 2) / last
+  rows.u32(big)[last << 3] = 174
+  return 1
+
+fn mpeg12_finish_options exact strict max_rate min_rate buffer_size drop index -> bad_rate warn_rate large_vbv bad_drop
+  bad = exact == 0 && (strict ^ 0x8000000000000000) > 0x7ffffffffffffffe
+  warn = exact == 0 && bad == 0
+  a, b = 90000 * (buffer_size - 1), max_rate * 65535
+  vbv = max_rate != 0 && min_rate == max_rate && (a ^ 0x8000000000000000) > (b ^ 0x8000000000000000)
+  return bad, warn, vbv, drop != 0 && index != 4

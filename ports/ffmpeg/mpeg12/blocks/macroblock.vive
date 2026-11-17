@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/mpeg12dec.c.
+import decode.vive
+import motion.vive
+import ../qscale.vive
+places: word
+arithmetic wrapping
+
+private fn clear_set blocks:mutbytes start count
+  for i in 0..count * 16
+    blocks.u64le[start + (i << 3)] = 0
+
+# FFmpeg macroblock flags use bits 0..2 for intra, 9 for zero motion, 10
+# for coded-block pattern, 11 for qscale and 12/13 for motion directions.
+fn mpeg12_decode_mb data pbook bbook patbook mvbook factors full:bytes state vectors history selectors dc indices blocks:mutbytes begin big -> finish error
+  read state[0] u64le(picture, skip_run, preceding, structure, frame_pred, interlaced, qscale, nonlinear)
+  read state[64] u64le(conceal, chroma, chroma_y_shift, progressive, top, direction, mode, intra)
+  read state[128] u64le(skipped, precision, mpeg2)
+  pos, kind, mask, count, issue, mark = begin, 0, 0, 4 + (1 << chroma), 0, 0
+  run = (skip_run - 1) & 0xffffffff
+  if skip_run
+    if picture == 2
+      skipped, kind = 1, 0x21008
+    else
+      if preceding & 7
+        issue = 1
+        goto done
+      kind = preceding | 0x20000
+      any_motion = 0
+      for d in 0..2
+        any_motion |= vectors.u32(big)[d << 5]?
+        any_motion |= vectors.u32(big)[(d << 5) + 4]?
+      if any_motion == 0
+        skipped = 1
+    count = 0
+    goto done
+  if picture == 2
+    kind = mpeg12_vlc(data, pbook, edit pos, 6, big)?
+    if kind >> 63
+      issue = 3
+      goto done
+  else if picture == 3
+    kind = mpeg12_vlc(data, bbook, edit pos, 6, big)?
+    if kind >> 63
+      issue = 4
+      goto done
+  else
+    kind = 1
+    if mpv_bits(data, edit pos, 1)? == 0
+      if mpv_bits(data, edit pos, 1)? == 0
+        issue = 2
+        goto done
+      kind |= 0x800
+  frame = structure == 3
+  if kind & 7
+    clear_set(blocks, 0, 6)?
+    if chroma_y_shift == 0
+      clear_set(blocks, 768, 6)?
+    if frame && frame_pred == 0
+      interlaced = mpv_bits(data, edit pos, 1)?
+    if kind & 0x800
+      qscale = mpeg12_qscale(mpv_bits(data, edit pos, 5)?, nonlinear)?
+    if conceal
+      if frame == 0
+        pos += 1
+      for axis in 0..2
+        loc = axis << 2
+        before = sext(history.u32(big)[loc]?, 32)
+        code = factors.u32(big)[loc]?
+        pos, value = mpeg12_motion(data, mvbook, pos, code, before, big)?
+        history.u32(big)[loc] = value & 0xffffffff
+        history.u32(big)[loc + 8] = value & 0xffffffff
+        vectors.u32(big)[loc] = value & 0xffffffff
+      if mpv_bits(data, edit pos, 1)? == 0
+        mark = pos
+    else
+      for i in 0..4
+        history.u64le[i << 3] = 0
+    intra = 1
+    if mpeg2 == 0
+      count = 6
+    mask = (1 << count) - 1
+  else
+    if kind & 0x200
+      direction = 1
+      if frame
+        if frame_pred == 0
+          interlaced = mpv_bits(data, edit pos, 1)?
+        mode = 0
+      else
+        mode = 3
+        kind |= 128
+        selectors.u32(big)[0] = (structure - 1) & 0xffffffff
+      if kind & 0x800
+        qscale = mpeg12_qscale(mpv_bits(data, edit pos, 5)?, nonlinear)?
+      history.u64le[0] = 0
+      history.u64le[8] = 0
+      vectors.u64le[0] = 0
+    else
+      motion = 2
+      if frame == 0 || frame_pred == 0
+        motion = mpv_bits(data, edit pos, 2)?
+        if frame && (kind & 0x400)
+          interlaced = mpv_bits(data, edit pos, 1)?
+      if kind & 0x800
+        qscale = mpeg12_qscale(mpv_bits(data, edit pos, 5)?, nonlinear)?
+      direction = (kind >> 12) & 3
+      pos, layout, updated, bad = mpv_decode_vectors(data, mvbook, factors, full, history, vectors, selectors, pos, kind, motion, structure, progressive, top, big)?
+      if bad
+        issue = 4 + bad
+        goto done
+      mode, kind = layout, updated
+    intra = 0
+    for i in 0..3
+      dc.u32(big)[i << 2] = 128 << precision
+    if kind & 0x400
+      clear_set(blocks, 0, 6)?
+      mask = mpeg12_vlc(data, patbook, edit pos, 9, big)?
+      if count > 6
+        extra = count - 6
+        mask = (mask << extra) | mpv_bits(data, edit pos, extra)?
+        clear_set(blocks, 768, 6)?
+      if mask == 0 || (mask >> 63)
+        issue = 7
+        goto done
+      if mpeg2 == 0
+        count = 6
+    else
+      count = 0
+      for i in 0..12
+        indices.u32(big)[i << 2] = 0xffffffff
+  done:
+  write state[0] u64le(run, skipped, interlaced, qscale, direction, mode, intra, kind, mask, count, mark)
+  return pos, issue
+
+private fn one_block data rlbook dcbook order matrix:bytes blocks:mutbytes at begin previous qscale prec intra mpeg2 big -> finish output last bad
+  size = 128
+  mpeg12_decode_block data rlbook dcbook order matrix blocks[at,size] begin previous qscale prec intra mpeg2 big pos predictor last_index issue ?
+  return pos, predictor, last_index, issue
+
+fn mpeg12_decode_texture data rlbook lum chroma order lmatrix cmatrix:bytes blocks indices dc:mutbytes begin qscale prec intra mpeg2 count mask big -> end damaged
+  pos = begin
+  for i in 0..count
+    if mask & (1 << (count - 1 - i))
+      component = 0
+      if i >= 4
+        component = (i & 1) + 1
+      previous = dc.u32(big)[component << 2]?
+      predictor, last, bad = 0, 0, 0
+      if component
+        pos, predictor, last, bad = one_block(data, rlbook, chroma, order, cmatrix, blocks, i << 7, pos, previous, qscale, prec, intra, mpeg2, big)?
+      else
+        pos, predictor, last, bad = one_block(data, rlbook, lum, order, lmatrix, blocks, i << 7, pos, previous, qscale, prec, intra, mpeg2, big)?
+      if intra
+        dc.u32(big)[component << 2] = predictor & 0xffffffff
+      if bad return pos, 1
+      if intra == 0
+        indices.u32(big)[i << 2] = last & 0xffffffff
+    else
+      indices.u32(big)[i << 2] = 0xffffffff
+  return pos, 0
