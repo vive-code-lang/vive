@@ -1,0 +1,55 @@
+--- a/configure
++++ b/configure
+@@ -196,2 +196,4 @@
+   themselves, not all their features will necessarily be usable by FFmpeg.
++
++  --enable-libvive-vp6header use the checked VP6 frame header reader [no]
+ 
+@@ -2126,2 +2128,4 @@
+-HWACCEL_AUTODETECT_LIBRARY_LIST="
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp6header"
++
++HWACCEL_AUTODETECT_LIBRARY_LIST="
+     amf
+@@ -7418,4 +7422,6 @@
+         die "libvpx enabled but no supported decoders found"
+     fi
+ }
++enabled libvive_vp6header && { require libvive_vp6header vive_vp6_header.h vive_vp6_frame_tag -lvive_vp6header;
++                               avcodec_extralibs="$avcodec_extralibs libvive_vp6header_extralibs"; }
+ 
+--- a/libavcodec/vp6.c
++++ b/libavcodec/vp6.c
+@@ -47,8 +47,24 @@
+ static int vp6_parse_coeff(VP56Context *s);
+ static int vp6_parse_coeff_huffman(VP56Context *s);
+ 
++#if CONFIG_LIBVIVE_VP6HEADER
++#include <vive_vp6_header.h>
++#include <vp6_header_host.h>
++#endif
++
+ static int vp6_parse_header(VP56Context *s, const uint8_t *buf, int buf_size)
+ {
++#if CONFIG_LIBVIVE_VP6HEADER
++    VP6HeaderInput input = { s, buf };
++    uint64_t status;
++    /* A short VP6A color partition may borrow bytes of its alpha plane.
++     * libavcodec's packet padding also backs this original prefix. */
++    return vive_vp6_frame_header((uintptr_t)&input, buf, 8, buf_size,
++                                 AV_FRAME_FLAG_KEY, VP56_SIZE_CHANGE, AVERROR_INVALIDDATA,
++                                 (uintptr_t)vp6_def_coeff_reorder,
++                                 (uintptr_t)vp6_il_coeff_reorder, &status)
++           ? (int)(int64_t)status : AVERROR_BUG;
++#else
+     VPXRangeCoder *c = &s->c;
+     int parse_filter_info = 0;
+     int coeff_offset = 0;
+@@ -193,6 +209,7 @@
+     if (res == VP56_SIZE_CHANGE)
+         ff_set_dimensions(s->avctx, 0, 0);
+     return ret;
++#endif
+ }
+ 
+ static void vp6_coeff_order_table_init(VP56Context *s)

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../vp56/coefficients.vive
+
+places: word
+arithmetic wrapping
+
+extern c read_code context plane kind group index -> code ! code = ff_vp6_huff_read_code
+extern c read_run context band -> code ! code = ff_vp6_huff_read_run
+extern c read_bit context -> value ! value = ff_vp6_huff_read_bit
+extern c read_bits context width -> value ! value = ff_vp6_huff_read_bits
+
+# Number of following DC or first-AC blocks that omit their symbol.
+private fn null_count context -> count
+  head = read_bits(context, 2)?
+  if head < 2 return head
+  if head == 2
+    extra = read_bits(context, 2)?
+    return 2 + extra
+  bit = read_bit(context)?
+  prefix = bit << 2
+  extra = read_bits(context, prefix + 2)?
+  return prefix + 6 + extra
+
+private fn signed_level context code, biases:bytes -> kind level
+  magnitude = biases[code]
+  if code > 4
+    width = if code > 9 then 11 else code - 4
+    extra = read_bits(context, width)?
+    magnitude += extra
+  sign = read_bit(context)?
+  return 1 + (magnitude > 1), if sign == 0 then magnitude else 0 - magnitude
+
+fn vp6_huff_coefficients context, pending:mutbytes, groups biases positions permutation selector_table:bytes, selectors blocks:mutbytes, dequant big
+  for block in 0..6
+    plane = block >= 4
+    index, group, kind = 0, 0, 0
+    while index < 64
+      run = 1
+      skip = 0
+      if index < 2
+        slot = (2 * index + plane) * 4
+        count = pending.u32(big)[slot]
+        if count != 0
+          pending.u32(big)[slot] = count - 1
+          if index == 1
+            break
+          skip = 1
+      if skip == 0
+        code = read_code(context, plane, kind, group, index)?
+        if code == 0
+          kind = 0
+          if index == 0
+            count = null_count(context)?
+            pending.u32(big)[plane * 4] = count
+          else
+            short = read_run(context, index >= 6)?
+            run = 1 + short
+            if run >= 9
+              extra = read_bits(context, 6)?
+              run += extra
+        else
+          if code == 11
+            if index == 1
+              count = null_count(context)?
+              pending.u32(big)[(2 + plane) * 4] = count
+            break
+          kind, signed = signed_level(context, code, biases)?
+          target = permutation[positions[index]]
+          vp56_store_coefficient blocks block index target signed dequant big?
+      index += run
+      if index < 64
+        group = min(groups[index], 3)
+    selectors.u32(big)[block * 4] = selector_table[min(index, 63)]

@@ -1,0 +1,413 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp6models use checked VP6 models, entropy and motion filters [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2145,4 +2147,6 @@
+ 
+ # catchall list of things that require external libs to link
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp6models"
++
+ EXTRALIBS_LIST="
+     cpu_init
+@@ -7321,4 +7325,6 @@
+    check_cc MFX_CODEC_VP9 "mfxdefs.h mfxstructures.h" "MFX_CODEC_VP9"
+ fi
++enabled libvive_vp6models && { require libvive_vp6models vive_vp6_models.h vive_vp6_coefficient_order -lvive_vp6models;
++                              avcodec_extralibs="$avcodec_extralibs libvive_vp6models_extralibs"; }
+ 
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+--- a/libavcodec/vp6.c
++++ b/libavcodec/vp6.c
+@@ -41,4 +41,8 @@
+ #include "vpx_rac.h"
+ 
++#if CONFIG_LIBVIVE_VP6MODELS
++#include <vp6_model_callbacks.h>
++#endif
++
+ #define VP6_MAX_HUFF_SIZE 12
+ #define AC_DC_HUFF_BITS   10
+@@ -198,4 +202,12 @@
+ static void vp6_coeff_order_table_init(VP56Context *s)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    VP56Model *m = s->modelp;
++    uint8_t ranks[16];
++    av_assert0(vive_vp6_coefficient_order(m->coeff_reorder, sizeof(m->coeff_reorder),
++                                          m->coeff_index_to_pos, sizeof(m->coeff_index_to_pos),
++                                          m->coeff_index_to_idct_selector, sizeof(m->coeff_index_to_idct_selector),
++                                          ranks, sizeof(ranks), s->sub_version));
++#else
+     int i, pos, idx = 1;
+ 
+@@ -217,8 +229,21 @@
+         s->modelp->coeff_index_to_idct_selector[idx] = max;
+     }
++#endif
+ }
+ 
+ static void vp6_default_models_init(VP56Context *s)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    VP56Model *m = s->modelp;
++    av_assert0(vive_vp6_default_models(m->vector_dct, sizeof(m->vector_dct),
++                                       m->vector_sig, sizeof(m->vector_sig),
++                                       (const uint8_t *)ff_vp56_def_mb_types_stats, sizeof(ff_vp56_def_mb_types_stats),
++                                       (uint8_t *)m->mb_types_stats, sizeof(m->mb_types_stats),
++                                       (uint8_t *)m->vector_fdv, sizeof(m->vector_fdv),
++                                       (uint8_t *)m->vector_pdv, sizeof(m->vector_pdv),
++                                       (uint8_t *)m->coeff_runv, sizeof(m->coeff_runv),
++                                       s->def_coeff_reorder, sizeof(m->coeff_reorder),
++                                       m->coeff_reorder, sizeof(m->coeff_reorder)));
++#else
+     VP56Model *model = s->modelp;
+ 
+@@ -233,4 +258,5 @@
+     memcpy(model->coeff_runv, vp6_def_runv_coeff_model, sizeof(model->coeff_runv));
+     memcpy(model->coeff_reorder, s->def_coeff_reorder, sizeof(model->coeff_reorder));
++#endif
+ 
+     vp6_coeff_order_table_init(s);
+@@ -239,4 +265,12 @@
+ static void vp6_parse_vector_models(VP56Context *s)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    VP56Model *m = s->modelp;
++    av_assert0(vive_vp6_vector_models((uintptr_t)&s->c,
++                                      m->vector_dct, sizeof(m->vector_dct),
++                                      m->vector_sig, sizeof(m->vector_sig),
++                                      (uint8_t *)m->vector_pdv, sizeof(m->vector_pdv),
++                                      (uint8_t *)m->vector_fdv, sizeof(m->vector_fdv)));
++#else
+     VPXRangeCoder *c = &s->c;
+     VP56Model *model = s->modelp;
+@@ -259,4 +293,5 @@
+             if (vpx_rac_get_prob_branchy(c, vp6_fdv_pct[comp][node]))
+                 model->vector_fdv[comp][node] = vp56_rac_gets_nn(c, 7);
++#endif
+ }
+ 
+@@ -265,5 +300,11 @@
+ {
+     const Node *a = va, *b = vb;
++#if CONFIG_LIBVIVE_VP6MODELS
++    uint64_t difference;
++    av_assert0(vive_vp6_huff_compare(a->count, b->count, a->sym, b->sym, &difference));
++    return (int32_t)difference;
++#else
+     return (a->count - b->count)*16 + (b->sym - a->sym);
++#endif
+ }
+ 
+@@ -272,5 +313,11 @@
+                                int nb_bits, VLC *vlc)
+ {
+-    Node nodes[2*VP6_MAX_HUFF_SIZE], *tmp = &nodes[size];
++    Node nodes[2*VP6_MAX_HUFF_SIZE];
++#if CONFIG_LIBVIVE_VP6MODELS
++    av_assert0(vive_vp6_huff_weights(coeff_model, size - 1, map, 2 * (size - 1), size,
++                                     (uint8_t *)nodes + offsetof(Node, count), sizeof(nodes) - offsetof(Node, count),
++                                     sizeof(*nodes), HAVE_BIGENDIAN));
++#else
++    Node *tmp = &nodes[size];
+     int a, b, i;
+ 
+@@ -283,4 +330,5 @@
+         nodes[map[2*i+1]].count = b + !b;
+     }
++#endif
+ 
+     ff_vlc_free(vlc);
+@@ -291,6 +339,26 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP6MODELS
++#include <vp6_coeff_callbacks.h>
++#endif
++
+ static int vp6_parse_coeff_models(VP56Context *s)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    VP56Model *m = s->modelp;
++    uint8_t defaults[11];
++    uint64_t status;
++    av_assert0(vive_vp6_coeff_models(
++        (uintptr_t)s, (uintptr_t)&s->c, s->frames[VP56_FRAME_CURRENT]->flags & AV_FRAME_FLAG_KEY,
++        s->use_huffman, HAVE_BIGENDIAN, sizeof(m->coeff_dcct[0]),
++        (uint8_t *)m->coeff_dccv, sizeof(m->coeff_dccv), m->coeff_reorder, sizeof(m->coeff_reorder),
++        (uint8_t *)m->coeff_runv, sizeof(m->coeff_runv), (uint8_t *)m->coeff_ract, sizeof(m->coeff_ract),
++        (uint8_t *)m->coeff_dcct, sizeof(m->coeff_dcct), (uint8_t *)s->nb_null, sizeof(s->nb_null),
++        defaults, sizeof(defaults), (const uint8_t *)vp6_dccv_pct, sizeof(vp6_dccv_pct),
++        vp6_coeff_reorder_pct, sizeof(vp6_coeff_reorder_pct), (const uint8_t *)vp6_runv_pct, sizeof(vp6_runv_pct),
++        (const uint8_t *)vp6_ract_pct, sizeof(vp6_ract_pct), (const uint8_t *)vp6_dccv_lc, sizeof(vp6_dccv_lc),
++        &status));
++    return (int)status;
++#else
+     VPXRangeCoder *c = &s->c;
+     VP56Model *model = s->modelp;
+@@ -366,8 +434,22 @@
+     }
+     return 0;
++#endif
+ }
+ 
+ static void vp6_parse_vector_adjustment(VP56Context *s, VP56mv *vect)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    VP56Model *m = s->modelp;
++    uint64_t x, y;
++    av_assert0(vive_vp6_vector_adjustment((uintptr_t)s, (uintptr_t)&s->c, s->vector_candidate_pos,
++                                          (const uint8_t *)&s->vector_candidate[0], sizeof(s->vector_candidate[0]),
++                                          offsetof(VP56mv, y), HAVE_BIGENDIAN,
++                                          m->vector_dct, sizeof(m->vector_dct), m->vector_sig, sizeof(m->vector_sig),
++                                          m->vector_fdv[0], sizeof(m->vector_fdv[0]),
++                                          m->vector_fdv[1], sizeof(m->vector_fdv[1]),
++                                          &x, &y));
++    vect->x = x;
++    vect->y = y;
++#else
+     VPXRangeCoder *c = &s->c;
+     VP56Model *model = s->modelp;
+@@ -404,4 +486,5 @@
+             vect->y += delta;
+     }
++#endif
+ }
+ 
+@@ -410,4 +493,5 @@
+  * This value is < 74.
+  */
++#if !CONFIG_LIBVIVE_VP6MODELS
+ static unsigned vp6_get_nb_null(VP56Context *s)
+ {
+@@ -421,7 +505,23 @@
+     return val;
+ }
++#else
++#include <vp6_huffman_callbacks.h>
++#endif
+ 
+ static int vp6_parse_coeff_huffman(VP56Context *s)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    return vive_vp6_huff_coefficients((uintptr_t)s,
++                                      (uint8_t *)s->nb_null, sizeof(s->nb_null),
++                                      vp6_coeff_groups, sizeof(vp6_coeff_groups),
++                                      ff_vp56_coeff_bias, VP6_MAX_HUFF_SIZE - 1,
++                                      s->modelp->coeff_index_to_pos, sizeof(s->modelp->coeff_index_to_pos),
++                                      s->idct_scantable, sizeof(s->idct_scantable),
++                                      s->modelp->coeff_index_to_idct_selector, sizeof(s->modelp->coeff_index_to_idct_selector),
++                                      (uint8_t *)s->idct_selector, sizeof(s->idct_selector),
++                                      (uint8_t *)s->block_coeff, sizeof(s->block_coeff),
++                                      s->dequant_ac, HAVE_BIGENDIAN)
++        ? 0 : AVERROR_INVALIDDATA;
++#else
+     VP56Model *model = s->modelp;
+     uint8_t *permute = s->idct_scantable;
+@@ -481,5 +581,10 @@
+     }
+     return 0;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_VP6MODELS
++#include <vp6_range_callbacks.h>
++#endif
+ 
+ static int vp6_parse_coeff(VP56Context *s)
+@@ -487,4 +592,5 @@
+     VPXRangeCoder *c = s->ccp;
+     VP56Model *model = s->modelp;
++#if !CONFIG_LIBVIVE_VP6MODELS
+     uint8_t *permute = s->idct_scantable;
+     uint8_t *model1, *model2, *model3;
+@@ -492,4 +598,5 @@
+     int b, i, cg, idx, ctx;
+     int pt = 0;    /* plane type (0 for Y, 1 for U or V) */
++#endif
+ 
+     if (vpx_rac_is_end(c)) {
+@@ -498,4 +605,19 @@
+     }
+ 
++#if CONFIG_LIBVIVE_VP6MODELS
++    const size_t first = offsetof(VP56Model, coeff_dccv);
++    return vive_vp6_range_coefficients((uintptr_t)s, (uintptr_t)c,
++            (const uint8_t *)model + first, offsetof(VP56Model, coeff_runv) - first,
++            offsetof(VP56Model, coeff_dcct) - first, offsetof(VP56Model, coeff_ract) - first,
++            (const uint8_t *)model->coeff_runv, sizeof(model->coeff_runv),
++            vp6_coeff_groups, sizeof(vp6_coeff_groups),
++            (const uint8_t *)ff_vp56_coeff_parse_table, sizeof(ff_vp56_coeff_parse_table),
++            ff_vp56_coeff_bit_length, 6, ff_vp56_coeff_bias, 11,
++            model->coeff_index_to_pos, sizeof(model->coeff_index_to_pos),
++            s->idct_scantable, sizeof(s->idct_scantable),
++            model->coeff_index_to_idct_selector, sizeof(model->coeff_index_to_idct_selector),
++            (uint8_t *)s->block_coeff, sizeof(s->block_coeff), s->dequant_ac, HAVE_BIGENDIAN)
++        ? 0 : AVERROR_INVALIDDATA;
++#else
+     for (b=0; b<6; b++) {
+         int ct = 1;    /* code type */
+@@ -563,6 +685,8 @@
+     }
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_VP6MODELS
+ static int vp6_block_variance(uint8_t *src, ptrdiff_t stride)
+ {
+@@ -579,8 +703,21 @@
+     return (16*square_sum - sum*sum) >> 8;
+ }
++#endif
+ 
+ static void vp6_filter_hv4(uint8_t *dst, uint8_t *src, ptrdiff_t stride,
+                            int delta, const int16_t *weights)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    const ptrdiff_t last_row = 7 * stride;
++    const ptrdiff_t tap = delta;
++    const ptrdiff_t dst_begin = FFMIN(0, last_row);
++    const ptrdiff_t src_begin = dst_begin + FFMIN(-tap, 2 * tap);
++    const ptrdiff_t src_end = FFMAX(0, last_row) + FFMAX(-tap, 2 * tap) + 8;
++
++    av_assert0(vive_vp6_filter_hv4(src + src_begin, src_end - src_begin,
++                                   dst + dst_begin, FFABS(last_row) + 8,
++                                   -tap - src_begin, -dst_begin, stride, tap,
++                                   weights[0], weights[1], weights[2], weights[3]));
++#else
+     int x, y;
+ 
+@@ -595,4 +732,5 @@
+         dst += stride;
+     }
++#endif
+ }
+ 
+@@ -609,7 +747,25 @@
+                        VP56mv mv, int mask, int select, int luma)
+ {
++    enum { HORIZONTAL4, VERTICAL4, DIAGONAL4, CHROMA, DIAGONAL2 };
++    int x8, y8, action;
++#if CONFIG_LIBVIVE_VP6MODELS
++    uint64_t plan;
++
++    /* vp56_mc supplies a 12-row neighborhood with a two-sample border. */
++    const ptrdiff_t last_sample_row = 6 * stride;
++    const ptrdiff_t low_row = FFMIN(0, last_sample_row);
++    av_assert0(vive_vp6_filter_motion(src + offset1 + low_row, FFABS(last_sample_row) + 7,
++                                      -low_row, offset1, offset2, stride,
++                                      mv.x, mv.y, mask, luma, s->filter_mode,
++                                      s->max_vector_length, s->sample_variance_threshold,
++                                      s->flip, &plan));
++    action = plan & 7;
++    x8 = (plan >> 3) & 7;
++    y8 = (plan >> 6) & 7;
++    offset1 = (int32_t)(plan >> 32);
++#else
+     int filter4 = 0;
+-    int x8 = mv.x & mask;
+-    int y8 = mv.y & mask;
++    x8 = mv.x & mask;
++    y8 = mv.y & mask;
+ 
+     if (luma) {
+@@ -634,22 +790,29 @@
+     }
+ 
+-    if (filter4) {
+-        if (!y8) {                      /* left or right combine */
+-            vp6_filter_hv4(dst, src+offset1, stride, 1,
+-                           vp6_block_copy_filter[select][x8]);
+-        } else if (!x8) {               /* above or below combine */
+-            vp6_filter_hv4(dst, src+offset1, stride, stride,
+-                           vp6_block_copy_filter[select][y8]);
+-        } else {
+-            s->vp6dsp.vp6_filter_diag4(dst, src+offset1+((mv.x^mv.y)>>31), stride,
+-                             vp6_block_copy_filter[select][x8],
+-                             vp6_block_copy_filter[select][y8]);
+-        }
+-    } else {
+-        if (!x8 || !y8) {
+-            s->h264chroma.put_h264_chroma_pixels_tab[0](dst, src + offset1, stride, 8, x8, y8);
+-        } else {
+-            vp6_filter_diag2(s, dst, src+offset1 + ((mv.x^mv.y)>>31), stride, x8, y8);
+-        }
++    if (filter4)
++        action = !y8 ? HORIZONTAL4 : !x8 ? VERTICAL4 : DIAGONAL4;
++    else
++        action = !x8 || !y8 ? CHROMA : DIAGONAL2;
++    if (x8 && y8)
++        offset1 += (mv.x ^ mv.y) >> 31;
++#endif
++
++    switch (action) {
++    case HORIZONTAL4:
++        vp6_filter_hv4(dst, src + offset1, stride, 1, vp6_block_copy_filter[select][x8]);
++        break;
++    case VERTICAL4:
++        vp6_filter_hv4(dst, src + offset1, stride, stride, vp6_block_copy_filter[select][y8]);
++        break;
++    case DIAGONAL4:
++        s->vp6dsp.vp6_filter_diag4(dst, src + offset1, stride,
++                                  vp6_block_copy_filter[select][x8], vp6_block_copy_filter[select][y8]);
++        break;
++    case CHROMA:
++        s->h264chroma.put_h264_chroma_pixels_tab[0](dst, src + offset1, stride, 8, x8, y8);
++        break;
++    case DIAGONAL2:
++        vp6_filter_diag2(s, dst, src + offset1, stride, x8, y8);
++        break;
+     }
+ }
+--- a/libavcodec/vp6dsp.c
++++ b/libavcodec/vp6dsp.c
+@@ -27,8 +27,27 @@
+ #include "vp56dsp.h"
+ 
++#if CONFIG_LIBVIVE_VP6MODELS
++#include "libavutil/avassert.h"
++#include <vp6_dsp_roots.h>
++#endif
++
+ 
+ static void vp6_filter_diag4_c(uint8_t *dst, const uint8_t *src, ptrdiff_t stride,
+                                const int16_t *h_weights, const int16_t *v_weights)
+ {
++#if CONFIG_LIBVIVE_VP6MODELS
++    ptrdiff_t src_begin = FFMIN(-stride, 9 * stride) - 1;
++    ptrdiff_t src_end = FFMAX(-stride, 9 * stride) + 10;
++    ptrdiff_t dst_begin = FFMIN(0, 7 * stride);
++    ptrdiff_t dst_end = FFMAX(0, 7 * stride) + 8;
++    uint8_t scratch[11 * 8];
++
++    av_assert0(vive_vp6_filter_diag4(src + src_begin, src_end - src_begin,
++                                    dst + dst_begin, dst_end - dst_begin,
++                                    scratch, sizeof(scratch), -stride - 1 - src_begin,
++                                    -dst_begin, stride, h_weights[0], h_weights[1],
++                                    h_weights[2], h_weights[3], v_weights[0], v_weights[1],
++                                    v_weights[2], v_weights[3]));
++#else
+     int x, y;
+     int tmp[8*11];
+@@ -59,4 +78,5 @@
+         t += 8;
+     }
++#endif
+ }
+ 
+@@ -65,5 +85,5 @@
+     s->vp6_filter_diag4 = vp6_filter_diag4_c;
+ 
+-#if ARCH_X86 && HAVE_X86ASM
++#if ARCH_X86 && HAVE_X86ASM && !CONFIG_LIBVIVE_VP6MODELS
+     ff_vp6dsp_init_x86(s);
+ #endif
