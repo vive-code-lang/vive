@@ -3263,5 +3263,14 @@
       "bytes": 4516,
       "source_revision": "ebc83211c8fe062d78281c3aff41c197ac32e40e"
     }
+  ],
+  "logical-surface-divisions-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-divisions-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 38032,
+      "source_revision": "62f5f18bbc6097b61b51de87815863a17489725a"
+    }
   ]
 }
