@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# IEC 61937 carrier header, payload and inter-burst padding.
+places: word
+arithmetic wrapping
+extern c codec_match fmt index -> yes = ff_vive_iec_match
+extern c select_header ctx family = ff_vive_iec_select
+extern c mat_buffer ctx i bytes -> present = ff_vive_iec_mat_alloc
+extern c release ctx slot = ff_vive_iec_release
+extern c begin ctx packet bits = ff_vive_iec_begin
+extern c describe fmt ctx packet -> status = ff_vive_iec_encode
+extern c usage ctx -> offset preamble bytes = ff_vive_iec_usage
+extern c mode ctx -> endian swap = ff_vive_iec_mode
+extern c header_values ctx -> type bits = ff_vive_iec_header_values
+extern c put fmt value big = ff_vive_iec_put
+extern c swap_buffer ctx bytes -> present = ff_vive_iec_swap_buffer
+extern c swap_words ctx = ff_vive_iec_swap_words
+extern c write_data fmt ctx swapped = ff_vive_iec_write
+extern c next_byte ctx offset -> value = ff_vive_iec_out_byte
+extern c padding fmt count = ff_vive_iec_padding
+extern c message fmt ctx kind = ff_vive_iec_output_log
+
+namespace spdif_output
+
+fn open fmt ctx nomem unsupported -> status
+  code = 1
+  while code <= 9
+    accepted = codec_match(fmt, code)?
+    if accepted
+      family = code
+      if code >= 2 && code <= 4
+        family = 2
+      else if code == 9
+        family = 8
+      select_header(ctx, family)?
+      if family == 8
+        for i in 0..2
+          present = mat_buffer(ctx, i, 61424)?
+          if !present return nomem
+      return 0
+    code += 1
+  message(fmt, ctx, 0)?
+  return unsupported
+
+fn close ctx
+  for slot in 0..3
+    release(ctx, slot)?
+
+private fn word fmt ctx value
+  endian, swap = mode(ctx)?
+  put(fmt, value, endian)?
+
+fn packet fmt ctx pkt packet_size padding_bytes nomem invalid -> status
+  begin(ctx, pkt, (((packet_size + 1) & 0xfffffffe) << 3) & 0xffffffff)?
+  rc = describe(fmt, ctx, pkt)?
+  if rc >> 63 return rc
+  offset, preamble, bytes = usage(ctx)?
+  if !offset return 0
+  zeros = (offset - preamble * 8 - bytes) & 0xfffffffe
+  if zeros & 0x80000000
+    message(fmt, ctx, 1)?
+    return invalid
+  if preamble
+    word(fmt, ctx, 0xf872)?
+    word(fmt, ctx, 0x4e1f)?
+    type, bits = header_values(ctx)?
+    word(fmt, ctx, type)?
+    type, bits = header_values(ctx)?
+    word(fmt, ctx, bits)?
+  endian, swap = mode(ctx)?
+  if swap ^ endian
+    write_data(fmt, ctx, 0)?
+  else
+    offset, preamble, bytes = usage(ctx)?
+    memory = swap_buffer(ctx, (bytes + padding_bytes) & 0xffffffff)?
+    if !memory return nomem
+    swap_words(ctx)?
+    write_data(fmt, ctx, 1)?
+  offset, preamble, bytes = usage(ctx)?
+  if bytes & 1
+    tail = next_byte(ctx, bytes - 1)?
+    word(fmt, ctx, tail << 8)?
+  padding(fmt, zeros)?
+  message(fmt, ctx, 2)?
+  return 0

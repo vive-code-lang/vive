@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg IEC 61937 DTS muxing, Copyright (c) 2009 Bartlomiej Wolowiec,
+# Copyright (c) 2010, 2020 Anssi Hannula, Copyright (c) 2010 Carl Eugen Hoyos.
+import ../../../core/std/byte_copy.vive
+import ../../../core/std/signed_arithmetic.vive
+import ../../../core/std/signed_divmod.vive
+places: word
+places data:bytes
+arithmetic wrapping
+
+extern c dts_config context -> rate fallback skip outgoing = ff_vive_spdif_dts_config
+extern c dts_swap context = ff_vive_spdif_dts_swap
+extern c dts_burst context kind period = ff_vive_spdif_dts_burst
+extern c dts_lengths context bytes code = ff_vive_spdif_dts_lengths
+extern c dts_countdown context skip = ff_vive_spdif_dts_countdown
+extern c dts_nopreamble context = ff_vive_spdif_dts_nopreamble
+extern c noescape dts_output context data count -> status = ff_vive_spdif_dts_output
+extern c dts_notice context kind a b c = ff_vive_spdif_dts_notice
+extern c dts_errors -> invalid corrupt unsupported = ff_vive_spdif_dts_errors
+
+namespace spdif_dts
+
+# Repetition periods are IEC 60958 frames. Each subtype doubles the period.
+private fn subtype period -> code
+  guard period >= 512, period <= 16384, !(period & (period - 1))
+  p, code = period, 0
+  while p > 512
+    p >>= 1
+    code += 1
+
+private fn rate code -> hz
+  if code >= 1 && code <= 3 return 8000 << (code - 1)
+  if code >= 6 && code <= 8 return 11025 << (code - 6)
+  if code >= 11 return 12000 << (code - 11)
+  return 0
+
+fn payload data edit dst:mutbytes count
+  dst.u64be[0] = 0x0100000000000000
+  dst.u16be[8] = 0xfefe
+  dst.u16be[10] = count & 65535
+  invoke byte_copy_into data[0,count] dst[12,count] ?
+
+private fn hd context data size core hz samples requested fallback previous -> status
+  invalid, corrupt, unsupported = dts_errors()?
+  if !core
+    dts_notice(context, 0, 0, 0, 0)?
+    return invalid
+  if !hz
+    dts_notice(context, 1, 0, 0, 0)?
+    return corrupt
+  product = word_sign_extend(requested * samples, 32)?
+  period, remainder = signed_divmod(product, hz)?
+  let code
+  subtype period code -> valid, impossible
+  impossible:
+  dts_notice(context, 2, period, samples, hz)?
+  return invalid
+  valid:
+  offset = period * 4
+  dts_burst(context, 17 | (code << 8), offset)?
+  skip, count = previous, size
+  if 12 + size > offset - 8
+    if !skip
+      dts_notice(context, 3, 0, 0, 0)?
+    skip = 1
+    if fallback && !(fallback >> 63)
+      product = word_sign_extend(hz * fallback, 32)?
+      skip, remainder = signed_divmod(product, samples)?
+    dts_countdown(context, skip)?
+  if skip
+    count = core
+    if !(fallback >> 63)
+      skip = word_sign_extend(skip - 1, 32)?
+      dts_countdown(context, skip)?
+  bytes = count + 12
+  length = ((bytes + 23) & 0xfffffffffffffff0) - 8
+  dts_lengths(context, bytes, length)?
+  return dts_output(context, data, count)?
+
+fn header context data size -> status
+  invalid, corrupt, unsupported = dts_errors()?
+  if size < 9 || size >> 63 return corrupt
+  sync = data.u32be[0]
+  core, hz = 0, 0
+  if sync == 0x7ffe8001
+    blocks = (data.u16be[4] >> 2) & 127
+    core = ((data.u32be[4] >> 4) & 16383) + 1
+    hz = rate((data[8] >> 2) & 15)?
+  else if sync == 0xfe7f0180
+    blocks = (data.u16le[4] >> 2) & 127
+    dts_swap(context)?
+  else if sync == 0x1fffe800
+    blocks = ((data[5] & 7) << 4) | ((data[6] & 63) >> 2)
+  else if sync == 0xff1f00e8
+    blocks = ((data[4] & 7) << 4) | ((data[7] & 63) >> 2)
+    dts_swap(context)?
+  else
+    reason = if sync == 0x64582025 then 4 else 5
+    dts_notice(context, reason, sync, 0, 0)?
+    return corrupt
+  samples = (blocks + 1) << 5
+  requested, fallback, skip, outgoing = dts_config(context)?
+  if requested return hd(context, data, size, core, hz, samples, requested, fallback, skip)?
+  if samples == 512
+    kind = 11
+  else if samples == 1024
+    kind = 12
+  else if samples == 2048
+    kind = 13
+  else
+    dts_notice(context, 6, samples, 0, 0)?
+    return unsupported
+  offset = samples << 2
+  dts_burst(context, kind, offset)?
+  if core && core < size
+    outgoing = core
+    dts_lengths(context, core, core << 3)?
+  if outgoing == offset
+    dts_nopreamble(context)?
+  else if (outgoing ^ 0x8000000000000000) > ((offset - 8) ^ 0x8000000000000000)
+    dts_notice(context, 7, 0, 0, 0)?
+  return 0
