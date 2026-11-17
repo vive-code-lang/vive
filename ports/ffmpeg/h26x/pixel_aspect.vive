@@ -14,11 +14,12 @@ fn h26x_aspect_ratio idc -> numerator denominator
   pair = h26x_aspect_pairs[idc]
   return pair >> 16, pair & 65535
 
-# A signalled encoder ratio uses an assigned nonzero IDC or Extended_SAR.
-fn h26x_defined_aspect numerator denominator -> idc
+# Metadata filters search assigned IDCs from one. Hardware encoders also
+# accept the unspecified 0/1 entry when a rational rounds to zero.
+fn h26x_aspect_idc numerator denominator first -> idc
   if (numerator | denominator) >> 16 return 255
   wanted = numerator << 16 | denominator
-  i = 1
+  i = first
   while i < 17
     if h26x_aspect_pairs[i] == wanted return i
     i += 1

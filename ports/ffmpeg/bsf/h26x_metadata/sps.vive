@@ -6,7 +6,7 @@ arithmetic wrapping
 
 fn metadata_aspect numerator denominator -> idc width height
   n, d, exact = av_reduce(numerator, denominator, 65535)?
-  idc = h26x_defined_aspect(n, d)?
+  idc = h26x_aspect_idc(n, d, 1)?
   return idc, n, d
 
 fn metadata_colour_field option previous present inferred -> value
