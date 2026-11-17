@@ -47,11 +47,16 @@ checkedconversion0/signedexponent0/16Source0 in1.757s. Jeff owns D273/C285. No c
 S-INFER-003; both HTML editions generated, static checks0,880 reviewed paths.
 No new native theorem, performance/size or minimum2x whole-agent gain follows.
 
-NEXT: independent closed-template arithmetic guard/false-publication packet
-with equally factored concrete controls: Count/Byte/fullword overflow, underflow,
-successfulzero and intermediate traps before multiplyzero/widening. Broad
-language/resources/concurrency and complete-agent gates remain open. Use focused
-checks during implementation and full regression at stable milestones.
+Arithmetic b17c/tools2512 passes 244 commands, 48 Reference and 96 native
+observations over twelve independent histories, two treatments/modes/O0/O2.
+Overflow, underflow, full-word MAX, successful zero, false output preservation
+and earlier traps before multiply-zero/widening pass without implementation
+changes. All 48 ELFs retired 786432 allocated bytes. Retention365 pending.
+
+NEXT: existing checked-provider actor intake for effectful caller arguments to
+pure templates: left/right once, repeated calls and later-argument traps. Freeze
+independent histories before targets. Broader language/resource/concurrency and
+whole-agent gates remain open; use focused checks during implementation.
 
 Lean cache approximately2.7GiB deliberately retained for imminent builds; no
 owned Cargo targets. Do not clean shared/active outputs. All earlier checkpoints

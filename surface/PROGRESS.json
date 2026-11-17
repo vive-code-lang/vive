@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify closed numeric-template arithmetic guards and false publication against independent concrete controls: bounded/full-word overflow, underflow, zero and intermediate failures.",
+  "next_milestone": "Qualify caller argument evaluation order for pure closed numeric templates using existing checked providers and independent event histories.",
   "milestones": [
     {
       "id": "S0",
@@ -685,7 +685,7 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify closed numeric-template arithmetic guards and false publication against independent concrete controls: bounded/full-word overflow, underflow, zero and intermediate failures.",
+      "task": "Qualify caller argument evaluation order for pure closed numeric templates using existing checked providers and independent event histories.",
       "design_intake": "surface/design/private-domain-generics.md",
       "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim."
     },
@@ -1637,6 +1637,23 @@
         "source_restored": true,
         "retention": "docs/research/results/private-template-editor-runtime-linux-20261117.json"
       }
+    },
+    "private_numeric_template_arithmetic": {
+      "revision": "b17c89a2ff75ba78494b95e95515fe5bbdea7408",
+      "tools_source": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b",
+      "packet": "45fe991059aada00e8372e356da8401a3a50eedf",
+      "exit": 0,
+      "commands": 244,
+      "histories": 12,
+      "reference": 48,
+      "native": 96,
+      "native_success": 48,
+      "native_false": 48,
+      "retired_ELFs": 48,
+      "retired_allocated_bytes": 786432,
+      "guide": "surface/tests/inference/private-numeric-generics/arithmetic/QUALIFIED.md",
+      "retention": "pending365",
+      "limits": "Finite arithmetic/publication, no new semantics/compiler fix or order/lifecycle/performance/whole-agent/full-suite claim."
     }
   },
   "history": {

@@ -498,11 +498,18 @@ histories through source, artifact-only cold build and repeated archive build
 with provider source offline. Exact archive bytes, concrete ABI and restoration
 pass; preserve the first physical-worker identifier failure and later fix.
 
-Next qualify arithmetic guards and false publication for closed templates:
-Count/Byte bounds, full-word carry, subtraction underflow, successful zero and
-intermediate failures before multiply-zero/widening. Freeze independent literals
-and equally factored concrete helpers before execution. This is existing numeric
-semantics, not a new unchecked representation or cross-nominal sharing policy.
+[Arithmetic and false publication](tests/inference/private-numeric-generics/arithmetic/QUALIFIED.md)
+now pass 244 commands, 48 Reference and 96 native observations at b17c89/tools2512.
+Twelve independent histories compare template and concrete helpers: Count/Byte
+bounds, full-word carry, underflow, successful zero and intermediate failure
+before multiply-zero/widening. No implementation or semantic change was needed.
+
+Next inspect existing checked-provider actors for a small caller-argument order
+qualification. A template body remains pure while its caller may evaluate
+ordinary effectful scalar arguments. Freeze left/right once-per-occurrence,
+repeated-call and later-argument-trap histories before execution; pure helper
+entry itself need not be observable. Reuse existing providers and outcome rules,
+without introducing a new runtime or treating source counts as performance.
 
 Automatic cross-instance sharing, owning/host/public generics and complete costs
 remain separate. Use focused checks during implementation and full regression
