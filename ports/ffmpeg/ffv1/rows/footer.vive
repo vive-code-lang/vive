@@ -34,6 +34,15 @@ private fn footer_words index version ec -> tag checksum
 
 arithmetic wrapping
 
+# A nonzero span includes its three-byte length and optional status/CRC.
+# Zero means the footer or its declared payload does not fit this prefix.
+private fn tagged_span src end trailer -> size
+  if end < trailer return 0
+  at = end - trailer
+  span = Word(src.u24be[at]) + trailer
+  if span > end return 0
+  return span
+
 # End is the end of the still-unparsed prefix. The first slice must cover
 # the whole remaining prefix. No trailing status, CRC, or length is payload.
 fn slice_tail src end index version ec -> start total payload
@@ -42,10 +51,11 @@ fn slice_tail src end index version ec -> start total payload
   tag, checksum = footer_words(..)?
   footer = tag + checksum
   guard footer <= end
-  at = end - footer
-  n = if tag == 0 then at else src.u24be[at]
-  span = n + footer
-  guard span <= end
+  span = end
+  if tag != 0
+    span = tagged_span(src, end, footer)?
+    guard span != 0
+  n = span - footer
   first = end - span
   if index == 0
     guard first == 0
@@ -83,3 +93,28 @@ fn slice_count src version ec limit -> out
     i += 1
   guard 0 < i
   out = i
+
+
+# The decoder counts the readable suffix. Its caller validates the resulting
+# count and reports it, including zero, even when the prefix is incomplete.
+fn packet_slice_count src ec limit -> count
+  trailer = 3 + 5 * (ec != 0)
+  end = src.len
+  i = 0
+  while i < limit && trailer < end
+    span = tagged_span(src, end, trailer)?
+    if span == 0 return i
+    end -= span
+    i += 1
+  return i
+
+# FFmpeg anchors slice zero at the packet start and keeps its declared span.
+# Versions 0–2 omit the length tag for that slice.
+fn packet_slice src index version ec -> start total
+  end = src.len
+  if index == 0 && version <= 2 return 0, end
+  trailer = 3 + 5 * (ec != 0)
+  span = tagged_span(src, end, trailer)?
+  guard span != 0
+  if index == 0 return 0, span
+  return end - span, span

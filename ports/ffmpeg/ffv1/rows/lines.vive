@@ -256,13 +256,15 @@ fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_
 
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
-fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start stop edit run_index -> end next symbols
+private fn get_line edit row:mutbytes top q:bytes edit bank, src w cell big bits start stop limit packet initial_run -> end next symbols complete
   let pred ctx flag diff updated n
   one, two = 1, 2
   guard bits <= 19
   if cell != 2
     guard cell == 4
-  guard start <= stop
+  run_index = initial_run
+  if !packet
+    guard start <= stop
   physical = src.len
   n = stop >> 3
   k = stop & 7
@@ -277,6 +279,7 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     if bits == 0
       sample = 0
       goto store
+    if packet && !run && !(x & 1023) && pos >= stop return pos,initial_run,count,0
     sample = sample(row, ..)?
     pred, ctx = neighbors(.., sample)?
     sign = ctx >> 63
@@ -289,14 +292,20 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     guard run == 0 else length
     guard mode == 1 else interrupted
     log = run_log(run_index)?
-    flag, pos = read_bits(.., one)?
+    if packet
+      flag,pos = packet_bits(src,pos,limit,one)?
+    else
+      flag,pos = read_bits(..,one)?
     if flag != 0
       run = 1 <<% log
       guard run <= w -% x else length
       run_index +%= 1
       goto length
     drop(run)
-    run, pos = read_bits(.., log)?
+    if packet
+      run,pos = packet_bits(src,pos,limit,log)?
+    else
+      run,pos = read_bits(..,log)?
     mode = 2
     guard run_index != 0 else length
     run_index -%= 1
@@ -313,7 +322,10 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     read_symbol:
     state = ctx_get(bank, ctx, big)?
     drop(n)
-    diff, n, updated = rice_get(src, pos, ..)?
+    if packet
+      diff,n,updated = packet_rice_get(src,pos,limit,bits,state)?
+    else
+      diff,n,updated = rice_get(src,pos,stop,bits,state)?
     ctx_set bank ctx big updated?
     pos +%= n
     count +%= 1
@@ -326,4 +338,15 @@ fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start s
     store:
     store_sample(row, .., edit sample)?
     x +%= 1
-  return pos, run_index, count
+  return pos, run_index, count, 1
+
+# Standalone buffers specify the exact physical bit extent.
+fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start stop edit run_index -> end next symbols
+  e,ri,n,_ = get_line(edit row,top,q,edit bank,src,w,cell,big,bits,start,stop,stop,0,run_index)?
+  return e,ri,n
+
+# A packet row reports a short read at the same sample boundaries as the
+# decoder. Earlier predictor and cursor updates remain visible to concealment.
+fn packet_line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start stop limit run -> end next symbols complete
+  e,ri,n,ok = get_line(edit row,top,q,edit bank,src,w,cell,big,bits,start,stop,limit,1,run)?
+  return e,ri,n,ok

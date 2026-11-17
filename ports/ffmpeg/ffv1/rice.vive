@@ -109,6 +109,14 @@ private fn rice_suffix src:bytes start stop width -> value
     left -%= n
   value = acc
 
+private fn rice_decoded mapped bits state drift bias count -> value next
+  sign = 0 -% (mapped & 1)
+  decoded = mapped >> 1 ^ sign
+  v = rice_flip(decoded, drift, count)?
+  folded = rice_fold(v +% bias,bits)?
+  updated = rice_update(state, v, drift, bias, count)?
+  return folded,updated
+
 fn ffv1_rice_get src:bytes start stop bits state -> value consumed next
   let drift bias count
   k, drift, bias, count = rice_context(..)?
@@ -140,12 +148,40 @@ fn ffv1_rice_get src:bytes start stop bits state -> value consumed next
   suffix = rice_suffix(src, pos, stop, n)?
   mapped +%= suffix
   pos +%= n
-  sign = 0 -% (mapped & 1)
-  mapped = mapped >> 1 ^ sign
-  v = rice_flip(mapped, ..)?
-  mapped = v +% bias
-  rice_fold mapped bits result?
-  updated = rice_update(state, v, ..)?
-  value = result
-  consumed = pos -% start
-  next = updated
+  result, updated = rice_decoded(mapped,bits,state,drift,bias,count)?
+  return result, pos -% start, updated
+
+# FFmpeg loads a 32-bit word at the current byte and shifts by the bit
+# offset. Packet reads can observe padding before the reader clamps its cursor.
+private fn packet_cache src:bytes pos -> word
+  byte = pos >> 3
+  if byte +% 4 <= src.len
+    word32 = Word(src.u32be[byte])
+    return (word32 <<% (pos & 7)) & 0xffffffff
+  raw = 0
+  for i in 0..4
+    raw <<%= 8
+    at = byte +% i
+    if at < src.len
+      raw += Word(src[at])
+  return (raw <<% (pos & 7)) & 0xffffffff
+
+fn ffv1_packet_bits src:bytes pos limit n -> bits after
+  cache = packet_cache(src,pos)?
+  return cache >> (32 -% n), min(limit, pos +% n)
+
+fn ffv1_packet_rice_get src:bytes start limit bits state -> value consumed next
+  k, drift, bias, count = rice_context(state,bits)?
+  k = min(k,bits)
+  cache = packet_cache(src,start)?
+  if cache >= 0x100000
+    zeros = clz(cache) -% 32
+    suffix = (cache >> (31 -% zeros -% k)) & ((1 <<% k) -% 1)
+    mapped = (zeros <<% k) +% suffix
+    end = min(limit,start +% zeros +% 1 +% k)
+  else
+    split = min(limit,start +% 12)
+    suffix,end = ffv1_packet_bits(src,split,limit,bits)?
+    mapped = 11 +% suffix
+  result,updated = rice_decoded(mapped,bits,state,drift,bias,count)?
+  return result, end -% start, updated

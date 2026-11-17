@@ -16,9 +16,10 @@ spec=importlib.util.spec_from_file_location("ffv1_rice_builder",BASE/"build.py")
 rice=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rice)
 OUT=CACHE/"ffv1-rows-builtin"
-EXPORTS={"lines":("ffv1_line_put","ffv1_line_get"),
+EXPORTS={"lines":("ffv1_line_put","ffv1_line_get","ffv1_packet_line_get"),
          "range":("ffv1_range_predict","ffv1_range_difference","ffv1_range_restore"),
-         "footer":("ffv1_slice_count","ffv1_slice_crc","ffv1_slice_tail","ffv1_slice_seal")}
+         "footer":("ffv1_slice_count","ffv1_slice_crc","ffv1_slice_tail","ffv1_slice_seal",
+                   "ffv1_packet_slice_count","ffv1_packet_slice")}
 GRAY=("ffv1_gray_encode","ffv1_gray_decode","ffv1_gray_kind")
 
 

@@ -71,7 +71,7 @@
      } else {
 +#if CONFIG_LIBVIVE_FFV1_ROWS
 +        uint64_t count;
-+        if (!vive_ffv1_slice_count(c->bytestream_start,c->bytestream_end-c->bytestream_start,f->version,f->ec,
++        if (!vive_ffv1_packet_slice_count(c->bytestream_start,c->bytestream_end-c->bytestream_start,f->ec,
 +                                  MAX_SLICES,&count))
 +            return AVERROR_INVALIDDATA;
 +        f->slice_count = count;
@@ -88,8 +88,8 @@
      FFV1Context *f = avctx->priv_data;
  
 +#if CONFIG_LIBVIVE_FFV1_ROWS
-+    uint64_t offset, total, payload;
-+    if (!vive_ffv1_slice_tail(buf,buf_end-buf,buf_end-buf,idx,f->version,f->ec,&offset,&total,&payload)) {
++    uint64_t offset, total;
++    if (!vive_ffv1_packet_slice(buf,buf_end-buf,idx,f->version,f->ec,&offset,&total)) {
 +        av_log(avctx, AV_LOG_ERROR, "Slice pointer chain broken\n");
 +        ff_progress_frame_report(&f->picture, INT_MAX);
 +        return AVERROR_INVALIDDATA;
