@@ -14,7 +14,8 @@ fn observe_choice(val x) -> first second ! first second
     return
   fail
 
-private record WordPair a:word b:word
+private mobile record PairStorage<A,B> a:A b:B
+type WordPair = PairStorage<word,word>
 
 fn bump(edit pair:WordPair) -> marker:word
   on fail return 7
