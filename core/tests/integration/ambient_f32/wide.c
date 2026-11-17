@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include <assert.h>
+#include <fenv.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#pragma STDC FENV_ACCESS ON
+#pragma STDC FP_CONTRACT DEFAULT
+
+extern bool vive_evaluate64(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+
+static double f64(uint64_t bits) { double x; memcpy(&x, &bits, sizeof(x)); return x; }
+static float f32(uint32_t bits) { float x; memcpy(&x, &bits, sizeof(x)); return x; }
+static uint64_t raw64(double x) { uint64_t bits; memcpy(&bits, &x, sizeof(x)); return bits; }
+static uint32_t raw32(float x) { uint32_t bits; memcpy(&bits, &x, sizeof(x)); return bits; }
+
+static bool reference(unsigned op, uint64_t bits, double b, double c, double d, uint64_t *out) {
+    double a = f64(bits), r;
+    switch (op) {
+    case 0:
+        if ((int64_t)bits != (int32_t)bits) return false;
+        r = (int32_t)bits; break;
+    case 1:
+        if (bits > UINT32_MAX) return false;
+        r = (uint32_t)bits; break;
+    case 2: r = (int64_t)bits; break;
+    case 3: r = bits; break;
+    case 4:
+        if (bits > UINT32_MAX) return false;
+        r = f32(bits); break;
+    case 5: *out = raw32((float)a); return true;
+    case 6: r = a + b; break;
+    case 7: r = a - b; break;
+    case 8: r = a * b; break;
+    case 9: r = a / b; break;
+    case 10: r = fma(a,b,c); break;
+    case 11: r = a*b + c*d; break;
+    case 12: r = a - b*(c + -d); break;
+    case 13: r = sqrt(a); break;
+    case 14: r = rint(a); break;
+    case 15: *out = a <= b; return true;
+    default:
+        /* isfinite/sign/range decisions must leave sticky flags intact even
+           for signaling NaNs that will refuse before a native conversion. */
+        if ((bits >> 52 & 2047) == 2047) return false;
+        if (op == 16) {
+            if (!(a > -2147483649.0 && a < 2147483648.0)) return false;
+            *out = (int32_t)a;
+        } else {
+            if (!(a >= -0x1p63 && a < 0x1p63)) return false;
+            *out = (int64_t)a;
+        }
+        return true;
+    }
+    *out = raw64(r);
+    return true;
+}
+
+void check_wide(void) {
+    const uint64_t cases[] = {
+        0, 1, UINT64_MAX, UINT32_MAX, 0x80000000, 0x3f800001,
+        UINT64_C(0xffffffff80000000), UINT64_C(0x8000000000000000),
+        UINT64_C(0x7ff0000000000000), UINT64_C(0x7ff8000000001234),
+        UINT64_C(0x7ff0000000001234), raw64(-0x1p63), raw64(0x1p63),
+        raw64(-2147483648.75), raw64(-2147483649.0), raw64(2147483647.75),
+        raw64(2147483648.0), raw64(1.0 + 0x1p-24), raw64(1.0 + 0x1p-52), raw64(-2.5),
+    };
+    const double partners[][3] = {
+        {0.0, 1.0, -0.0}, {-0.0, 0.0, -0.0}, {2.0, -3.0, 0.5},
+        {1.0-0x1p-52, -1.0, 1.0}, {0x1p-1022, 0x1p-54, -1.0},
+    };
+    const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
+    for (unsigned m=0; m<sizeof(modes)/sizeof(*modes); ++m) {
+        assert(fesetround(modes[m]) == 0);
+        for (unsigned op=0; op<18; ++op)
+            for (size_t i=0; i<sizeof(cases)/sizeof(*cases); ++i)
+                for (size_t j=0; j<sizeof(partners)/sizeof(*partners); ++j) {
+                    double b=partners[j][0], c=partners[j][1], d=partners[j][2];
+                    uint64_t want=0xaba, got=want;
+                    assert(feclearexcept(FE_ALL_EXCEPT) == 0);
+                    assert(feraiseexcept(FE_DIVBYZERO) == 0);
+                    bool expected=reference(op,cases[i],b,c,d,&want);
+                    int flags=fetestexcept(FE_ALL_EXCEPT);
+                    assert(feclearexcept(FE_ALL_EXCEPT) == 0);
+                    assert(feraiseexcept(FE_DIVBYZERO) == 0);
+                    assert(vive_evaluate64(op,cases[i],raw64(b),raw64(c),raw64(d),&got) == expected);
+                    assert(got == want && fegetround() == modes[m] && fetestexcept(FE_ALL_EXCEPT) == flags);
+                }
+    }
+}

@@ -412,29 +412,61 @@ structure ChildWindow where
   deriving Repr, Inhabited
 
 /-- Native IEEE operations that observe the caller's floating controls and flags. -/
-inductive AmbientF32 where
-  | fromU32 | binary (op : IEEE.Binary) | truncI32
+inductive AmbientOp where
+  | fromU32 (p : IEEE.Precision) | fromI32 (p : IEEE.Precision)
+  | fromU64 (p : IEEE.Precision) | fromI64 (p : IEEE.Precision)
+  | convert (src dst : IEEE.Precision)
+  | binary (p : IEEE.Precision) (op : IEEE.Binary)
+  | compare (p : IEEE.Precision) (op : IEEE.Comparison)
+  | expression (p : IEEE.Precision) (formula : IEEE.Expression)
+  | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
+  | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision)
   deriving Repr, Inhabited
 
-def AmbientF32.operation? : String → Option AmbientF32
-  | "f32.from_u32" => some .fromU32
-  | "f32.add" => some (.binary .add)
-  | "f32.sub" => some (.binary .sub)
-  | "f32.mul" => some (.binary .mul)
-  | "f32.div" => some (.binary .div)
-  | "f32.trunc_i32" => some .truncI32
+def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
+  let [ty, name] := spelling.splitOn "." | none
+  let p : IEEE.Precision ← match ty with
+    | "f32" => some .binary32
+    | "f64" => some .binary64
+    | _ => none
+  match name with
+  | "from_u32" => some (.fromU32 p)
+  | "from_i32" => some (.fromI32 p)
+  | "from_u64" => some (.fromU64 p)
+  | "from_i64" => some (.fromI64 p)
+  | "from_f32" => if p == .binary64 then some (.convert .binary32 p) else none
+  | "from_f64" => if p == .binary32 then some (.convert .binary64 p) else none
+  | "add" => some (.binary p .add)
+  | "sub" => some (.binary p .sub)
+  | "mul" => some (.binary p .mul)
+  | "div" => some (.binary p .div)
+  | "mul_add" => some (.expression p (.binary .add (.binary .mul (.input 0) (.input 1)) (.input 2)))
+  | "lt" => some (.compare p .lt)
+  | "le" => some (.compare p .le)
+  | "gt" => some (.compare p .gt)
+  | "ge" => some (.compare p .ge)
+  | "eq" => some (.compare p .eq)
+  | "ne" => some (.compare p .ne)
+  | "sqrt" => some (.sqrt p)
+  | "fma" => some (.fma p)
+  | "rint" => some (.rint p)
+  | "trunc_i32" => some (.truncI32 p)
+  | "trunc_i64" => some (.truncI64 p)
   | _ => none
 
-def AmbientF32.inputs : AmbientF32 → List Ty
-  | .fromU32 => [.word]
-  | .binary _ => [.fp .binary32, .fp .binary32]
-  | .truncI32 => [.fp .binary32]
+def AmbientOp.inputs : AmbientOp → List Ty
+  | .fromU32 _ | .fromI32 _ | .fromU64 _ | .fromI64 _ => [.word]
+  | .binary p _ | .compare p _ => [.fp p, .fp p]
+  | .expression p e => List.replicate (e.inputs.foldl (fun n i => max n (i+1)) 0) (.fp p)
+  | .fma p => [.fp p, .fp p, .fp p]
+  | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => [.fp p]
 
-def AmbientF32.result : AmbientF32 → Ty
-  | .truncI32 => .word
-  | _ => .fp .binary32
+def AmbientOp.result : AmbientOp → Ty
+  | .truncI32 _ | .truncI64 _ | .compare .. => .word
+  | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
+    .expression p _ | .fma p | .sqrt p | .rint p => .fp p
 
-def AmbientF32.signature (op : AmbientF32) : List String :=
+def AmbientOp.signature (op : AmbientOp) : List String :=
   (op.inputs.zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
 
 /-- Internal native call to an independently admitted concrete worker. The
@@ -461,7 +493,7 @@ inductive NativeLeaf where
   | linked (worker : LinkedCall)
   | external (symbol : String)
   | assembly (variants : List Assembly.Variant)
-  | ambient (op : AmbientF32)
+  | ambient (op : AmbientOp)
   deriving Repr, Inhabited
 
 structure Proc where

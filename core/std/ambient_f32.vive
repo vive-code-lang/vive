@@ -5,6 +5,9 @@ private ambient multiply f32.mul
 private ambient add_f32 f32.add
 private ambient sub_f32 f32.sub
 private ambient truncate f32.trunc_i32
+private ambient divide_f32 f32.div
+private ambient signed_f32 f32.from_i32
+private ambient narrow_f32 f32.from_f64
 
 places: word
 
@@ -16,6 +19,15 @@ namespace ambient_f32
 fn mul edit x y:f32 -> result:f32
   invoke multiply x y result ?
 
+static for (operation, leaf) in [(add, add_f32), (sub, sub_f32), (div, divide_f32)]
+  fn operation edit x y:f32 -> result:f32
+    invoke leaf x y result ?
+
+fn from_i32 x -> result:f32
+  invoke signed_f32 x result ?
+
+fn from_f64 edit x:f64 -> result:f32
+  invoke narrow_f32 x result ?
 
 fn trunc_i32 edit x:f32 -> result
   invoke truncate x result ?

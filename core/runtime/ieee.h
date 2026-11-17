@@ -33,6 +33,18 @@ static inline uint64_t vv_ieee_bits64(double value) {
     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
 }
 
+/* Scope contraction to a single authored ambient expression. */
+#if defined(__clang__)
+#define VV_IEEE_CONTRACT_BEGIN _Pragma("STDC FP_CONTRACT DEFAULT")
+#define VV_IEEE_CONTRACT_END _Pragma("STDC FP_CONTRACT OFF")
+#elif defined(__GNUC__)
+#define VV_IEEE_CONTRACT_BEGIN _Pragma("GCC push_options") _Pragma("GCC reset_options") _Pragma("GCC optimize (\"no-fast-math\",\"rounding-math\")")
+#define VV_IEEE_CONTRACT_END _Pragma("GCC pop_options")
+#else
+#define VV_IEEE_CONTRACT_BEGIN _Pragma("STDC FP_CONTRACT DEFAULT")
+#define VV_IEEE_CONTRACT_END _Pragma("STDC FP_CONTRACT OFF")
+#endif
+
 #include "ieee_control.h"
 #include "ieee_lanes.h"
 #endif
