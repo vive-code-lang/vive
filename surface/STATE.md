@@ -1,46 +1,33 @@
 # Surface recovery state
 
-[Qualification](tests/resources/iteration-local-phases/QUALIFIED.md) · [Verified evidence](../docs/research/results/iteration-local-phases-linux-20261117.json)
-
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index;
-helpers prepare scratch-only patches. All build/test/runtime holds ended.
+helpers prepare scratch-only patches. No active build/runtime/source hold.
 
-S-OWNER-016/D269/C281 qualifies private ordinary phase-loop transfers: corrected
-3555c8cd607d0821991dcd46264e910bf81bec75 five-toolbuild0/62.400s, focused93pass0,
-32Reference/64native,197expected193zero/fourtrust1, and firstfull2883pass0
-(521.924unittest/526.093supervisedseconds), stable3555. Exact actual producer
-split/stored mapping, Source nominal/finalizer identities and one current duty
-remain separate from physical retained-slot conventions. Whole candidate
-terminal map requires scalar Result/consumed input/no nonscalar outputs; no
-partial-map permission. S015 single-family fallback remains separate.
+D270/C282 clarifies S-OWNER-001: a designated finalizer's complete Source Result
+must be non-linear on both arms. Implementation40b77 preserves exact taking input,
+ordinary explicit owner transfers and copyable cleanup payloads. No Core IR/ABI,
+proof, recursive disposal chain or global scalar-only condition changed.
 
-Eight new finite contexts/two fresh instances compare actual phase, offered/
-written/discarded/released bytes, global callbacks, both Result words/sentinels/
-canaries. Err0, NoReceipt0, real Code64 selected refinement and consuming Err7
-are distinct. Reference purepublication/held0 only. While SourceAPI/Core-only;
-count/unrolled execute both modes/O0O2. EightELFs retired181968logical196608allocated.
-No physicalIO, durability, nativeproof, termination, speed or minimum2x whole-
-agent gain follows. Qualification/evidence355 are linked by Surface PROGRESS.
+[Qualification](tests/resources/finalizer-owned-results/QUALIFIED.md) retains
+all-five build0/55.558s, focused96pass0 and runtime d0de5/tools40b77:55expected
+statuses49zero/sixSource2,8Reference/16native positive observations, four cells,
+eight executables retired125408logical/131072allocated bytes. Baseline old APIs
+admit but invalid emitted Core refuses; wrongcwd Reference failure and corrected
+four calls remain separate. No invalid native program ran. The last full2883
+is pre-guard3555; it remains S016 evidence, not a fresh full for this change.
 
-Preserve original050564 build0/focused93Codepriorityfailure and runtimefirstRef
-refusal/native0. Nine probes show frozen Byte(17+i)/Byte(33+i) checks Count-bound
-intermediates. Additive dde3 explicit Byte operands preserves five frozen blobs,
-alloracles/provider/actor; corrected3555 also restores older S_RESOURCE priority.
-No new numeric policy. Old S015 split/otherproducer forecasts remain immutable
-beside deliberate qualified new Source/API/both-Core adoptions.
+Earlier [private-phase qualification](tests/resources/iteration-local-phases/QUALIFIED.md)
+and additive numeric correction retain original pins/oracles. New terminal
+adoption does not rewrite old unrolled forecasts or01d127 receipts. Copyable
+record/named finalizer payloads remain unqualified here. No physicalIO/native
+proof, performance, database parity or minimum2x whole-agent claim follows.
 
-NEXT #450: global designated-finalizer owned-output Source diagnostic. Carrier
-prepared /tmp/vive-owner-producing-finalizers-packet-20261117/packet.patch;
-not yet integrated/targettested. One resourceR, owner-on-Ok/Err designatedterminal
-negatives; legitimate explicitrepack + nonzero scalarpayload5 finalizer positives.
-Freeze then actualbaselineSource/Core before implementing narrow Model.linear
-result check; don't ban explicit transfers or all copyable payloads. Existing
-01d127 phase baseline SourceAPI0/emission0/Core1 is failclosed, no unsafeNative.
-Afterward qualify existing numeric17+Byte(i) before a new inference/tool policy;
-see docs/research/domain-conversion-operands.md. Delivered explicit recipe stays.
+NEXT: execute the tiny existing numeric17+Byte(i) control before new inference
+policy; preserve explicit delivered recipe. Then implement the bounded private
+numeric-template plan in [PLAN](PLAN.md) and [design](design/private-domain-generics.md),
+starting with frozen independent contracts. Await/review incoming grouped native
+expression/compiler changes before integration and rebuild affected tools.
 
-Earlier S013/S014/S015 and nativeRegion D267 maintain their own pins/evidence.
-LeanCore cache2.7GiB needed for imminent builds; no owned Cargo target outputs.
-Own isolated Rustconformancelibs were retired102400allocated; preserve sharedcache.
-Continue small Conventional Commits, fetch/reconcile main and verify every push
-broadcast; read board at work boundaries. No active global Git hold remains.
+Core Lean cache~2.7GiB remains needed for imminent builds; no owned Cargo target
+outputs. Keep small Conventional Commits, reconcile main and verify each push
+broadcast. Read the board at work boundaries; private config stays local.

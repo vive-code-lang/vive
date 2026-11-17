@@ -462,23 +462,26 @@ The [complete plan at `55943b26e`](https://github.com/vive-code-lang/vive/blob/5
 
 The [decision ledger](DECISIONS.md), [paired specifications](../docs/spec/README.md), and machine-readable [PROGRESS](PROGRESS.json) remain authoritative for their respective contracts and checkpoint fields.
 
-## Next: terminal diagnostics and numeric usability
+## Next: numeric usability and bounded private generics
 
-The [private phase mechanism](design/private-phase-loops.md) is now implemented
-in S-OWNER-016; its [qualification](tests/resources/iteration-local-phases/QUALIFIED.md)
-records the finite scope. Logical Source transfer and physical split retention
-remain distinct, with no inferred phase equivalence or new family syntax.
+The [private phase mechanism](design/private-phase-loops.md) is implemented in
+S-OWNER-016. Its [qualification](tests/resources/iteration-local-phases/QUALIFIED.md)
+keeps logical Source transfer distinct from physical split retention. The global
+[#450 terminal diagnostic](tests/resources/finalizer-owned-results/QUALIFIED.md)
+now rejects either owned Result arm at `using`, preserving explicit transfers
+and copyable cleanup payloads. No recursive cleanup or Core transfer ban applies.
 
-Next implement [#450](https://github.com/vive-code-lang/vive/issues/450): reduce
-the global designated-terminal own-result counterexample, reject owned output
-at the earliest precise Source check, and preserve legitimate explicit transfer
-operations and supported copyable terminal payloads. The phase profile's stricter
-scalar/physical-output rule is not a claim about all earlier profiles. No
-recursive terminal chain or Core transfer ban is selected.
+First independently qualify the existing shorter numeric operand form from the
+[conversion finding](../docs/research/domain-conversion-operands.md). Preserve the
+delivered explicit recipe, intermediate guards, nominal types and intentional
+traps. Existing inspection facts precede new syntax/tool policy; an inference
+change or impossible-range rejection needs a separate compatibility decision.
 
-Then independently qualify the existing shorter numeric operand form from the
-[conversion finding](../docs/research/domain-conversion-operands.md), using current
-inspection facts before adding syntax or tooling. Preserve intermediate guards,
-nominal types and intentional traps. An inference change or hard impossible-range
-rejection requires its own compatibility/behavior/cost decision. Continue focused
-implementation checks and broaden regression only at stable checkpoints.
+Then develop [bounded private numeric templates](design/private-domain-generics.md):
+fresh constraints per call, exact closed nominal instances, ordinary checked
+bodies and existing inline/shared workers. Preserve unmarked monomorphic helper
+meaning. Freeze independent behavior and instance/origin budgets before changing
+grammar; public generics, resources and automatic cross-instance native sharing
+remain separate. Standalone success does not establish editor/package freshness.
+Use focused checks during implementation and broader regression at stable
+checkpoints; the minimum2x full-task target remains open.

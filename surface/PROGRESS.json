@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-OWNER-016 private ordinary phase loops qualify through corrected93,32Reference/64native and full2883 at3555; pairedD269/C281 and verified355th evidence ready for publication; next #450 Source terminal-output diagnostic.",
+    "status": "S-OWNER-001 designated finalizer output guard qualified at d0de5/tools40b77; D270/C282; build0/focused96/runtime55expected8Reference16native; lastfull2883 remains preguard3555.",
     "current_Core": {
       "source_revision": "3555c8cd607d0821991dcd46264e910bf81bec75",
       "build": "All five tools0/62.400385486s after transition-candidate count deferral; stable3555.",
@@ -679,9 +679,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "#450 freeze/replay one-resource global designated-finalizer own-result controls, then reject owned finalizer Result at earliest precise Source check while preserving legitimate explicit transfer and useful copyable terminal payloads.",
-      "design_intake": "surface/STATE.md",
-      "constraints": "Keep S016 only-scalar physical terminals separate from global policy; no recursive terminal chain or Core transfer ban. Numeric17+Byte(i) remains an unrun existing-form lead, not a changed inference rule. Preserve all oracles/provenance; focused checks then broader stable checkpoints."
+      "task": "Qualify existing shorter numeric operand syntax, then bounded private numeric templates with fresh per-call constraints and exact closed nominal instances.",
+      "design_intake": "surface/design/private-domain-generics.md",
+      "constraints": "Preserve numeric guards and unmarked monomorphic helpers. Freeze independent behavior before grammar changes; no Core IR/ABI or automatic cross-instance sharing required. Context/edit/package freshness have separate gates."
     },
     "retention": {
       "verified": [
@@ -1493,6 +1493,26 @@
         0
       ],
       "scope": "Only two new shared stdlibs among incoming Core paths; no compiler/runtime change, no tool/full/native/application rerun. Earlier2883 remains3555premerge."
+    },
+    "designated_finalizer_results": {
+      "implementation": "40b77eb07d6d6feaad83a194d2c19f59936ca043",
+      "runtime_revision": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
+      "guide": "surface/tests/resources/finalizer-owned-results/QUALIFIED.md",
+      "evidence": "docs/research/results/finalizer-owned-results-linux-20261117.json",
+      "build_exit": 0,
+      "focused_methods": 96,
+      "focused_exit": 0,
+      "runtime_exit": 0,
+      "expected_command_statuses": 55,
+      "command_exits": {
+        "0": 49,
+        "2": 6
+      },
+      "reference": 8,
+      "native": 16,
+      "retired_executables": 8,
+      "retired_allocated_bytes": 131072,
+      "limits": "Pure provider and scalar Payload5 positive only; preguard full2883 not rerun; no native theorem or external lifecycle claim."
     }
   },
   "history": {
