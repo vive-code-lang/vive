@@ -15,7 +15,8 @@ MODULES = {
     'speex': {'speex_controller': ('read', 'timing')},
     'theora': {'theora_controller': ('read', 'position', 'timing', 'extra')},
     'vorbis': {'vorbis_headers': ('ident', 'header', 'comment_trim'), 'vorbis_modes': ('modes', 'frame'),
-               'vorbis_packet': ('anchor', 'final'), 'vorbis_extra': ('extra_size', 'extra')},
+               'vorbis_packet': ('anchor', 'final'), 'vorbis_extra': ('extra_size', 'extra'),
+               'vorbis_controller': ('header_cb', 'packet_cb', 'cleanup_cb')},
     'vp8': {'vp8_controller': ('read', 'position', 'timing')},
 }
 CALLERS = tuple(('libavformat/oggparse' + codec,

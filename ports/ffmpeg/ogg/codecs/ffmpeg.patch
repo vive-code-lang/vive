@@ -258,16 +258,17 @@
  static int fixup_vorbis_headers(AVFormatContext *as,
                                  struct oggvorbis_private *priv,
                                  uint8_t **buf)
-@@ -256,6 +267,8 @@
+@@ -256,6 +267,9 @@
      return offset;
  }
  
 +#endif
 +
++#if !CONFIG_LIBVIVE_OGG_CODECS
  static void vorbis_cleanup(AVFormatContext *s, int idx)
  {
      struct ogg *ogg = s->priv_data;
-@@ -263,7 +276,9 @@
+@@ -263,7 +277,9 @@
      struct oggvorbis_private *priv = os->private;
      int i;
      if (os->private) {
@@ -277,7 +278,15 @@
          for (i = 0; i < 3; i++)
              av_freep(&priv->packet[i]);
  
-@@ -299,6 +314,7 @@
+@@ -272,6 +288,7 @@
+         av_freep(&priv->setup);
+     }
+ }
++#endif
+ 
+ int ff_vorbis_update_metadata(AVFormatContext *s, AVStream *st,
+                               const uint8_t *buf, int size)
+@@ -299,6 +316,7 @@
      return ret;
  }
  
@@ -285,26 +294,30 @@
  static int vorbis_parse_header(AVFormatContext *s, AVStream *st,
                                 const uint8_t *p, unsigned int psize)
  {
-@@ -355,6 +371,8 @@
+@@ -355,6 +373,9 @@
      return 1;
  }
  
 +#endif
 +
++#if !CONFIG_LIBVIVE_OGG_CODECS
  static int vorbis_update_metadata(AVFormatContext *s, int idx)
  {
      struct ogg *ogg = s->priv_data;
-@@ -368,6 +386,9 @@
+@@ -367,7 +388,11 @@
+     return ff_vorbis_update_metadata(s, st, os->buf + os->pstart + 7,
                                       os->psize - 8);
  }
- 
+-
++#endif
++
 +#if CONFIG_LIBVIVE_OGG_CODECS
 +#include <ogg_codecs/vorbis_host.h>
 +#else
  static int vorbis_header(AVFormatContext *s, int idx)
  {
      struct ogg *ogg = s->priv_data;
-@@ -610,6 +631,11 @@
+@@ -610,6 +635,11 @@
      return skip_packet;
  }
  
@@ -316,7 +329,7 @@
  const struct ogg_codec ff_vorbis_codec = {
      .magic     = "\001vorbis",
      .magicsize = 7,
-@@ -618,3 +644,4 @@
+@@ -618,3 +648,4 @@
      .cleanup   = vorbis_cleanup,
      .nb_header = 3,
  };
