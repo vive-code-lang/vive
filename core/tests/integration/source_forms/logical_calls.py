@@ -153,8 +153,9 @@ fn caller(val x) -> a b ok
   let box:Box<word>
   payload = x ^ 255
   pack(box, payload)
-  invoke split(x, _, _) ?
-  invoke open_box<word>(box, x, resident, step) else refused
+  split(x, _, _)?
+  on fail goto refused
+  open_box<word>(box, x, resident, step)?
   return resident, step, 1
   refused:
   return resident, 0, 0
