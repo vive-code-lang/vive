@@ -1112,3 +1112,22 @@
 /nested-properties/suite-xeon.json
 /nested-properties/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-match-alternatives-20261117.tar.gz
+/match-alternatives/caller-final.txt
+/match-alternatives/conformance.txt
+/match-alternatives/count.txt
+/match-alternatives/initial-clock.txt
+/match-alternatives/initial-results-arm64.json
+/match-alternatives/initial-results-x86_64.json
+/match-alternatives/initial-sdl-m5.txt
+/match-alternatives/initial-sdl-xeon.txt
+/match-alternatives/results-arm64.json
+/match-alternatives/results-x86_64.json
+/match-alternatives/roots.txt
+/match-alternatives/sdl-clock.py
+/match-alternatives/spec.txt
+/match-alternatives/suite-m5.json
+/match-alternatives/suite-xeon.json
+/match-alternatives/suite.json
+# end

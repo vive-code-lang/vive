@@ -304,3 +304,11 @@ A native caller observed a three-level record's scalar field and sparse-store si
 Fresh M5 frontend processes checked modules containing 64, 256 and 1,024 three-level property reads. Median named-loan/direct-path compiler wall times from 12 pairs per size were **29.34/27.89 ms**, **41.08/34.05 ms**, and **88.44/62.78 ms**. Native execution is qualified separately by the object comparisons.
 
 The eligible corpus uses **644,581 / 846,883 tokens (1.3139×)**. Reaching 2× requires **221,140 fewer tokens**. The 16 design examples still use **3,911 / 7,962 (2.04×)**. Restore the raw evidence with `python3 scripts/artifacts.py restore logical-surface-nested-storage-20261117 --from release`.
+
+## Alternatives in literal match arms
+
+At [9c8ef870b](https://github.com/vive-code-lang/vive/tree/9c8ef870bd93b5d1eee9036d6f66dd01de7ed580), DefraDB's schema registry names its three classes once. FFmpeg groups H.264 coefficient contexts and the color spaces with identical lookup coefficients. A side-effecting native caller exercised overlapping word and byte alternatives, different string lengths and the default. It observed the first matching result and one evaluation of the subject.
+
+The first byte lowering shared every arm destination. All 31,755 SDL observations agreed on each host, but one Xeon workload over unresolved names took 1.71× its previous time. The shipping frontend keeps an immediate constant return next to each successful byte comparison. All six SDL exports now reproduce their earlier generated C byte for byte. Across all four modules, twelve of fifteen measured exports retained C and three retained complete Clang objects on both M5 Max and Xeon. The full suite retained C for 35 workers and complete machine objects for the swscale worker. All 682 production roots passed admission.
+
+The corpus uses **644,384 / 846,883 tokens (1.3143×)**, with **220,943 tokens** still needed to reach 2×. The 16 design examples use **3,911 / 7,962 (2.04×)**. Restore both host receipts with `python3 scripts/artifacts.py restore logical-surface-match-alternatives-20261117 --from release`.

@@ -3464,5 +3464,14 @@
       "bytes": 26271,
       "source_revision": "47fd2bc43c6c8dc6528328fc4c1100bb390072d8"
     }
+  ],
+  "logical-surface-match-alternatives-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-match-alternatives-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 26355,
+      "source_revision": "9c8ef870bd93b5d1eee9036d6f66dd01de7ed580"
+    }
   ]
 }
