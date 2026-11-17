@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "21aaed9e78386811ede612034815d23f5b37c102",
+  "reviewed_commit": "773f6726cee0a7ff7923ada9784d5373d62e6f17",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2600,7 +2600,13 @@
     },
     {
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
+    },
+    {
+      "path": "core/std/crc16.vive"
+    },
+    {
+      "path": "core/std/crc_msb.vive"
     }
   ],
-  "review_reason": "Reviewed S016 actual producer split/stored projections and exact Source resource/finalizer maps in new Ownership/Iteration, consumed-input versus returned-formal masks, scalar/nonproducing terminal eligibility, whole-map validity and preliminary owning-outcome count deferral with legacy S015 fallback. Corrected3555 build/focused93/runtime197expected32Reference64native/full2883 pass; preserve050564 first failures, dde3 explicitByte fixture correction,9probes and original five blobs. No CoreIR/ABI/proof change."
+  "review_reason": "Reviewed incoming shared std/crc16.vive and crc_msb.vive after ports-only773f merge; 4 actual library/consumer admissions0 on unchanged3555tools. No compiler/runtime/IR/ABI or language rule change; preserve D269/C281 and premerge3555 full2883/privatephase runtime pins, no new native/performance claim."
 }
