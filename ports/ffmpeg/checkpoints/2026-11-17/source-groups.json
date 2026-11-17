@@ -1,0 +1,1864 @@
+{
+  "source_revision": "4869faf33c89b7ffbbc15716b9a50b1e5a4a2edf",
+  "source_base": "384846f3a8221bcc443689118546e86d8b42af4b",
+  "captured_paths": 6743,
+  "already_identical_on_main": 1054,
+  "additional_source_paths": 5689,
+  "groups": [
+    {
+      "area": "floating operations and native runtime",
+      "revision": "35e4259770f8d1a3cff110ee22d199ea8adc482e",
+      "paths": 40
+    },
+    {
+      "area": "AAC classic",
+      "revision": "ba73873dd53f99dcf55b0bccaf88cf0cbc543838",
+      "paths": 2
+    },
+    {
+      "area": "AAC containers",
+      "revision": "d83e7614fdbac45596e2fbc74eda694e8712d083",
+      "paths": 1
+    },
+    {
+      "area": "AAC coupling",
+      "revision": "29f9c21d8e2e07715035f59138f200aba6d15a34",
+      "paths": 7
+    },
+    {
+      "area": "AAC dsp",
+      "revision": "ef63442fb34008210a496a8835319d66f3cfe6d8",
+      "paths": 2
+    },
+    {
+      "area": "AAC encoder",
+      "revision": "b8b3c5c3ce96d6833eb867d5df62000b8462cb3a",
+      "paths": 17
+    },
+    {
+      "area": "AAC encoder dsp",
+      "revision": "c52a7dd7b30242fdc145c2666618fa27a4f3ac8b",
+      "paths": 6
+    },
+    {
+      "area": "AAC encoder intensity",
+      "revision": "b002d38616c5b51bb0ad7d1e3c062008ccf80008",
+      "paths": 5
+    },
+    {
+      "area": "AAC encoder lifecycle",
+      "revision": "a1b47be309b88697f3f6710da12b2fc1063aaff8",
+      "paths": 6
+    },
+    {
+      "area": "AAC encoder noise",
+      "revision": "4cd909715d3f6bac0e8d047cad06da55edf5acc3",
+      "paths": 5
+    },
+    {
+      "area": "AAC encoder psy",
+      "revision": "c492eee3af4f2b64372c29eecf28bab73476f599",
+      "paths": 18
+    },
+    {
+      "area": "AAC encoder quant",
+      "revision": "1a8e6b31119545f11315a381042a35233931bc88",
+      "paths": 5
+    },
+    {
+      "area": "AAC encoder quant_state",
+      "revision": "6b06135bffc28d112ed8c66dbdff802f69998f13",
+      "paths": 19
+    },
+    {
+      "area": "AAC encoder quantizers",
+      "revision": "4083a950b69f1a116d7e71f08bf227861f4f977b",
+      "paths": 5
+    },
+    {
+      "area": "AAC encoder spectral",
+      "revision": "4a8f8058b241e3ccb550e1fe3391d83621147cb5",
+      "paths": 7
+    },
+    {
+      "area": "AAC encoder stereo",
+      "revision": "14b8245b6bd98f50c704e88b9adaa4e309f7635c",
+      "paths": 6
+    },
+    {
+      "area": "AAC encoder tests",
+      "revision": "7897bfc66e22fd13315e335f24965d3bb1d609de",
+      "paths": 3
+    },
+    {
+      "area": "AAC encoder tns",
+      "revision": "91dbcf833df412f8e7def2b81cb71b47abf210c9",
+      "paths": 5
+    },
+    {
+      "area": "AAC encoder twoloop",
+      "revision": "e8f3641316c316f43a0c8735fb8a620dccf8fe7e",
+      "paths": 15
+    },
+    {
+      "area": "AAC gain",
+      "revision": "301cb3858d1542010213d586e703e98f3f10b7e6",
+      "paths": 9
+    },
+    {
+      "area": "AAC ics",
+      "revision": "5e835445f839784fc944834077e00253a98d8b0a",
+      "paths": 7
+    },
+    {
+      "area": "AAC initialize",
+      "revision": "0b11f8aee086949765ab326f9d1cd4e0deda46fb",
+      "paths": 13
+    },
+    {
+      "area": "AAC latm",
+      "revision": "f477829455563ba6b8a9ff21a520c9fc4f0fd7ba",
+      "paths": 9
+    },
+    {
+      "area": "AAC layout",
+      "revision": "bdeaee229c6bea2232f6511e2fe2e67d3b56c004",
+      "paths": 23
+    },
+    {
+      "area": "AAC ltp",
+      "revision": "d948fa64ab1b528657fc24b7422e5e21a671e6d0",
+      "paths": 8
+    },
+    {
+      "area": "AAC main",
+      "revision": "9b02c59e6bdb303c31a045579f0c22a6ca34cb26",
+      "paths": 8
+    },
+    {
+      "area": "AAC math_tables",
+      "revision": "b97a8b387d3b025f253226ff42b50fb96dedf76d",
+      "paths": 8
+    },
+    {
+      "area": "AAC noise",
+      "revision": "cd744e5370f13789ffc937de322658a8916ff499",
+      "paths": 8
+    },
+    {
+      "area": "AAC parser",
+      "revision": "d836323a5d02ec2bceecd643735cdf3363486722",
+      "paths": 9
+    },
+    {
+      "area": "AAC sbr",
+      "revision": "8ee8b4546fab449deff0ec08c81fb9c237eb0176",
+      "paths": 19
+    },
+    {
+      "area": "AAC sbr dsp",
+      "revision": "79b4c26c01e86c70f0a5b0382a77befbc209663d",
+      "paths": 37
+    },
+    {
+      "area": "AAC sbr numerics",
+      "revision": "21ac260b733b1208f766673aa1d2464aad06f133",
+      "paths": 32
+    },
+    {
+      "area": "AAC sbr ps_reconstruction",
+      "revision": "fd00b09e646e191322ae7bbbcb04724bb3589c96",
+      "paths": 69
+    },
+    {
+      "area": "AAC sbr tests",
+      "revision": "7e512748f164271b0605474be7194c6329a501da",
+      "paths": 3
+    },
+    {
+      "area": "AAC spectrum",
+      "revision": "1d06ae019072b34cfaead18755e63cd39fcd38f8",
+      "paths": 9
+    },
+    {
+      "area": "AAC stereo",
+      "revision": "d29abf52976e20c06a4902074e64cc93ab498531",
+      "paths": 7
+    },
+    {
+      "area": "AAC tests",
+      "revision": "11eed9c3a9eb3b98b3ae6a9b72148f63ca095534",
+      "paths": 1
+    },
+    {
+      "area": "AAC tns",
+      "revision": "973709796778a35361888f3be299e6d3042416fc",
+      "paths": 6
+    },
+    {
+      "area": "AAC usac",
+      "revision": "a580a49dc47882081cbecb0fc41886f9cdf60161",
+      "paths": 26
+    },
+    {
+      "area": "AAC usac mps",
+      "revision": "597a94381b451373e8651556903254e4c008a29d",
+      "paths": 13
+    },
+    {
+      "area": "AAC usac reconstruction",
+      "revision": "4ad73a37f1f0797ae0e7b3e8807593642cc14445",
+      "paths": 9
+    },
+    {
+      "area": "AAC windows",
+      "revision": "52081131ba2dd50797dbb6b8a653803e5097ca28",
+      "paths": 3
+    },
+    {
+      "area": "URL android",
+      "revision": "19facccefb112f7a1d8dcae1f946b49aa77e6379",
+      "paths": 1
+    },
+    {
+      "area": "URL aviobuf",
+      "revision": "2a2cc4dfa4f17ade1cc05aaaff104a1d15c86d6c",
+      "paths": 9
+    },
+    {
+      "area": "URL http",
+      "revision": "5dc0402fc277e9b0061b36319cc0b31e70c19f76",
+      "paths": 33
+    },
+    {
+      "area": "URL network",
+      "revision": "7b6cf545e9d99084747c73d3afa7b04172dfd2b6",
+      "paths": 1
+    },
+    {
+      "area": "URL protocol helpers",
+      "revision": "482162e63bffd9ced05415330f8ae994ab149d45",
+      "paths": 5
+    },
+    {
+      "area": "URL rtmp",
+      "revision": "a077880b32d7d3b63d71ddbc4d32d812eb16b828",
+      "paths": 48
+    },
+    {
+      "area": "URL srt",
+      "revision": "e90072c4b7799dbd1b32f8a385cd77586aeb02fa",
+      "paths": 3
+    },
+    {
+      "area": "URL tls",
+      "revision": "60d78f704692c76e89e154a6f88915b00ba79546",
+      "paths": 1
+    },
+    {
+      "area": "aac",
+      "revision": "48bcd5881d04be8e854f9fbe594d6a144737848b",
+      "paths": 4
+    },
+    {
+      "area": "adpcm",
+      "revision": "f66b37ee77489cb54aadb00793ae5432948f60a8",
+      "paths": 1
+    },
+    {
+      "area": "als",
+      "revision": "79c5f9fdd3b218e102a98733bbc43a32a3994001",
+      "paths": 47
+    },
+    {
+      "area": "ape",
+      "revision": "6133a76335dc1cc97fea3dd48bbdcacf75e668f8",
+      "paths": 2
+    },
+    {
+      "area": "audio_codebooks",
+      "revision": "43aa59fe3572efefa47082b61a7cf919c49d7eb3",
+      "paths": 42
+    },
+    {
+      "area": "authoring",
+      "revision": "54da10fba640f5f34b05ee002cfe663204aba93c",
+      "paths": 1
+    },
+    {
+      "area": "av1",
+      "revision": "8a83b95ada7842b9931f36a2be110d21573427db",
+      "paths": 33
+    },
+    {
+      "area": "avcodec",
+      "revision": "4aab78af1b2defb1fb83dfdb127c47615c7b952d",
+      "paths": 1
+    },
+    {
+      "area": "avcodec codecs",
+      "revision": "a12c9953792bfb17bd23b9e12e5b059882d70dad",
+      "paths": 8
+    },
+    {
+      "area": "avcodec description",
+      "revision": "b4725ea02c1c4af6cf7a60e9b60ce99197f437ae",
+      "paths": 9
+    },
+    {
+      "area": "avcodec encoder_threads",
+      "revision": "83e4d3fe41c619a055f1792e2bd7b5adede893ed",
+      "paths": 10
+    },
+    {
+      "area": "avcodec registry",
+      "revision": "1a132c697f699cda18c7eae1f4bc6bd4d6a23cf9",
+      "paths": 9
+    },
+    {
+      "area": "avcodec threadframe",
+      "revision": "c9662b9ad2f528ded6c0827147975119e528846f",
+      "paths": 6
+    },
+    {
+      "area": "avdevice",
+      "revision": "838a1e0c98b9c105ed92c201eafc21a0f26b11b7",
+      "paths": 190
+    },
+    {
+      "area": "avfilter",
+      "revision": "83aa921106a1ad148a5dbe9efecdf2c2a0c50353",
+      "paths": 5
+    },
+    {
+      "area": "avfilter adaptive",
+      "revision": "c1878954072f817e0a310174d46f741378dae018",
+      "paths": 14
+    },
+    {
+      "area": "avfilter affine_projection",
+      "revision": "adecd1b1fc4326187c4c3ed8dc1b458a1d83ff48",
+      "paths": 10
+    },
+    {
+      "area": "avfilter afftdn",
+      "revision": "779f8385c0245f5dcdbebd369196daec026c9cf0",
+      "paths": 18
+    },
+    {
+      "area": "avfilter anlmdn",
+      "revision": "ac1f85a0dbf520709c28643fe34995616a5d7575",
+      "paths": 10
+    },
+    {
+      "area": "avfilter aphasemeter",
+      "revision": "450e625178cbbeb851dfbeabb6d6da6316b03754",
+      "paths": 10
+    },
+    {
+      "area": "avfilter audio_measurements",
+      "revision": "5c0fbb81d19dc50cc9b8a9635a37b7a24be2b555",
+      "paths": 3
+    },
+    {
+      "area": "avfilter audio_mix",
+      "revision": "ff439c959cffdb01a482321c6cdc5bbf49e00a74",
+      "paths": 18
+    },
+    {
+      "area": "avfilter audio_quality",
+      "revision": "13c3c46c999694040ab2c38ad9c03554a92ce089",
+      "paths": 7
+    },
+    {
+      "area": "avfilter audio_visualization",
+      "revision": "568ce09dc4bfab3c0a7905154fae0227e8223965",
+      "paths": 4
+    },
+    {
+      "area": "avfilter avectorscope",
+      "revision": "12274cece560bb80dfc5c6b4953409a73b38610e",
+      "paths": 10
+    },
+    {
+      "area": "avfilter biquads",
+      "revision": "00b2f921e63605b40b2d146e702dbd97d33c7de2",
+      "paths": 4
+    },
+    {
+      "area": "avfilter bs2b",
+      "revision": "dfd2d51270705f4a3beac0167197cce6d80561e7",
+      "paths": 6
+    },
+    {
+      "area": "avfilter buffers",
+      "revision": "2b04bec9c646e8b766a381dcded9ef2120f7f250",
+      "paths": 1
+    },
+    {
+      "area": "avfilter color_keys",
+      "revision": "14bce01136aae2ccb0ff0476f3ccc10399844c98",
+      "paths": 11
+    },
+    {
+      "area": "avfilter correlation",
+      "revision": "0f82c5cd829a9bc38ef08fab30eb5eb6e3776340",
+      "paths": 9
+    },
+    {
+      "area": "avfilter crossover",
+      "revision": "c67717dcf044dc15e17745c8f71a9cfad853ad44",
+      "paths": 12
+    },
+    {
+      "area": "avfilter declick",
+      "revision": "9e2dc94cb44d971313c6a736a173d4e2b8c09052",
+      "paths": 14
+    },
+    {
+      "area": "avfilter deesser",
+      "revision": "40b49ab14a07affd7f7042676ab0a6ec1ac6d8e3",
+      "paths": 3
+    },
+    {
+      "area": "avfilter delay_modulation",
+      "revision": "122e594dae9b8f5a66ccf08bdea0ee38cd676f42",
+      "paths": 13
+    },
+    {
+      "area": "avfilter denorm",
+      "revision": "2dc582efd3f95b4fe2868e33e84927e627c77fa3",
+      "paths": 6
+    },
+    {
+      "area": "avfilter dynamic_equalizer",
+      "revision": "57d74996d6f1708d3d256808c9b797edd4840a99",
+      "paths": 12
+    },
+    {
+      "area": "avfilter dynaudnorm",
+      "revision": "bfc64237baffd9deb76708700c6a521056ea8084",
+      "paths": 13
+    },
+    {
+      "area": "avfilter ebur128",
+      "revision": "dc9907542c73879d23e238cc84e78d2ab850cb86",
+      "paths": 21
+    },
+    {
+      "area": "avfilter fft_expression",
+      "revision": "9f003aa908443a118a34b88968cc5e7842fccb6d",
+      "paths": 9
+    },
+    {
+      "area": "avfilter fir_convolution",
+      "revision": "1f458d6a266afa3ec7fbaae3ed9dd620e92aaa76",
+      "paths": 19
+    },
+    {
+      "area": "avfilter fir_sources",
+      "revision": "49f5c54d7b786efc23a74e6f4466411f957727c4",
+      "paths": 2
+    },
+    {
+      "area": "avfilter firequalizer",
+      "revision": "43de4ad3eef83fdf5466a81991672cadda36f4ff",
+      "paths": 21
+    },
+    {
+      "area": "avfilter format_lists",
+      "revision": "0cf9af0c3c4acd5882c76b34576c3709818b6c55",
+      "paths": 8
+    },
+    {
+      "area": "avfilter graph_driver",
+      "revision": "0d81d2e8bfd703da2544a5d38eae3e3d8713aa58",
+      "paths": 8
+    },
+    {
+      "area": "avfilter graph_formats",
+      "revision": "74f160e31774870a170e0983175b9e7d1a1d5a13",
+      "paths": 8
+    },
+    {
+      "area": "avfilter headphone",
+      "revision": "bf97b14b567a3065771ecbd82fa69bff058070c7",
+      "paths": 7
+    },
+    {
+      "area": "avfilter iir",
+      "revision": "d050d77c9461cfcf629bb44d8305d9055104aa67",
+      "paths": 27
+    },
+    {
+      "area": "avfilter masks",
+      "revision": "070330ec24241a1cb06d255f759a3108051ca4b0",
+      "paths": 9
+    },
+    {
+      "area": "avfilter modulation",
+      "revision": "dbe9a32aa8147b1f2e0650b453a39002191eb2d6",
+      "paths": 11
+    },
+    {
+      "area": "avfilter negotiation",
+      "revision": "ad2d6d8c0ce6c932f263c4c4766403a6a7912a44",
+      "paths": 5
+    },
+    {
+      "area": "avfilter null_sink",
+      "revision": "37b96420864610bfd51d2a39f20d39ee8a5ce401",
+      "paths": 8
+    },
+    {
+      "area": "avfilter psychoacoustic_clip",
+      "revision": "8628f34acefde7e76e264bcf79ec237a9b30911c",
+      "paths": 9
+    },
+    {
+      "area": "avfilter recursive_ls",
+      "revision": "36fd4f52cbbef8d33c2b2ee780658d13e9ad05e5",
+      "paths": 9
+    },
+    {
+      "area": "avfilter rnn_denoise",
+      "revision": "902ba5891914436b1adc6b3030d2190fc791c615",
+      "paths": 17
+    },
+    {
+      "area": "avfilter sofalizer",
+      "revision": "e9fba0e64acb612679392f50f868df1af8ebd562",
+      "paths": 3
+    },
+    {
+      "area": "avfilter spectral_dynamics",
+      "revision": "84ffaf81a2fedb3098c23cb73ff67954637da965",
+      "paths": 9
+    },
+    {
+      "area": "avfilter spectral_stats",
+      "revision": "971f4c3a5b5701e24a31faa9afd6b14bc0c9a5a6",
+      "paths": 10
+    },
+    {
+      "area": "avfilter stereo_effects",
+      "revision": "ab37f47ff612f98a3c050173a9610b0e6d0c5bad",
+      "paths": 1
+    },
+    {
+      "area": "avfilter stereotools",
+      "revision": "316ca42759c2030dfa92e29d2671643b1fabb994",
+      "paths": 4
+    },
+    {
+      "area": "avfilter surround",
+      "revision": "37d1efb21c4eb0adabdb32f9491bde6bd6a34fe7",
+      "paths": 6
+    },
+    {
+      "area": "avfilter testsrc",
+      "revision": "6d4114e00996d2f1536925055796ff0df373258c",
+      "paths": 15
+    },
+    {
+      "area": "avfilter v360",
+      "revision": "e35592aa0c0c78cd00057d6341a1be394e651693",
+      "paths": 15
+    },
+    {
+      "area": "avfilter video_datascope",
+      "revision": "3f01362b4267d9fd7825ccb22f4d6984f2e1340d",
+      "paths": 13
+    },
+    {
+      "area": "avfilter video_quality",
+      "revision": "66db10b98bc552e68aada439d7bc0aabc1775c65",
+      "paths": 30
+    },
+    {
+      "area": "avfilter video_vectorscope",
+      "revision": "20e0e0b7832e5aed3b69b10a953d88ae7ad86135",
+      "paths": 11
+    },
+    {
+      "area": "avfilter video_waveform",
+      "revision": "94935698beb4501d845997c9bfafeac57b48859a",
+      "paths": 4
+    },
+    {
+      "area": "avfilter visualize_3d_scope",
+      "revision": "0c7baf9ccb4a1cdbb541b47b063b24f610f65471",
+      "paths": 10
+    },
+    {
+      "area": "avfilter visualize_ahistogram",
+      "revision": "37f5ede79740fb4a638e88d52c0919d7162bded6",
+      "paths": 13
+    },
+    {
+      "area": "avfilter volume",
+      "revision": "c13685bc7ba7c322675e3ad387f94a78a79bc766",
+      "paths": 6
+    },
+    {
+      "area": "avfilter whisper",
+      "revision": "4d9b1ca8be7ae19ce00122df42e8ea2a3f035118",
+      "paths": 18
+    },
+    {
+      "area": "avformat",
+      "revision": "bbc66c278b9dbbf7728d607227bfebc9622e9de0",
+      "paths": 259
+    },
+    {
+      "area": "avutil",
+      "revision": "770dec088c60c0fff2102bd3f8561686b80d373f",
+      "paths": 10
+    },
+    {
+      "area": "avutil backptr",
+      "revision": "162ab81e5d0b2e4cecf0a2f95f2dcf91b61f55f6",
+      "paths": 1
+    },
+    {
+      "area": "avutil bessel",
+      "revision": "db368de75e8e78e9b12a480662e0ee444cff1def",
+      "paths": 5
+    },
+    {
+      "area": "avutil bprint",
+      "revision": "104aab4fbd2d4df0dd480d07bdf7bc2914c6ff84",
+      "paths": 11
+    },
+    {
+      "area": "avutil camellia",
+      "revision": "068df906afa6a05f7bc5b93b2e3858ecf98c331e",
+      "paths": 8
+    },
+    {
+      "area": "avutil csp",
+      "revision": "2e876b59a06aaf5b7633c7b0f6304f9d8516bec8",
+      "paths": 15
+    },
+    {
+      "area": "avutil des",
+      "revision": "d9654aa76aa12c857338c6354516358feaf260a5",
+      "paths": 3
+    },
+    {
+      "area": "avutil dict",
+      "revision": "fcf58d3aa1e2fb2c389fd72efc62abef14d81c22",
+      "paths": 1
+    },
+    {
+      "area": "avutil dict_option",
+      "revision": "834512bba78c0b7d873e5821805184109b1910f6",
+      "paths": 8
+    },
+    {
+      "area": "avutil digest",
+      "revision": "903804e783ac4c774e43d783265c82bb609aff76",
+      "paths": 16
+    },
+    {
+      "area": "avutil expr",
+      "revision": "7c6ba4bc6a0a67e641b10e5c85b769ea2d142923",
+      "paths": 1
+    },
+    {
+      "area": "avutil frame",
+      "revision": "2a7870eb755a0923c25bf86299a3eec72f9f3830",
+      "paths": 3
+    },
+    {
+      "area": "avutil hwcontext_vulkan",
+      "revision": "9505d7f613d968509438abf59e12c729ae657211",
+      "paths": 81
+    },
+    {
+      "area": "avutil iamf_objects",
+      "revision": "2f534ef31da3ca3eef02279aab736cd826be1281",
+      "paths": 9
+    },
+    {
+      "area": "avutil lls",
+      "revision": "d82d97349e8a085694d5ffbe8f88d596e88bf856",
+      "paths": 7
+    },
+    {
+      "area": "avutil murmur3",
+      "revision": "a8afe3ad4b7c041ecd6683c32a7b360b37fd7760",
+      "paths": 1
+    },
+    {
+      "area": "avutil option_access",
+      "revision": "7da0cafc3676b8282cc37e13b9b795752c5f2e37",
+      "paths": 7
+    },
+    {
+      "area": "avutil option_arrays",
+      "revision": "931566912fb9412a2f13e9f61a4d378f888266a7",
+      "paths": 10
+    },
+    {
+      "area": "avutil option_expression",
+      "revision": "f05186eadd1b35e5c4f84d0e118a43ae7f5bfa08",
+      "paths": 7
+    },
+    {
+      "area": "avutil option_listing",
+      "revision": "006edf4fbb49fe9aa4b59a181f00fcf31a819bd8",
+      "paths": 8
+    },
+    {
+      "area": "avutil option_parse_values",
+      "revision": "d8fad37cc39e81e707686db5bb2abc36b4e735b9",
+      "paths": 7
+    },
+    {
+      "area": "avutil option_ranges",
+      "revision": "7a7bd5c112a7800294b14f7250246150bf5edbe7",
+      "paths": 4
+    },
+    {
+      "area": "avutil option_render",
+      "revision": "1352d4846df4d819edf221d8c2acedf4f8a042ea",
+      "paths": 9
+    },
+    {
+      "area": "avutil option_serialize",
+      "revision": "6d58797adf94c2e300fdd2501bbfd5078ee2f270",
+      "paths": 7
+    },
+    {
+      "area": "avutil option_string",
+      "revision": "0f20bec699fc4ebcfeab436e3c37b3cd8f2bd0f0",
+      "paths": 15
+    },
+    {
+      "area": "avutil option_values",
+      "revision": "b9b3cd7e8f7ccaf00ae71aac4b890b8722a78bd4",
+      "paths": 8
+    },
+    {
+      "area": "avutil rational",
+      "revision": "ef2f45e0d8ff863658337af7e0adc6075ff5b19a",
+      "paths": 1
+    },
+    {
+      "area": "avutil ripemd",
+      "revision": "5ff665d9c7cca7b3a60cb98898ec9d6aea48dddd",
+      "paths": 1
+    },
+    {
+      "area": "avutil text",
+      "revision": "a0bf19b8d7558a0eee1d651aff88b86a4bfd5f49",
+      "paths": 2
+    },
+    {
+      "area": "avutil time",
+      "revision": "461371d95f7062fd47095d01231439271fdf3d63",
+      "paths": 1
+    },
+    {
+      "area": "avutil timestamp_text",
+      "revision": "d38dd3aa01b9c163a08ec3661e9f6e7c09b1e688",
+      "paths": 10
+    },
+    {
+      "area": "avutil tx_codelets",
+      "revision": "f4b2a3963a4c04cab407ae1a4d44f1200305577e",
+      "paths": 83
+    },
+    {
+      "area": "avutil tx_plan",
+      "revision": "fe6f89941f1a35bd9d02250e3719d60b84428acd",
+      "paths": 12
+    },
+    {
+      "area": "avutil vulkan_bind",
+      "revision": "e967a4ea3d18914fc618f4a9f6726dfe879d0f7e",
+      "paths": 8
+    },
+    {
+      "area": "avutil vulkan_exec",
+      "revision": "1764fc51f85cf0b38b57b65a8c4ba84fe885c14e",
+      "paths": 8
+    },
+    {
+      "area": "avutil vulkan_loader",
+      "revision": "80c3ac0eb0656fbcf9c8b67902e79be8c6fb3dcc",
+      "paths": 7
+    },
+    {
+      "area": "avutil vulkan_spirv",
+      "revision": "7cd13ed27a702d42d978d11a4df18b839bb4e57f",
+      "paths": 14
+    },
+    {
+      "area": "bitstream",
+      "revision": "3eee084384f4e816c4e163cb89931400418428f9",
+      "paths": 2
+    },
+    {
+      "area": "bsf",
+      "revision": "8f4bea6ae5b9cdd5636deebcdac5e5606123467a",
+      "paths": 9
+    },
+    {
+      "area": "celp",
+      "revision": "e69c1243d8d8b5a9d29e53ed854b3ae03adf1336",
+      "paths": 32
+    },
+    {
+      "area": "cng",
+      "revision": "e3dfa151d32d29c044293dcfb1ee862ff7d03195",
+      "paths": 10
+    },
+    {
+      "area": "cuvid",
+      "revision": "2271098eb7f4694814fdf55039ec172be6615386",
+      "paths": 19
+    },
+    {
+      "area": "dnxhd",
+      "revision": "4961c4d3bdaff32b8f080f41d08bbea3c22e924c",
+      "paths": 8
+    },
+    {
+      "area": "dsf",
+      "revision": "3d86d3acbe8e879ebe247790b7e0e4df609eef33",
+      "paths": 7
+    },
+    {
+      "area": "dxva",
+      "revision": "cba9e98251e47c23b2acd5568fb7df3c1fa53ea0",
+      "paths": 1
+    },
+    {
+      "area": "fdctdsp",
+      "revision": "96793d53ae9052f956764080c91aacb611e01334",
+      "paths": 19
+    },
+    {
+      "area": "fftools",
+      "revision": "e3be7da7e7ac02d6d0cd80634b5a096a23a970c8",
+      "paths": 4
+    },
+    {
+      "area": "fftools command_data",
+      "revision": "91f1f579ae414b6426f335ec874488d7b4b0209f",
+      "paths": 2
+    },
+    {
+      "area": "fftools graph_report",
+      "revision": "93774994860304bbbc18a56b477c8697eaeffa95",
+      "paths": 18
+    },
+    {
+      "area": "fftools main",
+      "revision": "d2149bc607eb3381cabcacb75420b780c238b186",
+      "paths": 1
+    },
+    {
+      "area": "fftools map_options",
+      "revision": "7c71dfceab677a721a2b6bc1ba67af6122a856a2",
+      "paths": 1
+    },
+    {
+      "area": "fftools option_values",
+      "revision": "e23a8b12e55fadc08cec7534d53d7b7882c5dec2",
+      "paths": 6
+    },
+    {
+      "area": "fftools process_control",
+      "revision": "663804fac275d05d8bb35fd1b0f1c2b1e693180a",
+      "paths": 16
+    },
+    {
+      "area": "fftools scheduler",
+      "revision": "80590d30100b8352b770ace1c16cbd09eb387e74",
+      "paths": 21
+    },
+    {
+      "area": "fftools target_presets",
+      "revision": "451d76c066b4a9ecf9de22998fbf77a7d4e8e260",
+      "paths": 1
+    },
+    {
+      "area": "ffv1",
+      "revision": "b2e54b356cbe6126f4d8f4a7880de3606c30753d",
+      "paths": 34
+    },
+    {
+      "area": "flac",
+      "revision": "1ca82f1186313f456f43b6a603bad77cffa4c83b",
+      "paths": 1
+    },
+    {
+      "area": "g728",
+      "revision": "0d042a5f363e515a886a57a552433466ad3d109f",
+      "paths": 14
+    },
+    {
+      "area": "h264_mc_chroma",
+      "revision": "b18dc0e0662914ebd31c246bbf84053b40604b4e",
+      "paths": 10
+    },
+    {
+      "area": "h264_mc_luma",
+      "revision": "aa9f7a2cfb44a0bc2a55c4048c0d63154adfc2b9",
+      "paths": 11
+    },
+    {
+      "area": "h26x",
+      "revision": "454192e49613183ccbeb5c34346045376fafa0e5",
+      "paths": 19
+    },
+    {
+      "area": "h26x afgs1",
+      "revision": "3f55df2550ffe80a8db48cda9e0288dcba149bcb",
+      "paths": 1
+    },
+    {
+      "area": "h26x avc_cavlc_intra",
+      "revision": "7858b663a1c8362f4697429687df172bfeae9742",
+      "paths": 6
+    },
+    {
+      "area": "h26x avc_decode_cache",
+      "revision": "a8d0cf178298cd8d1c135aaca836e9a8c1e8dfdd",
+      "paths": 13
+    },
+    {
+      "area": "h26x avc_mb",
+      "revision": "22728dfc9158302f2f81c71b9872a8623ef9f681",
+      "paths": 3
+    },
+    {
+      "area": "h26x avc_pixel_dsp",
+      "revision": "d928ab4e8d7f32ef49f2b0abeef96ae04c8f218a",
+      "paths": 7
+    },
+    {
+      "area": "h26x avc_skip",
+      "revision": "73387c8b38d9cb61781c0395a22377cd0a3ff013",
+      "paths": 13
+    },
+    {
+      "area": "h26x dovi_encoder",
+      "revision": "367d1f78afcc3b390d431ca1b5deac2fd72b6510",
+      "paths": 1
+    },
+    {
+      "area": "h26x evc_xeve",
+      "revision": "007c0f3f184a16ab2306e5d3b334688b91d4fddd",
+      "paths": 14
+    },
+    {
+      "area": "h26x hevc_block_syntax",
+      "revision": "6302f0f915b37288c87bfdaba1f66de2e18bf6fe",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_cabac",
+      "revision": "4c594c748a83ada89c5afa2a5184d275366e58d3",
+      "paths": 8
+    },
+    {
+      "area": "h26x hevc_cross",
+      "revision": "8734d3860fae598391cdc5f43dfa20ef65948e6b",
+      "paths": 2
+    },
+    {
+      "area": "h26x hevc_cu",
+      "revision": "041b6ed2b1ab6bac4742398ab49d0550c08530d2",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_dsp",
+      "revision": "bcb965aa08097fa54a59d775f24eaea581ff61eb",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_filter",
+      "revision": "b2ccc22b11d1118bfc7c0be5d96b03e24564aaae",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_frame_output",
+      "revision": "511a3c6a8a62f8295aab3d6c9edf7d55b7405fa3",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_inter_mc",
+      "revision": "8cc94742f3d22c2e12b3096a44e78d92ad421b64",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_mux",
+      "revision": "1789cd344003ad95fcef002c70cd5a55f00cf87c",
+      "paths": 4
+    },
+    {
+      "area": "h26x hevc_mvs",
+      "revision": "f3e96dc7c415d6da18b78e7cc56ef60162d6ccf3",
+      "paths": 14
+    },
+    {
+      "area": "h26x hevc_parameters",
+      "revision": "ec04dfd8100da740118fde038a94d1f64835f579",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_qsv_control",
+      "revision": "71825e8af4b9a4748c446d08e08c6696e30ed821",
+      "paths": 3
+    },
+    {
+      "area": "h26x hevc_residual",
+      "revision": "32fadc9f0421c72f2d6880eda5fee7b40414d6bf",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_sao_control",
+      "revision": "8423845179d81e60e3684aae11553849f5b3c5c7",
+      "paths": 2
+    },
+    {
+      "area": "h26x hevc_scaling",
+      "revision": "ed246ea672722ad922435fffb9edb7e7b6c78dcd",
+      "paths": 1
+    },
+    {
+      "area": "h26x hevc_slice_refs",
+      "revision": "2cf04e06e545edcc03d35167a920efede48350ad",
+      "paths": 2
+    },
+    {
+      "area": "h26x hevc_sps",
+      "revision": "e7c39cc8c78241c178614e93d2e2e8c186e4eaf9",
+      "paths": 16
+    },
+    {
+      "area": "h26x hevc_tiles",
+      "revision": "beb21526cffbf7601055a130d6a7eef49dffe2b8",
+      "paths": 9
+    },
+    {
+      "area": "h26x hw_avc_refs",
+      "revision": "fada5b05affa035be14ac61f317634e26c89cee6",
+      "paths": 6
+    },
+    {
+      "area": "h26x hw_encode_avc",
+      "revision": "834ed167fea1e0a9f718877e27cd39eb64bcbe91",
+      "paths": 8
+    },
+    {
+      "area": "h26x hw_encode_hevc",
+      "revision": "3e9ad207fff1759158e00e5491de10ac39f237c5",
+      "paths": 9
+    },
+    {
+      "area": "h26x legacy_parser",
+      "revision": "5a5c96a46c291f3ce9d661d45d42ba83d3ebf493",
+      "paths": 11
+    },
+    {
+      "area": "h26x levels",
+      "revision": "94f278837e675349e8e32cd8136322aea5f3874b",
+      "paths": 11
+    },
+    {
+      "area": "h26x nal_headers",
+      "revision": "5358ef0a590baed65208896b1534468c11a396b2",
+      "paths": 7
+    },
+    {
+      "area": "h26x openh264",
+      "revision": "a35786af5649909804d2cf6e482664c7df38baa6",
+      "paths": 3
+    },
+    {
+      "area": "h26x rtp_avc_decode",
+      "revision": "ffd4de3828ec3d41c3a60a9303ef150f96c1fa18",
+      "paths": 14
+    },
+    {
+      "area": "h26x rtp_h261_h263_receive",
+      "revision": "071420d72dc84c6faee1d688a740c463729ea2ec",
+      "paths": 11
+    },
+    {
+      "area": "h26x rtp_hevc_decode",
+      "revision": "3e9f39109fb59f2984a126782c6a7afca9a4647d",
+      "paths": 5
+    },
+    {
+      "area": "h26x tests",
+      "revision": "9c74b56d9443b1922ad5de09f1162767015b4f8d",
+      "paths": 1
+    },
+    {
+      "area": "h26x vui",
+      "revision": "63757bea4567b44d6a71a81e39177ea403026d9f",
+      "paths": 4
+    },
+    {
+      "area": "h26x vvc_alf_control",
+      "revision": "57e0e47a171f57c1ac65d457470192b6a9c439e4",
+      "paths": 10
+    },
+    {
+      "area": "h26x vvc_cabac",
+      "revision": "fbd1c30c16abd72b2e9da45ba853d79af7911752",
+      "paths": 16
+    },
+    {
+      "area": "h26x vvc_cabac_prediction",
+      "revision": "43c90d0031b1e819cb0d3e9046d67403dc3a72bc",
+      "paths": 8
+    },
+    {
+      "area": "h26x vvc_cabac_residual",
+      "revision": "9ebaf80778baac1502fc675e89952d29c96578fa",
+      "paths": 12
+    },
+    {
+      "area": "h26x vvc_conformance",
+      "revision": "6a072cd8098716373b320dcf08fc3f9292340f40",
+      "paths": 4
+    },
+    {
+      "area": "h26x vvc_ctu",
+      "revision": "267a72515a288cbca41e5935f75106e60111a5fa",
+      "paths": 2
+    },
+    {
+      "area": "h26x vvc_ctu_coding",
+      "revision": "218264f48e2dd1e813b7e63df7ba8701aaa1a543",
+      "paths": 11
+    },
+    {
+      "area": "h26x vvc_ctu_filters",
+      "revision": "d5a47d2927bc76613975826fc2d23440ba81048f",
+      "paths": 11
+    },
+    {
+      "area": "h26x vvc_ctu_inter",
+      "revision": "99aca792f57ee1f23d94403e95904d66fff344de",
+      "paths": 11
+    },
+    {
+      "area": "h26x vvc_ctu_intra",
+      "revision": "356677fd8d7e739761d9dc7fcfa6e9e1921c1d62",
+      "paths": 11
+    },
+    {
+      "area": "h26x vvc_deblock_control",
+      "revision": "b2bea19635a8c08786671ecfa512faf53533c091",
+      "paths": 10
+    },
+    {
+      "area": "h26x vvc_deblock_pixels",
+      "revision": "0a91ce4d4e5fe35a2dbd2d80dec930208a27e822",
+      "paths": 13
+    },
+    {
+      "area": "h26x vvc_deblock_strength",
+      "revision": "0e555054828454e58eae517766fe10729d391034",
+      "paths": 12
+    },
+    {
+      "area": "h26x vvc_derived_aps",
+      "revision": "f739b7e30eb77c5afb51488778a7ffe933d32592",
+      "paths": 7
+    },
+    {
+      "area": "h26x vvc_derived_pps",
+      "revision": "5157c8102140ee1d3d1d54be4cba97a7f55e80b0",
+      "paths": 12
+    },
+    {
+      "area": "h26x vvc_derived_ps",
+      "revision": "9adc8be4ef809837575c68f80d055a2fe4737afd",
+      "paths": 8
+    },
+    {
+      "area": "h26x vvc_derived_slice",
+      "revision": "5cf3cd21787e0cb5bfa5ced0d4d7bd2980d2f9e9",
+      "paths": 7
+    },
+    {
+      "area": "h26x vvc_derived_sps",
+      "revision": "8d278aa7db45d7f63c48ed6bd9d24a35d2f63a6c",
+      "paths": 10
+    },
+    {
+      "area": "h26x vvc_dpb_references",
+      "revision": "dbbb4d6ca78013e0f5e1bb85debc83f014aff03f",
+      "paths": 10
+    },
+    {
+      "area": "h26x vvc_dpb_storage",
+      "revision": "ac1cd085c626df0de2864ee586d956c42d51e9cd",
+      "paths": 9
+    },
+    {
+      "area": "h26x vvc_frame_output",
+      "revision": "f57ed7a5f6482b8250fb0cdc815769bcb3bf6677",
+      "paths": 1
+    },
+    {
+      "area": "h26x vvc_inter_partitions",
+      "revision": "486f78d7ba8d5797662c8bd40194819688c819db",
+      "paths": 10
+    },
+    {
+      "area": "h26x vvc_inter_predict",
+      "revision": "cb1781d6cb84312d6a24276a9049c3a1710d9303",
+      "paths": 6
+    },
+    {
+      "area": "h26x vvc_interpolation",
+      "revision": "c1e1a3e6abdef8d8e5d58eca24d9d15b85b53847",
+      "paths": 10
+    },
+    {
+      "area": "h26x vvc_lmcs",
+      "revision": "a158cc71107ee38f96cfcb6296491062ac6c0123",
+      "paths": 4
+    },
+    {
+      "area": "h26x vvc_mc",
+      "revision": "02361e376dd81b295b9f5e67f88d9c3c1313b1eb",
+      "paths": 8
+    },
+    {
+      "area": "h26x vvc_mv_merge",
+      "revision": "a803368e19b7ff7a98bc2a5d268073f4a461e37c",
+      "paths": 1
+    },
+    {
+      "area": "h26x vvc_palette",
+      "revision": "31d6b78f88258220dc67fa446a935f074b37269a",
+      "paths": 12
+    },
+    {
+      "area": "h26x vvc_parser",
+      "revision": "1fe083d54f395071744188a1e6ab20525fe781d1",
+      "paths": 2
+    },
+    {
+      "area": "h26x vvc_progress",
+      "revision": "5961b8e6b6757e3a0da1bafaf3c26958170b83de",
+      "paths": 9
+    },
+    {
+      "area": "h26x vvc_reconstruct",
+      "revision": "c7336e97f1dc49a6e353ad8037c7508d32f20445",
+      "paths": 3
+    },
+    {
+      "area": "h26x vvc_reference_rows",
+      "revision": "8cb59dee2ccc339fa003ad6d51ba5071e44955c1",
+      "paths": 8
+    },
+    {
+      "area": "h26x vvc_resampling",
+      "revision": "0d4b140fb9a43de8c16ab5797bfa2b63fddaf148",
+      "paths": 1
+    },
+    {
+      "area": "h26x vvc_sao",
+      "revision": "18fa2fd8c22c3e1be2d0ed58671fd3d4ca2133ea",
+      "paths": 1
+    },
+    {
+      "area": "h26x vvc_scaled_filters",
+      "revision": "a1ce6036de169bec2077cfe8df8cbe4050200afa",
+      "paths": 1
+    },
+    {
+      "area": "h26x vvc_tables",
+      "revision": "8e7b884820358345b120581939b9f88ff5b522ae",
+      "paths": 8
+    },
+    {
+      "area": "h26x vvenc",
+      "revision": "43494a8e042b7f0f99e96b5a6fb8ae225e7c6068",
+      "paths": 12
+    },
+    {
+      "area": "h26x x264",
+      "revision": "6bbd477dbc3ff1eb0b867d0243f59c057b554f98",
+      "paths": 22
+    },
+    {
+      "area": "h26x x265",
+      "revision": "d31ed06eb76b8b00f85cf3f98d8959fbc963590b",
+      "paths": 21
+    },
+    {
+      "area": "hpel",
+      "revision": "afb02be6870e576237e68f1432f4a6861cf76fca",
+      "paths": 8
+    },
+    {
+      "area": "idctdsp",
+      "revision": "3d2f0a74a9ac64302dd4b41abd7705ad67bcd377",
+      "paths": 18
+    },
+    {
+      "area": "jpeg2000",
+      "revision": "de7c19698caab15245928abe6658e1d0b39cf6e4",
+      "paths": 75
+    },
+    {
+      "area": "libvpx",
+      "revision": "35bf76c57252eb80bd863ec12351e7570045a1d3",
+      "paths": 30
+    },
+    {
+      "area": "lpc",
+      "revision": "67ebb346c1fc2093770f1be83afa188134b96bf1",
+      "paths": 2
+    },
+    {
+      "area": "matroska block_reader",
+      "revision": "cd23439cdb851e0d28af369ae67d7af07183888e",
+      "paths": 8
+    },
+    {
+      "area": "matroska blocks",
+      "revision": "2265b8ecdd9b21535c332a1ababa2b9becca8f8f",
+      "paths": 6
+    },
+    {
+      "area": "matroska compression",
+      "revision": "8dd3e765b6dd30c76d853fbce0a8e75cb5f8c179",
+      "paths": 9
+    },
+    {
+      "area": "matroska delivery",
+      "revision": "d320df4149a78ae3c333d2704961011c33d61014",
+      "paths": 6
+    },
+    {
+      "area": "matroska flac_private",
+      "revision": "3e88bd274cc8e91428ba5c462d22fbfd13f2eb81",
+      "paths": 7
+    },
+    {
+      "area": "matroska frames",
+      "revision": "bb93318eff4c5a65535b164ceb07cb04e164204e",
+      "paths": 6
+    },
+    {
+      "area": "matroska header",
+      "revision": "2ef0e22d63bdf63c3b2c896c83949c0836765e7a",
+      "paths": 8
+    },
+    {
+      "area": "matroska parser",
+      "revision": "ea5e4054ec02c6163c06d45ed677f9646cf8d145",
+      "paths": 2
+    },
+    {
+      "area": "matroska seek",
+      "revision": "c4a94742e6e603ee26adbd35225ad4a1aabbd1af",
+      "paths": 10
+    },
+    {
+      "area": "matroska seekhead",
+      "revision": "b2a449559f56ab766fff5750ed6f6d6e5cb6976d",
+      "paths": 6
+    },
+    {
+      "area": "matroska tags",
+      "revision": "65e1036bc4127bad5beeeef39c015e72368152cf",
+      "paths": 7
+    },
+    {
+      "area": "matroska track_metadata",
+      "revision": "9f1578b663b7a1bee9569f01f543676e8a67c5a9",
+      "paths": 8
+    },
+    {
+      "area": "matroska tracks",
+      "revision": "f345d1264192844a70cf6b869f628ebf81e865c8",
+      "paths": 8
+    },
+    {
+      "area": "matroska video_private",
+      "revision": "6dc17e618f63ca8e5373141684d7095fe47d54f3",
+      "paths": 6
+    },
+    {
+      "area": "mediacodec",
+      "revision": "6aa8c11c41cb416c9d70706bf10e57f8a1edfac0",
+      "paths": 15
+    },
+    {
+      "area": "mjpeg",
+      "revision": "73177ca484a8924e71eef8fd4be401b07d515631",
+      "paths": 235
+    },
+    {
+      "area": "mlp",
+      "revision": "2b8b7a152407a33d65bc9382ca95d978a963ee7c",
+      "paths": 2
+    },
+    {
+      "area": "mov",
+      "revision": "20a9aa0ac3b7b574964e4d2c5d4a4147211160c8",
+      "paths": 18
+    },
+    {
+      "area": "mpaudio",
+      "revision": "2effe262621de664c7a5a0ec4f0728019dc23a55",
+      "paths": 148
+    },
+    {
+      "area": "mpeg12",
+      "revision": "325d1fd7b403bc07d843eb9e829e75f7cd7b9dcd",
+      "paths": 56
+    },
+    {
+      "area": "mpeg4video",
+      "revision": "e2a9cddbe889b936c152d575dd869b6e7d685bdf",
+      "paths": 20
+    },
+    {
+      "area": "mpegvideo",
+      "revision": "c570b68b09e64d90eab5a4ee613c27b5072d2636",
+      "paths": 68
+    },
+    {
+      "area": "mxf",
+      "revision": "fd975783d178f60f8227b428aa3f342c85781413",
+      "paths": 77
+    },
+    {
+      "area": "nistsphere",
+      "revision": "cbdaaaa21d8608c5a2e2343902609c05bfaa8c3f",
+      "paths": 2
+    },
+    {
+      "area": "ogg",
+      "revision": "3ca9e628f617071492278510b5a5548904bd08e6",
+      "paths": 15
+    },
+    {
+      "area": "packed_raster",
+      "revision": "979ae4fac000eb09f36255cfffe48c9957076132",
+      "paths": 11
+    },
+    {
+      "area": "pam",
+      "revision": "a50e0c291780e046221142cc79b5c14ff9a94404",
+      "paths": 2
+    },
+    {
+      "area": "parser_clock",
+      "revision": "be9c7e2dfea878918c190cf8dcb80fa621be8fd8",
+      "paths": 9
+    },
+    {
+      "area": "parser_combine",
+      "revision": "fc874d9195e1a5140a89d536511638afcec0a762",
+      "paths": 9
+    },
+    {
+      "area": "pcm",
+      "revision": "0586fe77f284f61a7cd1c9dfbda9143c4e5f5c51",
+      "paths": 1
+    },
+    {
+      "area": "pixblockdsp",
+      "revision": "e111572023175b76ec74d2b1e256dcb32b15bc90",
+      "paths": 8
+    },
+    {
+      "area": "play",
+      "revision": "d6dbff62c37b31af39ba9bd8efd356d5e09f1d00",
+      "paths": 13
+    },
+    {
+      "area": "pnm",
+      "revision": "8297a4194e69a5286ba041df6378727b14343aff",
+      "paths": 21
+    },
+    {
+      "area": "probe",
+      "revision": "5ed9ce4576b494656e4861bc1cb927e2545c8c3a",
+      "paths": 16
+    },
+    {
+      "area": "prores",
+      "revision": "f11c08a49bfdec42d321758b8ad7ce7af68f1479",
+      "paths": 100
+    },
+    {
+      "area": "qsv",
+      "revision": "e2277cc97e9d6a14c6a521354bc7a6e43708fdc7",
+      "paths": 1
+    },
+    {
+      "area": "range_coder",
+      "revision": "5cd3b6532222934a4d43020b54e117dc721cac0b",
+      "paths": 9
+    },
+    {
+      "area": "rate_control",
+      "revision": "86e44a87382a0e3ba195e0e8e3590267087160c5",
+      "paths": 15
+    },
+    {
+      "area": "realaudio",
+      "revision": "61dfde438924776e14e9e6a83389d99673050ced",
+      "paths": 36
+    },
+    {
+      "area": "registered provider definitions",
+      "revision": "7c3b8df243c7e8ff4b6050511c6e37c4d1acd678",
+      "paths": 350
+    },
+    {
+      "area": "results",
+      "revision": "6099ab5282609fbbf1b6b993b673b6cc9022e42b",
+      "paths": 1
+    },
+    {
+      "area": "riff",
+      "revision": "2a5518fb26f5dd5842609193bec20296d1cc571a",
+      "paths": 24
+    },
+    {
+      "area": "rkmpp",
+      "revision": "3f10564564619c398847b76893e23979d47003f5",
+      "paths": 18
+    },
+    {
+      "area": "rv30_decoder",
+      "revision": "31839e4ea1bb993205149368590e6e257aa45eac",
+      "paths": 1
+    },
+    {
+      "area": "shared build and integration",
+      "revision": "3b7ec533af9fb01f55274860acce08d0ef360961",
+      "paths": 15
+    },
+    {
+      "area": "simple_idct",
+      "revision": "3149ff8471d439567f0f01e664ced26e161bc5a4",
+      "paths": 9
+    },
+    {
+      "area": "snow_context",
+      "revision": "26e7654f0c52f3f9a1a096c2a967460a1f7a9de6",
+      "paths": 2
+    },
+    {
+      "area": "snow_decoder",
+      "revision": "686cfae0b519ecb9f194351783d17ce52de07d3b",
+      "paths": 11
+    },
+    {
+      "area": "snow_encoder",
+      "revision": "5f795ceb98aeb771f46ee9d18fba0b77ce3fd94d",
+      "paths": 41
+    },
+    {
+      "area": "snow_inverse",
+      "revision": "223d9b9c394f90551cc0b1261869b242f0960106",
+      "paths": 10
+    },
+    {
+      "area": "snow_motion",
+      "revision": "5efe858219257a0adcfec3250e305d33a8a52d40",
+      "paths": 10
+    },
+    {
+      "area": "spdif",
+      "revision": "482487403ab93abd719fe1debb1e825f8a5efc4f",
+      "paths": 16
+    },
+    {
+      "area": "swresample",
+      "revision": "5e7a4b49974e6f7c2c30653bc90acfbe6f641b93",
+      "paths": 6
+    },
+    {
+      "area": "swscale",
+      "revision": "47e722d6573e8453e67586af263684f566fb064c",
+      "paths": 8
+    },
+    {
+      "area": "swscale alpha",
+      "revision": "eb47ffc4eb4ec9a0b4a0137bf4f2a961dd0c2993",
+      "paths": 8
+    },
+    {
+      "area": "swscale arm32",
+      "revision": "9e993ef153dfabac061fb9e946ca49199b714921",
+      "paths": 17
+    },
+    {
+      "area": "swscale bayer",
+      "revision": "bf7e1ad96d16912eaa3fa57b54a6c8e8d619972b",
+      "paths": 8
+    },
+    {
+      "area": "swscale cascade",
+      "revision": "98cadfa2583df0eab134e750caa5d7f08061aa97",
+      "paths": 5
+    },
+    {
+      "area": "swscale color_lut",
+      "revision": "a216d323f9292a190acaee856e9b37d9c7f740fe",
+      "paths": 11
+    },
+    {
+      "area": "swscale color_matrix",
+      "revision": "5ad899a197f890f2f2c6909b1435de9d592311d0",
+      "paths": 10
+    },
+    {
+      "area": "swscale context",
+      "revision": "f4a010551cc87f1a054f64cb2eb3f5af0fe1c283",
+      "paths": 10
+    },
+    {
+      "area": "swscale fast_bilinear",
+      "revision": "1e26f776d240bd816fe626d4b6755a5d67b2be07",
+      "paths": 11
+    },
+    {
+      "area": "swscale filter_plan",
+      "revision": "b5e20bb6c597b8c6dad1f1615d2d9fe7dea08a43",
+      "paths": 2
+    },
+    {
+      "area": "swscale filter_setup",
+      "revision": "621d7d6a16f4335e8396680af572e62b08b3065d",
+      "paths": 6
+    },
+    {
+      "area": "swscale format",
+      "revision": "c7df968b0af41de21b78e2614167cc4c44fe30f5",
+      "paths": 13
+    },
+    {
+      "area": "swscale format_setup",
+      "revision": "f0b0256be86834484e56fa1149418f47ccc76e39",
+      "paths": 9
+    },
+    {
+      "area": "swscale gamma",
+      "revision": "864883bbf2125fac15642dfdc14685cdb7d38a7a",
+      "paths": 7
+    },
+    {
+      "area": "swscale graph",
+      "revision": "deed2be90eeda40a554d5663cc2bf4a0152cba3e",
+      "paths": 65
+    },
+    {
+      "area": "swscale graph_vulkan",
+      "revision": "d6df8834d83303850c85b4cd1ce3cfc2fdcad501",
+      "paths": 13
+    },
+    {
+      "area": "swscale grid",
+      "revision": "d2ed743585cd112c5714d4f0b131a32cc85b1331",
+      "paths": 10
+    },
+    {
+      "area": "swscale half_tables",
+      "revision": "71c401489f05b9b19c270c3b07cbd8289f0b6e23",
+      "paths": 10
+    },
+    {
+      "area": "swscale input",
+      "revision": "db4e9b95bd3f6683532e807d1c1eef221c5d50c9",
+      "paths": 1
+    },
+    {
+      "area": "swscale layout",
+      "revision": "1873c8cbc8ec8ba646ec1167796dba35a8eaf160",
+      "paths": 16
+    },
+    {
+      "area": "swscale legacy",
+      "revision": "fea277c9ec8bd5a3f7341f92adec67788bb50565",
+      "paths": 9
+    },
+    {
+      "area": "swscale output",
+      "revision": "a686e36b9fdaeaf3c7cc79bf1ea9168c9d411216",
+      "paths": 4
+    },
+    {
+      "area": "swscale palette",
+      "revision": "9822ddbbc9a2538f1da41eeb1f7e4f95d8e87d6f",
+      "paths": 7
+    },
+    {
+      "area": "swscale planar_copy",
+      "revision": "7f8ea80c95632196765e809b42d8586d034d030d",
+      "paths": 6
+    },
+    {
+      "area": "swscale range",
+      "revision": "333187c33a08b2596129164124188b837df16ecd",
+      "paths": 7
+    },
+    {
+      "area": "swscale registered",
+      "revision": "0b0fba0483ee21ec02c2f8b36c61340cab721532",
+      "paths": 7
+    },
+    {
+      "area": "swscale rgb2rgb",
+      "revision": "cdfedc9c8cbb6fb977ceb2906e6685b4314eb573",
+      "paths": 12
+    },
+    {
+      "area": "swscale rgb_yuv_callbacks",
+      "revision": "190e3438f114b33d3393f60502f3e4a2c01fe531",
+      "paths": 13
+    },
+    {
+      "area": "swscale row_descriptors",
+      "revision": "ed95b7df7e8f8e8c00e9e51a4793c8da9014563f",
+      "paths": 12
+    },
+    {
+      "area": "swscale schedule",
+      "revision": "b3b607569f402da702f0b3642bdfd29d263ec4ce",
+      "paths": 8
+    },
+    {
+      "area": "swscale selection",
+      "revision": "1ad8361ffa20751461fbe525af0009be37038973",
+      "paths": 10
+    },
+    {
+      "area": "swscale slices",
+      "revision": "dabb6f85b8d7dbe62d2397ed766faa2b8da8fc59",
+      "paths": 13
+    },
+    {
+      "area": "swscale startup",
+      "revision": "4aaced33995a9b1f1e825cfb383d0c275d89ad3f",
+      "paths": 8
+    },
+    {
+      "area": "swscale vectors",
+      "revision": "c2fbfeaee17d78ae567a7ecd00a3017e4c16886e",
+      "paths": 6
+    },
+    {
+      "area": "swscale yuv_rgb_callbacks",
+      "revision": "583dba06a74f7ec11f3f41328cbad3027e060695",
+      "paths": 38
+    },
+    {
+      "area": "targa",
+      "revision": "c01ed63f784083ecc9f37ffa38e2d29018f974da",
+      "paths": 2
+    },
+    {
+      "area": "testing",
+      "revision": "873841cfe35bbd95a29bc7ea872e7a85680e00bc",
+      "paths": 2
+    },
+    {
+      "area": "twinvq",
+      "revision": "77685d87e62ee1ad77790213d9a63046abb3bc84",
+      "paths": 13
+    },
+    {
+      "area": "upstream",
+      "revision": "e06dc5d89b57a3e480fd98b7b70c9be9815513f2",
+      "paths": 24
+    },
+    {
+      "area": "vorbis",
+      "revision": "1dcc303f5458091cf8a4bd4ad74975226a9ccbe8",
+      "paths": 48
+    },
+    {
+      "area": "vp3",
+      "revision": "609d33f48d2e6200e884fc96e0e0329fdc89e0e3",
+      "paths": 62
+    },
+    {
+      "area": "vp5",
+      "revision": "863dacbee67594fe8f4cf2e2eee104f24b6c337e",
+      "paths": 15
+    },
+    {
+      "area": "vp56",
+      "revision": "c224d58c4f13699e3140c8e3c23d3264a4041a31",
+      "paths": 26
+    },
+    {
+      "area": "vp6",
+      "revision": "69e6d69bf178bc3233929eedbd34dc8a818b5d01",
+      "paths": 24
+    },
+    {
+      "area": "vp8",
+      "revision": "f7eb5e77f719a74af2022548ec61d498083d078c",
+      "paths": 86
+    },
+    {
+      "area": "vp9",
+      "revision": "54858dc13c2354748891eb7c6706e35a08feb485",
+      "paths": 160
+    },
+    {
+      "area": "vpx_range",
+      "revision": "8201d295901884ff7436ca69348efce2779bee80",
+      "paths": 11
+    },
+    {
+      "area": "vt_bitstream",
+      "revision": "24af57f2b56e0423701cfcd9e71f0ea69bb1d52f",
+      "paths": 2
+    },
+    {
+      "area": "w64",
+      "revision": "d06b741f432a944e3daa7137adb37191cd9a6a09",
+      "paths": 21
+    },
+    {
+      "area": "wav",
+      "revision": "2f92a98c118228957c86d2dd2b8f5c412b9aecfb",
+      "paths": 48
+    },
+    {
+      "area": "waveformat",
+      "revision": "93781f467e63c20d0153fb4a82716765bf3f6517",
+      "paths": 15
+    },
+    {
+      "area": "wma",
+      "revision": "943adc796994376a11623a080dfb257f05363515",
+      "paths": 9
+    },
+    {
+      "area": "wmalossless",
+      "revision": "89846f6f0f0deca9c2a3e1b94897129417d0890c",
+      "paths": 25
+    },
+    {
+      "area": "wsd",
+      "revision": "4869faf33c89b7ffbbc15716b9a50b1e5a4a2edf",
+      "paths": 7
+    }
+  ]
+}
