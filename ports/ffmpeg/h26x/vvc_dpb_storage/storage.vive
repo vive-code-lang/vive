@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../vvc_resampling/geometry.vive
+places: word
+arithmetic wrapping
+
+extern c state slot -> backed params flags corrupt grain = ff_vds_state
+extern c set_flags slot flags = ff_vds_set_flags
+extern c unref_pixels slot = ff_vds_unref_pixels
+extern c unref_grain slot = ff_vds_unref_grain
+extern c unref_ref slot field = ff_vds_unref_ref
+extern c forget_lists slot = ff_vds_forget_lists
+extern c slot_at context index -> slot = ff_vds_slot
+extern c occupied slot -> present = ff_vds_occupied
+extern c retain_ps context slot = ff_vds_retain_ps
+extern c lcevc context -> has = ff_vds_lcevc
+extern c transfer_side decoder context slot = ff_vds_transfer_side
+extern c get_buffer decoder slot = ff_vds_buffer
+extern c lists slot count = ff_vds_lists
+extern c mv_pool context slot = ff_vds_mv_pool
+extern c tab_pool context slot = ff_vds_tab_pool
+extern c geometry context -> rows columns = ff_vds_geometry
+extern c table_size slot count = ff_vds_table_size
+extern c table_entry slot i = ff_vds_entry
+extern c axis_input context axis -> pixels left right shift = ff_vds_axis
+extern c window slot axis left right extent = ff_vds_window
+extern c field_info context -> top bottom = ff_vds_field_info
+extern c field_flags slot top interlaced = ff_vds_field_flags
+extern c progress slot = ff_vds_progress
+extern c hw decoder slot = ff_vds_hw
+extern c full decoder = ff_vds_full
+extern c fallback_config decoder context -> hw wide depth = ff_vds_fallback
+extern c next_buffer slot i value -> filled = ff_vds_next_buffer
+extern c plane_info context slot i -> exists rows columns = ff_vds_plane
+extern c fill_row slot plane y width value = ff_vds_row
+extern c finish_missing decoder slot poc = ff_vds_finish
+
+fn vds_flags flags mask corrupt -> remaining
+  keep = flags & (mask ^ 0xffffffff)
+  if (keep & (corrupt ^ 0xffffffff)) == 0
+    return 0
+  return keep
+
+fn vds_unref slot mask
+  backed, params, flags, corrupt, grain = state(slot)?
+  if backed == 0 && params == 0
+    return
+  keep = vds_flags(flags, mask, corrupt)?
+  set_flags slot keep ?
+  if keep
+    return
+  unref_pixels slot ?
+  if grain
+    unref_grain slot ?
+  # Parameter sets, progress, motion fields, reference lists and their table.
+  i = 0
+  while i < 6
+    unref_ref slot i ?
+    i += 1
+  forget_lists slot ?
+  unref_ref slot 6 ?
+
+fn vds_clear context capacity mask
+  i = 0
+  scan:
+  guard i < capacity else done
+  slot = slot_at(context, i)?
+  vds_unref slot mask ?
+  drop(slot)
+  i += 1
+  goto scan
+  done:
+
+private fn axis slot context direction
+  pixels, left, right, shift = axis_input(context, direction)?
+  start, end, extent = vpr_window(pixels, left, right, shift)?
+  window slot direction start end extent ?
+
+private fn reserve decoder context slot units
+  retain_ps context slot ?
+  needs_lcevc = lcevc(context)?
+  if needs_lcevc
+    transfer_side decoder context slot ?
+  get_buffer decoder slot ?
+  lists slot units ?
+  mv_pool context slot ?
+  tab_pool context slot ?
+  rows, columns = geometry(context)?
+  count = rows * columns
+  table_size slot count ?
+  i = 0
+  while i < count
+    table_entry slot i ?
+    i += 1
+  axis slot context 0 ?
+  axis slot context 1 ?
+  top, bottom = field_info(context)?
+  interlaced = top | bottom
+  field_flags slot top interlaced ?
+  progress slot ?
+  hw decoder slot ?
+
+fn vds_alloc decoder context capacity units -> frame
+  i = 0
+  select:
+  guard i < capacity else exhausted
+  slot = slot_at(context, i)?
+  busy = occupied(slot)?
+  if busy == 0
+    reserve decoder context slot units else rollback
+    return slot
+  drop(slot)
+  drop(busy)
+  i += 1
+  goto select
+  rollback:
+  vds_unref slot 0xffffffff ?
+  return 0
+  exhausted:
+  full decoder ?
+  return 0
+
+fn vds_missing decoder context capacity units poc -> frame
+  slot = vds_alloc(decoder, context, capacity, units)?
+  if slot == 0
+    return 0
+  hardware, wide, depth = fallback_config(decoder, context)?
+  if hardware == 0
+    value = 1 << (depth - 1)
+    i = 0
+    if wide == 0
+      buffers:
+      exists = next_buffer(slot, i, value)?
+      guard exists != 0 else commit
+      drop(exists)
+      i += 1
+      goto buffers
+    else
+      planes:
+      exists, height, width = plane_info(context, slot, i)?
+      guard exists != 0 else commit
+      y = 0
+      while y < height
+        fill_row slot i y width value ?
+        y += 1
+      drop(exists)
+      drop(height)
+      drop(width)
+      i += 1
+      goto planes
+  commit:
+  finish_missing decoder slot poc ?
+  return slot
+
+fn vds_fill_bytes edit dst:mutbytes length value
+  i = 0
+  while i < length
+    dst[i] = value & 255
+    i += 1
+
+fn vds_fill_words edit dst:mutbytes count value big
+  i = 0
+  while i < count
+    if big
+      dst.u16be[i * 2] = value & 65535
+    else
+      dst.u16le[i * 2] = value & 65535
+    i += 1
