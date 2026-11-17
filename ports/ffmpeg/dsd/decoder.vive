@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Direct Stream Digital decoder, copyright 2014 Peter Ross.
+places: word
+arithmetic wrapping
+
+fn dsd_initialize rows:mutbytes stride pos_at channels lsbf big
+  select.eq silence lsbf 0 0x69 0x96
+  for c in 0..channels
+    row = c * stride
+    for i in 0..16
+      rows[row+i] = silence
+    rows.u32(big)[row+pos_at] = 0
+
+extern c global_tables ctx = ff_vive_dsd_tables
+extern c alloc ctx channels -> ok = ff_vive_dsd_contexts
+extern c initialize ctx channels lsbf = ff_vive_dsd_initialize
+extern c buffer ctx samples -> code = ff_vive_dsd_buffer
+extern c execute ctx channels = ff_vive_dsd_execute
+
+fn dsd_open ctx channels lsbf invalid no_memory -> status
+  if !channels return invalid
+  global_tables(ctx)?
+  ok = alloc(ctx, channels)?
+  if !ok return no_memory
+  initialize(ctx, channels, lsbf)?
+  return 0
+
+fn dsd_frame ctx bytes channels -> status got
+  samples = bytes / channels
+  ret = buffer(ctx, samples)?
+  if ret >> 63 != 0 return ret, 0
+  execute(ctx, channels)?
+  return samples*channels, 1
+
+fn dsd_channel_layout planar samples channels channel -> first step
+  if planar return channel*samples, 1
+  return channel, channels
