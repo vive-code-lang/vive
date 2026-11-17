@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+import ../registered/time.vive
+import clock.vive
+
+places: word
+extern c micros() -> signed_ticks = ffplay_clock_state_ticks
+extern c set_at clock pts serial now = ffplay_clock_state_set_at
+extern c generations clock -> serial queued = ffplay_clock_state_generations
+extern c paused clock -> yes = ffplay_clock_state_paused
+extern c stopped_time clock -> pts = ffplay_clock_state_position
+extern c running_state clock -> drift last speed = ffplay_clock_state_running
+extern c sequence clock -> serial = ffplay_clock_state_serial
+extern c write_speed clock speed = ffplay_clock_state_speed
+extern c attach clock serial paused = ffplay_clock_state_bind
+
+extern c sources state -> wanted has_video has_audio = ffplay_clock_state_sources
+extern c limit state -> maximum = ffplay_clock_state_limit
+extern c trace delay av_offset = ffplay_clock_state_trace
+
+namespace play_clock
+
+fn observation clock -> pts current
+  own, queued = generations(clock)?
+  if own != queued return 0, 0
+  stopped = paused(clock)?
+  if stopped != 0
+    position = stopped_time(clock)?
+    return position, 1
+  tick = micros()?
+  let now:f64
+  invoke play_time_seconds tick now ?
+  drift, last, rate = running_state(clock)?
+  running = play_clock_running(drift, last, rate, now.bits)?
+  return running, 1
+
+fn sample clock -> pts
+  value, current = observation(clock)?
+  return play_observation_value(value, current)?
+
+fn stamp clock pts serial
+  ticks = micros()?
+  let now:f64
+  invoke play_time_seconds ticks now ?
+  set_at(clock, pts, serial, now.bits)?
+
+fn speed clock value
+  # Rebase at the old speed before publishing the new one.
+  pts = sample(clock)?
+  serial = sequence(clock)?
+  stamp(clock, pts, serial)?
+  write_speed(clock, value)?
+
+fn initialize clock queue_serial
+  write_speed(clock, 0x3ff0000000000000)?
+  attach(clock, queue_serial, 0)?
+  stamp(clock, 0x7ff8000000000000, 0xffffffffffffffff)?
+
+private fn selected kind audio video external -> clock
+  if kind == 1 return video
+  if kind == 0 return audio
+  return external
+
+fn master_value kind audio video external -> pts
+  clock = selected(kind, audio, video, external)?
+  return sample(clock)?
+
+private fn sync_source state -> kind
+  wanted, has_video, has_audio = sources(state)?
+  return play_clock_master(wanted, has_video, has_audio)?
+
+private fn synchronize state delay audio video external -> adjusted av_offset
+  first = sync_source(state)?
+  if first == 1
+    invoke play_observed_delay delay 0 0 0 0 0 0 adjusted av_offset ?
+    return
+  position, current = observation(video)?
+  next = sync_source(state)?
+  clock = selected(next, audio, video, external)?
+  reference, valid = observation(clock)?
+  maximum = limit(state)?
+  invoke play_observed_delay delay 1 position current reference valid maximum adjusted av_offset ?
+
+fn adjust state delay audio video external -> adjusted
+  value, av_offset = synchronize(state, delay, audio, video, external)?
+  trace(value, av_offset)?
+  return value
+
+fn follow destination source
+  old = sample(destination)?
+  next = sample(source)?
+  copy = play_clock_sync(old, next)?
+  if copy != 0
+    serial = sequence(source)?
+    stamp(destination, next, serial)?
+
+fn video_pts video external pts serial
+  stamp(video, pts, serial)?
+  follow(external, video)?

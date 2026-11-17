@@ -15,7 +15,8 @@ def player(feature, module, procedures, *, native_options=(), native_patches=(),
 
 
 packages = (
-    player("clock", clock, clock.PROCS, native_options=("--enable-protocol=fd",)),
+    player("clock", clock, clock.PROCS, native_options=("--enable-protocol=fd",),
+           native_patches=("state.patch",)),
     player("refresh", refresh, refresh.PROCS),
     player("read-startup", startup, ("play_read_presentation", "play_start_match", "play_start_target",
                                      "play_start_buffer"),

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFplay uses the target C compiler's scalar comparisons. A quiet NaN in a
+# native branch can set different flags from a strict IEEE relation.
+places: word
+private ambient selected_less f64.native_expr select(x0 < x1, bits(1), bits(0))
+private ambient selected_greater f64.native_expr select(x0 > x1, bits(1), bits(0))
+
+namespace play
+
+static for cmp in [less, greater]
+  fn cmp a b:f64 -> answer
+    let result:f64
+    invoke selected_{cmp} a b result ?
+    return result.bits

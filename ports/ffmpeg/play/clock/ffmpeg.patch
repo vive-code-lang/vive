@@ -21,126 +21,109 @@
  enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
 --- a/fftools/ffplay.c
 +++ b/fftools/ffplay.c
-@@ -26,4 +26,8 @@
+@@ -26,4 +26,9 @@
  #include "config.h"
  #include "config_components.h"
 +#if CONFIG_LIBVIVE_FFPLAY_CLOCK
++#include "libavutil/avassert.h"
 +#include "libavutil/intfloat.h"
 +#include "vive_ffplay_clock.h"
 +#endif
  #include <math.h>
  #include <limits.h>
-@@ -1428,16 +1432,35 @@
+@@ -1428,4 +1433,9 @@
  static double get_clock(Clock *c)
  {
--    if (*c->queue_serial != c->serial)
-+    const int queued = *c->queue_serial, serial = c->serial;
-+    const int paused = queued == serial && c->paused;
-+    const int running = queued == serial && !paused;
-+    const double time = running ? av_gettime_relative() / 1000000.0 : 0;
 +#if CONFIG_LIBVIVE_FFPLAY_CLOCK
 +    uint64_t value;
-+    if (vive_play_clock_read(serial, queued, paused, paused ? av_double2int(c->pts) : 0,
-+                             running ? av_double2int(c->pts_drift) : 0,
-+                             running ? av_double2int(c->last_updated) : 0,
-+                             running ? av_double2int(c->speed) : 0, av_double2int(time), &value))
-+        return av_int2double(value);
-+#endif
-+    if (queued != serial)
++    av_assert0(vive_play_clock_sample((uintptr_t)c, &value));
++    return av_int2double(value);
++#else
+     if (*c->queue_serial != c->serial)
          return NAN;
--    if (c->paused) {
-+    if (paused)
-         return c->pts;
--    } else {
--        double time = av_gettime_relative() / 1000000.0;
--        return c->pts_drift + time - (time - c->last_updated) * (1.0 - c->speed);
--    }
-+    return c->pts_drift + time - (time - c->last_updated) * (1.0 - c->speed);
+@@ -1436,12 +1446,23 @@
+         return c->pts_drift + time - (time - c->last_updated) * (1.0 - c->speed);
+     }
++#endif
  }
  
  static void set_clock_at(Clock *c, double pts, int serial, double time)
  {
 +#if CONFIG_LIBVIVE_FFPLAY_CLOCK
 +    uint64_t base, last, drift, new_serial;
-+    if (vive_play_clock_set(av_double2int(pts), serial, av_double2int(time), &base, &last, &drift, &new_serial)) {
-+        c->pts = av_int2double(base);
-+        c->last_updated = av_int2double(last);
-+        c->pts_drift = av_int2double(drift);
-+        c->serial = (int)new_serial;
-+        return;
-+    }
-+#endif
++    av_assert0(vive_play_clock_set(av_double2int(pts), serial, av_double2int(time),
++                                   &base, &last, &drift, &new_serial));
++    c->pts = av_int2double(base);
++    c->last_updated = av_int2double(last);
++    c->pts_drift = av_int2double(drift);
++    c->serial = (int)new_serial;
++#else
      c->pts = pts;
      c->last_updated = time;
-@@ -1470,9 +1493,22 @@
+     c->pts_drift = c->pts - time;
+     c->serial = serial;
++#endif
+ }
+ 
+@@ -1468,11 +1489,20 @@
+ static void sync_clock_to_slave(Clock *c, Clock *slave)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_CLOCK
++    av_assert0(vive_play_clock_follow((uintptr_t)c, (uintptr_t)slave));
++#else
      double clock = get_clock(c);
      double slave_clock = get_clock(slave);
--    if (!isnan(slave_clock) && (isnan(clock) || fabs(clock - slave_clock) > AV_NOSYNC_THRESHOLD))
-+    int copy;
-+#if CONFIG_LIBVIVE_FFPLAY_CLOCK
-+    uint64_t selected;
-+    if (vive_play_clock_sync(av_double2int(clock), av_double2int(slave_clock), &selected))
-+        copy = selected;
-+    else
-+#endif
-+        copy = !isnan(slave_clock) && (isnan(clock) || fabs(clock - slave_clock) > AV_NOSYNC_THRESHOLD);
-+    if (copy)
+     if (!isnan(slave_clock) && (isnan(clock) || fabs(clock - slave_clock) > AV_NOSYNC_THRESHOLD))
          set_clock(c, slave_clock, slave->serial);
++#endif
  }
  
  static int get_master_sync_type(VideoState *is) {
 +#if CONFIG_LIBVIVE_FFPLAY_CLOCK
 +    uint64_t master;
-+    if (vive_play_clock_master(is->av_sync_type, !!is->video_st, !!is->audio_st, &master))
-+        return (int)master;
-+#endif
++    av_assert0(vive_play_clock_master(is->av_sync_type, !!is->video_st, !!is->audio_st, &master));
++    return (int)master;
++#else
      if (is->av_sync_type == AV_SYNC_VIDEO_MASTER) {
          if (is->video_st)
-@@ -1579,11 +1615,30 @@
+@@ -1488,4 +1518,5 @@
+         return AV_SYNC_EXTERNAL_CLOCK;
+     }
++#endif
+ }
+ 
+@@ -1579,4 +1610,10 @@
  static double compute_target_delay(double delay, VideoState *is)
  {
--    double sync_threshold, diff = 0;
--
 +#if CONFIG_LIBVIVE_FFPLAY_CLOCK
-+    /* Evaluate the original threshold before testing the difference. The
-+     * native NaN fallback has observable floating-point exception flags. */
-+    volatile double sync_threshold;
++    uint64_t adjusted;
++    av_assert0(vive_play_clock_adjust((uintptr_t)is, av_double2int(delay), (uintptr_t)&is->audclk,
++                                     (uintptr_t)&is->vidclk, (uintptr_t)&is->extclk, &adjusted));
++    return av_int2double(adjusted);
 +#else
-+    double sync_threshold;
-+#endif
-+    double diff = 0;
-+    double video = 0, master = 0;
-+    const int slave = get_master_sync_type(is) != AV_SYNC_VIDEO_MASTER;
-+    if (slave) {
-+        video = get_clock(&is->vidclk);
-+        master = get_master_clock(is);
-+        diff = video - master;
-+    }
-+#if CONFIG_LIBVIVE_FFPLAY_CLOCK
-+    uint64_t adjusted, difference;
-+    if (vive_play_target_delay(av_double2int(delay), slave, av_double2int(video), av_double2int(master),
-+                               av_double2int(is->max_frame_duration), &adjusted, &difference)) {
-+        delay = av_int2double(adjusted);
-+    } else
-+#endif
-     /* update delay to follow master synchronisation source */
--    if (get_master_sync_type(is) != AV_SYNC_VIDEO_MASTER) {
-+    if (slave) {
-         /* if video is slave, we try to correct big delays by
-            duplicating or deleting a frame */
--        diff = get_clock(&is->vidclk) - get_master_clock(is);
+     double sync_threshold, diff = 0;
  
-         /* skip or repeat frame. We take into account the
-@@ -1608,4 +1663,12 @@
+@@ -1605,7 +1642,17 @@
+ 
+     return delay;
++#endif
+ }
  
  static double vp_duration(VideoState *is, Frame *vp, Frame *nextvp) {
 +#if CONFIG_LIBVIVE_FFPLAY_CLOCK
 +    uint64_t duration;
 +    const int same = vp->serial == nextvp->serial;
-+    if (vive_play_frame_duration(vp->serial, nextvp->serial, same ? av_double2int(vp->pts) : 0,
-+                                 same ? av_double2int(nextvp->pts) : 0, same ? av_double2int(vp->duration) : 0,
-+                                 same ? av_double2int(is->max_frame_duration) : 0, &duration))
-+        return av_int2double(duration);
-+#endif
++    av_assert0(vive_play_frame_duration(vp->serial, nextvp->serial, same ? av_double2int(vp->pts) : 0,
++                                        same ? av_double2int(nextvp->pts) : 0,
++                                        same ? av_double2int(vp->duration) : 0,
++                                        same ? av_double2int(is->max_frame_duration) : 0, &duration));
++    return av_int2double(duration);
++#else
      if (vp->serial == nextvp->serial) {
          double duration = nextvp->pts - vp->pts;
+@@ -1617,4 +1664,5 @@
+         return 0.0;
+     }
++#endif
+ }
+ 

@@ -1,83 +1,60 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
 
+import ./compare.vive
 places: word
 
-# Return the ordinary numeric ordering for non-NaN doubles, identifying the two
-# zeros. The original explicit isnan guards run before these comparisons.
+# Preserve the target compiler's evaluation of the original running-clock
+# expression, including its contraction policy and the caller's rounding mode.
+private ambient running f64.native_expr x0 + x1 - (x1 - x2) * (bits(0x3ff0000000000000) - x3)
+# FFmpeg's limits are numeric selections. Their comparison and selected
+# operand share a native expression, preserving NaN handling in that context.
+private ambient sync_window f64.native_expr select(bits(0x3fb999999999999a) > x0, select(bits(0x3fa47ae147ae147b) > x0, bits(0x3fa47ae147ae147b), x0), bits(0x3fb999999999999a))
+# The scheduler compares video minus master and logs its negation. Keeping
+# both results in one native expression preserves the original treatment
+# of directed rounding and signed zero. A video master samples neither clock.
+private ambient clock_offsets f64.native_expr [(select(from_u32(x2) != bits(0), x0, bits(0)) - select(from_u32(x2) != bits(0), x1, bits(0))), -(select(from_u32(x2) != bits(0), x0, bits(0)) - select(from_u32(x2) != bits(0), x1, bits(0)))]
+private ambient stop_at_zero f64.native_expr select(bits(0) > x0, bits(0), x0)
+static for op in [add, sub, mul, le, ge, ne]
+  private ambient native_{op} f64.op
+
 namespace play
 
-fn key input edit key
-  if !(input & 0x7fffffffffffffff)
-    key = 0x8000000000000000
-    return
-  if input < 0x8000000000000000
-    key = input ^ 0x8000000000000000
-    return
-  key = input ^ 0xffffffffffffffff
-  return
-
 fn clock_read serial queued paused pts drift last speed now -> out
-  let d t updated rate one base elapsed adjust product result:f64
   if serial != queued return 0x7ff8000000000000
   if paused != 0 return pts
-  static for field in [last, speed]
-    guard (field & 0x7fffffffffffffff) < 0x7ff0000000000000
+  return play_clock_running(drift, last, speed, now)?
+
+fn clock_running drift last speed now -> out
+  let d time updated rate value:f64
   fp.from_bits d drift
-  fp.from_bits t now
+  fp.from_bits time now
   fp.from_bits updated last
   fp.from_bits rate speed
-  fp.from_bits one 0x3ff0000000000000
-  base = d + t
-  elapsed = t - updated
-  adjust = one - rate
-  product = elapsed * adjust
-  result = base - product
-  out = result.bits
+  invoke running d time updated rate value ?
+  out = value.bits
 
 fn clock_set pts serial now -> base last drift new_serial
-  let value t delta:f64
+  let value time difference:f64
   fp.from_bits value pts
-  fp.from_bits t now
-  delta = value - t
-  drift = delta.bits
-  base, last, new_serial = pts, now, serial
-
-# Testing a signaling NaN in FFplay's isnan raises FE_INVALID, including when
-# the decision short-circuits before subtraction. Quiet the operand in this
-# branch only, then inspect its resulting binary64 classification.
-private fn nan bits edit answer
-  let input zero quiet:f64
-  if 0x7ff0000000000000 < bits & 0x7fffffffffffffff
-    fp.from_bits input bits
-    fp.from_bits zero 0
-    quiet = input + zero
-    mag = quiet.bits
-    mag &= 0x7fffffffffffffff
-    answer = 0x7ff0000000000000 < mag
-    return
-  answer = 0
+  fp.from_bits time now
+  invoke native_sub value time difference ?
+  return pts, now, difference.bits, serial
 
 fn clock_sync clock slave -> copy
-  let c s difference:f64, bits
-  invalid = 0
-  nan(slave, edit invalid)?
-  guard invalid == 0 else no
-  nan(clock, edit invalid)?
-  guard invalid == 0 else yes
-  difference:
-  fp.from_bits c clock
-  fp.from_bits s slave
-  difference = c - s
-  bits = difference.bits
-  mag = bits & 0x7fffffffffffffff
-  guard mag <= 0x7ff0000000000000, 0x4024000000000000 < mag else no
-  yes:
-  return 1
-  no:
-  copy = 0
+  let master other difference magnitude limit:f64, slave_nan master_nan
+  fp.from_bits other slave
+  invoke native_ne other other slave_nan ?
+  if slave_nan != 0 return 0
+  fp.from_bits master clock
+  invoke native_ne master master master_nan ?
+  if master_nan != 0 return 1
+  invoke native_sub master other difference ?
+  bits = difference.bits & 0x7fffffffffffffff
+  fp.from_bits magnitude bits
+  fp.from_bits limit 0x4024000000000000
+  invoke play_greater magnitude limit copy ?
 
-# FFplay's audio (0), video (1) and external (2) master selection.
 fn clock_master wanted video audio -> result
   if wanted == 1
     select.eq result video 0 0 1
@@ -85,80 +62,88 @@ fn clock_master wanted video audio -> result
   if wanted == 0
     select.eq result audio 0 2 0
     return
-  result = 2
+  return 2
 
-# When video is master the original code does not sample either clock.
-fn target_delay delay slave video master maximum -> out diff
-  let d a b delta sum two result:f64, bits
-  if slave == 0 return delay, 0
-  static for field in [delay, maximum]
-    mag = field & 0x7fffffffffffffff
-    guard mag <= 0x7ff0000000000000
-  fp.from_bits a video
-  fp.from_bits b master
-  delta = a - b
-  bits = delta.bits
-  mag = bits & 0x7fffffffffffffff
-  guard mag <= 0x7ff0000000000000 else unchanged
-  maxkey = k = 0
-  invoke key mag k ?
-  invoke key maximum maxkey ?
-  guard k < maxkey else unchanged
-  delaykey = 0
-  invoke key delay delaykey ?
-  threshold, key = 0x3fb999999999999a, 0
-  invoke key threshold key ?
-  if delaykey < key
-    threshold = delay
-  invoke key threshold key ?
-  neg = 0x3fa47ae147ae147b
-  invoke key neg k ?
-  if key < k
-    threshold = neg
-  neg = threshold ^ 0x8000000000000000
-  invoke key neg k ?
-  invoke key bits key ?
-  if key <= k
-    fp.from_bits d delay
-    sum = d + delta
-    mag = sum.bits
-    invoke key mag k ?
-    if k < 0x8000000000000000
-      out = 0
-      goto finished
-    out = mag
-    goto finished
-  invoke key threshold k ?
-  guard k <= key else unchanged
-  neg = 0x3fb999999999999a
-  invoke key neg k ?
+fn observation_value pts current -> value
+  if current == 0 return 0x7ff8000000000000
+  return pts
+
+# FFMIN and FFMAX use the same ordered comparison and opposite selections.
+# Keeping that operand order preserves NaN and signed-zero behavior.
+private fn delay_at_gap delay bits maximum -> out
+  let d delta limit high threshold abs_delta negative:f64
   fp.from_bits d delay
-  if k < delaykey
-    result = d + delta
-  else
-    fp.from_bits two 0x4000000000000000
-    result = two * d
-  out = result.bits
-  goto finished
-  unchanged:
-  out = delay
-  finished:
-  diff = bits
+  fp.from_bits delta bits
+  fp.from_bits high 0x3fb999999999999a
+  let unordered
+  invoke native_ne delta delta unordered ?
+  if unordered != 0 return delay
+  fp.from_bits limit maximum
+  abs_bits = bits & 0x7fffffffffffffff
+  fp.from_bits abs_delta abs_bits
+  let inside
+  invoke play_less abs_delta limit inside ?
+  if inside == 0 return delay
+  invoke sync_window d threshold ?
+  neg_bits = threshold.bits ^ 0x8000000000000000
+  fp.from_bits negative neg_bits
+  let shorten
+  invoke native_le delta negative shorten ?
+  if shorten != 0
+    let sum clipped:f64
+    invoke native_add d delta sum ?
+    invoke stop_at_zero sum clipped ?
+    return clipped.bits
+  let late
+  invoke native_ge delta threshold late ?
+  if late == 0 return delay
+  let long
+  invoke play_greater d high long ?
+  if long != 0
+    let sum:f64
+    invoke native_add d delta sum ?
+    return sum.bits
+  let two doubled:f64
+  fp.from_bits two 0x4000000000000000
+  invoke native_mul two d doubled ?
+  return doubled.bits
+
+fn target_delay delay slave video master maximum -> out diff
+  if slave == 0 return delay, 0
+  let v m delta:f64
+  fp.from_bits v video
+  fp.from_bits m master
+  invoke native_sub v m delta ?
+  bits = delta.bits
+  value = play_delay_at_gap(delay, bits, maximum)?
+  return value, bits
+
+fn observed_delay delay active video video_current master master_current maximum -> out av_offset
+  video_bits = play_observation_value(video, video_current)?
+  master_bits = play_observation_value(master, master_current)?
+  let v m delta offset:f64
+  fp.from_bits v video_bits
+  fp.from_bits m master_bits
+  invoke clock_offsets v m active delta offset ?
+  if active == 0 return delay, offset.bits
+  value = play_delay_at_gap(delay, delta.bits, maximum)?
+  return value, offset.bits
 
 fn frame_duration serial next_serial pts next_pts fallback maximum -> out
-  let current next duration:f64, bits
   if serial != next_serial return 0
-  fp.from_bits current pts
+  let current next duration zero limit:f64
   fp.from_bits next next_pts
-  duration = next - current
-  bits = duration.bits
-  mag = bits & 0x7fffffffffffffff
-  guard mag <= 0x7ff0000000000000, mag != 0, bits < 0x8000000000000000 else use_fallback
-  guard maximum & 0x7fffffffffffffff <= 0x7ff0000000000000
-  limit = key = 0
-  invoke key bits key ?
-  invoke key maximum limit ?
-  guard key <= limit else use_fallback
-  return bits
-  use_fallback:
-  out = fallback
+  fp.from_bits current pts
+  invoke native_sub next current duration ?
+  let unordered
+  invoke native_ne duration duration unordered ?
+  if unordered != 0 return fallback
+  fp.from_bits zero 0
+  let nonpositive
+  invoke native_le duration zero nonpositive ?
+  if nonpositive != 0 return fallback
+  fp.from_bits limit maximum
+  let too_long
+  invoke play_greater duration limit too_long ?
+  if too_long != 0 return fallback
+  return duration.bits
