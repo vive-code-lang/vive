@@ -1,5 +1,6 @@
 """Direct owning-return admission and independent boundary refusals."""
 from contextlib import contextmanager
+from copy import deepcopy
 import importlib.util
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ import unittest
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 from surface.tests.component.test_consuming_variant_source import HERE, interface
+from surface.tests.component.test_consuming_variant_roles import formal, WORD
 
 PACKET = Path(__file__).resolve().parents[1]/'modules/public-owning-returns'
 spec = importlib.util.spec_from_file_location('public_owning_return_sources', PACKET/'sources.py')
@@ -18,12 +20,29 @@ spec.loader.exec_module(sources)
 
 class PublicOwningReturns(unittest.TestCase):
     @contextmanager
-    def checked(self, client):
+    def checked(self, client, *, contract=sources.contracts.CONTRACT, data=None, extra=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            sources.materialize(root, client=client)
-            provider = Provider.for_source(HERE/'provider.vive', interface())
+            sources.contracts.materialize(root, client=client, contract=contract, extra=extra)
+            provider = Provider.for_source(HERE/'provider.vive', interface() if data is None else data)
             yield load(root/'client.vive', provider)
+
+    def forwarded(self, *, public=False):
+        prefix = 'pub ' if public else ''
+        text = sources.client_source('public-direct' if public else 'private-direct')
+        return sources.contracts.replace_once(text, prefix+sources.DIRECT,
+                                              prefix+'relay = w.flush_outcome();\n')
+
+    def tagged_provider(self):
+        # Synthetic declaration projection only; it qualifies no new native body.
+        data = interface()
+        tagged = deepcopy(next(p for p in data['procedures'] if p['name'] == 'flush_outcome'))
+        tagged['name'] = 'flush_tagged'
+        tagged['formals'].insert(1, formal('flag', WORD, (True, True, True)))
+        data['procedures'].append(tagged)
+        contract = sources.contracts.CONTRACT+(
+            '\npub flush_tagged(take owner:Dirty,flag:Bool)->WriteState = flush_tagged;\n')
+        return contract, data
 
     def test_original_checked_boundary_remains_accepted(self):
         with self.checked(sources.contracts.client_source()) as checked:
@@ -83,13 +102,107 @@ class PublicOwningReturns(unittest.TestCase):
         self.assertEqual((caught.exception.code, caught.exception.message),
                          ('S_UNSUPPORTED', 'an explicit return contract is required'))
 
-    def test_incoming_sum_and_forwarding_stay_excluded(self):
-        for name, helper in sources.EXCLUDED.items():
-            with self.subTest(candidate=name), self.assertRaises(Diagnostic) as caught:
-                with self.checked(sources.contracts.client_source()+'\n'+helper):
+    def test_incoming_sum_stays_excluded(self):
+        # The original forwarding refusal remains frozen in sources.EXCLUDED.
+        # Its exact zero-binding provider form now has separate additive coverage.
+        helper = sources.EXCLUDED['incoming-sum']
+        with self.assertRaises(Diagnostic) as caught:
+            with self.checked(sources.contracts.client_source()+'\n'+helper):
+                pass
+        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        self.assertIn('separate Source carrier profile', caught.exception.message)
+
+    def test_zero_binding_alias_preserves_explicit_contract_and_custody(self):
+        expected = dict(parameters=[['owner','writer_contract.Dirty']],
+                        result='writer_contract.WriteState',
+                        surface_only=True, access={'owner':'take'})
+        for public in (False, True):
+            with self.subTest(public=public), self.checked(self.forwarded(public=public)) as checked:
+                explicit_source = sources.client_source('public-direct' if public else 'private-direct')
+                with self.checked(explicit_source) as explicit:
+                    self.assertEqual(checked.api(), explicit.api())
+                    self.assertEqual(checked.api('run'), explicit.api('run'))
+                self.assertEqual(checked.functions['relay']['parameters'],
+                                 [['owner','writer_contract.Dirty']])
+                self.assertEqual(checked.functions['relay']['access'], {'owner':'take'})
+                selected = context.describe(checked, 'relay', dependencies=True)
+                self.assertEqual(selected['functions']['relay']['bound_literals'], [])
+                for owner, finalizer in sources.contracts.FINALIZERS.items():
+                    self.assertEqual(selected['resources']['writer_contract.'+owner]['trap_finalizer'],
+                                     'writer_contract.'+finalizer)
+                if public:
+                    self.assertEqual(checked.api('relay')['functions'], {'relay':expected})
+                for mode in ('inline','shared'):
+                    core, mappings = export(checked, 'run', calls=mode)
+                    self.assertIn('call flush_outcome ', core)
+                    self.assertTrue(mappings)
+                    with self.subTest(mode=mode), self.assertRaises(Diagnostic) as caught:
+                        export(checked, 'relay', calls=mode)
+                    self.assertEqual(caught.exception.code, 'S_ENTRY')
+
+    def test_zero_binding_alias_copies_scalar_extra_without_binding_it(self):
+        contract, data = self.tagged_provider()
+        client = sources.contracts.client_source()+'\npub relay = w.flush_tagged();\n'
+        with self.checked(client, contract=contract, data=data) as checked:
+            self.assertEqual(checked.api('relay')['functions'], {'relay':dict(
+                parameters=[['owner','writer_contract.Dirty'],['flag','Bool']],
+                result='writer_contract.WriteState',surface_only=True,access={'owner':'take'})})
+
+    def test_owning_alias_bound_arguments_and_split_exit_results_stay_excluded(self):
+        contract, data = self.tagged_provider()
+        for declaration in ('shortcut = w.flush_outcome(owner:0);',
+                            'shortcut = w.flush_tagged(flag:true);',
+                            'shortcut = w.retry_known();',
+                            'shortcut = w.queue();'):
+            with self.subTest(declaration=declaration), self.assertRaises(Diagnostic) as caught:
+                with self.checked(sources.contracts.client_source()+'\n'+declaration+'\n',
+                                  contract=contract, data=data):
                     pass
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-            self.assertIn('separate Source carrier profile', caught.exception.message)
+
+    def test_owning_alias_to_authored_helper_or_alias_chain_stays_excluded(self):
+        contract = sources.contracts.CONTRACT+'''
+pub helper(take owner:Dirty)->WriteState { return flush_outcome(owner); }
+'''
+        bridge = 'module bridge; import writer_contract as w; pub via = w.flush_outcome();\n'
+        base = sources.contracts.client_source()
+        cases = (
+            (base+'\nshortcut = w.helper();\n', None),
+            (sources.contracts.replace_once(base, 'module client;',
+                 'module client; import bridge as b;')+'\nshortcut = b.via();\n',
+             {'bridge.vive':bridge}),
+        )
+        for client, extra in cases:
+            with self.subTest(extra=bool(extra)), self.assertRaises(Diagnostic) as caught:
+                with self.checked(client, contract=contract, extra=extra):
+                    pass
+            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+
+    def test_owning_alias_cannot_expose_private_or_unbound_provider(self):
+        for replacement, code in (
+            ('flush_outcome(take owner:Dirty)->WriteState = flush_outcome;', 'S_VISIBILITY'),
+            ('pub flush_outcome(take owner:Dirty)->WriteState;', 'S_LIBRARY'),
+        ):
+            contract = sources.contracts.replace_once(sources.contracts.CONTRACT,
+                'pub flush_outcome(take owner:Dirty)->WriteState = flush_outcome;', replacement)
+            with self.subTest(replacement=replacement), self.assertRaises(Diagnostic) as caught:
+                with self.checked(self.forwarded(), contract=contract):
+                    pass
+            self.assertEqual(caught.exception.code, code)
+
+    def test_zero_input_factory_alias_still_requires_the_existing_take_owner(self):
+        data = interface()
+        factory = deepcopy(next(p for p in data['procedures'] if p['name'] == 'flush_outcome'))
+        factory['name'] = 'make_state'
+        factory['formals'] = factory['formals'][1:]
+        data['procedures'].append(factory)
+        contract = sources.contracts.CONTRACT+'\npub make_state()->WriteState = make_state;\n'
+        with self.assertRaises(Diagnostic) as caught:
+            with self.checked(sources.contracts.client_source()+'\nshortcut = w.make_state();\n',
+                              contract=contract, data=data):
+                pass
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
 
     def test_frozen_recipes_and_oracle_sources_remain_separate(self):
         # Materialize all future refusal recipes without asking the compiler to

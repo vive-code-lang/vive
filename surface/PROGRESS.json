@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "65c137e4fffd885dc7c0e30bf66456ec9c8014f8",
+  "reviewed_core_revision": "679d4868282634c4d4f16e3729ad4d5a79230cc4",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
+  "next_milestone": "Qualify exact owning-provider forwarding aliases, then bounded private package helper inference under #434.",
   "milestones": [
     {
       "id": "S0",
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.225",
-    "contract_revision": 237,
+    "edition": "0.1-draft.226",
+    "contract_revision": 238,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "65c137e4fffd885dc7c0e30bf66456ec9c8014f8",
+    "reviewed_core_revision": "679d4868282634c4d4f16e3729ad4d5a79230cc4",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,11 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Actual logical Source79 and matched newCore control pass at2aa (221Ref442native each);18new assignment Source/control paths pass at9c62 withcompiled2aa (36Ref72native each). Raw source replay retention pending; broader language/2x gates remain open.",
+    "status": "Exact owning-provider aliases pass64 component methods normal/-O and32Reference/64native,186expected commands atfe3. Assignmentfault retention is verified. Continue upstream spec reconciliation, then private package inference #434.",
     "current_Core": {
-      "source_revision": "2aa35762d07c4cc426d77371067b4386a15546c0",
-      "build": "Local incremental vive/nativeC build actual/supervisor0,655.155516s, stableHEAD.",
-      "limits": "Selected local build association, not clean-room SDK or native correctness theorem. New1557upstream protocol edition awaits intake after this pinned checkpoint."
+      "source_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+      "build": "All five developer tools build actual/supervisor0,185.264104s, stableHEAD.",
+      "limits": "Local incremental source association; later peer byte-pattern/arithmetic source needs separate intake/build qualification."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -661,7 +661,8 @@
       "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json",
       "public_owning_contracts": "surface/tests/modules/public-owning-contracts/QUALIFIED.json",
       "logical_exit_baseline": "surface/tests/logical-signatures/QUALIFIED.json",
-      "logical_assignment": "surface/tests/logical-signatures/assignments/QUALIFIED.json"
+      "logical_assignment": "surface/tests/logical-signatures/assignments/QUALIFIED.json",
+      "owning_provider_alias": "surface/tests/modules/public-owning-returns/ALIASES.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -675,10 +676,11 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
-      "status": "Finite #433 closed after published verified Source/control acceptance. Next: targeted later-loan/protocol and assignment-fault coverage; broader language/min2x remains open. Local qualifying tools stay2aa until a deliberate rebuild.",
+      "task": "Qualify exact owning-provider forwarding aliases, then bounded private package helper inference under #434.",
+      "status": "Alias build/components/runtime and both new evidence groups are verified. Shared specs reconciled; continue private-helper inference #434. Local tools remainfe3 until deliberate later-source rebuild.",
       "design": "surface/design/token-syntax/README.md",
-      "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
+      "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/434"
     },
     "retention": {
       "verified": [
@@ -709,7 +711,7 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 280,
+      "catalog_groups": 288,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
@@ -717,7 +719,9 @@
       "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json",
       "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json",
       "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json",
-      "logical_Source_replay": "docs/research/results/logical-source-replay-linux-20261116.json"
+      "logical_Source_replay": "docs/research/results/logical-source-replay-linux-20261116.json",
+      "logical_assignment_faults": "docs/research/results/logical-assignment-faults-linux-20261117.json",
+      "owning_provider_alias": "docs/research/results/owning-provider-alias-linux-20261117.json"
     },
     "atlas": {
       "port": 8791,
@@ -742,7 +746,8 @@
       "factored_writer_allocated_bytes_recovered": 897024,
       "normal_helper_edit_allocated_bytes_recovered": 147456,
       "logical_exit_baseline_allocated_bytes_recovered": 32768,
-      "logical_fault_allocated_bytes_recovered": 262144
+      "logical_fault_allocated_bytes_recovered": 262144,
+      "owning_alias_allocated_bytes_recovered": 339968
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",

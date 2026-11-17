@@ -2,6 +2,29 @@
 
 ## Current checkpoint and immediate priority
 
+The current production direction is logical declarations, typed expression
+publication, projected places, reusable protocols and structured loops. These
+mechanisms are implemented in the bounded profiles recorded by the paired
+references; the proposal below preserves their original motivation. Peer
+production measurements at `a38268270` report 701,824 eligible tokens against
+846,883 Core tokens (1.207×), still 278,383 above the minimum 2× budget. Complete
+agent-task costs remain a separate open gate. See the
+[maintained corpus and exclusions](design/token-syntax/README.md).
+
+Independent acceptance now covers 79 return/refusal histories and 18 typed
+assignment histories through actual Source, matched Core and native O0/O2.
+[Their receipts](tests/logical-signatures/QUALIFIED.json) retain the local
+compiler pin `2aa35762d`; later production source has separate peer evidence.
+Do not rerun these completed cohorts merely because documentation changes.
+
+Next finish the three bounded assignment-publication fault controls, then select
+one missing compositional authoring mechanism from the current production gaps.
+Coordinate shared compiler paths with Jeff, freeze independent behavior before
+implementation, and keep public custody/error policy explicit. Wider loan,
+owning-carrier and protocol coverage must be qualified independently. Prefer a
+reusable mechanism over another special-case connector; use targeted checks
+while developing and full regression at stable integration checkpoints.
+
 Surface supports [local construction and destructive unpack](tests/records/owned-wrappers/source-candidate/STATUS.md), [private consuming inputs](tests/records/owned-wrappers/take-helpers/STATUS.md), [direct private returns](tests/records/owned-wrappers/returns/QUALIFIED.json) and [raw-child factories](tests/records/owned-wrappers/factories/STATUS.md). [Exact-child conversion](tests/records/owned-wrappers/rewrap/STATUS.md) now preserves distinct private product layouts through explicit unpack/repack. [Direct private call returns](tests/records/owned-wrappers/call-returns/STATUS.md) remove a temporary binding while preserving evaluation order and exact duties. Constructor returns remain separate. [Private immediately matched owning results](tests/records/owned-wrappers/result-candidate/STATUS.md) now preserve a product only on Ok, with no owner on Err. [Stored carriers](tests/records/owned-wrappers/result-stored/STATUS.md) now have conditional trap cleanup and destructive matching. [Private consuming carrier helpers](tests/records/owned-wrappers/result-consumers/STATUS.md) now settle their typed input on both exits. Source consumed-terminal-error coverage now qualifies separately. Exact named private carrier return under S-RECORD-021 now qualifies through both CLI emitters, Reference and native output. Fresh factory-result propagation under S-RECORD-022 now qualifies through both CLI emitters, Reference and native output. Direct returned calls and broader propagation remain separate. Other whole-carrier outputs and propagation remain separate. Pure acquisition needs a refusal channel; general owning outcomes, nesting, public owner ABI and broader resource profiles remain open. Use the [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json) for work in progress, and the [SF-007 design](design/owned-wrappers.md) for its intended scope.
 
 The delivered composition slice supports exact nested copyable records within
@@ -157,8 +180,9 @@ Keep the paired draft216/contract228 and its original evidence pins intact.
 The [production syntax-budget proposal](design/token-syntax/README.md), integrated
 from `9146e2583`, supplies the next candidate sequence: logical signatures and
 call binding, typed destinations/refusal edges, then projected views and static
-families. Keep existing value and physical-frame profiles working. This is a
-proposal, not implemented grammar or an approved new numeric/custody default.
+families. Keep existing value and physical-frame profiles working. The original sketches are
+design inputs; implemented profiles and production counts are recorded in the
+linked guide and paired specifications. No new numeric/custody default follows.
 
 Its 16 sketches reach 2.06× only under the disclosed comment/fixed-table view;
 without the largest sample they reach 1.86×, and stdlib reaches 1.63×. Preserve
@@ -171,8 +195,9 @@ wrong same-payload success. Missing decoder bytes must retain published width
 and the exact accumulated prefix; neither whole-input prechecks nor staging all
 outputs until success preserve that interface. Observe full word values without
 packing away high bits. Freeze literal histories and negative controls before
-loosening admission. Root's independent packet is in preparation; coordinate
-parser/lowering ownership with Jeff before editing shared compiler paths.
+loosening admission. The independent packet now qualifies through the logical compiler; see
+[its exact acceptance and limits](tests/logical-signatures/QUALIFIED.json).
+Coordinate parser/lowering ownership with Jeff before extending those profiles.
 
 Implementation should reuse checked Core signatures, source origins, exact
 per-exit occupancy and loans. Public contract sharing must not infer finalizers,

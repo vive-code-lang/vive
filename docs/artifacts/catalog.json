@@ -3219,6 +3219,16 @@
       "source_revision": "c56196cbe0a411f572cbe153d9d636471f44b8f4"
     }
   ],
+  "logical-assignment-faults-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-assignment-faults-linux-20261117.tar.gz",
+      "bytes": 57095,
+      "directory": ".research-cache/evidence/pattern-in-scope/logical-assignment-faults-linux-20261117",
+      "inventory": "docs/artifacts/inventories/logical-assignment-faults-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "logical-surface-patterns-20261117": [
     {
       "tag": "evidence-2026-11-05",
@@ -3235,6 +3245,16 @@
       "directory": "benchmarks/results/2026-11-16-surface-protocols",
       "bytes": 120438,
       "source_revision": "2f14f5f891b27f30aa1f62404a0c13237a8915af"
+    }
+  ],
+  "owning-provider-alias-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owning-provider-alias-linux-20261117.tar.gz",
+      "bytes": 248904,
+      "directory": ".research-cache/evidence/pattern-in-scope/owning-provider-alias-linux-20261117",
+      "inventory": "docs/artifacts/inventories/owning-provider-alias-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
     }
   ],
   "logical-surface-arithmetic-20261117": [

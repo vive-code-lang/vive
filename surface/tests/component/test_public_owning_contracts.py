@@ -151,12 +151,15 @@ delegate(take owner:w.Dirty)->w.WriteState { return w.flush_outcome(owner); }
 delegate(take owner:w.Dirty) { return w.flush_outcome(owner); }
 '''
         forwarding = '\ndelegate = w.flush_outcome();\n'
-        for helper in (incoming, inferred, forwarding):
+        # The original first-profile forwarding refusal is retained in history;
+        # its zero-binding direct provider form is now additive acceptance.
+        for helper in (incoming, inferred):
             with self.subTest(helper=helper):
                 self.refuse('S_UNSUPPORTED', client=sources.client_source()+helper)
         # S-MODULE-014 separately admits this exact direct-return boundary.
-        with self.checked(client=sources.client_source()+returning):
-            pass
+        for helper in (returning, forwarding):
+            with self.subTest(admitted=helper), self.checked(client=sources.client_source()+helper):
+                pass
 
     def test_private_resource_domain_and_finalizer_are_not_public_authority(self):
         self.refuse('S_VISIBILITY', contract=sources.replace_once(

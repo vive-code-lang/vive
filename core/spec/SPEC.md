@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.225 / contract 237.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `65c137e4fffd885dc7c0e30bf66456ec9c8014f8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.226 / contract 238.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `679d4868282634c4d4f16e3729ad4d5a79230cc4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -255,7 +255,11 @@ and one success-only nominal result use the existing frame/call/variant rules.
 Scalar actuals, consumed refusal, selected payload guards and exact finalizers
 remain frontend obligations. This adds no Core instruction, carrier layout,
 foreign grant, native owning ABI or proof claim. Existing package behavior is
-separately recorded; standalone eligibility is not general return synthesis.
+separately recorded; standalone eligibility is not general return synthesis. A
+zero-binding Source alias to an immediate public explicit provider copies this
+exact contract and lowers to the same direct returned call. Its eligibility is
+a frontend rule; Core instructions, masks, carrier layout, grants and ABI remain
+unchanged. General owning alias chains and bound arguments are not admitted.
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

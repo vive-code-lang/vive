@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "status": "Frozen before mutant admission or execution",
+  "provenance": "Manual three-contract fault witnesses. Correct tuples are unchanged CASES literals; no compiler output defines an oracle.",
+  "rows": [
+    {
+      "id": "A-wrap-publication-on-overflow",
+      "family": "checked_add",
+      "case": "A04-max-plus-one",
+      "faulty": {
+        "ok": false,
+        "value": 0
+      },
+      "correct": {
+        "ok": false,
+        "value": 18446744073709551615
+      },
+      "detected_by": [
+        "checked_add_value"
+      ],
+      "survives": [
+        "checked_add_status"
+      ],
+      "core_control_replace_once": {
+        "old": "refused:\n  drop room\n  return err\nend",
+        "new": "refused:\n  drop room\n  add value value amount\n  return err\nend"
+      }
+    },
+    {
+      "id": "B-publish-offered-on-refusal",
+      "family": "maybe_value",
+      "case": "B05-failure-two",
+      "faulty": {
+        "ok": false,
+        "value": 18446744073709551615
+      },
+      "correct": {
+        "ok": false,
+        "value": 9223372036854775808
+      },
+      "detected_by": [
+        "maybe_assign_value"
+      ],
+      "survives": [
+        "maybe_assign_status"
+      ],
+      "core_control_replace_once": {
+        "old": "proc assign_maybe_value in value:word val fail:word val offered:word ok = err =\n  locals fresh:word\n  call maybe_value fail offered fresh else refused\n  set value fresh\n  drop fresh\n  return ok\nrefused:\n  return err\nend",
+        "new": "proc assign_maybe_value in value:word val fail:word val offered:word ok = err =\n  locals fresh:word\n  call maybe_value fail offered fresh else refused\n  set value fresh\n  drop fresh\n  return ok\nrefused:\n  set value offered\n  return err\nend"
+      }
+    },
+    {
+      "id": "C-rollback-published-edit",
+      "family": "editing_producer",
+      "case": "C06-published-wrap-on-error",
+      "faulty": {
+        "ok": false,
+        "value": 18446744073709551615
+      },
+      "correct": {
+        "ok": false,
+        "value": 0
+      },
+      "detected_by": [
+        "editing_assign_value"
+      ],
+      "survives": [
+        "editing_assign_status"
+      ],
+      "core_control_replace_once": {
+        "old": "proc assign_editing_producer in value:word val fail:word val offered:word ok = err =\n  locals fresh:word\n  call editing_producer value fail offered fresh else refused\n  set value fresh\n  drop fresh\n  return ok\nrefused:\n  return err\nend",
+        "new": "proc assign_editing_producer in value:word val fail:word val offered:word ok = err =\n  locals fresh:word saved:word\n  set saved value\n  call editing_producer value fail offered fresh else refused\n  set value fresh\n  drop fresh\n  drop saved\n  return ok\nrefused:\n  set value saved\n  drop saved\n  return err\nend"
+      }
+    }
+  ],
+  "limits": [
+    "Each mutant must actually admit and reach its full faulty ERR/value tuple before oracle detection credit.",
+    "All three status observations survive as ERR; the complete status/value oracle must distinguish the wrong publication.",
+    "Three reused witnesses from the 18-history packet; six Reference and twelve O0/O2 native accessor observations, not new histories.",
+    "Only plain Core fault controls execute; no parser/Source candidate change, general rollback, numeric default, native theorem, performance or task-cost claim."
+  ]
+}

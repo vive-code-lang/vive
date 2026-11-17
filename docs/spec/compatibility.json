@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.225",
+  "edition": "0.1-draft.226",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 237,
-  "core_reviewed_commit": "65c137e4fffd885dc7c0e30bf66456ec9c8014f8",
+  "contract_revision": 238,
+  "core_reviewed_commit": "679d4868282634c4d4f16e3729ad4d5a79230cc4",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -317,13 +317,15 @@
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
       },
       "direct_owning_returns": {
-        "status": "implemented-focused-standalone-runtime-pending",
+        "status": "finite-direct-and-alias-source-reference-native-pass",
         "rule": "S-MODULE-014",
         "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_returns.py",
-        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved.",
+        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
         "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
-        "evidence_limits": "57 focused methods per normal/-O pass. Existing package entry-counter gate separately passes20Reference40native; standalone runtime and broader regression/retention remain separate. No native proof or whole-agent gain."
+        "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
+        "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
+        "qualification": "docs/research/results/owning-returns-linux-20261116.json"
       }
     },
     {
@@ -1146,13 +1148,15 @@
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
       },
       "direct_owning_returns": {
-        "status": "implemented-focused-standalone-runtime-pending",
+        "status": "finite-direct-and-alias-source-reference-native-pass",
         "rule": "S-MODULE-014",
         "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_returns.py",
-        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved.",
+        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
         "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
-        "evidence_limits": "57 focused methods per normal/-O pass. Existing package entry-counter gate separately passes20Reference40native; standalone runtime and broader regression/retention remain separate. No native proof or whole-agent gain."
+        "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
+        "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
+        "qualification": "docs/research/results/owning-returns-linux-20261116.json"
       }
     },
     {
@@ -6794,13 +6798,15 @@
       "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
     },
     "direct_owning_returns": {
-      "status": "implemented-focused-standalone-runtime-pending",
+      "status": "finite-direct-and-alias-source-reference-native-pass",
       "rule": "S-MODULE-014",
       "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
       "source_tests": "surface/tests/component/test_public_owning_returns.py",
-      "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved.",
+      "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
       "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
-      "evidence_limits": "57 focused methods per normal/-O pass. Existing package entry-counter gate separately passes20Reference40native; standalone runtime and broader regression/retention remain separate. No native proof or whole-agent gain."
+      "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
+      "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
+      "qualification": "docs/research/results/owning-returns-linux-20261116.json"
     }
   }
 }

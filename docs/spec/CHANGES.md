@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 226 / contract 238 — integrated frame calls and owning aliases
+
+Combine explicit frame-call spelling from peer draft225 with the independently qualified exact provider-alias addition. Preserve their distinct admission profiles and source/runtime pins; no native owning ABI or default convention change follows.
+
+## Draft 225 / contract 237 — combine independent admission additions
+
+This edition preserves both parallel draft223/contract235 changes: exact owning-provider aliases and byte-pattern/ordered-guard support. Draft224 lexical-arithmetic support is also integrated, preserving its explicit checked/wrapping scopes and independent peer evidence. Alias runtime stays qualified at fe3a44bec, independently from later byte-pattern source.
+
+## Draft 223 / contract 235 — exact owning-provider aliases
+
+S-MODULE-014 admits a zero-binding forwarding declaration to an immediate public explicit provider with an existing stored owning outcome. It copies the exact checked contract and retains the one ordinary take-owner/scalar-extra gate. Bound arguments, authored-helper targets/chains and incoming owning outcomes remain excluded. Core uses the same calls, exit masks, variants and finalizers; no instruction, ABI, grant or native proof changes. Alias-specific qualification remains separate from earlier explicit-helper receipts.
 ## Draft 225 / contract 237 — frame calls with visible signatures
 
 S-FRAME-001 resolves an ordinary procedure as a frame call when its explicit continuation, forwarding operands or operation condition select that convention. The physical argument positions, loan origins and refusal payloads retain their Core meaning.
@@ -4238,8 +4249,13 @@ Interface review at `7230f2f19065ad46ce45651498702a74c56b9204`: Review packed re
 
 Interface review at `3396ae2166b1be2bc7370b32a963152a40025a3c`: Review direct structured operation outcomes and ordered independent scalar publication
 
+Interface review at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`: Reviewed zero-binding immediate public owning-provider aliases in Resolve.Contracts; existing exact S-MODULE-014 custody, types, finalizers and Core ABI remain unchanged
 Interface review at `d052ab0c859ab746b21cbe3458363762ab876ebe`: Review checked byte-view equality, exact quoted pattern matches and ordered guards.
 
+Interface review at `d6665cdd90e952819fb08e087b04e98a2c2e8023`: Reviewed merged byte-view equality/ordered-guard source and exact provider aliases; preserve independently pinned runtime cohorts and unchanged alias Core ABI
 Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical checked and wrapping word arithmetic in logical Surface procedures.
 
+Interface review at `f75ca7aa5d6b494342d7cd255949a3c898827bd0`: Reviewed combined explicit lexical arithmetic and provider-alias admission; preserve checked default, both explicit wrapping scopes and the fe3 alias runtime pin
 Interface review at `65c137e4fffd885dc7c0e30bf66456ec9c8014f8`: Review declared frame calls with explicit outcomes or forwarded places.
+
+Interface review at `679d4868282634c4d4f16e3729ad4d5a79230cc4`: Reviewed integrated explicit frame-call resolution and exact owning-provider aliases; preserve all source-pinned runtime cohorts and ABI boundaries

@@ -30,7 +30,28 @@
     }
   },
   "witness": "C06-published-wrap-on-error returns value0 in both native optimization profiles and lanes; no rollback toMAX.",
-  "fault_controls": "planned; not executed",
+  "fault_controls": {
+    "status": "three admitted Core faults detected",
+    "receiver_revision": "bf97faafb5b631ea04d4dc2e1f2669003979f143",
+    "compiled_tools_source": "2aa35762d07c4cc426d77371067b4386a15546c0",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true,
+    "commands": 15,
+    "admitted_mutants": 3,
+    "reused_witnesses": 3,
+    "Reference": 6,
+    "native_O0_O2": 12,
+    "full_tuple_detections": 9,
+    "status_only_would_detect": 0,
+    "retired_libraries": 6,
+    "allocated_bytes_recovered": 98304,
+    "retention": {
+      "status": "release/download/isolated-restore/saved-reader verified",
+      "group": "logical-assignment-faults-linux-20261117",
+      "summary": "docs/research/results/logical-assignment-faults-linux-20261117.json"
+    }
+  },
   "retention": {
     "status": "release/download/isolated-restore/saved-inspection verified",
     "group": "logical-source-replay-linux-20261116",
