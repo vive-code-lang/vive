@@ -4,7 +4,7 @@ import syntax_quote.vive
 import ../../../core/std/byte_copy.vive
 
 # Fixed words in fastjson v1.6.10 parser errors, with Go JSON escaping.
-private table syntax_octets u8
+private table syntax_octets u8 offsets syntax_offsets u16
   # 0 "{\"error\":\"failed to parse document JSON: "
   "{\"error\":\"failed to parse document JSON: "
   # 1 "cannot parse JSON: "
@@ -43,10 +43,6 @@ private table syntax_octets u8
   "; unparsed tail: "
   # 18 "\"}\n"
   "\"}\n"
-end
-
-private table syntax_offsets u16
-  0 41 60 77 98 118 145 171 196 234 245 256 280 303 333 362 402 430 447 450
 end
 
 places: word
