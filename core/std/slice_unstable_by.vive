@@ -99,7 +99,7 @@ private fn child_pivot<P,T>(edit child, edit policy, val first mid last) -> pivo
 private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot) -> low high
   last = end - 1
   slice.swap(child, pivot, last) ?
-  left, i = base, base
+  i = left = base
   distinct:
   guard i < last else no_ties
   slice_order_code_at(.., i, last, order) ?
@@ -266,7 +266,7 @@ fn slice_sort_unstable_by<P,T>(edit child, edit policy)
 # Every exchange stays within the original child.
 private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> prefix_end
   let complete
-  pos, prefix = base, base
+  prefix = pos = base
   while pos < end
     width = end -% pos
     width = min(width, 5)

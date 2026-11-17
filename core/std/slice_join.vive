@@ -44,7 +44,7 @@ fn slice_concat<T>(edit rows) -> scan
   gap = 0
   joined_length(.., count) ?
   buffer.init(dest, count) ?
-  row, index = 0, 0
+  index = row = 0
   pack(scan, .., count)
 
 fn slice_concat_next<T>(edit rows, take scan) -> slot, item:ref<T>@rows ! scan
@@ -140,8 +140,7 @@ fn slice_join<T>(edit rows, edit sep) -> scan:SliceJoin<T>@rows&sep
   gap = sep.len
   joined_length(.., remaining) ?
   buffer.init(dest, remaining) ?
-  static for field in [row, index, offset, in_gap]
-    field = 0
+  in_gap = offset = index = row = 0
   pack(left, ..)
   pack(right, offset)
   pack(scan, left, right, ..)

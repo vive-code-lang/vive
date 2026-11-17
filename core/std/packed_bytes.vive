@@ -34,7 +34,7 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
   select.eq(words, tail, 0, 0, 1)
   words +%= full
   owner.new(data, words) else refused
-  i, at = 0, 0
+  at = i = 0
   on fail goto invalid
   while i < full
     bytes.read(value, part, at, u64be) ?
@@ -79,7 +79,7 @@ private fn write_packed_prefix: packed_prefix_signature
   bytes.window(dest, out, offset, size) ?
   data = &key.data
   full = size >> 3
-  i, pos = 0, 0
+  pos = i = 0
   while i < full
     ref.load(value, data, i) ?
     write dest[edit pos] u64be(value)
@@ -363,7 +363,7 @@ fn packed_bytes_hash(src) -> hash
   on fail goto invalid
   invoke hash_seed(hash) ?
   invoke fold_word(words, hash) ?
-  i, at = 0, 0
+  at = i = 0
   while i < full
     bytes.read(w, src, at, u64be) ?
     invoke fold_word(w, hash) ?
@@ -387,7 +387,7 @@ fn packed_eq_bytes(edit key, edit src) -> equal
   full = n >> 3
   tail = n & 7
   data = &key.data
-  i, at = 0, 0
+  at = i = 0
   on fail goto release
   while i < full
     bytes.read(w, src, at, u64be) ?

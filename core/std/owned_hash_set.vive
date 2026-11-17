@@ -15,7 +15,7 @@ fn set_init<K>(?set:HashSet<K>, reserve) -> set
   cap = 0
   invoke chained_capacity_for(cap, reserve) ?
   chained_storage(cells, meta, cap, mask)?
-  top, free = 0, 0
+  free = top = 0
   pack(set, ..)
   return
 
@@ -55,7 +55,7 @@ fn set_clear<K>(edit set)
   if cells.len != 0
     sparse_clear(cells) either
     set_zero_heads(..) else broken
-  top, free = 0, 0
+  free = top = 0
   pack(set, ..)
   return
   broken:
@@ -104,7 +104,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   if next_cap != cells.capacity
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask + 1
-    i, out = 0, 0
+    out = i = 0
     on fail goto broken
     while i < top
       if try slots.take(cells, i, key)
@@ -648,7 +648,7 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
     guard cells.len == 0 else pending
     if initial != 0
       set_zero_heads(..) else pending
-    top, free = 0, 0
+    free = top = 0
     pack(set, ..)
     return
     pending:

@@ -13,8 +13,7 @@ fn list_init<T>(?list:LinkedList<T>, capacity) -> list
   words = capacity + capacity
   owner.new(links, words) else refused
   slots.init(entries, capacity) else clear
-  static for source in [first, last, top, free]
-    source = 0
+  free = top = last = first = 0
   pack(list, ..)
   return
   clear:

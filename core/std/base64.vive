@@ -43,7 +43,7 @@ fn base64_encode(src, edit dst, alphabet) -> used
     groups +%= 1
   fit = cap / 4
   guard groups <= fit
-  pos, out = 0, 0
+  out = pos = 0
   bulk:
   guard n -% pos >= 12 else quantum
   invoke base64_encode_four(src[pos,12], dst[out,16], alphabet[0,64]) ?
@@ -100,7 +100,7 @@ fn base64_read_quad(table, word, edit value count)
     value = value | i | d
     count = 4
     return
-  count, value = 0, 0
+  value = count = 0
   guard a < 64 else done
   value = a <<% 18
   count = 1
@@ -166,8 +166,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   n = src.len
   cap = dst.len
   guard 256 <= table.len
-  static for field in [pos, out, value, count]
-    field = 0
+  count = value = out = pos = 0
   groups = n >> 4
   divmod(fit, rem, cap, 12) ?
   groups = min(groups, fit)

@@ -34,7 +34,7 @@ fn policy_map_with_capacity_and_hasher<K,V,P>(cap, take builder) -> map ! builde
   chained_capacity_for(edit room, cap)?
   chained_storage(.., room, mask) ?
   ready:
-  top, free = 0, 0
+  free = top = 0
   pack(map, .., builder)
   return
   release_cells:
@@ -57,7 +57,7 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask +% 1
     old_dirs = mask +% 1
-    out, bucket = 0, 0
+    bucket = out = 0
     on fail goto broken
     if top != 0
       while bucket < old_dirs

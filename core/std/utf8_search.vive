@@ -81,7 +81,7 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
 # The 64-bit filter may have collisions. A clear bit proves the byte is
 # absent from the entire needle, so the next possible start is one needle away.
 private fn search_byte_set(edit pattern, edit needle, val n) -> bits
-  set_bits, i = 0, 0
+  i = set_bits = 0
   while i < n
     value = utf8_str_byte(edit pattern, edit needle, i)?
     value &= 63

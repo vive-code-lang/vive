@@ -139,7 +139,7 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
 fn vector_stable_sort_by_key<K,V>(edit vec)
   let p:owner
   n = vec.len
-  i, order = 1, 1
+  order = i = 1
   ordered:
   if i < n
     prev = i - 1

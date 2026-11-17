@@ -29,8 +29,7 @@ fn map_with_capacity(%Map.capacity) -> %Map
   tmp = group *% 18
   alloc(data, tmp) else refused
   mask = group -% 1
-  static for source in [key, value, hash, group, pos, shift, tag, bits, tmp, ctrl, count, scan, lanes, saved_hash, saved_value]
-    source = 0
+  saved_value = saved_hash = lanes = scan = count = ctrl = tmp = bits = tag = shift = pos = group = hash = value = key = 0
   return
   refused:
   clear(group)

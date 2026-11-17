@@ -470,7 +470,7 @@ private fn set_algebra_open<K>(edit a b, request) -> cursor
   btree_set_read_len(b, m)?
   set_algebra_mode(..) ?
   if mode < 4
-    left_active, right_active = 1, 1
+    right_active = left_active = 1
     goto start
   right_active = mode == 5
   select.eq(left_active, mode, 5, 0, 1)
@@ -549,9 +549,9 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
       upper = lower
       goto done
       single:
-      lower, upper = 1, 1
+      upper = lower = 1
       goto done
-    lower, upper = 0, 0
+    upper = lower = 0
     done:
 
 # Compare the pending residents without consuming either. 0/1/2 are the

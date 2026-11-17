@@ -315,7 +315,7 @@ fn utf8_char_indices_next_back: char_indices_next_signature
     if byte < 128
       invoke utf8_scalar_from_word(byte, scalar) ?
       goto finish
-    acc, shift = 0, 0
+    shift = acc = 0
     goto classify
     previous:
     pos -= 1
@@ -447,7 +447,7 @@ fn utf8_string_remove(edit text:Utf8String, val at) -> scalar
   utf8_string_is_char_boundary(held, at, boundary) else close
   guard boundary == 1 else close
   utf8_string_len(held, stop) else close
-  first, front = at, at
+  front = first = at
   pack(chars, first, front, stop)
   if try utf8_char_indices_next(held, ..)
     unpack(chars, first, front, stop)
@@ -698,7 +698,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
     terminated = 1
     goto clip
     final:
-    end, next_front = back, back
+    next_front = end = back
     goto yield
   last = back - 1
   utf8_string_byte(text, last, byte) else empty
@@ -711,7 +711,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
   next_back = first
   goto clip
   only:
-  first, next_back = front, front
+  next_back = first = front
   clip:
   guard terminated != 0, first < end else yield
   last = end - 1

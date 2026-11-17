@@ -36,7 +36,7 @@ private fn scan_edge(edit words, edit view, val first count wanted reverse) -> a
 
 private fn group_has_byte(edit group:slice<word>, val count repeated) -> any
   let cell:ref<word>, value mask
-  i, bits = 0, 0
+  bits = i = 0
   while i < count
     slice.get(cell, group, i) ?
     ref.word(value, cell)

@@ -32,7 +32,7 @@ fn slice_splitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
   split_open(.., no, yes, it) ?
 
 fn slice_rsplitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
-  reverse, capped = 1, 1
+  capped = reverse = 1
   split_open(.., reverse, capped, it) ?
 
 private fn split_scan<T,D>(data, take it, other) -> scan ! it

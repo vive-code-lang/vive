@@ -422,7 +422,7 @@ private fn cached_word_indices(edit keys) -> p
   size = bins + 256
   seed = cached_word_at(edit keys, 0)?
   owner.new(p, size) ?
-  i, variation = 0, 0
+  variation = i = 0
   on fail goto release
   while i < n
     owner.store(p, i, i) ?
@@ -453,7 +453,7 @@ private fn cached_word_indices(edit keys) -> p
         count += 1
         owner.store(p, bucket, count) ?
         i += 1
-      digit, prefix = 0, 0
+      prefix = digit = 0
       repeat
         bucket = bins + digit
         owner.load(count, p, bucket) ?
@@ -521,7 +521,7 @@ private fn cached_word_run(edit keys, val first n) -> stop reverse
 private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_reverse) -> p
   let a b
   owner.new(p, n) ?
-  i, j, at = 0, 0, 0
+  at = j = i = 0
   end_left = middle - 1
   end_right = n - 1
   width = n - middle

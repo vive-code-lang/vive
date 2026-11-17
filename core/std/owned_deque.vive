@@ -9,7 +9,7 @@ arithmetic wrapping
 
 fn deque_init<T>(?deq:Deque<T>, cap) -> deq
   let cells:slots<T>, head, size
-  head, size = 0, 0
+  size = head = 0
   guard cap == 0 -> allocate, first
   first:
   size = 1
@@ -714,7 +714,7 @@ fn deque_filter<T>(take deq) -> scan ! deq
   mask = cells.capacity
   mask -= 1
   left = cells.len
-  read, write = head, head
+  write = read = head
   pack(scan, ..)
 
 # Read an original without taking it out of its resident ring slot.

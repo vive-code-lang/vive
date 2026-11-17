@@ -85,7 +85,7 @@ arithmetic checked
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
 private fn order_median<T>(edit vec, lo hi, edit pivot)
-  group, write = lo, lo
+  write = group = lo
   while group < hi
     length = hi -% group
     length = min(length, 5)
@@ -127,7 +127,7 @@ fn vector_select_nth<T>(edit vec, nth)
   lo = 0
   budget = hi << 3
   select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615)
-  pivot, left, right = 0, 0, 0
+  right = left = pivot = 0
   again:
   width = hi - lo
   order_small_partition(width) -> small, choose
@@ -179,7 +179,7 @@ private fn order_sort_range<T>(edit vec, first end depth)
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
 private fn order_single_run<T>(edit vec, end, edit handled)
-  i, order = 1, 1
+  order = i = 1
   repeat
     guard i < end else ordered
     prior = i - 1

@@ -25,8 +25,7 @@ fn seq_with_capacity(%Deque.capacity) -> %Deque
     slot = slot * 2
   alloc(data, slot) else refused
   mask = slot - 1
-  static for source in [value, index, length, head, slot, cursor]
-    source = 0
+  cursor = slot = head = length = index = value = 0
   return
   refused:
   clear(slot)

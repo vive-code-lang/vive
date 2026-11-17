@@ -9,8 +9,7 @@ fn hex_decode(text:bytes, dst:mutbytes) -> count:word
   size = n >> 1
   cap = dst.len
   guard size <= cap
-  static for field in [i, pos, hi, lo]
-    field = 0
+  lo = hi = pos = i = 0
   while pos != size
     c = text[i]
     invoke ascii_radix_digit(c, hi) ?
