@@ -93,12 +93,36 @@
  static int getnpasses(Jpeg2000DecoderContext *s)
  {
      int num;
-@@ -1120,6 +1129,8 @@
-     }
+@@ -1121,6 +1130,11 @@
      return res;
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_J2K_PACKETS
++#include <j2kp_packet_adapter.h>
++#else
+ static inline void select_header(Jpeg2000DecoderContext *s, const Jpeg2000Tile *tile,
+                                  int *tp_index)
+ {
+@@ -1568,6 +1582,11 @@
+     return 0;
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_J2K_PACKETS
++#include <j2kp_orders_adapter.h>
++#else
+ static int jpeg2000_decode_packets_po_iteration(Jpeg2000DecoderContext *s, Jpeg2000Tile *tile,
+                                              int RSpoc, int CSpoc,
+                                              int LYEpoc, int REpoc, int CEpoc,
+@@ -1894,6 +1913,8 @@
+ 
+     return ret;
  }
 +
 +#endif
  
- static inline void select_header(Jpeg2000DecoderContext *s, const Jpeg2000Tile *tile,
-                                  int *tp_index)
+ /* TIER-1 routines */
+ static void decode_sigpass(Jpeg2000T1Context *t1, int width, int height,
