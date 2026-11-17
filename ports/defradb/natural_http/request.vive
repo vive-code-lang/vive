@@ -67,30 +67,12 @@ private fn http_head_end(wire) -> end
   end = 0
 
 private fn http_method(text) -> method
-  let same
-  width = text.len
-  if width != 4
-    guard width != 3 else get
-    guard width == 5 -> patch, delete
-  start = 0
-  op = 1
-  goto check
-  get:
-  start = 4
-  op = 2
-  goto check
-  patch:
-  start = 7
-  op = 3
-  goto check
-  delete:
-  guard width == 6
-  start = 12
-  op = 4
-  check:
-  same = http_word(text, start, width, 0)?
-  guard same == 1
-  method = op
+  match text
+    "POST" => 1
+    "GET" => 2
+    "PATCH" => 3
+    "DELETE" => 4
+    _ => fail
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
 private fn http_route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
