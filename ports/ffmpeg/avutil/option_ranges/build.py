@@ -9,7 +9,7 @@ ROOTS = ("ff_av_opt_ranges_default", "ff_av_opt_ranges_query", "ff_av_opt_ranges
 
 def library(out, compiler, cc, runtime):
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_opt_ranges.h", "ranges_adapter.h"):
+    for name in ("vive_opt_ranges.h", "option_ranges_adapter.h"):
         copyfile(HERE / name, out / name)
     source = HERE / "ranges.vive"
     return archive_exports(out, compiler, runtime, cc, "vive_opt_ranges.h", "libvive_opt_ranges.a",
