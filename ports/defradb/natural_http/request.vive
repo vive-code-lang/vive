@@ -123,12 +123,9 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   guard end == tail
   return op, code, id, width, visible, selector, selector_size
 
-# RFC field-name tchar is A–Z, a–z, 0–9 and !#$%&'*+-.^_`|~.
-# The two masks cover ASCII codes 0..63 and 64..127 respectively.
+# RFC field-name tchar. A character belongs if its byte occurs in this literal.
 private fn http_token_byte(ch)
-  guard ch < 128
-  mask = if ch < 64 then 0x3ff6cfa00000000 else 0x57ffffffc7fffffe
-  guard (mask >> ch) & 1
+  guard ch in "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 # A known name including its colon has already passed token validation.
 # Check every byte of an unknown name before trimming or ignoring its value.
