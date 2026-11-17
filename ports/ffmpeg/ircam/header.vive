@@ -64,8 +64,5 @@ fn ircam_put_header(edit dst:mutbytes, rate_bits channels tag)
   guard 0 < tag
   size = dst.len
   guard 1024 <= size
-  dst.u32le[0] = 0x0001a364
-  dst.u32le[4] = rate_bits
-  dst.u32le[8] = channels
-  dst.u32le[12] = tag
+  write dst[0] u32le(0x0001a364, rate_bits, channels, tag)
   invoke byte_fill(dst, 16, 1008, 0) ?

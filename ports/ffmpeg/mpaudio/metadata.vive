@@ -78,8 +78,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   guard marker == 0x56425249 else totals
   raw = src.u16be[40]
   guard raw == 1 else totals
-  declared = src.u32be[46]
-  frames = src.u32be[50]
+  read src[46] u32be(declared, frames)
   kind = 3
   totals:
   ahead = 0
@@ -101,16 +100,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   guard declared == 0 else publish
   kind = 0
   publish:
-  info.u32le[0] = kind
-  info.u32le[4] = frames
-  info.u32le[8] = declared
-  info.u32le[12] = tagged
-  info.u32le[16] = delay
-  info.u32le[20] = padding
-  info.u32le[24] = ahead
-  info.u32le[28] = spf
-  info.u64le[32] = duration
-  info.u64le[40] = discard
+  write info[0] u32le(kind, frames, declared, tagged, delay, padding, ahead, spf) u64le(duration, discard)
   select.eq(skip, kind, 0, 0, n)
 
 # Intersect a decoded frame with the presentation interval. FFmpeg can skip

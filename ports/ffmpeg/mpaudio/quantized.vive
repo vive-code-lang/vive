@@ -43,9 +43,7 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
   b2 = row[12]
   q = row[18]
   guard q < 2
-  r0 = row.u16le[20]
-  r1 = row.u16le[22]
-  r2 = row.u16le[24]
+  read row[20] u16le(r0, r1, r2)
   guard (r0 +% r1 +% r2) == big
   at = 0
   pos = start

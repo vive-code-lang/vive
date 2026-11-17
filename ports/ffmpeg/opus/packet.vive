@@ -19,9 +19,7 @@ fn opus_head(src, at size) -> channels preSkip inputRate gain
   channels = header[9]
   guard 0 < channels
   guard channels <= 2
-  preSkip = header.u16le[10]
-  inputRate = header.u32le[12]
-  gain = header.u16le[16]
+  read header[10] u16le(preSkip) u32le(inputRate) u16le(gain)
   sar(gain, gain, 0, 16)
 
 # RFC 6716 §3.1, configuration numbers 0..31, in 48 kHz samples.

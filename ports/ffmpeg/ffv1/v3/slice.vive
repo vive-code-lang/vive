@@ -23,14 +23,10 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
     ffv3_field(src, edit dst, edit rc, table, edit state, header, write, zero, off)?
     advance:
     off +%= 4
-  nx = cfg.u32le[36]
-  ny = cfg.u32le[40]
+  read cfg[36] u32le(nx, ny)
   nx +%= 1
   ny +%= 1
-  sx = header.u32le[0]
-  sy = header.u32le[4]
-  sw = header.u32le[8]
-  sh = header.u32le[12]
+  read header[0] u32le(sx, sy, sw, sh)
   sw +%= 1
   sh +%= 1
   sw +%= sx
@@ -60,10 +56,7 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
   h -%= y
   guard 0 < w
   guard 0 < h
-  header.u32le[40] = x
-  header.u32le[44] = y
-  header.u32le[48] = w
-  header.u32le[52] = h
+  write header[40] u32le(x, y, w, h)
 
 # The first slice begins with a key bit at fixed probability 128 even when
 # the subsequent header and residuals use a custom transition table.

@@ -31,10 +31,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   guard total <= cap
   dst.u32be[0] = 0x52494646
   v = total -% 8
-  dst.u32le[4] = v
-  dst.u32be[8] = 0x57454250
-  dst.u32be[12] = 0x5650384c
-  dst.u32le[16] = payload
+  write dst[4] u32le(v) u32be(0x57454250, 0x5650384c) u32le(payload)
   dst[20] = 0x2f
   field = h -% 1
   field <<%= 14

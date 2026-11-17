@@ -60,9 +60,7 @@ fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags
   valid = prior_ready
   size = data.len
   guard size == 4 else bad_size
-  f = data.u8[0]
-  s = data.u8[1]
-  m = data.u8[2]
+  read data[0] u8(f, s, m)
   guard s <= 31 else bad_shift
   valid = 1
   why = 0

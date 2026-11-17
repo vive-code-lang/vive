@@ -70,21 +70,14 @@ fn amr_packet(src:bytes, wide channels complete missing, edit rate, state:mutbyt
   let next channel carry duration sum blocks updated
   capacity = state.len
   guard 56 <= capacity
-  cursor = state.u64le[24]
-  saved = state.u64le[32]
+  read state[24] u64le(cursor, saved)
   next, channel, carry, duration = amr_frame_plan(src, wide, channels, cursor, saved, complete, missing)?
   guard complete == 0 else write
   guard next != missing else write
-  total = state.u64le[40]
-  count = state.u64le[48]
+  read state[40] u64le(total, count)
   invoke amr_running_rate(next, .., updated) -> changed, write
   changed:
   rate = updated
-  state.u64le[40] = sum
-  state.u64le[48] = blocks
+  write state[40] u64le(sum, blocks)
   write:
-  state.u64le[0] = next
-  state.u64le[8] = duration
-  state.u64le[16] = rate
-  state.u64le[24] = channel
-  state.u64le[32] = carry
+  write state[0] u64le(next, duration, rate, channel, carry)

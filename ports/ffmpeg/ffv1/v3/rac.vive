@@ -84,10 +84,7 @@ fn ffv3_encoder_start(dst rc, start limit)
   guard limit <= 0xffffffff
   n = rc.len
   guard 28 <= n
-  rc.u32le[0] = 0
-  rc.u32le[4] = 0xff00
-  rc.u32le[8] = start
-  rc.u32le[12] = 0xffffffff
+  write rc[0] u32le(0, 0xff00, start, 0xffffffff)
   static for index in [16, 20]
     rc.u32le[index] = 0
   rc.u32le[24] = limit
@@ -103,10 +100,7 @@ fn ffv3_decoder_start(src, rc, start limit)
   low = src.u16be[start]
   guard low < 0xff00
   pos = start +% 2
-  rc.u32le[0] = low
-  rc.u32le[4] = 0xff00
-  rc.u32le[8] = pos
-  rc.u32le[12] = 0xffffffff
+  write rc[0] u32le(low, 0xff00, pos, 0xffffffff)
   static for index in [16, 20]
     rc.u32le[index] = 0
   rc.u32le[24] = limit
@@ -114,9 +108,7 @@ fn ffv3_decoder_start(src, rc, start limit)
 # Flush a carry into the deferred byte and its pending 0xff sequence once the
 # interval is unambiguous. No write occurs past the declared end.
 private fn ffv3_emit(edit dst, rc, edit low range)
-  pos = rc.u32le[8]
-  deferred = rc.u32le[12]
-  count = rc.u32le[16]
+  read rc[8] u32le(pos, deferred, count)
   limit = rc.u32le[24]
   if low >= 0xff01
     guard low < 0x10000 else carry_out
@@ -142,9 +134,7 @@ private fn ffv3_emit(edit dst, rc, edit low range)
   ffv3_fill(dst, pos, count, fill)?
   pos +%= count
   deferred = low >> 8
-  rc.u32le[8] = pos
-  rc.u32le[12] = deferred
-  rc.u32le[16] = 0
+  write rc[8] u32le(pos, deferred, 0)
   shift:
   low &= 255
   low <<%= 8
@@ -154,8 +144,7 @@ fn ffv3_put_prob(edit dst rc, probability bit)
   guard 0 < probability
   guard probability <= 255
   guard bit <= 1
-  low = rc.u32le[0]
-  range = rc.u32le[4]
+  read rc[0] u32le(low, range)
   one = range *% probability >> 8
   guard 0 < one
   guard one < range
@@ -165,14 +154,12 @@ fn ffv3_put_prob(edit dst rc, probability bit)
     range = one
   if range < 256
     ffv3_emit(edit dst, rc, edit low, edit range)?
-  rc.u32le[0] = low
-  rc.u32le[4] = range
+  write rc[0] u32le(low, range)
 
 fn ffv3_get_prob(src, rc, probability) -> bit
   guard 0 < probability
   guard probability <= 255
-  low = rc.u32le[0]
-  range = rc.u32le[4]
+  read rc[0] u32le(low, range)
   one = range *% probability >> 8
   guard 0 < one
   guard one < range
@@ -200,8 +187,7 @@ fn ffv3_get_prob(src, rc, probability) -> bit
   over +%= 1
   rc.u32le[20] = over
   save:
-  rc.u32le[0] = low
-  rc.u32le[4] = range
+  write rc[0] u32le(low, range)
   bit = found
 
 fn ffv3_put_bit(edit dst rc, table, bank, at bit)
@@ -234,8 +220,7 @@ fn ffv3_finish(edit dst rc, termination) -> end
   ffv3_emit(edit dst, rc, edit low, edit range)?
   range = 255
   ffv3_emit(edit dst, rc, edit low, edit range)?
-  rc.u32le[0] = low
-  rc.u32le[4] = range
+  write rc[0] u32le(low, range)
   end = rc.u32le[8]
 
 fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)

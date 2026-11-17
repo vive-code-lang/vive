@@ -65,8 +65,7 @@ fn png_encode_chunk(edit chunk:mutbytes, kind size) -> written
   total = size +% 12
   capacity = chunk.len
   guard total <= capacity
-  chunk.u32be[0] = size
-  chunk.u32be[4] = kind
+  write chunk[0] u32be(size, kind)
   crc = 0xffffffff
   length = size +% 4
   invoke crc32_ieee_update(chunk[4,length], crc) ?
@@ -84,17 +83,13 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   cap = dst.len
   guard 54 <= cap
   dst.u64be[0] = 0x89504e470d0a1a0a
-  dst.u32be[16] = w
-  dst.u32be[20] = h
-  dst.u16be[24] = layout
-  dst.u16be[26] = 0
+  write dst[16] u32be(w, h) u16be(layout, 0)
   dst[28] = adam
   kind = 0x49484452
   size = 13
   invoke png_encode_chunk(dst[8,25], .., n) ?
   drop(n)
-  dst.u32be[41] = 0
-  dst.u32be[45] = 1
+  write dst[41] u32be(0, 1)
   dst[49] = 0
   kind = 0x70485973
   size = 9

@@ -17,7 +17,6 @@ fn wv_custom_rate(data:bytes, exact) -> hz
   guard 3 <= size
   if exact != 0
     guard size == 3
-  low = data.u16le[0]
-  high = data.u8[2]
+  read data[0] u16le(low) u8(high)
   high <<%= 16
   hz = high | low

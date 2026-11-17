@@ -110,8 +110,7 @@ private fn crossed(edit state, term delta narrow left right) -> l r
 # Offsets are relative to one checked 80-byte decorrelation pass.
 private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
   let l r
-  delta = pass.u32le[0]
-  term = pass.u32le[4]
+  read pass[0] u32le(delta, term)
   if stereo == 0
     invoke ordinary(pass, 0, .., left, l) ?
     left = l

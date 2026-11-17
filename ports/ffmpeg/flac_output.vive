@@ -60,10 +60,7 @@ private fn output_layout(channels, edit requested) -> mask digits
 # WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x... item. Header preflights its extent.
 private fn output_comment(dst:mutbytes, mask, edit digits)
   field = digits +% 0x84000034
-  dst.u32be[42] = field
-  dst.u32le[46] = 4
-  dst.u32be[50] = 0x56697665
-  dst.u32le[54] = 1
+  write dst[42] u32be(field) u32le(4) u32be(0x56697665) u32le(1)
   field = digits +% 36
   dst.u32le[58] = field
   index = 0

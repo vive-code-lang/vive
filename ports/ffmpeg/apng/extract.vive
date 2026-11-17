@@ -38,8 +38,7 @@ private fn apng_copy_global(src, chunk, edit dst, edit pos)
 fn apng_static(src, edit dst, start end w h pal trns) -> written
   let data next framed
   dst.u64be[0] = 0x89504e470d0a1a0a
-  dst.u32be[16] = w
-  dst.u32be[20] = h
+  write dst[16] u32be(w, h)
   at = 24
   pos = 24
   count = 5

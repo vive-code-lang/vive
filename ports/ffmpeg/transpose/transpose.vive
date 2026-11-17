@@ -108,8 +108,7 @@ private fn write_rgb4: write_signature
   hi = c >> 16
   bits = d <<% 8
   hi ^= bits
-  dst.u64le[0] = lo
-  dst.u32le[8] = hi
+  write dst[0] u64le(lo) u32le(hi)
   at +%= step
 
 # Word lanes transpose in three stages: adjacent bytes, pairs, then halves.
@@ -174,10 +173,7 @@ private fn square4_3: square8_1_signature
   invoke write_rgb4(dst[d,12], d, step, p03, p13, p23, p33) ?
 
 private fn write_rgba_row(dst, a b c d)
-  dst.u64le[0] = a
-  dst.u64le[8] = b
-  dst.u64le[16] = c
-  dst.u64le[24] = d
+  write dst[0] u64le(a, b, c, d)
 
 # Two adjacent RGBA pixels in each of eight source rows become two output
 # rows. Each 64-bit input word contains one pair of whole 32-bit pixels.

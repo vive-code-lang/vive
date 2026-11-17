@@ -27,8 +27,7 @@ private fn png_file_ihdr(src) -> width height layout interlace
   start = 12
   stop = 29
   png_file_crc(src, start, stop)?
-  w = src.u32be[16]
-  h = src.u32be[20]
+  read src[16] u32be(w, h)
   guard 0 < w
   guard 0 < h
   static for field in [w, h]

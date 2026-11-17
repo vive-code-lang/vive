@@ -31,10 +31,7 @@ fn wv_file_block(data) -> payload version total pts samples flags
   guard 32 <= size
   invoke declared_block(data, p) ?
   v = data.u16le[8]
-  n = data.u32le[12]
-  at = data.u32le[16]
-  count = data.u32le[20]
-  mode = data.u32le[24]
+  read data[12] u32le(n, at, count, mode)
   payload = p
   version = v
   total = n

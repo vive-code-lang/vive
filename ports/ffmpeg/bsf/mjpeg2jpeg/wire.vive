@@ -42,10 +42,7 @@ private fn jpeg_huffman(edit dst, counts codes:bytes, id)
   invoke byte_copy(codes, dst[17,n], written) ?
 
 fn jfif_header(edit dst, dc_y dc_c dc_codes ac_y ac_y_codes ac_c ac_c_codes:bytes)
-  dst.u64be[0] = 0xffd8ffe000104a46
-  dst.u64be[8] = 0x4946000101000000
-  dst.u32be[16] = 0
-  dst.u32be[20] = 0xffc401a2
+  write dst[0] u64be(0xffd8ffe000104a46, 0x4946000101000000) u32be(0, 0xffc401a2)
   invoke jpeg_huffman(dst[24,29], dc_y, dc_codes, 0) ?
   invoke jpeg_huffman(dst[53,29], dc_c, dc_codes, 1) ?
   invoke jpeg_huffman(dst[82,179], ac_y, ac_y_codes, 16) ?

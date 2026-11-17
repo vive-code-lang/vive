@@ -80,10 +80,7 @@ fn ogg_page_info(src, strict) -> serial sequence flags granule segments last siz
   version = src[4]
   guard version == 0
   f = src[5]
-  gp = src.u64le[6]
-  sid = src.u32le[14]
-  seq = src.u32le[18]
-  stored = src.u32le[22]
+  read src[6] u64le(gp) u32le(sid, seq, stored)
   crc = ogg_crc(src, extent)?
   guard stored == crc
   n = src[26]
@@ -258,10 +255,7 @@ fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> nex
   dst.u32le[0] = 0x5367674f
   dst[4] = 0
   dst[5] = flags
-  dst.u64le[6] = granule
-  dst.u32le[14] = serial
-  dst.u32le[18] = seq
-  dst.u32le[22] = 0
+  write dst[6] u64le(granule) u32le(serial, seq, 0)
   dst[26] = count
   crc = ogg_crc(dst, total)?
   dst.u32le[22] = crc

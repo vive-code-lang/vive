@@ -9,9 +9,7 @@ fn avi_idx1(src) -> tag offset size key
   let st kind
   id = src.u32be[0]
   st, kind = avi_stream_tag(id)?
-  flags = src.u32le[4]
-  pos = src.u32le[8]
-  n = src.u32le[12]
+  read src[4] u32le(flags, pos, n)
   key = (flags & 16) >> 4
   tag = id
   offset = pos
@@ -22,8 +20,7 @@ fn avi_odml(src, extent) -> type count tag base
   width = src.u16le[0]
   subtype = src[2]
   kind = src[3]
-  n = src.u32le[4]
-  id = src.u32be[8]
+  read src[4] u32le(n) u32be(id)
   st, k = avi_stream_tag(id)?
   off = src.u64le[12]
   guard subtype == 0
@@ -44,8 +41,7 @@ fn avi_odml(src, extent) -> type count tag base
   base = off
 
 fn avi_leaf(src, base) -> header size key
-  offset = src.u32le[0]
-  len = src.u32le[4]
+  read src[0] u32le(offset, len)
   pos = base +% offset
   guard base <= pos
   guard 8 <= pos
@@ -54,9 +50,7 @@ fn avi_leaf(src, base) -> header size key
   key = (len >> 31) ^ 1
 
 fn avi_super(src) -> pos span duration
-  at = src.u64le[0]
-  len = src.u32le[8]
-  n = src.u32le[12]
+  read src[0] u64le(at) u32le(len, n)
   guard 32 <= len
   guard at <= 0x7fffffffffffffff
   pos = at
@@ -67,8 +61,7 @@ fn avi_write_chunk(dst, tag size) -> written
   n = dst.len
   guard 8 <= n
   guard size <= 0xffffffff
-  dst.u32be[0] = tag
-  dst.u32le[4] = size
+  write dst[0] u32be(tag) u32le(size)
   written = 8
 
 fn avi_write_idx1(dst, tag key pos size) -> written
@@ -80,10 +73,7 @@ fn avi_write_idx1(dst, tag key pos size) -> written
   n = dst.len
   guard 16 <= n
   flag = key <<% 4
-  dst.u32be[0] = tag
-  dst.u32le[4] = flag
-  dst.u32le[8] = pos
-  dst.u32le[12] = size
+  write dst[0] u32be(tag) u32le(flag, pos, size)
   written = 16
 
 fn avi_write_leaf(dst, offset size key) -> written
@@ -95,8 +85,7 @@ fn avi_write_leaf(dst, offset size key) -> written
   flags = key ^ 1
   flags <<%= 31
   flags +%= size
-  dst.u32le[0] = offset
-  dst.u32le[4] = flags
+  write dst[0] u32le(offset, flags)
   written = 8
 
 fn avi_write_super(dst, offset span ticks) -> written
@@ -106,9 +95,7 @@ fn avi_write_super(dst, offset span ticks) -> written
   guard 32 <= span
   guard span <= 0xffffffff
   guard ticks <= 0xffffffff
-  dst.u64le[0] = offset
-  dst.u32le[8] = span
-  dst.u32le[12] = ticks
+  write dst[0] u64le(offset) u32le(span, ticks)
   written = 16
 
 fn avi_write_odml(dst, type count tag base) -> written
@@ -127,10 +114,7 @@ fn avi_write_odml(dst, type count tag base) -> written
   dst.u16le[0] = width
   dst[2] = 0
   dst[3] = type
-  dst.u32le[4] = count
-  dst.u32be[8] = tag
-  dst.u64le[12] = base
-  dst.u32le[20] = 0
+  write dst[4] u32le(count) u32be(tag) u64le(base) u32le(0)
   written = 24
 
 # Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
@@ -143,8 +127,7 @@ fn avi_main_values(dst, bytes_per_second seekable frames) -> written
   flags = seekable <<% 4
   flags +%= 0x900
   dst.u32le[4] = bytes_per_second
-  dst.u32le[12] = flags
-  dst.u32le[16] = frames
+  write dst[12] u32le(flags, frames)
   written = 56
 
 fn avi_stream_values(dst, kind seekable count largest) -> written
@@ -164,8 +147,7 @@ fn avi_stream_values(dst, kind seekable count largest) -> written
   guard kind == 2
   suggested = 0x3000
   emit:
-  dst.u32le[32] = frames
-  dst.u32le[36] = suggested
+  write dst[32] u32le(frames, suggested)
   written = 56
 
 # avidec estimates a missing codec bitrate only when the index covers the file

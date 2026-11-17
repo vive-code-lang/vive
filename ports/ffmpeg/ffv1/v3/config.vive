@@ -21,14 +21,12 @@ private fn ffv3_config_shape(cfg:bytes, width height)
   guard v <= 16
   v = cfg.u32le[20]
   guard v == 1
-  x = cfg.u32le[24]
-  y = cfg.u32le[28]
+  read cfg[24] u32le(x, y)
   guard x <= 2
   guard y <= 2
   v = cfg.u32le[32]
   guard v <= 1
-  x = cfg.u32le[36]
-  y = cfg.u32le[40]
+  read cfg[36] u32le(x, y)
   guard x < width
   guard y < height
   x +%= 1

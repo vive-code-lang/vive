@@ -109,9 +109,4 @@ fn gif_mux_loop(dst:mutbytes, repeats)
   n = dst.len
   guard 19 <= n
   guard repeats <= 65535
-  dst.u24be[0] = 0x21ff0b
-  dst.u64be[3] = 0x4e45545343415045
-  dst.u24be[11] = 0x322e30
-  dst.u16be[14] = 0x0301
-  dst.u16le[16] = repeats
-  dst.u8[18] = 0
+  write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

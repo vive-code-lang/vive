@@ -234,8 +234,7 @@ fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd
   n = 38
   pos = 0
   invoke apng_copy(.., n) ?
-  dst.u16be[28] = a
-  dst.u16be[30] = b
+  write dst[28] u16be(a, b)
   n = 26
   kind = 0x6663544c
   invoke png_encode_chunk(dst, kind, n, size) ?

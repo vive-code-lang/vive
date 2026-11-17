@@ -16,8 +16,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   guard word == 0x4d42 else publish
   f = src.u32le[2]
   select.lt(limit, logical, f, logical, f)
-  start = src.u32le[10]
-  dib = src.u32le[14]
+  read src[10] u32le(start, dib)
   word = dib +% 14
   result = 3
   guard word <= start else publish
@@ -36,12 +35,10 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
     result = 5
     guard dib == 124 else publish
     wide:
-    w = src.u32le[18]
-    h = src.u32le[22]
+    read src[18] u32le(w, h)
     at = 26
     goto planes
-  w = src.u16le[18]
-  h = src.u16le[20]
+  read src[18] u16le(w, h)
   at = 22
   planes:
   result = 6
@@ -55,9 +52,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   guard compression <= 3 else publish
   guard compression == 3 else valid
   bytes.window(masks, src, 54, 12) ?
-  r = masks.u32le[0]
-  g = masks.u32le[4]
-  b = masks.u32le[8]
+  read masks[0] u32le(r, g, b)
   guard 40 < dib else valid
   a = src.u32le[66]
   valid:

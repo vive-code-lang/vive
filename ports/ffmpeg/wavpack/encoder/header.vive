@@ -27,18 +27,11 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
   size +%= n
   n = dst.len
   guard size <= n
-  dst.u64le[0] = 0x6b707677
-  dst.u64le[8] = 0x410
-  dst.u32le[16] = index
-  dst.u32le[20] = samples
-  dst.u32le[24] = flags
-  dst.u32le[28] = crc
+  write dst[0] u64le(0x6b707677, 0x410) u32le(index, samples, flags, crc)
   off = 32
   if layout != 0
     wv_short_record(dst, off, 13, 5)?
-    dst.u8[34] = channels
-    dst.u32le[35] = mask
-    dst.u8[39] = 0
+    write dst[34] u8(channels) u32le(mask) u8(0)
     off = 40
   if custom != 0
     wv_short_record(dst, off, 0x27, 3)?
@@ -59,10 +52,7 @@ fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent z
   at = 0
   if floating != 0
     wv_short_record(dst, at, 8, 4)?
-    dst.u8[2] = floatflags
-    dst.u8[3] = shift
-    dst.u8[4] = exponent
-    dst.u8[5] = 127
+    write dst[2] u8(floatflags, shift, exponent, 127)
     at = 6
   if integer != 0
     wv_short_record(dst, at, 9, 4)?

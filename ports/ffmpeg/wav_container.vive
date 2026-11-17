@@ -57,9 +57,7 @@ fn wav_chunk_head(src, kind) -> tag size
 # consumes to EOF in that case; stock treats the zero as an empty data chunk.
 fn wav_ds64(src, size strict) -> left data samples rows
   guard 24 <= size
-  riff = src.u64le[0]
-  n = src.u64le[8]
-  count = src.u64le[16]
+  read src[0] u64le(riff, n, count)
   if strict == 0
     # wavdec reads only dataSize and sampleCount, both as signed offsets.
     # It ignores ds64's outer size and optional table, even on malformed input.

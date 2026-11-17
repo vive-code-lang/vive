@@ -21,8 +21,7 @@ fn aiff_metadata(edit dst, which, src:bytes) -> written
   size = stored +% 8
   cap = dst.len
   guard size <= cap
-  dst.u32be[0] = tag
-  dst.u32be[4] = stored
+  write dst[0] u32be(tag, stored)
   at = 8
   aiff_copy(dst, at, src)?
   if stored != n
@@ -86,9 +85,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   bytes.write(dst, AiffForm.kind, version) ?
   pos = 12
   if version != 0x41494646
-    dst.u32be[12] = 0x46564552
-    dst.u32be[16] = 4
-    dst.u32be[20] = 0xa2805140
+    write dst[12] u32be(0x46564552, 4, 0xa2805140)
     pos = 24
   if chan_chunk != 0
     layout = channels -% 3

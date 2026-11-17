@@ -68,16 +68,5 @@ fn mpa_header(src:bytes, info:mutbytes) -> frame
     size +%= pad
     select.eq(multiplier, layer, 1, 4, 1)
     size *%= multiplier
-  info.u32le[0] = layer
-  info.u32le[4] = rate
-  info.u32le[8] = bitrate
-  info.u32le[12] = samples
-  info.u32le[16] = channels
-  info.u32le[20] = rateIndex
-  info.u32le[24] = lsf
-  info.u32le[28] = mode
-  info.u32le[32] = modeExt
-  info.u32le[36] = crc
-  info.u32le[40] = version
-  info.u32le[44] = pad
+  write info[0] u32le(layer, rate, bitrate, samples, channels, rateIndex, lsf, mode, modeExt, crc, version, pad)
   frame = size

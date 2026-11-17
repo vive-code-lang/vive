@@ -10,12 +10,7 @@ fn ivf_probe(src) -> matched
   return 0
 
 fn ivf_stream_fields(src) -> codec width height rate scale declared
-  tag = src.u32le[0]
-  w = src.u16le[4]
-  h = src.u16le[6]
-  r = src.u32le[8]
-  s = src.u32le[12]
-  n = src.u32le[16]
+  read src[0] u32le(tag) u16le(w, h) u32le(r, s, n)
   codec = tag
   width = w
   height = h
@@ -24,8 +19,7 @@ fn ivf_stream_fields(src) -> codec width height rate scale declared
   declared = n
 
 fn ivf_packet_fields(src) -> size pts
-  n = src.u32le[0]
-  t = src.u64le[4]
+  read src[0] u32le(n) u64le(t)
   size = n
   pts = t
 
@@ -40,21 +34,14 @@ fn ivf_mux_mode(tag) -> mode
   mode = 0
 
 fn ivf_write_header(dst, tag, edit w h, rate scale) -> written
-  dst.u64le[0] = 0x0020000046494b44
-  dst.u32le[8] = tag
+  write dst[0] u64le(0x0020000046494b44) u32le(tag)
   w &= 65535
   h &= 65535
-  dst.u16le[12] = w
-  dst.u16le[14] = h
-  dst.u32le[16] = rate
-  dst.u32le[20] = scale
-  dst.u32le[24] = 0xffffffff
-  dst.u32le[28] = 0
+  write dst[12] u16le(w, h) u32le(rate, scale, 0xffffffff, 0)
   written = 32
 
 fn ivf_write_packet(dst, size pts count) -> next
-  dst.u32le[0] = size
-  dst.u64le[4] = pts
+  write dst[0] u32le(size) u64le(pts)
   next = count +% 1 & 0xffffffff
 
 # A seekable trailer replaces the unknown count at byte 24. A pipe keeps

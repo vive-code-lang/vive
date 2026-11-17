@@ -48,17 +48,7 @@ fn bmp_encode_header(dst, fmt width height header total)
   select.eq(compression, fmt, 2, 3, 0)
   select.eq(compression, fmt, 4, 3, compression)
   image = total -% header
-  dst.u16le[0] = 0x4d42
-  dst.u32le[2] = total
-  dst.u32le[6] = 0
-  dst.u32le[10] = header
-  dst.u32le[14] = 40
-  dst.u32le[18] = width
-  dst.u32le[22] = height
-  dst.u16le[26] = 1
-  dst.u16le[28] = bits
-  dst.u32le[30] = compression
-  dst.u32le[34] = image
+  write dst[0] u16le(0x4d42) u32le(total, 0, header, 40, width, height) u16le(1, bits) u32le(compression, image)
   static for index in [38, 46]
     dst.u64le[index] = 0
 

@@ -43,10 +43,7 @@ fn wv_mux_trailer(context seekable samples, prefix:mutbytes)
   prefix.u32le[0] = (samples & 0xffffffff)
   invoke tell(context, pos) ?
   invoke seek(context, 12) ?
-  a = prefix.u8[0]
-  b = prefix.u8[1]
-  c0 = prefix.u8[2]
-  d = prefix.u8[3]
+  read prefix[0] u8(a, b, c0, d)
   invoke patch_bytes(context, a, b, c0, d) ?
   invoke seek(context, pos) ?
   finish:

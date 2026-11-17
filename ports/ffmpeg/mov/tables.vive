@@ -10,8 +10,7 @@ places src:bytes
 
 # ISO BMFF sizes include the header. A zero-size top-level mdat extends to EOF.
 fn mov_box(src, left) -> type header extent
-  n = src.u32be[0]
-  tag = src.u32be[4]
+  read src[0] u32be(n, tag)
   h = 8
   if n == 1
     n = src.u64be[8]
@@ -30,12 +29,10 @@ fn mov_media_header(src) -> scale duration
   let at
   version = src[0]
   if version == 0
-    hz = src.u32be[12]
-    ticks = src.u32be[16]
+    read src[12] u32be(hz, ticks)
     goto done
   guard version == 1
-  hz = src.u32be[20]
-  ticks = src.u64be[24]
+  read src[20] u32be(hz) u64be(ticks)
   done:
   guard 0 < hz
   guard hz <= 0x7fffffff
@@ -156,8 +153,7 @@ fn mov_edit(src, index) -> duration media_time
 fn mov_video_desc(src) -> width height
   reference = src.u16be[6]
   guard reference == 1
-  w = src.u16be[24]
-  h = src.u16be[26]
+  read src[24] u16be(w, h)
   guard 0 < w
   guard 0 < h
   width = w

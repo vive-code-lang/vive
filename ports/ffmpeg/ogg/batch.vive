@@ -9,8 +9,7 @@ fn ogg_batch_init(state:mutbytes) -> capacity
   guard 65320 <= n
   static for index in [0, 8, 16]
     state.u64le[index] = 0
-  state.u64le[24] = 0xffffffffffffffff
-  state.u64le[32] = 0
+  write state[24] u64le(0xffffffffffffffff, 0)
   capacity = 65025
 
 private fn ogg_copy(src:bytes, dst:mutbytes, n)
@@ -101,8 +100,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   final = 255
   check:
   guard bytes <= room
-  start = state.u64le[16]
-  gp = state.u64le[24]
+  read state[16] u64le(start, gp)
   if terminal != 0
     gp = end
   due = ogg_page_due(start, gp, rate, span)?
@@ -123,8 +121,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   invoke ogg_copy(src[pos,bytes], state[to,bytes], bytes) ?
   count +%= put
   used +%= bytes
-  state.u64le[0] = count
-  state.u64le[8] = used
+  write state[0] u64le(count, used)
   state.u64le[24] = gp
   full = 1
   guard count != 255 else result
@@ -149,8 +146,7 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granu
   guard count <= 255
   used = state.u64le[8]
   guard used <= 65025
-  gp = state.u64le[24]
-  flags = state.u64le[32]
+  read state[24] u64le(gp, flags)
   guard flags <= 1
   flags +%= eos <<% 2
   head = count +% 27
@@ -162,9 +158,7 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granu
   advance = ogg_seal_page(edit dst, size, serial, seq, flags, gp, count)?
   static for index in [0, 8]
     state.u64le[index] = 0
-  state.u64le[16] = gp
-  state.u64le[24] = 0xffffffffffffffff
-  state.u64le[32] = 0
+  write state[16] u64le(gp, 0xffffffffffffffff, 0)
   next = advance
   written = size
   granule = gp

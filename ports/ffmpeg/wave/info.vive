@@ -73,9 +73,7 @@ private fn wav_info_list(dst) -> start
   guard 12 <= n
   length = n -% 8
   guard length <= 0xffffffff
-  dst.u32be[0] = 0x4c495354
-  dst.u32le[4] = length
-  dst.u32be[8] = 0x494e464f
+  write dst[0] u32be(0x4c495354) u32le(length) u32be(0x494e464f)
   start = 12
 
 # Values are owned by the demux dictionary until the final LIST is written.

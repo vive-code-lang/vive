@@ -42,8 +42,7 @@ fn aiff_form(src) -> kind left
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
 fn aiff_chunk(src, left) -> action size pad next
-  id = src.u32be[0]
-  n = src.u32be[4]
+  read src[0] u32be(id, n)
   padding = n & 1
   span = n +% padding +% 8
   guard span <= left
@@ -80,8 +79,7 @@ fn aiff_chunk(src, left) -> action size pad next
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
 private fn aiff_rate(src) -> rate
-  exponent = src.u16be[8]
-  mantissa = src.u64be[10]
+  read src[8] u16be(exponent) u64be(mantissa)
   guard 16383 <= exponent
   guard exponent <= 16413
   guard 0x8000000000000000 <= mantissa
@@ -99,9 +97,7 @@ private fn aiff_rate(src) -> rate
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
 fn aiff_comm(src, kind size) -> codec channels rate frames tag
   let rounded align default_tag hz
-  ch = src.u16be[0]
-  n = src.u32be[2]
-  depth = src.u16be[6]
+  read src[0] u16be(ch) u32be(n) u16be(depth)
   hz = aiff_rate(src)?
   id = 0
   guard kind != 0 else integer
@@ -147,8 +143,7 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
   tag = id
 
 fn aiff_sound(src, size) -> skip length
-  offset = src.u32be[0]
-  block = src.u32be[4]
+  read src[0] u32be(offset, block)
   guard 8 <= size
   available = size -% 8
   guard offset <= available
@@ -193,9 +188,7 @@ end
 
 fn aiff_channel(src) -> channels
   let code bits
-  tag = src.u32be[0]
-  mask = src.u32be[4]
-  descriptions = src.u32be[8]
+  read src[0] u32be(tag, mask, descriptions)
   guard descriptions == 0
   i = 0
   next:

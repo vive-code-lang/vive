@@ -173,10 +173,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   zero = state.u32le[12]
   if sample == 0
     if zero == 0
-      state.u64le[24] = 0
-      state.u32le[32] = 0
-      state.u64le[36] = 0
-      state.u32le[44] = 0
+      write state[24] u64le(0) u32le(0) u64le(0) u32le(0)
     zero +%= 1
     state.u32le[12] = zero
     return

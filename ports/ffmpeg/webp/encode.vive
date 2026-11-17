@@ -150,8 +150,7 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   capacity = dst.len
   guard bound <= capacity
   dst.u32be[0] = 0x52494646
-  dst.u32be[8] = 0x57454250
-  dst.u32be[12] = 0x5650384c
+  write dst[8] u32be(0x57454250, 0x5650384c)
   dst[20] = 0x2f
   header = w -% 1
   v = h -% 1

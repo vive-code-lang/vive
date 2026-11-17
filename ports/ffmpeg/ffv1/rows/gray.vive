@@ -14,9 +14,7 @@ private fn ffv1_gray_header(dst, key) -> bits
   if key != 0
     guard key == 1
     guard 18 <= n
-    dst.u64be[0] = 0xf2fc16c606e5c3a2
-    dst.u64be[8] = 0x2afa57dd82667c34
-    dst.u16be[16] = 0xcd9a
+    write dst[0] u64be(0xf2fc16c606e5c3a2, 0x2afa57dd82667c34) u16be(0xcd9a)
     return 144
   dst[0] = 0
   bits = 8

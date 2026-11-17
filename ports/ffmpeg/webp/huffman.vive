@@ -127,8 +127,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     at = 64
     webp_zero(tree, at)?
     tree.u16le[2] = 2
-    tree.u16le[64] = a
-    tree.u16le[66] = b
+    write tree[64] u16le(a, b)
     return
   n = 19
   webp_zero(lens, n)?

@@ -142,36 +142,5 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
 # 256-entry custom probability table, LGPL-2.1-or-later.
 fn ffv3_stock_transitions(edit table:mutbytes)
   invoke ffv3_default_table(table) ?
-  table.u64le[256] = 0x1010100a0a0a0a00
-  table.u64le[264] = 0x3114312a1d10101c
-  table.u64le[272] = 0x21211f1b1a1a193b
-  table.u64le[280] = 0x2727264325222221
-  table.u64le[288] = 0x2d2d2c2b4f292828
-  table.u64le[296] = 0x3458343332403030
-  table.u64le[304] = 0x3c4a3a3a39374a35
-  table.u64le[312] = 0x45444242543e3d65
-  table.u64le[320] = 0x4b52494961475257
-  table.u64le[328] = 0x615351574e5e4d6f
-  table.u64le[336] = 0x635a5963565e5355
-  table.u64le[344] = 0x6269625f865d5c6f
-  table.u64le[352] = 0x6a6776666c666e69
-  table.u64le[360] = 0x7d747072706d716a
-  table.u64le[368] = 0x797d777e75757473
-  table.u64le[376] = 0x817f837e7c917b79
-  table.u64le[384] = 0x889187858a8482a5
-  table.u64le[392] = 0x94908e8f8d928b89
-  table.u64le[400] = 0x9d98969795979b93
-  table.u64le[408] = 0xa0a1a29ea89c9a99
-  table.u64le[416] = 0xaaa7b8a6a4a9a3ac
-  table.u64le[424] = 0xb2b4b0b6adabaeb1
-  table.u64le[432] = 0xb9c0b7bab5b3bdaf
-  table.u64le[440] = 0xc4c1c5bebcbfbbc8
-  table.u64le[448] = 0xc9c7cac6c4c3c2c5
-  table.u64le[456] = 0xd6d0cecdcccfcbd2
-  table.u64le[464] = 0xd8e0d7d5d4ddd3d1
-  table.u64le[472] = 0xe1dfe4dedcdbdad9
-  table.u64le[480] = 0xe8e7e6f0e5e3e0e2
-  table.u64le[488] = 0xf2edefeeecebeae9
-  table.u64le[496] = 0xf8f7f6f5f4f2f3f1
-  table.u64le[504] = 0xfffefdfcfcfbfaf9
+  write table[256] u64le(0x1010100a0a0a0a00, 0x3114312a1d10101c, 0x21211f1b1a1a193b, 0x2727264325222221, 0x2d2d2c2b4f292828, 0x3458343332403030, 0x3c4a3a3a39374a35, 0x45444242543e3d65, 0x4b52494961475257, 0x615351574e5e4d6f, 0x635a5963565e5355, 0x6269625f865d5c6f, 0x6a6776666c666e69, 0x7d747072706d716a, 0x797d777e75757473, 0x817f837e7c917b79, 0x889187858a8482a5, 0x94908e8f8d928b89, 0x9d98969795979b93, 0xa0a1a29ea89c9a99, 0xaaa7b8a6a4a9a3ac, 0xb2b4b0b6adabaeb1, 0xb9c0b7bab5b3bdaf, 0xc4c1c5bebcbfbbc8, 0xc9c7cac6c4c3c2c5, 0xd6d0cecdcccfcbd2, 0xd8e0d7d5d4ddd3d1, 0xe1dfe4dedcdbdad9, 0xe8e7e6f0e5e3e0e2, 0xf2edefeeecebeae9, 0xf8f7f6f5f4f2f3f1, 0xfffefdfcfcfbfaf9)
   ffv3_reflect(table)?

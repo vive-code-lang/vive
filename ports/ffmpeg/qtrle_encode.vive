@@ -297,11 +297,9 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   partial:
   dst.u16be[4] = 8
   field = first & 65535
-  dst.u16be[6] = field
-  dst.u16be[8] = 0
+  write dst[6] u16be(field, 0)
   field = end -% first & 65535
-  dst.u16be[10] = field
-  dst.u16be[12] = 0
+  write dst[10] u16be(field, 0)
   pos = 14
   rows:
   y = first

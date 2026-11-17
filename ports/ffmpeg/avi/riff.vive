@@ -7,8 +7,7 @@ places src:bytes
 
 # Tags are written here as wire-order ASCII and little-endian lengths as words.
 fn avi_chunk(src, left) -> tag size span
-  id = src.u32be[0]
-  n = src.u32le[4]
+  read src[0] u32be(id) u32le(n)
   guard 8 <= left
   if n == 0xffffffff
     if id != 0x52494646
@@ -27,9 +26,7 @@ fn avi_track(src) -> kind scale rate start unit
   n = src.len
   guard 56 <= n
   id = src.u32be[0]
-  a = src.u32le[20]
-  b = src.u32le[24]
-  c = src.u32le[28]
+  read src[20] u32le(a, b, c)
   u = src.u32le[44]
   guard 0 < a
   guard 0 < b
@@ -52,8 +49,7 @@ fn avi_video(src) -> codec_out width height private_len
   declared = src.u32le[0]
   guard 40 <= declared
   guard declared <= n
-  w = src.u32le[4]
-  h = src.u32le[8]
+  read src[4] u32le(w, h)
   guard 0 < w
   guard 0 < h
   static for field in [w, h]
