@@ -2,66 +2,46 @@ places: word
 
 # G.711 carries a sign, a three-bit segment and a four-bit position within it.
 # The two laws differ in their bit masks, their bias and their first segment.
+arithmetic wrapping
+
 private fn g711_expand(edit sample, alaw)
-  sign = sample & 0x80
-  if alaw == 0
-    sample ^= 0xff
-    segment = sample >> 4 & 7
-    fraction = sample & 0x0f
-    sample = fraction *% 8 +% 132
-    sample <<%= segment
-    sample -%= 132
-    goto signed
-  sample ^= 0x55
-  segment = sample >> 4 & 7
-  fraction = sample & 0x0f
-  sample = fraction *% 16 +% 8
-  guard segment != 0 else signed
-  sample +%= 256
-  segment -%= 1
-  sample <<%= segment
-  signed:
+  sign = sample & 128
+  mask = if alaw then 0x55 else 0xff
+  bits = sample ^ mask
+  segment = bits >> 4 & 7
+  fraction = bits & 15
+  if alaw
+    sample = fraction * 16 + 8
+    if segment
+      sample = (sample + 256) << (segment - 1)
+  else
+    sample = ((fraction * 8 + 132) << segment) - 132
   if !sign
-    sample = 0 -% sample & 0xffff
+    sample = (0 - sample) & 65535
 
 # Encode on the signed 14-bit grid. At a segment boundary the adjacent
 # reconstructed levels have different spacing; use their actual midpoint.
 private fn g711_compand(edit sample, alaw)
-  sign = sample & 0x8000
+  sign = sample & 32768
   if sign
-    sample = 65536 -% sample
-    sample +%= 3
+    sample = 65539 - sample
   sample &= 0xfffc
-  if alaw == 0
-    sample +%= 132
-    mask = 0x7f
-    goto polarity
-  mask = 0x55
-  polarity:
+  mask = if alaw then 0x55 else 0x7f
   if !sign
-    mask +%= 0x80
+    mask += 128
+  if !alaw
+    sample += 132
   if sample >= 32768
-    sample = 127
-    goto finish
-  level = sample
-  segment = 0
-  static for shift in [4,2,1]
-    if level >= (128 << shift)
-      level >>= shift
-      segment +%= shift
-  guard segment == 0, alaw != 0 else regular
-  sample = level >> 4
-  goto finish
-  regular:
-  digit = level >> 3
-  digit &= 15
-  shl(base, segment, 4)
-  sample = base +% digit
-  guard level == 128, segment != 0 else finish
-  if alaw != 0
-    guard segment != 1 else finish
-  sample -%= 1
-  finish:
+    sample = 127 ^ mask
+    return
+  segment = 56 - min(56, clz(sample))
+  level = sample >> segment
+  if alaw && !segment
+    sample = level >> 4
+  else
+    sample = (segment << 4) | ((level >> 3) & 15)
+    if level == 128 && segment && (!alaw || segment != 1)
+      sample -= 1
   sample ^= mask
 
 # Each byte or 14-bit PCM bucket has one checked scalar result.
@@ -72,7 +52,7 @@ static for (law, flag) in [(mulaw,0),(alaw,1)]
 
   private fn compand_{law}(edit sample)
     tabulate(u8, 16384)
-    sample <<%= 2
+    sample <<= 2
     g711_compand(edit sample, flag)?
 
   # G.711 quantizes the high fourteen bits of each S16LE sample.
