@@ -1,0 +1,53 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-aac-sbr use checked spectral band replication and parametric stereo [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2063,4 +2064,5 @@
+     libmodplug
+     libmp3lame
++    libvive_aac_sbr
+     libmysofa
+     liboapv
+@@ -7325,4 +7327,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_aac_sbr && { require libvive_aac_sbr vive_aac_sbr.h vive_aac_sbr_header -lvive_aac_sbr;
++    avcodec_extralibs="$avcodec_extralibs libvive_aac_sbr_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavcodec/aacsbr_template.c
++++ b/libavcodec/aacsbr_template.c
+@@ -186,4 +186,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_header_adapter.h>
++#else
+ static unsigned int read_sbr_header(SpectralBandReplication *sbr,
+                                     GetBitContext *gb, int is_usac)
+@@ -246,4 +249,5 @@
+     return get_bits_count(gb) - cnt;
+ }
++#endif
+ 
+ static int array_min_int16(const int16_t *array, int nel)
+--- a/libavcodec/aacps_common.c
++++ b/libavcodec/aacps_common.c
+@@ -61,4 +61,7 @@
+ static const VLCElem *vlc_ps[10];
+ 
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_ps_reader_adapter.h>
++#else
+ #define READ_PAR_DATA(PAR, MASK, ERR_CONDITION, NB_BITS, MAX_DEPTH) \
+ /** \
+@@ -288,4 +291,5 @@
+     return bits_left;
+ }
++#endif
+ 
+ av_cold void ff_ps_init_common(void)
