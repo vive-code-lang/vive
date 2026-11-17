@@ -123,8 +123,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   sum +%= t
   n +%= 1
   if i >= 4
-    last = i -% 1
-    t = duration[last]
+    t = duration[i -% 1]
     invoke word_gcd(g, t, divisor) ?
     g = divisor
     drop(divisor)

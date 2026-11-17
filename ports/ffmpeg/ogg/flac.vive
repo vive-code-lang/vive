@@ -177,8 +177,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     return
   if phase == 1
     value, len, last = flac_stream_block(packet)?
-    at = len + 4
-    guard at == n
+    guard len + 4 == n
     rem = state.u64le[40]
     guard strict != 0 else header_progress
     if state.u64le[56] == 0

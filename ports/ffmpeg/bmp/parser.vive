@@ -43,8 +43,7 @@ fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state 
   accepted:
   phase = 11
   left = size +% i -% 17 & 0xffffffff
-  field = index +% i
-  if 17 < field
+  if 17 < index +% i
     next = i -% 17
     rolling = 0
     goto save

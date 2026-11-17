@@ -74,12 +74,10 @@ fn imagepipe_jpeg(src, logical) -> score
     guard !(event in [256, 0xd8]) else no
     guard !(event in [0xc0, 0xda]) else skip
     if marker == 0xe0
-      next = at + 4
-      value = src.u32be[next]
+      value = src.u32be[at + 4]
       guard value == 0x4a464946 -> mark, skip
     if marker == 0xe1
-      next = at + 4
-      value = src.u32be[next]
+      value = src.u32be[at + 4]
       guard value == 0x45786966 else skip
       mark:
       tagged = 1

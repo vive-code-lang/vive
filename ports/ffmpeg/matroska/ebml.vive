@@ -169,11 +169,9 @@ fn mkv_rate(src, start end, edit rate)
   exp -= bias
   guard exp <= 30
   base = 1 << bits
-  mask = base - 1
-  mant = (raw & mask) + base
+  mant = (raw & base - 1) + base
   if exp >= bits
-    shift = exp - bits
-    rate = mant << shift
+    rate = mant << exp - bits
     return
   shift = bits - exp
   mask = 1 << shift

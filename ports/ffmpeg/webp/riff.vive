@@ -12,8 +12,7 @@ fn webp_chunk(src:bytes, pos) -> kind size data next
   at = pos +% 4
   n = src.u32le[at]
   odd = n & 1
-  stop = n +% odd
-  guard stop <= left
+  guard n +% odd <= left
   at +%= 4
   stop = at +% n
   if odd != 0
@@ -43,8 +42,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
     if kind == 0x56503858
       guard pos == 12, size == 10
       flags = src[data]
-      v = flags & 0xc3
-      guard v == 0
+      guard flags & 0xc3 == 0
       at = data +% 1
       v = src.u24le[at]
       guard v == 0
@@ -58,8 +56,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
       guard image == 0, 5 < size
       v = src[data]
       guard v == 0x2f
-      at = data +% 1
-      v = src.u32le[at]
+      v = src.u32le[data +% 1]
       n = v >> 29
       guard n == 0
       w = (v & 0x3fff) +% 1
@@ -80,10 +77,8 @@ fn webp_info(src:bytes) -> width height alpha payload count
     if kind == 0x584d5020
       wanted = 4
       flag:
-      v = flags & wanted
-      guard v == wanted
-      v = seen & wanted
-      guard v == 0
+      guard flags & wanted == wanted
+      guard seen & wanted == 0
       seen +%= wanted
       goto advance
     guard kind != 0x56503820, kind != 0x414c5048, kind != 0x414e494d, kind != 0x414e4d46
@@ -91,8 +86,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
     pos = next
     drop kind, size, data, next
   guard 0 < image
-  wanted = flags & 44
-  guard wanted == seen
+  guard flags & 44 == seen
   return w, h, a, image, image_n
 
 # Locate one complete RIFF packet within an image pipe. webp_info validates

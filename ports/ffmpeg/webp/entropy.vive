@@ -141,8 +141,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
     pending = count
     drop count, distance
     repeat
-      at = reference <<% 2
-      pixel = dst.u32be[at]
+      pixel = dst.u32be[reference <<% 2]
       reference +%= 1
       pending -%= 1
       emit:

@@ -38,8 +38,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
       bmp_rle_byte(.., move) ?
       reason = 11
       return
-    end = x +% op
-    guard end <= width else short_copy
+    guard x +% op <= width else short_copy
     count = op +% 1
     count >>= 1
     end = pos +% count
@@ -55,13 +54,11 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
       nibble &= 15
       write row[edit x] u8(nibble)
       i +%= 1
-    i = count & 1
-    end +%= i
+    end +%= count & 1
     pos = min(n, end)
     goto command
   end = x +% code
-  at = width +% 1
-  guard end <= at else long_run
+  guard end <= width +% 1 else long_run
   bmp_rle_byte(..) ?
   end = min(width, end)
   i = 0
@@ -166,8 +163,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
       reason = 11
       return
     span = op *% unit
-    end = at +% span
-    guard end <= capacity else discard
+    guard at +% span <= capacity else discard
     next = pos +% span
     guard next <= n else overrun
     guard big == 0 -> copy, sized
@@ -191,9 +187,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
     next = pos +% count
     pos = min(n, next)
     goto command
-  span = code *% unit
-  end = at +% span
-  guard end <= capacity else command
+  guard at +% code *% unit <= capacity else command
   bmp_rle_color(..) ?
   bmp_rle_run(row, at, code, ..) ?
   x +%= code
@@ -240,8 +234,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   span = width
   orient:
   guard comp == 1, signed_height >= 0x80000000 else scan
-  dist = y * pitch
-  first += dist
+  first += y * pitch
   pitch = 0 - pitch
   scan:
   at = y * pitch
@@ -277,8 +270,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   guard comp == 2, signed_height >= 0x80000000 else fields
   # A negative-height RLE4 frame is published with its rows reversed. RLE8
   # reversed the writer above and keeps the original allocation view at return.
-  dist = (height - 1) * step
-  initial += dist
+  initial += (height - 1) * step
   step = 0 - step
   fields:
   published_first = initial

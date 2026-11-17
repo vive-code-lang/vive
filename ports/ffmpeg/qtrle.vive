@@ -34,8 +34,7 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   guard flipped <= 1
   rowbytes = width *% 3
   guard rowbytes <= pitch, pitch <= 0x80000000
-  at = height -% 1
-  limit = at *% pitch +% rowbytes
+  limit = (height -% 1) *% pitch +% rowbytes
   n = dst.len
   guard limit <= n
   line:
@@ -77,11 +76,9 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
     copies = 1
     step = 0
     span:
-    remaining = width -% col
-    guard run <= remaining
+    guard run <= width -% col
     pixels = copies *% 3
-    remaining = stop -% pos
-    guard pixels <= remaining
+    guard pixels <= stop -% pos
     source = pos
     pos +%= pixels
     changed +%= run
@@ -118,8 +115,7 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
     first = two <<% 48
     first +%= two
     second = two >> 16
-    third = two <<% 32
-    second +%= third
+    second +%= two <<% 32
     third = two >> 8
     two <<%= 40
     third +%= two

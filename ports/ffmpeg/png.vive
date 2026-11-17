@@ -166,8 +166,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   tail_test:
   if i < n
     bytes.load(a, src, i) ?
-    b = carry & 255
-    x = a +% b
+    x = a +% (carry & 255)
     x &= 255
     bytes.store(dst, i, x) ?
     carry >>= 8

@@ -18,10 +18,8 @@ private fn png_encode_geometry(w h pass) -> x y dx dy cols rows
   sy = grid & 15
   dx = 1 <<% sx
   dy = 1 <<% sy
-  span = w +% dx -% 1 -% x
-  cols = span >>% sx
-  span = h +% dy -% 1 -% y
-  rows = span >>% sy
+  cols = w +% dx -% 1 -% x >>% sx
+  rows = h +% dy -% 1 -% y >>% sy
   select.eq(rows, cols, 0, 0, rows)
 
 places frame:bytes
@@ -33,8 +31,7 @@ fn png_encode_plan(frame, w h layout pred adam) -> stride
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
-  n = w *% h
-  guard n <= 0x4000000, pred <= 5, adam <= 1
+  guard w *% h <= 0x4000000, pred <= 5, adam <= 1
   bits = png_file_bits(layout)?
   if 8 > (layout >> 8)
     guard layout == 0x0100
@@ -49,8 +46,7 @@ fn png_encode_pass(w h layout pass) -> rows rowbytes
   let x y dx dy height
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, height = png_encode_geometry(w, h, pass)?
-  cols = cols *% bits +% 7
-  rowbytes = cols >> 3
+  rowbytes = cols *% bits +% 7 >> 3
   rows = height
 
 # The payload is already at offset eight. Frame its type, length and CRC in
@@ -161,14 +157,11 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   bit = 0
   mono_pixel:
   at = x >> 3
-  at = base +% at
-  value = frame[at]
+  value = frame[base +% at]
   shift = x & 7
-  shift = 7 -% shift
-  value >>%= shift
+  value >>%= 7 -% shift
   value &= 1
-  shift = 7 -% bit
-  value <<%= shift
+  value <<%= 7 -% bit
   packed ^= value
   i +%= 1
   bit +%= 1
@@ -201,8 +194,7 @@ fn png_encode_row(frame, edit row, prior:bytes, edit scan:mutbytes, w h layout p
   guard actual == bytes
   chosen = pred
   gather:
-  actual = dy *% index
-  y +%= actual
+  y +%= dy *% index
   actual = y *% stride
   if pass == 0
     invoke png_encode_copy_row(frame[actual,bytes], row) ?

@@ -25,11 +25,9 @@ fn encoder_readable_plane(address base capacity borrowed pitch, edit width rows,
   steps = rows - 1
   if pitch >= 0x8000000000000000
     stride = 0 - pitch
-    travel = steps * stride
-    low = address - travel
+    low = address - steps * stride
   if width > stride
-    travel = steps * stride
-    width += travel
+    width += steps * stride
     rows = 1
     stride = 0
   invoke byte_rows_relation(low, width, rows, stride, packet, length, 1, 0, relation) ?

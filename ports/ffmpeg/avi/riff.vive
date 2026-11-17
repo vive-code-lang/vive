@@ -141,7 +141,6 @@ fn avi_video_packet(src, codec width height) -> key
   y = width *% height
   u = width +% 1 >> 1
   u *%= height +% 1 >> 1
-  y = y +% u +% u
-  guard src.len == y
+  guard src.len == y +% u +% u
   intra:
   key = 1

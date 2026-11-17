@@ -16,8 +16,7 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
   if mask != 0
     count = 0
     repeat
-      next = mask -% 1
-      mask &= next
+      mask &= mask -% 1
       count +%= 1
     until mask == 0
     guard count == channels
@@ -52,8 +51,7 @@ private fn wav_ima_block(src:bytes, base extra channels bits block)
   guard bits == 4, 2 <= extra, channels <= 2
   group = channels *% 4
   guard group <= block
-  tail = block & group -% 1
-  guard tail == 0
+  guard block & group -% 1 == 0
   at = base +% 18
   invoke read_le16(src, at, samples) ?
   tail = block -% group
@@ -88,8 +86,7 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   guard 18 <= size
   at = base +% 16
   invoke read_le16(src, at, extra) ?
-  needed = 18 +% extra
-  guard needed <= size
+  guard 18 +% extra <= size
   if code == 17
     wav_ima_block(.., ch, bits, block) ?
     # Compressed nAvgBytesPerSec is an estimate; it is not rate * blockAlign.
@@ -110,8 +107,7 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   codec:
   if code == 1
     guard 8 <= bits, bits <= 32
-    needed = bits & 7
-    guard needed == 0
+    guard bits & 7 == 0
     width = bits >> 3
     goto framing
   if code != 6
@@ -119,10 +115,8 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   guard ch <= 2, bits == 8
   width = 1
   framing:
-  needed = ch *% width
-  guard block == needed
-  needed = hz *% block
-  guard average == needed
+  guard block == ch *% width
+  guard average == hz *% block
   publish:
   return code, ch, hz, block, layout
 

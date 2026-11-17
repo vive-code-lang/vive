@@ -52,8 +52,7 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
   transparent = delta_index
   if disposal != 2
     guard delta == 0 else table
-    n = changed | image
-    guard n != 0 else table
+    guard changed | image != 0 else table
   transparent = alpha
   guard alpha < 256 else table
   n = map.len

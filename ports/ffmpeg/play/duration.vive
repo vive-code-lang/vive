@@ -61,8 +61,7 @@ fn play_duration(src:bytes) -> micros
   guard pos < stop else suffix
   byte = src[pos]
   guard 48 <= byte, byte <= 57 else suffix
-  byte = (byte - 48) * factor
-  part += byte
+  part += (byte - 48) * factor
   factor = factor / 10
   pos += 1
   goto fraction_digits

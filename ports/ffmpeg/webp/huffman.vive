@@ -92,8 +92,7 @@ fn webp_symbol(src, edit pos, tree:bytes) -> symbol
   pos +%= 1
   code <<%= 1
   code +%= bit
-  at = len <<% 1
-  n = tree.u16le[at]
+  n = tree.u16le[len <<% 1]
   end = first +% n
   if code >= end
     index +%= n

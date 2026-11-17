@@ -65,8 +65,7 @@ private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, si
   base = total -% 8
   if size != 0xffffffffffffffff
     guard 8 <= bits, bits <= 32
-    tail = bits & 7
-    guard tail == 0
+    guard bits & 7 == 0
     align = channels *% (bits >> 3)
     divmod(frames, tail, size, align) ?
     guard tail == 0
@@ -145,8 +144,7 @@ fn wav_rifx_header(dst, channels rate bits size) -> written
   cap = dst.len
   guard 44 <= cap, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0x7fffffff, 8 <= bits
   guard bits <= 32
-  tail = bits & 7
-  guard tail == 0
+  guard bits & 7 == 0
   align = (bits >> 3) *% channels
   average = align *% rate
   guard average <= 0xffffffff

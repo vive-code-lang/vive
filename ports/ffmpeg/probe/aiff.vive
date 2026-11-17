@@ -15,8 +15,7 @@ private fn probe_aiff_chunk(src, pos) -> action body size available next
   let rest
   total = src.len
   guard pos <= total
-  room = total - pos
-  guard 8 <= room
+  guard 8 <= total - pos
   header = 8
   limit = 0x100000010
   aiff_chunk(src[pos,header], limit, .., rest) ?
@@ -42,8 +41,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   scan:
   pos = cursor
   guard formEnd > pos else done
-  room = total - pos
-  guard room >= 8 else done
+  guard total - pos >= 8 else done
   action, at, logical, count, after = probe_aiff_chunk(src, pos)?
   cursor = after
   if action == 1
@@ -56,8 +54,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
     guard sound == 0 -> advance, close
   if action == 2
     invoke aiff_sound(src[at,count], logical, skip, n) ?
-    room = count - 8
-    guard skip <= room
+    guard skip <= count - 8
     sound = at + 8 + skip
     room = total - sound
     length = min(room, n)
@@ -95,16 +92,14 @@ fn probe_aiff_text(src, edit cursor, limit) -> next key at length
   total = src.len
   scan:
   guard limit > cursor else done
-  room = total - cursor
-  guard room >= 8 else done
+  guard total - cursor >= 8 else done
   action, body, logical, count, after = probe_aiff_chunk(src, cursor)?
   cursor = after
   if action >= 5
     offset = 0
     find_nul:
     guard offset != count else found
-    room = body + offset
-    guard src[room] != 0 else found
+    guard src[body + offset] != 0 else found
     offset += 1
     goto find_nul
     found:

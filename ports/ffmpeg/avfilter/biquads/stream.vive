@@ -25,8 +25,7 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
   select.eq(width, s, 0, 8, 4)
   mask = width - 1
   n = dst.len
-  tmp = n & mask
-  guard tmp == 0
+  guard n & mask == 0
   separate = src.len
   if separate != 0
     guard separate == n

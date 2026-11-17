@@ -32,8 +32,7 @@ private fn qtre_layout(width height depth) -> groups unit work bound
   limit *= 2
   divmod(marks, spare, g, 127) ?
   limit += marks
-  marks = height * 2
-  limit = limit + marks + 16
+  limit = limit + height * 2 + 16
   guard limit <= 0x7fffffff
   return g, u, scratch, limit
 
@@ -105,8 +104,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
   neighbor = 0
   repeat
     i -= 1
-    j = i + 127
-    if j < bestAt
+    if i + 127 < bestAt
       best = next
       bestAt = nextAt
       next = 0x3fffffff
@@ -115,8 +113,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
       static for field in [bulk, best, next]
         field += 1
     j = i + 1
-    at = j * 8
-    cost = work.u32le[at]
+    cost = work.u32le[j * 8]
     cost += bulk
     guard cost <= next else current
     if cost <= best
@@ -138,8 +135,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     guard j == 1 else no_skip
     skip += 1
     select.le(skip, skip, 254, skip, 254)
-    at = (i + skip) * 8
-    skipcost = work.u32le[at]
+    skipcost = work.u32le[(i + skip) * 8]
     skipcost += 2
     guard i == 0 else repeated
     skipcost -= 1
@@ -156,8 +152,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     repeat = 1
     goto skip_or_bulk
     compare:
-    at = (i + repeat) * 8
-    cost = work.u32le[at]
+    cost = work.u32le[(i + repeat) * 8]
     cost = cost + unit + 1
     if i == 0
       cost += 1
@@ -203,8 +198,7 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit p
   start:
   pos +%= 1
   while i != width
-    at = i *% 8 +% 4
-    choice = work.u16be[at]
+    choice = work.u16be[i *% 8 +% 4]
     code = choice >> 8
     step = choice & 255
     write dst[edit pos] u8(code)

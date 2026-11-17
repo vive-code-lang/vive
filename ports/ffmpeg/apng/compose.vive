@@ -55,10 +55,8 @@ arithmetic checked
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
 fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear) -> written
   guard 0 < fw, 0 < fh, fw <= w, fh <= h
-  size = w -% fw
-  guard x <= size
-  size = h -% fh
-  guard y <= size
+  guard x <= w -% fw
+  guard y <= h -% fh
   total = w *% h
   total <<%= 2
   static for field in [canvas, out]

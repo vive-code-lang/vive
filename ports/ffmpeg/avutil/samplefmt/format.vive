@@ -38,13 +38,11 @@ fn sample_find(names input:bytes) -> fmt
   at = i * 5
   j = 0
   while j < n
-    off = at + j
-    left = names[off]
+    left = names[at + j]
     right = input[j]
     guard left == right else next
     j += 1
-  off = at + n
-  left = names[off]
+  left = names[at + n]
   guard left == 0 else next
   return i
   next:

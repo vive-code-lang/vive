@@ -84,8 +84,7 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
       out.u8[width] = ch
     next = p
     found = 1
-    i = (count & 0xffffffff) -% 1
-    if i < 0x7fffffff
+    if (count & 0xffffffff) -% 1 < 0x7fffffff
       space = 1
       goto advance
     space = 0

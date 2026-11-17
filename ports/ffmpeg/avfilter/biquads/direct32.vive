@@ -15,8 +15,7 @@ private fn di32_sum(edit x bx y by z bz u au v av:f32) -> out:f32
 fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix disabled big:word)
   let raw:word, a1 a2 b0 b1 b2 wet dry i1 i2 o1 o2 x y m term:f32
   n = dst.len
-  stage = n & 3
-  guard stage == 0
+  guard n & 3 == 0
   stage = cache.len
   guard 16 <= stage
   separate = src.len

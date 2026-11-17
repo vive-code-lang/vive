@@ -16,8 +16,7 @@ private fn rat_floor(bits) -> result
   integer:
   frac = (bits & 0xfffffffffffff) +% 0x10000000000000
   if exp >= 1075
-    shift = exp -% 1075
-    whole = frac <<% shift
+    whole = frac <<% exp -% 1075
     goto signed
   shift = 1075 -% exp
   whole = frac >>% shift
@@ -128,11 +127,9 @@ fn av_q2intfloat(edit n d) -> out
   exp <<= 23
   frac = scaled - 0x800000
   tmp = exp ^ frac
-  both = exp & frac
-  value = tmp ^ both
+  value = tmp ^ exp & frac
   tmp = value ^ sign
-  both = value & sign
-  raw = (tmp ^ both) & 0xffffffff
+  raw = (tmp ^ value & sign) & 0xffffffff
   bits:
   fp.from_bits(sample, raw) ?
   fp.bits(out, sample)

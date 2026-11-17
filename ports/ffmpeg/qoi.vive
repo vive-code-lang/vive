@@ -151,8 +151,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     r = r +% tmp -% 2 & 0xff
     tmp = op >> 2 & 0x03
     g = g +% tmp -% 2 & 0xff
-    tmp = op & 0x03
-    b = b +% tmp -% 2 & 0xff
+    b = b +% (op & 0x03) -% 2 & 0xff
     goto ready
     luma:
     qoi_next(..) else discard
@@ -160,14 +159,12 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     tmp = byte >> 4
     r = r +% dg +% tmp -% 8 & 0xff
     g = g +% dg & 0xff
-    tmp = byte & 0x0f
-    b = b +% dg +% tmp -% 8 & 0xff
+    b = b +% dg +% (byte & 0x0f) -% 8 & 0xff
     goto ready
     repeated:
     run = op -% 0xbf
     ready:
-    tmp = run *% components +% written
-    guard tmp <= limit else discard
+    guard run *% components +% written <= limit else discard
     qoi_pack(..) else discard
     qoi_hash(..) else discard
     owner.store(table, slot, px) else discard

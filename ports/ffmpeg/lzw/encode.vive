@@ -32,11 +32,9 @@ fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
 private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   total = held + width
   if little != 0
-    piece = code << held
-    bits = cache | piece
+    bits = cache | code << held
     guard total >= unit else keep
-    left = unit - held
-    cache = code >> left
+    cache = code >> unit - held
     if unit == 64
       write dst[edit pos] u64le(bits)
       goto advance
@@ -54,8 +52,7 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   left = unit - held
   excess = total - unit
   bits = cache << left
-  piece = code >> excess
-  bits |= piece
+  bits |= code >> excess
   mask = 1 << excess
   mask -= 1
   cache = code & mask
@@ -80,8 +77,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   guard prior <= size
   room = size -% prior
   room <<%= 1
-  request = n *% 3
-  guard request <= room
+  guard n *% 3 <= room
   i = 0
   guard last == 4096 else loop
   clear:
@@ -99,8 +95,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   key |= octet
   wanted = key <<% 12
   h = last *% 4051
-  at = octet *% 2039
-  h ^= at
+  h ^= octet *% 2039
   probe:
   h &= 8191
   at = h <<% 2
@@ -154,13 +149,11 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written
     cache >>= 8
     goto store
   guard 8 <= held else partial
-  shift = held -% 8
-  b = cache >>% shift
+  b = cache >>% held -% 8
   b &= 255
   goto store
   partial:
-  shift = 8 -% held
-  b = cache <<% shift
+  b = cache <<% 8 -% held
   b &= 255
   store:
   write dst[edit pos] u8(b)

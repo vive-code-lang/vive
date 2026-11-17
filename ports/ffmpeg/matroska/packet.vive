@@ -70,14 +70,11 @@ fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key bl
   invoke ebml_vint(src, block, stop, max, tn, w, ones) ?
   guard 0 < tn
   at = block +% w
-  room = stop -% at
-  guard 3 <= room
+  guard 3 <= stop -% at
   read src[edit at] u16be(raw) u8(flags)
-  room = flags & 0x70
-  guard room == 0
+  guard flags & 0x70 == 0
   if simple == 0
-    room = flags & 0x81
-    guard room == 0
+    guard flags & 0x81 == 0
     goto time
   keyval = flags >> 7
   time:
