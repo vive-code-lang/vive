@@ -554,3 +554,16 @@
 /logical-tiles/shared-tiles/xeon.json
 /logical-tiles/workers.json
 # end
+
+# evidence-2026-11-05/logical-surface-arithmetic-20261117.tar.gz
+/logical-arithmetic/admission.json
+/logical-arithmetic/caller.txt
+/logical-arithmetic/changed-roots.txt
+/logical-arithmetic/checked-differences.txt
+/logical-arithmetic/compare.lean
+/logical-arithmetic/counts.txt
+/logical-arithmetic/paired-specs.txt
+/logical-arithmetic/roots.txt
+/logical-arithmetic/timing.py
+/logical-arithmetic/worker-c.json
+# end
