@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9789c2d0edae185538fdbc4f323ad06bf5c378f8",
+  "reviewed_commit": "92de4397bb05257a9a5ab6f608aae60e59e13238",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review field projection for local mobile resources and record aliases in S-FRAME-001"
+  "review_reason": "Review logical provider frames, typed destructuring and static byte families"
 }

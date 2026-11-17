@@ -1,15 +1,17 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-procedure | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
+logical-declaration = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE
-                    | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]",
+                    | "static", "for", family-parameters, "in", family-rows,
                       NEWLINE, INDENT, logical-program, DEDENT ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+family-rows = "[", [ family-row, { ",", family-row } ], "]"
+            | "[", NEWLINE, { family-row, ",", NEWLINE }, [ family-row, NEWLINE ], "]" ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
-family-constant = CORE-NAME | INT ;
+family-constant = CORE-NAME | INT | STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -119,6 +121,8 @@ frame-guard = "guard", expression-list, [ "else", CORE-NAME | "->", CORE-NAME, "
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-provider = "extern", "c", [ "noescape" | "threadsafe" | "transfer" ], frame-word,
+                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, NEWLINE ;
 logical-signature = "(", [ logical-group, { ",", logical-group } ], ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
@@ -146,7 +150,7 @@ logical-line = ( ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]"
 logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", CORE-NAME, { CORE-NAME } ]
                     | "retry" | "repeat", [ expression ] | "if", logical-condition | "else" | "while", logical-condition
                     | "for", CORE-NAME, "in", expression
-                    | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]" ),
+                    | "static", "for", family-parameters, "in", family-rows ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-arm = ( INT | STRING | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
