@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "82150a15f61c8881e9b9337051e61655427b2a88",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement and qualify exact public-envelope returned Source calls after original-tool four-profile baseline; preserve normal visibility and original formal authority.",
+  "next_milestone": "Review and integrate Jeff arithmetic4a when published, pairedD263/C275, fresh affected build/checks; then S022 D264/C276 and checkpoint publication. Continue iteration-local ordinary resource design.",
   "milestones": [
     {
       "id": "S0",
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-MODULE-021 nested owning-call arguments qualified with retained evidence; public-envelope returned Source-call composition is next.",
+    "status": "Public-envelope returned Source-call composition passes focused/runtime/full gates with retained evidence. Integrate incoming ambient arithmetic source and D263, then publish S022 D264/C276.",
     "current_Core": {
-      "source_revision": "69fc44e9b95de4ac979cc1c0cd2cc76e174dbe29",
-      "build": "All five tools build0,76.407969263 seconds, stable HEAD.",
-      "limits": "Affected37 methods and independent176 Reference/352native gate pass. Latest full2856 remains at e7be1a941; no fresh full suite.",
-      "evidence": "docs/research/results/nested-owning-call-arguments-linux-20261117.json"
+      "source_revision": "5e3266e100a9a083c51a0b824da6cabd89470508",
+      "build": "All five tools build0,34.974328577 seconds, stable HEAD.",
+      "limits": "Focused44, representative48 Reference/96native and full2867 pass at recorded pins. Later merged retained-FP-input5b1 source has not yet been rebuilt locally; larger FP4a source not yet available on GitHub as last fetch.",
+      "evidence": "docs/research/results/public-envelope-call-returns-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -624,26 +624,16 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
-      "head_after": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
+      "revision": "cd266a079c41250b524ec7e28da0834bf8618ba3",
+      "head_after": "cd266a079c41250b524ec7e28da0834bf8618ba3",
       "stable_head": true,
       "actual_exit": 0,
-      "argv": [
-        ".venv/bin/python",
-        "-m",
-        "unittest",
-        "discover",
-        "-s",
-        "surface/tests",
-        "-p",
-        "test_*.py"
-      ],
-      "seconds": 447.1406878940179,
-      "tools_source_owner_declared": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
-      "methods": 2856,
-      "test_seconds": 443.359,
-      "evidence": "docs/research/results/public-envelope-returns-linux-20261117.json",
-      "scope": "Completed original e7be checkpoint; later port merge/postmerge checks are separate."
+      "methods": 2867,
+      "test_seconds": 386.214,
+      "seconds": 389.2112132770126,
+      "tools_source_owner_declared": "5e3266e100a9a083c51a0b824da6cabd89470508",
+      "evidence": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
+      "scope": "Before retained-input5b1/new arithmetic integration; warnings and historical timeout text retained, no cause inferred."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -689,11 +679,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Implement and qualify exact public-envelope returned Source calls after original-tool four-profile baseline; preserve normal visibility and original formal authority.",
+      "task": "Review and integrate Jeff arithmetic4a when published, pairedD263/C275, fresh affected build/checks; then S022 D264/C276 and checkpoint publication. Continue iteration-local ordinary resource design.",
       "design": "surface/design/public-envelope-call-returns.md",
-      "packet": "0caf9e9928423492acdac92b647052967c177adb",
-      "baseline": "8 APIs:4control0/4candidate expected S_UNSUPPORTED2, tools69fc",
-      "constraints": "Exact checked stored nominal, original take formal, scalar extras/prefix; public imported or local private checked Source callee. No Core representation/ABI or provider grant change."
+      "coordination": "D263 reserved Jeff, S022 D264; exact4a fetch returned128 notourref before publication.",
+      "constraints": "Preserve completed qualification pins and upstream history; never relabel full2867/runtime as new FP validation."
     },
     "retention": {
       "verified": [
@@ -1337,6 +1326,27 @@
       "retired_allocated_bytes": 1261568,
       "evidence": "docs/research/results/nested-owning-call-arguments-linux-20261117.json",
       "limits": "Writer/chain repeat10 reused contexts each; separate4 native-order traces. No fresh full suite, whole-task gain or native theorem."
+    },
+    "public_envelope_call_returns": {
+      "rule_reserved": "S-MODULE-022",
+      "edition_reserved": "0.1-draft.264",
+      "contract_reserved": 276,
+      "implementation": "5e3266e100a9a083c51a0b824da6cabd89470508",
+      "qualification": "cd266a079c41250b524ec7e28da0834bf8618ba3",
+      "actual_exit": 0,
+      "focused": 44,
+      "Reference": 48,
+      "native": 96,
+      "commands": 310,
+      "expected_exits": {
+        "0": 294,
+        "1": 8,
+        "2": 8
+      },
+      "retired_executables": 16,
+      "retired_allocated_bytes": 512000,
+      "evidence": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
+      "limits": "Representative public/imported runtime only; other visibility profiles/chain Source/Core-only. Old frozen refusal and additive qualification separate. No package/editor/whole-agent/native theorem gain."
     }
   },
   "history": {

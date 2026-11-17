@@ -1,33 +1,38 @@
 # Surface recovery state
 
-Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index;
-helpers prepare /tmp patches. No active build or runtime hold.
+Continue autonomously, no owner pause. Root Shahzad/Codex owns HEAD/index;
+helpers use /tmp. No active build, target or checkout hold.
 
-S-MODULE-021/D262/C274 nested stored owning call actuals is qualified. Tools
-69fc44e9b build0; focused37 pass0. Runtime82150a15f passes1,034 expected statuses
-(1,006 success/20 trust refusals1/eight owning-entry refusals2),176 Reference and
-352 native observations. Writer and chain each repeat ten reused contexts;
-four separate trace rows verify exact native sequences/prefixes. Forty
-executables retired (1,261,568 allocated bytes). [Verified evidence](../docs/research/results/nested-owning-call-arguments-linux-20261117.json).
-Original failed prebuilt unittest baseline remains distinct; no fresh full suite,
-complete-task token gain, performance result or general native theorem follows.
+Public-envelope returned Source calls (#445) are implemented at5e3266e10.
+All five tools build0; focused44 pass0. Receivercd266a079 passes310 expected
+statuses (294zero/eight trust1/eight S_ENTRY2),48 Reference/96 native over six
+reused contexts, representative public caller/imported callee only. Four visibility
+profiles and chain have separate Source/Core admission. Sixteen executables
+retired (512000 allocated bytes). Full2867 passes0 atcd266,386.214s unittest /
+389.211s supervisor, stable HEAD. [Verified evidence](../docs/research/results/public-envelope-call-returns-linux-20261117.json).
+The historical S020 public-source-call-return refusal remains frozen; new additive
+admission is separate. No package/editor/whole-task/native theorem gain follows.
 
-Public-envelope editor #443 is closed and retained. FP integration/D261/C273
-is merged and qualified separately. Latest full2856 remains at e7be1a941.
-The [stored-payload correction](../docs/research/stored-payload-guard-correction.md)
-preserves original receipts: opaque relay can succeed before selected match
-scalar guards; no before-helper timing credit.
+S021/D262/C274 nested owning actuals is published at733f740ef, #444 closed.
+Its176 Reference/352native and exact native-order trace receipts remain separate;
+40 executables retired1261568 allocated. Earlier public editor #443 and FP D261
+are complete. Payload guard correction preserves original malformed-value receipts.
 
-Next [public-envelope returned Source calls](design/public-envelope-call-returns.md).
-Independent packet0caf9e992 freezes six reused contexts, four admission-only
-visibility profiles and refusal neighbors. Actual original-tool baseline passes
-8 APIs: four controls0, four candidate S_UNSUPPORTED2. Implementation patch is
-prepared; component tests and representative runtime receiver are in preparation.
-Root owns integration/builds. Preserve exact nominal/original take formal,
-normal imported-public/local-private authority, scalar prefixes and nativeS_ENTRY.
-The old frozen public-source-call-return refusal remains historical; additive
-admission is separate. No new runtime/ABI/IR or provider rebinding authority.
+NEXT: integrate Jeff's next arithmetic source and D263/C275, then S022 D264/C276.
+Latest merged origin70961a954 includes retained ambient FP inputs5b1ac01d2 and
+ports/stdlib, but has not been rebuilt locally. Larger source4a131e84058066e8198ef38c50f335d1a8731e33
+was reported by Jeff; exact GitHub fetch returned128/notourref before publication.
+Read board after1572203769251500113 for publisher handoff; do not invent source
+or qualification. Prepared own authored spec patch:
+/tmp/vive-public-returned-source-calls-spec.patch (D264 based on D262; preserve
+incomingD263 text). Review exact incoming source, merge published main, build
+and run affected arithmetic/Surface checks. Completed full/runtime pins stay old.
 
-No owner pause. Minimum2x complete agent costs and broader resource/protocol/
-concurrency/native guarantees stay open. Core Lean cache retained for imminent
-builds; no owned Rust outputs.
+Then continue iteration-local ordinary acquisition design: one standalone private
+family, direct acquisition Result match in loop body, fully settled before every
+ordinary edge, no loop-carried new duty. CarrierReturnCases prepares independent
+packet/test-only sequential trace; no implementation or target result yet.
+Preserve header/helper/pending/using/carrier and public/imported exclusions.
+
+Core Lean cache remains needed for imminent builds; no owned Rust outputs.
+Minimum2x whole-agent cost and broader protocol/concurrency/native work stay open.
