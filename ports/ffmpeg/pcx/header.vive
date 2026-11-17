@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# PC Paintbrush stores the inclusive rectangle and a padded pitch for one plane.
+import ../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+namespace pcx
+
+fn read_header src:bytes -> width height bits planes pitch compressed xdpi ydpi
+  stage(results)
+  guard src.len >= 128
+  manufacturer = src[0]
+  guard manufacturer == 10
+  version = src[1]
+  guard version <= 5
+  compressed, bits = src[2], src[3]
+  xmin, ymin = src.u16le[4], src.u16le[6]
+  xmax, ymax = src.u16le[8], src.u16le[10]
+  guard xmin <= xmax, ymin <= ymax
+  width, height = xmax - xmin + 1, ymax - ymin + 1
+  xdpi, ydpi = src.u16le[12], src.u16le[14]
+  planes, pitch = src[65], src.u16le[66]
+  if bits == 1
+    guard 0 < planes, planes <= 4
+    goto stride
+  if planes == 3
+    guard bits == 8
+    goto stride
+  guard planes == 1
+  guard bits == 2 -> stride, four
+  four:
+  guard bits == 4 -> stride, eight
+  eight:
+  guard bits == 8
+  stride:
+  guard (width * bits + 7) >> 3 <= pitch
+
+fn encode_layout width height bits planes -> active pitch capacity
+  stage(results)
+  guard 0 < width, width <= 65535, 0 < height, height <= 65535
+  active = (width * bits + 7) >> 3
+  pitch = (active + 1) & 0xfffffffffffffffe
+  guard pitch <= 65535
+  capacity = 128 + pitch * planes * height * 2
+  if planes == 1
+    capacity += 769
+  guard capacity <= 0x7fffffbf
+
+# FFmpeg's palette is native-endian ARGB. The PCX wire contains RGB triples.
+fn write_palette palette:bytes edit dest:mutbytes, count big
+  i = 0
+  while i < count
+    color = palette.u32(big)[i * 4]
+    dest.u24be[i * 3] = color & 0xffffff
+    i += 1
+
+fn header_fields edit dst:mutbytes, width height bits planes pitch xdpi ydpi
+  invoke byte_fill dst 0 128 0 ?
+  dst.u24be[0] = 0x0a0501
+  dst[3] = bits
+  dst.u16le[8] = width - 1
+  dst.u16le[10] = height - 1
+  write dst[12] u16le(xdpi, ydpi)
+  dst[65] = planes
+  dst.u16le[66] = pitch
+
+fn read_palette src:bytes edit dst:mutbytes, count big
+  i = 0
+  if count == 2
+    dst.u32(big)[0] = 0xff000000
+    dst.u32(big)[4] = 0xffffffff
+    i = 2
+  while i < count
+    color = src.u24be[i * 3]
+    dst.u32(big)[i * 4] = color | 0xff000000
+    i += 1
+  at = i * 4
+  left = 1024 - at
+  invoke byte_fill dst at left 0 ?
