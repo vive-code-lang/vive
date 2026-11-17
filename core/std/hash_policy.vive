@@ -160,7 +160,8 @@ fn map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, duplica
     goto put
   cap = cells.capacity
   if !(top < cap)
-    chained_capacity_grow cap 2 else refused
+    growth = 2
+    chained_capacity_grow cap growth else refused
     rehash .. cap else refused
   i = top
   top = top +% 1
