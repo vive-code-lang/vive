@@ -21,6 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
+Peer production checkpoint: All 682 roots admit at `ef4852be1`. The eligible production count is 638,327 Surface / 846,883 Core (1.3267×), with 214,886 tokens still needed for 2×. The sixteen examples use 3,911 / 7,962. Direct floating results in MP3 and biquad kernels retained the C or full objects for six specialized bodies on M5 and Xeon. All 36 suite workers retained their C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#floating-return-expressions)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run
@@ -28,7 +29,8 @@ of 2,819 tests with two stale-support failures. Both support cases are corrected
 14 focused tests and an actual current-provider interface query pass. No later
 full-suite pass is claimed. [Raw evidence](docs/research/results/readonly-effects-linux-20261117.json) is Release/download/restore verified.
 
-Latest intake `56d7c08fc` is integrated at `9a74408a1`. Paired draft 242 / contract 254
+Latest intake `ea2bea726` preserves direct floating results alongside readonly
+admission. Paired draft 243 / contract 255
 retains both teams' clauses, including nested places, literal alternatives,
 complete calls, scalar tuples and typed floating expressions. The qualifying
 local tools remain `b10f`; later peer source retains its own evidence.

@@ -1,10 +1,14 @@
 # Specification changes
 
-## Draft 242 / contract 254 — enforce logical scalar readonly effects
+## Draft 243 / contract 255 — enforce logical scalar readonly effects
 
 Correction: concrete readonly checking also visits ordinary generic roots when the method table is empty. The frozen generic swap distinguishes source admission from the run path that already rejected it; explicit edit and Core controls remain unchanged. Three affected conformance entries retain that boundary.
 
 S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Focused runtime and package/cache checks pass at their recorded source/build pins; the original production calibration exposed a genuine missing hash edit annotation and two unstaged experiment fixtures. Their follow-up remains separate.
+
+## Draft 242 / contract 254 — floating results and families
+
+S-FRAME-001 accepts floating expressions in return positions and snapshots a tuple of declared floating places before assignment. A private finite float family checks the same arithmetic at both Core precisions.
 
 ## Draft 241 / contract 253 — typed floating expressions
 
@@ -4365,3 +4369,5 @@ Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure
 Interface review at `85c46ef24447e5e4d43b046ff7baf8594318bfcb`: Review typed floating expressions and bit-preserving copies in logical frames
 
 Interface review at `9a74408a178e1391d2cb8f78ac6207ff549016a8`: Reviewed readonly obligations and ordinary generic roots alongside retained nested fields, literal alternatives, complete calls, scalar tuples and typed floating expressions; both teams clauses preserved
+
+Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating expression results and private finite floating families in logical frames

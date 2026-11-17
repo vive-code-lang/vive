@@ -427,7 +427,8 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
     (arithmetic : WordArithmetic := .checked) : Except String Source.Declaration := do
-  let sig := h.declaration.procedure.get!.frame
+  let procedure := h.declaration.procedure.get!
+  let sig := procedure.frame
   let tokens ← if h.expression.isEmpty then lexFrame path source firstLine else do
     let s := h.expression[0]!.toSite
     pure ((if h.expression[0]!.text == "if" then h.expression
@@ -436,7 +437,12 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
     claimed.filter (fun p => ["word","bool"].contains p.ty && !fields.contains p.name) |>.map (·.name)
+  let floatParam ← if procedure.name.contains ':' then do
+    let d ← Core.declaredProc procedure.name
+    pure (if d.floatFamily then d.params.head? else none)
+    else pure none
   let logical : LogicalExits := {
+    floatParam
     arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)

@@ -177,7 +177,7 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
           staged := staged.push (n,n)
           continue
       let ty := (← placeType n).getD "word"
-      if ty != "word" then
+      if ty != "word" && !(← isFloatType ty) then
         let term := match e with | .propagate _ v => v | v => v
         if let .unary op _ := term then
           if op.text == "&" then
@@ -201,7 +201,7 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
         expressionTo n e
         staged := staged.push (n,n)
       else
-        let tmp ← freshWord
+        let tmp ← freshSlot ty
         expressionTo tmp e
         staged := staged.push (n,tmp)
     for (dst,src) in staged do
@@ -257,14 +257,17 @@ private def tupleAssign : Compile Unit := do
   if let some direct ← independentScalars destinations.toList exprs.toList then
     values := direct
   else
-    for e in exprs do
-      let tmp ← freshWord
+    for (dst,e) in destinations.zip exprs do
+      let tmp ← freshSlot ((← placeType dst).getD "word")
       expressionTo tmp e
       values := values.push tmp
   for (n,tmp) in names.toList.zip values.toList do
     let dst ← resolve n.text
     let dst ← if (← get).types.contains dst then pure dst else declare n "word"
-    emit n.toSite ["set",dst,tmp]
+    if ← isFloatType ((← placeType dst).getD "word") then
+      emit n.toSite ["dup",dst,tmp]
+      emit n.toSite ["clear",tmp]
+    else emit n.toSite ["set",dst,tmp]
 
 /-- Literal alternatives in one arm share its body and continuation. -/
 private def patterns : Compile (Array Token) := do

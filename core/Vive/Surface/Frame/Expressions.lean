@@ -66,8 +66,8 @@ private def resultPlace (dest : Option String) : Compile String :=
   | none => freshWord
 
 private def floatType? (place : String) : Compile (Option String) := do
-  let ty ← placeType place
-  return ty.filter fun t => t == "f32" || t == "f64"
+  let some ty ← placeType place | return none
+  return if ← isFloatType ty then some ty else none
 
 private def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do

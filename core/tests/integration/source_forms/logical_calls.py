@@ -37,20 +37,23 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private fn product<T:float>(x y:T) -> out:T = x * y
 private fn compute(val xb yb:word) -> out:f32
   let x y:f32
   fp.from_bits(x, xb) ?
   fp.from_bits(y, yb) ?
-  out = (x + y) * -y
+  return product<f32>(x + y, -y)?
 fn caller(val xb yb) -> narrow wide negzero
   let result:f32, x y z copy:f64
   result = compute(xb, yb)?
   narrow = result.bits
   fp.of_word(x, 5)
   fp.of_word(y, 2)
-  z = x / y - y
+  x, y = y, x
+  z = y / x - x
   wide = z.bits
   fp.of_word(z, 0)
+  z = product<f64>(z, x)?
   z = -z
   copy = z
   negzero = copy.bits

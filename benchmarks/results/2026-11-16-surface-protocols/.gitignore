@@ -1226,3 +1226,17 @@
 /entry-restoration/transpose-transpose_api.h
 /entry-restoration/transpose-trial.py
 # end
+
+# evidence-2026-11-05/logical-surface-float-results-20261117.tar.gz
+/float-results/Workers.lean
+/float-results/conformance.txt
+/float-results/final-caller.txt
+/float-results/final-count.txt
+/float-results/final-roots.txt
+/float-results/names.json
+/float-results/report.json
+/float-results/results-arm64.json
+/float-results/results-x86_64.json
+/float-results/spec.txt
+/float-results/suite.json
+# end

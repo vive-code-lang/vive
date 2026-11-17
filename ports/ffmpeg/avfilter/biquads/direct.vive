@@ -5,12 +5,7 @@ import finite.vive
 
 places: word
 
-private fn di_sum(edit x bx y by z bz u au v av:f64) -> result:f64
-  let term:f64
-  result = x * bx
-  static for (source, target) in [(y, by), (z, bz), (u, au), (v, av)]
-    term = source * target
-    result += term
+private fn di_sum(edit x bx y by z bz u au v av:f64) -> result:f64 = x * bx + y * by + z * bz + u * au + v * av
 
 private fn di_read(src dst:bytes, separate at big) -> raw
   if separate == 0
