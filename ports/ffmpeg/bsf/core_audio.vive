@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../../core/std/bit_reader.vive
+import padded_bits.vive
 
 places: word
 
@@ -29,22 +29,6 @@ fn bsf_dts_core(packet) -> skip used
 private table ac3_rates u16
   32 40 48 56 64 80 96 112 128 160 192 224 256 320 384 448 512 576 640
 end
-
-# The AVPacket bit-reader supplies zero padding after its logical end. Read
-# only the available portion and extend its field in registers.
-private fn core_bits(packet, edit pos, width) -> value
-  limit = packet.len
-  limit <<%= 3
-  if pos < limit
-    available = limit -% pos
-    real = min(available, width)
-    cur = pos
-    raw = bits_read(packet, edit cur, real)?
-    value = raw <<% (width -% real)
-    goto advance
-  value = 0
-  advance:
-  pos +%= width
 
 private fn core_octet(packet, pos) -> value
   if try bytes.load(value, packet, pos)
@@ -83,16 +67,16 @@ private fn eac3_map(packet, mode)
   repeat
     pos +%= 5
     width = 1
-    flag = core_bits(packet, edit pos, width)?
+    flag = bsf_read_padded(packet, edit pos, width)?
     if flag != 0
       pos +%= 8
     drop(flag)
     channels -%= 1
   until channels == 0
-  flag = core_bits(packet, edit pos, width)?
+  flag = bsf_read_padded(packet, edit pos, width)?
   if flag != 0
     width = 16
-    map = core_bits(packet, edit pos, width)?
+    map = bsf_read_padded(packet, edit pos, width)?
     pairs = map & 0x674
     count = bit_count(edit pairs)?
     singles = bit_count(edit map)?
