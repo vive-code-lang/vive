@@ -26,7 +26,7 @@ fn play_video_seek_tick(edit micros fn fd) -> frame
 # The display rectangle includes the sample aspect ratio and rounds width
 # down to an even pixel, with a minimum of one, just like its default window.
 fn play_video_window(width aspect_n aspect_d) -> display
-  guard 0 < width, width <= 2147483647
+  guard width in 1..2147483648
   n = aspect_n
   d = aspect_d
   if n != 0

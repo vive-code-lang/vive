@@ -82,7 +82,7 @@ private fn jpeg_progress_ac: jpeg_signature
     jpeg_huff(src, table, edit pos, edit byte, edit left, edit sym)?
     run = sym >> 4
     size = sym & 15
-    if size == 0
+    if !size
       if run != 15
         jpeg_eob(src, run, edit pos, edit byte, edit left, edit eob)?
         state[81] = eob
@@ -140,7 +140,7 @@ private fn jpeg_refine_ac: jpeg_signature
   jpeg_huff(src, table, edit pos, edit byte, edit left, edit sym)?
   zeros = sym >> 4
   size = sym & 15
-  if size != 0
+  if size
     guard size == 1
     jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
     mode = 1

@@ -39,13 +39,13 @@ private fn wide_quotient(hi lo c) -> out
       rem -%= c
       out ^= 1
     left -%= 1
-  until left == 0
+  until !left
 
 private fn positive_rescale(a b c mode) -> out
   if mode == 5
     bias = c >> 1
     goto multiply
-  if (mode & 1) == 0
+  if !(mode & 1)
     bias = 0
     goto multiply
   bias = c -% 1

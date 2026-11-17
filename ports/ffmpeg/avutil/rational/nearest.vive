@@ -52,7 +52,7 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
     field = 0
   while off != length
     dt = off + 4
-    if big == 0
+    if !big
       nextN = items.u32le[off]
       nextD = items.u32le[dt]
       goto unpack

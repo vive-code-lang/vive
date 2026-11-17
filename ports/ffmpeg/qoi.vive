@@ -68,7 +68,7 @@ private fn qoi_layout(w h components stride reverse cap) -> first
   guard row <= stride
   offset = (h - 1) * stride
   guard (offset + row) <= cap
-  if reverse == 0
+  if !reverse
     return 0
   return offset
 
@@ -181,7 +181,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     written +%= components
     left -%= 1
     guard left == 0, written != limit else continued
-    if reverse == 0
+    if !reverse
       row +%= stride
       goto start_row
     row -%= stride
@@ -334,7 +334,7 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   left -= 1
   guard left == 0 else next
   guard done != pixels else last_run
-  if reverse == 0
+  if !reverse
     row += stride
     goto start_row
   row -= stride

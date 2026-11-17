@@ -73,7 +73,7 @@ fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big)
     g <<%= 8
     value = value | g | b | 0xff000000
     pos = i <<% 2
-    if big == 0
+    if !big
       dest.u32le[pos] = value
       goto advance
     dest.u32be[pos] = value
@@ -100,7 +100,7 @@ fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   i = 0
   repeat
     pos = i <<% 2
-    if big == 0
+    if !big
       val = palette.u32le[pos]
       goto channels
     val = palette.u32be[pos]

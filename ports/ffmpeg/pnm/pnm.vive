@@ -12,7 +12,7 @@ fn pnm_layout(kind width height limit, edit size)
   row = width +% 7 >> 3
   goto extent
   color:
-  guard 0 < limit, limit <= 65535
+  guard limit in 1..65536
   row = width
   guard !(kind in [3, 6]) else rgb
   guard kind != 2 else depth

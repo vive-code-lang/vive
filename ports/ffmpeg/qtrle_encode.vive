@@ -8,7 +8,7 @@ arithmetic wrapping
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
 private fn qtre_layout(width height depth) -> groups unit work bound
   static for field in [width, height]
-    guard 0 < field, field <= 0x7fffffff
+    guard field in 1..0x80000000
   g = width
   if depth == 40
     divmod(g, spare, width, 4) ?
@@ -156,7 +156,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     cost = cost + unit + 1
     if i == 0
       cost += 1
-    if skip != 0
+    if skip
       guard cost < skipcost else use_skip
     code = 256 - repeat
     step = repeat
@@ -182,7 +182,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     drop(here)
     best += unit
     next += unit
-  until i == 0
+  until !i
 
 arithmetic checked
 
@@ -226,7 +226,7 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit p
       pos +%= unit
       at +%= unit
       copies -%= 1
-    until copies == 0
+    until !copies
     advance:
     i +%= step
   dst[pos] = 255

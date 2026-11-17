@@ -65,7 +65,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
     read src[edit pos] u32be(first)
   num = f >> 8 & 15
   stride = 0
-  while num != 0
+  while num
     b = num & 1
     b <<%= 2
     stride +%= b
@@ -132,7 +132,7 @@ arithmetic wrapping
 # The next sample inherits these clocks and the position immediately after the
 # current compressed packet. A negative composition offset may precede tick 0.
 fn mov_fragment_step(position size dts duration cts flags) -> next_pos next_dts pts key
-  guard 0 < size, size <= 0x7fffffff
+  guard size in 1..0x80000000
   static for (source, target) in [(size, position), (duration, dts)]
     room = 0x7fffffffffffffff - source
     guard target <= room
@@ -141,7 +141,7 @@ fn mov_fragment_step(position size dts duration cts flags) -> next_pos next_dts 
   next_pos = position + size
   next_dts = dts + duration
   pts = dts + cts
-  if (flags & 0x1010000) == 0
+  if !(flags & 0x1010000)
     key = 1
     return
   key = 0

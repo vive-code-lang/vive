@@ -54,7 +54,7 @@ private fn ac3_size(code sr) -> total
 
 private fn bit_count(edit bits) -> count
   n = 0
-  while bits != 0
+  while bits
     bits &= bits -% 1
     n +%= 1
   count = n
@@ -72,7 +72,7 @@ private fn eac3_map(packet, mode)
       pos +%= 8
     drop(flag)
     channels -%= 1
-  until channels == 0
+  until !channels
   flag = bsf_read_padded(packet, edit pos, width)?
   if flag != 0
     width = 16

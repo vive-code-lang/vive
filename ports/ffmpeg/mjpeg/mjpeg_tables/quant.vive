@@ -40,7 +40,7 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
     read src[edit pos] u16be(value)
     store:
     at = i <<% 1
-    if big == 0
+    if !big
       dst.u16le[at] = value
       goto sample
     dst.u16be[at] = value

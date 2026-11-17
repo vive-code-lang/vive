@@ -31,7 +31,7 @@ fn mov_media_header(src) -> scale duration
   guard version == 1
   read src[20] u32be(hz) u64be(ticks)
   done:
-  guard 0 < hz, hz <= 0x7fffffff
+  guard hz in 1..0x80000000
   return hz, ticks
 
 fn mov_track_id(src) -> track

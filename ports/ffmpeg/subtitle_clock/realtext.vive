@@ -43,7 +43,7 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
       guard found == 0
       drop(found)
       invoke attr_clock(job, 0, found, span) ?
-      if found != 0
+      if found
         sext(duration, span, 32)
       save_header(..) else allocation
       drop found, span

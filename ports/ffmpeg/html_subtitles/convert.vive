@@ -101,23 +101,23 @@ private fn close_font(job, stack:bytes, depth)
   prior_rgb = stack.u32le[at]
   invoke html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags) ?
   t = flags & 1
-  if t != 0
+  if t
     invoke output(job, 3, 0, 0) ?
   t = flags & 2
-  if t != 0
+  if t
     invoke output(job, 8, prior, 0) ?
   t = flags & 4
-  if t != 0
+  if t
     invoke output(job, 5, 0, 0) ?
   t = flags & 8
-  if t != 0
+  if t
     t = prior_rgb & 0xffffff
     invoke output(job, 4, t, 0) ?
   t = flags & 16
-  if t != 0
+  if t
     invoke output(job, 7, 0, 0) ?
   t = flags & 32
-  if t == 0
+  if !t
     return
   invoke output(job, 6, 0, last) ?
 
@@ -137,7 +137,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   goto less
   slash:
   closing = c == 47
-  if closing != 0
+  if closing
     likely = 1
   base = at + closing
   i = 0
@@ -190,7 +190,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
     word4 = buf.u32be[first]
     word4 |= 0x20202020
     guard word4 == 0x666f6e74 else unknown
-    if closing == 0
+    if !closing
       guard depth < 15 else eaten
       tmp = len - param
       width = tmp + 1

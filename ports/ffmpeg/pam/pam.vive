@@ -297,7 +297,7 @@ fn pam_decode(src, edit dst) -> written
   written = pixels
 
 private fn pam_put(dst, edit at text n)
-  while n != 0
+  while n
     write dst[edit at] u8((text & 255))
     text >>= 8
     n -%= 1

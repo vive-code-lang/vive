@@ -17,7 +17,7 @@ fn ogg_flac_ident(src, strict) -> channels rate bits bound following
   guard v == 0x43
   v = src[5]
   guard v == 1
-  if strict != 0
+  if strict
     guard n == 51
     v = src[6]
     guard v == 0
@@ -65,7 +65,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
 # AVStream; strict selection continues to identify each serial separately.
 fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group started base) -> count begun offset action
   let next len complete gp ch rate bits block headers
-  if (flags & 2) == 0
+  if !(flags & 2)
     return group, 1, base, 0
   if started == 0
     count = group + 1
@@ -156,7 +156,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
   phase = state.u64le[0]
   if phase == 0
     ch, hz, bps, block, rem = ogg_flac_ident(packet, strict)?
-    if strict != 0
+    if strict
       guard gp == 0
     if rem == 0
       rem = 0xffffffffffffffff
@@ -189,11 +189,11 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     guard gp == 0
     header_progress:
     guard rem != 0xffffffffffffffff else phase_update
-    if strict != 0
+    if strict
       guard 0 < rem
     rem -= 1
     guard strict != 0 else phase_update
-    if last == 0
+    if !last
       guard 0 < rem
       goto phase_update
     guard rem == 0
@@ -246,7 +246,7 @@ fn ogg_flac_pcm_footer(edit packet:mutbytes, strict) -> changed
 fn ogg_flac_finish(state:bytes, strict pending eos) -> samples
   guard state.u64le[0] == 2
   end = state.u64le[48]
-  if strict == 0
+  if !strict
     # The registered Ogg demuxer requires the first non-header packet.
     guard 0 < end
     goto done
@@ -345,7 +345,7 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
     items = end + 4
     pos = items
     saved = count
-    while saved != 0
+    while saved
       drop at, end
       at, end = ogg_string(src, pos)?
       remove = ogg_omit_tag(src, at, end, mask)?
@@ -375,7 +375,7 @@ private fn ogg_vendor(dst, at)
 fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
   let mask at end
   pos, entries, mask, kept, size = ogg_flac_comment_plan(native, channels)?
-  if exact == 0
+  if !exact
     size += 32
     kept += 1
   guard size <= 0x1000003
@@ -384,7 +384,7 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
   length = size - 4
   dst[0] = 0x84
   dst.u24be[1] = length
-  if exact == 0
+  if !exact
     dst.u32le[4] = 13
     out = 8
     ogg_vendor(dst, out)?
@@ -414,7 +414,7 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
     drop at, end
     entries -= 1
     goto entry
-  if exact == 0
+  if !exact
     write dst[edit out] u32le(21) u64be(0x656e636f6465723d)
     ogg_vendor(dst, out)?
     out += 13

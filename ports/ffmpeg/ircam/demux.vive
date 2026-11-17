@@ -9,7 +9,7 @@ extern c publish(job id channels rate bits alignment pad) = ff_vive_ircam_publis
 
 fn ircam_open(job, data:bytes, little channel_limit)
   let input_rate:f32, id bits
-  if little == 0
+  if !little
     read data[0] u32be(rate_bits, channels, tag)
     goto stream
   read data[0] u32le(rate_bits, channels, tag)

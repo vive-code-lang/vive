@@ -55,7 +55,7 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   start = 0
   scan = 0
   guard eos == 0 else duration
-  if last != 0
+  if last
     guard last == 0x8000000000000000 else duration
   scan = 1
   duration:

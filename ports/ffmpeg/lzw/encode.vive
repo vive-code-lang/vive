@@ -31,7 +31,7 @@ fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
 # each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
 private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   total = held + width
-  if little != 0
+  if little
     bits = cache | code << held
     guard total >= unit else keep
     cache = code >> unit - held
@@ -144,7 +144,7 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written
   lzw_emit(.., 1, 0, little, unit) ?
   bytes:
   guard held != 0 else done
-  if little != 0
+  if little
     b = cache & 255
     cache >>= 8
     goto store

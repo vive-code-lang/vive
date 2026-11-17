@@ -123,7 +123,7 @@ fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   end = stamp + duration
   srt_time(edit dst, edit pos, end)?
   split = pos
-  if present != 0
+  if present
     srt_position(edit dst, edit pos, side)?
   write dst[edit pos] u8(10)
   dst.u16be[pos] = 0x0a0a

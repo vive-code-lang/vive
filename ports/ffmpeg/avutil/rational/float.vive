@@ -8,7 +8,7 @@ places: word
 private fn rat_floor(bits) -> result
   sign = bits >> 63
   mag = bits & 0x7fffffffffffffff
-  if mag != 0
+  if mag
     exp = mag >> 52
     guard exp < 1023 else integer
     return 0 -% sign
@@ -68,7 +68,7 @@ private fn rat_log2_32(raw) -> out
   x = raw & 0xffffffff
   step = 16
   answer = 0
-  while step != 0
+  while step
     high = x >> step
     if high != 0
       x = high

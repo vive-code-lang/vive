@@ -94,7 +94,7 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   last = 0
   n = 0
   repeat
-    if little != 0
+    if little
       entry = frame.u32le[index]
       goto channels
     entry = frame.u32be[index]

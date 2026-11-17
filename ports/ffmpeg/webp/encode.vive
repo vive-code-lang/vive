@@ -185,7 +185,7 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   size = n -% 20
   dst.u32le[16] = size
   v = n & 1
-  if v != 0
+  if v
     dst[n] = 0
   total = n +% v
   size = total -% 8

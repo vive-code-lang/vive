@@ -21,7 +21,7 @@ private fn mkv_document(src, start end)
   guard word == 1
   id = 0x4285
   invoke ebml_field(src, start, end, id, fallback, word) ?
-  guard 0 < word, word <= 4
+  guard word in 1..5
   id = 0x42f2
   fallback = 4
   invoke ebml_field(src, start, end, id, fallback, word) ?
@@ -75,7 +75,7 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   id = 0x2ad7b1
   fallback = 1000000
   invoke ebml_field(src, a, b, id, fallback, tick) ?
-  guard 0 < tick, tick <= 0x7fffffffffffffff
+  guard tick in 1..0x8000000000000000
   id = 0x4489
   invoke ebml_find(src, a, b, id, x, y) ?
   guard x != 0 else advance
@@ -178,7 +178,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   id = 0x9f
   value = 1
   invoke ebml_field(src, subA, subB, id, value, height) ?
-  guard 0 < height, height <= 8
+  guard height in 1..9
   id = 0xb5
   invoke ebml_find(src, subA, subB, id, x, y) ?
   if x == 0

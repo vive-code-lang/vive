@@ -83,7 +83,7 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
     col = 0
     repeat
       front = patch.u32be[src_at]
-      if over != 0
+      if over
         back = canvas.u32be[dst_at]
         pixel = apng_over(front, back)?
         goto show
@@ -114,7 +114,7 @@ fn apng_mode(src:bytes, first w h fw fh ops clear) -> effective
       # including after a separate poster.
       guard fw == w, fh == h
       goto source
-    if (ops & 255) != 0
+    if ops & 255
       guard fw == w, fh == h else opaque
       # The stock demuxer marks a full BACKGROUND frame as a key packet. Its
       # decoder consequently displays the patch as-is, even with blend OVER.

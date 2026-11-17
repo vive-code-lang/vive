@@ -62,7 +62,7 @@ fn pnm_put_uint(dst:mutbytes, edit at, value)
   repeat
     at += 1
     divmod(n, digit, n, 10) ?
-  until n == 0
+  until !n
   cursor = at
   n = value
   repeat

@@ -2,7 +2,7 @@ places: word
 
 # The first byte supplies the VINT width before its remaining bytes arrive.
 private fn ebml_width(byte maximum, edit marker width)
-  guard 0 < maximum, maximum <= 8, 0 < byte
+  guard maximum in 1..9, 0 < byte
   marker = 128
   width = 1
   while byte < marker
@@ -25,7 +25,7 @@ fn ebml_vint(src, pos end maximum, edit value width ones)
   acc = byte & all
   p = pos +% 1
   bits = n -% 1
-  while bits != 0
+  while bits
     byte = src[p]
     acc <<%= 8
     acc ^= byte

@@ -135,7 +135,7 @@ fn ogg_stream_page(strict expected pending ended flags seq) -> next skip eos
   cont = flags & 1
   bos = flags & 2
   out = 0
-  if strict != 0
+  if strict
     guard ended == 0
     if expected == 0xffffffffffffffff
       guard bos == 2, seq == 0, cont == 0
@@ -180,7 +180,7 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
     goto last
   f = 1
   last:
-  if done != 0
+  if done
     f += eos << 2
   head = count + 27
   total = head + payload

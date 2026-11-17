@@ -212,7 +212,7 @@ fn webp_bank_info(bits) -> green bank
 # Build each prefix group once, preserving the bit position of its first pixel.
 fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   let gsize bank
-  guard 0 < groups, groups <= 65536
+  guard groups in 1..65537
   gsize, bank = webp_bank_info(bits)?
   needed = groups * bank
   cap = trees.len

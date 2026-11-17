@@ -10,7 +10,7 @@ fn webp_put(dst, edit pos, value width)
     at = pos >> 3
     offset = pos & 7
     old = 0
-    if offset != 0
+    if offset
       old = dst[at]
     byte = old +% (value <<% offset) & 255
     dst[at] = byte
@@ -40,7 +40,7 @@ arithmetic wrapping
 fn webp_literal(edit dst, edit pos, pixel variable shift)
   active = variable >> shift
   active &= 255
-  if active != 0
+  if active
     ch = pixel >> shift
     ch &= 255
     webp_reverse_entry(edit ch)?
@@ -53,7 +53,7 @@ fn webp_literal(edit dst, edit pos, pixel variable shift)
 fn webp_tree(edit dst, edit pos, first variable shift)
   active = variable >> shift
   active &= 255
-  if active == 0
+  if !active
     ch = first >> shift
     ch &= 255
     v = 1

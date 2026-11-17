@@ -77,10 +77,10 @@ fn vvc_annexb_config(src, job) -> width total status
   pos = 1
   static for field in [used, arrays, kind, count, size]
     field = 0
-  if has_ptl != 0
+  if has_ptl
     vvc_ptl(src, edit pos, job)?
   octet(src, edit pos, edit arrays)?
-  while arrays != 0
+  while arrays
     octet(src, edit pos, edit kind)?
     kind &= 31
     if kind != 12

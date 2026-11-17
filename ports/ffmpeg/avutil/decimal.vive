@@ -4,7 +4,7 @@ import ../../../core/std/ascii.vive
 # Write an optional sign followed by an unsigned magnitude, including zero.
 fn ff_decimal(dst:mutbytes, at magnitude negative:word) -> end:word
   pos = at
-  if negative != 0
+  if negative
     dst.u8[pos] = 45
     pos +%= 1
   return ascii_write_decimal(dst, pos, magnitude)?

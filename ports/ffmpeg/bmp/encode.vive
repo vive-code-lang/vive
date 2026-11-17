@@ -20,7 +20,7 @@ fn bmp_encode_depth(edit fmt) -> depth
 
 fn bmp_encode_layout(fmt width height) -> row stride header packet
   static for field in [width, height]
-    guard 0 < field, field <= 0x7fffffff
+    guard field in 1..0x80000000
   bits = fmt
   invoke bmp_bit_depth(bits) ?
   entries = fmt
@@ -105,7 +105,7 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     avail = min(available_src, avail)
     avail = min(avail, 1024)
     avail &= 0xfffffffffffffffc
-    if big == 0
+    if !big
       invoke bmp_palette_le(src[0,avail], dst[54,avail], count) ?
       goto complete
     invoke bmp_palette_be(src[0,avail], dst[54,avail], count) ?

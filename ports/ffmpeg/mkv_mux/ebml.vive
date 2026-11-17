@@ -18,7 +18,7 @@ fn ebml_put_be(dst, edit cursor, width value)
     dst[pos] = (bits & 255)
     bits >>= 8
     n -%= 1
-  until n == 0
+  until !n
   cursor +%= width
 
 # size VINTs reserve the all-ones payload for unknown length.
@@ -95,7 +95,7 @@ fn ebml_put_void(edit dst, edit cursor, total)
   ebml_put_id(edit dst, edit cursor, id)?
   ebml_put_vint(edit dst, edit cursor, width, size)?
   zero = 0
-  while size != 0
+  while size
     write dst[edit cursor] u8(zero)
     size -= 1
 
@@ -104,7 +104,7 @@ arithmetic checked
 fn ebml_uint_width(value) -> width
   computed = 1
   bits = value >> 8
-  while bits != 0
+  while bits
     computed += 1
     bits >>= 8
   return computed

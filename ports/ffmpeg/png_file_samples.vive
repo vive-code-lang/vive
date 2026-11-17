@@ -14,7 +14,7 @@ fn png_file_bits(layout) -> bits
   guard depth != 8 else valid
   if depth == 16
     guard color == 3 -> invalid, valid
-  if color != 0
+  if color
     guard color == 3
   guard !(depth in [1, 2]) else valid
   guard depth == 4
@@ -46,7 +46,7 @@ fn png_file_key(trans:bytes, layout ffmpeg) -> key
   mask -%= 1
   r = trans.u16be[0]
   r &= mask
-  if color == 0
+  if !color
     # FFmpeg 8.1.1 skips mono tRNS and compares expanded gray samples at
     # depths 2 and 4. Only zero can equal its unexpanded key in those depths.
     guard ffmpeg != 0 else gray_key
