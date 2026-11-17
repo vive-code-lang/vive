@@ -10,7 +10,7 @@ typedef struct VivePlaneSpan {
     size_t len;
 } VivePlaneSpan;
 
-static inline VivePlaneSpan vive_plane_span(int rows, int stride, size_t active)
+static inline VivePlaneSpan vive_plane_span(int rows, ptrdiff_t stride, size_t active)
 {
     ptrdiff_t last = (ptrdiff_t)(rows - 1) * stride;
     return (VivePlaneSpan){last < 0 ? last : 0, active + (size_t)(last < 0 ? -last : last)};
