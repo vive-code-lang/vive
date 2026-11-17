@@ -330,13 +330,11 @@ private fn merge(edit nodes, parent pos left right, edit free_node)
   nodes[left + 5] = value
   a = right + 1
   b = left + 6
-  length = 4
-  invoke word_copy_within nodes a b length ?
+  invoke word_copy_within nodes a b 4 ?
   a = right + 10
   if nodes[a] != 0
     b = left + 15
-    length = 5
-    invoke word_copy_within nodes a b length ?
+    invoke word_copy_within nodes a b 5 ?
   nodes[left] = 9
   count = nodes[parent]?
   count -= 1
@@ -355,8 +353,7 @@ private fn lend_left: lend_signature
   let n key child0:word
   a = child + 1
   b = a + 1
-  length = 4
-  invoke word_copy_within nodes a b length ?
+  invoke word_copy_within nodes a b 4 ?
   at = parent + pos
   key = nodes[at]?
   nodes[a] = key
@@ -367,8 +364,7 @@ private fn lend_left: lend_signature
   a = child + 10
   if nodes[a] != 0
     b = a + 1
-    length = 5
-    invoke word_copy_within nodes a b length ?
+    invoke word_copy_within nodes a b 5 ?
     b = sibling + 10 + n
     child0 = nodes[b]?
     nodes[a] = child0
@@ -465,12 +461,10 @@ private fn delete<K,V>(edit nodes, edit entries, edit needle, root, edit free_no
   right = nodes[at]?
   if 4 >= nodes[left]
     guard 4 < nodes[right] -> successor, merge
-  direction = 1
-  invoke extreme nodes left direction free_node replacement ?
+  invoke extreme nodes left 1 free_node replacement ?
   goto replace
   successor:
-  direction = 0
-  invoke extreme nodes right direction free_node replacement ?
+  invoke extreme nodes right 0 free_node replacement ?
   replace:
   nodes[node + 1 + pos] = replacement
   return
@@ -1376,10 +1370,8 @@ private fn tree_mut_attach<K,V,M,S>(take tree:BTreeMap<K,V>, take position:TreeM
 private fn tree_mut_all<K,V,M,S>(take tree:BTreeMap<K,V>) -> iter:BTreeIterMut<K,V,M,S> ! tree
   let front back:TreeSide, first last, position:TreeMutPosition
   view = &tree
-  direction = 0
-  tree_side_end view direction front first else bad_view
-  direction = 1
-  tree_side_end view direction back last else bad_front
+  tree_side_end view 0 front first else bad_view
+  tree_side_end view 1 back last else bad_front
   pack position ..
   tree_mut_attach .. ?
   return

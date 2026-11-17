@@ -344,12 +344,10 @@ fn append<T>(edit list donor:LinkedList<T>)
       guard m <= cap
       if n >= m
         invoke reserve list cap ?
-        direction = 0
-        invoke transfer donor list m direction ?
+        invoke transfer donor list m 0 ?
         return
       invoke reserve donor cap ?
-      direction = 1
-      invoke transfer list donor n direction ?
+      invoke transfer list donor n 1 ?
     invoke list_swap list donor ?
 
 fn split_off<T>(edit list, at) -> suffix:LinkedList<T>

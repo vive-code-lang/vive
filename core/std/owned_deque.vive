@@ -561,8 +561,7 @@ fn deque_resize_words(edit deq:Deque<word>, target value)
   fail
 
 fn deque_clear<T>(edit deq)
-  zero = 0
-  invoke deque_truncate deq zero ?
+  invoke deque_truncate deq 0 ?
   unpack deq ..
   head = 0
   pack deq ..
