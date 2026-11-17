@@ -1,0 +1,31 @@
+{
+  "schema": "iteration-private-phases-origins-1",
+  "status": "test contract attribution only; no new qualification",
+  "prior_transition_packet": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+  "license": "Apache-2.0 WITH LLVM-exception; repository LICENSE and NOTICE apply",
+  "references": {
+    "surface/tests/resources/buffered-writer/uncertainty/provider.vive": {
+      "git_blob": "8de394c793594b7694ca65ab748ffdaa5731caf7",
+      "sha256": "282544aff1c7c5ba7896c38f33a8be76e41bba72206e833d6482a00f6a56895c"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.c": {
+      "git_blob": "6bbeca2ab61c04f9e76a7e43e9ef99b02a480c68",
+      "sha256": "2614b857f41c46d9b9f69a78b6a0bef6eb694b530e5db771a02f7291172ce24a"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.h": {
+      "git_blob": "fefc2dabc249c76e0595dc6d6582ce2e876f6199",
+      "sha256": "e59803aae97fa0ee96b1311a600b1494a595cf869595a73d42fa0081fdd94022"
+    },
+    "surface/tests/modules/public-owning-contracts/sources.py": {
+      "git_blob": "96e030511a80c56d34f4d79a89dd1c4f741568e6",
+      "sha256": "760fdbff60e1be2ee1149628c4edc54fdbcf83bd966765f49d8c5ddca0ce9020"
+    }
+  },
+  "new": [
+    "private Source phase declarations and count/while/unrolled policy",
+    "Core test facade derived from exact old provider: remove retry/resolve APIs, rename raw callbacks bw_* to wp_*, add retained word index to open only",
+    "independent two-generation literal scripts, byte ledgers and ordered events",
+    "required but NOT supplied native multi-generation wp_* observer and pure scripted Reference implementation"
+  ],
+  "limits": "Old singleton W17 actor is reference contract only, neither linked nor credited for new generations. No generated Core/compiler output is an authored baseline."
+}

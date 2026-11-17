@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "98fc3a415b40ec241448c22cdfb62fbd32ce48f7",
+  "reviewed_commit": "773f6726cee0a7ff7923ada9784d5373d62e6f17",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2506,6 +2506,9 @@
       "path": "core/Vive/Surface/Ownership.lean"
     },
     {
+      "path": "core/Vive/Surface/Ownership/Iteration.lean"
+    },
+    {
       "path": "core/Vive/Surface/Effects.lean"
     },
     {
@@ -2597,7 +2600,13 @@
     },
     {
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
+    },
+    {
+      "path": "core/std/crc16.vive"
+    },
+    {
+      "path": "core/std/crc_msb.vive"
     }
   ],
-  "review_reason": "Reviewed S015 Counts preliminary private owner-first shape deferral, Pipeline actual stored-provider identity projection and Ownership exact private prototype/result/original named take-duty eligibility. Existing lowering/IR/ABI and S013 entry/body/settlement remain; tools46f96,88focus/runtime197expected32Reference64native atcfee and separate0833/cb9 authority89/90 pass. Full2874 remains pre-slice; preserve failures/adoptions and nominal/finalizer origins"
+  "review_reason": "Reviewed incoming shared std/crc16.vive and crc_msb.vive after ports-only773f merge; 4 actual library/consumer admissions0 on unchanged3555tools. No compiler/runtime/IR/ABI or language rule change; preserve D269/C281 and premerge3555 full2883/privatephase runtime pins, no new native/performance claim."
 }

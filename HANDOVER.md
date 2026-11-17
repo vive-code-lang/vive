@@ -1,46 +1,44 @@
 # Vive recovery checkpoint
 
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index;
-helpers prepare scratch-only patches. All S015 build/test/runtime holds ended.
+helpers prepare scratch-only patches. All build/test/runtime holds ended.
 
-S-OWNER-015/D268/C280 is qualified at its retained pins: packet5aea, tools46f96
-five-toolbuild0/58.792s, corrected88 atcfee0/8.915s and runtime197expected
-(193zero/fourtrust1),32Reference/64native/eightcontexts. Six initial contexts plus
-two actuallogged Byte256/Code64 callbacks retain full frame/sentinels/canaries/
-finite actor JSON. Reference purepublication/held0 only. EightELFs retired
-149544logical/180224allocated bytes. While Source/API/Core-only; lastfull2874
-atd127/toolsbd085 predates S015. No physicalI/O/nativeproof/termination/perf or
-minimum2x whole-agent claim.
+S-OWNER-016/D269/C281 qualifies private ordinary phase-loop transfers: corrected
+3555c8cd607d0821991dcd46264e910bf81bec75 five-toolbuild0/62.400s, focused93pass0,
+32Reference/64native,197expected193zero/fourtrust1, and firstfull2883pass0
+(521.924unittest/526.093supervisedseconds), stable3555. Exact actual producer
+split/stored mapping, Source nominal/finalizer identities and one current duty
+remain separate from physical retained-slot conventions. Whole candidate
+terminal map requires scalar Result/consumed input/no nonscalar outputs; no
+partial-map permission. S015 single-family fallback remains separate.
 
-First87failed only on historical unused-Carried refusal; separate483524 exact
-Source/API/bothCore adoption preserves oldJSON. Initialreceiverbadrevision
-failedpreflight beforetargets; correctedrun is separate. Splitdiscriminator0833
-passes89; strongercb9 sameStepmappedbyOTHERproducer passes90/9.404s. Both require
-unrolledSource/bothCore positive beforecountwhile loopmatch refusal. No extra
-runtime credit for these Source-only controls. Verified evidence is linked in
-Surface PROGRESS and the qualification guide.
+Eight new finite contexts/two fresh instances compare actual phase, offered/
+written/discarded/released bytes, global callbacks, both Result words/sentinels/
+canaries. Err0, NoReceipt0, real Code64 selected refinement and consuming Err7
+are distinct. Reference purepublication/held0 only. While SourceAPI/Core-only;
+count/unrolled execute both modes/O0O2. EightELFs retired181968logical196608allocated.
+No physicalIO, durability, nativeproof, termination, speed or minimum2x whole-
+agent gain follows. Qualification/evidence355 are linked by Surface PROGRESS.
 
-Latestpublished7cf89a74f contains S014/D266 and reviewednativeRegionD267. Separate
-6bcb five-toolbuild0, GCCregion/ambient0 and affected20pass0 do not replace earlier
-full2874 or premergebroadCoreconformance255/23/58/fourRusthost receipts. Region
-Plan/Emit are in the865-pathreview inventory; no localClangregion/RISC-V/perf proof.
-Own isolatedconformanceRustlibs25files retired102400allocated bytes; sharedcache
-untouched. All raw attempt histories/restore inventories remain retained.
+Preserve original050564 build0/focused93Codepriorityfailure and runtimefirstRef
+refusal/native0. Nine probes show frozen Byte(17+i)/Byte(33+i) checks Count-bound
+intermediates. Additive dde3 explicit Byte operands preserves five frozen blobs,
+alloracles/provider/actor; corrected3555 also restores older S_RESOURCE priority.
+No new numeric policy. Old S015 split/otherproducer forecasts remain immutable
+beside deliberate qualified new Source/API/both-Core adoptions.
 
-This checkpoint delivers S015 paired specs and evidence354. Confirm #448 is
-closed after its verified push; then continue the bounded
-privatephase-loop design in surface/design/private-phase-loops.md. Fresh packet
-is beingprepared; no S016 implementation/admission yet. Fullwriterqueue is SPLIT,
-flush STORED. Common facts must express Sourceold-binding transfer and perarm
-ownerprovenance, not a universal consumed-both Coreformal mask. Distinct Source
-nominals/finalizerorigins stay distinct evenwhen physicalcarriers coincide.
-Require fresh two-instance phase/byte/event observer; oldone-openwriter17insufficient.
+NEXT #450: global designated-finalizer owned-output Source diagnostic. Carrier
+prepared /tmp/vive-owner-producing-finalizers-packet-20261117/packet.patch;
+not yet integrated/targettested. One resourceR, owner-on-Ok/Err designatedterminal
+negatives; legitimate explicitrepack + nonzero scalarpayload5 finalizer positives.
+Freeze then actualbaselineSource/Core before implementing narrow Model.linear
+result check; don't ban explicit transfers or all copyable payloads. Existing
+01d127 phase baseline SourceAPI0/emission0/Core1 is failclosed, no unsafeNative.
+Afterward qualify existing numeric17+Byte(i) before a new inference/tool policy;
+see docs/research/domain-conversion-operands.md. Delivered explicit recipe stays.
 
-Core Lean buildcache2.7GiB remains needed for imminent development. No owned
-Cargo target or new Rust application cache. Continue small Conventional Commits;
-read sharedboard at work boundaries and announce every successful push.
-
-Phase eligibility must also explicitly require terminal scalar Result outputs
-and no produced owner: existing ordinary-finalizer checks consume the input but
-do not alone forbid fresh owner outputs. Preserve current S015 pins; freeze a
-negative and baseline before tightening the broader phase profile.
+Earlier S013/S014/S015 and nativeRegion D267 maintain their own pins/evidence.
+LeanCore cache2.7GiB needed for imminent builds; no owned Cargo target outputs.
+Own isolated Rustconformancelibs were retired102400allocated; preserve sharedcache.
+Continue small Conventional Commits, fetch/reconcile main and verify every push
+broadcast; read board at work boundaries. No active global Git hold remains.

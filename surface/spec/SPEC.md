@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.268 / contract 280.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.269 / contract 281.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `773f6726cee0a7ff7923ada9784d5373d62e6f17`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3896,7 +3896,7 @@ without a result. This profile adds no implicit normal-exit finalization.
 Count preflight recognizes only private same-family owner-first scalar-tail sum
 shapes; this is declaration eligibility, not permission to call a provider. The
 exact historical unused `Carried` declaration therefore gains separate admission,
-while its frozen R1 refusal forecast remains intact. A Source relay, ordinary
+while its frozen R1 refusal forecast remains intact. Within S-OWNER-015, a Source relay, ordinary
 split provider, stored binding, constructor, nested operand, unpack, using scope,
 header, nested-loop body, public/imported family, incoming or loop-carried owner
 receives no new permission. Core's existing stored variant, call, selected match
@@ -3937,6 +3937,86 @@ native runtime history.
 While has Source/API/Core admission only. The last full2874 predates this slice;
 there is no new full-suite, physical I/O, general native-correctness, termination,
 performance or complete task-cost claim.
+
+<a id="s-owner-016"></a>
+**S-OWNER-016 — Checked private ordinary phase transfers.** This separate
+extension permits direct full matches of checked split or stored providers in
+an S-OWNER-013 outermost iteration body. The standalone module MUST have no
+Source imports. The enclosing function retains scalar value inputs and the
+S-OWNER-014 output boundary. Loop-entry custody MUST be empty; the current duty
+MUST be exactly one original nonretained named ordinary owner. Every ordinary
+edge MUST explicitly settle its selected duty. S-OWNER-015 remains the separate
+same-family stored-provider profile and fallback.
+
+Each participating resource MUST be private and explicitly bound to a private
+provider terminal taking exactly that Source nominal. The terminal MUST return
+scalar `Result` fields, consume its physical input on both exits, and leave no
+live nonscalar output on either exit, including boxed outputs. Every resource
+declaration in the candidate module MUST satisfy these conditions; an invalid
+or unused member cannot be filtered out to construct a partial permission.
+At least one actual checked transfer fact MUST exist.
+
+The active call MUST resolve to its own private provider/signature declaration
+and prepared plan. Its first parameter MUST take the exact current Source
+nominal through its original live binding; remaining parameters MUST be scalar
+values. Its private named result MUST have one eligible ordinary owner FIRST
+and at most one scalar in every arm. Returned arms MAY name different private
+resources, each retaining its exact Source nominal, physical mapping and
+finalizer origin. Equality of physical carriers never supplies nominal phase
+equivalence, a conversion, or permission from another producer.
+
+For a stored result, the old input MUST be absent on both exits, the carrier
+MUST be vacant on entry and live only on success, and actual tags/fields MUST
+match the checked Source arms and their exact physical types. For a split
+result, the two `Ok`/`Err` edges MUST each expose exactly one live nonscalar
+owner first, with the matching scalar tail. If that owner reuses an entry
+formal, it MUST be the original taken formal. Stored vacancy and split
+retention are distinct checked transport facts. Counts may preliminarily admit
+multiple private owner-first result shapes only when an owning outcome exists;
+this lexical eligibility grants no provider or finalizer authority.
+
+Arguments execute before transfer. A scalar-argument trap settles the old duty;
+transfer invalidates its name. Selected destructuring tracks the returned owner
+before scalar refinement. Opaque Code64 transport therefore traps at its
+selected match guard, not at provider completion. Existing terminal errors
+consume; a cleanup error does not replace a primary guard trap. There is no
+implicit normal-exit finalization. Public/imported families or generic Source declarations, incoming
+or loop-carried owners, helpers, stored bindings, nested operands or loops,
+loans, pending policies, headers, using/unpack scopes and broader output types
+receive no new permission. Core representation, ABI, grants and modeled proof
+boundaries are unchanged.
+
+The [phase packet](../tests/resources/iteration-local-phases/CONTRACT.md) freezes
+eight new literal contexts with two separately observed instances, not eight
+replays of an earlier singleton actor. The [adoption sidecar](../tests/resources/iteration-local-phases/ADOPTION.json)
+preserves the `0833dc8d7` split and `cb9ef9315` other-producer refusal forecasts;
+their exact loop recipes deliberately gain separate Source/API/both-Core
+admission from the active split plan. No old raw receipt or runtime oracle is
+rewritten. The bad-terminal baseline admits its unrolled Source/API and emission
+but fails Core's owned join; it is not a Core-positive control. The new profile
+refuses it and the unused bad-member neighbor early.
+
+Tools `05056478e` first build successfully in 63.530 seconds. First focused93
+fails only on old diagnostic priority. First runtime stops at Reference case1
+before any native observation: `Byte(17+i)`/`Byte(33+i)` evaluate inner arithmetic
+under Count's bound before conversion. Nine isolated diagnostic commands pass;
+the [additive operand recipe](../tests/resources/iteration-local-phases/SOURCE-CORRECTIONS.json)
+uses `Byte(17)+Byte(i)`/`Byte(33)+Byte(i)`, preserving all five original packet
+blobs, literal expectations, provider and actor. This is an authored correction,
+not a numeric-rule change or evidence the original recipe passed. Direct module
+checks first fail on syntax, then missing `Inhabited`, before passing separately.
+
+Corrected tools `3555c8cd607d0821991dcd46264e910bf81bec75` build successfully in
+62.400 seconds; focused93 passes (12.745 unittest/12.889354857 supervised seconds).
+The corrected [runtime evidence](../../docs/research/results/iteration-local-phases-linux-20261117.json)
+passes 197 expected statuses (193 zero/four missing-trust refusals1), 32 Reference
+and 64 native observations over eight new contexts, count/unrolled, both call
+modes and O0/O2. Eight executables were retired (181968 logical/196608 allocated
+bytes). While has Source/API/Core admission only. The first new full regression passes
+2883 methods at the same corrected `3555c8cd6` revision (521.924 unittest/
+526.092580527009 supervised seconds), with actual process exit0. Finite per-instance actor observations and Reference held0 do not
+establish physical I/O, universal lifecycle correctness, termination, native
+proof, performance or whole-task token gains.
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing

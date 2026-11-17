@@ -1,0 +1,86 @@
+# New attributed test facade: index-aware fresh instances; wp_* observer NOT implemented here.
+resource Clean handle:word
+resource Dirty handle:word
+resource Uncertain handle:word
+sealed variant WriteState = Cleaned clean:Clean | DirtyLeft dirty:Dirty code:word | NoReceipt uncertain:Uncertain code:word
+
+private foreign trusted nounwind proc raw_open c wp_open in index:word handle?:word data?:word ok index handle data err index data
+private foreign trusted nounwind proc raw_queue c wp_queue in handle:word a:word b:word data?:word ok handle a b data err handle a b data
+# Ordinary refusal consumes the handle and publishes neither tag nor code.
+private foreign trusted nounwind proc raw_outcome c wp_flush_outcome in handle:word tag?:word code?:word ok handle tag code err -
+private foreign trusted nounwind proc raw_close c wp_close in handle:word data?:word ok data err data
+private foreign trusted nounwind proc raw_discard c wp_discard in handle:word data?:word ok data err data
+private foreign trusted nounwind proc raw_release c wp_release_unknown in handle:word data?:word ok data err data
+
+proc open_writer in index:word owner?:Clean data?:word ok index owner data err index data
+  locals handle:word
+  call raw_open index handle data else refused
+  pack owner handle
+  return ok
+refused:
+  return err
+end
+proc queue in owner:Clean a:word b:word next?:Dirty data?:word ok a b next err owner a b data
+  locals handle:word
+  unpack owner handle
+  call raw_queue handle a b data else refused
+  drop data
+  pack next handle
+  return ok
+refused:
+  pack owner handle
+  return err
+end
+proc flush_outcome in owner:Dirty state?:WriteState ok state err -
+  locals handle:word tag:word code:word clean:Clean dirty:Dirty uncertain:Uncertain
+  unpack owner handle
+  call raw_outcome handle tag code else refused
+  eq tag 0 -> cleaned check_dirty
+check_dirty:
+  eq tag 1 -> dirty_left unknown
+cleaned:
+  drop tag
+  drop code
+  pack clean handle
+  inject state Cleaned clean
+  return ok
+dirty_left:
+  drop tag
+  pack dirty handle
+  inject state DirtyLeft dirty code
+  return ok
+unknown:
+  drop tag
+  pack uncertain handle
+  inject state NoReceipt uncertain code
+  return ok
+refused:
+  return err
+end
+proc close_clean in owner:Clean data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  call raw_close handle data -> selected refused
+selected:
+  return ok
+refused:
+  return err
+end
+proc discard_dirty in owner:Dirty data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  call raw_discard handle data -> selected refused
+selected:
+  return ok
+refused:
+  return err
+end
+proc release_unknown in owner:Uncertain data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  call raw_release handle data -> selected refused
+selected:
+  return ok
+refused:
+  return err
+end

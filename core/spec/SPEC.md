@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.268 / contract 280.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.269 / contract 281.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `773f6726cee0a7ff7923ada9784d5373d62e6f17`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -655,6 +655,36 @@ native checks full finite handle/event/count/frame/sentinels. While Source/Core
 only; the earlier full2874 predates this slice. Original unused-sum forecast and
 first failed assertion, exact-pin preflight failure and later checks stay distinct.
 No physical I/O, termination, performance, complete task-cost or native proof follows.
+
+Surface [S-OWNER-016](../../surface/spec/SPEC.md#s-owner-016) separately
+admits bounded private ordinary phase transfers using each active provider's
+checked split or stored plan. Its complete private terminal map requires scalar
+Source Result fields, original physical input absent on both terminal exits and
+no live nonscalar terminal output, including boxes. Each selected transfer arm
+returns exactly its checked Source owner first and at most one scalar; split
+retention and stored vacancy remain distinct. Physical mapping need not be
+injective and never equates Source nominals or finalizer origins. One current
+named duty, empty loop entry and explicit settlement on all ordinary edges
+remain required. Preliminary count shapes and unrelated stored mappings grant
+no authority; the legacy S-OWNER-015 fallback remains separate.
+
+The unchanged `0833`/`cb9` split discriminator recipes gain deliberate additive
+Source/Core admission, preserving old refusal forecasts. The bad-terminal
+unrolled API/emission baseline fails the Core owned join; new phase eligibility
+refuses it early and rejects partial maps with an unused bad member. No Core
+instruction, representation, ABI, native owning entry, host grant or theorem
+changes. Corrected tools `3555c8cd6` build0, focused93 passes0, and the finite
+runtime passes197 expected statuses (193zero/four trust refusals1),32 Reference
+and64 native observations over eight new contexts/two instances, count/unrolled
+in both modes/O0/O2. Eight executables retire196608 allocated bytes. While is
+Source/API/Core-only. The first new full regression at the same corrected
+`3555c8cd6` revision passes2883 methods with actual exit0 (521.924 unittest/
+526.092580527009 supervised seconds). The original source
+operand failure before native execution and additive Byte-operand correction
+remain distinct from qualification. See the [paired rule](../../surface/spec/SPEC.md#s-owner-016)
+and [evidence](../../docs/research/results/iteration-local-phases-linux-20261117.json).
+Finite actor and held0 observations do not imply general native or external
+resource correctness, performance or complete task-cost gains.
 
 Every allocation identity in the modeled history has one live holder or a release receipt. Calls, saved caller frames, running children and returned children all participate in that accounting. A move transfers identity; copying a descriptor does not mint ownership. The System executable boundary rejects either return with a live heap owner.
 
@@ -3361,6 +3391,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Elaboration.lean](../Vive/Surface/Elaboration.lean) |
 | [core/Vive/Surface/Profiles.lean](../Vive/Surface/Profiles.lean) |
 | [core/Vive/Surface/Ownership.lean](../Vive/Surface/Ownership.lean) |
+| [core/Vive/Surface/Ownership/Iteration.lean](../Vive/Surface/Ownership/Iteration.lean) |
 | [core/Vive/Surface/Effects.lean](../Vive/Surface/Effects.lean) |
 | [core/Vive/Surface/Concurrency/Admission.lean](../Vive/Surface/Concurrency/Admission.lean) |
 | [core/Vive/Surface/Provider/Prepare.lean](../Vive/Surface/Provider/Prepare.lean) |
@@ -3392,6 +3423,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Driver.lean](../Vive/Surface/Driver.lean) |
 | [core/Vive/Surface/Driver/Protocol.lean](../Vive/Surface/Driver/Protocol.lean) |
 | [core/Vive/Surface/Resolve/Contracts.lean](../Vive/Surface/Resolve/Contracts.lean) |
+| [core/std/crc16.vive](../std/crc16.vive) |
+| [core/std/crc_msb.vive](../std/crc_msb.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

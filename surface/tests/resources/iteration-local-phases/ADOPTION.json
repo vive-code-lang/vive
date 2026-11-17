@@ -1,0 +1,23 @@
+{
+  "schema": "private-phase-admission-adoption-1",
+  "status": "Source/Core expectations frozen before S-OWNER-016 implementation targets; no new runtime oracle",
+  "rule": "S-OWNER-016",
+  "historical": {
+    "split": {"path":"surface/tests/resources/iteration-local-transitions/SPLIT-DISCRIMINATOR.json","revision":"0833dc8d7b6faaa7dae359aa5129088c3744e7a7","count_while":{"code":"S_RESOURCE","message_contains":"acquisition inside a loop requires a separate profile"}},
+    "producer": {"path":"surface/tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json","revision":"cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd","count_while":{"code":"S_RESOURCE","message_contains":"acquisition inside a loop requires a separate profile"}}
+  },
+  "new_admission": "The exact unchanged split recipes gain loop Source/API/both-Core admission from the active call's checked owner-transfer facts, never from a lexical shape or another producer's stored mapping. Preserve original JSON/refusal receipts and unchanged metadata identities.",
+  "finalizer_controls": {
+    "bad_using":{"recipe":"finalizer_outputs.source(treatment)","provider":"finalizer_outputs.provider()","baseline":"unrolled Source/API must admit; no unrolled Core-positive requirement","count_while":"S_RESOURCE"},
+    "unused_bad_member": {
+      "recipe":"sources.source(treatment) + source_append; provider=finalizer_outputs.provider()",
+      "source_append":"\nresource WriterUnused using bad_unused;\nbad_unused(take owner:WriterUnused)->Result[WriterDirty,Code] = bad_close;\n",
+      "baseline":"unrolled Source/API must admit; WriterUnused and WriterClean map to the same physical Clean but remain distinct Source names",
+      "count_while":"S_RESOURCE: the bad declaration cannot be filtered out to construct a partial eligible phase group"
+    }
+  },
+  "limits": [
+    "All original main cases, eight refusals, split/producer JSON and finalizer-output recipes remain byte-identical; this is explicit additive adoption, not a retroactive claim.",
+    "No new owning/host ABI, implicit terminal chain, nominal equivalence, Runtime/native history or performance/theorem claim."
+  ]
+}

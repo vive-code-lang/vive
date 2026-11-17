@@ -1,0 +1,46 @@
+{
+  "schema": "private-phase-finalizer-output-discriminator-1",
+  "status": "Independent additive fixture frozen before targets; not a global finalizer-policy change or accepted new profile",
+  "base": "sources.source(treatment), treatments unrolled/count/while; main same-Reader transition source/evidence remains unchanged",
+  "recipe": "finalizer_outputs.source(treatment); finalizer_outputs.provider()",
+  "source_changes": {
+    "resource_using": ["resource WriterClean using close_clean;","resource WriterClean using bad_close_source;"],
+    "new_private_prototype": "bad_close_source(take owner:WriterClean)->Result[WriterDirty,Code] = bad_close;",
+    "explicit_BODY": "Unchanged, still calls close_clean for WriterClean; bad_close_source is not explicitly invoked in the algorithm"
+  },
+  "actual_provider_contract": {
+    "name":"bad_close",
+    "formals":[
+      {"name":"owner","type":"Clean","entry":true,"ok":false,"err":false},
+      {"name":"next","type":"Dirty","entry":false,"ok":true,"err":false},
+      {"name":"code","type":"word","entry":false,"ok":false,"err":true}
+    ],
+    "body":"unpack original Clean handle; pack that word into a fresh owned Dirty result; return ordinary OK",
+    "error_exit":"code only, unreachable in this finite declaration; no original owner and no Dirty result",
+    "new_foreign_calls":0,
+    "semantic_limit":"A checked explicit A-to-B transfer is not an appropriate implicit terminal merely because its A input is consumed on both exits"
+  },
+  "current_baseline_hypotheses": {
+    "provider_Core":"Expected type-admissible; record actual first exit/diagnostic, not a claimed observation",
+    "unrolled_Source_API":"May admit under existing exact-input/result binding rules; unrun hypothesis, do not adjust fixture to force it",
+    "unrolled_emitted_Core":"NO positive requirement: an implicit trap path may leave fresh Dirty unhandled and fail ordinary Core admission. Preserve the first real result; no native execution is requested",
+    "count_while_Source":"Currently expected S_RESOURCE from existing multi-family/profile boundary; this earlier interception alone does not qualify the new terminal-output condition"
+  },
+  "prospective_phase_expectation": {
+    "positive_prerequisite":"The independent main phase packet with ordinary scalar finalizers must first admit under the deliberately implemented phase profile",
+    "count_while_Source":"Reject this candidate's bad terminal before granting iteration-phase custody, even though the BODY explicitly uses the good scalar closer",
+    "preferred_code":"S_RESOURCE",
+    "allowed_precise_reason":"A phase cleanup terminal must have scalar success/error contracts and no produced owning output; preserving old exact finalizer-origin and consuming-input checks is insufficient by itself",
+    "not_granted":"No implicit cleanup chain that consumes the fresh Dirty, no global ban on explicit owner-producing operations, no weakening of original stored/split or finalizer contracts"
+  },
+  "recording": [
+    "Freeze and save exact materialized Source/provider bytes, selected inputs/tools/revision and all first actual command exits/stdout/stderr before correction or interpretation.",
+    "Observe actual prepared bad_close_source input/output metadata if Source admission reaches it; input consumption alone must not be recorded as terminal safety.",
+    "No old unrolled Source or Core outcome is invented. Earlier count/while S_RESOURCE is not proof the new phase finalizer-output guard executed."
+  ],
+  "limits": [
+    "Only the prospective private phase-loop eligibility is under consideration. Existing same-Reader S-OWNER-015 and all original packets/pins remain unchanged.",
+    "No runtime, new actor, foreign callback, native ABI, implicit terminal chain, theorem, performance or whole-agent efficiency claim.",
+    "The pure Core transfer reuses a handle word but creates a new typed owned Dirty value; this is not a semantic claim that the writer actor actually changed phase or released a host resource."
+  ]
+}
