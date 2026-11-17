@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cde9d46ba4425bd73b2baa11eac9d14712505dd9",
+  "reviewed_commit": "223926a284c920b774468355e7977d194cefa700",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "S-FRAME-001 qualifies imported declaration families, nested static selection, FFmpeg host custody and exact tiled transposes"
+  "review_reason": "S-FRAME-001 evaluates a chained word assignment once and preserves every destination on refusal"
 }

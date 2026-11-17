@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 247 / contract 259 — shared scalar assignment
+
+S-FRAME-001 evaluates the expression in a chained word assignment once and publishes the resulting word to each named place on success. A refusal leaves the destinations at their values before publication.
+
 ## Draft 246 / contract 258 — reusable declaration families
 
 S-FRAME-001 allows a module to instantiate a directly imported family and select procedure statements using static booleans. Host leaves keep the instantiating module’s grant. The family definition remains a source dependency for incremental package builds.
@@ -4391,3 +4395,5 @@ Interface review at `3b79ca631c6b15cad2031a3af117295479060fae`: Review qualified
 Interface review at `b6fd3bc49316029cd0662464bfecf211abd35797`: S-FRAME-001 admits immutable table indexing and ordered iteration over declared rows with existing Core lookup and refusal behavior
 
 Interface review at `cde9d46ba4425bd73b2baa11eac9d14712505dd9`: S-FRAME-001 qualifies imported declaration families, nested static selection, FFmpeg host custody and exact tiled transposes
+
+Interface review at `223926a284c920b774468355e7977d194cefa700`: S-FRAME-001 evaluates a chained word assignment once and preserves every destination on refusal

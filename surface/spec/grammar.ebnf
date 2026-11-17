@@ -143,6 +143,7 @@ logical-field-group = CORE-NAME, "(", expression-list, ")" ;
 logical-condition = expression | "try", [ "invoke" ], frame-word, frame-arguments ;
 logical-line = ( ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
+                 | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, expression
                  | place, binary-op, "=", expression
                  | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression-list, [ frame-successors ]
