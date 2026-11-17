@@ -108,6 +108,28 @@ def omit_payloads(path, text):
         return match[0]
     return TABLE.sub(keep_declaration, text), removed
 
+def factored_sources(paths, baseline_paths):
+    """Charge new implementation modules once across the original roots."""
+    seen = set(paths)
+    pending = list(paths)
+    added = []
+    while pending:
+        path = pending.pop()
+        text = omit_comments((ROOT / path).read_text())
+        for target in re.findall(r"^import[ \t]+(\S+\.vive)[ \t]*$", text, re.M):
+            child = ((ROOT / path).parent / target).resolve()
+            if not child.is_relative_to(ROOT) or not child.is_file():
+                continue
+            name = child.relative_to(ROOT).as_posix()
+            if name in seen:
+                continue
+            seen.add(name)
+            pending.append(name)
+            if name not in baseline_paths:
+                added.append(name)
+    return sorted(added)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--working-tree", action="store_true", help="also count the current production implementations")
@@ -115,6 +137,7 @@ def main():
     paths = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", BASE,
                                      "--", "core/std", "ports"], cwd=ROOT, text=True).splitlines()
     paths = [p for p in paths if p.endswith(".vive") and not EXCLUDED_DIRECTORIES.intersection(Path(p).parts)]
+    baseline_paths = set(subprocess.check_output(["git", "ls-tree", "-r", "--name-only", BASE], cwd=ROOT, text=True).splitlines()) if args.working_tree else set()
     baseline = read_revision(BASE, paths)
     paths = [p for p in paths if not re.search(r"^module ", baseline[p], re.M)]
     physical = read_revision(SURFACE, paths)
@@ -155,6 +178,14 @@ def main():
             row["sketch"] = tokens(proposed)
             samples.update(row)
             print(path, row["core"], row["surface"], row["sketch"])
+    if args.working_tree:
+        helpers = factored_sources(paths, baseline_paths)
+        shared = 0
+        for path in helpers:
+            text, _ = omit_payloads(path, omit_comments((ROOT / path).read_text()))
+            shared += tokens(text)
+        totals["working_tree"] += shared
+        print(f"Eligible tokens in {len(helpers)} added shared modules: {shared}")
     if sketches:
         raise ValueError(f"unmatched sketches: {list(sketches)}")
     print(f"{len(paths)} physical files, {replaced} restored bodies, {tables} excluded payloads")
