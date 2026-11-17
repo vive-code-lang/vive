@@ -51,8 +51,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   guard rem == 0
   n = tags.len
   guard n <= 0xffffffb0
-  rem = n & 1
-  guard rem == 0
+  guard n & 1 == 0
   header = n + 54
   if tag == 0x4e4f4e45
     version = 0x41494646

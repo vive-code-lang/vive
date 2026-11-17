@@ -11,19 +11,15 @@ fn pcm_packet_size(align bits rate channels declared) -> size
   guard 0 < align, align <= 0x7fffffff
   max_samples = 0x7fffffff / align
   bitrate = declared
-  positive = bits - 1
-  guard positive < 0x7fffffff else estimate
-  positive = rate - 1
-  guard positive < 0x7fffffff else estimate
-  positive = channels - 1
-  guard positive < 0x7fffffff else estimate
+  guard bits - 1 < 0x7fffffff else estimate
+  guard rate - 1 < 0x7fffffff else estimate
+  guard channels - 1 < 0x7fffffff else estimate
   product = rate * channels
   ceiling = 0x7fffffffffffffff / bits
   guard product < ceiling else estimate
   bitrate = bits * product
   estimate:
-  positive = bitrate - 1
-  if positive < 0x7fffffffffffffff
+  if bitrate - 1 < 0x7fffffffffffffff
     count = bitrate / 80
     count = count / align
     guard count >= 1 else one

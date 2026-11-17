@@ -22,8 +22,7 @@ private fn pce_copy(packet, edit pos, edit dst, edit out, width)
 # Copy the PCE without its 3-bit syntax-element ID. The original and the
 # AudioSpecificConfig align independently before the byte-counted comment.
 private fn adts_pce(packet, start, edit dst) -> consumed side
-  pos = start <<% 3
-  body = pos +% 3
+  body = (start <<% 3) +% 3
   pos = body +% 10
   width = 21
   counts = bits_read(packet, edit pos, width)?
@@ -31,8 +30,7 @@ private fn adts_pce(packet, start, edit dst) -> consumed side
   static for index in [13, 9]
     k = counts >> index & 15
     five +%= k
-  k = counts & 15
-  five +%= k
+  five +%= counts & 15
   four = counts >> 7 & 3
   k = counts >> 4 & 7
   four +%= k
@@ -101,8 +99,7 @@ fn bsf_adts_plan(packet, has_asc initialized, edit dst) -> skip side reason
   bits = ((config >> 14) +% 1) <<% 11
   rate <<%= 7
   bits +%= rate
-  tag = chan <<% 3
-  bits +%= tag
+  bits +%= chan <<% 3
   dst.u16be[0] = bits
   offered = 2
   guard chan == 0 else done

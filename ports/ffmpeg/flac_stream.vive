@@ -104,32 +104,27 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
       pos +%= depth
       goto finish_plane
     if kind == 1
-      work = block *% depth
-      pos +%= work
+      pos +%= block *% depth
       goto finish_plane
     guard 8 <= kind
     if kind <= 12
       order = kind -% 8
       guard order <= block
-      work = order *% depth
-      pos +%= work
+      pos +%= order *% depth
       goto start_method
     guard 32 <= kind
     order = kind -% 31
     guard order <= block
-    work = order *% depth
-    pos +%= work
+    pos +%= order *% depth
     stage = 3
     lpc:
     field = 9
     target = pos +% field
     invoke bits_read(src, pos, field, value) else need_bits
-    work = value & 31
-    guard work <= 15
+    guard value & 31 <= 15
     work = value >> 5
     guard work < 15
-    work = (work +% 1) *% order
-    pos +%= work
+    pos +%= (work +% 1) *% order
     drop(value)
     start_method:
     stage = 4
@@ -143,8 +138,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     work = value & 15
     parts = 1 <<% work
     field = parts -% 1
-    field = block & field
-    guard field == 0
+    guard block & field == 0
     partSize = block >>% work
     guard order <= partSize
     part = 0
@@ -168,8 +162,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     field = 5
     target = pos +% field
     invoke bits_read(src, pos, field, value) else need_bits
-    work = value *% remaining
-    pos +%= work
+    pos +%= value *% remaining
     drop(value)
     goto next_partition
     symbol:
@@ -215,8 +208,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
   need_rice:
   # The unfinished partition requires at least a unary stop bit and param
   # remainder bits for each remaining symbol, in addition to the frame CRC.
-  work = (param +% 1) *% remaining
-  target = pos +% work
+  target = pos +% (param +% 1) *% remaining
   guard stage != 7 else need_bits
   target -%= 1
   need_bits:

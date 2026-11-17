@@ -18,8 +18,7 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   n = frame.len
   guard mainAt <= n
   payload = n - mainAt
-  room = 0xffffffffffffffff - old
-  guard payload <= room
+  guard payload <= 0xffffffffffffffff - old
   total = old + payload
   want = min(old, back)
   sum = want + payload

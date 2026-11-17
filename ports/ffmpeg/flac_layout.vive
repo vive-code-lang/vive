@@ -19,12 +19,10 @@ arithmetic wrapping
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
 private fn flac_string(src, edit pos, stop) -> text
   guard pos <= stop
-  left = stop - pos
-  guard 4 <= left
+  guard 4 <= stop - pos
   n = read_le32(src, pos)?
   first = pos + 4
-  left = stop - first
-  guard n <= left
+  guard n <= stop - first
   pos = first + n
   text = first
 
@@ -33,8 +31,7 @@ private fn flac_string(src, edit pos, stop) -> text
 # the codec's default in place.
 signature mask_signature(src, edit at, stop channels) -> mask
 private fn flac_mask_comment: mask_signature
-  i = stop - at
-  guard 34 < i
+  guard 34 < stop - at
   i = 0
   repeat
     c = src[at]

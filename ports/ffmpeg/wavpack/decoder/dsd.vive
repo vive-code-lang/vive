@@ -108,8 +108,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   at = start
   bytes = src.len
   if maximum >= 255
-    n = bytes - at
-    guard stop < n
+    guard stop < bytes - at
     invoke byte_copy(src[at,stop], prob[0,stop], copied) ?
     drop(copied)
     at += stop
@@ -186,10 +185,8 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row)
     cell -= 1
     cell <<= 1
     bytes.read(bound, sums, cell, u16le) else failed
-    n = bound * multiple
-    low = low + n & 0xffffffff
-  n = occur * multiple
-  high = low + n - 1 & 0xffffffff
+    low = low + bound * multiple & 0xffffffff
+  high = low + occur * multiple - 1 & 0xffffffff
   pack(interval, at, ..)
   dsd_normalize(src, edit interval)?
   return value
@@ -326,11 +323,9 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
     guard at < n else failed
   pack(range, at, ..)
   dsd_normalize(src, range) else range_failed
-  n = f <<% 3
-  pred +%= n
+  pred +%= f <<% 3
   byte <<%= 1
-  n = sample & 1
-  byte = (byte | n) & 255
+  byte = (byte | sample & 1) & 255
   sign = pred ^ sample
   sar(sign, sign, 31, 32)
   sign |= 1

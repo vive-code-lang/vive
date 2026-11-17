@@ -19,8 +19,7 @@ fn jfif_shape(src:bytes) -> skip size reason
     begin = 2
     ready:
     skip = begin
-    length = n -% begin
-    size = length +% 440
+    size = n -% begin +% 440
     reason = 0
     return
   reason = 2

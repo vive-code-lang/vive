@@ -22,8 +22,7 @@ fn amrnb_sparse_low(mode subframe index, edit signs) -> packed
     guard mode != 2 else two_pulses
     guard mode == 3 -> three_pulses, four_pulses
   track = index >> 3 & 8
-  tmp = subframe <<% 1
-  track +%= tmp
+  track +%= subframe <<% 1
   tmp = track
   invoke amrnb_track(tmp) ?
   invoke amrnb_track_pulse(index, tmp, a) ?

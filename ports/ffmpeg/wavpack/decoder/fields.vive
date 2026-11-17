@@ -98,8 +98,7 @@ arithmetic wrapping
 # words. Their medians, slow levels and rates arrive in two on-wire records.
 fn wv_median_fields(data, edit state, stereo)
   channels = stereo + 1
-  needed = channels * 6
-  guard data.len == needed
+  guard data.len == channels * 6
   ch = 0
   pos = 0
   while ch < channels

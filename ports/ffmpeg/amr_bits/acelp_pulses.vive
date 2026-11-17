@@ -65,8 +65,7 @@ private fn amrnb_pulse_triplet(code) -> low middle high
   divmod(high, rest, digits, 25) ?
   divmod(middle, low, rest, 5) ?
   low <<%= 1
-  bit = code & 1
-  low +%= bit
+  low +%= code & 1
   middle <<%= 1
   bit = code >> 1 & 1
   middle +%= bit
@@ -77,12 +76,10 @@ private fn amrnb_pulse_triplet(code) -> low middle high
 private fn amrnb_last_pair(code) -> low high
   bin = (code >> 2) *% 25 +% 12 >> 5
   divmod(high, low, bin, 5) ?
-  bit = high & 1
-  if bit != 0
+  if high & 1 != 0
     low = 4 -% low
   low <<%= 1
-  bit = code & 1
-  low +%= bit
+  low +%= code & 1
   high <<%= 1
   bit = code >> 1 & 1
   high +%= bit

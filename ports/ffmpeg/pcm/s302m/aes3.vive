@@ -28,8 +28,7 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate
   guard 4 < length
   bytes.read(h, packet, 0, u32be) ?
   payload = h >> 16
-  rest = payload +% 4
-  guard rest == length
+  guard payload +% 4 == length
   layout = (h >> 14 & 3) +% 1
   layout <<%= 1
   depth = h >> 4 & 3
@@ -162,8 +161,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
   if at != length
     mark = 0
     guard phase == 0 else pair
-    tmp = bits + 3
-    mark = 1 << tmp
+    mark = 1 << bits + 3
     pair:
     static for field in [first, second]
       get_native(src, at, .., field) ?

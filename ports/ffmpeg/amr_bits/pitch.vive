@@ -38,13 +38,11 @@ fn amrwb_pitch(mode subframe index base:word) -> lag fraction_plus_two next_base
   next_base = base
   quarters = base <<% 2
   if mode <= 1
-    delta = index <<% 1
-    quarters +%= delta
+    quarters +%= index <<% 1
     rounding = 2
     goto finish
   quarters +%= index
   rounding = 1
   finish:
   lag = quarters +% rounding >> 2
-  delta = lag <<% 2
-  fraction_plus_two = quarters +% 2 -% delta
+  fraction_plus_two = quarters +% 2 -% (lag <<% 2)
