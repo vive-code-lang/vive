@@ -4725,10 +4725,16 @@ There is no new ABI, default, representation or automatic normal-exit policy.
 The [optional-owner packet](../tests/modules/optional-owning-consumers/README.md)
 reuses the existing stored `Delivery` provider and matching control. The private
 and explicit public-facade baselines retain their earlier candidate refusals.
-The 20-method focused admission suite passes; independent Reference/native
-qualification remains pending. The original Ticket observer checks words,
-sentinels and Reference held elements, not exact native finalizer-call counts or
-external OS close behavior. Those limits are not removed by zero held elements.
+The 20-method focused admission suite passes. The
+[guarded receiver](../tests/modules/optional-owning-consumers/check.py) qualifies
+at `87b71c89c` with tools `67ae26ef9`: 112 Reference and 224 native observations
+across 32 private/public, control/candidate, placement/refinement and call-mode
+cells, with native O0/O2. The 14 contexts repeat retained inputs and additive
+guard/refinement controls; matrix repetitions are not independent histories.
+All 206 commands have their expected statuses, including eight native-entry
+`S_ENTRY` refusals. Reference observes both Result words and held0; native observes
+words, sentinels and canaries. Neither measures exact native finalizer/free counts
+or external OS close behavior. Zero held elements do not remove those limits.
 No native theorem, whole-agent cost or performance gain is established.
 
 <a id="s-module-006"></a>

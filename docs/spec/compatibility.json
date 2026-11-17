@@ -384,7 +384,7 @@
         "editor_qualification": "surface/tests/modules/public-owning-consumers/EDITOR-QUALIFIED.json"
       },
       "optional_owning_consumers": {
-        "status": "admission-pass-runtime-pending",
+        "status": "finite-source-reference-native-pass",
         "rule": "S-MODULE-017",
         "guide": "surface/tests/modules/optional-owning-consumers/README.md",
         "frozen_contract": "surface/tests/modules/optional-owning-consumers/CONTRACT.md",
@@ -396,7 +396,10 @@
         "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
         "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission.",
         "core_compatibility": "Existing typed case/match, stored carrier transfers, consumed-input exits and conditional selected cleanup. Entirely scalar sums retain copyable value behavior; no Core instruction, representation, word ABI, grant or proof change.",
-        "evidence_limits": "20 focused admission methods pass. Original private/public control-admit and candidate-refusal baselines remain distinct; independent Reference/native qualification pending. Existing Ticket observer sees words/sentinels/Reference held elements, not exact native finalizer counts or external OS close behavior. No native theorem, whole-agent cost or performance claim."
+        "evidence_limits": "20 focused admission methods pass. Guarded runtime: 112 Reference/224 native observations across 32 cells over 14 repeated placement/refinement contexts; 206 commands, 198 zero and eight expected native-entry S_ENTRY wrapper exits 2; process/outer exit 0. Original private/public baselines remain distinct. Reference observes both Result words and held0; native observes words/sentinels/canaries, not finalizer/free counts or OS/file effects. No independent-history inflation, native theorem, whole-agent cost or performance claim.",
+        "runtime_receiver": "surface/tests/modules/optional-owning-consumers/check.py",
+        "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+        "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f"
       }
     },
     {
@@ -1259,7 +1262,7 @@
         "editor_qualification": "surface/tests/modules/public-owning-consumers/EDITOR-QUALIFIED.json"
       },
       "optional_owning_consumers": {
-        "status": "admission-pass-runtime-pending",
+        "status": "finite-source-reference-native-pass",
         "rule": "S-MODULE-017",
         "guide": "surface/tests/modules/optional-owning-consumers/README.md",
         "frozen_contract": "surface/tests/modules/optional-owning-consumers/CONTRACT.md",
@@ -1271,7 +1274,10 @@
         "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
         "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission.",
         "core_compatibility": "Existing typed case/match, stored carrier transfers, consumed-input exits and conditional selected cleanup. Entirely scalar sums retain copyable value behavior; no Core instruction, representation, word ABI, grant or proof change.",
-        "evidence_limits": "20 focused admission methods pass. Original private/public control-admit and candidate-refusal baselines remain distinct; independent Reference/native qualification pending. Existing Ticket observer sees words/sentinels/Reference held elements, not exact native finalizer counts or external OS close behavior. No native theorem, whole-agent cost or performance claim."
+        "evidence_limits": "20 focused admission methods pass. Guarded runtime: 112 Reference/224 native observations across 32 cells over 14 repeated placement/refinement contexts; 206 commands, 198 zero and eight expected native-entry S_ENTRY wrapper exits 2; process/outer exit 0. Original private/public baselines remain distinct. Reference observes both Result words and held0; native observes words/sentinels/canaries, not finalizer/free counts or OS/file effects. No independent-history inflation, native theorem, whole-agent cost or performance claim.",
+        "runtime_receiver": "surface/tests/modules/optional-owning-consumers/check.py",
+        "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+        "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f"
       }
     },
     {
@@ -7059,7 +7065,7 @@
       "editor_qualification": "surface/tests/modules/public-owning-consumers/EDITOR-QUALIFIED.json"
     },
     "optional_owning_consumers": {
-      "status": "admission-pass-runtime-pending",
+      "status": "finite-source-reference-native-pass",
       "rule": "S-MODULE-017",
       "guide": "surface/tests/modules/optional-owning-consumers/README.md",
       "frozen_contract": "surface/tests/modules/optional-owning-consumers/CONTRACT.md",
@@ -7071,7 +7077,10 @@
       "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
       "scope": "Optional-owner arm extension to private S-MODULE-015/public S-MODULE-016 consumers. At least one finalized ordinary owner arm overall; every arm has at most two direct scalar/ordinary-resource fields and at most one owner. Empty/scalar-only arms create no resource duty; entire envelope remains linear. Exact checked storage mapping, one explicit take, scalar extras/output, Source body, closure and finalizer authority remain; no nested/pending/extra-owner/inference/constructor/native-ABI permission.",
       "core_compatibility": "Existing typed case/match, stored carrier transfers, consumed-input exits and conditional selected cleanup. Entirely scalar sums retain copyable value behavior; no Core instruction, representation, word ABI, grant or proof change.",
-      "evidence_limits": "20 focused admission methods pass. Original private/public control-admit and candidate-refusal baselines remain distinct; independent Reference/native qualification pending. Existing Ticket observer sees words/sentinels/Reference held elements, not exact native finalizer counts or external OS close behavior. No native theorem, whole-agent cost or performance claim."
+      "evidence_limits": "20 focused admission methods pass. Guarded runtime: 112 Reference/224 native observations across 32 cells over 14 repeated placement/refinement contexts; 206 commands, 198 zero and eight expected native-entry S_ENTRY wrapper exits 2; process/outer exit 0. Original private/public baselines remain distinct. Reference observes both Result words and held0; native observes words/sentinels/canaries, not finalizer/free counts or OS/file effects. No independent-history inflation, native theorem, whole-agent cost or performance claim.",
+      "runtime_receiver": "surface/tests/modules/optional-owning-consumers/check.py",
+      "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+      "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f"
     }
   }
 }

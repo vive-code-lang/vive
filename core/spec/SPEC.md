@@ -333,10 +333,13 @@ fields; a no-owner arm provides no resource for cleanup. The frontend retains
 exact stored identity, linear envelope transfer, selected payload guards and
 conditional finalizer obligations. Entirely scalar outcomes stay copyable.
 No Core instruction, case/exit semantics, representation, word ABI, grant or
-modeled-machine proof changes. The 20-method focused admission suite passes;
-independent Reference/native qualification is pending. Word/sentinel and held0
-observations alone would not establish native exact-finalizer counts or OS
-once-close behavior.
+modeled-machine proof changes. The 20-method focused admission suite passes.
+The finite [receiver](../../surface/tests/modules/optional-owning-consumers/check.py)
+at `87b71c89c` / tools `67ae26ef9` reports 112 Reference and 224 native observations
+across 32 cells, repeating 14 placement/refinement contexts. This does not extend
+the modeled-machine/native correspondence boundary. Reference held0 and native
+word/sentinel/canary observations do not establish native exact-finalizer/free
+counts or OS once-close behavior.
 [Surface optional-owner rule](../../surface/spec/SPEC.md#s-module-017).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)

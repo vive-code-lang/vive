@@ -28,10 +28,15 @@ checks. Full 2,823 tests,682production roots and nine warm-cache commands pass
 at the recorded pins. Preserve those original baselines and failure receipts.
 The declaration comparison is 23 explicit / 16 default / 15 type-hole tokens; no meaningful
 or minimum 2x gain is established. Broader inference and compiler/task costs stay
-open under #434. Next deliver the bounded
-[incoming owning-sum helper](tests/modules/incoming-owning-sums/CONTRACT.md) under
-[#435](https://github.com/vive-code-lang/vive/issues/435), preserving the existing
-Result/product consumers and Source-only owner ABI.
+open under #434. Private incoming stored-sum consumers
+[#435](https://github.com/vive-code-lang/vive/issues/435), explicit returning arms
+[#436](https://github.com/vive-code-lang/vive/issues/436), public shared policies
+[#437](https://github.com/vive-code-lang/vive/issues/437) and normal editor/freshness
+[#438](https://github.com/vive-code-lang/vive/issues/438) are delivered at their
+recorded pins. Current [optional-owner consumers](tests/modules/optional-owning-consumers/README.md)
+under [#439](https://github.com/vive-code-lang/vive/issues/439) now qualify through
+focused admission and the finite Reference/native gate at recorded pins. Preserve existing
+Result/product contracts and the Source-only owner ABI.
 Coordinate shared compiler paths with Jeff, freeze independent behavior before
 implementation, and keep public custody/error policy explicit. Wider loan,
 owning-carrier and protocol coverage must be qualified independently. Prefer a
@@ -52,8 +57,9 @@ S-MODULE-015 now qualifies private explicit consumers of already stored owning
 named sums: 65 focused tests and 52 Reference / 104 native observations over
 13 contexts at `c1db61819`, with unchanged transfer, selected cleanup and Core
 operations. [Verified evidence](../docs/research/results/incoming-owning-sums-linux-20261117.json)
-keeps first failures and corrected receipts separate. Public/native owning input,
-normal edit/freshness and complete agent costs remain independent follow-ups.
+keeps first failures and corrected receipts separate. Public Source policy reuse
+(#437) and normal editor/freshness (#438) are separately delivered; native owning
+entry remains excluded and complete agent costs remain open.
 
 S-OUTCOME-014 now qualifies the explicit-return arm form,
 `Tag(payload) => return value;`, normalized to the existing one-statement arm.
@@ -64,11 +70,15 @@ scope/depth, original return sites, selected-only evaluation and ordinary cleanu
 implicit return, arbitrary unbraced statements and full match expressions are
 not selected by this step. Matched scalar and equally factored owner-composition pairs save six Source
 tokens each; runtime/size/complete-task benefit is not established.
-Next baseline public Source-only stored-sum policy reuse through a shared
-public library and two scalar clients, with exact closed APIs, nominal/finalizer
-authority and native S_ENTRY. This is a bounded candidate, not a native owning
-ABI or a selected general incoming-carrier convention. Continue beyond the open
-minimum 2x whole-task goal rather than treating punctuation savings as its gate.
+The shared public policy/two-client boundary (#437) and its normal editor
+transaction (#438) now qualify separately. The current bounded extension is
+optional ownership (#439): empty/scalar-only arms reuse the exact stored Delivery
+mapping while the whole envelope remains linear. Its 20 focused methods and
+112 Reference / 224 native observations now pass at `87b71c89c` / tools `67ae26ef9`.
+The matrix repeats 14 contexts and does not observe native finalizer/free counts
+or OS close effects. Native owning ABI and broader incoming conventions remain
+excluded. Continue beyond the open minimum
+2x whole-task goal rather than treating punctuation savings as its gate.
 
 ## Shared lowering mechanisms: next implementation
 
