@@ -175,7 +175,7 @@ private fn spectral_tuple(edit data:bytes, edit pos cap:word, edit table vectors
 
 # One caller-local GetBitContext spans every window in the band. If an ESC
 # sequence fails, earlier writes remain and the caller's public index stays put.
-fn aac_spectral_band(edit data:bytes, start:word, edit cap:word, edit table vectors cubes:bytes, edit out:mutbytes, groups:word, edit length book scale big:word) -> end_pos:word, overflow:word
+fn aac_spectral_band(edit data:bytes, start:word, edit cap:word, edit table vectors cubes:bytes, edit out:mutbytes, groups:word, edit length book scale big job:word) -> end_pos:word, overflow:word
   let pos g i base at lanes bad:word
   pos = start
   bad = 0
@@ -197,7 +197,7 @@ fn aac_spectral_band(edit data:bytes, start:word, edit cap:word, edit table vect
   scaled:
   guard book == 11 -> escape_scale, next
   escape_scale:
-  invoke spectral_finish_window(out, base, length, scale, big) ?
+  invoke spectral_finish_window(out, base, length, scale, big, job) ?
   next:
   g = g +% 1
   goto window

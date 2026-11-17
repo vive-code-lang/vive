@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../dsp_words.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+# Short windows start 128 coefficients apart, including when their groups span
+# several windows. Only a completed entropy band advances FFmpeg's bit cursor.
+family AACSpectrumBlock(kind)
+  places: word
+  arithmetic wrapping
+  extern c noescape band job, dst:mutbytes, windows width book index -> result = ff_vive_aac_block_{kind}_band
+  extern c noescape noise job, dst:mutbytes, index -> result = ff_vive_aac_block_{kind}_noise
+  extern c noescape pulses job, dst:mutbytes -> result = ff_vive_aac_block_{kind}_pulses
+
+  fn aac_spectrum_block_{kind}(job:word, edit groups offsets types:bytes, edit coefficients:mutbytes, edit windows group_count bands entry_width big has_pulses:word) -> status:word
+    let span rest last dst count book low high result:word
+    divmod span rest 1024 windows ?
+    invoke aac_u16_at offsets bands big last ?
+    i = 0
+    while i < windows
+      dst = (i * 128 + last) << 2
+      count = (span - last) << 2
+      invoke byte_fill coefficients dst count 0 ?
+      i += 1
+    group = base = index = 0
+    while group < group_count
+      length = groups[group]
+      sfb = 0
+      while sfb < bands
+        invoke aac_band_load types index entry_width big book ?
+        invoke aac_u16_at offsets sfb big low ?
+        next = sfb + 1
+        invoke aac_u16_at offsets next big high ?
+        width = high - low
+        at = base + low
+        if book == 0 || book >= 14
+          window = 0
+          while window < length
+            dst = (at + window * 128) << 2
+            count = width << 2
+            invoke byte_fill coefficients dst count 0 ?
+            window += 1
+        else if book == 13
+          window = 0
+          while window < length
+            start = (at + window * 128) << 2
+            count = width << 2
+            invoke noise job coefficients[start,count] index result ?
+            if result != 0
+              return result
+            drop(result)
+            window += 1
+        else
+          start = at << 2
+          count = 0
+          if length != 0
+            count = ((length - 1) * 128 + width) << 2
+          invoke band job coefficients[start,count] length width book index result ?
+          if result != 0
+            return result
+          drop(result)
+        drop(book)
+        drop(low)
+        drop(high)
+        sfb += 1
+        index += 1
+      base += length << 7
+      group += 1
+    if has_pulses != 0
+      invoke pulses job coefficients result ?
+      if result != 0
+        return result
+    let final_status:word
+    invoke spectral_post job groups offsets types coefficients group_count bands entry_width big final_status ?
+    return final_status

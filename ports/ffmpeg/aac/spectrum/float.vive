@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import spectral.vive
+import block.vive
+instantiate AACSpectrumBlock(float)
+places: word
+
+private ambient scale_value f32.mul
+extern c noescape finish_esc job, dst:mutbytes, scale = ff_vive_aac_block_float_scale
 
 private fn spectral_mul(raw factor:word) -> result:word
   let value scale product:f32
   fp.from_bits(value, raw) ?
   fp.from_bits(scale, factor) ?
-  fp.mul(product, value, scale)
+  invoke scale_value value scale product ?
   fp.bits(result, product)
   return
 
@@ -34,19 +40,9 @@ fn spectral_raw(edit out:mutbytes, edit at:word, edit vectors cubes:bytes, index
   invoke aac_dsp_store32(out, at, big, raw) ?
   return
 
-fn spectral_finish_window(edit out:mutbytes, base length:word, edit scale big:word)
-  let at n raw result:word
-  at = base
-  shl(n, length, 2)
-  n = n +% base
-  loop:
-  guard at < n else done
-  invoke aac_dsp_load32(out, at, big, raw) ?
-  invoke spectral_mul(raw, scale, result) ?
-  invoke aac_dsp_store32(out, at, big, result) ?
-  at = at +% 4
-  drop(raw)
-  drop(result)
-  goto loop
-  done:
-  return
+fn spectral_finish_window(edit out:mutbytes, base length scale big job:word)
+  width = length <<% 2
+  invoke finish_esc job out[base,width] scale ?
+
+fn spectral_post(job:word, edit groups offsets types:bytes, edit coefficients:mutbytes, edit group_count bands width big:word) -> status:word
+  return 0
