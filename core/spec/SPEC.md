@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.261 / contract 273.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f18afdd4a05406e7b3f714495aa3a72353c4a144`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.262 / contract 274.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `82150a15f61c8881e9b9337051e61655427b2a88`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -393,6 +393,19 @@ uses the four checked snapshots and retained candidate actor; it changes no Core
 contract, instruction, ABI or grant. It adds no fresh full-suite, cost or native
 correspondence claim and is not evidence from an old unflushed control.
 [Surface public-nominal rule](../../surface/spec/SPEC.md#s-module-020).
+
+Surface S-MODULE-021 materializes a direct checked stored-envelope result in an
+existing taking call position. The frontend preserves left-to-right exactly-once
+evaluation, protects the selected temporary before later arguments and transfers
+that same physical place once at outer invocation. Existing Core calls, typed
+nominals, consumed-input masks, match and selected cleanup remain sufficient
+representation targets; no Core instruction, ABI, grant or proof is changed.
+Opaque transfer does not add payload refinement before Source destructuring.
+The finite gate at `82150a15f` / tools `69fc44e9b` passes 176 Reference and
+352 native observations with separate writer/chain and native-order cohorts.
+Core admission precedes execution. This is not general native correspondence,
+a fresh full suite, performance or complete-task cost evidence.
+[Surface nested-argument rule](../../surface/spec/SPEC.md#s-module-021).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

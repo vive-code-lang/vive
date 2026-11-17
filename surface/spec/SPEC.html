@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.261 / contract 273<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f18afdd4a05406e7b3f714495aa3a72353c4a144">f18afdd</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.262 / contract 274<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/82150a15f61c8881e9b9337051e61655427b2a88">82150a1</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -4215,6 +4215,50 @@ normal producer <code>9e6d4027c</code>; the additive
 preserves that distinction. These are finite saved-phase/editor observations,
 not new histories, a fresh full suite, complete task cost or a native theorem.
 Different guard failure locations still do not independently prove helper entry.</p>
+<p><a id="s-module-021"></a>
+<strong>S-MODULE-021 - Nested stored owning call arguments.</strong> An ordinary checked
+Source procedure call MAY supply a direct procedure-call result to an existing
+explicit <code>take</code> parameter of the same exact stored named owning sum. The nested
+result MUST have a checked stored provider mapping and the bounded shape admitted
+by S-MODULE-015/016/017. Checked Source nominal identity and resolved producer
+origin are required; equal physical layouts or an unresolved call are insufficient.
+Existing signatures, visibility/public closure and defining-module finalizer
+and provider authority remain binding.</p>
+<p>Arguments MUST evaluate exactly once in authored left-to-right order. After a
+nested call successfully returns its physical envelope, that argument acquires
+an internal cleanup duty before any later argument evaluates. An inner refusal
+publishes no result temporary. A later argument trap MUST clean only the current
+selected owner and preserve its ordinary refusal, including when a consuming
+cleanup terminal itself reports an error. Only after every argument completes
+does the outer invocation transfer the temporary once to its <code>take</code> formal and
+remove the caller's cleanup duty. The original consumed name cannot be reused.
+Named bindings, matches and direct returns retain their existing custody paths;
+this rule does not introduce a second duty for their results.</p>
+<p>Opaque stored-envelope materialization MUST NOT add an eager scalar-payload
+refinement. Selected scalar fields retain their existing checks on destructive
+matching/binding; a relay may return the opaque envelope before those checks.
+The <a href="../../docs/research/stored-payload-guard-correction.md">causal correction</a>
+also applies to malformed Code64 controls. Independent effect traces are needed
+to establish evaluation order; terminal counts alone do not prove helper entry.</p>
+<p>Only direct resolved procedure-call actuals in checked taking positions qualify.
+Raw resources, constructors, split/Result/product results, borrowed or pending
+payloads, additional-owner shapes and inferred ownership contracts remain outside
+this extension. Existing loop restrictions, live-owner/selected-profile budgets,
+callgraph depth/acyclicity and ordinary type/ownership checks still apply. It
+changes neither the separate direct-return profiles nor native owning-entry
+refusal (<code>S_ENTRY</code>); no new grammar, Core representation or native ABI is granted.</p>
+<p>The <a href="../tests/modules/owning-call-arguments/CONTRACT.md">independent packet</a>
+freezes explicit-binding controls, writer publications and separate observable
+ordering traces before target admission. Implementation is recorded at
+<code>69fc44e9b</code>: all five tools build and 37 focused methods pass. The separate
+receiver at <code>82150a15f</code> passes 1,034 expected statuses (1,006 success, 20 missing-trust
+refusals1, eight owning-entry refusals2). Writer and chain cohorts each reuse
+80 Reference / 160 native observations; the separate trace cohort adds
+16 Reference / 32 native observations with exact native tag sequences and trap
+prefixes. These are repetitions of ten reused writer contexts and four controlled
+trace rows, not additional independent histories. Forty executables were retired
+(1,261,568 allocated bytes). No fresh full suite, complete-task token benefit,
+performance gain or general native theorem follows.</p>
 <p><a id="s-module-006"></a>
 <strong>S-MODULE-006 - Bounded read-only byte libraries.</strong> The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked
@@ -6162,5 +6206,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f18afdd4a05406e7b3f714495aa3a72353c4a144 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 82150a15f61c8881e9b9337051e61655427b2a88 -->
 </body></html>

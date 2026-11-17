@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.261 / contract 273.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f18afdd4a05406e7b3f714495aa3a72353c4a144`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.262 / contract 274.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `82150a15f61c8881e9b9337051e61655427b2a88`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4903,6 +4903,55 @@ normal producer `9e6d4027c`; the additive
 preserves that distinction. These are finite saved-phase/editor observations,
 not new histories, a fresh full suite, complete task cost or a native theorem.
 Different guard failure locations still do not independently prove helper entry.
+
+<a id="s-module-021"></a>
+**S-MODULE-021 - Nested stored owning call arguments.** An ordinary checked
+Source procedure call MAY supply a direct procedure-call result to an existing
+explicit `take` parameter of the same exact stored named owning sum. The nested
+result MUST have a checked stored provider mapping and the bounded shape admitted
+by S-MODULE-015/016/017. Checked Source nominal identity and resolved producer
+origin are required; equal physical layouts or an unresolved call are insufficient.
+Existing signatures, visibility/public closure and defining-module finalizer
+and provider authority remain binding.
+
+Arguments MUST evaluate exactly once in authored left-to-right order. After a
+nested call successfully returns its physical envelope, that argument acquires
+an internal cleanup duty before any later argument evaluates. An inner refusal
+publishes no result temporary. A later argument trap MUST clean only the current
+selected owner and preserve its ordinary refusal, including when a consuming
+cleanup terminal itself reports an error. Only after every argument completes
+does the outer invocation transfer the temporary once to its `take` formal and
+remove the caller's cleanup duty. The original consumed name cannot be reused.
+Named bindings, matches and direct returns retain their existing custody paths;
+this rule does not introduce a second duty for their results.
+
+Opaque stored-envelope materialization MUST NOT add an eager scalar-payload
+refinement. Selected scalar fields retain their existing checks on destructive
+matching/binding; a relay may return the opaque envelope before those checks.
+The [causal correction](../../docs/research/stored-payload-guard-correction.md)
+also applies to malformed Code64 controls. Independent effect traces are needed
+to establish evaluation order; terminal counts alone do not prove helper entry.
+
+Only direct resolved procedure-call actuals in checked taking positions qualify.
+Raw resources, constructors, split/Result/product results, borrowed or pending
+payloads, additional-owner shapes and inferred ownership contracts remain outside
+this extension. Existing loop restrictions, live-owner/selected-profile budgets,
+callgraph depth/acyclicity and ordinary type/ownership checks still apply. It
+changes neither the separate direct-return profiles nor native owning-entry
+refusal (`S_ENTRY`); no new grammar, Core representation or native ABI is granted.
+
+The [independent packet](../tests/modules/owning-call-arguments/CONTRACT.md)
+freezes explicit-binding controls, writer publications and separate observable
+ordering traces before target admission. Implementation is recorded at
+`69fc44e9b`: all five tools build and 37 focused methods pass. The separate
+receiver at `82150a15f` passes 1,034 expected statuses (1,006 success, 20 missing-trust
+refusals1, eight owning-entry refusals2). Writer and chain cohorts each reuse
+80 Reference / 160 native observations; the separate trace cohort adds
+16 Reference / 32 native observations with exact native tag sequences and trap
+prefixes. These are repetitions of ten reused writer contexts and four controlled
+trace rows, not additional independent histories. Forty executables were retired
+(1,261,568 allocated bytes). No fresh full suite, complete-task token benefit,
+performance gain or general native theorem follows.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

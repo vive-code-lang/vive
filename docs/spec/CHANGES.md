@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 262 / contract 274 — nested stored owning call arguments
+
+S-MODULE-021 permits a direct checked procedure-call result in an existing
+explicit take position of the exact same stored named owning sum. Argument
+results gain temporary selected-owner cleanup after success and before later
+arguments; transfer occurs once at outer invocation. Existing nominal/provider
+identity, public closure, finalizers, loop/profile/resource budgets and native
+owning-entry exclusions remain. Opaque payload refinement stays at selected
+match bindings. Core instructions, representation, ABI, grants and proof scope
+are unchanged. No grammar migration is required; existing explicit-binding
+controls retain their behavior. Tools69fc44e9b build0; focused37 pass0. Separate
+receiver82150a15f passes1,034 expected statuses,176 Reference/352 native including
+exact native order traces. Reused contexts, chain repetitions and controlled
+trace rows remain distinct. Forty executable ELFs retired (1,261,568 allocated
+bytes). No fresh full suite, whole-agent gain or native theorem is claimed.
+
 ## Draft 261 / contract 273 — ambient floating operations
 
 VC-013 extends private native arithmetic to binary64, current-mode casts, comparisons, integral rounding and mandatory fused multiply-add. A closed expression over typed FP inputs can use the host compiler’s contraction settings. The portable operations and their nearest-even admission retain their existing semantics. See the [native environment differential](../../core/tests/integration/ambient_f32/check.py).
@@ -4601,3 +4617,5 @@ Interface review at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`: Reviewed S-MODUL
 Interface review at `71188affb74724e1adf06cf2445fa10b6fa7849f`: Reviewed S-MODULE-019 exact private Source returned-call signatures, formal origins and existing acyclic/depth and custody authority
 
 Interface review at `f3c0b31ec48d5437bccb89efe6f5c0555266efa7`: Reviewed S-MODULE-020 public-nominal formal return deferral and exact typed custody authority; retained private profiles and reviewed additive std/adler32 from the port merge
+
+Interface review at `82150a15f61c8881e9b9337051e61655427b2a88`: Reviewed S-MODULE-021 checker operand identities, immediate selected cleanup and shared lowering plans in both Source routes; unchanged Core representation and ABI; focused37 and independent runtime1034 pass at recorded pins
