@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 AudioSpecificConfig for the AAC decoder. The common MPEG-4 header
+# reads a copy of the cursor. Commit its bit count only after validating the rate.
+places: word
+arithmetic wrapping
+
+extern c bits job width -> value = ff_vive_aacasc_bits
+extern c skip_bits job width = ff_vive_aacasc_skip
+extern c remaining job -> count = ff_vive_aacasc_remaining
+extern c position job -> count = ff_vive_aacasc_position
+extern c error_code kind -> status = ff_vive_aacasc_error
+extern c message job kind detail = ff_vive_aacasc_message
+extern c object_type job -> kind = ff_vive_aacasc_object
+extern c rate_index job -> index = ff_vive_aacasc_rate
+extern c extension_flags job -> sbr ps = ff_vive_aacasc_extensions
+extern c set_flags job sbr ps = ff_vive_aacasc_set_extensions
+extern c set_short job value = ff_vive_aacasc_short
+extern c warned_short job = ff_vive_aacasc_warned_short
+extern c pce_layout job alignment -> status = ff_vive_aacasc_pce
+extern c default_layout job channel -> status = ff_vive_aacasc_default
+extern c channel_count job -> count = ff_vive_aacasc_channels
+extern c output_layout job -> status = ff_vive_aacasc_output
+extern c mpeg4_header job sync -> consumed = ff_vive_aacasc_header
+extern c restore_header job = ff_vive_aacasc_restore
+extern c config_body job kind -> status = ff_vive_aacasc_body
+extern c debug_config job = ff_vive_aacasc_debug_config
+extern c debug_bytes job count = ff_vive_aacasc_debug_bytes
+extern c open_bits job size -> status = ff_vive_aacasc_open
+extern c decode_config job -> status = ff_vive_aacasc_decode
+
+private fn error_resilient object -> enabled
+  return object == 17 || object == 19 || object == 20 || object == 23
+
+private fn protection job -> status
+  ep = bits(job, 2)?
+  if ep != 0
+    message job 2 ep ?
+    return error_code(1)?
+  return 0
+
+fn aac_layout_ga job alignment channel live -> status
+  short = bits(job, 1)?
+  set_short job short ?
+  sbr, ps = extension_flags(job)?
+  if short != 0 && sbr == 1
+    message job 0 0 ?
+    if live != 0
+      warned_short job ?
+    set_flags job 0 0 ?
+  depends = bits(job, 1)?
+  if depends != 0
+    skip_bits job 14 ?
+  extension = bits(job, 1)?
+  object = object_type(job)?
+  if object == 6 || object == 20
+    skip_bits job 3 ?
+
+  if channel == 0
+    skip_bits job 4 ?
+    ret = pce_layout(job, alignment)?
+    if (ret >> 63) != 0
+      return ret
+  else
+    ret = default_layout(job, channel)?
+    if ret != 0
+      return ret
+  channels = channel_count(job)?
+  sbr, ps = extension_flags(job)?
+  if channels > 1
+    set_flags job sbr 0 ?
+  else if sbr == 1 && ps == (0 - 1)
+    set_flags job sbr 1 ?
+  if live != 0
+    ret = output_layout(job)?
+    if ret != 0
+      return ret
+
+  object = object_type(job)?
+  er = error_resilient(object)?
+  if extension != 0
+    if object == 22
+      skip_bits job 16 ?
+    else if er != 0
+      flags = bits(job, 3)?
+      if flags != 0
+        message job 1 flags ?
+        return error_code(1)?
+    skip_bits job 1 ?
+  if er != 0
+    return protection(job)?
+  return 0
+
+fn aac_layout_eld job channel live -> status
+  set_flags job 0 0 ?
+  short = bits(job, 1)?
+  set_short job short ?
+  flags = bits(job, 3)?
+  if flags != 0
+    message job 1 flags ?
+    return error_code(1)?
+  ld_sbr = bits(job, 1)?
+  if ld_sbr != 0
+    message job 3 0 ?
+    return error_code(1)?
+  tag = bits(job, 4)?
+  while tag != 0
+    length = bits(job, 4)?
+    if length == 15
+      more = bits(job, 8)?
+      length += more
+    if length == 270
+      more = bits(job, 16)?
+      length += more
+    length <<= 3
+    left = remaining(job)?
+    if (left >> 63) != 0 || left < (length + 4)
+      message job 4 0 ?
+      return error_code(0)?
+    skip_bits job length ?
+    tag = bits(job, 4)?
+  ret = default_layout(job, channel)?
+  if ret != 0
+    return ret
+  if live != 0
+    ret = output_layout(job)?
+    if ret != 0
+      return ret
+  return protection(job)?
+
+fn aac_layout_asc job sync usac -> status
+  size = mpeg4_header(job, sync)?
+  if (size >> 63) != 0
+    goto invalid
+  rate = rate_index(job)?
+  if rate > 12
+    message job 5 rate ?
+    goto invalid
+  object = object_type(job)?
+  if object == 23 && (rate < 3 || rate > 7)
+    message job 6 rate ?
+    goto invalid
+  skip_bits job size ?
+  if (object >= 1 && object <= 4) || object == 17 || object == 23
+    ret = config_body(job, 0)?
+  else if object == 39
+    ret = config_body(job, 1)?
+  else if object == 42 && usac != 0
+    ret = config_body(job, 2)?
+  else
+    message job 7 object ?
+    return error_code(2)?
+  if (ret >> 63) != 0
+    return ret
+  debug_config job ?
+  return position(job)?
+  invalid:
+  restore_header job ?
+  return error_code(0)?
+
+fn aac_layout_asc_buffer job size -> status
+  if size > 0x7fffffff
+    message job 8 0 ?
+    return error_code(0)?
+  count = size >> 3
+  debug_bytes job count ?
+  ret = open_bits(job, size)?
+  if (ret >> 63) != 0
+    return ret
+  return decode_config(job)?

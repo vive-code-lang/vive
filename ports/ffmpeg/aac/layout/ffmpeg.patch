@@ -1,0 +1,56 @@
+--- a/configure
++++ b/configure
+@@ -241,4 +241,5 @@
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
++  --enable-libvive-aac-layout  use Surface AAC decoder configuration [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+@@ -2053,4 +2054,5 @@
+     libgme
+     libgsm
++    libvive_aac_layout
+     libiec61883
+     libilbc
+@@ -7240,4 +7242,6 @@
+ enabled libaribcaption    && require_pkg_config libaribcaption "libaribcaption >= 1.1.1" "aribcaption/aribcaption.h" aribcc_context_alloc
+ enabled lv2               && require_pkg_config lv2 lilv-0 "lilv/lilv.h" lilv_world_new
++enabled libvive_aac_layout && { require libvive_aac_layout vive_aac_layout.h vive_aac_layout_count -lvive_aac_layout;
++    avcodec_extralibs="$avcodec_extralibs libvive_aac_layout_extralibs"; }
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
+--- a/libavcodec/aac/aacdec.c
++++ b/libavcodec/aac/aacdec.c
+@@ -116,4 +116,9 @@
+ #define overread_err "Input buffer exhausted before END element found\n"
+ 
++#if CONFIG_LIBVIVE_AAC_LAYOUT
++#include <vive_aac_layout_order_adapter.h>
++#include <vive_aac_layout_storage_adapter.h>
++#include <vive_aac_layout_mapping_adapter.h>
++#else
+ static int count_channels(uint8_t (*layout)[3], int tags)
+ {
+@@ -761,4 +766,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Decode an array of 4 bit element IDs, optionally interleaved with a
+@@ -879,4 +886,8 @@
+  * @return  Returns error status. 0 - OK, !0 - error
+  */
++#if CONFIG_LIBVIVE_AAC_LAYOUT
++#include <vive_aac_layout_asc_adapter.h>
++#include <vive_aac_layout_lifecycle_adapter.h>
++#else
+ static int decode_ga_specific_config(AACDecContext *ac, AVCodecContext *avctx,
+                                      GetBitContext *gb,
+@@ -1267,4 +1278,6 @@
+     return init_dsp(avctx);
+ }
++
++#endif
+ 
+ /**
