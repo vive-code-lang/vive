@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../http/text.vive
+import ../../../../../core/std/byte_search.vive
+places: word
+arithmetic wrapping
+
+extern c noescape field job, name:bytes = ff_vive_rtmp_connect_field
+extern c noescape literal job, text:bytes = ff_vive_rtmp_connect_text
+extern c value job id = ff_vive_rtmp_connect_value
+extern c number job val = ff_vive_rtmp_connect_number
+extern c boolean job val = ff_vive_rtmp_connect_bool
+extern c marker job tag = ff_vive_rtmp_connect_marker
+extern c array job count = ff_vive_rtmp_connect_array
+extern c text_number job start = ff_vive_rtmp_text_number
+extern c connect_error job kind at = ff_vive_rtmp_connect_error
+
+private fn fourcc text:bytes -> ok
+  static for name in ["ac-3","av01","avc1","ec-3","fLaC","hvc1","vvc1",".mp3","mp4a","Opus","vp09"]
+    if http_equal(text, name, 0)? != 0 return 1
+  return 0
+
+private fn parameter job edit text:mutbytes, begin end invalid -> result
+  start, tag = begin, 0
+  if end - begin >= 2 && text[begin + 1] == 58
+    tag, start = text[begin], begin + 2
+  else if end - begin >= 3 && text[begin] == 78 && text[begin + 2] == 58
+    tag = text[begin + 1]
+    name = begin + 3
+    eq = byte_find(text, name, 58)?
+    guard eq < end else bad
+    n = eq - name
+    invoke field(job, text[name,n]) ?
+    text[eq] = 0
+    start = eq + 1
+  else
+    goto bad
+  length = end - start
+  first = if length == 0 then 0 else text[start]
+  if tag == 66
+    yes = if first == 48 then 0 else 1
+    boolean job yes ?
+  else if tag == 83
+    invoke literal(job, text[start,length]) ?
+  else if tag == 78
+    text_number job start ?
+  else if tag == 90
+    marker job 5 ?
+  else if tag == 79
+    what = if first == 48 then 9 else 3
+    marker job what ?
+  else
+    goto bad
+  return 0
+  bad:
+  connect_error job 2 begin ?
+  return invalid
+
+fn rtmp_connect_object job, codecs:bytes edit params:mutbytes, has_codecs input swf swf_verify page invalid unsupported -> result
+  literal(job, "connect")?
+  value job 0 ?
+  marker job 3 ?
+  field(job, "app")?
+  value job 1 ?
+  if has_codecs != 0
+    if (codecs.len + 1) % 5 != 0
+      connect_error job 0 0 ?
+      return invalid
+    field(job, "fourCcList")?
+    array(job, (codecs.len + 1) / 5)?
+    pos = 0
+    while pos < codecs.len
+      invoke fourcc(codecs[pos,4], allowed) ?
+      if allowed == 0
+        connect_error job 1 pos ?
+        return unsupported
+      invoke literal(job, codecs[pos,4]) ?
+      pos += 5
+      drop allowed
+  if input == 0
+    field(job, "type")?
+    literal(job, "nonprivate")?
+  field(job, "flashVer")?
+  value job 2 ?
+  if swf != 0 || swf_verify != 0
+    field(job, "swfUrl")?
+    id = if swf != 0 then 3 else 4
+    value job id ?
+  field(job, "tcUrl")?
+  value job 5 ?
+  if input != 0
+    field(job, "fpad")?
+    boolean job 0 ?
+    static for (key, val) in [("capabilities",15),("audioCodecs",4071),("videoCodecs",252),("videoFunction",1)]
+      field(job, key)?
+      number job val ?
+    if page != 0
+      field(job, "pageUrl")?
+      value job 6 ?
+  marker job 9 ?
+  at = 0
+  while at < params.len
+    if params[at] == 32
+      at += 1
+    else
+      end = byte_find(params, at, 32)?
+      if end < params.len
+        params[end] = 0
+      ret = parameter(job, edit params, at, end, invalid)?
+      if ret >> 63 != 0 return ret
+      at = end + 1
+  return 0

@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg HTTP/1.x line and transfer coding, Copyright Fabrice Bellard and the
+# FFmpeg contributors. Transport calls retain FFmpeg's signed AVERROR values.
+import ../../../../../core/std/ascii.vive
+import ../wire/line.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape transport_read job edit dst:mutbytes -> status = ff_vive_http_transport_read
+extern c noescape transport_write job, src:bytes -> status = ff_vive_http_transport_write
+extern c noescape read_line job edit dst:mutbytes -> status = ff_vive_http_read_line
+extern c buffered job -> count = ff_vive_http_buffered
+extern c noescape consume job edit dst:mutbytes = ff_vive_http_consume
+extern c disconnect job = ff_vive_http_disconnect
+extern c wire_notice job event a b = ff_vive_http_wire_notice
+extern c nonblocking job enabled = ff_vive_http_nonblocking
+
+# Consume complete wire lines even after the caller's text buffer fills.
+fn url_http_line job edit input:mutbytes dst:mutbytes, start end eof -> status next limit
+  pos, stop, used = start, end, 0
+  more:
+  if pos >= stop
+    got = transport_read(job, edit input)?
+    if got >> 63 != 0 return got, pos, stop
+    if got == 0 return eof, pos, stop
+    pos, stop = 0, got
+  width = stop - pos
+  invoke url_line_chunk(input[pos,width], dst, used, consumed, length, done) ?
+  pos += consumed
+  used = length
+  if done != 0 return 0, pos, stop
+  drop consumed, length, done
+  goto more
+
+# strtoull(base 16) permits signs, an optional 0x, and chunk extensions.
+fn url_http_chunk_size text:bytes -> size
+  at, negative, value, digit = 0, 0, 0, 0
+  ascii_skip_space(text, 0, edit at)?
+  guard at < text.len else done
+  c = text[at]
+  if c == 45
+    negative = 1
+  if c == 43 || c == 45
+    at += 1
+  if text.len - at >= 2
+    if (text.u16be[at] | 32) == 0x3078
+      at += 2
+  while at < text.len
+    c = text[at]
+    ascii_radix_digit c digit else done
+    guard digit < 16 else done
+    if value > 0x0fffffffffffffff return 0xffffffffffffffff
+    value = (value << 4) | digit
+    at += 1
+  done:
+  if negative != 0 return 0 - value
+  return value
+
+fn url_http_body job edit dst:mutbytes line:mutbytes, connected chunk chunkend persistent willclose offset end_offset filesize range_end eof invalid again io_error -> status next size ended
+  unknown = 0xffffffffffffffff
+  if connected == 0 return io_error, offset, chunk, chunkend
+  n, remain = dst.len, chunk
+  if chunk != unknown
+    if chunkend != 0 return eof, offset, chunk, chunkend
+    if chunk == 0
+      chunk_line:
+      got = read_line(job, edit line)?
+      if got >> 63 != 0 return got, offset, 0, chunkend
+      guard line[0] != 0 else chunk_line
+      remain = url_http_chunk_size(line)?
+      wire_notice job 0 remain 0 ?
+      if remain == 0
+        if persistent != 0
+          ignored = read_line(job, edit line)?
+          return 0, offset, 0, 1
+        wire_notice job 1 0 0 ?
+        disconnect job ?
+        return 0, offset, 0, chunkend
+      if remain == unknown
+        wire_notice job 2 remain 0 ?
+        return invalid, offset, remain, chunkend
+    n = min(n, remain)
+  available = buffered(job)?
+  if available != 0
+    count = min(available, n)
+    invoke consume(job, dst[0,count]) ?
+    goto finish
+  end = if end_offset == 0 then filesize else end_offset
+  target = if range_end == 0 then end else range_end
+  bounded = if willclose == 0 || remain == unknown then 1 else 0
+  if bounded != 0 && offset >= end return eof, offset, remain, chunkend
+  if offset == target && target < end return again, offset, remain, chunkend
+  invoke transport_read(job, dst[0,n], count) ?
+  if count == 0 || count == eof
+    if bounded != 0 && offset < target
+      wire_notice job 3 offset target ?
+      return io_error, offset, remain, chunkend
+  finish:
+  if count >> 63 != 0 return count, offset, remain, chunkend
+  if remain != unknown
+    remain -= count
+  return count, offset + count, remain, chunkend
+
+private fn chunk_hex size edit dst:mutbytes -> count
+  n, digits = size, 1
+  while n >= 16
+    n >>= 4
+    digits += 1
+  i, n = digits, size
+  while i != 0
+    digit = n & 15
+    c = if digit < 10 then digit + 48 else digit + 87
+    i -= 1
+    dst[i] = c
+    n >>= 4
+  write dst[digits] u8(13, 10)
+  return digits + 2
+
+fn url_http_write job, src:bytes edit scratch:mutbytes chunked -> status
+  if chunked == 0 return transport_write(job, src)?
+  if src.len == 0 return 0
+  count = chunk_hex(src.len, edit scratch)?
+  transport_write job scratch[0,count] prefix ?
+  if prefix >> 63 != 0 return prefix
+  body = transport_write(job, src)?
+  if body >> 63 != 0 return body
+  at = count - 2
+  transport_write job scratch[at,2] suffix ?
+  if suffix >> 63 != 0 return suffix
+  return src.len
+
+fn url_http_shutdown job edit scratch:mutbytes flags chunked listen ended again -> status finished
+  read = flags & 1
+  if chunked == 0 return 0, ended
+  if (flags & 2) == 0 && (read == 0 || listen == 0) return 0, ended
+  write scratch[0] u8(48, 13, 10, 13, 10)
+  transport_write job scratch[0,5] wrote ?
+  result = if wrote >> 63 == 0 then 0 else wrote
+  if read == 0
+    nonblocking job 1 ?
+    got = transport_read(job, edit scratch)?
+    nonblocking job 0 ?
+    if got >> 63 != 0 && got != again
+      wire_notice job 4 got 0 ?
+      result = got
+  return result, 1

@@ -1,0 +1,3 @@
+The Argonaut CVG demuxer and muxer are ported from FFmpeg 8.1.1
+libavformat/argo_cvg.c, Copyright (c) 2021 Zane van Iperen.
+Licensed under LGPL-2.1-or-later.

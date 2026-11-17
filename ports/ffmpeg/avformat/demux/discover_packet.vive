@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/demux.c, Copyright (c) 2000–2002 Fabrice Bellard.
+import ../../avutil/time/time.vive
+import ../../../../core/std/signed_arithmetic.vive
+places: word
+arithmetic wrapping
+
+extern c dp_clock packet -> index pts dts duration = ff_vive_dp_clock
+extern c dp_stream stream -> kind start frames = ff_vive_dp_stream
+extern c dp_samples stream -> first first_index last last_index = ff_vive_dp_samples
+extern c dp_first stream stamp index = ff_vive_dp_first
+extern c dp_last stream stamp index = ff_vive_dp_last
+extern c dp_reset stream = ff_vive_dp_reset
+extern c dp_span stream -> measured fields num den avg_num avg_den = ff_vive_dp_span
+extern c dp_accumulate stream measured = ff_vive_dp_accumulate
+extern c dp_field_mode stream -> parser parsing desc = ff_vive_dp_field_mode
+extern c dp_repeat parser -> repeat_pict = ff_vive_dp_repeat
+extern c dp_fields stream increment = ff_vive_dp_fields
+extern c dp_log_clock context stream nonincreasing stamp = ff_vive_dp_log_clock
+extern c dp_log_limit context index limit time = ff_vive_dp_log_limit
+
+namespace demux_measure
+
+private fn maximum a b -> result
+  sign = 0x8000000000000000
+  return if (a ^ sign) > (b ^ sign) then a else b
+
+# Discontinuities reset the window used to estimate elapsed time from DTS.
+private fn sample context stream frames stamp
+  sign = 0x8000000000000000
+  first, first_index, last, last_index = dp_samples(stream)?
+  if last != sign && (last ^ sign) >= (stamp ^ sign)
+    dp_log_clock(context, stream, 1, stamp)?
+    dp_reset(stream)?
+    first, last = sign, sign
+  if last != sign && (last_index ^ sign) > (first_index ^ sign)
+    span = last_index - first_index
+    if (stamp - last) / 1000 > (last - first) / span
+      dp_log_clock(context, stream, 0, stamp)?
+      dp_reset(stream)?
+      first = sign
+  if first == sign
+    dp_first(stream, stamp, frames)?
+  dp_last(stream, stamp, frames)?
+
+private fn analyzed_time stream frames measured num den avg_num avg_den -> time
+  sign = 0x8000000000000000
+  t = 0
+  if den && !(den >> 63)
+    t = av_rescale_q_rnd(measured, num, den, 1, 1000000, 5)?
+  if avg_num && !(avg_num >> 63)
+    average = av_rescale_q_rnd(frames, avg_den, avg_num, 1, 1000000, 5)?
+    t = maximum(t, average)?
+  if !t && frames > 30
+    first, first_index, last, last_index = dp_samples(stream)?
+    if first != sign && last != sign
+      duration = i64_saturating_sub(last, first)?
+      elapsed = av_rescale_q_rnd(duration, num, den, 1, 1000000, 5)?
+      t = maximum(t, elapsed)?
+  return t
+
+fn packet context stream packet global_limit stream_limit subtitle_limit all -> stop
+  sign = 0x8000000000000000
+  index, pts, dts, duration = dp_clock(packet)?
+  kind, start, frames = dp_stream(stream)?
+  if frames == 0 || frames == 1 || frames >> 63 return 0
+  if dts != sign
+    sample(context, stream, frames, dts)?
+  measured, fields, num, den, avg_num, avg_den = dp_span(stream)?
+  elapsed = analyzed_time(stream, frames, measured, num, den, avg_num, avg_den)?
+  limit = if all then global_limit else if kind == 3 then subtitle_limit else stream_limit
+  if (elapsed ^ sign) >= (limit ^ sign)
+    dp_log_limit(context, index, limit, elapsed)?
+    return 1
+  if (duration ^ sign) > sign && (duration ^ sign) < ((0x7fffffffffffffff - measured) ^ sign)
+    total = measured + duration
+    if kind == 3 && (pts != sign && start != sign) && (pts ^ sign) >= (start ^ sign) && pts - start < 0x7fffffffffffffff
+      delta = pts - start
+      total = if (delta ^ sign) <= (total ^ sign) then delta else total
+    dp_accumulate(stream, total)?
+    parser, parsing, desc = dp_field_mode(stream)?
+    added = 2
+    if parser && parsing && desc
+      repeats = dp_repeat(parser)?
+      added = repeats + 1
+    dp_fields(stream, added)?
+  return 0

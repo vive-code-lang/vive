@@ -1,0 +1,75 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "verified_on": "2026-11-17",
+  "hosts": [
+    "Apple M5 Max (arm64)",
+    "F89 (x86-64)"
+  ],
+  "profiles": {
+    "default": {
+      "fixtures": 21,
+      "probe_scores": {
+        "0": 1322,
+        "75": 22
+      },
+      "avio_comparisons": 69,
+      "ffprobe_exits": {
+        "0": 27,
+        "1": 36
+      },
+      "io_calls": {
+        "read": 5064,
+        "extra": 64,
+        "partial": 3190,
+        "io-seek": 9,
+        "get": 36,
+        "trim": 8
+      },
+      "check_exit_on_each_host": 0,
+      "adx_pcm_bytes": 100224
+    },
+    "gpl_ahx": {
+      "fixtures": 21,
+      "probe_scores": {
+        "0": 1322,
+        "75": 22
+      },
+      "avio_comparisons": 69,
+      "ffprobe_exits": {
+        "0": 33,
+        "1": 30
+      },
+      "io_calls": {
+        "read": 5064,
+        "extra": 64,
+        "partial": 3190,
+        "io-seek": 9,
+        "get": 36,
+        "trim": 8
+      },
+      "check_exit_on_each_host": 0,
+      "adx_pcm_bytes": 0,
+      "ahx": {
+        "file_pipe_decodes": 8,
+        "packets": 160,
+        "pcm_bytes": 737280,
+        "container_rates_hz": [
+          11025,
+          22050,
+          32000,
+          44100
+        ]
+      }
+    }
+  },
+  "configure_on_each_host": {
+    "configure_exit": 0,
+    "object_build_exit": 0,
+    "configured": true,
+    "object_imports": [
+      "vive_cri_probe",
+      "vive_cri_read_header",
+      "vive_cri_read_packet"
+    ]
+  }
+}

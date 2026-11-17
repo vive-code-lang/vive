@@ -1,0 +1,170 @@
+--- a/configure
++++ b/configure
+@@ -278,6 +278,7 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
++  --enable-libvive-game-audio use checked multi-codec game audio demuxers [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+@@ -2085,6 +2086,7 @@
+     libsmbclient
+     libsnappy
+     libsoxr
++    libvive_game_audio
+     libspeex
+     libsrt
+     libssh
+@@ -7372,6 +7374,8 @@
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
++enabled libvive_game_audio && { require libvive_game_audio vive_game_audio.h vive_msf_probe -lvive_game_audio;
++                                avformat_extralibs="$avformat_extralibs libvive_game_audio_extralibs"; }
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+ enabled libsvtav1         && require_pkg_config libsvtav1 "SvtAv1Enc >= 0.9.0" EbSvtAv1Enc.h svt_av1_enc_init_handle
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -409,6 +409,7 @@
+ OBJS-$(CONFIG_MPJPEG_DEMUXER)            += mpjpegdec.o
+ OBJS-$(CONFIG_MPJPEG_MUXER)              += mpjpeg.o
+ OBJS-$(CONFIG_MPL2_DEMUXER)              += mpl2dec.o subtitles.o
++OBJS-$(CONFIG_LIBVIVE_GAME_AUDIO)        += psx_vive.o
+ OBJS-$(CONFIG_MSF_DEMUXER)               += msf.o
+ OBJS-$(CONFIG_MPSUB_DEMUXER)             += mpsubdec.o subtitles.o
+ OBJS-$(CONFIG_MSNWC_TCP_DEMUXER)         += msnwc_tcp.o
+--- a/libavformat/psx_vive.c
++++ b/libavformat/psx_vive.c
+@@ -1,2 +1,6 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "config.h"
+ #include <psx_io.h>
++#if CONFIG_LIBVIVE_GAME_AUDIO
++#include <game_io.h>
++#endif
+--- a/libavformat/genh.c
++++ b/libavformat/genh.c
+@@ -19,12 +19,17 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/channel_layout.h"
+ #include "libavutil/intreadwrite.h"
+ #include "avformat.h"
+ #include "demux.h"
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_GAME_AUDIO
++#include <genh_state.h>
++FF_GAME_DEMUXER(genh, genh_packet)
++#else
+ typedef struct GENHDemuxContext {
+     unsigned dsp_int_type;
+     unsigned interleave_size;
+@@ -196,6 +201,8 @@
+     return ret;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_genh_demuxer = {
+     .p.name         = "genh",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("GENeric Header"),
+--- a/libavformat/msf.c
++++ b/libavformat/msf.c
+@@ -19,11 +19,16 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ #include "avformat.h"
+ #include "demux.h"
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_GAME_AUDIO
++#include <game_callbacks.h>
++FF_GAME_DEMUXER(msf, msf_packet)
++#else
+ static int msf_probe(const AVProbeData *p)
+ {
+     if (memcmp(p->buf, "MSF", 3))
+@@ -104,6 +109,8 @@
+     return av_get_packet(s->pb, pkt, par->block_align ? par->block_align : 1024 * par->ch_layout.nb_channels);
+ }
+ 
++#endif
++
+ const FFInputFormat ff_msf_demuxer = {
+     .p.name         = "msf",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("Sony PS3 MSF"),
+--- a/libavformat/musx.c
++++ b/libavformat/musx.c
+@@ -19,12 +19,17 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+ #include "avformat.h"
+ #include "demux.h"
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_GAME_AUDIO
++#include <game_callbacks.h>
++FF_GAME_DEMUXER(musx, game_block_packet)
++#else
+ static int musx_probe(const AVProbeData *p)
+ {
+     unsigned version;
+@@ -179,6 +184,8 @@
+     return av_get_packet(s->pb, pkt, par->block_align);
+ }
+ 
++#endif
++
+ const FFInputFormat ff_musx_demuxer = {
+     .p.name         = "musx",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("Eurocom MUSX"),
+--- a/libavformat/rsd.c
++++ b/libavformat/rsd.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ #include "avformat.h"
+ #include "avio.h"
+@@ -38,6 +39,10 @@
+     { AV_CODEC_ID_NONE, 0 },
+ };
+ 
++#if CONFIG_LIBVIVE_GAME_AUDIO
++#include <rsd_state.h>
++FF_GAME_DEMUXER(rsd, rsd_packet)
++#else
+ static const uint32_t rsd_unsupported_tags[] = {
+     MKTAG('O','G','G',' '),
+ };
+@@ -221,11 +226,16 @@
+     return ret;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_rsd_demuxer = {
+     .p.name         =   "rsd",
+     .p.long_name    =   NULL_IF_CONFIG_SMALL("GameCube RSD"),
+     .p.extensions   =   "rsd",
+     .p.codec_tag    =   (const AVCodecTag* const []){rsd_tags, 0},
++#if CONFIG_LIBVIVE_GAME_AUDIO
++    .priv_data_size  = sizeof(RsdInput),
++#endif
+     .p.flags        =   AVFMT_GENERIC_INDEX,
+     .read_probe     =   rsd_probe,
+     .read_header    =   rsd_read_header,

@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c new_audio job = ff_vive_psx_new_audio
+extern c describe job codec channels rate align = ff_vive_psx_audio
+extern c noescape read_exact job edit dst:mutbytes = ff_vive_cvg_read_exact
+extern c seekable job -> yes = ff_vive_cvg_seekable
+extern c seek job offset -> result = ff_vive_psx_seek
+extern c header_error job status = ff_vive_cvg_header_error
+extern c metadata job key value = ff_vive_cvg_metadata
+extern c noescape trace_override job, base:bytes = ff_vive_cvg_trace_override
+extern c format_fields job bits bitrate frames samples = ff_vive_cvg_fields
+extern c counts job -> total current = ff_vive_cvg_counts
+extern c set_counts job total current = ff_vive_cvg_set_counts
+extern c get_packet job size -> status = ff_vive_psx_get_packet
+extern c timestamp job pts duration = ff_vive_cvg_packet_time
+extern c packet_stream job stream = ff_vive_psx_packet_stream
+extern c clear_corrupt job = ff_vive_psx_clear_corrupt
+extern c eof_status -> status = ff_vive_psx_eof_status
+extern c error_code invalid_data -> status = ff_vive_cvg_error
+
+fn cvg_probe data:bytes, extension -> score
+  guard extension != 0, 12 <= data.len
+  read data[0] u32le(size, loop, reverb)
+  guard 8 <= size, loop <= 1, reverb <= 1
+  return 26
+
+private fn upper char -> out
+  if 97 <= char && char <= 122 return char -% 32
+  return char
+
+private fn cvg_stem base:bytes -> code
+  length = base.len
+  if length < 5 || 12 < length return 0
+  end = length -% 4
+  if base[end] != 46 return 0
+  suffix, i = 0, end +% 1
+  while i < length
+    char = upper(base[i])?
+    suffix = (suffix <<% 8) | char
+    i +%= 1
+  if suffix != 0x435647 return 0
+  stem, i = 0, 0
+  while i < end
+    char = upper(base[i])?
+    stem = (stem <<% 8) | char
+    i +%= 1
+  return stem
+
+# These five Argonaut game sounds have a playback rate absent from the wire
+# format. Match the filename, header and stored checksum before overriding it.
+private fn rate_for base:bytes, size loop reverb checksum -> rate
+  stem = cvg_stem(base)?
+  static for (length, repeat, effect, expected, name, hz) in [(23592,0,1,2495499,0x43525953,88200),(38280,0,1,4134848,0x5245444352593838,88200),(54744,1,0,5684641,0x44414e4c4f4f5031,37800),(12904,0,1,1348091,0x5049434b55503838,48000),(5080,0,1,549987,0x53454c45435431,44100)]
+    if size == length && loop == repeat && reverb == effect && checksum == expected && stem == name return hz
+  return 22050
+
+private fn header_seek job offset
+  pos = seek(job, offset)?
+  sext err pos 32
+  if 0x8000000000000000 <= err
+    header_error job err ?
+
+fn cvg_header job, base:bytes, edit header:mutbytes
+  new_audio job ?
+  read_exact(job, edit header)?
+  read header[0] u32le(size, loop, reverb)
+  guard 8 <= size
+  can_seek = seekable(job)?
+  checksum = 0
+  if can_seek != 0
+    header_seek(job, (size +% 4) & 0xffffffff)?
+    invoke read_exact job header[0,4] ?
+    checksum = header.u32le[0]
+    header_seek job 12 ?
+  metadata job 0 loop ?
+  metadata job 1 reverb ?
+  metadata job 2 checksum ?
+  rate = rate_for(base, size, loop, reverb, checksum)?
+  if rate != 22050
+    length, i = base.len, 0
+    while i < length
+      char = upper(base[i])?
+      header[i] = char
+      i +%= 1
+    invoke trace_override job header[0,length] ?
+  total = (size -% 8) >> 4
+  describe job 0 1 rate 16 ?
+  format_fields(job, 4, rate *% 4, total, (total *% 28) & 0xffffffff)?
+  set_counts job total 0 ?
+
+fn cvg_packet job -> status
+  let total current
+  counts job total current ?
+  if total <= current
+    ret = eof_status()?
+    return ret
+  blocks = total -% current
+  if 32 < blocks
+    blocks = 32
+  ret = get_packet(job, blocks <<% 4)?
+  if 0x8000000000000000 <= ret return ret
+  if (ret & 15) != 0
+    err = error_code(1)?
+    return err
+  read_blocks = ret >> 4
+  packet_stream job 0 ?
+  timestamp(job, (current *% 28) & 0xffffffff, read_blocks *% 28)?
+  clear_corrupt job ?
+  set_counts(job, total, current +% read_blocks)?
+  return 0
+
+fn cvg_seek job index pts -> status
+  if index != 0 || pts != 0
+    err = error_code(0)?
+    return err
+  pos = seek(job, 12)?
+  if 0x8000000000000000 <= pos return pos
+  let total
+  counts job total _ ?
+  set_counts job total 0 ?
+  return 0

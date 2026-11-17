@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/demux.c, Copyright (c) 2000–2002 Fabrice Bellard.
+import open.vive
+places: word
+arithmetic wrapping
+
+extern c ci_codec stream -> id kind = ff_vive_ci_codec
+extern c ci_audio stream -> frame fmt hz channels = ff_vive_ci_audio
+extern c ci_video stream -> width fmt sar stream_sar = ff_vive_ci_video
+extern c ci_info stream -> found decoded frames = ff_vive_ci_info
+extern c ci_par_id stream -> id = ff_vive_ci_par_id
+extern c ci_found stream found = ff_vive_ci_found
+extern c ci_opened stream -> yes = ff_vive_dopen_is_open
+extern c ci_allocate -> frame = ff_vive_ci_allocate
+extern c ci_free frame = ff_vive_ci_free
+extern c ci_packet packet -> size data = ff_vive_ci_packet
+extern c ci_whitelist context -> ptr = ff_vive_ci_whitelist
+extern c ci_option job key whitelist = ff_vive_ci_option
+extern c ci_open job stream codec -> status = ff_vive_ci_open
+extern c ci_options job = ff_vive_ci_options
+extern c ci_skip_cap stream -> yes = ff_vive_ci_skip_cap
+extern c ci_skip stream -> previous = ff_vive_ci_skip
+extern c ci_skipping stream val = ff_vive_ci_skipping
+extern c ci_delay stream -> known = ff_vive_ci_delay
+extern c ci_channel_conf stream -> caps = ff_vive_ci_channel_conf
+extern c ci_send stream packet -> status = ff_vive_ci_send
+extern c ci_receive stream frame -> status = ff_vive_ci_receive
+extern c ci_subtitle job stream packet -> status got = ff_vive_ci_subtitle
+extern c ci_subtitle_free job = ff_vive_ci_subtitle_free
+extern c ci_decoded stream = ff_vive_ci_decoded
+extern c ci_errors -> nomem again eof = ff_vive_xd_errors
+
+namespace demux_codec
+
+# Zero signals complete parameters. The diagnostics below select the original messages.
+fn reason stream -> message
+  id, kind = ci_codec(stream)?
+  if !id && kind != 2 return 1
+  if kind == 1
+    frame, fmt, rate, channels = ci_audio(stream)?
+    if !frame && (id == 86058 || id == 86016 || id == 86017 || id == 86083) return 2  # MP1/2/3, Codec2
+    found, decoded, frames = ci_info(stream)?
+    if !(found >> 63) && fmt == 0xffffffffffffffff return 3
+    if !rate return 4
+    if !channels return 5
+    if !(found >> 63) && !decoded && id == 86020 return 6  # DTS
+  if kind == 0
+    width, fmt, sar, par_sar = ci_video(stream)?
+    if !width return 7
+    found, decoded, frames = ci_info(stream)?
+    if !(found >> 63) && fmt == 0xffffffffffffffff return 8
+    par = ci_par_id(stream)?
+    if (par == 68 || par == 69) && !sar && !par_sar && !frames return 9  # RV30/40
+  if kind == 3 && id == 94214  # PGS subtitle
+    width, fmt, sar, par_sar = ci_video(stream)?
+    if !width return 7
+  return 0
+
+# Probe decoders must expose full-size pictures, including H.264 parameter sets.
+fn options job context
+  ci_option(job, 0, 0)?
+  ci_option(job, 1, 0)?
+  whitelist = ci_whitelist(context)?
+  if whitelist
+    ci_option(job, 2, whitelist)?
+
+private fn ensure_decoder job context stream -> status
+  opened = ci_opened(stream)?
+  found, decoded, frames = ci_info(stream)?
+  par = ci_par_id(stream)?
+  if !opened && (found == 0 || found >> 63) && (par != 0 - found || !par)
+    codec = demux_open_decoder(context, stream, par)?
+    if !codec
+      ci_found(stream, 0 - par)?
+      return 0xffffffffffffffff
+    options(job, context)?
+    err = ci_open(job, stream, codec)?
+    ci_options(job)?
+    if err >> 63
+      id, kind = ci_codec(stream)?
+      ci_found(stream, 0 - id)?
+      return err
+    ci_found(stream, 1)?
+    return 0
+  if !found
+    ci_found(stream, 1)?
+  if found >> 63 return 0xffffffffffffffff
+  return 0
+
+private fn needs_frame stream -> yes
+  missing = reason(stream)?
+  if missing return 1
+  known = ci_delay(stream)?
+  if !known return 1
+  found, decoded, frames = ci_info(stream)?
+  if frames return 0
+  caps = ci_channel_conf(stream)?
+  return caps & 1024  # AV_CODEC_CAP_CHANNEL_CONF
+
+private fn send_probe job stream packet frame again eof -> status
+  size, data = ci_packet(packet)?
+  send = size && !(size >> 63)
+  got, err = 1, 0
+  while (send || (!data && got)) && !(err >> 63)
+    needed = needs_frame(stream)?
+    if !needed return err
+    got = 0
+    id, kind = ci_codec(stream)?
+    if kind == 0 || kind == 1
+      err = ci_send(stream, packet)?
+      if err >> 63 && err != again && err != eof return err
+      if !(err >> 63)
+        send = 0
+      err = ci_receive(stream, frame)?
+      if !(err >> 63)
+        got = 1
+      if err == again || err == eof
+        err = 0
+    else if kind == 3
+      err, got = ci_subtitle(job, stream, packet)?
+      if got
+        ci_subtitle_free(job)?
+      if !(err >> 63)
+        send = 0
+    if !(err >> 63)
+      if got
+        ci_decoded(stream)?
+      err = got
+  return err
+
+fn decode job context stream packet -> status
+  frame = ci_allocate()?
+  nomem, again, eof = ci_errors()?
+  if !frame return nomem
+  err = ensure_decoder(job, context, stream)?
+  if !(err >> 63)
+    can_skip = ci_skip_cap(stream)?
+    previous = 0
+    if can_skip
+      previous = ci_skip(stream)?
+      ci_skipping(stream, 48)?  # AVDISCARD_ALL
+    err = send_probe(job, stream, packet, frame, again, eof)?
+    if can_skip
+      ci_skipping(stream, previous)?
+  ci_free(frame)?
+  return err

@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 ID3v2 extra records. Kind indices follow id3v2_extra_meta_funcs.
+places: word
+arithmetic wrapping
+
+fn id3_extra_kind tag:bytes wide -> kind
+  if wide
+    if tag.len < 4 return 4
+    key = tag.u32be[0]
+    if key == 0x47454f42 return 0
+    if key == 0x41504943 return 1
+    if key == 0x43484150 return 2
+    if key == 0x50524956 return 3
+  else
+    if tag.len < 3 return 4
+    key = (tag.u16be[0] << 8) | tag[2]
+    if key == 0x47454f return 0
+    if key == 0x504943 return 1
+    if key == 0x434841 return 2
+    if key == 0x505249 return 3
+  return 4
+
+# Indices select GIF, JPEG, JPG, PNG, TIFF, BMP, WebP, legacy JPG, and legacy PNG.
+fn id3_extra_mime text:bytes -> entry
+  size = text.len
+  if size > 10 return 9
+  prefix = 0
+  suffix = 0
+  for i in 0..size
+    ch = text[i]
+    if ch >= 65 && ch <= 90
+      ch += 32
+    if i < 6
+      prefix = (prefix << 8) | ch
+    else
+      suffix = (suffix << 8) | ch
+  if size == 3
+    if prefix == 0x6a7067 return 7
+    if prefix == 0x706e67 return 8
+  if prefix != 0x696d6167652f return 9
+  if size == 9
+    if suffix == 0x676966 return 0
+    if suffix == 0x6a7067 return 2
+    if suffix == 0x706e67 return 3
+    if suffix == 0x626d70 return 5
+  if size == 10
+    if suffix == 0x6a706567 return 1
+    if suffix == 0x74696666 return 4
+    if suffix == 0x77656270 return 6
+  return 9
+
+fn id3_extra_trim edit text:mutbytes
+  n = text.len
+  while n > 0
+    n -= 1
+    if text[n] != 32 return
+    text[n] = 0
+
+extern c release_field payload kind field = ff_vive_id3ex_release
+extern c new_record job -> payload = ff_vive_id3ex_new
+extern c discard_record job plain = ff_vive_id3ex_discard
+extern c append_record job kind = ff_vive_id3ex_append
+extern c read8 job -> value = ff_vive_id3ex_r8
+extern c read32 job -> value = ff_vive_id3ex_rb32
+extern c tell job -> position = ff_vive_id3ex_tell
+extern c seek job position = ff_vive_id3ex_seek
+extern c skip job count = ff_vive_id3ex_skip
+extern c decode job field encoding left -> status remaining = ff_vive_id3ex_decode
+extern c alloc_blob job kind count -> ok = ff_vive_id3ex_alloc_blob
+extern c read_blob job kind count -> result = ff_vive_id3ex_read_blob
+extern c set_size job kind count = ff_vive_id3ex_size
+extern c mime_string job left -> length = ff_vive_id3ex_mime_string
+extern c mime_legacy job -> length = ff_vive_id3ex_mime_legacy
+extern c set_mime job -> known = ff_vive_id3ex_set_mime
+extern c picture_type job index = ff_vive_id3ex_type
+extern c finish_picture job length = ff_vive_id3ex_finish_picture
+extern c chapter_times job start end = ff_vive_id3ex_times
+extern c subtag job -> status text = ff_vive_id3ex_subtag
+extern c text_tag job size = ff_vive_id3ex_text
+extern c convert_chapter job = ff_vive_id3ex_convert
+extern c diagnostic job reason value = ff_vive_id3ex_log
+
+fn id3_extra_release payload kind
+  if kind >= 4 return
+  n = 2
+  if kind == 0
+    n = 4
+  for i in 0..n
+    release_field payload kind i ?
+
+private fn geob job length signed_char
+  if length == 0 || length >> 63 return
+  obj = new_record(job)?
+  if obj == 0
+    diagnostic job 0 0 ?
+    return
+  encoding = read8(job)?
+  if signed_char && encoding >= 128
+    encoding |= 0xffffffffffffff00
+  rc, left = decode(job, 0, 0, length - 1)?
+  if rc >> 63 || left == 0 || left >> 63
+    goto bad
+  rc, left = decode(job, 1, encoding, left)?
+  if rc >> 63 || left == 0 || left >> 63
+    goto bad
+  rc, left = decode(job, 2, encoding, left)?
+  if rc >> 63 || left >> 63
+    goto bad
+  if left
+    ok = alloc_blob(job, 0, left)?
+    if ok == 0
+      diagnostic job 1 left ?
+      goto bad
+    actual = read_blob(job, 0, left)?
+    # FFmpeg assigns the signed AVIO result to an unsigned int before comparison.
+    actual &= 0xffffffff
+    if actual < left
+      diagnostic job 2 0 ?
+    set_size job 0 actual ?
+  append_record job 0 ?
+  return
+  bad:
+  diagnostic job 3 0 ?
+  id3_extra_release obj 0 ?
+  discard_record job 1 ?
+
+private fn picture job length wide types
+  pos = tell(job)?
+  end = pos + length
+  obj = 0
+  if length >> 63 || length <= 4 || (wide == 0 && length <= 6)
+    goto bad
+  obj = new_record(job)?
+  if obj == 0
+    goto bad
+  enc = read8(job)?
+  left = length - 1
+  if wide
+    got = mime_string(job, left)?
+    if got >> 63 || got >= left
+      goto bad
+    left -= got
+  else
+    got = mime_legacy(job)?
+    if got >> 63
+      goto bad
+    left -= 3
+  known = set_mime(job)?
+  if known == 0
+    diagnostic job 4 0 ?
+    goto bad
+  kind = read8(job)?
+  if kind >= types
+    diagnostic job 5 kind ?
+    kind = 0
+  picture_type job kind ?
+  rc, left = decode(job, 3, enc, left - 1)?
+  if rc >> 63
+    diagnostic job 6 0 ?
+    goto bad
+  ok = alloc_blob(job, 1, left)?
+  if ok == 0 || left == 0
+    goto bad
+  got = read_blob(job, 1, left)?
+  if got != left
+    goto bad
+  finish_picture job left ?
+  append_record job 1 ?
+  return
+  bad:
+  if obj
+    id3_extra_release obj 1 ?
+  discard_record job 0 ?
+  seek job end ?
+
+private fn chapter job length
+  obj = new_record(job)?
+  if obj == 0 return
+  rc, left = decode(job, 4, 0, length)?
+  if rc >> 63 || left >> 63 || left < 16
+    goto bad
+  start = read32(job)?
+  end = read32(job)?
+  chapter_times job start end ?
+  skip job 8 ?
+  left -= 16
+  while left > 10
+    rc, text = subtag(job)?
+    if rc >> 63 || rc < 4
+      goto bad
+    n = read32(job)?
+    skip job 2 ?
+    left -= 10
+    if n > left || n >= 0x80000000
+      goto bad
+    if text
+      text_tag job n ?
+    else
+      skip job n ?
+    left -= n
+  convert_chapter job ?
+  append_record job 2 ?
+  return
+  bad:
+  id3_extra_release obj 2 ?
+  discard_record job 0 ?
+
+private fn private_record job length
+  obj = new_record(job)?
+  if obj == 0 return
+  rc, left = decode(job, 5, 0, length)?
+  if rc >> 63
+    goto bad
+  ok = alloc_blob(job, 3, left)?
+  if ok == 0
+    goto bad
+  set_size job 3 left ?
+  actual = read_blob(job, 3, left)?
+  if (actual & 0xffffffff) != (left & 0xffffffff)
+    goto bad
+  append_record job 3 ?
+  return
+  bad:
+  id3_extra_release obj 3 ?
+  discard_record job 0 ?
+
+fn id3_extra_read job kind length wide signed_char picture_types
+  if kind == 0
+    geob job length signed_char ?
+  else if kind == 1
+    picture job length wide picture_types ?
+  else if kind == 2
+    chapter job length ?
+  else
+    private_record job length ?
+
+extern c record_info node action -> kind exact payload = ff_vive_id3ex_node
+extern c successor node -> next = ff_vive_id3ex_next
+extern c free_node node = ff_vive_id3ex_free_node
+extern c attach job payload -> status = ff_vive_id3ex_attach
+extern c picture_info job payload -> signature title = ff_vive_id3ex_picture_info
+extern c picture_codec job payload png = ff_vive_id3ex_picture_codec
+extern c picture_metadata job payload title = ff_vive_id3ex_picture_metadata
+extern c new_chapter job payload index -> chapter = ff_vive_id3ex_new_chapter
+extern c copy_chapter payload chapter -> status = ff_vive_id3ex_copy_chapter
+extern c priv_begin job payload -> status = ff_vive_id3ex_priv_begin
+extern c priv_render job payload = ff_vive_id3ex_priv_render
+extern c priv_put job word count = ff_vive_id3ex_priv_put
+extern c priv_end job -> status = ff_vive_id3ex_priv_end
+extern c free_key job = ff_vive_id3ex_free_key
+extern c priv_set job -> status = ff_vive_id3ex_priv_set
+
+private fn hex_digit nibble -> ascii
+  if nibble < 10 return nibble + 48
+  return nibble + 87
+
+fn id3_extra_escape src:bytes job
+  for i in 0..src.len
+    byte = src[i]
+    if byte < 32 || byte > 126 || byte == 92
+      hi = hex_digit(byte >> 4)?
+      lo = hex_digit(byte & 15)?
+      priv_put(job, 0x5c780000 | (hi << 8) | lo, 4)?
+    else
+      priv_put job byte 1 ?
+
+fn id3_extra_walk job first action -> status
+  index = 0
+  node = first
+  while node
+    kind, exact, payload = record_info(node, action)?
+    if action == 0
+      id3_extra_release payload kind ?
+    else if exact && kind == action
+      if kind == 1
+        rc = attach(job, payload)?
+        if rc >> 63 return rc
+        sig, title = picture_info(job, payload)?
+        picture_codec(job, payload, sig == 0x89504e470d0a1a0a)?
+        if title
+          picture_metadata job payload 1 ?
+        picture_metadata job payload 0 ?
+      else if kind == 2
+        ch = new_chapter(job, payload, index)?
+        index = (index + 1) & 0xffffffff
+        if ch
+          rc = copy_chapter(payload, ch)?
+          if rc >> 63 return rc
+      else
+        rc = priv_begin(job, payload)?
+        if rc >> 63 return rc
+        priv_render job payload ?
+        rc = priv_end(job)?
+        if rc >> 63
+          free_key job ?
+          return rc
+        rc = priv_set(job)?
+        if rc >> 63 return rc
+    next = successor(node)?
+    if action == 0
+      free_node node ?
+    node = next
+  return 0

@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/seek.c, Copyright (c) 2000–2002 Fabrice Bellard.
+import ../../avutil/time/time.vive
+places: word
+arithmetic wrapping
+
+extern c sb_stamp job position limit -> actual raw = ff_vive_sb_stamp
+extern c sb_wrap job raw -> stamp = ff_vive_sb_wrap
+extern c sb_size job -> size = ff_vive_sb_size
+extern c sb_data job -> offset = ff_vive_sb_data
+extern c sb_open job -> indexed = ff_vive_sb_open
+extern c sb_index job target flags upper -> index = ff_vive_sb_index
+extern c sb_entry job index -> position stamp distance = ff_vive_sb_entry
+extern c sb_reader job = ff_vive_sb_reader
+extern c sb_seek job position -> actual = ff_vive_sb_seek
+extern c sb_flush job = ff_vive_sb_flush
+extern c sb_update job stamp = ff_vive_sb_update
+extern c sb_start job frame target = ff_vive_sb_start
+extern c sb_cached job upper position stamp limit target = ff_vive_sb_cached
+extern c sb_unused_low index = ff_vive_sb_unused_low
+extern c sb_forward previous actual = ff_vive_sb_forward
+extern c sb_window job low high earliest latest limit = ff_vive_sb_window
+extern c sb_observe job low actual high earliest stamp latest target limit start stalled = ff_vive_sb_observe
+extern c sb_missing job = ff_vive_sb_missing
+
+namespace seek_binary
+
+private fn timestamp job stream position limit -> actual stamp
+  where, raw = sb_stamp(job, position, limit)?
+  if stream >> 63 return where, raw
+  value = sb_wrap(job, raw)?
+  return where, value
+
+# Probe backwards with doubling steps until a timestamp is available,
+# then follow the succeeding timestamps through the last readable one.
+fn last job stream -> stamp position
+  sign = 0x8000000000000000
+  size = sb_size(job)?
+  at = size - 1
+  step = 1024
+  repeat
+    limit = at
+    request = at - step
+    if request >> 63
+      request = 0
+    at, value = timestamp(job, stream, request, limit)?
+    step += step
+  until value != sign || ((limit + limit) ^ sign) <= (step ^ sign)
+  guard value != sign
+  repeat
+    next, found = timestamp(job, stream, at + 1, 0x7fffffffffffffff)?
+    if found == sign return value, at
+    sb_forward(at, next)?
+    at, value = next, found
+  until (at ^ sign) >= (size ^ sign)
+  return value, at
+
+# The greatest position that could still contain an earlier frame is a
+# separate bound from the position returned by the timestamp callback.
+fn search job stream target low high limit earliest latest flags -> position stamp
+  sb_start(job, 0, target)?
+  sign = 0x8000000000000000
+  wanted = target ^ sign
+  lo, hi, fence = low, high, limit
+  first, final = earliest, latest
+  if first == sign
+    start = sb_data(job)?
+    lo, first = timestamp(job, stream, start, 0x7fffffffffffffff)?
+    guard first != sign
+  if (first ^ sign) >= wanted return lo, first
+  if final == sign
+    final, hi = last(job, stream)?
+    fence = hi
+  if (final ^ sign) <= wanted return hi, final
+
+  stalled = 0
+  while (lo ^ sign) < (fence ^ sign)
+    sb_window(job, lo, hi, first, final, fence)?
+    if !stalled
+      # Subtract the distance from the next indexed keyframe as the first guess.
+      relative = av_rescale_rnd(target - first, hi - lo, final - first, 5)?
+      guess = relative + lo - (hi - fence)
+    else if stalled == 1
+      sum = lo + fence
+      sar guess sum 1 64
+    else
+      guess = lo
+    if (guess ^ sign) <= (lo ^ sign)
+      guess = lo + 1
+    else if (guess ^ sign) > (fence ^ sign)
+      guess = fence
+    actual, found = timestamp(job, stream, guess, 0x7fffffffffffffff)?
+    stalled = if actual == hi then stalled + 1 else 0
+    sb_observe(job, lo, actual, hi, first, found, final, target, fence, guess, stalled)?
+    if found == sign
+      sb_missing(job)?
+      fail
+    if wanted <= (found ^ sign)
+      fence, hi, final = guess - 1, actual, found
+    if wanted >= (found ^ sign)
+      lo, first = actual, found
+  if flags & 1 return lo, first
+  return hi, final
+
+fn frame job stream target flags -> status
+  guard !(stream >> 63)
+  sb_start(job, 1, target)?
+  sign = 0x8000000000000000
+  lo, hi, fence, first, final = 0, 0, 0xffffffffffffffff, sign, sign
+  indexed = sb_open(job)?
+  if indexed
+    before = sb_index(job, target, flags | 1, 0)?
+    if before >> 63
+      before = 0
+    pos, ts, distance = sb_entry(job, before)?
+    if (ts ^ sign) <= (target ^ sign) || pos == distance
+      lo, first = pos, ts
+      sb_cached(job, 0, lo, first, 0, target)?
+    else
+      sb_unused_low(before)?
+    after = sb_index(job, target, flags & 0xfffffffffffffffe, 1)?
+    if !(after >> 63)
+      hi, final, distance = sb_entry(job, after)?
+      fence = hi - distance
+      sb_cached(job, 1, hi, final, fence, target)?
+  sb_reader(job)?
+  pos, ts = search(job, stream, target, lo, hi, fence, first, final, flags)?
+  guard !(pos >> 63)
+  moved = sb_seek(job, pos)?
+  if moved >> 63 return moved
+  sb_flush(job)?
+  sb_update(job, ts)?
+  return 0

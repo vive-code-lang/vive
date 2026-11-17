@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import text.vive
+import ../../../../../core/std/byte_search.vive
+
+places: word
+arithmetic wrapping
+
+extern c host_name job = ff_vive_http_host_name
+extern c net_policy job denied = ff_vive_http_net_policy
+extern c tls_proxy job -> status = ff_vive_http_tls_proxy
+extern c route_proxy job port -> next_port = ff_vive_http_route_proxy
+extern c lower_open job tls port -> status = ff_vive_http_lower_open
+extern c issue_request job proxied -> status = ff_vive_http_issue_request
+
+fn url_http_route job, scheme proxy:bytes edit hostname path normalized:mutbytes, port exclude white white_match black black_match option connected invalid -> status
+  host_width = hostname.len - 1
+  colon = byte_find(hostname, 0, 58)?
+  if colon < host_width
+    zone = byte_find(hostname, 0, 37)?
+    if zone < host_width
+      hostname[zone] = 0
+  host_name job ?
+  use_proxy = 0
+  if exclude == 0
+    use_proxy = http_prefix(proxy, 0, "http://", 0)?
+  if white != 0 && white_match == 0
+    net_policy job 1 ?
+    return invalid
+  if black != 0 && black_match != 0
+    net_policy job 2 ?
+    return invalid
+  tls = http_equal(scheme, "https", 0)?
+  dest = port
+  if tls != 0
+    use_proxy = 0
+    if dest >> 63 != 0
+      dest = 443
+    if option != 0
+      added = tls_proxy(job)?
+      if added >> 63 != 0 return added
+  else
+    if http_equal(scheme, "http", 0)? == 0 return invalid
+  if dest >> 63 != 0
+    dest = 80
+  width = path.len - 1
+  hashmark = byte_find(path, 0, 35)?
+  if hashmark < width
+    path[hashmark] = 0
+    width = hashmark
+  at = 0
+  normalized[0] = 0
+  if width == 0 || path[0] == 63
+    at = http_append(edit normalized, 0, "/")?
+  invoke http_append(normalized, at, path[0,width], end) ?
+  if use_proxy != 0
+    dest = route_proxy(job, dest)?
+  if connected == 0
+    opened = lower_open(job, tls, dest)?
+    if opened >> 63 != 0 return opened
+  return issue_request(job, use_proxy)?

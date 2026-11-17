@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import text.vive
+
+places: word
+arithmetic wrapping
+
+extern c session_initial job streamed initial = ff_vive_http_session_initial
+extern c session_uri job slot replace = ff_vive_http_session_uri
+extern c session_options job = ff_vive_http_session_options
+extern c session_crlf job -> result = ff_vive_http_session_crlf
+extern c session_open job listen -> result = ff_vive_http_session_open
+extern c session_cleanup job = ff_vive_http_session_cleanup
+
+fn url_http_open job, headers:bytes supplied seekable first_size listening no_mem -> result
+  streamed = if seekable == 1 then 0 else 1
+  initial = if seekable != 0 && first_size != 0 && first_size >> 63 == 0 then 1 else 0
+  session_initial job streamed initial ?
+  session_uri job 0 0 else missing
+  session_uri job 1 0 else missing
+  session_options job ?
+  ret = 0
+  if supplied != 0
+    if headers.len < 2 || headers.u16be[headers.len - 2] != 0x0d0a
+      ret = session_crlf(job)?
+  if ret >> 63 == 0
+    if listening != 0 return session_open(job, 1)?
+    ret = session_open(job, 0)?
+  if ret >> 63 != 0
+    session_cleanup job ?
+  return ret
+  missing:
+  return no_mem
+
+extern c session_new job -> result = ff_vive_http_session_new
+extern c session_shutdown job -> result = ff_vive_http_session_shutdown
+extern c session_willclose job -> yes = ff_vive_http_session_willclose
+extern c session_reset job = ff_vive_http_session_reset
+extern c session_apply job -> result = ff_vive_http_session_apply
+extern c reuse_notice job changed = ff_vive_http_reuse_notice
+
+fn url_http_reuse job, old_proto new_proto old_host new_host:bytes port new_port ended invalid eof no_mem -> result
+  if http_equal(old_proto, new_proto, 0)? == 0
+    reuse_notice job 0 ?
+    return invalid
+  if port != new_port || http_equal(old_host, new_host, 0)? == 0
+    reuse_notice job 1 ?
+    return invalid
+  if ended == 0
+    ret = session_shutdown(job)?
+    if ret >> 63 != 0 return ret
+  if session_willclose(job)? != 0 return eof
+  session_reset job ?
+  session_uri job 0 1 else missing
+  session_uri job 1 1 else missing
+  applied = session_apply(job)?
+  if applied >> 63 != 0 return applied
+  return session_new(job)?
+  missing:
+  return no_mem
+
+fn url_http_scheme name:bytes -> allowed
+  if http_equal(name, "http", 0)? != 0 return 1
+  return http_equal(name, "https", 0)?
+
+extern c close_inflater job = ff_vive_http_close_inflater
+extern c close_transport job = ff_vive_http_close_transport
+
+fn url_http_close job connected ended -> result
+  close_inflater job ?
+  ret = 0
+  if connected != 0
+    if ended == 0
+      ret = session_shutdown(job)?
+    close_transport job ?
+  session_cleanup job ?
+  return ret
+
+extern c child_short_seek job -> result = ff_vive_http_child_short_seek
+
+fn url_http_short_seek job distance -> result
+  if distance > 0 && distance >> 63 == 0 return distance
+  return child_short_seek(job)?

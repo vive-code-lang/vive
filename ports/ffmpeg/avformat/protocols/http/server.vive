@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import text.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape reply_text job, text:bytes = ff_vive_http_reply_text
+extern c reply_decimal job value = ff_vive_http_reply_decimal
+extern c reply_send job chunked -> status = ff_vive_http_reply_send
+
+private fn reply job status, label mime headers:bytes -> result
+  body = status >> 63
+  reply_text(job, "HTTP/1.1 " )?
+  reply_text(job, label)?
+  reply_text(job, "\x0d\x0aContent-Type: " )?
+  reply_text(job, mime)?
+  if body != 0
+    reply_text(job, "\x0d\x0aContent-Length: " )?
+    reply_decimal(job, label.len + 2)?
+    reply_text(job, "\x0d\x0a")?
+  else
+    reply_text(job, "\x0d\x0aTransfer-Encoding: chunked\x0d\x0a")?
+  reply_text(job, headers)?
+  reply_text(job, "\x0d\x0a")?
+  if body != 0
+    reply_text(job, label)?
+    reply_text(job, "\x0d\x0a")?
+  sent = reply_send(job, 1 - body)?
+  if sent >> 63 != 0 return sent
+  return 0
+
+fn url_http_reply job status, mime headers:bytes has_mime invalid -> result
+  if status == 200
+    if has_mime != 0 return reply(job, status, "200 OK", mime, headers)?
+    return reply(job, status, "200 OK", "application/octet-stream", headers)?
+  static for (code, text) in [(400,"400 Bad Request"), (403,"403 Forbidden"), (404,"404 Not Found"), (429,"429 Too Many Requests"), (500,"500 Internal server error")]
+    if status == code || status == url_http_error(code, invalid)? return reply(job, status, text, "text/plain", headers)?
+  return invalid
+
+extern c server_step job value = ff_vive_http_server_step
+extern c server_transport job -> result = ff_vive_http_server_transport
+extern c server_headers job -> result = ff_vive_http_server_headers
+extern c server_reply job code -> result = ff_vive_http_server_reply
+
+fn url_http_handshake job step code invalid -> result
+  if step == 0
+    ret = server_transport(job)?
+    if ret >> 63 != 0 return ret
+    if ret > 0 return 2 + ret
+    server_step job 1 ?
+    return 2
+  if step == 1
+    ret = server_headers(job)?
+    if ret >> 63 != 0
+      ignored = server_reply(job, ret)?
+      return ret
+    server_step job 2 ?
+    return 1
+  if step == 2
+    ret = server_reply(job, code)?
+    if ret >> 63 != 0 return ret
+    server_step job 3 ?
+    return 1
+  if step == 3 return 0
+  return invalid
+
+extern c listen_option job -> result = ff_vive_http_listen_option
+extern c listen_transport job secure -> result = ff_vive_http_listen_transport
+extern c listen_step job value = ff_vive_http_listen_step
+extern c listen_handshake job -> result = ff_vive_http_listen_handshake
+extern c listen_done job = ff_vive_http_listen_done
+
+fn url_http_listen job, proto:bytes mode -> result
+  ret = listen_option(job)?
+  if ret >> 63 == 0
+    secure = http_equal(proto, "https", 0)?
+    ret = listen_transport(job, secure)?
+    if ret >> 63 == 0
+      listen_step job 0 ?
+      if mode == 1
+        listen_step job 1 ?
+        ret = listen_handshake(job)?
+        while ret >> 63 == 0 && ret != 0
+          ret = listen_handshake(job)?
+  listen_done job ?
+  return ret
+
+extern c accept_new job -> result = ff_vive_http_accept_new
+extern c accept_child job -> result = ff_vive_http_accept_child
+extern c accept_done job accepted = ff_vive_http_accept_done
+
+fn url_http_accept job -> result
+  ret = accept_new(job)?
+  if ret >> 63 == 0
+    ret = accept_child(job)?
+  if ret >> 63 != 0
+    accept_done job 0 ?
+    return ret
+  accept_done job 1 ?
+  return 0
