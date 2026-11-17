@@ -12,6 +12,7 @@ sys.path.insert(0,str(ROOT))
 from ports.ffmpeg.upstream.build import CACHE, prepare
 from ports.ffmpeg.mpaudio.float.build import REGISTERED as FLOAT_DSP, append as add_float_dsp
 from ports.ffmpeg.mpaudio.layers.build import objects as layer_objects
+from ports.ffmpeg.mpaudio.encoder.build import ENCODER, objects as encoder_objects
 from ports.ffmpeg.mpaudio.history.build import ENTRIES as HISTORY, objects as history_objects
 from ports.ffmpeg.mpaudio.windows.build import objects as window_objects
 from ports.ffmpeg.mpaudio.tables.build import objects as table_objects
@@ -33,6 +34,7 @@ EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info":
 
 LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
+    "libavcodec/mpegaudioenc": ENCODER,
     "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, *HISTORY, "mpa_table_intensity"),
     "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS, *HISTORY, "mpa_table_intensity"),
     "libavcodec/mpegaudiodec_common": ("mpa_table_common",),
@@ -73,6 +75,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
         objects.append(obj)
     objects.extend(layer_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(table_objects(out, native, ROOT / "core", cc, runtime=runtime))
+    objects.extend(encoder_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(history_objects(out, native, cc, runtime))
     objects.extend(window_objects(out, native, cc, runtime))
     objects.extend(adu_objects(out, native, cc, runtime))
@@ -96,7 +99,7 @@ def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None):
              "--enable-ffmpeg","--enable-ffprobe","--enable-protocol=file,pipe","--enable-demuxer=mp3,wav,pcm_s16le,pcm_f32le",
              "--enable-muxer=pcm_s16le,pcm_f32le",
              "--enable-decoder=mp1,mp1float,mp2,mp2float,mp3,mp3float,mp3adu,mp3adufloat,mp3on4,mp3on4float,pcm_s16le,pcm_f32le",
-             "--enable-encoder=pcm_s16le,pcm_f32le","--enable-parser=mpegaudio","--enable-filter=atrim,aresample,aformat,anull",
+             "--enable-encoder=mp2,mp2fixed,pcm_s16le,pcm_f32le","--enable-parser=mpegaudio","--enable-filter=atrim,aresample,aformat,anull",
              "--cc="+cc]
     env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
     if mode == "vive":

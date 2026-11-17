@@ -792,3 +792,24 @@
  }
  
  av_cold void ff_mpadsp_init_x86(MPADSPContext *s)
+--- a/libavcodec/mpegaudioenc.c
++++ b/libavcodec/mpegaudioenc.c
+@@ -43,6 +43,9 @@
+ #include "mpegaudiodata.h"
+ #include "mpegaudiotab.h"
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_encoder.h"
++#else
+ /* currently, cannot change these constants (need to modify
+    quantization stage) */
+ #define MUL(a,b) (((int64_t)(a) * (int64_t)(b)) >> FRAC_BITS)
+@@ -787,6 +790,8 @@
+     return 0;
+ }
+ 
++#endif /* CONFIG_LIBVIVE_MPAUDIO */
++
+ static const FFCodecDefault mp2_defaults[] = {
+     { "b", "0" },
+     { NULL },

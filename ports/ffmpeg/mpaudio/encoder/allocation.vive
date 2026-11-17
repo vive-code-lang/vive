@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer II scalefactors and bit allocation, FFmpeg 8.1.1 mpegaudioenc.c.
+# Copyright (c) 2000, 2001 Fabrice Bellard.
+import ../allocation.vive
+
+# Row and column classify consecutive scalefactor differences. Each entry
+# selects the scalefactors that the frame will transmit.
+private table mp2_scale_patterns u8
+  0 1 1 2 0
+  3 4 4 7 3
+  4 4 4 5 3
+  6 6 6 5 0
+  0 1 1 2 0
+end
+# Signal-to-mask ratios in tenths of a decibel, offset by 4096 so zero
+# uniquely identifies a band that cannot receive additional bits.
+private table mp2_signal_score u16
+  4396 4266 4256 4196 4126 4216 4176 4121
+  4146 4146 4156 4156 4146 4156 4196 4156
+  4056 3996 3886 3796 3676 3546 3416 3346
+  3346 3346 3346 3346 3186 3026 2996 3016
+end
+private table mp2_quant_snr u16
+  70 110 160 208 253 316 378 439 499 559 620 680 740 800 861 920 980
+end
+
+places: word
+arithmetic wrapping
+namespace mpa_encode
+
+private fn scale samples:bytes thresholds:bytes at big -> index
+  pos = at
+  peak = slot = 0
+  repeat
+    sample = samples.u32(big)[pos]
+    magnitude = if sample < 0x80000000 then sample else 0x100000000 - sample
+    peak = max(peak, magnitude)
+    pos += 128
+    slot += 1
+  until slot == 12
+  if peak <= 1 return 62
+  if peak >= 0x200000 return 0
+  start = (clz(peak) - 43) * 3
+  next = thresholds.u32(big)[(start + 1) << 2]
+  while peak <= next
+    start += 1
+    next = thresholds.u32(big)[(start + 1) << 2]
+  return start
+
+private fn difference a b -> category
+  if a + 2 < b return 0
+  if a < b return 1
+  if a == b return 2
+  if a < b + 3 return 3
+  return 4
+
+private fn grouped a b c -> x y z code
+  ab = difference(a, b)?
+  bc = difference(b, c)?
+  mode = mp2_scale_patterns[ab * 5 + bc]
+  if mode == 0 return a, b, c, 0
+  if mode == 1 return a, b, b, 3
+  if mode == 2 return a, c, c, 3
+  if mode == 3 return a, a, c, 1
+  if mode == 4 return a, a, a, 2
+  if mode == 5 return c, c, c, 2
+  if mode == 6 return b, b, b, 2
+  m = min(a, c)
+  return m, m, m, 2
+
+private fn scales samples:bytes thresholds:bytes dst codes:mutbytes channels bands big
+  ch = 0
+  while ch < channels
+    band = 0
+    while band < bands
+      at = (ch * 1152 + band) << 2
+      a = scale(samples, thresholds, at, big)?
+      b = scale(samples, thresholds, at + 1536, big)?
+      c = scale(samples, thresholds, at + 3072, big)?
+      x, y, z, code = grouped(a, b, c)?
+      cell = ch * 32 + band
+      write dst[cell * 3] u8(x, y, z)
+      codes[cell] = code
+      band += 1
+    ch += 1
+
+fn code_width quant -> bits
+  if quant == 131 return 5
+  if quant == 133 return 7
+  if quant == 137 return 10
+  return quant
+
+private fn quant_index quant -> index
+  if quant == 131 return 0
+  if quant == 133 return 1
+  if quant == 3 return 2
+  if quant == 137 return 3
+  return quant
+
+private fn sample_bits quant -> used
+  width = code_width(quant)?
+  count = if quant < 128 then 36 else 12
+  used = count * width
+
+# Equal scores are resolved in channel, then band order.
+private fn next_band scores:bytes cells -> index
+  best = i = 0
+  found = cells
+  while i < cells
+    score = scores.u16le[i << 1]
+    if score > best
+      best = score
+      found = i
+    i += 1
+  return found
+
+fn prepare samples:bytes thresholds:bytes edit factors codes tags scores:mutbytes channels table base fraction increment big -> next padded bytes
+  bands = mpa_alloc_bands(table)?
+  scales(samples, thresholds, factors, codes, channels, bands, big)?
+  sum = fraction + increment
+  pad = sum >> 16
+  budget = base + (pad << 3)
+  used = 32
+  cell = 0
+  cells = channels << 5
+  while cell < cells
+    band = cell & 31
+    score = 0
+    if band < bands
+      score = mp2_signal_score[band]
+      row = mpa_alloc_row(table, band)?
+      width = mpa_alloc_width(row)?
+      used += width
+    scores.u16le[cell << 1] = score
+    tags[cell] = 0
+    cell += 1
+  cell = next_band(scores, cells)?
+  while cell < cells
+    band = cell & 31
+    row = mpa_alloc_row(table, band)?
+    width = mpa_alloc_width(row)?
+    tag = tags[cell]
+    quant = mpa_alloc_quant(row, tag + 1)?
+    cost = sample_bits(quant)?
+    if tag == 0
+      code = codes[cell]
+      count = if code == 0 then 3 else (if code == 2 then 1 else 2)
+      cost += 2 + count * 6
+    else
+      prev = mpa_alloc_quant(row, tag)?
+      before = sample_bits(prev)?
+      cost -= before
+    score = 0
+    if used + cost <= budget
+      tag += 1
+      tags[cell] = tag
+      used += cost
+      if tag + 1 < (1 << width)
+        index = quant_index(quant)?
+        score = mp2_signal_score[band] - mp2_quant_snr[index]
+    scores.u16le[cell << 1] = score
+    cell = next_band(scores, cells)?
+  return (sum & 65535), pad, (budget >> 3)
