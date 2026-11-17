@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+resource SgiPacket read owner:word
+places: word
+arithmetic wrapping
+
+extern c project job active height = ff_sgi_input
+extern c acquire job capacity scratch ! reason = ff_sgi_get_packet
+extern c header job w h channels unit rle = ff_sgi_header
+extern c row job y at w unit channels plane little rle index rows -> after = ff_sgi_encode_row
+extern c publish job size = ff_sgi_publish_packet
+extern c discard job = ff_sgi_discard_packet
+
+fn sgi_encode_frame job w h channels unit little rle invalid -> code
+  let at maximum next, packet:SgiPacket
+  sgi_layout w h channels unit rle at maximum else bad
+  scratch = w * unit
+  active = scratch * channels
+  project job active h else bad
+  if rle == 0
+    scratch = 0
+  acquire job maximum scratch code else done
+  owner = job
+  pack packet owner
+  header job w h channels unit rle else cancel
+  rows = h * channels
+  plane, index = 0, 0
+  while plane < channels
+    y = h
+    while y
+      y -= 1
+      row job y at w unit channels plane little rle index rows next else cancel
+      at = next
+      drop next
+      index += 1
+    plane += 1
+  code = 0
+  unpack packet owner
+  publish owner at -> done, done
+  cancel:
+  unpack packet owner
+  code = invalid
+  discard owner -> done, done
+  bad:
+  code = invalid
+  done:
