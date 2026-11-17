@@ -106,7 +106,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     let some layout := layouts[f.decl.name.text]? | continue
     unless authored.contains layout.name do continue
     calls := calls.insert layout.name ((CallPlan.occurrences f).map fun n => symbols.getD n n)
-    let group ← compileProcedure f.path p.checked.types f layout layouts p.providers (some occupied)
+    let group ← compileProcedure f.path p.checked.types f layout layouts p.providers (some occupied) (p.operandTemps f.decl.name.text)
     if group.entryChecks.start < group.entryChecks.stop then
       entryChecks := entryChecks.insert layout.name group.entryChecks
     for d in group.declarations do

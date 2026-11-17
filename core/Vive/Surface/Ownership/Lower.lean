@@ -205,7 +205,31 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
   if let some (.procedure sym) := resolution then
     if let some sig := c.types.signatures[sym]? then
       if (coreType? c.types sig.result).isSome || sig.params.any (fun p => (coreType? c.types p.2).isSome) then
-        return some (← sourceCall n.toSite sym (← args.mapM eval) ty)
+        let temps := c.ownerOperands[n.toSite.key]?
+        if let some descriptors := temps then
+          unless descriptors.size == args.size do
+            problem n.toSite "S_RESOURCE" "checked owning operand plan has stale arity"
+        let mut values := #[]
+        for (arg,i) in args.zipIdx do
+          let descriptor := temps.bind fun ds => ds[i]?.join
+          let formal := sig.params[i]?.map (·.2)
+          let taking := sig.modes[i]? == some .take
+          let nested := match arg with | .call .. => true | _ => false
+          if nested && taking && (formal.any (storedNamedOwner c.types)) && descriptor.isNone then
+            problem arg.site "S_RESOURCE" "nested owning actual lacks its checked custody plan"
+          if let some d := descriptor then
+            let some fn := c.fn | problem arg.site "S_RESOURCE" "owning operand plan requires checked source"
+            let some info := fn.exprs[arg.site.key]? | problem arg.site "S_RESOURCE" "owning operand type is missing"
+            unless d.identity == (n.toSite.key,i) && d.source.key == arg.site.key &&
+                formal == some d.ty && info.type == d.ty && taking && nested &&
+                info.call == some (.procedure d.producer) && storedNamedOwner c.types d.ty do
+              problem arg.site "S_RESOURCE" "checked owning operand plan does not match this call"
+          let value ← eval arg
+          if let some d := descriptor then
+            unless value.kind == .place do problem arg.site "S_RESOURCE" "owning operand requires a physical place"
+            track arg.site d.ty value.operand
+          values := values.push value
+        return some (← sourceCall n.toSite sym values ty)
   let some storage := coreType? c.types ty | return none
   let dst ← vacant storage
   match resolution with

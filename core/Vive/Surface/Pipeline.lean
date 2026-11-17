@@ -44,6 +44,12 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   let scopeCost ← Ownership.scopeCost units checked ownership
   return {units, checked, providers, ownership, scopeCost}
 
+/-- Share the admitted ownership decisions with both lowering routes. -/
+def operandTemps (p : Pipeline) (name : String) : SiteMap (Array (Option Ownership.OperandTemp)) := Id.run do
+  for plan in p.ownership do
+    if let some fn := plan.functions[name]? then return fn.operands
+  return {}
+
 /-- Materialize exactly the implementations supplied by this source set. External signatures
     remain links to their provider or package. Generated task helpers follow their parent. -/
 def lowerUnits (p : Pipeline) (layouts : Std.HashMap String ProcedureLayout) :
@@ -54,7 +60,7 @@ def lowerUnits (p : Pipeline) (layouts : Std.HashMap String ProcedureLayout) :
     unless decl.body matches .statements .. | .framed .. do continue
     let name := f.decl.name.text
     let some layout := layouts[name]? | failAt f.path f.decl.name.toSite "S_SIGNATURE" s!"missing physical frame for {name}"
-    let group ← lowerProcedureGroup f.path p.checked.types f layout layouts p.providers
+    let group ← lowerProcedureGroup f.path p.checked.types f layout layouts p.providers (p.operandTemps name)
     byPath := byPath.alter f.path (fun ds => some (ds.getD #[] ++ group))
   let nominals := Ownership.declarations p.checked.types
   return p.units.mapIdx fun i (path,_) => (path,(if i == 0 then nominals else #[]) ++ byPath.getD path #[])

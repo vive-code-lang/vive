@@ -93,3 +93,15 @@ whole-agent cost, native theorem or broad safety claim follows from this design.
 
 Keep the [cross-layer value/use and call-transport review](../../docs/research/value-use-and-call-transport.md)
 separate: this proposal changes neither the object model nor calling convention.
+
+## Development implementation checkpoint
+
+The development implementation carries checked per-call operand descriptors
+through both module and selected-program lowering. Eligible nested Source calls
+return the exact mapped stored nominal expected by an explicit take formal.
+Each successful physical result receives temporary custody before the next
+argument evaluates, then transfers at the outer invocation. This changes no
+grammar, Core representation or native owning ABI. Shared and inline Core
+admission, independent actor cleanup and observable ordering remain required
+before claiming qualification. The historical prebuilt baseline rejects nested
+candidates with S_RESOURCE; controls and semantic refusal neighbors remain.

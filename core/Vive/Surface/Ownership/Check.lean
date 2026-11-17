@@ -40,15 +40,35 @@ private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
   | .propagate _ x => if let .result ok _ := exprTy c locals x then return ok else return .named ""
   | _ => return .named ""
 
+private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId) : Check (List Duty) := do
+  let some atName := live.find? (fun d => d.identity == identity)
+    | problem c s "owner is unavailable or already consumed"
+  let some top := live.find? (fun d => !d.retained || d.identity == atName.identity)
+    | problem c s "owner is unavailable or already consumed"
+  if top.identity != identity then problem c s "consume the innermost live owner first"
+  return live.filter (fun d => d.identity != atName.identity)
+
 private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
   let .name t := e | problem c e.site "move requires a named owner"
   let some v := ls[t.text]? | problem c t.toSite "owner is unavailable or already consumed"
-  let some atName := live.find? (fun d => d.source.toSite.key == v.token.toSite.key)
-    | problem c t.toSite "owner is unavailable or already consumed"
-  let some top := live.find? (fun d => !d.retained || d.source.toSite.key == atName.source.toSite.key)
-    | problem c t.toSite "owner is unavailable or already consumed"
-  if top.source.toSite.key != v.token.toSite.key then problem c t.toSite "consume the innermost live owner first"
-  return live.filter (fun d => d.source.toSite.key != atName.source.toSite.key)
+  takeDuty c t.toSite live (.inl v.token.toSite.key)
+
+/-- Checked nominal identity, not physical layout or spelling resemblance,
+    permits this one otherwise unnamed taking operand. -/
+private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
+    (mode : ParamMode) (arg : Expr) : Option OperandTemp := do
+  guard (mode == .take && storedNamedOwner c.model.types formal)
+  let .call inner _ := arg | none
+  let checked ← c.checked
+  let outerInfo ← checked.exprs[outer.toSite.key]?
+  let some (.procedure outerName) := outerInfo.call | none
+  guard (outerName == outer.text)
+  let info ← checked.exprs[arg.site.key]?
+  let some (.procedure producer) := info.call | none
+  guard (producer == inner.text && info.type == formal)
+  let signature ← c.model.types.signatures[producer]?
+  guard (signature.result == formal)
+  return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer}
 
 private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
   if sameState live c.expected then return
@@ -78,7 +98,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
   | .name t =>
     if let some v := ls[t.text]? then
       if c.model.linear v.type then
-        unless live.any (fun d => d.source.toSite.key == v.token.toSite.key) do
+        unless live.any (fun d => d.identity == .inl v.token.toSite.key) do
           problem c t.toSite "owner is unavailable or already consumed"
     return live
   | .unary _ a | .field a _ | .awaitTask _ a => eval c ls live a
@@ -97,9 +117,24 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     propagateExit c t.toSite after
     return after
   | .call t args =>
+    let signature := c.model.types.signatures[t.text]?
     let mut after := live
-    for a in args do after ← eval c ls after a
-    if let some sig := c.model.types.signatures[t.text]? then
+    let mut operands : Array (Option OperandTemp) := #[]
+    for (a,i) in args.zipIdx do
+      after ← eval c ls after a
+      let temporary : Option OperandTemp := do
+        let sig ← signature
+        let (_,formal) ← sig.params[i]?
+        let mode ← sig.modes[i]?
+        operandTemp? c t i formal mode a
+      if let some temp := temporary then
+        if c.loops.isSome then
+          problem c a.site "owner acquisition or construction inside a loop requires a separate profile"
+        if after.length ≥ c.ownerLimit then
+          problem c a.site s!"at most {c.ownerLimit} simultaneous Source owners are admitted"
+        after := {source := a.site.token temp.producer, ty := temp.ty, operand := some temp.identity} :: after
+      operands := operands.push temporary
+    if let some sig := signature then
       if c.loops.isSome && c.acquires.contains t.text then
         problem c t.toSite "acquisition inside an active loop requires a separate profile"
       if !after.isEmpty && c.authored.contains t.text && c.acquires.contains t.text then
@@ -107,12 +142,17 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
         problem c t.toSite "only the checked terminal may be called while this duty is pending"
       let helperWithLive := c.authored.contains t.text && !after.isEmpty
-      for param in sig.params, mode in sig.modes, arg in args do
+      for param in sig.params, mode in sig.modes, arg in args, temporary in operands do
         if c.model.linear param.2 then
-          if mode == .take then after ← takeNamed c ls after arg
+          if mode == .take then
+            if let some temp := temporary then
+              after ← takeDuty c arg.site after (.inr temp.identity)
+            else after ← takeNamed c ls after arg
           else if mode != .edit && mode != .view then
             problem c arg.site "owner inputs require an explicit edit or take mode"
       if c.produces.contains t.text then remember c t.toSite after sig.result helperWithLive
+      if operands.any Option.isSome then
+        modify fun p => {p with operands := p.operands.insert t.toSite.key operands}
     else if c.model.types.domains.contains t.text && live.any (fun d => !d.retained && c.model.pending d.ty) then
       problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
     else if c.model.products.contains t.text then
@@ -137,7 +177,7 @@ private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (fall
   let ty := declared c n fallback
   if n.text == "_" then return (ls,live)
   let vars := ls.insert n.text ⟨n,ty⟩
-  return (vars, if c.model.linear ty then ⟨n,ty,false,policy⟩ :: live else live)
+  return (vars, if c.model.linear ty then {source := n, ty, policy} :: live else live)
 
 private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (e : Expr)
     (annotation : Option Token := none) : Check (Locals × List Duty) := do
@@ -273,7 +313,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           armLocals := ls'; armLive := next
         let exit ← block c armLocals armLive body
         if let some remaining := exit then
-          if remaining.any (fun duty => ns.any fun n => duty.source.toSite.key == n.toSite.key) then
+          if remaining.any (fun duty => ns.any fun n => duty.identity == .inl n.toSite.key) then
             problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
         alternatives := alternatives.push exit
       let some next ← join c s alternatives | return none
@@ -293,7 +333,7 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
     let ty := named.2
     ls := ls.insert p.name.text ⟨p.name,ty⟩
     if c.model.linear ty then
-      initial := ⟨p.name,ty,p.mode != .take,none⟩ :: initial
+      initial := {source := p.name, ty, retained := p.mode != .take} :: initial
   let c := {c with expected := initial.filter (·.retained)}
   let (endState,plan) ← (block c ls initial statements).run {}
   if let some flow := endState then

@@ -26,15 +26,38 @@ inductive FailurePolicy where
   | keep | replace
   deriving Inhabited, Repr, BEq
 
+/-- A call operand is identified within its checked function, independently of
+    authored binding names and generated source-site ordinals. -/
+abbrev OperandId := (Nat × Nat) × Nat
+
+/-- Materialize only a checked direct stored-envelope call in a taking position.
+    The original inner site remains the diagnostic and lowering origin. -/
+structure OperandTemp where
+  identity : OperandId
+  source : Site
+  ty : Ty
+  producer : String
+  deriving Inhabited, Repr
+
+abbrev OperandTemps := SiteMap (Array (Option OperandTemp))
+
+abbrev DutyId := Sum (Nat × Nat) OperandId
+
 structure Duty where
   source : Token
   ty : Ty
   retained : Bool := false
   policy : Option FailurePolicy := none
+  operand : Option OperandId := none
   deriving Inhabited, Repr
 
+def Duty.identity (d : Duty) : DutyId :=
+  match d.operand with
+  | some id => .inr id
+  | none => .inl d.source.toSite.key
+
 instance : BEq Duty where
-  beq a b := a.source.toSite.key == b.source.toSite.key && a.ty == b.ty &&
+  beq a b := a.identity == b.identity && a.ty == b.ty &&
     a.retained == b.retained && a.policy == b.policy
 
 structure Model where
@@ -160,6 +183,7 @@ structure FailureExit where
   deriving Inhabited, Repr
 
 structure FunctionPlan where
+  operands : OperandTemps := {}
   entries : SiteMap (List Duty) := {}
   failures : SiteMap FailureExit := {}
   profileViolation : Option Site := none

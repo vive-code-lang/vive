@@ -4,6 +4,7 @@ import Vive.Surface.Types
 import Vive.Surface.Layout
 import Vive.Surface.Provider.Model
 import Vive.Surface.Bounds
+import Vive.Surface.Ownership.Model
 
 namespace Vive.Surface
 
@@ -71,6 +72,8 @@ structure Context where
   /-- Supplied for complete source modules; includes loaded provider symbols that
       have no standalone Surface binding. Other callers use their physical layouts. -/
   procedureNames : Option (Std.HashSet String) := none
+  /-- Checked per-call owning actuals, keyed by source call site. -/
+  ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}
   hasOwners : Bool := false
   hasHosts : Bool := false
   failure : Option String := none

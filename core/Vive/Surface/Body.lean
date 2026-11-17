@@ -418,7 +418,8 @@ structure CompiledBody where
     a typed body and its physical frame. Calls, refusals and publication use this layout. -/
 def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
-    (procedureNames : Option (Std.HashSet String) := none) :
+    (procedureNames : Option (Std.HashSet String) := none)
+    (ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}) :
     Except String CompiledBody := do
   let start := fn.decl.name.toSite
   let body ← match fn.decl.value with
@@ -453,7 +454,7 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
     return [first:past]
   let c : Context := {
     path, name := fn.decl.name.text, peers := {}, reserved, result := layout.outputs[0]?.getD ""
-    assigned, types, fn := some fn, layout, links, providers, procedureNames
+    assigned, types, fn := some fn, layout, links, providers, procedureNames, ownerOperands
     hasOwners := !types.resources.isEmpty || !types.ownerTypes.isEmpty || !types.privateCarriers.isEmpty
     hasHosts := fn.params.any fun (_,t) => t matches .host _ | .hostSlice _
   }
@@ -463,7 +464,8 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
 
 def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
-    (procedureNames : Option (Std.HashSet String) := none) :
+    (procedureNames : Option (Std.HashSet String) := none)
+    (ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}) :
     Except String ProcedureGroup := do
   if let .function {body := .framed p lines,..} := fn.decl.value then
     let lines ← lines.mapM fun ln => do
@@ -473,14 +475,15 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
     let d := if p.cold then {d with header := {d.header with words := (d.header.words.takeWhile (· != "in")) ++ "cold" :: (d.header.words.dropWhile (· != "in"))},
                                      procedure := some {d.procedure.get! with cold := true}} else d
     return ⟨#[d],[0:0]⟩
-  let body ← compileBody path types fn layout links providers procedureNames
+  let body ← compileBody path types fn layout links providers procedureNames ownerOperands
   let decl := layout.declaration path fn.decl.name.toSite body.lines
   return ⟨#[decl] ++ body.helpers,body.entryChecks⟩
 
 def lowerProcedureGroup (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
-    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :
+    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
+    (ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}) :
     Except String (Array Source.Declaration) := do
-  return (← compileProcedure path types fn layout links providers).declarations
+  return (← compileProcedure path types fn layout links providers none ownerOperands).declarations
 
 def lowerProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :
