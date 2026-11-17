@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's row sums use a 32-bit accumulator for bytes and a 64-bit
+# accumulator for native-endian 9–16-bit samples.
+places: word
+arithmetic wrapping
+
+fn psnr_line_bytes depth -> width = if depth > 8 then 2 else 1
+
+fn psnr_sse8 a b:bytes -> result
+  sum = 0
+  for i in 0..a.len
+    x = a[i]?
+    y = b[i]?
+    delta = x - y
+    sum += delta * delta
+  return sum & 0xffffffff
+
+static for (entry,layout) in [(psnr_sse16le,u16le), (psnr_sse16be,u16be)]
+  fn entry a b:bytes -> result
+    sum = 0
+    for i in 0..(a.len / 2)
+      x = a.layout[2 * i]?
+      y = b.layout[2 * i]?
+      delta = x - y
+      sum += delta * delta
+    return sum
+
+fn psnr_sse16 a b:bytes big -> result
+  if big
+    psnr_sse16be a b result ?
+  else
+    psnr_sse16le a b result ?
+
+# Origins identify the first logical row even when FFmpeg stores it at the
+# last address in a descending plane. Padding never enters a row sum.
+fn psnr_tile master reference:bytes, origin_a step_a origin_b step_b rows width sample_bytes big -> score
+  a = origin_a
+  b = origin_b
+  total = 0
+  used = width * sample_bytes
+  for row in 0..rows
+    let subtotal
+    if sample_bytes == 1
+      invoke psnr_sse8 master[a,used] reference[b,used] subtotal ?
+    else if big
+      invoke psnr_sse16be master[a,used] reference[b,used] subtotal ?
+    else
+      invoke psnr_sse16le master[a,used] reference[b,used] subtotal ?
+    total += subtotal
+    a += step_a
+    b += step_b
+    drop subtotal
+  return total
+
+# FFmpeg's 9–15-bit SSE2 row ABI sums eight signed 16-bit differences in
+# each 32-bit lane, then widens the lanes. At 15 bits a lane can wrap. Keep
+# that observable result when its existing CPU dispatcher selects this ABI.
+private fn signed_delta a b -> delta = (((a - b) & 0xffff) ^ 0x8000) - 0x8000
+
+fn psnr_packed16 a b:bytes -> result
+  total = 0
+  width = a.len / 2
+  blocks = width / 32
+  for block in 0..blocks
+    for lane in 0..4
+      partial = 0
+      for group in 0..4
+        offset = (block * 32 + group * 8 + lane * 2) * 2
+        static for byte in [0,2]
+          x = a.u16le[offset + byte]?
+          y = b.u16le[offset + byte]?
+          delta = signed_delta(x,y)?
+          partial += delta * delta
+      total += partial & 0xffffffff
+  start = blocks * 32
+  for i in start..width
+    x = a.u16le[2 * i]?
+    y = b.u16le[2 * i]?
+    delta = x - y
+    total += delta * delta
+  return total

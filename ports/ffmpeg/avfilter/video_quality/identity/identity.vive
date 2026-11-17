@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg vf_identity.c, Copyright (c) 2021 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+static for (field,slot) in [(planes,0),(threads,1),(msad,2),(wide,3),(frames,4),(low,5),(high,6),(total,7)]
+  private fn get_{field} state:bytes -> value = state.u64le[8 * slot]?
+  private fn put_{field} state:mutbytes value
+    state.u64le[8 * slot] = value
+static for (field,slot) in [(width,0),(height,1),(peak,2),(label,3),(display,4),(sum,5),(value,6)]
+  private fn plane_{field} state:bytes c -> value = state.u64le[64 + 56*c + 8*slot]?
+  private fn put_plane_{field} state:mutbytes c value
+    state.u64le[64 + 56*c + 8*slot] = value
+
+private table rgb_labels u8
+  82 71 66 65
+end
+private table yuv_labels u8
+  89 85 86 65
+end
+
+extern c size_error ctx = vid_size_error
+extern c alloc_scores ctx count = vid_alloc_scores
+extern c alloc_row ctx row count = vid_alloc_row
+extern c free_row ctx row = vid_free_row
+extern c free_scores ctx = vid_free_scores
+extern c sync_done ctx = vid_sync_done
+extern c sync_start ctx -> code = vid_sync_start
+extern c copy_link ctx = vid_copy_link
+extern c sync_config ctx -> code = vid_sync_config
+extern c set_timebase ctx -> first second = vid_set_timebase
+extern c warn_timebase ctx = vid_warn_timebase
+extern c get_pair event -> code disabled ref = vid_get_pair
+extern c send_frame event -> code = vid_send_frame
+extern c execute event jobs = vid_execute
+extern c tile event plane worker width height first last wide msad vector read_bytes = vid_tile
+extern c read_score event worker plane -> score = vid_read_score
+extern c noescape metadata event, key:bytes label value = vid_metadata
+extern c report_plane report label value = vid_report_plane
+extern c report_final report avg low high = vid_report_final
+
+private ambient normalize f64.native_expr from_u64(x0) / (from_i32(x1) * from_i32(x2))
+private ambient divide_peak f64.native_expr x0 / from_i32(x1)
+private ambient divide_frames f64.native_expr x0 / from_u64(x1)
+private ambient plus f64.add
+private ambient less f64.lt
+private ambient narrow f32.from_f64
+
+fn identity_config ctx:word, state:mutbytes, depths map name:bytes, threads count width height main_w main_h shiftw shifth rgb cpu invalid oom -> code
+  put_threads state threads ?
+  put_planes state count ?
+  if width != main_w || height != main_h
+    size_error .. ?
+    return invalid
+  cw = (width + ((1 << shiftw) - 1)) >> shiftw
+  ch = (height + ((1 << shifth) - 1)) >> shifth
+  for c in 0..4
+    sub = c == 1 || c == 2
+    w = if sub then cw else width
+    h = if sub then ch else height
+    put_plane_width state c w ?
+    put_plane_height state c h ?
+    depth = depths[c]?
+    peak = (1 << depth) - 1
+    put_plane_peak state c peak ?
+    label = yuv_labels[c]
+    display = c
+    if rgb
+      label = rgb_labels[c]
+      display = map[c]?
+    put_plane_label state c label ?
+    put_plane_display state c display ?
+  alloc_scores ctx threads else nomem
+  for row in 0..threads
+    alloc_row ctx row count else nomem
+  put_low state 0x7ff0000000000000 ?
+  put_high state 0xfff0000000000000 ?
+  initial = name[0]?
+  msad = initial == 109
+  put_msad state msad ?
+  depth = depths[0]?
+  wide = depth > 8
+  put_wide state wide ?
+  vector = 0
+  if msad && depth < 16
+    if cpu & 4
+      vector = 64
+    else if cpu & 2
+      vector = 32
+    else if !wide && (cpu & 1)
+      vector = 16
+  state.u64le[288] = vector
+  return 0
+  nomem:
+  return oom
+
+fn identity_output ctx -> code
+  status = sync_start(ctx)?
+  if status >> 63 return status
+  copy_link .. ?
+  status = sync_config(ctx)?
+  if status >> 63 return status
+  let first second
+  set_timebase .. ?
+  if first || second
+    warn_timebase .. ?
+  return 0
+
+fn identity_slice event:word, state:bytes worker jobs
+  count = get_planes(state)?
+  wide = get_wide(state)?
+  msad = get_msad(state)?
+  for plane in 0..count
+    width = plane_width(state,plane)?
+    height = plane_height(state,plane)?
+    first = height * worker / jobs
+    last = height * (worker + 1) / jobs
+    vector = state.u64le[288]?
+    read_bytes = max(width << wide, vector)
+    tile .. ?
+
+private fn read_sample data:bytes at wide big -> value
+  if wide return Word(data.u16(big)[at])
+  return Word(data.u8[at])
+
+# The x86 scene-SAD worker runs its first vector even for a row narrower
+# than that vector. Its scalar tail then visits the complete logical row.
+# Wide lanes use psubw / pabsw / pmaddwd before widening a pair of dwords.
+private fn abs_word x y -> value
+  delta = (x - y) & 65535
+  mag = min(delta, (65536 - delta) & 65535)
+  return (mag ^ 32768) - 32768
+
+private fn vector16 a b:bytes, ai bi size big -> result
+  total = 0
+  half = size / 2
+  for lane in 0..(size / 8)
+    group = 0
+    for offset in 0..2
+      pos = lane*4 + offset*2
+      x = read_sample(a,ai + pos,1,big)?
+      y = read_sample(b,bi + pos,1,big)?
+      group += abs_word(x,y)?
+      x = read_sample(a,ai + half + pos,1,big)?
+      y = read_sample(b,bi + half + pos,1,big)?
+      group += abs_word(x,y)?
+    total += group & 0xffffffff
+  return total
+
+private fn word_stride pitch -> step
+  if pitch >> 63 return pitch + (pitch & 1)
+  return pitch - (pitch & 1)
+
+fn identity_pixels a b:bytes, start_a start_b step_a step_b rows width wide big msad vector -> score
+  total = 0
+  ai = start_a
+  bi = start_b
+  unit = 1 + wide
+  used = width * unit
+  prefix = 0
+  if vector
+    prefix = used & (0 - vector)
+    stop = max(prefix, vector)
+    for row in 0..rows
+      for block in 0..(stop / vector)
+        offset = block * vector
+        if wide
+          piece = vector16(a,b,ai + offset,bi + offset,vector,big)?
+          total += piece
+        else
+          for i in 0..vector
+            x = a[ai + offset + i]?
+            y = b[bi + offset + i]?
+            total += max(x,y) - min(x,y)
+      ai += step_a
+      bi += step_b
+  ai = start_a + prefix
+  bi = start_b + prefix
+  da = step_a
+  db = step_b
+  if wide && msad
+    da = word_stride(step_a)?
+    db = word_stride(step_b)?
+  for row in 0..rows
+    for col in 0..((used - prefix) / unit)
+      x = read_sample(a,ai + col*unit,wide,big)?
+      y = read_sample(b,bi + col*unit,wide,big)?
+      if msad
+        total += max(x,y) - min(x,y)
+      else if x == y
+        total += 1
+    ai += da
+    bi += db
+  return total
+
+private fn metadata_value bits -> value
+  let x:f64, y:f32
+  fp.from_bits x bits
+  y = narrow(x)?
+  return y.bits
+
+private fn measure event:word, state:mutbytes
+  count = get_planes(state)?
+  threads = get_threads(state)?
+  msad = get_msad(state)?
+  let sum next:f64
+  fp.from_bits sum 0
+  for c in 0..count
+    total = 0
+    for worker in 0..threads
+      score = read_score(event,worker,c)?
+      total += score
+    w = plane_width(state,c)?
+    h = plane_height(state,c)?
+    let value scaled previous accum:f64
+    value = normalize(total,w,h)?
+    if msad
+      peak = plane_peak(state,c)?
+      scaled = divide_peak(value,peak)?
+      value = scaled
+      drop scaled
+    put_plane_value state c value.bits ?
+    raw = plane_sum(state,c)?
+    fp.from_bits previous raw
+    accum = plus(previous,value)?
+    put_plane_sum state c accum.bits ?
+    next = plus(sum,value)?
+    sum = next
+    drop value, previous, accum, next
+  let avg low high acc updated:f64
+  avg = divide_peak(sum,count)?
+  raw = get_low(state)?
+  fp.from_bits low raw
+  lower = less(low,avg)?
+  if !lower
+    put_low state avg.bits ?
+  raw = get_high(state)?
+  fp.from_bits high raw
+  higher = less(avg,high)?
+  if !higher
+    put_high state avg.bits ?
+  raw = get_total(state)?
+  fp.from_bits acc raw
+  updated = plus(acc,avg)?
+  put_total state updated.bits ?
+  frames = get_frames(state)?
+  frames += 1
+  put_frames state frames ?
+  for j in 0..count
+    physical = plane_display(state,j)?
+    label = plane_label(state,j)?
+    raw = plane_value(state,physical)?
+    value = metadata_value(raw)?
+    if msad
+      metadata event "lavfi.msad.msad." label value ?
+    else
+      metadata event "lavfi.identity.identity." label value ?
+  narrowed = metadata_value(avg.bits)?
+  if msad
+    metadata event "lavfi.msad.msad_avg" 0 narrowed ?
+  else
+    metadata event "lavfi.identity.identity_avg" 0 narrowed ?
+
+fn identity_event event:word, state:mutbytes -> code
+  let disabled ref
+  get_pair event status disabled ref ?
+  if status >> 63 return status
+  if !disabled && ref
+    threads = get_threads(state)?
+    h = plane_height(state,1)?
+    jobs = min(threads,h)
+    execute .. ?
+    measure .. ?
+  code = send_frame(event)?
+
+fn identity_close ctx report:word, state:bytes
+  count = get_planes(state)?
+  frames = get_frames(state)?
+  if frames
+    for j in 0..count
+      physical = plane_display(state,j)?
+      label = plane_label(state,j)?
+      raw = plane_sum(state,physical)?
+      let sum avg:f64
+      fp.from_bits sum raw
+      avg = divide_frames(sum,frames)?
+      report_plane report label avg.bits ?
+      drop sum, avg
+    raw = get_total(state)?
+    let sum avg:f64
+    fp.from_bits sum raw
+    avg = divide_frames(sum,frames)?
+    low = get_low(state)?
+    high = get_high(state)?
+    report_final report avg.bits low high ?
+  sync_done .. ?
+  threads = get_threads(state)?
+  for row in 0..threads
+    free_row ctx row either
+  free_scores .. either

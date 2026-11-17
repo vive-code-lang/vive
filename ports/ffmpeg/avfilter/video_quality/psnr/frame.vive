@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import measure.vive
+import report.vive
+places: word
+arithmetic wrapping
+
+extern c start_file ctx stdout -> code = vps_start_file
+extern c bad_version ctx = vps_bad_version
+extern c on_event ctx = vps_set_event
+extern c bad_size ctx = vps_bad_size
+extern c layout ctx = vps_layout
+extern c table ctx threads = vps_table
+extern c allocate_scores ctx worker components = vps_allocate_scores
+extern c sync_init ctx -> code = vps_sync_init
+extern c copy_link ctx = vps_copy_link
+extern c sync_config ctx -> code = vps_sync_config
+extern c time_base ctx -> mismatch = vps_time_base
+extern c warn_time ctx = vps_warn_time
+extern c pair job -> main ref disabled main_range ref_range code = vps_get_frames
+extern c warn_range job = vps_warn_range
+extern c execute job jobs = vps_execute
+extern c squared_distance job plane start end width bytes -> score = vps_distance
+extern c retain_score job worker plane value = vps_store_score
+extern c forget raw = vps_free_frame
+extern c deliver job input -> code = vps_send
+extern c sync_clear ctx = vps_sync_clear
+extern c free_scores ctx worker = vps_free_scores
+extern c free_table ctx = vps_free_table
+extern c close_file ctx = vps_close_file
+
+fn psnr_open ctx, state:mutbytes path:bytes has_path version extras invalid -> code
+  psnr_reset state ?
+  if has_path
+    if version < 2 && extras
+      bad_version ctx ?
+      return invalid
+    stdout = 0
+    if path.len == 1
+      ch = path[0]?
+      stdout = ch == 45
+    status = start_file(ctx,stdout)?
+    if status return status
+  on_event ctx ?
+  return 0
+
+fn psnr_reference ctx master_w master_h reference_w reference_h threads components invalid oom -> code
+  if master_w != reference_w || master_h != reference_h
+    bad_size ctx ?
+    return invalid
+  layout ctx ?
+  table ctx threads else refused
+  for t in 0..threads
+    allocate_scores ctx t components else refused
+  return 0
+  refused:
+  return oom
+
+fn psnr_output_link ctx -> code
+  status = sync_init(ctx)?
+  if status >> 63 return status
+  copy_link ctx ?
+  drop status
+  status = sync_config(ctx)?
+  if status >> 63 return status
+  warn = time_base(ctx)?
+  if warn
+    warn_time ctx ?
+  return 0
+
+fn psnr_slice job, state:bytes worker jobs
+  n = get_planes(state)?
+  bytes = get_sample_bytes(state)?
+  for c in 0..n
+    h = plane_height(state,c)?
+    w = plane_width(state,c)?
+    start = h * worker / jobs
+    end = h * (worker + 1) / jobs
+    value = 0
+    if end > start
+      value = squared_distance(job,c,start,end,w,bytes)?
+    retain_score job worker c value ?
+
+resource MetricVideoFrame raw:word
+places owner:MetricVideoFrame
+
+private fn release take owner
+  unpack owner raw
+  forget raw either
+
+private fn send job take owner -> code
+  unpack owner input
+  deliver job input code ?
+
+fn psnr_event job, state:mutbytes threads has_file version add_max -> code
+  let owner:MetricVideoFrame
+  pair job main ref disabled main_range ref_range status ?
+  if status >> 63 return status
+  handle = main
+  pack owner handle
+  if disabled || !ref
+    send job owner code ?
+    return
+  if main_range != ref_range
+    warn_range job else abort
+  plane_height state 1 height else abort
+  jobs = min(height,threads)
+  execute job jobs else abort
+  psnr_measure job state threads frame_mse else abort
+  psnr_report job state frame_mse has_file version add_max else abort
+  send job owner code ?
+  return
+  abort:
+  release owner either
+  fail
+
+fn psnr_close ctx job, state:bytes threads has_table has_file
+  psnr_summary job state ?
+  sync_clear ctx ?
+  if has_table
+    for index in 0..threads
+      free_scores ctx index ?
+  free_table ctx ?
+  if has_file
+    close_file ctx ?

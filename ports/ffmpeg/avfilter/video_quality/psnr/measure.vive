@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Persistent geometry and counters use little-endian storage private to this
+# filter. Plane records start after the eight aggregate fields.
+static for (field,slot) in [
+  (planes,0),(sample_bytes,1),(average_max,2),(min_mse,3),
+                            (max_mse,4),(total_mse,5),(frames,6),(header_written,7)
+]
+  fn get_{field} state:bytes -> result = state.u64le[8 * slot]?
+  fn put_{field} state:mutbytes value
+    state.u64le[8 * slot] = value
+
+static for (field,slot) in [
+  (width,0),(height,1),(peak,2),(weight,3),(sum,4),(mse,5),(label,6),(display,7)
+]
+  fn plane_{field} state:bytes index -> result = state.u64le[64 + index * 64 + slot * 8]?
+  fn put_plane_{field} state:mutbytes index value
+    state.u64le[64 + index * 64 + slot * 8] = value
+
+private ambient area_fraction f64.native_expr (from_i32(x0) * from_i32(x1)) / from_u32(x2)
+private ambient peak_weight f64.native_expr x0 + from_i32(x1) * x2
+private ambient ambient_round f64.rint
+private ambient to_word f64.trunc_i64
+private ambient plane_error f64.native_expr from_u64(x0) / (from_i32(x1) * from_i32(x2))
+private ambient weighted_error f64.region_expr x0 + x1 * x2
+private ambient plus f64.native_expr x0 + x1
+private ambient below f64.lt
+private ambient psnr_db f64.native_expr bits(0x4024000000000000) * log10(from_u32(x0) / (x1 / from_u64(x2)))
+private ambient narrow_stat f32.from_f64
+
+private table rgb_labels u8
+  114 103 98 97
+end
+private table yuv_labels u8
+  121 117 118 97
+end
+
+private fn ceil_shift x bits -> value = (x + ((1 << bits) - 1)) >> bits
+
+fn psnr_geometry state:mutbytes, depths mapping:bytes, count width height shift_x shift_y rgb
+  put_planes state count ?
+  depth = depths[0]?
+  sample_bytes = if depth > 8 then 2 else 1
+  put_sample_bytes state sample_bytes ?
+  partial_width = ceil_shift(width,shift_x)?
+  partial_height = ceil_shift(height,shift_y)?
+  pixels = 0
+  for c in 0..4
+    w = width
+    h = height
+    if c == 1 || c == 2
+      w = partial_width
+      h = partial_height
+    put_plane_width state c w ?
+    put_plane_height state c h ?
+    bits = depths[c]?
+    maximum = (1 << bits) - 1
+    put_plane_peak state c maximum ?
+    let label
+    if rgb
+      label = rgb_labels[c]
+    else
+      label = yuv_labels[c]
+    put_plane_label state c label ?
+    physical = c
+    if rgb
+      physical = mapping[c]?
+    put_plane_display state c physical ?
+    if c < count
+      pixels = (pixels + w * h) & 0xffffffff
+  let weighted next:f64
+  fp.from_bits weighted 0
+  for c in 0..count
+    w = plane_width(state,c)?
+    h = plane_height(state,c)?
+    maximum = plane_peak(state,c)?
+    let ratio:f64
+    ratio = area_fraction(h,w,pixels)?
+    put_plane_weight state c ratio.bits ?
+    invoke peak_weight weighted maximum ratio next ?
+    weighted = next
+    drop next, ratio
+  let rounded:f64
+  rounded = ambient_round(weighted)?
+  maximum = to_word(rounded)?
+  put_average_max state maximum ?
+
+fn psnr_reset state:mutbytes
+  put_min_mse state 0x7ff0000000000000 ?
+  put_max_mse state 0xfff0000000000000 ?
+
+extern c read_score ctx worker component -> value = vps_read_score
+
+fn psnr_measure ctx, state:mutbytes jobs -> frame_mse
+  n = get_planes(state)?
+  let mse next:f64
+  fp.from_bits mse 0
+  for c in 0..n
+    total = 0
+    for worker in 0..jobs
+      entry = read_score(ctx,worker,c)?
+      total += entry
+    w = plane_width(state,c)?
+    h = plane_height(state,c)?
+    let curr weight previous component:f64
+    curr = plane_error(total,w,h)?
+    put_plane_mse state c curr.bits ?
+    raw = plane_weight(state,c)?
+    fp.from_bits weight raw
+    invoke weighted_error mse curr weight next ?
+    mse = next
+    raw = plane_sum(state,c)?
+    fp.from_bits previous raw
+    component = plus(previous,curr)?
+    put_plane_sum state c component.bits ?
+    drop next, curr, weight, previous, component
+  low = get_min_mse(state)?
+  high = get_max_mse(state)?
+  all = get_total_mse(state)?
+  let floor ceiling sum updated:f64
+  fp.from_bits floor low
+  fp.from_bits ceiling high
+  fp.from_bits sum all
+  lower = below(mse,floor)?
+  if lower
+    put_min_mse state mse.bits ?
+  higher = below(mse,ceiling)?
+  if !higher
+    put_max_mse state mse.bits ?
+  updated = plus(sum,mse)?
+  put_total_mse state updated.bits ?
+  frames = get_frames(state)?
+  next_frame = frames + 1
+  put_frames state next_frame ?
+  return mse.bits
+
+fn psnr_decibels mse frames peak -> db
+  let n value:f64
+  fp.from_bits n mse
+  squared = (peak * peak) & 0xffffffff
+  value = psnr_db(squared,n,frames)?
+  return value.bits
+
+fn psnr_metadata_value raw -> value
+  let x:f64, y:f32
+  fp.from_bits x raw
+  y = narrow_stat(x)?
+  return y.bits
