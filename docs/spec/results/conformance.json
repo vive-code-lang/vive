@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.252",
-  "contract_revision": 264,
+  "edition": "0.1-draft.266",
+  "contract_revision": 278,
   "passed": true,
-  "git_base": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
-  "reviewed_core_revision": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
+  "git_base": "c935814e43c5d74a1837f4ba9dc449a67dd6d0fc",
+  "reviewed_core_revision": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -255,7 +255,12 @@
     "core/tests/integration/source_forms/frame_places.vive",
     "surface/tests/readonly-effects/generic-swap/readonly.vive",
     "surface/tests/readonly-effects/generic-swap/edit.vive",
-    "surface/tests/readonly-effects/generic-swap/Core.vive"
+    "surface/tests/readonly-effects/generic-swap/Core.vive",
+    "surface/tests/inference/private-package/ebml/type-holes.vive",
+    "surface/tests/inference/private-package/ebml/refused/conflicting-call.vive",
+    "surface/tests/inference/private-package/ebml/refused/underdetermined.vive",
+    "surface/tests/inference/private-package/ebml/refused/public-hole.vive",
+    "surface/tests/inference/private-package/ebml/refused/readonly-raw.vive"
   ],
   "fixtures": [
     {
@@ -1757,6 +1762,36 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "logical-private-word-type-holes",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "logical-private-word-conflicting-call",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "logical-private-word-underdetermined",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "logical-private-word-public-hole",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "logical-private-word-readonly-raw",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1851,9 +1886,9 @@
     "u64::MAX"
   ],
   "toolchains": {
-    "lean": "Lean (version 4.19.0, arm64-apple-darwin23.6.0, commit 6caaee842e94, Release)",
-    "c": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
-    "rust": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",
