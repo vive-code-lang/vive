@@ -1,0 +1,108 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-mms use checked MMS protocol procedures [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_mms
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_mms && { require libvive_url_mms vive_url_mms.h vive_url_mms_guid -lvive_url_mms;
++                             avformat_extralibs="$avformat_extralibs libvive_url_mms_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/mms.c
++++ b/libavformat/mms.c
+@@ -20,6 +20,7 @@
+  * License along with FFmpeg; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
++#include "config.h"
+ #include "mms.h"
+ #include "asf.h"
+ #include "libavutil/intreadwrite.h"
+@@ -27,6 +28,9 @@
+ 
+ #define MMS_MAX_STREAMS 256    /**< arbitrary sanity check value */
+ 
++#if CONFIG_LIBVIVE_URL_MMS
++#include <mms_common.h>
++#else
+ int ff_mms_read_header(MMSContext *mms, uint8_t *buf, const int size)
+ {
+     char *pos;
+@@ -158,3 +162,4 @@
+ 
+     return 0;
+ }
++#endif
+--- a/libavformat/mmsh.c
++++ b/libavformat/mmsh.c
+@@ -25,6 +25,7 @@
+  * http://msdn.microsoft.com/en-us/library/cc251059(PROT.10).aspx
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ #include "libavutil/intreadwrite.h"
+ #include "libavutil/avstring.h"
+@@ -61,6 +62,9 @@
+     int chunk_seq;    ///< data packet sequence
+ } MMSHContext;
+ 
++#if CONFIG_LIBVIVE_URL_MMS
++#include <mmsh_protocol.h>
++#else
+ static int mmsh_close(URLContext *h)
+ {
+     MMSHContext *mmsh = (MMSHContext *)h->priv_data;
+@@ -409,6 +413,7 @@
+     return AVERROR(ENOSYS);
+ }
+ 
++#endif
+ const URLProtocol ff_mmsh_protocol = {
+     .name           = "mmsh",
+     .url_open       = mmsh_open,
+--- a/libavformat/mmst.c
++++ b/libavformat/mmst.c
+@@ -28,6 +28,7 @@
+  *  [2]http://web.archive.org/web/20131203084402/http://msdn.microsoft.com/en-us/library/bb643323.aspx
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "mms.h"
+ #include "avio_internal.h"
+@@ -97,6 +98,9 @@
+ } MMSTContext;
+ 
+ /** Create MMST command packet header */
++#if CONFIG_LIBVIVE_URL_MMS
++#include <mmst_protocol.h>
++#else
+ static void start_command_packet(MMSTContext *mmst, MMSCSPacketType packet_type)
+ {
+     MMSContext *mms    = &mmst->mms;
+@@ -629,6 +633,7 @@
+     return result;
+ }
+ 
++#endif
+ const URLProtocol ff_mmst_protocol = {
+     .name           = "mmst",
+     .url_open       = mms_open,
