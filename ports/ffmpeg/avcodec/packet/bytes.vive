@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+
+fn packet_copy_bytes src:bytes edit dst:mutbytes -> count
+  count = byte_copy(src, edit dst)?
+
+fn packet_zero_bytes edit dst:mutbytes -> count
+  length = dst.len
+  byte_fill(edit dst, 0, length, 0)?
+  return length
