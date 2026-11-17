@@ -9,7 +9,7 @@ places: word
 namespace vector
 
 fn init<T>(?vec:Vector<T>, cap) -> vec
-  buffer.init(vec, cap) else refused
+  buffer.init vec cap else refused
   return
   refused:
   fail
@@ -28,8 +28,8 @@ private fn room<T>(edit vec)
   len = vec.len
   cap = vec.capacity
   if len >= cap
-    growth(..) ?
-    buffer.reserve(vec, next) ?
+    growth .. ?
+    buffer.reserve vec next ?
 
 # Reserve room for additional elements without changing the live prefix.
 fn reserve<T>(edit vec, additional)
@@ -38,22 +38,22 @@ fn reserve<T>(edit vec, additional)
   guard len <= required
   cap = vec.capacity
   if required > cap
-    growth(..) else exact
+    growth .. else exact
     guard required > next else reserve
     exact:
     next = required
     reserve:
-    buffer.reserve(vec, next) ?
+    buffer.reserve vec next ?
 
 fn reserve_exact<T>(edit vec, additional)
   len = vec.len
   required = len +% additional
   guard len <= required
-  buffer.reserve(vec, required) ?
+  buffer.reserve vec required ?
 
 fn push<T>(edit vec, take item) ! item
-  invoke room(vec) ?
-  buffer.put(vec, item) ?
+  invoke room vec ?
+  buffer.put vec item ?
 
 # Insert without growing. Each exchange carries the next resident in item;
 # the final put moves the last resident into the already reserved end slot.
@@ -63,26 +63,26 @@ fn insert_reserved<T>(edit vec, index, take item) ! item
   guard index <= len, len < cap
   pos = index
   while pos < len
-    buffer.exchange(vec, pos, item) ?
+    buffer.exchange vec pos item ?
     pos +%= 1
-  buffer.put(vec, item) ?
+  buffer.put vec item ?
 
 fn insert<T>(edit vec, index, take item) ! item
   guard index <= vec.len
-  invoke room(vec) ?
-  insert_reserved(..) ?
+  invoke room vec ?
+  insert_reserved .. ?
 
 # Open one vacancy at the requested element, then carry each unread owner
 # directly into that vacancy through the ordinary compaction library.
 fn remove<T>(edit vec, edit index) -> item
   let cur:compact<T>
   guard index < vec.len else absent
-  compact.open(cur, vec, index) else absent
-  compact.next(cur, item) else restore
-  compact_finish(..) either
+  compact.open cur vec index else absent
+  compact.next cur item else restore
+  compact_finish .. either
   return
   restore:
-  compact.close(vec, cur) -> absent, restore
+  compact.close vec cur -> absent, restore
   absent:
   fail
 
@@ -90,11 +90,11 @@ fn swap_remove<T>(edit vec, edit index) -> item
   len = vec.len
   guard index < len
   last = len -% 1
-  buffer.swap(vec, index, last) ?
-  buffer.take(vec, item) ?
+  buffer.swap vec index last ?
+  buffer.take vec item ?
 
 fn pop<T>(edit vec) -> item
-  buffer.take(vec, item) else empty
+  buffer.take vec item else empty
   return
   empty:
   fail
@@ -110,29 +110,29 @@ namespace
 
 fn vector_truncate<T>(edit vec, edit length)
   let cur:compact<T>, item
-  compact.open(cur, vec, length) else done
+  compact.open cur vec length else done
   next:
-  compact.next(cur, item) else close
+  compact.next cur item else close
   drop(item)
   goto next
   close:
-  compact.close(vec, cur) -> done, next
+  compact.close vec cur -> done, next
   done:
 
 fn vector_clear<T>(edit vec)
   zero = 0
-  vector_truncate(vec, zero) either
+  vector_truncate vec zero either
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.
 fn vector_exchange<T>(edit vec, edit i, edit item)
-  buffer.exchange(vec, i, item) ?
+  buffer.exchange vec i item ?
 
 fn vector_swap<T>(edit vec, edit i j)
-  buffer.swap(vec, i, j) ?
+  buffer.swap vec i j ?
 
 fn vector_release_empty<T>(take vec) ! vec
-  buffer.release_empty(vec) else occupied
+  buffer.release_empty vec else occupied
   return
   occupied:
   fail
@@ -148,7 +148,7 @@ fn vector_order_at<T>(edit vec, a b, edit order)
   let left right:ref<T>
   if try buffer.borrow(left, vec, a)
     if try buffer.borrow(right, vec, b)
-      ref.cmp(order, left, right)
+      ref.cmp order left right
       drop right, left
       return
     drop(left)
@@ -156,4 +156,4 @@ fn vector_order_at<T>(edit vec, a b, edit order)
 
 # A successful element loan keeps the caller's vector view alive.
 fn vector_get<T>(edit vec:ref<Vector<T>>, index) -> item:ref<T>@vec
-  buffer.borrow(item, vec, index) ?
+  buffer.borrow item vec index ?

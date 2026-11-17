@@ -14,7 +14,7 @@ fn storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
     if try owner.new(meta, words)
       mask = dirs - 1
       return
-    slots.release_empty(cells) else broken
+    slots.release_empty cells else broken
   fail
   broken:
   fault()

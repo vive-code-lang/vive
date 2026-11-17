@@ -2,11 +2,11 @@
 # the next unread owner into the first vacancy until the cursor can close.
 fn compact_finish<T>(take cur:compact<T>) -> vec:buffer<T> ! vec
   let item:T
-  compact.close(vec, cur) -> done, next
+  compact.close vec cur -> done, next
   next:
-  compact.next(cur, item) -> keep, exhausted
+  compact.next cur item -> keep, exhausted
   keep:
-  compact.keep(cur, item) -> next, keep
+  compact.keep cur item -> next, keep
   exhausted:
-  compact.close(vec, cur) -> done, exhausted
+  compact.close vec cur -> done, exhausted
   done:

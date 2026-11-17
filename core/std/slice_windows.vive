@@ -20,7 +20,7 @@ fn slice_windows<T>(edit data, width) -> iter
   else
     end = 0
   size = width
-  pack(iter, first, end, size)
+  pack iter first end size
 
 fn slice_windows_len<T>(data, edit iter) -> n
   with edit iter as ..
@@ -30,8 +30,8 @@ private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
   with edit iter as ..
     guard front < end
     index = end - 1
-    select.eq(index, reverse, 0, front, index)
-    slice.open(view, data, index, width) ?
+    select.eq index reverse 0 front index
+    slice.open view data index width ?
     if !reverse
       front += 1
       goto done
@@ -40,4 +40,4 @@ private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
 
 static for (operation, reverse) in [(slice_windows_next, 0), (slice_windows_next_back, 1)]
   fn operation<T>(edit data, edit iter) -> view
-    slice_windows_step(.., reverse, view) ?
+    slice_windows_step .. reverse view ?

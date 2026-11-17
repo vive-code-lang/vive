@@ -19,7 +19,7 @@ private fn difference_range(src other:bytes, repeated fill) -> first after
   if different == 0
     p +%= 8
     goto left
-  ctz(lanes, different)
+  ctz lanes different
   lanes >>= 3
   p +%= lanes
   goto found
@@ -41,7 +41,7 @@ private fn difference_range(src other:bytes, repeated fill) -> first after
     if different == 0
       stop = available
       goto right
-    clz(lanes, different)
+    clz lanes different
     lanes >>= 3
     first = p
     after = stop -% lanes

@@ -11,8 +11,8 @@ family OrderedBound(operation, ring, read, storage)
       first = min(len, first)
       guard first != len else left
       zero = 0
-      slots.borrow(item, cells, zero) else invalid
-      ref.cmp(order, item, key)
+      slots.borrow item cells zero else invalid
+      ref.cmp order item key
       drop(item)
       guard order < limit else left
       base, offset = 0, first
@@ -31,15 +31,15 @@ family OrderedBound(operation, ring, read, storage)
         half = size >> 1
         mid = pos +% half
         read(item, storage, mid) else refused
-        ref.cmp(order, item, key)
+        ref.cmp order item key
         drop(item)
-        select.lt(pos, order, limit, mid, pos)
+        select.lt pos order limit mid pos
         size -%= half
       read(item, storage, pos) else refused
-      ref.cmp(order, item, key)
+      ref.cmp order item key
       drop(item)
       mid = pos +% 1
-      select.lt(pos, order, limit, mid, pos)
+      select.lt pos order limit mid pos
     static if ring
       pos = pos -% base +% offset
     return

@@ -13,31 +13,31 @@ fn resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! vec
   len = vec.len
   if len < target
     need = target -% len
-    invoke reserve(vec, need) ?
+    invoke reserve vec need ?
     goto ready
   need = 0
   guard len == target -> ready, truncate
   truncate:
-  invoke truncate(vec, target) ?
+  invoke truncate vec target ?
   ready:
   remaining = need
-  pack(edit, vec, need)
+  pack edit vec need
   return
 
 # A full edit returns the offered owner unchanged. Each accepted value is
 # already part of the vector if the caller stops producing on the next step.
 fn resize_put<T>(edit edit, take item:T) -> remaining ! item
-  unpack(edit, vec, need)
+  unpack edit vec need
   guard need == 0 -> refused, append
   append:
-  buffer.put(vec, item) else refused
+  buffer.put vec item else refused
   need -%= 1
   remaining = need
-  pack(edit, vec, need)
+  pack edit vec need
   return
   refused:
-  pack(edit, vec, need)
+  pack edit vec need
   fail
 
 fn resize_finish<T>(take edit) -> vec:Vector<T> ! vec
-  unpack(edit, vec, need)
+  unpack edit vec need

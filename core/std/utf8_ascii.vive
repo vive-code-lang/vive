@@ -4,7 +4,7 @@ places: word
 
 fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii
   let data:slice<u8>, prefix
-  utf8_str_as_bytes(.., data) ?
+  utf8_str_as_bytes .. data ?
   size = data.len
   if try invoke byte_slice_ascii_prefix(data, prefix)
     drop(data)
@@ -28,17 +28,17 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   rest = n -% i
   if rest != 0
     if rest >= 8
-      slice.read(a, left, i, u64le) ?
-      slice.read(b, right, i, u64le) ?
+      slice.read a left i u64le ?
+      slice.read b right i u64le ?
       width = 8
       goto compare
-    slice.read(a, left, i, u8) ?
-    slice.read(b, right, i, u8) ?
+    slice.read a left i u8 ?
+    slice.read b right i u8 ?
     width = 1
     compare:
     if a != b
-      fold_ascii_word(a, first)?
-      fold_ascii_word(b, second)?
+      fold_ascii_word a first?
+      fold_ascii_word b second?
       guard first == second else different
       drop first, second
     drop a, b
@@ -52,9 +52,9 @@ namespace utf8_str
 
 fn eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left, edit right:ref<Utf8String>, edit b:Utf8Str@right) -> equal
   let x y:slice<u8>
-  as_bytes(left, a, x)?
-  as_bytes(right, b, y) else held_left
-  equal_ascii_bytes(x, y, equal) else held_both
+  as_bytes left a x?
+  as_bytes right b y else held_left
+  equal_ascii_bytes x y equal else held_both
   drop y, x
   return
   held_both:

@@ -19,13 +19,13 @@ fn extract_if<T>(take vec, edit first, end) -> scan ! vec
   n = vec.len
   guard first <= end, end <= n
   left = end -% first
-  compact.open(cursor, vec, first) ?
-  pack(scan, ..)
+  compact.open cursor vec first ?
+  pack scan ..
 
 fn retain<T>(take vec) -> scan ! vec
   first = 0
   n = vec.len
-  extract_if(.., n, scan) ?
+  extract_if .. n scan ?
 
 # Read the next original slot before the caller decides whether to move it.
 namespace vector_retain
@@ -48,32 +48,32 @@ fn probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
 fn visit<T>(take scan) -> visit, item ! scan
   with move scan as ..
     guard left != 0
-    compact.next(cursor, item) ?
+    compact.next cursor item ?
     left -%= 1
-    pack(visit, ..)
+    pack visit ..
 
 # Only a successful compact.next produces a visit, so its keep has a vacancy.
 fn refill<T>(take visit, take item) -> scan ! scan
-  unpack(visit, ..)
+  unpack visit ..
   refill:
-  compact.keep(cursor, item) else refill
-  pack(scan, ..)
+  compact.keep cursor item else refill
+  pack scan ..
 
 fn omit<T>(take visit) -> scan ! scan
-  unpack(visit, ..)
-  pack(scan, ..)
+  unpack visit ..
+  pack scan ..
 
 fn keep<T>(edit scan)
   let visit item
-  visit(..) ?
-  refill(..) either
+  visit .. ?
+  refill .. either
 
 fn remove<T>(edit scan) -> item
   let visit
-  visit(..) ?
-  omit(..) either
+  visit .. ?
+  omit .. either
 
 # Recover the untouched prefix, kept elements and every unvisited suffix owner.
 fn finish<T>(take scan) -> vec ! vec
-  unpack(scan, ..)
-  compact_finish(cursor, vec) either
+  unpack scan ..
+  compact_finish cursor vec either

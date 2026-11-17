@@ -13,20 +13,20 @@ places view:slice<T>@data
 
 private fn chunks_new<T>(edit data, width reverse) -> iter:SliceChunks<T>@data
   stop = data.len
-  divmod(count, short, stop, width) ?
-  select.eq(extra, short, 0, 0, 1)
+  divmod count short stop width ?
+  select.eq extra short 0 0 1
   count +%= extra
   front, size, direction = 0, width, reverse
-  pack(iter, .., size, short, count, direction)
+  pack iter .. size short count direction
 
 private fn chunks_exact_new<T>(edit data, width reverse) -> iter
   n = data.len
-  divmod(count, remainder, n, width) ?
-  select.eq(front, reverse, 0, 0, remainder)
+  divmod count remainder n width ?
+  select.eq front reverse 0 0 remainder
   stop = n -% remainder
-  select.eq(stop, reverse, 0, stop, n)
+  select.eq stop reverse 0 stop n
   size, direction = width, reverse
-  pack(iter, .., size, remainder, count, direction)
+  pack iter .. size remainder count direction
 
 # A next_back call consumes the outstanding short chunk first. A next call
 # reaches it only when it is the final chunk. This holds in both orientations.
@@ -35,29 +35,29 @@ private fn chunks_take<T>(edit data, edit front stop, width, edit short count, r
   span = stop -% front
   size = min(span, width)
   if back != 0
-    select.eq(size, short, 0, size, short)
+    select.eq size short 0 size short
   right = reverse ^ back
   start = stop -% size
-  select.eq(start, right, 0, front, start)
-  slice.open(view, data, start, size) ?
+  select.eq start right 0 front start
+  slice.open view data start size ?
   if right == 0
     front +%= size
     goto advance
   stop = start
   advance:
   count -%= 1
-  select.eq(short, back, 0, short, 0)
-  select.eq(short, count, 0, 0, short)
+  select.eq short back 0 short 0
+  select.eq short count 0 0 short
 
 fn slice_chunks_exact_remainder<T>(edit data, edit iter) -> view
   with edit iter as .. count reverse
     start = data.len -% remainder
-    select.eq(start, reverse, 0, start, 0)
-    slice.open(view, data, start, remainder) ?
+    select.eq start reverse 0 start 0
+    slice.open view data start remainder ?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}<T>(edit data, width) -> iter:SliceChunks<T>@data
-    chunks_new(data, width, value, iter)?
+    chunks_new data width value iter?
 
 fn slice_chunks_len<T>(data, edit iter:SliceChunks<T>@data) -> n
   with edit iter as .. count reverse
@@ -65,18 +65,18 @@ fn slice_chunks_len<T>(data, edit iter:SliceChunks<T>@data) -> n
 
 private fn chunks_step<T>(edit data, edit iter:SliceChunks<T>@data, back) -> view
   with edit iter as .. count reverse
-    chunks_take(..) else empty
+    chunks_take .. else empty
     return
     empty:
     fail
 
 static for (operation, reverse) in [(slice_chunks_next, 0), (slice_chunks_next_back, 1)]
   fn operation<T>(edit data, edit iter:SliceChunks<T>@data) -> view
-    chunks_step(.., reverse, view) ?
+    chunks_step .. reverse view ?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact<T>(edit data, width) -> iter
-    chunks_exact_new(data, width, value, iter)?
+    chunks_exact_new data width value iter?
 
 fn slice_chunks_exact_len<T>(data, edit iter) -> n
   with edit iter as .. count reverse
@@ -85,11 +85,11 @@ fn slice_chunks_exact_len<T>(data, edit iter) -> n
 private fn chunks_exact_step<T>(edit data, edit iter, back) -> view
   with edit iter as .. count reverse
     pending = 0
-    chunks_take(.., pending, count, reverse, back, view) else empty
+    chunks_take .. pending count reverse back view else empty
     return
     empty:
     fail
 
 static for (operation, reverse) in [(slice_chunks_exact_next, 0), (slice_chunks_exact_next_back, 1)]
   fn operation<T>(edit data, edit iter) -> view
-    chunks_exact_step(.., reverse, view) ?
+    chunks_exact_step .. reverse view ?

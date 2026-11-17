@@ -7,16 +7,16 @@ places: word
 # first equal pair, without transferring a loan from one local to another.
 private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
   let a b:ref<T>, same
-  buffer.borrow(a, data, 0) else unique
+  buffer.borrow a data 0 else unique
   pos = 1
   read_b:
-  buffer.borrow(b, data, pos) else end_a
-  ref.eq(same, a, b)
+  buffer.borrow b data pos else end_a
+  ref.eq same a b
   drop(a)
   if !same
     pos +%= 1
-    buffer.borrow(a, data, pos) else end_b
-    ref.eq(same, b, a)
+    buffer.borrow a data pos else end_b
+    ref.eq same b a
     drop(b)
     if !same
       pos +%= 1
@@ -39,35 +39,35 @@ private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
 fn vector_dedup<T>(edit vec:Vector<T>)
   let cur:compact<T>, first item:T, same start
   whole = &vec
-  first_duplicate(whole, start) else unique
+  first_duplicate whole start else unique
   drop(whole)
-  compact.open(cur, vec, start) else refused
-  compact.next(cur, first) else finish
+  compact.open cur vec start else refused
+  compact.next cur first else finish
   run:
   prior = &first
   scan:
-  compact.next(cur, item) else last
+  compact.next cur item else last
   candidate = &item
-  ref.eq(same, prior, candidate)
+  ref.eq same prior candidate
   drop(candidate)
   if same
     drop(item)
     goto scan
   drop(prior)
-  compact.keep(cur, first) else held_both
-  move(item, first)
+  compact.keep cur first else held_both
+  move item first
   goto run
   last:
   drop(prior)
-  compact.keep(cur, first) else held_first
+  compact.keep cur first else held_first
   finish:
-  compact_finish(..) either
+  compact_finish .. either
   return
   held_both:
   drop(item)
   held_first:
   drop(first)
-  compact_finish(..) -> refused, refused
+  compact_finish .. -> refused, refused
   refused:
   fail
   unique:

@@ -13,11 +13,11 @@ places: word
 
 fn width_zero() -> width:FixedWidth<WidthZero>
   n = 0
-  pack(width, n)
+  pack width n
 
 fn width_one() -> width:FixedWidth<WidthOne>
   n = 1
-  pack(width, n)
+  pack width n
 
 places width:ref<FixedWidth<W>>
 places table:ref<RowVector<W,T>>
@@ -27,23 +27,23 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   n = shape.value
 
 private fn next_width<W>(edit width, val bit) -> n
-  fixed_width(width, old)?
+  fixed_width width old?
   guard old in 1..9223372036854775808
   n = (old <<% 1) +% bit
 
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
   fn operation<W>(edit width) -> result:FixedWidth<Kind<W>>
     let n
-    next_width(width, value, n)?
-    pack(result, n)
+    next_width width value n?
+    pack result n
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
-  fixed_width(width, n)?
+  fixed_width width n?
   guard data.len == n
-  pack(array, data)
+  pack array data
 
 fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
-  unpack(array, data)
+  unpack array data
 
 namespace row_vector
 
@@ -51,12 +51,12 @@ fn with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector
   let size, data:Vector<T>
   shape = &width
   if try fixed_width(shape, size)
-    mulhi(high, size, capacity)
+    mulhi high size capacity
     guard high == 0 else refused
     cap = size *% capacity
-    buffer.init(data, cap) else refused
+    buffer.init data cap else refused
     rows = 0
-    pack(table, data, ..)
+    pack table data ..
     return
   refused:
   fail
@@ -68,9 +68,9 @@ fn width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
 
 fn row<W,T>(edit table, val index) -> view:slice<T>@table
   let count size, width, data:ref<Vector<T>>
-  len(table, count)?
+  len table count?
   if index < count
-    width(..) ?
+    width .. ?
     if try fixed_width(width, size)
       drop(width)
       offset = index *% size
@@ -97,22 +97,22 @@ fn push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
   let items:Vector<T>
   with edit table as data ..
     guard rows < 18446744073709551615 else full
-    unpack(row, items)
+    unpack row items
     if data.capacity == 0
       size = items.len
-      buffer.reserve(data, size) else restore
-    vector_append(data, items) else restore
+      buffer.reserve data size else restore
+    vector_append data items else restore
     release:
-    buffer.release_empty(items) else release
+    buffer.release_empty items else release
     rows +%= 1
     return
     restore:
-    pack(row, items)
+    pack row items
     full:
     fail
 
 namespace
 
 fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
-  unpack(table, flat, ..)
+  unpack table flat ..
   drop(width)

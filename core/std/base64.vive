@@ -24,23 +24,23 @@ fn write_span(dst, alphabet, value)
   dst[3] = d
 
 fn write_quad(edit dst, at, alphabet, value)
-  write_span(dst[at,4], ..) ?
+  write_span dst[at,4] .. ?
 
 # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
 fn encode_four(src, edit dst, alphabet)
   static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
     value = src.u32be[offset]
     value >>= 8
-    write_span(dst[width,4], ..) ?
+    write_span dst[width,4] .. ?
   # The last three bytes are the low 24 bits of the word ending at byte 12.
   value = src.u32be[8]
-  write_span(dst[12,4], ..) ?
+  write_span dst[12,4] .. ?
 
 fn encode(src, edit dst, alphabet) -> used
   n = src.len
   cap = dst.len
   guard 64 <= alphabet.len
-  divmod(groups, rest, n, 3) ?
+  divmod groups rest n 3 ?
   if rest != 0
     groups +%= 1
   fit = cap / 4
@@ -152,7 +152,7 @@ fn full_from_bytes(src table) -> value
 fn decode_four(src, dst, table)
   let a b c d
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
-    full_from_bytes(src[offset,4], table, source)?
+    full_from_bytes src[offset,4] table source?
   word = a <<% 40 | (b <<% 16)
   bits = c >> 8
   word |= bits
@@ -167,7 +167,7 @@ fn decode_prefix(src, edit dst, table) -> consumed written
   guard 256 <= table.len
   count = value = out = pos = 0
   groups = n >> 4
-  divmod(fit, rem, cap, 12) ?
+  divmod fit rem cap 12 ?
   groups = min(groups, fit)
   limit = groups <<% 4
   bulk:
@@ -180,7 +180,7 @@ fn decode_prefix(src, edit dst, table) -> consumed written
   left = n -% pos
   if 4 <= left
     word = src.u32be[pos]
-    read_quad(table[0,256], ..) ?
+    read_quad table[0,256] .. ?
     guard count == 4, 3 <= (cap -% out) else limited
     c = value >> 8
     dst.u16be[out] = c

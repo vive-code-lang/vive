@@ -8,10 +8,10 @@ namespace utf16
 fn unit_from_word(val value) -> unit:Utf16Unit
   let low high:u8
   hi = value >> 8
-  u8.from_word(high, hi) ?
+  u8.from_word high hi ?
   lo = value & 255
-  u8.from_word(low, lo) ?
-  pack(unit, ..)
+  u8.from_word low lo ?
+  pack unit ..
 
 fn unit_value(edit unit:Utf16Unit) -> value
   view = &unit
@@ -21,8 +21,8 @@ fn unit_read(edit unit:ref<Utf16Unit>) -> value
   let low high:ref<u8>, a b:u8, lo hi
   low = &unit.low
   high = &unit.high
-  ref.u8(a, low)
-  ref.u8(b, high)
-  u8.to_word(lo, a)
-  u8.to_word(hi, b)
+  ref.u8 a low
+  ref.u8 b high
+  u8.to_word lo a
+  u8.to_word hi b
   value = hi <<% 8 | lo

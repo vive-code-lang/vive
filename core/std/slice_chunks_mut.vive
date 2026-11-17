@@ -8,21 +8,21 @@ resource SliceChunksExactMut<T> chunks:SliceChunksMut<T> remainder:word length:w
 places: word
 
 private fn chunk_bounds(n width reverse exact) -> bounds:ChunkBounds, remainder length
-  divmod(count, short, n, width) ?
+  divmod count short n width ?
   size, direction, front, stop = width, reverse, 0, n
   if !exact
-    select.eq(extra, short, 0, 0, 1)
+    select.eq extra short 0 0 1
     count +%= extra
     remainder, length = n, 0
     goto finish
   length = short
   remainder = n -% short
-  select.eq(front, reverse, 0, 0, short)
-  select.eq(stop, reverse, 0, remainder, n)
-  select.eq(remainder, reverse, 0, remainder, 0)
+  select.eq front reverse 0 0 short
+  select.eq stop reverse 0 remainder n
+  select.eq remainder reverse 0 remainder 0
   short = 0
   finish:
-  pack(bounds, .., size, short, count, direction)
+  pack bounds .. size short count direction
 
 places state:P
 places iter:SliceChunksExactMut<T>
@@ -32,23 +32,23 @@ places child:mutslice<T>
 private fn chunks_mut_new<T>(take data, width reverse) -> iter:SliceChunksMut<T> ! data
   let bounds:ChunkBounds
   n = data.len
-  chunk_bounds(.., 0, bounds, start, length) ?
-  pack(iter, ..)
+  chunk_bounds .. 0 bounds start length ?
+  pack iter ..
 
 private fn chunks_exact_mut_new<T>(take data, width reverse) -> iter ! data
   let bounds:ChunkBounds, chunks:SliceChunksMut<T>
   n = data.len
-  chunk_bounds(.., 1, bounds, start, length) ?
-  pack(chunks, ..)
-  pack(iter, chunks, start, length)
+  chunk_bounds .. 1 bounds start length ?
+  pack chunks ..
+  pack iter chunks start length
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_mut<T>(take data, val width) -> iter:SliceChunksMut<T> ! data
-    chunks_mut_new(data, width, value, iter)?
+    chunks_mut_new data width value iter?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact_mut<T>(take data, val width) -> iter ! data
-    chunks_exact_mut_new(data, width, value, iter)?
+    chunks_exact_mut_new data width value iter?
 
 private fn next_chunk(edit bounds:ChunkBounds, back) -> start size
   with edit bounds as .. count reverse
@@ -56,23 +56,23 @@ private fn next_chunk(edit bounds:ChunkBounds, back) -> start size
       span = stop -% front
       size = min(span, width)
       if back != 0
-        select.eq(size, short, 0, size, short)
+        select.eq size short 0 size short
       right = reverse ^ back
       start = stop -% size
-      select.eq(start, right, 0, front, start)
+      select.eq start right 0 front start
       if right == 0
         front +%= size
         goto advance
       stop = start
       advance:
       count -%= 1
-      select.eq(short, back, 0, short, 0)
-      select.eq(short, count, 0, 0, short)
+      select.eq short back 0 short 0
+      select.eq short count 0 0 short
       return
     fail
 
 private fn visit_prefix<P,T>(edit selected:mutslice<T>, suffix:mutslice<T>, edit state)
-  invoke visit_mut_chunk(selected, state) ?
+  invoke visit_mut_chunk selected state ?
 
 private fn visit_tail<P,T>(prefix:mutslice<T>, edit tail:mutslice<T>, edit size, edit state)
   split.call(visit_prefix<P,T>, tail, size, state) ?
@@ -86,25 +86,25 @@ fn slice_visit_mut_child_range<P,T>(edit child, val start size, edit state)
 private fn visit_next_chunk<P,T>(edit iter:SliceChunksMut<T>, back, edit state)
   let start size
   with edit iter as ..
-    next_chunk(..) ?
-    slice_visit_mut_range(..) ?
+    next_chunk .. ?
+    slice_visit_mut_range .. ?
 
 static for (operation, reverse) in [(slice_chunks_mut_next, 0), (slice_chunks_mut_next_back, 1)]
   fn operation<P,T>(edit iter:SliceChunksMut<T>, edit state)
-    invoke visit_next_chunk(iter, reverse, state) ?
+    invoke visit_next_chunk iter reverse state ?
 
 fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
   bounds = &iter.bounds
   field = &bounds.left
-  ref.word(length, field)
+  ref.word length field
 
 private fn visit_next_exact<P,T>(edit iter, back, edit state)
   with edit iter as chunks start size
-    visit_next_chunk(chunks, ..) ?
+    visit_next_chunk chunks .. ?
 
 static for (operation, reverse) in [(slice_chunks_exact_mut_next, 0), (slice_chunks_exact_mut_next_back, 1)]
   fn operation<P,T>(edit iter, edit state)
-    invoke visit_next_exact(iter, reverse, state) ?
+    invoke visit_next_exact iter reverse state ?
 
 namespace slice_chunks
 
@@ -115,20 +115,20 @@ fn exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
   fail
 
 fn mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter
-  unpack(iter, ..)
+  unpack iter ..
   drop(bounds)
 
 fn exact_mut_close<T>(take iter) -> data ! iter
   with move iter as chunks start size
-    mut_close(chunks, data)?
+    mut_close chunks data?
 
 # Taking the remainder consumes the iterator even if its visitor refuses.
 # Both exits return the original storage, including edits already made.
 fn exact_mut_remainder<P,T>(take iter, edit state) -> data ! data
-  unpack(iter, chunks, start, size)
-  unpack(chunks, ..)
+  unpack iter chunks start size
+  unpack chunks ..
   drop(bounds)
-  slice_visit_mut_range(..) ?
+  slice_visit_mut_range .. ?
 
 # The pair is lent in source order. A visitor can update both children.
 method visit_mut_chunk_pair<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
@@ -136,7 +136,7 @@ method visit_mut_chunk_pair<P,T> in first:mutslice<T> second:mutslice<T> state:P
 namespace
 
 private fn visit_suffix<P,T>(prefix:mutslice<T>, edit selected:mutslice<T>, edit state)
-  invoke visit_mut_chunk(selected, state) ?
+  invoke visit_mut_chunk selected state ?
 
 private fn last_chunk_start(val length width) -> start = length - width
 
@@ -147,7 +147,7 @@ fn first_chunk_mut<P,T>(edit child, val width, edit state)
 
 fn last_chunk_mut<P,T>(edit child, val width, edit state)
   length = child.len
-  last_chunk_start(..) ?
+  last_chunk_start .. ?
   split.call(visit_suffix<P,T>, child, start, state) ?
 
 fn split_first_chunk_mut<P,T>(edit child, val width, edit state)
@@ -155,5 +155,5 @@ fn split_first_chunk_mut<P,T>(edit child, val width, edit state)
 
 fn split_last_chunk_mut<P,T>(edit child, val width, edit state)
   length = child.len
-  last_chunk_start(..) ?
+  last_chunk_start .. ?
   split.call(visit_mut_chunk_pair<P,T>, child, start, state) ?

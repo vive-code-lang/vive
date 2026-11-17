@@ -17,13 +17,13 @@ private fn joined_length<T>(edit rows, gap) -> size
   count = rows.len
   if count != 0
     row = count -% 1
-    mulhi(high, row, gap)
+    mulhi high row gap
     guard high == 0 else refused
     size = row *% gap
     row = 0
     scan:
     guard row < count else done
-    slice.get(vec, rows, row) else refused_size
+    slice.get vec rows row else refused_size
     length = vec.len
     drop(vec)
     next = size +% length
@@ -44,18 +44,18 @@ namespace slice
 fn concat<T>(edit rows) -> scan
   let dest:Vector<T>
   gap = 0
-  joined_length(.., count) ?
-  buffer.init(dest, count) ?
+  joined_length .. count ?
+  buffer.init dest count ?
   index = row = 0
-  pack(scan, .., count)
+  pack scan .. count
 
 fn concat_next<T>(edit rows, take scan) -> slot, item:ref<T>@rows ! scan
   let vec:ref<Vector<T>>
   with move scan as .. count
     guard count != 0
     next:
-    slice.get(vec, rows, row) ?
-    buffer.borrow(item, vec, index) -> found, advance
+    slice.get vec rows row ?
+    buffer.borrow item vec index -> found, advance
     advance:
     drop(vec)
     row +%= 1
@@ -63,32 +63,32 @@ fn concat_next<T>(edit rows, take scan) -> slot, item:ref<T>@rows ! scan
     goto next
     found:
     drop(vec)
-    pack(slot, .., count)
+    pack slot .. count
 
 fn concat_put<T>(rows, take slot, take clone:T) -> scan ! slot clone
   with move slot as .. count
-    buffer.put(dest, clone) ?
+    buffer.put dest clone ?
     index +%= 1
     count -%= 1
-    pack(scan, .., count)
+    pack scan .. count
 
 fn concat_retry<T>(rows, take slot) -> scan ! slot
-  unpack(slot, .., count)
-  pack(scan, .., count)
+  unpack slot .. count
+  pack scan .. count
 
 fn concat_finish<T>(rows, take scan) -> vec:Vector<T> ! scan
   with move scan as vec ..
     guard remaining == 0
 
 fn concat_into_partial<T>(rows, take scan) -> vec:Vector<T> ! scan
-  unpack(scan, vec, ..)
+  unpack scan vec ..
 
 # A separator is inserted between adjacent rows, even when either row is empty.
 fn join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest:Vector<word>
   let size value, scalar:ref<word>, inner:ref<Vector<word>>, contents:slice<word>
   gap = sep.len
-  joined_length(..) ?
-  buffer.init(dest, size) ?
+  joined_length .. ?
+  buffer.init dest size ?
   guard size != 0 else done
   count = rows.len
   row = count -% 1
@@ -96,28 +96,28 @@ fn join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest:Vecto
   on fail goto discard
   if size == length
     guard gap == 1 else gaps
-    slice.get(scalar, sep, 0) ?
-    ref.word(value, scalar)
+    slice.get scalar sep 0 ?
+    ref.word value scalar
     drop(scalar)
     repeat_word:
     guard row != 0 else done
     item = value
-    buffer.put(dest, item) ?
+    buffer.put dest item ?
     row -%= 1
     goto repeat_word
     gaps:
     guard row != 0 else done
-    buffer.extend_from_slice(dest, sep) ?
+    buffer.extend_from_slice dest sep ?
     row -%= 1
     goto gaps
   row = 0
   while row < count
     if row != 0
-      buffer.extend_from_slice(dest, sep) ?
-    slice.get(inner, rows, row) ?
+      buffer.extend_from_slice dest sep ?
+    slice.get inner rows row ?
     length = inner.len
-    slice.open(contents, inner, 0, length) else bad_inner
-    buffer.extend_from_slice(dest, contents) else bad_contents
+    slice.open contents inner 0 length else bad_inner
+    buffer.extend_from_slice dest contents else bad_contents
     drop contents, inner
     row +%= 1
   done:
@@ -140,25 +140,25 @@ private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparat
 fn join<T>(edit rows, edit sep) -> scan:SliceJoin<T>@rows&sep
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>
   gap = sep.len
-  joined_length(.., remaining) ?
-  buffer.init(dest, remaining) ?
+  joined_length .. remaining ?
+  buffer.init dest remaining ?
   in_gap = offset = index = row = 0
-  pack(left, ..)
-  pack(right, offset)
-  pack(scan, left, right, ..)
+  pack left ..
+  pack right offset
+  pack scan left right ..
 
 namespace slice_join
 
 fn next<T>(edit rows, edit sep, take scan:SliceJoin<T>@rows&sep) -> slot:SliceJoinSlot<T>@rows&sep, item:ref<T>@rows|sep ! scan
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row, inner:ref<Vector<T>>
   with move scan as left right ..
-    unpack(left, ..)
-    unpack(right, offset)
+    unpack left ..
+    unpack right offset
     guard remaining != 0 else done
     guard in_gap == 0 else gap_item
     from_row:
-    slice.get(inner, rows, row) else done
-    buffer.borrow(item, inner, index) else end_row
+    slice.get inner rows row else done
+    buffer.borrow item inner index else end_row
     drop(inner)
     goto ready
     end_row:
@@ -166,40 +166,40 @@ fn next<T>(edit rows, edit sep, take scan:SliceJoin<T>@rows&sep) -> slot:SliceJo
     row +%= 1
     index, offset, in_gap = 0, 0, 1
     gap_item:
-    slice.get(item, sep, offset) -> ready, end_gap
+    slice.get item sep offset -> ready, end_gap
     end_gap:
     in_gap = 0
     goto from_row
     ready:
-    pack(left, ..)
-    pack(right, offset)
-    pack(slot, left, right, ..)
+    pack left ..
+    pack right offset
+    pack slot left right ..
     return
     done:
-    pack(left, ..)
-    pack(right, offset)
+    pack left ..
+    pack right offset
     fail
 
 fn put<T>(rows, sep, take slot:SliceJoinSlot<T>@rows&sep, take clone:T) -> scan:SliceJoin<T>@rows&sep ! slot clone
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row index offset
   with move slot as left right ..
-    buffer.put(dest, clone) ?
+    buffer.put dest clone ?
     remaining -%= 1
     if in_gap == 0
-      unpack(left, ..)
+      unpack left ..
       index +%= 1
-      pack(left, ..)
+      pack left ..
       goto ready
-    unpack(right, offset)
+    unpack right offset
     offset +%= 1
-    pack(right, offset)
+    pack right offset
     ready:
-    pack(scan, left, right, ..)
+    pack scan left right ..
 
 fn retry<T>(rows, sep, take slot:SliceJoinSlot<T>@rows&sep) -> scan:SliceJoin<T>@rows&sep ! slot
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>, remaining in_gap
-  unpack(slot, left, right, ..)
-  pack(scan, left, right, ..)
+  unpack slot left right ..
+  pack scan left right ..
 
 fn finish<T>(rows, sep, take scan:SliceJoin<T>@rows&sep) -> dest:Vector<T> ! scan
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep
@@ -209,5 +209,5 @@ fn finish<T>(rows, sep, take scan:SliceJoin<T>@rows&sep) -> dest:Vector<T> ! sca
 
 fn into_partial<T>(rows, sep, take scan:SliceJoin<T>@rows&sep) -> dest:Vector<T> ! scan
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, remaining in_gap
-  unpack(scan, left, right, ..)
+  unpack scan left right ..
   drop left, right

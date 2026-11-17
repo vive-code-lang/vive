@@ -5,7 +5,7 @@
 namespace crc32
 
 fn ieee_step8(edit value:word)
-  tabulate(u32, 256)
+  tabulate u32 256
   repeat 8
     bit = value & 1
     value >>= 1
@@ -14,7 +14,7 @@ fn ieee_step8(edit value:word)
 
 # Table contribution for the low octet of an unreflected IEEE CRC-32.
 fn ieee_msb_entry(edit v:word)
-  tabulate(u32, 256)
+  tabulate u32 256
   v <<%= 24
   repeat 8
     high = v & 0x80000000

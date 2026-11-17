@@ -23,7 +23,7 @@ fn skip_space(src, at, edit next)
 
 private fn scan_uint(src, at limit saturate) -> next value overflow
   size = src.len
-  divmod(max_prefix, last_digit, limit, 10) ?
+  divmod max_prefix last_digit limit 10 ?
   pos, n, large = at, 0, 0
   loop:
   guard pos < size else finish
@@ -67,7 +67,7 @@ fn radix_digit(byte, edit value)
 # Require exactly one unsigned decimal field within the supplied bound.
 fn decimal(text:bytes, limit) -> value
   n = text.len
-  uint_exact(text, 0, limit, end, v)?
+  uint_exact text 0 limit end v?
   guard end == n
   value = v
 
@@ -89,7 +89,7 @@ fn write_decimal(dst:mutbytes, at value) -> end
   until !remaining
   pos, remaining = stop, value
   repeat
-    divmod(remaining, digit, remaining, 10) ?
+    divmod remaining digit remaining 10 ?
     pos -= 1
     dst[pos] = digit + 48
   until !remaining

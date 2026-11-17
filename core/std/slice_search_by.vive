@@ -14,7 +14,7 @@ fn binary_search_by<T>(edit data) -> scan
   base = 0
   size = data.len
   found = 0
-  pack(scan, base, size, found)
+  pack scan base size found
 
 # Each successful probe returns the original resident. Its pending decision
 # belongs to this same slice, including when the last comparison repeats a slot.
@@ -23,34 +23,34 @@ fn search_probe<T>(edit data, take scan) -> pending, item:ref<T>@data ! scan
     guard size != 0
     half = size >> 1
     middle = base +% half
-    slice.get(item, data, middle) ?
+    slice.get item data middle ?
     remaining = size -% half
-    select.eq(remaining, half, 0, 0, remaining)
-    pack(pending, ..)
+    select.eq remaining half 0 0 remaining
+    pack pending ..
 
 # The ordering uses the same less/equal/greater words as ref.cmp. An invalid
 # word leaves the pending decision available for correction.
 fn search_answer<T>(data, take pending, order) -> scan ! pending
   guard order <= 2
-  unpack(pending, ..)
+  unpack pending ..
   if remaining != 0
-    select.lt(base, order, 2, middle, base)
+    select.lt base order 2 middle base
     found = 0
     goto ready
   found = order == 1
   middle = base +% 1
-  select.eq(base, order, 0, middle, base)
+  select.eq base order 0 middle base
   ready:
-  pack(scan, ..)
+  pack scan ..
 
 fn search_key_answer<T,K>(edit data, take pending, edit projected target:ref<K>) -> scan ! pending
   let order
-  ref.cmp(order, projected, target)
-  search_answer(..) ?
+  ref.cmp order projected target
+  search_answer .. ?
 
 fn partition_answer<T>(edit data, take pending, before) -> scan ! pending
-  select.eq(order, before, 0, 2, 0)
-  search_answer(..) ?
+  select.eq order before 0 2 0
+  search_answer .. ?
 
 # A miss returns its insertion position. A hit returns a matching position.
 fn search_result<T>(data, take scan) -> pos found ! scan

@@ -16,33 +16,33 @@ arithmetic wrapping
 namespace deque
 
 fn resize_with<T>(take ring, edit target) -> edit, remaining ! ring
-  len(ring, len)?
+  len ring len?
   if len < target
     need = target - len
-    invoke deque_reserve(ring, need) ?
+    invoke deque_reserve ring need ?
     goto ready
   need = 0
-  invoke truncate(ring, target) ?
+  invoke truncate ring target ?
   ready:
   remaining = need
-  pack(edit, ring, need)
+  pack edit ring need
   return
 
 fn resize_put<T>(edit edit, take item) -> remaining ! item
-  unpack(edit, ring, need)
+  unpack edit ring need
   guard need == 0 -> refused, append
   append:
-  deque_push_back(ring, item) else refused
+  deque_push_back ring item else refused
   need -= 1
   remaining = need
-  pack(edit, ring, need)
+  pack edit ring need
   return
   refused:
-  pack(edit, ring, need)
+  pack edit ring need
   fail
 
 fn resize_finish<T>(take edit) -> ring ! ring
-  unpack(edit, ..)
+  unpack edit ..
 
 namespace
 
@@ -71,7 +71,7 @@ fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>@edit
 # Cancellation returns the partial collection and its unspent seed. This is
 # also how a caller recovers the seed when no growth was necessary.
 fn resize_clone_cancel<C,T>(take edit:ResizeClone<C,T>) -> collection:C, seed ! collection, seed
-  unpack(edit, ..)
+  unpack edit ..
 
 static for (kind, Collection, container, append) in [
   (vector, Vector, vec, buffer.put), (deque, Deque, ring, deque_push_back)
@@ -103,14 +103,14 @@ fn vector_resize_words(edit vec:Vector<word>, edit target, value)
   len = vec.len
   if len < target
     needed = target - len
-    invoke vector_reserve(vec, needed) else refused
+    invoke vector_reserve vec needed else refused
     write:
     item = value
-    buffer.put(vec, item) else no_slot
+    buffer.put vec item else no_slot
     len += 1
     guard len < target -> write, done
   guard len != target else done
-  invoke vector_truncate(vec, target) else refused
+  invoke vector_truncate vec target else refused
   done:
   return
   no_slot:

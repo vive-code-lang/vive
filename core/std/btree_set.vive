@@ -8,7 +8,7 @@ places: word
 namespace btree
 
 fn set_init<K>(?set:BTreeSet<K>, reserve) -> set
-  init(set.map, reserve)?
+  init set.map reserve?
   return
 
 places cursor:BTreeSetAlgebra<K>@a&b
@@ -23,18 +23,18 @@ places a b other set:ref<BTreeSet<K>>
 places key:ref<K>@set
 
 fn set_len<K>(edit set:BTreeSet<K>) -> n
-  len(set.map, n)?
+  len set.map n?
 
 fn set_read_len<K>(edit set) -> n
-  read_len(set.map, n)?
+  read_len set.map n?
 
 fn set_is_empty<K>(edit set) -> empty
-  set_read_len(..) ?
+  set_read_len .. ?
   empty = n == 0
 
 fn set_try_insert<K>(edit set:BTreeSet<K>, take key:K) ! key
   unit = 0
-  invoke try_insert(set.map, key, unit) ?
+  invoke try_insert set.map key unit ?
 
 # Each outcome transfers exactly its resident or incoming key. Matching consumes
 # the result. Its ordinary value can also live across another collection call.
@@ -45,19 +45,19 @@ fn set_replace<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetReplace<K>
   if try replace_or_vacant(set.map, key, old, vacant)
     return Displaced(move old)
   unit = 0
-  vacant_insert(vacant, unit, set.map) else refused
+  vacant_insert vacant unit set.map else refused
   return Inserted()
   refused:
-  vacant_close(vacant, set.map, key) else refused
+  vacant_close vacant set.map key else refused
   return Refused(move key)
 
 fn set_contains<K>(edit set:BTreeSet<K>, edit query) -> found
-  contains(set.map, ..) ?
+  contains set.map .. ?
 
 fn set_take<K>(edit set:BTreeSet<K>, edit query) -> stored:K
   let pair:KeyValue<K,word>
-  take(set.map, query, pair)?
-  move(pair.key, stored)
+  take set.map query pair?
+  move pair.key stored
 
 namespace
 
@@ -65,7 +65,7 @@ static for kind in [first, last]
   fn btree_set_pop_{kind}<K>(edit set:BTreeSet<K>) -> key:K
     let pair:KeyValue<K,word>
     invoke btree_pop_{kind}<K,word>(set.map, pair) ?
-    move(pair.key, key)
+    move pair.key key
 
 fn btree_set_drop<K>(take set:BTreeSet<K>)
   drop(set)
@@ -79,31 +79,31 @@ namespace btree
 
 fn set_cursor<K>(take set:BTreeSet<K>, reverse) -> cur ! set
   if !reverse
-    btree_cursor_start(set.map, cur.inner)?
+    btree_cursor_start set.map cur.inner?
     return
-  btree_cursor_last(set.map, cur.inner)?
+  btree_cursor_last set.map cur.inner?
 
 fn set_cursor_bound<K>(take set:BTreeSet<K>, edit query, exclusive reverse) -> cur ! set
   if !reverse
-    cursor_seek(set.map, .., cur.inner) ?
+    cursor_seek set.map .. cur.inner ?
     return
-  cursor_seek_back(set.map, .., cur.inner) ?
+  cursor_seek_back set.map .. cur.inner ?
 
 fn set_cursor_next<K>(take cur) -> visit:BTreeSetVisit<K> ! cur
   let unit
-  cursor_next(cur.inner, visit.entry, unit)?
+  cursor_next cur.inner visit.entry unit?
 
 fn set_visit_close<K>(take visit:BTreeSetVisit<K>) -> cur ! visit
   unit = 0
-  visit_close(visit.entry, unit, cur.inner)?
+  visit_close visit.entry unit cur.inner?
 
 fn set_cursor_close<K>(take cur) -> set:BTreeSet<K> ! cur
-  cursor_close(cur.inner, set.map)?
+  cursor_close cur.inner set.map?
 
 fn set_get<K>(edit set, edit query:ref<K>) -> key
   let pair:ref<KeyValue<K,word>>
   map = &set.map
-  get_key_value(map, ..) ?
+  get_key_value map .. ?
   key = &pair.key
 
 namespace
@@ -111,25 +111,25 @@ namespace
 private fn set_map_edge<K>(edit map:ref<BTreeMap<K,word>>, last) -> key:ref<K>@map
   let pair:ref<KeyValue<K,word>>
   if !last
-    btree_first_key_value(map, pair)?
+    btree_first_key_value map pair?
     goto resident
-  btree_last_key_value(map, pair)?
+  btree_last_key_value map pair?
   resident:
   key = &pair.key
 
 static for (kind, value) in [(first, 0), (last, 1)]
   fn btree_set_{kind}<K>(edit set) -> key
     let map:ref<BTreeMap<K,word>>
-    ref.field(map, set, map)
+    ref.field map set map
     last = value
-    set_map_edge(map, last, key)?
+    set_map_edge map last key?
 
 namespace btree
 
 fn set_bound<K>(edit set, edit query:ref<K>, exclusive reverse) -> key
   let pair:ref<KeyValue<K,word>>
   map = &set.map
-  bound(map, ..) ?
+  bound map .. ?
   key = &pair.key
 
 # The two traversal stacks stay scoped to the map field of this exact shared set.
@@ -138,30 +138,30 @@ private record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,
 fn set_range_all<K>(edit set) -> range
   let inner:BTreeRange<K,word>@map
   map = &set.map
-  range_all(map, inner)?
-  pack(range, inner)
+  range_all map inner?
+  pack range inner
 
 namespace
 
 static for (kind, variant) in [(from, lower), (to, upper)]
   fn btree_set_range_{kind}<K>(edit set, edit variant:ref<K>, strict) -> range
     let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map
-    ref.field(map, set, map)
+    ref.field map set map
     invoke btree_range_{kind}<K,word>(map, variant, strict, inner) ?
-    pack(range, inner)
+    pack range inner
 
 fn btree_set_range<K>(edit set, edit lower:ref<K>, lower_strict, edit upper:ref<K>, upper_strict) -> range
   let inner:BTreeRange<K,word>@map
   map = &set.map
-  btree_range(map, .., inner) ?
-  pack(range, inner)
+  btree_range map .. inner ?
+  pack range inner
 
 static for (operation, worker) in [(btree_set_range_next, btree_range_next), (btree_set_range_next_back, btree_range_next_back)]
   fn operation<K>(edit set, edit range) -> key
     let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
     map = &set.map
     with edit range as ..
-      invoke worker(map, inner, pair) ?
+      invoke worker map inner pair ?
       key = &pair.key
 
 namespace btree
@@ -170,66 +170,66 @@ fn set_range_try_clone<K>(edit set, edit range) -> copy:BTreeSetRange<K>@set
   let inner other:BTreeRange<K,word>@map
   map = &set.map
   with edit range as ..
-    range_try_clone(map, inner, other)?
-    pack(copy, other)
+    range_try_clone map inner other?
+    pack copy other
 
 private record BTreeSetIter<K> anchored BTreeSet<K> via map inner:BTreeIter<K,word>
 
 fn set_iter<K>(edit set) -> iter
   let inner:BTreeIter<K,word>@map
   map = &set.map
-  iter(map, inner)?
-  pack(iter, inner)
+  iter map inner?
+  pack iter inner
 
 fn set_iter_len<K>(edit set, edit iter) -> n
   let inner:BTreeIter<K,word>@map
   map = &set.map
   with edit iter as ..
-    iter_len(map, inner, n)?
+    iter_len map inner n?
 
 fn set_iter_try_clone<K>(edit set, edit iter) -> copy:BTreeSetIter<K>@set
   let inner other:BTreeIter<K,word>@map
   map = &set.map
   with edit iter as ..
-    iter_try_clone(map, inner, other)?
-    pack(copy, other)
+    iter_try_clone map inner other?
+    pack copy other
 
 namespace
 
 private fn set_iter_step<K>(edit set, edit iter, val reverse) -> key
   let inner:BTreeIter<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
-  unpack(iter, inner)
+  unpack iter inner
   if !reverse
-    btree_iter_next(map, inner, pair) -> found, empty
-  btree_iter_next_back(map, inner, pair) -> found, empty
+    btree_iter_next map inner pair -> found, empty
+  btree_iter_next_back map inner pair -> found, empty
   found:
   key = &pair.key
-  pack(iter, inner)
+  pack iter inner
   return
   empty:
-  pack(iter, inner)
+  pack iter inner
   fail
 
 static for (operation, reverse) in [(btree_set_iter_next, 0), (btree_set_iter_next_back, 1)]
   fn operation<K>(edit set, edit iter) -> key
-    set_iter_step(.., reverse, key) ?
+    set_iter_step .. reverse key ?
 
 namespace set
 
 private fn read_key<K>(edit map:ref<BTreeMap<K,word>>, edit cursor:BTreeReadCursor<K,word>@map) -> key:ref<K>@map
   let pair:ref<KeyValue<K,word>>
-  btree_read_next(map, ..) ?
+  btree_read_next map .. ?
   key = &pair.key
 
 # For unequal sizes, visit only the smaller set and search the other tree.
 private fn relation_probe<K>(edit small other:ref<BTreeMap<K,word>>, edit count, want) -> yes
   let cursor:BTreeReadCursor<K,word>@small, key:ref<K>, pair:ref<KeyValue<K,word>>
   direction = 0
-  btree_read_start(small, direction, cursor)?
+  btree_read_start small direction cursor?
   next:
   if count != 0
-    read_key(small, ..) else bad
+    read_key small .. else bad
     if try btree_get_key_value(other, key, pair)
       found = 1
     else
@@ -251,22 +251,22 @@ private fn relation_probe<K>(edit small other:ref<BTreeMap<K,word>>, edit count,
 private fn relation_merge<K>(edit left right:ref<BTreeMap<K,word>>, edit n m, want) -> yes
   let a:BTreeReadCursor<K,word>@left, b:BTreeReadCursor<K,word>@right, x y:ref<K>, order
   direction = 0
-  btree_read_start(left, direction, a)?
-  btree_read_start(right, direction, b) else bad_a
+  btree_read_start left direction a?
+  btree_read_start right direction b else bad_a
   both:
   guard n != 0 else satisfied
-  read_key(left, a, x) else bad
+  read_key left a x else bad
   n -%= 1
   next_right:
   if m != 0
-    read_key(right, b, y) else bad_x
+    read_key right b y else bad_x
     m -%= 1
     compare:
-    ref.cmp(order, x, y)
+    ref.cmp order x y
     if order == 0
       if want != 1
         if n != 0
-          read_key(left, a, x) else bad_y
+          read_key left a x else bad_y
           n -%= 1
           goto compare
         goto satisfied
@@ -294,24 +294,24 @@ private fn relation_merge<K>(edit left right:ref<BTreeMap<K,word>>, edit n m, wa
 
 private fn edge_order<K>(edit a:ref<BTreeMap<K,word>>, a_last, edit b:ref<BTreeMap<K,word>>, b_last) -> order
   let x y:ref<K>
-  map_edge(a, a_last, x)?
-  map_edge(b, b_last, y)?
-  ref.cmp(order, x, y)
+  map_edge a a_last x?
+  map_edge b b_last y?
+  ref.cmp order x y
 
 # 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
 private fn relation_bounds<K>(edit a b:ref<BTreeMap<K,word>>, want) -> decision
   let order
   if want == 1
-    edge_order(a, 0, b, 0, order)?
+    edge_order a 0 b 0 order?
     guard order != 0 else failed
     drop(order)
-    edge_order(a, 1, b, 1, order)?
+    edge_order a 1 b 1 order?
     guard order == 2 -> failed, overlap
-  edge_order(a, 1, b, 0, order)?
+  edge_order a 1 b 0 order?
   guard order != 0 else satisfied
   guard order != 1 else failed
   drop(order)
-  edge_order(b, 1, a, 0, order)?
+  edge_order b 1 a 0 order?
   guard order != 0 else satisfied
   guard order == 1 -> failed, overlap
   satisfied:
@@ -323,29 +323,29 @@ private fn relation_bounds<K>(edit a b:ref<BTreeMap<K,word>>, want) -> decision
 
 private fn relation_scan<K>(edit small other:ref<BTreeMap<K,word>>, edit n m, want) -> yes
   if (m >> 4) >= n
-    relation_probe(.., n, want, yes) ?
+    relation_probe .. n want yes ?
     return
-  relation_merge(small, other, ..) ?
+  relation_merge small other .. ?
 
 private fn relation<K>(edit left right:ref<BTreeSet<K>>, want) -> yes
   let a b:ref<BTreeMap<K,word>>
   a = &left.map
   b = &right.map
-  btree_read_len(a, n)?
-  btree_read_len(b, m)?
+  btree_read_len a n?
+  btree_read_len b m?
   guard n != 0 else satisfied
   if m == 0
     guard want == 0 -> satisfied, failed
   if m < n
     guard want != 1 else failed
-  relation_bounds(..) ?
+  relation_bounds .. ?
   if decision != 2
     yes = decision
     goto done
   if m < n
-    relation_scan(b, a, m, n, ..) ?
+    relation_scan b a m n .. ?
     goto done
-  relation_scan(a, b, ..) ?
+  relation_scan a b .. ?
   goto done
   satisfied:
   yes = 1
@@ -357,13 +357,13 @@ private fn relation<K>(edit left right:ref<BTreeSet<K>>, want) -> yes
 namespace btree_set_is
 
 fn subset<K>(edit set other) -> yes
-  set_relation(set, other, 1, yes)?
+  set_relation set other 1 yes?
 
 fn superset<K>(edit set other) -> yes
-  subset(other, set, yes)?
+  subset other set yes?
 
 fn disjoint<K>(edit set other) -> yes
-  set_relation(set, other, 0, yes)?
+  set_relation set other 0 yes?
 
 resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 
@@ -372,12 +372,12 @@ namespace btree
 fn set_into_iter<K>(take set:BTreeSet<K>) -> iter:BTreeSetIntoIter<K> ! set
   let inner:BTreeIntoIter<K,word>
   with move set as tree
-    into_iter(tree, inner)?
-    pack(iter, inner)
+    into_iter tree inner?
+    pack iter inner
 
 fn set_into_len<K>(edit iter:ref<BTreeSetIntoIter<K>>) -> n
   inner = &iter.inner
-  into_len(inner, n)?
+  into_len inner n?
 
 namespace
 
@@ -385,31 +385,31 @@ static for (operation, worker) in [(btree_set_into_next, btree_into_next), (btre
   fn operation<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
     let pair:KeyValue<K,word>, unit
     with edit iter as ..
-      invoke worker(inner, pair) ?
-      unpack(pair, key, unit)
+      invoke worker inner pair ?
+      unpack pair key unit
 
 namespace btree
 
 fn set_into_release_empty<K>(take iter:BTreeSetIntoIter<K>) ! iter
   with move iter as ..
-    invoke into_release_empty(inner) ?
+    invoke into_release_empty inner ?
 
 fn set_into_reuse_empty<K>(take iter:BTreeSetIntoIter<K>) -> set:BTreeSet<K> ! iter
   let tree:BTreeMap<K,word>
   with move iter as ..
-    into_reuse_empty(inner, tree)?
-    pack(set, tree)
+    into_reuse_empty inner tree?
+    pack set tree
 
 namespace
 
 static for (operation, worker) in [(btree_set_clear, btree_clear), (btree_set_clear_reuse, btree_clear_reuse)]
   fn operation<K>(edit set:BTreeSet<K>)
     with edit set as tree
-      invoke worker(tree) ?
+      invoke worker tree ?
 
 fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
-  unpack(iter, inner)
-  invoke btree_into_drop(inner) ?
+  unpack iter inner
+  invoke btree_into_drop inner ?
 
 # Each side carries the exact map-field position of its own set. The pair
 # retains both views after exhaustion until the caller releases it.
@@ -423,28 +423,28 @@ private fn side_open<K>(edit set, active) -> side
   map = &set.map
   if active
     direction = 0
-    btree_read_start(map, direction, inner)?
+    btree_read_start map direction inner?
     goto ready
-  btree_read_empty(map, inner)?
+  btree_read_empty map inner?
   ready:
-  pack(side, inner)
+  pack side inner
 
 private fn side_key<K>(edit set, edit side, advance) -> key
   let inner:BTreeReadCursor<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
   with edit side as ..
     if advance == 0
-      btree_read_peek(map, inner, pair)?
+      btree_read_peek map inner pair?
     else
-      btree_read_next(map, inner, pair)?
+      btree_read_next map inner pair?
     key = &pair.key
 
 private fn side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@set
   let inner other:BTreeReadCursor<K,word>@map
   map = &set.map
   with edit side as ..
-    btree_read_try_clone(map, inner, other)?
-    pack(copy, other)
+    btree_read_try_clone map inner other?
+    pack copy other
 
 # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
 # 4/5 search the left/right intersection side, 6 searches the difference's left.
@@ -453,14 +453,14 @@ private fn side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@set
 private fn algebra_mode<K>(edit a b, request) -> mode
   let n m lo hi
   guard !(request in [0, 3]) else ordinary
-  btree_set_read_len(a, n)?
-  btree_set_read_len(b, m)?
+  btree_set_read_len a n?
+  btree_set_read_len b m?
   guard n != 0 else empty
   guard m != 0 else separated
   left = &a.map
   right = &b.map
-  edge_order(left, 0, right, 1, lo) else bad
-  edge_order(left, 1, right, 0, hi) else bad
+  edge_order left 0 right 1 lo else bad
+  edge_order left 1 right 0 hi else bad
   drop right, left
   guard lo != 2, hi != 0 else separated
   if request != 1
@@ -477,7 +477,7 @@ private fn algebra_mode<K>(edit a b, request) -> mode
   skew:
   cutoff = m >> 4
   if n <= cutoff
-    select.eq(mode, request, 1, 4, 6)
+    select.eq mode request 1 4 6
     return
   guard request == 1 else ordinary
   cutoff = n >> 4
@@ -496,20 +496,20 @@ private fn algebra_mode<K>(edit a b, request) -> mode
 
 private fn algebra_open<K>(edit a b, request) -> cursor
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode n m
-  btree_set_read_len(a, n)?
-  btree_set_read_len(b, m)?
-  algebra_mode(..) ?
+  btree_set_read_len a n?
+  btree_set_read_len b m?
+  algebra_mode .. ?
   if mode < 4
     right_active = left_active = 1
     goto start
   right_active = mode == 5
-  select.eq(left_active, mode, 5, 0, 1)
+  select.eq left_active mode 5 0 1
   guard mode >= 7 else start
-  select.lt(left_active, mode, 10, 0, 1)
+  select.lt left_active mode 10 0 1
   start:
-  side_open(a, left_active, left)?
+  side_open a left_active left?
   if try side_open(b, right_active, right)
-    pack(cursor, ..)
+    pack cursor ..
     return
   drop(left)
   fail
@@ -518,7 +518,7 @@ namespace
 
 static for (kind, value) in [(btree_set_union, 0), (btree_set_intersection, 1), (btree_set_difference, 2), (btree_set_symmetric_difference, 3)]
   fn kind<K>(edit a b) -> cursor
-    set_algebra_open(a, b, value, cursor)?
+    set_algebra_open a b value cursor?
 
 namespace btree_set_algebra
 
@@ -527,14 +527,14 @@ fn try_clone<K>(edit a b, edit cursor) -> copy:BTreeSetAlgebra<K>@a&b
   with edit cursor as ..
     if mode == 7
       inactive = 0
-      set_side_open(a, inactive, l) else refused
-      set_side_open(b, inactive, r) else bad_left
+      set_side_open a inactive l else refused
+      set_side_open b inactive r else bad_left
       goto copied
-    set_side_try_clone(a, left, l) else refused
-    set_side_try_clone(b, right, r) else bad_left
+    set_side_try_clone a left l else refused
+    set_side_try_clone b right r else bad_left
     copied:
     kind, x, y = mode, n, m
-    pack(copy, l, r, kind, x, y)
+    pack copy l r kind x y
     return
     bad_left:
     drop(l)
@@ -567,7 +567,7 @@ fn size_hint<K>(a b, edit cursor) -> lower upper
       goto done
       subtract:
       lower = n -% m
-      select.lt(lower, n, m, 0, lower)
+      select.lt lower n m 0 lower
       upper = n
       goto done
       left_bound:
@@ -597,31 +597,31 @@ private fn head_order<K>(edit a b, edit left:SetAlgebraSide<K>@a, edit right:Set
   peek = 0
   if try side_key(a, left, peek, x)
     if try side_key(b, right, peek, y)
-      ref.cmp(order, x, y)
+      ref.cmp order x y
       return
     order = 3
     return
-  side_key(b, right, peek, y)?
+  side_key b right peek y?
   order = 4
 
 private fn take<K>(edit set, edit side, edit remaining) -> key
   next = 1
-  side_key(.., next, key) ?
+  side_key .. next key ?
   remaining -%= 1
 
 private fn skip<K>(edit set, edit side, edit remaining)
   let discarded:ref<K>
-  take(.., discarded) ?
+  take .. discarded ?
 
 private fn merge_next<K>(edit a b, edit left:SetAlgebraSide<K>@a, edit right:SetAlgebraSide<K>@b, mode, edit n m) -> item:ref<K>@a|b
   order = 0
   compare:
-  head_order(..) ?
+  head_order .. ?
   if order != 0
     if order != 1
       guard order != 2 else right_first
       guard order == 3 -> left_tail, right_tail
-    invoke skip(b, right, m) ?
+    invoke skip b right m ?
     guard mode <= 1 -> emit_left, skip_left
   guard mode == 1 -> skip_left, emit_left
   right_first:
@@ -633,16 +633,16 @@ private fn merge_next<K>(edit a b, edit left:SetAlgebraSide<K>@a, edit right:Set
   guard mode != 0 else emit_right
   guard mode == 3 -> emit_right, done
   skip_left:
-  invoke skip(a, left, n) ?
+  invoke skip a left n ?
   goto compare
   skip_right:
-  invoke skip(b, right, m) ?
+  invoke skip b right m ?
   goto compare
   emit_left:
-  take(a, left, n, item)?
+  take a left n item?
   return
   emit_right:
-  take(b, right, m, item)?
+  take b right m item?
   return
   done:
   fail
@@ -653,15 +653,15 @@ private fn probe_next<K>(edit small other:ref<BTreeSet<K>>, edit side:SetAlgebra
   let x resident:ref<K>
   peek = 0
   scan:
-  side_key(small, side, peek, x)?
+  side_key small side peek x?
   if try btree_set_get(other, x, resident)
     found = 1
   else
     found = 0
   if found == want
-    take(small, .., item) ?
+    take small .. item ?
     return
-  skip(small, ..) ?
+  skip small .. ?
   goto scan
 
 namespace btree_set
@@ -670,29 +670,29 @@ fn algebra_next<K>(edit a b, edit cursor) -> item:ref<K>@a|b
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
   with edit cursor as ..
     if mode < 4
-      set_merge_next(..) -> held, empty
+      set_merge_next .. -> held, empty
     if mode == 4
       want = 1
-      set_probe_next(a, b, left, want, n, item) -> held, empty
+      set_probe_next a b left want n item -> held, empty
     if mode == 5
       want = 1
-      set_probe_next(b, a, right, want, m, item) -> held, empty
+      set_probe_next b a right want m item -> held, empty
     if mode == 6
       want = 0
-      set_probe_next(a, b, left, want, n, item) -> held, empty
+      set_probe_next a b left want n item -> held, empty
     guard mode != 7 else empty
     if mode == 8
-      btree_set_first(a, item) -> single, empty
+      btree_set_first a item -> single, empty
     if mode == 9
-      btree_set_last(a, item) -> single, empty
+      btree_set_last a item -> single, empty
     if mode == 11
-      set_skip(a, left, n) else empty
+      set_skip a left n else empty
       mode = 10
       goto tail
     guard mode == 12 else tail
     guard n > 1 else empty
     tail:
-    set_take(a, left, n, item) -> held, empty
+    set_take a left n item -> held, empty
     single:
     mode = 7
     held:
@@ -709,7 +709,7 @@ fn retain<K>(take set:BTreeSet<K>) -> scan ! set
   let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
   with move set as tree
     if try btree_retain(tree, inner)
-      pack(scan, inner)
+      pack scan inner
       return
     fail
 
@@ -719,19 +719,19 @@ fn next<K>(take scan) -> visit ! scan
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   with move scan as inner
     if try btree_retain_read_next(inner, pos)
-      pack(visit, pos)
+      pack visit pos
       return
     fail
 
 fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visit
   pos = &visit.pos
-  btree_retain_read_key(pos, key)?
+  btree_retain_read_key pos key?
 
 fn keep<K>(take visit) -> scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   with move visit as ..
     if try btree_retain_read_keep(pos, inner)
-      pack(scan, inner)
+      pack scan inner
       return
     fail
 
@@ -739,9 +739,9 @@ fn remove<K>(take visit) -> key:K, scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit
   with move visit as ..
     if try btree_retain_read_take(pos, pair, inner)
-      unpack(pair, key, unit)
+      unpack pair key unit
       drop(unit)
-      pack(scan, inner)
+      pack scan inner
       return
     fail
 
@@ -751,24 +751,24 @@ fn set_retain_finish<K>(take scan) -> set:BTreeSet<K> ! scan
   let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
   with move scan as inner
     if try retain_finish(inner, tree)
-      pack(set, tree)
+      pack set tree
       return
     fail
 
 fn set_split_off<K>(edit set:BTreeSet<K>, edit query:ref<K>) -> upper:BTreeSet<K>
   let high:BTreeMap<K,word>
   with edit set as ..
-    split_off(map, query, high)?
-    pack(upper, high)
+    split_off map query high?
+    pack upper high
 
 # On a duplicate, keep the original representative from other.
 fn set_append<K>(edit set other:BTreeSet<K>)
-  unpack(set, tree)
-  unpack(other, source)
+  unpack set tree
+  unpack other source
   if try append(tree, source)
-    pack(set, tree)
-    pack(other, source)
+    pack set tree
+    pack other source
     return
-  pack(set, tree)
-  pack(other, source)
+  pack set tree
+  pack other source
   fail

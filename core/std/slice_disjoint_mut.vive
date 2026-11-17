@@ -15,10 +15,10 @@ fn inclusive_mut<P,T>(edit child, val a b c d, edit state)
   guard a <= b, c <= d, b < n, d < n
   end_a = b +% 1
   end_c = d +% 1
-  mut(.., end_a, c, end_c, state) ?
+  mut .. end_a c end_c state ?
 
 fn indices_mut<P,T>(edit child, val a b, edit state)
-  inclusive_mut(.., a, b, b, state) ?
+  inclusive_mut .. a b b state ?
 
 # Both visitors receive the singleton first and its disjoint remainder second.
 namespace slice
@@ -29,4 +29,4 @@ fn split_first_mut<P,T>(edit child, edit state)
 fn split_last_mut<P,T>(edit child, edit state)
   n = child.len
   last = n -% 1
-  invoke get_disjoint_mut(child, last, n, 0, last, state) ?
+  invoke get_disjoint_mut child last n 0 last state ?

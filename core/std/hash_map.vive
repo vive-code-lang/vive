@@ -29,7 +29,7 @@ fn with_capacity(%Map.capacity) -> %Map
     group = group *% 2
     tmp = tmp *% 2
   tmp = group *% 18
-  alloc(data, tmp) else refused
+  alloc data tmp else refused
   mask = group -% 1
   saved_value = saved_hash = lanes = scan = count = ctrl = tmp = bits = tag = shift = pos = group = hash = value = key = 0
   return
@@ -58,12 +58,12 @@ private fn address(mask group, edit pos, shift, edit tmp)
 
 signature map_signature(edit data, key value mask, edit hash group pos shift tag bits tmp ctrl)
 private fn seek: map_signature
-  hash(..) ?
+  hash .. ?
   tag = (hash >> 57) +% 128
   group = hash & mask
   probe:
   pos = group *% 2
-  load(ctrl, data, pos) ?
+  load ctrl data pos ?
   # Test eight fingerprints together. Subtraction can flag a neighbor; the full
   # encoded key below disambiguates every candidate before returning a value.
   tmp = tag *% 72340172838076673
@@ -71,15 +71,15 @@ private fn seek: map_signature
   tmp = bits -% 72340172838076673
   bits = (bits ^ 18446744073709551615) & tmp & 9259542123273814144
   while bits
-    ctz(shift, bits)
+    ctz shift bits
     shift &= 56
-    address(..) ?
-    load(tmp, data, pos) ?
+    address .. ?
+    load tmp data pos ?
     guard tmp != hash else found
     tmp = bits -% 1
     bits &= tmp
   pos = group *% 2 +% 1
-  load(tmp, data, pos) ?
+  load tmp data pos ?
   guard tmp != 0 else absent
   group = group +% 1 & mask
   # Churn can leave every group with live displaced entries.
@@ -97,42 +97,42 @@ private fn place: map_signature
   group = hash & mask
   probe:
   pos = group *% 2
-  load(ctrl, data, pos) ?
+  load ctrl data pos ?
   bits = (ctrl ^ 18446744073709551615) & 9259542123273814144
   if !bits
     pos +%= 1
-    load(tmp, data, pos) ?
+    load tmp data pos ?
     tmp +%= 1
-    store(data, pos, tmp) ?
+    store data pos tmp ?
     group = group +% 1 & mask
     goto probe
-  ctz(shift, bits)
+  ctz shift bits
   shift &= 56
   tmp = tag <<% shift
   ctrl ^= tmp
-  store(data, pos, ctrl) ?
-  address(..) ?
-  store(data, pos, hash) ?
+  store data pos ctrl ?
+  address .. ?
+  store data pos hash ?
   pos +%= 1
-  store(data, pos, value) ?
+  store data pos value ?
 
 private fn grow cold(%Map)
   # Rebuild into a second owner. Keep the original map and arguments on refusal.
   guard mask < 72057594037927935 else failed
   tmp = (mask +% 1) *% 36
   saved_hash, saved_value = hash, value
-  move(data, old)
-  alloc(data, tmp) else restore
+  move data old
+  alloc data tmp else restore
   mask = mask *% 2 +% 1
   scan = 0
   group_loop:
   tmp = mask >> 1
   if scan <= tmp
     pos = scan *% 2
-    load(lanes, old, pos) else discard
+    load lanes old pos else discard
     lanes &= 9259542123273814144
     while lanes
-      ctz(shift, lanes)
+      ctz shift lanes
       shift &= 56
       # New group count equals the old two-word metadata area in words.
       pos = mask +% 1
@@ -140,9 +140,9 @@ private fn grow cold(%Map)
       pos +%= tmp
       tmp = shift >> 2
       pos +%= tmp
-      load(hash, old, pos) else discard
+      load hash old pos else discard
       pos +%= 1
-      load(value, old, pos) else discard
+      load value old pos else discard
       place() else discard
       tmp = lanes -% 1
       lanes &= tmp
@@ -155,7 +155,7 @@ private fn grow cold(%Map)
   mask >>= 1
   release(data)
   restore:
-  move(old, data)
+  move old data
   hash, value = saved_hash, saved_value
   failed:
   fail
@@ -166,7 +166,7 @@ fn put(%Map)
   invoke seek() ?
   if bits != 0
     pos = pos + 1
-    store(data, pos, value) ?
+    store data pos value ?
     return
   tmp = (mask + 1) * 6
   if !(count < tmp)
@@ -180,7 +180,7 @@ fn get(%Map)
   guard bits == 0 -> failed, found
   found:
   pos += 1
-  load(value, data, pos) else failed
+  load value data pos else failed
   return
   failed:
   fail
@@ -190,18 +190,18 @@ fn erase(%Map)
   guard bits == 0 -> failed, found
   found:
   pos += 1
-  load(value, data, pos) else failed
+  load value data pos else failed
   pos = group * 2
-  shl(tmp, tag, shift)
+  shl tmp tag shift
   ctrl ^= tmp
-  store(data, pos, ctrl) else failed
+  store data pos ctrl else failed
   # Remove exactly this key's contribution to every preceding overflow count.
   scan = hash & mask
   while scan != group
     pos = scan * 2 + 1
-    load(tmp, data, pos) else failed
+    load tmp data pos else failed
     tmp -= 1
-    store(data, pos, tmp) else failed
+    store data pos tmp else failed
     scan = scan + 1 & mask
   count -= 1
   return

@@ -21,7 +21,7 @@ private fn bits_output_fits(dst, pos length)
 # Write the low width bits, most significant bit first. Preserve adjacent bits.
 fn bits_write(edit dst, edit pos, width value)
   guard width <= 64
-  bits_output_fits(.., width) ?
+  bits_output_fits .. width ?
   left = width
   while left
     at = pos >> 3
@@ -35,10 +35,10 @@ fn bits_write(edit dst, edit pos, width value)
     if take != 8
       shift = 8 -% used -% take
       mask = mask <<% shift ^ 255
-      bytes.load(old, dst, at) ?
+      bytes.load old dst at ?
       old &= mask
       octet = octet <<% shift ^ old
-    bytes.store(dst, at, octet) ?
+    bytes.store dst at octet ?
     pos +%= take
 
 # Emit zeroes followed by one. The preflight covers both the prefix and marker.
@@ -46,14 +46,14 @@ fn bits_write_unary(edit dst, edit pos, zeroes)
   on fail goto failed
   guard zeroes < 0xffffffffffffffff
   n = zeroes +% 1
-  bits_output_fits(.., n) ?
+  bits_output_fits .. n ?
   value = 0
   while n > 64
     width = 64
-    bits_write(..) ?
+    bits_write .. ?
     n -%= 64
   value = 1
-  bits_write(.., n, value) ?
+  bits_write .. n value ?
   return
   failed:
   fail

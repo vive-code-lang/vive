@@ -52,7 +52,7 @@ private fn md5_block(src, pos, edit a b c d)
     rotate:
     g &= 15
     g = pos +% (g <<% 2)
-    bytes.read(m, src, g, u32le) ?
+    bytes.read m src g u32le ?
     k = md5_constant[i]
     x = a +% f +% k +% m & 0xffffffff
     s = (i & 0x30) >> 2
@@ -69,12 +69,12 @@ private fn md5_block(src, pos, edit a b c d)
 
 private fn md5_load(ctx:bytes) -> a b c d
   static for (source, offset) in [(w, 0), (x, 4), (y, 8), (z, 12)]
-    bytes.read(source, ctx, offset, u32le) ?
+    bytes.read source ctx offset u32le ?
   return w, x, y, z
 
 private fn md5_store(edit dst, a b c d)
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
-    bytes.write(dst, offset, u32le, source) ?
+    bytes.write dst offset u32le source ?
 
 arithmetic wrapping
 
@@ -82,15 +82,15 @@ namespace md5
 
 private fn zero(edit dst, edit at, stop)
   while at < stop
-    bytes.store(dst, at, 0) ?
+    bytes.store dst at 0 ?
     at += 1
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
 private fn copy(edit dst, edit at, src, edit pos count)
   while count
-    bytes.load(byte, src, pos) ?
-    bytes.store(dst, at, byte) ?
+    bytes.load byte src pos ?
+    bytes.store dst at byte ?
     pos += 1
     at += 1
     count -= 1
@@ -100,10 +100,10 @@ private fn copy(edit dst, edit at, src, edit pos count)
 fn init(edit ctx:mutbytes) -> written
   guard 88 <= ctx.len
   a, b, c, d = 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
-  md5_store(ctx, ..) ?
-  bytes.write(ctx, 16, u64le, 0) ?
+  md5_store ctx .. ?
+  bytes.write ctx 16 u64le 0 ?
   at, stop = 24, 88
-  zero(ctx, ..) ?
+  zero ctx .. ?
   return 88
 
 fn update(edit ctx:mutbytes, src) -> consumed
@@ -111,8 +111,8 @@ fn update(edit ctx:mutbytes, src) -> consumed
   guard 88 <= ctx.len
   size = src.len
   if size != 0
-    md5_load(..) ?
-    bytes.read(total, ctx, 16, u64le) ?
+    md5_load .. ?
+    bytes.read total ctx 16 u64le ?
     used = total & 63
     total += size
     pos, base = 0, 24
@@ -121,21 +121,21 @@ fn update(edit ctx:mutbytes, src) -> consumed
     count = 64 - used
     if count > size
       count = size
-      copy(ctx, ..) ?
+      copy ctx .. ?
       goto save_count
-    copy(ctx, ..) ?
-    block(ctx, base, ..) ?
+    copy ctx .. ?
+    block ctx base .. ?
     full:
     count = size - pos
     if 64 <= count
-      block(..) ?
+      block .. ?
       pos += 64
       goto full
     at = 24
-    copy(ctx, ..) ?
-    md5_store(ctx, ..) ?
+    copy ctx .. ?
+    md5_store ctx .. ?
     save_count:
-    bytes.write(ctx, 16, u64le, total) ?
+    bytes.write ctx 16 u64le total ?
   return size
 
 # Finalization uses the context's partial block for padding and consumes that
@@ -143,23 +143,23 @@ fn update(edit ctx:mutbytes, src) -> consumed
 fn final(edit ctx digest:mutbytes) -> written
   guard 88 <= ctx.len
   guard 16 <= digest.len
-  md5_load(..) ?
-  bytes.read(total, ctx, 16, u64le) ?
+  md5_load .. ?
+  bytes.read total ctx 16 u64le ?
   base = 24
   at = base + (total & 63)
-  bytes.store(ctx, at, 128) ?
+  bytes.store ctx at 128 ?
   at += 1
   if at > 80
     stop = 88
-    zero(ctx, ..) ?
-    block(ctx, base, ..) ?
+    zero ctx .. ?
+    block ctx base .. ?
     at = 24
   stop = 80
-  zero(ctx, ..) ?
+  zero ctx .. ?
   bits = total << 3
-  bytes.write(ctx, 80, u64le, bits) ?
-  block(ctx, base, ..) ?
+  bytes.write ctx 80 u64le bits ?
+  block ctx base .. ?
   static for field in [ctx, digest]
-    md5_store(field, ..) ?
+    md5_store field .. ?
   return 16
 

@@ -6,7 +6,7 @@ places: word
 static for kind in [lower, upper]
   fn vector_{kind}_bound<T>(edit data:ref<Vector<T>>, first end, edit key:ref<T>) -> pos
     let view:slice<T>
-    invoke vector_slice(data, first, end, view) else invalid
+    invoke vector_slice data first end view else invalid
     invoke slice_{kind}_bound<T>(view, key, pos) else release
     drop(view)
     pos +%= first

@@ -11,7 +11,7 @@ fn reverse<T>(edit vec:Vector<T>, first end:word)
   guard i < j else done
   j -%= 1
   guard i < j else done
-  buffer.swap(vec, i, j) ?
+  buffer.swap vec i j ?
   i +%= 1
   goto again
   done:
@@ -22,7 +22,7 @@ fn rotate<T>(edit vec:Vector<T>, first middle end:word)
   n = vec.len
   guard first <= middle, middle <= end, end <= n
   guard first != middle, middle != end else done
-  reverse(.., middle) ?
-  invoke reverse(vec, middle, end) ?
-  reverse(..) ?
+  reverse .. middle ?
+  invoke reverse vec middle end ?
+  reverse .. ?
   done:

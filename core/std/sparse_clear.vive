@@ -6,8 +6,8 @@ fn sparse_clear<T>(edit cells:slots<T>)
   start = 0
   scan:
   guard remaining != 0 else done
-  slots.find(pos, cells, start, limit)
-  slots.take(cells, pos, item) else done
+  slots.find pos cells start limit
+  slots.take cells pos item else done
   drop(item)
   remaining -%= 1
   start = pos +% 1

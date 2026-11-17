@@ -6,7 +6,7 @@ import vector_transfer.vive
 private record BoxedSlice<T> data:Vector<T>
 
 fn vector_into_boxed_slice<T>(take vec:Vector<T>) -> boxed:BoxedSlice<T> ! vec
-  invoke vector_shrink_to_fit<T>(vec) ?
+  invoke vector_shrink_to_fit<T> vec ?
   return BoxedSlice(move vec)
 
 fn boxed_slice_view<T>(boxed:ref<BoxedSlice<T>>) -> view:slice<T>@boxed = vector_slice<T>(&boxed.data, 0, boxed.data.len)?

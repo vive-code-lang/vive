@@ -34,7 +34,7 @@ fn byte_trim_end(src, value) -> used
     lanes ^= repeated
     guard lanes != 0 else trimmed
     # The last byte is the high lane of this little-endian word.
-    clz(count, lanes)
+    clz count lanes
     count >>= 3
     n -%= count
     goto done
@@ -65,7 +65,7 @@ fn byte_rfind(src, value) -> at
       advance:
       end = pos
       goto word
-    clz(count, hits)
+    clz count hits
     count >>= 3
     pos = end -% 1 -% count
     goto found

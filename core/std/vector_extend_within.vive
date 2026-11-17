@@ -14,9 +14,9 @@ fn from_within<T>(take vec, first stop) -> edit ! vec
   len = vec.len
   guard first <= stop, stop <= len
   count = stop -% first
-  invoke vector_reserve(vec, count) ?
+  invoke vector_reserve vec count ?
   pos, end = first, stop
-  pack(edit, vec, pos, end)
+  pack edit vec pos end
   return
 
 # The original element borrows this exact edit, so append must wait until the
@@ -24,9 +24,9 @@ fn from_within<T>(take vec, first stop) -> edit ! vec
 fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
   let field:ref<word>, pos, stop
   field = &edit.next
-  ref.word(pos, field)
+  ref.word pos field
   field = &edit.stop
-  ref.word(stop, field)
+  ref.word stop field
   if pos < stop
     vec = &edit.vec
     if try buffer.borrow(item, vec, pos)
@@ -34,14 +34,14 @@ fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
   fail
 
 fn within_put<T>(edit edit, take clone:T) ! clone
-  unpack(edit, vec, pos, stop)
+  unpack edit vec pos stop
   guard pos < stop else refused
-  buffer.put(vec, clone) else refused
+  buffer.put vec clone else refused
   pos +%= 1
-  pack(edit, vec, pos, stop)
+  pack edit vec pos stop
   return
   refused:
-  pack(edit, vec, pos, stop)
+  pack edit vec pos stop
   fail
 
 fn within_finish<T>(take edit) -> vec ! edit
@@ -52,11 +52,11 @@ fn within_finish<T>(take edit) -> vec ! edit
     fail
 
 fn within_into_partial<T>(take edit) -> vec ! vec
-  unpack(edit, vec, pos, stop)
+  unpack edit vec pos stop
 
 # Reserve once, then copy the original elements directly into the vacant tail.
 fn copy_within<T>(edit vec, first stop)
   let edit
-  from_within(..) ?
-  unpack(edit, vec, begin, end)
-  buffer.extend_within(vec, begin, end) ?
+  from_within .. ?
+  unpack edit vec begin end
+  buffer.extend_within vec begin end ?

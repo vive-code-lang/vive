@@ -9,15 +9,15 @@ fn bits_peek_u8(src, pos width) -> value ! value
   at = pos >> 3
   offset = pos & 7
   if width == 1
-    bytes.load(window, src, at) else missing
+    bytes.load window src at else missing
     value = window >>% 7 -% offset & 1
     return
   need = offset +% width
   complete = 1
-  bytes.read(window, src, at, u16be) else last
+  bytes.read window src at u16be else last
   goto extract
   last:
-  bytes.load(window, src, at) else missing
+  bytes.load window src at else missing
   window <<%= 8
   complete = need <= 8
   extract:
@@ -48,7 +48,7 @@ fn bits_read: bits_signature
     bit = pos -% shift
     room = width +% bit
     guard room <= 64 else fallback
-    bytes.read(octet, src, at, u64be) else fallback
+    bytes.read octet src at u64be else fallback
     octet <<%= bit
     shift = 64 -% width
     value = octet >>% shift
@@ -62,13 +62,13 @@ fn bits_read: bits_signature
   guard bit == 0 -> done, failed
   fallback:
   guard width <= 8 else next
-  bits_peek_u8(.., small_value) ?
+  bits_peek_u8 .. small_value ?
   value = small_value
   pos +%= width
   return
   next:
   at = cur >> 3
-  bytes.load(octet, src, at) ?
+  bytes.load octet src at ?
   bit = cur & 7
   take = 8 -% bit
   if take > left
@@ -100,10 +100,10 @@ fn read_bounded(src, edit pos, limit width) -> value
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
 fn signed: bits_signature
-  bits_read(.., raw) ?
+  bits_read .. raw ?
   shift = 64 -% width
   raw <<%= shift
-  sar(value, raw, shift, 64)
+  sar value raw shift 64
 
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
@@ -121,26 +121,26 @@ fn unary_continue(src, edit pos, maximum, edit zeros) -> ready
   stop = (last >> 3) +% 1
   if stop > n
     stop = n
-  bytes.load(octet, src, at) ?
+  bytes.load octet src at ?
   octet &= 255 >>% (pos & 7)
   guard octet == 0 else in_octet
   next_byte:
   at +%= 1
   scan:
   if 8 <= stop -% at
-    bytes.read(word, src, at, u64be) ?
+    bytes.read word src at u64be ?
     guard word == 0 else in_word
     at +%= 8
     goto scan
   if at != stop
-    bytes.load(octet, src, at) ?
+    bytes.load octet src at ?
     guard octet != 0 else next_byte
     in_octet:
-    clz(leading, octet)
+    clz leading octet
     leading -%= 56
     goto found
     in_word:
-    clz(leading, word)
+    clz leading word
     found:
     bit = (at <<% 3) +% leading
     guard bit <= last
@@ -160,14 +160,14 @@ fn unary_continue(src, edit pos, maximum, edit zeros) -> ready
 # unterminated or longer than maximum.
 fn unary_bounded(src, edit pos, maximum) -> value
   cur, zeros = pos, 0
-  unary_continue(src, cur, ..) ?
+  unary_continue src cur .. ?
   guard ready == 1
   pos = cur
   return zeros
 
 fn unary(src, edit pos) -> value
   maximum = 0xffffffffffffffff
-  unary_bounded(..) else failed
+  unary_bounded .. else failed
   return
   failed:
   fail

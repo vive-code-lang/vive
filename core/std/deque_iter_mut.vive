@@ -10,10 +10,10 @@ namespace deque
 
 fn range_mut<T>(take deq:Deque<T>, val start, val stop) -> iter:DequeIterMut<T> ! deq
   guard start <= stop
-  len(deq, n)?
+  len deq n?
   guard stop <= n
   first, end = start, stop
-  pack(iter, ..)
+  pack iter ..
   return
 
 places iter:DequeIterMut<T>
@@ -21,51 +21,51 @@ places held:DequeIterMutVisit<T>
 places item:T
 
 fn iter_mut<T>(take deq:Deque<T>) -> iter ! deq
-  len(deq, end)?
+  len deq end?
   first = 0
-  pack(iter, ..)
+  pack iter ..
 
 fn iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n
   let bound:ref<word>, first end
   bound = &iter.first
-  ref.word(first, bound)
+  ref.word first bound
   bound = &iter.end
-  ref.word(end, bound)
+  ref.word end bound
   n = end -% first
 
 # deque_open takes the resident out of its actual ring slot. The cursor
 # advances only after a successful open, and cannot be used while held.
 private fn mut_step<T>(take iter, val reverse) -> held, item ! iter
   let entry:DequeEntry<T>, last, pos
-  unpack(iter, ..)
+  unpack iter ..
   guard first < end else exhausted
   last = end -% 1
-  select.eq(pos, reverse, 0, first, last)
-  open(deq, pos, entry, item) else exhausted
+  select.eq pos reverse 0 first last
+  open deq pos entry item else exhausted
   if !reverse
     first +%= 1
     goto ready
   end = last
   ready:
-  pack(held, ..)
+  pack held ..
   return
   exhausted:
-  pack(iter, ..)
+  pack iter ..
   fail
 
 namespace
 
 static for (operation, reverse) in [(deque_iter_mut_next, 0), (deque_iter_mut_next_back, 1)]
   fn operation<T>(take iter) -> held, item ! iter
-    deque_mut_step(iter, reverse, ..) ?
+    deque_mut_step iter reverse .. ?
 
 namespace deque_iter_mut
 
 fn put<T>(take held, take item) -> iter ! held item
   let deq:Deque<T>
   with move held as ..
-    deque_close(..) ?
-    pack(iter, ..)
+    deque_close .. ?
+    pack iter ..
 
 fn close<T>(take iter) -> deq:Deque<T> ! iter
-  unpack(iter, ..)
+  unpack iter ..

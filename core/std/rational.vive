@@ -13,7 +13,7 @@ fn gcd(a b) -> result
 
 fn fraction(num den) -> n d
   guard 0 < den
-  gcd(num, den, divisor)?
+  gcd num den divisor?
   quotient = num / divisor
   d = den / divisor
   n = quotient

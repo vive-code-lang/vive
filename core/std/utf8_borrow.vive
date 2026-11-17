@@ -11,9 +11,9 @@ places data:bytes
 namespace utf8
 
 fn from_bytes(edit data) -> view ! valid:word, error:word
-  validate(data, ..) ?
+  validate data .. ?
   first = 0
-  pack(view, first, valid)
+  pack view first valid
   return
 
 arithmetic wrapping
@@ -39,7 +39,7 @@ fn is_char_boundary(data, edit view, index) -> result
   with edit view as ..
     if index <= (stop - first)
       pos = first + index
-      borrow_boundary(..) ?
+      borrow_boundary .. ?
     else
       result = 0
 
@@ -47,7 +47,7 @@ fn byte(data, edit view, index) -> byte
   with edit view as ..
     guard index < (stop - first)
     pos = first + index
-    bytes.load(byte, data, pos) ?
+    bytes.load byte data pos ?
 
 fn get(data, edit view, lo hi) -> part:BorrowedStr@data
   let boundary
@@ -55,20 +55,20 @@ fn get(data, edit view, lo hi) -> part:BorrowedStr@data
     guard lo <= hi, hi <= (stop - first)
     start = first + lo
     end = first + hi
-    borrow_boundary(.., start, boundary) ?
+    borrow_boundary .. start boundary ?
     guard boundary == 1
     drop(boundary)
-    borrow_boundary(.., end, boundary) ?
+    borrow_boundary .. end boundary ?
     guard boundary == 1
-    pack(part, start, end)
+    pack part start end
 
 fn split_at_checked(data, edit view, mid) -> left right:BorrowedStr@data
   let boundary
   with edit view as ..
     guard mid <= (stop - first)
     cut = first + mid
-    borrow_boundary(.., cut, boundary) ?
+    borrow_boundary .. cut boundary ?
     guard boundary == 1
     lo, hi, cut2 = first, stop, cut
-    pack(left, lo, cut)
-    pack(right, cut2, hi)
+    pack left lo cut
+    pack right cut2 hi

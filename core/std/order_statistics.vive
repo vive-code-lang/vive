@@ -18,10 +18,10 @@ private fn small<T>(edit vec, first end)
     insert:
     guard first < at else advance
     prior = at -% 1
-    invoke vector_order_at(vec, at, prior, order) ?
+    invoke vector_order_at vec at prior order ?
     guard order == 0 else advance
     swap:
-    buffer.swap(vec, at, prior) ?
+    buffer.swap vec at prior ?
     at = prior
     goto insert
     advance:
@@ -33,15 +33,15 @@ private fn sample<T>(edit vec, edit first, end, edit pivot)
   last = end -% 1
   pivot = (end -% first >> 1) +% first
   order = 0
-  invoke vector_order_at(vec, first, pivot, order) ?
+  invoke vector_order_at vec first pivot order ?
   if order == 2
-    buffer.swap(vec, first, pivot) ?
-  invoke vector_order_at(vec, pivot, last, order) ?
+    buffer.swap vec first pivot ?
+  invoke vector_order_at vec pivot last order ?
   guard order == 2 else done
-  buffer.swap(vec, pivot, last) ?
-  invoke vector_order_at(vec, first, pivot, order) ?
+  buffer.swap vec pivot last ?
+  invoke vector_order_at vec first pivot order ?
   guard order == 2 else done
-  buffer.swap(vec, first, pivot) ?
+  buffer.swap vec first pivot ?
   done:
 
 arithmetic wrapping
@@ -63,13 +63,13 @@ private fn median<T>(edit vec, lo hi, edit pivot)
     length = hi -% group
     length = min(length, 5)
     stop = group +% length
-    invoke small(vec, group, stop) ?
+    invoke small vec group stop ?
     middle = (length >> 1) +% group
-    buffer.swap(vec, write, middle) ?
+    buffer.swap vec write middle ?
     write +%= 1
     group = stop
   pivot = (write -% lo >> 1) +% lo
-  invoke deterministic(vec, lo, write, pivot) ?
+  invoke deterministic vec lo write pivot ?
 
 arithmetic wrapping
 
@@ -77,10 +77,10 @@ private fn deterministic<T>(edit vec, first end nth)
   lo, hi, pivot, left, right = first, end, 0, 0, 0
   again:
   width = hi - lo
-  small_partition(width) -> small, partition
+  small_partition width -> small, partition
   partition:
-  median(..) ?
-  invoke partition(vec, lo, hi, pivot, left, right) ?
+  median .. ?
+  invoke partition vec lo hi pivot left right ?
   if nth >= left
     guard nth < right -> done, after
   hi = left
@@ -89,7 +89,7 @@ private fn deterministic<T>(edit vec, first end nth)
   lo = right
   goto again
   small:
-  invoke small(vec, lo, hi) ?
+  invoke small vec lo hi ?
   done:
 
 # Quickselect has a linear partition budget. Once it would exceed that
@@ -101,16 +101,16 @@ fn vector_select_nth<T>(edit vec, nth)
   guard nth < hi
   lo = 0
   budget = hi << 3
-  select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615)
+  select.le budget hi 2305843009213693951 budget 18446744073709551615
   right = left = pivot = 0
   again:
   width = hi - lo
-  order_small_partition(width) -> small, choose
+  order_small_partition width -> small, choose
   choose:
   if width <= budget
     budget -= width
-    invoke order_sample(vec, lo, hi, pivot) ?
-    invoke order_partition(vec, lo, hi, pivot, left, right) ?
+    invoke order_sample vec lo hi pivot ?
+    invoke order_partition vec lo hi pivot left right ?
     if nth >= left
       guard nth < right -> done, after
     hi = left
@@ -118,10 +118,10 @@ fn vector_select_nth<T>(edit vec, nth)
     after:
     lo = right
     goto again
-  invoke order_deterministic(vec, lo, hi, nth) ?
+  invoke order_deterministic vec lo hi nth ?
   return
   small:
-  invoke order_small(vec, lo, hi) ?
+  invoke order_small vec lo hi ?
   done:
 
 # Recurse only into the shorter side and iterate over the longer one.
@@ -131,27 +131,27 @@ private fn sort_range<T>(edit vec, first end depth)
   lo, hi, budget, pivot, left, right = first, end, depth, 0, 0, 0
   again:
   width = hi - lo
-  small_partition(width) -> small, check_depth
+  small_partition width -> small, check_depth
   check_depth:
   if budget != 0
     budget -= 1
-    invoke sample(vec, lo, hi, pivot) ?
-    invoke partition(vec, lo, hi, pivot, left, right) ?
+    invoke sample vec lo hi pivot ?
+    invoke partition vec lo hi pivot left right ?
     nleft = left - lo
     nright = hi - right
     if nleft < nright
       if nleft > 1
-        invoke sort_range(vec, lo, left, budget) ?
+        invoke sort_range vec lo left budget ?
       lo = right
       goto again
     if nright > 1
-      invoke sort_range(vec, right, hi, budget) ?
+      invoke sort_range vec right hi budget ?
     hi = left
     goto again
-  invoke vector_heap_sort_range(vec, lo, hi) ?
+  invoke vector_heap_sort_range vec lo hi ?
   return
   small:
-  invoke small(vec, lo, hi) ?
+  invoke small vec lo hi ?
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
@@ -160,21 +160,21 @@ private fn single_run<T>(edit vec, end, edit handled)
   repeat
     guard i < end else ordered
     prior = i - 1
-    invoke vector_order_at(vec, prior, i, order) ?
+    invoke vector_order_at vec prior i order ?
     i += 1
   until order != 1
   opposite = 2 - order
   scan:
   guard i < end else complete
   prior = i - 1
-  invoke vector_order_at(vec, prior, i, order) ?
+  invoke vector_order_at vec prior i order ?
   if order != opposite
     i += 1
     goto scan
     complete:
     guard opposite != 2 else ordered
     first = 0
-    vector_reverse(..) ?
+    vector_reverse .. ?
     ordered:
     handled = 1
     return
@@ -188,10 +188,10 @@ fn vector_sort_unstable<T>(edit vec)
   first = 0
   end = vec.len
   handled = 0
-  order_single_run(..) ?
+  order_single_run .. ?
   if handled == 0
     width, depth = end, 0
     while width > 1
       width >>= 1
       depth +%= 2
-    order_sort_range(..) ?
+    order_sort_range .. ?

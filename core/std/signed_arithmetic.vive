@@ -15,7 +15,7 @@ fn checked_add(a b) -> out
 
 
 fn saturating_add(a b) -> out
-  checked_add(..) -> done, clamp
+  checked_add .. -> done, clamp
   clamp:
   out = 0x7fffffffffffffff +% (a >> 63)
   done:
@@ -28,7 +28,7 @@ fn word_sign_extend(value width) -> out
   if width != 0
     shift = 64 -% width
     shifted = value <<% shift
-    sar(out, shifted, shift, 64)
+    sar out shifted shift 64
     return
   out = 0
 
@@ -40,9 +40,9 @@ fn clamp(value lower upper) -> out
   high = upper ^ 0x8000000000000000
   guard low <= high
   key = value ^ 0x8000000000000000
-  select.lt(out, high, key, upper, value)
+  select.lt out high key upper value
   key = out ^ 0x8000000000000000
-  select.lt(out, key, low, lower, out)
+  select.lt out key low lower out
 
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
 fn saturating_sub(a b) -> out

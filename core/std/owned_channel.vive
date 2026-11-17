@@ -20,10 +20,10 @@ places tx:BufferSender<T>
 namespace buffer
 
 fn channel<T>() -> tx, rx:BufferReceiver<T>
-  channel_new_raw(..) ?
+  channel_new_raw .. ?
   other = id
-  pack(tx, id)
-  pack(rx, other)
+  pack tx id
+  pack rx other
 
 fn send<T>(edit tx, take data:buffer<T>, wait) ! data
   let id
@@ -66,16 +66,16 @@ mobile resource WireOffered<L,R> id:word right:word
 namespace
 
 fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
-  channel_new_raw(..) ?
+  channel_new_raw .. ?
   other = id
-  pack(tx, id)
-  pack(rx, other)
+  pack tx id
+  pack rx other
 
 fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait) -> next:WireSender<Tail> ! tx data
   let id
   with move tx as ..
     if try invoke channel_send_raw(id, data, wait)
-      pack(next, id)
+      pack next id
       return
     fail
 
@@ -83,19 +83,19 @@ fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail
   let id
   with move rx as ..
     if try invoke channel_receive_raw(id, data, wait)
-      pack(next, id)
+      pack next id
       return
     fail
 
 static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
   fn operation<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<Kind> ! tx
     let id
-    unpack(tx, id)
+    unpack tx id
     right = value
     if try invoke channel_select_raw(id, right, wait)
-      pack(next, id)
+      pack next id
       return
-    pack(tx, id)
+    pack tx id
     fail
 
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
@@ -103,17 +103,17 @@ fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireO
   let id right
   with move rx as ..
     if try invoke channel_offer_raw(id, right, wait)
-      pack(offered, ..)
+      pack offered ..
       return
     fail
 
 # Both exits consume the offer. The chosen continuation owns the same receiving endpoint.
 fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! right:WireReceiver<R>
-  unpack(offered, id, tag)
+  unpack offered id tag
   if tag == 0
-    pack(left, id)
+    pack left id
     return
-  pack(right, id)
+  pack right id
   fail
 
 fn wire_abort_sender<P>(take tx:WireSender<P>) ! tx

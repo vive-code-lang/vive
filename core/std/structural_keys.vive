@@ -14,7 +14,7 @@ fn fold_owner(edit key:owner, edit state)
 # precedes its elements, including for an empty owner.
 fn fold_ref_word(edit key:ref<word>, edit state)
   let value
-  dup(value, key)
+  dup value key
   state ^= value
   state *%= 1099511628211
 
@@ -55,46 +55,46 @@ fn hash_finish(edit result)
 
 # A key stays borrowed from the seed through the final mix.
 private fn structural_hash_pipeline(edit key:ref<word>, edit result)
-  hash_seed(result) either
-  fold_ref_word(key, result) either
-  hash_finish(result) either
+  hash_seed result either
+  fold_ref_word key result either
+  hash_finish result either
 
 # Three-way order: less = 0, equal = 1, greater = 2.
 fn compare_word(left right, edit order)
-  value.cmp(order, left, right)
+  value.cmp order left right
 
 # Octet keys widen exactly. Owning and borrowed operations feed the same
 # word fold, equality and ordering used by the existing structural keys.
 fn fold_u8(edit key:u8, edit state)
   let value
-  u8.to_word(value, key)
+  u8.to_word value key
   fold_word(value, edit state)?
 
 fn fold_ref_u8(edit key:ref<u8>, edit state)
   let byte:u8, value
-  dup(byte, key)
-  u8.to_word(value, byte)
+  dup byte key
+  u8.to_word value byte
   fold_word(value, edit state)?
 
 fn equal_u8(edit left right:u8)
   let a b
-  u8.to_word(a, left)
-  u8.to_word(b, right)
-  equal_word(a, b)?
+  u8.to_word a left
+  u8.to_word b right
+  equal_word a b?
 
 fn compare_u8(edit left right:u8, edit order)
   let a b
-  u8.to_word(a, left)
-  u8.to_word(b, right)
+  u8.to_word a left
+  u8.to_word b right
   compare_word(a, b, edit order)?
 
 fn equal_ref_u8(edit left right:ref<u8>, edit order)
   let x y:u8, a b
-  dup(x, left)
-  dup(y, right)
-  u8.to_word(a, x)
-  u8.to_word(b, y)
-  equal_word(a, b) else different
+  dup x left
+  dup y right
+  u8.to_word a x
+  u8.to_word b y
+  equal_word a b else different
   order = 1
   return
   different:
@@ -102,17 +102,17 @@ fn equal_ref_u8(edit left right:ref<u8>, edit order)
 
 fn compare_ref_u8(edit left right:ref<u8>, edit order)
   let x y:u8, a b
-  dup(x, left)
-  dup(y, right)
-  u8.to_word(a, x)
-  u8.to_word(b, y)
+  dup x left
+  dup y right
+  u8.to_word a x
+  u8.to_word b y
   compare_word(a, b, edit order)?
 
 # Equality can reject different lengths before reading either owner.
 fn equal_ref_word(edit left right:ref<word>, edit order)
   let a b
-  dup(a, left)
-  dup(b, right)
+  dup a left
+  dup b right
   order = a == b
 
 fn equal_ref_owner(edit left right:ref<owner>, edit order)
@@ -123,8 +123,8 @@ fn equal_ref_owner(edit left right:ref<owner>, edit order)
   guard n == m
   i = 0
   while i < n
-    ref.load(a, left, i) ?
-    ref.load(b, right, i) ?
+    ref.load a left i ?
+    ref.load b right i ?
     guard a == b
     i +%= 1
   order = 1
@@ -136,9 +136,9 @@ namespace compare
 
 fn ref_word(edit left right:ref<word>, edit order)
   let a b
-  dup(a, left)
-  dup(b, right)
-  value.cmp(order, a, b)
+  dup a left
+  dup b right
+  value.cmp order a b
 
 # The first unequal pair decides. Once either end is reached the common
 # prefix is equal, so comparing lengths also handles empty and equal keys.
@@ -146,17 +146,17 @@ fn ref_owner(edit left right:ref<owner>, edit order)
   let a b n m
   i = 0
   next:
-  ref.load(a, left, i) else lengths
-  ref.load(b, right, i) else lengths
+  ref.load a left i else lengths
+  ref.load b right i else lengths
   if a == b
     i +%= 1
     goto next
-  select.lt(order, a, b, 0, 2)
+  select.lt order a b 0 2
   return
   lengths:
   n = left.len
   m = right.len
-  value.cmp(order, n, m)
+  value.cmp order n m
 
 fn owner(edit left right:owner, edit order)
   a = &left

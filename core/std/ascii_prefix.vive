@@ -50,7 +50,7 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
 fn ascii_prefix(src:bytes, at, pattern:bytes, fold, edit yes)
   n = pattern.len
   if n != 0
-    prefix_view(src[at,n], ..) else miss
+    prefix_view src[at,n] .. else miss
     return
   yes = 1
   return

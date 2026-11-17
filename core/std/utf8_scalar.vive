@@ -13,7 +13,7 @@ fn from_word(val value) -> scalar
   if value >= 55296
     guard 57343 < value
   code = value
-  pack(scalar, code)
+  pack scalar code
 
 fn value(edit scalar) -> value
   with edit scalar as code

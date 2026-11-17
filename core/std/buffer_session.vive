@@ -10,15 +10,15 @@ mobile resource SessionMessage<Tag,Element> data:buffer<Element>
 namespace session
 
 fn open<P>() -> tx:SessionSender<P>, rx:SessionReceiver<P>
-  wire_open(..) ?
+  wire_open .. ?
 
 places message:SessionMessage<Tag,Element>
 
 fn message<Tag,Element>(take data:buffer<Element>) -> message ! data
-  pack(message, data)
+  pack message data
 
 fn payload<Tag,Element>(take message) -> data:buffer<Element> ! message
-  unpack(message, data)
+  unpack message data
 
 fn send<Tag,Element,Tail>(take tx:SessionSender<SessionNext<Tag,Element,Tail>>, take message, wait:word) -> next:SessionSender<Tail> ! tx message
   let data:buffer<Element>
@@ -29,17 +29,17 @@ fn send<Tag,Element,Tail>(take tx:SessionSender<SessionNext<Tag,Element,Tail>>, 
 
 fn receive<Tag,Element,Tail>(take rx:SessionReceiver<SessionNext<Tag,Element,Tail>>, wait:word) -> next:SessionReceiver<Tail>, message ! rx
   let data:buffer<Element>
-  wire_receive(..) ?
-  pack(message, data)
+  wire_receive .. ?
+  pack message data
 
 fn abort_sender<P>(take tx:SessionSender<P>) ! tx
-  invoke wire_abort_sender(tx) ?
+  invoke wire_abort_sender tx ?
 
 fn abort_receiver<P>(take rx:SessionReceiver<P>) ! rx
-  invoke wire_abort_receiver(rx) ?
+  invoke wire_abort_receiver rx ?
 
 fn finish_sender(take tx:SessionSender<SessionEnd>) ! tx
-  invoke wire_abort_sender(tx) ?
+  invoke wire_abort_sender tx ?
 
 fn finish_receiver(take rx:SessionReceiver<SessionEnd>) ! rx
-  invoke wire_abort_receiver(rx) ?
+  invoke wire_abort_receiver rx ?

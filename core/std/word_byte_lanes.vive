@@ -10,9 +10,9 @@ fn word_byte_equal_lanes(val value repeated) -> mask
 
 fn word_byte_matching_lane(val mask reverse) -> lane
   if !reverse
-    clz(bit, mask)
+    clz bit mask
     return bit >> 3
-  ctz(bit, mask)
+  ctz bit mask
   lane = bit >> 3
   lane = 7 -% lane
 

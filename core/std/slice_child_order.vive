@@ -4,11 +4,11 @@ places: word
 
 fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b) -> order
   let left right:ref<T>, compared:Ordering
-  slice.get(left, data, a) ?
+  slice.get left data a ?
   if try slice.get(right, data, b)
     if try invoke compare_by(policy, left, right, compared)
       drop right, left
-      invoke order_code(compared, order) ?
+      invoke order_code compared order ?
       return
     drop(right)
   drop(left)
@@ -17,7 +17,7 @@ fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b
 # The read view ends on both comparator exits, before the caller can swap.
 fn slice_order_code_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val a b) -> order
   let data:slice<T>
-  slice.view(data, child) ?
+  slice.view data child ?
   if try slice_view_order_code_at(..)
     drop(data)
     return

@@ -5,12 +5,12 @@ fn reserve_gap<T>(edit cells:slots<T>, edit count:word, cut:word)
   cap = cells.capacity
   guard cut <= cap
   guard count > cap else done
-  slots.reserve(cells, count) ?
+  slots.reserve cells count ?
   width = count -% cap
   pos = cap
   shift:
   guard cut < pos else done
   pos -%= 1
   target = pos +% width
-  slots.move(cells, pos, cells, target) -> shift, shift
+  slots.move cells pos cells target -> shift, shift
   done:

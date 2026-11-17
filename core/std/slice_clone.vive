@@ -16,36 +16,36 @@ places data source:slice<T>
 fn slice_to_vec<T>(edit data) -> scan
   let dest:Vector<T>
   count = data.len
-  buffer.init(dest, count) ?
+  buffer.init dest count ?
   at = 0
-  pack(scan, ..)
+  pack scan ..
 
 # Reserve the complete suffix before the first clone. On refusal the
 # original vector and shared source are both available to the caller.
 fn vector_extend_from_slice<T>(edit data, take vec) -> scan ! vec
   count = data.len
-  invoke vector_reserve(vec, count) ?
+  invoke vector_reserve vec count ?
   at = 0
-  pack(scan, vec, ..)
+  pack scan vec ..
 
 namespace slice_clone
 
 fn next<T>(edit data, take scan) -> slot, item:ref<T>@data ! scan
   with move scan as ..
-    slice.get(item, data, at) ?
-    pack(slot, ..)
+    slice.get item data at ?
+    pack slot ..
 
 arithmetic wrapping
 
 fn put<T>(data, take slot, take item:T) -> scan ! slot item
   with move slot as ..
-    buffer.put(dest, item) ?
+    buffer.put dest item ?
     at += 1
-    pack(scan, ..)
+    pack scan ..
 
 fn cancel<T>(data, take slot) -> scan ! slot
-  unpack(slot, ..)
-  pack(scan, ..)
+  unpack slot ..
+  pack scan ..
 
 # Finish requires a clone for every original. A caller interrupted by its
 # own clone operation may recover all completed clones with into_partial.
@@ -56,7 +56,7 @@ fn finish<T>(data, take scan) -> vec ! scan
     fail
 
 fn into_partial<T>(data, take scan) -> vec ! scan
-  unpack(scan, vec, ..)
+  unpack scan vec ..
 
 # Clone from an equal-length source into an existing destination interval.
 # Each step lends the source and transfers the original destination value to
@@ -71,16 +71,16 @@ fn clone_from<T>(edit source, take dest:Vector<T>, val first stop) -> scan:Clone
   guard first <= stop
   count = stop - first
   guard count == source.len
-  fill_with(dest, .., fill) ?
+  fill_with dest .. fill ?
   at = 0
-  pack(scan, ..)
+  pack scan ..
 
 fn clone_from_next<T>(edit source, take scan:CloneFrom<T>@source) -> visit:CloneFromVisit<T>@source, old:T, item:ref<T>@source ! scan
   let current:SliceFillVisit<T>
   with move scan as ..
     if try slice.get(item, source, at)
       if try fill_visit(fill, current, old)
-        pack(visit, current, at)
+        pack visit current at
         return
       drop(item)
     fail
@@ -88,33 +88,33 @@ fn clone_from_next<T>(edit source, take scan:CloneFrom<T>@source) -> visit:Clone
 fn clone_from_put<T>(source, take visit:CloneFromVisit<T>@source, take replacement:T) -> scan:CloneFrom<T>@source ! visit replacement
   let fill:SliceFill<T>
   with move visit as current ..
-    fill_put(current, replacement, fill)?
+    fill_put current replacement fill?
     at += 1
-    pack(scan, ..)
+    pack scan ..
 
 # Closing at any settled element preserves the rest of the destination.
 fn clone_from_finish<T>(source, take scan:CloneFrom<T>@source) -> dest:Vector<T> ! dest
-  unpack(scan, ..)
-  fill_finish(fill, dest)?
+  unpack scan ..
+  fill_finish fill dest?
 
 # Words are directly copyable. Check the complete product before allocating
 # or reading the source, including when either extent is zero.
 fn repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
   let item:ref<word>, value
   width = data.len
-  mulhi(high, width, copies)
+  mulhi high width copies
   guard high == 0 else refused
   total = width * copies
-  buffer.init(vec, total) else refused
+  buffer.init vec total else refused
   if total != 0
     round = 0
     repeat
       at = 0
       repeat
-        slice.get(item, data, at) else discard
-        ref.word(value, item)
+        slice.get item data at else discard
+        ref.word value item
         drop(item)
-        buffer.put(vec, value) else discard
+        buffer.put vec value else discard
         at += 1
       until at >= width
       round += 1
@@ -126,4 +126,4 @@ fn repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
   fail
 
 fn to_vec_word(edit data:slice<word>) -> vec:Vector<word>
-  repeat_word(data, 1, vec)?
+  repeat_word data 1 vec?
