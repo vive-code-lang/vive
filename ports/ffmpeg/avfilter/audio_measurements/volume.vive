@@ -44,7 +44,7 @@ fn volumedetect_frame ctx frame samples channels planar big -> status
   discard owned either
   fail
 
-extern c math_log10 bits -> result = vmd_log10
+private ambient logarithm f64.native_expr log10(x0)
 extern c print_samples ctx total = vmd_samples
 extern c print_volume ctx peak bits = vmd_volume
 extern c print_bin ctx index count = vmd_bin
@@ -57,9 +57,7 @@ private fn attenuation power -> value:f64
   ambient_f64_from_u64 power squared ?
   fp.from_bits coeff 0x41d0000000000000
   ambient_f64_div squared coeff ratio ?
-  bits = ratio.bits
-  logged = math_log10(bits)?
-  fp.from_bits logvalue logged
+  invoke logarithm ratio logvalue ?
   fp.from_bits coeff 0xc024000000000000
   ambient_f64_mul logvalue coeff value ?
 
