@@ -220,10 +220,14 @@ def registered(exe):
 
 def tool_registries(target):
     inventory = registered(target / "ffmpeg")
-    probe = registered(target / "ffprobe")
-    for kind, names in inventory.items():
-        if names != probe[kind]:
-            raise RuntimeError(f"{target}: ffmpeg and ffprobe report different {kind}")
+    tools = ["ffprobe"]
+    if "#define CONFIG_FFPLAY 1" in (target / "config.h").read_text().splitlines():
+        tools.append("ffplay")
+    for tool in tools:
+        listing = registered(target / tool)
+        for kind, names in inventory.items():
+            if names != listing[kind]:
+                raise RuntimeError(f"{target}: ffmpeg and {tool} report different {kind}")
     return inventory
 
 
@@ -233,6 +237,16 @@ def build(args):
     stock = out / "src-stock"
     prepare(stock, archive)
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
+    if args.sdl_prefix:
+        env["PKG_CONFIG_PATH"] = os.pathsep.join(filter(None, (
+            str(args.sdl_prefix.resolve() / "lib/pkgconfig"), env.get("PKG_CONFIG_PATH"))))
+    ffplay = args.ffplay
+    if ffplay is None:
+        pkg_config = shutil.which("pkg-config")
+        ffplay = bool(args.sdl_prefix or pkg_config and subprocess.run(
+            [pkg_config, "--exists", "sdl2 >= 2.0.1", "sdl2 < 3.0.0"], env=env).returncode == 0)
+    programs = ["ffmpeg", "ffprobe", *(["ffplay"] if ffplay else [])]
+    sdl_rpath = [f"-Wl,-rpath,{args.sdl_prefix.resolve() / 'lib'}"] if ffplay and args.sdl_prefix else []
     modes = ("stock", "vive") if args.mode == "both" else (args.mode,)
     receipt = {"ffmpeg_revision": REVISION, "vive_revision": args.vive_revision, "profile": args.profile, "system": platform.system(),
                "architecture": platform.machine(), "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
@@ -241,7 +255,7 @@ def build(args):
         src, target = out / ("src-" + mode), out / mode
         prepare(src, archive)
         target.mkdir(exist_ok=True)
-        flags = ["--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay"]
+        flags = ["--disable-autodetect", "--disable-doc", "--disable-debug"]
         if args.profile == "checked":
             pcm_decoders = ",".join("pcm_" + codec for codec in (*PACKED, *PLANAR, *SPECIAL_DECODERS, "dvd", "bluray"))
             pcm_encoders = ",".join("pcm_" + codec for codec in (*PACKED, *PLANAR, *SPECIAL_ENCODERS, "dvd", "bluray"))
@@ -256,7 +270,10 @@ def build(args):
                      "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
                      "--enable-encoder=s302m,ffv1,movtext", "--enable-parser=mpegaudio"]
             add_native_options(flags, PACKAGES)
+        flags = [flag for flag in flags if flag not in ("--enable-ffplay", "--disable-ffplay")]
+        flags += ["--enable-sdl2", "--enable-ffplay"] if ffplay else ["--disable-ffplay"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
+        ldflags = list(sdl_rpath)
         if mode == "vive":
             apply_patches(stock, src, out)
             link = libraries(out, args.native_c.resolve(), args.cc)
@@ -266,13 +283,16 @@ def build(args):
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
                         *(PORT / package.directory for package in PACKAGES)]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
-                      "--extra-cflags=" + " ".join("-I" + str(path) for path in includes),
-                      f"--extra-ldflags=-L{link}"]
+                      "--extra-cflags=" + " ".join("-I" + str(path) for path in includes)]
+            ldflags.append(f"-L{link}")
+        if ldflags:
+            flags.append("--extra-ldflags=" + " ".join(ldflags))
         run(src / "configure", *flags, cwd=target, env=env)
-        run("make", f"-j{args.jobs}", "ffmpeg", "ffprobe", cwd=target, env=env)
+        (target / "fftools/resources").mkdir(parents=True, exist_ok=True)
+        run("make", f"-j{args.jobs}", *programs, cwd=target, env=env)
         registry = tool_registries(target)
-        receipt["builds"][mode] = {"ffmpeg_bytes": (target / "ffmpeg").stat().st_size,
-            "ffprobe_bytes": (target / "ffprobe").stat().st_size, "callback_imports": symbols(target, mode),
+        receipt["builds"][mode] = {**{name + "_bytes": (target / name).stat().st_size for name in programs},
+            "programs": programs, "callback_imports": symbols(target, mode),
             "registered": {key: len(names) for key, names in registry.items()},
             "ffprobe_registered_names_match_ffmpeg": True}
         if mode == "vive":
@@ -293,6 +313,9 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path)
     p.add_argument("--native-c", type=Path, default=ROOT / "core/.lake/build/bin/nativeC")
     p.add_argument("--cc", default=os.environ.get("CC", "clang"))
+    p.add_argument("--ffplay", action=argparse.BooleanOptionalAction, default=None,
+                   help="build and compare ffplay (default: when SDL2 is installed)")
+    p.add_argument("--sdl-prefix", type=Path, help="use SDL2 installed under this prefix")
     p.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 8))
     p.add_argument("--vive-revision", help="Git revision of the supplied checked media sources")
     p.add_argument("--report", type=Path)
