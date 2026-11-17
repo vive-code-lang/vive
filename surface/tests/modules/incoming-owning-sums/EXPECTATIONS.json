@@ -1,0 +1,1764 @@
+{
+  "schema": "prospective-private-stored-owning-inputs-1",
+  "status": "independently frozen before implementation and execution",
+  "cohorts": {
+    "reused_original_stimuli": 6,
+    "additive_helper_trap_contexts": 6,
+    "reused_malformed_payload_control": 1,
+    "total_contexts": 13,
+    "fresh_independent_history_claim": false
+  },
+  "rows": [
+    {
+      "id": "clean-complete",
+      "actor_scenario": 0,
+      "inputs": [
+        17,
+        33,
+        0,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        }
+      },
+      "context": "reused-stimulus/new-discard-release-policy",
+      "causality": "explicit helper terminal; represented terminal Err7 maps to successful scalar7; no retry/resolve",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17,
+            33
+          ],
+          "discarded": [],
+          "released_tracking_bytes": [],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17,
+              33
+            ]
+          ],
+          "actual_write_results": [
+            2
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write:W17:17,33",
+            "cleaned:W17",
+            "close:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Clean",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              []
+            ],
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 0,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 0,
+            "clean_close_calls": 1,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "known-suffix-discard-seven",
+      "actor_scenario": 1,
+      "inputs": [
+        17,
+        33,
+        0,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "DirtyLeft",
+          "write_prefix": 1,
+          "code": 7
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "context": "reused-stimulus/new-discard-release-policy",
+      "causality": "explicit helper terminal; represented terminal Err7 maps to successful scalar7; no retry/resolve",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17
+          ],
+          "discarded": [
+            33
+          ],
+          "released_tracking_bytes": [],
+          "known_pending_after_selection": [
+            33
+          ],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17
+            ]
+          ],
+          "actual_write_results": [
+            1
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write-prefix:W17:17",
+            "pending:W17:7",
+            "discard:W17:33:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Dirty",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 0,
+            "dirty_discard_calls": 1,
+            "unknown_release_calls": 0,
+            "clean_close_calls": 0,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "unknown-zero-no-progress",
+      "actor_scenario": 2,
+      "inputs": [
+        17,
+        33,
+        0,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 0,
+          "code": 0
+        },
+        "release": {
+          "ok": 0
+        }
+      },
+      "context": "reused-stimulus/new-discard-release-policy",
+      "causality": "explicit helper terminal; represented terminal Err7 maps to successful scalar7; no retry/resolve",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [],
+          "actual_write_results": [],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "unknown:W17:0",
+            "release:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 0,
+            "writes": 0,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "unknown-zero-complete-progress",
+      "actor_scenario": 3,
+      "inputs": [
+        17,
+        33,
+        0,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 2,
+          "code": 0
+        },
+        "release": {
+          "ok": 0
+        }
+      },
+      "context": "reused-stimulus/new-discard-release-policy",
+      "causality": "explicit helper terminal; represented terminal Err7 maps to successful scalar7; no retry/resolve",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17,
+            33
+          ],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17,
+              33
+            ]
+          ],
+          "actual_write_results": [
+            2
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write-unreceipted:W17:17,33",
+            "unknown:W17:0",
+            "release:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "unknown-zero-partial-release-error-seven",
+      "actor_scenario": 4,
+      "inputs": [
+        17,
+        33,
+        0,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 1,
+          "code": 0
+        },
+        "release": {
+          "err": 7
+        }
+      },
+      "context": "reused-stimulus/new-discard-release-policy",
+      "causality": "explicit helper terminal; represented terminal Err7 maps to successful scalar7; no retry/resolve",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "raw_words": [
+          7
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17
+          ],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17
+            ]
+          ],
+          "actual_write_results": [
+            1
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write-unreceipted:W17:17",
+            "unknown:W17:0",
+            "release:W17:err7"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "unknown-zero-confirmation-unused",
+      "actor_scenario": 5,
+      "inputs": [
+        17,
+        33,
+        1,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 2,
+          "code": 0
+        },
+        "resolve": {
+          "confirmed_complete": true,
+          "ok": 0
+        },
+        "release": {
+          "ok": 0
+        }
+      },
+      "context": "reused-stimulus/new-discard-release-policy",
+      "causality": "explicit helper terminal; represented terminal Err7 maps to successful scalar7; no retry/resolve",
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17,
+            33
+          ],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17,
+              33
+            ]
+          ],
+          "actual_write_results": [
+            2
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write-unreceipted:W17:17,33",
+            "unknown:W17:0",
+            "release:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "pre-match-clean",
+      "actor_scenario": 0,
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        }
+      },
+      "context": "additive-helper-trap",
+      "causality": "candidate body scalar guard; selected finalizer once; placement is recipe, not independently observed entry marker",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17,
+            33
+          ],
+          "discarded": [],
+          "released_tracking_bytes": [],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17,
+              33
+            ]
+          ],
+          "actual_write_results": [
+            2
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write:W17:17,33",
+            "cleaned:W17",
+            "close:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Clean",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              []
+            ],
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 0,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 0,
+            "clean_close_calls": 1,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "pre-match-dirty",
+      "actor_scenario": 1,
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "DirtyLeft",
+          "write_prefix": 1,
+          "code": 7
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "context": "additive-helper-trap",
+      "causality": "candidate body scalar guard; selected finalizer once; placement is recipe, not independently observed entry marker",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17
+          ],
+          "discarded": [
+            33
+          ],
+          "released_tracking_bytes": [],
+          "known_pending_after_selection": [
+            33
+          ],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17
+            ]
+          ],
+          "actual_write_results": [
+            1
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write-prefix:W17:17",
+            "pending:W17:7",
+            "discard:W17:33:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Dirty",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 0,
+            "dirty_discard_calls": 1,
+            "unknown_release_calls": 0,
+            "clean_close_calls": 0,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "pre-match-unknown",
+      "actor_scenario": 2,
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 0,
+          "code": 0
+        },
+        "release": {
+          "ok": 0
+        }
+      },
+      "context": "additive-helper-trap",
+      "causality": "candidate body scalar guard; selected finalizer once; placement is recipe, not independently observed entry marker",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [],
+          "actual_write_results": [],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "unknown:W17:0",
+            "release:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 0,
+            "writes": 0,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "post-match-clean",
+      "actor_scenario": 0,
+      "inputs": [
+        17,
+        33,
+        1,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        }
+      },
+      "context": "additive-helper-trap",
+      "causality": "candidate body scalar guard; selected finalizer once; placement is recipe, not independently observed entry marker",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17,
+            33
+          ],
+          "discarded": [],
+          "released_tracking_bytes": [],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17,
+              33
+            ]
+          ],
+          "actual_write_results": [
+            2
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write:W17:17,33",
+            "cleaned:W17",
+            "close:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Clean",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              []
+            ],
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 0,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 0,
+            "clean_close_calls": 1,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "post-match-dirty",
+      "actor_scenario": 1,
+      "inputs": [
+        17,
+        33,
+        1,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "DirtyLeft",
+          "write_prefix": 1,
+          "code": 7
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "context": "additive-helper-trap",
+      "causality": "candidate body scalar guard; selected finalizer once; placement is recipe, not independently observed entry marker",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [
+            17
+          ],
+          "discarded": [
+            33
+          ],
+          "released_tracking_bytes": [],
+          "known_pending_after_selection": [
+            33
+          ],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [
+            [
+              17
+            ]
+          ],
+          "actual_write_results": [
+            1
+          ],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "write-prefix:W17:17",
+            "pending:W17:7",
+            "discard:W17:33:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Dirty",
+            "Dirty",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                33
+              ]
+            ],
+            [
+              "Dirty",
+              [
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 0,
+            "dirty_discard_calls": 1,
+            "unknown_release_calls": 0,
+            "clean_close_calls": 0,
+            "write_attempts": 1,
+            "writes": 1,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "post-match-unknown",
+      "actor_scenario": 2,
+      "inputs": [
+        17,
+        33,
+        1,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 0,
+          "code": 0
+        },
+        "release": {
+          "ok": 0
+        }
+      },
+      "context": "additive-helper-trap",
+      "causality": "candidate body scalar guard; selected finalizer once; placement is recipe, not independently observed entry marker",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [],
+          "actual_write_results": [],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "unknown:W17:0",
+            "release:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 0,
+            "writes": 0,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {}
+    },
+    {
+      "id": "provider-selected-Code64",
+      "actor_scenario": 8,
+      "inputs": [
+        17,
+        33,
+        0,
+        0
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 0,
+          "code": 0
+        },
+        "release": {
+          "ok": 0
+        }
+      },
+      "context": "reused-malformed-payload-control",
+      "causality": "candidate caller flush result payload guard before settle call; NOT helper-entry or helper-cleanup evidence",
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor": {
+          "writer_identity": "W17",
+          "handle": 17,
+          "fd": -1,
+          "final_live": false,
+          "phase": "Dead",
+          "file_observed": true,
+          "queue": [],
+          "sink": [],
+          "discarded": [],
+          "released_tracking_bytes": [
+            17,
+            33
+          ],
+          "known_pending_after_selection": [],
+          "safe_replay_suffix": null,
+          "actual_write_requests": [],
+          "actual_write_results": [],
+          "events": [
+            "open:W17",
+            "queue:W17:17,33",
+            "unknown:W17:64",
+            "release:W17:ok"
+          ],
+          "custody_path": [
+            "Clean",
+            "Dirty",
+            "Uncertain",
+            "Dead"
+          ],
+          "states": [
+            [
+              "Clean",
+              []
+            ],
+            [
+              "Dirty",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Uncertain",
+              [
+                17,
+                33
+              ]
+            ],
+            [
+              "Dead",
+              []
+            ]
+          ],
+          "state_identities": [
+            17,
+            17,
+            17,
+            17
+          ],
+          "state_liveness": [
+            true,
+            true,
+            true,
+            false
+          ],
+          "terminal_count": 1,
+          "counts": {
+            "open_attempts": 1,
+            "writer_opens": 1,
+            "queue_calls": 1,
+            "flush_outcome_calls": 1,
+            "retry_calls": 0,
+            "resolve_calls": 0,
+            "release_calls": 1,
+            "dirty_discard_calls": 0,
+            "unknown_release_calls": 1,
+            "clean_close_calls": 0,
+            "write_attempts": 0,
+            "writes": 0,
+            "close_attempts": 1,
+            "closes": 1,
+            "observer_opens": 1,
+            "observer_closes": 1
+          }
+        }
+      },
+      "model_flags": {
+        "invalid_payload": true
+      }
+    }
+  ]
+}

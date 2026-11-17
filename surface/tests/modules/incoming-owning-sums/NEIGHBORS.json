@@ -1,0 +1,67 @@
+{
+  "schema": "prospective-incoming-sum-neighbors-1",
+  "current": {
+    "outcome": "refuse",
+    "stage": "outer explicit owning-outcome formal gate",
+    "diagnostic": "S_UNSUPPORTED",
+    "message": "owning outcome parameters require a separate Source carrier profile"
+  },
+  "proposed_diagnostics": "Semantic expectations only; no new stable error ID allocated, current outer refusal masks deeper checks.",
+  "rows": [
+    {
+      "id": "value-mode",
+      "replace": [
+        "settle(take report:w.WriteState",
+        "settle(report:w.WriteState"
+      ],
+      "proposed": "refuse explicit value access to linear carrier"
+    },
+    {
+      "id": "use-after-take",
+      "append": "\ntwice(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {\n first := settle(report,gate,post);\n return settle(report,gate,post);\n}\n",
+      "proposed": "refuse second consumption of exact same carrier"
+    },
+    {
+      "id": "move-does-not-copy",
+      "append": "\nold_name(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {\n moved := report;\n first := settle(moved,gate,post);\n return settle(report,gate,post);\n}\n",
+      "proposed": "refuse use of old name after move; single rename alone remains legal"
+    },
+    {
+      "id": "additional-carrier",
+      "append": "\ntwo(take first:w.WriteState,take second:w.WriteState)->Result[w.DoneValue,w.Code] {\n return Ok(0);\n}\n",
+      "proposed": "refuse two incoming owning carrier parameters before any presumed support"
+    },
+    {
+      "id": "additional-owner",
+      "append": "\ntwo_kinds(take report:w.WriteState,take extra:w.Clean)->Result[w.DoneValue,w.Code] {\n return Ok(0);\n}\n",
+      "proposed": "refuse carrier plus ordinary owner"
+    },
+    {
+      "id": "missing-clean-settlement",
+      "replace": [
+        "return w.close_clean(clean);",
+        "return Ok(0);"
+      ],
+      "proposed": "refuse live selected Clean on normal return"
+    },
+    {
+      "id": "public-helper",
+      "replace": [
+        "\nsettle(take report:",
+        "\npub settle(take report:"
+      ],
+      "proposed": "refuse public incoming owning-sum helper in initial private profile"
+    },
+    {
+      "id": "native-owner-entry",
+      "entry": "settle",
+      "operation": "emit-core-export",
+      "proposed": "refuse native owning entry, whether private visibility intercepts or Source-only S_ENTRY does; never expose owner ABI"
+    },
+    {
+      "id": "move-only-positive",
+      "append": "\nmove_once(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {\n moved := report;\n return settle(moved,gate,post);\n}\n",
+      "proposed": "admit exact single move then one consumption, subject to chosen initial profile; not a copy refusal"
+    }
+  ]
+}
