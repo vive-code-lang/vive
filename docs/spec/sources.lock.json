@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "206ecef573dd86fe04b448b4b9b5da53df6f8e89",
+  "reviewed_commit": "2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2590,5 +2590,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering"
+  "review_reason": "Reviewed private header overlays together with namespace qualification, immutable table interfaces, imported declaration families and standalone frame operands; preserve both header passes and full peer interface"
 }

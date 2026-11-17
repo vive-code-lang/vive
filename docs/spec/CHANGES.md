@@ -8,8 +8,9 @@ passes; original body defaults, modes, result occupancy, public interfaces and
 source bytes remain intact. Existing defaults/inherited contracts stay controls.
 Unsupported or conflicting evidence requires annotations. The Core companion
 continues checking resolved declarations without a new type, ABI or permission.
-Integrated candidate qualification is pending; no meaningful or whole-agent
-efficiency improvement is established by the small annotation comparison.
+Finite candidate/control, cache, full-suite and production admission gates pass
+at recorded source/tool revisions. No meaningful or whole-agent efficiency
+improvement is established by the small annotation comparison.
 
 ## Draft 250 / contract 262 — standalone frame operands
 
@@ -4428,3 +4429,5 @@ Interface review at `ab0b244bb357c9f950c5d6995668775f6507c7da`: Reviewed S-FRAME
 Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME-001 statement fragments, nested caller recovery and native ownership
 
 Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering
+
+Interface review at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`: Reviewed private header overlays together with namespace qualification, immutable table interfaces, imported declaration families and standalone frame operands; preserve both header passes and full peer interface

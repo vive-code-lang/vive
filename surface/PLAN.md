@@ -21,14 +21,17 @@ retains the earlier explicit-helper evidence separately. The bounded
 passes internally under[#434](https://github.com/vive-code-lang/vive/issues/434).
 Its readonly prerequisite also passes concrete scalar/callee/package and
 ordinary generic-instance gates. Preserve the first failures and exact pins.
-Next integrate the per-header overlay against the separately frozen
-[EBML packet](tests/inference/private-package/ebml/CONTRACT.md), with identical
-solved types in both Source.Module header passes. Explicit/default controls
-pass Core/package/Reference/native; untouched type-hole admission remains open.
-The declaration comparison is23explicit/16default/15type-hole tokens, so do not
-justify a broad inferencer or efficiency claim from annotation savings alone.
-Measure compiler cost and agent reliability; keep public, mode and exit policy
-explicit. Initial inferred helpers are call-free, local, monomorphic words.
+The per-header overlay now qualifies against the separately frozen
+[EBML packet](tests/inference/private-package/ebml/CONTRACT.md): untouched type
+holes and explicit/default controls pass actual Core/package and Reference/native
+checks. Full 2,823 tests,682production roots and nine warm-cache commands pass
+at the recorded pins. Preserve those original baselines and failure receipts.
+The declaration comparison is 23 explicit / 16 default / 15 type-hole tokens; no meaningful
+or minimum 2x gain is established. Broader inference and compiler/task costs stay
+open under #434. Next deliver the bounded
+[incoming owning-sum helper](tests/modules/incoming-owning-sums/CONTRACT.md) under
+[#435](https://github.com/vive-code-lang/vive/issues/435), preserving the existing
+Result/product consumers and Source-only owner ABI.
 Coordinate shared compiler paths with Jeff, freeze independent behavior before
 implementation, and keep public custody/error policy explicit. Wider loan,
 owning-carrier and protocol coverage must be qualified independently. Prefer a

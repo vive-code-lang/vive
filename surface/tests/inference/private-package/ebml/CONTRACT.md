@@ -3,8 +3,10 @@
 The eight-history packet was frozen before implementation. Explicit and default
 controls now pass actual Core/package admission and 24 Reference / 48 native
 observations each at the recorded b10f tool baseline; untouched type holes
-refused. The bounded production overlay is now implemented but its integrated
-build/candidate qualification is pending. Preserve the existing tree_words
+refused. The bounded production overlay now passes the untouched candidate and matched
+controls through Core/package, Reference and native execution, plus four
+refusal controls, warm-cache invalidation, the full 2,823-test suite and all
+682 production roots at their recorded pins. Preserve the existing tree_words
 packet and QUALIFIED.json unchanged. Origins and exact source/blob pins are in
 ORIGINS.json; the original proposal below retains its pre-execution context.
 
@@ -102,3 +104,5 @@ The matched declaration contexts cost 23 explicit / 16 declared-default / 15
 type-hole tokens on both retained tokenizers. The full fixture counts include
 different explanatory comments and must not stand in for that stronger default
 control. No minimum 2x, runtime, size or compile-time gain follows.
+
+[Verified retained qualification](../../../../../docs/research/results/private-ebml-header-linux-20261117.json) preserves the original missing-type baseline and all later lanes separately.

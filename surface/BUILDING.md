@@ -18,6 +18,7 @@ Choose the entry point according to where the function gets its signature.
 | --- | --- | --- |
 | A Surface `module` | `./surface/vive check FILE` | The module declares its public members and can infer private types. |
 | A named package with Surface and Core implementations | `./vive package check DIRECTORY` | The package interface supplies the declared member; a typed public implementation can also supply its own signature. |
+| A plain file mixing logical `fn` and physical `proc` | `core/.lake/build/bin/vive check FILE` | Authored headers/defaults; bounded private word holes may use explicit local physical caller types. |
 | A `surface {` or `surface -> place {` body in a Core `proc` | `core/.lake/build/bin/vive check FILE` | The procedure's physical Core frame supplies parameter types and its fresh or retained result place. |
 | A Surface `frame module`, or a `surface frame {` body in a Core file | `core/.lake/build/bin/vive check FILE` | The authored physical signature lists each place and the two exits. |
 
