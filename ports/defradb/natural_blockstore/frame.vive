@@ -31,8 +31,7 @@ fn store_block(edit row:mutbytes, slot, key body:bytes)
   if size == 0
     guard keys == 0
     return
-  guard keys == 36
-  guard size <= cap
+  guard keys == 36, size <= cap
   invoke byte_copy_into(key, row[cid,36]) ?
   row.u16be[start -% 2] = size
   invoke byte_copy_into(body, row[start,size]) ?
@@ -127,8 +126,7 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
   let same cid start size
   store_size(past, count)?
   n = doc.len
-  guard n == 40
-  guard slot <= 2
+  guard n == 40, slot <= 2
   static for field in [i, last, body, length, clock]
     field = 0
   while i != count

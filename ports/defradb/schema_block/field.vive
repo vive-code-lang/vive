@@ -35,9 +35,7 @@ private fn field_token(output, at first stop) -> next
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.
 fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind, edit output) -> next
   let at delta variant map crdt_at after_crdt name_at after_name after_priority
-  guard crdt <= 255
-  guard governed <= 1
-  guard immutable <= 1
+  guard crdt <= 255, governed <= 1, immutable <= 1
   committed = governed & immutable
   fields = 3 +% has_kind +% committed
   head_size = previous.len

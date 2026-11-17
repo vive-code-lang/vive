@@ -242,8 +242,7 @@ private fn natural_preimage(edit histories:ref<slots<NaturalHistory>>, handle, e
   select:
   if which != 2
     if which != first
-      guard which < 2 else missing
-      guard 0 < b else missing
+      guard which < 2, 0 < b else missing
       invoke natural_piece(work[400,b], ..) ?
       return
     guard 0 < a else missing
@@ -261,8 +260,7 @@ private fn natural_preimage(edit histories:ref<slots<NaturalHistory>>, handle, e
 
 private fn natural_history_read(edit histories:ref<slots<NaturalHistory>>, handle op generation which offset, edit image work out) -> size
   let history:ref<NaturalHistory>, n h at width text
-  guard generation <= 1 else invalid
-  guard which <= 2 else invalid
+  guard generation <= 1, which <= 2 else invalid
   slots.borrow(history, histories, handle) else impossible
   invoke natural_generation(history, generation, image, n) else failed
   drop(history)
@@ -326,12 +324,10 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   drop(view)
   guard handle < 2 else missing_row
   if op != 21
-    guard op != 22 else read_generation
-    guard op != 23 else read_generation
+    guard op != 22, op != 23 else read_generation
     guard op != 26 else check_slot
     guard deleted == 0 else retired_row
-    guard op != 25 else mutate
-    guard op != 24 else mutate
+    guard op != 25, op != 24 else mutate
     check_slot:
     count = layout[0]
     guard slot < count else missing_field
@@ -366,8 +362,7 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   drop(view)
   fail
   retired_row:
-  guard op != 20 else retired
-  guard op != 24 else retired
+  guard op != 20, op != 24 else retired
   guard op == 25 else missing_row
   retired:
   reason = 20

@@ -35,9 +35,7 @@ private fn http_word(text, first width fold) -> same
     ch = text[i]
     expected = first +% i
     invoke http_words(expected) ?
-    guard fold != 0 else compare
-    guard 65 <= ch else compare
-    guard ch <= 90 else compare
+    guard fold != 0, 65 <= ch, ch <= 90 else compare
     ch +%= 32
     compare:
     guard ch == expected else different
@@ -54,8 +52,7 @@ private fn http_head_end(wire) -> end
   scan:
   lf = byte_find(wire, start, 10)?
   guard lf < size else incomplete
-  guard lf < 8192
-  guard start < lf
+  guard lf < 8192, start < lf
   cr = lf -% 1
   ch = wire[cr]
   guard ch == 13
@@ -166,8 +163,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   invoke docid_text_valid(line[id,40]) ?
   end = id +% 40
   guard end != tail else suffix
-  guard v1 == 1
-  guard op == 2
+  guard v1 == 1, op == 2
   drop(same)
   invoke http_word(line[end,18], 116, 18, 0, same) ?
   guard same == 1
@@ -180,16 +176,11 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
 private fn http_token_byte(ch)
-  guard ((ch | 32) -% 97) >= 26 else yes
-  guard (ch -% 48) >= 10 else yes
-  guard ch != 33 else yes
+  guard ((ch | 32) -% 97) >= 26, (ch -% 48) >= 10, ch != 33 else yes
   guard 35 <= ch else star
   guard ch > 39 else yes
   star:
-  guard ch != 42 else yes
-  guard ch != 43 else yes
-  guard ch != 45 else yes
-  guard ch != 46 else yes
+  guard ch != 42, ch != 43, ch != 45, ch != 46 else yes
   guard 94 <= ch else bar
   guard ch > 96 else yes
   bar:
@@ -202,8 +193,7 @@ private fn http_field(line) -> colon value_at value_len
   let split
   size = line.len
   split = byte_find(line, 0, 58)?
-  guard 0 < split
-  guard split < size
+  guard 0 < split, split < size
   i = 0
   while i < split
     ch = line[i]
@@ -253,8 +243,7 @@ private fn http_host(host:bytes)
   ch = host[pos]
   guard ch != 58 else finish_name
   if ch == 46
-    guard 0 < label
-    guard dash == 0
+    guard 0 < label, dash == 0
     label = 0
     pos +%= 1
     goto scan
@@ -271,9 +260,7 @@ private fn http_host(host:bytes)
   pos +%= 1
   goto scan
   finish_name:
-  guard 0 < pos
-  guard pos <= 254
-  guard dash == 0
+  guard 0 < pos, pos <= 254, dash == 0
   optional_port:
   if pos != size
     ch = host[pos]
@@ -383,8 +370,7 @@ private fn http_query_octet(text, at) -> next value
       ch = 32
       goto plain
     guard 32 < ch
-    guard ch != 127 else invalid
-    guard ch != 38 else invalid
+    guard ch != 127, ch != 38 else invalid
     guard ch == 59 else plain
     invalid:
     fail
@@ -450,13 +436,11 @@ private fn catalog_bool(text) -> value
     guard bits == 102
     goto no
   if used == 4
-    guard bits != 0x74727565 else yes
-    guard bits != 0x54727565 else yes
+    guard bits != 0x74727565, bits != 0x54727565 else yes
     guard bits == 0x54525545
     goto yes
   guard used == 5
-  guard bits != 0x66616c7365 else no
-  guard bits != 0x46616c7365 else no
+  guard bits != 0x66616c7365, bits != 0x46616c7365 else no
   guard bits == 0x46414c5345
   no:
   return 0
@@ -519,8 +503,7 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
       goto advance
     drop(same)
     invoke catalog_word(line[at,key], 26, 13, same) ?
-    guard same == 1 else advance
-    guard collection == 0 else advance
+    guard same == 1, collection == 0 else advance
     collection = value_at
     collection_size = value_size
     advance:
@@ -599,8 +582,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   selector = 0
   count = 0
   if op == 1
-    guard v1 == 1
-    guard pos == tail
+    guard v1 == 1, pos == tail
     code = 8
     goto result
   guard op == 2

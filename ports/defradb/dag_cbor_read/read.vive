@@ -80,8 +80,7 @@ fn item_end(input, at) -> endpos
       pos = frame +% length
       drop frame, length
       goto advanced
-    guard 20 <= arg
-    guard arg <= 22
+    guard 20 <= arg, arg <= 22
     advanced:
     drop major, arg
   until pending == 0
@@ -111,8 +110,7 @@ fn map_value(input, at, key:bytes) -> result limit
 fn array_value(input, at index) -> result limit
   let major count nextpos
   major, count, pos = read_head(input, at)?
-  guard major == 4
-  guard index < count
+  guard major == 4, index < count
   skip = index
   while skip != 0
     nextpos = item_end(input, pos)?
@@ -135,17 +133,14 @@ fn embedded_value(input, at) -> result limit
 fn link_frame(input, at) -> start length
   let major arg pos payload size status version codec hash digest digest_len consumed
   major, arg, pos = read_head(input, at)?
-  guard major == 6
-  guard arg == 42
+  guard major == 6, arg == 42
   drop(major)
   major, size, payload = read_head(input, pos)?
-  guard major == 2
-  guard 0 < size
+  guard major == 2, 0 < size
   marker = input[payload]
   guard marker == 0
   payload +%= 1
   size -%= 1
   invoke decode(input[payload,size], .., digest, digest_len, consumed) ?
-  guard status == 0
-  guard consumed == size
+  guard status == 0, consumed == size
   return payload, size

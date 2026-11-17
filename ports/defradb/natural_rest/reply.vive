@@ -54,9 +54,7 @@ private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
   written = reply_text(tail, tail_end, out, end)?
 
 private fn json_space(c)
-  guard c != 32 else done
-  guard c != 9 else done
-  guard c != 10 else done
+  guard c != 32, c != 9, c != 10 else done
   guard c == 13
   done:
 

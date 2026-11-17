@@ -65,8 +65,7 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
   two = 2
   four = 4
   size = src.len
-  guard one < size else refused
-  guard stage <= four else refused
+  guard one < size, stage <= four else refused
   suffix = size -% one
   invoke typed_collection_new(rows) ?
   bits = 18446744073709551609

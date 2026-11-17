@@ -24,8 +24,7 @@ fn graphql_name(src, at) -> first width
   pos = start
   scan:
   bytes.load(ch, src, pos) else done
-  guard ch != 95 else advance
-  guard ((ch | 32) -% 97) >= 26 else advance
+  guard ch != 95, ((ch | 32) -% 97) >= 26 else advance
   guard pos != start else done
   digit:
   digit = ch -% 48
@@ -153,8 +152,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   n = json.len
   invoke json_value_span(json, 0, work, span, kind) else malformed
   invoke span_space(json, span, tail) ?
-  guard tail == n else malformed
-  guard kind == 6 else malformed
+  guard tail == n, kind == 6 else malformed
   invoke span_space(json, 0, start) ?
   start +%= 1
   seen = 0

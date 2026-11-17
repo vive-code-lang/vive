@@ -62,8 +62,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
     drop(pos)
     invoke json_space(src, end, pos) ?
     guard pos == n
-    guard batch_root != 0 else root_error
-    guard kind == 7 else root_error
+    guard batch_root != 0, kind == 7 else root_error
     fail
     root_error:
     return 4, kind, 0
@@ -96,8 +95,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   drop(end)
   end, kind = json_value_span(src, pos, edit work)?
   guard tag != 0 else remember
-  guard tag == 1 else typed
-  guard kind == 4 else typed
+  guard tag == 1, kind == 4 else typed
   invoke int_issue(src, pos, end, numeric, suffix) -> number_error, delimiter
   number_error:
   last = numeric
@@ -127,8 +125,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   at = pos +% 1
   drop(pos)
   invoke json_space(.., pos) ?
-  guard pos == n
-  guard last < 8
+  guard pos == n, last < 8
   if last != 0
     guard 5 <= last else reason
     invoke byte_copy(src[key_at,detail_len], field, copied) ?

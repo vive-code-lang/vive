@@ -40,8 +40,7 @@ private fn point_boolean(src, at) -> next value
     guard word == 0x74727565
     value = 1
     goto done
-  guard size == 5
-  guard word == 0x66616c73
+  guard size == 5, word == 0x66616c73
   word = src[first +% 4]
   guard word == 101
   value = 0
@@ -115,8 +114,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   selected |= 8
   ready:
   value = offset | limit
-  guard value == 0 else window_data
-  guard events == event_start else window_data
+  guard value == 0, events == event_start else window_data
   next = current
   field_at = first
   flags = selected

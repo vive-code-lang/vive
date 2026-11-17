@@ -5,8 +5,7 @@ fn limit_action(frame:span) -> action:word
   offset = frame[2]
   row = frame[3]
   returned = frame[4]
-  guard bounded != 0 else offset_check
-  guard returned >= limit else offset_check
+  guard bounded != 0, returned >= limit else offset_check
   return 0
   offset_check:
   row +%= 1

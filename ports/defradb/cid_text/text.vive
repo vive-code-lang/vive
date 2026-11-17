@@ -5,8 +5,7 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
   cap = text.len
   bits = n <<% 3
   if cap < 139
-    guard 0 < cap
-    guard bits <= ((cap -% 1) *% 5)
+    guard 0 < cap, bits <= ((cap -% 1) *% 5)
   text[0] = 98
   at = 1
   bit = 0

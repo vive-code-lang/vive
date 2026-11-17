@@ -92,8 +92,7 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
     end = width +% 5
     count = 1
     goto generate
-  guard op == 24
-  guard selector <= 2
+  guard op == 24, selector <= 2
   width = n -% 43
   invoke byte_copy(cmd[43,width], command[3,width], copied) ?
   end = width +% 3
@@ -154,8 +153,7 @@ private fn known_edges(past, count, row, slot, edit work)
 fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision position
   let repeat binding last_bind pn last_pn base at width height same known known_width
   n = scratch.len
-  guard 3855 <= n
-  guard count <= 4096
+  guard 3855 <= n, count <= 4096
   ticket = count
   invoke record_envelope(row, count, replay) else invalid
   bytes.load(cmdlen, row, 2) else invalid

@@ -8,8 +8,7 @@ fn backward_row(val indexed bounded window count has_before, val before:str, val
   if indexed != 0
     guard bounded != 0 else append
     guard size < window -> append, last_row
-  guard has_before != 0 else scan_window
-  guard has_id != 0 else scan_window
+  guard has_before != 0, has_id != 0 else scan_window
   str-eq(before, id) -> exclude, scan_window
   scan_window:
   guard bounded != 0 else append
@@ -29,8 +28,7 @@ fn backward_finish(val bounded limit count before previous) -> trim has_prev has
   trim = 0
   has_prev = previous
   has_next = before
-  guard bounded != 0 else done
-  guard limit < count else done
+  guard bounded != 0, limit < count else done
   trim = 1
   has_prev = 1
   done:

@@ -14,8 +14,7 @@ private fn canonical_block(op slot, old image, edit frame body hash:mutbytes) ->
   let h start width before ignored unused copied
   h, start, width = generation_at(image, slot)?
   guard width != 0 else absent
-  guard slot != 2 else emit
-  guard op != 18 else emit
+  guard slot != 2, op != 18 else emit
   before, ignored, unused = generation_at(old, slot)?
   guard before != h else absent
   emit:
@@ -177,8 +176,7 @@ fn canonical_stage_create(layout request:bytes, edit work image transfer out:mut
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
   invoke canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
   out.u16be[0] = reason
-  guard reason != 0 else identity
-  guard reason != 8 else identity
+  guard reason != 0, reason != 8 else identity
   guard reason == 20 else short
   identity:
   invoke byte_copy(work[1423,40], out[2,40], copied) ?

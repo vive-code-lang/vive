@@ -35,8 +35,7 @@ fn quote_rune(text:bytes, at) -> point width
     pos +%= 1
     remaining -%= 1
   until 0 >= remaining
-  guard minimum <= scalar else invalid
-  guard scalar <= 0x10ffff else invalid
+  guard minimum <= scalar, scalar <= 0x10ffff else invalid
   ch = scalar -% 0xd800
   guard ch >= 0x800 else invalid
   point = scalar
@@ -109,8 +108,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     pos +%= 4
     goto advance
     html:
-    guard scalar != 38 else html_escape
-    guard scalar != 60 else html_escape
+    guard scalar != 38, scalar != 60 else html_escape
     guard scalar == 62 else copy
     html_escape:
     after = quote_hex(out, pos, 1, 117, scalar, 4)?

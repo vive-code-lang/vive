@@ -17,8 +17,7 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   n = version.len
   guard n == 59 else invalid
   name_width = name.len
-  guard 0 < name_width else invalid
-  guard name_width <= 31 else invalid
+  guard 0 < name_width, name_width <= 31 else invalid
   invoke pn_keys(scratch[0,34]) ?
   invoke genesis_identity(root, scratch[34,136], scratch[170,151]) else bad_root
   invoke pn_equal(root_cid, scratch[170,36]) else bad_root
@@ -108,8 +107,7 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
   bytes.load(count, old, 8) else invalid
   guard count <= 2 else invalid
   bytes.load(name_width, old, 9) else invalid
-  guard 0 < name_width else invalid
-  guard name_width <= 31 else invalid
+  guard 0 < name_width, name_width <= 31 else invalid
   bytes.load(base, old, 10) else invalid
   guard base <= 1 else invalid
   field_width = base *% 36

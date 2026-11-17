@@ -98,9 +98,7 @@ private fn write_document: write_document_signature
 # A batch member uses the same write checks and reason codes as a single write.
 private fn mutate: write_document_signature
   guard row < 2 else missing
-  guard op != 1 else write
-  guard op != 3 else write
-  guard op != 7 else write
+  guard op != 1, op != 3, op != 7 else write
   if op != 4
     guard op == 14 else bad_opcode
   n = body.len
@@ -123,12 +121,7 @@ fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scrat
   bytes.load(version, body, 0) else malformed
   guard version == 1 else bad_version
   bytes.load(op, body, 1) else malformed
-  guard op != 8 else not_member
-  guard op != 9 else not_member
-  guard op != 10 else not_member
-  guard op != 11 else not_member
-  guard op != 12 else not_member
-  guard op != 13 else not_member
+  guard op != 8, op != 9, op != 10, op != 11, op != 12, op != 13 else not_member
   bytes.load(row, body, 2) else malformed
   return mutate(edit staged, schema, op, edit row, edit body, edit scratch)?
   not_member:
@@ -206,8 +199,7 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   bytes.load(op, body, 1) else malformed
   bytes.load(selector, body, 2) else malformed
   if op != 8
-    guard op != 5 else query
-    guard op != 13 else query
+    guard op != 5, op != 13 else query
     guard op != 6 else batch
     guard op == 2 -> get, write
   drop(next_schema)
@@ -229,8 +221,7 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   write:
   invoke mutate(.., selector, body, scratch, code) else failed
   mutation:
-  guard code == 0 else status_only
-  guard schema == 0 else status_only
+  guard code == 0, schema == 0 else status_only
   next_schema = 256
   goto status_only
   get:

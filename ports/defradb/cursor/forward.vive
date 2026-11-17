@@ -16,8 +16,7 @@ fn cursor_forward(val state indexed after bounded limit emitted event has_id:wor
       collecting:
       guard event != 0 else pull
       if event != 2
-        guard bounded != 0 else emit
-        guard emitted >= limit else emit
+        guard bounded != 0, emitted >= limit else emit
         next = 1
       prev = after
     action = 3

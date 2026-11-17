@@ -127,8 +127,7 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   unpack(entry, ..)
   invoke apply_write_member(data, schema, member[1,size], ..) -> applied, failed
   applied:
-  guard code == 0 else store
-  guard schema == 0 else store
+  guard code == 0, schema == 0 else store
   schema = 256
   store:
   invoke restore(.., staged) else invalid
@@ -219,8 +218,7 @@ fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
   bytes.load(version, body, 0) else implicit
   guard version == 1 else implicit
   bytes.load(op, body, 1) else implicit
-  guard op != 9 else lifecycle
-  guard op != 11 else lifecycle
+  guard op != 9, op != 11 else lifecycle
   if op == 12
     count = body[2]
     code = cross_batch(edit registry, edit body, edit count, edit scratch)?

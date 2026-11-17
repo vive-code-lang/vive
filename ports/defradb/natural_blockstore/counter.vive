@@ -139,8 +139,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   n = post.len
   guard n == 357
   n = row.len
-  guard n == 1476
-  guard count <= 4096
+  guard n == 1476, count <= 4096
   ticket = count
   if replay == 1
     invoke record_envelope(row, count, 1) else invalid
@@ -154,8 +153,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   select.eq(field_key_len, fw, 0, 0, 36)
   if kind == 0x0201
     bytes.load(name_width, row, 5) else invalid
-    guard 0 < name_width else invalid
-    guard name_width <= 31 else invalid
+    guard 0 < name_width, name_width <= 31 else invalid
     source = 65 +% name_width
     rest = 31 -% name_width
     invoke store_zero(row[source,rest]) else invalid

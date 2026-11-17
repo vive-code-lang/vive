@@ -22,8 +22,7 @@ private fn step(edit registry:Registry) -> more
   invoke read_request(..) ?
   if op != 0
     if op != 1
-      guard op != 2 else fields
-      guard op != 3 else fields
+      guard op != 2, op != 3 else fields
       guard op != 4 else remove
       guard op != 5 else get
       guard op != 6 else scan_all

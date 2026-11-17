@@ -14,8 +14,7 @@ private fn natural_version(text:bytes)
   ch = text[6]
   guard ch == 105
   ch = text[7]
-  guard 97 <= ch
-  guard ch <= 104
+  guard 97 <= ch, ch <= 104
   at = 8
   next:
   ch = text[at]
@@ -23,8 +22,7 @@ private fn natural_version(text:bytes)
     guard ch <= 122
     digit = ch -% 97
     goto complete
-  guard 50 <= ch
-  guard ch <= 55
+  guard 50 <= ch, ch <= 55
   digit = ch -% 24
   complete:
   if at != 58
@@ -34,8 +32,7 @@ private fn natural_version(text:bytes)
 
 private fn natural_name(name:bytes)
   n = name.len
-  guard 0 < n
-  guard n <= 31
+  guard 0 < n, n <= 31
   i = 0
   repeat
     ch = name[i]
@@ -47,9 +44,7 @@ private fn natural_name(name:bytes)
     guard 0 < i
     goto advance
     other:
-    guard 0 < i
-    guard 48 <= ch
-    guard ch <= 57
+    guard 0 < i, 48 <= ch, ch <= 57
     advance:
     i +%= 1
   until i >= n
@@ -77,8 +72,7 @@ fn natural_mapping_field(layout, slot) -> tag start width
 private fn natural_mapping_item(layout, slot) -> at width
   let tag pos len
   tag, pos, len = natural_mapping_field(layout, slot)?
-  guard 1 <= tag
-  guard tag <= 3
+  guard 1 <= tag, tag <= 3
   invoke natural_name(layout[pos,len]) ?
   return pos, len
 

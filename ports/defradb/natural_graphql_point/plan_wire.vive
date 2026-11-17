@@ -51,8 +51,7 @@ fn point_plan_field(wire, at) -> ordinal response rsize source ssize
 
 fn point_plan_event(wire, at first) -> argument kind duplicate next_ordinal literal length
   id = wire.u8[at]
-  guard 1 <= id
-  guard id <= 2
+  guard 1 <= id, id <= 2
   pos = at +% 1
   flags = wire.u8[pos]
   ty = flags & 127
