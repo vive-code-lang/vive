@@ -1,0 +1,113 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-openssl use checked OpenSSL TLS and DTLS URL procedures [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_openssl
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_openssl && { require libvive_url_openssl vive_url_openssl.h vive_url_ossl_bio_result -lvive_url_openssl;
++                                avformat_extralibs="$avformat_extralibs libvive_url_openssl_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/tls_openssl.c
++++ b/libavformat/tls_openssl.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/mem.h"
+ #include "network.h"
+ #include "os_support.h"
+@@ -36,6 +37,9 @@
+ /**
+  * Convert an EVP_PKEY to a PEM string.
+  */
++#if CONFIG_LIBVIVE_URL_OPENSSL
++#include <openssl_material.h>
++#else
+ static int pkey_to_pem_string(EVP_PKEY *pkey, char *out, size_t out_sz)
+ {
+     BIO *mem = NULL;
+@@ -414,6 +418,8 @@
+ }
+ 
+ 
++#endif
++
+ typedef struct TLSContext {
+     TLSShared tls_shared;
+     SSL_CTX *ctx;
+@@ -444,6 +450,9 @@
+     return c->error_message;
+ }
+ 
++#if CONFIG_LIBVIVE_URL_OPENSSL
++#include <openssl_io.h>
++#else
+ int ff_tls_set_external_socket(URLContext *h, URLContext *sock)
+ {
+     TLSContext *c = h->priv_data;
+@@ -512,6 +521,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static int url_bio_create(BIO *b)
+ {
+     BIO_set_init(b, 1);
+@@ -525,6 +536,9 @@
+     return 1;
+ }
+ 
++#if CONFIG_LIBVIVE_URL_OPENSSL
++#include <openssl_bio.h>
++#else
+ static int url_bio_bread(BIO *b, char *buf, int len)
+ {
+     TLSContext *c = BIO_get_data(b);
+@@ -580,6 +594,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static int url_bio_bputs(BIO *b, const char *str)
+ {
+     return url_bio_bwrite(b, str, strlen(str));
+@@ -602,6 +618,9 @@
+     SSL_set_bio(c->ssl, bio, bio);
+ }
+ 
++#if CONFIG_LIBVIVE_URL_OPENSSL
++#include <openssl_session.h>
++#else
+ static void openssl_info_callback(const SSL *ssl, int where, int ret) {
+     const char *method = "undefined";
+     TLSContext *c = (TLSContext*)SSL_get_ex_data(ssl, 0);
+@@ -951,6 +970,8 @@
+     TLSShared *s = &c->tls_shared;
+     return ffurl_get_short_seek(s->is_dtls ? s->udp : s->tcp);
+ }
++
++#endif
+ 
+ static const AVOption options[] = {
+     TLS_COMMON_OPTIONS(TLSContext, tls_shared),
