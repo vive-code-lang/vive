@@ -7,7 +7,7 @@ arithmetic wrapping
 # two, so hashing into it requires only its mask.
 namespace chained
 
-fn storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
+fn storage<T> ?cells:slots<T> ?meta:owner cap ?mask -> cells meta mask
   dirs = cap + cap
   words = dirs + cap
   if try slots.init(cells, cap)
@@ -22,7 +22,7 @@ fn storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
 # Shift by one for the smallest adequate reservation. On an insertion miss
 # a shift of two buys more room before the next whole-table relocation.
 # Each limit is derived from the three metadata words per resident.
-fn capacity_grow(edit cap, val shift)
+fn capacity_grow edit cap val shift
   max_slots = 0xffffffffffffffff / 3
   guard cap <= (max_slots >> shift)
   cap <<= shift

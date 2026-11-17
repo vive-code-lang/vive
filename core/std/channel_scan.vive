@@ -6,7 +6,7 @@ places: word
 
 # Each channel resumes its own state on the next row of interleaved samples.
 # A final incomplete group processes only its present channels.
-fn channel_scan<P>(src:bytes, row:mutbytes, val count channels)
+fn channel_scan<P> src:bytes row:mutbytes val count channels
   n = src.len
   cap = row.len
   guard count <= n, count <= cap, 0 < channels

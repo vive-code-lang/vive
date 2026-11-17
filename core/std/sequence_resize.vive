@@ -15,7 +15,7 @@ arithmetic wrapping
 
 namespace deque
 
-fn resize_with<T>(take ring, edit target) -> edit, remaining ! ring
+fn resize_with<T> take ring edit target -> edit, remaining ! ring
   len ring len?
   if len < target
     need = target - len
@@ -53,7 +53,7 @@ resource ResizeClone<C,T> collection:C seed:T remaining:word
 static for (kind, Collection, Growth, container) in [
   (vector, Vector, VectorResize, vec), (deque, Deque, DequeResize, ring)
 ]
-  fn {kind}_resize<T>(take container:Collection<T>, edit target, take seed) -> edit:ResizeClone<Collection<T>,T>, remaining ! container, seed
+  fn {kind}_resize<T> take container:Collection<T> edit target take seed -> edit:ResizeClone<Collection<T>,T>, remaining ! container, seed
     let growth:Growth<T>
     {kind}_resize_with(.., growth, need) ?
     {kind}_resize_finish(growth, container) -> ready, ready

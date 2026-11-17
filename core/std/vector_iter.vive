@@ -7,21 +7,21 @@ places iter:VectorIter<T>@vec
 places item:ref<T>@vec
 places vec:ref<Vector<T>>
 
-fn vector_iter<T>(edit vec) -> iter
+fn vector_iter<T> edit vec -> iter
   first = 0
   end = vec.len
   pack iter first end
 
-fn vector_iter_len<T>(vec, edit iter) -> n:word
+fn vector_iter_len<T> vec edit iter -> n:word
   with edit iter as first end
     n = end -% first
 
-fn vector_iter_clone<T>(vec, edit iter) -> copy:VectorIter<T>@vec
+fn vector_iter_clone<T> vec edit iter -> copy:VectorIter<T>@vec
   with edit iter as first end
     lo, hi = first, end
     pack copy lo hi
 
-private fn vector_iter_step<T>(edit vec, edit iter, reverse:word) -> item
+private fn vector_iter_step<T> edit vec edit iter, reverse:word -> item
   with edit iter as first end
     guard first < end
     index = end -% 1
@@ -34,5 +34,5 @@ private fn vector_iter_step<T>(edit vec, edit iter, reverse:word) -> item
     done:
 
 static for (operation, reverse) in [(vector_iter_next, 0), (vector_iter_next_back, 1)]
-  fn operation<T>(edit vec, edit iter) -> item
+  fn operation<T> edit vec edit iter -> item
     vector_iter_step .. reverse item ?

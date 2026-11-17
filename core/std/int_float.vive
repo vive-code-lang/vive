@@ -2,7 +2,7 @@
 
 # Interpret all 64 bits as a two's-complement integer and round to binary64,
 # nearest with ties to even. Integer zero produces positive zero.
-fn i64_to_f64(value:word) -> result:f64
+fn i64_to_f64 value:word -> result:f64
   let positive:f64
   if value < 0x8000000000000000
     fp.of_word result value

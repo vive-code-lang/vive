@@ -22,7 +22,7 @@ fn slice_contains<T>(edit data:slice<T>, edit needle:ref<T>) -> found
     return 1
   return 0
 
-private fn slice_edge_match<T>(edit data pattern:slice<T>, back) -> same
+private fn slice_edge_match<T> edit data pattern:slice<T> back -> same
   let a b:ref<T>, equal
   n = data.len
   k = pattern.len
@@ -50,7 +50,7 @@ static for (kind, value) in [(starts, 0), (ends, 1)]
   fn slice_{kind}_with<T>(edit data pattern:slice<T>) -> same
     slice_edge_match data pattern value same?
 
-private fn slice_strip_edge<T>(edit data pattern:slice<T>, back) -> rest:slice<T>@data
+private fn slice_strip_edge<T> edit data pattern:slice<T> back -> rest:slice<T>@data
   slice_edge_match .. ?
   guard same == 1
   len = data.len

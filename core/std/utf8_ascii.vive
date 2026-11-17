@@ -2,7 +2,7 @@ import utf8_view.vive
 
 places: word
 
-fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii
+fn utf8_str_is_ascii edit text:ref<Utf8String> edit view:Utf8Str@text -> ascii
   let data:slice<u8>, prefix
   utf8_str_as_bytes .. data ?
   size = data.len
@@ -14,7 +14,7 @@ fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii
 
 # Setting bit 5 folds only ASCII capitals. Each addition stays within its own
 # octet. The high bit changes between the two sums exactly for A through Z.
-private fn fold_ascii_word(val raw) -> folded
+private fn fold_ascii_word val raw -> folded
   seven = raw & 0x7f7f7f7f7f7f7f7f
   flags = ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080
   return raw | ((flags & (raw ^ 0xffffffffffffffff)) >> 2)
@@ -50,7 +50,7 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
 
 namespace utf8_str
 
-fn eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left, edit right:ref<Utf8String>, edit b:Utf8Str@right) -> equal
+fn eq_ignore_ascii_case edit left:ref<Utf8String> edit a:Utf8Str@left edit right:ref<Utf8String> edit b:Utf8Str@right -> equal
   let x y:slice<u8>
   as_bytes left a x?
   as_bytes right b y else held_left

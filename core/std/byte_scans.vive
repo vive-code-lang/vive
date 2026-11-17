@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-fn ascii_prefix_length(data:bytes) -> count:word
+fn ascii_prefix_length data:bytes -> count:word
   n = data.len
   i = 0
   word:
@@ -21,7 +21,7 @@ fn ascii_prefix_length(data:bytes) -> count:word
   done:
   count = i
 
-fn byte_common_prefix(a b:bytes) -> count:word
+fn byte_common_prefix a b:bytes -> count:word
   n = a.len
   m = b.len
   n = min(n, m)

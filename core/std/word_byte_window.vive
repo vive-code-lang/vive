@@ -7,7 +7,7 @@ places: word
 places view:WordByteWindow@words
 places words:slice<word>
 
-fn word_byte_window(edit words, val logical first count) -> view
+fn word_byte_window edit words val logical first count -> view
   initialized = words.len
   needed = logical >> 3
   tail = logical & 7
@@ -17,12 +17,12 @@ fn word_byte_window(edit words, val logical first count) -> view
   start, size = first, count
   pack view start size
 
-fn word_byte_window_len(words, edit view) -> size
+fn word_byte_window_len words edit view -> size
   with edit view as ..
     size = count
 
 # The child remains anchored to the original slice after the parent is dropped.
-fn word_byte_window_sub(words, edit view, val first count) -> child:WordByteWindow@words
+fn word_byte_window_sub words edit view val first count -> child:WordByteWindow@words
   unpack view base length
   start, size = base, length
   pack view base length
@@ -31,7 +31,7 @@ fn word_byte_window_sub(words, edit view, val first count) -> child:WordByteWind
   length = count
   pack child base length
 
-private fn window_word(edit words, val slot) -> value
+private fn window_word edit words val slot -> value
   let cell:ref<word>
   slice.get cell words slot ?
   ref.word value cell
@@ -41,7 +41,7 @@ private fn window_word(edit words, val slot) -> value
 # trailing bits, even when the backing buffer retains more initialized data.
 namespace word_byte_window
 
-fn prefix(edit words, edit view, val index width) -> value
+fn prefix edit words edit view val index width -> value
   unpack view first length
   start, size = first, length
   pack view first length
@@ -61,15 +61,15 @@ fn prefix(edit words, edit view, val index width) -> value
   pad = 8 -% width <<% 3
   value = first_word >>% pad <<% pad
 
-fn get(edit words, edit view, val index) -> byte
+fn get edit words edit view val index -> byte
   prefix = prefix(edit words, edit view, index, 1)?
   byte = prefix >> 56
 
-fn read_be64(edit words, edit view, val index) -> value = prefix(edit words, edit view, index, 8)?
+fn read_be64 edit words edit view val index -> value = prefix(edit words, edit view, index, 8)?
 
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
-fn words(edit words, edit view) -> head, middle:slice<word>@words, tail
+fn words edit words edit view -> head, middle:slice<word>@words, tail
   unpack view ..
   base, size = first, count
   pack view ..

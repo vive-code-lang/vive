@@ -11,7 +11,7 @@ places view:slice<T>@data
 
 arithmetic wrapping
 
-fn slice_windows<T>(edit data, width) -> iter
+fn slice_windows<T> edit data, width -> iter
   guard 0 < width
   n = data.len
   first = 0
@@ -22,11 +22,11 @@ fn slice_windows<T>(edit data, width) -> iter
   size = width
   pack iter first end size
 
-fn slice_windows_len<T>(data, edit iter) -> n
+fn slice_windows_len<T> data edit iter -> n
   with edit iter as ..
     n = end - front
 
-private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
+private fn slice_windows_step<T> edit data edit iter, reverse -> view
   with edit iter as ..
     guard front < end
     index = end - 1
@@ -39,5 +39,5 @@ private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
     done:
 
 static for (operation, reverse) in [(slice_windows_next, 0), (slice_windows_next_back, 1)]
-  fn operation<T>(edit data, edit iter) -> view
+  fn operation<T> edit data edit iter -> view
     slice_windows_step .. reverse view ?

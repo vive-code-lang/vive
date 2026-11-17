@@ -8,7 +8,7 @@ places dst:mutbytes
 
 namespace base64
 
-fn write_span(dst, alphabet, value)
+fn write_span dst alphabet value
   i = value >> 18 & 63
   a = alphabet[i]
   i = value >> 12 & 63
@@ -20,11 +20,11 @@ fn write_span(dst, alphabet, value)
   guard 4 <= dst.len
   write dst[0] u8(a, b, c, d)
 
-fn write_quad(edit dst, at, alphabet, value)
+fn write_quad edit dst, at alphabet value
   write_span dst[at,4] .. ?
 
 # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
-fn encode_four(src, edit dst, alphabet)
+fn encode_four src edit dst, alphabet
   static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
     value = src.u32be[offset]
     value >>= 8
@@ -33,7 +33,7 @@ fn encode_four(src, edit dst, alphabet)
   value = src.u32be[8]
   write_span dst[12,4] .. ?
 
-fn encode(src, edit dst, alphabet) -> used
+fn encode src edit dst, alphabet -> used
   n = src.len
   cap = dst.len
   guard 64 <= alphabet.len
@@ -82,7 +82,7 @@ fn encode(src, edit dst, alphabet) -> used
 
 # Convert four encoded bytes packed most-significant first. Count the valid
 # prefix so callers can distinguish padding from an invalid stop character.
-fn read_quad(table, word, edit value count)
+fn read_quad table word edit value count
   i = word >> 24
   a = table[i]
   i = word >> 16 & 255
@@ -113,7 +113,7 @@ fn read_quad(table, word, edit value count)
   count = 3
   done:
 
-fn store_prefix(dst, edit at, value count)
+fn store_prefix dst edit at, value count
   cap = dst.len
   guard at <= cap
   guard 1 < count else done
@@ -133,7 +133,7 @@ fn store_prefix(dst, edit at, value count)
   write dst[edit at] u8((value & 255))
   done:
 
-fn full_from_bytes(src table) -> value
+fn full_from_bytes src table -> value
   i = src[0]
   a = table[i]
   i = src[1]
@@ -146,7 +146,7 @@ fn full_from_bytes(src table) -> value
   value = a <<% 18 | (b <<% 12) | c <<% 6 | d
 
 # Four complete quanta pack into one eight-byte and one four-byte write.
-fn decode_four(src, dst, table)
+fn decode_four src dst table
   let a b c d
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
     full_from_bytes src[offset,4] table source?
@@ -158,7 +158,7 @@ fn decode_four(src, dst, table)
 
 # Decode the longest prefix of valid symbols, writing only bytes that fit.
 # Consumed counts input symbols and written counts actual destination bytes.
-fn decode_prefix(src, edit dst, table) -> consumed written
+fn decode_prefix src edit dst, table -> consumed written
   n = src.len
   cap = dst.len
   guard 256 <= table.len

@@ -26,18 +26,18 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
   n = shape.value
 
-private fn next_width<W>(edit width, val bit) -> n
+private fn next_width<W> edit width val bit -> n
   fixed_width width old?
   guard old in 1..9223372036854775808
   n = (old <<% 1) +% bit
 
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
-  fn operation<W>(edit width) -> result:FixedWidth<Kind<W>>
+  fn operation<W> edit width -> result:FixedWidth<Kind<W>>
     let n
     next_width width value n?
     pack result n
 
-fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
+fn fixed_array<W,T> edit width take data:Vector<T> -> array:FixedArray<W,T> ! data
   fixed_width width n?
   guard data.len == n
   pack array data
@@ -47,7 +47,7 @@ fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
 
 namespace row_vector
 
-fn with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector<W,T> ! width
+fn with_capacity<W,T> take width:FixedWidth<W> val capacity -> table:RowVector<W,T> ! width
   let size, data:Vector<T>
   shape = &width
   if try fixed_width(shape, size)
@@ -61,12 +61,12 @@ fn with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector
   refused:
   fail
 
-fn len<W,T>(edit table) -> n
+fn len<W,T> edit table -> n
   n = table.rows
 
-fn width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
+fn width<W,T> edit table -> width:ref<FixedWidth<W>>@table = &table.width
 
-fn row<W,T>(edit table, val index) -> view:slice<T>@table
+fn row<W,T> edit table val index -> view:slice<T>@table
   let count size, width, data:ref<Vector<T>>
   len table count?
   if index < count
@@ -81,7 +81,7 @@ fn row<W,T>(edit table, val index) -> view:slice<T>@table
     drop(width)
   fail
 
-fn capacity<W,T>(edit table) -> n
+fn capacity<W,T> edit table -> n
   let size, storage:ref<Vector<T>>
   width = &table.width
   if try fixed_width(width, size)

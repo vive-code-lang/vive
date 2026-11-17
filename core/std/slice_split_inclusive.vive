@@ -10,19 +10,19 @@ places scan:InclusiveScan<T>@data
 places it:InclusiveSplit<T>@data
 places data:slice<T>
 
-fn slice_split_inclusive<T>(edit data) -> it
+fn slice_split_inclusive<T> edit data -> it
   first = 0
   end = data.len
   pack it ..
 
 arithmetic wrapping
 
-fn slice_split_inclusive_size_hint<T>(data, edit it) -> low high
+fn slice_split_inclusive_size_hint<T> data edit it -> low high
   with edit it as ..
     high = end - first
     select.eq low high 0 0 1
 
-private fn inclusive_start<T>(data, take it, take back) -> scan ! it back
+private fn inclusive_start<T> data take it take back -> scan ! it back
   with move it as ..
     if first != end
       last = end - 1
@@ -33,7 +33,7 @@ private fn inclusive_start<T>(data, take it, take back) -> scan ! it back
     fail
 
 static for (operation, reverse) in [(slice_split_inclusive_next, 0), (slice_split_inclusive_next_back, 1)]
-  fn operation<T>(edit data, take it) -> scan ! it
+  fn operation<T> edit data take it -> scan ! it
     back = reverse
     inclusive_start .. ?
 
@@ -41,7 +41,7 @@ static for (operation, reverse) in [(slice_split_inclusive_next, 0), (slice_spli
 # returned suffix regardless of whether the caller would mark it a separator.
 namespace slice_split_inclusive
 
-fn probe<T>(edit data, take scan) -> probe:InclusiveProbe<T>@data, item:ref<T>@data ! scan
+fn probe<T> edit data take scan -> probe:InclusiveProbe<T>@data, item:ref<T>@data ! scan
   with move scan as ..
     guard stopped == 0
     select.eq limit back 0 end first
@@ -51,7 +51,7 @@ fn probe<T>(edit data, take scan) -> probe:InclusiveProbe<T>@data, item:ref<T>@d
     slice.get item data index ?
     pack probe ..
 
-fn answer<T>(data, take probe:InclusiveProbe<T>@data, separator) -> scan ! probe
+fn answer<T> data take probe:InclusiveProbe<T>@data separator -> scan ! probe
   unpack probe ..
   select.eq stopped separator 0 0 1
   next = cut + 1
@@ -60,7 +60,7 @@ fn answer<T>(data, take probe:InclusiveProbe<T>@data, separator) -> scan ! probe
   select.eq cut back 0 next prev
   pack scan ..
 
-fn finish<T>(edit data, take scan) -> it, part:slice<T>@data ! scan
+fn finish<T> edit data take scan -> it, part:slice<T>@data ! scan
   with move scan as ..
     if stopped == 0
       select.eq limit back 0 end first

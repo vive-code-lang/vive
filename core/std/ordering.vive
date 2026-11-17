@@ -4,7 +4,7 @@ private record Ordering tag:word
 
 places: word
 
-fn order_words(val left, val right) -> result:Ordering
+fn order_words val left val right -> result:Ordering
   let tag
   value.cmp tag left right
   pack result tag
@@ -21,5 +21,5 @@ static for (operation, value, flag) in [(order_less, 0, 1), (order_equal, 0, 0),
   fn operation() -> result
     order_words value flag result?
 
-fn order_code(take result) -> tag
+fn order_code take result -> tag
   unpack result tag

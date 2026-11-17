@@ -6,13 +6,13 @@ arithmetic wrapping
 
 # Calculate a byte length for positive-width elements without overflowing
 # the caller's buffer size or the limit imposed by its native API.
-fn byte_extent(count width limit) -> size
+fn byte_extent count width limit -> size
   guard 0 < width, count <= limit / width
   return count * width
 
 # The parent call split the same buffer at a shared boundary. The two
 # disjoint windows can use the normal checked bulk-copy implementation.
-private fn byte_move_disjoint(src:bytes, edit dst:mutbytes, a b count)
+private fn byte_move_disjoint src:bytes edit dst:mutbytes a b count
   byte_copy(src[a,count], dst[b,count], _)?
 
 places data:mutbytes
@@ -64,7 +64,7 @@ fn byte_move(edit data, src dst count)
 
 namespace byte
 
-private fn fill_view(data, value)
+private fn fill_view data value
   n = data.len
   if n == 8
     data.u64le[0] = (value * 0x0101010101010101)

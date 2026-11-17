@@ -4,11 +4,11 @@ places: word
 
 # Each low seven-bit sum stays within its own byte. The remaining high bits
 # mark exactly the matching lanes in either scan direction.
-fn word_byte_equal_lanes(val value repeated) -> mask
+fn word_byte_equal_lanes val value repeated -> mask
   bits = value ^ repeated
   mask = ((bits & 0x7f7f7f7f7f7f7f7f) +% 0x7f7f7f7f7f7f7f7f | bits | 0x7f7f7f7f7f7f7f7f) ^ 0xffffffffffffffff
 
-fn word_byte_matching_lane(val mask reverse) -> lane
+fn word_byte_matching_lane val mask reverse -> lane
   if !reverse
     clz bit mask
     return bit >> 3

@@ -10,19 +10,19 @@ fn deque_into_iter<T>(take deq:Deque<T>) -> iter ! deq
   pack iter deq
 
 static for (operation, worker) in [(deque_into_next, deque_pop_front), (deque_into_next_back, deque_pop_back)]
-  fn operation<T>(edit iter) -> item:T
+  fn operation<T> edit iter -> item:T
     with edit iter as deq
       invoke worker .. ?
 
 namespace deque
 
-fn into_len<T>(edit iter) -> n:word
+fn into_len<T> edit iter -> n:word
   with edit iter as deq
     len deq n?
 
-fn into_remaining<T>(take iter) -> deq:Deque<T> ! deq
+fn into_remaining<T> take iter -> deq:Deque<T> ! deq
   unpack iter deq
 
-fn into_release_empty<T>(take iter) ! iter
+fn into_release_empty<T> take iter ! iter
   with move iter as deq
     invoke release_empty deq ?

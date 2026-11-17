@@ -7,7 +7,7 @@ places: word
 # all-ones mask. A minus sign negates a representable magnitude modulo max+1.
 # Overflow saturates to max and still consumes every digit. With no digits the
 # cursor stays at start, including when whitespace or a sign was examined.
-fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
+fn ascii_unsigned_decimal src:bytes start max -> next value overflow
   guard start <= src.len
   pos, negative = start, 0
   ascii_skip_space(src, start, edit pos)?

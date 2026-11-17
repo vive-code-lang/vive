@@ -11,7 +11,7 @@ places needle:Utf8Str@pat
 places view:Utf8Str@text
 places pat text:ref<Utf8String>
 
-private fn open_split(edit text, edit view, edit pat, edit needle, val backward policy limit) -> iter
+private fn open_split edit text edit view edit pat edit needle val backward policy limit -> iter
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size width
   invoke utf8_str_len text view size ?
   if limit <= 1
@@ -30,12 +30,12 @@ private fn open_split(edit text, edit view, edit pat, edit needle, val backward 
 
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
-signature str_signature(edit text, edit view, edit pat, edit needle) -> iter
+signature str_signature edit text edit view edit pat edit needle -> iter
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}: str_signature
     open_split text view pat needle value 0 18446744073709551615 iter?
 
-signature str_signatures(edit text, edit view, edit pat, edit needle, val limit) -> iter
+signature str_signatures edit text edit view edit pat edit needle val limit -> iter
 static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
   fn utf8_str_{kind}: str_signatures
     open_split text view pat needle value 0 limit iter?
@@ -49,7 +49,7 @@ fn utf8_str_split_inclusive: str_signature
 
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
-private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending) -> at rest
+private fn front_ascii_hits edit text edit hay:Utf8Str@text val key pending -> at rest
   let octets:slice<u8>, value
   if pending != 0
     mask = pending
@@ -71,7 +71,7 @@ private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending) -
   absent:
   fail
 
-fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
+fn utf8_split_next edit text pat edit iter -> item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest
   with edit iter as ..
     next:

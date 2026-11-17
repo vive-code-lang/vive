@@ -13,7 +13,7 @@ arithmetic wrapping
 
 namespace record
 
-fn span_mut(data, val first count width) -> span
+fn span_mut data val first count width -> span
   n = data.len
   guard first <= n, width != 0
   limit = (n - first) / width
@@ -21,12 +21,12 @@ fn span_mut(data, val first count width) -> span
   base, size, stride = first, count, width
   pack span base size stride
 
-fn span_close(data, take span) ! span
+fn span_close data take span ! span
   unpack span ..
 
 # The two records are either identical or disjoint. Both indices are validated
 # before the first write and every byte, including native padding, is exchanged.
-private fn swap_bytes(data, edit a b left)
+private fn swap_bytes data edit a b left
   while 8 <= left
     x = data.u64le[a]
     y = data.u64le[b]
@@ -46,13 +46,13 @@ private fn swap_bytes(data, edit a b left)
     b += 1
     goto tail
 
-private fn exchange(edit data, val base width i j)
+private fn exchange edit data val base width i j
   a = i * width + base
   b = j * width + base
   left = width
   swap_bytes(data, edit a, edit b, edit left)?
 
-fn span_swap(edit data, edit span, val i j)
+fn span_swap edit data edit span val i j
   with edit span as ..
     guard i < count, j < count
     if i != j
@@ -60,14 +60,14 @@ fn span_swap(edit data, edit span, val i j)
 
 # Row construction checks a whole window. Its byte offsets are relative to the
 # row, and its lifetime is tied to the caller's original descriptor.
-fn span_row(edit data, edit span, val i) -> row:bytes@data
+fn span_row edit data edit span val i -> row:bytes@data
   lt i span.count ?
   set width span.width
   at = i * width
   add at at span.base
   bytes.window row data at width ?
 
-fn span_u32le(edit data, edit span, val i field) -> value
+fn span_u32le edit data edit span val i field -> value
   let row:bytes
   span_row .. ?
   value = row.u32le[field]
@@ -80,7 +80,7 @@ private record RecordOrder anchored mutbytes base:word count:word width:word pro
 private record RecordCompare anchored mutbytes base:word count:word width:word progress:RecordProgress left:word right:word
 
 # Reverse only a strictly descending prefix. Equal rows never change order here.
-private fn reverse(edit data, val base width count)
+private fn reverse edit data val base width count
   lo, hi = 0, count
   next:
   guard lo < hi else done
@@ -91,7 +91,7 @@ private fn reverse(edit data, val base width count)
   goto next
   done:
 
-fn sort_begin(data, take span) -> order ! span
+fn sort_begin data take span -> order ! span
   let progress:RecordProgress
   unpack span ..
   limit, best, next, root, step = count, 0, 1, 0, 5
@@ -100,7 +100,7 @@ fn sort_begin(data, take span) -> order ! span
 
 arithmetic checked
 
-fn sort_probe(edit data, take order) -> compare ! order
+fn sort_probe edit data take order -> compare ! order
   with move order as ..
     unpack progress ..
     if 5 <= step
@@ -158,13 +158,13 @@ fn sort_probe(edit data, take order) -> compare ! order
     fail
 
 # The caller can lend these exact windows to a noescape byte comparator.
-fn compare_windows(data, edit compare) -> a b size
+fn compare_windows data edit compare -> a b size
   with edit compare as ..
     a = left *% width +% base
     b = right *% width +% base
     size = width
 
-fn sort_answer(edit data, take compare, val relation) -> order ! compare
+fn sort_answer edit data take compare val relation -> order ! compare
   guard relation <= 2 else invalid
   unpack compare ..
   unpack progress ..
@@ -217,7 +217,7 @@ fn sort_answer(edit data, take compare, val relation) -> order ! compare
   invalid:
   fail
 
-signature sort_signature(data, take order) -> span ! order
+signature sort_signature data take order -> span ! order
 fn sort_finish: sort_signature
   let limit next root best step
   with move order as ..
@@ -233,7 +233,7 @@ fn sort_cancel: sort_signature
   drop(progress)
   pack span ..
 
-fn sort_cancel_compare(data, take compare) -> span ! compare
+fn sort_cancel_compare data take compare -> span ! compare
   unpack compare ..
   drop(progress)
   pack span ..

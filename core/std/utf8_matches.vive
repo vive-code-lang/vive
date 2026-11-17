@@ -9,7 +9,7 @@ places: word
 places iter:Utf8Matches@text&pat
 places pat text:ref<Utf8String>
 
-private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat, val reverse) -> iter
+private fn open_matches edit text edit view:Utf8Str@text edit pat edit needle:Utf8Str@pat val reverse -> iter
   let size width key, hay:Utf8Str@text, pattern:Utf8Str@pat
   invoke utf8_str_len text view size ?
   invoke utf8_str_pattern_key pat needle width key ?
@@ -22,7 +22,7 @@ private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle
   drop(hay)
   fail
 
-signature str_signature(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat) -> iter
+signature str_signature edit text edit view:Utf8Str@text edit pat edit needle:Utf8Str@pat -> iter
 static for (kind, value) in [(match, 0), (rmatch, 1)]
   fn utf8_str_{kind}_indices: str_signature
     open_matches text view pat needle value iter?
@@ -35,7 +35,7 @@ static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
 # scalar boundary once, including the final boundary of an empty string.
 namespace utf8
 
-fn match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
+fn match_indices_next edit text pat edit iter -> index, item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary
   with edit iter as ..
     guard direction != 2 else exhausted
@@ -72,5 +72,5 @@ fn match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
     direction = 2
     fail
 
-fn matches_next(edit text pat, edit iter) -> item:Utf8Str@text
+fn matches_next edit text pat edit iter -> item:Utf8Str@text
   match_indices_next .. ?

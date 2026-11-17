@@ -24,7 +24,7 @@ fn append<T>(edit vec donor:Vector<T>)
   move_reserved cursor vec donor -> done, done
   done:
 
-fn split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
+fn split_off<T> edit vec edit at:word -> suffix:Vector<T>
   let cursor:compact<T>
   len = vec.len
   guard at <= len else refused
@@ -39,7 +39,7 @@ fn split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
   fail
 
 # A refused contraction preserves the original backing and every live owner.
-fn shrink_to<T>(edit vec, edit minimum:word)
+fn shrink_to<T> edit vec edit minimum:word
   buffer.shrink_to vec minimum ?
 
 fn shrink_to_fit<T>(edit vec)

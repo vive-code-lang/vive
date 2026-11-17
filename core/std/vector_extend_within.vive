@@ -10,7 +10,7 @@ places edit:VectorExtendWithin<T>
 
 namespace vector_extend
 
-fn from_within<T>(take vec, first stop) -> edit ! vec
+fn from_within<T> take vec, first stop -> edit ! vec
   len = vec.len
   guard first <= stop, stop <= len
   count = stop -% first

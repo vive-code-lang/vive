@@ -5,7 +5,7 @@ places: word
 places text:Utf8String
 places data:slice<Utf16Unit>
 
-private fn read_utf16_unit(edit data, val index) -> value
+private fn read_utf16_unit edit data val index -> value
   let unit:ref<Utf16Unit>
   if try slice.get(unit, data, index)
     if try invoke utf16_unit_read(unit, value)
@@ -16,7 +16,7 @@ private fn read_utf16_unit(edit data, val index) -> value
 
 arithmetic wrapping
 
-private fn decode_utf16(edit data, val lossy) -> text
+private fn decode_utf16 edit data val lossy -> text
   let first, scalar:Utf8Scalar
   n = data.len
   invoke utf8_string_with_capacity n text ?
@@ -55,6 +55,6 @@ private fn decode_utf16(edit data, val lossy) -> text
   fail
 
 static for (operation, value) in [(utf8_string_from_utf16, 0), (utf8_string_from_utf16_lossy, 1)]
-  fn operation(edit data) -> text
+  fn operation edit data -> text
     lossy = value
     decode_utf16 .. ?

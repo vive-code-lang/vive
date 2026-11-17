@@ -2,11 +2,11 @@ places: word
 
 # The compiler derives record traversal and connects these checked procedures.
 # These algorithms also compile as an ordinary, independent Vive library.
-fn fold_word(key, edit state)
+fn fold_word key edit state
   state ^= key
   state *%= 1099511628211
 
-fn fold_owner(edit key:owner, edit state)
+fn fold_owner edit key:owner edit state
   view = &key
   fold_ref_owner(edit view, edit state)?
 
@@ -60,12 +60,12 @@ private fn structural_hash_pipeline(edit key:ref<word>, edit result)
   hash_finish result either
 
 # Three-way order: less = 0, equal = 1, greater = 2.
-fn compare_word(left right, edit order)
+fn compare_word left right edit order
   value.cmp order left right
 
 # Octet keys widen exactly. Owning and borrowed operations feed the same
 # word fold, equality and ordering used by the existing structural keys.
-fn fold_u8(edit key:u8, edit state)
+fn fold_u8 edit key:u8 edit state
   let value
   u8.to_word value key
   fold_word(value, edit state)?
@@ -82,7 +82,7 @@ fn equal_u8(edit left right:u8)
   u8.to_word b right
   equal_word a b?
 
-fn compare_u8(edit left right:u8, edit order)
+fn compare_u8 edit left right:u8 edit order
   let a b
   u8.to_word a left
   u8.to_word b right
@@ -158,7 +158,7 @@ fn ref_owner(edit left right:ref<owner>, edit order)
   m = right.len
   value.cmp order n m
 
-fn owner(edit left right:owner, edit order)
+fn owner edit left right:owner edit order
   a = &left
   b = &right
   ref_owner(edit a, edit b, edit order)?

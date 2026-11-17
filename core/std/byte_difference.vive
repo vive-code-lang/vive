@@ -6,7 +6,7 @@ places: word
 # Equal strings return [length,length]. A repeated byte needs no backing span.
 namespace byte
 
-private fn difference_range(src other:bytes, repeated fill) -> first after
+private fn difference_range src other:bytes repeated fill -> first after
   n = src.len
   if repeated == 0
     guard other.len == n
@@ -56,10 +56,10 @@ private fn difference_range(src other:bytes, repeated fill) -> first after
     return p, stop
   return n, n
 
-fn difference_bounds(left right:bytes) -> first after
+fn difference_bounds left right:bytes -> first after
   first, after = difference_range(left, right, 0, 0)?
 
-fn unequal_bounds(src:bytes, value) -> first after
+fn unequal_bounds src:bytes value -> first after
   guard value < 256
   fill = value *% 0x0101010101010101
   first, after = difference_range(src, src, 1, fill)?

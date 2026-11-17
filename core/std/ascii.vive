@@ -8,7 +8,7 @@ arithmetic wrapping
 
 namespace ascii
 
-fn skip_space(src, at, edit next)
+fn skip_space src at edit next
   size = src.len
   pos = at
   loop:
@@ -21,7 +21,7 @@ fn skip_space(src, at, edit next)
   done:
   next = pos
 
-private fn scan_uint(src, at limit saturate) -> next value overflow
+private fn scan_uint src at limit saturate -> next value overflow
   size = src.len
   divmod max_prefix last_digit limit 10 ?
   pos, n, large = at, 0, 0
@@ -45,15 +45,15 @@ private fn scan_uint(src, at limit saturate) -> next value overflow
   fail
 
 # Consume the entire decimal field and report whether its value exceeded limit.
-fn uint(src, at limit) -> next value overflow
+fn uint src at limit -> next value overflow
   next, value, overflow = scan_uint(src, at, limit, 1)?
 
 # Refuse at the first overflowing digit, leaving both outputs vacant.
-fn uint_exact(src, at limit) -> next value
+fn uint_exact src at limit -> next value
   let overflow
   next, value, overflow = scan_uint(src, at, limit, 0)?
 
-fn radix_digit(byte, edit value)
+fn radix_digit byte edit value
   digit = byte - 48
   if digit >= 10
     digit = (byte | 32) - 97
@@ -65,14 +65,14 @@ fn radix_digit(byte, edit value)
   return
 
 # Require exactly one unsigned decimal field within the supplied bound.
-fn decimal(text:bytes, limit) -> value
+fn decimal text:bytes limit -> value
   n = text.len
   uint_exact text 0 limit end v?
   guard end == n
   value = v
 
 # Decimal width includes the single digit for zero.
-fn decimal_width(value) -> digits
+fn decimal_width value -> digits
   digits, remaining = 0, value
   repeat
     digits += 1
@@ -81,7 +81,7 @@ fn decimal_width(value) -> digits
 
 # Write digits from right to left. A failed store can leave the suffix
 # already written by earlier iterations in the destination.
-fn write_decimal(dst:mutbytes, at value) -> end
+fn write_decimal dst:mutbytes at value -> end
   stop, remaining = at, value
   repeat
     stop += 1

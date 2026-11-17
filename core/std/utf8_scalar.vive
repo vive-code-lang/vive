@@ -8,19 +8,19 @@ places scalar:Utf8Scalar
 
 namespace utf8_scalar
 
-fn from_word(val value) -> scalar
+fn from_word val value -> scalar
   guard value <= 1114111
   if value >= 55296
     guard 57343 < value
   code = value
   pack scalar code
 
-fn value(edit scalar) -> value
+fn value edit scalar -> value
   with edit scalar as code
     value = code
 
 # The first byte occupies the high end of wire, as in a byte-vector window.
-fn encode(edit scalar) -> wire width
+fn encode edit scalar -> wire width
   code = value(edit scalar)?
   if code < 128
     wire = code <<% 56
@@ -54,7 +54,7 @@ fn encode(edit scalar) -> wire width
 
 # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
 # nonbreaking spaces. The narrower ASCII predicate has a different set.
-fn is_whitespace(edit scalar) -> yes
+fn is_whitespace edit scalar -> yes
   code = value(edit scalar)?
   on fail goto space
   if code < 128

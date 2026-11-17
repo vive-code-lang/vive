@@ -108,7 +108,7 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   | 9:
 end
 
-fn crc32_ieee_update(src:bytes, edit crc:word)
+fn crc32_ieee_update src:bytes edit crc:word
   let used value:word
   size = src.len
   invoke checksum src crc used value else portable

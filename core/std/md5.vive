@@ -28,7 +28,7 @@ places dst:mutbytes
 
 # Process an input block directly from its byte view. All four chaining
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.
-private fn md5_block(src, pos, edit a b c d)
+private fn md5_block src pos edit a b c d
   let k
   aa, bb, cc, dd, i = a, b, c, d, 0
   repeat
@@ -67,7 +67,7 @@ private fn md5_block(src, pos, edit a b c d)
   static for (source, target) in [(a, aa), (b, bb), (c, cc), (d, dd)]
     source = source +% target & 0xffffffff
 
-private fn md5_load(ctx:bytes) -> a b c d
+private fn md5_load ctx:bytes -> a b c d
   static for (source, offset) in [(w, 0), (x, 4), (y, 8), (z, 12)]
     bytes.read source ctx offset u32le ?
   return w, x, y, z
@@ -80,14 +80,14 @@ arithmetic wrapping
 
 namespace md5
 
-private fn zero(edit dst, edit at, stop)
+private fn zero edit dst edit at, stop
   while at < stop
     bytes.store dst at 0 ?
     at += 1
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
-private fn copy(edit dst, edit at, src, edit pos count)
+private fn copy edit dst edit at, src edit pos count
   while count
     bytes.load byte src pos ?
     bytes.store dst at byte ?
@@ -97,7 +97,7 @@ private fn copy(edit dst, edit at, src, edit pos count)
 
 # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
 # and a 64-byte partial block. Start a new message by initializing 88 bytes.
-fn init(edit ctx:mutbytes) -> written
+fn init edit ctx:mutbytes -> written
   guard 88 <= ctx.len
   a, b, c, d = 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
   md5_store ctx .. ?
@@ -106,7 +106,7 @@ fn init(edit ctx:mutbytes) -> written
   zero ctx .. ?
   return 88
 
-fn update(edit ctx:mutbytes, src) -> consumed
+fn update edit ctx:mutbytes src -> consumed
   let a b c d
   guard 88 <= ctx.len
   size = src.len
@@ -140,7 +140,7 @@ fn update(edit ctx:mutbytes, src) -> consumed
 
 # Finalization uses the context's partial block for padding and consumes that
 # context. The digest contains exactly 16 bytes. Initialize before reuse.
-fn final(edit ctx digest:mutbytes) -> written
+fn final edit ctx digest:mutbytes -> written
   guard 88 <= ctx.len
   guard 16 <= digest.len
   md5_load .. ?

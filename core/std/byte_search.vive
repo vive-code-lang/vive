@@ -6,7 +6,7 @@ places: word
 places src:bytes
 
 # Return the first equal byte at or after start, or the view length.
-fn byte_find(src, start value) -> at
+fn byte_find src start value -> at
   n = src.len
   guard value < 256 else absent
   pos = start
@@ -20,7 +20,7 @@ fn byte_find(src, start value) -> at
   at = n
 
 # Return the length after removing trailing copies of value.
-fn byte_trim_end(src, value) -> used
+fn byte_trim_end src value -> used
   n = src.len
   guard n != 0 else done
   pos = n -% 1
@@ -47,7 +47,7 @@ fn byte_trim_end(src, value) -> used
 
 # Return the last equal byte, or the view length. Each high bit in hits
 # marks an exactly equal lane. The masked addition cannot carry between bytes.
-fn byte_rfind(src, value) -> at
+fn byte_rfind src value -> at
   n = src.len
   guard value < 256 else absent
   end = n

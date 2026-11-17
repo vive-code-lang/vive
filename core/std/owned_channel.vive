@@ -8,12 +8,12 @@ places: word
 namespace channel
 
 extern c threadsafe new_raw() -> id = vv_owned_channel_new
-extern c transfer send_raw<T>(id, take data:buffer<T>, wait) ! data = vv_owned_channel_send
-extern c transfer receive_raw<T>(id, ?data:buffer<T>, wait) -> data = vv_owned_channel_receive
-extern c threadsafe select_raw(id right wait) = vv_owned_channel_select
-extern c threadsafe offer_raw(id, ?right, wait) -> right = vv_owned_channel_offer
-extern c threadsafe end_send_raw(id) = vv_owned_channel_end_send
-extern c threadsafe end_receive_raw(id) = vv_owned_channel_end_receive
+extern c transfer send_raw<T> id take data:buffer<T> wait ! data = vv_owned_channel_send
+extern c transfer receive_raw<T> id ?data:buffer<T> wait -> data = vv_owned_channel_receive
+extern c threadsafe select_raw id right wait = vv_owned_channel_select
+extern c threadsafe offer_raw id ?right, wait -> right = vv_owned_channel_offer
+extern c threadsafe end_send_raw id = vv_owned_channel_end_send
+extern c threadsafe end_receive_raw id = vv_owned_channel_end_receive
 
 places tx:BufferSender<T>
 
@@ -25,21 +25,21 @@ fn channel<T>() -> tx, rx:BufferReceiver<T>
   pack tx id
   pack rx other
 
-fn send<T>(edit tx, take data:buffer<T>, wait) ! data
+fn send<T> edit tx take data:buffer<T> wait ! data
   let id
   with edit tx as ..
     if try invoke channel_send_raw(id, data, wait)
       return
     fail
 
-fn receive<T>(edit rx:BufferReceiver<T>, ?data:buffer<T>, wait) -> data
+fn receive<T> edit rx:BufferReceiver<T> ?data:buffer<T> wait -> data
   let id
   with edit rx as ..
     if try invoke channel_receive_raw(id, data, wait)
       return
     fail
 
-fn sender_close<T>(take tx) ! tx
+fn sender_close<T> take tx ! tx
   let id
   with move tx as ..
     if try invoke channel_end_send_raw(id)
@@ -71,7 +71,7 @@ fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
   pack tx id
   pack rx other
 
-fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait) -> next:WireSender<Tail> ! tx data
+fn wire_send<Tag,Element,Tail> take tx:WireSender<WireStep<Tag,Element,Tail>> take data:buffer<Element> wait -> next:WireSender<Tail> ! tx data
   let id
   with move tx as ..
     if try invoke channel_send_raw(id, data, wait)
@@ -79,7 +79,7 @@ fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, t
       return
     fail
 
-fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail>>, wait) -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
+fn wire_receive<Tag,Element,Tail> take rx:WireReceiver<WireStep<Tag,Element,Tail>> wait -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
   let id
   with move rx as ..
     if try invoke channel_receive_raw(id, data, wait)
@@ -88,7 +88,7 @@ fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail
     fail
 
 static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
-  fn operation<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<Kind> ! tx
+  fn operation<L,R> take tx:WireSender<WireChoice<L,R>> wait -> next:WireSender<Kind> ! tx
     let id
     unpack tx id
     right = value
@@ -99,7 +99,7 @@ static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
     fail
 
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
-fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireOffered<L,R> ! rx
+fn wire_offer<L,R> take rx:WireReceiver<WireChoice<L,R>> wait -> offered:WireOffered<L,R> ! rx
   let id right
   with move rx as ..
     if try invoke channel_offer_raw(id, right, wait)

@@ -2,7 +2,7 @@
 
 # Compute (value + mask) & ~mask, refusing overflow before adding.
 # The mask may contain any combination of bits.
-fn word_round_mask(value mask:word) -> result:word
+fn word_round_mask value mask:word -> result:word
   inverse = mask ^ 0xffffffffffffffff
   guard value <= inverse
   result = (value +% mask) & inverse

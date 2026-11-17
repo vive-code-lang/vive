@@ -14,6 +14,6 @@ fn small_partition(val width)
 
 # An unsuccessful adaptive probe spends at most half a leaf up front plus
 # one exchange per leaf scanned. Completed insertion has no exchange limit.
-fn repair_credit(val progress) -> credit
+fn repair_credit val progress -> credit
   scale = leaf_scale()?
   credit = ((1 <<% scale) >> 1) +% (progress >>% scale)

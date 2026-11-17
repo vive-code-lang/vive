@@ -9,7 +9,7 @@ places edit:VectorResize<T>
 
 namespace vector
 
-fn resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! vec
+fn resize_with<T> take vec:Vector<T> edit target -> edit, remaining ! vec
   len = vec.len
   if len < target
     need = target -% len

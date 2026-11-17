@@ -4,7 +4,7 @@ places: word
 
 arithmetic wrapping
 
-private fn prefix_view(src pattern:bytes, fold, edit yes)
+private fn prefix_view src pattern:bytes fold edit yes
   n = pattern.len
   i = 0
   block:
@@ -47,7 +47,7 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
   yes = 0
 
 # Compare a bounded byte prefix. Folding accepts only ASCII letter pairs.
-fn ascii_prefix(src:bytes, at, pattern:bytes, fold, edit yes)
+fn ascii_prefix src:bytes at, pattern:bytes fold edit yes
   n = pattern.len
   if n != 0
     prefix_view src[at,n] .. else miss

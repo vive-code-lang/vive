@@ -14,7 +14,7 @@ places visit:VectorRetainVisit<T>
 
 namespace vector
 
-fn extract_if<T>(take vec, edit first, end) -> scan ! vec
+fn extract_if<T> take vec edit first, end -> scan ! vec
   let cursor:compact<T>
   n = vec.len
   guard first <= end, end <= n
@@ -22,7 +22,7 @@ fn extract_if<T>(take vec, edit first, end) -> scan ! vec
   compact.open cursor vec first ?
   pack scan ..
 
-fn retain<T>(take vec) -> scan ! vec
+fn retain<T> take vec -> scan ! vec
   first = 0
   n = vec.len
   extract_if .. n scan ?
@@ -45,7 +45,7 @@ fn probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
   fail
 
 # The visit holds the vacancy while the caller exclusively owns the element.
-fn visit<T>(take scan) -> visit, item ! scan
+fn visit<T> take scan -> visit, item ! scan
   with move scan as ..
     guard left != 0
     compact.next cursor item ?
@@ -53,13 +53,13 @@ fn visit<T>(take scan) -> visit, item ! scan
     pack visit ..
 
 # Only a successful compact.next produces a visit, so its keep has a vacancy.
-fn refill<T>(take visit, take item) -> scan ! scan
+fn refill<T> take visit take item -> scan ! scan
   unpack visit ..
   refill:
   compact.keep cursor item else refill
   pack scan ..
 
-fn omit<T>(take visit) -> scan ! scan
+fn omit<T> take visit -> scan ! scan
   unpack visit ..
   pack scan ..
 
@@ -68,12 +68,12 @@ fn keep<T>(edit scan)
   visit .. ?
   refill .. either
 
-fn remove<T>(edit scan) -> item
+fn remove<T> edit scan -> item
   let visit
   visit .. ?
   omit .. either
 
 # Recover the untouched prefix, kept elements and every unvisited suffix owner.
-fn finish<T>(take scan) -> vec ! vec
+fn finish<T> take scan -> vec ! vec
   unpack scan ..
   compact_finish cursor vec either

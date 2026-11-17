@@ -10,11 +10,11 @@ places writer:LEBitWriter
 
 namespace bits_le
 
-fn begin(start) -> writer
+fn begin start -> writer
   next, cache, held = start, 0, 0
   pack writer ..
 
-fn position(edit writer) -> pos
+fn position edit writer -> pos
   with edit writer as ..
     guard held <= 31
     n = 0xffffffffffffffff -% held >> 3
@@ -24,7 +24,7 @@ fn position(edit writer) -> pos
 
 # Append at most 32 low bits. On success, write a complete little-endian word
 # whenever available. The remaining bits are owned by the writer.
-fn append(edit dst:mutbytes, edit writer, width value)
+fn append edit dst:mutbytes edit writer, width value
   with edit writer as ..
     guard width <= 32, held <= 31
     n = dst.len
@@ -45,7 +45,7 @@ fn append(edit dst:mutbytes, edit writer, width value)
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.
-fn finish(edit dst:mutbytes, take writer) -> bytes ! writer
+fn finish edit dst:mutbytes take writer -> bytes ! writer
   with move writer as ..
     guard held <= 31
     size = dst.len
@@ -60,5 +60,5 @@ fn finish(edit dst:mutbytes, take writer) -> bytes ! writer
       count -%= 1
     return next
 
-fn cancel(take writer)
+fn cancel take writer
   unpack writer ..

@@ -9,7 +9,7 @@ places: word
 
 namespace vector
 
-fn splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Vector<T>) -> splice:VectorSplice<T> ! vec, replacement
+fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
   length = vec.len
   guard first <= stop, stop <= length
@@ -68,13 +68,13 @@ namespace
 places splice:VectorSplice<T>
 
 static for (operation, worker) in [(vector_splice_next, vector_drain_next), (vector_splice_next_back, vector_drain_next_back)]
-  fn operation<T>(edit splice) -> item:T
+  fn operation<T> edit splice -> item:T
     with edit splice as drain .. mode
       worker .. ?
 
 namespace vector
 
-fn splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
+fn splice_finish_empty<T> take splice -> vec:Vector<T> ! splice
   let recovered:Vector<T>
   with move splice as drain .. mode
     drain_finish_empty drain recovered?
@@ -93,7 +93,7 @@ fn splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
     buffer.release_empty other else release
 
 # A caller with mandatory elements must consume the removed owners itself.
-fn splice_close<T>(take splice) -> vec:Vector<T> ! splice
+fn splice_close<T> take splice -> vec:Vector<T> ! splice
   let item:T
   while try vector_splice_next(..)
     drop(item)

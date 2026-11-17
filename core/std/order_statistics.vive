@@ -29,7 +29,7 @@ private fn small<T>(edit vec, first end)
   done:
 
 # Sort three sampled positions and leave their median at the midpoint.
-private fn sample<T>(edit vec, edit first, end, edit pivot)
+private fn sample<T> edit vec edit first, end edit pivot
   last = end -% 1
   pivot = (end -% first >> 1) +% first
   order = 0
@@ -50,14 +50,14 @@ arithmetic wrapping
 # scanned item is greater, so it can be swapped with the current item on
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
-private fn partition<T>(edit vec, first end, edit pivot lo hi)
+private fn partition<T> edit vec, first end edit pivot lo hi
   expand Partition(vec, buffer.swap, first, lo, hi, false)
 
 arithmetic checked
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
-private fn median<T>(edit vec, lo hi, edit pivot)
+private fn median<T> edit vec, lo hi edit pivot
   write = group = lo
   while group < hi
     length = hi -% group
@@ -155,7 +155,7 @@ private fn sort_range<T>(edit vec, first end depth)
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
-private fn single_run<T>(edit vec, end, edit handled)
+private fn single_run<T> edit vec, end edit handled
   order = i = 1
   repeat
     guard i < end else ordered

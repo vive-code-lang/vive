@@ -2,7 +2,7 @@ arithmetic wrapping
 
 # Copy count words within one owner. Both complete ranges are checked before
 # the first store. Overlap is allowed in either direction, including equality.
-fn word_copy_within(edit data:owner, src dst count:word)
+fn word_copy_within edit data:owner src dst count:word
   n = data.len
   static for field in [src, dst]
     guard field <= n, count <= (n - field)

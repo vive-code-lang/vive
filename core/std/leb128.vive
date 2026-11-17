@@ -1,6 +1,6 @@
 # Write the shortest unsigned 32-bit LEB128 representation. A short buffer
 # retains the groups that fit. The next position is published on success.
-fn uleb32_write(dst:mutbytes, offset value:word) -> next:word
+fn uleb32_write dst:mutbytes offset value:word -> next:word
   guard value <= 0xffffffff
   at, remaining = offset, value
   group:

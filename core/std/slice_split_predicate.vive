@@ -14,7 +14,7 @@ places needle:ref<T>
 places data:slice<T>
 places part:slice<T>@data
 
-private fn split_open<T,D>(edit data, limit rev cap) -> it
+private fn split_open<T,D> edit data, limit rev cap -> it
   let bounds:SplitBounds
   first = 0
   end = data.len
@@ -23,19 +23,19 @@ private fn split_open<T,D>(edit data, limit rev cap) -> it
   pack it bounds
 
 static for (kind, value) in [(split, 0), (rsplit, 1)]
-  fn slice_{kind}<T>(edit data) -> it:SliceSplit<T,SplitBothEnds>@data
+  fn slice_{kind}<T> edit data -> it:SliceSplit<T,SplitBothEnds>@data
     live, reverse, capped = 1, value, 0
     split_open data live reverse capped it?
 
-fn slice_splitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
+fn slice_splitn<T> edit data, limit -> it:SliceSplit<T,SplitAtMost>@data
   yes, no = 1, 0
   split_open .. no yes it ?
 
-fn slice_rsplitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
+fn slice_rsplitn<T> edit data, limit -> it:SliceSplit<T,SplitAtMost>@data
   capped = reverse = 1
   split_open .. reverse capped it ?
 
-private fn split_scan<T,D>(data, take it, other) -> scan ! it
+private fn split_scan<T,D> data take it, other -> scan ! it
   let first end left reverse capped
   with move it as ..
     unpack bounds ..
@@ -51,17 +51,17 @@ private fn split_scan<T,D>(data, take it, other) -> scan ! it
 
 namespace slice_split
 
-fn next<T,D>(edit data, take it) -> scan ! it
+fn next<T,D> edit data take it -> scan ! it
   split_scan .. 0 scan ?
 
-fn next_back<T>(edit data, take it:SliceSplit<T,SplitBothEnds>@data) -> scan:SplitScan<T,SplitBothEnds>@data ! it
+fn next_back<T> edit data take it:SliceSplit<T,SplitBothEnds>@data -> scan:SplitScan<T,SplitBothEnds>@data ! it
   split_scan .. 1 scan ?
 
 arithmetic wrapping
 
 # A predicate can only answer a probe obtained for the same slice. At the
 # last bounded output or the end of the search, finish returns the remainder.
-fn probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
+fn probe<T,D> edit data take scan -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
   let first end left reverse capped
   with move scan as bounds pos ..
     unpack bounds ..
@@ -81,7 +81,7 @@ fn probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, item:ref<T>@d
     pack bounds ..
     fail
 
-fn answer<T,D>(data, take probe:SplitProbe<T,D>@data, yes) -> scan ! probe
+fn answer<T,D> data take probe:SplitProbe<T,D>@data yes -> scan ! probe
   unpack probe bounds i back
   after = i + 1
   select.eq pos back 0 after i
@@ -89,7 +89,7 @@ fn answer<T,D>(data, take probe:SplitProbe<T,D>@data, yes) -> scan ! probe
   select.eq pos matched 1 i pos
   pack scan bounds pos ..
 
-fn finish<T,D>(edit data, take scan) -> it, part ! scan
+fn finish<T,D> edit data take scan -> it, part ! scan
   let first end left reverse capped
   with move scan as bounds pos ..
     unpack bounds ..
@@ -120,7 +120,7 @@ fn finish<T,D>(edit data, take scan) -> it, part ! scan
 # common finish operation still creates the borrowed subslice and updates bounds.
 namespace
 
-private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
+private fn split_equal_part<T,D> edit data edit it edit needle, other -> part
   let scan, resident:ref<T>, window:slice<T>
   unpack it bounds
   unpack bounds ..
@@ -165,8 +165,8 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
 
 namespace slice_split_next
 
-fn equal<T,D>(edit data, edit it, edit needle) -> part
+fn equal<T,D> edit data edit it edit needle -> part
   split_equal_part .. 0 part ?
 
-fn back_equal<T>(edit data, edit it:SliceSplit<T,SplitBothEnds>@data, edit needle) -> part
+fn back_equal<T> edit data edit it:SliceSplit<T,SplitBothEnds>@data edit needle -> part
   split_equal_part .. 1 part ?
