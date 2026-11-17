@@ -312,3 +312,13 @@ At [9c8ef870b](https://github.com/vive-code-lang/vive/tree/9c8ef870bd93b5d1eee90
 The first byte lowering shared every arm destination. All 31,755 SDL observations agreed on each host, but one Xeon workload over unresolved names took 1.71× its previous time. The shipping frontend keeps an immediate constant return next to each successful byte comparison. All six SDL exports now reproduce their earlier generated C byte for byte. Across all four modules, twelve of fifteen measured exports retained C and three retained complete Clang objects on both M5 Max and Xeon. The full suite retained C for 35 workers and complete machine objects for the swscale worker. All 682 production roots passed admission.
 
 The corpus uses **644,384 / 846,883 tokens (1.3143×)**, with **220,943 tokens** still needed to reach 2×. The 16 design examples use **3,911 / 7,962 (2.04×)**. Restore both host receipts with `python3 scripts/artifacts.py restore logical-surface-match-alternatives-20261117 --from release`.
+
+## Complete frames at statement calls
+
+At [b3d8c2c3c](https://github.com/vive-code-lang/vive/tree/b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752), a statement can supply every input and vacant destination of a visible expanded frame using ordinary call notation. For example, `btree_read_len(tree, n)?` binds the returned word directly to `n`. The frontend still interprets a call with just its live inputs as an expression. A native caller specialized a generic owner-returning call, recovered its declared value on refusal and used two independent discarded results.
+
+Production removed redundant physical-call markers at **838 sites in 225 modules**. All 225 produced identical checked instructions, slot types, occupancy and unwind actions. This includes the sequential recode driver with its maintained fixture. All 682 roots passed and the 36 standard workers retained identical generated C across 117 cases.
+
+On M5 Max, 12 paired fresh-process measurements per size checked 64, 256 and 1,024 partial-result calls. Median explicit/ordinary call times in milliseconds were **28.45/28.90**, **36.67/37.19** and **70.68/72.05**. The extra 1.37 ms in the largest compiler workload is separate from native execution.
+
+The eligible corpus uses **642,785 / 846,883 tokens (1.3175×)**. Reaching 2× requires **219,344 fewer tokens**. The 16 design examples use **3,911 / 7,962 (2.04×)**. Restore the checked-code and compiler receipts with `python3 scripts/artifacts.py restore logical-surface-complete-frames-20261117 --from release`.

@@ -1131,3 +1131,17 @@
 /match-alternatives/suite-xeon.json
 /match-alternatives/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-complete-frames-20261117.tar.gz
+/complete-call-frames/Trial.lean
+/complete-call-frames/caller.txt
+/complete-call-frames/conformance.txt
+/complete-call-frames/count.txt
+/complete-call-frames/edits.json
+/complete-call-frames/final-report.json
+/complete-call-frames/roots.txt
+/complete-call-frames/scale.json
+/complete-call-frames/scale.py
+/complete-call-frames/spec.txt
+/complete-call-frames/suite.json
+# end

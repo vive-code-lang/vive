@@ -3473,5 +3473,14 @@
       "bytes": 26355,
       "source_revision": "9c8ef870bd93b5d1eee9036d6f66dd01de7ed580"
     }
+  ],
+  "logical-surface-complete-frames-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-complete-frames-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 51121,
+      "source_revision": "b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752"
+    }
   ]
 }
