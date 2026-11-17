@@ -1,0 +1,86 @@
+{
+  "schema": "public-stored-owning-consumer-refusals-1",
+  "status": "Prospective independent refusals; no targets run",
+  "base": "candidate/a",
+  "rows": [
+    {
+      "id": "private-exposed-guard",
+      "policy_replace": [
+        "pub domain Guard =",
+        "domain Guard ="
+      ],
+      "reason": "public policy signature must close over public types"
+    },
+    {
+      "id": "no-take",
+      "policy_replace": [
+        "finish(take report:w.WriteState",
+        "finish(report:w.WriteState"
+      ],
+      "reason": "public visibility cannot imply take"
+    },
+    {
+      "id": "inferred-carrier",
+      "policy_replace": [
+        "finish(take report:w.WriteState",
+        "finish(take report"
+      ],
+      "reason": "public carrier input must remain explicitly typed"
+    },
+    {
+      "id": "additional-owner",
+      "policy_append": "\npub two_kinds(take report:w.WriteState,take spare:w.Clean)->Result[w.DoneValue,w.Code] {\n done := w.close_clean(spare);\n return finish(report,Guard(0),false);\n}\n",
+      "reason": "a correct second settlement does not permit an extra owner"
+    },
+    {
+      "id": "additional-carrier",
+      "policy_append": "\npub two_reports(take first:w.WriteState,take second:w.WriteState)->Result[w.DoneValue,w.Code] {\n done := finish(first,Guard(0),false);\n return finish(second,Guard(0),false);\n}\n",
+      "reason": "one carrier convention remains; sequential valid settlements do not widen it"
+    },
+    {
+      "id": "foreign-provider-rebinding",
+      "client_append": "\nthief(take owner:w.Dirty)->w.WriteState = flush_outcome;\n",
+      "reason": "authored public consumer is not permission to rebind another module provider"
+    },
+    {
+      "id": "private-finalizer-call",
+      "client_append": "\nforbidden(take clean:w.Clean)->Result[w.DoneValue,w.Code] { return w.drop_clean(clean); }\n",
+      "reason": "imported private finalizer remains unavailable"
+    },
+    {
+      "id": "same-layout-wrong-nominal",
+      "contract_append": "\npub sum OtherState { Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code) }\npub other_outcome(take owner:Dirty)->OtherState = flush_outcome;\n",
+      "client_replace": [
+        "w.flush_outcome(dirty)",
+        "w.other_outcome(dirty)"
+      ],
+      "reason": "OtherState may map to same physical WriteState; it is not the policy formal nominal"
+    },
+    {
+      "id": "omit-policy-guard-conversion",
+      "client_replace": [
+        "p.Guard(gate)",
+        "gate"
+      ],
+      "reason": "equal numeric ranges do not unify client.Guard with writer_policy.Guard"
+    },
+    {
+      "id": "owning-input-alias",
+      "client_append": "\ncopied = p.finish();\n",
+      "reason": "this experiment does not admit forwarding aliases of owning-input policies"
+    },
+    {
+      "id": "native-owning-entry",
+      "entry": "finish",
+      "root": "writer_policy.vive",
+      "modes": [
+        "inline",
+        "shared"
+      ],
+      "expected_code_after_source_admission": "S_ENTRY",
+      "reason": "public Source signature grants no native owning ABI"
+    }
+  ],
+  "current_limits": "Current public carrier refusal may mask semantic negatives; do not relabel its outer refusal as evidence of deeper enforcement. Native S_ENTRY control can be isolated using admitted public take-Dirty control.",
+  "retained_controls": "Reuse #435 modes, missing settlement, duplicate take/rename use, wrong-finalizer and stored-mapping refusals unchanged. No new inference or alias convention."
+}

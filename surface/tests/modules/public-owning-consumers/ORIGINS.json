@@ -1,0 +1,31 @@
+{
+  "status": "Frozen source identities, not compiler/runtime evidence",
+  "inspected_revision": "12b410f9dba37bd81c64c84b48b7e125d23e3616",
+  "unchanged": {
+    "surface/tests/modules/public-owning-contracts/sources.py": {
+      "git_blob": "96e030511a80c56d34f4d79a89dd1c4f741568e6",
+      "sha256": "760fdbff60e1be2ee1149628c4edc54fdbcf83bd966765f49d8c5ddca0ce9020"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/provider.vive": {
+      "git_blob": "8de394c793594b7694ca65ab748ffdaa5731caf7",
+      "sha256": "282544aff1c7c5ba7896c38f33a8be76e41bba72206e833d6482a00f6a56895c"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.c": {
+      "git_blob": "6bbeca2ab61c04f9e76a7e43e9ef99b02a480c68",
+      "sha256": "2614b857f41c46d9b9f69a78b6a0bef6eb694b530e5db771a02f7291172ce24a"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.h": {
+      "git_blob": "fefc2dabc249c76e0595dc6d6582ce2e876f6199",
+      "sha256": "e59803aae97fa0ee96b1311a600b1494a595cf869595a73d42fa0081fdd94022"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/host.c": {
+      "git_blob": "4537efd85bfcbaf3e2618d2163bea3b49a7d48b2",
+      "sha256": "7f6b7554d9f6b555d3b92c2003d4cb5e4eb3f7ef27ac95af705c313b6154a9ff"
+    },
+    "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json": {
+      "git_blob": "fbbcdc8b22ae096ded84d9aa8eea84d5245bceb2",
+      "sha256": "ec22995f032ccba33654a1edfd55233a8be34738a8eed09366b959b4e1fc09da"
+    }
+  },
+  "writer_contract_text_sha256": "0a1bd1eedd166aa8673e9536db9f88b3f188962619388c30aea01e24ce583296"
+}
