@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's two GetBitContext layouts share a little-endian state record.
+import ../bsf/padded_bits.vive
+
+places: word
+arithmetic wrapping
+
+# An unchecked cached reader can advance beyond its supplied FFmpeg padding on
+# a truncated block. Refill its counter normally and synthesize past-end zeros.
+private fn refill32 src:bytes at -> value
+  bytes.read loaded src at u32be else tail
+  return loaded
+  tail:
+  bit = at * 8
+  return bsf_read_padded(src, edit bit, 32)?
+
+private fn refill64 src:bytes at -> value
+  bytes.read loaded src at u64be else tail
+  return loaded
+  tail:
+  bit = at * 8
+  return bsf_read_padded(src, edit bit, 64)?
+
+# Offsets 0/8/12/16/20 hold the cache, refill pointer (or indexed cursor),
+# valid cache bits, logical bit extent and cached/unchecked mode flags.
+fn ff_msb_take src:bytes, state:mutbytes, width -> value
+  ptr = state.u32le[8]
+  limit = state.u32le[16]
+  mode = state[20]
+  if (mode & 1) == 0
+    cap = if (mode & 2) == 0 then limit + 8 else 0xffffffffffffffff
+    result = ff_read_capped(src, edit ptr, cap, width)?
+    state.u32le[8] = ptr
+    return result
+  cache = state.u64le[0]
+  valid = state.u32le[12]
+  if width > valid
+    refill = (mode & 2) != 0 || ptr < ((limit + 7) >> 3)
+    if width == 1
+      # get_bits1 refills a whole cache. End of input leaves it untouched.
+      if refill == 0 return 0
+      cache = refill64(src, ptr)?
+      ptr += 8
+      valid = 64
+    else
+      # get_bits fills a 32-bit lane. At EOF it returns the available
+      # prefix with zero low bits and leaves the cursor at the cache end.
+      if refill != 0
+        word = refill32(src, ptr)?
+        cache |= word << (32 - valid)
+        ptr += 4
+        valid += 32
+      else
+        valid = width
+  result = cache >> (64 - width)
+  state.u64le[0] = cache << width
+  state.u32le[8] = ptr
+  state.u32le[12] = (valid - width) & 0xffffffff
+  return result
+
+# skip_bits refills a fresh 64-bit cache when it consumes the previous one.
+fn ff_msb_skip src:bytes, state:mutbytes, width
+  ptr, limit, mode = state.u32le[8], state.u32le[16], state[20]
+  if (mode & 1) == 0
+    pos = ptr + width
+    if (mode & 2) == 0
+      pos = min(pos, limit + 8)
+    state.u32le[8] = pos
+    return
+  valid = state.u32le[12]
+  cache = state.u64le[0]
+  skip = width
+  if skip >= valid
+    skip -= valid
+    cache = 0
+    valid = 0
+    if skip >= 64
+      ptr += skip / 8
+      skip &= 7
+    if (mode & 2) != 0 || ptr < (limit + 7) / 8
+      cache = refill64(src, ptr)?
+      ptr += 8
+      valid = 64
+  state.u64le[0] = cache << skip
+  state.u32le[8] = ptr
+  state.u32le[12] = (valid - skip) & 0xffffffff
+
+# show_bits can refill the cached reader's 32-bit lane without consuming bits.
+fn ff_msb_peek src:bytes, state:mutbytes, width -> value
+  if width == 0 return 0
+  ptr = state.u32le[8]
+  mode = state[20]
+  if (mode & 1) == 0 return ff_read_padded_word(src, edit ptr, width)?
+  cache = state.u64le[0]
+  valid = state.u32le[12]
+  if width > valid
+    end = state.u32le[16]
+    if (mode & 2) != 0 || ptr < (end + 7) / 8
+      word = refill32(src, ptr)?
+      cache |= word << (32 - valid)
+      state.u64le[0] = cache
+      state.u32le[8] = ptr + 4
+      state.u32le[12] = valid + 32
+  return cache >> (64 - width)
