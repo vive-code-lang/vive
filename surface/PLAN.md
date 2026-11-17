@@ -46,6 +46,24 @@ same single child duty. Eight frozen contexts and the independently specified sa
 now qualify through both CLI emitters, checked Core, Reference and native.
 Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
+## Next bounded authoring improvement
+
+S-MODULE-015 now qualifies private explicit consumers of already stored owning
+named sums: 65 focused tests and 52 Reference / 104 native observations over
+13 contexts at `c1db61819`, with unchanged transfer, selected cleanup and Core
+operations. [Verified evidence](../docs/research/results/incoming-owning-sums-linux-20261117.json)
+keeps first failures and corrected receipts separate. Public/native owning input,
+normal edit/freshness and complete agent costs remain independent follow-ups.
+
+Next freeze an explicit-return arm candidate, `Tag(payload) => return value;`,
+normalizing to the existing one-statement arm. Keep block arms, logical lexical
+scope/depth, original return sites, selected-only evaluation and ordinary cleanup.
+`return;` remains refusal. This removes only redundant braces; bare-expression
+implicit return, arbitrary unbraced statements and full match expressions are
+not selected by this step. Compare actual source contexts and qualify scalar,
+refusal and owning composition before claiming benefit. Continue beyond the open
+minimum 2x whole-task goal rather than treating punctuation savings as its gate.
+
 ## Shared lowering mechanisms: next implementation
 
 The private-signature experiment initially infers only monomorphic word types
