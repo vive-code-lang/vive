@@ -492,9 +492,17 @@ now shares the same instance pipeline, with lexical private binders and encoded
 physical worker names. Its frozen 22-command gate passes ten Reference
 observations over cold/warm/body/caller-domain/shadow/restore states. A separate
 same-cache bump control distinguishes private body bounds from public guards.
-Interface/public generics remain excluded. Next qualify native package execution
-and immutable archive reuse; do not count standalone native success as package
-evidence. Preserve the first physical-worker identifier failure and later fix.
+Interface/public generics remain excluded. The separate native/archive gate at
+150c856/tools1cd passes14commands and six observations: two reused Count/Byte
+histories through source, artifact-only cold build and repeated archive build
+with provider source offline. Exact archive bytes, concrete ABI and restoration
+pass; preserve the first physical-worker identifier failure and later fix.
+
+Next qualify arithmetic guards and false publication for closed templates:
+Count/Byte bounds, full-word carry, subtraction underflow, successful zero and
+intermediate failures before multiply-zero/widening. Freeze independent literals
+and equally factored concrete helpers before execution. This is existing numeric
+semantics, not a new unchecked representation or cross-nominal sharing policy.
 
 Automatic cross-instance sharing, owning/host/public generics and complete costs
 remain separate. Use focused checks during implementation and full regression

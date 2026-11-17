@@ -32,6 +32,31 @@ instance returns 3, and exact restoration traps again. This distinguishes privat
 body bounds from a public input guard. That later unit is separate from the
 22-command retained packet.
 
-Native package execution, immutable archives, adversarial cache corruption,
-performance and complete agent costs remain open. The standalone full regression
-of 2906 methods is pinned to 9d626d663, before package additions.
+## Native package and source-independent archive reuse
+
+At `150c856721abd463bba59b798ce9050a90e6b6eb`, tools
+`1cd60a03f8f2c80027c01a7afa76aa401e311ec4`, the separately frozen
+[native/archive packet](NATIVE-ARCHIVE.json) and [receiver](native-archive.py)
+pass all fourteen commands with exit zero. Count(0,2) returns 2 and Byte(17,255)
+returns 255 through the native Source package, an artifact-only consumer cold
+build and its repeated build using the same consumer cache. Six observations
+repeat two existing histories; no new generic public ABI is introduced.
+
+The original provider path is absent throughout both archive consumer builds.
+The 9633-byte archive retains SHA-256
+`7428dbc7366602a5947162405c88207c617f8d2458a554b1f3b51b543d7b51f5`.
+The real maintained package reader/linker admits it; internal member metadata is
+recorded observationally. Four actual closed C prototypes, full output words,
+initialized storage and adjacent canaries are checked. Package workers use the
+release/O3 profile, with O2 observer hosts; no native dev-profile result follows.
+
+Provider source is restored exactly. Four hosts, two shared libraries, the
+archive and two owned caches are retired and absent: 1168921 logical/1175552
+allocated bytes. Raw plan/report/C/source receipts are saved under
+`/tmp/vive-private-template-native-archive-first-20261117`; release retention is
+pending. Source/cache qualification above and this native/archive gate remain
+separate pins. Existing Core/Surface semantics and D272/C284 rules are unchanged.
+
+Adversarial cache/archive corruption, new template instantiation from an archive,
+invalid-input/false-output histories, performance and complete agent costs remain
+open. The standalone full2906 stays pinned to 9d626d663, before package additions.

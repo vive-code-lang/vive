@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify private-template package native build and immutable archive-only consumers through existing package tools (#454), preserving exact closed domains and source-offline reuse.",
+  "next_milestone": "Qualify closed numeric-template arithmetic guards and false publication against independent concrete controls: bounded/full-word overflow, underflow, zero and intermediate failures.",
   "milestones": [
     {
       "id": "S0",
@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Bounded private numeric templates and package implementations qualified at separate pins; D272/C284 paired specs generated and checked. Continue with edited-runtime and package-native/archive follow-ups.",
+    "status": "Private numeric templates, actual edited snapshots, private package/cache and native/archive reuse qualified at separate pins. Continue arithmetic guards and whole-task development.",
     "current_Core": {
       "source_revision": "1cd60a03f8f2c80027c01a7afa76aa401e311ec4",
       "build_exit": 0,
@@ -685,10 +685,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify private-template package native build and immutable archive-only consumers through existing package tools (#454), preserving exact closed domains and source-offline reuse.",
+      "task": "Qualify closed numeric-template arithmetic guards and false publication against independent concrete controls: bounded/full-word overflow, underflow, zero and intermediate failures.",
       "design_intake": "surface/design/private-domain-generics.md",
-      "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/454"
+      "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim."
     },
     "retention": {
       "verified": [
@@ -1597,7 +1596,21 @@
         "expected_reference_runs": 3,
         "scope": "Same-cache Count bump err / caller-only Byte change3 / restored err; separate from retained22."
       },
-      "limits": "No native package/archive/corruption/performance/full-suite claim."
+      "limits": "Source/cache and native/archive gates qualified separately. No public generic ABI, new archived template instantiation, adversarial corruption/performance/whole-agent or new full-suite claim.",
+      "native_archive": {
+        "revision": "150c856721abd463bba59b798ce9050a90e6b6eb",
+        "tools_source": "1cd60a03f8f2c80027c01a7afa76aa401e311ec4",
+        "exit": 0,
+        "commands": 14,
+        "native_observations": 6,
+        "reused_histories": 2,
+        "provider_source_offline_for_both_consumer_builds": true,
+        "archive_bytes": 9633,
+        "archive_sha256": "7428dbc7366602a5947162405c88207c617f8d2458a554b1f3b51b543d7b51f5",
+        "source_restored": true,
+        "retired_allocated_bytes": 1175552,
+        "retention": "pending364"
+      }
     },
     "private_numeric_template_editor": {
       "revision": "628909f4622de3c4c56688144775fbc62ad3b76b",

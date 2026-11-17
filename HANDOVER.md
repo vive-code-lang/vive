@@ -31,7 +31,11 @@ body-min, caller-domain, shadow and restore in one candidate cache. Two caches
 retired1695744allocated bytes. Separate0fb5 additive bump test1method0/.516s
 checks input2 Count err / caller-only Byte3 / restored Count err. Evidence362
 retains initial barriers/worker-name failures and corrected package/editor gates;
-that later bump unit is separate. No package-native/archive/corruption claim.
+that later bump unit is separate. Separate150c856/tools1cd native/archive gate passes14commands0/sixobservations
+(two reused Count/Byte histories through source/archivecold/reuse). Providerpath
+offlinebothconsumerbuilds; archive9633bytes exactSHA retained, sourcerestored.
+Fourhosts/two.so/archive/twocaches retired1175552allocated bytes. Retention364
+pending. No adversarialcorruption/performance/newfullclaim.
 
 Common native predicates integrated at a674: build0, seven focused GCC/Core/
 package-image gates0 and affected60Source methods0. Canonical D271/C283 f101e3b3
@@ -42,8 +46,9 @@ Jeff owns D273/C285. No cross-architecture or new full-suite claim. D272/C284 ad
 S-INFER-003; both HTML editions generated, static checks0,880 reviewed paths.
 No new native theorem, performance/size or minimum2x whole-agent gain follows.
 
-NEXT: #454 package-native/archive follow-up using maintained build/pack/artifact
-tools, exact Count/Byte wrappers and source-offline repeated consumer builds. Broad
+NEXT: independent closed-template arithmetic guard/false-publication packet
+with equally factored concrete controls: Count/Byte/fullword overflow, underflow,
+successfulzero and intermediate traps before multiplyzero/widening. Broad
 language/resources/concurrency and complete-agent gates remain open. Use focused
 checks during implementation and full regression at stable milestones.
 
