@@ -1,0 +1,51 @@
+{
+  "status": "Source attribution and independent expectations only, not target evidence",
+  "public_formal_packet_revision": "183d5be25c984fea024a7de6354e68643b1ed139",
+  "unchanged": {
+    "surface/tests/modules/public-envelope-returns/sources.py": {
+      "git_blob": "36e6f225dbcc80a8fdddac929ff8cabd231d267d",
+      "sha256": "b95b055cf36e34103cb11c2db67d72dedcfe236c660426527104b61b0666a47d"
+    },
+    "surface/tests/modules/public-envelope-returns/CASES.json": {
+      "git_blob": "bb4f958d294332bbee4f9465f094958563b64c11",
+      "sha256": "ab3ed2ff75f3bdfba8f57ff69ffdf95c942c8d77645359343f60ad2a8ca90825"
+    },
+    "surface/tests/modules/public-envelope-returns/NEGATIVES.json": {
+      "git_blob": "a46c8c3f7e1bb1f5a8fada3f07cc66cfb7f42cb0",
+      "sha256": "ebdb612d208dfb3e70bc283f2dda844e9c7e99ac6b4f0af4078f0b648b73dd94"
+    },
+    "surface/tests/modules/public-owning-consumers/sources.py": {
+      "git_blob": "4909c541ff58a1218d349bf36307c8842022b346",
+      "sha256": "8e966b796213793d462c4f8345d290e5bd45383711a5c2ad20ab902a2605f301"
+    },
+    "surface/tests/modules/public-owning-contracts/sources.py": {
+      "git_blob": "96e030511a80c56d34f4d79a89dd1c4f741568e6",
+      "sha256": "760fdbff60e1be2ee1149628c4edc54fdbcf83bd966765f49d8c5ddca0ce9020"
+    },
+    "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json": {
+      "git_blob": "fbbcdc8b22ae096ded84d9aa8eea84d5245bceb2",
+      "sha256": "ec22995f032ccba33654a1edfd55233a8be34738a8eed09366b959b4e1fc09da"
+    },
+    "surface/tests/modules/private-envelope-returns/NEIGHBORS.json": {
+      "git_blob": "1e7b5ebdb8ad61f37e871c747d18a2c0f0a40951",
+      "sha256": "b611c750daf0e64b7cabe4e751beedb01bdfa0a84a356ea65f5b73ee20e1f43a"
+    },
+    "surface/tests/modules/public-envelope-returns/host.c": {
+      "git_blob": "360d900b214f8b3775c7b821d4ed7e02a52300cf",
+      "sha256": "5b2cfbc9fdca0861363d8fd6ffa9a50fade62f13d1a39e378240927dcdb6d0af"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/provider.vive": {
+      "git_blob": "8de394c793594b7694ca65ab748ffdaa5731caf7",
+      "sha256": "282544aff1c7c5ba7896c38f33a8be76e41bba72206e833d6482a00f6a56895c"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.c": {
+      "git_blob": "6bbeca2ab61c04f9e76a7e43e9ef99b02a480c68",
+      "sha256": "2614b857f41c46d9b9f69a78b6a0bef6eb694b530e5db771a02f7291172ce24a"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.h": {
+      "git_blob": "fefc2dabc249c76e0595dc6d6582ce2e876f6199",
+      "sha256": "e59803aae97fa0ee96b1311a600b1494a595cf869595a73d42fa0081fdd94022"
+    }
+  },
+  "new_source": "sources.py helpers/selector contracts and all six publication rows authored independently; no generated Core/C/observations supply oracles"
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "public-nominal-returned-source-refusals-1",
+  "base": "candidate/public/imported/a",
+  "expected": "semantic refusal; freeze actual code/site on baseline, not unobserved diagnostic precedence",
+  "rows": [
+    {"id":"private-imported-callee","policy_replace":["pub relay(take report:","relay(take report:"],"reason":"caller may not import private Source callee"},
+    {"id":"private-local-callee-import","target":"local","client_replace":["f.forward(report,prefix_guard(post,gate),inner_guard(post,gate))","f.leaf(report,inner_guard(post,gate))"],"reason":"same-unit private target permission cannot make it importable"},
+    {"id":"private-public-signature-type","forward_replace":["pub domain Guard =","domain Guard ="],"reason":"public wrapper signature must close over public types"},
+    {"id":"missing-take","forward_replace":["forward(take held:","forward(held:"],"reason":"exact input type alone cannot grant transfer"},
+    {"id":"edit-not-take","forward_replace":["forward(take held:","forward(edit held:"],"reason":"edit access does not permit returned transfer"},
+    {"id":"alias-not-original-formal","forward_replace":["return p.relay(held,inner);","moved := held;\n  return p.relay(moved,inner);"],"reason":"original named take formal remains required; owning prefix may refuse before origin check"},
+    {"id":"consumed-formal","forward_replace":["return p.relay(held,inner);","done := p.finish(held,p.Guard(0),false);\n  return p.relay(held,inner);"],"reason":"previous consumption cannot be repeated; scalar-prefix eligibility may refuse earlier"},
+    {"id":"same-layout-nonexact","contract_append":"\npub sum OtherState { Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code) }\npub other_outcome(take owner:Dirty)->OtherState = flush_outcome;\n","client_replace":["w.flush_outcome(dirty)","w.other_outcome(dirty)"],"reason":"physical layout does not erase Source nominal identity"},
+    {"id":"second-owner","forward_append":"\npub two(take held:w.WriteState,take spare:w.Clean)->w.WriteState { done := w.close_clean(spare); return p.relay(held,p.Guard(0)); }\n","reason":"one ordinary envelope with scalar extras remains bounded"},
+    {"id":"provider-rebinding","forward_append":"\nsteal(take dirty:w.Dirty)->w.WriteState = flush_outcome;\n","reason":"only original writer_contract module binds its resource provider"},
+    {"id":"recursive","forward_replace":["return p.relay(held,inner);","return forward(held,before,inner);"],"reason":"existing acyclic validation remains authority"},
+    {"id":"mutual-recursive","forward_replace":["return p.relay(held,inner);","return other(held,before,inner);"],"forward_append":"\nother(take held:w.WriteState,before:Guard,inner:p.Guard)->w.WriteState { return forward(held,before,inner); }\n","reason":"existing mutual cycle refusal remains authority"}
+  ],
+  "retained_private_nominal_control": {
+    "path": "surface/tests/modules/private-envelope-returns/NEIGHBORS.json",
+    "id": "public-return-helper",
+    "expected": "still refuse public helper exposing private nominal"
+  },
+  "historical_additive_control": {
+    "path": "surface/tests/modules/public-envelope-returns/NEGATIVES.json",
+    "id": "public-source-call-return",
+    "old_status": "historical frozen refusal",
+    "new_status": "prospective additive admission under separate new gate; do not rewrite old packet"
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "schema": "public-nominal-returned-source-calls-1",
+  "status": "Independent prospective literals frozen before candidate admission/implementation/targets",
+  "entry": "run",
+  "input_order": [
+    "a",
+    "b",
+    "post",
+    "gate"
+  ],
+  "selector_contract": {
+    "00": "normal",
+    "01": "wrapper prefix trap before callee transfer",
+    "10": "inner callee trap (control validates inline)",
+    "11": "caller trap after successful returned call"
+  },
+  "source_profiles": [
+    {
+      "caller": "private",
+      "target": "local"
+    },
+    {
+      "caller": "private",
+      "target": "imported"
+    },
+    {
+      "caller": "public",
+      "target": "local"
+    },
+    {
+      "caller": "public",
+      "target": "imported"
+    }
+  ],
+  "chain_source_control": "materialize(caller=private/public,target=local,chain=True): private leaf returns imported public p.relay after scalar validation; no leaf-only rule",
+  "public_forward_api": {
+    "module": "writer_forward",
+    "profile": "scalar-0",
+    "functions": {
+      "forward": {
+        "parameters": [
+          [
+            "held",
+            "writer_contract.WriteState"
+          ],
+          [
+            "before",
+            "writer_forward.Guard"
+          ],
+          [
+            "inner",
+            "writer_policy.Guard"
+          ]
+        ],
+        "result": "writer_contract.WriteState",
+        "surface_only": true,
+        "access": {
+          "held": "take"
+        }
+      }
+    },
+    "domains": {
+      "writer_forward.Guard": [
+        0,
+        1
+      ],
+      "writer_policy.Guard": [
+        0,
+        1
+      ],
+      "writer_contract.Code": [
+        0,
+        63
+      ]
+    },
+    "resources": [
+      "writer_contract.Clean",
+      "writer_contract.Dirty",
+      "writer_contract.Uncertain"
+    ],
+    "sums": {
+      "writer_contract.WriteState": [
+        [
+          "Cleaned",
+          [
+            "writer_contract.Clean"
+          ]
+        ],
+        [
+          "DirtyLeft",
+          [
+            "writer_contract.Dirty",
+            "writer_contract.Code"
+          ]
+        ],
+        [
+          "NoReceipt",
+          [
+            "writer_contract.Uncertain",
+            "writer_contract.Code"
+          ]
+        ]
+      ]
+    },
+    "forbidden_api_keys": [
+      "native_words",
+      "record_words",
+      "records"
+    ],
+    "forbidden_api_types": [
+      "writer_forward.Tiny",
+      "writer_contract.DoneValue",
+      "writer_contract.Byte",
+      "writer_contract.Queued",
+      "writer_contract.Retry",
+      "writer_contract.ResolvedState"
+    ]
+  },
+  "client_api": {
+    "a": {
+      "module": "client_a",
+      "profile": "scalar-0",
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "a",
+              "writer_contract.Byte"
+            ],
+            [
+              "b",
+              "writer_contract.Byte"
+            ],
+            [
+              "post",
+              "Bool"
+            ],
+            [
+              "gate",
+              "client_a.Guard"
+            ]
+          ],
+          "result": "client_a.Score"
+        }
+      },
+      "domains": {
+        "writer_contract.Byte": [
+          0,
+          255
+        ],
+        "client_a.Guard": [
+          0,
+          1
+        ],
+        "client_a.Score": [
+          0,
+          63
+        ]
+      },
+      "absent": [
+        "resources",
+        "sums",
+        "records",
+        "record_words"
+      ],
+      "function_absent": [
+        "surface_only",
+        "access",
+        "native_words"
+      ]
+    },
+    "b": {
+      "module": "client_b",
+      "profile": "scalar-0",
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "a",
+              "writer_contract.Byte"
+            ],
+            [
+              "b",
+              "writer_contract.Byte"
+            ],
+            [
+              "post",
+              "Bool"
+            ],
+            [
+              "gate",
+              "client_b.Guard"
+            ]
+          ],
+          "result": "client_b.Score"
+        }
+      },
+      "domains": {
+        "writer_contract.Byte": [
+          0,
+          255
+        ],
+        "client_b.Guard": [
+          0,
+          1
+        ],
+        "client_b.Score": [
+          0,
+          1
+        ]
+      },
+      "absent": [
+        "resources",
+        "sums",
+        "records",
+        "record_words"
+      ],
+      "function_absent": [
+        "surface_only",
+        "access",
+        "native_words"
+      ]
+    }
+  },
+  "context_finalizers": {
+    "writer_contract.Clean": "writer_contract.drop_clean",
+    "writer_contract.Dirty": "writer_contract.drop_dirty",
+    "writer_contract.Uncertain": "writer_contract.drop_uncertain"
+  },
+  "native_owning_entry": {
+    "public_root": "writer_forward.vive",
+    "entry": "forward",
+    "modes": [
+      "inline",
+      "shared"
+    ],
+    "expected_after_Source_admission": "S_ENTRY",
+    "private_limit": "private helper native refusal may be visibility interception, not strong public ABI evidence"
+  },
+  "existing_effects": {
+    "path": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+    "git_blob": "fbbcdc8b22ae096ded84d9aa8eea84d5245bceb2",
+    "sha256": "ec22995f032ccba33654a1edfd55233a8be34738a8eed09366b959b4e1fc09da",
+    "lookup": "unique old row.id = effects_id; reuse actor_scenario/actions/model_flags and ENTIRE expected_native.actor; inputs/publications are authored here",
+    "reuse_fields": [
+      "actions",
+      "model_flags",
+      "expected_native.actor (entire object)"
+    ]
+  },
+  "rows": [
+    {"id":"normal-clean","inputs":[17,33,0,0],"actor_scenario":0,"effects_id":"clean-complete","failure_location":"none","clients":{"a":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0},"b":{"ok":true,"words":[1],"raw_words":[1],"elements_held":0}}},
+    {"id":"normal-unknown-consuming-Err7","inputs":[17,33,0,0],"actor_scenario":4,"effects_id":"unknown-zero-partial-release-error-seven","failure_location":"none; finish consumes Uncertain and represents release Err7","clients":{"a":{"ok":true,"words":[7],"raw_words":[7],"elements_held":0},"b":{"ok":true,"words":[0],"raw_words":[0],"elements_held":0}}},
+    {"id":"wrapper-before-transfer-trap","inputs":[17,33,0,1],"actor_scenario":0,"effects_id":"clean-complete","failure_location":"forward Tiny(before), before returned Source callee transfer","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"inner-dirty-trap","inputs":[17,33,1,0],"actor_scenario":1,"effects_id":"known-suffix-discard-seven","failure_location":"candidate relay/leaf Tiny(inner); control inline Tiny(inner)","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"caller-after-return-consuming-Err7-trap","inputs":[17,33,1,1],"actor_scenario":4,"effects_id":"unknown-zero-partial-release-error-seven","failure_location":"caller later_guard Tiny(gate), after successful forward return; cleanup consumes with Err7 but primary trap remains false","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}},
+    {"id":"opaque-selected-Code64","inputs":[17,33,0,0],"actor_scenario":8,"effects_id":"provider-selected-Code64","failure_location":"finish selected-field refinement during destructive match, after opaque Source return; no eager validation claim","clients":{"a":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0},"b":{"ok":false,"words":[],"raw_words":[987654321],"elements_held":0}}}
+  ],
+  "limits": [
+    "Only6selected contexts; effects/stimuli reused, not6new independent writer histories. Source profile/mode repetitions are observations.",
+    "New functional authority is ordinary checked Source returned-call composition with exact public stored nominal; it grants no additional provider/native/finalizer/import authority.",
+    "Control keeps original formal after scalar guards; candidate transfers through a visible Source call. Complete actor equality does not prove intermediate custody or helper entry.",
+    "Physical cleanup must protect selected owner before later traps; opaque Code64 is refined late at finish, preserving explicit formal-return control.",
+    "Preserve original S020 public-source-call-return refusal row as historical; later additive admission is a distinct gate.",
+    "No new actor, provider, ABI, mandatory runtime, generic carrier permission, grammar, stable rule, cost/token/performance/theorem claim."
+  ]
+}
