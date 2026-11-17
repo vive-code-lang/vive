@@ -2,24 +2,33 @@
 # Frequency-domain spatial positioning, FFmpeg (c) 2017 Paul B Mahol.
 places: word
 
-static for (name, symbol) in [(sr_cos, vsr_cosf), (sr_tan, vsr_tanf), (sr_root, vsr_sqrtf)]
-  extern c {name}_host input -> result = symbol
-  fn {name}_bits input -> result = {name}_host(input)?
-  fn name a:f32 -> value:f32
-    raw = {name}_bits(a.bits)?
-    fp.from_bits value raw ?
+static for (name, op) in [(sr_cos, cos), (sr_tan, tan), (sr_root, sqrt)]
+  private ambient {name}_native f32.native_expr op(x0)
+  fn name a:f32 -> value:f32 = {name}_native(a)?
+  fn {name}_bits input -> result
+    let value computed:f32
+    fp.from_bits value input ?
+    computed = name(value)?
+    result = computed.bits
 
-static for (name, symbol) in [(sr_atan, vsr_atan2f), (sr_hypot, vsr_hypotf), (sr_power, vsr_powf), (sr_min, vsr_fminf), (sr_max, vsr_fmaxf)]
-  extern c {name}_host a b -> result = symbol
-  fn {name}_bits a b -> result = {name}_host(a, b)?
-  fn name a b:f32 -> value:f32
-    raw = {name}_bits(a.bits, b.bits)?
-    fp.from_bits value raw ?
+static for (name, op) in [(sr_atan, atan2), (sr_hypot, hypot), (sr_power, pow), (sr_min, fmin), (sr_max, fmax)]
+  private ambient {name}_native f32.native_expr op(x0, x1)
+  fn name a b:f32 -> value:f32 = {name}_native(a, b)?
+  fn {name}_bits a b -> result
+    let x y value:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    value = name(x, y)?
+    result = value.bits
 
-# Where the source requests both functions, let libm evaluate them as a pair.
-extern c sr_trig_host angle -> sine cosine = vsr_sincosf
+# Keep the two projections in one native region. libm may round its paired
+# sin/cos routine differently from separately evaluated calls.
+private ambient project_angle f32.native_expr [sin(x0), cos(x0)]
 fn sr_trig angle -> sine cosine
-  sr_trig_host .. ?
+  let value sn cs:f32
+  fp.from_bits value angle ?
+  invoke project_angle value sn cs ?
+  sine, cosine = sn.bits, cs.bits
 
 private ambient multiply_add f32.expr x0 * x1 + x2
 private ambient stretch f32.expr x0 + x0 * x1
