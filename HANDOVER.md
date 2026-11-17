@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: Surface uses 577,444 eligible tokens against 846,883 Core (1.4666×) at `b4ecfd374`, leaving 154,003 for 2×. The 682 roots passed before the single PAM edit. The changed port passed stock FFmpeg comparisons and public native clocks on both hosts. Reserved hash-set performance on M5 remains open. [Corpus](surface/design/token-syntax/README.md) · [PAM timings](benchmarks/results/2026-11-16-surface-protocols/README.md#pam-tuple-validation-and-header-writing)
+Peer production checkpoint: All 682 roots pass at `df1a9929b`. Surface uses 576,884 eligible tokens against 846,883 Core (1.4680×), leaving 153,443 for 2×. All 36 benchmark workers retained their code after the subscript edits. The M5 reserved set remains open. [Corpus](surface/design/token-syntax/README.md) · [Subscript comparison](benchmarks/results/2026-11-16-surface-protocols/README.md#single-use-subscripts)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run

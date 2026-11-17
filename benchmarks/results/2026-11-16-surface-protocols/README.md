@@ -539,3 +539,9 @@ The native clock used the complete public info, encode and decode procedures. Ea
 | Decode | 0.992 | 0.979 | 0.906 | 0.900 |
 
 Both hosts also replayed truncation and short-capacity cases, comparing return status, published result words and the full sentinel-filled destination. The independent FFmpeg test passed 46 decoded frames, 14 encoded packets, 10 header forms, 31 malformed inputs and eight invalid encoder arguments. An indexed-table implementation retained the same accepted words but ran complete decode at 1.025× the previous Surface implementation on M5. The published family uses constant spellings at each instantiated site. Restore both experiments with `python3 scripts/artifacts.py restore logical-surface-pam-20261117 --from release`.
+
+## Single-use subscripts
+
+The checked procedure identifies an index's defining instruction and proves its physical place is dead after the access on both successors. A local assignment immediately before the access can then become its subscript expression. Each changed procedure was exported with concrete operands. Sixty-one procedures in 39 modules retained their direct worker C or both host objects. Eight retained their explicit local. All 682 roots passed. Among all 36 linked benchmark workers, seven changed C and produced byte-identical native objects on M5 and Xeon with their benchmark target flags. The other 29 emitted identical C.
+
+At [df1a9929b](https://github.com/vive-code-lang/vive/tree/df1a9929b56c620b38f51044f3809fe8018478d5), this removes 560 more tokens, giving **576,884 Surface / 846,883 Core (1.4680×)**. The remaining gap is **153,443 tokens**. Restore the comparisons with `python3 scripts/artifacts.py restore logical-surface-subscript-20261117 --from release`.

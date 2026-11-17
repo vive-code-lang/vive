@@ -1626,3 +1626,18 @@
 /pam/time.py
 /pam/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-subscript-20261117.tar.gz
+/subscript/Uses.lean
+/subscript/cost.txt
+/subscript/groups.json
+/subscript/held.json
+/subscript/kept.json
+/subscript/report.json
+/subscript/results-arm64.json
+/subscript/results-x86_64.json
+/subscript/roots.txt
+/subscript/suite-check/objects-arm64.json
+/subscript/suite-check/objects-x86_64.json
+/subscript/suite.json
+# end
