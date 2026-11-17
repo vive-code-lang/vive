@@ -1,0 +1,306 @@
+{
+  "schema": "public-numeric-source-schemes-forecast-1",
+  "status": "independent prospective packet; targets unrun",
+  "treatments": [
+    "candidate",
+    "concrete-control"
+  ],
+  "rows": [
+    {
+      "id": "count",
+      "root": "client_a",
+      "entry": "run_count",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "byte",
+      "root": "client_a",
+      "entry": "run_byte",
+      "inputs": [
+        17,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          255
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "choose-false",
+      "root": "client_a",
+      "entry": "run_choose",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "choose-true",
+      "root": "client_a",
+      "entry": "run_choose",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "adjust",
+      "root": "client_a",
+      "entry": "run_adjust",
+      "inputs": [
+        17,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          19
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "adjust-trap",
+      "root": "client_a",
+      "entry": "run_adjust",
+      "inputs": [
+        254,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "twin",
+      "root": "client_b",
+      "entry": "run_twin",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "hidden",
+      "root": "client_b",
+      "entry": "run_hidden",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      }
+    }
+  ],
+  "combined_graph": {
+    "root": "main",
+    "instances": 6,
+    "maximum_arguments": [
+      "client_a.Count",
+      "client_a.Byte",
+      "client_b.Twin",
+      "client_b.Hidden"
+    ],
+    "choose_arguments": [
+      "client_a.Count"
+    ],
+    "adjust_arguments": [
+      "client_a.Byte"
+    ],
+    "maximum_count_requests": 3,
+    "deferred_instances": 0
+  },
+  "scheme_headers": {
+    "maximum": {
+      "type_parameters": [
+        [
+          "T",
+          "NumericDomain"
+        ]
+      ],
+      "parameters": [
+        [
+          "a",
+          "T"
+        ],
+        [
+          "b",
+          "T"
+        ]
+      ],
+      "result": "T",
+      "checking": "per-closed-instance",
+      "surface_only": true
+    },
+    "choose": {
+      "type_parameters": [
+        [
+          "T",
+          "NumericDomain"
+        ]
+      ],
+      "parameters": [
+        [
+          "flag",
+          "Bool"
+        ],
+        [
+          "a",
+          "T"
+        ],
+        [
+          "b",
+          "T"
+        ]
+      ],
+      "result": "T",
+      "checking": "per-closed-instance",
+      "surface_only": true
+    },
+    "adjust": {
+      "type_parameters": [
+        [
+          "T",
+          "NumericDomain"
+        ]
+      ],
+      "parameters": [
+        [
+          "value",
+          "T"
+        ],
+        [
+          "extra",
+          "Offset"
+        ]
+      ],
+      "result": "T",
+      "checking": "per-closed-instance",
+      "surface_only": true
+    },
+    "deferred": {
+      "type_parameters": [
+        [
+          "T",
+          "NumericDomain"
+        ]
+      ],
+      "parameters": [
+        [
+          "n",
+          "T"
+        ]
+      ],
+      "result": "T",
+      "checking": "per-closed-instance",
+      "surface_only": true
+    }
+  },
+  "literal_admission": {
+    "deferred_byte": "admit",
+    "deferred_positive": "S_CONSTANT",
+    "both_call_orders": "S_CONSTANT",
+    "ordinary_operand_bump_at_positive": "previous actual0; forecastS_CONSTANT disproved",
+    "byte_append": "pub deferred_byte(n:Byte)->Byte { return lib.deferred(n); }",
+    "positive_append": "pub domain Positive=2..9; pub deferred_positive(n:Positive)->Positive { return lib.deferred(n); }"
+  },
+  "native_entry_refusals": [
+    "maximum",
+    "choose",
+    "adjust",
+    "deferred"
+  ],
+  "freshness": {
+    "mutation_old": "if a>b",
+    "mutation_new": "if a<b",
+    "old_graph_revision": "E_STALE/no-publication",
+    "header_api": "equal",
+    "graph_revision": "different",
+    "restore": "exact bytes"
+  },
+  "standalone_library_full_api_domains": {
+    "Offset": [
+      0,
+      2
+    ],
+    "T": [
+      0,
+      255
+    ]
+  },
+  "selected_scheme_domain_closure": {
+    "maximum": {},
+    "choose": {},
+    "adjust": {
+      "Offset": [
+        0,
+        2
+      ]
+    },
+    "deferred": {}
+  },
+  "preflight_negative_codes": {
+    "unknown-variable": "S_NAME",
+    "unknown-assignment": "S_NAME",
+    "unknown-call": "S_NAME",
+    "unknown-annotation": "S_TYPE",
+    "duplicate-binding": "S_DUPLICATE",
+    "branch-scope-escape": "S_NAME",
+    "loop-scope-escape": "S_NAME",
+    "private-auxiliary": "S_VISIBILITY",
+    "nonscalar-auxiliary": "S_UNSUPPORTED",
+    "declared-effect-reachability": "S_UNSUPPORTED",
+    "unused-private-unchanged": "S_INFERENCE"
+  },
+  "provider_preflight": {
+    "prerequisite": "actual raw_identity provider/interface admits; no target observation yet",
+    "source": "module provider_closure;\npub domain N=0..2;\nnative(x:N)->N = raw_identity;\npub deferred[T](n:T)->T { ignored:N := native(N(0)); return n; }\n",
+    "core": "proc raw_identity in x:word result?:word ok result err -\nstart:\n  set result x\n  return ok\n",
+    "expected_source_code": "S_UNSUPPORTED",
+    "reason": "unused public scheme reaches actual external provider"
+  },
+  "extra_import_refusal": {
+    "library_change": "pub deferred[T] -> deferred[T]",
+    "client_a_append": "pub private_import(n:Byte)->Byte { return lib.deferred(n); }",
+    "expected_code": "S_VISIBILITY"
+  }
+}
