@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MPEG-4 Parametric Stereo. FFmpeg aacps_common.c, copyright 2010 Alex Converse.
+import codebooks.vive
 places: word
 arithmetic wrapping
 
 extern c bits job width -> value = ff_vive_ps_bits
 extern c skip_bits job width = ff_vive_ps_skip
 extern c position job -> pos = ff_vive_ps_pos
-extern c delta_symbol job table -> delta = ff_vive_ps_vlc
+extern c delta_symbol job table width depth -> delta = ff_vive_ps_vlc
 extern c report job reason a b = ff_vive_ps_report
 extern c read_parameter job kind envelope band -> value = ff_vive_ps_read_parameter
 extern c write_parameter job kind envelope band value = ff_vive_ps_write_parameter
@@ -50,12 +51,18 @@ private fn parameters job kind envelope count previous_count quant -> ok
     table = dt
     if quant == 0
       table += 2
+  width = aac_sbr_book_width(table, 1)?
+  depth = 1
+  if table < 6
+    depth = 2
+  if table < 4
+    depth = 3
   value = 0
   band = 0
   while band < count
     if dt
       value = read_parameter(job, kind, previous, band)?
-    delta = delta_symbol(job, table)?
+    delta = delta_symbol(job, table, width, depth)?
     value += delta
     if kind >= 2
       value &= 7
