@@ -15,7 +15,7 @@ __attribute__((constructor)) static void select_cpu(void)
 
 #ifndef VIVE_FLOAT_CPU_ONLY
 static unsigned alias_calls[3], window_calls[3], denied[3], requant_calls, positive_escapes, negative_escapes;
-static unsigned stereo_calls, stereo_refused;
+static unsigned stereo_calls, stereo_refused, dct_calls[3], dct_refused;
 static uint64_t intensity_lines;
 static bool active;
 
@@ -26,6 +26,7 @@ void mpa_probe_end(void)
             alias_calls[2], window_calls[0], window_calls[1], window_calls[2], denied[0], denied[1]);
     fprintf(stderr, "REQUANT %u %u %u %u\n", requant_calls, positive_escapes, negative_escapes, denied[2]);
     fprintf(stderr, "STEREO %u %llu %u\n", stereo_calls, (unsigned long long)intensity_lines, stereo_refused);
+    fprintf(stderr, "DCT %u %u %u %u\n", dct_calls[0], dct_calls[1], dct_calls[2], dct_refused);
     active = false;
 }
 
@@ -116,6 +117,30 @@ bool __wrap_vive_mp3_antialias_float(uint8_t *plane, size_t len, uint8_t *scratc
     } else if (active) {
         assert(ok);
         alias_calls[*count == 0 ? 0 : *count == 1 ? 1 : 2]++;
+    }
+    return ok;
+}
+
+bool __real_vive_mp3_dct32_float(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                                 uint64_t, uint64_t *);
+bool __wrap_vive_mp3_dct32_float(const uint8_t *src, size_t ns, uint8_t *dst, size_t nd,
+                                 uint8_t *scratch, size_t nt, uint64_t profile, uint64_t *count)
+{
+    const bool reject = active && !dct_refused && getenv("VIVE_FLOAT_REFUSE");
+    if (reject) {
+        memset(dst, 0x5c, nd);
+        *count = 107;
+        assert(!fesetround(FE_UPWARD));
+    }
+    bool ok = __real_vive_mp3_dct32_float(src, ns, dst, nd, scratch, nt, profile, count);
+    if (reject) {
+        assert(!fesetround(FE_TONEAREST));
+        assert(!ok && *count == 107);
+        for (size_t i = 0; i < nd; ++i) assert(dst[i] == 0x5c);
+        dct_refused++;
+    } else if (active) {
+        assert(ok && profile < 3 && *count == 32);
+        dct_calls[profile]++;
     }
     return ok;
 }

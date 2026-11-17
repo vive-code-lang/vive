@@ -13,13 +13,12 @@ MPA = HERE.parent
 sys.path.insert(0, str(MPA.parents[2]))
 from ports.ffmpeg.mpaudio import check as registration
 from ports.ffmpeg.mpaudio.float.antialias_check import oracle
-from ports.ffmpeg.mpaudio.float.build import install_window_order, native_order, objects
+from ports.ffmpeg.mpaudio.float.build import REGISTERED, install_window_order, native_order, objects
 from ports.ffmpeg.mpaudio.float.spectrum import compare as compare_spectrum
 from ports.ffmpeg.mpaudio.scalefactors_check import intensity_fixture
 from ports.ffmpeg.mpaudio.spectral_registered_check import make_command
 
-SYMBOLS = ("vive_mp3_antialias_float", "vive_mp3_float_window", "vive_mp3_requant_float",
-           "vive_mp3_stereo_float")
+SYMBOLS = tuple("vive_" + name for name in REGISTERED)
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
 
@@ -142,6 +141,9 @@ def main():
                     stereo, = (line for line in pairs[-1][-1].splitlines() if line.startswith("STEREO "))
                     stereo_calls, intensity, stereo_refused = map(int, stereo.split()[1:])
                     assert not stereo_refused and (codec == "mp3float" or stereo_calls == 0)
+                    dct, = (line for line in pairs[-1][-1].splitlines() if line.startswith("DCT "))
+                    dct_counts = [int(word) for word in dct.split()[1:]]
+                    assert not dct_counts[-1] and bool(sum(dct_counts[:3])) == (codec == "mp3float")
                     if codec == "mp3float":
                         assert sum(counts[0:3]) and sum(counts[3:6])
                         assert bool(counts[3]) == (cpu == "scalar") and bool(sum(counts[4:6])) == (cpu == "default")
@@ -151,7 +153,7 @@ def main():
                     rows.append(dict(input=label, codec=codec, format=fmt, cpu=cpu, status=status, pcm_bytes=len(pcm),
                                      packet_frame_owner_end=trace[-1], requant=rq_calls, escapes=[positive, negative],
                                      antialias=counts[:3], window=counts[3:6],
-                                     stereo=stereo_calls, intensity_lines=intensity))
+                                     stereo=stereo_calls, intensity_lines=intensity, dct=dct_counts[:3]))
         for scalar in (False, True):
             for codec in ("mp3float", "mp3"):
                 pcm = decode(stock / "ffmpeg", path, codec, scalar)
@@ -166,6 +168,7 @@ def main():
         assert allowed[:3] == denied[:3] and any(
                x.startswith("DSP ") and x.endswith(" 1 1") for x in denied[-1].splitlines())
         assert any(x.startswith("REQUANT ") and x.endswith(" 1") for x in denied[-1].splitlines())
+        assert any(x.startswith("DCT ") and x.endswith(" 1") for x in denied[-1].splitlines())
     assert any(row["intensity_lines"] for row in rows)
     intensity_control = registration.api(stock_api, "mp3float", "fltp", authored, work)
     for exe in (observed_api, san_api):
@@ -203,7 +206,7 @@ def main():
                   configuration=subprocess.check_output([checked / "ffmpeg", "-version"], text=True).splitlines()[2],
                   direct_asan_ubsan=direct_report, registered_imports=imports, spectral=spectra, api=rows,
                   missing_minimp3=[p.name for p in external if not p.is_file()],
-                  cli_comparisons=len(inputs)*4, refusal=["first escape conversion", "first active granule", "first joint stereo", "first window", "frame allocation"],
+                  cli_comparisons=len(inputs)*4, refusal=["first escape conversion", "first active granule", "first joint stereo", "first DCT", "first window", "frame allocation"],
                   sanitized=["registered mp3float translation unit", "checked DSP exports", "API client", "counter wrappers"],
                   fate=fate,
                   source_only_mutations=mutations)

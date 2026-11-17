@@ -1,11 +1,9 @@
 # Registered Layer III binary32 DSP
 
 Both registered Layer III decoders share the checked packet reader. In
-`mp3float`, Surface also requantizes the spectral coefficients, computes
-joint stereo and antialias butterflies, and applies the 32-sample synthesis
-window. Fixed and float stereo share the band traversal and cutoffs. Each uses
-its own sample arithmetic. Upstream still computes float IMDCT and DCT32
-and owns the public frames. [Stereo](../stereo.vive)
+`mp3float`, Surface also requantizes the spectral coefficients, computes joint stereo,
+antialias butterflies and DCT32, and applies the 32-sample synthesis window. Fixed and float stereo share the band traversal and cutoffs. Each uses
+its own sample arithmetic. Upstream still computes float IMDCT and owns the public frames. [Stereo](../stereo.vive)
 
 The scalar build probe measures whether the FFmpeg C compiler contracts a
 multiply and add, and whether it negates a completed dot product. These choices
@@ -16,7 +14,7 @@ callbacks. The checked window also implements the x86 SSE partial sums and
 the AArch64 NEON order, which alternates two fused products at each tap.
 [Arithmetic probe](scalar_order.c) · [Checked window](window.vive)
 
-The decoder's selected DCT32 supplies a new block. Checked code reads
+The selected DCT32 callback determines the checked butterfly ordering. [DCT32](dct32/dct32.vive) supplies a new block. Checked code reads
 that block and the previous ring history without modifying either. The adapter
 commits both copies of the block, the next ring offset and the strided PCM
 only after the whole slot succeeds. FFmpeg retains its original callbacks for

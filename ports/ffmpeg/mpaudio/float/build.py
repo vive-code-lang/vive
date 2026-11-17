@@ -11,6 +11,17 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
+# The decoder imports these roots. Each .o retains a stable name for the
+# differential client, which substitutes individual arithmetic controls.
+REGISTERED = {
+    "mp3_antialias_float": ("antialias", HERE / "antialias.vive"),
+    "mp3_requant_float": ("requant", HERE / "requant.vive"),
+    "mp3_stereo_float": ("stereo", HERE.parent / "stereo.vive"),
+    "mp3_dct32_float": ("dct32", HERE / "dct32/dct32.vive"),
+    "mp3_float_window": ("window", HERE / "window.vive"),
+}
+
+
 @cache
 def scalar_order(cc, flags, runner):
     """Observe contraction and signed zero using exactly the native compiler."""
@@ -50,12 +61,10 @@ def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=
     runtime = runtime or core / "runtime"
     order = native_order(cc)
     pair = "mp3_aa_pair_fused" if order and order[0] else "mp3_aa_pair_split"
-    arithmetic = [("butterfly", butterfly or HERE / "butterfly.vive", pair, "vive_mp3_aa_pair"),
-                  ("window", window or HERE / "window.vive", "mp3_float_window", "vive_mp3_float_window"),
-                  ("requant", requant or HERE / "requant.vive", "mp3_requant_float", "vive_mp3_requant_float"),
-                  ("stereo", HERE.parent / "stereo.vive", "mp3_stereo_float", "vive_mp3_stereo_float")]
-    layout = HERE / "antialias.vive"
-    sources = [("antialias", layout, "mp3_antialias_float", "vive_mp3_antialias_float"), *arithmetic]
+    sources = [("butterfly", butterfly or HERE / "butterfly.vive", pair, "vive_mp3_aa_pair")]
+    overrides = {"window": window, "requant": requant}
+    for name, (unit, source) in REGISTERED.items():
+        sources.append((unit, overrides.get(unit) or source, name, "vive_" + name))
     flags = ["-std=c11", "-O3", "-fPIC", "-fno-fast-math", "-frounding-math", "-ffp-contract=off"]
     if sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
@@ -65,7 +74,7 @@ def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=
         emitted = out / (unit + ".c")
         obj = emitted.with_suffix(".o")
         with emitted.open("w") as stream:
-            grant = ["--trust-foreign-module", layout] if source == layout else []
+            grant = ["--trust-foreign-module", source] if unit == "antialias" else []
             subprocess.run([compiler, "export", source, procedure, symbol, *grant], stdout=stream, check=True)
         subprocess.run([cc, *flags, "-I", runtime, "-c", emitted, "-o", obj], check=True)
         compiled.append(obj)
@@ -75,5 +84,6 @@ def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=
 def append(out, core, cc, *, native=None, runtime=None):
     shutil.copyfile(HERE / "adapter.h", out / "include/vive_mpaudio_float.h")
     install_window_order(out / "include", cc)
+    shutil.copyfile(HERE / "dct32/dct32_adapter.h", out / "include/vive_mp3_dct32.h")
     compiled = objects(out / "float", core, cc, native=native, runtime=runtime)
     subprocess.run(["ar", "rcs", out / "libvive_mpaudio.a", *compiled], check=True)

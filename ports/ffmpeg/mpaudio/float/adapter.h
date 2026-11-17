@@ -2,6 +2,7 @@
 /* Included after FFmpeg defines the decoder and its DSP callback table. */
 #include "libavutil/mem_internal.h"
 #include "mp3_window_order.h"
+#include "vive_mp3_dct32.h"
 
 bool vive_mp3_antialias_float(uint8_t *, size_t, uint8_t *, size_t, uint64_t,
                               uint64_t, uint64_t, uint64_t *);
@@ -62,7 +63,8 @@ static int vive_mp3_float_slot(MPADecodeContext *s, int ch, int slot, float *pcm
     const int path = mp3_window_order(scalar, stride);
     if (path < 0)
         return 0;
-    s->mpadsp.dct32_float(dct, s->sb_samples[ch][slot]);
+    if (!vive_mp3_dct32_block(&s->mpadsp, s->sb_samples[ch][slot], dct, output))
+        return 0;
     if (!vive_mp3_float_window((const uint8_t *)history, 512 * sizeof(float),
                                (const uint8_t *)dct, 32 * sizeof(float),
                                (const uint8_t *)ff_mpa_synth_window_float, 768 * sizeof(float),

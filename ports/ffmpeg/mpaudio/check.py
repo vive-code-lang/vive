@@ -73,7 +73,6 @@ def clients(root, cc, temp, sanitize):
         extra = link_flags(build)
         obj = []
         if probe:
-            extra.remove("-lvive_mpaudio")
             obj.append(HERE / "registered_probe.c")
             for name in EXPORTS:
                 dest = temp / (mode + "-" + name + ".o")
