@@ -7,40 +7,10 @@
 VIVE_FIR_HOST(sincsrc)
 VIVE_FIR_TABLE_SOURCE(sincsrc, sincsrc, SincContext, n, coeffs)
 
-#define VSINC_UNARY(name, op) \
-bool name(uint64_t in, uint64_t *bits) \
-{ *bits = av_float2int(op(av_int2float(in))); return true; }
-VSINC_UNARY(vsinc_logf, logf)
-VSINC_UNARY(vsinc_sinf, sinf)
-VSINC_UNARY(vsinc_sqrtf, sqrtf)
-VSINC_UNARY(vsinc_ceilf, ceilf)
-VSINC_UNARY(vsinc_expf, expf)
-VSINC_UNARY(vsinc_exp, exp)
-#undef VSINC_UNARY
-
-bool vsinc_magnitude_log(uint64_t in, uint64_t *bits)
+bool vsinc_invalid_magnitude(uint64_t bits)
 {
-    float x = av_int2float(in);
+    float x = av_int2float(bits);
     av_assert0(x >= 0);
-    *bits = av_float2int(logf(x));
-    return true;
-}
-
-bool vsinc_sincosf(uint64_t in, uint64_t *sine, uint64_t *cosine)
-{
-    float a = av_int2float(in);
-    *cosine = av_float2int(cosf(a));
-    *sine = av_float2int(sinf(a));
-    return true;
-}
-bool vsinc_powf(uint64_t a, uint64_t b, uint64_t *bits)
-{
-    *bits = av_float2int(powf(av_int2float(a), av_int2float(b)));
-    return true;
-}
-bool vsinc_atan2f(uint64_t a, uint64_t b, uint64_t *bits)
-{
-    *bits = av_float2int(atan2f(av_int2float(a), av_int2float(b)));
     return true;
 }
 bool vsinc_bessel(uint64_t in, uint64_t *bits)

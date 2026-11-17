@@ -1,0 +1,1 @@
+{"ambient":{"op":{"expressionCall":{"policy":"nativeCall","p":"binary64","formula":{"binary":{"rhs":{"select":{"yes":{"input":{"index":1}},"rhs":{"bits":{"value":"0"}},"op":"ge","no":{"neg":{"arg":{"input":{"index":1}}}},"lhs":{"input":{"index":1}}}},"op":"add","lhs":{"input":{"index":0}}}}}}}}

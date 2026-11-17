@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+private ambient circle f32.native_expr [sin(x0), cos(x0)]
+private ambient coordinates f64.native_expr [x1 + from_u32(x2), x0 * x1 + from_f32(x3), x0 - from_u32(x2)]
+
+fn circle_bits angle -> sine cosine
+  let x s c:f32
+  fp.from_bits x angle ?
+  s, c = circle(x)?
+  sine, cosine = s.bits, c.bits
+
+fn position_bits first second count sample -> a b c
+  let x y r s t:f64, z:f32
+  fp.from_bits x first
+  fp.from_bits y second
+  fp.from_bits z sample ?
+  invoke coordinates x y count z r s t ?
+  a, b, c = r.bits, s.bits, t.bits

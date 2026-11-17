@@ -15,10 +15,11 @@ PORT = HERE.parent
 ROOT = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import prepare
+from source_overlay import apply_source_patch, source_paths
 from flac_build import library as flac_library, REGISTERED as FLAC_DECODE_ROOTS
 from flac_encode_build import library as flac_encoder_library, REGISTERED_ROOTS as FLAC_ENCODE_ROOTS
 from h264_idct_build import NAMES as IDCT_NAMES, BLOCK_NAMES, library as idct_library
-from h264_nal_build import library as nal_library
+from h264_nal_build import NAMES as NAL_NAMES, library as nal_library
 from h264_pred_build import ENTRIES as PRED_NAMES, library as pred_library
 from ima_build import library as ima_library
 from pcm24_build import library as pcm24_library
@@ -46,6 +47,7 @@ from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
+from upstream.provider_install import install as install_providers
 from upstream.packages import add_native_options, discover_packages
 
 PACKAGES = discover_packages()
@@ -65,7 +67,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 NATIVE_PREREQUISITES = ("../srt/native-device-packet", "../srt/native-end-time")
 CODEC_PATCHES = ("qtrle_encode",)
-UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
+UPSTREAM_FIXES = ("checkasm-library-deps", "img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
                   *SWR_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
@@ -82,7 +84,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",),
            "libavcodec/adpcm": () if "adpcm_family" in PATCHES else ("decode_ima_wav_plane",),
-           "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
+           "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": NAL_NAMES,
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
            "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_registered_coefficients",),
            "libavcodec/h264_slice": CHROMA_NAMES,
@@ -116,54 +118,6 @@ def source_patches():
     return [HERE / (name + ".patch") for name in names]
 
 
-def source_paths(patches, directory, env):
-    stats = run("git", "apply", "--numstat", "-z", "--exclude=configure", *patches,
-                cwd=directory, env=env, stdout=subprocess.PIPE, text=True).stdout
-    return {entry.split("\t", 2)[2] for entry in stats.split("\0") if entry}
-
-
-def apply_source_patch(stock, tree, patch, env):
-    command = ["git", "apply", "--exclude=configure", patch]
-    direct = subprocess.run(command, cwd=tree, env=env, capture_output=True)
-    if direct.returncode == 0:
-        return
-    # Two independently qualified replacements can change each other's patch
-    # context. Merge each change against its original upstream file. A real
-    # disagreement must be resolved in the provider patches.
-    paths = source_paths([patch], tree, env)
-    with tempfile.TemporaryDirectory(dir=tree.parent) as temp:
-        variant = Path(temp)
-        for name in paths:
-            (variant / name).parent.mkdir(parents=True, exist_ok=True)
-            if (stock / name).is_file():
-                shutil.copyfile(stock / name, variant / name)
-        base_apply = subprocess.run(command, cwd=variant, env=env, capture_output=True)
-        if base_apply.returncode:
-            raise ValueError(f"{patch}: {direct.stderr.decode()}{base_apply.stderr.decode()}")
-        replacements = {}
-        for name in paths:
-            base, current, incoming = stock / name, tree / name, variant / name
-            if all(path.is_file() for path in (base, current, incoming)):
-                merged = subprocess.run(["git", "merge-file", "-p", current, base, incoming],
-                                        stdout=subprocess.PIPE)
-                if merged.returncode:
-                    raise ValueError(f"{patch}: conflicting source changes in {name}")
-                replacements[current] = merged.stdout
-                continue
-            original, ours, theirs = (path.read_bytes() if path.is_file() else None
-                                      for path in (base, current, incoming))
-            if ours == theirs or theirs == original:
-                continue
-            if ours != original:
-                raise ValueError(f"{patch}: conflicting addition or removal of {name}")
-            replacements[current] = theirs
-        for current, contents in replacements.items():
-            if contents is None:
-                current.unlink()
-            else:
-                current.write_bytes(contents)
-
-
 def apply_patches(stock, src, out, *, features=None, patches=None):
     # Each option describes a change relative to stock configure or its named
     # prerequisite. Merge those changes without losing the other options.
@@ -193,10 +147,12 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
             (directory / path).parent.mkdir(parents=True, exist_ok=True)
             if (stock / path).is_file():
                 shutil.copyfile(stock / path, directory / path)
+        bases = {HERE / (PATCHES[name] + ".patch"): (HERE / (PATCHES[parent] + ".patch"),)
+                 for name, parent in PATCH_BASE.items()}
         conflicts = []
         for patch in patches:
             try:
-                apply_source_patch(stock, directory, patch, env)
+                apply_source_patch(stock, directory, patch, env, bases.get(patch, ()))
             except ValueError as failure:
                 conflicts.append(str(failure))
         if conflicts:
@@ -210,10 +166,11 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
         shutil.copyfile(merged, src / "configure")
 
 
-def libraries(out, compiler, cc):
-    link = out / "link"
-    link.mkdir(exist_ok=True)
-    standalone = out / "standalone"
+def libraries(out, compiler, cc, jobs=1):
+    generations = out / "native-libraries"
+    generations.mkdir(exist_ok=True)
+    link = Path(tempfile.mkdtemp(prefix="build-", dir=generations))
+    standalone = link / "standalone"
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
     for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
@@ -236,8 +193,18 @@ def libraries(out, compiler, cc):
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
     volume_library(link, compiler, cc, PORT / "volume.vive")
-    for package in PACKAGES:
-        package.library(link, compiler, cc, ROOT / "core/runtime")
+    install_providers(PACKAGES, PORT, link, compiler, cc, ROOT / "core/runtime", jobs)
+    active = out / "link"
+    if active.is_dir() and not active.is_symlink():
+        active.rename(generations / ("prior-" + link.name))
+    pointer = link / "active"
+    pointer.symlink_to(os.path.relpath(link, out))
+    os.replace(pointer, active)
+    public_standalone = out / "standalone"
+    if public_standalone.is_dir() and not public_standalone.is_symlink():
+        public_standalone.rename(generations / ("standalone-" + link.name))
+    if not public_standalone.is_symlink():
+        public_standalone.symlink_to("link/standalone")
     return link
 
 
@@ -339,10 +306,10 @@ def build(args):
         ldflags = list(sdl_rpath)
         if mode == "vive":
             apply_patches(stock, src, out)
-            link = libraries(out, args.native_c.resolve(), args.cc)
+            link = libraries(out, args.native_c.resolve(), args.cc, args.jobs)
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
-            includes = [link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
+            includes = [link / "provider-headers", link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
                         *(PORT / package.directory for package in PACKAGES)]
             flags += [*("--enable-libvive-" + name for name in PATCHES),

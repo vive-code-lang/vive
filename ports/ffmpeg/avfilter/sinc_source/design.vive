@@ -11,19 +11,17 @@ private ambient signed_float f32.from_i32
 private ambient truncate f32.trunc_i32
 private ambient kaiser_cubic f32.native_expr ((x0 * x1 + x2) * x1 + x3) * x1 + x4
 private ambient interpolate f32.native_expr x0 + (x1 - x0) * (x2 - x3)
-private ambient low_beta f32.native_expr bits(0x3f158c2a) * x0 + bits(0x3da1815a) * x1
+private ambient transition_band f32.native_expr log(x0) / bits(0x3f317218)
+private ambient low_beta f32.native_expr bits(0x3f158c2a) * pow(x0, bits(0x3ecccccd)) + bits(0x3da1815a) * x0
 private ambient high_order f64.native_expr ((bits(0x3f48ab3ea0000000) - bits(0x3ef08b349c54e2ee) * x0) * x0 + bits(0x3fe3fe6120000000)) * x0 + bits(0x3fafad4be0000000)
 private ambient low_order f64.native_expr x0 / bits(0x402cb6d30de3cc51)
 private ambient align_half f32.native_expr x0 * x1 + bits(0x3f000000)
 private ambient offset_half f32.native_expr x0 - bits(0x3f000000) * x1
-private ambient window_argument f32.native_expr bits(0x3f800000) - x0 * x0
+private ambient tap_count f32.native_expr ceil(x0 / x1 + bits(0x3f800000))
+private ambient sinc_weight f32.native_expr sin(x0 * x1) / x1
+private ambient window_radius f32.native_expr sqrt(bits(0x3f800000) - x0 * x0) * x1
 private ambient angle f64.native_expr x0 * bits(0x400921fb54442d18)
 
-extern c log_bits bits -> value = vsinc_logf
-extern c power_bits a b -> value = vsinc_powf
-extern c ceil_bits bits -> value = vsinc_ceilf
-extern c sin_bits bits -> value = vsinc_sinf
-extern c sqrt_bits bits -> value = vsinc_sqrtf
 extern c bessel_bits bits -> value = vsinc_bessel
 
 # Four coefficients per log2 transition band. The last coefficient in each
@@ -60,10 +58,7 @@ private fn kaiser att cutoff width:f32 -> value:f32
     fp.from_bits half 0x3f000000 ?
     fp.from_bits scale 0x3a03126f ?
     ratio = width * half / cutoff / scale
-    log = log_bits(ratio.bits)?
-    fp.from_bits realm log ?
-    fp.from_bits scale 0x3f317218 ?
-    realm /= scale
+    invoke transition_band ratio realm ?
     # A subnormal cutoff can make the transition ratio infinite.
     invoke native_f32_trunc_i32 realm row ?
     invoke signed_float row whole ?
@@ -79,14 +74,12 @@ private fn kaiser att cutoff width:f32 -> value:f32
     return
   fp.from_bits lower 0x41a7ae14 ?
   ratio = att - lower
-  power = power_bits(ratio.bits, 0x3ecccccd)?
-  fp.from_bits upper power ?
-  invoke low_beta upper ratio value ?
+  invoke low_beta ratio value ?
 
 # The high-pass design is evaluated first and passes its beta to the low-pass
 # design. Explicit tap counts bypass automatic sizing and passband rounding.
 fn sinc_plan rate freq transition requested attenuation beta rounded -> cutoff effective taps invalid
-  let nyquist frequency half width att b shape value one lanes:f32
+  let nyquist frequency half width att b shape value lanes estimate:f32
   let nearest length, wide order:f64
   fp.of_word nyquist rate
   fp.from_bits half 0x3f000000 ?
@@ -99,7 +92,6 @@ fn sinc_plan rate freq transition requested attenuation beta rounded -> cutoff e
   if !fc || fc >= 0x3f800000 return fc, beta, 0, 0
   fp.from_bits att attenuation ?
   fp.from_bits b beta ?
-  fp.from_bits one 0x3f800000 ?
   if transition & 0x7fffffff
     fp.from_bits width transition ?
     width /= nyquist
@@ -119,10 +111,8 @@ fn sinc_plan rate freq transition requested attenuation beta rounded -> cutoff e
     invoke widen b wide ?
     invoke high_order wide order ?
   invoke narrow order shape ?
-  value = shape / width + one
-  ceiled = ceil_bits(value.bits)?
-  fp.from_bits shape ceiled ?
-  invoke native_f32_trunc_i32 shape count ?
+  invoke tap_count shape width estimate ?
+  invoke native_f32_trunc_i32 estimate count ?
   if count >> 63 || count < 11
     count = 11
   if count > 32767
@@ -149,7 +139,7 @@ fn sinc_taps edit dst:mutbytes cutoff beta big
   count = dst.len >> 2
   if !count return
   m = count - 1
-  let fc b fm half one mult span pos z x y arg tap weight:f32
+  let fc b fm half one mult span pos z x y tap weight:f32
   let one64 normalizer norm d angle64 win rawtap product result:f64
   fp.from_bits fc cutoff ?
   fp.from_bits b beta ?
@@ -170,17 +160,11 @@ fn sinc_taps edit dst:mutbytes cutoff beta big
     invoke angle d angle64 ?
     invoke narrow angle64 x ?
     y = z * span
-    tap = fc
     if x.bits & 0x7fffffff
-      arg = fc * x
-      sine = sin_bits(arg.bits)?
-      fp.from_bits tap sine ?
-      tap /= x
-      drop arg
-    invoke window_argument y arg ?
-    root = sqrt_bits(arg.bits)?
-    fp.from_bits weight root ?
-    weight *= b
+      invoke sinc_weight fc x tap ?
+    else
+      tap = fc
+    invoke window_radius y b weight ?
     win = i0(weight)?
     invoke widen tap rawtap ?
     product = win * norm
@@ -189,7 +173,7 @@ fn sinc_taps edit dst:mutbytes cutoff beta big
     invoke narrow result weight ?
     dst.u32(big)[i << 2] = weight.bits
     dst.u32(big)[(m - i) << 2] = weight.bits
-    drop z, x, arg, d, angle64, rawtap, weight
+    drop z, x, tap, d, angle64, rawtap, weight
 
 private fn invert edit data:mutbytes big
   count = data.len >> 2

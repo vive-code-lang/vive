@@ -28,7 +28,12 @@
 +#include <ctb_adapter.h>
 +#else
  static void copy_CTB(uint8_t *dst, const uint8_t *src, int width, int height,
-@@ -478,2 +482,3 @@
+@@ -473,7 +477,8 @@
+             sao->type_idx[c_idx] = SAO_APPLIED;
+             break;
+         }
+         }
+     }
  }
 +#endif
  

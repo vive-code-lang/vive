@@ -6,11 +6,11 @@ places: word
 places dst:mutbytes
 arithmetic wrapping
 
-extern c fir_cos bits -> value = vfir_cos64
-extern c fir_sin bits -> value = vfir_sin64
-extern c fir_exp bits -> value = vfir_exp64
-extern c fir_cosh bits -> value = vfir_cosh64
-extern c fir_pow32 base exponent -> value = vfir_pow32
+private ambient cosine f64.native_expr cos(x0)
+private ambient sine f64.native_expr sin(x0)
+private ambient exponential f64.native_expr exp(x0)
+private ambient hyperbolic_cosine f64.native_expr cosh(x0)
+private ambient cube f32.native_expr pow(x0, bits(0x40400000))
 
 private ambient add_term f64.native_expr x0 + x1 * x2
 private ambient sub_term f64.native_expr x0 - x1 * x2
@@ -47,10 +47,6 @@ private fn phase multiple, n span:f64 -> angle:f64
   fp.of_word factor multiple
   angle = factor * pi * n / span
 
-private fn cosine angle:f64 -> value:f64
-  raw = fir_cos(angle.bits)?
-  fp.from_bits value raw
-
 private fn cosine_series first last, n span:f64 -> value:f64
   let acc weight angle wave next:f64
   raw = harmonics[first]
@@ -58,7 +54,7 @@ private fn cosine_series first last, n span:f64 -> value:f64
   for j in 1..last
     multiple = j << 1
     angle = phase(multiple, n, span)?
-    wave = cosine(angle)?
+    invoke cosine angle wave ?
     raw = harmonics[first + j]
     fp.from_bits weight raw
     if j & 1
@@ -84,8 +80,7 @@ private fn parzen x:f64 -> value:f64
     else
       side = two * x - one
     fp.convert arg side
-    bits = fir_pow32(arg.bits, 0x40400000)?
-    fp.from_bits power bits ?
+    invoke cube arg power ?
     power += power
     if !(x.bits >> 63)
       power = -power
@@ -106,7 +101,7 @@ private fn window_point kind index endIndex, n span:f64 -> value:f64
     return
   if kind == 1 || kind == 11
     angle = phase(2, n, span)?
-    wave = cosine(angle)?
+    invoke cosine angle wave ?
     if kind == 1
       value = half * (one - wave)
       return
@@ -132,16 +127,14 @@ private fn window_point kind index endIndex, n span:f64 -> value:f64
   if kind == 9 || kind == 12
     if kind == 9
       angle = phase(1, n, span)?
-      raw = fir_sin(angle.bits)?
-      fp.from_bits value raw
+      invoke sine angle value ?
       return
     x = two * n / span - one
     if !(x.bits & 0x7fffffffffffffff)
       value = one
       return
     angle = pi * x
-    raw = fir_sin(angle.bits)?
-    fp.from_bits wave raw
+    invoke sine angle wave ?
     value = wave / angle
     return
   if kind == 13
@@ -150,8 +143,7 @@ private fn window_point kind index endIndex, n span:f64 -> value:f64
     fp.from_bits scale 0x3fd999999999999a
     x = (n - mid) / (scale * span / two)
     arg = -half * (x * x)
-    raw = fir_exp(arg.bits)?
-    fp.from_bits value raw
+    invoke exponential arg value ?
     return
   if kind == 14
     let mid32 n32 delta32:f32
@@ -168,7 +160,7 @@ private fn window_point kind index endIndex, n span:f64 -> value:f64
     if distance.bits >= x.bits
       fp.from_bits scale 0x3fe6666666666666
       angle = pi * (distance - x) / (scale * mid)
-      wave = cosine(angle)?
+      invoke cosine angle wave ?
       value = half * (one + wave)
       return
     value = one
@@ -179,9 +171,8 @@ private fn window_point kind index endIndex, n span:f64 -> value:f64
     mag = arg.bits & 0x7fffffffffffffff
     fp.from_bits distance mag
     angle = pi * distance
-    wave = cosine(angle)?
-    raw = fir_sin(angle.bits)?
-    fp.from_bits result raw
+    invoke cosine angle wave ?
+    invoke sine angle result ?
     invoke bohman_weight distance wave result value ?
     return
   arg = two * (x - half)
@@ -199,8 +190,7 @@ private fn window_point kind index endIndex, n span:f64 -> value:f64
     fp.from_bits distance mag
     fp.of_word scale 6
     x = -scale * distance
-    raw = fir_exp(x.bits)?
-    fp.from_bits value raw
+    invoke exponential x value ?
     return
   fp.of_word value 0
 
@@ -211,8 +201,7 @@ private fn dolph dst endIndex big, span:f64
   fp.of_word one 1
   fp.from_bits attenuation 0x401e6752e8a84ed4
   angle = attenuation / span
-  bits = fir_cosh(angle.bits)?
-  fp.from_bits b bits
+  invoke hyperbolic_cosine angle b ?
   c = one - one / (b * b)
   fp.of_word norm 0
   remaining = (endIndex >> 1) + 1

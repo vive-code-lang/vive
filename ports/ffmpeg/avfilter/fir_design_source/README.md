@@ -5,7 +5,8 @@ window, tap count, frame size and sample rate options. [design.vive](design.vive
 parses each list through FFmpeg's numeric reader, checks the frequency points,
 selects the FFT size and interpolates the complex response. It mirrors and
 normalizes the inverse transform and applies the selected window. FFmpeg owns
-the option table, allocator and inverse FFT. The sine and cosine calls use libm.
+the option table, allocator and inverse FFT. A grouped native expression computes the real and imaginary components together,
+so the compiler can select the platform's paired sine and cosine routine.
 
 [The FIR source modules](../fir_sources/) provide the 21 windows, format
 negotiation, frame allocation and transfer, timestamp progression and EOF.

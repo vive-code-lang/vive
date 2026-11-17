@@ -2,6 +2,22 @@
  * Including the pinned source exposes both static helpers to the same probe. */
 #include "libavcodec/h2645_parse.c"
 
+static int prefix_diagnostics;
+static void prefix_log(void *ctx, int level, const char *fmt, va_list args)
+{
+    prefix_diagnostics += level == AV_LOG_ERROR;
+}
+
+int probe_length(const uint8_t *data, int size, int width, int *cursor, int *diagnostics)
+{
+    prefix_diagnostics = 0;
+    av_log_set_callback(prefix_log);
+    int result = get_nalsize(width, data, size, cursor, NULL);
+    av_log_set_callback(av_log_default_callback);
+    *diagnostics = prefix_diagnostics;
+    return result;
+}
+
 static void setup(H2645RBSP *rbsp, H2645NAL *nal, int n, int track)
 {
     rbsp->rbsp_buffer_alloc_size = n + AV_INPUT_BUFFER_PADDING_SIZE + 11;
@@ -52,18 +68,31 @@ done:
 
 int probe_denied_positions(void)
 {
-    const uint8_t src[6 + AV_INPUT_BUFFER_PADDING_SIZE] = {0, 0, 3, 0, 0, 3};
-    H2645RBSP rbsp = {0};
-    H2645NAL nal = {0};
-    setup(&rbsp, &nal, 6, 1);
-    av_max_alloc(sizeof(int));
-    int ret = ff_h2645_extract_rbsp(src, 6, &rbsp, &nal, 1);
-    av_max_alloc(INT_MAX);
-    int refused = ret == AVERROR(ENOMEM) && !nal.skipped_bytes_pos &&
-                  !nal.skipped_bytes_pos_size && !rbsp.rbsp_buffer_size;
-    av_free(nal.skipped_bytes_pos);
-    av_free(rbsp.rbsp_buffer);
-    return refused;
+    uint8_t src[25 + AV_INPUT_BUFFER_PADDING_SIZE] = { 0 }, decoded[20];
+    for (int i = 0; i < 5; ++i) {
+        src[5*i] = decoded[4*i] = 0x51 + i;
+        decoded[4*i+1] = decoded[4*i+2] = 0;
+        src[5*i+3] = 3;
+        src[5*i+4] = decoded[4*i+3] = 0x81 + i;
+    }
+    for (int cap = 1; cap <= 4; cap *= 2) {
+        H2645RBSP rbsp = {0};
+        H2645NAL nal = {.skipped_bytes = 42};
+        setup(&rbsp, &nal, 25, 1);
+        av_max_alloc(cap * sizeof(int));
+        int ret = ff_h2645_extract_rbsp(src, 25, &rbsp, &nal, 1);
+        av_max_alloc(SIZE_MAX);
+        int prefix = 4 * cap + 3;
+        int refused = ret == AVERROR(ENOMEM) && !nal.skipped_bytes_pos &&
+                      !nal.skipped_bytes_pos_size && !rbsp.rbsp_buffer_size &&
+                      nal.skipped_bytes == cap + 1 &&
+                      !memcmp(rbsp.rbsp_buffer, decoded, prefix) && rbsp.rbsp_buffer[prefix] == 0xa5;
+        av_free(nal.skipped_bytes_pos);
+        av_free(rbsp.rbsp_buffer);
+        if (!refused)
+            return 0;
+    }
+    return 1;
 }
 
 /* Keep FFmpeg's workspace across packets, as its decoder does. The input

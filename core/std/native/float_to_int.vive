@@ -68,6 +68,32 @@ private asm proc machine_f64_trunc_i64 in bits:word result?:word ok = result err
   | cvttsd2si %%xmm0, %[result]
 end
 
+# Unsigned conversion follows FCVTZU on AArch64. Baseline x86 performs
+# both signed conversions around 2^63, including their sticky flags. A
+# translation unit targeting AVX-512F has a single unsigned instruction.
+private asm proc machine_f64_trunc_u64 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[bits]
+  | fcvtzu %[result], d16
+  target x86_64 __AVX512F__
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | vcvttsd2usi %%xmm0, %[result]
+  target x86_64
+  clobber r10 r11 xmm0 xmm1
+  | movq %[bits], %%xmm0
+  | cvttsd2si %%xmm0, %%r10
+  | movabsq $0x43e0000000000000, %%r11
+  | movq %%r11, %%xmm1
+  | subsd %%xmm1, %%xmm0
+  | cvttsd2si %%xmm0, %[result]
+  | movq %%r10, %%r11
+  | sarq $63, %%r11
+  | andq %%r11, %[result]
+  | orq %%r10, %[result]
+end
+
 private asm proc machine_f64_rint_i64 in bits:word result?:word ok = result err =
   target aarch64
   clobber v16
@@ -97,6 +123,7 @@ static for precision in [f32, f64]
   private ambient checked_{precision}_i64 precision.trunc_i64
   private ambient rounded_{precision} precision.rint
 
+private ambient checked_f64_u64 f64.trunc_u64
 private ambient from_integer f64.from_i64
 private ambient below_integer f64.lt
 
@@ -108,6 +135,13 @@ static for (precision, width) in [(f32, i32), (f32, i64), (f64, i32), (f64, i64)
     return
     portable:
     invoke checked_{precision}_{width} value result ?
+
+fn native_f64_trunc_u64 value:f64 -> result
+  bits = value.bits
+  invoke machine_f64_trunc_u64 bits result else portable
+  return
+  portable:
+  invoke checked_f64_u64 value result ?
 
 static for precision in [f32, f64]
   fn native_{precision}_rint_i64 value:precision -> result

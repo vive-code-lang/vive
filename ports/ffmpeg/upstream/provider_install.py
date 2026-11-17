@@ -1,0 +1,123 @@
+"""Install each checked FFmpeg provider with its own private include directory."""
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+import os
+import re
+import shutil
+
+
+INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
+
+
+def entry_headers(package, port):
+    """Headers that the provider asks FFmpeg or its configure probe to include."""
+    names = set()
+    folder = port / package.directory
+    for patch in [port / package.patch, *(folder / name for name in package.native_patches)]:
+        for line in patch.read_text().splitlines():
+            if not line.startswith("+"):
+                continue
+            include = INCLUDE.match(line[1:])
+            if include:
+                names.add(include[2])
+            elif re.match(r"^\+\s*#\s*define\s+", line):
+                names.update(re.findall(r'[<"]([\w./-]+\.h)[>"]', line))
+            elif re.search(r"\b(?:require(?:_headers)?|check_(?:func_)?headers)\s", line):
+                names.update(re.findall(r"\b[\w./-]+\.h\b", line))
+    return names
+
+
+def bind_includes(header, source):
+    """Resolve installed siblings before the public and FFmpeg include paths."""
+    text = header.read_text()
+
+    def replace(match):
+        name = match[2]
+        if (header.parent / name).is_file():
+            return f'{match[1]}"{name}"'
+        if (source / name).is_file():
+            relative = os.path.relpath(source / name, header.parent)
+            return f'{match[1]}"{relative}"'
+        return match[0]
+
+    bound = INCLUDE.sub(replace, text)
+    if bound != text:
+        header.write_text(bound)
+
+
+def install(packages, port, link, compiler, cc, runtime, jobs=1):
+    public = link / "provider-headers"
+    public.mkdir(exist_ok=True)
+    headers = defaultdict(list)
+    namespaces = defaultdict(set)
+    archives = {}
+    def build(package):
+        source = port / package.directory
+        directory = link / "providers" / package.feature
+        directory.mkdir(parents=True, exist_ok=True)
+        package.library(directory, compiler, cc, runtime)
+        for original in source.glob("*.h"):
+            header = directory / original.name
+            if not header.exists():
+                shutil.copyfile(original, header)
+        entries = entry_headers(package, port)
+        interface = {h.name: h for h in directory.glob("*.h")}
+        include = directory / "include"
+        interface.update({h.relative_to(include).as_posix(): h for h in include.rglob("*.h")})
+        for header in interface.values():
+            bind_includes(header, source)
+        exported_dirs = {}
+        for name in entries:
+            prefix, sep, _ = name.partition("/")
+            if sep and prefix not in (".", ".."):
+                for base in (include, directory):
+                    if (base / name).is_file():
+                        exported_dirs[prefix] = base / prefix
+                        break
+        return source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
+
+    failures = []
+    with ThreadPoolExecutor(max_workers=jobs) as workers:
+        results = [(package.feature, workers.submit(build, package)) for package in packages]
+        for feature, result in results:
+            try:
+                source, entries, interface, exported_dirs, libraries = result.result()
+            except Exception as error:
+                failures.append((feature, error))
+                continue
+            for name, header in interface.items():
+                headers[name].append((header, source / name, name in entries))
+            for name, folder in exported_dirs.items():
+                namespaces[name].add(folder)
+            for archive in libraries:
+                if archive.name in archives:
+                    raise ValueError(f"two providers install {archive.name}: {archives[archive.name]} and {archive}")
+                archives[archive.name] = archive
+
+    if failures:
+        details = "\n".join(f"{feature}: {error}" for feature, error in failures)
+        raise RuntimeError(f"FFmpeg providers failed to build:\n{details}") from failures[0][1]
+
+    # Each public spelling forwards into its owner's directory. Private headers
+    # such as decode.h and stream.h can have different contents in each codec.
+    for name, copies in headers.items():
+        if name.split("/", 1)[0] in namespaces:
+            continue
+        owners = [copy for copy in copies if copy[2]]
+        if not owners:
+            continue
+        if len({origin for _, origin, _ in owners}) != 1:
+            sources = ", ".join(str(origin) for _, origin, _ in owners)
+            raise ValueError(f"ambiguous FFmpeg include <{name}> from {sources}")
+        entry = public / name
+        entry.parent.mkdir(parents=True, exist_ok=True)
+        private = os.path.relpath(owners[0][0], entry.parent)
+        entry.write_text(f'#include "{private}"\n')
+    for name, folders in namespaces.items():
+        if len(folders) != 1:
+            raise ValueError(f"ambiguous installed include directory {name}: {sorted(folders)}")
+        (public / name).symlink_to(os.path.relpath(next(iter(folders)), public), target_is_directory=True)
+    for name, path in archives.items():
+        destination = link / name
+        destination.unlink(missing_ok=True)
+        destination.symlink_to(os.path.relpath(path, link))

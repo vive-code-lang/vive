@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg noise source, after Kyle Swanson.
-import ../../../../core/std/md5.vive
+import ../../avutil/lfg/lfg.vive
 
 places: word
-places rng history dst digest workspace:mutbytes
+places rng history dst block:mutbytes
 arithmetic wrapping
 
 extern c entropy -> value = vss_entropy
@@ -14,31 +14,13 @@ private ambient add_tap f64.native_expr x0 + x1 * bits(0x3fe1288ce703afb8)
 private ambient brown_pole f64.native_expr (bits(0x3f947ae147ae147b) * x0 + x1) / bits(0x3ff051eb851eb852)
 private ambient violet_pole f64.native_expr (bits(0x3f947ae147ae147b) * x0 - x1) / bits(0x3ff051eb851eb852)
 
-# FFmpeg's lagged Fibonacci generator seeds its 64-word ring in groups of four.
-# The digest from one group supplies bytes 5..15 for the next MD5 message.
-fn source_noise_seed rng history workspace digest requested amplitude density color -> effective
-  let written seed
+fn source_noise_seed rng history block requested amplitude density color -> effective
+  let seed
   if requested == 0xffffffffffffffff
     invoke entropy seed ?
   else
     seed = requested
-  for i in 0..16
-    digest[i] = 0
-  index = 8
-  while index < 64
-    digest.u32le[0] = seed
-    digest[4] = index
-    invoke md5_init workspace written ?
-    drop written
-    invoke md5_update workspace digest written ?
-    drop written
-    invoke md5_final workspace digest written ?
-    drop written
-    for j in 0..4
-      value = digest.u32le[j << 2]
-      rng.u32le[(index + j) << 2] = value
-    index += 4
-  rng.u32le[256] = 0
+  invoke lfg_seed rng block seed 0 ?
   if color == 5
     let gain probability:f64
     fp.from_bits gain amplitude
@@ -47,13 +29,6 @@ fn source_noise_seed rng history workspace digest requested amplitude density co
     history.u64le[0] = probability.bits
     history.u64le[8] = amplitude
   return seed
-
-private fn noise_random rng index -> value
-  lhs = rng.u32le[((index - 24) & 63) << 2]
-  rhs = rng.u32le[((index - 55) & 63) << 2]
-  next = (lhs + rhs) & 0xffffffff
-  rng.u32le[(index & 63) << 2] = next
-  return next
 
 private fn pink_blue history edit white:f64, blue -> result:f64
   let scale old a b value sum tail:f64
@@ -130,7 +105,7 @@ private fn noise_plane rng history dst amplitude color big
   index = rng.u32le[256]
   at = 0
   while at < dst.len
-    word = noise_random(rng, index)?
+    word = lfg_draw_at(rng, index, 0, 0)?
     fp.of_word white word
     white /= scale
     white *= two

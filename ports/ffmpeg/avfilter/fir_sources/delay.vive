@@ -2,8 +2,8 @@
 # Fractional-delay impulse response, after Paul B Mahol's FFmpeg afdelaysrc.
 places: word
 
-extern c sine32 bits -> result = vfir_sin32
-extern c cosine32 bits -> result = vfir_cos32
+private ambient sine32 f32.native_expr sin(x0)
+private ambient cosine32 f32.native_expr cos(x0)
 extern c first_plane host start = vfdelay_first
 extern c copy_plane host channel = vfdelay_copy
 private ambient truncate f64.trunc_i32
@@ -30,9 +30,7 @@ private fn sinc32 x:f32 -> result:f32
   fp.from_bits pi 0x400921fb54442d18
   angle *= pi
   fp.convert narrow angle
-  argument = narrow.bits
-  raw = sine32(argument)?
-  fp.from_bits sine raw ?
+  invoke sine32 narrow sine ?
   fp.convert s sine
   s /= angle
   fp.convert result s
@@ -52,16 +50,14 @@ fn delay_impulse dst:mutbytes delay start taps big
     angle = pi * delta
     angle /= denom
     fp.convert phase angle
-    argument = phase.bits
-    raw = cosine32(argument)?
-    fp.from_bits cosine raw ?
+    invoke cosine32 phase cosine ?
     first *= cosine
     delta /= denom
     fp.convert delta32 delta
     invoke sinc32 delta32 second ?
     first /= second
     dst.u32(big)[at] = first.bits
-    drop first, second
+    drop first, second, cosine
     at +%= 4
 
 fn delay_frame host start channels

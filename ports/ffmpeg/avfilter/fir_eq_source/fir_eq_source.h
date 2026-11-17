@@ -26,10 +26,6 @@ bool vfe_inverse_plan(uint64_t, uint64_t, uint64_t *);
 bool vfe_reserve_taps(uint64_t, uint64_t);
 bool vfe_response(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vfe_start_clock(uint64_t);
-bool vfe_exp10(uint64_t, uint64_t *);
 bool vfe_forward_plan(uint64_t, uint64_t, uint64_t *);
-bool vfe_log(uint64_t, uint64_t *);
 bool vfe_transform(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
-bool vfe_exp(uint64_t, uint64_t *);
-bool vfe_trig(uint64_t, uint64_t *, uint64_t *);
 #endif
