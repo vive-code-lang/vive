@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Shared FFmpeg ThreadFrame ownership and non-threaded buffer handoff.
+import ../progressframe/signal.vive
 places: word
 
 extern c copy_owners target source = ff_tf_copy_owners
@@ -54,12 +55,10 @@ extern c wait cond mutex = ff_tf_wait
 extern c broadcast cond = ff_tf_broadcast
 extern c buffer_mutex thread -> mutex = ff_tf_buffer_mutex
 extern c progress_sync thread -> mutex cond = ff_tf_progress_sync
-extern c progress_ptr target -> ptr = ff_tf_progress_ptr
-extern c progress_load ptr field acquire -> value = ff_tf_progress_load
-extern c progress_store ptr field value = ff_tf_progress_store
+extern c progress_word target field -> word = ff_tf_progress_word
 extern c owning_worker target field -> thread = ff_tf_owning_worker
 extern c debug_thread thread -> enabled = ff_tf_debug_thread
-extern c trace_progress target ptr field target_value waiting = ff_tf_trace
+extern c trace_progress target field target_value waiting = ff_tf_trace
 extern c make_progress target -> present = ff_tf_make_progress
 extern c init_progress target field value = ff_tf_init_progress
 extern c buffer_log ctx late = ff_tf_buffer_log
@@ -113,27 +112,16 @@ fn thread_frame_get_ext ctx target flags oom -> status
   return oom
 
 fn thread_frame_progress target n field waiting
-  ptr = progress_ptr(target)?
-  guard ptr else done
-  value = progress_load(ptr, field, waiting)?
-  target_key = n ^ 0x80000000
-  guard (value ^ 0x80000000) < target_key else done
-  thread = owning_worker(target, field)?
-  debug = debug_thread(thread)?
-  if debug
-    trace_progress target ptr field n waiting ?
-  m, cond = progress_sync(thread)?
-  lock m ?
-  if waiting
-    again:
-    value = progress_load(ptr, field, 0)?
-    if (value ^ 0x80000000) < target_key
-      wait cond m ?
-      goto again
-  else
-    progress_store ptr field n ?
-    broadcast cond ?
-  unlock m ?
+  word = progress_word(target, field)?
+  guard word else done
+  missing = decoder_progress_needed(word, n, waiting)?
+  if missing
+    thread = owning_worker(target, field)?
+    debug = debug_thread(thread)?
+    if debug
+      trace_progress target field n waiting ?
+    m, cond = progress_sync(thread)?
+    decoder_progress_update word n waiting m cond ?
   done:
 
 extern c worker_parent thread -> parent = ff_tf_parent

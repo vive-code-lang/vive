@@ -3,6 +3,7 @@
 #define VIVE_FFMPEG_THREADFRAME_H
 #include <stdbool.h>
 #include <stddef.h>
+#include "progress_atomic_api.h"
 #include <stdint.h>
 
 bool ff_tf_copy_owners(uint64_t target, uint64_t source);
@@ -26,12 +27,10 @@ bool ff_tf_wait(uint64_t cond, uint64_t mutex);
 bool ff_tf_broadcast(uint64_t cond);
 bool ff_tf_buffer_mutex(uint64_t thread, uint64_t *mutex);
 bool ff_tf_progress_sync(uint64_t thread, uint64_t *mutex, uint64_t *cond);
-bool ff_tf_progress_ptr(uint64_t target, uint64_t *ptr);
-bool ff_tf_progress_load(uint64_t ptr, uint64_t field, uint64_t acquire, uint64_t *value);
-bool ff_tf_progress_store(uint64_t ptr, uint64_t field, uint64_t value);
+bool ff_tf_progress_word(uint64_t target, uint64_t field, uint64_t *word);
 bool ff_tf_owning_worker(uint64_t target, uint64_t field, uint64_t *thread);
 bool ff_tf_debug_thread(uint64_t thread, uint64_t *enabled);
-bool ff_tf_trace(uint64_t target, uint64_t ptr, uint64_t field, uint64_t target_value, uint64_t waiting);
+bool ff_tf_trace(uint64_t target, uint64_t field, uint64_t target_value, uint64_t waiting);
 bool ff_tf_make_progress(uint64_t target, uint64_t *present);
 bool ff_tf_init_progress(uint64_t target, uint64_t field, uint64_t value);
 bool ff_tf_buffer_log(uint64_t ctx, uint64_t late);
