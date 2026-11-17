@@ -10,7 +10,7 @@ places needle:ref<K>
 fn deque_binary_search<T>(edit data, edit key:ref<T>) -> pos found
   let item:ref<T>
   invoke deque_lower_bound(..) ?
-  if try invoke deque_get(data, pos, item)
+  if try deque_get(data, pos, item)
     ref.cmp(found, item, key)
     found = found == 1
     drop(item)
@@ -30,13 +30,13 @@ private fn deque_project_order<P,T,K:ord>(edit policy, edit item:ref<T>, edit ne
 
 fn deque_binary_search_by_key<P,T,K:ord>(edit data, edit policy, edit needle) -> pos found
   let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order
-  invoke deque_binary_search_by(..) ?
-  while try invoke deque_search_probe(..)
-    invoke deque_project_order(..) else projection_refused
+  deque_binary_search_by(..) ?
+  while try deque_search_probe(..)
+    deque_project_order(..) else projection_refused
     drop item, key
-    invoke deque_search_answer(..) else pending_refused
+    deque_search_answer(..) else pending_refused
     drop(order)
-  invoke deque_search_result(..) else incomplete
+  deque_search_result(..) else incomplete
   return
   projection_refused:
   drop(item)
@@ -50,14 +50,14 @@ fn deque_binary_search_by_key<P,T,K:ord>(edit data, edit policy, edit needle) ->
 # A stateful settlement consumes every projected key before the next probe.
 fn deque_binary_search_by_key_with_settlement<P,T,K:ord>(edit data, edit policy, edit needle) -> pos found
   let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order
-  invoke deque_binary_search_by(..) ?
-  while try invoke deque_search_probe(..)
-    invoke deque_project_order(..) else projection_refused
+  deque_binary_search_by(..) ?
+  while try deque_search_probe(..)
+    deque_project_order(..) else projection_refused
     drop(item)
     invoke settle_deque_key(policy, key) else pending_refused
-    invoke deque_search_answer(..) else pending_refused
+    deque_search_answer(..) else pending_refused
     drop(order)
-  invoke deque_search_result(..) else incomplete
+  deque_search_result(..) else incomplete
   return
   projection_refused:
   drop(item)

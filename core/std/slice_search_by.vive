@@ -45,11 +45,11 @@ fn slice_search_answer<T>(data, take pending, order) -> scan ! pending
 fn slice_search_key_answer<T,K>(edit data, take pending, edit projected target:ref<K>) -> scan ! pending
   let order
   ref.cmp(order, projected, target)
-  invoke slice_search_answer(..) ?
+  slice_search_answer(..) ?
 
 fn slice_partition_answer<T>(edit data, take pending, before) -> scan ! pending
   select.eq(order, before, 0, 2, 0)
-  invoke slice_search_answer(..) ?
+  slice_search_answer(..) ?
 
 # A miss returns its insertion position. A hit returns a matching position.
 fn slice_search_result<T>(data, take scan) -> pos found ! scan

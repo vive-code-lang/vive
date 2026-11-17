@@ -44,7 +44,7 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
     at +%= 8
     i +%= 1
   if tail != 0
-    invoke packed_tail(part, .., last) else invalid
+    packed_tail(part, .., last) else invalid
     owner.store(data, i, last) else invalid
   size = count
   pack(out, ..)
@@ -59,7 +59,7 @@ fn packed_len(edit key) -> size
 
 fn packed_get(edit key, index) -> byte
   let data:ref<owner>, size value
-  invoke packed_len(..) else absent
+  packed_len(..) else absent
   guard index < size else absent
   data = &key.data
   i = index >> 3
@@ -118,7 +118,7 @@ private fn packed_extent(val size) -> words
 
 fn packed_zeroed(val size) -> key:PackedBytes
   let data:owner, words
-  invoke packed_extent(..) ?
+  packed_extent(..) ?
   owner.new(data, words) ?
   length = size
   pack(key, data, length)
@@ -129,7 +129,7 @@ fn packed_grow(edit key:PackedBytes, size)
   let words
   with edit key as data old
     if old < size
-      invoke packed_extent(..) ?
+      packed_extent(..) ?
       owner.grow(data, words) ?
       old = size
 
@@ -162,12 +162,12 @@ fn packed_store_prefix(edit key:PackedBytes, val index wire count)
     offset = index & 7
     room = 8 -% offset
     first = min(count, room)
-    invoke replace_octets(.., first, wire) ?
+    replace_octets(.., first, wire) ?
     guard first != count else done
     rest = count -% first
     tail = wire <<% (first <<% 3)
     slot +%= 1
-    invoke replace_octets(.., 0, rest, tail) ?
+    replace_octets(.., 0, rest, tail) ?
     done:
 
 fn packed_set(edit key:PackedBytes, index byte)
@@ -230,9 +230,9 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   if offset != 0
     step = 8 -% offset
     step = min(left, step)
-    invoke packed_prefix_word(source, from, limit, wire) else restore
+    packed_prefix_word(source, from, limit, wire) else restore
     write_slot = to >> 3
-    invoke replace_octets(data, write_slot, offset, step, wire) else restore
+    replace_octets(data, write_slot, offset, step, wire) else restore
     drop(wire)
     from +%= step
     to +%= step
@@ -273,9 +273,9 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     from = limit -% left
     to = write_slot <<% 3
   guard left != 0 else done
-  invoke packed_prefix_word(source, from, limit, wire) else restore
+  packed_prefix_word(source, from, limit, wire) else restore
   write_slot = to >> 3
-  invoke replace_octets(data, write_slot, 0, left, wire) else restore
+  replace_octets(data, write_slot, 0, left, wire) else restore
   done:
   pack(dest, data, capacity)
   return
@@ -335,8 +335,8 @@ fn packed_ascii_end(edit key, start limit) -> next
 
 fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
   let a b:ref<owner>, size n
-  invoke packed_len(..) else refused
-  invoke packed_len(prefix, n) else refused
+  packed_len(..) else refused
+  packed_len(prefix, n) else refused
   guard n <= size else too_short
   a = &key.data
   b = &prefix.data
@@ -381,20 +381,20 @@ fn packed_bytes_hash(src) -> hash
   select.eq(words, tail, 0, 0, 1)
   words = full +% words
   hash = 0
-  invoke hash_seed(hash) else invalid
-  invoke fold_word(words, hash) else invalid
+  hash_seed(hash) else invalid
+  fold_word(words, hash) else invalid
   i = 0
   at = 0
   while i < full
     bytes.read(w, src, at, u64be) else invalid
-    invoke fold_word(w, hash) else invalid
+    fold_word(w, hash) else invalid
     at +%= 8
     i +%= 1
   if tail != 0
-    invoke packed_tail(.., last) else invalid
-    invoke fold_word(last, hash) else invalid
-  invoke fold_word(n, hash) else invalid
-  invoke hash_finish(hash) else invalid
+    packed_tail(.., last) else invalid
+    fold_word(last, hash) else invalid
+  fold_word(n, hash) else invalid
+  hash_finish(hash) else invalid
   return
   invalid:
   drop(hash)
@@ -403,7 +403,7 @@ fn packed_bytes_hash(src) -> hash
 fn packed_eq_bytes(edit key, edit src) -> equal
   let data:ref<owner>, size last resident
   n = src.len
-  invoke packed_len(..) else invalid
+  packed_len(..) else invalid
   guard size == n else unequal_size
   full = n >> 3
   tail = n & 7
@@ -417,7 +417,7 @@ fn packed_eq_bytes(edit key, edit src) -> equal
     at +%= 8
     i +%= 1
   if tail != 0
-    invoke packed_tail(.., last) else release
+    packed_tail(.., last) else release
     ref.load(resident, data, i) else release
     guard resident == last else unequal
   equal = 1

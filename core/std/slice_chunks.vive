@@ -69,17 +69,17 @@ fn slice_chunks_len<T>(data, edit iter:SliceChunks<T>@data) -> n
 
 private fn chunks_step<T>(edit data, edit iter:SliceChunks<T>@data, back) -> view
   with edit iter as front stop width short count reverse
-    invoke chunks_take(..) -> success, empty
+    chunks_take(..) -> success, empty
     success:
     return
     empty:
     fail
 
 fn slice_chunks_next<T>(edit data, edit iter:SliceChunks<T>@data) -> view
-  invoke chunks_step(.., 0, view) ?
+  chunks_step(.., 0, view) ?
 
 fn slice_chunks_next_back<T>(edit data, edit iter:SliceChunks<T>@data) -> view
-  invoke chunks_step(.., 1, view) ?
+  chunks_step(.., 1, view) ?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact<T>(edit data, width) -> iter
@@ -92,14 +92,14 @@ fn slice_chunks_exact_len<T>(data, edit iter) -> n
 private fn chunks_exact_step<T>(edit data, edit iter, back) -> view
   with edit iter as front stop width remainder count reverse
     pending = 0
-    invoke chunks_take(.., pending, count, reverse, back, view) -> success, empty
+    chunks_take(.., pending, count, reverse, back, view) -> success, empty
     success:
     return
     empty:
     fail
 
 fn slice_chunks_exact_next<T>(edit data, edit iter) -> view
-  invoke chunks_exact_step(.., 0, view) ?
+  chunks_exact_step(.., 0, view) ?
 
 fn slice_chunks_exact_next_back<T>(edit data, edit iter) -> view
-  invoke chunks_exact_step(.., 1, view) ?
+  chunks_exact_step(.., 1, view) ?

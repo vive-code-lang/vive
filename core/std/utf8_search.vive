@@ -176,7 +176,7 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
   start = last - pos
   select.eq(start, reverse, 0, pos, start)
   stop = start + n
-  invoke utf8_str_get(.., start, stop, trial) -> check_trial, next_candidate
+  utf8_str_get(.., start, stop, trial) -> check_trial, next_candidate
   check_trial:
   if try invoke utf8_str_starts_with(text, trial, ..)
     drop(trial)
@@ -290,8 +290,8 @@ private fn split_literal_once(edit text, edit view, edit pattern, edit needle, v
   n = utf8_str_len(pattern, edit needle)?
   size = utf8_str_len(text, edit view)?
   after = at +% n
-  invoke utf8_str_get(.., 0, at, left) ?
-  if try invoke utf8_str_get(.., after, size, right)
+  utf8_str_get(.., 0, at, left) ?
+  if try utf8_str_get(.., after, size, right)
     return
   drop(left)
   fail

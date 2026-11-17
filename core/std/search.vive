@@ -31,19 +31,19 @@ private fn search_bound(edit data, key limit) -> pos
 
 fn lower_bound(edit data, key) -> pos
   limit = 1
-  if try invoke search_bound(..)
+  if try search_bound(..)
     return
   fault()
 
 fn upper_bound(edit data, key) -> pos
   limit = 2
-  if try invoke search_bound(..)
+  if try search_bound(..)
     return
   fault()
 
 # Success returns the first equal index. A miss returns the insertion index.
 fn binary_search(edit data, key) -> pos ! pos
-  invoke lower_bound(..) else broken
+  lower_bound(..) else broken
   span.load(value, data, pos) else missing
   guard value == key else missing
   return

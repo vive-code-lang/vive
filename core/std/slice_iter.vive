@@ -53,13 +53,13 @@ private fn slice_iter_take<T>(edit data, edit iter, skip reverse) -> item
     fail
 
 fn slice_iter_nth<T>(edit data, edit iter, skip) -> item
-  invoke slice_iter_take(.., 0, item) ?
+  slice_iter_take(.., 0, item) ?
 
 fn slice_iter_nth_back<T>(edit data, edit iter, skip) -> item
-  invoke slice_iter_take(.., 1, item) ?
+  slice_iter_take(.., 1, item) ?
 
 fn slice_iter_next<T>(edit data, edit iter) -> item
-  invoke slice_iter_nth(.., 0, item) ?
+  slice_iter_nth(.., 0, item) ?
 
 fn slice_iter_next_back<T>(edit data, edit iter) -> item
-  invoke slice_iter_nth_back(.., 0, item) ?
+  slice_iter_nth_back(.., 0, item) ?

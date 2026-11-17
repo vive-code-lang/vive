@@ -70,7 +70,7 @@ fn slice_clone_from<T>(edit source, take dest:Vector<T>, val first stop) -> scan
   count = stop - first
   slice.len(len, source)
   guard count == len
-  invoke slice_fill_with(dest, .., fill) ?
+  slice_fill_with(dest, .., fill) ?
   at = 0
   pack(scan, ..)
 
@@ -78,7 +78,7 @@ fn slice_clone_from_next<T>(edit source, take scan:CloneFrom<T>@source) -> visit
   let current:SliceFillVisit<T>
   with move scan as fill at
     if try slice.get(item, source, at)
-      if try invoke slice_fill_visit(fill, current, old)
+      if try slice_fill_visit(fill, current, old)
         pack(visit, current, at)
         return
       drop(item)

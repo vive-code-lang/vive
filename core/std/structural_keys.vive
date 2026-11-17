@@ -55,9 +55,9 @@ fn hash_finish(edit result)
 
 # A key stays borrowed from the seed through the final mix.
 private fn structural_hash_pipeline(edit key:ref<word>, edit result)
-  invoke hash_seed(result) either
-  invoke fold_ref_word(key, result) either
-  invoke hash_finish(result) either
+  hash_seed(result) either
+  fold_ref_word(key, result) either
+  hash_finish(result) either
 
 # Three-way order: less = 0, equal = 1, greater = 2.
 fn compare_word(left right, edit order)
@@ -94,7 +94,7 @@ fn equal_ref_u8(edit left right:ref<u8>, edit order)
   dup(y, right)
   u8.to_word(a, x)
   u8.to_word(b, y)
-  invoke equal_word(a, b) -> same, different
+  equal_word(a, b) -> same, different
   same:
   order = 1
   return

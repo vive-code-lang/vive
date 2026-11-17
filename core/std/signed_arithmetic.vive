@@ -13,7 +13,7 @@ fn i64_checked_add(a b) -> out
 
 
 fn i64_saturating_add(a b) -> out
-  invoke i64_checked_add(..) -> done, clamp
+  i64_checked_add(..) -> done, clamp
   clamp:
   out = 0x7fffffffffffffff +% (a >> 63)
   done:

@@ -41,7 +41,7 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
       if width == 1
         invoke utf8_str_take_ascii_match(text, hay, key, direction, relative, item) -> position, exhausted
       guard width >= 3, width <= 8 else literal
-      invoke utf8_str_short_edge(text, hay, .., direction, relative) -> matched, literal
+      utf8_str_short_edge(text, hay, .., direction, relative) -> matched, literal
       literal:
       if direction == 0
         invoke utf8_str_find(text, hay, pat, pattern, relative) -> matched, exhausted
@@ -74,4 +74,4 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
 
 fn utf8_matches_next(edit text pat, edit iter) -> item:Utf8Str@text
   let index
-  invoke utf8_match_indices_next(..) ?
+  utf8_match_indices_next(..) ?

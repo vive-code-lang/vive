@@ -22,11 +22,11 @@ private fn decode_utf16(edit data, val lossy) -> text
   invoke utf8_string_with_capacity(n, text) ?
   i = 0
   while i < n
-    invoke read_utf16_unit(data, i, first) else failed
+    read_utf16_unit(data, i, first) else failed
     i += 1
     guard first >= 55296, 57343 >= first else basic
     guard first < 56320 else malformed
-    invoke read_utf16_unit(data, i, second) else malformed
+    read_utf16_unit(data, i, second) else malformed
     guard second >= 56320, 57343 >= second else unpaired
     i += 1
     value = first - 55296
@@ -57,8 +57,8 @@ private fn decode_utf16(edit data, val lossy) -> text
 
 fn utf8_string_from_utf16(edit data) -> text
   lossy = 0
-  invoke decode_utf16(..) ?
+  decode_utf16(..) ?
 
 fn utf8_string_from_utf16_lossy(edit data) -> text
   lossy = 1
-  invoke decode_utf16(..) ?
+  decode_utf16(..) ?

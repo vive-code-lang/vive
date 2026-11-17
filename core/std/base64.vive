@@ -23,17 +23,17 @@ fn base64_write_span(dst, alphabet, value)
   dst[3] = d
 
 fn base64_write_quad(edit dst, at, alphabet, value)
-  invoke base64_write_span(dst[at,4], ..) ?
+  base64_write_span(dst[at,4], ..) ?
 
 # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
 fn base64_encode_four(src, edit dst, alphabet)
   static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
     value = src.u32be[offset]
     value >>= 8
-    invoke base64_write_span(dst[width,4], ..) ?
+    base64_write_span(dst[width,4], ..) ?
   # The last three bytes are the low 24 bits of the word ending at byte 12.
   value = src.u32be[8]
-  invoke base64_write_span(dst[12,4], ..) ?
+  base64_write_span(dst[12,4], ..) ?
 
 fn base64_encode(src, edit dst, alphabet) -> used
   n = src.len
@@ -191,7 +191,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   limit = groups <<% 4
   bulk:
   guard pos < limit else next
-  invoke base64_decode_four(src[pos,16], dst[out,12], table[0,256]) -> advance, next
+  base64_decode_four(src[pos,16], dst[out,12], table[0,256]) -> advance, next
   advance:
   pos +%= 16
   out +%= 12
@@ -200,7 +200,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   left = n -% pos
   if 4 <= left
     word = src.u32be[pos]
-    invoke base64_read_quad(table[0,256], ..) ?
+    base64_read_quad(table[0,256], ..) ?
     guard count == 4, 3 <= (cap -% out) else limited
     c = value >> 8
     dst.u16be[out] = c

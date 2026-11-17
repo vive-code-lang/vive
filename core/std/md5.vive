@@ -116,11 +116,11 @@ fn md5_init(edit ctx:mutbytes) -> written
   b = 0xefcdab89
   c = 0x98badcfe
   d = 0x10325476
-  invoke md5_store(ctx, ..) ?
+  md5_store(ctx, ..) ?
   bytes.write(ctx, 16, u64le, 0) ?
   at = 24
   stop = 88
-  invoke md5_zero(ctx, ..) ?
+  md5_zero(ctx, ..) ?
   return 88
 
 fn md5_update(edit ctx:mutbytes, src) -> consumed
@@ -129,7 +129,7 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
   guard 88 <= cap
   size = src.len
   if size != 0
-    invoke md5_load(..) ?
+    md5_load(..) ?
     bytes.read(total, ctx, 16, u64le) ?
     used = total & 63
     total += size
@@ -140,19 +140,19 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
     count = 64 - used
     if count > size
       count = size
-      invoke md5_copy(ctx, ..) ?
+      md5_copy(ctx, ..) ?
       goto save_count
-    invoke md5_copy(ctx, ..) ?
-    invoke md5_block(ctx, base, ..) ?
+    md5_copy(ctx, ..) ?
+    md5_block(ctx, base, ..) ?
     full:
     count = size - pos
     if 64 <= count
-      invoke md5_block(..) ?
+      md5_block(..) ?
       pos += 64
       goto full
     at = 24
-    invoke md5_copy(ctx, ..) ?
-    invoke md5_store(ctx, ..) ?
+    md5_copy(ctx, ..) ?
+    md5_store(ctx, ..) ?
     save_count:
     bytes.write(ctx, 16, u64le, total) ?
   return size
@@ -165,7 +165,7 @@ fn md5_final(edit ctx digest:mutbytes) -> written
   guard 88 <= cap
   cap = digest.len
   guard 16 <= cap
-  invoke md5_load(..) ?
+  md5_load(..) ?
   bytes.read(total, ctx, 16, u64le) ?
   base = 24
   at = base + (total & 63)
@@ -173,15 +173,15 @@ fn md5_final(edit ctx digest:mutbytes) -> written
   at += 1
   if at > 80
     stop = 88
-    invoke md5_zero(ctx, ..) ?
-    invoke md5_block(ctx, base, ..) ?
+    md5_zero(ctx, ..) ?
+    md5_block(ctx, base, ..) ?
     at = 24
   stop = 80
-  invoke md5_zero(ctx, ..) ?
+  md5_zero(ctx, ..) ?
   bits = total << 3
   bytes.write(ctx, 80, u64le, bits) ?
-  invoke md5_block(ctx, base, ..) ?
+  md5_block(ctx, base, ..) ?
   static for field in [ctx, digest]
-    invoke md5_store(field, ..) ?
+    md5_store(field, ..) ?
   return 16
 

@@ -20,7 +20,7 @@ fn vector_dedup_by<T>(take vec) -> scan ! vec
   if try compact.next(cursor, earlier)
     pack(scan, ..)
     return
-  invoke compact_finish(cursor, vec) either
+  compact_finish(cursor, vec) either
   fail
 
 # Rust supplies the later element first and the last kept element second.
@@ -50,7 +50,7 @@ fn vector_dedup_finish<T>(take scan) -> vec ! vec
   keep:
   compact.keep(cursor, earlier) -> close, keep
   close:
-  invoke compact_finish(cursor, vec) either
+  compact_finish(cursor, vec) either
 
 # A projection can edit its resident on either exit. Each decision visits the
 # later resident first, then the last resident kept in the vector.
@@ -132,28 +132,28 @@ private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settleme
   keep_interrupted:
   compact.keep(cursor, earlier) -> interrupted, keep_interrupted
   interrupted:
-  invoke compact_finish(cursor, vec) either
+  compact_finish(cursor, vec) either
   fail
 
 fn vector_dedup_by_with_settlement<P,S,T>(edit vec, edit policy, edit settlement)
-  invoke vector_dedup_adjacent<MutableDedupComparison,P,S,T,word>(..) ?
+  vector_dedup_adjacent<MutableDedupComparison,P,S,T,word>(..) ?
 
 fn vector_dedup_by_with<P,T>(edit vec, edit policy)
   let settlement:ImplicitDedupSettlement
   pack(settlement)
-  if try invoke vector_dedup_by_with_settlement(..)
+  if try vector_dedup_by_with_settlement(..)
     drop(settlement)
     return
   drop(settlement)
   fail
 
 fn vector_dedup_by_key_with_policy<P,S,T,K>(edit vec, edit policy, edit settlement)
-  invoke vector_dedup_adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
+  vector_dedup_adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
 
 fn vector_dedup_by_key<P,T,K:key>(edit vec, edit policy)
   let settlement:ImplicitDedupSettlement
   pack(settlement)
-  invoke vector_dedup_by_key_with_policy<P,ImplicitDedupSettlement,T,K>(..) else refused
+  vector_dedup_by_key_with_policy<P,ImplicitDedupSettlement,T,K>(..) else refused
   drop(settlement)
   return
   refused:
@@ -208,7 +208,7 @@ private fn match_shared_resident<P,T>(edit policy, edit later, edit earlier:ref<
 fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   let start same, cursor:compact<T>, earlier later, earlier_view:ref<T>
   whole = &vec
-  invoke first_shared_duplicate(whole, ..) else failed_read
+  first_shared_duplicate(whole, ..) else failed_read
   buffer.len(n, whole)
   drop(whole)
   guard start < n else done
@@ -221,13 +221,13 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   earlier_view = &earlier
   read_first:
   compact.next(cursor, later) else last
-  invoke match_shared_resident(.., earlier_view, same) else failed_comparison
+  match_shared_resident(.., earlier_view, same) else failed_comparison
   guard same != 0 else changed
   drop(same)
   invoke settle_vector_dedup_value(policy, later) -> read_second, failed_disposal
   read_second:
   compact.next(cursor, later) else last
-  invoke match_shared_resident(.., earlier_view, same) else failed_comparison
+  match_shared_resident(.., earlier_view, same) else failed_comparison
   guard same != 0 else changed
   drop(same)
   first_discard:
@@ -258,7 +258,7 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   keep_previous:
   compact.keep(cursor, earlier) -> close_refused, keep_previous
   close_refused:
-  invoke compact_finish(cursor, vec) -> refused, refused
+  compact_finish(cursor, vec) -> refused, refused
   failed_read:
   drop(whole)
   refused:

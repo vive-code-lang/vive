@@ -52,7 +52,7 @@ static for (kind, value) in [(starts, 0), (ends, 1)]
 
 private fn slice_strip_edge<T>(edit data pattern:slice<T>, back) -> rest:slice<T>@data
   let same
-  invoke slice_edge_match(..) ?
+  slice_edge_match(..) ?
   guard same == 1
   slice.len(len, data)
   slice.len(k, pattern)

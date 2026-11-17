@@ -93,7 +93,7 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   i = 0
   shift = 56
   while i < width
-    invoke octet_at(part, i, byte) else held
+    octet_at(part, i, byte) else held
     byte <<= shift
     value |= byte
     drop(byte)
@@ -190,7 +190,7 @@ fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted seco
   if width != 1
     guard width == 2, second <= 255 else refused
   guard width <= count else refused
-  invoke byte_vector_slice(..) ?
+  byte_vector_slice(..) ?
   if width == 1
     pos = count - 1
     select.eq(pos, reverse, 0, 0, pos)
@@ -206,8 +206,8 @@ fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted seco
     goto found
     distant:
     u8.from_word(needle, wanted) else held
-    invoke octet_position(..) -> found, held
-  invoke octet_pair_position(part, wanted, ..) else held
+    octet_position(..) -> found, held
+  octet_pair_position(part, wanted, ..) else held
   found:
   drop(part)
   return
@@ -266,8 +266,8 @@ fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
   size = byte_vector_len(edit vec)?
   if start <= size
     count = size - start
-    invoke byte_vector_slice(vec, start, ..) ?
-    if try invoke byte_slice_ascii_prefix(..)
+    byte_vector_slice(vec, start, ..) ?
+    if try byte_slice_ascii_prefix(..)
       drop(part)
       return start + prefix
     drop(part)
@@ -306,7 +306,7 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
 
 fn byte_vector_truncate(edit vec, edit length)
   with edit vec as data cap
-    invoke vector_truncate(data, length) -> done, refused
+    vector_truncate(data, length) -> done, refused
     done:
     return
     refused:
@@ -394,7 +394,7 @@ fn byte_vector_append_word(edit vec, val wire count)
 fn byte_vector_insert_word(edit vec, val at wire count)
   let n cap, data:buffer<u8>, byte:u8
   view = &vec
-  invoke byte_vector_len(view, n) else held
+  byte_vector_len(view, n) else held
   drop(view)
   guard at <= n else refused
   byte_vector_append_word(edit vec, wire, count)?
@@ -463,7 +463,7 @@ private fn grow_byte_replacement(edit data:buffer<u8>, edit source:slice<u8>, va
 fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   let data:buffer<u8>, cap n
   view = &vec
-  invoke byte_vector_len(view, n) else viewed
+  byte_vector_len(view, n) else viewed
   drop(view)
   guard first <= stop, stop <= n else refused
   slice.len(width, source)
@@ -475,7 +475,7 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
     extent = width - removed
     byte_vector_reserve(edit vec, extent)?
     unpack(vec, data, cap)
-    invoke grow_byte_replacement(.., extent) -> ready, restore
+    grow_byte_replacement(.., extent) -> ready, restore
   unpack(vec, data, cap)
   dest = first + width
   buffer.copy_from_slice(data, first, dest, source) else restore
@@ -483,7 +483,7 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   buffer.copy_within(data, stop, n, dest) else restore
   extent = stop - dest
   extent = n - extent
-  invoke vector_truncate(data, extent) else restore
+  vector_truncate(data, extent) else restore
   ready:
   pack(vec, data, cap)
   return
@@ -502,8 +502,8 @@ fn byte_vector_push(edit vec, byte)
 
 fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start count)
   let data:buffer<u8>, cap, part
-  invoke byte_vector_slice(source, start, ..) ?
-  invoke byte_vector_reserve(vec, count) else held
+  byte_vector_slice(source, start, ..) ?
+  byte_vector_reserve(vec, count) else held
   unpack(vec, data, cap)
   buffer.extend_from_slice(data, part) -> ready, restore
   ready:
@@ -519,7 +519,7 @@ fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start cou
 fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<ByteVector>, val from count) -> equal
   let a b:slice<u8>, x y
   invoke byte_vector_slice(left, start, count, a) ?
-  invoke byte_vector_slice(right, from, count, b) else held_left
+  byte_vector_slice(right, from, count, b) else held_left
   i = 0
   next:
   remaining = count - i

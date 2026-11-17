@@ -122,7 +122,7 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
       room = n - middle
       end = min(width, room)
       end = middle + end
-      invoke sort_merge(vec, p, q, ..) else release_both
+      sort_merge(vec, p, q, ..) else release_both
       first = end
     move(p, tmp)
     move(q, p)
@@ -154,8 +154,8 @@ fn vector_stable_sort_by_key<K,V>(edit vec)
     if order != 2
       i += 1
       goto ordered
-    invoke vector_key_permutation(..) ?
-    invoke sort_permute(..) else release
+    vector_key_permutation(..) ?
+    sort_permute(..) else release
     drop(p)
   return
   release:

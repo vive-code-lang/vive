@@ -24,7 +24,7 @@ private fn bits_output_fits(dst, pos length)
 # Write the low width bits, most significant bit first. Preserve adjacent bits.
 fn bits_write(edit dst, edit pos, width value)
   guard width <= 64
-  invoke bits_output_fits(.., width) ?
+  bits_output_fits(.., width) ?
   left = width
   while left != 0
     at = pos >> 3
@@ -51,14 +51,14 @@ fn bits_write(edit dst, edit pos, width value)
 fn bits_write_unary(edit dst, edit pos, zeroes)
   guard zeroes < 0xffffffffffffffff else failed
   n = zeroes +% 1
-  invoke bits_output_fits(.., n) else failed
+  bits_output_fits(.., n) else failed
   value = 0
   while n > 64
     width = 64
-    invoke bits_write(..) else failed
+    bits_write(..) else failed
     n -%= 64
   value = 1
-  invoke bits_write(.., n, value) -> done, failed
+  bits_write(.., n, value) -> done, failed
   done:
   return
   failed:

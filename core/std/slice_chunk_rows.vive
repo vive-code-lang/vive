@@ -36,7 +36,7 @@ private fn row_offset(edit shape, val index) -> start width
 private fn shared_rows<T>(edit data, val width reverse) -> rows, rest
   let first at remainder, shape:ChunkRowShape
   slice.len(n, data)
-  invoke partition_rows(.., at, remainder) ?
+  partition_rows(.., at, remainder) ?
   if try slice.open(rest, data, at, remainder)
     pack(rows, first, shape)
     return
@@ -44,16 +44,16 @@ private fn shared_rows<T>(edit data, val width reverse) -> rows, rest
   fail
 
 fn slice_as_chunks<T>(edit data, val width) -> rows, rest
-  invoke shared_rows(.., 0, rows, rest) ?
+  shared_rows(.., 0, rows, rest) ?
 
 fn slice_as_rchunks<T>(edit data, val width) -> rest, rows
-  invoke shared_rows(.., 1, rows, rest) ?
+  shared_rows(.., 1, rows, rest) ?
 
 fn slice_chunk_rows_len<T>(data, edit rows) -> n
   let meta:ref<ChunkRowShape>
   with edit rows as first shape
     meta = &shape
-    if try invoke chunk_row_count(meta, n)
+    if try chunk_row_count(meta, n)
       drop(meta)
       return
     drop(meta)
@@ -63,7 +63,7 @@ fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
   let first width, shape:ChunkRowShape
   unpack(rows, first, shape)
   meta = &shape
-  if try invoke row_offset(meta, ..)
+  if try row_offset(meta, ..)
     drop(meta)
     start = first +% start
     pack(rows, first, shape)
@@ -82,7 +82,7 @@ private fn reverse_mut_rows<P,T>(edit remainder rows:mutslice<T>, edit shape:Chu
 fn slice_as_chunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   let first at remainder, shape:ChunkRowShape
   slice.len(n, child)
-  invoke partition_rows(.., 0, shape, first, at, remainder) ?
+  partition_rows(.., 0, shape, first, at, remainder) ?
   if try split.call(visit_mut_chunk_rows<P,T>, child, at, shape, state)
     drop(shape)
     return
@@ -92,7 +92,7 @@ fn slice_as_chunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
 fn slice_as_rchunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   let first at remainder, shape:ChunkRowShape
   slice.len(n, child)
-  invoke partition_rows(.., 1, shape, first, at, remainder) ?
+  partition_rows(.., 1, shape, first, at, remainder) ?
   if try split.call(reverse_mut_rows<P,T>, child, remainder, shape, state)
     drop(shape)
     return

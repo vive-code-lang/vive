@@ -42,7 +42,7 @@ private fn joined_length<T>(edit rows, gap) -> size
 fn slice_concat<T>(edit rows) -> scan
   let dest:Vector<T>, count
   gap = 0
-  invoke joined_length(.., count) ?
+  joined_length(.., count) ?
   buffer.init(dest, count) ?
   row = 0
   index = 0
@@ -88,7 +88,7 @@ fn slice_concat_into_partial<T>(rows, take scan) -> vec:Vector<T> ! scan
 fn slice_join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest:Vector<word>
   let size value, scalar:ref<word>, inner:ref<Vector<word>>, contents:slice<word>
   slice.len(gap, sep)
-  invoke joined_length(..) ?
+  joined_length(..) ?
   buffer.init(dest, size) ?
   guard size != 0 else done
   slice.len(count, rows)
@@ -140,7 +140,7 @@ private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparat
 fn slice_join<T>(edit rows, edit sep) -> scan:SliceJoin<T>@rows&sep
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>, remaining
   slice.len(gap, sep)
-  invoke joined_length(.., remaining) ?
+  joined_length(.., remaining) ?
   buffer.init(dest, remaining) ?
   static for field in [row, index, offset, in_gap]
     field = 0
