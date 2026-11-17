@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/strided_copy.vive
+
+places: word
+places src palette:bytes
+places dst:mutbytes
+
+arithmetic wrapping
+namespace sws
+
+# FFmpeg copies the padding between rows when both forward pitches agree.
+fn copy_plane src edit dst, first step target pitch width height
+  if step == pitch
+    if step in 1..0x8000000000000000
+      invoke byte_copy_into src dst ?
+      return
+  invoke byte_blit_rows src dst first step target pitch width height ?
+
+# A component lane can describe packed, planar, semiplanar or constant input.
+# Strides locate successive rows; steps locate successive component samples.
+fn copy_lane src edit dst, first stride spacing target pitch step width height
+  row, from_row, to_row = 0, first, target
+  while row < height
+    at, to, x = from_row, to_row, 0
+    while x < width
+      dst[to] = src[at]
+      at += spacing
+      to += step
+      x += 1
+    from_row += stride
+    to_row += pitch
+    row += 1
+
+# A palette entry is four bytes in memory, independent of host endianness.
+private fn palette_disjoint src palette edit dst, channels
+  i = to = 0
+  while i < src.len
+    p = src[i] << 2
+    if channels == 4
+      color = palette.u32le[p]
+      dst.u32le[to] = color
+    else
+      color = palette.u24le[p]
+      dst.u24le[to] = color
+    i += 1
+    to += channels
+
+# Only bytes inside the writable destination are read back through its loan.
+# Outside pieces of either input remain ordinary immutable views.
+private fn palette_byte prefix suffix:bytes dst middle shared at -> value
+  if at < prefix.len
+    return prefix[at]?
+  index = at - prefix.len
+  if index < shared
+    return dst[middle + index]?
+  return suffix[index - shared]?
+
+fn unpack_palette src tail:bytes palette extra:bytes edit dst, source_at source_shared table_at table_shared width channels
+  if source_shared == 0
+    if table_shared == 0
+      palette_disjoint(src, palette, edit dst, channels)?
+      return
+  to = 0
+  for i in 0..width
+    if channels == 4
+      index = palette_byte(src, tail, dst, source_at, source_shared, i)?
+      base = index << 2
+      color = 0
+      for channel in 0..4
+        value = palette_byte(palette, extra, dst, table_at, table_shared, base + channel)?
+        color |= value << (channel << 3)
+      dst.u32le[to] = color
+    else
+      # The 24-bit API reads and writes each channel in order. An earlier
+      # write may change the index or palette used by the next channel.
+      for channel in 0..3
+        index = palette_byte(src, tail, dst, source_at, source_shared, i)?
+        at = (index << 2) + channel
+        value = palette_byte(palette, extra, dst, table_at, table_shared, at)?
+        dst[to + channel] = value
+    to += channels
