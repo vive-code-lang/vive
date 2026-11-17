@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# New manually authored monomorphic word factoring control, not a Core extension.
+proc max_word in a:word b:word result?:word ok a b result err a b
+  lt a b -> right left
+right:
+  set result b
+  return ok
+left:
+  set result a
+  return ok
+end

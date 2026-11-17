@@ -1,0 +1,6 @@
+module instance_literal;
+pub domain Count = 0..2;
+pub domain Byte = 0..255;
+fixed[T](a:T,b:T)->T { return 255; }
+pub run_byte(a:Byte,b:Byte)->Byte { return fixed(a,b); }
+pub run_count(a:Count,b:Count)->Count { return fixed(a,b); }

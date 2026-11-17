@@ -1,0 +1,37 @@
+{
+ "schema":"private-numeric-generic-forecast-1",
+ "status":"PROPOSED syntax/semantics; independent pre-target literals, no implementation or measured result",
+ "candidate_binder":"[T] is candidate shorthand for one private NumericDomain parameter; requires Root design validation",
+ "sources":{"candidate":"candidate.vive","concrete_control":"concrete-control.vive","core_control":"core-control.vive","core_provider":"max-word-core.vive","mixed":"mixed-actuals.vive","per_instance":"per-instance-literal.vive"},
+ "api_literal":{"profile":"scalar-0","module":"generic_max","domains":{"Count":[0,2],"Byte":[0,255],"Twin":[0,2]},"functions":{"run_count":{"parameters":[["a","Count"],["b","Count"]],"result":"Count"},"run_byte":{"parameters":[["a","Byte"],["b","Byte"]],"result":"Byte"},"run_twin":{"parameters":[["a","Twin"],["b","Twin"]],"result":"Twin"},"run_repeated":{"parameters":[["a","Byte"],["b","Byte"]],"result":"Byte"},"run_literals":{"parameters":[],"result":"Byte"}}},
+ "admission_forecasts":{"candidate.vive":"admit AFTER explicit generic feature; current parser expected refusal must first be saved","concrete-control.vive":"admit existing Source; unrun","core-control.vive":"admit with exact max-word-core.vive provider; unrun","max-word-core.vive":"admit existing Core; unrun","mixed-actuals.vive":"refuse exact Count/Twin conflict despite equal bounds","per-instance-literal.vive":"refuse Count255 constant even if Byte instance checked first"},
+ "positive_literals":[
+  {"entry":"run_count","inputs":[0,2],"expected":{"ok":true,"words":[2],"elements_held":0}},
+  {"entry":"run_count","inputs":[2,1],"expected":{"ok":true,"words":[2],"elements_held":0}},
+  {"entry":"run_byte","inputs":[17,255],"expected":{"ok":true,"words":[255],"elements_held":0}},
+  {"entry":"run_byte","inputs":[33,33],"expected":{"ok":true,"words":[33],"elements_held":0}},
+  {"entry":"run_twin","inputs":[0,2],"expected":{"ok":true,"words":[2],"elements_held":0}},
+  {"entry":"run_twin","inputs":[2,1],"expected":{"ok":true,"words":[2],"elements_held":0}},
+  {"entry":"run_repeated","inputs":[17,33],"expected":{"ok":true,"words":[33],"elements_held":0}},
+  {"entry":"run_literals","inputs":[],"expected":{"ok":true,"words":[33],"elements_held":0}}
+ ],
+ "instances":{"candidate_template":"max","closed_nominal_keys":["Count","Byte","Twin"],"distinct_checked_instances":3,"authored_max_call_sites":6,"byte_call_sites":4,"repeated_entry_call_sites":2,"limits":"these are authored/checked provenance counts, not a promise of machine call counts or three unique native bodies"},
+ "isolated_negative_snippets":[
+  {"id":"Bool-kind-only","source":"module bad_kind; pick[T](a:T,b:T)->T{return a;} pub run(a:Bool,b:Bool)->Bool{return pick(a,b);}","expected":"refuse NumericDomain kind even though returning a alone would work for Bool under an unconstrained generic"},
+  {"id":"unresolved-literal-call","source":"module unresolved; pub domain Byte=0..255; max[T](a:T,b:T)->T{if a<b{return b;}return a;} pub run()->Byte{unresolved:=max(0,0);return 0;}","expected":"refuse unresolved T; no machine default or borrowing another call's type"},
+  {"id":"unmarked-monomorphic-unchanged","source":"module old_mono; pub domain Count=0..2; pub domain Byte=0..255; max(a,b)->Count{if a<b{return b;}return a;} pub run_count(a:Count,b:Count)->Count{return max(a,b);} pub run_byte(a:Byte,b:Byte)->Byte{return max(a,b);}","expected":"retain existing monomorphic nominal conflict; no implicit promotion to generic"},
+  {"id":"public-template","source":"module public_generic; pub domain Count=0..2; pub max[T](a:T,b:T)->T{if a<b{return b;}return a;} pub run(a:Count,b:Count)->Count{return max(a,b);}","expected":"refuse generic public declaration/boundary in initial profile"}
+ ],
+ "per_instance_guides":[
+  {"action":"remove exact run_count declaration from per-instance-literal.vive","expected":"Byte-only instance admits; run_byte(17,33) publishes255"},
+  {"action":"keep both declarations but reverse run_byte/run_count order","expected":"still refuse Count255 at original template-body origin; first instantiation cannot mask another failure"}
+ ],
+ "argument_order_guides":[
+  {"caller":"max(left(),right())","script":{"left":{"value":17,"event":"left"},"right":{"value":33,"event":"right"}},"expected":{"ok":true,"words":[33],"trace":["left","right"],"calls":{"left":1,"right":1}}},
+  {"caller":"two authored max(left(),right()) calls, then return their equal result","script":{"left":{"value":17,"event":"left"},"right":{"value":33,"event":"right"}},"expected":{"ok":true,"words":[33],"trace":["left","right","left","right"],"calls":{"left":2,"right":2}}},
+  {"caller":"max(left(),Byte(Tiny(gate))) with Tiny0..0 and gate1","script":{"left":{"value":17,"event":"left"}},"expected":{"ok":false,"words":[],"trace":["left"],"calls":{"left":1}},"limits":"later actual traps before invocation by ordinary eager-call semantics; no host helper-entry counter or timing observation is supplied"}
+ ],
+ "overflow_guide":{"prospective_body":"bump[T](n:T)->T{return n+1;}","literal_expectations":[{"T":"Count0..2","n":2,"expected":"trap"},{"T":"Byte0..255","n":255,"expected":"trap"},{"T":"Word0..18446744073709551615","n":18446744073709551615,"expected":"carry trap"}],"limits":"separate future numeric-body guide, not added to max runtime histories"},
+ "decisions_before_implementation":["Validate [T] spelling and fixed NumericDomain meaning; no kind grammar is chosen here.","Confirm that exact result context may infer T for run_literals; unresolved unused bindings must still refuse.","Choose finite instance/clone/inference budgets explicitly; no measurements establish an optimum.","Specify unused-template validation and acyclic composition without silently leaving unchecked bodies."],
+ "limits":["No targets/builds or current new-feature admission claims.","Five Source files and one manually authored ordinary word Core control; no compiler-generated Core counts as authored baseline.","Order scripts are independently frozen planned stimuli; no host/Core observer implementation or runtime trace is supplied/credited.","Existing Core generic word instances/R3 and private monomorphic inference remain distinct and unchanged.","Initial generic bodies are private pure numeric scalar control; public/provider/resource/record/host/view/effectful bodies and generic recursion remain excluded.","Fair controls must retain same exact APIs/guards/actual order across inline/shared before comparing authoring or generated costs.","No automatic cross-nominal body sharing, unique optimum, token/speed/size gain or whole-agent claim follows."]
+}

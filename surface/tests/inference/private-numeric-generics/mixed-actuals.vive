@@ -1,0 +1,8 @@
+module mixed_generic;
+choose[T](a:T,b:T)->T {
+  if a<b { return b; }
+  return a;
+}
+pub domain Count = 0..2;
+pub domain Twin = 0..2;
+pub run(a:Count,b:Twin)->Count { return choose(a,b); }

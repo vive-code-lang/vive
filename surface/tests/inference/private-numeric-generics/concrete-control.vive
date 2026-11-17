@@ -1,0 +1,26 @@
+module generic_max;
+pub domain Count = 0..2;
+pub domain Byte = 0..255;
+pub domain Twin = 0..2;
+max_count(a:Count,b:Count)->Count {
+  if a<b { return b; }
+  return a;
+}
+max_byte(a:Byte,b:Byte)->Byte {
+  if a<b { return b; }
+  return a;
+}
+max_twin(a:Twin,b:Twin)->Twin {
+  if a<b { return b; }
+  return a;
+}
+pub run_count(a:Count,b:Count)->Count { return max_count(a,b); }
+pub run_byte(a:Byte,b:Byte)->Byte { return max_byte(a,b); }
+pub run_twin(a:Twin,b:Twin)->Twin { return max_twin(a,b); }
+pub run_repeated(a:Byte,b:Byte)->Byte {
+  first := max_byte(a,b);
+  second := max_byte(a,b);
+  if first==second { return first; }
+  return second;
+}
+pub run_literals()->Byte { return max_byte(17,33); }

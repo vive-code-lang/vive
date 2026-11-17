@@ -1,0 +1,31 @@
+{
+  "schema": "private-numeric-generic-origins-1",
+  "status": "source review attribution, no new measured/admitted generic feature",
+  "new_authorship": [
+    "five Source files, ordinary word Core max control",
+    "independent literal publications/refusals/trace guides"
+  ],
+  "license": "Apache-2.0 WITH LLVM-exception; repository LICENSE and NOTICE apply",
+  "references": {
+    "core/Vive/Surface/Declarations.lean": {
+      "git_blob": "798daa970862632d8434f84f5a6f81cb99b535cf",
+      "sha256": "6ec71a0dfd2e0e9a4b409a06ef60ba3504d0d628373140c3b434074d4d9a656e"
+    },
+    "core/Vive/Surface/Elaboration.lean": {
+      "git_blob": "bb6ed847a102f0588b6d83dd1cbd9b8745807421",
+      "sha256": "57329031117aeecc42c2c34cf09d2cc992aa20d3d76a190748d34fcb77bad08e"
+    },
+    "core/Vive/Surface/Provider.lean": {
+      "git_blob": "122ef5ff66e051f76c4451eed144bab23e423cff",
+      "sha256": "1306e1d68383d14aeb01d8a6dc005451718d718d35591e9eca4acc343a5a6771"
+    },
+    "core/Vive/Surface/CallPlan.lean": {
+      "git_blob": "2028c3852cd08d7b28325d4e2174edc79e848df7",
+      "sha256": "883a487ec816edfcbfaae87171e270fad01871141d5c304fb8ab675d37421b1d"
+    },
+    "surface/tests/component/test_scalar_pipeline.py": {
+      "git_blob": "eedb0ae6be040b927a4e6fbed818a00b66e034c4",
+      "sha256": "3380466fd7b2ebda0fcfa2ba1acc31c7f633b31edd341e1da9d7b3a7b9940270"
+    }
+  }
+}
