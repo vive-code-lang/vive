@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+import ../../avformat/packet/read.vive
+
+places: word
+arithmetic wrapping
+
+resource TTAStream context:word
+extern c new_stream job rate samples frame tail total -> handle code = ff_vive_ttaf_new_stream
+extern c prepare_stream job -> pos code = ff_vive_ttaf_extradata
+extern c begin_table job = ff_vive_ttaf_begin_table
+extern c read_size job -> size eof = ff_vive_ttaf_size
+extern c add_entry job pos timestamp size -> code = ff_vive_ttaf_add
+extern c end_table job -> crc stored = ff_vive_ttaf_end_table
+extern c publish_stream job channels bits rate = ff_vive_ttaf_publish_stream
+extern c trailing_tags job = ff_vive_ttaf_tags
+extern c index_entry job index -> size stamp = ff_vive_ttaf_entry
+extern c packet_time packet stamp duration = ff_vive_ttaf_packet_time
+extern c find_entry job stream ts flags -> index pos = ff_vive_ttaf_find
+extern c seek_pos job pos -> rc = ff_vive_ttaf_seek_pos
+
+# AVFormatContext owns the registered AVStream, including when a later index
+# read fails. A header path either declares its fields or returns that stream
+# unpublished to the context for normal destruction.
+private fn provisional_index edit item:TTAStream, total frame check invalid -> rc reason
+  let h pos code size eof i n time actual stored result why
+  unpack item h
+  invoke prepare_stream h pos code else host
+  guard code == 0 else failed
+  n = total << 2
+  n += 4
+  pos += n
+  i = 0
+  invoke begin_table h else host
+  while i != total
+    drop code
+    invoke read_size h size eof else host
+    guard eof == 0 else truncated
+    time = i * frame
+    invoke add_entry h pos time size code else host
+    guard code < 0x8000000000000000 else failed
+    pos += size
+    i += 1
+    drop size
+    drop eof
+  finish:
+  invoke end_table h actual stored else host
+  guard check != 0 else success
+  guard actual == stored else checksum
+  success:
+  result = 0
+  why = 0
+  goto done
+  failed:
+  result = code
+  why = 0
+  goto done
+  checksum:
+  result = invalid
+  why = 6
+  goto done
+  truncated:
+  result = invalid
+  why = 0
+  done:
+  pack item h
+  rc = result
+  reason = why
+  return
+  host:
+  pack item h
+  fail
+
+private fn declare_stream take item:TTAStream, edit channels depth rate, seekable
+  let h
+  unpack item h
+  invoke publish_stream h channels depth rate ?
+  guard seekable != 0 else done
+  invoke trailing_tags h either
+  done:
+  return
+
+private fn return_stream take item:TTAStream
+  let h
+  unpack item h
+  return
+
+fn tta_read_stream edit job, src:bytes, edit check seekable invalid, external -> status reason observed
+  let item:TTAStream, h code ch depth rate ns frame tail total why result detail
+  invoke tta_format_header src check ch depth rate ns frame tail total why ?
+  guard why == 0 else rejected
+  invoke new_stream job rate ns frame tail total h code ?
+  guard code == 0 else failed
+  pack item h
+  drop code
+  drop why
+  invoke provisional_index item total frame check invalid code why else host
+  guard code == 0 else abandon
+  invoke declare_stream item ch depth rate seekable -> good, bad_host
+  good:
+  result = 0
+  detail = 0
+  goto done
+  abandon:
+  result = code
+  detail = why
+  goto unclaimed
+  host:
+  result = external
+  detail = 0
+  unclaimed:
+  invoke return_stream item -> done, done
+  failed:
+  result = code
+  detail = 0
+  goto done
+  rejected:
+  result = invalid
+  detail = why
+  goto done
+  bad_host:
+  result = external
+  detail = 0
+  done:
+  status = result
+  reason = detail
+  observed = total
+  return
+
+fn tta_read_packet edit job io packet current, total entries frame tail eof invalid -> status next reason
+  let size stamp rc index duration result why
+  index = current
+  why = 0
+  guard current < total else exhausted
+  guard total <= entries else missing
+  invoke index_entry job current size stamp ?
+  invoke ff_packet_read io packet size 0 rc ?
+  index = current + 1
+  select.eq duration index total tail frame
+  invoke packet_time packet stamp duration ?
+  result = rc
+  goto done
+  exhausted:
+  result = eof
+  goto done
+  missing:
+  why = 1
+  result = invalid
+  done:
+  status = result
+  next = index
+  reason = why
+  return
+
+fn tta_read_seek edit job stream stamp flags, current -> status next
+  let index pos rc
+  invoke find_entry job stream stamp flags index pos ?
+  guard index < 0x8000000000000000 else failed
+  invoke seek_pos job pos rc ?
+  guard rc < 0x8000000000000000 else failed
+  status = 0
+  next = index
+  return
+  failed:
+  status = 0xffffffffffffffff
+  next = current
+  return

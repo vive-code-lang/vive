@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import samples.vive
+
+places: word
+arithmetic wrapping
+
+resource TTAChannelStorage handle:word
+resource TTAPacket handle:word
+extern c channel_alloc job channels -> status = ff_vive_tta_enc_channels
+extern c channel_save job = ff_vive_tta_enc_save
+extern c channel_free job = ff_vive_tta_enc_free
+extern c alloc job size -> status = ff_vive_tta_enc_alloc
+extern c write_packet job -> bytes retry status = ff_vive_tta_enc_fill
+extern c publish job bytes = ff_vive_tta_enc_publish
+extern c discard job = ff_vive_tta_enc_discard
+
+private fn release_storage take storage:TTAChannelStorage
+  let h
+  unpack storage h
+  invoke channel_free h either
+  return
+
+private fn transfer_storage take storage:TTAChannelStorage
+  let h
+  unpack storage h
+  invoke channel_save h either
+  return
+
+fn tta_encoder_open job channels -> status
+  let storage:TTAChannelStorage, h code
+  invoke channel_alloc job channels code ?
+  guard code == 0 else refused
+  h = job
+  pack storage h
+  invoke transfer_storage storage either
+  status = 0
+  return
+  refused:
+  status = code
+  return
+
+fn tta_encoder_close job -> status
+  let storage:TTAChannelStorage, h
+  h = job
+  pack storage h
+  invoke release_storage storage either
+  status = 0
+  return
+
+private fn fill edit item:TTAPacket -> bytes again code
+  let h n retry result
+  unpack item h
+  invoke write_packet h n retry result -> done, failed
+  done:
+  pack item h
+  bytes = n
+  again = retry
+  code = result
+  return
+  failed:
+  pack item h
+  fail
+
+private fn finish take item:TTAPacket, edit bytes
+  let h
+  unpack item h
+  invoke publish h bytes either
+  return
+
+private fn release_packet take item:TTAPacket
+  let h
+  unpack item h
+  invoke discard h either
+  return
+
+# FFmpeg initially borrows its encoder byte buffer. On every retry discard the
+# packet before requesting a larger loan; the public encoder copies a completed
+# packet into the caller's actual refcounted get_encode_buffer allocation.
+fn tta_send edit job, samples channels depth invalid nomem external -> status
+  let item:TTAPacket, h size total n retry code failure
+  guard 1 <= channels else bad
+  guard 1 <= depth else bad
+  guard depth <= 3 else bad
+  guard samples <= 2147483647 else bad
+  total = channels * samples
+  guard total <= 2147483647 else bad
+  size = total * depth
+  size <<= 1
+  allocate:
+  invoke alloc job size code ?
+  guard code == 0 else refused
+  h = job
+  pack item h
+  drop code
+  failure = external
+  invoke fill item n retry code else abandon
+  guard code == 0 else failed
+  guard retry == 0 else grow
+  invoke finish item n either
+  status = 0
+  return
+  grow:
+  invoke release_packet item either
+  guard 0 < size else exhausted
+  guard size < 1073741823 else exhausted
+  size <<= 1
+  drop n
+  drop retry
+  drop code
+  goto allocate
+  failed:
+  failure = code
+  abandon:
+  invoke release_packet item either
+  status = failure
+  return
+  refused:
+  status = code
+  return
+  exhausted:
+  status = nomem
+  return
+  bad:
+  status = invalid
+  return
