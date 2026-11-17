@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/matroskadec.c, track content-encoding plan and codec private data.
+places: word
+arithmetic wrapping
+extern c encoding host -> kind scope algo settings key private_size = ff_vive_mkv_enc_fields
+extern c key_id host capacity -> success = ff_vive_mkv_enc_key
+extern c reset_scope host = ff_vive_mkv_enc_reset_scope
+extern c issue host event = ff_vive_mkv_enc_log
+extern c decode_private host -> status = ff_vive_mkv_enc_decode
+extern c erase_private host = ff_vive_mkv_enc_erase
+extern c changed host -> different present = ff_vive_mkv_enc_changed
+extern c release_ref host = ff_vive_mkv_enc_unref
+extern c adopt host -> ok = ff_vive_mkv_enc_adopt
+extern c release_private host = ff_vive_mkv_enc_free
+extern c schedule host needs = ff_vive_mkv_enc_schedule
+namespace mkv_compression
+
+fn track host count zlib bzip nomem -> status
+  if count == 0 return 0
+  if count > 1
+    issue host 0 ?
+    return 0
+  let kind scope algo settings key private_size
+  encoding host kind scope algo settings key private_size ?
+  active = scope
+  if kind != 0
+    if key != 0 && key < 0x8000000000000000
+      size = ((key + 2) / 3) * 4 + 1
+      let ok
+      key_id host size ok ?
+      if ok == 0 return nomem
+    else
+      reset_scope host ?
+      issue host 1 ?
+      active = 0
+  else
+    if algo > 3 || (algo == 0 && zlib == 0) || (algo == 1 && bzip == 0)
+      reset_scope host ?
+      issue host 1 ?
+      active = 0
+    else if private_size != 0 && (scope & 2) != 0
+      let result
+      decode_private host result ?
+      if result >= 0x8000000000000000
+        erase_private host ?
+        issue host 2 ?
+      let replaced present
+      changed host replaced present ?
+      if replaced != 0
+        release_ref host ?
+        if present != 0
+          let ok
+          adopt host ok ?
+          if ok == 0
+            release_private host ?
+            return nomem
+  needs = if kind == 0 && (active & 1) != 0 && (algo != 3 || settings != 0) then 1 else 0
+  schedule host needs ?
+  return 0
