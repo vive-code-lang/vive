@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-rtp-demux use Surface RTP demux and RTCP control [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_rtp_demux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_rtp_demux && { require libvive_rtp_demux vive_rtp_demux.h vive_rtp_demux_distance -lvive_rtp_demux;
++    avformat_extralibs="$avformat_extralibs libvive_rtp_demux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/rtpdec.c
++++ b/libavformat/rtpdec.c
+@@ -130,8 +130,11 @@
+     &ff_rdt_live_audio_handler,
+     NULL,
+ };
+ 
++#if CONFIG_LIBVIVE_RTP_DEMUX
++#include <rtp_demux_adapter.h>
++#else
+ /**
+  * Iterate over all registered rtp dynamic protocol handlers.
+  *
+  * @param opaque a pointer where libavformat will store the iteration state.
+@@ -994,4 +997,5 @@
+         return ret;
+     }
+     return pkt->size;
+ }
++#endif
