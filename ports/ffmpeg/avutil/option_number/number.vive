@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg libavutil/opt.c, Copyright (c) 2005 Michael Niedermayer.
+# Numeric AVOptions from FFmpeg libavutil/opt.c.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+private ambient below f64.native_expr x0 < x1
+private ambient equal f64.eq
+
+extern c load32 address -> bits = ff_vive_number_load32
+extern c load64 address -> bits = ff_vive_number_load64
+extern c load_q address -> n d = ff_vive_number_load_q
+extern c store32 address bits = ff_vive_number_store32
+extern c store64 address bits = ff_vive_number_store64
+extern c store_q address n d = ff_vive_number_store_q
+extern c constant descriptor -> number = ff_vive_number_constant
+extern c reduce bits limit -> n d = ff_vive_number_reduce
+extern c report_range object option bits = ff_vive_number_report_range
+extern c report_flag object option bits = ff_vive_number_report_flag
+extern c properties option -> kind low high offset = ff_vive_number_properties
+extern c selected object name flags -> option target = ff_vive_number_lookup
+extern c prepare object name flags required -> status option field = ff_vive_number_prepare
+
+fn ff_number_signed32 value -> result
+  return ((value ^ 0x80000000) & 0xffffffff) - 0x80000000
+
+# FFmpeg compares a C signed-int cast to the original double before storing
+# a rational. Its releases use FRINTZ on AArch64; this matters when the
+# input exceeds int32_t. Other supported hosts perform the integer cast.
+private asm proc ff_option_integral_operand in raw:word out?:word ok = out err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[raw]
+  | frintz d16, d16
+  | fmov %[out], d16
+end
+
+private fn integral value:f64 -> yes
+  let bits, rounded:f64
+  raw = value.bits
+  invoke ff_option_integral_operand raw bits else cast
+  fp.from_bits rounded bits
+  return equal(rounded, value)?
+  cast:
+  n = native_f64_trunc_i32(value)?
+  rounded = ambient_f64_from_i32(n)?
+  return equal(rounded, value)?
+
+# The mask says which of read_number's three native out-pointers FFmpeg
+# writes. The remaining values have the public numeric getter defaults.
+fn ff_number_read kind field descriptor invalid -> status mask bits den integer
+  one = 0x3ff0000000000000
+  match kind
+    1 | 20 =>
+      n = load32(field)?
+      return 0, 4, one, 1, n
+    2 | 13 | 14 | 18 =>
+      n = load32(field)?
+      i = ff_number_signed32(n)?
+      return 0, 4, one, 1, i
+    3 | 10 | 16 =>
+      n = load64(field)?
+      return 0, 4, one, 1, n
+    4 =>
+      n = load64(field)?
+      return 0, 1, n, 1, 1
+    5 =>
+      let narrow:f32, wide:f64
+      raw = load32(field)?
+      fp.from_bits narrow raw ?
+      wide = ambient_f64_from_f32(narrow)?
+      return 0, 1, wide.bits, 1, 1
+    7 =>
+      n, d = load_q(field)?
+      return 0, 6, one, d, n
+    11 =>
+      n = constant(descriptor)?
+      return 0, 4, one, 1, n
+    _ =>
+      return invalid, 0, one, 1, 1
+
+fn ff_number_as_ratio bits -> n d
+  numerator, denominator = reduce(bits, 16777216)?
+  if (!numerator || !denominator) && (bits & 0x7fffffffffffffff)
+    n, d = reduce(bits, 2147483647)?
+    return
+  return numerator, denominator
+
+private fn quotient number divisor factor:f64 -> product:f64
+  let scaled:f64
+  scaled = ambient_f64_mul(number, factor)?
+  return ambient_f64_div(scaled, divisor)?
+
+private fn range_ok object descriptor raw den integer low high -> valid
+  let number factor divisor minimum maximum product limit result:f64
+  fp.from_bits number raw
+  if !den
+    bits = 0x7ff8000000000000
+    if integer && (raw & 0x7fffffffffffffff)
+      bits = 0x7ff0000000000000
+    report_range object descriptor bits ?
+    return 0
+  divisor = ambient_f64_from_i32(den)?
+  factor = ambient_f64_from_i64(integer)?
+  fp.from_bits maximum high
+  limit = ambient_f64_mul(maximum, divisor)?
+  product = ambient_f64_mul(number, factor)?
+  beyond = below(limit, product)?
+  if !beyond
+    fp.from_bits minimum low
+    limit = ambient_f64_mul(minimum, divisor)?
+    beyond = below(product, limit)?
+    if !beyond return 1
+  result = ambient_f64_div(product, divisor)?
+  report_range(object, descriptor, result.bits)?
+  return 0
+
+private fn flags_ok object descriptor, value:f64 -> valid
+  let low high scale scaled:f64
+  fp.from_bits low 0xbff8000000000000
+  too_low = below(value, low)?
+  guard !too_low else bad
+  fp.from_bits high 0x41effffffff00000
+  too_high = below(high, value)?
+  guard !too_high else bad
+  fp.from_bits scale 0x4070000000000000
+  scaled = ambient_f64_mul(value, scale)?
+  rounded = native_f64_rint_i64(scaled)?
+  if !(rounded & 255) return 1
+  bad:
+  report_flag(object, descriptor, value.bits)?
+  return 0
+
+fn ff_number_write object descriptor field kind raw raw_den integer low high invalid range -> status
+  let value divisor factor q final:f64
+  fp.from_bits value raw
+  den = ff_number_signed32(raw_den)?
+  if kind == 1
+    divisor = ambient_f64_from_i32(den)?
+    factor = ambient_f64_from_i64(integer)?
+    final = quotient(value, divisor, factor)?
+    ok = flags_ok(object, descriptor, final)?
+  else
+    ok = range_ok(object, descriptor, raw, den, integer, low, high)?
+  if !ok return range
+  divisor = ambient_f64_from_i32(den)?
+  factor = ambient_f64_from_i64(integer)?
+  match kind
+    1 | 2 | 13 | 14 | 18 | 20 =>
+      q = ambient_f64_div(value, divisor)?
+      v = native_f64_rint_i64(q)?
+      store32(field, v * integer)?
+    3 | 10 | 16 =>
+      q = ambient_f64_div(value, divisor)?
+      max_bits = if kind == 10 then 0x43f0000000000000 else 0x43e0000000000000
+      if kind == 10
+        if integer == 1 && q.bits == max_bits
+          store64 field 0xffffffffffffffff ?
+          return 0
+        let half:f64
+        fp.from_bits half 0x43e0000000000000
+        large = below(half, q)?
+        if large
+          q = ambient_f64_sub(q, half)?
+          v = native_f64_rint_i64(q)?
+          store64(field, (v + 0x8000000000000000) * integer)?
+          return 0
+      v = native_f64_rint_i64(q)?
+      if kind != 10 && integer == 1 && q.bits == max_bits
+        v = 0x7fffffffffffffff
+      store64(field, v * integer)?
+    4 | 5 =>
+      final = quotient(value, divisor, factor)?
+      if kind == 4
+        store64(field, final.bits)?
+      else
+        let small:f32
+        small = ambient_f32_from_f64(final)?
+        store32(field, small.bits)?
+    7 | 15 =>
+      direct = integral(value)?
+      if direct
+        final = ambient_f64_mul(value, factor)?
+        v = native_f64_trunc_i32(final)?
+        store_q field v den ?
+      else
+        final = quotient(value, divisor, factor)?
+        n, d = ff_number_as_ratio(final.bits)?
+        store_q field n d ?
+    _ =>
+      return invalid
+  return 0
+
+fn ff_number_set object name search required raw den integer invalid range -> status
+  code, descriptor, field = prepare(object, name, search, required)?
+  if code != 0 return code
+  kind, low, high, offset = properties(descriptor)?
+  return ff_number_write(object, descriptor, field, kind & 65535, raw, den, integer, low, high, invalid, range)?
+
+fn ff_number_get object name search mode missing invalid -> status value denominator
+  descriptor, target = selected(object, name, search)?
+  if !descriptor || !target return missing, 0, 0
+  kind, low, high, offset = properties(descriptor)?
+  if kind & 65536 return invalid, 0, 0
+  code, mask, raw, den, integer = ff_number_read(kind, target + offset, descriptor, invalid)?
+  if code != 0 return code, 0, 0
+  let num divisor factor result:f64
+  fp.from_bits num raw
+  divisor = ambient_f64_from_i32(den)?
+  if mode == 0
+    direct = equal(num, divisor)?
+    if direct return 0, integer, 0
+  if mode == 2 && raw == 0x3ff0000000000000
+    small = ff_number_signed32(integer)?
+    if small == integer return 0, integer, den
+  factor = ambient_f64_from_i64(integer)?
+  result = quotient(num, divisor, factor)?
+  if mode == 0
+    n = native_f64_trunc_i64(result)?
+    return 0, n, 0
+  if mode == 2
+    n, d = ff_number_as_ratio(result.bits)?
+    return 0, n, d
+  return 0, result.bits, 0
