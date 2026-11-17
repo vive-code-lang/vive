@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 audio fade curves, Copyright (c) 2013–2015 Paul B Mahol.
+import ../../../../core/std/int_float.vive
+
+places: word
+
+static for op in [sin, cos, asin, acos, log10, exp, cbrt]
+  extern c math_{op} arg -> result = vfade_{op}
+  private fn fade_{op} x:f64 -> result:f64
+    arg = x.bits
+    bits = math_{op}(arg)?
+    fp.from_bits result bits
+
+extern c math_pow x y -> result = vfade_pow
+private ambient toolchain_madd f64.mul_add
+
+fn fade_madd x y z:f64 -> value:f64
+  let a b c:f64
+  a = x
+  b = y
+  c = z
+  invoke toolchain_madd a b c value ?
+
+# FFmpeg clips with min(max(x, +0), 1). The unordered case selects +0.
+private fn clip_unit bits -> result
+  if bits >= 0x8000000000000000 return 0
+  if bits > 0x7ff0000000000000 return 0
+  if bits > 0x3ff0000000000000 return 0x3ff0000000000000
+  return bits
+
+private fn fade_curve curve raw -> bits
+  let g one half pi t a b c:f64
+  fp.from_bits g raw
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits pi 0x400921fb54442d18
+  # Quarter-sine and its square.
+  if curve in [1, 21]
+    t = g * pi * half
+    a = fade_sin(t)?
+    if curve == 21
+      g = a * a
+      return g.bits
+    return a.bits
+  # Exponential sine.
+  if curve == 2
+    t = g + g - one
+    a = t * t
+    c = fade_madd(a, t, one)?
+    fp.from_bits a 0x3fe921fb54442d18
+    t = c * a
+    b = fade_cos(t)?
+    g = one - b
+    return g.bits
+  # Half-sine and its square.
+  if curve in [3, 22]
+    t = g * pi
+    b = fade_cos(t)?
+    g = (one - b) * half
+    if curve == 22
+      g *= g
+    return g.bits
+  # Logarithmic.
+  if curve == 4
+    t = fade_log10(g)?
+    fp.from_bits a 0x3fc999999999999a
+    b = fade_madd(a, t, one)?
+    return clip_unit(b.bits)?
+  # Inverted parabola.
+  if curve == 5
+    t = one - g
+    a = -t
+    b = fade_madd(a, t, one)?
+    return b.bits
+  # Quadratic, cubic and quartic.
+  if curve in [6, 7, 19]
+    a = g * g
+    if curve != 6
+      a *= g
+      if curve == 19
+        a *= g
+    return a.bits
+  # Square root.
+  if curve == 8
+    fp.sqrt a g
+    return a.bits
+  # Cube root.
+  if curve == 9
+    a = fade_cbrt(g)?
+    return a.bits
+  # Parabola.
+  if curve == 10
+    t = one - g
+    fp.sqrt a t
+    g = one - a
+    return g.bits
+  # Exponential.
+  if curve == 11
+    fp.from_bits a 0xc027069e2aa2aa5a
+    t = a * (one - g)
+    b = fade_exp(t)?
+    return b.bits
+  # Inverse quarter-sine.
+  if curve == 12
+    t = fade_asin(g)?
+    fp.from_bits a 0x3fe45f306dc9c883
+    g = a * t
+    return g.bits
+  # Inverse half-sine.
+  if curve == 13
+    t = one - (g + g)
+    b = fade_acos(t)?
+    fp.from_bits a 0x3fd45f306dc9c883
+    g = a * b
+    return g.bits
+  # Double-exponential seat and sigmoid.
+  if curve in [14, 15]
+    if raw > 0x3fe0000000000000
+      g = one - g
+    t = g + g
+    if curve == 14
+      a = fade_cbrt(t)?
+    else
+      a = t * t * t
+    g = a * half
+    if raw > 0x3fe0000000000000
+      g = one - g
+    return g.bits
+  # Logistic sigmoid.
+  if curve == 16
+    # The shape uses the same 0.787 steepness at every position.
+    fp.from_bits a 0x400d8f0602675c8e
+    t = (half - g) * a
+    t += t
+    b = fade_exp(t)?
+    g = one / (one + b)
+    b = fade_exp(a)?
+    t = one / (one + b)
+    b = -a
+    c = fade_exp(b)?
+    a = one / (one + c)
+    g = (g - t) / (a - t)
+    return g.bits
+  # Cardinal sine and its inverse.
+  if curve in [17, 18]
+    if curve == 17
+      if raw == 0x3ff0000000000000 return raw
+      g = one - g
+    else
+      if raw == 0 return 0
+    t = pi * g
+    b = fade_sin(t)?
+    g = b / t
+    if curve == 18
+      g = one - g
+    return g.bits
+  if curve == 20 return math_pow(raw, 0x3fd0000000000000)?
+  if curve == 0xffffffffffffffff return 0x3ff0000000000000
+  return raw
+
+fn fade_gain curve index range silence unity -> bits
+  let position length value g low high:f64
+  position = i64_to_f64(index)?
+  length = i64_to_f64(range)?
+  value = position / length
+  unit = clip_unit(value.bits)?
+  shaped = fade_curve(curve, unit)?
+  fp.from_bits g shaped
+  fp.from_bits low silence
+  fp.from_bits high unity
+  high -= low
+  value = fade_madd(high, g, low)?
+  bits = value.bits

@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's audio fade filter, adapted from af_afade.c (Paul B Mahol).
+import ../../avutil/time/time.vive
+import ownership.vive
+
+places: word
+
+extern c set_silence output = vfa_silence
+extern c render output input mode first step range curve silence gain = vfa_render
+
+fn fade_valid_window start samples
+  guard start <= 0x7fffffffffffffff -% samples
+
+# FFmpeg duration and start time AVOptions are expressed in microseconds.
+fn fade_config rate duration start_time samples start -> count origin
+  new_count = samples
+  new_origin = start
+  if duration != 0
+    new_count = av_rescale_rnd(duration, rate, 1000000, 5)?
+  if start_time != 0
+    new_origin = av_rescale_rnd(start_time, rate, 1000000, 5)?
+  count, origin = new_count, new_origin
+
+private fn draw output input mode first step range curve silence gain
+  if mode == 3
+    set_silence .. ?
+    return
+  render .. ?
+
+# A whole frame can precede, intersect, or follow the fade. The sample at
+# either endpoint belongs to the curve, including for non-linear endpoints.
+fn fade_frame ctx input writable pts num den rate size start range outwards curve silence unity oom -> status
+  let original replacement:AudioFadeFrame, cur output
+  fade_adopt input original ?
+  av_rescale_q_rnd pts num den 1 rate 5 cur else abort
+  end = start +% range
+  sign = 0x8000000000000000
+  mode = 1
+  gain = unity
+  step = 1
+  first = cur -% start
+  if outwards
+    step = 0xffffffffffffffff
+    first = end -% cur
+  if ((cur +% size) ^ sign) < (start ^ sign)
+    if outwards
+      goto constant_unity
+    goto constant_silence
+  if (end ^ sign) < (cur ^ sign)
+    if !outwards
+      goto constant_unity
+    goto constant_silence
+  goto apply
+  constant_unity:
+  if unity == 0x3ff0000000000000
+    goto passthrough
+  mode = 0
+  goto apply
+  constant_silence:
+  mode = 0
+  gain = silence
+  if silence & 0x7fffffffffffffff == 0
+    mode = 3
+  apply:
+  if writable
+    output = input
+    draw .. else abort
+    goto passthrough
+  fade_replacement ctx input output replacement else no_memory
+  draw .. else abort_both
+  fade_release original either
+  fade_forward ctx replacement status ?
+  return
+  passthrough:
+  fade_forward ctx original status ?
+  return
+  no_memory:
+  fade_release original either
+  return oom
+  abort_both:
+  fade_release replacement either
+  abort:
+  fade_release original either
+  fail
