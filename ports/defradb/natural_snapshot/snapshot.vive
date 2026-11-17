@@ -20,8 +20,7 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
   byte_copy(target, state[10,36], copied)?
   at = 0
   repeat
-    key = at
-    invoke key_octet(key) ?
+    key = key_octet[at]
     state[180 + at] = key
     at += 1
   until at >= 12

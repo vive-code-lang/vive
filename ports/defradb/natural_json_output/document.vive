@@ -22,8 +22,7 @@ arithmetic wrapping
 private fn not_found(out) -> size
   i = 0
   repeat
-    value = i
-    invoke error_octet(value) ?
+    value = error_octet[i]
     write out[edit i] u8(value)
   until i >= 59
   size = i

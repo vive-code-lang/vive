@@ -15,16 +15,16 @@ end
 places: word
 
 fn bmp_encode_depth(edit fmt) -> depth
-  invoke bmp_bit_depth(fmt) ?
+  fmt = bmp_bit_depth[fmt]
   depth = fmt
 
 fn bmp_encode_layout(fmt width height) -> row stride header packet
   static for field in [width, height]
     guard field in 1..0x80000000
   bits = fmt
-  invoke bmp_bit_depth(bits) ?
+  bits = bmp_bit_depth[bits]
   entries = fmt
-  invoke bmp_entries(entries) ?
+  entries = bmp_entries[entries]
   bytes = width *% bits +% 7 >> 3
   padded = bytes +% 3 & 0xfffffffffffffffc
   start = (entries <<% 2) +% 54
@@ -38,8 +38,7 @@ fn bmp_encode_layout(fmt width height) -> row stride header packet
 places dst:mutbytes
 
 fn bmp_encode_header(dst, fmt width height header total)
-  bits = fmt
-  invoke bmp_bit_depth(bits) ?
+  bits = bmp_bit_depth[fmt]
   select.eq(compression, fmt, 2, 3, 0)
   select.eq(compression, fmt, 4, 3, compression)
   image = total -% header
@@ -110,7 +109,7 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     guard avail == 1024
     return
   n = fmt
-  invoke bmp_entries(n) ?
+  n = bmp_entries[n]
   i, offset = 0, 54
   while i < n
     if fmt != 2

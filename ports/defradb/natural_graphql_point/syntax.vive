@@ -42,16 +42,13 @@ private fn graphql_word(name:bytes) -> code
   i = 0
   next:
   if i < 3
-    start = i
-    invoke graphql_word_offsets(start) ?
+    start = graphql_word_offsets[i]
     i += 1
-    end = i
-    invoke graphql_word_offsets(end) ?
+    end = graphql_word_offsets[i]
     guard (end - start) == size else next
     at = 0
     while at < size
-      match = start + at
-      invoke graphql_words(match) ?
+      match = graphql_words[start + at]
       guard name[at] == match else next
       at += 1
     return i

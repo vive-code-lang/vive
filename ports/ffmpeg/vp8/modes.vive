@@ -15,8 +15,7 @@ private fn vp8_block_mode(src:bytes, edit state, top left) -> mode
     p = base +% node
     invoke vp8_intra4_probs(p) ?
     invoke vp8_bit(src, state, p, bit) ?
-    pos = (node <<% 1) +% bit
-    invoke vp8_btree(pos) ?
+    pos = vp8_btree[(node <<% 1) +% bit]
     drop(bit)
     node = pos
   until node >= 128

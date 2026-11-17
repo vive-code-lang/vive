@@ -40,7 +40,7 @@ fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
   kind = 1
   guard d != 28 else empty
   r = tag >> 12 & 3
-  invoke dvd_rate(r) ?
+  r = dvd_rate[r]
   ch = (tag >> 8 & 7) +% 1
   br = d *% ch *% r
   b, s = dvd_geometry(d, ch)?
@@ -136,22 +136,22 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   h = src.u32be[0]
   body = src.len -% 4
   d = h >> 6 & 3
-  invoke bd_bits(d) ?
+  d = bd_bits[d]
   layout = h >> 12 & 15
   static for field in [r, m, br, frames, used, eaten, level]
     field = 0
   if d != 16
     guard d == 24 else done
   r = h >> 8 & 15
-  invoke bd_rate(r) ?
+  r = bd_rate[r]
   level = 1
   guard r != 0 else done
   m = layout
-  invoke bd_mask(m) ?
+  m = bd_mask[m]
   level = 2
   guard m != 0 else done
   ch = layout
-  invoke bd_channels(ch) ?
+  ch = bd_channels[ch]
   ch +%= ch & 1
   width = ch *% d
   br = width *% r
@@ -204,10 +204,10 @@ fn bd_send(header:mutbytes, tag samples) -> packet assignment
   guard 4 <= cap
   layout = tag >> 12
   channels = layout
-  invoke bd_channels(channels) ?
+  channels = bd_channels[channels]
   guard 0 < channels
   bits = tag >> 6 & 3
-  invoke bd_bits(bits) ?
+  bits = bd_bits[bits]
   if bits != 16
     guard bits == 24
   body = ((channels +% (channels & 1)) *% bits >> 3) *% samples

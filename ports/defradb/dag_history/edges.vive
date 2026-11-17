@@ -24,16 +24,14 @@ private fn history_key(input, at) -> token value_at
   entry, code = 0, 1
   candidate:
   guard code <= 10 else unknown
-  width = entry
-  invoke history_key_octet(width) ?
+  width = history_key_octet[entry]
   base = entry + 1
   guard width == size else advance
   i = 0
   octet:
   if i != width
     actual = input[text + i]
-    expected = base + i
-    invoke history_key_octet(expected) ?
+    expected = history_key_octet[base + i]
     guard actual == expected else advance
     i += 1
     goto octet

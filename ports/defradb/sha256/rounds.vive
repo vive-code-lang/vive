@@ -80,14 +80,12 @@ fn sha256_compress_portable(edit context:mutbytes)
   round, w = 0, 0
   while round < 64
     invoke sha256_schedule(context[40,64], round, w) ?
-    k = round
-    invoke sha256_constant(k) ?
+    k = sha256_constant[round]
     w += k
     sha256_round(w, a, b, c, edit d, e, f, g, edit h)?
     round += 1
     invoke sha256_schedule(context[40,64], round, w) ?
-    k = round
-    invoke sha256_constant(k) ?
+    k = sha256_constant[round]
     w += k
     sha256_round(w, h, a, b, edit c, d, e, f, edit g)?
     round += 1

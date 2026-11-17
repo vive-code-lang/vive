@@ -92,8 +92,7 @@ fn json_string(src, start, edit dst:mutbytes) -> next width
     read src[edit at] u8(ch)
     guard !(ch in [34, 47, 92]) else write
     if ch != 117
-      index = ch - 98
-      invoke json_control_escape(index) ?
+      index = json_control_escape[ch - 98]
       guard 0 < index
       ch = index
       write:

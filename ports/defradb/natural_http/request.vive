@@ -333,8 +333,7 @@ private fn catalog_word(encoded:bytes, start width) -> same
   while i < n
     guard j < width else different
     next, value = http_query_octet(encoded, i)?
-    expected = start + j
-    invoke catalog_query_words(expected) ?
+    expected = catalog_query_words[start + j]
     guard value == expected else different
     i = next
     j += 1

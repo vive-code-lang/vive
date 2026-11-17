@@ -21,8 +21,7 @@ private fn lww_literal(input, at first stop) -> next
   pos, i = at, first
   while i < stop
     actual = input[pos]
-    expected = i
-    invoke lww_history_octet(expected) ?
+    expected = lww_history_octet[i]
     guard actual == expected
     i += 1
     pos += 1

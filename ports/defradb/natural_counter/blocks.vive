@@ -16,8 +16,7 @@ places: word
 fn pn_keys(buffer:mutbytes)
   at = 0
   repeat
-    value = at
-    invoke pn_key_byte(value) ?
+    value = pn_key_byte[at]
     write buffer[edit at] u8(value)
   until at >= 34
 

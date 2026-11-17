@@ -216,7 +216,7 @@ private fn flac_number(src, edit pos) -> value
     left -%= 1
   until !left
   limit = count
-  invoke flac_number_min(limit) ?
+  limit = flac_number_min[limit]
   guard limit <= raw
   done:
   pos, value = cur, raw
@@ -233,8 +233,7 @@ private fn flac_block_size(src, edit pos, code) -> samples
   guard 0 < code
   if code != 6
     guard code != 7 else extra_word
-    count = code
-    invoke flac_block_code(count) ?
+    count = flac_block_code[code]
     goto done
   width = 1
   goto extra

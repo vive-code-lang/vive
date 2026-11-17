@@ -184,7 +184,7 @@ fn h264_pred_square(edit plane, origin stride depth side mode) -> out
   if side != 16
     guard side == 4, mode != 3
   guard 6 >= mode
-  invoke pred_edges(mode, =>, bit) ?
+  bit = pred_edges[mode]
   unit, top, left = pred_layout(plane, origin, stride, depth, side, bit)?
   width = side *% unit
   if mode == 3
@@ -312,7 +312,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   let unit top left edges recipe
   guard mode >= 7, 12 >= mode
   side = 4
-  invoke pred_edges(mode, =>, edges) ?
+  edges = pred_edges[mode]
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
   bits = unit * 8
   select.eq(mask, unit, 1, 0xff, 0xffff)
@@ -354,7 +354,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   repeat
     at, col = pos, 0
     repeat
-      invoke dir4_taps(index, =>, recipe) ?
+      recipe = dir4_taps[index]
       directional_pixel(.., v) ?
       pred_write(.., v) ?
       drop(v)
@@ -619,7 +619,7 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
   let mask top left unit cz a b
   n = taps.len
   guard n >= 50, mode != 3
-  invoke pred_edges(mode, =>, mask) ?
+  mask = pred_edges[mode]
   edges = mask & 3
   size = 8
   unit, top, left = pred_layout(plane, origin, stride, depth, size, edges)?

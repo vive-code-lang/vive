@@ -97,8 +97,7 @@ fn jpeg_coefficient(src, table k, edit value, edit block:owner)
   quant = src.u16be[at]
   store:
   value *%= quant
-  natural = k
-  invoke jpeg_zigzag(natural) ?
+  natural = jpeg_zigzag[k]
   block[natural] = value
 
 fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)

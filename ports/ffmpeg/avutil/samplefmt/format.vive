@@ -11,7 +11,7 @@ places: word
 
 fn sample_info(fmt) -> width planar alt
   entry = fmt
-  invoke sample_formats(entry) ?
+  entry = sample_formats[entry]
   width = entry & 15
   planar = entry >> 4 & 1
   alt = entry >> 8
@@ -88,8 +88,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
     ch = 32
     goto store
     header:
-    ch = index
-    invoke sample_header(ch) ?
+    ch = sample_header[index]
     store:
     write dst[edit index] u8(ch)
   ch = 0

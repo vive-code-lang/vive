@@ -8,15 +8,14 @@ places src:bytes
 # H.264 section 9.2. The trie returns a symbol after consuming exactly its
 # codeword. The reserved edge rejects a bit pattern with no VLC assignment.
 private fn cavlc_symbol(src, edit pos, limit group) -> symbol
-  node = group
-  invoke cavlc_root(node) ?
+  node = cavlc_root[group]
   width = 1
   repeat
     bit = h264_field(src, edit pos, limit, width)?
     node <<%= 1
     node +%= bit
     drop(bit)
-    invoke cavlc_edge(node) ?
+    node = cavlc_edge[node]
   until node >= 32768
   guard node < 65535
   symbol = node -% 32768

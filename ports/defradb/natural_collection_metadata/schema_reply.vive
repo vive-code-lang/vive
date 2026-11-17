@@ -24,8 +24,7 @@ arithmetic wrapping
 private fn reply_text(first end_at, out, at)
   i, pos = first, at
   while i < end_at
-    octet = i
-    invoke reply_octets(octet) ?
+    octet = reply_octets[i]
     out[pos] = octet
     i += 1
     pos += 1

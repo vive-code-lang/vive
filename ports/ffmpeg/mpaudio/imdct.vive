@@ -149,8 +149,7 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
   at = j << 4
   read tmp[edit at] u32le(a)
   b = tmp.u32le[at]
-  coeff = j
-  invoke imdct_cos_high(coeff) ?
+  coeff = imdct_cos_high[j]
   if j == 4
     s0 = a
     s1 = b << 1
@@ -171,8 +170,7 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
   sample = 8 - j
   imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
   if j != 4
-    coeff = j
-    invoke imdct_cos_frac(coeff) ?
+    coeff = imdct_cos_frac[j]
     imdct_product(edit s3, coeff, frac)?
     next = s2 + s3
     current = s2 - s3

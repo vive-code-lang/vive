@@ -152,9 +152,9 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
       repeat
         key = row +% j
         coeff = key
-        invoke synth_cos(coeff) ?
+        coeff = synth_cos[coeff]
         shift = key
-        invoke synth_shift(shift) ?
+        shift = synth_shift[shift]
         if neg != 0
           coeff = 0 -% coeff
         left = group +% j
@@ -186,8 +186,8 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     repeat
       left = j
       right = j +% 1
-      invoke synth_chain(left) ?
-      invoke synth_chain(right) ?
+      left = synth_chain[left]
+      right = synth_chain[right]
       left +%= base
       right +%= base
       synth_add(tmp, left, right)?
@@ -200,11 +200,11 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     x = tmp.u32le[i <<% 2]
     guard i >= 16, i != 31 else place
     key = i -% 16
-    invoke synth_odd_partner(key) ?
+    key = synth_odd_partner[key]
     x +%= tmp.u32le[key <<% 2]
     place:
     at = i
-    invoke synth_destination(at) ?
+    at = synth_destination[at]
     at <<%= 2
     synth_put(out, at, big, x)?
     i +%= 1
@@ -219,8 +219,7 @@ private fn synth_dot(history:bytes, pos window big) -> value
   w, k, total = window, 0, 0
   repeat
     synth_read(history, .., x) ?
-    coeff = w
-    invoke synth_window(coeff) ?
+    coeff = synth_window[w]
     static for field in [coeff, x]
       sar(field, field, 0, 32)
     total += x * coeff

@@ -15,8 +15,8 @@ fn aiff_pcm(codec channels) -> bits align tag
   let t
   guard 1 <= channels, channels <= 8, 1 <= codec
   i = codec -% 1
-  invoke aiff_bits(i, =>, n) ?
-  invoke aiff_tags(i, =>, t) ?
+  n = aiff_bits[i]
+  t = aiff_tags[i]
   bits = n
   n >>= 3
   align = n *% channels
@@ -182,10 +182,10 @@ fn aiff_channel(src) -> channels
   guard descriptions == 0
   i = 0
   next:
-  invoke aiff_layout_tag(i, =>, code) ?
+  code = aiff_layout_tag[i]
   if code != tag
     i += 1
     goto next
-  invoke aiff_layout_mask(i, =>, bits) ?
+  bits = aiff_layout_mask[i]
   guard bits == mask
   channels = i + 3

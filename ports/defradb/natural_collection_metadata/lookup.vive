@@ -31,8 +31,7 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
   let scalar width
   pos = 0
   while pos < 83
-    byte = pos
-    invoke version_missing_text(byte) ?
+    byte = version_missing_text[pos]
     write out[edit pos] u8(byte)
   n = id.len
   at, start = 0, 0

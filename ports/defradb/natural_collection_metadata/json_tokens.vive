@@ -33,13 +33,7 @@ end
 places: word
 
 fn metadata_literal(token, out:mutbytes, at) -> next
-  let octet
-  invoke metadata_offsets(token, =>, first) ?
-  stop = token +% 1
-  invoke metadata_offsets(stop) ?
   pos = at
-  while first < stop
-    invoke metadata_octets(first, =>, octet) ?
+  for octet in metadata_octets.rows[token]
     write out[edit pos] u8(octet)
-    first +%= 1
   next = pos

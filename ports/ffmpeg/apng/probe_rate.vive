@@ -25,12 +25,10 @@ private fn standard_rate(j) -> n d
     return
   if j < 393
     k = j - 390
-    v = k
-    invoke high_rates(v) ?
+    v = high_rates[k]
     return v, 1
   k = j - 393
-  v = k
-  invoke ntsc_rates(v) ?
+  v = ntsc_rates[k]
   n = v * 1000
   d = 1001
 

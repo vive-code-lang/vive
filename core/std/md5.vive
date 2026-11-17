@@ -58,11 +58,11 @@ private fn md5_block(src, pos, edit a b c d)
     g <<%= 2
     g = pos +% g
     bytes.read(m, src, g, u32le) ?
-    invoke md5_constant(i, =>, k) ?
+    k = md5_constant[i]
     x = a +% f +% k +% m & 0xffffffff
     s = (i & 0x30) >> 2
     s +%= i & 3
-    invoke md5_rotation(s) ?
+    s = md5_rotation[s]
     turn = x >>% 32 -% s
     x <<%= s
     x = x +% turn +% b

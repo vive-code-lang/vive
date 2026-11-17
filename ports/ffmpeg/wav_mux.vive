@@ -49,8 +49,7 @@ fn wav_header(edit dst, format channels rate size) -> out
   out = wav_header_bits(edit dst, format, channels, rate, bits, size)?
 
 fn wav_header_bits(edit dst, format channels rate bits size) -> out
-  mask = channels -% 1
-  invoke wav_default_mask(mask) ?
+  mask = wav_default_mask[channels -% 1]
   out = wav_header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
 
 # The data size excludes padding. The enclosing RIFF size includes it.

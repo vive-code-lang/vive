@@ -130,8 +130,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   i, width = 0, 3
   repeat
     v = webp_read(src, edit pos, width)?
-    at = i
-    invoke webp_length_order(at) ?
+    at = webp_length_order[i]
     lens[at] = v
     drop(v)
     i += 1
