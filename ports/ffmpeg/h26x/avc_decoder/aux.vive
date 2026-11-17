@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ambient_f32.vive
+places: word
+arithmetic wrapping
+
+extern c active_sps h -> sps = vdca_sps
+extern c reorder_frames sps -> frames = vdca_sps_reorder
+extern c er_position job x y index = vdca_er_position
+extern c er_ref job index -> data reference = vdca_er_ref
+extern c er_notice job code = vdca_er_notice
+extern c er_fill job index ref = vdca_er_fill
+extern c er_frame_mode job mbaff field = vdca_er_frame_mode
+extern c er_decode job = vdca_er_decode
+extern c band_layout h -> chroma pitch uvpitch = vdca_band_layout
+extern c draw_band h y height offset chroma = vdca_band_call
+extern c green_line job code value = vdca_green_line
+extern c green_metrics job a b c d = vdca_green_metrics
+extern c metric_fields job -> a b c d = vdca_metric_fields
+
+fn avc_reorder_count h -> count
+  if h
+    sps = active_sps(h)?
+    if sps
+      return reorder_frames(sps)?
+  return 0
+
+# Project the selected concealment vector into one macroblock and its 4×4
+# prediction cache. Each motion-vector component is a native 16-bit word.
+fn avc_er_cache mb refs mv:mutbytes ref x y big
+  i = 0
+  while i < 4
+    mb[i] = ref
+    j = 0
+    while j < 4
+      at = (i << 3) + j
+      refs[at] = ref
+      offset = at << 2
+      mv.u16(big)[offset] = x & 65535
+      mv.u16(big)[offset + 2] = y & 65535
+      j += 1
+    i += 1
+
+fn avc_er_macroblock counts:mutbytes job x y stride candidate available
+  index = (x + y * stride) & 0xffffffff
+  er_position job x y index ?
+  i = 0
+  while i < counts.len
+    counts[i] = 0
+    i += 1
+  ref = candidate
+  if ref >= available
+    ref = 0
+  data, flags = er_ref(job, ref)?
+  if !data
+    er_notice job 0 ?
+    ref = 0
+    data, flags = er_ref(job, 0)?
+  if (flags & 3) != 3
+    er_notice job 1 ?
+    return
+  er_fill job index ref ?
+  er_frame_mode job 0 0 ?
+  er_decode job ?
+
+fn avc_draw_band h available field first allow y height bound
+  guard available != 0 else done
+  if field && first && !allow
+    return
+  yy, count = y, height
+  if field
+    yy = (y << 1) & 0xffffffff
+    count = (height << 1) & 0xffffffff
+  remain = (bound - yy) & 0xffffffff
+  if (remain ^ 0x80000000) < (count ^ 0x80000000)
+    count = remain
+  shift, pitch, uvpitch = band_layout(h)?
+  sar cy yy shift 32
+  draw_band(h, yy, count, (yy * pitch) & 0xffffffff, (cy * uvpitch) & 0xffffffff)?
+  done:
+
+private fn metric raw denominator -> bits
+  let a b value:f32
+  a = ambient_f32_from_u32(raw)?
+  b = ambient_f32_from_u32(denominator)?
+  value = ambient_f32_div(a, b)?
+  return value.bits
+
+fn avc_green_metadata job kind period seconds pictures mode value
+  green_line job 0 kind ?
+  if kind == 0
+    green_line job 1 period ?
+    if period == 2
+      green_line job 2 seconds ?
+    if period == 3
+      green_line job 3 pictures ?
+    a, b, c, d = metric_fields(job)?
+    w = metric(a, 255)?
+    x = metric(b, 255)?
+    y = metric(c, 255)?
+    z = metric(d, 255)?
+    green_metrics job w x y z ?
+  if kind == 1
+    green_line job 4 mode ?
+    if !mode
+      bits = metric(value, 100)?
+      green_line job 5 bits ?

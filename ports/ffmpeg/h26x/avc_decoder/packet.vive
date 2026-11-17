@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c start_packet job setup queue = vdcd_start
+extern c release_ec job = vdcd_release_ec
+extern c side_extradata job -> data size = vdcd_side
+extern c extradata job data size -> status = vdcd_extra
+extern c is_avc job -> value = vdcd_is_avc
+extern c read_nals job -> index = vdcd_read_nals
+extern c decode_state job -> pic unit chunked slice skip y height = vdcd_state
+extern c field_end job -> status = vdcd_field_end
+extern c next_output job -> pic = vdcd_output
+extern c finish job pic -> status = vdcd_finish
+extern c drain job index -> status = vdcd_drain
+extern c no_frame job = vdcd_no_frame
+extern c output_valid job = vdcd_output_valid
+
+private fn sets src:bytes size start total kind -> after valid
+  at, n = start, total
+  while n
+    length = src.u16be[at]
+    length += 2
+    if at > size || length > size - at
+      return at, 0
+    header = src[at + 2]
+    if (header & 0x9f) != kind
+      return at, 0
+    at += length
+    n -= 1
+  return at, 1
+
+# The original packet demuxer admits an avcC record only when every SPS
+# and PPS has a bounded byte count and the matching NAL type.
+private fn avcc src:bytes size -> yes
+  guard size >= 9 else no
+  first, zero, length = src[0], src[2], src[4]
+  guard first == 1, zero == 0, (length & 252) == 252 else no
+  count = src[5] & 31
+  guard count != 0 else no
+  pos, valid = sets(src, size, 6, count, 7)?
+  guard valid != 0 else no
+  count = src[pos]
+  guard count != 0 else no
+  pos, valid = sets(src, size, pos + 1, count, 8)?
+  return valid
+  no:
+  return 0
+
+fn avc_decode_packet src:bytes job raw size invalid -> status
+  start_packet job 0 0 ?
+  release_ec job ?
+  if !size
+    return drain(job, 0)?
+  side, length = side_extradata(job)?
+  if side
+    ignored = extradata(job, side, length)?
+    drop(ignored)
+  mode = is_avc(job)?
+  if mode
+    record = avcc(src, size)?
+    if record
+      return extradata(job, raw, size)?
+  index = read_nals(job)?
+  if index & 0x80000000
+    return invalid
+  pic, unit, chunks, slice, skip, y, height = decode_state(job)?
+  if !pic && unit == 10
+    return drain(job, index)?
+  if !chunks
+    if !pic || !slice
+      if skip in 8..0x80000000
+        return size
+      if size >= 4
+        tag = src.u32be[0]
+        if tag == 0x51323634
+          return size
+      no_frame job ?
+      return invalid
+  if !chunks || (y ^ 0x80000000) >= (height ^ 0x80000000) && height
+    result = field_end(job)?
+    if result & 0x80000000
+      return result
+    pic = next_output(job)?
+    if pic
+      result = finish(job, pic)?
+      if result & 0x80000000
+        return result
+  output_valid job ?
+  release_ec job ?
+  return size
