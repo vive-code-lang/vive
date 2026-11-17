@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from the Sanyo LD-ADPCM decoder by Peter Ross in FFmpeg 8.1.1,
+# libavcodec/adpcm.c, copyright 2001–2003 the FFmpeg project.
+import ../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+fn sanyo_packet config:bytes, size channels width -> samples used
+  guard config.len == 2, size <= 0x3fffffff
+  count = config.u16le[0]
+  guard count != 0
+  return count, min(size, 4 * channels + ((count * channels * width + 7) >> 3))
+
+private fn expand3 step mag -> add scale
+  half = sar(step, 1, 64)
+  if mag == 0 return 0, sar(3 * step, 2, 64)
+  if mag == 1 return step, sar(4 * step - half, 2, 64)
+  if mag == 2 return 2 * step, sar(half + 2 * step, 1, 64)
+  if mag == 3 return 4 * step - half, 2 * step
+  return sar(11 * step, 1, 64), 3 * step
+
+private fn expand4 step mag negative -> add scale
+  if mag <= 1 return mag * step, sar(3 * step, 2, 64)
+  if mag <= 4 return mag * step, step
+  if mag == 5 return sar(11 * step, 1, 64), step + sar(step, 2, 64)
+  if mag == 6 return sar(15 * step, 1, 64), 2 * step
+  if mag == 7
+    factor = if negative then 19 else 21
+    return sar(factor * step, 1, 64), sar(step, 1, 64) + 2 * step
+  return sar(25 * step, 1, 64), 5 * step
+
+private fn scale5 step mag -> scale
+  half = sar(step, 1, 64)
+  quarter = sar(step, 2, 64)
+  eighth = sar(step, 3, 64)
+  if mag == 0 return step + quarter - half
+  if mag <= 3 return step + eighth - quarter
+  if mag <= 5 return step + sar(step, 4, 64) - eighth
+  if mag == 6 return step
+  if mag == 7 return step + eighth
+  if mag == 8 return step + quarter
+  if mag == 9 return step + half
+  if mag == 10 return 2 * step - eighth
+  if mag == 11 return 2 * step + eighth
+  if mag == 12 return 2 * step + half - eighth
+  if mag == 13 return 3 * step - quarter
+  if mag == 14 return 3 * step
+  return sar(7 * step, 1, 64)
+
+private fn header src:bytes, at -> value
+  if at + 2 <= src.len return sext(src.u16le[at], 16)
+  return 0
+
+# Each packet seeds both signed state words per channel, including a
+# possibly negative first step. FFmpeg reads absent code bits as zero.
+fn sanyo_plane src:bytes edit dst:mutbytes, channels lane width samples big -> last next_step
+  predictor = header(src, lane * 4)?
+  step = header(src, lane * 4 + 2)?
+  sign = 1 << (width - 1)
+  mask = sign * 2 - 1
+  limit = if width == 3 then 7281 else 2621
+  if width == 5
+    limit = 1024
+  bit = channels * 32 + lane * width
+  i = 0
+  while i < samples
+    at = bit >> 3
+    window = 0
+    if at < src.len
+      window = src[at]
+      if at + 1 < src.len
+        window |= src[at + 1] << 8
+    code = window >> (bit & 7) & mask
+    negative = code & sign
+    mag = if negative then 2 * sign - code else code
+    if width == 3
+      add, scale = expand3(step, mag)?
+    else
+      if width == 4
+        add, scale = expand4(step, mag, negative)?
+      else
+        add = mag * step
+        scale = scale5(step, mag)?
+    if negative
+      add = 0 - add
+    predictor = i64_clamp(predictor + add, 0xffffffffffff8000, 32767)?
+    step = i64_clamp(scale, 1, limit)?
+    dst.u16(big)[i * 2] = predictor & 65535
+    i += 1
+    bit += channels * width
+  return predictor, step
