@@ -91,7 +91,7 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   select.eq(start, slot, 0, 10, b)
   select.eq(width, slot, 0, a_width, b_width)
   invoke json_scalar_present(row[start,width], present) ?
-  if present == 0
+  if !present
     out.u32be[at] = 0x6e756c6c
     return at + 4
   json_scalar_value(declared, row[start,width], ..) ?

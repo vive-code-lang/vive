@@ -154,7 +154,7 @@ private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> co
   size = body.len
   at = 3
   on fail goto bad_frame
-  while count != 0
+  while count
     bytes.load(width, body, at) ?
     at += 1
     guard width <= (size - at)

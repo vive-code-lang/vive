@@ -63,7 +63,7 @@ private fn history_delta(input, at)
   major, count, cursor = read_head(input, payload)?
   guard major == 5
   seen = 0
-  while count != 0
+  while count
     token, value = history_key(input, cursor)?
     if token == 7
       guard seen == 0
@@ -88,7 +88,7 @@ private fn history_groups(input) -> heads links
   seen_delta = 0
   head_pos = 0
   link_pos = 0
-  while count != 0
+  while count
     token, val = history_key(input, pos)?
     if token == 1
       guard seen_delta == 0
@@ -123,7 +123,7 @@ private fn named_history_frame: history_frame_signature
   major, count, pos = read_head(input, at)?
   guard major == 5, count == 2
   found = 0
-  while count != 0
+  while count
     token, val = history_key(input, pos)?
     if token == 8
       guard found == 0
@@ -138,7 +138,7 @@ private fn named_history_frame: history_frame_signature
     pos = nextpos
     drop nextpos, token, val
     count -= 1
-  guard 0 < found
+  guard found
   return found, pos
 
 private fn history_array(input, at named, output:mutbytes, writing cursor) -> next
@@ -147,7 +147,7 @@ private fn history_array(input, at named, output:mutbytes, writing cursor) -> ne
   guard at != 0 else done
   major, count, pos = read_head(input, at)?
   guard major == 4
-  while count != 0
+  while count
     if named == 0
       frame, after = history_frame(input, pos)?
       goto emit

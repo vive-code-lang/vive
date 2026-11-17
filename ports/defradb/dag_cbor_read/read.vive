@@ -82,7 +82,7 @@ fn item_end(input, at) -> endpos
     guard 20 <= arg, arg <= 22
     advanced:
     drop major, arg
-  until pending == 0
+  until !pending
   endpos = pos
 
 arithmetic wrapping
@@ -113,7 +113,7 @@ fn array_value(input, at index) -> result limit
   major, count, pos = read_head(input, at)?
   guard major == 4, index < count
   skip = index
-  while skip != 0
+  while skip
     nextpos = item_end(input, pos)?
     pos = nextpos
     drop(nextpos)

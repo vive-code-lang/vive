@@ -45,7 +45,7 @@ fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_st
     # contained redundant continuation bytes.
     uuid_start = 1
     high = version >> 7
-    while high != 0
+    while high
       uuid_start +%= 1
       high >>= 7
     guard uuid_start +% 16 <= length

@@ -52,7 +52,7 @@ private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edi
 fn natural_genesis_image(first a b parent, work:bytes, edit image) -> size
   select.eq(first_height, a, 0, 0, 1)
   select.eq(second_height, b, 0, 0, 1)
-  if first == 0
+  if !first
     generation_image(work[80,a], first_height, work[400,b], second_height, work[720,parent], 1, ..) ?
     return
   generation_image(work[400,b], second_height, work[80,a], first_height, work[720,parent], 1, ..) ?

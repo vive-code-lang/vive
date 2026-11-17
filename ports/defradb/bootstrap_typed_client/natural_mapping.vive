@@ -31,7 +31,7 @@ private fn natural_version(text:bytes)
 
 private fn natural_name(name:bytes)
   n = name.len
-  guard 0 < n, n <= 31
+  guard n in 1..32
   i = 0
   repeat
     ch = name[i]

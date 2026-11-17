@@ -147,7 +147,7 @@ fn scan_probe(edit left right token:bytes, edit scratch, stage operation start l
   guard aspect != 8 else no_read
   next:
   typed_scan_next(table, ..) else bad_resident
-  if found != 0
+  if found
     if remaining != 0
       drop found, handle
       remaining -%= 1

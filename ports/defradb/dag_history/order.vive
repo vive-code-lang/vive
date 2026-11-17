@@ -84,7 +84,7 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
     edge +%= 1
     stack.u64le[cursor] = edge
     state = marks[node]
-  until state != 0
+  until state
   guard state == 1 -> cycle, top
   finish_node:
   marks[node] = 2

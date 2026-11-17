@@ -237,7 +237,7 @@ private fn http_host(host:bytes)
   pos += 1
   goto scan
   finish_name:
-  guard 0 < pos, pos <= 254, dash == 0
+  guard pos in 1..255, dash == 0
   optional_port:
   if pos != size
     ch = host[pos]

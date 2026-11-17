@@ -131,7 +131,7 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
     if past[base + 3] == 1
       pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
-      if same != 0
+      if same
         block_slot(past[base,1476], .., size) ?
         if size != 0
           last = base

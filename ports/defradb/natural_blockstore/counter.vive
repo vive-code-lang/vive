@@ -148,7 +148,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   select.eq(field_key_len, fw, 0, 0, 36)
   if kind == 0x0201
     bytes.load(name_width, row, 5) ?
-    guard 0 < name_width, name_width <= 31
+    guard name_width in 1..32
     source = 65 + name_width
     rest = 31 - name_width
     invoke store_zero(row[source,rest]) ?
