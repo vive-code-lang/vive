@@ -75,7 +75,8 @@ bool ff_vive_flac_reserve(uint64_t job, uint64_t channels, uint64_t max_block, u
 bool ff_vive_flac_reconstruct(uint64_t job, const uint8_t *src, size_t size, uint64_t expected,
                               uint64_t channels, uint64_t bps, uint64_t block, uint64_t assignment,
                               uint64_t first, uint64_t crc_mode, uint64_t buggy,
-                              uint64_t *pcm_used, uint64_t *consumed, uint64_t *crc_action)
+                              uint64_t *pcm_used, uint64_t *consumed, uint64_t *crc_action, uint64_t *overread,
+                              uint64_t *issue, uint64_t *first_arg, uint64_t *second_arg)
 {
     AVCodecContext *ctx = flac_job(job)->ctx;
     FLACContext *s = ctx->priv_data;
@@ -90,7 +91,8 @@ bool ff_vive_flac_reconstruct(uint64_t job, const uint8_t *src, size_t size, uin
     }
 #endif
     return vive_flac_decode_body(src, size, s->pcm, expected, channels, bps, block, assignment,
-                                 first, crc_mode, buggy, packing, pcm_used, consumed, crc_action);
+                                 first, crc_mode, buggy, packing, pcm_used, consumed, crc_action,
+                                 overread, issue, first_arg, second_arg);
 }
 
 bool ff_vive_flac_request_frame(uint64_t job, uint64_t block, uint64_t *status,
@@ -133,8 +135,20 @@ bool ff_vive_flac_diagnose(uint64_t job, uint64_t event, uint64_t first, uint64_
     case 12: av_log(j->ctx, AV_LOG_ERROR, "reserved blocksize code: 0\n"); break;
     case 13: av_log(j->ctx, AV_LOG_ERROR, "illegal sample rate code %"PRIu64"\n", first); break;
     case 14: av_log(j->ctx, AV_LOG_ERROR, "header crc mismatch\n"); break;
+    case 15: av_log(j->ctx, AV_LOG_ERROR, "invalid residual\n"); break;
+    case 16: av_log(j->ctx, AV_LOG_ERROR, "illegal residual coding method %"PRIu64"\n", first); break;
+    case 17: av_log(j->ctx, AV_LOG_ERROR, "invalid rice order: %"PRIu64" blocksize %"PRIu64"\n", first, second); break;
+    case 18: av_log(j->ctx, AV_LOG_ERROR, "invalid predictor order: %"PRIu64" > %"PRIu64"\n", first, second); break;
+    case 19: av_log(j->ctx, AV_LOG_ERROR, "invalid subframe padding\n"); break;
+    case 20: av_log(j->ctx, AV_LOG_ERROR, "invalid coding type\n"); break;
+    case 21: av_log(j->ctx, AV_LOG_ERROR, "invalid coeff precision\n"); break;
+    case 22: av_log(j->ctx, AV_LOG_ERROR, "qlevel %"PRId64" not supported, maybe buggy stream\n", (int64_t)first); break;
+    case 23: av_log(j->ctx, AV_LOG_ERROR, "Invalid number of wasted bits > available bits (%"PRIu64") - left=%"PRId64"\n", first, (int64_t)second); break;
+    case 24:
+        av_log(j->ctx, AV_LOG_ERROR, "overread: %"PRIu64"\n", first);
+        return true;
     }
-    if (event >= 7)
+    if (event >= 7 && event <= 14)
         av_log(j->ctx, AV_LOG_ERROR, "invalid frame header\n");
     av_log(j->ctx, AV_LOG_ERROR, "decode_frame() failed\n");
     return true;

@@ -17,24 +17,58 @@ places samples:owner
 # Until wasted bits are restored, prediction operates at the coded precision.
 namespace flac
 
-private fn read_samples src edit pos, length width edit samples
+# FFmpeg's GetBitContext sees zero bits beyond the packet. Its cursor can
+# advance one byte past the logical end. The standalone reader stays bounded.
+private fn field src edit pos, width stream_bps -> value
+  bits_read src pos width value else padded
+  return
+  padded:
+  guard stream_bps
+  end = src.len <<% 3
+  actual = 0
+  if pos < end
+    actual = end -% pos
+  raw = 0
+  if actual
+    raw = bits_read(src, edit pos, actual)?
+  missing = width -% actual
+  value = raw <<% missing
+  pos = min(pos +% missing, end +% 8)
+
+private fn signed_field src edit pos, width stream_bps -> value
+  raw = field(..)?
+  shift = 64 -% width
+  raw <<%= shift
+  sar value raw shift 64
+
+private fn read_samples src edit pos, length width edit samples, stream_bps
   i = 0
   while i < length
-    value = bits_signed(..)?
+    value = signed_field(..)?
     samples[i] = value
     drop(value)
     i +%= 1
 
-private fn rice_value src edit pos, param limit escape -> value
+private fn warmup src edit pos, count order width edit samples, stream_bps
+  if order <= count
+    read_samples(src, edit pos, order, width, edit samples, stream_bps)?
+    return
+  # The AV decoder reads every warm-up word before reporting how its Rice
+  # partition is invalid. Values beyond the block can never be published.
+  guard stream_bps
+  end = src.len <<% 3
+  pos = min(pos +% (order *% width), end +% 8)
+
+private fn rice_value src edit pos, param limit escape stream_bps -> value
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
   q = bits_unary_bounded(.., limit)?
   if q == escape
     # The pinned signed Golomb reader uses a one-bit terminal escape.
-    last = bits_read(.., 1)?
+    last = field(src, edit pos, 1, stream_bps)?
     if last
       return 1
     return 0xffffffffffffffff
-  r = bits_read(.., param)?
+  r = field(src, edit pos, param, stream_bps)?
   folded = (q <<% param) +% r
   guard folded <= 0xfffffffe
   sign = 0 -% (folded & 1)
@@ -127,27 +161,33 @@ arithmetic wrapping
 
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
-private fn residual src edit pos, count order edit samples, stream_bps
-  method = bits_read(.., 2)?
-  guard method <= 1
+private fn residual src edit pos, count order edit samples, stream_bps edit issue first second
+  method = field(src, edit pos, 2, stream_bps)?
+  po = field(src, edit pos, 4, stream_bps)?
+  if method > 1
+    issue, first = 16, method
+    fail
   param_bits = 4 + method
   escape = 1 << param_bits
   escape -= 1
-  po = bits_read(.., 4)?
   parts = 1 << po
-  guard (count & parts - 1) == 0
+  if (count & parts - 1) != 0
+    issue, first, second = 17, po, count
+    fail
   part_size = count >> po
   # FFmpeg also writes an empty first partition when its size equals the
   # predictor order. Its parameter (and literal width if escaped) is present.
-  guard order <= part_size
+  if order > part_size
+    issue, first, second = 18, order, part_size
+    fail
   i, end_pos = order, part_size
   partition:
-  param = bits_read(.., param_bits)?
+  param = field(src, edit pos, param_bits, stream_bps)?
   if param == escape
-    literal = bits_read(.., 5)?
+    literal = field(src, edit pos, 5, stream_bps)?
     if i != end_pos
       repeat
-        value = bits_signed(.., literal)?
+        value = signed_field(src, edit pos, literal, stream_bps)?
         samples[i] = value
         drop(value)
         i += 1
@@ -155,13 +195,17 @@ private fn residual src edit pos, count order edit samples, stream_bps
     drop(literal)
     goto next
   guard i != end_pos else next
-  rice_partition(src, edit pos, param, i, end_pos, edit samples, stream_bps)?
+  rice_partition src pos param i end_pos samples stream_bps else invalid_rice
   i = end_pos
   next:
   drop(param)
   if end_pos != count
     end_pos += part_size
     goto partition
+  return
+  invalid_rice:
+  issue = 15
+  fail
 
 # Fixed predictions integrate successive differences. The order selects how
 # many running differences must be added before the next sample is known.
@@ -348,18 +392,23 @@ private fn registered edit samples coeffs:owner count bits order prec shift stre
 
 namespace flac
 
-private fn lpc edit src edit pos, count edit order edit samples, bias span_size bits stream_bps buggy
+private fn lpc edit src edit pos, count edit order edit samples, bias span_size bits stream_bps buggy edit issue first second
   let coeff, coeffs:owner
-  prec = bits_read(.., 4)?
-  guard prec < 15
+  prec = field(src, edit pos, 4, stream_bps)?
+  if prec == 15
+    issue = 21
+    fail
   prec += 1
-  shift = bits_read(.., 5)?
-  guard shift <= 15
+  shift = field(src, edit pos, 5, stream_bps)?
+  if shift > 15
+    issue = 22
+    first = shift -% 32
+    fail
   owner.new coeffs order ?
   i = 0
   on fail goto release
   repeat
-    bits_signed .. prec coeff ?
+    coeff = signed_field(src, edit pos, prec, stream_bps)?
     owner.store coeffs i coeff ?
     drop(coeff)
     i += 1
@@ -379,24 +428,26 @@ arithmetic checked
 
 # Decode into caller-owned scratch. A refusal preserves its owner and the
 # original cursor. The caller publishes no samples until the frame is valid.
-fn subframe_av edit src edit pos, count bps edit samples, stream_bps buggy
+private fn subframe_impl edit src edit pos, count bps edit samples, stream_bps buggy edit issue first second
   guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   guard count <= samples.len
-  p, field = pos, 8
-  head = bits_read(src, edit p, field)?
-  guard head < 128
+  p = pos
+  head = field(src, edit p, 8, stream_bps)?
+  if head >= 128
+    issue = 19
+    fail
   kind = head >> 1
   wasted = 0
   if head & 1
-    guard 2 <= bps
+    guard 2 <= bps else invalid_wasted
     bits = bps -% 2
-    zeroes = bits_unary_bounded(src, edit p, bits)?
+    bits_unary_bounded src p bits zeroes else invalid_wasted
     wasted = zeroes +% 1
   bits = bps -% wasted
   span_size = 1 <<% bits
   bias = span_size >> 1
   if kind == 0
-    value = bits_signed(src, edit p, bits)?
+    value = signed_field(src, edit p, bits, stream_bps)?
     i = 0
     repeat
       samples[i] = value
@@ -405,20 +456,18 @@ fn subframe_av edit src edit pos, count bps edit samples, stream_bps buggy
     drop(value)
     goto restore
   if kind == 1
-    read_samples(src, edit p, count, bits, ..)?
+    read_samples(src, edit p, count, bits, edit samples, stream_bps)?
     goto restore
   if kind >= 8
     if kind <= 12
       order = kind -% 8
-      guard order <= count
-      read_samples(src, edit p, order, bits, ..)?
+      warmup(src, edit p, count, order, bits, edit samples, stream_bps)?
       residual(src, edit p, ..)?
       fixed(..)?
       goto restore
-    guard 32 <= kind
+    guard 32 <= kind else invalid_kind
     order = kind -% 31
-    guard order <= count
-    read_samples(src, edit p, order, bits, ..)?
+    warmup(src, edit p, count, order, bits, edit samples, stream_bps)?
     lpc(edit src, edit p, ..)?
     restore:
     if wasted != 0
@@ -435,7 +484,21 @@ fn subframe_av edit src edit pos, count bps edit samples, stream_bps buggy
       until i >= count
     pos = p
     return
+  invalid_kind:
+  issue = 20
   fail
+  invalid_wasted:
+  issue, first, second = 23, bps, (src.len <<% 3) -% p
+  fail
+
+fn subframe_diagnostic edit src edit pos, count bps edit samples, stream_bps buggy ! issue first second
+  issue = first = second = 0
+  subframe_impl(..)?
+  drop issue, first, second
+
+fn subframe_av edit src edit pos, count bps edit samples, stream_bps buggy
+  issue = first = second = 0
+  subframe_impl(..)?
 
 # The independent file decoder requires every reconstructed sample to fit
 # the coded precision. A registered libavcodec decoder supplies stream_bps.

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import re
 import shlex
 import statistics
 import struct
@@ -17,7 +18,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from flac_build import OUT, REGISTERED, REPO
-from flac_predict_check import check as check_predictors, check_rice_escapes, pack
+from flac_predict_check import check as check_predictors, check_rice_escapes, pack, stream
 from qoi_upstream_check import link_line
 sys.path.insert(0, str(HERE.parent))
 from flac_check import crc, footer, raw_frame, stream_for
@@ -339,6 +340,42 @@ def packing_routes(clients, temp):
                 if fmt == "s16":
                     results.setdefault(name, {})[mode] = "wrap" if outputs[0] == wrapped else "clip"
     return results
+
+
+def packet_error_messages(clients, temp):
+    cases = []
+    for name, count, fields, diagnostic in (
+        ("subframe padding", 16, [(128, 8)], b"invalid subframe padding"),
+        ("reserved type", 16, [(4, 8)], b"invalid coding type"),
+        ("residual method", 16, [(16, 8), (2, 2), (0, 4)], b"illegal residual coding method 2"),
+        ("partition size", 17, [(16, 8), (0, 2), (5, 4)], b"invalid rice order: 5 blocksize 17"),
+        ("warmup exceeds partition", 16, [(22, 8), (0, 48), (0, 2), (3, 4)], b"invalid predictor order: 3 > 2"),
+        ("coefficient precision", 16, [(64, 8), (0, 16), (15, 4)], b"invalid coeff precision"),
+        ("negative shift", 16, [(64, 8), (0, 16), (0, 4), (31, 5)], b"qlevel -1 not supported"),
+        ("wasted bits", 16, [(1, 8), (0, 32)], b"Invalid number of wasted bits"),
+        ("unterminated Rice", 64, [(16, 8), (0, 10), (0, 64)], b"invalid residual"),
+    ):
+        source = stream(pack(fields), count, 16)
+        cases.append((name, source[8:42], source[42:], 0, diagnostic))
+    valid = stream(pack([(0, 8), (1234, 16)]), 16, 16)
+    for flags, diagnostic in ((0, b"overread: 1"), (CRCCHECK, b"overread: 1"),
+                              (CRCCHECK | EXPLODE, b"CRC error")):
+        cases.append((f"short footer flags={flags}", valid[8:42], valid[42:-1], flags, diagnostic))
+
+    rows = []
+    for name, metadata, packet, flags, expected in cases:
+        info = temp / "error.streaminfo"
+        info.write_bytes(metadata)
+        packets = batch(temp / "error.frames", [packet])
+        messages = []
+        for kind in ("stock", "vive"):
+            result = api(clients[kind], packets, info, "s16", temp / "errors.pcm", VIVE_FLAC_ERRORS=str(flags))
+            assert result.returncode != 0, (name, kind)
+            messages.append(re.findall(rb"^\[flac @ [^]]+\] (.*)", result.stderr, re.MULTILINE))
+        assert any(expected in line for line in messages[0]), (name, messages[0])
+        assert messages[0] == messages[1], (name, messages)
+        rows.append(dict(case=name, diagnostics=[text.decode() for text in messages[0]]))
+    return rows
 
 
 def strict_and_refusal(root, clients, temp):
@@ -774,6 +811,7 @@ def main():
                       precision=precision_matrix({k: clients[k] for k in ("stock", "vive")}, temp, probe=clients["probe"]),
                       widened_routes=precision_routes(root, clients, temp),
                       errors=strict_and_refusal(root, clients, temp),
+                      diagnostic_packets=packet_error_messages(clients, temp),
                       named_outputs=named_results(root, args.cc, temp, fixtures[1]),
                       output_planes=plane_layouts(root, args.cc, temp),
                       partition_boundary=partition_results,

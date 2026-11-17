@@ -164,6 +164,12 @@ fn crc16 src start stop seed -> out
     goto next
   out = acc
 
+# Fold the single zero byte read past the physical packet by GetBitContext.
+fn crc16_zero seed -> out
+  index = seed >> 8
+  crc16_slice(edit index)?
+  out = ((seed <<% 8) & 65535) ^ index
+
 fn frame_footer src start footer -> out
   pos, width = footer, 2
   stored = uint(.., width)?

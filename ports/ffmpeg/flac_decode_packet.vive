@@ -15,7 +15,7 @@ extern c set_rate job rate = ff_vive_flac_set_rate
 extern c set_depth job bps = ff_vive_flac_set_depth
 extern c set_format job width = ff_vive_flac_set_format
 extern c reserve_pcm job channels max_block -> status = ff_vive_flac_reserve
-extern c noescape reconstruct job src expected channels bps block assignment first crc_mode buggy -> pcm_used consumed crc_action = ff_vive_flac_reconstruct
+extern c noescape reconstruct job src expected channels bps block assignment first crc_mode buggy -> pcm_used consumed crc_action overread failure value1 value2 = ff_vive_flac_reconstruct
 extern c request_frame job block -> status width planar = ff_vive_flac_request_frame
 extern c deliver_plane job pcm_used channels plane planar input_width width = ff_vive_flac_deliver_plane
 extern c diagnose job event first second = ff_vive_flac_diagnose
@@ -102,12 +102,19 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
 
   input_width = decode_width(bps, 0)?
   expected = block * channels * input_width
-  if try invoke reconstruct(job, src, expected, channels, bps, block, assignment, first, crc_mode, buggy, pcm_used, consumed, crc_action)
+  if try invoke reconstruct(job, src, expected, channels, bps, block, assignment, first, crc_mode, buggy, pcm_used, consumed, crc_action, overread, problem, value1, value2)
     goto decoded
   diagnose(job, 6, 0, 0)?
   return invalid, 0
   decoded:
-  guard pcm_used == expected, 0 < consumed, consumed <= src.len else bad_counts
+  if problem
+    diagnose(job, problem, value1, value2)?
+    return invalid, 0
+  guard pcm_used == expected, 0 < consumed else bad_counts
+  if overread
+    guard overread == 1, consumed == src.len + 1 else bad_counts
+  else
+    guard consumed <= src.len else bad_counts
   if crc_action
     diagnose(job, 1, 0, 0)?
     if crc_action == 2
@@ -120,6 +127,9 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
   while plane < planes
     deliver_plane(..)?
     plane += 1
+  if overread
+    diagnose(job, 24, overread, 0)?
+    return invalid, 0
   return consumed, 1
   bad_header:
   diagnose(job, issue, arg, 0)?
