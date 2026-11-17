@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 intra coding-unit syntax, from FFmpeg.
+import angles.vive
+places: word
+arithmetic wrapping
+
+extern c block job -> x y w h tree format hs vs grid ctb = ff_vive_vci_block
+extern c tools job -> bdpcm mip mrl isp max_ts max_tb cclm dual intra = ff_vive_vci_tools
+extern c current job -> act by bc mip = ff_vive_vci_current
+extern c adjacent job -> west = ff_vive_vci_adjacent
+extern c sample job x_cb y_cb -> pred mip angle = ff_vive_vci_sample
+extern c chroma_cells job x64 y64 y32 grid -> depth w h halfw halfh split64 split32 = ff_vive_vci_cells
+extern c luma_cell job x64 y64 grid -> depth w h = ff_vive_vci_lcell
+extern c isp_map job x64 y64 -> used = ff_vive_vci_isp_map
+extern c read_bd_y job -> value = ff_vive_vci_bd_y
+extern c read_dir_y job -> value = ff_vive_vci_dir_y
+extern c read_bd_c job -> value = ff_vive_vci_bd_c
+extern c read_dir_c job -> value = ff_vive_vci_dir_c
+extern c store_bd_y job value = ff_vive_vci_store_bd_y
+extern c store_bd_c job value = ff_vive_vci_store_bd_c
+extern c read_mip job -> value = ff_vive_vci_mip
+extern c store_mip job value = ff_vive_vci_store_mip
+extern c mip_transposed job -> value = ff_vive_vci_transpose
+extern c mip_mode job -> mode = ff_vive_vci_mip_mode
+extern c fill_mip job value = ff_vive_vci_fill_mip
+extern c read_ref job -> value = ff_vive_vci_ref
+extern c set_ref job value = ff_vive_vci_set_ref
+extern c read_isp job -> value = ff_vive_vci_isp
+extern c store_isp job x y value = ff_vive_vci_store_isp
+extern c set_partition job isp = ff_vive_vci_partition
+extern c read_mpm job -> value = ff_vive_vci_mpm
+extern c read_planar job isp -> value = ff_vive_vci_not_planar
+extern c mpm_index job -> value = ff_vive_vci_index
+extern c mpm_remainder job -> value = ff_vive_vci_remainder
+extern c publish_y job value = ff_vive_vci_publish_y
+extern c use_direct job yes = ff_vive_vci_set_direct
+extern c read_cclm job -> value = ff_vive_vci_cclm
+extern c cclm_index job -> value = ff_vive_vci_cclm_index
+extern c chroma_pred job -> value = ff_vive_vci_chroma_bin
+extern c publish_c job value = ff_vive_vci_publish_c
+
+private fn derive_luma job x y w h grid ctb ref isp -> mode
+  mpm = 1
+  if ref == 0
+    mpm = read_mpm(job)?
+  index = 0
+  remainder = 0
+  if mpm != 0
+    if ref == 0
+      not_planar = read_planar(job, isp)?
+      if not_planar == 0 return 0
+    index = mpm_index(job)?
+  else
+    remainder = mpm_remainder(job)?
+  west = adjacent(job)?
+  mask = (1 << ctb) - 1
+  a = 0
+  b = 0
+  if west != 0 || (x & mask) != 0
+    pred, mip, angle = sample(job, (x - 1) >> grid, (y + h - 1) >> grid)?
+    if pred == 1 && mip == 0
+      a = angle
+  # The block above contributes a direction only inside this coding tree block.
+  if (y & mask) != 0
+    pred, mip, angle = sample(job, (x + w - 1) >> grid, (y - 1) >> grid)?
+    if pred == 1 && mip == 0
+      b = angle
+  return vvc_ctu_luma_candidate(a, b, mpm, index, remainder)?
+
+fn vvc_ctu_intra_y job
+  x, y, w, h, _, _, _, _, grid, ctb = block(job)?
+  bdpcm, mip_enabled, mrl, isp_enabled, max_ts, max_tb, _, _, _ = tools(job)?
+  act, bd, _, mip = current(job)?
+  ref = 0
+  mode = 0
+  set_ref(job, 0)?
+  if bdpcm != 0 && max(w, h) <= max_ts
+    bd = read_bd_y(job)?
+    store_bd_y(job, bd)?
+  if bd != 0
+    vertical = read_dir_y(job)?
+    mode = if vertical then 50 else 18
+  else
+    if mip_enabled != 0
+      mip = read_mip(job)?
+      store_mip(job, mip)?
+    if mip != 0
+      transposed = mip_transposed(job)?
+      mode = mip_mode(job)?
+      fill_mip(job, (mode << 2) | (transposed << 1) | mip)?
+    else
+      if mrl != 0 && (y & ((1 << ctb) - 1)) != 0
+        ref = read_ref(job)?
+        set_ref(job, ref)?
+      isp = 0
+      if isp_enabled != 0 && ref == 0 && max(w, h) <= max_tb && w * h > 16 && act == 0
+        isp = read_isp(job)?
+      if ((x | y) & 63) == 0
+        store_isp(job, x, y, isp)?
+      set_partition(job, isp)?
+      mode = derive_luma(job, x, y, w, h, grid, ctb, ref, isp)?
+  publish_y(job, mode)?
+
+private fn allow_cclm job x y ctb grid enabled dual intra -> yes
+  if enabled == 0 return 0
+  if dual == 0 || intra == 0 || ctb < 6 return 1
+  x64 = x & (0 - 64)
+  y64 = y & (0 - 64)
+  y32 = y & (0 - 32)
+  depth, w, h, halfw, halfh, split64, split32 = chroma_cells(job, x64, y64, y32, grid)?
+  min_depth = ctb - 6
+  yes_c = (w == 64 && h == 64) || depth > min_depth || (depth == min_depth && split64 == 2 && ((halfw == 64 && halfh == 32) || split32 == 4))
+  if yes_c == 0 return 0
+  dy, wy, hy = luma_cell(job, x64, y64, grid)?
+  if wy == 64 && hy == 64
+    used = isp_map(job, x64, y64)?
+    if used != 0 return 0
+  if min(wy, hy) < 64 && dy == min_depth return 0
+  return 1
+
+fn vvc_ctu_intra_c job
+  x, y, w, h, tree, format, hs, vs, grid, ctb = block(job)?
+  bdpcm, _, _, _, max_ts, _, cclm, dual, intra = tools(job)?
+  act, _, bd, _ = current(job)?
+  mode = 0
+  cc = 0
+  index = 0
+  if act == 0
+    use_direct(job, 0)?
+    if bdpcm != 0 && max(w >> hs, h >> vs) <= max_ts
+      bd = read_bd_c(job)?
+      store_bd_c(job, bd)?
+    if bd != 0
+      vertical = read_dir_c(job)?
+      publish_c(job, if vertical then 50 else 18)?
+      return
+    allowed = allow_cclm(job, x, y, ctb, grid, cclm, dual, intra)?
+    if allowed != 0
+      cc = read_cclm(job)?
+    if cc != 0
+      index = cclm_index(job)?
+    else
+      mode = chroma_pred(job)?
+  if bd != 0 return
+  _, origin_mip, origin_mode = sample(job, x >> grid, y >> grid)?
+  if tree == 0 && format == 3 && (mode == 4 || act != 0) && origin_mip != 0
+    use_direct(job, 1)?
+    publish_c(job, origin_mode)?
+    return
+  center_pred, center_mip, center_mode = sample(job, (x + (w >> 1)) >> grid, (y + (h >> 1)) >> grid)?
+  value = vvc_ctu_chroma_mode(format, tree, act, origin_mip, center_mip, center_pred, center_mode, cc, index, mode)?
+  publish_c(job, value)?

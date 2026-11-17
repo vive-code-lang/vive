@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Most-probable-mode and chroma prediction derivation from H.266 and FFmpeg.
+places: word
+arithmetic wrapping
+
+private fn angular a offset -> mode
+  return 2 + ((a + offset) & 63)
+
+# Select from the five non-planar candidates, or select a mode from their
+# complement. Counting candidates below the proposed rank converges without
+# sorting or allocating a scratch array.
+fn vvc_ctu_luma_candidate a b selected index remainder -> mode
+  lo = min(a, b)
+  hi = max(a, b)
+  c0 = 1
+  c1 = 50
+  c2 = 18
+  c3 = 46
+  c4 = 54
+  if a != b && lo > 1
+    c0 = a
+    c1 = b
+    gap = hi - lo
+    if gap == 1
+      c2 = angular(lo, 61)?
+      c3 = angular(hi, 63)?
+      c4 = angular(lo, 60)?
+    else if gap >= 62
+      c2 = angular(lo, 63)?
+      c3 = angular(hi, 61)?
+      c4 = angular(lo, 0)?
+    else if gap == 2
+      c2 = angular(lo, 63)?
+      c3 = angular(lo, 61)?
+      c4 = angular(hi, 63)?
+    else
+      c2 = angular(lo, 61)?
+      c3 = angular(lo, 63)?
+      c4 = angular(hi, 61)?
+  else if hi > 1
+    c0 = hi
+    c1 = angular(hi, 61)?
+    c2 = angular(hi, 63)?
+    c3 = angular(hi, 60)?
+    c4 = angular(hi, 0)?
+  if selected != 0
+    candidates = c0 | (c1 << 8) | (c2 << 16) | (c3 << 24) | (c4 << 32)
+    return (candidates >> (index << 3)) & 255
+  base = remainder + 1
+  rank = base
+  while 1
+    next = base + (c0 <= rank) + (c1 <= rank) + (c2 <= rank) + (c3 <= rank) + (c4 <= rank)
+    if rank == next return rank
+    rank = next
+  return rank
+
+private table chroma_422 u8
+  0 1 61 62 63 64 65 66 2 3 5 6 8 10 12 13
+  14 16 18 20 22 23 24 26 28 30 31 33 34 35 36 37
+  38 39 40 41 41 42 43 43 44 44 45 45 46 47 48 48
+  49 49 50 51 51 52 52 53 54 55 55 56 56 57 57 58
+  59 59 60
+end
+private table chroma_base u8
+  0 50 18 1
+end
+
+fn vvc_ctu_chroma_mode format tree act origin_mip center_mip center_pred center_mode cclm cc_index signaled -> mode
+  single444 = tree == 0 && format == 3
+  ymode = center_mode
+  if center_mip != 0
+    ymode = if single444 then 0 - 1 else 0
+  else if center_pred == 3 || center_pred == 4
+    ymode = 1
+  if act != 0 return ymode
+  value = ymode
+  if cclm != 0
+    value = 81 + cc_index
+  else if signaled != 4
+    value = chroma_base[signaled]
+    # JVET ticket 1602 reserves the direct MIP group in single-tree 4:4:4.
+    if value == ymode && (single444 == 0 || origin_mip == 0)
+      value = 66
+  if format == 2 && value <= 66
+    value = chroma_422[value]
+  return value
