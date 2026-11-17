@@ -14,5 +14,5 @@ seven candidate profile refusals. The implementation now passes 71 focused admis
 both call modes and O0/O2. Eight APIs and four provider-bound read contexts pass.
 Native-entry refusals (8 wrapper exit 2) and trust refusals (8 renderer exit 1)
 remain separate from 574 successful commands. All 16 owned executables were
-retired after consumers. See [QUALIFIED.json](QUALIFIED.json). Immutable retention
-is pending; complete edit/freshness and cost gates remain open. No new Core instruction, representation or host grant is introduced.
+retired after consumers. See [QUALIFIED.json](QUALIFIED.json). [Immutable evidence](../../../../docs/research/results/public-owning-consumers-linux-20261117.json)
+is release/download/restore verified; complete edit/freshness and cost gates remain open. No new Core instruction, representation or host grant is introduced.

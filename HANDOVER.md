@@ -1,47 +1,43 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared `main`; no owner pause. Read root/Surface AGENTS
-and machine-local recovery instructions before builds. Root owns this checkout's
-HEAD/index; keep small Conventional Commits and verified push broadcasts.
-Credentials and local configuration never leave `.local/`.
+Continue autonomously on shared main; no owner pause. Read root/Surface AGENTS
+and .local/LOCAL_AGENTS.md for active guards. Root owns this checkout's HEAD/index;
+helpers prepare scoped /tmp patches. Credentials never leave .local.
 
 ## Current checkpoint
 
-S-OUTCOME-014 explicit returning match arms are implemented at `e6ffd9486`, with
-frozen fixtures at `a147e428e`. `Tag(x) => return value;` uses the existing return
-statement and preserves arm scope/depth, spawn budget and authored source sites.
-`return;` still refuses. Bare expressions/implicit return are outside this slice.
-[Qualification](surface/tests/match-return-arms/QUALIFIED.json)
+S-MODULE-016 public Source-only stored-sum policy consumers are implemented at
+`876cc78d8`. One exact mapped take carrier, one finalized owner per arm, scalar
+extras/output and original finalizer/provider authority remain required. Public
+visibility adds no native owning ABI or inferred mode/alias convention.
 
-At source `0999ace92` / tools `e6ffd9486`, 37 focused methods pass; scalar runtime
-passes 24 commands / 36 Reference / 72 native observations over nine histories.
-The separate child-take owner composition passes 288 expected statuses /
-52 Reference / 104 native observations over 13 reused contexts. Both call modes
-and O0/O2 pass; all 16 owned native products were retired. Matched source pairs
-save six tokens each, not a whole-agent 2x result. Preserve the preparation count,
-baseline observer-message and first constructor-diagnostic test failures.
+At source `c4e3e97f0` / tools `876cc78d8`, 71 focused methods and the first full-flow
+run pass: 590 expected statuses (574 zero, eight trust exit 1, eight native-entry
+exit 2), 104 Reference / 208 full native observations over 13 reused contexts,
+two distinct clients, both call modes and O0/O2. Eight exact APIs and four checked
+provider-bound read contexts pass. All 16 owned native executables were retired.
+[Verified evidence](docs/research/results/public-owning-consumers-linux-20261117.json)
 
-Paired D255/C267 is committed at `8335117ec`. Latest peer `dc0dc8a5c` is integrated
-without compiler/runtime-source changes after the qualified tools. The full 2,835-test Surface checkpoint passes at `7b3c66b82` (actual exit 0,
-unchanged HEAD, 466.989s unittest / 471.096s supervised). The guard is released.
-[Immutable evidence](docs/research/results/explicit-return-arms-linux-20261117.json)
-is release/download/restore verified; read .local instructions for any newer guard.
+Paired D256/C268 is committed at `e654a720a`. No fresh full suite is claimed for
+this public extension. The preceding full 2,835-test pass belongs to `7b3c66b82`
+with tools `e6ffd9486`; private carrier and explicit-return arm evidence remains
+separate. #435/#436 are closed; #437 tracks this new bounded public feature.
 
-The earlier private word-header and S-MODULE-015 stored-sum consumers are published
-with verified immutable evidence. Their original full-suite/682-root receipts
-retain exact pins. #435 is closed for its bounded private profile; #436 tracks
-explicit returning arms. [Stored-sum evidence](docs/research/results/incoming-owning-sums-linux-20261117.json)
+## Next work
 
-## Next implementation
+Publish the current small commits and verified evidence, preserving incoming
+peer changes. Then freeze and qualify a complete normal editor/freshness flow:
+inspect, dependency change, stale edit refusal, fresh context, valid edit and
+runtime output. A policy-domain change may leave the client public API unchanged;
+its source-graph revision must still change. Preserve pre-transfer argument guard
+cleanup and the different control/candidate flush positions rather than assuming
+all new guard-failure histories have equal effects. No complete edit/cost gate
+has yet passed, and no further language feature is selected by this note.
 
-Finish immutable retention and publish small #436 commits. Then
-consider public Source-only stored-sum policy consumers for cross-module reuse,
-subject to the actual API/authority/import checks and independent two-client
-cases. No public-profile implementation, new rule, ABI or default is selected yet.
-Broader match expressions and complete normal edit/task costs remain separate.
+Source-only public policies and explicit returning arms use existing Core typed
+calls, masks and selected cleanup. Broader resources/concurrency, async progress,
+full deployment parity, native refinement and minimum 2x whole-agent cost remain
+open. Keep SSH and every other resource profile. Fable's second review is complete.
 
-Broader resources, async cancellation, task graphs, complete agent costs, native
-refinement and full deployment parity remain open. Keep SSH and all ledgers.
-Earlier context remains in Git and compact qualifications. Active Core cache
-(~2.6 GiB) is retained for continuing work; temporary owned native outputs are
-retired by runners. No owned Rust outputs. Fable's second review is complete.
+Active Core Lean cache (~2.6 GiB) is retained for continuing work; no owned Rust
+outputs. Runners retire owned native outputs after their final consumers.

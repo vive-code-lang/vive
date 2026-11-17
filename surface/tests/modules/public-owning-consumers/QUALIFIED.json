@@ -34,7 +34,10 @@
     "provider_bound_read_contexts": 4,
     "scope": "Candidate/control and two distinct client scalar policies reuse exact retained effects; repetitions are not new independent histories."
   },
-  "retention": "In progress; original /tmp receipts preserved",
+  "retention": {
+    "status": "Verified private Release, fresh download, every-member inventory, isolated restore and optimized saved reader",
+    "evidence": "docs/research/results/public-owning-consumers-linux-20261117.json"
+  },
   "limits": [
     "No fresh full suite; earlier2835/e6ffd checkpoint remains separate",
     "No complete normal edit/freshness or whole-agent cost qualification",

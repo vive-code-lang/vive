@@ -1,18 +1,15 @@
 # Surface recovery state
 
-Continue autonomously; read [HANDOVER](../HANDOVER.md) and machine-local guard.
+Continue autonomously; read [HANDOVER](../HANDOVER.md) and local active guards.
 
-S-OUTCOME-014 explicit returning arms qualify at `0999ace92` / tools `e6ffd9486`:
-37 focused tests, 36 Reference / 72 native scalar observations over nine histories,
-and separately 52 Reference / 104 native child-owner composition observations over
-13 reused contexts. Both call modes and O0/O2 pass. Six source tokens saved per
-matched pair establish no whole-agent gain. [Qualification](tests/match-return-arms/QUALIFIED.json)
+S-MODULE-016 public stored-sum policy consumers qualify at `c4e3e97f0` / tools
+`876cc78d8`: 71 focused methods, 590 expected statuses, 104 Reference / 208 full
+native observations over 13 reused contexts and two client policies. Eight APIs,
+four checked contexts, source-only entry and private finalizer authority pass.
+[Verified evidence](../docs/research/results/public-owning-consumers-linux-20261117.json)
 
-Paired D255/C267 and peer `dc0dc8a5c` are integrated. The full 2,835-test
-Surface checkpoint passes at `7b3c66b82`, actual exit 0 with unchanged HEAD.
-Next complete immutable retention and publish; preserve all original failures.
-S-MODULE-015/private-header work and verified evidence are already published.
-No broader incoming/public/native owner ABI or match-expression claim follows.
-
-Public Source-only stored-sum policy reuse is a possible next profile; a read-only
-intake is pending. Do not implement from speculation or bypass nominal authority.
+Paired D256/C268 is current. Earlier full 2,835 tests belong to the preceding
+`7b3c66b82` / `e6ffd9486` checkpoint, not this extension. Preserve that distinction.
+Next publish and qualify complete normal edit/freshness transactions across the
+shared policy dependency; do not infer edit/cost/native-theorem guarantees from
+runtime or read-only context results. Broader incoming forms and ABI remain open.

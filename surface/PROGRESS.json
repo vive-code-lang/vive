@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish and retain public Source-only stored-sum policy reuse, then qualify complete normal edit/freshness transactions at a stable checkpoint.",
+  "next_milestone": "Qualify complete normal editor/freshness transactions for shared public stored-sum policies, preserving input-evaluation and cleanup timing distinctions.",
   "milestones": [
     {
       "id": "S0",
@@ -1145,7 +1145,7 @@
     "public_owning_consumers": {
       "issue": 437,
       "rule": "S-MODULE-016",
-      "status": "Finite admission/API/Reference/native gate passed, retention pending",
+      "status": "Finite admission/API/Reference/native gate passed, immutable Release/download/restore verified",
       "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json",
       "source": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
       "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
@@ -1156,7 +1156,8 @@
       "contexts": 13,
       "clients": 2,
       "actual_exit": 0,
-      "limits": "Public Source only, one exact take stored carrier; no native owning ABI, new authority, general inference or complete task-cost claim."
+      "limits": "Public Source only, one exact take stored carrier; no native owning ABI, new authority, general inference or complete task-cost claim.",
+      "evidence": "docs/research/results/public-owning-consumers-linux-20261117.json"
     }
   },
   "history": {
