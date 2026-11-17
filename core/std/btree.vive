@@ -180,8 +180,7 @@ private fn split edit nodes edit top_node free_node, parent pos child
   src = parent + 1 + pos
   dst = src + 1
   word_copy_within nodes .. n ?
-  a = child + 5
-  median = nodes[a]?
+  median = nodes[child + 5]?
   nodes[src] = median
   src = parent + 11 + pos
   dst = src + 1
@@ -325,8 +324,7 @@ private fn leaf_erase edit nodes, node pos edit removed
 # and recycle the empty right node. The two children have four entries each.
 private fn merge edit nodes, parent pos left right edit free_node
   let count value:word
-  a = parent + 1 + pos
-  value = nodes[a]?
+  value = nodes[parent + 1 + pos]?
   nodes[left + 5] = value
   a = right + 1
   b = left + 6
@@ -358,15 +356,13 @@ private fn lend_left: lend_signature
   key = nodes[at]?
   nodes[a] = key
   n = nodes[sibling]?
-  a = sibling + n
-  key = nodes[a]?
+  key = nodes[sibling + n]?
   nodes[at] = key
   a = child + 10
   if nodes[a] != 0
     b = a + 1
     invoke word_copy_within nodes a b 5 ?
-    b = sibling + 10 + n
-    child0 = nodes[b]?
+    child0 = nodes[sibling + 10 + n]?
     nodes[a] = child0
   n -= 1
   nodes[sibling] = n
@@ -402,23 +398,20 @@ private fn prepare edit nodes, parent pos edit free_node child
   child = nodes[base]?
   if 4 >= nodes[child]
     guard pos != 0 else try_right
-    a = base - 1
-    left = nodes[a]?
+    left = nodes[base - 1]?
     guard 4 < nodes[left] else try_right
     lend_left .. left ?
     return
     try_right:
     if pos < nodes[parent]
-      a = base + 1
-      right = nodes[a]?
+      right = nodes[base + 1]?
       if 4 < nodes[right]
         lend_right .. right ?
         return
       merge .. child right free_node ?
       return
     sep = pos - 1
-    a = base - 1
-    left = nodes[a]?
+    left = nodes[base - 1]?
     merge .. sep left child free_node ?
     child = left
 
@@ -444,8 +437,7 @@ private fn delete<K,V> edit nodes edit entries edit needle, root edit free_node 
   next:
   scan .. removed -> found, descend
   descend:
-  at = node + 10
-  left = nodes[at]?
+  left = nodes[node + 10]?
   guard left != 0
   prepare nodes node .. left ?
   node = left

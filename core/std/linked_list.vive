@@ -88,8 +88,7 @@ private fn connect edit links edit first last, left right
   links[at] = left
 
 private fn neighbor edit links, node direction edit other
-  at = (node - 1 << 1) + direction
-  other = links[at]?
+  other = links[(node - 1 << 1) + direction]?
 
 private fn insert_between<T> edit entries edit links edit first last top free, left right take item ! item
   next_free = 0
