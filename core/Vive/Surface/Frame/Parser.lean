@@ -37,6 +37,15 @@ def Callable.freshOn (c : Callable) (exit_ : Source.Exit) :=
   let live := c.frame.exitFields exit_ |>.map fun field => (field.splitOn ":").head!
   c.frame.formals.filter fun f => !f.live && live.contains f.name
 
+/-- A temporary returned view acquires its loan from the call edge. Anchored
+    records additionally name the caller's root in their storage type. -/
+def callPlaceType (spelling : String) (actual : String → String) : String := Id.run do
+  let [head,roots] := spelling.splitOn "@" | return spelling
+  if head.startsWith "ref<" || head.startsWith "slice<" || ["bytes","mutbytes","span"].contains head then return head
+  let root := fun n => ((actual n).splitOn ".").head!
+  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
+  return head ++ "@" ++ String.intercalate "&" mapped
+
 /-- Source result order is independent of where the caller ABI stores the
     results. Physical declarations keep their established vacant-place order. -/
 def Callable.successResults (c : Callable) : List Source.Formal :=
@@ -187,7 +196,7 @@ def lookupCall (t : Token) : Compile (Option Callable) := do
         pure (String.intercalate "@" (actual :: parts.tail!))
       pure (Source.Field.slot {f with type})
     | other => pure other
-  return some {c with frame := {c.frame with entry}}
+  return some {c with typeParams := [], frame := {c.frame with entry}}
 
 def withScope (action : Compile α) : Compile α := do
   let st ← get

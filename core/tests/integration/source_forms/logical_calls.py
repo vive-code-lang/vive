@@ -36,6 +36,24 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+record Box<T> payload:T
+private fn open_box<T>(take box:Box<T>, x) -> result:T, next ! result
+  unpack(box, result)
+  guard x < 8
+  next = x +% 1
+fn caller(val x) -> a b ok
+  let box:Box<word>
+  payload = x ^ 255
+  pack(box, payload)
+  invoke open_box<word>(box, x, resident, step) else refused
+  return resident, step, 1
+  refused:
+  return resident, 0, 0
+""", [WORD])
+        for x in (0, 7, 8, 2**64-1):
+            assert observe(fn, x) == (x ^ 255, x + 1 if x < 8 else 0, int(x < 8))
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         provider = work / "pair.vive"
         provider.write_text("mobile record Pair<K,V> key:K value:V\ntype PairOf<V> = Pair<word,V>\n")

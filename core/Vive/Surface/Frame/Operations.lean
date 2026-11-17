@@ -14,6 +14,11 @@ def forwardPlaces (site : Token) (args fields : List α) (spelling : α → Stri
     problem site "expected one forwarded argument range within the declared places"
   return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
 
+private partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
+  if params.isEmpty then return false
+  let .ok (name,args) := Core.typeApplication ty | return false
+  return params.contains name || args.any (needsTypeArgument params)
+
 /-- An explicit outcome edge or a forwarded place range selects the physical
     calling convention. A range inside a view projection remains an expression. -/
 def physicalArguments : Compile Bool := do
@@ -42,11 +47,29 @@ def operationHead : Compile (Site × List String) := do
   let op ← wordsUntil ["("]
   let invoke := explicit || ((← get).logical.isSome && (← get).calls.contains (Source.Targets.name op))
   let args ← arguments
-  let raw ← if invoke && args.contains ".." then do
-    let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"
-    let formals := call.frame.formals
-    unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
-    forwardPlaces start args (formals.map (·.name)) id
+  let raw ← if invoke then do
+    let call ← if (← get).logical.isSome || args.contains ".." then lookupCall (start.toSite.token op) else pure none
+    if let some c := call then
+      let formals := c.frame.formals
+      let expanded := c.frame.entry.length == formals.length
+      if args.contains ".." && !expanded then problem start "forward named places from an expanded frame"
+      let actuals ← forwardPlaces start args (formals.map (·.name)) id
+      if expanded && (← get).logical.isSome then
+        for (f,n) in formals.zip actuals do
+          if !f.live && Identifier.valid n && (← placeType n).isNone then
+            let spelling := f.type <|> c.frame.resultType f.name
+            let ty := spelling.getD "word"
+            let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
+              ((← get).placeTypes.named[n]?).elim
+                (problem start s!"declare '{n}' or supply the call's type arguments") pure
+              else pure ty
+            let actual ← if ty.contains '@' then
+                formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
+              else pure []
+            discard <| declare (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
+      pure actuals
+    else if args.contains ".." then problem start s!"unknown signature for {op}"
+    else pure args
     else if ["pack","unpack"].contains op && (args.contains ".." ||
         (op == "unpack" && (← get).logical.isSome)) then do
       let record :: parts := args | problem start "expected a record place"
