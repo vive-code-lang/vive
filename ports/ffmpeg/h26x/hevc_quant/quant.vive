@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC residual inverse quantization. FFmpeg cabac.c, copyright 2012–2013
+# Guillaume Martres and Gildas Cocherel.
+places: word
+arithmetic wrapping
+
+private table chroma_qp u8
+  29 30 31 32 33 33 34 34 35 35 36 36 37 37
+end
+
+private table inverse_scale u8
+  40 45 51 57 64 72
+end
+
+# QP, the three component offsets and the bit-depth bias are signed. Carry
+# the depth bias through clipping so the lookup and division use nonnegative QP.
+fn hevc_quant_plan depth log_size format component qp bias pps_offset slice_offset cu_offset enabled skip intra bypass -> scale shift slot
+  if bypass != 0
+    return 0, 0, 24
+  index = qp + bias
+  if component != 0
+    index += pps_offset + slice_offset + cu_offset
+    if index >= 0x8000000000000000
+      index = 0
+    index = min(index, 57 + bias)
+    if format == 1
+      if index > 43 + bias
+        index -= 6
+      else if index >= 30 + bias
+        value = chroma_qp[index - bias - 30]
+        index = value + bias
+    else
+      index = min(index, 51 + bias)
+  # The pinned decoder declares 76 quotient/remainder entries and initializes
+  # 74. Both entries for QP 74 and 75 therefore select scale[0] with shift 0.
+  gain = 40
+  if index < 74
+    multiplier = inverse_scale[index % 6]
+    gain = multiplier << (index / 6)
+  matrix = 24
+  if enabled != 0 && (skip == 0 || log_size == 2)
+    matrix = (log_size - 2) * 6 + component
+    if intra == 0
+      matrix += 3
+  return gain, depth + log_size - 5, matrix
+
+# A CABAC coefficient group supplies up to 16 signed levels and their raster
+# positions. Scatter after the group's signs have been decoded. Transform
+# bypass keeps the low signed 16 bits without applying quantization or clipping.
+fn hevc_quant_scatter levels positions matrix dc:bytes edit coeffs:mutbytes log_size scale shift slot big
+  i = 0
+  pitch = 1 << log_size
+  while i < (positions.len >> 1)
+    pos = positions.u16(big)[i * 2]
+    sample = levels.u64(big)[i * 8]
+    if scale != 0
+      weight = 16
+      if slot < 24
+        if pos == 0 && log_size >= 4
+          weight = dc[slot - 12]
+        else
+          x = pos & (pitch - 1)
+          y = pos >> log_size
+          sub = 0
+          if log_size > 3
+            sub = log_size - 3
+          side = min(pitch, 8)
+          at = slot * 64 + (y >> sub) * side + (x >> sub)
+          weight = matrix[at]
+      rounded = sample * scale * weight + (1 << (shift - 1))
+      sar sample rounded shift 64
+      if (sample + 32768) > 65535
+        sample = if sample < 0x8000000000000000 then 32767 else (0 - 32768)
+    coeffs.u16(big)[pos * 2] = sample & 65535
+    i += 1
