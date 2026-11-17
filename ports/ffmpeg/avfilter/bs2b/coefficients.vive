@@ -4,10 +4,10 @@
 import ../../../../core/std/byte_ranges.vive
 places: word
 
-extern c power10 exponent -> raw = vbs_pow10
-extern c power2 exponent -> raw = vbs_pow2
-extern c logarithm_bits x -> raw = vbs_log10
-extern c exponential_bits x -> raw = vbs_exp
+private ambient power10 f64.native_expr pow(bits(0x4024000000000000), x0)
+private ambient power2 f64.native_expr pow(bits(0x4000000000000000), x0)
+private ambient logarithm f64.native_expr log10(x0)
+private ambient exponential f64.native_expr exp(x0)
 private ambient high_corner f64.expr (x0 - x1 * x2) / x3
 private ambient high_gain f64.expr x0 - x1 * (x0 - x2)
 
@@ -45,26 +45,20 @@ fn bauer_setup coefficients history:mutbytes profile rate prior kind big -> code
   low_db = feeding * five / six - three
   high_db = feeding / six - three
   tmp = low_db / twenty
-  bits = power10(tmp.bits)?
-  fp.from_bits low bits
+  invoke power10 tmp low ?
   tmp = high_db / twenty
-  bits = power10(tmp.bits)?
-  fp.from_bits high bits
+  invoke power10 tmp high ?
   high = one - high
-  bits = logarithm_bits(high.bits)?
-  fp.from_bits x bits
+  invoke logarithm high x ?
   let exponent:f64
   invoke high_corner low_db twenty x twelve exponent ?
-  bits = power2(exponent.bits)?
-  fp.from_bits fc bits
+  invoke power2 exponent fc ?
   fc *= cut
   tmp = minus_tau * cut / hz
-  bits = exponential_bits(tmp.bits)?
-  fp.from_bits b1lo bits
+  invoke exponential tmp b1lo ?
   a0lo = low * (one - b1lo)
   tmp = minus_tau * fc / hz
-  bits = exponential_bits(tmp.bits)?
-  fp.from_bits b1hi bits
+  invoke exponential tmp b1hi ?
   invoke high_gain one high b1hi a0hi ?
   a1hi = -b1hi
   gain = one / (one - high + low)

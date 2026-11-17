@@ -1,31 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include <math.h>
 #include "vive_bs2b.h"
-#include "libavutil/intfloat.h"
-
-bool vbs_pow10(uint64_t exponent, uint64_t *result)
-{
-    *result = av_double2int(pow(10.0, av_int2double(exponent)));
-    return true;
-}
-
-bool vbs_pow2(uint64_t exponent, uint64_t *result)
-{
-    *result = av_double2int(pow(2.0, av_int2double(exponent)));
-    return true;
-}
-
-bool vbs_log10(uint64_t x, uint64_t *result)
-{
-    *result = av_double2int(log10(av_int2double(x)));
-    return true;
-}
-
-bool vbs_exp(uint64_t x, uint64_t *result)
-{
-    *result = av_double2int(exp(av_int2double(x)));
-    return true;
-}
 
 static AVFilterLink *vbs_link(uint64_t link) { return (AVFilterLink *)(uintptr_t)link; }
 static AVFrame *vbs_frame(uint64_t frame) { return (AVFrame *)(uintptr_t)frame; }

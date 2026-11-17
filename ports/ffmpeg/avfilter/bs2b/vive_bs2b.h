@@ -14,10 +14,6 @@ enum {
     BS2B_MAXFEED = 150
 };
 
-bool vbs_pow10(uint64_t, uint64_t *);
-bool vbs_pow2(uint64_t, uint64_t *);
-bool vbs_log10(uint64_t, uint64_t *);
-bool vbs_exp(uint64_t, uint64_t *);
 bool vbs_allocate(uint64_t, uint64_t, uint64_t *);
 bool vbs_properties(uint64_t, uint64_t, uint64_t *);
 bool vbs_filter(uint64_t, uint64_t, uint64_t);
