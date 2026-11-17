@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Enhanced predictive zonal search from FFmpeg motion_est_template.c.
+# Copyright (c) 2002–2004 Michael Niedermayer.
+import candidate.vive
+import diamond.vive
+import wide.vive
+import adaptive.vive
+places: word
+places cfg penalty predictors:bytes
+places map scores state minima:mutbytes
+arithmetic wrapping
+
+extern c history job index -> x y = ff_vive_me_history
+extern c metric job pre = ff_vive_me_metric
+
+fn mpv_me_generation map big previous -> generation
+  next = (previous+0x400000) & 0xffffffff
+  if next == 0
+    for i in 0..64
+      map.u32(big)[4*i] = 0
+    return 0x400000
+  return next
+
+private fn predictor cfg predictors i -> x y
+  big,shift = cfg.u32le[36],cfg.u32le[28]
+  a,b = predictors.u32(big)[i*8],predictors.u32(big)[i*8+4]
+  return 0x80000000+sar(a,shift,32),0x80000000+sar(b,shift,32)
+
+private fn prior job xy scale -> x y
+  a,b = history(job,xy)?
+  return 0x80000000+sar(a*scale+32768,16,32),0x80000000+sar(b*scale+32768,16,32)
+
+private fn visit_prior job cfg penalty map scores state xy scale
+  x,y = prior(job,xy,scale)?
+  me_clip(job,cfg,penalty,map,scores,state,x,y)?
+
+private fn visit_predictor job cfg penalty map scores state predictors index
+  x,y = predictor(cfg,predictors,index)?
+  _ = me_visit(..,x,y)?
+
+fn mpv_me_pattern job cfg penalty map scores state minima dia
+  signed_dia = dia & 0xffffffff
+  if signed_dia >= 0x80000000 && signed_dia != 0xffffffff
+    mpv_me_adaptive(job,cfg,penalty,map,scores,state,minima,(0-signed_dia)&0xffffffff)?
+  else if signed_dia <= 256 || signed_dia == 0xffffffff
+    mpv_me_diamond(job,cfg,penalty,map,scores,state,signed_dia)?
+  else
+    mpv_me_wide(job,cfg,penalty,map,scores,state,signed_dia)?
+
+fn mpv_me_epzs job cfg penalty map scores state minima predictors dia small h first pre zero_penalty threshold mbx mby stride end_row mbw mbh count scale -> skip
+  zero = 0x80000000
+  big,shift = cfg.u32le[36],cfg.u32le[28]
+  xy = mby*stride+mbx
+  metric(job,pre && small == 0)?
+  cost = 1000000
+  if small == 0
+    cost = me_zero(job)?
+    map.u32(big)[0] = cfg.u32le[16]
+    scores.u32(big)[0] = cost
+    if zero_penalty
+      ix = (cfg.u32le[20] + penalty.len/2) & 0xffffffff
+      iy = (cfg.u32le[24] + penalty.len/2) & 0xffffffff
+      cost += (Word(penalty[ix])+Word(penalty[iy]))*cfg.u32le[32]
+  write state[0] u32le(zero,zero,cost^zero)
+  if first
+    visit_predictor(job,cfg,penalty,map,scores,state,predictors,1)?
+    visit_prior(job,cfg,penalty,map,scores,state,xy,scale)?
+    if small
+      visit_predictor(job,cfg,penalty,map,scores,state,predictors,9)?
+  else if small
+    visit_predictor(job,cfg,penalty,map,scores,state,predictors,9)?
+    visit_predictor(job,cfg,penalty,map,scores,state,predictors,4)?
+    for i in 1..4
+      visit_predictor(job,cfg,penalty,map,scores,state,predictors,i)?
+    visit_prior(job,cfg,penalty,map,scores,state,xy,scale)?
+  else
+    # The threshold applies to raw predictor vectors before subpixel rounding.
+    occupied = 0
+    for i in 2..8
+      occupied |= predictors.u32(big)[4*i]
+    if occupied == 0 && (cost ^ zero) < ((sar(h*h*threshold,8,32) & 0xffffffff)^zero) return 1
+    x,y = predictor(cfg,predictors,4)?
+    _ = me_visit(..,x,y)?
+    me_clip(job,cfg,penalty,map,scores,state,x,y-1)?
+    me_clip(job,cfg,penalty,map,scores,state,x,y+1)?
+    me_clip(job,cfg,penalty,map,scores,state,x-1,y)?
+    me_clip(job,cfg,penalty,map,scores,state,x+1,y)?
+    visit_prior(job,cfg,penalty,map,scores,state,xy,scale)?
+    for i in 1..4
+      visit_predictor(job,cfg,penalty,map,scores,state,predictors,i)?
+  if state.u32le[8] > ((h*h*4)^zero)
+    if pre && small == 0
+      visit_prior(job,cfg,penalty,map,scores,state,xy-1,scale)?
+      if first == 0
+        visit_prior(job,cfg,penalty,map,scores,state,xy-stride,scale)?
+    else
+      visit_prior(job,cfg,penalty,map,scores,state,xy+1,scale)?
+      if mby+1 < end_row
+        visit_prior(job,cfg,penalty,map,scores,state,xy+stride,scale)?
+  if count && small == 0
+    xmin,xmax,ymin,ymax = me_bounds(cfg)?
+    for cy in (max(mby,count)-count)..min(mbh,mby+count+1)
+      for cx in (max(mbx,count)-count)..min(mbw,mbx+count+1)
+        x,y = prior(job,cx+1+(cy+1)*stride,scale)?
+        if xmin <= x && x <= xmax && ymin <= y && y <= ymax
+          _ = me_visit(..,x,y)?
+  metric(job,0)?
+  mpv_me_pattern(job,cfg,penalty,map,scores,state,minima,dia)?
+  return 0

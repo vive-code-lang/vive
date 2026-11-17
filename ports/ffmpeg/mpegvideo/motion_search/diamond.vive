@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Diamond searches from FFmpeg motion_est_template.c, © 2002–2004 Michael Niedermayer.
+import candidate.vive
+places: word
+places cfg penalty:bytes
+places map scores state:mutbytes
+arithmetic wrapping
+
+fn mpv_me_diamond job cfg penalty map scores state dia
+  xmin,xmax,ymin,ymax = me_bounds(cfg)?
+  if dia == 0 || dia == 1
+    x,y = me_best(state)?
+    _,_ = me_sample(job,cfg,map,scores,x,y)?
+    direction = 4
+    while 1
+      x,y = me_best(state)?
+      last,direction = direction,4
+      if last != 2 && x > xmin
+        if me_visit(..,x-1,y)?
+          direction = 0
+      if last != 3 && y > ymin
+        if me_visit(..,x,y-1)?
+          direction = 1
+      if last != 0 && x < xmax
+        if me_visit(..,x+1,y)?
+          direction = 2
+      if last != 1 && y < ymax
+        if me_visit(..,x,y+1)?
+          direction = 3
+      if direction == 4 return
+  radius = 1
+  funny = (dia & 0xffffffff) == 0xffffffff
+  end = if funny then 4 else dia
+  while radius <= end
+    x,y = me_best(state)?
+    if funny
+      if (radius & (radius-1)) == 0 && x+radius <= xmax && x-radius >= xmin && y+radius <= ymax && y-radius >= ymin
+        i = 0
+        while i < radius
+          _ = me_visit(..,x+i,y+radius-i)?
+          _ = me_visit(..,x+radius-i,y-i)?
+          _ = me_visit(..,x-i,y-radius+i)?
+          _ = me_visit(..,x-radius+i,y+i)?
+          i += 2
+    else
+      # Each side excludes its last corner. Bounds apply before evaluating a candidate.
+      for i in 0..radius
+        if i <= xmax-x && radius-i <= ymax-y
+          _ = me_visit(..,x+i,y+radius-i)?
+      for i in 0..radius
+        if radius-i <= xmax-x && i <= y-ymin
+          _ = me_visit(..,x+radius-i,y-i)?
+      for i in 0..radius
+        if i <= x-xmin && radius-i <= y-ymin
+          _ = me_visit(..,x-i,y-radius+i)?
+      for i in 0..radius
+        if radius-i <= x-xmin && i <= ymax-y
+          _ = me_visit(..,x-radius+i,y+i)?
+    bx,by = me_best(state)?
+    radius = if bx != x || by != y then 1 else radius+1
