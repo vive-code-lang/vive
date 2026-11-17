@@ -1,3 +1,4 @@
+import ../../../../core/std/crc32_step.vive
 places: word
 
 places src:bytes
@@ -11,19 +12,6 @@ private fn ffv1_swap32(v) -> out
   b <<%= 8
   out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
-private fn ffv1_crc_entry(edit v)
-  tabulate(u32, 256)
-  v <<%= 24
-  n = 8
-  repeat
-    high = v & 0x80000000
-    v <<%= 1
-    if high != 0
-      v ^= 0x04c11db7
-    n -%= 1
-  until n == 0
-  v &= 0xffffffff
-
 fn ffv1_slice_crc(src, size ref) -> out
   len = src.len
   guard size <= len, ref <= 0xffffffff
@@ -32,7 +20,7 @@ fn ffv1_slice_crc(src, size ref) -> out
   while pos != size
     octet = src[pos]
     ix = crc >> 24 ^ octet
-    ffv1_crc_entry(edit ix)?
+    crc32_ieee_msb_entry(edit ix)?
     crc <<%= 8
     crc = (crc ^ ix) & 0xffffffff
     pos +%= 1

@@ -1,24 +1,12 @@
+import ../../../core/std/crc32_step.vive
 import lacing.vive
 
 places: word
 
-# RFC 3533 uses the unreflected polynomial, initial register zero, no final xor.
-private fn ogg_crc_entry(edit v)
-  tabulate(u32, 256)
-  v <<%= 24
-  n = 8
-  repeat
-    high = v & 0x80000000
-    v <<%= 1
-    if high != 0
-      v ^= 0x04c11db7
-    n -%= 1
-  until n == 0
-  v &= 0xffffffff
-
 places src:bytes
 
-# Bytes 22..25 are always treated as zero, even while verifying a stored CRC.
+# RFC 3533 uses the unreflected polynomial, initial register zero and no final XOR.
+# Bytes 22..25 are treated as zero even while verifying a stored CRC.
 private fn ogg_crc(src, end) -> sum
   crc = 0
   p = 0
@@ -30,7 +18,7 @@ private fn ogg_crc(src, end) -> sum
     octet = src[p]
     fold:
     ix = crc >> 24 ^ octet
-    ogg_crc_entry(edit ix)?
+    crc32_ieee_msb_entry(edit ix)?
     crc <<%= 8
     crc = (crc ^ ix) & 0xffffffff
     p +%= 1

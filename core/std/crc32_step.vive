@@ -9,3 +9,17 @@ fn crc32_ieee_step8(edit value:word)
     value >>= 1
     if bit != 0
       value ^= 0xedb88320
+
+# Table contribution for the low octet of an unreflected IEEE CRC-32.
+fn crc32_ieee_msb_entry(edit v:word)
+  tabulate(u32, 256)
+  v <<%= 24
+  n = 8
+  repeat
+    high = v & 0x80000000
+    v <<%= 1
+    if high != 0
+      v ^= 0x04c11db7
+    n -%= 1
+  until n == 0
+  v &= 0xffffffff
