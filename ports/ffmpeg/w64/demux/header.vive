@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Sony Wave64 demuxing in FFmpeg 8.1.1, Copyright (c) 2009 Daniel Verkamp.
+places: word
+arithmetic wrapping
+
+# Both halves of each GUID identify the chunk.
+fn w64_guid_words head tail -> kind
+  if tail == 0xa5d628db04c10000 && head == 0x726966662e91cf11 return 1
+  if tail == 0x86dc00c04f8edb8a && head == 0xbc945f925a52d211 return 6
+  if tail != 0x8cd100c04f8edb8a return 0
+  match head
+    0x77617665f3acd311 => 2
+    0x666d7420f3acd311 => 3
+    0x66616374f3acd311 => 4
+    0x64617461f3acd311 => 5
+    _ => 0
+
+private fn w64_guid_at src:bytes at -> kind
+  return w64_guid_words(src.u64be[at], src.u64be[at + 8])?
+
+fn w64_guid src:bytes -> kind
+  return w64_guid_at(src, 0)?
+
+fn w64_probe src:bytes strength -> score
+  if src.len <= 40 return 0
+  first = w64_guid_at(src, 0)?
+  if first != 1 return 0
+  second = w64_guid_at(src, 24)?
+  return if second == 2 then strength else 0
+
+fn w64_riff_size size
+  guard size >= 72
+
+# Chunk size includes its 24-byte header. After data, a malformed trailing
+# chunk ends the scan. Before data it rejects the input.
+fn w64_chunk_fields kind size position data_at -> action bytes padded
+  if size <= 24 || size > 0x7fffffffffffffff
+    goto malformed
+  if position <= 0x7fffffffffffffff
+    if position > 0x7fffffffffffffff - size
+      goto malformed
+  n = size - 24
+  return kind, n, (n + 7) & 0xfffffffffffffff8
+  malformed:
+  guard data_at > 0
+  return 8, 0, 0
+
+# The descriptor fields are signed ints. Division by eight rounds toward
+# zero even when the stream parser reports a negative sample depth.
+fn w64_block_align align channels bits max_channels -> result
+  if !align return align
+  sign = 0x8000000000000000
+  if (channels ^ sign) >= (max_channels ^ sign) || (bits ^ sign) >= (128 ^ sign) return align
+  width = bits + 7
+  sar bias width 63 64
+  width += bias & 7
+  sar width width 3 64
+  minimum = width * channels
+  return if (minimum ^ sign) > (align ^ sign) then minimum else align
+
+fn w64_fact samples previous -> duration
+  if !samples || samples > 0x7fffffffffffffff return previous
+  return samples
+
+fn w64_summary_room position limit
+  guard limit >= 8, position <= limit - 8
+
+fn w64_summary_size size file_size
+  guard size < 0xffffffff
+  if file_size <= 0x7fffffffffffffff
+    guard size <= file_size
