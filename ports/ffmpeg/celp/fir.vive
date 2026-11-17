@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg CELP circular lag addition and A(z) synthesis, Vladimir Voroshilov.
+import ../avutil/overlap_view.vive
+places: word
+arithmetic wrapping
+
+private ambient mac f32.native_expr x0*x1+x2
+private ambient acc_first f32.native_expr x2+x0*x1
+private ambient mul f32.mul
+private ambient add f32.add
+
+private fn fir_mac a b c split expression -> bits
+  let x y acc product result:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.from_bits acc c ?
+  if split
+    invoke mul x y product ?
+    invoke add acc product result ?
+  else
+    if expression == 1
+      invoke acc_first x y acc result ?
+    else
+      if expression == 2
+        invoke mac y x acc result ?
+      else
+        invoke mac x y acc result ?
+  raw = result.bits
+  # Some native add instructions keep the accumulator's NaN payload when the
+  # product also contributes one. Quiet it with the host's own NaN mode.
+  if expression == 3 && (raw & 0x7fffffff) > 0x7f800000 && (c & 0x7fffffff) > 0x7f800000
+    let zero quiet:f32
+    fp.from_bits zero 0 ?
+    invoke add acc zero quiet ?
+    return quiet.bits
+  return raw
+
+private fn fir_read pre post:bytes dst:mutbytes middle shared index big -> bits
+  return ff_overlap_word(pre, post, dst, middle, shared, index << 2, 4, big)?
+
+# Both input ranges can share live samples with the output. The native
+# vector loop consumes lagged*gain, the scalar C loop consumes gain*lagged.
+fn celp_circ_add input_pre input_post other_pre other_post:bytes edit dst:mutbytes, input_middle input_shared other_middle other_shared lag gain input_distance lagged_distance schedule big
+  count = dst.len >> 2
+  # Width and pointer-distance tests are the native vector loop's dependence
+  # tests. They only select operand order when two inputs carry NaN payloads.
+  layout = schedule & 3
+  head_delayed_first = lag
+  tail_delayed_first = count - lag
+  # Four-wide vector groups use delayed*gain, then scalar tails use gain*delayed.
+  if layout == 1
+    head_delayed_first = tail_delayed_first = 0
+    if input_distance >= 64
+      if (lagged_distance - ((count - lag) << 2)) >= 64
+        head_delayed_first = lag & 0xfffffffffffffffc
+      if (lagged_distance + (lag << 2)) >= 64
+        tail_delayed_first = (count - lag) & 0xfffffffffffffffc
+  # Some builds keep gain first throughout.
+  if layout == 2
+    head_delayed_first = tail_delayed_first = 0
+  # GCC SSE puts gain first on the final scalar tail of its second vector loop.
+  if layout == 3 && tail_delayed_first >= 2 && (tail_delayed_first & 1)
+    if input_distance - 4 > 8 && lagged_distance + (lag << 2) - 4 > 8
+      tail_delayed_first -= 1
+  for i in 0..count
+    if i < lag
+      at = count - lag + i
+      delayed_first = i < head_delayed_first
+    else
+      at = i - lag
+      delayed_first = at < tail_delayed_first
+    seed = fir_read(input_pre, input_post, dst, input_middle, input_shared, i, big)?
+    delayed = fir_read(other_pre, other_post, dst, other_middle, other_shared, at, big)?
+    if delayed_first
+      value = fir_mac(delayed, gain, seed, 0, schedule >> 2)?
+    else
+      value = fir_mac(gain, delayed, seed, 0, schedule >> 2)?
+    dst.u32(big)[i << 2] = value
+
+# Write the seed and every partial sum. Coefficients and history can
+# point at the very sample an earlier tap or iteration just updated.
+fn celp_fir input_pre input_post other_pre other_post:bytes edit dst:mutbytes, input_middle input_shared other_middle other_shared order schedule big
+  count = dst.len >> 2
+  split_group = schedule & 255
+  separate = 0
+  # The vector loop checks history and all coefficients for overlap. Its
+  # last seed is never a tap, so that final input word can alias the output.
+  if split_group && !other_shared && (!input_shared || input_pre.len >= ((order + count - 1) << 2))
+    separate = order - order % split_group
+  for n in 0..count
+    base = order + n
+    acc = fir_read(input_pre, input_post, dst, input_middle, input_shared, base, big)?
+    dst.u32(big)[n << 2] = acc
+    for i in 0..order
+      coefficient = fir_read(other_pre, other_post, dst, other_middle, other_shared, i, big)?
+      history = fir_read(input_pre, input_post, dst, input_middle, input_shared, base - i - 1, big)?
+      acc = fir_mac(coefficient, history, acc, i < separate, schedule >> 8)?
+      dst.u32(big)[n << 2] = acc

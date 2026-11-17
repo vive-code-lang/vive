@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/celp_filters.c, Copyright (c) 2008 Vladimir Voroshilov.
+import ../avutil/overlap_view.vive
+
+places: word
+arithmetic wrapping
+
+private fn celp_sample first last:bytes dst:mutbytes middle shared index big -> value
+  bits = ff_overlap_word(first, last, dst, middle, shared, index << 1, 2, big)?
+  return sext(bits, 16)
+
+fn celp_convolve edit dst:mutbytes a b:bytes am an:word c d:bytes cm cn big
+  count = dst.len >> 1
+  for k in 0..count
+    dst.u16(big)[k << 1] = 0
+  for i in 0..count
+    pulse = celp_sample(a, b, dst, am, an, i, big)?
+    if pulse
+      tap = count - i
+      for k in 0..count
+        if tap == count
+          tap = 0
+        # An earlier output store may have changed this pulse or tap.
+        pulse = celp_sample(a, b, dst, am, an, i, big)?
+        coeff = celp_sample(c, d, dst, cm, cn, tap, big)?
+        prev = dst.u16(big)[k << 1]?
+        dst.u16(big)[k << 1] = (prev + sar(pulse * coeff, 15, 32)) & 0xffff
+        tap += 1
+
+# The first order samples in dst are the live output history.
+fn celp_lp_synthesis edit dst:mutbytes a b:bytes am an:word c d:bytes cm cn order halt shift rounder big -> refused
+  count = (dst.len >> 1) - order
+  for n in 0..count
+    at = order + n
+    sum = rounder
+    for i in 0..order
+      coeff = celp_sample(c, d, dst, cm, cn, i, big)?
+      prev = dst.u16(big)[(at - i - 1) << 1]?
+      sum -= coeff * sext(prev, 16)
+    input = celp_sample(a, b, dst, am, an, n, big)?
+    sample = sext(sar(sar(sum, 12, 32) + input, shift, 32), 32)
+    if (sample + 0x8000) > 0xffff
+      if halt
+        return 1
+      if sample >> 63
+        sample = 0x8000
+      else
+        sample = 0x7fff
+    dst.u16(big)[at << 1] = sample & 0xffff
+  return 0
