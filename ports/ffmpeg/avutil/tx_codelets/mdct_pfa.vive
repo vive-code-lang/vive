@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) Lynne.
+import numeric.vive
+import factors.vive
+import mdct_rotation.vive
+import mdct_fft.vive
+
+places: word
+places source indices weights submap factor_table:bytes
+places dst tmp row scratch:mutbytes
+arithmetic wrapping
+
+# A 15-point FFT consumes five three-point groups followed by three five-point
+# groups. Compose its fixed permutation into each prime-factor input map.
+fn tx_mdct_pfa_embed dst scratch big
+  base = 0
+  while base < dst.len
+    for j in 0..15
+      scratch.u32(big)[j * 4] = dst.u32(big)[base + j * 4]?
+    for j in 0..5
+      for k in 0..3
+        source_index = (j * 3 + k * 5) % 15
+        dst.u32(big)[base + (j * 3 + k) * 4] = scratch.u32(big)[source_index * 4]?
+    base += 60
+
+static for (kind, width) in [(f32, 4), (f64, 8), (q31, 4)]
+  extern c noescape pfa_column_{kind} frame edit data:mutbytes = vive_tx_mdct_child_{kind}
+  extern c pfa_choose_{kind} frame flags count inverse direction -> code = vive_tx_mdct_choose_{kind}
+  extern c pfa_exp_{kind} frame inverse -> code = vive_tx_mdct_exp_{kind}
+  extern c pfa_commit_{kind} frame count = vive_tx_mdct_commit_{kind}
+  extern c map_pfa_{kind} frame factor inner -> code = vive_tx_mdct_pfa_map_{kind}
+  extern c reserve_pfa_{kind} frame count -> code = vive_tx_mdct_pfa_reserve_{kind}
+  extern c seal_pfa_{kind} frame factor = vive_tx_mdct_pfa_tables_{kind}
+
+  fn tx_fft_mdct_pfa_init_{kind} frame n inverse flags factor -> status
+    half = n >> 1
+    inner = half / factor
+    wanted = (flags & 0x7fffffffffffffff) | 0x2000000000000001
+    code = pfa_choose_{kind}(frame, wanted, inner, inverse, 2)?
+    if code != 0 return code
+    code = map_pfa_{kind}(frame, factor, inner)?
+    if code != 0 return code
+    code = pfa_exp_{kind}(frame, inverse)?
+    if code != 0 return code
+    pfa_commit_{kind}(frame, half)?
+    code = reserve_pfa_{kind}(frame, half)?
+    if code != 0 return code
+    seal_pfa_{kind}(frame, factor)?
+    return 0
+
+  fn tx_fft_mdct_pfa_{kind} source indices weights submap factor_table dst tmp row scratch frame n factor inverse source0 source_step target0 target_step big signed_twiddle
+    half = n >> 1
+    inner = half / factor
+    for group in 0..inner
+      for j in 0..factor
+        index = group * factor + j
+        k = indices.u32(big)[4 * index]?
+        if inverse != 0
+          r, i = tx_mdct_pfa_inv_input_{kind}(source, weights, n, k, index, source0, source_step, big)?
+          tx_write_{kind}(row, j, big, r, i)?
+        else
+          r, i = tx_mdct_pfa_fwd_input_{kind}(source, weights, half, k, k >> 1, factor, big)?
+          tx_write_{kind}(row, j, big, r, i)?
+      pos = submap.u32(big)[group * 4]?
+      tx_fft_factor_{kind}(row, factor_table, tmp, scratch, factor, 0, 0, pos * 2 * width, inner * 2 * width, big, signed_twiddle)?
+    column = inner * 2 * width
+    for j in 0..factor
+      at = j * column
+      invoke pfa_column_{kind} frame tmp[at,column] ?
+    map_bytes = half * 4
+    invoke tx_mdct_post_{kind} tmp indices[map_bytes,map_bytes] weights dst n inverse 0 width target0 target_step big ?

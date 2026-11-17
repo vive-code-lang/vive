@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_priv.h and tx_template.c, Copyright (c) 2018-2026 Lynne.
+places: word
+arithmetic wrapping
+
+# Codelets pass native binary32, binary64 or signed Q31 samples as bits.
+# Keep each multiply/add expression together so the configured host compiler
+# chooses the same contraction as it does for the scalar FFmpeg template.
+static for precision in [f32, f64]
+  private ambient plus_{precision} precision.native_expr x0 + x1
+  private ambient minus_{precision} precision.native_expr x0 - x1
+  private ambient times_{precision} precision.native_expr x0 * x1
+  private ambient product_diff_{precision} precision.native_expr x0 * x1 - x2 * x3
+  private ambient product_sum_{precision} precision.native_expr x0 * x1 + x2 * x3
+
+fn tx_from_bits_f32 bits -> result:f32
+  fp.from_bits result bits ?
+
+fn tx_from_bits_f64 bits -> result:f64
+  fp.from_bits result bits
+
+static for (precision, sign) in [(f32, 0x80000000), (f64, 0x8000000000000000)]
+  fn tx_neg_{precision} a -> value
+    value = a ^ sign
+
+static for (precision, name, operation) in [(f32, add, plus_f32), (f32, sub, minus_f32), (f32, mul, times_f32), (f64, add, plus_f64), (f64, sub, minus_f64), (f64, mul, times_f64)]
+  fn tx_{name}_{precision} a b -> bits
+    let x y result:precision
+    invoke tx_from_bits_{precision} a x ?
+    invoke tx_from_bits_{precision} b y ?
+    invoke operation x y result ?
+    bits = result.bits
+
+static for (precision, name, operation) in [(f32, pdiff, product_diff_f32), (f32, psum, product_sum_f32), (f64, pdiff, product_diff_f64), (f64, psum, product_sum_f64)]
+  fn tx_{name}_{precision} a b c d -> bits
+    let x y z w result:precision
+    invoke tx_from_bits_{precision} a x ?
+    invoke tx_from_bits_{precision} b y ?
+    invoke tx_from_bits_{precision} c z ?
+    invoke tx_from_bits_{precision} d w ?
+    invoke operation x y z w result ?
+    bits = result.bits
+
+fn tx_widen_q31 a -> value
+  value = ((a & 0xffffffff) ^ 0x80000000) - 0x80000000
+
+fn tx_round_q31 wide -> value
+  value = ((wide + 0x40000000) >> 31) & 0xffffffff
+
+fn tx_neg_q31 a -> value
+  value = (0 - a) & 0xffffffff
+
+fn tx_add_q31 a b -> value
+  value = (a + b) & 0xffffffff
+
+fn tx_sub_q31 a b -> value
+  value = (a - b) & 0xffffffff
+
+fn tx_wide_product a b -> wide
+  left = tx_widen_q31(a)?
+  right = tx_widen_q31(b)?
+  wide = left * right
+
+fn tx_mul_q31 a b -> value
+  product = tx_wide_product(a, b)?
+  value = tx_round_q31(product)?
+
+fn tx_pdiff_q31 a b c d -> value
+  first = tx_wide_product(a, b)?
+  second = tx_wide_product(c, d)?
+  value = tx_round_q31(first - second)?
+
+fn tx_psum_q31 a b c d -> value
+  first = tx_wide_product(a, b)?
+  second = tx_wide_product(c, d)?
+  value = tx_round_q31(first + second)?
+
+static for (kind, width, unit) in [(f32, 4, u32), (f64, 8, u64), (q31, 4, u32)]
+  fn tx_read_{kind} samples:bytes, index big -> real imag
+    offset = (index * 2) * width
+    a = samples.unit(big)[offset]?
+    b = samples.unit(big)[offset + width]?
+    return a, b
+
+  fn tx_write_{kind} samples:mutbytes, index big real imag
+    offset = (index * 2) * width
+    samples.unit(big)[offset] = real
+    samples.unit(big)[offset + width] = imag
+
+  fn tx_butterfly_{kind} a b -> diff sum
+    minus = tx_sub_{kind}(a, b)?
+    plus = tx_add_{kind}(a, b)?
+    return minus, plus
+
+  fn tx_cmul_{kind} a b c d -> real imag
+    r = tx_pdiff_{kind}(a, c, b, d)?
+    i = tx_psum_{kind}(a, d, b, c)?
+    return r, i

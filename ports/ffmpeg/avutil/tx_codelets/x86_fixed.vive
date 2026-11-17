@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/x86/tx_float.asm, Copyright (c) Lynne.
+import x86_fft_lanes.vive
+import x86_fft_numeric.vive
+
+places: word
+places work dst:mutbytes
+places table:bytes
+arithmetic wrapping
+
+# x86inc commutes ADDPS when its second source is a high register and its
+# first source is low. This selects a different payload when both are NaNs.
+private fn ordered_add a b reverse -> result
+  if reverse return x86_fft_add(b, a)?
+  return x86_fft_add(a, b)?
+
+private fn rotate16_pair work base lane fused high
+  at = base + 4 * lane
+  er = work.u32le[at + 64]?
+  ei = work.u32le[at + 68]?
+  zr = work.u32le[at + 96]?
+  zi = work.u32le[at + 100]?
+  even = 0x3f800000
+  cosine = 0x3f6c835e
+  sine = 0x3ec3ef15
+  swap_r = 0
+  swap_i = 0
+  if lane & 2
+    even = 0x3f3504f3
+    cosine = 0x3ec3ef15
+    sine = 0x3f6c835e
+    swap_r = ei
+    swap_i = er
+  upper = lane >> 2
+  neg = upper << 31
+  # FFT16's shuffle introduces two signed zeros in each 128-bit half.
+  # They still pass through ADDPS and MULPS under the caller's MXCSR.
+  er = ordered_add(er, swap_r ^ (((0x59 >> lane) & 1) << 31), high)?
+  ei = ordered_add(ei, swap_i ^ (((0x59 >> (lane + 1)) & 1) << 31), high)?
+  er = x86_fft_mul(er, even)?
+  ei = x86_fft_mul(ei, even ^ neg)?
+  work.u32le[at + 64] = er
+  work.u32le[at + 68] = ei
+  pr = x86_fft_mul(zr, cosine)?
+  pi = x86_fft_mul(zi, cosine ^ neg)?
+  # The instruction's memory operand is the sine coefficient (132 encoding).
+  if fused
+    pr = x86_fft_fma213(zi, sine ^ neg, pr)?
+    pi = x86_fft_fma213(zr, sine ^ 0x80000000, pi)?
+  else
+    sr = x86_fft_mul(zi, sine ^ neg)?
+    si = x86_fft_mul(zr, sine ^ 0x80000000)?
+    pr = ordered_add(pr, sr, high)?
+    pi = ordered_add(pi, si, high)?
+  work.u32le[at + 96] = pr
+  work.u32le[at + 100] = pi
+
+private fn join16_halves work at lane
+  lo = work.u32le[at]?
+  hi = work.u32le[at + 16]?
+  lo_sign = ((0xa5 >> lane) & 1) << 31
+  hi_sign = lo_sign ^ 0x80000000
+  a = x86_fft_add(lo, hi ^ hi_sign)?
+  b = x86_fft_add(hi, lo ^ lo_sign)?
+  work.u32le[at] = a
+  work.u32le[at + 16] = b
+
+private fn combine16_lane work at even odd high
+  a = work.u32le[at]?
+  b = work.u32le[at + 32]?
+  ep = ordered_add(a, even, high)?
+  em = x86_fft_sub(a, even)?
+  op = ordered_add(b, odd, high)?
+  om = x86_fft_sub(b, odd)?
+  work.u32le[at] = ep
+  work.u32le[at + 32] = em
+  work.u32le[at + 64] = op
+  work.u32le[at + 96] = om
+
+# The standalone transform uses low registers throughout. When its four
+# inputs are low and its temporaries high, ADDPS changes NaN priority.
+fn x86_fft16_registers work base fused high
+  x86_fft_four_lanes(work, base + 64, base + 96, 8)?
+  x86_fft_eight_avx(work, base, base + 32)?
+  for i in 0..4
+    rotate16_pair(work, base, i * 2, fused, high)?
+  for i in 0..4
+    join16_halves(work, base + 64 + 4 * i, i)?
+    join16_halves(work, base + 96 + 4 * i, i)?
+  for i in 0..4
+    at = base + i * 8
+    swap = (i >> 1) * 4
+    er = work.u32le[at + 64 + swap]?
+    ei = work.u32le[at + 64 + (swap ^ 4)]?
+    zr = work.u32le[at + 96 + swap]?
+    zi = work.u32le[at + 96 + (swap ^ 4)]?
+    combine16_lane(work, at, er, zr, high)?
+    combine16_lane(work, at + 4, ei, zi, high)?
+
+fn x86_fft16_lanes work base fused
+  x86_fft16_registers(work, base, fused, 0)?
+
+# Arrange the two child FFT8 outputs in the same register groups as the
+# even and odd twiddles. Each move carries one complex pair of float bits.
+private fn unpack32 work
+  for i in 0..2
+    off = i * 8
+    ah = work.u64le[144 + off]?
+    bl = work.u64le[160 + off]?
+    cl = work.u64le[192 + off]?
+    ch = work.u64le[208 + off]?
+    dl = work.u64le[224 + off]?
+    dh = work.u64le[240 + off]?
+    work.u64le[144 + off] = bl
+    work.u64le[160 + off] = ah
+    work.u64le[192 + off] = dl
+    work.u64le[208 + off] = cl
+    work.u64le[224 + off] = dh
+    work.u64le[240 + off] = ch
+
+# Split-radix combines rotate both quarter transforms. At 64 points the
+# conjugate AVX add gives its cosine term priority when both operands are NaNs.
+fn x86_fft_rotate real imag cosine sine conjugate fused cos_first -> first second
+  sr = x86_fft_mul(real, sine)?
+  si = x86_fft_mul(imag, sine)?
+  if fused
+    if conjugate
+      a = x86_fft_fma213(imag, cosine, sr)?
+      b = x86_fft_fms213(real, cosine, si)?
+      return a, b
+    a = x86_fft_fms213(imag, cosine, sr)?
+    b = x86_fft_fma213(real, cosine, si)?
+    return a, b
+  ci = x86_fft_mul(cosine, imag)?
+  cr = x86_fft_mul(cosine, real)?
+  if conjugate
+    a = ordered_add(sr, ci, cos_first)?
+    b = ordered_add(si ^ 0x80000000, cr, cos_first)?
+    return a, b
+  a = x86_fft_sub(ci, sr)?
+  b = x86_fft_add(cr, si)?
+  return a, b
+
+private fn combine32_lane work at twiddle0 twiddle1
+  a = work.u32le[at]?
+  b = work.u32le[at + 32]?
+  ap = x86_fft_add(twiddle0, a)?
+  am = x86_fft_sub(a, twiddle0)?
+  bp = x86_fft_add(twiddle1, b)?
+  bm = x86_fft_sub(b, twiddle1)?
+  work.u32le[at] = ap
+  work.u32le[at + 32] = bp
+  work.u32le[at + 128] = am
+  work.u32le[at + 160] = bm
+
+fn x86_fft32_lanes work fused table
+  x86_fft_eight_sse_lanes(work, 128, 160, 192, 224, 1)?
+  x86_fft_eight_sse_lanes(work, 144, 176, 208, 240, 1)?
+  x86_fft16_registers(work, 0, fused, 1)?
+  unpack32(work)?
+  for k in 0..8
+    at = (k & 1) * 64 + (k >> 1) * 8
+    cosine = table.u32le[4 * k]?
+    sine = table.u32le[4 * (8 - k)]?
+    xr = work.u32le[at + 128]?
+    xi = work.u32le[at + 132]?
+    yr = work.u32le[at + 160]?
+    yi = work.u32le[at + 164]?
+    x0, x1 = x86_fft_rotate(xr, xi, cosine, sine, 0, fused, 0)?
+    y0, y1 = x86_fft_rotate(yr, yi, cosine, sine, 1, fused, 0)?
+    s0, d0 = x86_fft_butterfly(x0, y0)?
+    s1, d1 = x86_fft_butterfly(x1, y1)?
+    combine32_lane(work, at, s1, d0)?
+    combine32_lane(work, at + 4, s0, d1 ^ 0x80000000)?
+
+# Inputs have already been gathered or loaded contiguously by the codelet.
+# Interleave the child result registers in pairs for the native AVTX output.
+fn x86_fft_fixed_output work dst n fused table
+  if n == 16
+    x86_fft16_lanes(work, 0, fused)?
+  else
+    x86_fft32_lanes(work, fused, table)?
+  for i in 0..n
+    block = (i >> 4) * 128
+    register = ((i >> 3) & 1) * 32 + (i & 1) * 64
+    pos = ((i >> 1) & 3) * 8
+    pair = work.u64le[block + register + pos]?
+    dst.u64le[i * 8] = pair

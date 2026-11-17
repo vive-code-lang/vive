@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/x86/tx_float.asm, Copyright (c) Lynne.
+import x86_fixed.vive
+import x86_fft_numeric.vive
+
+places: word
+places source indices table:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# Each group of 16 bins occupies four YMM registers. The first two hold
+# even bins and the next two odd bins.
+private fn register_offset k -> offset
+  return (k >> 4) * 128 + (k & 1) * 64 + ((k & 15) >> 1) * 8
+
+# Shuffle two halves by exchanging their middle quarters; recurse on each
+# smaller pair until adjacent registers have become adjacent complex bins.
+private fn interleave dst count
+  for block in 0..count >> 4
+    base = block * 128
+    width = 16
+    while width >= 4
+      quarter = width >> 2
+      for group in 0..16 / width
+        start = base + (group * width + quarter) * 8
+        for i in 0..quarter
+          a = start + i * 8
+          b = a + quarter * 8
+          left = dst.u64le[a]?
+          right = dst.u64le[b]?
+          dst.u64le[a] = right
+          dst.u64le[b] = left
+      width = width >> 1
+
+private fn join dst at quarter_bytes rotation skew base_first
+  near = dst.u32le[at]?
+  far = dst.u32le[at + quarter_bytes]?
+  a = x86_fft_add(rotation, near)?
+  let b
+  if base_first
+    b = x86_fft_add(far, skew)?
+  else
+    b = x86_fft_add(skew, far)?
+  c = x86_fft_sub(near, rotation)?
+  d = x86_fft_sub(far, skew)?
+  dst.u32le[at] = a
+  dst.u32le[at + quarter_bytes] = b
+  dst.u32le[at + 2 * quarter_bytes] = c
+  dst.u32le[at + 3 * quarter_bytes] = d
+
+# The 64-point macro keeps both FFT16 children in registers. Its second
+# child occupies the high register bank, so x86inc exchanges the operands
+# of several commutative instructions. Those orders select NaN payloads.
+fn tx_fft_x86_radix_synth dst table length fused
+  quarter = length >> 2
+  for k in 0..quarter
+    cos = table.u32le[k * 4]?
+    sin = table.u32le[(quarter - k) * 4]?
+    at = register_offset(k)?
+    xr = dst.u32le[at + length * 4]?
+    xi = dst.u32le[at + length * 4 + 4]?
+    yr = dst.u32le[at + length * 6]?
+    yi = dst.u32le[at + length * 6 + 4]?
+    small = length == 64
+    x0, x1 = x86_fft_rotate(xr, xi, cos, sin, 0, fused, 0)?
+    y0, y1 = x86_fft_rotate(yr, yi, cos, sin, 1, fused, small)?
+    let s0 s1
+    if small
+      s0 = x86_fft_add(y0, x0)?
+      s1 = x86_fft_add(y1, x1)?
+    else
+      s0 = x86_fft_add(x0, y0)?
+      s1 = x86_fft_add(x1, y1)?
+    d0 = x86_fft_sub(x0, y0)?
+    d1 = x86_fft_sub(x1, y1)?
+    base_first = small && k >= 8
+    join(dst, at, length * 2, s1, d0, base_first)?
+    join(dst, at + 4, length * 2, s0, d1 ^ 0x80000000, base_first)?
+
+# FFmpeg initializes each table separately under the caller's rounding
+# mode. The adapter borrows the original table for this node's length.
+extern c noescape synth_stage dst length fused = vive_tx_x86_fft_stage
+
+# Two path bits identify the active half or quarter of each split-radix
+# node. The destination holds the intermediate results at every level.
+fn tx_fft_x86_radix source indices table dst count fused
+  if source.len != 0
+    for i in 0..count
+      index = i
+      if indices.len != 0
+        index = indices.u32le[i * 4]?
+      value = source.u64le[index * 8]?
+      dst.u64le[i * 8] = value
+  path = 1
+  base = 0
+  length = count
+  visit:
+  if length > 32
+    path = path << 2
+    length = length >> 1
+    goto visit
+  if length == 32
+    invoke x86_fft32_lanes dst[base,256] fused table ?
+  else
+    first = (path & 3) == 1
+    x86_fft16_registers(dst, base, fused, first)?
+  ascend:
+  if path == 1
+    interleave(dst, count)?
+    return
+  child = path & 3
+  path = path >> 2
+  if child == 0
+    base += length * 8
+    length = length >> 1
+    path = (path << 2) + 1
+    drop child
+    goto visit
+  if child == 1
+    base += length * 8
+    path = (path << 2) + 2
+    drop child
+    goto visit
+  base -= length * 24
+  length = length << 2
+  size = length * 8
+  invoke synth_stage dst[base,size] length fused ?
+  drop size
+  drop child
+  goto ascend
