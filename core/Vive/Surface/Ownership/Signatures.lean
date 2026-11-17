@@ -35,6 +35,17 @@ def directCallReturn? (f : FunctionDecl) : Option (Token × Array Expr) := do
       | _ => false) do none
   return (target,args)
 
+/-- The first private stored-envelope return profile returns its original named
+    formal after scalar work. This is syntax eligibility, not an availability proof. -/
+private def directInputReturn? (f : FunctionDecl) (formal : String) : Option Token := do
+  let some (.named _) := f.result | none
+  let .statements body := f.body | none
+  let some (.ret _ (some (.name actual))) := body.back? | none
+  unless actual.text == formal && body.toList.dropLast.all (fun
+      | .bind .. | .assign .. => true
+      | _ => false) do none
+  return actual
+
 private def directStoredReturn (m : CheckedModule) (publicNames : Std.HashSet String)
     (f : CheckedFunction) (decl : FunctionDecl) : Except String Unit := do
   let env := m.types
@@ -101,7 +112,10 @@ private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : Functi
         unless p.mode == .value && p.type.any (fun t => env.isScalar (env.resolve t)) do
           failAt path p.name.toSite "S_UNSUPPORTED" "stored owning helpers require explicit scalar value extras"
     unless scalarReturn env result do
-      failAt path d.name.toSite "S_UNSUPPORTED" "stored owning helpers require scalar or scalar Result output"
+      if isPublic then
+        failAt path d.name.toSite "S_VISIBILITY" "stored envelope returns require private visibility"
+      unless (directInputReturn? f input.name.text).isSome do
+        failAt path d.name.toSite "S_UNSUPPORTED" "stored envelope returns require the original named take input"
     return
   if (directCallReturn? f).isSome &&
       (env.alternatives result).any (fun (_,fields) => fields.any env.isResource) then
@@ -171,6 +185,28 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
           failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome inputs require an exact stored Source contract"
     if (decl.body matches .statements _) && publicOwning f.result then
       directStoredReturn m publicNames f decl
+    if namedOwnerShape env f.result && f.params.any (fun (_,t) => namedOwnerShape env t) then
+      let unsupported := fun (s : Site) => failAt f.path s "S_UNSUPPORTED"
+        "stored envelope returns require the original named take input and scalar work"
+      unless !f.decl.isPublic && !publicNames.contains f.decl.name.text &&
+          !publicNames.contains f.result.spelling do
+        failAt f.path f.decl.name.toSite "S_VISIBILITY" "stored envelope returns require a private helper and nominal"
+      let #[(name,input)] := f.params.filter (fun (_,t) => namedOwnerShape env t)
+        | failAt f.path f.decl.name.toSite "S_RESOURCE" "stored envelope returns require one owner input"
+      unless input == f.result do
+        failAt f.path f.decl.name.toSite "S_TYPE" "returned envelope must preserve the exact input nominal"
+      unless storedNamedOwner env f.result do unsupported f.decl.name.toSite
+      let some actual := directInputReturn? decl name | unsupported f.decl.name.toSite
+      let some formal := decl.params.find? (fun p => p.name.text == name) | unsupported actual.toSite
+      unless (f.origins[actual.toSite.key]?).any (fun origin =>
+          origin.toSite.key == formal.name.toSite.key) do unsupported actual.toSite
+      let .statements body := decl.body | unsupported f.decl.name.toSite
+      for st in body.toList.dropLast do
+        match st with
+        | .bind _ _ value | .assign _ value =>
+          unless (f.exprs[value.site.key]?).any (fun info => env.isScalar info.type) do
+            unsupported st.site
+        | _ => unsupported st.site
     let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>
       (productChild env t).isSome || carrier env t || namedOwnerShape env t
     for p in decl.params, (_,t) in f.params do
