@@ -1,0 +1,40 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-evc-slice    enable Surface EVC slice headers and picture order [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_evc_slice
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_evc_slice && { require libvive_evc_slice vive_evc_slice.h vive_evc_slice_poc -lvive_evc_slice;
++    avcodec_extralibs="$avcodec_extralibs libvive_evc_slice_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/evc_parse.c
++++ b/libavcodec/evc_parse.c
+@@ -17,7 +17,12 @@
+  */
+ 
++#include "config.h"
+ #include "golomb.h"
+ #include "evc.h"
+ #include "evc_parse.h"
++
++#if CONFIG_LIBVIVE_EVC_SLICE
++#include <evc_slice_adapter.h>
++#else
+ 
+ // @see ISO_IEC_23094-1 (7.3.2.6 Slice layer RBSP syntax)
+@@ -213,2 +218,3 @@
+     return 0;
+ }
++#endif
