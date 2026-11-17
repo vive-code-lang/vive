@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 H.274 decoded-picture hash context and per-plane verification.
+places: word
+arithmetic wrapping
+
+extern c context_state job -> present kind digest = ff_vive_h274_hash_state
+extern c new_context job -> ok = ff_vive_h274_hash_alloc
+extern c set_type job kind = ff_vive_h274_hash_type
+extern c new_digest job -> ok = ff_vive_h274_hash_alloc_digest
+extern c drop_context job = ff_vive_h274_hash_drop
+extern c drop_digest job = ff_vive_h274_hash_drop_digest
+extern c drop_scratch job = ff_vive_h274_hash_drop_scratch
+extern c hash_type job -> actual expected = ff_vive_h274_hash_types
+extern c lookup_format job -> known components shift_x shift_y = ff_vive_h274_hash_format
+extern c sample_shift job component -> shift = ff_vive_h274_hash_shift
+extern c reserve_scratch job -> ok = ff_vive_h274_hash_reserve
+extern c md5_for_plane job plane width height shift big -> match = ff_vive_h274_hash_md5
+extern c crc_for_plane job plane width height shift big -> actual expected = ff_vive_h274_hash_crc
+extern c sum_for_plane job plane width height shift -> actual expected = ff_vive_h274_hash_sum
+
+fn h274_hash_init job valid requested invalid nomem -> status
+  # The native API admits negative type numbers at initialization; an 8-bit
+  # picture-hash type cannot match such a context during verification.
+  if valid == 0 || (requested < 0x8000000000000000 && requested > 2)
+    return invalid
+  exists, kind, digest = context_state(job)?
+  if exists == 0
+    ok = new_context(job)?
+    if ok == 0
+      return nomem
+    set_type job requested ?
+  else if kind != requested
+    if kind == 0
+      drop_digest job ?
+      digest = 0
+    set_type job requested ?
+  if requested == 0 && digest == 0
+    ok = new_digest(job)?
+    if ok == 0
+      return nomem
+  return 0
+
+fn h274_hash_close job
+  exists, kind, digest = context_state(job)?
+  if exists != 0
+    if digest != 0
+      drop_digest job ?
+    drop_scratch job ?
+    drop_context job ?
+
+fn h274_hash_verify job valid width height big invalid mismatch nomem -> status
+  if valid == 0
+    return invalid
+  actual, kind = hash_type(job)?
+  if actual != kind
+    return invalid
+  known, count, hs, vs = lookup_format(job)?
+  if known == 0
+    return invalid
+  i = 0
+  while i < count
+    w, h = width, height
+    if i != 0
+      w >>= hs
+      h >>= vs
+    shift = sample_shift(job, i)?
+    if big != 0 && kind != 2 && shift != 0
+      ok = reserve_scratch(job)?
+      if ok == 0
+        return nomem
+    if kind == 0
+      matched = md5_for_plane(job, i, w, h, shift, big)?
+      if matched == 0
+        return mismatch
+    else if kind == 1
+      crc, expected = crc_for_plane(job, i, w, h, shift, big)?
+      if crc != expected
+        return mismatch
+    else if kind == 2
+      sum, expected = sum_for_plane(job, i, w, h, shift)?
+      if sum != expected
+        return mismatch
+    i += 1
+  return 0
