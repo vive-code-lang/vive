@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/binary16.vive
+places: word
+arithmetic wrapping
+namespace ffhalf
+
+# The table lookup adds an exponent word to one of three mantissa banks.
+# Populate each bank from the same binary16 conversion used by pixel readers.
+fn widen_tables mant exps offsets:mutbytes big
+  for i in 0..1024
+    sub = binary16_widen(i, 0)?
+    normal = binary16_widen(0x0400 | i, 0)?
+    special = binary16_widen(0x7c00 | i, 0)?
+    mant.u32(big)[i << 2] = sub
+    mant.u32(big)[(1024 + i) << 2] = normal - 0x00800000
+    mant.u32(big)[(2048 + i) << 2] = special - 0x47800000
+  for group in 0..64
+    kind = group & 31
+    off = 1024
+    base = (kind << 23) | ((group >> 5) << 31)
+    if kind == 0
+      off = 0
+    else if kind == 31
+      off = 2048
+      base = 0x47800000 | ((group >> 5) << 31)
+    exps.u32(big)[group << 2] = base
+    offsets.u16(big)[group << 1] = off
+
+fn narrow_tables base shift:mutbytes big
+  for i in 0..256
+    value = 0
+    bits = 24
+    if i >= 103
+      if i < 113
+        value = 0x400 >> (113 - i)
+        bits = 126 - i
+      else if i <= 142
+        value = (i - 112) << 10
+        bits = 13
+      else
+        value = 0x7c00
+        if i == 255
+          bits = 13
+    base.u16(big)[i << 1] = value
+    base.u16(big)[(i + 256) << 1] = value | 0x8000
+    shift[i] = bits
+    shift[i + 256] = bits
+
+fn widen_lookup mant exps offsets:bytes bits big -> value
+  group = bits >> 10
+  bank = offsets.u16(big)[group << 1]
+  frac = mant.u32(big)[(bank + (bits & 1023)) << 2]
+  exp = exps.u32(big)[group << 2]
+  return (frac + exp) & 0xffffffff
+
+fn narrow_lookup base shift:bytes bits big -> value
+  key = (bits >> 23) & 0x1ff
+  fraction = bits & 0x7fffff
+  return (base.u16(big)[key << 1] + (fraction >> shift[key])) & 0xffff
