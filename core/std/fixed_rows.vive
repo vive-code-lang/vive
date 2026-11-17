@@ -123,8 +123,7 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
       buffer.reserve(data, size) else restore
     vector_append(data, items) else restore
     release:
-    buffer.release_empty(items) -> added, release
-    added:
+    buffer.release_empty(items) else release
     rows +%= 1
     return
     restore:

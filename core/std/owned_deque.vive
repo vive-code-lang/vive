@@ -922,8 +922,7 @@ fn deque_drain_finish_empty<T>(take drain) -> deq ! drain
     move:
     deque_wrap(source, cap) either
     deque_wrap(dest, cap) either
-    slots.move(cells, source, cells, dest) -> moved, move
-    moved:
+    slots.move(cells, source, cells, dest) else move
     source += step
     dest += step
     count -= 1

@@ -47,8 +47,7 @@ fn btree_set_replace<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetRepl
   btree_vacant_insert(vacant, unit, set.map) else refused
   return Inserted()
   refused:
-  btree_vacant_close(vacant, set.map, key) -> incoming, refused
-  incoming:
+  btree_vacant_close(vacant, set.map, key) else refused
   return Refused(move key)
 
 fn btree_set_contains<K>(edit set:BTreeSet<K>, edit query) -> found

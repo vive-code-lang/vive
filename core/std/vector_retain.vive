@@ -56,8 +56,7 @@ fn vector_retain_refill<T>(take visit, take item) -> scan ! scan
   let cursor:compact<T>, left
   unpack(visit, ..)
   refill:
-  compact.keep(cursor, item) -> done, refill
-  done:
+  compact.keep(cursor, item) else refill
   pack(scan, ..)
 
 fn vector_retain_omit<T>(take visit) -> scan ! scan

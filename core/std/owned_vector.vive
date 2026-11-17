@@ -7,8 +7,7 @@ type Vector<T> = buffer<T>
 places: word
 
 fn vector_init<T>(?vec:Vector<T>, cap) -> vec
-  buffer.init(vec, cap) -> ready, refused
-  ready:
+  buffer.init(vec, cap) else refused
   return
   refused:
   fail
@@ -37,8 +36,7 @@ fn vector_reserve<T>(edit vec, additional)
   guard len <= required
   buffer.capacity(cap, vec)
   if required > cap
-    vector_growth(..) -> choose, exact
-    choose:
+    vector_growth(..) else exact
     guard required > next else reserve
     exact:
     next = required
@@ -80,8 +78,7 @@ fn vector_remove<T>(edit vec, edit index) -> item
   buffer.len(len, vec)
   guard index < len else absent
   compact.open(cur, vec, index) else absent
-  compact.next(cur, item) -> finish, restore
-  finish:
+  compact.next(cur, item) else restore
   compact_finish(..) either
   return
   restore:
@@ -97,8 +94,7 @@ fn vector_swap_remove<T>(edit vec, edit index) -> item
   buffer.take(vec, item) ?
 
 fn vector_pop<T>(edit vec) -> item
-  buffer.take(vec, item) -> found, empty
-  found:
+  buffer.take(vec, item) else empty
   return
   empty:
   fail
@@ -136,8 +132,7 @@ fn vector_swap<T>(edit vec, edit i j)
   buffer.swap(vec, i, j) ?
 
 fn vector_release_empty<T>(take vec) ! vec
-  buffer.release_empty(vec) -> closed, occupied
-  closed:
+  buffer.release_empty(vec) else occupied
   return
   occupied:
   fail

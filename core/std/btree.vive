@@ -644,8 +644,7 @@ private fn tree_cursor_bound<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusi
   slot = 0
   guard node != 0 else ready
   scan:
-  tree_scan(.., slot) -> equal, candidate
-  equal:
+  tree_scan(.., slot) else candidate
   if exclusive == 0
     tree_push_path(..) else clear
     goto ready
@@ -812,8 +811,7 @@ fn btree_replace_or_vacant<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?disp
   invoke btree_entry_recover_key(tree, candidate, occupied, value, vacant) ?
   unpack(occupied, .., displaced)
   restore:
-  tree_restore(tree, slot, candidate, value) -> done, restore
-  done:
+  tree_restore(tree, slot, candidate, value) else restore
   return
 
 fn btree_entry<K,V>(take tree:BTreeMap<K,V>, take candidate:K) -> occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
@@ -1012,8 +1010,7 @@ private fn tree_side_try_clone(edit side) -> copy:TreeSide
 private fn tree_side_next(edit nodes:ref<owner>, edit side, reverse, edit handle)
   with edit side as path depth
     slot = 0
-    tree_advance(..) -> found, empty
-    found:
+    tree_advance(..) else empty
     handle = slot +% 1
     goto ready
     empty:
@@ -1678,8 +1675,7 @@ fn btree_clear_reuse<K,V>(edit tree:BTreeMap<K,V>)
   btree_into_iter(..) ?
   drain:
   tree_into_drain(iter) either
-  btree_into_reuse_empty(..) -> done, drain
-  done:
+  btree_into_reuse_empty(..) else drain
 
 # Disposal follows the same ascending order as repeated next. The resource
 # declaration requires clients to choose this operation or empty-only release.
@@ -1908,8 +1904,7 @@ fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
   slot = 0
   while try tree_advance(view, ..)
     link:
-    owner.store(links, slot, head) -> linked, link
-    linked:
+    owner.store(links, slot, head) else link
     head = slot + 1
   drop(view)
   slots.len(count, entries)
@@ -2189,8 +2184,7 @@ private fn tree_bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high to
   undo_take:
   slots.take(other_entries, dst, pair) -> undo_put, undo_take
   undo_put:
-  slots.put(entries, src, pair) -> undone, undo_put
-  undone:
+  slots.put(entries, src, pair) else undo_put
   saved -%= 1
   goto undo
   rebuild:
@@ -2284,8 +2278,7 @@ fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
     left_iter:
     btree_into_iter(tree, left) -> right_iter, left_iter
     right_iter:
-    btree_into_iter(other, right) -> start, right_iter
-    start:
+    btree_into_iter(other, right) else right_iter
     unpack(result, ..)
     unpack(left, left_nodes, left_entries, left_path, left_root, left_split, left_depth, left_back)
     unpack(right, right_nodes, right_entries, right_path, right_root, right_split, right_depth, right_back)
@@ -2294,8 +2287,7 @@ fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
     seed_left:
     tree_spine(left_view, left_path, left_depth, left_root, 0) -> seed_right, seed_left
     seed_right:
-    tree_spine(right_view, right_path, right_depth, right_root, 0) -> ready, seed_right
-    ready:
+    tree_spine(right_view, right_path, right_depth, right_root, 0) else seed_right
     next = 0
     order = 0
     both:
@@ -2311,12 +2303,10 @@ fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
     guard order != 0 else put_left
     guard order == 1 -> equal, put_right
     put_left:
-    tree_append_put(.., a) -> more_left, put_left
-    more_left:
+    tree_append_put(.., a) else put_left
     tree_append_next(left_view, left_entries, left_path, left_depth, a) -> compare, flush_right
     put_right:
-    tree_append_put(.., b) -> more_right, put_right
-    more_right:
+    tree_append_put(.., b) else put_right
     tree_append_next(right_view, right_entries, right_path, right_depth, b) -> compare, flush_left
     equal:
     drop(a)
@@ -2337,11 +2327,9 @@ fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
     release_left:
     btree_into_release_empty(left) -> empty_other, release_left
     empty_other:
-    btree_into_reuse_empty(right, other) -> index_head, empty_other
-    index_head:
+    btree_into_reuse_empty(right, other) else empty_other
     head = next
     repack:
-    tree_repack(.., next, root, top_node) -> finish, repack
-    finish:
+    tree_repack(.., next, root, top_node) else repack
     top = next
     pack(tree, ..)

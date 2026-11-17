@@ -158,8 +158,7 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   finish:
   pack(bounds, first, end, left, reverse, capped)
   pack(scan, bounds, pos, ..)
-  slice_split_finish(..) -> done, restore
-  done:
+  slice_split_finish(..) else restore
   return
   restore:
   unpack(scan, bounds, pos, ..)

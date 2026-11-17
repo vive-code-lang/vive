@@ -58,8 +58,7 @@ fn bits_write_unary(edit dst, edit pos, zeroes)
     bits_write(..) else failed
     n -%= 64
   value = 1
-  bits_write(.., n, value) -> done, failed
-  done:
+  bits_write(.., n, value) else failed
   return
   failed:
   fail

@@ -54,8 +54,7 @@ fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
 
 fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
   data = &vec.data
-  slice.open(part, data, first, count) -> done, refused
-  done:
+  slice.open(part, data, first, count) else refused
   drop(data)
   return
   refused:
@@ -306,8 +305,7 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
 
 fn byte_vector_truncate(edit vec, edit length)
   with edit vec as data cap
-    vector_truncate(data, length) -> done, refused
-    done:
+    vector_truncate(data, length) else refused
     return
     refused:
     fail
@@ -505,8 +503,7 @@ fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start cou
   byte_vector_slice(source, start, ..) ?
   byte_vector_reserve(vec, count) else held
   unpack(vec, data, cap)
-  buffer.extend_from_slice(data, part) -> ready, restore
-  ready:
+  buffer.extend_from_slice(data, part) else restore
   pack(vec, data, cap)
   drop(part)
   return

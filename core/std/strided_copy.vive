@@ -37,8 +37,7 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
     active_rows = 1
     step = 0
   gap = suffix_at - prefix_len
-  byte_rows_relation(low, active_width, active_rows, step, prefix_len, gap, 1, 0, relation) -> classified, check_row
-  classified:
+  byte_rows_relation(low, active_width, active_rows, step, prefix_len, gap, 1, 0, relation) else check_row
   guard relation < 2
   done:
   return

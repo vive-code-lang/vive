@@ -157,8 +157,7 @@ fn slice_join_next<T>(edit rows, edit sep, take scan:SliceJoin<T>@rows&sep) -> s
     guard in_gap == 0 else gap_item
     from_row:
     slice.get(inner, rows, row) else done
-    buffer.borrow(item, inner, index) -> found, end_row
-    found:
+    buffer.borrow(item, inner, index) else end_row
     drop(inner)
     goto ready
     end_row:

@@ -69,8 +69,7 @@ fn slice_chunks_len<T>(data, edit iter:SliceChunks<T>@data) -> n
 
 private fn chunks_step<T>(edit data, edit iter:SliceChunks<T>@data, back) -> view
   with edit iter as front stop width short count reverse
-    chunks_take(..) -> success, empty
-    success:
+    chunks_take(..) else empty
     return
     empty:
     fail
@@ -92,8 +91,7 @@ fn slice_chunks_exact_len<T>(data, edit iter) -> n
 private fn chunks_exact_step<T>(edit data, edit iter, back) -> view
   with edit iter as front stop width remainder count reverse
     pending = 0
-    chunks_take(.., pending, count, reverse, back, view) -> success, empty
-    success:
+    chunks_take(.., pending, count, reverse, back, view) else empty
     return
     empty:
     fail

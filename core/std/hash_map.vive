@@ -13,8 +13,7 @@ places: word
 
 fn map_init(%Map.empty) -> %Map
   key = 0
-  map_with_capacity() -> ready, refused
-  ready:
+  map_with_capacity() else refused
   return
   refused:
   clear(key)

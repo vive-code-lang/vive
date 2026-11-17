@@ -43,8 +43,7 @@ fn slice_fill_replace<T>(edit scan, edit item)
   let visit:SliceFillVisit<T>, old:T
   slice_fill_visit(.., old) ?
   put:
-  slice_fill_put(..) -> replaced, put
-  replaced:
+  slice_fill_put(..) else put
   move(old, item)
 
 fn slice_fill_finish<T>(take scan) -> vec ! vec

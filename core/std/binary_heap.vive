@@ -198,8 +198,7 @@ fn heap_push<T>(edit heap, take item) ! item
     invoke vector_push(cells, item) ?
     # A successful push made pos resident; each parent is earlier.
     sift:
-    heap_sift_up(..) -> done, sift
-    done:
+    heap_sift_up(..) else sift
 
 fn heap_pop<T>(edit heap) -> item
   with edit heap as cells
@@ -216,16 +215,13 @@ fn heap_pop<T>(edit heap) -> item
       right = child +% 1
       guard right < n else sink
       both:
-      invoke vector_order_at(cells, child, right, order) -> choose, both
-      choose:
+      invoke vector_order_at(cells, child, right, order) else both
       select.lt(child, order, 1, right, child)
       sink:
-      buffer.swap(cells, pos, child) -> advance, sink
-      advance:
+      buffer.swap(cells, pos, child) else sink
       pos = child
     rise:
-    heap_sift_up(..) -> done, rise
-    done:
+    heap_sift_up(..) else rise
     return
     restore:
     buffer.swap(cells, 0, n) -> empty, empty
@@ -357,8 +353,7 @@ private fn heap_extend<T>(edit base tail:buffer<T>, edit n, m, edit total)
   guard n < total else done
   pos = n
   sift:
-  heap_sift_up(base, pos) -> advance, sift
-  advance:
+  heap_sift_up(base, pos) else sift
   n +%= 1
   goto suffix
   rebuild:
@@ -478,8 +473,7 @@ private fn heap_close_root<T>(take cursor:compact<T>) -> heap ! cursor
   first = 0
   root = 0
   repair:
-  heap_sift_range(cells, .., root) -> done, repair
-  done:
+  heap_sift_range(cells, .., root) else repair
   pack(heap, cells)
 
 fn heap_edit_close<T>(take edit, take item) -> heap ! edit, item
@@ -487,8 +481,7 @@ fn heap_edit_close<T>(take edit, take item) -> heap ! edit, item
   unpack(edit, cursor)
   compact.keep(cursor, item) else refused
   close:
-  heap_close_root(..) -> done, close
-  done:
+  heap_close_root(..) else close
   return
   refused:
   pack(edit, cursor)

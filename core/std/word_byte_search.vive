@@ -110,8 +110,7 @@ fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   select.eq(count, reverse, 0, head, tail)
   scan_edge(.., hit) -> edge_hit, scan_words
   scan_words:
-  find_words(middle, .., hit) -> center_hit, last_edge
-  center_hit:
+  find_words(middle, .., hit) else last_edge
   at = head + hit
   drop(middle)
   return

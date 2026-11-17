@@ -94,8 +94,7 @@ fn equal_ref_u8(edit left right:ref<u8>, edit order)
   dup(y, right)
   u8.to_word(a, x)
   u8.to_word(b, y)
-  equal_word(a, b) -> same, different
-  same:
+  equal_word(a, b) else different
   order = 1
   return
   different:

@@ -490,8 +490,7 @@ fn utf8_string_remove(edit text:Utf8String, val at) -> scalar
 
 fn utf8_string_replace_range(edit text:Utf8String, val first stop, edit source, edit replacement:Utf8Str@source)
   with edit replacement as from limit
-    utf8_string_replace_from(..) -> changed, unchanged
-    changed:
+    utf8_string_replace_from(..) else unchanged
     return
     unchanged:
     fail
@@ -501,8 +500,7 @@ fn utf8_string_insert_str(edit text:Utf8String, val at, edit source, edit replac
 
 fn utf8_string_push_str(edit text:Utf8String, edit source, edit view:Utf8Str@source)
   with edit view as first stop
-    utf8_string_append_range(..) -> done, refused
-    done:
+    utf8_string_append_range(..) else refused
     return
     refused:
     fail
@@ -670,8 +668,7 @@ fn utf8_ascii_words_next_back: ascii_words_next_signature
 fn utf8_str_as_bytes(edit text, edit view) -> part:slice<u8>@text
   with edit view as first stop
     count = stop -% first
-    utf8_string_bytes_range(..) -> ready, refused
-    ready:
+    utf8_string_bytes_range(..) else refused
     return
     refused:
     fail
@@ -741,8 +738,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
   if reverse == 0
     first = front
     count = back - front
-    line_feed(text, front, count, 0, offset) -> newline, final
-    newline:
+    line_feed(text, front, count, 0, offset) else final
     end = front + offset
     next_front = end + 1
     terminated = 1
@@ -757,8 +753,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
   select.eq(end, byte, 10, last, back)
   drop(byte)
   count = end - front
-  line_feed(text, front, count, 1, offset) -> previous, only
-  previous:
+  line_feed(text, front, count, 1, offset) else only
   first = front + offset + 1
   next_back = first
   goto clip

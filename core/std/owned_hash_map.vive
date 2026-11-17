@@ -186,8 +186,7 @@ private fn hm_insert_at<K,V>(edit cells, edit mask pos, take hash, take key, tak
 private fn hm_write<K,V>(edit map, take key, take value, replace) -> inserted ! key value
   let cells, mask hash pos tag, bucket:HmBucket<K,V>, resident:K, old:V
   unpack(map, ..)
-  hm_probe(..) -> existing, absent
-  existing:
+  hm_probe(..) else absent
   if replace == 0
     drop(value)
     goto keep
@@ -612,8 +611,7 @@ fn map_filter_next<K,V>(take scan) -> visit, value ! scan
     if pos > mask
       pos = mask
       boundary:
-      slots.has(cells, pos) -> previous, advance
-      previous:
+      slots.has(cells, pos) else advance
       pos = pos -% 1 & mask
       goto boundary
       advance:
@@ -726,8 +724,7 @@ private fn hm_disjoint_plan<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask, edi
   while i < n
     slice.get(query, queries, i) ?
     ref.hash(hash, query)
-    hm_find(..) -> found, absent
-    found:
+    hm_find(..) else absent
     drop(hash)
     marker = pos +% 1
     drop(pos)
@@ -795,8 +792,7 @@ fn map_disjoint_close<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>) -> 
     guard present == returned
     i = 0
     while i < n
-      slots.has(keys, i) -> selected, advance_check
-      selected:
+      slots.has(keys, i) else advance_check
       slots.has(values, i) ?
       advance_check:
       i +%= 1

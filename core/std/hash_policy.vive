@@ -150,8 +150,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   state = &map
   query = &key
   policy_digest(state, query, hash) else no_digest
-  policy_find(state, .., resident) -> duplicate_key, vacant
-  duplicate_key:
+  policy_find(state, .., resident) else vacant
   duplicate = 1
   fail
   vacant:

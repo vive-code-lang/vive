@@ -181,8 +181,7 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
   let cells, meta, mask free hash
   unpack(set, ..)
   value.hash(hash, item)
-  set_find(.., i) -> duplicate, absent
-  duplicate:
+  set_find(.., i) else absent
   drop(item)
   inserted = 0
   goto done

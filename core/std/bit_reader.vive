@@ -184,8 +184,7 @@ fn bits_unary_bounded(src, edit pos, maximum) -> value
 
 fn bits_unary(src, edit pos) -> value
   maximum = 0xffffffffffffffff
-  bits_unary_bounded(..) -> done, failed
-  done:
+  bits_unary_bounded(..) else failed
   return
   failed:
   fail

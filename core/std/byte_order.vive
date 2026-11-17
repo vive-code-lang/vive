@@ -14,8 +14,7 @@ private fn byte_compare_prefix(a b:bytes) -> result
   first:
   x = a.u64be[0]
   y = b.u64be[0]
-  guard x == y -> matched, order
-  matched:
+  guard x == y else order
   i = 8
   guard 136 <= limit -> tail, short
   short:
@@ -26,16 +25,13 @@ private fn byte_compare_prefix(a b:bytes) -> result
   while i < pair
     x = a.u64be[i]
     y = b.u64be[i]
-    guard x == y -> second_of_two, order
-    second_of_two:
+    guard x == y else order
     i += 8
     x = a.u64be[i]
     y = b.u64be[i]
-    guard x == y -> advance, order
-    advance:
+    guard x == y else order
     i += 8
-  guard i < last -> extra, final
-  extra:
+  guard i < last else final
   x = a.u64be[i]
   y = b.u64be[i]
   guard x == y -> final, order
@@ -44,12 +40,10 @@ private fn byte_compare_prefix(a b:bytes) -> result
   y = b.u64be[last]
   guard x == y -> equal, order
   tail:
-  guard i < limit -> byte, equal
-  byte:
+  guard i < limit else equal
   x = a[i]
   y = b[i]
-  guard x == y -> next, order
-  next:
+  guard x == y else order
   i += 1
   goto tail
   order:

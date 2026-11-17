@@ -172,8 +172,7 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
   start = last - pos
   select.eq(start, reverse, 0, pos, start)
   stop = start + n
-  utf8_str_get(.., start, stop, trial) -> check_trial, next_candidate
-  check_trial:
+  utf8_str_get(.., start, stop, trial) else next_candidate
   if try invoke utf8_str_starts_with(text, trial, ..)
     drop(trial)
     guard equal == 1 else next_candidate
@@ -273,8 +272,7 @@ static for (kind, value) in [(find, 0), (rfind, 1)]
 
 fn utf8_str_contains(edit text, edit view, edit pattern, edit needle) -> found
   let at
-  invoke utf8_str_find(..) -> present, absent
-  present:
+  invoke utf8_str_find(..) else absent
   return 1
   absent:
   found = 0

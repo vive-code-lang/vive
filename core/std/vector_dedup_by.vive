@@ -40,16 +40,14 @@ fn vector_dedup_distinct<T>(take pair, take later earlier) -> scan ! scan
   let cursor:compact<T>
   unpack(pair, cursor)
   keep:
-  compact.keep(cursor, earlier) -> advance, keep
-  advance:
+  compact.keep(cursor, earlier) else keep
   pack(scan, cursor, later)
 
 fn vector_dedup_finish<T>(take scan) -> vec ! vec
   let cursor:compact<T>, earlier
   unpack(scan, ..)
   keep:
-  compact.keep(cursor, earlier) -> close, keep
-  close:
+  compact.keep(cursor, earlier) else keep
   compact_finish(cursor, vec) either
 
 # A projection can edit its resident on either exit. Each decision visits the
@@ -113,8 +111,7 @@ private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settleme
   if same == 0
     drop(same)
     keep_earlier:
-    compact.keep(cursor, earlier) -> advance, keep_earlier
-    advance:
+    compact.keep(cursor, earlier) else keep_earlier
     move(later, earlier)
     goto next
   drop(same)
@@ -224,8 +221,7 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   match_shared_resident(.., earlier_view, same) else failed_comparison
   guard same != 0 else changed
   drop(same)
-  invoke settle_vector_dedup_value(policy, later) -> read_second, failed_disposal
-  read_second:
+  invoke settle_vector_dedup_value(policy, later) else failed_disposal
   compact.next(cursor, later) else last
   match_shared_resident(.., earlier_view, same) else failed_comparison
   guard same != 0 else changed
@@ -235,8 +231,7 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   changed:
   drop same, earlier_view
   keep:
-  compact.keep(cursor, earlier) -> advance, keep
-  advance:
+  compact.keep(cursor, earlier) else keep
   move(later, earlier)
   goto run
   last:
