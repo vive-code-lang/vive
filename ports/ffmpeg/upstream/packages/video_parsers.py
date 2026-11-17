@@ -40,7 +40,8 @@ packages = (
     Package("vp8-dsp", "vp8/register.patch", "libavcodec/vp8dsp",
             vp8.NAMES if sys.byteorder == "little" else vp8.NAMES[:2],
             vp8.library, ("--enable-decoder=vp8", "--enable-demuxer=ivf")),
-    Package("h264-mc-luma", "h264_mc_luma/register.patch", "libavcodec/h264_slice",
-            qpel.NAMES if sys.byteorder == "little" else (), qpel.library,
-            ("--enable-decoder=h264",)),
+    Package("h264-mc-luma", "h264_mc_luma/register.patch", "libavcodec/h264qpel",
+            qpel.NAMES, qpel.library,
+            ("--enable-decoder=h264,rv30,rv40,snow", "--enable-encoder=snow"),
+            additional_callers=(("libavcodec/snow", qpel.NAMES),)),
 )

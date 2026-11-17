@@ -29,25 +29,50 @@
  enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
  enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
  enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
---- a/libavcodec/h264_slice.c
-+++ b/libavcodec/h264_slice.c
-@@ -48,6 +48,9 @@
- #include "libavutil/refstruct.h"
- #include "thread.h"
- #include "threadframe.h"
-+#if CONFIG_LIBVIVE_H264_MC_LUMA && !HAVE_BIGENDIAN
+--- a/libavcodec/h264qpel.c
++++ b/libavcodec/h264qpel.c
+@@ -20,8 +20,17 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/attributes.h"
+ #include "libavutil/common.h"
+ #include "h264qpel.h"
+ 
++#if CONFIG_LIBVIVE_H264_MC_LUMA
 +#include "h264_mc_luma_adapter.h"
++
++av_cold void ff_h264qpel_init(H264QpelContext *c, int depth)
++{
++    vive_qpel_init(c, depth);
++}
++#else
+ #define pixeltmp int16_t
+ #define BIT_DEPTH 8
+@@ -113,2 +122,3 @@
+ #endif
+ }
++#endif
+--- a/libavcodec/snow.c
++++ b/libavcodec/snow.c
+@@ -29,4 +29,14 @@
+ #include "snowdata.h"
+ 
++#if CONFIG_LIBVIVE_H264_MC_LUMA
++#define VIVE_SNOW_QPEL2
++#include "h264_mc_luma_adapter.h"
++
++static av_cold void init_qpel(SnowContext *const s)
++{
++    ff_h264qpel_init(&s->h264qpel, 8);
++    memcpy(s->put_snow_qpel_pixels_tab[3], vive_snow_qpel2, sizeof(vive_snow_qpel2));
++}
++#else
+ #define pixeltmp int16_t
+ #define BIT_DEPTH 8
+@@ -114,4 +124,5 @@
+     s->put_snow_qpel_pixels_tab[3][15] = put_snow_qpel2_mc33_8_c;
+ }
 +#endif
  
- static const uint8_t field_scan[16+1] = {
-     0 + 0 * 4, 0 + 1 * 4, 1 + 0 * 4, 0 + 2 * 4,
-@@ -1018,6 +1021,9 @@
-     ff_h264_pred_init(&h->hpc, AV_CODEC_ID_H264, sps->bit_depth_luma,
-                       sps->chroma_format_idc);
-     ff_videodsp_init(&h->vdsp, sps->bit_depth_luma);
-+#if CONFIG_LIBVIVE_H264_MC_LUMA && !HAVE_BIGENDIAN
-+    vive_qpel_init(&h->h264qpel, sps->bit_depth_luma);
-+#endif
- 
-     if (!HAVE_THREADS || !(h->avctx->active_thread_type & FF_THREAD_SLICE)) {
-         ff_h264_slice_context_init(h, &h->slice_ctx[0]);
+ void ff_snow_inner_add_yblock(const uint8_t *obmc, const int obmc_stride, uint8_t * * block, int b_w, int b_h,

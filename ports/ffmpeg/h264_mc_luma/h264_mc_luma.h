@@ -6,9 +6,9 @@
 #include <stdint.h>
 
 typedef bool ViveH264QpelPredict(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
-                                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+                                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t big, uint64_t *);
 typedef bool ViveH264QpelWrite(const uint8_t *, size_t, uint8_t *, size_t,
-                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t big, uint64_t *);
 ViveH264QpelPredict vive_h264_qpel_predict;
 ViveH264QpelWrite vive_h264_qpel_write;
 #endif
