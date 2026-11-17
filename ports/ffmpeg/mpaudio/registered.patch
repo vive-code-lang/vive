@@ -51,7 +51,36 @@
      /* compute n ^ (4/3) and store it in mantissa/exp format */
  
      mpegaudio_tableinit();
-@@ -393,6 +401,17 @@
+@@ -367,10 +375,20 @@
+     out[11] = in0 + in5;
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpaudio.h"
++#endif
+ static int handle_crc(MPADecodeContext *s, int sec_len)
+ {
+     if (s->error_protection && (s->err_recognition & AV_EF_CRCCHECK)) {
+         const uint8_t *buf = s->gb.buffer - HEADER_SIZE;
++#if CONFIG_LIBVIVE_MPAUDIO
++        uint64_t residue;
++        if (!vive_mpa_protected_crc(buf, HEADER_SIZE + get_bits_bytesize(&s->gb, 1) + AV_INPUT_BUFFER_PADDING_SIZE,
++                                    sec_len, s->crc, &residue))
++            return AVERROR_INVALIDDATA;
++        const uint32_t crc_val = residue;
++#else
+         int sec_byte_len  = sec_len >> 3;
+         int sec_rem_bits  = sec_len & 7;
+         const AVCRC *crc_tab = av_crc_get_table(AV_CRC_16_ANSI);
+@@ -383,6 +401,7 @@
+                 ((s->crc << 16) >> sec_rem_bits));
+ 
+         crc_val = av_crc(crc_tab, crc_val, tmp_buf, 3);
++#endif
+ 
+         if (crc_val) {
+             av_log(s->avctx, AV_LOG_ERROR, "CRC mismatch %"PRIX32"!\n", crc_val);
+@@ -393,6 +412,17 @@
      return 0;
  }
  
@@ -69,7 +98,7 @@
  /* return the number of decoded frames */
  static int mp_decode_layer1(MPADecodeContext *s)
  {
-@@ -656,6 +675,8 @@
+@@ -656,6 +686,8 @@
      return 3 * 12;
  }
  
@@ -78,7 +107,7 @@
  #define SPLIT(dst,sf,n)             \
      if (n == 3) {                   \
          int m = (sf * 171) >> 9;    \
-@@ -754,11 +775,15 @@
+@@ -754,11 +786,15 @@
  #endif
  
  static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
@@ -95,7 +124,7 @@
      VLC *vlc;
      int end_pos = FFMIN(end_pos2, s->gb.size_in_bits - s->extrasize * 8);
  
-@@ -793,6 +818,19 @@
+@@ -793,6 +829,19 @@
                  if (pos >= end_pos)
                      break;
              }
@@ -115,7 +144,7 @@
              y = get_vlc2(&s->gb, vlctab, 7, 3);
  
              if (!y) {
-@@ -846,6 +884,9 @@
+@@ -846,6 +895,9 @@
          }
      }
  
@@ -125,7 +154,7 @@
      /* high frequencies */
      vlc = &ff_huff_quad_vlc[g->count1table_select];
      last_pos = 0;
-@@ -869,6 +910,20 @@
+@@ -869,6 +921,20 @@
          }
          last_pos = pos;
  
@@ -146,7 +175,7 @@
          code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
          ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
          g->sb_hybrid[s_index + 0] =
-@@ -893,7 +948,16 @@
+@@ -893,7 +959,16 @@
          av_log(s->avctx, AV_LOG_ERROR, "bits_left=%d\n", bits_left);
          s_index = 0;
      }
@@ -164,7 +193,7 @@
      skip_bits_long(&s->gb, bits_left);
  
      i = get_bits_count(&s->gb);
-@@ -1132,6 +1196,10 @@
+@@ -1132,6 +1207,10 @@
  static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
                            INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
  {
@@ -175,7 +204,7 @@
      INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
      INTFLOAT out2[12];
      int i, j, mdct_long_end, sblimit;
-@@ -1217,6 +1285,17 @@
+@@ -1217,6 +1296,17 @@
      int16_t exponents[576]; //FIXME try INTFLOAT
      int ret;
  
@@ -193,7 +222,7 @@
      /* read side info */
      if (s->lsf) {
          ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
-@@ -1299,6 +1378,9 @@
+@@ -1299,6 +1389,9 @@
          }
      }
  
@@ -203,7 +232,7 @@
      if (!s->adu_mode) {
          int skip;
          const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
-@@ -1318,7 +1400,14 @@
+@@ -1318,7 +1411,14 @@
                  g = &s->granules[ch][gr];
                  s->last_buf_size += g->part2_3_length;
                  memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
@@ -219,7 +248,7 @@
              }
          }
          skip = s->last_buf_size - 8 * main_data_begin;
-@@ -1339,6 +1428,15 @@
+@@ -1339,6 +1439,15 @@
          for (ch = 0; ch < s->nb_channels; ch++) {
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
@@ -235,7 +264,7 @@
  
              if (!s->lsf) {
                  uint8_t *sc;
-@@ -1446,21 +1544,60 @@
+@@ -1446,21 +1555,60 @@
                      g->scale_factors[j] = 0;
              }
  
@@ -303,7 +332,7 @@
          }
      } /* gr */
      if (get_bits_count(&s->gb) < 0)
-@@ -1481,11 +1618,19 @@
+@@ -1481,11 +1629,19 @@
      switch(s->layer) {
      case 1:
          s->avctx->frame_size = 384;
@@ -323,7 +352,7 @@
          break;
      case 3:
          s->avctx->frame_size = s->lsf ? 576 : 1152;
-@@ -1542,11 +1687,20 @@
+@@ -1542,11 +1698,20 @@
              sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
@@ -349,7 +378,7 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1554,6 +1708,9 @@
+@@ -1554,6 +1719,9 @@
      return nb_frames * 32 * sizeof(OUT_INT) * s->nb_channels;
  }
  
@@ -359,7 +388,7 @@
  static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
                          int *got_frame_ptr, AVPacket *avpkt)
  {
-@@ -1626,6 +1783,8 @@
+@@ -1626,6 +1794,8 @@
      return buf_size + skipped;
  }
  
@@ -368,7 +397,7 @@
  static av_cold void mp_flush(MPADecodeContext *ctx)
  {
      memset(ctx->synth_buf, 0, sizeof(ctx->synth_buf));
-@@ -1639,6 +1798,9 @@
+@@ -1639,6 +1809,9 @@
      mp_flush(avctx->priv_data);
  }
  
@@ -378,7 +407,7 @@
  #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
  static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
                              int *got_frame_ptr, AVPacket *avpkt)
-@@ -1896,3 +2058,4 @@
+@@ -1896,3 +2069,4 @@
      return buf_size;
  }
  #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */
