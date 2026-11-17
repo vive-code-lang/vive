@@ -116,10 +116,10 @@ def inspect(label, trace):
         assert [int(r[9]) for r in packets] == [0,size,2*size,0]
         assert [int(r[1]) for r in packets] == [-17,-13,-9,-5]
         assert all(int(r[2]) == NOPTS for r in packets)
-        assert by("S")[1][2:] == ["-11","1"]
+        assert by("S")[1][2:] == [str(-errno.EAGAIN), "1"]
     elif kind == "move":
         assert len(packets) == 1 and out == [data(1, sizes[0])] and packets[0][8:11] == ["1","0","1"]
-        assert by("S")[-1][2:] == ["-22","1"]
+        assert by("S")[-1][2:] == [str(-errno.EINVAL), "1"]
     elif kind in ("fraction", "ntsc"):
         durations = [3,4,3,3] if kind == "fraction" else [1602,1601,1602,1601]
         assert [int(r[3]) for r in packets] == durations
@@ -139,12 +139,12 @@ def inspect(label, trace):
         if label[1] == "m":
             assert by("M") == [["M", str(-errno.ENOMEM), "0", "0", "1"]]
     elif kind == "init_nomem":
-        assert by("I")[0][1::2] == ["-12","1"]
+        assert by("I")[0][1::2] == [str(-errno.ENOMEM), "1"]
     elif kind == "invalid":
         if label[1] == "opts":
             assert all(int(x) < 0 for x in by("O")[0][1:])
         else:
-            assert by("I")[0][1] == "-22"
+            assert by("I")[0][1] == str(-errno.EINVAL)
     return Counter(contexts=1, receive=len(receive), send=len(by("S")), packets=len(packets),
                    bytes=sum(sizes), held_reads=len(by("T")),
                    held_bytes=sum(len(bytes.fromhex(r[15])) for r in by("T")),
