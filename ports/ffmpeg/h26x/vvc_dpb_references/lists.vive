@@ -14,6 +14,7 @@ extern c mark_reference frame kind = ff_vdr_mark
 extern c find_frame job poc use_msb -> frame = ff_vdr_find
 extern c missing_frame job poc -> frame = ff_vdr_missing
 extern c recovery job -> nal suppress pending allow_corrupt show_all = ff_vdr_recovery
+extern c frame_poc frame -> poc = ff_vdr_frame_poc
 extern c frame_corrupt frame -> corrupt = ff_vdr_corrupt
 extern c set_corrupt frame = ff_vdr_set_corrupt
 extern c frame_axis frame side -> extent coded maximum before after = ff_vdr_axis
@@ -48,9 +49,11 @@ private fn scaling job lx index curr ref poc kind
     store_scale(job, lx, index, x, y)?
 
 private fn append_reference job lx curr poc kind use_msb
-  ref = find_frame(job, poc, use_msb)?
   index, capacity = list_count(job, lx)?
-  guard ref != curr, index < capacity
+  guard index < capacity
+  if use_msb
+    guard poc != frame_poc(curr)?
+  ref = find_frame(job, poc, use_msb)?
   nal, suppress, pending, allow_corrupt, show_all = recovery(job)?
   # IDR_W_RADL through GDR start a coded video sequence. RASL has type 3.
   if nal < 7 || nal > 10

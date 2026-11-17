@@ -46,6 +46,8 @@ bool ff_vdr_recovery(uint64_t job, uint64_t *nal, uint64_t *suppress, uint64_t *
     *show_all = !!(j->s->avctx->flags2 & AV_CODEC_FLAG2_SHOW_ALL);
     return true;
 }
+bool ff_vdr_frame_poc(uint64_t frame, uint64_t *poc)
+{ *poc = VDR_FRAME(frame)->poc; return true; }
 bool ff_vdr_corrupt(uint64_t frame, uint64_t *corrupt)
 { *corrupt = !!(VDR_FRAME(frame)->flags & VVC_FRAME_FLAG_CORRUPT); return true; }
 bool ff_vdr_set_corrupt(uint64_t frame)

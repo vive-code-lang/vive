@@ -6,7 +6,7 @@
 #include "libavcodec/vvc/refs.h"
 
 enum Scenario { NORMAL, WEIGHTED, SCALED, COLLOCATED, MISSING, EXHAUSTED, BAD_SLICE, CORRUPT,
-                SHOW_CORRUPT, RECOVERY, INTER_LAYER, BAD_SCALE, SCENARIOS };
+                SHOW_CORRUPT, RECOVERY, INTER_LAYER, BAD_SCALE, WRAPPED_LSB, SELF_FULL, SCENARIOS };
 
 static void ue(PutBitContext *pb, unsigned value)
 {
@@ -19,7 +19,7 @@ static void ue(PutBitContext *pb, unsigned value)
  * separated by short-term entries. They occupy physical entries 1 and 3,
  * but both forms store their POC LSBs in long-term slots 0 and 1. */
 static int syntax(CodedBitstreamContext *c, H266RawSPS *s, H266RawPPS *p, H266RefPicLists *r,
-                  int header, int first, int second)
+                  int header, int first, int second, int full_self)
 {
     uint8_t bits[128 + AV_INPUT_BUFFER_PADDING_SIZE] = {0};
     PutBitContext pb;
@@ -44,7 +44,8 @@ static int syntax(CodedBitstreamContext *c, H266RawSPS *s, H266RawPPS *p, H266Re
     for (int lx = 0; lx < 2; lx++) {
         put_bits(&pb, 1, 1);
         if (header) put_bits(&pb, 10, first);
-        put_bits(&pb, 1, 0);
+        put_bits(&pb, 1, full_self);
+        if (full_self) ue(&pb, 0);
         if (header) put_bits(&pb, 10, second);
         put_bits(&pb, 1, 1); ue(&pb, 1);
     }
@@ -54,8 +55,9 @@ static int syntax(CodedBitstreamContext *c, H266RawSPS *s, H266RawPPS *p, H266Re
 
 static int fixture(CodedBitstreamContext *c, int header, int in_picture, int wide, enum Scenario mode, int frame)
 {
-    const int first = wide ? 517 : 5, second = wide ? 811 : 33;
-    const int weighted = mode == WEIGHTED, pocs[] = {1100,1099,1024 + first,1097 + weighted,second};
+    const int aliased = mode == WRAPPED_LSB || mode == SELF_FULL;
+    const int first = aliased ? (1100 & 1023) : wide ? 517 : 5, second = wide ? 811 : 33;
+    const int weighted = mode == WEIGHTED, pocs[] = {1100,1099,(aliased ? 0 : 1024) + first,1097 + weighted,second};
     const uint32_t addresses[] = {2,0,3};
     VVCContext *ctx = av_mallocz(sizeof(*ctx));
     VVCFrameContext *f = av_mallocz(sizeof(*f));
@@ -76,7 +78,7 @@ static int fixture(CodedBitstreamContext *c, int header, int in_picture, int wid
     p->pps_pic_width_in_luma_samples=p->pps_pic_height_in_luma_samples=64;
     p->pps_rpl_info_in_ph_flag=in_picture;
     ph->ph_temporal_mvp_enabled_flag=1; sh->sh_collocated_from_l0_flag=in_picture;
-    if (syntax(c,s,p,r,header,first,second)) return 1;
+    if (syntax(c,s,p,r,header,first,second,mode==SELF_FULL)) return 1;
     for (int i=0; i<FF_ARRAY_ELEMS(f->DPB); i++) {
         VVCFrame *v=&f->DPB[i];
         v->frame=av_frame_alloc(); v->frame->buf[0]=av_buffer_alloc(1);
@@ -92,7 +94,7 @@ static int fixture(CodedBitstreamContext *c, int header, int in_picture, int wid
     }
     if (mode==MISSING || mode==EXHAUSTED) f->DPB[2].poc=104000;
     if (mode==CORRUPT || mode==SHOW_CORRUPT || mode==RECOVERY) f->DPB[2].flags|=VVC_FRAME_FLAG_CORRUPT;
-    if (mode==EXHAUSTED || mode==SHOW_CORRUPT) ctx->avctx->flags|=AV_CODEC_FLAG_OUTPUT_CORRUPT;
+    if (mode==EXHAUSTED || mode==SHOW_CORRUPT || mode==SELF_FULL) ctx->avctx->flags|=AV_CODEC_FLAG_OUTPUT_CORRUPT;
     if (mode==RECOVERY) { ctx->vcl_unit_type=VVC_RASL_NUT; ctx->no_output_before_recovery_flag=1; }
     if (mode==BAD_SLICE) slice.slice_idx=2;
     if (mode==INTER_LAYER) r->rpl_ref_list[0].inter_layer_ref_pic_flag[2]=1;
@@ -112,7 +114,7 @@ static int fixture(CodedBitstreamContext *c, int header, int in_picture, int wid
     putchar('\n');
     int expected = 0;
     switch (mode) {
-    case MISSING: case CORRUPT: case BAD_SLICE: case BAD_SCALE: case COLLOCATED: expected=AVERROR_INVALIDDATA; break;
+    case SELF_FULL: case MISSING: case CORRUPT: case BAD_SLICE: case BAD_SCALE: case COLLOCATED: expected=AVERROR_INVALIDDATA; break;
     case EXHAUSTED: expected=AVERROR(ENOMEM); break;
     case INTER_LAYER: expected=AVERROR_PATCHWELCOME; break;
     default: break;
@@ -141,9 +143,10 @@ int main(int argc, char **argv)
     if (!priv->vps[0]) priv->vps[0]=av_refstruct_allocz(sizeof(H266RawVPS));
     av_log_set_level(AV_LOG_QUIET);
     int wide=argc>1 && !strcmp(argv[1],"wide");
+    int alias=argc>1 && !strcmp(argv[1],"alias");
     for (int header=0;header<2;header++)
         for (int in_picture=0;in_picture<2;in_picture++)
-            for (int mode=0;mode<SCENARIOS;mode++)
+            for (int mode=alias ? WRAPPED_LSB : 0;mode<(alias ? SCENARIOS : WRAPPED_LSB);mode++)
                 for (int frame=0;frame<2;frame++)
                     failed+=fixture(c,header,in_picture,wide,mode,frame);
     ff_cbs_close(&c);

@@ -15,6 +15,7 @@ bool ff_vdr_mark(uint64_t frame, uint64_t kind);
 bool ff_vdr_find(uint64_t job, uint64_t poc, uint64_t msb, uint64_t *frame);
 bool ff_vdr_missing(uint64_t job, uint64_t poc, uint64_t *frame);
 bool ff_vdr_recovery(uint64_t job, uint64_t *nal, uint64_t *suppress, uint64_t *pending, uint64_t *allow_corrupt, uint64_t *show_all);
+bool ff_vdr_frame_poc(uint64_t frame, uint64_t *poc);
 bool ff_vdr_corrupt(uint64_t frame, uint64_t *corrupt);
 bool ff_vdr_set_corrupt(uint64_t frame);
 bool ff_vdr_shape(uint64_t frame, uint64_t *subpics, uint64_t *min_cb, uint64_t *ctb);

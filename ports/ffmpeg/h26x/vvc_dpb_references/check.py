@@ -13,8 +13,8 @@ from h26x.tests.vvc_conformance import decoded_references
 from upstream.avcodec_client import compile_client
 
 
-def observed(exe, wide):
-    return subprocess.run([exe, "wide" if wide else "ordinary"], capture_output=True)
+def observed(exe, mode):
+    return subprocess.run([exe, mode], capture_output=True)
 
 
 def mixed_lists(ffmpeg, stream):
@@ -38,22 +38,31 @@ def check(stock, native, checked, samples, cc):
         work = Path(temp)
         probes = [compile_client(build, HERE / "probe.c", work / name, cc=cc, flags=("-DHAVE_AV_CONFIG_H", *compile_options(build))) for name, build in
                   (("stock",stock),("native",native),("surface",checked))]
-        for wide in (False, True):
-            original, corrected, actual = [observed(p,wide) for p in probes]
+        for mode in ("ordinary", "wide", "alias"):
+            original, corrected, actual = [observed(p,mode) for p in probes]
             corrected.check_returncode()
             actual.check_returncode()
             if corrected.stdout != actual.stdout or not actual.stdout:
                 raise ValueError("decoded references, CTB bindings, failure or frame teardown differs")
-            if not wide:
+            if mode == "ordinary":
                 original.check_returncode()
                 if original.stdout != actual.stdout:
                     raise ValueError("ordinary mixed POCs differ from FFmpeg 8.1.1")
             else:
-                # These intentionally expose FFmpeg 8.1.1's byte-sized
-                # inline POC storage. Header POCs retain all 10 bits.
-                print(f"Original wide-Poc probe exited {original.returncode}: {original.stderr.decode().strip()}")
-            print(f"{len(actual.stdout.splitlines())} {'10-bit' if wide else 'ordinary'} "
+                print(f"Original {mode} probe exited {original.returncode}: {original.stderr.decode().strip()}")
+            print(f"{len(actual.stdout.splitlines())} {mode} "
                   f"mixed decoded reference lists and cleanup outcomes, {len(actual.stdout):,} identical state bytes")
+        stream = samples / "vvc/curr-ltrp-alias.vvc"
+        cmd = ["-nostdin", "-v", "error", "-xerror", "-threads", "1", "-i", stream,
+               "-map", "0:v:0", "-pix_fmt", "yuv420p", "-f", "framecrc", "pipe:1"]
+        expected = (HERE / "current-ltrp.framecrc").read_bytes().splitlines()
+        for name, build in (("original", stock), ("corrected", native), ("Surface", checked)):
+            output = subprocess.run([build / "ffmpeg", *cmd], capture_output=True)
+            records = [x for x in output.stdout.splitlines() if not x.startswith(b"#software:")]
+            if name != "original" and (output.returncode or records != expected):
+                raise ValueError(f"{name}: current-picture LSB alias differs from upstream FATE")
+            count = sum(x[:1].isdigit() for x in records)
+            print(f"{stream.name}: {name} exit {output.returncode}, {count} frame records")
         mixed_lists(checked / "ffmpeg", samples / "vvc/vvc_frames_with_ltr.vvc")
         decoded_references(checked, samples, work)
 

@@ -9,7 +9,11 @@ entry point releases newly unused pictures on either exit.
 The bitstream numbers **long-term occurrences** independently of the positions of
 short-term entries. Both inline and header-carried POCs use that dense index.
 [The POC arithmetic](poc.vive) accumulates short-term deltas separately from
-long-term MSB cycles. Candidates share [the checked scaling rule](../vvc_resampling/geometry.vive)
+long-term MSB cycles. A full POC equal to the current picture is invalid. With
+only an LSB, an older picture may legitimately have the same low bits. Lookup
+omits the current picture and continues through the buffer. This matches the
+[upstream correction](https://github.com/FFmpeg/FFmpeg/commit/2b3609ab615065700939426509bea08779bcd681)
+and its [30-frame FATE case](https://github.com/FFmpeg/FFmpeg/commit/7523428c26bdb0b2302303534be591fe73178ab6). Candidates share [the checked scaling rule](../vvc_resampling/geometry.vive)
 with reference-picture resampling. FFmpeg owns its frame storage, allocation,
 logging and the native object fields the adapter projects. FFmpeg 8.1.1 reports
 inter-layer references as unsupported; this entry point preserves its error.
