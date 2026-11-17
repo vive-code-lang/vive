@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RTP session negotiation and per-codec limits in libavformat/rtpenc.c.
+import ../codecs.vive
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c number_of_streams job -> count = ff_vive_th_streams
+extern c stream job -> codec audio channels rate align width height strict id = ff_vive_th_stream
+extern c settings job -> payload ssrc seq exact realtime maximum io = ff_vive_th_settings
+extern c payload_for_stream job -> type = ff_vive_th_payload_for
+extern c choose_payload job type = ff_vive_th_choose
+extern c random -> value = ff_vive_th_random
+extern c ntp -> now = ff_vive_tx_now
+extern c clock_seed job base ssrc first seq = ff_vive_th_seed
+extern c packet_size job size = ff_vive_th_size
+extern c make_buffer job size -> status = ff_vive_th_alloc
+extern c release_buffer job = ff_vive_th_free
+extern c payload_size job size = ff_vive_th_payload_size
+extern c cursor job size = ff_vive_th_cursor
+extern c timebase job rate = ff_vive_th_timebase
+extern c maximum_frames job frames = ff_vive_th_frames
+extern c extra_size job -> size = ff_vive_th_extra_size
+extern c extra_byte job at -> byte = ff_vive_th_extra
+extern c length_width job size = ff_vive_th_length
+extern c error job event -> status = ff_vive_th_error
+
+fn rtp_mux_header job -> status
+  if number_of_streams(job)? != 1
+    return error(job, 1)?
+  codec, audio, channels, rate, align, width, height, strict, id = stream(job)?
+  if rtp_mux_supported(codec)? == 0
+    return error(job, 2)?
+  payload, ssrc, seq, exact, realtime, maximum, io = settings(job)?
+  if payload >= 0x80000000
+    payload = id
+    if id < 96 || id >= 0x80000000
+      payload = payload_for_stream(job)?
+  choose_payload job payload ?
+  base = random()?
+  if ssrc == 0
+    ssrc = random()?
+  first = ntp()?
+  if realtime != 0 && realtime != 0x8000000000000000
+    millis, rem = signed_divmod(realtime, 1000)?
+    first = millis * 1000 + 2208988800000000
+  if seq >= 0x80000000
+    seq = 0
+    if exact == 0
+      random_seq = random()?
+      seq = random_seq & 4095
+  clock_seed(job, base, ssrc, first, seq & 65535)?
+  if maximum == 0
+    maximum = io
+  else if io != 0
+    maximum = min(maximum, io)
+  packet_size job maximum ?
+  if maximum <= 12
+    return error(job, 3)?
+  ret = make_buffer(job, maximum)?
+  if ret != 0
+    return ret
+  limit = maximum - 12
+  payload_size job limit ?
+  hz = if audio != 0 then rate else 90000
+  timebase job hz ?
+  cursor job 0 ?
+  match codec
+    86016 | 86017 =>
+      cursor job 4 ?
+      timebase job 90000 ?
+    131072 =>
+      if limit < 188
+        ret = error(job, 4)?
+        goto fail
+      payload_size(job, (limit / 188) * 188)?
+    # VC-2, H.261, VP9 and AV1 are experimental in the pinned muxer.
+    116 | 3 | 167 | 225 =>
+      if (strict ^ 0x80000000) > 0x7ffffffe
+        ret = error(job, 5)?
+        goto fail
+    27 | 173 =>
+      offset = if codec == 27 then 4 else 21
+      n = extra_size(job)?
+      if n > offset
+        version = extra_byte(job, 0)?
+        if version == 1
+          descriptor = extra_byte(job, offset)?
+          length_width(job, (descriptor & 3) + 1)?
+    7 | 13 | 226 =>
+      if width == 0 || width >= 0x80000000 || height == 0 || height >= 0x80000000
+        return error(job, 6)?
+    86021 | 30 =>
+      maximum_frames job 15 ?
+    69660 =>
+      timebase job 8000 ?
+    86076 =>
+      if channels > 2 && channels < 0x80000000
+        ret = error(job, 7)?
+        goto fail
+      timebase job 48000 ?
+    86075 =>
+      if align != 38 && align != 50
+        ret = error(job, 8)?
+        goto fail
+      maximum_frames(job, limit / align)?
+    73728 | 73729 =>
+      maximum_frames job 50 ?
+      required = if codec == 73728 then 82 else 112
+      if limit < required
+        ret = error(job, 9)?
+        goto fail
+      if channels != 1
+        ret = error(job, 10)?
+        goto fail
+    86018 =>
+      maximum_frames job 50 ?
+    _ => return 0
+  return 0
+  fail:
+  release_buffer job ?
+  return ret
