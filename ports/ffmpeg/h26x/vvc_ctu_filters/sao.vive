@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 coding tree sample-adaptive offset syntax, from FFmpeg.
+places: word
+arithmetic wrapping
+
+extern c merge_bin job -> flag = ff_vive_vcf_sao_merge
+extern c type_bin job -> kind = ff_vive_vcf_sao_type
+extern c abs_bin job -> offset = ff_vive_vcf_sao_abs
+extern c sign_bin job -> negative = ff_vive_vcf_sao_sign
+extern c band_bin job -> band = ff_vive_vcf_sao_band
+extern c edge_bin job -> direction = ff_vive_vcf_sao_edge
+
+fn vvc_ctu_sao_source job rx ry west north enabled_y enabled_c -> source
+  if (enabled_y | enabled_c) == 0 return 0
+  if rx != 0 && west != 0
+    yes = merge_bin(job)?
+    if yes != 0 return 1
+  if ry != 0 && north != 0
+    yes = merge_bin(job)?
+    if yes != 0 return 2
+  return 0
+
+# Offsets are supplied by offsetof on FFmpeg's SAOParams. Source is an empty
+# view when this CTU codes its own parameters, or a distinct neighbor record.
+fn vvc_ctu_sao_params job:word dst:mutbytes src:bytes luma chroma format depth big a_sao a_sign a_band a_class a_value a_type
+  channels = if format then 3 else 1
+  inherited = src.len != 0
+  shift = depth - min(10, depth)
+  for c in 0..channels
+    active = if c then chroma else luma
+    kind = 0
+    if active == 0
+      dst[a_type + c] = 0
+    else
+      if c == 2
+        kind = dst[a_type + 1]
+        dst.u32(big)[a_class + 8] = dst.u32(big)[a_class + 4]
+      else if inherited
+        kind = src[a_type + c]
+      else
+        kind = type_bin(job)?
+      dst[a_type + c] = kind
+    if kind != 0
+      for i in 0..4
+        at = a_sao + ((c * 4 + i) << 2)
+        magnitude = 0
+        if inherited
+          magnitude = src.u32(big)[at]
+        else
+          magnitude = abs_bin(job)?
+        dst.u32(big)[at] = magnitude
+      if kind == 1
+        for i in 0..4
+          cell = (c * 4 + i) << 2
+          negative = 0
+          if dst.u32(big)[a_sao + cell] != 0
+            if inherited
+              negative = src.u32(big)[a_sign + cell]
+            else
+              negative = sign_bin(job)?
+          dst.u32(big)[a_sign + cell] = negative
+        band = 0
+        if inherited
+          band = src[a_band + c]
+        else
+          band = band_bin(job)?
+        dst[a_band + c] = band
+      else if c != 2
+        direction = 0
+        if inherited
+          direction = src.u32(big)[a_class + (c << 2)]
+        else
+          direction = edge_bin(job)?
+        dst.u32(big)[a_class + (c << 2)] = direction
+      base = a_value + (10 * c)
+      dst.u16(big)[base] = 0
+      for i in 0..4
+        cell = (c * 4 + i) << 2
+        value = Word(dst.u32(big)[a_sao + cell])
+        if kind == 2
+          if i > 1
+            value = 0 - value
+        else if dst.u32(big)[a_sign + cell] != 0
+          value = 0 - value
+        dst.u16(big)[base + ((i + 1) << 1)] = (value << shift) & 65535
