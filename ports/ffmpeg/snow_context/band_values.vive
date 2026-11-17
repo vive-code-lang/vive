@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow's coefficient reconstruction is shared by the encoder and decoder.
+places: word
+arithmetic wrapping
+
+fn snow_band_multiplier table:bytes frame_q band_q -> mul
+  sext a frame_q 32
+  sext b band_q 32
+  q = a+b
+  if q >> 63
+    q = 0
+  q = min(q,512)
+  return table[q&31] << (q>>5)
+
+fn snow_dequantize_samples edit data:mutbytes width mul add shift big
+  for x in 0..width
+    raw = data.u16(big)[2*x]
+    sext value raw 16
+    if value
+      mask = 0-(value>>63)
+      magnitude = (value ^ mask)-mask
+      scaled = ((magnitude*mul+add)&0xffffffff)>>shift
+      data.u16(big)[2*x] = ((scaled^mask)-mask)&65535
+
+private fn sample row:bytes x big -> value
+  raw = row.u16(big)[2*x]
+  sext value raw 16
+
+private fn middle a b c -> result
+  sign = 0x8000000000000000
+  x,y,z = a^sign,b^sign,c^sign
+  return min(max(x,y),max(min(x,y),z))^sign
+
+fn snow_neighbor_prediction top:bytes line:bytes old current w x above median big -> pred
+  if x == 0
+    if above return sample(top,old,big)?
+    return 0
+  left = sample(line,current+x-1,big)?
+  if above == 0 return left
+  upper = sample(top,old+x,big)?
+  if median
+    if x+1 >= w return left
+    right = sample(top,old+x+1,big)?
+    return middle(left,upper,right)?
+  corner = sample(top,old+x-1,big)?
+  return middle(left,upper,left+upper-corner)?
+
+fn snow_reconstruct_row prev:bytes edit data:mutbytes w above median big
+  for x in 0..w
+    pred = snow_neighbor_prediction(prev,data,0,0,w,x,above,median,big)?
+    data.u16(big)[2*x] = (data.u16(big)[2*x]+pred)&65535
