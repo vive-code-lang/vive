@@ -1,0 +1,71 @@
+--- a/configure
++++ b/configure
+@@ -317,6 +317,7 @@
+                            native MPEG-4/Xvid encoder exists [no]
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
++  --enable-libvive-bsf-tools use checked packet inspection and noise [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+   --enable-libzvbi         enable teletext support via libzvbi [no]
+@@ -2110,6 +2111,7 @@
+     libxml2
+     libzimg
+     libzmq
++    libvive_bsf_tools
+     libzvbi
+     lv2
+     mediacodec
+@@ -7438,6 +7440,8 @@
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++enabled libvive_bsf_tools && { require libvive_bsf_tools vive_bsf_tools.h vive_bsf_noise_read -lvive_bsf_tools
++                               avcodec_extralibs="$avcodec_extralibs libvive_bsf_tools_extralibs"; }
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+--- a/libavcodec/bsf/showinfo.c
++++ b/libavcodec/bsf/showinfo.c
+@@ -31,6 +31,10 @@
+     uint64_t nb_packets;
+ } ShowinfoContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF_TOOLS
++#include <bsf_showinfo_adapter.h>
++#else
+ static int showinfo_filter(AVBSFContext *ctx, AVPacket *pkt)
+ {
+     ShowinfoContext *priv = ctx->priv_data;
+@@ -60,6 +64,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFBitStreamFilter ff_showinfo_bsf = {
+     .p.name         = "showinfo",
+     .filter         = showinfo_filter,
+--- a/libavcodec/bsf/noise.c
++++ b/libavcodec/bsf/noise.c
+@@ -75,6 +75,10 @@
+     unsigned int pkt_idx;
+ } NoiseContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF_TOOLS
++#include <bsf_noise_adapter.h>
++#else
+ static int noise_init(AVBSFContext *ctx)
+ {
+     NoiseContext *s = ctx->priv_data;
+@@ -198,6 +202,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static void noise_close(AVBSFContext *bsf)
+ {
+     NoiseContext *s = bsf->priv_data;
