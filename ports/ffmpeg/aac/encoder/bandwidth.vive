@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Encoder cutoff curve from libavcodec/psymodel.h and aaccoder_twoloop.h.
+places: word
+arithmetic wrapping
+private ambient wide_rate f64.from_u64
+private ambient wide_count f64.from_u32
+private ambient widen f64.from_f32
+private ambient int_double f64.trunc_i32
+private ambient single_count f32.from_u32
+private ambient int_single f32.trunc_i32
+
+fn aac_bitrate_cutoff per_channel rate -> frequency
+  ceiling = rate / 2
+  if !per_channel return ceiling
+  rising = per_channel * 15 / 32
+  front = per_channel / 5
+  if rising > 5500
+    front = max(front, rising - 5500)
+  middle = 3000 + per_channel / 4
+  high = 12000 + per_channel / 16
+  return min(min(front, middle), min(high, min(22000, ceiling)))
+
+# Preserve the original float-to-double boundary at lambda/120. The rate
+# products and divisions use the encoder's ambient arithmetic on both sides.
+private ambient lambda_fraction f32.native_expr x0 / bits(0x42f00000)
+private ambient frame_budget f64.native_expr ((x0 * bits(0x4090000000000000)) / x1 / x2) * x3
+private ambient scaled_bitrate f32.native_expr (x0 * bits(0x3fc00000) * x1) / bits(0x44800000)
+private ambient efficiency_boost f32.native_expr x0 * bits(0x3f933333)
+
+fn aac_reference_bits bitrate rate channels qscale, quality:f32 -> bits
+  let bw sr nch q scaled:f64
+  let fraction:f32
+  bw = wide_rate(bitrate)?
+  sr = wide_count(rate)?
+  divisor = if qscale then 2 else channels
+  nch = wide_count(divisor)?
+  invoke lambda_fraction quality fraction ?
+  q = widen(fraction)?
+  invoke frame_budget bw sr nch q scaled ?
+  bits = int_double(scaled)?
+
+fn aac_rate_bandwidth_for bitrate rate channels qscale refbits efficient -> frequency
+  let value sr result:f32
+  frame_rate = bitrate / channels
+  if qscale
+    value = single_count(refbits)?
+    sr = single_count(rate)?
+    invoke scaled_bitrate value sr result ?
+    frame_rate = int_single(result)?
+  if efficient
+    let boosted:f32
+    value = single_count(frame_rate)?
+    invoke efficiency_boost value boosted ?
+    frame_rate = int_single(boosted)?
+  cutoff = aac_bitrate_cutoff(frame_rate, rate)?
+  return max(3000, cutoff)
+
+fn aac_rate_bandwidth bitrate rate channels qscale refbits -> frequency
+  return aac_rate_bandwidth_for(bitrate,rate,channels,qscale,refbits,1)?

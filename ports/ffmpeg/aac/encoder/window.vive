@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AAC analysis windows, overlap, and normalized spectral headroom.
+import ../dsp_words.vive
+
+places: word
+arithmetic wrapping
+
+extern c window_mul job output input size short shape reverse = ff_vive_aace_window_mul
+extern c window_copy job output input count = ff_vive_aace_window_copy
+extern c window_zero job output count = ff_vive_aace_window_zero
+extern c transform job short output input = ff_vive_aace_transform
+extern c commit_overlap job = ff_vive_aace_commit_overlap
+extern c shift_plane job ch = ff_vive_aace_shift_plane
+extern c input_copy job ch input count = ff_vive_aace_input_copy
+extern c input_zero job ch offset count = ff_vive_aace_input_zero
+
+# Window callbacks call the existing multiply and MDCT primitives selected by
+# FFmpeg. Surface selects both window shapes, strides, transition spans and
+# every short-transform offset.
+fn aace_window job sequence current previous
+  if sequence == 2
+    i = 0
+    while i < 8
+      shape = previous
+      if !i
+        shape = current
+      in_at = 448 + i * 128
+      out_at = i * 256
+      window_mul job out_at in_at 128 1 shape 0 ?
+      out_at += 128
+      in_at += 128
+      window_mul job out_at in_at 128 1 current 1 ?
+      i += 1
+    i = 0
+    while i < 8
+      out_at = i * 128
+      in_at = i * 256
+      transform job 1 out_at in_at ?
+      i += 1
+  else
+    if sequence == 0
+      window_mul job 0 0 1024 0 current 0 ?
+      window_mul job 1024 1024 1024 0 previous 1 ?
+    else
+      if sequence == 1
+        window_mul job 0 0 1024 0 previous 0 ?
+        window_copy job 1024 1024 448 ?
+        window_mul job 1472 1472 128 1 current 1 ?
+        window_zero job 1600 448 ?
+      else
+        window_zero job 0 448 ?
+        window_mul job 448 448 128 1 previous 0 ?
+        window_copy job 576 576 448 ?
+        window_mul job 1024 1024 1024 0 current 1 ?
+    transform job 0 0 0 ?
+  commit_overlap job ?
+
+fn aace_copy_input job channels has_frame samples, remap:bytes
+  ch = 0
+  while ch < channels
+    shift_plane job ch ?
+    if has_frame
+      index = remap[ch]
+      input_copy job ch index samples ?
+    offset = 2048 + samples
+    count = 1024 - samples
+    input_zero job ch offset count ?
+    ch += 1
+
+fn aace_clipping src:bytes, windows big, peaks flags:mutbytes -> factor
+  size = 2048 / windows
+  maximum = w = 0
+  while w < windows
+    start = w * 128 * 4
+    peak = 0
+    i = 0
+    while i < size
+      at = start + i * 4
+      bits = aac_dsp_load32(src, at, big)?
+      magnitude = bits & 0x7fffffff
+      if magnitude <= 0x7f800000
+        peak = max(peak, magnitude)
+      i += 1
+    at = w * 4
+    invoke aac_dsp_store32 peaks at big peak ?
+    flag = 0
+    if peak > 0x3f733333
+      maximum = max(maximum, peak)
+      flag = 1
+    flags[w] = flag
+    w += 1
+  if !maximum return 0x3f800000
+  let top threshold quotient:f32
+  fp.from_bits top maximum ?
+  fp.from_bits threshold 0x3f733333 ?
+  fp.div quotient threshold top
+  return quotient.bits
+
+# The native guard promotes a binary32 coefficient for a binary64 1e16
+# comparison. The first non-admissible binary32 is 0x5a0e1bca.
+fn aace_spectral_range coeffs:bytes, big
+  i = 0
+  while i < 1024
+    at = i * 4
+    bits = aac_dsp_load32(coeffs, at, big)?
+    guard (bits & 0x7fffffff) < 0x5a0e1bca
+    i += 1
+
+fn aace_attenuate coeffs:mutbytes, widths:bytes, windows bands big factor
+  if factor >= 0x3f800000 return
+  n = i = 0
+  while i < bands
+    n += widths[i]
+    i += 1
+  let gain value scaled:f32
+  fp.from_bits gain factor ?
+  w = 0
+  while w < windows
+    i = 0
+    while i < n
+      at = (128 * w + i) * 4
+      bits = aac_dsp_load32(coeffs, at, big)?
+      fp.from_bits value bits ?
+      fp.mul scaled value gain
+      bits = scaled.bits
+      invoke aac_dsp_store32 coeffs at big bits ?
+      i += 1
+    w += 1

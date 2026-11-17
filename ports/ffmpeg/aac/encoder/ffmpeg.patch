@@ -1,0 +1,168 @@
+--- a/configure
++++ b/configure
+@@ -232,6 +232,7 @@
+   --enable-libdvdnav       enable libdvdnav, needed for DVD demuxing [no]
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-aac-encoder write native AAC with checked Surface code [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_aac_encoder
+     gmp
+     libaribb24
+     liblensfun
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_aac_encoder && { require libvive_aac_encoder encoder_abi.h vive_aace_groups -lvive_aac_encoder;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_aac_encoder_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavcodec/aacenc.c
++++ b/libavcodec/aacenc.c
+@@ -325,6 +325,9 @@
+     },
+ };
+ 
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#include "config_adapter.h"
++#else
+ static void put_pce(PutBitContext *pb, AVCodecContext *avctx)
+ {
+     int i, j;
+@@ -398,6 +401,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ void ff_quantize_band_cost_cache_init(struct AACEncContext *s)
+ {
+     ++s->quantize_band_cost_cache_generation;
+@@ -407,6 +412,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#include "window_adapter.h"
++#else
+ #define WINDOW_FUNC(type) \
+ static void apply_ ##type ##_window(AVFloatDSPContext *fdsp, \
+                                     SingleChannelElement *sce, \
+@@ -489,10 +497,15 @@
+     memcpy(sce->pcoeffs, sce->coeffs, sizeof(sce->pcoeffs));
+ }
+ 
++#endif
++
+ /**
+  * Encode ics_info element.
+  * @see Table 4.6 (syntax of ics_info)
+  */
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#include "channel_adapter.h"
++#else
+ static void put_ics_info(AACEncContext *s, IndividualChannelStream *info)
+ {
+     int w;
+@@ -575,6 +588,8 @@
+             cpe->ms_mode = msc < ics0->max_sfb * ics0->num_windows ? 1 : 2;
+     }
+ }
++
++#endif
+ 
+ static void apply_intensity_stereo(ChannelElement *cpe)
+ {
+@@ -640,6 +655,8 @@
+ /**
+  * Encode scalefactor band coding type.
+  */
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#else
+ static void encode_band_info(AACEncContext *s, SingleChannelElement *sce)
+ {
+     int w;
+@@ -737,6 +754,10 @@
+ /**
+  * Downscale spectral coefficients for near-clipping windows to avoid artifacts
+  */
++#endif
++
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#else
+ static void avoid_clipping(AACEncContext *s, SingleChannelElement *sce)
+ {
+     int start, i, j, w;
+@@ -754,9 +775,13 @@
+     }
+ }
+ 
++#endif
++
+ /**
+  * Encode one channel of audio data.
+  */
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#else
+ static int encode_individual_channel(AVCodecContext *avctx, AACEncContext *s,
+                                      SingleChannelElement *sce,
+                                      int common_window)
+@@ -799,6 +824,10 @@
+  * Copy input samples.
+  * Channels are reordered from libavcodec's default order to AAC order.
+  */
++#endif
++
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#else
+ static void copy_input_samples(AACEncContext *s, const AVFrame *frame)
+ {
+     int ch;
+@@ -821,6 +850,11 @@
+     }
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#include "frame_adapter.h"
++#else
+ static int aac_encode_frame(AVCodecContext *avctx, AVPacket *avpkt,
+                             const AVFrame *frame, int *got_packet_ptr)
+ {
+@@ -1129,6 +1163,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static av_cold int aac_encode_end(AVCodecContext *avctx)
+ {
+     AACEncContext *s = avctx->priv_data;
+@@ -1178,6 +1214,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_AAC_ENCODER
++#include "init_adapter.h"
++#else
+ static av_cold int aac_encode_init(AVCodecContext *avctx)
+ {
+     AACEncContext *s = avctx->priv_data;
+@@ -1299,6 +1338,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ #define AACENC_FLAGS AV_OPT_FLAG_ENCODING_PARAM | AV_OPT_FLAG_AUDIO_PARAM
+ static const AVOption aacenc_options[] = {
