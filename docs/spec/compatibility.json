@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.230",
+  "edition": "0.1-draft.231",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 242,
-  "core_reviewed_commit": "41c528589dd5f2d05d374ebde87e9b65946236d4",
+  "contract_revision": 243,
+  "core_reviewed_commit": "e907c5dbd9cf8dfccf87b5d374affa444921fb23",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -136,6 +136,13 @@
         "guarded_baseline": "Sourcec95bbff53/Corebuildd849:432actors50Reference150native96retired; changed compiler output requires its own qualification.",
         "limits": "Trusted frontend construction; no general Core fact/native proof, no equal arbitrary Reference fuel, no performance/size/token claim.",
         "evidence": "docs/research/results/surface-for-latch/summary.json"
+      },
+      "logical_scalar_readonly": {
+        "rule": "S-FRAME-001",
+        "status": "implemented-admission-build-and-runtime-pending",
+        "guide": "surface/tests/readonly-effects/CONTRACT.md",
+        "scope": "Ordinary logical scalar inputs require existing checked readonly effects for direct and transitive operations on both exits. Requests never certify themselves. Core proc, physical named-frame and val/edit contracts unchanged.",
+        "migration": "Rebuild older compiled images missing requiredReadOnly metadata; source compiler identity invalidates source memos. Annotate genuine logical writers edit, preserving physical frames."
       }
     },
     {

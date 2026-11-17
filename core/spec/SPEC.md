@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.230 / contract 242.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `41c528589dd5f2d05d374ebde87e9b65946236d4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.231 / contract 243.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e907c5dbd9cf8dfccf87b5d374affa444921fb23`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -248,6 +248,16 @@ provider grant. Incoming public owning-sum parameters and authored/forwarded
 carrier returns remain outside this first Surface profile. This extends the
 frontend's admission and visibility checks; it changes no Core instruction,
 ordinary execution rule, C transport or proof boundary.
+
+Logical Surface ordinary-input requests additionally require Core's existing
+verified readonly scalar permission after concrete type resolution. The request
+is an admission obligation, never its own evidence. The check includes direct
+operations, transitive callees and trusted linked-worker permissions on both
+ordinary exits. Explicit Core procedures carry no new request by default; their
+writeback semantics and native ABI remain unchanged. Compiled images preserve
+the required positions and reject older images lacking the mandatory field.
+The conservative effect rule can refuse identity writes and restoration; it is
+not a complete semantic noninterference decision procedure or a native theorem.
 
 Surface S-MODULE-014 additionally admits a bounded authored helper that directly
 returns an existing checked stored owning outcome. One ordinary consumed input

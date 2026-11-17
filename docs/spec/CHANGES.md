@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 231 / contract 243 — enforce logical scalar readonly effects
+
+S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Build, source calibration and runtime qualification are pending separately.
+
 ## Draft 230 / contract 242 — offsets for literal table rows
 
 VC-016 admits a companion offset table for variable-length literal rows. It starts at zero and records the cumulative element count after each data row. It has the same visibility and checked lookup behavior as an ordinary table. S-FRAME-001 can call either declaration through its ordinary frame.
@@ -4283,3 +4287,5 @@ Interface review at `9789c2d0edae185538fdbc4f323ad06bf5c378f8`: Review field pro
 Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical provider frames, typed destructuring and static byte families
 
 Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked offset tables derived from source rows
+
+Interface review at `e907c5dbd9cf8dfccf87b5d374affa444921fb23`: Reviewed required logical scalar readonly obligations through resolved effects, strict argument remaps, retained resident callbacks and mandatory package metadata; raw Core and native ABI unchanged
