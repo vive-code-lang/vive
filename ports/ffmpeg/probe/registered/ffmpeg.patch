@@ -2141,3 +2141,75 @@
  OBJS-ffmpeg += $(COMPAT_OBJS:%=compat/%)
  OBJS-ffplay += fftools/ffplay_renderer.o
  
+--- a/fftools/textformat/avtextwriters.h
++++ b/fftools/textformat/avtextwriters.h
+@@ -37,6 +37,7 @@
+     void (*writer_w8)(AVTextWriterContext *wctx, int b);
+     void (*writer_put_str)(AVTextWriterContext *wctx, const char *str);
+     void (*writer_vprintf)(AVTextWriterContext *wctx, const char *fmt, va_list vl);
++    void (*writer_write)(AVTextWriterContext *wctx, const uint8_t *data, int size);
+ } AVTextWriter;
+ 
+ typedef struct AVTextWriterContext {
+--- a/fftools/textformat/tw_stdout.c
++++ b/fftools/textformat/tw_stdout.c
+@@ -59,11 +59,17 @@
+ }
+ 
+ 
++static void stdout_write(AVTextWriterContext *wctx, const uint8_t *data, int size)
++{
++    fwrite(data, 1, size, stdout);
++}
++
+ static const AVTextWriter avtextwriter_stdout = {
+     .name                 = WRITER_NAME,
+     .priv_size            = sizeof(StdOutWriterContext),
+     .priv_class           = &stdoutwriter_class,
+     .writer_put_str       = stdout_put_str,
++    .writer_write         = stdout_write,
+     .writer_vprintf       = stdout_vprintf,
+     .writer_w8            = stdout_w8
+ };
+--- a/fftools/textformat/tw_avio.c
++++ b/fftools/textformat/tw_avio.c
+@@ -67,11 +67,18 @@
+ }
+ 
+ 
++static void io_write(AVTextWriterContext *wctx, const uint8_t *data, int size)
++{
++    IOWriterContext *ctx = wctx->priv;
++    avio_write(ctx->avio_context, data, size);
++}
++
+ const AVTextWriter avtextwriter_avio = {
+     .name                 = WRITER_NAME,
+     .priv_size            = sizeof(IOWriterContext),
+     .uninit               = iowriter_uninit,
+     .writer_put_str       = io_put_str,
++    .writer_write         = io_write,
+     .writer_vprintf       = io_vprintf,
+     .writer_w8            = io_w8
+ };
+--- a/fftools/textformat/tw_buffer.c
++++ b/fftools/textformat/tw_buffer.c
+@@ -64,11 +64,18 @@
+ }
+ 
+ 
++static void buffer_write(AVTextWriterContext *wctx, const uint8_t *data, int size)
++{
++    BufferWriterContext *ctx = wctx->priv;
++    av_bprint_append_data(ctx->buffer, (const char *)data, size);
++}
++
+ const AVTextWriter avtextwriter_buffer = {
+     .name                 = WRITER_NAME,
+     .priv_size            = sizeof(BufferWriterContext),
+     .priv_class           = &bufferwriter_class,
+     .writer_put_str       = buffer_put_str,
++    .writer_write         = buffer_write,
+     .writer_vprintf       = buffer_vprintf,
+     .writer_w8            = buffer_w8
+ };

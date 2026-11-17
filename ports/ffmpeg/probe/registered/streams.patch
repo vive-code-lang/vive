@@ -1,0 +1,63 @@
+--- a/fftools/ffprobe.c
++++ b/fftools/ffprobe.c
+@@ -1113,4 +1113,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_FFPROBE
+ static void print_private_data(AVTextFormatContext *tfc, void *priv_data)
+ {
+@@ -1125,4 +1126,5 @@
+     }
+ }
++#endif
+ 
+ static void print_pixel_format(AVTextFormatContext *tfc, enum AVPixelFormat pix_fmt)
+@@ -1736,6 +1736,13 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <streams_adapter.h>
++#endif
++
+ static void print_dispositions(AVTextFormatContext *tfc, uint32_t disposition, SectionID section_id)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    av_assert0(vive_ffprobe_stream_dispositions((uintptr_t)tfc, disposition, section_id));
++#else
+     avtext_print_section_header(tfc, NULL, section_id);
+     for (int i = 0; i < sizeof(disposition) * CHAR_BIT; i++) {
+@@ -1746,4 +1753,5 @@
+     }
+     avtext_print_section_footer(tfc);
++#endif
+ }
+ 
+@@ -1753,4 +1761,7 @@
+ static int show_stream(AVTextFormatContext *tfc, AVFormatContext *fmt_ctx, int stream_idx, InputStream *ist, int container)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_project_stream(tfc, fmt_ctx, stream_idx, ist, container);
++#else
+     AVStream *stream = ist->st;
+     AVCodecParameters *par;
+@@ -1974,8 +1985,14 @@
+ 
+     return ret;
++#endif
+ }
+ 
+ static int show_streams(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    av_assert0(vive_ffprobe_stream_list((uintptr_t)tfc, (uintptr_t)ifile, ifile->nb_streams, SECTION_ID_STREAMS, &status));
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int i, ret = 0;
+@@ -1991,4 +2008,5 @@
+ 
+     return ret;
++#endif
+ }
+ 

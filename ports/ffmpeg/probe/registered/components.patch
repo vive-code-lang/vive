@@ -1,0 +1,32 @@
+--- a/fftools/ffprobe.c
++++ b/fftools/ffprobe.c
+@@ -2042,4 +2042,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <components_adapter.h>
++#else
+ static void print_tile_grid_params(AVTextFormatContext *tfc, const AVStreamGroup *stg,
+                                    const AVStreamGroupTileGrid *tile_grid)
+@@ -2227,6 +2230,15 @@
+ }
+ 
++#endif
++
+ static void print_stream_group_params(AVTextFormatContext *tfc, AVStreamGroup *stg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    AVBPrint matrix;
++    av_bprint_init(&matrix, 1, AV_BPRINT_SIZE_UNLIMITED);
++    av_assert0(vive_ffprobe_component_report((uintptr_t)tfc, (uintptr_t)stg, stg->type,
++                                             SECTION_ID_STREAM_GROUP_COMPONENTS, (uintptr_t)&matrix));
++    av_bprint_finalize(&matrix, NULL);
++#else
+     avtext_print_section_header(tfc, NULL, SECTION_ID_STREAM_GROUP_COMPONENTS);
+     if (stg->type == AV_STREAM_GROUP_PARAMS_TILE_GRID)
+@@ -2237,4 +2249,5 @@
+         print_iamf_mix_presentation_params(tfc, stg, stg->params.iamf_mix_presentation);
+     avtext_print_section_footer(tfc); // SECTION_ID_STREAM_GROUP_COMPONENTS
++#endif
+ }
+ 
