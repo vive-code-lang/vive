@@ -69,13 +69,11 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
     depth +%= 1
     top:
     guard 0 < depth else ready
-    slot = depth -% 1
-    slot <<%= 4
+    slot = depth -% 1 <<% 4
     node = stack.u64le[slot]
     cursor = slot +% 8
     edge = stack.u64le[cursor]
-    at = node <<% 3
-    at +%= 8
+    at = (node <<% 3) +% 8
     limit = offsets.u64le[at]
     guard edge < limit else finish_node
     node = edges.u64le[edge <<% 3]

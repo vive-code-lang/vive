@@ -34,8 +34,7 @@ private fn sha256_sigma(edit value, first second third shift)
   value ^= x
 
 private fn sha256_schedule_at(ring:bytes, round, edit value)
-  offset = round & 15
-  offset <<= 2
+  offset = (round & 15) << 2
   value = ring.u32be[offset]
 
 private fn sha256_schedule(edit ring:mutbytes, round, edit value)
@@ -53,8 +52,7 @@ private fn sha256_schedule(edit ring:mutbytes, round, edit value)
       sha256_schedule_at(ring, index, edit part)?
     invoke sha256_sigma(part, 17, 19, 10, 1) ?
     w = w + part & 0xffffffff
-    offset = round & 15
-    offset <<= 2
+    offset = (round & 15) << 2
     ring.u32be[offset] = w
   value = w
 

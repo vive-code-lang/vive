@@ -204,8 +204,7 @@ fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written
   guard n <= 4096
   cap = work.len
   guard n <= cap
-  required = n << 2
-  required += 160
+  required = (n << 2) + 160
   cap = plan.len
   guard required <= cap
   invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?

@@ -99,9 +99,7 @@ private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> n
     return
   if issue <= 5
     frame = stack[depth - 1]
-    token = issue - 3
-    token <<= 1
-    token += 9
+    token = (issue - 3 << 1) + 9
     guard frame != 6 else write
     token += 1
     goto write
