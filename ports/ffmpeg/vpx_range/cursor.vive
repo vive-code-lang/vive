@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import range.vive
+
+places: word
+arithmetic wrapping
+namespace vpx_cursor
+
+# A refill needs two padded bytes while the native range window still has
+# logical input. At most one of those two bytes belongs to the padding.
+fn symbol src:bytes, state:mutbytes, chance -> bit
+  pos = state.u64le[0]
+  begin, extent = 0, 0
+  if pos + 1 < src.len
+    begin, extent = pos, 2
+  high = state.u64le[8]
+  bits = state.u64le[16]
+  code = state.u64le[24]
+  invoke vpx_symbol(src[begin,extent], high, bits, code, chance, h, b, c, used, symbol) ?
+  state.u64le[0] = pos + used
+  state.u64le[8] = h
+  state.u64le[16] = b
+  state.u64le[24] = c
+  return symbol
+
+fn literal src:bytes, state:mutbytes, width -> value
+  result = 0
+  for i in 0..width
+    b = symbol(src, state, 128)?
+    result = (result << 1) | b
+  return result
+
+# Positive indices descend. Zero and negative bytes identify a leaf.
+fn tree src:bytes, state:mutbytes, branches probs:bytes, base -> decoded
+  node = 0
+  while 1
+    bit = symbol(src, state, probs[base + node])?
+    child = branches[2 * node + bit]
+    if child == 0 || child >= 128 return (0 - child) & 255
+    node = child
+  return 0
