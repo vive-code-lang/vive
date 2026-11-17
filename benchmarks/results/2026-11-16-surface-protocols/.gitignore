@@ -1610,3 +1610,19 @@
 /input-forwarding/shipping.json
 /input-forwarding/workers.json
 # end
+
+# evidence-2026-11-05/logical-surface-pam-20261117.tar.gz
+/pam/clock.c
+/pam/core-control/m5.json
+/pam/core-control/prepare.py
+/pam/core-control/xeon.json
+/pam/count.txt
+/pam/m5.json
+/pam/row-candidate/candidate/authored.vive
+/pam/row-candidate/m5.json
+/pam/row-candidate/xeon.json
+/pam/stock.json
+/pam/stock.txt
+/pam/time.py
+/pam/xeon.json
+# end

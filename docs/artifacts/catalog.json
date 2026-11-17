@@ -3654,5 +3654,14 @@
       "bytes": 467774,
       "source_revision": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550"
     }
+  ],
+  "logical-surface-pam-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-pam-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 64958,
+      "source_revision": "b4ecfd374a94435f4a713891e614ee9b31350a52"
+    }
   ]
 }
