@@ -1,4 +1,14 @@
-# Packed pixel conversion
+# FFmpeg scaling
+
+The combined FFmpeg build uses Surface through libswscale's public APIs.
+The registered workers handle pixel layouts, filter rows and output planes.
+Each provider includes its pinned FFmpeg patch and a public comparison against
+an independently linked stock library. The [registered scaling guide](registered/README.md)
+explains how to replay the comparisons and which CPU-specific routines still run.
+The standalone converters below expose smaller image and geometry APIs directly
+to Vive callers.
+
+## Standalone packed pixel conversion
 
 The checked image converter supports 17 same-size conversions between RGBA and
 `monow`, `monob`, `gray`, `gray16be`, `rgb24`, `rgb48be`, `rgba`, `ya8`
