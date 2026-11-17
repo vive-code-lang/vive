@@ -10,7 +10,7 @@ namespace sws
 # coefficients. A 15- or 19-bit intermediate preserves the following
 # vertical filter's precision. RGB and float inputs reach this stage after
 # libswscale expands them into its integer working representation.
-fn horizontal src weights positions edit dst, width taps src_bytes bits depth rgb floating big
+fn horizontal src weights positions edit dst, width taps src_bytes bits depth rgb floating big encoding saturate canonical_width
   if src_bytes == 1
     shift = 7
     if bits == 19
@@ -25,25 +25,46 @@ fn horizontal src weights positions edit dst, width taps src_bytes bits depth rg
     if bits == 19
       shift -= 4
   limit = (1 << bits) - 1
-  at = 0
   for x in 0..width
     start = positions.u32(big)[x << 2]
     sample = start * src_bytes
+    row = x * taps
+    stride = 0
+    # Four-wide gather callbacks consume interleaved groups of four taps.
+    # The final partial group rewrites only its active lanes. Inactive lanes
+    # keep their original row-major cells, which are visible to later stages.
+    if x >= canonical_width
+      row = ((x >> 2) << 2) * taps + (x & 3) * 4
+      stride = 3
     sum = 0
+    # The centered representation feeds signed 16-bit products and adds
+    # back the normalized Q14 coefficient sum.
+    if encoding == 2
+      sum = 0x20000000
     for k in 0..taps
-      raw = weights.u16(big)[at]
+      index = row + k + (((k >> 2) << 2) * stride)
+      raw = weights.u16(big)[index << 1]
       if raw != 0
         sext coeff raw 16
         if src_bytes == 1
           pixel = src[sample]
         else
           pixel = src.u16(big)[sample]
+          if encoding == 2
+            pixel ^= 32768
+          if encoding != 0
+            sext signed_pixel pixel 16
+            pixel = signed_pixel
         sum += pixel * coeff
       sample += src_bytes
-      at += 2
     sar out sum shift 32
+    out &= 0xffffffff
     if (out & 0x80000000) == 0
       out = min(out, limit)
+    else
+      if saturate != 0
+        if out < 0xffff8000
+          out = 32768
     if bits == 15
       dst.u16(big)[x << 1] = out & 65535
     else
