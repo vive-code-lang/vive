@@ -4049,5 +4049,15 @@
       "inventory": "docs/artifacts/inventories/private-template-auxiliary-native-archive-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "source-checkpoint-auxiliary-12d00d418": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "source-checkpoint-auxiliary-12d00d418.tar.gz",
+      "bytes": 80118,
+      "directory": ".research-cache/evidence/pattern-in-scope/source-checkpoint-auxiliary-12d00d418",
+      "inventory": "docs/artifacts/inventories/source-checkpoint-auxiliary-12d00d418.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

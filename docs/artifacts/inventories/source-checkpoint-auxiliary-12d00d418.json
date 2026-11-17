@@ -1,0 +1,35 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "README.md",
+      "bytes": 1038,
+      "mode": "0644",
+      "sha256": "867c660dd6b356daebc3b339d8e1d2422f09e87d08d3673b4e484195160b4277"
+    },
+    {
+      "path": "checkpoint.json",
+      "bytes": 634,
+      "mode": "0644",
+      "sha256": "6cb44e2c8f374952f5cc4fc1ee1888ba8790e99f97f52fffb953fadf1333d248"
+    },
+    {
+      "path": "source-checkpoint-auxiliary-12d00d418.bundle",
+      "bytes": 65154,
+      "mode": "0644",
+      "sha256": "ef9ab823d3669e6f385cc3c4d90a663c705a8169a0a074ccce226fec408a45fa"
+    }
+  ]
+}
