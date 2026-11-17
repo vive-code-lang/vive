@@ -30,6 +30,7 @@ def executable(build, tmp, name, correction=False):
         f = tree/rel
         f.parent.mkdir(parents=True)
         f.write_text(source)
+        f.with_name("dec.h").write_bytes((build / "src" / rel.with_name("dec.h")).read_bytes())
         subprocess.run(["git", "apply", HERE / "native-queue.patch"], cwd=tree,
                        env=os.environ|{"GIT_CEILING_DIRECTORIES":str(tmp)}, check=True)
         source = f.read_text()
@@ -42,7 +43,7 @@ def executable(build, tmp, name, correction=False):
     hooks += "int probe_hardware(AVCodecContext *);\n#undef FF_HW_SIMPLE_CALL\n#define FF_HW_SIMPLE_CALL(ctx, name) probe_hardware(ctx)\n"
     source = source.replace(mark, hooks+"\n"+mark, 1)
     cleanup = "".join(f"#undef {n}\n" for n in SERVICES)
-    entry=tmp/(name+".c")
+    entry=f if correction else tmp/(name+".c")
     entry.write_text(source+"\n"+cleanup+f'#include "{HERE / "probe.c"}"\n')
     obj=registered_object(build, rel, entry, tmp/(name+".o"))
     cmd=[word for word in link_line(build) if not word.endswith(".o")]

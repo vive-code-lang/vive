@@ -29,23 +29,21 @@
 +#else
  /* SEI does not affect decoding, so we ignore the return value */
  static void decode_prefix_sei(VVCFrameContext *fc, VVCContext *s)
-@@ -841,4 +844,6 @@
+@@ -841,4 +844,5 @@
      return ret;
  }
-+
 +#endif
  
  static int slice_start(SliceContext *sc, VVCContext *s, VVCFrameContext *fc,
-@@ -1077,4 +1082,5 @@
+@@ -1077,4 +1081,5 @@
  }
  
 +#if !CONFIG_LIBVIVE_VVC_FRAME_OUTPUT
  static int frame_end(VVCContext *s, VVCFrameContext *fc)
  {
-@@ -1120,4 +1126,6 @@
+@@ -1120,4 +1125,5 @@
      return 0;
  }
-+
 +#endif
  
  static int wait_delayed_frame(VVCContext *s, AVFrame *output, int *got_output)
