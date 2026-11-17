@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
 from h26x.hevc_pps.build import ROOTS, library
-from h26x.hevc_scaling.check import compile_unit, relink, se, ue
+from upstream.native_probe import compile_unit, relink
+from h26x.bit_fixtures import se, ue
 
 
 def put(value, width):
@@ -198,7 +199,7 @@ def main():
     archive = library(link, args.native.resolve(), args.cc, PORT.parents[1] / "core/runtime")
     flags = ["-DCONFIG_LIBVIVE_HEVC_PPS=1", "-I", link]
     obj = out / "ps.o"
-    compile_unit(stock, source, changed, obj, flags)
+    compile_unit(stock, rel, changed, obj, flags)
     imports = subprocess.check_output(["nm", "-u", obj], text=True)
     assert all("vive_" + root in imports for root in ROOTS)
     exe = out / "ffmpeg"
@@ -207,7 +208,7 @@ def main():
     for name, path, opts, libs in (("stock", source / rel, [], ()), ("checked", changed, flags, (archive,))):
         probe = out / (name + "-probe")
         obj = probe.with_suffix(".o")
-        compile_unit(stock, source, HERE / "probe.c", obj, [*opts, f'-DVIVE_TEST_HEVC_PS="{path}"'])
+        compile_unit(stock, rel, HERE / "probe.c", obj, [*opts, f'-DVIVE_TEST_HEVC_PS="{path}"'])
         relink(stock, obj, probe, libs, probe=True)
         probes.append(probe)
     compare(probes)

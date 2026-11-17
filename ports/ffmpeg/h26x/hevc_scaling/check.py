@@ -11,40 +11,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
-from avutil.backptr.build import recipe
+from upstream.native_probe import compile_unit, relink
+from h26x.bit_fixtures import se, ue
 from h26x.hevc_scaling.build import ROOTS, library
-
-
-def compile_unit(stock, source, unit, output, flags=()):
-    command = recipe(stock, (stock / "src").resolve() / "libavcodec/hevc/ps.c",
-                     "libavcodec/hevc/ps.o")
-    for i, arg in enumerate(command):
-        if arg.endswith("/hevc/ps.c"):
-            command[i] = unit
-        elif arg.endswith("/hevc/ps.o"):
-            command[i] = output
-        elif arg.endswith("/hevc/ps.d"):
-            command[i] = output.with_suffix(".d")
-    command[1:1] = [*flags, "-I", source / "libavcodec/hevc", "-I", source / "libavcodec"]
-    subprocess.run(command, cwd=stock, check=True)
-
-
-def relink(stock, obj, exe, archive=(), probe=False):
-    command = recipe(stock, "libavcodec/libavcodec.a", "ffmpeg_g")
-    if probe:
-        command = [arg for arg in command if not (arg.startswith("fftools/") and arg.endswith(".o"))]
-    command[command.index("-o") + 1] = exe
-    command[1:1] = [obj]
-    subprocess.run([*command, *archive], cwd=stock, check=True)
-
-
-def ue(value):
-    digits = f"{value + 1:b}"
-    return "0" * (len(digits) - 1) + digits
-
-
-def se(value):
-    return ue(-2 * value if value <= 0 else 2 * value - 1)
 
 
 def matrices(variant, invalid=None):
@@ -155,7 +124,7 @@ def main():
     archive = library(link, args.native.resolve(), args.cc, PORT.parents[1] / "core/runtime")
     flags = ["-DCONFIG_LIBVIVE_HEVC_SCALING=1", "-I", link]
     obj = out / "ps.o"
-    compile_unit(stock, source, changed, obj, flags)
+    compile_unit(stock, relative, changed, obj, flags)
     imports = subprocess.check_output(["nm", "-u", obj], text=True)
     assert all("vive_" + name in imports for name in ROOTS)
     executable = out / "ffmpeg"
@@ -165,7 +134,7 @@ def main():
                                       ("checked", changed, flags, (archive,))):
         probe = out / (name + "-probe")
         obj = probe.with_suffix(".o")
-        compile_unit(stock, source, HERE / "probe.c", obj, [*options, f'-DVIVE_TEST_HEVC_PS="{path}"'])
+        compile_unit(stock, relative, HERE / "probe.c", obj, [*options, f'-DVIVE_TEST_HEVC_PS="{path}"'])
         relink(stock, obj, probe, libs, probe=True)
         probes.append(probe)
     print(f"{compare_private(*probes)} private helper cases matched")

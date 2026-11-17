@@ -2,17 +2,13 @@
 import argparse
 import os
 from pathlib import Path
-import shlex
+import sys
 import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-
-
-def recipe(stock, source, target):
-    lines = subprocess.check_output(["make", "-snW", str(source), "V=1", target], cwd=stock, text=True)
-    command, = (shlex.split(line) for line in lines.splitlines() if f" -o {target} " in line)
-    return command
+sys.path.insert(0, str(HERE.parents[1]))
+from upstream.native_probe import recipe
 
 
 def build(out, native, cc, stock=None, observer=None):
@@ -27,7 +23,7 @@ def build(out, native, cc, stock=None, observer=None):
     archive = out / "libvive_backptr.a"
     subprocess.run(["ar", "rcs", archive, obj], check=True)
     if stock is None:
-        return
+        return archive
 
     upstream = (stock / "src").resolve()
     donor = upstream / "libavutil/mem.c"
@@ -57,6 +53,7 @@ def build(out, native, cc, stock=None, observer=None):
     if observer:
         command.extend(["-Wl,--wrap=vive_av_backptr", str(observer)])
     subprocess.run([*command, archive], cwd=stock, check=True)
+    return archive
 
 
 if __name__ == "__main__":
