@@ -37,6 +37,21 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private fn pair<A,B>(val x) -> a b = x, x
+fn caller(val input) -> first second less
+  if input
+    x, y = input, 1
+  else
+    x, y = 2, 3
+  first, second = pair<word,word>(input)?
+  less, second = x<y, x
+  first = y
+""", [WORD])
+        for n, expected in [(0, (3, 2, 1)), (1, (1, 1, 0)), (7, (1, 7, 0))]:
+            assert observe(fn, n) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 private fn count(edit visits, n) -> value
   visits +%= 1
   return n

@@ -336,6 +336,16 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
   for _ in levels.drop 1 do result := result.push (last.toSite.token "}")
   return (result.push (last.toSite.token "}")).push last
 
+/-- A comma on the right outside an operand or a call makes this a tuple
+    of word expressions. A single call supplies its own result types. -/
+private def scalarTuple (line : Array Token) (names : Std.HashSet String) : Bool := Id.run do
+  let some eq := line.findIdx? (·.text == "=") | return false
+  if line[eq+1]?.any (·.text == "if") then return true
+  let tokens := (line.extract (eq+1) line.size).push (line.back!.toSite.token "<eof>")
+  let .ok (_,rest) := Pass.finish Surface.expression
+    {path := "", tokens, logicalFrame := true, moduleLimits := false, placeNames := names} | return false
+  return tokens[rest.pos]?.any (·.text == ",")
+
 /-- Bind procedure-local scalar destinations before lowering control flow.
     A definition in either arm names the same frame place. Core checks that
     every incoming edge initializes the place before a use. Explicit lets
@@ -392,13 +402,11 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
     else if t.text == "with" then
       if tokens[start+3]?.any (·.text == "as") then
         for j in [start+4:i] do known := known.insert tokens[j]!.text
-    else if tokens[start+1]?.any (·.text == ",") && (tokens.extract start i).any (·.text == "if") then
+    else if tokens[start+1]?.any (·.text == ",") && scalarTuple (tokens.extract start i) known then
       for j in [start:i] do
         let n := tokens[j]!.text
         if n == "=" then break
         if n != "," && Identifier.valid n && !known.contains n then
-          -- A call can bind affine results; its own signature supplies the
-          -- type. A conditional tuple contains scalar expressions.
           known := known.insert n
           words := words.push tokens[j]!
     else if t.text == "for" then known := known.insert tokens[start+1]!.text
