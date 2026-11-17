@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-slice-setup enable the Surface AVC slice scan tables and implicit weights [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_slice_setup
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_slice_setup && { require libvive_avc_slice_setup vive_avc_slice_setup.h vive_avc_slice_scan -lvive_avc_slice_setup;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_slice_setup_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -686,4 +686,7 @@
+  *                -1 initializes the rest
+  */
++#if CONFIG_LIBVIVE_AVC_SLICE_SETUP
++#include <avc_slice_setup_adapter.h>
++#else
+ static void implicit_weight_table(const H264Context *h, H264SliceContext *sl, int field)
+ {
+@@ -783,4 +786,6 @@
+     }
+ }
++
++#endif
+ 
+ static enum AVPixelFormat get_pixel_format(H264Context *h, int force_callback)
