@@ -20,7 +20,9 @@ typedef struct State {
 
 static VVCLocalContext lc;
 static VVCFrameContext fc;
-static VVCFrame current;
+static VVCFrame current, previous;
+static RefPicListTab previous_rpl, *ctu_rpl[16];
+static MvField colocated[CELLS];
 static VVCSPS sps;
 static VVCPPS pps;
 static H266RawSPS raw;
@@ -64,7 +66,10 @@ static void prepare(int sample)
     ph.ph_temporal_mvp_enabled_flag = !!(sample & 8);
     ph.ph_prof_disabled_flag = !!(sample & 16);
     sh.sh_slice_type = (sample & 32) ? VVC_SLICE_TYPE_B : VVC_SLICE_TYPE_P;
-    pps.width = pps.height = PITCH * 4; pps.min_cb_width = pps.min_pu_width = PITCH;
+    pps.width = pps.height = PITCH * 4;
+    pps.min_cb_width = pps.min_pu_width = pps.min_cb_height = pps.min_pu_height = PITCH;
+    pps.ctb_width = pps.ctb_height = (pps.width + sps.ctb_size_y - 1) / sps.ctb_size_y;
+    pps.subpic_width[0] = pps.width; pps.subpic_height[0] = pps.height;
     pps.min_pu_height = pps.min_pu_width;
     pps.min_cb_height = pps.min_cb_width;
     lc.ctb_up_flag = lc.ctb_up_left_flag = !!(sample & 64);
@@ -81,7 +86,18 @@ static void prepare(int sample)
             rpl[l].refs[r].is_scaled = ((r + sample) % 5) == 0;
         }
     }
+    for (int l = 0; l < 2; l++) {
+        sh.num_ref_idx_active[l] = 2;
+        previous_rpl.refPicList[l] = rpl[l];
+    }
+    for (int i = 0; i < 16; i++) ctu_rpl[i] = &previous_rpl;
+    previous.rpl_tab = ctu_rpl;
+    previous.tab_dmvr_mvf = colocated;
+    previous.poc = 16;
+    fc.ps.ph.poc = 32;
     for (int i = 0; i < CELLS; i++) {
+        colocated[i] = (MvField){ .pred_flag = PF_BI, .ref_idx = {i % 3, (i / 3) % 3},
+                                  .mv = {{(i % 19) - 9, (i % 17) - 8}, {(i % 37) - 18, (i % 3) - 1}} };
         const int x = (i % PITCH) * 4, y = (i / PITCH) * 4;
         const int w = 4 << ((i + sample) % 3), h = 4 << ((i / 3 + sample) % 3);
         x_pos[i] = x & -w; y_pos[i] = y & -h;
@@ -120,19 +136,28 @@ static void run(State *result, int sample, int checked, int mvp)
 int main(void)
 {
     static State reference, checked;
+    unsigned selected_temporal = 0;
     for (unsigned sample = 0; sample < 2048; sample++) {
         prepare(sample);
-        for (int mvp = 0; mvp < 2; mvp++) {
-            run(&reference, sample, 0, mvp); run(&checked, sample, 1, mvp);
-            if (memcmp(&reference, &checked, sizeof(reference))) {
-                fprintf(stderr, "%s case %u differs: motion=%d cp=%d prediction=%d\n", mvp ? "MVP" : "merge", sample,
-                        memcmp(reference.written.motion, checked.written.motion, sizeof(initial.motion)),
-                        memcmp(reference.written.cp, checked.written.cp, sizeof(initial.cp)),
-                        memcmp(&reference.pu, &checked.pu, sizeof(reference.pu)));
-                return 1;
+        for (int present = 0; present < 2; present++) {
+            current.collocated_ref = present ? &previous : NULL;
+            ph.ph_temporal_mvp_enabled_flag = present || (sample & 8);
+            raw.sps_sbtmvp_enabled_flag = present && ((sample / 7) & 1);
+            for (int mvp = 0; mvp < 2; mvp++) {
+                run(&reference, sample, 0, mvp); run(&checked, sample, 1, mvp);
+                if (present && !mvp && !reference.pu.inter_affine_flag) selected_temporal++;
+                if (memcmp(&reference, &checked, sizeof(reference))) {
+                    fprintf(stderr, "%s %s-reference case %u differs: motion=%d cp=%d prediction=%d\n",
+                            mvp ? "MVP" : "merge", present ? "collocated" : "missing", sample,
+                            memcmp(reference.written.motion, checked.written.motion, sizeof(initial.motion)),
+                            memcmp(reference.written.cp, checked.written.cp, sizeof(initial.cp)),
+                            memcmp(&reference.pu, &checked.pu, sizeof(reference.pu)));
+                    return 1;
+                }
             }
         }
     }
+    av_assert0(selected_temporal);
     for (int sample = 0; sample < 8192; sample++) for (int model = 0; model < 6; model++) {
         int w = 4 << (sample % 6), h = 4 << ((sample / 7) % 6);
         MvField a = { .pred_flag = PF_L0 }, b = a, c = a;
@@ -148,6 +173,7 @@ int main(void)
                 return 1;
             }
     }
-    puts("4096 registered affine prediction and full motion-field states; 49152 constructions matched");
+    printf("8192 affine and full motion-field states, %u selected subblock temporal candidates; "
+           "49152 constructions matched\n", selected_temporal);
     return 0;
 }
