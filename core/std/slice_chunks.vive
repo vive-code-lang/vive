@@ -12,7 +12,7 @@ places data:slice<T>
 places view:slice<T>@data
 
 private fn chunks_new<T>(edit data, width reverse) -> iter:SliceChunks<T>@data
-  slice.len(stop, data)
+  stop = data.len
   divmod(count, short, stop, width) ?
   select.eq(extra, short, 0, 0, 1)
   count +%= extra
@@ -22,7 +22,7 @@ private fn chunks_new<T>(edit data, width reverse) -> iter:SliceChunks<T>@data
   pack(iter, .., size, short, count, direction)
 
 private fn chunks_exact_new<T>(edit data, width reverse) -> iter
-  slice.len(n, data)
+  n = data.len
   divmod(count, remainder, n, width) ?
   select.eq(front, reverse, 0, 0, remainder)
   stop = n -% remainder
@@ -54,7 +54,7 @@ private fn chunks_take<T>(edit data, edit front stop, width, edit short count, r
 
 fn slice_chunks_exact_remainder<T>(edit data, edit iter) -> view
   with edit iter as .. count reverse
-    slice.len(n, data)
+    n = data.len
     start = n -% remainder
     select.eq(start, reverse, 0, start, 0)
     slice.open(view, data, start, remainder) ?

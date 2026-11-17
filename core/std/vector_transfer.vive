@@ -15,7 +15,7 @@ private fn move_reserved<T>(take cursor:compact<T>, edit dst:Vector<T>) -> src:V
 
 fn vector_append<T>(edit vec donor:Vector<T>)
   let cursor:compact<T>
-  buffer.len(count, donor)
+  count = donor.len
   guard count != 0 else done
   invoke vector_reserve(vec, count) ?
   compact.open(cursor, donor)
@@ -24,7 +24,7 @@ fn vector_append<T>(edit vec donor:Vector<T>)
 
 fn vector_split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
   let cursor:compact<T>
-  buffer.len(len, vec)
+  len = vec.len
   guard at <= len else refused
   count = len -% at
   buffer.init(suffix, count) else refused

@@ -9,10 +9,10 @@ places: word
 
 fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Vector<T>) -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
-  buffer.len(length, vec)
+  length = vec.len
   guard first <= stop, stop <= length
   removed = stop -% first
-  buffer.len(added, replacement)
+  added = replacement.len
   if !(added <= removed)
     growth = added -% removed
     invoke vector_reserve(vec, growth) ?
@@ -46,7 +46,7 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   buffer.put(vec, item) -> extras, append
   seal:
   compact.close(replacement, donor) else seal
-  buffer.len(end, vec)
+  end = vec.len
   rotate:
   invoke vector_rotate(vec, stop, length, end) else rotate
   drain:
@@ -80,10 +80,10 @@ fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
       move(recovered, other)
       goto release
     move(recovered, vec)
-    buffer.len(middle, vec)
+    middle = vec.len
     append:
     vector_append(vec, other) else append
-    buffer.len(end, vec)
+    end = vec.len
     rotate:
     invoke vector_rotate(vec, cut, middle, end) else rotate
     release:

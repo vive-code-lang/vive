@@ -34,7 +34,7 @@ places entries:slots<T>
 
 fn list_len<T>(edit list) -> count
   with edit list as ..
-    slots.len(count, entries)
+    count = entries.len
 
 # Pop in logical list order so owning elements are released in that order.
 # The list keeps its existing arena and free slots for subsequent pushes.
@@ -52,7 +52,7 @@ fn list_release_empty<T>(take list) ! list
     drop(links)
 
 private fn list_storage<T>(edit entries, edit links, capacity)
-  slots.capacity(cap, entries)
+  cap = entries.capacity
   guard capacity > cap else done
   grow:
   guard capacity <= 9223372036854775807
@@ -98,7 +98,7 @@ private fn list_neighbor(edit links, node direction, edit other)
 private fn list_insert_between<T>(edit entries, edit links, edit first last top free, left right, take item) ! item
   next_free = 0
   if free == 0
-    slots.capacity(cap, entries)
+    cap = entries.capacity
     if top >= cap
       next = top + 1
       list_storage(.., next) ?
@@ -405,7 +405,7 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
 
 fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len
   entries = &list.entries
-  slots.len(len, entries)
+  len = entries.len
   drop(entries)
 
 fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty
@@ -495,7 +495,7 @@ resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
 
 fn list_iter_mut<T>(take list) -> iter ! list
   unpack(list, ..)
-  slots.len(left, entries)
+  left = entries.len
   front = first
   back = last
   pack(list, ..)

@@ -2,7 +2,7 @@
 # A failed move denotes an empty source: every destination is vacant because
 # higher cells have already moved and reserve initialized the added tail.
 fn reserve_gap<T>(edit cells:slots<T>, edit count:word, cut:word)
-  slots.capacity(cap, cells)
+  cap = cells.capacity
   guard cut <= cap
   guard count > cap else done
   slots.reserve(cells, count) ?

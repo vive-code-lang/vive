@@ -15,7 +15,7 @@ places child:mutslice<T>
 fn slice_chunk_by_mut<P,T>(take data:buffer<T>, take policy) -> iter ! data policy
   let bounds:MutableGroupBounds
   first = 0
-  buffer.len(end, data)
+  end = data.len
   pack(bounds, ..)
   pack(iter, ..)
 
@@ -100,7 +100,7 @@ fn slice_chunk_by_mut_close<P,T>(take iter) -> data:buffer<T>, policy ! iter
 private fn visit_child_groups<P,T,V>(edit child, edit policy, edit visitor, edit back)
   let view:slice<T>, size start
   first = 0
-  slice.len(end, child)
+  end = child.len
   while first != end
     slice.view(view, child) ?
     chunk_mut_length(..) else held_view

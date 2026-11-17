@@ -6,14 +6,14 @@ private fn reverse_rotation_halves<T>(edit left right:mutslice<T>)
 # An invalid amount refuses before an original resident moves.
 fn slice_rotate_left_mut<T>(edit child:mutslice<T>, val amount:word)
   guard amount != 0 else done
-  slice.len(n, child)
+  n = child.len
   guard amount != n else done
   split.call(reverse_rotation_halves<T>, child, amount) ?
   slice.reverse(child) ?
   done:
 
 fn slice_rotate_right_mut<T>(edit child:mutslice<T>, val amount:word)
-  slice.len(n, child)
+  n = child.len
   guard amount <= n
   cut = n -% amount
   invoke slice_rotate_left_mut(child, cut) ?

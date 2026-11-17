@@ -8,7 +8,7 @@ places view:WordByteWindow@words
 places words:slice<word>
 
 fn word_byte_window(edit words, val logical first count) -> view
-  slice.len(initialized, words)
+  initialized = words.len
   needed = logical >> 3
   tail = logical & 7
   select.eq(extra, tail, 0, 0, 1)

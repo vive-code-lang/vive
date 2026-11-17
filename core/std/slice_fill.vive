@@ -14,7 +14,7 @@ places vec:Vector<T>
 # There is no open hole between visits. Closing keeps the untouched suffix.
 fn slice_fill_with<T>(take vec, edit first, stop) -> scan ! vec
   let cursor:compact<T>
-  buffer.len(size, vec)
+  size = vec.len
   guard first <= stop, stop <= size
   compact.open(cursor, vec, first) ?
   left = stop -% first
@@ -114,7 +114,7 @@ fn slice_fill_last<T>(take edit) -> vec, retired:T ! edit
   fail
 
 fn slice_fill_words(edit vec:Vector<word>, first stop value)
-  buffer.len(size, vec)
+  size = vec.len
   guard first <= stop, stop <= size
   pos = first
   while pos < stop

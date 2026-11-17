@@ -17,7 +17,7 @@ places data:buffer<T>
 private fn split_mut_open<P,T,D>(take data, take policy, limit reverse inclusive capped) -> iter ! data policy
   let bounds:MutableSplitBounds
   first = 0
-  buffer.len(end, data)
+  end = data.len
   left = limit
   rev = reverse
   incl = inclusive
@@ -50,7 +50,7 @@ arithmetic wrapping
 
 private fn split_mut_find<P,T>(edit view:slice<T>, edit policy, back inclusive) -> index found
   let yes
-  slice.len(end, view)
+  end = view.len
   if back == 0
     pos = 0
     front:

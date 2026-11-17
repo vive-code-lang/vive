@@ -56,7 +56,7 @@ places entries:slots<KeyValue<K,V>>
 
 fn btree_len<K,V>(edit tree:BTreeMap<K,V>) -> size
   with edit tree
-    slots.len(size, tree.entries)
+    size = tree.entries.len
 
 fn btree_read_len<K,V>(tree) -> size = tree.entries.len
 
@@ -270,7 +270,7 @@ fn btree_try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key va
     # At capacity, detect a duplicate before requesting any storage.
     guard tree.free == 0 else locate
     capacity:
-    slots.capacity(cap, tree.entries)
+    cap = tree.entries.capacity
     guard tree.top >= cap else locate
     guard tree.root != 0 else grow
     tree_find(tree.nodes, tree.entries, needle, tree.root, .., slot) -> refused_loan, grow
@@ -540,7 +540,7 @@ fn btree_release_empty<K,V>(take tree:BTreeMap<K,V>) ! tree
 
 private fn btree_pop_end<K,V>(edit tree:BTreeMap<K,V>, last) -> item
   with edit tree
-    slots.len(n, tree.entries)
+    n = tree.entries.len
     guard n != 0
     slot = 0
     invoke tree_extreme(tree.nodes, tree.root, last, tree.free_node, slot) ?
@@ -834,7 +834,7 @@ fn btree_vacant_insert<K,V>(take entry:BTreeVacant<K,V>, take value) -> tree:BTr
     guard node != 0
     guard free == 0 else leaf
     capacity:
-    slots.capacity(cap, entries)
+    cap = entries.capacity
     guard top < cap
     leaf:
     owner.load(count, nodes, node) ?
@@ -1551,13 +1551,13 @@ fn btree_into_iter<K,V>(take tree:BTreeMap<K,V>) -> iter ! tree
 
 fn btree_into_len<K,V>(edit iter:ref<BTreeIntoIter<K,V>>) -> left
   entries = &iter.entries
-  slots.len(left, entries)
+  left = entries.len
   drop(entries)
 
 private fn tree_into_step<K,V>(edit iter, reverse) -> pair:KeyValue<K,V>
   let view:ref<owner>
   with edit iter as ..
-    slots.len(count, entries)
+    count = entries.len
     guard count != 0 else empty
     select.eq(depth, reverse, 0, front, back)
     select.eq(floor, reverse, 0, 0, split)
@@ -1593,7 +1593,7 @@ fn btree_into_release_empty<K,V>(take iter) ! iter
 # its count and first child before any stale words are read.
 fn btree_into_reuse_empty<K,V>(take iter) -> tree:BTreeMap<K,V> ! iter
   with move iter as ..
-    slots.len(count, entries)
+    count = entries.len
     guard count == 0
     if root != 0
       nodes[20] = 0
@@ -1857,7 +1857,7 @@ fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
     owner.store(links, slot, head) else link
     head = slot + 1
   drop(view)
-  slots.len(count, entries)
+  count = entries.len
   build_head = head
   tree_repack(.., build_head, count, root, top_node) else retry
   free_node = 0
@@ -1955,7 +1955,7 @@ private fn tree_split_count<K,V>(edit tree, edit query) -> count high_side
   let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, pair:ref<KeyValue<K,V>>, root len child
   tree_nodes(..) ?
   entries = &tree.entries
-  slots.len(total, entries)
+  total = entries.len
   if total != 0
     node = root
     size = 0

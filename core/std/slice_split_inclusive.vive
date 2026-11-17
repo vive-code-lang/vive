@@ -10,7 +10,7 @@ places data:slice<T>
 
 fn slice_split_inclusive<T>(edit data) -> it
   first = 0
-  slice.len(end, data)
+  end = data.len
   pack(it, ..)
 
 arithmetic wrapping

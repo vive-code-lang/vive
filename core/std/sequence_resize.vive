@@ -123,7 +123,7 @@ fn deque_resize_last<T>(take edit:ResizeClone<Deque<T>,T>) -> ring ! edit
 # Words have no clone or destructor effect. Reserve once, then append the value
 # directly without opening a seed loan for each destination.
 fn vector_resize_words(edit vec:Vector<word>, edit target, value)
-  buffer.len(len, vec)
+  len = vec.len
   if len < target
     needed = target - len
     invoke vector_reserve(vec, needed) else refused

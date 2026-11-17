@@ -14,7 +14,7 @@ places visit:VectorRetainVisit<T>
 
 fn vector_extract_if<T>(take vec, edit first, end) -> scan ! vec
   let cursor:compact<T>
-  buffer.len(n, vec)
+  n = vec.len
   guard first <= end, end <= n
   left = end -% first
   compact.open(cursor, vec, first) ?
@@ -22,7 +22,7 @@ fn vector_extract_if<T>(take vec, edit first, end) -> scan ! vec
 
 fn vector_retain<T>(take vec) -> scan ! vec
   first = 0
-  buffer.len(n, vec)
+  n = vec.len
   vector_extract_if(.., n, scan) ?
 
 # Read the next original slot before the caller decides whether to move it.

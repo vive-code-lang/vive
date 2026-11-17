@@ -14,7 +14,7 @@ places rows:slice<Vector<T>>
 
 private fn joined_length<T>(edit rows, gap) -> size
   let vec:ref<Vector<T>>
-  slice.len(count, rows)
+  count = rows.len
   if count != 0
     row = count -% 1
     mulhi(high, row, gap)
@@ -24,7 +24,7 @@ private fn joined_length<T>(edit rows, gap) -> size
     scan:
     guard row < count else done
     slice.get(vec, rows, row) else refused_size
-    buffer.len(length, vec)
+    length = vec.len
     drop(vec)
     next = size +% length
     guard size <= next else refused_size
@@ -85,11 +85,11 @@ fn slice_concat_into_partial<T>(rows, take scan) -> vec:Vector<T> ! scan
 # A separator is inserted between adjacent rows, even when either row is empty.
 fn slice_join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest:Vector<word>
   let size value, scalar:ref<word>, inner:ref<Vector<word>>, contents:slice<word>
-  slice.len(gap, sep)
+  gap = sep.len
   joined_length(..) ?
   buffer.init(dest, size) ?
   guard size != 0 else done
-  slice.len(count, rows)
+  count = rows.len
   row = count -% 1
   length = row *% gap
   on fail goto discard
@@ -114,7 +114,7 @@ fn slice_join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest
     if row != 0
       buffer.extend_from_slice(dest, sep) ?
     slice.get(inner, rows, row) ?
-    buffer.len(length, inner)
+    length = inner.len
     slice.open(contents, inner, 0, length) else bad_inner
     buffer.extend_from_slice(dest, contents) else bad_contents
     drop contents, inner
@@ -138,7 +138,7 @@ private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparat
 
 fn slice_join<T>(edit rows, edit sep) -> scan:SliceJoin<T>@rows&sep
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>
-  slice.len(gap, sep)
+  gap = sep.len
   joined_length(.., remaining) ?
   buffer.init(dest, remaining) ?
   static for field in [row, index, offset, in_gap]

@@ -245,7 +245,7 @@ private fn child_reverse_candidate<P,T>(edit child, edit policy, val n) -> rever
 # every original resident and may leave the selected child partially ordered.
 fn slice_sort_unstable_by<P,T>(edit child, edit policy)
   let data:slice<T>, direction complete reverse_first
-  slice.len(n, child)
+  n = child.len
   slice.view(data, child) ?
   child_direction(..) else failed
   drop(data)
@@ -350,7 +350,7 @@ private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted) -> 
 # smaller or equal elements before it and larger or equal elements after it.
 fn slice_select_nth_unstable_by<P,T>(edit child, edit policy, val rank)
   let candidate, view:slice<T>
-  slice.len(n, child)
+  n = child.len
   guard rank < n else refused
   if rank != 0
     guard rank == (n -% 1) -> maximum, interior

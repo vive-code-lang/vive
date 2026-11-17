@@ -5,7 +5,7 @@ method compare_by<P,T> in policy:ref<P> previous:ref<T> item:ref<T> order?:Order
 
 fn slice_is_sorted_by<P,T>(edit policy:ref<P>, edit data:slice<T>) -> sorted:word
   let previous item:ref<T>, order:Ordering
-  slice.len(len, data)
+  len = data.len
   i = 1
   next:
   guard i < len else ordered

@@ -50,7 +50,7 @@ private fn group_has_byte(edit group:slice<word>, val count repeated) -> any
 
 private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
   let cell:ref<word>, value mask lane
-  slice.len(n, group)
+  n = group.len
   i = 0
   next:
   guard i < n
@@ -72,7 +72,7 @@ private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
 private fn find_words(edit words, val wanted reverse) -> at
   let group:slice<word>, any
   repeated = wanted * 0x0101010101010101
-  slice.len(size, words)
+  size = words.len
   used = 0
   blocks:
   remaining = size - used
@@ -103,7 +103,7 @@ fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   let head tail hit, middle:slice<word>
   guard wanted < 256 else absent
   word_byte_window_words(..) ?
-  slice.len(n, middle)
+  n = middle.len
   back = n << 3
   back = head + back
   select.eq(first, reverse, 0, 0, back)

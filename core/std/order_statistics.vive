@@ -129,7 +129,7 @@ private fn order_deterministic<T>(edit vec, first end nth)
 # Quickselect has a linear partition budget. Once it would exceed that
 # budget, median-of-medians bounds the remaining work in the worst case.
 fn vector_select_nth<T>(edit vec, nth)
-  buffer.len(hi, vec)
+  hi = vec.len
   guard nth < hi
   lo = 0
   budget = hi << 3
@@ -222,7 +222,7 @@ arithmetic checked
 
 fn vector_sort_unstable<T>(edit vec)
   first = 0
-  buffer.len(end, vec)
+  end = vec.len
   handled = 0
   order_single_run(..) ?
   if handled == 0

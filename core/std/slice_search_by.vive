@@ -10,7 +10,7 @@ places data:slice<T>
 # The caller owns its comparison state. The empty slice is already finished.
 fn slice_binary_search_by<T>(edit data) -> scan
   base = 0
-  slice.len(size, data)
+  size = data.len
   found = 0
   pack(scan, base, size, found)
 
