@@ -1,0 +1,192 @@
+--- a/configure
++++ b/configure
+@@ -225,4 +225,5 @@
+   --enable-libcelt         enable CELT decoding via libcelt [no]
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
++  --enable-libvive-dict-options use checked dictionary-valued AVOptions [no]
+   --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
+   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
+@@ -2042,4 +2043,5 @@
+     libcaca
+     libcelt
++    libvive_dict_options
+     libcodec2
+     libdav1d
+@@ -7248,4 +7250,6 @@
+                                die "ERROR: libcelt must be installed and version must be >= 0.11.0."; }
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
++enabled libvive_dict_options && { require libvive_dict_options vive_optmap.h vive_optmap_text_equal -lvive_dict_options;
++                                  avutil_extralibs="$avutil_extralibs libvive_dict_options_extralibs"; }
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
+ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
+--- a/libavutil/opt.c
++++ b/libavutil/opt.c
+@@ -31,4 +31,8 @@
+ #include "channel_layout.h"
+ #include "dict.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++#include <optmap_roots.h>
++#endif
+ #include "eval.h"
+ #include "log.h"
+@@ -135,5 +139,12 @@
+ 
+     case AV_OPT_TYPE_DICT:
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++        {
++            uint64_t cleared;
++            av_assert0(vive_optmap_clear((uintptr_t)ptr, &cleared));
++        }
++#else
+         av_dict_free((AVDictionary **)ptr);
++#endif
+         break;
+ 
+@@ -652,4 +663,9 @@
+ static int set_string_dict(void *obj, const AVOption *o, const char *val, uint8_t **dst)
+ {
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++    uint64_t status;
++    av_assert0(vive_optmap_set_text((uintptr_t)dst, (uintptr_t)val, &status));
++    return (int32_t)status;
++#else
+     AVDictionary *options = NULL;
+ 
+@@ -666,4 +682,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -833,4 +850,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++#include <vive_optset.h>
++#include <optmap_adapter.h>
++#endif
++
+ int av_opt_set(void *obj, const char *name, const char *val, int search_flags)
+ {
+@@ -993,7 +1015,13 @@
+         return ret;
+ 
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++    uint64_t status;
++    av_assert0(vive_optmap_replace((uintptr_t)dst, (uintptr_t)val, 0, &status));
++    return (int32_t)status;
++#else
+     av_dict_free(dst);
+ 
+     return av_dict_copy(dst, val, 0);
++#endif
+ }
+ 
+@@ -1141,4 +1169,12 @@
+         break;
+     case AV_OPT_TYPE_DICT:
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++        {
++            uint64_t status;
++            av_assert0(vive_optmap_format((uintptr_t)*(AVDictionary **)dst, (uintptr_t)pbuf,
++                                          (uint32_t)search_flags, &status));
++            return (int32_t)status;
++        }
++#else
+         if (!*(AVDictionary **)dst && (search_flags & AV_OPT_ALLOW_NULL)) {
+             *pbuf = NULL;
+@@ -1146,4 +1182,5 @@
+         }
+         return av_dict_get_string(*(AVDictionary **)dst, (char **)pbuf, '=', ':');
++#endif
+     default:
+         return AVERROR(EINVAL);
+@@ -1388,5 +1425,5 @@
+ {
+     void *target_obj;
+-    AVDictionary *src;
++    AVDictionary **src;
+     const AVOption *o = av_opt_find2(obj, name, NULL, 0, search_flags, &target_obj);
+ 
+@@ -1396,7 +1433,13 @@
+         return AVERROR(EINVAL);
+ 
+-    src = *(AVDictionary **)(((uint8_t *)target_obj) + o->offset);
+-
+-    return av_dict_copy(out_val, src, 0);
++    src = (AVDictionary **)(((uint8_t *)target_obj) + o->offset);
++
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++    uint64_t status;
++    av_assert0(vive_optmap_get((uintptr_t)out_val, (uintptr_t)src, &status));
++    return (int32_t)status;
++#else
++    return av_dict_copy(out_val, *src, 0);
++#endif
+ }
+ 
+@@ -1966,4 +2009,11 @@
+ int av_opt_set_dict2(void *obj, AVDictionary **options, int search_flags)
+ {
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++    struct ViveOptMapApply state = { .obj = obj, .flags = search_flags };
++    uint64_t status;
++    av_assert0(vive_optmap_apply((uintptr_t)&state, (uintptr_t)options,
++                                 (uint32_t)AVERROR_OPTION_NOT_FOUND, &status));
++    return (int32_t)status;
++#else
+     const AVDictionaryEntry *t = NULL;
+     AVDictionary    *tmp = NULL;
+@@ -1986,4 +2036,5 @@
+     *options = tmp;
+     return 0;
++#endif
+ }
+ 
+@@ -2100,4 +2151,9 @@
+     } else if (type == AV_OPT_TYPE_DICT) {
+         const AVDictionary *sdict = *(const AVDictionary * const *)src;
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++        uint64_t status;
++        av_assert0(vive_optmap_replace((uintptr_t)dst, (uintptr_t)sdict, (uintptr_t)src, &status));
++        return (int32_t)status;
++#else
+         AVDictionary     **ddictp = (AVDictionary **)dst;
+         if (sdict != *ddictp)
+@@ -2105,4 +2161,5 @@
+         *ddictp = NULL;
+         return av_dict_copy(ddictp, sdict, 0);
++#endif
+     } else if (type == AV_OPT_TYPE_CHLAYOUT) {
+         if (dst != src)
+@@ -2126,4 +2183,12 @@
+     int ret;
+ 
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++    if (TYPE_BASE(o->type) == AV_OPT_TYPE_DICT) {
++        uint64_t same;
++        av_assert0(vive_optmap_same_slot((uintptr_t)pdst, (uintptr_t)psrc, &same));
++        if (same)
++            return 0;
++    }
++#endif
+     if (*pdst == *psrc) {
+         *pdst                   = NULL;
+@@ -2675,4 +2740,10 @@
+     }
+     case AV_OPT_TYPE_DICT: {
++#if CONFIG_LIBVIVE_DICT_OPTIONS
++        uint64_t status;
++        av_assert0(vive_optmap_is_default((uintptr_t)*(AVDictionary **)dst,
++                                          (uintptr_t)o->default_val.str, &status));
++        return (int32_t)status;
++#else
+         AVDictionary *dict1 = NULL;
+         AVDictionary *dict2 = *(AVDictionary **)dst;
+@@ -2690,4 +2761,5 @@
+         av_dict_free(&dict1);
+         return (!en1 && !en2);
++#endif
+     }
+     case AV_OPT_TYPE_IMAGE_SIZE:
