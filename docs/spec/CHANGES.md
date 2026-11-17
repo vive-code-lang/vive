@@ -4327,3 +4327,5 @@ Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explici
 Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication.
 
 Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.
+
+Interface review at `4141cf81d84c8deb37980e80bf112f0515883799`: Reviewed readonly obligations integrated with direct-call vacant locals, conditional operands and checked storage properties; original physical frames and both teams semantic clauses retained
