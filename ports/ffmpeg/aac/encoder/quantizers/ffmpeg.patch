@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -232,6 +232,7 @@
+   --enable-libdvdnav       enable libdvdnav, needed for DVD demuxing [no]
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-aac-encoder-quantizers encode AAC quantizers using checked Surface [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_aac_encoder_quantizers
+     gmp
+     libaribb24
+     liblensfun
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_aac_encoder_quantizers && { require libvive_aac_encoder_quantizers quantizers_abi.h vive_aacqf_bound -lvive_aac_encoder_quantizers -lm;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_aac_encoder_quantizers_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavcodec/aaccoder.c
++++ b/libavcodec/aaccoder.c
+@@ -300,6 +300,10 @@
+ #define TRELLIS_STAGES 121
+ #define TRELLIS_STATES (SCALE_MAX_DIFF+1)
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_AAC_ENCODER_QUANTIZERS
++#include "quantizers_adapter.h"
++#else
+ static void set_special_band_scalefactors(AACEncContext *s, SingleChannelElement *sce)
+ {
+     int w, g;
+@@ -486,6 +490,7 @@
+     } while (fflag && its < 10);
+ }
+ 
++#endif
+ static void search_for_pns(AACEncContext *s, AVCodecContext *avctx, SingleChannelElement *sce)
+ {
+     FFPsyBand *band;
