@@ -180,7 +180,8 @@ static void arm(const char *s)
     remaining = atoi(s+1);
 }
 
-/* EXTRA then packet sends S:hex[:new_extradata], receives R/H, EOF, flush, close. */
+/* P:pts:dts:hex[:new_extradata] sends explicit clocks. R/H:limit narrows
+ * FFmpeg's public allocation limit for one receive. */
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -207,11 +208,22 @@ int main(int argc, char **argv)
     for (int a = 2; ret >= 0 && a < argc; ++a) {
         char *op = argv[a];
         switch (op[0]) {
-        case 'S': {
-            char *side = strchr(op + 2, ':');
+        case 'P': case 'S': {
+            char *bytes = op + 2;
+            int64_t pts = 0, dts = 0;
+            if (*op == 'P') {
+                pts = strtoll(bytes, &bytes, 10);
+                dts = strtoll(bytes + 1, &bytes, 10);
+                ++bytes;
+            }
+            char *side = strchr(bytes, ':');
             if (side)
                 *side++ = 0;
-            AVPacket *p = packet(op + 2, side);
+            AVPacket *p = packet(bytes, side);
+            if (*op == 'P') {
+                p->pts = pts;
+                p->dts = dts;
+            }
             int rc = av_bsf_send_packet(ctx, p);
             printf("S\t%d\t%d\t%d\n", serial, rc, p->size);
             av_packet_free(&p);
@@ -219,7 +231,11 @@ int main(int argc, char **argv)
         }
         case 'R': case 'H': {
             AVPacket *p = av_packet_alloc();
+            if (op[1] == ':')
+                av_max_alloc(strtoull(op + 2, NULL, 10));
             int rc = av_bsf_receive_packet(ctx, p);
+            if (op[1] == ':')
+                av_max_alloc(INT_MAX);
             printf("R\t%d\t%d\n", rc, hits);
             extra(ctx);
             if (rc >= 0) {
