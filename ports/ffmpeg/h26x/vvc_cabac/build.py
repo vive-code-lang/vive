@@ -12,7 +12,7 @@ GROUPS = {
                "vcb_tu_luma", "vcb_delta_qp", "vcb_chroma_qp_idx"),
     "partitions": ("vcb_neighbors", "vcb_inc", "vcb_split_flag", "vcb_split_mode", "vcb_non_inter"),
 }
-ROOTS = ("vcb_init", "vcb_bypass", "vcb_bits", *GROUPS["filter"], *GROUPS["partitions"][2:])
+ROOTS = ("vcb_init", "vcb_bypass", "vcb_bits", *GROUPS["filter"], "vcb_neighbors", *GROUPS["partitions"][2:])
 
 
 def library(link, compiler, cc, runtime):
