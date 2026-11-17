@@ -11,25 +11,37 @@
 #error "Vive floating point requires strict IEEE arithmetic"
 #endif
 #if defined(__clang__)
-#pragma STDC FENV_ACCESS ON
-#pragma STDC FP_CONTRACT OFF
+#define VV_IEEE_STRICT_BEGIN _Pragma("float_control(precise,on,push)") _Pragma("STDC FENV_ACCESS ON") _Pragma("STDC FP_CONTRACT OFF")
+#define VV_IEEE_STRICT_END _Pragma("STDC FENV_ACCESS OFF") _Pragma("float_control(pop)")
 #elif defined(__GNUC__)
-#pragma GCC optimize ("no-fast-math","rounding-math","fp-contract=off")
+#define VV_IEEE_STRICT_BEGIN _Pragma("GCC push_options") _Pragma("GCC optimize (\"no-fast-math\",\"rounding-math\",\"fp-contract=off\")")
+#define VV_IEEE_STRICT_END _Pragma("GCC pop_options")
+#else
+#define VV_IEEE_STRICT_BEGIN _Pragma("STDC FENV_ACCESS ON") _Pragma("STDC FP_CONTRACT OFF")
+#define VV_IEEE_STRICT_END _Pragma("STDC FENV_ACCESS DEFAULT") _Pragma("STDC FP_CONTRACT DEFAULT")
 #endif
+VV_IEEE_STRICT_BEGIN
 _Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
                FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
                DBL_MAX_EXP == 1024 && (FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 16), "Vive binary32/64 target");
 
-static inline float vv_ieee_f32(uint32_t bits) {
+#if defined(__GNUC__) || defined(__clang__)
+#define VV_IEEE_BITCAST static inline __attribute__((always_inline))
+#else
+#define VV_IEEE_BITCAST static inline
+#endif
+/* Byte transport has no FP effects. Inline it across a change of evaluation
+   policy so an exact literal is visible to the optimizer in either domain. */
+VV_IEEE_BITCAST float vv_ieee_f32(uint32_t bits) {
     float value; memcpy(&value,&bits,sizeof(value)); return value;
 }
-static inline double vv_ieee_f64(uint64_t bits) {
+VV_IEEE_BITCAST double vv_ieee_f64(uint64_t bits) {
     double value; memcpy(&value,&bits,sizeof(value)); return value;
 }
-static inline uint32_t vv_ieee_bits32(float value) {
+VV_IEEE_BITCAST uint32_t vv_ieee_bits32(float value) {
     uint32_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
 }
-static inline uint64_t vv_ieee_bits64(double value) {
+VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
 }
 
@@ -44,7 +56,15 @@ static inline uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_CONTRACT_BEGIN _Pragma("STDC FP_CONTRACT DEFAULT")
 #define VV_IEEE_CONTRACT_END _Pragma("STDC FP_CONTRACT OFF")
 #endif
+#define VV_IEEE_NATIVE_BEGIN VV_IEEE_STRICT_END
+#define VV_IEEE_NATIVE_END VV_IEEE_STRICT_BEGIN
+#if defined(__clang__) || defined(__GNUC__)
+#define VV_IEEE_NATIVE_LEAF __attribute__((noinline))
+#else
+#define VV_IEEE_NATIVE_LEAF
+#endif
 
 #include "ieee_control.h"
 #include "ieee_lanes.h"
+VV_IEEE_STRICT_END
 #endif

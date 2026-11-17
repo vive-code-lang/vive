@@ -380,7 +380,8 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     return s!"struct vive_row;\nextern int {worker.symbol}({params});\n" ++
       C.function prototype [.text ("  return " ++ worker.symbol ++ "(" ++ String.intercalate ", " args ++ ");")]
   if let some (.ambient op) := e.proc.decl.nativeLeaf then
-    return ambientBody op prototype (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
+    return ambientBody op (e.toModule.symbol e.proc.decl.name) prototype
+      (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
   if let some (.assembly variants) := e.proc.decl.nativeLeaf then
     return e.assemblyBody prototype variants
   if let some symbol := e.proc.decl.foreignSymbol then
@@ -429,8 +430,11 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
   let kernels ← scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
   let packedDefs := if packed.isEmpty then [] else ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ packed.toList ++ ["#endif"]
-  let headers := if workers.any (fun w => w.proc.decl.nativeLeaf matches some (.ambient _)) then ["#include \"ieee.h\""] else []
-  return String.intercalate "\n" (headers ++ kernels ++ packedDefs ++ declarations ++ helpers) :: definitions
+  let floating := workers.any fun w =>
+    w.fpEnvironment || (w.proc.decl.nativeLeaf matches some (.ambient _))
+  let headers := if floating then ["#include \"ieee.h\"", "VV_IEEE_STRICT_BEGIN"] else []
+  let closing := if floating then ["VV_IEEE_STRICT_END"] else []
+  return String.intercalate "\n" (headers ++ kernels ++ packedDefs ++ declarations ++ helpers) :: definitions ++ closing
 
 end Native
 end Vive.Core

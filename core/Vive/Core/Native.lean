@@ -13,6 +13,8 @@ namespace Native
 
 private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
+  if symbol == base ++ "_fp_expr" then
+    return w.proc.decl.nativeLeaf matches some (.ambient (.expressionCall ..))
   if (Parallel.gates w.proc).any (fun pc =>
     let name := base ++ "_joined_" ++ toString pc
     symbol == name || symbol == name ++ "_frame") then return true

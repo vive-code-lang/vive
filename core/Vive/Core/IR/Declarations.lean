@@ -411,6 +411,10 @@ structure ChildWindow where
   count : Nat
   deriving Repr, Inhabited
 
+/-- Strict scalar ABI, driver scalar ABI, or a target-evaluated loop region. -/
+inductive ExpressionPolicy where | strictCall | nativeCall | region
+  deriving Repr, Inhabited, BEq
+
 /-- Native IEEE operations that observe the caller's floating controls and flags. -/
 inductive AmbientOp where
   | fromU32 (p : IEEE.Precision) | fromI32 (p : IEEE.Precision)
@@ -419,6 +423,7 @@ inductive AmbientOp where
   | binary (p : IEEE.Precision) (op : IEEE.Binary)
   | compare (p : IEEE.Precision) (op : IEEE.Comparison)
   | expression (p : IEEE.Precision) (formula : IEEE.Expression)
+  | expressionCall (p : IEEE.Precision) (formula : IEEE.Expression) (policy : ExpressionPolicy)
   | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
   | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision)
   deriving Repr, Inhabited
@@ -452,19 +457,29 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   | "rint" => some (.rint p)
   | "trunc_i32" => some (.truncI32 p)
   | "trunc_i64" => some (.truncI64 p)
+  | _ =>
+    if let some fn := IEEE.mathIndex? IEEE.unaryMath name then
+      some (.expression p (.math1 fn (.input 0)))
+    else if let some fn := IEEE.mathIndex? IEEE.binaryMath name then
+      some (.expression p (.math2 fn (.input 0) (.input 1)))
+    else none
+
+def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
+  | .expressionCall p formula .region => some (p,formula)
   | _ => none
 
 def AmbientOp.inputs : AmbientOp → List Ty
   | .fromU32 _ | .fromI32 _ | .fromU64 _ | .fromI64 _ => [.word]
   | .binary p _ | .compare p _ => [.fp p, .fp p]
-  | .expression p e => List.replicate (e.inputs.foldl (fun n i => max n (i+1)) 0) (.fp p)
+  | .expression p e | .expressionCall p e _ =>
+    List.replicate (e.inputs.foldl (fun n i => max n (i+1)) 0) (.fp p)
   | .fma p => [.fp p, .fp p, .fp p]
   | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => [.fp p]
 
 def AmbientOp.result : AmbientOp → Ty
   | .truncI32 _ | .truncI64 _ | .compare .. => .word
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
-    .expression p _ | .fma p | .sqrt p | .rint p => .fp p
+    .expression p _ | .expressionCall p .. | .fma p | .sqrt p | .rint p => .fp p
 
 def AmbientOp.signature (op : AmbientOp) : List String :=
   (op.inputs.zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
