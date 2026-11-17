@@ -12,6 +12,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "upstream"))
 from build import prepare
 from native_exports import export_sources
+from ogg.codecs.registration import write_registration
 
 EXPORTS = ("ogg_opus_ident", "ogg_opus_header", "ogg_opus_kind", "ogg_opus_anchor", "ogg_opus_clock")
 LACING = ("ogg_lace_table", "ogg_lace_span")
@@ -24,6 +25,9 @@ SANITIZERS = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno
 
 
 def library(link, native, cc, runtime=None, source=None, sanitize=False):
+    include = link / "include"
+    include.mkdir(parents=True, exist_ok=True)
+    write_registration(native, HERE / "codecs/registration.vive", include, ("opus",))
     return archive_library(link, native, cc, runtime, source or HERE / "registered.vive", sanitize,
                            "oggopus", EXPORTS, ("ogg_opus_registered.h", "ogg_opus_adapter.h"))
 

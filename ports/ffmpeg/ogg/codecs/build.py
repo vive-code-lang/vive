@@ -3,6 +3,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from avutil.local_exports import archive_exports
+from .registration import write_registration
 
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +26,7 @@ CALLERS = tuple(('libavformat/oggparse' + codec,
 def library(out, native, cc, runtime):
     include = out / 'ogg_codecs'
     include.mkdir(parents=True, exist_ok=True)
+    write_registration(native, HERE / 'registration.vive', include, MODULES)
     groups = []
     for codec, modules in MODULES.items():
         for suffix in ('_abi.h', '_host.h'):
