@@ -7,7 +7,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 import re
 from audio_codebooks.images import Layout
 from audio_codebooks.source import Array, cli, elements, flatten, import_package
-from twinvq.codebooks.build import MEMBERS, UNITS, banks
+from twinvq.codebooks.build import MEMBERS, UNITS
 
 
 def record_members(source):
@@ -29,10 +29,10 @@ def record_members(source):
 
 
 def generate(ffmpeg, config, clang, dest):
-    """Import the contiguous TwinVQ record, the MetaSound vectors and RALF VLC banks."""
-    import_package(ffmpeg, config, clang, dest, "twinvq-codebooks", "use checked TwinVQ, MetaSound and RALF tables",
-                   "twinvq_codebooks/ralfdata_0.h", {unit + ".h": caller for unit, caller in UNITS.items()},
-                   extra_arrays={"twinvq_data.h": record_members}, banks=banks)
+    """Import the contiguous TwinVQ record and the MetaSound vectors."""
+    import_package(ffmpeg, config, clang, dest, "twinvq-codebooks", "use checked TwinVQ and MetaSound tables",
+                   "twinvq_codebooks/metasound_data_0.h", {unit + ".h": caller for unit, caller in UNITS.items()},
+                   extra_arrays={"twinvq_data.h": record_members})
 
 
 if __name__ == "__main__":

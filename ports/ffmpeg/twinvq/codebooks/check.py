@@ -86,7 +86,6 @@ def metasound_files(out):
 def public_audio(stock, checked, samples, out):
     products = {}
     cases = [("twinvq", ["-i", samples / "vqf/achterba.vqf"], None),
-             ("ralf", ["-i", samples / "lossless-audio/luckynight-partial.rmvb", "-vn"], None),
              *metasound_files(out)]
     for name, args, expected in cases:
         command = ["-nostdin", "-loglevel", "error", *args, "-f", "f32le", "-"]
@@ -105,7 +104,7 @@ def main():
     args = p.parse_args()
     units = {name: verify_tables(name, args.stock, args.checked, args.include, args.out, args.cc) for name in UNITS}
     linked = symbols(args.checked / "ffmpeg_g")
-    roots = ("ff_metasound_decoder", "ff_twinvq_decoder", "ff_ralf_decoder", "ff_metasound_lsp8")
+    roots = ("ff_metasound_decoder", "ff_twinvq_decoder", "ff_metasound_lsp8")
     if set(roots) - linked.keys():
         raise ValueError("registered decoders missing from ffmpeg")
     refs = symbols(args.checked / "libavcodec/metasound.o", "-u")

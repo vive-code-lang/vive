@@ -4,7 +4,7 @@
    --enable-libflite        enable flite (voice synthesis) support via libflite [no]
    --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
    --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
-+  --enable-libvive-twinvq-codebooks use checked TwinVQ, MetaSound and RALF tables [no]
++  --enable-libvive-twinvq-codebooks use checked TwinVQ and MetaSound tables [no]
    --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
    --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
    --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
@@ -20,7 +20,7 @@
  enabled fontconfig        && enable libfontconfig
  enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
  enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
-+enabled libvive_twinvq_codebooks && require_headers twinvq_codebooks/ralfdata_0.h
++enabled libvive_twinvq_codebooks && require_headers twinvq_codebooks/metasound_data_0.h
  enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
  enabled libharfbuzz       && require_pkg_config libharfbuzz harfbuzz hb.h hb_buffer_create
  if enabled libglslang; then
@@ -148,30 +148,3 @@
  
  static const struct {
      int size;
---- a/libavcodec/ralfdata.h
-+++ b/libavcodec/ralfdata.h
-@@ -23,6 +23,7 @@
- #ifndef AVCODEC_RALFDATA_H
- #define AVCODEC_RALFDATA_H
- 
-+#include "config.h"
- #include <stdint.h>
- 
- #define FILTERPARAM_ELEMENTS   643
-@@ -32,6 +33,9 @@
- #define SHORT_CODES_ELEMENTS   169
- #define LONG_CODES_ELEMENTS    441
- 
-+#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
-+#include <twinvq_codebooks/ralfdata_0.h>
-+#else
- static const uint8_t filter_param_def[3][324] = {
-   {
-     0x48, 0x86, 0x66, 0x8A, 0xBB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-@@ -9916,5 +9920,6 @@
-   },
-  },
- };
-+#endif
- 
- #endif /* AVCODEC_RALFDATA_H */
