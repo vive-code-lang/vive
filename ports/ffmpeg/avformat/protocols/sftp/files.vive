@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../filesystem.vive
+places: word
+arithmetic wrapping
+
+extern c sizes job -> size at = ff_vive_sftp_sizes
+extern c resize job size = ff_vive_sftp_resize
+extern c go_to job offset -> ok = ff_vive_sftp_seek
+extern c perform_io job writing -> n = ff_vive_sftp_io
+extern c inspect_entry job -> found eof skip = ff_vive_sftp_inspect
+extern c save_entry job -> done = ff_vive_sftp_publish
+extern c tell job which = ff_vive_sftp_note
+
+fn url_sftp_seek job offset origin set current end size io invalid -> status
+  len, at = sizes(job)?
+  if origin == size || origin == end
+    if len == 0 - 1
+      tell job 12 ?
+      return io
+  if origin == size return len
+  pos = offset
+  if origin == current
+    pos += at
+  else if origin == end
+    pos += len
+  else if origin != set
+    return invalid
+  if pos >> 63 != 0
+    tell job 13 ?
+    return invalid
+  if go_to(job, pos)? == 0
+    tell job 12 ?
+    return io
+  return pos
+
+fn url_sftp_io job writing io eof -> status
+  n = perform_io(job, writing)?
+  if n >> 63 != 0
+    tell(job, 14 + writing)?
+    return io
+  if writing == 0 && n == 0 return eof
+  if writing != 0 && n != 0
+    len, at = sizes(job)?
+    if len != 0 - 1 && at > len
+      resize job at ?
+  return n
+
+fn url_sftp_attr name:bytes, tag mode accessed modified -> skip kind perms atime mtime
+  hidden = fs_dot_entry(name)?
+  form = if tag <= 3 then tag else 0
+  pm, ac, mt = fs_attributes(mode, accessed, modified)?
+  return hidden, form, pm, ac, mt
+
+fn url_sftp_next job io no_memory -> status
+  again:
+  found, at_end, skip = inspect_entry(job)?
+  if found == 0
+    if at_end != 0 return 0
+    return io
+  if skip != 0
+    goto again
+  if save_entry(job)? == 0 return no_memory
+  return 0
