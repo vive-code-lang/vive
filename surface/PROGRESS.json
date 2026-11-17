@@ -601,12 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Published positive logical baseline00b910. Admitted fault receiver250749 passes50commands/8mutants/21Reference42native/24fulltupledetections over7reusedhistories. Actual Source candidate elaboration remains open#433.",
+    "status": "Actual logical Source79 and matched newCore control pass at2aa (221Ref442native each);18new assignment Source/control paths pass at9c62 withcompiled2aa (36Ref72native each). Raw source replay retention pending; broader language/2x gates remain open.",
     "current_Core": {
-      "source_revision": "7d47d780e",
-      "reviewed_boundary": "7d47d780e",
-      "build": "Post-merge developer build actual0;59affected methods normal/-O,frameReference/native/package and pairedconformance actual0 at9055.",
-      "limits": "Direct stored owning returns and physical frames remain distinct; no new Core ABI, grants or native theorem."
+      "source_revision": "2aa35762d07c4cc426d77371067b4386a15546c0",
+      "build": "Local incremental vive/nativeC build actual/supervisor0,655.155516s, stableHEAD.",
+      "limits": "Selected local build association, not clean-room SDK or native correctness theorem. New1557upstream protocol edition awaits intake after this pinned checkpoint."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -661,7 +660,8 @@
       "Lean_cutover_intake": "docs/research/results/lean-surface-intake-20261116.json",
       "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json",
       "public_owning_contracts": "surface/tests/modules/public-owning-contracts/QUALIFIED.json",
-      "logical_exit_baseline": "surface/tests/logical-signatures/QUALIFIED.json"
+      "logical_exit_baseline": "surface/tests/logical-signatures/QUALIFIED.json",
+      "logical_assignment": "surface/tests/logical-signatures/assignments/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -676,7 +676,7 @@
     },
     "next": {
       "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
-      "status": "Positive and admitted fault controls plus verified raw evidence are complete. Await landed logical-signature compiler for unchanged candidate replay under#433; independently prepare18typed-assignment histories in parallel.",
+      "status": "Finite #433 Source acceptance is now met, pending published evidence/checkpoint. Independent typed-assignment Source/control also passes; planned assignment fault controls remain separate.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
@@ -708,8 +708,8 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": null,
-      "catalog_groups": 273,
+      "pending": "logical-source-replay-linux-20261116",
+      "catalog_groups": 274,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",

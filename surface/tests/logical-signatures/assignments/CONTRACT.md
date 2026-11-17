@@ -1,6 +1,6 @@
 # Typed destination publication: three bounded contracts
 
-**Proposed/unimplemented logical syntax; all admission and execution UNRUN.**
+**Finite Core-control and logical Source paths now qualify below.**
 This packet isolates three unsigned64 word-control contracts from the
 [expression/publication proposal](../../../design/token-syntax/README.md).
 It does not settle production arithmetic defaults, add an implicit rollback
@@ -14,7 +14,7 @@ all full-width JSON integer literals exactly, without floating-point conversion.
 The plain Core in `controls.vive` and scalar adapters in `callers.vive` are
 **new, independently hand-authored controls**, not imported or compiler-generated
 implementations. They use existing Core word operations, ordinary calls and
-exit masks. They have not yet been checked. Original Vive contributions retain
+exit masks. Their original admission status is preserved at the packet revision. Original Vive contributions retain
 the root [LICENSE](../../../../LICENSE) and [NOTICE](../../../../NOTICE).
 
 ## A: checked self-addition
@@ -93,3 +93,18 @@ full oracle, separately from positive admission/runtime credit:
 No fault admission/detection has run. No wider evaluation-order rule, numeric
 default, automatic error recovery, rollback, ownership change, host ABI,
 native proof, performance or whole-agent gain follows from freezing this packet.
+
+## Executed control and Source paths
+
+Receiver `9c62a2944` runs both lanes with the locally built `2aa35762d` compiler.
+Each lane passes five commands, 36 Reference and 72 native O0/O2 observations
+on the same 18 histories. Six actual C prototypes are checked before ctypes.
+The C06 refusal returns0 in both lanes and optimizations, retaining the callee's
+published wrap instead of restoring MAX. Both lanes' output guards pass; each
+retires two owned libraries (32 KiB). These are matched lane/accessor repeats,
+not additional independent histories.
+
+[Qualification](QUALIFIED.json) keeps the new authored Core baseline separate
+from actual Source elaboration. The three proposed fault families remain
+unexecuted; broader ownership/aliasing, native proof and efficiency gates remain
+open. No production numeric default follows from these word controls.
