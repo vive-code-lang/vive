@@ -103,13 +103,12 @@ fn inspect(edit src scratch:mutbytes, bits limit row slot mode index) -> result
   invoke read_integer(field, number) else close
   result = number >> 63
   success:
-  drop field, doc, view, rows
+  drop field, rows
   return
   close:
   drop(field)
   drop_doc:
-  drop(doc)
   drop_view:
-  drop view, rows
+  drop rows
   refused:
   fail

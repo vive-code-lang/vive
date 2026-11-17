@@ -6,9 +6,7 @@ private fn first_field(edit registry:Registry, selector handle) -> result
   field = 0
   view = &registry
   if try collection_get(view, .., result)
-    drop(view)
     return
-  drop(view)
   fail
 
 private fn check_bit(edit mask, actual wanted)

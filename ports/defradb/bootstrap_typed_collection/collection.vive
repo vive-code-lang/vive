@@ -90,12 +90,10 @@ fn typed_collection_deleted(edit collection, edit handle) -> deleted
   let value
   rows = &collection.rows
   if try slots.has(rows, handle)
-    drop(rows)
     value = collection.retired
     deleted = value >>% handle
     deleted &= 1
     return
-  drop(rows)
   fail
 
 fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
@@ -105,9 +103,7 @@ fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
     guard deleted == 0 else absent
   rows = &collection.rows
   if try slots.borrow(doc, rows, handle)
-    drop(rows)
     return
-  drop(rows)
   absent:
   fail
 
@@ -130,12 +126,10 @@ fn typed_collection_next_visible(edit collection, start inclusive) -> handle, do
   drop(handle)
   goto seek
   found:
-  drop(rows)
   return
   missing:
   drop(handle)
   empty:
-  drop(rows)
   fail
 
 fn typed_collection_next(edit collection, start) -> handle, doc

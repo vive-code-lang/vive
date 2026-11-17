@@ -69,10 +69,9 @@ fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
   tables = &registry.tables
   if try slots.borrow(table, tables, selector)
     if try table_get(..)
-      drop table, tables
+      drop table
       return
     drop(table)
-  drop(tables)
   fail
 
 fn collection_next(edit registry:ref<Registry>, selector start field filtered filter_field expected) -> handle present value

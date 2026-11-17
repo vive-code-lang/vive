@@ -58,10 +58,9 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scr
     goto stored
   invoke typed_collection_update(rows, handle, doc, scratch) else rejected
   stored:
-  drop doc, input
+  drop input
   return
   rejected:
-  drop(doc)
   release:
   drop(input)
   fail

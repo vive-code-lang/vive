@@ -66,10 +66,9 @@ fn table_get(edit table:ref<Table>, handle field) -> value
   if try slots.borrow(doc, rows, handle)
     fields = &doc.fields
     if try ref.load(value, fields, field)
-      drop fields, doc, rows
+      drop doc
       return
-    drop fields, doc
-  drop(rows)
+    drop doc
   fail
 
 # Start is inclusive. A live row may have no selected field.
@@ -89,7 +88,7 @@ fn table_next(edit table:ref<Table>, start field filtered filter_field expected)
   else
     present, value = 0, 0
   handle = i +% 0
-  drop fields, doc, rows
+  drop doc
   return
   compare:
   ref.load(actual, fields, filter_field) else skip
@@ -99,10 +98,9 @@ fn table_next(edit table:ref<Table>, start field filtered filter_field expected)
   mismatch:
   drop(actual)
   skip:
-  drop fields, doc
+  drop doc
   advance:
   i +%= 1
   goto scan
   exhausted:
-  drop(rows)
   fail

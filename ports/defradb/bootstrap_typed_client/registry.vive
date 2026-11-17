@@ -73,11 +73,9 @@ private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:C
   let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema
   data = &source.data
   if try invoke typed_collection_copy(data, scratch, copied)
-    drop(data)
     schema = source.schema
     pack(entry, schema, copied)
     return
-  drop(data)
   fail
 
 private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged:TypedRegistry
@@ -97,13 +95,11 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged
   at = scope +% 1
   goto next
   complete:
-  drop(entries)
   pack(staged, target)
   return
   discard:
   drop entry, target
   failed:
-  drop(entries)
   fail
   missing:
   fault()
@@ -145,10 +141,8 @@ private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> co
   view = &registry
   copy_registry(view, ..) -> ready, unavailable
   unavailable:
-  drop(view)
   return 3
   ready:
-  drop(view)
   size = body.len
   at = 3
   on fail goto bad_frame

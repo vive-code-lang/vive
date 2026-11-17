@@ -40,9 +40,9 @@ fn observe(edit a b, c d selector handle field) -> result
   if try populated(..)
     view = &registry
     if try collection_get(view, .., result)
-      drop view, registry
+      drop registry
       return
-    drop view, registry
+    drop registry
   fail
 
 private fn match_field(edit view:ref<Registry>, selector row field expected, edit mask)
@@ -73,10 +73,10 @@ fn observe_all(edit a b, c d) -> result
   invoke match_absent(view, right, extra, x, mask) ?
   invoke match_absent(view, invalid, row, x, mask) ?
   result = mask
-  drop view, registry
+  drop registry
   return
   close:
-  drop view, registry
+  drop registry
   failed:
   fail
 

@@ -35,7 +35,6 @@ private fn step(edit registry:Registry) -> more
     get:
     view = &registry
     collection_get(view, col, row, a, value) else absent
-    drop(view)
     code = 1
     goto scalar
     scan_all:
@@ -46,11 +45,9 @@ private fn step(edit registry:Registry) -> more
     scan:
     view = &registry
     collection_next(view, col, row, a, filtered, b, expected, value, present, projected) else absent
-    drop(view)
     code = 4
     goto reply
     absent:
-    drop(view)
     refused:
     code = 2
     goto no_value

@@ -17,10 +17,8 @@ fn typed_scan_open(start limit operation slot, edit declared:ref<Field>, take op
   invoke read_null(view) -> null, compare
   compare:
   invoke field_same_kind(declared, view) else wrong_kind
-  drop(view)
   goto ready
   null:
-  drop(view)
   mode = 2
   ready:
   next = start
@@ -29,7 +27,6 @@ fn typed_scan_open(start limit operation slot, edit declared:ref<Field>, take op
   pack(cursor, .., key, operand)
   return
   wrong_kind:
-  drop(view)
   unsupported:
   fail
 
@@ -72,12 +69,11 @@ fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found han
     exhausted:
     remaining, found, handle = 0, 0, 0
     finish:
-    drop(needle)
     return
     wrong_kind:
     drop resident, doc
     next = handle
-    drop handle, needle
+    drop handle
     fail
 
 fn typed_scan_next(edit collection, edit cursor) -> found handle

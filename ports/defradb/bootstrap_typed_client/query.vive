@@ -89,11 +89,10 @@ private fn run_query(edit collection, layout, edit frame:bytes, start project li
     schema_accepts(layout, key, frame) else wrong_slot
   schema = &declared
   if try typed_scan_open(.., mode, key, schema, operand, cursor)
-    drop schema, declared
+    drop declared
     write_matches(..) else release_cursor
     drop(cursor)
     return
-  drop(schema)
   wrong_slot:
   drop(declared)
   reason = 11

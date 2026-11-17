@@ -29,9 +29,9 @@ fn observe(edit a b, c d handle field) -> result
   if try populated(..)
     view = &table
     if try table_get(view, .., result)
-      drop view, table
+      drop table
       return
-    drop view, table
+    drop table
   fail
 
 private fn agrees(edit view:ref<Table>, handle field expected) -> bit

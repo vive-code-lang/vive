@@ -66,7 +66,6 @@ fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit t
     return
   view = &rows
   invoke typed_collection_copy(view, temp, staged) else unavailable
-  drop(view)
   apply_write_member(staged, 0, command, temp, code) else fail
   guard code == 0 else refused
   drop(code)
@@ -79,7 +78,6 @@ fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit t
   drop(staged)
   return code, 0
   unavailable:
-  drop(view)
   return 3, 0
   fail:
   drop(staged)

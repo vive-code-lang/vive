@@ -22,9 +22,7 @@ private fn seeded(edit target sibling first, kept) -> table:Table
 private fn read_table(edit table:Table, handle field) -> value
   view = &table
   if try table_get(view, ..)
-    drop(view)
     return
-  drop(view)
   fail
 
 # Phase 0 reports update admission. Phases 1, 2, and 4 read after update,

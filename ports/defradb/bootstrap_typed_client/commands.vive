@@ -63,10 +63,9 @@ private fn write_document: write_document_signature
   typed_collection_get_visible(view, row, inclusive, previous) else absent
   if op == 7
     invoke document_inherit(previous, scratch, doc) else inherit_failed
-  drop previous, view
+  drop previous
   guard op == 1 -> occupied, publish
   absent:
-  drop(view)
   guard op == 1 else missing
   publish:
   source = &doc
@@ -79,7 +78,6 @@ private fn write_document: write_document_signature
   unavailable:
   code = 3
   drop_source:
-  drop(source)
   goto finish
   occupied:
   code = 8
@@ -90,7 +88,7 @@ private fn write_document: write_document_signature
   drop(doc)
   return
   inherit_failed:
-  drop previous, view
+  drop previous
   code = 3
 
 # A batch member uses the same write checks and reason codes as a single write.
@@ -134,10 +132,8 @@ private fn apply_batch(edit collection, schema, edit body, edit count, edit scra
   view = &collection
   typed_collection_copy(view, ..) -> ready, unavailable
   unavailable:
-  drop(view)
   return 3
   ready:
-  drop(view)
   size = body.len
   at = 3
   on fail goto bad_frame
@@ -210,7 +206,6 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   query:
   view = &collection
   apply_query_with_schema(view, schema, body, selector, ..) else drop_view
-  drop(view)
   goto reply
   write:
   mutate(.., selector, body, scratch, code) else failed
@@ -225,10 +220,8 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   guard slot < 4 else missing_field
   view = &collection
   collection_field_value(view, selector, slot, 0, ..) else drop_view
-  drop(view)
   goto reply
   drop_view:
-  drop(view)
   goto failed
   malformed:
   code = 1

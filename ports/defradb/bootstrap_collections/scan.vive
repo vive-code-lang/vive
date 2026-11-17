@@ -87,12 +87,12 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
     remaining = ordinal + 0
     while try collection_next(view, selector, cursor, ..)
       if remaining == 0
-        drop view, registry
+        drop registry
         return
       cursor = handle + 1
       drop handle, present, value
       remaining -= 1
-    drop view, registry
+    drop registry
   fail
 
 # The CLI's reference entry exposes one scalar output at a time.

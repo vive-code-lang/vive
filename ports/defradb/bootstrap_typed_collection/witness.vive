@@ -39,7 +39,6 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bi
   refusal:
   accepted = 0
   release:
-  drop(view)
   if try invoke document_clear(input, three)
     drop(input)
     return
