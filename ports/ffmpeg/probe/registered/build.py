@@ -15,16 +15,18 @@ sys.path.insert(0, str(PORT))
 from avutil.local_exports import archive_exports
 
 GROUPS = {"sections": ("ffprobe_read_plan", "ffprobe_media_section", "ffprobe_mark_section", "ffprobe_resolve_sections"),
-          "read": ("ffprobe_packets",), "file": ("ffprobe_report",)}
+          "read": ("ffprobe_packets",), "file": ("ffprobe_report",), "entries": ("ffprobe_entries", "ffprobe_formatter", "ffprobe_dump_format")}
 ROOTS = tuple(root for roots in GROUPS.values() for root in roots)
-OBJECTS = ("fftools/ffprobe",)
+WRITERS = ("compact", "flat", "ini", "json", "xml")
+OBJECTS = ("fftools/ffprobe",) + tuple("fftools/textformat/tf_" + w for w in WRITERS)
 
 
 def library(out, compiler, cc, runtime):
     out.mkdir(parents=True, exist_ok=True)
     for header in HERE.glob("*.h"):
         shutil.copyfile(header, out / header.name)
-    groups = [(HERE / (name + ".vive"), roots, (HERE / (name + ".vive"),)) for name, roots in GROUPS.items()]
+    groups = [(HERE / (name + ".vive"), roots, tuple(HERE / (module + ".vive") for module in (("entries","sections") if name == "entries" else (name,)))) for name, roots in GROUPS.items()]
+    groups.append((HERE.parent / "text.vive", ("probe_escape_bytes", "probe_quote"), ()))
     return archive_exports(out, compiler, runtime, cc, "vive_ffprobe.h", "libvive_ffprobe.a", groups)
 
 

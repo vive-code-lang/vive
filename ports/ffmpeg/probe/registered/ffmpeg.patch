@@ -12,11 +12,12 @@
 +    libvive_ffprobe
      libgme
      libgsm
-@@ -7275,4 +7277,6 @@
+@@ -7275,4 +7277,7 @@
                              ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
  fi
 +enabled libvive_ffprobe && { require libvive_ffprobe vive_ffprobe.h vive_ffprobe_read_plan -lvive_ffprobe;
-+                            ffprobe_extralibs="$ffprobe_extralibs libvive_ffprobe_extralibs"; }
++                            ffprobe_extralibs="$ffprobe_extralibs libvive_ffprobe_extralibs";
++                            ffmpeg_extralibs="$ffmpeg_extralibs libvive_ffprobe_extralibs"; }
  enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
                                 require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
 --- a/fftools/ffprobe.c
@@ -122,7 +123,40 @@
 +#endif
  }
  
-@@ -3214,4 +3261,7 @@
+@@ -2813,6 +2860,26 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <entries_adapter.h>
++#endif
++
+ static int opt_show_entries(void *optctx, const char *opt, const char *arg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    const size_t n = strlen(arg);
++    uint8_t *tokens = av_malloc_array(n + 1, 2);
++    uint8_t stack[sizeof(ffprobe_projection) * 8];
++    AVDictionary *fields = NULL;
++    uint64_t result, unknown;
++    if (!tokens) {
++        av_log(NULL, AV_LOG_ERROR, "Missing section name for option '%s'\n", opt);
++        return AVERROR(EINVAL);
++    }
++    av_assert0(vive_ffprobe_entries((uintptr_t)&fields, FF_ARRAY_ELEMS(sections), (const uint8_t *)arg, n,
++                                   tokens + n + 1, n + 1, tokens, n + 1, stack, sizeof(stack), &result, &unknown));
++    if (unknown) av_log(NULL, AV_LOG_ERROR, "No match for section '%s'\n", tokens + n + 1);
++    av_free(tokens);
++    return unknown ? AVERROR(EINVAL) : (int)result;
++#else
+     const char *p = arg;
+     int ret = 0;
+@@ -2861,4 +2928,5 @@
+ 
+     return ret;
++#endif
+ }
+ 
+@@ -3214,4 +3282,7 @@
  static inline int check_section_show_entries(int section_id)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -130,13 +164,13 @@
 +#else
      const EntrySelection *selection = &selected_entries[section_id];
  
-@@ -3224,4 +3274,5 @@
+@@ -3224,4 +3295,5 @@
              return 1;
      return 0;
 +#endif
  }
  
-@@ -3264,4 +3315,10 @@
+@@ -3264,4 +3336,10 @@
          av_log_set_callback(log_callback);
  
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -147,3 +181,222 @@
 +#endif
      /* mark things to show, based on -show_entries */
      SET_DO_SHOW(CHAPTERS, chapters);
+@@ -3308,5 +3386,12 @@
+         goto end;
+     }
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t name_at, options_at;
++    av_assert0(vive_ffprobe_formatter((uint8_t *)output_format, strlen(output_format), &name_at, &options_at));
++    f_name = name_at == UINT64_MAX ? NULL : output_format + name_at;
++    buf = options_at == UINT64_MAX ? NULL : output_format + options_at;
++#else
+     f_name = av_strtok(output_format, "=", &buf);
++#endif
+     if (!f_name) {
+         av_log(NULL, AV_LOG_ERROR,
+@@ -3325,4 +3410,13 @@
+ 
+     if (data_dump_format) {
++#if CONFIG_LIBVIVE_FFPROBE
++        uint64_t dump;
++        if (!vive_ffprobe_dump_format((const uint8_t *)data_dump_format, strlen(data_dump_format), &dump)) {
++            av_log(NULL, AV_LOG_ERROR, "Unknown data dump format with name '%s'\n", data_dump_format);
++            ret = AVERROR(EINVAL);
++            goto end;
++        }
++        data_dump_format_id = dump ? AV_TEXTFORMAT_DATADUMP_BASE64 : AV_TEXTFORMAT_DATADUMP_XXD;
++#else
+         if (!strcmp(data_dump_format, "xxd")) {
+             data_dump_format_id = AV_TEXTFORMAT_DATADUMP_XXD;
+@@ -3334,4 +3428,5 @@
+             goto end;
+         }
++#endif
+     }
+ 
+--- a/fftools/textformat/tf_compact.c
++++ b/fftools/textformat/tf_compact.c
+@@ -30,4 +30,8 @@
+ #include "libavutil/opt.h"
+ #include "tf_internal.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <escape_adapter.h>
++#endif
+ 
+ 
+@@ -39,4 +43,7 @@
+ static const char *c_escape_str(AVBPrint *dst, const char *src, const char sep, void *log_ctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_escape(dst, src, 2, 1, (unsigned char)sep, 0);
++#else
+     const char *p;
+ 
+@@ -55,4 +62,5 @@
+     }
+     return dst->str;
++#endif
+ }
+ 
+@@ -62,4 +70,7 @@
+ static const char *csv_escape_str(AVBPrint *dst, const char *src, const char sep, void *log_ctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_escape(dst, src, 2, 2, (unsigned char)sep, 0);
++#else
+     char meta_chars[] = { sep, '"', '\n', '\r', '\0' };
+ 
+@@ -77,4 +88,5 @@
+         av_bprint_chars(dst, '"', 1);
+     return dst->str;
++#endif
+ }
+ 
+--- a/fftools/textformat/tf_flat.c
++++ b/fftools/textformat/tf_flat.c
+@@ -30,4 +30,8 @@
+ #include "libavutil/opt.h"
+ #include "tf_internal.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <escape_adapter.h>
++#endif
+ 
+ /* Flat output */
+@@ -69,4 +73,7 @@
+ static const char *flat_escape_key_str(AVBPrint *dst, const char *src, const char sep)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_escape(dst, src, 3, 0, (unsigned char)sep, 1);
++#else
+     const char *p;
+ 
+@@ -80,8 +87,12 @@
+     }
+     return dst->str;
++#endif
+ }
+ 
+ static const char *flat_escape_value_str(AVBPrint *dst, const char *src)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_escape(dst, src, 3, 0, 0, 0);
++#else
+     const char *p;
+ 
+@@ -98,4 +109,5 @@
+     }
+     return dst->str;
++#endif
+ }
+ 
+--- a/fftools/textformat/tf_ini.c
++++ b/fftools/textformat/tf_ini.c
+@@ -30,4 +30,8 @@
+ #include "libavutil/opt.h"
+ #include "tf_internal.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <escape_adapter.h>
++#endif
+ 
+ /* Default output */
+@@ -60,4 +64,7 @@
+ static char *ini_escape_str(AVBPrint *dst, const char *src)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_escape(dst, src, 4, 0, 0, 0);
++#else
+     int i = 0;
+     char c;
+@@ -85,4 +92,5 @@
+     }
+     return dst->str;
++#endif
+ }
+ 
+--- a/fftools/textformat/tf_json.c
++++ b/fftools/textformat/tf_json.c
+@@ -29,4 +29,8 @@
+ #include "libavutil/opt.h"
+ #include "tf_internal.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <escape_adapter.h>
++#endif
+ 
+ /* JSON output */
+@@ -62,4 +66,11 @@
+ static const char *json_escape_str(AVBPrint *dst, const char *src, void *log_ctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    if (!src) {
++        av_log(log_ctx, AV_LOG_WARNING, "Cannot escape NULL string, returning NULL\n");
++        return NULL;
++    }
++    return ff_vive_probe_escape(dst, src, 1, 0, 0, 0);
++#else
+     static const char json_escape[] = { '"', '\\', '\b', '\f', '\n', '\r', '\t', 0 };
+     static const char json_subst[]  = { '"', '\\',  'b',  'f',  'n',  'r',  't', 0 };
+@@ -83,4 +94,5 @@
+     }
+     return dst->str;
++#endif
+ }
+ 
+--- a/fftools/textformat/tf_xml.c
++++ b/fftools/textformat/tf_xml.c
+@@ -27,4 +27,8 @@
+ #include "libavutil/opt.h"
+ #include "tf_internal.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <escape_adapter.h>
++#endif
+ 
+ /* XML output */
+@@ -112,6 +116,10 @@
+             AVBPrint buf;
+             av_bprint_init(&buf, 1, AV_BPRINT_SIZE_UNLIMITED);
++#if CONFIG_LIBVIVE_FFPROBE
++            ff_vive_probe_escape(&buf, section->get_type(data), 5, 0, 0, 0);
++#else
+             av_bprint_escape(&buf, section->get_type(data), NULL,
+                              AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
++#endif
+             writer_printf(wctx, " type=\"%s\"", buf.str);
+         }
+@@ -160,6 +168,10 @@
+         xml->indent_level++;
+         XML_INDENT();
++#if CONFIG_LIBVIVE_FFPROBE
++        ff_vive_probe_escape(&buf, key, 5, 0, 0, 0);
++#else
+         av_bprint_escape(&buf, key, NULL,
+                          AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
++#endif
+         writer_printf(wctx, "<%s key=\"%s\"",
+                       section->element_name, buf.str);
+@@ -169,6 +181,10 @@
+             writer_printf(wctx, " value=\"%"PRId64"\"/>\n", num);
+         } else {
++#if CONFIG_LIBVIVE_FFPROBE
++            ff_vive_probe_escape(&buf, str, 5, 0, 0, 0);
++#else
+             av_bprint_escape(&buf, str, NULL,
+                              AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
++#endif
+             writer_printf(wctx, " value=\"%s\"/>\n", buf.str);
+         }
+@@ -181,6 +197,10 @@
+             writer_printf(wctx, "%s=\"%"PRId64"\"", key, num);
+         } else {
++#if CONFIG_LIBVIVE_FFPROBE
++            ff_vive_probe_escape(&buf, str, 5, 0, 0, 0);
++#else
+             av_bprint_escape(&buf, str, NULL,
+                              AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
++#endif
+             writer_printf(wctx, "%s=\"%s\"", key, buf.str);
+         }

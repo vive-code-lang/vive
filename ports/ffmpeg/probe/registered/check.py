@@ -67,6 +67,8 @@ def check(app, build, work):
         ["-select_streams","a:0","-count_frames","-show_entries","stream=nb_read_frames"],
         ["-show_entries","stream=index", "-show_entries","frame=pts:stream=codec_type"],
         ["-show_entries","packet_side_data:frame_side_data:stream_tags:format_tags"],
+        ["-show_entries","'stream' = 'index',codec_name: packet=pts, 'flags' ", "-read_intervals","%+#3"],
+        ["-show_entries","stream_tags='language','an\\,unknownkey': format_tags=title"],
         ["-show_entries","format_tags=title:packet=flags,data","-show_data","-data_dump_format","base64","-read_intervals","%+#2"],
         ["-show_entries","program:program_stream=index,codec_name:stream_group"],
     ]
