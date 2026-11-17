@@ -144,7 +144,8 @@ logical-value = expression ;
 logical-field-offset = "edit", CORE-NAME | expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
 logical-condition = expression | "try", [ "invoke" ], frame-word, frame-arguments ;
-logical-line = ( "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
+logical-line = ( [ "invoke" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
+                 | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, expression

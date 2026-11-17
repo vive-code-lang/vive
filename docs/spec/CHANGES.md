@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 250 / contract 262 — standalone frame operands
+
+S-FRAME-001 permits whitespace-separated place operands on standalone operations and calls. Explicit outputs, error payloads, forwarded ranges and the originating frame are unchanged.
+
 ## Draft 249 / contract 261 — statement fragments
 
 S-FRAME-001 admits local and imported statement fragments in the caller’s lexical scope. Expansion preserves the caller’s ownership and failure obligations and rejects recursive references.
@@ -4409,3 +4413,5 @@ Interface review at `223926a284c920b774468355e7977d194cefa700`: S-FRAME-001 eval
 Interface review at `ab0b244bb357c9f950c5d6995668775f6507c7da`: Reviewed S-FRAME-001 lexical procedure namespaces, Core caller linkage and 383 production modules
 
 Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME-001 statement fragments, nested caller recovery and native ownership
+
+Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering
