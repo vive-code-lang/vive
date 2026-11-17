@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 Part 2 visual sequence, object, object layer, GOP and VOP syntax.
+places: word
+arithmetic wrapping
+extern c emit writer width value = ff_vive_mp4v_put
+extern c position writer -> count = ff_vive_mp4v_put_count
+extern c stream_info job -> writer advanced profile level = ff_vive_mp4v_stream_info
+extern c gop_info job -> pts reordered other num den closed = ff_vive_mp4v_gop_info
+extern c save_clock job time = ff_vive_mp4v_save_base
+extern c aspect_info job -> code = ff_vive_mp4v_aspect
+extern c reduce_aspect job -> num den = ff_vive_mp4v_reduce
+extern c vol_info job -> delay den width height progressive quant quarter rtp partitions bitexact old_increment = ff_vive_mp4v_vol_info
+extern c set_increment job n = ff_vive_mp4v_set_increment
+extern c matrix job inter = ff_vive_mp4v_matrix
+extern c identification job = ff_vive_mp4v_ident
+extern c frame_info job -> picture global loose number partitioned = ff_vive_mp4v_frame_info
+extern c set_partitions job enabled = ff_vive_mp4v_set_partitioned
+extern c clock_info job -> time den last increment_bits = ff_vive_mp4v_clock_info
+extern c frame_tools job -> rounding progressive top alternate qp forward backward = ff_vive_mp4v_frame_tools
+extern c report_clock job count = ff_vive_mp4v_clock_error
+
+private fn divmod_floor value base -> quotient remainder
+  if value >> 63
+    m = 0 - value
+    r = m % base
+    q = 0 - (m / base)
+    if r return q - 1, base - r
+    return q, 0
+  return value / base, value % base
+
+fn mp4v_stuff writer
+  count = position(writer)?
+  n = 8 - (count & 7)
+  bits = (1 << (n - 1)) - 1
+  emit writer n bits ?
+
+fn mp4v_encoder_clock time denominator -> base
+  divmod_floor time denominator q remainder ?
+  return q
+
+fn mp4v_write_gop job
+  stream_info job writer advanced profile level ?
+  gop_info job pts reordered other num den closed ?
+  if reordered && (other ^ 0x8000000000000000) < (pts ^ 0x8000000000000000)
+    pts = other
+  units = pts * num
+  divmod_floor units den seconds remainder ?
+  save_clock job seconds ?
+  divmod_floor seconds 86400 day t ?
+  emit writer 32 0x1b3 ?
+  bits = t / 3600
+  emit writer 5 bits ?
+  bits = (t / 60) % 60
+  emit writer 6 bits ?
+  emit writer 1 1 ?
+  bits = t % 60
+  emit writer 6 bits ?
+  emit writer 1 closed ?
+  emit writer 1 0 ?
+  mp4v_stuff writer ?
+
+fn mp4v_write_visual job
+  stream_info job writer advanced profile level ?
+  if profile == 0xffffffffffffffff
+    profile = if advanced then 15 else 0
+  if level == 0xffffffffffffffff
+    level = 1
+  both = (profile << 4) | level
+  version = if (both >> 4) == 15 then 5 else 1
+  emit writer 32 0x1b0 ?
+  emit writer 8 both ?
+  emit writer 32 0x1b5 ?
+  emit writer 1 1 ?
+  emit writer 4 version ?
+  emit writer 3 1 ?
+  emit writer 4 1 ?
+  emit writer 1 0 ?
+  mp4v_stuff writer ?
+
+fn mp4v_write_vol job object layer
+  stream_info job writer advanced profile level ?
+  vol_info job delay den width height progressive quant quarter rtp partitions bitexact old_increment ?
+  bits = 0x100 + object
+  emit writer 32 bits ?
+  bits = 0x120 + layer
+  emit writer 32 bits ?
+  emit writer 1 0 ?
+  bits = if advanced then 17 else 1
+  emit writer 8 bits ?
+  emit writer 1 1 ?
+  bits = if advanced then 5 else 1
+  emit writer 4 bits ?
+  emit writer 3 1 ?
+  aspect = aspect_info(job)?
+  emit writer 4 aspect ?
+  if aspect == 15
+    reduce_aspect job num scale ?
+    emit writer 8 num ?
+    emit writer 8 scale ?
+  emit writer 1 1 ?
+  emit writer 2 1 ?
+  emit writer 1 delay ?
+  emit writer 1 0 ?
+  emit writer 2 0 ?
+  emit writer 1 1 ?
+  emit writer 16 den ?
+  increment = max(old_increment, 1)
+  set_increment job increment ?
+  emit writer 3 5 ?
+  emit writer 13 width ?
+  emit writer 1 1 ?
+  emit writer 13 height ?
+  emit writer 1 1 ?
+  bits = !progressive
+  emit writer 1 bits ?
+  emit writer 1 1 ?
+  sprite_width = if advanced then 2 else 1
+  emit writer sprite_width 0 ?
+  emit writer 1 0 ?
+  emit writer 1 quant ?
+  if quant
+    matrix job 0 ?
+    matrix job 1 ?
+  if advanced
+    emit writer 1 quarter ?
+  emit writer 1 1 ?
+  bits = !rtp
+  emit writer 1 bits ?
+  emit writer 1 partitions ?
+  if partitions
+    emit writer 1 0 ?
+  if advanced
+    emit writer 2 0 ?
+  emit writer 1 0 ?
+  mp4v_stuff writer ?
+  if !bitexact
+    emit writer 32 0x1b2 ?
+    identification job ?
+
+fn mp4v_write_picture job -> result
+  stream_info job writer advanced profile level ?
+  frame_info job picture global loose number partitioned ?
+  if picture == 1
+    if !global
+      if loose
+        mp4v_write_visual job ?
+      if loose || !number
+        mp4v_write_vol job 0 0 ?
+    mp4v_write_gop job ?
+  bits = partitioned && picture != 3
+  set_partitions job bits ?
+  emit writer 32 0x1b6 ?
+  bits = picture - 1
+  emit writer 2 bits ?
+  clock_info job time den last increment_bits ?
+  divmod_floor time den div frac ?
+  count = div - last
+  if count > 86400
+    report_clock job count ?
+    return 0xffffffea
+  while count
+    emit writer 1 1 ?
+    count -= 1
+  emit writer 2 1 ?
+  emit writer increment_bits frac ?
+  emit writer 2 3 ?
+  frame_tools job rounding progressive top alternate qp forward backward ?
+  if picture == 2
+    emit writer 1 rounding ?
+  emit writer 3 0 ?
+  if !progressive
+    emit writer 1 top ?
+    emit writer 1 alternate ?
+  emit writer 5 qp ?
+  if picture != 1
+    emit writer 3 forward ?
+  if picture == 3
+    emit writer 3 backward ?
+  return 0

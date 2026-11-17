@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 Part 2 resynchronization and bidirectional time scaling.
+places: word
+arithmetic wrapping
+fn mp4v_prefix picture forward backward -> length
+  if picture == 1 return 16
+  if picture in [2, 4] return forward + 15
+  if picture == 3 return max(2, max(forward, backward)) + 15
+  return 0xffffffffffffffff
+
+fn mp4v_scan src:bytes, found previous -> result active next
+  state, inside, i = previous, found, 0
+  if inside && !src.len return 0, inside, state
+  while i < src.len
+    state = ((state << 8) | src[i]) & 0xffffffff
+    if inside
+      if (state >> 8) == 1 && !(state in [0x1b7, 0x1b8])
+        return i - 3, 0, 0xffffffff
+    else
+      if state == 0x1b6
+        inside = 1
+    i += 1
+  return 0xffffffffffffff9c, inside, state
+
+private fn trunc_div value scale -> quotient
+  sign = value >> 63
+  mag = if sign then 0 - value else value
+  q = mag / scale
+  return if sign then 0 - q else q
+
+fn mp4v_scale_table edit table:mutbytes, size big pb pp
+  i = 0
+  while i < size
+    delta = i - (size >> 1)
+    a = trunc_div(delta * pb, pp)?
+    b = trunc_div(delta * (pb - pp), pp)?
+    table.u16(big)[i << 1] = a & 0xffff
+    table.u16(big)[(size + i) << 1] = b & 0xffff
+    i += 1
+
+fn mp4v_motion_component table:bytes, predictor delta size big pb pp use_table -> forward backward
+  idx = predictor + (size >> 1)
+  if use_table && idx < size
+    left = sext(table.u16(big)[idx << 1], 16)
+    right = sext(table.u16(big)[(idx + size) << 1], 16)
+  else
+    left = trunc_div(predictor * pb, pp)?
+    right = trunc_div(predictor * (pb - pp), pp)?
+  first = left + delta
+  return first, if delta then first - predictor else right
+
+fn mp4v_motion_kind shape workaround quarter -> entries type flags duplicate
+  if shape & 64 return 4, 1, 0x3140, 0
+  if shape & 128 return 2, 3, 0x3190, 0
+  chosen = if workaround || !quarter then 0 else 1
+  return 1, chosen, 0x3108, 1
+
+fn mp4v_field_times field lane top pp pb -> output_pp output_pb
+  shift = if top then lane - field else field - lane
+  return (pp + shift) & 65535, (pb + shift) & 65535
+
+fn mp4v_clean_ranges x y height luma_stride chroma_stride -> ybase uvbase vbase ysize uvsize
+  l = (2 * y - 1) * luma_stride + 2 * x - 1
+  u = 2 * height * luma_stride + y * chroma_stride + x - 1
+  return l, u, u + chroma_stride * (height + 1), 2 * luma_stride + 1, chroma_stride + 1
