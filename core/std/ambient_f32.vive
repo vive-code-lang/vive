@@ -22,7 +22,7 @@ fn ambient_f32_trunc_i32(edit x:f32) -> result
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
 fn ambient_f32_round_i32(edit x:f32) -> result
   let scale padded rounded:f32
-  fp.bits(bits, x)
+  bits = x.bits
   if 0x4b000000 > (bits & 0x7fffffff)
     bits = bits & 0x80000000 | 0x4b000000
     fp.from_bits(scale, bits) ?
@@ -37,7 +37,7 @@ fn ambient_f32_round_i32(edit x:f32) -> result
 fn ambient_f32_unit_scale(factor, edit fraction:f32) -> result
   let bits, scale product:f32
   guard factor <= 2147483520
-  fp.bits(bits, fraction)
+  bits = fraction.bits
   if bits != 0x80000000
     guard bits <= 0x3f800000
   invoke from_u32(factor, scale) ?
