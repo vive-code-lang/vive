@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A rule carries only the coefficients its arithmetic needs. Byte and channel
+# block rules retain integer division at the prescribed point in the framing.
+static for (codec, mode, a, b, c, d) in [
+  (adpcm_adx,fixed,32,0,0,0), (adpcm_ima_qt,fixed,64,0,0,0), (adpcm_ea_xas,fixed,128,0,0,0),
+  (amr_nb,fixed,160,0,0,0), (evrc,fixed,160,0,0,0), (gsm,fixed,160,0,0,0),
+  (qcelp,fixed,160,0,0,0), (ra_288,fixed,160,0,0,0), (amr_wb,fixed,320,0,0,0),
+  (gsm_ms,fixed,320,0,0,0), (mp1,fixed,384,0,0,0), (atrac1,fixed,512,0,0,0),
+  (atrac3,counted,1024,0,0,0), (atrac9,counted,1024,0,0,0), (atrac3p,fixed,2048,0,0,0),
+  (mp2,fixed,1152,0,0,0), (musepack7,fixed,1152,0,0,0), (ac3,fixed,1536,0,0,0), (ftr,fixed,1024,0,0,0),
+  (tta,rate,256,245,0,0), (dst,rate,588,44100,0,0), (binkaudio_dct,bink,0,0,0,0),
+  (mp3,mp3,0,0,0,0), (sipr,sipr,0,0,0,0), (ilbc,ilbc,0,0,0,0),
+  (truespeech,byte_blocks,32,240,0,0), (nellymoser,byte_blocks,64,256,0,0),
+  (ra_144,byte_blocks,20,160,0,0), (aptx,byte_blocks,4,4,0,0), (aptx_hd,byte_blocks,6,4,0,0),
+  (adpcm_g726,coded_bits,0,0,0,0), (adpcm_g726le,coded_bits,0,0,0,0),
+  (fastaudio,channel_blocks,40,256,0,0), (adpcm_ima_moflex,channel_blocks,128,256,4,0),
+  (adpcm_afc,channel_blocks,9,16,0,0), (adpcm_n64,channel_blocks,9,16,0,1),
+  (adpcm_psx,channel_blocks,16,28,0,1), (adpcm_dtk,channel_blocks,16,28,0,1),
+  (pcm_lxf,channel_blocks,5,2,0,0), (adpcm_psxc,psxc,0,0,0,0),
+  (adpcm_4xm,scaled,2,0,4,0), (adpcm_ima_acorn,scaled,2,0,4,0),
+  (adpcm_ima_dat4,scaled,2,0,4,0), (adpcm_ima_iss,scaled,2,0,4,0),
+  (adpcm_ima_pda,scaled,2,0,4,0), (adpcm_ima_smjpeg,scaled,2,4,0,0),
+  (interplay_dpcm,scaled,1,6,1,0), (roq_dpcm,scaled,1,8,0,0),
+  (xan_dpcm,scaled,1,0,2,0), (mace3,scaled,3,0,0,0), (mace6,scaled,6,0,0,0),
+  (iac,scaled,4,0,0,0), (imc,scaled,4,0,0,0), (adpcm_ima_amv,amv,0,0,0,0),
+  (adpcm_thp,thp,0,0,0,0), (adpcm_thp_le,thp,0,0,0,0), (adpcm_xa,xa,0,0,0,0),
+  (sol_dpcm,sol,0,0,0,0), (adpcm_ima_xbox,ima_xbox,0,0,0,0),
+  (adpcm_ima_wav,ima_wav,0,0,0,0), (adpcm_ima_dk3,dk3,0,0,0,0),
+  (adpcm_ima_dk4,block_header,4,2,1,0), (adpcm_ima_rad,block_header,4,2,0,0),
+  (adpcm_ms,block_header,7,2,2,0), (adpcm_mtaf,mtaf,0,0,0,0), (adpcm_xmd,xmd,0,0,0,0),
+  (pcm_dvd,dvd,0,0,0,0), (pcm_bluray,bluray,0,0,0,0), (s302m,s302,0,0,0,0),
+  (wmav1,wma,0,0,0,0), (wmav2,wma,0,0,0,0)
+]
+  table packet_{codec}__{mode} u32
+    a b c d
+  end
