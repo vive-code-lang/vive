@@ -520,3 +520,37 @@
 /logical-patterns/set-ranges.txt
 /logical-patterns/workers.json
 # end
+
+# evidence-2026-11-05/logical-surface-tiles-20261117.tar.gz
+/logical-tiles/count.txt
+/logical-tiles/rectangle/clock.c
+/logical-tiles/rectangle/compact/after.c
+/logical-tiles/rectangle/compact/before.c
+/logical-tiles/rectangle/guard.c
+/logical-tiles/rectangle/measure.py
+/logical-tiles/rectangle/measured.json
+/logical-tiles/rectangle/packed/after.c
+/logical-tiles/rectangle/packed/before.c
+/logical-tiles/rectangle/rows/after.c
+/logical-tiles/rectangle/rows/before.c
+/logical-tiles/rectangle/transpose/after.c
+/logical-tiles/rectangle/transpose/before.c
+/logical-tiles/rectangle/transpose_api.h
+/logical-tiles/rectangle/xeon.json
+/logical-tiles/roots.txt
+/logical-tiles/shared-tiles/clock.c
+/logical-tiles/shared-tiles/compact/after.c
+/logical-tiles/shared-tiles/compact/before.c
+/logical-tiles/shared-tiles/guard.c
+/logical-tiles/shared-tiles/measure.py
+/logical-tiles/shared-tiles/measured.json
+/logical-tiles/shared-tiles/packed/after.c
+/logical-tiles/shared-tiles/packed/before.c
+/logical-tiles/shared-tiles/rows/after.c
+/logical-tiles/shared-tiles/rows/before.c
+/logical-tiles/shared-tiles/transpose/after.c
+/logical-tiles/shared-tiles/transpose/before.c
+/logical-tiles/shared-tiles/transpose_api.h
+/logical-tiles/shared-tiles/xeon.json
+/logical-tiles/workers.json
+# end

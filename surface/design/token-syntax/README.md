@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/b3d4a26568c096244e181545a29e2fc3078c832e), the eligible corpus uses **690,135 tokens**, or **1.227×** as compact as Core. Reaching 2× requires removing **266,694 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,336 tokens against 7,962 in Core, or 1.84×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/2f14f5f891b27f30aa1f62404a0c13237a8915af), the eligible corpus uses **689,023 tokens**, or **1.229×** as compact as Core. Reaching 2× requires removing **265,582 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,336 tokens against 7,962 in Core, or 1.84×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
 | Stdlib | 136 | 194,810 | 151,279 |
 | DefraDB | 139 | 125,247 | 106,573 |
-| FFmpeg | 407 | 526,826 | 432,283 |
+| FFmpeg | 407 | 526,826 | 431,171 |
 
-Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. All 36 suite worker exports match the preceding qualified generated C. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges the shared transpose module once across its importers, including its 1,272 eligible tokens. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. All 36 suite worker exports match the preceding qualified generated C. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 
