@@ -4059,5 +4059,15 @@
       "inventory": "docs/artifacts/inventories/source-checkpoint-auxiliary-12d00d418.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "public-numeric-schemes-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "public-numeric-schemes-linux-20261117.tar.gz",
+      "bytes": 468832,
+      "directory": ".research-cache/evidence/pattern-in-scope/public-numeric-schemes-linux-20261117",
+      "inventory": "docs/artifacts/inventories/public-numeric-schemes-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -102,3 +102,11 @@ The [regression follow-up](https://github.com/vive-code-lang/vive/issues/459) pr
 future bounded replays should log each test identity and preserve timeout results.
 No owned Cargo target was created. The Lean build cache is retained for continued
 compiler work.
+
+## Retained evidence
+
+The [compact result](../../../../docs/research/results/public-numeric-schemes-linux-20261117.json)
+links verified private evidence group370, exact source/tool pins and restoration
+instructions. Upload, fresh download, every member, isolated restore and both
+optimized saved-reader checks exit 0. These inspect retained evidence; they do
+not rerun the compiler or turn the incomplete full into a pass.

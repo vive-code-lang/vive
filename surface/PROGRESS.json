@@ -602,7 +602,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Public Source numeric schemes implemented and finite focused/runtime/editor gates passed; D276/evidence370 publication pending. Broad full timed out incomplete, separate issue459.",
+    "status": "Public Source numeric schemes finite focused/runtime/editor gates passed; paired D276 static checks and verified evidence370 ready for publication. Incomplete broad regression remains open under459.",
     "current_Core": {
       "source_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
       "build_exit": 0,
@@ -1743,7 +1743,9 @@
       "editor_methods": 2,
       "editor_exit": 0,
       "editor_runtime": "not-run",
-      "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md"
+      "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md",
+      "evidence": "docs/research/results/public-numeric-schemes-linux-20261117.json",
+      "retention_group": 370
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",

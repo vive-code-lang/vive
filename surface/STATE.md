@@ -35,10 +35,10 @@ The earlier2917full remains source757f1c83f/tools45a7. No Cargo target was creat
 ## Publication and next action
 
 D276/C288 describes Source-only public schemes and unchanged Core lowering.
-Both generated editions/static checks must pass before publication. Existing
+Both generated editions/static checks pass0 with886reviewed sources. Existing
 Interface/Context reader paths are added deliberately to source-review coverage.
-Combined evidence370 is being verified privately; do not claim it retained until
-all actual upload/download/reader checks finish. Source/runtime/saved-reader and
+Combined evidence370 is verified privately: upload/download/every member/isolated
+restore and optimized saved-reader checks pass0. Source/runtime/saved-reader and
 incomplete-full receipts keep their exact separate pins.
 
 Last verified remote checkpoint:384846f3a8221bcc443689118546e86d8b42af4b.
