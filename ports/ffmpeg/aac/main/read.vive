@@ -1,46 +1,23 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import ../config_bits.vive
+import ../syntax_bits.vive
+places: word
+arithmetic wrapping
 
 # Maximum prediction bands by the AAC sampling-frequency index.
 table aac_main_sfb u8
   33 33 38 40 40 40 41 41 37 37 37 34 34
 end
 
-fn aac_main_read(edit src:bytes, start:word, edit cap:word, rate max_sfb previous:word, used:mutbytes) -> cursor:word, group:word, invalid:word
-  let pos width reset code n i bit:word
-  pos = start
-  width = 1
-  invoke m4a_read(src, pos, cap, width, reset) ?
-  guard reset == 0 -> unchanged, read_group
-  unchanged:
+fn aac_main_read reader rate max_sfb previous:word, used:mutbytes -> group invalid
   code = previous
-  goto bands
-  read_group:
-  width = 5
-  invoke m4a_read(src, pos, cap, width, code) ?
-  guard code == 0 -> bad, nonzero
-  nonzero:
-  guard code < 31 else bad
-  bands:
-  n = rate
-  invoke aac_main_sfb(n) ?
-  select.lt(n, n, max_sfb, n, max_sfb)
-  i = 0
-  width = 1
-  loop:
-  guard i < n else done
-  invoke m4a_read(src, pos, cap, width, bit) ?
-  used[i] = bit
-  i = i +% 1
-  drop(bit)
-  goto loop
-  bad:
-  cursor = pos
-  group = code
-  invalid = 1
-  return
-  done:
-  cursor = pos
-  group = code
-  invalid = 0
-  return
+  reset = aac_syntax_bits(reader, 1)?
+  if reset
+    code = aac_syntax_bits(reader, 5)?
+    if !code || 30 < code
+      return code, 1
+  count = aac_main_sfb[rate]
+  if max_sfb < count
+    count = max_sfb
+  for band in 0..count
+    used[band] = aac_syntax_bits(reader, 1)?
+  return code, 0
