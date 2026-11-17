@@ -1,5 +1,5 @@
 {
-  "status": "finite-normal-edit-core-transaction-pass-native-pending",
+  "status": "finite-normal-editor-core-and-saved-phase-runtime-pass",
   "source": "9e6d4027cb37849cf9c3972ab651ebb3afd70da0",
   "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
   "actual_exit": 0,
@@ -24,9 +24,26 @@
     "Core admission passes both clients/call modes after edit and restoration",
     "Original graph bytes, APIs and revisions restored exactly"
   ],
-  "runtime": "Not run by normal-tools receiver; saved phase runtime qualification pending",
+  "runtime": {
+    "source": "35f39076ef6e01a3acd86c253f1f31d25589ff91",
+    "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
+    "actual_exit": 0,
+    "commands": 322,
+    "command_exits": {
+      "0": 302,
+      "1": 20
+    },
+    "reference": 40,
+    "native": 80,
+    "cells": 20,
+    "retired_executables": 40,
+    "retired_logical": 1127520,
+    "retired_allocated": 1228800,
+    "scope": "Actual candidate editor snapshots across4phases/2clients/callmodes; fresh narrowedcontrol runtime-only. Two reused actor stimuli, not40independent histories."
+  },
   "limits": [
     "No complete agent costs or general editor correctness claim",
     "No fresh full suite, captured-worker/facts basis, native theorem or new compiler semantics"
-  ]
+  ],
+  "retention": "In progress"
 }

@@ -4673,8 +4673,13 @@ The separate public gate at `c4e3e97f0` / tools `876cc78d8` passes 590 expected
 command statuses, 104 Reference / 208 full native observations over 13 reused
 contexts, two clients, both call modes and O0/O2. Eight exact APIs, four checked
 provider-bound contexts and distinct native-entry/grant refusals pass. These are
-finite public-boundary results; private-profile receipts remain separate. No complete agent-cost, performance
-or native-refinement claim follows from sharing the policy.
+finite public-boundary results; private-profile receipts remain separate. A separate normal editor gate passes 39 expected statuses and replays four
+actual saved candidate phases through 40 Reference / 80 native observations at
+`35f39076e`, including stale refusal, A-only editing and restoration. A fresh
+narrowed control has a distinct pre-flush argument-failure history. These finite
+transactions do not establish general editor correctness or captured facts-basis
+authority. No complete agent-cost, performance or native-refinement claim follows
+from sharing the policy.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

@@ -380,7 +380,8 @@
         "scope": "Public authored Source-only counterpart of S-MODULE-015 with identical exact stored mapping/one explicit take/scalar-extra/output/one finalized owner per arm conditions. Closed qualified public schemas and imported policy identity; two scalar clients may reuse one settlement body. No incoming inference, extra owners, nested/borrowed/pending payloads, carrier outputs, owning-input alias or native owner ABI.",
         "core_compatibility": "Existing typed calls, consumed-input exit masks, stored variants and original selected finalizers. No Core instruction, representation, ABI, grant or proof change; visibility grants no provider rebinding/private finalizer authority.",
         "evidence_limits": "71 focused methods pass on first attempt. At c4e3e97f0/tools876cc78d8,590commands have expected statuses574zero8trust1/8native-entry2;104Reference/208completeNativeJSON observations reuse13contexts through2clients/treatments/callmodes/O0O2. Eight APIs and4provider-bound read contexts pass; no complete edit/freshness/cost gate, current full-suite, native theorem or performance claim. Earlier2835full at7b3c/e6ffd is separate.",
-        "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json"
+        "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json",
+        "editor_qualification": "surface/tests/modules/public-owning-consumers/EDITOR-QUALIFIED.json"
       }
     },
     {
@@ -1239,7 +1240,8 @@
         "scope": "Public authored Source-only counterpart of S-MODULE-015 with identical exact stored mapping/one explicit take/scalar-extra/output/one finalized owner per arm conditions. Closed qualified public schemas and imported policy identity; two scalar clients may reuse one settlement body. No incoming inference, extra owners, nested/borrowed/pending payloads, carrier outputs, owning-input alias or native owner ABI.",
         "core_compatibility": "Existing typed calls, consumed-input exit masks, stored variants and original selected finalizers. No Core instruction, representation, ABI, grant or proof change; visibility grants no provider rebinding/private finalizer authority.",
         "evidence_limits": "71 focused methods pass on first attempt. At c4e3e97f0/tools876cc78d8,590commands have expected statuses574zero8trust1/8native-entry2;104Reference/208completeNativeJSON observations reuse13contexts through2clients/treatments/callmodes/O0O2. Eight APIs and4provider-bound read contexts pass; no complete edit/freshness/cost gate, current full-suite, native theorem or performance claim. Earlier2835full at7b3c/e6ffd is separate.",
-        "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json"
+        "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json",
+        "editor_qualification": "surface/tests/modules/public-owning-consumers/EDITOR-QUALIFIED.json"
       }
     },
     {
@@ -7023,7 +7025,8 @@
       "scope": "Public authored Source-only counterpart of S-MODULE-015 with identical exact stored mapping/one explicit take/scalar-extra/output/one finalized owner per arm conditions. Closed qualified public schemas and imported policy identity; two scalar clients may reuse one settlement body. No incoming inference, extra owners, nested/borrowed/pending payloads, carrier outputs, owning-input alias or native owner ABI.",
       "core_compatibility": "Existing typed calls, consumed-input exit masks, stored variants and original selected finalizers. No Core instruction, representation, ABI, grant or proof change; visibility grants no provider rebinding/private finalizer authority.",
       "evidence_limits": "71 focused methods pass on first attempt. At c4e3e97f0/tools876cc78d8,590commands have expected statuses574zero8trust1/8native-entry2;104Reference/208completeNativeJSON observations reuse13contexts through2clients/treatments/callmodes/O0O2. Eight APIs and4provider-bound read contexts pass; no complete edit/freshness/cost gate, current full-suite, native theorem or performance claim. Earlier2835full at7b3c/e6ffd is separate.",
-      "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json"
+      "qualification": "surface/tests/modules/public-owning-consumers/QUALIFIED.json",
+      "editor_qualification": "surface/tests/modules/public-owning-consumers/EDITOR-QUALIFIED.json"
     }
   }
 }

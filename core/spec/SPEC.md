@@ -318,6 +318,10 @@ passes 71 methods; the separate public gate at `c4e3e97f0` / tools `876cc78d8`
 passes 104 Reference / 208 native observations over 13 retained contexts through
 two clients. Existing typed Core calls and selected cleanup are unchanged;
 this is finite evidence, not general frontend/native correspondence.
+The separate normal Source editor/saved-phase gate records stale refusal,
+restoration and 40 Reference / 80 native observations at `35f39076e`. It changes
+no Core admission, ABI or provider grant and proves no general editor/native
+correspondence.
 [Surface public-policy rule](../../surface/spec/SPEC.md#s-module-016).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)

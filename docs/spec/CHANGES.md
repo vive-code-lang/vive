@@ -4507,3 +4507,10 @@ Interface review at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`: Reviewed S-MODUL
 Interface review at `0999ace92e40e8c7dd899fab5d49232480e05242`: Reviewed S-OUTCOME-014 explicit return normalization, authored statement sites, arm/spawn nesting budgets and unchanged return/selected cleanup lowering
 
 Interface review at `c4e3e97f09fc295b24a2a580b814f2f22621fd59`: Reviewed S-MODULE-016 public Source-only policy admission, root/imported publicNames, exact stored mapping and existing closed APIs, transfer/finalizer authority and native S_ENTRY without Core ABI changes
+
+Editorial evidence follow-up to D256/C268: shared-policy normal edit/Core gate
+passes 39 expected statuses at `9e6d4027c`; actual candidate saved-phase replay
+plus a separate narrowed control passes 40 Reference / 80 native observations at
+`35f39076e`. Input-evaluation/finalizer rules and Core contracts are unchanged;
+no edition/contract bump or interface-lock refresh is required for these finite
+receipts. General editor, captured-basis, cost and native-proof limits remain.
