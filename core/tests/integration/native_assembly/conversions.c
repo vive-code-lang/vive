@@ -25,6 +25,17 @@ static long long (*volatile abi_rint)(double) = llrint;
 #endif
 #endif
 
+#if !defined(VIVE_DISABLE_ASM) && ( \
+    (defined(__riscv) && defined(__LP64__) && defined(__riscv_flen)) || \
+    (defined(__arm__) && defined(__ARM_FP) && defined(__ARM_EABI__)) || \
+    (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
+    (defined(__mips64) && defined(__mips_hard_float) && defined(__mips_isa_rev)) || \
+    (defined(__i386__) && defined(__SSE2__)))
+static int32_t abi_signed_word(float input) { return (int32_t)input; }
+static int32_t (*volatile abi_signed_cast)(float) = abi_signed_word;
+#define COMPARE_SIGNED_F32 1
+#endif
+
 static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, int raised)
 {
     const uint64_t sentinel = UINT64_C(0xade1cafeed);
@@ -32,6 +43,19 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     feclearexcept(FE_ALL_EXCEPT);
     feraiseexcept(FE_DIVBYZERO);
     bool ok = vive_convert(width, op, bits, &out);
+#ifdef COMPARE_SIGNED_F32
+    if (width == 32 && op == 0) {
+        int flags = fetestexcept(FE_ALL_EXCEPT);
+        uint32_t low = (uint32_t)bits;
+        float input;
+        memcpy(&input, &low, sizeof(input));
+        feclearexcept(FE_ALL_EXCEPT);
+        feraiseexcept(FE_DIVBYZERO);
+        value = abi_signed_cast(input);
+        assert(ok && out == (uint64_t)value && flags == fetestexcept(FE_ALL_EXCEPT));
+        return;
+    }
+#endif
 #if defined(COMPARE_ABI_ROUNDING) && !defined(VIVE_DISABLE_ASM)
     if (op == 2) {
         int flags = fetestexcept(FE_ALL_EXCEPT);
