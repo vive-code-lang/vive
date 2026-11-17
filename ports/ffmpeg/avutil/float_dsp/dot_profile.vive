@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import dot.vive
+places: word
+arithmetic wrapping
+
+# Distinguish the installed reduction trees with finite signed inputs. This
+# runs at configuration, including when FFmpeg's CPU features are overridden.
+family FloatDotProfile(id, probe)
+  private fn {id}_next_dot edit state
+    state ^= state <<% 13
+    state ^= state >> 7
+    state ^= state <<% 17
+
+  private fn {id}_try_dot dsp edit left right:mutbytes n width big choices seed -> possible
+    state = seed
+    for i in 0..n
+      static for side in [left, right]
+        invoke {id}_next_dot state ?
+        if width == 4
+          bits = (state & 0x807fffff) | 0x3f000000
+          side.u32(big)[i * 4] = bits
+        else
+          bits = (state & 0x800fffffffffffff) | 0x3fe0000000000000
+          side.u64(big)[i * 8] = bits
+    invoke probe dsp left right n width observed ?
+    matched = 0
+    for mode in 0..4
+      bit = 1 << mode
+      if choices & bit
+        value = dsp_dot_bits(left, right, n, big, mode, width)?
+        if value == observed
+          matched |= bit
+    possible = matched
+
+  fn {id}_dot_profile dsp edit left right:mutbytes width big -> profile
+    choices = 15
+    if width == 8
+      choices = 7
+    static for (count, seed) in [(96, 142), (80, 1267), (48, 893), (64, 71009), (96, 127491)]
+      invoke {id}_try_dot dsp left right count width big choices seed survivors ?
+      choices = survivors
+      drop survivors
+      if !(choices & (choices -% 1))
+        goto chosen
+    chosen:
+    for mode in 0..4
+      if choices & (1 << mode)
+        return mode
+    # The portable implementation evaluates the source's ordered scalar sum.
+    return 0

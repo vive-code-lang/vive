@@ -19,7 +19,7 @@ def library(link, compiler, cc, runtime):
     groups = (
         (lex, ROOTS[:2], (lex, *floating)),
         (parser, ("expr_parse",), (parser, lex, *floating)),
-        (evaluator, ("expr_evaluate",), (evaluator, HERE / "arithmetic.vive", HERE / "random.vive", conversion, *floating)),
+        (evaluator, ("expr_evaluate",), (evaluator, HERE / "arithmetic.vive", conversion, *floating)),
         (HERE / "count.vive", ("expr_count",), ()),
     )
     return archive_exports(link, compiler, runtime, cc, "vive_expr.h", "libvive_expr.a", groups,

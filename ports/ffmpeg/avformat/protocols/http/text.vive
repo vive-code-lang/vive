@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/ascii_prefix.vive
+import ../../../../../core/std/ascii_unsigned.vive
+import ../../../../../core/std/ascii_signed.vive
+import ../../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+fn http_prefix src:bytes at, key:bytes fold -> yes
+  matched = 0
+  ascii_prefix(src, at, key, fold, edit matched)?
+  return matched
+
+fn http_equal src key:bytes fold -> yes
+  if src.len != key.len return 0
+  return http_prefix(src, 0, key, fold)?
+
+fn http_find src:bytes at, key:bytes fold -> end
+  pos = at
+  while pos <= src.len
+    if http_prefix(src, pos, key, fold)? != 0 return pos
+    pos += 1
+  return src.len
+
+fn http_space c -> yes
+  if c == 32 || (c >= 9 && c <= 13) return 1
+  return 0
+
+fn http_word_end src:bytes at -> pos
+  i = at
+  while i < src.len
+    if http_space(src[i])? != 0 return i
+    i += 1
+  return i
+
+fn http_skip src:bytes at -> pos
+  i = at
+  while i < src.len
+    if http_space(src[i])? == 0 return i
+    i += 1
+  return i
+
+fn http_unsigned src:bytes at max -> number
+  next, value, overflow = ascii_unsigned_decimal(src, at, max)?
+  return value
+
+fn http_integer src:bytes at -> next number
+  end, value, overflow = ascii_signed(src, at, 10)?
+  return end, value
+
+# NUL-terminated output with snprintf's truncation semantics. Continue
+# accepting fragments after the buffer is full.
+fn http_append edit dst:mutbytes at, src:bytes -> next
+  n = min(src.len, dst.len - 1 - at)
+  invoke byte_copy_into(src[0,n], dst[at,n]) ?
+  pos = at + n
+  dst[pos] = 0
+  return pos
+
+private fn http_tag a b c -> code
+  return 0 - (248 | (a << 8) | (b << 16) | (c << 24))
+
+fn url_http_error status fallback -> error
+  static for (code, a, b, c) in [(400,52,48,48), (401,52,48,49), (403,52,48,51), (404,52,48,52), (429,52,50,57)]
+    if status == code return http_tag(a, b, c)?
+  if status >> 63 != 0 || status < 400 return fallback
+  if status < 500 return http_tag(52, 88, 88)?
+  return http_tag(53, 88, 88)?
+
+fn http_retry_allowed delay tries total max_delay max_retries max_total -> yes
+  if delay > max_delay || total > max_total return 0
+  if max_retries >> 63 == 0 && tries > max_retries return 0
+  return 1

@@ -16,4 +16,11 @@ fn convert width kind bits -> result
   if kind == 1 return native_f64_trunc_i64(d)?
   if kind == 2 return native_f64_rint_i64(d)?
   if kind == 4 return native_f64_trunc_u64(d)?
+  if kind == 5 return native_f64_trunc_u32(d)?
   return native_f64_floor_i64(d)?
+
+fn convert_pair left right -> x y
+  let a b:f64
+  fp.from_bits a left
+  fp.from_bits b right
+  x, y = native_f64x2_trunc_u32(a, b)?

@@ -20,7 +20,6 @@ bool ff_vive_expr_diagnostic(uint64_t, uint64_t, uint64_t);
 bool ff_vex_math1(uint64_t, uint64_t, uint64_t *);
 bool ff_vex_math2(uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vex_long(uint64_t, uint64_t *);
-bool ff_vex_seed_word(uint64_t, uint64_t *);
 bool ff_vex_clock(uint64_t *);
 bool ff_vex_constant(uint64_t, uint64_t, uint64_t *);
 bool ff_vex_invoke(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);

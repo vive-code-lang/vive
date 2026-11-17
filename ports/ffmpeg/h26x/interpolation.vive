@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.265 and H.266 separable fractional-sample interpolation, from FFmpeg's H.26x DSP.
+# Copyright 2012-2014 Guillaume Martres and Pierre-Edouard Lepere.
+import ../../../core/std/byte_io.vive
+import ../avutil/plane_window.vive
+places: word
+arithmetic wrapping
+
+private fn pixel src:bytes at depth big -> value
+  if depth == 8
+    return src[at]
+  return src.u16(big)[at]
+
+private fn axis src:bytes at step taps coefficients depth big -> value
+  k = sum = 0
+  while k < taps
+    s = pixel(src, at + k * step, depth, big)?
+    bits = coefficients >> (k * 8)
+    sext c bits 8
+    sum += c * s
+    k += 1
+  shift = depth - 8
+  sar value sum shift 32
+
+# FFmpeg narrows the intermediate horizontal plane to signed 16 bits.
+# The vertical result remains wide until the caller's composition/clip.
+fn h26x_predict src:bytes edit tmp pred:mutbytes origin stride w h depth big taps mx my horizontal vertical
+  unit = 1
+  if 8 < depth
+    unit = 2
+  if mx != 0
+    if my != 0
+      y = 0
+      while y < h + taps - 1
+        x = 0
+        while x < w
+          at = origin + y * stride + x * unit
+          v = axis(src, at, unit, taps, horizontal, depth, big)?
+          tmp.u16le[(y * w + x) * 2] = v & 65535
+          x += 1
+        y += 1
+      y = 0
+      while y < h
+        x = 0
+        while x < w
+          k = sum = 0
+          while k < taps
+            at = ((y + k) * w + x) * 2
+            raw = tmp.u16le[at]
+            sext s raw 16
+            bits = vertical >> (k * 8)
+            sext c bits 8
+            sum += s * c
+            k += 1
+          sar v sum 6 32
+          pred.u32le[(y * w + x) * 4] = v & 0xffffffff
+          x += 1
+        y += 1
+      return
+  y = 0
+  while y < h
+    x = 0
+    while x < w
+      at = origin + y * stride + x * unit
+      if mx != 0
+        v = axis(src, at, unit, taps, horizontal, depth, big)?
+      else
+        if my != 0
+          v = axis(src, at, stride, taps, vertical, depth, big)?
+        else
+          v = pixel(src, at, depth, big)?
+          v <<= 14 - depth
+      pred.u32le[(y * w + x) * 4] = v & 0xffffffff
+      x += 1
+    y += 1
+
+# Mode 0 returns the fractional signed prediction plane. The four final
+# modes write clipped pixels with one or two predictors and optional weights.
+fn h26x_compose pred ref:bytes edit dst:mutbytes origin stride w h depth big pitch mode denom w0 w1 o0 o1
+  scale = 14 - depth
+  shift = scale
+  if mode == 2
+    shift += denom
+  if mode == 3
+    shift += 1
+  if mode == 4
+    shift += denom + 1
+  bias = 1 << (shift - 1)
+  if mode == 4
+    bias = (((o0 + o1) << (depth - 8)) + 1) << (shift - 1)
+  offset = o1 << (depth - 8)
+  limit = (1 << depth) - 1
+  y = 0
+  while y < h
+    x = 0
+    while x < w
+      i = (y * w + x) * 4
+      raw = pred.u32le[i]
+      sext v raw 32
+      at = origin + y * stride
+      if mode == 0
+        dst.u16(big)[at + x * 2] = v & 65535
+        goto next
+      if mode == 2
+        v *= w1
+      if 3 <= mode
+        second = read_i16_order(ref, (y * pitch + x) * 2, big)?
+        if mode == 4
+          v *= w1
+          second *= w0
+        v += second
+      v += bias
+      sar v v shift 32
+      if mode == 2
+        v += offset
+      if limit < v
+        select.lt v v 0x8000000000000000 limit 0
+      if depth == 8
+        dst[at + x] = v
+      else
+        dst.u16(big)[at + x * 2] = v
+      next:
+      x += 1
+    y += 1
+
+# The fractional axes determine which filter halo is actually readable.
+# Back is the byte displacement from the displayed pixel to the start of its
+# borrow. First points to its top-left filter tap in display order.
+fn h26x_motion_windows stride dststride w h depth taps mx my pitch mode -> back src_size first dest dst_size ref_size
+  unit = 1
+  if depth > 8
+    unit = 2
+  dx = dy = 0
+  if mx != 0
+    dx = taps - 1
+  if my != 0
+    dy = taps - 1
+  from, source = ff_plane_window(stride, h + dy, (w + dx) * unit)?
+  dunit = unit
+  if mode == 0
+    dunit = 2
+  dorigin, destination = ff_plane_window(dststride, h, w * dunit)?
+  ref = 0
+  if mode >= 3
+    ref = ((h - 1) * pitch + w) * 2
+  return from + (dx >> 1) * unit + (dy >> 1) * stride, source, from, dorigin, destination, ref
+

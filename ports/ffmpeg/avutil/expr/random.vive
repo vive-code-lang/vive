@@ -4,19 +4,26 @@ import arithmetic.vive
 import ../../../../core/std/native/float_to_int.vive
 places: word
 
-extern c expr_host_seed bits -> integer = ff_vex_seed_word
 arithmetic wrapping
 
 # An IEEE conversion from NaN to an integer signals invalid. Its sign and
 # width do not affect that exception. FFmpeg assigns zero to the seed.
 private fn expr_seed bits -> seed
+  let value:f64
+  fp.from_bits value bits
   if (bits & 0x7fffffffffffffff) > 0x7ff0000000000000
-    let value:f64, discarded:word
-    fp.from_bits value bits
-    invoke native_f64_trunc_i64 value discarded else host
+    let discarded:word
+    invoke native_f64_trunc_i64 value discarded else empty
     return 0
-  host:
-  return expr_host_seed(bits)?
+  invoke native_f64_trunc_u64 value seed else signed
+  return
+  signed:
+  # Hosts without a native unsigned instruction still accept a seed outside
+  # the portable cast's domain. Use its signed representation when available.
+  invoke native_f64_trunc_i64 value seed else empty
+  return
+  empty:
+  return 0
 
 private fn expr_random_next state:mutbytes at -> raw
   a = state.u64le[at]
