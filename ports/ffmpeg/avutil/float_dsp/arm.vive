@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ARM NEON DSP, Copyright (c) 2008 Mans Rullgard.
+# ARMv7 NEON arithmetic has its own rounding, denormal and NaN semantics.
+# Duplicate a lane to exercise both physical elements with the same operands.
+places: word
+arithmetic wrapping
+
+fragment NeonLane()
+  | vdup.32 d0, %Q[a]
+  | vdup.32 d1, %Q[b]
+  | vdup.32 d2, %Q[c]
+  | cmp %Q[op], #0
+  | beq 1f
+  | cmp %Q[op], #1
+  | beq 2f
+  | cmp %Q[op], #2
+  | beq 3f
+  | cmp %Q[op], #3
+  | beq 4f
+  | vsub.f32 d2, d0, d1
+  | b 5f
+  | 1: vmul.f32 d2, d0, d1
+  | b 5f
+  | 2: vmla.f32 d2, d0, d1
+  | b 5f
+  | 3: vmls.f32 d2, d0, d1
+  | b 5f
+  | 4: vadd.f32 d2, d0, d1
+  | 5: vmov.32 %Q[result], d2[0]
+  | mov %R[result], #0
+
+private asm proc neon_lane in a:word b:word c:word op:word result?:word ok = result err =
+  target __arm__ __ARM_NEON
+  clobber d0 d1 d2
+  expand NeonLane()
+  target __arm__ __ARM_FEATURE_DIRECTED_ROUNDING
+  clobber d0 d1 d2
+  | .fpu neon-fp-armv8
+  expand NeonLane()
+  target __arm__ __ARM_FEATURE_FMA
+  clobber d0 d1 d2
+  | .fpu neon-vfpv4
+  expand NeonLane()
+  target __arm__
+  clobber d0 d1 d2
+  | .fpu neon
+  expand NeonLane()
+end
+
+fn dsp_arm32_lane a b c op -> bits
+  return neon_lane(a, b, c, op)?
+
+fragment NeonDot()
+  | mov r4, %[left]
+  | mov r5, %[right]
+  | mov r6, %[left_len]
+  | vmov.i32 q2, #0
+  | cmp r6, #0
+  | beq 2f
+  | 1: vld1.32 {q0}, [r4]!
+  | vld1.32 {q1}, [r5]!
+  | vmla.f32 q2, q0, q1
+  | subs r6, r6, #16
+  | bgt 1b
+  | 2: vadd.f32 d0, d4, d5
+  | vpadd.f32 d0, d0, d0
+  | vmov.32 %Q[result], d0[0]
+  | mov %R[result], #0
+
+private asm proc neon_dot in left:bytes right:bytes result?:word ok = result err =
+  target __arm__ __ARM_NEON
+  clobber r4 r5 r6 d0 d1 d2 d3 d4 d5
+  expand NeonDot()
+  target __arm__ __ARM_FEATURE_DIRECTED_ROUNDING
+  clobber r4 r5 r6 d0 d1 d2 d3 d4 d5
+  | .fpu neon-fp-armv8
+  expand NeonDot()
+  target __arm__ __ARM_FEATURE_FMA
+  clobber r4 r5 r6 d0 d1 d2 d3 d4 d5
+  | .fpu neon-vfpv4
+  expand NeonDot()
+  target __arm__
+  clobber r4 r5 r6 d0 d1 d2 d3 d4 d5
+  | .fpu neon
+  expand NeonDot()
+end
+
+fn dsp_arm32_dot left right:bytes samples -> bits
+  guard !(samples & 3), samples <= (left.len >> 2), samples <= (right.len >> 2)
+  size = samples << 2
+  invoke neon_dot left[0,size] right[0,size] bits ?
+
+private asm proc vfp_product in a:word b:word bits?:word ok = bits err =
+  target __arm__
+  clobber s0 s1
+  | vmov s0, %Q[a]
+  | vmov s1, %Q[b]
+  | vmul.f32 s0, s1, s0
+  | vmov %Q[bits], s0
+  | mov %R[bits], #0
+end
+
+fn dsp_vfp_product a b -> bits
+  return vfp_product(a, b)?
+
+private asm proc ordered_f32 in a:word b:word c:word fused:word bits?:word ok = bits err =
+  target aarch64
+  clobber v16 v17 v18
+  | fmov s16, %w[a]
+  | fmov s17, %w[b]
+  | cbz %[fused], 1f
+  | fmov s18, %w[c]
+  | fmadd s16, s16, s17, s18
+  | b 2f
+  | 1: fmul s16, s16, s17
+  | 2: fmov %w[bits], s16
+end
+
+fn dsp_a64_ordered_f32 a b c fused -> bits
+  return ordered_f32(a, b, c, fused)?
+
+private asm proc ordered_f64 in a:word b:word c:word fused:word bits?:word ok = bits err =
+  target aarch64
+  clobber v16 v17 v18
+  | fmov d16, %[a]
+  | fmov d17, %[b]
+  | cbz %[fused], 1f
+  | fmov d18, %[c]
+  | fmadd d16, d16, d17, d18
+  | b 2f
+  | 1: fmul d16, d16, d17
+  | 2: fmov %[bits], d16
+end
+
+fn dsp_a64_ordered_f64 a b c fused -> bits
+  return ordered_f64(a, b, c, fused)?
+
+# Short-vector VFP restores the caller's status after each callback. The
+# window and butterflies use RunFast (nearest, flush denormals, default NaNs).
+# Multiplication retains the caller's rounding and denormal controls.
+private asm proc enter_short_vfp in fast:word state?:word ok = state err =
+  target __arm__
+  clobber r12
+  | vmrs %Q[state], fpscr
+  | mov %R[state], #0
+  | cmp %Q[fast], #0
+  | beq 1f
+  | mov r12, #0x03000000
+  | b 2f
+  | 1: bic r12, %Q[state], #0x00070000
+  | 2: vmsr fpscr, r12
+end
+
+private asm proc leave_short_vfp in state:word ok = err =
+  target __arm__
+  | vmsr fpscr, %Q[state]
+end
+
+fn dsp_enter_vfp fast -> state
+  return enter_short_vfp(fast)?
+
+fn dsp_leave_vfp state
+  invoke leave_short_vfp state ?
+
+private asm proc vfp_lane in a:word b:word c:word op:word result?:word ok = result err =
+  target __arm__
+  clobber s0 s1 s2
+  | vmov s0, %Q[a]
+  | vmov s1, %Q[b]
+  | vmov s2, %Q[c]
+  | cmp %Q[op], #0
+  | beq 1f
+  | cmp %Q[op], #1
+  | beq 2f
+  | cmp %Q[op], #2
+  | beq 3f
+  | cmp %Q[op], #3
+  | beq 4f
+  | vsub.f32 s2, s0, s1
+  | b 5f
+  | 1: vmul.f32 s2, s0, s1
+  | b 5f
+  | 2: vmla.f32 s2, s0, s1
+  | b 5f
+  | 3: vmls.f32 s2, s0, s1
+  | b 5f
+  | 4: vadd.f32 s2, s0, s1
+  | 5: vmov %Q[result], s2
+  | mov %R[result], #0
+end
+
+fn dsp_arm_lane layout a b c op -> bits
+  if layout == 9 return dsp_arm32_lane(a, b, c, op)?
+  return vfp_lane(a, b, c, op)?
