@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c host_dimensions job -> width height columns rows pitch x y reinit = ff_vive_rv34_driver_dimensions
+extern c host_picture job -> current last next type left = ff_vive_rv34_driver_picture
+extern c host_header job at size active -> result type first width height q pts = ff_vive_rv34_driver_header
+extern c host_note job event a b = ff_vive_rv34_driver_note
+extern c host_filter_row job row = ff_vive_rv34_driver_filter
+
+fn rv34_dimensions job -> width height columns rows pitch x y reinit
+  width, height, columns, rows, pitch, x, y, reinit = host_dimensions(job)?
+
+fn rv34_picture job -> current last next type left
+  current, last, next, type, left = host_picture(job)?
+
+fn rv34_header job at size active -> result type first width height q pts
+  result, type, first, width, height, q, pts = host_header(job, at, size, active)?
+
+fn rv34_note job event a b
+  host_note(job, event, a, b)?
+
+fn rv34_filter_row job row
+  host_filter_row(job, row)?

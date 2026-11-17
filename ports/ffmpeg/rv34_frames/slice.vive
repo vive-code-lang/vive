@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RV30/RV40 macroblock slice traversal and frame-thread progress.
+import ../bitstream/msb_state.vive
+import state.vive
+places: word
+arithmetic wrapping
+
+extern c start_slice job end quant left x y = ff_vive_rv34_driver_start_slice
+extern c history job rotate = ff_vive_rv34_driver_history
+extern c init_block job = ff_vive_rv34_driver_init_block
+extern c stream job -> skip bits = ff_vive_rv34_driver_stream
+extern c tail job width -> bits = ff_vive_rv34_driver_tail
+extern c macroblock job inter origin -> status = ff_vive_rv34_driver_macroblock
+extern c set_position job x y = ff_vive_rv34_driver_position
+extern c after_block job remaining first_line = ff_vive_rv34_driver_after_block
+extern c progress job row = ff_vive_rv34_driver_progress
+extern c conceal job sx sy x y error = ff_vive_rv34_driver_conceal
+
+fn rv34_tail src:bytes state:mutbytes width -> sample
+  return ff_msb_peek(src, state, width)?
+
+private fn has_block job y rows left -> yes
+  if y >= rows || left == 0 return 0
+  skip, bits = stream(job)?
+  if (skip >> 63) == 0 && skip > 1 return 1
+  if bits == 0 || (bits >> 63) != 0 return 0
+  if bits >= 8 return 1
+  value = tail(job, bits)?
+  return value != 0
+
+fn rv34_slice job at length end threads filter invalid -> result
+  res, kind, start, sw, sh, quant, pts = rv34_header(job, at, length, 1)?
+  drop pts
+  if res >> 63
+    rv34_note(job, 5, 0, 0)?
+    return 0xffffffffffffffff
+  cur, last, next, pict, old_left = rv34_picture(job)?
+  drop cur, last, next, old_left
+  effective = if kind == 0 then 1 else kind
+  if effective != pict
+    rv34_note(job, 6, 0, 0)?
+    return invalid
+  w, h, columns, rows, pitch, x, y, reinit = rv34_dimensions(job)?
+  drop pitch, reinit
+  if sw != w || sh != h
+    rv34_note(job, 7, 0, 0)?
+    return invalid
+  left = end - start
+  old_pos = x + columns * y
+  if old_pos != start
+    rv34_note(job, 8, start, old_pos)?
+    x, y = start % columns, start / columns
+  sx, sy = x, y
+  start_slice(job, end, quant, left, x, y)?
+  history(job, 0)?
+  init_block(job)?
+  first_line = 1
+  while has_block(job, y, rows, left)?
+    rc = macroblock(job, kind != 0, x * 4 + 4)?
+    if rc >> 63
+      conceal(job, sx, sy, x - 1, y, 1)?
+      return 0xffffffffffffffff
+    x += 1
+    rolled = x == columns
+    if rolled
+      x = 0
+      y += 1
+    set_position(job, x, y)?
+    if rolled
+      init_block(job)?
+      history(job, 1)?
+      if filter && y >= 2
+        rv34_filter_row(job, y - 2)?
+      if threads
+        progress(job, y - 2)?
+    if x == sx
+      first_line = 0
+    left -= 1
+    after_block(job, left, first_line)?
+  conceal(job, sx, sy, x - 1, y, 0)?
+  return y == rows
