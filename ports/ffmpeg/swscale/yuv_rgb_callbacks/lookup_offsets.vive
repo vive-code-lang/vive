@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Each prepared entry holds two channel displacements for U or V. Every valid
+# byte index fits in 32 bits, including the sum of the two green terms.
+fn sws_yuv_offsets entries:bytes u v -> red green blue
+  by_u = entries.u64le[u << 3]?
+  by_v = entries.u64le[2048 + (v << 3)]?
+  return by_v & 0xffffffff, (by_u + (by_v >> 32)) & 0xffffffff, by_u >> 32
