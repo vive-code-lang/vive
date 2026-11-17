@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../text/space.vive
+import ../../../../core/std/byte_search.vive
+
+private fn option_spaces(text:bytes, at:word) -> next:word
+  let pos size byte space:word
+  size = text.len
+  pos = at
+  space = 0
+  loop:
+  guard pos < size -> read, done
+  read:
+  byte = text.u8[pos]
+  space = ff_token_whitespace(byte)?
+  guard space == 0 -> done, step
+  step:
+  pos = pos +% 1
+  goto loop
+  done:
+  next = pos
+  return
+
+private fn option_name_char(byte:word) -> yes:word
+  let c:word
+  c = byte | 32
+  c = c -% 97
+  guard c < 26 -> yes, digit
+  digit:
+  c = byte -% 48
+  guard c < 10 -> yes, hyphen
+  hyphen:
+  guard byte == 45 -> yes, underscore
+  underscore:
+  guard byte == 95 -> yes, slash
+  slash:
+  guard byte == 47 -> yes, dot
+  dot:
+  guard byte == 46 -> yes, no
+  yes:
+  yes = 1
+  return
+  no:
+  yes = 0
+  return
+
+# The explicit-key grammar permits a zero-length key followed by a delimiter.
+# A failed scan leaves the lexer's original position available for an implicit value.
+fn option_key_span(edit text separators:bytes, edit at:word) -> begin:word, end:word, after:word, present:word
+  let size pos first last byte valid boundary zero found count:word
+  size = text.len
+  invoke option_spaces(text, at, first) ?
+  pos = first
+  name:
+  guard pos < size -> read, separated
+  read:
+  byte = text.u8[pos]
+  invoke option_name_char(byte, valid) ?
+  guard valid == 0 -> separated, step
+  step:
+  pos = pos +% 1
+  drop(valid)
+  goto name
+  separated:
+  last = pos
+  invoke option_spaces(text, pos, boundary) ?
+  guard boundary < size -> delimiter, absent
+  delimiter:
+  byte = text.u8[boundary]
+  guard byte == 0 -> absent, find
+  find:
+  zero = 0
+  invoke byte_find(separators, zero, byte, found) ?
+  count = separators.len
+  guard found < count -> accept, absent
+  accept:
+  begin = first
+  end = last
+  after = boundary +% 1
+  present = 1
+  return
+  absent:
+  begin = first
+  end = last
+  after = at
+  present = 0
+  return
+
+# Each additional shorthand needs at least one pair separator and a byte
+# following it. Quoted or escaped separators may overestimate this bound.
+fn option_shorthand_limit(edit text separators:bytes, maximum:word) -> limit:word
+  let size n pos zero byte count found:word
+  guard maximum <= 1 -> exact, start
+  exact:
+  limit = maximum
+  return
+  start:
+  size = text.len
+  n = separators.len
+  count = 1
+  zero = 0
+  pos = 0
+  guard n == 0 -> done, width
+  width:
+  guard n == 1 -> pattern, loop
+  pattern:
+  byte = separators[zero]
+  find:
+  invoke byte_find(text, pos, byte, found) ?
+  guard found < size -> hit, done
+  hit:
+  pos = found +% 1
+  guard pos < size -> add_one, done
+  add_one:
+  count = count +% 1
+  guard count < maximum -> again, done
+  again:
+  drop(found)
+  goto find
+  loop:
+  guard pos < size -> read, done
+  read:
+  byte = text[pos]
+  pos = pos +% 1
+  guard pos < size -> match, done
+  match:
+  invoke byte_find(separators, zero, byte, found) ?
+  guard found < n -> increment, step
+  increment:
+  count = count +% 1
+  guard count < maximum -> step, done
+  step:
+  drop(found)
+  goto loop
+  done:
+  limit = count
+  return
