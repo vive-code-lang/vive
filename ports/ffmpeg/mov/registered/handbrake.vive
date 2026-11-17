@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ascii_signed.vive
+
+places: word
+places src:bytes
+
+private fn mov_hb_decimal src start -> next number
+  let end parsed overflow
+  ascii_signed src start 10 end parsed overflow ?
+  guard end != start
+  return end, parsed & 0xffffffff
+
+# mov_read_udta_string recognizes the three scanf decimal fields following the
+# exact writer name. Conversion to the producer-version field is 32-bit.
+fn mov_handbrake_version src -> version
+  guard src.u64be[0] == 0x48616e644272616b, src[8] == 101
+  let a major b minor c patch
+  mov_hb_decimal src 9 a major ?
+  guard src[a] == 46
+  p = a +% 1
+  mov_hb_decimal src p b minor ?
+  guard src[b] == 46
+  p = b +% 1
+  mov_hb_decimal src p c patch ?
+  return (major *% 1000000 +% minor *% 1000 +% patch) & 0xffffffff

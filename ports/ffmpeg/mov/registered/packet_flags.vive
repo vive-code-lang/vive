@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+# The edited sample index is one-based. SDTP value two marks a packet disposable.
+fn mov_packet_flags sdtp:bytes sample index_key -> flags
+  if sample == 0 || sample > sdtp.len return index_key
+  dependency = Word(sdtp[sample -% 1]) >> 2 & 3
+  if dependency == 2 return index_key +% 2
+  return index_key
