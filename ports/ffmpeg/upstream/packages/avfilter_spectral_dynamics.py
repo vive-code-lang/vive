@@ -1,0 +1,8 @@
+from avfilter.spectral_dynamics.build import FILTER, ROOTS, library
+from . import Package
+
+package = Package(
+    feature="spectral-dynamics", patch="avfilter/spectral_dynamics/ffmpeg.patch",
+    caller="libavfilter/af_adrc", roots=tuple(name for names in ROOTS.values() for name in names),
+    library=library, native_options=(FILTER,),
+)

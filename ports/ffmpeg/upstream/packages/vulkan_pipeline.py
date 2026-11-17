@@ -1,7 +1,5 @@
 """Vulkan shader specialization, pipeline and sampler lifetime."""
 from avutil.vulkan_pipeline.build import ROOTS, library
-from . import Package
+from avutil.vulkan_registration import source_package
 
-CALLER = "libavutil/vulkan"
-package = Package("vulkan-pipeline", "avutil/vulkan_pipeline/ffmpeg.patch", CALLER, ROOTS, library,
-                  caller_conditions=((CALLER, "CONFIG_VULKAN"),))
+package = source_package("vulkan-pipeline", "avutil/vulkan_pipeline/ffmpeg.patch", ROOTS, library)

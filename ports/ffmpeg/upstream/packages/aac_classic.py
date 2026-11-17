@@ -7,15 +7,15 @@ def roots(*modules):
     return tuple(root for name in modules for root in GROUPS[name + ".vive"])
 
 
-SYNTAX = roots("ics/window", "ics/prediction", "pce/layout", "scale/sections", "scale/gains",
+SYNTAX = roots("ics/window", "pce/layout", "scale/sections", "scale/gains",
                "tns/read", "stereo/read", "noise/pulse", "main/read", "ltp/read", "coupling/target")
-LATM = roots("latm/decode/element")
+LATM = roots("latm/decode/transport")
 USAC = roots("gain/complex", "gain/usac")
 
 
 def reconstruction(precision):
     kernels = ("spectrum", "stereo", "noise", "main", "ltp", "coupling", "tns")
-    return roots("coupling/header", "scale/dequant", "tns/plan", "gain/cce_" + precision,
+    return roots("coupling/header", "scale/dequant", "gain/cce_" + precision,
                  *(f"{family}/{precision}" for family in kernels))
 
 
