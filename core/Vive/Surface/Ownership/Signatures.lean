@@ -114,8 +114,8 @@ private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : Functi
     unless scalarReturn env result do
       if isPublic then
         failAt path d.name.toSite "S_VISIBILITY" "stored envelope returns require private visibility"
-      unless (directInputReturn? f input.name.text).isSome do
-        failAt path d.name.toSite "S_UNSUPPORTED" "stored envelope returns require the original named take input"
+      unless (directInputReturn? f input.name.text).isSome || (directCallReturn? f).isSome do
+        failAt path d.name.toSite "S_UNSUPPORTED" "stored envelope returns require a named input or private direct call"
     return
   if (directCallReturn? f).isSome &&
       (env.alternatives result).any (fun (_,fields) => fields.any env.isResource) then
@@ -187,7 +187,7 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
       directStoredReturn m publicNames f decl
     if namedOwnerShape env f.result && f.params.any (fun (_,t) => namedOwnerShape env t) then
       let unsupported := fun (s : Site) => failAt f.path s "S_UNSUPPORTED"
-        "stored envelope returns require the original named take input and scalar work"
+        "stored envelope returns require a named input or checked private direct call and scalar work"
       unless !f.decl.isPublic && !publicNames.contains f.decl.name.text &&
           !publicNames.contains f.result.spelling do
         failAt f.path f.decl.name.toSite "S_VISIBILITY" "stored envelope returns require a private helper and nominal"
@@ -196,7 +196,36 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
       unless input == f.result do
         failAt f.path f.decl.name.toSite "S_TYPE" "returned envelope must preserve the exact input nominal"
       unless storedNamedOwner env f.result do unsupported f.decl.name.toSite
-      let some actual := directInputReturn? decl name | unsupported f.decl.name.toSite
+      let mut returned := directInputReturn? decl name
+      if returned.isNone then
+        let some (target,args) := directCallReturn? decl | unsupported f.decl.name.toSite
+        let some callee := m.functions.find? (fun g => g.decl.name.text == target.text)
+          | unsupported target.toSite
+        let .function supplied := callee.decl.value | unsupported target.toSite
+        -- Same checked unit is bounded eligibility, not independent authority.
+        -- Normal private-name resolution and procedure evidence still apply.
+        unless callee.path == f.path && !callee.decl.isPublic &&
+            !publicNames.contains target.text && (supplied.body matches .statements _) do
+          unsupported target.toSite
+        unless (f.exprs[target.toSite.key]?).any (fun info =>
+            info.call == some (.procedure target.text)) do unsupported target.toSite
+        let some sig := env.signatures[target.text]? | unsupported target.toSite
+        unless sig.params == callee.params && sig.result == callee.result &&
+            sig.modes == supplied.params.map (·.mode) && args.size == callee.params.size do
+          unsupported target.toSite
+        unless callee.result == f.result do
+          failAt f.path target.toSite "S_TYPE" "returned call must preserve the exact envelope nominal"
+        let takes := (List.range sig.params.size).filter (fun i => namedOwnerShape env sig.params[i]!.2)
+        let [taken] := takes | unsupported target.toSite
+        unless sig.params[taken]!.2 == input && sig.modes[taken]? == some .take do
+          unsupported target.toSite
+        for ((_,ty),i) in sig.params.zipIdx do
+          if i != taken then
+            unless env.isScalar ty && sig.modes[i]? == some .value do unsupported target.toSite
+        let some (.name actual) := args[taken]? | unsupported target.toSite
+        unless actual.text == name do unsupported actual.toSite
+        returned := some actual
+      let some actual := returned | unsupported f.decl.name.toSite
       let some formal := decl.params.find? (fun p => p.name.text == name) | unsupported actual.toSite
       unless (f.origins[actual.toSite.key]?).any (fun origin =>
           origin.toSite.key == formal.name.toSite.key) do unsupported actual.toSite
