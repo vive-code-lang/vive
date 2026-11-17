@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_hevc_pps.h>
+#include <bit_context.h>
 
 typedef struct VivePPSReader {
     GetBitContext *gb;
@@ -14,19 +15,6 @@ typedef struct VivePPSReader {
 /* Each service operates on FFmpeg's private bitreader, refcounted object,
  * or one concrete ABI field. The Surface procedure owns the parse order. */
 #define INPUT(r) ((VivePPSReader *)(uintptr_t)(r))
-#define GETTER(name, expr) \
-    bool ff_vive_pps_##name(uint64_t r, uint64_t *out); \
-    bool ff_vive_pps_##name(uint64_t r, uint64_t *out) \
-    { VivePPSReader *input = INPUT(r); *out = (int64_t)(expr); return true; }
-GETTER(bit, get_bits1(input->gb))
-GETTER(ue, get_ue_golomb(input->gb))
-GETTER(ue_long, get_ue_golomb_long(input->gb))
-GETTER(ue31, get_ue_golomb_31(input->gb))
-GETTER(se, get_se_golomb(input->gb))
-GETTER(se_long, get_se_golomb_long(input->gb))
-GETTER(remaining, get_bits_left(input->gb))
-GETTER(setup, setup_pps(input->avctx, input->gb, input->pps, input->sps))
-#undef GETTER
 
 #define SERVICE(name, ...) bool ff_vive_pps_##name(__VA_ARGS__); bool ff_vive_pps_##name(__VA_ARGS__)
 SERVICE(drop_sps, uint64_t object)
@@ -41,16 +29,6 @@ FREE_MEMBER(col_idxX) FREE_MEMBER(ctb_addr_rs_to_ts) FREE_MEMBER(ctb_addr_ts_to_
 FREE_MEMBER(tile_pos_rs) FREE_MEMBER(tile_id) FREE_MEMBER(min_tb_addr_zs_tab) FREE_MEMBER(data)
 #undef FREE_MEMBER
 
-SERVICE(bits, uint64_t r, uint64_t width, uint64_t *out)
-{
-    *out = get_bits(INPUT(r)->gb, width);
-    return true;
-}
-SERVICE(skip, uint64_t r, uint64_t width)
-{
-    skip_bits(INPUT(r)->gb, width);
-    return true;
-}
 SERVICE(stored, uint64_t r, uint64_t id, uint64_t *same_size)
 {
     const HEVCPPS *old = INPUT(r)->sets->pps_list[id];
@@ -120,11 +98,6 @@ SERVICE(max_layers, uint64_t r, uint64_t *layers)
     *layers = INPUT(r)->vps->vps_max_layers;
     return true;
 }
-SERVICE(skip_span, uint64_t r, uint64_t count)
-{
-    skip_bits_long(INPUT(r)->gb, count);
-    return true;
-}
 SERVICE(palette, uint64_t r, uint64_t component, uint64_t at, uint64_t value)
 {
     INPUT(r)->pps->pps_palette_predictor_initializer[component][at] = value;
@@ -136,11 +109,21 @@ SERVICE(tile_size, uint64_t r, uint64_t axis, uint64_t slot, uint64_t size)
     (axis ? p->row_height : p->column_width)[slot] = size;
     return true;
 }
-SERVICE(scaling, uint64_t r, uint64_t *ret)
+SERVICE(scaling, uint64_t r, uint64_t pos, uint64_t *ret, uint64_t *next)
 {
     VivePPSReader *i = INPUT(r);
+    ff_vive_h26x_at(i->gb, pos);
     set_default_scaling_list_data(&i->pps->scaling_list);
     *ret = (int64_t)scaling_list_data(i->gb, i->avctx, &i->pps->scaling_list, i->sps);
+    *next = get_bits_count(i->gb);
+    return true;
+}
+SERVICE(setup, uint64_t r, uint64_t pos, uint64_t *ret, uint64_t *next)
+{
+    VivePPSReader *i = INPUT(r);
+    ff_vive_h26x_at(i->gb, pos);
+    *ret = (int64_t)setup_pps(i->avctx, i->gb, i->pps, i->sps);
+    *next = get_bits_count(i->gb);
     return true;
 }
 SERVICE(install, uint64_t r, uint64_t id)
@@ -225,8 +208,13 @@ INDEXED(cm_ref_layer_id)
 int ff_hevc_decode_nal_pps(GetBitContext *gb, AVCodecContext *avctx, HEVCParamSets *ps)
 {
     VivePPSReader input = { .gb = gb, .avctx = avctx, .sets = ps, .bytes = get_bits_bytesize(gb, 1) };
-    uint64_t status;
-    bool ok = vive_hevc_pps_read((uintptr_t)&input, AVERROR_INVALIDDATA, AVERROR(ENOMEM), &status);
+    FFViveH26xBits input_bits = ff_vive_h26x_bits(gb);
+    uint64_t status, cursor;
+    bool ok = vive_hevc_pps_read(input_bits.data, input_bits.bytes, input_bits.pos, input_bits.end,
+                                 input_bits.limit, (uintptr_t)&input, AVERROR_INVALIDDATA,
+                                 AVERROR(ENOMEM), &status, &cursor);
+    if (ok)
+        ff_vive_h26x_at(gb, cursor);
     av_refstruct_unref(&input.pps);
     return ok ? (int)status : AVERROR_INVALIDDATA;
 }

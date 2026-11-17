@@ -1,16 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC picture parameter sets, from FFmpeg libavcodec/hevc/ps.c.
+import ../golomb.vive
+import ../reader.vive
+import ../../bsf/padded_bits.vive
 places: word
 arithmetic wrapping
 
-extern c bit job -> value = ff_vive_pps_bit
-extern c bits job width -> value = ff_vive_pps_bits
-extern c skip job width = ff_vive_pps_skip
-extern c ue job -> value = ff_vive_pps_ue
-extern c ue_long job -> value = ff_vive_pps_ue_long
-extern c ue31 job -> value = ff_vive_pps_ue31
-extern c se job -> value = ff_vive_pps_se
-extern c se_long job -> value = ff_vive_pps_se_long
 extern c log_event job code a b = ff_vive_pps_log
 extern c stored job id -> same_size = ff_vive_pps_stored
 extern c same_bytes job id -> same = ff_vive_pps_same
@@ -20,9 +15,8 @@ extern c attach_sps job id -> exists = ff_vive_pps_attach_sps
 extern c geometry job -> width height diff ctb profile = ff_vive_pps_geometry
 extern c allocate_tiles job -> ok = ff_vive_pps_allocate_tiles
 extern c tile_size job axis index value = ff_vive_pps_tile_size
-extern c scaling job -> status = ff_vive_pps_scaling
-extern c setup job -> status = ff_vive_pps_setup
-extern c remaining job -> count = ff_vive_pps_remaining
+extern c scaling job pos -> status next = ff_vive_pps_scaling
+extern c setup job pos -> status next = ff_vive_pps_setup
 extern c install job id = ff_vive_pps_install
 
 static for field in [
@@ -44,7 +38,6 @@ static for field in [
 
 extern c sample_depths job -> luma chroma skip_transform = ff_vive_pps_depths
 extern c max_layers job -> value = ff_vive_pps_max_layers
-extern c skip_span job count = ff_vive_pps_skip_span
 extern c palette job component at value = ff_vive_pps_palette
 
 static for field in [
@@ -74,9 +67,17 @@ static for field in [
 ]
   extern c put_{field} job i value = ff_vive_pps_put_{field}
 
+private fn long_signed src:bytes edit pos, limit -> value
+  raw = h26x_ue_long(src, edit pos, limit)?
+  magnitude = raw >> 1
+  word = if (raw & 1) != 0 then (magnitude + 1) else (0 - magnitude)
+  high = word << 32
+  sar signed high 32 64
+  return signed
+
 # An octant can have eight children, down to depth three. The low nibble
 # counts pending nodes at the current level; higher nibbles retain siblings.
-private fn octants job max_depth partitions residual
+private fn octants src:bytes edit pos, limit job max_depth partitions residual
   pending = 1
   depth = 0
   visit:
@@ -87,7 +88,7 @@ private fn octants job max_depth partitions residual
     goto visit
   pending -= 1
   if depth < max_depth
-    split = bit(job)?
+    split = ff_read_capped(src, edit pos, limit, 1)?
     if split
       pending = (pending << 4) | 8
       depth += 1
@@ -95,23 +96,23 @@ private fn octants job max_depth partitions residual
   groups = 4 << partitions
   i = 0
   while i < groups
-    coded = bit(job)?
+    coded = ff_read_capped(src, edit pos, limit, 1)?
     if coded
       c = 0
       while c < 3
-        q = ue_long(job)?
+        q = h26x_ue_long(src, edit pos, limit)?
         r = 0
         if residual != 0
-          r = bits(job, residual)?
+          r = ff_read_capped(src, edit pos, limit, residual)?
         if (q | r) != 0
-          skip job 1 ?
+          pos = min(limit, pos + 1)
         c += 1
     i += 1
   goto visit
   done:
 
-private fn colour_map job invalid -> status
-  n = ue(job)?
+private fn colour_map src:bytes edit pos, limit job invalid -> status
+  n = h26x_ue(src, edit pos, limit, invalid)?
   count = (n + 1) & 255
   put_num_cm_ref_layers job count ?
   if 62 < count
@@ -119,43 +120,43 @@ private fn colour_map job invalid -> status
     return invalid
   i = 0
   while i < count
-    layer = bits(job, 6)?
+    layer = ff_read_capped(src, edit pos, limit, 6)?
     put_cm_ref_layer_id job i layer ?
     i += 1
-  depth = bits(job, 2)?
+  depth = ff_read_capped(src, edit pos, limit, 2)?
   put_cm_octant_depth job depth ?
-  partitions = bits(job, 2)?
+  partitions = ff_read_capped(src, edit pos, limit, 2)?
   put_cm_y_part_num_log2 job partitions ?
   static for (value, put) in [(input,put_luma_bit_depth_cm_input),(cinput,put_chroma_bit_depth_cm_input),(output,put_luma_bit_depth_cm_output),(coutput,put_chroma_bit_depth_cm_output)]
-    value = ue(job)?
+    value = h26x_ue(src, edit pos, limit, invalid)?
     value = (value + 8) & 255
     put job value ?
   if output < input || coutput < cinput
     return invalid
-  quant = bits(job, 2)?
+  quant = ff_read_capped(src, edit pos, limit, 2)?
   put_cm_res_quant_bits job quant ?
-  n = bits(job, 2)?
+  n = ff_read_capped(src, edit pos, limit, 2)?
   delta = n + 1
   put_cm_delta_flc_bits job delta ?
   if depth == 1
     static for put in [put_cm_adapt_threshold_u_delta, put_cm_adapt_threshold_v_delta]
-      value = se_long(job)?
+      value = long_signed(src, edit pos, limit)?
       put job value ?
   base = 10 + input
   shift = output + quant + delta
   residual = if shift < base then (base - shift) else 0
-  octants job depth partitions residual ?
+  octants(src, edit pos, limit, job, depth, partitions, residual)?
   return 0
 
-fn layer_extension job invalid -> status
-  reset = bit(job)?
+fn layer_extension src:bytes edit pos, limit job invalid -> status
+  reset = ff_read_capped(src, edit pos, limit, 1)?
   put_poc_reset_info_present_flag job reset ?
-  infer = bit(job)?
+  infer = ff_read_capped(src, edit pos, limit, 1)?
   put_pps_infer_scaling_list_flag job infer ?
   if infer
-    v = bits(job, 6)?
+    v = ff_read_capped(src, edit pos, limit, 6)?
     put_pps_scaling_list_ref_layer_id job v ?
-  n = ue(job)?
+  n = h26x_ue(src, edit pos, limit, invalid)?
   count = n & 255
   put_num_ref_loc_offsets job count ?
   layers = max_layers(job)?
@@ -163,85 +164,85 @@ fn layer_extension job invalid -> status
     return invalid
   i = 0
   while i < count
-    target = bits(job, 6)?
+    target = ff_read_capped(src, edit pos, limit, 6)?
     put_ref_loc_offset_layer_id job i target ?
-    scaled = bit(job)?
+    scaled = ff_read_capped(src, edit pos, limit, 1)?
     put_scaled_ref_layer_offset_present_flag job i scaled ?
     if scaled
       static for put in [put_scaled_ref_layer_left_offset, put_scaled_ref_layer_top_offset, put_scaled_ref_layer_right_offset, put_scaled_ref_layer_bottom_offset]
-        v = se_long(job)?
+        v = long_signed(src, edit pos, limit)?
         put job target v ?
-    region = bit(job)?
+    region = ff_read_capped(src, edit pos, limit, 1)?
     put_ref_region_offset_present_flag job i region ?
     if region
       static for put in [put_ref_region_left_offset, put_ref_region_top_offset, put_ref_region_right_offset, put_ref_region_bottom_offset]
-        v = se_long(job)?
+        v = long_signed(src, edit pos, limit)?
         put job target v ?
-    phased = bit(job)?
+    phased = ff_read_capped(src, edit pos, limit, 1)?
     put_resample_phase_set_present_flag job i phased ?
     if phased
       static for put in [put_phase_hor_luma, put_phase_ver_luma]
-        v = ue31(job)?
+        v = h26x_golomb31(src, edit pos, limit)?
         put job target v ?
       static for put in [put_phase_hor_chroma, put_phase_ver_chroma]
-        v = ue(job)?
+        v = h26x_ue(src, edit pos, limit, invalid)?
         put(job, target, v - 8)?
     i += 1
-  mapping = bit(job)?
+  mapping = ff_read_capped(src, edit pos, limit, 1)?
   put_colour_mapping_enabled_flag job mapping ?
   if mapping
-    return colour_map(job, invalid)?
+    return colour_map(src, edit pos, limit, job, invalid)?
   return 0
 
-private fn delta_dlt job width
-  n = bits(job, width)?
+private fn delta_dlt src:bytes edit pos, limit job width
+  n = ff_read_capped(src, edit pos, limit, width)?
   if 1 < n
-    maximum = bits(job, width)?
+    maximum = ff_read_capped(src, edit pos, limit, width)?
     minimum = 0
     if 2 < n && maximum != 0
       clz zeros maximum
-      v = bits(job, 64 - zeros)?
+      v = ff_read_capped(src, edit pos, limit, 64 - zeros)?
       minimum = v + 1
     if minimum < maximum
       span = maximum - minimum
       clz zeros span
-      skip_span(job, (n - 1) * (64 - zeros))?
+      pos = min(limit, pos + ((n - 1) * (64 - zeros)))
 
-fn depth_extension job invalid -> status
-  present = bit(job)?
+fn depth_extension src:bytes edit pos, limit job invalid -> status
+  present = ff_read_capped(src, edit pos, limit, 1)?
   if present
-    last = bits(job, 6)?
-    depth = bits(job, 4)?
+    last = ff_read_capped(src, edit pos, limit, 6)?
+    depth = ff_read_capped(src, edit pos, limit, 4)?
     put_pps_bit_depth_for_depth_layers_minus8 job depth ?
     width = depth + 8
     i = 0
     while i <= last
-      dlt = bit(job)?
+      dlt = ff_read_capped(src, edit pos, limit, 1)?
       if dlt
-        pred = bit(job)?
+        pred = ff_read_capped(src, edit pos, limit, 1)?
         if !pred
-          values = bit(job)?
+          values = ff_read_capped(src, edit pos, limit, 1)?
           if values
-            skip_span(job, 1 << width)?
+            pos = min(limit, pos + (1 << width))
           else
-            delta_dlt job width ?
+            delta_dlt(src, edit pos, limit, job, width)?
       i += 1
   return 0
 
-fn range_extension job invalid -> status
+fn range_extension src:bytes edit pos, limit job invalid -> status
   let luma chroma transform:word
   invoke sample_depths job luma chroma transform ?
   if transform
-    v = ue31(job)?
+    v = h26x_golomb31(src, edit pos, limit)?
     put_log2_max_transform_skip_block_size(job, v + 2)?
-  cross = bit(job)?
+  cross = ff_read_capped(src, edit pos, limit, 1)?
   put_cross_component_prediction_enabled_flag job cross ?
-  offsets = bit(job)?
+  offsets = ff_read_capped(src, edit pos, limit, 1)?
   put_chroma_qp_offset_list_enabled_flag job offsets ?
   if offsets
-    v = ue31(job)?
+    v = h26x_golomb31(src, edit pos, limit)?
     put_diff_cu_chroma_qp_offset_depth job v ?
-    last = ue31(job)?
+    last = h26x_golomb31(src, edit pos, limit)?
     put_chroma_qp_offset_list_len_minus1 job last ?
     if 5 < last
       log_event job 17 0 0 ?
@@ -249,13 +250,13 @@ fn range_extension job invalid -> status
     i = 0
     while i <= last
       static for put in [put_cb_qp_offset_list, put_cr_qp_offset_list]
-        v = se(job)?
+        v = h26x_se(src, edit pos, limit)?
         put job i v ?
         if (v & 255) != 0
           log_event job 18 0 0 ?
       i += 1
-  y = ue31(job)?
-  c = ue31(job)?
+  y = h26x_golomb31(src, edit pos, limit)?
+  c = h26x_golomb31(src, edit pos, limit)?
   put_log2_sao_offset_scale_luma job y ?
   put_log2_sao_offset_scale_chroma job c ?
   if y != 0 && luma < (10 + y)
@@ -264,19 +265,19 @@ fn range_extension job invalid -> status
     return invalid
   return 0
 
-fn screen_extension job invalid -> status
+fn screen_extension src:bytes edit pos, limit job invalid -> status
   let luma chroma transform:word
   invoke sample_depths job luma chroma transform ?
-  current = bit(job)?
+  current = ff_read_capped(src, edit pos, limit, 1)?
   put_pps_curr_pic_ref_enabled_flag job current ?
-  adaptive = bit(job)?
+  adaptive = ff_read_capped(src, edit pos, limit, 1)?
   put_residual_adaptive_colour_transform_enabled_flag job adaptive ?
   if adaptive
-    offset = bit(job)?
+    offset = ff_read_capped(src, edit pos, limit, 1)?
     put_pps_slice_act_qp_offsets_present_flag job offset ?
     rejected = 0
     static for (bias,put) in [(5,put_pps_act_y_qp_offset),(5,put_pps_act_cb_qp_offset),(3,put_pps_act_cr_qp_offset)]
-      raw = se(job)?
+      raw = h26x_se(src, edit pos, limit)?
       value = raw - bias
       put job value ?
       bounded = (value + 12) & 255
@@ -285,26 +286,26 @@ fn screen_extension job invalid -> status
     if rejected
       log_event job 19 0 0 ?
       return invalid
-  present = bit(job)?
+  present = ff_read_capped(src, edit pos, limit, 1)?
   put_pps_palette_predictor_initializers_present_flag job present ?
   if present
-    n = ue(job)?
+    n = h26x_ue(src, edit pos, limit, invalid)?
     count = n & 255
     put_pps_num_palette_predictor_initializers job count ?
     if 128 < count
       log_event job 20 count 0 ?
       return invalid
     if count != 0
-      mono = bit(job)?
+      mono = ff_read_capped(src, edit pos, limit, 1)?
       put_monochrome_palette_flag job mono ?
-      v = ue31(job)?
+      v = h26x_golomb31(src, edit pos, limit)?
       width = v + 8
       put_luma_bit_depth_entry job width ?
       if width != luma
         return invalid
       components = 1
       if !mono
-        v = ue31(job)?
+        v = h26x_golomb31(src, edit pos, limit)?
         width = v + 8
         put_chroma_bit_depth_entry job width ?
         if width != chroma
@@ -315,7 +316,7 @@ fn screen_extension job invalid -> status
         width = if component == 0 then luma else chroma
         i = 0
         while i < count
-          pixel = bits(job, width)?
+          pixel = ff_read_capped(src, edit pos, limit, width)?
           palette job component i pixel ?
           i += 1
         component += 1
@@ -326,10 +327,10 @@ private fn refuse job invalid code value -> status
   log_event job code value 0 ?
   return invalid
 
-private fn tile_axis job axis count extent -> valid
+private fn tile_axis src:bytes edit pos, limit job axis count extent -> valid
   total = i = 0
   while (i + 1) < count
-    v = ue_long(job)?
+    v = h26x_ue_long(src, edit pos, limit)?
     span = (v + 1) & 0xffffffff
     tile_size job axis i span ?
     total += span
@@ -339,8 +340,8 @@ private fn tile_axis job axis count extent -> valid
   tile_size(job, axis, i, extent - total)?
   return 1
 
-fn hevc_pps_read job invalid oom -> status
-  id = ue_long(job)?
+private fn read_pps src:bytes edit pos, end limit job invalid oom -> status
+  id = h26x_ue_long(src, edit pos, limit)?
   log_event job 0 0 0 ?
   if 64 <= id
     return refuse(job, invalid, 1, id)?
@@ -361,7 +362,7 @@ fn hevc_pps_read job invalid oom -> status
     put job 0 ?
   put_log2_max_transform_skip_block_size job 2 ?
   put_pps_id job id ?
-  sid = ue_long(job)?
+  sid = h26x_ue_long(src, edit pos, limit)?
   put_sps_id job sid ?
   if 16 <= sid
     return refuse(job, invalid, 2, sid)?
@@ -371,15 +372,15 @@ fn hevc_pps_read job invalid oom -> status
   let width height diff ctb profile:word
   invoke geometry job width height diff ctb profile ?
   static for put in [put_dependent_slice_segments_enabled_flag, put_output_flag_present_flag]
-    value = bit(job)?
+    value = ff_read_capped(src, edit pos, limit, 1)?
     put job value ?
-  value = bits(job, 3)?
+  value = ff_read_capped(src, edit pos, limit, 3)?
   put_num_extra_slice_header_bits job value ?
   static for put in [put_sign_data_hiding_flag, put_cabac_init_present_flag]
-    value = bit(job)?
+    value = ff_read_capped(src, edit pos, limit, 1)?
     put job value ?
-  l0 = ue31(job)?
-  l1 = ue31(job)?
+  l0 = h26x_golomb31(src, edit pos, limit)?
+  l1 = h26x_golomb31(src, edit pos, limit)?
   l0 += 1
   l1 += 1
   put_num_ref_idx_l0_default_active job l0 ?
@@ -387,34 +388,34 @@ fn hevc_pps_read job invalid oom -> status
   if 16 <= l0 || 16 <= l1
     log_event job 4 l0 l1 ?
     return 0
-  value = se(job)?
+  value = h26x_se(src, edit pos, limit)?
   put_pic_init_qp_minus26 job value ?
   static for put in [put_constrained_intra_pred_flag, put_transform_skip_enabled_flag]
-    value = bit(job)?
+    value = ff_read_capped(src, edit pos, limit, 1)?
     put job value ?
-  enabled = bit(job)?
+  enabled = ff_read_capped(src, edit pos, limit, 1)?
   put_cu_qp_delta_enabled_flag job enabled ?
   depth = 0
   if enabled
-    depth = ue_long(job)?
+    depth = h26x_ue_long(src, edit pos, limit)?
   put_diff_cu_qp_delta_depth job depth ?
   if diff < depth
     return refuse(job, invalid, 5, depth)?
   static for (put,code) in [(put_cb_qp_offset,6),(put_cr_qp_offset,7)]
-    value = se(job)?
+    value = h26x_se(src, edit pos, limit)?
     put job value ?
     if 24 < (value + 12)
       return refuse(job, invalid, code, value)?
   static for put in [put_pic_slice_level_chroma_qp_offsets_present_flag, put_weighted_pred_flag, put_weighted_bipred_flag, put_transquant_bypass_enable_flag]
-    value = bit(job)?
+    value = ff_read_capped(src, edit pos, limit, 1)?
     put job value ?
-  tiles = bit(job)?
+  tiles = ff_read_capped(src, edit pos, limit, 1)?
   put_tiles_enabled_flag job tiles ?
-  sync = bit(job)?
+  sync = ff_read_capped(src, edit pos, limit, 1)?
   put_entropy_coding_sync_enabled_flag job sync ?
   if tiles
-    columns = ue(job)?
-    rows = ue(job)?
+    columns = h26x_ue(src, edit pos, limit, invalid)?
+    rows = h26x_ue(src, edit pos, limit, invalid)?
     static for (count, bound, code) in [(columns,width,8),(rows,height,9)]
       if bound <= count
         log_event job code count 0 ?
@@ -428,69 +429,78 @@ fn hevc_pps_read job invalid oom -> status
     ok = allocate_tiles(job)?
     if !ok
       return oom
-    uniform = bit(job)?
+    uniform = ff_read_capped(src, edit pos, limit, 1)?
     put_uniform_spacing_flag job uniform ?
     if !uniform
-      ok = tile_axis(job, 0, columns, width)?
+      ok = tile_axis(src, edit pos, limit, job, 0, columns, width)?
       if !ok
         return refuse(job, invalid, 10, 0)?
-      ok = tile_axis(job, 1, rows, height)?
+      ok = tile_axis(src, edit pos, limit, job, 1, rows, height)?
       if !ok
         return refuse(job, invalid, 11, 0)?
-    value = bit(job)?
+    value = ff_read_capped(src, edit pos, limit, 1)?
     put_loop_filter_across_tiles_enabled_flag job value ?
-  value = bit(job)?
+  value = ff_read_capped(src, edit pos, limit, 1)?
   put_seq_loop_filter_across_slices_enabled_flag job value ?
-  ctrl = bit(job)?
+  ctrl = ff_read_capped(src, edit pos, limit, 1)?
   put_deblocking_filter_control_present_flag job ctrl ?
   if ctrl
-    value = bit(job)?
+    value = ff_read_capped(src, edit pos, limit, 1)?
     put_deblocking_filter_override_enabled_flag job value ?
-    disabled = bit(job)?
+    disabled = ff_read_capped(src, edit pos, limit, 1)?
     put_disable_dbf job disabled ?
     if !disabled
-      beta = se(job)?
-      tc = se(job)?
+      beta = h26x_se(src, edit pos, limit)?
+      tc = h26x_se(src, edit pos, limit)?
       static for (offset, code) in [(beta,12),(tc,13)]
         if 12 < (offset + 6)
           return refuse(job, invalid, code, offset)?
       put_beta_offset(job, beta * 2)?
       put_tc_offset(job, tc * 2)?
-  scaled = bit(job)?
+  scaled = ff_read_capped(src, edit pos, limit, 1)?
   put_scaling_list_data_present_flag job scaled ?
   if scaled
-    ret = scaling(job)?
+    ret, resume = scaling(job, pos)?
+    pos = resume
     if 0 < (ret >> 63)
       return ret
-  value = bit(job)?
+  value = ff_read_capped(src, edit pos, limit, 1)?
   put_lists_modification_present_flag job value ?
-  merge_level = ue_long(job)?
+  merge_level = h26x_ue_long(src, edit pos, limit)?
   if ctb < merge_level
     return refuse(job, invalid, 14, merge_level)?
   put_log2_parallel_merge_level(job, merge_level + 2)?
-  value = bit(job)?
+  value = ff_read_capped(src, edit pos, limit, 1)?
   put_slice_header_extension_present_flag job value ?
-  extended = bit(job)?
+  extended = ff_read_capped(src, edit pos, limit, 1)?
   put_pps_extension_present_flag job extended ?
   if extended
     static for (name,put) in [(range,put_pps_range_extensions_flag),(layer,put_pps_multilayer_extension_flag),(dlt,put_pps_3d_extension_flag),(scc,put_pps_scc_extension_flag)]
-      name = bit(job)?
+      name = ff_read_capped(src, edit pos, limit, 1)?
       put job name ?
-    skip job 4 ?
+    pos = min(limit, pos + 4)
     if 4 <= profile && range != 0
-      ret = range_extension(job, invalid)?
+      ret = range_extension(src, edit pos, limit, job, invalid)?
       if 0 < (ret >> 63)
         return ret
     static for (flag,op) in [(layer,layer_extension),(dlt,depth_extension),(scc,screen_extension)]
       if flag
-        ret = op(job, invalid)?
+        ret = op(src, edit pos, limit, job, invalid)?
         if 0 < (ret >> 63)
           return ret
-  ret = setup(job)?
+  ret, resume = setup(job, pos)?
+  pos = resume
   if 0 < (ret >> 63)
     return ret
-  left = remaining(job)?
+  left = end - pos
   if 0 < (left >> 63)
     log_event(job, 15, 0 - left, 0)?
   install job id ?
   return 0
+
+# FFmpeg resumes at the exact bit the last parsed field consumed, including
+# on a soft refusal or a truncated input.
+fn hevc_pps_read src:bytes start end limit job invalid oom -> status cursor
+  pos = start
+  ret = read_pps(src, edit pos, end, limit, job, invalid, oom)?
+  return ret, pos

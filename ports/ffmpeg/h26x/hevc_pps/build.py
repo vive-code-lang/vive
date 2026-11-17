@@ -12,6 +12,7 @@ def library(out, native, cc, runtime):
     out.mkdir(parents=True, exist_ok=True)
     for name in ("vive_hevc_pps.h", "pps_adapter.h"):
         copyfile(HERE / name, out / name)
+    copyfile(HERE.parent / "bit_context.h", out / "bit_context.h")
     groups = [(source, (name,), (source,)) for source, name in
               zip((HERE / "pps.vive", HERE / "close.vive"), ROOTS)]
     return archive_exports(out, native, runtime, cc, "vive_hevc_pps.h", "libvive_hevc_pps.a", groups)
