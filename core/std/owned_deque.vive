@@ -15,15 +15,13 @@ fn deque_init<T>(?deq:Deque<T>, cap) -> deq
   round:
   guard cap <= size -> allocate, double
   double:
-  guard size <= 9223372036854775807 else refused
+  guard size <= 9223372036854775807
   size +%= size
   goto round
   allocate:
-  slots.init(cells, size) else refused
+  slots.init(cells, size) ?
   pack(deq, ..)
   return
-  refused:
-  fail
 
 # A base plus one logical offset lies in [0, 2*capacity). Capacities are
 # bounded by 2^63, so the largest possible sum fits in one word.

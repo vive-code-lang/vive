@@ -13,19 +13,17 @@ places item seed:T
 
 fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
   let len need
-  invoke deque_len(ring, len) else refused
+  invoke deque_len(ring, len) ?
   if len < target
     need = target -% len
-    invoke deque_reserve(ring, need) else refused
+    invoke deque_reserve(ring, need) ?
     goto ready
   need = 0
-  invoke deque_truncate(ring, target) else refused
+  invoke deque_truncate(ring, target) ?
   ready:
   remaining = need
   pack(edit, ring, need)
   return
-  refused:
-  fail
 
 fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
   let ring need
@@ -51,36 +49,30 @@ resource ResizeClone<C,T> collection:C seed:T remaining:word
 
 fn vector_resize<T>(take vec:Vector<T>, edit target, take seed) -> edit:ResizeClone<Vector<T>,T>, remaining ! vec, seed
   let growth:VectorResize<T>, need
-  invoke vector_resize_with(.., growth, need) else refused
+  invoke vector_resize_with(.., growth, need) ?
   invoke vector_resize_finish(growth, vec) -> ready, ready
   ready:
   remaining = need
   pack(edit, vec, seed, need)
   return
-  refused:
-  fail
 
 fn deque_resize<T>(take ring, edit target, take seed) -> edit:ResizeClone<Deque<T>,T>, remaining ! ring, seed
   let growth:DequeResize<T>, need
-  invoke deque_resize_with(.., growth, need) else refused
+  invoke deque_resize_with(.., growth, need) ?
   invoke deque_resize_finish(growth, ring) -> ready, ready
   ready:
   remaining = need
   pack(edit, ring, seed, need)
   return
-  refused:
-  fail
 
 fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>@edit
   let remaining
   count = &edit.remaining
   ref.word(remaining, count)
   drop(count)
-  guard 1 < remaining else last
+  guard 1 < remaining
   seed = &edit.seed
   return
-  last:
-  fail
 
 # Cancellation returns the partial collection and its unspent seed. This is
 # also how a caller recovers the seed when no growth was necessary.

@@ -10,12 +10,12 @@ places: word
 fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Vector<T>) -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
   buffer.len(length, vec)
-  guard first <= stop, stop <= length else refused
+  guard first <= stop, stop <= length
   removed = stop -% first
   buffer.len(added, replacement)
   if !(added <= removed)
     growth = added -% removed
-    invoke vector_reserve(vec, growth) else refused
+    invoke vector_reserve(vec, growth) ?
   guard stop == length -> original, interior
   interior:
   guard removed == 0 -> original, enough
@@ -24,7 +24,7 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   original:
   cut = first
   end = stop
-  invoke vector_drain(vec, cut, end, drain) else refused
+  invoke vector_drain(vec, cut, end, drain) ?
   mode = 1
   pack(splice, drain, replacement, cut, mode)
   return
@@ -55,8 +55,6 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   mode = 0
   pack(splice, drain, vec, cut, mode)
   return
-  refused:
-  fail
 
 fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
   drain = &splice.removed

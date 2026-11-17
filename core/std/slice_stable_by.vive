@@ -296,7 +296,7 @@ private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector
     drop(item)
     pack(unit)
     pack(pending, key, unit)
-    buffer.put(keys, pending) else unplaced
+    buffer.put(keys, pending) ?
     i +%= 1
   complete = 1
   return
@@ -305,8 +305,6 @@ private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector
   refused:
   complete = 0
   return
-  unplaced:
-  fail
 
 # Only mixed keys need an index array. An empty owner encodes a monotone run
 # and carries no backing allocation.

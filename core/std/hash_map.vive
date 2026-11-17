@@ -186,20 +186,18 @@ private fn map_grow cold(%Map)
   fail
 
 fn map_put(%Map)
-  invoke map_seek() else failed
+  invoke map_seek() ?
   if bits != 0
     pos = pos +% 1
-    store(data, pos, value) else failed
+    store(data, pos, value) ?
     return
   tmp = mask +% 1
   tmp = tmp *% 6
   if !(count < tmp)
-    invoke map_grow() else failed
-  invoke map_place() else failed
+    invoke map_grow() ?
+  invoke map_place() ?
   count = count +% 1
   return
-  failed:
-  fail
 
 fn map_get(%Map)
   invoke map_seek() else failed

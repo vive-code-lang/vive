@@ -13,14 +13,12 @@ places: word
 fn set_init<K>(?set:HashSet<K>, reserve) -> set
   let cells:slots<K>, meta:owner, cap, mask, top, free
   cap = 0
-  invoke chained_capacity_for(cap, reserve) else refused
-  invoke chained_storage(cells, meta, cap, mask) else refused
+  invoke chained_capacity_for(cap, reserve) ?
+  invoke chained_storage(cells, meta, cap, mask) ?
   top = 0
   free = 0
   pack(set, ..)
   return
-  refused:
-  fail
 
 places left right set:HashSet<K>
 places iter:HashSetAlgebra<K>

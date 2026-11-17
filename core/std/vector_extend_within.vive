@@ -11,15 +11,13 @@ places edit:VectorExtendWithin<T>
 fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
   let len count pos end
   buffer.len(len, vec)
-  guard first <= stop, stop <= len else refused
+  guard first <= stop, stop <= len
   count = stop -% first
-  invoke vector_reserve(vec, count) else refused
+  invoke vector_reserve(vec, count) ?
   pos = first
   end = stop
   pack(edit, vec, pos, end)
   return
-  refused:
-  fail
 
 # The original element borrows this exact edit, so append must wait until the
 # caller has finished reading it. The original range stays live on cancellation.

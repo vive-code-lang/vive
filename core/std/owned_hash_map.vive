@@ -30,13 +30,11 @@ private fn hm_buckets(edit cap, need)
 fn map_init<K,V>(?map:HashMap<K,V>, reserve) -> map
   let cells:slots<HmBucket<K,V>>, cap, mask
   cap = 0
-  invoke hm_buckets(cap, reserve) else refused
-  slots.init(cells, cap) else refused
+  invoke hm_buckets(cap, reserve) ?
+  slots.init(cells, cap) ?
   mask = cap -% 1
   pack(map, ..)
   return
-  refused:
-  fail
 
 places map:HashMap<K,V>
 places drain:HashMapDrain<K,V>

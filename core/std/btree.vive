@@ -799,21 +799,17 @@ fn btree_entry_recover_key<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?occu
 # vacant slot left by its take; restoring this slot needs no allocation.
 fn btree_replace_or_vacant<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?displaced:K, ?vacant:BTreeVacant<K,V>) -> tree displaced ! vacant
   let occupied:BTreeOccupied<K,V>, value, slot
-  invoke btree_entry_recover_key(tree, candidate, occupied, value, vacant) else missing
+  invoke btree_entry_recover_key(tree, candidate, occupied, value, vacant) ?
   unpack(occupied, .., displaced)
   restore:
   invoke tree_restore(tree, slot, candidate, value) -> done, restore
   done:
   return
-  missing:
-  fail
 
 fn btree_entry<K,V>(take tree:BTreeMap<K,V>, take candidate:K) -> occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
-  invoke btree_entry_recover_key(..) else missing
+  invoke btree_entry_recover_key(..) ?
   drop(candidate)
   return
-  missing:
-  fail
 
 fn btree_occupied_close<K,V>(take entry:BTreeOccupied<K,V>, take value) -> tree:BTreeMap<K,V> ! entry value
   with move entry as tree slot key
@@ -852,14 +848,12 @@ fn btree_vacant_insert<K,V>(take entry:BTreeVacant<K,V>, take value) -> tree:BTr
 # its comparison are available so an equal binding can be returned in place.
 private fn tree_probe_ref<K,V>(nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, query, at, ?pair:ref<KeyValue<K,V>>@entries, edit order) -> pair
   let slot, key:ref<K>
-  ref.load(slot, nodes, at) else missing
-  slots.borrow(pair, entries, slot) else missing
+  ref.load(slot, nodes, at) ?
+  slots.borrow(pair, entries, slot) ?
   ref.field(key, pair, key)
   ref.cmp(order, key, query)
   drop(key)
   return
-  missing:
-  fail
 
 # Read-only lookup can return the probed slot directly. Check the right edge
 # first for ordered queries, then scan the preceding entries before following a child.

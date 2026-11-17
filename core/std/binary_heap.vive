@@ -10,11 +10,9 @@ places: word
 
 fn heap_init<T>(?heap:BinaryHeap<T>, cap) -> heap
   let cells:buffer<T>
-  buffer.init(cells, cap) else refused
+  buffer.init(cells, cap) ?
   pack(heap, cells)
   return
-  refused:
-  fail
 
 places heap:BinaryHeap<T>
 places drain:HeapDrain<T>
