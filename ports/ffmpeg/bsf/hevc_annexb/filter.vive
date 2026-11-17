@@ -8,19 +8,17 @@ type Detached = Held<Input>
 type Staged = Held<Output>
 type Header = Held<Config>
 
-private foreign trusted nounwind proc parse c ff_vive_hevc_parse in job:word width?:word size?:word failure?:word ok = width size err = failure
-private foreign trusted nounwind proc install c ff_vive_hevc_install in job:word width:word size:word ok = err =
-private foreign trusted nounwind proc free_header c ff_vive_hevc_free_header in job:word ok = err =
-
 places: word
 
+extern c parse(job) -> width size ! failure = ff_vive_hevc_parse
+extern c install(job width size) = ff_vive_hevc_install
+extern c free_header(job) = ff_vive_hevc_free_header
+
 private fn accept_header(take header:Header, width size)
-  let h
   unpack(header, h)
-  invoke install(h, width, size) ?
+  install(h, ..) ?
 
 private fn discard_header(take header:Header)
-  let h
   unpack(header, h)
   invoke free_header(h) ?
 
@@ -28,42 +26,38 @@ fn hevc_annexb_install(job) -> status
   let header:Header, width size
   h = job
   pack(header, h)
-  invoke parse(job, width, size, status) else refuse
+  parse(.., status) else refuse
   accept_header(..) ?
   return 0
   refuse:
   discard_header(header) either
 
-private foreign trusted nounwind proc receive c ff_vive_hevc_receive in job:word failure?:word ok = err = failure
-private foreign trusted nounwind proc forward c ff_vive_hevc_forward in job:word ok = err =
-private foreign trusted nounwind proc rewrite c ff_vive_hevc_rewrite in job:word failure?:word ok = err = failure
-private foreign trusted nounwind proc properties c ff_vive_hevc_props in job:word failure?:word ok = err = failure
-private foreign trusted nounwind proc free_input c ff_vive_hevc_free_input in job:word ok = err =
-private foreign trusted nounwind proc discard c ff_vive_hevc_discard in job:word ok = err =
+extern c receive(job) ! failure = ff_vive_hevc_receive
+extern c forward(job) = ff_vive_hevc_forward
+extern c rewrite(job) ! failure = ff_vive_hevc_rewrite
+extern c properties(job) ! failure = ff_vive_hevc_props
+extern c free_input(job) = ff_vive_hevc_free_input
+extern c discard(job) = ff_vive_hevc_discard
 
 private fn release_input(take input:Detached)
-  let h
   unpack(input, h)
   invoke free_input(h) ?
 
 private fn pass_input(take input:Detached)
-  let h
   unpack(input, h)
   invoke forward(h) ?
   invoke free_input(h) ?
 
 private fn release_output(take out:Staged)
-  let h
   unpack(out, h)
   invoke discard(h) ?
 
 # The output can own several grown NALs before a later length or allocation is
 # refused. Publication consumes the staged reference only after property copy.
 private fn finish(take out:Staged) ! out, rc:word
-  let h
   unpack(out, h)
-  invoke rewrite(h, rc) else retained
-  invoke properties(h, rc) else retained
+  rewrite(h, rc) else retained
+  properties(h, rc) else retained
   return
   retained:
   pack(out, h)
@@ -71,7 +65,7 @@ private fn finish(take out:Staged) ! out, rc:word
 
 fn hevc_annexb_filter(job parsed) -> status
   let input:Detached, out:Staged
-  invoke receive(job, status) else refused
+  receive(job, status) else refused
   h = job
   pack(input, h)
   if parsed == 0
