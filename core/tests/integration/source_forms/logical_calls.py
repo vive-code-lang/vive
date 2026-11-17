@@ -84,6 +84,21 @@ fn caller(val x) -> calls value accepted
         for x in (0, 1, 2, 3, 4, 8, 9, 2**64-1):
             assert observe(fn, x) == (1 + int(1 <= x < 9), x, x in (2, 3, 8))
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), r"""places: word
+private fn counted(edit calls, x) -> n
+  calls +%= 1
+  return x
+fn caller(x) -> calls present other
+  calls = 0
+  present = counted(edit calls, x)? in "\0\x3fA\x80\xffA"
+  other = 1
+  guard !(x in "\x80\xff") else done
+  other = 0
+  done:
+""", [WORD])
+        for x in (*range(257), 2**64-1):
+            assert observe(fn, x) == (1, x in (0, 63, 65, 128, 255), x in (128, 255))
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(val x) -> low high admitted
   low = 0
