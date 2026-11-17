@@ -11,6 +11,5 @@ build = module_from_spec(spec)
 spec.loader.exec_module(build)
 
 package = Package("ffprobe", "probe/registered/ffmpeg.patch", "fftools/ffprobe", build.ROOTS, build.library, (),
-                  additional_callers=tuple(("fftools/textformat/tf_" + w,
-                                            ("probe_escape_bytes", "probe_quote") if w == "compact" else ("probe_escape_bytes",))
-                                           for w in build.WRITERS))
+                  additional_callers=tuple(("fftools/textformat/tf_" + writer, build.WRITER_ROOTS[writer])
+                                           for writer in build.WRITERS))

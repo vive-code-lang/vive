@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffprobe.c. Fields borrow their public libavutil structures.
+import output.vive
+import sidedata_events.vive
+import sidedata_hdr.vive
+import sidedata_dovi_grain.vive
+places: word
+arithmetic wrapping
+namespace ffprobe_side
+
+extern c light_level data -> max_content max_average = ff_vive_side_light_level
+extern c master_flags data -> has_primaries has_luminance = ff_vive_side_master_flags
+extern c master_primaries data -> redxn redxd redyn redyd greenxn greenxd greenyn greenyd bluexn bluexd blueyn blueyd whitexn whitexd whiteyn whiteyd = ff_vive_side_master_primaries
+extern c master_luminance data -> min_luminancen min_luminanced max_luminancen max_luminanced = ff_vive_side_master_luminance
+extern c ambient data -> ambient_illuminancen ambient_illuminanced ambient_light_xn ambient_light_xd ambient_light_yn ambient_light_yd = ff_vive_side_ambient
+extern c stereo_signals data -> kind invert view eye = ff_vive_side_stereo_signals
+extern c stereo_geometry data -> baseline horizontal_disparity_adjustmentn horizontal_disparity_adjustmentd horizontal_field_of_viewn horizontal_field_of_viewd = ff_vive_side_stereo_geometry
+extern c spherical data -> name cube tile yaw pitch roll = ff_vive_side_spherical
+extern c spherical_padding data -> padding = ff_vive_side_spherical_padding
+extern c dovi_config data -> dv_version_major dv_version_minor dv_profile dv_level rpu_present_flag el_present_flag bl_present_flag dv_bl_signal_compatibility_id = ff_vive_side_dovi_config
+extern c dovi_compression data -> dv_md_compression = ff_vive_side_dovi_compression
+extern c cpb data -> max_bitrate min_bitrate avg_bitrate buffer_size vbv_delay = ff_vive_side_cpb
+extern c rotation matrix -> bits = ff_vive_side_rotation
+extern c truncated bits -> value = ff_vive_side_truncated
+extern c bounds job data -> left top right bottom = ff_vive_side_bounds
+extern c service data -> value = ff_vive_side_service
+extern c noescape dump_bytes out, key data:bytes = ff_vive_side_dump
+extern c noescape hash_bytes out, key data:bytes = ff_vive_side_hash
+extern c frame_data frame i -> side data size kind name = ff_vive_side_frame_data
+extern c mpeg_tc job number -> str = ff_vive_side_mpeg_tc
+extern c smpte_tc job number -> str = ff_vive_side_smpte_tc
+extern c icc_name side -> key value = ff_vive_side_icc
+extern c literal_pair out key value = ff_vive_side_literal_pair
+
+private fn angle value -> degrees
+  if value >> 63 return 0 - ((0 - value) >> 16)
+  return value >> 16
+
+private fn display job out data
+  matrix(job, out, data)?
+  bits = rotation(data)?
+  degrees = 0
+  # A singular matrix returns NaN. All other rotations are finite degrees.
+  if (bits & 0x7fffffffffffffff) < 0x7ff0000000000000
+    degrees = truncated(bits)?
+  invoke ffprobe_field_integer(out, "rotation\x00", degrees) ?
+
+private fn mastering out data
+  has_primaries, has_luminance = master_flags(data)?
+  if has_primaries
+    redxn, redxd, redyn, redyd, greenxn, greenxd, greenyn, greenyd, bluexn, bluexd, blueyn, blueyd, whitexn, whitexd, whiteyn, whiteyd = master_primaries(data)?
+    static for (key, n, d) in [("red_x\x00", redxn, redxd), ("red_y\x00", redyn, redyd), ("green_x\x00", greenxn, greenxd), ("green_y\x00", greenyn, greenyd), ("blue_x\x00", bluexn, bluexd), ("blue_y\x00", blueyn, blueyd), ("white_point_x\x00", whitexn, whitexd), ("white_point_y\x00", whiteyn, whiteyd)]
+      invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+  if has_luminance
+    min_luminancen, min_luminanced, max_luminancen, max_luminanced = master_luminance(data)?
+    static for (key, n, d) in [("min_luminance\x00", min_luminancen, min_luminanced), ("max_luminance\x00", max_luminancen, max_luminanced)]
+      invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+
+private fn shared job out kind data size
+  if kind == 1 && size >= 36
+    display(job, out, data)?
+  if kind == 5
+    mastering(out, data)?
+  if kind == 6
+    max_content, max_average = light_level(data)?
+    static for (key, v) in [("max_content\x00", max_content), ("max_average\x00", max_average)]
+      invoke ffprobe_field_integer(out, key, v) ?
+  if kind == 7 && data
+    ambient_illuminancen, ambient_illuminanced, ambient_light_xn, ambient_light_xd, ambient_light_yn, ambient_light_yd = ambient(data)?
+    static for (key, n, d) in [("ambient_illuminance\x00", ambient_illuminancen, ambient_illuminanced), ("ambient_light_x\x00", ambient_light_xn, ambient_light_xd), ("ambient_light_y\x00", ambient_light_yn, ambient_light_yd)]
+      invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+  if kind == 8
+    hdr_plus(out, data)?
+  if kind == 15 && size
+    afd = load(data, 0, 1, 0)?
+    invoke ffprobe_field_integer(out, "active_format\x00", afd) ?
+  if kind == 16
+    invoke ffprobe_field_integer(out, "size\x00", size) ?
+
+private fn description out name
+  if name
+    invoke ffprobe_field_string(out, "side_data_type\x00", name, 0) ?
+  else
+    invoke ffprobe_field_text(out, "side_data_type\x00", "unknown\x00", 0) ?
+
+fn packet job out side data, src:bytes, kind name dump
+  start(job, 0, side)?
+  description(out, name)?
+  size = src.len
+  shared(job, out, kind, data, size)?
+  if kind == 2
+    stereo_kind, invert, view, eye = stereo_signals(data)?
+    invoke ffprobe_field_string(out, "type\x00", stereo_kind, 0) ?
+    inverted = !!invert
+    invoke ffprobe_field_integer(out, "inverted\x00", inverted) ?
+    invoke ffprobe_field_string(out, "view\x00", view, 0) ?
+    invoke ffprobe_field_string(out, "primary_eye\x00", eye, 0) ?
+    baseline, horizontal_disparity_adjustmentn, horizontal_disparity_adjustmentd, horizontal_field_of_viewn, horizontal_field_of_viewd = stereo_geometry(data)?
+    invoke ffprobe_field_integer(out, "baseline\x00", baseline) ?
+    static for (key, n, d) in [("horizontal_disparity_adjustment\x00", horizontal_disparity_adjustmentn, horizontal_disparity_adjustmentd), ("horizontal_field_of_view\x00", horizontal_field_of_viewn, horizontal_field_of_viewd)]
+      invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+    return
+  if kind == 3
+    projection, cube, tile, yaw, pitch, roll = spherical(data)?
+    invoke ffprobe_field_string(out, "projection\x00", projection, 0) ?
+    if cube
+      padding = spherical_padding(data)?
+      invoke ffprobe_field_integer(out, "padding\x00", padding) ?
+    if tile
+      l, t, r, b = bounds(job, data)?
+      static for (key, v) in [("bound_left\x00", l), ("bound_top\x00", t), ("bound_right\x00", r), ("bound_bottom\x00", b)]
+        invoke ffprobe_field_integer(out, key, v) ?
+    static for (key, v) in [("yaw\x00", yaw), ("pitch\x00", pitch), ("roll\x00", roll)]
+      degrees = angle(v)?
+      invoke ffprobe_field_integer(out, key, degrees) ?
+  if kind == 4 && size == 10
+    skip = src.u32le[0]
+    discard = src.u32le[4]
+    sr = src[8]
+    dr = src[9]
+    static for (key, v) in [("skip_samples\x00", skip), ("discard_padding\x00", discard), ("skip_reason\x00", sr), ("discard_reason\x00", dr)]
+      invoke ffprobe_field_integer(out, key, v) ?
+  if kind == 9
+    dv_version_major, dv_version_minor, dv_profile, dv_level, rpu_present_flag, el_present_flag, bl_present_flag, dv_bl_signal_compatibility_id = dovi_config(data)?
+    static for (key, v) in [("dv_version_major\x00", dv_version_major), ("dv_version_minor\x00", dv_version_minor), ("dv_profile\x00", dv_profile), ("dv_level\x00", dv_level), ("rpu_present_flag\x00", rpu_present_flag), ("el_present_flag\x00", el_present_flag), ("bl_present_flag\x00", bl_present_flag), ("dv_bl_signal_compatibility_id\x00", dv_bl_signal_compatibility_id)]
+      invoke ffprobe_field_integer(out, key, v) ?
+    dv_md_compression = dovi_compression(data)?
+    static for (id, label) in [(0, "none\x00"), (1, "limited\x00"), (2, "reserved\x00"), (3, "extended\x00")]
+      if dv_md_compression == id
+        invoke ffprobe_field_text(out, "dv_md_compression\x00", label, 0) ?
+        return
+    invoke ffprobe_field_text(out, "dv_md_compression\x00", "unknown\x00", 0) ?
+  if kind == 10
+    svc = service(data)?
+    invoke ffprobe_field_integer(out, "service_type\x00", svc) ?
+  if kind == 11
+    id = src[0]
+    invoke ffprobe_field_integer(out, "id\x00", id) ?
+  if kind == 12
+    max_bitrate, min_bitrate, avg_bitrate, buffer_size, vbv_delay = cpb(data)?
+    static for (key, v) in [("max_bitrate\x00", max_bitrate), ("min_bitrate\x00", min_bitrate), ("avg_bitrate\x00", avg_bitrate), ("buffer_size\x00", buffer_size), ("vbv_delay\x00", vbv_delay)]
+      invoke ffprobe_field_integer(out, key, v) ?
+  if kind == 13
+    if dump
+      invoke dump_bytes(out, "data\x00", src) ?
+    invoke hash_bytes(out, "data_hash\x00", src) ?
+  if kind == 14 && size >= 16
+    static for (key, index) in [("crop_top\x00", 0), ("crop_bottom\x00", 4), ("crop_left\x00", 8), ("crop_right\x00", 12)]
+      crop = src.u32le[index]
+      invoke ffprobe_field_integer(out, key, crop) ?
+  if kind == 17 && size >= 8
+    id = src.u64be[0]
+    invoke ffprobe_field_integer(out, "block_additional_id\x00", id) ?
+    if dump
+      n = size - 8
+      invoke dump_bytes(out, "block_additional_data\x00", src[8,n]) ?
+
+fn frames job out frame count
+  start(job, 1, 0)?
+  i = 0
+  while i < count
+    side, data, size, kind, name = frame_data(frame, i)?
+    start(job, 2, side)?
+    description(out, name)?
+    shared(job, out, kind, data, size)?
+    if kind == 18 && size >= 8
+      number = load(data, 0, 8, 0)?
+      str = mpeg_tc(job, number)?
+      invoke ffprobe_field_string(out, "timecode\x00", str, 0) ?
+    if kind == 19 && size == 16
+      maximum = load(data, 0, 4, 0)?
+      j = 1
+      start(job, 3, 0)?
+      while j <= maximum && j <= 3
+        number = load(data, j, 4, 0)?
+        str = smpte_tc(job, number)?
+        start(job, 4, 0)?
+        invoke ffprobe_field_string(out, "value\x00", str, 0) ?
+        close(job)?
+        j += 1
+      close(job)?
+    if kind == 20
+      key, value = icc_name(side)?
+      if key
+        literal_pair(out, key, value)?
+      invoke ffprobe_field_integer(out, "size\x00", size) ?
+    if kind == 21
+      dolby_vision(job, out, data)?
+    if kind == 22
+      hdr_vivid(out, data)?
+    if kind == 23
+      film_grain(job, out, data)?
+    if kind == 24
+      id = load(data, 0, 4, 1)?
+      invoke ffprobe_field_integer(out, "view_id\x00", id) ?
+    close(job)?
+    i += 1
+  close(job)?

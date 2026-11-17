@@ -1,6 +1,7 @@
 """Compare reports from the configured FFprobe and the pinned stock executable."""
 import argparse
 import json
+import struct
 from pathlib import Path
 import subprocess
 
@@ -25,6 +26,17 @@ def fixtures(ffmpeg, work):
     ogg = make("audio.ogg", "-i", flac, "-strict", "-2", "-c:a", "flac", "-f", "ogg")
     image = make("image.png", *video, "-frames:v", "1", "-threads:v", "1")
     return (mp4, matroska, transport, flac, ogg, image, caption)
+
+
+def malformed_title(work):
+    def chunk(tag, body):
+        return tag + struct.pack("<I",len(body)) + body + (b"\0" if len(body) % 2 else b"")
+    pcm = struct.pack("<HHIIHH",1,1,8000,16000,2,16)
+    infos = b"INFO" + chunk(b"INAM", b'quote="<&>" \xff\xed\xa0\x80\xef\xbf\xbf\x0b end\0')
+    payload = b"WAVE" + chunk(b"fmt ",pcm) + chunk(b"LIST",infos) + chunk(b"data",bytes(72))
+    path = work / "invalid-title.wav"
+    path.write_bytes(chunk(b"RIFF",payload))
+    return path
 
 
 def compare(app, stock, args, path=None, pipe=False, expected=None):
@@ -88,13 +100,43 @@ def check(app, build, work):
                  ["-of","not-a-writer","-show_format"],["-read_intervals","bad%","-show_frames"]]:
         compare(app,stock,args,files[0],expected=1)
         bad_checks += 1
+    malformed = malformed_title(work)
+    validity = 0
+    for writer in ("default", "json", "compact", "csv", "flat", "ini", "xml"):
+        for policy in ("replace", "ignore", "fail"):
+            for pipe in (False, True):
+                compare(app,stock,["-of",writer+"=sv="+policy,"-show_entries","format_tags=title"],malformed,pipe)
+                validity += 1
+    commands = [
+        (["-show_format", "-print_filename", "input label"], files[0], 0),
+        (["-show_frames","-select_streams","v","-codec:v","mpeg4","-read_intervals","%+#2"],files[0],0),
+        (["-show_frames","-codec:v","not-a-real-decoder"],files[0],1),
+        (["-f","matroska","-show_format"],files[1],0),
+        (["-f","missing-format","-show_format"],files[0],1),
+        (["-show_optional_fields","AUT o","-show_format"],files[0],1),
+        (["-show_optional_fields","never","-show_optional_fields","ignored","-show_format"],files[0],0),
+        (["-show_error"],None,1),
+        (["-bitexact","-show_versions"],None,1),
+        (["-show_entries","pixel_format=name"],None,0),
+    ]
+    for args,path,status in commands:
+        compare(app,stock,["-of","json",*args],path,expected=status)
     inventory = {}
-    for option in ("-demuxers","-decoders","-protocols","-sections","-show_versions","-show_pixel_formats"):
+    for option in ("-demuxers","-decoders","-protocols","-sections","-show_pixel_formats"):
         output = compare(app,stock,[option],expected=0)
         inventory[option] = len(output.splitlines())
+    versions = []
+    for binary in (app, stock):
+        report = json.loads(subprocess.check_output([binary,"-v","error","-of","json","-show_versions"]))
+        config = report["program_version"].pop("configuration")
+        version = subprocess.check_output([binary,"-version"],text=True)
+        if "configuration: "+config not in version: raise AssertionError((binary,config))
+        versions.append(report)
+    if versions[0] != versions[1]: raise AssertionError(versions)
     return {"stock":subprocess.check_output([stock,"-version"],text=True).splitlines()[0],
             "fixtures":results,"file_pipe_comparisons":sum(results.values()),"writer_comparisons":writer_checks,
-            "error_comparisons":bad_checks,"inventory_lines":inventory}
+            "error_comparisons":bad_checks,"utf8_comparisons":validity,"cli_comparisons":len(commands),
+            "library_versions":len(versions[0]["library_versions"]),"inventory_lines":inventory}
 
 
 if __name__ == "__main__":

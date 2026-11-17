@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import output.vive
+import section.vive
+import ../../../../core/std/ascii.vive
+places: word
+arithmetic wrapping
+namespace ffprobe
+
+extern c library index -> enabled name major minor micro runtime ident = ff_vive_probe_library
+extern c next_pixel last -> item name flags components hshift vshift bits = ff_vive_probe_next_pixel
+extern c pixel_depth item index -> depth = ff_vive_probe_pixel_depth
+
+private fn append dst:mutbytes edit pos, value:bytes
+  for c in value
+    write dst[edit pos] u8(c)
+
+fn version out section version initial current compiler config, tmp:mutbytes
+  ffprobe_section_open(out, section, 0)?
+  ffprobe_field_string(out, "version\x00", version, 0)?
+  pos = 0
+  append(tmp, edit pos, "Copyright (c) ")?
+  pos = ascii_write_decimal(tmp, pos, initial)?
+  write tmp[edit pos] u8(45)
+  pos = ascii_write_decimal(tmp, pos, current)?
+  append(tmp, edit pos, " the FFmpeg developers\x00")?
+  invoke ffprobe_field_text out "copyright\x00" tmp[0,pos] 0 ?
+  ffprobe_field_string(out, "compiler_ident\x00", compiler, 0)?
+  ffprobe_field_string(out, "configuration\x00", config, 0)?
+  ffprobe_section_close(out)?
+
+fn libraries out list row
+  ffprobe_section_open(out, list, 0)?
+  i = 0
+  while i < 7
+    enabled, name, major, minor, micro, v, ident = library(i)?
+    if enabled
+      ffprobe_section_open(out, row, 0)?
+      ffprobe_field_string(out, "name\x00", name, 0)?
+      static for (key, val) in [("major\x00", major), ("minor\x00", minor), ("micro\x00", micro), ("version\x00", v)]
+        ffprobe_field_integer(out, key, val)?
+      ffprobe_field_string(out, "ident\x00", ident, 0)?
+      ffprobe_section_close(out)?
+    i += 1
+  ffprobe_section_close(out)?
+
+fn pixels out display_flags display_parts list row flag_section parts part
+  ffprobe_section_open(out, list, 0)?
+  item = 0
+  while 1
+    item, name, flags, n, w, h, bits = next_pixel(item)?
+    if !item
+      goto finish
+    ffprobe_section_open(out, row, 0)?
+    ffprobe_field_string(out, "name\x00", name, 0)?
+    ffprobe_field_integer(out, "nb_components\x00", n)?
+    if n >= 3 && !(flags & 32)
+      ffprobe_field_integer(out, "log2_chroma_w\x00", w)?
+      ffprobe_field_integer(out, "log2_chroma_h\x00", h)?
+    else
+      static for key in ["log2_chroma_w\x00", "log2_chroma_h\x00"]
+        ffprobe_field_text(out, key, "N/A\x00", 1)?
+    if bits
+      ffprobe_field_integer(out, "bits_per_pixel\x00", bits)?
+    else
+      ffprobe_field_text(out, "bits_per_pixel\x00", "N/A\x00", 1)?
+    if display_flags
+      ffprobe_section_open(out, flag_section, 0)?
+      static for (key, mask) in [("big_endian\x00", 1), ("palette\x00", 2), ("bitstream\x00", 4), ("hwaccel\x00", 8), ("planar\x00", 16), ("rgb\x00", 32), ("alpha\x00", 128)]
+        ffprobe_field_integer(out, key, (flags & mask) != 0)?
+      ffprobe_section_close(out)?
+    if display_parts && n
+      ffprobe_section_open(out, parts, 0)?
+      i = 0
+      while i < n
+        depth = pixel_depth(item, i)?
+        ffprobe_section_open(out, part, 0)?
+        ffprobe_field_integer(out, "index\x00", i + 1)?
+        ffprobe_field_integer(out, "bit_depth\x00", depth)?
+        ffprobe_section_close(out)?
+        i += 1
+      ffprobe_section_close(out)?
+    ffprobe_section_close(out)?
+  finish:
+  ffprobe_section_close(out)?
+
+fn error out code message section
+  ffprobe_section_open(out, section, 0)?
+  ffprobe_field_integer(out, "code\x00", code)?
+  ffprobe_field_string(out, "string\x00", message, 0)?
+  ffprobe_section_close(out)?

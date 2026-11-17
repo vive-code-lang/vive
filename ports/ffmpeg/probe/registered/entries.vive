@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../avutil/text/token.vive
+import ../../avutil/strings/search.vive
+import ../../../../core/std/byte_search.vive
 import sections.vive
 places: word
 arithmetic wrapping
@@ -52,3 +54,27 @@ fn dump_format text:bytes -> mode
     "xxd" => 0
     "base64" => 1
     _ => fail
+
+fn filename text:bytes existing -> action
+  if existing return 0
+  match text
+    "-" => 2
+    _ => 1
+
+fn codec_option option:bytes -> type at
+  split = byte_find(option, 0, 58)?
+  if split == option.len return 0, split
+  pos = split + 1
+  if pos < option.len
+    ch = option[pos]
+    if ch == 97 return 1, pos
+    if ch == 118 return 2, pos
+    if ch == 115 return 3, pos
+    if ch == 100 return 4, pos
+  return 5, pos
+
+fn optional_option text:bytes previous -> value numeric
+  static for (name, mode) in [("always", 1), ("never", 0), ("auto", 0xffffffffffffffff)]
+    same = ff_av_compare(text, name, 0xffffffffffffffff)?
+    if !same return mode, 0
+  return previous, previous == 0xffffffffffffffff

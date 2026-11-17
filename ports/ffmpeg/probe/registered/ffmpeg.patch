@@ -31,7 +31,166 @@
 +
  static const OptionDef *options;
  
-@@ -1591,4 +1595,8 @@
+@@ -454,4 +458,7 @@
+ #define print_val(k, v, u)      avtext_print_unit_integer(tfc, k, v, u)
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <output_adapter.h>
++#else
+ static void print_integers(AVTextFormatContext *tfc, const char *key,
+                            const void *data, int size, const char *format,
+@@ -477,4 +484,5 @@
+     avtext_print_string(tfc, key, bp.str, 0);
+ }
++#endif
+ 
+ #define REALLOCZ_ARRAY_STREAM(ptr, cur_n, new_n)                        \
+@@ -486,6 +494,15 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <metadata_adapter.h>
++#endif
++
+ static inline int show_tags(AVTextFormatContext *tfc, AVDictionary *tags, int section_id)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    av_assert0(vive_ffprobe_tags((uintptr_t)tfc, (uintptr_t)tags, section_id, &status));
++    return (int64_t)status;
++#else
+     const AVDictionaryEntry *tag = NULL;
+     int ret = 0;
+@@ -502,6 +519,10 @@
+ 
+     return ret;
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <sidedata_adapter.h>
++#else
+ static void print_displaymatrix(AVTextFormatContext *tfc, const int32_t matrix[9])
+ {
+@@ -1007,4 +1028,5 @@
+     av_bprint_finalize(&pbuf, NULL);
+ }
++#endif
+ 
+ static void print_pkt_side_data(AVTextFormatContext *tfc,
+@@ -1013,4 +1035,7 @@
+                                 SectionID id_data)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_packet_side_data(tfc, par, sd, id_data);
++#else
+     const char *name = av_packet_side_data_name(sd->type);
+ 
+@@ -1111,6 +1136,8 @@
+             avtext_print_data(tfc, "block_additional_data", sd->data + 8, sd->size - 8);
+     }
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_FFPROBE
+ static void print_private_data(AVTextFormatContext *tfc, void *priv_data)
+ {
+@@ -1125,4 +1152,5 @@
+     }
+ }
++#endif
+ 
+ static void print_pixel_format(AVTextFormatContext *tfc, enum AVPixelFormat pix_fmt)
+@@ -1262,6 +1290,17 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <records_adapter.h>
++#endif
++
+ static void show_packet(AVTextFormatContext *tfc, InputFile *ifile, AVPacket *pkt, int packet_idx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    AVStream *st = ifile->streams[pkt->stream_index].st;
++    av_assert0(vive_ffprobe_record_packet((uintptr_t)tfc, (uintptr_t)pkt, (uintptr_t)st, st->codecpar->codec_type,
++                                          pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->size, pkt->pos,
++                                          pkt->flags, do_show_data, do_show_packet_tags, pkt->side_data_elems,
++                                          st->time_base.num, st->time_base.den, (uintptr_t)unit_byte_str));
++#else
+     AVStream *st = ifile->streams[pkt->stream_index].st;
+     AVBPrint pbuf;
+@@ -1317,4 +1356,5 @@
+     av_bprint_finalize(&pbuf, NULL);
+     fflush(stdout);
++#endif
+ }
+ 
+@@ -1322,4 +1362,8 @@
+                           AVFormatContext *fmt_ctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    av_assert0(vive_ffprobe_record_subtitle((uintptr_t)tfc, sub->pts, sub->format, sub->start_display_time,
++                                            sub->end_display_time, sub->num_rects, AV_TIME_BASE_Q.num, AV_TIME_BASE_Q.den));
++#else
+     AVBPrint pbuf;
+ 
+@@ -1340,4 +1384,5 @@
+     av_bprint_finalize(&pbuf, NULL);
+     fflush(stdout);
++#endif
+ }
+ 
+@@ -1346,4 +1391,7 @@
+                                   const AVStream *stream)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_frame_side_data(tfc, frame, stream);
++#else
+     avtext_print_section_header(tfc, NULL, SECTION_ID_FRAME_SIDE_DATA_LIST);
+ 
+@@ -1405,4 +1453,5 @@
+     }
+     avtext_print_section_footer(tfc);
++#endif
+ }
+ 
+@@ -1410,4 +1459,13 @@
+                        AVFormatContext *fmt_ctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    const FrameData *fd = frame->opaque_ref ? (const FrameData *)frame->opaque_ref->data : NULL;
++    av_assert0(vive_ffprobe_record_frame((uintptr_t)tfc, (uintptr_t)frame, (uintptr_t)stream, (uintptr_t)fmt_ctx,
++                                         stream->codecpar->codec_type, stream->index, frame->flags, frame->pts,
++                                         frame->pkt_dts, frame->best_effort_timestamp, frame->duration,
++                                         fd ? fd->pkt_pos : -1, fd ? fd->pkt_size : -1, stream->time_base.num,
++                                         stream->time_base.den, (uintptr_t)unit_byte_str,
++                                         do_bitexact, do_show_frame_tags, do_show_log, frame->nb_side_data));
++#else
+     FrameData *fd = frame->opaque_ref ? (FrameData*)frame->opaque_ref->data : NULL;
+     AVBPrint pbuf;
+@@ -1492,6 +1550,8 @@
+     av_bprint_finalize(&pbuf, NULL);
+     fflush(stdout);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_FFPROBE
+ static av_always_inline int process_frame(AVTextFormatContext *tfc,
+                                           InputFile *ifile,
+@@ -1567,4 +1627,6 @@
+ }
+ 
++#endif
++
+ static void log_read_interval(const ReadInterval *interval, void *log_ctx, int log_level)
+ {
+@@ -1591,4 +1653,8 @@
  }
  
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -40,7 +199,40 @@
 +
  static int read_interval_packets(AVTextFormatContext *tfc, InputFile *ifile,
                                   const ReadInterval *interval, int64_t *cur_ts)
-@@ -1638,4 +1646,13 @@
+@@ -1597,7 +1663,10 @@
+     AVPacket *pkt = NULL;
+     AVFrame *frame = NULL;
+-    int ret = 0, i = 0, frame_count = 0;
++    int ret = 0;
++#if !CONFIG_LIBVIVE_FFPROBE
++    int i = 0, frame_count = 0;
+     int64_t start = -INT64_MAX, end = interval->end;
+     int has_start = 0, has_end = interval->has_end && !interval->end_is_offset;
++#endif
+ 
+     av_log(NULL, AV_LOG_VERBOSE, "Processing read interval ");
+@@ -1606,4 +1675,14 @@
+     if (interval->has_start) {
+         int64_t target;
++#if CONFIG_LIBVIVE_FFPROBE
++        uint64_t result, available;
++        av_assert0(vive_ffprobe_seek_target(interval->start, interval->start_is_offset, *cur_ts, &result, &available));
++        if (!available) {
++            av_log(NULL, AV_LOG_ERROR, "Could not seek to relative position since current timestamp is not defined\n");
++            ret = AVERROR(EINVAL);
++            goto end;
++        }
++        target = (int64_t)result;
++#else
+         if (interval->start_is_offset) {
+             if (*cur_ts == AV_NOPTS_VALUE) {
+@@ -1619,4 +1698,5 @@
+         }
+ 
++#endif
+         av_log(NULL, AV_LOG_VERBOSE, "Seeking to read interval start point %s\n",
+                av_ts2timestr(target, &AV_TIME_BASE_Q));
+@@ -1638,4 +1718,13 @@
          goto end;
      }
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -54,13 +246,220 @@
 +#else
      while (!av_read_frame(fmt_ctx, pkt)) {
          if (fmt_ctx->nb_streams > nb_streams) {
-@@ -1705,4 +1722,5 @@
+@@ -1705,4 +1794,5 @@
          }
      }
 +#endif
  
  end:
-@@ -2555,4 +2573,8 @@
+@@ -1716,6 +1806,16 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <interval_adapter.h>
++#endif
++
+ static int read_packets(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    FFProbeIntervals list = { tfc, ifile };
++    uint64_t status;
++    av_assert0(vive_ffprobe_intervals((uintptr_t)&list, read_intervals_nb, ifile->fmt_ctx->start_time, &status));
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int i, ret = 0;
+@@ -1734,8 +1834,16 @@
+ 
+     return ret;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <streams_adapter.h>
++#endif
+ 
+ static void print_dispositions(AVTextFormatContext *tfc, uint32_t disposition, SectionID section_id)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    av_assert0(vive_ffprobe_stream_dispositions((uintptr_t)tfc, disposition, section_id));
++#else
+     avtext_print_section_header(tfc, NULL, section_id);
+     for (int i = 0; i < sizeof(disposition) * CHAR_BIT; i++) {
+@@ -1746,4 +1854,5 @@
+     }
+     avtext_print_section_footer(tfc);
++#endif
+ }
+ 
+@@ -1753,4 +1862,7 @@
+ static int show_stream(AVTextFormatContext *tfc, AVFormatContext *fmt_ctx, int stream_idx, InputStream *ist, int container)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_project_stream(tfc, fmt_ctx, stream_idx, ist, container);
++#else
+     AVStream *stream = ist->st;
+     AVCodecParameters *par;
+@@ -1974,8 +2086,14 @@
+ 
+     return ret;
++#endif
+ }
+ 
+ static int show_streams(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    av_assert0(vive_ffprobe_stream_list((uintptr_t)tfc, (uintptr_t)ifile, ifile->nb_streams, SECTION_ID_STREAMS, &status));
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int i, ret = 0;
+@@ -1991,6 +2109,10 @@
+ 
+     return ret;
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <program_adapter.h>
++#else
+ static int show_program(AVTextFormatContext *tfc, InputFile *ifile, AVProgram *program)
+ {
+@@ -2024,6 +2146,15 @@
+ }
+ 
++#endif
++
+ static int show_programs(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    av_assert0(vive_ffprobe_programs((uintptr_t)tfc, (uintptr_t)ifile, ifile->fmt_ctx->nb_programs, do_show_program_tags,
++                                    SECTION_ID_PROGRAMS, SECTION_ID_PROGRAM, SECTION_ID_PROGRAM_STREAMS,
++                                    SECTION_ID_PROGRAM_TAGS, &status));
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int i, ret = 0;
+@@ -2040,6 +2171,10 @@
+     avtext_print_section_footer(tfc);
+     return ret;
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <components_adapter.h>
++#else
+ static void print_tile_grid_params(AVTextFormatContext *tfc, const AVStreamGroup *stg,
+                                    const AVStreamGroupTileGrid *tile_grid)
+@@ -2227,6 +2362,15 @@
+ }
+ 
++#endif
++
+ static void print_stream_group_params(AVTextFormatContext *tfc, AVStreamGroup *stg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    AVBPrint matrix;
++    av_bprint_init(&matrix, 1, AV_BPRINT_SIZE_UNLIMITED);
++    av_assert0(vive_ffprobe_component_report((uintptr_t)tfc, (uintptr_t)stg, stg->type,
++                                             SECTION_ID_STREAM_GROUP_COMPONENTS, (uintptr_t)&matrix));
++    av_bprint_finalize(&matrix, NULL);
++#else
+     avtext_print_section_header(tfc, NULL, SECTION_ID_STREAM_GROUP_COMPONENTS);
+     if (stg->type == AV_STREAM_GROUP_PARAMS_TILE_GRID)
+@@ -2237,6 +2381,10 @@
+         print_iamf_mix_presentation_params(tfc, stg, stg->params.iamf_mix_presentation);
+     avtext_print_section_footer(tfc); // SECTION_ID_STREAM_GROUP_COMPONENTS
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <group_adapter.h>
++#else
+ static int show_stream_group(AVTextFormatContext *tfc, InputFile *ifile, AVStreamGroup *stg)
+ {
+@@ -2283,6 +2431,19 @@
+ }
+ 
++#endif
++
+ static int show_stream_groups(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    uint8_t id[19];
++    unsigned flags = !!(ifile->fmt_ctx->iformat->flags & AVFMT_SHOW_IDS) | (!!do_show_stream_group_components << 1)
++                     | (!!do_show_stream_group_disposition << 2) | (!!do_show_stream_group_tags << 3);
++    av_assert0(vive_ffprobe_groups((uintptr_t)tfc, (uintptr_t)ifile, ifile->fmt_ctx->nb_stream_groups,
++                                  flags, SECTION_ID_STREAM_GROUPS, SECTION_ID_STREAM_GROUP,
++                                  SECTION_ID_STREAM_GROUP_STREAMS, SECTION_ID_STREAM_GROUP_TAGS,
++                                  SECTION_ID_STREAM_GROUP_DISPOSITION, id, sizeof(id), &status));
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int i, ret = 0;
+@@ -2298,8 +2459,15 @@
+     avtext_print_section_footer(tfc);
+     return ret;
++#endif
+ }
+ 
+ static int show_chapters(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    av_assert0(vive_ffprobe_chapters((uintptr_t)tfc, (uintptr_t)ifile->fmt_ctx, ifile->fmt_ctx->nb_chapters,
++                                    do_show_chapter_tags, SECTION_ID_CHAPTERS, SECTION_ID_CHAPTER, SECTION_ID_CHAPTER_TAGS, &status));
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int i, ret = 0;
+@@ -2323,8 +2491,17 @@
+ 
+     return ret;
++#endif
+ }
+ 
+ static int show_format(AVTextFormatContext *tfc, InputFile *ifile)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t status;
++    av_assert0(vive_ffprobe_container((uintptr_t)tfc, (uintptr_t)ifile->fmt_ctx, do_bitexact, do_show_format_tags,
++                                     SECTION_ID_FORMAT, SECTION_ID_FORMAT_TAGS, (uintptr_t)unit_byte_str,
++                                     (uintptr_t)unit_bit_per_second_str, &status));
++    fflush(stdout);
++    return (int64_t)status;
++#else
+     AVFormatContext *fmt_ctx = ifile->fmt_ctx;
+     int64_t size = fmt_ctx->pb ? avio_size(fmt_ctx->pb) : -1;
+@@ -2354,12 +2531,17 @@
+     fflush(stdout);
+     return ret;
++#endif
+ }
+ 
+ static void show_error(AVTextFormatContext *tfc, int err)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    av_assert0(vive_ffprobe_error((uintptr_t)tfc, (int64_t)err, (uintptr_t)av_err2str(err), SECTION_ID_ERROR));
++#else
+     avtext_print_section_header(tfc, NULL, SECTION_ID_ERROR);
+     print_int("code", err);
+     print_str("string", av_err2str(err));
+     avtext_print_section_footer(tfc);
++#endif
+ }
+ 
+@@ -2555,15 +2737,30 @@
  }
  
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -69,9 +468,16 @@
 +
  static int probe_file(AVTextFormatContext *tfc, const char *filename,
                        const char *print_filename)
-@@ -2562,8 +2584,17 @@
-     int section_id;
- 
+ {
+     InputFile ifile = { 0 };
+-    int ret, i;
+-    int section_id;
+-
++    int ret;
++#if !CONFIG_LIBVIVE_FFPROBE
++    int i, section_id;
++#endif
++
 +#if CONFIG_LIBVIVE_FFPROBE
 +    uint64_t scan, frames, packets;
 +    av_assert0(vive_ffprobe_read_plan(do_show_streams, do_show_frames, do_count_frames, do_analyze_frames,
@@ -87,7 +493,7 @@
 +#endif
      ret = open_input_file(&ifile, filename, print_filename);
      if (ret < 0)
-@@ -2579,4 +2610,14 @@
+@@ -2579,4 +2776,14 @@
      REALLOCZ_ARRAY_STREAM(streams_with_film_grain,0,ifile.fmt_ctx->nb_streams);
  
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -102,13 +508,94 @@
 +#else
      for (i = 0; i < ifile.fmt_ctx->nb_streams; i++) {
          if (stream_specifier) {
-@@ -2633,4 +2674,5 @@
+@@ -2633,4 +2840,5 @@
          CHECK_END;
      }
 +#endif
  
  end:
-@@ -2782,4 +2824,8 @@
+@@ -2657,6 +2865,16 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <inventory_adapter.h>
++#endif
++
+ static void ffprobe_show_program_version(AVTextFormatContext *tfc)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint8_t copyright[96];
++    av_assert0(vive_ffprobe_version((uintptr_t)tfc, SECTION_ID_PROGRAM_VERSION, (uintptr_t)FFMPEG_VERSION,
++                                   program_birth_year, CONFIG_THIS_YEAR, (uintptr_t)CC_IDENT, (uintptr_t)FFMPEG_CONFIGURATION,
++                                   copyright, sizeof(copyright)));
++#else
+     AVBPrint pbuf;
+     av_bprint_init(&pbuf, 1, AV_BPRINT_SIZE_UNLIMITED);
+@@ -2671,4 +2889,5 @@
+ 
+     av_bprint_finalize(&pbuf, NULL);
++#endif
+ }
+ 
+@@ -2690,4 +2909,7 @@
+ static void ffprobe_show_library_versions(AVTextFormatContext *tfc)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    av_assert0(vive_ffprobe_libraries((uintptr_t)tfc, SECTION_ID_LIBRARY_VERSIONS, SECTION_ID_LIBRARY_VERSION));
++#else
+     avtext_print_section_header(tfc, NULL, SECTION_ID_LIBRARY_VERSIONS);
+     SHOW_LIB_VERSION(avutil,     AVUTIL);
+@@ -2699,4 +2921,5 @@
+     SHOW_LIB_VERSION(swresample, SWRESAMPLE);
+     avtext_print_section_footer(tfc);
++#endif
+ }
+ 
+@@ -2708,4 +2931,9 @@
+ static void ffprobe_show_pixel_formats(AVTextFormatContext *tfc)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    av_assert0(vive_ffprobe_pixels((uintptr_t)tfc, do_show_pixel_format_flags, do_show_pixel_format_components,
++                                  SECTION_ID_PIXEL_FORMATS, SECTION_ID_PIXEL_FORMAT, SECTION_ID_PIXEL_FORMAT_FLAGS,
++                                  SECTION_ID_PIXEL_FORMAT_COMPONENTS, SECTION_ID_PIXEL_FORMAT_COMPONENT));
++#else
+     const AVPixFmtDescriptor *pixdesc = NULL;
+     int i, n;
+@@ -2750,8 +2978,26 @@
+     }
+     avtext_print_section_footer(tfc);
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <cli_adapter.h>
++#endif
+ 
+ static int opt_show_optional_fields(void *optctx, const char *opt, const char *arg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t value, numeric;
++    av_assert0(vive_ffprobe_optional_option((const uint8_t *)arg, strlen(arg), (int64_t)show_optional_fields, &value, &numeric));
++    if (numeric) {
++        double number;
++        int ret = parse_number("show_optional_fields", arg, OPT_TYPE_INT, SHOW_OPTIONAL_FIELDS_AUTO, SHOW_OPTIONAL_FIELDS_ALWAYS, &number);
++        if (ret < 0) return ret;
++        show_optional_fields = number;
++    } else {
++        show_optional_fields = (int64_t)value;
++    }
++    return 0;
++#else
+     if      (!av_strcasecmp(arg, "always")) show_optional_fields = SHOW_OPTIONAL_FIELDS_ALWAYS;
+     else if (!av_strcasecmp(arg, "never"))  show_optional_fields = SHOW_OPTIONAL_FIELDS_NEVER;
+@@ -2767,4 +3013,5 @@
+     }
+     return 0;
++#endif
+ }
+ 
+@@ -2782,4 +3029,8 @@
                                               int show_all_entries, AVDictionary *entries)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -117,15 +604,22 @@
 +#else
      EntrySelection *selection = &selected_entries[section_id];
  
-@@ -2792,4 +2838,5 @@
+@@ -2792,6 +3043,8 @@
          av_dict_copy(&selection->entries_to_show, entries, 0);
      }
+-}
+-
 +#endif
++}
++
++#if !CONFIG_LIBVIVE_FFPROBE
+ static int match_section(const char *section_name,
+                          int show_all_entries, AVDictionary *entries)
+@@ -2813,6 +3066,28 @@
  }
  
-@@ -2813,6 +2860,26 @@
- }
- 
++#endif
++
 +#if CONFIG_LIBVIVE_FFPROBE
 +#include <entries_adapter.h>
 +#endif
@@ -150,13 +644,125 @@
 +#else
      const char *p = arg;
      int ret = 0;
-@@ -2861,4 +2928,5 @@
+@@ -2861,8 +3136,12 @@
  
      return ret;
 +#endif
  }
  
-@@ -3214,4 +3282,7 @@
+ static int opt_input_file(void *optctx, const char *arg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_filename_option(&input_filename, arg, "input");
++#else
+     if (input_filename) {
+         av_log(NULL, AV_LOG_ERROR,
+@@ -2878,4 +3157,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2888,4 +3168,7 @@
+ static int opt_output_file_o(void *optctx, const char *opt, const char *arg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ff_vive_probe_filename_option(&output_filename, arg, "output");
++#else
+     if (output_filename) {
+         av_log(NULL, AV_LOG_ERROR,
+@@ -2901,4 +3184,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2929,4 +3213,25 @@
+                                ReadInterval *interval)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint8_t *text = (uint8_t *)av_strdup(interval_spec);
++    uint64_t flags, start, finish, error, at, status;
++    if (!text) return AVERROR(ENOMEM);
++    av_assert0(vive_ffprobe_parse_interval(text, strlen(interval_spec) + 1, &flags, &start, &finish, &error, &at, &status));
++    interval->has_start = !!(flags & 1);
++    interval->start_is_offset = !!(flags & 2);
++    interval->has_end = !!(flags & 4);
++    interval->end_is_offset = !!(flags & 8);
++    interval->duration_frames = !!(flags & 16);
++    if (flags & 1) interval->start = (int64_t)start;
++    if (!error && (flags & 4)) interval->end = (int64_t)finish;
++    switch (error) {
++    case 1: av_log(NULL, AV_LOG_ERROR, "Invalid empty interval specification\n"); status = AVERROR(EINVAL); break;
++    case 2: av_log(NULL, AV_LOG_ERROR, "Invalid interval start specification '%s'\n", text + at); break;
++    case 3: av_log(NULL, AV_LOG_ERROR, "Invalid interval end/duration specification '%s'\n", text + at); break;
++    case 4: av_log(NULL, AV_LOG_ERROR, "Invalid or negative value '%s' for duration number of frames\n", text + at); break;
++    }
++    av_free(text);
++    return (int64_t)status;
++#else
+     int ret = 0;
+     char *next, *p, *spec = av_strdup(interval_spec);
+@@ -3006,4 +3311,5 @@
+     av_free(spec);
+     return ret;
++#endif
+ }
+ 
+@@ -3070,4 +3376,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_FFPROBE
+ static void print_section(SectionID id, int level)
+ {
+@@ -3088,6 +3395,13 @@
+ }
+ 
++#endif
++
+ static int opt_sections(void *optctx, const char *opt, const char *arg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint8_t stack[FF_ARRAY_ELEMS(sections) * 8];
++    av_assert0(vive_ffprobe_list_sections(stack, sizeof(stack), SECTION_ID_ROOT));
++    return 0;
++#else
+     printf("Sections:\n"
+            "W... = Section is a wrapper (contains other sections, no local entries)\n"
+@@ -3099,9 +3413,16 @@
+     print_section(SECTION_ID_ROOT, 0);
+     return 0;
++#endif
+ }
+ 
+ static int opt_codec(void *optctx, const char *opt, const char *arg)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++   uint64_t kind, at;
++   av_assert0(vive_ffprobe_codec_option((const uint8_t *)opt, strlen(opt), &kind, &at));
++   const char *spec = kind ? opt + at - 1 : NULL;
++#else
+    const char *spec = strchr(opt, ':');
++#endif
+    const char **name;
+    if (!spec) {
+@@ -3114,4 +3435,9 @@
+    spec++;
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++   const char **names[] = { NULL, &audio_codec_name, &video_codec_name, &subtitle_codec_name, &data_codec_name, NULL };
++   name = names[kind];
++   if (!name) {
++#else
+    switch (spec[0]) {
+    case 'a' : name = &audio_codec_name;    break;
+@@ -3120,4 +3446,5 @@
+    case 'v' : name = &video_codec_name;    break;
+    default:
++#endif
+        av_log(NULL, AV_LOG_ERROR,
+               "Invalid media specifier '%s' in option '%s'. "
+@@ -3214,4 +3541,7 @@
  static inline int check_section_show_entries(int section_id)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -164,13 +770,32 @@
 +#else
      const EntrySelection *selection = &selected_entries[section_id];
  
-@@ -3224,4 +3295,5 @@
+@@ -3224,4 +3554,5 @@
              return 1;
      return 0;
 +#endif
  }
  
-@@ -3264,4 +3336,10 @@
+@@ -3230,4 +3561,8 @@
+             do_show_##varname = 1;                                      \
+     } while (0)
++
++#if CONFIG_LIBVIVE_FFPROBE
++#include <document_adapter.h>
++#endif
+ 
+ int main(int argc, char **argv)
+@@ -3238,5 +3573,8 @@
+     char *buf;
+     char *f_name = NULL, *f_args = NULL;
+-    int ret, input_ret;
++    int ret;
++#if !CONFIG_LIBVIVE_FFPROBE
++    int input_ret;
++#endif
+     AVTextFormatDataDump data_dump_format_id = AV_TEXTFORMAT_DATADUMP_XXD;
+ 
+@@ -3264,4 +3602,10 @@
          av_log_set_callback(log_callback);
  
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -181,7 +806,7 @@
 +#endif
      /* mark things to show, based on -show_entries */
      SET_DO_SHOW(CHAPTERS, chapters);
-@@ -3308,5 +3386,12 @@
+@@ -3308,5 +3652,12 @@
          goto end;
      }
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -194,7 +819,7 @@
 +#endif
      if (!f_name) {
          av_log(NULL, AV_LOG_ERROR,
-@@ -3325,4 +3410,13 @@
+@@ -3325,4 +3676,13 @@
  
      if (data_dump_format) {
 +#if CONFIG_LIBVIVE_FFPROBE
@@ -208,195 +833,492 @@
 +#else
          if (!strcmp(data_dump_format, "xxd")) {
              data_dump_format_id = AV_TEXTFORMAT_DATADUMP_XXD;
-@@ -3334,4 +3428,5 @@
+@@ -3334,4 +3694,5 @@
              goto end;
          }
 +#endif
      }
  
+@@ -3355,4 +3716,15 @@
+ 
+     if ((ret = avtext_context_open(&tctx, f, wctx, f_args, sections, FF_ARRAY_ELEMS(sections), tf_options, show_data_hash)) >= 0) {
++#if CONFIG_LIBVIVE_FFPROBE
++        FFProbeDocument doc = { &tctx, &wctx };
++        const unsigned inventory = !!do_show_program_version | (!!do_show_library_versions << 1) | (!!do_show_pixel_formats << 2);
++        const unsigned media = !!do_show_format | (!!do_show_programs << 1) | (!!do_show_stream_groups << 2) |
++                              (!!do_show_streams << 3) | (!!do_show_chapters << 4) | (!!do_show_packets << 5) | (!!do_show_error << 6);
++        uint64_t status;
++        av_assert0(vive_ffprobe_document((uintptr_t)&doc, (uintptr_t)tctx, SECTION_ID_ROOT, inventory, media,
++                                        input_filename != NULL, f == &avtextformatter_xml, (int64_t)ret,
++                                        (int64_t)AVERROR(EINVAL), &status));
++        ret = (int64_t)status;
++#else
+         if (f == &avtextformatter_xml)
+             tctx->string_validation_utf8_flags |= AV_UTF8_FLAG_EXCLUDE_XML_INVALID_CONTROL_CODES;
+@@ -3393,4 +3765,5 @@
+ 
+         ret = FFMIN(ret, input_ret);
++#endif
+     }
+ 
 --- a/fftools/textformat/tf_compact.c
 +++ b/fftools/textformat/tf_compact.c
-@@ -30,4 +30,8 @@
+@@ -29,9 +29,14 @@
+ #include "libavutil/error.h"
  #include "libavutil/opt.h"
- #include "tf_internal.h"
 +#include "config.h"
+ #include "tf_internal.h"
 +#if CONFIG_LIBVIVE_FFPROBE
-+#include <escape_adapter.h>
++#include <line_formats_adapter.h>
 +#endif
  
  
-@@ -39,4 +43,7 @@
- static const char *c_escape_str(AVBPrint *dst, const char *src, const char sep, void *log_ctx)
+ /* Compact output */
+ 
++#if !CONFIG_LIBVIVE_FFPROBE
+ /**
+  * Apply C-language-like string escaping.
+@@ -84,4 +89,6 @@
+ }
+ 
++#endif
++
+ typedef struct CompactContext {
+     const AVClass *class;
+@@ -91,8 +98,14 @@
+     int print_section;
+     char *escape_mode_str;
++#if CONFIG_LIBVIVE_FFPROBE
++    int vive_escape;
++#else
+     const char * (*escape_str)(AVBPrint *dst, const char *src, const char sep, void *log_ctx);
++#endif
+     int nested_section[SECTION_MAX_NB_LEVELS];
++#if !CONFIG_LIBVIVE_FFPROBE
+     int has_nested_elems[SECTION_MAX_NB_LEVELS];
+     int terminate_line[SECTION_MAX_NB_LEVELS];
++#endif
+ } CompactContext;
+ 
+@@ -116,4 +129,8 @@
+ static av_cold int compact_init(AVTextFormatContext *wctx)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
-+    return ff_vive_probe_escape(dst, src, 2, 1, (unsigned char)sep, 0);
++    CompactContext *cfg = wctx->priv;
++    return ff_vive_line_init(wctx, 0, cfg->item_sep_str, cfg->escape_mode_str, &cfg->item_sep, &cfg->vive_escape);
 +#else
-     const char *p;
+     CompactContext *compact = wctx->priv;
  
-@@ -55,4 +62,5 @@
-     }
-     return dst->str;
+@@ -137,8 +154,13 @@
+ 
+     return 0;
 +#endif
  }
  
-@@ -62,4 +70,7 @@
- static const char *csv_escape_str(AVBPrint *dst, const char *src, const char sep, void *log_ctx)
+ static void compact_print_section_header(AVTextFormatContext *wctx, const void *data)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
-+    return ff_vive_probe_escape(dst, src, 2, 2, (unsigned char)sep, 0);
++    CompactContext *cfg = wctx->priv;
++    ff_vive_line_section(wctx, data, FF_VIVE_COMPACT, 1, cfg->nested_section, 0, cfg->print_section, 0, cfg->item_sep);
 +#else
-     char meta_chars[] = { sep, '"', '\n', '\r', '\0' };
+     CompactContext *compact = wctx->priv;
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+@@ -192,8 +214,13 @@
+             writer_printf(wctx, "%s%c", section->name, compact->item_sep);
+     }
++#endif
+ }
  
-@@ -77,4 +88,5 @@
-         av_bprint_chars(dst, '"', 1);
-     return dst->str;
+ static void compact_print_section_footer(AVTextFormatContext *wctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    CompactContext *cfg = wctx->priv;
++    ff_vive_line_section(wctx, NULL, FF_VIVE_COMPACT, 0, cfg->nested_section, 0, cfg->print_section, 0, cfg->item_sep);
++#else
+     CompactContext *compact = wctx->priv;
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+@@ -206,8 +233,13 @@
+         !(section->flags & (AV_TEXTFORMAT_SECTION_FLAG_IS_WRAPPER | AV_TEXTFORMAT_SECTION_FLAG_IS_ARRAY)))
+         writer_w8(wctx, '\n');
++#endif
+ }
+ 
+ static void compact_print_str(AVTextFormatContext *wctx, const char *key, const char *value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    CompactContext *cfg = wctx->priv;
++    ff_vive_line_field(wctx, FF_VIVE_COMPACT, key, value, 0, 0, cfg->nokey, cfg->vive_escape, cfg->item_sep);
++#else
+     CompactContext *compact = wctx->priv;
+     AVBPrint buf;
+@@ -222,8 +254,13 @@
+     writer_put_str(wctx, compact->escape_str(&buf, value, compact->item_sep, wctx));
+     av_bprint_finalize(&buf, NULL);
++#endif
+ }
+ 
+ static void compact_print_int(AVTextFormatContext *wctx, const char *key, int64_t value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    CompactContext *cfg = wctx->priv;
++    ff_vive_line_field(wctx, FF_VIVE_COMPACT, key, "", value, 1, cfg->nokey, cfg->vive_escape, cfg->item_sep);
++#else
+     CompactContext *compact = wctx->priv;
+ 
+@@ -235,4 +272,5 @@
+ 
+     writer_printf(wctx, "%"PRId64, value);
 +#endif
  }
  
 --- a/fftools/textformat/tf_flat.c
 +++ b/fftools/textformat/tf_flat.c
-@@ -30,4 +30,8 @@
+@@ -29,5 +29,9 @@
+ #include "libavutil/error.h"
  #include "libavutil/opt.h"
- #include "tf_internal.h"
 +#include "config.h"
+ #include "tf_internal.h"
 +#if CONFIG_LIBVIVE_FFPROBE
-+#include <escape_adapter.h>
++#include <line_formats_adapter.h>
 +#endif
  
  /* Flat output */
-@@ -69,4 +73,7 @@
- static const char *flat_escape_key_str(AVBPrint *dst, const char *src, const char sep)
+@@ -55,4 +59,8 @@
+ static av_cold int flat_init(AVTextFormatContext *wctx)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
-+    return ff_vive_probe_escape(dst, src, 3, 0, (unsigned char)sep, 1);
++    FlatContext *cfg = wctx->priv;
++    return ff_vive_line_init(wctx, 1, cfg->sep_str, "", &cfg->sep, NULL);
 +#else
-     const char *p;
+     FlatContext *flat = wctx->priv;
  
-@@ -80,8 +87,12 @@
-     }
-     return dst->str;
+@@ -65,6 +73,8 @@
+ 
+     return 0;
 +#endif
  }
  
- static const char *flat_escape_value_str(AVBPrint *dst, const char *src)
++#if !CONFIG_LIBVIVE_FFPROBE
+ static const char *flat_escape_key_str(AVBPrint *dst, const char *src, const char sep)
+ {
+@@ -100,6 +110,12 @@
+ }
+ 
++#endif
++
+ static void flat_print_section_header(AVTextFormatContext *wctx, const void *data)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
-+    return ff_vive_probe_escape(dst, src, 3, 0, 0, 0);
++    FlatContext *cfg = wctx->priv;
++    ff_vive_line_section(wctx, data, FF_VIVE_FLAT, 1, NULL, 0, 0, cfg->hierarchical, cfg->sep);
 +#else
-     const char *p;
- 
-@@ -98,4 +109,5 @@
+     FlatContext *flat = wctx->priv;
+     AVBPrint *buf = &wctx->section_pbuf[wctx->level];
+@@ -129,13 +145,21 @@
+         }
      }
-     return dst->str;
++#endif
+ }
+ 
+ static void flat_print_int(AVTextFormatContext *wctx, const char *key, int64_t value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_line_field(wctx, FF_VIVE_FLAT, key, "", value, 1, 0, 0, 0);
++#else
+     writer_printf(wctx, "%s%s=%"PRId64"\n", wctx->section_pbuf[wctx->level].str, key, value);
++#endif
+ }
+ 
+ static void flat_print_str(AVTextFormatContext *wctx, const char *key, const char *value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_line_field(wctx, FF_VIVE_FLAT, key, value, 0, 0, 0, 0, 0);
++#else
+     FlatContext *flat = wctx->priv;
+     AVBPrint buf;
+@@ -147,4 +171,5 @@
+     writer_printf(wctx, "\"%s\"\n", flat_escape_value_str(&buf, value));
+     av_bprint_finalize(&buf, NULL);
 +#endif
  }
  
 --- a/fftools/textformat/tf_ini.c
 +++ b/fftools/textformat/tf_ini.c
-@@ -30,4 +30,8 @@
+@@ -29,5 +29,9 @@
+ #include "libavutil/bprint.h"
  #include "libavutil/opt.h"
- #include "tf_internal.h"
 +#include "config.h"
+ #include "tf_internal.h"
 +#if CONFIG_LIBVIVE_FFPROBE
-+#include <escape_adapter.h>
++#include <line_formats_adapter.h>
 +#endif
  
  /* Default output */
-@@ -60,4 +64,7 @@
+@@ -58,4 +62,5 @@
+ DEFINE_FORMATTER_CLASS(ini);
+ 
++#if !CONFIG_LIBVIVE_FFPROBE
  static char *ini_escape_str(AVBPrint *dst, const char *src)
  {
+@@ -87,6 +92,12 @@
+ }
+ 
++#endif
++
+ static void ini_print_section_header(AVTextFormatContext *wctx, const void *data)
+ {
 +#if CONFIG_LIBVIVE_FFPROBE
-+    return ff_vive_probe_escape(dst, src, 4, 0, 0, 0);
++    INIContext *cfg = wctx->priv;
++    ff_vive_line_section(wctx, data, FF_VIVE_INI, 1, NULL, 0, 0, cfg->hierarchical, '.');
 +#else
-     int i = 0;
-     char c;
-@@ -85,4 +92,5 @@
-     }
-     return dst->str;
+     INIContext *ini = wctx->priv;
+     AVBPrint *buf = &wctx->section_pbuf[wctx->level];
+@@ -121,8 +132,12 @@
+     if (!(section->flags & (AV_TEXTFORMAT_SECTION_FLAG_IS_ARRAY | AV_TEXTFORMAT_SECTION_FLAG_IS_WRAPPER)))
+         writer_printf(wctx, "[%s]\n", buf->str);
++#endif
+ }
+ 
+ static void ini_print_str(AVTextFormatContext *wctx, const char *key, const char *value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_line_field(wctx, FF_VIVE_INI, key, value, 0, 0, 0, 0, 0);
++#else
+     AVBPrint buf;
+ 
+@@ -132,9 +147,14 @@
+     writer_printf(wctx, "%s\n", ini_escape_str(&buf, value));
+     av_bprint_finalize(&buf, NULL);
++#endif
+ }
+ 
+ static void ini_print_int(AVTextFormatContext *wctx, const char *key, int64_t value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_line_field(wctx, FF_VIVE_INI, key, "", value, 1, 0, 0, 0);
++#else
+     writer_printf(wctx, "%s=%"PRId64"\n", key, value);
 +#endif
  }
  
 --- a/fftools/textformat/tf_json.c
 +++ b/fftools/textformat/tf_json.c
-@@ -29,4 +29,8 @@
+@@ -29,4 +29,9 @@
  #include "libavutil/opt.h"
  #include "tf_internal.h"
 +#include "config.h"
 +#if CONFIG_LIBVIVE_FFPROBE
-+#include <escape_adapter.h>
++#include <vive_ffprobe.h>
++#include "libavutil/avassert.h"
 +#endif
  
  /* JSON output */
-@@ -62,4 +66,11 @@
- static const char *json_escape_str(AVBPrint *dst, const char *src, void *log_ctx)
+@@ -87,6 +92,13 @@
+ #define JSON_INDENT() writer_printf(wctx, "%*c", json->indent_level * 4, ' ')
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <json_adapter.h>
++#endif
++
+ static void json_print_section_header(AVTextFormatContext *wctx, const void *data)
  {
 +#if CONFIG_LIBVIVE_FFPROBE
-+    if (!src) {
-+        av_log(log_ctx, AV_LOG_WARNING, "Cannot escape NULL string, returning NULL\n");
-+        return NULL;
-+    }
-+    return ff_vive_probe_escape(dst, src, 1, 0, 0, 0);
++    ff_vive_json_section(wctx, true);
 +#else
-     static const char json_escape[] = { '"', '\\', '\b', '\f', '\n', '\r', '\t', 0 };
-     static const char json_subst[]  = { '"', '\\',  'b',  'f',  'n',  'r',  't', 0 };
-@@ -83,4 +94,5 @@
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+     const AVTextFormatSection *parent_section = tf_get_parent_section(wctx, wctx->level);
+@@ -126,8 +138,12 @@
+         av_bprint_finalize(&buf, NULL);
      }
-     return dst->str;
++#endif
+ }
+ 
+ static void json_print_section_footer(AVTextFormatContext *wctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_json_section(wctx, false);
++#else
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+     JSONContext *json = wctx->priv;
+@@ -151,4 +167,5 @@
+         writer_w8(wctx, '}');
+     }
++#endif
+ }
+ 
+@@ -167,4 +184,7 @@
+ static void json_print_str(AVTextFormatContext *wctx, const char *key, const char *value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_json_field(wctx, key, value, 0);
++#else
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+     const AVTextFormatSection *parent_section = tf_get_parent_section(wctx, wctx->level);
+@@ -179,8 +199,12 @@
+         JSON_INDENT();
+     json_print_item_str(wctx, key, value);
++#endif
+ }
+ 
+ static void json_print_int(AVTextFormatContext *wctx, const char *key, int64_t value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_json_field(wctx, key, NULL, value);
++#else
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+     const AVTextFormatSection *parent_section = tf_get_parent_section(wctx, wctx->level);
+@@ -199,4 +223,5 @@
+     writer_printf(wctx, "\"%s\": %"PRId64, json_escape_str(&buf, key, wctx), value);
+     av_bprint_finalize(&buf, NULL);
 +#endif
  }
  
 --- a/fftools/textformat/tf_xml.c
 +++ b/fftools/textformat/tf_xml.c
-@@ -27,4 +27,8 @@
+@@ -27,4 +27,9 @@
  #include "libavutil/opt.h"
  #include "tf_internal.h"
 +#include "config.h"
 +#if CONFIG_LIBVIVE_FFPROBE
-+#include <escape_adapter.h>
++#include <vive_ffprobe.h>
++#include "libavutil/avassert.h"
 +#endif
  
  /* XML output */
-@@ -112,6 +116,10 @@
-             AVBPrint buf;
-             av_bprint_init(&buf, 1, AV_BPRINT_SIZE_UNLIMITED);
+@@ -74,6 +79,13 @@
+ #define XML_INDENT() writer_printf(wctx, "%*c", xml->indent_level * 4, ' ')
+ 
 +#if CONFIG_LIBVIVE_FFPROBE
-+            ff_vive_probe_escape(&buf, section->get_type(data), 5, 0, 0, 0);
-+#else
-             av_bprint_escape(&buf, section->get_type(data), NULL,
-                              AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
++#include <xml_adapter.h>
 +#endif
-             writer_printf(wctx, " type=\"%s\"", buf.str);
-         }
-@@ -160,6 +168,10 @@
-         xml->indent_level++;
-         XML_INDENT();
++
+ static void xml_print_section_header(AVTextFormatContext *wctx, const void *data)
+ {
 +#if CONFIG_LIBVIVE_FFPROBE
-+        ff_vive_probe_escape(&buf, key, 5, 0, 0, 0);
++    ff_vive_xml_section(wctx, data, true);
 +#else
-         av_bprint_escape(&buf, key, NULL,
-                          AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
+     XMLContext *xml = wctx->priv;
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+@@ -122,8 +134,12 @@
+         xml->within_tag = 1;
+     }
 +#endif
-         writer_printf(wctx, "<%s key=\"%s\"",
-                       section->element_name, buf.str);
-@@ -169,6 +181,10 @@
-             writer_printf(wctx, " value=\"%"PRId64"\"/>\n", num);
-         } else {
+ }
+ 
+ static void xml_print_section_footer(AVTextFormatContext *wctx)
+ {
 +#if CONFIG_LIBVIVE_FFPROBE
-+            ff_vive_probe_escape(&buf, str, 5, 0, 0, 0);
++    ff_vive_xml_section(wctx, NULL, false);
 +#else
-             av_bprint_escape(&buf, str, NULL,
-                              AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
+     XMLContext *xml = wctx->priv;
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+@@ -143,4 +159,5 @@
+         xml->indent_level--;
+     }
 +#endif
-             writer_printf(wctx, " value=\"%s\"/>\n", buf.str);
-         }
-@@ -181,6 +197,10 @@
-             writer_printf(wctx, "%s=\"%"PRId64"\"", key, num);
-         } else {
+ }
+ 
+@@ -148,4 +165,7 @@
+                             const char *str, int64_t num, const int is_int)
+ {
 +#if CONFIG_LIBVIVE_FFPROBE
-+            ff_vive_probe_escape(&buf, str, 5, 0, 0, 0);
++    ff_vive_xml_field(wctx, key, str, num, is_int);
 +#else
-             av_bprint_escape(&buf, str, NULL,
-                              AV_ESCAPE_MODE_XML, AV_ESCAPE_FLAG_XML_DOUBLE_QUOTES);
+     AVBPrint buf;
+     XMLContext *xml = wctx->priv;
+@@ -188,4 +208,5 @@
+ 
+     av_bprint_finalize(&buf, NULL);
 +#endif
-             writer_printf(wctx, "%s=\"%s\"", key, buf.str);
-         }
+ }
+ 
+--- a/fftools/textformat/avtextformat.c
++++ b/fftools/textformat/avtextformat.c
+@@ -693,2 +693,7 @@
+     return NULL;
+ }
++
++#include "config.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <writer_io.h>
++#endif
+--- a/fftools/textformat/tf_default.c
++++ b/fftools/textformat/tf_default.c
+@@ -28,5 +28,10 @@
+ #include "libavutil/bprint.h"
+ #include "libavutil/opt.h"
++#include "config.h"
+ #include "tf_internal.h"
++#if CONFIG_LIBVIVE_FFPROBE
++#include <line_formats_adapter.h>
++#include <line_formats_buffer.h>
++#endif
+ 
+ /* Default output */
+@@ -52,4 +57,5 @@
+ DEFINE_FORMATTER_CLASS(default);
+ 
++#if !CONFIG_LIBVIVE_FFPROBE
+ /* lame uppercasing routine, assumes the string is lower case ASCII */
+ static inline char *upcase_string(char *dst, size_t dst_size, const char *src)
+@@ -63,6 +69,12 @@
+ }
+ 
++#endif
++
+ static void default_print_section_header(AVTextFormatContext *wctx, const void *data)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    DefaultContext *cfg = wctx->priv;
++    ff_vive_line_section(wctx, data, FF_VIVE_DEFAULT, 1, cfg->nested_section, !cfg->noprint_wrappers, 0, 0, 0);
++#else
+     DefaultContext *def = wctx->priv;
+     char buf[32];
+@@ -88,8 +100,13 @@
+     if (!(section->flags & (AV_TEXTFORMAT_SECTION_FLAG_IS_WRAPPER | AV_TEXTFORMAT_SECTION_FLAG_IS_ARRAY)))
+         writer_printf(wctx, "[%s]\n", upcase_string(buf, sizeof(buf), section->name));
++#endif
+ }
+ 
+ static void default_print_section_footer(AVTextFormatContext *wctx)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    DefaultContext *cfg = wctx->priv;
++    ff_vive_line_section(wctx, NULL, FF_VIVE_DEFAULT, 0, cfg->nested_section, !cfg->noprint_wrappers, 0, 0, 0);
++#else
+     DefaultContext *def = wctx->priv;
+     const AVTextFormatSection *section = tf_get_section(wctx, wctx->level);
+@@ -105,8 +122,13 @@
+     if (!(section->flags & (AV_TEXTFORMAT_SECTION_FLAG_IS_WRAPPER | AV_TEXTFORMAT_SECTION_FLAG_IS_ARRAY)))
+         writer_printf(wctx, "[/%s]\n", upcase_string(buf, sizeof(buf), section->name));
++#endif
+ }
+ 
+ static void default_print_str(AVTextFormatContext *wctx, const char *key, const char *value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    DefaultContext *cfg = wctx->priv;
++    ff_vive_line_field(wctx, FF_VIVE_DEFAULT, key, value, 0, 0, cfg->nokey, 0, 0);
++#else
+     DefaultContext *def = wctx->priv;
+ 
+@@ -114,8 +136,13 @@
+         writer_printf(wctx, "%s%s=", wctx->section_pbuf[wctx->level].str, key);
+     writer_printf(wctx, "%s\n", value);
++#endif
+ }
+ 
+ static void default_print_int(AVTextFormatContext *wctx, const char *key, int64_t value)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    DefaultContext *cfg = wctx->priv;
++    ff_vive_line_field(wctx, FF_VIVE_DEFAULT, key, "", value, 1, cfg->nokey, 0, 0);
++#else
+     DefaultContext *def = wctx->priv;
+ 
+@@ -123,4 +150,5 @@
+         writer_printf(wctx, "%s%s=", wctx->section_pbuf[wctx->level].str, key);
+     writer_printf(wctx, "%"PRId64"\n", value);
++#endif
+ }
+ 
