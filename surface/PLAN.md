@@ -83,9 +83,12 @@ excluded. Continue beyond the open minimum
 S-MODULE-018 now qualifies exact private stored-envelope returns from the original
 explicit take formal after scalar work. Its [gate](tests/modules/private-envelope-returns/README.md)
 passes 23 focused methods and 36 Reference / 72 native observations, preserving
-exact mapping, selected cleanup and the Source-only owner ABI. Next inspect direct
-returned private helper calls as ordinary acyclic composition; avoid per-depth
-special cases and preserve exact signatures, custody and public authority.
+exact mapping, selected cleanup and the Source-only owner ABI. S-MODULE-019 now qualifies direct private returned-call composition: 27 focused
+methods and 64 Reference / 128 native observations, with existing acyclic/depth-12
+validation and no leaf-only rule. The [additive packet](tests/modules/private-envelope-call-returns/README.md)
+preserves the historical S018 refusal separately. Next inspect public exact formal
+returns through real imported libraries, preserving closed APIs, finalizer origins
+and native S_ENTRY rather than assuming a one-file public declaration proves reuse.
 
 ## Shared lowering mechanisms: next implementation
 

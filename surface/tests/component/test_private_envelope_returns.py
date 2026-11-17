@@ -52,9 +52,20 @@ class PrivateEnvelopeReturns(unittest.TestCase):
                 # public owning-entry test or native ABI permission.
                 self.assertIn(caught.exception.code,('S_VISIBILITY','S_ENTRY'))
 
+    def test_historical_direct_call_row_has_separate_additive_admission(self):
+        rows = json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']
+        row = next(r for r in rows if r['id'] == 'direct-returned-call-outside-initial-profile')
+        checked = self.checked(sources.source(ROOT,'candidate')+row['append'])
+        self.assertEqual(checked.functions['call_return']['result'],
+                         checked.functions['relay_delivery']['result'])
+        self.assertEqual(checked.functions['call_return']['access'],{'held':'take'})
+
     def test_frozen_neighbor_refusals_remain_outside_this_profile(self):
         original = sources.source(ROOT,'candidate')
         for row in json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']:
+            # Keep the frozen S018 refusal row; its additive admission is checked separately.
+            if row['id'] == 'direct-returned-call-outside-initial-profile':
+                continue
             source = original
             if 'replace' in row:
                 old,new = row['replace']

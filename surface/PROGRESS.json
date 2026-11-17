@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "7ad8526b1d3b552305653f8f1e0c9f288a284b6d",
+  "reviewed_core_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Inspect and freeze bounded incoming stored resource outcomes with empty/scalar-only alternatives using the existing Delivery control, then baseline before implementation.",
   "milestones": [
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.258",
-    "contract_revision": 270,
+    "edition": "0.1-draft.259",
+    "contract_revision": 271,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "7ad8526b1d3b552305653f8f1e0c9f288a284b6d",
+    "reviewed_core_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,10 +601,10 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Private exact stored-envelope returns pass focused and Reference/native gates; paired S-MODULE-018 specification and immutable evidence are being finalized.",
+    "status": "Direct private returned-call composition passes focused, Source cycle/depth and Reference/native gates; paired S-MODULE-019 specification and immutable evidence are being finalized.",
     "current_Core": {
-      "source_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
-      "build": "All five developer tools build exit 0, 62.488184495 seconds, stable HEAD.",
+      "source_revision": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
+      "build": "All five developer tools build exit 0, 61.829472109 seconds, stable HEAD.",
       "limits": "Selected local incremental tools; no clean-room/native theorem or whole-agent claim."
     },
     "constraints": [
@@ -688,8 +688,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish #440 exact private envelope-return checkpoint, then inspect direct returned helper calls as a separate composability slice.",
-      "constraints": "Preserve exact mapping/nominal, explicit one take, private visibility, cleanup and scalar extras. No constructor/public-return/inference/native ABI permission."
+      "task": "Publish #441, then inspect public exact stored-envelope formal returns with actual imported-library clients.",
+      "constraints": "Reuse existing public closure, finalizer origins, stored mapping and native S_ENTRY; preserve private composition and ordinary acyclic/depth authority."
     },
     "retention": {
       "verified": [
@@ -1219,6 +1219,24 @@
       "guide": "surface/tests/modules/private-envelope-returns/CONTRACT.md",
       "limits": "Nine contexts reuse three normal stimuli plus separate guard positions. Native words/sentinels/canaries do not measure exact finalizer/free/helper-entry/OS counts. No fresh full or cost/performance claim.",
       "evidence": "docs/research/results/private-envelope-returns-linux-20261117.json",
+      "retention": "Verified immutable private Release/download/inventory/restore/optimized saved-reader"
+    },
+    "private_envelope_call_returns": {
+      "issue": 441,
+      "rule": "S-MODULE-019",
+      "packet_revision": "ee5ac2d4eb2f47df33bf429aef7579fbe01bac6e",
+      "implementation_and_tools": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
+      "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
+      "baseline": "12 expected statuses: 8 control Source/Core successes, 4 intended S_UNSUPPORTED2 candidate refusals",
+      "focused_methods": 27,
+      "runtime_commands": 50,
+      "reference": 64,
+      "native": 128,
+      "compile_cells": 8,
+      "actual_exit": 0,
+      "guide": "surface/tests/modules/private-envelope-call-returns/CONTRACT.md",
+      "limits": "Eight contexts repeat 3 normal/4 guard stimuli plus1 new wrapper-guard placement; cycles/depth remain Source-only. Native words/sentinels/canaries do not observe exact finalizer/free/entry/OS counts. No fresh full, performance or whole-agent claim.",
+      "evidence": "docs/research/results/private-envelope-call-returns-linux-20261117.json",
       "retention": "Verified immutable private Release/download/inventory/restore/optimized saved-reader"
     }
   },

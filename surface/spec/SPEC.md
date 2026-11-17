@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.258 / contract 270.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.259 / contract 271.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `71188affb74724e1adf06cf2445fa10b6fa7849f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4768,8 +4768,8 @@ the old caller input and helper duty MUST NOT be finalized a second time.
 Empty/scalar-only arms remain linear envelopes but introduce no resource duty.
 
 Public helper/result promotion, inferred outputs, returned aliases, constructors,
-direct returned helper calls, additional owners and nested/pending payloads are
-not granted. S-MODULE-014 public-provider returns and S-MODULE-016 public consumers
+additional owners and nested/pending payloads are not granted. Direct returned
+private Source calls require the separate S-MODULE-019 extension. S-MODULE-014 public-provider returns and S-MODULE-016 public consumers
 retain their separate conditions. Provider/finalizer authority and native owning
 entry refusal remain unchanged; there is no new representation or ABI.
 
@@ -4781,6 +4781,52 @@ nine normal/helper-guard/caller-guard contexts. All 26 commands exit0. Both Resu
 words, sentinels/canaries and Reference held0 are observed; exact native finalizer
 counts and helper entry are not. No whole-agent cost, performance or native
 refinement theorem follows from these repeated finite observations.
+
+<a id="s-module-019"></a>
+**S-MODULE-019 - Private returned-call composition.** A private stored-envelope
+helper MAY end with `return callee(formal, ...);` instead of S-MODULE-018's direct
+formal return. The explicit result and taken input MUST retain the same exact
+private Source nominal and checked stored provider mapping. One explicit `take`,
+scalar value extras and scalar bind/assign prefix conditions remain unchanged.
+The actual in the callee's consuming position MUST be the original caller formal,
+with its checked binding origin; a copied/aliased or equal-layout value is not
+substitutable.
+
+The target MUST resolve to a checked private authored Source function in the
+same checked Source unit. Checked procedure identity, private name visibility,
+exact signature/modes/result and one same-nominal take with scalar extras remain
+mandatory. Same-unit eligibility alone grants no authority. Public targets,
+provider/signature bindings and forwarding declarations do not qualify.
+
+```vive
+stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)->Delivery {
+  checked:Tiny := Tiny(wrapper_gate);
+  return stage_leaf(held,leaf_gate);
+}
+```
+
+The callee is checked against its own admitted body/ownership rules; the caller
+MUST NOT require a leaf callee or inspect its ending form. A callee MAY itself
+return another checked Source call. Ordinary call validation continues rejecting
+recursive components and enforces the existing computed call-height limit of 12;
+this rule adds no graph algorithm or separate per-stage budget.
+
+Existing argument evaluation, take transfer, consumed refusal, success-only typed
+output and conditional cleanup rules apply at each call. A failed stage publishes
+no carrier; successful composition transfers the complete selected envelope for
+later caller matching. There is no implicit normal settlement or native owner ABI.
+Public helper/result promotion, output inference, returned aliases, constructors,
+extra owners and nested/pending payloads remain excluded. S-MODULE-014 and the
+product/Result-return profiles retain their separate boundaries.
+
+The [additive packet](../tests/modules/private-envelope-call-returns/CONTRACT.md)
+retains the earlier S-MODULE-018 returned-call refusal as historical evidence,
+with independent direct and multi-stage controls. The 27-method focused
+admission suite passes. The finite gate at `71188affb` / tools `bd7b613d8` passes
+64 Reference and 128 native O0/O2 observations across eight cells; all 50 commands
+exit0. Eight contexts repeat through two entries, treatments and call modes, not
+192 independent histories. Exact native finalizer counts and helper entry remain
+unobserved. No native theorem, whole-agent cost or performance claim follows.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

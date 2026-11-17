@@ -2,27 +2,29 @@
 
 Continue autonomously on shared main; read [HANDOVER](../HANDOVER.md) and local guards.
 
-Private exact stored-envelope return (#440, S-MODULE-018) is implemented at
-`f3ba2aeab`, with all five tools built there (exit 0) and 23 focused methods passing.
-At `df50ab3a5` / tools `f3ba2aeab`, all 26 runtime commands pass: 36 Reference /
-72 native observations across four cells, both call modes and O0/O2. The frozen
-nine contexts distinguish helper-before-return and caller-after-return guard traps.
-Both Result words, raw sentinels and canaries match; eight owned libraries were
-closed and retired (131,072 allocated bytes). No exact native finalizer/free,
-helper-entry or OS observer exists in this gate.
+Private direct returned calls (#441, S-MODULE-019) are implemented at `bd7b613d8`.
+All five tools build there (exit 0), and 27 focused methods pass, including direct
+and mutual recursion refusals and the existing global depth-12 boundary.
+At `71188affb` / tools `bd7b613d8`, all 50 runtime commands pass: 64 Reference /
+128 native observations across eight cells, two entries, both modes and O0/O2.
+Both Result words, raw sentinels and canaries match; all 16 owned libraries were
+closed and retired (262,144 allocated bytes). Exact native finalizer/free/entry/OS
+counts are unobserved. Paired D259/C271 records this feature; immutable baseline/build/focused/runtime evidence is verified and catalogued.
 
-The helper explicitly takes and returns the exact mapped private envelope by its
-original formal name after scalar work. Existing custody and lowering transfer
-it intact. Public returns, constructors, direct returned calls, aliases and inferred
-results remain excluded. Paired D258/C270 records this bounded profile. Immutable baseline/build/focused/runtime evidence is verified and catalogued.
+Checked private Source stages compose using the same mapped private nominal,
+one explicit take from the original formal, scalar extras/prefix and checked
+signature/modes/result. Existing callgraph acyclicity/depth and per-function
+ownership checks apply; there is no callee-leaf or per-hop rule. Public returns,
+provider factories, alias actuals, constructors and inferred outputs stay closed.
+The original S-MODULE-018 direct-call refusal packet remains historical; its
+additive admission is tested separately without rewriting those frozen bytes.
 
-Next publish #440, then inspect direct returned helper calls as a bounded reuse
-improvement. Keep expected behavior independent; reuse Delivery/provider rather
-than inventing a new carrier. Preserve public/finalizer authority and native S_ENTRY.
+Next publish #441, then inspect public exact stored-envelope formal returns with
+actual imported-library clients and existing public/finalizer/native boundaries.
+Do not infer cross-module authority from a one-file public declaration.
 
-Earlier optional-owner S-MODULE-017 (#439) is pushed at `0cf8e8f0f` and closed.
-Its 20 focused methods, 112 Reference/224 native observations and separate full
-2,843-test pass at `87b71c89c` retain their own pins and verified releases. Do not
-relabel that full suite as fresh qualification of #440. See the evidence summaries
-under docs/research/results/optional-owning-consumers*.json. Minimum 2x whole-agent
-cost, broader resources/concurrency and native/application parity remain open.
+Earlier #440 private formal returns are pushed at `94d4da864` with verified
+baseline/build/focused/runtime evidence. Optional-owner #439 retains its own
+112 Reference/224 native and separate 2,843-test full pass at `87b71c89c`.
+Do not call that a fresh full pass for #440/#441. Minimum 2x whole-agent costs,
+broader resources/concurrency and native/application parity remain open.

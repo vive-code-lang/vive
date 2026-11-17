@@ -1,5 +1,24 @@
 # Specification changes
 
+## Draft 259 / contract 271 — private returned-call composition
+
+S-MODULE-019 permits direct returned calls between checked private same-unit
+Source stages under S-MODULE-018's exact private mapped nominal, original formal,
+one-take and scalar-prefix/extra conditions. Each callee retains its own ordinary
+body/custody checks; no leaf/name-return ending test is imposed. Existing global
+acyclicity and call height 12 checks remain the sole graph budget. Public/provider/
+forwarding targets, aliases, constructors and output inference remain excluded.
+
+Both references and VC-003/VC-012 mappings preserve Core's existing typed calls,
+consumed-input exits, success-only outputs, cleanup, representation, ABI and grants.
+The earlier returned-call refusal is retained as historical evidence; the additive
+direct/chain packet has independent expectations. Implementation/tools bd7b613d8
+passes 27 focused methods; qualification at71188affb passes all 50 commands,
+64 Reference and128 native observations across eight cells over eight repeated
+contexts. Finalizer counts and helper entry remain unobserved. No native theorem,
+whole-agent cost or performance claim follows. Source review remains the
+integrating owner's separate action.
+
 ## Draft 258 / contract 270 — exact private stored-envelope returns
 
 S-MODULE-018 admits an explicit private helper returning its exact private stored
@@ -4555,3 +4574,5 @@ receipts. General editor, captured-basis, cost and native-proof limits remain.
 Interface review at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`: Reviewed S-MODULE-017 optional-owner shape: existential ordinary owner with per-arm owner/field bounds, exact stored mapping, existing conditional cleanup and unchanged copyable sums, closure/modes/ABI
 
 Interface review at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`: Reviewed S-MODULE-018 private exact stored-envelope returns, explicit formal origins, scalar prefix eligibility and unchanged Core call/cleanup boundaries
+
+Interface review at `71188affb74724e1adf06cf2445fa10b6fa7849f`: Reviewed S-MODULE-019 exact private Source returned-call signatures, formal origins and existing acyclic/depth and custody authority

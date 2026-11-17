@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.258",
+  "edition": "0.1-draft.259",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 270,
-  "core_reviewed_commit": "7ad8526b1d3b552305653f8f1e0c9f288a284b6d",
+  "contract_revision": 271,
+  "core_reviewed_commit": "71188affb74724e1adf06cf2445fa10b6fa7849f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -411,9 +411,22 @@
         "implementation_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
         "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
         "tools_source": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
-        "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI.",
+        "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI. Direct returned private Source calls use separate S-MODULE-019.",
         "core_compatibility": "Existing typed move to distinct success-only output, consumed-input exits and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. S-MODULE-014/publicOwning gates and product/Result return profiles remain separate.",
         "evidence_limits": "23 focused methods pass. Runtime: 26 commands all exit0, 36 Reference/72 native observations across four cells repeating nine normal/helper/caller guard contexts; process/outer0. Both Result words/sentinels/canaries and Reference held0 observed, not exact native finalizer counts or helper entry. Eight libraries closed/retired (131072 allocated bytes). Original refusal retained; no independent-history inflation, whole-agent cost, performance or native theorem."
+      },
+      "private_returned_call_composition": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-MODULE-019",
+        "implementation_revision": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
+        "guide": "surface/tests/modules/private-envelope-call-returns/CONTRACT.md",
+        "cases": "surface/tests/modules/private-envelope-call-returns/CASES.json",
+        "negative_cases": "surface/tests/modules/private-envelope-call-returns/NEIGHBORS.json",
+        "scope": "Direct returned calls between checked same-unit private Source functions; explicit exact mapped private envelope input/result, one take from original caller formal, scalar extras/prefix, resolved procedure/signature/mode/origin evidence. No callee ending/leaf restriction; ordinary per-function checks and existing acyclicity/call height 12 apply. Public/provider/forwarding targets, aliases, constructors, output inference and additional owners remain excluded.",
+        "core_compatibility": "Existing typed calls, consumed-input exits, success-only stored outputs and conditional cleanup. No new graph algorithm, IR, representation, ABI, grant or proof; public/direct-provider and product/Result rules remain separate.",
+        "evidence_limits": "27 focused methods pass. Runtime: all 50 commands exit 0, 64 Reference/128 native observations across eight cells; eight contexts repeat through two entries/treatments/call modes/O0/O2, not new independent histories. Sixteen libraries closed/retired (262144 allocated bytes). Whole words/sentinels/canaries and held0 are observed, not exact native finalizer counts or helper entry. Frozen ee5ac2d4e and 12-status pre-implementation baseline remain distinct; no whole-agent cost, performance or native theorem.",
+        "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
+        "tools_source": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed"
       }
     },
     {
@@ -1303,9 +1316,22 @@
         "implementation_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
         "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
         "tools_source": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
-        "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI.",
+        "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI. Direct returned private Source calls use separate S-MODULE-019.",
         "core_compatibility": "Existing typed move to distinct success-only output, consumed-input exits and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. S-MODULE-014/publicOwning gates and product/Result return profiles remain separate.",
         "evidence_limits": "23 focused methods pass. Runtime: 26 commands all exit0, 36 Reference/72 native observations across four cells repeating nine normal/helper/caller guard contexts; process/outer0. Both Result words/sentinels/canaries and Reference held0 observed, not exact native finalizer counts or helper entry. Eight libraries closed/retired (131072 allocated bytes). Original refusal retained; no independent-history inflation, whole-agent cost, performance or native theorem."
+      },
+      "private_returned_call_composition": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-MODULE-019",
+        "implementation_revision": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
+        "guide": "surface/tests/modules/private-envelope-call-returns/CONTRACT.md",
+        "cases": "surface/tests/modules/private-envelope-call-returns/CASES.json",
+        "negative_cases": "surface/tests/modules/private-envelope-call-returns/NEIGHBORS.json",
+        "scope": "Direct returned calls between checked same-unit private Source functions; explicit exact mapped private envelope input/result, one take from original caller formal, scalar extras/prefix, resolved procedure/signature/mode/origin evidence. No callee ending/leaf restriction; ordinary per-function checks and existing acyclicity/call height 12 apply. Public/provider/forwarding targets, aliases, constructors, output inference and additional owners remain excluded.",
+        "core_compatibility": "Existing typed calls, consumed-input exits, success-only stored outputs and conditional cleanup. No new graph algorithm, IR, representation, ABI, grant or proof; public/direct-provider and product/Result rules remain separate.",
+        "evidence_limits": "27 focused methods pass. Runtime: all 50 commands exit 0, 64 Reference/128 native observations across eight cells; eight contexts repeat through two entries/treatments/call modes/O0/O2, not new independent histories. Sixteen libraries closed/retired (262144 allocated bytes). Whole words/sentinels/canaries and held0 are observed, not exact native finalizer counts or helper entry. Frozen ee5ac2d4e and 12-status pre-implementation baseline remain distinct; no whole-agent cost, performance or native theorem.",
+        "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
+        "tools_source": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed"
       }
     },
     {
@@ -7120,9 +7146,22 @@
       "implementation_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
       "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
       "tools_source": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
-      "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI.",
+      "scope": "Private helper and private stored named result; one explicit take input, exact same Source nominal/checked mapping, scalar extras and scalar bind/assign prefix, final return of original formal with resolved origin. No public promotion, output inference, alias/constructor/direct-call returns, extra owners or new native owning ABI. Direct returned private Source calls use separate S-MODULE-019.",
       "core_compatibility": "Existing typed move to distinct success-only output, consumed-input exits and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. S-MODULE-014/publicOwning gates and product/Result return profiles remain separate.",
       "evidence_limits": "23 focused methods pass. Runtime: 26 commands all exit0, 36 Reference/72 native observations across four cells repeating nine normal/helper/caller guard contexts; process/outer0. Both Result words/sentinels/canaries and Reference held0 observed, not exact native finalizer counts or helper entry. Eight libraries closed/retired (131072 allocated bytes). Original refusal retained; no independent-history inflation, whole-agent cost, performance or native theorem."
+    },
+    "private_returned_call_composition": {
+      "status": "finite-source-reference-native-pass",
+      "rule": "S-MODULE-019",
+      "implementation_revision": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
+      "guide": "surface/tests/modules/private-envelope-call-returns/CONTRACT.md",
+      "cases": "surface/tests/modules/private-envelope-call-returns/CASES.json",
+      "negative_cases": "surface/tests/modules/private-envelope-call-returns/NEIGHBORS.json",
+      "scope": "Direct returned calls between checked same-unit private Source functions; explicit exact mapped private envelope input/result, one take from original caller formal, scalar extras/prefix, resolved procedure/signature/mode/origin evidence. No callee ending/leaf restriction; ordinary per-function checks and existing acyclicity/call height 12 apply. Public/provider/forwarding targets, aliases, constructors, output inference and additional owners remain excluded.",
+      "core_compatibility": "Existing typed calls, consumed-input exits, success-only stored outputs and conditional cleanup. No new graph algorithm, IR, representation, ABI, grant or proof; public/direct-provider and product/Result rules remain separate.",
+      "evidence_limits": "27 focused methods pass. Runtime: all 50 commands exit 0, 64 Reference/128 native observations across eight cells; eight contexts repeat through two entries/treatments/call modes/O0/O2, not new independent histories. Sixteen libraries closed/retired (262144 allocated bytes). Whole words/sentinels/canaries and held0 are observed, not exact native finalizer counts or helper entry. Frozen ee5ac2d4e and 12-status pre-implementation baseline remain distinct; no whole-agent cost, performance or native theorem.",
+      "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
+      "tools_source": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed"
     }
   }
 }

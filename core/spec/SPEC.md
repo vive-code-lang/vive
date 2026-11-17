@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.258 / contract 270.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7ad8526b1d3b552305653f8f1e0c9f288a284b6d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.259 / contract 271.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `71188affb74724e1adf06cf2445fa10b6fa7849f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -353,6 +353,21 @@ pass 36 Reference and 72 native observations across four cells over nine repeate
 contexts. Words/sentinels/canaries and held0 do not measure exact native finalizer
 counts or helper entry, or prove general frontend/native correspondence.
 [Surface private-return rule](../../surface/spec/SPEC.md#s-module-018).
+
+Surface S-MODULE-019 separately composes private direct returned Source calls
+under the existing exact stored nominal, formal-origin and one-take contract.
+Each checked function retains ordinary custody and outcome validation; existing
+acyclicity/call height 12 checks apply to the whole graph. Callee eligibility does
+not require a leaf or a particular ending statement. Source visibility and
+resolved signatures remain authorities, not unit-path equality alone.
+Core uses the same typed calls, consumed inputs, success-only stored outputs and
+conditional cleanup; no instruction, graph rule, representation, ABI, grant or
+proof changes. The 27-method focused admission suite passes. The finite gate at
+`71188affb` / tools `bd7b613d8` passes 64 Reference and 128 native observations
+across eight cells and repeated contexts. All 50 commands exit0; finalizer counts
+and helper entry remain unobserved. S-MODULE-018's original returned-call refusals
+remain historical, not fresh composition evidence or a native theorem.
+[Surface returned-call rule](../../surface/spec/SPEC.md#s-module-019).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 
