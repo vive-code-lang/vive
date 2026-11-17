@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RFC 3389 comfort noise, FFmpeg libavcodec/cngdec.c, Martin Storsjo (2012).
+import ../avutil/lfg/lfg.vive
+import ../celp/synthesis.vive
+import ../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+
+private ambient from_int f64.from_i64
+private ambient from_word f32.from_i32
+private ambient narrow f32.from_f64
+private ambient widen f64.from_f32
+private ambient truncate64 f64.trunc_i32
+private ambient times f32.mul
+private ambient target_power f64.native_expr bits(0x41d01c1b75c00000) * exp2(bits(0x400a934f0979a371) * (x0 / bits(0x4024000000000000))) * bits(0x3fe8000000000000)
+private ambient spectral_byte f32.native_expr x0 / bits(0x43000000)
+private ambient average_reflection f64.native_expr bits(0x3fe3333333333333)*x0 + bits(0x3fd999999999999a)*x1
+private ambient add_tap f32.native_expr x0 + x1*x2
+private ambient remaining_energy f64.native_expr x0 * (bits(0x3ff0000000000000) - x1)
+private ambient normalize_power f32.native_expr x0 * x1 / bits(0x4e80e0dc)
+private ambient square_root f64.sqrt
+
+fn cng_decoder_seed rng scratch:mutbytes
+  invoke lfg_seed rng scratch 0 0 ?
+
+fn cng_decoder_flush control:mutbytes
+  control.u32le[8] = 0
+
+# control holds energy, target energy and initialization. The four 12-tap
+# rows hold current reflection, target reflection, LPC and temporary taps.
+fn cng_receive packet:bytes control rows:mutbytes skip -> invalid
+  if packet.len
+    dbov = 0 - Word(packet[0])
+    let db energy:f64
+    invoke from_int dbov db ?
+    invoke target_power db energy ?
+    invoke truncate64 energy encoded ?
+    control.u32le[4] = encoded
+    for i in 0..12
+      raw = 0
+      if i + 1 < packet.len
+        value = Word(packet[i + 1]) - 127
+        let v coeff:f32
+        invoke from_word value v ?
+        invoke spectral_byte v coeff ?
+        raw = coeff.bits
+        drop v
+        drop coeff
+      rows.u32le[48 + (i <<% 2)] = raw
+  return skip > 6400
+
+private fn smooth_model control rows:mutbytes
+  active = Word(control.u32le[8])
+  energy = Word(control.u32le[4])
+  if active
+    energy = (Word(control.u32le[0]) >> 1) + (energy >> 1)
+  control.u32le[0] = energy
+  control.u32le[8] = 1
+  for i in 0..12
+    at = i <<% 2
+    new = Word(rows.u32le[48 + at])
+    if active
+      let old target result:f32, x y value:f64
+      rawbits = Word(rows.u32le[at])
+      fp.from_bits old rawbits ?
+      fp.from_bits target new ?
+      invoke widen old x ?
+      invoke widen target y ?
+      invoke average_reflection x y value ?
+      invoke narrow value result ?
+      new = result.bits
+      drop old
+      drop target
+      drop result
+      drop x
+      drop y
+      drop value
+    rows.u32le[at] = new
+
+private fn predictors rows:mutbytes
+  src = 96
+  dst = 144
+  for m in 0..12
+    let refl:f32
+    bits = Word(rows.u32le[m <<% 2])
+    fp.from_bits refl bits ?
+    rows.u32le[dst + (m <<% 2)] = bits
+    for i in 0..m
+      let direct mirror result:f32
+      rawbits = Word(rows.u32le[src + (i <<% 2)])
+      fp.from_bits direct rawbits ?
+      rawbits = Word(rows.u32le[src + ((m - i - 1) <<% 2)])
+      fp.from_bits mirror rawbits ?
+      invoke add_tap direct refl mirror result ?
+      rows.u32le[dst + (i <<% 2)] = result.bits
+      drop direct
+      drop mirror
+      drop result
+    old = src
+    src = dst
+    dst = old
+    drop refl
+
+private fn noise_scale rows:bytes energy -> scaling:f32
+  remaining = 0x3f800000
+  for i in 0..12
+    let refl square e tail:f32, old frac next:f64
+    rawbits = Word(rows.u32le[i <<% 2])
+    fp.from_bits refl rawbits ?
+    fp.from_bits e remaining ?
+    invoke times refl refl square ?
+    invoke widen square frac ?
+    invoke widen e old ?
+    invoke remaining_energy old frac next ?
+    invoke narrow next tail ?
+    remaining = tail.bits
+    drop refl
+    drop square
+    drop e
+    drop tail
+    drop old
+    drop frac
+    drop next
+  let e v normalized:f32, wide root:f64
+  fp.from_bits e remaining ?
+  invoke from_word energy v ?
+  invoke normalize_power e v normalized ?
+  invoke widen normalized wide ?
+  invoke square_root wide root ?
+  invoke narrow root scaling ?
+
+fn cng_decode_signal control rows rng history excitation:mutbytes schedule
+  smooth_model control rows ?
+  predictors rows ?
+  let scale:f32
+  energy = Word(control.u32le[0])
+  invoke noise_scale rows energy scale ?
+  idx = Word(rng.u32le[256])
+  for i in 0..640
+    let random sample:f32
+    bits = lfg_draw_at(rng, idx, 0, 0)?
+    value = (bits & 0xffff) - 32768
+    invoke from_word value random ?
+    invoke times scale random sample ?
+    excitation.u32le[i <<% 2] = sample.bits
+    drop random
+    drop sample
+    idx += 1
+  rng.u32le[256] = idx
+  invoke celp_disjoint(excitation, rows[96,48], history, 640, 12, 0, schedule, 0, 0) ?
+
+fn cng_decode_output history out:mutbytes big
+  for i in 0..640
+    let sample:f32
+    bits = Word(history.u32le[(12 + i) <<% 2])
+    fp.from_bits sample bits ?
+    invoke native_f32_trunc_i32 sample signed ?
+    if (signed + 32768) > 65535
+      signed = 32767 + (signed >> 63)
+    out.u16(big)[i <<% 1] = signed & 65535
+    drop signed
+    drop sample
+  for i in 0..12
+    history.u32le[i <<% 2] = Word(history.u32le[(640 + i) <<% 2])
