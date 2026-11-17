@@ -5,6 +5,7 @@ package = command_package("scheduler", "ffmpeg_sched", {
     "connections": (
         "ffmpeg_sched_connect",
         "ffmpeg_sched_cleanup",
+        "ffmpeg_sched_finish_mux",
         "ffmpeg_sched_heartbeat",
     ),
     "encoder": (
@@ -22,6 +23,7 @@ package = command_package("scheduler", "ffmpeg_sched", {
         "ffmpeg_sched_mux_start",
         "ffmpeg_sched_mux_init",
         "ffmpeg_sched_mux_ready",
+        "ffmpeg_sched_sdp_filename",
     ),
     "packet": (
         "ffmpeg_sched_deliver",
@@ -41,6 +43,7 @@ package = command_package("scheduler", "ffmpeg_sched", {
         "ffmpeg_sched_free",
         "ffmpeg_sched_check_graph",
         "ffmpeg_sched_new_waiter",
+        "ffmpeg_sched_remove_filter",
     ),
     "scheduler": (
         "ffmpeg_sched_trailing",
@@ -51,6 +54,8 @@ package = command_package("scheduler", "ffmpeg_sched", {
     ),
     "streams": (
         "ffmpeg_sched_waiter",
+        "ffmpeg_sched_set_waiter",
+        "ffmpeg_sched_choke_filter",
         "ffmpeg_sched_demux_send",
         "ffmpeg_sched_flush",
         "ffmpeg_sched_decoder_receive",

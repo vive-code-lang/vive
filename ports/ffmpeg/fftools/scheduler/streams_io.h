@@ -22,6 +22,18 @@ bool vsch_waiter_sleep(uint64_t waiter)
     return true;
 }
 
+bool vsch_store_choke(uint64_t waiter, uint64_t choked)
+{
+    atomic_store(&((SchWaiter *)(uintptr_t)waiter)->choked, (int)choked);
+    return true;
+}
+
+bool vsch_wake_waiter(uint64_t waiter)
+{
+    pthread_cond_signal(&((SchWaiter *)(uintptr_t)waiter)->cond);
+    return true;
+}
+
 bool vsch_observe_waiter(uint64_t sch, uint64_t kind, uint64_t idx, uint64_t *code)
 {
     Scheduler *s = vsch_scheduler(sch);
@@ -178,13 +190,9 @@ bool vsch_push_filter(uint64_t fg, uint64_t port, uint64_t frame, uint64_t *code
     return true;
 }
 
-bool vsch_choose_input(uint64_t sch, uint64_t idx, uint64_t port)
+bool vsch_write_filter_input(uint64_t sch, uint64_t idx, uint64_t port)
 {
-    Scheduler *s = vsch_scheduler(sch);
-    pthread_mutex_lock(&s->schedule_lock);
-    s->filters[idx].best_input = port;
-    schedule_update_locked(s);
-    pthread_mutex_unlock(&s->schedule_lock);
+    vsch_scheduler(sch)->filters[idx].best_input = port;
     return true;
 }
 

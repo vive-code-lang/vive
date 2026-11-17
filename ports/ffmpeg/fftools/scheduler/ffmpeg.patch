@@ -16,7 +16,7 @@
  
  // 100 ms
  // FIXME: some other value? make this dynamic?
-@@ -319,21 +321,8 @@
+@@ -319,48 +321,19 @@
   */
  static int waiter_wait(Scheduler *sch, SchWaiter *w)
  {
@@ -40,7 +40,15 @@
  }
  
  static void waiter_set(SchWaiter *w, int choked)
-@@ -348,19 +337,8 @@
+ {
+-    pthread_mutex_lock(&w->lock);
+-
+-    atomic_store(&w->choked, choked);
+-    pthread_cond_signal(&w->cond);
+-
+-    pthread_mutex_unlock(&w->lock);
++    av_assert0(vive_ffmpeg_sched_set_waiter((uintptr_t)w, choked));
+ }
  
  static int waiter_init(SchWaiter *w)
  {
@@ -62,7 +70,7 @@
  }
  
  static void waiter_uninit(SchWaiter *w)
-@@ -372,55 +350,17 @@
+@@ -372,55 +345,17 @@
  static int queue_alloc(ThreadQueue **ptq, unsigned nb_streams, unsigned queue_size,
                         enum QueueType type)
  {
@@ -123,7 +131,7 @@
  }
  
  static void task_init(Scheduler *sch, SchTask *task, enum SchedulerNodeType type, unsigned idx,
-@@ -437,24 +377,9 @@
+@@ -437,154 +372,21 @@
  
  static int64_t trailing_dts(const Scheduler *sch, int count_finished)
  {
@@ -151,7 +159,22 @@
  }
  
  void sch_remove_filtergraph(Scheduler *sch, int idx)
-@@ -476,115 +401,7 @@
+ {
+     SchFilterGraph *fg = &sch->filters[idx];
+-
+     av_assert0(!fg->task.thread_running);
+-    memset(&fg->task, 0, sizeof(fg->task));
+-
+-    tq_free(&fg->queue);
+-
+-    av_freep(&fg->inputs);
+-    fg->nb_inputs = 0;
+-    av_freep(&fg->outputs);
+-    fg->nb_outputs = 0;
+-
+-    fg->task_exited = 1;
++    av_assert0(vive_ffmpeg_sched_remove_filter((uintptr_t)fg));
+ }
  
  void sch_free(Scheduler **psch)
  {
@@ -268,7 +291,7 @@
  }
  
  static const AVClass scheduler_class = {
-@@ -594,36 +411,8 @@
+@@ -594,43 +396,15 @@
  
  Scheduler *sch_alloc(void)
  {
@@ -307,7 +330,17 @@
  }
  
  int sch_sdp_filename(Scheduler *sch, const char *sdp_filename)
-@@ -642,51 +431,16 @@
+ {
+-    av_freep(&sch->sdp_filename);
+-    sch->sdp_filename = av_strdup(sdp_filename);
+-    return sch->sdp_filename ? 0 : AVERROR(ENOMEM);
++    uint64_t result;
++    return vive_ffmpeg_sched_sdp_filename((uintptr_t)sch, (uintptr_t)sdp_filename,
++                                         AVERROR(ENOMEM), &result) ? (int)result : AVERROR_EXTERNAL;
+ }
+ 
+ static const AVClass sch_mux_class = {
+@@ -642,51 +416,16 @@
  int sch_add_mux(Scheduler *sch, SchThreadFunc func, int (*init)(void *),
                  void *arg, int sdp_auto, unsigned thread_queue_size)
  {
@@ -364,7 +397,7 @@
  }
  
  static const AVClass sch_demux_class = {
-@@ -697,56 +451,23 @@
+@@ -697,56 +436,23 @@
  
  int sch_add_demux(Scheduler *sch, SchThreadFunc func, void *ctx)
  {
@@ -428,7 +461,7 @@
  }
  
  static const AVClass sch_dec_class = {
-@@ -757,39 +478,9 @@
+@@ -757,39 +463,9 @@
  
  int sch_add_dec(Scheduler *sch, SchThreadFunc func, void *ctx, int send_end_ts)
  {
@@ -471,7 +504,7 @@
  }
  
  static const AVClass sch_enc_class = {
-@@ -801,33 +492,9 @@
+@@ -801,33 +477,9 @@
  int sch_add_enc(Scheduler *sch, SchThreadFunc func, void *ctx,
                  int (*open_cb)(void *opaque, const AVFrame *frame))
  {
@@ -508,7 +541,7 @@
  }
  
  static const AVClass sch_fg_class = {
-@@ -839,377 +506,44 @@
+@@ -839,377 +491,44 @@
  int sch_add_filtergraph(Scheduler *sch, unsigned nb_inputs, unsigned nb_outputs,
                          SchThreadFunc func, void *ctx)
  {
@@ -901,7 +934,7 @@
  }
  
  void sch_mux_stream_buffering(Scheduler *sch, unsigned mux_idx, unsigned stream_idx,
-@@ -1230,952 +564,84 @@
+@@ -1230,952 +549,84 @@
  
  int sch_mux_stream_ready(Scheduler *sch, unsigned mux_idx, unsigned stream_idx)
  {
@@ -1881,18 +1914,44 @@
  }
  
  int sch_mux_receive(Scheduler *sch, unsigned mux_idx, AVPacket *pkt)
-@@ -2212,205 +678,49 @@
- int sch_mux_sub_heartbeat(Scheduler *sch, unsigned mux_idx, unsigned stream_idx,
-                           const AVPacket *pkt)
+@@ -2193,224 +644,57 @@
+ 
+ void sch_mux_receive_finish(Scheduler *sch, unsigned mux_idx, unsigned stream_idx)
  {
--    SchMux       *mux;
--    SchMuxStream *ms;
++    av_assert0(mux_idx < sch->nb_mux);
++    av_assert0(stream_idx < sch->mux[mux_idx].nb_streams);
++    av_assert0(vive_ffmpeg_sched_finish_mux((uintptr_t)sch, mux_idx, stream_idx));
++}
++
++int sch_mux_sub_heartbeat(Scheduler *sch, unsigned mux_idx, unsigned stream_idx,
++                          const AVPacket *pkt)
++{
+     SchMux *mux;
 -
-+    SchMux *mux;
      av_assert0(mux_idx < sch->nb_mux);
      mux = &sch->mux[mux_idx];
 -
      av_assert0(stream_idx < mux->nb_streams);
+-    tq_receive_finish(mux->queue, stream_idx);
+-
+-    pthread_mutex_lock(&sch->schedule_lock);
+-    mux->streams[stream_idx].source_finished = 1;
+-
+-    schedule_update_locked(sch);
+-
+-    pthread_mutex_unlock(&sch->schedule_lock);
+-}
+-
+-int sch_mux_sub_heartbeat(Scheduler *sch, unsigned mux_idx, unsigned stream_idx,
+-                          const AVPacket *pkt)
+-{
+-    SchMux       *mux;
+-    SchMuxStream *ms;
+-
+-    av_assert0(mux_idx < sch->nb_mux);
+-    mux = &sch->mux[mux_idx];
+-
+-    av_assert0(stream_idx < mux->nb_streams);
 -    ms = &mux->streams[stream_idx];
 -
 -    for (unsigned i = 0; i < ms->nb_sub_heartbeat_dst; i++) {
@@ -2118,7 +2177,7 @@
  }
  
  int sch_enc_receive(Scheduler *sch, unsigned enc_idx, AVFrame *frame)
-@@ -2430,204 +740,47 @@
+@@ -2430,347 +714,97 @@
  static int enc_send_to_dst(Scheduler *sch, const SchedulerNode dst,
                             uint8_t *dst_finished, AVPacket *pkt)
  {
@@ -2208,11 +2267,37 @@
  int sch_filter_receive(Scheduler *sch, unsigned fg_idx,
                         unsigned *in_idx, AVFrame *frame)
  {
--    SchFilterGraph *fg;
--
++    av_assert0(fg_idx < sch->nb_filters);
++    av_assert0(*in_idx <= sch->filters[fg_idx].nb_inputs);
++    uint64_t result;
++    return vive_ffmpeg_sched_filter_receive((uintptr_t)sch, fg_idx, *in_idx, (uintptr_t)in_idx,
++                                           (uintptr_t)frame, AVERROR_EOF, AVERROR(EAGAIN), &result) ? (int)result : AVERROR_EXTERNAL;
++}
++
++void sch_filter_receive_finish(Scheduler *sch, unsigned fg_idx, unsigned in_idx)
++{
++    av_assert0(fg_idx < sch->nb_filters);
++    av_assert0(in_idx < sch->filters[fg_idx].nb_inputs);
++    av_assert0(vive_ffmpeg_sched_filter_finish((uintptr_t)sch, (uintptr_t)&sch->filters[fg_idx], in_idx, 1));
++}
++
++int sch_filter_send(Scheduler *sch, unsigned fg_idx, unsigned out_idx, AVFrame *frame)
++{
++    SchedulerNode dst;
++    av_assert0(fg_idx < sch->nb_filters);
++    av_assert0(out_idx < sch->filters[fg_idx].nb_outputs);
++    dst = sch->filters[fg_idx].outputs[out_idx].dst;
++    uint64_t result;
++    return vive_ffmpeg_sched_filter_route((uintptr_t)sch, dst.type, dst.idx, dst.idx_stream, (uintptr_t)frame, AVERROR_EOF, &result) ? (int)result : AVERROR_EXTERNAL;
++}
++
++int sch_filter_command(Scheduler *sch, unsigned fg_idx, AVFrame *frame)
++{
+     SchFilterGraph *fg;
+ 
      av_assert0(fg_idx < sch->nb_filters);
--    fg = &sch->filters[fg_idx];
--
+     fg = &sch->filters[fg_idx];
+ 
 -    av_assert0(*in_idx <= fg->nb_inputs);
 -
 -    // update scheduling to account for desired input stream, if it changed
@@ -2247,17 +2332,18 @@
 -        // disregard EOFs for specific streams - they should always be
 -        // preceded by an EOF frame
 -    }
-+    av_assert0(*in_idx <= sch->filters[fg_idx].nb_inputs);
-+    uint64_t result;
-+    return vive_ffmpeg_sched_filter_receive((uintptr_t)sch, fg_idx, *in_idx, (uintptr_t)in_idx,
-+                                           (uintptr_t)frame, AVERROR_EOF, AVERROR(EAGAIN), &result) ? (int)result : AVERROR_EXTERNAL;
- }
- 
- void sch_filter_receive_finish(Scheduler *sch, unsigned fg_idx, unsigned in_idx)
- {
+-}
+-
+-void sch_filter_receive_finish(Scheduler *sch, unsigned fg_idx, unsigned in_idx)
+-{
 -    SchFilterGraph *fg;
 -    SchFilterIn    *fi;
 -
++    return send_to_filter(sch, fg, fg->nb_inputs, frame);
++}
++
++void sch_filter_choke_inputs(Scheduler *sch, unsigned fg_idx)
++{
      av_assert0(fg_idx < sch->nb_filters);
 -    fg = &sch->filters[fg_idx];
 -
@@ -2278,18 +2364,15 @@
 -    }
 -
 -    pthread_mutex_unlock(&sch->schedule_lock);
-+    av_assert0(in_idx < sch->filters[fg_idx].nb_inputs);
-+    av_assert0(vive_ffmpeg_sched_filter_finish((uintptr_t)sch, (uintptr_t)&sch->filters[fg_idx], in_idx, 1));
- }
- 
- int sch_filter_send(Scheduler *sch, unsigned fg_idx, unsigned out_idx, AVFrame *frame)
- {
+-}
+-
+-int sch_filter_send(Scheduler *sch, unsigned fg_idx, unsigned out_idx, AVFrame *frame)
+-{
 -    SchFilterGraph *fg;
 -    SchedulerNode  dst;
 -    int ret;
 -
-+    SchedulerNode dst;
-     av_assert0(fg_idx < sch->nb_filters);
+-    av_assert0(fg_idx < sch->nb_filters);
 -    fg = &sch->filters[fg_idx];
 -
 -    av_assert0(out_idx < fg->nb_outputs);
@@ -2334,14 +2417,30 @@
 -    pthread_mutex_unlock(&sch->schedule_lock);
 -
 -    return ret;
-+    av_assert0(out_idx < sch->filters[fg_idx].nb_outputs);
-+    dst = sch->filters[fg_idx].outputs[out_idx].dst;
-+    uint64_t result;
-+    return vive_ffmpeg_sched_filter_route((uintptr_t)sch, dst.type, dst.idx, dst.idx_stream, (uintptr_t)frame, AVERROR_EOF, &result) ? (int)result : AVERROR_EXTERNAL;
+-}
+-
+-int sch_filter_command(Scheduler *sch, unsigned fg_idx, AVFrame *frame)
+-{
+-    SchFilterGraph *fg;
+-
+-    av_assert0(fg_idx < sch->nb_filters);
+-    fg = &sch->filters[fg_idx];
+-
+-    return send_to_filter(sch, fg, fg->nb_inputs, frame);
+-}
+-
+-void sch_filter_choke_inputs(Scheduler *sch, unsigned fg_idx)
+-{
+-    SchFilterGraph *fg;
+-    av_assert0(fg_idx < sch->nb_filters);
+-    fg = &sch->filters[fg_idx];
+-
+-    pthread_mutex_lock(&sch->schedule_lock);
+-    fg->best_input = fg->nb_inputs;
+-    schedule_update_locked(sch);
+-    pthread_mutex_unlock(&sch->schedule_lock);
++    av_assert0(vive_ffmpeg_sched_choke_filter((uintptr_t)sch, fg_idx));
  }
- 
- int sch_filter_command(Scheduler *sch, unsigned fg_idx, AVFrame *frame)
-@@ -2654,123 +807,36 @@
  
  static int task_cleanup(Scheduler *sch, SchedulerNode node)
  {

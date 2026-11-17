@@ -117,6 +117,38 @@ bool vsch_release_nodes(uint64_t sch, uint64_t kind)
     return true;
 }
 
+bool vsch_clear_filter_task(uint64_t fg)
+{
+    SchFilterGraph *f = (SchFilterGraph *)(uintptr_t)fg;
+    memset(&f->task, 0, sizeof(f->task));
+    return true;
+}
+
+bool vsch_free_filter_queue(uint64_t fg)
+{
+    tq_free(&((SchFilterGraph *)(uintptr_t)fg)->queue);
+    return true;
+}
+
+bool vsch_free_filter_ports(uint64_t fg, uint64_t outputs)
+{
+    SchFilterGraph *f = (SchFilterGraph *)(uintptr_t)fg;
+    if (outputs) {
+        av_freep(&f->outputs);
+        f->nb_outputs = 0;
+    } else {
+        av_freep(&f->inputs);
+        f->nb_inputs = 0;
+    }
+    return true;
+}
+
+bool vsch_removed_filter(uint64_t fg)
+{
+    ((SchFilterGraph *)(uintptr_t)fg)->task_exited = 1;
+    return true;
+}
+
 bool vsch_release_scheduler(uint64_t sch, uint64_t address)
 {
     Scheduler *s = vsch_scheduler(sch);

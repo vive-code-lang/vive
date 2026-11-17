@@ -18,6 +18,18 @@ extern c release_node sch kind idx = vsch_release_node
 extern c release_nodes sch kind = vsch_release_nodes
 extern c release_scheduler sch address = vsch_release_scheduler
 
+extern c clear_filter_task fg = vsch_clear_filter_task
+extern c free_filter_queue fg = vsch_free_filter_queue
+extern c free_filter_ports fg outputs = vsch_free_filter_ports
+extern c removed_filter fg = vsch_removed_filter
+
+fn ffmpeg_sched_remove_filter fg
+  clear_filter_task(fg)?
+  free_filter_queue(fg)?
+  free_filter_ports(fg, 0)?
+  free_filter_ports(fg, 1)?
+  removed_filter(fg)?
+
 fn ffmpeg_sched_free sch address
   if sch == 0 return
   stop(sch)?
