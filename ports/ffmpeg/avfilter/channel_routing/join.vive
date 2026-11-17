@@ -1,0 +1,384 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Join routes are little-endian (input stream, input index, input channel,
+# output channel), each a u32. UINT32_MAX denotes an unassigned value.
+import ../../../../core/std/ascii.vive
+import ../../../../core/std/ascii_signed.vive
+import ../../../../core/std/signed_arithmetic.vive
+
+places: word
+places routes text pool:mutbytes
+
+extern c output_id ctx index -> channel = vjn_output_id
+extern c noescape resolve ctx, z:bytes at output -> channel = vjn_resolve
+extern c error ctx kind at arg = vjn_error
+extern c pad ctx index -> rc = vjn_pad
+
+private fn scan text:bytes start delimiter -> end
+  pos = start
+  while pos < text.len
+    ch = text[pos]?
+    if ch == 0 || ch == delimiter return pos
+    pos +%= 1
+  return pos
+
+# strtol with base zero accepts decimal, 0-prefixed octal and 0x-prefixed hex.
+# Saturation occurs in signed long before FFmpeg narrows a map index to int.
+private fn number z:bytes at long_bits -> value end
+  pos = at
+  invoke ascii_skip_space z at pos ?
+  if pos < z.len
+    first = z[pos]?
+    if first == 43 || first == 45
+      pos +%= 1
+  radix = 10
+  if pos < z.len
+    if z[pos]? == 48
+      radix = 8
+      second = pos +% 1
+      if second < z.len
+        if (z[second]? | 32) == 120
+          radix = 16
+  ascii_signed z at radix stop signed overflow ?
+  if long_bits == 32
+    signed = i64_clamp(signed, 0xffffffff80000000, 0x7fffffff)?
+  return signed & 0xffffffff, stop
+
+private fn mappings ctx text routes inputs long_bits invalid -> rc
+  at = 0
+  while at < text.len
+    if text[at]? == 0 return 0
+    stop = scan(text, at, 124)?
+    text[stop] = 0
+    dash = scan(text, at, 45)?
+    if dash == stop
+      invoke error ctx 0 at 0 ?
+      return invalid
+    text[dash] = 0
+    right = dash +% 1
+    slot = resolve(ctx, text, right, 1)?
+    if slot == 0xffffffff
+      invoke error ctx 1 right 0 ?
+      return invalid
+    row = slot << 4
+    if routes.u32le[row]? != 0xffffffff
+      invoke error ctx 2 right 0 ?
+      return invalid
+    let value end
+    number text at long_bits value end ?
+    stream = value
+    if stream >= inputs
+      invoke error ctx 3 0 stream ?
+      return invalid
+    if end < dash
+      end +%= 1
+    inner = end
+    drop value, end
+    number text inner long_bits value end ?
+    if end == inner
+      name = resolve(ctx, text, inner, 0)?
+      if name == 0xffffffff
+        invoke error ctx 4 inner 0 ?
+        return invalid
+      routes.u32le[row +% 8] = name
+    else
+      if value >= 0x80000000
+        invoke error ctx 5 0 value ?
+        return invalid
+      routes.u32le[row +% 4] = value
+    routes.u32le[row] = stream
+    at = stop +% 1
+    drop value, end
+  return 0
+
+fn join_init ctx text routes inputs outputs long_bits invalid -> rc
+  for i in 0..outputs
+    base = i << 4
+    routes.u64le[base] = 0xffffffffffffffff
+    routes.u32le[base +% 8] = 0xffffffff
+    id = output_id(ctx, i)?
+    routes.u32le[base +% 12] = id
+  map_status = mappings(ctx, text, routes, inputs, long_bits, invalid)?
+  if map_status != 0 return map_status
+  for i in 0..inputs
+    added = pad(ctx, i)?
+    if added != 0 return added
+  return 0
+
+extern c input_width ctx i -> n = vjn_input_width
+extern c channel_id ctx i index -> id = vjn_channel_id
+extern c channel_index ctx i id -> index = vjn_channel_index
+extern c trace ctx kind i stream index = vjn_trace
+
+# Each input queue records the ordered channel IDs still available for
+# automatic routing. An unspecified input layout provides no automatic IDs.
+private fn inventory ctx pool inputs
+  pos = inputs << 4
+  for i in 0..inputs
+    n = input_width(ctx, i)?
+    base = i << 4
+    pool.u64le[base] = pos
+    count = n
+    for j in 0..n
+      id = channel_id(ctx, i, j)?
+      if id == 0xffffffff
+        count = 0
+      pool.u32le[pos] = id
+      pos +%= 4
+    pool.u64le[base +% 8] = count
+
+private fn claim pool stream id any -> found
+  base = stream << 4
+  pos = pool.u64le[base]?
+  n = pool.u64le[base +% 8]?
+  for j in 0..n
+    channel = pool.u32le[pos]?
+    if channel != 0xffffffff
+      if any || channel == id
+        pool.u32le[pos] = 0xffffffff
+        return channel
+    pos +%= 4
+  return 0xffffffff
+
+private fn assign ctx routes pool inputs outputs any
+  for i in 0..outputs
+    base = i << 4
+    if routes.u32le[base]? == 0xffffffff
+      desired = routes.u32le[base +% 12]?
+      stream = 0
+      while stream < inputs
+        id = claim(pool, stream, desired, any)?
+        if id != 0xffffffff
+          routes.u32le[base] = stream
+          routes.u32le[base +% 8] = id
+          goto assigned
+        stream +%= 1
+      assigned:
+
+fn join_config ctx routes pool inputs outputs invalid -> rc
+  inventory ctx pool inputs ?
+  for i in 0..outputs
+    base = i << 4
+    stream = routes.u32le[base]?
+    if stream != 0xffffffff
+      id = routes.u32le[base +% 8]?
+      index = routes.u32le[base +% 4]?
+      if id != 0xffffffff
+        index = channel_index(ctx, stream, id)?
+        if index == 0xffffffff
+          invoke error ctx 6 stream id ?
+          return invalid
+        routes.u32le[base +% 4] = index
+      n = input_width(ctx, stream)?
+      if index >= n
+        invoke error ctx 7 stream index ?
+        return invalid
+      actual = channel_id(ctx, stream, index)?
+      consume = claim(pool, stream, actual, 0)?
+  assign ctx routes pool inputs outputs 0 ?
+  assign ctx routes pool inputs outputs 1 ?
+  for i in 0..outputs
+    base = i << 4
+    stream = routes.u32le[base]?
+    id = routes.u32le[base +% 8]?
+    if stream == 0xffffffff
+      invoke error ctx 8 i 0 ?
+      return invalid
+    if id != 0xffffffff
+      index = channel_index(ctx, stream, id)?
+      routes.u32le[base +% 4] = index
+  invoke trace ctx 0 0 0 0 ?
+  for i in 0..outputs
+    base = i << 4
+    stream = routes.u32le[base]?
+    index = routes.u32le[base +% 4]?
+    invoke trace ctx 1 i stream index ?
+  invoke trace ctx 2 0 0 0 ?
+  for i in 0..inputs
+    base = i << 4
+    pos = pool.u64le[base]?
+    available = pool.u64le[base +% 8]?
+    n = input_width(ctx, i)?
+    if available == n
+      for j in 0..n
+        if pool.u32le[pos]? == 0xffffffff
+          goto used
+        pos +%= 4
+      invoke trace ctx 3 i 0 0 ?
+    used:
+  return 0
+
+extern c output_layout cfg -> code = vjn_output_layout
+extern c input_layout cfg i -> code = vjn_input_layout
+extern c planar_formats cfg -> code = vjn_planar_formats
+
+fn join_formats cfg inputs -> rc
+  output_status = output_layout(cfg)?
+  if output_status != 0 return output_status
+  for i in 0..inputs
+    input_status = input_layout(cfg, i)?
+    if input_status != 0 return input_status
+  rc = planar_formats(cfg)?
+
+extern c clear_input ctx i = vjn_clear_input
+extern c free_state ctx = vjn_free_state
+
+fn join_uninit ctx inputs
+  for i in 0..inputs
+    clear_input ctx i ?
+  free_state ctx ?
+
+resource JoinedFrame raw:word
+places frame:JoinedFrame
+
+extern c sample_count ctx i -> present samples = vjn_sample_count
+extern c output_frame ctx -> raw = vjn_frame
+extern c plane_storage raw count = vjn_plane_storage
+extern c point_plane ctx raw slot stream index -> stride reference key = vjn_point_plane
+extern c buffer_key ctx i -> key = vjn_buffer_key
+extern c keep ctx i reference = vjn_keep
+extern c ref_storage raw extended = vjn_ref_storage
+extern c retain ctx raw i = vjn_retain
+extern c configure_frame ctx raw samples stride -> code = vjn_configure_frame
+extern c publish ctx raw -> code = vjn_publish
+extern c free_frame raw = vjn_free_frame
+extern c queued ctx i -> samples = vjn_queued
+extern c finish ctx = vjn_finish
+
+private fn release take frame
+  unpack frame raw
+  free_frame raw either
+
+private fn forward ctx take frame -> rc
+  unpack frame raw
+  publish ctx raw rc ?
+
+private fn keep_once ctx count reference key -> next
+  for i in 0..count
+    stored = buffer_key(ctx, i)?
+    if stored == key return count
+  keep ctx count reference ?
+  return count +% 1
+
+private fn route routes:bytes slot -> stream index
+  base = slot << 4
+  src = routes.u32le[base]?
+  idx = routes.u32le[base +% 4]?
+  return src, idx
+
+private fn assemble ctx, routes:bytes outputs capacity samples oom invalid -> rc sent
+  let frame, raw
+  output_frame ctx raw else empty
+  token = raw
+  pack frame token
+  if outputs > capacity
+    plane_storage raw outputs else no_memory
+  stride = 0x7fffffff
+  count = 0
+  for i in 0..outputs
+    let stream index
+    route routes i stream index else malformed
+    let size reference key
+    point_plane ctx raw i stream index size reference key else malformed
+    if size < stride
+      stride = size
+    keep_once ctx count reference key next else malformed
+    count = next
+    drop size, reference, key, next, stream, index
+  if count > capacity
+    more = count -% capacity
+    ref_storage raw more else no_memory
+  for i in 0..count
+    retain ctx raw i else no_memory
+  configure_frame ctx raw samples stride code else malformed
+  if code != 0
+    release frame either
+    return code, 0
+  forward ctx frame rc ?
+  sent = 1
+  return
+  malformed:
+  release frame either
+  return invalid, 0
+  no_memory:
+  release frame either
+  empty:
+  return oom, 0
+
+extern c back_status ctx -> code = vjn_back_status
+extern c stop_input ctx i code = vjn_stop_input
+extern c consume ctx i samples -> code = vjn_consume
+extern c ack ctx i -> code = vjn_ack
+extern c mark_end ctx = vjn_mark_end
+extern c wanted ctx -> yes = vjn_wanted
+extern c request_input ctx i = vjn_request
+
+private fn push_ready ctx, routes:bytes inputs outputs capacity eof oom invalid -> rc
+  samples = 0x7fffffff
+  for i in 0..inputs
+    let held count
+    sample_count ctx i held count ?
+    if !held || count == 0
+      goto draining
+    if count < samples
+      samples = count
+    drop held, count
+  code, sent = assemble(ctx, routes, outputs, capacity, samples, oom, invalid)?
+  if !sent return code
+  for i in 0..inputs
+    clear_input ctx i ?
+  return code
+  draining:
+  if eof
+    for i in 0..inputs
+      let held count
+      sample_count ctx i held count ?
+      if !held
+        left = queued(ctx, i)?
+        if left == 0
+          finish ctx ?
+          return 0
+      drop held, count
+  return 0
+
+fn join_activate ctx, routes:bytes inputs outputs capacity initial_eof eof_code oom invalid -> rc
+  eof = initial_eof
+  back = back_status(ctx)?
+  if back != 0
+    for i in 0..inputs
+      stop_input ctx i back ?
+    return 0
+  let present samples
+  sample_count ctx 0 present samples ?
+  if !present
+    result = consume(ctx, 0, 0)?
+    if result >> 63 return result
+    if result == 0
+      status = ack(ctx, 0)?
+      if status == eof_code
+        eof = 1
+        mark_end ctx ?
+    drop present, samples
+    sample_count ctx 0 present samples ?
+    if !eof && !present
+      need = wanted(ctx)?
+      if need
+        request_input ctx 0 ?
+        return 0
+  if present && samples != 0
+    for i in 1..inputs
+      let has count
+      sample_count ctx i has count ?
+      if !has
+        result = consume(ctx, i, samples)?
+        if result >> 63 return result
+        status = ack(ctx, i)?
+        if status == eof_code
+          eof = 1
+          mark_end ctx ?
+        drop has, count
+        sample_count ctx i has count ?
+        if !eof && !has
+          request_input ctx i ?
+          return 0
+      drop has, count
+  rc = push_ready(ctx, routes, inputs, outputs, capacity, eof, oom, invalid)?
