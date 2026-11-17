@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswresample/resample_template.c, Copyright (c) 2004–2012 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+private ambient plane_double f64.from_u32
+private ambient plane_widen f64.from_f32
+private ambient plane_narrow f32.from_f64
+private ambient mac32 f32.region_expr x0 * x1 + x2
+private ambient gain32 f32.region_expr x0 * x1
+private ambient plus32 f32.region_expr x0 + x1
+private ambient minus32 f32.region_expr x0 - x1
+private ambient mac64 f64.region_expr x0 * x1 + x2
+private ambient gain64 f64.region_expr x0 * x1
+private ambient plus64 f64.region_expr x0 + x1
+private ambient minus64 f64.region_expr x0 - x1
+private ambient times64 f64.region_expr x0 * x1
+private ambient divide64 f64.region_expr x0 / x1
+
+fragment Float32(result, bits)
+  fp.from_bits result bits ?
+
+fragment Float64(result, bits)
+  fp.from_bits result bits
+
+fragment Wide32(result, value)
+  invoke plane_widen value result ?
+
+fragment Narrow32(result, value)
+  invoke plane_narrow value result ?
+
+fragment Same(result, value)
+  result = value
+
+fragment BeginPlane()
+  guard phases != 0, den != 0
+  source = 0
+  phase = start
+  frac = fraction
+  while phase >= phases
+    source += 1
+    phase -= phases
+
+fragment AdvancePlane()
+  frac += rem
+  phase += step
+  if frac >= den
+    frac -= den
+    phase += 1
+  while phase >= phases
+    phase -= phases
+    source += 1
+
+signature swr_plane src bank:bytes edit dst:mutbytes count taps stride phases start fraction den step rem -> used next tail
+
+# Common filtering has separate even and odd accumulators. Interpolation
+# accumulates two adjacent rows in order. Keeping each whole plane in one
+# procedure leaves contraction across its loops to the target C compiler.
+static for (kind, scalar, layout, width, load, widen, pack, mac, gain, plus, minus) in [
+  (le32, f32, u32le, 4, Float32, Wide32, Narrow32, mac32, gain32, plus32, minus32),
+  (le64, f64, u64le, 8, Float64, Same, Same, mac64, gain64, plus64, minus64),
+  (be32, f32, u32be, 4, Float32, Wide32, Narrow32, mac32, gain32, plus32, minus32),
+  (be64, f64, u64be, 8, Float64, Same, Same, mac64, gain64, plus64, minus64)
+]
+  # A one-tap common row is an elementwise gain. Multiplication preserves
+  # the sign when a negative result underflows to zero.
+  fn plane_gain_{kind}: swr_plane
+    let x w z:scalar
+    expand BeginPlane()
+    for j in 0..count
+      xraw = src.layout[source * width]?
+      expand load(x, xraw)
+      wraw = bank.layout[(phase * stride) * width]?
+      expand load(w, wraw)
+      invoke gain x w z ?
+      dst.layout[j * width] = z.bits
+      drop x, w, z
+      expand AdvancePlane()
+    return source, phase, frac
+
+  fn plane_common_{kind}: swr_plane
+    let a b x w z:scalar
+    expand BeginPlane()
+    for j in 0..count
+      expand load(a, 0)
+      b = a
+      row = phase * stride
+      i = 0
+      while i + 1 < taps
+        static for (lane, accumulator) in [(0, a), (1, b)]
+          xraw = src.layout[(source + i + lane) * width]?
+          expand load(x, xraw)
+          wraw = bank.layout[(row + i + lane) * width]?
+          expand load(w, wraw)
+          invoke mac x w accumulator z ?
+          accumulator = z
+          drop z, w, x
+        i += 2
+      if i < taps
+        xraw = src.layout[(source + i) * width]?
+        expand load(x, xraw)
+        wraw = bank.layout[(row + i) * width]?
+        expand load(w, wraw)
+        invoke mac x w a z ?
+        a = z
+        drop z, w, x
+      invoke plus a b z ?
+      dst.layout[j * width] = z.bits
+      drop z, a, b
+      expand AdvancePlane()
+    return source, phase, frac
+
+  fn plane_linear_{kind}: swr_plane
+    let a b x w z delta:scalar, one inverse denomwide wide fracwide base weighted mixed:f64
+    expand BeginPlane()
+    fp.from_bits one 0x3ff0000000000000
+    invoke plane_double den denomwide ?
+    invoke divide64 one denomwide inverse ?
+    for j in 0..count
+      expand load(a, 0)
+      b = a
+      row = phase * stride
+      i = 0
+      while i < taps
+        xraw = src.layout[(source + i) * width]?
+        expand load(x, xraw)
+        wraw = bank.layout[(row + i) * width]?
+        expand load(w, wraw)
+        invoke mac x w a z ?
+        a = z
+        drop z, w
+        wraw = bank.layout[(row + stride + i) * width]?
+        expand load(w, wraw)
+        invoke mac x w b z ?
+        b = z
+        drop z, w, x
+        i += 1
+      invoke minus b a delta ?
+      expand widen(wide, delta)
+      expand widen(base, a)
+      invoke times64 wide inverse weighted ?
+      invoke plane_double frac fracwide ?
+      invoke mac64 weighted fracwide base mixed ?
+      expand pack(z, mixed)
+      dst.layout[j * width] = z.bits
+      drop z, a, b, delta, wide, base, weighted, fracwide, mixed
+      expand AdvancePlane()
+    return source, phase, frac
