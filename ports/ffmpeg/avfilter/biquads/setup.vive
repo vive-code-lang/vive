@@ -2,7 +2,11 @@
 
 places: word
 
-extern c invalid_frequency angle -> invalid = vbi_invalid_frequency
+private ambient not_above f64.le
+# The ordered predicate follows the native compiler's FP environment, including
+# its handling of the invalid-operation flag when the frequency is a quiet NaN.
+private ambient outside_band f64.native_expr select(x0 > bits(0x400921fb54442d18), bits(0x3ff0000000000000), select(x0 <= bits(0), bits(0x3ff0000000000000), bits(0)))
+
 extern c set_formats ctx input output mask -> why = vbi_formats
 extern c apply_command ctx cmd args out len flags -> why = vbi_apply_command
 extern c configure ctx -> why = vbi_configure
@@ -17,15 +21,17 @@ fn formats ctx input output precision -> why
 # Return 0 to filter, 1 to pass frames through, and 2 to reject a command.
 # IEEE NaNs compare unordered. Both signed zeros satisfy width <= 0.
 fn frequency angle width reset -> outcome
-  invalid_frequency .. ?
-  mag = width & 0x7fffffffffffffff
-  if mag <= 0x7ff0000000000000
-    guard mag != 0, (width & 0x8000000000000000) == 0 else bypass
-  if invalid != 0
-    select.eq outcome reset 0 2 1
-    return
-    bypass:
-    return 1
+  let theta mask:f64
+  fp.from_bits theta angle
+  invoke outside_band theta mask ?
+  invalid = mask.bits
+  if invalid != 0 && reset != 0 return 1
+  let w zero:f64, bypass:word
+  fp.from_bits w width
+  fp.from_bits zero 0
+  invoke not_above w zero bypass ?
+  if bypass return 1
+  if invalid return 2
   outcome = 0
 
 # AVOptions emits the original error for an unsupported option or spelling.

@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import sections.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+
+private ambient pcm16_float f32.from_i32
+private ambient pcm32_float f64.from_i32
+
+private fn plane_real bytes:bytes at big s -> bits
+  if s return Word(bytes.u32(big)[at])
+  return Word(bytes.u64(big)[at])
+
+private fn plane_store_real edit bytes:mutbytes at big s bits
+  if s
+    bytes.u32(big)[at] = bits
+    return
+  bytes.u64(big)[at] = bits
+
+# S16 uses float coefficients and history. S32 uses double. Conversion from
+# either input integer is exact at the corresponding filter precision.
+private fn plane_input bytes:bytes at big s integer -> bits
+  if !integer
+    plane_real .. bits ?
+    return
+  if s
+    let narrow:f32
+    raw = bytes.u16(big)[at]?
+    sext signed raw 16
+    invoke pcm16_float signed narrow ?
+    return narrow.bits
+  let wide:f64
+  raw = bytes.u32(big)[at]?
+  sext signed raw 32
+  invoke pcm32_float signed wide ?
+  return wide.bits
+
+# FFmpeg clips and counts the mixed output only while the filter is enabled.
+# The transposed DI disabled path writes its updated dry input.
+private fn plane_integer bits s disabled edit clips -> pcm
+  let value
+  select.eq magnitude_mask s 0 0x7fffffffffffffff 0x7fffffff
+  select.eq inf s 0 0x7ff0000000000000 0x7f800000
+  select.eq min_mag s 0 0x41e0000000000000 0x47000000
+  select.eq max_mag s 0 0x41dfffffffc00000 0x46fffe00
+  select.eq sign s 0 0x80000000 0x8000
+  magnitude = bits & magnitude_mask
+  if !disabled && magnitude <= inf
+    if bits > magnitude_mask
+      if magnitude > min_mag
+        clips +%= 1
+        return sign
+    else
+      if magnitude > max_mag
+        clips +%= 1
+        return sign -% 1
+  if s
+    let narrow:f32
+    fp.from_bits narrow bits ?
+    invoke native_f32_trunc_i32 narrow value else overflow
+    return value & 65535
+  let wide:f64
+  fp.from_bits wide bits
+  invoke native_f64_trunc_i32 wide value else overflow
+  return value & 4294967295
+  overflow:
+  # A target without a machine conversion still accepts every representable
+  # sample. C leaves all other conversions unspecified; saturate there.
+  if magnitude > inf return 0
+  if bits > magnitude_mask return sign
+  return sign -% 1
+
+arithmetic wrapping
+
+# All four negotiated sample formats use the same filter state. A nonempty
+# source is disjoint from the output; an empty one selects in-place operation.
+private fn biquad_plane src:bytes edit dst cache:mutbytes a0 a1 a2 b0 b1 b2 wet disabled mode big s integer -> clips
+  guard mode <= 6
+  select.eq fp_width s 0 8 4
+  stride = fp_width
+  if integer
+    stride >>= 1
+  n = dst.len
+  mask = stride - 1
+  guard n & mask == 0
+  if src.len != 0
+    guard src.len == n
+  entries = 2
+  if mode == 0 || mode == 2
+    entries = 4
+  guard entries * fp_width <= cache.len
+  h0 = plane_real(cache, 0, big, s)?
+  h1 = plane_real(cache, fp_width, big, s)?
+  h2 = h3 = 0
+  if entries == 4
+    offset = fp_width * 2
+    h2 = plane_real(cache, offset, big, s)?
+    offset += fp_width
+    h3 = plane_real(cache, offset, big, s)?
+  sign_bit = 0
+  if mode < 4
+    select.eq sign_bit s 0 0x8000000000000000 0x80000000
+  u = a1 ^ sign_bit
+  v = a2 ^ sign_bit
+  select.eq one s 0 0x3ff0000000000000 0x3f800000
+  dry = biquad_sub(s, one, wet)?
+  tail = n & (0 - stride * 2)
+  at = clippings = 0
+  while at < n
+    if src.len == 0
+      x = plane_input(dst, at, big, s, integer)?
+      goto calculate
+    x = plane_input(src, at, big, s, integer)?
+    calculate:
+    odd_tail = at >= tail
+    out, dry_input = biquad_step(s, mode, odd_tail, x, a0, u, v, b0, b1, b2, edit h0, edit h1, edit h2, edit h3)?
+    mixed = biquad_product_sum(s, out, wet, dry_input, dry)?
+    select.eq mixed disabled 0 mixed dry_input
+    if integer
+      pcm = plane_integer(mixed, s, disabled, edit clippings)?
+      if s
+        dst.u16(big)[at] = pcm
+        goto advance
+      dst.u32(big)[at] = pcm
+      goto advance
+    plane_store_real(edit dst, at, big, s, mixed)?
+    advance:
+    at += stride
+  plane_store_real(edit cache, 0, big, s, h0)?
+  plane_store_real(edit cache, fp_width, big, s, h1)?
+  if entries == 4
+    offset = fp_width * 2
+    plane_store_real(edit cache, offset, big, s, h2)?
+    offset += fp_width
+    plane_store_real(edit cache, offset, big, s, h3)?
+  clips = clippings
+
+static for (format, s, integer, layout, width) in [
+  (s16, 1, 1, u32, 4), (s32, 0, 1, u64, 8),
+  (f32, 1, 0, u32, 4), (f64, 0, 0, u64, 8)
+]
+  fn biquad_row_{format} src:bytes edit dst cache:mutbytes a b:bytes wet disabled mode big -> clips
+    a0 = a.layout(big)[0]?
+    a1 = a.layout(big)[width]?
+    a2 = a.layout(big)[width *% 2]?
+    b0 = b.layout(big)[0]?
+    b1 = b.layout(big)[width]?
+    b2 = b.layout(big)[width *% 2]?
+    clips = biquad_plane(src, edit dst, edit cache, a0, a1, a2, b0, b1, b2, wet, disabled, mode, big, s, integer)?

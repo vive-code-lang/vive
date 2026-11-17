@@ -2,81 +2,92 @@
 import pass.vive
 import sample_io.vive
 
+private ambient shelf_body_add f64.native_expr x0 + x1
+private ambient shelf_body_div f64.native_expr x0 / x1
+private ambient shelf_body_mul f64.native_expr x0 * x1
+private ambient shelf_body_sub f64.native_expr x0 - x1
+
+static for op in [add, div, mul, sub]
+  private fn shelf_{op} lhs rhs:f64 -> value:f64
+    invoke shelf_body_{op} lhs rhs value ?
+
 places: word
 
-extern c shelf_sqrt input -> bits = vbi_square_root
+private ambient shelf_sqrt f64.native_expr sqrt(x0)
+private ambient same_value f64.eq
+private ambient positive f64.gt
+private ambient low_feed f64.native_expr -x0 - x1 * x2
+private ambient beta_square f64.native_expr (x0 * x0 + x1) - (x0 - x1) * (x0 - x1)
+private ambient square f64.native_expr x0 * x0
+private ambient square_minus f64.native_expr x0 * x0 - x1
+private ambient one_minus_square f64.native_expr x0 - x1 * x1
+private ambient half_mix f64.native_expr (x0 + x1 * x2) * x3
+private ambient add_product f64.native_expr x0 + x1 * x2
+private ambient sub_product f64.native_expr x0 - x1 * x2
+private ambient add_add f64.native_expr x0 + x1 * x2 + x3 * x4
+private ambient sub_add f64.native_expr x0 - x1 * x2 + x3 * x4
 
 private fn pair_room(a b:bytes)
   expand RequireCoefficients()
 
-# Bass and treble calculate beta through this cancellation-sensitive identity.
 namespace biquad
 
 fn shelf_beta gain_bits -> result
-  let gain one left right:f64, raw
+  let gain one left:f64
   fp.from_bits gain gain_bits
   fp.from_bits one 0x3ff0000000000000
-  left = gain * gain
-  left += one
-  right = gain - one
-  right *= right
-  left -= right
-  raw = left.bits
-  invoke shelf_sqrt raw result ?
+  invoke beta_square gain one left ?
+  let root:f64
+  invoke shelf_sqrt left root ?
+  result = root.bits
 
-# Low and high one-pole shelves differ in ro and the signs of their middle taps.
 fn shelf_one edit a b:mutbytes high gain_bits ro_bits big
-  let one zero half gain ro plus minus alpha n temp root beta0 beta1 a0 a1 b0 b1:f64, raw
+  let evaluated:f64
+  let unity above_zero:word
+  let one zero half gain ro plus minus alpha n temp root sign beta0 beta1 a0 a1 b0 b1:f64
   pair_room a b?
-  guard high <= 1, 0 < gain_bits, gain_bits < 0x7ff0000000000000
+  guard high <= 1
   fp.from_bits one 0x3ff0000000000000
   fp.from_bits zero 0
   fp.from_bits half 0x3fe0000000000000
   fp.from_bits gain gain_bits
   fp.from_bits ro ro_bits
-  plus = one + gain
-  minus = one - gain
-  if gain_bits == 0x3ff0000000000000
+  plus = shelf_add(one, gain)?
+  minus = shelf_sub(one, gain)?
+  invoke same_value gain one unity ?
+  if unity
     fp.from_bits alpha 0
     goto weights
-  temp = gain - one
-  n = plus / temp
-  temp = n * n
-  temp -= one
-  raw = temp.bits
-  invoke shelf_sqrt raw root_bits ?
-  fp.from_bits root root_bits
-  if 0x3ff0000000000000 < gain_bits
-    alpha = n - root
-    goto weights
-  alpha = n + root
+  temp = shelf_sub(gain, one)?
+  n = shelf_div(plus, temp)?
+  invoke square_minus n one evaluated ?
+  temp = evaluated
+  drop(evaluated)
+  invoke shelf_sqrt temp root ?
+  sign = one
+  invoke positive n zero above_zero ?
+  if !above_zero
+    sign = -one
+  invoke sub_product n sign root alpha ?
   weights:
-  static for (beta, source, target) in [(beta0, minus, plus), (beta1, plus, minus)]
-    beta = source * alpha
-    beta = target + beta
-    beta *= half
-  a0 = ro * alpha
-  a0 = one + a0
-  temp = ro * beta1
-  b0 = beta0 + temp
-  if high != 1
-    # The native row scales -ro before adding -beta1.
-    temp = -ro
-    temp *= beta0
+  invoke half_mix plus minus alpha half beta0 ?
+  invoke half_mix minus plus alpha half beta1 ?
+  invoke add_product one ro alpha a0 ?
+  invoke add_product beta0 ro beta1 b0 ?
+  if high == 0
     a1 = -ro
-    a1 -= alpha
-    b1 = -beta1
-    b1 += temp
+    a1 = shelf_sub(a1, alpha)?
+    invoke low_feed beta1 ro beta0 b1 ?
     goto store
-  temp = ro * beta0
-  a1 = ro + alpha
-  b1 = beta1 + temp
+  a1 = shelf_add(ro, alpha)?
+  invoke add_product beta1 ro beta0 b1 ?
   store:
   coefficients(edit a, big, edit a0, edit a1, edit zero)?
   coefficients(edit b, big, edit b0, edit b1, edit zero)?
 
 fn shelf_two edit a b:mutbytes high gain_bits cosine beta_bits alpha_bits big
-  let one two negtwo gain trig term negative_term alpha plus minus pc mc left right a0 a1 a2 b0 b1 b2 scale:f64
+  let negative_beta negative_plus:f64
+  let one two negtwo gain trig beta alpha plus minus a0 a1 a2 b0 b1 b2 scale:f64
   pair_room a b?
   guard high <= 1
   fp.from_bits one 0x3ff0000000000000
@@ -84,38 +95,36 @@ fn shelf_two edit a b:mutbytes high gain_bits cosine beta_bits alpha_bits big
   fp.from_bits negtwo 0xc000000000000000
   fp.from_bits gain gain_bits
   fp.from_bits trig cosine
-  fp.from_bits term beta_bits
+  fp.from_bits beta beta_bits
   fp.from_bits alpha alpha_bits
-  negative_term = -term
-  static for field in [negative_term, term]
-    field *= alpha
-  plus = gain + one
-  minus = gain - one
-  pc = plus * trig
-  mc = minus * trig
-  if high != 1
-    left = plus + mc
-    right = plus - mc
-    a1 = minus + pc
-    a1 = negtwo * a1
-    b1 = minus - pc
-    scale = two * gain
+  plus = shelf_add(gain, one)?
+  minus = shelf_sub(gain, one)?
+  # The two outer taps use opposite beta values. Giving the signed operand
+  # to the product preserves the rounding of an unfused multiply.
+  negative_beta = -beta
+  negative_plus = -plus
+  if high == 0
+    invoke add_add plus minus trig beta alpha a0 ?
+    invoke add_add plus minus trig negative_beta alpha a2 ?
+    invoke add_product minus plus trig a1 ?
+    a1 = shelf_mul(negtwo, a1)?
+    invoke sub_add plus minus trig beta alpha b0 ?
+    invoke add_product minus negative_plus trig b1 ?
+    invoke sub_add plus minus trig negative_beta alpha b2 ?
+    scale = shelf_mul(two, gain)?
     goto finish
-  left = plus - mc
-  right = plus + mc
-  a1 = minus - pc
-  a1 = two * a1
-  b1 = minus + pc
-  scale = negtwo * gain
+  invoke sub_add plus minus trig beta alpha a0 ?
+  invoke sub_add plus minus trig negative_beta alpha a2 ?
+  invoke sub_product minus plus trig a1 ?
+  a1 = shelf_mul(two, a1)?
+  invoke add_add plus minus trig beta alpha b0 ?
+  invoke add_product minus plus trig b1 ?
+  invoke add_add plus minus trig negative_beta alpha b2 ?
+  scale = shelf_mul(negtwo, gain)?
   finish:
-  a0 = left + term
-  a2 = left + negative_term
-  b0 = right + term
-  b0 = gain * b0
-  b1 = scale * b1
-  # The negative beta product stays the first operand in the final tap.
-  b2 = negative_term + right
-  b2 *= gain
+  b0 = shelf_mul(gain, b0)?
+  b1 = shelf_mul(scale, b1)?
+  b2 = shelf_mul(gain, b2)?
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
   coefficients(edit b, big, edit b0, edit b1, edit b2)?
 
@@ -129,40 +138,37 @@ fn shelf_zdf edit a m:mutbytes shape tangent sqrt_gain quality gain_bits big
   fp.from_bits q quality
   fp.from_bits gain gain_bits
   fp.from_bits one 0x3ff0000000000000
-  k = one / q
+  k = shelf_div(one, q)?
   if shape == 1
-    g *= root
-    m0 = gain * gain
-    m1 = one - gain
-    m1 = k * m1
-    m1 *= gain
-    m2 = one - m0
+    g = shelf_mul(g, root)?
+    invoke square gain m0 ?
+    m1 = shelf_sub(one, gain)?
+    m1 = shelf_mul(k, m1)?
+    m1 = shelf_mul(m1, gain)?
+    invoke one_minus_square one gain m2 ?
     goto store
-  g /= root
-  m1 = gain - one
-  m1 = k * m1
-  m2 = gain * gain
-  m2 -= one
+  g = shelf_div(g, root)?
+  m1 = shelf_sub(gain, one)?
+  m1 = shelf_mul(k, m1)?
+  invoke square_minus gain one m2 ?
   if shape == 2
-    m0 = one / gain
+    m0 = shelf_div(one, gain)?
     static for m in [m1, m2]
-      m /= gain
+      m = shelf_div(m, gain)?
     goto store
-  fp.from_bits m0 0x3ff0000000000000
+  m0 = one
   store:
   zdf_taps(..)?
   coefficients(edit m, big, edit m0, edit m1, edit m2)?
 
 fn tilt_gain edit b:mutbytes gain_bits big
-  let raw, gain b0 b1 b2:f64
+  let gain value:f64
   guard 24 <= b.len
   fp.from_bits gain gain_bits
-  static for (offset, source) in [(0, b0), (8, b1)]
+  static for offset in [0, 8, 16]
     read_u64_order b offset big raw?
-    fp.from_bits source raw
+    fp.from_bits value raw
     drop(raw)
-  read_u64_order b 16 big raw?
-  fp.from_bits b2 raw
-  static for b in [b0, b1, b2]
-    b /= gain
-  coefficients(edit b, big, edit b0, edit b1, edit b2)?
+    value = shelf_div(value, gain)?
+    result = value.bits
+    write_u64_order b offset big result?
