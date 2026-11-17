@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The eleven-bit syncword and thirteen-bit payload length occupy three bytes.
+fn loas_length(header:word) -> length:word
+  let sync:word
+  sync = header & 0xffe000
+  guard sync == 0x56e000 else missing
+  length = header & 0x1fff
+  length = length +% 3
+  return
+  missing:
+  length = 0
+  return

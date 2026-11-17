@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../bsf/padded_bits.vive
+import rates.vive
+
+# The native reader can see the containing byte and the documented input
+# padding. Its checked configuration caps only the advancing bit position.
+fn m4a_read(edit data:bytes, edit pos cap width:word) -> value:word
+  invoke ff_read_capped(data, pos, cap, width, value) ?
+  return
+
+fn m4a_object(edit data:bytes, edit pos cap:word) -> object:word
+  let width tag:word
+  width = 5
+  invoke m4a_read(data, pos, cap, width, tag) ?
+  guard tag == 31 -> escape, done
+  escape:
+  drop(tag)
+  width = 6
+  invoke m4a_read(data, pos, cap, width, tag) ?
+  tag = tag +% 32
+  done:
+  object = tag
+  return
+
+fn m4a_rate(edit data:bytes, edit pos cap:word) -> index:word, hz:word
+  let width code rate:word
+  width = 4
+  invoke m4a_read(data, pos, cap, width, code) ?
+  guard code < 13 -> table, reserved
+  table:
+  rate = code
+  invoke aac_sample_rate(rate) ?
+  goto done
+  reserved:
+  guard code == 15 -> explicit, zero
+  explicit:
+  width = 24
+  invoke m4a_read(data, pos, cap, width, rate) ?
+  goto done
+  zero:
+  rate = 0
+  done:
+  index = code
+  hz = rate
+  return
+
+# A draft MP3-on-MP4 form uses the same primary object type as parametric
+# stereo. Peek without moving the shared reader.
+fn m4a_sbr(edit data:bytes, pos:word, edit cap:word, object:word) -> found:word
+  let peek width bits high:word
+  guard object == 5 -> yes, ps
+  ps:
+  guard object == 29 else no
+  peek = pos
+  width = 9
+  invoke m4a_read(data, peek, cap, width, bits) ?
+  shr(high, bits, 6)
+  high = high & 3
+  guard high == 0 -> yes, suffix
+  suffix:
+  bits = bits & 63
+  guard bits == 0 -> no, yes
+  yes:
+  found = 1
+  return
+  no:
+  found = 0
+  return
+
+# ALS specifies a second sample rate and channel count in its lossless
+# header. Advance the same cursor on partial failures after the tag or rate.
+fn m4a_als(edit data:bytes, edit pos:word, limit:word, edit cap:word) -> offset:word, reason:word, hz:word, channels:word, update:word
+  let peek width tag needed mark why rate count changed:word
+  changed = 0
+  why = 1
+  rate = 0
+  count = 0
+  pos = pos +% 5
+  select.lt(pos, pos, cap, pos, cap)
+  peek = pos
+  width = 24
+  invoke m4a_read(data, peek, cap, width, tag) ?
+  guard tag == 0x414c53 -> header, prefix
+  prefix:
+  pos = pos +% 24
+  select.lt(pos, pos, cap, pos, cap)
+  header:
+  mark = pos
+  needed = pos +% 112
+  guard needed <= limit else done
+  width = 32
+  drop(tag)
+  invoke m4a_read(data, pos, cap, width, tag) ?
+  guard tag == 0x414c5300 else done
+  drop(rate)
+  invoke m4a_read(data, pos, cap, width, rate) ?
+  changed = 1
+  guard rate == 0 -> invalid, positive
+  positive:
+  guard rate < 0x80000000 else invalid
+  pos = pos +% 32
+  width = 16
+  drop(count)
+  invoke m4a_read(data, pos, cap, width, count) ?
+  count = count +% 1
+  changed = 2
+  why = 0
+  goto done
+  invalid:
+  why = 3
+  done:
+  offset = mark
+  reason = why
+  hz = rate
+  channels = count
+  update = changed
+  return
