@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC output format and multiview negotiation, FFmpeg 8.1.1.
+places: word
+arithmetic wrapping
+
+# Input IDs follow the public pixel formats in hevc_formats_adapter.h.
+private table hardware_row u8
+  0 0 1 2 3 3 4 5 5 6
+end
+private table alpha_format u8
+  0 0 1 2 3 4 5 255 6 7
+end
+# Device IDs are DXVA2, D3D11VA, D3D11, D3D12, VAAPI, VDPAU, CUDA,
+# VideoToolbox and Vulkan. Keep each negotiated format's public priority.
+private table hardware_order u8
+  1 2 3 4 5 6 7 8 9
+  1 2 3 4 5 8 9 6 7
+  5 6 7 8 9 0 0 0 0
+  5 8 9 7 0 0 0 0 0
+  8 5 6 9 7 0 0 0 0
+  5 6 9 7 0 0 0 0 0
+  5 9 7 0 0 0 0 0 0
+end
+
+# Emit capability IDs, then an optional alpha format and finally the exact
+# software input (token 32, including software formats outside this table).
+fn hevc_format_order dst:mutbytes family available alpha -> count unsupported
+  n = 0
+  mapped = 255
+  if family < 10
+    group = family
+    invoke hardware_row group ?
+    base = group * 9
+    i = 0
+    while i < 9
+      device = base + i
+      invoke hardware_order device ?
+      guard device != 0 else alpha_choice
+      if (available & (1 << (device - 1))) != 0
+        dst[n] = device
+        n += 1
+      i += 1
+    alpha_choice:
+    mapped = family
+    invoke alpha_format mapped ?
+  warning = 0
+  if alpha != 0
+    if mapped == 255
+      warning = 1
+    else
+      dst[n] = 16 + mapped
+      n += 1
+  dst[n] = 32
+  return n + 1, warning
+
+extern c alpha_state job -> layers second auxiliary = ff_vive_hfmt_alpha_state
+extern c alpha_note job value = ff_vive_hfmt_alpha_note
+extern c view_state job -> layers requested left right displays capacity = ff_vive_hfmt_views
+extern c format_has_alpha job -> yes = ff_vive_hfmt_has_alpha
+extern c view_id job index -> id = ff_vive_hfmt_view_id
+extern c requested_view job index -> id = ff_vive_hfmt_requested
+extern c masks job decode output = ff_vive_hfmt_masks
+extern c mask_note job decode output = ff_vive_hfmt_mask_note
+extern c view_error job reason value -> status = ff_vive_hfmt_view_error
+extern c clear_exports job = ff_vive_hfmt_clear
+extern c new_exports job position count -> ok = ff_vive_hfmt_new
+extern c export_id job index id = ff_vive_hfmt_set_id
+extern c export_pos job index position = ff_vive_hfmt_set_pos
+extern c export_count job ids positions = ff_vive_hfmt_counts
+extern c prepare_formats job alpha -> unknown = ff_vive_hfmt_prepare
+extern c warn_alpha job = ff_vive_hfmt_warn_alpha
+extern c negotiate job -> format = ff_vive_hfmt_negotiate
+extern c set_format job format = ff_vive_hfmt_set_format
+
+fn hevc_alpha_video job -> value
+  layers, second, mask = alpha_state(job)?
+  if layers != 2 || second == 0
+    return 0
+  alpha_note job mask ?
+  return mask
+
+fn hevc_export_views job -> status
+  clear_exports job ?
+  layers, _, left, right, displays, _ = view_state(job)?
+  if layers < 2
+    id = view_id(job, 0)?
+    if id == 0
+      return 0
+  ok = new_exports(job, 0, layers)?
+  guard ok != 0 else failed
+  positions = 0
+  if displays != 0
+    ok = new_exports(job, 1, layers)?
+    guard ok != 0 else failed
+    positions = layers
+  i = 0
+  while i < layers
+    id = view_id(job, i)?
+    export_id job i id ?
+    if displays != 0
+      position = 0
+      if id == left
+        position = 1
+      else if id == right
+        position = 2
+      export_pos job i position ?
+    i += 1
+  export_count job layers positions ?
+  return 0
+  failed:
+  error = view_error(job, 4, 0)?
+  return error
+
+private fn select_views job -> status
+  masks job 1 1 ?
+  alpha = hevc_alpha_video(job)?
+  layers, requested, _, _, _, capacity = view_state(job)?
+  if alpha != 0
+    yes = format_has_alpha(job)?
+    if yes != 0
+      masks(job, (1 << layers) - 1, 1)?
+    return 0
+  if requested == 0
+    return 0
+  selected = 0
+  if requested == 1
+    id = requested_view(job, 0)?
+    if id == 0xffffffff
+      selected = (1 << layers) - 1
+      goto select
+  i = 0
+  while i < requested
+    wanted = requested_view(job, i)?
+    if wanted >= 0x80000000
+      error = view_error(job, 0, wanted)?
+      return error
+    j = 0
+    search:
+    if j == layers
+      error = view_error(job, 1, wanted)?
+      return error
+    id = view_id(job, j)?
+    if id != wanted
+      j += 1
+      goto search
+    selected |= 1 << j
+    i += 1
+  select:
+  if selected == 0
+    error = view_error(job, 2, 0)?
+    return error
+  clz leading selected
+  highest = 63 - leading
+  if highest >= capacity
+    error = view_error(job, 3, selected)?
+    return error
+  decode = (1 << (highest + 1)) - 1
+  masks job decode selected ?
+  mask_note job decode selected ?
+  return 0
+
+fn hevc_select_format job -> status
+  alpha = hevc_alpha_video(job)?
+  missing = prepare_formats(job, alpha)?
+  if missing != 0
+    warn_alpha job ?
+  ret = hevc_export_views(job)?
+  if ret >= 0x80000000
+    return ret
+  format = negotiate(job)?
+  if format >= 0x80000000
+    return format
+  set_format job format ?
+  ret = select_views(job)?
+  return ret
