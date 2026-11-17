@@ -1467,3 +1467,16 @@
 /dense-growth/scalars/suite-check/objects-x86_64.json
 /dense-growth/scalars/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-fragments-20261117.tar.gz
+/fragments/additional-graphs.jsonl
+/fragments/calls.txt
+/fragments/complete-suite.json
+/fragments/conformance.txt
+/fragments/count.txt
+/fragments/final-count.txt
+/fragments/package.json
+/fragments/package.py
+/fragments/roots.txt
+/fragments/workers.json
+# end

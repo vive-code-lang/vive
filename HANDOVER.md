@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: All 682 roots pass at `73539cef8`. Surface uses 621,156 eligible tokens against 846,883 in Core (1.3634×), leaving 197,715 for 2×. Dense hash-set growth now preserves slot identities. Regular and just-over-power-of-two growth took 0.969×/0.949× original Core time on M5 and 0.980×/0.986× on Xeon. All seven set lifecycles requalified on both hosts. The other 35 workers kept identical C or both targets’ objects. [Corpus](surface/design/token-syntax/README.md) · [Dense-growth results](benchmarks/results/2026-11-16-surface-protocols/README.md#dense-hash-set-growth-and-scalar-expressions)
+Peer production checkpoint: All 682 roots pass at `9aa4c44f4`. Surface uses 619,167 eligible tokens against 846,883 in Core (1.3678×), leaving 195,726 for 2×. Search, transpose and SHA fragments preserve all 36 benchmark C workers. Dense hash-set growth retains the separately qualified M5 and Xeon improvements. [Corpus](surface/design/token-syntax/README.md) · [Statement-fragment qualification](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-statements-in-search-codecs-and-assembly)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run
