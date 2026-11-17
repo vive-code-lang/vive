@@ -1,0 +1,22 @@
+{
+  "schema": "iteration-stdlib-integration-retained/1",
+  "status": "retained-finite-postmerge-standard-library-admission-and-host-FP-check",
+  "group": "iteration-stdlib-integration-linux-20261117",
+  "source_revision": "9855f0f61afafd1a3cddda47d060771392a611f0",
+  "tools_source_owner_declared": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+  "actual_exit": 0,
+  "commands": {"total": 7, "exit0": 7, "std_Core_admissions": 6, "host_GCC_ambient_wrapper": 1, "seconds": 1.5406844550161622},
+  "selected_Git_inputs": ["core/runtime/ieee_control.h", "core/std/bit_unpack.vive", "core/std/dot_product.vive", "core/std/sha1_rounds.vive", "core/std/sha2_rounds.vive", "core/std/sha256_rounds.vive", "core/std/sha512_rounds.vive"],
+  "scope": "Six new/changed standard source Core checks are admission-only. Existing ambient fixture wrapper passed with CC=/usr/bin/cc on local x86 host; no per-child traces invented.",
+  "unrun": "Conditional RISC-V CSR branch reviewed as source only; explicitly unexecuted and not cross-compiled. No architecture/runtime qualification follows.",
+  "provenance_limits": "Saved revision/commands/statuses and selected exact Git inputs retained. No fresh Lean build or unsaved tool hashes/whole-SDK attestation invented.",
+  "prior_evidence": {"group": "iteration-local-owners-linux-20261117", "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/iteration-local-owners-linux-20261117.tar.gz", "sha256": "54901d3f9505c019213e23ff6a0c986f285ced01fefab231639740395b14ce9e", "scope": "Earlier loop runtime qualification; separate historical gate, not duplicated/requalified by this postmerge supplement."},
+  "limits": "No new loop/owning-native/fullsuite gate or relabeling of prior evidence. No cryptographic/algorithm/native theorem, performance/token/cost/whole-agent claim. Duration is a raw process receipt, not benchmark.",
+  "cleanup": {"temporary_C_products": "Original fixture removes temporary products; absent here, no fabricated inner transcripts or recovered-byte counts", "Core_cache": "untouched", "retention_Rust_outputs": 0, "original_summary": "preserved"},
+  "packaging": {"raw_files": 1, "exact_Git_objects": 7, "sanitation": "Summary checkout/private-tool/account prefixes normalized; original/retained per-file hashes/bytes/mode retained; no cache/config/ELF payload"},
+  "replay": "Original argv/conditions/outputs in summary and exact selected Git inputs; saved inspection only, no targets/compilers/tokenizers run by retention.",
+  "tracked_writes": 0,
+  "Git_mutations": 0,
+  "targets_builds_tokenizers": 0,
+  "publication": {"group": "iteration-stdlib-integration-linux-20261117", "tag": "evidence-2026-11-05", "asset": "iteration-stdlib-integration-linux-20261117.tar.gz", "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/iteration-stdlib-integration-linux-20261117.tar.gz", "sha256": "6667434435285de82d924d3b7820a0ff152fa51fe3e81024d562562432256310", "files": 10, "bytes": 26942, "compressed_bytes": 15253, "inventory": "docs/artifacts/inventories/iteration-stdlib-integration-linux-20261117.json", "restore_directory": ".research-cache/evidence/pattern-in-scope/iteration-stdlib-integration-linux-20261117", "restore_command": "python3 scripts/artifacts.py restore iteration-stdlib-integration-linux-20261117 --from release", "reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT", "actual_verification_exits": {"private-repo-check": 0, "unused-asset-check": 0, "prepare": 0, "package": 0, "saved-reader": 0, "upload": 0, "download": 0, "download-inventory": 0, "standard-restore": 0, "restored-inspection": 0, "final-inventory-check": 0}, "retention_target_build_tokenizer_executions": 0, "prior_groups_preserved": 349}
+}
