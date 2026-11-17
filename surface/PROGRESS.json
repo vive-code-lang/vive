@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-OWNER-001 designated finalizer output guard qualified at d0de5/tools40b77; D270/C282; build0/focused96/runtime55expected8Reference16native; lastfull2883 remains preguard3555.",
+    "status": "#451 private numeric templates implemented; b427 five-toolbuild0, focused60pass0 and request-boundary2pass0. First runtime stopped at full-API auxiliary Code mismatch before Reference/native; corrected receiver and stable full/spec parity pending.",
     "current_Core": {
       "source_revision": "3555c8cd607d0821991dcd46264e910bf81bec75",
       "build": "All five tools0/62.400385486s after transition-candidate count deferral; stable3555.",
@@ -679,7 +679,7 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "#451 implement scoped private numeric templates with fresh per-call constraints and exact closed nominal instances; numeric existing-form control is delivered.",
+      "task": "#451 corrected callable API/native comparison, stable full regression, paired specs/retention, then template edit/package freshness.",
       "design_intake": "surface/design/private-domain-generics.md",
       "constraints": "Preserve numeric guards and unmarked monomorphic helpers. Freeze independent behavior before grammar changes; no Core IR/ABI or automatic cross-instance sharing required. Context/edit/package freshness have separate gates.",
       "issue": "https://github.com/vive-code-lang/vive/issues/451"
@@ -1527,6 +1527,36 @@
       "guide": "surface/tests/numeric/conversion-operands/QUALIFIED.md",
       "evidence": "docs/research/results/conversion-operands-linux-20261117.json",
       "limits": "Existing syntax/guards only; unchanged phase recipe, no new inference or performance/token gate."
+    },
+    "private_numeric_templates": {
+      "issue": 451,
+      "implementation": "2ccfa9f4b34a5f2b297128566f1f30b3b4ff8840",
+      "corrected_tools": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
+      "build_exit": 0,
+      "build_seconds": 69.05623700696742,
+      "focused": {
+        "revision": "fb4066f170809c881f0a105b2fe4b368f1c5cdd0",
+        "methods": 60,
+        "exit": 0,
+        "seconds": 1.093
+      },
+      "request_boundary": {
+        "revision": "1a3a76d227655f1b170b0b1e2f52ac2502af04d3",
+        "methods": 2,
+        "exit": 0,
+        "seconds": 0.145,
+        "scope": "4096 actual linked requests admit API; nested4097 refuses at inner token, no emission"
+      },
+      "first_runtime": {
+        "revision": "fb4066f170809c881f0a105b2fe4b368f1c5cdd0",
+        "exit": 1,
+        "commands0": 5,
+        "reference": 0,
+        "native": 0,
+        "cause": "Core control auxiliary private Code appears in full standalone API; frozen full-equality forecast was incorrect. Corrected per-entry equality and explicit whole-module differences pending."
+      },
+      "contract": "surface/tests/inference/private-numeric-generics/DECISIONS.md",
+      "limits": "Runtime/full/spec parity pending. Package/edit/cache freshness, order/overflow guides and complete costs remain separate."
     }
   },
   "history": {

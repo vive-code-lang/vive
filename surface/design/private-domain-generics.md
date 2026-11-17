@@ -1,6 +1,10 @@
 # Private domain-generic helper — bounded feasibility intake
 
-Recommendation: pursue explicit private Source numeric templates after #450.
+The bounded mechanism is implemented under #451 and is being qualified. Read the
+[selected contract](../tests/inference/private-numeric-generics/DECISIONS.md) and
+[current state](../STATE.md) before treating the feasibility notes below as status.
+The selected instance limit is64 per checked graph, rather than the earlier
+per-module proposal. Runtime, editor/package and cost gates remain separate.
 One NumericDomain binder, arbitrary bounded arity of explicitly T-typed value
 parameters, explicit T result and ordinary pure scalar body is a useful first
 mechanism. `max[T](a:T,b:T)->T` denotes the idea only; this note chooses no new
