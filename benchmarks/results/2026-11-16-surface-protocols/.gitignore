@@ -849,3 +849,27 @@
 /row-tables/muxer-controls.txt
 /row-tables/public-exports.txt
 # end
+
+# evidence-2026-11-05/logical-surface-ssa-expressions-20261117.tar.gz
+/ssa-expressions/candidates.json
+/ssa-expressions/changed-workers.json
+/ssa-expressions/cohorts.txt
+/ssa-expressions/combined-m5.json
+/ssa-expressions/combined-xeon.json
+/ssa-expressions/compare-objects.py
+/ssa-expressions/count.txt
+/ssa-expressions/final-exports.json
+/ssa-expressions/held-interactions.txt
+/ssa-expressions/isolated-m5.json
+/ssa-expressions/isolated-xeon.json
+/ssa-expressions/m5-check.json
+/ssa-expressions/m5-machine.txt
+/ssa-expressions/m5.json
+/ssa-expressions/module-results.json
+/ssa-expressions/retained-modules.txt
+/ssa-expressions/roots.txt
+/ssa-expressions/ssa-uses.lean
+/ssa-expressions/xeon-check.json
+/ssa-expressions/xeon-machine.txt
+/ssa-expressions/xeon.json
+# end
