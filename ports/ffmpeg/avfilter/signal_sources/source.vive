@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/time/time.vive
+
+places: word
+resource GeneratedAudio shell:word
+
+extern c invalid_request host value = vss_invalid_request
+extern c finish_stream host pts = vss_eof
+extern c allocate host count -> raw = vss_allocate
+extern c generate host raw = vss_generate
+extern c discard raw = vss_free
+extern c deliver host raw pts next -> status = vss_deliver
+extern c sample_format host kind -> status = vss_sample_format
+extern c sample_rate host -> status = vss_sample_rate
+extern c layout host mono -> status = vss_layout
+
+fn source_formats host kind -> status
+  let code
+  if !kind
+    sample_rate .. code ?
+    if code >> 63 return code
+    invoke layout host 0 status ?
+    return
+  fmt = if kind == 1 then 0 else 1
+  invoke sample_format host fmt code ?
+  if code >> 63 return code
+  drop code
+  invoke layout host 1 code ?
+  if code >> 63 return code
+  sample_rate .. status ?
+
+# Silence uses negative durations for unlimited sound, noise uses an exact
+# zero duration, and sine treats a duration that rounds to zero as unlimited.
+fn source_duration micros rate kind -> samples
+  if !kind && (micros >> 63) != 0 return 0xffffffffffffffff
+  if kind == 2 && !micros return 0xffffffffffffffff
+  let count
+  av_rescale_q_rnd micros 1 1000000 1 rate 5 count ?
+  if !kind && (count >> 63) != 0 return 0xffffffffffffffff
+  if kind == 1 && !count return 0xffffffffffffffff
+  return count
+
+private fn release take frame:GeneratedAudio
+  unpack frame raw
+  discard raw either
+
+private fn publish host take frame:GeneratedAudio, pts next -> status
+  unpack frame raw
+  deliver .. ?
+
+# anullsrc reports EOF even before a downstream request. The other sources
+# report it only when a frame is wanted. A frame advances PTS before delivery.
+fn source_activate host pts duration requested wanted kind idle oom bug -> status
+  finite = duration != 0xffffffffffffffff
+  if !wanted
+    if !kind && finite && ((duration >> 63) != 0 || pts >= duration)
+      finish_stream .. ?
+      return 0
+    return idle
+  if !requested || (requested >> 63) != 0
+    invalid_request .. requested ?
+    count = 1024
+    goto limit
+  count = requested
+  limit:
+  if finite
+    if (duration >> 63) != 0 || pts >= duration
+      finish_stream .. ?
+      return 0
+    left = duration -% pts
+    if left < count
+      count = left
+  let raw, frame:GeneratedAudio
+  allocate .. raw else exhausted
+  token = raw
+  pack frame token
+  generate .. else refused
+  next = pts +% count
+  publish host frame pts next status ?
+  return
+  refused:
+  release frame either
+  return bug
+  exhausted:
+  return oom
