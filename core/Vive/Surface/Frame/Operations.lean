@@ -56,7 +56,7 @@ def operationHead : Compile (Site × List String) := do
       let actuals ← forwardPlaces start args (formals.map (·.name)) id
       if expanded && (← get).logical.isSome then
         for (f,n) in formals.zip actuals do
-          if !f.live && Identifier.valid n && (← placeType n).isNone then
+          if !f.live && n != "_" && Identifier.valid n && (← placeType n).isNone then
             let spelling := f.type <|> c.frame.resultType f.name
             let ty := spelling.getD "word"
             let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then

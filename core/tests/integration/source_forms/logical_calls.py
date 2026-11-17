@@ -42,10 +42,13 @@ private fn open_box<T>(take box:Box<T>, x) -> result:T, next ! result
   unpack(box, result)
   guard x < 8
   next = x +% 1
+private fn split(x) -> low high
+  return x & 255, x >> 8
 fn caller(val x) -> a b ok
   let box:Box<word>
   payload = x ^ 255
   pack(box, payload)
+  invoke split(x, _, _) ?
   invoke open_box<word>(box, x, resident, step) else refused
   return resident, step, 1
   refused:
