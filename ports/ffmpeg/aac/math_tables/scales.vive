@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../scale/dequant.vive
+places: word
+arithmetic wrapping
+
+# The exact power-of-two scale only changes the binary32 exponent.
+table sixteenths u32
+  0x000000 0x05aac3 0x0b95c2 0x11c3d3
+  0x1837f0 0x1ef532 0x25fed7 0x2d583f
+  0x3504f3 0x3d08a4 0x45672a 0x4e248c
+  0x5744fd 0x60ccdf 0x6ac0c7 0x75257d
+end
+
+fn aac_gain_tables power three_quarters:mutbytes, big
+  for i in 0..428
+    sf = aac_scale_pow2(i)?
+    power.u32(big)[i * 4] = sf
+    sixteenth = 8 + 3 * i
+    exponent = 89 + (sixteenth >> 4)
+    fraction = sixteenths[sixteenth & 15]
+    three_quarters.u32(big)[i * 4] = (exponent << 23) | fraction

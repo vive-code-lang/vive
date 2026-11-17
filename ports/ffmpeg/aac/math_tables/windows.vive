@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/bessel/bessel.vive
+places: word
+arithmetic wrapping
+
+private ambient kbd_spread f64.native_expr bits(0x4010000000000000) * (from_f32(x0) * bits(0x400921fb54442d18) / from_i32(x1)) * (from_f32(x0) * bits(0x400921fb54442d18) / from_i32(x1))
+private ambient kbd_argument f64.native_expr sqrt(from_u32(x0) * x1)
+private ambient kbd_scale f64.native_expr x0 + x1 * from_u32(x2)
+private ambient kbd_normalize f64.native_expr bits(0x3ff0000000000000) / (x0 + bits(0x3ff0000000000000))
+private ambient kbd_sum f64.native_expr x0 + x1
+private ambient kbd_value f64.native_expr sqrt(x0 * x1)
+private ambient kbd_fixed f64.native_expr lrint(bits(0x41dfffffffc00000) * sqrt(x0 * x1))
+private ambient to_sample f32.from_f64
+private ambient angle f64.native_expr (from_i32(x0) + bits(0x3fe0000000000000)) * (bits(0x400921fb54442d18) / (bits(0x4000000000000000) * from_i32(x1)))
+private ambient sinus f32.native_expr sin(x0)
+private ambient sine_fixed f64.native_expr floor(from_f32(x0) * bits(0x41e0000000000000) + bits(0x3fe0000000000000))
+private ambient trunc_f64 f64.trunc_i32
+
+private fn spread_for alpha count -> raw
+  let a:f32, spread:f64
+  fp.from_bits a alpha ?
+  invoke kbd_spread a count spread ?
+  return spread.bits
+
+private fn add_term value factor running weight -> coefficient next
+  let spread argument term scale updated:f64
+  fp.from_bits spread factor
+  invoke kbd_argument value spread argument ?
+  x = argument.bits
+  coefficient_bits = bessel_i0(x)?
+  fp.from_bits term coefficient_bits
+  fp.from_bits scale running
+  invoke kbd_scale scale term weight updated ?
+  return coefficient_bits, updated.bits
+
+private fn normalize raw -> result
+  let scale normalized:f64
+  fp.from_bits scale raw
+  invoke kbd_normalize scale normalized ?
+  return normalized.bits
+
+private fn kbd_sample running coefficient normalized fixed -> next word
+  let sum term updated scale:f64
+  fp.from_bits sum running
+  fp.from_bits term coefficient
+  fp.from_bits scale normalized
+  invoke kbd_sum sum term updated ?
+  if fixed
+    invoke kbd_fixed updated scale rounded ?
+    return updated.bits, rounded
+  let magnitude:f64, sample:f32
+  invoke kbd_value updated scale magnitude ?
+  invoke to_sample magnitude sample ?
+  return updated.bits, sample.bits
+
+fn aac_kbd_window dst temp:mutbytes, alpha count fixed big
+  spread = spread_for(alpha, count)?
+  running = 0
+  mid = count >> 1
+  for i in 0..mid + 1
+    product = i * (count - i)
+    weight = 1
+    if i && i < mid
+      weight = 2
+    value, next = add_term(product, spread, running, weight)?
+    temp.u64(big)[i * 8] = value
+    running = next
+  normalized = normalize(running)?
+  running = 0
+  for i in 0..count
+    index = i
+    if mid < i
+      index = count - i
+    term = temp.u64(big)[index * 8]
+    next, sample = kbd_sample(running, term, normalized, fixed)?
+    dst.u32(big)[i * 4] = sample
+    running = next
+
+private fn sine_sample i count fixed -> word
+  let at:f64, arg result:f32
+  invoke angle i count at ?
+  invoke to_sample at arg ?
+  invoke sinus arg result ?
+  if fixed
+    let integral:f64
+    invoke sine_fixed result integral ?
+    invoke trunc_f64 integral word ?
+    return
+  return result.bits
+
+fn aac_sine_window dst:mutbytes, count fixed big
+  for i in 0..count
+    value = sine_sample(i, count, fixed)?
+    dst.u32(big)[i * 4] = value
