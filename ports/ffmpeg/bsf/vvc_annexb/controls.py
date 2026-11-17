@@ -8,16 +8,16 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parents[1]))
-from bsf.annexb_controls import actual_config, archive, registration, relink
+from bsf.annexb_controls import actual_config, archive, registration, relink, refuse_abandoned_resources
 from bsf.vvc_annexb.check import send, unit, units, vvcc
 
 CHANGES={
-    "length_width":("wire.vive","add length length 1","add length length 0"),
-    "start_code":("../nal_framing.vive","bytes.write dst 0 u32be 1","bytes.write dst 0 u32be 2"),
-    "irap_presence":("wire.vive","present: set found 1","present: set found 0"),
-    "aud_before_picture_header":("wire.vive","check: eq kind 20 -> grow insert","check: eq kind 19 -> grow insert"),
-    "dci_implicit_count":("wire.vive","dci: eq kind 13 -> one normal","dci: eq kind 13 -> normal normal"),
-    "sublayer_presence":("wire.vive","presence: call skip src pos 1 ?","presence: call skip src pos 2 ?"),
+    "length_width":("wire.vive","length = (header >> 1 & 3) +% 1","length = (header >> 1 & 3)"),
+    "start_code":("../nal_framing.vive","dst.u32be[0] = 1","dst.u32be[0] = 2"),
+    "irap_presence":("wire.vive","present:\n    return 1","present:\n    return 0"),
+    "aud_before_picture_header":("wire.vive","kind != 20 else grow","kind != 19 else grow"),
+    "dci_implicit_count":("wire.vive","guard kind == 13 else normal","goto normal"),
+    "sublayer_presence":("wire.vive","skip(src, edit pos, 1)?","skip(src, edit pos, 2)?"),
 }
 
 
@@ -38,7 +38,7 @@ def grade(build,source,core,movie,work,local):
         w=work/label;pkg=w/"src/ports/ffmpeg/bsf/vvc_annexb";pkg.mkdir(parents=True,exist_ok=True)
         for item in ("build.py","wire.vive","filter.vive","vvc_annexb_adapter.h","vvc_annexb_vive.h"):
             shutil.copy(source/item,pkg/item)
-        for item in ("nal_framing.vive","annexb_build.py"):shutil.copy(source.parent/item,pkg.parent/item)
+        for item in ("nal_framing.vive","annexb_build.py","annexb_filter.vive"):shutil.copy(source.parent/item,pkg.parent/item)
         std=w/"src/core/std";std.parent.mkdir(exist_ok=True)
         if not std.exists():std.symlink_to(source.parents[3]/"core/std",target_is_directory=True)
         (pkg/name).write_text(replace(pkg/name,old,new))
@@ -58,10 +58,8 @@ def grade(build,source,core,movie,work,local):
             logs=[subprocess.run([exe,cfg.hex(),*ops],capture_output=True,check=True).stdout for exe in (original/"client",w/"client")]
             assert logs[0]!=logs[1],label
             results[label]=dict(stock=logs[0].decode(),changed=logs[1].decode())
-    for label,entry,old,new in (("unreleased_header","vvc_annexb_install","refuse: call discard_header header -> failed failed","refuse: jump failed"),
-            ("unreleased_output","vvc_annexb_filter","failed: call release_output out -> discard_in discard_in","failed: jump discard_in")):
-        p=work/(label+".vive");p.write_text(replace(source/"filter.vive",old,new));r=subprocess.run([native,"export",p,entry,"vive_refusal","--trust-foreign-module",p],capture_output=True)
-        assert r.returncode!=0 and not r.stdout;results[label]=r.stderr.decode()
+    failures = refuse_abandoned_resources(source, work, native, "vvc")
+    results.update({f"unreleased_{kind}": message for kind, message in failures.items()})
     return results
 
 

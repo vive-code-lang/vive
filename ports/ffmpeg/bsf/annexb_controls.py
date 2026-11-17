@@ -24,6 +24,25 @@ def edit(path, old, new):
     path.write_text(text.replace(old, new))
 
 
+def refuse_abandoned_resources(source, work, native, codec):
+    failures = {}
+    for label, entry, release in (("header", "install", "discard_header(header) either"),
+                                  ("output", "filter", "release_output(out) either")):
+        root = work / ("abandoned-" + label)
+        port = root / source.name
+        port.mkdir(parents=True, exist_ok=True)
+        module = port / "filter.vive"
+        shutil.copyfile(source / module.name, module)
+        family = root / "annexb_filter.vive"
+        shutil.copyfile(source.parent / family.name, family)
+        edit(family, release, "return")
+        result = subprocess.run([native, "export", module, f"{codec}_annexb_{entry}",
+                                 "vive_refusal", "--trust-foreign-module", module], capture_output=True)
+        assert result.returncode and not result.stdout and "must be vacant" in result.stderr.decode(), (label, result.stderr)
+        failures[label] = result.stderr.decode()
+    return failures
+
+
 def archive(source, output, core, native, cc, local=False):
     spec=spec_from_file_location("annexb_build",source/"build.py")
     module=module_from_spec(spec)
