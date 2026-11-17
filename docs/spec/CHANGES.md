@@ -4677,3 +4677,10 @@ Interface review at `82150a15f61c8881e9b9337051e61655427b2a88`: Reviewed S-MODUL
 Interface review at `112518708ac64f2e81d1721285791b66cdfad5ce`: Reviewed S-MODULE-022 exact Source return composition plus 4a/5b1 ambient AST, parser, serialization, native ABI/runtime and retained floating inputs; local GCC/Clang ambient, collision admission and affected44 checks pass at048d; original full2867/runtime48/96 remain separately pinned
 
 Interface review at `cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c`: Reviewed outermost iteration-body exact acquisition capability, explicit ordinary-edge settlement and unchanged lowering; imperative helper resolves compile growth without relaxed admission; corrected76/cyclic Core/54 Reference/108native pass at their recorded pins
+
+Post-qualification source review: `0431a0fa1` adds conditional RISC-V FLEN>=64
+rounding/status CSR transport. Its local execution/cross-build remains unrun.
+Six new/changed std sources and the host GCC floating fixture pass separately
+after merge; those checks do not requalify earlier lifecycle histories.
+
+Interface review at `9855f0f61afafd1a3cddda47d060771392a611f0`: Reviewed conditional RISC-V rounding/status CSR path0431 and six std source additions; std admission and host GCC fixture pass separately, RISC-V execution/cross-build unrun; retain earlier S013 and full2867 qualification pins

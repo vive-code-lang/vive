@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 277,
-  "core_reviewed_commit": "cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c",
+  "core_reviewed_commit": "9855f0f61afafd1a3cddda47d060771392a611f0",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -1643,10 +1643,16 @@
       "native_expression_boundary": {
         "source_revision": "4a131e84058066e8198ef38c50f335d1a8731e33",
         "retained_input_revision": "5b1ac01d2a299e98966adb67f5bd335f56644478",
-        "scope": "Exact bits constants, conditional selected arms, checked unary/binary native math names; strict-call/native-call private scalar floating ABI, unchanged public word-bit ABI and module grants. Region policy tag currently takes scalar native fallback; no implemented region fusion or additional RV64D claim. Scoped controls restore enclosing compiler floating-point settings.",
+        "scope": "Exact bits constants, conditional selected arms, checked unary/binary native math names; strict-call/native-call private scalar floating ABI, unchanged public word-bit ABI and module grants. Region policy tag currently takes scalar native fallback; no implemented region fusion at4a; later0431 conditionally admits RISC-V FLEN>=64 controls, locally unrun. Scoped controls restore enclosing compiler floating-point settings.",
         "migration": "Floating native graphs refuse foreign C symbols colliding with reserved math runtime names, including precision suffixes; choose a nonconflicting provider symbol.",
         "evidence": "docs/research/results/native-expression-integration-linux-20261117.json",
-        "limits": "At048d five-tool build0, GCC/Clang local fixtures0, affected44 methods0 and specific collision admission3zero/1expectedrefusal. Finite f64 policy cohort and incomplete driver exception/FMA embedding observations; no fresh full suite, owning-native replay, cross-platform theorem or performance claim."
+        "limits": "At048d five-tool build0, GCC/Clang local fixtures0, affected44 methods0 and specific collision admission3zero/1expectedrefusal. Finite f64 policy cohort and incomplete driver exception/FMA embedding observations; no fresh full suite, owning-native replay, cross-platform theorem or performance claim.",
+        "conditional_riscv_controls": {
+          "source_revision": "0431a0fa1",
+          "guard": "__riscv && __riscv_flen >= 64",
+          "admission": "frrm mode equals0; separate fsrm rounding and frflags/fsflags accrued-state transport",
+          "qualification": "Source reviewed; local x86 GCC fixture does not execute this conditional branch. No RISC-V cross-build/hardware evidence recorded here."
+        }
       }
     },
     {

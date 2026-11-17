@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9855f0f61afafd1a3cddda47d060771392a611f0`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2041,7 +2041,12 @@ The C compiler, target controls and native library remain trusted boundaries.
 A foreign C symbol that collides with a reserved math runtime name, including
 precision-suffixed names such as `hypotf`, refuses native export in a floating
 graph. Choose a nonconflicting provider C symbol; this does not grant or remove
-its lexical provider authority. This edition claims no additional RV64D support.
+its lexical provider authority. At `4a131e840` there was no additional RISC-V control path. The later
+`0431a0fa1` runtime conditionally admits RISC-V builds with `__riscv_flen >= 64`:
+`frrm` reads the rounding mode, which must equal zero; `fsrm` restores it, while
+`frflags`/`fsflags` separately save/restore accrued flags. This path has not been
+executed or cross-compiled in the local qualification. The local GCC fixture
+continues to exercise only its host's existing x86 path.
 
 The [local integration supplement](../../docs/research/results/native-expression-integration-linux-20261117.json)
 records a fresh five-tool build, separate GCC/Clang ambient fixtures, 44 affected

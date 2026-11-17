@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c",
+  "reviewed_commit": "9855f0f61afafd1a3cddda47d060771392a611f0",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2590,5 +2590,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed outermost iteration-body exact acquisition capability, explicit ordinary-edge settlement and unchanged lowering; imperative helper resolves compile growth without relaxed admission; corrected76/cyclic Core/54 Reference/108native pass at their recorded pins"
+  "review_reason": "Reviewed conditional RISC-V rounding/status CSR path0431 and six std source additions; std admission and host GCC fixture pass separately, RISC-V execution/cross-build unrun; retain earlier S013 and full2867 qualification pins"
 }
