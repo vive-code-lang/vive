@@ -18,14 +18,17 @@ def write_pcm(path, width, channels, frames, seed, special):
         fraction = 23 if width == 4 else 52
         inf = sign - (1 << fraction)
         qnan = inf | (1 << (fraction - 1))
-        for i, bits in enumerate((sign, 0, 1, inf, qnan + seed, inf | sign, inf + 2)):
+        payload = seed | (sign if seed & 1 else 0)
+        for i, bits in enumerate((sign, 0, 1, inf, qnan | payload, inf | sign, inf | payload)):
             offset = (frames // 2 + i) * channels * width
             data[offset:offset + width] = bits.to_bytes(width, "little")
     path.write_bytes(data)
 
 
-def run(exe, pcm, channels, paths, graph, dest, auto=True):
+def run(exe, pcm, channels, paths, graph, dest, auto=True, cpu=None):
     args = [exe, "-v", "error", "-nostdin", "-filter_complex_threads", "1"]
+    if cpu is not None:
+        args += ["-cpuflags", cpu]
     if not auto:
         args.append("-noauto_conversion_filters")
     for path in paths:
@@ -44,8 +47,8 @@ def graph_for(fmt, lens, mode, shift):
     return ";".join([*inputs, f"{names}{mode},asetnsamples=n=11:p=0[out]"])
 
 
-def compare(stock, selected, pcm, channels, paths, graph, dest):
-    baseline, candidate = (run(exe, pcm, channels, paths, graph, dest) for exe in (stock, selected))
+def compare(stock, selected, pcm, channels, paths, graph, dest, cpu=None):
+    baseline, candidate = (run(exe, pcm, channels, paths, graph, dest, cpu=cpu) for exe in (stock, selected))
     for result in (baseline, candidate):
         if result.returncode:
             raise RuntimeError(f"{graph}: {result.stderr.decode()}")
@@ -54,7 +57,7 @@ def compare(stock, selected, pcm, channels, paths, graph, dest):
     if candidate.stdout != baseline.stdout:
         mismatch = next((i for i, (a, b) in enumerate(zip(baseline.stdout, candidate.stdout)) if a != b),
                         min(len(baseline.stdout), len(candidate.stdout)))
-        raise ValueError(f"{graph}: {dest} differs at byte {mismatch}")
+        raise ValueError(f"{graph}: {dest} differs at byte {mismatch} (CPU flags {cpu or 'native'})")
     return baseline.stdout
 
 
@@ -84,9 +87,10 @@ def weighted_cases(stock, selected, root):
             if command and changed == run(stock, pcm, 2, paths[:count], original, pcm).stdout:
                 raise ValueError("runtime weight and normalization changes did not affect the samples")
             pairs += 1
-        graph = graph_for(fmt, (7,), "amix=inputs=1:weights=nan:normalize=1", 0)
-        compare(stock, selected, pcm, 2, paths[:1], graph, pcm)
-        pairs += 1
+        for normalized, cpu in ((1, None), (0, None), (0, "0")):
+            graph = graph_for(fmt, (7,), f"amix=inputs=1:weights=nan(0x4234567800000):normalize={normalized}", 0)
+            compare(stock, selected, pcm, 2, paths[:1], graph, pcm, cpu)
+            pairs += 1
     return pairs, frames
 
 
@@ -115,8 +119,9 @@ def check(stock, selected, root, filters):
             for i, path in enumerate(files):
                 write_pcm(path, width, 2, 37, i + 13, True)
             for mode in filters:
-                compare(stock, selected, pcm, 2, files, graph_for(fmt, (7, 5), mode, 0), pcm)
-                pairs += 1
+                for cpu in ((None, "0") if mode == "amultiply" else (None,)):
+                    compare(stock, selected, pcm, 2, files, graph_for(fmt, (7, 5), mode, 0), pcm, cpu)
+                    pairs += 1
     # Each public filter requires the same negotiated sample format on all inputs.
     for mode in filters:
         graph = f"[0:a]aformat=sample_fmts=flt[a];[1:a]aformat=sample_fmts=dbl[b];[a][b]{mode}[out]"

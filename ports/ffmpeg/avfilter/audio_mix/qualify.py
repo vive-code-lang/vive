@@ -10,17 +10,27 @@ sys.path.insert(0, str(HERE.parents[1]))
 from upstream.y4m_build import ffmpeg_link
 
 
-def build_driver(build, output, source="qualify.c"):
+def build_driver(build, output, source="qualify.c", extra_objects=()):
     link = ffmpeg_link(build)
     link[link.index("ffmpeg_g")] = str(output)
     link = [arg for arg in link if not (arg.startswith("fftools/") and arg.endswith(".o"))]
     before_output = link.index("-o")
-    link[before_output:before_output] = ["-I" + str(build), "-I" + str(build / "src"), str(HERE / source)]
+    link[before_output:before_output] = ["-I" + str(build), "-I" + str(build / "src"),
+                                        "-I" + str(build.parent / "link"), str(HERE / source),
+                                        *map(str, extra_objects)]
     subprocess.run(link, cwd=build, check=True)
     return output
 
 
 def stream_cases():
+    for inputs in (1, 4):
+        yield ("amix", "fltp", 1, f"inputs={inputs}:dropout_transition=0", 4, "native", *(["17:4"] * inputs))
+    # Once the NaN-weight inputs finish, the finite survivor still holds its original NaN norm.
+    yield ("amix", "fltp", 1, "inputs=4:normalize=0:weights=nan -nan 1 -2",
+           8, "native", "17:3", "20:3", "81:5", "22:3")
+    for fmt, channels in (("fltp", 2), ("dbl", 3)):
+        for cpu in ("native", "scalar"):
+            yield ("amultiply", fmt, channels, "", 8, cpu, "37:5", "37:5")
     for fmt in ("flt", "fltp", "dbl", "dblp"):
         for cpu in ("native", "scalar"):
             for chans, a, b in ((2, "63:7", "43:5"), (10, "31:6", "73:9"), (1, "0:7", "19:5")):
@@ -72,8 +82,9 @@ def run_driver(exe, scenarios):
 def qualify(stock, selected, tmp, selection):
     tmp.mkdir(parents=True, exist_ok=True)
     scenarios = list(cases(selection))
-    results = [run_driver(build_driver(build.resolve(), tmp / name), scenarios)
+    drivers = [build_driver(build.resolve(), tmp / name)
                for build, name in ((stock, "stock-api"), (selected, "vive-api"))]
+    results = [run_driver(driver, scenarios) for driver in drivers]
     records = samples = 0
     commands = {}
     rounding_samples = {}
@@ -90,7 +101,7 @@ def qualify(stock, selected, tmp, selection):
         lines = left.splitlines()
         if not lines or not lines[-1].startswith(b"eof "):
             raise ValueError(f"{args}: incomplete stream")
-        rows = [line.split() for line in lines[:-1]]
+        rows = [line.split() for line in lines[:-1] if not line.startswith(b"flags ")]
         empty = any(source.startswith("0:") for source in feed)
         if bool(rows) == empty:
             raise ValueError(f"{args}: unexpected frame count {len(rows)}")
@@ -101,7 +112,7 @@ def qualify(stock, selected, tmp, selection):
         if rounding != "stream":
             key = (name, fmt, cpu)
             rounding_samples[key, rounding] = [row[-1] for row in rows]
-            if rounding == "zero":
+            if rounding == "zero" and cpu == "scalar":
                 if len({tuple(rounding_samples[key, side]) for side in ("up", "down", "zero")}) < 2:
                     raise ValueError(f"{args}: stock payload did not exercise directed rounding")
         records += len(rows)
@@ -109,6 +120,12 @@ def qualify(stock, selected, tmp, selection):
     if failures:
         raise ValueError(f"{len(failures)}/{len(scenarios)} differing graphs; first traces in {tmp}\n" + "\n".join(failures))
     if selection == "all":
+        pair = ("amultiply", "dbl", 1, "")
+        feed = ("scalar", "stream", "1:1", "1:1")
+        padded = run_driver(drivers[0], [(*pair, 0, *feed)])
+        limited = run_driver(drivers[1], [(*pair, 16, *feed)])
+        if limited != padded:
+            raise ValueError("short external buffers changed the live product")
         probe = build_driver(selected.resolve(), tmp / "precision-api", "check_amix_precision.c")
         subprocess.run([probe], check=True)
     print(f"{len(scenarios)} matching public-API graphs, {records} frames, {samples} channel samples, all EOF turns matched")

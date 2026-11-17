@@ -6,7 +6,8 @@
 #include <stdint.h>
 
 bool vive_amultiply_row(const uint8_t *, size_t, const uint8_t *, size_t,
-                        uint8_t *, size_t, uint64_t, uint64_t);
+                        uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
+bool vive_amultiply_profile(uint64_t native, uint64_t features, uint64_t width, uint64_t *profile);
 bool vive_amultiply_activate(uint64_t, uint64_t, uint64_t *);
 bool vml_output_status(uint64_t, uint64_t *);
 bool vml_stop(uint64_t, uint64_t, uint64_t);

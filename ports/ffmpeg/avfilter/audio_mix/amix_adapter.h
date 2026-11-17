@@ -3,6 +3,7 @@
 #include "libavutil/intfloat.h"
 #include "amix.h"
 #include "amix_precision.h"
+#include "audio_planes.h"
 
 static AVFilterContext *vam_filter(uint64_t h) { return (AVFilterContext *)(uintptr_t)h; }
 static AVFrame *vam_frame(uint64_t h) { return (AVFrame *)(uintptr_t)h; }
@@ -160,9 +161,10 @@ bool vam_sum_plane(uint64_t h, uint64_t index, uint64_t dest, uint64_t source, u
     AVFrame *out = vam_frame(dest), *in = vam_frame(source);
     size_t width = av_get_bytes_per_sample(out->format);
     size_t samples = (size_t)out->nb_samples * (s->planar ? 1 : s->nb_channels);
-    size_t bytes = width * samples;
+    AVFrame *frames[] = {in, out};
+    size_t bytes = mix_plane_bytes(frames, FF_ARRAY_ELEMS(frames), plane, samples * width, width);
     return vive_amix_accumulate(in->extended_data[plane], bytes, out->extended_data[plane], bytes,
-                                width, HAVE_BIGENDIAN, av_float2int(s->input_scale[index]), s->fused);
+                                width, HAVE_BIGENDIAN, av_float2int(s->input_scale[index]), s->mac_profile);
 }
 
 bool vam_send(uint64_t h, uint64_t raw, uint64_t pts, uint64_t *code)
@@ -213,12 +215,6 @@ bool vam_write_weight(uint64_t h, uint64_t index, uint64_t bits)
     return true;
 }
 
-bool vam_store_sum(uint64_t h, uint64_t bits)
-{
-    vam_mix(h)->weight_sum = av_int2float(bits);
-    return true;
-}
-
 bool vam_append_pad(uint64_t h, uint64_t index, uint64_t *code)
 {
     AVFilterPad pad = { .type = AVMEDIA_TYPE_AUDIO, .name = av_asprintf("input%d", (int)index) };
@@ -249,8 +245,8 @@ bool vam_prepare_storage(uint64_t h)
         return false;
     s->fifos = av_calloc(s->nb_inputs, sizeof(*s->fifos));
     s->nb_channels = out->ch_layout.nb_channels;
-    s->fused = amix_fused(s->fdsp, av_get_packed_sample_fmt(out->format) == AV_SAMPLE_FMT_DBL);
-    return s->fifos != NULL;
+    return s->fifos && amix_mac_profile(s->fdsp, av_get_packed_sample_fmt(out->format) == AV_SAMPLE_FMT_DBL,
+                                        &s->mac_profile);
 }
 
 bool vam_allocate_fifo(uint64_t h, uint64_t index)
@@ -322,7 +318,8 @@ static av_cold int init(AVFilterContext *ctx)
 {
     MixContext *s = ctx->priv;
     uint64_t code;
-    return vive_amix_init((uintptr_t)ctx, s->nb_inputs, AVERROR(ENOMEM), &code) ? (int)(int64_t)code : AVERROR_BUG;
+    return vive_amix_init((uintptr_t)ctx, s->nb_inputs, AVERROR(ENOMEM), (uint8_t *)&s->weight_sum,
+                          sizeof(s->weight_sum), AV_HAVE_BIGENDIAN, &code) ? (int)(int64_t)code : AVERROR_BUG;
 }
 
 static av_cold void uninit(AVFilterContext *ctx)
@@ -346,5 +343,6 @@ static int process_command(AVFilterContext *ctx, const char *cmd, const char *ar
     int status = ff_filter_process_command(ctx, cmd, args, res, res_len, flags);
     if (status < 0)
         return status;
-    return vive_amix_command((uintptr_t)ctx, s->nb_inputs) ? 0 : AVERROR_BUG;
+    return vive_amix_command((uintptr_t)ctx, s->nb_inputs, (uint8_t *)&s->weight_sum,
+                             sizeof(s->weight_sum), AV_HAVE_BIGENDIAN) ? 0 : AVERROR_BUG;
 }
