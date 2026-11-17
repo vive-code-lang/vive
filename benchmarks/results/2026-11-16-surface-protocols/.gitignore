@@ -1177,3 +1177,29 @@
 /floating-expressions/scale.py
 /floating-expressions/spec.txt
 # end
+
+# evidence-2026-11-05/logical-surface-local-loan-ends-20261117.tar.gz
+/local-loan-ends/Workers.lean
+/local-loan-ends/apply-kept.json
+/local-loan-ends/compare.py
+/local-loan-ends/edits.json
+/local-loan-ends/final-count.txt
+/local-loan-ends/final-roots.txt
+/local-loan-ends/initial-names.json
+/local-loan-ends/initial-results-arm64.json
+/local-loan-ends/initial-results-x86_64.json
+/local-loan-ends/names.json
+/local-loan-ends/results-arm64.json
+/local-loan-ends/results-x86_64.json
+/local-loan-ends/suite-objects-arm64.json
+/local-loan-ends/suite-objects-x86_64.json
+/local-loan-ends/suite.json
+/local-loan-ends/transpose-arm64.json
+/local-loan-ends/transpose-clock.c
+/local-loan-ends/transpose-guard.c
+/local-loan-ends/transpose-host.py
+/local-loan-ends/transpose-transpose_api.h
+/local-loan-ends/transpose-trial.py
+/local-loan-ends/transpose-x86_64.json
+/local-loan-ends/trial-held.json
+# end

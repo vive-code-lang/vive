@@ -340,3 +340,13 @@ Before the history simplification, 16 of 17 modules reproduced the checked graph
 In 12 alternating pairs of fresh M5 compiler processes per size, the median explicit-operation/expression check times were 27.71/27.30 ms for 64 procedures, 34.86/32.58 ms for 256, and 64.67/55.83 ms for 1,024. Native code identity and compiler wall time were checked separately. This wave did not retime native workloads.
 
 The eligible corpus uses **639,609 / 846,883 tokens (1.3241×)**, **216,168 tokens** above the 2× budget. The 16 examples use 3,911 / 7,962 (2.04×). Restore the receipts and the per-module token counts with `python3 scripts/artifacts.py restore logical-surface-floating-expressions-20261117 --from release`.
+
+## End local loans at last use
+
+At [eece6a7bb](https://github.com/vive-code-lang/vive/tree/eece6a7bbbf07d1a677ef55a6ccc57433e45e11b), 134 procedures in 44 production modules omit 298 explicit releases of local shared references. Core already follows both call exits, reborrows and loop edges, ending a dead loan after its final use. It still requires each owning value to meet its exit obligations. A B-tree lookup can now release its key and tree references this way while continuing to return the same owners or error payloads.
+
+The first trial removed 349 releases. Seventeen procedures retained their original spelling because at least one specialization changed its object or required a provider absent from the synthetic caller. After restoring those sources we regenerated all 204 retained scalar and owning specializations with the changes applied together. Their complete Clang objects matched on M5 Max and Xeon. All 682 roots passed. Of the 36 workers covering 117 benchmark cases, 31 retained the same C and the other five retained their full objects on both hosts.
+
+A separate experiment put the common transpose geometry and traversal in a generic procedure with a statically bound tile-copy method. All four variants and their controls passed 18,816 pixel observations and 15 atomic refusals per build on each host. In 16 alternating paired timings per case, the production 3×17 rectangle with one-byte pixels took **1.073×** as long on M5 Max and **1.184×** on Xeon. Production retains its existing pixel loops.
+
+The eligible corpus uses **638,497 / 846,883 tokens (1.3264×)**. It needs **215,056 fewer tokens** for 2×. The original sixteen examples use 3,911 / 7,962 (2.04×). Restore the native receipts, the held candidates and the transpose experiment with `python3 scripts/artifacts.py restore logical-surface-local-loan-ends-20261117 --from release`.

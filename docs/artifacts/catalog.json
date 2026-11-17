@@ -3500,5 +3500,14 @@
       "bytes": 47728,
       "source_revision": "85c46ef24447e5e4d43b046ff7baf8594318bfcb"
     }
+  ],
+  "logical-surface-local-loan-ends-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-local-loan-ends-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 161880,
+      "source_revision": "eece6a7bbbf07d1a677ef55a6ccc57433e45e11b"
+    }
   ]
 }

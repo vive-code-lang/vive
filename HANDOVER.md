@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 production roots admit at `85c46ef24`. The eligible corpus uses 639,609 Surface tokens against 846,883 Core (1.3241×), leaving 216,168 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Floating expressions and bit-preserving history copies retain the two rational and two biquad worker objects on M5 Max and Xeon. The 36 standard workers reproduce their previous C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#typed-floating-expressions)
+Peer production checkpoint: All 682 production roots admit at `eece6a7bb`. The eligible corpus uses 638,497 Surface tokens against 846,883 Core (1.3264×), leaving 215,056 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Core ends the local loans in 134 migrated procedures at their last uses. All 204 retained specializations and 36 standard workers reproduce their C or complete native objects on M5 Max and Xeon. The shared transpose traversal was slower for narrow rows on both hosts and stays in the experiment receipt. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#end-local-loans-at-last-use)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
