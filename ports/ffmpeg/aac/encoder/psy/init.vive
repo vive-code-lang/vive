@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AAC 3GPP psychoacoustic coefficients and LAME window initialization.
+import ../bandwidth.vive
+import math.vive
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c settings job -> bitrate channels rate cutoff qscale quality = ff_vive_apsyi_settings
+extern c new_model job -> ok = ff_vive_apsyi_new_model
+extern c new_channels job count -> ok = ff_vive_apsyi_new_channels
+extern c release_model job = ff_vive_apsyi_release_model
+extern c release_channels job = ff_vive_apsyi_release_channels
+extern c has_model job -> present = ff_vive_apsyi_has_model
+extern c reservoir job quality bitrate bits low high size = ff_vive_apsyi_reservoir
+extern c band_count job short -> size = ff_vive_apsyi_band_count
+extern c band_width job short b -> width = ff_vive_apsyi_band_width
+extern c set_bark job short b value = ff_vive_apsyi_set_bark
+extern c get_bark job short b -> value = ff_vive_apsyi_get_bark
+extern c set_ath job short b value = ff_vive_apsyi_set_ath
+extern c set_spread job short b low high energy_low energy_high snr = ff_vive_apsyi_set_spread
+extern c set_attack job channel value = ff_vive_apsyi_set_attack
+extern c set_history job channel subblock value = ff_vive_apsyi_set_history
+
+private ambient bitrate_f32 f32.from_i64
+private ambient to_double f64.from_f32
+private ambient to_single f32.from_f64
+private ambient int_double f64.from_i32
+private ambient to_int f64.trunc_i32
+
+# The two arctangents are single precision. ATH switches to double after
+# converting Hz to kHz in single precision, as does the reference model.
+private ambient bark_value f32.native_expr bits(0x4154cccd)*atan(bits(0x3a473abd)*x0)+bits(0x40600000)*atan((x0/bits(0x45ea6000))*(x0/bits(0x45ea6000)))
+private ambient ath_value f64.native_expr bits(0x400d1eb851eb851f)*pow(x0,bits(0xbfe999999999999a))-bits(0x401b333333333333)*exp(bits(0xbfe3333333333333)*(x0-bits(0x400b333333333333))*(x0-bits(0x400b333333333333)))+bits(0x4018000000000000)*exp(bits(0xbfc3333333333333)*(x0-bits(0x4021666666666666))*(x0-bits(0x4021666666666666)))+bits(0x3f48e757928e0c9e)*x0*x0*x0*x0
+private ambient spread_value f64.native_expr exp2(bits(0x400a934f0979a371)*x0)
+private ambient snr_value f64.native_expr exp2(x0)-bits(0x3ff8000000000000)
+private ambient qrate_value f64.native_expr x0/bits(0x405e000000000000)*x1
+
+private fn bark hz -> value
+  let f b:f32
+  fp.from_bits f hz ?
+  b = bark_value(f)?
+  return b.bits
+
+private fn hearing_floor hz -> bits
+  khz = psy_div(hz,0x447a0000)?
+  let f out:f32
+  let x y:f64
+  fp.from_bits f khz ?
+  x = to_double(f)?
+  y = ath_value(x)?
+  out = to_single(y)?
+  return out.bits
+
+private fn spread width slope -> value
+  product = psy_mul(width ^ 0x80000000,slope)?
+  let f out:f32
+  let x y:f64
+  fp.from_bits f product ?
+  x = to_double(f)?
+  y = spread_value(x)?
+  out = to_single(y)?
+  return out.bits
+
+private fn min_snr pe_norm width band_size -> value
+  pe = psy_mul(pe_norm,width)?
+  per_line = psy_div(pe,band_size)?
+  let f raw:f32
+  let x y:f64
+  fp.from_bits f per_line ?
+  x = to_double(f)?
+  y = snr_value(x)?
+  raw = to_single(y)?
+  v = psy_div(0x3f800000,raw.bits)?
+  low = psy_lt(v,0x3b4f3e37)?
+  if low return 0x3b4f3e37
+  high = psy_lt(0x3f4b5918,v)?
+  if high return 0x3f4b5918
+  return v
+
+private fn coefficients job short rate chan_rate bandwidth
+  length = if short then 128 else 1024
+  block = psy_number(length)?
+  samplerate = psy_number(rate)?
+  denominator = psy_number(2*length)?
+  hz_per_line = psy_div(samplerate,denominator)?
+  chan = psy_number(chan_rate)?
+  scaled = psy_mul(chan,block)?
+  bits = psy_div(scaled,samplerate)?
+  pe = psy_mul(bits,0x3f970a3d)?
+  pe = psy_mul(0x3cc49ba6,pe)?
+  pe = psy_div(pe,bandwidth)?
+  low = if short then 0x40000000 else 0x40400000
+  high = 0x40000000
+  if short || (chan_rate+0x80000000 & 0xffffffff) <= 0x80000016
+    high = 0x3fc00000
+  count = band_count(job,short)?
+  prev = start = 0
+  minath = hearing_floor(0x4554f117)?
+  for g in 0..count
+    size = band_width(job,short,g)?
+    finish = start+size
+    edge = psy_number(finish-1)?
+    edge = psy_mul(edge,hz_per_line)?
+    b = bark(edge)?
+    mid = psy_add(b,prev)?
+    mid = psy_mul(mid,0x3f000000)?
+    set_bark job short g mid ?
+    prev = b
+    line = psy_number(start)?
+    hz = psy_mul(line,hz_per_line)?
+    floor = hearing_floor(hz)?
+    for i in 1..size
+      line = psy_number(start+i)?
+      hz = psy_mul(line,hz_per_line)?
+      test = hearing_floor(hz)?
+      less = psy_lt(test,floor)?
+      if less
+        floor = test
+    baseline = psy_minus(floor,minath)?
+    set_ath job short g baseline ?
+    start = finish
+  g = 0
+  while g+1 < count
+    next = get_bark(job,short,g+1)?
+    # FFmpeg measures every spreading width from the first Bark center.
+    here = get_bark(job,short,0)?
+    width = psy_minus(next,here)?
+    spread_low = spread(width,0x40400000)?
+    spread_high = spread(width,0x3fc00000)?
+    energy_low = spread(width,low)?
+    energy_high = spread(width,high)?
+    size = band_width(job,short,g)?
+    lines = psy_number(size)?
+    snr = min_snr(pe,width,lines)?
+    set_spread job short g spread_low spread_high energy_low energy_high snr ?
+    g += 1
+
+# Adjacent identical LAME presets collapse to a single nearest-rate interval.
+private fn attack_threshold kbps -> bits
+  if (kbps >> 63) || kbps < 60 return 0x40f33333
+  if kbps < 72 return 0x40eccccd
+  if kbps < 88 return 0x40e00000
+  if kbps < 104 return 0x40d33333
+  return 0x40c66666
+
+fn aac_psy_init job -> status
+  bitrate, channels, rate, provided, qscale, quality = settings(job)?
+  if !quality
+    quality = 120
+  limit = provided
+  if !limit
+    limit = rate >> 1
+    if !qscale && bitrate
+      per, remainder = signed_divmod(bitrate,channels)?
+      if (per >> 63) || !per
+        limit = 0
+      else
+        limit = aac_bitrate_cutoff(per,rate)?
+  if !limit || (limit >> 31) return 0xffffffea
+  hz = psy_number(limit)?
+  band_bark = bark(hz)?
+  present = new_model(job)?
+  if !present return 0xfffffff4
+  let bf:f32
+  bf = bitrate_f32(bitrate)?
+  n = if qscale then 2 else channels
+  chan_f = psy_number(n)?
+  bits = psy_div(bf.bits,chan_f)?
+  chan = psy_int(bits)?
+  if qscale
+    let x y z:f64
+    x = int_double(chan)?
+    y = int_double(quality)?
+    z = qrate_value(x,y)?
+    chan = to_int(z)?
+  quality_f = psy_number(quality)?
+  quality_f = psy_mul(quality_f,0x3c23d70a)?
+  product = (chan*1024) & 0xffffffff
+  sext(signed_product,product,32)
+  target, rest = signed_divmod(signed_product,rate)?
+  if !(target >> 63) && target > 2560
+    target = 2560
+  twice = psy_number(rate)?
+  twice = psy_mul(twice,0x40000000)?
+  lo = psy_mul(hz,0x46000000)?
+  hi = psy_mul(hz,0x46400000)?
+  lo = psy_div(lo,twice)?
+  hi = psy_div(hi,twice)?
+  size = (6144-target) & 0xfffffff8
+  reservoir job quality_f chan target lo hi size ?
+  coefficients(job,0,rate,chan,band_bark)?
+  coefficients(job,1,rate,chan,band_bark)?
+  present = new_channels(job,channels)?
+  if !present
+    release_model job ?
+    return 0xfffffff4
+  attack = 0x40866666
+  if !qscale
+    per, unused = signed_divmod(bitrate,channels)?
+    kbps, unused = signed_divmod(per,1000)?
+    attack = attack_threshold(kbps)?
+  for ch in 0..channels
+    set_attack job ch attack ?
+    for block in 0..16
+      set_history job ch block 0x41200000 ?
+  return 0
+
+fn aac_psy_end job
+  present = has_model(job)?
+  if present
+    release_channels job ?
+  release_model job ?
