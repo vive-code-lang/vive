@@ -23,7 +23,6 @@ arithmetic wrapping
 
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
 private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
-  let bit cat
   at = node + 3
   p = cfg[at]
   bit = vp8_bit(src, edit state, p)?
@@ -75,7 +74,6 @@ private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
   value = cat + acc
 
 private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
-  let bit
   n = first
   ctx = context
   typebase = type * 264 + 128

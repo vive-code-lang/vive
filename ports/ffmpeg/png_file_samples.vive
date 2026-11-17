@@ -133,7 +133,6 @@ private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   pixel = rs +% a
 
 fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
-  let raw
   at = bit >> 3
   if layout == 0x0806
     return row.u32be[at]

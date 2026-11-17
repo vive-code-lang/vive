@@ -5,7 +5,7 @@ places: word
 # Standard WAVEFORMATEXTENSIBLE subtypes use
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
 private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
-  let valid mask code g1 g2 g3
+  let valid code g1 g2 g3
   guard 22 <= extra
   at = base +% 18
   invoke read_le16(src, at, valid) ?
@@ -63,7 +63,7 @@ private fn wav_ima_block(src:bytes, base extra channels bits block)
   guard samples == tail
 
 fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
-  let ch hz average block extra subtype reading
+  let ch hz average block subtype reading
   layout = 0
   guard 14 <= size
   invoke read_le16(src, base, code) ?

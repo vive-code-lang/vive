@@ -19,7 +19,7 @@ fn wav_ffmpeg_header(edit dst, mode channels rate bits, edit mask, size) -> writ
   written = wav_ffmpeg_tag_header(edit dst, mode, format, channels, rate, bits, edit mask, size)?
 
 fn wav_ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) -> written
-  let fmt pad h
+  let fmt
   if mode == 0
     if size != 0xffffffffffffffff
       wav_fmt_size(.., fmt) ?

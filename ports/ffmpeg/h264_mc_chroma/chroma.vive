@@ -119,7 +119,7 @@ private fn mc_pack_store(plane:mutbytes, at length value)
 # For integer motion, copy or rounded-average whole native samples in a word.
 # The lane mask blocks bits from crossing a pixel boundary during the shift.
 private fn mc_integer(source, edit target, edit so doff, stride width height unit avg)
-  let a b
+  let b
   bytes = width *% unit
   length = min(bytes, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
@@ -154,7 +154,7 @@ arithmetic wrapping
 
 # Distinct reference and output planes keep their original borrow modes.
 fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
-  let unit cols rows sx sy a b c d value
+  let unit cols rows sx sy a b c d
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(source, so, stride, rows, cols, unit)?
   mc_span(target, doff, stride, height, width, unit)?
@@ -189,7 +189,7 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
 # Interleaved field views can share an allocation. A single exclusive plane
 # preserves per-pixel read/write order even when their physical extents intersect.
 fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height x y avg) -> out
-  let unit cols rows sx sy a b c d value
+  let unit cols rows sx sy a b c d
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(plane, so, stride, rows, cols, unit)?
   mc_span(plane, doff, stride, height, width, unit)?

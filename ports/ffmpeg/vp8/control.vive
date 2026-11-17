@@ -13,7 +13,6 @@ signature vp8_signature(src:bytes, cfg:mutbytes, edit state)
 arithmetic wrapping
 
 private fn vp8_segments: vp8_signature
-  let enabled map change absolute flag
   p = 128
   enabled = vp8_bit(src, edit state, p)?
   cfg[0] = enabled
@@ -53,7 +52,6 @@ private fn vp8_segments: vp8_signature
   done:
 
 private fn vp8_filter_header: vp8_signature
-  let v flag
   static for (source, offset, target, width) in [(p, 128, vp8_bit, 3), (width, 6, vp8_literal, 4), (width, 3, vp8_literal, 5)]
     source = offset
     v = target(src, edit state, source)?
@@ -78,7 +76,7 @@ private fn vp8_filter_header: vp8_signature
   done:
 
 private fn vp8_quantizers: vp8_signature
-  let base ydc y2dc y2ac uvdc uvac
+  let ydc y2dc y2ac uvdc uvac
   width = 7
   base = vp8_literal(src, edit state, width)?
   width = 4
@@ -134,7 +132,7 @@ private fn vp8_quantizers: vp8_signature
 # The first 128 bytes hold frame parameters; the next 1056 are token-tree
 # probabilities. The returned packed range state continues at macroblock modes.
 fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
-  let state flag
+  let state
   cap = cfg.len
   guard 1184 <= cap
   i = 0

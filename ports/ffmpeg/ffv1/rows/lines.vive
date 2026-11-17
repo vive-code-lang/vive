@@ -51,7 +51,6 @@ private fn ffv1_quant(q, group a b big) -> v
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
 fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
-  let group t extra
   zero = 0
   one = 1
   two = 2
@@ -196,7 +195,6 @@ private fn ffv1_read_bits(src, pos stop n) -> value end
   return acc, cursor
 
 private fn ffv1_emit_run(edit dst, pos, edit index run, interrupted) -> end next
-  let result0
   one = 1
   p = pos
   again:
@@ -231,7 +229,7 @@ private fn ffv1_emit_run(edit dst, pos, edit index run, interrupted) -> end next
 
 # The immutable encoder rows start at sample[-2], top[-1], and older[0].
 fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit run_index) -> end next symbols
-  let result0 result1 result2
+  let result1 result2
   zero = 0
   one = 1
   bound = 31
@@ -312,7 +310,7 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
 fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop, edit run_index) -> end next symbols
-  let result0 result1 result2
+  let result1 result2
   one = 1
   two = 2
   guard bits <= 19

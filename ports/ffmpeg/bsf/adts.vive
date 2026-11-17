@@ -10,21 +10,18 @@ places dst:mutbytes
 # The three mixdown fields of an AAC program configuration element each
 # start with a presence bit. Their optional values have widths 4, 4 and 3.
 private fn pce_mix(packet, edit pos, width)
-  let flag
   one = 1
   flag = bits_read(packet, edit pos, one)?
   if flag != 0
     pos +%= width
 
 private fn pce_copy(packet, edit pos, edit dst, edit out, width)
-  let value
   value = bits_read(packet, edit pos, width)?
   bits_write(edit dst, edit out, width, value)?
 
 # Copy the PCE without its 3-bit syntax-element ID. The original and the
 # AudioSpecificConfig align independently before the byte-counted comment.
 private fn adts_pce(packet, start, edit dst) -> consumed side
-  let counts comment
   pos = start <<% 3
   body = pos +% 3
   pos = body +% 10

@@ -33,7 +33,7 @@ fn png_file_row_bytes(cols bits) -> n
 arithmetic wrapping
 
 private fn png_file_pass_size(w h bits pass, edit size)
-  let x y dx dy cols rows n
+  let x y dx dy cols rows
   x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
   if cols != 0
     png_file_row_bytes(..) ?
@@ -57,7 +57,6 @@ fn png_file_extent(w h bits interlace) -> filtered
   filtered = size
 
 private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key, edit at, stride)
-  let pixel
   remaining = cols
   bit = 0
   repeat
@@ -72,7 +71,7 @@ private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layou
 arithmetic checked
 
 private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass, edit pos)
-  let x y dx dy cols rows n count
+  let x dx dy cols n count
   x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
   guard cols != 0, rows != 0 else done
   png_file_row_bytes(..) ?
@@ -107,7 +106,7 @@ private fn png_file_chunk_size(src:bytes, data) -> size
   size = 0
 
 fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg) -> written
-  let size bits scratch pal_size trns_size key
+  let scratch key
   bits = png_file_bits(layout)?
   size = png_file_extent(w, h, bits, interlace)?
   bytes = filtered.len

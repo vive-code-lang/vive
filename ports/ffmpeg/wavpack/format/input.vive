@@ -33,7 +33,6 @@ places: word
 arithmetic wrapping
 
 fn wv_file_packet_prefix(header:bytes, edit dst:mutbytes, payload)
-  let count
   size = header.len
   guard size == 32
   size = dst.len
@@ -142,7 +141,7 @@ private fn inspect(h offset first samples invalid) -> status
   status = invalid
 
 fn wv_file_open(h eof invalid unsupported external unknown) -> status
-  let item, rc pos size samples flags pts total version end tag present mark seekable count channels mask scan
+  let item, pos size samples flags pts total version end tag present mark seekable count channels mask scan
   headers:
   rc = next_header(h, eof, invalid, unsupported)?
   guard rc == 0 else failed
@@ -203,7 +202,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   status = external
 
 fn wv_file_read(h eof invalid unsupported external) -> status
-  let item, rc pos size samples flags pts total version off now tag present end seekable
+  let item, pos size samples flags pts total version off now tag present end seekable
   invoke saved(h, present, end, seekable) ?
   guard present != 0 else first
   invoke position(h, now, tag) ?

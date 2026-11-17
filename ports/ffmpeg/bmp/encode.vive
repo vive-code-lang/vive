@@ -141,7 +141,6 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
 fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
-  let count
   first = origin + ((height - 1) * pitch)
   pitch = 0 - pitch
   left = prefix.len

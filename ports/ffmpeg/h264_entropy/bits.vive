@@ -23,7 +23,6 @@ fn h264_prefix(src, edit pos, limit cap) -> zeros
   zeros = bits_unary_bounded(src, edit pos, maximum)?
 
 fn h264_code_num(src, edit pos, limit) -> value
-  let zeros suffix
   cap = 63
   zeros = h264_prefix(src, edit pos, limit, cap)?
   suffix = h264_field(src, edit pos, limit, zeros)?
@@ -34,7 +33,6 @@ fn h264_code_num(src, edit pos, limit) -> value
 # Exported values are written little-endian; next is the first unread bit.
 signature h264_signature(src, start limit, out:mutbytes) -> next
 fn h264_ue: h264_signature
-  let value
   h264_bit_window(src, start, limit)?
   pos = start
   value = h264_code_num(src, edit pos, limit)?
@@ -42,7 +40,6 @@ fn h264_ue: h264_signature
   next = pos
 
 fn h264_se: h264_signature
-  let code
   h264_bit_window(src, start, limit)?
   pos = start
   code = h264_code_num(src, edit pos, limit)?

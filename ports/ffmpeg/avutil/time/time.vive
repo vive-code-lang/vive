@@ -42,7 +42,6 @@ private fn wide_quotient(hi lo c) -> out
   until left == 0
 
 private fn positive_rescale(a b c mode) -> out
-  let hi lo
   if mode == 5
     bias = c >> 1
     goto multiply
@@ -62,7 +61,6 @@ private fn positive_rescale(a b c mode) -> out
   done:
 
 fn av_rescale_rnd(a b c rnd) -> out
-  let scaled
   guard c != 0, c <= 9223372036854775807, b <= 9223372036854775807 else invalid
   mode = rnd & 4294959103
   guard mode <= 5, mode != 4 else invalid
@@ -85,7 +83,6 @@ fn av_rescale_rnd(a b c rnd) -> out
 arithmetic wrapping
 
 private fn factors(sn sd dn dd) -> b c
-  let sn32 sd32 dn32 dd32
   sn32 = i32(sn)?
   sd32 = i32(sd)?
   dn32 = i32(dn)?
@@ -99,7 +96,7 @@ fn av_rescale_q_rnd(a sn sd dn dd rnd) -> out
   out = av_rescale_rnd(a, b, c, rnd)?
 
 fn av_compare_ts(ta an ad tb bn bd) -> out
-  let a b less rx ry later
+  let a b less later
   a, b = factors(an, ad, bn, bd)?
   invoke magnitude(ta, x) ?
   invoke magnitude(tb, y) ?
@@ -126,7 +123,7 @@ fn av_compare_ts(ta an ad tb bn bd) -> out
 
 # Multiply an AVRational numerator by its step before bounded reduction.
 private fn scaled_fraction(num den inc) -> rn rd
-  let x y k exact
+  let exact
   x = i32(num)?
   y = i32(den)?
   k = i32(inc)?
@@ -143,7 +140,7 @@ private fn signed_sub(a b) -> out
   return diff
 
 fn av_add_stable(tn td ts inum iden inc) -> out
-  let n d m scale ma da less smaller old oldTs next offset
+  let m scale ma da less smaller offset
   if inc == 1
     n = i32(inum)?
     d = i32(iden)?
@@ -182,7 +179,7 @@ fn av_add_stable(tn td ts inum iden inc) -> out
 
 # last and nextLast are separate words so a refused call cannot modify state.
 fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden) -> out nextLast
-  let dur near down up one left right less copy twice early late a b rounded plus lowTwice highTwice lo hi below above pos base published next
+  let dur left right less twice early late rounded plus lowTwice highTwice lo hi below above base published next
   if ts != 9223372036854775808
     invoke i32(duration, dur) ?
     guard dur <= 2147483647

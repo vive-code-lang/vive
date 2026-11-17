@@ -9,7 +9,6 @@ arithmetic wrapping
 
 # 0 = missing scan, 1 = write the directory, 2 = existing MJPEG-A packet.
 fn mjpega_plan(src:bytes) -> action quant huff frame scan data ! action quant huff frame scan data
-  let pos
   n = src.len
   static for field in [action, quant, huff, frame, scan, data, cursor]
     field = 0

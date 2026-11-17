@@ -24,7 +24,6 @@ arithmetic wrapping
 # Keep U and V together in one word, with the signed 15-bit intermediate
 # used by stock's horizontal pass. Zero border taps need no source access.
 private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps)
-  let x y ru rv base first j c cell pos a b su sv idx
   idx = 0
   y = 0
   while y < ch
@@ -72,7 +71,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
 arithmetic checked
 
 private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner, edit layout kind, width height cw y0 d0 ys ds pitch, edit taps, bpp, edit cy rv bu gu gv off)
-  let x y yr dr base first cell j c pos col both a b su sv luma rgb bias
+  let rgb
   y = 0
   while y < height
     yr = y *% ys
@@ -148,7 +147,7 @@ arithmetic wrapping
 # The inverse matrix and chroma siting are independent. Each axis carries
 # its physical source phase, including a shifted axis with equal dimensions.
 fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
-  let dw, kind, hs, vsamp, direction, xp, yp, xs, vstep, phase, mode, unit, n, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
+  let xp, yp, xs, vstep, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
   n = w & 1
   select.eq(dw, n, 0, cw, w)
   select.eq(kind, n, 0, 0, 2)

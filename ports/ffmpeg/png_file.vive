@@ -76,7 +76,7 @@ fn png_file_name(kind)
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
 fn png_file_plan(src) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT
-  let w h format inter bits limit stride
+  let w h format inter bits stride
   let kind n data next
   w, h, format, inter = png_file_ihdr(src)?
   invoke png_file_bits(format, bits) ?

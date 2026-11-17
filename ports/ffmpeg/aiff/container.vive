@@ -12,7 +12,7 @@ end
 places: word
 
 fn aiff_pcm(codec channels) -> bits align tag
-  let n t
+  let t
   guard 1 <= channels, channels <= 8, 1 <= codec
   i = codec -% 1
   invoke aiff_bits(i, =>, n) ?
@@ -95,7 +95,7 @@ arithmetic checked
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
 fn aiff_comm(src, kind size) -> codec channels rate frames tag
-  let rounded align default_tag hz
+  let rounded align default_tag
   read src[0] u16be(ch) u32be(n) u16be(depth)
   hz = aiff_rate(src)?
   id = 0

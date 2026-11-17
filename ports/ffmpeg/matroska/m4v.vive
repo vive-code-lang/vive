@@ -28,7 +28,6 @@ fn mkv_m4v_picture(src:bytes, edit pos, length) -> kind
 # Mode 0 is a raw MPEG-4 copy. dump_extra mode 1 runs on key frames, mode 2 on
 # all frames. If a packet already begins with CodecPrivate, never duplicate it.
 fn mkv_m4v_views(src private:bytes, at size privateAt privateLen, edit key, started mode) -> emit prefix
-  let kind
   n = src.len
   guard at <= n
   room = n -% at

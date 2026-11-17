@@ -63,7 +63,7 @@ fn wv_encoder_block(channels channel fmt depth hz) -> next flags
 places packet:WvPendingPacket
 
 private fn append_block(edit packet, flags external) -> code
-  let job capacity used bytes status
+  let job capacity bytes status
   unpack(packet, job, capacity, used)
   left = capacity - used
   invoke encode_block(job, flags, used, left, bytes, status) -> result, fail
@@ -94,7 +94,7 @@ private fn finish_packet(take packet, index) -> code
   fail
 
 fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
-  let key code present extent next flags, packet
+  let key present extent next flags, packet
   guard 1 <= channels, channels <= 255, samples <= 0x1fffffff else bad
   bytes = samples << 2
   select.lt(scratch, 1, channels, 2, 1)

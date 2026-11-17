@@ -13,7 +13,6 @@ places state:owner
 # interpolation averages horizontal neighbors first, then vertical neighbors.
 # Write backwards so the tightly packed coded plane remains available in place.
 private fn jpeg_adobe_widen(edit state, dst, index w h)
-  let cw ch offset
   base = 0
   jpeg_component(..) ?
   at = base +% 8
@@ -70,7 +69,6 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
 # A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
 # the stock 16-bit fourth-plane resizer can expose bytes from the coded block.
 fn jpeg_prepare_alpha(edit state, dst)
-  let flag end
   flag = state[13]?
   if flag != 0
     at = state[387]?
@@ -84,7 +82,6 @@ fn jpeg_prepare_alpha(edit state, dst)
 # FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
 # averages only width bytes of each 2*width-byte row. Preserve that exact view.
 private fn jpeg_stock_wide_alpha(edit state, dst)
-  let w h cw ch
   w = state[0]?
   h = state[1]?
   cw = state[388]?
@@ -143,7 +140,6 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
 fn jpeg_adobe_output(edit state, edit dst)
-  let layout w h
   at = state[13]?
   if at == 1
     jpeg_stock_wide_alpha(edit state, dst)?

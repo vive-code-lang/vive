@@ -130,7 +130,7 @@ private fn application(job) -> stop
   stop = 1
 
 private fn scan(job default_delay gflags) -> frames ticks
-  let type subtype elapsed stop flags
+  let type subtype flags
   images = 0
   duration = 0
   palette(job, gflags)?
@@ -170,7 +170,7 @@ private fn scan(job default_delay gflags) -> frames ticks
   return images, duration
 
 fn gif_demux_header(job seekable default_delay)
-  let begin screen
+  let screen
   begin = signature(job)?
   invoke read(job, 7, screen, _) ?
   width = screen & 65535

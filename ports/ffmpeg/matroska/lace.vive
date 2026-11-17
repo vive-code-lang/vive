@@ -95,7 +95,6 @@ private fn mkv_layout(src, start end mode align, edit count data)
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
 fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs scale delay, table:mutbytes) -> out
-  let after
   guard 0 < scale, delay <= 0x7fffffffffffffff, channels <= 2
   if channels == 0
     align = 1
@@ -172,7 +171,6 @@ arithmetic checked
 # Stock demux applies a group's value to each lace. Initial codec priming
 # replaces either block trim on the first packet of that track.
 fn mkv_lace_trim(padding rate initial) -> skip discard present
-  let scaled
   guard initial <= 0xffffffff
   lead = 0
   tail = 0

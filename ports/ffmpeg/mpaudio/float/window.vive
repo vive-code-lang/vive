@@ -44,7 +44,6 @@ private fn store_sample(pcm:mutbytes, sample word)
 # two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
 # in their treatment of signed zero on the first sample.
 fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> produced
-  let a b c d
   let left right out start:f32
   plus_flag = 0
   acc_empty = 0

@@ -33,7 +33,7 @@ private fn mkv_seek_pcm(src:bytes, tracks limit track)
 # its cue. The caller lends the source bytes and receives a payload window.
 # Dynamic indexing and codec-delay adjustment belong to the registered path.
 fn mkv_seek_packet(src seconds:bytes, track) -> position payload length timestamp
-  let us limit tracks trackEnd scale media width bits
+  let limit tracks trackEnd scale media width bits
   let anchor floor dynamic
   let next stop clock tn pts key pos a b duration lace pad
   us = mkv_time_us(seconds)?

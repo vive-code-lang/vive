@@ -104,7 +104,7 @@ arithmetic wrapping
 # A pure short block has no such boundary. Mixed short blocks have one,
 # including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
 fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
-  let x y mid
+  let x y
   guard block <= 3, mixed <= 1, big <= 1
   n = hybrid.len
   guard 2304 <= n

@@ -134,7 +134,6 @@ private table probe_aspect_den u8
 end
 
 private fn probe_bits(src, edit pos, width, edit dst)
-  let value
   value = bits_read(src, edit pos, width)?
   dst = value
 

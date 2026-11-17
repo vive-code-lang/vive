@@ -159,7 +159,7 @@ arithmetic wrapping
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
 fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
-  let k copied span equal after
+  let copied equal after
   stage(results)
   len = src.len
   pad = len & 1

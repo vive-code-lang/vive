@@ -13,7 +13,7 @@ places: word
 # The root sees both true output planes even when one coded channel is
 # duplicated. Their disjoint check precedes the first compressed sample.
 fn wv_render_planes(job, edit left right:mutbytes, dsd mode coded stereo) -> result
-  let rc written
+  let rc
   if dsd == 0
     invoke pcm(job, coded, rc) ?
     goto decoded

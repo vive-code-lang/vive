@@ -14,14 +14,12 @@ fn webp_frame_size(w h layout) -> size
   size = needed
 
 fn webp_output_plan(length w h layout) -> bound
-  let needed
   needed = webp_frame_size(w, h, layout)?
   guard length == needed
   bound = (w *% h) <<% 2
   bound +%= 128
 
 fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
-  let needed
   raw = src.len
   needed = webp_output_plan(raw, w, h, layout)?
   needed -%= 128

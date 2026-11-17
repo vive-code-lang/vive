@@ -161,7 +161,7 @@ private fn wv_residual_tail(state, sample, edit sign, low high)
   state.u32le[20] = count
 
 private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sample)
-  let ones low high
+  let low high
   held = state.u32le[16]
   guard held == 0 else value
   m0 = state.u32le[24]

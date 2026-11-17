@@ -31,7 +31,6 @@ arithmetic wrapping
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
 fn jpeg_idct_equation(edit block:owner, ac precision)
-  let term
   round = 2147483648
   shift = 32
   if ac == 0

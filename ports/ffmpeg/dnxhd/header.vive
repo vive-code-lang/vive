@@ -24,7 +24,6 @@ fn dnxhd_header_prefix(input:bytes) -> prefix
   prefix = value
 
 fn dnxhd_probe(input:bytes)
-  let prefix
   size = input.len
   le(Vc3Prefix.extent, size) ?
   prefix = dnxhd_header_prefix(input)?

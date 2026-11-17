@@ -98,7 +98,7 @@ private fn forward(take frame, raw ctx sn sd dn dd bug) -> rc
   rc = bug
 
 fn settb_activate(ctx sn sd dn dd idle bug) -> rc
-  let back raw count code pts done scaled need, frame
+  let back raw count code pts done need, frame
   invoke backwards(ctx, back) ?
   if back == 0
     invoke take(ctx, raw, count) ?

@@ -175,7 +175,7 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
 # Input consists of physical INFO payloads, each preceded by its captured
 # length. Each subchunk is admitted against the end of its own LIST.
 private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
-  let at len next
+  let at next
   n = src.len
   pos = 0
   list:
@@ -253,7 +253,7 @@ private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoE
   fail
 
 private fn wav_info_identity(edit dst, edit pos, key)
-  let at next
+  let next
   n = 13
   at, next = wav_info_field(dst, edit pos, key, n)?
   # The pinned muxer ID is "Lavf62.12.101".

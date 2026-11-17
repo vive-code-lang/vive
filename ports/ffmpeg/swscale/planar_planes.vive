@@ -5,7 +5,6 @@ arithmetic wrapping
 # Match the checked Y4M/FFmpeg image-size envelope without imposing a
 # per-axis 8192 limit on legal long, narrow pictures.
 fn sws_planar_shape(w h)
-  let a
   guard 0 < w, 0 < h, w <= 2147483647, h <= 2147483647
   a = w + 128
   a = a * (h + 128)
@@ -14,7 +13,6 @@ fn sws_planar_shape(w h)
 # The three input views and output view each start at their own lowest physical
 # address. A negative stride puts logical row zero at the end of the view.
 fn sws_plane_extent(length, edit stride, row h) -> first extent
-  let mag n rest last
   guard 0 < h, 0 < row
   mag = stride
   guard stride < 0x8000000000000000 else negative

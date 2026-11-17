@@ -20,7 +20,6 @@ static for kind in [add, sub, mul]
     fp.bits(out, x32)
 
 fn biquad_product_sum(single x a y b) -> sum
-  let left right
   left = biquad_mul(single, x, a)?
   right = biquad_mul(single, y, b)?
   sum = biquad_add(single, left, right)?

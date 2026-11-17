@@ -8,7 +8,7 @@ private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:wor
 places: word
 
 fn ircam_open(job, data:bytes, little channel_limit)
-  let input_rate:f32, rate id bits
+  let input_rate:f32, id bits
   if little == 0
     read data[0] u32be(rate_bits, channels, tag)
     goto stream

@@ -9,7 +9,6 @@ places: word
 # Interlaced classic profiles contain two equal coding units per frame.
 # Taller DNxHR pictures need four scan-index bytes per macroblock row.
 fn dnxhd_encoder_layout(cid width height rows) -> frame unit header
-  let size
   size = dnxhd_frame_size(cid, width, height)?
   frame = size
   if (cid -% 1241) > 3

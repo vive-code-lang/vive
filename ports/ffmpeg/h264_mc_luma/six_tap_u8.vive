@@ -67,7 +67,7 @@ private fn read_u8x4(src, at) -> out
 arithmetic wrapping
 
 private fn vertical_u8(src, at stride) -> raw a b
-  let outer inner far near ca cb
+  let near cb
   i = at - stride - stride
   outer = read_u8x4(src, i)?
   i += stride
@@ -85,7 +85,7 @@ private fn vertical_u8(src, at stride) -> raw a b
   b = cb
 
 fn qpel_u8_axis(src, dst, val at, stride side phase step)
-  let raw b half value
+  let raw b value
   y = 0
   di = 0
   repeat
@@ -118,7 +118,7 @@ fn qpel_u8_axis(src, dst, val at, stride side phase step)
 # Both quarter coordinates are odd. The vertical filter can move one column
 # right, and the horizontal filter one row down, before their rounded mean.
 fn qpel_u8_corners(src, dst, at stride side x y)
-  let a b t u hp vp value
+  let a b t u value
   hy = at + stride
   select.eq(hy, y, 3, hy, at)
   vx = at + 1
@@ -158,7 +158,7 @@ private fn signed_u32_pair(val raw) -> out
   return (pair + 0x7ffff0007ffff000) ^ 0x8000000080000000
 
 fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
-  let raw a b pair
+  let a b pair
   rows = side +% 5
   cap = rows *% side *% 4
   size = sums.len
@@ -198,7 +198,7 @@ private fn join_pairs(a b) -> out
 # The second six-tap sum carries 32 * 4096 from the first pass. Another
 # 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.
 private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag a b
-  let outer inner lo hi next last
+  let lo hi next last
   i = mid -% row -% row
   invoke read_signed_pair(sums, i, outer) ?
   i +%= row
@@ -228,7 +228,7 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
 arithmetic wrapping
 
 fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
-  let da db ha hb joined raw half value
+  let da db ha hb joined raw value
   tmp = shift - 1
   rounding = 1 << tmp
   rounding *= 0x0000000100000001

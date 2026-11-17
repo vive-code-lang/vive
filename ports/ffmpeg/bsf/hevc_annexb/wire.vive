@@ -110,7 +110,7 @@ private fn hevc_irap_ps(src, width) -> seen
 private foreign trusted nounwind proc grow_packet c ff_vive_hevc_grow_packet in job:word at:word size:word extra:word failure?:word ok = err = failure
 
 fn hevc_annexb_packet(src, width extra_size job) -> status
-  let seen rc
+  let rc
   seen = hevc_irap_ps(src, width)?
   n = src.len
   static for field in [pos, body, size, kind, injected]

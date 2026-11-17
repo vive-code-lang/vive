@@ -8,7 +8,7 @@ places: word
 # Each channel carries three logarithmic medians. The next residual word must
 # use the values reconstructed by a WavPack decoder, just as the reader does.
 private fn entropy_channel(dst:mutbytes, at, edit state:mutbytes, big)
-  let median packed restored
+  let median
   offset = 0
   pos = at
   while offset < 12

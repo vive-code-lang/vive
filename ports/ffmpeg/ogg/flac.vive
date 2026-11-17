@@ -32,7 +32,7 @@ arithmetic wrapping
 # Count supported logical streams by their BOS identification packet. Other
 # serials can be interleaved without disturbing the selected partial packet.
 fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> take new_ordinal new_serial
-  let n start next len done gp magic choice count pick index last stamp
+  let next len done gp
   choice = 0
   count = ordinal
   pick = selected
@@ -338,7 +338,7 @@ private fn ogg_omit_tag(src, at end mask) -> yes
 # FLAC reader consumes its recognized speaker-mask tag into the stream layout.
 # Other user comments retain their order and payload.
 fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
-  let tag len last at end remove
+  let tag len last at end
   n = src.len
   saved = 0
   total = 18
@@ -386,7 +386,7 @@ private fn ogg_vendor(dst, at)
   dst[pos] = 0x31
 
 fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
-  let entries mask kept size at end remove
+  let mask at end
   pos, entries, mask, kept, size = ogg_flac_comment_plan(native, channels)?
   if exact == 0
     size += 32

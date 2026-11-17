@@ -245,7 +245,7 @@ arithmetic wrapping
 # Plan the changed row range and emit a complete packet before the adapter
 # publishes it or replaces the previous AVFrame reference.
 fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop) -> size key
-  let groups unit scratch bound a same newPos
+  let groups unit scratch bound a
   groups, unit, scratch, bound = qtre_layout(width, height, depth)?
   n = work.len
   guard scratch <= n

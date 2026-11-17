@@ -32,7 +32,7 @@ private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
 # A mask and a declared count must agree. Default layouts remain FFmpeg's
 # channel-layout operation, including its handling of unassigned speakers.
 private fn choose_layout(job multi stereo channels mask, ?layout:WvBlockLayout, ?selected, invalid, ?result) -> layout selected result
-  let n count raw
+  let n
   if multi == 0
     count = stereo +% 1
     goto unspecified

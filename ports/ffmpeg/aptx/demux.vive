@@ -26,7 +26,7 @@ fn aptx_read_header(format codec hd nomem) -> status
 # av_get_packet marks a positive short read corrupt. A short last packet is
 # still complete when it contains a whole number of aptX blocks.
 private fn finish(take item:PacketRead, edit block, corrupt) -> result
-  let packet status flags
+  let packet status
   ff_packet_take(..) ?
   if status < 0x8000000000000000
     divmod(full, remainder, status, block) ?

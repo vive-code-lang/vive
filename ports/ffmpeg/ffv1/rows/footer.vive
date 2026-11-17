@@ -71,7 +71,7 @@ fn ffv1_slice_tail(src, end index version ec) -> start total payload
   return first, span, n
 
 fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
-  let tag checksum crc
+  let tag checksum
   size = dst.len
   guard payload <= size, ref <= 0xffffffff
   tag, checksum = ffv1_footer_words(index, version, ec)?

@@ -56,7 +56,7 @@ private fn gif_graphics_control(body:bytes) -> alpha method
 arithmetic wrapping
 
 fn gif_next_image(src, start) -> descriptor alpha disposal eof
-  let next trans method
+  let trans method
   n = src.len
   at = start
   index = 256

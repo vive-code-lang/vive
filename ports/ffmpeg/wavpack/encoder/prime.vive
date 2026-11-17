@@ -8,7 +8,6 @@ places: word
 # updates the shared on-wire update agrees. At its signed boundary the C
 # division truncates toward zero before storing a wrapped 32-bit word.
 private fn wv_prime_update(edit state:mutbytes, lane, edit raw, grow)
-  let ignored
   if raw < 0x7fffff00
     ignored = wv_median_at(state, 0, lane, grow)?
     return

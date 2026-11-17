@@ -186,7 +186,6 @@ fn ffv3_put_bit(edit dst rc, table, bank, at bit)
   bank[at] = next
 
 fn ffv3_get_bit(src, edit rc, table, bank, at) -> bit
-  let b
   p = bank[at]
   b = ffv3_get_prob(src, rc, p)?
   i = b <<% 8
@@ -260,7 +259,6 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
 arithmetic wrapping
 
 fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
-  let b
   guard signed <= 1
   b = ffv3_get_bit(src, edit rc, table, bank, base)?
   if b == 1

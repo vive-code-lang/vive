@@ -42,7 +42,7 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) ->
 # Choose when to open a Cluster, using the same time/size thresholds as the
 # normal Matroska profile. Signed 16-bit PTS representability wins over both.
 fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh next_base
-  let delta first_delta
+  let delta
   static for field in [active, key_video, seekable]
     guard field <= 1
   guard base <= 0x7fffffffffffffff
@@ -97,7 +97,6 @@ fn mkv_duration_patch(edit dst:mutbytes, ticks) -> written
 
 # A positive global hint takes precedence over the longest selected track.
 fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks
-  let global_us video_us audio_us
   global_us = mkv_tag_microseconds(global_text)?
   if 0 < global_us
     use = global_us

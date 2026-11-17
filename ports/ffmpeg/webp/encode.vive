@@ -106,7 +106,6 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
 private fn webp_image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
-  let first pixel
   i = 0
   first = webp_sample(src, i, mode, w, packing)?
   i = 1

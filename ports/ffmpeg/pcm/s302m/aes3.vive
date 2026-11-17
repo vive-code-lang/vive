@@ -213,7 +213,7 @@ private fn scan_burst(bits first second, edit quiet state kind)
   done:
 
 fn aes3_unpack(src, edit dst, channels bits big mode) -> out action kind
-  let pairs stride lane align packed
+  let pairs stride lane align
   pairs, stride, lane, align = aes_shape(channels, bits)?
   guard mode <= 3
   length = src.len

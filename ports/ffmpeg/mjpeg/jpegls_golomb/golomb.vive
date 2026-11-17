@@ -35,7 +35,6 @@ private fn jls_regular_flip(count bias near k) -> flip
   done:
 
 fn jls_regular_decode(raw count bias near k) -> error
-  let flip
   flip = jls_regular_flip(count, bias, near, k)?
   sext(error, raw, 32)
   if (error & 1) != 0
@@ -51,7 +50,6 @@ fn jls_regular_decode(raw count bias near k) -> error
   error = 0 -% error
 
 fn jls_regular_encode(residual range count bias near k) -> error code
-  let flip
   guard 0 < range, range <= 65536
   sext(folded, residual, 32)
   if folded >= 0x8000000000000000

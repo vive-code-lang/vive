@@ -33,7 +33,7 @@ private fn packet_byte(packet, dst, position shared offset) -> out
 # wide for the line consumes its control byte only. The native line limit
 # includes padding, while every actual store also stays within the AVBufferRef.
 private fn scanline(packet, edit dst, shared offset size, edit pos left, base room stride)
-  let ctrl value copied
+  let copied
   put = 0
   run:
   guard left != 0 else done

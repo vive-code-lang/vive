@@ -81,7 +81,7 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
 # The fitted clock uses the average only to correct a high-rate estimate.
 # Find the closest standard rate within one percent when that decision needs it.
 private fn probe_average(n sum) -> num den
-  let avg rate one err:f64, qn qd bits
+  let avg rate one err:f64, qn qd
   an = (n - 1) * 100000
   ad = sum
   invoke rate_value(an, ad, avg) ?
@@ -108,7 +108,7 @@ arithmetic checked
 
 # At most twenty packet intervals or half a second participate in the probe.
 fn apng_probe_rate(edit pts:span, duration:span) -> num den
-  let divisor qn qd window extent bits v cmp an ad, rate tmp total clock ar br:f64
+  let divisor qn qd window extent bits an ad, rate tmp total clock ar br:f64
   size = pts.len
   ds = duration.len
   guard size == ds

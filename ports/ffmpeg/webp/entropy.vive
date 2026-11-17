@@ -78,7 +78,7 @@ private fn webp_distance(code width) -> distance
 # Decode one entropy image into private ARGB pixels. The five canonical
 # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
 fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
-  let green bank symbol b a count distance decoded_distance
+  let green bank symbol b a
   green, bank = webp_bank_info(bits)?
   pos = start
   guard 0 < w, 0 < h, w <= 16384, h <= 16384, tile <= 9

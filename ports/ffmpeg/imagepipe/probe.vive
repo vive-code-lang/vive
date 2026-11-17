@@ -140,7 +140,6 @@ fn imagepipe_jpegls(src) -> score
 # PGM and PGMYUV share their wire magic. Only an exact final .pgmyuv
 # suffix (ASCII case-insensitive) selects the YUV interpretation.
 fn imagepipe_gray(src name:bytes, yuv) -> score
-  let points
   length = name.len
   suffix = 0
   guard length >= 7 else choose

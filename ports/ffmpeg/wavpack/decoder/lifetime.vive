@@ -54,7 +54,7 @@ private fn clear_ref(ctx slot)
   invoke release_ref(owner) ?
 
 private fn initialize_history(take item:WvReference, count) -> item
-  let address index
+  let address
   unpack(item, address)
   index = 0
   while index < count

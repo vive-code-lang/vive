@@ -53,7 +53,6 @@ fn wv_weight_fields: wv_signature
     i +%= 1
 
 private fn sample: weight_signature
-  let value
   packed = data.u16le[pos]
   pos +%= 2
   value = wv_exp2(packed)?

@@ -92,7 +92,6 @@ fn apng_fraction(num den) -> out_num out_den
 # Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
 fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
-  let unit p end base delta scale threshold frames prior at
   guard 0 < fn, 0 < fd, mode <= 2, fd <= 0x7fffffff
   unit = fd * 100000
   # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
@@ -207,7 +206,7 @@ fn apng_mux_header(src, edit dst, single) -> first written
 # Repair an unspecified packet delay. The last packet inherits its predecessor
 # unless the command supplied an explicit final delay.
 fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd, pn pd) -> num den written
-  let n pos kind size a b freq
+  let size
   if last == 0
     freq = 100000
     invoke apng_fraction(duration, freq, a, b) ?

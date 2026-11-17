@@ -375,7 +375,6 @@ arithmetic checked
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.
 fn y4m_plane(width height index) -> dimensions
-  let size
   size = y4m_size(width, height)?
   guard index <= 2
   w = width

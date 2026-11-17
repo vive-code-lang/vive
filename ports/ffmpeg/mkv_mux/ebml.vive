@@ -201,7 +201,6 @@ fn ebml_float_bits(value) -> bits
   bits = biased ^ mantissa
 
 fn ebml_put_float: put_signature
-  let bits
   width = 8
   bits = ebml_float_bits(value)?
   ebml_put_header(edit dst, edit cursor, id, width)?

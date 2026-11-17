@@ -7,7 +7,6 @@ arithmetic wrapping
 # Parse one transform and derive both the entropy subimage dimensions and the
 # width of the image encoded after it. Kind four marks the end of the list.
 fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
-  let v
   pos = start
   width = 1
   v = webp_read(src, edit pos, width)?

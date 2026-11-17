@@ -210,7 +210,6 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   out = 0
 
 fn qtrle_depth(src, edit dst, width height pitch flipped depth big) -> out
-  let kind
   paint = 0
   kind = qtrle_depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
   if kind != 0

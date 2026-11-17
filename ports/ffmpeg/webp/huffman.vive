@@ -111,7 +111,6 @@ fn webp_symbol(src, edit pos, tree:bytes) -> symbol
 arithmetic wrapping
 
 private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
-  let flag second a b symbol v
   width = 1
   flag = webp_read(src, edit pos, width)?
   if flag == 1

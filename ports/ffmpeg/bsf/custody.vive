@@ -141,7 +141,7 @@ fn bsf_filter_mov2text: filter_signature
   status = slice_packet(policy)?
 
 fn bsf_filter_dump(frequency) -> status
-  let input, prefix size
+  let input, prefix
   kind = 1
   acquire_inline(.., status) else done
   invoke io_prefix(input.h, frequency, prefix, status) else discard
@@ -181,7 +181,7 @@ fn bsf_filter_text2mov: filter_signature
 # The MXF writer fills the packet before FFmpeg copies side data and timestamps.
 
 fn bsf_filter_imx: filter_signature
-  let input:BsfDetached, out:BsfAllocated, copied:BsfWithProperties, size published
+  let input:BsfDetached, out:BsfAllocated, copied:BsfWithProperties, published
   acquire_heap(.., status) else done
   size +%= 20
   allocate(.., status) else finish

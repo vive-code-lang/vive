@@ -28,7 +28,6 @@ private fn unpack_marker(src:bytes, cursor, edit marker)
 
 # Missing positions use the length, which is outside the packet.
 fn unpack_scan(src:bytes) -> marker count second ! marker count second
-  let at
   n = src.len
   marker = n
   second = n

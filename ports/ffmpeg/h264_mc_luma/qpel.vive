@@ -26,7 +26,6 @@ arithmetic wrapping
 
 # [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
 private fn six(data, at step unit) -> out
-  let a b
   j = at + step
   a = sample(data, at, unit)?
   b = sample(data, j, unit)?
@@ -57,7 +56,6 @@ private fn clipped(edit v, shift maximum) -> out
   select.lt(out, v, 0x8000000000000000, cap, 0)
 
 private fn half(data, at step unit maximum) -> v
-  let raw
   shift = 5
   raw = six(data, at, step, unit)?
   v = clipped(edit raw, shift, maximum)?
@@ -65,7 +63,6 @@ private fn half(data, at step unit maximum) -> v
 arithmetic checked
 
 private fn axis(data, at step unit maximum phase) -> out
-  let a b
   a = half(data, at, step, unit, maximum)?
   if phase == 2
     return a
@@ -78,7 +75,6 @@ private fn axis(data, at step unit maximum phase) -> out
 private fn diagonal_precision() -> shift = 10
 
 private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> out
-  let a b total shift
   column = unit
   if x == 0
     if y == 0
@@ -137,7 +133,6 @@ private fn format(side depth) -> unit
   select.eq(unit, depth, 8, 1, 2)
 
 private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
-  let v
   column = unit
   rows = side + 5
   cap = rows * side * 4
@@ -179,7 +174,7 @@ arithmetic checked
 # A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
 # within each lane when shifting right, regardless of the neighboring sample.
 private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
-  let a b
+  let b
   width = side *% unit
   chunk = min(width, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
@@ -215,7 +210,6 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
 arithmetic wrapping
 
 fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
-  let unit at v
   unit = format(side, depth)?
   guard 3 >= x, 3 >= y
   static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
@@ -284,7 +278,6 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.
 fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) -> out
-  let unit at
   unit = format(side, depth)?
   guard 1 >= avg
   width = side * unit

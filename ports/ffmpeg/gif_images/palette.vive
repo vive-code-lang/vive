@@ -60,7 +60,6 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
   count = used
 
 fn gif_write_palette(dst:mutbytes, palette, count slots big)
-  let color
   guard count <= slots, slots <= 256
   limit = count << 2
   n = palette.len

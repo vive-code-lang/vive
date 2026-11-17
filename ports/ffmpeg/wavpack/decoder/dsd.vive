@@ -158,7 +158,6 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   next = at
 
 private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row) -> symbol
-  let at
   unpack(interval, at, ..)
   base = row << 8
   cell = base + 255
@@ -306,7 +305,7 @@ private fn dsd_prob_table(table, initial rate_shift)
     i +%= 1
 
 private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
-  let at code a b c d e f factor
+  let at code a b c
   unpack(range, at, ..)
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
   index = pred >> 8 & 255

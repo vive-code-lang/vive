@@ -115,7 +115,6 @@ private fn sws_expand_mono(src, dst, from w)
     x +%= 1
 
 private fn sws_rgb48_rgba(src, dst, w)
-  let p
   x = 0
   wide = 1
   while x < w
@@ -132,7 +131,6 @@ private fn sws_rgb48_rgba(src, dst, w)
     x +%= 1
 
 private fn sws_rgba_rgb48(src, dst, w)
-  let p
   x = 0
   wide = 0
   while x < w
@@ -213,7 +211,6 @@ private fn sws_row(src, edit dst, from to w y lanes)
   invoke sws_rgba_ya16(src, dst, n) ?
 
 fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lanes) -> written
-  let sr dr read end
   guard lanes == 1 else four_lanes
   goto dimensions
   four_lanes:

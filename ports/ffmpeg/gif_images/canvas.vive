@@ -8,7 +8,6 @@ bytefields GifPrevious 16 method:u8@0 x:u16le@2 y:u16le@4 width:u16le@6 height:u
 places: word
 
 fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit saved:mutbytes, left top w h, colors:bytes, alpha global key method)
-  let at
   n = canvas.len
   if key != 0
     cell = 4
@@ -109,7 +108,6 @@ private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   done:
 
 fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace, indices palette:bytes, alpha)
-  let y at
   y = gif_display_y(ordinal, height, interlace)?
   absolute = top + y
   n = canvas.len

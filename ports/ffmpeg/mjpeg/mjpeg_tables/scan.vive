@@ -25,7 +25,6 @@ private fn jpeg_scan_tag(src, edit pos byte)
 # MJPEG and MXPEG both call this on the remaining packet. An absent marker
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
 fn jpeg_find_marker(src) -> used marker
-  let hit
   n = src.len
   start = 0
   tag = 0
@@ -50,7 +49,7 @@ fn jpeg_find_marker(src) -> used marker
 # following ordinary marker is left for the outer frame parser.
 signature unescape_signature(src, edit dst:mutbytes, padding) -> used written
 fn jpeg_unescape: unescape_signature
-  let hit copied
+  let copied
   n = src.len
   start = 0
   out = 0
@@ -92,7 +91,6 @@ arithmetic checked
 # JPEG-LS drops one stuffed bit after FF. The output can therefore be
 # unaligned when the next run of verbatim bytes arrives.
 fn jpeg_unescape_ls: unescape_signature
-  let hit
   n = src.len
   start = 0
   bits = 0

@@ -18,7 +18,6 @@ private fn bmp_rle_byte(src, edit pos value)
   value = 0
 
 private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
-  let n width op value count end at i shift nibble delta
   n = src.len
   width = row.len
   op = 0
@@ -141,7 +140,7 @@ private fn bmp_rle_run(edit row, edit at, count unit big color)
     at +%= unit
 
 private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason code)
-  let n capacity unit width rest op count span at end next color copied
+  let rest copied
   if depth == 4
     bmp_rle4_line(..) ?
     return

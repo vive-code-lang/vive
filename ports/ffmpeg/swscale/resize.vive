@@ -107,7 +107,7 @@ private fn resize_point_row(src, edit dst, fmt sw dw xs bpp)
     x +%= 1
 
 fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
-  let srow drow read end bpp xs ys pos
+  let xs ys pos
   guard filter <= 2
   static for field in [sw, sh, dw, dh]
     guard field <= 8192

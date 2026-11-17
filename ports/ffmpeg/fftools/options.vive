@@ -39,7 +39,7 @@ private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:wo
 # Roles: unknown, named group, flag, required argument, optional exit argument.
 # add_option's value selects the next argv entry (2), true (1) or false (0).
 private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status:word
-  let next a b c role flag matched neg
+  let a b c role matched neg
   invoke read_token(host, i, a, b, c) else invalid
   next = i + 1
   guard a == 45 -> dash, output

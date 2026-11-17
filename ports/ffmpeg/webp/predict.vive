@@ -85,7 +85,6 @@ private fn webp_prediction(mode left top corner right) -> pred
 arithmetic wrapping
 
 fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
-  let pred
   stride = w << 2
   across = 1 << tile
   across = across + w - 1

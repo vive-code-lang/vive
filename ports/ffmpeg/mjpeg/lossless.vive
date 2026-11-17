@@ -5,7 +5,6 @@ places: word
 # T.81 Annex H. One signed Huffman residual reconstructs one transformed
 # sample. Coded padding remains in a small row ring until its MCU is done.
 private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
-  let cols rows offset
   at = index +% 360
   offset = state[at]?
   at = index +% 364
@@ -16,7 +15,6 @@ private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
   address = row *% cols +% x +% offset
 
 private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pred)
-  let start_y vf n code a b c precision pt
   at = 0
   start_y = state[85]?
   n = state[67]?
@@ -74,7 +72,6 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
 arithmetic wrapping
 
 fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos byte left)
-  let dc precision pt width height
   at = base + 4
   dc = state[at]?
   category = 0
@@ -125,7 +122,6 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
 # FFmpeg's 9-bit lossless RGB uses a reversible Y, B-G, R-G transform.
 # Its native packed views are BGR24 and ABGR. Alpha is the fourth component.
 fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
-  let n precision pt width
   at = 0
   n = state[2]?
   width = state[0]?

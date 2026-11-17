@@ -158,7 +158,7 @@ private fn line8: line4_signature
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
 private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
-  let unit val
+  let unit
   pixel_size(..) ?
   if side != 4
     guard side == 8
@@ -283,7 +283,7 @@ private fn group_position(offsets:bytes, index low limit) -> at
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
 fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind) -> out
-  let unit at first count
+  let unit first count
   pixel_size(..) ?
   paired = kind == 5
   if paired == 1
@@ -395,7 +395,6 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
   v3 = diffab + diffcd
 
 private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
-  let result
   result = val * qmul
   result += bias
   sar(result, result, shift, 32)

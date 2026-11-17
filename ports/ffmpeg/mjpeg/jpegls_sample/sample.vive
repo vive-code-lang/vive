@@ -155,7 +155,7 @@ private fn jls_interrupt_sample(job left above shift exponent near maxval span) 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
 fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
-  let q0 q1 q2 p0 p1 p2 x y z count exponent
+  let q0 q1 q2 p0 p1 p2 x y z exponent
   n = dst.len
   index = prior_index
   at = 0

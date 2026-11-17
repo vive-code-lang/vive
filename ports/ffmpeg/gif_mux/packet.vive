@@ -35,7 +35,7 @@ fn gif_delay_position(src:bytes, at) -> offset
 # Plan writes before FFmpeg releases the preceding packet. On a bad first
 # application block the original writer has already emitted the screen header.
 fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
-  let extra found
+  let extra
   n = src.len
   head = 0
   start = 0

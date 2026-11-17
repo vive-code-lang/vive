@@ -73,7 +73,7 @@ private fn publish(take item:ReadyChunk, samples) -> status
 # On success ready owns exactly one output reference. The input slice or the
 # staged buffer can remain with the BSF for a later invocation.
 fn rechunk_filter(job samples width pad silence_class eof) -> status
-  let inbytes staged op count rc
+  let inbytes staged op count
   let fill, ready:ReadyChunk
   target = samples *% width
   loop:

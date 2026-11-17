@@ -84,7 +84,6 @@ fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts 
 # reference picture has no preceding reference PTS; use one packet duration.
 # INT64_MIN is AV_NOPTS_VALUE. All arithmetic on timestamps uses signed bits.
 fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate channels scale) -> dts duration reference
-  let scaled
   clock = pts
   span = dt
   last = previous
@@ -147,7 +146,6 @@ fn probe_audio_fill(edit stamp dt, initial leading, edit clock) -> pts duration 
 # Positive container sizes and sample timestamps must fit signed presentation
 # time. Share the checked libavutil rounding used by the native CLI.
 fn probe_rescale(value factor divisor) -> out
-  let scaled
   guard value <= 0x7fffffffffffffff
   nearest = 5
   scaled = av_rescale_rnd(value, factor, divisor, nearest)?

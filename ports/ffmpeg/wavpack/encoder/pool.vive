@@ -17,7 +17,6 @@ private fn project_slot(job kind row channel) -> slot
 
 
 private fn fit_pool_slot(job kind row channel bytes invalid nomem) -> code
-  let slot
   slot = project_slot(job, kind, row, channel)?
   code = wv_fit_work_plane(slot, bytes, invalid, nomem)?
 
@@ -73,7 +72,6 @@ fn wv_search_planes(job flags samples invalid nomem) -> code
   code = status
 
 private fn drop_slot(job kind row channel)
-  let slot
   slot = project_slot(job, kind, row, channel)?
   wv_release_work_plane(slot)?
 

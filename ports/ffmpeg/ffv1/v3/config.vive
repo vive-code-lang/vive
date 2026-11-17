@@ -101,7 +101,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     at += 1
 
 fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
-  let contexts crc stop
+  let stop
   guard write <= 1
   zero = 0
   fill = 128

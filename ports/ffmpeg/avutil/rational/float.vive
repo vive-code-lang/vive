@@ -29,7 +29,7 @@ private fn rat_floor(bits) -> result
   result = 0 -% whole
 
 fn av_d2q(bits max) -> n d
-  let raw integer exact, value scale half product biased:f64
+  let exact, value scale half product biased:f64
   mag = bits & 0x7fffffffffffffff
   if 0x7ff0000000000000 >= mag
     guard 0x41e0000000400000 >= mag else infinity
@@ -91,7 +91,7 @@ private fn rat_scale(n d shift) -> out
 # This public function returns unsigned binary32 bits. Preserve FFmpeg's
 # zero, 0/0, signed-part and infinity branches before integer normalization.
 fn av_q2intfloat(edit n d) -> out
-  let ln ld first scaled, sample:f32
+  let ln ld, sample:f32
   sign = 0
   if d >= 0x8000000000000000
     static for field in [d, n]

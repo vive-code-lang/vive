@@ -31,7 +31,7 @@ fn ffv3_reset(bank, initial:bytes, coder contexts) -> used
 # Both directions traverse columns in the same order. For decode, row[x]
 # still contains the second previous line until this column is reconstructed.
 private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, row:mutbytes, top older:bytes, w bits write)
-  let pred ctx sign diff
+  let pred ctx sign
   x = 0
   big = 0
   signed = 1

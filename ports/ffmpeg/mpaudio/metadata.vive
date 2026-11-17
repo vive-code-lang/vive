@@ -129,7 +129,6 @@ fn mp3_clock(samples rate) -> ticks
 # version transition. The fourth consecutive new header confirms the change.
 # PCM still carries its actual current rate. No packet payload is inspected.
 fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> shape nextWait active following
-  let clock
   guard waiting <= 3
   header = (packet.u32be[0]) & 0xfffe0c00
   wait = waiting

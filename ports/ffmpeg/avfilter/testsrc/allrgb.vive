@@ -27,7 +27,6 @@ private foreign trusted nounwind proc send_frame c ff_vive_allrgb_send in ctx:wo
 places: word
 
 fn allrgb_init(ctx rate_num rate_den)
-  let side
   side = allrgb_side()?
   invoke start(ctx, side, side, 1, rate_den, rate_num, 0, 0) ?
 
@@ -36,7 +35,6 @@ fn allrgb_config(link width height)
   invoke publish_config(link, width, height) ?
 
 fn allrgb_paint(frame)
-  let side
   side = allrgb_side()?
   bytes = side *% 3
   row = 0

@@ -25,8 +25,7 @@ private fn flac_uint(src, edit pos, octets) -> value
 
 # Read the independently bounded 42-byte magic and mandatory first STREAMINFO.
 fn flac_stream_fields(src) -> channels rate bps maxBlock header
-  let raw len minBlock bound minFrame maxFrame
-  let hz ch bits
+  let minBlock bound minFrame maxFrame
   n = src.len
   guard 42 <= n
   at = 0
@@ -64,7 +63,7 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header
 
 # This entry checks all metadata boundaries before publishing the four words.
 fn flac_stream_info(src, edit info:mutbytes) -> out
-  let len maxBlock rate channels bps
+  let maxBlock rate channels bps
   n = info.len
   guard 16 <= n
   channels, rate, bps, maxBlock, header = flac_stream_fields(src)?
@@ -200,7 +199,6 @@ fn flac_crc16(src, start stop seed) -> out
   out = acc
 
 fn flac_frame_footer(src, start footer) -> out
-  let crc stored
   pos = footer
   width = 2
   stored = flac_uint(src, edit pos, width)?
@@ -306,7 +304,6 @@ end
 # This scalar form lets the packet decoder validate before it touches PCM.
 # Number is a frame number for fixed blocks, or a sample number otherwise.
 fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assignment strategy number first
-  let count num crc
   guard 1 <= rate, rate <= 0xfffff, 4 <= bps, bps <= 32, 16 <= maxBlock, maxBlock <= 65535
   pos = start
   width = 2

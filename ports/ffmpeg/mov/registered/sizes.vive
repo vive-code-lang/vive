@@ -7,7 +7,6 @@ places: word
 # FFmpeg owns the allocation. This single call fills all entries and adds their
 # byte sizes to the track total, with the same signed-64 upper bound.
 fn mov_unpack_sizes(src:bytes, dst:mutbytes, count bits big previous) -> total
-  let value
   i = 0
   zero = 0
   sum = previous

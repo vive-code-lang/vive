@@ -21,7 +21,7 @@ fn ff_packet_take(take item) -> packet status flags
   unpack(item, ..)
 
 private fn finish(take item, corrupt) -> result
-  let packet status flags
+  let packet status
   ff_packet_take(..) ?
   flags &= corrupt ^ 0xffffffffffffffff
   stream = 0

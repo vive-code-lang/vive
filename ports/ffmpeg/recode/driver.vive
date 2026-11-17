@@ -9,7 +9,7 @@ places input:RecodeInput
 # Feed the two codecs in one process. The decoder is closed on both exits.
 # On source failure the output is still usable; fatal=1 forbids further writes.
 private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
-  let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index, why, issue, source_ok
+  let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index, why, issue
   source_ok = 1
   read:
   guard accepted == limit -> close_active, read_packet

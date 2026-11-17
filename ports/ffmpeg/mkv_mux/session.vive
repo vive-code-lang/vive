@@ -118,7 +118,7 @@ private fn mkv_one(edit writer, track)
   fail
 
 private fn mkv_drain_held(edit writer, video_done audio_done) -> completed
-  let hv ha vd ad vlast alast action
+  let hv ha vd ad vlast alast
   loop:
   hv, ha, vd, ad, vlast, alast = mkv_heads(edit writer)?
   if hv != 0

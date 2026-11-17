@@ -7,7 +7,7 @@ places: word
 places out:mutbytes
 
 private fn scc_field(edit out, pos val, edit next)
-  let sign mag p end
+  let end
   sign = val >> 63
   p = pos
   mag = val

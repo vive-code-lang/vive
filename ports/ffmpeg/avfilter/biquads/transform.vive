@@ -14,7 +14,7 @@ private fn put_tap(edit table:mutbytes, index big, edit value:f64)
   write_u64_order(table, index, big, word)?
 
 fn biquad_normalize(edit a b:mutbytes, normalize big)
-  let mag, a0 a1 a2 b0 b1 b2 den num factor:f64
+  let a0 a1 a2 b0 b1 b2 den num factor:f64
   static for field in [a, b]
     n = field.len
     guard 24 <= n

@@ -24,7 +24,6 @@ private fn vp8_adjust(img, at delta)
 
 # One filter sample, with q0 at the supplied edge and step normal to it.
 private fn vp8_filter_sample(edit img, edge step threshold interior hev simple outer)
-  let dq
   at = edge -% step
   p0 = img[at]
   at -%= step
@@ -119,7 +118,6 @@ fn vp8_filter_edge(edit img, edit edge, normal along length threshold interior h
   written = length
 
 private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple inner)
-  let done
   base = my * dim * stride
   at = mx * dim
   base += at

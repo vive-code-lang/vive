@@ -108,7 +108,6 @@ fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only) -> 
 
 # Skip untouched zero blocks in the standalone raster.
 fn vp8_add_block(edit image coeff:mutbytes, stride x y)
-  let n
   at = 0
   scan:
   val = coeff.u64le[at]

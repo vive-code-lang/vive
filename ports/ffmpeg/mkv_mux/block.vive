@@ -122,7 +122,6 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
 # Produce the prefix; packet payloads follow verbatim without being copied
 # into this staging array. Only key frames receive the keyframe bit.
 fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
-  let relative
   guard 1 <= track, key <= 1
   relative = mkv_relative(pts, base)?
   width = 0

@@ -122,7 +122,7 @@ fn mkv_pick(src:bytes, start end track video audio allTracks stamp) -> emit
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
 fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
-  let tn stamp keyval blk at stop dt mode selected pad
+  let tn stamp keyval blk at stop dt mode pad
   n = src.len
   guard segmentEnd <= n, cursor <= segmentEnd, allTracks <= 1, video != audio
   static for field in [tag, a, b, open, top]

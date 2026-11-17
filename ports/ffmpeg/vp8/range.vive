@@ -46,7 +46,6 @@ fn vp8_bit(src, edit state, prob) -> bit
 
 signature vp8_signature(src, edit state, width) -> value
 fn vp8_literal: vp8_signature
-  let bit
   v = 0
   n = width
   p = 128
@@ -60,7 +59,6 @@ fn vp8_literal: vp8_signature
 
 # Conditional signed integers use a presence bit, magnitude, and sign.
 fn vp8_optional_signed: vp8_signature
-  let present mag sign
   prob = 128
   present = vp8_bit(src, edit state, prob)?
   if present == 0

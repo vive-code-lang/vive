@@ -82,7 +82,6 @@ fn mkv_track_audio_rate(src, start stop) -> outRate
 # A/V demux clocks are in Segment ticks; decoders consume priming in samples.
 # cursor..end contains the just-returned TrackEntry and any preceding siblings.
 fn mkv_track_timing(src, cursor end scale rate) -> delayNs delayTicks skipSamples prerollNs prerollSamples
-  let ticks samples seekRate
   id = 0xae
   static for field in [start, stop, zero, ns]
     field = 0

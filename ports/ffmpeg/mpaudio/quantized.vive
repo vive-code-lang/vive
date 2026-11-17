@@ -8,7 +8,7 @@ places: word
 # Decode one band of big_values pairs. Zero books need no input bits, even
 # when they cover all 576 frequencies. Positions are local until success.
 private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes, edit at)
-  let next x y
+  let next
   while pairs != 0
     next, x, y = mp3_huff_pair(src, pos, limit, book)?
     pos = next
@@ -27,7 +27,7 @@ private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes,
 # copied from caller-owned work to out. work may change on failure.
 fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms coded
   let zero
-  let next packed published
+  let next published
   static for field in [work, out]
     n = field.len
     guard 1152 <= n

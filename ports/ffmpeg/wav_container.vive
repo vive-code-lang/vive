@@ -84,7 +84,6 @@ fn wav_ds64(src, size strict) -> left data samples rows
 # The ordered table includes occurrences of non-data chunks. ID ordering
 # across different names is unrestricted. Repeated names match by occurrence.
 private fn wav_match_entry(src, pos entries, edit used:owner, id) -> result
-  let mark
   i = 0
   posn = pos
   scan:
@@ -480,7 +479,6 @@ fn wav_validate_table(table:bytes) -> entries
   divmod(entries, id, pos, 12) ?
 
 fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
-  let amount
   if wire == 0xffffffffffffffff
     wav_eof_linear(tag)?
   if tag == 17

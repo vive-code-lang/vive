@@ -59,7 +59,6 @@ arithmetic wrapping
 # src and dst are strided native plane spans with explicit origins. tmp holds
 # the clipped horizontal pass, including the support of the vertical pass.
 fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
-  let pixel
   static for field in [w, h]
     guard 0 < field, field <= 16
   guard mx < 8, my < 8, linear <= 1

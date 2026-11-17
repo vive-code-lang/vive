@@ -73,7 +73,7 @@ fn ogg_page_need(src) -> need size
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
 fn ogg_page_info(src, strict) -> serial sequence flags granule segments last size
-  let need extent crc body final
+  let need extent body final
   need, extent = ogg_page_need(src)?
   guard 0 < extent
   version = src[4]
@@ -97,7 +97,7 @@ fn ogg_page_info(src, strict) -> serial sequence flags granule segments last siz
 # page, retain the prefix and request need bytes. A tolerant reader drops a
 # bad candidate's first byte and scans again, including inside its old body.
 fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segments last body examined
-  let skipped required extent
+  let required extent
   skipped = ogg_sync(src)?
   if skipped != 0
     guard strict == 0, scanned <= 65306, skipped <= (65306 -% scanned)
@@ -225,7 +225,6 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
 
 # The caller has filled the lacing table and body. Seal exactly that page.
 fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next
-  let crc
   cap = dst.len
   guard total <= cap, count <= 255, (count + 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
   guard flags <= 7
