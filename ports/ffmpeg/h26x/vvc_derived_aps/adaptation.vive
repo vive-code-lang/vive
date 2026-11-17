@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 adaptation parameter sets, adapted from FFmpeg (Nuo Mi, 2023).
+places: word
+arithmetic wrapping
+
+# The luma filter selects a transmitted row for every output class. Chroma
+# rows are already in output order. Cross-component signs encode powers of two.
+fn vvc_aps_coefficients magnitude sign clip order:bytes edit dst dst_clip:mutbytes rows columns remap exponential big
+  for row in 0..rows
+    source = row
+    if remap
+      source = Word(order[row])
+    for c in 0..columns
+      at = source * columns + c
+      to = row * columns + c
+      v = Word(magnitude[at])
+      if exponential
+        if v
+          v = 1 << (v - 1)
+      else
+        dst_clip[to] = clip[at]
+      coefficient = (1 - 2 * Word(sign[at])) * v
+      dst.u16(big)[to * 2] = coefficient & 65535
+
+fn vvc_aps_scaling copy predict reference dc delta scan_x scan_y:bytes edit matrix dc_out:mutbytes chroma scan_stride
+  for id in 0..28
+    log = if id < 2 then 1 else (if id < 8 then 2 else 3)
+    side = 1 << log
+    scan_at = log * scan_stride
+    wide_scan_at = 3 * scan_stride
+    row = id * 64
+    copied = Word(copy[id])
+    predicted = Word(predict[id])
+    back = Word(reference[id])
+    previous = id - back
+    active = chroma != 0 || id % 3 == 2 || id == 27
+    signalled = active && copied == 0
+    value = 0
+    if signalled && id >= 14
+      raw = Word(dc[id - 14])
+      sext v raw 8
+      value = v
+    if id >= 14
+      bias = 8
+      if copied != 0 || predicted != 0
+        bias = 16
+        if back
+          if previous >= 14
+            bias = Word(dc_out[previous - 14])
+          else
+            bias = Word(matrix[previous * 64])
+      dc_out[id - 14] = (value + bias) & 255
+    for i in 0..(side * side)
+      if signalled
+        nx = Word(scan_x[wide_scan_at + i])
+        ny = Word(scan_y[wide_scan_at + i])
+        if id < 26 || nx < 4 || ny < 4
+          # Only the low byte of the signed cumulative delta is observable.
+          value += Word(delta[row + i])
+      x = Word(scan_x[scan_at + i])
+      y = Word(scan_y[scan_at + i])
+      offset = y * side + x
+      bias = 8
+      if copied != 0 || predicted != 0
+        bias = 16
+        if back
+          bias = Word(matrix[previous * 64 + offset])
+      matrix[row + offset] = (value + bias) & 255
+
+extern c allocate_alf job -> allocated = ff_vive_vaps_new_alf
+extern c allocate_scaling job -> allocated = ff_vive_vaps_new_scaling
+extern c alf_syntax job -> luma chroma chroma_minus1 cb cr cb_minus1 cr_minus1 = ff_vive_vaps_alf_syntax
+extern c alf_count job bank count = ff_vive_vaps_alf_count
+extern c alf_rows job bank rows cols remap exponential = ff_vive_vaps_alf_rows
+extern c store_alf job id = ff_vive_vaps_publish_alf
+extern c store_lmcs job id = ff_vive_vaps_publish_lmcs
+extern c derive_scaling job = ff_vive_vaps_derive_scaling
+extern c store_scaling job id = ff_vive_vaps_publish_scaling
+
+fn vvc_aps_publish job present kind id invalid oom -> status
+  if present == 0 return invalid
+  if kind == 0
+    ok = allocate_alf(job)?
+    if ok == 0 return oom
+    luma, chroma, n, cb, cr, ncb, ncr = alf_syntax(job)?
+    if luma
+      alf_rows(job, 0, 25, 12, 1, 0)?
+    if chroma
+      alf_count(job, 1, n + 1)?
+      alf_rows(job, 1, n + 1, 6, 0, 0)?
+    alf_count(job, 2, ncb + 1)?
+    alf_count(job, 3, ncr + 1)?
+    if cb
+      alf_rows(job, 2, ncb + 1, 7, 0, 1)?
+    if cr
+      alf_rows(job, 3, ncr + 1, 7, 0, 1)?
+    store_alf(job, id)?
+  else if kind == 1
+    store_lmcs(job, id)?
+  else if kind == 2
+    ok = allocate_scaling(job)?
+    if ok == 0 return oom
+    derive_scaling(job)?
+    store_scaling(job, id)?
+  return 0
