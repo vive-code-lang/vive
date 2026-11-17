@@ -1,10 +1,9 @@
 --- a/libavformat/utils.c
 +++ b/libavformat/utils.c
-@@ -118,4 +118,26 @@
+@@ -118,4 +118,24 @@
      return append_packet_chunked(s, pkt, size);
  }
 +
-+#if (defined(CONFIG_LIBVIVE_APTX_DEMUX) && CONFIG_LIBVIVE_APTX_DEMUX) || (defined(CONFIG_LIBVIVE_PCM_FORMAT) && CONFIG_LIBVIVE_PCM_FORMAT)
 +#include <stdbool.h>
 +bool ff_vive_packet_read(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 +bool ff_vive_packet_publish(uint64_t, uint64_t, uint64_t);
@@ -24,6 +23,5 @@
 +    pkt->stream_index = (int)stream;
 +    return true;
 +}
-+#endif
  
  int av_filename_number_test(const char *filename)
