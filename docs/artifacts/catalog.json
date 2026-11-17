@@ -3564,5 +3564,14 @@
       "bytes": 227961,
       "source_revision": "195d4f1cc834c52021d619ad591943efa30c8fbd"
     }
+  ],
+  "logical-surface-declaration-families-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-declaration-families-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 806013,
+      "source_revision": "f330386946300d2c6b9c91f132c4d55035f9a936"
+    }
   ]
 }
