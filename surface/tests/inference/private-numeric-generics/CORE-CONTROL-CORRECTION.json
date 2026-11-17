@@ -1,0 +1,96 @@
+{
+  "schema": "private-numeric-generic-core-control-correction-1",
+  "status": "additive authored Source correction, UNRUN",
+  "original_profile_files_preserved": {
+    "core-control.vive": {
+      "git_blob": "cb421482d60e154864f8a0e5f1a602943d7906c6",
+      "sha256": "82e0b9e3c36c4819ed5db209e8355d50ad87e85c00d25adb70f9552fbf373880"
+    },
+    "max-word-core.vive": {
+      "git_blob": "29bdc98c54842f7b9ceea21d469a1169d181e282",
+      "sha256": "b1111fb311a9864a809e13d7b9a8adb79135a8683f7f6d6513b768a417d4d72a"
+    },
+    "CASES.json": {
+      "git_blob": "7e6981b697ee9929365392bef2e1749c3c437c80",
+      "sha256": "93e927bb28697945add85f881323abefbdd15d232dff1f224620f7f79e40c403"
+    },
+    "candidate.vive": {
+      "git_blob": "8ddb34e4176ed59e5018546912fb143db17856ce",
+      "sha256": "18fd1b89129cb2f00e92ec2d570f17b846dcc15671cf71146f1d3bb9b13b89c7"
+    },
+    "concrete-control.vive": {
+      "git_blob": "84c1b8e8b1f94dd6f6259fc333be89edcfad64dd",
+      "sha256": "2dcb28be64e1a9768b369e7fb0e48d1c6d73c9ba74b8cfbbcfc56bcb309194b1"
+    }
+  },
+  "baseline_revision": "87032dd6d46a63b06922f5a6af6174695d0b0f53",
+  "baseline_tools_source": "8a2ed37a653d1fe75983225554a6a7635797a984",
+  "original_failure": {
+    "receipt": "/tmp/vive-private-generics-baseline-20261117/summary.json",
+    "command": {
+      "label": "core-control.vive",
+      "argv": [
+        "/home/shahzad/~~/vive/surface/vive",
+        "api",
+        "/home/shahzad/~~/vive/surface/tests/inference/private-numeric-generics/core-control.vive",
+        "--core-library",
+        "/home/shahzad/~~/vive/surface/tests/inference/private-numeric-generics/max-word-core.vive"
+      ],
+      "exit": 2,
+      "expected": 0,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"source\":\"core-control.vive\",\"message\":\"Source result needs an Ok constructor\",\"line\":5,\"column\":1,\"code\":\"S_LIBRARY\"}}\n",
+      "seconds": 0.0483096829848364
+    }
+  },
+  "correction_source": "core-control-corrected.vive",
+  "reason": "Explicit Source provider prototypes require an Ok/Err result protocol. The frozen raw scalar prototype was unsupported (S_LIBRARY), not a failure of max_word Core or authority checks. Use the actual Result binding protocol; do not weaken the checker.",
+  "protocol": {
+    "private_Code": [
+      0,
+      0
+    ],
+    "raw_bindings": [
+      "raw_count:Result[Count,Code]=max_word",
+      "raw_byte:Result[Byte,Code]=max_word",
+      "raw_twin:Result[Twin,Code]=max_word"
+    ],
+    "scalar_wrappers": "each matches Ok(value) -> value, Err(_) -> literal0 in its exact nominal result",
+    "provider": "unchanged max-word-core.vive; existing source is success-only",
+    "error_limit": "Err fallback is explicit scalar Source policy; no observed Err, lifecycle, cleanup or callback claim."
+  },
+  "api": "same five public APIs and exact CASES.json/api_literal expected; private Code/raw helpers do not expand the public boundary",
+  "source_accounting": {
+    "original": {
+      "bytes_utf8": 612,
+      "physical_lines": 17,
+      "private_provider_bindings": 3,
+      "private_scalar_wrappers": 0,
+      "public_functions": 5
+    },
+    "corrected": {
+      "bytes_utf8": 1051,
+      "physical_lines": 36,
+      "added_private_domains": 1,
+      "private_provider_bindings": 3,
+      "private_scalar_wrappers": 3,
+      "public_functions": 5
+    },
+    "delta": {
+      "bytes_utf8": 439,
+      "physical_lines": 19
+    },
+    "limits": "All protocol/domain/wrapper bodies included. This is static bytes/physical lines only, not a source token/cost/performance measurement."
+  },
+  "future_gate": {
+    "expected_Source": "admit with exact unchanged max-word-core.vive; not run",
+    "expected_Core": "both inline/shared admit; not run",
+    "api": "equal CASES literal and candidate/concrete-control APIs",
+    "behavior": "same eight CASES positive literals; unchanged, not newly observed"
+  },
+  "limits": [
+    "Original frozen core-control.vive, candidate, concrete control, provider, CASES and baseline failure remain unchanged.",
+    "This is a fair-control repair using existing Source protocol, not generic implementation, grammar or numeric-policy change.",
+    "No target/build/C compilation/Git/tracked edit occurred while preparing this correction."
+  ]
+}
