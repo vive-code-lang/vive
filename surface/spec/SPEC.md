@@ -4619,9 +4619,13 @@ permitted. Equal Core carriers do not convert distinct Source nominals.
 
 Private finalizers retain their defining-module origin and cannot be invoked by
 an importing client. This profile grants neither provider rebinding authority nor
-a native owning ABI; helper export remains `S_ENTRY`. If a provider-result payload
-guard fails while the caller is storing the carrier, its selected cleanup occurs
-before helper entry; that case is not evidence of helper-owned validation.
+a native owning ABI; helper export remains `S_ENTRY`. Storing an opaque mapped
+carrier does not destructure or refine its scalar payload. Selected scalar fields
+are checked when destructuring binds them, before that match arm's body. An exact
+formal-return helper can relay the envelope without exposing those fields.
+The retained Code64 row therefore does not establish caller-before-helper
+validation; see the [causal correction](../../docs/research/stored-payload-guard-correction.md).
+Finite cleanup effects alone do not identify helper entry or guard timing.
 
 The [frozen packet](../tests/modules/incoming-owning-sums/CONTRACT.md) separates
 pre-implementation control/refusal receipts from implemented admission. The
@@ -4879,6 +4883,10 @@ file/event/terminal counts; supplemented host canaries are checked. Independent
 helper-entry timing, allocator counts and general native correctness remain
 unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
 merge has a separate 33-method pass. No whole-agent cost or performance gain follows.
+The [stored-payload causal correction](../../docs/research/stored-payload-guard-correction.md)
+supersedes historical Code64-before-relay descriptions: opaque formal return
+need not refine the scalar payload; the later selected match does. Frozen
+publications, effects, statuses and counts are retained unchanged.
 
 The separate [normal-editor follow-up](../tests/modules/public-envelope-returns/normal-tools/CONTRACT.md)
 passes at `be4925d9a`: 39 expected statuses (37 zero, two `E_STALE` refusals2).

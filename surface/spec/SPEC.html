@@ -3966,9 +3966,13 @@ to one new binding; the old name cannot be reused, and no second consumption is
 permitted. Equal Core carriers do not convert distinct Source nominals.</p>
 <p>Private finalizers retain their defining-module origin and cannot be invoked by
 an importing client. This profile grants neither provider rebinding authority nor
-a native owning ABI; helper export remains <code>S_ENTRY</code>. If a provider-result payload
-guard fails while the caller is storing the carrier, its selected cleanup occurs
-before helper entry; that case is not evidence of helper-owned validation.</p>
+a native owning ABI; helper export remains <code>S_ENTRY</code>. Storing an opaque mapped
+carrier does not destructure or refine its scalar payload. Selected scalar fields
+are checked when destructuring binds them, before that match arm's body. An exact
+formal-return helper can relay the envelope without exposing those fields.
+The retained Code64 row therefore does not establish caller-before-helper
+validation; see the <a href="../../docs/research/stored-payload-guard-correction.md">causal correction</a>.
+Finite cleanup effects alone do not identify helper entry or guard timing.</p>
 <p>The <a href="../tests/modules/incoming-owning-sums/CONTRACT.md">frozen packet</a> separates
 pre-implementation control/refusal receipts from implemented admission. The
 finite gate at <code>c1db61819</code> (tools <code>7e9e230ad</code>) passes 52 Reference and 104 native
@@ -4191,7 +4195,11 @@ retained contexts, not new independent histories. The writer actor observes fini
 file/event/terminal counts; supplemented host canaries are checked. Independent
 helper-entry timing, allocator counts and general native correctness remain
 unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
-merge has a separate 33-method pass. No whole-agent cost or performance gain follows.</p>
+merge has a separate 33-method pass. No whole-agent cost or performance gain follows.
+The <a href="../../docs/research/stored-payload-guard-correction.md">stored-payload causal correction</a>
+supersedes historical Code64-before-relay descriptions: opaque formal return
+need not refine the scalar payload; the later selected match does. Frozen
+publications, effects, statuses and counts are retained unchanged.</p>
 <p>The separate <a href="../tests/modules/public-envelope-returns/normal-tools/CONTRACT.md">normal-editor follow-up</a>
 passes at <code>be4925d9a</code>: 39 expected statuses (37 zero, two <code>E_STALE</code> refusals2).
 It narrows the imported policy Guard, preserves both client APIs, rejects old

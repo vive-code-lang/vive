@@ -380,6 +380,10 @@ At `e7be1a941` / tools `9d5c39fa4`, finite main observations pass 104 Reference 
 208 native, with a separate private-client-helper subset 6 / 12. The writer actor
 observes finite file/event/terminal counts and supplemented host canaries; this is
 not independent helper-entry/allocator evidence or a general native theorem.
+Historical Code64-before-helper descriptions are corrected separately: opaque
+stored transfer/return need not refine scalar fields; selected Source match
+bindings do. The [causal correction](../../docs/research/stored-payload-guard-correction.md)
+changes no Core representation, ABI, recorded observation or native theorem.
 Corrected focused33, full2856 and postmerge focused33 retain separate provenance.
 The separate S-MODULE-020 normal-editor transaction at `be4925d9a` records
 39 expected statuses, including two `E_STALE` refusals. Its actual saved-phase

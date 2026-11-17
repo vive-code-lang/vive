@@ -36,3 +36,9 @@ lane. Phase publication oracles explicitly froze after normal/Core admission and
 before native replay. [Immutable editor evidence](../../../../docs/research/results/public-policy-editor-linux-20261117.json) is release/download/restore verified. This bounded result
 establishes no general editor correctness, captured-worker/facts-basis authority,
 whole-agent cost, current full suite or native theorem.
+
+The [stored-payload causal correction](../../../../docs/research/stored-payload-guard-correction.md)
+supersedes historical Code64-before-helper descriptions in the frozen packet,
+receiver prose and retained result metadata. Recorded words, actor effects,
+statuses and qualification counts are unchanged; opaque stored transfer itself
+does not refine selected scalar fields.

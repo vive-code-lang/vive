@@ -78,8 +78,12 @@ Freeze literal outcomes and explicit-binding controls for six groups:
 4. Earlier scalar trap and observable scalar effects on both sides of the
    owning argument: no skipped, reordered or repeated evaluation. Freeze an
    independent trace; terminal counts alone do not prove helper entry/order.
-5. Malformed nested provider result such as Code64: selected Uncertain cleanup,
-   no successful temporary, no old Dirty or double cleanup.
+5. Malformed stored payload such as Code64: preserve the explicit-binding
+   control's actual guard location. An opaque provider/relay result can be
+   physically successful and require temporary custody before a later selected
+   match validates Code. No eager materialization-time payload check is implied.
+   Compare selected Uncertain cleanup, without old Dirty or double cleanup; see
+   the [causal correction](../../docs/research/stored-payload-guard-correction.md).
 6. Old-name reuse, duplicate take, wrong same-layout nominal, wrong mode and
    unsupported non-stored/split result refusals; preserve unchanged controls.
    Freeze semantic refusal first, not unobserved exact diagnostic precedence.

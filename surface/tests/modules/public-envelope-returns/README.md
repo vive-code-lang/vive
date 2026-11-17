@@ -34,3 +34,9 @@ retains original failures, corrected checks, full receipts and exact inputs. Gat
 traps happen before finish even for old post-match row IDs. Repetitions are not new
 histories; finite actor counts do not establish helper-entry timing, allocator/OS
 generality, a native theorem, deployment performance or whole-agent token gains.
+
+The [stored-payload causal correction](../../../../docs/research/stored-payload-guard-correction.md)
+supersedes historical Code64-before-helper descriptions in the frozen packet,
+receiver prose and retained result metadata. Recorded words, actor effects,
+statuses and qualification counts are unchanged; opaque stored transfer itself
+does not refine selected scalar fields.
