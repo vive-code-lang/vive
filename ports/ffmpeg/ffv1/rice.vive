@@ -80,12 +80,10 @@ fn ffv1_rice_put(value bits state available) -> wire length next
   invoke rice_fold(mapped, bits, v) ?
   signed = rice_flip(v, drift, count)?
   sar(sign, signed, 63, 64)
-  mapped = signed << 1
-  mapped ^= sign
+  mapped = signed << 1 ^ sign
   quotient = mapped >> k
   if quotient < 12
-    mask = 1
-    mask <<= k
+    mask = 1 << k
     code = mask - 1
     code = (mapped & code) + mask
     n = quotient + k + 1
@@ -113,9 +111,7 @@ private fn rice_suffix(src:bytes, start stop width) -> value
     avail = 8 -% avail
     select.le(n, left, avail, left, avail)
     byte >>%= avail -% n
-    mask = 1
-    mask <<%= n
-    mask -%= 1
+    mask = (1 <<% n) -% 1
     byte &= mask
     acc <<%= n
     acc +%= byte

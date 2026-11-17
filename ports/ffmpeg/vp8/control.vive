@@ -28,8 +28,7 @@ private fn vp8_segments: vp8_signature
       select.lt(width, i, 4, 7, 6)
       value = vp8_optional_signed(src, edit state, width)?
       value &= 65535
-      at = i << 1
-      at += 16
+      at = (i << 1) + 16
       cfg.u16le[at] = value
       drop(value)
       i += 1
@@ -68,8 +67,7 @@ private fn vp8_filter_header: vp8_signature
     drop(v)
     v = vp8_optional_signed(src, edit state, width)?
     v &= 65535
-    at = i << 1
-    at += 36
+    at = (i << 1) + 36
     cfg.u16le[at] = v
     i += 1
   until i >= 8
@@ -86,8 +84,7 @@ private fn vp8_quantizers: vp8_signature
   absolute = cfg[2]
   s = 0
   repeat
-    at = s << 1
-    at += 16
+    at = (s << 1) + 16
     q = cfg.u16le[at]
     sext(q, q, 16)
     select.eq(index, absolute, 0, base, 0)

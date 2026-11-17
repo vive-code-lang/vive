@@ -6,10 +6,8 @@ places src:bytes
 # FFmpeg exposes the register in byte-swapped form. The slice stores the
 # unreflected 0x04c11db7 polynomial's register in network order.
 private fn ffv1_swap32(v) -> out
-  a = v & 255
-  a <<%= 24
-  b = v & 0xff00
-  b <<%= 8
+  a = (v & 255) <<% 24
+  b = (v & 0xff00) <<% 8
   out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
 fn ffv1_slice_crc(src, size ref) -> out

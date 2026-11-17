@@ -180,8 +180,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   guard pitch & unit - 1 == 0
   origin = pitch * dim
   select.lt(origin, stride, 0x8000000000000000, 0, origin)
-  mask = 1 << depth
-  mask -= 1
+  mask = (1 << depth) - 1
   if mode == 2
     row = 0
     pos = 0
@@ -386,8 +385,7 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
   v3 = diffab + diffcd
 
 private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
-  result = val * qmul
-  result += bias
+  result = val * qmul + bias
   sar(result, result, shift, 32)
   invoke put_coeff(dst, at, unit, result) ?
 

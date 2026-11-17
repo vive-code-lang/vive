@@ -36,8 +36,7 @@ private fn ffv1_gray_init(q bank row top older, w key)
   guard 2560 <= n
   n = bank.len
   guard 5328 <= n
-  end = w +% 2
-  end <<%= 1
+  end = w +% 2 <<% 1
   n = row.len
   guard end <= n
   n = top.len
@@ -91,8 +90,7 @@ private fn ffv1_gray_edges(row top, w)
 
 private fn ffv1_gray_top(row:bytes, top, w)
   off = 0
-  end = w +% 1
-  end <<%= 1
+  end = w +% 1 <<% 1
   while off != end
     v = row.u16le[off +% 2]
     write top[edit off] u16le(v)
@@ -118,8 +116,7 @@ fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
     x = 0
     while x != w
       v = src[input]
-      offset = x +% 2
-      offset <<%= 1
+      offset = x +% 2 <<% 1
       row.u16le[offset] = v
       x +%= 1
       input +%= 1
@@ -165,8 +162,7 @@ fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> ke
     drop end, next, symbols
     x = 0
     while x != w
-      offset = x + 2
-      offset <<= 1
+      offset = x + 2 << 1
       v = row.u16le[offset]
       dst[output] = v
       x += 1
@@ -178,9 +174,7 @@ fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> ke
   if unused != 0
     n -= 1
     v = src[n]
-    need = 1
-    need <<= unused
-    need -= 1
+    need = (1 << unused) - 1
     v &= need
     guard v == 0
   key = kind

@@ -70,8 +70,7 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
     goto setup
   step = 1
   setup:
-  max = 1
-  max <<= bits
+  max = 1 << bits
   zero = 0
   origin = 0
   cell = 2
@@ -106,8 +105,7 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
       val = image.u16le[at]
       guard val < max
       fill:
-      off = x << 1
-      off += 4
+      off = (x << 1) + 4
       row.u16le[off] = val
       at += step
       x += 1
@@ -129,8 +127,7 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
     val = row.u16le[2]
     top.u16le[0] = val
     while x != w
-      off = x << 1
-      off += 2
+      off = (x << 1) + 2
       read top[edit off] u16le(prev)
       val = row.u16le[off]
       row.u16le[off] = prev

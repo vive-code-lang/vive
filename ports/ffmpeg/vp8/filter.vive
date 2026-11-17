@@ -135,8 +135,7 @@ private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple
       guard inner != 0 else next
       outer = 0
       apply:
-      limit = level << 1
-      limit += interior
+      limit = (level << 1) + interior
       at = outer << 2
       limit += at
       edge = offset * normal + base
@@ -165,8 +164,7 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
   v = cfg[6]
   guard v != 0 else clip
   ref = mb[21]
-  at = ref <<% 1
-  at +%= 36
+  at = (ref <<% 1) +% 36
   delta = cfg.u16le[at]
   sext(delta, delta, 16)
   level +%= delta
@@ -176,8 +174,7 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
     at = 44
     goto mode_delta
   v = mb[22]
-  at = v <<% 1
-  at +%= 44
+  at = (v <<% 1) +% 44
   mode_delta:
   delta = cfg.u16le[at]
   sext(delta, delta, 16)

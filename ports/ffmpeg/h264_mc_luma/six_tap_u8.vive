@@ -206,9 +206,7 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
   inner +%= next
   t = (lo +% hi) *% 20 +% 0x0004000000040000
   inner *%= 5
-  t = t -% inner +% outer +% rounding
-  t >>%= shift
-  t &= 0x00000fff00000fff
+  t = t -% inner +% outer +% rounding >>% shift & 0x00000fff00000fff
   min = t +% limit
   max = min -% 0x0000010000000100
   static for field in [min, max]
@@ -221,8 +219,7 @@ arithmetic wrapping
 
 fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
   let da db ha hb joined raw value
-  rounding = 1 << shift - 1
-  rounding *= 0x0000000100000001
+  rounding = (1 << shift - 1) * 0x0000000100000001
   tmp = 393216 >> shift
   limit = (0x80000000 - tmp) * 0x0000000100000001
   tmp &= 255

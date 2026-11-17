@@ -175,16 +175,14 @@ fn ffv3_get_prob(src, rc, probability) -> bit
 fn ffv3_put_bit(edit dst rc, table, bank, at bit)
   p = bank[at]
   ffv3_put_prob(edit dst, edit rc, p, bit)?
-  i = bit <<% 8
-  i +%= p
+  i = (bit <<% 8) +% p
   next = table[i]
   bank[at] = next
 
 fn ffv3_get_bit(src, edit rc, table, bank, at) -> bit
   p = bank[at]
   b = ffv3_get_prob(src, rc, p)?
-  i = b <<% 8
-  i +%= p
+  i = (b <<% 8) +% p
   next = table[i]
   bank[at] = next
   bit = b
@@ -242,8 +240,7 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
     i -%= 1
     select.le(at, i, 9, i, 9)
     at = at +% base +% 22
-    bit = abs >>% i
-    bit &= 1
+    bit = abs >>% i & 1
     ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
   if signed
     select.le(at, e, 10, e, 10)

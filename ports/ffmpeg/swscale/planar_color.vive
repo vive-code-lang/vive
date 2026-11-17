@@ -65,9 +65,7 @@ fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
   moff = 32768
   goto publish
   tv:
-  moff = mcy *% 326
-  moff -%= 26214400
-  moff +%= 32768
+  moff = mcy *% 326 -% 26214400 +% 32768
   goto publish
   publish:
   return mcy, mr, mb, mgu, mgv, moff
@@ -123,13 +121,11 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   y -= off
   y *= cy
   y += 2097152
-  r = v * rv
-  r += y
+  r = v * rv + y
   g = u * gu
   g += v * gv
   g += y
-  b = u * bu
-  b += y
+  b = u * bu + y
   # Stock accumulates in an unsigned C word, then clips its signed result.
   static for field in [r, g, b]
     sext(field, field, 32)
@@ -150,10 +146,8 @@ fn sws_rgb_write(dst:mutbytes, layout pos, edit rgb)
   if layout & 1
     red = rgb >> 16
     green = rgb & 65280
-    blue = rgb & 255
-    blue <<%= 16
-    rgb = red +% green
-    rgb +%= blue
+    blue = (rgb & 255) <<% 16
+    rgb = red +% green +% blue
   if layout <= 1
     dst.u24be[pos] = rgb
     return
