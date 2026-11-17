@@ -33,5 +33,4 @@ bool vfd_fill_spectrum(uint64_t, uint64_t);
 bool vfd_inverse(uint64_t, uint64_t);
 bool vfd_fill_taps(uint64_t, uint64_t);
 bool vfd_start_clock(uint64_t);
-bool vfd_trig(uint64_t, uint64_t *, uint64_t *);
 #endif

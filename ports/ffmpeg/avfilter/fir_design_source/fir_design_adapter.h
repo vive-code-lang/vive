@@ -123,14 +123,6 @@ bool vfd_start_clock(uint64_t host)
     return true;
 }
 
-bool vfd_trig(uint64_t bits, uint64_t *cosine, uint64_t *sine)
-{
-    const float phase = av_int2float(bits);
-    *cosine = av_float2int(cosf(phase));
-    *sine = av_float2int(sinf(phase));
-    return true;
-}
-
 static av_cold int config_output(AVFilterLink *out)
 {
     AudioFIRSourceContext *s = out->src->priv;

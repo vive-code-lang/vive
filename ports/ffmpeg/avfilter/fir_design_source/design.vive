@@ -12,6 +12,7 @@ private ambient at_most f32.le
 private ambient divide f32.div
 private ambient lerp f32.native_expr x0 * (x2 - x1) + x1
 private ambient position f32.native_expr (x0 - x1) / (x2 - x1)
+private ambient phase_parts f32.native_expr [cos(x0), sin(x0)]
 private ambient product f32.mul
 private ambient windowed f32.native_expr (x0 * x1) * x2
 
@@ -27,7 +28,6 @@ extern c fill_spectrum host size = vfd_fill_spectrum
 extern c inverse host size = vfd_inverse
 extern c fill_taps host size = vfd_fill_taps
 extern c start_clock host = vfd_start_clock
-extern c trig bits -> cosine sine = vfd_trig
 
 fn fir_design_init host count -> odd
   if count & 1 return count
@@ -68,7 +68,7 @@ private fn interpolate data:bytes index big edit fraction:f32 -> value:f32
 # Keeping the interval cursor also preserves the first matching point when
 # two adjacent frequencies coincide.
 fn fir_design_spectrum freq magnitudes phases:bytes edit spectrum:mutbytes, count bins big
-  let found, width bin x lo hi fraction mg ph cosv sinv real imag:f32
+  let found, width bin x lo hi fraction mg ph cosine sine real imag:f32
   invoke float_count bins width ?
   j = 1
   for i in 0..bins
@@ -87,16 +87,13 @@ fn fir_design_spectrum freq magnitudes phases:bytes edit spectrum:mutbytes, coun
     invoke position x lo hi fraction ?
     invoke interpolate magnitudes j big fraction mg ?
     invoke interpolate phases j big fraction ph ?
-    angle = ph.bits
-    trig angle cosine sine ?
-    fp.from_bits cosv cosine ?
-    fp.from_bits sinv sine ?
-    invoke product mg cosv real ?
-    invoke product mg sinv imag ?
+    invoke phase_parts ph cosine sine ?
+    invoke product mg cosine real ?
+    invoke product mg sine imag ?
     at = i << 3
     spectrum.u32(big)[at] = real.bits
     spectrum.u32(big)[at + 4] = imag.bits
-    drop bin, x, lo, hi, found, fraction, mg, ph, cosine, sine, cosv, sinv, real, imag
+    drop bin, x, lo, hi, found, fraction, mg, ph, cosine, sine, real, imag
 
 # Mirror the real part of the inverse transform around the middle tap.
 # The FFT provider leaves its output unscaled.
