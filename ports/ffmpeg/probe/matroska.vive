@@ -50,13 +50,11 @@ fn target(src, start stop) -> scope uid
   if value != 0
     kind = 3
     goto done
-  id = 0x63c4
-  invoke ebml_field src a b id 0 value ?
+  invoke ebml_field src a b 0x63c4 0 value ?
   if value != 0
     kind = 2
     goto done
-  id = 0x63c5
-  invoke ebml_field src a b id 0 value ?
+  invoke ebml_field src a b 0x63c5 0 value ?
   select.eq kind value 0 0 1
   done:
   return kind, value

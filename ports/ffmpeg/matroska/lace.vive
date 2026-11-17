@@ -146,8 +146,7 @@ fn laced_frames(src, start end mode channels allow time duration defaultNs scale
   out = count
 
 fn laces(src, start end mode channels allow time duration defaultNs scale, edit table:mutbytes) -> out
-  noDelay = 0
-  out = laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, noDelay, table)?
+  out = laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, 0, table)?
 
 arithmetic checked
 

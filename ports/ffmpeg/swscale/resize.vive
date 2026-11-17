@@ -134,8 +134,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   tmp = sw >> 1
   guard tmp < dw else matrix
   steps:
-  tmp = 1
-  bpp = sws_row_bytes(fmt, tmp)?
+  bpp = sws_row_bytes(fmt, 1)?
   rows:
   guard y < dh else done
   resize_index y ys sh pos?

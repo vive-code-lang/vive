@@ -379,8 +379,7 @@ fn flac_comment_mode(native, edit dst, channels exact) -> written
   written = out
 
 fn flac_comment(native, edit dst, channels) -> written
-  exact = 1
-  written = flac_comment_mode(native, edit dst, channels, exact)?
+  written = flac_comment_mode(native, edit dst, channels, 1)?
 
 fn flac_native_metadata(header:bytes, saved) -> length last keep
   let kind

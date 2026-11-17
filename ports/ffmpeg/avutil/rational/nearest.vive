@@ -30,10 +30,8 @@ namespace av
 fn nearer_q(n d an ad bn bd) -> near
   top = an * bd + (bn * ad)
   bottom = ad * bd << 1
-  mode = 3
-  up = rescale_rnd(top, d, bottom, mode)?
-  mode = 2
-  down = rescale_rnd(top, d, bottom, mode)?
+  up = rescale_rnd(top, d, bottom, 3)?
+  down = rescale_rnd(top, d, bottom, 2)?
   y = down ^ 9223372036854775808
   key = n ^ 9223372036854775808
   direction = 0

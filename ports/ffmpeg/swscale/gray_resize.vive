@@ -240,8 +240,7 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
   select.lt channels fmt 7 1 2
   scale = 16384
   sws_axis sw dw xs mode scale xplan px nx?
-  scale = 4096
-  sws_axis sh dh ys mode scale yplan py ny else drop_x
+  sws_axis sh dh ys mode 4096 yplan py ny else drop_x
   n = dw * sh
   owner.new mid n else drop_y
   channel = 0

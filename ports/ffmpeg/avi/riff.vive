@@ -120,8 +120,7 @@ fn rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
   den = source_rate *% dest_scale
   static for field in [num, den]
     guard field <= 0x7fffffffffffffff
-  near = 5
-  invoke av_rescale_rnd stamp num den near result ?
+  invoke av_rescale_rnd stamp num den 5 result ?
   guard result <= 0x7fffffffffffffff
   value = result
 

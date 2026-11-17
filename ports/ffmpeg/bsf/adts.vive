@@ -10,8 +10,7 @@ places dst:mutbytes
 # The three mixdown fields of an AAC program configuration element each
 # start with a presence bit. Their optional values have widths 4, 4 and 3.
 private fn pce_mix(packet, edit pos, width)
-  one = 1
-  flag = bits_read(packet, edit pos, one)?
+  flag = bits_read(packet, edit pos, 1)?
   if flag != 0
     pos +%= width
 
@@ -24,8 +23,7 @@ private fn pce_copy(packet, edit pos, edit dst, edit out, width)
 private fn adts_pce(packet, start, edit dst) -> consumed side
   body = (start <<% 3) +% 3
   pos = body +% 10
-  width = 21
-  counts = bits_read(packet, edit pos, width)?
+  counts = bits_read(packet, edit pos, 21)?
   five = counts >> 17
   static for index in [13, 9]
     k = counts >> index & 15

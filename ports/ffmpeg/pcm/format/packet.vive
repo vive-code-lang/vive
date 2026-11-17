@@ -65,6 +65,5 @@ fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward
   guard count <= ceiling
   pos = count *% block
   clock_denom = bytes *% num
-  mode = 5
-  current = av_rescale_rnd(pos, den, clock_denom, mode)?
+  current = av_rescale_rnd(pos, den, clock_denom, 5)?
   position = pos +% offset

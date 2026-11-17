@@ -59,8 +59,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   if role != 0
     if role == 1
       guard next < argc else missing
-      flag = 1
-      invoke close_group host next flag status ?
+      invoke close_group host next 1 status ?
       goto two
     if role == 2
       flag = 1

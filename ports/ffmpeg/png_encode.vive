@@ -69,8 +69,7 @@ fn chunk(edit chunk:mutbytes, kind size) -> written
 # Include the physical aspect-ratio default emitted for an untagged rawvideo
 # source. Indexed frames supply 256 RGB entries and an optional 256-entry tRNS.
 fn prefix(frame, edit dst:mutbytes, w h layout adam little) -> written
-  pred = 0
-  stride = plan(frame, w, h, layout, pred, adam)?
+  stride = plan(frame, w, h, layout, 0, adam)?
   cap = dst.len
   guard 54 <= cap
   dst.u64be[0] = 0x89504e470d0a1a0a

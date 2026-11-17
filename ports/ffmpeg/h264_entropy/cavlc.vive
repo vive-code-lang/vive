@@ -41,8 +41,7 @@ private fn group(nc maximum) -> group
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
 private fn level(src, edit pos, limit, edit suffix, first) -> level
-  cap = 28
-  prefix = h264_prefix(src, edit pos, limit, cap)?
+  prefix = h264_prefix(src, edit pos, limit, 28)?
   width = suffix
   if prefix < 15
     if prefix == 14
@@ -111,8 +110,7 @@ private fn positions(src, edit pos, limit maximum total) -> positions
 private fn levels(src, edit pos, limit maximum total ones i, edit suffix, edit block:mutbytes) -> positions
   if i != total
     if i < ones
-      width = 1
-      sign = h264_field(src, edit pos, limit, width)?
+      sign = h264_field(src, edit pos, limit, 1)?
       select.eq level sign 0 1 0xffffffffffffffff
       goto descend
     first = 0

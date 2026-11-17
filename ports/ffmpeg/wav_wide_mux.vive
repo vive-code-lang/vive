@@ -11,14 +11,12 @@ namespace wav
 
 fn rf64_header(edit dst, kind channels rate bits, edit mask, size) -> written
   guard 1 <= kind, kind <= 2
-  tag = 1
-  written = wide_header(edit dst, kind, tag, channels, rate, bits, edit mask, size)?
+  written = wide_header(edit dst, kind, 1, channels, rate, bits, edit mask, size)?
 
 # FFmpeg '-rf64': 0 never, 1 always, 2 auto. Auto reserves ds64 space in
 # JUNK if a seekable file still fits the regular 32-bit RIFF size.
 fn ffmpeg_header(edit dst, mode channels rate bits, edit mask, size) -> written
-  format = 1
-  written = ffmpeg_tag_header(edit dst, mode, format, channels, rate, bits, edit mask, size)?
+  written = ffmpeg_tag_header(edit dst, mode, 1, channels, rate, bits, edit mask, size)?
 
 fn ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) -> written
   let fmt
@@ -38,8 +36,7 @@ fn ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) 
     frame = (bits >> 3) *% channels
     divmod count tail size frame ?
     guard tail == 0
-    empty = 0
-    h = header_layout(edit dst, format, channels, rate, bits, edit mask, empty)?
+    h = header_layout(edit dst, format, channels, rate, bits, edit mask, 0)?
     dst.u32le[4] = 0xffffffff
     data32 = 0xffffffff
     if size < data32

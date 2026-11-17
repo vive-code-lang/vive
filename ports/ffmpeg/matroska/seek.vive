@@ -56,8 +56,7 @@ private fn cue_position(src:bytes, edit p, end track base limit, edit found offs
   p, id = next, 0xf7
   invoke ebml_field src a b id none num ?
   guard num == track else advance
-  id = 0xf1
-  invoke ebml_field src a b id none pos ?
+  invoke ebml_field src a b 0xf1 none pos ?
   guard pos < (limit - base) else advance
   pos += base
   invoke ebml_element src pos limit tag body stop open else advance
@@ -93,8 +92,7 @@ fn seek_cue(src:bytes, media track target) -> anchor floor dynamic
   guard a != 0 else finish
   p = after
   total += 1
-  id = 0xb3
-  invoke ebml_field src a b id none tick ?
+  invoke ebml_field src a b 0xb3 none tick ?
   guard tick <= 0x7fffffffffffffff
   cue_position(src, edit a, b, track, base, limit, edit found, edit offset)?
   guard found != 0 else advance

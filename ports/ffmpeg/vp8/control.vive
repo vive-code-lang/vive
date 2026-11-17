@@ -72,8 +72,7 @@ private fn filter_header: vp8_signature
 
 private fn quantizers: vp8_signature
   let ydc y2dc y2ac uvdc uvac
-  width = 7
-  base = literal(src, edit state, width)?
+  base = literal(src, edit state, 7)?
   width = 4
   static for field in [ydc, y2dc, y2ac, uvdc, uvac]
     field = optional_signed(src, edit state, width)?
@@ -106,8 +105,7 @@ private fn quantizers: vp8_signature
     clip(edit index, max)?
     index = vp8_ac_quant[index]
     index *= 155
-    factor = 100
-    divmod index width index factor ?
+    divmod index width index 100 ?
     index = max(index, 8)
     static for (source, offset, target) in [(uvdc, 117, vp8_dc_quant), (uvac, 127, vp8_ac_quant)]
       write cfg[edit at] u16le(index)

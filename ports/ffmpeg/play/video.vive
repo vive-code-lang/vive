@@ -30,8 +30,7 @@ fn window(width aspect_n aspect_d) -> display
     guard d == 0 else scaled
   d = n = 1
   scaled:
-  rnd = 5
-  result = av_rescale_rnd(width, n, d, rnd)?
+  result = av_rescale_rnd(width, n, d, 5)?
   guard result <= 2147483647
   result &= 0xfffffffffffffffe
   if result == 0

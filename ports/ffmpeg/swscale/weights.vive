@@ -251,8 +251,7 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
   scale = tmp
   goto scale_loop
   scaled:
-  tmp = 0x40000000000000
-  divmod fone rem tmp scale ?
+  divmod fone rem 0x40000000000000 scale ?
   divmod cutoff rem fone 500 ?
   largest, i = 1, dst
   while i

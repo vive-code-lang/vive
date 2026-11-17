@@ -133,5 +133,4 @@ fn decode_l: decode_signature
   plane .. ?
 
 fn decode_b: decode_signature
-  big = 1
-  out = plane(src, edit dst, big)?
+  out = plane(src, edit dst, 1)?

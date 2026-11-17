@@ -46,8 +46,7 @@ private fn ac3_size(code sr) -> total
     words = rate *% 3
     goto done
   words = rate *% 320
-  scale = 147
-  words = words / scale
+  words = words / 147
   words +%= code & 1
   done:
   total = words <<% 1
@@ -75,8 +74,7 @@ private fn eac3_map(packet, mode)
   until !channels
   flag = bsf_read_padded(packet, edit pos, width)?
   if flag != 0
-    width = 16
-    map = bsf_read_padded(packet, edit pos, width)?
+    map = bsf_read_padded(packet, edit pos, 16)?
     pairs = map & 0x674
     count = bit_count(edit pairs)?
     singles = bit_count(edit map)?
@@ -89,12 +87,10 @@ private fn ac3_header(packet) -> kind span
   # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
   guard packet.len < 268435392
   guard packet.u16be[0] == 0x0b77
-  at = 5
-  id = core_octet(packet, at)?
+  id = core_octet(packet, 5)?
   id >>= 3
   guard id <= 16
-  at = 4
-  ratecode = core_octet(packet, at)?
+  ratecode = core_octet(packet, 4)?
   sr = ratecode >> 6
   if id <= 10
     code = ratecode & 63

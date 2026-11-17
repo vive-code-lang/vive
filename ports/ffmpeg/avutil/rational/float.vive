@@ -79,8 +79,7 @@ private fn rat_scale(n d shift) -> out
     factor = 1 << shift
     return av_rescale_rnd(n, factor, d, round)?
   den = d << (0 - shift)
-  factor = 1
-  out = av_rescale_rnd(n, factor, den, round)?
+  out = av_rescale_rnd(n, 1, den, round)?
 
 # This public function returns unsigned binary32 bits. Preserve FFmpeg's
 # zero, 0/0, signed-part and infinity branches before integer normalization.

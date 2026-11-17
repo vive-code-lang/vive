@@ -156,8 +156,7 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   unit = 16384
   sws_axis_phase iw cw .. xp px nx ?
   drop target, step
-  dir = 0
-  sws_chroma_position location vsamp dir target else release_x
+  sws_chroma_position location vsamp 0 target else release_x
   sws_resize_step h ch step else release_x
   phase = target *% step
   phase >>= 7

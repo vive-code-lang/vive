@@ -78,8 +78,7 @@ fn sample_size(src, index count fixed bits) -> value
   guard index < count
   if fixed != 0
     return fixed
-  start = 12
-  value = size_field(src, start, index, bits)?
+  value = size_field(src, 12, index, bits)?
 
 arithmetic wrapping
 

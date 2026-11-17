@@ -95,8 +95,7 @@ private fn sample(src:bytes, i mode w packing) -> pixel
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
 private fn image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
-  i = 0
-  first = sample(src, i, mode, w, packing)?
+  first = sample(src, 0, mode, w, packing)?
   i, variable = 1, 0
   while i < count
     pixel = sample(src, i, mode, w, packing)?

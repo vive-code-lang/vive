@@ -44,8 +44,7 @@ fn info(src) -> kind width height maxval raster pixel_bytes
   guard src[pos] == 80
   token(src, pos, edit start, edit stop, edit next)?
   guard stop == 2
-  pos = 1
-  k = src[pos]
+  k = src[1]
   guard 49 <= k, k <= 54
   k -%= 48
   pos, w, h = next, 0, 0

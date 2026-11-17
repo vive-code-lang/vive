@@ -150,9 +150,8 @@ private fn find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
 private fn put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
   let raw mux, item:WaveInfoEntry, text:PackedBytes
   raw, mux = codes(edit id)?
-  zero = 0
   view = &entries
-  find view raw zero index else missing
+  find view raw 0 index else missing
   vector_swap_remove entries .. ?
   drop(item)
   goto append

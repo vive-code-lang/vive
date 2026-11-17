@@ -136,7 +136,6 @@ fn audio_fill(edit stamp dt, initial leading, edit clock) -> pts duration next
 # time. Share the checked libavutil rounding used by the native CLI.
 fn rescale(value factor divisor) -> out
   guard value <= 0x7fffffffffffffff
-  nearest = 5
-  scaled = av_rescale_rnd(value, factor, divisor, nearest)?
+  scaled = av_rescale_rnd(value, factor, divisor, 5)?
   guard scaled <= 0x7fffffffffffffff
   out = scaled

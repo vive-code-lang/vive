@@ -71,8 +71,7 @@ private fn initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write
   bank, kind = 0, 2
   invoke ffv3_io src dst rc defs state write kind bank flag ?
   if flag == 0
-    val = 128
-    invoke ffv3_fill initial off size val ?
+    invoke ffv3_fill initial off size 128 ?
     return
   at, kind = off, 1
   while at != end

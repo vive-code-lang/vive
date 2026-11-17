@@ -13,8 +13,7 @@ signature avc_signature(src, edit pos, limit, edit out)
 namespace avc
 
 private fn flag: avc_signature
-  one = 1
-  bit = h264_field(src, edit pos, limit, one)?
+  bit = h264_field(src, edit pos, limit, 1)?
   out = bit
 
 private fn ue: avc_signature
@@ -106,8 +105,7 @@ private fn vui(src, edit pos, limit profile, edit reorder)
   guard flag != 0 else no_restriction
   flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else overscan
-  n = 8
-  count = h264_field(src, edit pos, limit, n)?
+  count = h264_field(src, edit pos, limit, 8)?
   guard count == 255 else overscan
   pos += 32
   overscan:

@@ -13,8 +13,7 @@ private fn flac_end(src:bytes, edit pos) -> consumed
     invoke bits_read src pos gap padding ?
     guard padding == 0
   footer = pos >> 3
-  start = 0
-  consumed = flac_frame_footer(src, start, footer)?
+  consumed = flac_frame_footer(src, 0, footer)?
 
 # Undo interchannel decorrelation into the two private sample owners. Check
 # both complete planes before publishing a byte to the borrowed destination.

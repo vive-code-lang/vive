@@ -110,8 +110,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
       a += 1
       tree.u16le[0] = a
       return
-    width = 8
-    b = webp_read(src, edit pos, width)?
+    b = webp_read(src, edit pos, 8)?
     guard b < alphabet
     at = 64
     zero tree at?
@@ -120,8 +119,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     return
   n = 19
   zero lens n?
-  width = 4
-  v = webp_read(src, edit pos, width)?
+  v = webp_read(src, edit pos, 4)?
   n = v + 4
   drop(v)
   i, width = 0, 3
@@ -134,14 +132,12 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   until i >= n
   n = 19
   build_tree(lens, edit code, n)?
-  width = 1
   drop(flag)
-  flag = webp_read(src, edit pos, width)?
+  flag = webp_read(src, edit pos, 1)?
   if flag == 0
     tokens = alphabet
     goto decode
-  width = 3
-  v = webp_read(src, edit pos, width)?
+  v = webp_read(src, edit pos, 3)?
   width = (v << 1) + 2
   drop(v)
   v = webp_read(src, edit pos, width)?

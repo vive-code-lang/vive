@@ -83,8 +83,7 @@ private fn rate(src) -> rate
   read src[8] u16be(exponent) u64be(mantissa)
   guard 16383 <= exponent, exponent <= 16413, 0x8000000000000000 <= mantissa
   shift = 16446 - exponent
-  value = 1
-  mantissa += value << shift - 1
+  mantissa += 1 << shift - 1
   value = mantissa >> shift
   guard 1 <= value, value <= 0x7fffffff
   rate = value

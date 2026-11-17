@@ -303,8 +303,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   guard progressive == 1, chroma == 1, fps == 1 else other
   guard 32 <= info.len
   y4m_header .. ?
-  at = 28
-  invoke write_le32 info at range ?
+  invoke write_le32 info 28 range ?
   return first
   other:
   return 0

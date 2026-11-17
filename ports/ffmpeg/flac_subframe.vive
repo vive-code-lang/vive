@@ -118,14 +118,12 @@ arithmetic wrapping
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
 private fn residual(src, edit pos, count order, edit samples)
-  width = 2
-  method = bits_read(src, edit pos, width)?
+  method = bits_read(src, edit pos, 2)?
   guard method <= 1
   param_bits = 4 + method
   escape = 1 << param_bits
   escape -= 1
-  width = 4
-  po = bits_read(src, edit pos, width)?
+  po = bits_read(src, edit pos, 4)?
   parts = 1 << po
   guard (count & parts - 1) == 0
   part_size = count >> po
@@ -136,8 +134,7 @@ private fn residual(src, edit pos, count order, edit samples)
   partition:
   param = bits_read(src, edit pos, param_bits)?
   if param == escape
-    width = 5
-    literal = bits_read(src, edit pos, width)?
+    literal = bits_read(src, edit pos, 5)?
     if i != end_pos
       repeat
         value = bits_signed(src, edit pos, literal)?
@@ -273,12 +270,10 @@ namespace flac
 
 private fn lpc(edit src, edit pos, count, edit order, edit samples, bias span_size)
   let coeff, coeffs:owner
-  field = 4
-  prec = bits_read(src, edit pos, field)?
+  prec = bits_read(src, edit pos, 4)?
   guard prec < 15
   prec += 1
-  field = 5
-  shift = bits_read(src, edit pos, field)?
+  shift = bits_read(src, edit pos, 5)?
   guard shift <= 15
   owner.new coeffs order ?
   i = 0

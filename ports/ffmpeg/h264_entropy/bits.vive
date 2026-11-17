@@ -25,8 +25,7 @@ fn prefix(src, edit pos, limit cap) -> zeros
   zeros = bits_unary_bounded(src, edit pos, maximum)?
 
 fn code_num(src, edit pos, limit) -> value
-  cap = 63
-  zeros = prefix(src, edit pos, limit, cap)?
+  zeros = prefix(src, edit pos, limit, 63)?
   suffix = field(src, edit pos, limit, zeros)?
   base = (1 <<% zeros) -% 1
   value = base +% suffix

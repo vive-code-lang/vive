@@ -153,8 +153,7 @@ fn scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, block
   guard part <= raw, bits <= raw
   end = pos +% bits
   limit = pos +% part
-  width = 0
-  value = bits_read_bounded(src, edit end, limit, width)?
+  value = bits_read_bounded(src, edit end, limit, 0)?
   drop(value)
   at, groups = 0, 4
   repeat

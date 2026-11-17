@@ -25,18 +25,15 @@ fn entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   invoke webp_read src pos width flag ?
   tile = cache = 0
   if flag != 0
-    width = 4
-    invoke webp_read src pos width v ?
+    invoke webp_read src pos 4 v ?
     guard v in 1..12
     cache = v
     drop(v)
   guard main != 0 else complete
-  width = 1
   drop(flag)
-  invoke webp_read src pos width flag ?
+  invoke webp_read src pos 1 flag ?
   guard flag != 0 else complete
-  width = 3
-  invoke webp_read src pos width v ?
+  invoke webp_read src pos 3 v ?
   tile = v +% 2
   complete:
   next, cache_bits, tile_bits = pos, cache, tile

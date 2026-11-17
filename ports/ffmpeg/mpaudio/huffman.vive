@@ -13,8 +13,7 @@ namespace mp3
 private fn huff_tree(src, edit pos, limit book) -> symbol
   at, node = pos, book
   invoke mp3_huff_root node ?
-  width = 0
-  bit = bits_read_bounded(src, edit at, limit, width)?
+  bit = bits_read_bounded(src, edit at, limit, 0)?
   drop(bit)
   width = 1
   while node < 32768
@@ -40,8 +39,7 @@ private fn signed_magnitude(src, edit pos, limit linbits, edit magnitude) -> sig
     extra = bits_read_bounded(src, edit at, limit, linbits)?
     magnitude +%= extra
   guard magnitude != 0 else done
-  width = 1
-  sign = bits_read_bounded(src, edit at, limit, width)?
+  sign = bits_read_bounded(src, edit at, limit, 1)?
   guard sign != 0 else done
   magnitude = 0 -% magnitude
   done:

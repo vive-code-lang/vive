@@ -186,7 +186,6 @@ fn demux(src:bytes, edit info:mutbytes) -> written
     at = offset
     invoke write_le32 info at source ?
   if 28 <= capacity
-    at = 24
-    invoke write_le32 info at mask ?
+    invoke write_le32 info 24 mask ?
     return 28
   return 24

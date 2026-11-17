@@ -28,8 +28,7 @@ fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_imag
   let total
   write dst[8] u32be(seq, fw, fh, x, y) u16be(num, den)
   write dst[32] u8(dispose, blend)
-  data = 8
-  invoke apng_control dst data w h default_image ?
+  invoke apng_control dst 8 w h default_image ?
   kind, n = 0x6663544c, 26
   invoke png_encode_chunk dst kind n total ?
   written = total

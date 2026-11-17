@@ -38,10 +38,9 @@ private fn store_sample(dst, i cell big, edit v)
   dst.u32be[off] = v
 
 private fn quant(q, group a b big) -> v
-  two = 2
   slot = a - b & 255
   slot += group << 8
-  v = sample(q, slot, two, big)?
+  v = sample(q, slot, 2, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
 fn pixel(q, big left lt top rt ll tt) -> prediction context

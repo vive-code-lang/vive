@@ -130,12 +130,10 @@ signature filter_signature(option) -> status
 namespace bsf_filter
 
 fn chomp: filter_signature
-  policy = 0
-  status = slice_packet(policy)?
+  status = slice_packet(0)?
 
 fn mov2text: filter_signature
-  policy = 1
-  status = slice_packet(policy)?
+  status = slice_packet(1)?
 
 fn dump(frequency) -> status
   let input
@@ -156,8 +154,7 @@ fn dump(frequency) -> status
 
 # An in-place transform retains the caller-owned shell and releases the payload on error.
 fn transform: filter_signature
-  policy = 2
-  status = slice_packet(policy)?
+  status = slice_packet(2)?
 
 fn text2mov: filter_signature
   let input:BsfDetached

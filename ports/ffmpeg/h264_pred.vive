@@ -194,8 +194,7 @@ fn h264_pred_square(edit plane, origin stride depth side mode) -> out
     a = pred_sum(plane, left, stride, side, unit)?
     guard mode != 4 else single
   drop(b)
-  pixel_step = unit
-  b = pred_sum(plane, top, pixel_step, side, unit)?
+  b = pred_sum(plane, top, unit, side, unit)?
   guard mode == 2 else single
   value = a +% b +% side
   select.eq shift side 4 3 5
@@ -455,17 +454,13 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   split_halves:
   tight = 1
   initial_band:
-  band = 0
-  l0 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-  band = 1
-  l1 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+  l0 = chroma_band_sum(plane, origin, stride, unit, 0, flags)?
+  l1 = chroma_band_sum(plane, origin, stride, unit, 1, flags)?
   l3 = l2 = 0
   if height != 8
     drop l2, l3
-    band = 2
-    l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-    band = 3
-    l3 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+    l2 = chroma_band_sum(plane, origin, stride, unit, 2, flags)?
+    l3 = chroma_band_sum(plane, origin, stride, unit, 3, flags)?
   top1 = top0 = 0
   if edges & 1
     drop top0, top1
@@ -496,8 +491,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     guard tight == 1, band == 2 else stripe_start
     drop l2, l3
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-    which = 3
-    l3 = chroma_band_sum(plane, origin, stride, unit, which, flags)?
+    l3 = chroma_band_sum(plane, origin, stride, unit, 3, flags)?
     goto stripe_start
   if mode != effective
     dest = origin + stride * four
@@ -511,8 +505,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   # L0T fills from top first, then recomputes the top-left 4x4 using
   # both neighbors. This preserves FFmpeg's order for touching row edges.
   guard mode == 7 else done
-  which = 2
-  count = h264_pred_square(edit plane, origin, stride, depth, four, which)?
+  count = h264_pred_square(edit plane, origin, stride, depth, four, 2)?
   done:
   return cols * height
 

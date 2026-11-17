@@ -26,8 +26,7 @@ private fn uint(src, edit pos, octets) -> value
 fn stream_fields(src) -> channels rate bps maxBlock header
   let minBlock bound minFrame maxFrame
   guard 42 <= src.len
-  at = 0
-  raw = read_le32(src, at)?
+  raw = read_le32(src, 0)?
   guard raw == 0x43614c66
   firstHeader = src[4]
   guard (firstHeader & 127) == 0
@@ -45,14 +44,11 @@ fn stream_fields(src) -> channels rate bps maxBlock header
     field = bits_read(src, edit p, width)?
   if maxFrame != 0
     guard minFrame <= maxFrame
-  width = 20
-  hz = bits_read(src, edit p, width)?
+  hz = bits_read(src, edit p, 20)?
   guard 0 < hz
-  width = 3
-  ch = bits_read(src, edit p, width)?
+  ch = bits_read(src, edit p, 3)?
   ch += 1
-  width = 5
-  bits = bits_read(src, edit p, width)?
+  bits = bits_read(src, edit p, 5)?
   bits += 1
   guard 4 <= bits
   return ch, hz, bits, bound, firstHeader
@@ -69,8 +65,7 @@ fn stream_info(src, edit info:mutbytes) -> out
     read src[edit p] u8(header)
     kind = header & 127
     guard 0 < kind, kind < 127
-    width = 3
-    len = uint(src, edit p, width)?
+    len = uint(src, edit p, 3)?
     guard len <= (n - p)
     p += len
     drop(len)
@@ -176,8 +171,7 @@ fn crc16(src, start stop seed) -> out
 fn frame_footer(src, start footer) -> out
   pos, width = footer, 2
   stored = uint(src, edit pos, width)?
-  seed = 0
-  crc = crc16(src, start, footer, seed)?
+  crc = crc16(src, start, footer, 0)?
   guard crc == stored
   out = pos
 
