@@ -6,18 +6,6 @@
 #include "crossfeed_frame_io.h"
 #undef VIVE_CROSSFEED_FRAME_IMPLEMENTATION
 
-#define VXF_MATH(name, operation)                           \
-    bool name(uint64_t input, uint64_t *result)             \
-    {                                                       \
-        *result = av_double2int(operation(av_int2double(input))); \
-        return true;                                        \
-    }
-VXF_MATH(vxf_sin, sin)
-VXF_MATH(vxf_cos, cos)
-VXF_MATH(vxf_sqrt, sqrt)
-VXF_MATH(vxf_exp10, ff_exp10)
-#undef VXF_MATH
-
 bool vxf_tune(uint64_t link)
 {
     AVFilterLink *inlink = (AVFilterLink *)(uintptr_t)link;
