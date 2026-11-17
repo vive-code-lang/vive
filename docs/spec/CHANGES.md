@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 245 / contract 257 — value access to immutable tables
+
+S-FRAME-001 admits immutable table indexing and row iteration from a declared offset table. Core lookup, destination publication on success, and ordered failure behavior apply to local and imported tables.
+
 ## Draft 244 / contract 256 — qualified family operations
 
 S-FRAME-001 accepts dotted operation names as symbols in static family rows. Vector and deque resize share one source protocol while retaining their distinct append operations, exit frames and ownership behavior.
@@ -4379,3 +4383,5 @@ Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating 
 Interface review at `820a8547c4d8616c93e65c0ec84a8fb6312837ce`: Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups
 
 Interface review at `3b79ca631c6b15cad2031a3af117295479060fae`: Review qualified symbols in static families and collection resize calls alongside readonly effects
+
+Interface review at `b6fd3bc49316029cd0662464bfecf211abd35797`: S-FRAME-001 admits immutable table indexing and ordered iteration over declared rows with existing Core lookup and refusal behavior
