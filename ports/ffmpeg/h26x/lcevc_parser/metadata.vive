@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../bsf/padded_bits.vive
+import ../lcevc_resolution.vive
+
+places: word
+places src:bytes
+arithmetic wrapping
+
+extern c profile_level job profile level = ff_vive_lcep_profile
+extern c picture_format job depth chroma = ff_vive_lcep_format
+extern c picture_size job width height = ff_vive_lcep_size
+
+private fn multibyte src edit pos, cap -> size
+  value = count = 0
+  digit:
+  octet = ff_read_capped(src, edit pos, cap, 8)?
+  value = (value << 7) | (octet & 127)
+  count += 1
+  if octet < 128 || count == 10
+    return value
+  drop(octet)
+  goto digit
+
+private fn global_config src job edit pos, cap
+  process = ff_read_capped(src, edit pos, cap, 1)?
+  resolution = ff_read_capped(src, edit pos, cap, 6)?
+  pos = min(cap, pos + 1)
+  chroma = ff_read_capped(src, edit pos, cap, 2)?
+  pos = min(cap, pos + 2)
+  depth = ff_read_capped(src, edit pos, cap, 2)?
+  picture_format job depth chroma ?
+  if resolution < 63
+    w, h = lcevc_preset_size(resolution)?
+    picture_size job w h ?
+    return
+  temporal = ff_read_capped(src, edit pos, cap, 1)?
+  pos = min(cap, pos + 3)
+  upsample = ff_read_capped(src, edit pos, cap, 3)?
+  filtering = ff_read_capped(src, edit pos, cap, 1)?
+  pos = min(cap, pos + 4)
+  tiles = ff_read_capped(src, edit pos, cap, 2)?
+  skip = 4 + process * 4 + temporal * 8 + filtering * 8
+  if upsample
+    skip += 64
+  if tiles
+    skip += 8
+    if tiles == 3
+      skip += 32
+  pos = min(cap, pos + skip)
+  width = ff_read_capped(src, edit pos, cap, 16)?
+  height = ff_read_capped(src, edit pos, cap, 16)?
+  picture_size job width height ?
+
+private fn block src job at logical cap limit invalid unsupported -> step status
+  left = logical - at
+  guard left <= limit else bad
+  first = src[at]
+  kind = first & 31
+  size = first >> 5
+  if size == 6
+    return 0, unsupported
+  pos = (at + 1) << 3
+  if size == 7
+    size = multibyte(src, edit pos, cap)?
+  header = (pos >> 3) - at
+  guard size <= (2147483647 - header) else bad
+  span = size + header
+  guard span < left else bad
+  if kind == 0
+    byte = ff_read_capped(src, edit pos, cap, 8)?
+    profile = byte >> 4
+    level = byte & 15
+    profile_level job profile level ?
+  if kind == 1
+    global_config(src, job, edit pos, cap)?
+  return span, 0
+  bad:
+  return 0, invalid
+
+# src includes FFmpeg's physical reader padding. Only logical bytes may
+# start blocks. A short known payload keeps FFmpeg's padded read semantics.
+fn lcevc_metadata src logical job limit invalid unsupported -> result
+  at = min(logical, 2)
+  cap = logical * 8 + 8
+  inspect:
+  guard 1 < (logical - at) else done
+  step, status = block(src, job, at, logical, cap, limit, invalid, unsupported)?
+  if status != 0
+    return status
+  at += step
+  drop(step)
+  drop(status)
+  goto inspect
+  done:
+  return 0
