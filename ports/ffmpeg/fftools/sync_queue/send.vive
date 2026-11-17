@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c item_clock sq item -> stamp duration = vsq_item_clock
+extern c sample_clock item samples -> stamp duration = vsq_sample_clock
+extern c stream_clock stream -> ts tb = vsq_stream_clock
+extern c same_base a b -> equal = vsq_same_base
+extern c changing_clock stream = vsq_changing_clock
+extern c rescale value from to -> ticks = vsq_rescale
+extern c new_clock stream tb = vsq_new_clock
+extern c set_stamp stream ts = vsq_set_stamp
+extern c stream_at sq index -> stream = vsq_stream_at
+extern c ended stream -> yes = vsq_ended
+extern c eof_log sq index = vsq_eof_log
+extern c finish_stream sq index = vsq_finish_stream
+extern c update_base sq st item = vsq_update_base
+extern c sample_count sq item -> n = vsq_sample_count
+extern c set_sample_ticks item n = vsq_set_sample_ticks
+extern c frame_end sq item count -> value = vsq_end_timestamp
+extern c send_log sq i ts = vsq_send_log
+extern c enqueue st item -> code = vsq_enqueue
+extern c update sq index ts = vsq_update
+extern c sent_samples st n -> samples frames fixed maximum = vsq_sent_samples
+extern c sent_frames st count = vsq_sent_frames
+extern c limit_log sq i max = vsq_limit_log
+
+fn ffmpeg_sq_end sq item n -> value
+  let stamp duration
+  if n
+    stamp, duration = sample_clock(item, n)?
+  else
+    stamp, duration = item_clock(sq, item)?
+  return stamp + duration
+
+fn ffmpeg_sq_timebase stream tb
+  previous, old = stream_clock(stream)?
+  equal = same_base(old, tb)?
+  if equal return
+  changing_clock(stream)?
+  if previous != 0x8000000000000000
+    next = rescale(previous, old, tb)?
+    set_stamp(stream, next)?
+  new_clock(stream, tb)?
+
+fn ffmpeg_sq_send sq idx item eof -> result
+  stream = stream_at(sq, idx)?
+  if item == 0
+    eof_log(sq, idx)?
+    finish_stream(sq, idx)?
+    return 0
+  stopped = ended(stream)?
+  if stopped return eof
+  update_base(sq, stream, item)?
+  n = sample_count(sq, item)?
+  if n
+    set_sample_ticks(item, n)?
+  ts = frame_end(sq, item, 0)?
+  send_log(sq, idx, ts)?
+  code = enqueue(stream, item)?
+  if code >> 63 return code
+  update(sq, idx, ts)?
+  samples, frames, fixed, maximum = sent_samples(stream, n)?
+  if fixed
+    frames = samples / fixed
+  else
+    frames += 1
+  sent_frames(stream, frames)?
+  if frames >= maximum
+    limit_log(sq, idx, maximum)?
+    finish_stream(sq, idx)?
+  return 0
+
+extern c new_queue() -> q = vsq_new_queue
+extern c init_queue sq type us logctx = vsq_init_queue
+extern c append_stream sq -> st index = vsq_append_stream
+extern c fifo_alloc sq st -> ok = vsq_fifo_alloc
+extern c publish_stream sq st limiting = vsq_publish_stream
+extern c set_max st max -> sent = vsq_set_max
+extern c cpu_align() -> alignment = vsq_cpu_align
+extern c audio_size sq st size mask = vsq_audio_size
+extern c stream_count sq -> n = vsq_stream_count
+extern c fifo_free sq i = vsq_fifo_free
+extern c free_queue sq target = vsq_free_queue
+
+fn ffmpeg_sq_alloc type duration logctx -> result
+  sq = new_queue()?
+  if sq
+    init_queue(sq, type, duration, logctx)?
+  return sq
+
+fn ffmpeg_sq_stream sq limiting nomem -> result
+  st, index = append_stream(sq)?
+  if st == 0 return nomem
+  ok = fifo_alloc(sq, st)?
+  if ok == 0 return nomem
+  publish_stream(sq, st, limiting)?
+  return index
+
+fn ffmpeg_sq_limits sq index value audio
+  st = stream_at(sq, index)?
+  if audio
+    alignment = cpu_align()?
+    audio_size(sq, st, value, alignment - 1)?
+    return
+  sent = set_max(st, value)?
+  if sent >= value
+    finish_stream(sq, index)?
+
+fn ffmpeg_sq_free sq target
+  if sq == 0 return
+  n = stream_count(sq)?
+  i = 0
+  while i < n
+    fifo_free(sq, i)?
+    i += 1
+  free_queue(sq, target)?

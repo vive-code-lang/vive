@@ -1,0 +1,21 @@
+--- a/libswscale/x86/swscale.c
++++ b/libswscale/x86/swscale.c
+@@ -496,6 +496,7 @@
+         sws_init_swscale_mmxext(c);
+ #endif
+     if(c->use_mmx_vfilter && !(c->opts.flags & SWS_ACCURATE_RND)) {
++        yuv2planarX_fn fallback = c->yuv2planeX;
+ #if HAVE_MMXEXT_EXTERNAL
+         if (EXTERNAL_MMXEXT(cpu_flags))
+             c->yuv2planeX = yuv2yuvX_mmxext;
+@@ -508,6 +509,10 @@
+         if (EXTERNAL_AVX2_FAST(cpu_flags))
+             c->yuv2planeX = yuv2yuvX_avx2;
+ #endif
++        /* A generic row reads ordinary coefficients. Only the MMX row
++         * callbacks selected above accept coefficients packed with pointers. */
++        if (c->yuv2planeX == fallback)
++            c->use_mmx_vfilter = 0;
+     }
+ #if ARCH_X86_32 && !HAVE_ALIGNED_STACK
+     // The better yuv2planeX_8 functions need aligned stack on x86-32,

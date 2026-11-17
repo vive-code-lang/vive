@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+#include "vive_swscale_yuvpack.h"
+#include "swscale_avframe_span.h"
+#include "overlap_view.h"
+
+static int pack_422_planes(const AVFrame *input, const AVFrame *output,
+                           const uint8_t *y, const uint8_t *u, const uint8_t *v, uint8_t *dst,
+                           int width, int height, int ys, int cs, int vs, int ds,
+                           int rows_per_chroma, int uyvy, int group)
+{
+    uint64_t pairs;
+    if (!vive_sws_422_pairs(width, group, &pairs))
+        return AVERROR(EINVAL);
+    if (height <= 0 || !pairs)
+        return height;
+
+    int ch = rows_per_chroma == 2 ? (height + 1) / 2 : height;
+    int cw = (width + 1) / 2;
+    VivePlaneSpan full_y = vive_plane_span(height, ys, 2 * pairs);
+    VivePlaneSpan full_u = vive_plane_span(ch, cs, pairs);
+    VivePlaneSpan full_v = vive_plane_span(ch, vs, pairs);
+    VivePlaneSpan full_d = vive_plane_span(height, ds, 4 * pairs);
+    VivePlaneSpan yy = vive_frame_plane_span(input, 0, y, vive_plane_span(height, ys, width), full_y);
+    VivePlaneSpan uu = vive_frame_plane_span(input, 1, u, vive_plane_span(ch, cs, cw), full_u);
+    VivePlaneSpan vv = vive_frame_plane_span(input, 2, v, vive_plane_span(ch, vs, cw),
+                                            vive_plane_span_union(full_v, full_u));
+    VivePlaneSpan dd = vive_frame_plane_span(output, 0, dst, vive_plane_span(height, ds, 4ULL * cw), full_d);
+    uint8_t *d = dst + dd.low;
+    FFViveOverlapView a = ff_vive_overlap_view(y + yy.low, yy.len, d, dd.len);
+    FFViveOverlapView b = ff_vive_overlap_view(u + uu.low, uu.len, d, dd.len);
+    FFViveOverlapView c = ff_vive_overlap_view(v + vv.low, vv.len, d, dd.len);
+    int full = vive_plane_span_covers(yy, full_y) && vive_plane_span_covers(uu, full_u) &&
+               vive_plane_span_covers(vv, full_u) && vive_plane_span_covers(dd, full_d);
+
+    return vive_sws_pack_422(a.prefix, a.before, a.suffix, a.after, b.prefix, b.before, b.suffix, b.after,
+                             c.prefix, c.before, c.suffix, c.after, d, dd.len, a.middle, a.shared,
+                             b.middle, b.shared, c.middle, c.shared, width, height, -yy.low, -uu.low,
+                             -vv.low, -dd.low, ys, cs, vs, ds, rows_per_chroma, uyvy, group, HAVE_BIGENDIAN, full)
+           ? height : AVERROR(EINVAL);
+}
+
+void ff_vive_yuv_pack422(const uint8_t *y, const uint8_t *u, const uint8_t *v, uint8_t *dst,
+                         int width, int height, int ys, int cs, int ds,
+                         int rows_per_chroma, int uyvy, int group)
+{
+    pack_422_planes(NULL, NULL, y, u, v, dst, width, height, ys, cs, cs, ds, rows_per_chroma, uyvy, group);
+}

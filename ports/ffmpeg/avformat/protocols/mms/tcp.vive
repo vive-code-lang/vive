@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MMST handshake, incoming records, keepalives and ASF media.
+places: word
+arithmetic wrapping
+
+extern c noescape read_wire job edit dst:mutbytes -> actual = ff_vive_mmst_read_wire
+extern c issue job command -> result = ff_vive_mmst_issue
+extern c ids job -> header media parsed packet = ff_vive_mmst_ids
+extern c stream_state job -> count offset size remaining connected = ff_vive_mmst_state
+extern c publish job count = ff_vive_mmst_publish
+extern c sequence job incoming = ff_vive_mmst_seq
+extern c flags job value = ff_vive_mmst_flags
+extern c current_flags job -> value = ff_vive_mmst_get_flags
+extern c header_id job value = ff_vive_mmst_header_id
+extern c noescape collect job, data:bytes -> status = ff_vive_mmst_collect
+extern c note job event a b = ff_vive_mmst_notice
+extern c errors job kind -> status = ff_vive_mmst_error
+extern c copy job header -> count = ff_vive_mmst_copy
+extern c connect job port -> status = ff_vive_mmst_connect
+extern c initialize job media header = ff_vive_mmst_initialize
+extern c parse_header job -> status = ff_vive_mmst_parse
+extern c mark_header job = ff_vive_mmst_mark
+extern c free_session job = ff_vive_mmst_free
+
+private fn input_error job actual -> status
+  if actual >> 63 != 0 return actual
+  return errors(job, 0)?
+
+private fn response job edit data:mutbytes -> kind
+  again:
+  invoke read_wire(job, data[0,8], first) ?
+  if first != 8
+    if first >> 63 != 0
+      note job 0 first 0 ?
+      return 0 - 1
+    note job 1 0 0 ?
+    return 0 - 2
+  drop first
+  if data.u32le[4] == 0xb00bface
+    f = data[3]
+    flags job f ?
+    invoke read_wire(job, data[8,4], word_size) ?
+    if word_size != 4
+      note job 2 word_size 0 ?
+      return input_error(job, word_size)?
+    drop word_size
+    length = (data.u32le[8] + 4) & 0xffffffff
+    if length > data.len - 12 || length < 26
+      note(job, 3, length, data.len - 12)?
+      return errors(job, 1)?
+    invoke read_wire(job, data[12,length], actual) ?
+    if actual != length
+      note job 4 length actual ?
+      return input_error(job, actual)?
+    drop actual
+    type = data.u16le[36]
+    if length >= 44
+      hr = data.u32le[40]
+      if hr != 0
+        note job 5 type hr ?
+        return errors(job, 2)?
+    if type == 0x1b
+      ignored = issue(job, 0x1b)?
+      goto again
+    if type == 0x20
+      if length < 39 return errors(job, 1)?
+      id = data.u32le[47]
+      header_id job id ?
+      note job 6 id 0 ?
+    return type
+  length = (data.u16le[6] - 8) & 65535
+  sequence(job, data.u32le[0])?
+  id, f = data[4], data[5]
+  flags job f ?
+  if length > data.len - 8
+    note(job, 7, length, data.len)?
+    return errors(job, 1)?
+  publish job length ?
+  invoke read_wire(job, data[0,length], used) ?
+  if used != length
+    note job 8 length used ?
+    return input_error(job, used)?
+  drop used
+  header, media, parsed, packet = ids(job)?
+  if id == header
+    if parsed == 0
+      invoke collect(job, data[0,length], status) ?
+      if status >> 63 != 0 return status
+      drop status
+    if f == 4
+      goto again
+    return 0x10000
+  if id != media
+    note job 9 id 0 ?
+    goto again
+  if length < packet
+    at = length
+    while at < packet
+      data[at] = 0
+      at += 1
+    publish job packet ?
+  return 0x10001
+
+private fn exchange job edit data:mutbytes, command expected -> status
+  if command != 0
+    sent = issue(job, command)?
+    if sent >> 63 != 0
+      note job 10 expected 0 ?
+      return sent
+  got = response(job, edit data)?
+  if got != expected
+    note job 11 got expected ?
+    return errors(job, 1)?
+  return 0
+
+fn url_mmst_close job
+  count, offset, total, remaining, connected = stream_state(job)?
+  if connected != 0
+    ignored = issue(job, 0x0d)?
+  free_session job ?
+
+fn url_mmst_open job edit data:mutbytes, original_port -> status
+  port = if original_port >> 63 != 0 then 1755 else original_port
+  ret = connect(job, port)?
+  if ret != 0
+    goto fail
+  initialize job 3 2 ?
+  static for (cmd, wanted) in [(1,1),(0x18,0x15),(2,2),(5,6),(0x15,0x11),(0,0x10000)]
+    ret = exchange(job, edit data, cmd, wanted)?
+    if ret != 0
+      goto fail
+  f = current_flags(job)?
+  if f != 8 && f != 12
+    note job 12 0 0 ?
+    ret = errors(job, 2)?
+    goto fail
+  ret = parse_header(job)?
+  if ret != 0
+    note job 13 0 0 ?
+    goto fail
+  mark_header job ?
+  header, media, parsed, packet = ids(job)?
+  streams, offset, size, remaining, opened = stream_state(job)?
+  if packet == 0 || streams == 0
+    ret = errors(job, 1)?
+    goto fail
+  publish job 0 ?
+  static for (command, expected) in [(0x33,0x21),(7,5)]
+    ret = exchange(job, edit data, command, expected)?
+    if ret != 0
+      goto fail
+  note job 14 0 0 ?
+  return 0
+  fail:
+  url_mmst_close job ?
+  note job 15 ret 0 ?
+  return ret
+
+fn url_mmst_read job edit data:mutbytes, requested -> status
+  if requested == 0 return 0
+  again:
+  streams, at, size, remaining, connected = stream_state(job)?
+  if at < size
+    n = copy(job, 1)?
+    if n == 0
+      goto again
+    return n
+  if remaining != 0 return copy(job, 0)?
+  got = response(job, edit data)?
+  if got == 0x10000 || got == 0x20 return 0
+  if got != 0x10001
+    note job 16 0 0 ?
+    return errors(job, 3)?
+  header, media, parsed, packet = ids(job)?
+  s, pos, len, count, opened = stream_state(job)?
+  if count > packet
+    note job 17 count packet ?
+    return errors(job, 0)?
+  n = copy(job, 0)?
+  if n == 0
+    note job 18 0 0 ?
+  return n

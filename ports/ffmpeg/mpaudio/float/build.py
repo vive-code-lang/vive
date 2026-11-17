@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 REGISTERED = {
     "mp3_antialias_float": ("antialias", HERE / "antialias.vive"),
     "mp3_requant_float": ("requant", HERE / "requant.vive"),
+    "mp3_requant_host": ("requant_host", HERE.parent / "requant.vive"),
     "mp3_stereo_float": ("stereo", HERE.parent / "stereo.vive"),
     "mp3_imdct_float": ("imdct", HERE / "imdct/granule.vive"),
     "mp3_dct32_float": ("dct32", HERE / "dct32/dct32.vive"),
@@ -75,7 +76,7 @@ def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=
         emitted = out / (unit + ".c")
         obj = emitted.with_suffix(".o")
         with emitted.open("w") as stream:
-            grant = ["--trust-foreign-module", source] if unit == "antialias" else []
+            grant = ["--trust-foreign-module", source] if unit in ("antialias", "requant_host") else []
             subprocess.run([compiler, "export", source, procedure, symbol, *grant], stdout=stream, check=True)
         subprocess.run([cc, *flags, "-I", runtime, "-c", emitted, "-o", obj], check=True)
         compiled.append(obj)

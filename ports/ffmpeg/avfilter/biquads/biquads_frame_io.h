@@ -223,16 +223,6 @@ bool vbi_drop_layout(uint64_t ctx)
     av_channel_layout_uninit(&s->ch_layout);
     return true;
 }
-/* FFmpeg's original ordered comparisons can raise FE_INVALID on a quiet
- * NaN frequency. Inlining into the caller-local export let Clang fold the
- * comparisons into a quiet test. Keep the native operation at its own boundary. */
-av_noinline bool vbi_invalid_frequency(uint64_t angle, uint64_t *invalid)
-{
-    double w0 = av_int2double(angle);
-    *invalid = w0 > M_PI || w0 <= 0.;
-    return true;
-}
-
 bool vbi_formats(uint64_t ctx, uint64_t input, uint64_t output, uint64_t mask, uint64_t *why)
 {
     static const enum AVSampleFormat choices[] = {

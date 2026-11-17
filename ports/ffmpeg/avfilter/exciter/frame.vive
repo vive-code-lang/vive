@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../transform_frame.vive
+
+instantiate TransformAudioFrame(exciter_frame, vex)
+places: word
+
+extern c allocate_state ctx channels lane_bytes = vex_state
+extern c coefficients ctx = vex_coefficients
+extern c option ctx cmd arg res size flags -> status = vex_option
+
+fn exciter_setup ctx channels capacity oom -> status
+  # A command may arrive after linking while sample rate and channel layout
+  # are still unset. Defer both the allocation and the coefficient math.
+  if channels == 0 return 0
+  if capacity < channels *% 112
+    # DC-blocker history plus six 2-delay biquad sections, per channel.
+    allocate_state ctx channels 112 else refused
+  coefficients ctx ?
+  return 0
+  refused:
+  return oom
+
+fn exciter_command ctx cmd arg res size flags channels capacity oom -> status
+  code = option(ctx, cmd, arg, res, size, flags)?
+  if code >> 63 return code
+  exciter_setup ctx channels capacity oom status ?

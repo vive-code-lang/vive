@@ -2,7 +2,7 @@
 
 The FFmpeg HEVC decoder calls [intra.vive](intra.vive) for all four block sizes at 8, 9, 10 and 12 bits. [neighbors.vive](neighbors.vive) determines whether the neighboring transform blocks precede this one in Z scan, gathers the boundary pixels, and substitutes missing references. Constrained intra prediction also consults the decoded picture's motion-field grid. [filter.vive](filter.vive) selects the three-tap or strong bilinear filter when the signaled mode permits it. [pixels.vive](pixels.vive) writes the planar, DC or angular result.
 
-The native adapter passes the frame, PPS scan table, motion-field layout and transform context into Surface. The decoder and the low-level prediction callbacks use the same checked pixel implementation. The registered build leaves the stock predictor out of the HEVC prediction translation unit.
+[layout.vive](layout.vive) selects the depth table and computes the byte windows for the frame, reference samples and prediction block. The adapter supplies the FFmpeg pointers and field layouts. The decoder and standalone pixel callbacks share the predictor, including the order of DC and axial boundary filtering for overlapping output rows. The registered build leaves the stock predictor out of the HEVC prediction translation unit.
 
 Build the checked FFmpeg with the pinned archive, then compare its workers against an independent stock build. Run from the repository root with `ARCHIVE` set to the pinned FFmpeg tarball and `OUT` set to a scratch directory.
 

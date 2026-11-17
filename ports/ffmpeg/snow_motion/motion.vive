@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow sixteenth-pixel interpolation, adapted from FFmpeg, copyright Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+private table phase_weight u8
+  8 7 6 5 4 3 2 1
+  7 7 0 0 0 0 0 1
+  6 0 6 0 0 0 2 0
+  5 0 0 5 0 3 0 0
+  4 0 0 0 4 0 0 0
+  3 0 0 5 0 3 0 0
+  2 0 6 0 0 0 2 0
+  1 7 0 0 0 0 0 1
+end
+
+private table phase_neighbors u8
+  0x00 0x01 0x01 0x01 0x01 0x01 0x01 0x01 0x11 0x12 0x12 0x12 0x12 0x12 0x12 0x12
+  0x04 0x05 0xcc 0xcc 0xcc 0xcc 0xcc 0x41 0x15 0x16 0xcc 0xcc 0xcc 0xcc 0xcc 0x52
+  0x04 0xcc 0x05 0xcc 0xcc 0xcc 0x41 0xcc 0x15 0xcc 0x16 0xcc 0xcc 0xcc 0x52 0xcc
+  0x04 0xcc 0xcc 0x05 0xcc 0x41 0xcc 0xcc 0x15 0xcc 0xcc 0x16 0xcc 0x52 0xcc 0xcc
+  0x04 0xcc 0xcc 0xcc 0x41 0xcc 0xcc 0xcc 0x15 0xcc 0xcc 0xcc 0x16 0xcc 0xcc 0xcc
+  0x04 0xcc 0xcc 0x41 0xcc 0x05 0xcc 0xcc 0x15 0xcc 0xcc 0x52 0xcc 0x16 0xcc 0xcc
+  0x04 0xcc 0x41 0xcc 0xcc 0xcc 0x05 0xcc 0x15 0xcc 0x52 0xcc 0xcc 0xcc 0x16 0xcc
+  0x04 0x41 0xcc 0xcc 0xcc 0xcc 0xcc 0x05 0x15 0x52 0xcc 0xcc 0xcc 0xcc 0xcc 0x16
+  0x44 0x45 0x45 0x45 0x45 0x45 0x45 0x45 0x55 0x56 0x56 0x56 0x56 0x56 0x56 0x56
+  0x48 0x49 0xcc 0xcc 0xcc 0xcc 0xcc 0x85 0x59 0x5A 0xcc 0xcc 0xcc 0xcc 0xcc 0x96
+  0x48 0xcc 0x49 0xcc 0xcc 0xcc 0x85 0xcc 0x59 0xcc 0x5A 0xcc 0xcc 0xcc 0x96 0xcc
+  0x48 0xcc 0xcc 0x49 0xcc 0x85 0xcc 0xcc 0x59 0xcc 0xcc 0x5A 0xcc 0x96 0xcc 0xcc
+  0x48 0xcc 0xcc 0xcc 0x49 0xcc 0xcc 0xcc 0x59 0xcc 0xcc 0xcc 0x96 0xcc 0xcc 0xcc
+  0x48 0xcc 0xcc 0x85 0xcc 0x49 0xcc 0xcc 0x59 0xcc 0xcc 0x96 0xcc 0x5A 0xcc 0xcc
+  0x48 0xcc 0x85 0xcc 0xcc 0xcc 0x49 0xcc 0x59 0xcc 0x96 0xcc 0xcc 0xcc 0x5A 0xcc
+  0x48 0x85 0xcc 0xcc 0xcc 0xcc 0xcc 0x49 0x59 0x96 0xcc 0xcc 0xcc 0xcc 0xcc 0x5A
+end
+
+# The 3x3 half-pixel grid contains original pixels at its corners, horizontal
+# and vertical half samples along the edges, and a separable filter at center.
+private fn needed id -> mask
+  if id == 12 return 15
+  if id == 5 return 4
+  if id in [4, 6] return 2
+  if id in [1, 9] return 1
+  return 0
+
+private fn sample data:bytes at half -> v
+  if half == 0 return data[at]
+  raw = data.u16le[at]
+  sext v raw 16
+
+private fn convolution data:bytes at step half c0 c1 c2 c3 -> value
+  p0 = sample(data, at, half)?
+  p1 = sample(data, at + step, half)?
+  p2 = sample(data, at + 2 * step, half)?
+  p3 = sample(data, at + 3 * step, half)?
+  p4 = sample(data, at + 4 * step, half)?
+  p5 = sample(data, at + 5 * step, half)?
+  p6 = sample(data, at + 6 * step, half)?
+  p7 = sample(data, at + 7 * step, half)?
+  return (p3+p4)*c0 + (p2+p5)*c1 + (p1+p6)*c2 + (p0+p7)*c3
+
+private fn rounded raw shift -> value
+  bits = raw + (1 << (shift - 1))
+  sar value bits shift 32
+  if value > 255
+    select.lt value value 0x8000000000000000 255 0
+
+# Lay out just the active rows. One signed intermediate per horizontal sample
+# keeps the diagonal's unrounded first pass, including its signed narrowing.
+private fn half_planes src:bytes edit work:mutbytes source pitch w h mask shift c0 c1 c2 c3
+  hsize = w * (h + 7)
+  hbase = 2 * hsize
+  vbase = 3 * hsize
+  dbase = vbase + (w + 1) * h
+  if (mask & 5) != 0
+    for y in 0..(h + 7)
+      for x in 0..w
+        at = y*w+x
+        v = convolution(src, source + y*pitch + x, 1, 0, c0,c1,c2,c3)?
+        work.u16le[2*at] = v & 65535
+        work[hbase + at] = rounded(v, shift)?
+  if (mask & 2) != 0
+    for y in 0..h
+      for x in 0..(w+1)
+        v = convolution(src, source + y*pitch + 3 + x, pitch, 0, c0,c1,c2,c3)?
+        work[vbase + y*(w+1)+x] = rounded(v, shift)?
+  if (mask & 4) != 0
+    for y in 0..h
+      for x in 0..w
+        at = y*w+x
+        v = convolution(work, 2*at, 2*w, 1, c0,c1,c2,c3)?
+        work[dbase + at] = rounded(v, shift*2)?
+
+private fn plane id source pitch w h -> src base step
+  hsize = w*(h+7)
+  if id == 5 return 0, 3*hsize + (w+1)*h, w
+  if id in [4,6] return 0, 3*hsize + ((id-4)>>1), w+1
+  if id in [1,9] return 0, 2*hsize + (3 + (id>>3))*w, w
+  return 1, source + 3*(pitch+1) + ((id & 2)>>1) + (id>>3)*pitch, pitch
+
+# A shared source and target are one mutable borrow. Direct integer-grid
+# samples must observe earlier destination writes in FFmpeg's row order.
+private fn fetch src target work:bytes original at -> v
+  if original == 0 return work[at]
+  if src.len == 0 return target[at]
+  return src[at]
+
+fn snow_fractional src:bytes edit dst work:mutbytes source output pitch w h fx fy fast diag coeff0 coeff1 coeff2 coeff3
+  target, dx, dy = output, fx, fy
+  c0, c1, c2, c3 = coeff0, coeff1, coeff2, coeff3
+  parts = dx + 16*dy
+  invoke phase_neighbors parts ?
+  l, r = parts >> 4, parts & 15
+  ml = needed(l)?
+  mr = needed(r)?
+  mask = ml | mr
+  if diag == 0
+    mask = 15
+  shift = 6
+  if fast != 0
+    c0, c1, c2, c3, shift = 20, 0-5, 1, 0, 5
+  if src.len == 0
+    half_planes(dst, edit work, source, pitch, w, h, mask, shift, c0,c1,c2,c3)?
+  else
+    half_planes(src, edit work, source, pitch, w, h, mask, shift, c0,c1,c2,c3)?
+  if mask == 15
+    cell = (dx>>3) + 4*(dy>>3)
+    a, pa, sa = plane(cell, source, pitch,w,h)?
+    b, pb, sb = plane(cell+1, source, pitch,w,h)?
+    c, pc, sc = plane(cell+4, source, pitch,w,h)?
+    d, pd, sd = plane(cell+5, source, pitch,w,h)?
+    dx &= 7
+    dy &= 7
+    for y in 0..h
+      for x in 0..w
+        v0 = fetch(src, dst, work, a, pa+x)?
+        v1 = fetch(src, dst, work, b, pb+x)?
+        v2 = fetch(src, dst, work, c, pc+x)?
+        v3 = fetch(src, dst, work, d, pd+x)?
+        dst[target+x] = ((8-dy)*((8-dx)*v0+dx*v1) + dy*((8-dx)*v2+dx*v3) + 32)>>6
+      pa += sa
+      pb += sb
+      pc += sc
+      pd += sd
+      target += pitch
+    return
+  a, pa, sa = plane(l,source,pitch,w,h)?
+  b, pb, sb = plane(r,source,pitch,w,h)?
+  weight = (dx & 7) + 8*(dy & 7)
+  invoke phase_weight weight ?
+  for y in 0..h
+    for x in 0..w
+      v0 = fetch(src, dst, work, a, pa+x)?
+      v1 = fetch(src, dst, work, b, pb+x)?
+      dst[target+x] = (weight*v0 + (8-weight)*v1 + 4)>>3
+    pa += sa
+    pb += sb
+    target += pitch

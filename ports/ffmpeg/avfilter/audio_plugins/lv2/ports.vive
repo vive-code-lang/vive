@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg LV2 host, after Paul B Mahol and David Robillard.
+places: word
+arithmetic wrapping
+
+extern c port_at host index -> port = vlu_port
+extern c class_of host port kind -> yes = vlu_class
+extern c optional host port -> yes = vlu_optional
+
+fn lv2_port host index -> port = port_at(host, index)?
+
+# Class indices project the Lilv nodes retained in LV2Context.
+static for (name, kind) in [(lv2_is_input, 0), (lv2_is_output, 1), (lv2_is_audio, 2), (lv2_is_control, 3), (lv2_is_atom, 5), (lv2_is_cv, 11)]
+  fn name host port -> yes
+    return class_of(host, port, kind)?
+
+fn lv2_count host ports -> inputs outputs controls valid
+  ins = outs = options = 0
+  for i in 0..ports
+    port = lv2_port(host, i)?
+    input = lv2_is_input(host, port)?
+    if !input
+      output = lv2_is_output(host, port)?
+      if !output
+        can_skip = optional(host, port)?
+        if !can_skip return ins, outs, options, 0
+    control = lv2_is_control(host, port)?
+    if control
+      options += input
+    else
+      audio = lv2_is_audio(host, port)?
+      if audio
+        if input
+          ins += 1
+        else
+          outs += 1
+  return ins, outs, options, 1
+
+extern c plane host index frame channel = vlu_connect_plane
+extern c atom host index input = vlu_connect_atom
+extern c control_value host index = vlu_connect_control
+extern c no_direction host index = vlu_no_direction
+extern c sequences host capacity = vlu_sequences
+
+fn lv2_connect host ports source destination
+  ins = outs = 0
+  for i in 0..ports
+    port = lv2_port(host, i)?
+    audio = lv2_is_audio(host, port)?
+    if !audio
+      audio = lv2_is_cv(host, port)?
+    if audio
+      input = lv2_is_input(host, port)?
+      if input
+        invoke plane host i source ins ?
+        ins += 1
+      else
+        output = lv2_is_output(host, port)?
+        if output
+          invoke plane host i destination outs ?
+          outs += 1
+        else
+          invoke no_direction host i ?
+    else
+      event = lv2_is_atom(host, port)?
+      if event
+        input = lv2_is_input(host, port)?
+        invoke atom host i input ?
+      else
+        control = lv2_is_control(host, port)?
+        if control
+          invoke control_value host i ?
+  invoke sequences host 9624 ?

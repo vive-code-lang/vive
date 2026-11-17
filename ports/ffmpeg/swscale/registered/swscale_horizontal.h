@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_swscale.h>
 #include <swscale_horizontal_dispatch.h>
+#if CONFIG_LIBVIVE_SWS_STARTUP
+#include <vive_sws_startup.h>
+#endif
 
 /* Libswscale can invoke a byte-row callback without a context. The source
  * then contains the filter's addressed tap windows. A configured filter has
@@ -62,13 +65,24 @@ VIVE_HSCALE_SHAPES(vive_avx2, VIVE_HORIZONTAL_AVX2)
 #undef VIVE_HSCALE_SHAPES
 #undef VIVE_HSCALE
 
-void ff_vive_sws_select_horizontal(SwsInternal *c, ViveHorizontalFn *slot,
-                                  enum ViveHorizontalProfile profile)
+static ViveHorizontalFn ff_vive_sws_horizontal_family(enum ViveHorizontalProfile profile, unsigned family)
 {
-#define VIVE_SHAPES(tag) {{tag##_1_15, tag##_1_19}, {tag##_2_15, tag##_2_19}}
-    static const ViveHorizontalFn rows[][2][2] = {
+#define VIVE_SHAPES(tag) {tag##_1_15, tag##_1_19, tag##_2_15, tag##_2_19}
+    static const ViveHorizontalFn rows[][4] = {
         VIVE_SHAPES(vive_portable), VIVE_SHAPES(vive_neon), VIVE_SHAPES(vive_sse), VIVE_SHAPES(vive_avx2)
     };
 #undef VIVE_SHAPES
-    *slot = rows[profile][c->srcBpc != 8][c->dstBpc > 14];
+    return rows[profile][family];
+}
+
+void ff_vive_sws_select_horizontal(SwsInternal *c, ViveHorizontalFn *slot,
+                                  enum ViveHorizontalProfile profile)
+{
+#if CONFIG_LIBVIVE_SWS_STARTUP
+    uint64_t family;
+    av_assert0(vive_sws_start_horizontal(c->srcBpc, c->dstBpc, &family));
+#else
+    unsigned family = 2 * (c->srcBpc != 8) + (c->dstBpc > 14);
+#endif
+    *slot = ff_vive_sws_horizontal_family(profile, family);
 }

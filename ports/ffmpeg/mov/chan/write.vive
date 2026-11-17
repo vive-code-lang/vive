@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# CAF and AIFF channel layout writer, FFmpeg 8.1.1 libavformat/isom.c.
+import layout.vive
+places: word
+arithmetic wrapping
+extern c write32 io value = ff_vive_qt_chan_put32
+
+fn qt_chan_write io mask
+  tag = 0x10000
+  bitmap = mask & 0xffffffff
+  at = 0
+  loop:
+  registered = qt_chan_masks[at]
+  if registered
+    if registered != mask
+      at += 2
+      goto loop
+    tag = qt_chan_masks[at + 1]
+    bitmap = 0
+  write32(io, tag)?
+  write32(io, bitmap)?
+  write32(io, 0)?

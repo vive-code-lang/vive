@@ -9,17 +9,23 @@ frame contracts and tests.
   palette to 24 or 32 bits. Pixel descriptors provide plane, spacing and
   offset. Input and output can use different strides. The palette API also
   handles overlapping input, destination and table storage.
-* `horizontal.vive` applies FFmpeg's signed 14-bit coefficients for all four
-  portable 8/16-bit input and 15/19-bit intermediate combinations.
+* `horizontal.vive` applies signed Q14 filter coefficients to 8- or 16-bit
+  input and produces 15- or 19-bit intermediates. The portable, AArch64 NEON
+  and x86 SSE/AVX2 dispatchers select the checked worker with their native
+  sample representation, narrowing and row footprint. The filter stays in
+  row-major order, including the last partial AVX2 gather group.
+* [Range conversion](../range/range.vive) maps luma and chroma between
+  limited and full range. Its checked callbacks preserve the selected
+  dispatcher's signed narrowing and final vector width.
 * `vertical.vive` filters 8-, 9-, 10-, 12-, 14- and 16-bit integer output
   planes. It handles both a single source line and a weighted set of lines,
   including ordered dither and 16-bit centered accumulation. FFmpeg lends
   the checked inner product each row of its noncontiguous line buffer.
 
-FFmpeg still constructs the filter coefficients, chooses the processing
-graph, and supplies the CPU-specific implementations it selects in place of
-these portable kernels. Other color transforms and packed output filters
-also remain upstream. The FFmpeg routines ported here originate in Michael
+The [filter constructor](../filter_plan/README.md) can supply the canonical
+coefficient tables. FFmpeg selects callbacks for the processing graph.
+The horizontal and range dispatch paths on other CPU architectures retain
+their FFmpeg implementations. The original kernels are part of Michael
 Niedermayer's libswscale under LGPL-2.1-or-later.
 
 Build the stock and substituted tools with
@@ -31,8 +37,27 @@ python3 ports/ffmpeg/swscale/registered/check.py \
   --stock "$build/stock" --vive "$build/vive" --link "$build/link"
 ```
 
+The row differential can also call the callback selected by each library.
+It compares the intermediate values and the next 32 storage slots after the
+active row. On x86 it exercises SSE2, SSSE3, SSE4 and both AVX2 gather
+policies alongside normal native dispatch.
+
+```sh
+python3 ports/ffmpeg/swscale/registered/row_check.py \
+  --stock "$build/stock" --vive "$build/vive" --link "$build/link"
+```
+
 The test links two executables so each can set its FFmpeg CPU policy before
 the library initializes. It compares API return values and complete output
 allocations, including padding and canaries. Cases include independent
 negative strides, bottom-up slices, odd chroma planes, byte order, palette
 aliasing, and resizing with point, bilinear, bicubic and Lanczos filters.
+
+The pinned release reverses vertically subsampled planes using floor division
+when it receives bottom-up slices. For a 34×17 YUV420P identity copy, this
+can write 17 bytes before a chroma plane. The native prerequisite keeps the
+original coordinates for direct converters on partial chroma rows, and
+reverses separable filter input using the physical plane height. The tight
+allocation check compares those repaired outputs to unmodified stock receiving
+the same slices in forward order. [Fix](bottom-slices.patch) ·
+[AddressSanitizer replay](bottom_slices.py)

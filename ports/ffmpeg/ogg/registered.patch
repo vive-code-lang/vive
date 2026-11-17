@@ -6,12 +6,12 @@
 +  --enable-libvive-oggopus use checked Vive Opus packet timing in the Ogg demuxer [no]
    --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
    --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
-@@ -2009,4 +2010,5 @@
- 
- EXTERNAL_LIBRARY_VERSION3_LIST="
+@@ -2100,4 +2100,5 @@
+     libv4l2
+     libvmaf
 +    libvive_oggopus
-     gmp
-     libaribb24
+     libvorbis
+     libvpx
 @@ -7341,4 +7343,6 @@
                                 require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
  enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config

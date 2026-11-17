@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVFilterGraph's adapter to the common slice pool.
+places: word
+
+extern c threads graph -> count = ff_ft_threads
+extern c disable graph set_count = ff_fg_disable
+extern c allocate graph -> present = ff_ft_allocate
+extern c create graph count -> actual = ff_ft_create
+extern c release_pool graph = ff_ft_release
+extern c release_state graph = ff_ft_free
+extern c install graph count = ff_ft_install
+extern c has_state graph -> present = ff_ft_has
+extern c assign job = ff_ft_assign
+extern c execute job count = ff_ft_execute
+
+fn filter_pool_create graph oom -> status
+  count = threads(graph)?
+  if count == 1
+    disable graph 0 ?
+    return 0
+  got = allocate(graph)?
+  guard got else no_memory
+  actual = create(graph, count)?
+  if actual <= 1 || actual >= 0x80000000
+    release_pool graph ?
+    release_state graph ?
+    disable graph 1 ?
+    return 0
+  install graph actual ?
+  return 0
+  no_memory:
+  return oom
+
+fn filter_pool_free graph
+  present = has_state(graph)?
+  if present
+    release_pool graph ?
+  release_state graph ?
+
+fn filter_pool_dispatch job count
+  if count && count < 0x80000000
+    assign job ?
+    execute job count ?

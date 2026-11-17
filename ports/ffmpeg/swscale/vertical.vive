@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg supplies an array of independently allocated filter rows. The host
+# borrows the selected row for one tile and calls add_tap on that byte view.
+places: word
+places src weights dither:bytes
+places dst accum:mutbytes
+arithmetic wrapping
+
+namespace sws
+
+fn v_sample src at src_bytes big -> value
+  if src_bytes == 4
+    value = src.u32(big)[at]
+    return
+  raw = src.u16(big)[at]
+  sext value raw 16
+
+fn add_tap src edit accum, count src_bytes native_big coeff
+  sample = at = 0
+  for x in 0..count
+    v = v_sample(src, sample, src_bytes, native_big)?
+    sum = accum.u32le[at]
+    sum += v * coeff
+    accum.u32le[at] = sum & 0xffffffff
+    sample += src_bytes
+    at += 4
+
+fn v_clip(value bits) -> pixel
+  if (value & 0x80000000) != 0
+    return 0
+  return min(value, (1 << bits) - 1)
+
+fn v_store dst at bits big value layout
+  if bits == 8
+    dst[at] = value
+  else
+    dst.u16(big)[at] = value << layout
+
+# Both packages lend rows to the same accumulation and quantization rules.
+# The writer controls the storage width, sample spacing and high-bit alignment.
+fragment VerticalSingle(writer)
+  src_bytes = 2
+  shift = 15 - bits
+  if bits == 16
+    src_bytes, shift = 4, 3
+  round = 1 << (shift - 1)
+  to = at = 0
+  for x in 0..width
+    v = sws_v_sample(src, at, src_bytes, native_big)?
+    bias = round
+    if bits == 8
+      bias = dither[(x + phase) & 7]
+    v += bias
+    sar shifted v shift 32
+    pixel = sws_v_clip(shifted, bits)?
+    writer(dst, to, bits, big, pixel, layout)?
+    at += src_bytes
+    to += step
+
+fragment VerticalRows(visitor, writer)
+  tile = accum.len >> 2
+  taps = weights.len >> 1
+  shift = 27 - bits
+  src_bytes = 2
+  if bits == 16
+    shift, src_bytes = 15, 4
+  bias = 1 << (shift - 1)
+  if bits == 16
+    bias -= 0x40000000
+  first = out = 0
+  while first < width
+    count = min(width - first, tile)
+    for lane in 0..count
+      round = bias
+      if bits == 8
+        round = dither[(first + lane + phase) & 7] << 12
+      accum.u32le[lane << 2] = round & 0xffffffff
+    for tap in 0..taps
+      raw = weights.u16(native_big)[tap << 1]
+      sext coeff raw 16
+      invoke visitor rows tap first count src_bytes native_big coeff accum ?
+    for lane in 0..count
+      raw = accum.u32le[lane << 2]
+      sar val raw shift 32
+      if bits == 16
+        # Translate the centered signed result back to the unsigned domain.
+        # val is a sign-extended 32-bit quantity after the arithmetic shift.
+        val += 32768
+      pixel = sws_v_clip(val, bits)?
+      writer(dst, out, bits, big, pixel, layout)?
+      out += step
+    first += count

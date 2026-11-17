@@ -23,4 +23,5 @@ def command_package(component, unit, modules, *, native_options=()):
                                f"libvive_ffmpeg_{component}.a", groups)
 
     return Package("ffmpeg-" + component.replace("_", "-"), f"fftools/{component}/ffmpeg.patch",
-                   "fftools/" + unit, entries, library, tuple(native_options))
+                   "fftools/" + unit, entries, library, tuple(native_options),
+                   program_library=("ffmpeg", "vive_ffmpeg_" + component))

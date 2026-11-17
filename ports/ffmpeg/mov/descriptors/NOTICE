@@ -1,0 +1,5 @@
+The checked descriptor readers, object type mappings and host interface adapt
+FFmpeg 8.1.1 libavformat/isom.c and mov_esds.c. ISO media common code is
+copyright (c) 2001 Fabrice Bellard, 2002 Francois Revol and 2006 Baptiste
+Coudurier. These files are licensed under the GNU Lesser General Public
+License, version 2.1 or later.

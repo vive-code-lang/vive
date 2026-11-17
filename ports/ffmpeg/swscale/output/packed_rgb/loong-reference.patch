@@ -1,0 +1,37 @@
+--- a/libswscale/loongarch/output_lsx.c
++++ b/libswscale/loongarch/output_lsx.c
+@@ -1470,9 +1470,9 @@
+             DUP4_ARG2(__lsx_vldx, buf0, n, ubuf0, n, vbuf0, n,
+                       ubuf1, n, b, ub0, vb0, ub1);
+-            vb1 = __lsx_vldx(vbuf, n);
++            vb1 = __lsx_vldx(vbuf1, n);
+             y_ev = __lsx_vaddwev_w_h(b, zero);
+             y_od = __lsx_vaddwod_w_h(b, zero);
+-            DUP2_ARG2(__lsx_vaddwev_w_h, ub0, vb0, ub1, vb1, u_ev, v_ev);
+-            DUP2_ARG2(__lsx_vaddwod_w_h, ub0, vb0, ub1, vb1, u_od, v_od);
++            DUP2_ARG2(__lsx_vaddwev_w_h, ub0, ub1, vb0, vb1, u_ev, v_ev);
++            DUP2_ARG2(__lsx_vaddwod_w_h, ub0, ub1, vb0, vb1, u_od, v_od);
+             DUP2_ARG2(__lsx_vslli_w, y_ev, 2, y_od, 2, y_ev, y_od);
+             DUP4_ARG2(__lsx_vsub_w, u_ev, uv, u_od, uv, v_ev, uv, v_od, uv,
+@@ -1540,5 +1540,5 @@
+                 a_src  = __lsx_vld(abuf0 + i, 0);
+                 a_src  = __lsx_vilvl_h(a_src, a_src);
+-                a_l    = __lsx_vaddwev_w_h(bias, a_l);
++                a_l    = __lsx_vaddwev_w_h(bias, a_src);
+                 a_l   = __lsx_vsrai_w(a_l, 7);
+                 WRITE_FULL_A_LSX(R_l, G_l, B_l, a_l, 0, 0);
+--- a/libswscale/loongarch/output_lasx.c
++++ b/libswscale/loongarch/output_lasx.c
+@@ -1591,9 +1591,9 @@
+             DUP4_ARG2(__lasx_xvldx, buf0, n, ubuf0, n, vbuf0, n,
+                       ubuf1, n, b, ub0, vb0, ub1);
+-            vb1 = __lasx_xvldx(vbuf, n);
++            vb1 = __lasx_xvldx(vbuf1, n);
+             y_ev = __lasx_xvaddwev_w_h(b, zero);
+             y_od = __lasx_xvaddwod_w_h(b, zero);
+-            DUP2_ARG2(__lasx_xvaddwev_w_h, ub0, vb0, ub1, vb1, u_ev, v_ev);
+-            DUP2_ARG2(__lasx_xvaddwod_w_h, ub0, vb0, ub1, vb1, u_od, v_od);
++            DUP2_ARG2(__lasx_xvaddwev_w_h, ub0, ub1, vb0, vb1, u_ev, v_ev);
++            DUP2_ARG2(__lasx_xvaddwod_w_h, ub0, ub1, vb0, vb1, u_od, v_od);
+             DUP2_ARG2(__lasx_xvslli_w, y_ev, 2, y_od, 2, y_ev, y_od);
+             DUP4_ARG2(__lasx_xvsub_w, u_ev, uv, u_od, uv, v_ev, uv, v_od, uv,

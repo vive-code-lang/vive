@@ -12,8 +12,8 @@ fn ff_overlap_byte prefix suffix:bytes dst:mutbytes middle shared at -> value
     return dst[middle + i]?
   return suffix[i - shared]?
 
-# A word may straddle either side of the mutable region. All of its bytes
-# are read before the caller performs a store. Disjoint input uses one load.
+# Read one to eight bytes, including words that straddle the mutable region.
+# Naturally sized disjoint words use a single load.
 fn ff_overlap_word prefix suffix:bytes dst:mutbytes middle shared at width big -> value
   if shared == 0
     if width == 1
@@ -22,7 +22,8 @@ fn ff_overlap_word prefix suffix:bytes dst:mutbytes middle shared at width big -
       return prefix.u16(big)[at]?
     if width == 4
       return prefix.u32(big)[at]?
-    return prefix.u64(big)[at]?
+    if width == 8
+      return prefix.u64(big)[at]?
   word = 0
   for i in 0..width
     byte = ff_overlap_byte(prefix, suffix, dst, middle, shared, at + i)?

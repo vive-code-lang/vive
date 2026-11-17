@@ -1,0 +1,103 @@
+--- a/fftools/ffmpeg_opt.c
++++ b/fftools/ffmpeg_opt.c
+@@ -394,94 +394,18 @@
+     return 0;
+ }
+ 
+-/* Correct input file start times based on enabled streams */
++#include "ffmpeg_input_sync_service.h"
++
+ static void correct_input_start_times(void)
+ {
+-    for (int i = 0; i < nb_input_files; i++) {
+-        InputFile       *ifile = input_files[i];
+-        AVFormatContext    *is = ifile->ctx;
+-        int64_t new_start_time = INT64_MAX, diff, abs_start_seek;
+-
+-        ifile->start_time_effective = is->start_time;
+-
+-        if (is->start_time == AV_NOPTS_VALUE ||
+-            !(is->iformat->flags & AVFMT_TS_DISCONT))
+-            continue;
+-
+-        for (int j = 0; j < is->nb_streams; j++) {
+-            AVStream *st = is->streams[j];
+-            if(st->discard == AVDISCARD_ALL || st->start_time == AV_NOPTS_VALUE)
+-                continue;
+-            new_start_time = FFMIN(new_start_time, av_rescale_q(st->start_time, st->time_base, AV_TIME_BASE_Q));
+-        }
+-
+-        diff = new_start_time - is->start_time;
+-        if (diff) {
+-            av_log(NULL, AV_LOG_VERBOSE, "Correcting start time of Input #%d by %"PRId64" us.\n", i, diff);
+-            ifile->start_time_effective = new_start_time;
+-            if (copy_ts && start_at_zero)
+-                ifile->ts_offset = -new_start_time;
+-            else if (!copy_ts) {
+-                abs_start_seek = is->start_time + ((ifile->start_time != AV_NOPTS_VALUE) ? ifile->start_time : 0);
+-                ifile->ts_offset = abs_start_seek > new_start_time ? -abs_start_seek : -new_start_time;
+-            } else if (copy_ts)
+-                ifile->ts_offset = 0;
+-
+-            ifile->ts_offset += ifile->input_ts_offset;
+-        }
+-    }
++    vive_ffmpeg_input_starts(!!copy_ts, !!start_at_zero);
+ }
+ 
+ static int apply_sync_offsets(void)
+ {
+-    for (int i = 0; i < nb_input_files; i++) {
+-        InputFile *ref, *self = input_files[i];
+-        int64_t adjustment;
+-        int64_t self_start_time, ref_start_time, self_seek_start, ref_seek_start;
+-        int start_times_set = 1;
+-
+-        if (self->input_sync_ref == -1 || self->input_sync_ref == i) continue;
+-        if (self->input_sync_ref >= nb_input_files || self->input_sync_ref < -1) {
+-            av_log(NULL, AV_LOG_FATAL, "-isync for input %d references non-existent input %d.\n", i, self->input_sync_ref);
+-            return AVERROR(EINVAL);
+-        }
+-
+-        if (copy_ts && !start_at_zero) {
+-            av_log(NULL, AV_LOG_FATAL, "Use of -isync requires that start_at_zero be set if copyts is set.\n");
+-            return AVERROR(EINVAL);
+-        }
+-
+-        ref = input_files[self->input_sync_ref];
+-        if (ref->input_sync_ref != -1 && ref->input_sync_ref != self->input_sync_ref) {
+-            av_log(NULL, AV_LOG_ERROR, "-isync for input %d references a resynced input %d. Sync not set.\n", i, self->input_sync_ref);
+-            continue;
+-        }
+-
+-        if (self->ctx->start_time_realtime != AV_NOPTS_VALUE && ref->ctx->start_time_realtime != AV_NOPTS_VALUE) {
+-            self_start_time = self->ctx->start_time_realtime;
+-            ref_start_time  =  ref->ctx->start_time_realtime;
+-        } else if (self->start_time_effective != AV_NOPTS_VALUE && ref->start_time_effective != AV_NOPTS_VALUE) {
+-            self_start_time = self->start_time_effective;
+-            ref_start_time  =  ref->start_time_effective;
+-        } else {
+-            start_times_set = 0;
+-        }
+-
+-        if (start_times_set) {
+-            self_seek_start = self->start_time == AV_NOPTS_VALUE ? 0 : self->start_time;
+-            ref_seek_start  =  ref->start_time == AV_NOPTS_VALUE ? 0 :  ref->start_time;
+-
+-            adjustment = (self_start_time - ref_start_time) + !copy_ts*(self_seek_start - ref_seek_start) + ref->input_ts_offset;
+-
+-            self->ts_offset += adjustment;
+-
+-            av_log(NULL, AV_LOG_INFO, "Adjusted ts offset for Input #%d by %"PRId64" us to sync with Input #%d.\n", i, adjustment, self->input_sync_ref);
+-        } else {
+-            av_log(NULL, AV_LOG_INFO, "Unable to identify start times for Inputs #%d and %d both. No sync adjustment made.\n", i, self->input_sync_ref);
+-        }
+-    }
+-
+-    return 0;
++    uint64_t status;
++    return vive_ffmpeg_input_sync(!!copy_ts, !!start_at_zero, (uint64_t)(int64_t)AVERROR(EINVAL), &status)
++           ? (int)status : AVERROR_BUG;
+ }
+ 
+ static int opt_filter_threads(void *optctx, const char *opt, const char *arg)

@@ -1,0 +1,98 @@
+--- a/configure
++++ b/configure
+@@ -277,6 +277,7 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-swscale-rgb-yuv use checked direct BGR24 to YUV420 conversion [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2084,6 +2085,7 @@
+     libshine
+     libsmbclient
+     libsnappy
++    libvive_swscale_rgb_yuv
+     libsoxr
+     libspeex
+     libsrt
+@@ -7370,6 +7372,8 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_swscale_rgb_yuv && { require libvive_swscale_rgb_yuv vive_swscale_rgb_yuv.h vive_sws_bgr24_slice -lvive_swscale_rgb_yuv;
++                                     swscale_extralibs="$swscale_extralibs libvive_swscale_rgb_yuv_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/libswscale/rgb2rgb.h
++++ b/libswscale/rgb2rgb.h
+@@ -89,6 +89,15 @@
+ void x2rgb10tobgr64_nobswap(const uint8_t *src, uint8_t *dst, int src_size);
+ void   x2rgb10tobgr64_bswap(const uint8_t *src, uint8_t *dst, int src_size);
+ 
++#if CONFIG_LIBVIVE_SWSCALE_RGB_YUV
++struct AVFrame;
++int ff_vive_bgr24_to_yuv420(const struct AVFrame *input, const struct AVFrame *output, const uint8_t *src, uint8_t *y, uint8_t *u, uint8_t *v,
++                            int width, int height, int ys, int cs, int ss,
++                            const int32_t *rgb2yuv, int neon);
++void ff_vive_bgr24_frame(const struct AVFrame *input, const struct AVFrame *output, int vs, const uint8_t *src,
++                         uint8_t *y, uint8_t *u, uint8_t *v, int w, int h,
++                         int ys, int cs, int ss, const int32_t *matrix);
++#endif
+ void ff_rgb24toyv12_c(const uint8_t *src, uint8_t *ydst, uint8_t *udst,
+                       uint8_t *vdst, int width, int height, int lumStride,
+                       int chromStride, int srcStride, const int32_t *rgb2yuv);
+--- a/libswscale/rgb2rgb_template.c
++++ b/libswscale/rgb2rgb_template.c
+@@ -573,6 +573,10 @@
+     dst[2 * srcWidth - 1] = src[srcWidth - 1];
+ }
+ 
++#if CONFIG_LIBVIVE_SWSCALE_RGB_YUV
++#include <swscale_rgb_yuv_adapter.h>
++#endif
++
+ /**
+  * width should be a multiple of 2.
+  * (If this is a problem for anyone then tell me, and I will fix it.)
+@@ -581,6 +585,11 @@
+                    uint8_t *vdst, int width, int height, int lumStride,
+                    int chromStride, int srcStride, const int32_t *rgb2yuv)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_RGB_YUV
++    if (ff_vive_bgr24_to_yuv420(NULL, NULL, src, ydst, udst, vdst, width, height,
++                                lumStride, chromStride, srcStride, rgb2yuv, 0))
++        return;
++#endif
+     int32_t ry = rgb2yuv[RY_IDX], gy = rgb2yuv[GY_IDX], by = rgb2yuv[BY_IDX];
+     int32_t ru = rgb2yuv[RU_IDX], gu = rgb2yuv[GU_IDX], bu = rgb2yuv[BU_IDX];
+     int32_t rv = rgb2yuv[RV_IDX], gv = rgb2yuv[GV_IDX], bv = rgb2yuv[BV_IDX];
+--- a/libswscale/aarch64/rgb2rgb.c
++++ b/libswscale/aarch64/rgb2rgb.c
+@@ -36,6 +36,11 @@
+                         uint8_t *vdst, int width, int height, int lumStride,
+                         int chromStride, int srcStride, const int32_t *rgb2yuv)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_RGB_YUV
++    if (ff_vive_bgr24_to_yuv420(NULL, NULL, src, ydst, udst, vdst, width, height,
++                                lumStride, chromStride, srcStride, rgb2yuv, 1))
++        return;
++#endif
+     int width_align = width & (~15);
+ 
+     if (width_align > 0)
+--- a/libswscale/swscale_unscaled.c
++++ b/libswscale/swscale_unscaled.c
+@@ -2054,7 +2054,11 @@
+                               const int srcStride[], int srcSliceY, int srcSliceH,
+                               uint8_t *const dst[], const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWSCALE_RGB_YUV
++    ff_vive_bgr24_frame(ff_vive_sws_frame(c, 0), ff_vive_sws_frame(c, 1), dstStride[2],
++#else
+     ff_rgb24toyv12(
++#endif
+         src[0],
+         dst[0] +  srcSliceY       * dstStride[0],
+         dst[1] + (srcSliceY >> 1) * dstStride[1],

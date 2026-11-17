@@ -1,0 +1,234 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg packed YUV readers and their architecture-specific store order.
+import reader.vive
+places: word
+places arena temp:mutbytes
+arithmetic wrapping
+
+extern c source_byte state at -> value = ff_vive_sws_unpack_source_byte
+extern c publish_byte state at value = ff_vive_sws_unpack_publish_byte
+
+private asm proc rvv_register_bytes in bytes?:word ok = bytes err =
+  target __riscv
+  | csrr %[bytes], vlenb
+end
+
+fn sws_unpack_rvv_strip -> count
+  bytes = rvv_register_bytes()?
+  return bytes << 2
+
+namespace swu
+
+private fn read arena state at -> value
+  if state != 0 return source_byte(state, at)?
+  return arena[at]?
+
+private fn put edit arena, state at value
+  if state != 0
+    publish_byte state at value ?
+    return
+  arena[at] = value
+
+private fn copy_lane edit arena, state src dst
+  raw = read(arena, state, src)?
+  put(edit arena, state, dst, raw)?
+
+private fn snapshot arena edit temp, state src at n
+  for i in 0..n
+    raw = read(arena, state, src + i)?
+    temp[at + i] = raw
+
+private fn temp_plane edit arena, temp, state dst src count step
+  for i in 0..count
+    value = temp[src + i * step]?
+    put(edit arena, state, dst + i, value)?
+
+# A packed byte or its vertically filtered pair can be read after earlier
+# destination writes. In particular reading V must follow publishing U.
+private fn chroma_value arena state src ss half bias -> result
+  b = read(arena, state, src)?
+  if half == 0 return b
+  a = read(arena, state, src - ss)?
+  return (a + b + bias) >> 1
+
+private fn component_rows edit arena edit temp, state src y u v width pairs ss ybyte half chroma mmx
+  cbyte = 1 - ybyte
+  stop = 0
+  if mmx != 0
+    # The UYVY MMX reader reserves its last sixteen Y samples for scalar access.
+    if width > ybyte
+      stop = (width - ybyte) & 0xfffffffffffffff0
+  at = 0
+  while at < stop
+    for i in 0..16
+      raw = read(arena, state, src + ((at + i) << 1) + ybyte)?
+      temp[i] = raw
+    temp_plane(edit arena, temp, state, y + at, 0, 16, 1)?
+    at += 16
+  while at < width
+    copy_lane(edit arena, state, src + (at << 1) + ybyte, y + at)?
+    at += 1
+  if chroma == 0 return
+  x = 0
+  if mmx != 0
+    while pairs - x >= 8
+      for i in 0..8
+        index = src + ((x + i) << 2) + cbyte
+        a = chroma_value(arena, state, index, ss, half, 1)?
+        b = chroma_value(arena, state, index + 2, ss, half, 1)?
+        temp[i] = a
+        temp[8 + i] = b
+      temp_plane(edit arena, temp, state, v + x, 8, 8, 1)?
+      temp_plane(edit arena, temp, state, u + x, 0, 8, 1)?
+      x += 8
+  while x < pairs
+    index = src + (x << 2) + cbyte
+    a = chroma_value(arena, state, index, ss, half, 0)?
+    put(edit arena, state, u + x, a)?
+    b = chroma_value(arena, state, index + 2, ss, half, 0)?
+    put(edit arena, state, v + x, b)?
+    x += 1
+
+# A group obtains every contributing input pixel before any of the three
+# destination stores. NEON writes V,U,Y1,Y0; x86 and RVV write Y,U,V.
+private fn tile edit arena edit temp, state src y u v ss ys count ybyte second chroma neon
+  n = count << 1
+  snapshot(arena, edit temp, state, src, 0, n)?
+  if second != 0
+    snapshot(arena, edit temp, state, src + ss, n, n)?
+  if neon == 0
+    temp_plane(edit arena, temp, state, y, ybyte, count, 2)?
+  if chroma != 0
+    for turn in 0..2
+      side = turn ^ neon
+      target = u
+      if side != 0
+        target = v
+      lane = 1 - ybyte + (side << 1)
+      pairs = count >> 1
+      for i in 0..pairs
+        at = (i << 2) + lane
+        value = temp[at]?
+        if second != 0
+          value = (value + temp[n + at]) >> 1
+        put(edit arena, state, target + i, value)?
+  if neon != 0
+    if second != 0
+      temp_plane(edit arena, temp, state, y + ys, n + ybyte, count, 2)?
+    temp_plane(edit arena, temp, state, y, ybyte, count, 2)?
+
+private fn byte_pair edit arena, state src y u v ss ys ybyte half chroma
+  if chroma == 0
+    a = read(arena, state, src + ybyte)?
+    b = read(arena, state, src + ybyte + 2)?
+    put(edit arena, state, y, a)?
+    put(edit arena, state, y + 1, b)?
+    return
+  for k in 0..2
+    target = u
+    if k == 1
+      target = v
+    at = src + (k << 1)
+    a = read(arena, state, at)?
+    if half == 0
+      b = read(arena, state, at + 1)?
+      if ybyte == 0
+        put(edit arena, state, y + k, a)?
+        put(edit arena, state, target, b)?
+      else
+        put(edit arena, state, target, a)?
+        put(edit arena, state, y + k, b)?
+    else
+      b = read(arena, state, at + ss)?
+      if ybyte == 0
+        put(edit arena, state, y + k, a)?
+        put(edit arena, state, y + ys + k, b)?
+      else
+        put(edit arena, state, target, (a + b) >> 1)?
+      c = read(arena, state, at + 1)?
+      d = read(arena, state, at + ss + 1)?
+      if ybyte == 0
+        put(edit arena, state, target, (c + d) >> 1)?
+      else
+        put(edit arena, state, y + k, c)?
+        put(edit arena, state, y + ys + k, d)?
+
+private fn neon_row edit arena edit temp, state src y u v ss ys width ybyte second chroma
+  x = 0
+  if width < 32
+    while x < width
+      byte_pair(edit arena, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), ss, ys, ybyte, second, chroma)?
+      x += 2
+    return
+  while width - x >= 32
+    tile(edit arena, edit temp, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), ss, ys, 32, ybyte, second, chroma, 1)?
+    x += 32
+  # The pinned code rewinds even for an exactly divisible row. This second
+  # load can see a preceding store when a source and destination overlap.
+  x = width - 32
+  tile(edit arena, edit temp, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), ss, ys, 32, ybyte, second, chroma, 1)?
+
+private fn x86_row edit arena edit temp, state src y u v width pixels lanes masked
+  x = 0
+  head = width % lanes
+  if masked != 0
+    x = head & 0xfffffffffffffffe
+    if x != 0
+      tile(edit arena, edit temp, state, src, y, u, v, 0, 0, x, 1, 0, 1, 0)?
+  else
+    while x < head
+      pos = src + (x << 1)
+      copy_lane(edit arena, state, pos, u + (x >> 1))?
+      copy_lane(edit arena, state, pos + 1, y + x)?
+      copy_lane(edit arena, state, pos + 2, v + (x >> 1))?
+      copy_lane(edit arena, state, pos + 3, y + x + 1)?
+      x += 2
+  while x < pixels
+    tile(edit arena, edit temp, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), 0, 0, lanes, 1, 0, 1, 0)?
+    x += lanes
+
+# Windows keep each original plane's accessible end as well as its compact
+# base. This preserves independent V strides at the last or reversed row.
+fn ordered edit arena, edit temp, windows:bytes, state width height pixels pairs ss ys cs vs ybyte half mode lanes big
+  s0 = windows.u64(big)[0]
+  y0 = windows.u64(big)[8]
+  u0 = windows.u64(big)[16]
+  v0 = windows.u64(big)[24]
+  se = windows.u64(big)[32]
+  ye = windows.u64(big)[40]
+  ue = windows.u64(big)[48]
+  ve = windows.u64(big)[56]
+  vb = windows.u64(big)[64]
+  nominal = (width + 1) >> 1
+  active = min(nominal, pairs)
+  r = 0
+  while r < height
+    src, y = s0 + r * ss, y0 + r * ys
+    cr = r >> half
+    u, v = u0 + cr * cs, v0 + cr * cs
+    if v < vb || v > ve || active > ve - v
+      v = v0 + cr * vs
+    n = pixels
+    profile = mode
+    if n > width
+      if n * 2 > se - src || n > ye - y || pairs > ue - u || pairs > ve - v
+        n, profile = width, 0
+    if profile == 2
+      second = half != 0 && r + 1 < height
+      chroma = half == 0 || second
+      neon_row(edit arena, edit temp, state, src, y, u, v, ss, ys, width, ybyte, second, chroma)?
+      r += 1 + second
+    else
+      if profile == 5
+        x = 0
+        while x < width
+          k = min(lanes, width - x)
+          tile(edit arena, edit temp, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), 0, 0, k, ybyte, 0, 1, 0)?
+          x += k
+      else
+        if profile >= 3
+          x86_row(edit arena, edit temp, state, src, y, u, v, width, n, lanes, profile == 4)?
+        else
+          chroma = half == 0 || r & 1
+          component_rows(edit arena, edit temp, state, src, y, u, v, width, nominal, ss, ybyte, half, chroma, profile == 1)?
+      r += 1

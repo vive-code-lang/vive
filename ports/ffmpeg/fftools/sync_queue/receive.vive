@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c layout frame -> planar channels bytes fixed = vsq_rx_layout
+extern c count frame -> n = vsq_rx_count
+extern c offset_plane frame i offset mirror = vsq_rx_offset_plane
+extern c offset_shape frame n offset = vsq_rx_offset_shape
+extern c alignment sq frame -> address line mask = vsq_rx_alignment
+extern c peek st -> item = vsq_rx_peek
+extern c aligned sq frame -> yes = vsq_rx_aligned
+extern c ref dst src -> code = vsq_rx_ref
+extern c set_count frame n = vsq_rx_set_count
+extern c offset frame n = vsq_rx_offset
+extern c subtract st n = vsq_rx_subtract
+extern c copy_layout dst src -> code = vsq_rx_copy_layout
+extern c prepare dst src n = vsq_rx_prepare
+extern c buffer dst -> code = vsq_rx_buffer
+extern c properties dst src -> code = vsq_rx_properties
+extern c copy_samples dst src i n = vsq_rx_copy_samples
+extern c drain st = vsq_rx_drain
+extern c duration frame n = vsq_rx_duration
+extern c unref frame = vsq_rx_unref
+extern c stream sq idx -> st = vsq_stream_at
+extern c readable st -> n = vsq_rx_readable
+extern c sample_request st -> fixed queued finished = vsq_rx_request
+extern c queue_limits sq -> head limiting finished = vsq_rx_queue_limits
+extern c frame_end sq item count -> ts = vsq_end_timestamp
+extern c compare_head sq idx ts head -> order = vsq_rx_compare_head
+extern c read_samples sq st dst n -> code = vsq_rx_read_samples
+extern c read_whole sq st dst = vsq_rx_read_whole
+extern c received sq idx dst head = vsq_rx_received
+extern c receive_one sq index dst -> code = vsq_rx_receive_one
+extern c stream_count sq -> n = vsq_stream_count
+extern c receive_any sq index dst -> code = vsq_rx_receive_any
+extern c heartbeat sq idx -> fired = vsq_rx_heartbeat
+
+fn ffmpeg_sq_offset frame samples
+  planar, channels, bytes, fixed = layout(frame)?
+  planes = 1
+  step = samples * bytes
+  if planar
+    planes = channels
+  else
+    step *= channels
+  i = 0
+  while i < planes
+    offset_plane(frame, i, step, i < fixed)?
+    i += 1
+  offset_shape(frame, samples, step)?
+
+fn ffmpeg_sq_aligned sq frame -> result
+  address, line, mask = alignment(sq, frame)?
+  return (address & mask) == 0 && (line & mask) == 0 && line > mask
+
+fn ffmpeg_sq_samples sq st dst n -> result
+  src = peek(st)?
+  m = count(src)?
+  if m > n
+    direct = aligned(sq, src)?
+    if direct
+      code = ref(dst, src)?
+      if code >> 63 return code
+      set_count(dst, n)?
+      offset(src, n)?
+      subtract(st, n)?
+      duration(dst, n)?
+      return 0
+  code = copy_layout(dst, src)?
+  if code >> 63 return code
+  prepare(dst, src, n)?
+  code = buffer(dst)?
+  if code >> 63
+    goto failed
+  code = properties(dst, src)?
+  if code >> 63
+    goto failed
+  used = 0
+  set_count(dst, 0)?
+  while used < n
+    src = peek(st)?
+    m = count(src)?
+    part = n - used
+    if part > m
+      part = m
+    copy_samples(dst, src, used, part)?
+    if part < m
+      offset(src, part)?
+    else
+      drain(st)?
+    subtract(st, part)?
+    used += part
+    set_count(dst, used)?
+  duration(dst, n)?
+  return 0
+  failed:
+  unref(dst)?
+  return code
+
+fn ffmpeg_sq_receive_one sq idx dst eof again -> result
+  st = stream(sq, idx)?
+  head, limiting, ended = queue_limits(sq)?
+  available = readable(st)?
+  fixed, queued, finished = sample_request(st)?
+  if available != 0 && (fixed <= queued || finished != 0)
+    n = fixed
+    if finished != 0 && n > queued
+      n = queued
+    item = peek(st)?
+    ts = frame_end(sq, item, n)?
+    ready = ts == 0x8000000000000000 || limiting == 0
+    if ts != 0x8000000000000000 && (head >> 63) == 0
+      order = compare_head(sq, idx, ts, head)?
+      if order == 0 || (order >> 63)
+        ready = 1
+    if ready
+      split = 0
+      if n
+        m = count(item)?
+        if n != m
+          split = 1
+        else
+          direct = aligned(sq, item)?
+          split = direct == 0
+      if split
+        code = read_samples(sq, st, dst, n)?
+        if code >> 63 return code
+      else
+        read_whole(sq, st, dst)?
+      received(sq, idx, dst, head)?
+      return 0
+  if ended != 0 || (finished != 0 && available == 0) return eof
+  return again
+
+fn ffmpeg_sq_receive_any sq idx dst eof again -> result
+  if (idx >> 63) == 0
+    code = receive_one(sq, idx, dst)?
+    if code >> 63 return code
+    return idx
+  n = stream_count(sq)?
+  done, i = 0, 0
+  while i < n
+    code = receive_one(sq, i, dst)?
+    if code == eof
+      done += 1
+    else
+      if code != again
+        if code >> 63 return code
+        return i
+    i += 1
+  if done == n return eof
+  return again
+
+fn ffmpeg_sq_receive sq idx dst again -> result
+  code = receive_any(sq, idx, dst)?
+  if code == again
+    fired = heartbeat(sq, idx)?
+    if fired return receive_any(sq, idx, dst)?
+  return code

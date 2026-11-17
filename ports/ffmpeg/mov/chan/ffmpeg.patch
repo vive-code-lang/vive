@@ -1,0 +1,124 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-qt-chan  use checked QuickTime channel layout atoms [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_qt_chan
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_qt_chan   && { require libvive_qt_chan qt_chan/abi.h "" -lvive_qt_chan;
++                               avformat_extralibs="$avformat_extralibs libvive_qt_chan_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/mov_chan.c
++++ b/libavformat/mov_chan.c
+@@ -26,4 +26,6 @@
+ #include <assert.h>
+ #include <stdint.h>
++
++#include "config.h"
+ 
+ #include "libavutil/avassert.h"
+@@ -231,8 +233,11 @@
+ #undef CHLIST
+ #define CHLIST(_tag, _cnt, ...)    TAG(_tag, _cnt), __VA_ARGS__,
++#if !CONFIG_LIBVIVE_QT_CHAN
+ static const struct MovChannelLayoutMap mov_ch_layout_map[] = {
+     MOV_CH_LAYOUT_MAP
+     { {0} },
+ };
++#endif
++
+ 
+ #undef ID
+@@ -259,4 +264,5 @@
+ };
+ 
++#if !CONFIG_LIBVIVE_QT_CHAN
+ static const enum MovChannelLayoutTag mov_ch_layouts_aac[] = {
+     MOV_CH_LAYOUT_MONO,
+@@ -352,5 +358,7 @@
+     { AV_CODEC_ID_NONE,    NULL                    },
+ };
+-
++#endif
++
++#if !CONFIG_LIBVIVE_QT_CHAN || !defined(CONFIG_LIBVIVE_CHNL) || !CONFIG_LIBVIVE_CHNL
+ static const struct MovChannelLayoutMap* find_layout_map(uint32_t tag, const struct MovChannelLayoutMap *map)
+ {
+@@ -401,4 +409,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_QT_CHAN
+ static enum AVChannel mov_get_channel_id(uint32_t label)
+ {
+@@ -438,4 +447,5 @@
+     return 0;
+ }
++#endif
+ 
+ static int is_layout_valid_for_tag(const AVChannelLayout *ch_layout, uint32_t tag, const struct MovChannelLayoutMap *map)
+@@ -461,4 +471,10 @@
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_QT_CHAN
++#include <qt_chan/select_host.h>
++#include <qt_chan/read_host.h>
++#else
+ int ff_mov_get_channel_layout_tag(const AVCodecParameters *par,
+                                   uint32_t *layout,
+@@ -617,4 +633,5 @@
+     return ret;
+ }
++#endif
+ 
+ /* ISO/IEC 23001-8, table 8 */
+--- a/libavformat/isom.c
++++ b/libavformat/isom.c
+@@ -22,4 +22,5 @@
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "demux.h"
+@@ -383,4 +384,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_QT_CHAN
++#include <qt_chan/write_host.h>
++#else
+ typedef struct MovChannelLayout {
+     int64_t  channel_layout;
+@@ -434,4 +438,5 @@
+     avio_wb32(pb, 0);              // mNumberChannelDescriptions
+ }
++#endif
+ 
+ static const struct MP4TrackKindValueMapping dash_role_map[] = {
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -993,4 +993,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_QT_CHAN
++#include <qt_chan/emit_host.h>
++#else
+ static int mov_write_chan_tag(AVFormatContext *s, AVIOContext *pb, MOVTrack *track)
+ {
+@@ -1048,4 +1051,5 @@
+     return update_size(pb, pos);
+ }
++#endif
+ 
+ static int mov_write_wave_tag(AVFormatContext *s, AVIOContext *pb, MOVTrack *track)

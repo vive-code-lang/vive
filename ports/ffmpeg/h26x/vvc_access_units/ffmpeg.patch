@@ -1,0 +1,33 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-access-units enable Surface VVC NAL and slice dispatch [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_vvc_access_units
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_access_units && { require libvive_vvc_access_units vvc_access_units/vive_vvc_access_units.h "" -lvive_vvc_access_units;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_access_units_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/vvc/dec.c
++++ b/libavcodec/vvc/dec.c
+@@ -843,2 +843,5 @@
+ 
++#if CONFIG_LIBVIVE_VVC_ACCESS_UNITS
++#include <vvc_access_units/adapter.h>
++#else
+ static int slice_start(SliceContext *sc, VVCContext *s, VVCFrameContext *fc,
+@@ -1077,2 +1080,3 @@
+ }
++#endif
+ 

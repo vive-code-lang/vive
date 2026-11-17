@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg packed RGB providers, copyright 2001-2011 Michael Niedermayer.
+import alias_common.vive
+import alias_x86.vive
+import alias_aarch64.vive
+import alias_riscv.vive
+places: word
+places prefix suffix:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws_rgb
+
+# Backend numbers follow ViveRgbBackend in swscale_rgb_alias.h.
+fn footprint bytes input output reverse big permutation backend profile lanes -> reads writes
+  match backend
+    1 =>
+      r, w = sws_rgb_x86_footprint(bytes, input, output, profile)?
+      return r, w
+    2 =>
+      r, w = sws_rgb_aarch64_footprint(bytes, input, output, profile, lanes)?
+      return r, w
+    3 =>
+      if profile >= 3
+        r, w, count = sws_rgb_portable_footprint(bytes, input, output, reverse, big, permutation)?
+        return r, w
+      complete = bytes & 0xfffffffffffffffc
+      return complete, complete
+    _ =>
+      r, w, count = sws_rgb_portable_footprint(bytes, input, output, reverse, big, permutation)?
+      return r, w
+
+fn ordered prefix suffix edit dst, middle shared bytes input output reverse swap big permutation backend profile lanes
+  match backend
+    1 =>
+      sws_rgb_x86_row(prefix, suffix, edit dst, middle, shared, bytes, input, output, reverse, permutation, profile)?
+    2 =>
+      sws_rgb_aarch64_row(prefix, suffix, edit dst, middle, shared, bytes, input, output, reverse, permutation, profile, lanes)?
+    3 =>
+      sws_rgb_riscv_row(prefix, suffix, edit dst, middle, shared, bytes, input, output, reverse, permutation, profile)?
+    _ =>
+      r, w, count = sws_rgb_portable_footprint(bytes, input, output, reverse, big, permutation)?
+      sws_rgb_scalar(prefix, suffix, edit dst, middle, shared, 0, 0, count, input, output, reverse, swap, big, permutation)?

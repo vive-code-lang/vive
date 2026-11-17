@@ -5,7 +5,7 @@ from shutil import copyfile
 from avutil.local_exports import archive_exports
 
 HERE = Path(__file__).resolve().parent
-ROOTS = ("hevc_cross_apply", "hevc_cross_begin")
+ROOTS = ("hevc_cross_apply", "hevc_cross_begin", "hevc_coefficient_layout")
 
 
 def library(out, native, cc, runtime):

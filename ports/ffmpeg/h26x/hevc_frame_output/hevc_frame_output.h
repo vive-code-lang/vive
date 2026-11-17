@@ -30,6 +30,8 @@ bool ff_vive_hout_vivid(uint64_t, uint64_t *);
 bool vive_hevc_hash_plane(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
                           uint8_t *, size_t, uint8_t *, size_t, uint64_t first, uint64_t stride,
                           uint64_t width, uint64_t height, uint64_t wide, uint64_t big, uint64_t *matched);
+bool vive_hevc_hash_message(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+                            uint64_t start, uint64_t plane, uint64_t matched, uint64_t *stop);
 bool vive_hevc_verify_picture(uint64_t job, uint64_t width, uint64_t height, uint64_t big,
                               uint64_t invalid, uint64_t invalid_format, uint64_t *status);
 bool vive_hevc_finish_picture(uint64_t job, uint64_t grain, uint64_t hardware, uint64_t check,

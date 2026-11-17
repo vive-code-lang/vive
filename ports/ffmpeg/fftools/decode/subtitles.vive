@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_dec.c.
+places: word
+arithmetic wrapping
+
+extern c rect_count sub -> n = vdec_subtitles_rect_count
+extern c rects_alloc sub n -> ok = vdec_subtitles_rects_alloc
+extern c rect_at sub i -> rect = vdec_subtitles_rect_at
+extern c rect_new sub i -> rect = vdec_subtitles_rect_new
+extern c rect_info sub rect src = vdec_subtitles_rect_info
+extern c text_at rect kind -> str = vdec_subtitles_text_at
+extern c copy_text rect kind str -> ok = vdec_subtitles_copy_text
+extern c plane rect i -> bitmap height pitch data = vdec_subtitles_plane
+extern c plane_copy rect i data size pitch -> ok = vdec_subtitles_plane_copy
+extern c assign dst sub = vdec_subtitles_assign
+extern c clear_sub sub = vdec_subtitles_clear_sub
+extern c free_heap handle = vdec_subtitles_free_heap
+extern c new_sub() -> sub = vdec_subtitles_new_sub
+extern c copy_sub dst sub -> code = vdec_subtitles_copy_sub
+extern c take_sub sub -> dst = vdec_subtitles_take_sub
+extern c make_buffer sub -> buffer = vdec_subtitles_make_buffer
+extern c set_buffer frame buffer = vdec_subtitles_set_buffer
+extern c wrapped frame -> sub = vdec_subtitles_wrapped
+extern c fix dp -> enabled = vdec_subtitles_fix
+extern c slot dp i -> frame = vdec_subtitles_slot
+extern c pts sub -> pts = vdec_subtitles_pts
+extern c milliseconds delta -> end = vdec_subtitles_milliseconds
+extern c display_end sub -> end = vdec_subtitles_display_end
+extern c reduce_end dp sub end = vdec_subtitles_reduce_end
+extern c unref frame = vdec_subtitles_unref
+extern c move_ref dst frame = vdec_subtitles_move_ref
+extern c swap dp = vdec_subtitles_swap
+extern c send dp frame -> code = vdec_subtitles_send
+extern c heartbeat_frame dp -> frame = vdec_subtitles_heartbeat_frame
+extern c wrap frame sub copy -> code = vdec_subtitles_wrap
+extern c set_pts sub pts = vdec_subtitles_set_pts
+extern c process dp frame -> code = vdec_subtitles_process
+extern c opaque pkt -> value = vdec_subtitles_opaque
+extern c heartbeat_stamp frame pkt = vdec_subtitles_heartbeat_stamp
+extern c fix_heartbeat dp pkt -> code = vdec_subtitles_fix_heartbeat
+extern c new_packet() -> pkt = vdec_subtitles_new_packet
+extern c free_packet pkt = vdec_subtitles_free_packet
+extern c decode dp sub pkt -> code got = vdec_subtitles_decode
+extern c record_error dp code -> strict = vdec_subtitles_record_error
+extern c count_decoded dp = vdec_subtitles_count_decoded
+extern c dimensions dp frame = vdec_subtitles_dimensions
+
+fn ffmpeg_dec_subtitle_copy dst src tmp palette nomem -> result
+  count = rect_count(src)?
+  if count
+    ok = rects_alloc(tmp, count)?
+    if ok == 0 return nomem
+    i = 0
+    while i < count
+      source = rect_at(src, i)?
+      target = rect_new(tmp, i)?
+      if target == 0
+        goto fail
+      rect_info(tmp, target, source)?
+      kind = 0
+      while kind < 2
+        string = text_at(source, kind)?
+        if string
+          ok = copy_text(target, kind, string)?
+          if ok == 0
+            goto fail
+        kind += 1
+      j = 0
+      while j < 4
+        bitmap, height, pitch, data = plane(source, j)?
+        if data
+          size = (height * pitch) & 0xffffffff
+          if size & 0x80000000
+            size |= 0xffffffff00000000
+          if bitmap && j == 1
+            size = palette
+          ok = plane_copy(target, j, data, size, pitch)?
+          if ok == 0
+            goto fail
+        j += 1
+      i += 1
+  assign(dst, tmp)?
+  return 0
+  fail:
+  clear_sub(tmp)?
+  return nomem
+
+fn ffmpeg_dec_subtitle_release sub
+  clear_sub(sub)?
+  free_heap(sub)?
+
+fn ffmpeg_dec_subtitle_wrap frame sub copy nomem -> result
+  if copy
+    object = new_sub()?
+    if object == 0 return nomem
+    code = copy_sub(object, sub)?
+    if code >> 63
+      free_heap(object)?
+      return code
+  else
+    object = take_sub(sub)?
+    if object == 0 return nomem
+  buf = make_buffer(object)?
+  if buf == 0
+    clear_sub(object)?
+    free_heap(object)?
+    return nomem
+  set_buffer(frame, buf)?
+  return 0
+
+fn ffmpeg_dec_subtitle_process dp frame eof exit_code -> result
+  out = frame
+  sub = wrapped(frame)?
+  adjust = fix(dp)?
+  if adjust
+    previous = slot(dp, 0)?
+    prior = wrapped(previous)?
+    end = 1
+    if prior
+      new_pts = pts(sub)?
+      old_pts = pts(prior)?
+      end = milliseconds(new_pts - old_pts)?
+      stored = display_end(prior)?
+      if (end & 0xffffffff) < stored
+        reduce_end(dp, prior, end)?
+    next = slot(dp, 1)?
+    unref(next)?
+    move_ref(next, frame)?
+    out, sub = previous, prior
+    swap(dp)?
+    if end == 0 || (end >> 63) return 0
+  if sub == 0 return 0
+  code = send(dp, out)?
+  if code >> 63
+    unref(out)?
+  if code == eof return exit_code
+  return code
+
+fn ffmpeg_dec_subtitle_fix dp signal -> result
+  prev = slot(dp, 0)?
+  sub = wrapped(prev)?
+  enabled = fix(dp)?
+  if enabled == 0 || sub == 0 return 0
+  n = rect_count(sub)?
+  if n == 0 return 0
+  stamp = pts(sub)?
+  if (signal ^ 0x8000000000000000) <= (stamp ^ 0x8000000000000000) return 0
+  out = heartbeat_frame(dp)?
+  unref(out)?
+  code = wrap(out, sub, 1)?
+  if code >> 63 return code
+  changed = wrapped(out)?
+  set_pts(changed, signal)?
+  return process(dp, out)?
+
+fn ffmpeg_dec_subtitle_decode dp pkt frame sub nomem eof exit_code -> result
+  flush = 0
+  actual = pkt
+  if pkt
+    signal = opaque(pkt)?
+    if signal == 1
+      heartbeat_stamp(frame, pkt)?
+      code = send(dp, frame)?
+      if code == eof return exit_code
+      return code
+    if signal == 2 return fix_heartbeat(dp, pkt)?
+  else
+    flush = new_packet()?
+    if flush == 0 return nomem
+    actual = flush
+  code, got = decode(dp, sub, actual)?
+  free_packet(flush)?
+  if code >> 63
+    strict = record_error(dp, code)?
+    if strict return code
+    return 0
+  if got == 0
+    if pkt return 0
+    return eof
+  count_decoded(dp)?
+  code = wrap(frame, sub, 0)?
+  if code >> 63
+    clear_sub(sub)?
+    return code
+  dimensions(dp, frame)?
+  return process(dp, frame)?

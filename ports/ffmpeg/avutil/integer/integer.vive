@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVInteger stores eight native-endian uint16 limbs, least significant first.
+places: word
+
+private fn host_word value big -> result
+  if !big return value
+  a = value <<% 48
+  b = (value & 0xffff0000) <<% 16
+  c = (value >> 16) & 0xffff0000
+  return a | b | c | (value >> 48)
+
+private fn pair a b big -> lo hi
+  x = host_word(a, big)?
+  y = host_word(b, big)?
+  return x, y
+
+private fn add_pair al ah bl bh -> lo hi
+  lo = al +% bl
+  hi = ah +% bh
+  if lo < al
+    hi = hi +% 1
+
+private fn sub_pair al ah bl bh -> lo hi
+  lo = al -% bl
+  hi = ah -% bh
+  if al < bl
+    hi = hi -% 1
+
+private fn top_bit lo hi -> index
+  if hi
+    clz count hi
+    return 127 -% count
+  clz count lo
+  return 63 -% count
+
+private fn left al ah count -> lo hi
+  if !count return al, ah
+  if 128 <= count return 0, 0
+  if 64 <= count return 0, al <<% (count -% 64)
+  x = al <<% count
+  y = (ah <<% count) | (al >> (64 -% count))
+  return x, y
+
+private fn right al ah count -> lo hi
+  if !count return al, ah
+  if 128 <= count return 0, 0
+  if 64 <= count return ah >> (count -% 64), 0
+  x = (al >> count) | (ah <<% (64 -% count))
+  y = ah >> count
+  return x, y
+
+private fn less al ah bl bh -> result
+  if ah != bh return ah < bh
+  return al < bl
+
+fn avint_add a b c d big -> out0 out1
+  al, ah = pair(a, b, big)?
+  bl, bh = pair(c, d, big)?
+  lo, hi = add_pair(al, ah, bl, bh)?
+  out0, out1 = pair(lo, hi, big)?
+
+fn avint_sub a b c d big -> out0 out1
+  al, ah = pair(a, b, big)?
+  bl, bh = pair(c, d, big)?
+  lo, hi = sub_pair(al, ah, bl, bh)?
+  out0, out1 = pair(lo, hi, big)?
+
+fn avint_mul a b c d big -> out0 out1
+  al, ah = pair(a, b, big)?
+  bl, bh = pair(c, d, big)?
+  mulhi upper al bl
+  lo = al *% bl
+  hi = upper +% (al *% bh) +% (ah *% bl)
+  out0, out1 = pair(lo, hi, big)?
+
+fn avint_cmp a b c d big -> order
+  al, ah = pair(a, b, big)?
+  bl, bh = pair(c, d, big)?
+  x = ah ^ 0x8000000000000000
+  y = bh ^ 0x8000000000000000
+  lower = less(al, x, bl, y)?
+  if lower return 0xffffffffffffffff
+  return less(bl, y, al, x)?
+
+fn avint_log2 a b big -> index
+  lo, hi = pair(a, b, big)?
+  return top_bit(lo, hi)?
+
+fn avint_shift a b shift big -> out0 out1
+  al, ah = pair(a, b, big)?
+  if shift >> 63
+    lo, hi = left(al, ah, 0 -% shift)?
+    out0, out1 = pair(lo, hi, big)?
+    return
+  lo, hi = right(al, ah, shift)?
+  out0, out1 = pair(lo, hi, big)?
+
+fn avint_divmod a b c d big -> q0 q1 r0 r1
+  al, ah = pair(a, b, big)?
+  bl, bh = pair(c, d, big)?
+  sign = ah >> 63
+  rl = al
+  rh = ah
+  if sign
+    rl, rh = sub_pair(0, 0, al, ah)?
+  top = top_bit(rl, rh)?
+  bottom = top_bit(bl, bh)?
+  aw = top +% 1
+  bw = bottom +% 1
+  ql = 0
+  qh = 0
+  if bw <= aw
+    shift = aw -% bw
+    dl, dh = left(bl, bh, shift)?
+    count = shift +% 1
+    while count
+      next_lo, next_hi = left(ql, qh, 1)?
+      ql = next_lo
+      qh = next_hi
+      smaller = less(rl, rh, dl, dh)?
+      if !smaller
+        new_lo, new_hi = sub_pair(rl, rh, dl, dh)?
+        rl = new_lo
+        rh = new_hi
+        ql = ql | 1
+      next_dl, next_dh = right(dl, dh, 1)?
+      dl = next_dl
+      dh = next_dh
+      count = count -% 1
+  if sign
+    neg_q0, neg_q1 = sub_pair(0, 0, ql, qh)?
+    ql = neg_q0
+    qh = neg_q1
+    neg_r0, neg_r1 = sub_pair(0, 0, rl, rh)?
+    rl = neg_r0
+    rh = neg_r1
+  quo0, quo1 = pair(ql, qh, big)?
+  rem0, rem1 = pair(rl, rh, big)?
+  return quo0, quo1, rem0, rem1
+
+fn avint_from64 value big -> low high
+  low, high = pair(value, 0 -% (value >> 63), big)?
+
+fn avint_to64 low big -> value = host_word(low, big)?

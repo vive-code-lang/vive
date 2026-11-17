@@ -469,14 +469,18 @@
 +}
 --- a/libavcodec/cabac_functions.h
 +++ b/libavcodec/cabac_functions.h
-@@ -40,4 +40,17 @@
+@@ -39,6 +39,22 @@
+ #define UNCHECKED_BITSTREAM_READER !CONFIG_SAFE_BITSTREAM_READER
  #endif
  
++static const uint8_t * const ff_h264_norm_shift = ff_h264_cabac_tables + H264_NORM_SHIFT_OFFSET;
++static const uint8_t * const ff_h264_lps_range = ff_h264_cabac_tables + H264_LPS_RANGE_OFFSET;
++static const uint8_t * const ff_h264_mlps_state = ff_h264_cabac_tables + H264_MLPS_STATE_OFFSET;
++static const uint8_t * const ff_h264_last_coeff_flag_offset_8x8 = ff_h264_cabac_tables + H264_LAST_COEFF_FLAG_OFFSET_8x8_OFFSET;
++
 +#if CONFIG_LIBVIVE_HEVC_CABAC && !defined(FF_VIVE_HEVC_SYNTAX)
 +#include <hevc_cabac.h>
 +#include <h26x_cabac_binary.h>
-+static const uint8_t * const ff_h264_last_coeff_flag_offset_8x8 =
-+    ff_h264_cabac_tables + H264_LAST_COEFF_FLAG_OFFSET_8x8_OFFSET;
 +#define get_cabac_inline(c, s) ff_vive_decision(c, s)
 +#define get_cabac_noinline(c, s) ff_vive_decision(c, s)
 +#define get_cabac(c, s) ff_vive_decision(c, s)
@@ -487,7 +491,21 @@
 +#else
  #if ARCH_AARCH64
  #   include "aarch64/cabac.h"
-@@ -219,3 +232,5 @@
+ #endif
+@@ -55,11 +71,6 @@
+ #   include "loongarch/cabac.h"
+ #endif
+ 
+-static const uint8_t * const ff_h264_norm_shift = ff_h264_cabac_tables + H264_NORM_SHIFT_OFFSET;
+-static const uint8_t * const ff_h264_lps_range = ff_h264_cabac_tables + H264_LPS_RANGE_OFFSET;
+-static const uint8_t * const ff_h264_mlps_state = ff_h264_cabac_tables + H264_MLPS_STATE_OFFSET;
+-static const uint8_t * const ff_h264_last_coeff_flag_offset_8x8 = ff_h264_cabac_tables + H264_LAST_COEFF_FLAG_OFFSET_8x8_OFFSET;
+-
+ #if !defined(get_cabac_bypass) || !defined(get_cabac_terminate)
+ static void refill(CABACContext *c){
+ #if CABAC_BITS == 16
+@@ -218,4 +229,6 @@
+ }
  #endif
  
 +#endif /* CONFIG_LIBVIVE_HEVC_CABAC */

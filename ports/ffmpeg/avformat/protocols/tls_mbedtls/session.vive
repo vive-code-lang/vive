@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Mbed TLS protocol, Copyright (c) 2018 Thomas Volkert.
+places: word
+arithmetic wrapping
+
+extern c settings job -> external datagram listener verify features version mtu = ff_vive_mbed_settings
+extern c configure job stage argument -> code = ff_vive_mbed_configure
+extern c release job object = ff_vive_mbed_release
+extern c derive job -> status = ff_vive_mbed_derive
+extern c export_error job raw = ff_vive_mbed_export_notice
+extern c handshake_once job -> raw retry = ff_vive_mbed_handshake_once
+extern c blocking job initial = ff_vive_mbed_blocking
+extern c failure job stage raw = ff_vive_mbed_failure
+extern c read_closed job = ff_vive_mbed_read_closed
+extern c record_io job writing -> amount category = ff_vive_mbed_transfer
+extern c peer_address job -> status = ff_vive_mbed_peer_address
+extern c io_error job writing raw kind = ff_vive_mbed_io_notice
+extern c callback_error job writing raw = ff_vive_mbed_callback_notice
+
+fn url_mbed_handshake job -> status
+  blocking job 1 ?
+  again:
+  raw, retry = handshake_once(job)?
+  if raw == 0 return 0
+  if retry != 0
+    goto again
+  failure job 29 raw ?
+  return raw
+
+private fn setting job stage value
+  raw = configure(job, stage, value)?
+  if raw != 0
+    failure job stage raw ?
+    fail
+
+fn url_mbed_close job external
+  release job 0 ?
+  if external == 0
+    release job 1 ?
+
+fn url_mbed_export job available unsupported invalid -> status
+  if available == 0
+    export_error job unsupported ?
+    return unsupported
+  raw = derive(job)?
+  if raw != 0
+    export_error job raw ?
+    return invalid
+  return 0
+
+fn url_mbed_open job external io_failed -> status
+  if external == 0
+    setting job 0 0 else bad
+  saved, datagram, listener, verify, f, version, mtu = settings(job)?
+  setting job 1 0 else bad
+  setting job 2 0 ?
+  if (f & 64) != 0
+    setting job 3 0 ?
+  if (f & 1) != 0
+    setting job 4 0 else bad
+  if (f & 2) != 0
+    setting job 5 0 else bad
+  else if (f & 4) != 0
+    setting job 6 0 else bad
+  setting job 7 0 else bad
+  if (f & 8) != 0
+    setting job 8 0 else bad
+  else if (f & 16) != 0
+    setting job 9 0 else bad
+  if listener != 0 && (f & 30) == 0
+    static for phase in [10,11,12]
+      setting job phase 0 else bad
+  role = (listener << 1) | datagram
+  setting job 13 role else bad
+  if verify == 0 && version == 0x03060000
+    setting job 14 0 ?
+  setting job 15 verify ?
+  setting job 16 0 ?
+  setting job 17 0 else bad
+  if datagram != 0
+    setting job 18 0 ?
+    if (f & 128) != 0
+      setting job 19 0 else bad
+  setting job 20 0 else bad
+  if listener == 0 && (f & 32) == 0
+    setting job 21 0 else bad
+  setting job 22 0 ?
+  if datagram != 0
+    setting job 23 0 ?
+    if mtu != 0
+      setting job 24 mtu ?
+  if external == 0
+    ret = url_mbed_handshake(job)?
+    if ret >> 63 != 0
+      goto bad
+  if verify != 0
+    setting job 25 0 else bad
+  return 0
+  bad:
+  url_mbed_close job external ?
+  return io_failed
+
+fn url_mbed_io job writing ended again closed io_failed -> status
+  if writing == 0 && ended != 0 return closed
+  blocking job 0 ?
+  invoke record_io(job, writing, raw, kind) ?
+  if raw >> 63 == 0 && raw != 0 return raw
+  if writing == 0 && (raw == 0 || kind == 3)
+    if kind == 3
+      io_error job writing raw kind ?
+    read_closed job ?
+    return closed
+  if kind == 1 return again
+  if kind == 2 return io_failed
+  io_error job writing raw kind ?
+  if kind == 3 return closed
+  return io_failed
+
+fn url_mbed_transport job raw kind writing connected limit length wanted small reset failed -> code
+  if raw >> 63 == 0
+    if writing == 0 && connected == 0
+      ret = peer_address(job)?
+      if ret >> 63 != 0 return ret
+    return raw
+  if limit != 0 && length > limit return small
+  if kind == 1 return wanted
+  if kind == 2 return 0
+  if kind == 4 && writing == 0 return 0
+  if kind == 3 return reset
+  callback_error job writing raw ?
+  return failed
+
+# Keep the master secret only when the callback delivers a complete TLS 1.2
+# master secret. FFmpeg's derivation concatenates client then server random.
+fn url_mbed_secret secret client server:bytes edit master random:mutbytes -> saved
+  if secret.len != master.len return 0
+  for i in 0..secret.len
+    master[i] = secret[i]
+  for j in 0..client.len
+    random[j] = client[j]
+  for k in 0..server.len
+    random[client.len + k] = server[k]
+  return 1

@@ -50,13 +50,38 @@ def trace(build, mode, data):
     return run.stdout, sorted(logs)
 
 
+def leading_terminators(stock, checked, clip, units):
+    prefix = re.compile(rb"^\x00\x00+(?:\x01)(.)", re.DOTALL)
+    def starts_sequence(packet):
+        first = prefix.match(packet)
+        return first and (first[1][0] >> 1 & 63) in (36, 37)
+    if not any(map(starts_sequence, units)):
+        return []
+    delimiter = nal(35, b"\x50")
+    original = b"".join(map(record, units))
+    marked = b"".join(record((delimiter if starts_sequence(p) else b"") + p) for p in units)
+    rows = []
+    for threads in (1, 3):
+        mode = (0, 0, threads, 0)
+        expected = trace(stock, mode, original)
+        actual = trace(checked, mode, marked)
+        if actual != expected:
+            raise ValueError(f"{clip.name}: AUD changed sequence transition with {threads} workers")
+        rows.append(dict(stream=clip.name, case="leading sequence terminator after AUD", mode=mode,
+                         frames=sum(line.startswith(b"F ") for line in actual[0].splitlines()),
+                         diagnostics=len(actual[1])))
+    return rows
+
+
 def check(stock, checked, clips):
     for build in (stock, checked):
         subprocess.run(["make", "-f", "Makefile", "-f", HERE / "client.mk", "hevc-decode-client"],
                        cwd=build, stdout=sys.stderr, check=True)
     rows = []
     for clip in clips:
-        for name, data in cases(packets(stock / "ffprobe", clip)):
+        units = packets(stock / "ffprobe", clip)
+        rows.extend(leading_terminators(stock, checked, clip, units))
+        for name, data in cases(units):
             modes = [(-16, 0, 1, 0), (0, 1, 1, 1), (0, 0, 3, 0)]
             if name == "normal":
                 modes += [(level, 0, 1, 0) for level in (8, 16, 24, 32, 48)]

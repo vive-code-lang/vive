@@ -176,7 +176,9 @@ fn hevc_access_unit job -> status
       store_eos job leading ?
       if leading != 0
         recovery job ?
-    else
+    else if kind != 35
+      # An access-unit delimiter carries no picture or sequence state.
+      # A preceding delimiter leaves a leading EOS attached to this CRA.
       leading = 0
     i += 1
   if 1 < count

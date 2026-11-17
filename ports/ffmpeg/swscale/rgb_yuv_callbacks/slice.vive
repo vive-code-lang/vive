@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../planar_inverse.vive
+places: word
+arithmetic wrapping
+
+# FFmpeg prepares three signed Q15 coefficients per channel. The scalar
+# pixel writer reads full C ints; a row outside the shared worker's signed
+# 16-bit representation stays with the selected upstream implementation.
+private fn weight coeffs:bytes at big -> value
+  if big != 0
+    raw = coeffs.u32be[at]?
+  else
+    raw = coeffs.u32le[at]?
+  sext full raw 32
+  sext narrow raw 16
+  guard full == narrow
+  return raw & 65535
+
+private fn weights coeffs:bytes at big -> packed
+  red = weight(coeffs, at, big)?
+  green = weight(coeffs, at + 4, big)?
+  blue = weight(coeffs, at + 8, big)?
+  return red | green << 16 | blue << 32
+
+fn sws_bgr24_slice src:bytes edit y u v:mutbytes coeffs:bytes w h s0 y0 u0 v0 ss ys cs arithmetic big edge
+  yy = weights(coeffs, 0, big)?
+  uu = weights(coeffs, 12, big)?
+  vv = weights(coeffs, 24, big)?
+  invoke sws_bgr24_420 src y u v w h s0 y0 u0 v0 ss ys cs cs arithmetic yy uu vv edge ?

@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import controls.vive
+import uris.vive
+
+places: word
+
+extern c new_world host = vlu_new_world
+extern c plugin_uri host -> uri = vlu_plugin_uri
+extern c discover host uri -> ports present = vlu_discover
+extern c error host reason = vlu_error
+extern c make_node host index = vlu_make_node
+extern c counts host ins outs controls = vlu_counts
+extern c input_pad host inputs -> status = vlu_input_pad
+extern c features host = vlu_features
+extern c offer_feature host id = vlu_offer_feature
+extern c effect_link host -> rate = vlu_effect_link
+extern c copy_layout host -> status = vlu_copy_layout
+extern c source_link host -> rate = vlu_source_link
+extern c instantiate_plugin host rate = vlu_instantiate
+extern c allocate_controls host bank count -> present = vlu_allocate
+extern c ranges host = vlu_ranges
+extern c allocate_atoms host capacity = vlu_allocate_atoms
+extern c has_feature host node -> yes = vlu_has_feature
+extern c block_size host size = vlu_block_size
+extern c activate_plugin host = vlu_activate
+extern c deactivate_plugin host = vlu_deactivate
+extern c free_node host index = vlu_free_node
+extern c free_instance host = vlu_free_instance
+extern c free_world host = vlu_free_world
+extern c free_storage host bank = vlu_free_storage
+
+fn lv2_init host invalid oom -> status
+  let ports present inputs outputs controls valid
+  invoke new_world host else exhausted
+  uri = plugin_uri(host)?
+  if !uri
+    invoke error host 0 ?
+    return invalid
+  invoke discover host uri ports present ?
+  if !present
+    invoke error host 1 ?
+    return invalid
+  # FFmpeg initializes these eleven class/feature nodes. Its CV node stays
+  # empty, so a CV-only port doesn't add an audio channel.
+  for i in 0..11
+    invoke make_node host i ?
+  invoke lv2_count host ports inputs outputs controls valid ?
+  invoke counts host inputs outputs controls ?
+  if !valid return invalid
+  if inputs return input_pad(host, inputs)?
+  return 0
+  exhausted:
+  return oom
+
+fn lv2_config host edit options:mutbytes effect ports inputs outputs inputcontrols invalid oom exit_code -> status
+  let rate
+  invoke features host ?
+  # URID map/unmap, then power-of-two, fixed and bounded block-length features.
+  for feature in 0..5
+    invoke offer_feature host feature ?
+  if effect
+    rate = effect_link(host)?
+    if inputs == outputs
+      rc = copy_layout(host)?
+      if rc >> 63 return rc
+  else
+    rate = source_link(host)?
+  invoke instantiate_plugin host rate else bad_plugin
+  allocated = 1
+  for bank in 0..3
+    ok = allocate_controls(host, bank, ports)?
+    allocated &= ok
+  if !allocated return oom
+  invoke ranges host ?
+  invoke allocate_atoms host 9624 else exhausted
+  let result
+  invoke lv2_controls host options ports inputcontrols invalid exit_code result ?
+  if result != 0 return result
+  if inputs
+    for node in 8..11
+      needed = has_feature(host, node)?
+      if needed
+        invoke block_size host 4096 ?
+        goto ready
+  ready:
+  invoke activate_plugin host ?
+  return 0
+  bad_plugin:
+  invoke error host 2 ?
+  return invalid
+  exhausted:
+  return oom
+
+fn lv2_close host activated table uris
+  if activated
+    invoke deactivate_plugin host ?
+  static for node in [8, 9, 10, 7, 6, 5, 4, 3, 2, 1, 0]
+    invoke free_node host node ?
+  invoke lv2_uri_clear table uris ?
+  invoke free_instance host ?
+  invoke free_world host ?
+  for bank in 0..4
+    invoke free_storage host bank ?

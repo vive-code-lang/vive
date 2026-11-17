@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Slice macroblock address widths are shared by RV30 and RV40.
+import bitstream/msb_state.vive
+places: word
+arithmetic wrapping
+
+fn rv34_slice_address src:bytes state:mutbytes width height -> first
+  count = ((width + 15) >> 4) * ((height + 15) >> 4)
+  bits = 14
+  if count <= 6336
+    bits = 13
+  if count <= 1584
+    bits = 11
+  if count <= 396
+    bits = 9
+  if count <= 99
+    bits = 7
+  if count <= 48
+    bits = 6
+  return ff_msb_take(src, state, bits)?

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/swscale.c and aarch64/xyz2rgb_neon.S.
+import ../../../avutil/overlap_view.vive
+
+places: word
+places prefix suffix decode encode matrix:bytes
+places dst pending:mutbytes
+arithmetic wrapping
+namespace sws_xyz
+
+# Both directions decode three nonlinear 12-bit samples, multiply the three
+# linear 16-bit channels by a signed Q12 matrix, then apply the output curve.
+private fn pixel prefix suffix dst middle shared at decode encode matrix big native_big -> packed
+  a = ff_overlap_word(prefix, suffix, dst, middle, shared, at, 2, big)?
+  b = ff_overlap_word(prefix, suffix, dst, middle, shared, at + 2, 2, big)?
+  c = ff_overlap_word(prefix, suffix, dst, middle, shared, at + 4, 2, big)?
+  static for v in [a, b, c]
+    v = decode.u16(native_big)[(v >> 4) << 1]
+  rgb = 0
+  for row in 0..3
+    pos = 6 * row
+    ma = matrix.u16(native_big)[pos]
+    mb = matrix.u16(native_big)[pos + 2]
+    mc = matrix.u16(native_big)[pos + 4]
+    static for m in [ma, mb, mc]
+      sext m m 16
+    accum = a * ma + b * mb + c * mc
+    sar linear accum 12 32
+    if linear >= 0x8000000000000000
+      linear = 0
+    code = encode.u16(native_big)[min(linear, 65535) << 1]
+    rgb |= (code & 4095) << ((row << 4) + 4)
+  return rgb
+
+private fn store dst at packed big
+  static for lane in [0, 1, 2]
+    dst.u16(big)[at + (lane << 1)] = (packed >> (lane << 4)) & 65535
+
+fn transform prefix suffix edit dst, decode encode matrix edit pending, middle shared s0 d0 ss ds width height big native_big grouped
+  # On overlapping, displaced slices the NEON writer snapshots two rows
+  # of four pixels before storing the group. Exact in-place and disjoint
+  # conversions can commit each pixel as soon as all its inputs are read.
+  if grouped == 0 || shared == 0 || (prefix.len == 0 && middle == 0 && s0 == d0 && ss == ds)
+    for y in 0..height
+      for x in 0..width
+        value = pixel(prefix, suffix, dst, middle, shared, s0 + ss * y + 6 * x, decode, encode, matrix, big, native_big)?
+        store(dst, d0 + ds * y + 6 * x, value, big)?
+    return
+  y = 0
+  while y < height
+    rows = min(height - y, 2)
+    x = 0
+    while x < width
+      cols = min(width - x, 4)
+      for j in 0..rows
+        for i in 0..cols
+          pos = s0 + ss * (y + j) + 6 * (x + i)
+          value = pixel(prefix, suffix, dst, middle, shared, pos, decode, encode, matrix, big, native_big)?
+          pending.u64le[(j * 4 + i) << 3] = value
+      for j in 0..rows
+        for i in 0..cols
+          value = pending.u64le[(j * 4 + i) << 3]
+          store(dst, d0 + ds * (y + j) + 6 * (x + i), value, big)?
+      x += cols
+    y += rows

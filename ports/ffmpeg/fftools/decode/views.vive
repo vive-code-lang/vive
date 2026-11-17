@@ -1,0 +1,337 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_dec.c.
+places: word
+arithmetic wrapping
+
+extern c manual dp -> active = vdec_views_manual
+extern c input_spec spec -> kind value = vdec_views_input_spec
+extern c requests dp -> n = vdec_views_requests
+extern c request_at dp i -> kind value out = vdec_views_request_at
+extern c write_source dp src out = vdec_views_write_source
+extern c grow_requests dp -> code = vdec_views_grow_requests
+extern c next_output dp -> code = vdec_views_next_output
+extern c store_request dp i kind value spec out = vdec_views_record
+extern c error dp event a b = vdec_views_error
+extern c has_opt dict -> provided = vdec_views_has_opt
+extern c set_manual dp = vdec_views_set_manual
+
+# A missing view specifier requests the base view unless the user supplied
+# view_ids directly, in which case the decoder works through its first output.
+fn ffmpeg_dec_view_request dp spec src capacity invalid unsupported -> result
+  mode = manual(dp)?
+  kind, value = input_spec(spec)?
+  if mode
+    if kind == 0
+      write_source(dp, src, 0)?
+      return 0
+    error(dp, 0, 0, 0)?
+    return invalid
+  if kind == 0
+    kind, value = 1, 0
+  n = requests(dp)?
+  i = 0
+  while i < n
+    k, v, index = request_at(dp, i)?
+    if k == kind && (kind == 4 || value == v)
+      write_source(dp, src, index)?
+      return 0
+    i += 1
+  if n >= capacity
+    error(dp, 1, 0, 0)?
+    return unsupported
+  code = grow_requests(dp)?
+  if code >> 63 return code
+  out = 0
+  if n
+    out = next_output(dp)?
+    if out >> 63 return out
+  store_request(dp, n, kind, value, spec, out)?
+  write_source(dp, src, out)?
+  return 0
+
+fn ffmpeg_dec_view_manual dp options
+  yes = has_opt(options)?
+  if yes
+    error(dp, 2, 0, 0)?
+    set_manual(dp)?
+
+extern c reset_map dp = vdec_views_reset_map
+extern c available ctx positions -> code count = vdec_views_available
+extern c allocate_unsigned count -> ptr = vdec_views_allocate_unsigned
+extern c allocate_ids count -> ptr = vdec_views_allocate_ids
+extern c read_array ctx positions count dest -> code = vdec_views_read_array
+extern c unsigned_at array i -> value = vdec_views_unsigned_at
+extern c set_unsigned array i value = vdec_views_set_unsigned
+extern c set_id array i value = vdec_views_set_id
+extern c allocate_map dp n -> ok = vdec_views_allocate_map
+extern c map_id dp i id = vdec_views_map_id
+extern c route dp i mask = vdec_views_route
+extern c missing_view dp kind value n -> fatal = vdec_views_missing_view
+extern c clear_ids ctx = vdec_views_clear_ids
+extern c select_ids ctx n ptr -> code = vdec_views_select_ids
+extern c temp_frame dp -> frame = vdec_views_temp_frame
+extern c new_frame dp -> ok = vdec_views_new_frame
+extern c free_arrays ids pos selected = vdec_views_free_arrays
+
+private fn lookup array size value -> index
+  if array
+    j = 0
+    while j < size
+      x = unsigned_at(array, j)?
+      if x == value return j
+      j += 1
+  return size
+
+fn ffmpeg_dec_view_setup dp ctx invalid unsupported nomem capacity unspecified -> result
+  count = requests(dp)?
+  if count == 0 return 0
+  if count == 1
+    kind, value, out = request_at(dp, 0)?
+    if kind == 1 && value == 0 return 0
+  reset_map(dp)?
+  code, n = available(ctx, 0)?
+  if code >> 63
+    error(dp, 3, ctx, 0)?
+    return unsupported
+  ids, pos, selected = 0, 0, 0
+  if n
+    if n >= capacity
+      error(dp, 4, n, 0)?
+      code = unsupported
+      goto done
+    ids = allocate_unsigned(n)?
+    if ids == 0
+      goto no_memory
+    code = read_array(ctx, 0, n, ids)?
+    if code >> 63
+      goto done
+    code, npos = available(ctx, 1)?
+    if (code >> 63) == 0 && npos == n
+      pos = allocate_unsigned(n)?
+      if pos == 0
+        goto no_memory
+      code = read_array(ctx, 1, n, pos)?
+      if code >> 63
+        goto done
+  else
+    n = 1
+    ids = allocate_unsigned(n)?
+    pos = allocate_unsigned(n)?
+    if ids == 0 || pos == 0
+      goto no_memory
+    set_unsigned(pos, 0, unspecified)?
+  ok = allocate_map(dp, n)?
+  if ok == 0
+    goto no_memory
+  i = 0
+  while i < n
+    view_id = unsigned_at(ids, i)?
+    map_id(dp, i, view_id)?
+    i += 1
+  wanted, i = 0, 0
+  while i < count
+    kind, value, out = request_at(dp, i)?
+    mask = 1 << i
+    if kind == 4
+      wanted |= (1 << n) - 1
+      j = 0
+      while j < n
+        route(dp, j, mask)?
+        j += 1
+    if kind in [1, 2, 3]
+      j = value
+      if kind == 2
+        j = lookup(ids, n, value)?
+      if kind == 3
+        j = lookup(pos, n, value)?
+      if j < n
+        wanted |= 1 << j
+        route(dp, j, mask)?
+      else
+        fatal = missing_view(dp, kind, value, n)?
+        if fatal
+          code = invalid
+          goto done
+    i += 1
+  if wanted == 0
+    error(dp, 5, 0, 0)?
+    code = invalid
+    goto done
+  bits, size = wanted, 0
+  while bits
+    bits &= bits - 1
+    size += 1
+  selected = allocate_ids(size)?
+  if selected == 0
+    goto no_memory
+  i, out = 0, 0
+  while i < n
+    if wanted & (1 << i)
+      view_id = unsigned_at(ids, i)?
+      set_id(selected, out, view_id)?
+      out += 1
+    i += 1
+  clear_ids(ctx)?
+  code = select_ids(ctx, size, selected)?
+  if code >> 63
+    goto done
+  frame = temp_frame(dp)?
+  if frame == 0
+    ok = new_frame(dp)?
+    if ok == 0
+      goto no_memory
+  goto done
+  no_memory:
+  code = nomem
+  done:
+  free_arrays(ids, pos, selected)?
+  return code
+
+extern c setup dp ctx -> code = vdec_views_setup
+extern c pixel list i -> format = vdec_views_pixel
+extern c is_hw fmt -> active = vdec_views_is_hw
+extern c hw_settings dp -> mode type = vdec_views_hw_settings
+extern c config codec i -> ptr = vdec_views_config
+extern c config_fields ptr -> device_method fmt type = vdec_views_config_fields
+extern c select_pixel dp fmt = vdec_views_select_pixel
+extern c map_count dp -> n = vdec_views_map_count
+extern c frame_id frame -> id = vdec_views_frame_id
+extern c map_entry dp i -> id mask = vdec_views_map_entry
+extern c store_mask frame mask = vdec_views_store_mask
+extern c default_buffer ctx frame flags -> code = vdec_views_default_buffer
+
+fn ffmpeg_dec_view_format dp ctx codec list none -> format
+  code = setup(dp, ctx)?
+  if code >> 63
+    error(dp, 6, code, 0)?
+    return none
+  index = 0
+  fmt = pixel(list, index)?
+  while fmt != none
+    hw = is_hw(fmt)?
+    if hw == 0 return fmt
+    mode, device_type = hw_settings(dp)?
+    if mode == 1 || mode == 2
+      i = 0
+      find_config:
+      cfg = config(codec, i)?
+      if cfg
+        method, candidate, type = config_fields(cfg)?
+        if method != 0 && candidate == fmt
+          if type == device_type
+            select_pixel(dp, fmt)?
+            return fmt
+        else
+          i += 1
+          goto find_config
+    index += 1
+    fmt = pixel(list, index)?
+  return fmt
+
+fn ffmpeg_dec_view_buffer dp ctx frame flags -> result
+  n = map_count(dp)?
+  if n
+    id = frame_id(frame)?
+    i = 0
+    while i < n
+      candidate, mask = map_entry(dp, i)?
+      if candidate == id
+        store_mask(frame, mask)?
+        goto buffer
+      i += 1
+  buffer:
+  return default_buffer(ctx, frame, flags)?
+
+extern c by_type type -> dev = vdec_views_by_type
+extern c by_name name -> dev = vdec_views_by_name
+extern c device_type dev -> type = vdec_views_device_type
+extern c init_device type name -> code dev = vdec_views_init_device
+extern c set_type dp type = vdec_views_set_type
+extern c disable dp = vdec_views_disable
+extern c device_ref dp dev -> ok = vdec_views_device_ref
+extern c from_codec codec -> dev = vdec_views_from_codec
+
+fn ffmpeg_dec_view_match codec -> result
+  i = 0
+  next:
+  cfg = config(codec, i)?
+  if cfg == 0 return 0
+  method, fmt, type = config_fields(cfg)?
+  if method
+    dev = by_type(type)?
+    if dev return dev
+  i += 1
+  goto next
+
+fn ffmpeg_dec_view_device dp codec name qsv qsv_name invalid nomem -> result
+  mode, type = hw_settings(dp)?
+  dev, auto_device, code = 0, 0, 0
+  if name
+    dev = by_name(name)?
+    if dev == 0
+      if mode == 1
+        auto_device = 1
+      else
+        if mode != 2 return 0
+        code, dev = init_device(type, name)?
+    else
+      actual = device_type(dev)?
+      if mode == 1
+        set_type(dp, actual)?
+      else
+        if actual != type
+          error(dp, 7, dev, type)?
+          return invalid
+  else
+    if mode == 1
+      auto_device = 1
+    else
+      if mode == 2
+        dev = by_type(type)?
+        if dev == 0 && type == qsv
+          dev = by_name(qsv_name)?
+        if dev == 0
+          code, dev = init_device(type, 0)?
+      else
+        dev = from_codec(codec)?
+        if dev == 0 return 0
+  if auto_device
+    first = config(codec, 0)?
+    if first == 0 return 0
+    i = 0
+    existing:
+    cfg = config(codec, i)?
+    if cfg
+      method, fmt, type = config_fields(cfg)?
+      dev = by_type(type)?
+      if dev
+        error(dp, 8, type, dev)?
+        goto selected
+      i += 1
+      goto existing
+    i = 0
+    create:
+    cfg = config(codec, i)?
+    if cfg
+      method, fmt, type = config_fields(cfg)?
+      code, dev = init_device(type, name)?
+      if (code >> 63) == 0
+        if name
+          error(dp, 9, type, name)?
+        else
+          error(dp, 10, type, 0)?
+      if dev
+        goto selected
+      i += 1
+      goto create
+    error(dp, 11, 0, 0)?
+    disable(dp)?
+    return 0
+    selected:
+    set_type(dp, type)?
+  if dev == 0
+    error(dp, 12, type, codec)?
+    return code
+  ok = device_ref(dp, dev)?
+  if ok == 0 return nomem
+  return 0

@@ -14,12 +14,13 @@ static unsigned next(void) { rng = rng * 1664525 + 1013904223; return rng >> 12;
 static unsigned comparisons;
 static void pixels(void)
 {
-    static const int depths[] = {8, 9, 10, 12};
+    static const int requested[] = {8, 9, 10, 12, 7, 11, 14};
+    static const int pitches[] = {-40, 40, 3, 0};
     uint16_t top[70], left[70], a[40*36], b[40*36];
-    for (int d = 0; d < 4; d++) {
-        const int depth = depths[d], unit = 1 + (depth > 8), max = (1 << depth) - 1;
+    for (unsigned d = 0; d < sizeof(requested)/sizeof(*requested); d++) {
+        const int depth = d < 4 ? requested[d] : 8, unit = 1 + (depth > 8), max = (1 << depth) - 1;
         HEVCPredContext native, checked;
-        ff_hevc_pred_init(&native, depth); checked_hevc_pred_init(&checked, depth);
+        ff_hevc_pred_init(&native, requested[d]); checked_hevc_pred_init(&checked, requested[d]);
         for (int i = 0; i < 70; i++) {
             unsigned high = i%3 ? next()&max : max, low = i%3 ? next()&max : 0;
             if (unit == 1) { ((uint8_t*)top)[i]=high; ((uint8_t*)left)[i]=low; }
@@ -29,22 +30,23 @@ static void pixels(void)
         for (int log = 2; log <= 5; log++)
             for (int c = 0; c < 2; c++)
                 for (int mode = 0; mode <= 34; mode++)
-                    for (int dir = -1; dir <= 1; dir += 2) {
-                        const int base = (dir < 0 ? ((1<<log)-1)*40 : 0)*unit;
+                    for (unsigned k=0; k<sizeof(pitches)/sizeof(*pitches); k++) {
+                        const int pitch = pitches[k];
+                        const int base = (pitch < 0 ? -((1<<log)-1)*pitch : 0)*unit;
                         uint8_t *ap=(uint8_t*)a+base, *bp=(uint8_t*)b+base;
                         memset(a,0xa7,sizeof(a)); memcpy(b,a,sizeof(a));
                         if (mode == 0) {
-                            native.pred_planar[log-2](ap,t,l,dir*40);
-                            checked.pred_planar[log-2](bp,t,l,dir*40);
+                            native.pred_planar[log-2](ap,t,l,pitch);
+                            checked.pred_planar[log-2](bp,t,l,pitch);
                         } else if (mode == 1) {
-                            native.pred_dc(ap,t,l,dir*40,log,c);
-                            checked.pred_dc(bp,t,l,dir*40,log,c);
+                            native.pred_dc(ap,t,l,pitch,log,c);
+                            checked.pred_dc(bp,t,l,pitch,log,c);
                         } else {
-                            native.pred_angular[log-2](ap,t,l,dir*40,c,mode);
-                            checked.pred_angular[log-2](bp,t,l,dir*40,c,mode);
+                            native.pred_angular[log-2](ap,t,l,pitch,c,mode);
+                            checked.pred_angular[log-2](bp,t,l,pitch,c,mode);
                         }
                         if (memcmp(a,b,sizeof(a))) {
-                            fprintf(stderr,"pixel depth=%d log=%d plane=%d mode=%d dir=%d\n",depth,log,c,mode,dir);
+                            fprintf(stderr,"pixel depth=%d log=%d plane=%d mode=%d pitch=%d\n",depth,log,c,mode,pitch);
                             exit(1);
                         }
                         comparisons++;
@@ -103,7 +105,7 @@ static void blocks(void)
             sps.min_pu_width=W/cell; sps.min_pu_height=H/cell;
             sps.intra_smoothing_disabled=!(trial%5);
             sps.strong_intra_smoothing_enabled=!!(trial&2);
-            pps.constrained_intra_pred_flag=trial&1;
+            pps.constrained_intra_pred_flag=trial%43==0 ? 2 : trial&1;
             pps.min_tb_addr_zs_tab=zs; pps.min_tb_addr_zs=zs+grid+2;
             for (int yy=-1;yy<grid;yy++) for (int xx=-1;xx<grid;xx++)
                 pps.min_tb_addr_zs[yy*(grid+1)+xx]=xx<0||yy<0 ? -1 : (int)morton(xx,yy);
@@ -116,9 +118,11 @@ static void blocks(void)
                 if (unit==1) ((uint8_t*)seed)[i]=v; else seed[i]=v;
             }
             for (int a=0;a<2;a++) {
-                lc[a].tu.intra_pred_mode=lc[a].tu.intra_pred_mode_c=mode;
-                lc[a].na=(NeighbourAvailable){.cand_bottom_left=!!(mask&1),.cand_left=!!(mask&2),
-                           .cand_up_left=!!(mask&4),.cand_up=!!(mask&8),.cand_up_right=!!(mask&16)};
+                lc[a].tu.intra_pred_mode=mode;
+                lc[a].tu.intra_pred_mode_c=(mode+11)%35;
+                const int available=trial%3==0 ? 2 : 1;
+                lc[a].na=(NeighbourAvailable){.cand_bottom_left=!!(mask&1),.cand_left=mask&2 ? available : 0,
+                           .cand_up_left=mask&4 ? available : 0,.cand_up=mask&8 ? available : 0,.cand_up_right=!!(mask&16)};
                 pic[a].tab_mvf=tab;
                 memcpy(images[a],seed,rows*PITCH*unit);
                 frames[a].data[chroma]=(uint8_t*)images[a]+(dir<0?(rows-1)*PITCH*unit:0);

@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswscale/rgb2rgb_template.c and x86/rgb2rgb.c.
+import ../../../avutil/overlap_view.vive
+places: word
+places y ytail u utail v vtail:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# Scalar FFmpeg writes one or two pairs per store. The MMX writer enters
+# its first eight-pair group even when the nominal width is smaller.
+fn sws_422_pairs width group -> pairs
+  count = ((width >> 1) + group - 1) & (0 - group)
+  if group == 8 && count == 0 return 8
+  return count
+
+# Capture all three planes for the selected group before its first store.
+# An aliased input still observes the output of all preceding groups and rows.
+private fn pack_group y ytail u utail v vtail edit dst, ym yn um un vm vn ya ua va da count uyvy reverse
+  lo = ff_overlap_word(y, ytail, dst, ym, yn, ya, min(count, 4) << 1, 0)?
+  hi = 0
+  if count > 4
+    hi = ff_overlap_word(y, ytail, dst, ym, yn, ya + 8, (count - 4) << 1, 0)?
+  cb = ff_overlap_word(u, utail, dst, um, un, ua, count, 0)?
+  cr = ff_overlap_word(v, vtail, dst, vm, vn, va, count, 0)?
+  for i in 0..count
+    yy = lo
+    if i >= 4
+      yy = hi
+    yy >>= (i & 3) << 4
+    shift = i << 3
+    luma = (yy & 255) | ((yy & 0xff00) << 8)
+    chroma = ((cb >> shift) & 255) | (((cr >> shift) & 255) << 16)
+    pair = luma | (chroma << 8)
+    if uyvy != 0
+      pair = chroma | (luma << 8)
+    if reverse != 0
+      dst.u32be[da + ((i ^ 1) << 2)] = pair
+    else
+      dst.u32le[da + (i << 2)] = pair
+
+private fn fits at count length -> yes
+  if at > length return 0
+  return count <= length - at
+
+private fn magnitude pitch -> size
+  if pitch >> 63 return 0 - pitch
+  return pitch
+
+fn sws_pack_422 y ytail u utail v vtail edit dst, ym yn um un vm vn width height y0 u0 v0 d0 ys cs vs ds rows_per_chroma uyvy group big full
+  ylen, ulen, vlen = y.len + yn + ytail.len, u.len + un + utail.len, v.len + vn + vtail.len
+  complete = width >> 1
+  native = sws_422_pairs(width, group)?
+  if full == 0
+    # Raw rows promise the visible samples and the gaps between rows. An
+    # AVBufferRef covering the whole native group permits crossing the pitch.
+    ypitch = magnitude(ys)?
+    upitch = magnitude(cs)?
+    vpitch = magnitude(vs)?
+    dpitch = magnitude(ds)?
+    if native * 2 > ypitch || native > upitch || native > vpitch || native * 4 > dpitch
+      native = complete
+  for row in 0..height
+    chroma_row = if rows_per_chroma == 2 then row >> 1 else row
+    yr = y0 + row * ys
+    ur = u0 + chroma_row * cs
+    vr = v0 + chroma_row * cs
+    dr = d0 + row * ds
+    # FFmpeg advances both chroma inputs by U's pitch. Use V's own pitch when
+    # the selected address lies outside its actual plane.
+    v_ok = fits(vr, complete, vlen)?
+    if v_ok == 0
+      vr = v0 + chroma_row * vs
+    y_ok = fits(yr, native * 2, ylen)?
+    u_ok = fits(ur, native, ulen)?
+    v_ok = fits(vr, native, vlen)?
+    d_ok = fits(dr, native * 4, dst.len)?
+    pairs = complete
+    if y_ok & u_ok & v_ok & d_ok
+      pairs = native
+    i = 0
+    while i < pairs
+      k = min(group, pairs - i)
+      reverse = big != 0 && group == 2 && k == 2
+      pack_group(y, ytail, u, utail, v, vtail, edit dst, ym, yn, um, un, vm, vn, yr + 2 * i, ur + i, vr + i, dr + 4 * i, k, uyvy, reverse)?
+      i += k

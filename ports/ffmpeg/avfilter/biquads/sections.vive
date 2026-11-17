@@ -24,6 +24,15 @@ static for p in [f32, f64]
   private ambient bq_mid2_{p} p.expr x0 * x1 + x2 + x3 * x4
   private ambient bq_acc_dot_{p} p.expr x0 + (x1 * x2 + x3 * x4)
 
+  # One transposed direct-form II section. Callers own their two delay
+  # cells and can cascade the section with other sample operations.
+  fn ff_biquad_tdf2_{p} sample b0 b1 b2 a1 a2 h0 h1:p -> y next0 next1:p
+    let out first second:p
+    invoke bq_madd_{p} b0 sample h0 out ?
+    invoke bq_mid2_{p} b1 sample h1 a1 out first ?
+    invoke bq_dot2_{p} b2 sample a2 out second ?
+    return out, first, second
+
   private fn bq_mix_{p} a b c d -> out
     let u v w z mixed:p
     static for (bits, value) in [(a, u), (b, v), (c, w), (d, z)]
@@ -82,9 +91,7 @@ static for (p, two_bits) in [(f32, 0x40000000), (f64, 0x4000000000000000)]
       invoke bq_madd_{p} b0 dry h2 y ?
       goto four_histories
     if mode == 3
-      invoke bq_madd_{p} b0 sample h0 y ?
-      invoke bq_mid2_{p} b1 sample h1 a1 y next0 ?
-      invoke bq_dot2_{p} b2 sample a2 y next1 ?
+      invoke ff_biquad_tdf2_{p} sample b0 b1 b2 a1 a2 h0 h1 y next0 next1 ?
       goto two_histories
     if mode == 4
       invoke bq_submul_{p} sample a2 h0 t ?

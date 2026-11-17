@@ -14,8 +14,8 @@ build=/tmp/vive-hevc-decode
 python3 "$port/build.py" stock --archive "$archive" --out "$build"
 python3 "$port/build.py" vive --archive "$archive" --out "$build"
 python3 "$port/check.py" "$build/stock" "$build/vive" \
-    "$samples"/hevc-conformance/{CONFWIN_A_Sony_1,DSLICE_A_HHI_5,LTRPSPS_A_Qualcomm_1}.bit
+    "$samples"/hevc-conformance/{CONFWIN_A_Sony_1,DSLICE_A_HHI_5,LTRPSPS_A_Qualcomm_1,NoOutPrior_A_Qualcomm_1,RAP_B_Bossen_1}.bit
 make -C "$build/vive" SAMPLES="$samples" fate-hevc
 ```
 
-The public client submits packets with explicit boundaries and records send/receive status, timestamps, frame flags, side-data sizes and raw Dolby Vision metadata. It exercises frame-discard levels, repeated drains and flush/reuse, strict and tolerant decoding, frame threading, duplicate first slices, damaged extradata, and metadata changes between packets. The upstream FATE cases independently check decoded frames.
+The public client submits packets with explicit boundaries and records send/receive status, timestamps, frame flags, side-data sizes and raw Dolby Vision metadata. It exercises frame-discard levels, repeated drains and flush/reuse, strict and tolerant decoding, frame threading, duplicate first slices, damaged extradata, and metadata changes between packets. For a sequence ending before a CRA picture, it also compares the original pictures to a legacy packet that puts an informational AUD before its leading EOS. The decoder retains the same reference-picture reset. The upstream FATE cases independently check decoded frames.

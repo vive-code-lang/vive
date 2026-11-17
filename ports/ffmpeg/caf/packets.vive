@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# CAF packet tables, reading and seeking from FFmpeg 8.1.1 cafdec.c.
+# Copyright (c) 2007 Justin Ruggles, 2009 Peter Ross.
+places: word
+arithmetic wrapping
+
+extern c cp_tell job -> position = ff_vive_caf_pk_tell
+extern c cp_seek job position -> actual = ff_vive_caf_pk_seek
+extern c cp_eof job -> ended = ff_vive_caf_pk_eof
+extern c cp_get8 job -> byte = ff_vive_caf_pk_get8
+extern c cp_get32 job -> value = ff_vive_caf_pk_get32
+extern c cp_get64 job -> value = ff_vive_caf_pk_get64
+extern c cp_geometry job -> packet_bytes packet_frames data_start data_size = ff_vive_caf_pk_geometry
+extern c cp_clock job -> ordinal timestamp padding = ff_vive_caf_pk_clock
+extern c cp_totals job -> packets bytes frames remainder entries = ff_vive_caf_pk_totals
+extern c cp_frames job frames = ff_vive_caf_pk_frames
+extern c cp_padding job frames first priming remainder -> opus extra = ff_vive_caf_pk_padding
+extern c cp_cookie16 job offset value = ff_vive_caf_pk_cookie16
+extern c cp_duration job duration = ff_vive_caf_pk_duration
+extern c cp_index_add job position timestamp -> result = ff_vive_caf_pk_index_add
+extern c cp_index_find job timestamp flags -> ordinal = ff_vive_caf_pk_index_find
+extern c cp_entry job ordinal -> position timestamp = ff_vive_caf_pk_entry
+extern c cp_bad_table job = ff_vive_caf_pk_bad_table
+extern c cp_table_done job packets bytes = ff_vive_caf_pk_table_done
+extern c cp_get_packet job packet size -> actual = ff_vive_caf_pk_get_packet
+extern c cp_skip_samples packet storage_size skip_counts -> made = ff_vive_caf_pk_skip_samples
+extern c cp_publish packet size duration timestamp = ff_vive_caf_pk_publish
+extern c cp_cursor job ordinal timestamp = ff_vive_caf_pk_cursor
+
+namespace caf_packet
+
+# MPEG-4 descriptor lengths consume at most four 7-bit groups. AVIO returns
+# a zero terminating group at EOF, matching ff_mp4_read_descr_len.
+private fn length job fixed -> value
+  if fixed return fixed
+  n = 0
+  for i in 0..4
+    byte = cp_get8(job)?
+    n = (n << 7) | (byte & 127)
+    if byte < 128 return n
+  return n
+
+fn read_table job size limit invalid -> status
+  begin = cp_tell(job)?
+  count = cp_get64(job)?
+  if count > limit return invalid
+  valid = cp_get64(job)?
+  # Publish the frame count before later AVIO reads can expose the stream.
+  cp_frames(job, valid)?
+  priming = cp_get32(job)?
+  tail = cp_get32(job)?
+  first = 0 - priming
+  opus, extra = cp_padding(job, valid + priming + tail, first, priming, tail)?
+  if opus && extra
+    cp_cookie16(job, 10, priming)?
+  align, step, start, extent = cp_geometry(job)?
+  pos = 0
+  if align && step
+    if !count
+      if extent >> 63 return invalid
+      count = extent / align
+    duration = step * count - priming
+    pos = align * count
+  else
+    duration = first
+    cp_duration(job, duration)?
+    for i in 0..count
+      ended = cp_eof(job)?
+      if ended return invalid
+      result = cp_index_add(job, pos, duration)?
+      if result >> 63 return result
+      width = length(job, align)?
+      pos += width
+      ticks = length(job, step)?
+      duration += ticks
+      cp_duration(job, duration)?
+  duration -= tail
+  cp_duration(job, duration)?
+  if duration >> 63 return invalid
+  end = cp_tell(job)?
+  sign = 0x8000000000000000
+  consumed = end - begin
+  room = 0x7fffffffffffffff - begin
+  if (consumed ^ sign) > (size ^ sign) || (size ^ sign) > (room ^ sign)
+    cp_bad_table(job)?
+    return invalid
+  ignored = cp_seek(job, begin + size)?
+  cp_table_done(job, count, pos)?
+  return 0
+
+fn read job packet eof invalid nomem -> status
+  ended = cp_eof(job)?
+  if ended return eof
+  align, step, start, extent = cp_geometry(job)?
+  left = 4096
+  if extent && !(extent >> 63)
+    at = cp_tell(job)?
+    left = start + extent - at
+    if !left return eof
+    if left >> 63 return invalid
+  count, total, duration, tail, entries = cp_totals(job)?
+  ordinal, timestamp, front = cp_clock(job)?
+  width = align
+  ticks = step
+  trailing = 0
+  if align && step == 1
+    width = min((4096 / align) * align, left)
+    ticks = width / align
+  else if entries
+    if ordinal >= entries return invalid
+    pos, pts = cp_entry(job, ordinal)?
+    if ordinal + 1 < entries
+      next_pos, next_pts = cp_entry(job, ordinal + 1)?
+    else
+      next_pos = total
+      next_pts = duration
+      trailing = tail
+    span = next_pos - pos
+    delta = next_pts - pts
+    sext width span 32
+    sext ticks delta 32
+  else if ordinal + 1 == count
+    delta = ticks - tail
+    sext ticks delta 32
+    trailing = tail
+  if !width || !ticks || (!(width >> 63) && width > left) return invalid
+  actual = cp_get_packet(job, packet, width)?
+  if actual >> 63 return actual
+  ordinal, timestamp, front = cp_clock(job)?
+  priming = if !ordinal then front & 0xffffffff else 0
+  if priming || trailing
+    skips = priming | (trailing << 32)
+    made = cp_skip_samples(packet, 10, skips)?
+    if !made return nomem
+  cp_publish(packet, actual, ticks, timestamp)?
+  cp_cursor(job, ordinal + 1, timestamp + ticks)?
+  return 0
+
+private fn signed_quotient numerator positive -> quotient
+  if numerator >> 63 return 0 - ((0 - numerator) / positive)
+  return numerator / positive
+
+fn seek job timestamp flags -> status
+  align, step, start, extent = cp_geometry(job)?
+  target = if timestamp >> 63 then 0 else timestamp
+  if align && step
+    pos = align * (target / step)
+    if extent && !(extent >> 63) && !(pos >> 63)
+      pos = min(pos, extent)
+    ordinal = signed_quotient(pos, align)?
+    old_ordinal, old_time, padding = cp_clock(job)?
+    frame = step * ordinal - padding
+  else
+    count, total, duration, tail, entries = cp_totals(job)?
+    if !entries return 0xffffffffffffffff
+    ordinal = cp_index_find(job, target, flags)?
+    if ordinal >> 63 return 0xffffffffffffffff
+    pos, frame = cp_entry(job, ordinal)?
+  actual = cp_seek(job, start + pos)?
+  if actual >> 63 return 0xffffffffffffffff
+  cp_cursor(job, ordinal, frame)?
+  return 0

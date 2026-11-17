@@ -1,0 +1,37 @@
+--- a/libswscale/graph.c
++++ b/libswscale/graph.c
+@@ -283,10 +283,13 @@
+     SwsContext *sws = slice_ctx(pass, y);
+     SwsInternal *c = sws_internal(sws);
+     uint8_t *in_data[4];
++    const AVFrame *frames[] = { in->avframe, out->avframe };
+     frame_shift(in, y, in_data);
+ 
++    c->frame_backing = frames;
+     c->convert_unscaled(c, (const uint8_t *const *) in_data, in->linesize, y, h,
+                         out->data, out->linesize);
++    c->frame_backing = NULL;
+ }
+ 
+ static void run_legacy_swscale(const SwsFrame *out, const SwsFrame *in,
+--- a/libswscale/swscale_internal.h
++++ b/libswscale/swscale_internal.h
+@@ -699,7 +699,18 @@
+     void *hw_priv; /* refstruct */
+ 
+     int is_legacy_init;
++    /* Borrowed only during the unscaled graph callback on this slice context. */
++    const AVFrame *const *frame_backing;
+ };
++
++static inline const AVFrame *ff_vive_sws_frame(const SwsInternal *c, int destination)
++{
++    if (c->frame_backing)
++        return c->frame_backing[destination];
++    if (c->parent)
++        c = sws_internal(c->parent);
++    return destination ? c->frame_dst : c->frame_src;
++}
+ //FIXME check init (where 0)
+ 
+ static_assert(offsetof(SwsInternal, redDither) + DITHER32_INT == offsetof(SwsInternal, dither32),

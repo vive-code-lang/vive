@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_dec.c.
+places: word
+arithmetic wrapping
+
+extern c rate_state dp frame -> num den previous rate = vdec_timestamps_rate_state
+extern c gcd a b -> value = vdec_timestamps_gcd
+extern c rate_warning dp old current = vdec_timestamps_rate_warning
+extern c frame_tb frame -> num den = vdec_timestamps_frame_tb
+extern c history dp -> pts duration = vdec_timestamps_history
+extern c rescale value an ad bn bd -> scaled = vdec_timestamps_rescale
+extern c rescale_up value an ad bn bd -> scaled = vdec_timestamps_rescale_up
+extern c store_history dp pts duration = vdec_timestamps_store_history
+extern c store_rate dp den rate = vdec_timestamps_store_rate
+extern c update dp frame -> num den = vdec_timestamps_update
+extern c pts frame -> pts = vdec_timestamps_pts
+extern c stamp frame pts num den = vdec_timestamps_stamp
+extern c reset_delta dp = vdec_timestamps_reset_delta
+extern c delta dp frame num den -> value = vdec_timestamps_delta
+extern c samples frame -> samples rate = vdec_timestamps_samples
+extern c set_duration frame duration = vdec_timestamps_set_duration
+extern c duration_state dp frame -> flags pts duration = vdec_timestamps_duration_state
+extern c codec_rate dp -> num den = vdec_timestamps_codec_rate
+extern c fields frame num den -> duration = vdec_timestamps_fields
+extern c input_rate dp -> num den = vdec_timestamps_input_rate
+extern c formats codec frame -> current desired = vdec_timestamps_formats
+extern c new_frame() -> frame = vdec_timestamps_new_frame
+extern c set_format frame fmt = vdec_timestamps_set_format
+extern c hw_transfer out input -> code = vdec_timestamps_hw_transfer
+extern c transfer_log codec code = vdec_timestamps_transfer_log
+extern c copy_props out input -> code = vdec_timestamps_copy_props
+extern c unref frame = vdec_timestamps_unref
+extern c move_ref out input = vdec_timestamps_move_ref
+extern c free_frame frame = vdec_timestamps_free_frame
+extern c video_options dp frame -> flags top format hardware = vdec_timestamps_video_options
+extern c top_first dp frame = vdec_timestamps_top_first
+extern c retrieve dp frame -> code = vdec_timestamps_retrieve
+extern c best_pts frame -> pts = vdec_timestamps_best_pts
+extern c estimated dp frame -> duration = vdec_timestamps_estimated
+extern c video_history dp frame duration = vdec_timestamps_video_history
+extern c set_pts frame pts = vdec_timestamps_set_pts
+extern c debug_ts_enabled() -> enabled = vdec_timestamps_debug_ts_enabled
+extern c debug_video decoder handle = vdec_timestamps_debug_video
+extern c apply_options dp -> sar crop = vdec_timestamps_apply_options
+extern c set_sar dp frame = vdec_timestamps_set_sar
+extern c crop frame -> code = vdec_timestamps_crop
+extern c crop_log dp = vdec_timestamps_crop_log
+extern c opaque frame -> value = vdec_timestamps_opaque
+
+private fn positive value -> yes
+  if value >> 63 return 0
+  return value != 0
+
+private fn below a b -> yes
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+fn ffmpeg_dec_sample_rate dp frame -> num den
+  old_num, old_den, previous, rate = rate_state(dp, frame)?
+  if previous == rate return old_num, old_den
+  factor = gcd(old_den, rate)?
+  quotient = old_den / factor
+  if quotient >= 2147483647 / rate
+    rate_warning(dp, old_den, rate)?
+    d = 28224000
+  else
+    d = quotient * rate
+  fnumer, fden = frame_tb(frame)?
+  better = below(d, fden)?
+  if fnumer == 1 && better && (fden % d) == 0
+    d = fden
+  last, duration = history(dp)?
+  if last != 0x8000000000000000
+    last = rescale(last, old_num, old_den, 1, d)?
+  duration = rescale(duration, old_num, old_den, 1, d)?
+  store_history(dp, last, duration)?
+  store_rate(dp, d, rate)?
+  return 1, d
+
+fn ffmpeg_dec_audio_pts dp frame
+  n, d = update(dp, frame)?
+  last, duration = history(dp)?
+  predicted = 0
+  if last != 0x8000000000000000
+    predicted = last + duration
+  actual = pts(frame)?
+  if actual == 0x8000000000000000
+    stamp(frame, predicted, n, d)?
+  else
+    if last != 0x8000000000000000
+      fnumer, fden = frame_tb(frame)?
+      limit = rescale_up(predicted, n, d, fnumer, fden)?
+      gap = below(limit, actual)?
+      if gap
+        reset_delta(dp)?
+  current = delta(dp, frame, n, d)?
+  count, rate = samples(frame)?
+  duration = rescale(count, 1, rate, n, d)?
+  store_history(dp, current, duration)?
+  out = rescale(current, n, d, 1, rate)?
+  stamp(frame, out, 1, rate)?
+  set_duration(frame, count)?
+
+fn ffmpeg_dec_duration dp frame -> result
+  flags, current, reported = duration_state(dp, frame)?
+  last, estimated = history(dp)?
+  diff = 0xffffffffffffffff
+  if current != 0x8000000000000000 && last != 0x8000000000000000
+    diff = current - last
+  if flags & 4 return reported
+  real = positive(reported)?
+  if real && (flags & 2) == 0
+    more = below(2, diff)?
+    if reported != 1 || more == 0 return reported
+  codec = 0
+  n, d = codec_rate(dp)?
+  if n && d
+    codec = fields(frame, n, d)?
+  measured = positive(codec)?
+  if measured && (flags & 2) return codec
+  ticks = positive(diff)?
+  if ticks return diff
+  if real return reported
+  if measured return codec
+  n, d = input_rate(dp)?
+  if n && d
+    fnumer, fden = frame_tb(frame)?
+    average = rescale(1, d, n, fnumer, fden)?
+    valid = positive(average)?
+    if valid return average
+  valid = positive(estimated)?
+  if valid return estimated
+  return 1
+
+fn ffmpeg_dec_transfer codec frame nomem -> result
+  current, target = formats(codec, frame)?
+  if current == target return 0
+  out = new_frame()?
+  if out == 0 return nomem
+  set_format(out, target)?
+  code = hw_transfer(out, frame)?
+  if code >> 63
+    transfer_log(codec, code)?
+  else
+    code = copy_props(out, frame)?
+    if code >> 63
+      unref(out)?
+    else
+      unref(frame)?
+      move_ref(frame, out)?
+      code = 0
+  free_frame(out)?
+  return code
+
+fn ffmpeg_dec_video dp frame original -> result mask
+  flags, top, fmt, hardware = video_options(dp, frame)?
+  if top && (flags & 8)
+    top_first(dp, frame)?
+  if fmt == hardware
+    code = retrieve(dp, frame)?
+    if code >> 63 return code, original
+  current = best_pts(frame)?
+  if flags & 4
+    current = 0x8000000000000000
+    n, d = input_rate(dp)?
+    stamp(frame, current, d, n)?
+    set_duration(frame, 1)?
+  if current == 0x8000000000000000
+    last, duration = history(dp)?
+    current = 0
+    if last != 0x8000000000000000
+      current = last + duration
+    set_pts(frame, current)?
+  duration = estimated(dp, frame)?
+  video_history(dp, frame, duration)?
+  debug = debug_ts_enabled()?
+  if debug
+    debug_video(dp, frame)?
+  sar, cropping = apply_options(dp)?
+  if sar
+    set_sar(dp, frame)?
+  if cropping
+    code = crop(frame)?
+    if code >> 63
+      crop_log(dp)?
+      return code, original
+  target = opaque(frame)?
+  if target return 0, target
+  return 0, original

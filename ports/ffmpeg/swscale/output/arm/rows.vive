@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../rows.vive
+places: word
+places weights:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws_arm
+
+# AArch64's high-bit-depth filter loads each leftover halfword unsigned
+# and accumulates it in a signed 64-bit register. Its eight-lane groups
+# use the ordinary signed 16-bit samples and 32-bit accumulator.
+fn unsigned_tail rows weights edit dst, first width bits big native_big
+  shift = 27 - bits
+  for x in first..width
+    sum = 1 << (shift - 1)
+    for tap in 0..(weights.len >> 1)
+      raw = weights.u16(native_big)[tap << 1]
+      sext coeff raw 16
+      sample = sws_out_row_sample(rows, tap, x, 2)?
+      sum += (sample & 65535) * coeff
+    sar scaled sum shift 64
+    if scaled >= 0x8000000000000000
+      scaled = 0
+    dst.u16(big)[x << 1] = min(scaled, (1 << bits) - 1)
