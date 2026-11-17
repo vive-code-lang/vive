@@ -2,10 +2,10 @@ import entropy.vive
 import lossless.vive
 
 private table jpeg_rgb_ids u8
-  82 71 66
+  "RGB"
 end
 private table jpeg_cmyk_ids u8
-  67 77 89 75
+  "CMYK"
 end
 
 places: word

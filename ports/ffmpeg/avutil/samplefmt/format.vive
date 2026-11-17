@@ -52,7 +52,7 @@ fn sample_find(names input:bytes) -> fmt
   goto search
 
 private table sample_header u8
-  110 97 109 101 32 32 32 100 101 112 116 104
+  "name   depth"
 end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
