@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-rtp-h26x-encode use Surface AVC and HEVC RTP packetization [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_rtp_h26x_encode
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_rtp_h26x_encode && { require libvive_rtp_h26x_encode vive_rtp_h26x_encode.h vive_rtp_h26x_fragment_type -lvive_rtp_h26x_encode;
++    avformat_extralibs="$avformat_extralibs libvive_rtp_h26x_encode_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/rtpenc_h264_hevc.c
++++ b/libavformat/rtpenc_h264_hevc.c
+@@ -27,6 +27,7 @@
+  * @author Luca Abeni <lucabe72@email.it>
+  */
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ 
+ #include "avformat.h"
+@@ -34,6 +35,9 @@
+ #include "nal.h"
+ #include "rtpenc.h"
+ 
++#if CONFIG_LIBVIVE_RTP_H26X_ENCODE
++#include <rtp_h26x_encode_adapter.h>
++#else
+ static void flush_buffered(AVFormatContext *s1, int last)
+ {
+     RTPMuxContext *s = s1->priv_data;
+@@ -209,3 +213,4 @@
+     }
+     flush_buffered(s1, 1);
+ }
++#endif
