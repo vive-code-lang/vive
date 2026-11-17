@@ -1,0 +1,122 @@
+--- a/configure
++++ b/configure
+@@ -223,4 +223,5 @@
+   --enable-libbs2b         enable bs2b DSP library [no]
+   --enable-libcaca         enable textual display using libcaca [no]
++  --enable-libvive-audio-frames use checked audio frame sizing, rate and padding [no]
+   --enable-libcelt         enable CELT decoding via libcelt [no]
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
+@@ -2041,4 +2042,5 @@
+     libbs2b
+     libcaca
++    libvive_audio_frames
+     libcelt
+     libcodec2
+@@ -7247,4 +7249,6 @@
+                              { check_lib libcelt celt/celt.h celt_decoder_create_custom -lcelt0 ||
+                                die "ERROR: libcelt must be installed and version must be >= 0.11.0."; }
++enabled libvive_audio_frames && { require libvive_audio_frames vive_audio_frames/audio_frames.h vive_af_rate_clock -lvive_audio_frames;
++                                  avfilter_extralibs="$avfilter_extralibs libvive_audio_frames_extralibs"; }
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -99,4 +99,5 @@
+ OBJS-$(CONFIG_ASELECT_FILTER)                += f_select.o
+ OBJS-$(CONFIG_ASENDCMD_FILTER)               += f_sendcmd.o
++OBJS-$(CONFIG_LIBVIVE_AUDIO_FRAMES)          += vive_audio_frames.o
+ OBJS-$(CONFIG_ASETNSAMPLES_FILTER)           += af_asetnsamples.o
+ OBJS-$(CONFIG_ASETPTS_FILTER)                += setpts.o
+--- /dev/null
++++ b/libavfilter/vive_audio_frames.c
+@@ -0,0 +1,5 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavutil/samplefmt.h"
++#include "audio.h"
++#include "filters.h"
++#include <vive_audio_frames/audio_frames_io.h>
+--- a/libavfilter/af_asetnsamples.c
++++ b/libavfilter/af_asetnsamples.c
+@@ -50,4 +50,7 @@
+ AVFILTER_DEFINE_CLASS(asetnsamples);
+ 
++#if CONFIG_LIBVIVE_AUDIO_FRAMES
++#include <vive_audio_frames/size_adapter.h>
++#else
+ static int activate(AVFilterContext *ctx)
+ {
+@@ -103,4 +106,6 @@
+ }
+ 
++#endif
++
+ const FFFilter ff_af_asetnsamples = {
+     .p.name        = "asetnsamples",
+--- a/libavfilter/af_apad.c
++++ b/libavfilter/af_apad.c
+@@ -61,4 +61,7 @@
+ AVFILTER_DEFINE_CLASS(apad);
+ 
++#if CONFIG_LIBVIVE_AUDIO_FRAMES
++#include <vive_audio_frames/pad_adapter.h>
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -186,4 +189,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static const AVFilterPad apad_outputs[] = {
+--- a/libavfilter/af_asetrate.c
++++ b/libavfilter/af_asetrate.c
+@@ -48,4 +48,7 @@
+ AVFILTER_DEFINE_CLASS(asetrate);
+ 
++#if CONFIG_LIBVIVE_AUDIO_FRAMES
++#include <vive_audio_frames/rate_adapter.h>
++#else
+ static av_cold int query_formats(const AVFilterContext *ctx,
+                                  AVFilterFormatsConfig **cfg_in,
+@@ -96,4 +99,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad asetrate_inputs[] = {
+     {
+--- a/libavfilter/af_acopy.c
++++ b/libavfilter/af_acopy.c
+@@ -21,4 +21,7 @@
+ #include "filters.h"
+ 
++#if CONFIG_LIBVIVE_AUDIO_FRAMES
++#include <vive_audio_frames/copy_adapter.h>
++#else
+ static int filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -46,4 +49,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad acopy_inputs[] = {
+     {
+--- a/libavfilter/af_aformat.c
++++ b/libavfilter/af_aformat.c
+@@ -71,4 +71,7 @@
+ AVFILTER_DEFINE_CLASS(aformat);
+ 
++#if CONFIG_LIBVIVE_AUDIO_FRAMES
++#include <vive_audio_frames/format_adapter.h>
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -133,4 +136,6 @@
+ }
+ 
++#endif
++
+ const FFFilter ff_af_aformat = {
+     .p.name        = "aformat",
