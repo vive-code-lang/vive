@@ -34,33 +34,35 @@ fn vp8_header(src:bytes) -> key version display width height control size
   control = at
   size = part
 
+arithmetic wrapping
+
 # The first N-1 token partition lengths precede all token partitions.
 # Emit N [offset,size] records in little-endian u32 fields.
 fn vp8_partitions(src:bytes, dst:mutbytes, start count) -> wrote
   cap = src.len
   guard 0 < count, count <= 8
-  n = count -% 1
+  n = count - 1
   i = n & count
   guard i == 0
-  n *%= 3
-  data = start +% n
+  n *= 3
+  data = start + n
   guard data <= cap
   at = start
   i = 0
   out = 0
   repeat
-    left = cap -% data
-    i +%= 1
+    left = cap - data
+    i += 1
     if i != count
       size = src.u24le[at]
       guard size <= left
-      at +%= 3
+      at += 3
       goto write
     size = left
     write:
     static for field in [data, size]
       dst.u32le[out] = field
-      out +%= 4
-    data +%= size
+      out += 4
+    data += size
   until i >= count
   wrote = out

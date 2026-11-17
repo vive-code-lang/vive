@@ -5,6 +5,8 @@ places: word
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # Copy exactly one opaque pixel or packed group. Reading and writing with the
 # same layout preserves every bit on either host byte order, including NaNs.
 private fn pixel(src, dst, from to unit)
@@ -25,16 +27,16 @@ private fn pixel(src, dst, from to unit)
     dst.u32le[to] = value
     return
   if unit == 6
-    s = from +% 4
-    d = to +% 4
+    s = from + 4
+    d = to + 4
     value = src.u32le[from]
     tail = src.u16le[s]
     dst.u32le[to] = value
     dst.u16le[d] = tail
     return
   if unit != 8
-    s = from +% 8
-    d = to +% 8
+    s = from + 8
+    d = to + 8
     value = src.u64le[from]
     if unit == 12
       tail = src.u32le[s]
@@ -58,15 +60,15 @@ private fn pack_row(src, edit dst, initialSrc initialDst n step unit)
       while count != 0
         v = src.layout[at]
         dst.layout[to] = v
-        count -%= 1
-        at +%= step
-        to +%= width
+        count -= 1
+        at += step
+        to += width
       return
   while count != 0
     pixel(src, dst, at, to, unit)?
-    count -%= 1
-    at +%= step
-    to +%= unit
+    count -= 1
+    at += step
+    to += unit
 
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
@@ -81,18 +83,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   guard unit != 6, unit != 8, unit != 12, unit != 16 else shape
   guard 0 < unit, unit <= 4
   shape:
-  row = width *% unit
+  row = width * unit
   guard row <= srcPitch
-  k = height -% 1
-  span = k *% srcPitch +% row
+  k = height - 1
+  span = k * srcPitch + row
   sourceLen = src.len
   guard span <= sourceLen
-  row = height *% unit
+  row = height * unit
   guard row <= dstPitch
-  count = end -% first
+  count = end - first
   guard count != 0 else finish
-  k = count -% 1
-  span = k *% dstPitch +% row
+  k = count - 1
+  span = k * dstPitch + row
   targetLen = dst.len
   guard span <= targetLen
   flip = dir & 1 ^ srcNeg
@@ -100,52 +102,52 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
     srcBase = 0
     srcStep = srcPitch
     goto columns
-  k = height -% 1
-  srcBase = k *% srcPitch
-  srcStep = 0 -% srcPitch
+  k = height - 1
+  srcBase = k * srcPitch
+  srcStep = 0 - srcPitch
   columns:
   flip = dir & 2
   if flip == 0
-    colBase = first *% unit
+    colBase = first * unit
     colStep = unit
     goto output
-  k = width -% 1 -% first
-  colBase = k *% unit
-  colStep = 0 -% unit
+  k = width - 1 - first
+  colBase = k * unit
+  colStep = 0 - unit
   output:
   if dstNeg == 0
     dstBase = 0
     dstStep = dstPitch
     goto begin
-  k = count -% 1
-  dstBase = k *% dstPitch
-  dstStep = 0 -% dstPitch
+  k = count - 1
+  dstBase = k * dstPitch
+  dstStep = 0 - dstPitch
   begin:
   yt = first
   while yt < end
-    ye = yt +% 8
+    ye = yt + 8
     ye = min(end, ye)
     xt = 0
     while xt < height
-      xe = xt +% 8
+      xe = xt + 8
       xe = min(height, xe)
-      k = xt *% srcStep
-      sourceRow = srcBase +% k +% colBase
-      k = xt *% unit
-      targetRow = dstBase +% k
+      k = xt * srcStep
+      sourceRow = srcBase + k + colBase
+      k = xt * unit
+      targetRow = dstBase + k
       y = yt
       while y < ye
-        x = xe -% xt
+        x = xe - xt
         pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-        sourceRow +%= colStep
-        targetRow +%= dstStep
-        y +%= 1
+        sourceRow += colStep
+        targetRow += dstStep
+        y += 1
       xt = xe
-    advance = ye -% yt
-    k = advance *% colStep
-    colBase +%= k
-    k = advance *% dstStep
-    dstBase +%= k
+    advance = ye - yt
+    k = advance * colStep
+    colBase += k
+    k = advance * dstStep
+    dstBase += k
     yt = ye
   finish:
-  written = count *% row
+  written = count * row

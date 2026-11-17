@@ -27,6 +27,8 @@ fn ogg_flac_ident(src, strict) -> channels rate bits bound following
   guard header == 0
   return ch, hz, bps, block, rem
 
+arithmetic wrapping
+
 # Count supported logical streams by their BOS identification packet. Other
 # serials can be interleaved without disturbing the selected partial packet.
 fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> take new_ordinal new_serial
@@ -41,7 +43,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   n = page[26]
   guard n == 0 -> output, packet
   packet:
-  start = n +% 27
+  start = n + 27
   index = 0
   last = 0
   stamp = 0
@@ -53,10 +55,10 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   magic = page.u32be[start]
   guard magic == 0x7f464c41 -> tail, output
   tail:
-  magic = page[start +% 4]
+  magic = page[start + 4]
   guard magic == 0x43 -> match, output
   match:
-  count = ordinal +% 1
+  count = ordinal + 1
   guard ordinal == wanted -> choose, output
   choose:
   pick = serial
@@ -73,7 +75,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
   if (flags & 2) == 0
     return group, 1, base, 0
   if started == 0
-    count = group +% 1
+    count = group + 1
     begun = 0
     offset = base
     action = 0
@@ -86,7 +88,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
     if selected == 0xffffffffffffffff
       return group, started, base, 2
   until selected != serial
-  head = page[26] +% 27
+  head = page[26] + 27
   ix = 0
   last = 0
   stamp = 0
@@ -99,8 +101,8 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
     old = state.u64le[offset]
     guard old == source
   previous = state.u64le[48]
-  guard 0 < previous, base <= (0x7fffffffffffffff -% previous)
-  sum = base +% previous
+  guard 0 < previous, base <= (0x7fffffffffffffff - previous)
+  sum = base + previous
   state.u64le[0] = 0
   return group, started, sum, 1
 
@@ -110,20 +112,20 @@ fn ogg_flac_range(packet:bytes, channels rate bits bound verify) -> pts duration
   let stop samples assignment strategy number first
   n = packet.len
   guard 2 <= n
-  footer = n -% 2
+  footer = n - 2
   zero = 0
   invoke flac_parse_frame_header(packet, zero, channels, rate, bits, bound, samples, assignment, strategy, number, first) ?
   guard first <= footer
   if verify != 0
     invoke flac_frame_footer(packet, zero, footer, stop) ?
   if strategy == 0
-    start = number *% bound
+    start = number * bound
     goto output
   start = number
   output:
   pts = start
   duration = samples
-  end = start +% samples
+  end = start + samples
 
 # Compare independently rounded page endpoint times as the registered muxer
 # does. Two equal times and an unfinished page preserve insertion order.
@@ -137,6 +139,8 @@ fn ogg_flac_earlier(a rate_a b rate_b) -> earlier
   no:
   earlier = 0
 
+arithmetic checked
+
 fn ogg_stream_serial(first index) -> serial
   if first > 0xffffffff || index > 0xffffffff
     fail
@@ -144,6 +148,8 @@ fn ogg_stream_serial(first index) -> serial
   if computed > 0xffffffff
     fail
   return computed
+
+arithmetic wrapping
 
 # State holds phase, channel count, rate, sample width, block bound,
 # remaining header count, sample endpoint, and first-metadata-seen.
@@ -178,7 +184,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     return
   if phase == 1
     value, len, last = flac_stream_block(packet)?
-    at = len +% 4
+    at = len + 4
     guard at == n
     rem = state.u64le[40]
     guard strict != 0 else header_progress
@@ -194,14 +200,14 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     guard rem != 0xffffffffffffffff else phase_update
     if strict != 0
       guard 0 < rem
-    rem -%= 1
+    rem -= 1
     guard strict != 0 else phase_update
     if last == 0
       guard 0 < rem
       goto phase_update
     guard rem == 0
     phase_update:
-    state.u64le[0] = (last +% 1)
+    state.u64le[0] = (last + 1)
     state.u64le[40] = rem
     state.u64le[56] = 1
     kind = 0
@@ -220,12 +226,12 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
   guard gp != 0xffffffffffffffff else put_audio
   guard gp == end
   put_audio:
-  guard base <= (0x7fffffffffffffff -% end)
+  guard base <= (0x7fffffffffffffff - end)
   state.u64le[48] = end
   kind = 1
   start = 0
   size = n
-  pts = base +% at
+  pts = base + at
   duration = samples
 
 # Stock's default FLAC decoder does not consult the frame CRC16. The shared
@@ -236,7 +242,7 @@ fn ogg_flac_pcm_footer(edit packet:mutbytes, strict) -> changed
   guard strict == 0 else unchanged
   n = packet.len
   guard 2 <= n
-  at = n -% 2
+  at = n - 2
   start = 0
   seed = 0
   invoke flac_crc16(packet, start, at, seed, crc) ?
@@ -268,7 +274,7 @@ fn ogg_flac_shape(state:bytes) -> channels rate bits block capacity
     goto output
   width = 4
   output:
-  capacity = (width *% ch) *% max
+  capacity = (width * ch) * max
   channels = ch
   rate = hz
   bits = bps
@@ -286,43 +292,42 @@ fn ogg_flac_write_ident(native, dst) -> written
   i = 0
   while i != 42
     v = native[i]
-    dst[i +% 9] = v
-    i +%= 1
+    dst[i + 9] = v
+    i += 1
   dst[13] = 0
   written = 51
 
 # A Vorbis comment is a little-endian count followed by un-terminated UTF-8.
 private fn ogg_string(src, pos) -> at end
   n = src.u32le[pos]
-  first = pos +% 4
-  room = src.len -% first
+  first = pos + 4
+  room = src.len - first
   guard n <= room
   at = first
-  end = first +% n
+  end = first + n
 
 private fn ogg_layout_key(src, at end) -> yes
-  guard 34 <= (end -% at) else no
+  guard 34 <= (end - at) else no
   i = 0
   repeat
-    char = src[at +% i]
+    char = src[at + i]
     guard char >= 65, char <= 90 else match
-    char +%= 32
+    char += 32
     match:
     want = i
     invoke flac_mask_tag(want) ?
     guard want == char else no
-    i +%= 1
+    i += 1
   until i >= 34
   return 1
   no:
   yes = 0
 
 private fn ogg_omit_tag(src, at end mask) -> yes
-  guard 8 <= (end -% at) else layout
-  name = src.u64be[at]
-  name &= 0xdfdfdfdfdfdfdfff
-  guard name != 0x454e434f4445523d else omit
-  layout:
+  if 8 <= (end - at)
+    name = src.u64be[at]
+    name &= 0xdfdfdfdfdfdfdfff
+    guard name != 0x454e434f4445523d else omit
   if mask != 0
     return ogg_layout_key(src, at, end)?
     omit:
@@ -342,14 +347,14 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
   items = 0
   if n != 0
     tag, len, last = flac_stream_block(src)?
-    guard tag == 4, n == (len +% 4)
+    guard tag == 4, n == (len + 4)
     zero = 0
     drop(mask)
     invoke flac_stream_layout(src[4,len], channels, zero, mask) ?
     pos = 4
     at, end = ogg_string(src, pos)?
     count = src.u32le[end]
-    items = end +% 4
+    items = end + 4
     pos = items
     saved = count
     while saved != 0
@@ -362,11 +367,11 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
       drop(remove)
       goto advance
       keep:
-      total +%= end -% pos
-      zero +%= 1
+      total += end - pos
+      zero += 1
       advance:
       pos = end
-      saved -%= 1
+      saved -= 1
     guard pos == n
     saved = zero
   return items, count, mask, saved, total
@@ -375,21 +380,21 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
 # The pinned FFmpeg 8.1.1 libavformat identifier is "Lavf62.12.101".
 private fn ogg_vendor(dst, at)
   dst.u64be[at] = 0x4c61766636322e31
-  pos = at +% 8
+  pos = at + 8
   dst.u32be[pos] = 0x322e3130
-  pos +%= 4
+  pos += 4
   dst[pos] = 0x31
 
 fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
   let entries mask kept size at end remove
   pos, entries, mask, kept, size = ogg_flac_comment_plan(native, channels)?
   if exact == 0
-    size +%= 32
-    kept +%= 1
+    size += 32
+    kept += 1
   guard size <= 0x1000003
   cap = dst.len
   guard size <= cap
-  length = size -% 4
+  length = size - 4
   dst[0] = 0x84
   dst.u24be[1] = length
   if exact == 0
@@ -415,20 +420,20 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
     while from != end
       v = native[from]
       dst[out] = v
-      from +%= 1
-      out +%= 1
+      from += 1
+      out += 1
     next:
     pos = end
     drop at, end
-    entries -%= 1
+    entries -= 1
     goto entry
   if exact == 0
     dst.u32le[out] = 21
-    out +%= 4
+    out += 4
     dst.u64be[out] = 0x656e636f6465723d
-    out +%= 8
+    out += 8
     ogg_vendor(dst, out)?
-    out +%= 13
+    out += 13
   written = out
 
 fn ogg_flac_comment(native, edit dst, channels) -> written

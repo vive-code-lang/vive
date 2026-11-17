@@ -83,13 +83,15 @@ fn mp3_hybrid_frame(packet quant side first second small shifts mantissas wins:b
   until gr >= grs
   groups = grs
 
+arithmetic wrapping
+
 private fn mp3_joint(side:bytes, at, rightSF:bytes, edit left right:mutbytes, rate lsf ext big)
   let count
-  i = at +% 8
+  i = at + 8
   block = side[i]
-  i +%= 1
+  i += 1
   mixed = side[i]
-  i = at +% 6
+  i = at + 6
   compression = side.u16le[i]
   count = mp3_stereo_fixed(edit left, edit right, rightSF, rate, block, mixed, lsf, compression, ext, big)?
 
@@ -98,25 +100,25 @@ private fn mp3_joint(side:bytes, at, rightSF:bytes, edit left right:mutbytes, ra
 # offset and mirrored 1,024-word ring.
 private fn mp3_synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots channels ch, edit offset dither, big)
   let next residual
-  span = channels *% 31 +% 1
-  span <<%= 1
+  span = channels * 31 + 1
+  span <<= 1
   slot = 0
   repeat
-    srcAt = slot <<% 7
-    dstAt = slot <<% 5
-    dstAt = dstAt *% channels +% ch
-    dstAt <<%= 1
+    srcAt = slot << 7
+    dstAt = slot << 5
+    dstAt = dstAt * channels + ch
+    dstAt <<= 1
     invoke mp3_synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, ..) ?
     offset = next
     dither = residual
     drop next, residual
-    slot +%= 1
+    slot += 1
   until slot >= slots
 
 fn mp3_pcm_frame(sbL sbR:bytes, edit ringL ringR tmp pcm:mutbytes, groups channels offsetL offsetR dither) -> nextL nextR nextDither
   static for field in [groups, channels]
     guard 1 <= field, field <= 2
-  slots = groups *% 18
+  slots = groups * 18
   ch = 0
   big = 0
   left = offsetL

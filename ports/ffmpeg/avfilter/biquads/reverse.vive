@@ -12,6 +12,8 @@ private fn reverse_sample(src:bytes, dst:mutbytes, from to width:word)
   bits = src.u64le[from]
   dst.u64le[to] = bits
 
+arithmetic wrapping
+
 # Reverse complete samples between distinct AVFrame planes. Source and
 # destination offsets count samples and every extent is proved before writing.
 fn biquad_reverse(src:bytes, edit dst:mutbytes, width input output count:word)
@@ -26,15 +28,15 @@ fn biquad_reverse(src:bytes, edit dst:mutbytes, width input output count:word)
   range:
   static for (source, target) in [(src, input), (dst, output)]
     size = source.len
-    size >>%= shift
+    size >>= shift
     guard target <= size
-    remaining = size -% target
+    remaining = size - target
     guard count <= remaining
-  begin = input <<% shift
-  end = input +% count
-  end <<%= shift
-  to = output <<% shift
+  begin = input << shift
+  end = input + count
+  end <<= shift
+  to = output << shift
   while begin < end
-    end -%= width
+    end -= width
     reverse_sample(src, dst, end, to, width)?
-    to +%= width
+    to += width

@@ -7,21 +7,20 @@ private fn slice_bound<T>(edit data:slice<T>, edit key:ref<T>, limit) -> pos
   let order, item:ref<T>
   slice.len(size, data)
   pos = 0
-  guard size != 0 else done
-  while 1 < size
-    half = size >> 1
-    mid = pos +% half
-    slice.get(item, data, mid) else refused
+  if size != 0
+    while 1 < size
+      half = size >> 1
+      mid = pos +% half
+      slice.get(item, data, mid) else refused
+      ref.cmp(order, item, key)
+      drop(item)
+      select.lt(pos, order, limit, mid, pos)
+      size -%= half
+    slice.get(item, data, pos) else refused
     ref.cmp(order, item, key)
     drop(item)
+    mid = pos +% 1
     select.lt(pos, order, limit, mid, pos)
-    size -%= half
-  slice.get(item, data, pos) else refused
-  ref.cmp(order, item, key)
-  drop(item)
-  mid = pos +% 1
-  select.lt(pos, order, limit, mid, pos)
-  done:
   return
   refused:
   drop(pos)
@@ -37,13 +36,12 @@ fn slice_binary_search<T>(edit data:slice<T>, edit key:ref<T>) -> pos found
   let item:ref<T>
   invoke slice_lower_bound(..) else invalid
   slice.len(size, data)
-  guard pos < size else missing
-  slice.get(item, data, pos) else bad_pos
-  ref.cmp(found, item, key)
-  found = found == 1
-  drop(item)
-  return
-  missing:
+  if pos < size
+    slice.get(item, data, pos) else bad_pos
+    ref.cmp(found, item, key)
+    found = found == 1
+    drop(item)
+    return
   found = 0
   return
   bad_pos:

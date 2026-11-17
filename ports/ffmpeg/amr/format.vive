@@ -112,9 +112,8 @@ fn amr_header(src, read) -> kind channels back valid
   valid = channels < 2147483648
   rewind:
   back = 0
-  guard used < read else done
-  back = read -% used
-  done:
+  if used < read
+    back = read -% used
   return
   unknown:
   fail

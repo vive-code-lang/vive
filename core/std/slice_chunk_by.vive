@@ -13,16 +13,18 @@ fn slice_chunk_by<T>(edit data) -> groups
   slice.len(end, data)
   pack(groups, ..)
 
+arithmetic wrapping
+
 fn slice_chunk_by_size_hint<T>(data, edit groups) -> low high
   with edit groups as first end
-    high = end -% first
+    high = end - first
     select.eq(low, high, 0, 0, 1)
 
 private fn group_start<T>(data, take groups, take back) -> scan ! groups back
   with move groups as first end
     if first != end
-      front_cut = first +% 1
-      rear_cut = end -% 1
+      front_cut = first + 1
+      rear_cut = end - 1
       select.eq(cut, back, 0, front_cut, rear_cut)
       stopped = 0
       pack(scan, ..)
@@ -41,12 +43,11 @@ fn slice_chunk_by_next_back<T>(edit data, take groups) -> scan ! groups
 fn slice_chunk_by_probe<T>(edit data, take scan) -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan
   with move scan as first end cut back stopped
     guard stopped == 0, first < cut, cut < end else finished
-    prev = cut -% 1
+    prev = cut - 1
     slice.get(left, data, prev) else finished
-    slice.get(right, data, cut) else release
-    pack(probe, ..)
-    return
-    release:
+    if try slice.get(right, data, cut)
+      pack(probe, ..)
+      return
     drop(left)
     finished:
     fail
@@ -55,8 +56,8 @@ fn slice_chunk_by_answer<T>(data, take probe:GroupProbe<T>@data, together) -> sc
   let first end back
   unpack(probe, ..)
   if together != 0
-    after = cut +% 1
-    before = cut -% 1
+    after = cut + 1
+    before = cut - 1
     select.eq(cut, back, 0, after, before)
     stopped = 0
     goto ready
@@ -71,7 +72,7 @@ fn slice_chunk_by_finish<T>(edit data, take scan) -> groups, part:slice<T>@data 
       guard cut == edge
     select.eq(start, back, 0, first, cut)
     select.eq(stop, back, 0, cut, end)
-    len = stop -% start
+    len = stop - start
     slice.open(part, data, start, len) ?
     select.eq(next_first, back, 0, cut, first)
     select.eq(next_end, back, 0, end, cut)

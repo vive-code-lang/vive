@@ -5,9 +5,8 @@ map byte_copy_bulk u8 u8 word_identity
 # Copy into the destination prefix. A short destination keeps every byte.
 fn byte_copy(src:bytes, edit dst:mutbytes) -> count:word
   size = src.len
-  guard size != 8 else word
-  guard size == 4 -> half, bulk
-  word:
+  if size != 8
+    guard size == 4 -> half, bulk
   value = src.u64le[0]
   dst.u64le[0] = value
   return 8

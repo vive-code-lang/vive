@@ -36,15 +36,14 @@ fn bits_write(edit dst, edit pos, width value)
     mask = 1 <<% take
     mask -%= 1
     octet &= mask
-    guard take != 8 else store
-    shift = 8 -% used -% take
-    mask <<%= shift
-    mask ^= 255
-    bytes.load(old, dst, at) ?
-    old &= mask
-    octet <<%= shift
-    octet ^= old
-    store:
+    if take != 8
+      shift = 8 -% used -% take
+      mask <<%= shift
+      mask ^= 255
+      bytes.load(old, dst, at) ?
+      old &= mask
+      octet <<%= shift
+      octet ^= old
     bytes.store(dst, at, octet) ?
     pos +%= take
 

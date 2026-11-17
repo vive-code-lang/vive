@@ -16,6 +16,8 @@ fn hevc_annexb_existing(src) -> pass
 private foreign trusted nounwind proc grow_header c ff_vive_hevc_grow_header in job:word at:word size:word used:word failure?:word ok = err = failure
 private foreign trusted nounwind proc bad_type c ff_vive_hevc_bad_type in job:word kind:word ok = err =
 
+arithmetic wrapping
+
 # FFmpeg's bounded byte cursor returns zero and consumes the remaining tail for
 # a truncated count. A truncated NAL length cannot denote an empty unit.
 fn hevc_annexb_config(src, job) -> width total status
@@ -23,7 +25,7 @@ fn hevc_annexb_config(src, job) -> width total status
   n = src.len
   length = src[21]
   length &= 3
-  length +%= 1
+  length += 1
   arrays = src[22]
   used = 0
   pos = 23
@@ -33,7 +35,7 @@ fn hevc_annexb_config(src, job) -> width total status
     kind = 0
     goto invalid_type
     have_type:
-    pos +%= 1
+    pos += 1
     kind &= 63
     guard kind >= 32 else invalid_type
     guard kind > 34, kind != 39, kind != 40 else read_count
@@ -47,26 +49,28 @@ fn hevc_annexb_config(src, job) -> width total status
     pos = n
     goto next_array
     count_ok:
-    pos +%= 2
+    pos += 2
     while count != 0
       size = src.u16be[pos]
       guard 0 < size
-      pos +%= 2
-      room = n -% pos
+      pos += 2
+      room = n - pos
       guard size <= room
-      room = 0xffffffffffffffff -% used
-      guard (size +% 68) <= room
+      room = 0xffffffffffffffff - used
+      guard (size + 68) <= room
       invoke grow_header(job, pos, size, used, rc) -> append, failed
       append:
-      pos +%= size
-      used +%= size
-      used +%= 4
-      count -%= 1
+      pos += size
+      used += size
+      used += 4
+      count -= 1
     next_array:
-    arrays -%= 1
+    arrays -= 1
   return length, used, 0
   failed:
   return 0, 0, rc
+
+arithmetic checked
 
 private fn hevc_span(src, pos width, edit body size kind)
   nal_length_span(src, pos, width, edit body, edit size)?
@@ -79,6 +83,8 @@ private fn ps(kind)
 
 private fn irap(kind)
   guard 16 <= kind, kind <= 23
+
+arithmetic wrapping
 
 # The first pass stops at the first IRAP. A preceding VPS, SPS or PPS moves
 # the insertion point to the first such set in this packet.
@@ -95,7 +101,7 @@ private fn hevc_irap_ps(src, width) -> seen
     note:
     prior = 1
     next:
-    pos = body +% size
+    pos = body + size
     goto unit
     found:
     return prior
@@ -121,10 +127,10 @@ fn hevc_annexb_packet(src, width extra_size job) -> status
     extra = extra_size
     injected = 1
     grow:
-    guard (size +% 4 +% extra) <= 0x7fffffff
+    guard (size + 4 + extra) <= 0x7fffffff
     invoke grow_packet(job, body, size, extra, rc) -> next, failed
     next:
-    pos = body +% size
+    pos = body + size
   return 0
   failed:
   status = rc
@@ -132,7 +138,7 @@ fn hevc_annexb_packet(src, width extra_size job) -> status
 fn hevc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   let copied written
   prefix = extra.len
-  n = src.len +% 4
+  n = src.len + 4
   invoke byte_copy(extra, dst[0,prefix], copied) ?
   invoke nal_copy_start4(src, dst[prefix,n], written) ?
-  used = prefix +% written
+  used = prefix + written

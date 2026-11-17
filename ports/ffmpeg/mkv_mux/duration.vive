@@ -9,33 +9,34 @@ places text:bytes
 private fn mkv_decimal(text, start) -> finish value
   invoke ascii_uint_exact(text, start, 0x8000000000000000, finish, value) ?
 
+arithmetic wrapping
+
 # The first colon determines whether two or three clock fields were supplied.
 private fn mkv_clock_fields(text, start first colon) -> finish seconds
   let middle b third c
   size = text.len
-  i = colon +% 1
+  i = colon + 1
   middle, b = mkv_decimal(text, i)?
-  width = middle -% i
+  width = middle - i
   guard width <= 2, b <= 59
-  guard middle < size else minutes
-  ch = text[middle]
-  guard ch != 58 else hours
-  minutes:
-  width = colon -% start
+  if middle < size
+    ch = text[middle]
+    guard ch != 58 else hours
+  width = colon - start
   guard width <= 2, first <= 59
-  n = first *% 60
-  seconds = n +% b
+  n = first * 60
+  seconds = n + b
   finish = middle
   return
   hours:
-  width = colon -% start
+  width = colon - start
   guard width <= 4
-  i = middle +% 1
+  i = middle + 1
   third, c = mkv_decimal(text, i)?
-  width = third -% i
+  width = third - i
   guard width <= 2, c <= 59
-  n = (first *% 60 +% b) *% 60
-  seconds = n +% c
+  n = (first * 60 + b) * 60
+  seconds = n + c
   finish = third
 
 # Fractional digits beyond six are consumed without affecting microseconds.
@@ -46,25 +47,25 @@ private fn mkv_duration_unit(text, start) -> scale fraction
   guard i < size else seconds
   ch = text[i]
   guard ch == 46 else unit
-  i +%= 1
+  i += 1
   place = 100000
   digit_loop:
   guard i < size else seconds
   ch = text[i]
   guard 48 <= ch, ch <= 57 else unit
-  digit = ch -% 48
-  part = place *% digit
-  n +%= part
+  digit = ch - 48
+  part = place * digit
+  n += part
   divmod(place, rem, place, 10) ?
-  i +%= 1
+  i += 1
   goto digit_loop
   unit:
-  left = size -% i
+  left = size - i
   if left == 1
     guard ch == 115
     goto seconds
   guard left == 2
-  i +%= 1
+  i += 1
   digit = text[i]
   guard digit == 115
   if ch == 109
@@ -90,10 +91,9 @@ private fn mkv_duration_positive(text) -> us
   i = start
   space:
   ch = text[i]
-  guard ch != 32 else skip
-  guard ch >= 9, ch <= 13 else sign
-  skip:
-  i +%= 1
+  if ch != 32
+    guard ch >= 9, ch <= 13 else sign
+  i += 1
   goto space
   sign:
   if ch == 45
@@ -101,7 +101,7 @@ private fn mkv_duration_positive(text) -> us
     goto signed
   guard ch == 43 else digits
   signed:
-  i +%= 1
+  i += 1
   digits:
   next, first = mkv_decimal(text, i)?
   guard next < size else scalar
@@ -120,22 +120,21 @@ private fn mkv_duration_positive(text) -> us
   bound = 0x8000000000000000
   divmod(limit, rem, bound, scale) ?
   guard whole <= limit
-  n = whole *% scale -% fraction
+  n = whole * scale - fraction
   guard n <= 0x7fffffffffffffff
   return n
   nonnegative:
   guard outer == 0
   bound = 0x7fffffffffffffff
-  cap = bound -% fraction
+  cap = bound - fraction
   divmod(limit, rem, cap, scale) ?
   guard whole <= limit
-  n = whole *% scale
-  us = n +% fraction
+  n = whole * scale
+  us = n + fraction
 
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
 fn mkv_tag_microseconds(text) -> us
-  invoke mkv_duration_positive(..) else absent
-  return
-  absent:
+  if try invoke mkv_duration_positive(..)
+    return
   us = 0

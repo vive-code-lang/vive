@@ -1,7 +1,8 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-procedure | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
+logical-declaration = logical-procedure | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
+                    | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE
                     | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]",
                       NEWLINE, INDENT, logical-program, DEDENT ;

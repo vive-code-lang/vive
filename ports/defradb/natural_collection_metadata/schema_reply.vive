@@ -23,6 +23,8 @@ places: word
 
 places out:mutbytes
 
+arithmetic wrapping
+
 private fn reply_text(first end_at, out, at)
   i = first
   pos = at
@@ -30,8 +32,8 @@ private fn reply_text(first end_at, out, at)
     octet = i
     invoke reply_octets(octet) ?
     out[pos] = octet
-    i +%= 1
-    pos +%= 1
+    i += 1
+    pos += 1
 
 # A preflighted name can conflict even if its field kinds cannot be bound.
 fn natural_collection_name_conflict(name:bytes, edit out) -> status written
@@ -40,12 +42,12 @@ fn natural_collection_name_conflict(name:bytes, edit out) -> status written
   invoke sdl_name(name, 0, at, width) ?
   guard at == 0, width == size
   invoke sdl_available(name, 0) ?
-  required = width +% 46
+  required = width + 46
   cap = out.len
   guard required <= cap
   reply_text(0, 43, out, 0)?
   invoke byte_copy(name, out[43,width], copied) ?
-  after = copied +% 43
+  after = copied + 43
   reply_text(43, 46, out, after)?
   written = required
   status = 409
@@ -82,20 +84,20 @@ fn natural_collection_list_append(singleton:bytes, edit out, used) -> written
   byte = singleton[1]
   static for (offset, width) in [(123, 2), (93, 1)]
     guard byte == offset
-    pos = n -% width
+    pos = n - width
     byte = singleton[pos]
   guard byte == 10
   if used == 3
     guard n <= cap
     invoke byte_copy(singleton, out[0,n], written) ?
     return
-  guard (n -% 2) <= (cap -% used)
-  pos = used -% 2
+  guard (n - 2) <= (cap - used)
+  pos = used - 2
   out[pos] = 44
-  at = used -% 1
-  span = n -% 1
+  at = used - 1
+  span = n - 1
   invoke byte_copy(singleton[1,span], out[at,span], copied) ?
-  written = at +% copied
+  written = at + copied
 
 # The host resolves user kinds against both proposed and existing collections.
 # Field spans also identify the original's per-declaration diagnostic order.
@@ -106,17 +108,17 @@ fn natural_collection_unknown_type(text:bytes, start field, edit out) -> field_a
   select.eq(pos, field, 0, first, second)
   invoke sdl_field_tokens(text, pos, fa, fw, ka, kw) ?
   invoke sdl_unresolved_kind(text[ka,kw]) ?
-  required = fw +% kw +% 58
+  required = fw + kw + 58
   cap = out.len
   guard required <= cap
   reply_text(81, 128, out, 0)?
   invoke byte_copy(text[fa,fw], out[47,fw], copied) ?
-  pos = 47 +% copied
+  pos = 47 + copied
   drop(copied)
   reply_text(128, 136, out, pos)?
-  pos +%= 8
+  pos += 8
   invoke byte_copy(text[ka,kw], out[pos,kw], copied) ?
-  pos +%= copied
+  pos += copied
   reply_text(43, 46, out, pos)?
   return fa, fw, ka, kw, 400, required
 
@@ -127,10 +129,10 @@ private fn error_envelope(data:bytes)
   guard value == 0x7b226572726f7222
   value = data.u16be[8]
   guard value == 0x3a22
-  pos = size -% 3
+  pos = size - 3
   value = data.u16be[pos]
   guard value == 0x227d
-  pos = size -% 1
+  pos = size - 1
   value = data[pos]
   guard value == 10
 
@@ -146,10 +148,10 @@ fn natural_collection_error_append(entity:bytes, edit out, used) -> written
     return
   guard used <= cap
   invoke error_envelope(out[0,used]) ?
-  pos = used -% 3
-  after = pos +% 2
-  width = size -% 10
-  guard width <= (cap -% after)
+  pos = used - 3
+  after = pos + 2
+  width = size - 10
+  guard width <= (cap - after)
   out.u16be[pos] = 0x5c6e
   invoke byte_copy(entity[10,width], out[after,width], copied) ?
-  written = after +% copied
+  written = after + copied

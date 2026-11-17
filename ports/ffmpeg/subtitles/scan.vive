@@ -17,23 +17,20 @@ fn subtitle_scan_decimal(src:bytes, edit pos, signed max continues, edit state v
   if pos >= next
     at = pos
     invoke ascii_skip_space(src, pos, at) ?
-    bytes.load(c, src, at) else empty
-    guard c == 0 else error
-    empty:
+    if try bytes.load(c, src, at)
+      guard c == 0 else error
     state = 1
     error:
     fail
   pos = next
   value = number
-  guard overflow == 0 else range
-  return
-  # A scanf field ending exactly at EOF caches the pre-conversion errno.
-  # Reading the next literal or raw character at that EOF restores that value.
-  range:
-  guard continues != 0 else report
-  bytes.load(c, src, pos) else done
-  guard c != 0 else done
-  report:
+  if overflow == 0
+    return
+    # A scanf field ending exactly at EOF caches the pre-conversion errno.
+    # Reading the next literal or raw character at that EOF restores that value.
+  if continues != 0
+    bytes.load(c, src, pos) else done
+    guard c != 0 else done
   state = 2
   done:
 

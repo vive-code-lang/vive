@@ -143,18 +143,16 @@ fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
     goto emit
   depth = layout >> 8
   color = layout & 255
-  guard color != 2 else rgb16
-  guard color == 6 else sample
-  rgb16:
+  if color != 2
+    guard color == 6 else sample
   return png_file_rgb16(row, edit at, color, key)?
   sample:
   raw = png_file_sample(row, bit, depth)?
   if color == 3
     at = raw *% 3
-    bytes.read(rgb, pal, at, u24be) else missing_entry
-    size = trans.len
-    guard raw < size -> palette_alpha, opaque
-    missing_entry:
+    if try bytes.read(rgb, pal, at, u24be)
+      size = trans.len
+      guard raw < size -> palette_alpha, opaque
     # PNG 3 requires opaque black for an out-of-range palette index.
     return 255
     palette_alpha:

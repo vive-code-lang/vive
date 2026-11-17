@@ -5,15 +5,17 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # The Matroska CodecID names the compressed data; TrackType alone cannot say
 # whether audio is PCM or whether video is an MPEG-4 Part 2 access unit.
 fn mkv_codec(src, start end type, edit codec)
-  len = end -% start
+  len = end - start
   if type == 1
     if len == 6
       first = src.u32be[start]
       guard first == 0x565f4646
-      at = start +% 4
+      at = start + 4
       last = src.u16be[at]
       guard last == 0x5631
       codec = 5
@@ -21,7 +23,7 @@ fn mkv_codec(src, start end type, edit codec)
     guard len == 15
     first = src.u64be[start]
     guard first == 0x565f4d504547342f
-    at = end -% 8
+    at = end - 8
     last = src.u64be[at]
     if last == 0x2f49534f2f415350
       codec = 1
@@ -33,7 +35,7 @@ fn mkv_codec(src, start end type, edit codec)
   if len == 5
     first = src.u32be[start]
     guard first == 0x415f4141
-    at = start +% 4
+    at = start + 4
     last = src[at]
     guard last == 0x43
     codec = 6
@@ -42,13 +44,13 @@ fn mkv_codec(src, start end type, edit codec)
     guard len == 13
     first = src.u64be[start]
     guard first == 0x415f50434d2f494e
-    at = end -% 8
+    at = end - 8
     last = src.u64be[at]
     guard last == 0x2f494e542f4c4954
     codec = 2
     return
   first = src.u32be[start]
-  at = start +% 4
+  at = start + 4
   last = src.u16be[at]
   if first != 0x415f464c
     guard first == 0x415f4f50, last == 0x5553
@@ -68,70 +70,72 @@ fn mkv_opus_private(src, at size rate channels track end delay)
   b = 0
   invoke ebml_find(src, track, end, id, a, b) ?
   guard 0 < a
-  ticks = skip *% 1000000000 +% 24000
+  ticks = skip * 1000000000 + 24000
   divmod(ticks, remainder, ticks, 48000) ?
   guard ticks == delay
 
 private fn mkv_avc_sets(src, edit at, end, edit count, nalType)
   while count != 0
-    room = end -% at
+    room = end - at
     guard 2 <= room
     len = src.u16be[at]
-    at +%= 2
-    room = end -% at
+    at += 2
+    room = end - at
     guard 0 < len, len <= room
     first = src[at]
     first &= 0x9f
     guard first == nalType
-    at +%= len
-    count -%= 1
+    at += len
+    count -= 1
 
 # AVCDecoderConfigurationRecord uses big-endian 16-bit SPS/PPS sizes,
 # independent of the length field used in each media packet.
 fn mkv_avc_private(src, start length)
   guard 7 <= length
-  end = start +% length
+  end = start + length
   byte = src[start]
   guard byte == 1
-  at = start +% 4
+  at = start + 4
   byte = src[at]
   reserved = byte & 0xfc
   guard reserved == 0xfc
   byte &= 3
   if byte != 2
-    at +%= 1
+    at += 1
     byte = src[at]
     reserved = byte & 0xe0
     guard reserved == 0xe0
     count = byte & 31
     guard 0 < count
-    at +%= 1
+    at += 1
     nal = 7
     mkv_avc_sets(src, edit at, end, edit count, nal)?
     guard at < end
     count = src[at]
     guard 0 < count
-    at +%= 1
+    at += 1
     nal = 8
     mkv_avc_sets(src, edit at, end, edit count, nal)?
     if at != end
-      guard 4 <= (end -% at)
+      guard 4 <= (end - at)
       byte = src[at]
       reserved = byte & 0xfc
       guard reserved == 0xfc
-      at +%= 1
+      at += 1
       byte = src[at]
       static for field in [byte, count]
         reserved = byte & 0xf8
         guard reserved == 0xf8
-        at +%= 1
+        at += 1
         field = src[at]
-      at +%= 1
+      at += 1
       nal = 13
       mkv_avc_sets(src, edit at, end, edit count, nal)?
       guard at == end
     return
   fail
+
+arithmetic checked
 
 # Matroska carries the FLAC signature and metadata framing; the FLAC decoder
 # receives only the first STREAMINFO block. Its sample description must agree
@@ -156,6 +160,8 @@ fn mkv_flac_private(src, start length rate channels, edit bits)
     guard bits == cell
   bits = cell
 
+arithmetic wrapping
+
 # Stream-copy starts AVC at an IDR picture in this profile. An explicitly
 # marked non-IDR recovery picture needs codec-parser state we do not model.
 # Once started, every selected packet is copied without interpreting it.
@@ -170,32 +176,32 @@ fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key sta
   guard started == 0 else emit_packet
   n = src.len
   guard pos <= n
-  room = n -% pos
+  room = n - pos
   guard size <= room
   n = private.len
   guard privateAt <= n
-  room = n -% privateAt
+  room = n - privateAt
   guard privateLen <= room, 5 <= privateLen
-  width = private[privateAt +% 4]
+  width = private[privateAt + 4]
   width &= 3
-  width +%= 1
-  end = pos +% size
+  width += 1
+  end = pos + size
   length = 0
   idr = 0
   while pos != end
-    room = end -% pos
+    room = end - pos
     guard width <= room
-    field = pos +% width
+    field = pos + width
     invoke ebml_uint(src, pos, field, length) ?
     guard 0 < length
-    room = end -% field
+    room = end - field
     guard length <= room
     nal = src[field]
     guard nal < 128
     nal &= 31
     if nal == 5
       idr = 1
-    pos = field +% length
+    pos = field + length
   guard idr != 1 else emit_packet
   guard key == 0
   return 0

@@ -21,14 +21,13 @@ fn wav_ffmpeg_header(edit dst, mode channels rate bits, edit mask, size) -> writ
 fn wav_ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) -> written
   let fmt pad h
   if mode == 0
-    guard size != 0xffffffffffffffff else ordinary
-    invoke wav_fmt_size(.., fmt) ?
-    base = fmt +% 20
-    if format != 1
-      base +%= 12
-    pad = wav_ffmpeg_pad(size)?
-    guard size <= (0xffffffff -% base -% pad) else overflow
-    ordinary:
+    if size != 0xffffffffffffffff
+      invoke wav_fmt_size(.., fmt) ?
+      base = fmt +% 20
+      if format != 1
+        base +%= 12
+      pad = wav_ffmpeg_pad(size)?
+      guard size <= (0xffffffff -% base -% pad) else overflow
     return wav_header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
     overflow:
     # With RF64 disabled the muxer logs an oversized RIFF and leaves its

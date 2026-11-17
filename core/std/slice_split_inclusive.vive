@@ -13,15 +13,17 @@ fn slice_split_inclusive<T>(edit data) -> it
   slice.len(end, data)
   pack(it, ..)
 
+arithmetic wrapping
+
 fn slice_split_inclusive_size_hint<T>(data, edit it) -> low high
   with edit it as first end
-    high = end -% first
+    high = end - first
     select.eq(low, high, 0, 0, 1)
 
 private fn inclusive_start<T>(data, take it, take back) -> scan ! it back
   with move it as first end
     if first != end
-      last = end -% 1
+      last = end - 1
       select.eq(cut, back, 0, first, last)
       stopped = 0
       pack(scan, ..)
@@ -43,7 +45,7 @@ fn slice_split_inclusive_probe<T>(edit data, take scan) -> probe:InclusiveProbe<
     guard stopped == 0
     select.eq(limit, back, 0, end, first)
     guard cut != limit
-    prev = cut -% 1
+    prev = cut - 1
     select.eq(index, back, 0, cut, prev)
     slice.get(item, data, index) ?
     pack(probe, ..)
@@ -52,21 +54,20 @@ fn slice_split_inclusive_answer<T>(data, take probe:InclusiveProbe<T>@data, sepa
   let first end back
   unpack(probe, ..)
   select.eq(stopped, separator, 0, 0, 1)
-  next = cut +% 1
-  prev = cut -% 1
+  next = cut + 1
+  prev = cut - 1
   select.eq(prev, stopped, 0, prev, cut)
   select.eq(cut, back, 0, next, prev)
   pack(scan, ..)
 
 fn slice_split_inclusive_finish<T>(edit data, take scan) -> it, part:slice<T>@data ! scan
   with move scan as first end cut back stopped
-    guard stopped == 0 else emit
-    select.eq(limit, back, 0, end, first)
-    guard cut == limit
-    emit:
+    if stopped == 0
+      select.eq(limit, back, 0, end, first)
+      guard cut == limit
     select.eq(start, back, 0, first, cut)
     select.eq(stop, back, 0, cut, end)
-    len = stop -% start
+    len = stop - start
     slice.open(part, data, start, len) ?
     select.eq(next_first, back, 0, cut, first)
     select.eq(next_end, back, 0, end, cut)

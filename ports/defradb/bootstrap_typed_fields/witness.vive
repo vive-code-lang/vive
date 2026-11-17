@@ -7,18 +7,16 @@ places: word
 private fn put_integer(edit doc:TypedDocument, edit slot, n)
   let field:Field
   invoke field_integer(n, field) ?
-  invoke document_put(doc, slot, field) else release
-  return
-  release:
+  if try invoke document_put(doc, slot, field)
+    return
   drop(field)
   fail
 
 private fn put_text(edit doc:TypedDocument, edit slot, edit src:bytes, limit)
   let field:Field
   invoke field_text(src, limit, field) ?
-  invoke document_put(doc, slot, field) else release
-  return
-  release:
+  if try invoke document_put(doc, slot, field)
+    return
   drop(field)
   fail
 
@@ -33,18 +31,15 @@ private fn overwrite(dst:mutbytes, byte)
 private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch:mutbytes)
   let original:ref<Field>, copy:Field
   doc = &first
-  invoke document_get(doc, at, original) else drop_doc
-  invoke field_copy(original, scratch, copy) else drop_original
-  drop original, doc
-  invoke document_put(second, at, copy) else drop_copy
-  document_clear(edit first, edit at)?
-  return
-  drop_copy:
-  drop(copy)
-  fail
-  drop_original:
-  drop(original)
-  drop_doc:
+  if try invoke document_get(doc, at, original)
+    if try invoke field_copy(original, scratch, copy)
+      drop original, doc
+      if try invoke document_put(second, at, copy)
+        document_clear(edit first, edit at)?
+        return
+      drop(copy)
+      fail
+    drop(original)
   drop(doc)
   fail
 

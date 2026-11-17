@@ -103,8 +103,7 @@ fn webp_packet_size(src:bytes) -> size
   n = src.u32le[4]
   guard n >= 4
   size = n +% 8
-  guard size <= src.len else invalid
-  return
-  invalid:
+  if size <= src.len
+    return
   clear(size)
   fail

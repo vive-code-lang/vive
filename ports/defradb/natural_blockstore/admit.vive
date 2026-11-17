@@ -19,14 +19,16 @@ private fn match_body(row, slot, expected:bytes)
   cid, start, size = block_slot(row, slot)?
   invoke same_bytes(row[start,size], expected) ?
 
+arithmetic wrapping
+
 # Every claimed CID must digest the complete submitted body. The checked edge
 # decoder rejects malformed or trailing CBOR, including malformed later links.
 private fn check_block(row, slot, edit work)
   let cid start n count
   cid, start, n = block_slot(row, slot)?
   select.eq(cap, slot, 2, 384, 320)
-  pad = start +% n
-  rest = cap -% n
+  pad = start + n
+  rest = cap - n
   invoke store_zero(row[pad,rest]) ?
   if n == 0
     invoke store_zero(row[cid,36]) ?
@@ -43,12 +45,12 @@ private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
   pos = 30
   repeat
     base, start, width, height = store_latest(past, count, doc, slot)?
-    old.u64be[slot *% 8] = height
-    old.u16be[slot *% 2 +% 24] = width
+    old.u64be[slot * 8] = height
+    old.u16be[slot * 2 + 24] = width
     invoke byte_copy(past[start,width], old[pos,width], copied) ?
-    pos +%= width
+    pos += width
     drop base, start, width, height, copied
-    slot +%= 1
+    slot += 1
   until slot >= 3
 
 private fn matches_create(layout cmd row, edit work)
@@ -84,18 +86,18 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
   command[2] = 0
   if op == 20
     width = cmd[43]
-    end = width +% 44
+    end = width + 44
     guard n == end
     command[3] = selector
     command[4] = width
     invoke byte_copy(cmd[44,width], command[5,width], copied) ?
-    end = width +% 5
+    end = width + 5
     count = 1
     goto generate
   guard op == 24, selector <= 2
-  width = n -% 43
+  width = n - 43
   invoke byte_copy(cmd[43,width], command[3,width], copied) ?
-  end = width +% 3
+  end = width + 3
   count = selector
   generate:
   invoke natural_successor(layout, command, end, ..) -> compare, invalid
@@ -129,8 +131,8 @@ private fn known_edges(past, count, row, slot, edit work)
   invoke dependency_offsets(row[start,n], work, total) ?
   i = 0
   while i != total
-    at = work.u64le[i *% 8]
-    at = start +% at
+    at = work.u64le[i * 8]
+    at = start + at
     invoke store_body(.., row[at,36], pos, width) ?
     if width == 0
       f = 0
@@ -141,11 +143,11 @@ private fn known_edges(past, count, row, slot, edit work)
       drop cid, begin, size
       if same != 1
         drop(same)
-        f +%= 1
+        f += 1
         goto field
       drop(same)
     drop pos, width
-    i +%= 1
+    i += 1
   done:
 
 # 0 append, 1 exact retry, 2 invalid batch, 3 bad block, 4 missing predecessor,
@@ -158,8 +160,8 @@ fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision posit
   invoke record_envelope(row, count, replay) else invalid
   bytes.load(cmdlen, row, 2) else invalid
   guard 2 <= cmdlen else invalid
-  pad = 3 +% cmdlen
-  tail = 255 -% cmdlen
+  pad = 3 + cmdlen
+  tail = 255 - cmdlen
   invoke store_zero(row[pad,tail]) else invalid
   bytes.load(version, row, 3) else invalid
   guard version == 1 else invalid
@@ -173,15 +175,15 @@ fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision posit
   invoke store_find_record(.., 1, 17, row[0,0], binding, last_bind) else invalid
   if op == 17
     guard binding == count else conflict
-    layoutlen = cmdlen -% 2
+    layoutlen = cmdlen - 2
     invoke natural_mapping_valid(row[5,layoutlen]) else invalid
     invoke store_zero(row[258,1214]) else invalid
     goto accepted
   guard binding < count else missing
-  layout = binding *% 1476 +% 2
+  layout = binding * 1476 + 2
   bytes.load(bindlen, past, layout) else invalid
-  layout +%= 3
-  layoutlen = bindlen -% 2
+  layout += 3
+  layoutlen = bindlen - 2
   invoke check_block(row, 0, scratch[0,196]) else bad_block
   invoke check_block(row, 1, scratch[0,196]) else bad_block
   invoke check_block(row, 2, scratch[0,196]) else bad_block
@@ -194,12 +196,12 @@ fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision posit
     invoke matches_create(past[layout,layoutlen], row[3,cmdlen], row, scratch[0,1463]) else invalid
     goto edges
   guard op != 18 else conflict
-  previous = base +% 1050
+  previous = base + 1050
   invoke byte_equal(past[previous,36], row[298,36], same) else invalid
   if same != 1
     invoke store_body(.., row[298,36], known, known_width) else invalid
     guard known_width == 0 -> missing, conflict
-  oldop = base +% 4
+  oldop = base + 4
   bytes.load(oldop, past, oldop) else invalid
   guard oldop != 25 else conflict
   invoke prior_generation(.., row[258,40], scratch[1463,1060]) else invalid

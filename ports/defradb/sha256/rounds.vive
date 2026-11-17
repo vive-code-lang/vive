@@ -12,10 +12,12 @@ end
 
 places: word
 
+arithmetic wrapping
+
 private fn sha256_rotate(edit value, count)
-  right = value >>% count
-  shift = 32 -% count
-  left = value <<% shift
+  right = value >> count
+  shift = 32 - count
+  left = value << shift
   value = (left | right) & 0xffffffff
 
 # The schedule uses a right shift for the third term. The round functions
@@ -29,13 +31,13 @@ private fn sha256_sigma(edit value, first second third shift)
   if shift == 0
     sha256_rotate(edit value, third)?
     goto combine
-  value >>%= third
+  value >>= third
   combine:
   value ^= x
 
 private fn sha256_schedule_at(ring:bytes, round, edit value)
   offset = round & 15
-  offset <<%= 2
+  offset <<= 2
   value = ring.u32be[offset]
 
 private fn sha256_schedule(edit ring:mutbytes, round, edit value)
@@ -44,23 +46,23 @@ private fn sha256_schedule(edit ring:mutbytes, round, edit value)
   sha256_schedule_at(ring, round, edit w)?
   if round >= 16
     # The current slot still contains W[t-16].
-    index = round -% 15
+    index = round - 15
     sha256_schedule_at(ring, index, edit part)?
     invoke sha256_sigma(part, 7, 18, 3, 1) ?
     static for item in [7, 2]
-      w +%= part
-      index = round -% item
+      w += part
+      index = round - item
       sha256_schedule_at(ring, index, edit part)?
     invoke sha256_sigma(part, 17, 19, 10, 1) ?
-    w = w +% part & 0xffffffff
+    w = w + part & 0xffffffff
     offset = round & 15
-    offset <<%= 2
+    offset <<= 2
     ring.u32be[offset] = w
   value = w
 
 private fn sha256_accumulate(context:mutbytes, offset, edit value)
   old = context.u32be[offset]
-  value = value +% old & 0xffffffff
+  value = value + old & 0xffffffff
   context.u32be[offset] = value
 
 private fn sha256_round(kw a b c, edit d, e f g, edit h)
@@ -68,16 +70,16 @@ private fn sha256_round(kw a b c, edit d, e f g, edit h)
   invoke sha256_sigma(t1, 6, 11, 25, 0) ?
   # Ch(e,f,g) = g xor (e and (f xor g)).
   part = (f ^ g) & e ^ g
-  t1 = t1 +% part +% h +% kw
+  t1 = t1 + part + h + kw
   t2 = a
   invoke sha256_sigma(t2, 2, 13, 22, 0) ?
   # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
   part = (a ^ b) & c
   w = a & b
   part ^= w
-  t2 +%= part
-  d = d +% t1 & 0xffffffff
-  h = t1 +% t2 & 0xffffffff
+  t2 += part
+  d = d + t1 & 0xffffffff
+  h = t1 + t2 & 0xffffffff
 
 fn sha256_compress_portable(edit context:mutbytes)
   read context[0] u32be(a, b, c, d, e, f, g, h)
@@ -88,15 +90,15 @@ fn sha256_compress_portable(edit context:mutbytes)
     invoke sha256_schedule(context[40,64], round, w) ?
     k = round
     invoke sha256_constant(k) ?
-    w +%= k
+    w += k
     sha256_round(w, a, b, c, edit d, e, f, g, edit h)?
-    round +%= 1
+    round += 1
     invoke sha256_schedule(context[40,64], round, w) ?
     k = round
     invoke sha256_constant(k) ?
-    w +%= k
+    w += k
     sha256_round(w, h, a, b, edit c, d, e, f, edit g)?
-    round +%= 1
+    round += 1
     w = g
     g = e
     e = c

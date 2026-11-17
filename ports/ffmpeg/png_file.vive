@@ -8,10 +8,9 @@ places src:bytes
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
 fn png_file_crc(src, start end)
   crc = 0xffffffff
-  guard start < end else done
-  size = end -% start
-  invoke crc32_ieee_update(src[start,size], crc) ?
-  done:
+  if start < end
+    size = end -% start
+    invoke crc32_ieee_update(src[start,size], crc) ?
   crc ^= 0xffffffff
   stored = src.u32be[end]
   guard stored == crc
@@ -151,6 +150,8 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
   filtered = limit
   lastIDAT = last
 
+arithmetic wrapping
+
 # Collect the consecutive IDAT ranges after plan accepted this same immutable
 # file. The destination is private scratch and has exactly the granted length.
 fn png_file_collect(src, dst:mutbytes) -> written
@@ -167,16 +168,16 @@ fn png_file_collect(src, dst:mutbytes) -> written
     while 8 <= left
       v = src.u64le[at]
       dst.u64le[offset] = v
-      at +%= 8
-      offset +%= 8
-      left -%= 8
+      at += 8
+      offset += 8
+      left -= 8
     tail:
     guard left != 0 else advance
     v = src[at]
     dst[offset] = v
-    at +%= 1
-    offset +%= 1
-    left -%= 1
+    at += 1
+    offset += 1
+    left -= 1
     goto tail
     advance:
     pos = next

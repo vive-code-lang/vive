@@ -10,19 +10,21 @@ private fn mc_load(src:bytes, pos unit) -> value
   if unit == 1 return Word(src[pos])
   return Word(src.u16le[pos])
 
+arithmetic wrapping
+
 # Admit the entire active rectangle without first multiplying a signed stride.
 private fn mc_span(plane:bytes, origin stride rows cols unit)
   let limit
   len = plane.len
   guard len >= origin
   guard rows != 0 else done
-  width = cols *% unit
-  room = len -% origin
+  width = cols * unit
+  room = len - origin
   guard room >= width
   guard rows != 1 else done
-  room -%= width
-  last = rows -% 1
-  pitch = 0 -% stride
+  room -= width
+  last = rows - 1
+  pitch = 0 - stride
   select.lt(room, stride, 0x8000000000000000, room, origin)
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   divmod(q, rem, room, last) ?
@@ -32,7 +34,7 @@ private fn mc_span(plane:bytes, origin stride rows cols unit)
 # Source support grows by one column/row only for a nonzero phase on that axis.
 private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx sy
   guard 7 >= x, 7 >= y, 1 >= avg, 14 >= depth
-  bit = 1 <<% depth
+  bit = 1 << depth
   bit &= 0x5700
   guard bit != 0
   guard width != 2, width != 4 else sample_unit
@@ -41,28 +43,29 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   select.eq(u, depth, 8, 1, 2)
   if height == 0
     return u, width, 0, 0, 0
-  pitch = 0 -% stride
+  pitch = 0 - stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-  bit = u -% 1 & pitch
-  guard bit == 0, pitch >= (width *% u)
+  bit = u - 1 & pitch
+  guard bit == 0, pitch >= (width * u)
   select.eq(nx, x, 0, 0, 1)
   select.eq(ny, y, 0, 0, 1)
-  guard height == 0xffffffffffffffff else ready
-  guard ny == 0
-  ready:
+  if height == 0xffffffffffffffff
+    guard ny == 0
   unit = u
-  cols = width +% nx
-  rows = height +% ny
+  cols = width + nx
+  rows = height + ny
   select.eq(sx, nx, 0, 0, u)
   select.eq(sy, ny, 0, 0, stride)
 
 private fn mc_weights(x y) -> a b c d
-  wx = 8 -% x
-  wy = 8 -% y
-  a = wx *% wy
-  b = x *% wy
-  c = wx *% y
-  d = x *% y
+  wx = 8 - x
+  wy = 8 - y
+  a = wx * wy
+  b = x * wy
+  c = wx * y
+  d = x * y
+
+arithmetic checked
 
 private fn mc_filter(source, at sx sy unit a b c d) -> value
   invoke mc_load(source, at, unit, sample) ?
@@ -147,6 +150,8 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
     y +%= 1
   until y >= height
 
+arithmetic wrapping
+
 # Distinct reference and output planes keep their original borrow modes.
 fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
   let unit cols rows sx sy a b c d value
@@ -154,7 +159,7 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
   mc_span(source, so, stride, rows, cols, unit)?
   mc_span(target, doff, stride, height, width, unit)?
   guard height != 0 else done
-  i = x +% y
+  i = x + y
   if i == 0
     mc_integer(source, edit target, edit so, edit doff, stride, width, height, unit, avg)?
     goto done
@@ -170,16 +175,16 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
       value = mc_filter(source, si, sx, sy, unit, a, b, c, d)?
       mc_write(edit target, di, unit, avg, edit value)?
       drop(value)
-      si +%= unit
-      di +%= unit
-      j +%= 1
+      si += unit
+      di += unit
+      j += 1
     until j >= width
-    sr +%= stride
-    dr +%= stride
-    i +%= 1
+    sr += stride
+    dr += stride
+    i += 1
   until i >= height
   done:
-  out = width *% height
+  out = width * height
 
 # Interleaved field views can share an allocation. A single exclusive plane
 # preserves per-pixel read/write order even when their physical extents intersect.
@@ -188,26 +193,25 @@ fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height 
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(plane, so, stride, rows, cols, unit)?
   mc_span(plane, doff, stride, height, width, unit)?
-  guard height != 0 else done
-  a, b, c, d = mc_weights(x, y)?
-  sr = so
-  dr = doff
-  i = 0
-  repeat
-    si = sr
-    di = dr
-    j = 0
+  if height != 0
+    a, b, c, d = mc_weights(x, y)?
+    sr = so
+    dr = doff
+    i = 0
     repeat
-      value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
-      mc_write(edit plane, di, unit, avg, edit value)?
-      drop(value)
-      si +%= unit
-      di +%= unit
-      j +%= 1
-    until j >= width
-    sr +%= stride
-    dr +%= stride
-    i +%= 1
-  until i >= height
-  done:
-  out = width *% height
+      si = sr
+      di = dr
+      j = 0
+      repeat
+        value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
+        mc_write(edit plane, di, unit, avg, edit value)?
+        drop(value)
+        si += unit
+        di += unit
+        j += 1
+      until j >= width
+      sr += stride
+      dr += stride
+      i += 1
+    until i >= height
+  out = width * height

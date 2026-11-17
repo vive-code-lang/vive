@@ -12,7 +12,12 @@ structure MatchContext where
   exhaustive : Bool := false
   deriving Inhabited
 
+inductive WordArithmetic where
+  | checked | wrapping
+  deriving BEq, Inhabited
+
 structure LogicalExits where
+  arithmetic : WordArithmetic := .checked
   success : List String
   failure : List String
   clearSuccess : List String

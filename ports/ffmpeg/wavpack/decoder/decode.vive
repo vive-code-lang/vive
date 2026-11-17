@@ -11,9 +11,8 @@ places: word
 # packet may reuse a previously allocated block or append exactly one.
 fn wv_require_block(context index count invalid) -> code
   if index >= count
-    guard index == count else refuse
-    return wv_add_block(context, count, invalid)?
-    refuse:
+    if index == count
+      return wv_add_block(context, count, invalid)?
     return invalid
   code = 0
 

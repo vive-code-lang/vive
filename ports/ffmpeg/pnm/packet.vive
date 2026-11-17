@@ -13,6 +13,8 @@ private fn packet_space(byte, edit space)
 
 places src:bytes
 
+arithmetic wrapping
+
 # mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.
 # pnm_get has a 31-byte token and consumes the next character as lookahead.
 private fn packet_field(src, edit at, mode ceiling, edit value complete separated)
@@ -23,13 +25,13 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   guard at < 2147483647
   guard at < n else wait
   byte = src[at]
-  at +%= 1
+  at += 1
   guard byte == 35 else classify
   comment:
   guard at < 2147483647
   guard at < n else wait
   byte = src[at]
-  at +%= 1
+  at += 1
   guard byte == 10 -> skip, comment
   classify:
   invoke packet_space(..) ?
@@ -41,12 +43,11 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   if space != 1
     guard length != 31 else finish
     guard mode != 0, phase != 2 else advance
-    guard length == 0 else digits
-    guard byte != 43 else advance
-    digits:
+    if length == 0
+      guard byte != 43 else advance
     guard 48 <= byte, byte <= 57 else suffix
     phase = 1
-    value = value *% 10 +% (byte -% 48)
+    value = value * 10 + (byte - 48)
     guard value > ceiling else advance
     guard mode == 2
     value = 0
@@ -57,11 +58,11 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
       guard 0 < value
     phase = 2
     advance:
-    length +%= 1
+    length += 1
     guard at < 2147483647
     guard at < n else wait
     byte = src[at]
-    at +%= 1
+    at += 1
     goto token
   separated = 1
   finish:
@@ -70,19 +71,17 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
     guard 0 < value
     return
   guard mode == 2 else wait
-  guard 0 < value else fallback
-  guard value > 65535 else wait
-  fallback:
+  if 0 < value
+    guard value > 65535 else wait
   value = 255
   wait:
 
 private fn packet_extent(k w h limit, edit size count)
   pnm_layout(k, w, h, limit, edit size)?
-  count = w *% h
-  guard k != 3 else triple
-  guard k == 6 else done
-  triple:
-  count *%= 3
+  count = w * h
+  if k != 3
+    guard k == 6 else done
+  count *= 3
   done:
 
 # A plain packet ends at the first 'P' outside a '#' through LF comment, or
@@ -102,7 +101,7 @@ private fn packet_plain_end(src, at eof, edit stop closed comment)
     comment = 1
     advance:
     guard stop < 2147483647
-    stop +%= 1
+    stop += 1
   closed = eof
   found:
 
@@ -114,20 +113,20 @@ private fn packet_digit(src, edit at, stop k limit closed, edit value got)
   skip:
   guard at < stop else done
   byte = src[at]
-  at +%= 1
+  at += 1
   guard 48 <= byte, byte <= 57 else skip
   if k == 1
     value = byte & 1
     goto ready
   digits = 0
   decimal:
-  byte -%= 48
-  value = value *% 10 +% byte
+  byte -= 48
+  value = value * 10 + byte
   guard value <= limit
-  digits +%= 1
+  digits += 1
   if at < stop
     byte = src[at]
-    at +%= 1
+    at += 1
     guard digits != 5, 48 <= byte else ready
     guard byte <= 57 -> decimal, ready
   guard closed == 1 else done
@@ -148,7 +147,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   guard 1 < n else wait
   k = src[1]
   guard 49 <= k, k <= 54
-  k -%= 48
+  k -= 48
   static for field in [at, field, got, sep, mode, ceiling]
     field = 0
   packet_field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
@@ -157,14 +156,14 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
   # Reject positive prefixes too large for even one line, without waiting for EOF.
   divmod(ceiling, rem, 2147483646, 1032) ?
-  ceiling -%= 128
+  ceiling -= 128
   mode = 1
   packet_field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
   guard got == 1 else wait
   h = 0
-  field = (w +% 128) *% 8
+  field = (w + 128) * 8
   divmod(ceiling, rem, 2147483646, field) ?
-  ceiling -%= 128
+  ceiling -= 128
   packet_field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
   guard got == 1 else wait
   limit = 1
@@ -179,7 +178,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   count = 0
   packet_extent(k, w, h, limit, edit size, edit count)?
   if k >= 4
-    stop = at +% size
+    stop = at + size
     guard stop <= 2147483647
     guard stop > n else ready
     guard recover == 1, eof == 1 else wait
@@ -191,7 +190,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   if recover == 1
     guard closed != 1 else ready
-    result = comment +% 2
+    result = comment + 2
     goto ready
   cursor = at
   i = 0
@@ -200,14 +199,14 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   if i < count
     packet_digit(src, edit cursor, stop, k, limit, closed, edit value, edit got)?
     if got == 1
-      i +%= 1
+      i += 1
       goto samples
     guard closed == 0
     goto wait
   guard closed == 1 else wait
   # The stock decoder also checks one decoded scanline's worth of bytes for
   # every row before reading plain samples, including 16-bit gray/RGB.
-  field = stop -% at
+  field = stop - at
   guard size <= field
   ready:
   return result, k, w, h, limit, at, size, stop
@@ -230,20 +229,22 @@ fn pnm_packet_recover(src, eof state) -> next_state consumed
     request = 1
     status, kind, width, height, limit, raster, pixels, stop = packet_scan(src, eof, request)?
     guard 0 < status
-    next_state = status -% 1
+    next_state = status - 1
     consumed = stop
     return
   at = 0
   stop = 0
   closed = 0
-  comment = state -% 1
+  comment = state - 1
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   if closed == 1
     next_state = 0
     goto done
-  next_state = comment +% 1
+  next_state = comment + 1
   done:
   consumed = stop
+
+arithmetic checked
 
 private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height limit)
   closed = 1
@@ -268,9 +269,8 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
       value *%= mask
       acc +%= value
       mask >>= 1
-      guard mask != 0 else flush
-      guard x == row else pixel
-      flush:
+      if mask != 0
+        guard x == row else pixel
       dst[out] = acc
       out +%= 1
       mask = 128

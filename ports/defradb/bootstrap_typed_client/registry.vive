@@ -40,13 +40,11 @@ private fn create_collection: create_collection_signature
 private fn drop_collection: create_collection_signature
   let entry:CollectionEntry
   with edit registry as entries
-    slots.take(entries, scope, entry) else missing
-    drop(entry)
-    code = 0
-    goto finish
-    missing:
-    code = 15
-    finish:
+    if try slots.take(entries, scope, entry)
+      drop(entry)
+      code = 0
+    else
+      code = 15
 
 # A fresh registry starts with the original v1 collection in scope zero.
 fn typed_registry_new() -> registry
@@ -66,23 +64,21 @@ fn typed_registry_new() -> registry
 private fn restore(take entries:slots<CollectionEntry>, take scope schema, take data:TypedCollection, ?registry) -> scope registry
   let entry:CollectionEntry
   pack(entry, ..)
-  slots.put(entries, scope, entry) else invalid
-  pack(registry, entries)
-  return
-  invalid:
+  if try slots.put(entries, scope, entry)
+    pack(registry, entries)
+    return
   fault()
 
 private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:CollectionEntry
   let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema
   data = &source.data
-  invoke typed_collection_copy(data, scratch, copied) else failed
-  drop(data)
-  kind = &source.schema
-  ref.word(schema, kind)
-  drop(kind)
-  pack(entry, schema, copied)
-  return
-  failed:
+  if try invoke typed_collection_copy(data, scratch, copied)
+    drop(data)
+    kind = &source.schema
+    ref.word(schema, kind)
+    drop(kind)
+    pack(entry, schema, copied)
+    return
   drop(data)
   fail
 
@@ -116,12 +112,14 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged
   invalid:
   fault()
 
+arithmetic wrapping
+
 private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edit scratch) -> code
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
   size = member.len
   guard 4 <= size else malformed
   scope = member[0]
-  size -%= 1
+  size -= 1
   unpack(staged, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
@@ -158,13 +156,13 @@ private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> co
   at = 3
   while count != 0
     bytes.load(width, body, at) else bad_frame
-    at +%= 1
-    guard width <= (size -% at) else bad_frame
+    at += 1
+    guard width <= (size - at) else bad_frame
     invoke scoped_write_member(staged, body[at,width], ..) else failed
     guard code == 0 else reject
     drop(code)
-    at +%= width
-    count -%= 1
+    at += width
+    count -= 1
   guard at == size else bad_frame
   drop(registry)
   move(staged, registry)
@@ -230,7 +228,7 @@ fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
   return
   scoped:
   scope = body[2]
-  inner = n -% 3
+  inner = n - 3
   invoke apply_to(registry, scope, body[3,inner], ..) ?
   return
   lifecycle:

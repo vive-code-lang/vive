@@ -22,6 +22,8 @@ private fn wv_integer_sample(sample wide, edit mag any every unlike crc)
     low *%= 3
     crc = crc +% low +% high & 0xffffffff
 
+arithmetic wrapping
+
 fn wv_shift_plane(edit plane:mutbytes, size shift big)
   at = 0
   while at < size
@@ -30,14 +32,14 @@ fn wv_shift_plane(edit plane:mutbytes, size shift big)
     value &= 0xffffffff
     write_u32_order(plane, at, big, value)?
     drop(value)
-    at +%= 4
+    at += 4
 
 # Field bytes, low first, are extra bits, common zeroes, common ones and
 # duplicated low bits. Early narrow blocks keep their previous magnitude.
 fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc) -> header checksum fields
   let sample
   guard samples <= 0x1fffffff
-  size = samples <<% 2
+  size = samples << 2
   n = left.len
   guard size <= n
   mono = flags & 0x40000004
@@ -70,40 +72,40 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
     test = unlike & 2
     guard test == 0 else done
     next:
-    at +%= 4
+    at += 4
   result = flags & 0xff83ffff
   if mag == 0
     guard wide != 0 else done
     result &= 0xfffffeff
     goto done
   clz(width, mag)
-  width = 64 -% width
+  width = 64 - width
   shift = 0
   bit = any & 1
   if bit == 0
     ctz(shift, any)
-    packed = shift <<% 8
+    packed = shift << 8
     goto reduce
   bit = every & 1
   if bit != 0
     test = every ^ 0xffffffff
     ctz(shift, test)
-    packed = shift <<% 16
+    packed = shift << 16
     goto reduce
   bit = unlike & 2
   guard bit == 0 else reduce
   ctz(shift, unlike)
-  shift -%= 1
-  packed = shift <<% 24
+  shift -= 1
+  packed = shift << 24
   reduce:
-  width -%= shift
+  width -= shift
   guard wide != 0, width > 23 else set_width
-  sent = width -% 23
+  sent = width - 23
   packed |= sent
-  shift +%= sent
+  shift += sent
   width = 23
   set_width:
-  width <<%= 18
+  width <<= 18
   result |= width
   guard shift != 0 else done
   result |= 256

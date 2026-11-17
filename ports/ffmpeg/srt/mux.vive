@@ -113,6 +113,8 @@ private fn srt_position(edit dst, edit pos, side:bytes)
   goto axes
   done:
 
+arithmetic wrapping
+
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
 fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
@@ -123,23 +125,23 @@ fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   at = ordinal
   srt_int(edit dst, edit pos, edit at, width)?
   dst[pos] = 10
-  pos +%= 1
+  pos += 1
   srt_time(edit dst, edit pos, stamp)?
   dst.u32be[pos] = 0x202d2d3e
-  pos +%= 4
+  pos += 4
   dst[pos] = 32
-  pos +%= 1
-  end = stamp +% duration
+  pos += 1
+  end = stamp + duration
   srt_time(edit dst, edit pos, end)?
   split = pos
   if present != 0
     srt_position(edit dst, edit pos, side)?
   dst[pos] = 10
-  pos +%= 1
+  pos += 1
   dst.u16be[pos] = 0x0a0a
   invoke write_piece(event, 0, split) ?
-  at = pos -% 1
-  n = at -% split
+  at = pos - 1
+  n = at - split
   if n != 0
     invoke write_piece(event, split, n) ?
   invoke write_piece(event, at, 1) ?
@@ -147,7 +149,7 @@ fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   invoke write_piece(event, pos, 2) ?
   # An AVIO callback can write another packet before this outer cue finishes.
   invoke live_index(ctx, current) ?
-  next = current +% 1 & 0xffffffff
+  next = current + 1 & 0xffffffff
   invoke publish_index(ctx, next) ?
   return
   skip:

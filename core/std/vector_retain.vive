@@ -34,13 +34,11 @@ fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
   guard left != 0 else exhausted
   open:
   cursor = &scan.cursor
-  slice.open(first, cursor, 0, 1) else empty
-  slice.get(item, first, 0) else release
-  drop first, cursor
-  return
-  release:
-  drop(first)
-  empty:
+  if try slice.open(first, cursor, 0, 1)
+    if try slice.get(item, first, 0)
+      drop first, cursor
+      return
+    drop(first)
   drop(cursor)
   exhausted:
   fail

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d6665cdd90e952819fb08e087b04e98a2c2e8023",
+  "reviewed_commit": "05c8773435f4444f39c76ec30e01cbaf4c617c2b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed merged byte-view equality/ordered-guard source and exact provider aliases; preserve independently pinned runtime cohorts and unchanged alias Core ABI"
+  "review_reason": "Review lexical checked and wrapping word arithmetic in logical Surface procedures."
 }

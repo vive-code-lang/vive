@@ -124,9 +124,8 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   # encoded layout has no alpha. Paletted APNG renders in an RGBA plane.
   alpha = 0
   guard 0 >= trns else publish
-  guard color != 0 else opaque
-  guard color == 2 else publish
-  opaque:
+  if color != 0
+    guard color == 2 else publish
   alpha = 255
   publish:
   return w, h, frames, loops, control, default_at, default_end, pal, trns, alpha

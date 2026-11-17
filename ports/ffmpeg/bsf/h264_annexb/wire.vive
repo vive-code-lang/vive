@@ -10,19 +10,21 @@ places dst:mutbytes
 # Empty and already start-coded codec headers leave packets in pass-through mode.
 fn annexb_existing(src) -> existing = nal_start_coded(src)?
 
+arithmetic wrapping
+
 # Each append advances the same cursor in the size and copy passes.
 private fn annexb_put(src, edit dst, edit at, prefix emit)
   let copied
   size = src.len
-  padded = at +% prefix
-  next = padded +% size
+  padded = at + prefix
+  next = padded + size
   if emit != 0
     guard prefix != 0 else copy
     if prefix == 4
       dst.u32be[at] = 1
       goto copy
     dst.u16be[at] = 0
-    at +%= 2
+    at += 2
     dst[at] = 1
     copy:
     invoke byte_copy(src, dst[padded,size], copied) ?
@@ -40,7 +42,7 @@ fn annexb_config(src, job) -> width split total status
   guard 7 <= n
   length = src[4]
   length &= 3
-  length +%= 1
+  length += 1
   count = src[5]
   count &= 31
   cursor = 6
@@ -50,23 +52,23 @@ fn annexb_config(src, job) -> width split total status
   group:
   if count != 0
     size = src.u16be[cursor]
-    cursor +%= 2
-    remaining = n -% cursor
+    cursor += 2
+    remaining = n - cursor
     guard size <= remaining
     if part == 0
       guard size < remaining
     invoke grow_config(job, cursor, size, at, rc) ?
     guard rc < 0x8000000000000000 else failed
     drop(rc)
-    at +%= 4
-    at +%= size
-    cursor +%= size
-    count -%= 1
+    at += 4
+    at += size
+    cursor += size
+    count -= 1
     goto group
   if part == 0
     boundary = at
     count = src[cursor]
-    cursor +%= 1
+    cursor += 1
     part = 1
     goto group
   return length, boundary, at, 0
@@ -82,7 +84,7 @@ private fn annexb_span(src, pos width, edit body size kind second)
   guard size != 0 else done
   kind = src[body]
   kind &= 31
-  after = body +% 1
+  after = body + 1
   guard after < n else done
   second = src[after]
   done:
@@ -133,12 +135,12 @@ fn annexb_plan(src, width job initial sps pps) -> changed total
     select.eq(add_s, flag, 0, 0, sps)
     flag = sets & 2
     select.eq(add_p, flag, 0, 0, pps)
-    at = at +% add_s +% add_p
+    at = at + add_s + add_p
     invoke annexb_prefix(..) ?
-    at = at +% prefix +% size
+    at = at + prefix + size
     drop next, sets, note
     advance:
-    pos = body +% size
+    pos = body + size
   until pos >= n
   return dirty, at
 
@@ -166,13 +168,13 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
     goto finish
   if kind == 6
     guard second == 0 else finish
-    flag = s +% p
+    flag = s + p
     guard flag == 0 else finish
     if have_s != 0
       sets = 1
       s = 2
     guard have_p != 0 else finish
-    sets +%= 2
+    sets += 2
     p = 4
     goto finish
   if kind == 5
@@ -184,7 +186,7 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
     if s == 0
       select.eq(sets, have_s, 0, 0, 1)
       if have_p != 0
-        sets +%= 2
+        sets += 2
       idr = 0
       goto finish
     if have_p == 0
@@ -197,7 +199,7 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
   s = 0
   p = 0
   finish:
-  next = idr +% s +% p
+  next = idr + s + p
   insert = sets
   warning = note
 
@@ -229,6 +231,6 @@ fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total fin
       invoke annexb_prefix(..) ?
       invoke annexb_put(src[body,size], ..) ?
       drop next, sets, note
-    pos = body +% size
+    pos = body + size
   until pos >= n
   return at, state

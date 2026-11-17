@@ -130,19 +130,21 @@ private fn ima_required(cap first packed) -> required
     return packed *% 4 +% first
   fail
 
+arithmetic wrapping
+
 # Decode one complete four-bit IMA WAVE block into interleaved little-endian
 # PCM. A header-only packet contains one PCM frame.
 fn decode_ima_wav_block(src, edit dst, channels) -> out
   let n packed required
   invoke ima_block_layout(.., n, packed) ?
   capacity = dst.len
-  frame = channels <<% 1
+  frame = channels << 1
   invoke ima_required(capacity, frame, ..) ?
   c = 0
   repeat
-    at = c <<% 1
+    at = c << 1
     invoke ima_channel(.., c, channels, n, at, frame) ?
-    c +%= 1
+    c += 1
   until c >= channels
   return required
 
@@ -152,7 +154,7 @@ fn decode_ima_wav_plane(src, edit dst, channels channel) -> out
   let n packed required
   guard channel < channels
   invoke ima_block_layout(.., n, packed) ?
-  own = packed >>% (channels -% 1)
+  own = packed >> (channels - 1)
   capacity = dst.len
   first = 2
   invoke ima_required(capacity, first, own, required) ?

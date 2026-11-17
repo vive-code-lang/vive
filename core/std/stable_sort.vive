@@ -10,17 +10,17 @@ places vec:Vector<KeyValue<K,V>>
 
 private fn sort_compare<K,V>(edit vec, val i j, edit order)
   let left right:ref<KeyValue<K,V>>, a b:ref<K>
-  buffer.borrow(left, vec, i) else invalid
-  buffer.borrow(right, vec, j) else close
-  a = &left.key
-  b = &right.key
-  ref.cmp(order, a, b)
-  drop b, a, right, left
-  return
-  close:
-  drop(left)
-  invalid:
+  if try buffer.borrow(left, vec, i)
+    if try buffer.borrow(right, vec, j)
+      a = &left.key
+      b = &right.key
+      ref.cmp(order, a, b)
+      drop b, a, right, left
+      return
+    drop(left)
   fail
+
+arithmetic wrapping
 
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
@@ -40,15 +40,15 @@ private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end)
     left = src[i]?
     write_left:
     dst[out] = left
-    out +%= 1
-    i +%= 1
+    out += 1
+    i += 1
     goto next
   guard j < end else done
   right = src[j]?
   write_right:
   dst[out] = right
-  out +%= 1
-  j +%= 1
+  out += 1
+  j += 1
   goto next
   done:
 
@@ -69,7 +69,7 @@ private fn sort_permute<K,V>(edit vec, edit p:owner, n)
     goto cycle
     closed:
     p[at] = at
-    first +%= 1
+    first += 1
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
@@ -82,17 +82,17 @@ fn vector_key_run_direction<K,V>(edit vec) -> direction
   guard order != 2 else descending
   ascending:
   guard i < n else forward
-  prev = i -% 1
+  prev = i - 1
   invoke sort_compare(vec, prev, i, order) ?
   guard order != 2 else mixed
-  i +%= 1
+  i += 1
   goto ascending
   descending:
   guard i < n else reverse
-  prev = i -% 1
+  prev = i - 1
   invoke sort_compare(vec, prev, i, order) ?
   guard order == 2 else mixed
-  i +%= 1
+  i += 1
   goto descending
   forward:
   return 0
@@ -109,28 +109,28 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
   i = 0
   while i < n
     owner.store(p, i, i) else release_p
-    i +%= 1
+    i += 1
   if n > 1
     owner.new(q, n) else release_p
     width = 1
     pass:
     first = 0
     while first < n
-      room = n -% first
+      room = n - first
       middle = min(width, room)
-      middle = first +% middle
-      room = n -% middle
+      middle = first + middle
+      room = n - middle
       end = min(width, room)
-      end = middle +% end
+      end = middle + end
       invoke sort_merge(vec, p, q, ..) else release_both
       first = end
     move(p, tmp)
     move(q, p)
     move(tmp, q)
     # This pass is final when two runs of this width cover the array.
-    room = n -% width
+    room = n - width
     if room > width
-      width +%= width
+      width += width
       goto pass
     drop(q)
   return
@@ -148,16 +148,15 @@ fn vector_stable_sort_by_key<K,V>(edit vec)
   i = 1
   order = 1
   ordered:
-  guard i < n else done
-  prev = i -% 1
-  invoke sort_compare(vec, prev, i, order) ?
-  if order != 2
-    i +%= 1
-    goto ordered
-  invoke vector_key_permutation(..) ?
-  invoke sort_permute(..) else release
-  drop(p)
-  done:
+  if i < n
+    prev = i - 1
+    invoke sort_compare(vec, prev, i, order) ?
+    if order != 2
+      i += 1
+      goto ordered
+    invoke vector_key_permutation(..) ?
+    invoke sort_permute(..) else release
+    drop(p)
   return
   release:
   drop(p)

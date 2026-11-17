@@ -136,9 +136,8 @@ fn imagepipe_gem: imagepipe_signatures
   guard 0 < v else miss
   bytes.read(v, src, 14, u16be) else miss
   guard 0 < v else miss
-  bytes.read(v, src, 16, u32be) else weak
-  guard v != 0x53545454, v != 0x54494d47, v != 0x58494d47 else hit
-  weak:
+  if try bytes.read(v, src, 16, u32be)
+    guard v != 0x53545454, v != 0x54494d47, v != 0x58494d47 else hit
   return 12
   hit:
   return 51

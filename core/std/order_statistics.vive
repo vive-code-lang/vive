@@ -41,12 +41,14 @@ private fn order_sample<T>(edit vec, edit first, end, edit pivot)
   buffer.swap(vec, first, pivot) ?
   done:
 
+arithmetic wrapping
+
 # Keep [first,lo) less than the pivot. Until the first tie, every other
 # scanned item is greater, so it can be swapped with the current item on
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
 private fn order_partition<T>(edit vec, first end, edit pivot lo hi)
-  last = end -% 1
+  last = end - 1
   buffer.swap(vec, pivot, last) ?
   lo = first
   i = first
@@ -57,12 +59,12 @@ private fn order_partition<T>(edit vec, first end, edit pivot lo hi)
   if order != 1
     buffer.swap(vec, lo, i) ?
     step = order == 0
-    lo +%= step
-    i +%= 1
+    lo += step
+    i += 1
     goto distinct
   buffer.swap(vec, lo, i) ?
-  hi = lo +% 1
-  i +%= 1
+  hi = lo + 1
+  i += 1
   scan:
   guard i < last else finish
   invoke vector_order_at(vec, i, last, order) ?
@@ -70,15 +72,17 @@ private fn order_partition<T>(edit vec, first end, edit pivot lo hi)
     buffer.swap(vec, hi, i) ?
     if order != 1
       buffer.swap(vec, lo, hi) ?
-      lo +%= 1
-    hi +%= 1
-  i +%= 1
+      lo += 1
+    hi += 1
+  i += 1
   goto scan
   no_ties:
   hi = lo
   finish:
   buffer.swap(vec, hi, last) ?
-  hi +%= 1
+  hi += 1
+
+arithmetic checked
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
@@ -97,6 +101,8 @@ private fn order_median<T>(edit vec, lo hi, edit pivot)
   pivot = (write -% lo >> 1) +% lo
   invoke order_deterministic(vec, lo, write, pivot) ?
 
+arithmetic wrapping
+
 private fn order_deterministic<T>(edit vec, first end nth)
   lo = first
   hi = end
@@ -104,7 +110,7 @@ private fn order_deterministic<T>(edit vec, first end nth)
   left = 0
   right = 0
   again:
-  width = hi -% lo
+  width = hi - lo
   invoke order_small_partition(width) -> small, partition
   partition:
   invoke order_median(..) ?
@@ -126,17 +132,17 @@ fn vector_select_nth<T>(edit vec, nth)
   buffer.len(hi, vec)
   guard nth < hi
   lo = 0
-  budget = hi <<% 3
+  budget = hi << 3
   select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615)
   pivot = 0
   left = 0
   right = 0
   again:
-  width = hi -% lo
+  width = hi - lo
   invoke order_small_partition(width) -> small, choose
   choose:
   if width <= budget
-    budget -%= width
+    budget -= width
     invoke order_sample(vec, lo, hi, pivot) ?
     invoke order_partition(vec, lo, hi, pivot, left, right) ?
     if nth >= left
@@ -161,15 +167,15 @@ private fn order_sort_range<T>(edit vec, first end depth)
   left = 0
   right = 0
   again:
-  width = hi -% lo
+  width = hi - lo
   invoke order_small_partition(width) -> small, check_depth
   check_depth:
   if budget != 0
-    budget -%= 1
+    budget -= 1
     invoke order_sample(vec, lo, hi, pivot) ?
     invoke order_partition(vec, lo, hi, pivot, left, right) ?
-    nleft = left -% lo
-    nright = hi -% right
+    nleft = left - lo
+    nright = hi - right
     if nleft < nright
       if nleft > 1
         invoke order_sort_range(vec, lo, left, budget) ?
@@ -191,17 +197,17 @@ private fn order_single_run<T>(edit vec, end, edit handled)
   order = 1
   repeat
     guard i < end else ordered
-    prior = i -% 1
+    prior = i - 1
     invoke vector_order_at(vec, prior, i, order) ?
-    i +%= 1
+    i += 1
   until order != 1
-  opposite = 2 -% order
+  opposite = 2 - order
   scan:
   guard i < end else complete
-  prior = i -% 1
+  prior = i - 1
   invoke vector_order_at(vec, prior, i, order) ?
   if order != opposite
-    i +%= 1
+    i += 1
     goto scan
     complete:
     guard opposite != 2 else ordered
@@ -212,16 +218,17 @@ private fn order_single_run<T>(edit vec, end, edit handled)
     return
   handled = 0
 
+arithmetic checked
+
 fn vector_sort_unstable<T>(edit vec)
   first = 0
   buffer.len(end, vec)
   handled = 0
   invoke order_single_run(..) ?
-  guard handled == 0 else done
-  width = end
-  depth = 0
-  while width > 1
-    width >>= 1
-    depth +%= 2
-  invoke order_sort_range(..) ?
-  done:
+  if handled == 0
+    width = end
+    depth = 0
+    while width > 1
+      width >>= 1
+      depth +%= 2
+    invoke order_sort_range(..) ?

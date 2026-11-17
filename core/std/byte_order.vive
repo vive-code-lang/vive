@@ -2,6 +2,8 @@
 
 places: word
 
+arithmetic wrapping
+
 # Compare equal-length views. The last word can overlap because all earlier bytes match.
 private fn byte_compare_prefix(a b:bytes) -> result
   let limit m last pair i x y
@@ -18,21 +20,21 @@ private fn byte_compare_prefix(a b:bytes) -> result
   i = 8
   guard 136 <= limit -> tail, short
   short:
-  last = limit -% 8
+  last = limit - 8
   guard last <= i -> final, pair_limit
   pair_limit:
-  pair = last -% 8
+  pair = last - 8
   while i < pair
     x = a.u64be[i]
     y = b.u64be[i]
     guard x == y -> second_of_two, order
     second_of_two:
-    i +%= 8
+    i += 8
     x = a.u64be[i]
     y = b.u64be[i]
     guard x == y -> advance, order
     advance:
-    i +%= 8
+    i += 8
   guard i < last -> extra, final
   extra:
   x = a.u64be[i]
@@ -49,7 +51,7 @@ private fn byte_compare_prefix(a b:bytes) -> result
   y = b[i]
   guard x == y -> next, order
   next:
-  i +%= 1
+  i += 1
   goto tail
   order:
   if x < y

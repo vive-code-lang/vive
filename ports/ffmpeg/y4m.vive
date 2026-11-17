@@ -21,6 +21,8 @@ fn y4m_size(width height) -> size
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # The stream line may occupy at most 128 bytes including LF; a frame line 80.
 private fn y4m_line(src, start limit) -> next
   pos = start
@@ -28,8 +30,8 @@ private fn y4m_line(src, start limit) -> next
   read:
   guard count < limit
   bytes.load(byte, src, pos) ?
-  pos +%= 1
-  count +%= 1
+  pos += 1
+  count += 1
   if byte != 10
     guard 32 <= byte, byte <= 126
     goto read
@@ -42,10 +44,10 @@ private fn y4m_number(src, edit pos, stop, edit value)
   guard pos < stop else done
   bytes.load(digit, src, pos) ?
   guard 48 <= digit, digit <= 57 else done
-  digit -%= 48
-  value = value *% 10 +% digit
+  digit -= 48
+  value = value * 10 + digit
   guard value <= 2147483647
-  pos +%= 1
+  pos += 1
   goto scan
   done:
   guard start < pos
@@ -55,19 +57,19 @@ private fn y4m_pair(src, edit pos, stop, edit num den)
   guard pos < stop
   bytes.load(byte, src, pos) ?
   guard byte == 58
-  pos +%= 1
+  pos += 1
   invoke y4m_number(.., den) ?
   guard pos == stop
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
 private fn y4m_token(src, edit pos, stop, edit code)
-  guard (stop -% pos) <= 8
+  guard (stop - pos) <= 8
   code = 0
   while pos < stop
     bytes.load(byte, src, pos) ?
-    code <<%= 8
-    code +%= byte
-    pos +%= 1
+    code <<= 8
+    code += byte
+    pos += 1
 
 # Seven LE32 fields: width, height, FPS numerator/denominator, sample aspect
 # numerator/denominator (0:0 is unknown), chroma siting (0 center, 1 left).
@@ -80,7 +82,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
   pos = 0
   limit = 128
   invoke y4m_line(src, pos, ..) ?
-  endpos = next -% 1
+  endpos = next - 1
   guard 9 < endpos
   stop = 8
   code = 0
@@ -99,7 +101,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
   skip:
   if pos < endpos
     bytes.load(key, src, pos) ?
-    pos +%= 1
+    pos += 1
     guard key != 32 else skip
     start = pos
     stop = pos
@@ -107,7 +109,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
     guard stop < endpos else dispatch
     bytes.load(byte, src, stop) ?
     guard byte != 32 else dispatch
-    stop +%= 1
+    stop += 1
     goto find_end
     dispatch:
     if key == 87
@@ -172,13 +174,13 @@ private fn y4m_marker(src, pos) -> payload
   let next prefix
   limit = 80
   invoke y4m_line(src, pos, ..) ?
-  guard 6 <= (next -% pos)
+  guard 6 <= (next - pos)
   invoke read_le32(src, pos, prefix) ?
   guard prefix == 0x4d415246 # FRAM
-  at = pos +% 4
+  at = pos + 4
   bytes.load(byte, src, at) ?
   guard byte == 69 # E
-  at +%= 1
+  at += 1
   bytes.load(byte, src, at) ?
   if byte != 10
     guard byte == 32 # optional frame tags follow a space
@@ -189,7 +191,7 @@ fn y4m_frame(src, pos size) -> payload
   guard 0 < size
   invoke y4m_marker(.., next) ?
   cap = src.len
-  cap -%= next
+  cap -= next
   guard size <= cap
   return next
 
@@ -227,7 +229,7 @@ fn y4m_write_header(edit dst, edit width height fn fd an, ad chroma) -> written
   guard chroma <= 1
   need = if chroma == 0 then 47 else 49
   static for number in [width, height, fn, fd, an, aspect_den]
-    need +%= ascii_decimal_width(number)?
+    need += ascii_decimal_width(number)?
   guard need <= dst.len
   pos = dst.write(0, "YUV4MPEG2 W")?
   pos = ascii_write_decimal(dst, pos, width)?
@@ -256,7 +258,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   let first
   cap = src.len
   guard 10 <= cap else other
-  endpos = cap -% 1
+  endpos = cap - 1
   pos = 9
   static for field in [progressive, chroma, fps, range, code]
     field = 0
@@ -264,7 +266,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   guard pos < endpos else done
   key:
   bytes.load(key, src, pos) ?
-  pos +%= 1
+  pos += 1
   guard key != 32 else tag
   span:
   start = pos
@@ -273,7 +275,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   guard stop < endpos else dispatch
   bytes.load(byte, src, stop) ?
   guard byte != 32 else dispatch
-  stop +%= 1
+  stop += 1
   goto scan
   dispatch:
   if key == 73
@@ -296,13 +298,13 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     guard key == 65 else other
     goto advance
   # Other vendor tags have no effect on a stream's explicit C420 layout.
-  span = stop -% start
+  span = stop - start
   guard 11 <= span else advance
-  prefix = start +% 8
+  prefix = start + 8
   invoke y4m_token(.., prefix, code) ?
   guard code == 0x434f4c4f5252414e -> color_tail, advance # COLORRAN
   color_tail:
-  prefix = start +% 11
+  prefix = start + 11
   invoke y4m_token(.., prefix, code) ?
   guard code == 0x47453d -> range_value, advance # GE=
   range_value:
@@ -331,7 +333,7 @@ fn y4m_range(edit dst, length range) -> written
   let field:mutbytes
   cap = dst.len
   guard 0 < length, length <= cap
-  pos = length -% 1
+  pos = length - 1
   bytes.load(byte, dst, pos) ?
   guard byte == 10
   if range == 0
@@ -343,7 +345,7 @@ fn y4m_range(edit dst, length range) -> written
     end = field.write(0, " XCOLORRANGE=LIMITED\n")?
   else
     end = field.write(0, " XCOLORRANGE=FULL\n")?
-  return pos +% end
+  return pos + end
 
 # FFmpeg's timestamp uses the physical file offset and the size of an
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
@@ -353,8 +355,8 @@ fn y4m_packet(header:bytes, base pos size) -> pts
   invoke y4m_marker(header, zero, next) ?
   n = header.len
   guard n == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
-  stride = size +% 6
-  delta = pos -% base
+  stride = size + 6
+  delta = pos - base
   divmod(pts, rest, delta, stride) ?
 
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
@@ -363,10 +365,12 @@ fn y4m_seek(base size pts backward) -> position
   guard 0 < size, size <= 2147483641, base <= 0x7fffffffffffffff
   frame = pts
   if backward != 0 && pts != 0
-    frame -%= 1
-  stride = size +% 6
-  guard frame <= (0x7fffffffffffffff -% base) / stride
-  return base +% frame *% stride
+    frame -= 1
+  stride = size + 6
+  guard frame <= (0x7fffffffffffffff - base) / stride
+  return base + frame * stride
+
+arithmetic checked
 
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.

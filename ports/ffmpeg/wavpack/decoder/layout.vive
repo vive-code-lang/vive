@@ -23,10 +23,9 @@ private fn drop_layout(take layout:WvBlockLayout)
 private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
   let job rc
   unpack(layout, job)
-  invoke install(job, hz, mode, depth, rc) else refused
-  invoke clear_layout(job) ?
-  return rc
-  refused:
+  if try invoke install(job, hz, mode, depth, rc)
+    invoke clear_layout(job) ?
+    return rc
   invoke clear_layout(job) either
   fail
 

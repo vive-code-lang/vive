@@ -42,10 +42,9 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bi
   accepted = 0
   release:
   drop(view)
-  invoke document_clear(input, three) else failed
-  drop(input)
-  return
-  failed:
+  if try invoke document_clear(input, three)
+    drop(input)
+    return
   drop accepted, input
   fail
 

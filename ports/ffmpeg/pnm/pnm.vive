@@ -6,9 +6,8 @@ places: word
 # The packed external pixel view uses most-significant-bit first and big-endian words.
 fn pnm_layout(kind width height limit, edit size)
   guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
-  guard kind != 1 else bitmap
-  guard kind == 4 else color
-  bitmap:
+  if kind != 1
+    guard kind == 4 else color
   guard limit == 1
   row = width +% 7 >> 3
   goto extent

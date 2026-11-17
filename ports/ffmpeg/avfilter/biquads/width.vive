@@ -22,9 +22,8 @@ fn biquad_width(quality kind angle frequency width gain) -> result
   if kind == 0
     select.eq(result, quality, 0, 0, width)
     return
-  guard quality != 0 else load_sine
-  guard kind == 2 else kind_q
-  load_sine:
+  if quality != 0
+    guard kind == 2 else kind_q
   invoke sine(angle, raw) ?
   fp.from_bits(sinw, raw)
   drop(raw)

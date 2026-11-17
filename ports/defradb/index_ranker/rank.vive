@@ -2,6 +2,8 @@
 
 places: word
 
+arithmetic wrapping
+
 # Each condition is (field identity: u64le, FilterOp tag: u8, wrapper tag: u8).
 # Tags mirror binding.rs. Zero denotes an absent wrapper; _any and _all are 19/20.
 private fn first_field_eligible(conditions:bytes, field) -> usable
@@ -11,14 +13,14 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
   guard at < size else absent
   name = conditions.u64le[at]
   guard name == field else next
-  tag_at = at +% 8
+  tag_at = at + 8
   op = conditions[tag_at]
   guard 0 < op, op < 13 else next
-  tag_at +%= 1
+  tag_at += 1
   wrapper = conditions[tag_at]
   guard wrapper != 0, wrapper != 19, wrapper != 20 else found
   next:
-  at +%= 10
+  at += 10
   goto loop
   found:
   return 1
@@ -35,10 +37,10 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
     name = conditions.u64le[at]
     guard name == field else next
     seen = 1
-    tag_at = at +% 8
+    tag_at = at + 8
     op = conditions[tag_at]
     if op == 1
-      tag_at +%= 1
+      tag_at += 1
       wrapper = conditions[tag_at]
       guard wrapper != 21 else next
       equality = 5
@@ -49,9 +51,9 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
     guard op >= 3, op < 7 else next
     range = 3
     next:
-    at +%= 10
+    at += 10
   covered = seen
-  bonus = equality +% membership +% range
+  bonus = equality + membership + range
 
 # Rust computes the score in u32. Position eleven is the first possible
 # overflow, at 10 - position. The caller observes that subtraction under its
@@ -78,13 +80,13 @@ private fn index_shape(fields conditions:bytes, unique) -> score wide
   guard covered != 0 else unique_bonus
   if position == 11
     overflow = 1
-  value = value +% (10 -% position) +% bonus & 0xffffffff
-  at +%= 8
-  position +%= 1
+  value = value + (10 - position) + bonus & 0xffffffff
+  at += 8
+  position += 1
   goto loop
   unique_bonus:
   guard unique != 0 else done
-  value = value +% 3 & 0xffffffff
+  value = value + 3 & 0xffffffff
   done:
   return value, overflow
 
@@ -98,15 +100,15 @@ fn rank_select(indexes conditions:bytes) -> selected wide
     field = 0
   loop:
   guard at < size else finish
-  ordinal +%= 1
+  ordinal += 1
   flags = indexes[at]
-  at +%= 1
+  at += 1
   static for field in [count, width]
     field = indexes.u64le[at]
-    at +%= 8
-  end = size -% at
+    at += 8
+  end = size - at
   if end >= width
-    end = at +% width
+    end = at + width
     guard (flags & 2) == 0 else next
     unique = flags & 1
     invoke index_shape(indexes[at,width], .., result_a, result_b) ?

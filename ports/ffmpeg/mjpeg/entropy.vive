@@ -36,15 +36,17 @@ fn jpeg_align(byte, edit left)
   left = 0
   return
 
+arithmetic wrapping
+
 fn jpeg_marker(src, edit pos tag)
   tag = src[pos]
   guard tag == 255
   repeat
-    pos +%= 1
+    pos += 1
     tag = src[pos]
   until tag != 255
   guard 0 < tag
-  pos +%= 1
+  pos += 1
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
@@ -54,19 +56,21 @@ fn jpeg_huff(src, table, edit pos byte left symbol)
   symbols = 16
   level:
   jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
-  code <<%= 1
-  code +%= bit
+  code <<= 1
+  code += bit
   jpeg_table_byte(src, table, length, edit count)?
-  delta = code -% first
+  delta = code - first
   if delta >= count
-    symbols +%= count
-    first +%= count
-    first <<%= 1
-    length +%= 1
+    symbols += count
+    first += count
+    first <<= 1
+    length += 1
     guard length < 16
     goto level
-  at = symbols +% delta
+  at = symbols + delta
   jpeg_table_byte(src, table, at, edit symbol)?
+
+arithmetic checked
 
 fn jpeg_extend(src, width, edit pos byte left value)
   count = 0

@@ -6,6 +6,8 @@ places: word
 places src:bytes
 places dst:mutbytes
 
+arithmetic wrapping
+
 # The stock muxer on a nonseekable output stores UINT32_MAX because it
 # cannot go back to fill the count. Count only for this recognized encoding;
 # the ordinary plan validates every chunk again after fixing that one field.
@@ -21,13 +23,13 @@ fn apng_pipe_count(src) -> control frames
     guard actl == 0, size == 8
     old = src.u32be[data]
     guard old == 0xffffffff
-    start = at +% 4
-    end = next -% 4
+    start = at + 4
+    end = next - 4
     invoke png_file_crc(src, start, end) ?
     actl = at
     goto advance
   if kind == 0x6663544c
-    count +%= 1
+    count += 1
     goto advance
   guard kind != 0x49454e44 else finish
   advance:
@@ -40,7 +42,7 @@ fn apng_pipe_count(src) -> control frames
 
 fn apng_pipe_fix(edit dst, control frames) -> written
   let size
-  dst.u32be[control +% 8] = frames
+  dst.u32be[control + 8] = frames
   kind = 0x6163544c
   n = 8
   invoke png_encode_chunk(dst[control,20], kind, n, size) ?
@@ -58,8 +60,8 @@ fn apng_fraction(num den) -> out_num out_den
   e = 0
   next:
   divmod(q, rem, n, d) ?
-  x = q *% c +% a
-  y = q *% e +% b
+  x = q * c + a
+  y = q * e + b
   guard x <= 65535, y <= 65535 else bound
   a = c
   b = e
@@ -71,18 +73,18 @@ fn apng_fraction(num den) -> out_num out_den
   bound:
   k = q
   if c != 0
-    z = 65535 -% a
+    z = 65535 - a
     divmod(k, rem, z, c) ?
   if e != 0
-    z = 65535 -% b
+    z = 65535 - b
     divmod(z, rem, z, e) ?
     k = min(z, k)
-  lhs = k *% e
-  lhs <<%= 1
-  lhs = (lhs +% b) *% d
-  guard (n *% e) < lhs else done
-  c = k *% c +% a
-  e = k *% e +% b
+  lhs = k * e
+  lhs <<= 1
+  lhs = (lhs + b) * d
+  guard (n * e) < lhs else done
+  c = k * c + a
+  e = k * e + b
   done:
   guard 0 < e
   return c, e
@@ -92,18 +94,18 @@ fn apng_fraction(num den) -> out_num out_den
 fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   let unit p end base delta scale threshold frames prior at rem
   guard 0 < fn, 0 < fd, mode <= 2, fd <= 0x7fffffff
-  unit = fd *% 100000
+  unit = fd * 100000
   # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
   divmod(threshold, rem, 0x0fffffffffffffff, fn) ?
   guard pts <= threshold
-  scale = threshold -% pts
+  scale = threshold - pts
   guard duration <= scale
   divmod(threshold, rem, 0x0fffffffffffffff, unit) ?
   guard next <= threshold
-  p = pts *% fn
-  end = duration *% fn
-  end = end +% p
-  base = next *% unit
+  p = pts * fn
+  end = duration * fn
+  end = end + p
+  base = next * unit
   frames = 1
   prior = 0
   at = next
@@ -111,44 +113,44 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   vfr:
   if mode == 1
     if end <= base
-      delta = base -% end
-      scale = delta *% 10
-      threshold = unit *% 6
+      delta = base - end
+      scale = delta * 10
+      threshold = unit * 6
       guard threshold <= scale -> drop, done
-    delta = end -% base
-    scale = delta *% 10
-    threshold = unit *% 6
+    delta = end - base
+    scale = delta * 10
+    threshold = unit * 6
     guard threshold < scale -> clipped, done
     clipped:
     guard p < base -> done, stamp
   if end <= base
-    delta = base -% end
-    scale = delta *% 10
-    threshold = unit *% 11
+    delta = base - end
+    scale = delta * 10
+    threshold = unit * 11
     guard threshold < scale -> drop, done
-  delta = end -% base
-  scale = delta *% 10
-  threshold = unit *% 11
+  delta = end - base
+  scale = delta * 10
+  threshold = unit * 11
   guard scale <= threshold -> done, more
   more:
   shl(scale, delta, 1)
-  scale = scale +% unit
+  scale = scale + unit
   shl(threshold, unit, 1)
   divmod(frames, rem, scale, threshold) ?
   guard base < p -> prior_lead, done
   prior_lead:
-  delta = p -% base
-  scale = delta *% 10
-  threshold = unit *% 11
+  delta = p - base
+  scale = delta * 10
+  threshold = unit * 11
   guard scale <= threshold -> done, prior_count
   prior_count:
-  scale = scale -% unit
-  threshold = unit *% 10
+  scale = scale - unit
+  threshold = unit * 10
   divmod(prior, rem, scale, threshold) ?
   goto done
   stamp:
   shl(scale, p, 1)
-  scale = scale +% unit
+  scale = scale + unit
   shl(threshold, unit, 1)
   divmod(at, rem, scale, threshold) ?
   goto done
@@ -171,12 +173,12 @@ fn apng_schedule_tail(a b c available) -> count
 # Advance repeated timestamps by one tick before recording the previous delay.
 fn apng_mux_interval(last next rate scale) -> stamp num den
   let n d
-  at = last +% 1
+  at = last + 1
   select.lt(at, last, next, next, at)
-  tick = at -% last
+  tick = at - last
   divmod(limit, rem, 0xffffffffffffffff, scale) ?
   guard tick <= limit
-  tick *%= scale
+  tick *= scale
   n, d = apng_fraction(tick, rate)?
   return at, n, d
 
@@ -192,10 +194,9 @@ fn apng_mux_header(src, edit dst, single) -> first written
   scan:
   invoke png_file_chunk(src, at, kind, n, data, next) ?
   if kind != 0x6663544c
-    guard kind == 0x6163544c else copy
-    guard single != 1 else advance
-    copy:
-    total = next -% at
+    if kind == 0x6163544c
+      guard single != 1 else advance
+    total = next - at
     apng_copy(src, at, dst, edit pos, total)?
     advance:
     at = next
@@ -244,6 +245,8 @@ fn apng_probe(src) -> found
   guard 0 < frames
   return 1
 
+arithmetic checked
+
 private fn packet_ticks(num den) -> ticks
   return (num *% 100000 +% (den >> 1)) / den
 
@@ -264,11 +267,10 @@ fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
   let ticks
   n = num
   select.eq(d, den, 0, 100, den)
-  guard n != 0 else fallback
-  guard max_fps != 0 else convert
-  divmod(fps, rem, d, n) ?
-  guard max_fps < fps else convert
-  fallback:
+  if n != 0
+    guard max_fps != 0 else convert
+    divmod(fps, rem, d, n) ?
+    guard max_fps < fps else convert
   n = 1
   d = default_fps
   guard d != 0 else zero

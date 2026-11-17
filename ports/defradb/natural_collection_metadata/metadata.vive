@@ -8,11 +8,13 @@ places: word
 places layout records:bytes
 places out:mutbytes
 
+arithmetic wrapping
+
 private fn metadata_copy(text:bytes, edit out, at) -> next
   let copied
   size = text.len
   invoke byte_copy(text, out[at,size], copied) ?
-  next = at +% copied
+  next = at + copied
 
 # Each checked definition record is u16be body size, CID36, then its body.
 private fn metadata_field_id(records, ordinal, edit out, at) -> next
@@ -21,11 +23,11 @@ private fn metadata_field_id(records, ordinal, edit out, at) -> next
   index = 0
   while index < ordinal
     size = records.u16be[pos]
-    pos = pos +% 38 +% size
-    index +%= 1
-  frame = pos +% 2
+    pos = pos + 38 + size
+    index += 1
+  frame = pos + 2
   invoke cid_text(records[frame,36], out[at,59], width) ?
-  next = at +% width
+  next = at + width
 
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
 private fn metadata_field(layout records, ordinal, edit out, at) -> next
@@ -38,7 +40,7 @@ private fn metadata_field(layout records, ordinal, edit out, at) -> next
   if ordinal == 0
     invoke metadata_literal(6, out, pos, after) ?
     goto finish
-  slot = ordinal -% 1
+  slot = ordinal - 1
   invoke natural_mapping_field(layout, slot, tag, name_at, name_len) ?
   invoke metadata_copy(layout[name_at,name_len], out, pos, after) ?
   drop(pos)
@@ -61,14 +63,14 @@ private fn metadata_users(layout records, edit out, at) -> next
   let first second after
   count = layout[0]
   out[at] = 44
-  pos = at +% 1
+  pos = at + 1
   if count == 1
     invoke metadata_field(.., 1, out, pos, next) ?
     return
   first, second = metadata_user_order(layout)?
   after = metadata_field(layout, records, first, edit out, pos)?
   out[after] = 44
-  pos = after +% 1
+  pos = after + 1
   next = metadata_field(layout, records, second, edit out, pos)?
 
 private fn metadata_collection(name layout records:bytes, edit out) -> written
@@ -94,7 +96,7 @@ fn natural_collection_metadata(sdl selector:bytes, has_name, edit out work:mutby
   guard has_name <= 1
   invoke natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, record_len) ?
   invoke sdl_name(sdl, 0, keyword, width) ?
-  at = keyword +% width
+  at = keyword + width
   invoke sdl_name(sdl, at, name_at, name_len) ?
   guard has_name != 0 else selected
   invoke byte_equal(sdl[name_at,name_len], selector, equal) ?
@@ -103,6 +105,6 @@ fn natural_collection_metadata(sdl selector:bytes, has_name, edit out work:mutby
   status = 200
   return
   selected:
-  layout_len = bound -% 3
+  layout_len = bound - 3
   invoke metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], ..) ?
   status = 200

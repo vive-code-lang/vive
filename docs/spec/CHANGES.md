@@ -2,11 +2,15 @@
 
 ## Draft 225 / contract 237 — combine independent admission additions
 
-This edition preserves both parallel draft223/contract235 changes: exact owning-provider aliases and byte-pattern/ordered-guard support. Draft224 belongs to the concurrent lexical-arithmetic workstream and is not claimed by this integration. Alias runtime stays qualified at fe3a44bec, independently from later byte-pattern source.
+This edition preserves both parallel draft223/contract235 changes: exact owning-provider aliases and byte-pattern/ordered-guard support. Draft224 lexical-arithmetic support is also integrated, preserving its explicit checked/wrapping scopes and independent peer evidence. Alias runtime stays qualified at fe3a44bec, independently from later byte-pattern source.
 
 ## Draft 223 / contract 235 — exact owning-provider aliases
 
 S-MODULE-014 admits a zero-binding forwarding declaration to an immediate public explicit provider with an existing stored owning outcome. It copies the exact checked contract and retains the one ordinary take-owner/scalar-extra gate. Bound arguments, authored-helper targets/chains and incoming owning outcomes remain excluded. Core uses the same calls, exit masks, variants and finalizers; no instruction, ABI, grant or native proof changes. Alias-specific qualification remains separate from earlier explicit-helper receipts.
+## Draft 224 / contract 236 — explicit word arithmetic for logical procedures
+
+S-FRAME-001 admits a lexical choice of checked or wrapping 64-bit arithmetic. The frontend emits the existing Core word operations. Source modules choose their own semantics independently of the importer.
+
 ## Draft 223 / contract 235 — byte-pattern matches and ordered guards
 
 S-FRAME-001 accepts exact byte-string arms over a borrowed byte view and ordered predicates that share a guard exit. VC-007 provides equality over byte views with the same read-only effects as word-slice equality.
@@ -4241,3 +4245,4 @@ Interface review at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`: Reviewed zero-bi
 Interface review at `d052ab0c859ab746b21cbe3458363762ab876ebe`: Review checked byte-view equality, exact quoted pattern matches and ordered guards.
 
 Interface review at `d6665cdd90e952819fb08e087b04e98a2c2e8023`: Reviewed merged byte-view equality/ordered-guard source and exact provider aliases; preserve independently pinned runtime cohorts and unchanged alias Core ABI
+Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical checked and wrapping word arithmetic in logical Surface procedures.

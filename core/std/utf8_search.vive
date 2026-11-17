@@ -6,10 +6,12 @@ places needle:Utf8Str@pattern
 places view:Utf8Str@text
 places pattern text:ref<Utf8String>
 
+arithmetic wrapping
+
 # Index into a view in search order. Reverse search uses the same factorization
 # and matcher over the reversed byte sequence, without allocating a reversal.
 private fn search_byte(edit text, edit view, val size reverse index) -> value
-  at = (size -% 1) -% index
+  at = (size - 1) - index
   select.eq(at, reverse, 0, index, at)
   value = utf8_str_byte(edit text, edit view, at)?
 
@@ -22,29 +24,29 @@ private fn maximal_suffix(edit text, edit view, val n reverse greater) -> cut pe
   offset = 0
   p = 1
   next:
-  at = right +% offset
+  at = right + offset
   guard at < n else done
   a = search_byte(edit text, edit view, n, reverse, at)?
-  at = left +% offset
+  at = left + offset
   b = search_byte(edit text, edit view, n, reverse, at)?
-  step = offset +% 1
+  step = offset + 1
   if a != b
     if a < b
       guard greater == 0 -> discard, replace
     guard greater != 0 else replace
     discard:
-    right +%= step
+    right += step
     offset = 0
-    p = right -% left
+    p = right - left
     goto release
     replace:
     left = right
-    right +%= 1
+    right += 1
     offset = 0
     p = 1
     goto release
   if step == p
-    right +%= step
+    right += step
     offset = 0
     goto release
   offset = step
@@ -62,24 +64,24 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
   b, bp = maximal_suffix(edit pattern, edit needle, n, reverse, 1)?
   split = max(b, a)
   select.lt(period, b, a, ap, bp)
-  tail = n -% split
+  tail = n - split
   guard period <= tail else long
   i = 0
   while i < split
-    j = period +% i
+    j = period + i
     left = search_byte(edit pattern, edit needle, n, reverse, i)?
     right = search_byte(edit pattern, edit needle, n, reverse, j)?
     guard left == right else long
     drop left, right
-    i +%= 1
+    i += 1
   cut = split
   shift = period
-  memory = n -% period
+  memory = n - period
   return
   long:
   cut = split
   shift = max(split, tail)
-  shift +%= 1
+  shift += 1
   memory = 0
 
 # The 64-bit filter may have collisions. A clear bit proves the byte is
@@ -91,9 +93,9 @@ private fn search_byte_set(edit pattern, edit needle, val n) -> bits
   while i < n
     value = utf8_str_byte(edit pattern, edit needle, i)?
     value &= 63
-    set_bits |= 1 <<% value
+    set_bits |= 1 << value
     drop(value)
-    i +%= 1
+    i += 1
   bits = set_bits
 
 # A match must contain the first pattern byte and every other pattern byte
@@ -104,44 +106,43 @@ private fn first_possible(edit text, edit view, edit pattern, edit needle, val s
   let first other at
   first = search_byte(edit pattern, edit needle, n, reverse, 0)?
   at = utf8_str_find_byte(edit text, edit view, first, reverse)?
-  rank = size -% 1 -% at
+  rank = size - 1 - at
   select.eq(rank, reverse, 0, at, rank)
   if rank != 0
     return rank
   drop(at)
-  index = n -% 1
+  index = n - 1
   distinct:
   guard index != 0 else edge
   other = search_byte(edit pattern, edit needle, n, reverse, index)?
   if other == first
     drop(other)
-    index -%= 1
+    index -= 1
     goto distinct
   at = utf8_str_find_byte(edit text, edit view, other, reverse)?
-  rank = size -% 1 -% at
+  rank = size - 1 - at
   select.eq(rank, reverse, 0, at, rank)
   guard index <= rank else edge
-  return rank -% index
+  return rank - index
   edge:
   pos = 0
 
 private fn critical_pair_start(edit text, edit view, edit pattern, edit needle, val size n reverse cut lower) -> pos
   let a b hit
-  i = n -% 2
+  i = n - 2
   i = min(cut, i)
-  next = i +% 1
+  next = i + 1
   a = search_byte(edit pattern, edit needle, n, reverse, i)?
   b = search_byte(edit pattern, edit needle, n, reverse, next)?
   select.eq(left, reverse, 0, a, b)
   select.eq(right, reverse, 0, b, a)
   hit = utf8_str_find_pair(edit text, edit view, left, right, reverse)?
-  rank = size -% 2 -% hit
+  rank = size - 2 - hit
   select.eq(rank, reverse, 0, hit, rank)
-  guard i <= rank else unchanged
-  rank -%= i
-  pos = max(lower, rank)
-  return
-  unchanged:
+  if i <= rank
+    rank -= i
+    pos = max(lower, rank)
+    return
   pos = lower
 
 private fn literal_search(edit text, edit view, edit pattern, edit needle, val reverse) -> result
@@ -159,7 +160,7 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
     a = utf8_str_byte(edit pattern, edit needle, 0)?
     b = utf8_str_byte(edit pattern, edit needle, 1)?
     return utf8_str_find_pair(edit text, edit view, a, b, reverse)?
-  last = size -% n
+  last = size - n
   if reverse == 0
     equal = utf8_str_starts_with(edit text, edit view, edit pattern, edit needle)?
     goto edge_result
@@ -172,72 +173,71 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
   pos = first_possible(edit text, edit view, edit pattern, edit needle, size, n, reverse)?
   guard pos <= last
   guard pos != 0 else next_candidate
-  start = last -% pos
+  start = last - pos
   select.eq(start, reverse, 0, pos, start)
-  stop = start +% n
+  stop = start + n
   invoke utf8_str_get(.., start, stop, trial) -> check_trial, next_candidate
   check_trial:
-  invoke utf8_str_starts_with(text, trial, ..) else held_trial
-  drop(trial)
-  guard equal == 1 else next_candidate
-  return start
-  held_trial:
+  if try invoke utf8_str_starts_with(text, trial, ..)
+    drop(trial)
+    guard equal == 1 else next_candidate
+    return start
   drop(trial)
   fail
   next_candidate:
-  pos +%= 1
+  pos += 1
   guard pos <= last
   cut, shift, saved = search_factor(edit pattern, edit needle, n, reverse)?
   step = pos
   drop(pos)
   pos = critical_pair_start(edit text, edit view, edit pattern, edit needle, size, n, reverse, cut, step)?
   bits = search_byte_set(edit pattern, edit needle, n)?
-  tail = n -% 1
+  tail = n - 1
   memory = 0
   candidate:
   guard pos <= last
-  at = pos +% tail
+  at = pos + tail
   a = search_byte(edit text, edit view, size, reverse, at)?
   a &= 63
-  bit = 1 <<% a
+  bit = 1 << a
   bit = bits & bit
   drop(a)
   if bit == 0
-    pos +%= n
+    pos += n
     memory = 0
     goto candidate
   i = max(cut, memory)
   right:
   guard i < n else check_left
-  at = pos +% i
+  at = pos + i
   a = search_byte(edit text, edit view, size, reverse, at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
     drop a, b
-    i +%= 1
+    i += 1
     goto right
   drop a, b
-  step = i -% cut +% 1
-  pos +%= step
+  step = i - cut + 1
+  pos += step
   memory = 0
   goto candidate
   check_left:
   i = cut
   left:
   guard memory < i else found
-  i -%= 1
-  at = pos +% i
+  i -= 1
+  at = pos + i
   a = search_byte(edit text, edit view, size, reverse, at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
     drop a, b
     goto left
   drop a, b
-  pos +%= shift
+  pos += shift
   memory = saved
   goto candidate
   found:
-  at = last -% pos
+  at = last - pos
   select.eq(result, reverse, 0, pos, at)
 
 # Test the two edge alignments of a short literal using one checked word.
@@ -249,15 +249,15 @@ fn utf8_str_short_edge(edit text, edit view, val width key reverse) -> index
   guard width <= size
   extra = width < size
   select.eq(extra, width, 8, 0, extra)
-  count = width +% extra
-  start = size -% count
+  count = width + extra
+  start = size - count
   select.eq(start, reverse, 0, 0, start)
   sample = utf8_str_read_short_word(edit text, edit view, start, count)?
-  shift = extra <<% 3
-  left = sample >>% shift
-  shift = 8 -% width
-  shift <<%= 3
-  right = sample & (0xffffffffffffffff >>% shift)
+  shift = extra << 3
+  left = sample >> shift
+  shift = 8 - width
+  shift <<= 3
+  right = sample & (0xffffffffffffffff >> shift)
   select.eq(near, reverse, 0, left, right)
   if near == key
     select.eq(offset, reverse, 0, 0, extra)
@@ -267,9 +267,11 @@ fn utf8_str_short_edge(edit text, edit view, val width key reverse) -> index
   guard other == key
   select.eq(offset, reverse, 0, extra, 0)
   found:
-  return start +% offset
+  return start + offset
 
 signature str_signature(edit text, edit view, edit pattern, edit needle) -> at
+arithmetic checked
+
 static for (kind, value) in [(find, 0), (rfind, 1)]
   fn utf8_str_{kind}: str_signature
     at = literal_search(edit text, edit view, edit pattern, edit needle, value)?
@@ -289,9 +291,8 @@ private fn split_literal_once(edit text, edit view, edit pattern, edit needle, v
   size = utf8_str_len(text, edit view)?
   after = at +% n
   invoke utf8_str_get(.., 0, at, left) ?
-  invoke utf8_str_get(.., after, size, right) else held
-  return
-  held:
+  if try invoke utf8_str_get(.., after, size, right)
+    return
   drop(left)
   fail
 

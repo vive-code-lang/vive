@@ -31,11 +31,13 @@ private fn imdct_put(dst, at big value)
 private fn imdct_save(dst, value)
   dst.u32le[0] = (value & 0xffffffff)
 
+arithmetic wrapping
+
 private fn imdct_product(edit x, coeff shift)
   sar(x, x, 0, 32)
   sar(c, coeff, 0, 32)
-  x *%= c
-  x >>%= shift
+  x *= c
+  x >>= shift
   x &= 0xffffffff
 
 # The first nine-point transform reads words 0,2,...,16, and the second
@@ -53,58 +55,58 @@ private fn imdct_nine(src, edit tmp, big)
   k = 64
   static for field in [a, b, c, d, e, f, g, h, k]
     imdct_get(src, edit field, big)?
-  t2 = e +% k -% c
+  t2 = e + k - c
   sar(t3, g, 1, 32)
-  t3 = a +% t3
-  t1 = a -% g
+  t3 = a + t3
+  t1 = a - g
   sar(v, t2, 1, 32)
-  v = t1 -% v
+  v = t1 - v
   invoke imdct_save(tmp[24,4], v) ?
-  v = t1 +% t2
+  v = t1 + t2
   invoke imdct_save(tmp[64,4], v) ?
 
-  t0 = c +% e
-  t0 <<%= 1
+  t0 = c + e
+  t0 <<= 1
   coeff = 0x7847d909
   imdct_product(edit t0, coeff, hi)?
-  t1 = e -% k
+  t1 = e - k
   coeff = 0xd38bcb04
   imdct_product(edit t1, coeff, hi)?
-  t2 = c +% k
-  t2 <<%= 1
+  t2 = c + k
+  t2 <<= 1
   coeff = 0x9df24175
   imdct_product(edit t2, coeff, hi)?
-  v = t3 -% t0 -% t2
+  v = t3 - t0 - t2
   invoke imdct_save(tmp[40,4], v) ?
-  v = t3 +% t0 +% t1
+  v = t3 + t0 + t1
   invoke imdct_save(tmp[8,4], v) ?
-  v = t3 +% t2 -% t1
+  v = t3 + t2 - t1
   invoke imdct_save(tmp[56,4], v) ?
 
-  v = f +% h -% b
-  v <<%= 1
+  v = f + h - b
+  v <<= 1
   coeff = 0x9126145f
   imdct_product(edit v, coeff, hi)?
   invoke imdct_save(tmp[16,4], v) ?
-  t2 = b +% f
-  t2 <<%= 1
+  t2 = b + f
+  t2 <<= 1
   coeff = 0x7e0e2e32
   imdct_product(edit t2, coeff, hi)?
-  t3 = f -% h
+  t3 = f - h
   coeff = 0xa8715e2e
   imdct_product(edit t3, coeff, hi)?
-  t0 = d <<% 1
+  t0 = d << 1
   coeff = 0x6ed9eba1
   imdct_product(edit t0, coeff, hi)?
-  t1 = b +% h
-  t1 <<%= 1
+  t1 = b + h
+  t1 <<= 1
   coeff = 0xadb922b7
   imdct_product(edit t1, coeff, hi)?
-  v = t2 +% t3 +% t0
+  v = t2 + t3 + t0
   invoke imdct_save(tmp[0,4], v) ?
-  v = t2 +% t1 -% t0
+  v = t2 + t1 - t0
   invoke imdct_save(tmp[48,4], v) ?
-  v = t3 -% t1 -% t0
+  v = t3 - t1 - t0
   invoke imdct_save(tmp[32,4], v) ?
 
 # Both scans descend so each addition uses the original left neighbor.
@@ -113,34 +115,34 @@ private fn imdct_prefix(edit src:mutbytes, big distance stop)
   next:
   x = at
   imdct_get(src, edit x, big)?
-  y = at -% distance
+  y = at - distance
   imdct_get(src, edit y, big)?
-  x +%= y
+  x += y
   imdct_put(src, at, big, x)?
   if at != stop
-    at -%= distance
+    at -= distance
     goto next
 
 # The 18 windows address output samples 32 words apart. Previous and
 # next overlap share the same four-word-stride column.
 private fn imdct_overlap(edit buf out, win, sample current next big)
   hi = 32
-  coeff = sample <<% 2
+  coeff = sample << 2
   imdct_get(win, edit coeff, big)?
   y = current
   imdct_product(edit y, coeff, hi)?
-  at = sample <<% 4
+  at = sample << 4
   prior = at
   imdct_get(buf, edit prior, big)?
-  y +%= prior
-  at = sample <<% 7
+  y += prior
+  at = sample << 7
   imdct_put(out, at, big, y)?
-  coeff = sample <<% 2
-  coeff +%= 80
+  coeff = sample << 2
+  coeff += 80
   imdct_get(win, edit coeff, big)?
   y = next
   imdct_product(edit y, coeff, hi)?
-  at = sample <<% 4
+  at = sample << 4
   imdct_put(buf, at, big, y)?
 
 # icos36h[j] and icos36[8-j], in the order used by the fixed window pass.
@@ -164,43 +166,43 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
   s2 = 0
   s3 = 0
   butterfly:
-  at = j <<% 4
+  at = j << 4
   a = tmp.u32le[at]
-  at +%= 4
+  at += 4
   b = tmp.u32le[at]
   coeff = j
   invoke imdct_cos_high(coeff) ?
   if j == 4
     s0 = a
-    s1 = b <<% 1
+    s1 = b << 1
     goto upper
   static for field in [c, d]
-    at +%= 4
+    at += 4
     field = tmp.u32le[at]
-  s0 = c +% a
-  s2 = c -% a
-  s1 = d +% b
-  s1 <<%= 1
-  s3 = d -% b
+  s0 = c + a
+  s2 = c - a
+  s1 = d + b
+  s1 <<= 1
+  s3 = d - b
   upper:
   imdct_product(edit s1, coeff, hi)?
-  next = s0 +% s1
-  current = s0 -% s1
-  sample = 9 +% j
+  next = s0 + s1
+  current = s0 - s1
+  sample = 9 + j
   imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
-  sample = 8 -% j
+  sample = 8 - j
   imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
   if j != 4
     coeff = j
     invoke imdct_cos_frac(coeff) ?
     imdct_product(edit s3, coeff, frac)?
-    next = s2 +% s3
-    current = s2 -% s3
-    sample = 17 -% j
+    next = s2 + s3
+    current = s2 - s3
+    sample = 17 - j
     imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
     sample = j
     imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
-    j +%= 1
+    j += 1
     goto butterfly
 
 # One native S32 column at the real decoder's strides, with its chosen
@@ -228,59 +230,59 @@ private fn imdct12_band(src, edit dst, big)
   f = 60
   static for field in [a, b, c, d, e, f]
     imdct_get(src, edit field, big)?
-  f +%= e
-  e +%= d
-  d +%= c
-  c +%= b
-  b +%= a
-  f +%= d
-  d +%= b
+  f += e
+  e += d
+  d += c
+  c += b
+  b += a
+  f += d
+  d += b
   coeff = 0x6ed9eba1
-  c <<%= 1
+  c <<= 1
   imdct_product(edit c, coeff, hi)?
-  d <<%= 2
+  d <<= 2
   imdct_product(edit d, coeff, hi)?
-  t1 = a -% e
-  t2 = b -% f
-  t2 <<%= 1
+  t1 = a - e
+  t2 = b - f
+  t2 <<= 1
   coeff = 0x5a82799a
   imdct_product(edit t2, coeff, hi)?
-  value = t1 +% t2
+  value = t1 + t2
   left = 28
   right = 40
   imdct_pair(edit dst, left, right, big, value)?
-  value = t1 -% t2
+  value = t1 - t2
   left = 4
   right = 16
   imdct_pair(edit dst, left, right, big, value)?
 
   sar(value, e, 1, 32)
-  a +%= value
-  e = a +% c
-  value = b <<% 1
-  f +%= value
-  b = f +% d
+  a += value
+  e = a + c
+  value = b << 1
+  f += value
+  b = f + d
   coeff = 0x4241f706
   imdct_product(edit b, coeff, hi)?
-  value = e +% b
+  value = e + b
   left = 32
   right = 36
   imdct_pair(edit dst, left, right, big, value)?
-  value = e -% b
+  value = e - b
   left = 8
   right = 12
   imdct_pair(edit dst, left, right, big, value)?
 
-  a -%= c
-  f -%= d
-  f <<%= 1
+  a -= c
+  f -= d
+  f <<= 1
   coeff = 0x7ba3751d
   imdct_product(edit f, coeff, hi)?
-  value = a -% f
+  value = a - f
   left = 0
   right = 20
   imdct_pair(edit dst, left, right, big, value)?
-  value = a +% f
+  value = a + f
   left = 24
   right = 44
   imdct_pair(edit dst, left, right, big, value)?
@@ -300,14 +302,14 @@ private fn imdct_drain(edit buf out, big count clear)
   i = 0
   zero = 0
   repeat
-    source = i <<% 4
+    source = i << 4
     value = source
     imdct_get(buf, edit value, big)?
-    dest = i <<% 7
+    dest = i << 7
     imdct_put(out, dest, big, value)?
     if clear != 0
       imdct_put(buf, source, big, zero)?
-    i +%= 1
+    i += 1
   until i >= count
 
 # Each short transform advances six samples. The first two hops publish
@@ -324,36 +326,36 @@ private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
   readBase = 0
   writeBase = 96
   next:
-  at = i <<% 2
+  at = i << 2
   value = at
   coeff = at
   imdct_get(tmp, edit value, big)?
   imdct_get(win, edit coeff, big)?
   imdct_product(edit value, coeff, hi)?
-  offset = i <<% 4
-  at = offset +% readBase
+  offset = i << 4
+  at = offset + readBase
   prior = at
   imdct_get(buf, edit prior, big)?
-  value +%= prior
+  value += prior
   if hop == 2
     imdct_put(buf, at, big, value)?
-    at = offset +% 192
+    at = offset + 192
     imdct_put(buf, at, big, zero)?
     goto second_half
-  at = i <<% 7
-  at +%= outBase
+  at = i << 7
+  at += outBase
   imdct_put(out, at, big, value)?
   second_half:
-  at = i <<% 2
-  at +%= 24
+  at = i << 2
+  at += 24
   value = at
   coeff = at
   imdct_get(tmp, edit value, big)?
   imdct_get(win, edit coeff, big)?
   imdct_product(edit value, coeff, hi)?
-  at = offset +% writeBase
+  at = offset + writeBase
   imdct_put(buf, at, big, value)?
-  i +%= 1
+  i += 1
   guard i >= 6 else next
 
 private fn imdct_short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
@@ -362,10 +364,10 @@ private fn imdct_short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
   imdct_drain(edit buf, edit out, big, count, clear)?
   hop = 0
   repeat
-    at = hop <<% 2
+    at = hop << 2
     invoke imdct12_band(hybrid[at,64], tmp, big) ?
     imdct_short_hop(edit buf, edit out, win, tmp, big, hop)?
-    hop +%= 1
+    hop += 1
   until hop >= 3
 
 # The scalar decoder processes at least two bands. Above that floor the
@@ -375,16 +377,18 @@ private fn imdct_limit(hybrid:bytes) -> count
   at = 2304
   base = 2232
   scan:
-  at -%= 4
+  at -= 4
   x = hybrid.u32le[at]
   guard x == 0 else done
   guard at == base else scan
-  bands -%= 1
+  bands -= 1
   guard bands != 2 else done
-  base -%= 72
+  base -= 72
   goto scan
   done:
   count = bands
+
+arithmetic checked
 
 # A full fixed granule. The 576-word overlap buffer holds groups of four
 # interleaved subbands. The 18x32 output is time-major. The original

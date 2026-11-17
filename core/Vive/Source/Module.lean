@@ -67,6 +67,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
   let mut result : Module := { file }
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut framePlaces : Std.HashMap String (List Formal) := {}
+  let mut arithmetic := Surface.Frame.WordArithmetic.checked
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
   let mut current : Option Declaration := none
@@ -108,6 +109,12 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         result := { result with declarations := result.declarations.push d }
         current := none
         continue
+    if current.isNone && (slice.dropPrefix? "arithmetic ".toSubstring).isSome then
+      arithmetic ← match lineTokens slice with
+        | ["arithmetic", "checked"] => pure .checked
+        | ["arithmetic", "wrapping"] => pure .wrapping
+        | _ => Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
+      continue
     if current.isNone && isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
       continue
@@ -126,7 +133,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes calls framePlaces defaults
+      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes calls framePlaces defaults arithmetic
       result := {result with declarations := result.declarations.push d}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then

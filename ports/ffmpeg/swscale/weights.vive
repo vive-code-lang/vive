@@ -30,32 +30,29 @@ private fn weight_div(v den) -> result
 # Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
 private fn weight_kernel(distance mode fone, edit scale) -> out
   let dd ddd a b result
-  guard mode == 1 else cubic
-  guard distance < 0x40000000 else zero
-  a = 0x40000000 -% distance
-  out = a *% (fone >> 30)
-  return
-  cubic:
+  if mode == 1
+    guard distance < 0x40000000 else zero
+    a = 0x40000000 -% distance
+    out = a *% (fone >> 30)
+    return
   guard distance < 0x80000000 else zero
   dd = distance *% distance
   dd >>= 30
   ddd = dd *% distance
   ddd >>= 30
-  guard distance < 0x40000000 else outer
-  a = 140928618 *% ddd
-  b = 241591914 *% dd
-  a -%= b
-  a +%= 0x180000000000000
-  goto rescale
-  outer:
-  a = 301989870 *% dd
-  b = 60397974 *% ddd
-  a -%= b
-  b = 483183792 *% distance
-  a -%= b
-  b = 241591896 <<% 30
-  a +%= b
-  rescale:
+  if distance < 0x40000000
+    a = 140928618 *% ddd
+    b = 241591914 *% dd
+    a -%= b
+    a +%= 0x180000000000000
+  else
+    a = 301989870 *% dd
+    b = 60397974 *% ddd
+    a -%= b
+    b = 483183792 *% distance
+    a -%= b
+    b = 241591896 <<% 30
+    a +%= b
   invoke weight_div(a, scale, result) ?
   out = result
   return
@@ -66,11 +63,10 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
 # The table stores a source position and up to a four-word-aligned support per destination.
 private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   let factor size rem limit align
-  guard mode == 0 else filtered
-  fs = 1
-  pitch = 5
-  return
-  filtered:
+  if mode == 0
+    fs = 1
+    pitch = 5
+    return
   if mode == 1
     factor = 2
     goto size
@@ -94,97 +90,97 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   pitch = align +% 1
   fs = size
 
+arithmetic wrapping
+
 # Build and trim one raw set of high-precision coefficients. Rows are prepared
 # from right to left because the next row limits how far a position may move.
 private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i, edit fone scale, cutoff) -> used
   let base first center last j cell v diff coef lo tail accumulated unused maxpos
-  base = i *% pitch
-  center = i *% step
-  center <<%= 1
-  center = center +% phase
-  v = fs -% 2
-  v <<%= 16
-  first = center -% v
+  base = i * pitch
+  center = i * step
+  center <<= 1
+  center = center + phase
+  v = fs - 2
+  v <<= 16
+  first = center - v
   sar(v, first, 63, 64)
   v = v & 131071
-  first = first +% v
+  first = first + v
   sar(first, first, 17, 64)
   j = 0
   while j < fs
-    v = first +% j
-    v <<%= 17
-    diff = v -% center
+    v = first + j
+    v <<= 17
+    diff = v - center
     invoke weight_abs(diff) ?
-    diff <<%= 13
+    diff <<= 13
     if !(step <= 65536)
-      diff = diff *% dst
+      diff = diff * dst
       divmod(diff, unused, diff, src) ?
     invoke weight_kernel(diff, .., coef) ?
-    cell = base +% j
-    cell = cell +% 1
+    cell = base + j
+    cell = cell + 1
     table[cell] = coef
     drop(coef)
-    j = j +% 1
-  v = i +% 1
-  guard v < dst else no_limit
-  cell = v *% pitch
-  maxpos = table[cell]?
-  goto trim
-  no_limit:
-  maxpos = 0x7fffffffffffffff
-  trim:
+    j = j + 1
+  v = i + 1
+  if v < dst
+    cell = v * pitch
+    maxpos = table[cell]?
+  else
+    maxpos = 0x7fffffffffffffff
   lo = 0
   accumulated = 0
   trim_left:
   guard lo < fs else left_done
-  cell = base +% lo
-  cell = cell +% 1
+  cell = base + lo
+  cell = cell + 1
   v = table[cell]?
   invoke weight_abs(v) ?
-  accumulated = accumulated +% v
+  accumulated = accumulated + v
   guard accumulated <= cutoff else left_done
   # Signed comparison for the candidate and successor source positions.
-  v = first +% lo
+  v = first + lo
   v = v ^ 0x8000000000000000
   guard v < (maxpos ^ 0x8000000000000000) else left_done
-  lo = lo +% 1
+  lo = lo + 1
   goto trim_left
   left_done:
-  first = first +% lo
+  first = first + lo
   table[base] = first
-  last = fs -% lo
+  last = fs - lo
   j = 0
   shift:
-  v = j +% 1
+  v = j + 1
   guard v < pitch else trim_right
-  guard j < last else pad
-  cell = base +% lo
-  cell = cell +% j
-  cell = cell +% 1
-  v = table[cell]?
-  goto store
-  pad:
-  v = 0
-  store:
-  cell = base +% j
-  cell = cell +% 1
+  if j < last
+    cell = base + lo
+    cell = cell + j
+    cell = cell + 1
+    v = table[cell]?
+  else
+    v = 0
+  cell = base + j
+  cell = cell + 1
   table[cell] = v
-  j = j +% 1
+  j = j + 1
   goto shift
   trim_right:
   tail = fs
   accumulated = 0
   count:
   guard 1 < tail else done
-  cell = base +% tail
+  cell = base + tail
   v = table[cell]?
   invoke weight_abs(v) ?
-  accumulated = accumulated +% v
+  accumulated = accumulated + v
   guard accumulated <= cutoff else done
-  tail = tail -% 1
+  tail = tail - 1
   goto count
   done:
   used = tail
+
+arithmetic checked
 
 # Collapse coefficients that select a sample beyond either image border before
 # quantization. Carry quantization error to the next tap as libswscale does.
@@ -312,12 +308,11 @@ fn sws_axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
   invoke sws_weight_shape(.., row) ?
   n = dst *% row
   owner.new(working, n) ?
-  invoke sws_weights(working, .., row, unit, phase, count) else release
-  move(working, plan)
-  pitch = row
-  taps = count
-  return
-  release:
+  if try invoke sws_weights(working, .., row, unit, phase, count)
+    move(working, plan)
+    pitch = row
+    taps = count
+    return
   drop(working)
   fail
 # Centered pixel coordinates, used by the ordinary packed resize.

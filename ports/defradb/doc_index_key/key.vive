@@ -30,15 +30,14 @@ fn doc_index_key(dst:mutbytes, val id, alias) -> used
   cap = dst.len
   guard size <= cap
   dst.u32be[0] = header
-  guard wire != 0 else tail
-  dst[4] = 47
-  dst[5] = tag
-  pos = 4 +% wire
-  while pos != 5
-    dst[pos] = (id & 255)
-    id >>= 8
-    pos -%= 1
-  tail:
+  if wire != 0
+    dst[4] = 47
+    dst[5] = tag
+    pos = 4 +% wire
+    while pos != 5
+      dst[pos] = (id & 255)
+      id >>= 8
+      pos -%= 1
   if alias != 0
     pos = size -% 1
     dst[pos] = 47

@@ -5,6 +5,8 @@ import ../../../core/std/strided_range.vive
 
 places: word
 
+arithmetic wrapping
+
 # Decide frame disposal and the minimal changed rectangle. Keep one bottom-
 # right pixel for a wholly transparent or unchanged frame, as FFmpeg does.
 fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height transparent offsets compare image) -> left top w h disposal
@@ -22,8 +24,8 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   invoke byte_find(src[pos,width], 0, transparent, hit) ?
   if hit >= width
     drop(hit)
-    pos +%= pitch
-    y +%= 1
+    pos += pitch
+    y += 1
     guard y < height -> find_alpha, opaque
   drop(hit)
   alpha = 1
@@ -50,28 +52,27 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
       goto include
     invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?
     include:
-    guard begin < end else next
-    if begin < xmin
-      xmin = begin
-    if right < end
-      right = end
-    if y < ymin
-      ymin = y
-    bottom = y +% 1
-    next:
+    if begin < end
+      if begin < xmin
+        xmin = begin
+      if right < end
+        right = end
+      if y < ymin
+        ymin = y
+      bottom = y + 1
     drop begin, end
-    pos +%= pitch
-    prev +%= step
-    y +%= 1
+    pos += pitch
+    prev += step
+    y += 1
   until y >= height
   if right == 0
-    xmin = width -% 1
-    ymin = height -% 1
+    xmin = width - 1
+    ymin = height - 1
     columns = 1
     rows = 1
     return xmin, ymin, columns, rows, method
-  columns = right -% xmin
-  rows = bottom -% ymin
+  columns = right - xmin
+  rows = bottom - ymin
   return xmin, ymin, columns, rows, method
   full:
   xmin = 0
@@ -89,19 +90,19 @@ fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes
   while y < height
     x = 0
     while x < width
-      value = src[pos +% x]
+      value = src[pos + x]
       if tables != 0
         value = map[value]
       seen[value] = 1
-      x +%= 1
-    pos +%= pitch
-    y +%= 1
+      x += 1
+    pos += pitch
+    y += 1
   index = 0
   slot:
   guard index < 256 else done
   value = seen[index]
   guard value != 0 else done
-  index +%= 1
+  index += 1
   goto slot
   done:
   spare = index

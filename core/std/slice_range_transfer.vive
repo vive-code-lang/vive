@@ -3,11 +3,13 @@ import compaction.vive
 
 places: word
 
+arithmetic wrapping
+
 # Validate both half-open ranges and their equal lengths before moving a value.
 private fn swap_count(val a b left_len c d right_len) -> count
   guard a <= b, b <= left_len, c <= d, d <= right_len else invalid
-  count = b -% a
-  if count != (d -% c)
+  count = b - a
+  if count != (d - c)
     drop(count)
     invalid:
     fail
@@ -30,7 +32,7 @@ fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a, b, edit right:Vector<T
     compact.keep(lc, y) else put_left
     put_right:
     compact.keep(rc, x) else put_right
-    count -%= 1
+    count -= 1
   until count == 0
   invoke compact_finish(lc, left) either
   invoke compact_finish(rc, right) -> done, done
@@ -52,17 +54,16 @@ fn vector_swap_disjoint_slices<T>(edit vec, a b c d)
   let count
   buffer.len(n, vec)
   invoke swap_count(.., n, c, d, n, count) ?
-  guard count != 0 else done
-  if b > c
-    guard d <= a
-  i = a
-  j = c
-  repeat
-    buffer.swap(vec, i, j) ?
-    i +%= 1
-    j +%= 1
-  until i >= b
-  done:
+  if count != 0
+    if b > c
+      guard d <= a
+    i = a
+    j = c
+    repeat
+      buffer.swap(vec, i, j) ?
+      i += 1
+      j += 1
+    until i >= b
 
 # Overwriting an initialized element requires both copying and forgetting it.
 fn vector_copy_within<T>(edit vec, first end dst)

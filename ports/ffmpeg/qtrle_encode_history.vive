@@ -33,10 +33,9 @@ private fn qth_put(take vacant:QtreVacant, take held, take empty)
 private fn qth_reference(take empty, edit picture) -> fresh:QtrePrevious ! empty, why:word
   let e
   unpack(empty, e)
-  invoke raw_ref(e, picture, why) else refused
-  pack(fresh, e)
-  return
-  refused:
+  if try invoke raw_ref(e, picture, why)
+    pack(fresh, e)
+    return
   pack(empty, e)
   fail
 
@@ -49,13 +48,12 @@ private fn qth_clear(take held) -> empty ! empty
 
 fn qtrle_history_new(take slot) -> count
   let p e, vacant:QtreVacant, previous:QtrePrevious, empty
-  invoke raw_new(slot, p, e) else failed
-  pack(vacant, slot)
-  pack(previous, p)
-  pack(empty, e)
-  invoke qth_put(vacant, previous, empty) ?
-  return 2
-  failed:
+  if try invoke raw_new(slot, p, e)
+    pack(vacant, slot)
+    pack(previous, p)
+    pack(empty, e)
+    invoke qth_put(vacant, previous, empty) ?
+    return 2
   drop(slot)
   fail
 
@@ -70,10 +68,9 @@ fn qtrle_history_update(take slot picture) -> status
   return 0
   retain:
   drop(picture)
-  invoke qth_put(vacant, previous, empty) else failed
-  move(why, status)
-  return
-  failed:
+  if try invoke qth_put(vacant, previous, empty)
+    move(why, status)
+    return
   drop(why)
   fail
   absent:

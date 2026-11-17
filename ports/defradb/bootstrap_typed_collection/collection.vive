@@ -39,15 +39,13 @@ places doc:ref<TypedDocument>@collection
 signature collection_signature(edit collection:TypedCollection, edit handle, edit input:ref<TypedDocument>, edit scratch:mutbytes)
 fn typed_collection_insert: collection_signature
   let rows:slots<TypedDocument>, copy:TypedDocument, retired
-  invoke document_copy(input, ..) else refused
-  unpack(collection, ..)
-  slots.put(rows, handle, copy) else occupied
-  pack(collection, ..)
-  return
-  occupied:
-  pack(collection, ..)
-  drop(copy)
-  refused:
+  if try invoke document_copy(input, ..)
+    unpack(collection, ..)
+    if try slots.put(rows, handle, copy)
+      pack(collection, ..)
+      return
+    pack(collection, ..)
+    drop(copy)
   fail
 
 fn typed_collection_update: collection_signature
@@ -59,10 +57,9 @@ fn typed_collection_update: collection_signature
     guard deleted == 0 else refused
     invoke document_copy(input, ..) else refused
     slots.take(rows, handle, old) else discard
-    slots.put(rows, handle, copy) else restore
-    drop(old)
-    return
-    restore:
+    if try slots.put(rows, handle, copy)
+      drop(old)
+      return
     slots.put(rows, handle, old) else release_old
     goto discard
     release_old:
@@ -95,15 +92,14 @@ fn typed_collection_delete(edit collection:TypedCollection, edit handle)
 fn typed_collection_deleted(edit collection, edit handle) -> deleted
   let value
   rows = &collection.rows
-  slots.has(rows, handle) else outside
-  drop(rows)
-  mask = &collection.retired
-  ref.word(value, mask)
-  drop(mask)
-  deleted = value >>% handle
-  deleted &= 1
-  return
-  outside:
+  if try slots.has(rows, handle)
+    drop(rows)
+    mask = &collection.retired
+    ref.word(value, mask)
+    drop(mask)
+    deleted = value >>% handle
+    deleted &= 1
+    return
   drop(rows)
   fail
 
@@ -113,10 +109,9 @@ fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
     invoke typed_collection_deleted(..) else absent
     guard deleted == 0 else absent
   rows = &collection.rows
-  slots.borrow(doc, rows, handle) else missing
-  drop(rows)
-  return
-  missing:
+  if try slots.borrow(doc, rows, handle)
+    drop(rows)
+    return
   drop(rows)
   absent:
   fail

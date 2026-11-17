@@ -39,9 +39,8 @@ fn policy_map_with_capacity_and_hasher<K,V,P>(cap, take builder) -> map ! builde
   pack(map, .., builder)
   return
   release_cells:
-  slots.release_empty(cells) else broken
-  fail
-  broken:
+  if try slots.release_empty(cells)
+    fail
   fault()
 
 fn policy_map_with_hasher<K,V,P>(take builder) -> map ! builder
@@ -62,26 +61,25 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     old_dirs = mask +% 1
     out = 0
     bucket = 0
-    guard top != 0 else install
-    while bucket < old_dirs
-      owner.load(cursor, meta, bucket) else broken
-      while cursor != 0
-        i = cursor -% 1
-        at = old_dirs +% i
-        owner.load(cursor, meta, at) else broken
-        slots.take(cells, i, key) else broken
-        node = &key
-        hash = node.hash
-        slots.put(fresh, out, key) else broken_key
-        head = hash & newmask
-        owner.load(prev, nextmeta, head) else broken
-        link = out +% 1
-        owner.store(nextmeta, head, link) else broken
-        at = dirs +% out
-        owner.store(nextmeta, at, prev) else broken
-        out +%= 1
-      bucket +%= 1
-    install:
+    if top != 0
+      while bucket < old_dirs
+        owner.load(cursor, meta, bucket) else broken
+        while cursor != 0
+          i = cursor -% 1
+          at = old_dirs +% i
+          owner.load(cursor, meta, at) else broken
+          slots.take(cells, i, key) else broken
+          node = &key
+          hash = node.hash
+          slots.put(fresh, out, key) else broken_key
+          head = hash & newmask
+          owner.load(prev, nextmeta, head) else broken
+          link = out +% 1
+          owner.store(nextmeta, head, link) else broken
+          at = dirs +% out
+          owner.store(nextmeta, at, prev) else broken
+          out +%= 1
+        bucket +%= 1
     slots.release_empty(cells) else broken
     drop(meta)
     move(fresh, cells)
@@ -234,9 +232,8 @@ fn policy_set_with_hasher<K,P>(take builder) -> set ! builder
 
 fn policy_set_hasher<K,P>(edit set:ref<PolicySet<K,P>>) -> builder:ref<P>@set
   map = &set.map
-  invoke policy_map_hasher(..) else invalid
-  return
-  invalid:
+  if try invoke policy_map_hasher(..)
+    return
   fault()
 
 fn policy_set_capacity<K,P>(edit set:ref<PolicySet<K,P>>) -> cap
@@ -251,10 +248,9 @@ fn policy_set_insert<K,P>(edit set, take key) -> inserted ! key
   let map:PolicyMap<K,SetMember,P>, member:SetMember, duplicate
   unpack(set, map)
   pack(member)
-  invoke policy_map_try_insert(.., member, duplicate) else retained
-  pack(set, map)
-  return 1
-  retained:
+  if try invoke policy_map_try_insert(.., member, duplicate)
+    pack(set, map)
+    return 1
   drop(member)
   pack(set, map)
   if duplicate == 1

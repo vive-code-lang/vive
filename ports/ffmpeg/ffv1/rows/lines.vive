@@ -5,10 +5,12 @@ places: word
 places q src:bytes
 places bank dst:mutbytes
 
+arithmetic wrapping
+
 # Sample rows and quantization tables belong to the caller. Rows use native
 # signed 16- or 32-bit elements. Quantization entries are signed 16-bit.
 private fn ffv1_sample(src, i cell big) -> value
-  off = i *% cell
+  off = i * cell
   if cell == 2
     if big == 0
       raw = src.u16le[off]
@@ -26,7 +28,7 @@ private fn ffv1_sample(src, i cell big) -> value
   sext(value, raw, 32)
 
 private fn ffv1_store_sample(dst, i cell big, edit v)
-  off = i *% cell
+  off = i * cell
   if cell == 2
     v &= 65535
     if big == 0
@@ -43,8 +45,8 @@ private fn ffv1_store_sample(dst, i cell big, edit v)
 
 private fn ffv1_quant(q, group a b big) -> v
   two = 2
-  slot = a -% b & 255
-  slot +%= group <<% 8
+  slot = a - b & 255
+  slot += group << 8
   v = ffv1_sample(q, slot, two, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
@@ -61,7 +63,7 @@ fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
   b = top ^ 0x8000000000000000
   select.le(low, a, b, left, top)
   select.le(high, a, b, top, left)
-  mid = left +% top -% lt
+  mid = left + top - lt
   key = mid ^ 0x8000000000000000
   a = low ^ 0x8000000000000000
   select.le(mid, key, a, low, mid)
@@ -70,50 +72,51 @@ fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
   select.le(mid, key, b, mid, high)
   group = ffv1_quant(q, zero, left, lt, big)?
   t = ffv1_quant(q, one, lt, top, big)?
-  group +%= t
+  group += t
   drop(t)
   t = ffv1_quant(q, two, top, rt, big)?
-  group +%= t
+  group += t
   extra = ffv1_sample(q, q3flag, two, big)?
   drop(t)
   t = ffv1_sample(q, q4flag, two, big)?
-  guard extra == 0 else five
-  guard t != 0 else done
-  five:
+  if extra == 0
+    guard t != 0 else done
   static for (source, target, value) in [(three, ll, left), (four, tt, top)]
     drop(t)
     t = ffv1_quant(q, source, target, value, big)?
-    group +%= t
+    group += t
   done:
   return mid, group
 
 private fn ffv1_neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
   let ll left lt above rt
-  i = x +% 1
-  j = x +% 2
+  i = x + 1
+  j = x + 2
   static for (source, target, value) in [(ll, row, x), (left, row, i), (lt, top, x), (above, top, i), (rt, top, j)]
     source = ffv1_sample(target, value, cell, big)?
   prediction, ctx = ffv1_pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
 private fn ffv1_ctx_get(bank:bytes, context big) -> value
-  off = context <<% 3
+  off = context << 3
   if big == 0
     return bank.u64le[off]
   acc = bank.u32be[off]
-  off +%= 4
+  off += 4
   d = bank.u16be[off]
-  d <<%= 32
+  d <<= 32
   acc ^= d
-  off +%= 2
+  off += 2
   b = bank[off]
-  b <<%= 48
+  b <<= 48
   acc ^= b
-  off +%= 1
+  off += 1
   c = bank[off]
-  c <<%= 56
+  c <<= 56
   acc ^= c
   value = acc
+
+arithmetic checked
 
 private fn ffv1_ctx_set(bank, context big state)
   off = context <<% 3

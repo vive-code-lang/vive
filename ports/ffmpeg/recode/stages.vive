@@ -10,9 +10,8 @@ resource RecodeDraining d:Decoder
 places: word
 
 fn rec_submit_packet(take d:Decoder, take p:Packet, ?sent:SentPacket, ?pending:RecodePending, ?why) -> d sent ! pending why
-  invoke packet_send(d, p, sent, why) else held
-  return
-  held:
+  if try invoke packet_send(d, p, sent, why)
+    return
   pack(pending, ..)
   fail
 
@@ -21,10 +20,9 @@ places drain:RecodeDraining
 fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry:RecodeRetry, decoded:RecodePicture ! pending, shell, why:word
   let d:Decoder, p:Packet
   unpack(pending, ..)
-  invoke rec_decode_frame(d, shell, decoded, why) else failed
-  pack(retry, ..)
-  return
-  failed:
+  if try invoke rec_decode_frame(d, shell, decoded, why)
+    pack(retry, ..)
+    return
   pack(pending, ..)
   fail
 
@@ -46,10 +44,9 @@ fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
 fn rec_draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
   let d:Decoder
   unpack(drain, d)
-  invoke rec_decode_frame(d, shell, decoded, why) else failed
-  pack(drain, d)
-  return
-  failed:
+  if try invoke rec_decode_frame(d, shell, decoded, why)
+    pack(drain, d)
+    return
   pack(drain, d)
   fail
 
@@ -64,11 +61,10 @@ fn rec_submit_frame(edit e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketSh
   let ready:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, why
   invoke rec_prepare_frame(e, decoded, accepted, ready, shell) else incompatible
   send:
-  invoke rec_send_frame(e, ready, sent, retry, why) else not_sent
-  invoke enc_release_sent(sent, shell) else fatal
-  accepted +%= 1
-  return
-  not_sent:
+  if try invoke rec_send_frame(e, ready, sent, retry, why)
+    invoke enc_release_sent(sent, shell) else fatal
+    accepted +%= 1
+    return
   guard why == 1 else cancel
   drop(why)
   invoke enc_retry_receive(retry, slot, e, ready, packet, why) else cancel

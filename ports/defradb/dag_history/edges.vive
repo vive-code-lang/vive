@@ -21,32 +21,34 @@ places: word
 
 places input:bytes
 
+arithmetic wrapping
+
 # Return zero for an unknown text key. The complete outer item has been checked.
 private fn history_key(input, at) -> token value_at
   let major size text
   major, size, text = read_head(input, at)?
   guard major == 3
-  value_pos = text +% size
+  value_pos = text + size
   entry = 0
   code = 1
   candidate:
   guard code <= 10 else unknown
   width = entry
   invoke history_key_octet(width) ?
-  base = entry +% 1
+  base = entry + 1
   guard width == size else advance
   i = 0
   octet:
   if i != width
-    actual = input[text +% i]
-    expected = base +% i
+    actual = input[text + i]
+    expected = base + i
     invoke history_key_octet(expected) ?
     guard actual == expected else advance
-    i +%= 1
+    i += 1
     goto octet
     advance:
-    entry = base +% width
-    code +%= 1
+    entry = base + width
+    code += 1
     goto candidate
   return code, value_pos
   unknown:
@@ -82,7 +84,7 @@ private fn history_delta(input, at)
     endpos = item_end(input, value)?
     cursor = endpos
     drop endpos, token, value
-    count -%= 1
+    count -= 1
   guard seen == 1
 
 # Retain the two array positions independently of the physical map key order.
@@ -111,7 +113,7 @@ private fn history_groups(input) -> heads links
     endpos = item_end(input, val)?
     pos = endpos
     drop endpos, token, val
-    count -%= 1
+    count -= 1
   guard seen_delta == 1
   return head_pos, link_pos
 
@@ -123,7 +125,7 @@ private fn history_frame: history_frame_signature
   prefix = input.u32be[start]
   guard prefix == 0x01711220
   frame = start
-  endpos = start +% length
+  endpos = start + length
 
 private fn named_history_frame: history_frame_signature
   let major count token val nextpos start
@@ -144,7 +146,7 @@ private fn named_history_frame: history_frame_signature
     next:
     pos = nextpos
     drop nextpos, token, val
-    count -%= 1
+    count -= 1
   guard 0 < found
   return found, pos
 
@@ -162,12 +164,14 @@ private fn history_array(input, at named, output:mutbytes, writing cursor) -> ne
     emit:
     if writing != 0
       output.u64le[written] = frame
-    written +%= 8
+    written += 8
     pos = after
     drop after, frame
-    count -%= 1
+    count -= 1
   done:
   next = written
+
+arithmetic checked
 
 # Validate and size every dependency before the first output write. Offsets are
 # little-endian u64 words into input. Preserve head order, then named-link order.

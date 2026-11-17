@@ -112,10 +112,9 @@ private fn table_delta(edit index, code middle, edit value)
 # MACE clamps below -32768 to -32767. Exactly -32768 remains representable.
 private fn mace_clip(edit value)
   biased = value ^ 0x8000000000000000
-  guard 0x7fffffffffff8000 <= biased else low
-  guard biased <= 0x8000000000007fff else high
-  return
-  low:
+  if 0x7fffffffffff8000 <= biased
+    guard biased <= 0x8000000000007fff else high
+    return
   value = 0xffffffffffff8001
   return
   high:
@@ -186,13 +185,15 @@ private fn byte6(edit dst, edit pos index level factor older previous, byte)
 fn mace_channels(channels)
   guard 1 <= channels, channels <= 2
 
+arithmetic wrapping
+
 # A nonempty incomplete channel group is logged. If it contains no complete
 # group at all, the native decoder refuses the packet before allocating a frame.
 fn mace_packet(size channels mode3) -> used samples tail
-  group = channels <<% mode3
+  group = channels << mode3
   divmod(count, rest, size, group) ?
-  consumed = size -% rest
-  total = count *% 6
+  consumed = size - rest
+  total = count * 6
   if rest == 0
     tail = 0
     goto publish
@@ -210,8 +211,8 @@ fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
   size = src.len
   pos = 0
   if mode3 == 1
-    base = channel <<% 1
-    stride = channels <<% 1
+    base = channel << 1
+    stride = channels << 1
     three_group:
     guard base < size else done
     at = base
@@ -219,15 +220,15 @@ fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
     byte = src[at]
     byte3(edit dst, edit pos, edit index, edit level, byte)?
     if at == base
-      at = base +% 1
+      at = base + 1
       goto three_byte
-    base +%= stride
+    base += stride
     goto three_group
   base = channel
   while base < size
     byte = src[base]
     byte6(edit dst, edit pos, edit index, edit level, edit factor, edit older, edit previous, byte)?
-    base +%= channels
+    base += channels
   done:
   static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
     write_i16_order(state, offset, source, 0)?

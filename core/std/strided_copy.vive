@@ -5,6 +5,8 @@ import strided_disjoint.vive
 
 places: word
 
+arithmetic wrapping
+
 # A signed-pitch read can span two immutable regions separated by an
 # inaccessible interval. Empty rows require no storage. An empty suffix
 # describes the ordinary case of one contiguous allocation.
@@ -16,25 +18,25 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
     guard fits == 1
     return
   guard prefix_len <= suffix_at
-  extent = suffix_at +% suffix_len
+  extent = suffix_at + suffix_len
   guard suffix_at <= extent
   invoke byte_rows_within(first, extent, width, rows, pitch, fits) ?
   guard fits == 1
   low = first
   step = pitch
   if pitch >= 0x8000000000000000
-    step = 0 -% pitch
-    distance = (rows -% 1) *% step
-    low = first -% distance
+    step = 0 - pitch
+    distance = (rows - 1) * step
+    low = first - distance
   active_width = width
   active_rows = rows
   if width > step
     # Overlapping or repeated input rows cover one continuous interval.
-    distance = (rows -% 1) *% step
-    active_width = width +% distance
+    distance = (rows - 1) * step
+    active_width = width + distance
     active_rows = 1
     step = 0
-  gap = suffix_at -% prefix_len
+  gap = suffix_at - prefix_len
   invoke byte_rows_relation(low, active_width, active_rows, step, prefix_len, gap, 1, 0, relation) -> classified, check_row
   classified:
   guard relation < 2
@@ -44,11 +46,11 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   # most two such rows. Compare their active bytes directly with the gap.
   check_row:
   if suffix_at > low
-    distance = low +% active_width
+    distance = low + active_width
     guard distance <= prefix_len
-  active_rows -%= 1
+  active_rows -= 1
   guard active_rows != 0 else done
-  low +%= step
+  low += step
   goto check_row
 
 places dst:mutbytes
@@ -57,9 +59,8 @@ places dst:mutbytes
 # any byte. The fast path copies all tightly packed rows in one operation.
 fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) -> copied
   let n
-  guard width != 0 else empty
-  guard rows == 0 else views
-  empty:
+  if width != 0
+    guard rows == 0 else views
   return 0
   views:
   left = prefix.len
@@ -68,7 +69,7 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
   capacity = dst.len
   divmod(room, rem, capacity, width) ?
   guard rows <= room
-  total = width *% rows
+  total = width * rows
   if right == 0
     if pitch == width
       invoke byte_copy(prefix[first,total], dst[0,total], copied) ?
@@ -79,30 +80,30 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
     guard pos < total else done
     invoke byte_copy_bulk(prefix[at,width], dst[pos,width], n) ?
     drop(n)
-    pos +%= width
-    at +%= pitch
+    pos += width
+    at += pitch
     goto single_row
   at = first
   pos = 0
   while pos < total
     if at < left
-      room = left -% at
+      room = left - at
       if width <= room
         invoke byte_copy_bulk(prefix[at,width], dst[pos,width], n) ?
         goto next
         # An empty gap can put the boundary between the two reads inside a row.
       invoke byte_copy_bulk(prefix[at,room], dst[pos,room], n) ?
-      rem = width -% room
-      start = pos +% room
+      rem = width - room
+      start = pos + room
       drop(n)
       invoke byte_copy_bulk(suffix[0,rem], dst[start,rem], n) ?
       goto next
-    start = at -% suffix_at
+    start = at - suffix_at
     invoke byte_copy_bulk(suffix[start,width], dst[pos,width], n) ?
     next:
     drop(n)
-    pos +%= width
-    at +%= pitch
+    pos += width
+    at += pitch
   done:
   copied = pos
 
@@ -122,7 +123,7 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
   to = target
   if rows != 1
     guard sstride == width, dstride == width else setup
-    total = width *% rows
+    total = width * rows
     invoke byte_copy_bulk(src[from,total], dst[to,total], copied) ?
     return
   invoke byte_copy_bulk(src[from,width], dst[to,width], copied) ?
@@ -131,11 +132,11 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
   left = rows
   row:
   invoke byte_copy_bulk(src[from,width], dst[to,width], copied) ?
-  left -%= 1
+  left -= 1
   guard left != 0 else done
   drop(copied)
-  from +%= sstride
-  to +%= dstride
+  from += sstride
+  to += dstride
   goto row
   done:
 
@@ -152,7 +153,7 @@ fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   if rows > 1
     pitch = stride
     if stride >= 0x8000000000000000
-      pitch = 0 -% stride
+      pitch = 0 - stride
     guard width <= pitch
   first = step
   if step > width
@@ -162,9 +163,9 @@ fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   left = rows
   pos = start
   row:
-  left -%= 1
+  left -= 1
   guard left != 0 else done
-  pos +%= stride
+  pos += stride
   byte_move(edit dst, start, pos, width)?
   goto row
   done:

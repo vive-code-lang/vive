@@ -45,9 +45,8 @@ fn jls_regular_decode(raw count bias near k) -> error
     goto mapping
   sar(error, error, 1, 32)
   mapping:
-  guard flip == 0 else reverse
-  return
-  reverse:
+  if flip == 0
+    return
   error +%= 1
   error = 0 -% error
 

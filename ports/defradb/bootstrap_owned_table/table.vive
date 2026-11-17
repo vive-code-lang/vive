@@ -27,15 +27,13 @@ private fn copy_document(edit input:owner) -> doc:Document
 signature table_signature(edit table:Table, edit handle, edit input:owner)
 fn table_insert: table_signature
   let rows:slots<Document>, doc:Document
-  invoke copy_document(..) else refused
-  unpack(table, rows)
-  slots.put(rows, handle, doc) else discard
-  pack(table, rows)
-  return
-  discard:
-  pack(table, rows)
-  drop(doc)
-  refused:
+  if try invoke copy_document(..)
+    unpack(table, rows)
+    if try slots.put(rows, handle, doc)
+      pack(table, rows)
+      return
+    pack(table, rows)
+    drop(doc)
   fail
 
 fn table_update: table_signature
@@ -45,10 +43,9 @@ fn table_update: table_signature
     occupied:
     invoke copy_document(input, replacement) else refused
     slots.take(rows, handle, old) else discard
-    slots.put(rows, handle, replacement) else restore
-    drop(old)
-    return
-    restore:
+    if try slots.put(rows, handle, replacement)
+      drop(old)
+      return
     slots.put(rows, handle, old) else discard_old
     goto discard
     discard_old:
@@ -67,14 +64,12 @@ fn table_delete(edit table:Table, edit handle)
 fn table_get(edit table:ref<Table>, handle field) -> value
   let rows:ref<slots<Document>>, doc:ref<Document>
   rows = &table.rows
-  slots.borrow(doc, rows, handle) else absent
-  fields = &doc.fields
-  ref.load(value, fields, field) else absent_field
-  drop fields, doc, rows
-  return
-  absent_field:
-  drop fields, doc
-  absent:
+  if try slots.borrow(doc, rows, handle)
+    fields = &doc.fields
+    if try ref.load(value, fields, field)
+      drop fields, doc, rows
+      return
+    drop fields, doc
   drop(rows)
   fail
 
@@ -90,13 +85,11 @@ fn table_next(edit table:ref<Table>, start field filtered filter_field expected)
   fields = &doc.fields
   guard filtered == 0 else compare
   project:
-  ref.load(value, fields, field) else no_value
-  present = 1
-  goto found
-  no_value:
-  present = 0
-  value = 0
-  found:
+  if try ref.load(value, fields, field)
+    present = 1
+  else
+    present = 0
+    value = 0
   handle = i +% 0
   drop fields, doc, rows
   return

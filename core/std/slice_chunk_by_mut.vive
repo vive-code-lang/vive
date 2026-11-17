@@ -19,71 +19,70 @@ fn slice_chunk_by_mut<P,T>(take data:buffer<T>, take policy) -> iter ! data poli
   pack(bounds, ..)
   pack(iter, ..)
 
+arithmetic wrapping
+
 fn slice_chunk_by_mut_size_hint<P,T>(edit iter) -> low high
   let first end
   with edit iter as data policy bounds
     unpack(bounds, first, end)
-    high = end -% first
+    high = end - first
     select.eq(low, high, 0, 0, 1)
     pack(bounds, first, end)
 
 private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut) -> together
   let left right:ref<T>
-  previous = cut -% 1
+  previous = cut - 1
   slice.get(left, view, previous) ?
-  slice.get(right, view, cut) else held_left
-  invoke chunk_mut_together(policy, left, right, together) else held_pair
-  drop left, right
-  return
-  held_pair:
-  drop(right)
-  held_left:
+  if try slice.get(right, view, cut)
+    if try invoke chunk_mut_together(policy, left, right, together)
+      drop left, right
+      return
+    drop(right)
   drop(left)
   fail
 
 private fn chunk_mut_length<P,T>(edit view:slice<T>, edit policy, val first end, back) -> size
   let together
-  next = first +% 1
-  last = end -% 1
+  next = first + 1
+  last = end - 1
   select.eq(cut, back, 0, next, last)
   select.eq(stop, back, 0, end, first)
-  step = 0 -% 1
+  step = 0 - 1
   select.eq(step, back, 0, 1, step)
   loop:
   if cut != stop
     invoke adjacent_at(..) ?
     if together != 0
       drop(together)
-      cut +%= step
+      cut += step
       goto loop
-    front = cut -% first
-    rear = end -% cut
+    front = cut - first
+    rear = end - cut
     select.eq(size, back, 0, front, rear)
     return
-  size = end -% first
+  size = end - first
 
 private fn advance_group(edit first end, val size back) -> start
   if back == 0
     start = first
-    first +%= size
+    first += size
     return
-  end -%= size
+  end -= size
   start = end
 
 private fn chunk_mut_visit<P,T,V>(edit iter, back, edit visitor)
   let first end size start, view:slice<T>
   with edit iter as data policy bounds
     unpack(bounds, first, end)
-    span = end -% first
+    span = end - first
     guard span != 0 else refused
     slice.open(view, data, first, span) else refused
-    invoke chunk_mut_length(.., 0, span, back, size) else held
-    drop(view)
-    invoke advance_group(..) else refused
-    invoke slice_visit_mut_range(.., visitor) else refused
-    pack(bounds, first, end)
-    return
-    held:
+    if try invoke chunk_mut_length(.., 0, span, back, size)
+      drop(view)
+      invoke advance_group(..) else refused
+      invoke slice_visit_mut_range(.., visitor) else refused
+      pack(bounds, first, end)
+      return
     drop(view)
     refused:
     pack(bounds, first, end)

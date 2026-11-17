@@ -4,6 +4,8 @@ private map mp3_copy u8 u8 word_identity
 
 places: word
 
+arithmetic wrapping
+
 # The physical reservoir consists of preceding main-data slots, never headers
 # or side information. Keep its last 511 bytes. If a stream begins inside
 # another frame's history, missing tells the caller how much precedes joined.
@@ -15,18 +17,18 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   guard old <= 511, back <= 511
   n = frame.len
   guard mainAt <= n
-  payload = n -% mainAt
-  room = 0xffffffffffffffff -% old
+  payload = n - mainAt
+  room = 0xffffffffffffffff - old
   guard payload <= room
-  total = old +% payload
+  total = old + payload
   want = min(old, back)
-  sum = want +% payload
+  sum = want + payload
   room = joined.len
   guard sum <= room
   retain = min(total, 511)
   room = following.len
   guard retain <= room
-  offset = old -% want
+  offset = old - want
   # The decoder sees only the exact requested suffix followed by this payload.
   invoke mp3_copy(previous[offset,want], joined[0,want], copy) ?
   drop(copy)
@@ -35,12 +37,12 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   # History is maintained independently of whether the first granule needed
   # unavailable bytes. Frames after a seek can recover as new slots arrive.
   takeNew = min(payload, retain)
-  takeOld = retain -% takeNew
-  oldStart = old -% takeOld
-  newStart = n -% takeNew
+  takeOld = retain - takeNew
+  oldStart = old - takeOld
+  newStart = n - takeNew
   invoke mp3_copy(previous[oldStart,takeOld], following[0,takeOld], copy) ?
   drop(copy)
   invoke mp3_copy(frame[newStart,takeNew], following[takeOld,takeNew], result) ?
   kept = retain
   size = sum
-  missing = back -% want
+  missing = back - want

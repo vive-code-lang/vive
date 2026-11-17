@@ -91,6 +91,8 @@ private fn bmp_palette_color(edit element)
 map bmp_palette_le u32le u32le bmp_palette_color
 map bmp_palette_be u32be u32le bmp_palette_color
 
+arithmetic wrapping
+
 # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
 # The mono palette and 16-bit masks are format data.
 fn bmp_encode_palette(src:bytes, edit dst, fmt big)
@@ -99,7 +101,7 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     # Write every complete available entry before reporting a short palette.
     avail = dst.len
     guard 54 <= avail
-    avail -%= 54
+    avail -= 54
     available_src = src.len
     avail = min(available_src, avail)
     avail = min(avail, 1024)
@@ -133,15 +135,15 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     store:
     dst.u32le[offset] = color
     drop(color)
-    i +%= 1
-    offset +%= 4
+    i += 1
+    offset += 4
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
 fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
   let count
-  first = origin +% ((height -% 1) *% pitch)
-  pitch = 0 -% pitch
+  first = origin + ((height - 1) * pitch)
+  pitch = 0 - pitch
   left = prefix.len
   right = suffix.len
   byte_rows_readable(first, left, suffix_at, right, row, height, pitch)?
@@ -149,7 +151,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   cap = dst.len
   divmod(rows, rest, cap, stride) ?
   guard height <= rows
-  pad = stride -% row
+  pad = stride - row
   guard pad == 0, big16 == 0 else init
   count = byte_copy_rows(prefix, suffix, edit dst, first, pitch, row, height, suffix_at)?
   return
@@ -160,18 +162,18 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
     if first < left
       invoke byte_copy_bulk(prefix[first,row], dst[pos,row], count) ?
       goto copied
-    at = first -% suffix_at
+    at = first - suffix_at
     invoke byte_copy_bulk(suffix[at,row], dst[pos,row], count) ?
     copied:
     drop(count)
-    end = pos +% row
+    end = pos + row
     guard big16 != 0 else padding
     at = pos
     pair:
     guard at < end else padding
     value = dst.u16be[at]
     dst.u16le[at] = value
-    at +%= 2
+    at += 2
     goto pair
     # BMP alignment leaves at most three trailing bytes. Fill just that suffix.
     padding:
@@ -179,12 +181,12 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
     guard pad <= 3 else wider
     if pad != 1
       dst.u16le[end] = 0
-    at = pos +% stride -% 1
+    at = pos + stride - 1
     dst[at] = 0
     goto next
     wider:
     invoke byte_fill(dst, end, pad, 0) ?
     next:
-    first +%= pitch
-    pos +%= stride
-    y +%= 1
+    first += pitch
+    pos += stride
+    y += 1

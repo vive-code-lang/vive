@@ -14,17 +14,19 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
 private fn flac_string(src, edit pos, stop) -> text
   let n
   guard pos <= stop
-  left = stop -% pos
+  left = stop - pos
   guard 4 <= left
   n = read_le32(src, pos)?
-  first = pos +% 4
-  left = stop -% first
+  first = pos + 4
+  left = stop - first
   guard n <= left
-  pos = first +% n
+  pos = first + n
   text = first
 
 # Like FFmpeg's base-zero integer parsing, decimal, octal and 0x hex are
@@ -32,19 +34,19 @@ private fn flac_string(src, edit pos, stop) -> text
 # the codec's default in place.
 signature mask_signature(src, edit at, stop channels) -> mask
 private fn flac_mask_comment: mask_signature
-  i = stop -% at
+  i = stop - at
   guard 34 < i
   i = 0
   repeat
     c = src[at]
     guard c >= 65, c <= 90 else compare
-    c +%= 32
+    c += 32
     compare:
     want = i
     invoke flac_mask_tag(want) ?
     guard want == c
-    at +%= 1
-    i +%= 1
+    at += 1
+    i += 1
   until i >= 34
   invoke flac_mask_number(..) -> matched, invalid_value
   invalid_value:
@@ -55,49 +57,48 @@ private fn flac_mask_number: mask_signature
   leading:
   guard at < stop
   c = src[at]
-  guard c != 32 else advance
-  guard 9 <= c, c <= 13 else sign
-  advance:
-  at +%= 1
+  if c != 32
+    guard 9 <= c, c <= 13 else sign
+  at += 1
   goto leading
   sign:
   if c == 43
-    at +%= 1
+    at += 1
     guard at < stop
     c = src[at]
   base = 10
   guard c == 48 else begin
   base = 8
-  at +%= 1
+  at += 1
   guard at < stop
   c = src[at]
   c &= 0xdf
   guard c == 88 else begin
   base = 16
-  at +%= 1
+  at += 1
   begin:
   value = 0
   digits:
   guard at < stop else finish
   c = src[at]
-  digit = c -% 48
+  digit = c - 48
   if digit > 9
     c &= 0xdf
-    digit = c -% 65
+    digit = c - 65
     guard digit <= 5 else finish
-    digit +%= 10
+    digit += 10
   guard digit < base else finish
-  value = value *% base +% digit
+  value = value * base + digit
   guard value <= 0x3ffff
-  at +%= 1
+  at += 1
   goto digits
   finish:
   guard 0 < value
   bits = value
   count = 0
   repeat
-    bits &= bits -% 1
-    count +%= 1
+    bits &= bits - 1
+    count += 1
   until bits == 0
   guard count == channels
   mask = value
@@ -106,9 +107,9 @@ private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
   let item count candidate
   item = flac_string(src, edit pos, stop)?
   drop(item)
-  guard 4 <= (stop -% pos)
+  guard 4 <= (stop - pos)
   count = read_le32(src, pos)?
-  pos +%= 4
+  pos += 4
   next:
   guard count != 0 else done
   item = flac_string(src, edit pos, stop)?
@@ -121,7 +122,7 @@ private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
   return
   skip:
   drop(item)
-  count -%= 1
+  count -= 1
   goto next
   done:
 
@@ -138,11 +139,11 @@ fn flac_channel_mask(src, channels) -> out
   next:
   if (header & 128) == 0
     header = src[pos]
-    pos +%= 1
+    pos += 1
     bytes.read(len, src, pos, u24be) ?
-    pos +%= 3
-    guard len <= (n -% pos)
-    endPos = pos +% len
+    pos += 3
+    guard len <= (n - pos)
+    endPos = pos + len
     guard (header & 127) == 4 else skip
     invoke flac_comment_layout(.., endPos, channels, mask) -> skip, skip
     skip:

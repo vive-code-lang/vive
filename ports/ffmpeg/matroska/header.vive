@@ -4,13 +4,15 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 private fn mkv_document(src, start end)
   id = 0x4282
   a = 0
   b = 0
   word = 0
   invoke ebml_find(src, start, end, id, a, b) ?
-  word = b -% a
+  word = b - a
   guard word == 8
   word = src.u64be[a]
   guard word == 0x6d6174726f736b61
@@ -45,7 +47,7 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   guard tag == 0x18538067
   limit = n
   if open == 0
-    publishedEnd = a +% amount
+    publishedEnd = a + amount
     if prefix == 0
       guard publishedEnd == n
       goto metadata
@@ -78,7 +80,7 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   id = 0x4489
   invoke ebml_find(src, a, b, id, x, y) ?
   guard x != 0 else advance
-  width = y -% x
+  width = y - x
   if width != 4
     guard width == 8
   invoke ebml_uint(src, x, y, bits) ?
@@ -143,7 +145,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   guard height == 0
   id = 0x63a2
   invoke ebml_find(src, a, b, id, x, y) ?
-  length = y -% x
+  length = y - x
   private = x
   id = 0x86
   invoke ebml_find(src, a, b, id, x, y) ?
@@ -197,7 +199,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   goto finish
   flac:
   mkv_flac_private(src, private, length, width, height, edit bits)?
-  init = private +% 8
+  init = private + 8
   initSize = 34
   finish:
   return cursor, num, type, width, height, private, length, ns, allowed, codec, bits, init, initSize
@@ -232,7 +234,7 @@ fn mkv_select(src, start end) -> video audio
   nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize = mkv_track(src, edit cur, end)?
   if num != 0
     guard count < 64
-    count +%= 1
+    count += 1
     mkv_known(src, start, old, num, edit known)?
     guard known == 0
     if kind == 1

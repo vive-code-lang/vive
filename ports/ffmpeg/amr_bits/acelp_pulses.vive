@@ -23,34 +23,38 @@ private fn acelp_write_pair(edit x y, big base_at other_at base other negative)
     write_u32_order(x, source, big, target)?
     write_u32_order(y, source, big, value)?
 
+arithmetic wrapping
+
 private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_bit)
   let even odd
-  at = track <<% 2
+  at = track << 2
   invoke read_u16_order(indices, at, big, even) ?
-  at +%= 2
+  at += 2
   invoke read_u16_order(indices, at, big, odd) ?
   e = even & field_mask
   e = gray[e]
-  e +%= track
+  e += track
   o = odd & field_mask
   o = gray[o]
-  o +%= track
+  o += track
   negative = odd & sign_bit
-  at = track <<% 3
-  base_at = at +% 4
+  at = track << 3
+  base_at = at + 4
   acelp_write_pair(edit x, edit y, big, base_at, at, o, e, negative)?
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
 fn acelp_five_tracks(indices gray:bytes, bits big, edit x y)
   sign_bit = 1
-  sign_bit <<%= bits
-  field_mask = sign_bit -% 1
+  sign_bit <<= bits
+  field_mask = sign_bit - 1
   track = 0
   repeat
     acelp_track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
-    track +%= 1
+    track += 1
   until track >= 5
+
+arithmetic checked
 
 # The low bits select parity. The upper seven encode three base-five digits;
 # FFmpeg's reserved entries 125..127 contain zero digits.
@@ -83,15 +87,17 @@ private fn amrnb_last_pair(code) -> low high
   bit = code >> 1 & 1
   high +%= bit
 
+arithmetic wrapping
+
 private fn amrnb_eight_track(indices, edit x y, big track, edit base other)
   let negative
-  at = track <<% 1
+  at = track << 1
   invoke read_u16_order(indices, at, big, negative) ?
   static for field in [base, other]
-    field <<%= 2
-    field +%= track
-  at = track <<% 2
-  other_at = at +% 16
+    field <<= 2
+    field += track
+  at = track << 2
+  other_at = at + 16
   acelp_write_pair(edit x, edit y, big, at, other_at, base, other, negative)?
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
@@ -103,7 +109,7 @@ fn amrnb_eight_pulses(indices, big, edit x y)
   static for (source, target, value) in [(p0, p4, p1), (p2, p6, p5)]
     source, target, value = amrnb_pulse_triplet(code)?
     drop(code)
-    at +%= 2
+    at += 2
     invoke read_u16_order(indices, at, big, code) ?
   p3, p7 = amrnb_last_pair(code)?
   static for (offset, source, target) in [(0, p0, p4), (1, p1, p5), (2, p2, p6), (3, p3, p7)]

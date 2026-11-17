@@ -2,11 +2,13 @@ import ../avutil/time/time.vive
 
 places: word
 
+arithmetic wrapping
+
 # Both FFplay's SDL period and the WAV demuxer's target packet use powers of two.
 private fn play_floor_power(n, edit value)
   value = 1
   loop:
-  next = value <<% 1
+  next = value << 1
   if next <= n
     value = next
     goto loop
@@ -16,7 +18,7 @@ fn play_audio_layout(rate channels) -> period packet_frames align
   v = 0
   divmod(n, rem, rate, 30) ?
   play_floor_power(n, edit v)?
-  v <<%= 1
+  v <<= 1
   if v < 512
     v = 512
   # SDL_AudioSpec.samples is an unsigned 16-bit value.
@@ -26,7 +28,7 @@ fn play_audio_layout(rate channels) -> period packet_frames align
   play_floor_power(n, edit v)?
   packet_frames = v
   period = block
-  align = channels *% 2
+  align = channels * 2
 
 # A startup WAVE seek is in audio frame units. FFmpeg rescales the requested
 # microseconds to the stream clock, rounding halfway away from zero.
@@ -45,9 +47,9 @@ fn play_wave_seek_bound(target samples packet) -> actual
   guard 0 < packet
   if target > samples
     if samples != 0
-      last = samples -% 1
+      last = samples - 1
       divmod(index, rest, last, packet) ?
-      return index *% packet
+      return index * packet
     return 0
   actual = target
 
@@ -63,8 +65,8 @@ fn play_event_range(edit tick fn fd, start duration) -> decision
     guard field <= 0x7fffffffffffffff
   guard duration == 0xffffffffffffffff -> inside, bounded
   bounded:
-  guard duration <= (0x7fffffffffffffff -% start)
-  end = start +% duration
+  guard duration <= (0x7fffffffffffffff - start)
+  end = start + duration
   one = 1
   million = 1000000
   invoke av_compare_ts(tick, fd, fn, end, one, million, comparison) ?
@@ -86,9 +88,9 @@ fn play_audio_tick(at available request period rate) -> taken after clock_us
   count = request
   if request > available
     count = available
-  guard count <= (0x7fffffffffffffff -% at)
-  stop = at +% count
-  frames = stop -% period *% 2
+  guard count <= (0x7fffffffffffffff - at)
+  stop = at + count
+  frames = stop - period * 2
   scale = 1000000
   rounding = 5
   clock_us = av_rescale_rnd(frames, scale, rate, rounding)?
@@ -103,10 +105,9 @@ fn play_audio_drain(eof taken waited) -> next done
   stop = 0
   guard taken == 0, eof == 1 else publish
   value = waited
-  guard value < 2 else completed
-  value +%= 1
-  guard value == 2 else publish
-  completed:
+  if value < 2
+    value += 1
+    guard value == 2 else publish
   stop = 1
   publish:
   return value, stop

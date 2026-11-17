@@ -169,13 +169,15 @@ fn ogg_stream_page(strict expected pending ended flags seq) -> next skip eos
   skip = out
   eos = (flags & 4) >> 2
 
+arithmetic wrapping
+
 # Write one portion of a packet. A zero-length terminator gets its own
 # continued page when exactly 65,025 bytes filled the preceding lacing table.
 fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next complete next_seq written
   n = src.len
   guard pos <= n, serial <= 0xffffffff, seq <= 0xffffffff, bos <= 1, eos <= 1
   guard granule <= 0x7fffffffffffffff
-  left = n -% pos
+  left = n - pos
   if left >= 65025
     count = 255
     tail = 255
@@ -184,27 +186,27 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
     done = 0
     goto flags
   divmod(count, tail, left, 255) ?
-  count +%= 1
+  count += 1
   payload = left
   g = granule
   done = 1
   flags:
   if pos == 0
-    f = bos <<% 1
+    f = bos << 1
     goto last
   f = 1
   last:
   if done != 0
-    octet = eos <<% 2
-    f +%= octet
-  head = count +% 27
-  total = head +% payload
+    octet = eos << 2
+    f += octet
+  head = count + 27
+  total = head + payload
   cap = dst.len
   guard total <= cap
   i = 0
   laces:
-  at = i +% 27
-  i +%= 1
+  at = i + 27
+  i += 1
   if i != count
     dst[at] = 255
     goto laces
@@ -214,8 +216,8 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
   while out != total
     octet = src[p]
     dst[out] = octet
-    p +%= 1
-    out +%= 1
+    p += 1
+    out += 1
   next_seq = ogg_seal_page(edit dst, total, serial, seq, f, g, count)?
   next = p
   complete = done
@@ -225,7 +227,7 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
 fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next
   let crc
   cap = dst.len
-  guard total <= cap, count <= 255, (count +% 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
+  guard total <= cap, count <= 255, (count + 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
   guard flags <= 7
   dst.u32le[0] = 0x5367674f
   dst[4] = 0
@@ -234,4 +236,4 @@ fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> nex
   dst[26] = count
   crc = ogg_crc(dst, total)?
   dst.u32le[22] = crc
-  next = (seq +% 1) & 0xffffffff
+  next = (seq + 1) & 0xffffffff

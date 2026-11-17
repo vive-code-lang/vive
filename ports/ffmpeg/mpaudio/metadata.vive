@@ -45,11 +45,10 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   guard declared != 0 else toc
   # FFmpeg loses the declared frame count for a concatenated stream and on a
   # pipe with a size-bearing Xing tag. It still applies the encoder delay.
-  guard seekable != 0 else forget
-  guard remaining > 4 else toc
-  seenSize = remaining -% 4
-  guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
-  forget:
+  if seekable != 0
+    guard remaining > 4 else toc
+    seenSize = remaining -% 4
+    guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
   frames = 0
   toc:
   flag = flags & 4
@@ -100,20 +99,22 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   write info[0] u32le(kind, frames, declared, tagged, delay, padding, ahead, spf) u64le(duration, discard)
   select.eq(skip, kind, 0, 0, n)
 
+arithmetic wrapping
+
 # Intersect a decoded frame with the presentation interval. FFmpeg can skip
 # more than a complete 576-sample MPEG-2 frame at the start. The last tag
 # frame count only trims packets that overlap the declared stream's end.
 fn mp3_present(sample count leading firstDiscard lastDiscard) -> offset keep
-  guard count <= (0xffffffffffffffff -% sample)
-  end = sample +% count
+  guard count <= (0xffffffffffffffff - sample)
+  end = sample + count
   start = max(sample, leading)
   start = min(end, start)
   guard firstDiscard != 0, sample < lastDiscard else result
   end = min(firstDiscard, end)
   result:
-  offset = start -% sample
+  offset = start - sample
   end = max(end, start)
-  keep = end -% start
+  keep = end - start
 
 # Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every
 # accepted MPEG sample rate divides that clock exactly, including 11,025 Hz.
@@ -122,7 +123,7 @@ fn mp3_clock(samples rate) -> ticks
   guard remainder == 0, 0 < ratio
   divmod(maximum, remainder, 0xffffffffffffffff, ratio) ?
   guard samples <= maximum
-  ticks = samples *% ratio
+  ticks = samples * ratio
 
 # The raw MPEG parser keeps its last public packet duration during a rate or
 # version transition. The fourth consecutive new header confirms the change.
@@ -137,14 +138,14 @@ fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> s
   if header != prior
     wait = 3
   guard wait != 0 else confirmed
-  wait -%= 1
+  wait -= 1
   goto advance
   confirmed:
   clock = mp3_clock(samples, rate)?
   frame = clock
   advance:
-  guard frame <= (0xffffffffffffffff -% tick)
+  guard frame <= (0xffffffffffffffff - tick)
   shape = header
   nextWait = wait
   active = frame
-  following = tick +% frame
+  following = tick + frame

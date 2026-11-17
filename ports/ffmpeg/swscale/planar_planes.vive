@@ -1,12 +1,14 @@
 places: word
 
+arithmetic wrapping
+
 # Match the checked Y4M/FFmpeg image-size envelope without imposing a
 # per-axis 8192 limit on legal long, narrow pictures.
 fn sws_planar_shape(w h)
   let a
   guard 0 < w, 0 < h, w <= 2147483647, h <= 2147483647
-  a = w +% 128
-  a = a *% (h +% 128)
+  a = w + 128
+  a = a * (h + 128)
   guard a <= 268435455
 
 # The three input views and output view each start at their own lowest physical
@@ -19,13 +21,13 @@ fn sws_plane_extent(length, edit stride, row h) -> first extent
   goto verify
   negative:
   guard 0x8000000000000000 < stride
-  mag = 0 -% stride
+  mag = 0 - stride
   verify:
   guard row <= mag, row <= length
-  n = length -% row
+  n = length - row
   divmod(n, rem, n, mag) ?
-  rest = h -% 1
+  rest = h - 1
   guard rest <= n
-  last = rest *% mag
+  last = rest * mag
   select.lt(first, stride, 0x8000000000000000, 0, last)
-  extent = last +% row
+  extent = last + row

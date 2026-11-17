@@ -34,22 +34,20 @@ fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_st
     i +%= 1
     shift +%= 7
     goto scan
-  guard i == 9 else finish
-  guard b <= 1
-  finish:
+  if i == 9
+    guard b <= 1
   chunk = b <<% shift
   version +%= chunk
   if version != expected
     bool-set(unsupported, true)
     fail
-  guard mode != 0 else done
-  # The offset is the size of the decoded version, even when its wire form
-  # contained redundant continuation bytes.
-  uuid_start = 1
-  high = version >> 7
-  while high != 0
-    uuid_start +%= 1
-    high >>= 7
-  uuid_end = uuid_start +% 16
-  guard uuid_end <= length
-  done:
+  if mode != 0
+    # The offset is the size of the decoded version, even when its wire form
+    # contained redundant continuation bytes.
+    uuid_start = 1
+    high = version >> 7
+    while high != 0
+      uuid_start +%= 1
+      high >>= 7
+    uuid_end = uuid_start +% 16
+    guard uuid_end <= length

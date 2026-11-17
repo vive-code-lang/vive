@@ -2,36 +2,38 @@ import predict.vive
 
 places: word
 
+arithmetic wrapping
+
 # One dimension of the inverse Walsh-Hadamard or fixed-point inverse DCT.
 private fn vp8_butterfly(edit a b c d, walsh)
   if walsh != 0
-    p = a +% d
-    q = b +% c
-    r = b -% c
-    s = a -% d
-    a = p +% q
-    b = s +% r
-    c = p -% q
-    d = s -% r
+    p = a + d
+    q = b + c
+    r = b - c
+    s = a - d
+    a = p + q
+    b = s + r
+    c = p - q
+    d = s - r
     return
-  p = a +% c
-  q = a -% c
-  r = b *% 35468
+  p = a + c
+  q = a - c
+  r = b * 35468
   sar(r, r, 16, 64)
-  u = d *% 20091
+  u = d * 20091
   sar(u, u, 16, 64)
-  u +%= d
-  r -%= u
-  s = b *% 20091
+  u += d
+  r -= u
+  s = b * 20091
   sar(s, s, 16, 64)
-  s +%= b
-  v = d *% 35468
+  s += b
+  v = d * 35468
   sar(v, v, 16, 64)
-  s +%= v
-  a = p +% s
-  b = q +% r
-  c = q -% r
-  d = p -% s
+  s += v
+  a = p + s
+  b = q + r
+  c = q - r
+  d = p - s
 
 private fn vp8_transform(block:mutbytes, walsh)
   pass = 0
@@ -40,36 +42,38 @@ private fn vp8_transform(block:mutbytes, walsh)
     i = 0
     repeat
       if pass == 0
-        start = i <<% 1
+        start = i << 1
         step = 8
         goto read
-      start = i <<% 3
+      start = i << 3
       step = 2
       read:
       at = start
       static for field in [a, b, c]
         field = block.u16le[at]
-        at +%= step
+        at += step
       d = block.u16le[at]
       static for field in [a, b, c, d]
         sext(field, field, 16)
       vp8_butterfly(edit a, edit b, edit c, edit d, walsh)?
       if pass != 0
         static for field in [a, b, c, d]
-          field +%= round
+          field += round
         static for field in [a, b, c, d]
           sar(field, field, 3, 64)
       static for field in [a, b, c, d]
         field &= 65535
       static for field in [d, c]
         block.u16le[at] = field
-        at -%= step
+        at -= step
       block.u16le[at] = b
       block.u16le[start] = a
-      i +%= 1
+      i += 1
     until i >= 4
-    pass +%= 1
+    pass += 1
   until pass >= 2
+
+arithmetic checked
 
 # The DSP callback consumes its coefficients as it adds the residual to the
 # predictor. A DC-only callback consumes just the first coefficient.

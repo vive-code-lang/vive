@@ -2,6 +2,8 @@ import clock.vive
 
 places: word
 
+arithmetic wrapping
+
 # Port of FFmpeg 8.1.1 libswresample/resample_template.c, S16P and S32P.
 # Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
 # start and row are byte offsets into a planar input and a bank of signed Q15 taps.
@@ -10,9 +12,9 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big) -> dot
   odd = 0
   i = 0
   repeat
-    offset = i *% unit
-    a = start +% offset
-    b = row +% offset
+    offset = i * unit
+    a = start + offset
+    b = row + offset
     if unit == 2
       if big == 0
         x = src.u16le[a]
@@ -34,39 +36,39 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big) -> dot
     sext(x, x, 32)
     sext(w, w, 32)
     multiply:
-    x *%= w
+    x *= w
     if (i & 1) == 0
-      even +%= x
+      even += x
       goto advance
-    odd +%= x
+    odd += x
     advance:
-    i +%= 1
+    i += 1
   until i >= taps
   # The scalar common kernel sign-extends its two int32 accumulators before adding them.
   if unit == 2
     static for field in [even, odd]
       sext(field, field, 32)
-  dot = even +% odd
+  dot = even + odd
 
 # Signed division truncates toward zero. FFmpeg's S16 scales the unsigned
 # accumulator difference before division; S32 divides its signed difference first.
 private fn swr_int_interpolate(a b fraction denom unit) -> out
-  delta = b -% a
+  delta = b - a
   if unit == 2
     sext(delta, delta, 32)
-    delta *%= fraction
+    delta *= fraction
   sar(sign, delta, 63, 64)
   delta ^= sign
-  delta -%= sign
+  delta -= sign
   divmod(q, rem, delta, denom) ?
   q ^= sign
-  q -%= sign
+  q -= sign
   if unit == 2
-    q = a +% q
+    q = a + q
     sext(out, q, 32)
     return
-  q *%= fraction
-  out = a +% q
+  q *= fraction
+  out = a + q
 
 # Each call processes one channel. Every channel starts with the same phase
 # and fraction. The caller commits the returned cursor after the final plane.
@@ -79,14 +81,14 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
   guard count != 0 else finish
   i = 0
   repeat
-    start = source *% unit
-    row = index *% stride *% unit
+    start = source * unit
+    row = index * stride * unit
     a = swr_int_dot(src, bank, start, row, taps, unit, big)?
     if linear == 0
       value = a
       goto scale
-    offset = stride *% unit
-    row +%= offset
+    offset = stride * unit
+    row += offset
     b = swr_int_dot(src, bank, start, row, taps, unit, big)?
     value = swr_int_interpolate(a, b, f, denom, unit)?
     drop(b)
@@ -94,11 +96,11 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
     drop(a)
     if unit == 2
       sar(value, value, 15, 64)
-      bias = value +% 32768
+      bias = value + 32768
       if bias > 65535
         sar(sign, value, 63, 64)
         value = sign ^ 32767
-      offset = i <<% 1
+      offset = i << 1
       value &= 65535
       if big == 0
         dst.u16le[offset] = value
@@ -106,11 +108,11 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
       dst.u16be[offset] = value
       goto advance
     sar(value, value, 30, 64)
-    bias = value +% 0x80000000
+    bias = value + 0x80000000
     if bias > 0xffffffff
       sar(sign, value, 63, 64)
       value = sign ^ 0x7fffffff
-    offset = i <<% 2
+    offset = i << 2
     value &= 0xffffffff
     if big == 0
       dst.u32le[offset] = value
@@ -119,7 +121,7 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
     advance:
     drop(value)
     swr_fir_step(edit source, edit index, edit f, denom, step, remainder, phases)?
-    i +%= 1
+    i += 1
   until i >= count
   finish:
   return source, index, f

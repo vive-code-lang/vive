@@ -151,32 +151,33 @@ private fn release(take item)
   unpack(item, handle)
   invoke discard(handle) either
 
+arithmetic wrapping
+
 fn pcm_codec_frame(job kind requested channels count encode) -> status
   let code item
   unit = kind & 15
-  minimum = channels *% unit
+  minimum = channels * unit
   if channels != 0
     guard kind == requested else mismatch
     if encode != 0
       frames = count
-      bytes = frames *% minimum
+      bytes = frames * minimum
       guard bytes <= 0x7fffffff -> setup, too_large
     divmod(frames, remainder, count, minimum) ?
-    guard frames == 0 else decoded
-    guard count == 0 else short_packet
-    decoded:
-    bytes = count -% remainder
+    if frames == 0
+      guard count == 0 else short_packet
+    bytes = count - remainder
     setup:
     if (kind & 64) != 0
       planes = channels
       lanes = frames
       goto spans
     planes = 1
-    lanes = frames *% channels
+    lanes = frames * channels
     spans:
-    span = lanes *% unit
+    span = lanes * unit
     if unit == 3
-      native_span = lanes *% 4
+      native_span = lanes * 4
       goto reserve
     native_span = span
     reserve:
@@ -191,8 +192,8 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
     drop(code)
     invoke copy_plane(item, i, offset, span, native_span, ..) else conversion_error
     if code == 0
-      offset +%= span
-      i +%= 1
+      offset += span
+      i += 1
       goto copy
       complete:
       invoke deliver(item) either

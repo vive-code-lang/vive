@@ -58,9 +58,8 @@ private fn failed_progress(h)
 fn wv_receive(job, packet:bytes, declared invalid external) -> result
   let frame:WavPackFrame, extent valid rc coded channels pending
   total = packet.len
-  guard declared == total else short_packet
-  guard 32 >= total else header
-  short_packet:
+  if declared == total
+    guard 32 >= total else header
   return invalid
   header:
   samples = packet.u32le[20]

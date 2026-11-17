@@ -368,7 +368,8 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {}) : Except String Source.Declaration := do
+    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
+    (arithmetic : WordArithmetic := .checked) : Except String Source.Declaration := do
   let sig := h.declaration.procedure.get!.frame
   let tokens ← if h.expression.isEmpty then lexFrame path source firstLine else do
     let s := h.expression[0]!.toSite
@@ -379,7 +380,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let cleanup := fun (fields : List String) =>
     claimed.filter (fun p => ["word","bool"].contains p.ty && !fields.contains p.name) |>.map (·.name)
   let logical : LogicalExits := {
-    success := h.outputs.map (·.name), failure := h.failure
+    arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }

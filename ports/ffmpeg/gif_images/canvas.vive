@@ -75,12 +75,14 @@ private fn gif_display_y(ordinal height interlace) -> row
   at <<%= 1
   row = at +% 1
 
+arithmetic wrapping
+
 private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   n = indices.len
   size = palette.len
   guard size == 1024
   size = dst.len
-  at = n <<% 2
+  at = n << 2
   guard at <= size
   x = 0
   at = 0
@@ -88,31 +90,31 @@ private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   opaque:
   guard x < n else done
   index = indices[x]
-  pos = index <<% 2
+  pos = index << 2
   color = palette.u32le[pos]
   dst.u32le[at] = color
-  x +%= 1
-  at +%= 4
+  x += 1
+  at += 4
   goto opaque
   overlay:
   guard x < n else done
   index = indices[x]
   if index != alpha
-    pos = index <<% 2
+    pos = index << 2
     color = palette.u32le[pos]
     dst.u32le[at] = color
-  x +%= 1
-  at +%= 4
+  x += 1
+  at += 4
   goto overlay
   done:
 
 fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace, indices palette:bytes, alpha)
   let y at
   y = gif_display_y(ordinal, height, interlace)?
-  absolute = top +% y
+  absolute = top + y
   n = canvas.len
-  dx = left <<% 2
-  bytes = width <<% 2
+  dx = left << 2
+  bytes = width << 2
   at = byte_row_offset(first, n, pitch, absolute, dx, bytes)?
   invoke gif_expand_row(indices[0,width], .., canvas[at,bytes]) ?
 

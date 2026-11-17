@@ -93,15 +93,14 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
       # Literal pixels already have the destination byte order. Copy complete
       # eight-byte words and finish the short tail, including incomplete RGB triples.
       copies = pixels
-      guard copies >= 8 else literal_tail
-      repeat
-        bytes.read(color, src, source, u64le) ?
-        bytes.write(dst, at, u64le, color) ?
-        source +%= 8
-        at +%= 8
-        copies -%= 8
-      until 8 > copies
-      literal_tail:
+      if copies >= 8
+        repeat
+          bytes.read(color, src, source, u64le) ?
+          bytes.write(dst, at, u64le, color) ?
+          source +%= 8
+          at +%= 8
+          copies -%= 8
+        until 8 > copies
       guard copies != 0 else advance
       literal_byte:
       bytes.load(color, src, source) ?

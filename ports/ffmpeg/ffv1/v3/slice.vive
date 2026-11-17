@@ -6,6 +6,8 @@ places: word
 places cfg src:bytes
 places dst rc:mutbytes
 
+arithmetic wrapping
+
 # Header words hold sx, sy, (sw-1), (sh-1), two quant-table indices,
 # optional alpha table, picture structure and pixel aspect ratio. Geometry
 # is derived in words 10..13, never taken from an unchecked packet offset.
@@ -22,15 +24,15 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
     field:
     ffv3_field(src, edit dst, edit rc, table, edit state, header, write, zero, off)?
     advance:
-    off +%= 4
+    off += 4
   read cfg[36] u32le(nx, ny)
-  nx +%= 1
-  ny +%= 1
+  nx += 1
+  ny += 1
   read header[0] u32le(sx, sy, sw, sh)
-  sw +%= 1
-  sh +%= 1
-  sw +%= sx
-  sh +%= sy
+  sw += 1
+  sh += 1
+  sw += sx
+  sh += sy
   guard sw <= nx, sh <= ny
   n = cfg.u32le[44]
   static for index in [16, 20]
@@ -44,10 +46,10 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
   static for field in [width, height]
     guard field <= 0x7fffffff
   static for (source, target, value, field) in [(width, sx, x, nx), (height, sy, y, ny), (width, sw, w, nx), (height, sh, h, ny)]
-    tmp = source *% target
+    tmp = source * target
     divmod(value, rem, tmp, field) ?
-  w -%= x
-  h -%= y
+  w -= x
+  h -= y
   guard 0 < w, 0 < h
   write header[40] u32le(x, y, w, h)
 
@@ -74,15 +76,17 @@ fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
   select.le(term, micro, 1, 0, 1)
   if write != 0
     invoke ffv3_finish(dst, rc, term, at) ?
-    pos = at <<% 3
+    pos = at << 3
     return
   if term != 0
     prob = 129
     invoke ffv3_get_prob(src, rc, prob, bit) ?
   at = rc.u32le[8]
   guard 1 <= at
-  at -%= 1
-  pos = at <<% 3
+  at -= 1
+  pos = at << 3
+
+arithmetic checked
 
 fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
   let bit

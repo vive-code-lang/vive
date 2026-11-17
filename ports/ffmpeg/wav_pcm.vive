@@ -5,6 +5,8 @@ private fn pcm_bytes(bits) -> width
     fail
   return bits >> 3
 
+arithmetic wrapping
+
 # U8 is biased by 128. Signed samples share the high bits of the S32 word,
 # so widening preserves magnitude and narrowing discards only low bits.
 fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
@@ -17,8 +19,8 @@ fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
   guard tail == 0
   divmod(slots, tail, room, dst_width) ?
   guard samples <= slots
-  src_shift = 32 -% src_bits
-  dst_shift = 32 -% dst_bits
+  src_shift = 32 - src_bits
+  dst_shift = 32 - dst_bits
   from = 0
   to = 0
   while from != n
@@ -34,8 +36,8 @@ fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
       goto scale
     sample = src.u32le[from]
     scale:
-    sample <<%= src_shift
-    sample >>%= dst_shift
+    sample <<= src_shift
+    sample >>= dst_shift
     if dst_width == 1
       sample ^= 128
       dst[to] = sample
@@ -48,6 +50,6 @@ fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
       goto advance
     dst.u32le[to] = sample
     advance:
-    from +%= src_width
-    to +%= dst_width
+    from += src_width
+    to += dst_width
   written = to

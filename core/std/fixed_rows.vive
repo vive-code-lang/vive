@@ -58,16 +58,15 @@ fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
 fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector<W,T> ! width
   let size, data:Vector<T>
   shape = &width
-  invoke fixed_width(shape, size) else held
-  drop(shape)
-  mulhi(high, size, capacity)
-  guard high == 0 else refused
-  cap = size *% capacity
-  buffer.init(data, cap) else refused
-  rows = 0
-  pack(table, data, ..)
-  return
-  held:
+  if try invoke fixed_width(shape, size)
+    drop(shape)
+    mulhi(high, size, capacity)
+    guard high == 0 else refused
+    cap = size *% capacity
+    buffer.init(data, cap) else refused
+    rows = 0
+    pack(table, data, ..)
+    return
   drop(shape)
   refused:
   fail
@@ -82,36 +81,32 @@ fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.
 fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
   let count size, width, data:ref<Vector<T>>
   invoke row_vector_len(table, count) ?
-  guard index < count else invalid
-  invoke row_vector_width(..) ?
-  invoke fixed_width(width, size) else held
-  drop(width)
-  offset = index *% size
-  data = &table.storage
-  slice.open(view, data, offset, size) else no_view
-  drop(data)
-  return
-  no_view:
-  drop(data)
-  fail
-  held:
-  drop(width)
-  invalid:
+  if index < count
+    invoke row_vector_width(..) ?
+    if try invoke fixed_width(width, size)
+      drop(width)
+      offset = index *% size
+      data = &table.storage
+      if try slice.open(view, data, offset, size)
+        drop(data)
+        return
+      drop(data)
+      fail
+    drop(width)
   fail
 
 fn row_vector_capacity<W,T>(edit table) -> n
   let size, storage:ref<Vector<T>>
   width = &table.width
-  invoke fixed_width(width, size) else held
-  drop(width)
-  if size != 0
-    storage = &table.storage
-    buffer.capacity(cap, storage)
-    drop(storage)
-    divmod(n, unused, cap, size) ?
-    return
-  return 18446744073709551615
-  held:
+  if try invoke fixed_width(width, size)
+    drop(width)
+    if size != 0
+      storage = &table.storage
+      buffer.capacity(cap, storage)
+      drop(storage)
+      divmod(n, unused, cap, size) ?
+      return
+    return 18446744073709551615
   drop(width)
   fail
 

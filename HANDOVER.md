@@ -32,7 +32,8 @@ Issue#433 is closed; broader language and minimum2x gates remain open.
 Peer byte-pattern/guard and shared-kernel work through `251b223ef` is merged
 at `d6665cdd9`, retaining both parallel draft223 additions in pairedD225/C237.
 Current local tools remain built atfe3; do not attribute later byte-pattern
-source to that build. Peer lexical-arithmetic work owns its separate edition.
+source to that build. Peer lexical-arithmetic/structured-branch work through `8d9ec8a89` is also
+integrated into D225/C237; local runtime remains pinned tofe3.
 [Alias replay evidence](docs/research/results/owning-provider-alias-linux-20261117.json)
 is release/download/restore and saved-reader verified.
 

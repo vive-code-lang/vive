@@ -34,13 +34,11 @@ private fn take_collection(take registry, edit selector) -> tables:slots<Table>,
 
 private fn finish_change(take tables:slots<Table>, edit selector, take table:Table, changed) -> registry ! registry
   # The slot came from take_collection. Restore it even if the row operation refused.
-  slots.put(tables, selector, table) else invalid
-  pack(registry, tables)
-  guard changed == 1 else failed
-  return
-  failed:
-  fail
-  invalid:
+  if try slots.put(tables, selector, table)
+    pack(registry, tables)
+    if changed == 1
+      return
+    fail
   fault()
 
 signature collection_signature(edit registry, edit selector handle, edit input:owner)
@@ -69,25 +67,21 @@ fn collection_delete(edit registry, edit selector handle)
 fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
   let table:ref<Table>
   tables = &registry.tables
-  slots.borrow(table, tables, selector) else missing
-  invoke table_get(..) else missing_field
-  drop table, tables
-  return
-  missing_field:
-  drop(table)
-  missing:
+  if try slots.borrow(table, tables, selector)
+    if try invoke table_get(..)
+      drop table, tables
+      return
+    drop(table)
   drop(tables)
   fail
 
 fn collection_next(edit registry:ref<Registry>, selector start field filtered filter_field expected) -> handle present value
   let table:ref<Table>
   tables = &registry.tables
-  slots.borrow(table, tables, selector) else missing
-  invoke table_next(..) else exhausted
-  drop table, tables
-  return
-  exhausted:
-  drop(table)
-  missing:
+  if try slots.borrow(table, tables, selector)
+    if try invoke table_next(..)
+      drop table, tables
+      return
+    drop(table)
   drop(tables)
   fail

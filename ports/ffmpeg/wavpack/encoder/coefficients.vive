@@ -37,13 +37,15 @@ private fn write_weight(dst:mutbytes, pos, edit passes:mutbytes, at big)
   value &= 0xffffffff
   write_u32_order(passes, at, big, value)?
 
+arithmetic wrapping
+
 # The first record names the passes in encode order. The following record
 # omits trailing zero weights. Restore every quantized weight before running
 # the compressor's predictor so its history agrees with the decoder.
 fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   let l r value delta
   guard count <= 16, 16 <= stride, stride <= 0xffffffff
-  n = count *% stride
+  n = count * stride
   extent = passes.len
   guard n <= extent
   mono = flags & 0x40000004
@@ -51,13 +53,13 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   last = count
   search:
   guard last != 0 else lengths
-  index = last -% 1
-  row = index *% stride
-  addr = row +% 8
+  index = last - 1
+  row = index * stride
+  addr = row + 8
   l = read_weight(passes, addr, big)?
   if l == 0
     if channels != 1
-      addr +%= 4
+      addr += 4
       r = read_weight(passes, addr, big)?
       guard r == 0 else found_right
       drop(r)
@@ -68,9 +70,9 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
     drop(r)
   drop(l)
   lengths:
-  at = (count +% 1 & 0xfffffffe) +% 2
-  weight = last *% channels
-  total = at +% 2 +% (weight +% 1 & 0xfffffffe)
+  at = (count + 1 & 0xfffffffe) + 2
+  weight = last * channels
+  total = at + 2 + (weight + 1 & 0xfffffffe)
   extent = dst.len
   guard total <= extent
   wv_short_record(dst, 0, 2, count)?
@@ -78,35 +80,35 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   index = 0
   pos = 2
   while index < count
-    row = index *% stride
+    row = index * stride
     invoke read_u32_order(passes, row, big, delta) ?
-    addr = row +% 4
+    addr = row + 4
     invoke read_u32_order(passes, addr, ..) ?
-    n = value +% 5 & 31
-    row = delta <<% 5
+    n = value + 5 & 31
+    row = delta << 5
     n |= row
     dst.u8[pos] = n
     drop value, delta
-    pos +%= 1
-    index +%= 1
+    pos += 1
+    index += 1
   if pos != at
     dst.u8[pos] = 0
-  pos = at +% 2
+  pos = at + 2
   index = 0
   while index < count
-    row = index *% stride
-    addr = row +% 8
+    row = index * stride
+    addr = row + 8
     if index < last
       write_weight(dst, pos, edit passes, addr, big)?
-      pos +%= 1
+      pos += 1
       guard channels != 1 else advance
-      addr +%= 4
+      addr += 4
       write_weight(dst, pos, edit passes, addr, big)?
-      pos +%= 1
+      pos += 1
       goto advance
     passes.u64le[addr] = 0
     advance:
-    index +%= 1
+    index += 1
   if pos != total
     dst.u8[pos] = 0
   used = total

@@ -22,34 +22,36 @@ private fn put(data:mutbytes, at unit v)
     return
   data.u16le[at] = v
 
+arithmetic wrapping
+
 # [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
 private fn six(data, at step unit) -> out
   let a b
-  j = at +% step
+  j = at + step
   a = sample(data, at, unit)?
   b = sample(data, j, unit)?
-  total = a +% b
-  total *%= 20
+  total = a + b
+  total *= 20
   drop a, b
-  i = at -% step
-  j +%= step
+  i = at - step
+  j += step
   a = sample(data, i, unit)?
   b = sample(data, j, unit)?
-  a +%= b
-  a *%= 5
-  total -%= a
+  a += b
+  a *= 5
+  total -= a
   drop a, b
-  i -%= step
-  j +%= step
+  i -= step
+  j += step
   a = sample(data, i, unit)?
   b = sample(data, j, unit)?
-  total +%= a
-  out = total +% b
+  total += a
+  out = total + b
 
 private fn clipped(edit v, shift maximum) -> out
-  bias = shift -% 1
-  bias = 1 <<% bias
-  v +%= bias
+  bias = shift - 1
+  bias = 1 << bias
+  v += bias
   sar(v, v, shift, 32)
   cap = min(v, maximum)
   select.lt(out, v, 0x8000000000000000, cap, 0)
@@ -59,6 +61,8 @@ private fn half(data, at step unit maximum) -> v
   shift = 5
   raw = six(data, at, step, unit)?
   v = clipped(edit raw, shift, maximum)?
+
+arithmetic checked
 
 private fn axis(data, at step unit maximum phase) -> out
   let a b
@@ -105,24 +109,26 @@ private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> ou
   a = a +% b +% 1
   out = a >> 1
 
+arithmetic wrapping
+
 # Describe the active rectangle in a signed-stride view, without overflowing
 # a stride product before the extent is validated.
 private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
   size = plane.len
   guard size >= width_bytes
-  room = size -% width_bytes
-  last = rows -% 1
+  room = size - width_bytes
+  last = rows - 1
   divmod(limit, rem, room, last) ?
-  pitch = 0 -% stride
+  pitch = 0 - stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   guard limit >= pitch
-  last -%= top
+  last -= top
   select.lt(top, stride, 0x8000000000000000, top, last)
-  out = top *% pitch +% left
+  out = top * pitch + left
 
 private fn format(side depth) -> unit
   guard 14 >= depth
-  mask = 1 <<% depth
+  mask = 1 << depth
   mask &= 0x5700
   guard mask != 0
   guard side != 4, side != 8 else done
@@ -133,13 +139,13 @@ private fn format(side depth) -> unit
 private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
   let v
   column = unit
-  rows = side +% 5
-  cap = rows *% side *% 4
+  rows = side + 5
+  cap = rows * side * 4
   dst = sums.len
   if dst >= cap
     y = 0
     dst = 0
-    first = at -% stride -% stride
+    first = at - stride - stride
     repeat
       pos = first
       x = 0
@@ -148,12 +154,12 @@ private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
         v &= 0xffffffff
         sums.u32le[dst] = v
         drop(v)
-        dst +%= 4
-        pos +%= unit
-        x +%= 1
+        dst += 4
+        pos += unit
+        x += 1
       until x >= side
-      first +%= stride
-      y +%= 1
+      first += stride
+      y += 1
     until y >= rows
     return
   fail
@@ -167,6 +173,8 @@ private fn store_chunk(data:mutbytes, at chunk v)
     data.u32le[at] = v
     return
   data.u64le[at] = v
+
+arithmetic checked
 
 # A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
 # within each lane when shifting right, regardless of the neighboring sample.
@@ -204,6 +212,8 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
     row +%= 1
   until row >= side
 
+arithmetic wrapping
+
 fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
   let unit at v
   unit = format(side, depth)?
@@ -211,18 +221,18 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
     select.eq(source, x, 0, 0, offset)
     select.eq(target, y, 0, 0, offset)
-  left *%= unit
-  cols = (cols +% side) *% unit
-  rows +%= side
+  left *= unit
+  cols = (cols + side) * unit
+  rows += side
   at = origin(src, stride, rows, cols, edit top, left)?
-  need = side *% side *% unit
+  need = side * side * unit
   size = prediction.len
   guard size >= need
-  dst = x +% y
+  dst = x + y
   if dst == 0
     zero = 0
     op = 0
-    dense = side *% unit
+    dense = side * unit
     transfer(src, edit prediction, at, zero, stride, dense, side, unit, op)?
     goto done
   if depth == 8
@@ -233,9 +243,8 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
     if x == 0
       qpel_u8_axis(src, prediction, at, stride, side, y, stride)?
       goto done
-    guard x != 2 else center8
-    guard y == 2 else corners
-    center8:
+    if x != 2
+      guard y == 2 else corners
     qpel_u8_sums(src, sums, at, stride, side)?
     mid = diagonal_precision()?
     qpel_u8_centers(src, prediction, sums, at, stride, side, x, y, mid)?
@@ -243,16 +252,15 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
     corners:
     qpel_u8_corners(src, prediction, at, stride, side, x, y)?
     goto done
-  row = side *% 4
-  mid = row *% 2
+  row = side * 4
+  mid = row * 2
   guard x != 0, y != 0 else start
-  guard x != 2 else prepare
-  guard y == 2 else start
-  prepare:
+  if x != 2
+    guard y == 2 else start
   horizontal_sums(src, sums, at, stride, unit, side)?
   start:
-  maximum = 1 <<% depth
-  maximum -%= 1
+  maximum = 1 << depth
+  maximum -= 1
   i = 0
   dst = 0
   repeat
@@ -262,16 +270,16 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
       v = interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y)?
       put(prediction, dst, unit, v)?
       drop(v)
-      pos +%= unit
-      dst +%= unit
-      mid +%= 4
-      j +%= 1
+      pos += unit
+      dst += unit
+      mid += 4
+      j += 1
     until j >= side
-    at +%= stride
-    i +%= 1
+    at += stride
+    i += 1
   until i >= side
   done:
-  return side *% side
+  return side * side
 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.
@@ -279,8 +287,8 @@ fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) 
   let unit at
   unit = format(side, depth)?
   guard 1 >= avg
-  width = side *% unit
-  need = width *% side
+  width = side * unit
+  need = width * side
   size = prediction.len
   guard size >= need
   top = 0
@@ -288,4 +296,4 @@ fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) 
   at = origin(dest, stride, side, width, edit top, left)?
   src = 0
   transfer(prediction, edit dest, src, at, width, stride, side, unit, avg)?
-  return side *% side
+  return side * side

@@ -89,9 +89,11 @@ fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bi
   done:
   return limit, bytes, br, b, s, f
 
+arithmetic wrapping
+
 fn dvd_send(samples spb block) -> blocks packet
   divmod(count, tail, samples, spb) ?
-  packet = count *% block +% 3
+  packet = count * block + 3
   blocks = count
 
 # Split this packet after its three-byte header into completion of the prior
@@ -99,20 +101,20 @@ fn dvd_send(samples spb block) -> blocks packet
 # FFmpeg's frame allocation fails before changing the private carry storage.
 fn dvd_receive(bytes carry block spb) -> samples prefix joined direct tail_at tail_size
   guard carry < block
-  total = bytes +% carry
+  total = bytes + carry
   divmod(count, rem, total, block) ?
-  want = block -% carry
+  want = block - carry
   head = min(bytes, want)
   select.eq(head, carry, 0, 0, head)
   assembled = head == want
-  whole = count -% assembled
-  at = whole *% block +% head
-  samples = count *% spb
+  whole = count - assembled
+  at = whole * block + head
+  samples = count * spb
   prefix = head
   joined = assembled
   direct = whole
   tail_at = at
-  tail_size = bytes -% at
+  tail_size = bytes - at
 
 # FFmpeg native channel masks in Blu-ray channel-assignment order. Zero codes
 # are reserved. The same table is used to encode the inverse mapping.
@@ -130,6 +132,8 @@ private table bd_bits u8
   0 16 20 24
 end
 
+arithmetic checked
+
 # stage counts the public context updates reached by the decoder: depth, rate,
 # layout, then bitrate. A malformed header preserves earlier stages' mutations.
 # The two-byte declared payload length does not govern stock decoding.
@@ -141,9 +145,8 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   layout = h >> 12 & 15
   static for field in [r, m, br, frames, used, eaten, level]
     field = 0
-  guard d != 16 else frequency
-  guard d == 24 else done
-  frequency:
+  if d != 16
+    guard d == 24 else done
   r = h >> 8 & 15
   invoke bd_rate(r) ?
   level = 1
@@ -194,9 +197,8 @@ fn bd_config(bits rate mask) -> tag frame
   guard layout <= 11
   seen = layout
   invoke bd_mask(seen) ?
-  guard seen != 0 else advance
-  guard seen != mask else found
-  advance:
+  if seen != 0
+    guard seen != mask else found
   layout +%= 1
   goto scan
   found:

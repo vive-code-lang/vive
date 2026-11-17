@@ -7,9 +7,8 @@ import ../../../core/std/signed_arithmetic.vive
 # a half sample down; the half-resolution one rounds it up.
 # The fractional result has a bias of two for the unsigned word ABI.
 fn amrwb_pitch(mode subframe index base:word) -> lag fraction_plus_two next_base:word
-  guard subframe != 0 else absolute
-  guard subframe == 2, mode != 0 else relative
-  absolute:
+  if subframe != 0
+    guard subframe == 2, mode != 0 else relative
   if mode <= 1
     if index < 116
       quarters = index +% 68

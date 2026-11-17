@@ -34,9 +34,8 @@ fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state 
     goto advance
   field = rolling & 0xffffffff
   invoke bmp_reverse32(field) ?
-  guard field >= 12 else reject
-  guard 200 < field else accepted
-  reject:
+  if field >= 12
+    guard 200 < field else accepted
   phase = 0
   advance:
   i +%= 1

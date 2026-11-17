@@ -5,6 +5,8 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # Consume one explicit Xiph or EBML lace descriptor. For EBML each value after
 # the first is a biased signed difference from the previous frame's length.
 private fn mkv_piece(src, mode index limit, edit pos size)
@@ -13,8 +15,8 @@ private fn mkv_piece(src, mode index limit, edit pos size)
     xiph_byte:
     guard pos < limit
     byte = src[pos]
-    pos +%= 1
-    size +%= byte
+    pos += 1
+    size += byte
     guard size <= 0x7fffffff
     guard byte == 255 -> xiph_byte, done
   guard mode == 3
@@ -23,19 +25,19 @@ private fn mkv_piece(src, mode index limit, edit pos size)
   ones = 0
   max = 8
   ebml_vint(src, pos, limit, max, edit v, edit w, edit ones)?
-  pos +%= w
+  pos += w
   if index == 0
     size = v
     goto check
-  bias = 1 <<% (w *% 7 -% 1)
-  bias -%= 1
+  bias = 1 << (w * 7 - 1)
+  bias -= 1
   if v < bias
-    delta = bias -% v
+    delta = bias - v
     guard delta <= size
-    size -%= delta
+    size -= delta
     goto check
-  delta = v -% bias
-  size +%= delta
+  delta = v - bias
+  size += delta
   check:
   guard size <= 0x7fffffff
   done:
@@ -45,9 +47,9 @@ private fn mkv_piece(src, mode index limit, edit pos size)
 private fn mkv_layout(src, start end mode align, edit count data)
   n = src.len
   guard start <= end, end <= n
-  span = end -% start
+  span = end - start
   guard span <= 0x7fffffff
-  mask = align -% 1
+  mask = align - 1
   data = start
   if mode == 0
     count = 1
@@ -58,9 +60,9 @@ private fn mkv_layout(src, start end mode align, edit count data)
   count = src[data]
   # Matroska lacing is for two or more frames, up to 256.
   guard 0 < count
-  count +%= 1
-  data +%= 1
-  span = end -% data
+  count += 1
+  data += 1
+  span = end - data
   if mode == 2
     divmod(size, residue, span, count) ?
     guard residue == 0
@@ -71,19 +73,19 @@ private fn mkv_layout(src, start end mode align, edit count data)
   total = 0
   size = 0
   index = 0
-  last = count -% 1
+  last = count - 1
   while index != last
     mkv_piece(src, mode, index, end, edit position, edit size)?
     residue = size & mask
     guard residue == 0
-    room = end -% position
+    room = end - position
     guard total <= room
-    room -%= total
+    room -= total
     guard size <= room
-    total +%= size
-    index +%= 1
-  room = end -% position
-  size = room -% total
+    total += size
+    index += 1
+  room = end - position
+  size = room - total
   residue = size & mask
   guard residue == 0
   data = position
@@ -98,14 +100,14 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   if channels == 0
     align = 1
     goto flags
-  align = channels *% 2
+  align = channels * 2
   flags:
   if mode != 0
     guard allow == 1
   count = 0
   data = 0
   mkv_layout(src, start, end, mode, align, edit count, edit data)?
-  needed = count *% 32
+  needed = count * 32
   cap = table.len
   guard needed <= cap
   guard duration != 0xffffffffffffffff, duration != 0 else fallback
@@ -115,55 +117,56 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   # Divide the product only after proving it is representable.
   divmod(max, residue, 0xffffffffffffffff, count) ?
   guard defaultNs <= max
-  total = defaultNs *% count
+  total = defaultNs * count
   divmod(total, residue, total, scale) ?
   time_range:
   guard total <= 0x7fffffffffffffff
   if time != 0x8000000000000000
-    guard time <= (0x7fffffffffffffff -% total)
+    guard time <= (0x7fffffffffffffff - total)
   rnd = 0
   at = data
-  read = start +% 1
+  read = start + 1
   static for field in [size, index, pos, before]
     field = 0
-  last = count -% 1
+  last = count - 1
   while index != count
     if index == last
-      size = end -% at
+      size = end - at
       goto emit
     if mode == 2
-      size = end -% data
+      size = end - data
       divmod(size, residue, size, count) ?
       goto emit
     mkv_piece(src, mode, index, data, edit read, edit size)?
     emit:
     # Floor the cumulative duration in source ticks, even when its product is wide.
-    step = index +% 1
+    step = index + 1
     after = av_rescale_rnd(total, step, count, rnd)?
-    dt = after -% before
+    dt = after - before
     guard time != 0x8000000000000000 else no_time
-    guard index != 0 else dated
-    # When the first duration is zero the demuxer loses the timestamp for
-    # subsequent laces; it cannot infer a new clock from their payload sizes.
-    guard total >= count else no_time
-    dated:
-    stamp = time +% before -% delay
+    if index != 0
+      # When the first duration is zero the demuxer loses the timestamp for
+      # subsequent laces; it cannot infer a new clock from their payload sizes.
+      guard total >= count else no_time
+    stamp = time + before - delay
     goto publish
     no_time:
     stamp = 0x8000000000000000
     publish:
     static for field in [at, size, stamp, dt]
       table.u64le[pos] = field
-      pos +%= 8
-    at +%= size
+      pos += 8
+    at += size
     before = after
     drop(after)
-    index +%= 1
+    index += 1
   out = count
 
 fn mkv_laces(src, start end mode channels allow time duration defaultNs scale, edit table:mutbytes) -> out
   noDelay = 0
   out = mkv_laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, noDelay, table)?
+
+arithmetic checked
 
 # Convert a signed BlockGroup DiscardPadding to the packet's two sample trims.
 # Stock demux applies a group's value to each lace. Initial codec priming

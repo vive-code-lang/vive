@@ -35,10 +35,9 @@ fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   let n
   cursor = &iter.cursor
   compact.len(n, cursor)
-  slice.open(view, cursor, 0, n) else refused
-  drop(cursor)
-  return
-  refused:
+  if try slice.open(view, cursor, 0, n)
+    drop(cursor)
+    return
   drop(cursor)
   fail
 
@@ -83,10 +82,9 @@ fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
 
 fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner
-  invoke vector_into_slice(inner, view) else refused
-  drop(inner)
-  return
-  refused:
+  if try invoke vector_into_slice(inner, view)
+    drop(inner)
+    return
   drop(inner)
   fail
 

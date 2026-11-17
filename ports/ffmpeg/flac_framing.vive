@@ -6,6 +6,8 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # RFC 9639 sections 8 and 9. Byte and bit positions are relative to src.
 private fn flac_uint(src, edit pos, octets) -> value
   at = pos
@@ -13,10 +15,10 @@ private fn flac_uint(src, edit pos, octets) -> value
   acc = 0
   repeat
     raw = src[at]
-    acc <<%= 8
-    acc +%= raw
-    at +%= 1
-    left -%= 1
+    acc <<= 8
+    acc += raw
+    at += 1
+    left -= 1
   until left == 0
   pos = at
   value = acc
@@ -53,10 +55,10 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header
   guard 0 < hz
   width = 3
   ch = bits_read(src, edit p, width)?
-  ch +%= 1
+  ch += 1
   width = 5
   bits = bits_read(src, edit p, width)?
-  bits +%= 1
+  bits += 1
   guard 4 <= bits
   return ch, hz, bits, bound, firstHeader
 
@@ -71,13 +73,13 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
   metadata:
   if (header & 128) == 0
     header = src[p]
-    p +%= 1
+    p += 1
     kind = header & 127
     guard 0 < kind, kind < 127
     width = 3
     len = flac_uint(src, edit p, width)?
-    guard len <= (n -% p)
-    p +%= len
+    guard len <= (n - p)
+    p += len
     drop(len)
     goto metadata
   static for (offset, source) in [(0, channels), (4, rate), (8, bps), (12, maxBlock)]
@@ -97,11 +99,11 @@ private fn flac_remainder(edit state, top mask polynomial)
   count = 8
   repeat
     carry = state & top
-    state <<%= 1
+    state <<= 1
     state &= mask
     if carry != 0
       state ^= polynomial
-    count -%= 1
+    count -= 1
   until count == 0
 
 private fn flac_crc8_entry(edit value)
@@ -125,8 +127,10 @@ fn flac_crc8(src, start stop) -> out
     octet = src[p]
     acc ^= octet
     flac_crc8_entry(edit acc)?
-    p +%= 1
+    p += 1
   out = acc
+
+arithmetic checked
 
 # The high bits select how many more zero bytes follow after this byte.
 # One checked table covers all eight positions in a slicing-by-eight update.

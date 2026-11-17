@@ -4,6 +4,8 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 # Source samples are tightly packed signed little-endian integers. Channels
 # 0..7 select an independent plane; 8 reads the difference and 9 the mid.
 private fn enc_pcm_at(src, at unit) -> value
@@ -18,7 +20,7 @@ private fn enc_pcm_at(src, at unit) -> value
   if unit == 3
     bytes.read(value, src, at, u24le) ?
     value ^= 0x800000
-    value -%= 0x800000
+    value -= 0x800000
     return
   bytes.read(value, src, at, u32le) ?
   sext(value, value, 32)
@@ -26,26 +28,25 @@ private fn enc_pcm_at(src, at unit) -> value
 private fn enc_sample(src, at mode unit) -> value
   let right
   if mode < 8
-    ix = mode *% unit
-    ix = at +% ix
+    ix = mode * unit
+    ix = at + ix
     return enc_pcm_at(src, ix, unit)?
   ix = at
   value = enc_pcm_at(src, ix, unit)?
-  ix +%= unit
-  invoke enc_pcm_at(src, ix, unit, right) else undo
-  if mode == 8
-    value -%= right
+  ix += unit
+  if try invoke enc_pcm_at(src, ix, unit, right)
+    if mode == 8
+      value -= right
+      return
+    value += right
+    sar(value, value, 1, 64)
     return
-  value +%= right
-  sar(value, value, 1, 64)
-  return
-  undo:
   drop(value)
   fail
 
 private fn enc_fold(edit value)
   sar(sign, value, 63, 64)
-  value <<%= 1
+  value <<= 1
   value ^= sign
 
 # Unsigned Rice totals for the five fixed predictors. Differences of order k
@@ -58,37 +59,37 @@ private fn enc_sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
     field = 0
   repeat
     invoke enc_sample(.., x) ?
-    a = x -% h0
-    b = a -% h1
-    c = b -% h2
-    d = c -% h3
+    a = x - h0
+    b = a - h1
+    c = b - h2
+    d = c - h3
     h0 = x
     h1 = a
     h2 = b
     h3 = c
     invoke enc_fold(x) ?
-    z0 +%= x
+    z0 += x
     select.le(z0, x, 0xfffffffe, z0, 0x8000000000000000)
     drop(x)
     guard i >= 1 else advance
     invoke enc_fold(a) ?
-    z1 +%= a
+    z1 += a
     select.le(z1, a, 0xfffffffe, z1, 0x8000000000000000)
     guard i >= 2 else advance
     invoke enc_fold(b) ?
-    z2 +%= b
+    z2 += b
     select.le(z2, b, 0xfffffffe, z2, 0x8000000000000000)
     guard i >= 3 else advance
     invoke enc_fold(c) ?
-    z3 +%= c
+    z3 += c
     select.le(z3, c, 0xfffffffe, z3, 0x8000000000000000)
     guard i >= 4 else advance
     invoke enc_fold(d) ?
-    z4 +%= d
+    z4 += d
     select.le(z4, d, 0xfffffffe, z4, 0x8000000000000000)
     advance:
-    at +%= stride
-    i +%= 1
+    at += stride
+    i += 1
   until i >= n
   return z0, z1, z2, z3, z4
 
@@ -97,30 +98,30 @@ private fn enc_sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
 # the intervals leave a stereo or capacity decision unresolved.
 private fn enc_consider(n width order total, edit best kind rice)
   guard total < 0x8000000000000000, order < n else done
-  count = n -% order
-  fixed = order *% width +% 18
+  count = n - order
+  fixed = order * width + 18
   select.le(maxRice, width, 17, 14, 30)
   param = 0
   repeat
-    cost = (param +% 1) *% count +% fixed
+    cost = (param + 1) * count + fixed
     select.le(extra, param, 14, 0, 1)
-    cost +%= extra
-    extra = total >>% param
-    cost +%= extra
+    cost += extra
+    extra = total >> param
+    cost += extra
     if cost < best
       best = cost
-      kind = order +% 8
+      kind = order + 8
       rice = param
-    param +%= 1
+    param += 1
   until param > maxRice
   done:
 
 # Compute the selected finite difference while advancing all four histories.
 private fn enc_next(x order, edit h0 h1 h2 h3) -> z
-  a = x -% h0
-  b = a -% h1
-  c = b -% h2
-  d = c -% h3
+  a = x - h0
+  b = a - h1
+  c = b - h2
+  d = c - h3
   h0 = x
   h1 = a
   h2 = b
@@ -136,13 +137,13 @@ private fn enc_next(x order, edit h0 h1 h2 h3) -> z
 
 private fn enc_exact(src, stride mode unit n width order rice) -> bits
   let x
-  cost = n -% order
-  payload = rice +% 1
-  cost *%= payload
-  payload = order *% width
-  cost = cost +% payload +% 18
+  cost = n - order
+  payload = rice + 1
+  cost *= payload
+  payload = order * width
+  cost = cost + payload + 18
   select.le(payload, rice, 14, 0, 1)
-  cost +%= payload
+  cost += payload
   static for field in [h0, h1, h2, h3, i, at]
     field = 0
   repeat
@@ -150,11 +151,11 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
     invoke enc_next(..) ?
     drop(x)
     if i >= order
-      z >>%= rice
-      cost +%= z
+      z >>= rice
+      cost += z
     drop(z)
-    at +%= stride
-    i +%= 1
+    at += stride
+    i += 1
   until i >= n
   return cost
 
@@ -165,10 +166,10 @@ fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   if s1 == 0
     kind = 0
     rice = 0
-    bits = width +% 8
+    bits = width + 8
     lower = bits
     return
-  best = n *% width +% 8
+  best = n * width + 8
   choice = 1
   k = 0
   static for (offset, source) in [(0, s0), (1, s1), (2, s2), (3, s3), (4, s4)]
@@ -181,22 +182,22 @@ fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   guard choice >= 8, k != 0 else done
   # The quotient of the sum overestimates the sum of the quotients by 0..(N-1).
   # N is the number of residuals, so this also covers a single residual.
-  order = choice -% 8
-  lower = best -% (n -% order -% 1)
+  order = choice - 8
+  lower = best - (n - order - 1)
   done:
 
 # Collapse the interval only if a capacity or stereo decision needs it.
 fn flac_encode_resolve(src, stride mode unit n width kind rice, edit lower bits)
   let actual
   if lower != bits
-    order = kind -% 8
+    order = kind - 8
     invoke enc_exact(.., actual) ?
     lower = actual
     bits = actual
 
 fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice)
   let x z
-  header = kind <<% 1
+  header = kind << 1
   field = 8
   invoke bits_write(.., field, header) else failed
   i = 0
@@ -209,11 +210,11 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   invoke enc_sample(.., x) else failed
   invoke bits_write(.., x) else failed
   drop(x)
-  i +%= 1
-  at +%= stride
+  i += 1
+  at += stride
   guard i < n -> literal, done
   fixed:
-  order = kind -% 8
+  order = kind - 8
   static for h in [h0, h1, h2, h3]
     h = 0
   while i < order
@@ -221,27 +222,27 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
     invoke enc_next(..) else failed
     invoke bits_write(.., x) else failed
     drop x, z
-    i +%= 1
-    at +%= stride
+    i += 1
+    at += stride
   # The Rice parameter occupies four bits for method 0 or five for method 1.
   if rice <= 14
     field = 10
     header = rice
     goto emit_rice
   field = 11
-  header = rice +% 512
+  header = rice + 512
   emit_rice:
   invoke bits_write(.., field, header) else failed
   repeat
     invoke enc_sample(.., x) else failed
     invoke enc_next(..) else failed
     drop(x)
-    q = z >>% rice
+    q = z >> rice
     invoke bits_write_unary(.., q) else failed
     invoke bits_write(.., rice, z) else failed
     drop(z)
-    i +%= 1
-    at +%= stride
+    i += 1
+    at += stride
   until i >= n
   done:
   return

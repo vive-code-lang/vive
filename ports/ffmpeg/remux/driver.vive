@@ -63,18 +63,16 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
     guard index == audio -> audio_packet, skip
   # Demux clocks advance even for leading packets that stream-copy discards.
   invoke remux_clock_packet(pending, video_next) else timing_failed
-  guard video_started != 1 else map_video
-  video_started = key
-  guard key != 0 else skip
-  map_video:
+  if video_started != 1
+    video_started = key
+    guard key != 0 else skip
   dest = video_out
   goto map
   audio_packet:
   invoke remux_clock_packet(pending, audio_next) else timing_failed
-  guard audio_started != 1 else map_audio
-  audio_started = key
-  guard key != 0 else skip
-  map_audio:
+  if audio_started != 1
+    audio_started = key
+    guard key != 0 else skip
   dest = audio_out
   map:
   drop(key)

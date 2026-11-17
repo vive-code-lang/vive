@@ -9,21 +9,23 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 private fn json_hex4(src, at) -> unit
-  end = at +% 4
+  end = at + 4
   pos = at
   value = 0
   repeat
     ch = src[pos]
-    digit = ch -% 48
+    digit = ch - 48
     if digit >= 10
       ch |= 32
-      digit = ch -% 97
+      digit = ch - 97
       guard digit < 6
-      digit +%= 10
-    value <<%= 4
+      digit += 10
+    value <<= 4
     value |= digit
-    pos +%= 1
+    pos += 1
   until pos >= end
   unit = value
 
@@ -31,25 +33,27 @@ private fn json_hex4(src, at) -> unit
 private fn json_unicode(src, at) -> next scalar
   let first second
   first = json_hex4(src, at)?
-  pos = at +% 4
-  high = first -% 0xd800
+  pos = at + 4
+  high = first - 0xd800
   if high >= 0x400
-    low = first -% 0xdc00
+    low = first - 0xdc00
     guard 0x400 <= low
     scalar = first
     goto done
   marker = src.u16be[pos]
   guard marker == 0x5c75
-  pos +%= 2
+  pos += 2
   second = json_hex4(src, pos)?
-  low = second -% 0xdc00
+  low = second - 0xdc00
   guard low < 0x400
-  high <<%= 10
-  high +%= low
-  scalar = high +% 0x10000
-  pos +%= 4
+  high <<= 10
+  high += low
+  scalar = high + 0x10000
+  pos += 4
   done:
   next = pos
+
+arithmetic checked
 
 private fn json_utf8_write(dst:mutbytes, at point) -> next
   if point < 128
@@ -80,30 +84,32 @@ private fn json_utf8_write(dst:mutbytes, at point) -> next
   dst[at] = bits
   next = end
 
+arithmetic wrapping
+
 # The enclosing document has already checked the raw input's UTF-8.
 fn json_string(src, start, edit dst:mutbytes) -> next width
   let end point after
   ch = src[start]
   guard ch == 34
-  at = start +% 1
+  at = start + 1
   out = 0
   read:
   ch = src[at]
-  at +%= 1
+  at += 1
   if ch != 34
     guard 32 <= ch
     guard ch == 92 else write
     ch = src[at]
-    at +%= 1
+    at += 1
     guard ch != 34, ch != 47, ch != 92 else write
     if ch != 117
-      index = ch -% 98
+      index = ch - 98
       invoke json_control_escape(index) ?
       guard 0 < index
       ch = index
       write:
       dst[out] = ch
-      out +%= 1
+      out += 1
       goto read
     end, point = json_unicode(src, at)?
     after = json_utf8_write(dst, out, point)?

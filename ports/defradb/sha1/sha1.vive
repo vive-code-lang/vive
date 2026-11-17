@@ -12,6 +12,8 @@ fn sha1_start(context)
   guard 92 <= capacity
   write context[0] u32be(0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0) u64be(0)
 
+arithmetic wrapping
+
 fn sha1_update(edit context, input:bytes)
   let capacity size count room pos at octet
   capacity = context.len
@@ -19,19 +21,19 @@ fn sha1_update(edit context, input:bytes)
   size = input.len
   count = context.u64be[20]
   guard count <= 0x1fffffffffffffff
-  room = 0x1fffffffffffffff -% count
+  room = 0x1fffffffffffffff - count
   guard size <= room
   pos = count & 63
-  pos +%= 28
-  count +%= size
+  pos += 28
+  count += size
   context.u64be[20] = count
   at = 0
   next:
   guard at < size else done
   octet = input[at]
   context[pos] = octet
-  at +%= 1
-  pos +%= 1
+  at += 1
+  pos += 1
   guard pos < 92 -> next, full
   full:
   invoke sha1_compress(context) ?
@@ -42,7 +44,7 @@ fn sha1_update(edit context, input:bytes)
 private fn sha1_zero(context, edit pos, limit)
   while pos < limit
     context[pos] = 0
-    pos +%= 1
+    pos += 1
 
 fn sha1_final(edit context, digest:mutbytes)
   let capacity count pos bits value
@@ -53,19 +55,19 @@ fn sha1_final(edit context, digest:mutbytes)
   count = context.u64be[20]
   guard count <= 0x1fffffffffffffff
   pos = count & 63
-  pos = pos +% 28
+  pos = pos + 28
   context[pos] = 0x80
-  pos = pos +% 1
+  pos = pos + 1
   if !(pos <= 84)
     invoke sha1_zero(.., 92) ?
     invoke sha1_compress(context) ?
     pos = 28
   invoke sha1_zero(.., 84) ?
-  bits = count <<% 3
+  bits = count << 3
   context.u64be[84] = bits
   invoke sha1_compress(context) ?
   pos = 0
   while pos < 20
     value = context.u32be[pos]
     digest.u32be[pos] = value
-    pos = pos +% 4
+    pos = pos + 4

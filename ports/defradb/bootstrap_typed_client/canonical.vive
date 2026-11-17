@@ -85,10 +85,12 @@ fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit t
   drop(staged)
   fail
 
+arithmetic wrapping
+
 fn canonical_ack(mode, out, base ordinal) -> size
   if 3 <= mode
     out.u64be[base] = ordinal
-    return base +% 8
+    return base + 8
   size = base
 
 # The cursor advances across all committed records. Only creation records add
@@ -103,12 +105,12 @@ fn canonical_scan_ids(request, edit transfer out) -> size
     invoke store_fetch_blocks(2, cursor, reason, count, width, operation) ?
     guard cursor <= count else malformed
     guard cursor != count else finish
-    cursor +%= 1
+    cursor += 1
     if operation == 18
       guard width == 40
       invoke byte_copy(transfer[0,40], out[pos,40], copied) ?
       drop(copied)
-      pos +%= 40
+      pos += 40
     drop reason, count, width, operation
   until pos >= 250
   finish:
@@ -149,17 +151,17 @@ fn canonical_query(op, request, edit transfer out) -> size
       guard op != 28 else head
       drop(copied)
       invoke byte_copy(transfer[0,width], out[2,width], copied) ?
-      return 2 +% width
+      return 2 + width
     out.u16be[2] = total
     drop(copied)
     invoke byte_copy(transfer[0,width], out[4,width], copied) ?
-    return 4 +% width
+    return 4 + width
     head:
     out.u64be[2] = ordinal
     drop(copied)
     invoke byte_copy(transfer[0,36], out[10,36], copied) ?
     invoke cid_text(transfer[0,36], out[46,59], text) ?
-    return 46 +% text
+    return 46 + text
     malformed:
     out.u16be[0] = 1
   size = 2

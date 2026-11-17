@@ -39,14 +39,12 @@ private fn populated(edit a b, c d) -> registry:Registry
 
 fn observe(edit a b, c d selector handle field) -> result
   let registry:Registry, view:ref<Registry>
-  invoke populated(..) else failed
-  view = &registry
-  invoke collection_get(view, .., result) else absent
-  drop view, registry
-  return
-  absent:
-  drop view, registry
-  failed:
+  if try invoke populated(..)
+    view = &registry
+    if try invoke collection_get(view, .., result)
+      drop view, registry
+      return
+    drop view, registry
   fail
 
 private fn match_field(edit view:ref<Registry>, selector row field expected, edit mask)
@@ -60,9 +58,8 @@ private fn match_field(edit view:ref<Registry>, selector row field expected, edi
 private fn match_absent(edit view:ref<Registry>, selector row field, edit mask)
   let value
   mask <<%= 1
-  invoke collection_get(view, selector, row, ..) else absent
-  return
-  absent:
+  if try invoke collection_get(view, selector, row, ..)
+    return
   mask +%= 1
 
 fn observe_all(edit a b, c d) -> result

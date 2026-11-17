@@ -15,6 +15,8 @@ end
 
 places: word
 
+arithmetic wrapping
+
 # Top samples live at 16 onward, left at 0 onward, corner at 36. A 4x4
 # prediction additionally receives its L,K,J,I,X,A..H edge at 48 onward.
 private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
@@ -23,12 +25,12 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
     if x == 0
       value = 129
       goto save_left
-    row = y +% n
-    at = row *% stride +% x -% 1
+    row = y + n
+    at = row * stride + x - 1
     value = img[at]
     save_left:
     edge[n] = value
-    n +%= 1
+    n += 1
   until n >= dim
   if y == 0
     value = 127
@@ -36,8 +38,8 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
   if x == 0
     value = 129
     goto save_corner
-  row = y -% 1
-  at = row *% stride +% x -% 1
+  row = y - 1
+  at = row * stride + x - 1
   value = img[at]
   save_corner:
   edge[36] = value
@@ -49,20 +51,20 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
       value = 127
       goto save_top
       has_top:
-      row = y -% 1
-      u = x +% n
+      row = y - 1
+      u = x + n
       guard dim == 4, n >= 4, (x & 15) == 12 else normal
       row = y & 0xfffffffffffffff0
     until row != 0
-    row -%= 1
-    last = stride -% 1
+    row -= 1
+    last = stride - 1
     u = min(last, u)
     normal:
-    at = row *% stride +% u
+    at = row * stride + u
     value = img[at]
     save_top:
-    edge[n +% 16] = value
-    n +%= 1
+    edge[n + 16] = value
+    n += 1
   until n >= limit
   if dim == 4
     value = edge.u32le[0]
@@ -71,6 +73,8 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
     edge[52] = value
     value = edge.u64le[16]
     edge.u64le[53] = value
+
+arithmetic checked
 
 fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
   let code
@@ -82,16 +86,14 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
   count = 0
   n = 0
   repeat
-    guard dim != 4 else add_left
-    guard x != 0 else check_top
-    add_left:
+    if dim != 4
+      guard x != 0 else check_top
     v = edge[n]
     sum +%= v
     count +%= 1
     check_top:
-    guard dim != 4 else add_top
-    guard y != 0 else next_dc
-    add_top:
+    if dim != 4
+      guard y != 0 else next_dc
     at = n +% 16
     v = edge[at]
     sum +%= v

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../core/std/byte_copy.vive
 
+arithmetic wrapping
+
 # Render the ordered IDs returned by one completed bulk creation.
 fn rest_batch_ids(ids:bytes, edit out:mutbytes) -> written:word
   let copied:word
@@ -11,16 +13,16 @@ fn rest_batch_ids(ids:bytes, edit out:mutbytes) -> written:word
   while start < size
     if start != 0
       out[at] = 44
-      at +%= 1
+      at += 1
     out[at] = 34
-    at +%= 1
+    at += 1
     invoke byte_copy(ids[start,40], out[at,40], copied) ?
-    at +%= copied
-    start +%= copied
+    at += copied
+    start += copied
     drop(copied)
     out[at] = 34
-    at +%= 1
+    at += 1
   out[at] = 93
-  at +%= 1
+  at += 1
   out[at] = 10
-  written = at +% 1
+  written = at + 1

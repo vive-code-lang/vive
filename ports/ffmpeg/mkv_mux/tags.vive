@@ -4,21 +4,23 @@ places: word
 
 places dst:mutbytes
 
+arithmetic wrapping
+
 # A tag's duration is expressed in decimal hours, minutes and seconds. The
 # input ticks are milliseconds. Integer formatting keeps the final nine
 # decimal places exact, including for long-running recordings.
 private fn mkv_digits(dst, edit cursor, value width)
   cap = dst.len
-  guard cursor <= cap, width <= (cap -% cursor)
-  pos = cursor +% width
+  guard cursor <= cap, width <= (cap - cursor)
+  pos = cursor + width
   rest = value
   while pos != cursor
     divmod(rest, digit, rest, 10) ?
-    digit +%= 48
-    pos -%= 1
+    digit += 48
+    pos -= 1
     dst[pos] = digit
   guard rest == 0
-  cursor +%= width
+  cursor += width
 
 fn mkv_duration_tag(edit dst, ticks) -> written
   guard ticks <= 0x7fffffffffffffff
@@ -43,26 +45,26 @@ fn mkv_duration_tag(edit dst, ticks) -> written
   test = hours
   while test >= 100
     divmod(test, rem, test, 10) ?
-    n +%= 1
+    n += 1
   mkv_digits(dst, edit cursor, hours, n)?
   ch = 58
   dst[cursor] = ch
-  cursor +%= 1
+  cursor += 1
   n = 2
   mkv_digits(dst, edit cursor, minutes, n)?
   dst[cursor] = ch
-  cursor +%= 1
+  cursor += 1
   mkv_digits(dst, edit cursor, seconds, n)?
   ch = 46
   dst[cursor] = ch
-  cursor +%= 1
-  frac = millis *% 1000000
+  cursor += 1
+  frac = millis * 1000000
   n = 9
   mkv_digits(dst, edit cursor, frac, n)?
   while cursor != 49
     guard cursor < 49
     dst[cursor] = zero
-    cursor +%= 1
+    cursor += 1
   ebml_end(edit dst, cursor, width, mark)?
   written = cursor
 
@@ -106,9 +108,8 @@ private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, ed
     id = 0x63c5 # TagTrackUID
     ebml_put_uint(edit dst, edit cursor, id, uid)?
   ebml_end(edit dst, cursor, width, target)?
-  guard uid != 0 else encoder_tag
-  guard n != 0 else duration
-  encoder_tag:
+  if uid != 0
+    guard n != 0 else duration
   mkv_encoder_tag(edit dst, edit cursor, encoder)?
   duration:
   if reserve != 0

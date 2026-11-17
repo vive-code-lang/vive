@@ -3,6 +3,8 @@ import ./header.vive
 
 places: word
 
+arithmetic wrapping
+
 # Skip excluded units and return the end and start of the next retained unit.
 # Equal positions mean the entire remaining input can be skipped.
 fn av1_obu_filter_next(input:bytes) -> total start
@@ -11,16 +13,16 @@ fn av1_obu_filter_next(input:bytes) -> total start
   pos = 0
   scan:
   if pos != n
-    remaining = n -% pos
+    remaining = n - pos
     invoke av1_obu_header(input[pos,remaining], width, _, _, kind, _, _) ?
-    excluded = 0x8184 >>% kind
+    excluded = 0x8184 >> kind
     excluded &= 1
     if excluded != 0
-      pos +%= width
+      pos += width
       drop width, kind
       goto scan
     start = pos
-    total = pos +% width
+    total = pos + width
     return
   start = n
   total = n
@@ -33,18 +35,18 @@ fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
     field = 0
   scan:
   guard pos != n else done
-  remaining = n -% pos
+  remaining = n - pos
   invoke av1_obu_filter_next(input[pos,remaining], end, lead) ?
   guard end != lead else done
-  at = pos +% lead
+  at = pos + lead
   if length == 0
     first_at = at
     goto keep
-  guard (first_at +% length) != at else keep
+  guard (first_at + length) != at else keep
   gap_seen = 1
   keep:
-  length +%= end -% lead
-  pos +%= end
+  length += end - lead
+  pos += end
   drop end, lead
   goto scan
   done:

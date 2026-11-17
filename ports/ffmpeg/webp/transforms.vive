@@ -2,6 +2,8 @@ import read.vive
 
 places: word
 
+arithmetic wrapping
+
 # Parse one transform and derive both the entropy subimage dimensions and the
 # width of the image encoded after it. Kind four marks the end of the list.
 fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
@@ -18,7 +20,7 @@ fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h en
     goto done
   width = 2
   type = webp_read(src, edit pos, width)?
-  flag = 1 <<% type
+  flag = 1 << type
   flag &= seen
   guard flag == 0
   guard type != 2 else done
@@ -26,28 +28,30 @@ fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h en
     width = 3
     drop(v)
     v = webp_read(src, edit pos, width)?
-    tile = v +% 2
-    unit = 1 <<% tile
-    unit -%= 1
-    x = w +% unit
-    x >>%= tile
-    y = h +% unit
-    y >>%= tile
+    tile = v + 2
+    unit = 1 << tile
+    unit -= 1
+    x = w + unit
+    x >>= tile
+    y = h + unit
+    y >>= tile
     goto done
   width = 8
   drop(v)
   v = webp_read(src, edit pos, width)?
-  x = v +% 1
+  x = v + 1
   y = 1
   tile = x <= 16
   select.le(tile, x, 4, 2, tile)
   select.le(tile, x, 2, 3, tile)
-  unit = 1 <<% tile
-  unit -%= 1
-  encoded = w +% unit
-  encoded >>%= tile
+  unit = 1 << tile
+  unit -= 1
+  encoded = w + unit
+  encoded >>= tile
   done:
   return type, tile, x, y, encoded, pos
+
+arithmetic checked
 
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
@@ -100,53 +104,57 @@ fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
     i +%= 1
   written = count <<% 2
 
+arithmetic wrapping
+
 fn webp_restore_palette(palette:mutbytes) -> written
   size = palette.len
   at = 4
   while at < size
-    prior = palette[at -% 4]
+    prior = palette[at - 4]
     v = palette[at]
-    v = v +% prior & 255
+    v = v + prior & 255
     palette[at] = v
-    at +%= 1
+    at += 1
   written = size
 
 fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   guard packing <= 3
-  per = 1 <<% packing
-  stride = w +% per -% 1
-  stride >>%= packing
-  width = 8 >>% packing
-  mask = 1 <<% width
-  mask -%= 1
+  per = 1 << packing
+  stride = w + per - 1
+  stride >>= packing
+  width = 8 >> packing
+  mask = 1 << width
+  mask -= 1
   palette_n = palette.len
   y = 0
   n = 0
   while y < h
     row:
-    row = y *% stride
+    row = y * stride
     x = 0
     while x < w
-      at = x >>% packing
-      at +%= row
-      at <<%= 2
-      at +%= 2
+      at = x >> packing
+      at += row
+      at <<= 2
+      at += 2
       packed = src[at]
-      shift = per -% 1
-      shift = (x & shift) *% width
-      index = packed >>% shift
+      shift = per - 1
+      shift = (x & shift) * width
+      index = packed >> shift
       index &= mask
-      index <<%= 2
+      index <<= 2
       if index < palette_n
         pixel = palette.u32be[index]
         goto write
       pixel = 0
       write:
       dst.u32be[n] = pixel
-      n +%= 4
-      x +%= 1
-    y +%= 1
+      n += 4
+      x += 1
+    y += 1
   written = n
+
+arithmetic checked
 
 fn webp_rgba(src:bytes, dst:mutbytes) -> written
   size = src.len

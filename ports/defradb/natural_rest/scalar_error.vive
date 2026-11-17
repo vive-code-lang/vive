@@ -52,18 +52,20 @@ end
 
 places: word
 
+arithmetic wrapping
+
 private fn error_literal(token, out:mutbytes, at) -> next
   first = token
   invoke error_offsets(first) ?
-  stop = token +% 1
+  stop = token + 1
   invoke error_offsets(stop) ?
   pos = at
   while first < stop
     ch = first
     invoke error_octets(ch) ?
     out[pos] = ch
-    first +%= 1
-    pos +%= 1
+    first += 1
+    pos += 1
   next = pos
 
 # Escape the complete Go message, including any field name supplied in JSON.
@@ -73,7 +75,7 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
     at = error_literal(10, work, 0)?
     size = field.len
     invoke byte_copy(field, work[at,size], copied) ?
-    end = at +% copied
+    end = at + copied
     goto encode
   if expected == 8
     # Array members use the original unwrapped object-type error.
@@ -88,21 +90,21 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
     if expected == 5
       at = error_literal(12, work, 0)?
       invoke byte_copy(field, work[at,size], copied) ?
-      at +%= copied
+      at += copied
       end = error_literal(13, work, at)?
       guard actual <= size
-      size -%= actual
+      size -= actual
       drop(copied)
       invoke byte_copy(field[actual,size], work[end,size], copied) ?
-      at = end +% copied
+      at = end + copied
       drop(end)
       end = error_literal(14, work, at)?
       goto encode
     guard expected <= 7
     at = error_literal(15, work, 0)?
     invoke byte_copy(field, work[at,size], copied) ?
-    at +%= copied
-    token = expected +% 10
+    at += copied
+    token = expected + 10
     end = error_literal(token, work, at)?
     goto encode
   if expected == 4
@@ -124,4 +126,4 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
   out[8] = 58
   invoke json_string(work[0,end], out, 9, encoded) ?
   out.u16be[encoded] = 0x7d0a
-  written = encoded +% 2
+  written = encoded + 2

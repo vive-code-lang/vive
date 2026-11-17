@@ -74,15 +74,14 @@ fn session() -> result
   invoke registry_create(registry) else failed
   count = 0
   next:
-  invoke step(..) else close
-  if more != 0
-    drop(more)
-    count +%= 1
-    goto next
-  result = count
-  drop(registry)
-  return
-  close:
+  if try invoke step(..)
+    if more != 0
+      drop(more)
+      count +%= 1
+      goto next
+    result = count
+    drop(registry)
+    return
   drop(registry)
   failed:
   fail

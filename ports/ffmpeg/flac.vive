@@ -94,6 +94,8 @@ private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target)
     at +%= stride
     i +%= 1
 
+arithmetic wrapping
+
 # Independent surround channels arrive as whole subframes. Keep the interleaved
 # output private until every channel and the frame footer have been accepted.
 private fn flac_collect_plane(edit plane packed:owner, count channel channels)
@@ -104,19 +106,19 @@ private fn flac_collect_plane(edit plane packed:owner, count channel channels)
     sample = plane[i]?
     packed[at] = sample
     drop(sample)
-    at +%= channels
-    i +%= 1
+    at += channels
+    i += 1
 
 private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, channels bps target) -> consumed
   let used, plane packed:owner
-  total = block *% channels
+  total = block * channels
   owner.new(plane, block) ?
   owner.new(packed, total) else drop_plane
   channel = 0
   repeat
     invoke flac_subframe(.., block, bps, plane) else drop_packed
     invoke flac_collect_plane(.., block, channel, channels) else drop_packed
-    channel +%= 1
+    channel += 1
   until channel >= channels
   invoke flac_end(.., used) else drop_packed
   invoke flac_write_plane(dst, packed, total, ..) else drop_packed
@@ -143,21 +145,21 @@ fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> 
     goto size
   sampleBytes = 4
   size:
-  target = sampleBytes <<% 3
-  pcm = block *% (channels *% sampleBytes)
+  target = sampleBytes << 3
+  pcm = block * (channels * sampleBytes)
   capacity = dst.len
   guard pcm <= capacity
-  pos = first <<% 3
+  pos = first << 3
   if channels > 2
     consumed = flac_surround(edit src, edit dst, edit pos, edit block, channels, bps, target)?
     goto publish
   widthA = bps
   widthB = bps
   if assignment == 9
-    widthA +%= 1
+    widthA += 1
     goto allocate
   guard assignment >= 8 else allocate
-  widthB +%= 1
+  widthB += 1
   allocate:
   owner.new(a, block) ?
   invoke flac_subframe(.., block, widthA, a) else drop_a

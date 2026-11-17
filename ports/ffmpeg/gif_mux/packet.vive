@@ -5,6 +5,8 @@ import ../../../core/std/signed_arithmetic.vive
 
 places: word
 
+arithmetic wrapping
+
 # Only a leading sequence of extension blocks can contain the packet delay.
 fn gif_delay_position(src:bytes, at) -> offset
   let after
@@ -14,10 +16,10 @@ fn gif_delay_position(src:bytes, at) -> offset
   guard pos < n else missing
   tag = src[pos]
   guard tag == 0x21 else missing
-  pos +%= 1
+  pos += 1
   guard pos < n else missing
   tag = src[pos]
-  pos +%= 1
+  pos += 1
   if tag != 0xf9
     invoke gif_subblocks_end(src, pos, after) -> resumed, missing
     resumed:
@@ -25,8 +27,8 @@ fn gif_delay_position(src:bytes, at) -> offset
     drop(after)
     goto extension
   # The original muxer overwrites two delay bytes only when another byte follows.
-  guard 4 < (n -% pos) else missing
-  return pos +% 2
+  guard 4 < (n - pos) else missing
+  return pos + 2
   missing:
   offset = 0
 
@@ -40,7 +42,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   tail = 2
   status = 1
   if 0 < n
-    pos = n -% 1
+    pos = n - 1
     tag = src[pos]
     tail = tag == 0x3b
   guard first != 0 else scan
@@ -49,32 +51,32 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   bytes.read(flags, src, GifScreen.packed) ?
   invoke gif_color_table_bytes(flags, extra) ?
   add(start, GifScreen.extent, extra)
-  pos = start +% 2
+  pos = start + 2
   guard pos <= n else invalid
   head = start
   tag = src.u16be[start]
   guard tag == 0x21ff else scan
-  pos = start +% 2
+  pos = start + 2
   guard pos < n else invalid
   tag = src[pos]
   eq(tag, GifAppId.extent) -> identify, scan
   identify:
-  pos +%= 1
-  left = n -% pos
+  pos += 1
+  left = n - pos
   le(GifAppId.extent, left) -> app_name, invalid
   app_name:
   set(left, GifAppId.extent)
   invoke gif_loop_application_id(src[pos,left]) -> repeat_block, scan
   repeat_block:
-  left = n -% start
+  left = n - start
   guard 19 <= left else invalid
-  pos = start +% 14
+  pos = start + 14
   tag = src.u16be[pos]
   guard tag == 0x0301 else invalid
-  pos = start +% 18
+  pos = start + 18
   tag = src[pos]
   guard tag == 0 else invalid
-  start +%= 19
+  start += 19
   guard start < n else invalid
   scan:
   found = gif_delay_position(src, start)?

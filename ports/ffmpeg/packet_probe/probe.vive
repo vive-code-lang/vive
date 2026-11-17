@@ -20,12 +20,11 @@ fn show_packets(selected limit) -> count
   if total != limit
     invoke packet_new(empty) else close_error
     read:
-    invoke demux_read(..) else ended
-    invoke packet_row(..) else release_error
-    invoke select_row(selected, total, ..) else release_error
-    move(next, total)
-    guard total == limit -> finish, read
-    ended:
+    if try invoke demux_read(..)
+      invoke packet_row(..) else release_error
+      invoke select_row(selected, total, ..) else release_error
+      move(next, total)
+      guard total == limit -> finish, read
     guard error == 0 else release_error
     finish:
     invoke empty_free(empty) else close_error

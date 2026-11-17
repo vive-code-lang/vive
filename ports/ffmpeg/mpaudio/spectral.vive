@@ -9,13 +9,15 @@ import bands.vive
 
 places: word
 
+arithmetic wrapping
+
 # A band starts as three adjacent windows. Interleave one word from each
 # window in scratch before overwriting any of the original words.
 private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
-  span = width <<% 2
+  span = width << 2
   a = pos
-  b = a +% span
-  c = b +% span
+  b = a + span
+  c = b + span
   at = 0
   repeat
     x = hybrid.u32le[a]
@@ -23,18 +25,18 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
     z = hybrid.u32le[c]
     static for field in [x, y, z]
       scratch.u32le[at] = field
-      at +%= 4
+      at += 4
     static for field in [a, b, c]
-      field +%= 4
-    width -%= 1
+      field += 4
+    width -= 1
   until width == 0
   end = at
   at = 0
   repeat
     x = scratch.u32le[at]
     hybrid.u32le[pos] = x
-    pos +%= 4
-    at +%= 4
+    pos += 4
+    at += 4
   until at >= end
 
 # hybrid contains one 576-word granule. Raw bit patterns move unchanged,
@@ -45,24 +47,22 @@ fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
   n = hybrid.len
   guard 2304 <= n
   count = 0
-  guard block == 2 else done
-  n = scratch.len
-  guard 792 <= n
-  band = 0
-  pos = 0
-  guard mixed != 0 else bands
-  band = 3
-  select.eq(pos, rate, 8, 288, 144)
-  bands:
-  count = 13 -% band
-  row = rate *% 13
-  repeat
-    width = row +% band
-    invoke mp3_short_band(width) ?
-    mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
-    band +%= 1
-  until band >= 13
-  done:
+  if block == 2
+    n = scratch.len
+    guard 792 <= n
+    band = 0
+    pos = 0
+    if mixed != 0
+      band = 3
+      select.eq(pos, rate, 8, 288, 144)
+    count = 13 - band
+    row = rate * 13
+    repeat
+      width = row + band
+      invoke mp3_short_band(width) ?
+      mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
+      band += 1
+    until band >= 13
   bands = count
 
 # Fixed decoder csa_table columns 0, 2, 3, in the order used by AA(j).
@@ -76,6 +76,8 @@ private table mp3_csa_fixed u32
   0x3ffe5932 0x3f15b816 0xbf1905b2
   0x3fffe34a 0x3fc34479 0xbfc37de5
 end
+
+arithmetic checked
 
 # MULH converts both arguments to signed 32-bit words, multiplies in 64
 # bits and returns the high word. In particular, the sum can wrap before MULH.
@@ -96,6 +98,8 @@ private fn mp3_native_write(hybrid:mutbytes, at big, edit x)
     return
   hybrid.u32be[at] = x
 
+arithmetic wrapping
+
 # Antialias the two groups of eight lines which face each subband boundary.
 # A pure short block has no such boundary. Mixed short blocks have one,
 # including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
@@ -105,44 +109,43 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
   n = hybrid.len
   guard 2304 <= n
   total = 31
-  guard block == 2 else start
-  total = mixed
-  guard mixed != 0 else done
-  start:
+  if block == 2
+    total = mixed
+    guard mixed != 0 else done
   count = total
   base = 72
   repeat
-    left = base -% 4
+    left = base - 4
     right = base
     j = 0
     i = 0
     repeat
       invoke mp3_native_read(hybrid, left, ..) ?
       invoke mp3_native_read(hybrid, right, big, y) ?
-      sum = x +% y
+      sum = x + y
       coeff = i
       invoke mp3_csa_fixed(coeff) ?
       mid = mp3_mulh(edit sum, edit coeff)?
-      coeff = i +% 1
+      coeff = i + 1
       invoke mp3_csa_fixed(coeff) ?
       a = mp3_mulh(edit y, edit coeff)?
-      a = mid -% a
-      a <<%= 2
+      a = mid - a
+      a <<= 2
       mp3_native_write(hybrid, left, big, edit a)?
-      coeff = i +% 2
+      coeff = i + 2
       invoke mp3_csa_fixed(coeff) ?
       b = mp3_mulh(edit x, edit coeff)?
-      b = mid +% b
-      b <<%= 2
+      b = mid + b
+      b <<= 2
       mp3_native_write(hybrid, right, big, edit b)?
       drop x, y, mid, a, b
-      left -%= 4
-      right +%= 4
-      i +%= 3
-      j +%= 1
+      left -= 4
+      right += 4
+      i += 3
+      j += 1
     until j >= 8
-    base +%= 72
-    count -%= 1
+    base += 72
+    count -= 1
   until count == 0
   done:
   boundaries = total

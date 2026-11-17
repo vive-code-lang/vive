@@ -151,19 +151,21 @@ fn mov_data_offset(base delta) -> result
   guard delta <= 0x7fffffffffffffff -% base
   return base +% delta
 
+arithmetic wrapping
+
 # The next sample inherits these clocks and the position immediately after the
 # current compressed packet. A negative composition offset may precede tick 0.
 fn mov_fragment_step(position size dts duration cts flags) -> next_pos next_dts pts key
   guard 0 < size, size <= 0x7fffffff
   static for (source, target) in [(size, position), (duration, dts)]
-    room = 0x7fffffffffffffff -% source
+    room = 0x7fffffffffffffff - source
     guard target <= room
   if cts < 0x8000000000000000
-    room = 0x7fffffffffffffff -% cts
+    room = 0x7fffffffffffffff - cts
     guard dts <= room
-  next_pos = position +% size
-  next_dts = dts +% duration
-  pts = dts +% cts
+  next_pos = position + size
+  next_dts = dts + duration
+  pts = dts + cts
   if (flags & 0x1010000) == 0
     key = 1
     return

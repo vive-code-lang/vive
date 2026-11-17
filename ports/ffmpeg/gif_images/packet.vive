@@ -7,20 +7,21 @@ places: word
 
 places dst:mutbytes
 
+arithmetic wrapping
+
 fn gif_screen_write(edit dst, palette:bytes, big width height global background num den) -> size
   aspect = 0
   guard den != 0 else header
-  divided = num *% 64
+  divided = num * 64
   divmod(divided, rem, divided, den) ?
   guard divided >= 15, divided <= 270 else header
-  aspect = divided -% 15
+  aspect = divided - 15
   header:
   packed = 112
   extent = 13
-  guard global != 0 else write
-  packed = 247
-  extent = 781
-  write:
+  if global != 0
+    packed = 247
+    extent = 781
   n = dst.len
   guard extent <= n
   bytes.write(dst, GifSignature.prefix, 0x47494638) ?
@@ -32,12 +33,11 @@ fn gif_screen_write(edit dst, palette:bytes, big width height global background 
   size = extent
 
 private fn gif_control_write(edit dst, disposal index)
-  flags = disposal <<% 2
+  flags = disposal << 2
   color = 31
-  guard index < 256 else write
-  flags |= 1
-  color = index
-  write:
+  if index < 256
+    flags |= 1
+    color = index
   bytes.write(dst, GifControlBody.packed, flags) ?
   bytes.write(dst, GifControlBody.delay, 5) ?
   bytes.write(dst, GifControlBody.transparent, color) ?
@@ -50,11 +50,10 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
   # An independent GIF image must advertise its active palette's alpha even
   # when it has no previous frame and uses the global color table.
   transparent = delta_index
-  guard disposal != 2 else source_alpha
-  guard delta == 0 else table
-  n = changed | image
-  guard n != 0 else table
-  source_alpha:
+  if disposal != 2
+    guard delta == 0 else table
+    n = changed | image
+    guard n != 0 else table
   transparent = alpha
   guard alpha < 256 else table
   n = map.len
@@ -70,17 +69,17 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
     guard transparent < count else include
     goto nearest
     include:
-    minimum = transparent +% 1
+    minimum = transparent + 1
     nearest:
     slots = 2
     exponent = 0
     while minimum > slots
-      slots <<%= 1
-      exponent +%= 1
+      slots <<= 1
+      exponent += 1
     packed = exponent | 128
-  bytes = slots *% 3
-  at = bytes +% 18
-  extent = at +% 1
+  bytes = slots * 3
+  at = bytes + 18
+  extent = at + 1
   n = dst.len
   guard extent <= n
   dst.u24be[0] = 0x21f904
@@ -96,26 +95,25 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
 fn gif_write_subblocks(src:bytes, edit dst) -> size
   n = src.len
   divmod(blocks, rem, n, 255) ?
-  guard rem != 0 else capacity
-  blocks +%= 1
-  capacity:
+  if rem != 0
+    blocks += 1
   capacity = dst.len
   guard blocks < capacity
-  capacity -%= blocks
+  capacity -= blocks
   guard n < capacity
   at = 0
   out = 0
   while at != n
-    take = n -% at
+    take = n - at
     if take > 255
       take = 255
     dst[out] = take
-    out +%= 1
+    out += 1
     invoke byte_copy_into(src[at,take], dst[out,take]) ?
-    at +%= take
-    out +%= take
+    at += take
+    out += take
   dst[out] = 0
-  size = out +% 1
+  size = out + 1
 
 fn gif_transform_row(cur ref map:bytes, transparent, dst)
   n = cur.len
@@ -137,4 +135,4 @@ fn gif_transform_row(cur ref map:bytes, transparent, dst)
     value = map[value]
     store:
     dst[x] = value
-    x +%= 1
+    x += 1

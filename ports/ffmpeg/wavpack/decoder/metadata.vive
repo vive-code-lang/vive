@@ -116,9 +116,8 @@ fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields p
   guard usable != 0 else packed
   want = samples *% extra_width
   want <<%= stereo
-  guard (left >> 63) == 0 else short
-  guard want > left else packed
-  short:
+  if (left >> 63) == 0
+    guard want > left else packed
   usable = 0
   warning = 1
   packed:

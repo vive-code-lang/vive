@@ -38,21 +38,23 @@ private fn square4_3: square8_1_signature
 private fn write_rgba_row(dst, a b c d)
   write dst[0] u64le(a, b, c, d)
 
+arithmetic wrapping
+
 # Two adjacent RGBA pixels in each of eight source rows become two output
 # rows. Each 64-bit input word contains one pair of whole 32-bit pixels.
 private fn rgba_pair_rows: square8_1_signature
   if colStep == 4
     s = s0
     d = d0
-    next = d0 +% dstStep
+    next = d0 + dstStep
     goto load
-  s = s0 -% 4
-  d = d0 +% dstStep
+  s = s0 - 4
+  d = d0 + dstStep
   next = d0
   load:
   static for r in [r0, r1, r2, r3, r4, r5, r6]
     r = src.u64le[s]
-    s +%= srcStep
+    s += srcStep
   r7 = src.u64le[s]
   shift = 32
   mask = 0xffffffff
@@ -64,15 +66,15 @@ private fn rgba_pair_rows: square8_1_signature
 private fn rgba_tile: square8_1_signature
   s = s0
   d = d0
-  sa = colStep *% 2
-  da = dstStep *% 2
+  sa = colStep * 2
+  da = dstStep * 2
   remaining = 4
   pair:
   rgba_pair_rows(src, edit dst, s, d, srcStep, colStep, dstStep)?
-  remaining -%= 1
+  remaining -= 1
   if remaining != 0
-    s +%= sa
-    d +%= da
+    s += sa
+    d += da
     goto pair
 
 # The caller passes the input plane and only this job's output rows, each
@@ -88,18 +90,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   guard unit != 6, unit != 8, unit != 12, unit != 16 else shape
   guard 0 < unit, unit <= 4
   shape:
-  row = width *% unit
+  row = width * unit
   guard row <= srcPitch
-  k = height -% 1
-  span = k *% srcPitch +% row
+  k = height - 1
+  span = k * srcPitch + row
   sourceLen = src.len
   guard span <= sourceLen
-  row = height *% unit
+  row = height * unit
   guard row <= dstPitch
-  count = end -% first
+  count = end - first
   guard count != 0 else finish
-  k = count -% 1
-  span = k *% dstPitch +% row
+  k = count - 1
+  span = k * dstPitch + row
   targetLen = dst.len
   guard span <= targetLen
   flip = dir & 1 ^ srcNeg
@@ -107,30 +109,29 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
     srcBase = 0
     srcStep = srcPitch
     goto columns
-  k = height -% 1
-  srcBase = k *% srcPitch
-  srcStep = 0 -% srcPitch
+  k = height - 1
+  srcBase = k * srcPitch
+  srcStep = 0 - srcPitch
   columns:
   flip = dir & 2
   if flip == 0
-    colBase = first *% unit
+    colBase = first * unit
     colStep = unit
     goto output
-  k = width -% 1 -% first
-  colBase = k *% unit
-  colStep = 0 -% unit
+  k = width - 1 - first
+  colBase = k * unit
+  colStep = 0 - unit
   output:
   if dstNeg == 0
     dstBase = 0
     dstStep = dstPitch
     goto begin
-  k = count -% 1
-  dstBase = k *% dstPitch
-  dstStep = 0 -% dstPitch
+  k = count - 1
+  dstBase = k * dstPitch
+  dstStep = 0 - dstPitch
   begin:
-  guard unit != 1 else normal_tile
-  guard unit != 2, unit != 3 else small_tile
-  normal_tile:
+  if unit != 1
+    guard unit != 2, unit != 3 else small_tile
   tile = 8
   goto begin_tiles
   small_tile:
@@ -138,18 +139,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   begin_tiles:
   yt = first
   while yt < end
-    ye = yt +% tile
+    ye = yt + tile
     ye = min(end, ye)
     xt = 0
     while xt < height
-      xe = xt +% tile
+      xe = xt + tile
       xe = min(height, xe)
-      k = xt *% srcStep
-      sourceRow = srcBase +% k +% colBase
-      k = xt *% unit
-      targetRow = dstBase +% k
-      y = ye -% yt
-      x = xe -% xt
+      k = xt * srcStep
+      sourceRow = srcBase + k + colBase
+      k = xt * unit
+      targetRow = dstBase + k
+      y = ye - yt
+      x = xe - xt
       guard x == tile, y == tile else rows_start
       if unit == 1
         transpose_square8_1(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
@@ -166,18 +167,18 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
       rows_start:
       y = yt
       while y < ye
-        x = xe -% xt
+        x = xe - xt
         transpose_pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-        sourceRow +%= colStep
-        targetRow +%= dstStep
-        y +%= 1
+        sourceRow += colStep
+        targetRow += dstStep
+        y += 1
       next_cols:
       xt = xe
-    advance = ye -% yt
-    k = advance *% colStep
-    colBase +%= k
-    k = advance *% dstStep
-    dstBase +%= k
+    advance = ye - yt
+    k = advance * colStep
+    colBase += k
+    k = advance * dstStep
+    dstBase += k
     yt = ye
   finish:
-  written = count *% row
+  written = count * row

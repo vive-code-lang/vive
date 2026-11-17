@@ -64,18 +64,20 @@ places: word
 places src:bytes
 places out:mutbytes
 
+arithmetic wrapping
+
 private fn syntax_atom(token, out, at) -> next
   first = token
   invoke syntax_offsets(first) ?
-  stop = token +% 1
+  stop = token + 1
   invoke syntax_offsets(stop) ?
   pos = at
   while first < stop
     octet = first
     invoke syntax_octets(octet) ?
     out[pos] = octet
-    first +%= 1
-    pos +%= 1
+    first += 1
+    pos += 1
   next = pos
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
@@ -91,10 +93,10 @@ private fn syntax_context(stack:bytes, depth issue, edit out, at) -> next
   end = syntax_atom(token, out, pos)?
   pos = end
   drop(end)
-  i +%= 1
+  i += 1
   if i >= depth
     guard issue <= 2 else done
-  token +%= 2
+  token += 2
   end = syntax_atom(token, out, pos)?
   pos = end
   drop(end)
@@ -112,14 +114,14 @@ private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> n
     invoke syntax_quote(src[tail,1], out, pos, next) ?
     return
   if issue <= 5
-    frame = stack[depth -% 1]
-    token = issue -% 3
-    token <<%= 1
-    token +%= 9
+    frame = stack[depth - 1]
+    token = issue - 3
+    token <<= 1
+    token += 9
     guard frame != 6 else write
-    token +%= 1
+    token += 1
     goto write
-  token = issue +% 9
+  token = issue + 9
   write:
   next = syntax_atom(token, out, at)?
 
@@ -128,7 +130,7 @@ private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> n
 private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
   let copied
   size = src.len
-  width = size -% start
+  width = size - start
   if width <= 80
     invoke syntax_quote(src[start,width], ..) ?
     return
@@ -137,7 +139,7 @@ private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
   drop(copied)
   work.u16be[40] = 0x2e2e
   work[42] = 46
-  final = size -% 40
+  final = size - 40
   invoke byte_copy(src[final,40], work[43,40], copied) ?
   guard copied == 40
   invoke syntax_quote(work[0,83], ..) ?

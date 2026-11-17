@@ -31,16 +31,14 @@ private fn search_bound(edit data, key limit) -> pos
 
 fn lower_bound(edit data, key) -> pos
   limit = 1
-  invoke search_bound(..) else broken
-  return
-  broken:
+  if try invoke search_bound(..)
+    return
   fault()
 
 fn upper_bound(edit data, key) -> pos
   limit = 2
-  invoke search_bound(..) else broken
-  return
-  broken:
+  if try invoke search_bound(..)
+    return
   fault()
 
 # Success returns the first equal index. A miss returns the insertion index.

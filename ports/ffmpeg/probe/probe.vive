@@ -22,6 +22,8 @@ fn probe_format(src:bytes) -> format score
     return 1, 99
   return 2, 100
 
+arithmetic wrapping
+
 # Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
 # 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
 fn probe_wave_stream(tag channels rate align big) -> codec bits batch
@@ -32,9 +34,9 @@ fn probe_wave_stream(tag channels rate align big) -> codec bits batch
   if tag == 1
     guard 1 <= width, width <= 4
     canonical = width
-    depth = width *% 8
+    depth = width * 8
     guard big != 0, width != 1 else target
-    canonical = width +% 5
+    canonical = width + 5
     goto target
   guard width == 1
   if tag == 6
@@ -50,22 +52,22 @@ fn probe_wave_stream(tag channels rate align big) -> codec bits batch
   divmod(limit, tail, rate, 10) ?
   frames = 1
   next_power:
-  next = frames *% 2
+  next = frames * 2
   if next <= limit
     frames = next
     goto next_power
   codec = canonical
   bits = depth
-  batch = frames *% align
+  batch = frames * align
 
 # Consume one physical packet from an admitted WAVE data extent. The final
 # packet may contain a pad octet; only complete interleaved frames have time.
 fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts duration
   total = src.len
   guard origin <= total
-  left = total -% origin
+  left = total - origin
   guard size <= left, used < size, 0 < batch
-  left = size -% used
+  left = size - used
   if batch >= left
     n = left
     goto clock
@@ -73,7 +75,7 @@ fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts 
   clock:
   divmod(stamp, rem, used, align) ?
   divmod(dt, rem, n, align) ?
-  pos = origin +% used
+  pos = origin + used
   length = n
   pts = stamp
   duration = dt
@@ -88,12 +90,12 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
   last = previous
   if video != 1
     guard dt == 0 else done
-    divisor = channels *% 2
+    divisor = channels * 2
     divmod(samples, rem, size, divisor) ?
     guard rem == 0
     divmod(max, rem, 0xffffffffffffffff, rate) ?
     guard scale <= max
-    divisor = scale *% rate
+    divisor = scale * rate
     mode = 0
     max = 1000000000
     scaled = av_rescale_rnd(samples, max, divisor, mode)?
@@ -107,7 +109,7 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
   guard picture != 2, pts != 0x8000000000000000 else done
   last = pts
   if previous == 0x8000000000000000
-    clock = pts -% span
+    clock = pts - span
     goto done
   clock = previous
   done:
@@ -138,7 +140,7 @@ fn probe_audio_fill(edit stamp dt, initial leading, edit clock) -> pts duration 
     guard dt != 0 else publish
     stamp = clock
   guard stamp != 0x8000000000000000 else publish
-  clock = stamp +% dt
+  clock = stamp + dt
   publish:
   return stamp, dt, clock
 

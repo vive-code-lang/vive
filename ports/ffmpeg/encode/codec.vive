@@ -84,11 +84,10 @@ fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
   let e o
   unpack(encoder, e)
   unpack(setup, o)
-  invoke raw_header(e, o) else failed
-  pack(encoder, e)
-  pack(writer, o)
-  return
-  failed:
+  if try invoke raw_header(e, o)
+    pack(encoder, e)
+    pack(writer, o)
+    return
   pack(encoder, e)
   pack(setup, o)
   fail
@@ -98,11 +97,10 @@ fn enc_read(edit input, take empty:FrameShell) -> frame ! empty, why:word
   let i f
   unpack(input, i)
   unpack(empty, f)
-  invoke raw_read(i, f, why) else failed
-  pack(input, i)
-  pack(frame, f)
-  return
-  failed:
+  if try invoke raw_read(i, f, why)
+    pack(input, i)
+    pack(frame, f)
+    return
   pack(input, i)
   pack(empty, f)
   fail
@@ -113,11 +111,10 @@ fn enc_send(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) 
   let e f
   unpack(encoder, e)
   unpack(frame, f)
-  invoke raw_send(e, f, why) else retained
-  pack(encoder, e)
-  pack(sent, f)
-  return
-  retained:
+  if try invoke raw_send(e, f, why)
+    pack(encoder, e)
+    pack(sent, f)
+    return
   pack(retry, e, f)
   fail
 
@@ -125,12 +122,11 @@ fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packe
   let e f p
   unpack(retry, e, f)
   unpack(empty, p)
-  invoke raw_receive(e, p, why) else retained
-  pack(encoder, e)
-  pack(frame, f)
-  pack(packet, p)
-  return
-  retained:
+  if try invoke raw_receive(e, p, why)
+    pack(encoder, e)
+    pack(frame, f)
+    pack(packet, p)
+    return
   pack(retry, e, f)
   pack(empty, p)
   fail
@@ -138,11 +134,10 @@ fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packe
 fn enc_cancel_send(take retry:RetryFrame) -> encoder, empty:FrameShell ! encoder empty
   let e f
   unpack(retry, e, f)
-  invoke raw_frame_unref(f) else failed
-  pack(encoder, e)
-  pack(empty, f)
-  return
-  failed:
+  if try invoke raw_frame_unref(f)
+    pack(encoder, e)
+    pack(empty, f)
+    return
   pack(encoder, e)
   pack(empty, f)
   fail
@@ -150,10 +145,9 @@ fn enc_cancel_send(take retry:RetryFrame) -> encoder, empty:FrameShell ! encoder
 fn enc_flush(take encoder) -> draining:DrainingMpeg4 ! encoder, why:word
   let e
   unpack(encoder, e)
-  invoke raw_flush(e, why) else failed
-  pack(draining, e)
-  return
-  failed:
+  if try invoke raw_flush(e, why)
+    pack(draining, e)
+    return
   pack(encoder, e)
   fail
 
@@ -161,11 +155,10 @@ fn enc_receive(edit encoder, take empty) -> packet ! empty, why:word
   let e p
   unpack(encoder, e)
   unpack(empty, p)
-  invoke raw_receive(e, p, why) else failed
-  pack(encoder, e)
-  pack(packet, p)
-  return
-  failed:
+  if try invoke raw_receive(e, p, why)
+    pack(encoder, e)
+    pack(packet, p)
+    return
   pack(encoder, e)
   pack(empty, p)
   fail
@@ -174,11 +167,10 @@ fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
   let e p
   unpack(encoder, e)
   unpack(empty, p)
-  invoke raw_receive(e, p, why) else failed
-  pack(encoder, e)
-  pack(packet, p)
-  return
-  failed:
+  if try invoke raw_receive(e, p, why)
+    pack(encoder, e)
+    pack(packet, p)
+    return
   pack(encoder, e)
   pack(empty, p)
   fail
@@ -186,30 +178,27 @@ fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
 fn enc_release_sent(take held:SentFrame) -> empty:FrameShell ! empty
   let h
   unpack(held, h)
-  invoke raw_frame_unref(h) else failed
-  pack(empty, h)
-  return
-  failed:
+  if try invoke raw_frame_unref(h)
+    pack(empty, h)
+    return
   pack(empty, h)
   fail
 
 fn enc_drop_frame(take held:EncodeFrame) -> empty:FrameShell ! empty
   let h
   unpack(held, h)
-  invoke raw_frame_unref(h) else failed
-  pack(empty, h)
-  return
-  failed:
+  if try invoke raw_frame_unref(h)
+    pack(empty, h)
+    return
   pack(empty, h)
   fail
 
 fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
   let h
   unpack(held, h)
-  invoke raw_packet_unref(h) else failed
-  pack(empty, h)
-  return
-  failed:
+  if try invoke raw_packet_unref(h)
+    pack(empty, h)
+    return
   pack(empty, h)
   fail
 
@@ -219,11 +208,10 @@ fn enc_write(edit writer, take packet) -> empty ! empty
   let o p
   unpack(writer, o)
   unpack(packet, p)
-  invoke raw_write(o, p) else failed
-  pack(writer, o)
-  pack(empty, p)
-  return
-  failed:
+  if try invoke raw_write(o, p)
+    pack(writer, o)
+    pack(empty, p)
+    return
   pack(writer, o)
   pack(empty, p)
   fail
@@ -231,10 +219,9 @@ fn enc_write(edit writer, take packet) -> empty ! empty
 fn enc_trailer(take writer) -> ended:EncodeEnded ! ended
   let o
   unpack(writer, o)
-  invoke raw_trailer(o) else failed
-  pack(ended, o)
-  return
-  failed:
+  if try invoke raw_trailer(o)
+    pack(ended, o)
+    return
   pack(ended, o)
   fail
 
@@ -283,10 +270,9 @@ fn rec_gate_open(access:RecodeAccess, input stream:word) -> encoder
 fn rec_gate_receive(access:RecodeAccess, edit d, take shell) -> picture ! shell, why:word
   let f
   unpack(shell, f)
-  invoke rec_raw_receive(d, f, why) else failed
-  pack(picture, f)
-  return
-  failed:
+  if try invoke rec_raw_receive(d, f, why)
+    pack(picture, f)
+    return
   pack(shell, f)
   fail
 
@@ -294,11 +280,10 @@ fn rec_prepare_frame(edit encoder, take decoded:RecodePicture, edit index) -> fr
   let e f
   unpack(encoder, e)
   unpack(decoded, f)
-  invoke rec_raw_prepare(e, f, index) else incompatible
-  pack(encoder, e)
-  pack(frame, f)
-  return
-  incompatible:
+  if try invoke rec_raw_prepare(e, f, index)
+    pack(encoder, e)
+    pack(frame, f)
+    return
   invoke raw_frame_unref(f) -> released, released
   released:
   pack(encoder, e)
@@ -309,11 +294,10 @@ fn rec_send_frame(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, 
   let e f
   unpack(encoder, e)
   unpack(frame, f)
-  invoke rec_raw_send(e, f, why) else retained
-  pack(encoder, e)
-  pack(sent, f)
-  return
-  retained:
+  if try invoke rec_raw_send(e, f, why)
+    pack(encoder, e)
+    pack(sent, f)
+    return
   pack(retry, e, f)
   fail
 
@@ -327,11 +311,10 @@ fn par_gate_take_audio(access, job, take writer, take empty) -> audio:PendingAud
   let h o
   unpack(writer, o)
   unpack(empty, h)
-  invoke par_raw_take_audio(job, o, h) else retained
-  pack(writer, o)
-  pack(audio, writer, h)
-  return
-  retained:
+  if try invoke par_raw_take_audio(job, o, h)
+    pack(writer, o)
+    pack(audio, writer, h)
+    return
   pack(writer, o)
   pack(empty, h)
   fail
@@ -340,11 +323,10 @@ fn enc_write_audio(take audio:PendingAudio) -> writer, empty ! writer empty
   let o p
   unpack(audio, writer, p)
   unpack(writer, o)
-  invoke par_raw_write_audio(o, p) else failed
-  pack(writer, o)
-  pack(empty, p)
-  return
-  failed:
+  if try invoke par_raw_write_audio(o, p)
+    pack(writer, o)
+    pack(empty, p)
+    return
   pack(writer, o)
   pack(empty, p)
   fail
@@ -358,19 +340,17 @@ fn par_gate_offer(access, job, take picture) -> shell ! picture
 fn par_gate_take(access, edit job, take shell) -> picture ! shell, why:word
   let spare full
   unpack(shell, spare)
-  invoke par_raw_take(job, spare, full, why) else retained
-  pack(picture, full)
-  return
-  retained:
+  if try invoke par_raw_take(job, spare, full, why)
+    pack(picture, full)
+    return
   pack(shell, spare)
   fail
 
 fn par_drop_picture(take picture) -> shell ! shell
   let f
   unpack(picture, f)
-  invoke raw_frame_unref(f) else failed
-  pack(shell, f)
-  return
-  failed:
+  if try invoke raw_frame_unref(f)
+    pack(shell, f)
+    return
   pack(shell, f)
   fail

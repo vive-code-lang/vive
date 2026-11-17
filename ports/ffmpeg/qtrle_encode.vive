@@ -2,6 +2,8 @@ places: word
 
 places prev src:bytes
 
+arithmetic wrapping
+
 # A unit is one packed RGB/ARGB pixel, or four GRAY8 samples. The scratch
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
 private fn qtre_layout(width height depth) -> groups unit work bound
@@ -22,16 +24,16 @@ private fn qtre_layout(width height depth) -> groups unit work bound
   guard depth == 32
   u = 4
   sizes:
-  scratch = (g +% 1) *% 8
-  row = g *% u
+  scratch = (g + 1) * 8
+  row = g * u
   guard row <= 0x7fffffff
-  limit = row *% height
+  limit = row * height
   guard limit <= 0x7fffffff
-  limit *%= 2
+  limit *= 2
   divmod(marks, spare, g, 127) ?
-  limit +%= marks
-  marks = height *% 2
-  limit = limit +% marks +% 16
+  limit += marks
+  marks = height * 2
+  limit = limit + marks + 16
   guard limit <= 0x7fffffff
   return g, u, scratch, limit
 
@@ -41,14 +43,14 @@ fn qtrle_encode_sizes(width height depth) -> work bound
 
 private fn qtre_plane(src, height row pitch flipped)
   guard flipped <= 1, row <= pitch, pitch <= 0x80000000
-  extent = (height -% 1) *% pitch +% row
+  extent = (height - 1) * pitch + row
   n = src.len
   guard extent <= n
 
 private fn qtre_offset(y height pitch flipped) -> at
   if flipped == 0
-    return y *% pitch
-  return (height -% y -% 1) *% pitch
+    return y * pitch
+  return (height - y - 1) * pitch
 
 private fn qtre_equal(src prev, a b count) -> equal
   left = count
@@ -58,17 +60,17 @@ private fn qtre_equal(src prev, a b count) -> equal
     x = src.u64le[cur]
     y = prev.u64le[old]
     guard x == y else different
-    cur +%= 8
-    old +%= 8
-    left -%= 8
+    cur += 8
+    old += 8
+    left -= 8
   tail:
   if left != 0
     x = src[cur]
     y = prev[old]
     guard x == y else different
-    cur +%= 1
-    old +%= 1
-    left -%= 1
+    cur += 1
+    old += 1
+    left -= 1
     goto tail
   return 1
   different:
@@ -91,19 +93,19 @@ private fn qtre_pixel(src, at unit) -> value
 private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
   let here other
   i = width
-  at = i *% 8
+  at = i * 8
   work.u32le[at] = 0
   best = 0x3fffffff
   next = best
   bestAt = width
   nextAt = width
-  bulk = unit +% 1
+  bulk = unit + 1
   skip = 0
   repeat = 0
   neighbor = 0
   repeat
-    i -%= 1
-    j = i +% 127
+    i -= 1
+    j = i + 127
     if j < bestAt
       best = next
       bestAt = nextAt
@@ -111,11 +113,11 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
       nextAt = width
     if i == 0
       static for field in [bulk, best, next]
-        field +%= 1
-    j = i +% 1
-    at = j *% 8
+        field += 1
+    j = i + 1
+    at = j * 8
     cost = work.u32le[at]
-    cost +%= bulk
+    cost += bulk
     guard cost <= next else current
     if cost <= best
       next = 0x3fffffff
@@ -125,44 +127,43 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     next = cost
     nextAt = j
     current:
-    at = i *% unit
-    j = base +% at
+    at = i * unit
+    j = base + at
     invoke qtre_pixel(src, j, unit, here) ?
     guard key != 1 else no_skip
-    j = previous +% at
+    j = previous + at
     invoke qtre_pixel(prev, j, unit, other) ?
     j = here == other
     drop(other)
     guard j == 1 else no_skip
-    skip +%= 1
+    skip += 1
     select.le(skip, skip, 254, skip, 254)
-    at = (i +% skip) *% 8
+    at = (i + skip) * 8
     skipcost = work.u32le[at]
-    skipcost +%= 2
+    skipcost += 2
     guard i == 0 else repeated
-    skipcost -%= 1
+    skipcost -= 1
     goto repeated
     no_skip:
     skip = 0
     skipcost = 0
     repeated:
     guard repeat != 0, here == neighbor else one
-    repeat +%= 1
+    repeat += 1
     select.le(repeat, repeat, 128, repeat, 128)
     goto compare
     one:
     repeat = 1
     goto skip_or_bulk
     compare:
-    at = (i +% repeat) *% 8
+    at = (i + repeat) * 8
     cost = work.u32le[at]
-    cost = cost +% unit +% 1
+    cost = cost + unit + 1
     if i == 0
-      cost +%= 1
-    guard skip != 0 else use_repeat
-    guard cost < skipcost else use_skip
-    use_repeat:
-    code = 256 -% repeat
+      cost += 1
+    if skip != 0
+      guard cost < skipcost else use_skip
+    code = 256 - repeat
     step = repeat
     goto save
     skip_or_bulk:
@@ -174,20 +175,22 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     goto save
     use_bulk:
     cost = best
-    step = bestAt -% i
+    step = bestAt - i
     code = step
     save:
-    at = i *% 8
+    at = i * 8
     work.u32le[at] = cost
-    at +%= 4
-    code <<%= 8
-    code +%= step
+    at += 4
+    code <<= 8
+    code += step
     work.u16be[at] = code
     neighbor = here
     drop(here)
-    best +%= unit
-    next +%= unit
+    best += unit
+    next += unit
   until i == 0
+
+arithmetic checked
 
 private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit pos) -> out
   i = 0
@@ -237,6 +240,8 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit p
   dst[pos] = 255
   out = pos +% 1
 
+arithmetic wrapping
+
 # Plan the changed row range and emit a complete packet before the adapter
 # publishes it or replaces the previous AVFrame reference.
 fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop) -> size key
@@ -246,7 +251,7 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   guard scratch <= n
   n = dst.len
   guard bound <= n
-  row = groups *% unit
+  row = groups * unit
   qtre_plane(src, height, row, pitch, flipped)?
   first = 0
   end = height
@@ -266,10 +271,10 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   field = same
   drop(same)
   guard field != 0 else suffix
-  first +%= 1
+  first += 1
   goto prefix
   suffix:
-  y = end -% 1
+  y = end - 1
   same = qtre_matching_row(src, prev, row, y, height, pitch, flipped, oldPitch, oldFlip)?
   field = same
   drop(same)
@@ -278,16 +283,15 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   goto suffix
   header:
   pos = 6
-  guard first != height else whole
-  guard first == 0, end == height else partial
-  whole:
+  if first != height
+    guard first == 0, end == height else partial
   dst.u16be[4] = 0
   goto rows
   partial:
   dst.u16be[4] = 8
   field = first & 65535
   write dst[6] u16be(field, 0)
-  field = end -% first & 65535
+  field = end - first & 65535
   write dst[10] u16be(field, 0)
   pos = 14
   rows:
@@ -303,8 +307,8 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
     newPos = qtre_emit(src, work, dst, a, groups, unit, depth, edit pos)?
     pos = newPos
     drop newPos, a, b
-    y +%= 1
+    y += 1
   dst[pos] = 0
-  n = pos +% 1
+  n = pos + 1
   dst.u32be[0] = n
   return n, intra

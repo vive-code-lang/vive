@@ -64,6 +64,8 @@ fn opus_toc: opus_signature
   opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   samples = duration
 
+arithmetic wrapping
+
 # Validate explicit and implied frame lengths before publishing their coded
 # duration. Empty frame payloads are legal discontinuous transmission.
 fn opus_packet: opus_signature
@@ -73,47 +75,45 @@ fn opus_packet: opus_signature
     field = 0
   opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   guard 0 < count, duration <= 5760
-  guard code >= 2 else cbr
-  guard code != 2 else vbr
-  value = flags & 64
-  guard value != 0 else mode
-  repeat
-    guard pos < end
-    value = src[pos]
-    pos +%= 1
-    width = value
-    if value == 255
-      width = 254
-    room = end -% pos
-    guard width <= room
-    end -%= width
-  until value != 255
-  mode:
-  value = flags & 128
-  guard value == 0 else vbr
-  cbr:
-  room = end -% pos
+  if code >= 2
+    guard code != 2 else vbr
+    value = flags & 64
+    if value != 0
+      repeat
+        guard pos < end
+        value = src[pos]
+        pos += 1
+        width = value
+        if value == 255
+          width = 254
+        room = end - pos
+        guard width <= room
+        end -= width
+      until value != 255
+    value = flags & 128
+    guard value == 0 else vbr
+  room = end - pos
   divmod(width, residue, room, count) ?
   guard residue == 0, width <= 1275
   goto publish
   vbr:
   sum = 0
-  explicit = count -% 1
+  explicit = count - 1
   while explicit != 0
     guard pos < end
     width = src[pos]
-    pos +%= 1
+    pos += 1
     if width >= 252
       guard pos < end
       value = src[pos]
-      pos +%= 1
-      value <<%= 2
-      width +%= value
-    sum +%= width
-    explicit -%= 1
-  room = end -% pos
+      pos += 1
+      value <<= 2
+      width += value
+    sum += width
+    explicit -= 1
+  room = end - pos
   guard sum <= room
-  width = room -% sum
+  width = room - sum
   guard width <= 1275
   publish:
   samples = duration

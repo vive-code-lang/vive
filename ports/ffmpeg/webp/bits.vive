@@ -36,11 +36,13 @@ private fn webp_reverse_entry(edit value)
     n -%= 1
   until 0 >= n
 
+arithmetic wrapping
+
 fn webp_literal(edit dst, edit pos, pixel variable shift)
-  active = variable >>% shift
+  active = variable >> shift
   active &= 255
   if active != 0
-    ch = pixel >>% shift
+    ch = pixel >> shift
     ch &= 255
     webp_reverse_entry(edit ch)?
     width = 8
@@ -50,10 +52,10 @@ fn webp_literal(edit dst, edit pos, pixel variable shift)
 # channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
 # code-length tree contains only symbol 8; it costs no bits per length.
 fn webp_tree(edit dst, edit pos, first variable shift)
-  active = variable >>% shift
+  active = variable >> shift
   active &= 255
   if active == 0
-    ch = first >>% shift
+    ch = first >> shift
     ch &= 255
     v = 1
     w = 2
@@ -74,7 +76,7 @@ fn webp_tree(edit dst, edit pos, first variable shift)
   i = 0
   repeat
     webp_put(dst, edit pos, v, w)?
-    i +%= 1
+    i += 1
   until i >= 11
   static for field in [v, w]
     field = 1

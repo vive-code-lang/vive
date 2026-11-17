@@ -32,13 +32,12 @@ fn play_refresh_schedule(timer delay now remaining) -> next_timer next_remaining
     state = 0
     return
   invoke play_key(delay, left_key) ?
-  guard 0x8000000000000000 < left_key else normal
-  fp.sub(difference, time, deadline)
-  fp.bits(elapsed, difference)
-  invoke play_key(elapsed, left_key) ?
-  # AV_SYNC_THRESHOLD_MAX, 0.1 seconds.
-  guard 0xbfb999999999999a >= left_key else rebase
-  normal:
+  if 0x8000000000000000 < left_key
+    fp.sub(difference, time, deadline)
+    fp.bits(elapsed, difference)
+    invoke play_key(elapsed, left_key) ?
+    # AV_SYNC_THRESHOLD_MAX, 0.1 seconds.
+    guard 0xbfb999999999999a >= left_key else rebase
   next_remaining = remaining
   next_timer = due
   state = 1
@@ -53,9 +52,8 @@ fn play_refresh_schedule(timer delay now remaining) -> next_timer next_remaining
 fn play_refresh_drop(step policy video_master now timer duration) -> drop
   let base span deadline:f64, expiry
   guard step == 0, policy != 0 else keep
-  guard policy >= 0x8000000000000000 else compare
-  guard video_master == 0 else keep
-  compare:
+  if policy >= 0x8000000000000000
+    guard video_master == 0 else keep
   static for item in [now, timer, duration]
     refresh_finite(item)?
   fp.from_bits(base, timer)

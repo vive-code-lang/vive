@@ -3,6 +3,8 @@ import ascii.vive
 
 places: word
 
+arithmetic wrapping
+
 # Scan a signed 64-bit ASCII integer in an explicit radix from 2 through 36.
 # On overflow, consume every digit and saturate. No digits returns zero with
 # the original cursor, including when whitespace or a sign was examined.
@@ -20,7 +22,7 @@ fn ascii_signed(src:bytes, start radix) -> next value overflow
     goto sign
   guard c == 43 else limit
   sign:
-  pos +%= 1
+  pos += 1
   limit:
   select.eq(cap, neg, 0, 0x7fffffffffffffff, 0x8000000000000000)
   if radix == 10
@@ -38,7 +40,7 @@ fn ascii_signed(src:bytes, start radix) -> next value overflow
   bytes.read(c, src, pos, u16be) else digits
   c |= 32
   guard c == marker else digits
-  after = pos +% 2
+  after = pos + 2
   bytes.load(c, src, after) else digits
   invoke ascii_radix_digit(c, digit) else digits
   guard digit < radix else digits
@@ -52,22 +54,21 @@ fn ascii_signed(src:bytes, start radix) -> next value overflow
   bytes.load(c, src, pos) else scanned
   invoke ascii_radix_digit(c, digit) else scanned
   guard digit < radix else scanned
-  guard n >= high else append
-  guard n == high, digit <= low else saturate
-  append:
-  n = n *% radix +% digit
+  if n >= high
+    guard n == high, digit <= low else saturate
+  n = n * radix + digit
   goto advance
   saturate:
   n = cap
   large = 1
   advance:
-  pos +%= 1
+  pos += 1
   goto scan
   scanned:
   guard first < pos else empty
   publish:
   if neg != 0
-    n = 0 -% n
+    n = 0 - n
   return pos, n, large
   empty:
   return start, 0, 0

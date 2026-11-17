@@ -7,6 +7,8 @@ places: word
 
 places text:bytes
 
+arithmetic wrapping
+
 # Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
 # and 6 for a closing header. Styles may occur anywhere in a bracket line.
 private fn header_kind(text, edit kind)
@@ -14,17 +16,16 @@ private fn header_kind(text, edit kind)
   found = 0
   scan:
   bytes.load(c, text, i) else header
-  guard c == 91 else next
-  invoke ascii_prefix(text, i, "[COLF]", 0, found) ?
-  guard found != 1 else skip
-  invoke ascii_prefix(text, i, "[SIZE]", 0, found) ?
-  guard found != 1 else skip
-  invoke ascii_prefix(text, i, "[FONT]", 0, found) ?
-  guard found != 1 else skip
-  invoke ascii_prefix(text, i, "[STYLE]", 0, found) ?
-  guard found != 1 else skip
-  next:
-  i +%= 1
+  if c == 91
+    invoke ascii_prefix(text, i, "[COLF]", 0, found) ?
+    guard found != 1 else skip
+    invoke ascii_prefix(text, i, "[SIZE]", 0, found) ?
+    guard found != 1 else skip
+    invoke ascii_prefix(text, i, "[FONT]", 0, found) ?
+    guard found != 1 else skip
+    invoke ascii_prefix(text, i, "[STYLE]", 0, found) ?
+    guard found != 1 else skip
+  i += 1
   goto scan
   skip:
   kind = 3
@@ -72,23 +73,23 @@ fn subviewer_metadata(text, key value:mutbytes)
   guard i < 31 else key_done
   bytes.load(c, text, i) else key_done
   guard c != 93 else key_done
-  delta = c -% 65
+  delta = c - 65
   lower = c | 32
   select.lt(c, delta, 26, lower, c)
-  out = i -% 1
+  out = i - 1
   key[out] = c
-  i +%= 1
+  i += 1
   goto key_byte
   key_done:
-  out = i -% 1
+  out = i - 1
   key[out] = 0
   bytes.load(c, text, i) else value_start
   guard c == 93 else spaces
-  i +%= 1
+  i += 1
   spaces:
   bytes.load(c, text, i) else value_start
   guard c == 32 else value_start
-  i +%= 1
+  i += 1
   goto spaces
   value_start:
   j = 0
@@ -97,8 +98,8 @@ fn subviewer_metadata(text, key value:mutbytes)
   bytes.load(c, text, i) else done
   guard c != 93 else done
   value[j] = c
-  i +%= 1
-  j +%= 1
+  i += 1
+  j += 1
   goto value_byte
   done:
   value[j] = 0

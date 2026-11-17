@@ -9,9 +9,8 @@ private fn probe_kind(kind, edit sequence found)
   if kind == 1
     sequence = 1
     goto more
-  guard kind != 3 else frame
-  guard kind == 6 else metadata
-  frame:
+  if kind != 3
+    guard kind == 6 else metadata
   guard sequence == 1
   found = 1
   return
@@ -23,11 +22,13 @@ private fn probe_kind(kind, edit sequence found)
 
 places input:bytes
 
+arithmetic wrapping
+
 private fn probe_sized_obu(input, at, edit end size kind)
   let span body tag
-  room = input.len -% at
+  room = input.len - at
   invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
-  end = at +% span
+  end = at + span
   size = body
   kind = tag
 
@@ -52,7 +53,7 @@ private fn annex_length(input, at, edit value next)
   let length after
   length, after = av1_obu_payload_size(input, at)?
   guard length <= 0xffffffff
-  octet = input[after -% 1]
+  octet = input[after - 1]
   guard octet < 0x80
   value = length
   next = after
@@ -68,27 +69,27 @@ fn av1_annexb_probe(input)
     field = 0
   invoke annex_length(input, 0, temporal, pos) ?
   annex_length(input, pos, edit frame, edit next)?
-  count = next -% pos +% frame
+  count = next - pos + frame
   guard count <= temporal
   pos = next
   annex_length(input, pos, edit unit, edit next)?
-  count = next -% pos +% unit
+  count = next - pos + unit
   guard count < frame
-  frame -%= count
+  frame -= count
   kind = 0
   size = 0
   invoke annex_unit(input[next,unit], ..) ?
   guard kind == 2, size == 0
-  pos = next +% unit
+  pos = next + unit
   sequence = 0
   loop:
   annex_length(input, pos, edit unit, edit next)?
-  count = next -% pos +% unit
+  count = next - pos + unit
   guard count <= frame
   invoke annex_unit(input[next,unit], ..) ?
   probe_kind(kind, edit sequence, edit found)?
   if found != 1
-    pos = next +% unit
+    pos = next + unit
     # The upstream scanner subtracts the unit length plus its -1 continuation result.
-    frame = frame -% unit +% 1
+    frame = frame - unit + 1
     goto loop

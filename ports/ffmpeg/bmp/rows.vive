@@ -136,24 +136,26 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
     first +%= pitch
     y +%= 1
 
+arithmetic wrapping
+
 fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
   let fits
   n = src.len
-  size = width <<% 2
+  size = width << 2
   invoke byte_rows_within(first, n, size, height, pitch, fits) ?
   guard fits == 1
   y = 0
   row_loop:
   guard y < height else absent
-  at = first +% 3
+  at = first + 3
   x = 0
   while x < width
     byte = src[at]
     guard byte == 0 else present
-    at +%= 4
-    x +%= 1
-  first +%= pitch
-  y +%= 1
+    at += 4
+    x += 1
+  first += pitch
+  y += 1
   goto row_loop
   present:
   return 1
@@ -165,15 +167,15 @@ fn bmp_blank_rows(edit prefix suffix:mutbytes, edit first, pitch suffix_at heigh
   right = suffix.len
   span = pitch
   if span >= 0x8000000000000000
-    span = 0 -% pitch
+    span = 0 - pitch
   byte_rows_readable(first, left, suffix_at, right, span, height, pitch)?
   y = 0
   while y < height
     if first < left
       invoke byte_fill(prefix, first, span, 0) ?
       goto next
-    at = first -% suffix_at
+    at = first - suffix_at
     invoke byte_fill(suffix, at, span, 0) ?
     next:
-    first +%= pitch
-    y +%= 1
+    first += pitch
+    y += 1

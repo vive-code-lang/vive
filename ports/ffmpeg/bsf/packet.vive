@@ -8,12 +8,13 @@ places extra packet:bytes
 
 fn bsf_chomp(packet) -> used = byte_trim_end(packet, 0)?
 
+arithmetic wrapping
+
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
 private fn bsf_prefix_views(packet extra, frequency flags) -> prefix
-  guard frequency != 1 else active
-  guard frequency == 0, (flags & 1) != 0 else unchanged
-  active:
+  if frequency != 1
+    guard frequency == 0, (flags & 1) != 0 else unchanged
   length = extra.len
   guard length != 0 else unchanged
   size = packet.len
@@ -23,10 +24,10 @@ private fn bsf_prefix_views(packet extra, frequency flags) -> prefix
   a = packet[i]
   b = extra[i]
   guard a == b else prepend
-  i +%= 1
+  i += 1
   guard i < length -> next, unchanged
   prepend:
-  guard length < 0x7fffffff, size < (0x7fffffff -% length)
+  guard length < 0x7fffffff, size < (0x7fffffff - length)
   return length
   unchanged:
   prefix = 0
@@ -37,19 +38,18 @@ fn bsf_prefix(packet, at size, extra, start length frequency flags) -> prefix
 private fn bsf_copy(src:bytes, dst:mutbytes)
   size = src.len
   i = 0
-  guard size != 0 else done
-  repeat
-    value = src[i]
-    dst[i] = value
-    i +%= 1
-  until i >= size
-  done:
+  if size != 0
+    repeat
+      value = src[i]
+      dst[i] = value
+      i += 1
+    until i >= size
 
 fn bsf_prepend(extra packet, edit dst:mutbytes) -> used
   cap = dst.len
   length = extra.len
   size = packet.len
-  guard length <= cap, size <= (cap -% length)
+  guard length <= cap, size <= (cap - length)
   invoke bsf_copy(extra, dst[0,length]) ?
   invoke bsf_copy(packet, dst[length,size]) ?
-  used = length +% size
+  used = length + size

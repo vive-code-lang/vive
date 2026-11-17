@@ -4,21 +4,22 @@ import ../../../../core/std/byte_search.vive
 
 places: word
 
+arithmetic wrapping
+
 # The first p/NUL pair among the 255 positions following this user-data code wins.
 # A later user-data block may replace the previous marker.
 private fn unpack_marker(src:bytes, cursor, edit marker)
   n = src.len
-  limit = cursor +% 255
+  limit = cursor + 255
   position = cursor
   loop:
   guard position < limit else done
-  next = position +% 1
+  next = position + 1
   guard next < n else done
   value = src[position]
-  guard value == 112 else skip
-  value = src[next]
-  guard value != 0 else found
-  skip:
+  if value == 112
+    value = src[next]
+    guard value != 0 else found
   position = next
   goto loop
   found:
@@ -34,23 +35,23 @@ fn unpack_scan(src:bytes) -> marker count second ! marker count second
   count = 0
   cursor = 0
   loop:
-  guard (n -% cursor) >= 4 else done
-  search = cursor +% 2
+  guard (n - cursor) >= 4 else done
+  search = cursor + 2
   at = byte_find(src, search, 1)?
   search = at
   drop(at)
   guard search < n else done
-  code = search +% 1
+  code = search + 1
   guard code < n else done
-  start = search -% 2
+  start = search - 2
   byte = src.u16le[start]
   if byte != 0
-    cursor = start +% 1
+    cursor = start + 1
     goto loop
   byte = src[code]
-  cursor = code +% 1
+  cursor = code + 1
   if byte == 182
-    count +%= 1
+    count += 1
     guard count == 2 else loop
     second = start
     goto loop

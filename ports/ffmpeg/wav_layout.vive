@@ -16,9 +16,8 @@ fn wav_ffmpeg_pad(size) -> pad
 # RF64/BW64 data path can end on an odd unpadded size at or above UINT32_MAX.
 fn wav_chunk_pad(kind strict id size) -> pad
   guard strict == 0, id == 0x61746164 else regular
-  guard kind != 1 else stock
-  guard kind == 2 else regular
-  stock:
+  if kind != 1
+    guard kind == 2 else regular
   return wav_ffmpeg_pad(size)?
   regular:
   pad = size & 1

@@ -7,14 +7,14 @@ places data:slice<Utf16Unit>
 
 private fn read_utf16_unit(edit data, val index) -> value
   let unit:ref<Utf16Unit>
-  slice.get(unit, data, index) else absent
-  invoke utf16_unit_read(unit, value) else refused
-  drop(unit)
-  return
-  refused:
-  drop(unit)
-  absent:
+  if try slice.get(unit, data, index)
+    if try invoke utf16_unit_read(unit, value)
+      drop(unit)
+      return
+    drop(unit)
   fail
+
+arithmetic wrapping
 
 private fn decode_utf16(edit data, val lossy) -> text
   let first second, scalar:Utf8Scalar
@@ -23,16 +23,16 @@ private fn decode_utf16(edit data, val lossy) -> text
   i = 0
   while i < n
     invoke read_utf16_unit(data, i, first) else failed
-    i +%= 1
+    i += 1
     guard first >= 55296, 57343 >= first else basic
     guard first < 56320 else malformed
     invoke read_utf16_unit(data, i, second) else malformed
     guard second >= 56320, 57343 >= second else unpaired
-    i +%= 1
-    value = first -% 55296
-    value <<%= 10
-    second -%= 56320
-    value = value +% second +% 65536
+    i += 1
+    value = first - 55296
+    value <<= 10
+    second -= 56320
+    value = value + second + 65536
     drop(second)
     goto emit
     unpaired:

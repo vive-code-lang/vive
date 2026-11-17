@@ -47,9 +47,8 @@ private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps b
           sum +%= sample
         j +%= 1
       sar(value, sum, shift, 64)
-      guard value < 0x8000000000000000 else write
-      select.le(value, value, max, value, max)
-      write:
+      if value < 0x8000000000000000
+        select.le(value, value, max, value, max)
       pos = y *% dw +% x
       mid[pos] = value
       x +%= 1
@@ -74,9 +73,8 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     base = y *% pitch
     first = plan[base]?
     rounded = bias
-    guard bytes != 0 else packed
-    guard channels != 1 else start
-    packed:
+    if bytes != 0
+      guard channels != 1 else start
     if taps == 1
       select.eq(rounded, bytes, 2, 0, bias)
       goto start
@@ -171,10 +169,12 @@ private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
     x +%= 1
   groups = taps >> 2
 
+arithmetic wrapping
+
 private fn gray8_pack(edit plan:owner, dw pitch groups)
   x = 0
   while x < dw
-    i = (x *% pitch) +% 1
+    i = (x * pitch) + 1
     target = i
     g = 0
     while g < groups
@@ -183,14 +183,16 @@ private fn gray8_pack(edit plan:owner, dw pitch groups)
       while k < 4
         c = plan[i]?
         c &= 65535
-        c <<%= k <<% 4
-        combined +%= c
-        i +%= 1
-        k +%= 1
+        c <<= k << 4
+        combined += c
+        i += 1
+        k += 1
       plan[target] = combined
-      target +%= 1
-      g +%= 1
-    x +%= 1
+      target += 1
+      g += 1
+    x += 1
+
+arithmetic checked
 
 private fn gray8_dot4(edit samples weights sum)
   value = samples & 255
@@ -216,35 +218,36 @@ private fn gray8_dot4(edit samples weights sum)
   value *%= coeff
   sum +%= value
 
+arithmetic wrapping
+
 private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch groups)
   let first w
   target = 0
   y = 0
   while y < sh
-    row = y *% ss
+    row = y * ss
     x = 0
     while x < dw
-      base = x *% pitch
+      base = x * pitch
       first = packed[base]?
-      pos = row +% first
-      cell = base +% 1
+      pos = row + first
+      cell = base + 1
       sum = 0
       j = 0
       while j < groups
         w = packed[cell]?
         samples = src.u32le[pos]
         gray8_dot4(edit samples, edit w, edit sum)?
-        cell +%= 1
-        pos +%= 4
-        j +%= 1
+        cell += 1
+        pos += 4
+        j += 1
       sar(sum, sum, 7, 64)
-      guard sum < 0x8000000000000000 else store
-      select.le(sum, sum, 32767, sum, 32767)
-      store:
+      if sum < 0x8000000000000000
+        select.le(sum, sum, 32767, sum, 32767)
       mid[target] = sum
-      target +%= 1
-      x +%= 1
-    y +%= 1
+      target += 1
+      x += 1
+    y += 1
 
 fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys)
   let groups px py nx ny, xplan yplan mid:owner
@@ -256,7 +259,7 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
   invoke sws_axis(sw, dw, xs, mode, scale, xplan, px, nx) ?
   scale = 4096
   invoke sws_axis(sh, dh, ys, mode, scale, yplan, py, ny) else drop_x
-  n = dw *% sh
+  n = dw * sh
   owner.new(mid, n) else drop_y
   channel = 0
   while channel < channels
@@ -270,7 +273,7 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
     invoke gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) else drop_mid
     vertical:
     invoke gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) else drop_mid
-    channel +%= 1
+    channel += 1
   drop mid, yplan, xplan
   return
   drop_mid:

@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/2f14f5f891b27f30aa1f62404a0c13237a8915af), the eligible corpus uses **689,023 tokens**, or **1.229×** as compact as Core. Reaching 2× requires removing **265,582 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,336 tokens against 7,962 in Core, or 1.84×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/2bfd13ad3310c022a57953f8b443e732f100a526), the eligible corpus uses **681,935 tokens**, or **1.242×** as compact as Core. Reaching 2× requires removing **258,494 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 4,327 tokens against 7,962 in Core, or 1.84×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 151,279 |
-| DefraDB | 139 | 125,247 | 106,573 |
-| FFmpeg | 407 | 526,826 | 431,171 |
+| Stdlib | 136 | 194,810 | 149,827 |
+| DefraDB | 139 | 125,247 | 105,518 |
+| FFmpeg | 407 | 526,826 | 426,590 |
 
-Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges the shared transpose module once across its importers, including its 1,272 eligible tokens. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. All 36 suite worker exports match the preceding qualified generated C. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges the shared transpose module once across its importers, including its 1,261 eligible tokens. The checked-code comparisons include ownership, refusal edges and cleanup order. M5 and Xeon measurements cover HTTP dispatch, B-tree iteration, the previous scalar and transpose migrations, and the 117 suite workloads. All 36 suite worker exports match the preceding qualified generated C. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 
@@ -55,7 +55,7 @@ A private helper may infer modes and fresh result types where its signature has 
 
 `name = expression` introduces or updates a local. The frontend infers its type from a definition, operation signature or expected result. A fresh result is a value expression. Two or more results destructure on the left. An `edit` actual is an addressable place. A temporary passed to a mutating Core helper must have a name if a subsequent expression observes its mutation. Thus the CRC worker can call `crc32_ieee_step8(edit index)?` and use `index` directly.
 
-`?` takes the nearest refusal continuation. `or return value` gives one expression a local recovery. `on fail return 0` can give a lexical block of probes a common miss policy. Match on both outcomes when they return different live owners or failure data. For an explicit bound check, `guard p` follows the same refusal rule. A fallible call whose refusal the author can observe must select a disposition. Ordinary checked word arithmetic retains its existing refusal semantics. `+%`, `-%`, `*%` and wrapping shift spellings carry the Core word behavior where required. Syntax or optimization cannot silently substitute checked arithmetic for wrapping arithmetic.
+`?` takes the nearest refusal continuation. `or return value` gives one expression a local recovery. `on fail return 0` can give a lexical block of probes a common miss policy. Match on both outcomes when they return different live owners or failure data. For an explicit bound check, `guard p` follows the same refusal rule. A fallible call whose refusal the author can observe must select a disposition. Ordinary word arithmetic in the default checked mode retains its existing refusal semantics. A logical source file can explicitly declare `arithmetic wrapping` for subsequent procedures and resume `arithmetic checked` when needed. `+%`, `-%`, `*%` and wrapping shift spellings carry the Core word behavior where required. Syntax or optimization cannot silently substitute checked arithmetic for wrapping arithmetic.
 
 For DefraDB’s uvarint decoder, both `width` and `value` are live on refusal. Initialize both to zero before reading byte zero. After decoding the prefix, publish the expected width and accumulate directly into `value`. If byte three is missing, the caller receives that width and the prefix already accumulated. Prechecking the whole input, or staging every result until normal return, changes the API. Checked assignment also has its own publication point. In `value = old + next()?`, failure before the sum is accepted must preserve the previous destination, including when it aliases `old`. [Decoder sketch](sketches.md#portsdefradbuvarintreadvive)
 

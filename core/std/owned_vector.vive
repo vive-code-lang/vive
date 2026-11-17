@@ -151,14 +151,12 @@ fn vector_drop<T>(take vec)
 # Compare live elements without opening a hole or releasing either owner.
 fn vector_order_at<T>(edit vec, a b, edit order)
   let left right:ref<T>
-  buffer.borrow(left, vec, a) else invalid
-  buffer.borrow(right, vec, b) else release
-  ref.cmp(order, left, right)
-  drop right, left
-  return
-  release:
-  drop(left)
-  invalid:
+  if try buffer.borrow(left, vec, a)
+    if try buffer.borrow(right, vec, b)
+      ref.cmp(order, left, right)
+      drop right, left
+      return
+    drop(left)
   fail
 
 # A successful element loan keeps the caller's vector view alive.

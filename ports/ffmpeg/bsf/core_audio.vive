@@ -11,11 +11,10 @@ fn bsf_dts_core(packet) -> skip used
   size = packet.len
   bytes.read(sync, packet, 0, u32be) else entire
   guard sync == 0x7ffe8001 else entire
-  bytes.read(field, packet, 5, u24be) else short_size
-  field = field >> 4 & 0x3fff
-  core = field +% 1
-  guard core <= size -> trimmed, entire
-  short_size:
+  if try bytes.read(field, packet, 5, u24be)
+    field = field >> 4 & 0x3fff
+    core = field +% 1
+    guard core <= size -> trimmed, entire
   core = 1
   trimmed:
   used = core
@@ -49,9 +48,8 @@ private fn core_bits(packet, edit pos, width) -> value
   pos +%= width
 
 private fn core_octet(packet, pos) -> value
-  bytes.load(value, packet, pos) else missing
-  return
-  missing:
+  if try bytes.load(value, packet, pos)
+    return
   value = 0
 
 private fn ac3_size(code sr) -> total

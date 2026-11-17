@@ -54,13 +54,15 @@ fn avi_write_chunk(dst, tag size) -> written
   write dst[0] u32be(tag) u32le(size)
   written = 8
 
+arithmetic wrapping
+
 fn avi_write_idx1(dst, tag key pos size) -> written
   let track kind
   track, kind = avi_stream_tag(tag)?
   guard key <= 1, pos <= 0xffffffff, size <= 0xffffffff
   n = dst.len
   guard 16 <= n
-  flag = key <<% 4
+  flag = key << 4
   write dst[0] u32be(tag) u32le(flag, pos, size)
   written = 16
 
@@ -68,8 +70,8 @@ fn avi_write_leaf(dst, offset size key) -> written
   n = dst.len
   guard 8 <= n, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
   flags = key ^ 1
-  flags <<%= 31
-  flags +%= size
+  flags <<= 31
+  flags += size
   write dst[0] u32le(offset, flags)
   written = 8
 
@@ -101,8 +103,8 @@ fn avi_write_odml(dst, type count tag base) -> written
 fn avi_main_values(dst, bytes_per_second seekable frames) -> written
   n = dst.len
   guard 56 <= n, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
-  flags = seekable <<% 4
-  flags +%= 0x900
+  flags = seekable << 4
+  flags += 0x900
   dst.u32le[4] = bytes_per_second
   write dst[12] u32le(flags, frames)
   written = 56
@@ -146,11 +148,11 @@ fn avi_index_coverage(file last total) -> covered
 fn avi_index_bitrate(bytes first last scale rate) -> bitrate
   let value
   guard first < last, 0 < scale, rate <= 0x7fffffff
-  ticks = last -% first
+  ticks = last - first
   divmod(cap, rem, 0x7fffffffffffffff, scale) ?
   guard ticks <= cap
-  den = ticks *% scale
-  num = rate *% 8
+  den = ticks * scale
+  num = rate * 8
   near = 5
   invoke av_rescale_rnd(bytes, num, den, near, value) ?
   guard value <= 0x7fffffffffffffff

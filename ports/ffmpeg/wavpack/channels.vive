@@ -2,12 +2,14 @@
 
 places: word
 
+arithmetic wrapping
+
 # One byte conveys the channel count without assigning any speakers. The
 # extended representation stores count minus one and a separate stream count.
 fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consumed known
   available = data.len
   guard base <= available
-  available -%= base
+  available -= base
   guard size <= available, 0 < size
   count = data.u8[base]
   mask = 0
@@ -18,24 +20,24 @@ fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consum
   if size <= 5
     start = 1
     goto mask
-  top = base +% 2
+  top = base + 2
   top = data.u8[top]
   top &= 15
-  top <<%= 8
-  count = (count | top) +% 1
+  top <<= 8
+  count = (count | top) + 1
   start = 3
   mask:
-  width = size -% start
+  width = size - start
   n = 0
   level = 0
   read_mask:
   guard n != width else done
-  top = start +% n +% base
+  top = start + n + base
   part = data.u8[top]
-  part <<%= level
+  part <<= level
   mask |= part
-  n +%= 1
-  level +%= 8
+  n += 1
+  level += 8
   goto read_mask
   unknown:
   recognized = 0

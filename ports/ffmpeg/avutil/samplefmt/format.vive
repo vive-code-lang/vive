@@ -27,26 +27,28 @@ fn sample_name_offset(fmt) -> offset
   return fmt * 5
 
 
+arithmetic wrapping
+
 fn sample_find(names input:bytes) -> fmt
   n = input.len
   guard n < 5
   i = 0
   search:
   guard i < 12
-  at = i *% 5
+  at = i * 5
   j = 0
   while j < n
-    off = at +% j
+    off = at + j
     left = names[off]
     right = input[j]
     guard left == right else next
-    j +%= 1
-  off = at +% n
+    j += 1
+  off = at + n
   left = names[off]
   guard left == 0 else next
   return i
   next:
-  i +%= 1
+  i += 1
   goto search
 
 private table sample_header u8
@@ -64,22 +66,21 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
     ones = 0
     goto prefix
   invoke sample_info(..) else no_write
-  at = fmt *% 5
-  bits = width <<% 3
+  at = fmt * 5
+  bits = width << 3
   divmod(tens, ones, bits, 10) ?
-  tens +%= 48
-  guard tens == 48 else numeric
-  tens = 32
-  numeric:
-  ones +%= 48
+  tens += 48
+  if tens == 48
+    tens = 32
+  ones += 48
   prefix:
-  stop = size -% 1
+  stop = size - 1
   stop = min(stop, 12)
   index = 0
   while index < stop
     guard fmt < 0x8000000000000000 else header
     if index < 4
-      ch = names[at +% index]
+      ch = names[at + index]
       guard ch == 0 -> space, store
     if index != 9
       guard index == 10 -> ones_digit, space
@@ -96,10 +97,10 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
     invoke sample_header(ch) ?
     store:
     dst[index] = ch
-    index +%= 1
+    index += 1
   ch = 0
   dst[stop] = ch
-  return stop +% 1
+  return stop + 1
   no_write:
   written = 0
 
@@ -111,23 +112,24 @@ fn sample_layout(channels samples fmt align) -> line size planes
   guard align <= 2147483647
   n = samples
   boundary = align
-  guard align == 0 else check
-  guard n <= 2147483616
-  n = n +% 31 & 0xffffffffffffffe0
-  boundary = 1
-  check:
-  overhead = channels *% boundary
+  if align == 0
+    guard n <= 2147483616
+    n = n + 31 & 0xffffffffffffffe0
+    boundary = 1
+  overhead = channels * boundary
   guard overhead <= 2147483647
-  limit = 2147483647 -% overhead
+  limit = 2147483647 - overhead
   divmod(limit, rem, limit, width) ?
-  product = channels *% n
+  product = channels * n
   guard product <= limit
   select.eq(source, planar, 1, n, product)
-  source *%= width
-  mask = boundary -% 1
+  source *= width
+  mask = boundary - 1
   line = word_round_mask(source, mask)?
   select.eq(planes, planar, 1, channels, 1)
-  size = line *% planes
+  size = line * planes
+
+arithmetic checked
 
 # Table length is supplied by the native AVAudioData array's public ABI.
 fn sample_fill(slots:mutbytes, base planes line) -> filled
@@ -147,9 +149,8 @@ fn sample_fill(slots:mutbytes, base planes line) -> filled
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
 fn sample_range(fmt channels offset count) -> planes block start bytes silence
   let planar alt
-  invoke sample_info(..) else unknown
-  guard planar == 1 -> separate, packed
-  unknown:
+  if try invoke sample_info(..)
+    guard planar == 1 -> separate, packed
   width = 0
   packed:
   planes = 1
@@ -161,9 +162,8 @@ fn sample_range(fmt channels offset count) -> planes block start bytes silence
   range:
   start = offset *% block
   bytes = count *% block
-  guard fmt != 0 else center
-  guard fmt == 5 else zero
-  center:
+  if fmt != 0
+    guard fmt == 5 else zero
   silence = 128
   return
   zero:

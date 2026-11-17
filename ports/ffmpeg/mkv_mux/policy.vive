@@ -3,6 +3,8 @@ import duration.vive
 
 places: word
 
+arithmetic wrapping
+
 # Select one of the two stream heads by signed DTS in millisecond ticks.
 # 0 needs more input; 1 video; 2 audio; 3 finished. At equal DTS the lower
 # stream index wins. A ten-second backlog can drain before the other arrives.
@@ -24,7 +26,7 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) ->
     which = 2
     backlog:
     last = newest_dts ^ 0x8000000000000000
-    guard head <= last, 10000 < (last -% head) else wait
+    guard head <= last, 10000 < (last - head) else wait
     return which
   which = video_done & audio_done
   guard which == 1 -> done, wait
@@ -54,11 +56,10 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   time_limit = 1000
   test:
   guard limit >= cluster_bytes else start
-  guard key_video == 1 else time
-  guard 4096 >= cluster_bytes else start
-  time:
+  if key_video == 1
+    guard 4096 >= cluster_bytes else start
   guard pts <= 0x7fffffffffffffff, base <= pts else keep
-  guard time_limit >= (pts -% base) else start
+  guard time_limit >= (pts - base) else start
   keep:
   return 0, base
   start:
@@ -76,10 +77,10 @@ fn mkv_end_tick(prior pts duration) -> result
   limit = 0x7fffffffffffffff
   guard prior <= limit, duration <= limit
   if pts > limit
-    if duration < (0 -% pts) return prior
+    if duration < (0 - pts) return prior
   else
-    guard duration <= limit -% pts
-  return max(prior, pts +% duration)
+    guard duration <= limit - pts
+  return max(prior, pts + duration)
 
 fn mkv_segment_patch(edit dst:mutbytes, size) -> written
   guard size < 0xffffffffffffff
@@ -110,7 +111,7 @@ fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks
   scale:
   guard use <= 0x7fffffffffffffff
   if use != 0
-    use +%= 500
+    use += 500
     divmod(ticks, rem, use, 1000) ?
     known = 1
     return

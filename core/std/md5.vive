@@ -90,10 +90,12 @@ private fn md5_store(edit dst, a b c d)
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
     bytes.write(dst, offset, u32le, source) ?
 
+arithmetic wrapping
+
 private fn md5_zero(edit dst, edit at, stop)
   while at < stop
     bytes.store(dst, at, 0) ?
-    at +%= 1
+    at += 1
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
@@ -101,9 +103,9 @@ private fn md5_copy(edit dst, edit at, src, edit pos count)
   while count != 0
     bytes.load(byte, src, pos) ?
     bytes.store(dst, at, byte) ?
-    pos +%= 1
-    at +%= 1
-    count -%= 1
+    pos += 1
+    at += 1
+    count -= 1
 
 # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
 # and a 64-byte partial block. Start a new message by initializing 88 bytes.
@@ -130,12 +132,12 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
     invoke md5_load(..) ?
     bytes.read(total, ctx, 16, u64le) ?
     used = total & 63
-    total +%= size
+    total += size
     pos = 0
     base = 24
     guard used != 0 else full
-    at = base +% used
-    count = 64 -% used
+    at = base + used
+    count = 64 - used
     if count > size
       count = size
       invoke md5_copy(ctx, ..) ?
@@ -143,10 +145,10 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
     invoke md5_copy(ctx, ..) ?
     invoke md5_block(ctx, base, ..) ?
     full:
-    count = size -% pos
+    count = size - pos
     if 64 <= count
       invoke md5_block(..) ?
-      pos +%= 64
+      pos += 64
       goto full
     at = 24
     invoke md5_copy(ctx, ..) ?
@@ -166,9 +168,9 @@ fn md5_final(edit ctx digest:mutbytes) -> written
   invoke md5_load(..) ?
   bytes.read(total, ctx, 16, u64le) ?
   base = 24
-  at = base +% (total & 63)
+  at = base + (total & 63)
   bytes.store(ctx, at, 128) ?
-  at +%= 1
+  at += 1
   if at > 80
     stop = 88
     invoke md5_zero(ctx, ..) ?
@@ -176,7 +178,7 @@ fn md5_final(edit ctx digest:mutbytes) -> written
     at = 24
   stop = 80
   invoke md5_zero(ctx, ..) ?
-  bits = total <<% 3
+  bits = total << 3
   bytes.write(ctx, 80, u64le, bits) ?
   invoke md5_block(ctx, base, ..) ?
   static for field in [ctx, digest]

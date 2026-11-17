@@ -10,12 +10,14 @@ places src:bytes
 places dst:mutbytes
 places block coeff state:owner
 
+arithmetic wrapping
+
 private fn jpeg_store_block(edit state block, dst, base bx by ac)
   let width height offset precision
   precision = state[11]?
-  at = base +% 8
+  at = base + 8
   width = state[at]?
-  at = base +% 9
+  at = base + 9
   height = state[at]?
   guard base == 380 else regular
   at = state[13]?
@@ -24,8 +26,8 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   width = state[0]?
   height = state[1]?
   regular:
-  x0 = bx <<% 3
-  y0 = by <<% 3
+  x0 = bx << 3
+  y0 = by << 3
   guard x0 < width, y0 < height else done
   at = state[10]?
   if at != 1
@@ -33,32 +35,32 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
     goto copy
   jpeg_idct_equation(edit block, ac, precision)?
   copy:
-  at = base +% 7
+  at = base + 7
   offset = state[at]?
   row = 0
   y = y0
   repeat
-    to = y *% width +% x0 +% offset
+    to = y * width + x0 + offset
     x = x0
     col = 0
     repeat
-      i = row <<% 3
-      i +%= col
+      i = row << 3
+      i += col
       value = block[i]?
       if precision == 8
         dst[to] = value
         goto advance_pixel
-      at = to <<% 1
-      value <<%= 4
+      at = to << 1
+      value <<= 4
       dst.u16le[at] = value
       advance_pixel:
       static for field in [to, x, col]
-        field +%= 1
+        field += 1
       guard x < width else next_row
     until col >= 8
     next_row:
-    row +%= 1
-    y +%= 1
+    row += 1
+    y += 1
     guard y < height else done
   until row >= 8
   done:
@@ -66,10 +68,10 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
 private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte left)
   let quant dc ac pred precision
   precision = state[11]?
-  at = base +% 3
+  at = base + 3
   static for (source, target, offset) in [(quant, quant, 16), (quant, base, 4), (dc, base, 5), (ac, base, 6)]
     source = state[at]?
-    at = target +% offset
+    at = target + offset
   pred = state[at]?
   nz = 0
   invoke jpeg_block(src, precision, quant, dc, ac, pred, pos, byte, left, block, nz) ?
@@ -83,23 +85,23 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   i = 0
   base = 0
   repeat
-    index = state[i +% 356]?
+    index = state[i + 356]?
     invoke jpeg_component(..) ?
     if ns == 1
       hf = 1
       vf = 1
       goto start
-    at = base +% 1
+    at = base + 1
     hf = state[at]?
-    at = base +% 2
+    at = base + 2
     vf = state[at]?
     start:
     y = 0
     repeat
       x = 0
       repeat
-        bx = mx *% hf +% x
-        by = my *% vf +% y
+        bx = mx * hf + x
+        by = my * vf + y
         if profile == 195
           invoke jpeg_lossless_unit(src, state, coeff, dst, index, base, bx, by, pos, byte, left) ?
           goto advance
@@ -108,11 +110,11 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
           goto advance
         jpeg_unit(src, edit state, edit block, edit dst, base, bx, by, edit pos, edit byte, edit left)?
         advance:
-        x +%= 1
+        x += 1
       until x >= hf
-      y +%= 1
+      y += 1
     until y >= vf
-    i +%= 1
+    i += 1
   until i >= ns
   guard profile == 195 else done
   at = state[3]?
@@ -127,9 +129,9 @@ private fn jpeg_grid(edit state, edit cols rows)
     index = state[356]?
     base = 0
     invoke jpeg_component(..) ?
-    at = base +% 8
+    at = base + 8
     width = state[at]?
-    at = base +% 9
+    at = base + 9
     height = state[at]?
     mh = 1
     mv = 1
@@ -141,11 +143,11 @@ private fn jpeg_grid(edit state, edit cols rows)
   grid:
   at = state[8]?
   if at != 195
-    mh <<%= 3
-    mv <<%= 3
-  width = width +% mh -% 1
+    mh <<= 3
+    mv <<= 3
+  width = width + mh - 1
   divmod(cols, rem, width, mh) ?
-  height = height +% mv -% 1
+  height = height + mv - 1
   divmod(rows, rem, height, mv) ?
 
 private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
@@ -171,18 +173,18 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
       guard eob == 0
       invoke jpeg_align(byte, left) ?
       invoke jpeg_marker(src, pos, marker) ?
-      guard marker == (rst +% 208)
-      rst = rst +% 1 & 7
+      guard marker == (rst + 208)
+      rst = rst + 1 & 7
       count = 0
       state[85] = y
       static for index in [38, 48, 58, 386]
         state[index] = 0
       decode:
       jpeg_mcu(src, edit state, edit block, edit coeff, edit dst, x, y, edit pos, edit byte, edit left)?
-      count +%= 1
-      x +%= 1
+      count += 1
+      x += 1
     until x >= cols
-    y +%= 1
+    y += 1
   until y >= rows
   invoke jpeg_align(byte, left) ?
   eob = state[81]?
@@ -191,8 +193,10 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
   if profile != 194
     mask = state[68]?
     done = state[69]?
-    done +%= mask
+    done += mask
     state[69] = done
+
+arithmetic checked
 
 # Progressive coefficients are dequantized exactly once, after the final scan.
 private fn jpeg_render(src, edit state block coeff, edit dst)

@@ -85,10 +85,9 @@ private fn allocate<Shell>(edit input:BsfPacket<Shell>, edit size) -> out:BsfAll
 private fn copy_props<Shell>(edit input:BsfPacket<Shell>, take out:BsfAllocated) -> copied:BsfWithProperties ! out, why:word
   let h
   unpack(out, h)
-  invoke io_props(input.h, h, why) else retained
-  pack(copied, h)
-  return
-  retained:
+  if try invoke io_props(input.h, h, why)
+    pack(copied, h)
+    return
   pack(out, h)
   fail
 
@@ -115,21 +114,18 @@ private fn slice_packet(policy) -> status
   let input size
   kind = 0
   invoke acquire_inline(.., status) else done
-  invoke trim(.., status) else discard
-  return 0
-  discard:
+  if try invoke trim(.., status)
+    return 0
   invoke release_input(input) -> done, done
   done:
 
 private fn rewrite_packet<Shell>(edit input:BsfPacket<Shell>, edit size policy) ! status:word
   let out:BsfAllocated, copied:BsfWithProperties
   invoke allocate(.., status) else failed
-  invoke copy_props(.., status) else discard_allocation
-  invoke fill(.., status) else discard_copy
-  return
-  discard_copy:
-  invoke release_output(copied) -> failed, failed
-  discard_allocation:
+  if try invoke copy_props(.., status)
+    if try invoke fill(.., status)
+      return
+    invoke release_output(copied) -> failed, failed
   invoke release_output(out) -> failed, failed
   failed:
   fail

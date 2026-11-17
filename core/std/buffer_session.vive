@@ -21,9 +21,8 @@ fn session_payload<Tag,Element>(take message) -> data:buffer<Element> ! message
 fn session_send<Tag,Element,Tail>(take tx:SessionSender<SessionNext<Tag,Element,Tail>>, take message, wait:word) -> next:SessionSender<Tail> ! tx message
   let data:buffer<Element>
   unpack(message, data)
-  invoke wire_send(..) else refused
-  return
-  refused:
+  if try invoke wire_send(..)
+    return
   pack(message, data)
   fail
 

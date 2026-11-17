@@ -5,10 +5,9 @@ places: word
 private fn first_field(edit registry:Registry, selector handle) -> result
   field = 0
   view = &registry
-  invoke collection_get(view, .., result) else missing
-  drop(view)
-  return
-  missing:
+  if try invoke collection_get(view, .., result)
+    drop(view)
+    return
   drop(view)
   fail
 
@@ -57,10 +56,9 @@ fn history(edit initial, sibling updated reused which) -> result
   invoke check_bit(mask, after_delete, updated) else failed
   invoke check_bit(mask, last, reused) else failed
   owner.from(observations, before, edited, peer, after_delete, last, mask) else failed
-  owner.load(result, observations, which) else no_observation
-  drop(observations)
-  return
-  no_observation:
+  if try owner.load(result, observations, which)
+    drop(observations)
+    return
   drop(observations)
   fail
   drop_both:

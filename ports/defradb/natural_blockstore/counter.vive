@@ -6,6 +6,8 @@ import ../genesis_block/lww.vive
 
 places: word
 
+arithmetic wrapping
+
 # PN descriptors use family 2, then 1 seed or 2 incoming. The fixed descriptor
 # holds name width, version59, padded name31, and 153 bytes of checked poststate.
 # CID/body slots keep their existing meanings: counter, other genesis LWW, root.
@@ -13,8 +15,8 @@ private fn pn_part(row:bytes, slot) -> cid body width
   let c at n
   c, at, n = block_slot(row, slot)?
   select.eq(cap, slot, 2, 384, 320)
-  pad = at +% n
-  rest = cap -% n
+  pad = at + n
+  rest = cap - n
   invoke store_zero(row[pad,rest]) ?
   if n == 0
     invoke store_zero(row[c,36]) ?
@@ -31,7 +33,7 @@ private fn pn_seed_children(row version name:bytes, edit work:mutbytes)
   invoke dependency_offsets(row[r,rw], work[0,24], total) ?
   select.eq(required, fw, 0, 0, 1)
   if ew != 0
-    required +%= 1
+    required += 1
     invoke pn_claim(row[ec,36], row[e,ew], work[46,136], work[182,36]) ?
     invoke pn_keys(work[0,34]) ?
     work.u16be[34] = 0x6c77
@@ -45,21 +47,21 @@ private fn pn_seed_children(row version name:bytes, edit work:mutbytes)
     invoke map_value(row[e,ew], lww, work[37,9], at, end) ?
     invoke read_head(row[e,ew], at, major, width, text) ?
     guard major == 3
-    text = e +% text
+    text = e + text
     invoke byte_equal(name, row[text,width], same) ?
     guard same == 0
     drop(end)
     invoke map_value(row[e,ew], lww, work[12,4], data, end) ?
     drop(end)
     invoke embedded_value(row[e,ew], data, first, limit) ?
-    length = limit -% first
-    first = e +% first
+    length = limit - first
+    first = e + first
     invoke genesis_lww(row[text,width], version, row[first,length], 1, work[218,320], n) ?
     invoke pn_equal(row[e,ew], work[218,n]) ?
     drop(length)
     invoke pn_genesis_link(row[r,rw], version, row[text,width], work[0,34], work[538,208], work[746,384], selected, length) ?
     guard length == 36
-    selected = r +% selected
+    selected = r + selected
     invoke pn_equal(row[selected,36], row[ec,36]) ?
   guard total == required
 
@@ -94,8 +96,8 @@ fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position
   guard n == 357
   first, last = store_find_record(past, count, 2, 0, doc)?
   if first != count
-    seed = first *% 1476
-    latest = last *% 1476
+    seed = first * 1476
+    latest = last * 1476
     invoke expand_pn(past[seed,1476], past[latest,1476], out) ?
   position = last
 
@@ -104,11 +106,11 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
   i = 0
   next:
   guard i < count
-  base = i *% 1476
-  pos = base +% 3
+  base = i * 1476
+  pos = base + 3
   tag = past.u16be[pos]
   guard tag == 0x0202 else advance
-  pos = base +% 258
+  pos = base + 258
   invoke byte_equal(past[pos,40], row[258,40], same) ?
   guard same != 1 else blocks
   different:
@@ -116,11 +118,11 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
   goto advance
   blocks:
   drop(same)
-  pos = base +% 334
+  pos = base + 334
   invoke byte_equal(past[pos,1138], row[334,1138], same) ?
   guard same == 1 -> found, different
   advance:
-  i +%= 1
+  i += 1
   goto next
   found:
   ticket = i
@@ -149,8 +151,8 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   if kind == 0x0201
     bytes.load(name_width, row, 5) else invalid
     guard 0 < name_width, name_width <= 31 else invalid
-    source = 65 +% name_width
-    rest = 31 -% name_width
+    source = 65 + name_width
+    rest = 31 - name_width
     invoke store_zero(row[source,rest]) else invalid
     invoke pn_seed(row[6,59], row[65,name_width], row[rc,36], row[r,rw], row[fc,field_key_len], row[f,fw], work[0,1590], post, result) else invalid
     guard result == 0 else finish
@@ -167,12 +169,12 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
     invoke store_find_record(.., 2, 0, row[258,40], first, last) else invalid
     guard first != count else publish
     guard replay == 0 else invalid
-    seed = first *% 1476
-    source = seed +% 3
+    seed = first * 1476
+    source = seed + 3
     invoke pn_equal(row[3,93], past[source,93]) else conflict
-    source = seed +% 334
+    source = seed + 334
     invoke pn_equal(row[334,1138], past[source,1138]) else conflict
-    latest = last *% 1476
+    latest = last * 1476
     invoke expand_pn(past[seed,1476], past[latest,1476], post) else invalid
     result = 1
     ticket = first
@@ -181,8 +183,8 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   guard ew == 0 else bad_children
   invoke store_find_record(.., 2, 0, row[258,40], first, last) else invalid
   guard first < count else missing
-  seed = first *% 1476
-  latest = last *% 1476
+  seed = first * 1476
+  latest = last * 1476
   invoke expand_pn(past[seed,1476], past[latest,1476], work[1590,357]) else invalid
   invoke pn_receive(work[1590,357], row[fc,field_key_len], row[f,fw], row[rc,36], row[r,rw], work[0,1590], post, result) else invalid
   if result != 0
@@ -191,7 +193,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
     invoke pn_original_receipt(.., source) else invalid
     ticket = source
     goto finish
-  source = seed +% 5
+  source = seed + 5
   invoke pn_transfer(past[source,91], row[5,91], replay) else invalid
   invoke pn_transfer(post[101,36], row[298,36], replay) else invalid
   publish:

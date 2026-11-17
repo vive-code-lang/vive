@@ -4,18 +4,19 @@ import ../padded_bits.vive
 
 places: word
 
+arithmetic wrapping
+
 private fn reorder_prefix(src:bytes) -> bits
   let tail
-  bytes.read(bits, src, 0, u64be) else short
-  return
-  short:
+  if try bytes.read(bits, src, 0, u64be)
+    return
   pos = 0
   invoke bsf_read_padded(src, pos, 56, tail) ?
-  bits = tail <<% 8
+  bits = tail << 8
 
 private fn reorder_take(edit bits, width, edit target)
-  target = bits >>% (64 -% width)
-  bits <<%= width
+  target = bits >> (64 - width)
+  bits <<= width
 
 # At most 52 uncompressed-header bits determine reference and display order.
 # A short packet is zero-padded once, using only its declared bytes.
@@ -32,7 +33,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
     goto publish
   static for field in [low, high]
     invoke reorder_take(bits, 1, field) ?
-  high <<%= 1
+  high <<= 1
   p = high | low
   guard p == 3 else presentation
   invoke reorder_take(bits, 1, v) ?
@@ -59,22 +60,22 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
   if visible == 0
     invoke reorder_take(bits, 1, intra) ?
   if resilient == 0
-    bits <<%= 2
+    bits <<= 2
   guard intra != 0 else read_flags
   invoke reorder_take(bits, 24, v) ?
   guard v == 0x498342 else bad_sync
   guard p != 0 else read_flags
   if 2 <= p
-    bits <<%= 1
+    bits <<= 1
   invoke reorder_take(bits, 3, v) ?
   low = p & 1
   if v == 7
     guard low != 0 else read_flags
-    bits <<%= 1
+    bits <<= 1
     goto read_flags
-  bits <<%= 1
+  bits <<= 1
   guard low != 0 else read_flags
-  bits <<%= 3
+  bits <<= 3
   read_flags:
   invoke reorder_take(bits, 8, flags) ?
   publish:
@@ -84,13 +85,13 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
 fn vp9_reorder_show(dst:mutbytes, profile slot)
   guard profile <= 3, slot <= 7
   low = profile & 1
-  low <<%= 13
+  low <<= 13
   high = profile & 2
-  high <<%= 11
+  high <<= 11
   out = low | high | 0x8000
   bits = slot | 8
   select.eq(low, profile, 3, 7, 8)
-  bits <<%= low
+  bits <<= low
   out |= bits
   dst.u16be[0] = out
 
@@ -100,6 +101,6 @@ fn vp9_reorder_input(packet:bytes) -> kind
   size = packet.len
   if size == 0
     return 1
-  marker = packet[size -% 1]
+  marker = packet[size - 1]
   marker &= 0xe0
   select.eq(kind, marker, 0xc0, 2, 0)

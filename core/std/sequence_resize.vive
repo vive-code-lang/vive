@@ -11,11 +11,13 @@ places ring:Deque<T>
 places edit:DequeResize<T>
 places item seed:T
 
+arithmetic wrapping
+
 fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
   let len need
   invoke deque_len(ring, len) ?
   if len < target
-    need = target -% len
+    need = target - len
     invoke deque_reserve(ring, need) ?
     goto ready
   need = 0
@@ -31,7 +33,7 @@ fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
   guard need == 0 -> refused, append
   append:
   invoke deque_push_back(ring, item) else refused
-  need -%= 1
+  need -= 1
   remaining = need
   pack(edit, ring, need)
   return
@@ -85,7 +87,7 @@ fn vector_resize_clone_put<T>(edit edit:ResizeClone<Vector<T>,T>, take item) -> 
   unpack(edit, vec, seed, left)
   guard 1 < left else refused
   buffer.put(vec, item) else refused
-  left -%= 1
+  left -= 1
   remaining = left
   pack(edit, vec, seed, left)
   return
@@ -98,7 +100,7 @@ fn deque_resize_clone_put<T>(edit edit:ResizeClone<Deque<T>,T>, take item) -> re
   unpack(edit, ring, seed, left)
   guard 1 < left else refused
   invoke deque_push_back(ring, item) else refused
-  left -%= 1
+  left -= 1
   remaining = left
   pack(edit, ring, seed, left)
   return
@@ -131,12 +133,12 @@ fn deque_resize_last<T>(take edit:ResizeClone<Deque<T>,T>) -> ring ! edit
 fn vector_resize_words(edit vec:Vector<word>, edit target, value)
   buffer.len(len, vec)
   if len < target
-    needed = target -% len
+    needed = target - len
     invoke vector_reserve(vec, needed) else refused
     write:
     item = value
     buffer.put(vec, item) else no_slot
-    len +%= 1
+    len += 1
     guard len < target -> write, done
   guard len != target else done
   invoke vector_truncate(vec, target) else refused

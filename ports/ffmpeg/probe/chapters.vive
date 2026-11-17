@@ -30,13 +30,11 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
   name = 0
   length = 0
   guard uid != 0, first != none else skip
-  guard previous != 0 else accepted
-  guard first > previous else skip
-  accepted:
+  if previous != 0
+    guard first > previous else skip
   previous = first
-  guard last != none else display
-  guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
-  display:
+  if last != none
+    guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
   tag = 0x80
   cursor = at
   next_display:
@@ -54,6 +52,8 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
     uid = 0
   return uid, first, last, previous, name, length
 
+arithmetic wrapping
+
 # An absent end is the earlier positive next start or the end of the entire
 # presentation. Without either bound, use the chapter's own starting time.
 fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
@@ -61,9 +61,9 @@ fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
   orderedStart = start ^ sign
   end = 0x7fffffffffffffff
   guard 0 < duration, duration < sign else following
-  guard (formatStart ^ sign) < (0x7fffffffffffffff -% duration ^ sign) else following
+  guard (formatStart ^ sign) < (0x7fffffffffffffff - duration ^ sign) else following
   select.eq(formatStart, formatStart, sign, 0, formatStart)
-  us = duration +% formatStart
+  us = duration + formatStart
   guard us != 0 else following
   nearest = 5
   divisor = 1000000
@@ -78,10 +78,9 @@ fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
   guard orderedNext < orderedEnd else range
   end = next
   range:
-  guard end != 0x7fffffffffffffff else fallback
-  orderedEnd = end ^ sign
-  guard orderedEnd < orderedStart else done
-  fallback:
+  if end != 0x7fffffffffffffff
+    orderedEnd = end ^ sign
+    guard orderedEnd < orderedStart else done
   end = start
   done:
   out = end
@@ -96,24 +95,24 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   kind, bound = wav_container_start(src, zero)?
   scan:
   guard cursor <= n
-  room = n -% cursor
+  room = n - cursor
   guard room >= 8 else finish
   id = src.u32le[cursor]
-  pos = cursor +% 4
+  pos = cursor + 4
   if kind == 3
     size = src.u32be[pos]
     goto extent
   size = src.u32le[pos]
   extent:
-  pos = cursor +% 8
+  pos = cursor + 8
   if pos == dataAt
     guard pipe != 1 else finish
     size = dataSize
-  room = n -% pos
+  room = n - pos
   guard size <= room else finish
-  end = pos +% size
+  end = pos + size
   invoke wav_chunk_pad(kind, zero, id, size, pad) ?
-  cursor = end +% pad
+  cursor = end + pad
   cursor = min(n, cursor)
   drop(pad)
   if id == 0x20746d66
@@ -122,21 +121,20 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   if id == 0x20657563
     guard seen != 0, size >= 4 else scan
     count = src.u32le[pos]
-    room = size -% 4
+    room = size - 4
     divmod(max, rem, room, 24) ?
     guard count <= max else scan
-    start = pos +% 4
-    room = count *% 24
-    stop = start +% room
+    start = pos + 4
+    room = count * 24
+    stop = start + room
     action = 1
     goto publish
-  guard id != 0x5453494c else list
-  guard id == 0x7473696c else scan
-  list:
+  if id != 0x5453494c
+    guard id == 0x7473696c else scan
   guard size >= 4 else scan
   id = src.u32le[pos]
   guard id == 0x6c746461 else scan
-  start = pos +% 4
+  start = pos + 4
   stop = end
   action = 2
   publish:
@@ -155,37 +153,37 @@ fn probe_wave_cue(point:bytes) -> id stamp
 # text for the matching previously encountered cue ID.
 fn probe_wave_label(src, edit cursor, limit) -> next id text length
   guard cursor <= limit
-  room = limit -% cursor
+  room = limit - cursor
   guard room >= 8 else done
   kind = src.u32le[cursor]
   guard kind == 0x6c62616c else done
-  at = cursor +% 4
+  at = cursor + 4
   size = src.u32le[at]
-  at = cursor +% 8
+  at = cursor + 8
   guard size >= 5 else done
   end = src.len
-  room = end -% at
+  room = end - at
   guard room >= 4 else done
   uid = src.u32le[at]
-  at +%= 4
-  room = end -% at
-  size -%= 4
+  at += 4
+  room = end - at
+  size -= 4
   select.lt(size, 0x7fffffff, size, 0, size)
   size = min(room, size)
-  end = at +% size
+  end = at + size
   pos = at
   search:
   if pos != end
     c = src[pos]
     if c != 0
-      pos +%= 1
+      pos += 1
       goto search
-    cursor = pos +% 1
+    cursor = pos + 1
     goto align
   cursor = pos
   align:
-  cursor +%= cursor & 1
-  count = pos -% at
+  cursor += cursor & 1
+  count = pos - at
   count = min(count, 511)
   return cursor, uid, at, count
   done:

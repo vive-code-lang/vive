@@ -15,14 +15,13 @@ private fn child_sift<P,T>(edit child, edit policy, val base start stop)
   best = at <<% 1
   best +%= 1
   other = best +% 1
-  guard other < stop else compare_parent
-  chosen_pos = base +% best
-  other_pos = base +% other
-  invoke slice_order_code_at(.., chosen_pos, other_pos, order) ?
-  if order == 0
-    best = other
-  drop(order)
-  compare_parent:
+  if other < stop
+    chosen_pos = base +% best
+    other_pos = base +% other
+    invoke slice_order_code_at(.., chosen_pos, other_pos, order) ?
+    if order == 0
+      best = other
+    drop(order)
   parent_pos = base +% at
   chosen_pos = base +% best
   invoke slice_order_code_at(.., parent_pos, chosen_pos, order) ?
@@ -47,6 +46,8 @@ private fn child_heap<P,T>(edit child, edit policy, val base end)
     slice.swap(child, base, last) ?
     invoke child_sift(.., zero, stop) ?
 
+arithmetic wrapping
+
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
 private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -> complete
@@ -54,22 +55,21 @@ private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -
   i = base
   moved = 0
   next:
-  i +%= 1
+  i += 1
   guard i < end else done
   j = i
   insert:
   guard base < j else next
-  before = j -% 1
+  before = j - 1
   invoke slice_order_code_at(.., j, before, order) ?
   if order == 0
     drop(order)
-    guard probing != 0 else swap
-    progress = i -% base
-    available = order_repair_credit(progress)?
-    guard moved < available else stopped
-    drop(available)
-    moved +%= 1
-    swap:
+    if probing != 0
+      progress = i - base
+      available = order_repair_credit(progress)?
+      guard moved < available else stopped
+      drop(available)
+      moved += 1
     slice.swap(child, j, before) ?
     j = before
     goto insert
@@ -103,7 +103,7 @@ private fn child_pivot<P,T>(edit child, edit policy, val first mid last) -> pivo
 # a member of the equal band.
 private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot) -> low high
   let order
-  last = end -% 1
+  last = end - 1
   slice.swap(child, pivot, last) ?
   left = base
   i = base
@@ -114,13 +114,13 @@ private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot) 
     slice.swap(child, left, i) ?
     step = order == 0
     drop(order)
-    left +%= step
-    i +%= 1
+    left += step
+    i += 1
     goto distinct
   drop(order)
   slice.swap(child, left, i) ?
-  equal = left +% 1
-  i +%= 1
+  equal = left + 1
+  i += 1
   scan:
   guard i < last else finish
   invoke slice_order_code_at(.., i, last, order) ?
@@ -128,17 +128,19 @@ private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot) 
     slice.swap(child, equal, i) ?
     if order != 1
       slice.swap(child, left, equal) ?
-      left +%= 1
-    equal +%= 1
+      left += 1
+    equal += 1
   drop(order)
-  i +%= 1
+  i += 1
   goto scan
   no_ties:
   equal = left
   finish:
   slice.swap(child, equal, last) ?
   low = left
-  high = equal +% 1
+  high = equal + 1
+
+arithmetic checked
 
 private fn child_partition<P,T>(edit child, edit policy, val base end) -> low high
   let pivot
@@ -148,6 +150,8 @@ private fn child_partition<P,T>(edit child, edit policy, val base end) -> low hi
   invoke child_pivot(child, policy, base, ..) ?
   invoke child_partition_at(..) ?
 
+arithmetic wrapping
+
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
 private fn child_quick<P,T>(edit child, edit policy, val base end limit)
@@ -156,14 +160,14 @@ private fn child_quick<P,T>(edit child, edit policy, val base end limit)
   hi = end
   depth = limit
   next:
-  width = hi -% lo
+  width = hi - lo
   invoke order_small_partition(width) -> small, budget
   budget:
   if depth != 0
-    depth -%= 1
+    depth -= 1
     invoke child_partition(.., lo, hi, left, right) ?
-    nleft = left -% lo
-    nright = hi -% right
+    nleft = left - lo
+    nright = hi - right
     if nleft < nright
       if nleft > 1
         invoke child_quick(.., lo, left, depth) ?
@@ -187,9 +191,9 @@ private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n) -> direc
   i = 1
   prefix:
   guard i < n else ordered
-  prior = i -% 1
+  prior = i - 1
   invoke slice_view_order_code_at(.., prior, i, order) ?
-  i +%= 1
+  i += 1
   if order == 1
     drop(order)
     goto prefix
@@ -197,16 +201,16 @@ private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n) -> direc
   up:
   drop(order)
   guard i < n else ordered
-  prior = i -% 1
+  prior = i - 1
   invoke slice_view_order_code_at(.., prior, i, order) ?
-  i +%= 1
+  i += 1
   guard order == 2 -> mixed, up
   down:
   drop(order)
   guard i < n else reversed
-  prior = i -% 1
+  prior = i - 1
   invoke slice_view_order_code_at(.., prior, i, order) ?
-  i +%= 1
+  i += 1
   guard order == 0 -> mixed, down
   ordered:
   return 0
@@ -214,6 +218,8 @@ private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n) -> direc
   return 1
   mixed:
   direction = 2
+
+arithmetic checked
 
 # A nearly reversed range can be repaired just as cheaply as a nearly
 # ordered one. Sample its orientation before exchanging the whole child.

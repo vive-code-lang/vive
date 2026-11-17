@@ -4,6 +4,8 @@
 
 places: word
 
+arithmetic wrapping
+
 # DCT32 replaces the first 32 samples in the current circular history segment.
 # Keep it separate until the whole output slot is accepted.
 private fn dot8(history dct win:bytes, p w step subtract initial) -> result
@@ -13,13 +15,13 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
   coeff = w
   i = 0
   repeat
-    at = pos <<% 2
+    at = pos << 2
     if pos < 32
       sample = dct.u32le[at]
       goto weight_at
     sample = history.u32le[at]
     weight_at:
-    at = coeff <<% 2
+    at = coeff << 2
     weight = win.u32le[at]
     fp.from_bits(x, sample) ?
     fp.from_bits(y, weight) ?
@@ -29,14 +31,14 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
       goto advance
     fp.sub(sum, sum, prod)
     advance:
-    i +%= 1
-    pos +%= 64
-    coeff +%= step
+    i += 1
+    pos += 64
+    coeff += step
   until i >= 8
   fp.bits(result, sum)
 
 private fn store_sample(pcm:mutbytes, sample word)
-  pcm.u32le[sample <<% 2] = word
+  pcm.u32le[sample << 2] = word
 
 # path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
 # two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
@@ -59,7 +61,7 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   if path == 0
     guard dither <= 0xffffffff
     if dither >= 0x80000000
-      n = 0x100000000 -% dither
+      n = 0x100000000 - dither
       fp.of_word(start, n)
       fp.neg(start, start)
       goto dither_ready
@@ -84,16 +86,16 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   drop a, b
   i = 1
   repeat
-    p = 16 +% i
-    j = 16 -% i
+    p = 16 + i
+    j = 16 - i
     if path == 0
       a = dot8(history, dct, win, p, i, pitch, plus_flag, acc_empty)?
-      w = 32 -% i
+      w = 32 - i
       c = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
-      p = 48 -% i
-      w = 32 +% i
+      p = 48 - i
+      w = 32 + i
       b = dot8(history, dct, win, p, w, pitch, one, a)?
-      w = 64 -% i
+      w = 64 - i
       d = dot8(history, dct, win, p, w, pitch, one, c)?
       fp.from_bits(left, zero) ?
       fp.from_bits(right, d) ?
@@ -101,12 +103,12 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
       fp.bits(d, out)
       goto write_pair
     a = dot8(history, dct, win, p, i, pitch, one, acc_empty)?
-    w = 512 +% i
+    w = 512 + i
     c = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
-    p = 32 +% j
-    w = 48 +% j
+    p = 32 + j
+    w = 48 + j
     b = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
-    w = 640 +% j
+    w = 640 + j
     d = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
     fp.from_bits(left, d) ?
     fp.from_bits(right, a) ?
@@ -118,10 +120,10 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
     fp.bits(d, out)
     write_pair:
     store_sample(pcm, i, b)?
-    j = 32 -% i
+    j = 32 - i
     store_sample(pcm, j, d)?
     drop a, b, c, d
-    i +%= 1
+    i += 1
   until i >= 16
   a = dot8(history, dct, win, middle_base, first_end, pitch, one, acc_empty)?
   store_sample(pcm, sixteen, a)?

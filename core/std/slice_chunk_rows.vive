@@ -37,10 +37,9 @@ private fn shared_rows<T>(edit data, val width reverse) -> rows, rest
   let first at remainder, shape:ChunkRowShape
   slice.len(n, data)
   invoke partition_rows(.., at, remainder) ?
-  slice.open(rest, data, at, remainder) else refused
-  pack(rows, first, shape)
-  return
-  refused:
+  if try slice.open(rest, data, at, remainder)
+    pack(rows, first, shape)
+    return
   drop(shape)
   fail
 
@@ -54,10 +53,9 @@ fn slice_chunk_rows_len<T>(data, edit rows) -> n
   let meta:ref<ChunkRowShape>
   with edit rows as first shape
     meta = &shape
-    invoke chunk_row_count(meta, n) else failed
-    drop(meta)
-    return
-    failed:
+    if try invoke chunk_row_count(meta, n)
+      drop(meta)
+      return
     drop(meta)
     fail
 
@@ -65,13 +63,12 @@ fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
   let first width, shape:ChunkRowShape
   unpack(rows, first, shape)
   meta = &shape
-  invoke row_offset(meta, ..) else absent
-  drop(meta)
-  start = first +% start
-  pack(rows, first, shape)
-  slice.open(row, data, start, width) ?
-  return
-  absent:
+  if try invoke row_offset(meta, ..)
+    drop(meta)
+    start = first +% start
+    pack(rows, first, shape)
+    slice.open(row, data, start, width) ?
+    return
   drop(meta)
   pack(rows, first, shape)
   fail
@@ -86,10 +83,9 @@ fn slice_as_chunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   let first at remainder, shape:ChunkRowShape
   slice.len(n, child)
   invoke partition_rows(.., 0, shape, first, at, remainder) ?
-  split.call(visit_mut_chunk_rows<P,T>, child, at, shape, state) else refused
-  drop(shape)
-  return
-  refused:
+  if try split.call(visit_mut_chunk_rows<P,T>, child, at, shape, state)
+    drop(shape)
+    return
   drop(shape)
   fail
 
@@ -97,10 +93,9 @@ fn slice_as_rchunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   let first at remainder, shape:ChunkRowShape
   slice.len(n, child)
   invoke partition_rows(.., 1, shape, first, at, remainder) ?
-  split.call(reverse_mut_rows<P,T>, child, remainder, shape, state) else refused
-  drop(shape)
-  return
-  refused:
+  if try split.call(reverse_mut_rows<P,T>, child, remainder, shape, state)
+    drop(shape)
+    return
   drop(shape)
   fail
 

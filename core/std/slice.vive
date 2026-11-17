@@ -6,11 +6,13 @@ places item:ref<T>@data
 places data:slice<T>
 places view:slice<T>@data
 
+arithmetic wrapping
+
 # Both constructors borrow a half-open interval. An invalid interval leaves the
 # output vacant; an empty interval carries the same lifetime as any other.
 fn vector_slice<T>(edit data:ref<Vector<T>>, first end) -> view
   guard first <= end
-  count = end -% first
+  count = end - first
   slice.open(view, data, first, count) ?
 
 # Borrow the entire initialized vector, including its empty slice.
@@ -20,7 +22,7 @@ fn vector_as_slice<T>(edit data:ref<Vector<T>>) -> view
 
 fn slice_sub<T>(edit data, first end) -> view
   guard first <= end
-  count = end -% first
+  count = end - first
   slice.open(view, data, first, count) ?
 
 fn slice_get<T>(edit data, index) -> item
@@ -36,40 +38,36 @@ fn slice_first<T>(edit data) -> item
 fn slice_last<T>(edit data) -> item
   slice.len(last, data)
   # For an empty slice the wrapped index takes the ordinary missing exit.
-  last -%= 1
+  last -= 1
   slice.get(item, data, last) ?
 
 fn slice_split_at<T>(edit data, mid) -> left right:slice<T>@data
   slice.len(n, data)
   guard mid <= n else invalid
   slice.open(left, data, 0, mid) else invalid
-  count = n -% mid
-  slice.open(right, data, mid, count) else release
-  return
-  release:
+  count = n - mid
+  if try slice.open(right, data, mid, count)
+    return
   drop(left)
   invalid:
   fail
 
 fn slice_split_first<T>(edit data) -> first:ref<T>@data, rest:slice<T>@data
-  slice.get(first, data, 0) else empty
-  slice.len(n, data)
-  n -%= 1
-  slice.open(rest, data, 1, n) else release
-  return
-  release:
-  drop(first)
-  empty:
+  if try slice.get(first, data, 0)
+    slice.len(n, data)
+    n -= 1
+    if try slice.open(rest, data, 1, n)
+      return
+    drop(first)
   fail
 
 fn slice_split_last<T>(edit data) -> last:ref<T>@data, rest:slice<T>@data
   slice.len(n, data)
   guard n != 0 else empty
-  n -%= 1
+  n -= 1
   slice.get(last, data, n) else empty
-  slice.open(rest, data, 0, n) else release
-  return
-  release:
+  if try slice.open(rest, data, 0, n)
+    return
   drop(last)
   empty:
   fail

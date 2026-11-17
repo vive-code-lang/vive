@@ -36,28 +36,24 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
   op = batch[1]
   guard op == 12 else unsupported
   zero = 0
-  invoke packed_from(batch, zero, n, copy) else unavailable
-  cap = key +% 1
-  slots.reserve(receipts, cap) else no_capacity
-  invoke apply_registry(registry, batch, .., inner) else failed
-  drop(inner)
-  bytes.read(reason, out, 0, u16be) else invalid
-  guard reason == 0 else rejected
-  slots.put(receipts, key, copy) else impossible
-  drop(size)
-  size = receipt_ack(out, key)?
-  effective = 15
-  return
-  rejected:
-  drop(copy)
-  effective = 0
-  return
-  failed:
-  drop(copy)
-  fail
-  no_capacity:
-  drop(copy)
-  unavailable:
+  if try invoke packed_from(batch, zero, n, copy)
+    cap = key +% 1
+    if try slots.reserve(receipts, cap)
+      if try invoke apply_registry(registry, batch, .., inner)
+        drop(inner)
+        bytes.read(reason, out, 0, u16be) else invalid
+        if reason == 0
+          slots.put(receipts, key, copy) else impossible
+          drop(size)
+          size = receipt_ack(out, key)?
+          effective = 15
+          return
+        drop(copy)
+        effective = 0
+        return
+      drop(copy)
+      fail
+    drop(copy)
   reason = 3
   goto refuse
   malformed:

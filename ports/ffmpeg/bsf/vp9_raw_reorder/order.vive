@@ -19,9 +19,8 @@ fn vp9_reorder_decode_first(have_output have_display, edit sequence display_sequ
 fn vp9_reorder_emit(output display same slots) -> action slot
   slot = 0
   if output != 0
-    guard display != 0 else early
-    guard same == 0 else together
-    early:
+    if display != 0
+      guard same == 0 else together
     action = 2
     return
     together:
