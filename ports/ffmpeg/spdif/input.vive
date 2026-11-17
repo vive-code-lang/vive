@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's S/PDIF reader and the WAV demuxer's embedded-burst probe.
+import wire.vive
+places: word
+arithmetic wrapping
+extern c byte io -> value = ff_vive_iec_byte
+extern c u16 io -> value = ff_vive_iec_u16
+extern c at_end io -> end = ff_vive_iec_eof
+extern c tell io -> offset = ff_vive_iec_tell
+extern c allocate packet bytes -> status = ff_vive_iec_packet_new
+extern c position packet offset = ff_vive_iec_packet_pos
+extern c fill io packet -> amount size = ff_vive_iec_packet_read
+extern c swap packet = ff_vive_iec_packet_swap
+extern c describe packet type -> period codec problem = ff_vive_iec_packet_shape
+extern c skip io amount = ff_vive_iec_skip
+extern c stream_state ctx wanted -> count matches = ff_vive_iec_streams
+extern c new_stream ctx -> st = ff_vive_iec_new_stream
+extern c set_format st codec full = ff_vive_iec_stream_format
+extern c rates ctx -> bitrate sample_rate = ff_vive_iec_rates
+extern c set_rate ctx bitrate = ff_vive_iec_bitrate
+extern c warn ctx reason data -> status = ff_vive_iec_input_warning
+
+namespace spdif_input
+
+# length is the probe's logical size. FFmpeg also supplies accessible
+# padding for the ADTS header at the right edge of a probe.
+fn probe data:bytes, length maximum extension -> score codec
+  if length < 2 return 0, 0
+  limit = min(32768, length - 1)
+  expected = 7
+  state = 0
+  syncs = 0
+  consecutive = 0
+  last = 0
+  at = 0
+  while at < limit
+    state = ((state << 8) | data[at]) & 0xffffffff
+    if state == 0x72f81f4e && data[at + 1] < 0x37
+      syncs += 1
+      if at == expected
+        consecutive += 1
+        if consecutive >= 2 return maximum, last
+      else
+        consecutive = 0
+      if at + 11 > length
+        break
+      limit = min(at + 16384, length - 1)
+      type = data.u16le[at + 1]
+      period, kind, problem = spdif_wire_shape(data, at + 5, type)?
+      if !problem
+        last = kind
+        if at + period >= length
+          break
+        expected = at + period
+        at = expected - 7
+    at += 1
+  if !syncs return 0, last
+  return if syncs >= 6 then extension else extension / 4, last
+
+fn flags previous noheader -> current
+  return previous | noheader
+
+fn packet ctx io pkt eof nomem -> status
+  state = 0
+  while state != 0x72f81f4e
+    b = byte(io)?
+    state = ((state << 8) | b) & 0xffffffff
+    finished = at_end(io)?
+    if finished return eof
+  type = u16(io)?
+  code = u16(io)?
+  bits = if (type & 255) == 21 then code << 3 else code
+  if bits & 15
+    reported = warn(ctx, 5, 0)?
+  rc = allocate(pkt, ((bits + 15) & 0xfffffff0) >> 3)?
+  if rc return rc
+  at = tell(io)?
+  position(pkt, at - 8)?
+  amount, size = fill(io, pkt)?
+  if (amount ^ 0x8000000000000000) < (size ^ 0x8000000000000000) return eof
+  swap(pkt)?
+  period, codec, problem = describe(pkt, type)?
+  if problem return warn(ctx, problem, type)?
+  skip(io, period - size - 8)?
+  streams, matches = stream_state(ctx, codec)?
+  if !streams
+    st = new_stream(ctx)?
+    if !st return nomem
+    set_format(st, codec, codec == 7)?
+  else if !matches
+    return warn(ctx, 6, 0)?
+  bitrate, rate = rates(ctx)?
+  if !bitrate && rate
+    set_rate(ctx, 32 * rate)?
+  return 0
