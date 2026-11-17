@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement closed scalar auxiliary template parameters after frozen56f6 baseline; separate fresh numericT from exactclosed scalar cells in normal constraints/discovery.",
+  "next_milestone": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
   "milestones": [
     {
       "id": "S0",
@@ -135,11 +135,12 @@
     },
     {
       "id": "S4",
-      "status": "not-started",
+      "status": "in-progress",
       "gates": [
         "G3"
       ],
-      "deliverable": "Deterministic interfaces, bounded checking, dependency invalidation and compiler budgets"
+      "deliverable": "Deterministic interfaces, bounded checking, dependency invalidation and compiler budgets",
+      "initial_evidence": "Closed private numeric instances, scalar auxiliary contracts, deterministic APIs, explicit budgets and finite cache invalidation qualify separately; broader compilation/effect contracts remain open."
     },
     {
       "id": "S5",
@@ -601,19 +602,20 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Private numeric templates, actual edited snapshots, private package/cache and native/archive reuse qualified at separate pins. Continue arithmetic guards and whole-task development.",
+    "status": "Closed scalar auxiliaries implemented and qualified locally; paired D275/main publication waits for canonical peer D273/D274. Continue independent work and preserve local commits.",
     "current_Core": {
-      "source_revision": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b",
+      "source_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
       "build_exit": 0,
-      "build_seconds": 356.79641776002245,
-      "affected_checks": {
-        "ambient_checked_conversion": 0,
-        "grouped_signed_exponent": 0,
-        "Surface_methods": 16,
-        "Surface_exit": 0,
-        "Surface_seconds": 1.757
-      },
-      "scope": "Merged e659 unsigned32 conversion and6676 signed exponents. Local Linux/GCC finite checks; full2906 stays9d626."
+      "build_seconds": 71.52240291499766,
+      "focused_methods": 53,
+      "focused_exit": 0,
+      "focused_seconds": 2.174,
+      "post_intake": {
+        "revision": "f0cc1b671e9fcd1b309f8355ed4d37a91dbd355e",
+        "tool_source": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+        "native_assembly_exit": 0,
+        "scope": "stdlib/ports-only merge; current Linux GCC native/disabled-asm check, no new compiler build/full/cross-target claim"
+      }
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -631,15 +633,16 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
-      "tools_source": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
+      "revision": "757f1c83f4bddf6f9063e864c66cf215a2a77f26",
+      "tools_source": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
       "actual_exit": 0,
-      "methods": 2906,
-      "test_seconds": 503.85,
-      "seconds": 507.8504230430117,
+      "supervisor_exit": 0,
+      "methods": 2917,
+      "test_seconds": 376.483,
+      "seconds": 379.4834332340397,
       "stable_head": true,
-      "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json",
-      "scope": "Standalone templates; before package, editor and later Core integration. Prior full attempts remain in immutable checkpoint0fb5."
+      "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
+      "scope": "Before later auxiliary package/native gates and stdlib merge; warnings retained, no Cargo target created."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -685,10 +688,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Implement closed scalar auxiliary template parameters after frozen56f6 baseline; separate fresh numericT from exactclosed scalar cells in normal constraints/discovery.",
-      "design": "surface/design/private-template-auxiliaries.md",
+      "task": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
       "issue": "https://github.com/vive-code-lang/vive/issues/457",
-      "constraints": "Preserve all-T priorpins, zeroarg/resultonly, monomorphic ordinaryhelpers, purity/caps and public generic exclusion; D275 afterJeff273/274."
+      "constraints": "Preserve all source/tool pins, old all-T adoption and peer history. No new native proof, open generic ABI or whole-agent gain."
     },
     "retention": {
       "verified": [
@@ -1676,7 +1678,7 @@
       "limits": "Referencepurestub publicationonly; no purecalleeentry/malformedcallback/Err/lifecycle/perf/whole-agent or newfull claim."
     },
     "private_numeric_template_auxiliaries": {
-      "status": "frozen-proposal-baseline-before-implementation",
+      "status": "implemented-qualified-pending-paired-spec-publication",
       "packet": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
       "design": "surface/design/private-template-auxiliaries.md",
       "baseline": {
@@ -1687,7 +1689,41 @@
         "control_functions": 9,
         "tools_source": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b"
       },
-      "issue": 457
+      "issue": 457,
+      "implementation": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+      "guide": "surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md",
+      "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
+      "runtime": {
+        "revision": "757f1c83f4bddf6f9063e864c66cf215a2a77f26",
+        "commands": 164,
+        "exit": 0,
+        "reference": 32,
+        "native": 64,
+        "retired_allocated_bytes": 524288
+      },
+      "package": {
+        "revision": "3474adcc9f3f949879eee2b9e6bd411c3f43a81a",
+        "commands": 13,
+        "expected_exits": {
+          "0": 12,
+          "1": 1
+        },
+        "exit": 0,
+        "reference_observations": 9,
+        "retired_cache_allocated_bytes": 507904
+      },
+      "native_archive": {
+        "revision": "e7bc3a8605d0d61a286778aa071721fe3068c1dc",
+        "commands": 20,
+        "exit": 0,
+        "observations": 12,
+        "true": 9,
+        "false": 3,
+        "archive_bytes": 11390,
+        "archive_sha256": "bf6a24d413092f10fb7d5d31f5a008b8ec98af1dcb3b06d6ceb07ad317f727cb",
+        "retired_allocated_bytes": 1179648,
+        "retention": "pending368"
+      }
     }
   },
   "history": {

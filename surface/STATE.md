@@ -1,72 +1,59 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index. No
-active build/runtime/source hold. Keep small Conventional Commits and verified
-push broadcasts. Private configuration stays under ignored .local.
+Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index.
+No active build or qualification hold. Helpers use scratch-only patches.
+Read `.local/LOCAL_AGENTS.md` for private transport and current process state.
 
-Bounded private numeric templates are implemented and qualified. Exact nominal
-closed instances retain ordinary Core checking, guards and concrete public ABI;
-unmarked helpers remain monomorphic. Read [standalone qualification](tests/inference/private-numeric-generics/QUALIFIED.md)
-and [design](design/private-domain-generics.md).
+## Current feature
 
-At 9d626d663/tools b4275df54: runtime297commands0,15 selected API queries,
-48Reference/96native over eight original histories repeated across treatments/
-modes/O0/O2; full2906methods0 (503.850 unittest/507.850423 supervised seconds).
-First full-API equality failure and additive Result-control correction remain
-retained; no oracle was weakened. Sixty owned ELFs retired983040allocated bytes.
-Evidence360 records exact source/tool pins and original failures.
+Closed scalar auxiliary parameters are implemented at `45a7fc26f`: one inferred
+numeric T plus explicit closed Bool/domain inputs, result T. Exact closed inputs
+never choose T. Unmarked helpers stay monomorphic; purity, budgets, zero-argument
+and result-only policies remain. No Core IR or ABI change. See
+[qualification](tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md)
+and [design](design/private-template-auxiliaries.md).
 
-The normal authored-body editor separately passes2 Source-only methods0 at
-628909/tools a674: invalid body no publication, min edit, stale refusal, exact
-restore and generated-name authority refusals. Its later actual-runtime gate at e8b597/tools1cd passes193 expected commands
-(191zero/two expected2),32Reference64native across min/restored snapshots in both
-call modes/O0/O2. Exact restore/API and actual arity0/2 publication/canaries pass.
-Forty ELF outputs retire655360allocated bytes. Verified release evidence363 retained. Earlier
-Source-only and reused max histories stay separate; no newfull/nativeproofclaim.
+Frozen56f6 candidate/control/eight histories/four refusals precede implementation.
+Old tools2512 reject candidate2/S_UNSUPPORTED and admit concrete control0.
+Fresh45a7 build passes0/71.522403s;53focused methods pass0/2.174s, including the
+unused Bool helper and explicit historical all-T-header adoption.
 
-Private package implementation templates now use the same pipeline. Corrected
-lexical binder/worker-name tools d07cf02f6 build0/10.147651s and focused19pass0.
-At e278385b2/tools d07:22commands0/10Reference observations cover cold/warm,
-body-min, caller-domain, shadow and restore in one candidate cache. Two caches
-retired1695744allocated bytes. Separate0fb5 additive bump test1method0/.516s
-checks input2 Count err / caller-only Byte3 / restored Count err. Evidence362
-retains initial barriers/worker-name failures and corrected package/editor gates;
-that later bump unit is separate. Separate150c856/tools1cd native/archive gate passes14commands0/sixobservations
-(two reused Count/Byte histories through source/archivecold/reuse). Providerpath
-offlinebothconsumerbuilds; archive9633bytes exactSHA retained, sourcerestored.
-Fourhosts/two.so/archive/twocaches retired1175552allocated bytes. Verified release evidence364
-retained. No adversarialcorruption/performance/newfullclaim.
+At757f1c83f/tools45a7:164commands0,32Reference/64native observations, eight
+histories/two treatments/inline+shared/O0+O2.32ELFs retired524288allocated bytes.
+Full2917 passes0 at that same stable source:376.483unittest/379.483433supervised
+seconds. Warnings retained. No Cargo target was created.
 
-Common native predicates integrated at a674: build0, seven focused GCC/Core/
-package-image gates0 and affected60Source methods0. Canonical D271/C283 f101e3b3
-is merged, preserving Mogball history. Current-host target-library native-assembly
-check0 at fb05. Later b824 rounding is merged at1cd60a03f: all-five build0/
-281.128563s, ambient0, grouped-predicate0 and16 affected Surface methods0/2.552s.
-Later e659/6676 are merged at2512: all-five build0/356.796418s,
-checkedconversion0/signedexponent0/16Source0 in1.757s. Jeff owns D273/C285. No cross-architecture or new full-suite claim. D272/C284 adds
-S-INFER-003; both HTML editions generated, static checks0,880 reviewed paths.
-No new native theorem, performance/size or minimum2x whole-agent gain follows.
+Separate3474 package gate passes13expected statuses (12zero/one S_TYPE1),
+9Reference observations over eight reused cases plus restored19. Private auxiliary
+Count-to-Byte mutation refuses with public declaration bytes unchanged; exact
+restore passes. Owned cache retires507904allocated bytes. Verified evidence367
+retains baseline/build/focused/runtime/full and this separate later package pin.
 
-Arithmetic b17c/tools2512 passes 244 commands, 48 Reference and 96 native
-observations over twelve independent histories, two treatments/modes/O0/O2.
-Overflow, underflow, full-word MAX, successful zero, false output preservation
-and earlier traps before multiply-zero/widening pass without implementation
-changes. All 48 ELFs retired 786432 allocated bytes. Verified release evidence365 retained.
+Separatee7bc native/archive gate passes20commands0/12native observations
+(9true/3false), four reused histories across source/archivecold/reuse. Both Bool
+values and closed Count inputs retain behavior and false publication. Provider
+path offline during both consumers, exact archive bytes and source restore pass.
+Four hosts/two libraries/archive/two caches retire1179648allocated bytes.
+Evidence368 retention pending. No new full, native theorem or whole-agent gain.
 
-Effectful caller arguments at115003/tools2512 pass135 expected statuses,
-16 Reference publications and32 native trace/publication observations. Four
-histories preserve left/right/repeated effects and exact trap prefixes. Native
-foreign grant required; unchanged Reference stub observes no events.24ELFs
-retired393216allocated bytes. Verified release evidence366 retained; no production fix needed.
+## Integration and next step
 
-NEXT: #457 closed scalar auxiliary template parameters, plan67d704 and frozen
-packet56f6. Baseline candidate2/S_UNSUPPORTED at old declaration all-T gate;
-concrete control0/functions9, including unused Bool inference. Public prepares
-scratch implementation across declaration/collect/Expressions/PrivateInputs.
-Root integrates and builds after review. Carrier prepares adaptiveD275/C287
-spec update AFTER Jeff canonical273/274. Preserve budgets/purity/mono/resultonly/
-zeroargs; no new public generic or Core ABI. Broad language gates remain open.
+Latest stdlib/FFmpeg-only intake is merged atf0cc1b671. Current Linux/GCC native
+conversion check passes0 with compiled45a7; no compiler rebuild or cross-target
+claim is needed from that Source-only intake. Earlier all-T, editor, arithmetic,
+argument-order and package/archive qualifications retain their owning guides and
+verified evidence360–367. Source-only Reference stubs never observe native events.
 
-Lean cache approximately2.7GiB deliberately retained for imminent builds; no
-owned Cargo targets. Do not clean shared/active outputs. All earlier checkpoints
-and failures remain recoverable in Git and verified private Release inventories.
+NEXT: merge Jeff's canonical D273/C285 then D274/C286; both are qualified and
+queued with his publisher. Carrier's `/tmp/vive-template-auxiliary-spec-20261117/prepare.py`
+requires real274 before producing an unapplied275 patch. Update both specs and
+four manifest mirrors, add three existing inference files to source review
+coverage, refresh deliberately, regenerate/check both HTML editions and publish.
+#457 remains open until paired specs and main publication are complete.
+Do not duplicate peer attachment commits or rewrite published history.
+
+Last verified remote checkpoint:76bc924e2. Preserve all newer local main commits.
+Previous detailed history is retained in Git and owning qualification guides.
+Broad language/resource/concurrency and minimum2x whole-agent gates remain open.
+Lean cache about2.7GiB is deliberately retained for continued work; no owned Cargo
+outputs remain. Use small Conventional Commits and verified push broadcasts.

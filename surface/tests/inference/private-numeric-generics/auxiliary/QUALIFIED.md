@@ -52,3 +52,7 @@ pinned package receipts, including all exact frozen inputs and adoption history.
 Paired draft275 publication is pending. No public generic ABI, non-scalar generic
 permission, performance, binary-size, whole-agent token or compiler-proof claim
 follows from this bounded extension.
+
+The later [native/archive qualification](native-package/QUALIFIED.md) separately
+checks two concrete exports and four reused histories in Source/cold/reused
+artifact contexts. It does not extend the earlier full-suite pin.

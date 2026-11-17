@@ -519,8 +519,9 @@ at stable checkpoints; continue beyond the open minimum2x whole-task gate.
 
 The [bounded proposal](design/private-template-auxiliaries.md) permits closed
 Bool/domain parameters beside T, preserving fresh numeric inference and exact
-closed contracts. Independent fixtures are frozen at56f6; candidate refuses the
-old declaration gate while the concrete control passes. Complete the argument-
-order gate separately, then update declaration/constraint/discovery paths with
-focused tests and paired specs. No new generic public ABI or kind system is
-implied. Keep the older all-T template qualification at its original pins.
+closed contracts. The [qualified extension](tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md)
+passes53focused methods,164runtime commands/32Reference64native and full2917 at
+its recorded pins. Source/cache13 and native/archive20 gates are separately
+qualified. The frozen56f6 old-tools refusal remains the pre-change baseline.
+Next finish pairedD275 after canonical peer273/274 and publish the checkpoint.
+No open generic ABI/kind system, performance or whole-agent gain follows.
