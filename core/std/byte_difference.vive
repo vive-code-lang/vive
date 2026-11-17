@@ -71,8 +71,7 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
       stop = available
       goto right_tail
     return p, stop
-  first = n
-  after = n
+  return n, n
 
 fn byte_difference_bounds(left right:bytes) -> first after
   first, after = byte_difference_range(left, right, 0, 0)?

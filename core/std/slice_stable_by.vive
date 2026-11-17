@@ -141,8 +141,7 @@ private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop ba
     return i, 0
     descending:
     return i, 1
-  stop = end
-  backward = 0
+  return end, 0
 
 # Merge original positions through one shared view; equal keys take the
 # left input first. No element moves while comparison can still refuse.

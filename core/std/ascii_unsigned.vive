@@ -29,6 +29,4 @@ fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
   done:
   return end, digits, large
   empty:
-  next = start
-  value = 0
-  overflow = 0
+  return start, 0, 0
