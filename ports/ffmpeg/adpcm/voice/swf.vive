@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/adpcm.c, copyright 2001–2003 the FFmpeg project.
+import ../ima_blocks/common.vive
+import ../../../../core/std/bit_reader.vive
+
+# Index changes for the positive codes at each of the four bit depths.
+private table swf_adjust u8
+  255 2
+  255 255 2 4
+  255 255 255 255 2 4 6 8
+  255 255 255 255 255 255 255 255 1 2 4 6 8 10 13 16
+end
+
+places: word
+arithmetic wrapping
+
+fn voice_swf_plane src:bytes edit dst:mutbytes, channels lane samples big -> out
+  width = (src[0]? >> 6) + 2
+  sign = 1 << (width - 1)
+  block = 2
+  frame = 0
+  target = lane * 2
+  while frame < samples
+    at = block + lane * 22
+    predictor = bits_read(src, edit at, 16)? ^ 32768
+    index = bits_read(src, edit at, 6)?
+    dst.u16(big)[target] = predictor ^ 32768
+    target += channels * 2
+    stop = min(samples, frame + 4096)
+    frame += 1
+    at = block + channels * 22 + lane * width
+    while frame < stop
+      code = bits_read(src, edit at, width)?
+      at += (channels - 1) * width
+      step = ima_step_size(index)?
+      magnitude = code & (sign - 1)
+      mask = sign >> 1
+      delta = 0
+      while mask != 0
+        if magnitude & mask
+          delta += step
+        step >>= 1
+        mask >>= 1
+      ima_apply_delta(edit predictor, delta + step, code & sign)?
+      adjust = sign - 2 + magnitude
+      invoke swf_adjust adjust ?
+      if adjust == 255
+        index -= min(index, 1)
+      else
+        index = min(88, index + adjust)
+      dst.u16(big)[target] = predictor ^ 32768
+      target += channels * 2
+      frame += 1
+    block += (22 + 4095 * width) * channels
+  return frame

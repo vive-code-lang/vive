@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/adpcm.c, copyright 2001–2003 the FFmpeg project.
+import ../ima_blocks/common.vive
+
+private table zork_adjust u8
+  255 255 255 1 4 7 10 12
+end
+
+places: word
+arithmetic wrapping
+
+fn voice_zork_plane src:bytes edit dst:mutbytes, channels lane big history initial -> last final_index
+  predictor = history ^ 32768
+  index = initial
+  at = lane
+  while at < src.len
+    code = src[at]?
+    step = ima_step_size(index)?
+    delta = 0
+    mask = 64
+    while mask != 0
+      if code & mask
+        delta += step
+      step >>= 1
+      mask >>= 1
+    ima_apply_delta(edit predictor, delta, code & 128)?
+    adjust = (code >> 4) & 7
+    invoke zork_adjust adjust ?
+    if adjust == 255
+      index -= min(index, 1)
+    else
+      index = min(88, index + adjust)
+    dst.u16(big)[at * 2] = predictor ^ 32768
+    at += channels
+  return predictor ^ 32768, index
