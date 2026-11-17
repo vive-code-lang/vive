@@ -1,0 +1,35 @@
+--- a/configure
++++ b/configure
+@@ -263,4 +263,5 @@
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-mpv-me-vectors use Surface motion-vector code selection [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+@@ -2071,4 +2072,5 @@
+     libopenmpt
+     libopenvino
++    libvive_mpv_me_vectors
+     libopus
+     libplacebo
+@@ -7348,4 +7350,6 @@
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_mpv_me_vectors && { require libvive_mpv_me_vectors vive_mpv_me_vectors.h vive_mpv_me_fcode -lvive_mpv_me_vectors;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpv_me_vectors_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+--- a/libavcodec/motion_est.c
++++ b/libavcodec/motion_est.c
+@@ -1600,4 +1600,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MPV_ME_VECTORS
++#include <mpv_me_vectors_adapter.h>
++#else
+ /* find best f_code for ME which do unlimited searches */
+ int ff_get_best_fcode(MPVMainEncContext *const m, const int16_t (*mv_table)[2], int type)
+@@ -1748,2 +1751,3 @@
+     }
+ }
++#endif
