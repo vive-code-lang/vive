@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import pixel_aspect.vive
+import ../avutil/rational/reduce.vive
+places: word
+arithmetic wrapping
+
+# The FFmpeg hardware encoders suppress a missing SAR. They can encode IDC 0
+# when a nonzero but tiny host rational rounds to 0/1 at 16-bit precision.
+fn hw_h26x_sar numerator denominator -> present idc width height
+  if numerator == 0 || denominator == 0 return 0, 0, 0, 0
+  n, d, exact = av_reduce(numerator, denominator, 65535)?
+  code = h26x_aspect_idc(n, d, 0)?
+  if code == 255 return 1, code, n, d
+  return 1, code, 0, 0
+
+# Both standards write the clock numerator in time-base units. AVC doubles
+# the returned time scale for field timing when constructing its VUI.
+fn hw_h26x_clock rate_num rate_den base_num base_den -> units scale explicit
+  if rate_num && rate_den && ((rate_num | rate_den) >> 63) == 0
+    return rate_den, rate_num, 1
+  return base_num, base_den, 0
+
+fn hw_h26x_colour range primaries transfer matrix -> full description signal
+  description = primaries != 2 || transfer != 2 || matrix != 2
+  signal = range != 0 || description
+  return range == 2, description, signal
