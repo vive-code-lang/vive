@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # The Rice parameter is the smallest k for which count * 2^k reaches target.
 # A run interruption of type one adds half the count to the accumulated sum.
-fn jls_golomb_k(count sum run_type:word) -> k:word
+fn jls_golomb_k(count sum run_type) -> k
   guard 0 < count
   static for field in [count, sum]
     guard field <= 0x7fffffff
@@ -21,7 +23,7 @@ fn jls_golomb_k(count sum run_type:word) -> k:word
 
 # Lossless, zero-parameter regular contexts reverse the error mapping when
 # their signed bias is at most minus half the count.
-private fn jls_regular_flip(count bias near k:word) -> flip:word
+private fn jls_regular_flip(count bias near k) -> flip
   flip = 0
   guard near == 0 else done
   guard k == 0 else done
@@ -33,8 +35,8 @@ private fn jls_regular_flip(count bias near k:word) -> flip:word
   flip = 1
   done:
 
-fn jls_regular_decode(raw count bias near k:word) -> error:word
-  let flip:word
+fn jls_regular_decode(raw count bias near k) -> error
+  let flip
   flip = jls_regular_flip(count, bias, near, k)?
   sext(error, raw, 32)
   if (error & 1) != 0
@@ -50,8 +52,8 @@ fn jls_regular_decode(raw count bias near k:word) -> error:word
   error +%= 1
   error = 0 -% error
 
-fn jls_regular_encode(residual range count bias near k:word) -> error code:word
-  let flip:word
+fn jls_regular_encode(residual range count bias near k) -> error code
+  let flip
   guard 0 < range
   guard range <= 65536
   sext(folded, residual, 32)

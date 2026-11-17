@@ -1,10 +1,12 @@
 import extract.vive
 
+places: word
+
 places dst:mutbytes
 
 # APNG fields use the same checked PNG chunk framing as the static encoder.
-fn apng_prefix(edit dst, w h frames plays adam:word) -> written:word
-  let framed:word
+fn apng_prefix(edit dst, w h frames plays adam) -> written
+  let framed
   guard 0 < w
   guard 0 < h
   static for field in [w, h]
@@ -28,8 +30,8 @@ fn apng_prefix(edit dst, w h frames plays adam:word) -> written:word
   invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
   written = 33 +% framed
 
-fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image:word) -> written:word
-  let total:word
+fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
+  let total
   dst.u32be[8] = seq
   dst.u32be[12] = fw
   dst.u32be[16] = fh
@@ -48,8 +50,8 @@ fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-fn apng_encode_data(src:bytes, pos:word, edit dst, seq frame_data:word) -> next after written:word
-  let n data stop total:word
+fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
+  let n data stop total
   invoke png_file_chunk(src, pos, kind, n, data, stop) ?
   following = seq
   if kind != 0x49444154

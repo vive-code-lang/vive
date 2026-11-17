@@ -11,21 +11,25 @@ private table jpeg_basis u16
   23170 33398 30274 38290 23170 47331 12540 59143
 end
 
-private proc jpeg_pixel in value:word precision:word ok = err =
-surface -> value {
-  scale := Word(1) << (precision & 63);
-  pixel := value +% (scale >> 1);
-  if pixel < scale { return pixel; }
-  if pixel >= 0x8000000000000000 { return 0; }
-  return scale -% 1;
-}
-end
+places: word
+
+private fn jpeg_pixel(edit value, precision)
+  scale = Word(1) << (precision & 63)
+  pixel = value +% (scale >> 1)
+  if pixel < scale
+    value = pixel
+    return
+  if pixel >= 0x8000000000000000
+    value = 0
+    return
+  value = scale -% 1
+  return
 
 # Words 0..63 hold dequantized coefficients in natural order. The separable
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
-fn jpeg_idct_equation(edit block:owner, ac precision:word)
-  let term:word
+fn jpeg_idct_equation(edit block:owner, ac precision)
+  let term
   round = 2147483648
   shift = 32
   if ac == 0

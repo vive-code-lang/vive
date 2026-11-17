@@ -3,10 +3,12 @@ import ../../../core/std/byte_difference.vive
 import ../../../core/std/byte_search.vive
 import ../../../core/std/strided_range.vive
 
+places: word
+
 # Decide frame disposal and the minimal changed rectangle. Keep one bottom-
 # right pixel for a wholly transparent or unchanged frame, as FFmpeg does.
-fn gif_image_crop(src:bytes, first pitch:word, ref:bytes, prior step width height transparent offsets compare image:word) -> left top w h disposal:word
-  let fits hit begin end:word
+fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height transparent offsets compare image) -> left top w h disposal
+  let fits hit begin end
   guard 0 < width
   guard 0 < height
   guard width <= 65535
@@ -90,7 +92,7 @@ fn gif_image_crop(src:bytes, first pitch:word, ref:bytes, prior step width heigh
 
 # Records which input palette slots occur, so a changed-region encoder can
 # use the first unused index for unchanged pixels.
-fn gif_spare_index(src:bytes, first pitch width height:word, map:bytes, seen:mutbytes) -> spare:word
+fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes) -> spare
   tables = map.len
   pos = first
   y = 0

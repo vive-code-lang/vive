@@ -12,11 +12,13 @@ table bmp_entries u16
   0 0 3 0 3 256 256 256 256 256 256 2
 end
 
-fn bmp_encode_depth(edit fmt:word) -> depth:word
+places: word
+
+fn bmp_encode_depth(edit fmt) -> depth
   invoke bmp_bit_depth(fmt) ?
   depth = fmt
 
-fn bmp_encode_layout(fmt width height:word) -> row stride header packet:word
+fn bmp_encode_layout(fmt width height) -> row stride header packet
   static for field in [width, height]
     guard 0 < field
     guard field <= 0x7fffffff
@@ -40,7 +42,7 @@ fn bmp_encode_layout(fmt width height:word) -> row stride header packet:word
 
 places dst:mutbytes
 
-fn bmp_encode_header(dst, fmt width height header total:word)
+fn bmp_encode_header(dst, fmt width height header total)
   bits = fmt
   invoke bmp_bit_depth(bits) ?
   select.eq(compression, fmt, 2, 3, 0)
@@ -62,7 +64,7 @@ fn bmp_encode_header(dst, fmt width height header total:word)
 
 # Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
 # RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
-private fn bmp_systematic(fmt index:word) -> color:word
+private fn bmp_systematic(fmt index) -> color
   if fmt != 5
     guard fmt != 6 else bgr8
     guard fmt != 7 else rgb4
@@ -97,7 +99,7 @@ private fn bmp_systematic(fmt index:word) -> color:word
   color = red & 0xffffff
 
 # Stored palette words are always little-endian BGR0, regardless of host order.
-private fn bmp_palette_color(edit element:word)
+private fn bmp_palette_color(edit element)
   element = element & 0xffffff
 
 map bmp_palette_le u32le u32le bmp_palette_color
@@ -105,8 +107,8 @@ map bmp_palette_be u32be u32le bmp_palette_color
 
 # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
 # The mono palette and 16-bit masks are format data.
-fn bmp_encode_palette(src:bytes, edit dst, fmt big:word)
-  let count:word
+fn bmp_encode_palette(src:bytes, edit dst, fmt big)
+  let count
   if fmt == 10
     # Write every complete available entry before reporting a short palette.
     avail = dst.len
@@ -153,8 +155,8 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big:word)
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
-fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin:word, edit pitch:word, suffix_at row stride height big16:word)
-  let count:word
+fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
+  let count
   first = origin +% ((height -% 1) *% pitch)
   pitch = 0 -% pitch
   left = prefix.len

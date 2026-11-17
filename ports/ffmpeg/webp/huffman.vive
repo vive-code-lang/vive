@@ -7,7 +7,9 @@ private table webp_length_order u8
   17 18 0 1 2 3 4 5 16 6 7 8 9 10 11 12 13 14 15
 end
 
-private fn webp_zero(bytes:mutbytes, size:word)
+places: word
+
+private fn webp_zero(bytes:mutbytes, size)
   at = 0
   words:
   guard 8 <= (size -% at) else tail
@@ -20,7 +22,7 @@ private fn webp_zero(bytes:mutbytes, size:word)
     at +%= 1
     goto tail
 
-private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n:word)
+private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
   at = 64
   webp_zero(tree, at)?
   used = 0
@@ -73,7 +75,7 @@ private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n:word)
 
 places src:bytes
 
-fn webp_symbol(src, edit pos:word, tree:bytes) -> symbol:word
+fn webp_symbol(src, edit pos, tree:bytes) -> symbol
   n = tree.u16le[0]
   if n != 0
     return n -% 1
@@ -104,8 +106,8 @@ fn webp_symbol(src, edit pos:word, tree:bytes) -> symbol:word
   at +%= 64
   symbol = tree.u16le[at]
 
-private fn webp_read_tree(src, edit pos:word, edit tree lens code:mutbytes, alphabet:word)
-  let flag second a b symbol v:word
+private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
+  let flag second a b symbol v
   width = 1
   flag = webp_read(src, edit pos, width)?
   if flag == 1
@@ -200,7 +202,7 @@ private fn webp_read_tree(src, edit pos:word, edit tree lens code:mutbytes, alph
 
 # All trees in a group share one byte bank. Layout depends only on the cache
 # alphabet, so a tile's group can be addressed without a native pointer table.
-fn webp_bank_info(bits:word) -> green bank:word
+fn webp_bank_info(bits) -> green bank
   guard bits <= 11
   cache = 1 <<% bits
   select.eq(cache, bits, 0, 0, cache)
@@ -211,8 +213,8 @@ fn webp_bank_info(bits:word) -> green bank:word
   bank = size +% 1872
 
 # Build each prefix group once, preserving the bit position of its first pixel.
-fn webp_groups(src, edit trees lens code:mutbytes, start groups bits:word) -> next:word
-  let gsize bank:word
+fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
+  let gsize bank
   guard 0 < groups
   guard groups <= 65536
   gsize, bank = webp_bank_info(bits)?

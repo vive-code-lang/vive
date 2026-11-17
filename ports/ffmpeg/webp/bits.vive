@@ -1,9 +1,10 @@
+places: word
+
 places dst:mutbytes
-places pos:word
 
 # VP8L writes integer fields least-significant bit first. The output position
 # is an absolute bit index. Preserve existing low bits in a partially used byte.
-fn webp_put(dst, edit pos, value width:word)
+fn webp_put(dst, edit pos, value width)
   guard width <= 8
   if width != 0
     at = pos >> 3
@@ -22,7 +23,7 @@ fn webp_put(dst, edit pos, value width:word)
 
 # Canonical Huffman literal codes are consumed most-significant bit first,
 # while fields use least-significant bit order. Reverse an eight-bit code.
-private fn webp_reverse_entry(edit value:word)
+private fn webp_reverse_entry(edit value)
   tabulate(u8, 256)
   v = value
   value = 0
@@ -35,7 +36,7 @@ private fn webp_reverse_entry(edit value:word)
   n -%= 1
   guard 0 >= n else next
 
-fn webp_literal(edit dst, edit pos, pixel variable shift:word)
+fn webp_literal(edit dst, edit pos, pixel variable shift)
   active = variable >>% shift
   active &= 255
   if active != 0
@@ -48,7 +49,7 @@ fn webp_literal(edit dst, edit pos, pixel variable shift:word)
 # Constant channels are simple single-symbol trees (no pixel bits). A varying
 # channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
 # code-length tree contains only symbol 8; it costs no bits per length.
-fn webp_tree(edit dst, edit pos, first variable shift:word)
+fn webp_tree(edit dst, edit pos, first variable shift)
   active = variable >>% shift
   active &= 255
   if active == 0

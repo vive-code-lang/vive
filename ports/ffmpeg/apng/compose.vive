@@ -1,9 +1,11 @@
 import extract.vive
 
+places: word
+
 # FFmpeg rounds the opaque-background case to nearest /255. With two partial
 # alpha values its straight-alpha color division truncates, using rounded
 # output alpha. Fully transparent source pixels preserve all background bytes.
-private fn apng_over(front back:word) -> pixel:word
+private fn apng_over(front back) -> pixel
   fa = front & 255
   if fa != 255
     guard fa == 0 -> background, weights
@@ -47,7 +49,7 @@ private fn apng_over(front back:word) -> pixel:word
 
 # The canvas holds the state after disposal. The separate output frame captures
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
-fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear:word) -> written:word
+fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear) -> written
   guard 0 < fw
   guard 0 < fh
   guard fw <= w
@@ -105,7 +107,7 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
 
 # The first frame and opaque planes do not need alpha arithmetic. The pinned
 # decoder accepts 16-bit alpha for SOURCE and refuses a later blended frame.
-fn apng_mode(src:bytes, first w h fw fh ops clear:word) -> effective:word
+fn apng_mode(src:bytes, first w h fw fh ops clear) -> effective
   mode = src.u16be[24]
   # FFmpeg has no APNG raster format for a one-bit grayscale sample plane.
   if mode != 0x0100
@@ -131,7 +133,7 @@ fn apng_mode(src:bytes, first w h fw fh ops clear:word) -> effective:word
     return mode
   fail
 
-fn apng_reset(canvas:mutbytes, clear:word) -> written:word
+fn apng_reset(canvas:mutbytes, clear) -> written
   size = canvas.len
   pos = 0
   while pos < size

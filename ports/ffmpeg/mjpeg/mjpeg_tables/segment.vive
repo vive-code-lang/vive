@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # A missing length byte contributes zero to the diagnostic. Consume only
 # the bytes in the marker view, including when the length is invalid.
-fn jpeg_marker_length(src:bytes) -> used declared payload valid:word
+fn jpeg_marker_length(src:bytes) -> used declared payload valid
   n = src.len
   static for field in [length, cursor, body, accepted]
     field = 0
@@ -25,8 +27,8 @@ fn jpeg_marker_length(src:bytes) -> used declared payload valid:word
   valid = accepted
 
 # A DRI segment contains exactly two bytes describing the restart interval.
-fn jpeg_restart(src:bytes) -> used interval valid:word
-  let parsed declared body accepted:word
+fn jpeg_restart(src:bytes) -> used interval valid
+  let parsed declared body accepted
   parsed, declared, body, accepted = jpeg_marker_length(src)?
   cursor = parsed
   value = 0

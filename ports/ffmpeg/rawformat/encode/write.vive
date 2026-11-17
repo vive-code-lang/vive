@@ -4,28 +4,30 @@
 # must be admitted before its offset and length reach the word-only I/O leaf.
 private foreign trusted nounwind proc write_bytes c vive_rawenc_avio_write in io:word offset:word count:word ok = err =
 
-private fn emit_raw_view(view:bytes, io offset:word)
+places: word
+
+private fn emit_raw_view(view:bytes, io offset)
   n = view.len
   invoke write_bytes(io, offset, n) ?
 
-fn rawenc_write_range(pkt:bytes, io offset count:word) -> written:word
+fn rawenc_write_range(pkt:bytes, io offset count) -> written
   invoke emit_raw_view(pkt[offset,count], ..) ?
   written = count
 
 # A raw packet is one AVIO write, including on a zero-byte input. AVIO owns
 # buffering and its latched I/O error. The pinned packet callback returns zero.
-fn rawenc_packet(pkt:bytes, io:word) -> written:word
+fn rawenc_packet(pkt:bytes, io) -> written
   n = pkt.len
   offset = 0
   written = rawenc_write_range(pkt, io, offset, n)?
 
-fn rawenc_data_streams(count:word) -> accepted:word
+fn rawenc_data_streams(count) -> accepted
   if count == 1 return 1
   return 0
 
 # AV1 requests a temporal delimiter on every stream. H.26x only asks for
 # MP4-to-Annex-B when a first packet of at least five bytes lacks a start code.
-fn rawenc_filter(packet:bytes, always:word) -> install:word
+fn rawenc_filter(packet:bytes, always) -> install
   guard always == 0 else filter
   n = packet.len
   guard n >= 5 else passthrough
@@ -43,7 +45,7 @@ fn rawenc_filter(packet:bytes, always:word) -> install:word
 private foreign trusted nounwind proc seek c vive_rawenc_avio_seek in io:word at:word ok = err =
 private foreign trusted nounwind proc wb32 c vive_rawenc_avio_wb32 in io:word value:word ok = err =
 
-fn rawenc_adx_trailer(io seekable size channels:word) -> patched:word
+fn rawenc_adx_trailer(io seekable size channels) -> patched
   guard seekable != 0 else skip
   count = size -% 36
   negative = count >> 63

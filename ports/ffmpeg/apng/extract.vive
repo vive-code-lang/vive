@@ -1,11 +1,13 @@
 import parse.vive
 import ../png_encode.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
 
 # Copy into an independent buffer. Advance the output offset for the caller.
-fn apng_copy(src, at:word, dst, edit pos:word, size:word)
+fn apng_copy(src, at, dst, edit pos, size)
   i = at
   end = at +% size
   word:
@@ -23,8 +25,8 @@ fn apng_copy(src, at:word, dst, edit pos:word, size:word)
     pos +%= 1
     goto tail
 
-private fn apng_copy_global(src, chunk:word, edit dst, edit pos:word)
-  let kind n data next:word
+private fn apng_copy_global(src, chunk, edit dst, edit pos)
+  let kind n data next
   if chunk != 0
     invoke png_file_chunk(src, chunk, kind, n, data, next) ?
     total = next -% chunk
@@ -33,8 +35,8 @@ private fn apng_copy_global(src, chunk:word, edit dst, edit pos:word)
 # The static decoder receives an ordinary PNG with this frame's dimensions,
 # the shared sample layout/palette, and the same compressed stream. A frame
 # can have any number of fdAT chunks, each contributing bytes after its seqno.
-fn apng_static(src, edit dst, start end w h pal trns:word) -> written:word
-  let data next framed:word
+fn apng_static(src, edit dst, start end w h pal trns) -> written
+  let data next framed
   dst.u64be[0] = 0x89504e470d0a1a0a
   dst.u32be[16] = w
   dst.u32be[20] = h

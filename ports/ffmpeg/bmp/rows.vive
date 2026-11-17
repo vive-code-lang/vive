@@ -3,7 +3,9 @@ import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_swap.vive
 import ../../../core/std/strided_copy.vive
 
-fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big:word) -> result:word
+places: word
+
+fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> result
   invoke byte_fill(dst, 0, 1024, 0) ?
   start = dib +% 14
   available = offset -% start
@@ -47,8 +49,8 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big:word) -
   done:
   result = reason
 
-private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big:word)
-  let count:word
+private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
+  let count
   output = dst.len
   if bpp != 1
     guard bpp != 4 else indexed
@@ -88,7 +90,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big:word)
 
 # Work in allocation offsets until the signed rows are proven readable. The
 # mutable windows exclude the decoder's packet even if it lies in a stride gap.
-fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin:word, edit pitch:word, suffix_at width height signed_height bpp stride big:word)
+fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, suffix_at width height signed_height bpp stride big)
   limit = src.len
   divmod(count, rem, limit, stride) ?
   guard height <= count
@@ -141,8 +143,8 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin:word, edit pit
   goto rows
   done:
 
-fn bmp_alpha_present(src:bytes, edit first:word, pitch width height:word) -> found:word
-  let fits:word
+fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
+  let fits
   n = src.len
   size = width <<% 2
   invoke byte_rows_within(first, n, size, height, pitch, fits) ?
@@ -168,7 +170,7 @@ fn bmp_alpha_present(src:bytes, edit first:word, pitch width height:word) -> fou
   absent:
   found = 0
 
-fn bmp_blank_rows(edit prefix suffix:mutbytes, edit first:word, pitch suffix_at height:word)
+fn bmp_blank_rows(edit prefix suffix:mutbytes, edit first, pitch suffix_at height)
   left = prefix.len
   right = suffix.len
   span = pitch

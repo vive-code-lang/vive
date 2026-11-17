@@ -3,7 +3,9 @@ private table png_file_channels u8
   1 0 3 1 2 0 4
 end
 
-fn png_file_bits(layout:word) -> bits:word
+places: word
+
+fn png_file_bits(layout) -> bits
   depth = layout >> 8
   color = layout & 255
   channels = color
@@ -24,7 +26,7 @@ fn png_file_bits(layout:word) -> bits:word
 
 # Extract one grayscale or palette sample. Packed rows restart at bit zero
 # for every pass scanline; unused bits after the final sample are ignored.
-private fn png_file_sample(row:bytes, bit depth:word) -> sample:word
+private fn png_file_sample(row:bytes, bit depth) -> sample
   at = bit >> 3
   if depth == 16
     return row.u16be[at]
@@ -38,7 +40,7 @@ private fn png_file_sample(row:bytes, bit depth:word) -> sample:word
 
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.
-fn png_file_key(trans:bytes, layout ffmpeg:word) -> key:word
+fn png_file_key(trans:bytes, layout ffmpeg) -> key
   size = trans.len
   guard size != 0 else opaque
   color = layout & 255
@@ -69,20 +71,20 @@ fn png_file_key(trans:bytes, layout ffmpeg:word) -> key:word
   key = 0xffffffffffffffff
 
 # The gray/alpha conversion rounds the high byte and saturates pure white.
-private fn png_file_narrow(edit sample:word)
+private fn png_file_narrow(edit sample)
   sample = sample +% 128 >> 8
   select.lt(sample, sample, 255, sample, 255)
 
 # Full-resolution RGB48/RGBA64 to RGBA8 in FFmpeg 8.1.1 passes through
 # 15-bit luma/chroma. Keep both fixed-point roundings at their source
 # positions. Y is studio-range BT.601; U and V below have zero center.
-private fn png_file_clip_rgb(edit channel:word)
+private fn png_file_clip_rgb(edit channel)
   negative = channel >> 63
   channel >>= 20
   select.lt(channel, channel, 255, channel, 255)
   select.eq(channel, negative, 0, channel, 0)
 
-private fn png_file_rgb16(row:bytes, edit at:word, color key:word) -> pixel:word
+private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   static for field in [r, g]
     field = row.u16be[at]
     at +%= 2
@@ -131,8 +133,8 @@ private fn png_file_rgb16(row:bytes, edit at:word, color key:word) -> pixel:word
   rs <<%= 8
   pixel = rs +% a
 
-fn png_file_pixel(row pal trans:bytes, bit layout key:word) -> pixel:word
-  let raw:word
+fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
+  let raw
   at = bit >> 3
   if layout == 0x0806
     return row.u32be[at]

@@ -6,7 +6,9 @@ private foreign trusted nounwind proc entropy_bits c ff_vive_jls_bits in job:wor
 private foreign trusted nounwind proc regular_error c ff_vive_jls_regular in job:word context:word bias?:word errval?:word ok = bias errval err =
 private foreign trusted nounwind proc interruption_error c ff_vive_jls_interrupt in job:word exponent:word errval?:word ok = errval err =
 
-fn jls_sample_layout(channels bits width stride:word) -> size:word
+places: word
+
+fn jls_sample_layout(channels bits width stride) -> size
   guard channels == 3
   guard 2 <= bits
   guard bits <= 8
@@ -16,7 +18,7 @@ fn jls_sample_layout(channels bits width stride:word) -> size:word
   guard n <= stride
   size = n
 
-private fn jls_gradient(a b near t1 t2 t3:word) -> value:word
+private fn jls_gradient(a b near t1 t2 t3) -> value
   if a < b
     distance = b -% a
     negative = 1
@@ -33,8 +35,8 @@ private fn jls_gradient(a b near t1 t2 t3:word) -> value:word
     return 0 -% level
   value = 0
 
-private fn jls_color_context(left above diagonal right shift near t1 t2 t3:word) -> ctx pred:word
-  let q0 q1 q2:word
+private fn jls_color_context(left above diagonal right shift near t1 t2 t3) -> ctx pred
+  let q0 q1 q2
   a = left >>% shift
   a &= 255
   b = above >>% shift
@@ -63,14 +65,13 @@ private fn jls_color_context(left above diagonal right shift near t1 t2 t3:word)
   value = a +% b
   pred = value -% c
 
-places out:word
 
-private fn jls_clip(value maxval:word) -> out
+private fn jls_clip(value maxval) -> out
   if value >= 0x8000000000000000 return 0
   if value > maxval return maxval
   return value
 
-private fn jls_reconstruct(pred error near maxval span:word) -> out
+private fn jls_reconstruct(pred error near maxval span) -> out
   value = pred +% error
   limit = value +% near
   if limit >= 0x8000000000000000
@@ -85,8 +86,8 @@ private fn jls_reconstruct(pred error near maxval span:word) -> out
   clip:
   invoke jls_clip(..) ?
 
-private fn jls_regular_sample(job ctx pred near maxval span:word) -> out
-  let bias decoded base:word
+private fn jls_regular_sample(job ctx pred near maxval span) -> out
+  let bias decoded base
   if ctx < 0x8000000000000000
     q = ctx
     sign = 0
@@ -105,16 +106,15 @@ private fn jls_regular_sample(job ctx pred near maxval span:word) -> out
   invoke jls_clip(estimate, maxval, base) ?
   out = jls_reconstruct(base, error, near, maxval, span)?
 
-private proc jls_run_exponent in index:word exponent?:word ok = exponent err =
-surface {
-  if index < 16 { return index >> 2; }
-  if index < 24 { return ((index - 16) >> 1) + 4; }
-  return index - 16;
-}
-end
+private fn jls_run_exponent(index) -> exponent
+  if index < 16
+    return index >> 2
+  if index < 24
+    return ((index - 16) >> 1) + 4
+  return index - 16
 
-private fn jls_run_length(job room:word, edit index:word) -> count:word
-  let exponent bit tail:word
+private fn jls_run_length(job room, edit index) -> count
+  let exponent bit tail
   done = 0
   symbol:
   invoke entropy_bits(job, 1, bit) ?
@@ -138,8 +138,8 @@ private fn jls_run_length(job room:word, edit index:word) -> count:word
   finish:
   count = done
 
-private fn jls_interrupt_sample(job left above shift exponent near maxval span:word) -> out
-  let decoded:word
+private fn jls_interrupt_sample(job left above shift exponent near maxval span) -> out
+  let decoded
   a = left >>% shift
   a &= 255
   b = above >>% shift
@@ -154,8 +154,8 @@ private fn jls_interrupt_sample(job left above shift exponent near maxval span:w
 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
-fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index:word) -> next_index:word
-  let q0 q1 q2 p0 p1 p2 x y z count exponent:word
+fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
+  let q0 q1 q2 p0 p1 p2 x y z count exponent
   n = dst.len
   index = prior_index
   at = 0

@@ -1,9 +1,11 @@
 import read.vive
 
+places: word
+
 # Parse one transform and derive both the entropy subimage dimensions and the
 # width of the image encoded after it. Kind four marks the end of the list.
-fn webp_transform_header(src:bytes, start seen w h:word) -> kind scale aux_w aux_h encoded_w next:word
-  let v:word
+fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
+  let v
   pos = start
   width = 1
   v = webp_read(src, edit pos, width)?
@@ -54,18 +56,14 @@ fn webp_transform_header(src:bytes, start seen w h:word) -> kind scale aux_w aux
 
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
-private proc webp_delta in factor:word channel:word delta?:word ok = delta err =
-surface {
-  a := ((factor & 255) ^ 128) -% 128;
-  b := ((channel & 255) ^ 128) -% 128;
-  return ((a *% b) >> 5) & 255;
-}
-end
+private fn webp_delta(factor channel) -> delta
+  a = ((factor & 255) ^ 128) -% 128
+  b = ((channel & 255) ^ 128) -% 128
+  return ((a *% b) >> 5) & 255
 
-places written:word
 
-fn webp_restore_color(img:mutbytes, map:bytes, w h tile:word) -> written
-  let dr db extra:word
+fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
+  let dr db extra
   count = w *% h
   across = 1 <<% tile
   across = across +% w -% 1
@@ -118,7 +116,7 @@ fn webp_restore_palette(palette:mutbytes) -> written
     at +%= 1
   written = size
 
-fn webp_expand(src palette:bytes, dst:mutbytes, w h packing:word) -> written
+fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   guard packing <= 3
   per = 1 <<% packing
   stride = w +% per -% 1

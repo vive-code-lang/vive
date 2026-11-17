@@ -1,10 +1,12 @@
+places: word
+
 places src:bytes
 places dst:mutbytes
 
 # QuickTime sends an RGB555 word most-significant byte first. FFmpeg exposes
 # that word in native order. ARGB is four bytes in wire order on both hosts.
 # Indexed modes expand high-bit-first into one palette index per visible pixel.
-private fn qtrle_group(src, dst, source at visible bits big:word)
+private fn qtrle_group(src, dst, source at visible bits big)
   if bits == 16
     value = src.u16be[source]
     if big == 0
@@ -39,7 +41,7 @@ private fn qtrle_group(src, dst, source at visible bits big:word)
 # Dry and paint use the same stream parser. Unit counts for indexed pixels are
 # rounded to a whole coded group. The invisible end of the last group is
 # consumed from the packet but never stored in a frame's alignment padding.
-fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint:word) -> out:word
+fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
   static for field in [width, height]
     guard 0 < field
     guard field <= 0x7fffffff
@@ -210,8 +212,8 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint:wo
   unchanged:
   out = 0
 
-fn qtrle_depth(src, edit dst, width height pitch flipped depth big:word) -> out:word
-  let kind:word
+fn qtrle_depth(src, edit dst, width height pitch flipped depth big) -> out
+  let kind
   paint = 0
   kind = qtrle_depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
   if kind != 0

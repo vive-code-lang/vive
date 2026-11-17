@@ -7,7 +7,9 @@ private table png_file_grid u16
   0x0000 0x0033 0x4033 0x0423 0x2022 0x0212 0x1011 0x0101
 end
 
-private fn png_file_pass(w h pass:word) -> x y dx dy cols rows:word
+places: word
+
+private fn png_file_pass(w h pass) -> x y dx dy cols rows
   grid = pass
   invoke png_file_grid(grid) ?
   x = grid >> 12
@@ -25,14 +27,11 @@ private fn png_file_pass(w h pass:word) -> x y dx dy cols rows:word
 
 # Each pass row is packed and padded separately, including a partial byte
 # at its right edge. Empty passes contribute no bytes.
-proc png_file_row_bytes in cols:word bits:word n?:word ok = n err =
-surface {
-  return (cols *% bits +% 7) >> 3;
-}
-end
+fn png_file_row_bytes(cols bits) -> n
+  return (cols *% bits +% 7) >> 3
 
-private fn png_file_pass_size(w h bits pass:word, edit size:word)
-  let x y dx dy cols rows n:word
+private fn png_file_pass_size(w h bits pass, edit size)
+  let x y dx dy cols rows n
   x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
   if cols != 0
     invoke png_file_row_bytes(..) ?
@@ -40,7 +39,7 @@ private fn png_file_pass_size(w h bits pass:word, edit size:word)
     n *%= rows
     size +%= n
 
-fn png_file_extent(w h bits interlace:word) -> filtered:word
+fn png_file_extent(w h bits interlace) -> filtered
   guard 0 < w
   guard 0 < h
   static for field in [w, h]
@@ -57,8 +56,8 @@ fn png_file_extent(w h bits interlace:word) -> filtered:word
   guard pass > last else next_pass
   filtered = size
 
-private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key:word, edit at:word, stride:word)
-  let pixel:word
+private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key, edit at, stride)
+  let pixel
   remaining = cols
   bit = 0
   next:
@@ -70,8 +69,8 @@ private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layou
   remaining -%= 1
   guard 0 >= remaining else next
 
-private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass:word, edit pos:word)
-  let x y dx dy cols rows n count:word
+private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass, edit pos)
+  let x y dx dy cols rows n count
   x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
   guard cols != 0 else done
   guard rows != 0 else done
@@ -99,13 +98,13 @@ private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans
 
 # A zero offset denotes an absent optional chunk. Otherwise the checked
 # plan supplies its payload offset in the same immutable file.
-private fn png_file_chunk_size(src:bytes, data:word) -> size:word
+private fn png_file_chunk_size(src:bytes, data) -> size
   if data != 0
     return src.u32be[data -% 8]
   size = 0
 
-fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg:word) -> written:word
-  let size bits scratch pal_size trns_size key:word
+fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg) -> written
+  let size bits scratch pal_size trns_size key
   bits = png_file_bits(layout)?
   size = png_file_extent(w, h, bits, interlace)?
   bytes = filtered.len

@@ -41,7 +41,9 @@ private table jpeg_x86_12_basis u16
   16384 42811 21407 46271 16384 52663 8867 61016
 end
 
-private fn jpeg_weight(edit index:word, weights:word)
+places: word
+
+private fn jpeg_weight(edit index, weights)
   if weights == 0
     invoke jpeg_x86_12_basis(index) ?
     sext(index, index, 16)
@@ -53,20 +55,22 @@ private fn jpeg_weight(edit index:word, weights:word)
   invoke jpeg_stock12_basis(index) ?
   sext(index, index, 32)
 
-private proc jpeg_saturate16 in value:word ok = err =
-surface -> value {
-  if (value +% 32768) < 65536 { return value; }
-  if value < 0x8000000000000000 { return 32767; }
-  return 0xffffffffffff8000;
-}
-end
+private fn jpeg_saturate16(edit value)
+  if (value +% 32768) < 65536
+    value = value
+    return
+  if value < 0x8000000000000000
+    value = 32767
+    return
+  value = 0xffffffffffff8000
+  return
 
 # In mode 0, AArch64's simple-IDCT widens each multiply, narrows the rounded row to an
 # int16, then uses the 32*W4 column bias and clips storage to an unsigned byte.
 # Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
 # Mode 3 follows x86 SSE2/AVX, including signed row saturation and a
 # wrapping word-sized column bias. JPEG supplies its level shift before IDCT.
-fn jpeg_idct_stock(edit block:owner, method precision:word)
+fn jpeg_idct_stock(edit block:owner, method precision)
   weights = precision
   rowshift = 11
   colshift = 20

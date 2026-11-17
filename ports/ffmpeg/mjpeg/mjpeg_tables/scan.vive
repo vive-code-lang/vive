@@ -5,11 +5,13 @@ import ../../../../core/std/byte_ranges.vive
 import ../../../../core/std/bit_copy.vive
 import ../../../../core/std/bit_writer.vive
 
+places: word
+
 places src:bytes
 
 # Called after a prefix with at least one following byte. Repeated FF fill
 # belongs to the prefix. A final FF is itself the last candidate tag.
-private fn jpeg_scan_tag(src, edit pos byte:word)
+private fn jpeg_scan_tag(src, edit pos byte)
   n = src.len
   read:
   byte = src[pos]
@@ -20,8 +22,8 @@ private fn jpeg_scan_tag(src, edit pos byte:word)
 
 # MJPEG and MXPEG both call this on the remaining packet. An absent marker
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
-fn jpeg_find_marker(src) -> used marker:word
-  let hit:word
+fn jpeg_find_marker(src) -> used marker
+  let hit
   n = src.len
   start = 0
   tag = 0
@@ -45,9 +47,9 @@ fn jpeg_find_marker(src) -> used marker:word
 
 # A stuffed FF00 emits one FF. A restart marker is consumed, while the
 # following ordinary marker is left for the outer frame parser.
-signature unescape_signature(src, edit dst:mutbytes, padding:word) -> used written:word
+signature unescape_signature(src, edit dst:mutbytes, padding) -> used written
 fn jpeg_unescape: unescape_signature
-  let hit copied:word
+  let hit copied
   n = src.len
   start = 0
   out = 0
@@ -88,7 +90,7 @@ fn jpeg_unescape: unescape_signature
 # JPEG-LS drops one stuffed bit after FF. The output can therefore be
 # unaligned when the next run of verbatim bytes arrives.
 fn jpeg_unescape_ls: unescape_signature
-  let hit:word
+  let hit
   n = src.len
   start = 0
   bits = 0

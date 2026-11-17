@@ -2,13 +2,14 @@
 import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_swap.vive
 
+places: word
+
 places src:bytes
 places row:mutbytes
-places pos:word
 
 # The original GetByteContext saturates at EOF. A missing escape or run value
 # reads as zero; the caller publishes the pixels written before a stream error.
-private fn bmp_rle_byte(src, edit pos value:word)
+private fn bmp_rle_byte(src, edit pos value)
   n = src.len
   guard pos < n else exhausted
   value = src[pos]
@@ -17,8 +18,8 @@ private fn bmp_rle_byte(src, edit pos value:word)
   exhausted:
   value = 0
 
-private fn bmp_rle4_line(edit src, row, edit pos x move reason code:word)
-  let n:word, width:word, op:word, value:word, count:word, end:word, at:word, i:word, shift:word, nibble:word, delta:word
+private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
+  let n width op value count end at i shift nibble delta
   n = src.len
   width = row.len
   op = 0
@@ -106,7 +107,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code:word)
 
 # A short get_le32 consumes the tail and returns
 # zero. The 24-bit case in the original instead fetches three individual bytes.
-private fn bmp_rle_color(src, edit pos, unit:word, edit color:word)
+private fn bmp_rle_color(src, edit pos, unit, edit color)
   if unit != 1
     guard unit != 3 else triple
     n = src.len
@@ -131,7 +132,7 @@ private fn bmp_rle_color(src, edit pos, unit:word, edit color:word)
   next <<%= 16
   color |= next
 
-private fn bmp_rle_run(edit row, edit at:word, count unit big color:word)
+private fn bmp_rle_run(edit row, edit at, count unit big color)
   if unit == 1
     byte_fill(edit row, at, count, color)?
     return
@@ -147,8 +148,8 @@ private fn bmp_rle_run(edit row, edit at:word, count unit big color:word)
   goto loop
   done:
 
-private fn bmp_rle_line(edit src, edit row, depth:word, edit big pos x move reason code:word)
-  let n:word, capacity:word, unit:word, width:word, rest:word, op:word, count:word, span:word, at:word, end:word, next:word, color:word, copied:word
+private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason code)
+  let n capacity unit width rest op count span at end next color copied
   if depth == 4
     invoke bmp_rle4_line(..) ?
     return
@@ -230,7 +231,7 @@ private fn bmp_rle_line(edit src, edit row, depth:word, edit big pos x move reas
 
 # An EOF or malformed RLE command ends decoding, preserving the partial frame
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
-fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch:word, suffix_at width height signed_height comp depth big:word) -> diagnostic consumed column line run published_first published_pitch:word
+fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at width height signed_height comp depth big) -> diagnostic consumed column line run published_first published_pitch
   initial = first
   step = pitch
   left = prefix.len

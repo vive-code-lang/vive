@@ -2,7 +2,9 @@
 # Shared SOF, SOS and EOI transitions for raw MJPEG and still-picture probing.
 # Return the normalized marker, or 256 for a reserved or out-of-order marker.
 
-fn jpeg_probe_step(marker:word, edit state:word, repeated_scan:word, edit event:word)
+places: word
+
+fn jpeg_probe_step(marker, edit state, repeated_scan, edit event)
   event = marker
   if marker < 0xc0
     guard marker <= 1 -> done, invalid

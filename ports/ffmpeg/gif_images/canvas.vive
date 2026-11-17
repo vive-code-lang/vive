@@ -5,8 +5,10 @@ import ../../../core/std/strided_range.vive
 # A restore buffer holds only the previously displayed GIF rectangle.
 bytefields GifPrevious 16 method:u8@0 x:u16le@2 y:u16le@4 width:u16le@6 height:u16le@8 color:u32le@12
 
-fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height:word, edit saved:mutbytes, left top w h:word, colors:bytes, alpha global key method:word)
-  let at:word
+places: word
+
+fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit saved:mutbytes, left top w h, colors:bytes, alpha global key method)
+  let at
   n = canvas.len
   if key != 0
     cell = 4
@@ -55,7 +57,7 @@ fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height:word,
   bytes.write(state, GifPrevious.height, h) ?
 
 # GIF interlace transmits the rows in four passes, even on very short images.
-private fn gif_display_y(ordinal height interlace:word) -> row:word
+private fn gif_display_y(ordinal height interlace) -> row
   guard ordinal < height
   if interlace == 0
     return ordinal
@@ -77,7 +79,7 @@ private fn gif_display_y(ordinal height interlace:word) -> row:word
   at <<%= 1
   row = at +% 1
 
-private fn gif_expand_row(indices palette:bytes, alpha:word, dst:mutbytes)
+private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   n = indices.len
   size = palette.len
   guard size == 1024
@@ -108,8 +110,8 @@ private fn gif_expand_row(indices palette:bytes, alpha:word, dst:mutbytes)
   goto overlay
   done:
 
-fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace:word, indices palette:bytes, alpha:word)
-  let y at:word
+fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace, indices palette:bytes, alpha)
+  let y at
   y = gif_display_y(ordinal, height, interlace)?
   absolute = top +% y
   n = canvas.len
@@ -120,7 +122,7 @@ fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal
 
 # Frames returned by a custom allocator may share a storage object. Their
 # active rows must remain separate while the consumer retains the old frame.
-fn gif_canvases_disjoint(left lwidth lrows lpitch right rwidth rrows rpitch:word)
-  let relation:word
+fn gif_canvases_disjoint(left lwidth lrows lpitch right rwidth rrows rpitch)
+  let relation
   invoke byte_rows_relation(left, lwidth, lrows, lpitch, right, rwidth, rrows, rpitch, relation) ?
   guard relation < 2

@@ -3,8 +3,9 @@
 # including the documented zero-filled probe padding.
 import ../jpeg_probe_markers.vive
 
+places: word
+
 places src:bytes
-places score:word
 
 fn imagepipe_png(src) -> score
   bytes.read(magic, src, 0, u64be) else no
@@ -27,7 +28,7 @@ fn imagepipe_bmp(src) -> score
 
 # PBM, PGM, PPM and their float/alpha variants differ in their two magic
 # letters. A run of CRs precedes LF, followed by a comment or a decimal width.
-fn imagepipe_pnm(src, first second:word) -> score
+fn imagepipe_pnm(src, first second) -> score
   bytes.read(x, src, 0, u8) else no
   guard x == 80 else no
   bytes.read(x, src, 1, u8) else no
@@ -51,7 +52,7 @@ fn imagepipe_pnm(src, first second:word) -> score
 
 # Recognize the same SOI -> SOF -> SOS -> EOI transitions as the registered
 # MJPEG pipe. APP0/JFIF and APP1/Exif raise the score of an incomplete scan.
-fn imagepipe_jpeg(src, logical:word) -> score
+fn imagepipe_jpeg(src, logical) -> score
   n = src.len
   guard logical <= n
   bytes.read(value, src, 0, u16be) else no
@@ -143,8 +144,8 @@ fn imagepipe_jpegls(src) -> score
 
 # PGM and PGMYUV share their wire magic. Only an exact final .pgmyuv
 # suffix (ASCII case-insensitive) selects the YUV interpretation.
-fn imagepipe_gray(src name:bytes, yuv:word) -> score
-  let points:word
+fn imagepipe_gray(src name:bytes, yuv) -> score
+  let points
   length = name.len
   suffix = 0
   guard length >= 7 else choose
