@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 collocated motion derivation, from FFmpeg, Copyright (c) 2023 Nuo Mi.
+import vector.vive
+places: word
+arithmetic wrapping
+
+extern c vmt_picture job -> poc count0 count1 col_from_l0 = ff_vive_vmt_picture
+extern c vmt_geometry job -> x y w h ctb x_end y_end = ff_vive_vmt_geometry
+extern c vmt_colocated job -> found table col_poc enabled sb_enabled is_b = ff_vive_vmt_colocated
+extern c vmt_current_ref job list idx -> poc longterm = ff_vive_vmt_current_ref
+extern c vmt_lookup job x y -> field flags = ff_vive_vmt_lookup
+extern c vmt_motion field list -> x y idx = ff_vive_vmt_motion
+extern c vmt_reference job x y list idx -> poc longterm = ff_vive_vmt_reference
+
+# Return the first backward reference as soon as the comparison is decided.
+fn vvc_mv_no_backward job -> result
+  poc, count0, count1, _ = vmt_picture(job)?
+  bias = 0x8000000000000000
+  static for (list, count) in [(0, count0), (1, count1)]
+    i = 0
+    while i < count
+      ref, _ = vmt_current_ref(job, list, i)?
+      if (ref ^ bias) > (poc ^ bias) return 0
+      i += 1
+  return 1
+
+private fn source_list job flags target sub col_from_l0 -> selected
+  guard flags >= 1 && flags <= 3
+  if sub != 0
+    if (flags & (1 << target)) != 0 return target
+    forward = vvc_mv_no_backward(job)?
+    guard forward != 0
+    return 1 - target
+  if flags != 3 return flags - 1
+  forward = vvc_mv_no_backward(job)?
+  return if forward != 0 then target else col_from_l0
+
+# A failed search can clear the destination on a long-term mismatch. Return
+# that effect separately from availability when the caller tries a second site.
+private fn temporal_at job x y target idx sub col_poc -> status vx vy
+  field, flags = vmt_lookup(job, x, y)?
+  cur_poc, _, _, col_from_l0 = vmt_picture(job)?
+  source_list job flags target sub col_from_l0 list else absent
+  ax, ay, index = vmt_motion(field, list)?
+  ref_poc, cur_lt = vmt_current_ref(job, target, idx)?
+  ref_col_poc, col_lt = vmt_reference(job, x, y, list, index)?
+  col_delta = col_poc - ref_col_poc
+  cur_delta = cur_poc - ref_poc
+  sext td col_delta 32
+  sext tb cur_delta 32
+  available, vx, vy = vvc_mv_from_colocated(ax, ay, cur_lt, col_lt, td, tb)?
+  return 1 + available, vx, vy
+  absent:
+  return 0, 0, 0
+
+fn vvc_mv_temporal job idx target center sub -> status vx vy
+  present, table, col_poc, enabled, _, _ = vmt_colocated(job)?
+  if present == 0 return 1, 0, 0
+  if enabled == 0 || table == 0 return 0, 0, 0
+  x, y, w, h, ctb, x_end, y_end = vmt_geometry(job)?
+  if w * h <= 32 return 0, 0, 0
+  right = x + w
+  below = y + h
+  effect = 0
+  if (y >> ctb) == (below >> ctb) && right < x_end && below < y_end
+    effect, brx, bry = temporal_at(job, right & 0xfffffffffffffff8, below & 0xfffffffffffffff8, target, idx, sub, col_poc)?
+    if effect == 2 return effect, brx, bry
+  if center != 0
+    mid_x = (x + (w >> 1)) & 0xfffffffffffffff8
+    mid_y = (y + (h >> 1)) & 0xfffffffffffffff8
+    second, cx, cy = temporal_at(job, mid_x, mid_y, target, idx, sub, col_poc)?
+    return max(effect, second), cx, cy
+  return effect, 0, 0
+
+extern c vmt_neighbour neighbours -> field flags = ff_vive_vmt_neighbour
+extern c vmt_grid prediction nx ny = ff_vive_vmt_grid
+extern c vmt_store job x y w h flags ax ay bx by = ff_vive_vmt_store
+
+private fn displacement job field flags col_poc -> dx dy
+  for list in 0..2
+    if (flags & (1 << list)) != 0
+      vx, vy, idx = vmt_motion(field, list)?
+      poc, _ = vmt_current_ref(job, list, idx)?
+      if poc == col_poc
+        rounded_x, rounded_y = vvc_mv_round(vx, vy, 0, 4)?
+        return rounded_x, rounded_y
+  return 0, 0
+
+# Preserve the decoder's clipping order when a malformed subpicture ends
+# before its coding tree begins. The motion grid uses eight-sample sites.
+private fn clipped_site value start finish -> sample
+  bias = 0x8000000000000000
+  aligned = 0xfffffffffffffff8
+  if (value ^ bias) < (start ^ bias) return start & aligned
+  if (value ^ bias) > (finish ^ bias) return finish & aligned
+  return value & aligned
+
+private fn subblock_site job x y left top right bottom dx dy col_poc is_b old_ax old_ay old_bx old_by -> mask ax ay bx by
+  sx = clipped_site(x + dx, left, right)?
+  sy = clipped_site(y + dy, top, bottom)?
+  l0, cx, cy = temporal_at(job, sx, sy, 0, 0, 1, col_poc)?
+  x0 = if l0 != 0 then cx else old_ax
+  y0 = if l0 != 0 then cy else old_ay
+  flags = l0 == 2
+  if is_b == 0 return flags, x0, y0, old_bx, old_by
+  l1, mx, my = temporal_at(job, sx, sy, 1, 0, 1, col_poc)?
+  x1 = if l1 != 0 then mx else old_bx
+  y1 = if l1 != 0 then my else old_by
+  return flags | ((l1 == 2) << 1), x0, y0, x1, y1
+
+fn vvc_mv_subblocks job neighbours prediction -> available
+  present, _, col_poc, enabled, sb_enabled, is_b = vmt_colocated(job)?
+  if enabled == 0 || sb_enabled == 0 return 0
+  x, y, w, h, ctb, x_end, y_end = vmt_geometry(job)?
+  if w < 8 && h < 8 return 0
+  nx = w >> 3
+  ny = h >> 3
+  vmt_grid(prediction, nx, ny)?
+  neighbour, mask = vmt_neighbour(neighbours)?
+  if present == 0 return 0
+  dx, dy = displacement(job, neighbour, mask, col_poc)?
+  left = (x >> ctb) << ctb
+  top = (y >> ctb) << ctb
+  across = 1 << ctb
+  right = min(x_end - 1, left + across + 3)
+  bottom = min(y_end - 1, top + across - 1)
+  flags, ax, ay, bx, by = subblock_site(job, x + (w >> 1), y + (h >> 1), left, top, right, bottom, dx, dy, col_poc, is_b, 0, 0, 0, 0)?
+  if flags == 0 return 0
+  sw = w / nx
+  sh = h / ny
+  lx = 0
+  ly = 0
+  rx = 0
+  ry = 0
+  for row in 0..ny
+    for col in 0..nx
+      sx = x + col * sw
+      sy = y + row * sh
+      found, lx, ly, rx, ry = subblock_site(job, sx + (sw >> 1), sy + (sh >> 1), left, top, right, bottom, dx, dy, col_poc, is_b, lx, ly, rx, ry)?
+      if found == 0
+        found = flags
+        lx, ly, rx, ry = ax, ay, bx, by
+      vmt_store(job, sx, sy, sw, sh, found, lx, ly, rx, ry)?
+  return 1
