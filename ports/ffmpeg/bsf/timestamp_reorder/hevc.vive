@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg dts2pts, Copyright (c) 2022 James Almer.
+# HEVC POC derives from libavcodec/hevc/ps.c, Copyright (C) 2012-2013
+# Guillaume Martres, Mickael Raulet, Gildas Cocherel and Vittorio Giovara.
+import order.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+# The codec history follows the common timeline: coded GOP at 32, POC of the
+# preceding temporal-layer-zero reference at 40.
+extern c hevc_log_latency job latency poc position = ff_vive_d2p_hevc_latency
+extern c hevc_first job index -> first = ff_vive_d2p_hevc_first
+extern c hevc_slice job index -> bits low tid = ff_vive_d2p_hevc_slice
+extern c hevc_limits job -> reorder latency_plus1 = ff_vive_d2p_hevc_limits
+
+fn hevc_queue job, state:mutbytes capacity index nal -> retained
+  if nal > 9 && nal < 16 return 0
+  if nal > 21 return 0
+  first = hevc_first(job, index)?
+  if first == 0 return 0
+  bits, low, tid = hevc_slice(job, index)?
+  gop = state.u64le[8]
+  coded_gop = state.u64le[32]
+  if nal == 19 || nal == 20
+    poc = 0
+    coded_gop = (coded_gop + 1) % capacity
+    state.u64le[32] = coded_gop
+  else
+    previous = state.u64le[40]
+    period = 1 << (bits + 4)
+    quotient, previous_low = signed_divmod(previous, period)?
+    high = tr_unwrap(previous_low, previous - previous_low, low, period)?
+    if nal >= 16 && nal <= 18
+      high = 0
+    poc = high + low
+  if tid == 1
+    if nal == 1 || nal == 3 || nal == 5 || nal >= 16
+      state.u64le[40] = poc
+  if coded_gop == 0xffffffffffffffff
+    reorder, latency_plus1 = hevc_limits(job)?
+    if latency_plus1 != 0
+      reorder += latency_plus1 - 1
+    position = poc - reorder
+    state.u64le[0] = position
+    hevc_log_latency job reorder poc position ?
+    coded_gop = gop
+    state.u64le[32] = coded_gop
+  highest = state.u64le[24]
+  if (highest ^ 0x8000000000000000) < (poc ^ 0x8000000000000000)
+    state.u64le[24] = poc
+  advance_gop state capacity poc ?
+  position = state.u64le[0]
+  gop = state.u64le[8]
+  if coded_gop == gop
+    if (poc ^ 0x8000000000000000) < (position ^ 0x8000000000000000)
+      amount = position - poc
+      shift_positions job amount 1 gop ?
+      state.u64le[0] = poc
+  queue_picture job state poc 1 0 ?
+  return 1
