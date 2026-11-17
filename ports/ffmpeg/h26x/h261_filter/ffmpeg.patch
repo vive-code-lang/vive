@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-h261-filter use Surface H.261 motion-compensation filtering [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_h261_filter
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_h261_filter && { require libvive_h261_filter vive_h261_filter.h vive_h261_filter_macroblock -lvive_h261_filter;
++    avcodec_extralibs="$avcodec_extralibs libvive_h261_filter_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h261.c
++++ b/libavcodec/h261.c
+@@ -25,9 +25,13 @@
+  * H.261 codec
+  */
+ 
++#include "config.h"
+ #include "h261.h"
+ #include "mpegvideo.h"
+ 
++#if CONFIG_LIBVIVE_H261_FILTER
++#include <h261_filter_adapter.h>
++#else
+ #define IS_FIL(a)    ((a) & MB_TYPE_H261_FIL)
+ 
+ static void h261_loop_filter(uint8_t *src, ptrdiff_t stride)
+@@ -76,3 +80,4 @@
+     h261_loop_filter(dest_cb, uvlinesize);
+     h261_loop_filter(dest_cr, uvlinesize);
+ }
++#endif
