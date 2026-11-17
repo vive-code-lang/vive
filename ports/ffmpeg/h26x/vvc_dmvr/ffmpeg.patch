@@ -1,0 +1,47 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-dmvr enable checked VVC motion-vector refinement [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_dmvr
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_dmvr && { require libvive_vvc_dmvr vive_vvc_dmvr.h vive_vvc_dmvr_parabola -lvive_vvc_dmvr;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_dmvr_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/inter.c
++++ b/libavcodec/vvc/inter.c
+@@ -724,6 +724,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_DMVR
++#include <vvc_dmvr_adapter.h>
++#else
+ // 8.5.3.5 Parametric motion vector refinement process
+ static int parametric_mv_refine(const int *sad, const int stride)
+ {
+@@ -849,6 +852,7 @@
+         }
+     }
+ }
++#endif
+ 
+ static void derive_sb_mv(VVCLocalContext *lc, MvField *mv, MvField *orig_mv, int *sb_bdof_flag,
+     const int x0, const int y0, const int sbw, const int sbh)
