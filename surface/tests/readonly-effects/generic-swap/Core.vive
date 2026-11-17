@@ -1,0 +1,17 @@
+private proc swapper<T> in a:T b:T ok = err =
+  locals tmp:T
+  move a tmp
+  move b a
+  move tmp b
+  return ok
+end
+private proc keep<T> in a:T b:T ok = err =
+  call swapper<T> a b ?
+  return ok
+end
+
+proc probe in val a:word val b:word result?:word ok = result err =
+  call keep<word> a b ?
+  set result a
+  return ok
+end
