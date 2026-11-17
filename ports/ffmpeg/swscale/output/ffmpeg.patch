@@ -1,0 +1,475 @@
+--- a/configure
++++ b/configure
+@@ -301,6 +301,7 @@
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-swscale-output use checked scaler pixel writers [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+   --enable-libxeve         enable EVC encoding via libxeve [no]
+@@ -2103,6 +2104,7 @@
+     libvpx
+     libvvenc
+     libwebp
++    libvive_swscale_output
+     libxevd
+     libxevdb
+     libxeve
+@@ -7433,6 +7435,8 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_swscale_output && { require libvive_swscale_output vive_swscale_output.h vive_sws_out_add_tap -lvive_swscale_output;
++                                    swscale_extralibs="$swscale_extralibs libvive_swscale_output_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libswscale/output.c
++++ b/libswscale/output.c
+@@ -36,6 +36,9 @@
+ #include "rgb2rgb.h"
+ #include "swscale.h"
+ #include "swscale_internal.h"
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swscale_output_planes.h>
++#endif
+ 
+ DECLARE_ALIGNED(8, const uint8_t, ff_dither_2x2_4)[][8] = {
+ {  1,   3,   1,   3,   1,   3,   1,   3, },
+@@ -192,6 +195,10 @@
+                          const int16_t **chrUSrc, const int16_t **chrVSrc,
+                          uint8_t *dest8, int chrDstW, int output_bits)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_interleaved(chrFilter, chrFilterSize, chrUSrc, chrVSrc, dest8, chrDstW,
++                     output_bits, big_endian, 0, 0, NULL);
++#else
+     uint16_t *dest = (uint16_t*)dest8;
+     const int32_t **uSrc = (const int32_t **)chrUSrc;
+     const int32_t **vSrc = (const int32_t **)chrVSrc;
+@@ -214,11 +221,15 @@
+         output_pixel(&dest[2*i]  , u, 0x8000, int);
+         output_pixel(&dest[2*i+1], v, 0x8000, int);
+     }
++#endif
+ }
+ 
+ static av_always_inline void
+ yuv2plane1_float_c_template(const int32_t *src, float *dest, int dstW)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_single(src, dest, dstW, 16, HAVE_BIGENDIAN, 32);
++#else
+     static const int big_endian = HAVE_BIGENDIAN;
+     static const int shift = 3;
+     static const float float_mult = 1.0f / 65535.0f;
+@@ -230,11 +241,15 @@
+         output_pixel(&val_uint, val, 0, uint);
+         dest[i] = float_mult * (float)val_uint;
+     }
++#endif
+ }
+ 
+ static av_always_inline void
+ yuv2plane1_float_bswap_c_template(const int32_t *src, uint32_t *dest, int dstW)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_single(src, dest, dstW, 16, !HAVE_BIGENDIAN, 32);
++#else
+     static const int big_endian = HAVE_BIGENDIAN;
+     static const int shift = 3;
+     static const float float_mult = 1.0f / 65535.0f;
+@@ -246,12 +261,16 @@
+         output_pixel(&val_uint, val, 0, uint);
+         dest[i] = av_bswap32(av_float2int(float_mult * (float)val_uint));
+     }
++#endif
+ }
+ 
+ static av_always_inline void
+ yuv2planeX_float_c_template(const int16_t *filter, int filterSize, const int32_t **src,
+                             float *dest, int dstW)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_filter(filter, filterSize, src, (uint8_t *)dest, dstW, 16, HAVE_BIGENDIAN, 32, 1, NULL, 0);
++#else
+     static const int big_endian = HAVE_BIGENDIAN;
+     static const int shift = 15;
+     static const float float_mult = 1.0f / 65535.0f;
+@@ -266,12 +285,16 @@
+         output_pixel(&val_uint, val, 0x8000, int);
+         dest[i] = float_mult * (float)val_uint;
+     }
++#endif
+ }
+ 
+ static av_always_inline void
+ yuv2planeX_float_bswap_c_template(const int16_t *filter, int filterSize, const int32_t **src,
+                             uint32_t *dest, int dstW)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_filter(filter, filterSize, src, (uint8_t *)dest, dstW, 16, !HAVE_BIGENDIAN, 32, 1, NULL, 0);
++#else
+     static const int big_endian = HAVE_BIGENDIAN;
+     static const int shift = 15;
+     static const float float_mult = 1.0f / 65535.0f;
+@@ -286,6 +309,7 @@
+         output_pixel(&val_uint, val, 0x8000, int);
+         dest[i] = av_bswap32(av_float2int(float_mult * (float)val_uint));
+     }
++#endif
+ }
+ 
+ #define yuv2plane1_float(template, dest_type, BE_LE) \
+@@ -397,6 +421,9 @@
+ yuv2msbplane1_10_c_template(const int16_t *src, uint16_t *dest, int dstW,
+                             int big_endian, int output_bits)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_single(src, dest, dstW, output_bits, big_endian, 16 - output_bits);
++#else
+     int i;
+     int shift = 15 - output_bits;
+ 
+@@ -404,6 +431,7 @@
+         int val = src[i] + (1 << (shift - 1));
+         output_pixel(&dest[i], val);
+     }
++#endif
+ }
+ 
+ static av_always_inline void
+@@ -411,6 +439,9 @@
+                             const int16_t **src, uint16_t *dest, int dstW,
+                             int big_endian, int output_bits)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_filter(filter, filterSize, src, (uint8_t *)dest, dstW, output_bits, big_endian, 16 - output_bits, 1, NULL, 0);
++#else
+     int i;
+     int shift = 11 + 16 - output_bits;
+ 
+@@ -423,6 +454,7 @@
+ 
+         output_pixel(&dest[i], val);
+     }
++#endif
+ }
+ 
+ #define yuv2MSBNBPS(bits, BE_LE, is_be, template_size, typeX_t) \
+@@ -497,6 +529,10 @@
+                          const int16_t **chrUSrc, const int16_t **chrVSrc,
+                          uint8_t *dest, int chrDstW)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_interleaved(chrFilter, chrFilterSize, chrUSrc, chrVSrc, dest, chrDstW,
++                     8, 0, 0, isSwappedChroma(dstFormat), chrDither);
++#else
+     int i;
+ 
+     if (!isSwappedChroma(dstFormat))
+@@ -525,6 +561,7 @@
+             dest[2*i]= av_clip_uint8(v>>19);
+             dest[2*i+1]= av_clip_uint8(u>>19);
+         }
++#endif
+ }
+ 
+ 
+@@ -539,6 +576,9 @@
+                          uint16_t *dest, int dstW,
+                          int big_endian, int output_bits, int output_shift)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_single(src, dest, dstW, output_bits, big_endian, output_shift);
++#else
+     int i;
+     int shift = 15 - output_bits;
+ 
+@@ -546,12 +586,16 @@
+         int val = src[i] + (1 << (shift - 1));
+         output_pixel(&dest[i], val);
+     }
++#endif
+ }
+ 
+ static void yuv2p01xlX_c(const int16_t *filter, int filterSize,
+                          const int16_t **src, uint16_t *dest, int dstW,
+                          int big_endian, int output_bits, int output_shift)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_filter(filter, filterSize, src, (uint8_t *)dest, dstW, output_bits, big_endian, output_shift, 1, NULL, 0);
++#else
+     int i, j;
+     int shift = 11 + 16 - output_bits;
+ 
+@@ -563,6 +607,7 @@
+ 
+         output_pixel(&dest[i], val);
+     }
++#endif
+ }
+ 
+ static void yuv2p01xcX_c(int big_endian, const uint8_t *chrDither,
+@@ -570,6 +615,10 @@
+                          const int16_t **chrUSrc, const int16_t **chrVSrc,
+                          uint8_t *dest8, int chrDstW, int output_bits, int output_shift)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    swso_interleaved(chrFilter, chrFilterSize, chrUSrc, chrVSrc, dest8, chrDstW,
++                     output_bits, big_endian, output_shift, 0, NULL);
++#else
+     uint16_t *dest = (uint16_t*)dest8;
+     int i, j;
+     int shift = 11 + 16 - output_bits;
+@@ -586,6 +635,7 @@
+         output_pixel(&dest[2*i]  , u);
+         output_pixel(&dest[2*i+1], v);
+     }
++#endif
+ }
+ 
+ #undef output_pixel
+@@ -651,6 +701,9 @@
+ yuv2p01x_wrapper(p012, 12, 4)
+ yuv2p01x_wrapper(nv20, 10, 0)
+ 
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swscale_packed_yuv.h>
++#else
+ #define accumulate_bit(acc, val) \
+     acc <<= 1; \
+     acc |= (val) >= 234
+@@ -1002,6 +1055,7 @@
+ YUV2PACKEDWRAPPER(yuv2, 422, yuyv422, AV_PIX_FMT_YUYV422)
+ YUV2PACKEDWRAPPER(yuv2, 422, yvyu422, AV_PIX_FMT_YVYU422)
+ YUV2PACKEDWRAPPER(yuv2, 422, uyvy422, AV_PIX_FMT_UYVY422)
++#endif
+ 
+ #define R_B ((target == AV_PIX_FMT_RGB48LE || target == AV_PIX_FMT_RGB48BE || target == AV_PIX_FMT_RGBA64LE || target == AV_PIX_FMT_RGBA64BE) ? R : B)
+ #define B_R ((target == AV_PIX_FMT_RGB48LE || target == AV_PIX_FMT_RGB48BE || target == AV_PIX_FMT_RGBA64LE || target == AV_PIX_FMT_RGBA64BE) ? B : R)
+@@ -1012,6 +1066,7 @@
+         AV_WL16(pos, val); \
+     }
+ 
++#if !CONFIG_LIBVIVE_SWSCALE_OUTPUT
+ static av_always_inline void
+ yuv2ya16_X_c_template(SwsInternal *c, const int16_t *lumFilter,
+                         const int32_t **lumSrc, int lumFilterSize,
+@@ -1111,7 +1166,11 @@
+         output_pixel(&dest[2 * i + 1], hasAlpha ? A : 65535);
+     }
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swso_high_rgb_callbacks.h>
++#else
+ static av_always_inline void
+ yuv2rgba64_X_c_template(SwsInternal *c, const int16_t *lumFilter,
+                        const int32_t **lumSrc, int lumFilterSize,
+@@ -1570,6 +1629,8 @@
+         }
+     }
+ }
++
++#endif
+ 
+ #undef output_pixel
+ #undef r_b
+@@ -1635,8 +1696,10 @@
+ YUV2PACKED16WRAPPER(yuv2, rgba64, bgra64le, AV_PIX_FMT_BGRA64, LE, 1, 1)
+ YUV2PACKED16WRAPPER(yuv2, rgba64, bgrx64be, AV_PIX_FMT_BGRA64, BE, 0, 1)
+ YUV2PACKED16WRAPPER(yuv2, rgba64, bgrx64le, AV_PIX_FMT_BGRA64, LE, 0, 1)
++#if !CONFIG_LIBVIVE_SWSCALE_OUTPUT
+ YUV2PACKED16WRAPPER(yuv2, ya16, ya16be, AV_PIX_FMT_YA16, BE, 1, 0)
+ YUV2PACKED16WRAPPER(yuv2, ya16, ya16le, AV_PIX_FMT_YA16, LE, 1, 0)
++#endif
+ 
+ YUV2PACKED16WRAPPER(yuv2, rgba64_full, rgb48be_full, AV_PIX_FMT_RGB48, BE, 0, 0)
+ YUV2PACKED16WRAPPER(yuv2, rgba64_full, rgb48le_full, AV_PIX_FMT_RGB48, LE, 0, 0)
+@@ -1651,6 +1714,9 @@
+ YUV2PACKED16WRAPPER(yuv2, rgba64_full, bgrx64be_full, AV_PIX_FMT_BGRA64, BE, 0, 1)
+ YUV2PACKED16WRAPPER(yuv2, rgba64_full, bgrx64le_full, AV_PIX_FMT_BGRA64, LE, 0, 1)
+ 
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swscale_packed_rgb.h>
++#else
+ /*
+  * Write out 2 RGB pixels in the target pixel format. This function takes a
+  * R/G/B LUT as generated by ff_yuv2rgb_c_init_tables(), which takes care of
+@@ -1938,6 +2004,8 @@
+     }
+ }
+ 
++#endif
++
+ #define YUV2RGBWRAPPERX(name, base, ext, fmt, hasAlpha) \
+ static void name ## ext ## _X_c(SwsInternal *c, const int16_t *lumFilter, \
+                                 const int16_t **lumSrc, int lumFilterSize, \
+@@ -1995,6 +2063,7 @@
+ YUV2RGBWRAPPER(yuv2, rgb, x2rgb10, AV_PIX_FMT_X2RGB10, 0)
+ YUV2RGBWRAPPER(yuv2, rgb, x2bgr10, AV_PIX_FMT_X2BGR10, 0)
+ 
++#if !CONFIG_LIBVIVE_SWSCALE_OUTPUT
+ static av_always_inline void yuv2rgb_write_full(SwsInternal *c,
+     uint8_t *dest, int i, int Y, int A, int U, int V,
+     int y, enum AVPixelFormat target, int hasAlpha, int err[4])
+@@ -2311,6 +2380,8 @@
+     c->dither_error[2][i] = err[2];
+ }
+ 
++#endif
++
+ #if CONFIG_SMALL
+ YUV2RGBWRAPPER(yuv2, rgb_full, bgra32_full, AV_PIX_FMT_BGRA,  CONFIG_SWSCALE_ALPHA && c->needAlpha)
+ YUV2RGBWRAPPER(yuv2, rgb_full, abgr32_full, AV_PIX_FMT_ABGR,  CONFIG_SWSCALE_ALPHA && c->needAlpha)
+@@ -2339,6 +2410,7 @@
+ YUV2RGBWRAPPER(yuv2, rgb_full, x2rgb10_full, AV_PIX_FMT_X2RGB10LE,  0)
+ YUV2RGBWRAPPER(yuv2, rgb_full, x2bgr10_full, AV_PIX_FMT_X2BGR10LE,  0)
+ 
++#if !CONFIG_LIBVIVE_SWSCALE_OUTPUT
+ static void
+ yuv2gbrp_full_X_c(SwsInternal *c, const int16_t *lumFilter,
+                   const int16_t **lumSrc, int lumFilterSize,
+@@ -2609,6 +2681,9 @@
+     }
+ }
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_SWSCALE_OUTPUT
+ static void
+ yuv2ya8_1_c(SwsInternal *c, const int16_t *buf0,
+             const int16_t *ubuf[2], const int16_t *vbuf[2],
+@@ -3287,6 +3362,7 @@
+ }
+ 
+ #undef output_pixel
++#endif
+ 
+ av_cold void ff_sws_init_output_funcs(SwsInternal *c,
+                                       yuv2planar1_fn *yuv2plane1,
+@@ -3883,3 +3959,7 @@
+         break;
+     }
+ }
++
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swscale_output_dispatch.h>
++#endif
+--- a/libswscale/swscale_internal.h
++++ b/libswscale/swscale_internal.h
+@@ -1019,6 +1019,9 @@
+                              planarX_YV12_fn *readLumPlanar,
+                              planarX_YV12_fn *readAlpPlanar,
+                              planarX2_YV12_fn *readChrPlanar);
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++void ff_vive_sws_output_bind(SwsInternal *c);
++#endif
+ void ff_sws_init_output_funcs(SwsInternal *c,
+                               yuv2planar1_fn *yuv2plane1,
+                               yuv2planarX_fn *yuv2planeX,
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -1807,6 +1807,9 @@
+     }
+ 
+     ff_sws_init_scale(c);
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    ff_vive_sws_output_bind(c);
++#endif
+ 
+     return ff_init_filters(c);
+ nomem:
+--- a/libswscale/x86/swscale.c
++++ b/libswscale/x86/swscale.c
+@@ -852,3 +852,8 @@
+ 
+ #endif
+ }
++
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swscale_output_x86.h>
++#include <swso_high_gbr_x86.h>
++#endif
+--- a/libswscale/swscale.c
++++ b/libswscale/swscale.c
+@@ -55,6 +55,10 @@
+     64, 64, 64, 64, 64, 64, 64, 64
+ };
+ 
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++#include <swscale_output_rows.h>
++#endif
++
+ static av_always_inline void fillPlane(uint8_t *plane, int stride, int width,
+                                        int height, int y, uint8_t val)
+ {
+@@ -397,6 +401,12 @@
+     ff_init_slice_from_src(vout_slice, (uint8_t**)dst, dstStride, c->opts.dst_w,
+             dstY, dstSliceH, dstY >> c->chrDstVSubSample,
+             AV_CEIL_RSHIFT(dstSliceH, c->chrDstVSubSample), scale_dst);
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    SwsoOutput output = { 0 };
++    const SwsoOutput *outer = ff_vive_sws_output_window;
++    swso_output_rows(&output, c, dst, dstStride, dstSliceH);
++    ff_vive_sws_output_window = &output;
++#endif
+     if (srcSliceY == 0) {
+         hout_slice->plane[0].sliceY = lastInLumBuf + 1;
+         hout_slice->plane[1].sliceY = lastInChrBuf + 1;
+@@ -564,6 +574,9 @@
+     c->lastInLumBuf = lastInLumBuf;
+     c->lastInChrBuf = lastInChrBuf;
+ 
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    ff_vive_sws_output_window = outer;
++#endif
+     return dstY - lastDstY;
+ }
+ 
+--- a/libswscale/graph.c
++++ b/libswscale/graph.c
+@@ -295,10 +295,18 @@
+     SwsContext *sws = slice_ctx(pass, y);
+     SwsInternal *c = sws_internal(sws);
+     uint8_t *out_data[4];
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    const AVFrame *const frames[] = { in->avframe, out->avframe };
++    const AVFrame *const *outer = c->frame_backing;
++    c->frame_backing = frames;
++#endif
+     frame_shift(out, y, out_data);
+ 
+     ff_swscale(c, (const uint8_t *const *) in->data, in->linesize, 0,
+                sws->src_h, out_data, out->linesize, y, h);
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++    c->frame_backing = outer;
++#endif
+ }
+ 
+ static void get_chroma_pos(SwsGraph *graph, int *h_chr_pos, int *v_chr_pos,
+--- a/libswscale/ppc/yuv2rgb_altivec.c
++++ b/libswscale/ppc/yuv2rgb_altivec.c
+@@ -673,4 +673,18 @@
+ #if HAVE_ALTIVEC
+ 
++#if CONFIG_LIBVIVE_SWSCALE_OUTPUT
++void ff_vive_sws_power_filter(SwsInternal *, int, int, int, int32_t [6], int16_t *, int16_t *);
++
++void ff_vive_sws_power_filter(SwsInternal *c, int ln, int cn, int y,
++                              int32_t coeff[6], int16_t *lw, int16_t *cw)
++{
++    SwsInternalAltivec *a = sws_internal_altivec(c);
++    const int32_t color[] = { a->OY[0], a->CY[0], a->CRV[0], a->CGV[0], a->CGU[0], a->CBU[0] };
++    memcpy(coeff, color, sizeof(color));
++    for (int i = 0; i < ln; i++) lw[i] = a->vYCoeffsBank[y * ln + i][0];
++    for (int i = 0; i < cn; i++) cw[i] = a->vCCoeffsBank[y * cn + i][0];
++}
++#endif
++
+ static av_always_inline void yuv2packedX_altivec(SwsInternal *c,
+                                                  const int16_t *lumFilter,

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg presents independent pointers for each filter row. A checked
+# kernel chooses its plane, tap and sample; the host only loads that value.
+places: word
+places weights:bytes
+arithmetic wrapping
+extern c noescape sample_word rows tap x bytes -> value = ff_vive_sws_output_sample
+
+namespace sws_out
+
+fn row_sample rows tap x bytes -> value
+  raw = sample_word(rows, tap, x, bytes)?
+  if bytes == 2
+    sext value raw 16
+  else
+    sext value raw 32
+
+fn dot rows weights x bytes native_big initial -> value
+  sum = initial
+  taps = weights.len >> 1
+  for tap in 0..taps
+    w = weights.u16(native_big)[tap << 1]
+    sext coeff w 16
+    v = row_sample(rows, tap, x, bytes)?
+    sum += coeff * v
+  return sum
