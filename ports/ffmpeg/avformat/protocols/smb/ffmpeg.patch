@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-smb use checked smb URL procedures [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_smb
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_smb && { require libvive_url_smb vive_url_smb.h vive_url_smb_entry -lvive_url_smb;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_smb_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/libsmbclient.c
++++ b/libavformat/libsmbclient.c
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <libsmbclient.h>
+ #include "libavutil/avstring.h"
+ #include "libavutil/mem.h"
+@@ -33,6 +34,9 @@
+     int trunc;
+     int timeout;
+     char *workgroup;
++#if CONFIG_LIBVIVE_URL_SMB
++    SMBCFILE *file, *dir;
++#endif
+ } LIBSMBContext;
+ 
+ static void libsmbc_get_auth_data(SMBCCTX *c, const char *server, const char *share,
+@@ -44,6 +48,9 @@
+      * Callback must exists, there might be a segmentation fault otherwise. */
+ }
+ 
++#if CONFIG_LIBVIVE_URL_SMB
++#include <smb_protocol.h>
++#else
+ static av_cold int libsmbc_connect(URLContext *h)
+ {
+     LIBSMBContext *libsmbc = h->priv_data;
+@@ -347,6 +354,7 @@
+     return ret;
+ }
+ 
++#endif
+ #define OFFSET(x) offsetof(LIBSMBContext, x)
+ #define D AV_OPT_FLAG_DECODING_PARAM
+ #define E AV_OPT_FLAG_ENCODING_PARAM
