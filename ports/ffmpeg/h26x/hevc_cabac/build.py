@@ -22,7 +22,8 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
     return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, ROOTS,
                                 "hevc_cabac.h", "VIVE_HEVC_CABAC_LOCAL",
                                 extra_headers=(HERE / "hevc_cabac_entry_adapter.h", HERE / "h26x_cabac_binary.h",
-                                               HERE.parent / "cabac_cursor.h"))
+                                               HERE.parent / "cabac_cursor.h",
+                                               HERE.parent / "avc_cabac/avc_cabac_input.h"))
 
 
 if __name__ == "__main__":
