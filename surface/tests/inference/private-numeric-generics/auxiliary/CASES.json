@@ -1,0 +1,266 @@
+{
+  "schema": "private-numeric-template-auxiliary-forecast-1",
+  "status": "independent prospective packet; no target execution",
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "template_auxiliary",
+    "domains": {
+      "Count": [
+        0,
+        2
+      ],
+      "Byte": [
+        0,
+        255
+      ]
+    },
+    "functions": {
+      "pick_count": {
+        "parameters": [
+          [
+            "flag",
+            "Bool"
+          ]
+        ],
+        "result": "Count"
+      },
+      "pick_byte": {
+        "parameters": [
+          [
+            "flag",
+            "Bool"
+          ]
+        ],
+        "result": "Byte"
+      },
+      "adjusted": {
+        "parameters": [
+          [
+            "value",
+            "Byte"
+          ],
+          [
+            "extra",
+            "Count"
+          ]
+        ],
+        "result": "Byte"
+      },
+      "pick_inferred": {
+        "parameters": [
+          [
+            "flag",
+            "Bool"
+          ]
+        ],
+        "result": "Byte"
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "count-false",
+      "entry": "pick_count",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "raw_words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "count-true",
+      "entry": "pick_count",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "raw_words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "byte-false",
+      "entry": "pick_byte",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "raw_words": [
+          33
+        ]
+      }
+    },
+    {
+      "id": "byte-true",
+      "entry": "pick_byte",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "raw_words": [
+          17
+        ]
+      }
+    },
+    {
+      "id": "adjust",
+      "entry": "adjusted",
+      "inputs": [
+        17,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          19
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          19
+        ],
+        "raw_words": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "adjust-trap",
+      "entry": "adjusted",
+      "inputs": [
+        254,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          "18446744073709551614"
+        ]
+      }
+    },
+    {
+      "id": "inferred-false",
+      "entry": "pick_inferred",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "raw_words": [
+          33
+        ]
+      }
+    },
+    {
+      "id": "inferred-true",
+      "entry": "pick_inferred",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "raw_words": [
+          17
+        ]
+      }
+    }
+  ],
+  "negative_forecasts": [
+    {
+      "file": "wrong-auxiliary.vive",
+      "code": "S_TYPE",
+      "reason": "Byte actual cannot satisfy closed Count auxiliary"
+    },
+    {
+      "file": "mixed-argument.vive",
+      "code": "S_TYPE",
+      "reason": "Count and Byte cannot satisfy one fresh T"
+    },
+    {
+      "file": "nonscalar-auxiliary.vive",
+      "code": "S_UNSUPPORTED",
+      "reason": "closed Result is not a scalar auxiliary"
+    },
+    {
+      "file": "unknown-auxiliary.vive",
+      "code": "S_TYPE",
+      "reason": "unknown closed nominal is an ordinary unknown type"
+    }
+  ]
+}

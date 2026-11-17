@@ -1,0 +1,4 @@
+module nonscalar_auxiliary;
+domain Byte=0..255;
+select[T](value:T,extra:Result[Byte,Byte])->T { return value; }
+pub entry(value:Byte)->Byte { return value; }

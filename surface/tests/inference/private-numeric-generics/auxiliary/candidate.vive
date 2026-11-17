@@ -1,0 +1,14 @@
+module template_auxiliary;
+pub domain Count = 0..2;
+pub domain Byte = 0..255;
+choose[T](condition:Bool,a:T,b:T)->T {
+  if condition { return a; }
+  return b;
+}
+adjust[T](value:T,extra:Count)->T { return value+T(extra); }
+inferred(flag)->Byte { return choose(flag,17,33); }
+inferred_unused(flag)->Byte { return choose(flag,17,33); }
+pub pick_count(flag:Bool)->Count { return choose(flag,Count(1),Count(2)); }
+pub pick_byte(flag:Bool)->Byte { return choose(flag,Byte(17),Byte(33)); }
+pub adjusted(value:Byte,extra:Count)->Byte { return adjust(value,extra); }
+pub pick_inferred(flag:Bool)->Byte { return inferred(flag); }

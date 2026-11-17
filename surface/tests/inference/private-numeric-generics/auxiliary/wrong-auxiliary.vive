@@ -1,0 +1,5 @@
+module wrong_auxiliary;
+domain Count=0..2;
+domain Byte=0..255;
+adjust[T](value:T,extra:Count)->T { return value+T(extra); }
+pub bad(value:Byte,extra:Byte)->Byte { return adjust(value,extra); }

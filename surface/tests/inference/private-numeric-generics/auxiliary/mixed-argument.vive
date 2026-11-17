@@ -1,0 +1,5 @@
+module mixed_argument;
+domain Count=0..2;
+domain Byte=0..255;
+choose[T](flag:Bool,a:T,b:T)->T { if flag { return a; } return b; }
+pub bad(flag:Bool,a:Count,b:Byte)->Byte { return choose(flag,a,b); }
