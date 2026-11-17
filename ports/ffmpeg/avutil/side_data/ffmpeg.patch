@@ -1,0 +1,34 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-frame-side-data   use checked Vive side-data arrays [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_frame_side_data
+     libfribidi
+@@ -7264,2 +7266,4 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_frame_side_data && { require libvive_frame_side_data vive_side_data.h vive_sd_index -lvive_frame_side_data;
++                          avutil_extralibs="$avutil_extralibs libvive_frame_side_data_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavutil/side_data.c
++++ b/libavutil/side_data.c
+@@ -24,6 +24,11 @@
+ #include "mem.h"
+ #include "side_data.h"
+ 
++#include "config.h"
++
++#if CONFIG_LIBVIVE_FRAME_SIDE_DATA
++#include <side_data_vive.h>
++#else
+ static const AVSideDataDescriptor sd_props[] = {
+     [AV_FRAME_DATA_PANSCAN]                     = { "AVPanScan",                                    AV_SIDE_DATA_PROP_SIZE_DEPENDENT },
+     [AV_FRAME_DATA_A53_CC]                      = { "ATSC A53 Part 4 Closed Captions" },
+@@ -313,3 +318,4 @@
+     }
+     return NULL;
+ }
++#endif
