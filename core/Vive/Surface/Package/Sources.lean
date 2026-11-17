@@ -272,7 +272,12 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
       localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
     let providers := adapters.foldl (fun ps f => ps.erase f.decl.name.text) p.providers
     let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
-    let frames := p.layouts (·.decl.name.text) (fun f => layouts.contains f.decl.name.text)
+    -- Source instance identities are deliberately unspellable in authored code.
+    -- Only their private physical workers need an injective Core identifier.
+    let symbol := fun f : CheckedFunction =>
+      if f.templateOrigin.isSome then "mixed_instance_" ++ Identifier.component f.decl.name.text
+      else f.decl.name.text
+    let frames := p.layouts symbol (fun f => layouts.contains f.decl.name.text)
     let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
     let mut wrappers : Std.HashMap String (Array Source.Declaration) := {}
     for f in adapters do
