@@ -3555,5 +3555,14 @@
       "bytes": 9554,
       "source_revision": "3b79ca631c6b15cad2031a3af117295479060fae"
     }
+  ],
+  "logical-surface-table-place-reads-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-table-place-reads-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 227961,
+      "source_revision": "195d4f1cc834c52021d619ad591943efa30c8fbd"
+    }
   ]
 }

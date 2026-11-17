@@ -1300,3 +1300,36 @@
 /protocol-families/spec.txt
 /protocol-families/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-table-place-reads-20261117.tar.gz
+/table-and-place-reads/places/apply-kept.json
+/table-and-place-reads/places/count.txt
+/table-and-place-reads/places/edits.json
+/table-and-place-reads/places/names.json
+/table-and-place-reads/places/report.json
+/table-and-place-reads/places/results-arm64.json
+/table-and-place-reads/places/results-x86_64.json
+/table-and-place-reads/places/roots.txt
+/table-and-place-reads/places/suite-check/objects-arm64.json
+/table-and-place-reads/places/suite-check/objects-x86_64.json
+/table-and-place-reads/places/suite.json
+/table-and-place-reads/places/trial-held.json
+/table-and-place-reads/tables/apply-kept.json
+/table-and-place-reads/tables/conformance.txt
+/table-and-place-reads/tables/count.txt
+/table-and-place-reads/tables/final-caller.txt
+/table-and-place-reads/tables/names.json
+/table-and-place-reads/tables/report.json
+/table-and-place-reads/tables/results-arm64.json
+/table-and-place-reads/tables/results-x86_64.json
+/table-and-place-reads/tables/roots.txt
+/table-and-place-reads/tables/row-clock.py
+/table-and-place-reads/tables/row-clock.txt
+/table-and-place-reads/tables/row-clock/clock-arm64.json
+/table-and-place-reads/tables/row-clock/clock-x86_64.json
+/table-and-place-reads/tables/spec.txt
+/table-and-place-reads/tables/suite-check/objects-arm64.json
+/table-and-place-reads/tables/suite-check/objects-x86_64.json
+/table-and-place-reads/tables/suite.json
+/table-and-place-reads/tables/trial-held.json
+# end

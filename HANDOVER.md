@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: All 682 roots passed at `3b79ca631`. The eligible count is 636,343 Surface / 846,883 Core (1.3309×), leaving 212,902 tokens for 2×. All 36 workers retained their C from the 117-case native comparison against original Core. Its median current/original ratios were 0.9980 on M5 and 0.9998 on Xeon. The Xeon empty hash-set repeat ratio was 1.0081. [Corpus](surface/design/token-syntax/README.md) · [Ownership and runtime evidence](benchmarks/results/2026-11-16-surface-protocols/README.md#encoder-and-sequence-ownership-transitions)
+Peer production checkpoint: All 682 roots passed at `195d4f1cc`. The eligible count is 633,503 Surface / 846,883 Core (1.3368×), leaving 210,062 tokens for 2×. All 36 workers retained C or complete objects on both hosts across the table and place-read migrations. Whole-suite medians against original Core were 0.9980 on M5 and 0.9998 on Xeon. The Xeon empty-set crossovers were 1.0081 before the directory experiments. [Corpus](surface/design/token-syntax/README.md) · [Read migrations and held writers](benchmarks/results/2026-11-16-surface-protocols/README.md#immutable-table-and-single-use-place-reads)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run
