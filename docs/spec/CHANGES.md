@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 236 / contract 248 — storage properties
+
+S-FRAME-001 resolves length and capacity on the checked receiver. A named alias, loan or exclusive child observes the same storage operation as its physical spelling. User-defined record fields retain their normal projection rules.
+
 ## Draft 235 / contract 247 — conditional word operands
 
 S-FRAME-001 supports nested conditional words inside expressions. It evaluates the condition and selected arm in source order. Arithmetic and call effects follow the same Core rules as stand-alone expressions. A refused computed operand cannot publish its enclosing assignment.
@@ -4313,3 +4317,5 @@ Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-tim
 Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explicit and forwarded result slots, generic substitution and borrow roots, including separate storage for anonymous discards on success and recovery on refusal.
 
 Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication.
+
+Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.

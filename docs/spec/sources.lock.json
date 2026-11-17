@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b6eb759c13da02fd58d5e669541f0629d139f51c",
+  "reviewed_commit": "782360a268e7fac72ea97034b4859d71eb8a17e6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication."
+  "review_reason": "Resolve Surface storage properties using the checked type, including mutable child length and declared fields."
 }
