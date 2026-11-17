@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
-private foreign trusted nounwind proc sine c vbi_sine in input:word bits?:word ok = bits err =
-private foreign trusted nounwind proc square_root c vbi_square_root in input:word bits?:word ok = bits err =
-private foreign trusted nounwind proc hyperbolic_sine c vbi_sinh in input:word bits?:word ok = bits err =
-
 places: word
+
+extern c sine(input) -> bits = vbi_sine
+extern c square_root(input) -> bits = vbi_square_root
+extern c hyperbolic_sine(input) -> bits = vbi_sinh
 
 # Width options use the native libm sine, hyperbolic sine and square root.
 # The arithmetic between these calls is the original binary64 sequence.

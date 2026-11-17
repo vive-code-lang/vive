@@ -4,82 +4,79 @@ import ../../avutil/time/time.vive
 
 resource AllRgbFrame address:word
 
-private foreign trusted nounwind proc start c ff_vive_allrgb_start in ctx:word width:word height:word once:word num:word den:word pts:word count:word ok = err =
-private foreign trusted nounwind proc publish_config c ff_vive_allrgb_configured in link:word width:word height:word ok = err =
-private foreign trusted nounwind proc map_format c ff_vive_allrgb_map in link:word ok = err =
-private foreign trusted nounwind proc wanted c ff_vive_allrgb_wanted in ctx:word yes?:word ok = yes err =
-private foreign trusted nounwind proc end_output c ff_vive_allrgb_end in ctx:word status:word pts:word ok = err =
-private foreign trusted nounwind proc drop_cache c ff_vive_allrgb_drop_cache in ctx:word ok = err =
-private foreign trusted nounwind proc drop_lut c ff_vive_allrgb_drop_lut in ctx:word ok = err =
-private foreign trusted nounwind proc reset_done c ff_vive_allrgb_reset in ctx:word ok = err =
-private foreign trusted nounwind proc new_frame c ff_vive_allrgb_get_frame in ctx:word raw?:word ok = raw err =
-private foreign trusted nounwind proc store_cache c ff_vive_allrgb_store_cache in ctx:word frame:word ok = err =
-private foreign trusted nounwind proc clone_frame c ff_vive_allrgb_clone in source:word raw?:word ok = raw err =
-private foreign trusted nounwind proc release_frame c ff_vive_allrgb_free in raw:word ok = err =
-private foreign trusted nounwind proc fill_frame c ff_vive_allrgb_fill in ctx:word raw:word ok = err =
-private foreign trusted nounwind proc write_row c ff_vive_allrgb_row_at in frame:word row:word bytes:word ok = err =
-private foreign trusted nounwind proc flags c ff_vive_allrgb_flags in raw:word value?:word ok = value err =
-private foreign trusted nounwind proc stamp c ff_vive_allrgb_stamp in ctx:word raw:word pts:word duration:word value:word picture:word ok = err =
-private foreign trusted nounwind proc advance c ff_vive_allrgb_advance in ctx:word pts:word count:word ok = err =
-private foreign trusted nounwind proc advance_limit c ff_vive_allrgb_advance_limit in ctx:word count:word ok = err =
-private foreign trusted nounwind proc send_frame c ff_vive_allrgb_send in ctx:word raw:word status?:word ok = status err =
-
 places: word
+
+extern c start(ctx width height once num den pts count) = ff_vive_allrgb_start
+extern c publish_config(link width height) = ff_vive_allrgb_configured
+extern c map_format(link) = ff_vive_allrgb_map
+extern c wanted(ctx) -> yes = ff_vive_allrgb_wanted
+extern c end_output(ctx status pts) = ff_vive_allrgb_end
+extern c drop_cache(ctx) = ff_vive_allrgb_drop_cache
+extern c drop_lut(ctx) = ff_vive_allrgb_drop_lut
+extern c reset_done(ctx) = ff_vive_allrgb_reset
+extern c new_frame(ctx) -> raw = ff_vive_allrgb_get_frame
+extern c store_cache(ctx frame) = ff_vive_allrgb_store_cache
+extern c clone_frame(source) -> raw = ff_vive_allrgb_clone
+extern c release_frame(raw) = ff_vive_allrgb_free
+extern c fill_frame(ctx raw) = ff_vive_allrgb_fill
+extern c write_row(frame row bytes) = ff_vive_allrgb_row_at
+extern c flags(raw) -> value = ff_vive_allrgb_flags
+extern c stamp(ctx raw pts duration value picture) = ff_vive_allrgb_stamp
+extern c advance(ctx pts count) = ff_vive_allrgb_advance
+extern c advance_limit(ctx count) = ff_vive_allrgb_advance_limit
+extern c send_frame(ctx raw) -> status = ff_vive_allrgb_send
 
 fn allrgb_init(ctx rate_num rate_den)
   side = allrgb_side()?
   invoke start(ctx, side, side, 1, rate_den, rate_num, 0, 0) ?
 
 fn allrgb_config(link width height)
-  invoke map_format(link) ?
-  invoke publish_config(link, width, height) ?
+  map_format(..) ?
+  publish_config(..) ?
 
 fn allrgb_paint(frame)
   side = allrgb_side()?
   bytes = side *% 3
   row = 0
   while row < side
-    invoke write_row(frame, row, bytes) ?
+    write_row(..) ?
     row +%= 1
 
 places frame:AllRgbFrame
 
 fn allrgb_uninit(ctx)
-  invoke drop_cache(ctx) ?
-  invoke drop_lut(ctx) ?
+  drop_cache(..) ?
+  drop_lut(..) ?
 
 private fn cache(take frame, ctx)
-  let raw
   unpack(frame, raw)
   invoke store_cache(ctx, raw) ?
 
 private fn emit(take frame, ctx) -> result
-  let raw
   unpack(frame, raw)
-  invoke send_frame(ctx, raw, result) ?
+  send_frame(.., result) ?
 
 private fn discard(take frame)
-  let raw
   unpack(frame, raw)
-  invoke release_frame(raw) either
+  release_frame(..) either
 
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
 private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug) -> result
   let old
-  invoke flags(raw, old) else cleanup
+  flags(raw, old) else cleanup
   value = old | key_flag
   drop(old)
   value &= interlaced ^ 0xffffffff
-  invoke stamp(ctx, raw, pts, 1, value, picture) else cleanup
+  stamp(.., 1, value, picture) else cleanup
   if once == 0
-    invoke fill_frame(ctx, raw) else cleanup
+    fill_frame(..) else cleanup
   next_count = count +% 1 & 0xffffffff
   if pts != 0x7fffffffffffffff
     next_pts = pts +% 1
-    invoke advance(ctx, next_pts, next_count) else cleanup
+    advance(ctx, next_pts, next_count) else cleanup
     goto transfer
-  invoke advance_limit(ctx, next_count) else cleanup
+  advance_limit(ctx, next_count) else cleanup
   transfer:
   emit(..) ?
   return
@@ -106,20 +103,20 @@ fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem e
     if once != 0
       current = cached
       if reset != 0
-        invoke drop_cache(ctx) ?
-        invoke reset_done(ctx) ?
+        drop_cache(..) ?
+        reset_done(..) ?
         current = 0
       if current == 0
-        invoke new_frame(ctx, fresh) else exhausted
+        new_frame(ctx, fresh) else exhausted
         current = fresh
         cache_token = fresh
         pack(acquired, cache_token)
         invoke cache(acquired, ctx) ?
         drop(fresh)
         invoke fill_frame(ctx, current) ?
-      invoke clone_frame(current, raw) else exhausted
+      clone_frame(current, raw) else exhausted
       goto acquired_frame
-    invoke new_frame(ctx, raw) else exhausted
+    new_frame(..) else exhausted
     acquired_frame:
     token = raw
     pack(frame, token)

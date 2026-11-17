@@ -2,15 +2,15 @@
 import ../../../../core/std/byte_ranges.vive
 
 # Plane indices identify input, output and the three original block AVFrames.
-private foreign trusted nounwind proc copy_plane c vbi_copy_plane in job:word src:word dst:word from:word to:word count:word ok = err =
-private foreign trusted nounwind proc pad_plane c vbi_pad_plane in job:word from:word count:word ok = err =
-private foreign trusted nounwind proc slide_plane c vbi_slide_plane in job:word block:word ok = err =
-private foreign trusted nounwind proc copy_cache c vbi_copy_cache in job:word ok = err =
-private foreign trusted nounwind proc clear_cache c vbi_clear_cache in job:word ok = err =
-private foreign trusted nounwind proc reverse_plane c vbi_reverse_plane in job:word src:word dst:word count:word ok = err =
-private foreign trusted nounwind proc filter_row c vbi_filter_row in job:word src:word dst:word offset:word count:word which:word ok = err =
-
 places: word
+
+extern c copy_plane(job src dst from to count) = vbi_copy_plane
+extern c pad_plane(job from count) = vbi_pad_plane
+extern c slide_plane(job block) = vbi_slide_plane
+extern c copy_cache(job) = vbi_copy_cache
+extern c clear_cache(job) = vbi_clear_cache
+extern c reverse_plane(job src dst count) = vbi_reverse_plane
+extern c filter_row(job src dst offset count which) = vbi_filter_row
 
 places dst:mutbytes
 
@@ -44,12 +44,12 @@ fn biquad_channel(job selected same block eof, edit samples, delayed)
   samples +%= block
   invoke pad_plane(job, samples, tail) ?
   invoke filter_row(job, 2, 3, 0, block, 0) ?
-  invoke copy_cache(job) ?
+  copy_cache(..) ?
   invoke filter_row(job, 2, 3, block, block, 1) ?
   invoke reverse_plane(job, 3, 4, twice) ?
-  invoke clear_cache(job) ?
+  clear_cache(..) ?
   invoke filter_row(job, 4, 4, 0, twice, 1) ?
   invoke reverse_plane(job, 4, 3, twice) ?
   invoke copy_plane(job, 3, 1, 0, 0, block) ?
-  invoke slide_plane(job, block) ?
+  slide_plane(..) ?
   done:
