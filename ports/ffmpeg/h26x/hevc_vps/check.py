@@ -152,10 +152,10 @@ def cases():
         yield f"VPS truncation at {point}", (3, 0, 0, 0, 0), base[:point]
 
 
-def observe(build, wire):
-    subprocess.run(["make", "-f", "Makefile", "-f", HERE / "client.mk", "hevc-parameters-client"],
-                   cwd=build, check=True)
-    run = subprocess.run([build / "hevc-parameters-client"], input=wire, capture_output=True, check=True)
+def observe(build, wire, unchecked=False):
+    target = "hevc-parameters-unchecked-client" if unchecked else "hevc-parameters-client"
+    subprocess.run(["make", "-f", "Makefile", "-f", HERE / "client.mk", target], cwd=build, check=True)
+    run = subprocess.run([build / target], input=wire, capture_output=True, check=True)
     records, start = [], 0
     while start < len(run.stdout):
         status, cursor, size = struct.unpack_from("=iii", run.stdout, start)
@@ -178,7 +178,7 @@ def stream_sets(streams):
                 yield stream, rbsp
 
 
-def compare(stock, checked, streams):
+def compare(stock, checked, streams, unchecked=False):
     rows = list(cases())
     wire = bytearray()
     for _, header, bits in rows:
@@ -194,8 +194,8 @@ def compare(stock, checked, streams):
             header = (3, 0, 0, options, 16)
             rows.append((f"{stream.name} VPS {label}", header, ""))
             wire += struct.pack("=6I", *header, len(rbsp) * 8) + rbsp
-    reference, expected_logs = observe(stock, wire)
-    actual, logs = observe(checked, wire)
+    reference, expected_logs = observe(stock, wire, unchecked)
+    actual, logs = observe(checked, wire, unchecked)
     assert len(reference) == len(actual) == len(rows)
     for (name, header, _), a, b in zip(rows, reference, actual):
         if a != b:
@@ -205,6 +205,7 @@ def compare(stock, checked, streams):
         for i in range(max(len(expected_logs), len(logs))):
             if expected_logs[i:i + 1] != logs[i:i + 1]:
                 raise AssertionError(("diagnostic", expected_logs[i:i + 1], logs[i:i + 1]))
+    print("Direct parser with FFmpeg's " + ("unchecked reader" if unchecked else "configured reader"))
     for mode, label in ((1, "PTL"), (2, "HRD"), (3, "VPS")):
         outcomes = Counter(r[0] for row, r in zip(rows, reference) if row[1][0] == mode)
         print(f"{label}: {sum(outcomes.values())} inputs, {outcomes[0]} accepted, "
@@ -214,12 +215,15 @@ def compare(stock, checked, streams):
         print(f"{rbsp_count} VPS payloads exercised across {len(streams)} streams")
 
 
-def qualify(stock, checked, streams, samples):
+def qualify(stock, checked, streams, samples, unchecked=False):
     inputs = list(streams)
     if samples:
         inputs.extend(sorted(p for p in (samples / "hevc-conformance").iterdir()
                              if p.suffix in (".bit", ".bin")))
-    compare(stock, checked, list(dict.fromkeys(p.resolve() for p in inputs)))
+    inputs = list(dict.fromkeys(p.resolve() for p in inputs))
+    compare(stock, checked, inputs)
+    if unchecked:
+        compare(stock, checked, inputs, unchecked=True)
     for stream in streams:
         args = ["-nostdin", "-v", "error", "-threads", "1", "-f", "hevc", "-i", stream,
                 "-map", "0:v:0", "-f", "framemd5", "-"]
@@ -245,5 +249,6 @@ if __name__ == "__main__":
     cli.add_argument("checked", type=Path)
     cli.add_argument("streams", type=Path, nargs="*")
     cli.add_argument("--fate-samples", type=Path)
+    cli.add_argument("--unchecked", action="store_true", help="also compile the parser probes with an uncapped bit cursor")
     args = cli.parse_args()
-    qualify(args.stock.resolve(), args.checked.resolve(), args.streams, args.fate_samples)
+    qualify(args.stock.resolve(), args.checked.resolve(), args.streams, args.fate_samples, args.unchecked)

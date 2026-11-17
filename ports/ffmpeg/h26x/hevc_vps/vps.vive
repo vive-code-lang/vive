@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC video parameter sets, from FFmpeg libavcodec/hevc/ps.c.
+# Copyright (C) 2012-2013 Guillaume Martres, Mickael Raulet and Gildas Cocherel.
+# Copyright (C) 2013 Vittorio Giovara.
 import reader.vive
+import ../golomb.vive
 import ../../../../core/std/byte_order.vive
 places: word
 places src old:bytes
@@ -12,47 +15,48 @@ extern c discard job = ff_vive_vps_discard
 extern c replace job id = ff_vive_vps_replace
 extern c notice job code value = ff_vive_vps_notice
 extern c limits job layers sublayers nested = ff_vive_vps_limits
-extern c ptl job sublayers -> ok = ff_vive_vps_ptl
+extern c ptl job sublayers current -> next ok = ff_vive_vps_ptl
 extern c ordering job all = ff_vive_vps_ordering
 extern c buffer_limit job index buffer reorder latency = ff_vive_vps_buffer_limit
 extern c layer_sets job maximum sets outputs mask = ff_vive_vps_layer_sets
 extern c timing job present units scale proportional ticks count = ff_vive_vps_timing
 extern c allocate_hrd job count -> ok = ff_vive_vps_allocate_hrd
-extern c hrd job index common layers = ff_vive_vps_hrd
+extern c hrd job index common layers current -> next = ff_vive_vps_hrd
 extern c layer_info job count base others = ff_vive_vps_layer_info
 extern c layer_count job n = ff_vive_vps_layer_count
-extern c extension job included -> status = ff_vive_vps_extension
-extern c remaining reader -> signed = ff_vive_vps_remaining
+extern c extension job included current -> next status = ff_vive_vps_extension
+extern c noescape cached job id, src:bytes -> existing same = ff_vive_vps_cached
 
-private fn parse_video_parameters job reader existing explode -> status
-  internal = vps_bits(reader, 1)?
-  available = vps_bits(reader, 1)?
+private fn parse_video_parameters src edit pos, end cap job existing explode -> status
+  internal = vps_bits(src, edit pos, cap, 1)?
+  available = vps_bits(src, edit pos, cap, 1)?
   if (internal & available) == 0
     notice job 1 0 ?
     return 3
-  count = vps_bits(reader, 6)?
+  count = vps_bits(src, edit pos, cap, 6)?
   layers = count + 1
-  count = vps_bits(reader, 3)?
+  count = vps_bits(src, edit pos, cap, 3)?
   sublayers = count + 1
-  nested = vps_bits(reader, 1)?
+  nested = vps_bits(src, edit pos, cap, 1)?
   limits job layers sublayers nested ?
-  reserved = vps_bits(reader, 16)?
+  reserved = vps_bits(src, edit pos, cap, 16)?
   if reserved != 65535
     notice job 2 0 ?
     return 1
   if 7 < sublayers
     notice job 3 sublayers ?
     return 1
-  ok = ptl(job, sublayers)?
+  next, ok = ptl(job, sublayers, pos)?
+  pos = next
   guard ok != 0 else invalid
-  all = vps_bits(reader, 1)?
+  all = vps_bits(src, edit pos, cap, 1)?
   ordering job all ?
   i = if all != 0 then 0 else (sublayers - 1)
   while i < sublayers
-    size = vps_ue(reader)?
+    size = h26x_ue_long(src, edit pos, cap)?
     buffer = (size + 1) & 0xffffffff
-    reorder = vps_ue(reader)?
-    latency0 = vps_ue(reader)?
+    reorder = h26x_ue_long(src, edit pos, cap)?
+    latency0 = h26x_ue_long(src, edit pos, cap)?
     latency = (latency0 - 1) & 0xffffffff
     buffer_limit job i buffer reorder latency ?
     if buffer == 0 || 16 < buffer
@@ -62,10 +66,10 @@ private fn parse_video_parameters job reader existing explode -> status
       notice job 5 reorder ?
       guard explode == 0 else invalid
     i += 1
-  maximum = vps_bits(reader, 6)?
-  set_count = vps_ue(reader)?
+  maximum = vps_bits(src, edit pos, cap, 6)?
+  set_count = h26x_ue_long(src, edit pos, cap)?
   sets = (set_count + 1) & 0xffffffff
-  balance = remaining(reader)?
+  balance = end - pos
   width = maximum + 1
   if sets == 0 || 1024 < sets || (balance >> 63) != 0 || balance < (sets - 1) * width
     notice job 6 0 ?
@@ -73,19 +77,19 @@ private fn parse_video_parameters job reader existing explode -> status
   layer_sets job maximum sets 1 1 ?
   included = 0
   if 1 < sets
-    included = vps_bits(reader, width)?
+    included = vps_bits(src, edit pos, cap, width)?
   if 2 < sets
-    vps_skip(reader, (sets - 2) * width)?
-  present = vps_bits(reader, 1)?
+    pos = min(cap, pos + (sets - 2) * width)
+  present = vps_bits(src, edit pos, cap, 1)?
   units = scale = proportional = ticks = hrd_count = 0
   if present != 0
-    units = vps_bits(reader, 32)?
-    scale = vps_bits(reader, 32)?
-    proportional = vps_bits(reader, 1)?
+    units = vps_bits(src, edit pos, cap, 32)?
+    scale = vps_bits(src, edit pos, cap, 32)?
+    proportional = vps_bits(src, edit pos, cap, 1)?
     if proportional != 0
-      minus_one = vps_ue(reader)?
+      minus_one = h26x_ue_long(src, edit pos, cap)?
       ticks = (minus_one + 1) & 0xffffffff
-    hrd_count = vps_ue(reader)?
+    hrd_count = h26x_ue_long(src, edit pos, cap)?
   timing job present units scale proportional ticks hrd_count ?
   if sets < hrd_count
     notice job 7 hrd_count ?
@@ -95,23 +99,24 @@ private fn parse_video_parameters job reader existing explode -> status
     guard ok != 0 else invalid
   i = 0
   while i < hrd_count
-    unused_set_idx = vps_ue(reader)?
+    unused_set_idx = h26x_ue_long(src, edit pos, cap)?
     common = 1
     if i != 0
-      common = vps_bits(reader, 1)?
-    hrd job i common sublayers ?
+      common = vps_bits(src, edit pos, cap, 1)?
+    pos = hrd(job, i, common, sublayers, pos)?
     i += 1
   layer_info job 1 0 255 ?
   if 1 < layers
-    extended = vps_bits(reader, 1)?
+    extended = vps_bits(src, edit pos, cap, 1)?
     if extended != 0
-      result = extension(job, included)?
+      next, result = extension(job, included, pos)?
+      pos = next
       if result == 2
         layer_count job 1 ?
         notice job 8 0 ?
       else
         guard result == 0 else invalid
-  balance = remaining(reader)?
+  balance = end - pos
   if (balance >> 63) != 0
     notice(job, 9, 0 - balance)?
     guard existing == 0 else invalid
@@ -121,24 +126,32 @@ private fn parse_video_parameters job reader existing explode -> status
 
 # Retain a previous set on parse failure. Repeating an identical entry only
 # consumes its four-bit identifier, even if its dependants are still in use.
-fn hevc_decode_vps reader job existing explode src old -> result
-  id = vps_bits(reader, 4)?
-  if existing != 0
-    equal = byte_equal(src, old)?
-    if equal != 0
-      return 0
+fn hevc_decode_vps src edit pos, end cap job explode -> final result
+  id = vps_bits(src, edit pos, cap, 4)?
+  size = (end + 7) >> 3
+  invoke cached job id src[0,size] existing same ?
+  if same != 0
+    return pos, 0
+
   ok = create(job)?
   guard ok != 0 else no_memory
   notice job 0 0 ?
   ok = capture(job, id)?
   if ok == 0
     discard job ?
-    return 2
-  status = parse_video_parameters(job, reader, existing, explode)?
+    return pos, 2
+
+  status = parse_video_parameters(src, edit pos, end, cap, job, existing, explode)?
   if status == 0
     replace job id ?
   else
     discard job ?
-  return status
+  return pos, status
+
   no_memory:
-  return 2
+  return pos, 2
+
+# The cached bytes live in a refcounted FFmpeg object. The native adapter
+# projects its view for the same generic comparison used by other Surface callers.
+fn hevc_vps_equal src old -> same
+  return byte_equal(src, old)?

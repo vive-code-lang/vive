@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_hevc_vps.h>
+#include <h26x_bit_context.h>
 
 static void hevc_vps_free(AVRefStructOpaque opaque, void *obj);
 static void remove_vps(HEVCParamSets *ps, int id);
@@ -80,10 +81,12 @@ bool ff_vive_vps_limits(uint64_t job, uint64_t layers, uint64_t sublayers, uint6
     return true;
 }
 
-bool ff_vive_vps_ptl(uint64_t job, uint64_t layers, uint64_t *ok)
+bool ff_vive_vps_ptl(uint64_t job, uint64_t layers, uint64_t pos, uint64_t *next, uint64_t *ok)
 {
     ViveVPSDecode *d = vps_decode_job(job);
+    ff_vive_h26x_at(d->gb, pos);
     *ok = parse_ptl(d->gb, d->avctx, 1, &d->vps->ptl, layers) >= 0;
+    *next = get_bits_count(d->gb);
     return true;
 }
 
@@ -99,12 +102,6 @@ bool ff_vive_vps_buffer_limit(uint64_t job, uint64_t index, uint64_t buffer, uin
     v->vps_max_dec_pic_buffering[index] = buffer;
     v->vps_num_reorder_pics[index] = reorder;
     v->vps_max_latency_increase[index] = latency;
-    return true;
-}
-
-bool ff_vive_vps_remaining(uint64_t reader, uint64_t *bits)
-{
-    *bits = (int64_t)get_bits_left((GetBitContext *)(uintptr_t)reader);
     return true;
 }
 
@@ -140,10 +137,13 @@ bool ff_vive_vps_allocate_hrd(uint64_t job, uint64_t count, uint64_t *ok)
     return true;
 }
 
-bool ff_vive_vps_hrd(uint64_t job, uint64_t index, uint64_t common, uint64_t layers)
+bool ff_vive_vps_hrd(uint64_t job, uint64_t index, uint64_t common, uint64_t layers,
+                       uint64_t pos, uint64_t *next)
 {
     ViveVPSDecode *d = vps_decode_job(job);
+    ff_vive_h26x_at(d->gb, pos);
     decode_hrd(d->gb, common, &d->vps->hdr[index], layers);
+    *next = get_bits_count(d->gb);
     return true;
 }
 
@@ -162,26 +162,36 @@ bool ff_vive_vps_layer_count(uint64_t job, uint64_t count)
     return true;
 }
 
-bool ff_vive_vps_extension(uint64_t job, uint64_t mask, uint64_t *status)
+bool ff_vive_vps_extension(uint64_t job, uint64_t mask, uint64_t pos, uint64_t *next, uint64_t *status)
 {
     ViveVPSDecode *d = vps_decode_job(job);
+    ff_vive_h26x_at(d->gb, pos);
     int ret = decode_vps_ext(d->gb, d->avctx, d->vps, mask);
+    *next = get_bits_count(d->gb);
     *status = ret == AVERROR_PATCHWELCOME ? 2 : ret < 0;
     return true;
+}
+
+bool ff_vive_vps_cached(uint64_t job, uint64_t id, const uint8_t *src, size_t size,
+                        uint64_t *existing, uint64_t *same)
+{
+    const HEVCVPS *old = vps_decode_job(job)->ps->vps_list[id];
+    *existing = old != NULL;
+    *same = 0;
+    return !old || vive_hevc_vps_equal(src, size, old->data, old->data_size, same);
 }
 
 static int vive_decode_vps(GetBitContext *gb, AVCodecContext *avctx, HEVCParamSets *ps)
 {
     ViveVPSDecode d = { .gb = gb, .avctx = avctx, .ps = ps };
-    const HEVCVPS *old = ps->vps_list[show_bits(gb, 4)];
-    uint64_t result;
-    if (!vive_hevc_decode_vps((uintptr_t)gb, (uintptr_t)&d, old != NULL,
-                              !!(avctx->err_recognition & AV_EF_EXPLODE),
-                              gb->buffer, get_bits_bytesize(gb, 1),
-                              old ? old->data : NULL, old ? old->data_size : 0, &result)) {
+    FFViveH26xBits b = ff_vive_h26x_bits(gb);
+    uint64_t next, result;
+    if (!vive_hevc_decode_vps(b.data, b.bytes, b.pos, b.end, b.limit, (uintptr_t)&d,
+                              !!(avctx->err_recognition & AV_EF_EXPLODE), &next, &result)) {
         av_refstruct_unref(&d.vps);
         return AVERROR_INVALIDDATA;
     }
+    ff_vive_h26x_at(gb, next);
     switch (result) {
     case 0: return 0;
     case 2: return AVERROR(ENOMEM);
