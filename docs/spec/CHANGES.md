@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 239 / contract 251 — complete call frames
+
+S-FRAME-001 recognizes a propagated statement call that supplies every place of a visible, expanded frame with a vacant destination. The frame's success and refusal masks apply to those named places. Expression calls continue to take the live inputs.
+
 ## Draft 238 / contract 250 — literal match alternatives
 
 S-FRAME-001 accepts alternatives of the subject’s literal kind in one match arm. The first matching arm determines the result. A shared statement body can have effects, and its subject is evaluated once.
@@ -4331,3 +4335,5 @@ Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface 
 Interface review at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`: Review nested field and storage-property resolution from original and opened record places.
 
 Interface review at `9c8ef870bd93b5d1eee9036d6f66dd01de7ed580`: Review ordered literal alternatives within a single word or byte match arm.
+
+Interface review at `b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752`: Review dispatch of a full visible frame with live inputs, vacant results and a refusal continuation.

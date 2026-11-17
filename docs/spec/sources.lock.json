@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9c8ef870bd93b5d1eee9036d6f66dd01de7ed580",
+  "reviewed_commit": "b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review ordered literal alternatives within a single word or byte match arm."
+  "review_reason": "Review dispatch of a full visible frame with live inputs, vacant results and a refusal continuation."
 }
