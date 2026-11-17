@@ -20,8 +20,7 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
       invoke sha1_schedule_at(ring, index, part) ?
       w = w ^ part
     invoke sha1_rotate(w, 1) ?
-    offset = (round & 15) << 2
-    ring.u32be[offset] = w
+    ring.u32be[(round & 15) << 2] = w
   value = w
 
 private fn sha1_accumulate(context:mutbytes, offset, edit value)

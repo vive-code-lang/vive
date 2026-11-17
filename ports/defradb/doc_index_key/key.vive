@@ -36,6 +36,5 @@ fn doc_index_key(dst:mutbytes, val id, alias) -> used
       id >>= 8
       pos -%= 1
   if alias != 0
-    pos = size -% 1
-    dst[pos] = 47
+    dst[size -% 1] = 47
   return size

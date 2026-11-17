@@ -85,8 +85,7 @@ fn natural_collection_list_append(singleton:bytes, edit out, used) -> written
     invoke byte_copy(singleton, out[0,n], written) ?
     return
   guard (n - 2) <= (cap - used)
-  pos = used - 2
-  out[pos] = 44
+  out[used - 2] = 44
   at = used - 1
   span = n - 1
   invoke byte_copy(singleton[1,span], out[at,span], copied) ?

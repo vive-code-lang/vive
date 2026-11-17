@@ -68,8 +68,7 @@ private fn json_utf8_write(dst:mutbytes, at point) -> next
   tail:
   pos -%= 1
   if pos != at
-    tail = bits & 63 | 128
-    dst[pos] = tail
+    dst[pos] = bits & 63 | 128
     bits >>= 6
     goto tail
   bits |= prefix
