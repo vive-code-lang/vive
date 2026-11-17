@@ -65,6 +65,42 @@ fn caller(val x) -> first second accepted
         rejected = subprocess.run([CORE / ".lake/build/bin/vive", "check", work / "caller.vive"],
                                   text=True, capture_output=True)
         assert rejected.returncode == 1 and "unknown record 'PairOf'" in rejected.stderr, rejected.stderr
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn observed(edit calls, val x) -> value
+  calls +%= 1
+  return x
+
+fn caller(val x) -> calls value accepted
+  calls = 0
+  value = x
+  on fail goto rejected
+  guard observed(edit calls, x)? in 1..9
+  guard observed(edit calls, x)? in [2, 3, 8]
+  return calls, value, 1
+  rejected:
+  return calls, value, 0
+""", [WORD])
+        for x in (0, 1, 2, 3, 4, 8, 9, 2**64-1):
+            assert observe(fn, x) == (1 + int(1 <= x < 9), x, x in (2, 3, 8))
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+fn caller(val x) -> low high admitted
+  low = 0
+  high = 0
+  guard x in 0..1 else upper
+  low = 1
+  upper:
+  guard x in 18446744073709551614..18446744073709551615 else empty
+  high = 1
+  empty:
+  guard x in 9..2 else done
+  return low, high, 1
+  done:
+  return low, high, 0
+""", [WORD])
+        for x in (0, 1, 2, 9, 2**64-2, 2**64-1):
+            assert observe(fn, x) == (x == 0, x == 2**64-2, 0)
     for callee in ("observe", "observe_choice"):
         with tempfile.TemporaryDirectory() as directory:
             fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}

@@ -570,9 +570,20 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
   let (predicate,negated) := match e with
     | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
     | _ => (e,false)
-  if negated then
-    if let .call t args := predicate then
-      if t.text == "in []" then
+  if let .call t args := predicate then
+    if !negated && t.text == "in .." then
+      -- Bounds can themselves call a procedure that edits a previous operand.
+      -- With literal endpoints the subject needs only one evaluation.
+      if let .literal low lo := args[1]! then
+        if let .literal high hi := args[2]! then
+          let x ← word args[0]!
+          if lo > wordMax then problem (low.token "") "integer does not fit in a word"
+          if hi > wordMax then problem (high.token "") "integer does not fit in a word"
+          if hi ≤ lo then return ← emit t.toSite (["lt","0","0"] ++ refusal)
+          if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
+          return ← emit t.toSite (["le",x,toString (hi-1)] ++ refusal)
+    if t.text == "in []" && args.size > 1 then
+      if negated then
         if let ["else",target] := refusal then
           let subject ← word args[0]!
           for member in args.extract 1 args.size do
@@ -580,6 +591,15 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
             emit t.toSite ["eq",subject,← word member,"->",target,next]
             mark t.toSite next
           return
+      else
+        let subject ← word args[0]!
+        let matched ← freshLabel
+        for member in args.extract 1 (args.size-1) do
+          let next ← freshLabel
+          emit t.toSite ["eq",subject,← word member,"->",matched,next]
+          mark t.toSite next
+        emit t.toSite (["eq",subject,← word args.back!] ++ refusal)
+        return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
