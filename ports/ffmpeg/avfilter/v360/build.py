@@ -8,7 +8,8 @@ HERE = Path(__file__).resolve().parent
 GROUPS = {"kernel": ("v360_kernel", "v360_interpolation"), "remap": ("v360_remap_row", "v360_remap_slice"),
           "project": ("v360_project",), "unproject": ("v360_unproject",),
           "cube": ("v360_cube_project", "v360_cube_unproject"),
-          "atlas": ("v360_atlas_project", "v360_atlas_unproject")}
+          "atlas": ("v360_atlas_project", "v360_atlas_unproject"),
+          "view": ("v360_rotation", "v360_map_plane")}
 ROOTS = tuple(root for roots in GROUPS.values() for root in roots)
 FILTER = "--enable-filter=v360"
 OPTIONS = (FILTER, "--enable-filter=scale,format,vflip,sendcmd", "--enable-demuxer=rawvideo",

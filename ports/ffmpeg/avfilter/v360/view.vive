@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360, Copyright (c) 2019 Eugene Lyapustin.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+private ambient radians f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / bits(0x4066800000000000)
+private ambient half f32.native_expr x0 * bits(0x3f000000)
+private ambient axis_angles f32.native_expr [cos(x0),sin(x0)]
+private ambient quaternion f32.native_expr [x0*x4-x1*x5-x2*x6-x3*x7,x1*x4+x0*x5+x2*x7-x3*x6,x2*x4+x0*x6+x3*x5-x1*x7,x3*x4+x0*x7+x1*x6-x2*x5]
+private ambient norm f32.native_expr sqrt(x0*x0+x1*x1+x2*x2)
+private ambient divide f32.native_expr [x0/x3,x1/x3,x2/x3]
+private ambient offset f32.native_expr [x0+x2,x1+x3]
+private ambient mirror f32.native_expr [x0*x3,x1*x4,x2*x5]
+
+private fn scalar bits -> x:f32
+  fp.from_bits x bits ?
+
+fn v360_rotation q:mutbytes, order:bytes, yaw pitch roll big
+  let qw qx qy qz aw ax ay az nw nx ny nz zero theta cs sn:f32, wide:f64
+  qw = scalar(q.u32(big)[0])?
+  qx = scalar(q.u32(big)[4])?
+  qy = scalar(q.u32(big)[8])?
+  qz = scalar(q.u32(big)[12])?
+  fp.from_bits zero 0 ?
+  for i in 0..3
+    axis = order.u32(big)[i * 4]
+    if !axis
+      theta = scalar(yaw)?
+    else if axis == 1
+      theta = scalar(pitch)?
+    else
+      theta = scalar(roll)?
+    wide = radians(theta)?
+    theta = ambient_f32_from_f64(wide)?
+    theta = half(theta)?
+    invoke axis_angles theta cs sn ?
+    ax,ay,az = zero,zero,zero
+    if !axis
+      ay = sn
+    else if axis == 1
+      ax = sn
+    else
+      az = sn
+    invoke quaternion qw qx qy qz cs ax ay az nw nx ny nz ?
+    qw,qx,qy,qz = nw,nx,ny,nz
+    drop cs,sn,nw,nx,ny,nz
+  q.u32(big)[0] = qw.bits
+  q.u32(big)[4] = qx.bits
+  q.u32(big)[8] = qy.bits
+  q.u32(big)[12] = qz.bits
+  q.u32(big)[16] = qw.bits
+  q.u32(big)[20] = qx.bits ^ 0x80000000
+  q.u32(big)[24] = qy.bits ^ 0x80000000
+  q.u32(big)[28] = qz.bits ^ 0x80000000
+
+private fn transform q mirrors:bytes, xb yb zb dx dy big -> ox oy oz
+  let x y z h v a b c d e f g zero norm1 w0 w1 w2 w3 nw nx ny nz mx my mz:f32
+  x = scalar(xb)?
+  y = scalar(yb)?
+  z = scalar(zb)?
+  h = scalar(dx)?
+  v = scalar(dy)?
+  invoke offset x y h v a b ?
+  norm1 = norm(a,b,z)?
+  invoke divide a b z norm1 e f g ?
+  fp.from_bits zero 0 ?
+  w0 = scalar(q.u32(big)[0])?
+  w1 = scalar(q.u32(big)[4])?
+  w2 = scalar(q.u32(big)[8])?
+  w3 = scalar(q.u32(big)[12])?
+  invoke quaternion w0 w1 w2 w3 zero e f g nw nx ny nz ?
+  w0 = scalar(q.u32(big)[16])?
+  w1 = scalar(q.u32(big)[20])?
+  w2 = scalar(q.u32(big)[24])?
+  w3 = scalar(q.u32(big)[28])?
+  drop a,b
+  invoke quaternion nw nx ny nz w0 w1 w2 w3 d a b c ?
+  norm1 = norm(a,b,c)?
+  drop e,f,g
+  invoke divide a b c norm1 e f g ?
+  mx = scalar(mirrors.u32(big)[0])?
+  my = scalar(mirrors.u32(big)[4])?
+  mz = scalar(mirrors.u32(big)[8])?
+  drop a,b,c
+  invoke mirror e f g mx my mz a b c ?
+  return a.bits,b.bits,c.bits
+
+extern c project ctx i j width height -> x y z visible = ff_v360_project_view
+extern c noescape unproject ctx x y z width height flipped edit xy:mutbytes -> du dv visible = ff_v360_unproject_view
+extern c noescape kernel xy:bytes, edit u v k scratch:mutbytes, method du dv big = vive_v360_kernel
+
+private fn flip xy:mutbytes, width height hflip vflip big
+  if hflip
+    for i in 0..16
+      pos = i * 2
+      xy.u16(big)[pos] = (width - 1 - xy.u16(big)[pos]) & 65535
+  if vflip
+    for i in 0..16
+      pos = 32 + i * 2
+      xy.u16(big)[pos] = (height - 1 - xy.u16(big)[pos]) & 65535
+
+fn v360_map_plane u v k mask xy scratch:mutbytes, q mirrors:bytes, ctx first last width height inw inh stride taps method tx ty hflip vflip dx dy mask_bytes maximum big
+  let x y z out_valid du dv in_valid:word
+  span = taps * 2
+  for j in first..last
+    for i in 0..width
+      if tx
+        x,y,z,out_valid = project(ctx,j,i,height,width)?
+      else
+        x,y,z,out_valid = project(ctx,i,j,width,height)?
+      x,y,z = transform(q,mirrors,x,y,z,dx,dy,big)?
+      if ty
+        invoke unproject ctx x y z inh inw ty xy du dv in_valid ?
+      else
+        invoke unproject ctx x y z inw inh ty xy du dv in_valid ?
+      invoke flip xy inw inh hflip vflip big ?
+      at = ((j - first) * stride + i) * span
+      kat,ksize = 0,0
+      if method
+        kat,ksize = at,span
+      invoke kernel xy u[at,span] v[at,span] k[kat,ksize] scratch method du dv big ?
+      if mask.len
+        pixel = (j - first) * width + i
+        alpha = out_valid & in_valid
+        if mask_bytes == 1
+          mask[pixel] = 255 * alpha
+        else
+          mask.u16(big)[pixel * 2] = maximum * alpha
+      drop x,y,z,out_valid,du,dv,in_valid

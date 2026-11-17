@@ -73,16 +73,55 @@ static int checked_atlas_unproject(const V360Context *s, const float *vec, int w
     return 1;
 }
 
-static void checked_kernel(const V360Context *s, float du, float dv, const XYRemap *xy,
-                           int16_t *u, int16_t *v, int16_t *weights)
+bool ff_v360_project_view(uint64_t raw, uint64_t i, uint64_t j, uint64_t w, uint64_t h,
+                          uint64_t *x, uint64_t *y, uint64_t *z, uint64_t *visible)
 {
+    V360Context *s = (V360Context *)(uintptr_t)raw;
+    float vector[3];
+    *visible = s->out_transform(s, i, j, w, h, vector);
+    *x = av_float2int(vector[0]); *y = av_float2int(vector[1]); *z = av_float2int(vector[2]);
+    return true;
+}
+
+bool ff_v360_unproject_view(uint64_t raw, uint64_t x, uint64_t y, uint64_t z, uint64_t w, uint64_t h,
+                            uint64_t transpose, uint8_t *xy, size_t xy_size, uint64_t *du, uint64_t *dv, uint64_t *visible)
+{
+    V360Context *s = (V360Context *)(uintptr_t)raw;
+    XYRemap *map = (XYRemap *)xy;
+    float vector[3] = { av_int2float(x), av_int2float(y), av_int2float(z) }, a, b;
+    *visible = s->in_transform(s, vector, w, h, transpose ? map->v : map->u, transpose ? map->u : map->v, &a, &b);
+    *du = av_float2int(a); *dv = av_float2int(b);
+    return true;
+}
+
+static int checked_build_map(AVFilterContext *ctx, void *arg, int index, int workers)
+{
+    V360Context *s = ctx->priv;
+    SliceXYRemap *r = &s->slice_remap[index];
+    XYRemap xy;
     uint8_t scratch[32];
-    size_t span = s->elements * sizeof(*u);
-    av_assert0(vive_v360_kernel((const uint8_t *)xy, sizeof(xy->u) + sizeof(xy->v),
-                                (uint8_t *)u, span, (uint8_t *)v, span,
-                                (uint8_t *)weights, s->interp == NEAREST ? 0 : span,
-                                scratch, sizeof(scratch), s->interp,
-                                av_float2int(du), av_float2int(dv), HAVE_BIGENDIAN));
+    for (int p = 0; p < s->nb_allocated; p++) {
+        int w = s->pr_width[p], h = s->pr_height[p];
+        int first = h * index / workers, last = h * (index + 1) / workers;
+        size_t span = (size_t)(last-first) * s->uv_linesize[p] * s->elements * sizeof(int16_t);
+        uint8_t *mask = p == 0 ? r->mask : NULL;
+        size_t mask_span = mask ? (size_t)(last-first) * w * s->mask_size : 0;
+        av_assert0(vive_v360_map_plane((uint8_t *)r->u[p], span, (uint8_t *)r->v[p], span,
+                                       (uint8_t *)r->ker[p], r->ker[p] ? span : 0, mask, mask_span,
+                                       (uint8_t *)&xy, sizeof(xy.u) + sizeof(xy.v), scratch, sizeof(scratch),
+                                       V360_VIEW(s->rot_quaternion), V360_VIEW(s->output_mirror_modifier),
+                                       (uintptr_t)s, first, last, w, h, s->inplanewidth[p], s->inplaneheight[p],
+                                       s->uv_linesize[p], s->elements, s->interp, s->out_transpose, s->in_transpose,
+                                       s->ih_flip, s->iv_flip, av_float2int(s->h_offset), av_float2int(s->v_offset),
+                                       s->mask_size, s->max_value, HAVE_BIGENDIAN));
+    }
+    return 0;
+}
+
+static void checked_rotation(float yaw, float pitch, float roll, float q[2][4], const int order[3])
+{
+    av_assert0(vive_v360_rotation((uint8_t *)q, 8 * sizeof(float), (const uint8_t *)order, 3 * sizeof(int),
+                                  av_float2int(yaw), av_float2int(pitch), av_float2int(roll), HAVE_BIGENDIAN));
 }
 
 bool ff_v360_source_pixel(uint64_t address, uint64_t offset, uint64_t bytes, uint64_t *pixel)
