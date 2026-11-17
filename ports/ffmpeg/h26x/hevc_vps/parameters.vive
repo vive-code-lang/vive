@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC profile, tier, level and hypothetical reference decoder syntax from FFmpeg.
+import reader.vive
+places: word
+places profiles profile_flags level_flags hdr counts duration nal vcl data:mutbytes
+arithmetic wrapping
+
+extern c log_profile context profile = ff_vive_vps_log_profile
+
+# PTLCommon contains only bytes, in declaration order. Every profile body
+# consumes 88 bits. Reserved syntax leaves the corresponding fields alone.
+private fn profile reader context profiles base -> decoded
+  available = vps_left(reader)?
+  if available < 88
+    return 0
+  value = vps_bits(reader, 2)?
+  profiles[base] = value
+  value = vps_bits(reader, 1)?
+  profiles[base + 1] = value
+  id = vps_bits(reader, 5)?
+  log_profile context id ?
+  classes = 1 << id
+  i = 0
+  while i < 32
+    flag = vps_bits(reader, 1)?
+    profiles[base + 3 + i] = flag
+    classes |= flag << i
+    if id == 0 && i != 0 && flag != 0
+      id = i
+    i += 1
+  profiles[base + 2] = id
+  i = 35
+  while i < 39
+    flag = vps_bits(reader, 1)?
+    profiles[base + i] = flag
+    i += 1
+  if (classes & 0x7f0) != 0
+    while i < 48
+      flag = vps_bits(reader, 1)?
+      profiles[base + i] = flag
+      i += 1
+    if (classes & 0x620) != 0
+      flag = vps_bits(reader, 1)?
+      profiles[base + 48] = flag
+      vps_skip reader 33 ?
+    else
+      vps_skip reader 34 ?
+  else if (classes & 4) != 0
+    vps_skip reader 7 ?
+    flag = vps_bits(reader, 1)?
+    profiles[base + 46] = flag
+    vps_skip reader 35 ?
+  else
+    vps_skip reader 43 ?
+  flag = vps_bits(reader, 1)?
+  if (classes & 0x23e) != 0
+    profiles[base + 49] = flag
+  return 1
+
+fn hevc_ptl reader context present layers edit profiles profile_flags level_flags -> error detail
+  if present != 0
+    ok = profile(reader, context, profiles, 0)?
+    guard ok != 0 else short_general
+  else
+    i = 0
+    while i < 51
+      profiles[i] = 0
+      i += 1
+  available = vps_left(reader)?
+  required = if 1 < layers then 24 else 8
+  guard required <= available else short_general
+  level = vps_bits(reader, 8)?
+  profiles[50] = level
+  n = if 0 < layers then (layers - 1) else 0
+  i = 0
+  while i < n
+    flag = vps_bits(reader, 1)?
+    profile_flags[i] = flag
+    flag = vps_bits(reader, 1)?
+    level_flags[i] = flag
+    i += 1
+  if n != 0
+    vps_skip(reader, (8 - n) << 1)?
+  i = 0
+  while i < n
+    base = (i + 1) * 51
+    flag = profile_flags[i]
+    if flag != 0
+      ok = profile(reader, context, profiles, base)?
+      if ok == 0
+        return 2, i
+    flag = level_flags[i]
+    if flag != 0
+      available = vps_left(reader)?
+      if available < 8
+        return 3, i
+      level = vps_bits(reader, 8)?
+      profiles[base + 50] = level
+    i += 1
+  return 0, 0
+  short_general:
+  return 1, 0
+
+private fn native32 data offset big value
+  if big != 0
+    data.u32be[offset] = value
+  else
+    data.u32le[offset] = value
+
+# Four 32-entry CPB arrays and one CBR bitmask form each sublayer.
+private fn cpb reader data layer count subpic big
+  base = layer * 516
+  i = flags = 0
+  while i < count
+    at = base + (i << 2)
+    value = vps_ue(reader)?
+    native32 data at big value ?
+    value = vps_ue(reader)?
+    native32(data, at + 128, big, value)?
+    if subpic != 0
+      value = vps_ue(reader)?
+      native32(data, at + 256, big, value)?
+      value = vps_ue(reader)?
+      native32(data, at + 384, big, value)?
+    flag = vps_bits(reader, 1)?
+    flags |= flag << i
+    i += 1
+  at = base + 512
+  if big != 0
+    old = data.u32be[at]
+  else
+    old = data.u32le[at]
+  native32(data, at, big, old | flags)?
+
+fn hevc_hrd reader common layers big edit hdr counts duration nal vcl -> error detail
+  if common != 0
+    n = vps_bits(reader, 1)?
+    v = vps_bits(reader, 1)?
+    hdr[3] = n
+    hdr[4] = v
+    if (n | v) != 0
+      sub = vps_bits(reader, 1)?
+      hdr[5] = sub
+      if sub != 0
+        value = vps_bits(reader, 8)?
+        hdr[7] = value
+        value = vps_bits(reader, 5)?
+        hdr[8] = value
+        value = vps_bits(reader, 1)?
+        hdr[6] = value
+        value = vps_bits(reader, 5)?
+        hdr[9] = value
+      value = vps_bits(reader, 4)?
+      hdr[10] = value
+      value = vps_bits(reader, 4)?
+      hdr[11] = value
+      if sub != 0
+        value = vps_bits(reader, 4)?
+        hdr[12] = value
+      i = 13
+      while i < 16
+        value = vps_bits(reader, 5)?
+        hdr[i] = value
+        i += 1
+  n = hdr[3]
+  v = hdr[4]
+  sub = hdr[5]
+  i = 0
+  while i < layers
+    general = vps_bits(reader, 1)?
+    within = low = 0
+    if general == 0
+      within = vps_bits(reader, 1)?
+    if (general | within) != 0
+      value = vps_ue(reader)?
+      if big != 0
+        duration.u16be[i << 1] = value & 65535
+      else
+        duration.u16le[i << 1] = value & 65535
+    else
+      low = vps_bits(reader, 1)?
+    hdr[0] = hdr[0] | (general << i)
+    hdr[1] = hdr[1] | (within << i)
+    hdr[2] = hdr[2] | (low << i)
+    if low == 0
+      count = vps_ue(reader)?
+      if 31 < count
+        return 1, count
+      counts[i] = count
+    count = counts[i]
+    if n != 0
+      cpb(reader, nal, i, count + 1, sub, big)?
+    if v != 0
+      cpb(reader, vcl, i, count + 1, sub, big)?
+    i += 1
+  return 0, 0

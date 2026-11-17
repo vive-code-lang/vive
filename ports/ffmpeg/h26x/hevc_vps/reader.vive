@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c host_read reader width -> value = ff_vive_vps_read
+extern c host_skip reader width = ff_vive_vps_skip
+extern c host_left reader -> available = ff_vive_vps_left
+extern c host_ue reader -> value = ff_vive_vps_ue
+
+fn vps_bits reader width -> value
+  value = host_read(reader, width)?
+
+fn vps_skip reader width
+  host_skip reader width ?
+
+fn vps_left reader -> available
+  available = host_left(reader)?
+
+fn vps_ue reader -> value
+  value = host_ue(reader)?
