@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -256,4 +256,5 @@
+   --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
+   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
++  --enable-libvive-hilbert-source use checked Hilbert impulse generation [no]
+   --enable-libopencv       enable video filtering via libopencv [no]
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+@@ -2065,4 +2066,5 @@
+     libmysofa
+     liboapv
++    libvive_hilbert_source
+     libopencv
+     libopencolorio
+@@ -7338,4 +7340,6 @@
+ enabled libopencore_amrwb && { check_pkg_config libopencore_amrwb opencore-amrwb opencore-amrwb/dec_if.h D_IF_init ||
+                                require libopencore_amrwb opencore-amrwb/dec_if.h D_IF_init -lopencore-amrwb; }
++enabled libvive_hilbert_source && { require libvive_hilbert_source hilbert_source.h vive_hilbertsrc_copy -lvive_hilbert_source;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_hilbert_source_extralibs"; }
+ enabled libopencv         && { check_pkg_config libopencv opencv4 opencv2/core/core_c.h cvCreateImageHeader ||
+                                require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
+--- a/libavfilter/asrc_hilbert.c
++++ b/libavfilter/asrc_hilbert.c
+@@ -57,4 +57,7 @@
+ AVFILTER_DEFINE_CLASS(hilbert);
+ 
++#if CONFIG_LIBVIVE_HILBERT_SOURCE
++#include "hilbert_source_adapter.h"
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -69,4 +72,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+@@ -76,4 +81,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_HILBERT_SOURCE
+ static av_cold int query_formats(const AVFilterContext *ctx,
+                                  AVFilterFormatsConfig **cfg_in,
+@@ -154,4 +160,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad hilbert_outputs[] = {
+     {
+@@ -168,7 +176,15 @@
+     .init          = init,
+     .uninit        = uninit,
++#if CONFIG_LIBVIVE_HILBERT_SOURCE
++    .activate      = hilbertsrc_fir_activate,
++#else
+     .activate      = activate,
++#endif
+     .priv_size     = sizeof(HilbertContext),
+     FILTER_OUTPUTS(hilbert_outputs),
++#if CONFIG_LIBVIVE_HILBERT_SOURCE
++    FILTER_QUERY_FUNC2(hilbertsrc_fir_query),
++#else
+     FILTER_QUERY_FUNC2(query_formats),
++#endif
+ };
