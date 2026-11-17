@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Q31 quarter-octave factors shared by fixed AAC intensity and spectral gain.
+table aac_qscale_quarter u32
+  0x40000000 0x4c1bf829 0x5a82799a 0x6ba27e65
+end
+
+# Mode 0 zeros the output, 1 rounds the high word, 2 rounds the full product,
+# and 3 preserves the input and lets the registered caller issue its diagnostic.
+fn aac_qscale_plan(raw offset:word) -> mode:word, shift:word, round:word, factor:word, sign:word
+  let scale polarity magnitude index c s r k limit shift0:word
+  sext(scale, raw, 32)
+  sar(polarity, scale, 31, 32)
+  magnitude = scale ^ polarity
+  magnitude = magnitude -% polarity
+  index = magnitude & 3
+  c = index
+  invoke aac_qscale_quarter(c) ?
+  shr(magnitude, magnitude, 2)
+  s = 0
+  r = 0
+  guard magnitude < offset -> high, full
+  high:
+  s = offset -% magnitude
+  guard 31 < s -> zero, high_round
+  high_round:
+  k = 1
+  goto rounding
+  full:
+  limit = offset +% 32
+  guard magnitude < limit else overflow
+  s = limit -% magnitude
+  k = 2
+  rounding:
+  shift0 = s -% 1
+  shl(r, 1, shift0)
+  goto done
+  zero:
+  k = 0
+  goto done
+  overflow:
+  k = 3
+  done:
+  mode = k
+  shift = s
+  round = r
+  factor = c
+  sign = polarity
+  return
+
+fn aac_qscale_sample(raw mode shift round factor sign:word) -> value:word
+  let product v:word
+  guard mode == 0 -> zero, scaled
+  scaled:
+  sext(product, raw, 32)
+  product = product *% factor
+  guard mode == 1 -> high, full
+  high:
+  sar(product, product, 32, 64)
+  product = product +% round
+  sar(v, product, shift, 32)
+  goto signed
+  full:
+  product = product +% round
+  sar(v, product, shift, 64)
+  signed:
+  v = v ^ sign
+  v = v -% sign
+  value = v & 0xffffffff
+  return
+  zero:
+  value = 0
+  return

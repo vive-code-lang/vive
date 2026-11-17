@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# FFmpeg's spectrum, scale-factor offsets and reflection coefficients use the
+# native host byte order.
+fn aac_dsp_load32(src:bytes, at big:word) -> out:word
+  guard big == 0 -> little, native_big
+  little:
+  out = src.u32le[at]
+  return
+  native_big:
+  out = src.u32be[at]
+  return
+
+fn aac_dsp_store32(dst:mutbytes, at big value:word)
+  guard big == 0 -> little, native_big
+  little:
+  dst.u32le[at] = value
+  return
+  native_big:
+  dst.u32be[at] = value
+  return
+
+fn aac_u16_at(offsets:bytes, band big:word) -> out:word
+  let at:word
+  shl(at, band, 1)
+  guard big == 0 -> little, native_big
+  little:
+  out = offsets.u16le[at]
+  return
+  native_big:
+  out = offsets.u16be[at]
+  return
+
+fn aac_swb_offset(edit offsets:bytes, edit band big:word) -> out:word
+  invoke aac_u16_at(offsets, band, big, out) ?
+  return
+
+# The AAC TNS and LTP quantizer tables contain binary32 values that scale
+# to exact integers at their chosen Q precision. Native rounding adds 0.5
+# then truncates, moving a negative integer one unit toward zero.
+fn aac_table_qcoef(bits fraction:word) -> out:word
+  let magnitude exponent mantissa shift sign:word
+  magnitude = bits & 0x7fffffff
+  guard magnitude == 0 -> zero, convert
+  zero:
+  out = 0
+  return
+  convert:
+  shr(exponent, magnitude, 23)
+  mantissa = magnitude & 0x7fffff
+  mantissa = mantissa +% 0x800000
+  shift = exponent +% fraction
+  shift = shift -% 150
+  shl(magnitude, mantissa, shift)
+  shr(sign, bits, 31)
+  guard sign == 0 -> done, negative
+  negative:
+  magnitude = 1 -% magnitude
+  done:
+  out = magnitude & 0xffffffff
+  return
+
+# The registered C caller supplies the byte width of its enum BandType.
+fn aac_band_load(edit src:bytes, edit index:word, width:word, edit big:word) -> value:word
+  let at:word
+  guard width == 4 -> standard, short_enum
+  standard:
+  shl(at, index, 2)
+  invoke aac_dsp_load32(src, at, big, value) ?
+  return
+  short_enum:
+  guard width == 2 -> half, byte
+  half:
+  invoke aac_u16_at(src, index, big, value) ?
+  return
+  byte:
+  value = src[index]
+  return
+
+fn aac_band_store(edit dst:mutbytes, index width:word, edit big value:word)
+  let at:word
+  guard width == 4 -> standard, short_enum
+  standard:
+  shl(at, index, 2)
+  invoke aac_dsp_store32(dst, at, big, value) ?
+  return
+  short_enum:
+  guard width == 2 -> half, byte
+  half:
+  shl(at, index, 1)
+  guard big == 0 -> little, native_big
+  little:
+  dst.u16le[at] = value
+  return
+  native_big:
+  dst.u16be[at] = value
+  return
+  byte:
+  dst[index] = value
+  return

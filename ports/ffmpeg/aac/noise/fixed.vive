@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import seed.vive
+import apply.vive
+import ../qscale.vive
+
+fn noise_sample(state:word) -> sample:word
+  sar(sample, state, 3, 32)
+  sample = sample & 0xffffffff
+  return
+
+fn pulse_nonzero(raw:word) -> value:word
+  value = raw
+  return
+
+fn pulse_value(current scale amp:word) -> value:word
+  let sign result:word
+  guard current == 0 -> zero, number
+  zero:
+  result = 0 -% amp
+  goto done
+  number:
+  shr(sign, current, 31)
+  guard sign == 0 -> plus, minus
+  plus:
+  result = current +% amp
+  goto done
+  minus:
+  result = current -% amp
+  done:
+  value = result & 0xffffffff
+  return
+
+# Native fixed_sqrt(x, 31) starts from floor(sqrt(x >> 1)), then
+# compares sixteen lower-bit guesses in the original Q31 rounding rule.
+private fn noise_fixed_root(x:word) -> out:word
+  let mask result guess squared limit:word
+  mask = 32768
+  result = 0
+  shr(limit, x, 1)
+  floor:
+  guard mask == 0 -> refine, trial
+  trial:
+  guess = result +% mask
+  squared = guess *% guess
+  select.lt(result, limit, squared, result, guess)
+  shr(mask, mask, 1)
+  goto floor
+  refine:
+  shl(result, result, 16)
+  mask = 32768
+  fraction:
+  guard mask == 0 -> done, bit
+  bit:
+  guess = result +% mask
+  squared = guess *% guess
+  squared = squared +% mask
+  shr(squared, squared, 31)
+  select.lt(result, x, squared, result, guess)
+  shr(mask, mask, 1)
+  goto fraction
+  done:
+  out = result
+  return
+
+fn aac_noise_fixed(edit out:mutbytes, edit seed:word, gain:word, edit big:word) -> next_seed:word, power:word, energy:word
+  let state n at raw sample product sum dot root mantissa nlz factor scale shift step round mode sign result rem:word
+  invoke aac_noise_generate(out, seed, big, state) ?
+  n = out.len
+  at = 0
+  sum = 0x40000000
+  dot_loop:
+  guard at < n else normalize
+  invoke aac_dsp_load32(out, at, big, raw) ?
+  sext(sample, raw, 32)
+  product = sample *% sample
+  sum = sum +% product
+  at = at +% 4
+  drop(raw)
+  goto dot_loop
+  normalize:
+  shr(dot, sum, 31)
+  dot = dot & 0xffffffff
+  invoke noise_fixed_root(dot, root) ?
+  mantissa = root
+  nlz = 0
+  reduce:
+  guard 32767 < mantissa else factor_bits
+  shr(mantissa, mantissa, 1)
+  nlz = nlz +% 1
+  goto reduce
+  factor_bits:
+  sext(scale, gain, 32)
+  scale = 0 -% scale
+  factor = scale & 3
+  invoke aac_qscale_quarter(factor) ?
+  divmod(factor, rem, factor, mantissa) ?
+  shr(scale, scale, 2)
+  shift = nlz +% 21
+  shift = shift -% scale
+  round = 0
+  sign = 0xffffffffffffffff
+  guard shift < 0x8000000000000000 -> high, full
+  zero:
+  mode = 0
+  goto begin
+  high:
+  guard 31 < shift -> zero, high_mode
+  high_mode:
+  mode = 1
+  guard shift == 0 -> begin, rounding
+  full:
+  shift = shift +% 32
+  guard shift == 0 -> left, sign_shift
+  sign_shift:
+  guard shift < 0x8000000000000000 -> full_mode, left
+  full_mode:
+  mode = 2
+  goto rounding
+  left:
+  mode = 3
+  shift = 0 -% shift
+  goto begin
+  rounding:
+  step = shift -% 1
+  shl(round, 1, step)
+  begin:
+  at = 0
+  scale_loop:
+  guard at < n else done
+  invoke aac_dsp_load32(out, at, big, raw) ?
+  guard mode == 3 -> left_scale, ordinary
+  left_scale:
+  sext(sample, raw, 32)
+  result = sample *% factor
+  shl(result, result, shift)
+  result = 0 -% result
+  result = result & 0xffffffff
+  goto store
+  ordinary:
+  invoke aac_qscale_sample(raw, mode, shift, round, factor, sign, result) ?
+  store:
+  invoke aac_dsp_store32(out, at, big, result) ?
+  at = at +% 4
+  drop(raw)
+  drop(result)
+  goto scale_loop
+  done:
+  next_seed = state
+  power = dot
+  energy = root
+  return

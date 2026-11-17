@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import kernel.vive
+
+# Q31 reflection coefficients become rounded Q26 LPC coefficients.
+fn tns_reflect(coefficient:word) -> out:word
+  let sign:word
+  sext(sign, coefficient, 32)
+  sign = 0 -% sign
+  sign = sign +% 16
+  sar(sign, sign, 5, 64)
+  out = sign & 0xffffffff
+  return
+
+fn tns_accumulate(acc x y subtract fused:word) -> out:word
+  let left right product:word
+  sext(left, x, 32)
+  sext(right, y, 32)
+  product = left *% right
+  product = product +% 0x2000000
+  sar(product, product, 26, 64)
+  guard subtract == 0 -> add_q, sub_q
+  sub_q:
+  product = acc -% product
+  goto narrow
+  add_q:
+  product = acc +% product
+  narrow:
+  out = product & 0xffffffff
+  return

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../vlc.vive
+
+fn aac_scale_vlc(edit data:bytes, edit pos cap:word, edit table:bytes, edit big:word) -> symbol:word
+  let root cache:word
+  root = 7
+  invoke aac_vlc_symbol(data, pos, cap, table, root, big, symbol, cache) ?
+  return

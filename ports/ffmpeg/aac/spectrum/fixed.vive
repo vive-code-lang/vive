@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import spectral.vive
+import ../qscale.vive
+
+private fn spectral_signed(edit out:mutbytes, edit at value:word, neg:word, edit big:word)
+  guard neg == 0 -> write, negative
+  negative:
+  value = 0 -% value
+  write:
+  value = value & 0xffffffff
+  invoke aac_dsp_store32(out, at, big, value) ?
+  return
+
+fn spectral_value(edit out:mutbytes, edit at:word, vectors:bytes, index center:word, edit neg:word, scale:word, edit big:word)
+  let value:word
+  value = index -% center
+  invoke spectral_signed(out, at, value, neg, big) ?
+  return
+
+fn spectral_raw(edit out:mutbytes, edit at:word, vectors cubes:bytes, edit index neg:word, escaped:word, edit big:word)
+  invoke spectral_signed(out, at, index, neg, big) ?
+  return
+
+fn spectral_finish_window(out:mutbytes, base length scale big:word)
+  return
+
+# The fixed decoder applies its 4/3 power before quarter-octave subband gain.
+# On overflow, the native diagnostic observes the complete powered span.
+fn aac_spectral_dequant_fixed(edit out:mutbytes, edit cubes:bytes, edit scale big:word) -> overflow:word
+  let i n raw sign0 mag idx power offset mode shift round c sign result:word
+  offset = 34
+  invoke aac_qscale_plan(scale, offset, mode, shift, round, c, sign) ?
+  n = out.len
+  i = 0
+  next:
+  guard i < n else done
+  invoke aac_dsp_load32(out, i, big, raw) ?
+  sar(sign0, raw, 31, 32)
+  mag = raw ^ sign0
+  mag = mag -% sign0
+  mag = mag & 8191
+  shl(idx, mag, 2)
+  invoke aac_dsp_load32(cubes, idx, big, power) ?
+  power = power ^ sign0
+  power = power -% sign0
+  guard mode == 3 -> preserve, scale_band
+  preserve:
+  result = power
+  goto store
+  scale_band:
+  invoke aac_qscale_sample(power, mode, shift, round, c, sign, result) ?
+  store:
+  result = result & 0xffffffff
+  invoke aac_dsp_store32(out, i, big, result) ?
+  i = i +% 4
+  drop(raw)
+  drop(power)
+  drop(result)
+  goto next
+  done:
+  overflow = 0
+  guard mode == 3 else finish
+  overflow = 1
+  finish:
+  return

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import predict.vive
+
+fn ltp_product(x y fraction:word) -> out:word
+  let a b product rounding bits:word
+  sext(a, x, 32)
+  sext(b, y, 32)
+  product = a *% b
+  bits = fraction -% 1
+  shl(rounding, 1, bits)
+  product = product +% rounding
+  sar(product, product, fraction, 64)
+  out = product & 0xffffffff
+  return
+
+fn ltp_sum(x y:word) -> out:word
+  out = x +% y
+  out = out & 0xffffffff
+  return

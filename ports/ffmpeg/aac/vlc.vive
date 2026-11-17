@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import config_bits.vive
+import dsp_words.vive
+
+# FFmpeg loads the containing 32-bit big-endian word, then removes the
+# preceding bits of the first byte. The low vacant bits remain zero.
+fn aac_vlc_cache(edit data:bytes, pos:word) -> cache:word
+  let at n stop shift raw peek width:word
+  shr(at, pos, 3)
+  n = data.len
+  stop = at +% 4
+  guard stop <= n -> full, tail
+  full:
+  raw = data.u32be[at]
+  goto shift_word
+  tail:
+  shl(peek, at, 3)
+  width = 32
+  invoke bsf_read_padded(data, peek, width, raw) ?
+  shift_word:
+  shift = pos & 7
+  shl(raw, raw, shift)
+  cache = raw & 0xffffffff
+  return
+
+# A table leaf supplies its packed symbol and the remaining signed-value
+# bits of the same cache. A subtable gets a fresh read at the capped cursor.
+fn aac_vlc_symbol(edit data:bytes, edit pos:word, cap:word, edit table:bytes, root:word, edit big:word) -> symbol:word, remaining:word
+  let width base cache shift index at code length:word
+  width = root
+  base = 0
+  lookup:
+  invoke aac_vlc_cache(data, pos, cache) ?
+  shift = 32 -% width
+  shr(index, cache, shift)
+  index = index +% base
+  shl(at, index, 1)
+  invoke aac_u16_at(table, at, big, code) ?
+  at = at +% 1
+  invoke aac_u16_at(table, at, big, length) ?
+  guard length < 32768 -> leaf, subtree
+  subtree:
+  pos = pos +% width
+  select.lt(pos, pos, cap, pos, cap)
+  width = 65536 -% length
+  base = code
+  drop(cache)
+  drop(code)
+  drop(length)
+  goto lookup
+  leaf:
+  pos = pos +% length
+  select.lt(pos, pos, cap, pos, cap)
+  shl(cache, cache, length)
+  remaining = cache & 0xffffffff
+  symbol = code
+  return

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import coupling.vive
+
+# Use this decoder's libm power and sign multiply in its current FP environment.
+private foreign trusted nounwind proc coupling_pow c ff_vive_aac_coupling_pow in scale:word gain:word sign:word value?:word ok = value err =
+
+fn cce_gain(edit scale gain sign:word) -> value:word, range:word
+  let result:word
+  invoke coupling_pow(scale, gain, sign, result) ?
+  value = result
+  range = 0
+  return

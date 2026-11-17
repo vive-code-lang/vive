@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../dsp_words.vive
+import layout.vive
+
+# Preserve native SIMD NaN payload and exception behavior by replaying the
+# original whole span before any value in that span has been changed.
+private fn stereo_finite(edit samples:bytes, edit big:word)
+  let i n raw exp:word
+  i = 0
+  n = samples.len
+  loop:
+  guard i < n else done
+  invoke aac_dsp_load32(samples, i, big, raw) ?
+  exp = raw & 0x7f800000
+  guard exp == 0x7f800000 -> special, next
+  next:
+  i = i +% 4
+  drop(raw)
+  goto loop
+  done:
+  return
+  special:
+  fail
+
+fn stereo_span(edit left right:mutbytes, intensity polarity raw_scale:word, edit big:word)
+  let i n x y:word, a b sum diff sign sf factor z:f32
+  invoke stereo_finite(left, big) ?
+  i = 0
+  n = left.len
+  guard intensity == 0 -> mid_start, scale
+  mid_start:
+  invoke stereo_finite(right, big) ?
+  mid:
+  guard i < n else done
+  invoke aac_dsp_load32(left, i, big, x) ?
+  invoke aac_dsp_load32(right, i, big, y) ?
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, y) ?
+  fp.sub(diff, a, b)
+  fp.add(sum, a, b)
+  fp.bits(x, sum)
+  fp.bits(y, diff)
+  invoke aac_dsp_store32(left, i, big, x) ?
+  invoke aac_dsp_store32(right, i, big, y) ?
+  i = i +% 4
+  drop(x)
+  drop(y)
+  goto mid
+  scale:
+  x = raw_scale & 0x7f800000
+  guard x == 0x7f800000 -> special, sign_bit
+  sign_bit:
+  guard polarity == 1 -> positive, negative
+  negative:
+  guard polarity == 0xffffffffffffffff else special
+  x = 0xbf800000
+  goto factor_bits
+  positive:
+  x = 0x3f800000
+  factor_bits:
+  fp.from_bits(sign, x) ?
+  fp.from_bits(sf, raw_scale) ?
+  fp.mul(factor, sign, sf)
+  drop(x)
+  is:
+  guard i < n else done
+  invoke aac_dsp_load32(left, i, big, x) ?
+  fp.from_bits(a, x) ?
+  fp.mul(z, a, factor)
+  fp.bits(y, z)
+  invoke aac_dsp_store32(right, i, big, y) ?
+  i = i +% 4
+  drop(x)
+  goto is
+  done:
+  return
+  special:
+  fail

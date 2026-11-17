@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../config_bits.vive
+import ../dsp_words.vive
+
+private fn tns_reflections(edit src:bytes, edit pos cap:word, edit table:bytes, edit width count:word, edit dst:mutbytes, edit at:word, fixed:word, edit big:word)
+  let code index value q fraction:word
+  fraction = 31
+  loop:
+  guard count == 0 -> done, coefficient
+  coefficient:
+  invoke m4a_read(src, pos, cap, width, code) ?
+  shl(index, code, 2)
+  invoke aac_dsp_load32(table, index, big, value) ?
+  guard fixed == 0 -> store, as_q31
+  as_q31:
+  invoke aac_table_qcoef(value, fraction, q) ?
+  value = q
+  drop(q)
+  store:
+  invoke aac_dsp_store32(dst, at, big, value) ?
+  at = at +% 4
+  count = count -% 1
+  drop(code)
+  drop(index)
+  drop(value)
+  goto loop
+  done:
+  return
+
+fn aac_tns_read(edit src:bytes, start:word, edit cap:word, windows short usac main_profile:word, edit fixed big:word, edit nfilts lengths orders directions coeffs:mutbytes, edit map0 map1 map2 map3:bytes) -> cursor:word, invalid:word, maximum:word
+  let w pos max_order bad width filt nf res at slot length order dir compress form coefficient_width:word
+  pos = start
+  w = 0
+  bad = 0
+  select.eq(max_order, main_profile, 0, 12, 20)
+  select.eq(max_order, short, 1, 7, max_order)
+  select.eq(max_order, usac, 1, 2147483647, max_order)
+  window:
+  guard w < windows else done
+  width = 2 -% short
+  invoke m4a_read(src, pos, cap, width, nf) ?
+  shl(at, w, 2)
+  invoke aac_dsp_store32(nfilts, at, big, nf) ?
+  guard nf == 0 -> next_window, resolution
+  resolution:
+  width = 1
+  invoke m4a_read(src, pos, cap, width, res) ?
+  filt = 0
+  filter:
+  guard filt < nf -> header, filters_done
+  header:
+  shl(slot, w, 2)
+  slot = slot +% filt
+  shl(at, slot, 2)
+  shl(width, short, 1)
+  width = 6 -% width
+  invoke m4a_read(src, pos, cap, width, length) ?
+  invoke aac_dsp_store32(lengths, at, big, length) ?
+  shl(width, short, 1)
+  width = 5 -% width
+  guard usac == 0 -> read_order, usac_order
+  usac_order:
+  width = 4 -% short
+  read_order:
+  invoke m4a_read(src, pos, cap, width, order) ?
+  guard order <= max_order -> write_order, reject
+  reject:
+  bad = order
+  order = 0
+  invoke aac_dsp_store32(orders, at, big, order) ?
+  goto done
+  write_order:
+  invoke aac_dsp_store32(orders, at, big, order) ?
+  guard order == 0 -> next_filter, polarity
+  polarity:
+  width = 1
+  invoke m4a_read(src, pos, cap, width, dir) ?
+  invoke aac_dsp_store32(directions, at, big, dir) ?
+  invoke m4a_read(src, pos, cap, width, compress) ?
+  coefficient_width = res +% 3
+  coefficient_width = coefficient_width -% compress
+  shl(form, compress, 1)
+  form = form +% res
+  at = slot *% 80
+  guard form == 0 -> table0, other
+  other:
+  guard form == 1 -> table1, high
+  high:
+  guard form == 2 -> table2, table3
+  table0:
+  invoke tns_reflections(src, pos, cap, map0, coefficient_width, order, coeffs, at, fixed, big) ?
+  goto after_coefficients
+  table1:
+  invoke tns_reflections(src, pos, cap, map1, coefficient_width, order, coeffs, at, fixed, big) ?
+  goto after_coefficients
+  table2:
+  invoke tns_reflections(src, pos, cap, map2, coefficient_width, order, coeffs, at, fixed, big) ?
+  goto after_coefficients
+  table3:
+  invoke tns_reflections(src, pos, cap, map3, coefficient_width, order, coeffs, at, fixed, big) ?
+  after_coefficients:
+  drop(dir)
+  drop(compress)
+  drop(coefficient_width)
+  drop(form)
+  next_filter:
+  drop(slot)
+  drop(length)
+  drop(order)
+  filt = filt +% 1
+  goto filter
+  filters_done:
+  drop(filt)
+  drop(res)
+  next_window:
+  drop(at)
+  drop(width)
+  drop(nf)
+  w = w +% 1
+  goto window
+  done:
+  cursor = pos
+  invalid = bad
+  maximum = max_order
+  return
