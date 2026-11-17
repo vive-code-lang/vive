@@ -612,7 +612,11 @@ def guardEdges : Compile Unit := do
     expect ";"
     for e in conditions.pop do guardPredicate e ["else",no.text]
     return ← branch conditions.back! yes.text no.text
-  let refusal ← if ← accept "else" then pure ["else",(← name).text] else pure ["?"]
+  let refusal ← if ← accept "else" then pure ["else",(← name).text] else do
+    let st ← get
+    if let some (target,depth) := st.recoveryLabel then
+      if depth == st.opened.length then pure ["else",target] else pure ["?"]
+    else pure ["?"]
   expect ";"
   for e in conditions do guardPredicate e refusal
 

@@ -357,8 +357,13 @@ mutual
     else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
-      expect "return"
-      let handler ← returnHandler t logical.get!
+      let handler ← if ← accept "goto" then do
+        let label ← name
+        expect ";"
+        pure label.text
+      else do
+        expect "return"
+        returnHandler t logical.get!
       modify fun s => {s with recoveryLabel := some (handler,s.opened.length)}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take

@@ -35,6 +35,36 @@ def observe(fn, *inputs):
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        provider = work / "pair.vive"
+        provider.write_text("mobile record Pair<K,V> key:K value:V\ntype PairOf<V> = Pair<word,V>\n")
+        caller = """import pair.vive
+places: word
+fn caller(val x) -> first second accepted
+  let pair:PairOf<word>
+  key = x
+  value = x ^ 255
+  pack(pair, ..)
+  on fail goto refused
+  with edit pair
+    pair.value = pair.value +% 1
+    guard x != 255
+  unpack(pair, first, second)
+  accepted = 1
+  return
+  refused:
+  unpack(pair, first, second)
+  accepted = 0
+"""
+        fn = export(work, caller, [WORD])
+        for x in (0, 255, 2**64-1):
+            assert observe(fn, x) == (x, ((x ^ 255)+1) % 2**64, x != 255)
+        # A public alias to a private representation does not expose its fields.
+        provider.write_text("private " + provider.read_text())
+        rejected = subprocess.run([CORE / ".lake/build/bin/vive", "check", work / "caller.vive"],
+                                  text=True, capture_output=True)
+        assert rejected.returncode == 1 and "unknown record 'PairOf'" in rejected.stderr, rejected.stderr
     for callee in ("observe", "observe_choice"):
         with tempfile.TemporaryDirectory() as directory:
             fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
