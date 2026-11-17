@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MOV video-track decision and ISO/QuickTime colour box writing.
+places: word
+arithmetic wrapping
+
+extern c icc_info job -> entry size = ff_vive_colr_profile
+extern c write_icc job entry = ff_vive_colr_emit_profile
+extern c put job width word = ff_vive_colr_put
+extern c tell job -> pos = ff_vive_colr_tell
+extern c close_atom job pos -> size = ff_vive_colr_close
+extern c write_log job inactive = ff_vive_colr_write_log
+extern c valid_mode job = ff_vive_colr_valid_mode
+
+fn mov_color_select job mode force prefer primaries transfer matrix -> emit favor
+  if mode == 0
+    if force != 0
+      write_log job 1 ?
+    return 0, 0
+  if primaries != 2 && transfer != 2 && matrix != 2 return 1, prefer
+  if force == 0
+    entry, size = icc_info(job)?
+    if entry == 0 return 0, 0
+  return 1, 1
+
+fn mov_color_write job mode prefer primaries transfer matrix range -> size
+  start = tell(job)?
+  if prefer != 0
+    entry, n = icc_info(job)?
+    if entry != 0
+      length = n + 12
+      put job 32 length ?
+      put job 32 0x636f6c72 ?                         # colr
+      put job 32 0x70726f66 ?                         # prof
+      write_icc job entry ?
+      return length
+    write_log job 0 ?
+  valid_mode job ?
+  put job 32 0 ?
+  put job 32 0x636f6c72 ?
+  if mode == 2
+    put job 32 0x6e636c78 ?                           # nclx
+  else
+    put job 32 0x6e636c63 ?                           # nclc
+  static for field in [primaries, transfer, matrix]
+    put job 16 field ?
+  if mode == 2
+    full = 0
+    if range == 2
+      full = 128
+    put job 8 full ?
+  return close_atom(job, start)?
