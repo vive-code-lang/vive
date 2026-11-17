@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio time-domain statistics, Copyright (c) 2009 Rob Sykes and 2013 Paul B Mahol.
+import window.vive
+import math.vive
+import state.vive
+import ../../../../core/std/ambient_f32.vive
+
+places: word
+arithmetic wrapping
+
+# The planar and packed inputs differ only in the first sample and stride.
+private fn sample_at src:bytes, offset kind big -> raw
+  if kind == 0 return Word(src.u16(big)[offset]?)
+  if kind == 1 || kind == 3 return Word(src.u32(big)[offset]?)
+  return Word(src.u64(big)[offset]?)
+
+private fn integer_sample raw kind -> integer
+  if kind == 0
+    sext integer raw 16
+    return
+  if kind == 1
+    sext integer raw 32
+    return
+  return raw
+
+private fn sample_level raw kind -> bits
+  if kind == 4 return raw
+  if kind == 3 return fwiden(raw)?
+  signed = integer_sample(raw, kind)?
+  return fi64(signed)?
+
+private fn normalized value kind -> result
+  if kind >= 3 return value
+  if kind == 0 return fdiv(value, 0x40dfffc000000000)?
+  if kind == 1 return fdiv(value, 0x41dfffffffc00000)?
+  return fdiv(value, 0x43e0000000000000)?
+
+# The f32 product occupies a float before C promotes it to the llrint
+# argument. Integer input supplies its original signed bit pattern.
+private fn bit_sample raw kind -> integer
+  if kind < 3 return integer_sample(raw,kind)?
+  if kind == 3
+    let x scale product:f32
+    fp.from_bits x raw ?
+    fp.from_bits scale 0x4f000000 ?
+    ambient_f32_mul x scale product ?
+    bits = product.bits
+    return frint32(bits)?
+  scaled = fmul(raw,0x43e0000000000000)?
+  return frint64(scaled)?
+
+private fn classify state:mutbytes, base raw kind
+  if kind < 3 return
+  magnitude = raw & 0x7fffffffffffffff
+  exponent = 0x7ff0000000000000
+  if kind == 3
+    magnitude = raw & 0x7fffffff
+    exponent = 0x7f800000
+  if magnitude > exponent
+    count = get_nb_nans(state,base)?
+    stored = count + 1
+    put_nb_nans state base stored ?
+    return
+  if magnitude == exponent
+    count = get_nb_infs(state,base)?
+    stored = count + 1
+    put_nb_infs state base stored ?
+    return
+  if magnitude && (magnitude & exponent) == 0
+    count = get_nb_denormals(state,base)?
+    stored = count + 1
+    put_nb_denormals state base stored ?
+
+private fn minmax state:mutbytes, base d
+  lo = get_min(state,base)?
+  hi = get_max(state,base)?
+  below = flt(d,lo)?
+  above = flt(hi,d)?
+  if below
+    put_min state base d ?
+  if above
+    put_max state base d ?
+
+# Runs of a minimum or maximum contribute their squared length just after
+# the run ends. An outstanding run stays open across incoming frames.
+private fn extrema state:mutbytes, base d nd last
+  static for (read_bound, write_bound, write_norm, read_run, write_run, read_runs, write_runs, read_count, write_count, lower) in [
+    (get_min, put_min, put_nmin, get_min_run, put_min_run, get_min_runs, put_min_runs, get_min_count, put_min_count, true),
+    (get_max, put_max, put_nmax, get_max_run, put_max_run, get_max_runs, put_max_runs, get_max_count, put_max_count, false)
+  ]
+    old = read_bound(state,base)?
+    static if lower
+      replaces = flt(d,old)?
+    static if !lower
+      replaces = flt(old,d)?
+    if replaces
+      write_bound state base d ?
+      write_norm state base nd ?
+      write_run state base 0x3ff0000000000000 ?
+      write_runs state base 0 ?
+      write_count state base 1 ?
+    else
+      equal = feq(d,old)?
+      if equal
+        occurrences = read_count(state,base)?
+        stored = occurrences + 1
+        write_count state base stored ?
+        repeated = feq(d,last)?
+        next = 0x3ff0000000000000
+        if repeated
+          previous = read_run(state,base)?
+          next = fadd(previous,next)?
+        write_run state base next ?
+      else
+        completed = feq(last,old)?
+        if completed
+          previous = read_run(state,base)?
+          collected = read_runs(state,base)?
+          next = fmadd(previous,previous,collected)?
+          write_runs state base next ?
+
+private fn update state history maxima:mutbytes, base window mult d nd integer
+  last = get_last(state,base)?
+  abs_d = ffabs(d)?
+  peak = get_abs_peak(state,base)?
+  higher = flt(peak,abs_d)?
+  if higher
+    put_abs_peak state base abs_d ?
+    put_abs_peak_count state base 1 ?
+  else
+    same = feq(peak,abs_d)?
+    if same
+      n = get_abs_peak_count(state,base)?
+      stored = n + 1
+      put_abs_peak_count state base stored ?
+  extrema state base d nd last ?
+  zero = feq(d,0)?
+  if !zero
+    nonzero = get_min_non_zero(state,base)?
+    smaller = flt(abs_d,nonzero)?
+    if smaller
+      put_min_non_zero state base abs_d ?
+    old = get_last_non_zero(state,base)?
+    positive = flt(0,d)?
+    old_positive = flt(0,old)?
+    if positive != old_positive
+      runs = get_zero_runs(state,base)?
+      stored = runs + 1
+      put_zero_runs state base stored ?
+    put_last_non_zero state base d ?
+  sum = get_sigma_x(state,base)?
+  sum = fadd(sum,nd)?
+  put_sigma_x state base sum ?
+  sum2 = get_sigma_x2(state,base)?
+  sum2 = fmadd(nd,nd,sum2)?
+  put_sigma_x2 state base sum2 ?
+  avg = get_avg_sigma_x2(state,base)?
+  gain = fsub(0x3ff0000000000000,mult)?
+  weighted = fmul(gain,nd)?
+  weighted = fmul(weighted,nd)?
+  avg = fmadd(avg,mult,weighted)?
+  put_avg_sigma_x2 state base avg ?
+  previous_missing = fnan(last)?
+  if !previous_missing
+    delta = fsub(d,last)?
+    mag = fabs(delta)?
+    low = get_min_diff(state,base)?
+    high = get_max_diff(state,base)?
+    low = fmin(low,mag)?
+    high = fmax(high,mag)?
+    put_min_diff state base low ?
+    put_max_diff state base high ?
+    delta_sum = get_diff1_sum(state,base)?
+    delta_sum = fadd(delta_sum,mag)?
+    put_diff1_sum state base delta_sum ?
+    delta2 = get_diff1_sum_x2(state,base)?
+    delta2 = fmadd(delta,delta,delta2)?
+    put_diff1_sum_x2 state base delta2 ?
+    previous = get_lasti(state,base)?
+    changed = get_mask3(state,base)?
+    stored = changed | (integer ^ previous)
+    put_mask3 state base stored ?
+  magnitude = integer
+  if integer >> 63
+    magnitude = 0 - integer
+  a = get_mask0(state,base)?
+  b = get_mask1(state,base)?
+  c = get_mask2(state,base)?
+  stored = a | magnitude
+  put_mask0 state base stored ?
+  stored = b | integer
+  put_mask1 state base stored ?
+  stored = c & integer
+  put_mask2 state base stored ?
+  put_lasti state base integer ?
+  put_last state base d ?
+  n = get_nb_samples(state,base)?
+  if n >= window
+    low = get_min_sigma_x2(state,base)?
+    high = get_max_sigma_x2(state,base)?
+    low = fmin(low,avg)?
+    high = fmax(high,avg)?
+    put_min_sigma_x2 state base low ?
+    put_max_sigma_x2 state base high ?
+  stored = n + 1
+  put_nb_samples state base stored ?
+  astats_window state history maxima base window nd n ?
+
+fn astats_samples src:bytes, state history maxima:mutbytes, first step count kind window mult flags big
+  offset = first
+  # The original min/max/peak-only worker updates no counters or histograms.
+  min_max_peak = 2 | 4 | 128
+  full = flags & (0xffffffff ^ min_max_peak)
+  for i in 0..count
+    raw = sample_at(src,offset,kind,big)?
+    d = sample_level(raw,kind)?
+    if full
+      nd = normalized(d,kind)?
+      integer = bit_sample(raw,kind)?
+      update state history maxima 0 window mult d nd integer ?
+      classify state 0 raw kind ?
+    else
+      minmax state 0 d ?
+    offset += step
+  if !full
+    static for (read_bound, write_norm) in [(get_min,put_nmin),(get_max,put_nmax)]
+      bound = read_bound(state,0)?
+      bound = normalized(bound,kind)?
+      write_norm state 0 bound ?

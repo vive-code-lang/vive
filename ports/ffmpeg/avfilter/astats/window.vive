@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio statistics, Copyright (c) 2009 Rob Sykes, 2013 Paul B Mahol.
+import state.vive
+import math.vive
+import ../../../../core/std/bit_count.vive
+
+places: word
+arithmetic wrapping
+
+fn astats_depth width m0 m1 m2 m3 -> d0 d1 d2 d3
+  active = 0xffffffffffffffff >> (64 - width)
+  a = bits_count_ones(m0 & active)?
+  b = bits_count_ones(m1 & active)?
+  c = width - min(width, ctz(m1 & (m2 ^ 0xffffffffffffffff)))
+  d = bits_count_ones(m3 & active)?
+  return a, b, c, d
+
+# Preserve the native multiply/add expression used for each entropy term.
+private ambient entropy_term f64.native_expr x0 + x1 * log2(x1)
+
+fn astats_entropy state:bytes, base count -> bits
+  total = fu64(count)?
+  let accumulated probability next:f64
+  fp.from_bits accumulated 0
+  for index in 0..8192
+    bucket = get_bucket(state, base, index)?
+    if bucket || !count
+      population = fu64(bucket)?
+      entry = fdiv(population, total)?
+      above = flt(0x3e45798ee2308c3a, entry)?
+      if above
+        fp.from_bits probability entry
+        invoke entropy_term accumulated probability next ?
+        accumulated = next
+        drop next, probability
+  negated = accumulated.bits
+  negated ^= 0x8000000000000000
+  return fdiv(negated, 0x402a000000000000)?
+
+private fn previous pos length -> index
+  if !pos return length - 1
+  return pos - 1
+
+private fn following pos length -> index
+  next = pos + 1
+  if next == length return 0
+  return next
+
+# front holds the largest absolute sample, back holds the newest candidate.
+# Retired entries lie outside the active arc. A value at least as large as
+# the front discards the complete arc and reuses its back slot.
+private fn window_peak state maxima:mutbytes, base window nd outgoing -> peak
+  front = get_sorted_front(state, base)?
+  back = get_sorted_back(state, base)?
+  top = maxima.u64le[front * 8]?
+  empty = 0
+  if front == back && top == 0xbff0000000000000
+    empty = 1
+  ax = fabs(nd)?
+  if !empty
+    expired = fabs(outgoing)?
+    same = feq(expired, top)?
+    if same
+      if back != front
+        front = previous(front, window)?
+      empty = front == back
+    if !empty
+      top = maxima.u64le[front * 8]?
+      dominates = fle(top, ax)?
+      if dominates
+        front = back
+        empty = 1
+  while !empty
+    value = maxima.u64le[back * 8]?
+    remove = fle(value, ax)?
+    if !remove
+      back = previous(back, window)?
+      goto insert
+    if back == front
+      goto insert
+    back = following(back, window)?
+  insert:
+  maxima.u64le[back * 8] = ax
+  put_sorted_front state base front ?
+  put_sorted_back state base back ?
+  return Word(maxima.u64le[front * 8])
+
+# Keep clipping and scaling in the same native expression. The FP minimum and
+# maximum operations distinguish a quiet NaN from a signaling NaN on AArch64.
+private ambient bucket_position f64.native_expr fmin(fmax(fabs(x0), bits(0)), bits(0x3ff0000000000000)) * bits(0x40bfff0000000000)
+
+private fn histogram_index nd -> index
+  let sample scaled:f64
+  fp.from_bits sample nd
+  invoke bucket_position sample scaled ?
+  return frint64(scaled.bits)?
+
+fn astats_window state history maxima:mutbytes, base window nd count
+  pos = get_win_pos(state, base)?
+  at = pos * 8
+  outgoing = history.u64le[at]?
+  history.u64le[at] = nd
+  pos = following(pos, window)?
+  put_win_pos state base pos ?
+  index = histogram_index(nd)?
+  previous_count = get_bucket(state, base, index)?
+  next_count = previous_count + 1
+  put_bucket state base index next_count ?
+  candidate = window_peak(state, maxima, base, window, nd, outgoing)?
+  if count + 1 < window return
+  prior = get_noise_floor(state, base)?
+  missing = fnan(prior)?
+  if !missing
+    below = flt(candidate, prior)?
+    if !below
+      same = feq(candidate, prior)?
+      if same
+        hits = get_noise_floor_count(state, base)?
+        hits += 1
+        put_noise_floor_count state base hits ?
+      return
+  put_noise_floor state base candidate ?
+  put_noise_floor_count state base 1 ?

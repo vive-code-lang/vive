@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The filter inherits the embedding application's floating environment. The
+# word interface transports IEEE encodings without changing a sample's bits.
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+
+static for (name,run) in [(fadd,ambient_f64_add),(fsub,ambient_f64_sub),(fmul,ambient_f64_mul),(fdiv,ambient_f64_div)]
+  fn name x y -> result
+    let a b c:f64
+    fp.from_bits a x
+    fp.from_bits b y
+    run a b c ?
+    return c.bits
+
+private ambient multiply_add f64.mul_add
+fn fmadd x y z -> result
+  let a b c d:f64
+  fp.from_bits a x
+  fp.from_bits b y
+  fp.from_bits c z
+  invoke multiply_add a b c d ?
+  return d.bits
+
+private ambient below f64.lt
+private ambient at_most f64.le
+private ambient equal_value f64.eq
+static for (name,run) in [(flt,below),(fle,at_most),(feq,equal_value)]
+  fn name x y -> result
+    let a b:f64
+    fp.from_bits a x
+    fp.from_bits b y
+    invoke run a b result ?
+
+fn fmin x y -> result
+  below = flt(y,x)?
+  if below return y
+  return x
+
+fn fmax x y -> result
+  above = flt(y,x)?
+  if above return x
+  return y
+
+fn fabs x -> result = x & 0x7fffffffffffffff
+fn fneg x -> result = x ^ 0x8000000000000000
+fn fnan x -> result = (x & 0x7fffffffffffffff) > 0x7ff0000000000000
+
+# FFABS is a comparison and conditional negation, including signed zero.
+fn ffabs x -> result
+  positive = fle(0,x)?
+  if positive return x
+  return fneg(x)?
+
+static for (name,run) in [(fu64,ambient_f64_from_u64),(fi64,ambient_f64_from_i64)]
+  fn name raw -> result
+    let d:f64
+    run raw d ?
+    return d.bits
+
+fn fwiden raw -> result
+  let a:f32, b:f64
+  fp.from_bits a raw ?
+  ambient_f64_from_f32 a b ?
+  return b.bits
+
+fn fnarrow raw -> result
+  let a b:f64, n:f32
+  fp.from_bits a raw
+  ambient_f32_from_f64 a n ?
+  ambient_f64_from_f32 n b ?
+  return b.bits
+
+# llrint also assigns a platform result to out-of-range values. The checked
+# conversion can refuse them on targets without a matching native instruction.
+extern c libc_rint64 bits -> integer = vst_llrint
+
+fn frint64 raw -> integer
+  let x:f64
+  fp.from_bits x raw
+  native_f64_rint_i64 x integer else library
+  return
+  library:
+  libc_rint64 raw integer ?
+
+fn frint32 raw -> integer
+  let x:f32
+  fp.from_bits x raw ?
+  native_f32_rint_i64 x integer else library
+  return
+  library:
+  wide = fwiden(raw)?
+  libc_rint64 wide integer ?
+
+fn ftrunc64 raw -> integer
+  let x:f64
+  fp.from_bits x raw
+  ambient_f64_trunc_i64 x integer ?
+
+static for (name,leaf,op) in [
+  (fsqrt,square_root,sqrt),(flog2,log_base2,log2),
+  (flog10,log_base10,log10),(fexp,exponential,exp)
+]
+  private ambient leaf f64.native_expr op(x0)
+  fn name raw -> bits
+    let x y:f64
+    fp.from_bits x raw
+    invoke leaf x y ?
+    return y.bits

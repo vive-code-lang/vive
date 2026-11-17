@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import state.vive
+import math.vive
+
+places: word
+arithmetic wrapping
+
+fn astats_config time rate -> window mult stride
+  frequency = fu64(rate)?
+  ticks = fmadd(time,frequency,0x3fe0000000000000)?
+  ticks = fmax(ticks,0x3ff0000000000000)?
+  size = ftrunc64(ticks)?
+  decay = fdiv(0xbff0000000000000,time)?
+  decay = fdiv(decay,frequency)?
+  weight = fexp(decay)?
+  storage = astats_record_size()?
+  return size, weight, storage
+
+resource StatisticsFrame shell:word
+places owned:StatisticsFrame
+
+extern c reset_channel job channel = vst_reset_channel
+extern c execute job jobs = vst_execute
+extern c progress job used frames = vst_progress
+extern c metadata job = vst_metadata
+extern c visit_channel job channel = vst_visit_channel
+extern c release_frame raw = vst_release
+extern c send_frame job raw -> status = vst_send
+
+fn astats_reset_graph job channels
+  for channel in 0..channels
+    reset_channel job channel ?
+
+fn astats_slice job index jobs channels
+  first = channels * index / jobs
+  stop = channels * (index + 1) / jobs
+  for channel in first..stop
+    visit_channel job channel ?
+
+private fn discard take owned
+  unpack owned raw
+  release_frame raw either
+
+private fn forward job take owned -> status
+  unpack owned raw
+  send_frame job raw status ?
+
+fn astats_frame job raw channels threads samples reset frames used emit -> status
+  shell = raw
+  let owned
+  pack owned shell
+  next = frames
+  if reset
+    if next >= reset
+      astats_reset_graph job channels else abort
+      next = 0
+    next += 1
+  seen = used
+  if samples
+    seen = 1
+  progress job seen next else abort
+  jobs = min(channels,threads)
+  execute job jobs else abort
+  if emit
+    metadata job else abort
+  forward job owned status ?
+  return
+  abort:
+  discard owned either
+  fail
