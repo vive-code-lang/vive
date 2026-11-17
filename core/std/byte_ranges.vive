@@ -25,9 +25,8 @@ fn byte_move(edit data, src dst count)
   static for field in [src, dst]
     guard field <= n, count <= (n - field)
   guard src != dst, count != 0 else done
-  guard count != 8 else word
-  guard count == 4 -> half, direction
-  word:
+  if count != 8
+    guard count == 4 -> half, direction
   value = data.u64le[src]
   data.u64le[dst] = value
   return
@@ -88,13 +87,12 @@ fn byte_fill(edit data, first count value)
 fn byte_repeat_prefix(edit data, prefix)
   size = data.len
   guard prefix <= size
-  guard size != 0 else done
-  guard 0 < prefix
-  filled = prefix
-  while filled < size
-    count = size - filled
-    if count > filled
-      count = filled
-    invoke byte_move(data, 0, filled, count) ?
-    filled += count
-  done:
+  if size != 0
+    guard 0 < prefix
+    filled = prefix
+    while filled < size
+      count = size - filled
+      if count > filled
+        count = filled
+      invoke byte_move(data, 0, filled, count) ?
+      filled += count

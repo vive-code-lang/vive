@@ -54,9 +54,8 @@ fn ascii_signed(src:bytes, start radix) -> next value overflow
   bytes.load(c, src, pos) else scanned
   invoke ascii_radix_digit(c, digit) else scanned
   guard digit < radix else scanned
-  guard n >= high else append
-  guard n == high, digit <= low else saturate
-  append:
+  if n >= high
+    guard n == high, digit <= low else saturate
   n = n * radix + digit
   goto advance
   saturate:

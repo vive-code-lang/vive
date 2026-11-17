@@ -7,13 +7,11 @@ places data:slice<Utf16Unit>
 
 private fn read_utf16_unit(edit data, val index) -> value
   let unit:ref<Utf16Unit>
-  slice.get(unit, data, index) else absent
-  invoke utf16_unit_read(unit, value) else refused
-  drop(unit)
-  return
-  refused:
-  drop(unit)
-  absent:
+  if try slice.get(unit, data, index)
+    if try invoke utf16_unit_read(unit, value)
+      drop(unit)
+      return
+    drop(unit)
   fail
 
 arithmetic wrapping

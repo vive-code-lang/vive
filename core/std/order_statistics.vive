@@ -225,11 +225,10 @@ fn vector_sort_unstable<T>(edit vec)
   buffer.len(end, vec)
   handled = 0
   invoke order_single_run(..) ?
-  guard handled == 0 else done
-  width = end
-  depth = 0
-  while width > 1
-    width >>= 1
-    depth +%= 2
-  invoke order_sort_range(..) ?
-  done:
+  if handled == 0
+    width = end
+    depth = 0
+    while width > 1
+      width >>= 1
+      depth +%= 2
+    invoke order_sort_range(..) ?

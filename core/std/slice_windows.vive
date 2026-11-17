@@ -15,12 +15,10 @@ fn slice_windows<T>(edit data, width) -> iter
   guard 0 < width
   slice.len(n, data)
   first = 0
-  guard width <= n else empty
-  end = n - width + 1
-  goto build
-  empty:
-  end = 0
-  build:
+  if width <= n
+    end = n - width + 1
+  else
+    end = 0
   size = width
   pack(iter, first, end, size)
 

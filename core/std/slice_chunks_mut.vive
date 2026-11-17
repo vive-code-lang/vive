@@ -117,10 +117,9 @@ fn slice_chunks_exact_mut_next_back<P,T>(edit iter, edit state)
 
 fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
   chunks = &iter.chunks
-  invoke slice_chunks_mut_len(chunks, length) else refused
-  drop(chunks)
-  return
-  refused:
+  if try invoke slice_chunks_mut_len(chunks, length)
+    drop(chunks)
+    return
   drop(chunks)
   fail
 

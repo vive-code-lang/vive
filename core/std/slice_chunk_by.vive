@@ -45,10 +45,9 @@ fn slice_chunk_by_probe<T>(edit data, take scan) -> probe:GroupProbe<T>@data, le
     guard stopped == 0, first < cut, cut < end else finished
     prev = cut - 1
     slice.get(left, data, prev) else finished
-    slice.get(right, data, cut) else release
-    pack(probe, ..)
-    return
-    release:
+    if try slice.get(right, data, cut)
+      pack(probe, ..)
+      return
     drop(left)
     finished:
     fail

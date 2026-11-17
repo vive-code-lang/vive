@@ -59,9 +59,8 @@ places dst:mutbytes
 # any byte. The fast path copies all tightly packed rows in one operation.
 fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) -> copied
   let n
-  guard width != 0 else empty
-  guard rows == 0 else views
-  empty:
+  if width != 0
+    guard rows == 0 else views
   return 0
   views:
   left = prefix.len

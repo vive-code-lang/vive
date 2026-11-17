@@ -29,14 +29,12 @@ fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:
   field = &edit.stop
   ref.word(stop, field)
   drop(field)
-  guard pos < stop else done
-  vec = &edit.vec
-  buffer.borrow(item, vec, pos) else absent
-  drop(vec)
-  return
-  absent:
-  drop(vec)
-  done:
+  if pos < stop
+    vec = &edit.vec
+    if try buffer.borrow(item, vec, pos)
+      drop(vec)
+      return
+    drop(vec)
   fail
 
 fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
@@ -54,9 +52,8 @@ fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
 fn vector_extend_within_finish<T>(take edit) -> vec ! edit
   let pos stop
   unpack(edit, vec, pos, stop)
-  guard pos == stop else partial
-  return
-  partial:
+  if pos == stop
+    return
   pack(edit, vec, pos, stop)
   fail
 

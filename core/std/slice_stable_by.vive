@@ -20,9 +20,8 @@ private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper)
   guard lo < hi else done
   mid = lo +% (hi -% lo >> 1)
   invoke slice_order_code_at<P,T>(.., mid, pivot, order) ?
-  guard order != 0 else after
-  guard order == 1, upper == 1 else before
-  after:
+  if order != 0
+    guard order == 1, upper == 1 else before
   drop(order)
   lo = mid +% 1
   goto next
@@ -491,14 +490,13 @@ private fn cached_word_indices(edit keys) -> p
       dst = src
       src = at
     shift += 8
-  guard src != 0 else done
-  i = 0
-  while i < n
-    at = src + i
-    owner.load(index, p, at) else release
-    owner.store(p, i, index) else release
-    i += 1
-  done:
+  if src != 0
+    i = 0
+    while i < n
+      at = src + i
+      owner.load(index, p, at) else release
+      owner.store(p, i, index) else release
+      i += 1
   return
   release:
   drop(p)

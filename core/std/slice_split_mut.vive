@@ -40,10 +40,9 @@ static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
 private fn split_mut_test<P,T>(edit view:slice<T>, edit policy, at) -> yes
   let item:ref<T>
   slice.get(item, view, at) ?
-  invoke split_mut_separator(policy, item, yes) else held
-  drop(item)
-  return
-  held:
+  if try invoke split_mut_separator(policy, item, yes)
+    drop(item)
+    return
   drop(item)
   fail
 
@@ -79,9 +78,8 @@ private fn split_mut_take<P,T>(edit data, edit policy, edit bounds:MutableSplitB
   with edit bounds as first end left rev incl capped
     guard left != 0 else refused
     span = end - first
-    guard incl != 0 else limit
-    guard span != 0 else refused
-    limit:
+    if incl != 0
+      guard span != 0 else refused
     select.eq(last, left, 1, capped, 0)
     guard last != 1 else whole
     # The bounded iterator spends one attempt even if its predicate refuses.

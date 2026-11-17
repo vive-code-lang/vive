@@ -41,9 +41,8 @@ sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K d
 
 fn btree_set_replace<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetReplace<K> ! key
   let vacant:BTreeVacant<K,word>, old:K, unit
-  invoke btree_replace_or_vacant(set.map, key, old, vacant) else insert
-  return Displaced(move old)
-  insert:
+  if try invoke btree_replace_or_vacant(set.map, key, old, vacant)
+    return Displaced(move old)
   unit = 0
   invoke btree_vacant_insert(vacant, unit, set.map) else refused
   return Inserted()
@@ -329,9 +328,8 @@ private fn set_relation<K>(edit left right:ref<BTreeSet<K>>, want) -> yes
   guard n != 0 else satisfied
   if m == 0
     guard want == 0 -> satisfied, failed
-  guard m < n else bounds
-  guard want != 1 else failed
-  bounds:
+  if m < n
+    guard want != 1 else failed
   invoke set_relation_bounds(..) ?
   if decision != 2
     yes = decision
@@ -440,11 +438,10 @@ private fn set_side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@
   let inner other:BTreeReadCursor<K,word>@map
   map = &set.map
   unpack(side, inner)
-  invoke btree_read_try_clone(map, inner, other) else refused
-  pack(copy, other)
-  pack(side, inner)
-  return
-  refused:
+  if try invoke btree_read_try_clone(map, inner, other)
+    pack(copy, other)
+    pack(side, inner)
+    return
   pack(side, inner)
   fail
 
@@ -511,10 +508,9 @@ private fn set_algebra_open<K>(edit a b, request) -> cursor
   select.lt(left_active, mode, 10, 0, 1)
   start:
   invoke set_side_open(a, left_active, left) ?
-  invoke set_side_open(b, right_active, right) else bad_left
-  pack(cursor, ..)
-  return
-  bad_left:
+  if try invoke set_side_open(b, right_active, right)
+    pack(cursor, ..)
+    return
   drop(left)
   fail
 
@@ -599,14 +595,12 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
 private fn set_head_order<K>(edit a b, edit left:SetAlgebraSide<K>@a, edit right:SetAlgebraSide<K>@b, edit order)
   let x y:ref<K>
   peek = 0
-  invoke set_side_key(a, left, peek, x) else right_only
-  invoke set_side_key(b, right, peek, y) else left_only
-  ref.cmp(order, x, y)
-  return
-  left_only:
-  order = 3
-  return
-  right_only:
+  if try invoke set_side_key(a, left, peek, x)
+    if try invoke set_side_key(b, right, peek, y)
+      ref.cmp(order, x, y)
+      return
+    order = 3
+    return
   invoke set_side_key(b, right, peek, y) ?
   order = 4
 
@@ -712,20 +706,18 @@ private record SetRetainVisit<K> pos:BTreeReadVisit<K,word>
 fn btree_set_retain<K>(take set:BTreeSet<K>) -> scan ! set
   let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
   unpack(set, tree)
-  invoke btree_retain(tree, inner) else refused
-  pack(scan, inner)
-  return
-  refused:
+  if try invoke btree_retain(tree, inner)
+    pack(scan, inner)
+    return
   pack(set, tree)
   fail
 
 fn btree_set_retain_next<K>(take scan) -> visit ! scan
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   unpack(scan, inner)
-  invoke btree_retain_read_next(inner, pos) else finished
-  pack(visit, pos)
-  return
-  finished:
+  if try invoke btree_retain_read_next(inner, pos)
+    pack(visit, pos)
+    return
   pack(scan, inner)
   fail
 
@@ -736,32 +728,29 @@ fn btree_set_retain_key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visi
 fn btree_set_retain_keep<K>(take visit) -> scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   unpack(visit, pos)
-  invoke btree_retain_read_keep(pos, inner) else refused
-  pack(scan, inner)
-  return
-  refused:
+  if try invoke btree_retain_read_keep(pos, inner)
+    pack(scan, inner)
+    return
   pack(visit, pos)
   fail
 
 fn btree_set_retain_remove<K>(take visit) -> key:K, scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit
   unpack(visit, pos)
-  invoke btree_retain_read_take(pos, pair, inner) else refused
-  unpack(pair, key, unit)
-  drop(unit)
-  pack(scan, inner)
-  return
-  refused:
+  if try invoke btree_retain_read_take(pos, pair, inner)
+    unpack(pair, key, unit)
+    drop(unit)
+    pack(scan, inner)
+    return
   pack(visit, pos)
   fail
 
 fn btree_set_retain_finish<K>(take scan) -> set:BTreeSet<K> ! scan
   let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
   unpack(scan, inner)
-  invoke btree_retain_finish(inner, tree) else refused
-  pack(set, tree)
-  return
-  refused:
+  if try invoke btree_retain_finish(inner, tree)
+    pack(set, tree)
+    return
   pack(scan, inner)
   fail
 
@@ -776,11 +765,10 @@ fn btree_set_append<K>(edit set other:BTreeSet<K>)
   let tree source:BTreeMap<K,word>
   unpack(set, tree)
   unpack(other, source)
-  invoke btree_append(tree, source) else refused
-  pack(set, tree)
-  pack(other, source)
-  return
-  refused:
+  if try invoke btree_append(tree, source)
+    pack(set, tree)
+    pack(other, source)
+    return
   pack(set, tree)
   pack(other, source)
   fail

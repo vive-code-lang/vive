@@ -68,12 +68,11 @@ private fn octet_at(edit part, val index) -> value
 fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
   let cell:ref<u8>, value:u8
   data = &vec.data
-  buffer.borrow(cell, data, index) else held
-  ref.u8(value, cell)
-  drop cell, data
-  u8.to_word(byte, value)
-  return
-  held:
+  if try buffer.borrow(cell, data, index)
+    ref.u8(value, cell)
+    drop cell, data
+    u8.to_word(byte, value)
+    return
   drop(data)
   fail
 
@@ -196,14 +195,13 @@ fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted seco
     pos = count - 1
     select.eq(pos, reverse, 0, 0, pos)
     slice.read(value, part, pos, u8) else held
-    guard value != wanted else edge
-    guard count != 1 else held
-    drop(value)
-    pos = count - 2
-    select.eq(pos, reverse, 0, 1, pos)
-    slice.read(value, part, pos, u8) else held
-    guard value == wanted else distant
-    edge:
+    if value != wanted
+      guard count != 1 else held
+      drop(value)
+      pos = count - 2
+      select.eq(pos, reverse, 0, 1, pos)
+      slice.read(value, part, pos, u8) else held
+      guard value == wanted else distant
     at = pos
     goto found
     distant:
@@ -266,15 +264,13 @@ arithmetic wrapping
 fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
   let size prefix, part
   size = byte_vector_len(edit vec)?
-  guard start <= size else refused
-  count = size - start
-  invoke byte_vector_slice(vec, start, ..) ?
-  invoke byte_slice_ascii_prefix(..) else held
-  drop(part)
-  return start + prefix
-  held:
-  drop(part)
-  refused:
+  if start <= size
+    count = size - start
+    invoke byte_vector_slice(vec, start, ..) ?
+    if try invoke byte_slice_ascii_prefix(..)
+      drop(part)
+      return start + prefix
+    drop(part)
   fail
 
 fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
@@ -347,11 +343,10 @@ fn byte_vector_shrink_to(edit vec, val minimum)
   with edit vec as data cap
     buffer.len(size, data)
     target = max(size, minimum)
-    guard target < cap else done
-    invoke rounded_capacity(target, physical) ?
-    buffer.shrink_to(data, physical) ?
-    cap = target
-    done:
+    if target < cap
+      invoke rounded_capacity(target, physical) ?
+      buffer.shrink_to(data, physical) ?
+      cap = target
 
 signature vector_signature(edit vec, val first stop)
 fn byte_vector_extend_within: vector_signature

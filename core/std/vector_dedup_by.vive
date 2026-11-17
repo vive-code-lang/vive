@@ -17,10 +17,9 @@ places pair:VectorDedupPair<T>
 fn vector_dedup_by<T>(take vec) -> scan ! vec
   let cursor:compact<T>, earlier
   compact.open(cursor, vec)
-  compact.next(cursor, earlier) else empty
-  pack(scan, ..)
-  return
-  empty:
+  if try compact.next(cursor, earlier)
+    pack(scan, ..)
+    return
   invoke compact_finish(cursor, vec) either
   fail
 
@@ -75,11 +74,10 @@ private fn vector_equal_projected_keys<P,S,T,K>(edit policy, edit settlement, ed
   invoke project_vector_dedup_key(policy, earlier, b) else first_only
   left = &a
   right = &b
-  invoke equal_vector_dedup_keys(settlement, left, right, equal) else comparison_refused
-  invoke settle_vector_dedup_value(settlement, b) else first_only
-  invoke settle_vector_dedup_value(settlement, a) ?
-  return equal
-  comparison_refused:
+  if try invoke equal_vector_dedup_keys(settlement, left, right, equal)
+    invoke settle_vector_dedup_value(settlement, b) else first_only
+    invoke settle_vector_dedup_value(settlement, a) ?
+    return equal
   invoke settle_vector_dedup_value(settlement, b) -> first_only, first_only
   first_only:
   invoke settle_vector_dedup_value(settlement, a) either
@@ -143,10 +141,9 @@ fn vector_dedup_by_with_settlement<P,S,T>(edit vec, edit policy, edit settlement
 fn vector_dedup_by_with<P,T>(edit vec, edit policy)
   let settlement:ImplicitDedupSettlement
   pack(settlement)
-  invoke vector_dedup_by_with_settlement(..) else refused
-  drop(settlement)
-  return
-  refused:
+  if try invoke vector_dedup_by_with_settlement(..)
+    drop(settlement)
+    return
   drop(settlement)
   fail
 

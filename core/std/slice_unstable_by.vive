@@ -15,14 +15,13 @@ private fn child_sift<P,T>(edit child, edit policy, val base start stop)
   best = at <<% 1
   best +%= 1
   other = best +% 1
-  guard other < stop else compare_parent
-  chosen_pos = base +% best
-  other_pos = base +% other
-  invoke slice_order_code_at(.., chosen_pos, other_pos, order) ?
-  if order == 0
-    best = other
-  drop(order)
-  compare_parent:
+  if other < stop
+    chosen_pos = base +% best
+    other_pos = base +% other
+    invoke slice_order_code_at(.., chosen_pos, other_pos, order) ?
+    if order == 0
+      best = other
+    drop(order)
   parent_pos = base +% at
   chosen_pos = base +% best
   invoke slice_order_code_at(.., parent_pos, chosen_pos, order) ?
@@ -65,13 +64,12 @@ private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -
   invoke slice_order_code_at(.., j, before, order) ?
   if order == 0
     drop(order)
-    guard probing != 0 else swap
-    progress = i - base
-    available = order_repair_credit(progress)?
-    guard moved < available else stopped
-    drop(available)
-    moved += 1
-    swap:
+    if probing != 0
+      progress = i - base
+      available = order_repair_credit(progress)?
+      guard moved < available else stopped
+      drop(available)
+      moved += 1
     slice.swap(child, j, before) ?
     j = before
     goto insert

@@ -25,29 +25,26 @@ fn buffer_channel<T>() -> tx, rx:BufferReceiver<T>
 fn buffer_send<T>(edit tx, take data:buffer<T>, wait) ! data
   let id
   unpack(tx, id)
-  invoke channel_send_raw(id, data, wait) else refused
-  pack(tx, id)
-  return
-  refused:
+  if try invoke channel_send_raw(id, data, wait)
+    pack(tx, id)
+    return
   pack(tx, id)
   fail
 
 fn buffer_receive<T>(edit rx:BufferReceiver<T>, ?data:buffer<T>, wait) -> data
   let id
   unpack(rx, id)
-  invoke channel_receive_raw(id, data, wait) else refused
-  pack(rx, id)
-  return
-  refused:
+  if try invoke channel_receive_raw(id, data, wait)
+    pack(rx, id)
+    return
   pack(rx, id)
   fail
 
 fn buffer_sender_close<T>(take tx) ! tx
   let id
   unpack(tx, id)
-  invoke channel_end_send_raw(id) else refused
-  return
-  refused:
+  if try invoke channel_end_send_raw(id)
+    return
   pack(tx, id)
   fail
 
@@ -55,9 +52,8 @@ fn buffer_sender_close<T>(take tx) ! tx
 fn buffer_receiver_close<T>(take rx:BufferReceiver<T>) ! rx
   let id
   unpack(rx, id)
-  invoke channel_end_receive_raw(id) else refused
-  return
-  refused:
+  if try invoke channel_end_receive_raw(id)
+    return
   pack(rx, id)
   fail
 
@@ -80,20 +76,18 @@ fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
 fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait) -> next:WireSender<Tail> ! tx data
   let id
   unpack(tx, id)
-  invoke channel_send_raw(id, data, wait) else refused
-  pack(next, id)
-  return
-  refused:
+  if try invoke channel_send_raw(id, data, wait)
+    pack(next, id)
+    return
   pack(tx, id)
   fail
 
 fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail>>, wait) -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
   let id
   unpack(rx, id)
-  invoke channel_receive_raw(id, data, wait) else refused
-  pack(next, id)
-  return
-  refused:
+  if try invoke channel_receive_raw(id, data, wait)
+    pack(next, id)
+    return
   pack(rx, id)
   fail
 
@@ -101,10 +95,9 @@ fn wire_left<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<
   let id
   unpack(tx, id)
   right = 0
-  invoke channel_select_raw(id, right, wait) else refused
-  pack(next, id)
-  return
-  refused:
+  if try invoke channel_select_raw(id, right, wait)
+    pack(next, id)
+    return
   pack(tx, id)
   fail
 
@@ -112,10 +105,9 @@ fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender
   let id
   unpack(tx, id)
   right = 1
-  invoke channel_select_raw(id, right, wait) else refused
-  pack(next, id)
-  return
-  refused:
+  if try invoke channel_select_raw(id, right, wait)
+    pack(next, id)
+    return
   pack(tx, id)
   fail
 
@@ -123,10 +115,9 @@ fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender
 fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireOffered<L,R> ! rx
   let id right
   unpack(rx, id)
-  invoke channel_offer_raw(id, right, wait) else refused
-  pack(offered, id, right)
-  return
-  refused:
+  if try invoke channel_offer_raw(id, right, wait)
+    pack(offered, id, right)
+    return
   pack(rx, id)
   fail
 
@@ -143,17 +134,15 @@ fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! righ
 fn wire_abort_sender<P>(take tx:WireSender<P>) ! tx
   let id
   unpack(tx, id)
-  invoke channel_end_send_raw(id) else refused
-  return
-  refused:
+  if try invoke channel_end_send_raw(id)
+    return
   pack(tx, id)
   fail
 
 fn wire_abort_receiver<P>(take rx:WireReceiver<P>) ! rx
   let id
   unpack(rx, id)
-  invoke channel_end_receive_raw(id) else refused
-  return
-  refused:
+  if try invoke channel_end_receive_raw(id)
+    return
   pack(rx, id)
   fail

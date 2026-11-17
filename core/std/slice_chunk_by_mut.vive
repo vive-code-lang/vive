@@ -33,13 +33,11 @@ private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut) -> together
   let left right:ref<T>
   previous = cut - 1
   slice.get(left, view, previous) ?
-  slice.get(right, view, cut) else held_left
-  invoke chunk_mut_together(policy, left, right, together) else held_pair
-  drop left, right
-  return
-  held_pair:
-  drop(right)
-  held_left:
+  if try slice.get(right, view, cut)
+    if try invoke chunk_mut_together(policy, left, right, together)
+      drop left, right
+      return
+    drop(right)
   drop(left)
   fail
 
@@ -79,13 +77,12 @@ private fn chunk_mut_visit<P,T,V>(edit iter, back, edit visitor)
     span = end - first
     guard span != 0 else refused
     slice.open(view, data, first, span) else refused
-    invoke chunk_mut_length(.., 0, span, back, size) else held
-    drop(view)
-    invoke advance_group(..) else refused
-    invoke slice_visit_mut_range(.., visitor) else refused
-    pack(bounds, first, end)
-    return
-    held:
+    if try invoke chunk_mut_length(.., 0, span, back, size)
+      drop(view)
+      invoke advance_group(..) else refused
+      invoke slice_visit_mut_range(.., visitor) else refused
+      pack(bounds, first, end)
+      return
     drop(view)
     refused:
     pack(bounds, first, end)

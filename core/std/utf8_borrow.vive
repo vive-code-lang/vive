@@ -33,13 +33,11 @@ private fn borrow_boundary(data, first stop pos) -> result
 
 fn utf8_borrow_is_char_boundary(data, edit view, index) -> result
   with edit view as first stop
-    guard index <= (stop - first) else outside
-    pos = first + index
-    invoke borrow_boundary(..) ?
-    goto done
-    outside:
-    result = 0
-    done:
+    if index <= (stop - first)
+      pos = first + index
+      invoke borrow_boundary(..) ?
+    else
+      result = 0
 
 fn utf8_borrow_byte(data, edit view, index) -> byte
   with edit view as first stop

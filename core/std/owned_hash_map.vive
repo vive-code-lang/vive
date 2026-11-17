@@ -176,9 +176,8 @@ private fn hm_insert_at<K,V>(edit cells, edit mask pos, take hash, take key, tak
     drop(pos)
     invoke hm_gap(..) else refused
   pack(bucket, ..)
-  slots.put(cells, pos, bucket) else retained
-  return
-  retained:
+  if try slots.put(cells, pos, bucket)
+    return
   unpack(bucket, ..)
   refused:
   fail
@@ -296,10 +295,9 @@ sealed variant HashMapLookup<K,V> = Occupied entry:MapEntry<K,V> value:V | Vacan
 
 fn map_entry<K,V>(take map, take candidate:K) -> result:HashMapLookup<K,V> ! map, candidate
   let hash, pos, occupied:MapEntry<K,V>, value, vacant:MapVacant<K,V>
-  invoke hm_open(map, candidate, occupied, ..) else missing
-  drop(candidate)
-  return Occupied(move occupied, move value)
-  missing:
+  if try invoke hm_open(map, candidate, occupied, ..)
+    drop(candidate)
+    return Occupied(move occupied, move value)
   pack(vacant, .., candidate)
   return Vacant(move vacant)
 
@@ -315,10 +313,9 @@ fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry 
   let cells mask
   with move entry as map pos hash key
     unpack(map, ..)
-    invoke hm_insert_at(..) else retain
-    pack(map, ..)
-    return
-    retain:
+    if try invoke hm_insert_at(..)
+      pack(map, ..)
+      return
     pack(map, ..)
     fail
 
@@ -337,10 +334,9 @@ fn map_close<K,V>(take entry, take value) -> map ! entry value
   with move entry as map pos tag resident
     unpack(map, ..)
     pack(b, tag, resident, value)
-    slots.put(cells, pos, b) else restore
-    pack(map, ..)
-    return
-    restore:
+    if try slots.put(cells, pos, b)
+      pack(map, ..)
+      return
     unpack(b, tag, resident, value)
     pack(map, ..)
     fail
@@ -353,9 +349,8 @@ private fn hm_lookup<K,V>(edit map:ref<HashMap<K,V>>, edit query) -> pos, bucket
   let cells:ref<slots<HmBucket<K,V>>>, mask hash
   invoke hm_parts(..) ?
   ref.hash(hash, query)
-  invoke hm_find(..) else absent
-  return
-  absent:
+  if try invoke hm_find(..)
+    return
   drop(pos)
   fail
 
@@ -367,14 +362,13 @@ private fn hm_lookup_bytes<V>(edit map:ref<HashMap<PackedBytes,V>>, edit query:b
   probe:
   invoke hm_candidate(.., i, bucket) ?
   key = &bucket.key
-  invoke packed_eq_bytes(key, query, equal) else invalid
-  if equal != 1
-    drop equal, bucket
-    i = i +% 1 & mask
-    goto probe
-  pos = i
-  return
-  invalid:
+  if try invoke packed_eq_bytes(key, query, equal)
+    if equal != 1
+      drop equal, bucket
+      i = i +% 1 & mask
+      goto probe
+    pos = i
+    return
   drop(bucket)
   fail
 
@@ -417,17 +411,15 @@ fn map_scan_next<K,V>(edit map:ref<HashMap<K,V>>, edit next) -> key:ref<K>@map, 
   cells = &map.cells
   slots.capacity(limit, cells)
   scan:
-  guard next < limit else exhausted
-  slots.find(pos, cells, next, limit)
-  guard pos < limit else finish
-  next = pos +% 1
-  slots.borrow(bucket, cells, pos) else scan
-  key = &bucket.key
-  value = &bucket.value
-  return
-  finish:
-  next = limit
-  exhausted:
+  if next < limit
+    slots.find(pos, cells, next, limit)
+    if pos < limit
+      next = pos +% 1
+      slots.borrow(bucket, cells, pos) else scan
+      key = &bucket.key
+      value = &bucket.value
+      return
+    next = limit
   fail
 
 # Retain the physical scan position and the exact number of live items.
@@ -586,12 +578,11 @@ fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
   with move drain as entries
     unpack(entries, cells, next)
     slots.len(count, cells)
-    guard count == 0 else pending
-    slots.capacity(mask, cells)
-    mask -%= 1
-    pack(map, ..)
-    return
-    pending:
+    if count == 0
+      slots.capacity(mask, cells)
+      mask -%= 1
+      pack(map, ..)
+      return
     pack(entries, cells, next)
     fail
 
@@ -644,11 +635,10 @@ fn map_filter_keep<K,V>(take visit, take value) -> scan ! visit value
   with move visit as scan hash key
     unpack(scan, ..)
     pack(bucket, ..)
-    slots.put(cells, pos, bucket) else restore
-    pos = pos +% 1 & mask
-    pack(scan, ..)
-    return
-    restore:
+    if try slots.put(cells, pos, bucket)
+      pos = pos +% 1 & mask
+      pack(scan, ..)
+      return
     unpack(bucket, ..)
     pack(scan, ..)
     fail

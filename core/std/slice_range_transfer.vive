@@ -54,17 +54,16 @@ fn vector_swap_disjoint_slices<T>(edit vec, a b c d)
   let count
   buffer.len(n, vec)
   invoke swap_count(.., n, c, d, n, count) ?
-  guard count != 0 else done
-  if b > c
-    guard d <= a
-  i = a
-  j = c
-  repeat
-    buffer.swap(vec, i, j) ?
-    i += 1
-    j += 1
-  until i >= b
-  done:
+  if count != 0
+    if b > c
+      guard d <= a
+    i = a
+    j = c
+    repeat
+      buffer.swap(vec, i, j) ?
+      i += 1
+      j += 1
+    until i >= b
 
 # Overwriting an initialized element requires both copying and forgetting it.
 fn vector_copy_within<T>(edit vec, first end dst)

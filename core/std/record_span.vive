@@ -238,10 +238,9 @@ fn record_sort_finish: sort_signature
   let limit next root best step
   with move order as base count width progress
     unpack(progress, limit, next, root, best, step)
-    guard step == 4 else pending
-    pack(span, ..)
-    return
-    pending:
+    if step == 4
+      pack(span, ..)
+      return
     pack(progress, limit, next, root, best, step)
     fail
 

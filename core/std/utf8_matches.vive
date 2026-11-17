@@ -14,12 +14,11 @@ private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle
   invoke utf8_str_len(text, view, size) ?
   invoke utf8_str_pattern_key(pat, needle, width, key) ?
   invoke utf8_str_get(text, view, 0, size, hay) ?
-  invoke utf8_str_get(pat, needle, 0, width, pattern) else held
-  select.eq(pos, reverse, 0, 0, size)
-  direction = reverse
-  pack(iter, ..)
-  return
-  held:
+  if try invoke utf8_str_get(pat, needle, 0, width, pattern)
+    select.eq(pos, reverse, 0, 0, size)
+    direction = reverse
+    pack(iter, ..)
+    return
   drop(hay)
   fail
 

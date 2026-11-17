@@ -62,10 +62,9 @@ fn slice_split_inclusive_answer<T>(data, take probe:InclusiveProbe<T>@data, sepa
 
 fn slice_split_inclusive_finish<T>(edit data, take scan) -> it, part:slice<T>@data ! scan
   with move scan as first end cut back stopped
-    guard stopped == 0 else emit
-    select.eq(limit, back, 0, end, first)
-    guard cut == limit
-    emit:
+    if stopped == 0
+      select.eq(limit, back, 0, end, first)
+      guard cut == limit
     select.eq(start, back, 0, first, cut)
     select.eq(stop, back, 0, cut, end)
     len = stop - start

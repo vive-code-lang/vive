@@ -5,14 +5,12 @@ places: word
 fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b) -> order
   let left right:ref<T>, compared:Ordering
   slice.get(left, data, a) ?
-  slice.get(right, data, b) else release_left
-  invoke compare_by(policy, left, right, compared) else release_right
-  drop right, left
-  invoke order_code(compared, order) ?
-  return
-  release_right:
-  drop(right)
-  release_left:
+  if try slice.get(right, data, b)
+    if try invoke compare_by(policy, left, right, compared)
+      drop right, left
+      invoke order_code(compared, order) ?
+      return
+    drop(right)
   drop(left)
   fail
 
@@ -20,9 +18,8 @@ fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b
 fn slice_order_code_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val a b) -> order
   let data:slice<T>
   slice.view(data, child) ?
-  invoke slice_view_order_code_at(..) else refused
-  drop(data)
-  return
-  refused:
+  if try invoke slice_view_order_code_at(..)
+    drop(data)
+    return
   drop(data)
   fail

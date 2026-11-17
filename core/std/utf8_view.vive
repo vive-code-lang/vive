@@ -42,11 +42,10 @@ private fn literal_edge(edit text, edit view, edit pattern, edit needle, val suf
   from = first
   count = stop -% first
   pack(needle, ..)
-  guard count <= length else longer
-  if suffix != 0
-    start = limit -% count
-  return utf8_string_equal_bytes(edit text, start, edit pattern, from, count)?
-  longer:
+  if count <= length
+    if suffix != 0
+      start = limit -% count
+    return utf8_string_equal_bytes(edit text, start, edit pattern, from, count)?
   equal = 0
 
 signature str_signature(edit text, edit view, edit pattern, edit needle) -> equal
@@ -460,20 +459,16 @@ fn utf8_bytes_next_back: bytes_next_signature
 fn utf8_string_pop(edit text:Utf8String) -> scalar
   let view:Utf8Str@held, chars:Utf8Chars@held, index
   held = &text
-  invoke utf8_as_str(held, view) else failed
-  invoke utf8_str_chars(held, ..) else viewed
-  invoke utf8_char_indices_next_back(held, ..) else exhausted
-  drop chars, view, held
-  invoke utf8_string_truncate(text, index) else unchanged
-  return
-  unchanged:
-  drop(scalar)
-  fail
-  exhausted:
-  drop(chars)
-  viewed:
-  drop(view)
-  failed:
+  if try invoke utf8_as_str(held, view)
+    if try invoke utf8_str_chars(held, ..)
+      if try invoke utf8_char_indices_next_back(held, ..)
+        drop chars, view, held
+        if try invoke utf8_string_truncate(text, index)
+          return
+        drop(scalar)
+        fail
+      drop(chars)
+    drop(view)
   drop(held)
   fail
 
@@ -488,15 +483,13 @@ fn utf8_string_remove(edit text:Utf8String, val at) -> scalar
   first = at
   front = at
   pack(chars, first, front, stop)
-  invoke utf8_char_indices_next(held, ..) else empty
-  unpack(chars, first, front, stop)
-  drop(held)
-  invoke utf8_string_delete_range(text, at, front) else unchanged
-  return
-  unchanged:
-  drop(scalar)
-  fail
-  empty:
+  if try invoke utf8_char_indices_next(held, ..)
+    unpack(chars, first, front, stop)
+    drop(held)
+    if try invoke utf8_string_delete_range(text, at, front)
+      return
+    drop(scalar)
+    fail
   drop(chars)
   close:
   drop(held)
@@ -644,10 +637,9 @@ fn utf8_str_split_ascii_whitespace(text, edit view) -> iter:Utf8AsciiWords@text
   back = stop
   pack(view, ..)
   invoke empty_ascii_cache(fcache) ?
-  invoke empty_ascii_cache(bcache) else held
-  pack(iter, .., fcache, bcache)
-  return
-  held:
+  if try invoke empty_ascii_cache(bcache)
+    pack(iter, .., fcache, bcache)
+    return
   drop(fcache)
   fail
 
@@ -863,9 +855,8 @@ private fn unicode_trim_edge: trim_edge_signature
   byte = utf8_string_byte(edit text, pos)?
   guard byte < 128 else scalar
   distance = byte -% 9
-  guard distance >= 5 else consume
-  guard byte == 32 else unchanged
-  consume:
+  if distance >= 5
+    guard byte == 32 else unchanged
   first +%= 1
   stop -%= 1
   select.eq(first, reverse, 0, first, lo)

@@ -51,10 +51,9 @@ fn heap_as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
   cells = &heap.cells
   buffer.len(len, cells)
   zero = 0
-  slice.open(view, cells, zero, len) else refused
-  drop(cells)
-  return
-  refused:
+  if try slice.open(view, cells, zero, len)
+    drop(cells)
+    return
   drop(cells)
   fail
 
@@ -64,11 +63,10 @@ private record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
 fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter
   let inner:VectorIter<T>@cells
   cells = &heap.cells
-  invoke vector_iter(cells, inner) else refused
-  pack(iter, inner)
-  drop(cells)
-  return
-  refused:
+  if try invoke vector_iter(cells, inner)
+    pack(iter, inner)
+    drop(cells)
+    return
   drop(cells)
   fail
 
@@ -76,11 +74,10 @@ fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> n
   let inner:VectorIter<T>@cells
   cells = &heap.cells
   unpack(iter, inner)
-  invoke vector_iter_len(cells, inner, n) else held
-  pack(iter, inner)
-  drop(cells)
-  return
-  held:
+  if try invoke vector_iter_len(cells, inner, n)
+    pack(iter, inner)
+    drop(cells)
+    return
   pack(iter, inner)
   drop(cells)
   fail
@@ -89,12 +86,11 @@ fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> copy:HeapIter<
   let inner other:VectorIter<T>@cells
   cells = &heap.cells
   unpack(iter, inner)
-  invoke vector_iter_clone(cells, inner, other) else held
-  pack(copy, other)
-  pack(iter, inner)
-  drop(cells)
-  return
-  held:
+  if try invoke vector_iter_clone(cells, inner, other)
+    pack(copy, other)
+    pack(iter, inner)
+    drop(cells)
+    return
   pack(iter, inner)
   drop(cells)
   fail
@@ -156,10 +152,9 @@ fn heap_drain<T>(take heap) -> drain ! heap
 
 fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count
   inner = &drain.inner
-  invoke vector_drain_len(inner, count) else refused
-  drop(inner)
-  return
-  refused:
+  if try invoke vector_drain_len(inner, count)
+    drop(inner)
+    return
   drop(inner)
   fail
 
@@ -285,10 +280,9 @@ fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
   if pos != 0
     pos -%= 1
     cells = &scan.cells
-    buffer.borrow(item, cells, pos) else missing
-    drop(cells)
-    return
-    missing:
+    if try buffer.borrow(item, cells, pos)
+      drop(cells)
+      return
     drop(cells)
   fail
 
@@ -306,14 +300,12 @@ fn heap_retain_remove<T>(edit scan) -> item
   pos = left -% 1
   buffer.len(tail, cells)
   tail -%= 1
-  guard pos != tail else take
-  buffer.swap(cells, pos, tail) else empty
-  take:
-  buffer.take(cells, item) else restore
-  select.eq(repair, pos, tail, repair, 1)
-  pack(scan, cells, pos, repair)
-  return
-  restore:
+  if pos != tail
+    buffer.swap(cells, pos, tail) else empty
+  if try buffer.take(cells, item)
+    select.eq(repair, pos, tail, repair, 1)
+    pack(scan, cells, pos, repair)
+    return
   buffer.swap(cells, pos, tail) -> empty, empty
   empty:
   pack(scan, ..)
@@ -430,10 +422,9 @@ fn heap_into_sorted_vector<T>(take heap) -> vec ! heap
 fn heap_peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
   cells = &heap.cells
   first = 0
-  invoke vector_get(cells, first, item) else empty
-  drop(cells)
-  return
-  empty:
+  if try invoke vector_get(cells, first, item)
+    drop(cells)
+    return
   drop(cells)
   fail
 
@@ -449,10 +440,9 @@ fn heap_peek_mut<T>(take heap) -> guard ! heap
 
 fn heap_peek_mut_get<T>(edit guard:ref<HeapPeekMut<T>>) -> item:ref<T>@guard
   heap = &guard.heap
-  invoke heap_peek(..) else empty
-  drop(heap)
-  return
-  empty:
+  if try invoke heap_peek(..)
+    drop(heap)
+    return
   drop(heap)
   fail
 
@@ -511,8 +501,7 @@ fn heap_edit_pop<T>(take edit) -> heap ! edit
   fill:
   compact.keep(cursor, last) -> close, fill
   close:
-  invoke heap_close_root(..) else refused
-  return
-  refused:
+  if try invoke heap_close_root(..)
+    return
   pack(edit, cursor)
   fail

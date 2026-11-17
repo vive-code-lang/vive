@@ -139,11 +139,10 @@ private fn critical_pair_start(edit text, edit view, edit pattern, edit needle, 
   hit = utf8_str_find_pair(edit text, edit view, left, right, reverse)?
   rank = size - 2 - hit
   select.eq(rank, reverse, 0, hit, rank)
-  guard i <= rank else unchanged
-  rank -= i
-  pos = max(lower, rank)
-  return
-  unchanged:
+  if i <= rank
+    rank -= i
+    pos = max(lower, rank)
+    return
   pos = lower
 
 private fn literal_search(edit text, edit view, edit pattern, edit needle, val reverse) -> result
@@ -179,11 +178,10 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
   stop = start + n
   invoke utf8_str_get(.., start, stop, trial) -> check_trial, next_candidate
   check_trial:
-  invoke utf8_str_starts_with(text, trial, ..) else held_trial
-  drop(trial)
-  guard equal == 1 else next_candidate
-  return start
-  held_trial:
+  if try invoke utf8_str_starts_with(text, trial, ..)
+    drop(trial)
+    guard equal == 1 else next_candidate
+    return start
   drop(trial)
   fail
   next_candidate:
@@ -293,9 +291,8 @@ private fn split_literal_once(edit text, edit view, edit pattern, edit needle, v
   size = utf8_str_len(text, edit view)?
   after = at +% n
   invoke utf8_str_get(.., 0, at, left) ?
-  invoke utf8_str_get(.., after, size, right) else held
-  return
-  held:
+  if try invoke utf8_str_get(.., after, size, right)
+    return
   drop(left)
   fail
 

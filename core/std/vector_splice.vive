@@ -58,10 +58,9 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
 
 fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
   drain = &splice.removed
-  invoke vector_drain_len(drain, count) else refused
-  drop(drain)
-  return
-  refused:
+  if try invoke vector_drain_len(drain, count)
+    drop(drain)
+    return
   drop(drain)
   fail
 

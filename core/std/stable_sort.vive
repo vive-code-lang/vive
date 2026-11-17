@@ -10,16 +10,14 @@ places vec:Vector<KeyValue<K,V>>
 
 private fn sort_compare<K,V>(edit vec, val i j, edit order)
   let left right:ref<KeyValue<K,V>>, a b:ref<K>
-  buffer.borrow(left, vec, i) else invalid
-  buffer.borrow(right, vec, j) else close
-  a = &left.key
-  b = &right.key
-  ref.cmp(order, a, b)
-  drop b, a, right, left
-  return
-  close:
-  drop(left)
-  invalid:
+  if try buffer.borrow(left, vec, i)
+    if try buffer.borrow(right, vec, j)
+      a = &left.key
+      b = &right.key
+      ref.cmp(order, a, b)
+      drop b, a, right, left
+      return
+    drop(left)
   fail
 
 arithmetic wrapping
@@ -150,16 +148,15 @@ fn vector_stable_sort_by_key<K,V>(edit vec)
   i = 1
   order = 1
   ordered:
-  guard i < n else done
-  prev = i - 1
-  invoke sort_compare(vec, prev, i, order) ?
-  if order != 2
-    i += 1
-    goto ordered
-  invoke vector_key_permutation(..) ?
-  invoke sort_permute(..) else release
-  drop(p)
-  done:
+  if i < n
+    prev = i - 1
+    invoke sort_compare(vec, prev, i, order) ?
+    if order != 2
+      i += 1
+      goto ordered
+    invoke vector_key_permutation(..) ?
+    invoke sort_permute(..) else release
+    drop(p)
   return
   release:
   drop(p)

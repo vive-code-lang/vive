@@ -12,9 +12,8 @@ fn ascii_skip_space(src, at, edit next)
   loop:
   guard pos < size else done
   c = src.u8[pos]
-  guard c != 32 else space
-  guard (c - 9) < 5 else done
-  space:
+  if c != 32
+    guard (c - 9) < 5 else done
   pos += 1
   goto loop
   done:
@@ -30,9 +29,8 @@ private fn ascii_scan_uint(src, at limit saturate) -> next value overflow
   guard pos < size else finish
   digit = (src.u8[pos]) - 48
   guard digit < 10 else finish
-  guard n >= max_prefix else decimal
-  guard n == max_prefix, digit <= last_digit else clamp
-  decimal:
+  if n >= max_prefix
+    guard n == max_prefix, digit <= last_digit else clamp
   n = n * 10 + digit
   goto advance
   clamp:

@@ -10,12 +10,11 @@ places needle:ref<K>
 fn deque_binary_search<T>(edit data, edit key:ref<T>) -> pos found
   let item:ref<T>
   invoke deque_lower_bound(..) ?
-  invoke deque_get(data, pos, item) else missing
-  ref.cmp(found, item, key)
-  found = found == 1
-  drop(item)
-  return
-  missing:
+  if try invoke deque_get(data, pos, item)
+    ref.cmp(found, item, key)
+    found = found == 1
+    drop(item)
+    return
   found = 0
 
 # The projection owns its policy on each call, so the next probe sees any

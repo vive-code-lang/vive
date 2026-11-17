@@ -221,11 +221,10 @@ fn list_cursor_remove<T>(edit cur) -> item
   unpack(cur, ..)
   unpack(list, ..)
   right = 0
-  invoke list_extract(..) else absent
-  pack(list, ..)
-  pack(cur, list, right)
-  return
-  absent:
+  if try invoke list_extract(..)
+    pack(list, ..)
+    pack(cur, list, right)
+    return
   pack(list, ..)
   pack(cur, ..)
   fail
@@ -251,11 +250,10 @@ fn list_visit_close<T>(take visit, take item) -> cur ! visit item
   with move visit as list node
     unpack(list, ..)
     index = node -% 1
-    slots.put(entries, index, item) else retained
-    pack(list, ..)
-    pack(cur, ..)
-    return
-    retained:
+    if try slots.put(entries, index, item)
+      pack(list, ..)
+      pack(cur, ..)
+      return
     pack(list, ..)
     fail
 
@@ -294,12 +292,11 @@ fn list_extract_take<T>(take visit) -> scan ! visit
   with move visit as list node
     unpack(list, ..)
     right = 0
-    invoke list_unlink(..) else retained
-    pack(list, .., node)
-    pack(cur, list, right)
-    pack(scan, cur)
-    return
-    retained:
+    if try invoke list_unlink(..)
+      pack(list, .., node)
+      pack(cur, list, right)
+      pack(scan, cur)
+      return
     pack(list, ..)
     fail
 
@@ -426,10 +423,9 @@ private fn list_read_node<T>(edit list:ref<LinkedList<T>>, node) -> item:ref<T>@
   if node != 0
     entries = &list.entries
     index = node -% 1
-    slots.borrow(item, entries, index) else missing
-    drop(entries)
-    return
-    missing:
+    if try slots.borrow(item, entries, index)
+      drop(entries)
+      return
     drop(entries)
   fail
 
@@ -447,10 +443,9 @@ fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
   field = &cur.node
   ref.word(node, field)
   drop(field)
-  invoke list_read_node(..) else missing
-  drop(list)
-  return
-  missing:
+  if try invoke list_read_node(..)
+    drop(list)
+    return
   drop(list)
   fail
 
@@ -484,14 +479,13 @@ private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>
     direction = reverse == 0
     at += direction
     links = &list.links
-    ref.load(neighbor, links, at) else missing
-    drop(links)
-    invoke list_read_node(..) else empty
-    left -= 1
-    select.eq(front, reverse, 0, neighbor, front)
-    select.eq(back, reverse, 0, back, neighbor)
-    return
-    missing:
+    if try ref.load(neighbor, links, at)
+      drop(links)
+      invoke list_read_node(..) else empty
+      left -= 1
+      select.eq(front, reverse, 0, neighbor, front)
+      select.eq(back, reverse, 0, back, neighbor)
+      return
     drop(links)
     empty:
     fail

@@ -63,9 +63,8 @@ private fn deque_reallocate<T>(edit cells, edit head cap next, exact)
   guard len > suffix else done
   prefix = len - suffix
   extra = next - cap
-  guard prefix >= suffix else fits
-  guard prefix == suffix, exact == 0 else tail
-  fits:
+  if prefix >= suffix
+    guard prefix == suffix, exact == 0 else tail
   guard prefix <= extra else tail
   slots.move_within(cells, 0, prefix, cap) -> done, done
   tail:
@@ -182,15 +181,14 @@ fn deque_append<T>(edit deq donor:Deque<T>)
   let src dst:slots<T>, sh dh
   unpack(donor, src, sh)
   slots.len(count, src)
-  invoke deque_reserve(deq, count) else refused
-  unpack(deq, dst, dh)
-  slots.len(dest, dst)
-  dest = dh + dest
-  invoke deque_transfer_run(src, sh, ..) either
-  pack(donor, src, sh)
-  pack(deq, dst, dh)
-  return
-  refused:
+  if try invoke deque_reserve(deq, count)
+    unpack(deq, dst, dh)
+    slots.len(dest, dst)
+    dest = dh + dest
+    invoke deque_transfer_run(src, sh, ..) either
+    pack(donor, src, sh)
+    pack(deq, dst, dh)
+    return
   pack(donor, src, sh)
   fail
 
@@ -237,10 +235,9 @@ fn deque_close<T>(take entry:DequeEntry<T>, take item) -> deq ! entry item
   let cells head
   with move entry as deq bucket
     unpack(deq, ..)
-    slots.put(cells, bucket, item) else refused
-    pack(deq, ..)
-    return
-    refused:
+    if try slots.put(cells, bucket, item)
+      pack(deq, ..)
+      return
     pack(deq, ..)
     fail
 
@@ -411,15 +408,13 @@ fn deque_run_len<T>(deq:ref<Deque<T>>, edit run:DequeRun<T>@deq) -> n
 fn deque_run_get<T>(edit deq:ref<Deque<T>>, edit run:DequeRun<T>@deq, index) -> item:ref<T>@deq
   let cells:ref<slots<T>>
   with edit run as start len
-    guard index < len else missing
-    pos = start +% index
-    cells = &deq.cells
-    slots.borrow(item, cells, pos) else vacant
-    drop(cells)
-    return
-    vacant:
-    drop(cells)
-    missing:
+    if index < len
+      pos = start +% index
+      cells = &deq.cells
+      if try slots.borrow(item, cells, pos)
+        drop(cells)
+        return
+      drop(cells)
     fail
 
 # Select a physical run once. The binary-search loop holds a shared view of
@@ -450,21 +445,20 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
   size = first
   start:
   pos = base
-  guard size != 0 else finish
-  while 1 < size
-    half = size >> 1
-    mid = pos +% half
-    slots.borrow(item, cells, mid) else bad_pos
+  if size != 0
+    while 1 < size
+      half = size >> 1
+      mid = pos +% half
+      slots.borrow(item, cells, mid) else bad_pos
+      ref.cmp(order, item, key)
+      drop(item)
+      select.lt(pos, order, limit, mid, pos)
+      size -%= half
+    slots.borrow(item, cells, pos) else bad_pos
     ref.cmp(order, item, key)
     drop(item)
+    mid = pos +% 1
     select.lt(pos, order, limit, mid, pos)
-    size -%= half
-  slots.borrow(item, cells, pos) else bad_pos
-  ref.cmp(order, item, key)
-  drop(item)
-  mid = pos +% 1
-  select.lt(pos, order, limit, mid, pos)
-  finish:
   drop(cells)
   pos = pos -% base +% offset
   return
@@ -523,14 +517,13 @@ private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> ite
       invoke deque_wrap(index, cap) either
       borrow:
       cells = &deq.cells
-      slots.borrow(item, cells, index) else bad
-      drop(cells)
-      left -%= 1
-      if reverse == 0
-        front +%= 1
-        select.eq(front, front, cap, 0, front)
-      return
-      bad:
+      if try slots.borrow(item, cells, index)
+        drop(cells)
+        left -%= 1
+        if reverse == 0
+          front +%= 1
+          select.eq(front, front, cap, 0, front)
+        return
       drop(cells)
     fail
 
@@ -783,10 +776,9 @@ fn deque_filter_probe<T>(edit scan:ref<DequeFilter<T>>) -> item:ref<T>@scan
   ref.word(pos, field)
   drop(field)
   cells = &scan.cells
-  slots.borrow(item, cells, pos) else missing
-  drop(cells)
-  return
-  missing:
+  if try slots.borrow(item, cells, pos)
+    drop(cells)
+    return
   drop(cells)
   exhausted:
   fail
@@ -826,12 +818,11 @@ fn deque_filter_put<T>(take visit, take item) -> scan ! visit item
   with move visit as scan
     unpack(scan, ..)
     cap = mask + 1
-    slots.put(cells, write, item) else restore
-    write += 1
-    select.eq(write, write, cap, 0, write)
-    pack(scan, ..)
-    return
-    restore:
+    if try slots.put(cells, write, item)
+      write += 1
+      select.eq(write, write, cap, 0, write)
+      pack(scan, ..)
+      return
     pack(scan, ..)
     fail
 
@@ -988,11 +979,10 @@ fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, i
       select.eq(remaining, half, 0, 0, remaining)
       read:
       cells = &data.cells
-      slots.borrow(item, cells, middle) else vacant
-      drop(cells)
-      pack(pending, ..)
-      return
-      vacant:
+      if try slots.borrow(item, cells, middle)
+        drop(cells)
+        pack(pending, ..)
+        return
       drop(cells)
     fail
 

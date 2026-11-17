@@ -21,15 +21,14 @@ private fn open_split(edit text, edit view, edit pat, edit needle, val backward 
   invoke utf8_str_pattern_key(pat, needle, width, key) ?
   borrow:
   invoke utf8_str_get(text, view, 0, size, hay) ?
-  invoke utf8_str_get(pat, needle, 0, width, pattern) else held
-  reverse = backward
-  kind = policy
-  remaining = limit
-  state = 0
-  pending = 0
-  pack(iter, ..)
-  return
-  held:
+  if try invoke utf8_str_get(pat, needle, 0, width, pattern)
+    reverse = backward
+    kind = policy
+    remaining = limit
+    state = 0
+    pending = 0
+    pack(iter, ..)
+    return
   drop(hay)
   fail
 
@@ -112,9 +111,8 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
     invoke utf8_str_take_split(text, hay, at, after, reverse, kind, item) else exhausted
     placed:
     guard reverse != 0, kind == 1, state == 0 else emit
-    invoke utf8_str_len(text, item, size) else discard
-    guard size == 0 -> skip, emit
-    discard:
+    if try invoke utf8_str_len(text, item, size)
+      guard size == 0 -> skip, emit
     drop(item)
     goto exhausted
     skip:

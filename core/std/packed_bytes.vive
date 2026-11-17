@@ -63,15 +63,14 @@ fn packed_get(edit key, index) -> byte
   guard index < size else absent
   data = &key.data
   i = index >> 3
-  ref.load(value, data, i) else release
-  drop(data)
-  shift = index & 7
-  shift = 7 -% shift
-  shift <<%= 3
-  byte = value >>% shift
-  byte &= 255
-  return
-  release:
+  if try ref.load(value, data, i)
+    drop(data)
+    shift = index & 7
+    shift = 7 -% shift
+    shift <<%= 3
+    byte = value >>% shift
+    byte &= 255
+    return
   drop(data)
   absent:
   fail
@@ -92,15 +91,14 @@ private fn write_packed_prefix: packed_prefix_signature
     pos +%= 8
     i +%= 1
   tail = size & 7
-  guard tail != 0 else done
-  ref.load(value, data, i) ?
-  repeat
-    dest[pos] = (value >> 56)
-    value <<%= 8
-    pos +%= 1
-    tail -%= 1
-  until tail == 0
-  done:
+  if tail != 0
+    ref.load(value, data, i) ?
+    repeat
+      dest[pos] = (value >> 56)
+      value <<%= 8
+      pos +%= 1
+      tail -%= 1
+    until tail == 0
 
 fn packed_write(edit key, edit out:mutbytes, offset)
   let size
@@ -130,11 +128,10 @@ fn packed_zeroed(val size) -> key:PackedBytes
 fn packed_grow(edit key:PackedBytes, size)
   let words
   with edit key as data old
-    guard old < size else done
-    invoke packed_extent(..) ?
-    owner.grow(data, words) ?
-    old = size
-    done:
+    if old < size
+      invoke packed_extent(..) ?
+      owner.grow(data, words) ?
+      old = size
 
 # Replace a fragment within one word. The caller has split the store at
 # the word boundary, so an eight-byte fragment always starts at offset zero.
@@ -199,12 +196,11 @@ fn packed_prefix_word(edit key, index limit) -> window
   next >>%= shift
   value |= next
   mask:
-  guard room < 8 else done
-  shift = 8 -% room
-  shift <<%= 3
-  value >>%= shift
-  value <<%= shift
-  done:
+  if room < 8
+    shift = 8 -% room
+    shift <<%= 3
+    value >>%= shift
+    value <<%= shift
   drop(data)
   return value
   invalid:
@@ -352,15 +348,14 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
     ref.load(y, b, i) else invalid
     guard x == y else different
     i +%= 1
-  guard tail != 0 else equal
-  ref.load(x, a, i) else invalid
-  ref.load(y, b, i) else invalid
-  shift = 8 -% tail
-  shift <<%= 3
-  x >>%= shift
-  y >>%= shift
-  guard x == y else different
-  equal:
+  if tail != 0
+    ref.load(x, a, i) else invalid
+    ref.load(y, b, i) else invalid
+    shift = 8 -% tail
+    shift <<%= 3
+    x >>%= shift
+    y >>%= shift
+    guard x == y else different
   found = 1
   goto done
   different:

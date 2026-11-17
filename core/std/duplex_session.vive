@@ -41,20 +41,18 @@ fn dialog_open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<
 fn dialog_send<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In>, take message, wait:word) -> next:DialogPeer<Tail,Out,In> ! peer message
   let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
   unpack(peer, tx, rx)
-  invoke session_send(.., advanced) else refused
-  pack(next, advanced, rx)
-  return
-  refused:
+  if try invoke session_send(.., advanced)
+    pack(next, advanced, rx)
+    return
   pack(peer, tx, rx)
   fail
 
 fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>>, wait:word) -> next:DialogPeer<Tail,Out,In>, message ! peer
   let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   unpack(peer, tx, rx)
-  invoke session_receive(.., advanced, message) else refused
-  pack(next, tx, advanced)
-  return
-  refused:
+  if try invoke session_receive(.., advanced, message)
+    pack(next, tx, advanced)
+    return
   pack(peer, tx, rx)
   fail
 
@@ -62,10 +60,9 @@ fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Ta
 fn dialog_stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDrain<In> ! peer
   let tx:SessionSender<Out>, rx:SessionReceiver<In>
   unpack(peer, tx, rx)
-  invoke session_abort_sender(tx) else refused
-  pack(drain, rx)
-  return
-  refused:
+  if try invoke session_abort_sender(tx)
+    pack(drain, rx)
+    return
   pack(peer, tx, rx)
   fail
 
@@ -76,18 +73,16 @@ fn dialog_drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,I
   let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   unpack(drain, rx)
   wait = 0
-  invoke session_receive(.., advanced, message) else refused
-  pack(next, advanced)
-  return
-  refused:
+  if try invoke session_receive(.., advanced, message)
+    pack(next, advanced)
+    return
   pack(drain, rx)
   fail
 
 fn dialog_close<In>(take drain:DialogDrain<In>) ! drain
   let rx:SessionReceiver<In>
   unpack(drain, rx)
-  invoke session_abort_receiver(rx) else refused
-  return
-  refused:
+  if try invoke session_abort_receiver(rx)
+    return
   pack(drain, rx)
   fail
