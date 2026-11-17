@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+fn vvc_ctu_positions xs ys widths heights depths:mutbytes x y w h depth log pitch big
+  start = (x >> log) + (y >> log) * pitch
+  rows = h >> log
+  cols = w >> log
+  for r in 0..rows
+    row = start + r * pitch
+    for i in 0..cols
+      at = row + i
+      xs.u32(big)[at << 2] = x
+      ys.u32(big)[at << 2] = y
+      widths[at] = w
+      heights[at] = h
+      depths[at] = depth
