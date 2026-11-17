@@ -74,19 +74,31 @@ Next capture actual task framing/setup and retain failures/repairs, while
 qualifying comparable Core editing. These selected normalized receipts do not
 establish complete agent costs or the minimum 2× gate.
 
-## Logical-exit acceptance baseline
+## Independent logical Source acceptance
 
-The [frozen packet](tests/logical-signatures/CONTRACT.md) and
-[positive qualification](tests/logical-signatures/QUALIFIED.json) now pass at
-`a40606c38`: 16 cursor and 63 byte histories produce 221 Reference and 442
-native O0/O2 accessor observations. Exact unsigned words, partial error outputs,
-readonly byte backing and output guards match. Imported Core controls and new
-callers are qualified; proposed logical syntax is not. The separate eight admitted fault witnesses now pass at `250749a1a`: 50 commands,
-21 Reference and 42 native observations, with 24 full tuple detections. These
-eight witness uses repeat seven positive histories. Next run the unchanged
-packet against Jeff's actual logical-signature elaborator under
-[issue #433](https://github.com/vive-code-lang/vive/issues/433).
-No new compiler build, numeric default, native theorem or token win follows.
+The [frozen packet](tests/logical-signatures/CONTRACT.md) now runs through the
+actual logical Source frontend built locally at `2aa35762d`. Source and the
+matched Core control each pass 221 Reference and 442 native O0/O2 observations
+over the same 79 histories. The original eight admitted fault controls stay
+separate: 21 Reference/42 native observations and 24 complete tuple detections
+over seven reused histories. Generated C differs; no native size/runtime or
+whole-agent win follows. [Qualification](tests/logical-signatures/QUALIFIED.json)
+
+The additional [assignment packet](tests/logical-signatures/assignments/CONTRACT.md)
+passes through both newly authored Core controls and actual Source: each lane
+has 18 histories, 36 Reference and 72 native observations. It distinguishes a
+refused assignment from rollback of an earlier callee write. C06 retains the
+published wrap to zero on refusal. Whole words and output guards are checked;
+outer arguments pass by value with no host-input mutation claim. Broader
+ownership/aliasing and the three new assignment fault families remain open.
+
+The local build is source-pinned and passed after the tool-session reset; it is
+not a clean-room SDK or a native theorem. Paired draft217/contract229 is the
+integrated reference. New upstream `1557a58f5`/draft218 is awaiting intake after
+this pinned checkpoint. Raw Source/control/adapter receipts are being retained.
+[Issue #433](https://github.com/vive-code-lang/vive/issues/433) has its finite
+acceptance met; publish the exact evidence before closing it. Source ratios and
+complete agent costs remain separate open gates.
 
 ## Frontend qualification
 

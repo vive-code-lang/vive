@@ -39,26 +39,29 @@ Core editing remain separate open work; no whole-agent ratio or format default
 follows from the selected proxy. No local compiler/native rebuild was
 run for this read-only counter after the peer lift. No qualification hold.
 
-## Logical-exit acceptance checkpoint
+## Actual logical Source checkpoint
 
-Jeff claims logical signature/call/failure/ownership implementation on Discord
-`1572016075921555649`; Root leaves those compiler paths clear. The independent
-[packet](surface/tests/logical-signatures/CONTRACT.md) is frozen at `df870d45c`.
-Positive baseline `a40606c38` passes eight commands, 221 Reference and 442 native
-O0/O2 observations over 79 histories. Source proposals remain unimplemented in
-this gate. Read [qualification](surface/tests/logical-signatures/QUALIFIED.json).
+Local merge `2aa35762d` includes Jeff's published `cd9749da2` compiler, paired
+D217/C229. `lake build vive nativeC` passes actual/supervisor0 with unchanged
+HEAD in655.156seconds. The tool-session reset did not stop it; saved receipts
+and the original process completion were inspected before claiming success.
 
-Fault receiver `250749a1a` now passes all 50 commands: eight admitted mutants,
-21 Reference/42 native observations and 24 complete tuple detections over seven
-reused histories. Same-payload OK4 preserves action4 but changes status. [Retained evidence](docs/research/results/logical-exit-baseline-linux-20261116.json)
-is verified and committed at `cf19ccc8a`. Runtime helpers are idle;
-LogicalAssignmentCases prepares only a /tmp draft for 18 checked-assignment,
-pure-call and editing-call failure histories. It has no run/build/commit scope.
-Root owns remaining files/index/HEAD; no active hold.
-[Issue #433](https://github.com/vive-code-lang/vive/issues/433) tracks the actual
-Source elaborator/caller integration; Jeff owns compiler changes. Keep original imported bytes/oracles fixed,
-full words uncompressed, exact byte arrays and ordinary error payloads distinct.
-Two shared libraries were retired (32 KiB); active Core tools/cache stay retained.
+Actual Source and matched Core lanes at2aa each pass221Reference/442native
+O0/O2 observations over the same79histories. They are not independent cohorts;
+all5generatedCtexts differ. The earlier8fault controls remain separately pinned.
+Additional receiver `9c62a2944` passes18typed-assignment histories through Source
+and Core,36Reference/72native each. It checks old-destination preservation and
+published callee edits on failure (MAX→0 stays0). Scalar host inputs passbyvalue.
+Read both [qualifications](surface/tests/logical-signatures/QUALIFIED.json) and
+[assignment qualification](surface/tests/logical-signatures/assignments/QUALIFIED.json).
+
+Retention helper finalizes `logical-source-replay-linux-20261116` from completed
+raw receipts, including original/corrected old-tool adapter controls. Root owns
+all source/HEAD/index. No runtime helper edit scope or active qualification hold.
+Publish the evidence and close finite acceptance [#433](https://github.com/vive-code-lang/vive/issues/433);
+then intake peer1557a58f5/D218C230. Avoid restarting pinned builds for each peer
+push. Broader language guarantees, authored/whole-agent minimum2x, native proofs
+and full database parity remain open. No production numeric default is chosen.
 
 ## Delivered and integrated
 
