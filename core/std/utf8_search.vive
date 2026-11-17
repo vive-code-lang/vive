@@ -230,16 +230,18 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
 
 # Test the two edge alignments of a short literal using one checked word.
 # Eight-byte literals occupy the whole word and test only the nearer edge.
-fn utf8_str_short_edge(edit text, edit view, val width key reverse) -> index
+namespace utf8_str
+
+fn short_edge(edit text, edit view, val width key reverse) -> index
   guard 0 < width
-  size = utf8_str_len(text, edit view)?
+  size = len(text, edit view)?
   guard width <= size
   extra = width < size
   select.eq(extra, width, 8, 0, extra)
   count = width + extra
   start = size - count
   select.eq(start, reverse, 0, 0, start)
-  sample = utf8_str_read_short_word(edit text, edit view, start, count)?
+  sample = read_short_word(edit text, edit view, start, count)?
   left = sample >> (extra << 3)
   shift = 8 - width
   shift <<= 3
@@ -254,6 +256,8 @@ fn utf8_str_short_edge(edit text, edit view, val width key reverse) -> index
   select.eq(offset, reverse, 0, extra, 0)
   found:
   return start + offset
+
+namespace
 
 signature str_signature(edit text, edit view, edit pattern, edit needle) -> at
 arithmetic checked

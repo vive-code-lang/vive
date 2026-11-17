@@ -13,13 +13,15 @@ static for (operation, worker) in [(list_into_next, list_pop_front), (list_into_
     with edit iter as list
       invoke worker(..) ?
 
-fn list_into_len<T>(edit iter) -> n:word
-  with edit iter as list
-    list_len(list, n)?
+namespace list
 
-fn list_into_remaining<T>(take iter) -> list:LinkedList<T> ! list
+fn into_len<T>(edit iter) -> n:word
+  with edit iter as list
+    len(list, n)?
+
+fn into_remaining<T>(take iter) -> list:LinkedList<T> ! list
   unpack(iter, list)
 
-fn list_into_release_empty<T>(take iter) ! iter
+fn into_release_empty<T>(take iter) ! iter
   with move iter as list
-    invoke list_release_empty(list) ?
+    invoke release_empty(list) ?

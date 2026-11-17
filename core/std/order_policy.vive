@@ -2,16 +2,18 @@ places: word
 
 # Partition setup and a few adjacent repairs cost less than another traversal
 # on short ranges. One scale controls both small leaves and the initial probe.
-private fn order_leaf_scale() -> scale = 4
+namespace order
 
-fn order_small_partition(val width)
-  scale = order_leaf_scale()?
+private fn leaf_scale() -> scale = 4
+
+fn small_partition(val width)
+  scale = leaf_scale()?
   if width <= (1 <<% scale)
     return
   fail
 
 # An unsuccessful adaptive probe spends at most half a leaf up front plus
 # one exchange per leaf scanned. Completed insertion has no exchange limit.
-fn order_repair_credit(val progress) -> credit
-  scale = order_leaf_scale()?
+fn repair_credit(val progress) -> credit
+  scale = leaf_scale()?
   credit = ((1 <<% scale) >> 1) +% (progress >>% scale)

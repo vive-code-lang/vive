@@ -70,7 +70,9 @@ method visit_mut_chunk_rows<P,T> in rows:mutslice<T> remainder:mutslice<T> shape
 private fn reverse_mut_rows<P,T>(edit remainder rows:mutslice<T>, edit shape:ChunkRowShape, edit state)
   invoke visit_mut_chunk_rows(rows, remainder, shape, state) ?
 
-fn slice_as_chunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
+namespace slice
+
+fn as_chunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   let first at remainder, shape:ChunkRowShape
   n = child.len
   partition_rows(.., 0, shape, first, at, remainder) ?
@@ -80,7 +82,7 @@ fn slice_as_chunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   drop(shape)
   fail
 
-fn slice_as_rchunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
+fn as_rchunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   let first at remainder, shape:ChunkRowShape
   n = child.len
   partition_rows(.., 1, shape, first, at, remainder) ?
@@ -90,7 +92,7 @@ fn slice_as_rchunks_mut<P,T>(edit child:mutslice<T>, val width, edit state)
   drop(shape)
   fail
 
-fn slice_mut_chunk_row<P,T>(edit rows:mutslice<T>, edit shape, val index, edit state)
+fn mut_chunk_row<P,T>(edit rows:mutslice<T>, edit shape, val index, edit state)
   let start width
   start, width = row_offset(edit shape, index)?
-  invoke slice_visit_mut_child_range(rows, start, width, state) ?
+  invoke visit_mut_child_range(rows, start, width, state) ?

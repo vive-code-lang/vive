@@ -46,7 +46,9 @@ fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! 
 fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
   unpack(array, data)
 
-fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector<W,T> ! width
+namespace row_vector
+
+fn with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector<W,T> ! width
   let size, data:Vector<T>
   shape = &width
   if try fixed_width(shape, size)
@@ -60,16 +62,16 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> tabl
   refused:
   fail
 
-fn row_vector_len<W,T>(edit table) -> n
+fn len<W,T>(edit table) -> n
   n = table.rows
 
-fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
+fn width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
 
-fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
+fn row<W,T>(edit table, val index) -> view:slice<T>@table
   let count size, width, data:ref<Vector<T>>
-  row_vector_len(table, count)?
+  len(table, count)?
   if index < count
-    row_vector_width(..) ?
+    width(..) ?
     if try fixed_width(width, size)
       drop(width)
       offset = index *% size
@@ -80,7 +82,7 @@ fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
     drop(width)
   fail
 
-fn row_vector_capacity<W,T>(edit table) -> n
+fn capacity<W,T>(edit table) -> n
   let size, storage:ref<Vector<T>>
   width = &table.width
   if try fixed_width(width, size)
@@ -92,7 +94,7 @@ fn row_vector_capacity<W,T>(edit table) -> n
 
 # Once there is a nonempty backing, ordinary geometric growth preserves the
 # row boundary. The initial capacity must be a whole row even for widths 2 or 3.
-fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
+fn push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
   let items:Vector<T>
   with edit table as data ..
     guard rows < 18446744073709551615 else full
@@ -109,6 +111,8 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
     pack(row, items)
     full:
     fail
+
+namespace
 
 fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
   unpack(table, flat, ..)

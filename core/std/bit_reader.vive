@@ -92,13 +92,15 @@ fn bits_read: bits_signature
 # Read one field within a logical substream. The containing byte may also hold
 # padding or another field. Refusal preserves the bit cursor, including when
 # the supplied physical view ends before the logical limit.
-fn bits_read_bounded(src, edit pos, limit width) -> value
+namespace bits
+
+fn read_bounded(src, edit pos, limit width) -> value
   guard pos <= limit, width <= (limit -% pos)
   value = bits_read(src, edit pos, width)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
-fn bits_signed: bits_signature
+fn signed: bits_signature
   bits_read(.., raw) ?
   shift = 64 -% width
   raw <<%= shift
@@ -107,7 +109,7 @@ fn bits_signed: bits_signature
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
-fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
+fn unary_continue(src, edit pos, maximum, edit zeros) -> ready
   guard zeros <= maximum
   n = src.len
   at = pos >> 3
@@ -157,16 +159,16 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
 
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
-fn bits_unary_bounded(src, edit pos, maximum) -> value
+fn unary_bounded(src, edit pos, maximum) -> value
   cur, zeros = pos, 0
-  bits_unary_continue(src, cur, ..) ?
+  unary_continue(src, cur, ..) ?
   guard ready == 1
   pos = cur
   return zeros
 
-fn bits_unary(src, edit pos) -> value
+fn unary(src, edit pos) -> value
   maximum = 0xffffffffffffffff
-  bits_unary_bounded(..) else failed
+  unary_bounded(..) else failed
   return
   failed:
   fail

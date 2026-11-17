@@ -33,7 +33,9 @@ static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
 
 # Nonempty matches advance past the whole match. Empty matches visit every
 # scalar boundary once, including the final boundary of an empty string.
-fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
+namespace utf8
+
+fn match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary
   with edit iter as ..
     guard direction != 2 else exhausted
@@ -41,7 +43,7 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
       if width == 1
         invoke utf8_str_take_ascii_match(text, hay, key, direction, relative, item) -> position, exhausted
       guard width >= 3, width <= 8 else literal
-      utf8_str_short_edge(text, hay, .., direction, relative) -> matched, literal
+      str_short_edge(text, hay, .., direction, relative) -> matched, literal
       literal:
       if direction == 0
         utf8_str_find(text, hay, pat, pattern, relative) -> matched, exhausted
@@ -70,5 +72,5 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
     direction = 2
     fail
 
-fn utf8_matches_next(edit text pat, edit iter) -> item:Utf8Str@text
-  utf8_match_indices_next(..) ?
+fn matches_next(edit text pat, edit iter) -> item:Utf8Str@text
+  match_indices_next(..) ?

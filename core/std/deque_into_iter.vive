@@ -14,13 +14,15 @@ static for (operation, worker) in [(deque_into_next, deque_pop_front), (deque_in
     with edit iter as deq
       invoke worker(..) ?
 
-fn deque_into_len<T>(edit iter) -> n:word
-  with edit iter as deq
-    deque_len(deq, n)?
+namespace deque
 
-fn deque_into_remaining<T>(take iter) -> deq:Deque<T> ! deq
+fn into_len<T>(edit iter) -> n:word
+  with edit iter as deq
+    len(deq, n)?
+
+fn into_remaining<T>(take iter) -> deq:Deque<T> ! deq
   unpack(iter, deq)
 
-fn deque_into_release_empty<T>(take iter) ! iter
+fn into_release_empty<T>(take iter) ! iter
   with move iter as deq
-    invoke deque_release_empty(deq) ?
+    invoke release_empty(deq) ?

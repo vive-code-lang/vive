@@ -14,7 +14,9 @@ places vec:Vector<T>
 places scan:VectorDedupBy<T>
 places pair:VectorDedupPair<T>
 
-fn vector_dedup_by<T>(take vec) -> scan ! vec
+namespace vector_dedup
+
+fn by<T>(take vec) -> scan ! vec
   let cursor:compact<T>, earlier
   compact.open(cursor, vec)
   if try compact.next(cursor, earlier)
@@ -24,24 +26,24 @@ fn vector_dedup_by<T>(take vec) -> scan ! vec
   fail
 
 # Rust supplies the later element first and the last kept element second.
-fn vector_dedup_pair<T>(take scan) -> pair, later earlier ! scan
+fn pair<T>(take scan) -> pair, later earlier ! scan
   with move scan as ..
     compact.next(cursor, later) ?
     pack(pair, cursor)
 
 # The caller keeps the later duplicate and can settle it explicitly.
-fn vector_dedup_same<T>(take pair, take earlier) -> scan ! scan
+fn same<T>(take pair, take earlier) -> scan ! scan
   unpack(pair, cursor)
   pack(scan, ..)
 
 # A comparison owns two original vacancies. Refill the earlier one and carry later.
-fn vector_dedup_distinct<T>(take pair, take later earlier) -> scan ! scan
+fn distinct<T>(take pair, take later earlier) -> scan ! scan
   unpack(pair, cursor)
   keep:
   compact.keep(cursor, earlier) else keep
   pack(scan, cursor, later)
 
-fn vector_dedup_finish<T>(take scan) -> vec ! vec
+fn finish<T>(take scan) -> vec ! vec
   unpack(scan, ..)
   keep:
   compact.keep(cursor, earlier) else keep
@@ -54,6 +56,8 @@ method equal_vector_dedup_keys<S,K> in settlement:S left:ref<K> right:ref<K> equ
 method settle_vector_dedup_value<S,V> in settlement:S value:V ok settlement err settlement
 
 private record ImplicitDedupSettlement
+
+namespace
 
 private fn equal_dedup_keys<K:key>(settlement:ImplicitDedupSettlement, edit left right:ref<K>) -> equal
   ref.eq(equal, left, right)
@@ -96,7 +100,9 @@ bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_pro
 
 # Each keep refills a hole opened by next. The callback receives only the
 # residents, so it cannot change these cursor positions.
-private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settlement)
+namespace vector_dedup
+
+private fn adjacent<D,P,S,T,K>(edit vec, edit policy, edit settlement)
   let cursor:compact<T>, later earlier, same
   n = vec.len
   guard 1 < n else done
@@ -129,25 +135,25 @@ private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settleme
   compact_finish(cursor, vec) either
   fail
 
-fn vector_dedup_by_with_settlement<P,S,T>(edit vec, edit policy, edit settlement)
-  vector_dedup_adjacent<MutableDedupComparison,P,S,T,word>(..) ?
+fn by_with_settlement<P,S,T>(edit vec, edit policy, edit settlement)
+  adjacent<MutableDedupComparison,P,S,T,word>(..) ?
 
-fn vector_dedup_by_with<P,T>(edit vec, edit policy)
+fn by_with<P,T>(edit vec, edit policy)
   let settlement:ImplicitDedupSettlement
   pack(settlement)
-  if try vector_dedup_by_with_settlement(..)
+  if try by_with_settlement(..)
     drop(settlement)
     return
   drop(settlement)
   fail
 
-fn vector_dedup_by_key_with_policy<P,S,T,K>(edit vec, edit policy, edit settlement)
-  vector_dedup_adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
+fn by_key_with_policy<P,S,T,K>(edit vec, edit policy, edit settlement)
+  adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
 
-fn vector_dedup_by_key<P,T,K:key>(edit vec, edit policy)
+fn by_key<P,T,K:key>(edit vec, edit policy)
   let settlement:ImplicitDedupSettlement
   pack(settlement)
-  vector_dedup_by_key_with_policy<P,ImplicitDedupSettlement,T,K>(..) else refused
+  by_key_with_policy<P,ImplicitDedupSettlement,T,K>(..) else refused
   drop(settlement)
   return
   refused:
@@ -157,6 +163,8 @@ fn vector_dedup_by_key<P,T,K:key>(edit vec, edit policy)
 # Return the index of the first retained element followed by a duplicate, or
 # the length if the vector is unique. Alternate loan slots so each comparison
 # keeps the previous resident and borrows only one new element.
+namespace
+
 private fn first_shared_duplicate<P,T>(edit data:ref<Vector<T>>, edit policy) -> start
   let left right:ref<T>, same
   buffer.borrow(left, data, 0) else unique

@@ -8,7 +8,9 @@ places: word
 places vec:Vector<T>
 places edit:VectorExtendWithin<T>
 
-fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
+namespace vector_extend
+
+fn from_within<T>(take vec, first stop) -> edit ! vec
   len = vec.len
   guard first <= stop, stop <= len
   count = stop -% first
@@ -19,7 +21,7 @@ fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
 
 # The original element borrows this exact edit, so append must wait until the
 # caller has finished reading it. The original range stays live on cancellation.
-fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
+fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
   let field:ref<word>, pos, stop
   field = &edit.next
   ref.word(pos, field)
@@ -31,7 +33,7 @@ fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:
       return
   fail
 
-fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
+fn within_put<T>(edit edit, take clone:T) ! clone
   unpack(edit, vec, pos, stop)
   guard pos < stop else refused
   buffer.put(vec, clone) else refused
@@ -42,19 +44,19 @@ fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
   pack(edit, vec, pos, stop)
   fail
 
-fn vector_extend_within_finish<T>(take edit) -> vec ! edit
+fn within_finish<T>(take edit) -> vec ! edit
   let pos stop
   with move edit as vec pos ..
     if pos == stop
       return
     fail
 
-fn vector_extend_within_into_partial<T>(take edit) -> vec ! vec
+fn within_into_partial<T>(take edit) -> vec ! vec
   unpack(edit, vec, pos, stop)
 
 # Reserve once, then copy the original elements directly into the vacant tail.
-fn vector_extend_copy_within<T>(edit vec, first stop)
+fn copy_within<T>(edit vec, first stop)
   let edit
-  vector_extend_from_within(..) ?
+  from_within(..) ?
   unpack(edit, vec, begin, end)
   buffer.extend_within(vec, begin, end) ?

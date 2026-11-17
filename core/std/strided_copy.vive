@@ -10,7 +10,9 @@ arithmetic wrapping
 # A signed-pitch read can span two immutable regions separated by an
 # inaccessible interval. Empty rows require no storage. An empty suffix
 # describes the ordinary case of one contiguous allocation.
-fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
+namespace byte
+
+fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   let fits relation
   guard width != 0, rows != 0 else done
   if suffix_len == 0
@@ -32,7 +34,7 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
     active_width = width + (rows - 1) * step
     active_rows, step = 1, 0
   gap = suffix_at - prefix_len
-  byte_rows_relation(low, active_width, active_rows, step, prefix_len, gap, 1, 0, relation) else check_row
+  rows_relation(low, active_width, active_rows, step, prefix_len, gap, 1, 0, relation) else check_row
   guard relation < 2
   done:
   return
@@ -50,7 +52,7 @@ places dst:mutbytes
 
 # Pack the active rows in display order. Validate both views before writing
 # any byte. The fast path copies all tightly packed rows in one operation.
-fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) -> copied
+fn copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) -> copied
   let n
   if width != 0
     guard rows == 0 else views
@@ -58,14 +60,14 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
   views:
   left = prefix.len
   right = suffix.len
-  byte_rows_readable(first, left, suffix_at, right, width, rows, pitch)?
+  rows_readable(first, left, suffix_at, right, width, rows, pitch)?
   capacity = dst.len
   divmod(room, rem, capacity, width) ?
   guard rows <= room
   total = width * rows
   if right == 0
     if pitch == width
-      byte_copy(prefix[first,total], dst[0,total], copied)?
+      copy(prefix[first,total], dst[0,total], copied)?
       return
     at, pos = first, 0
     single_row:
@@ -100,7 +102,7 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
 
 # Copy a rectangle between independently pitched byte views. Validate both
 # complete rectangles before writing; either first row can be the high row.
-fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
+fn blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
   let fit copied
   guard width != 0, rows != 0 else done
   slen = src.len
@@ -132,7 +134,7 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
 
 # Fill the first row with a repeating byte pattern, then copy that row to the
 # remaining disjoint rows. A zero-sized rectangle touches no byte.
-fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
+fn fill_rows(pattern:bytes, edit dst, start stride width rows)
   let fits
   guard width != 0, rows != 0 else done
   step = pattern.len
@@ -148,8 +150,8 @@ fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   first = step
   if step > width
     first = width
-  byte_copy(pattern[0,first], dst[start,first], _)?
-  invoke byte_repeat_prefix(dst[start,width], first) ?
+  copy(pattern[0,first], dst[start,first], _)?
+  invoke repeat_prefix(dst[start,width], first) ?
   left, pos = rows, start
   row:
   left -= 1

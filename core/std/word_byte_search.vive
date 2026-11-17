@@ -4,12 +4,14 @@ import word_byte_lanes.vive
 places: word
 
 # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
-fn word_ascii_space_lanes(val value) -> mask
-  tab = word_byte_equal_lanes(value, 0x0909090909090909)?
-  lf = word_byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a)?
-  ff = word_byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c)?
-  cr = word_byte_equal_lanes(value, 0x0d0d0d0d0d0d0d0d)?
-  space = word_byte_equal_lanes(value, 0x2020202020202020)?
+namespace word
+
+fn ascii_space_lanes(val value) -> mask
+  tab = byte_equal_lanes(value, 0x0909090909090909)?
+  lf = byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a)?
+  ff = byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c)?
+  cr = byte_equal_lanes(value, 0x0d0d0d0d0d0d0d0d)?
+  space = byte_equal_lanes(value, 0x2020202020202020)?
   tab |= lf
   ff |= cr
   tab |= ff
@@ -19,6 +21,8 @@ places view:WordByteWindow@words
 places words:slice<word>
 
 arithmetic wrapping
+
+namespace
 
 private fn scan_edge(edit words, edit view, val first count wanted reverse) -> at
   i = 0
@@ -98,10 +102,12 @@ private fn find_words(edit words, val wanted reverse) -> at
 
 # Return the byte index relative to the checked window. Forward and reverse
 # search both return ordinary refusal if the byte is absent.
-fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
+namespace word_byte
+
+fn window_find(edit words, edit view, val wanted reverse) -> at
   let head tail hit, middle:slice<word>
   guard wanted < 256 else absent
-  word_byte_window_words(..) ?
+  window_words(..) ?
   back = middle.len << 3
   back = head + back
   select.eq(first, reverse, 0, 0, back)
@@ -129,14 +135,14 @@ arithmetic checked
 
 # Match neighboring bytes with two overlapping reads. Their lane masks
 # describe the same candidate starts. The final mask discards padded lanes.
-fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -> at
+fn window_find_pair(edit words, edit view, val first second reverse) -> at
   guard first < 256, second < 256
-  size = word_byte_window_len(words, edit view)?
+  size = window_len(words, edit view)?
   guard 2 <= size
   positions = size -% 1
   start = size -% 2
   select.eq(start, reverse, 0, 0, start)
-  value = word_byte_window_prefix(edit words, edit view, start, 2)?
+  value = window_prefix(edit words, edit view, start, 2)?
   value >>= 48
   a = first <<% 8
   a |= second
@@ -145,21 +151,21 @@ fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -
   drop a, value
   select.eq(lead, reverse, 0, first, second)
   select.eq(other, reverse, 0, second, first)
-  found = word_byte_window_find(edit words, edit view, lead, reverse)?
+  found = window_find(edit words, edit view, lead, reverse)?
   rank = positions -% found
   select.eq(rank, reverse, 0, found, rank)
   guard rank < positions
   after = found +% 1
   before = found -% 1
   select.eq(next, reverse, 0, after, before)
-  value = word_byte_window_get(edit words, edit view, next)?
+  value = window_get(edit words, edit view, next)?
   if value == other
     select.eq(at, reverse, 0, found, before)
     return
   used = rank +% 1
   guard lead != other else masks
   drop(found)
-  found = word_byte_window_find(edit words, edit view, other, reverse)?
+  found = window_find(edit words, edit view, other, reverse)?
   rank = positions -% found
   select.eq(rank, reverse, 0, found, rank)
   guard rank > used else masks
@@ -175,10 +181,10 @@ fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -
   start = remaining -% width
   select.eq(start, reverse, 0, used, start)
   next = start +% 1
-  x = word_byte_window_prefix(edit words, edit view, start, width)?
-  y = word_byte_window_prefix(edit words, edit view, next, width)?
-  a = word_byte_equal_lanes(x, left)?
-  b = word_byte_equal_lanes(y, right)?
+  x = window_prefix(edit words, edit view, start, width)?
+  y = window_prefix(edit words, edit view, next, width)?
+  a = equal_lanes(x, left)?
+  b = equal_lanes(y, right)?
   mask = a & b
   pad = 8 -% width
   pad <<%= 3
@@ -188,12 +194,12 @@ fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -
   if mask == 0
     used +%= width
     goto group
-  lane = word_byte_matching_lane(mask, reverse)?
+  lane = matching_lane(mask, reverse)?
   return start +% lane
 
 # Unsigned per-octet comparison. Setting each minuend's high bit prevents
 # borrow between lanes when comparing the low seven bits.
-fn word_byte_at_least_lanes(val left right) -> mask
+fn at_least_lanes(val left right) -> mask
   order = (left | 0x8080808080808080) -% (right & 0x7f7f7f7f7f7f7f7f)
   unlike = left ^ right
   return ((order & (unlike ^ 0xffffffffffffffff)) | (left & unlike)) & 0x8080808080808080

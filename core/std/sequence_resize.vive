@@ -13,20 +13,22 @@ places item seed:T
 
 arithmetic wrapping
 
-fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
-  deque_len(ring, len)?
+namespace deque
+
+fn resize_with<T>(take ring, edit target) -> edit, remaining ! ring
+  len(ring, len)?
   if len < target
     need = target - len
     invoke deque_reserve(ring, need) ?
     goto ready
   need = 0
-  invoke deque_truncate(ring, target) ?
+  invoke truncate(ring, target) ?
   ready:
   remaining = need
   pack(edit, ring, need)
   return
 
-fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
+fn resize_put<T>(edit edit, take item) -> remaining ! item
   unpack(edit, ring, need)
   guard need == 0 -> refused, append
   append:
@@ -39,8 +41,10 @@ fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
   pack(edit, ring, need)
   fail
 
-fn deque_resize_finish<T>(take edit) -> ring ! ring
+fn resize_finish<T>(take edit) -> ring ! ring
   unpack(edit, ..)
+
+namespace
 
 # The seed stays in the resize operation until its final move or cancellation.
 # Growth uses an independent clone for every earlier destination.

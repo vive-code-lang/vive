@@ -7,16 +7,18 @@ places: word
 
 places edit:VectorResize<T>
 
-fn vector_resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! vec
+namespace vector
+
+fn resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! vec
   len = vec.len
   if len < target
     need = target -% len
-    invoke vector_reserve(vec, need) ?
+    invoke reserve(vec, need) ?
     goto ready
   need = 0
   guard len == target -> ready, truncate
   truncate:
-  invoke vector_truncate(vec, target) ?
+  invoke truncate(vec, target) ?
   ready:
   remaining = need
   pack(edit, vec, need)
@@ -24,7 +26,7 @@ fn vector_resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! v
 
 # A full edit returns the offered owner unchanged. Each accepted value is
 # already part of the vector if the caller stops producing on the next step.
-fn vector_resize_put<T>(edit edit, take item:T) -> remaining ! item
+fn resize_put<T>(edit edit, take item:T) -> remaining ! item
   unpack(edit, vec, need)
   guard need == 0 -> refused, append
   append:
@@ -37,5 +39,5 @@ fn vector_resize_put<T>(edit edit, take item:T) -> remaining ! item
   pack(edit, vec, need)
   fail
 
-fn vector_resize_finish<T>(take edit) -> vec:Vector<T> ! vec
+fn resize_finish<T>(take edit) -> vec:Vector<T> ! vec
   unpack(edit, vec, need)

@@ -4,7 +4,9 @@ places: word
 
 # Return the smallest half-open range containing every unequal byte.
 # Equal strings return [length,length]. A repeated byte needs no backing span.
-private fn byte_difference_range(src other:bytes, repeated fill) -> first after
+namespace byte
+
+private fn difference_range(src other:bytes, repeated fill) -> first after
   n = src.len
   if repeated == 0
     guard other.len == n
@@ -54,10 +56,10 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
     return p, stop
   return n, n
 
-fn byte_difference_bounds(left right:bytes) -> first after
-  first, after = byte_difference_range(left, right, 0, 0)?
+fn difference_bounds(left right:bytes) -> first after
+  first, after = difference_range(left, right, 0, 0)?
 
-fn byte_unequal_bounds(src:bytes, value) -> first after
+fn unequal_bounds(src:bytes, value) -> first after
   guard value < 256
   fill = value *% 0x0101010101010101
-  first, after = byte_difference_range(src, src, 1, fill)?
+  first, after = difference_range(src, src, 1, fill)?

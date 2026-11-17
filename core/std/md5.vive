@@ -84,14 +84,16 @@ private fn md5_store(edit dst, a b c d)
 
 arithmetic wrapping
 
-private fn md5_zero(edit dst, edit at, stop)
+namespace md5
+
+private fn zero(edit dst, edit at, stop)
   while at < stop
     bytes.store(dst, at, 0) ?
     at += 1
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
-private fn md5_copy(edit dst, edit at, src, edit pos count)
+private fn copy(edit dst, edit at, src, edit pos count)
   while count
     bytes.load(byte, src, pos) ?
     bytes.store(dst, at, byte) ?
@@ -101,16 +103,16 @@ private fn md5_copy(edit dst, edit at, src, edit pos count)
 
 # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
 # and a 64-byte partial block. Start a new message by initializing 88 bytes.
-fn md5_init(edit ctx:mutbytes) -> written
+fn init(edit ctx:mutbytes) -> written
   guard 88 <= ctx.len
   a, b, c, d = 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
   md5_store(ctx, ..) ?
   bytes.write(ctx, 16, u64le, 0) ?
   at, stop = 24, 88
-  md5_zero(ctx, ..) ?
+  zero(ctx, ..) ?
   return 88
 
-fn md5_update(edit ctx:mutbytes, src) -> consumed
+fn update(edit ctx:mutbytes, src) -> consumed
   let a b c d
   guard 88 <= ctx.len
   size = src.len
@@ -125,18 +127,18 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
     count = 64 - used
     if count > size
       count = size
-      md5_copy(ctx, ..) ?
+      copy(ctx, ..) ?
       goto save_count
-    md5_copy(ctx, ..) ?
-    md5_block(ctx, base, ..) ?
+    copy(ctx, ..) ?
+    block(ctx, base, ..) ?
     full:
     count = size - pos
     if 64 <= count
-      md5_block(..) ?
+      block(..) ?
       pos += 64
       goto full
     at = 24
-    md5_copy(ctx, ..) ?
+    copy(ctx, ..) ?
     md5_store(ctx, ..) ?
     save_count:
     bytes.write(ctx, 16, u64le, total) ?
@@ -144,7 +146,7 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
 
 # Finalization uses the context's partial block for padding and consumes that
 # context. The digest contains exactly 16 bytes. Initialize before reuse.
-fn md5_final(edit ctx digest:mutbytes) -> written
+fn final(edit ctx digest:mutbytes) -> written
   guard 88 <= ctx.len
   guard 16 <= digest.len
   md5_load(..) ?
@@ -155,14 +157,14 @@ fn md5_final(edit ctx digest:mutbytes) -> written
   at += 1
   if at > 80
     stop = 88
-    md5_zero(ctx, ..) ?
-    md5_block(ctx, base, ..) ?
+    zero(ctx, ..) ?
+    block(ctx, base, ..) ?
     at = 24
   stop = 80
-  md5_zero(ctx, ..) ?
+  zero(ctx, ..) ?
   bits = total << 3
   bytes.write(ctx, 80, u64le, bits) ?
-  md5_block(ctx, base, ..) ?
+  block(ctx, base, ..) ?
   static for field in [ctx, digest]
     md5_store(field, ..) ?
   return 16
