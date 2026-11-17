@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg videotoolbox.c, copyright (c) 2012 Sebastien Zwickert.
+# Sample construction for the VideoToolbox decoder.
+import ../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c replace_sample job -> result = vvt_copy_sample
+extern c add_unit job -> result = vvt_add_unit
+extern c initial_signature job -> value = vvt_initial_sps
+
+fn vt_packet_write src:bytes edit dst:mutbytes prefix -> written
+  offset = 0
+  if prefix
+    dst.u32be[offset] = src.len & 0xffffffff
+    offset += 4
+  length = src.len
+  invoke byte_copy src dst[offset,length] _ ?
+  return offset + length
+
+# A length-prefixed packet is already a complete decoder sample. Annex B
+# arrives one NAL at a time and needs a length for each unit.
+fn vt_avc_packet job avc start -> status
+  if avc == 1
+    if start return replace_sample(job)?
+    return 0
+  if start return 0
+  return add_unit(job)?
+
+fn vt_avc_parameters src:bytes edit last:mutbytes job kind -> changed
+  signature = last.u24be[0]
+  if last[0] == 0
+    signature = initial_signature(job)?
+    last.u24be[0] = signature
+  if kind == 7 && src.len > 4
+    incoming = src.u24be[1]
+    if incoming != signature
+      last.u24be[0] = incoming
+      return 1
+  return 0

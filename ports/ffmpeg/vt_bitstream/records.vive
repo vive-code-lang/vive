@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg videotoolbox.c, copyright (c) 2012 Sebastien Zwickert.
+# AVC/HEVC parameter records required by FFmpeg's VideoToolbox adapter.
+import ../h26x/nal_escape.vive
+places: word
+arithmetic wrapping
+
+extern c unit ctx group index at writing -> present size = vvt_parameter_unit
+extern c group_at ctx offset kind count = vvt_group_header
+
+fn vt_avcc_size sps pps:bytes -> size
+  sequence = h26x_escaped_size(sps)?
+  picture = h26x_escaped_size(pps)?
+  return 11 + sequence + picture
+
+fn vt_parameter_unit src:bytes edit dst:mutbytes at -> size
+  finish = h26x_escape_into(src, edit dst, at + 2)?
+  count = finish - at - 2
+  dst.u16be[at] = count & 65535
+  return count
+
+fn vt_avcc_write sps pps:bytes edit dst:mutbytes signature -> size
+  dst[0] = 1
+  dst.u24be[1] = signature
+  dst.u16be[4] = 0xffe1
+  n = vt_parameter_unit(sps, edit dst, 6)?
+  at = 8 + n
+  dst[at] = 1
+  p = vt_parameter_unit(pps, edit dst, at + 1)?
+  return at + 3 + p
+
+fn vt_hvcc_header compatibility:bytes edit dst:mutbytes space tier profile progressive interlaced nonpacked frame_only level segment entropy tiles chroma width chroma_width layers nested
+  dst[0] = 1
+  dst[1] = ((space << 6) | (tier << 5) | profile) & 255
+  static for byte in [0, 1, 2, 3]
+    flags = 0
+    static for bit in [0, 1, 2, 3, 4, 5, 6, 7]
+      flags = (flags << 1) | compatibility[8 * byte + bit]
+    dst[2 + byte] = flags & 255
+  dst[6] = ((progressive << 7) | (interlaced << 6) | (nonpacked << 5) | (frame_only << 4)) & 255
+  dst[7] = 0
+  dst.u32be[8] = 0
+  dst[12] = level & 255
+  # This receiver writes the upper segmentation byte from bits 4..11.
+  dst[13] = (0xf0 | (segment >> 4)) & 255
+  dst[14] = segment & 255
+  parallel = 0
+  if segment != 0 && !(entropy != 0 && tiles != 0)
+    if entropy
+      parallel = 3
+    else
+      parallel = 1 + (tiles != 0)
+  dst[15] = 0xfc | parallel
+  dst[16] = (chroma | 0xfc) & 255
+  dst[17] = ((width - 8) | 0xf8) & 255
+  dst[18] = ((chroma_width - 8) | 0xf8) & 255
+  dst.u16be[19] = 0
+  dst[21] = ((layers << 3) | (nested << 2) | 3) & 255
+  dst[22] = 3
+
+fn vt_hvcc_group edit dst:mutbytes at kind count
+  dst[at] = 128 | (kind & 63)
+  dst.u16be[at + 1] = count & 65535
+
+fn vt_hvcc_arrays ctx writing vps sps pps -> size
+  at = 23
+  static for (group,limit,kind) in [(0,vps,32), (1,sps,33), (2,pps,34)]
+    header = at
+    at += 3
+    count = idx = 0
+    while idx < limit
+      present, n = unit(ctx, group, idx, at, writing)?
+      if present
+        at += n + 2
+        count += 1
+      idx += 1
+    if writing
+      group_at ctx header kind count ?
+  return at
