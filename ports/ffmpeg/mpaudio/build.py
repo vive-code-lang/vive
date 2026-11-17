@@ -15,7 +15,7 @@ from ports.ffmpeg.mpaudio.adu.build import ENTRIES as ADU, objects as adu_object
 
 OUT = CACHE/"mpaudio-registered/full-fixed"
 COMMON = {
-    "mpa_header": "frame", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
+    "mpa_packet_regular": "packet/regular", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
     "mp3_scalefactor_bits": "scalefactors", "mp3_scalefactors": "scalefactors",
     "mp3_huff_try": "huffman_try", "mp3_exponents": "exponents",
 }
@@ -24,7 +24,7 @@ FIXED_DSP = {
     "mp3_stereo_fixed": "stereo", "mp3_imdct_fixed": "imdct", "mp3_synth_fixed": "synthesis",
 }
 HEADER = {"mpa_header_fields": "frame", "mpa_valid_header": "frame"}
-EXPORTS = COMMON | FIXED_DSP | HEADER | {"mp3_side_info": "side_info"}
+EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info": "side_info"}
 
 MPEG_REGISTERED_CALLERS = {
     "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU),
@@ -42,11 +42,14 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     shutil.copyfile(HERE/"adapter.h", inc/"vive_mpaudio_adapter.h")
     shutil.copyfile(HERE/"header/api.h", inc/"vive_mpa_header_api.h")
     shutil.copyfile(HERE/"header/fields.h", inc/"vive_mpa_header_fields.h")
+    shutil.copyfile(HERE/"packet/regular.h", inc/"vive_mpa_regular.h")
     objects = []
     for name, module in EXPORTS.items():
         source, obj = out/(name+".c"), out/(name+".o")
+        program = HERE / (module + ".vive")
+        grants = ["--trust-foreign-module", program] if module == "packet/regular" else []
         with source.open("w") as dest:
-            subprocess.run([native, "export", HERE/(module+".vive"), name, "vive_"+name],
+            subprocess.run([native, "export", program, name, "vive_"+name, *grants],
                            cwd=ROOT/"core", stdout=dest, check=True)
         subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",runtime,"-include",inc/"vive_mpaudio.h",
                         "-c",source,"-o",obj],check=True)

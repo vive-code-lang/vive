@@ -298,19 +298,26 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1578,7 +1714,11 @@
-         av_log(avctx, AV_LOG_DEBUG, "discarding ID3 tag\n");
-         return buf_size + skipped;
-     }
+@@ -1554,6 +1690,9 @@
+     return nb_frames * 32 * sizeof(OUT_INT) * s->nb_channels;
+ }
+ 
 +#if CONFIG_LIBVIVE_MPAUDIO
-+    ret = vive_mpa_packet_header(s, buf, buf_size);
++#include "vive_mpa_regular.h"
 +#else
-     ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
+ static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
+                         int *got_frame_ptr, AVPacket *avpkt)
+ {
+@@ -1626,6 +1765,8 @@
+     return buf_size + skipped;
+ }
+ 
 +#endif
-     if (ret < 0) {
-         av_log(avctx, AV_LOG_ERROR, "Header missing\n");
-         return AVERROR_INVALIDDATA;
-@@ -1639,6 +1779,9 @@
++
+ static av_cold void mp_flush(MPADecodeContext *ctx)
+ {
+     memset(ctx->synth_buf, 0, sizeof(ctx->synth_buf));
+@@ -1639,6 +1780,9 @@
      mp_flush(avctx->priv_data);
  }
  
@@ -320,7 +327,7 @@
  #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
  static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
                              int *got_frame_ptr, AVPacket *avpkt)
-@@ -1896,3 +2039,4 @@
+@@ -1896,3 +2040,4 @@
      return buf_size;
  }
  #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */
