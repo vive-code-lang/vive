@@ -8,7 +8,7 @@ arithmetic wrapping
 # width of the image encoded after it. Kind four marks the end of the list.
 namespace webp
 
-fn transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
+fn transform_header src:bytes start seen w h -> kind scale aux_w aux_h encoded_w next
   pos, width = start, 1
   v = webp_read(src, edit pos, width)?
   tile, x, y, encoded = 0, 0, 0, w
@@ -52,11 +52,11 @@ arithmetic checked
 
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
-private fn delta(factor channel) -> delta
+private fn delta factor channel -> delta
   return (((((factor & 255) ^ 128) -% 128) *% (((channel & 255) ^ 128) -% 128)) >> 5) & 255
 
 
-fn restore_color(img:mutbytes, map:bytes, w h tile) -> written
+fn restore_color img:mutbytes map:bytes w h tile -> written
   let dr db extra
   count = w *% h
   across = (1 <<% tile) +% w -% 1 >>% tile
@@ -95,7 +95,7 @@ fn restore_color(img:mutbytes, map:bytes, w h tile) -> written
 
 arithmetic wrapping
 
-fn restore_palette(palette:mutbytes) -> written
+fn restore_palette palette:mutbytes -> written
   size = palette.len
   at = 4
   while at < size
@@ -104,7 +104,7 @@ fn restore_palette(palette:mutbytes) -> written
     write palette[edit at] u8(v)
   written = size
 
-fn expand(src palette:bytes, dst:mutbytes, w h packing) -> written
+fn expand src palette:bytes dst:mutbytes w h packing -> written
   guard packing <= 3
   per = 1 << packing
   stride = w + per - 1 >> packing
@@ -133,7 +133,7 @@ fn expand(src palette:bytes, dst:mutbytes, w h packing) -> written
 
 arithmetic checked
 
-fn rgba(src:bytes, dst:mutbytes) -> written
+fn rgba src:bytes dst:mutbytes -> written
   size = src.len
   guard size <= dst.len
   guard size & 3 == 0

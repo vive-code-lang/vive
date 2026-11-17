@@ -9,7 +9,7 @@ arithmetic wrapping
 
 # Decide frame disposal and the minimal changed rectangle. Keep one bottom-
 # right pixel for a wholly transparent or unchanged frame, as FFmpeg does.
-fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height transparent offsets compare image) -> left top w h disposal
+fn gif_image_crop src:bytes first pitch, ref:bytes prior step width height transparent offsets compare image -> left top w h disposal
   let hit begin end
   guard 0 < width, 0 < height, width <= 65535, height <= 65535
   n = src.len
@@ -71,7 +71,7 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
 
 # Records which input palette slots occur, so a changed-region encoder can
 # use the first unused index for unchanged pixels.
-fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes) -> spare
+fn gif_spare_index src:bytes first pitch width height, map:bytes seen:mutbytes -> spare
   tables = map.len
   pos, y = first, 0
   while y < height

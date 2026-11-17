@@ -13,7 +13,7 @@ arithmetic wrapping
 # the ordinary plan validates every chunk again after fixing that one field.
 namespace apng
 
-fn pipe_count(src) -> control frames
+fn pipe_count src -> control frames
   let kind size data next
   invoke png_file_header src _ _ ?
   at, actl, count = 33, 0, 0
@@ -39,7 +39,7 @@ fn pipe_count(src) -> control frames
   guard 0 < actl, 0 < count, count <= 0xffffffff
   return actl, count
 
-fn pipe_fix(edit dst, control frames) -> written
+fn pipe_fix edit dst, control frames -> written
   let size
   dst.u32be[control + 8] = frames
   kind, n = 0x6163544c, 8
@@ -48,7 +48,7 @@ fn pipe_fix(edit dst, control frames) -> written
 
 # Nearest rational whose numerator and denominator both fit a PNG u16.
 # Convergents of the continued fraction bound both fields simultaneously.
-fn fraction(num den) -> out_num out_den
+fn fraction num den -> out_num out_den
   n, d = word_fraction(num, den)?
   static for field in [n, d]
     guard field <= 0x7fffffff
@@ -79,7 +79,7 @@ fn fraction(num den) -> out_num out_den
 
 # Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
-fn schedule(pts duration next, edit fn, fd mode) -> count previous start
+fn schedule pts duration next edit fn, fd mode -> count previous start
   guard 0 < fn, 0 < fd, mode <= 2, fd <= 0x7fffffff
   unit = fd * 100000
   # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
@@ -145,7 +145,7 @@ fn schedule(pts duration next, edit fn, fd mode) -> count previous start
   return frames, prior, at
 
 # The encoder flushes the median of the last three repeat counts.
-fn schedule_tail(a b c available) -> count
+fn schedule_tail a b c available -> count
   lo = min(a, b)
   hi = max(a, b)
   mid = max(c, lo)
@@ -153,7 +153,7 @@ fn schedule_tail(a b c available) -> count
   count = min(available, mid)
 
 # Advance repeated timestamps by one tick before recording the previous delay.
-fn mux_interval(last next rate scale) -> stamp num den
+fn mux_interval last next rate scale -> stamp num den
   let n d
   at = last + 1
   select.lt at last next next at
@@ -166,7 +166,7 @@ fn mux_interval(last next rate scale) -> stamp num den
 
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
-fn mux_header(src, edit dst, single) -> first written
+fn mux_header src edit dst, single -> first written
   let kind n data next
   at, pos, size = 0, 0, 8
   copy(src, at, dst, edit pos, size)?
@@ -186,7 +186,7 @@ fn mux_header(src, edit dst, single) -> first written
 
 # Repair an unspecified packet delay. The last packet inherits its predecessor
 # unless the command supplied an explicit final delay.
-fn mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd, pn pd) -> num den written
+fn mux_control edit src edit at edit dst edit duration, last edit fn fd, pn pd -> num den written
   let size
   if !last
     freq = 100000
@@ -206,7 +206,7 @@ fn mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd, pn 
 
 # Recognize APNG as soon as its required pre-IDAT control appears. Structural
 # and raster errors after that point belong to the selected APNG decoder.
-fn probe(src) -> found
+fn probe src -> found
   let kind size data next
   invoke png_file_header src _ _ ?
   pos = 33
@@ -225,12 +225,12 @@ arithmetic checked
 
 namespace
 
-private fn packet_ticks(num den) -> ticks
+private fn packet_ticks num den -> ticks
   return (num *% 100000 +% (den >> 1)) / den
 
 namespace apng
 
-fn raw_clock(index rate scale) -> pts duration
+fn raw_clock index rate scale -> pts duration
   let a b
   bound = 184467440737095 / scale
   guard index < bound
@@ -243,7 +243,7 @@ fn raw_clock(index rate scale) -> pts duration
 
 # FFmpeg's demux path narrows the packet duration to signed 32 bits. A
 # nonpositive packet duration leaves the stream clock at the current PTS.
-fn packet_clock(num den max_fps default_fps pts) -> duration next
+fn packet_clock num den max_fps default_fps pts -> duration next
   let ticks
   n = num
   select.eq d den 0 100 den
@@ -264,7 +264,7 @@ fn packet_clock(num den max_fps default_fps pts) -> duration next
   duration = packet
   next = pts +% packet
 
-fn frame_bytes(width height bits) -> size
+fn frame_bytes width height bits -> size
   guard 0 < width, 0 < height, width <= 0x4000000, height <= 0x4000000, width *% height <= 0x4000000
   guard bits <= 48
   return ((width *% bits +% 7) >> 3) *% height

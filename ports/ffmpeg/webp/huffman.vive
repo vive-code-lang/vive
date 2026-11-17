@@ -13,7 +13,7 @@ arithmetic wrapping
 
 namespace webp
 
-private fn zero(bytes:mutbytes, size)
+private fn zero bytes:mutbytes size
   at = 0
   while 8 <= (size - at)
     write bytes[edit at] u64le(0)
@@ -22,7 +22,7 @@ private fn zero(bytes:mutbytes, size)
     write bytes[edit at] u8(0)
     goto tail
 
-private fn build_tree(lens:bytes, edit tree:mutbytes, n)
+private fn build_tree lens:bytes edit tree:mutbytes n
   at = 64
   zero tree at?
   i = single = used = 0
@@ -70,7 +70,7 @@ places src:bytes
 
 arithmetic checked
 
-fn symbol(src, edit pos, tree:bytes) -> symbol
+fn symbol src edit pos, tree:bytes -> symbol
   n = tree.u16le[0]
   if n != 0
     return n -% 1
@@ -96,7 +96,7 @@ fn symbol(src, edit pos, tree:bytes) -> symbol
 
 arithmetic wrapping
 
-private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
+private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   width = 1
   flag = webp_read(src, edit pos, width)?
   if flag == 1
@@ -178,7 +178,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
 
 # All trees in a group share one byte bank. Layout depends only on the cache
 # alphabet, so a tile's group can be addressed without a native pointer table.
-fn bank_info(bits) -> green bank
+fn bank_info bits -> green bank
   guard bits <= 11
   cache = 1 << bits
   select.eq cache bits 0 0 cache
@@ -188,7 +188,7 @@ fn bank_info(bits) -> green bank
   bank = size + 1872
 
 # Build each prefix group once, preserving the bit position of its first pixel.
-fn groups(src, edit trees lens code:mutbytes, start groups bits) -> next
+fn groups src edit trees lens code:mutbytes start groups bits -> next
   let gsize bank
   guard groups in 1..65537
   gsize, bank = bank_info(bits)?

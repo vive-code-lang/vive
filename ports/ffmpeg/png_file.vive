@@ -8,7 +8,7 @@ places src:bytes
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
 namespace png_file
 
-fn crc(src, start end)
+fn crc src start end
   crc = 0xffffffff
   if start < end
     size = end -% start
@@ -16,7 +16,7 @@ fn crc(src, start end)
   crc ^= 0xffffffff
   guard src.u32be[end] == crc
 
-private fn ihdr(src) -> width height layout interlace
+private fn ihdr src -> width height layout interlace
   guard src.u64be[0] == 0x89504e470d0a1a0a
   guard src.u32be[8] == 13
   guard src.u32be[12] == 0x49484452
@@ -35,13 +35,13 @@ private fn ihdr(src) -> width height layout interlace
   return w, h, format, inter
 
 # Read just the first IHDR, so a caller may determine allocation size.
-fn header(src) -> width height
+fn header src -> width height
   let layout inter
   width, height, layout, inter = ihdr(src)?
 
 # Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
 # of a byte view. Both the data and the four-byte CRC must fit.
-fn chunk(src, pos) -> kind count data next
+fn chunk src pos -> kind count data next
   size = src.len
   guard pos <= size
   avail = size -% pos
@@ -65,7 +65,7 @@ fn name(kind)
 
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
-fn plan(src) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT
+fn plan src -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT
   let w h format inter bits stride
   let kind n data next
   w, h, format, inter = ihdr(src)?
@@ -131,7 +131,7 @@ arithmetic wrapping
 
 # Collect the consecutive IDAT ranges after plan accepted this same immutable
 # file. The destination is private scratch and has exactly the granted length.
-fn collect(src, dst:mutbytes) -> written
+fn collect src, dst:mutbytes -> written
   let kind n data next
   cap = dst.len
   pos, offset = 33, 0

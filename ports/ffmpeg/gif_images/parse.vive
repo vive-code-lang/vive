@@ -8,7 +8,7 @@ places src:bytes
 
 namespace gif
 
-private fn read_colors(colors:bytes, edit dst:mutbytes, big)
+private fn read_colors colors:bytes edit dst:mutbytes big
   n = colors.len
   at = i = 0
   while i < n
@@ -18,7 +18,7 @@ private fn read_colors(colors:bytes, edit dst:mutbytes, big)
     i +%= 3
     at +%= 4
 
-fn image_screen(src, edit palette:mutbytes, big) -> columns rows global background aspect after
+fn image_screen src edit palette:mutbytes big -> columns rows global background aspect after
   signature(src)?
   static for field in [width, height]
     bytes.read field src GifScreen.field ?
@@ -34,7 +34,7 @@ fn image_screen(src, edit palette:mutbytes, big) -> columns rows global backgrou
   columns, rows, global, background, aspect = width, height, found, bg, ratio
   after = size +% 13
 
-private fn graphics_control(body:bytes) -> alpha method
+private fn graphics_control body:bytes -> alpha method
   bytes.read flags body GifControlBody.packed ?
   bytes.read index body GifControlBody.transparent ?
   if !(flags & 1)
@@ -46,7 +46,7 @@ private fn graphics_control(body:bytes) -> alpha method
 
 arithmetic wrapping
 
-fn next_image(src, start) -> descriptor alpha disposal eof
+fn next_image src start -> descriptor alpha disposal eof
   let trans method
   n = src.len
   at, index, kind, stop = start, 256, 0, 0
@@ -72,14 +72,14 @@ fn next_image(src, start) -> descriptor alpha disposal eof
     stop = 1
   return at, index, kind, stop
 
-private fn dimensions(body:bytes) -> left top w h flags
+private fn dimensions body:bytes -> left top w h flags
   bytes.read x body GifImageBody.left ?
   bytes.read y body GifImageBody.top ?
   static for field in [width, height, packed]
     bytes.read field body GifImageBody.field ?
   return x, y, width, height, packed
 
-fn image_descriptor(src, start columns rows global, edit palette:mutbytes, big) -> left top read_width draw_width draw_height local interlace minimum after
+fn image_descriptor src start columns rows global edit palette:mutbytes big -> left top read_width draw_width draw_height local interlace minimum after
   dimensions src[start,9] x y .. ?
   color_table_bytes flags bytes?
   at = start + 9

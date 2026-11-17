@@ -11,13 +11,13 @@ places row:mutbytes
 # reads as zero; the caller publishes the pixels written before a stream error.
 namespace bmp
 
-private fn rle_byte(src, edit pos value)
+private fn rle_byte src edit pos value
   if pos < src.len
     read src[edit pos] u8(value)
     return
   value = 0
 
-private fn rle4_line(edit src, row, edit pos x move reason code)
+private fn rle4_line edit src, row edit pos x move reason code
   n = src.len
   width = row.len
   delta = value = op = 0
@@ -93,7 +93,7 @@ private fn rle4_line(edit src, row, edit pos x move reason code)
 # zero. The 24-bit case in the original instead fetches three individual bytes.
 namespace bmp_rle
 
-private fn color(src, edit pos, unit, edit color)
+private fn color src edit pos, unit edit color
   if unit != 1
     guard unit != 3 else triple
     n = src.len
@@ -116,7 +116,7 @@ private fn color(src, edit pos, unit, edit color)
   next <<%= 16
   color |= next
 
-private fn run(edit row, edit at, count unit big color)
+private fn run edit row edit at, count unit big color
   if unit == 1
     byte_fill(edit row, at, count, color)?
     return
@@ -129,7 +129,7 @@ private fn run(edit row, edit at, count unit big color)
     next:
     at +%= unit
 
-private fn line(edit src, edit row, depth, edit big pos x move reason code)
+private fn line edit src edit row, depth edit big pos x move reason code
   let rest copied
   if depth == 4
     bmp_rle4_line .. ?
@@ -207,7 +207,7 @@ arithmetic wrapping
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
 namespace bmp
 
-fn decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at width height signed_height comp depth big) -> diagnostic consumed column line run published_first published_pitch
+fn decode_rle src edit prefix suffix:mutbytes edit first pitch, suffix_at width height signed_height comp depth big -> diagnostic consumed column line run published_first published_pitch
   initial, step = first, pitch
   left = prefix.len
   n = src.len

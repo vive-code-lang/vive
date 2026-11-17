@@ -74,7 +74,7 @@ private fn saturate16(edit value)
 # Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
 # Mode 3 follows x86 SSE2/AVX, including signed row saturation and a
 # wrapping word-sized column bias. JPEG supplies its level shift before IDCT.
-fn idct_stock(edit block:owner, method precision)
+fn idct_stock edit block:owner method precision
   weights, rowshift, colshift, colbias, rowround, maximum = precision, 11, 20, 32, 1024, 255
   guard precision != 8 else offsets
   maximum, colbias = 4095, 2

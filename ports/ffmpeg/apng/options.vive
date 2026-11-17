@@ -6,7 +6,7 @@ places: word
 
 arithmetic wrapping
 
-fn apng_dimensions(text:bytes) -> width height
+fn apng_dimensions text:bytes -> width height
   n = text.len
   ascii_uint_exact text 0 0xffffffffffffffff at w?
   guard 0 < w
@@ -17,7 +17,7 @@ fn apng_dimensions(text:bytes) -> width height
   return w, h
 
 # FFmpeg command options accept N, N/D, N:D and a bounded decimal N.F.
-fn apng_ratio(text:bytes) -> num den
+fn apng_ratio text:bytes -> num den
   n = text.len
   ascii_uint_exact text 0 2147483647 at whole?
   d = 1

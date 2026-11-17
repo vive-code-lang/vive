@@ -9,7 +9,7 @@ arithmetic wrapping
 # output alpha. Fully transparent source pixels preserve all background bytes.
 namespace apng
 
-private fn over(front back) -> pixel
+private fn over front back -> pixel
   fa = front & 255
   if fa != 255
     guard fa == 0 -> background, weights
@@ -48,7 +48,7 @@ arithmetic checked
 
 # The canvas holds the state after disposal. The separate output frame captures
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
-fn compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear) -> written
+fn compose edit canvas:mutbytes patch:bytes edit out:mutbytes w h fw fh x y ops clear -> written
   guard 0 < fw, 0 < fh, fw <= w, fh <= h
   guard x <= w -% fw
   guard y <= h -% fh
@@ -93,7 +93,7 @@ fn compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y o
 
 # The first frame and opaque planes do not need alpha arithmetic. The pinned
 # decoder accepts 16-bit alpha for SOURCE and refuses a later blended frame.
-fn mode(src:bytes, first w h fw fh ops clear) -> effective
+fn mode src:bytes first w h fw fh ops clear -> effective
   mode = src.u16be[24]
   # FFmpeg has no APNG raster format for a one-bit grayscale sample plane.
   if mode != 0x0100
@@ -116,7 +116,7 @@ fn mode(src:bytes, first w h fw fh ops clear) -> effective
     return mode
   fail
 
-fn reset(canvas:mutbytes, clear) -> written
+fn reset canvas:mutbytes clear -> written
   size = canvas.len
   pos = 0
   while pos < size

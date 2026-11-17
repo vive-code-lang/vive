@@ -32,7 +32,7 @@ arithmetic wrapping
 # Words 0..63 hold dequantized coefficients in natural order. The separable
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
-fn idct_equation(edit block:owner, ac precision)
+fn idct_equation edit block:owner ac precision
   round, shift = 2147483648, 32
   if ac == 0
     sum = block[0]?

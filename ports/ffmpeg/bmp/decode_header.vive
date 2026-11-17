@@ -7,7 +7,7 @@ places: word
 # logical is the file extent. The file offsets and raster never use the padding.
 namespace bmp_decode
 
-fn header(src:bytes, logical) -> declared effective offset info width height depth comp red green blue alpha status
+fn header src:bytes logical -> declared effective offset info width height depth comp red green blue alpha status
   let masks:bytes
   a = b = g = r = compression = bpp = h = w = dib = start = limit = f = 0
   result = 1
@@ -56,7 +56,7 @@ fn header(src:bytes, logical) -> declared effective offset info width height dep
   return f, limit, start, dib, w, h, bpp, compression, r, g, b, a, result
 
 # Numerical tags are independent of FFmpeg's native-endian pixel-format enum.
-fn format(bpp comp offset dib red green blue alpha) -> format status
+fn format bpp comp offset dib red green blue alpha -> format status
   fmt, result = 14, 0
   on fail goto bad_mask
   if bpp != 32
@@ -122,7 +122,7 @@ fn format(bpp comp offset dib red green blue alpha) -> format status
   done:
   status, format = result, fmt
 
-fn layout(width height depth comp bytes) -> stride short
+fn layout width height depth comp bytes -> stride short
   bits = width *% depth
   row = bits +% 31 >> 5 <<% 2
   missing = 0

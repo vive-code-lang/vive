@@ -17,7 +17,7 @@ places src:bytes
 # stuffed zero; a real marker may only be taken between complete intervals.
 namespace jpeg
 
-fn bit(src, edit pos byte left bit)
+fn bit src edit pos byte left bit
   guard left == 0 else take
   read src[edit pos] u8(byte)
   left = 8
@@ -28,7 +28,7 @@ fn bit(src, edit pos byte left bit)
   left -%= 1
   bit = byte >>% left & 1
 
-fn align(byte, edit left)
+fn align byte edit left
   mask = (Word(1) << (left & 63)) -% 1
   if (byte & mask) != mask
     fail
@@ -37,7 +37,7 @@ fn align(byte, edit left)
 
 arithmetic wrapping
 
-fn marker(src, edit pos tag)
+fn marker src edit pos tag
   tag = src[pos]
   guard tag == 255
   repeat
@@ -49,7 +49,7 @@ fn marker(src, edit pos tag)
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
-fn huff(src, table, edit pos byte left symbol)
+fn huff src table edit pos byte left symbol
   count = bit = first = code = length = 0
   symbols = 16
   level:
@@ -70,7 +70,7 @@ fn huff(src, table, edit pos byte left symbol)
 
 arithmetic checked
 
-fn extend(src, width, edit pos byte left value)
+fn extend src width edit pos byte left value
   value = bit = count = 0
   guard width != 0 else done
   repeat
@@ -86,7 +86,7 @@ fn extend(src, width, edit pos byte left value)
   value -%= threshold
   done:
 
-fn coefficient(src, table k, edit value, edit block:owner)
+fn coefficient src table k edit value edit block:owner
   at = table -% 1
   if src[at] < 16
     at = table +% k
@@ -99,7 +99,7 @@ fn coefficient(src, table k, edit value, edit block:owner)
   natural = jpeg_zigzag[k]
   block[natural] = value
 
-fn block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)
+fn block src precision quant dc ac edit predictor pos byte left edit block:owner edit nonzero
   k = zero = 0
   repeat
     block[k] = zero

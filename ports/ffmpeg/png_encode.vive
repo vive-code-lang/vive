@@ -11,7 +11,7 @@ places: word
 
 namespace png_encode
 
-private fn geometry(w h pass) -> x y dx dy cols rows
+private fn geometry w h pass -> x y dx dy cols rows
   grid = pass
   invoke png_encode_grid grid ?
   x = grid >> 12
@@ -29,7 +29,7 @@ places row:mutbytes
 
 # A raw frame has one contiguous plane. PAL8 appends 256 native-order ARGB
 # words. All multibyte gray/RGB/alpha samples are already in PNG byte order.
-fn plan(frame, w h layout pred adam) -> stride
+fn plan frame w h layout pred adam -> stride
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
@@ -44,7 +44,7 @@ fn plan(frame, w h layout pred adam) -> stride
   guard frame.len == expected
   stride = n
 
-fn pass(w h layout pass) -> rows rowbytes
+fn pass w h layout pass -> rows rowbytes
   let x y dx dy height
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, height = geometry(w, h, pass)?
@@ -53,7 +53,7 @@ fn pass(w h layout pass) -> rows rowbytes
 
 # The payload is already at offset eight. Frame its type, length and CRC in
 # place, so a compressor can fill the IDAT payload directly.
-fn chunk(edit chunk:mutbytes, kind size) -> written
+fn chunk edit chunk:mutbytes kind size -> written
   guard size <= 0x7fffffff
   total = size +% 12
   guard total <= chunk.len
@@ -68,7 +68,7 @@ fn chunk(edit chunk:mutbytes, kind size) -> written
 
 # Include the physical aspect-ratio default emitted for an untagged rawvideo
 # source. Indexed frames supply 256 RGB entries and an optional 256-entry tRNS.
-fn prefix(frame, edit dst:mutbytes, w h layout adam little) -> written
+fn prefix frame edit dst:mutbytes w h layout adam little -> written
   stride = plan(frame, w, h, layout, 0, adam)?
   cap = dst.len
   guard 54 <= cap
@@ -111,7 +111,7 @@ fn prefix(frame, edit dst:mutbytes, w h layout adam little) -> written
   finish:
   written = pos
 
-private fn copy_row(src:bytes, row)
+private fn copy_row src:bytes row
   size = src.len
   i = 0
   while 8 <= (size -% i)
@@ -125,7 +125,7 @@ private fn copy_row(src:bytes, row)
 
 # Select pixels from the original raw row. Packed monochrome is MSB first;
 # every Adam7 output row starts a fresh byte and zeroes its own padding.
-private fn gather(frame, row, base, edit x, dx cols bits)
+private fn gather frame row base edit x, dx cols bits
   i = dest = 0
   if bits != 1
     bpp = bits >> 3
@@ -159,7 +159,7 @@ private fn gather(frame, row, base, edit x, dx cols bits)
   guard i >= cols else mono_pixel
   done:
 
-fn row(frame, edit row, prior:bytes, edit scan:mutbytes, w h layout pass index pred) -> written
+fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred -> written
   let x dx dy cols rows
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, rows = geometry(w, h, pass)?

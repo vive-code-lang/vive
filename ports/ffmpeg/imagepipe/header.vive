@@ -6,7 +6,7 @@ places: word
 # frame rate. FFmpeg publishes the reciprocal as the stream's time base.
 namespace imagepipe
 
-fn clock(mode nanoseconds rate_num rate_den) -> num den publish_rate
+fn clock mode nanoseconds rate_num rate_den -> num den publish_rate
   if mode == 0
     return rate_den, rate_num, 1
   if mode != 2
@@ -19,7 +19,7 @@ fn clock(mode nanoseconds rate_num rate_den) -> num den publish_rate
 
 # A forced video codec takes precedence over a forced audio codec. A named
 # pipe otherwise exposes its registered video codec and optional pixel format.
-fn stream(video audio registered pixel width height) -> codec is_video format w h
+fn stream video audio registered pixel width height -> codec is_video format w h
   guard width != 0, height != 0 else unspecified
   w, h = width, height
   goto select

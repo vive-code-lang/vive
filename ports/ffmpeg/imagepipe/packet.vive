@@ -6,7 +6,7 @@ places: word
 # An explicit frame size wins. Otherwise a parser consumes 4 KiB chunks and a
 # parserless image consumes the reported input size. Ask AVIO for the size only
 # in that last case. Its negative error and a file larger than INT_MAX both fail.
-fn imagepipe_size(eof frame_size parser queried extent) -> action size
+fn imagepipe_size eof frame_size parser queried extent -> action size
   if eof == 0
     guard frame_size != 0, frame_size <= 0x7fffffff else parse
     amount = frame_size
@@ -26,7 +26,7 @@ fn imagepipe_size(eof frame_size parser queried extent) -> action size
 # Reading EOF can rewind once in loop mode. A zero-length read also ends the
 # input. Other AVIO errors keep their original value, and short reads publish
 # only the bytes actually delivered.
-fn imagepipe_finish(count can_rewind) -> action value
+fn imagepipe_finish count can_rewind -> action value
   guard count != 0 else eof
   if count > 0x7fffffff
     if count == 0xffffffffdfb9b0bb
@@ -41,17 +41,17 @@ fn imagepipe_finish(count can_rewind) -> action value
 # disposal consumes it. AVIO performs reads/seeks; its status stays a signed
 # FFmpeg code represented in a word at the host boundary.
 resource ImagePacket handle:word
-extern c io_eof(job) -> eof = ff_vive_img_eof
-extern c io_seek(job) -> pos = ff_vive_img_seek
-extern c io_extent(job) -> size = ff_vive_img_extent
-extern c allocate(job size) -> code pos = ff_vive_img_alloc
-extern c read_bytes(job size) -> count = ff_vive_img_read
-extern c publish(job size pos stream key count number pts) = ff_vive_img_publish
-extern c dispose(job) = ff_vive_img_dispose
+extern c io_eof job -> eof = ff_vive_img_eof
+extern c io_seek job -> pos = ff_vive_img_seek
+extern c io_extent job -> size = ff_vive_img_extent
+extern c allocate job size -> code pos = ff_vive_img_alloc
+extern c read_bytes job size -> count = ff_vive_img_read
+extern c publish job size pos stream key count number pts = ff_vive_img_publish
+extern c dispose job = ff_vive_img_dispose
 
 places packet:ImagePacket
 
-private fn read_packet(edit packet, size) -> count
+private fn read_packet edit packet, size -> count
   let got
   with edit packet as job
     read_bytes .. got else failed
@@ -59,15 +59,15 @@ private fn read_packet(edit packet, size) -> count
     failed:
     fail
 
-private fn publish_packet(take packet, size pos count number pts)
+private fn publish_packet take packet, size pos count number pts
   unpack packet job
   publish .. 0 1 count number pts either
 
-private fn discard_packet(take packet)
+private fn discard_packet take packet
   unpack packet job
   dispose .. either
 
-fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) -> status
+fn imagepipe_read job eof_set loop frame parser count number pts invalid range -> status
   let packet, pos extent act size code got actual
   # avio_feof only refills when AVIO has already observed EOF.
   if !eof_set

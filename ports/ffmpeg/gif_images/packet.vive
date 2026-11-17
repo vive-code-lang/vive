@@ -11,7 +11,7 @@ arithmetic wrapping
 
 namespace gif
 
-fn screen_write(edit dst, palette:bytes, big width height global background num den) -> size
+fn screen_write edit dst, palette:bytes big width height global background num den -> size
   aspect = 0
   guard den != 0 else header
   divided = num * 64
@@ -45,7 +45,7 @@ private fn descriptor_write(edit dst, left top width height packed)
   static for field in [left, top, width, height, packed]
     bytes.write dst GifImageBody.field field ?
 
-fn image_write(edit dst, colors:bytes, count big left top width height disposal delta_index alpha, map:bytes, delta changed image) -> size
+fn image_write edit dst, colors:bytes count big left top width height disposal delta_index alpha, map:bytes delta changed image -> size
   # An independent GIF image must advertise its active palette's alpha even
   # when it has no previous frame and uses the global color table.
   transparent = delta_index
@@ -85,7 +85,7 @@ fn image_write(edit dst, colors:bytes, count big left top width height disposal 
   dst[at] = 8
   size = extent
 
-fn write_subblocks(src:bytes, edit dst) -> size
+fn write_subblocks src:bytes edit dst -> size
   n = src.len
   divmod blocks rem n 255 ?
   if rem != 0
@@ -106,7 +106,7 @@ fn write_subblocks(src:bytes, edit dst) -> size
   dst[out] = 0
   size = out + 1
 
-fn transform_row(cur ref map:bytes, transparent, dst)
+fn transform_row cur ref map:bytes transparent dst
   n = cur.len
   guard n <= dst.len
   tables = map.len

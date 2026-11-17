@@ -16,11 +16,11 @@ places: word
 
 namespace bmp
 
-fn encode_depth(edit fmt) -> depth
+fn encode_depth edit fmt -> depth
   fmt = bmp_bit_depth[fmt]
   depth = fmt
 
-fn encode_layout(fmt width height) -> row stride header packet
+fn encode_layout fmt width height -> row stride header packet
   static for field in [width, height]
     guard field in 1..0x80000000
   bits = fmt
@@ -39,7 +39,7 @@ fn encode_layout(fmt width height) -> row stride header packet
 
 places dst:mutbytes
 
-fn encode_header(dst, fmt width height header total)
+fn encode_header dst fmt width height header total
   bits = bmp_bit_depth[fmt]
   select.eq compression fmt 2 3 0
   select.eq compression fmt 4 3 compression
@@ -50,7 +50,7 @@ fn encode_header(dst, fmt width height header total)
 
 # Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
 # RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
-private fn systematic(fmt index) -> color
+private fn systematic fmt index -> color
   if fmt != 5
     guard fmt != 6 else bgr8
     guard fmt != 7 else rgb4
@@ -92,7 +92,7 @@ arithmetic wrapping
 
 # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
 # The mono palette and 16-bit masks are format data.
-fn encode_palette(src:bytes, edit dst, fmt big)
+fn encode_palette src:bytes edit dst, fmt big
   let count
   if fmt == 10
     # Write every complete available entry before reporting a short palette.
@@ -136,7 +136,7 @@ fn encode_palette(src:bytes, edit dst, fmt big)
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
-fn encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
+fn encode_rows prefix suffix:bytes edit dst, origin edit pitch, suffix_at row stride height big16
   first = origin + ((height - 1) * pitch)
   pitch = 0 - pitch
   left = prefix.len

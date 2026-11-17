@@ -5,7 +5,7 @@ places: word
 # FFmpeg's padded image-size bound also keeps the eight-byte pixel extent in range.
 namespace pam
 
-private fn layout(w h d m, edit pixels payload)
+private fn layout w h d m edit pixels payload
   guard 0 < w, 0 < h, w <= 2147483647, h <= 2147483647
   x = w +% 128
   guard (x *% (h +% 128)) <= 268435455, 0 < d, d <= 4, 0 < m, m <= 65535
@@ -22,7 +22,7 @@ places src:bytes
 places dst:mutbytes
 
 # Up to three little-endian ASCII words describe a standard visual tuple.
-private fn tuple(id, edit a b c length)
+private fn tuple id edit a b c length
   c = b = 0
   if id == 1
     a = 0x4c41435359415247 # GRAYSCALE
@@ -48,7 +48,7 @@ private fn tuple(id, edit a b c length)
   a = 0x444e414b43414c42 # BLACKANDWHITE_ALPHA
   b, c, length = 0x4c415f4554494857, 0x414850, 19
 
-private fn check_tuple(src, start stop depth maxval)
+private fn check_tuple src start stop depth maxval
   id = depth
   if src[start] == 66
     guard maxval == 1, depth <= 2
@@ -75,7 +75,7 @@ arithmetic wrapping
 
 # A P7 header line ends at LF. Only header whitespace or an inline comment may
 # follow its value. For ENDHDR the byte following this LF is already raster.
-private fn line_end(src, at, edit next)
+private fn line_end src at edit next
   next = at
   scan:
   read src[edit next] u8(byte)
@@ -90,7 +90,7 @@ private fn line_end(src, at, edit next)
   done:
 
 # Separate a field name and value on the same line, then use the shared scanner.
-private fn value(src, at, edit start stop next)
+private fn value src at edit start stop next
   pos, start, stop, after = at, 0, 0, 0
   pnm_token(src, at, edit start, edit stop, edit after)?
   guard pos < start
@@ -102,7 +102,7 @@ private fn value(src, at, edit start stop next)
   until pos >= start
   line_end(src, stop, edit next)?
 
-private fn key(src, start stop, edit key)
+private fn key src start stop edit key
   n = stop - start
   pos, key = start, 0
   if n == 9
@@ -122,7 +122,7 @@ private fn key(src, start stop, edit key)
     pos += 1
   until pos >= stop
 
-fn info(src) -> width height depth maxval raster_at pixel_bytes consumed
+fn info src -> width height depth maxval raster_at pixel_bytes consumed
   key = src.u16be[0]
   guard key == 0x5037 # P7
   byte = src[2]
@@ -174,7 +174,7 @@ fn info(src) -> width height depth maxval raster_at pixel_bytes consumed
   consumed = cursor + payload
 
 # Full-range samples already have the public raw transport representation.
-private fn copy(src, edit from, dst, edit to n)
+private fn copy src edit from, dst edit to n
   while 8 <= n
     value = src.u64le[from]
     dst.u64le[to] = value
@@ -192,7 +192,7 @@ private fn copy(src, edit from, dst, edit to n)
 
 # A PAM monochrome raster uses one byte per pixel. Raw monob packs each
 # row separately, with its leftmost pixel in the high bit.
-private fn pack_mono(src, edit from, dst, width height)
+private fn pack_mono src edit from, dst width height
   to = y = 0
   repeat
     x = 0
@@ -218,7 +218,7 @@ arithmetic checked
 
 # FFmpeg's raw grayscale and RGB upgrade low MAXVAL with fixed-point rounding.
 # Its 8-bit alpha layouts preserve every component; all 16-bit layouts scale.
-private fn samples(src, edit from, edit dst, edit n, depth maxval)
+private fn samples src edit from edit dst edit n, depth maxval
   to = 0
   half = maxval >> 1
   if maxval != 255
@@ -253,7 +253,7 @@ private fn samples(src, edit from, edit dst, edit n, depth maxval)
   until to >= n
   done:
 
-fn decode(src, edit dst) -> written
+fn decode src edit dst -> written
   let w h d m pos pixels end
   w, h, d, m, pos, pixels, end = info(src)?
   cap = dst.len
@@ -267,7 +267,7 @@ fn decode(src, edit dst) -> written
   done:
   written = pixels
 
-private fn put(dst, edit at text n)
+private fn put dst edit at text n
   while n
     write dst[edit at] u8((text & 255))
     text >>= 8
@@ -275,7 +275,7 @@ private fn put(dst, edit at text n)
 
 arithmetic wrapping
 
-private fn write_tuple(edit dst, edit at, id)
+private fn write_tuple edit dst edit at, id
   length = c = b = a = 0
   tuple(id, edit a, edit b, edit c, edit length)?
   if length <= 8
@@ -292,7 +292,7 @@ private fn write_tuple(edit dst, edit at, id)
   length -= 8
   put(dst, edit at, edit c, edit length)?
 
-private fn write_header(edit dst, edit at, w h d m id)
+private fn write_header edit dst edit at, w h d m id
   text = 0x0a3750 # P7 LF
   n = 3
   put(dst, edit at, edit text, edit n)?
@@ -322,7 +322,7 @@ private fn write_header(edit dst, edit at, w h d m id)
   n = 8
   put(dst, edit at, edit text, edit n)?
 
-private fn unpack_mono(src, dst, edit to, width height)
+private fn unpack_mono src dst edit to, width height
   y = from = 0
   repeat
     x = 0
@@ -341,7 +341,7 @@ private fn unpack_mono(src, dst, edit to, width height)
     y += 1
   until y >= height
 
-fn encode(src, edit dst, width height depth maxval) -> written
+fn encode src edit dst, width height depth maxval -> written
   payload = pixels = 0
   layout(width, height, depth, maxval, edit pixels, edit payload)?
   guard pixels <= src.len

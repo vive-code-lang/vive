@@ -7,7 +7,7 @@ places dst:mutbytes
 # APNG fields use the same checked PNG chunk framing as the static encoder.
 namespace apng
 
-fn prefix(edit dst, w h frames plays adam) -> written
+fn prefix edit dst, w h frames plays adam -> written
   let framed
   guard 0 < w, 0 < h
   static for field in [w, h]
@@ -24,7 +24,7 @@ fn prefix(edit dst, w h frames plays adam) -> written
   invoke png_encode_chunk dst[33,20] kind n framed ?
   written = 33 +% framed
 
-fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
+fn encode_control edit dst, w h fw fh x y num den dispose blend seq default_image -> written
   let total
   write dst[8] u32be(seq, fw, fh, x, y) u16be(num, den)
   write dst[32] u8(dispose, blend)
@@ -35,7 +35,7 @@ fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_imag
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-fn encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
+fn encode_data src:bytes pos edit dst, seq frame_data -> next after written
   let data stop total
   invoke png_file_chunk src pos kind n data stop ?
   following = seq

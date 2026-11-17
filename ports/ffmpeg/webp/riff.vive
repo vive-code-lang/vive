@@ -4,7 +4,7 @@ places: word
 # remaining original bytes before computing the following chunk's position.
 namespace webp
 
-fn chunk(src:bytes, pos) -> kind size data next
+fn chunk src:bytes pos -> kind size data next
   len = src.len
   guard pos <= len
   left = len -% pos
@@ -25,7 +25,7 @@ fn chunk(src:bytes, pos) -> kind size data next
 # Static VP8L file. Preserve the VP8L alpha hint independently of VP8X and
 # treat unknown chunk data as opaque. Animation and lossy image chunks have
 # their own layouts and are outside this static lossless profile.
-fn info(src:bytes) -> width height alpha payload count
+fn info src:bytes -> width height alpha payload count
   let kind size data next
   len = src.len
   guard 12 <= len
@@ -87,7 +87,7 @@ fn info(src:bytes) -> width height alpha payload count
 
 # Locate one complete RIFF packet within an image pipe. webp_info validates
 # its chunks after the demuxer selects exactly this byte span.
-fn packet_size(src:bytes) -> size
+fn packet_size src:bytes -> size
   guard src.u32be[0] == 0x52494646, src.u32be[8] == 0x57454250
   n = src.u32le[4]
   guard n >= 4

@@ -6,22 +6,22 @@ import ../gif_wire/fields.vive
 # octets are placed in the word; absent bytes are zero as in avio_rl16.
 places: word
 
-extern c read(job count) -> value got = ff_vive_gifd_read
-extern c app_id(job) -> recognized got = ff_vive_gifd_app_id
-extern c block_window(job) -> pending ended = ff_vive_gifd_block_window
-extern c next(job) -> value = ff_vive_gifd_next
-extern c seekback(job count) = ff_vive_gifd_seekback
-extern c position(job) -> pos = ff_vive_gifd_tell
-extern c seek(job pos) = ff_vive_gifd_seek
-extern c skip(job count) -> reached = ff_vive_gifd_skip
-extern c open_stream(job) = ff_vive_gifd_stream
-extern c publish(job width height aspect frames duration rate_num rate_den reduce) = ff_vive_gifd_publish
-extern c loop_count(job raw iters) = ff_vive_gifd_loop
-extern c comment_start(job) = ff_vive_gifd_comment_start
-extern c comment_read(job size) = ff_vive_gifd_comment_read
-extern c comment_end(job keep) = ff_vive_gifd_comment_end
+extern c read job count -> value got = ff_vive_gifd_read
+extern c app_id job -> recognized got = ff_vive_gifd_app_id
+extern c block_window job -> pending ended = ff_vive_gifd_block_window
+extern c next job -> value = ff_vive_gifd_next
+extern c seekback job count = ff_vive_gifd_seekback
+extern c position job -> pos = ff_vive_gifd_tell
+extern c seek job pos = ff_vive_gifd_seek
+extern c skip job count -> reached = ff_vive_gifd_skip
+extern c open_stream job = ff_vive_gifd_stream
+extern c publish job width height aspect frames duration rate_num rate_den reduce = ff_vive_gifd_publish
+extern c loop_count job raw iters = ff_vive_gifd_loop
+extern c comment_start job = ff_vive_gifd_comment_start
+extern c comment_read job size = ff_vive_gifd_comment_read
+extern c comment_end job keep = ff_vive_gifd_comment_end
 
-private fn signature(job) -> begin
+private fn signature job -> begin
   let b pos
   invoke seekback job GifScreen.extent ?
   window = 0
@@ -56,10 +56,10 @@ private fn blocks(job)
   done:
 
 resource Comment owner:word
-private fn close_comment(take token:Comment, keep)
+private fn close_comment take token:Comment keep
   unpack token job
   comment_end .. ?
-private fn finish_comment(job, take token:Comment)
+private fn finish_comment job take token:Comment
   let size
   block:
   read(job, 1, size, _) else stop
@@ -79,7 +79,7 @@ private fn comment(job)
   pack token owner
   finish_comment .. ?
 
-private fn graphic_control(job default_delay) -> elapsed
+private fn graphic_control job default_delay -> elapsed
   let n data
   invoke read(job, 1, n, _) ?
   eq n GifControlBody.extent else other
@@ -96,7 +96,7 @@ private fn graphic_control(job default_delay) -> elapsed
 
 # NETSCAPE2.0 and ANIMEXTS1.0 carry the same repetition record.
 # A short positive AVIO read cannot supply bytes missing from a loop record.
-private fn application(job) -> stop
+private fn application job -> stop
   let n recognized got payload size
   invoke read(job, 1, n, _) ?
   guard n != 0 else end_record
@@ -124,7 +124,7 @@ private fn application(job) -> stop
   end_record:
   stop = 1
 
-private fn scan(job default_delay gflags) -> frames ticks
+private fn scan job default_delay gflags -> frames ticks
   let type subtype flags
   duration = images = 0
   palette job gflags?

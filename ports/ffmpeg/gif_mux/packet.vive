@@ -10,7 +10,7 @@ arithmetic wrapping
 # Only a leading sequence of extension blocks can contain the packet delay.
 namespace gif
 
-fn delay_position(src:bytes, at) -> offset
+fn delay_position src:bytes at -> offset
   let after
   n = src.len
   pos = at
@@ -33,7 +33,7 @@ fn delay_position(src:bytes, at) -> offset
 
 # Plan writes before FFmpeg releases the preceding packet. On a bad first
 # application block the original writer has already emitted the screen header.
-fn mux_layout(src:bytes, first) -> prefix body delay trailer valid
+fn mux_layout src:bytes first -> prefix body delay trailer valid
   n = src.len
   head, start, tail, status = 0, 0, 2, 1
   if 0 < n
@@ -71,7 +71,7 @@ fn mux_layout(src:bytes, first) -> prefix body delay trailer valid
 
 # Input presence is supplied by the host. Signed arithmetic handles timestamps
 # across the full AVPacket time domain before reducing to centiseconds.
-fn mux_duration(previous next timed final final_delay duration retained) -> ticks
+fn mux_duration previous next timed final final_delay duration retained -> ticks
   let bounded
   if timed != 0
     i64_saturating_sub next previous delta?
@@ -83,6 +83,6 @@ fn mux_duration(previous next timed final final_delay duration retained) -> tick
   select.eq delta duration 0 retained duration
   i64_clamp delta 0 65535 ticks?
 
-fn mux_loop(dst:mutbytes, repeats)
+fn mux_loop dst:mutbytes repeats
   guard 19 <= dst.len, repeats <= 65535
   write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

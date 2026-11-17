@@ -6,7 +6,7 @@ places: word
 # sample. Coded padding remains in a small row ring until its MCU is done.
 namespace jpeg_lossless
 
-private fn address(edit state:owner, index x y, edit address)
+private fn address edit state:owner index x y edit address
   at = index +% 360
   offset = state[at]?
   at = index +% 364
@@ -15,7 +15,7 @@ private fn address(edit state:owner, index x y, edit address)
   rows = state[at]?
   address = (y % rows) *% cols +% x +% offset
 
-private fn predict(edit state ring:owner, index base x y, edit pred)
+private fn predict edit state ring:owner index base x y edit pred
   at = 0
   start_y = state[85]?
   if state[67]? != 1
@@ -69,7 +69,7 @@ private fn predict(edit state ring:owner, index base x y, edit pred)
 
 arithmetic wrapping
 
-fn unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos byte left)
+fn unit src:bytes edit state ring:owner dst:mutbytes index base x y edit pos byte left
   at = base + 4
   dc = state[at]?
   category = 0
@@ -112,7 +112,7 @@ fn unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos
 
 # FFmpeg's 9-bit lossless RGB uses a reversible Y, B-G, R-G transform.
 # Its native packed views are BGR24 and ABGR. Alpha is the fourth component.
-fn color(edit state ring:owner, dst:mutbytes, x y)
+fn color edit state ring:owner dst:mutbytes x y
   at = 0
   n = state[2]?
   width = state[0]?

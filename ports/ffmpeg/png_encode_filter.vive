@@ -4,7 +4,7 @@ places: word
 # square. The largest distance is 510, so the ordering is exact.
 namespace png_encode
 
-private fn paeth(left up corner, edit value)
+private fn paeth left up corner edit value
   dl = up -% corner
   du = left -% corner
   dc = dl +% du
@@ -15,7 +15,7 @@ private fn paeth(left up corner, edit value)
   select.le closest dl du dl du
   select.lt value dc closest corner best
 
-private fn filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
+private fn filter row prior:bytes scan:mutbytes kind bpp -> score
   n = row.len
   scan[0] = kind
   cost, i = kind, 0
@@ -57,7 +57,7 @@ private fn filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
 # Mixed mode minimizes the sum of absolute signed residuals, counting the
 # filter byte. The first filter wins ties. Reuse one scan buffer for trials
 # and regenerate the winner, keeping workspace independent of filter mode.
-fn choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
+fn choose row prior:bytes edit scan:mutbytes mode bpp -> score
   if mode != 5
     return filter(row, prior, scan, mode, bpp)?
   trial, best, minimum = 0, 0, 0xffffffffffffffff

@@ -6,7 +6,7 @@ places: word
 # ISO/IEC 14495-1 initializes all 367 contexts at the start of a scan or restart.
 namespace jls
 
-fn parameters(maxval near) -> twonear range qbpp bpp limit seed
+fn parameters maxval near -> twonear range qbpp bpp limit seed
   step = (near <<% 1) +% 1
   n = maxval +% step -% 1
   q = n / step
@@ -23,7 +23,7 @@ fn parameters(maxval near) -> twonear range qbpp bpp limit seed
   n = range +% 32 >> 6
   seed = max(n, 2)
 
-private fn fill32(dst:mutbytes, big value)
+private fn fill32 dst:mutbytes big value
   n = dst.len
   at = 0
   guard big == 0 else native_big
@@ -37,7 +37,7 @@ private fn fill32(dst:mutbytes, big value)
   goto native_big
   done:
 
-fn contexts(edit sums biases corrections counts runs:mutbytes, big seed)
+fn contexts edit sums biases corrections counts runs:mutbytes big seed
   fill32 sums big seed?
   fill32 counts big 1?
   static for field in [biases, corrections, runs]
@@ -46,7 +46,7 @@ fn contexts(edit sums biases corrections counts runs:mutbytes, big seed)
 
 # An out-of-range default threshold falls back to the lower bound, even
 # when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
-private fn threshold(current large factor base basic slope near lower maxval) -> out
+private fn threshold current large factor base basic slope near lower maxval -> out
   guard current == 0 else keep
   scaled = slope *% near
   if large != 0
@@ -62,7 +62,7 @@ private fn threshold(current large factor base basic slope near lower maxval) ->
   keep:
   out = current
 
-fn reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
+fn reset bpp near all maximum first second third reset -> maxval t1 t2 t3 period
   max, a, b, c, frequency = maximum, first, second, third, reset
   if all != 0
     frequency = c = b = a = 0

@@ -17,7 +17,7 @@ private fn row_shape(n capacity kind bpp)
 
 # Paeth chooses the closer neighbour on either side of the upper-left
 # value. Comparing 3*c with a+b+min or a+b+max avoids signed subtraction.
-private fn paeth(edit a b c) -> prediction
+private fn paeth edit a b c -> prediction
   lo = min(a, b)
   hi = max(a, b)
   sum = a +% b
@@ -30,7 +30,7 @@ private fn paeth(edit a b c) -> prediction
 places src:bytes
 places dst:mutbytes
 
-private fn pixel(kind, edit left above corner value)
+private fn pixel kind edit left above corner value
   if kind != 0
     if kind == 1
       prediction = left
@@ -47,7 +47,7 @@ private fn pixel(kind, edit left above corner value)
 
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
-private fn general(edit src previous:bytes, edit dst, edit kind bpp) -> written
+private fn general edit src previous:bytes edit dst edit kind bpp -> written
   n = src.len
   cap = dst.len
   row_shape n cap .. ?
@@ -82,11 +82,11 @@ private record PngPaeth
 
 namespace reconstruct
 
-private fn average(val left above corner, edit sample)
+private fn average val left above corner edit sample
   sample = (sample +% ((left +% above) >> 1)) & 255
   return
 
-private fn paeth(val left above corner, edit sample)
+private fn paeth val left above corner edit sample
   png_paeth left above corner prediction?
   sample = sample +% prediction & 255
 
@@ -95,14 +95,14 @@ bind channel_step<PngPaeth> reconstruct_paeth
 
 namespace png
 
-private fn predict_inplace(edit src, edit row:mutbytes, edit n bpp, kind)
+private fn predict_inplace edit src edit row:mutbytes edit n bpp, kind
   if kind == 3
     channel_scan<PngAverage> .. n bpp ?
     return
   channel_scan<PngPaeth> .. n bpp ?
 
 # Independent bytes share one modular addition inside every native word.
-private fn add8(a b) -> sum
+private fn add8 a b -> sum
   high = (a ^ b) & 0x8080808080808080
   return ((a & 0x7f7f7f7f7f7f7f7f) +% (b & 0x7f7f7f7f7f7f7f7f)) ^ high
 
@@ -112,7 +112,7 @@ private fn identity(sample)
 private map png_copy u8 u8 png_identity
 
 # Add the first n residual bytes into an initialized plane.
-private fn add_plane(edit src, edit dst, n)
+private fn add_plane edit src edit dst, n
   limit = n -% (n & 7)
   i = 0
   group:
@@ -136,7 +136,7 @@ private fn add_plane(edit src, edit dst, n)
 
 # Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
 # contains the last bpp reconstructed bytes, oldest at its low end.
-private fn sub(edit src, edit dst, n, edit bpp)
+private fn sub edit src edit dst, n edit bpp
   let y
   limit = n -% (n & 7)
   shift = bpp <<% 3
@@ -172,7 +172,7 @@ private fn sub(edit src, edit dst, n, edit bpp)
     i +%= 1
     goto tail_test
 
-fn unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
+fn unfilter edit src previous:bytes edit dst edit kind bpp -> written
   let scratch
   n = src.len
   cap = dst.len
@@ -208,7 +208,7 @@ fn unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   fallback:
   general .. ?
 
-fn unfilter_inplace(edit src, edit row:mutbytes, edit kind bpp) -> written
+fn unfilter_inplace edit src edit row:mutbytes edit kind bpp -> written
   n = src.len
   cap = row.len
   row_shape n cap .. ?

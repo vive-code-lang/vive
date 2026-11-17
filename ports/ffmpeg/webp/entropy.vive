@@ -19,7 +19,7 @@ places: word
 
 namespace webp
 
-fn entropy_header(src:bytes, start main) -> cache_bits tile_bits next
+fn entropy_header src:bytes start main -> cache_bits tile_bits next
   let flag v
   pos, width = start, 1
   invoke webp_read src pos width flag ?
@@ -38,7 +38,7 @@ fn entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   complete:
   next, cache_bits, tile_bits = pos, cache, tile
 
-fn meta_count(meta:bytes) -> groups
+fn meta_count meta:bytes -> groups
   size = meta.len
   maximum = at = 0
   while at < size
@@ -48,7 +48,7 @@ fn meta_count(meta:bytes) -> groups
     at +%= 4
   groups = maximum +% 1
 
-private fn prefix(src:bytes, edit pos, code) -> value
+private fn prefix src:bytes edit pos, code -> value
   let extra
   if code < 4
     return code +% 1
@@ -58,7 +58,7 @@ private fn prefix(src:bytes, edit pos, code) -> value
   offset +%= extra
   value = offset +% 1
 
-private fn distance(code width) -> distance
+private fn distance code width -> distance
   let offset
   if code > 120
     return code -% 120
@@ -70,7 +70,7 @@ private fn distance(code width) -> distance
 
 # Decode one entropy image into private ARGB pixels. The five canonical
 # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
-fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
+fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
   let green bank symbol b a
   green, bank = bank_info(bits)?
   pos = start
