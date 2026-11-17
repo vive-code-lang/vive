@@ -29,10 +29,8 @@ private fn docid_text(uuid:bytes, text:mutbytes)
 # Output is CID bytes, CID text, UUID bytes, and versioned DocID text, in order.
 fn genesis_identity(block:bytes, edit work output:mutbytes)
   let frame_len:word
-  cap = work.len
-  guard 136 <= cap
-  cap = output.len
-  guard 151 <= cap
+  guard 136 <= work.len
+  guard 151 <= output.len
   invoke block_sha256(block, work[0,104], work[104,32]) ?
   encode(1, 0x71, 0x12, work[104,32], output[0,36], frame_len)?
   cid_text(output[0,36], output[36,59], _)?

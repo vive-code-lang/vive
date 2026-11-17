@@ -2,8 +2,7 @@
 fn owner_equal(stored owner:bytes) -> equal:word ! equal
   i, left, right = 0, 0, 0
   size = stored.len
-  width = owner.len
-  guard size == width else different
+  guard size == owner.len else different
   next:
   if i != size
     bytes.load(left, stored, i) else failed

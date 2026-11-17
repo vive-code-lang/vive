@@ -48,8 +48,7 @@ fn store_header(edit row:mutbytes, command docid previous:bytes)
 
 fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
   if kind == 1
-    n = version.len
-    guard n == 59
+    guard version.len == 59
     n = name.len
     guard n <= 31
     row.u8[5] = n
@@ -57,8 +56,7 @@ fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
     invoke byte_copy_into(name, row[65,31]) ?
     goto common
   guard kind == 2
-  n = docid.len
-  guard n == 40
+  guard docid.len == 40
   common:
   write row[2] u8(246, 2, kind)
   invoke byte_copy_into(docid, row[258,40]) ?
@@ -79,8 +77,7 @@ fn record_envelope(edit row:mutbytes, position replay)
   if replay == 0
     row.u16be[0] = position
     goto check
-  stored = row.u16be[0]
-  guard stored == position
+  guard row.u16be[0] == position
   check:
   crc = 0xffffffff
   invoke crc32_ieee_update(row[0,1472], crc) ?
@@ -88,8 +85,7 @@ fn record_envelope(edit row:mutbytes, position replay)
   if replay == 0
     row.u32be[1472] = crc
     return
-  stored = row.u32be[1472]
-  guard crc == stored
+  guard crc == row.u32be[1472]
 
 # Locate any historic body. Zero width means absent; body starts are absolute.
 fn store_body(past, count, key:bytes) -> at width

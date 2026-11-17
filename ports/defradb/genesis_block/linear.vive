@@ -10,8 +10,7 @@ private fn canonical_head(input:bytes, edit frame:mutbytes) -> size
   let status version codec hash offset length consumed
   status, version, codec, hash, offset, length, consumed = decode(input)?
   guard status == 0
-  limit = input.len
-  guard consumed == limit
+  guard consumed == input.len
   invoke encode(version, codec, hash, input[offset,length], frame, size) ?
 
 

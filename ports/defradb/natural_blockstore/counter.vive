@@ -128,12 +128,9 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
 # current. A physically duplicated record on cold replay is corruption.
 fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict position
   let fc f fw ec e ew rc r rw first last old old_last same
-  n = work.len
-  guard 1947 <= n
-  n = post.len
-  guard n == 357
-  n = row.len
-  guard n == 1476, count <= 4096
+  guard 1947 <= work.len
+  guard post.len == 357
+  guard row.len == 1476, count <= 4096
   ticket = count
   on fail goto invalid
   if replay == 1

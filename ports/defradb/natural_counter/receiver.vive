@@ -10,12 +10,9 @@ places: word
 # With one genesis and at most two sibling updates, applied fields are also tips.
 fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output:mutbytes) -> verdict
   let linked link_width nonce data_size field_size copied
-  n = output.len
-  guard n == 357
-  n = scratch.len
-  guard 1590 <= n
-  n = version.len
-  guard n == 59 else invalid
+  guard output.len == 357
+  guard 1590 <= scratch.len
+  guard version.len == 59 else invalid
   name_width = name.len
   guard name_width in 1..32 else invalid
   invoke pn_keys(scratch[0,34]) ?
@@ -24,8 +21,7 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   pn_genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
   guard field_cid.len == link_width else bad_link
   if link_width == 0
-    n = field.len
-    guard n == 0 else bad_link
+    guard field.len == 0 else bad_link
     present, amount = 0, 0
     goto prepare
   pn_equal(root[linked,36], field_cid) else bad_link
@@ -95,12 +91,9 @@ private fn pn_add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
 # idempotence or capacity. Refusals never publish a new output image.
 fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutbytes) -> verdict
   let delta nonce f r known copied
-  n = output.len
-  guard n == 357
-  n = scratch.len
-  guard 1590 <= n
-  n = old.len
-  guard n == 357 else invalid
+  guard output.len == 357
+  guard 1590 <= scratch.len
+  guard old.len == 357 else invalid
   bytes.load(count, old, 8) else invalid
   guard count <= 2 else invalid
   bytes.load(name_width, old, 9) else invalid

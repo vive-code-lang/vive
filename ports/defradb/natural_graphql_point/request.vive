@@ -17,16 +17,13 @@ private fn point_argument(name:bytes) -> kind
     return 4
   if size == 6
     guard token == 0x6f666673 # offs
-    tail = name.u16be[4]
-    guard tail == 0x6574
+    guard name.u16be[4] == 0x6574
     return 8
   guard size == 11
   token = name.u64be[0]
   guard token == 0x73686f7744656c65 # showDele
-  tail = name.u16be[8]
-  guard tail == 0x7465
-  tail = name[10]
-  guard tail == 100
+  guard name.u16be[8] == 0x7465
+  guard name[10] == 100
   kind = 2
 
 places src:bytes
@@ -43,8 +40,7 @@ private fn point_boolean(src, at) -> next value
     value = 1
     goto done
   guard size == 5, word == 0x66616c73
-  word = src[first + 4]
-  guard word == 101
+  guard src[first + 4] == 101
   value = 0
   done:
   next = first + size
@@ -65,8 +61,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   current += 1
   scan:
   invoke sdl_skip(src, current, pos) ?
-  ch = src[pos]
-  if ch != 41
+  if src[pos] != 41
     invoke graphql_name(src, pos, key, width) ?
     point_argument(src[key,width], kind)?
     duplicate = seen & kind
@@ -196,11 +191,9 @@ fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written
   let width selector_width parsed result
   n = json.len
   guard n <= 4096
-  cap = work.len
-  guard n <= cap
+  guard n <= work.len
   required = (n << 2) + 160
-  cap = plan.len
-  guard required <= cap
+  guard required <= plan.len
   invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?
   if parsed != 0
     return 0, parsed

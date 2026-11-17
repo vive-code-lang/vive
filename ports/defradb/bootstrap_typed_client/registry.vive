@@ -13,8 +13,7 @@ signature create_collection_signature(edit registry, edit scope) -> code
 private fn create_collection: create_collection_signature
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
   unpack(registry, entries)
-  capacity = entries.capacity
-  guard scope < capacity else outside
+  guard scope < entries.capacity else outside
   slots.has(entries, scope) -> occupied, vacant
   vacant:
   invoke typed_collection_new(data) else unavailable

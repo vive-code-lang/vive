@@ -21,10 +21,8 @@ fn document_delete(version heads:bytes, max_priority, edit parent work frame:mut
     goto delta
   if length != 36
     guard length == 72
-    prefix = heads.u32be[36]
-    guard prefix == 0x01711220
-  prefix = heads.u32be[0]
-  guard prefix == 0x01711220
+    guard heads.u32be[36] == 0x01711220
+  guard heads.u32be[0] == 0x01711220
   entries = 2
   delta:
   composite_delta_block(.., 2, parent, at) ?

@@ -169,8 +169,7 @@ private fn point_suggestions(field names:bytes, edit work) -> count
       guard 8 < here else discard
       previous = here -% 16
       cur_distance = work.u64le[here]
-      prev_distance = work.u64le[previous]
-      guard cur_distance < prev_distance else discard
+      guard cur_distance < work.u64le[previous] else discard
       here -%= 8
       previous -%= 8
       old = work.u64le[previous]

@@ -22,8 +22,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   first, width = graphql_name(src, start)?
   end = first + width
   guard width == 4 else wrong
-  mark = src.u32be[first]
-  guard mark == 0x6e756c6c else wrong
+  guard src.u32be[first] == 0x6e756c6c else wrong
   kind = 0
   goto invalid
   number:
@@ -97,8 +96,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
 
 fn point_window_list(literal:bytes, edit work out:mutbytes) -> written
   window_list(literal, 0, .., 1, next, used) ?
-  size = literal.len
-  guard next == size
+  guard next == literal.len
   written = used
 
 # Event = argument, type/duplicate flags, source ordinal, u16 literal size, bytes.

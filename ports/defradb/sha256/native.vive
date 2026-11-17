@@ -8,8 +8,7 @@ arithmetic wrapping
 # The instruction leaf consumes complete blocks. The stream owns its byte
 # count, buffered prefix and suffix, refusal behavior and final padding.
 fn sha256_update_native(edit context:mutbytes, input:bytes)
-  capacity = context.len
-  guard 104 <= capacity
+  guard 104 <= context.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
   size = input.len
@@ -35,8 +34,7 @@ fn sha256_update_native(edit context:mutbytes, input:bytes)
   sha256_update(edit context, input)?
 
 fn sha256_final_native(edit context digest:mutbytes)
-  capacity = digest.len
-  guard 32 <= capacity
+  guard 32 <= digest.len
   sha256_pad(edit context)?
   sha256_resident(context[0,104]) -> publish, portable
   portable:

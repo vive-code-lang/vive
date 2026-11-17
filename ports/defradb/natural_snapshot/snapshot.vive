@@ -29,8 +29,7 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
 private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
   let delta lww data at end copied
   guard slot[0] == 0 else done
-  width = body.len
-  guard width != 0 else done
+  guard body.len != 0 else done
   map_value(body, 0, keys[0,5], delta, end)?
   drop(end)
   map_value(body, delta, keys[5,3], lww, end)?

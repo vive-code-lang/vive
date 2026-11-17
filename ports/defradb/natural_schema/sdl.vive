@@ -36,8 +36,7 @@ fn sdl_skip(text, at) -> next
 # Natural slot names start with a letter and have at most 31 ASCII characters.
 fn sdl_name(text, at) -> start width
   first = sdl_skip(text, at)?
-  ch = text[first]
-  lower = ch | 32
+  lower = text[first] | 32
   guard 97 <= lower, lower <= 122
   size = text.len
   pos = first + 1
@@ -67,25 +66,18 @@ fn sdl_scalar(name) -> scalar tag
   size = name.len
   if size != 3
     guard size == 7 -> boolean, string
-  part = name.u16be[0]
-  guard part == 0x496e
-  part = name[2]
-  guard part == 0x74
+  guard name.u16be[0] == 0x496e
+  guard name[2] == 0x74
   return 4, 1
   string:
   guard size == 6
-  part = name.u32be[0]
-  guard part == 0x53747269
-  part = name.u16be[4]
-  guard part == 0x6e67
+  guard name.u32be[0] == 0x53747269
+  guard name.u16be[4] == 0x6e67
   return 11, 3
   boolean:
-  part = name.u32be[0]
-  guard part == 0x426f6f6c
-  part = name.u16be[4]
-  guard part == 0x6561
-  part = name[6]
-  guard part == 0x6e
+  guard name.u32be[0] == 0x426f6f6c
+  guard name.u16be[4] == 0x6561
+  guard name[6] == 0x6e
   return 2, 2
 
 # Each predefined name belongs to a scalar field, a reserved schema type

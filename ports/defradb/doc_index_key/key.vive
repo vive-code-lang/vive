@@ -24,8 +24,7 @@ fn doc_index_key(dst:mutbytes, val id, alias) -> used
   size = 5 +% wire
   capacity:
   size +%= alias
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   dst.u32be[0] = header
   if wire != 0
     dst[4] = 47

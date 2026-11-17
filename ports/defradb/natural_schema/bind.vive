@@ -67,8 +67,7 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   until ch == 125
   pos += 1
   following = sdl_skip(sdl, pos)?
-  input_size = sdl.len
-  guard following == input_size
+  guard following == sdl.len
   body = record_at + 38
   cap = records.len
   guard body <= cap

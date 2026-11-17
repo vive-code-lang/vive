@@ -24,15 +24,13 @@ fn typed_record(edit data:mutbytes, position writing) -> status
   if writing != 0
     data.u16be[0] = position
     goto calculate
-  stored = data.u16be[0]
-  guard stored == position else misplaced
+  guard data.u16be[0] == position else misplaced
   calculate:
   crc32(data[0,258], checksum)?
   if writing != 0
     data.u32be[258] = checksum
     goto valid
-  stored = data.u32be[258]
-  guard stored == checksum else damaged
+  guard data.u32be[258] == checksum else damaged
   valid:
   return 0
   misplaced:

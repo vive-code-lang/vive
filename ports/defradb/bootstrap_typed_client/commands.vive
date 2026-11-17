@@ -111,8 +111,7 @@ private fn mutate: write_document_signature
   code = 7
 
 fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scratch) -> code
-  n = body.len
-  guard 3 <= n else malformed
+  guard 3 <= body.len else malformed
   bytes.load(version, body, 0) else malformed
   guard version == 1 else bad_version
   bytes.load(op, body, 1) else malformed

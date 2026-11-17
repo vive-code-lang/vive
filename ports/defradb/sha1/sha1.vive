@@ -7,15 +7,13 @@ places context:mutbytes
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
 fn sha1_start(context)
-  capacity = context.len
-  guard 92 <= capacity
+  guard 92 <= context.len
   write context[0] u32be(0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0) u64be(0)
 
 arithmetic wrapping
 
 fn sha1_update(edit context, input:bytes)
-  capacity = context.len
-  guard 92 <= capacity
+  guard 92 <= context.len
   size = input.len
   count = context.u64be[20]
   guard count <= 0x1fffffffffffffff
@@ -42,10 +40,8 @@ private fn sha1_zero(context, edit pos, limit)
     write context[edit pos] u8(0)
 
 fn sha1_final(edit context, digest:mutbytes)
-  capacity = context.len
-  guard 92 <= capacity
-  capacity = digest.len
-  guard 20 <= capacity
+  guard 92 <= context.len
+  guard 20 <= digest.len
   count = context.u64be[20]
   guard count <= 0x1fffffffffffffff
   pos = (count & 63) + 28

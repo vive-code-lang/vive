@@ -89,15 +89,13 @@ fn graphql_operation(src selector:bytes) -> open
   let name size keyword operation operation_width same
   selector_width = selector.len
   at = sdl_skip(src, 0)?
-  ch = src[at]
-  if ch != 123
+  if src[at] != 123
     name, size = graphql_name(src, at)?
     graphql_word(src[name,size], keyword)?
     guard keyword == 1
     after = name + size
     pos = sdl_skip(src, after)?
-    ch = src[pos]
-    if ch != 123
+    if src[pos] != 123
       operation, operation_width = graphql_name(src, pos)?
       if selector_width != 0
         invoke byte_equal(src[operation,operation_width], selector, same) ?
@@ -112,14 +110,12 @@ fn graphql_operation(src selector:bytes) -> open
 fn graphql_operation_end(src, at)
   close = sdl_punct(src, at, 125)?
   end = sdl_skip(src, close)?
-  size = src.len
-  guard end == size
+  guard end == src.len
 
 fn graphql_document_id(src, at, edit out) -> next empty
   let end size integer_end
   start = sdl_skip(src, at)?
-  ch = src[start]
-  if ch == 34
+  if src[start] == 34
     invoke json_string(src, start, out, end, size) ?
     docid_text_valid(out[0,size]) -> found, missing
   end, integer_end = span_number(src, start)?
@@ -147,8 +143,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   seen, query_at, operation_at = 0, 0, 0
   next:
   span_space(json, start, pos)?
-  ch = json[pos]
-  guard ch != 125 else done
+  guard json[pos] != 125 else done
   invoke json_string(json, pos, work, key_end, key_width) ?
   graphql_word(work[0,key_width], code)?
   span_space(json, key_end, colon)?
@@ -177,8 +172,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   guard seen & flag == 0 else unsupported
   seen |= flag
   span_space(json, value_end, member)?
-  ch = json[member]
-  guard ch != 125 else done
+  guard json[member] != 125 else done
   start = member + 1
   drop pos, key_end, key_width, code, colon, value, value_end, value_kind, member
   goto next

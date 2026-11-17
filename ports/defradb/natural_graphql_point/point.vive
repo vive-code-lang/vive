@@ -28,20 +28,15 @@ fn point_field(layout name:bytes) -> selection
   natural_mapping_valid(layout)?
   n = name.len
   if n == 6
-    first = name.u32be[0]
-    guard first == 0x5f646f63 else fields
-    last = name.u16be[4]
-    guard last == 0x4944 else fields
+    guard name.u32be[0] == 0x5f646f63 else fields
+    guard name.u16be[4] == 0x4944 else fields
     return 0
   if n == 8
-    first = name.u64be[0]
-    guard first == 0x5f64656c65746564 else fields
+    guard name.u64be[0] == 0x5f64656c65746564 else fields
     return 4
   guard n == 10 else fields
-  first = name.u64be[0]
-  guard first == 0x5f5f747970656e61 else fields
-  last = name.u16be[8]
-  guard last == 0x6d65 else fields
+  guard name.u64be[0] == 0x5f5f747970656e61 else fields
+  guard name.u16be[8] == 0x6d65 else fields
   return 5
   fields:
   count = layout[0]
@@ -62,8 +57,7 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   let declared name name_width
   natural_mapping_valid(layout)?
   count = layout[0]
-  n = doc.len
-  guard n == 40
+  guard doc.len == 40
   n = row.len
   deleted = row[0]
   guard deleted <= 1
@@ -80,8 +74,7 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
     if selection == 4
       return json_boolean(deleted, out, at)?
     guard selection == 5 else scalar
-    n = collection.len
-    guard 0 < n
+    guard 0 < collection.len
     return json_string(collection, edit out, at)?
   return json_string(doc, edit out, at)?
   scalar:

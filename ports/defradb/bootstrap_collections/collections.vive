@@ -14,8 +14,7 @@ fn registry_create() -> registry
 fn collection_create(edit registry, edit selector)
   let tables:slots<Table>, table:Table
   unpack(registry, tables)
-  capacity = tables.capacity
-  guard selector < capacity else refused
+  guard selector < tables.capacity else refused
   slots.has(tables, selector) -> refused, vacant
   vacant:
   table_create(table) else refused

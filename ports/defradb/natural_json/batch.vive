@@ -19,8 +19,7 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   at = pos + 1
   drop(pos)
   span_space(.., pos) ?
-  ch = src[pos]
-  guard ch != 93 else close
+  guard src[pos] != 93 else close
   member:
   end, kind = json_value_span(src, pos, edit scratch)?
   width = end - pos

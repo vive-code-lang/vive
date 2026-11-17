@@ -320,8 +320,7 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
     if op != 26
       guard deleted == 0 else retired_row
       guard !(op in [25, 24]) else mutate
-    count = layout[0]
-    guard slot < count else missing_field
+    guard slot < layout[0] else missing_field
     guard op != 20 else mutate
     guard n == 43 else malformed
     prefix = op == 26

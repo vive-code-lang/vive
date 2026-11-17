@@ -10,8 +10,7 @@ private fn natural_version(text:bytes)
   guard text.len == 59
   guard text.u32be[0] == 0x62616679
   guard text.u16be[4] == 0x7265
-  ch = text[6]
-  guard ch == 105
+  guard text[6] == 105
   ch = text[7]
   guard 97 <= ch, ch <= 104
   at = 8
@@ -52,8 +51,7 @@ places layout:bytes
 
 # Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
 fn natural_mapping_field(layout, slot) -> tag start width
-  count = layout[0]
-  guard slot < count
+  guard slot < layout[0]
   at = 60
   if slot != 0
     guard slot == 1
@@ -63,8 +61,7 @@ fn natural_mapping_field(layout, slot) -> tag start width
   len = layout[at]
   pos = at + 1
   end = pos + len
-  n = layout.len
-  guard end <= n
+  guard end <= layout.len
   return t, pos, len
 
 private fn natural_mapping_item(layout, slot) -> at width

@@ -7,15 +7,13 @@ places context:mutbytes
 # Eight chaining words occupy bytes 0..31, the byte count occupies 32..39,
 # and the pending block in 40..103 is reused as the sixteen-word schedule.
 fn sha256_start(context)
-  capacity = context.len
-  guard 104 <= capacity
+  guard 104 <= context.len
   write context[0] u32be(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19) u64be(0)
 
 arithmetic wrapping
 
 fn sha256_update(edit context, input:bytes)
-  capacity = context.len
-  guard 104 <= capacity
+  guard 104 <= context.len
   size = input.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
@@ -47,8 +45,7 @@ private fn sha256_zero(context, edit pos:word, limit:word)
     write context[edit pos] u8(0)
 
 fn sha256_pad(edit context)
-  capacity = context.len
-  guard 104 <= capacity
+  guard 104 <= context.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
   pos = (count & 63) + 40
@@ -69,8 +66,7 @@ fn sha256_copy_digest(context:bytes, digest:mutbytes)
 
 
 fn sha256_final(edit context digest:mutbytes)
-  capacity = digest.len
-  guard 32 <= capacity
+  guard 32 <= digest.len
   sha256_pad(edit context)?
   sha256_compress(edit context)?
   sha256_copy_digest(context, digest)?

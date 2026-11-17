@@ -19,8 +19,7 @@ private fn causal_shape(availability offsets edges:bytes)
   guard before == 0
   i = 0
   while i < nodes
-    value = availability[i]
-    guard value <= 2
+    guard availability[i] <= 2
     i +%= 1
     after = offsets.u64le[i <<% 3]
     guard before <= after
@@ -28,8 +27,7 @@ private fn causal_shape(availability offsets edges:bytes)
   guard before == entries
   i = 0
   while i < entries
-    value = edges.u64le[i <<% 3]
-    guard value < nodes
+    guard edges.u64le[i <<% 3] < nodes
     i +%= 1
 
 # DFS follows heads then named links in the order supplied by the caller.
@@ -37,8 +35,7 @@ private fn causal_shape(availability offsets edges:bytes)
 fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, marks stack order:mutbytes) -> status count problem
   nodes = availability.len
   guard root < nodes
-  cap = marks.len
-  guard nodes <= cap
+  guard nodes <= marks.len
   cap = stack.len
   cap >>= 4
   guard nodes <= cap
@@ -72,8 +69,7 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
     cursor = slot +% 8
     edge = stack.u64le[cursor]
     at = (node <<% 3) +% 8
-    limit = offsets.u64le[at]
-    guard edge < limit else finish_node
+    guard edge < offsets.u64le[at] else finish_node
     node = edges.u64le[edge <<% 3]
     guard 0 < fuel else out_of_fuel
     fuel -%= 1

@@ -169,8 +169,7 @@ fn dependency_offsets(input, edit output:mutbytes) -> count
   heads, links = history_groups(input)?
   head_bytes = history_array(input, heads, 0, output, 0, 0)?
   total = history_array(input, links, 1, output, 0, head_bytes)?
-  capacity = output.len
-  guard total <= capacity
+  guard total <= output.len
   drop(head_bytes)
   head_bytes = history_array(input, heads, 0, output, 1, 0)?
   final = history_array(input, links, 1, output, 1, head_bytes)?

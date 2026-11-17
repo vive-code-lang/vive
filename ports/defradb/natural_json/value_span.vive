@@ -72,23 +72,19 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
     guard ch != 34 else string
     guard ch != 123 else object
     guard ch == 91 -> array, number
-  mark = src.u32be[at]
-  guard mark == 0x6e756c6c
+  guard src.u32be[at] == 0x6e756c6c
   next = at + 4
   kind = 1
   return
   truth:
-  mark = src.u32be[at]
-  guard mark == 0x74727565
+  guard src.u32be[at] == 0x74727565
   next = at + 4
   kind = 2
   return
   falsity:
-  mark = src.u32be[at]
-  guard mark == 0x66616c73
+  guard src.u32be[at] == 0x66616c73
   tail = at + 4
-  ch = src[tail]
-  guard ch == 101
+  guard src[tail] == 101
   next = tail + 1
   kind = 3
   return
@@ -177,8 +173,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else value_eof
-    parent = scratch[depth - 1]
-    if parent == 6
+    if scratch[depth - 1] == 6
       guard ch != 125 else close
       guard ch == 44 else missing_comma
       pos += 1
@@ -227,8 +222,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
 # string share scratch. A 4096-byte scratch covers every supported input.
 fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
   let pos root depth issue
-  width = src.len
-  guard width <= 4096
+  guard src.len <= 4096
   span_space(.., first) ?
   pos, root, depth, issue = json_span_walk(src, first, edit scratch, 0)?
   guard issue == 0

@@ -80,8 +80,7 @@ arithmetic wrapping
 # The enclosing document has already checked the raw input's UTF-8.
 fn json_string(src, start, edit dst:mutbytes) -> next width
   let end point
-  ch = src[start]
-  guard ch == 34
+  guard src[start] == 34
   at = start + 1
   out = 0
   read:

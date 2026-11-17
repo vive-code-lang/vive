@@ -149,8 +149,7 @@ private fn known_edges(past, count, row, slot, edit work)
 # 5 conflicting head/binding, 6 capacity. Only append can publish a new row.
 fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision position
   let repeat binding last_bind pn last_pn base at width height same known known_width
-  n = scratch.len
-  guard 3855 <= n, count <= 4096
+  guard 3855 <= scratch.len, count <= 4096
   ticket = count
   on fail goto invalid
   invoke record_envelope(row, count, replay) ?

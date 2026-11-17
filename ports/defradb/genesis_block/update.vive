@@ -20,8 +20,7 @@ fn updated_lww(version name data old_field:bytes, field_priority, edit field scr
 fn document_update(version name:bytes, kind number, text old_field:bytes, field_priority, old_parent:bytes, document_priority, edit data field parent work:mutbytes) -> field_size parent_size
   let value_size size total
   guard field_priority < 0xffffffffffffffff, document_priority < 0xffffffffffffffff
-  width = old_field.len
-  guard 0 < width
+  guard 0 < old_field.len
   invoke scalar_value(kind, number, text, data, value_size) ?
   updated_lww(version, name, data[0,value_size], .., work[0,136], size) ?
   update_composite(version, name, field[0,size], .., total) ?

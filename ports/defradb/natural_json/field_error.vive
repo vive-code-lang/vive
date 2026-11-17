@@ -56,8 +56,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   invoke natural_mapping_valid(layout) ?
   n = src.len
   json_space(src, 0, pos)?
-  ch = src[pos]
-  if ch != 123
+  if src[pos] != 123
     end, kind = json_value_span(src, pos, edit work)?
     drop(pos)
     json_space(src, end, pos)?
@@ -70,8 +69,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   at = pos + 1
   drop(pos)
   json_space(.., pos) ?
-  ch = src[pos]
-  guard ch != 125 else close
+  guard src[pos] != 125 else close
   member:
   member_at = pos
   end, width = json_string(src, pos, edit work)?
@@ -84,8 +82,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   colon:
   drop(pos)
   json_space(src, end, pos)?
-  ch = src[pos]
-  guard ch == 58
+  guard src[pos] == 58
   at = pos + 1
   drop(pos)
   json_space(.., pos) ?
