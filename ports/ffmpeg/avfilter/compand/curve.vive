@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Transfer function from FFmpeg, Chris Bagwell, Nick Bailey, Rob Sykes,
+# Paul B Mahol, Andrew Kelley and Daniel Pouzzner.
+import ../../../../core/std/ambient_f64.vive
+
+places text:bytes
+places nodes:mutbytes
+places: word
+arithmetic wrapping
+
+extern c noescape scan_token token:bytes pair -> x y matched = vcp_scan_token
+extern c curve_point ctx index x y = vcp_curve_point
+extern c curve_error ctx error = vcp_curve_error
+
+private fn separator byte delimiter -> yes
+  if delimiter return byte == delimiter
+  return byte == 32 || byte == 124
+
+fn compand_items text delimiter -> count
+  n = 1
+  for i in 0..text.len
+    byte = text.u8[i]?
+    if separator(byte, delimiter)?
+      n += 1
+  return n
+
+# FFmpeg counts literal separators before collapsing adjacent delimiters in strtok.
+fn compand_token text pos delimiter -> first last next
+  start = pos
+  while start < text.len
+    byte = text.u8[start]?
+    if !separator(byte, delimiter)?
+      goto token_start
+    start += 1
+  token_start:
+  stop = start
+  while stop < text.len
+    byte = text.u8[stop]?
+    if separator(byte, delimiter)?
+      goto token_end
+    stop += 1
+  token_end:
+  return start, stop, min(stop + 1, text.len)
+
+fn compand_scan text start end -> bits matched
+  size = end - start
+  invoke scan_token text[start,size] 0 value other ok ?
+  return value, ok
+
+private ambient less f64.lt
+private ambient less_equal f64.le
+private ambient logarithm f64.native_expr log(x0)
+private ambient exponential f64.native_expr exp(x0)
+private ambient threshold f64.native_expr bits(0x3ff0000000000000) / x0
+private ambient rate_coefficient f64.native_expr bits(0x3ff0000000000000) - exp(bits(0xbff0000000000000) / (x0 * x1))
+private ambient follow f64.native_expr (fabs(x0) - x1) * select((fabs(x0) - x1) > bits(0), x2, x3) + x1
+private ambient evaluate f64.native_expr exp(x0 + x1 * (x2 * x1 + x3))
+private ambient tail_start f64.native_expr x0 - bits(0x4000000000000000) * x1
+private ambient cross_product f64.native_expr ((x0 - x1) * (x2 - x3)) - ((x4 - x0) * (x3 - x5))
+private ambient radius_of f64.native_expr (x0 * bits(0x40026bb1bbb55516)) / bits(0x4034000000000000)
+private ambient in_log_units f64.native_expr x0 * bits(0x3fbd791c5f888823)
+private ambient out_log_units f64.native_expr (x0 + x1) * bits(0x3fbd791c5f888823)
+private ambient angle f64.native_expr atan2(x0, x1)
+private ambient distance f64.native_expr hypot(x0, x1)
+private ambient half f64.native_expr x0 / bits(0x4000000000000000)
+private ambient before_cos f64.native_expr x0 - x1 * cos(x2)
+private ambient before_sin f64.native_expr x0 - x1 * sin(x2)
+private ambient after_cos f64.native_expr x0 + x1 * cos(x2)
+private ambient after_sin f64.native_expr x0 + x1 * sin(x2)
+private ambient center f64.native_expr (x0 + x1 + x2) / bits(0x4008000000000000)
+private ambient quadratic f64.native_expr (x0 / x1 - x2 / x3) / (x1 - x3)
+private ambient tangent f64.native_expr x0 / x1 - x2 * x1
+
+fn compand_rate interval rate:f64 -> value:f64
+  let cutoff one:f64
+  invoke threshold rate cutoff ?
+  invoke less cutoff interval slow ?
+  if slow
+    invoke rate_coefficient rate interval value ?
+    return
+  fp.from_bits one 0x3ff0000000000000
+  return one
+
+fn compand_envelope sample level attack decay:f64 -> value:f64
+  invoke follow sample level attack decay value ?
+
+private fn field nodes:bytes at:word -> x:f64
+  raw = nodes.u64le[at]?
+  fp.from_bits x raw
+
+private fn put nodes, at:word, value:f64
+  raw = value.bits
+  nodes.u64le[at] = raw
+
+fn compand_gain nodes:bytes, min_in min_out level:f64, inclusive:word -> value:f64
+  let logarithmic x y a b relative:f64, floor
+  if inclusive
+    invoke less_equal level min_in floor ?
+    goto lookup
+  invoke less level min_in floor ?
+  lookup:
+  if floor return min_out
+  invoke logarithm level logarithmic ?
+  at = 32
+  while at < nodes.len
+    x = field(nodes, at)?
+    invoke less_equal logarithmic x hit ?
+    if hit
+      goto selected
+    drop hit
+    at += 32
+  selected:
+  at -= 32
+  x = field(nodes, at)?
+  y = field(nodes, at + 8)?
+  a = field(nodes, at + 16)?
+  b = field(nodes, at + 24)?
+  ambient_f64_sub logarithmic x relative ?
+  invoke evaluate y relative a b value ?
+
+private fn load_points ctx text nodes delimiter count -> error
+  pos = 0
+  for index in 0..count
+    compand_token text pos delimiter start end next ?
+    if start == end return 1
+    size = end - start
+    invoke scan_token text[start,size] 1 xb yb ok ?
+    if ok != 2 return 1
+    at = (index + 1) * 64
+    let x y previous adjusted:f64
+    fp.from_bits x xb
+    fp.from_bits y yb
+    if index
+      previous = field(nodes, at - 64)?
+      invoke less x previous decreasing ?
+      if decreasing return 2
+      drop decreasing
+    ambient_f64_sub y x adjusted ?
+    put nodes at x ?
+    put(nodes, at + 8, adjusted)?
+    trace = adjusted.bits
+    curve_point ctx index xb trace ?
+    pos = next
+    drop start, end, next, xb, yb, ok, adjusted
+  return 0
+
+# Straight portions occupy even slots. Odd slots are the quadratic joins.
+private fn coalesce nodes count, knee:f64
+  let x y start:f64
+  x = field(nodes, 64)?
+  y = field(nodes, 72)?
+  invoke tail_start x knee start ?
+  put nodes 0 start ?
+  put nodes 8 y ?
+  n = count + 1
+  last = nodes.u64le[count * 64]?
+  if last & 0x7fffffffffffffff
+    n += 1
+  i = 2
+  while i < n
+    at = i * 64
+    let ax ay bx by cx cy cross:f64
+    ax = field(nodes, at - 128)?
+    ay = field(nodes, at - 120)?
+    bx = field(nodes, at - 64)?
+    by = field(nodes, at - 56)?
+    cx = field(nodes, at)?
+    cy = field(nodes, at + 8)?
+    invoke cross_product by ay cx bx cy ax cross ?
+    bits = cross.bits
+    if bits & 0x7fffffffffffffff
+      i += 1
+    else
+      n -= 1
+      for j in (i - 1)..n
+        target = j * 64
+        xx = nodes.u64le[target + 64]?
+        yy = nodes.u64le[target + 72]?
+        nodes.u64le[target] = xx
+        nodes.u64le[target + 8] = yy
+    drop cross
+
+private fn minimum left right:f64 -> chosen:f64
+  invoke less right left smaller ?
+  if smaller return right
+  return left
+
+private fn fit nodes, at:word, radius:f64
+  let ax ay bx by cx cy dx1 dy1 dx2 dy2 slope1 slope2 theta len r lx ly rx ry avgx avgy:f64
+  let in1 out1 in2 out2 a b half_len:f64
+  ax = field(nodes, at - 128)?
+  ay = field(nodes, at - 120)?
+  bx = field(nodes, at - 64)?
+  by = field(nodes, at - 56)?
+  cx = field(nodes, at)?
+  cy = field(nodes, at + 8)?
+  ambient_f64_sub bx ax dx1 ?
+  ambient_f64_sub by ay dy1 ?
+  ambient_f64_sub cx bx dx2 ?
+  ambient_f64_sub cy by dy2 ?
+  ambient_f64_div dy1 dx1 slope1 ?
+  ambient_f64_div dy2 dx2 slope2 ?
+  put(nodes, at - 104, slope1)?
+  put(nodes, at - 40, slope2)?
+  invoke angle dy1 dx1 theta ?
+  invoke distance dx1 dy1 len ?
+  r = minimum(radius,len)?
+  invoke before_cos bx r theta lx ?
+  invoke before_sin by r theta ly ?
+  drop theta, len, r
+  invoke angle dy2 dx2 theta ?
+  invoke distance dx2 dy2 len ?
+  invoke half len half_len ?
+  r = minimum(radius,half_len)?
+  invoke after_cos bx r theta rx ?
+  invoke after_sin by r theta ry ?
+  invoke center lx bx rx avgx ?
+  invoke center ly by ry avgy ?
+  put(nodes, at - 64, rx)?
+  put(nodes, at - 56, ry)?
+  put(nodes, at - 96, lx)?
+  put(nodes, at - 88, ly)?
+  ambient_f64_sub avgx lx in1 ?
+  ambient_f64_sub avgy ly out1 ?
+  ambient_f64_sub rx lx in2 ?
+  ambient_f64_sub ry ly out2 ?
+  invoke quadratic out2 in2 out1 in1 a ?
+  invoke tangent out1 in1 a b ?
+  put(nodes, at - 80, a)?
+  put(nodes, at - 72, b)?
+
+fn compand_curve ctx text nodes knee gain delimiter -> min_in min_out error
+  count = compand_items(text, delimiter)?
+  guard nodes.len == (count + 4) * 64
+  err = load_points(ctx, text, nodes, delimiter, count)?
+  if err
+    curve_error ctx err ?
+    return 0, 0, err
+  let db gain_db radius x y log_x log_y floor_x floor_y:f64
+  fp.from_bits db knee
+  fp.from_bits gain_db gain
+  coalesce nodes count db ?
+  invoke radius_of db radius ?
+  at = 0
+  while at < nodes.len
+    x = field(nodes, at)?
+    y = field(nodes, at + 8)?
+    invoke in_log_units x log_x ?
+    invoke out_log_units y gain_db log_y ?
+    put nodes at log_x ?
+    put(nodes, at + 8, log_y)?
+    drop log_x, log_y
+    at += 64
+  at = 128
+  while at < nodes.len
+    fit nodes at radius ?
+    at += 64
+  nodes.u64le[at - 96] = 0
+  prev = nodes.u64le[at - 56]?
+  nodes.u64le[at - 88] = prev
+  x = field(nodes, 32)?
+  y = field(nodes, 40)?
+  invoke exponential x floor_x ?
+  invoke exponential y floor_y ?
+  return floor_x.bits, floor_y.bits, 0

@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource MultibandFrame handle:word
+places owner:MultibandFrame
+places: word
+arithmetic wrapping
+
+extern c allocate_frame link samples -> raw = vmc_allocate_frame
+extern c free_frame raw = vmc_free_frame
+extern c forward link raw -> status = vmc_forward
+extern c reuse_pts input output = vmc_reuse_pts
+extern c clear_scratch link = vmc_clear_scratch
+extern c allocate_scratch link index samples = vmc_allocate_scratch
+extern c set_capacity link samples = vmc_set_capacity
+extern c buffers link -> first second third = vmc_buffers
+extern c band_at link index -> band freq = vmc_band_at
+extern c split_planes band channel src low high samples = vmc_split_planes
+extern c channel link band ch src dst samples = vmc_channel
+extern c accumulate ch src dst samples = vmc_accumulate
+extern c free_band ctx index = vmc_free_band
+extern c release_bands ctx = vmc_release_bands
+
+fn mcompand_uninit ctx allocated
+  for index in 0..allocated
+    free_band ctx index ?
+  release_bands ctx ?
+
+private fn discard take owner
+  unpack owner raw
+  free_frame raw either
+
+private fn send link take owner -> status
+  unpack owner raw
+  forward link raw status ?
+
+private fn process link input out samples bands channels
+  buffers link first second third ?
+  for ch in 0..channels
+    a = input
+    b = second
+    c = first
+    for index in 0..bands
+      band_at link index band freq ?
+      if freq << 1
+        split_planes band ch a b c samples ?
+      else
+        b = a
+        a = c
+      if a == input
+        a = third
+      channel link band ch b a samples ?
+      accumulate ch a out samples ?
+      tmp = a
+      a = c
+      c = tmp
+      drop band, freq
+
+fn mcompand_frame link input samples capacity bands channels oom -> status
+  let original result:MultibandFrame
+  shell = input
+  pack original shell
+  allocate_frame link samples raw else refused
+  out = raw
+  pack result raw
+  if capacity < samples
+    clear_scratch link else abort
+    for index in 0..3
+      allocate_scratch link index samples else refused_both
+    set_capacity link samples else abort
+  process link input out samples bands channels else abort
+  reuse_pts input out else abort
+  discard original either
+  send link result status ?
+  return
+  refused_both:
+  discard result either
+  refused:
+  discard original either
+  return oom
+  abort:
+  discard result either
+  discard original either
+  fail
