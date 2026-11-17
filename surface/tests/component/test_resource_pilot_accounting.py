@@ -1,6 +1,7 @@
 """Failed and interrupted model work must not become free successful work."""
 import importlib.util
 import copy
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -83,11 +84,54 @@ class ResourcePilotAccounting(unittest.TestCase):
     def test_repairs_receive_prior_text_and_literal_feedback(self):
         task = dict(id='probe', surface_entry='run', inputs=['seed', 'capacity'], contract='Exact task contract.')
         attempts = [dict(response='prior source', model_feedback='literal diagnostic')]
-        prompt = RUN.prompt_for(task, 'core', attempts)
+        with patch.object(RUN, 'interface', return_value='supplied checked interface') as interface:
+            prompt = RUN.prompt_for(task, 'core', attempts, lake='/pinned/lake')
+        interface.assert_called_once_with('core', lake='/pinned/lake')
         self.assertIn('Exact task contract.', prompt)
         self.assertIn('Previous submission 1:\nprior source', prompt)
         self.assertIn('Checker feedback 1:\nliteral diagnostic', prompt)
-        self.assertIn('proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item', prompt)
+        self.assertIn('checked Core declaration metadata; not source syntax', prompt)
+        self.assertIn('supplied checked interface', prompt)
+
+    def test_core_context_selects_complete_checked_frames(self):
+        push = dict(name='vector_push', params=['T'], keyParams=[], orderParams=[], formals=[
+            dict(name='vec', ty=dict(kind='buffer', element=dict(kind='parameter', name='T')),
+                 entry=True, ok=True, err=True, loanFrom=None),
+            dict(name='item', ty=dict(kind='parameter', name='T'),
+                 entry=True, ok=False, err=True, loanFrom=None)],
+            requirements=[dict(kind='dispose', type=dict(kind='parameter', name='T'),
+                               ifFault=dict(procedure='vector_push', types=[dict(kind='parameter', name='T')]))])
+        selected = [dict(name='vector_init', params=['T'], formals=[]), push,
+                    dict(name='vector_pop', params=['T'], formals=[]),
+                    dict(name='vector_drop', params=['T'], formals=[])]
+        checked = dict(procedures=[*selected, dict(name='vector_reserve', formals=[])],
+                       nominals=[], byteLayouts=[dict(name='retained-provider-fact')])
+        before = copy.deepcopy(checked)
+        with patch.object(RUN, 'query', return_value=checked) as query:
+            actual = json.loads(RUN.interface('core', lake='/pinned/lake'))
+        query.assert_called_once_with(RUN.CORE / 'std/owned_vector.vive',
+                                      lake='/pinned/lake', engine='compiled')
+        self.assertEqual(actual, dict(procedures=selected, nominals=[], byteLayouts=checked['byteLayouts']))
+        self.assertEqual(checked, before)
+        self.assertTrue(actual['procedures'][1]['formals'][1]['err'])
+        self.assertFalse(actual['procedures'][1]['formals'][1]['ok'])
+
+    def test_core_context_propagates_query_and_missing_operation_errors(self):
+        from surface.tools.core_interface import CoreSourceRejected
+        error = CoreSourceRejected('/provider.vive', 'literal provider rejection')
+        with patch.object(RUN, 'query', side_effect=error):
+            with self.assertRaises(type(error)) as caught:
+                RUN.interface('core', lake='/pinned/lake')
+        self.assertIs(caught.exception, error)
+        with patch.object(RUN, 'query', return_value=dict(procedures=[], nominals=[])):
+            with self.assertRaisesRegex(ValueError, 'declaration not visible'):
+                RUN.interface('core', lake='/pinned/lake')
+
+    def test_surface_context_remains_exact_source_without_core_query(self):
+        with patch.object(RUN, 'query') as query:
+            actual = RUN.interface('surface', lake='/pinned/lake')
+        self.assertEqual(actual, (RUN.ACCOUNTING / 'shared/bag.vive').read_text())
+        query.assert_not_called()
 
 
 if __name__ == '__main__':

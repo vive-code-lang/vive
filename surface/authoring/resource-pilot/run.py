@@ -5,14 +5,24 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import re
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
 from grader import ACCOUNTING, CORE, HERE, ROOT, grade, source_text
 from provider import audit
+
+# The standalone runner is launched by path, outside the surface package.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from surface.tools.core_interface import query
+from surface.tools.core_declarations import select_declarations
+
+PROTOCOL = 'resource-generation-v3'
+INTERFACE_CONTEXT = 'checked-core-declarations-v1'
+CORE_OPERATIONS = ('vector_init', 'vector_push', 'vector_pop', 'vector_drop')
 
 SYSTEM = ('Implement the task using the supplied language and library contract. '
           'Return only the complete source file. You have no tools. '
@@ -69,12 +79,10 @@ def ask(cli, prompt, out):
     return result
 
 
-def interface(language):
+def interface(language, *, lake=None):
     if language == 'surface': return (ACCOUNTING / 'shared/bag.vive').read_text()
-    lines = (CORE / 'std/owned_vector.vive').read_text().splitlines()
-    selected = [line for line in lines if re.match(r'^(type Vector<|proc vector_(init|push|pop|drop)<)', line)]
-    assert len(selected) == 5
-    return '\n'.join(selected)+'\n'
+    checked = query(CORE / 'std/owned_vector.vive', lake=lake, engine='compiled')
+    return json.dumps(select_declarations(checked, CORE_OPERATIONS), indent=2)+'\n'
 
 
 def check_submission(result, task, language, source, out, lake):
@@ -90,10 +98,12 @@ def check_submission(result, task, language, source, out, lake):
     return provider_audit, checked
 
 
-def prompt_for(task, language, attempts):
+def prompt_for(task, language, attempts, *, lake=None):
     entry = task['surface_entry'] if language == 'surface' else 'surface_export'
+    context = ('exact Surface source' if language == 'surface' else
+               'checked Core declaration metadata; not source syntax')
     prompt = ((HERE / (language+'.md')).read_text()+'\n\n'+(HERE / 'operations.md').read_text()
-              +'\n\nSupplied library interface (exact source):\n'+interface(language)
+              +'\n\nSupplied library interface ('+context+'):\n'+interface(language, lake=lake)
               +'\nTask: '+task['id']+'\n'+task['contract']
               +'\nEntry: '+entry+'. Input order: '+', '.join(task['inputs'])
               +'. Return only the complete client source.\n')
@@ -134,6 +144,7 @@ def main():
     encoders = {name: tiktoken.get_encoding(name) for name in ('cl100k_base', 'o200k_base')}
     qualified = json.loads(args.qualification.read_text())
     assert qualified['status'] == 'passed'
+    assert qualified['core_tools_built_from'] == args.core_tools_built_from
     assert len(qualified['accepted']) == 6 and len(qualified['mutants']) == 8
     assert all(c['grade']['accepted'] for c in qualified['accepted'])
     assert all(not c['grade']['accepted'] and c['grade']['stage'] == 'reference' for c in qualified['mutants'])
@@ -149,12 +160,15 @@ def main():
     path = out / 'cohort.json'
     if args.resume:
         report = json.loads(path.read_text())
+        assert (report.get('protocol'), report.get('interface_context')) == (PROTOCOL, INTERFACE_CONTEXT), (
+            'Checked metadata context requires a separate v3 cohort; do not resume a historical cohort')
         assert report['core_tools_built_from'] == args.core_tools_built_from
         subprocess.run(['git', 'diff', '--exit-code', report['source'], '--', *BOUND_PATHS], cwd=ROOT, check=True)
         report.setdefault('resume_revisions', []).append(git('rev-parse', 'HEAD'))
     else:
         report = dict(status='running', source=git('rev-parse', 'HEAD'),
-            protocol='resource-generation-v2', protocol_document='surface/authoring/resource-pilot/PROTOCOL-v2.md',
+            protocol=PROTOCOL, protocol_document='surface/authoring/resource-pilot/PROTOCOL-v3.md',
+            interface_context=INTERFACE_CONTEXT,
             qualification_source=qualified['source_start'],
             core_tools_built_from=args.core_tools_built_from,
             model='claude-opus-5-5', effort='max', tasks=[],
@@ -189,7 +203,7 @@ def main():
                     request = out / (task['id']+'-'+language+'-'+str(number))
                     if request.exists(): raise RuntimeError('Orphan request may have consumed tokens; inspect before resuming')
                     request.mkdir()
-                    prompt = prompt_for(task, language, item['attempts'])
+                    prompt = prompt_for(task, language, item['attempts'], lake=args.lake)
                     print(task['id'], language, 'request', number, flush=True)
                     result = ask(args.claude, prompt, request)
                     response = result['provider'].get('result', '')

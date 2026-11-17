@@ -46,12 +46,14 @@ histories, untouched trap outputs, and sanitizer diagnostics. Required-operation
 source screening is deliberately coarse; passing behavior still needs a source
 review and is not a proof of the algorithm or native compiler.
 
-Each model request sees one fixed language primer, shared operation semantics,
-the task and actual selected interface text. Core gets five exact type/procedure
-declarations from its provider; Surface gets the exact public bag source. The
-runner copies unmodified library fixtures for compilation. This is controlled
-source retrieval supplied by the runner, not a tool-using model choosing which
-files to browse. Those distinct workflows need separate measurements.
+Historical cohorts supplied Core with five exact type/procedure declarations
+and Surface with the exact public bag source. Their saved prompts and protocols
+remain unchanged. A prospective [v3 cohort](PROTOCOL-v3.md) instead supplies Core
+with freshly checked declaration metadata for init/push/pop/drop, retaining all
+selected frame fields and named-type dependencies; logical provider headers
+alone omit required default/type context. Surface still receives exact bag
+source. The grader copies unmodified libraries for compilation. This remains
+runner-supplied retrieval, distinct from a model choosing files to browse.
 
 ```sh
 python3 surface/authoring/resource-pilot/qualify.py \
@@ -66,7 +68,7 @@ python3 surface/authoring/resource-pilot/retain.py \
   --core-tools-built-from FULL_REVISION
 ```
 
-New model runs require the v2 qualification with its accepted release control.
+New v3 model runs require a fresh current-source/tool qualification with its accepted release control.
 The original six-control record remains historical evidence.
 
 Use a clean, committed checkout with the exact qualified Core tools. `--resume`
