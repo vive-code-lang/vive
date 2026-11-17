@@ -208,24 +208,6 @@ fn latmd_tail(edit data:bytes, edit cap:word, start new_config version version_a
   remaining_bits = left
   return
 
-# The stored ASC includes all bits of its final byte, even when the AAC
-# config ends in the middle of the following field.
-fn latmd_copy_config(edit data:bytes, edit pos cap:word, dst:mutbytes) -> endpos:word
-  let n at width value:word
-  n = dst.len
-  at = 0
-  width = 8
-  copy:
-  guard at < n else done
-  invoke m4a_read(data, pos, cap, width, value) ?
-  dst[at] = value
-  at = at +% 1
-  drop(value)
-  goto copy
-  done:
-  endpos = pos
-  return
-
 # Version one may bound the shared AAC config reader. A zero declaration
 # leaves the reader on the surrounding element and disallows sync extensions.
 fn latmd_asc_window(packet_bits start declared:word) -> length:word

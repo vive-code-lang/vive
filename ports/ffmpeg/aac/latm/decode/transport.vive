@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import element.vive
+places: word
+arithmetic wrapping
+
+extern c prefix job pos version length = ff_latmd_prefix
+extern c position job -> pos = ff_latmd_position
+extern c parse_asc job start length bounded -> endbit = ff_latmd_parse_asc
+extern c config job -> initialized rate new_rate channels new_channels = ff_latmd_config
+extern c frame_state job -> kind length = ff_latmd_frame_state
+extern c message job code a b = ff_latmd_message
+extern c reset job = ff_latmd_reset
+extern c capacity job -> count = ff_latmd_capacity
+extern c reserve job octets = ff_latmd_reserve
+extern c begin_copy job octets = ff_latmd_begin_copy
+extern c copy_octet job index = ff_latmd_copy_octet
+extern c pad job octets = ff_latmd_pad
+extern c advance job count = ff_latmd_advance
+extern c finish job pos kind length = ff_latmd_finish
+
+# Preserve the currently published AudioSpecificConfig until the replacement is known.
+# A refused allocation leaves the previous allocation released, as AVCodecContext expects.
+private fn configure job total declared -> status
+  start = position(job)?
+  window = latmd_asc_window(total, start, declared)?
+  endbit = parse_asc(job, start, window, declared)?
+  initialized, rate, new_rate, channels, new_channels = config(job)?
+  bits, octets, replace = latmd_asc_update(start, endbit, window, initialized, rate, new_rate, channels, new_channels)?
+  if replace
+    if initialized
+      message job 5 new_rate new_channels ?
+    else
+      message job 6 0 0 ?
+    reset job ?
+    old = capacity(job)?
+    if old >> 63 || old < octets
+      reserve job octets else nomem
+    begin_copy job octets ?
+    for i in 0..octets
+      copy_octet job i ?
+    pad job octets ?
+  advance job bits ?
+  return 0
+  nomem:
+  return 4
+
+# FFmpeg's native status codes are mapped only at the callback boundary.
+fn latmd_transport job:word, packet:bytes, cap old_a extradata -> status
+  let action pos declared version version_a length:word
+  invoke latmd_start packet cap old_a extradata action pos declared version version_a length ?
+  prefix job pos version_a length ?
+  if action == 1
+    bits = packet.len * 8
+    result = configure(job, bits, declared)?
+    if result
+      return result
+  else if action == 2
+    message job 0 0 0 ?
+    return 1
+  else if action == 3 || action == 4
+    unsupported = action - 2
+    message job unsupported 0 0 ?
+    return 3
+  else if action == 5
+    return 2
+  current = position(job)?
+  kind, old_length = frame_state(job)?
+  let why endbit new_kind new_length reported remaining:word
+  new_config = action == 1
+  invoke latmd_tail packet cap current new_config version version_a kind old_length why endbit new_kind new_length reported remaining ?
+  finish job endbit new_kind new_length ?
+  if why == 2
+    message job 3 0 0 ?
+  else if why == 3
+    message job 4 reported remaining ?
+  if why
+    return 2
+  return 0
