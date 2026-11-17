@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import spectrum.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape transform edit input output:mutbytes ctx ear inverse = vhf_transform
+private ambient width_as_float f32.from_u32
+
+fn headphone_frequency signal hrtf mapping:bytes edit dst ring input spectrum acc:mutbytes ctx ear channels ir_len prior lfe gain big -> next clips
+  guard ear <= 1, channels != 0, mapping.len >= channels, ir_len != 0
+  ns = dst.len >> 3
+  fft_length = input.len >> 3
+  guard signal.len == ns * channels * 4, spectrum.len == input.len, acc.len == input.len
+  guard fft_length >= ns + ir_len - 1, ring.len >= 4, prior < (ring.len >> 2)
+  let denominator scale one:f32
+  invoke width_as_float fft_length denominator ?
+  fp.from_bits one 0x3f800000 ?
+  scale = one / denominator
+  scale_bits = scale.bits
+  wr = prior
+  mask = (ring.len >> 2) - 1
+  lane = ear << 2
+  take = min(ns, ir_len)
+  for sample in 0..ns
+    raw = 0
+    if sample < take
+      at = wr << 2
+      raw = ring.u32(big)[at]
+      ring.u32(big)[at] = 0
+      wr = (wr + 1) & mask
+    dst.u32(big)[sample * 8 + lane] = raw
+  for bin in 0..fft_length
+    acc.u64le[bin << 3] = 0
+  for channel in 0..channels
+    if channel == lfe
+      for sample in 0..ns
+        src_at = (sample * channels + channel) << 2
+        dst_at = (sample << 3) + lane
+        a = dst.u32(big)[dst_at]
+        b = signal.u32(big)[src_at]
+        value = hrtf_accumulate(a,b,gain)?
+        dst.u32(big)[dst_at] = value
+    else
+      for bin in 0..fft_length
+        input.u64le[bin << 3] = 0
+      for sample in 0..ns
+        src_at = (sample * channels + channel) << 2
+        raw = signal.u32(big)[src_at]
+        input.u32(big)[sample << 3] = raw
+      invoke transform input spectrum ctx ear 0 ?
+      channel_ir = mapping[channel]
+      offset = channel_ir * input.len
+      invoke hrtf_add_spectrum spectrum hrtf acc offset big ?
+  invoke transform acc spectrum ctx ear 1 ?
+  clipped = 0
+  for sample in 0..ns
+    at = sample << 3
+    a = dst.u32(big)[at + lane]
+    b = spectrum.u32(big)[at]
+    value = hrtf_accumulate(a,b,scale_bits)?
+    dst.u32(big)[at + lane] = value
+    magnitude = value & 0x7fffffff
+    if 0x3f800000 < magnitude && magnitude <= 0x7f800000
+      clipped += 1
+  tail = ir_len - 1
+  for j in 0..tail
+    at = ((wr + j) & mask) << 2
+    a = ring.u32(big)[at]
+    b = spectrum.u32(big)[(ns + j) << 3]
+    value = hrtf_accumulate(a,b,scale_bits)?
+    ring.u32(big)[at] = value
+  return wr, clipped
