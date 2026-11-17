@@ -910,3 +910,22 @@
 /row-copies/xeon-objects.json
 /row-copies/xeon-suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-membership-20261117.tar.gz
+/membership/check-image.py
+/membership/cohorts.txt
+/membership/compare-lowering.lean
+/membership/count.txt
+/membership/equivalent-variants-m5.json
+/membership/equivalent-variants-xeon.json
+/membership/final-m5.json
+/membership/final-xeon.json
+/membership/first-image-m5.json
+/membership/first-image-xeon.json
+/membership/lowered-procedures.json
+/membership/native-caller.txt
+/membership/range-guards.json
+/membership/roots.txt
+/membership/suite.json
+/membership/truth-tests.json
+# end

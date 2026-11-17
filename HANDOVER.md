@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 production roots admit at `ce3702bf6`. The eligible corpus uses 650,357 tokens against 846,883 Core tokens (1.3022×), leaving 226,916 tokens to reach 2×. The row and packed transpose experiments share one copier and reproduce their previous C. Fifty modules retained their prior C or complete M5 and Xeon object across 177 public exports. The combined suite reproduces all 36 C workers or their native objects. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-row-copies-and-scalar-uses)
+Peer production checkpoint: All 682 production roots admit at `eeddbbb74`. The eligible corpus uses 648,925 tokens against 846,883 Core tokens (1.3051×), leaving 225,484 to reach 2×. Membership guards evaluate each subject once. Five changed procedures in the linked corpus reproduced all affected public export objects on M5 and Xeon. All 36 standard suite workers retained C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#membership-guards-and-image-probes)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
