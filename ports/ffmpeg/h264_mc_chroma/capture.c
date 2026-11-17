@@ -38,9 +38,9 @@ static void trace(int depth,int width,int height,int x,int y,int avg,int shared,
 
 bool vive_h264_mc_chroma(const uint8_t *src,size_t sn,uint8_t *dst,size_t dn,uint64_t so,uint64_t to,
                          uint64_t stride,uint64_t depth,uint64_t width,uint64_t height,
-                         uint64_t x,uint64_t y,uint64_t avg,uint64_t *out)
+                         uint64_t x,uint64_t y,uint64_t avg,uint64_t big,uint64_t *out)
 {
-    if (!vive_trace_h264_mc_chroma(src,sn,dst,dn,so,to,stride,depth,width,height,x,y,avg,out) ||
+    if (!vive_trace_h264_mc_chroma(src,sn,dst,dn,so,to,stride,depth,width,height,x,y,avg,big,out) ||
         *out != width*height) abort();
     trace(depth,width,height,x,y,avg,0,(int64_t)stride);
     return true;
@@ -48,9 +48,9 @@ bool vive_h264_mc_chroma(const uint8_t *src,size_t sn,uint8_t *dst,size_t dn,uin
 
 bool vive_h264_mc_chroma_shared(uint8_t *plane,size_t n,uint64_t so,uint64_t to,uint64_t stride,
                                 uint64_t depth,uint64_t width,uint64_t height,uint64_t x,uint64_t y,
-                                uint64_t avg,uint64_t *out)
+                                uint64_t avg,uint64_t big,uint64_t *out)
 {
-    if (!vive_trace_h264_mc_chroma_shared(plane,n,so,to,stride,depth,width,height,x,y,avg,out) ||
+    if (!vive_trace_h264_mc_chroma_shared(plane,n,so,to,stride,depth,width,height,x,y,avg,big,out) ||
         *out != width*height) abort();
     trace(depth,width,height,x,y,avg,1,(int64_t)stride);
     return true;

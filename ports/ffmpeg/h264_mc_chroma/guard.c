@@ -83,7 +83,7 @@ static int refusal_cases(void)
     samples(source,sizeof(source),8);samples(dest,sizeof(dest),8);
     memcpy(before,dest,sizeof(dest));memcpy(shared,source,sizeof(shared));memcpy(s0,shared,sizeof(shared));
 #define NO(SN,DN,SO,DO,S,D,W,H,X,Y,A) do {                                                   \
-    av_assert0(!vive_h264_mc_chroma(source,SN,dest,DN,SO,DO,S,D,W,H,X,Y,A,&out));               \
+    av_assert0(!vive_h264_mc_chroma(source,SN,dest,DN,SO,DO,S,D,W,H,X,Y,A,HAVE_BIGENDIAN,&out));               \
     av_assert0(out==UINT64_C(0x1eef) && !memcmp(before,dest,sizeof(dest)));                     \
 } while(0)
     NO(3,4,0,0,2,8,2,2,0,0,0);
@@ -94,20 +94,20 @@ static int refusal_cases(void)
     NO(224,224,0,0,4,8,2,UINT64_MAX,7,7,1);
     NO(224,224,0,0,8,10,4,2,8,0,1);
     NO(224,224,0,0,8,10,4,2,0,0,2);
-    NO(224,224,0,0,8,11,4,2,0,0,0);
+    NO(224,224,0,0,8,7,4,2,0,0,0);
     NO(224,224,0,0,9,10,4,2,0,0,0);
     NO(224,224,0,0,8,8,3,2,0,0,0);
     NO(224,224,225,0,8,8,4,0,0,0,0);
 #undef NO
-    av_assert0(!vive_h264_mc_chroma(shared,16,shared+1,16,0,0,4,8,4,2,0,0,1,&out));
-    av_assert0(!vive_h264_mc_chroma_shared(shared,16,11,11,4,8,4,2,7,7,1,&out));
+    av_assert0(!vive_h264_mc_chroma(shared,16,shared+1,16,0,0,4,8,4,2,0,0,1,HAVE_BIGENDIAN,&out));
+    av_assert0(!vive_h264_mc_chroma_shared(shared,16,11,11,4,8,4,2,7,7,1,HAVE_BIGENDIAN,&out));
     av_assert0(!memcmp(s0,shared,sizeof(shared)) && out==UINT64_C(0x1eef));
-    av_assert0(vive_h264_mc_chroma(NULL,0,NULL,0,0,0,0,8,2,0,7,7,1,&out) && out==0);
-    av_assert0(vive_h264_mc_chroma_shared(NULL,0,0,0,0,8,2,0,7,7,1,&out) && out==0);
+    av_assert0(vive_h264_mc_chroma(NULL,0,NULL,0,0,0,0,8,2,0,7,7,1,HAVE_BIGENDIAN,&out) && out==0);
+    av_assert0(vive_h264_mc_chroma_shared(NULL,0,0,0,0,8,2,0,7,7,1,HAVE_BIGENDIAN,&out) && out==0);
     /* Bytes need no natural alignment, even for 16-bit samples. */
     uint64_t samples_done=0;
     uint8_t s[7]={0,1,0,3,0,5,0},dst[5]={0};
-    av_assert0(vive_h264_mc_chroma(s,7,dst,5,1,1,4,10,2,1,4,0,0,&samples_done));
+    av_assert0(vive_h264_mc_chroma(s,7,dst,5,1,1,4,10,2,1,4,0,0,0,&samples_done));
     av_assert0(samples_done==2 && dst[1]==2 && dst[2]==0 && dst[3]==4 && dst[4]==0);
     return 14;
 }
@@ -129,13 +129,64 @@ static void integer_average(void)
     }
 }
 
+/* Run the registered scalar callback on native words, then run the same
+ * block on byte-swapped storage. Compare the whole allocation after decode. */
+static uint16_t swapped(uint16_t value)
+{
+    return value << 8 | value >> 8;
+}
+
+static int other_byte_order(void)
+{
+    uint16_t src[512], initial[512], reference[512], encoded_src[512], actual[512];
+    H264ChromaContext stock = {0};
+    const int base = 512, widths[] = { 2, 4, 8 };
+    int count = 0;
+    ff_h264chroma_init(&stock, 16);
+    for (unsigned i = 0; i < 512; ++i) {
+        src[i] = sample();
+        initial[i] = sample();
+        encoded_src[i] = swapped(src[i]);
+    }
+    for (unsigned w = 0; w < 3; ++w) {
+        int width = widths[w];
+        for (int avg = 0; avg < 2; ++avg)
+            for (int phase = 0; phase < 64; ++phase)
+                for (int sign = -1; sign <= 1; sign += 2)
+                    for (int shared = 0; shared <= 1; ++shared) {
+                        int stride = sign * 2 * (width + 8);
+                        int x = phase % 8, y = phase / 8;
+                        uint64_t done;
+                        memcpy(reference, initial, sizeof(initial));
+                        for (unsigned i = 0; i < 512; ++i)
+                            actual[i] = swapped(initial[i]);
+                        const uint16_t *source = shared ? reference : src;
+                        get(&stock, width, avg)((uint8_t*)reference + base + 2, (const uint8_t*)source + base,
+                                                stride, 9, x, y);
+                        if (shared) {
+                            av_assert0(vive_h264_mc_chroma_shared((uint8_t*)actual, sizeof(actual), base, base + 2,
+                                            stride, 16, width, 9, x, y, avg, !HAVE_BIGENDIAN, &done));
+                        } else {
+                            av_assert0(vive_h264_mc_chroma((const uint8_t*)encoded_src, sizeof(encoded_src),
+                                            (uint8_t*)actual, sizeof(actual), base, base + 2, stride, 16, width,
+                                            9, x, y, avg, !HAVE_BIGENDIAN, &done));
+                        }
+                        av_assert0(done == 9 * width);
+                        for (unsigned i = 0; i < 512; ++i)
+                            av_assert0(swapped(actual[i]) == reference[i]);
+                        ++count;
+                    }
+    }
+    return count;
+}
+
 int main(void)
 {
-    const int depths[]={8,9,10,12,14},widths[]={2,4,8},heights[]={1,2,4,8,16};
+    const int widths[]={2,4,8},heights[]={1,2,4,8,9,16};
     int direct=0,shared=0;
     av_force_cpu_flags(0);
-    for(size_t dd=0;dd<5;++dd) {
-        int d=depths[dd],u=1+(d>8);
+    for(int d=8;d<=16;++d) {
+        int u=1+(d>8);
         H264ChromaContext stock={0},checked={0};
         ff_h264chroma_init(&stock,d);
         vive_h264_mc_chroma_init(&checked,d);
@@ -145,7 +196,7 @@ int main(void)
                 for(int y=0;y<8;++y)
                     for(int x=0;x<8;++x)
                         for(int sign=-1;sign<=1;sign+=2) {
-                            for(size_t hh=0;hh<5;++hh)
+                            for(size_t hh=0;hh<sizeof(heights)/sizeof(*heights);++hh)
                                 for(int pad=0;pad<3;++pad) {
                                     int pitch=(w+(pad==0?0:pad==1?1:16))*u;
                                     distinct(&stock,&checked,d,w,heights[hh],x,y,a,sign*pitch);
@@ -160,6 +211,6 @@ int main(void)
         }
     }
     integer_average();
-    printf("%d exact disjoint callback cases, %d shared-range cases, 65536 integer averages in eight lanes, %d untouched refusals, two empty views and an unaligned word\n",
-           direct,shared,refusal_cases());
+    printf("%d exact disjoint callback cases, %d shared-range cases, %d opposite-endian blocks, 65536 integer averages in eight lanes, %d untouched refusals, two empty views and an unaligned word\n",
+           direct,shared,other_byte_order(),refusal_cases());
 }

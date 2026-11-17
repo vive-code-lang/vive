@@ -1,4 +1,4 @@
-"""Pair whole-decoder runs for the H.264-only motion compensation substitution."""
+"""Pair H.264 decoder runs using the shared chroma motion compensation provider."""
 import argparse
 import datetime
 import json
