@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "f18afdd4a05406e7b3f714495aa3a72353c4a144",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Inspect and freeze bounded incoming stored resource outcomes with empty/scalar-only alternatives using the existing Delivery control, then baseline before implementation.",
+  "next_milestone": "Baseline frozen d99f897a5 nested owning-call arguments, then implement checked operand temporary duties and lowering through both Source routes; qualify independent cleanup and observable order.",
   "milestones": [
     {
       "id": "S0",
@@ -601,11 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Public-envelope normal editor and actual saved-snapshot integration (#443) passes with verified evidence; nested owning call arguments remain the next prospective mechanism.",
+    "status": "Public-envelope editor and FP integration complete with verified evidence; nested owning-call packet frozen, implementation active.",
     "current_Core": {
-      "source_revision": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
-      "build": "All five developer tools build exit0,64.869804132 seconds, stable HEAD.",
-      "limits": "Selected local incremental tools; later port merge changes no core/Vive/runtime source. New std/adler32 check and postmerge33 focused tests pass separately."
+      "source_revision": "ab122f2fd84175cd4cd53960b325d8ac6f2735c8",
+      "build": "All five tools build exit0,362.679960501 seconds, stable HEAD.",
+      "limits": "Ambient native differential, focused33 and separate saved-snapshot replay pass0; no fresh full suite. Later merged ports/spec text change no core/Vive/runtime/std source.",
+      "evidence": "docs/research/results/ambient-fp-integration-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -688,7 +689,7 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish #443 checkpoint, integrate Jeff ambient FP compiler/paired edition when landed, then freeze bounded nested owning-call argument behavior before implementing typed temporary duties.",
+      "task": "Baseline frozen d99f897a5 nested owning-call arguments, then implement checked operand temporary duties and lowering through both Source routes; qualify independent cleanup and observable order.",
       "design": "surface/design/owning-call-arguments.md",
       "constraints": "Preserve exact left-to-right single evaluation, selected cleanup before later arguments, Source ownership/type/origin authority and existing private/public/refusal controls. No new grammar or ABI selected."
     },

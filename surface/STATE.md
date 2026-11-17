@@ -1,33 +1,32 @@
 # Surface recovery state
 
-Continue autonomously on shared main; read [HANDOVER](../HANDOVER.md) and local guards.
+Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index;
+helpers prepare /tmp patches. No active build, target or source hold.
 
-The #443 normal editor transaction passes39 expected statuses at `be4925d9a`:
-37success/two E_STALE refusals without writes, A-only edit, restoration and four
-actual saved phases. Replay at `0d0baf562` / tools `9d5c39fa4` passes258 statuses
-(242success/16trust refusals),32 Reference/64 entire native actor observations
-across16cells. All32 executable ELFs were retired (983040 allocated bytes).
-[Verified evidence](../docs/research/results/public-envelope-editor-linux-20261117.json)
+Public-envelope editor #443 is complete: normal39 expected statuses at
+be4925d9a, actual snapshots32 Reference/64 native at0d0baf562 with tools9d5c39fa4.
+All32 executables retired (983040 allocated bytes). Verified evidence:
+[editor](../docs/research/results/public-envelope-editor-linux-20261117.json).
 
-The16publication values predate new targets; actual snapshots match recorded
-bytes/hashes/recipes. Native execution binds the original tracked provider and
-uses the guarded host. No old unflushed control is included. The intentional
-A-only constant conversion changes runtime policy while preserving API; no entry
-marker, new histories, fresh full suite, whole-agent cost or native theorem follows.
-Old normal producer9e6 and publication-file commit7172 are clarified separately.
+Jeff's FP compiler5e325618a is integrated. At ab122f2fd, all five tools build0,
+ambient native differential0, focused33 tests0 and separate snapshot replay
+32 Reference/64 native0. Paired D261/C273 preserves S020. No fresh full suite:
+latest2856 remains at e7be1a941. Verified [FP integration evidence](../docs/research/results/ambient-fp-integration-linux-20261117.json).
 
-S-MODULE-020/D260/C272 public-nominal formal returns is pushed at `66a7bc114`, with
-verified main104 Reference/208native +local6/12 and full2856 at `e7be1a941`.
-Original failed/corrected33-method harness runs and later port-merge33 checks stay
-separate. Existing S018/019 private profiles, closure/finalizer/import authority
-and native owning-entry refusal remain unchanged.
+The [stored-payload correction](../docs/research/stored-payload-guard-correction.md)
+withdraws earlier before-helper Code64 wording. Opaque relay can succeed;
+selected match scalar binding checks the payload. Original outcomes, counts,
+frozen packets and immutable receipts are unchanged.
 
-Next publish the editor checkpoint and finish #443. Integrate Jeff's ambient FP
-compiler/paired edition when landed: D260 is published; FP follows D261/C273,
-preserving S020 clauses. No active build or guarded run. Fetch before publication.
+Next implement [nested owning-call arguments](design/owning-call-arguments.md).
+Independent packet frozen at d99f897a5: ten reused writer contexts, separate
+four-row observable-order trace and refusal neighbors. No new admission yet.
+Checker descriptors and lowering must agree on exact operand identity/type/
+producer, install custody before later arguments, and transfer once at invocation.
+No AST hoisting, eager payload refinement, new grammar or ABI. Preserve authority,
+primary traps and old-use/duplicate refusals. Root owns lowering; PublicContractCases
+prepares checker, CarrierReturnCases tests, NativeArtifactRetention runtime receiver.
 
-Then freeze independent behavior for [nested owning call arguments](design/owning-call-arguments.md).
-No syntax/admission change is implemented there. Checker and lowering need typed
-per-call temporary duties before later arguments; neither naive takeNamed loosening
-nor blanket tracking/AST hoisting is selected. Preserve exact order, cleanup,
-primary traps, old-use refusals and an independent observable ordering trace.
+No owner pause. Fable second consultation is complete. Minimum2x whole-agent
+cost, broader resource/concurrency and native correctness gates remain open.
+Core Lean build cache is retained for imminent builds; no owned Rust outputs.
