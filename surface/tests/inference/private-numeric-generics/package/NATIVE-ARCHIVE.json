@@ -1,0 +1,67 @@
+{
+  "schema": "private-template-native-archive-1",
+  "status": "independent pre-target receiver expectations; no native/archive pass claimed",
+  "original_source_revision": "87032dd6d46a63b06922f5a6af6174695d0b0f53",
+  "package_packet_revision": "b513117bdc419025a4e7856d51776fb0524e2e19",
+  "profile": "release",
+  "histories": [
+    {
+      "id": "count-max",
+      "entry": "run_count",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "raw_words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "byte-max",
+      "entry": "run_byte",
+      "inputs": [
+        17,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          255
+        ],
+        "raw_words": [
+          255
+        ]
+      }
+    }
+  ],
+  "phases": [
+    "source-release",
+    "archive-cold",
+    "archive-reuse"
+  ],
+  "expected": {
+    "commands": 14,
+    "exit0": 14,
+    "native_observations": 6,
+    "reused_histories": 2,
+    "library_paths": 2,
+    "host_executables": 4
+  },
+  "archive_condition": "After pack, preserve exact archive bytes/hash and move the owned provider source directory offline for both consumer builds. Same artifact dependency and consumer cache reused; restore owned source exactly afterward.",
+  "native_abi": "Before each host compile, inspect actual emitted bool SYMBOL(uint64_t,uint64_t,uint64_t*) definition. Reuse unchanged generic host.c with arity2 and symbol macro; it checks full output word and adjacent canaries.",
+  "limits": [
+    "Two previously frozen successful max histories repeated across three contexts; six observations are not six new histories.",
+    "Release/O3 package workers with O2 observation hosts only; no dev/O0, invalid-input/false-output, overflow or argument-order observation is added.",
+    "Only explicit concrete Count/Byte wrappers; no public generic manifest ABI, source template re-instantiation from archives or new backend.",
+    "Archive inspection records actual standard metadata; it is not adversarial archive/corruption/reader compatibility qualification.",
+    "No generic theorem, allocator/external-resource claim, native refinement, performance, complete binary-size or agent-cost claim.",
+    "Retire only owned two libraries/four hosts/caches/archive after all consumers; preserve reports/C/source/interface metadata and any first failure."
+  ],
+  "archive_member_observations": "Internal interface member/signature/private flag layout is recorded defensively, not an acceptance predicate or private-image compatibility claim. Real standard archive reader and native consumer admission are authoritative."
+}
