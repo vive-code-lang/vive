@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libx265, Copyright (c) 2013–2014 Derek Buitenhuis.
+import records.vive
+import picture.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+extern c begin_frame job -> ctx input copy invalid nomem invaliddata external = ff_vive_x265_frame_begin
+extern c encode job input -> status count = ff_vive_x265_encode
+extern c nal_info job i -> bytes kind = ff_vive_x265_nal
+extern c packet_buffer job size -> status = ff_vive_x265_packet_buffer
+extern c write_nal job i at = ff_vive_x265_write_nal
+extern c key_packet job = ff_vive_x265_key
+extern c output_fields job -> pts dts slice modern oldchar qp tag = ff_vive_x265_output
+extern c packet_time job pts dts = ff_vive_x265_time
+extern c disposal job = ff_vive_x265_disposable
+extern c stats job quality type = ff_vive_x265_stats
+extern c duration job slot = ff_vive_x265_duration
+extern c move_opaque job slot = ff_vive_x265_move_opaque
+extern c packet_ready job = ff_vive_x265_got
+extern c output_error job event = ff_vive_x265_output_error
+
+fn x265_copy_nal dst:mutbytes src:bytes at
+  for i in 0..src.len
+    dst[at + i] = src[i]
+
+private fn quality bits -> result
+  let qp lambda scaled:f64
+  fp.from_bits qp bits
+  invoke ambient_f64_from_i32 118 lambda ?
+  invoke ambient_f64_mul qp lambda scaled ?
+  result = ambient_f64_trunc_i32(scaled)?
+
+fn x265_frame job -> status
+  ctx, input, copy, invalid, nomem, invaliddata, external = begin_frame(job)?
+  if input
+    rc = x265_input(job, invalid, nomem, invaliddata)?
+    if rc >> 63 return rc
+  encoded, count = encode(job, input)?
+  x265_release_picture(job, 0)?
+  if encoded >> 63 return external
+  if count == 0 return 0
+  bytes = 0
+  for i in 0..count
+    size, kind = nal_info(job, i)?
+    bytes += size
+  rc = packet_buffer(job, bytes)?
+  if rc >> 63
+    output_error(job, 0)?
+    return rc
+  at = 0
+  for i in 0..count
+    size, kind = nal_info(job, i)?
+    write_nal(job, i, at)?
+    at += size
+    # HEVC BLA, IDR and CRA NAL unit types.
+    if 16 <= kind && kind <= 21
+      key_packet(job)?
+  pts, dts, slice, modern, oldchar, qp, tag = output_fields(job)?
+  packet_time(job, pts, dts)?
+  type = 0
+  if slice == 1 || slice == 2
+    type = 1
+  else if slice == 3
+    type = 2
+  else if slice == 4 || slice == 5
+    type = 3
+  else
+    output_error(job, 1)?
+    return external
+  if (modern != 0 && slice == 5) || (modern == 0 && oldchar == 98)
+    disposal(job)?
+  q = quality(qp)?
+  stats(job, q, type)?
+  if tag != 0
+    slot = tag - 1
+    duration(job, slot)?
+    if copy
+      move_opaque(job, slot)?
+    x265_record_release(ctx, slot)?
+  packet_ready(job)?
+  return 0

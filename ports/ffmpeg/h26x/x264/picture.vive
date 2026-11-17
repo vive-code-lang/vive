@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Input picture lifetime, plane borrows and per-frame encoder metadata.
+import ../roi.vive
+places: word
+arithmetic wrapping
+
+extern c begin_picture job -> csp depth planes high = ff_vxi_begin
+extern c image_layout job csp planes = ff_vxi_layout
+extern c borrow_plane job index = ff_vxi_plane
+extern c clear_previous job = ff_vxi_clear_previous
+extern c copy_opaque job -> rc = ff_vxi_copy_opaque
+extern c clock_now -> clock = ff_vxi_clock
+extern c stamp job clock -> index count = ff_vxi_stamp
+extern c next_opaque job index = ff_vxi_next
+extern c frame_type job -> type forced = ff_vxi_type
+extern c set_type job type = ff_vxi_set_type
+extern c reconfigure job = ff_vxi_reconfigure
+extern c frame_features job -> cc udu = ff_vxi_features
+extern c caption job -> rc present = ff_vxi_caption
+extern c caption_slot job -> ok = ff_vxi_caption_slot
+extern c drop_caption job = ff_vxi_drop_caption
+extern c attach_caption job = ff_vxi_attach_caption
+extern c side_count job -> count = ff_vxi_side_count
+extern c user_data job index -> is_user = ff_vxi_user_data
+extern c payload_slot job -> ok = ff_vxi_payload_slot
+extern c payload_copy job index -> ok = ff_vxi_payload_copy
+extern c attach_payload job index = ff_vxi_attach_payload
+extern c payload_count job -> count = ff_vxi_payload_count
+extern c release_payload job i = ff_vxi_release_payload
+extern c release_picture job = ff_vxi_release_picture
+extern c ready job = ff_vxi_ready
+
+extern c regions job -> present = ff_vxi_regions
+extern c roi_mode job -> aq interlaced warned = ff_vxi_roi_mode
+extern c roi_warning job kind = ff_vxi_roi_warning
+extern c roi_storage job -> size stride = ff_vxi_roi_storage
+extern c allocate_offsets job blocks -> ok = ff_vxi_allocate_offsets
+extern c region job offset -> left top right bottom num den = ff_vxi_region
+extern c draw_region job cols rows left top right bottom num den range = ff_vxi_draw_region
+extern c discard_offsets job = ff_vxi_discard_offsets
+extern c attach_offsets job = ff_vxi_attach_offsets
+extern c roi_error job kind = ff_vxi_roi_error
+
+extern c video_hint job -> present = ff_vxi_video_hint
+extern c hints job -> changed count constant = ff_vxi_hints
+extern c hint_rect job i -> x y w h = ff_vxi_hint_rect
+extern c allocate_hint job blocks -> ok = ff_vxi_allocate_hint
+extern c draw_hints job cols rows changed count constant -> ok = ff_vxi_draw_hints
+extern c discard_hint job = ff_vxi_discard_hint
+extern c attach_hint job = ff_vxi_attach_hint
+extern c hint_warning job err = ff_vxi_hint_warning
+extern c dimensions job -> width height = ff_vxi_dimensions
+
+fn x264_roi_rectangle edit offsets:mutbytes cols rows left top right bottom num den range big
+  h26x_roi_rectangle offsets cols rows 16 left top right bottom num den range big ?
+
+fn x264_mb_map job edit blocks:mutbytes cols rows changed count constant
+  value = if changed then constant else 0
+  mark = if changed then 0 else constant
+  for i in 0..(cols * rows)
+    blocks[i] = value
+  for i in 0..count
+    x, y, width, height = hint_rect(job, i)?
+    begin = if changed then 0 else 15
+    end = 15 - begin
+    x0 = (x + begin) / 16
+    x1 = (x + width + end) / 16
+    y0 = (y + begin) / 16
+    y1 = (y + height + end) / 16
+    for row in y0..y1
+      for col in x0..x1
+        blocks[row * cols + col] = mark
+
+private fn prepare_regions job depth nomem invalid -> result
+  aq, interlace, warned = roi_mode(job)?
+  if aq == 0 || interlace != 0
+    if warned == 0
+      reason = if aq == 0 then 0 else 1
+      roi_warning job reason ?
+    return 0
+  size, stride = roi_storage(job)?
+  if stride == 0 || size % stride != 0
+    roi_error job 0 ?
+    return invalid
+  width, height = dimensions(job)?
+  cols, rows = h26x_roi_grid(width, height, 16)?
+  ok = allocate_offsets(job, cols * rows)?
+  if ok == 0 return nomem
+  offset = size
+  while offset > 0
+    offset -= stride
+    left, top, right, bottom, num, den = region(job, offset)?
+    if den == 0
+      discard_offsets job ?
+      roi_error job 1 ?
+      return invalid
+    draw_region job cols rows left top right bottom num den (51 + 6 * (depth - 8)) ?
+  attach_offsets job ?
+  return 0
+
+private fn prepare_hints job nomem invalid
+  width, height = dimensions(job)?
+  cols, rows = h26x_roi_grid(width, height, 16)?
+  changed, count, constant = hints(job)?
+  ok = allocate_hint(job, cols * rows)?
+  if ok == 0
+    hint_warning job nomem ?
+  else
+    filled = draw_hints(job, cols, rows, changed, count, constant)?
+    if filled
+      attach_hint job ?
+    else
+      discard_hint job ?
+      hint_warning job invalid ?
+
+private fn picture_metadata job depth nomem invalid -> result
+  cc, udu = frame_features(job)?
+  if cc
+    rc, present = caption(job)?
+    if rc >> 63 return rc
+    if present
+      ok = caption_slot(job)?
+      if ok == 0
+        drop_caption job ?
+        return nomem
+      attach_caption job ?
+  roi = regions(job)?
+  if roi
+    err = prepare_regions(job, depth, nomem, invalid)?
+    if err >> 63 return err
+  has_hint = video_hint(job)?
+  if has_hint
+    prepare_hints job nomem invalid ?
+  if udu
+    count = side_count(job)?
+    for i in 0..count
+      is_user = user_data(job, i)?
+      if is_user
+        ok = payload_slot(job)?
+        if ok == 0 return nomem
+        copied = payload_copy(job, i)?
+        if copied == 0 return nomem
+        attach_payload job i ?
+  return 0
+
+private fn discard_picture job
+  count = payload_count(job)?
+  for i in 0..count
+    release_payload job i ?
+  release_picture job ?
+
+fn x264_input job present copy prft nomem invalid -> result
+  if present == 0 return 0
+  csp, depth, planes, high = begin_picture(job)?
+  if depth > 8
+    csp = csp | high
+  image_layout job csp planes ?
+  for i in 0..planes
+    borrow_plane job i ?
+  clear_previous job ?
+  if copy
+    rc = copy_opaque(job)?
+    if rc >> 63
+      discard_picture job ?
+      return rc
+  clock = 0
+  if prft
+    clock = clock_now()?
+  index, count = stamp(job, clock)?
+  next_opaque job ((index + 1) % count) ?
+  kind, forced = frame_type(job)?
+  if kind == 1
+    type = if forced then 1 else 6
+  else if kind == 2
+    type = 3
+  else if kind == 3
+    type = 5
+  else
+    type = 0
+  set_type job type ?
+  reconfigure job ?
+  err = picture_metadata(job, depth, nomem, invalid)?
+  if err >> 63
+    discard_picture job ?
+    return err
+  ready job ?
+  return 0

@@ -1,0 +1,35 @@
+--- a/configure
++++ b/configure
+@@ -286,4 +286,5 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
++  --enable-libvive-hevc-mvs enable Surface HEVC motion-vector prediction [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+@@ -2092,4 +2093,5 @@
+     libsvtjpegxs
+     libtensorflow
++    libvive_hevc_mvs
+     libtesseract
+     libtheora
+@@ -7378,4 +7380,6 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
++enabled libvive_hevc_mvs   && { require libvive_hevc_mvs vive_hevc_mvs.h vive_hevc_motion_neighbours -lvive_hevc_mvs;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_mvs_extralibs"; }
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+--- a/libavcodec/hevc/mvs.c
++++ b/libavcodec/hevc/mvs.c
+@@ -26,4 +26,7 @@
+ #include "progressframe.h"
+ 
++#if CONFIG_LIBVIVE_HEVC_MVS
++#include <hevc_mvs_adapter.h>
++#else
+ static const uint8_t l0_l1_cand_idx[12][2] = {
+     { 0, 1, },
+@@ -782,2 +785,3 @@
+     mv->mv[LX] = mvpcand_list[mvp_lx_flag];
+ }
++#endif

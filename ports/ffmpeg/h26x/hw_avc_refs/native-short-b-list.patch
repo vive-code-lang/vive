@@ -1,0 +1,18 @@
+--- a/libavcodec/vulkan_encode_h264.c
++++ b/libavcodec/vulkan_encode_h264.c
+@@ -376,5 +376,5 @@
+                 break;
+         }
+-        if (i == n)
++        if (n > 1 && i == n)
+             FFSWAP(FFHWBaseEncodePicture *, rpl1[0], rpl1[1]);
+     }
+--- a/libavcodec/vaapi_encode_h264.c
++++ b/libavcodec/vaapi_encode_h264.c
+@@ -620,5 +620,5 @@
+                 break;
+         }
+-        if (i == n)
++        if (n > 1 && i == n)
+             FFSWAP(FFHWBaseEncodePicture *, rpl1[0], rpl1[1]);
+     }

@@ -1,0 +1,106 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-rtp-h261-h263-receive use Surface H.261 and H.263 RTP depacketization [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_rtp_h261_h263_receive
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_rtp_h261_h263_receive && { require libvive_rtp_h261_h263_receive vive_rtp_legacy_receive.h vive_rtp_h263_modern_header -lvive_rtp_h261_h263_receive;
++    avformat_extralibs="$avformat_extralibs libvive_rtp_h261_h263_receive_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/rtpdec_h261.c
++++ b/libavformat/rtpdec_h261.c
+@@ -20,6 +20,7 @@
+  */
+ 
+ #include "libavcodec/get_bits.h"
++#include "config.h"
+ #include "avformat.h"
+ #include "avio_internal.h"
+ #include "rtpdec_formats.h"
+@@ -33,6 +34,9 @@
+     uint32_t     timestamp;
+ };
+ 
++#if CONFIG_LIBVIVE_RTP_H261_H263_RECEIVE
++#include <rtp_h261_recv.h>
++#else
+ static av_cold void h261_close_context(PayloadContext *pl_ctx)
+ {
+     /* return if context is invalid */
+@@ -164,6 +168,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const RTPDynamicProtocolHandler ff_h261_dynamic_handler = {
+     .enc_name          = "H261",
+     .codec_type        = AVMEDIA_TYPE_VIDEO,
+--- a/libavformat/rtpdec_h263.c
++++ b/libavformat/rtpdec_h263.c
+@@ -19,11 +19,15 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "rtpdec_formats.h"
+ #include "libavutil/attributes.h"
+ #include "libavutil/intreadwrite.h"
+ 
++#if CONFIG_LIBVIVE_RTP_H261_H263_RECEIVE
++#include <rtp_4629_recv.h>
++#else
+ int ff_h263_handle_packet(AVFormatContext *ctx, PayloadContext *data,
+                           AVStream *st, AVPacket *pkt, uint32_t *timestamp,
+                           const uint8_t *buf, int len, uint16_t seq, int flags)
+@@ -89,6 +93,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const RTPDynamicProtocolHandler ff_h263_1998_dynamic_handler = {
+     .enc_name         = "H263-1998",
+     .codec_type       = AVMEDIA_TYPE_VIDEO,
+--- a/libavformat/rtpdec_h263_rfc2190.c
++++ b/libavformat/rtpdec_h263_rfc2190.c
+@@ -25,6 +25,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "avio_internal.h"
+ #include "rtpdec_formats.h"
+@@ -40,6 +41,9 @@
+     int          newformat;
+ };
+ 
++#if CONFIG_LIBVIVE_RTP_H261_H263_RECEIVE
++#include <rtp_2190_recv.h>
++#else
+ static void h263_close_context(PayloadContext *data)
+ {
+     ffio_free_dyn_buf(&data->buf);
+@@ -185,6 +189,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const RTPDynamicProtocolHandler ff_h263_rfc2190_dynamic_handler = {
+     .codec_type        = AVMEDIA_TYPE_VIDEO,
+     .codec_id          = AV_CODEC_ID_H263,

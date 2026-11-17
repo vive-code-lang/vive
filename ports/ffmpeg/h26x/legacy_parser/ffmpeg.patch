@@ -1,0 +1,99 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-legacy-parser use Surface H.261 and H.263 picture parsing [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_legacy_parser
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_legacy_parser && { require libvive_legacy_parser vive_short_picture_parser.h vive_short_picture_end -lvive_legacy_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_legacy_parser_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h261_parser.c
++++ b/libavcodec/h261_parser.c
+@@ -25,9 +25,18 @@
+  * H.261 parser
+  */
+ 
++#include "config.h"
+ #include "parser.h"
+ #include "parser_internal.h"
+ 
++#if CONFIG_LIBVIVE_LEGACY_PARSER
++#include <short_picture_call.h>
++static int h261_parse(AVCodecParserContext *s, AVCodecContext *avctx,
++                      const uint8_t **out, int *out_size, const uint8_t *data, int size)
++{
++    return ff_vive_parse_short_picture(s, out, out_size, data, size, 0);
++}
++#else
+ static int h261_find_frame_end(ParseContext *pc, AVCodecContext *avctx,
+                                const uint8_t *buf, int buf_size)
+ {
+@@ -87,6 +96,8 @@
+     return next;
+ }
+ 
++#endif
++
+ const FFCodecParser ff_h261_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_H261),
+     .priv_data_size = sizeof(ParseContext),
+--- a/libavcodec/h263_parser.c
++++ b/libavcodec/h263_parser.c
+@@ -24,9 +24,18 @@
+  * H.263 parser
+  */
+ 
++#include "config.h"
+ #include "parser.h"
+ #include "parser_internal.h"
+ 
++#if CONFIG_LIBVIVE_LEGACY_PARSER
++#include <short_picture_call.h>
++static int h263_parse(AVCodecParserContext *s, AVCodecContext *avctx,
++                      const uint8_t **out, int *out_size, const uint8_t *data, int size)
++{
++    return ff_vive_parse_short_picture(s, out, out_size, data, size, 1);
++}
++#else
+ static int h263_find_frame_end(ParseContext *pc, const uint8_t *buf, int buf_size)
+ {
+     int vop_found, i;
+@@ -88,6 +97,8 @@
+     return next;
+ }
+ 
++#endif
++
+ const FFCodecParser ff_h263_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_H263),
+     .priv_data_size = sizeof(ParseContext),
+--- a/libavcodec/parser.c
++++ b/libavcodec/parser.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <inttypes.h>
+ #include <stdint.h>
+ #include <string.h>
+@@ -307,3 +308,7 @@
+ 
+     av_freep(&pc->buffer);
+ }
++
++#if CONFIG_LIBVIVE_LEGACY_PARSER
++#include <short_picture_io.h>
++#endif

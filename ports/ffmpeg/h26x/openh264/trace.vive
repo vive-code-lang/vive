@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# WelsLogLevel uses ascending bit values. Return the matching FFmpeg severity.
+places: word
+arithmetic wrapping
+
+fn oh_log_level value -> level
+  if value >> 63 return 0 - 8
+  if value >= 16 return 56
+  if value >= 8 return 48
+  if value >= 4 return 40
+  if value >= 2 return 24
+  if value >= 1 return 16
+  return 0 - 8
