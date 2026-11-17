@@ -1,0 +1,11 @@
+--- a/libavcodec/lcevcdec.c
++++ b/libavcodec/lcevcdec.c
+@@ -265,7 +265,7 @@
+ {
+     FFLCEVCContext *lcevc = obj;
+     if (lcevc->initialized) {
+-        LCEVC_FlushDecoder(lcevc->decoder);
++        LCEVC_SynchronizeDecoder(lcevc->decoder, true);
+         lcevc_flush_pictures(lcevc);
+         LCEVC_DestroyDecoder(lcevc->decoder);
+     }

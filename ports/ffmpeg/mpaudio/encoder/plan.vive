@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layer II encoder initialization from FFmpeg 8.1.1 mpegaudioenc.c.
+# Copyright (c) 2000, 2001 Fabrice Bellard.
+import ../allocation.vive
+import ../frame.vive
+import ../synthesis.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/ambient_f32.vive
+
+places: word
+arithmetic wrapping
+private ambient third_power f64.native_expr exp2(x0 / bits(0x4008000000000000))
+namespace mpa_encode
+
+private fn frequency_index freq -> index
+  r = 0
+  while r < 6
+    hz = mpa_sample_rate(r)?
+    if hz == freq return r
+    r += 1
+  fail
+
+private fn bitrate_index_for lsf bitrate -> index
+  if bitrate == 0 return 14
+  raw = bitrate & 0xffffffff
+  guard raw < 0x80000000
+  target = raw / 1000
+  b = 1
+  while b < 15
+    kbps = mpa_bitrate_kbps(lsf, 2, b)?
+    if kbps == target return b
+    b += 1
+  fail
+
+# The codec publishes the requested bit rate verbatim, except that an explicit
+# zero selects the highest available rate. FFmpeg uses the integer kbit/s
+# portion of a nonzero request to find its MPEG header index.
+fn format freq bitrate channels -> rate_index lsf_index bitrate_index published table_index frame_bits fraction
+  r = frequency_index(freq)?
+  lsf = r / 3
+  b = bitrate_index_for(lsf, bitrate)?
+  kbps = mpa_bitrate_kbps(lsf, 2, b)?
+  actual = kbps * 1000
+  table = mpa_alloc_select(actual, channels, freq, lsf)?
+  let numerator narrowed:f32
+  let wide denominator quotient bytes fixed:f64
+  numerator = ambient_f32_from_i32(actual * 1152)?
+  wide = ambient_f64_from_f32(numerator)?
+  denominator = ambient_f64_from_u32(freq * 8)?
+  quotient = ambient_f64_div(wide, denominator)?
+  narrowed = ambient_f32_from_f64(quotient)?
+  bytes = ambient_f64_from_f32(narrowed)?
+  bits = bytes.bits + (16 << 52)
+  fp.from_bits fixed bits
+  q = ambient_f64_trunc_i64(fixed)?
+  selected = if bitrate == 0 then actual else bitrate
+  return (r % 3), lsf, b, selected, table, ((q >> 16) << 3), (q & 65535)
+
+# Native s16 filter and scalar tables are immutable after mpa_encode_init.
+# Both directions of MPEG audio use the same ISO analysis-window basis.
+fn tables window:mutbytes thresholds:mutbytes factors:mutbytes fixed big
+  guard window.len >= 1024, thresholds.len >= 256, factors.len >= 256
+  i = 0
+  repeat
+    raw = mpa_synthesis_basis(i)?
+    sext sample raw 32
+    sample += 2
+    sar sample sample 2 64
+    window.u16(big)[i << 1] = sample & 65535
+    if i != 0
+      if i & 63
+        sample = 0 - sample
+      window.u16(big)[(512 - i) << 1] = sample & 65535
+    i += 1
+  until i == 257
+  i = 0
+  repeat
+    let x power scaled parameter gain converted:f64
+    x = ambient_f64_from_i64(3 - i)?
+    power = third_power(x)?
+    bits = power.bits + (20 << 52)
+    fp.from_bits scaled bits
+    value = ambient_f64_trunc_i32(scaled)?
+    thresholds.u32(big)[i << 2] = max(1, value)
+    if fixed != 0
+      parameter = ambient_f64_from_u32(i % 3)?
+      gain = third_power(parameter)?
+      bits = gain.bits + (15 << 52)
+      fp.from_bits converted bits
+      mult = ambient_f64_trunc_i32(converted)?
+      factors[i] = (6 - i / 3) & 255
+      factors.u16(big)[64 + (i << 1)] = mult
+      drop mult
+    else
+      parameter = ambient_f64_from_i64(i - 3)?
+      gain = third_power(parameter)?
+      bits = gain.bits - (20 << 52)
+      fp.from_bits converted bits
+      let f:f32
+      f = ambient_f32_from_f64(converted)?
+      factors.u32(big)[i << 2] = f.bits
+      drop f
+    drop x, power, scaled, parameter, gain, converted, value
+    i += 1
+  until i == 64

@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -256,6 +256,7 @@
+   --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
+   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
+   --enable-libopencv       enable video filtering via libopencv [no]
++  --enable-libvive-vflip   use checked vertical flips [no]
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
+   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
+@@ -2066,6 +2067,7 @@
+     liboapv
+     libopencv
+     libopencolorio
++    libvive_vflip
+     libopenh264
+     libopenjpeg
+     libopenmpt
+@@ -7340,6 +7342,8 @@
+ enabled libopencv         && { check_pkg_config libopencv opencv4 opencv2/core/core_c.h cvCreateImageHeader ||
+                                require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
+ enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
++enabled libvive_vflip && { require libvive_vflip vive_vflip.h vive_vflip_kind -lvive_vflip;
++                          avfilter_extralibs="$avfilter_extralibs libvive_vflip_extralibs"; }
+ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
+--- a/libavfilter/vf_vflip.c
++++ b/libavfilter/vf_vflip.c
+@@ -34,6 +34,9 @@
+     int bayer;
+ } FlipContext;
+ 
++#if CONFIG_LIBVIVE_VFLIP
++#include <vflip_adapter.h>
++#else
+ static int config_input(AVFilterLink *link)
+ {
+     FlipContext *flip = link->dst->priv;
+@@ -117,6 +120,8 @@
+ 
+     return ff_filter_frame(link->dst->outputs[0], frame);
+ }
++#endif
++
+ static const AVFilterPad avfilter_vf_vflip_inputs[] = {
+     {
+         .name             = "default",

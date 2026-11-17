@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# The callback borrows the registered FFmpeg descriptor's next eight signature
+# bytes and its total length. The codec and its callbacks remain native.
+places: word
+
+extern c codec_word table index at -> size value = ff_vive_ogg_codec_word
+
+fn ogg_codec_lookup(packet:bytes, edit table:word, count:word) -> index:word
+  let n i at size magic left value expected:word
+  n = packet.len
+  size = 0
+  magic = 0
+  i = 0
+  candidate:
+  guard i < count -> begin, absent
+  begin:
+  at = 0
+  load:
+  drop(size)
+  drop(magic)
+  invoke codec_word(table, i, at, size, magic) ?
+  guard size <= n -> block, next
+  block:
+  left = size -% at
+  guard 8 <= left -> full, tail
+  full:
+  value = packet.u64le[at]
+  guard value == magic -> advance, next
+  advance:
+  at = at +% 8
+  guard at == size -> found, load
+  tail:
+  guard at == size -> found, byte
+  byte:
+  value = packet[at]
+  expected = magic & 255
+  guard value == expected -> shift, next
+  shift:
+  at = at +% 1
+  shr(magic, magic, 8)
+  goto tail
+  next:
+  i = i +% 1
+  goto candidate
+  absent:
+  index = count
+  return
+  found:
+  index = i
+  return
+
+private fn ogg_native_u32(src:bytes, at big:word) -> value:word
+  guard big == 0 -> little, network
+  little:
+  value = src.u32le[at]
+  return
+  network:
+  value = src.u32be[at]
+  return
+
+# The caller borrows the native ogg_stream array and supplies its field offsets.
+# On a matching serial the got_data result is unused. On a new serial it records
+# whether any current stream received a non-BOS page.
+fn ogg_stream_scan(edit rows:bytes, count stride serial_at data_at:word, edit big:word, serial:word) -> index:word, seen:word
+  let i base at sid present any:word
+  i = 0
+  sid = 0
+  present = 0
+  base = 0
+  any = 0
+  scan:
+  guard i < count -> serial_field, done
+  serial_field:
+  at = base +% serial_at
+  drop(sid)
+  invoke ogg_native_u32(rows, at, big, sid) ?
+  guard sid == serial -> done, data_field
+  data_field:
+  at = base +% data_at
+  drop(present)
+  invoke ogg_native_u32(rows, at, big, present) ?
+  guard present == 0 -> more, mark
+  mark:
+  any = 1
+  more:
+  i = i +% 1
+  base = base +% stride
+  goto scan
+  done:
+  index = i
+  seen = any
+  return
+
+# Before the first data page, another serial creates a logical stream. After
+# data, only a single existing stream can be replaced. Seeking cannot create
+# a stream while the demuxer has a saved set of native AVStreams.
+fn ogg_stream_admit(count data saved:word) -> action:word
+  guard data == 0 -> fresh, chained
+  fresh:
+  select.eq(action, saved, 0, 0, 3)
+  return
+  chained:
+  select.eq(action, count, 1, 1, 2)
+  return
+
+# A normal read reports an unidentified replacement before the codec comparison.
+# Duration probing allows two unidentified codecs. A replacement always clears
+# the prior clocks, page flags and skip trimming on the same AVStream.
+fn ogg_stream_replace(recognized same probing:word) -> issue:word, clock:word, flags:word, trim:word, pending:word
+  let status:word
+  status = 0
+  guard recognized == 0 -> unknown, compare
+  unknown:
+  guard probing == 0 -> unidentified, compare
+  compare:
+  guard same == 0 -> incompatible, done
+  unidentified:
+  status = 1
+  goto done
+  incompatible:
+  status = 2
+  done:
+  issue = status
+  clock = 0
+  flags = 0
+  trim = 0
+  pending = 1
+  return

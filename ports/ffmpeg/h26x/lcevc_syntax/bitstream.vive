@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/bit_reader.vive
+places: word
+arithmetic wrapping
+
+# The ten-group limit and u64 accumulator are part of the LCEVC reader.
+# Returning the consumed prefix preserves cursor position on truncation.
+fn lcss_read_mb src:bytes start limit -> consumed value outcome
+  pos = start
+  result = 0
+  groups = 0
+  more = 1
+  while groups < 10 && more
+    if pos > limit || (limit - pos) < 8
+      return pos - start, 0, 1
+    byte = bits_read(src, edit pos, 8)?
+    result = (result << 7) | (byte & 127)
+    groups += 1
+    if byte < 128
+      more = 0
+  if result > 0xffffffff
+    return pos - start, 0, 2
+  return pos - start, result, 0
+
+fn lcss_write_mb value available -> packed consumed complete
+  left = available
+  groups = 1
+  rest = value >> 7
+  while rest
+    groups += 1
+    rest >>= 7
+  bits = 0
+  count = 0
+  while groups
+    if left < 8
+      return bits, count, 0
+    groups -= 1
+    byte = (value >> (7 * groups)) & 127
+    if groups
+      byte |= 128
+    bits = (bits << 8) | byte
+    count += 8
+    left -= 8
+  return bits, count, 1

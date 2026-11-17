@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg aacsbr_template.c, copyright Robert Swain, Alex Converse and MIPS Technologies.
+import ../../bsf/padded_bits.vive
+places: word
+arithmetic wrapping
+
+private fn parameter edit spectrum:mutbytes edit changed, index value
+  if spectrum[index] != value
+    changed = 1
+  spectrum[index] = value
+
+# The USAC header inherits resolution and crossover from its enclosing element.
+fn aac_sbr_header src:bytes edit spectrum:mutbytes start cap usac old_amp old_reset old_bands -> cursor amp reset bands gains interpolate smooth rebuild
+  pos = start
+  resolution = old_amp
+  changed = old_reset
+  if usac == 0
+    resolution = ff_read_capped(src, edit pos, cap, 1)?
+  start_freq = ff_read_capped(src, edit pos, cap, 4)?
+  stop_freq = ff_read_capped(src, edit pos, cap, 4)?
+  parameter(edit spectrum, edit changed, 0, start_freq)?
+  parameter(edit spectrum, edit changed, 1, stop_freq)?
+  if usac == 0
+    crossover = ff_read_capped(src, edit pos, cap, 3)?
+    parameter(edit spectrum, edit changed, 2, crossover)?
+  pos = min(pos + 2, cap)
+  extra_bands = ff_read_capped(src, edit pos, cap, 1)?
+  extra_limiter = ff_read_capped(src, edit pos, cap, 1)?
+  scale = 2
+  alter = 1
+  noise = 2
+  if extra_bands
+    scale = ff_read_capped(src, edit pos, cap, 2)?
+    alter = ff_read_capped(src, edit pos, cap, 1)?
+    noise = ff_read_capped(src, edit pos, cap, 2)?
+  parameter(edit spectrum, edit changed, 3, scale)?
+  parameter(edit spectrum, edit changed, 4, alter)?
+  parameter(edit spectrum, edit changed, 5, noise)?
+  limiter = 2
+  gain = 2
+  interp = 1
+  smoothing = 1
+  if extra_limiter
+    limiter = ff_read_capped(src, edit pos, cap, 2)?
+    gain = ff_read_capped(src, edit pos, cap, 2)?
+    interp = ff_read_capped(src, edit pos, cap, 1)?
+    smoothing = ff_read_capped(src, edit pos, cap, 1)?
+  refresh = 0
+  if old_bands != limiter && changed == 0
+    refresh = 1
+  return pos, resolution, changed, limiter, gain, interp, smoothing, refresh

@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-alf enable Surface VVC adaptive loop filtering [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_vvc_alf
+     libgme
+@@ -7276,2 +7278,4 @@
+ fi
++enabled libvive_vvc_alf && { require libvive_vvc_alf vvc_alf.h vive_vvc_alf_pixels -lvive_vvc_alf;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_alf_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+--- a/libavcodec/vvc/dsp.c
++++ b/libavcodec/vvc/dsp.c
+@@ -27,2 +27,6 @@
+ #define VVC_SIGN(v) (v < 0 ? -1 : !!v)
++
++#if CONFIG_LIBVIVE_VVC_ALF
++#include <vvc_alf_platform.h>
++#endif
+ 
+--- a/libavcodec/vvc/filter_template.c
++++ b/libavcodec/vvc/filter_template.c
+@@ -37,2 +37,3 @@
+ 
++#if !CONFIG_LIBVIVE_VVC_ALF
+ static av_always_inline int16_t FUNC(alf_clip)(pixel curr, pixel v0, pixel v1, int16_t clip)
+@@ -398,2 +399,4 @@
+ }
++
++#endif
+ 
+@@ -856,2 +859,5 @@
+ {
++#if CONFIG_LIBVIVE_VVC_ALF
++    ff_vive_vvc_alf_init(alf,BIT_DEPTH);
++#else
+     alf->filter[LUMA]    = FUNC(alf_filter_luma);
+@@ -861,2 +867,3 @@
+     alf->recon_coeff_and_clip = FUNC(alf_recon_coeff_and_clip);
+-}
++#endif
++}

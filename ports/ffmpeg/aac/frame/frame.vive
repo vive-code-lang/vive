@@ -1,0 +1,272 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 raw data block and error-resilient AAC frame decoding, from FFmpeg.
+places: word
+arithmetic wrapping
+
+extern c read_bits job width -> value = ff_aac_frame_read
+extern c peek_sync job -> value = ff_aac_frame_sync
+extern c position job -> bits = ff_aac_frame_position
+extern c bits_left job -> available = ff_aac_frame_left
+extern c skip_bits job count = ff_aac_frame_skip
+extern c align_bits job = ff_aac_frame_align
+extern c codec job -> aot short config sampling = ff_aac_frame_codec
+extern c channels job -> count = ff_aac_frame_channels
+extern c begin_frame job clear = ff_aac_frame_begin
+extern c configure job = ff_aac_frame_configure
+extern c set_profile job aot = ff_aac_frame_profile
+extern c push_config job -> acquired = ff_aac_frame_push
+extern c restore_config job = ff_aac_frame_restore
+extern c report job issue kind id = ff_aac_frame_report
+extern c select_channel job kind id -> element = ff_aac_frame_channel
+extern c decode_single job channel = ff_aac_frame_single
+extern c decode_pair job channel = ff_aac_frame_pair
+extern c decode_coupling job channel = ff_aac_frame_coupling
+extern c decode_extension job count previous kind -> consumed = ff_aac_frame_extension
+extern c program_layout job base -> tags = ff_aac_frame_program
+extern c apply_program job tags = ff_aac_frame_apply_program
+extern c er_count config -> count = ff_aac_frame_er_count
+extern c er_element config index -> kind id = ff_aac_frame_er_element
+extern c render job samples = ff_aac_frame_render
+extern c output_spec job -> sbr extended rate status = ff_aac_frame_output_spec
+extern c lock_output job rate samples = ff_aac_frame_lock_output
+extern c frame_ready job -> ready = ff_aac_frame_ready
+extern c publish job samples = ff_aac_frame_publish
+extern c clear_output job = ff_aac_frame_clear
+extern c dual_stereo job -> mode stereo = ff_aac_frame_dual
+extern c copy_channel job dst src = ff_aac_frame_copy_channel
+extern c parse_adts job = ff_aac_frame_adts
+extern c decode_usac job = ff_aac_frame_usac
+extern c install_extra job = ff_aac_frame_extra
+extern c set_mono job mode = ff_aac_frame_mono
+extern c open_reader job = ff_aac_frame_open
+
+# Zero padding belongs to this packet. A following access unit begins at the
+# first whole byte after the raw data block, even when there are zeroes before it.
+fn aac_frame_bytes packet:bytes bits -> bytes
+  used = (bits + 7) >> 3
+  at = used
+  while at < packet.len
+    if packet[at] != 0 return used
+    at += 1
+  return packet.len
+
+private fn frame_samples short -> samples
+  if short return 960
+  return 1024
+
+private fn read_data job
+  align = read_bits(job, 1)?
+  count = read_bits(job, 8)?
+  if count == 255
+    extra = read_bits(job, 8)?
+    count += extra
+  if align
+    align_bits job ?
+  count *= 8
+  available = bits_left(job)?
+  if available >= 0x8000000000000000 || available < count
+    report job 4 0 0 ?
+    fail
+  skip_bits job count ?
+
+private fn read_fill job id previous kind
+  count = id
+  if count == 15
+    extra = read_bits(job, 8)?
+    count = 14 + extra
+  available = bits_left(job)?
+  if available >= 0x8000000000000000 || available < count * 8
+    report job 5 0 0 ?
+    fail
+  while count != 0
+    used = decode_extension(job, count, previous, kind)?
+    if used >= count return
+    count -= used
+
+private fn get_element job kind id -> handle
+  value = select_channel(job, kind, id)?
+  if value == 0
+    report job 2 kind id ?
+    fail
+  return value
+
+private fn deliver job samples
+  if samples != 0
+    ready = frame_ready(job)?
+    if !ready
+      report job 6 0 0 ?
+      fail
+    publish job samples ?
+    return
+  clear_output job ?
+
+private fn raw_block job
+  base = position(job)?
+  seen = repeated = previous = samples = audio = program = singles = 0
+  previous_kind = 7
+  next:
+  kind = read_bits(job, 3)?
+  guard kind != 7 else complete
+  id = read_bits(job, 4)?
+  report job 0 kind id ?
+  active = channels(job)?
+  guard active != 0 || kind == 5
+  if kind < 4
+    mask = 1 << (kind * 16 + id)
+    if (seen & mask) != 0
+      if (repeated & mask) != 0
+        report job 9 kind id ?
+        fail
+      report job 1 kind id ?
+      repeated |= mask
+    seen |= mask
+    element = get_element(job, kind, id)?
+    previous, previous_kind = element, kind
+    _, short, _, _ = codec(job)?
+    samples = frame_samples(short)?
+    if kind == 1
+      decode_pair job element ?
+      audio = 1
+    else if kind == 2
+      decode_coupling job element ?
+    else
+      decode_single job element ?
+      audio = 1
+      if kind == 0
+        singles += 1
+  else if kind == 4
+    read_data job ?
+  else if kind == 5
+    acquired = push_config(job)?
+    guard program == 0 || acquired != 0
+    tags = program_layout(job, base)?
+    if program
+      report job 3 0 0 ?
+      restore_config job ?
+    else
+      apply_program job tags ?
+      program = 1
+  else
+    read_fill job id previous previous_kind ?
+  left = bits_left(job)?
+  if left >= 0x8000000000000000 || left < 3
+    report job 7 0 0 ?
+    fail
+  goto next
+  complete:
+  active = channels(job)?
+  if !active return
+  sbr, extended, rate, status = output_spec(job)?
+  twice = sbr == 1 && extended > rate
+  samples <<= twice
+  render job samples ?
+  if status != 0 && audio != 0
+    output_rate = rate << twice
+    lock_output job output_rate samples ?
+  deliver job samples ?
+  if singles == 2
+    mode, stereo = dual_stereo(job)?
+    if stereo && mode == 1
+      copy_channel job 1 0 ?
+    else if stereo && mode == 2
+      copy_channel job 0 1 ?
+
+private fn er_block job aot config short
+  samples = frame_samples(short)?
+  if aot == 23 || aot == 39
+    samples >>= 1
+  begin_frame job 0 ?
+  configure job ?
+  set_profile job aot ?
+  if config >= 13 || (config >= 8 && config < 11)
+    report job 8 config 0 ?
+    fail
+  count = er_count(config)?
+  for i in 0..count
+    kind, id = er_element(config, i)?
+    element = get_element(job, kind, id)?
+    if aot != 39
+      skip_bits job 4 ?
+    if kind == 1
+      decode_pair job element ?
+    else if kind == 0 || kind == 3
+      decode_single job element ?
+  render job samples ?
+  deliver job samples ?
+  left = bits_left(job)?
+  skip_bits job left ?
+
+# A failed general-audio frame restores the preceding output configuration.
+# ER errors and the unsupported fixed-point USAC case have their own exits.
+fn aac_frame_payload job fixed
+  aot, short, config, _ = codec(job)?
+  if aot == 17 || aot == 19 || aot == 23 || aot == 39
+    er_block job aot config short ?
+    return
+  begin_frame job 1 ?
+  sync = peek_sync(job)?
+  if sync == 0xfff && aot != 42
+    parse_adts job else header_error
+    aot, _, _, index = codec(job)?
+    if index > 12
+      report job 10 index 0 ?
+      goto rollback
+  configure job else rollback
+  set_profile job aot ?
+  if aot == 42
+    if fixed
+      report job 12 0 0 ?
+      fail
+    decode_usac job else rollback
+  else
+    raw_block job else rollback
+  return
+  header_error:
+  report job 11 0 0 ?
+  rollback:
+  restore_config job ?
+  fail
+
+fn aac_frame_packet job, packet:bytes, extra mono forced fixed -> used
+  if extra
+    install_extra job ?
+  mode = mono
+  if forced < 0x8000000000000000
+    mode = forced
+  set_mono job mode ?
+  guard packet.len < 268435455
+  open_reader job ?
+  aac_frame_payload job fixed ?
+  bits = position(job)?
+  return aac_frame_bytes(packet, bits)?
+
+extern c latm_mux job -> waiting = ff_aac_frame_latm_mux
+extern c latm_config job -> initialized extra = ff_aac_frame_latm_config
+extern c latm_initialize job = ff_aac_frame_latm_initialize
+extern c clear_got job = ff_aac_frame_clear_got
+
+fn aac_frame_latm job size -> consumed
+  open_reader job ?
+  sync = read_bits(job, 11)?
+  guard sync == 0x2b7
+  declared = read_bits(job, 13)?
+  length = declared + 3
+  guard length <= size
+  waiting = latm_mux(job)?
+  if waiting return size
+  initialized, extra = latm_config(job)?
+  if !initialized
+    if !extra
+      clear_got job ?
+      return size
+    acquired = push_config(job)?
+    latm_initialize job else undo
+  tag = peek_sync(job)?
+  if tag == 0xfff
+    report job 13 0 0 ?
+    fail
+  aac_frame_payload job 0 ?
+  return length
+  undo:
+  restore_config job ?
+  fail

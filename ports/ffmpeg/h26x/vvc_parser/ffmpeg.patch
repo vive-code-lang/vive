@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-parser use the checked VVC parser [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_parser
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_parser  && { require libvive_vvc_parser vive_vvc_parser.h vive_vvc_frame_end -lvive_vvc_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_parser_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc_parser.c
++++ b/libavcodec/vvc_parser.c
+@@ -21,4 +21,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/mem.h"
+ #include "cbs.h"
+@@ -69,4 +70,5 @@
+ };
+ 
++#if !CONFIG_LIBVIVE_VVC_PARSER
+ static int get_format(const H266RawSPS *sps)
+ {
+@@ -463,4 +465,6 @@
+ }
+ 
++#endif
++
+ static const CodedBitstreamUnitType decompose_unit_types[] = {
+     VVC_TRAIL_NUT,
+@@ -479,4 +483,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_VVC_PARSER
++#include <vvc_parser_adapter.h>
++#else
+ static av_cold int vvc_parser_init(AVCodecParserContext *s)
+ {
+@@ -506,4 +513,6 @@
+     av_freep(&ctx->pc.buffer);
+ }
++
++#endif
+ 
+ const FFCodecParser ff_vvc_parser = {

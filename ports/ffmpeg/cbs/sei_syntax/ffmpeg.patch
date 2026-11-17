@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -270,4 +270,5 @@
+   --enable-librabbitmq     enable RabbitMQ library [no]
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
++  --enable-libvive-cbs-sei-syntax use shared Surface SEI wire syntax [no]
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
+@@ -2078,4 +2079,5 @@
+     librabbitmq
+     librav1e
++    libvive_cbs_sei_syntax
+     librist
+     librsvg
+@@ -7362,4 +7364,6 @@
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
++enabled libvive_cbs_sei_syntax && { require libvive_cbs_sei_syntax vive_cbs_sei_syntax.h vive_csei_extension_length -lvive_cbs_sei_syntax;
++    avcodec_extralibs="$avcodec_extralibs libvive_cbs_sei_syntax_extralibs"; }
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+--- a/libavcodec/cbs_sei_syntax_template.c
++++ b/libavcodec/cbs_sei_syntax_template.c
+@@ -17,4 +17,8 @@
+  */
+ 
++#if CONFIG_LIBVIVE_CBS_SEI_SYNTAX
++#include <cbs_sei_syntax_adapter.h>
++#include <cbs_sei_syntax_template.h>
++#else
+ SEI_FUNC(filler_payload, (CodedBitstreamContext *ctx, RWContext *rw,
+                           SEIRawFillerPayload *current,
+@@ -516,2 +520,3 @@
+     return 0;
+ }
++#endif

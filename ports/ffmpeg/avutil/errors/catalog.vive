@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg error names and the diagnostic text used on hosts without strerror_r.
+table av_errors u8
+  "BSF_NOT_FOUND" 0 "Bitstream filter not found" 0
+  "BUG" 0 "Internal bug, should not have happened" 0
+  "BUG2" 0 "Internal bug, should not have happened" 0
+  "BUFFER_TOO_SMALL" 0 "Buffer too small" 0
+  "DECODER_NOT_FOUND" 0 "Decoder not found" 0
+  "DEMUXER_NOT_FOUND" 0 "Demuxer not found" 0
+  "ENCODER_NOT_FOUND" 0 "Encoder not found" 0
+  "EOF" 0 "End of file" 0
+  "EXIT" 0 "Immediate exit requested" 0
+  "EXTERNAL" 0 "Generic error in an external library" 0
+  "FILTER_NOT_FOUND" 0 "Filter not found" 0
+  "INPUT_CHANGED" 0 "Input changed" 0
+  "INVALIDDATA" 0 "Invalid data found when processing input" 0
+  "MUXER_NOT_FOUND" 0 "Muxer not found" 0
+  "OPTION_NOT_FOUND" 0 "Option not found" 0
+  "OUTPUT_CHANGED" 0 "Output changed" 0
+  "PATCHWELCOME" 0 "Not yet implemented in FFmpeg, patches welcome" 0
+  "PROTOCOL_NOT_FOUND" 0 "Protocol not found" 0
+  "STREAM_NOT_FOUND" 0 "Stream not found" 0
+  "UNKNOWN" 0 "Unknown error occurred" 0
+  "EXPERIMENTAL" 0 "Experimental feature" 0
+  "INPUT_AND_OUTPUT_CHANGED" 0 "Input and output changed" 0
+  "HTTP_BAD_REQUEST" 0 "Server returned 400 Bad Request" 0
+  "HTTP_UNAUTHORIZED" 0 "Server returned 401 Unauthorized (authorization failed)" 0
+  "HTTP_FORBIDDEN" 0 "Server returned 403 Forbidden (access denied)" 0
+  "HTTP_NOT_FOUND" 0 "Server returned 404 Not Found" 0
+  "HTTP_TOO_MANY_REQUESTS" 0 "Server returned 429 Too Many Requests" 0
+  "HTTP_OTHER_4XX" 0 "Server returned 4XX Client Error, but not one of 40{0,1,3,4}" 0
+  "HTTP_SERVER_ERROR" 0 "Server returned 5XX Server Error reply" 0
+end
+
+table system_errors u8
+  "E2BIG" 0 "Argument list too long" 0
+  "EACCES" 0 "Permission denied" 0
+  "EAGAIN" 0 "Resource temporarily unavailable" 0
+  "EBADF" 0 "Bad file descriptor" 0
+  "EBUSY" 0 "Device or resource busy" 0
+  "ECHILD" 0 "No child processes" 0
+  "EDEADLK" 0 "Resource deadlock avoided" 0
+  "EDOM" 0 "Numerical argument out of domain" 0
+  "EEXIST" 0 "File exists" 0
+  "EFAULT" 0 "Bad address" 0
+  "EFBIG" 0 "File too large" 0
+  "EILSEQ" 0 "Illegal byte sequence" 0
+  "EINTR" 0 "Interrupted system call" 0
+  "EINVAL" 0 "Invalid argument" 0
+  "EIO" 0 "I/O error" 0
+  "EISDIR" 0 "Is a directory" 0
+  "EMFILE" 0 "Too many open files" 0
+  "EMLINK" 0 "Too many links" 0
+  "ENAMETOOLONG" 0 "File name too long" 0
+  "ENFILE" 0 "Too many open files in system" 0
+  "ENODEV" 0 "No such device" 0
+  "ENOENT" 0 "No such file or directory" 0
+  "ENOEXEC" 0 "Exec format error" 0
+  "ENOLCK" 0 "No locks available" 0
+  "ENOMEM" 0 "Cannot allocate memory" 0
+  "ENOSPC" 0 "No space left on device" 0
+  "ENOSYS" 0 "Function not implemented" 0
+  "ENOTDIR" 0 "Not a directory" 0
+  "ENOTEMPTY" 0 "Directory not empty" 0
+  "ENOTTY" 0 "Inappropriate I/O control operation" 0
+  "ENXIO" 0 "No such device or address" 0
+  "EPERM" 0 "Operation not permitted" 0
+  "EPIPE" 0 "Broken pipe" 0
+  "ERANGE" 0 "Result too large" 0
+  "EROFS" 0 "Read-only file system" 0
+  "ESPIPE" 0 "Illegal seek" 0
+  "ESRCH" 0 "No such process" 0
+  "EXDEV" 0 "Cross-device link" 0
+end

@@ -1,0 +1,56 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-libtls use checked libtls URL procedures [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_libtls
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_libtls && { require libvive_url_libtls vive_url_libtls.h vive_url_libtls_callback -lvive_url_libtls;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_libtls_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/tls_libtls.c
++++ b/libavformat/tls_libtls.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "internal.h"
+ #include "network.h"
+@@ -36,6 +37,9 @@
+     struct tls *ctx;
+ } TLSContext;
+ 
++#if CONFIG_LIBVIVE_URL_LIBTLS
++#include <libtls_protocol.h>
++#else
+ static int ff_tls_close(URLContext *h)
+ {
+     TLSContext *p = h->priv_data;
+@@ -178,6 +182,8 @@
+     return AVERROR(EIO);
+ }
+ 
++#endif
++
+ static int tls_get_file_handle(URLContext *h)
+ {
+     TLSContext *c = h->priv_data;

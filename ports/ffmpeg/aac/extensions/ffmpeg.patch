@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -220,4 +220,5 @@
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-aac-extensions use checked AAC fill and extension decoding [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+@@ -2038,4 +2039,5 @@
+     libaribcaption
+     libass
++    libvive_aac_extensions
+     libbluray
+     libbs2b
+@@ -7242,4 +7244,6 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_aac_extensions && { require libvive_aac_extensions vive_aac_extensions.h vive_aac_ext_faac -lvive_aac_extensions
++                               avcodec_extralibs="$avcodec_extralibs libvive_aac_extensions_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+--- a/libavcodec/aac/aacdec.c
++++ b/libavcodec/aac/aacdec.c
+@@ -1835,4 +1835,7 @@
+  * @return  Returns number of bytes consumed.
+  */
++#if CONFIG_LIBVIVE_AAC_EXTENSIONS
++#include "aac_extensions_adapter.h"
++#else
+ static int decode_drc_channel_exclusions(DynamicRangeControl *che_drc,
+                                          GetBitContext *gb)
+@@ -1999,4 +2002,6 @@
+     return res;
+ }
++
++#endif
+ 
+ /**

@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import geometry.vive
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c heading job = ff_vpq_heading
+extern c lookup_sps job id -> object = ff_vpq_lookup
+extern c syntax_nal_unit_header job object expected = ff_vpq_nal
+extern c syntax_rbsp_trailing_bits job object = ff_vpq_end
+extern c syntax_extension_data job object = ff_vpq_extension
+
+private fn coding_tools job current sps min_cb_size_y ctb_size_y
+  bits_pps_cabac_init_present_flag(job, current, 1)?
+  i = 0
+  while i < 2
+    ue_pps_num_ref_idx_default_active_minus1(job, current, i, 0, 14)?
+    i += 1
+  bits_pps_rpl1_idx_present_flag(job, current, 1)?
+  bits_pps_weighted_pred_flag(job, current, 1)?
+  bits_pps_weighted_bipred_flag(job, current, 1)?
+  bits_pps_ref_wraparound_enabled_flag(job, current, 1)?
+  if get_pps_ref_wraparound_enabled_flag(job, current)?
+    ue_pps_pic_width_minus_wraparound_offset(job, current, 0, (((get_pps_pic_width_in_luma_samples(job, current)? / min_cb_size_y) - (ctb_size_y / min_cb_size_y)) - 2))?
+  qp_bd_offset = 6 * get_sps_bitdepth_minus8(job, sps)?
+  se_pps_init_qp_minus26(job, current, (0 - (26 + qp_bd_offset)), 37)?
+  bits_pps_cu_qp_delta_enabled_flag(job, current, 1)?
+  bits_pps_chroma_tool_offsets_present_flag(job, current, 1)?
+  if get_pps_chroma_tool_offsets_present_flag(job, current)?
+    se_pps_cb_qp_offset(job, current, (0 - 12), 12)?
+    se_pps_cr_qp_offset(job, current, (0 - 12), 12)?
+    bits_pps_joint_cbcr_qp_offset_present_flag(job, current, 1)?
+    if get_pps_joint_cbcr_qp_offset_present_flag(job, current)?
+      se_pps_joint_cbcr_qp_offset_value(job, current, (0 - 12), 12)?
+    else
+      infer_pps_joint_cbcr_qp_offset_value(job, current, 0)?
+    bits_pps_slice_chroma_qp_offsets_present_flag(job, current, 1)?
+    bits_pps_cu_chroma_qp_offset_list_enabled_flag(job, current, 1)?
+    if get_pps_cu_chroma_qp_offset_list_enabled_flag(job, current)?
+      ue_pps_chroma_qp_offset_list_len_minus1(job, current, 0, 5)?
+      i = 0
+      while i <= get_pps_chroma_qp_offset_list_len_minus1(job, current)?
+        se_pps_cb_qp_offset_list(job, current, i, (0 - 12), 12)?
+        se_pps_cr_qp_offset_list(job, current, i, (0 - 12), 12)?
+        if get_pps_joint_cbcr_qp_offset_present_flag(job, current)?
+          se_pps_joint_cbcr_qp_offset_list(job, current, i, (0 - 12), 12)?
+        else
+          infer_pps_joint_cbcr_qp_offset_list(job, current, i, 0)?
+        i += 1
+  else
+    infer_pps_cb_qp_offset(job, current, 0)?
+    infer_pps_cr_qp_offset(job, current, 0)?
+    infer_pps_joint_cbcr_qp_offset_present_flag(job, current, 0)?
+    infer_pps_joint_cbcr_qp_offset_value(job, current, 0)?
+    infer_pps_slice_chroma_qp_offsets_present_flag(job, current, 0)?
+    infer_pps_cu_chroma_qp_offset_list_enabled_flag(job, current, 0)?
+
+private fn deblocking job current
+  bits_pps_deblocking_filter_control_present_flag(job, current, 1)?
+  if get_pps_deblocking_filter_control_present_flag(job, current)?
+    bits_pps_deblocking_filter_override_enabled_flag(job, current, 1)?
+    bits_pps_deblocking_filter_disabled_flag(job, current, 1)?
+    if (get_pps_no_pic_partition_flag(job, current)? == 0) && get_pps_deblocking_filter_override_enabled_flag(job, current)?
+      bits_pps_dbf_info_in_ph_flag(job, current, 1)?
+    else
+      infer_pps_dbf_info_in_ph_flag(job, current, 0)?
+    if get_pps_deblocking_filter_disabled_flag(job, current)? == 0
+      se_pps_luma_beta_offset_div2(job, current, (0 - 12), 12)?
+      se_pps_luma_tc_offset_div2(job, current, (0 - 12), 12)?
+      if get_pps_chroma_tool_offsets_present_flag(job, current)?
+        se_pps_cb_beta_offset_div2(job, current, (0 - 12), 12)?
+        se_pps_cb_tc_offset_div2(job, current, (0 - 12), 12)?
+        se_pps_cr_beta_offset_div2(job, current, (0 - 12), 12)?
+        se_pps_cr_tc_offset_div2(job, current, (0 - 12), 12)?
+      else
+        infer_pps_cb_beta_offset_div2(job, current, get_pps_luma_beta_offset_div2(job, current)?)?
+        infer_pps_cb_tc_offset_div2(job, current, get_pps_luma_tc_offset_div2(job, current)?)?
+        infer_pps_cr_beta_offset_div2(job, current, get_pps_luma_beta_offset_div2(job, current)?)?
+        infer_pps_cr_tc_offset_div2(job, current, get_pps_luma_tc_offset_div2(job, current)?)?
+    else
+      infer_pps_luma_beta_offset_div2(job, current, 0)?
+      infer_pps_luma_tc_offset_div2(job, current, 0)?
+      infer_pps_cb_beta_offset_div2(job, current, 0)?
+      infer_pps_cb_tc_offset_div2(job, current, 0)?
+      infer_pps_cr_beta_offset_div2(job, current, 0)?
+      infer_pps_cr_tc_offset_div2(job, current, 0)?
+  else
+    infer_pps_deblocking_filter_override_enabled_flag(job, current, 0)?
+    infer_pps_deblocking_filter_disabled_flag(job, current, 0)?
+    infer_pps_dbf_info_in_ph_flag(job, current, 0)?
+    infer_pps_luma_beta_offset_div2(job, current, 0)?
+    infer_pps_luma_tc_offset_div2(job, current, 0)?
+    infer_pps_cb_beta_offset_div2(job, current, 0)?
+    infer_pps_cb_tc_offset_div2(job, current, 0)?
+    infer_pps_cr_beta_offset_div2(job, current, 0)?
+    infer_pps_cr_tc_offset_div2(job, current, 0)?
+
+private fn headers job current
+  if get_pps_no_pic_partition_flag(job, current)? == 0
+    bits_pps_rpl_info_in_ph_flag(job, current, 1)?
+    bits_pps_sao_info_in_ph_flag(job, current, 1)?
+    bits_pps_alf_info_in_ph_flag(job, current, 1)?
+    if (get_pps_weighted_pred_flag(job, current)? || get_pps_weighted_bipred_flag(job, current)?) && get_pps_rpl_info_in_ph_flag(job, current)?
+      bits_pps_wp_info_in_ph_flag(job, current, 1)?
+    bits_pps_qp_delta_info_in_ph_flag(job, current, 1)?
+  bits_pps_picture_header_extension_present_flag(job, current, 1)?
+  bits_pps_slice_header_extension_present_flag(job, current, 1)?
+  bits_pps_extension_flag(job, current, 1)?
+  if get_pps_extension_flag(job, current)?
+    syntax_extension_data(job, current)?
+  syntax_rbsp_trailing_bits(job, current)?
+
+fn vv_pps job current
+  heading(job)?
+  syntax_nal_unit_header(job, current, 16)?
+  bits_pps_pic_parameter_set_id(job, current, 6)?
+  bits_pps_seq_parameter_set_id(job, current, 4)?
+  sps = lookup_sps(job, get_pps_seq_parameter_set_id(job, current)?)?
+  if sps == 0
+    report_missing_sps(job, get_pps_seq_parameter_set_id(job, current)?)?
+    fail
+  min_cb = 1 << (get_sps_log2_min_luma_coding_block_size_minus2(job, sps)? + 2)
+  ctb = 1 << (get_sps_log2_ctu_size_minus5(job, sps)? + 5)
+  picture_dimensions(job, current, sps, min_cb, ctb)?
+  subpicture_map(job, current, sps)?
+  picture_partitions(job, current, sps)?
+  coding_tools(job, current, sps, min_cb, ctb)?
+  deblocking(job, current)?
+  headers(job, current)?

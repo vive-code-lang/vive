@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/matroskadec.c, packet framing for WavPack and ProRes.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+extern c version host -> value = ff_vive_mkv_codec_version
+extern c reserve host size -> allocated = ff_vive_mkv_codec_grow
+extern c allocate host size -> allocated = ff_vive_mkv_codec_new
+extern c release host = ff_vive_mkv_codec_release
+extern c noescape append_piece host at version samples flags crc:word src:bytes = ff_vive_mkv_codec_piece
+extern c noescape write_prores host padding:word src:bytes = ff_vive_mkv_codec_prores
+extern c pad_at host index length = ff_vive_mkv_codec_pad
+namespace mkv_codec
+
+fn clear_buffer dst:mutbytes
+  i = 0
+  while i < dst.len
+    dst[i] = 0
+    i += 1
+
+fn wv_piece dst:mutbytes src:bytes ver samples flags crc
+  dst.u32le[0] = 0x6b707677
+  dst.u32le[4] = (src.len + 24) & 0xffffffff
+  dst.u16le[8] = ver
+  dst.u16le[10] = 0
+  dst.u32le[12] = 0
+  dst.u32le[16] = 0
+  dst.u32le[20] = samples
+  dst.u32le[24] = flags
+  dst.u32le[28] = crc
+  n = src.len
+  invoke byte_copy_into src dst[32,n] ?
+
+fn wavpack host:word src:bytes padding invalid nomem -> code length
+  if src.len < 12 return invalid, 0
+  let ver
+  version host ver ?
+  samples = src.u32le[0]
+  cursor, produced = 4, 0
+  while (src.len - cursor) >= 8
+    flags, crc = src.u32le[cursor], src.u32le[cursor + 4]
+    cursor += 8
+    rest = src.len - cursor
+    size = rest
+    if (flags & 0x1800) != 0x1800
+      guard rest >= 4 else damaged
+      size = src.u32le[cursor]
+      cursor += 4
+      guard size <= (src.len - cursor) else damaged
+    next = produced + size + 32
+    capacity = next + padding
+    let ok
+    reserve host capacity ok ?
+    if ok == 0
+      release host ?
+      return nomem, 0
+    invoke append_piece host produced ver samples flags crc src[cursor,size] ?
+    cursor += size
+    produced = next
+    drop(ok)
+  pad_at host produced padding ?
+  return 0, produced
+  damaged:
+  release host ?
+  return invalid, 0
+
+fn prores_bytes dst:mutbytes src:bytes padding
+  size = src.len + 8
+  dst.u32be[0] = size
+  dst.u32be[4] = 0x69637066
+  n = src.len
+  invoke byte_copy_into src dst[8,n] ?
+  invoke clear_buffer dst[size,padding] ?
+
+fn prores host:word src:bytes padding nomem -> code length
+  size = src.len + 8
+  capacity = size + padding
+  let ok
+  allocate host capacity ok ?
+  if ok == 0 return nomem, 0
+  invoke write_prores host padding src ?
+  return 0, size

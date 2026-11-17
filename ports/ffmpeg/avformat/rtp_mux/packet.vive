@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Registered RTP sender: RFC 2250 MPEG packing, sample clocks and payload callbacks.
+import ../../../../core/std/byte_copy.vive
+places: word
+places src:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+extern c state job -> first octets last_octets last_time flags base pts codec capacity channels bits interlaced key = ff_vive_tx_state
+extern c time_now -> now = ff_vive_tx_now
+extern c report job time = ff_vive_tx_report
+extern c report_sent job = ff_vive_tx_reported
+extern c current_time job stamp = ff_vive_tx_current
+extern c set_time job stamp = ff_vive_tx_stamp
+extern c staged job -> offset frames maximum frame_size = ff_vive_tx_staged
+extern c cursor job offset = ff_vive_tx_cursor
+extern c frames job count = ff_vive_tx_frames
+extern c sent_buffer job bytes marker = ff_vive_tx_buffered
+extern c sent_input job offset bytes marker = ff_vive_tx_original
+extern c duration job -> ticks = ff_vive_tx_duration
+extern c expired job -> yes = ff_vive_tx_expired
+extern c reject_size job size = ff_vive_tx_size_log
+extern c invalid -> status = ff_vive_tx_invalid
+extern c codec_packet job codec option = ff_vive_tx_codec
+
+private fn samples src edit dst, job cap stamp sample -> status
+  size = src.len
+  # Byte-aligned contiguous runs contain sample/gcd(sample,8) bytes.
+  if sample == 0
+    return invalid()?
+  gcd = 8
+  while (sample & (gcd - 1)) != 0
+    gcd >>= 1
+  alignment = sample / gcd
+  window = (cap / alignment) * alignment
+  if window == 0 && size != 0
+    return invalid()?
+  if (sample & 7) == 0 && ((size * 8) % sample) != 0
+    return invalid()?
+  pos = 0
+  while pos < size
+    n = min(window, size - pos)
+    invoke byte_copy src[pos,n] dst[0,n] _ ?
+    cursor job n ?
+    set_time(job, (stamp + (pos * 8 / sample)) & 0xffffffff)?
+    sent_buffer job n 0 ?
+    pos += n
+  return 0
+
+private fn mpeg_audio src edit dst, job cap stamp -> status
+  used, count, maximum, frame = staged(job)?
+  size = src.len
+  if used + size > cap && used > 4
+    sent_buffer job used 0 ?
+    used = 4
+    cursor job used ?
+  if used == 4
+    set_time job stamp ?
+  if size > cap
+    if cap <= 4
+      return invalid()?
+    pos = 0
+    while pos < size
+      n = min(cap - 4, size - pos)
+      dst.u32be[0] = pos & 65535
+      invoke byte_copy src[pos,n] dst[4,n] _ ?
+      sent_buffer(job, 4 + n, 0)?
+      pos += n
+  else
+    if used == 4
+      dst.u32be[0] = 0
+    invoke byte_copy src[0,size] dst[used,size] _ ?
+    cursor(job, used + size)?
+  return 0
+
+private fn transport_stream src edit dst, job cap stamp
+  set_time job stamp ?
+  used, count, maximum, frame = staged(job)?
+  pos = 0
+  while (src.len - pos) >= 188
+    n = min(cap - used, src.len - pos)
+    invoke byte_copy src[pos,n] dst[used,n] _ ?
+    pos += n
+    used += n
+    cursor job used ?
+    if used >= cap
+      sent_buffer job used 0 ?
+      used = 0
+      cursor job 0 ?
+
+private fn raw src job cap stamp
+  pos = 0
+  while pos < src.len
+    n = min(cap, src.len - pos)
+    last = if n == (src.len - pos) then 1 else 0
+    set_time job stamp ?
+    sent_input job pos n last ?
+    pos += n
+
+private fn ilbc src edit dst, job stamp
+  used, count, maximum, size = staged(job)?
+  current = stamp
+  ticks = duration(job)?
+  pos = 0
+  while (src.len - pos) >= size
+    if count != 0
+      flush = expired(job)?
+      if flush != 0
+        sent_buffer job used 1 ?
+        count = 0
+        frames job 0 ?
+    if count == 0
+      used = 0
+      cursor job 0 ?
+      set_time job current ?
+    invoke byte_copy src[pos,size] dst[used,size] _ ?
+    pos += size
+    used += size
+    count += 1
+    current = (current + ticks) & 0xffffffff
+    cursor job used ?
+    frames job count ?
+    current_time job current ?
+    if count == maximum
+      sent_buffer job used 1 ?
+      count = 0
+      frames job 0 ?
+
+fn rtp_mux_write src edit dst, job -> status
+  first, octets, last, t0, flags, base, pts, codec, cap, channels, bits, interlaced, key = state(job)?
+  report_bytes = (((octets - last) * 5) & 0xffffffff) / 1000
+  due = first
+  if first == 0 && report_bytes >= 28
+    now = time_now()?
+    elapsed = now - t0
+    if elapsed < 0x8000000000000000 && elapsed > 5000000
+      due = 1
+  if due != 0 && (flags & 4) == 0
+    now = time_now()?
+    report job now ?
+    report_sent job ?
+  stamp = (base + pts) & 0xffffffff
+  current_time job stamp ?
+  match codec
+    # Signed and unsigned packed PCM, G.722 and G.726.
+    65540 | 65541 | 65542 | 65543 | 69660 => return samples(src, edit dst, job, cap, stamp, channels * 8)?
+    65536 | 65537 | 65538 | 65539 => return samples(src, edit dst, job, cap, stamp, channels * 16)?
+    65549 => return samples(src, edit dst, job, cap, stamp, channels * 24)?
+    69643 | 69667 => return samples(src, edit dst, job, cap, stamp, channels * bits)?
+    86016 | 86017 => return mpeg_audio(src, edit dst, job, cap, stamp)?
+    131072 =>
+      transport_stream(src, edit dst, job, cap, stamp)?
+    86075 =>
+      ilbc(src, edit dst, job, stamp)?
+    # AAC uses its LATM or MPEG4-generic payload. H.263 can request RFC 2190.
+    86018 =>
+      codec_packet(job, codec, flags & 1)?
+    4 =>
+      codec_packet(job, codec, (flags >> 1) & 1)?
+    225 =>
+      codec_packet job codec key ?
+    116 =>
+      codec_packet job codec interlaced ?
+    # RFC 4175 emits two fields for interlaced raw video.
+    13 | 226 =>
+      codec_packet(job, codec, interlaced << 1)?
+      if interlaced != 0
+        codec_packet job codec 3 ?
+    1 | 2 | 3 | 7 | 19 | 27 | 30 | 139 | 167 | 173 | 73728 | 73729 | 86021 =>
+      codec_packet job codec 0 ?
+    _ =>
+      if codec == 86076 && src.len > cap
+        reject_size(job, src.len)?
+        return invalid()?
+      raw src job cap stamp ?
+  return 0

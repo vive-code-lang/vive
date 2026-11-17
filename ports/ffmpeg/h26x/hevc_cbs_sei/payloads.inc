@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+HS_PAYLOAD(sei_buffering_period, H265RawSEIBufferingPeriod, "Buffering Period", buffering_period, 1)
+HS_PAYLOAD(sei_pic_timing, H265RawSEIPicTiming, "Picture Timing", pic_timing, 2)
+HS_PAYLOAD(sei_pan_scan_rect, H265RawSEIPanScanRect, "Pan-Scan Rectangle", pan_scan, 0)
+HS_PAYLOAD(sei_recovery_point, H265RawSEIRecoveryPoint, "Recovery Point", recovery, 0)
+HS_PAYLOAD(film_grain_characteristics, H265RawFilmGrainCharacteristics, "Film Grain Characteristics", film_grain, 0)
+HS_PAYLOAD(sei_display_orientation, H265RawSEIDisplayOrientation, "Display Orientation", orientation, 0)
+HS_PAYLOAD(sei_active_parameter_sets, H265RawSEIActiveParameterSets, "Active Parameter Sets", active_parameters, 0)
+HS_PAYLOAD(sei_decoded_picture_hash, H265RawSEIDecodedPictureHash, "Decoded Picture Hash", picture_hash, 0)
+HS_PAYLOAD(sei_time_code, H265RawSEITimeCode, "Time Code", time_code, 0)
+HS_PAYLOAD(sei_alpha_channel_info, H265RawSEIAlphaChannelInfo, "Alpha Channel Information", alpha, 0)
+HS_PAYLOAD(sei_3d_reference_displays_info, H265RawSEI3DReferenceDisplaysInfo, "Three Dimensional Reference Displays Information", reference_displays, 0)

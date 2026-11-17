@@ -7,7 +7,7 @@ import sys
 
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[2]
 sys.path.insert(0,str(HERE))
-from fixed_tablegen import fixed_tables, mdct_windows
+from fixed_tablegen import generator
 
 
 def main():
@@ -22,9 +22,13 @@ def main():
     exe=out/'requant-probe';flags=['-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer'] if a.sanitize else ['-O2']
     sp.run([a.cc,*flags,'-I',out,'-I',ROOT/'core/runtime','-I',build,'-I',source,
             HERE/'requant_probe.c',c,build/'libavcodec/libavcodec.a',build/'libavutil/libavutil.a','-lm','-pthread','-o',exe],check=True)
+    tablegen = generator(a.native.resolve(), out / 'tablegen')
     files=[]
     for order in ('little','big'):
-        t=out/(order+'.bin');t.write_bytes(b''.join(fixed_tables(order))+mdct_windows(order));files.append(t)
+        t=out/(order+'.bin')
+        with t.open('wb') as data:
+            sp.run([tablegen, order], stdout=data, check=True)
+        files.append(t)
     record=json.loads(sp.check_output([exe,*files]));record['sanitized']=a.sanitize
     (out/'requant-results.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record))
 

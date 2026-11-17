@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import periods.vive
+import ../selected_channels.vive
+import ../../avutil/time/time.vive
+
+resource SpeechFrame raw:word
+places global states periods:mutbytes
+places selection:bytes
+places: word
+arithmetic wrapping
+
+extern c storage ctx channels period_bytes = vsp_storage
+extern c initialize ctx expansion = vsp_initialize
+extern c layout_copy ctx -> code = vsp_layout_copy
+extern c layout_parse ctx = vsp_layout_parse
+extern c backwards ctx -> status = vsp_backwards
+extern c stop ctx status = vsp_stop
+extern c peek ctx -> present count = vsp_peek
+extern c get ctx -> frame writable count pts = vsp_get
+extern c allocated ctx n -> frame = vsp_allocate
+extern c copy_properties input output = vsp_properties
+extern c output_samples ctx input output = vsp_output
+extern c queue ctx frame = vsp_queue
+extern c queued ctx samples -> count = vsp_queued
+extern c consume ctx -> frame status = vsp_consume
+extern c analyze ctx frame ch period = vsp_analyze
+extern c release frame = vsp_release
+extern c send ctx frame -> code = vsp_send
+extern c acknowledge ctx -> present status = vsp_acknowledge
+extern c finish ctx eof pts = vsp_finish
+extern c ready ctx priority = vsp_ready
+extern c wanted ctx -> waiting = vsp_wanted
+extern c request ctx = vsp_request
+extern c command job -> after status = vsp_command
+extern c discard_queue ctx = vsp_discard_queue
+extern c free_layout ctx = vsp_free_layout
+extern c free_storage ctx = vsp_free_storage
+
+fn speech_initialize states expansion
+  for ch in 0..states.len / 48
+    st = ch * 48
+    states.u64le[st] = 0xffffffffffffffff
+    states.u64le[st + 8] = expansion
+
+fn speech_config ctx global rate channels expansion oom -> code
+  # FFmpeg retains up to 882,000 24-byte half-wave records per channel.
+  bytes = 882000 * 24
+  storage ctx channels bytes else failed
+  initialize ctx expansion ?
+  global.u64le[0] = 0x3ff0000000000000
+  global.u64le[24] = rate / 10
+  return 0
+  failed:
+  return oom
+
+fn speech_command job global before -> code
+  command job after status ?
+  if status >> 63 return status
+  if before != after
+    global.u64le[0] = 0x3ff0000000000000
+  return 0
+
+fn speech_uninit ctx
+  discard_queue ctx ?
+  free_layout ctx ?
+  free_storage ctx ?
+
+private fn discard take owned:SpeechFrame
+  unpack owned raw
+  release raw either
+
+private fn publish ctx take owned:SpeechFrame -> code
+  unpack owned raw
+  send ctx raw code ?
+
+private fn enqueue_owned ctx take owned:SpeechFrame
+  unpack owned raw
+  queue ctx raw ?
+
+private fn available states periods:bytes -> count
+  channels = states.len / 48
+  span = periods.len / channels
+  lowest = 0xffffffffffffffff
+  for ch in 0..channels
+    st = ch * 48
+    base = ch * span
+    invoke speech_available states[st,48] periods[base,span] n ?
+    lowest = min(lowest,n)
+    if !lowest return 0
+    drop n
+  return lowest
+
+private fn measure_end global pts count rate num den
+  dur = av_rescale_q_rnd(count,1,rate,num,den,5)?
+  global.u64le[16] = pts + dur
+
+private fn output ctx global rate num den oom -> code
+  get ctx input writable count pts ?
+  let original separate:SpeechFrame
+  raw = input
+  pack original raw
+  if writable
+    output_samples ctx input input else abort
+    measure_end global pts count rate num den else abort
+    publish ctx original code ?
+    return
+  allocated ctx count handle else no_memory
+  dest = handle
+  pack separate handle
+  copy_properties input dest else abort_both
+  output_samples ctx input dest else abort_both
+  measure_end global pts count rate num den else abort_both
+  discard original either
+  publish ctx separate code ?
+  return
+  abort_both:
+  discard separate either
+  abort:
+  discard original either
+  fail
+  no_memory:
+  discard original either
+  return oom
+
+# The input queue shrinks as frames are consumed. Match the scheduler's
+# repeated query so remaining frames can be handled by a later activation.
+private fn ingest ctx channels period -> status
+  f = 0
+  another:
+  queued ctx 0 n ?
+  if f >= n return 1
+  consume ctx frame code ?
+  if code >> 63 return code
+  if !code return 1
+  let owned:SpeechFrame
+  raw = frame
+  pack owned raw
+  enqueue_owned(ctx,move owned)?
+  for ch in 0..channels
+    analyze ctx frame ch period ?
+  f += 1
+  drop n, frame, code
+  goto another
+
+fn speech_activate ctx global states periods selection rate num den eof oom not_ready -> code
+  layout_copy ctx status ?
+  if status >> 63 return status
+  if !filter_all_channels(selection)?
+    layout_parse ctx ?
+  backwards ctx reverse ?
+  if reverse
+    stop ctx reverse ?
+    return 0
+  done = global.u64le[8]?
+  peek ctx present count ?
+  if present
+    n = available(states,periods)?
+    if n >= count || done
+      output ctx global rate num den oom code ?
+      return
+  channels = states.len / 48
+  period = global.u64le[24]?
+  result = ingest(ctx,channels,period)?
+  if result >> 63 return result
+  if !done
+    acknowledge ctx has end_status ?
+    if has && end_status == eof
+      done = 1
+      global.u64le[8] = done
+  peek ctx waiting front ?
+  if done && !waiting
+    queued ctx 1 input_samples ?
+    if !input_samples
+      pts = global.u64le[16]?
+      finish ctx eof pts ?
+      return 0
+  if waiting
+    n = available(states,periods)?
+    if n >= front || done
+      ready ctx 10 ?
+      return 0
+  wanted ctx needs_input ?
+  if needs_input
+    request ctx ?
+    return 0
+  return not_ready

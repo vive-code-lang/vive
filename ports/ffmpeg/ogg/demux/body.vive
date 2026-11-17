@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import framing.vive
+import streams.vive
+import ../../../../core/std/byte_copy.vive
+
+resource OggPageScratch address:word
+
+places: word
+
+extern c window job stream -> capacity used = ff_vive_ogg_body_window
+extern c resize job stream allocation capacity -> code = ff_vive_ogg_body_resize
+extern c buffer job stream -> pointer = ff_vive_ogg_body_buffer
+extern c allocate size -> pointer = ff_vive_ogg_body_allocate
+extern c release pointer = ff_vive_ogg_body_release
+extern c input job pointer size -> got = ff_vive_ogg_body_input
+extern c checksum job -> computed = ff_vive_ogg_body_checksum
+extern c issue job kind = ff_vive_ogg_body_issue
+extern c retry job = ff_vive_ogg_body_retry
+extern c tracks job -> count saved = ff_vive_ogg_body_tracks
+extern c admit job action pointer size -> result = ff_vive_ogg_body_admit
+extern c failed job = ff_vive_ogg_body_failed
+extern c install_payload job stream pointer size = ff_vive_ogg_body_transfer
+
+# ogg_stream records the usable capacity in an unsigned 32-bit field.
+# Reserve the frame padding as part of the physical allocation.
+fn ogg_body_growth(capacity used size padding:word) -> grow:word, next:word, physical:word
+  let spare useful allocation:word
+  guard used <= capacity
+  spare = capacity -% used
+  guard size <= spare -> fits, enlarge
+  enlarge:
+  shl(useful, capacity, 1)
+  guard useful <= 0xffffffff
+  spare = useful -% used
+  guard size <= spare
+  allocation = useful +% padding
+  guard allocation <= 0xffffffff
+  grow = 1
+  next = useful
+  physical = allocation
+  return
+  fits:
+  grow = 0
+  next = capacity
+  physical = 0
+  return
+
+fn ogg_body_copy(edit src:bytes, dst:mutbytes)
+  let n copied:word
+  n = src.len
+  invoke byte_copy(src, dst[0,n], copied) ?
+  return
+
+private fn reserve(edit job stream size padding:word, nomem:word) -> status:word
+  let capacity used grow next physical result:word
+  invoke window(job, stream, capacity, used) ?
+  invoke ogg_body_growth(capacity, used, size, padding, grow, next, physical) -> measured, too_large
+  measured:
+  guard grow == 0 -> ready, enlarge
+  enlarge:
+  invoke resize(job, stream, physical, next, result) ?
+  status = result
+  return
+  ready:
+  status = 0
+  return
+  too_large:
+  status = nomem
+  return
+
+# Validate the checksum only after the whole body arrived. The native log
+# may observe the fresh allocation; it precedes both release and AVIO rewind.
+private fn readout(edit job pointer size version expected:word, eof:word) -> code:word
+  let got value problem:word
+  invoke input(job, pointer, size, got) ?
+  guard got < 0x8000000000000000 -> amount, read_error
+  amount:
+  guard got < size -> short, complete
+  complete:
+  invoke checksum(job, value) ?
+  invoke ogg_page_status(version, expected, value, problem) ?
+  guard problem == 0 -> result, diagnostic
+  diagnostic:
+  invoke issue(job, problem) ?
+  result:
+  code = problem
+  return
+  short:
+  code = eof
+  return
+  read_error:
+  code = got
+  return
+
+private fn finish(edit job:word, code stream:word) -> status:word, index:word
+  guard code < 0x8000000000000000 -> result, refused
+  result:
+  guard code == 0 -> accepted, resync
+  resync:
+  invoke retry(job) ?
+  status = 0
+  index = 0xffffffffffffffff
+  return
+  accepted:
+  status = 0
+  index = stream
+  return
+  refused:
+  status = code
+  index = 0xffffffffffffffff
+  return
+
+private fn borrowed(edit job stream size version expected padding nomem eof:word) -> status:word, index:word
+  let code pointer disposition:word
+  invoke reserve(job, stream, size, padding, nomem, code) ?
+  guard code == 0 -> read, ended
+  read:
+  invoke buffer(job, stream, pointer) ?
+  invoke readout(job, pointer, size, version, expected, eof, disposition) ?
+  invoke finish(job, disposition, stream, status, index) ?
+  return
+  ended:
+  invoke finish(job, code, stream, status, index) ?
+  return
+
+private fn new_stream(edit job pointer size seen padding nomem:word) -> status:word, index:word
+  let count saved action stream code:word
+  invoke tracks(job, count, saved) ?
+  invoke ogg_stream_admit(count, seen, saved, action) ?
+  invoke admit(job, action, pointer, size, stream) ?
+  guard stream < 0x8000000000000000 -> window, rejected
+  window:
+  invoke reserve(job, stream, size, padding, nomem, code) ?
+  guard code == 0 -> move, ended
+  move:
+  invoke install_payload(job, stream, pointer, size) ?
+  status = 0
+  index = stream
+  return
+  ended:
+  status = code
+  index = 0xffffffffffffffff
+  return
+  rejected:
+  invoke failed(job) ?
+  status = stream
+  index = 0xffffffffffffffff
+  return
+
+private fn consume(take scratch:OggPageScratch)
+  let pointer:word
+  unpack(scratch, pointer)
+  invoke release(pointer) -> done, done
+  done:
+  return
+
+# A fresh serial borrows no logical stream's window. Its temporary stays
+# owned until admission copies the bytes or the read, CRC, or admission fails.
+private fn fresh(edit job size version expected seen padding nomem eof:word, invalid:word) -> status:word, index:word
+  let pointer:word, scratch:OggPageScratch, owner disposition output admitted result stream:word
+  invoke allocate(size, pointer) ?
+  guard pointer == 0 -> no_memory, active
+  active:
+  owner = pointer
+  pack(scratch, owner)
+  invoke readout(job, pointer, size, version, expected, eof, disposition) -> inspected, broken
+  inspected:
+  guard disposition == 0 -> candidate, refused
+  candidate:
+  invoke new_stream(job, pointer, size, seen, padding, nomem, output, admitted) -> install, broken
+  install:
+  result = output
+  stream = admitted
+  goto retire
+  refused:
+  result = disposition
+  stream = 0xffffffffffffffff
+  goto retire
+  broken:
+  result = invalid
+  stream = 0xffffffffffffffff
+  retire:
+  invoke consume(scratch) -> finish_page, finish_page
+  finish_page:
+  invoke finish(job, result, stream, status, index) ?
+  return
+  no_memory:
+  status = nomem
+  index = 0xffffffffffffffff
+  return
+
+fn ogg_body_read(edit job stream size version expected seen padding nomem eof invalid:word) -> status:word, index:word
+  guard stream < 0x8000000000000000 -> existing, new
+  existing:
+  invoke borrowed(job, stream, size, version, expected, padding, nomem, eof, status, index) ?
+  return
+  new:
+  invoke fresh(job, size, version, expected, seen, padding, nomem, eof, invalid, status, index) ?
+  return

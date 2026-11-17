@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# OpenSSL TLS/DTLS adapter policy, Copyright (c) 2011 Martin Storsjo and
+# Copyright (c) 2025 Jack Lau.
+places: word
+arithmetic wrapping
+
+extern c ssl_status job result -> waiting ended = ff_vive_ossl_status
+extern c next_error job -> code = ff_vive_ossl_next_error
+extern c report_error job kind code = ff_vive_ossl_report_error
+extern c take_io_error job -> code = ff_vive_ossl_take_io_error
+extern c record_io_error job code = ff_vive_ossl_record_io_error
+extern c retry_flag job flag = ff_vive_ossl_retry_flag
+extern c socket_io job write size -> result = ff_vive_ossl_socket_io
+extern c use_peer job -> result = ff_vive_ossl_use_peer
+extern c socket_nonblock job flag = ff_vive_ossl_nonblock
+extern c secure_io job write size -> result = ff_vive_ossl_secure_io
+extern c data_mtu job -> size = ff_vive_ossl_data_mtu
+extern c handshake_step job -> result = ff_vive_ossl_handshake_step
+extern c handshake_done job -> complete = ff_vive_ossl_handshake_done
+
+fn ossl_error job raw nonblock again io_error -> status
+  if nonblock != 0
+    waiting, ended = ssl_status(job, raw)?
+    if waiting != 0 return again
+  reported = 0
+  drain:
+  code = next_error(job)?
+  if code != 0
+    report_error job 0 code ?
+    reported = 1
+    goto drain
+  io = take_io_error(job)?
+  if io != 0
+    report_error job 1 io ?
+    return io
+  if reported == 0
+    report_error job 2 0 ?
+  return io_error
+
+fn url_ossl_bio_result code exit_code again -> status waiting remember
+  if code >> 63 == 0 return code, 0, 0
+  if code == exit_code return 0, 0, 0
+  if code == again return 0 - 1, 1, 0
+  return 0 - 1, 0, 1
+
+# OpenSSL uses a waiting flag for EAGAIN and a zero return for an interrupted
+# custom BIO. Other errno values are retained for the enclosing SSL call.
+fn url_ossl_bio_io job writing size bind_datagram exit_code again -> status
+  code = socket_io(job, writing, size)?
+  if code >> 63 == 0
+    if writing == 0 && bind_datagram != 0
+      linked = use_peer(job)?
+      if linked >> 63 != 0 return linked
+    return code
+  retry_flag job 0 ?
+  mapped, waiting, remember = url_ossl_bio_result(code, exit_code, again)?
+  if waiting != 0
+    flag = if writing != 0 then 2 else 1
+    retry_flag job flag ?
+  else if remember != 0
+    record_io_error job code ?
+  return mapped
+
+fn url_ossl_bio_ctrl job cmd flush -> code
+  if cmd != flush return 0
+  retry_flag job 0 ?
+  return 1
+
+fn url_ossl_io job writing size datagram nonblock eof again io_error -> status
+  socket_nonblock job nonblock ?
+  amount = size
+  if datagram != 0 && writing != 0
+    mtu = data_mtu(job)?
+    amount = min(size, mtu)
+  code = secure_io(job, writing, amount)?
+  if code == 0 return eof
+  if code >> 63 == 0 return code
+  return ossl_error(job, code, nonblock, again, io_error)?
+
+fn url_ossl_handshake job nonblock again io_error -> status
+  socket_nonblock job 0 ?
+  ret = handshake_step(job)?
+  if ret == 0 || ret >> 63 != 0
+    waiting, ended = ssl_status(job, ret)?
+    if waiting == 0 && ended == 0
+      report_error job 3 ret ?
+      return ossl_error(job, ret, nonblock, again, io_error)?
+  else
+    report_error job 4 ret ?
+  complete = handshake_done(job)?
+  if complete != 0 return 0
+  return 1
+
+
+extern c noescape key_material job, label:bytes edit target:mutbytes = ff_vive_ossl_material_export
+extern c export_notice job = ff_vive_ossl_export_notice
+
+fn url_ossl_export job edit target:mutbytes -> status
+  invoke key_material(job, "EXTRACTOR-dtls_srtp", target) else failed
+  return 0
+  failed:
+  export_notice job ?
+  return 0 - 1
+
+fn url_ossl_event connecting accepting loop alert reading -> event method
+  if loop != 0
+    if connecting != 0 return 1, 1
+    if accepting != 0 return 1, 2
+    return 1, 0
+  if alert != 0
+    if reading != 0 return 2, 3
+    return 2, 4
+  return 0, 0

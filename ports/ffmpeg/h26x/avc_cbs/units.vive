@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c open_bits job = ff_vive_avcu_open
+extern c allocate_content job = ff_vive_avcu_allocate
+extern c visit_syntax job entry = ff_vive_avcu_syntax
+extern c missing_writer job = ff_vive_avcu_missing_writer
+extern c select_parameter job entry = ff_vive_avcu_select_parameter
+extern c refcount_content job = ff_vive_avcu_refcount
+extern c matches_active job -> matches = ff_vive_avcu_matches
+extern c clear_active job = ff_vive_avcu_clear_active
+extern c store_parameter job = ff_vive_avcu_store_parameter
+extern c slice_cursor job -> more bit = ff_vive_avcu_slice_cursor
+extern c slice_size job size = ff_vive_avcu_slice_size
+extern c retain_slice job = ff_vive_avcu_retain_slice
+extern c publish_slice job offset start = ff_vive_avcu_publish_slice
+extern c has_slice_data job -> present = ff_vive_avcu_has_slice
+extern c write_slice job = ff_vive_avcu_write_slice
+
+# The three AVC slice NALs use one header syntax. Zero denotes an unknown
+# syntax; the reader still attempts the type's content allocation first.
+fn avc_cbs_syntax kind -> entry
+  if kind == 1 || kind == 5 || kind == 19
+    return 1
+  if 6 <= kind && kind <= 13
+    return kind
+  return 0
+
+private fn replace_parameter job entry
+  select_parameter job entry ?
+  refcount_content job ?
+  matches = matches_active(job)?
+  if matches
+    clear_active job ?
+  store_parameter job ?
+
+fn avc_cbs_unit job entry reading size unsupported invalid oom -> result
+  if reading
+    open_bits job ?
+    allocate_content job ?
+  if entry == 0
+    if reading == 0
+      missing_writer job ?
+    return unsupported
+  visit_syntax job entry ?
+  if entry == 7 || entry == 8
+    replace_parameter job entry ?
+  if entry == 1
+    if reading
+      more, bit = slice_cursor(job)?
+      if more == 0
+        return invalid
+      offset = bit / 8
+      start = bit % 8
+      remaining = size - offset
+      slice_size job remaining ?
+      retain_slice job else memory
+      publish_slice job offset start ?
+    else
+      present = has_slice_data(job)?
+      if present
+        write_slice job ?
+  return 0
+  memory:
+  return oom

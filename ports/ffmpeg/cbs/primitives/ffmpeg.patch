@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-cbs-primitives use checked CBS scalar and trace operations [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_cbs_primitives
+     libgme
+     libgsm
+@@ -7275,4 +7277,7 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_cbs_primitives && { require libvive_cbs_primitives vive_cbs_primitives.h vive_cbs_scalar_read -lvive_cbs_primitives;
++    avcodec_extralibs="$avcodec_extralibs libvive_cbs_primitives_extralibs"
++    avformat_extralibs="$avformat_extralibs libvive_cbs_primitives_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs.c
++++ b/libavcodec/cbs.c
+@@ -18,4 +18,5 @@
+ 
+ #include <string.h>
++#include "config.h"
+ 
+ #include "libavutil/avassert.h"
+@@ -524,4 +525,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_CBS_PRIMITIVES
++#include <cbs_primitives_adapter.h>
++#else
+ void CBS_FUNC(trace_read_log)(void *trace_context,
+                            GetBitContext *gbc, int length,
+@@ -766,4 +770,5 @@
+ #endif
+ 
++#endif
+ 
+ static int cbs_insert_unit(CodedBitstreamFragment *frag,

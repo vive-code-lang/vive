@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import curve.vive
+import ../../../../core/std/ambient_f64.vive
+places attacks decays points text:bytes
+places states nodes:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient negative f64.lt
+private ambient initial_gain f64.native_expr exp2(bits(0x400a934f0979a371) * (x0 / bits(0x4034000000000000)))
+private ambient sample_delay f64.native_expr x0 * x1
+extern c tables ctx channels bytes = vcp_tables
+extern c with_tables ctx -> code = vcp_with_tables
+extern c delay_buffer ctx samples = vcp_delay_buffer
+extern c reset ctx = vcp_reset
+extern c report ctx message a b = vcp_report
+
+fn compand_config ctx points channels invalid oom -> status
+  if !channels
+    report ctx 0 channels 0 ?
+    return invalid
+  n = compand_items(points,0)?
+  reset ctx ?
+  size = (n + 4) * 64
+  tables ctx channels size else memory
+  with_tables ctx code ?
+  if code
+    reset ctx ?
+  return code
+  memory:
+  reset ctx ?
+  return oom
+
+private fn intervals text states count stride -> valid error
+  pos = 0
+  scanned = 0
+  for i in 0..count
+    compand_token text pos 0 begin end next ?
+    if begin == end return 0, 1
+    compand_scan text begin end bits good ?
+    let interval zero:f64
+    fp.from_bits interval bits
+    fp.from_bits zero 0
+    invoke negative interval zero sign ?
+    if sign return 0, 1
+    states.u64le[i * 24 + stride] = bits
+    scanned += good
+    pos = next
+    drop begin, end, next, bits, good, sign
+  return scanned, 0
+
+private fn rates states n channels rate initial
+  let hz vol initial_db t coefficient:f64
+  ambient_f64_from_u32 rate hz ?
+  fp.from_bits initial_db initial
+  invoke initial_gain initial_db vol ?
+  fallback_attack, fallback_decay = 0, 0
+  if n
+    last = (n - 1) * 24
+    fallback_attack = states.u64le[last]?
+    fallback_decay = states.u64le[last + 8]?
+  for i in 0..channels
+    base = i * 24
+    if i >= n
+      states.u64le[base] = fallback_attack
+      states.u64le[base + 8] = fallback_decay
+    static for offset in [0, 8]
+      bits = states.u64le[base + offset]?
+      fp.from_bits t bits
+      compand_rate t hz coefficient ?
+      stored = coefficient.bits
+      states.u64le[base + offset] = stored
+      drop t, coefficient
+    states.u64le[base + 16] = vol.bits
+
+fn compand_settings ctx attacks decays points states nodes channels rate knee gain initial delay invalid oom -> min_in min_out hold code
+  na = compand_items(attacks,0)?
+  nd = compand_items(decays,0)?
+  if na > channels || nd > channels
+    report ctx 1 na nd ?
+  a, err = intervals(attacks, states, min(na,channels), 0)?
+  if err return 0, 0, 0, invalid
+  d, err = intervals(decays, states, min(nd,channels), 8)?
+  if err return 0, 0, 0, invalid
+  if a != d
+    report ctx 2 a d ?
+    return 0, 0, 0, invalid
+  compand_curve ctx points nodes knee gain 0 floor_x floor_y bad ?
+  if bad return 0, 0, 0, invalid
+  rates states a channels rate initial ?
+  let seconds hz size:f64
+  fp.from_bits seconds delay
+  ambient_f64_from_u32 rate hz ?
+  invoke sample_delay seconds hz size ?
+  ambient_f64_trunc_i32 size samples ?
+  if samples
+    delay_buffer ctx samples else memory
+  return floor_x, floor_y, samples, 0
+  memory:
+  return 0, 0, 0, oom

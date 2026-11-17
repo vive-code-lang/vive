@@ -3,18 +3,7 @@
 # FFmpeg 8.1.1 mpegaudiodata.c and mpegaudiodec_template.c. Copyright (c)
 # 2001, 2002 Fabrice Bellard and FFmpeg contributors. See ../../upstream/licenses/COPYING.LGPLv2.1.
 
-# Each distinct allocation row begins with its tag width. Nonzero tags select
-# direct mantissa widths or grouped quantizers with a radix in the low bits.
-private table layer_rows u8
-  4 131 3 4 5 6 7 8 9 10 11 12 13 14 15 16
-  4 131 133 3 137 4 5 6 7 8 9 10 11 12 13 16
-  3 131 133 3 137 4 5 16
-  2 131 133 16
-  4 131 133 137 4 5 6 7 8 9 10 11 12 13 14 15
-  3 131 133 137 4 5 6 7
-  4 131 133 3 137 4 5 6 7 8 9 10 11 12 13 14
-  2 131 133 137
-end
+import ../allocation.vive
 
 places: word
 arithmetic wrapping
@@ -29,31 +18,6 @@ fn field src:bytes edit pos, limit width -> value
   value = (word >> shift) & ((1 << width) - 1)
   pos = min(limit, pos + width)
 
-private fn table_index bitrate channels rate lsf -> table
-  if lsf != 0 return 4
-  kbps = bitrate / 1000 / channels
-  if kbps >= 56
-    if rate == 48000 return 0
-    if kbps <= 80 return 0
-  if rate != 48000
-    if kbps >= 96 return 1
-  if rate != 32000
-    if kbps <= 48 return 2
-  return 3
-
-private fn row table band -> offset
-  if table < 2
-    if band < 3 return 0
-    if band < 11 return 16
-    if band < 23 return 32
-    return 40
-  if table < 4
-    if band < 2 return 44
-    return 60
-  if band < 4 return 68
-  if band < 11 return 60
-  return 84
-
 # Each band has two four-byte channel entries. Byte zero is the quantizer;
 # the remaining bytes hold the three scalefactors. Before scale decoding the
 # first scalefactor byte holds Layer II's scalefactor selection code.
@@ -63,15 +27,18 @@ private fn allocations src:bytes entries:mutbytes edit pos, limit layer channels
     width = 4
     base = 0
     if layer == 2
-      base = row(table, band)?
-      width = layer_rows[base]
+      base = mpa_alloc_row(table, band)?
+      width = mpa_alloc_width(base)?
     independent = if band < bound then channels else 1
     ch = 0
     repeat
       let tag
       tag = field(src, edit pos, limit, width)?
       if tag != 0
-        tag = if layer == 1 then tag + 1 else layer_rows[base + tag]
+        if layer == 1
+          tag += 1
+        else
+          tag = mpa_alloc_quant(base, tag)?
       at = 8 * band + 4 * ch
       entries[at] = tag
       if independent < channels
@@ -87,15 +54,8 @@ fn plan src:bytes entries:mutbytes start limit layer channels mode extension bit
   table = 0
   bands = 32
   if layer == 2
-    table = table_index(bitrate, channels, rate, lsf)?
-    if table == 0
-      bands = 27
-    else if table == 2
-      bands = 8
-    else if table == 3
-      bands = 12
-    else
-      bands = 30
+    table = mpa_alloc_select(bitrate, channels, rate, lsf)?
+    bands = mpa_alloc_bands(table)?
   bound = bands
   if mode == 1
     bound = min(bands, (extension + 1) << 2)

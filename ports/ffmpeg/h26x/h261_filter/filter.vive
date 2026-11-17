@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.261 loop filter, Michael Niedermayer (2002–2004), Maarten Daniels (2004).
+places: word
+arithmetic wrapping
+
+# Each block is filtered in two separable stages. Keep the vertical sums
+# at quarter-sample precision until the horizontal filter rounds them.
+private fn filter_block edit plane scratch:mutbytes, origin step
+  y = 0
+  while y < 8
+    row = origin + y * step
+    x = 0
+    while x < 8
+      pos = row + x
+      p = plane[pos]
+      sum = 4 * p
+      if y != 0 && y != 7
+        previous = plane[pos - step]
+        following = plane[pos + step]
+        sum = previous + 2 * p + following
+      scratch.u16le[(8 * y + x) * 2] = sum
+      x += 1
+    y += 1
+  y = 0
+  while y < 8
+    row = origin + y * step
+    x = 0
+    while x < 8
+      at = (8 * y + x) * 2
+      p = scratch.u16le[at]
+      value = (p + 2) >> 2
+      if x != 0 && x != 7
+        previous = scratch.u16le[at - 2]
+        following = scratch.u16le[at + 2]
+        value = (previous + 2 * p + following + 8) >> 4
+      plane[row + x] = value
+      x += 1
+    y += 1
+  return
+
+fn h261_filter_macroblock edit luma cb cr scratch:mutbytes, y0 dy c0 dc
+  filter_block(edit luma, edit scratch, y0, dy)?
+  filter_block(edit luma, edit scratch, y0 + 8, dy)?
+  filter_block(edit luma, edit scratch, y0 + 8 * dy, dy)?
+  filter_block(edit luma, edit scratch, y0 + 8 * dy + 8, dy)?
+  filter_block(edit cb, edit scratch, c0, dc)?
+  filter_block(edit cr, edit scratch, c0, dc)?
+  return

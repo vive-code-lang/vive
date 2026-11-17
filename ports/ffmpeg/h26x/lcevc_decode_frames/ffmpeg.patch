@@ -1,0 +1,71 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-lcevc-decode-frames use checked LCEVC frame handoff [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_lcevc_decode_frames
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_lcevc_decode_frames && { require libvive_lcevc_decode_frames vive_lcevc_decode_frames.h vive_lcdf_requested -lvive_lcevc_decode_frames;
++    avcodec_extralibs="$avcodec_extralibs libvive_lcevc_decode_frames_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/decode.c
++++ b/libavcodec/decode.c
+@@ -1664,4 +1664,7 @@
+ }
+ 
++#if CONFIG_LIBLCEVC_DEC && CONFIG_LIBVIVE_LCEVC_DECODE_FRAMES
++#include <lcevc_decode_frames_adapter.h>
++#else
+ static int update_frame_props(AVCodecContext *avctx, AVFrame *frame)
+ {
+@@ -1744,4 +1747,5 @@
+     return 0;
+ }
++#endif
+ 
+ int ff_get_buffer(AVCodecContext *avctx, AVFrame *frame, int flags)
+@@ -2109,4 +2113,7 @@
+         return ret;
+ 
++#if CONFIG_LIBLCEVC_DEC && CONFIG_LIBVIVE_LCEVC_DECODE_FRAMES
++    return lcdf_open_decoder(avctx);
++#else
+     if (!(avctx->export_side_data & AV_CODEC_EXPORT_DATA_ENHANCEMENTS)) {
+         if (avctx->codec_type == AVMEDIA_TYPE_VIDEO) {
+@@ -2120,4 +2127,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2357,5 +2365,8 @@
+     dst_dc->intra_only_flag   = src_dc->intra_only_flag;
+     dst_dc->side_data_pref_mask = src_dc->side_data_pref_mask;
+-#if CONFIG_LIBLCEVC_DEC
++#if CONFIG_LIBLCEVC_DEC && CONFIG_LIBVIVE_LCEVC_DECODE_FRAMES
++    FFViveLCEVCFrames j = { .dc = dst_dc, .source = src_dc };
++    vive_lcdf_sync((uintptr_t)&j);
++#elif CONFIG_LIBLCEVC_DEC
+     av_refstruct_replace(&dst_dc->lcevc.ctx, src_dc->lcevc.ctx);
+     dst_dc->lcevc.width = src_dc->lcevc.width;
+@@ -2366,5 +2377,8 @@
+ av_cold void ff_decode_internal_uninit(AVCodecContext *avctx)
+ {
+-#if CONFIG_LIBLCEVC_DEC
++#if CONFIG_LIBLCEVC_DEC && CONFIG_LIBVIVE_LCEVC_DECODE_FRAMES
++    FFViveLCEVCFrames j = { .dc = decode_ctx(avctx->internal) };
++    vive_lcdf_close((uintptr_t)&j);
++#elif CONFIG_LIBLCEVC_DEC
+     AVCodecInternal *avci = avctx->internal;
+     DecodeContext *dc = decode_ctx(avci);

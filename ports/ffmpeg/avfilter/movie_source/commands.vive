@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import pump.vive
+import ../../avutil/decimal.vive
+import ../../../../core/std/ascii_signed.vive
+places: word
+places args text name:bytes
+places response tmp:mutbytes
+arithmetic wrapping
+
+extern c empty_hex_width -> length = vm_empty_hex_width
+
+private table commands u8
+  "seek" "get_duration"
+end
+
+private fn command_kind name -> command
+  offset = 0
+  code = 1
+  if name.len == 12
+    offset = 4
+    code = 2
+  else
+    if name.len != 4 return 0
+  for i in 0..name.len
+    if name[i] != commands[offset + i] return 0
+  return code
+
+# scanf's %i selects octal or hexadecimal after an optional sign.
+private fn movie_integer text offset -> value end success
+  at = offset
+  invoke ascii_skip_space text offset at ?
+  if at == text.len return 0, offset, 0
+  if text[at] == 43 || text[at] == 45
+    at += 1
+  radix = 10
+  if at < text.len
+    if text[at] == 48
+      radix = 8
+      if at + 1 < text.len
+        if (Word(text[at + 1]) | 32) == 120
+          radix = 16
+  stop, n, overflow = ascii_signed(text, offset, radix)?
+  if stop == offset return 0, offset, 0
+  if radix == 16 && stop == at + 1
+    # BSD scanf stops at the zero of a bare 0x; glibc consumes the x too.
+    invoke empty_hex_width width ?
+    if !width return 0, offset, 0
+    stop = at + width
+  return n, stop, 1
+
+fn movie_command host name args response tmp streams duration invalid unknown -> result
+  command = command_kind(name)?
+  if command == 1
+    invoke movie_integer args 0 idx i first ?
+    if !first || i == args.len return invalid
+    if args[i] != 124 return invalid
+    i += 1
+    invoke movie_integer args i stamp j middle ?
+    if !middle || j == args.len return invalid
+    if args[j] != 124 return invalid
+    j += 1
+    invoke movie_integer args j flags k last ?
+    if !last return invalid
+    tail = k
+    invoke ascii_skip_space args k tail ?
+    if tail != args.len return invalid
+    return movie_seek_flush(host, streams, idx, stamp, flags)?
+  if command != 2 return unknown
+  if !response.len return invalid
+  skip = 0
+  invoke ascii_skip_space args 0 skip ?
+  if skip != args.len return invalid
+  negative = duration >> 63
+  magnitude = duration
+  if negative
+    magnitude = 0 - duration
+  length = ff_decimal(tmp, 0, magnitude, negative)?
+  n = length
+  if response.len <= n
+    n = response.len - 1
+  for i in 0..n
+    response[i] = tmp[i]
+  response[n] = 0
+  if n != length return invalid
+  return 0

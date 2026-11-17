@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg compressor and gate filters by Krzysztof Foltman, Markus Schmidt,
+# Thor Harald Johansen, Damien Zammit, Paul B Mahol and others.
+import ../paired_inputs.vive
+places: word
+
+resource DynamicsFrame raw:word
+places frame:DynamicsFrame
+
+extern c downstream ctx -> code = vdy_downstream
+extern c stop ctx index code = vdy_stop
+extern c take_input ctx index -> status raw = vdy_take
+extern c enqueue ctx index raw = vdy_enqueue
+extern c buffered ctx index -> count = vdy_buffered
+extern c allocate ctx link count -> raw = vdy_allocate
+extern c read_fifo ctx index raw count = vdy_read
+extern c copy_properties input output = vdy_copy_props
+extern c time_step ctx count -> pts delta = vdy_time_step
+extern c stamp ctx output pts next = vdy_stamp
+extern c render ctx input side output = vdy_render
+extern c free_frame raw = vdy_free
+extern c deliver ctx raw -> status = vdy_send
+extern c ack ctx index -> status pts = vdy_ack
+extern c publish ctx status pts = vdy_publish
+extern c wanted ctx -> yes = vdy_wanted
+extern c request ctx index = vdy_request
+extern c new_fifo ctx index -> allocated = vdy_new_fifo
+extern c free_fifo ctx index = vdy_free_fifo
+
+instantiate PairedOutput(dynamics_pair, downstream, stop)
+
+private fn release take frame
+  unpack frame raw
+  free_frame raw either
+
+private fn send ctx take frame -> status
+  unpack frame raw
+  deliver .. ?
+
+fn dynamics_open ctx oom -> status
+  left = new_fifo(ctx, 0)?
+  right = new_fifo(ctx, 1)?
+  if !left || !right return oom
+  return 0
+
+fn dynamics_close ctx
+  static for index in [0, 1]
+    free_fifo ctx index either
+
+# A self-detected filter reuses writable input; another reference requires a
+# new output that carries the original timestamps, side data and metadata.
+fn dynamics_frame ctx input count writable oom -> status
+  let original output:DynamicsFrame, raw
+  raw = input
+  pack original raw
+  if writable
+    render ctx input input input else abort_input
+    send ctx original status ?
+    return
+  allocate ctx 2 count raw else no_output
+  dest = raw
+  pack output raw
+  copy_properties input dest else abort_both
+  render ctx input input dest else abort_both
+  release original either
+  send ctx output status ?
+  return
+  abort_both:
+  release output either
+  abort_input:
+  release original either
+  fail
+  no_output:
+  release original either
+  return oom
+
+private fn accept ctx index -> status
+  let frame raw
+  take_input ctx index consumed raw ?
+  if !consumed || (consumed >> 63) != 0 return consumed
+  ptr = raw
+  pack frame raw
+  enqueue ctx index ptr else abort
+  release frame either
+  return consumed
+  abort:
+  release frame either
+  fail
+
+private fn output_pair ctx count oom -> status
+  let first second output:DynamicsFrame, raw
+  allocate ctx 2 count raw else no_output
+  dest = raw
+  pack output raw
+  allocate ctx 0 count raw else missing_first
+  main = raw
+  pack first raw
+  read_fifo ctx 0 main count else abort_first
+  allocate ctx 1 count raw else missing_second
+  side = raw
+  pack second raw
+  read_fifo ctx 1 side count else abort_both
+  time_step ctx count pts delta else abort_both
+  next = pts +% delta
+  stamp ctx dest pts next else abort_both
+  render ctx main side dest else abort_both
+  release first either
+  release second either
+  send ctx output status ?
+  return
+  abort_both:
+  release second either
+  abort_first:
+  release first either
+  release output either
+  fail
+  missing_second:
+  release first either
+  missing_first:
+  release output either
+  no_output:
+  return oom
+
+fn dynamics_activate ctx oom -> status
+  closed = dynamics_pair_stopped(ctx)?
+  if closed return 0
+  static for index in [0, 1]
+    consumed = accept(ctx, index)?
+    if (consumed >> 63) != 0 return consumed
+  count = buffered(ctx, 0)?
+  right = buffered(ctx, 1)?
+  if right < count
+    count = right
+  if count
+    emitted = output_pair(ctx, count, oom)?
+    if (emitted >> 63) != 0 return emitted
+  index = 0
+  while index < 2
+    ack ctx index code pts else next_input
+    publish ctx code pts ?
+    return 0
+    next_input:
+    index +%= 1
+  more = wanted(ctx)?
+  if more
+    static for index in [0, 1]
+      remaining = buffered(ctx, index)?
+      if !remaining
+        request ctx index ?
+  return 0

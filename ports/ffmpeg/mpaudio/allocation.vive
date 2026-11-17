@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer II allocation tables from FFmpeg 8.1.1 mpegaudiodata.c.
+# Copyright (c) 2001, 2002 Fabrice Bellard and FFmpeg contributors.
+
+# Each distinct allocation row begins with its tag width. Nonzero tags select
+# direct mantissa widths or grouped quantizers with a radix in the low bits.
+private table mpa_quant_rows u8
+  4 131 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+  4 131 133 3 137 4 5 6 7 8 9 10 11 12 13 16
+  3 131 133 3 137 4 5 16
+  2 131 133 16
+  4 131 133 137 4 5 6 7 8 9 10 11 12 13 14 15
+  3 131 133 137 4 5 6 7
+  4 131 133 3 137 4 5 6 7 8 9 10 11 12 13 14
+  2 131 133 137
+end
+
+places: word
+arithmetic wrapping
+namespace mpa_alloc
+
+fn select bitrate channels rate lsf -> table
+  if lsf != 0 return 4
+  kbps = bitrate / 1000 / channels
+  if kbps >= 56
+    if rate == 48000 return 0
+    if kbps <= 80 return 0
+  if rate != 48000
+    if kbps >= 96 return 1
+  if rate != 32000
+    if kbps <= 48 return 2
+  return 3
+
+fn row table band -> offset
+  if table < 2
+    if band < 3 return 0
+    if band < 11 return 16
+    if band < 23 return 32
+    return 40
+  if table < 4
+    if band < 2 return 44
+    return 60
+  if band < 4 return 68
+  if band < 11 return 60
+  return 84
+
+fn bands table -> count
+  if table == 0 return 27
+  if table == 2 return 8
+  if table == 3 return 12
+  return 30
+
+fn width row -> bits
+  bits = mpa_quant_rows[row]
+
+fn quant row tag -> code
+  if tag == 0 return 0
+  code = mpa_quant_rows[row + tag]

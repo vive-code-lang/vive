@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../curve.vive
+
+places signal nodes:bytes
+places output history:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient scale f64.native_expr x0 * x1
+private ambient combine f64.native_expr x0 + x1
+
+private fn load_native data:bytes at big:word -> sample:f64
+  raw = data.u64(big)[at]?
+  fp.from_bits sample raw
+
+private fn store_native data:mutbytes at big:word, sample:f64
+  raw = sample.bits
+  data.u64(big)[at] = raw
+
+# The original multiband filter shares each band's delay cursor across channels.
+fn mcompand_samples signal output history nodes input_floor gain_floor attack decay initial capacity offset position filled big -> level next used
+  let minimum base rise fall volume input updated gain product previous:f64
+  fp.from_bits minimum input_floor
+  fp.from_bits base gain_floor
+  fp.from_bits rise attack
+  fp.from_bits fall decay
+  fp.from_bits volume initial
+  pos = position
+  n = filled
+  at = 0
+  while at < signal.len
+    input = load_native(signal,at,big)?
+    compand_envelope input volume rise fall updated ?
+    volume = updated
+    drop updated
+    compand_gain nodes minimum base volume 1 gain ?
+    if capacity
+      if n >= offset
+        target = ((pos + capacity - offset) % capacity) * 8
+        previous = load_native(history,target,big)?
+        invoke scale gain previous product ?
+        store_native history target big product ?
+        drop product
+      if n >= capacity
+        previous = load_native(history,pos * 8,big)?
+        store_native output at big previous ?
+      else
+        n += 1
+      store_native(history, pos * 8, big, input)?
+      pos = (pos + 1) % capacity
+    else
+      invoke scale gain input product ?
+      store_native output at big product ?
+      drop product
+    drop gain
+    at += 8
+  return volume.bits, pos, n
+
+fn mcompand_accumulate signal output big
+  at = 0
+  while at < signal.len
+    let a b sum:f64
+    a = load_native(output,at,big)?
+    b = load_native(signal,at,big)?
+    invoke combine a b sum ?
+    store_native output at big sum ?
+    drop sum
+    at += 8

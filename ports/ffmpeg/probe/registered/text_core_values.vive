@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Preserve FFmpeg's libm prefix boundary and the caller's floating-point
+# environment. libc formats the final binary64 digits for its active locale.
+import ../../../../core/std/ambient_f64.vive
+import ../../avutil/decimal.vive
+places: word
+arithmetic wrapping
+namespace ffprobe_value
+
+extern c native_trunc bits wide -> value = ff_vive_value_native_trunc
+extern c logarithm bits binary -> raw = ff_vive_value_log
+extern c noescape float_text bits width, dst:mutbytes -> used = ff_vive_value_float
+extern c timebase ptr -> num den = ff_vive_value_timebase
+extern c absent out key = ff_vive_value_absent
+extern c ticks out key value = ff_vive_value_ticks
+extern c seconds out key raw = ff_vive_value_seconds
+private ambient less f64.lt
+private ambient different f64.ne
+private table magnitudes u64
+  1 1000 1000000 1000000000 1000000000000 1000000000000000
+end
+private table letters u8
+  0 75 77 71 84 80
+end
+
+# C casts outside the signed range have target-dependent results. Use the
+# target's actual conversion only for those values, including infinities.
+private fn truncate x:f64 wide -> value
+  bits = x.bits
+  bound = if wide then 0x43e0000000000000 else 0x41e0000000000000
+  if (bits & 0x7fffffffffffffff) >= bound
+    return native_trunc(bits, wide)?
+  if wide return ambient_f64_trunc_i64(x)?
+  return ambient_f64_trunc_i32(x)?
+
+private fn signed dst:mutbytes at value -> stop
+  negative = value >> 63
+  mag = if negative then 0 - value else value
+  return ff_decimal(dst, at, mag, negative)?
+
+fn rational dst:mutbytes n d sep
+  at = signed(dst, 0, n)?
+  dst[at] = sep
+  pos = signed(dst, at + 1, d)?
+  dst[pos] = 0
+
+fn timestamp out key ts base_ptr duration clock
+  if (!duration && ts == 0x8000000000000000) || (duration && !ts)
+    absent(out, key)?
+    return
+  if !clock
+    ticks(out, key, ts)?
+    return
+  num, den = timebase(base_ptr)?
+  let a b base stamp result:f64
+  invoke ambient_f64_from_i64 num a ?
+  invoke ambient_f64_from_i64 den b ?
+  invoke ambient_f64_div a b base ?
+  invoke ambient_f64_from_i64 ts stamp ?
+  invoke ambient_f64_mul base stamp result ?
+  seconds(out, key, result.bits)?
+
+private fn sexagesimal dst:mutbytes value:f64
+  i = truncate(value, 0)?
+  i &= 0xffffffff
+  sign = i >> 31
+  mag = if sign then (0 - i) & 0xffffffff else i
+  whole_minutes = mag / 60
+  min = whole_minutes % 60
+  hour = whole_minutes / 60
+  at = ff_decimal(dst, 0, hour, sign && hour)?
+  write dst[edit at] u8(58)
+  if min < 10 && !(sign && min)
+    write dst[edit at] u8(48)
+  at = ff_decimal(dst, at, min, sign && min)?
+  write dst[edit at] u8(58)
+  total = whole_minutes * 60
+  if sign
+    total = 0 - total
+  let elapsed remainder:f64
+  invoke ambient_f64_from_i64 total elapsed ?
+  invoke ambient_f64_sub value elapsed remainder ?
+  room = dst.len - at
+  bits = remainder.bits
+  invoke float_text bits 9 dst[at,room] used ?
+
+# unit_kind: 0 ordinary, 1 seconds, 2 bytes. The native caller preserves
+# the unit pointer identity used by the pinned FFmpeg public interface.
+fn quantity dst:mutbytes, unit:bytes, raw unit_kind show_unit prefix binary clock
+  let v:f64
+  if unit_kind == 1
+    fp.from_bits v raw
+  else
+    invoke ambient_f64_from_i64 raw v ?
+  if unit_kind == 1 && clock
+    sexagesimal(dst, v)?
+    return
+  index = use_binary = 0
+  integer = raw
+  if prefix
+    let one:f64
+    fp.from_bits one 0x3ff0000000000000
+    above = less(one, v)?
+    if above
+      use_binary = unit_kind == 2 && binary
+      lg = logarithm(v.bits, use_binary)?
+      let logarithmic divisor q factor result:f64
+      fp.from_bits logarithmic lg
+      ten_or_three = if use_binary then 0x4024000000000000 else 0x4008000000000000
+      fp.from_bits divisor ten_or_three
+      invoke ambient_f64_div logarithmic divisor q ?
+      rank = truncate(q, 1)?
+      if !(rank >> 63)
+        index = min(rank, 5)
+      scale = if use_binary then 1 << (10 * index) else magnitudes[index]
+      invoke ambient_f64_from_u64 scale factor ?
+      invoke ambient_f64_div v factor result ?
+      v = result
+      integer = truncate(v, 1)?
+  floating = unit_kind == 1
+  if !floating && prefix
+    truncated = truncate(v, 1)?
+    let again:f64
+    invoke ambient_f64_from_i64 truncated again ?
+    floating = different(v, again)?
+  if floating
+    at = float_text(v.bits, 0, dst)?
+  else
+    at = signed(dst, 0, integer)?
+  # snprintf and av_strlcatf retain the byte prefix which fits the buffer.
+  stop = dst.len - 1
+  if (index || show_unit) && at < stop
+    write dst[edit at] u8(32)
+  if index && at < stop
+    initial = letters[index]
+    write dst[edit at] u8(initial)
+    if use_binary && at < stop
+      write dst[edit at] u8(105)
+  if show_unit
+    i = 0
+    while i < unit.len && at < stop
+      c = unit[i]
+      write dst[edit at] u8(c)
+      i += 1
+  dst[at] = 0

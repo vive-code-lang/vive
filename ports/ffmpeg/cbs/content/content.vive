@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c candidate job index wanted -> arity matches = CBS_CONTENT_CANDIDATE
+extern c shape job -> complex cloneable offsets = CBS_CONTENT_SHAPE
+extern c exclusive job = CBS_CONTENT_EXCLUSIVE
+extern c allocate job complex = CBS_CONTENT_ALLOCATE
+extern c copy_record job = CBS_CONTENT_COPY
+extern c clear_ref job field = CBS_CONTENT_CLEAR_REF
+extern c source_ref job field -> present owned = CBS_CONTENT_SOURCE_REF
+extern c retain_ref job field = CBS_CONTENT_RETAIN_REF
+extern c release_ref job field = CBS_CONTENT_RELEASE_REF
+extern c rollback job = CBS_CONTENT_ROLLBACK
+extern c custom_clone job -> status = CBS_CONTENT_CUSTOM_CLONE
+extern c publish job = CBS_CONTENT_PUBLISH
+extern c release_previous job = CBS_CONTENT_RELEASE_PREVIOUS
+
+private fn key keys:bytes index big -> value
+  offset = index * 4
+  if big
+    value = keys.u32be[offset]
+  else
+    value = keys.u32le[offset]
+
+# The descriptor holds either the endpoints of an inclusive range or a list
+# of native-endian unit types. The zero-length list ends the codec's table.
+fn cbs_content_matches keys:bytes arity wanted big -> matches
+  if arity == 0xffffffffffffffff
+    low = key(keys, 0, big)?
+    high = key(keys, 1, big)?
+    return low <= wanted && wanted <= high
+  i = 0
+  scan:
+  guard i < arity else miss
+  value = key(keys, i, big)?
+  if value == wanted
+    return 1
+  drop(value)
+  i += 1
+  goto scan
+  miss:
+  return 0
+
+private fn find_descriptor job wanted
+  i = 0
+  scan:
+  arity, matches = candidate(job, i, wanted)?
+  guard arity != 0
+  if matches
+    return
+  drop(arity)
+  drop(matches)
+  i += 1
+  goto scan
+
+fn cbs_content_release job offsets
+  i = 0
+  while i < offsets
+    release_ref job i ?
+    i += 1
+
+private fn clone_fields job offsets invalid oom -> status
+  allocate job 0 else no_memory
+  copy_record job ?
+  # The raw copy briefly contains borrowed references. Clear every slot
+  # before acquiring the first reference so the finalizer can always run.
+  i = 0
+  while i < offsets
+    clear_ref job i ?
+    i += 1
+  i = 0
+  scan:
+  guard i < offsets else complete
+  present, owned = source_ref(job, i)?
+  if present
+    guard owned != 0 else borrowed
+    retain_ref job i else partial
+  drop(present)
+  drop(owned)
+  i += 1
+  goto scan
+  borrowed:
+  rollback job ?
+  return invalid
+  partial:
+  rollback job ?
+  no_memory:
+  return oom
+  complete:
+  return 0
+
+# Allocate (0), acquire a reference (1), or acquire exclusive content (2).
+# Publication happens only after all fields or the codec's clone succeeded.
+fn cbs_content_acquire job wanted operation owned unsupported oom invalid unimplemented -> result
+  if owned
+    if operation == 1
+      return 0
+    exclusive job else resolve
+    return 0
+  resolve:
+  find_descriptor job wanted else missing
+  complex, cloneable, offsets = shape(job)?
+  if operation == 0
+    allocate job complex else no_memory
+    goto commit
+  if complex
+    guard cloneable != 0 else no_clone
+    status = custom_clone(job)?
+  else
+    status = clone_fields(job, offsets, invalid, oom)?
+  if (status >> 63) != 0
+    return status
+  commit:
+  publish job ?
+  if operation == 2 && owned
+    release_previous job ?
+  return 0
+  missing:
+  return unsupported
+  no_memory:
+  return oom
+  no_clone:
+  return unimplemented

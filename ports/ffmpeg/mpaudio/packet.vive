@@ -1,4 +1,5 @@
 import frame.vive
+import id3.vive
 
 places: word
 
@@ -31,19 +32,8 @@ fn prefix src:bytes edit info:mutbytes -> kind extent
   select.eq valid major 2 0xc0 0xe0
   select.eq valid major 4 0xf0 valid
   guard flags & valid == flags
-  mask = (src.u32be[6]) & 0x80808080
-  guard mask == 0
-  size, pos = 0, 6
-  repeat
-    part = src[pos]
-    size <<= 7
-    size += part
-    pos += 1
-  until pos >= 10
-  size += 10
+  size = mpa_id3_size(src, 0)?
   flags &= 16
-  select.eq part flags 0 0 10
-  size += part
   select.eq kind flags 0 2 4
   extent = size
 

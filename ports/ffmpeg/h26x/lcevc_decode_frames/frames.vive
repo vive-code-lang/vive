@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c open_decoder job -> result = ff_vive_lcdf_open_decoder
+extern c side_data job -> present = ff_vive_lcdf_side_data
+extern c active job flag = ff_vive_lcdf_active
+extern c parse job -> status width height = ff_vive_lcdf_parse
+extern c save_base job = ff_vive_lcdf_save_base
+extern c dimensions job width height = ff_vive_lcdf_dimensions
+extern c new_holder job = ff_vive_lcdf_new_holder
+extern c new_frame job = ff_vive_lcdf_new_frame
+extern c free_holder job = ff_vive_lcdf_free_holder
+extern c retain job = ff_vive_lcdf_retain
+extern c output_format job width height = ff_vive_lcdf_output_format
+extern c restore_base job = ff_vive_lcdf_restore_base
+extern c allocate_output job -> result = ff_vive_lcdf_allocate_output
+extern c release_frame job = ff_vive_lcdf_release_frame
+extern c validate job = ff_vive_lcdf_validate
+extern c attach job = ff_vive_lcdf_attach
+extern c copy_decoder job = ff_vive_lcdf_copy_decoder
+extern c copy_dimensions job = ff_vive_lcdf_copy_dimensions
+extern c release_decoder job = ff_vive_lcdf_release_decoder
+
+fn lcdf_requested video export_side_data -> wants
+  return video != 0 && export_side_data == 0
+
+fn lcdf_open job video export_side_data strict -> result
+  wants = lcdf_requested(video, export_side_data)?
+  if wants
+    status = open_decoder(job)?
+    if strict != 0 && (status >> 63) != 0
+      return status
+  return 0
+
+# The allocator uses the enhanced dimensions so one buffer pool can serve
+# the whole stream. Keep the base geometry for the lower-resolution decoder.
+fn lcdf_prepare job decoder video -> result
+  marked = 0
+  if decoder != 0 && video != 0
+    marked = side_data(job)?
+  active job marked ?
+  if marked
+    status, width, height = parse(job)?
+    if (status >> 63) != 0
+      return status
+    if width != 0 && height != 0
+      save_base job ?
+      dimensions job width height ?
+  return 0
+
+# Publish the deferred post-processor only after owning the output buffer.
+# A refused allocation leaves ownership with the frame allocator's caller.
+fn lcdf_attach job marked width height oom -> result
+  if marked != 0 && width != 0 && height != 0
+    new_holder job else no_memory
+    new_frame job else no_frame
+    retain job ?
+    output_format job width height ?
+    restore_base job ?
+    status = allocate_output(job)?
+    if (status >> 63) != 0
+      release_frame job ?
+      return status
+    validate job ?
+    attach job ?
+  active job 0 ?
+  return 0
+  no_frame:
+  free_holder job ?
+  no_memory:
+  return oom
+
+fn lcdf_sync job
+  copy_decoder job ?
+  copy_dimensions job ?
+
+fn lcdf_close job
+  release_decoder job ?

@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Packet ownership and sequence reordering from FFmpeg's RTP demuxer.
+import ../protocols/rtp/wire.vive
+places: word
+arithmetic wrapping
+
+extern c snapshot ctx -> seq head length capacity = ff_vive_rq_snapshot
+extern c node_info node -> seq next received = ff_vive_rq_node
+extern c retire_head ctx = ff_vive_rq_retire
+extern c reset_state ctx = ff_vive_rq_reset_state
+extern c process job node -> status = ff_vive_rq_process
+extern c store_node job previous seq -> status = ff_vive_rq_insert
+extern c commit_input job = ff_vive_rq_commit
+extern c previous_status ctx -> status = ff_vive_rq_previous
+extern c set_previous ctx result = ff_vive_rq_set_previous
+extern c drain_handler job -> available status = ff_vive_rq_drain
+extern c packet_mode ctx -> stream protected = ff_vive_rq_mode
+extern c decrypt job -> status = ff_vive_rq_decrypt
+extern c read_input job ctx -> status = ff_vive_rq_input
+extern c control job -> status = ff_vive_rq_control
+extern c jitter job timestamp = ff_vive_rq_jitter
+extern c old_packet ctx = ff_vive_rq_old
+extern c full_queue ctx = ff_vive_rq_full
+extern c missing ctx count = ff_vive_rq_missing
+
+fn rtp_demux_distance seq previous -> delta
+  return (seq - previous) & 65535
+
+private fn ready ctx -> yes
+  seq, head, count, capacity = snapshot(ctx)?
+  if head != 0
+    first, next, time = node_info(head)?
+    if first == ((seq + 1) & 65535)
+      return 1
+  return 0
+
+fn rtp_demux_queue_time ctx -> timestamp
+  seq, head, count, capacity = snapshot(ctx)?
+  if head != 0
+    first, next, time = node_info(head)?
+    return time
+  return 0
+
+fn rtp_demux_reset ctx
+  seq, head, count, capacity = snapshot(ctx)?
+  while head != 0
+    first, next, time = node_info(head)?
+    retire_head ctx ?
+    head = next
+  reset_state ctx ?
+
+private fn pop job ctx -> status
+  previous, head, count, capacity = snapshot(ctx)?
+  if count == 0 || count >= 0x80000000
+    return 0xffffffff
+  first, next, time = node_info(head)?
+  if first != ((previous + 1) & 65535)
+    lost = first - previous - 1
+    if first <= previous
+      lost += 65535
+    missing(ctx, lost & 0xffffffff)?
+  ret = process(job, head)?
+  retire_head ctx ?
+  return ret
+
+# Equal sequence numbers stay in arrival order.
+private fn enqueue job ctx seq head -> status
+  prev = 0
+  node = head
+  while node != 0
+    current, next, time = node_info(node)?
+    delta = rtp_demux_distance(seq, current)?
+    if delta >= 32768
+      goto insert
+    prev, node = node, next
+  insert:
+  ret = store_node(job, prev, seq)?
+  guard ret < 0x80000000 else done
+  commit_input job ?
+  previous, first, count, capacity = snapshot(ctx)?
+  if count >= capacity
+    full_queue ctx ?
+    return pop(job, ctx)?
+  return 0xffffffff
+  done:
+  return ret
+
+fn rtp_demux_take src:bytes job ctx has_input -> status
+  if has_input == 0
+    previous = previous_status(ctx)?
+    if previous == 0 || previous >= 0x80000000
+      return pop(job, ctx)?
+    available, ret = drain_handler(job)?
+    if available != 0
+      return ret
+  if src.len < 12
+    return 0xffffffff
+  first = src[0]
+  if (first >> 6) != 2
+    return 0xffffffff
+  pt = src[1]
+  if rtp_control_type(pt)?
+    return control(job)?
+  has_stream, protected = packet_mode(ctx)?
+  if has_stream != 0
+    timestamp = src.u32be[4]
+    jitter job timestamp ?
+  previous, head, count, capacity = snapshot(ctx)?
+  if (previous == 0 && head == 0) || capacity <= 1 || capacity >= 0x80000000
+    return process(job, 0)?
+  seq = src.u16be[2]
+  delta = rtp_demux_distance(seq, previous)?
+  if delta >= 32768
+    old_packet ctx ?
+    return 0xffffffff
+  if delta <= 1
+    return process(job, 0)?
+  return enqueue(job, ctx, seq, head)?
+
+fn rtp_demux_receive job ctx has_owner -> status
+  stream, protected = packet_mode(ctx)?
+  if protected != 0 && has_owner != 0
+    ret = decrypt(job)?
+    if ret >= 0x80000000
+      return 0xffffffff
+  ret = read_input(job, ctx)?
+  set_previous ctx ret ?
+  while ret >= 0x80000000
+    if ready(ctx)?
+      ret = pop(job, ctx)?
+    else
+      return ret
+  if ret == 0
+    return ready(ctx)?
+  return ret

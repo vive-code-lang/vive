@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Original Sound Quality buffering and sample configuration.
+import ../../../core/std/byte_ranges.vive
+import layout.vive
+places: word
+places src:bytes
+places state data:mutbytes
+arithmetic wrapping
+extern c set_rate job rate = ff_vive_osq_set_rate
+extern c set_channels job count = ff_vive_osq_set_channels
+extern c set_format job unit depth = ff_vive_osq_set_format
+extern c decoder_note job event = ff_vive_osq_note
+extern c allocate job part count -> allocated = ff_vive_osq_allocate
+extern c release job part = ff_vive_osq_release
+extern c packet job -> present size = ff_vive_osq_packet
+extern c fetch job -> status = ff_vive_osq_fetch
+extern c unref job = ff_vive_osq_unref
+extern c noescape append job offset, dst:mutbytes = ff_vive_osq_append
+extern c frame job count -> status format = ff_vive_osq_frame
+extern c noescape reconstruct job, src:bytes, state:mutbytes, used frames count channels -> consumed status = ff_vive_osq_reconstruct
+extern c deliver job ch count frames format depth = ff_vive_osq_deliver
+namespace osq
+
+fn decoder_open job src state einval invalid enomem -> status
+  if src.len < 48 return einval
+  if src[0] != 1
+    decoder_note(job, 1)?
+    return invalid
+  rate = src.u32le[4]
+  set_rate(job, rate)?
+  if !rate || rate >= 0x80000000 return invalid
+  channels = src[3]
+  set_channels(job, channels)?
+  if !channels || channels > 2 return invalid
+  depth = src[2]
+  unit = 0
+  if depth == 8
+    unit = 1
+  if depth == 16
+    unit = 2
+  if depth == 20 || depth == 24
+    unit = 4
+  if !unit return invalid
+  set_format(job, unit, depth)?
+  count = src.u16le[8]
+  capacity = (count * 16 + 1024) * channels
+  bytes.write state OsqStream.channels channels ?
+  bytes.write state OsqStream.depth depth ?
+  bytes.write state OsqStream.frame_samples count ?
+  remaining = src.u64le[16]
+  bytes.write state OsqStream.remaining remaining ?
+  bytes.write state OsqStream.capacity capacity ?
+  ok = allocate(job, 0, capacity)?
+  if !ok return enomem
+  for ch in 0..channels
+    ok = allocate(job, ch + 1, count + 5)?
+    if !ok return enomem
+  return 0
+
+fn decoder_flush state
+  bytes.write state OsqStream.buffered 0 ?
+  bytes.write state OsqStream.packet_offset 0 ?
+
+fn decoder_close job state
+  release(job, 0)?
+  bytes.write state OsqStream.buffered 0 ?
+  release(job, 1)?
+  release(job, 2)?
+
+private fn discard job state code -> result
+  decoder_flush(state)?
+  unref(job)?
+  return code
+
+fn decoder_receive job state data invalid again eof bug -> result
+  bytes.read used state OsqStream.buffered ?
+  bytes.read capacity state OsqStream.capacity ?
+  draining = 0
+  while used < capacity && !draining
+    present, size = packet(job)?
+    if !present
+      rc = fetch(job)?
+      if rc == eof && used
+        draining = 1
+      else
+        if rc == eof || rc == again return rc
+        if rc >> 63 return discard(job, state, rc)?
+        present, size = packet(job)?
+    if !draining
+      offset = state.u32le[8]
+      take = min(size - offset, capacity - used)
+      invoke append job offset data[used,take] ?
+      used += take
+      bytes.write state OsqStream.buffered used ?
+      offset += take
+      if offset == size
+        unref(job)?
+        offset = 0
+      bytes.write state OsqStream.packet_offset offset ?
+  bytes.read frames state OsqStream.frame_samples ?
+  bytes.read remaining state OsqStream.remaining ?
+  count = min(frames, remaining)
+  rc, format = frame(job, count)?
+  if !count return eof
+  if rc >> 63 return discard(job, state, rc)?
+  bytes.read channels state OsqStream.channels ?
+  consumed, rc = reconstruct(job, data, state, used, frames, count, channels)?
+  if rc >> 63 return discard(job, state, rc)?
+  if !format return discard(job, state, bug)?
+  bytes.read depth state OsqStream.depth ?
+  for ch in 0..channels
+    deliver(job, ch, count, frames, format, depth)?
+  remaining -= count
+  bytes.write state OsqStream.remaining remaining ?
+  if consumed > used return discard(job, state, invalid)?
+  left = used - consumed
+  invoke byte_move data consumed 0 left ?
+  bytes.write state OsqStream.buffered left ?
+  return 0

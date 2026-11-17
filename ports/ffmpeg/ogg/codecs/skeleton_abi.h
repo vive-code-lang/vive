@@ -4,8 +4,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
-bool vive_ogg_skeleton_header(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
-bool vive_ogg_skeleton_bone(uint64_t, uint64_t, uint64_t, uint64_t *);
-#endif
+bool ff_vive_skeleton_classify(uint64_t context);
+bool ff_vive_skeleton_clock(uint64_t context, uint64_t numerator, uint64_t denominator);
+bool ff_vive_skeleton_find(uint64_t context, uint64_t serial, uint64_t *index, uint64_t *prior);
+bool ff_vive_skeleton_install(uint64_t context, uint64_t index, uint64_t granule);
+bool ff_vive_skeleton_warn(uint64_t context, uint64_t reason, uint64_t first, uint64_t second);
+
+bool vive_ogg_skeleton_read(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t *);
 #endif

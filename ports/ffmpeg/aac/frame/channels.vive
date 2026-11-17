@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Individual and paired channel streams share the spectral and predictor workers.
+places: word
+arithmetic wrapping
+
+extern c get job width -> bits = ff_aac_stream_bits
+extern c skip job width = ff_aac_stream_skip
+extern c read_info job pair = ff_aac_stream_info
+extern c sections job = ff_aac_stream_sections
+extern c scalefactors job gain = ff_aac_stream_scalefactors
+extern c gains job = ff_aac_stream_dequant
+extern c window_mode job -> mode = ff_aac_stream_window_mode
+extern c read_pulse job = ff_aac_stream_pulse
+extern c set_tns job present = ff_aac_stream_set_tns
+extern c read_tns job = ff_aac_stream_tns
+extern c warn job code = ff_aac_stream_warning
+extern c spectrum job pulse = ff_aac_stream_spectrum
+extern c predict job side = ff_aac_stream_predict
+extern c reset job = ff_aac_stream_reset
+extern c share_window job -> predicted = ff_aac_pair_share_window
+extern c ltp job present = ff_aac_pair_ltp
+extern c read_mask job -> mode = ff_aac_pair_read_mask
+extern c single job side common = ff_aac_pair_single
+extern c mid_side job = ff_aac_pair_mid_side
+extern c intensity job mode = ff_aac_pair_intensity
+
+private fn gain_control job mode
+  bands = get(job, 2)?
+  windows, location = 1, 5
+  if mode == 1 || mode == 3
+    windows = 2
+  else if mode == 2
+    windows, location = 8, 2
+  if mode == 1
+    location = 2
+  for band in 0..bands
+    for w in 0..windows
+      length = get(job, 3)?
+      width = location
+      if w == 0 && (mode == 1 || mode == 3)
+        width = 4
+      bits = length * (4 + width)
+      skip job bits ?
+  warn job 2 ?
+
+private fn individual job aot common scale
+  global_gain = get(job, 8)?
+  if !common && !scale
+    read_info job 0 ?
+  sections job ?
+  scalefactors job global_gain ?
+  gains job ?
+  pulse = 0
+  if !scale
+    if aot != 39
+      pulse = get(job, 1)?
+      if pulse
+        mode = window_mode(job)?
+        if mode == 2
+          warn job 0 ?
+          fail
+        read_pulse job ?
+    present = get(job, 1)?
+    set_tns job present ?
+    er = aot == 17 || aot == 19 || aot == 23 || aot == 39
+    if present && !er
+      read_tns job ?
+    if aot != 39
+      gain = get(job, 1)?
+      if gain
+        mode = window_mode(job)?
+        gain_control job mode ?
+    if present && er
+      read_tns job ?
+  spectrum job pulse ?
+  if aot == 1 && !common
+    predict job 0 ?
+
+fn aac_frame_ics job aot common scale
+  individual job aot common scale else discard
+  return
+  discard:
+  reset job ?
+  fail
+
+fn aac_frame_pair job aot
+  common = 1
+  if aot != 39
+    common = get(job, 1)?
+  mask = 0
+  if common
+    read_info job 1 ?
+    predicted = share_window(job)?
+    if predicted && aot != 1
+      enabled = get(job, 1)?
+      ltp job enabled ?
+    mask = read_mask(job)?
+    if mask == 3
+      warn job 3 ?
+      fail
+  single job 0 common ?
+  single job 1 common ?
+  if common
+    if mask != 0
+      mid_side job ?
+    if aot == 1
+      predict job 0 ?
+      predict job 1 ?
+  intensity job mask ?

@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+
+private foreign trusted nounwind proc row c ff_vive_il_copy_row in job:word plane:word from:word to:word ok = err =
+private foreign trusted nounwind proc clear c ff_vive_il_clear_row in job:word plane:word to:word ok = err =
+
+fn il_clear_bytes(edit dst:mutbytes)
+  let width:word
+  width = dst.len
+  invoke byte_fill(dst, 0, width, 0) ?
+  return
+
+fn il_copy_bytes(edit src:bytes, edit dst:mutbytes)
+  let written:word
+  invoke byte_copy(src, dst, written) ?
+  drop(written)
+  return
+
+fn il_reorder(edit job plane:word, height mode swap:word)
+  let pairs y twice next second alternate a b c d odd final:word
+  shr(pairs, height, 1)
+  alternate = swap ^ 1
+  y = 0
+  loop:
+  guard y < pairs else tail
+  shl(twice, y, 1)
+  next = twice +% 1
+  second = y +% pairs
+  guard mode == 1 -> interleave, original_order
+  interleave:
+  a = y
+  b = second
+  c = twice +% swap
+  d = twice +% alternate
+  goto transfer
+  original_order:
+  a = twice +% swap
+  b = twice +% alternate
+  guard mode == 2 -> deinterleave, passthrough
+  deinterleave:
+  c = y
+  d = second
+  goto transfer
+  passthrough:
+  c = twice
+  d = next
+  transfer:
+  invoke row(job, plane, a, c) ?
+  invoke row(job, plane, b, d) ?
+  y = y +% 1
+  goto loop
+  tail:
+  odd = height & 1
+  guard odd == 0 -> done, last
+  # An original custom allocator may leave stale pixels in the unpaired row.
+  last:
+  final = height -% 1
+  invoke clear(job, plane, final) ?
+  done:
+  return

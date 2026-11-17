@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RTP packet headers and compound RTCP sender reports from FFmpeg 8.1.1.
+import ../../../avutil/time/time.vive
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c fields job -> payload seq stamp ssrc packets octets = ff_vive_tw_fields
+extern c report_clock job -> first base num den = ff_vive_tw_clock
+extern c report_at job time = ff_vive_tw_report_at
+extern c sent job seq packets octets = ff_vive_tw_sent
+extern c name job -> present size = ff_vive_tw_name
+extern c name_bytes job size = ff_vive_tw_name_bytes
+extern c data job size = ff_vive_tw_data
+extern c w8 job value = ff_vive_tw_w8
+extern c w16 job value = ff_vive_tw_w16
+extern c w32 job value = ff_vive_tw_w32
+extern c flush job = ff_vive_tw_flush
+extern c trace_data job size = ff_vive_tw_trace_data
+extern c trailer_options job -> output flags = ff_vive_tw_trailer
+extern c now -> value = ff_vive_tx_now
+extern c bye_report job tim = ff_vive_tw_bye
+
+fn rtp_mux_datagram job size marker
+  trace_data job size ?
+  payload, seq, stamp, ssrc, packets, octets = fields(job)?
+  w8 job 128 ?
+  w8(job, (payload & 127) | ((marker & 1) << 7))?
+  w16 job seq ?
+  w32 job stamp ?
+  w32 job ssrc ?
+  data job size ?
+  flush job ?
+  sent(job, (seq + 1) & 65535, (packets + 1) & 0xffffffff, (octets + size) & 0xffffffff)?
+
+fn rtp_mux_sender_report job time bye
+  payload, seq, stamp, ssrc, packets, octets = fields(job)?
+  first, base, num, den = report_clock(job)?
+  report_at job time ?
+  ticks = av_rescale_q_rnd(time - first, 1, 1000000, num, den, 5)?
+  secs, micros = signed_divmod(time, 1000000)?
+  fract, rem = signed_divmod(micros << 32, 1000000)?
+  w8 job 128 ?
+  w8 job 200 ?
+  w16 job 6 ?
+  w32 job ssrc ?
+  w32 job secs ?
+  w32 job fract ?
+  w32(job, base + ticks)?
+  w32 job packets ?
+  w32 job octets ?
+  present, size = name(job)?
+  if present != 0
+    n = min(size, 255)
+    w8 job 129 ?
+    w8 job 202 ?
+    w16(job, (n + 10) >> 2)?
+    w32 job ssrc ?
+    w8 job 1 ?
+    w8 job n ?
+    name_bytes job n ?
+    w8 job 0 ?
+    pad = (0 - (n + 7)) & 3
+    while pad != 0
+      w8 job 0 ?
+      pad -= 1
+  if bye != 0
+    w8 job 129 ?
+    w8 job 203 ?
+    w16 job 1 ?
+    w32 job ssrc ?
+  flush job ?
+
+fn rtp_mux_trailer job
+  output, flags = trailer_options(job)?
+  if output != 0 && (flags & 16) != 0
+    time = now()?
+    bye_report job time ?

@@ -1,0 +1,248 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../cbs/parameter_math.vive
+places: word
+arithmetic wrapping
+
+static for member in [
+  col_width_val, num_slices_in_subpic, num_slices_in_tile, num_tile_columns, num_tile_rows,
+  num_tiles_in_pic, pps_alf_info_in_ph_flag, pps_cabac_init_present_flag, pps_cb_beta_offset_div2,
+  pps_cb_qp_offset, pps_cb_qp_offset_list, pps_cb_tc_offset_div2,
+  pps_chroma_qp_offset_list_len_minus1, pps_chroma_tool_offsets_present_flag,
+  pps_conf_win_bottom_offset, pps_conf_win_left_offset, pps_conf_win_right_offset,
+  pps_conf_win_top_offset, pps_conformance_window_flag, pps_cr_beta_offset_div2, pps_cr_qp_offset,
+  pps_cr_qp_offset_list, pps_cr_tc_offset_div2, pps_cu_chroma_qp_offset_list_enabled_flag,
+  pps_cu_qp_delta_enabled_flag, pps_dbf_info_in_ph_flag, pps_deblocking_filter_control_present_flag,
+  pps_deblocking_filter_disabled_flag, pps_deblocking_filter_override_enabled_flag,
+  pps_exp_slice_height_in_ctus_minus1, pps_extension_flag, pps_init_qp_minus26,
+  pps_joint_cbcr_qp_offset_list, pps_joint_cbcr_qp_offset_present_flag,
+  pps_joint_cbcr_qp_offset_value, pps_log2_ctu_size_minus5,
+  pps_loop_filter_across_slices_enabled_flag, pps_loop_filter_across_tiles_enabled_flag,
+  pps_luma_beta_offset_div2, pps_luma_tc_offset_div2, pps_mixed_nalu_types_in_pic_flag,
+  pps_no_pic_partition_flag, pps_num_exp_slices_in_tile, pps_num_exp_tile_columns_minus1,
+  pps_num_exp_tile_rows_minus1, pps_num_ref_idx_default_active_minus1, pps_num_slices_in_pic_minus1,
+  pps_num_subpics_minus1, pps_output_flag_present_flag, pps_pic_height_in_luma_samples,
+  pps_pic_parameter_set_id, pps_pic_width_in_luma_samples, pps_pic_width_minus_wraparound_offset,
+  pps_picture_header_extension_present_flag, pps_qp_delta_info_in_ph_flag, pps_rect_slice_flag,
+  pps_ref_wraparound_enabled_flag, pps_rpl1_idx_present_flag, pps_rpl_info_in_ph_flag,
+  pps_sao_info_in_ph_flag, pps_scaling_win_bottom_offset, pps_scaling_win_left_offset,
+  pps_scaling_win_right_offset, pps_scaling_win_top_offset,
+  pps_scaling_window_explicit_signalling_flag, pps_seq_parameter_set_id,
+  pps_single_slice_per_subpic_flag, pps_slice_chroma_qp_offsets_present_flag,
+  pps_slice_header_extension_present_flag, pps_slice_height_in_tiles_minus1,
+  pps_slice_width_in_tiles_minus1, pps_subpic_id, pps_subpic_id_len_minus1,
+  pps_subpic_id_mapping_present_flag, pps_tile_column_width_minus1, pps_tile_column_width_minus1_2,
+  pps_tile_idx_delta_present_flag, pps_tile_idx_delta_val, pps_tile_row_height_minus1,
+  pps_tile_row_height_minus1_2, pps_weighted_bipred_flag, pps_weighted_pred_flag,
+  pps_wp_info_in_ph_flag, row_height_val, slice_height_in_ctus, slice_top_left_tile_idx,
+  sps_bitdepth_minus8, sps_chroma_format_idc, sps_conf_win_bottom_offset, sps_conf_win_left_offset,
+  sps_conf_win_right_offset, sps_conf_win_top_offset, sps_log2_ctu_size_minus5,
+  sps_log2_min_luma_coding_block_size_minus2, sps_num_subpics_minus1,
+  sps_pic_height_max_in_luma_samples, sps_pic_width_max_in_luma_samples,
+  sps_ref_pic_resampling_enabled_flag, sps_ref_wraparound_enabled_flag,
+  sps_res_change_in_clvs_allowed_flag, sps_subpic_ctu_top_left_x, sps_subpic_ctu_top_left_y,
+  sps_subpic_height_minus1, sps_subpic_id, sps_subpic_id_len_minus1,
+  sps_subpic_id_mapping_explicitly_signalled_flag, sps_subpic_width_minus1, sub_pic_id_val
+]
+  extern c cell_{member} job object i j encoding width low high -> value = ff_vpq_{member}
+
+static for member in [
+  pps_alf_info_in_ph_flag, pps_cabac_init_present_flag, pps_chroma_tool_offsets_present_flag,
+  pps_conformance_window_flag, pps_cu_chroma_qp_offset_list_enabled_flag,
+  pps_cu_qp_delta_enabled_flag, pps_dbf_info_in_ph_flag, pps_deblocking_filter_control_present_flag,
+  pps_deblocking_filter_disabled_flag, pps_deblocking_filter_override_enabled_flag,
+  pps_extension_flag, pps_joint_cbcr_qp_offset_present_flag,
+  pps_loop_filter_across_slices_enabled_flag, pps_loop_filter_across_tiles_enabled_flag,
+  pps_mixed_nalu_types_in_pic_flag, pps_no_pic_partition_flag, pps_output_flag_present_flag,
+  pps_pic_parameter_set_id, pps_picture_header_extension_present_flag, pps_qp_delta_info_in_ph_flag,
+  pps_rect_slice_flag, pps_ref_wraparound_enabled_flag, pps_rpl1_idx_present_flag,
+  pps_rpl_info_in_ph_flag, pps_sao_info_in_ph_flag, pps_scaling_window_explicit_signalling_flag,
+  pps_seq_parameter_set_id, pps_single_slice_per_subpic_flag,
+  pps_slice_chroma_qp_offsets_present_flag, pps_slice_header_extension_present_flag,
+  pps_subpic_id_mapping_present_flag, pps_tile_idx_delta_present_flag, pps_weighted_bipred_flag,
+  pps_weighted_pred_flag, pps_wp_info_in_ph_flag
+]
+  fn bits_{member} job object width
+    value = cell_{member}(job, object, 0, 0, 0, width, 0, 0)?
+    drop(value)
+
+static for member in [
+  num_tile_columns, num_tile_rows, num_tiles_in_pic, pps_chroma_qp_offset_list_len_minus1,
+  pps_chroma_tool_offsets_present_flag, pps_conf_win_bottom_offset, pps_conf_win_left_offset,
+  pps_conf_win_right_offset, pps_conf_win_top_offset, pps_conformance_window_flag,
+  pps_cu_chroma_qp_offset_list_enabled_flag, pps_deblocking_filter_control_present_flag,
+  pps_deblocking_filter_disabled_flag, pps_deblocking_filter_override_enabled_flag,
+  pps_extension_flag, pps_joint_cbcr_qp_offset_present_flag, pps_luma_beta_offset_div2,
+  pps_luma_tc_offset_div2, pps_no_pic_partition_flag, pps_num_exp_tile_columns_minus1,
+  pps_num_exp_tile_rows_minus1, pps_num_slices_in_pic_minus1, pps_num_subpics_minus1,
+  pps_pic_height_in_luma_samples, pps_pic_width_in_luma_samples, pps_rect_slice_flag,
+  pps_ref_wraparound_enabled_flag, pps_rpl_info_in_ph_flag,
+  pps_scaling_window_explicit_signalling_flag, pps_seq_parameter_set_id,
+  pps_single_slice_per_subpic_flag, pps_subpic_id_mapping_present_flag,
+  pps_tile_idx_delta_present_flag, pps_weighted_bipred_flag, pps_weighted_pred_flag,
+  sps_bitdepth_minus8, sps_chroma_format_idc, sps_conf_win_bottom_offset, sps_conf_win_left_offset,
+  sps_conf_win_right_offset, sps_conf_win_top_offset, sps_log2_ctu_size_minus5,
+  sps_log2_min_luma_coding_block_size_minus2, sps_num_subpics_minus1,
+  sps_pic_height_max_in_luma_samples, sps_pic_width_max_in_luma_samples,
+  sps_ref_pic_resampling_enabled_flag, sps_ref_wraparound_enabled_flag,
+  sps_res_change_in_clvs_allowed_flag, sps_subpic_id_len_minus1,
+  sps_subpic_id_mapping_explicitly_signalled_flag
+]
+  fn get_{member} job object -> value
+    value = cell_{member}(job, object, 0, 0, 6, 0, 0, 0)?
+
+static for member in [
+  col_width_val, num_slices_in_subpic, num_slices_in_tile, pps_num_exp_slices_in_tile,
+  pps_slice_height_in_tiles_minus1, pps_slice_width_in_tiles_minus1, pps_subpic_id,
+  pps_tile_column_width_minus1, pps_tile_idx_delta_val, pps_tile_row_height_minus1, row_height_val,
+  sps_subpic_ctu_top_left_x, sps_subpic_ctu_top_left_y, sps_subpic_height_minus1, sps_subpic_id,
+  sps_subpic_width_minus1
+]
+  fn get_{member} job object i -> value
+    value = cell_{member}(job, object, i, 0, 6, 0, 0, 0)?
+
+static for member in [
+  pps_exp_slice_height_in_ctus_minus1
+]
+  fn get_{member} job object i j -> value
+    value = cell_{member}(job, object, i, j, 6, 0, 0, 0)?
+
+static for member in [
+  pps_subpic_id
+]
+  fn indexed_{member} job object i width
+    value = cell_{member}(job, object, i, 0, 1, width, 0, ((1 << width) - 1))?
+    drop(value)
+
+static for member in [
+  pps_cb_beta_offset_div2, pps_cb_qp_offset, pps_cb_tc_offset_div2, pps_conf_win_bottom_offset,
+  pps_conf_win_left_offset, pps_conf_win_right_offset, pps_conf_win_top_offset,
+  pps_cr_beta_offset_div2, pps_cr_qp_offset, pps_cr_tc_offset_div2,
+  pps_cu_chroma_qp_offset_list_enabled_flag, pps_dbf_info_in_ph_flag,
+  pps_deblocking_filter_disabled_flag, pps_deblocking_filter_override_enabled_flag,
+  pps_joint_cbcr_qp_offset_present_flag, pps_joint_cbcr_qp_offset_value,
+  pps_loop_filter_across_slices_enabled_flag, pps_loop_filter_across_tiles_enabled_flag,
+  pps_luma_beta_offset_div2, pps_luma_tc_offset_div2, pps_num_exp_tile_columns_minus1,
+  pps_num_exp_tile_rows_minus1, pps_num_slices_in_pic_minus1, pps_num_subpics_minus1,
+  pps_rect_slice_flag, pps_scaling_win_bottom_offset, pps_scaling_win_left_offset,
+  pps_scaling_win_right_offset, pps_scaling_win_top_offset, pps_single_slice_per_subpic_flag,
+  pps_slice_chroma_qp_offsets_present_flag, pps_tile_idx_delta_present_flag
+]
+  fn infer_{member} job object expected
+    value = cell_{member}(job, object, 0, 0, 5, 0, expected, 0)?
+    drop(value)
+
+static for member in [
+  pps_joint_cbcr_qp_offset_list, pps_num_exp_slices_in_tile, pps_slice_height_in_tiles_minus1,
+  pps_slice_width_in_tiles_minus1, pps_tile_column_width_minus1_2, pps_tile_idx_delta_val,
+  pps_tile_row_height_minus1_2
+]
+  fn infer_{member} job object i expected
+    value = cell_{member}(job, object, i, 0, 5, 0, expected, 0)?
+    drop(value)
+
+static for member in [
+  pps_cb_beta_offset_div2, pps_cb_qp_offset, pps_cb_tc_offset_div2, pps_cr_beta_offset_div2,
+  pps_cr_qp_offset, pps_cr_tc_offset_div2, pps_init_qp_minus26, pps_joint_cbcr_qp_offset_value,
+  pps_luma_beta_offset_div2, pps_luma_tc_offset_div2, pps_scaling_win_bottom_offset,
+  pps_scaling_win_left_offset, pps_scaling_win_right_offset, pps_scaling_win_top_offset
+]
+  fn se_{member} job object low high
+    value = cell_{member}(job, object, 0, 0, 4, 0, low, high)?
+    drop(value)
+
+static for member in [
+  pps_cb_qp_offset_list, pps_cr_qp_offset_list, pps_joint_cbcr_qp_offset_list, pps_tile_idx_delta_val
+]
+  fn se_{member} job object i low high
+    value = cell_{member}(job, object, i, 0, 4, 0, low, high)?
+    drop(value)
+
+static for member in [
+  num_tile_columns, num_tile_rows, num_tiles_in_pic
+]
+  fn set_{member} job object expected
+    value = cell_{member}(job, object, 0, 0, 7, 0, expected, 0)?
+    drop(value)
+
+static for member in [
+  col_width_val, num_slices_in_subpic, num_slices_in_tile, pps_slice_height_in_tiles_minus1,
+  pps_slice_width_in_tiles_minus1, row_height_val, slice_height_in_ctus, slice_top_left_tile_idx,
+  sub_pic_id_val
+]
+  fn set_{member} job object i expected
+    value = cell_{member}(job, object, i, 0, 7, 0, expected, 0)?
+    drop(value)
+
+static for member in [
+  pps_log2_ctu_size_minus5
+]
+  fn u_{member} job object width low high
+    value = cell_{member}(job, object, 0, 0, 1, width, low, high)?
+    drop(value)
+
+static for member in [
+  pps_chroma_qp_offset_list_len_minus1, pps_conf_win_bottom_offset, pps_conf_win_left_offset,
+  pps_conf_win_right_offset, pps_conf_win_top_offset, pps_num_exp_tile_columns_minus1,
+  pps_num_exp_tile_rows_minus1, pps_num_slices_in_pic_minus1, pps_num_subpics_minus1,
+  pps_pic_height_in_luma_samples, pps_pic_width_in_luma_samples,
+  pps_pic_width_minus_wraparound_offset, pps_subpic_id_len_minus1
+]
+  fn ue_{member} job object low high
+    value = cell_{member}(job, object, 0, 0, 3, 0, low, high)?
+    drop(value)
+
+static for member in [
+  pps_num_exp_slices_in_tile, pps_num_ref_idx_default_active_minus1, pps_slice_height_in_tiles_minus1,
+  pps_slice_width_in_tiles_minus1, pps_tile_column_width_minus1, pps_tile_row_height_minus1
+]
+  fn ue_{member} job object i low high
+    value = cell_{member}(job, object, i, 0, 3, 0, low, high)?
+    drop(value)
+
+static for member in [
+  pps_exp_slice_height_in_ctus_minus1
+]
+  fn ue_{member} job object i j low high
+    value = cell_{member}(job, object, i, j, 3, 0, low, high)?
+    drop(value)
+
+extern c native_notice job code a b c d e f g h = ff_vpq_notice
+
+fn report_missing_sps job a
+  native_notice(job, 0, a, 0, 0, 0, 0, 0, 0, 0)?
+
+fn report_bad_alignment job a b c d
+  native_notice(job, 1, a, b, c, d, 0, 0, 0, 0)?
+
+fn report_resolution_change job a b c d
+  native_notice(job, 2, a, b, c, d, 0, 0, 0, 0)?
+
+fn report_wrap_width job a b c
+  native_notice(job, 3, a, b, c, 0, 0, 0, 0, 0)?
+
+fn report_conf_at_max job
+  native_notice(job, 4, 0, 0, 0, 0, 0, 0, 0, 0)?
+
+fn report_bad_crop job a b c d e f g h
+  native_notice(job, 5, a, b, c, d, e, f, g, h)?
+
+fn report_disabled_resampling job
+  native_notice(job, 6, 0, 0, 0, 0, 0, 0, 0, 0)?
+
+fn report_tile_column_width job a
+  native_notice(job, 7, a, 0, 0, 0, 0, 0, 0, 0)?
+
+fn report_tile_columns_exhausted job a b
+  native_notice(job, 8, a, b, 0, 0, 0, 0, 0, 0)?
+
+fn report_tile_row_height job a
+  native_notice(job, 9, a, 0, 0, 0, 0, 0, 0, 0)?
+
+fn report_tile_rows_exhausted job a b
+  native_notice(job, 10, a, b, 0, 0, 0, 0, 0, 0)?
+
+fn report_tile_grid_size job a b
+  native_notice(job, 11, a, b, 0, 0, 0, 0, 0, 0)?
+
+fn report_zero_tile_delta job
+  native_notice(job, 12, 0, 0, 0, 0, 0, 0, 0, 0)?

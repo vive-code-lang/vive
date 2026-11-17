@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../lacing.vive
+places: word
+
+fn ogg_demux_lace_table table:bytes -> size last
+  ogg_lace_table table size last ?

@@ -12,36 +12,7 @@ HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 CORE = PORT.parents[1] / "core"
 sys.path.insert(0, str(PORT))
-from avutil.local_exports import archive_exports
-
-GROUPS = {"sections": ("ffprobe_read_plan", "ffprobe_media_section", "ffprobe_mark_section", "ffprobe_resolve_sections"),
-          "read": ("ffprobe_packets",), "file": ("ffprobe_report",), "entries": ("ffprobe_entries", "ffprobe_formatter", "ffprobe_dump_format", "ffprobe_filename", "ffprobe_codec_option", "ffprobe_optional_option"),
-          "containers": ("ffprobe_tags", "ffprobe_chapters", "ffprobe_container", "ffprobe_programs", "ffprobe_groups"),
-          "records": ("ffprobe_record_packet", "ffprobe_record_frame", "ffprobe_record_subtitle", "ffprobe_record_prefix"),
-          "streams": ("ffprobe_stream_record", "ffprobe_stream_list", "ffprobe_stream_dispositions"),
-          "intervals": ("ffprobe_parse_interval", "ffprobe_seek_target", "ffprobe_intervals"),
-          "inventory": ("ffprobe_version", "ffprobe_libraries", "ffprobe_pixels", "ffprobe_error"),
-          "components": ("ffprobe_component_report",), "document": ("ffprobe_document",), "sidedata": ("ffprobe_side_packet", "ffprobe_side_frames"), "listing": ("ffprobe_list_sections",)}
-ROOTS = tuple(root for roots in GROUPS.values() for root in roots)
-WRITERS = ("default", "compact", "flat", "ini", "json", "xml")
-WRITER_ROOTS = {w: ("ffprobe_line_section", "ffprobe_line_field") for w in ("default", "ini")}
-WRITER_ROOTS.update({w: ("ffprobe_line_options", "ffprobe_line_section", "ffprobe_line_field") for w in ("compact", "flat")})
-WRITER_ROOTS.update({w: ("ffprobe_writer_" + w + "_section", "ffprobe_writer_" + w + "_field") for w in ("json","xml")})
-OBJECTS = ("fftools/ffprobe", "fftools/textformat/avtextformat") + tuple("fftools/textformat/tf_" + w for w in WRITERS)
-
-
-def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob("*.h"):
-        shutil.copyfile(header, out / header.name)
-    common = {"entries": ("sections",), "containers": ("output", "section"), "inventory": ("output", "section"),
-              "records": ("output",), "streams": ("output",), "components": ("output",), "document": ("section",),
-              "sidedata": ("sidedata_events", "sidedata_hdr", "sidedata_dovi_grain", "output")}
-    groups = [(HERE / (name + ".vive"), roots,
-               tuple(HERE / (m + ".vive") for m in (name, *common.get(name, ())))) for name, roots in GROUPS.items()]
-    groups.append((HERE / "structured.vive", WRITER_ROOTS["json"] + WRITER_ROOTS["xml"], (HERE / "structured.vive",)))
-    groups.append((HERE / "line_formats.vive", WRITER_ROOTS["compact"], (HERE / "line_formats.vive", HERE / "structured.vive")))
-    return archive_exports(out, compiler, runtime, cc, "vive_ffprobe.h", "libvive_ffprobe.a", groups)
+from upstream.packages.ffprobe import OBJECTS, library
 
 
 def build(stock, out, compiler, cc):
@@ -83,6 +54,9 @@ def build(stock, out, compiler, cc):
             command[1:1] = ["-I", overlay, "-I", out / "link", "-I", (upstream / name).parent]
             subprocess.run(command, cwd=stock, check=True)
             link[link.index(obj)] = str(built)
+        resources = ("fftools/resources/resman.o", "fftools/resources/graph.html.o", "fftools/resources/graph.css.o")
+        subprocess.run(["make", *resources], cwd=stock, check=True)
+        link.extend(arg for arg in resources if arg not in link)
         exe = out / "ffprobe"
         link[link.index("ffprobe_g")] = str(exe)
         subprocess.run([*link, archive], cwd=stock, check=True)

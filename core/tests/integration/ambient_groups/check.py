@@ -13,15 +13,19 @@ def check(native, cc):
     with tempfile.TemporaryDirectory() as temp:
         out = Path(temp)
         subprocess.run([native, "export-many", module, out, "circle_bits", "vive_circle_bits",
-                        "position_bits", "vive_position_bits", "--trust-foreign-module", module], check=True)
+                        "position_bits", "vive_position_bits", "below_bits", "vive_below_bits",
+                        "envelope_bits", "vive_envelope_bits", "--trust-foreign-module", module], check=True)
         for options in ([], ["-fno-math-errno", "-fno-signed-zeros"]):
             binary = out / "check"
             subprocess.run([cc, "-std=c11", "-O3", *options, "-I", CORE / "runtime",
-                            out / "vive_circle_bits.c", out / "vive_position_bits.c", HERE / "check.c",
+                            *sorted(out.glob("vive_*.c")), HERE / "check.c",
                             "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         for formulas, message in (("[x0, from_u32(x0)]", "conflicting scalar types"),
-                                  ("[x0, x2]", "numbered consecutively")):
+                                  ("[x0, x2]", "numbered consecutively"),
+                                  ("[x0 * (x0 < x1)]", "expected floating operands"),
+                                  ("[x0 && x1]", "expected predicate operands"),
+                                  ("[select(x0 == x1, x0, x0 < x1)]", "same scalar type")):
             source = out / "invalid.vive"
             source.write_text(f"places: word\nprivate ambient group f32.native_expr {formulas}\n"
                               "fn probe -> answer\n  return 0\n")

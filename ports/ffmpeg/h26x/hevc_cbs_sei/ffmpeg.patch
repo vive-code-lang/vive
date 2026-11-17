@@ -1,0 +1,39 @@
+--- a/configure
++++ b/configure
+@@ -244,4 +244,5 @@
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-hevc-cbs-sei use Surface for HEVC coded-bitstream SEI messages [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+@@ -2056,4 +2057,5 @@
+     libilbc
+     libjack
++    libvive_hevc_cbs_sei
+     libjxl
+     libklvanc
+@@ -7281,4 +7283,6 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_hevc_cbs_sei && { require libvive_hevc_cbs_sei vive_hevc_cbs_sei.h vive_hsei_mantissa_bits -lvive_hevc_cbs_sei;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_cbs_sei_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavcodec/cbs_h265_syntax_template.c
++++ b/libavcodec/cbs_h265_syntax_template.c
+@@ -1826,4 +1826,8 @@
+ }
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_HEVC_CBS_SEI
++#include <hevc_cbs_sei_template.h>
++#else
+ SEI_FUNC(sei_buffering_period, (CodedBitstreamContext *ctx, RWContext *rw,
+                                 H265RawSEIBufferingPeriod *current,
+@@ -2345,4 +2349,6 @@
+ }
+ 
++#endif
++
+ static int FUNC(sei)(CodedBitstreamContext *ctx, RWContext *rw,
+                      H265RawSEI *current, int prefix)

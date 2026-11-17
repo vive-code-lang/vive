@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ascii_signed.vive
+places: word
+arithmetic wrapping
+
+# A leading "da" or "dv" optionally followed by a complete signed decimal
+# index is FFmpeg's best-stream shorthand. If no decimal conversion starts,
+# the upstream scanner keeps its default index (-1).
+fn movie_default_spec text:bytes video audio -> direct kind stream
+  if text.len < 2 return 0, 0, 0
+  if text[0] != 100 return 0, 0, 0
+  type = text[1]
+  media = video
+  if type == 97
+    media = audio
+  else
+    if type != 118 return 0, 0, 0
+  next, signed_id, overflow = ascii_signed(text, 2, 10)?
+  if next == 2 return 1, media, 0xffffffffffffffff
+  if next != text.len return 0, 0, 0
+  return 1, media, signed_id

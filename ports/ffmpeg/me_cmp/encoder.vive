@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Encoder comparison metrics from FFmpeg libavcodec/me_cmp.c.
+# Copyright 2000-2001 Fabrice Bellard and 2002-2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c noescape pixel_difference first second:bytes edit block:mutbytes ctx origin pitch = vmec_diff
+extern c noescape packed_difference packed:bytes edit block:mutbytes ctx = vmec_packed_diff
+extern c noescape forward_dct edit block:mutbytes ctx = vmec_fdct
+extern c noescape absolute_sum block:bytes ctx -> score = vmec_sum
+extern c inter_mode ctx = vmec_inter_mode
+extern c escape_length ctx -> bits = vmec_escape
+extern c quantizer ctx -> scale = vmec_qscale
+extern c noescape quantize edit block:mutbytes ctx -> last = vmec_quantize
+extern c noescape coefficient_rate block:bytes ctx last escape -> bits intra = vmec_rate
+extern c noescape unquantize edit block:mutbytes ctx intra = vmec_unquantize
+extern c noescape inverse_dct edit block:mutbytes = vmec_idct
+extern c noescape reconstruct edit packed block:mutbytes ctx = vmec_add
+extern c noescape squared_error packed:bytes ctx -> distortion = vmec_sse
+
+private fn s16 src:bytes at big -> value
+  x = src.u16(big)[at]
+  if x & 32768 return x | 0xffffffffffff0000
+  return x
+
+# The last nonzero coefficient uses a different VLC table. Intra DC has
+# its own code and does not advance the first AC run.
+fn me_coefficient_bits coeff scan lengths endings dc:bytes last intra escape big -> result
+  bits, at, run = 0, 0, 0
+  if intra
+    level = s16(coeff, 0, big)?
+    bits = dc[level + 256]
+    at = 1
+  if last >> 63 return bits
+  while at <= last
+    slot = scan[at]
+    level = s16(coeff, slot * 2, big)?
+    if level != 0 || at == last
+      code = level + 64
+      if code < 128
+        index = run * 128 + code
+        if at == last
+          bits += endings[index]
+        else
+          bits += lengths[index]
+      else
+        bits += escape
+      run = 0
+    else
+      run += 1
+    at += 1
+  return bits
+
+# Modes follow the five 8x8 comparison callbacks. Rate-distortion packs
+# the reference and prediction together before reconstructing the latter.
+fn me_encoder_score first second:bytes edit block scratch:mutbytes ctx mode origin pitch big -> result
+  escape = 0
+  if mode >= 3
+    escape = escape_length(ctx)?
+  if mode == 2
+    inter_mode ctx ?
+  if mode == 4
+    for y in 0..8
+      for x in 0..8
+        at = origin + y * pitch + x
+        scratch[y * 8 + x] = first[at]
+        scratch[64 + y * 8 + x] = second[at]
+    packed_difference(scratch, edit block, ctx)?
+  else
+    pixel_difference(first, second, edit block, ctx, origin, pitch)?
+  if mode < 2
+    forward_dct(edit block, ctx)?
+    if mode == 0
+      score = absolute_sum(block, ctx)?
+      return score
+    score = 0
+    for i in 0..64
+      value = s16(block, 2 * i, big)?
+      if value >> 63
+        value = 0 - value
+      score = max(score, value)
+    return score
+  if mode == 2
+    for i in 0..128
+      scratch[i] = block[i]
+  last = quantize(edit block, ctx)?
+  if mode == 2
+    unquantize(edit block, ctx, 0)?
+    inverse_dct(edit block)?
+    score = 0
+    for i in 0..64
+      a = s16(block, 2 * i, big)?
+      b = s16(scratch, 2 * i, big)?
+      d = a - b
+      score += d * d
+    return score
+  bits, intra = coefficient_rate(block, ctx, last, escape)?
+  if mode == 3 return bits
+  if !(last >> 63)
+    unquantize(edit block, ctx, intra)?
+  reconstruct(edit scratch, edit block, ctx)?
+  distortion = squared_error(scratch, ctx)?
+  scale = quantizer(ctx)?
+  return distortion + ((bits * scale * scale * 109 + 64) >> 7)

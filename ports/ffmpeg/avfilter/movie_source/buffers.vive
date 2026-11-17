@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg movie source, after Stefano Sabatini and Victor Paesa.
+places: word
+resource DecoderBuffer raw:word
+
+extern c layout_differs host -> different = vmb_layout_differs
+extern c codec_buffer host -> status = vmb_codec_buffer
+extern c align_dimensions host width height -> aligned_width aligned_height = vmb_align_dimensions
+extern c video_buffer host width height -> raw = vmb_video_buffer
+extern c audio_buffer host samples -> raw = vmb_audio_buffer
+extern c copy_properties host raw = vmb_copy_properties
+extern c unref_decoder_frame host = vmb_unref_frame
+extern c move_to_decoder host raw = vmb_move_to_decoder
+extern c free_buffer raw = vmb_free_buffer
+extern c restore_dimensions host width height = vmb_restore_dimensions
+
+private fn install host width height take buffer:DecoderBuffer
+  unpack buffer raw
+  # FFmpeg ignores the status of the property copy and moves the new data
+  # into the caller's existing frame regardless.
+  invoke copy_properties host raw either
+  invoke unref_decoder_frame host ?
+  invoke move_to_decoder host raw ?
+  invoke free_buffer raw ?
+  invoke restore_dimensions host width height ?
+
+fn movie_get_buffer host kind video audio capabilities dr1 format out_format width height out_width out_height rate out_rate samples oom -> status
+  copy = format != out_format
+  if kind == video
+    copy |= width != out_width || height != out_height
+  if kind == audio
+    if rate != out_rate
+      copy = 1
+    else
+      different = layout_differs(host)?
+      copy |= different != 0
+  if copy || !(capabilities & dr1)
+    return codec_buffer(host)?
+  let raw aw ah, buffer:DecoderBuffer
+  if kind == video
+    invoke align_dimensions host width height aw ah ?
+    invoke video_buffer host aw ah raw else exhausted
+  else
+    if kind != audio return 0xffffffffffffffff
+    invoke audio_buffer host samples raw else exhausted
+  pack buffer raw
+  invoke install host width height buffer ?
+  return 0
+  exhausted:
+  return oom
+
+extern c stream_kind host index -> kind = vmb_stream_kind
+extern c sample_format host index -> code = vmb_format
+extern c color_space host index -> code = vmb_color_space
+extern c color_range host index -> code = vmb_color_range
+extern c sample_rate host index -> code = vmb_sample_rate
+extern c channel_layout host index -> code = vmb_channel_layout
+
+# The AVOption stream list can select any combination of pads. Stop at the
+# first refused format and leave the previously bound lists on their pads.
+fn movie_query_formats host streams video audio -> status
+  for i in 0..streams
+    kind = stream_kind(host, i)?
+    if kind == video || kind == audio
+      code = sample_format(host, i)?
+      if code >> 63 return code
+      if kind == video
+        code = color_space(host, i)?
+        if code >> 63 return code
+        code = color_range(host, i)?
+      else
+        code = sample_rate(host, i)?
+        if code >> 63 return code
+        code = channel_layout(host, i)?
+      if code >> 63 return code
+  return 0
+
+extern c set_time_base host = vmb_time_base
+extern c set_video_props host = vmb_video_props
+extern c bind_link host = vmb_bind_link
+
+fn movie_output_props host kind video -> status
+  invoke set_time_base host ?
+  if kind == video
+    invoke set_video_props host ?
+  invoke bind_link host ?
+  return 0

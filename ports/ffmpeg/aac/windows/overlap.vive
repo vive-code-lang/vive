@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+# AAC stores each short 960-point spectrum at the next 128-coefficient slot.
+fn aac_window_stride samples -> stride
+  if samples == 960 return 128
+  return samples >> 3
+
+fn copy_samples dst:mutbytes, at, src:bytes, first count
+  n = count << 2
+  a = at << 2
+  b = first << 2
+  invoke byte_copy_into src[b,n] dst[a,n] ?
+
+family AACOverlap(kind)
+  places: word
+  arithmetic wrapping
+
+  extern c noescape transform job, dst:mutbytes, src:bytes, short = ff_aac_{kind}_window_transform
+  extern c noescape mix job, dst:mutbytes, left right:bytes, window half = ff_aac_{kind}_window_mix
+
+  # The selected DSP multiplies two half-windows and writes both halves of the overlap.
+  private fn {kind}_blend job, dst:mutbytes, at, left:bytes, li, right:bytes, ri, window half
+    n = half << 2
+    a = at << 2
+    b = li << 2
+    c = ri << 2
+    width = n << 1
+    invoke mix job dst[a,width] left[b,n] right[c,n] window half ?
+
+  fn aac_window_{kind} job, input:bytes, output saved buf temp:mutbytes, samples mode previous ld low_overlap
+    bytes = samples << 2
+    if ld
+      transform job buf input 0 ?
+      if low_overlap
+        copy_samples output 0 saved 0 192 ?
+        {kind}_blend job output 192 saved 192 buf 0 1 64 ?
+        copy_samples output 320 buf 64 192 ?
+      else
+        {kind}_blend job output 0 saved 0 buf 0 0 256 ?
+      copy_samples saved 0 buf 256 256 ?
+      return
+
+    short = samples >> 3
+    half = short >> 1
+    lead = 7 * half
+    middle = samples >> 1
+    if mode == 2
+      stride = aac_window_stride(samples)?
+      width = short << 2
+      for i in 0..8
+        a = i * width
+        b = i * (stride << 2)
+        invoke transform job buf[a,width] input[b,width] 1 ?
+    else
+      invoke transform job buf[0,bytes] input[0,bytes] 0 ?
+
+    if (previous == 0 || previous == 3) && (mode == 0 || mode == 1)
+      {kind}_blend job output 0 saved 0 buf 0 0 middle ?
+    else
+      copy_samples output 0 saved 0 lead ?
+      {kind}_blend job output lead saved lead buf 0 1 half ?
+      if mode == 2
+        for i in 1..4
+          target = lead + i * short
+          a = i * short - half
+          b = i * short
+          {kind}_blend job output target buf a buf b 2 half ?
+        a = middle - half
+        {kind}_blend job temp 0 buf a buf middle 2 half ?
+        target = samples - half
+        copy_samples output target temp 0 half ?
+      else
+        target = lead + short
+        copy_samples output target buf half lead ?
+
+    tail = samples - half
+    if mode == 2
+      copy_samples saved 0 temp half half ?
+      for i in 5..8
+        target = half + (i - 5) * short
+        a = i * short - half
+        b = i * short
+        {kind}_blend job saved target buf a buf b 2 half ?
+      copy_samples saved lead buf tail half ?
+    else if mode == 1
+      copy_samples saved 0 buf middle lead ?
+      copy_samples saved lead buf tail half ?
+    else
+      copy_samples saved 0 buf middle middle ?
+
+  fn aac_eld_{kind} job, input output saved buf:mutbytes, window:bytes, n big
+    eld_reverse input n big ?
+    width = n << 2
+    invoke transform job buf[0,width] input[0,width] 0 ?
+    eld_window output saved buf window n big ?

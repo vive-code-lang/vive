@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg vf_hflip reverses each pixel group while preserving its component bytes.
+import ../../hflip.vive
+import ../../../../core/std/byte_copy.vive
+
+private map reverse_pairs reverse u16le u16le word_identity
+private map reverse_quads reverse u32le u32le word_identity
+private map reverse_sixes reverse u48le u48le word_identity
+private map reverse_octuples reverse u64le u64le word_identity
+
+private fn reverse_row(edit src:bytes, edit dst:mutbytes, edit width step:word) -> written:word
+  guard step == 1 -> original, check_two
+  check_two:
+  guard step == 2 -> pair, check_three
+  check_three:
+  guard step == 3 -> original, check_four
+  check_four:
+  guard step == 4 -> quad, check_six
+  check_six:
+  guard step == 6 -> six, check_eight
+  check_eight:
+  guard step == 8
+  invoke reverse_octuples(src, dst, written) ?
+  return
+  six:
+  invoke reverse_sixes(src, dst, written) ?
+  return
+  quad:
+  invoke reverse_quads(src, dst, written) ?
+  return
+  pair:
+  invoke reverse_pairs(src, dst, written) ?
+  return
+  original:
+  invoke hflip_row(src, dst, width, step, written) ?
+  return
+
+private fn separated(bytes stride:word)
+  let magnitude:word
+  guard stride < 0x8000000000000000 -> forward, backward
+  forward:
+  guard bytes <= stride
+  return
+  backward:
+  magnitude = 0 -% stride
+  guard bytes <= magnitude
+  return
+
+fn hflip_partition(height job jobs:word) -> first:word, stop:word
+  let tmp rem begin end:word
+  guard job < jobs
+  tmp = height *% job
+  divmod(begin, rem, tmp, jobs) ?
+  tmp = tmp +% height
+  divmod(end, rem, tmp, jobs) ?
+  first = begin
+  stop = end
+  return
+
+# The views cover the live image envelope. A caller with interleaved source
+# and output storage lends a single disjoint row at a time.
+fn hflip_slice(src:bytes, dst:mutbytes, origin:word, edit stride:word, out:word, edit pitch width step height job jobs:word) -> rows:word
+  let at first stop bytes a b done:word
+  invoke hflip_partition(height, job, jobs, first, stop) ?
+  at = first
+  guard width == 0 -> finish, size
+  size:
+  bytes = width *% step
+  guard height <= 1 -> next, pitches
+  pitches:
+  invoke separated(bytes, stride) ?
+  invoke separated(bytes, pitch) ?
+  next:
+  guard at < stop else finish
+  a = at *% stride
+  a = a +% origin
+  b = at *% pitch
+  b = b +% out
+  invoke reverse_row(src[a,bytes], dst[b,bytes], width, step, done) ?
+  drop(done)
+  at = at +% 1
+  goto next
+  finish:
+  rows = stop -% first
+  return
+
+fn hflip_palette(src:bytes, dst:mutbytes, off out:word) -> count:word
+  invoke byte_copy(src[off,1024], dst[out,1024], count) ?
+  return

@@ -469,7 +469,7 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
 def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
   | .expressionCall p formula .region => do
     let kinds ← (formula.argumentKinds p).toOption
-    guard (kinds.all (· == .fp p))
+    guard ((← formula.resultType.toOption) == .number && kinds.all (· == .fp p))
     return (p,formula)
   | _ => none
 
@@ -487,10 +487,15 @@ def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
     | .fp p => .fp p
     | _ => .word
 
-def AmbientOp.result : AmbientOp → Ty
-  | .truncI32 _ | .truncI64 _ | .truncU64 _ | .compare .. => .word
+private def expressionResult (p : IEEE.Precision) (e : IEEE.Expression) : Result Ty := do
+  return if (← e.resultType) == .predicate then .word else .fp p
+
+def AmbientOp.outputs : AmbientOp → Result (List Ty)
+  | .expression p e | .expressionCall p e _ => return [← expressionResult p e]
+  | .expressionGroup p first second rest => (first :: second :: rest).mapM (expressionResult p)
+  | .truncI32 _ | .truncI64 _ | .truncU64 _ | .compare .. => pure [.word]
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
-    .expression p _ | .expressionCall p .. | .expressionGroup p .. | .fma p | .sqrt p | .rint p => .fp p
+    .fma p | .sqrt p | .rint p => pure [.fp p]
 
 def AmbientOp.outputNames : AmbientOp → List String
   | .expressionGroup _ _ _ rest => (List.range (rest.length + 2)).map fun i => s!"result{i}"
@@ -498,7 +503,7 @@ def AmbientOp.outputNames : AmbientOp → List String
 
 def AmbientOp.signature (op : AmbientOp) : Result (List String) := do
   return ((← op.inputs).zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++
-    op.outputNames.map fun name => name ++ "?:" ++ op.result.spelling
+    (op.outputNames.zip (← op.outputs)).map fun (name, ty) => name ++ "?:" ++ ty.spelling
 
 /-- Internal native call to an independently admitted concrete worker. The
     package linker issues these only after specialization and grant checking. -/

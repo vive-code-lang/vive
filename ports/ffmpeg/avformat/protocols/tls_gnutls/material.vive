@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg GnuTLS key/certificate handling. GnuTLS owns the asymmetric operations.
+import ../tls/fingerprint.vive
+places: word
+arithmetic wrapping
+
+extern c material_read job kind -> rc = ff_vive_gnu_material_read
+extern c new_item job kind -> rc = ff_vive_gnu_new_item
+extern c material_parse job kind -> rc = ff_vive_gnu_parse
+extern c material_export job kind -> rc = ff_vive_gnu_export
+extern c private_generate job -> rc = ff_vive_gnu_private_generate
+extern c certificate_step job step -> rc = ff_vive_gnu_certificate_step
+extern c fingerprint job -> rc = ff_vive_gnu_fingerprint
+extern c material_log job event status = ff_vive_gnu_material_log
+extern c host_error kind -> rc = ff_vive_gnu_error
+extern c material_release job = ff_vive_gnu_material_release
+
+fn error_value kind -> rc
+  return host_error(kind)?
+
+fn gnutls_key_pair job -> rc
+  status = new_item(job, 0)?
+  if status >> 63 != 0
+    material_log job 2 status ?
+    return error_value(1)?
+  status = private_generate(job)?
+  if status >> 63 != 0
+    material_log job 5 status ?
+    return error_value(1)?
+  status = new_item(job, 1)?
+  if status >> 63 != 0
+    material_log job 3 status ?
+    return error_value(1)?
+  # X.509 v3, positive network-order serial, current activation and one year
+  # validity, self-issued CN=lavf, generated public key, SHA-256 signature.
+  static for step in [0,1,2,3,4,5,6,7]
+    status = certificate_step(job, step)?
+    if status >> 63 != 0
+      material_log(job, 6 + step, status)?
+      return error_value(1)?
+  return fingerprint(job)?
+
+fn url_gnutls_materials job generate -> rc
+  status = 0
+  if generate != 0
+    status = gnutls_key_pair(job)?
+    if status >> 63 != 0
+      goto done
+  else
+    static for kind in [0,1]
+      status = material_read(job, kind)?
+      if status >> 63 != 0
+        material_log job kind status ?
+        goto done
+    static for kind in [0,1]
+      status = new_item(job, kind)?
+      if status >> 63 != 0
+        material_log(job, kind + 2, status)?
+        goto done
+    static for kind in [0,1]
+      status = material_parse(job, kind)?
+      if status >> 63 != 0
+        material_log(job, kind + 14, status)?
+        goto done
+  static for kind in [0,1]
+    status = material_export(job, kind)?
+    if status >> 63 != 0
+      material_log(job, kind + 16, status)?
+      goto done
+  if generate == 0
+    status = fingerprint(job)?
+  done:
+  material_release job ?
+  return status

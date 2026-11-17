@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+fn vph_prediction job ph sps pps
+  if get_sps_temporal_mvp_enabled_flag(job, sps)?
+    if ph_temporal_mvp_enabled_flag(job, ph)? && get_pps_rpl_info_in_ph_flag(job, pps)?
+      if ref_count(ph, 1)?
+        _ = ph_collocated_from_l0_flag(job, ph)?
+      else
+        _ = infer_ph_collocated_from_l0_flag(job, ph, 1)?
+      if (get_ph_collocated_from_l0_flag(job, ph)? && (1 < ref_count(ph, 0)?)) || ((get_ph_collocated_from_l0_flag(job, ph)? == 0) && (1 < ref_count(ph, 1)?))
+        idx = if get_ph_collocated_from_l0_flag(job, ph)? then 0 else 1
+        _ = ph_collocated_ref_idx(job, ph, ref_count(ph, idx)? - 1)?
+      else
+        _ = infer_ph_collocated_ref_idx(job, ph, 0)?
+  if get_sps_mmvd_fullpel_only_enabled_flag(job, sps)?
+    _ = ph_mmvd_fullpel_only_flag(job, ph)?
+  else
+    _ = infer_ph_mmvd_fullpel_only_flag(job, ph, 0)?
+  if (get_pps_rpl_info_in_ph_flag(job, pps)? == 0) || (ref_count(ph, 1)?)
+    _ = ph_mvd_l1_zero_flag(job, ph)?
+    if get_sps_bdof_control_present_in_ph_flag(job, sps)?
+      _ = ph_bdof_disabled_flag(job, ph)?
+    else
+      _ = infer_ph_bdof_disabled_flag(job, ph, 1 - get_sps_bdof_enabled_flag(job, sps)?)?
+    if get_sps_dmvr_control_present_in_ph_flag(job, sps)?
+      _ = ph_dmvr_disabled_flag(job, ph)?
+    else
+      _ = infer_ph_dmvr_disabled_flag(job, ph, 1 - get_sps_dmvr_enabled_flag(job, sps)?)?
+  else
+    _ = infer_ph_mvd_l1_zero_flag(job, ph, 1)?
+  if get_sps_prof_control_present_in_ph_flag(job, sps)?
+    _ = ph_prof_disabled_flag(job, ph)?
+  else
+    _ = infer_ph_prof_disabled_flag(job, ph, get_sps_affine_prof_enabled_flag(job, sps)? == 0)?
+  if (get_pps_weighted_pred_flag(job, pps)? || get_pps_weighted_bipred_flag(job, pps)?) && get_pps_wp_info_in_ph_flag(job, pps)?
+    predict_weights(job, ph, sps, pps)?

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# CRI AHX frame splitting from FFmpeg's libavcodec/ahx_parser.c.
+places: word
+arithmetic wrapping
+
+# An AHX stream repeats its first four bytes at every frame. A marker split
+# across buffers yields a negative boundary understood by ff_combine_frame.
+fn mpa_parse_ahx src:bytes state header count missing -> rolling marker size split
+  word, first, bytes, i = state, header, count, 0
+  while i < src.len
+    word = ((word << 8) | src[i]) & 0xffffffff
+    bytes = (bytes + 1) & 0xffffffff
+    if bytes == 4 && !first
+      first = word
+    if bytes > 4 && !(bytes >> 31) && word == first return word, first, 0, i - 3
+    i += 1
+  return word, first, bytes, missing

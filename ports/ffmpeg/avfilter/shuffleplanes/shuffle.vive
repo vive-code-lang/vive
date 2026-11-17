@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 vf_shuffleplanes.c
+import map.vive
+import ../../../../core/std/strided_disjoint.vive
+
+resource ShuffledFrame address:word
+private foreign trusted nounwind proc descriptor c ff_vive_shuffle_desc in format:word flags?:word count?:word sx?:word sy?:word ok = flags count sx sy err =
+private foreign trusted nounwind proc append c ff_vive_shuffle_append in choices:word format:word status?:word ok = status err =
+private foreign trusted nounwind proc finish c ff_vive_shuffle_formats in choices:word status?:word ok = status err =
+private foreign trusted nounwind proc geometry c ff_vive_shuffle_geometry in job:word borrowed?:word ok = borrowed err =
+private foreign trusted nounwind proc extent c ff_vive_shuffle_extent in job:word p:word width?:word rows?:word ok = width rows err =
+private foreign trusted nounwind proc original_plane c ff_vive_shuffle_original in job:word p:word ok = err =
+private foreign trusted nounwind proc stage c ff_vive_shuffle_stage in job:word to:word from:word copy:word ok = err =
+private foreign trusted nounwind proc install c ff_vive_shuffle_install in job:word ok = err =
+private foreign trusted nounwind proc allocate c ff_vive_shuffle_alloc in job:word raw?:word ok = raw err =
+private foreign trusted nounwind proc output_plane c ff_vive_shuffle_output in job:word p:word ok = err =
+private foreign trusted nounwind proc view c ff_vive_shuffle_span in job:word output:word p:word low?:word width?:word rows?:word pitch?:word ok = low width rows pitch err =
+private foreign trusted nounwind proc pixels c ff_vive_shuffle_pixels in job:word status?:word ok = status err =
+private foreign trusted nounwind proc properties c ff_vive_shuffle_props in job:word status?:word ok = status err =
+private foreign trusted nounwind proc release c ff_vive_shuffle_free in address:word ok = err =
+private foreign trusted nounwind proc send c ff_vive_shuffle_send in job:word address:word status?:word ok = status err =
+
+fn shuffle_query(edit job a b c d exclude:word) -> status:word
+  let format map flags count x y admitted code:word
+  invoke shuffle_pack(a, b, c, d, map) ?
+  format = 0
+  next:
+  invoke descriptor(format, flags, count, x, y) else done
+  invoke shuffle_admit(map, count, flags, exclude, x, y, admitted) ?
+  guard admitted == 0 -> advance, include
+  include:
+  invoke append(job, format, code) ?
+  guard code == 0 else error
+  drop(code)
+  advance:
+  drop(flags)
+  drop(count)
+  drop(x)
+  drop(y)
+  drop(admitted)
+  format = format +% 1
+  goto next
+  error:
+  status = code
+  return
+  done:
+  invoke finish(job, status) ?
+  return
+
+fn shuffle_config(edit a b c d planes:word) -> copy:word
+  let map:word
+  invoke shuffle_pack(a, b, c, d, map) ?
+  invoke shuffle_duplicate(map, planes, copy) ?
+  return
+
+private fn remap(edit job map:word, planes:word, edit copy:word)
+  let i from borrowed width rows target_width target_rows:word
+  invoke geometry(job, borrowed) ?
+  i = 0
+  next:
+  guard i < planes else done
+  guard copy == 0 -> select, remember
+  remember:
+  invoke original_plane(job, i) ?
+  select:
+  invoke shuffle_index(map, i, from) ?
+  guard borrowed == 0 -> store, check_borrow
+  check_borrow:
+  guard i == from -> store, compare
+  compare:
+  invoke extent(job, from, width, rows) ?
+  invoke extent(job, i, target_width, target_rows) ?
+  guard target_width <= width
+  guard target_rows <= rows
+  drop(width)
+  drop(rows)
+  drop(target_width)
+  drop(target_rows)
+  store:
+  invoke stage(job, i, from, copy) ?
+  drop(from)
+  i = i +% 1
+  goto next
+  done:
+  invoke install(job) ?
+  return
+
+private fn disjoint(edit job p q output:word)
+  let dst a aw an ap b bw bn bp tail relation:word
+  dst = 1
+  invoke view(job, dst, p, a, aw, an, ap) ?
+  invoke view(job, output, q, b, bw, bn, bp) ?
+  guard bp < bw -> contiguous, separate_rows
+  contiguous:
+  tail = bn -% 1
+  tail = tail *% bp
+  bw = bw +% tail
+  bn = 1
+  separate_rows:
+  invoke byte_rows_relation(a, aw, an, ap, b, bw, bn, bp, relation) ?
+  guard relation < 2
+  return
+
+private fn check_copy(edit job:word, planes:word)
+  let p q input output original:word
+  p = 0
+  input = 0
+  output = 1
+  original = 2
+  outer:
+  guard p < planes else done
+  invoke output_plane(job, p) ?
+  q = 0
+  inner:
+  guard q < planes else advance
+  invoke disjoint(job, p, q, input) ?
+  invoke disjoint(job, p, q, original) ?
+  guard q < p else next
+  invoke disjoint(job, p, q, output) ?
+  next:
+  q = q +% 1
+  goto inner
+  advance:
+  p = p +% 1
+  goto outer
+  done:
+  return
+
+private fn destroy(take frame:ShuffledFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke release(raw) -> done, done
+  done:
+  return
+
+private fn forward(take frame:ShuffledFrame, edit job:word) -> status:word
+  let raw:word
+  unpack(frame, raw)
+  invoke send(job, raw, status) ?
+  return
+
+fn shuffle_frame(edit job:word, address:word, edit a b c d planes copy:word, nomem invalid:word) -> status:word
+  let input output:ShuffledFrame, token map raw rc:word
+  token = address
+  pack(input, token)
+  invoke shuffle_pack(a, b, c, d, map) else bad_input
+  invoke remap(job, map, planes, copy) else bad_input
+  guard copy == 0 -> reuse, fresh
+  reuse:
+  invoke forward(input, job, status) ?
+  return
+  fresh:
+  invoke allocate(job, raw) else unavailable
+  token = raw
+  pack(output, token)
+  invoke check_copy(job, planes) else bad_output
+  invoke pixels(job, rc) else bad_output
+  guard rc == 0 else failed
+  drop(rc)
+  invoke properties(job, rc) else bad_output
+  guard rc == 0 else failed
+  invoke destroy(input) -> copied, copied
+  copied:
+  invoke forward(output, job, status) ?
+  return
+  failed:
+  status = rc
+  goto denied
+  bad_output:
+  status = invalid
+  denied:
+  invoke destroy(output) -> close, close
+  unavailable:
+  status = nomem
+  goto close
+  bad_input:
+  status = invalid
+  close:
+  invoke destroy(input) -> done, done
+  done:
+  return

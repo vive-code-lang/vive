@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import config.vive
+import io.vive
+places: word
+arithmetic wrapping
+
+extern c current_block job -> type bytes extension = ff_lcss_current_block
+extern c lookup job type -> found = ff_lcss_lookup
+extern c new_payload job = ff_lcss_new_payload
+extern c dispatch job type nut size extended = ff_lcss_dispatch
+extern c tail_bits job left -> value = ff_lcss_tail
+extern c set_extension job length = ff_lcss_set_extension
+extern c set_payload_size job length = ff_lcss_set_size
+extern c get_custom_size job supplied -> size = ff_lcss_custom_size
+extern c remaining_bytes job -> bytes = ff_lcss_remaining_bytes
+extern c invalid job tag detail = ff_lcss_invalid
+extern c begin_block job index type size = ff_lcss_begin_block
+extern c finish_block job bytes = ff_lcss_finish_block
+extern c block_count job -> count = ff_lcss_count
+extern c save_writer job index = ff_lcss_save_writer
+extern c reset_writer job = ff_lcss_reset_writer
+extern c restore_trace job = ff_lcss_restore_trace
+
+private fn payload_extension job writing size written extended
+  length = extended
+  if writing == 0
+    left = 8 * size - written
+    last = tail_bits(job, left)?
+    guard last
+    zeros = 0
+    while (last & 1) == 0
+      last >>= 1
+      zeros += 1
+    length = left - 1 - zeros
+    set_extension job length ?
+  if length
+    capacity = raw_area(job, 3, (length + 7) / 8)?
+    drop(capacity)
+    index = 0
+    while length
+      width = 8
+      if length < 8
+        width = length
+      raw_element job 3 index width ?
+      length -= width
+      index += 1
+  lcss_fixed job 8 1 1 ?
+  lcss_align job 9 ?
+
+private fn process_block job writing nut
+  type, size, extension = current_block(job)?
+  known = lookup(job, type)?
+  if known == 0
+    lcss_bytes job 2 size ?
+    return
+  if writing == 0
+    new_payload job ?
+  start = position(job)?
+  dispatch job type nut size extension ?
+  pos = position(job)?
+  written = pos - start
+  if (pos & 7) != 0 || extension != 0 || written < 8 * size
+    payload_extension job writing size written extension ?
+  if writing
+    end = position(job)?
+    set_payload_size(job, (end - start) / 8)?
+
+private fn read_blocks job nut
+  k, more = 0, 1
+  while more
+    header job 7 ?
+    size = token(job, 6, 3, 0, 7, 0)?
+    type = token(job, 7, 5, 0, 31, 0)?
+    if size == 6
+      invalid job 1 size ?
+      fail
+    if size == 7
+      size = get_custom_size(job, 0)?
+    left = remaining_bytes(job)?
+    if size > left
+      invalid job 2 size ?
+      fail
+    begin_block job k type size ?
+    process_block job 0 nut ?
+    finish_block job size ?
+    more = more_data(job)?
+    k += 1
+
+private fn write_blocks job nut
+  count = block_count(job)?
+  k = 0
+  while k < count
+    save_writer job k ?
+    pass = 0
+    while pass < 2
+      reset_writer job ?
+      type, size, ext = current_block(job)?
+      drop(ext)
+      coded = size
+      if coded >= 6
+        coded = 7
+      size_tag = token(job, 6, 3, 0, 7, coded)?
+      drop(size_tag)
+      kind_tag = token(job, 7, 5, 0, 31, type)?
+      drop(kind_tag)
+      if coded == 7
+        used = get_custom_size(job, size)?
+        drop(used)
+      process_block job 1 nut else restore_on_failure
+      restore_trace job ?
+      pass += 1
+    k += 1
+  return
+  restore_on_failure:
+  restore_trace job ?
+  fail
+
+fn lcss_nal job writing outer_type
+  if outer_type == 28
+    header job 8 ?
+  else
+    header job 9 ?
+  lcss_fixed job 0 1 0 ?
+  lcss_fixed job 1 1 1 ?
+  type = lcs_nal_nal_unit_type(job, 5)?
+  if type != 28 && type != 29
+    invalid job 0 type ?
+    fail
+  skip_nal_reserved_flag job 9 ?
+  if writing
+    write_blocks job type ?
+  else
+    read_blocks job type ?
+  lcss_fixed job 3 1 1 ?
+  lcss_align job 4 ?

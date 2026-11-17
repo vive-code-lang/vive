@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c choose_lists job local = ff_vvsh_lists
+extern c entries job side -> count = ff_vvsh_entries
+extern c weights job = ff_vvsh_weights
+extern c reference_error job kind value = ff_vvsh_error
+
+private fn active_lists job slice count0 count1 -> ref0 ref1
+  if (slice != 2 && 1 < count0) || (slice == 0 && 1 < count1)
+    override = code_sh_num_ref_idx_active_override_flag(job)?
+    if override
+      sides = if slice == 0 then 2 else 1
+      i = 0
+      while i < sides
+        count = if i == 0 then count0 else count1
+        if 1 < count
+          code_sh_num_ref_idx_active_minus1 job i 0 14 _ ?
+        else
+          infer_sh_num_ref_idx_active_minus1 job i 0 _ ?
+        i += 1
+  else
+    override = infer_sh_num_ref_idx_active_override_flag(job, 1)?
+  side = 0
+  while side < 2
+    if slice == 0 || (slice == 1 && side == 0)
+      if override
+        n = sh_num_ref_idx_active_minus1(job, side)?
+        n = (n + 1) & 255
+      else
+        n = pps_num_ref_idx_default_active_minus1(job, side)?
+        limit = if side == 0 then count0 else count1
+        n = min(n + 1, limit)
+      set_num_ref_idx_active job side n ?
+      if n == 0
+        reference_error job 4 side ?
+        fail
+    else
+      set_num_ref_idx_active job side 0 ?
+    side += 1
+  a = num_ref_idx_active(job, 0)?
+  b = num_ref_idx_active(job, 1)?
+  return a, b
+
+private fn collocated job pic_lists slice count0 count1
+  mvp = ph_temporal_mvp_enabled_flag(job)?
+  if mvp == 0
+    return
+  if pic_lists
+    if slice == 0
+      side = ph_collocated_from_l0_flag(job)?
+    else
+      side = 1
+    infer_sh_collocated_from_l0_flag job side _ ?
+    idx = ph_collocated_ref_idx(job)?
+    infer_sh_collocated_ref_idx job idx _ ?
+  else
+    if slice == 0
+      from_l0 = code_sh_collocated_from_l0_flag(job)?
+    else
+      from_l0 = infer_sh_collocated_from_l0_flag(job, 1)?
+    options = if from_l0 then count0 else count1
+    if 1 < options
+      last = options - 1
+      code_sh_collocated_ref_idx job 0 last _ ?
+    else
+      infer_sh_collocated_ref_idx job 0 _ ?
+
+fn vvsh_inter job slice nal
+  from_ph = pps_rpl_info_in_ph_flag(job)?
+  idr_lists = sps_idr_rpl_present_flag(job)?
+  local = from_ph == 0 && ((nal != 7 && nal != 8) || idr_lists != 0)
+  choose_lists job local ?
+  count0 = entries(job, 0)?
+  count1 = entries(job, 1)?
+  ref0, ref1 = active_lists(job, slice, count0, count1)?
+  if slice == 2
+    return
+  cabac = pps_cabac_init_present_flag(job)?
+  if cabac
+    code_sh_cabac_init_flag job _ ?
+  else
+    infer_sh_cabac_init_flag job 0 _ ?
+  collocated job from_ph slice ref0 ref1 ?
+  pic_weights = pps_wp_info_in_ph_flag(job)?
+  if pic_weights == 0
+    single = pps_weighted_pred_flag(job)?
+    double = pps_weighted_bipred_flag(job)?
+    if (slice == 1 && single != 0) || (slice == 0 && double != 0)
+      weights job ?

@@ -5,7 +5,7 @@ bool ff_vive_listing_string(uint64_t address) { fputs((const char *)(uintptr_t)a
 bool ff_vive_listing_info(uint64_t id, uint64_t *flags, uint64_t *name, uint64_t *unique)
 { *flags=sections[id].flags; *name=(uintptr_t)sections[id].name; *unique=(uintptr_t)sections[id].unique_name; return true; }
 
-static int ff_vive_probe_filename_option(char **slot, const char *arg, const char *kind)
+static int ff_vive_probe_filename_option(const char **slot, const char *arg, const char *kind)
 {
     uint64_t action;
     av_assert0(vive_ffprobe_filename((const uint8_t *)arg,strlen(arg),*slot != NULL,&action));

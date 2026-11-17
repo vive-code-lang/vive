@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c open_bits job -> status = ff_vive_lcbs_open_bits
+extern c make_content job -> status = ff_vive_lcbs_make_content
+extern c read_syntax job -> status count = ff_vive_lcbs_read
+extern c block_type job index -> kind = ff_vive_lcbs_read_type
+extern c borrow_encoded job index = ff_vive_lcbs_borrow_encoded
+extern c write_syntax job -> status = ff_vive_lcbs_write
+extern c unknown_type job = ff_vive_lcbs_unknown
+
+fn lcbs_is_picture kind
+  guard kind == 28 || kind == 29
+
+private fn retain_encoded job index
+  kind = block_type(job, index)?
+  if kind == 3
+    borrow_encoded job index ?
+
+fn lcbs_read_unit job kind unsupported oom -> result
+  opened = open_bits(job)?
+  if (opened >> 63) != 0
+    return opened
+  allocated = make_content(job)?
+  if (allocated >> 63) != 0
+    return allocated
+  lcbs_is_picture kind else other
+  status, count = read_syntax(job)?
+  if (status >> 63) != 0
+    return status
+  index = 0
+  while index < count
+    retain_encoded job index else no_memory
+    index += 1
+  return 0
+  no_memory:
+  return oom
+  other:
+  return unsupported
+
+fn lcbs_write_unit job kind unsupported -> result
+  lcbs_is_picture kind else other
+  error = write_syntax(job)?
+  if (error >> 63) != 0
+    return error
+  return 0
+  other:
+  unknown_type job ?
+  return unsupported

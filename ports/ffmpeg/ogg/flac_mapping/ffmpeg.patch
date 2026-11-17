@@ -21,13 +21,16 @@
  enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
 --- a/libavformat/oggparseflac.c
 +++ b/libavformat/oggparseflac.c
-@@ -19,4 +19,5 @@
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
   */
  
 +#include "config.h"
  #include <stdlib.h>
  #include "libavcodec/avcodec.h"
-@@ -31,4 +32,7 @@
+ #include "libavcodec/bytestream.h"
+@@ -30,6 +31,9 @@
+ #define OGG_FLAC_MAGIC "\177FLAC"
  #define OGG_FLAC_MAGIC_SIZE sizeof(OGG_FLAC_MAGIC)-1
  
 +#if CONFIG_LIBVIVE_OGG_FLAC
@@ -35,10 +38,21 @@
 +#else
  static int
  flac_header (AVFormatContext * s, int idx)
-@@ -157,4 +161,6 @@
+ {
+@@ -156,6 +160,11 @@
+     return ret;
  }
  
 +#endif
 +
++#if CONFIG_LIBVIVE_OGG_FLAC
++#include <flac_registry.h>
++#else
  const struct ogg_codec ff_flac_codec = {
      .magic = OGG_FLAC_MAGIC,
+     .magicsize = OGG_FLAC_MAGIC_SIZE,
+@@ -170,3 +179,4 @@
+     .header = old_flac_header,
+     .nb_header = 0,
+ };
++#endif

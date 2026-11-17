@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import wire.vive
+places: word
+arithmetic wrapping
+
+extern c nal_trim job index -> size = ff_vive_cbs_nal_trim
+extern c discard_empty job = ff_vive_cbs_discard
+extern c append_nal job index size -> status = ff_vive_cbs_append
+extern c unit_size job index -> size = ff_vive_cbs_unit_size
+extern c unit_info job index -> kind padding = ff_vive_cbs_unit_info
+extern c allocate job size = ff_vive_cbs_allocate
+extern c warn_padding job = ff_vive_cbs_warn_padding
+extern c set_padding job padding = ff_vive_cbs_set_padding
+extern c write_unit job index at room extra -> written = ff_vive_cbs_write_unit
+extern c resize job size -> status = ff_vive_cbs_resize
+extern c zero_padding job at size = ff_vive_cbs_zero_padding
+extern c create_ref job size = ff_vive_cbs_create_ref
+extern c release job = ff_vive_cbs_release
+extern c publish job size = ff_vive_cbs_publish
+
+private fn add job index -> result
+  size = nal_trim(job, index)?
+  if size == 0
+    discard_empty job ?
+    return 0
+  result = append_nal(job, index, size)?
+
+fn cbs_add_units job count -> result
+  index = 0
+  loop:
+  guard index < count else done
+  error = add(job, index)?
+  if (error >> 63) != 0
+    return error
+  drop(error)
+  index += 1
+  goto loop
+  done:
+  return 0
+
+private fn write_one job codec index at capacity count -> written
+  kind, padding = unit_info(job, index)?
+  if padding
+    if index + 1 == count
+      set_padding job padding ?
+    else
+      warn_padding job ?
+  extra = cbs_zero_byte(codec, kind, index)?
+  room = capacity - at
+  written = write_unit(job, index, at, room, extra)?
+
+fn cbs_assemble job count codec pad oom -> result
+  capacity = i = 0
+  measure:
+  guard i < count else reserve
+  size = unit_size(job, i)?
+  capacity += 4 + (size * 3) / 2
+  drop(size)
+  i += 1
+  goto measure
+  reserve:
+  allocation = capacity + pad
+  allocate job allocation else no_memory
+  at = index = 0
+  write:
+  guard index < count else seal
+  written = write_one(job, codec, index, at, capacity, count)?
+  at += written
+  drop(written)
+  index += 1
+  goto write
+  seal:
+  final = at + pad
+  status = resize(job, final)?
+  if status
+    return status
+  zero_padding job at pad ?
+  create_ref job final else no_ref
+  publish job at ?
+  return 0
+  no_ref:
+  release job ?
+  no_memory:
+  return oom

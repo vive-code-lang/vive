@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The native AVOption values have a documented domain of 0..3.
+fn shuffle_pack(a b c d:word) -> map:word
+  let upper:word
+  shl(map, b, 2)
+  map = map | a
+  shl(upper, c, 4)
+  map = map | upper
+  shl(upper, d, 6)
+  map = map | upper
+  return
+
+fn shuffle_index(map i:word) -> from:word
+  let shift:word
+  shl(shift, i, 1)
+  shr(from, map, shift)
+  from = from & 3
+  return
+
+private fn chroma(i:word) -> colored:word
+  colored = i -% 1
+  guard colored < 2 -> yes, no
+  yes:
+  colored = 1
+  return
+  no:
+  colored = 0
+  return
+
+fn shuffle_admit(edit map:word, planes flags exclude xshift yshift:word) -> accepted:word
+  let i from mask subsampled input output:word
+  mask = flags & exclude
+  guard mask == 0 else reject
+  subsampled = xshift | yshift
+  i = 0
+  loop:
+  guard i < 4 else admit
+  invoke shuffle_index(map, i, from) ?
+  guard from < planes else reject
+  guard subsampled == 0 -> next, compare
+  compare:
+  invoke chroma(from, input) ?
+  invoke chroma(i, output) ?
+  guard input == output else reject
+  drop(input)
+  drop(output)
+  next:
+  drop(from)
+  i = i +% 1
+  goto loop
+  admit:
+  accepted = 1
+  return
+  reject:
+  accepted = 0
+  return
+
+fn shuffle_duplicate(edit map:word, planes:word) -> copy:word
+  let used bit seen from i:word
+  used = 0
+  i = 0
+  next:
+  guard i < planes else unique
+  invoke shuffle_index(map, i, from) ?
+  shl(bit, 1, from)
+  seen = used & bit
+  guard seen == 0 else duplicate
+  used = used | bit
+  drop(from)
+  i = i +% 1
+  goto next
+  unique:
+  copy = 0
+  return
+  duplicate:
+  copy = 1
+  return

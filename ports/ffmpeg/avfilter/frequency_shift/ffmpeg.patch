@@ -1,0 +1,53 @@
+--- a/configure
++++ b/configure
+@@ -258,4 +258,5 @@
+   --enable-libopencv       enable video filtering via libopencv [no]
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
++  --enable-libvive-frequency-shift use checked frequency and phase shifters [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
+   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
+@@ -2068,4 +2069,5 @@
+     libopencolorio
+     libopenh264
++    libvive_frequency_shift
+     libopenjpeg
+     libopenmpt
+@@ -7342,4 +7344,6 @@
+ enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
+ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
++enabled libvive_frequency_shift && { require libvive_frequency_shift frequency_shift.h vive_shift_coefficients -lvive_frequency_shift $libm_extralibs;
++                                     avfilter_extralibs="$avfilter_extralibs libvive_frequency_shift_extralibs"; }
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
+--- a/libavfilter/af_afreqshift.c
++++ b/libavfilter/af_afreqshift.c
+@@ -42,4 +42,8 @@
+     int64_t in_samples;
+ 
++#if CONFIG_LIBVIVE_FREQUENCY_SHIFT
++    AVFrame *history;
++    int frequency;
++#else
+     AVFrame *i1, *o1;
+     AVFrame *i2, *o2;
+@@ -48,4 +52,5 @@
+                            int channel,
+                            AVFrame *in, AVFrame *out);
++#endif
+ } AFreqShift;
+ 
+@@ -54,4 +59,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_FREQUENCY_SHIFT
++#include "frequency_shift_adapter.h"
++#else
+ #define PFILTER(name, type, sin, cos, cc)                     \
+ static void pfilter_channel_## name(AVFilterContext *ctx,     \
+@@ -346,4 +354,6 @@
+ }
+ 
++#endif
++
+ #define OFFSET(x) offsetof(AFreqShift, x)
+ #define FLAGS AV_OPT_FLAG_AUDIO_PARAM|AV_OPT_FLAG_FILTERING_PARAM|AV_OPT_FLAG_RUNTIME_PARAM

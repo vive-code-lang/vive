@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2013 Paul B Mahol
+import control.vive
+
+resource ExtractPad address:word
+private foreign trusted nounwind proc candidate c ff_vive_extract_candidate in ctx:word index:word depth?:word be?:word ok = depth be err =
+private foreign trusted nounwind proc link_input c ff_vive_extract_formats_input in ctx:word be:word code?:word ok = code err =
+private foreign trusted nounwind proc link_alpha c ff_vive_extract_formats_alpha in ctx:word code?:word ok = code err =
+private foreign trusted nounwind proc link_output c ff_vive_extract_formats_output in ctx:word index:word token:word code?:word ok = code err =
+
+fn extract_query(edit ctx:word, inputs attached outputs again:word) -> code:word
+  let depth be next_depth next_be ret gray i:word
+  guard inputs == 0 -> retry, first
+  first:
+  i = 0
+  invoke candidate(ctx, i, depth, be) ?
+  guard attached == 0 -> install, scan
+  install:
+  invoke link_input(ctx, be, ret) ?
+  guard ret == 0 else failure
+  drop(ret)
+  scan:
+  i = 1
+  next:
+  guard i < inputs else resolved
+  invoke candidate(ctx, i, next_depth, next_be) ?
+  guard next_depth == depth else retry
+  guard next_be == be else retry
+  drop(next_depth)
+  drop(next_be)
+  i = i +% 1
+  goto next
+  resolved:
+  invoke extract_gray(depth, be, gray) ?
+  invoke link_alpha(ctx, ret) ?
+  guard ret == 0 else failure
+  drop(ret)
+  i = 0
+  output:
+  guard i < outputs else done
+  invoke link_output(ctx, i, gray, ret) ?
+  guard ret == 0 else failure
+  drop(ret)
+  i = i +% 1
+  goto output
+  done:
+  code = 0
+  return
+  retry:
+  code = again
+  return
+  failure:
+  code = ret
+  return
+
+private foreign trusted nounwind proc alpha_map c ff_vive_extract_alpha_init in ctx:word mask:word index:word ok = err =
+private foreign trusted nounwind proc name c ff_vive_extract_name in ctx:word address?:word ok = address err =
+private foreign trusted nounwind proc append c ff_vive_extract_append in ctx:word plane:word address:word status?:word ok = status err =
+
+# FFmpeg takes the allocated pad name on success and append failure alike.
+private fn publish_pad(take pad:ExtractPad, edit ctx plane:word) -> status:word
+  let address:word
+  unpack(pad, address)
+  invoke append(ctx, plane, address, status) ?
+  return
+
+fn extract_init(edit ctx:word, alpha:word, edit requested:word, nomem:word) -> status:word
+  let plane mask bit address raw:word, pad:ExtractPad, ret:word
+  guard alpha == 0 -> dynamic, fixed
+  fixed:
+  invoke alpha_map(ctx, 8, 3) ?
+  goto done
+  dynamic:
+  invoke extract_mask(requested, mask) ?
+  plane = 0
+  next:
+  guard plane < 4 else done
+  shl(bit, 1, plane)
+  bit = bit & mask
+  guard bit == 0 -> advance, create
+  create:
+  invoke name(ctx, address) else unavailable
+  raw = address
+  pack(pad, raw)
+  invoke publish_pad(pad, ctx, plane, ret) ?
+  guard ret == 0 else error
+  drop(ret)
+  drop(address)
+  advance:
+  plane = plane +% 1
+  goto next
+  done:
+  status = 0
+  return
+  unavailable:
+  status = nomem
+  return
+  error:
+  status = ret
+  return
+
+private foreign trusted nounwind proc layout c ff_vive_extract_layout in ctx:word unit:word step:word packed:word ret?:word ok = ret err =
+private foreign trusted nounwind proc rgba c ff_vive_extract_rgba in ctx:word map?:word ok = map err =
+private foreign trusted nounwind proc map_at c ff_vive_extract_map in ctx:word slot:word old?:word ok = old err =
+private foreign trusted nounwind proc set_map c ff_vive_extract_set_map in ctx:word slot:word physical:word ok = err =
+private foreign trusted nounwind proc explain c ff_vive_extract_unavailable in ctx:word ok = err =
+
+fn extract_input(edit ctx requested rgb alpha count planar depth bits:word, invalid:word) -> result:word
+  let allowed unit step packed ret map old i shifted:word
+  invoke extract_config(requested, rgb, alpha, count, planar, depth, bits, allowed, unit, step, packed) ?
+  guard allowed == 0 -> denied, install
+  install:
+  invoke layout(ctx, unit, step, packed, ret) ?
+  guard ret == 0 else error
+  guard rgb == 0 -> done, remap
+  remap:
+  invoke rgba(ctx, map) ?
+  i = 0
+  next:
+  guard i < 4 else done
+  invoke map_at(ctx, i, old) ?
+  shifted = old *% 8
+  shr(shifted, map, shifted)
+  shifted = shifted & 255
+  invoke set_map(ctx, i, shifted) ?
+  drop(old)
+  i = i +% 1
+  goto next
+  done:
+  result = 0
+  return
+  error:
+  result = ret
+  return
+  denied:
+  invoke explain(ctx) ?
+  result = invalid
+  return

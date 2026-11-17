@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/rmsipr.c, nibble groups in one RealMedia superpacket.
+places: word
+arithmetic wrapping
+
+private table rm_sipr_swaps u8
+  0 63  1 22  2 44  3 90  5 81  7 31  8 86  9 58
+  10 36  12 68  13 39  14 73  15 53  16 69  17 57  19 88
+  20 34  21 71  24 46  25 94  26 54  28 75  29 50  32 70
+  33 92  35 74  38 85  40 56  42 87  43 65  45 59  48 79
+  49 93  51 89  55 95  61 76  67 83  77 80
+end
+
+fn rm_sipr_reorder buf:mutbytes
+  width = buf.len / 48
+  pair = 0
+  while pair < 76
+    left = width * rm_sipr_swaps[pair]
+    right = width * rm_sipr_swaps[pair + 1]
+    end = left + width
+    while left < end
+      a, b = left >> 1, right >> 1
+      shift_a, shift_b = (left & 1) << 2, (right & 1) << 2
+      x = (buf[a] >> shift_a) & 15
+      y = (buf[b] >> shift_b) & 15
+      buf[b] = (x << shift_b) | (buf[b] & (15 << (4 ^ shift_b)))
+      buf[a] = (y << shift_a) | (buf[a] & (15 << (4 ^ shift_a)))
+      left += 1
+      right += 1
+    pair += 2

@@ -3,6 +3,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from avutil.local_exports import archive_exports
+from ogg.codecs.registration import write_registration
 from . import Package
 
 
@@ -11,6 +12,7 @@ CALLBACKS = tuple("ogg_flac_mapping_" + name for name in ("header", "packet", "l
 
 
 def library(out, native, cc, runtime):
+    write_registration(native, HERE.parent / "codecs/registration.vive", out, ("flac",))
     header = "vive_ogg_flac.h"
     for name in (header, "ogg_flac_adapter.h"):
         copyfile(HERE / name, out / name)

@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import eld.vive
+import overlap.vive
+instantiate AACOverlap(fixed)
+
+places: word
+arithmetic wrapping
+
+fn eld_neg value -> out
+  return (0 - value) & 0xffffffff
+
+fn eld_scale value odd -> out
+  scaled = value << 1
+  if odd return scaled & 0xffffffff
+  return (0 - scaled) & 0xffffffff
+
+private fn q31 a b -> value
+  let x y scaled:word
+  sext x a 32
+  sext y b 32
+  product = x * y + 0x40000000
+  sar scaled product 31 64
+  return scaled
+
+fn eld_mix3 a wa b wb c wc -> out
+  ca = q31(a, wa)?
+  cb = q31(b, wb)?
+  cc = q31(c, wc)?
+  return (ca + cb + cc) & 0xffffffff
+
+fn eld_mix4 a wa b wb c wc d wd -> out
+  sum = eld_mix3(a, wa, b, wb, c, wc)?
+  cd = q31(d, wd)?
+  return (sum + cd) & 0xffffffff
+
+private fn clip_plane pcm:mutbytes, count big
+  for i in 0..count
+    value = get_sample(pcm, i, big)?
+    biased = value ^ 0x80000000
+    if biased < 0x7f000000
+      sample = 0x80008000
+    else if biased > 0x80fffeff
+      sample = 0x7fffffff
+    else
+      sample = ((value << 7) + 0x8000) & 0xffffffff
+    set_sample pcm i big sample ?
+
+fn aac_clip_output left right:mutbytes, count kind ps big
+  clip_plane left count big ?
+  if kind == 1 || (kind == 0 && ps == 1)
+    clip_plane right count big ?

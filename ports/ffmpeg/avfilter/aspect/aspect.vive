@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavfilter/vf_aspect.c, Copyright (c) 2010 Bobby Bingham.
+import ../../avutil/rational/float.vive
+
+# FFmpeg's display ratio for diagnostic output uses wide signed products.
+private fn aspect_display(n d w h:word) -> dn:word, dd:word
+  let num den exact:word
+  guard n == 0 -> dimensions, denominator
+  denominator:
+  guard d == 0 -> dimensions, multiply
+  multiply:
+  num = n *% w
+  den = d *% h
+  goto reduce
+  dimensions:
+  num = w
+  den = h
+  reduce:
+  invoke av_reduce(num, den, 2147483647, dn, dd, exact) ?
+  return
+
+# Keep the link and frame values distinct. setdar=0 publishes a square-pixel
+# link but leaves the previous per-frame SAR in its private context.
+fn aspect_plan(mode:word, edit w h oldn oldd:word, prevn prevd:word, edit n d:word) -> linkn:word, linkd:word, framen:word, framed:word, olddarn:word, olddard:word, newdarn:word, newdard:word
+  let num den exact oldn_out oldd_out dn dd ln ld fn fd:word
+  guard n < 0x8000000000000000
+  guard 0 < d
+  guard d < 0x8000000000000000
+  invoke aspect_display(oldn, oldd, w, h, oldn_out, oldd_out) ?
+  guard mode == 0 -> setsar, setdar
+  setsar:
+  ln = n
+  ld = d
+  fn = n
+  fd = d
+  invoke aspect_display(n, d, w, h, dn, dd) ?
+  goto publish
+  setdar:
+  guard n == 0 -> unknown, convert
+  unknown:
+  ln = 1
+  ld = 1
+  fn = prevn
+  fd = prevd
+  dn = w
+  dd = h
+  goto publish
+  convert:
+  # Multiply in full width before reducing; valid positive int fields fit i64.
+  num = n *% h
+  den = d *% w
+  invoke av_reduce(num, den, 2147483647, ln, ld, exact) ?
+  fn = ln
+  fd = ld
+  dn = n
+  dd = d
+  publish:
+  linkn = ln
+  linkd = ld
+  framen = fn
+  framed = fd
+  olddarn = oldn_out
+  olddard = oldd_out
+  newdarn = dn
+  newdard = dd
+  return
+
+# Convert a decimal with at most fifteen digits by dividing exact integers.
+# FFmpeg's general expression engine handles other numeric spellings.
+private fn aspect_decimal(src:bytes, at:word) -> endat:word, bits:word
+  let size pos byte digit num scale digits dot:word, x y:f64
+  size = src.len
+  pos = at
+  num = 0
+  scale = 1
+  digits = 0
+  dot = 0
+  scan:
+  guard pos < size -> read, finish
+  read:
+  byte = src[pos]
+  guard byte == 46 -> point, bounds
+  point:
+  guard dot == 0
+  dot = 1
+  goto advance
+  bounds:
+  guard byte < 48 -> finish, upper
+  upper:
+  guard byte <= 57 -> append, finish
+  append:
+  guard digits < 15
+  digit = byte -% 48
+  num = num *% 10
+  num = num +% digit
+  digits = digits +% 1
+  guard dot == 0 -> advance, fractional
+  fractional:
+  scale = scale *% 10
+  advance:
+  pos = pos +% 1
+  goto scan
+  finish:
+  guard 0 < digits
+  fp.of_word(x, num)
+  fp.of_word(y, scale)
+  fp.div(x, x, y)
+  fp.bits(bits, x)
+  endat = pos
+  return
+
+# Names are packed big-endian ASCII, up to the four-byte hsub/vsub names.
+private fn aspect_variable(src:bytes, at w h sn sd cw ch:word) -> endat:word, bits:word
+  let size pos byte name shift factor:word, x y a sar:f64
+  size = src.len
+  pos = at
+  name = 0
+  scan:
+  guard pos < size -> read, dispatch
+  read:
+  byte = src[pos]
+  guard byte < 97 -> dispatch, upper
+  upper:
+  guard byte <= 122 -> append, dispatch
+  append:
+  guard name < 0x1000000
+  shl(name, name, 8)
+  name = name +% byte
+  pos = pos +% 1
+  goto scan
+  dispatch:
+  guard name == 119 -> width, test_h
+  test_h:
+  guard name == 104 -> height, test_chroma
+  test_chroma:
+  guard name == 0x68737562 -> hsub, test_vsub
+  test_vsub:
+  guard name == 0x76737562 -> vsub, ratios
+  hsub:
+  shift = cw
+  goto power
+  vsub:
+  shift = ch
+  power:
+  shl(factor, 1, shift)
+  fp.of_word(x, factor)
+  goto done
+  width:
+  fp.of_word(x, w)
+  goto done
+  height:
+  fp.of_word(x, h)
+  goto done
+  ratios:
+  fp.of_word(x, w)
+  fp.of_word(y, h)
+  fp.div(a, x, y)
+  guard name == 97 -> aspect, sample
+  aspect:
+  fp.bits(bits, a)
+  goto publish
+  sample:
+  guard sn == 0 -> square, declared
+  square:
+  fp.of_word(sar, 1)
+  goto choose
+  declared:
+  guard sn < 0x8000000000000000
+  guard 0 < sd
+  guard sd < 0x8000000000000000
+  fp.of_word(x, sn)
+  fp.of_word(y, sd)
+  fp.div(sar, x, y)
+  choose:
+  guard name == 0x736172 -> sample_ratio, display_ratio
+  sample_ratio:
+  fp.bits(bits, sar)
+  goto publish
+  display_ratio:
+  guard name == 0x646172
+  fp.mul(x, a, sar)
+  done:
+  fp.bits(bits, x)
+  publish:
+  endat = pos
+  return
+
+private fn aspect_atom(edit src:bytes, at:word, edit w h sn sd cw ch:word) -> endat:word, bits:word
+  let pos token sign:word
+  pos = at
+  token = src[pos]
+  sign = 0
+  guard token == 45 -> negative, plus
+  negative:
+  sign = 0x8000000000000000
+  goto skip
+  plus:
+  guard token == 43 -> skip, classify
+  skip:
+  pos = pos +% 1
+  token = src[pos]
+  classify:
+  guard token < 97 -> decimal, variable
+  decimal:
+  invoke aspect_decimal(src, pos, endat, bits) ?
+  goto signed
+  variable:
+  invoke aspect_variable(src, pos, w, h, sn, sd, cw, ch, endat, bits) ?
+  signed:
+  bits = bits ^ sign
+  return
+
+# Evaluate one signed atom or a single arithmetic operation. Unsupported
+# AVExpr syntax and exceptional values return through the upstream parser.
+fn aspect_expr(edit src:bytes, edit w h sn sd cw ch max:word) -> n:word, d:word
+  let size pos next left right op mag result:word, x y z:f64
+  size = src.len
+  invoke aspect_atom(src, 0, w, h, sn, sd, cw, ch, pos, left) ?
+  guard pos == size -> atom, operation
+  atom:
+  result = left
+  goto finite
+  operation:
+  op = src[pos]
+  pos = pos +% 1
+  invoke aspect_atom(src, pos, w, h, sn, sd, cw, ch, next, right) ?
+  guard next == size
+  fp.from_bits(x, left)
+  fp.from_bits(y, right)
+  guard op == 43 -> add, test_minus
+  test_minus:
+  guard op == 45 -> subtract, test_multiply
+  test_multiply:
+  guard op == 42 -> multiply, divide
+  add:
+  fp.add(z, x, y)
+  goto encode
+  subtract:
+  fp.sub(z, x, y)
+  goto encode
+  multiply:
+  fp.mul(z, x, y)
+  goto encode
+  divide:
+  guard op == 47
+  mag = right & 0x7fffffffffffffff
+  guard 0 < mag
+  fp.div(z, x, y)
+  encode:
+  fp.bits(result, z)
+  finite:
+  mag = result & 0x7fffffffffffffff
+  guard mag < 0x7ff0000000000000
+  invoke av_d2q(result, max, n, d) ?
+  return

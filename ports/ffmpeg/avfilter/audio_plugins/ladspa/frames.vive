@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg LADSPA host. Copyright (c) 2013 Paul B Mahol and 2011 Mina Nagy Zaki.
+import ../host.vive
+import ../../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+extern c frame_state host input -> samples writable inputs outputs handles controls trim pad broken latency = vlad_frame_state
+extern c allocate host samples -> frame = vlad_frame
+extern c input_silence host samples -> frame = vlad_input_silence
+extern c free_frame raw = vlad_free
+extern c copy_props host input output = vlad_copy_props
+extern c bind_audio host handle direction port frame channel = vlad_bind_audio
+extern c run_plugin host handle samples = vlad_run
+extern c measure_latency host -> samples = vlad_find_latency
+extern c set_latency host samples = vlad_set_latency
+extern c report_control host ctl source = vlad_report_control
+extern c remember host frame -> status = vlad_remember
+extern c recalled host -> pts samples status = vlad_recall
+extern c trim_state host -> trim = vlad_trim
+extern c set_trim host trim = vlad_set_trim
+extern c output_info host output -> channels pts rate num den next_in next_out = vlad_output_info
+extern c shift output channel skip kept = vlad_shift
+extern c set_size output samples = vlad_size
+extern c stamp host frame pts next_in next_out = vlad_stamp
+extern c forward host raw -> result = vlad_send
+extern c ask_input host -> result = vlad_ask
+extern c request_state host -> effect rate block pts duration pad starting outputs controls = vlad_request_state
+extern c start_padding host raw before pts = vlad_padding
+extern c source_stamp host raw rate pts next = vlad_source_stamp
+
+resource LadspaFrame raw:word
+
+private fn discard take frame:LadspaFrame
+  unpack frame raw
+  invoke free_frame raw either
+
+private fn deliver host take frame:LadspaFrame -> status
+  unpack frame raw
+  invoke forward host raw status ?
+
+fn ladspa_shift_plane data:mutbytes offset samples
+  source = offset << 2
+  length = samples << 2
+  byte_move(edit data, source, 0, length)?
+
+private fn process_block host input output count inputs outputs handles controls latency
+  for h in 0..handles
+    for i in 0..inputs
+      plane = i
+      if 1 < handles
+        plane = h
+      invoke bind_audio host h 0 i input plane ?
+    for o in 0..outputs
+      plane = o
+      if 1 < handles
+        plane = h
+      invoke bind_audio host h 1 o output plane ?
+    invoke run_plugin host h count ?
+    if !h && latency
+      invoke measure_latency host amount ?
+      invoke set_latency host amount ?
+      drop amount
+  for ctl in 0..controls
+    invoke report_control host ctl 0 ?
+
+private fn finish_output host out samples take frame:LadspaFrame -> status
+  let in_duration out_duration
+  invoke trim_state host remaining else bug
+  invoke output_info host out channels pts rate num den next_in next_out else bug
+  n = samples
+  if remaining && !(remaining >> 63)
+    trim = remaining
+    if samples < trim
+      trim = samples
+    n -= trim
+    left = remaining - trim
+    invoke set_trim host left else bug
+  if !n
+    invoke discard frame either
+    return 0
+  if n < samples
+    skip = samples - n
+    for i in 0..channels
+      invoke shift out i skip n else bug
+    invoke set_size out n else bug
+  invoke recalled host original original_count meta_status else bug
+  if meta_status >> 63
+    invoke discard frame either
+    return meta_status
+
+  invoke av_rescale_q_rnd original_count num den 1 rate 5 in_duration else bug
+  invoke av_rescale_q_rnd n num den 1 rate 5 out_duration else bug
+  stamp_pts = original
+  if next_out != 0x8000000000000000 && pts != next_out
+    if next_in != 0x8000000000000000 && original == next_in
+      stamp_pts = next_out
+  following_in = original + in_duration
+  following_out = stamp_pts + out_duration
+  invoke stamp host out stamp_pts following_in following_out else bug
+  invoke deliver host frame status ?
+  return
+  bug:
+  invoke discard frame either
+  fail
+
+fn ladspa_filter host input oom -> status
+  invoke frame_state host input samples writable inputs outputs handles controls trim pad broken latency ?
+  allow = !trim && !pad && !broken
+  same = plugin_reuse(inputs, outputs, writable, allow)?
+  raw = input
+  if !same
+    invoke allocate host samples created else exhausted
+    raw = created
+    invoke copy_props host input raw else fault
+  invoke process_block host input raw samples inputs outputs handles controls latency else fault
+  invoke remember host input rc else fault
+  if !same
+    invoke free_frame input either
+  token = raw
+  let frame:LadspaFrame
+  pack frame token
+  if rc >> 63
+    invoke discard frame either
+    return rc
+  invoke finish_output host raw samples frame status ?
+  return
+  fault:
+  if !same
+    invoke free_frame raw either
+  invoke free_frame input either
+  fail
+  exhausted:
+  invoke free_frame input either
+  return oom
+
+fn ladspa_request host eof oom -> status
+  let padding
+  invoke request_state host effect rate block pts duration pad starting outputs controls ?
+  if effect
+    invoke ask_input host rc ?
+    if rc != eof || !pad || (pad >> 63) return rc
+    samples = pad
+    if 2048 < samples
+      samples = 2048
+    # Padding goes through the input ports even when the plug-in changes channel count.
+    invoke input_silence host samples padding else exhausted
+    invoke start_padding host padding pad starting else bad_pad
+    invoke ladspa_filter host padding oom status ?
+    return
+  ended, next = plugin_source_clock(pts, block, duration, rate)?
+  if ended return eof
+  invoke allocate host block raw else exhausted
+  token = raw
+  let frame:LadspaFrame
+  pack frame token
+  for o in 0..outputs
+    invoke bind_audio host 0 1 o raw o else bad_frame
+  invoke run_plugin host 0 block else bad_frame
+  for ctl in 0..controls
+    invoke report_control host ctl 1 else bad_frame
+  invoke source_stamp host raw rate pts next else bad_frame
+  invoke deliver host frame status ?
+  return
+  bad_pad:
+  invoke free_frame padding either
+  fail
+  bad_frame:
+  invoke discard frame either
+  fail
+  exhausted:
+  return oom

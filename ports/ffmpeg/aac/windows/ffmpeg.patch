@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -220,4 +220,5 @@
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-aac-windows use checked AAC synthesis windows [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+@@ -2038,4 +2039,5 @@
+     libaribcaption
+     libass
++    libvive_aac_windows
+     libbluray
+     libbs2b
+@@ -7242,4 +7244,6 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_aac_windows && { require libvive_aac_windows vive_aac_windows.h vive_aac_window_stride -lvive_aac_windows
++                               avcodec_extralibs="$avcodec_extralibs libvive_aac_windows_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+--- a/libavcodec/aac/aacdec_dsp_template.c
++++ b/libavcodec/aac/aacdec_dsp_template.c
+@@ -323,4 +323,7 @@
+  * Conduct IMDCT and windowing.
+  */
++#if CONFIG_LIBVIVE_AAC_WINDOWS
++#include "window_adapter.h"
++#else
+ static void AAC_RENAME(imdct_and_windowing)(AACDecContext *ac, SingleChannelElement *sce)
+ {
+@@ -602,7 +605,13 @@
+ }
+ 
++#endif
++
+ static void AAC_RENAME(clip_output)(AACDecContext *ac, ChannelElement *che,
+                                     int type, int samples)
+ {
++#if CONFIG_LIBVIVE_AAC_WINDOWS
++    AAC_RENAME(vive_clip_output)(ac, che, type, samples);
++    return;
++#endif
+ #if USE_FIXED
+     /* preparation for resampler */

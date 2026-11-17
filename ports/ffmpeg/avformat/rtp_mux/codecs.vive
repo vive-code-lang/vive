@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVCodecID values are the public FFmpeg 8.1.1 ABI.
+places: word
+
+fn rtp_mux_supported codec -> yes
+  match codec
+    # MPEG video, H.261/H.263, AVC, HEVC, Dirac, VP8/9, AV1, JPEG and raw video.
+    1 | 2 | 3 | 4 | 7 | 12 | 13 | 19 | 27 | 116 | 139 | 167 | 173 | 225 | 226 => return 1
+    # Theora and MPEG-2 transport stream.
+    30 | 131072 => return 1
+    # PCM 8/16/24-bit and G.722/G.726.
+    65536 | 65537 | 65538 | 65539 | 65540 | 65541 | 65542 | 65543 | 65549 | 69643 | 69660 | 69667 => return 1
+    # AMR, MPEG audio, AAC, Vorbis, Speex, iLBC, Opus and G.728.
+    73728 | 73729 | 86016 | 86017 | 86018 | 86021 | 86051 | 86075 | 86076 | 86123 => return 1
+    _ => return 0

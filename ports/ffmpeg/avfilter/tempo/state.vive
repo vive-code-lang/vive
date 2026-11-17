@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Frame indices are signed sample positions. Extents and offsets in the packed
+# audio ring are counts of whole interleaved frames until the native copy.
+places state:mutbytes
+places: word
+arithmetic wrapping
+
+static for (field,slot) in [
+  (window,0), (stride,1), (buffered,2), (tail,3), (consumed,4), (produced,5),
+  (origin_input,6), (origin_output,7), (sequence,8), (phase,9),
+  (start_pts,16), (pushed,17), (capacity,18), (written,19)
+]
+  fn tempo_{field} state:bytes -> value = state.u64le[slot * 8]?
+  fn tempo_set_{field} state value
+    state.u64le[slot * 8] = value
+
+static for (field,k) in [(input,0), (output,1), (size,2)]
+  fn tempo_fragment_{field} state:bytes, frag -> value = state.u64le[80 + frag * 24 + k * 8]?
+  fn tempo_set_fragment_{field} state frag value
+    state.u64le[80 + frag * 24 + k * 8] = value
+
+fn tempo_before a b -> yes = (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+fn tempo_origin state
+  seq = tempo_sequence(state)?
+  prev = (seq + 1) & 1
+  half = tempo_window(state)? >> 1
+  a = tempo_fragment_input(state, prev)?
+  b = tempo_fragment_output(state, prev)?
+  tempo_set_origin_input(state, a + half)?
+  tempo_set_origin_output(state, b + half)?

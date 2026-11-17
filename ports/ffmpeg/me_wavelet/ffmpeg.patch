@@ -1,0 +1,51 @@
+--- a/configure
++++ b/configure
+@@ -266,4 +266,5 @@
+   --enable-libplacebo      enable libplacebo library [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
++  --enable-libvive-me-wavelet use Surface Snow forward transforms and motion metrics [no]
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+   --enable-libquirc        enable QR decoding via libquirc [no]
+@@ -2074,4 +2075,5 @@
+     libplacebo
+     libpulse
++    libvive_me_wavelet
+     libqrencode
+     libquirc
+@@ -7358,4 +7360,6 @@
+ enabled libplacebo        && require_pkg_config libplacebo "libplacebo >= 5.229.0" libplacebo/vulkan.h pl_vulkan_create
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
++enabled libvive_me_wavelet && { require libvive_me_wavelet me_wavelet.h vive_snow_wavelet_score -lvive_me_wavelet;
++    avcodec_extralibs="$avcodec_extralibs libvive_me_wavelet_extralibs"; }
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+--- a/libavcodec/snow_dwt.c
++++ b/libavcodec/snow_dwt.c
+@@ -114,4 +114,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_ME_WAVELET
++#include <me_wavelet_adapter.h>
++#else
+ static av_always_inline void lift(DWTELEM *dst, DWTELEM *src, DWTELEM *ref,
+                                   int dst_step, int src_step, int ref_step,
+@@ -338,4 +341,6 @@
+     }
+ }
++
++#endif
+ 
+ static void horizontal_compose53i(IDWTELEM *b, IDWTELEM *temp, int width)
+@@ -742,4 +747,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_ME_WAVELET
+ static inline int w_c(MPVEncContext *v, const uint8_t *pix1, const uint8_t *pix2, ptrdiff_t line_size,
+                       int w, int h, int type)
+@@ -849,4 +855,6 @@
+ }
+ 
++#endif
++
+ av_cold void ff_dwt_init(SnowDWTContext *c)
+ {

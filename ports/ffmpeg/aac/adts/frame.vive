@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c parse job -> size blocks channel rate index object crc = ff_aac_adts_parse
+extern c warn_multiple job = ff_aac_adts_multiple
+extern c push job = ff_aac_adts_push
+extern c channel_config job channel = ff_aac_adts_channel
+extern c configs job -> old_state old_channel old_rate trial dual = ff_aac_adts_configs
+extern c default_layout job channel = ff_aac_adts_layout
+extern c configure job trial = ff_aac_adts_configure
+extern c dual_layout job = ff_aac_adts_dual_layout
+extern c publish job rate index object = ff_aac_adts_publish
+extern c implicit_extensions job = ff_aac_adts_implicit
+extern c skip_crc job = ff_aac_adts_crc
+
+fn aac_adts_frame job -> length
+  size, blocks, channel, rate, index, object, crc = parse(job)?
+  if !size return 0
+  if blocks != 1
+    warn_multiple job ?
+  push job ?
+  channel_config job channel ?
+  old_state, _, _, trial, dual = configs(job)?
+  if channel
+    default_layout job channel ?
+    configure job trial ?
+  else if dual != 0 && old_state == 0
+    dual_layout job ?
+  publish job rate index object ?
+  old_state, old_channel, old_rate, _, _ = configs(job)?
+  if old_state != 4 || old_channel != channel || old_rate != rate
+    implicit_extensions job ?
+  if !crc
+    skip_crc job ?
+  return size

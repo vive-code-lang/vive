@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -220,4 +220,5 @@
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-aac-adts-mux use Surface for ADTS AAC muxing [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+@@ -2038,4 +2039,5 @@
+     libaribcaption
+     libass
++    libvive_aac_adts_mux
+     libbluray
+     libbs2b
+@@ -7242,4 +7244,6 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_aac_adts_mux && { require libvive_aac_adts_mux vive_aac_adts_mux.h vive_adts_mux_header -lvive_aac_adts_mux;
++    avformat_extralibs="$avformat_extralibs libvive_aac_adts_mux_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+--- a/libavformat/adtsenc.c
++++ b/libavformat/adtsenc.c
+@@ -21,4 +21,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavcodec/get_bits.h"
+ #include "libavcodec/put_bits.h"
+@@ -51,4 +52,7 @@
+ #define ADTS_MAX_FRAME_BYTES ((1 << 14) - 1)
+ 
++#if CONFIG_LIBVIVE_AAC_ADTS_MUX
++#include <adts_mux_adapter.h>
++#else
+ static int adts_decode_extradata(AVFormatContext *s, ADTSContext *adts, const uint8_t *buf, int size)
+ {
+@@ -213,4 +217,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ #define ENC AV_OPT_FLAG_ENCODING_PARAM

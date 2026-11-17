@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import state.vive
+places: word
+arithmetic wrapping
+
+private fn select_rps job count
+  from_sps = short_term_ref_pic_set_sps_flag(job)?
+  if from_sps == 0
+    own_rps job count ?
+    return
+  if count > 1
+    width = index_width(count)?
+    idx = short_term_ref_pic_set_idx(job, width, count - 1)?
+    sps_rps job idx ?
+  else
+    infer_short_term_ref_pic_set_idx job 0 ?
+    sps_rps job 0 ?
+
+private fn long_term_refs job room poc_width -> references
+  available = num_long_term_ref_pics_sps(job)?
+  if available
+    from_sps = num_long_term_sps(job, min(room, available))?
+  else
+    infer_num_long_term_sps job 0 ?
+    from_sps = 0
+  extra = num_long_term_pics(job, room - from_sps)?
+  width = index_width(available)?
+  used = i = 0
+  while i < (from_sps + extra)
+    if i < from_sps
+      if available > 1
+        idx = lt_idx_sps(job, i, width, available - 1)?
+      else
+        idx = stored_lt_idx_sps(job, i)?
+      active = rps_long_term(job, idx)?
+    else
+      _ = poc_lsb_lt(job, i, poc_width)?
+      active = used_by_curr_pic_lt_flag(job, i)?
+    if active
+      used += 1
+    delta = delta_poc_msb_present_flag(job, i)?
+    if delta
+      _ = delta_poc_msb_cycle_lt(job, i, 4294967294)?
+    else
+      infer_delta_poc_msb_cycle_lt job i 0 ?
+    i += 1
+  return used
+
+fn reference_pictures job -> references
+  minus = log2_max_pic_order_cnt_lsb_minus4(job)?
+  poc_width = minus + 4
+  _ = slice_pic_order_cnt_lsb(job, poc_width)?
+  sets = num_short_term_ref_pic_sets(job)?
+  select_rps job sets ?
+  negative, positive = rps_counts(job)?
+  room = 15 - negative - positive
+  self = pps_curr_pic_ref_enabled_flag(job)?
+  if self
+    sao = sample_adaptive_offset_enabled_flag(job)?
+    disabled = pps_deblocking_filter_disabled_flag(job)?
+    override = deblocking_filter_override_enabled_flag(job)?
+    if sao || disabled == 0 || override
+      if room == 0
+        no_slot job ?
+      room -= 1
+  current = i = 0
+  while i < negative
+    used = rps_negative(job, i)?
+    if used
+      current += 1
+    i += 1
+  i = 0
+  while i < positive
+    used = rps_positive(job, i)?
+    if used
+      current += 1
+    i += 1
+  has_long = long_term_ref_pics_present_flag(job)?
+  if has_long
+    extra = long_term_refs(job, room, poc_width)?
+    current += extra
+  mvp = sps_temporal_mvp_enabled_flag(job)?
+  if mvp
+    _ = slice_temporal_mvp_enabled_flag(job)?
+  else
+    infer_slice_temporal_mvp_enabled_flag job 0 ?
+  if self
+    current += 1
+  return current

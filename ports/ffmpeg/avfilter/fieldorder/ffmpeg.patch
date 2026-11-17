@@ -1,0 +1,81 @@
+--- a/configure
++++ b/configure
+@@ -217,6 +217,7 @@
+   --enable-libaom          enable AV1 video encoding/decoding via libaom [no]
+   --enable-libaribb24      enable ARIB text and caption decoding via libaribb24 [no]
+   --enable-libaribcaption  enable ARIB text and caption decoding via libaribcaption [no]
++  --enable-libvive-fieldorder enable checked field-order conversion [no]
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+@@ -2023,6 +2024,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_LIST="
++    libvive_fieldorder
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_fieldorder && { require libvive_fieldorder vive_fieldorder.h vive_fieldorder_format -lvive_fieldorder;
++    avfilter_extralibs="$avfilter_extralibs libvive_fieldorder_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavfilter/vf_fieldorder.c
++++ b/libavfilter/vf_fieldorder.c
+@@ -38,6 +38,10 @@
+     int          line_size[4]; ///< bytes of pixel data per line for each plane
+ } FieldOrderContext;
+ 
++#if CONFIG_LIBVIVE_FIELDORDER
++#include <fieldorder_adapter.h>
++#endif
++
+ static int query_formats(const AVFilterContext *ctx,
+                          AVFilterFormatsConfig **cfg_in,
+                          AVFilterFormatsConfig **cfg_out)
+@@ -51,11 +55,18 @@
+     formats = NULL;
+     while ((desc = av_pix_fmt_desc_next(desc))) {
+         enum AVPixelFormat pix_fmt = av_pix_fmt_desc_get_id(desc);
++#if CONFIG_LIBVIVE_FIELDORDER
++        uint64_t admitted;
++        vive_fieldorder_format(desc->flags, AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BITSTREAM,
++                               desc->nb_components, desc->log2_chroma_h, &admitted);
++        if (admitted && (ret = ff_add_format(&formats, pix_fmt)) < 0)
++#else
+         if (!(desc->flags & AV_PIX_FMT_FLAG_HWACCEL ||
+                 desc->flags & AV_PIX_FMT_FLAG_PAL     ||
+                 desc->flags & AV_PIX_FMT_FLAG_BITSTREAM) &&
+             desc->nb_components && !desc->log2_chroma_h &&
+             (ret = ff_add_format(&formats, pix_fmt)) < 0)
++#endif
+             return ret;
+     }
+     return ff_set_common_formats2(ctx, cfg_in, cfg_out, formats);
+@@ -73,6 +84,13 @@
+ {
+     AVFilterContext   *ctx     = inlink->dst;
+     FieldOrderContext *s       = ctx->priv;
++#if CONFIG_LIBVIVE_FIELDORDER
++    uint64_t status;
++    return vive_fieldorder_frame((uintptr_t)inlink, (uintptr_t)frame, frame->height, frame->flags,
++                                 AV_FRAME_FLAG_INTERLACED, AV_FRAME_FLAG_TOP_FIELD_FIRST, s->dst_tff,
++                                 (int64_t)AVERROR(ENOMEM), (int64_t)AVERROR_INVALIDDATA, &status)
++           ? (int)status : AVERROR_BUG;
++#else
+     AVFilterLink      *outlink = ctx->outputs[0];
+     int h, plane, src_line_step, dst_line_step, line_size, line;
+     uint8_t *dst, *src;
+@@ -150,6 +168,7 @@
+     if (frame != out)
+         av_frame_free(&frame);
+     return ff_filter_frame(outlink, out);
++#endif
+ }
+ 
+ #define OFFSET(x) offsetof(FieldOrderContext, x)

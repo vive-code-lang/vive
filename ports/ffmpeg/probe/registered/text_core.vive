@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVTextFormat's section stack and field dispatch. Its native contexts,
+# writer callbacks and dictionaries remain owned by FFmpeg.
+import ../../avutil/strings/utf8.vive
+places: word
+arithmetic wrapping
+namespace ffprobe_text
+
+extern c bad_section out id = ff_vive_text_bad_section
+extern c bad_level out level = ff_vive_text_bad_level
+extern c enter out level id = ff_vive_text_enter
+extern c section_header out data = ff_vive_text_section_header
+extern c parent out level -> id = ff_vive_text_parent
+extern c finish_parent out level = ff_vive_text_finish_parent
+extern c section_footer out = ff_vive_text_section_footer
+extern c set_level out level = ff_vive_text_set_level
+
+fn section out opening id data level count depth has_callback
+  if opening
+    if count <= id
+      bad_section(out, id)?
+      return
+    next = level + 1
+    enter(out, next, id)?
+    if has_callback
+      section_header(out, data)?
+    return
+  if depth <= level
+    bad_level(out, level)?
+    return
+  if level
+    owner = parent(out, level)?
+    if owner != 0xffffffffffffffff
+      finish_parent(out, level)?
+  if has_callback
+    section_footer(out)?
+  set_level(out, level - 1)?
+
+extern c assert_integer io = ff_vive_text_assert_integer
+extern c selected io -> yes = ff_vive_text_selected
+extern c integer io = ff_vive_text_integer
+extern c string io = ff_vive_text_string
+extern c checked_part io part -> status = ff_vive_text_checked_part
+extern c invalid_pair io = ff_vive_text_invalid_pair
+extern c count_field io = ff_vive_text_count_field
+
+# Filter the original key, before validating or replacing any bytes. A
+# selected field counts even when validation refuses its key or value.
+fn field io numeric optional flags capabilities -> status
+  if !optional return 0
+  if optional == 0xffffffffffffffff && (flags & 1) && !(capabilities & 1) return 0
+  if numeric
+    assert_integer(io)?
+  keep = selected(io)?
+  if !keep return 0
+  rc = 0
+  if numeric
+    integer(io)?
+  else
+    if flags & 2
+      rc = checked_part(io, 0)?
+      if !(rc >> 63)
+        rc = checked_part(io, 1)?
+    if rc >> 63
+      invalid_pair(io)?
+    else
+      string(io)?
+  count_field(io)?
+  return rc
+
+extern c noescape invalid_bytes io, tmp:mutbytes, replacement = ff_vive_text_invalid_bytes
+extern c invalid_string io = ff_vive_text_invalid_string
+extern c retained io offset length = ff_vive_text_retained
+extern c replacement io = ff_vive_text_replacement
+extern c replaced io count = ff_vive_text_replaced
+
+private fn hex digit -> c = if digit < 10 then digit + 48 else digit + 55
+
+# Only replacement needs an output buffer. Valid runs are copied once when
+# a bad sequence is replaced; valid and ignored strings remain borrowed.
+# Modes 0/1/2 are fail/replace/ignore. At open, inspect the replacement
+# itself and report its first invalid sequence.
+fn utf8 io, src:bytes, tmp:mutbytes, mode utf_flags startup -> changed refused
+  first = at = invalid = 0
+  while at < src.len
+    ch = src[at]
+    if ch - 32 < 96
+      at += 1
+      goto advance
+    width, value, assigned, valid = ff_utf8_scalar(src, at, utf_flags)?
+    if !valid
+      tmp[0] = 48
+      tmp[1] = 88
+      i = 0
+      pos = 2
+      while i < width
+        byte = src[at + i]
+        high = hex(byte >> 4)?
+        low = hex(byte & 15)?
+        write tmp[edit pos] u8(high, low)
+        i += 1
+      tmp[pos] = 0
+      invalid_bytes(io, tmp, startup)?
+      invalid += 1
+      if startup return 0, 1
+      if !mode
+        invalid_string(io)?
+        return 0, 1
+      if mode == 1
+        retained(io, first, at - first)?
+        replacement(io)?
+        first = at + width
+    at += width
+    advance:
+  if invalid && mode == 1
+    retained(io, first, at - first)?
+    replaced(io, invalid)?
+    return 1, 0
+  return 0, 0

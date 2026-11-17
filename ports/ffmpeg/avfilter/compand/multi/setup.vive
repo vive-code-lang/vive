@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../curve.vive
+import ../../../../../core/std/ambient_f64.vive
+
+places text:bytes
+places visible:mutbytes
+places: word
+arithmetic wrapping
+
+extern c allocate_bands link count = vmc_allocate_bands
+extern c resolve_band link index -> band = vmc_resolve_band
+extern c allocate_channels band channels = vmc_allocate_channels
+extern c store_rates band channel attack decay = vmc_store_rates
+extern c initial_level band channel value = vmc_initial_level
+extern c noescape prepare_curve link band:word, points:bytes, count knee:word -> error = vmc_prepare_curve
+extern c set_frequency band frequency = vmc_set_frequency
+extern c prepare_split band frequency rate channels -> error = vmc_prepare_split
+extern c prepare_delay link band capacity = vmc_prepare_delay
+extern c finish link count capacity = vmc_finish
+extern c diagnostic link message value rate = vmc_diagnostic
+
+private ambient cmp_lt f64.lt
+private ambient cmp_le f64.le
+private ambient sample_time f64.native_expr x0 * x1
+private ambient initial_amplitude f64.native_expr pow(bits(0x4024000000000000), x0 / bits(0x4034000000000000))
+private ambient half_rate f64.native_expr x0 / bits(0x4000000000000000)
+
+# Token boundaries are visible through the string AVOption after configuration.
+private fn token visible text base pos sep -> start end after
+  compand_token text pos sep left right following ?
+  if left != right && right < text.len
+    at = base + right
+    prefix = visible.u64le[0]?
+    visible.u64le[0] = min(prefix, at)
+  return left, right, following
+
+private fn coefficient raw, hz:f64 -> result
+  let interval gain:f64
+  fp.from_bits interval raw
+  compand_rate interval hz gain ?
+  return gain.bits
+
+private fn set_rates link band text visible base channels, hz:f64 -> error
+  items = compand_items(text, 44)?
+  if items % 2
+    diagnostic link 2 0 0 ?
+    return 22
+  allocate_channels band channels else resources
+  pairs = min(items / 2, channels)
+  pos = 0
+  attack = 0
+  decay = 0
+  for ch in 0..pairs
+    begin, stop, next = token(visible, text, base, pos, 44)?
+    if begin == stop return 22
+    a, found = compand_scan(text, begin, stop)?
+    begin, stop, pos = token(visible, text, base, next, 44)?
+    if begin == stop return 22
+    d, found = compand_scan(text, begin, stop)?
+    attack = coefficient(a, hz)?
+    decay = coefficient(d, hz)?
+    store_rates band ch attack decay ?
+  for ch in pairs..channels
+    store_rates band ch attack decay ?
+  return 0
+  resources:
+  return 12
+
+private fn configure_band link band text visible base channels rate, hz:f64 -> counted delay error
+  start, end, next = token(visible, text, base, 0, 32)?
+  if start == end
+    diagnostic link 1 0 0 ?
+    return 0, 0, 22
+  size = end - start
+  offset = base + start
+  invoke set_rates link band text[start,size] visible offset channels hz err ?
+  if err return 0, 0, err
+
+  start, end, next = token(visible, text, base, next, 32)?
+  if start == end
+    diagnostic link 3 0 0 ?
+    return 0, 0, 22
+  knee, found = compand_scan(text, start, end)?
+  start, end, next = token(visible, text, base, next, 32)?
+  if start == end
+    diagnostic link 4 0 0 ?
+    return 0, 0, 22
+  size = end - start
+  invoke compand_items text[start,size] 44 count ?
+  invoke prepare_curve link band text[start,size] count knee curve_err ?
+  if curve_err
+    if curve_err == 22
+      diagnostic link 5 0 0 ?
+    return 0, 0, curve_err
+
+  start, end, next = token(visible, text, base, next, 32)?
+  if start == end
+    diagnostic link 6 0 0 ?
+    return 0, 0, 22
+  freq, matched_freq = compand_scan(text, start, end)?
+  let f zero nyquist:f64
+  fp.from_bits f freq
+  fp.from_bits zero 0
+  invoke half_rate hz nyquist ?
+  invoke cmp_lt f zero negative ?
+  invoke cmp_le nyquist f high ?
+  if negative || high
+    diagnostic link 7 freq nyquist.bits ?
+    return 0, 0, 22
+  set_frequency band freq ?
+  if freq << 1
+    prepare_split band freq rate channels split_status ?
+    if split_status return 0, 0, split_status
+
+  start, end, next = token(visible, text, base, next, 32)?
+  if start == end return matched_freq, 0, 0
+  seconds, found = compand_scan(text, start, end)?
+  let duration frames start_db level:f64
+  fp.from_bits duration seconds
+  invoke sample_time duration hz frames ?
+  invoke cmp_lt zero frames positive ?
+  n = 0
+  if positive
+    n = ambient_f64_trunc_i32(frames)?
+  start, end, next = token(visible, text, base, next, 32)?
+  if start != end
+    db, found = compand_scan(text, start, end)?
+    fp.from_bits start_db db
+    invoke initial_amplitude start_db level ?
+    for ch in 0..channels
+      initial_level band ch level.bits ?
+    # The final optional gain is parsed after building the original curve.
+    start, end, next = token(visible, text, base, next, 32)?
+  return matched_freq, n, 0
+
+fn mcompand_config link text visible channels rate -> error
+  visible.u64le[0] = text.len
+  count = compand_items(text, 124)?
+  allocate_bands link count else resources
+  let hz:f64
+  ambient_f64_from_u32 rate hz ?
+  pos = 0
+  used = 0
+  longest = 0
+  for index in 0..count
+    begin, end, pos = token(visible, text, 0, pos, 124)?
+    if begin == end return 22
+    size = end - begin
+    resolve_band link index band ?
+    invoke configure_band link band text[begin,size] visible begin channels rate hz counted delay code ?
+    if code return code
+    used += counted
+    longest = max(longest,delay)
+    drop band, counted, delay, code
+  if longest
+    for index in 0..used
+      resolve_band link index band ?
+      prepare_delay link band longest else resources
+      drop band
+  finish link used longest ?
+  return 0
+  resources:
+  return 12

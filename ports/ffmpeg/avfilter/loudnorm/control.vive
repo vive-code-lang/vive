@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Loudness controller from FFmpeg, Copyright (c) 2016 Kyle Swanson.
+import state.vive
+import ../../../../core/std/ambient_f64.vive
+places state gains peak_state:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient less f64.lt
+private ambient at_most f64.le
+private ambient pow10_db f64.native_expr pow(bits(0x4024000000000000), x0 / bits(0x4034000000000000))
+private ambient frame_period f64.native_expr round(x0 * (x1 / bits(0x408f400000000000)))
+private ambient gaussian f64.native_expr (bits(0x3ff0000000000000) / (bits(0x400c000000000000) * sqrt(bits(0x401921fb54442d18)))) * exp(-(x0 * x0 / bits(0x4038800000000000)))
+private ambient reciprocal f64.native_expr bits(0x3ff0000000000000) / x0
+private ambient weighted f64.native_expr x0 + x1 * x2
+private ambient upward f64.native_expr x0 * bits(0x3ff017c1bda5119d)
+private ambient limited_delta f64.native_expr select(fabs(x0 - x1) < (x2 / bits(0x4000000000000000)), x0 - x1, (x2 / bits(0x4000000000000000)) * select((x0 - x1) < bits(0), bits(0xbff0000000000000), bits(0x3ff0000000000000)))
+private ambient delta_from f64.native_expr pow(bits(0x4024000000000000), (x0 + (x1 - x2)) / bits(0x4034000000000000))
+private ambient short_gain f64.native_expr select(x0 * x1 < x2, x1, x2 / x0)
+extern c bad_report ctx = vln_bad_report
+extern c live_options ctx offset ceiling = vln_controls
+extern c create_meter ctx which channels rate = vln_make_meter
+extern c dual_channel ctx which = vln_dual
+extern c allocate_ring ctx which size = vln_buffer
+extern c measure ctx which metric -> bits = vln_measure
+extern c sample_peak ctx which channel -> bits = vln_sample_peak
+
+private fn below a b:f64 -> yes
+  invoke less a b yes ?
+
+private fn less_equal a b:f64 -> yes
+  invoke at_most a b yes ?
+
+private fn amplitude db:word -> bits
+  let a gain:f64
+  fp.from_bits a db
+  invoke pow10_db a gain ?
+  return gain.bits
+
+private fn frames rate milliseconds -> count
+  let hz ms rounded:f64
+  ambient_f64_from_u32 rate hz ?
+  ambient_f64_from_u32 milliseconds ms ?
+  invoke frame_period hz ms rounded ?
+  ambient_f64_trunc_i32 rounded n ?
+  return n + (n & 1)
+
+private fn weights gains
+  let total x w adjust scaled:f64
+  fp.from_bits total 0
+  for i in 0..21
+    distance = i - 10
+    ambient_f64_from_i32 distance x ?
+    invoke gaussian x w ?
+    gains.u64le[240 + (i << 3)] = w.bits
+    total = ambient_f64_add(total,w)?
+    drop x, w
+  invoke reciprocal total adjust ?
+  for i in 0..21
+    at = 240 + (i << 3)
+    w = ln_real(gains,at)?
+    ambient_f64_mul w adjust scaled ?
+    gains.u64le[at] = scaled.bits
+    drop scaled
+
+fn loudnorm_weighted gains:bytes first:word -> result:f64
+  let sum weight gain after:f64
+  fp.from_bits sum 0
+  for i in 0..21
+    slot = (first + i) % 30
+    gain = ln_real(gains,slot << 3)?
+    weight = ln_real(gains,240 + (i << 3))?
+    invoke weighted sum gain weight after ?
+    sum = after
+    drop after
+  return sum
+
+fn loudnorm_init ctx state target range ceiling measured measured_lra measured_peak threshold offset linear has_file format invalid -> code
+  if has_file && !format
+    bad_report ctx ?
+    return invalid
+  kind = 0
+  selected = offset
+  if linear && measured_peak != 0x4058c00000000000 && threshold != 0xc051800000000000 && (measured_lra & 0x7fffffffffffffff) != 0 && (measured & 0x7fffffffffffffff) != 0
+    let wanted integrated peak cap lra target_range shift raised:f64
+    fp.from_bits wanted target
+    fp.from_bits integrated measured
+    fp.from_bits peak measured_peak
+    fp.from_bits cap ceiling
+    fp.from_bits lra measured_lra
+    fp.from_bits target_range range
+    ambient_f64_sub wanted integrated shift ?
+    ambient_f64_add peak shift raised ?
+    if less_equal(raised,cap)? && less_equal(lra,target_range)?
+      kind = 3
+      selected = shift.bits
+  ln_set_phase state kind ?
+  ln_set_offset state selected ?
+  ln_set_ceiling state ceiling ?
+  ln_set_target state target ?
+  ln_set_range state range ?
+  ln_set_measured state measured ?
+  ln_set_threshold state threshold ?
+  live_options ctx selected ceiling ?
+  return 0
+
+fn loudnorm_config ctx state gains peak_state channels rate dual oom -> code
+  create_meter ctx 0 channels rate else failed
+  create_meter ctx 1 channels rate else failed
+  if channels == 1 && dual
+    dual_channel ctx 0 ?
+    dual_channel ctx 1 ?
+  window = frames(rate,3000)?
+  lookahead = frames(rate,210)?
+  hop = frames(rate,100)?
+  attack = frames(rate,10)?
+  history_size = window * channels
+  look_size = lookahead * channels
+  allocate_ring ctx 0 history_size else failed
+  allocate_ring ctx 1 look_size else failed
+  allocate_ring ctx 2 channels else failed
+  weights gains ?
+  ln_set_window state window ?
+  ln_set_hop state hop ?
+  ln_set_lookahead state lookahead ?
+  ln_set_channels state channels ?
+  ln_set_read_pos state 0 ?
+  ln_set_write_pos state 0 ?
+  ln_set_look_pos state 0 ?
+  ln_set_gain_index state 1 ?
+  db = ln_offset(state)?
+  offset_gain = amplitude(db)?
+  ln_set_offset state offset_gain ?
+  db = ln_ceiling(state)?
+  gain = amplitude(db)?
+  ln_set_ceiling state gain ?
+  peak_state.u64le[0] = 0
+  peak_state.u64le[48] = attack
+  peak_state.u64le[56] = hop
+  live_options ctx offset_gain gain ?
+  return 0
+  failed:
+  return oom
+
+fn loudnorm_measure ctx which metric -> value:f64
+  measure ctx which metric bits ?
+  fp.from_bits value bits
+
+fn loudnorm_max_peak ctx which channels -> value:f64
+  let max seen:f64
+  fp.from_bits max 0
+  for i in 0..channels
+    sample_peak ctx which i bits ?
+    fp.from_bits seen bits
+    if !i || below(max,seen)?
+      max = seen
+    drop bits
+  return max
+
+# Before 3 s of audio, global loudness and the measured sample peak provide
+# one gain for the entire clip. The same path renders a valid second pass.
+fn loudnorm_short ctx state channels
+  let global peak target ceiling difference gain selected:f64
+  global = loudnorm_measure(ctx,0,0)?
+  peak = loudnorm_max_peak(ctx,0,channels)?
+  wanted = ln_target(state)?
+  cap = ln_ceiling(state)?
+  fp.from_bits target wanted
+  fp.from_bits ceiling cap
+  ambient_f64_sub target global difference ?
+  invoke pow10_db difference gain ?
+  invoke short_gain peak gain ceiling selected ?
+  selected_bits = selected.bits
+  ln_set_offset state selected_bits ?
+  live_options ctx selected_bits cap ?
+  ln_set_phase state 3 ?
+
+fn loudnorm_first_gain ctx state gains
+  let shortterm threshold target previous floor env first:f64
+  shortterm = loudnorm_measure(ctx,0,1)?
+  v = ln_threshold(state)?
+  fp.from_bits threshold v
+  v = ln_target(state)?
+  fp.from_bits target v
+  v = ln_measured(state)?
+  fp.from_bits previous v
+  fp.from_bits floor 0xc051800000000000
+  above = 1
+  if below(shortterm,threshold)?
+    above = 0
+  fp.from_bits env 0
+  if !less_equal(shortterm,floor)?
+    if above
+      env = ambient_f64_sub(target,shortterm)?
+    else
+      env = ambient_f64_sub(target,previous)?
+  invoke pow10_db env first ?
+  bits = first.bits
+  for i in 0..30
+    gains.u64le[i << 3] = bits
+  ln_set_previous_gain state bits ?
+  ln_set_above state above ?
+
+fn loudnorm_next_gain ctx state gains
+  let global shortterm relative output target threshold lra_range floor prev limited gain next next_gain:f64
+  global = loudnorm_measure(ctx,0,0)?
+  shortterm = loudnorm_measure(ctx,0,1)?
+  relative = loudnorm_measure(ctx,0,3)?
+  raw = ln_target(state)?
+  fp.from_bits target raw
+  raw = ln_threshold(state)?
+  fp.from_bits threshold raw
+  raw = ln_range(state)?
+  fp.from_bits lra_range raw
+  raw = ln_previous_gain(state)?
+  fp.from_bits prev raw
+  above = ln_above(state)?
+  if !above
+    if below(threshold,shortterm)?
+      invoke upward prev next ?
+      prev = next
+    output = loudnorm_measure(ctx,1,1)?
+    if less_equal(target,output)?
+      above = 1
+  fp.from_bits floor 0xc051800000000000
+  gain = prev
+  if above && !below(shortterm,relative)? && !less_equal(shortterm,floor)?
+    invoke limited_delta shortterm global lra_range limited ?
+    invoke delta_from limited target shortterm next_gain ?
+    gain = next_gain
+  i = ln_gain_index(state)?
+  bits = gain.bits
+  gains.u64le[i << 3] = bits
+  ln_set_previous_gain state bits ?
+  ln_set_above state above ?
+  ln_set_gain_index(state,(i + 1) % 30)?

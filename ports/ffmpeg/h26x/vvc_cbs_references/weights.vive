@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+static for (list, side) in [(l0, 0), (l1, 1)]
+  private fn weights_{list} job table chroma in_picture available active enabled
+    if enabled
+      if in_picture
+        maximum = min(15, available)
+        n = code_num_{list}_weights(job, table, 0, 0, 3, 0, 0, maximum)?
+      else
+        n = active
+    else
+      n = 0
+    count = infer_num_weights_{list}(job, table, 0, 0, n)?
+    i = 0
+    while i < count
+      luma_weight_{list}_flag job table i _ ?
+      i += 1
+    if chroma
+      i = 0
+      while i < count
+        chroma_weight_{list}_flag job table i _ ?
+        i += 1
+    i = 0
+    while i < count
+      luma = peek_luma_weight_{list}_flag(job, table, i, 0)?
+      if luma
+        delta_luma_weight_{list} job table i 0 _ ?
+        luma_offset_{list} job table i 0 _ ?
+      else
+        infer_delta_luma_weight_{list} job table i 0 0 _ ?
+        infer_luma_offset_{list} job table i 0 0 _ ?
+      present = peek_chroma_weight_{list}_flag(job, table, i, 0)?
+      if present
+        j = 0
+        while j < 2
+          delta_chroma_weight_{list} job table i j _ ?
+          delta_chroma_offset_{list} job table i j _ ?
+          j += 1
+      i += 1
+
+fn vvr_weights job table chroma in_picture bipred entries0 entries1 active0 active1
+  luma = code_luma_log2_weight_denom(job, table, 0, 0, 3, 0, 0, 7)?
+  if chroma
+    low = 0 - luma
+    high = 7 - luma
+    code_delta_chroma_log2_weight_denom job table 0 0 4 0 low high _ ?
+  else
+    infer_delta_chroma_log2_weight_denom job table 0 0 0 _ ?
+  weights_l0 job table chroma in_picture entries0 active0 1 ?
+  second = bipred != 0 && entries1 != 0
+  weights_l1 job table chroma in_picture entries1 active1 second ?

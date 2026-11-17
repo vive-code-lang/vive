@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import state.vive
+places: word
+arithmetic wrapping
+
+static for list in [l0, l1]
+  private fn modify_{list} job count width high
+    modified = ref_pic_list_modification_flag_{list}(job)?
+    if modified
+      i = 0
+      while i <= count
+        _ = list_entry_{list}(job, i, width, high)?
+        i += 1
+
+  private fn weights_{list} job refs chroma luma_limit chroma_limit
+    i = 0
+    while i <= refs
+      _ = luma_weight_{list}_flag(job, i)?
+      i += 1
+    if chroma
+      i = 0
+      while i <= refs
+        _ = chroma_weight_{list}_flag(job, i)?
+        i += 1
+    i = 0
+    while i <= refs
+      weighted = stored_luma_weight_{list}_flag(job, i)?
+      if weighted
+        _ = delta_luma_weight_{list}(job, i, (0 - 128), 127)?
+        _ = luma_offset_{list}(job, i, (0 - luma_limit), (luma_limit - 1))?
+      else
+        infer_delta_luma_weight_{list} job i 0 ?
+        infer_luma_offset_{list} job i 0 ?
+      coloured = stored_chroma_weight_{list}_flag(job, i)?
+      j = 0
+      while j < 2
+        if coloured
+          _ = delta_chroma_weight_{list}(job, i, j, (0 - 128), 127)?
+          _ = chroma_offset_{list}(job, i, j, (0 - chroma_limit), (chroma_limit - 1))?
+        else
+          infer_delta_chroma_weight_{list} job i j 0 ?
+          infer_chroma_offset_{list} job i j 0 ?
+        j += 1
+      i += 1
+
+private fn weights job picture count0 count1
+  separate = separate_colour_plane_flag(job)?
+  format = chroma_format_idc(job)?
+  chroma = (separate == 0) && (format != 0)
+  luma = bit_depth_luma_minus8(job)?
+  colour = bit_depth_chroma_minus8(job)?
+  luma_limit = 1 << (luma + 7)
+  chroma_limit = 4 << (colour + 7)
+  _ = luma_log2_weight_denom(job, 7)?
+  if chroma
+    _ = delta_chroma_log2_weight_denom(job, (0 - 7), 7)?
+  else
+    infer_delta_chroma_log2_weight_denom job 0 ?
+  weights_l0 job count0 chroma luma_limit chroma_limit ?
+  if picture == 0
+    weights_l1 job count1 chroma luma_limit chroma_limit ?
+
+private fn active_counts job picture -> refs0 refs1
+  override = num_ref_idx_active_override_flag(job)?
+  if override
+    count0 = num_ref_idx_l0_active_minus1(job, 14)?
+    if picture == 0
+      count1 = num_ref_idx_l1_active_minus1(job, 14)?
+      return count0, count1
+  else
+    count0 = num_ref_idx_l0_default_active_minus1(job)?
+    infer_num_ref_idx_l0_active_minus1 job count0 ?
+  count1 = num_ref_idx_l1_default_active_minus1(job)?
+  infer_num_ref_idx_l1_active_minus1 job count1 ?
+  return count0, count1
+
+private fn collocated job picture count0 count1
+  if picture == 0
+    from0 = collocated_from_l0_flag(job)?
+  else
+    infer_collocated_from_l0_flag job 1 ?
+    from0 = 1
+  count = if from0 then count0 else count1
+  if count
+    _ = collocated_ref_idx(job, count)?
+  else
+    infer_collocated_ref_idx job 0 ?
+
+fn inter_prediction job picture references
+  count0, count1 = active_counts(job, picture)?
+  modify = lists_modification_present_flag(job)?
+  if modify && references > 1
+    width = index_width(references)?
+    modify_l0(job, count0, width, (references - 1))?
+    if picture == 0
+      modify_l1(job, count1, width, (references - 1))?
+  if picture == 0
+    _ = mvd_l1_zero_flag(job)?
+  cabac = cabac_init_present_flag(job)?
+  if cabac
+    _ = cabac_init_flag(job)?
+  else
+    infer_cabac_init_flag job 0 ?
+  temporal = stored_slice_temporal_mvp_enabled_flag(job)?
+  if temporal
+    collocated job picture count0 count1 ?
+  pred = weighted_pred_flag(job)?
+  bipred = weighted_bipred_flag(job)?
+  if (pred && picture == 1) || (bipred && picture == 0)
+    weights job picture count0 count1 ?
+  _ = five_minus_max_num_merge_cand(job, 4)?
+  precision = motion_vector_resolution_control_idc(job)?
+  if precision == 2
+    _ = use_integer_mv_flag(job)?
+  else
+    infer_use_integer_mv_flag job precision ?

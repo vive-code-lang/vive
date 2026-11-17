@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+
+fn extract_planar(edit pixels:bytes, edit grayscale:mutbytes)
+  let copied:word
+  invoke byte_copy(pixels, grayscale, copied) ?
+  drop(copied)
+  return
+
+# Source and destination are exactly one active row. Copy sample bytes unchanged
+# for both byte orders, including IEEE floating point samples.
+fn extract_packed(pixels:bytes, grayscale:mutbytes, count step unit component:word)
+  let src dst i value:word
+  src = component *% unit
+  dst = 0
+  i = 0
+  guard unit == 1 -> next8, half
+  half:
+  guard unit == 2 -> next16, wide
+  wide:
+  guard unit == 4 else refused
+  next32:
+  guard i < count else done
+  value = pixels.u32le[src]
+  grayscale.u32le[dst] = value
+  src = src +% step
+  dst = dst +% 4
+  i = i +% 1
+  goto next32
+  next16:
+  guard i < count else done
+  value = pixels.u16le[src]
+  grayscale.u16le[dst] = value
+  src = src +% step
+  dst = dst +% 2
+  i = i +% 1
+  goto next16
+  next8:
+  guard i < count else done
+  value = pixels[src]
+  grayscale[dst] = value
+  src = src +% step
+  dst = dst +% 1
+  i = i +% 1
+  goto next8
+  done:
+  return
+  refused:
+  fail

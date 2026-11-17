@@ -1,0 +1,24 @@
+--- a/libavcodec/cbs_h266.h
++++ b/libavcodec/cbs_h266.h
+@@ -681,10 +681,10 @@
+     uint8_t  ph_intra_slice_allowed_flag;
+     uint8_t  ph_pic_parameter_set_id;
+     uint16_t ph_pic_order_cnt_lsb;
+-    uint8_t  ph_recovery_poc_cnt;
++    uint32_t ph_recovery_poc_cnt;
+     uint8_t  ph_extra_bit[16];
+     uint8_t  ph_poc_msb_cycle_present_flag;
+-    uint8_t  ph_poc_msb_cycle_val;
++    uint32_t ph_poc_msb_cycle_val;
+ 
+     uint8_t  ph_alf_enabled_flag;
+     uint8_t  ph_num_alf_aps_ids_luma;
+@@ -759,7 +759,7 @@
+     int8_t   ph_cr_beta_offset_div2;
+     int8_t   ph_cr_tc_offset_div2;
+ 
+-    uint8_t  ph_extension_length;
++    uint16_t ph_extension_length;
+     uint8_t  ph_extension_data_byte[256];
+ } H266RawPictureHeader;
+ 

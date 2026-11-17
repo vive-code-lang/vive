@@ -10,7 +10,8 @@ from native_exports import export_arguments, export_sources
 
 
 def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
-                    library: str, groups, flags=(), *, procedures=None, value_roots=(), asm_modules=None):
+                    library: str, groups, flags=(), *, procedures=None, value_roots=(), asm_modules=None,
+                    root_flags=None):
     """Build the external roots using exactly the declaring modules granted by each group."""
     objects = []
     for source, names, grants in groups:
@@ -20,7 +21,8 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
                                 value_roots=value_roots, grants=trust):
             obj = c.with_suffix('.o')
-            subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+            subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, *(root_flags or {}).get(c.stem, ()),
+                            '-I', runtime, '-include',
                             directory / header, '-c', c, '-o', obj], check=True)
             objects.append(obj)
     archive = directory / library

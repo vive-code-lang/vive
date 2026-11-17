@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import material.vive
+places: word
+arithmetic wrapping
+
+extern c socket_open job -> rc = ff_vive_gnu_socket_open
+extern c options job -> external datagram listen numeric verify ca files buffers srtp mtu = ff_vive_gnu_options
+extern c global_init job = ff_vive_gnu_global_init
+extern c start_session job listen datagram -> rc = ff_vive_gnu_start
+extern c sni_name job -> present = ff_vive_gnu_sni_name
+extern c set_sni job = ff_vive_gnu_sni
+extern c credentials_alloc job -> rc = ff_vive_gnu_credentials_alloc
+extern c trust_store job from_file -> rc = ff_vive_gnu_trust_store
+extern c verify_flags job verify = ff_vive_gnu_verify_flags
+extern c identity job kind -> rc = ff_vive_gnu_identity
+extern c setup_transport job datagram mtu = ff_vive_gnu_transport
+extern c srtp_profile job -> rc = ff_vive_gnu_srtp_profile
+extern c shutdown_ready job = ff_vive_gnu_shutdown_ready
+extern c verify_chain job -> rc invalid = ff_vive_gnu_verify
+extern c check_x509 job -> supported = ff_vive_gnu_x509
+extern c check_name job -> valid = ff_vive_gnu_check_name
+extern c release job = ff_vive_gnu_release
+extern c report job event status = ff_vive_gnu_notice
+extern c blocking job handshake = ff_vive_gnu_blocking
+extern c interrupt job -> stop = ff_vive_gnu_interrupt
+extern c shake job -> rc fatal = ff_vive_gnu_handshake
+extern c error_class rc -> kind = ff_vive_gnu_class
+extern c transport_error job -> rc = ff_vive_gnu_transport_error
+extern c write_mtu job -> size = ff_vive_gnu_mtu
+extern c exchange_record job writing size -> rc = ff_vive_gnu_record
+
+private fn map_error job rc -> code
+  kind = error_class(rc)?
+  if kind == 0 return error_value(2)?
+  if kind >= 2
+    report(job, kind + 11, rc)?
+  remembered = transport_error(job)?
+  if remembered != 0
+    report job 12 remembered ?
+    return remembered
+  return error_value(0)?
+
+fn url_gnutls_handshake job -> rc
+  blocking job 1 ?
+  again:
+  if interrupt(job)? != 0 return error_value(3)?
+  value, fatal = shake(job)?
+  if fatal != 0 return map_error(job, value)?
+  if value != 0
+    goto again
+  return 0
+
+private fn install_identity job files buffers listen -> rc
+  if files == 3
+    ret = identity(job, 0)?
+    if ret >> 63 != 0
+      report job 1 ret ?
+      return error_value(0)?
+  else if files != 0
+    report job 2 0 ?
+  else if buffers == 3
+    ret = identity(job, 1)?
+    if ret >> 63 != 0
+      report job 3 ret ?
+      return error_value(1)?
+  else if buffers != 0
+    report job 2 0 ?
+  else if listen != 0
+    report job 4 0 ?
+    ret = gnutls_key_pair(job)?
+    if ret >> 63 != 0 return ret
+    ret = identity(job, 2)?
+    if ret >> 63 != 0
+      report job 5 ret ?
+      return error_value(1)?
+  return 0
+
+private fn verify_peer job -> rc
+  result, invalid = verify_chain(job)?
+  if result >> 63 != 0
+    report job 7 result ?
+  else if invalid != 0
+    report job 8 0 ?
+  else if check_x509(job)? == 0
+    report job 9 0 ?
+  else if check_name(job)? == 0
+    report job 10 0 ?
+  else
+    return 0
+  return error_value(0)?
+
+fn url_gnutls_open job -> rc
+  global_init job ?
+  external, datagram, listen, numeric, verify, ca, files, buffers, srtp, mtu = options(job)?
+  result = 0
+  if external == 0
+    result = socket_open(job)?
+    if result >> 63 != 0
+      goto fail
+    external, datagram, listen, numeric, verify, ca, files, buffers, srtp, mtu = options(job)?
+  result = start_session(job, listen, datagram)?
+  if result >> 63 != 0
+    goto fail
+  if listen == 0 && numeric == 0 && sni_name(job)? != 0
+    set_sni job ?
+  result = credentials_alloc(job)?
+  if result >> 63 != 0
+    goto fail
+  result = trust_store(job, ca)?
+  if ca != 0 && result >> 63 != 0
+    report job 0 result ?
+  verify_flags job verify ?
+  result = install_identity(job, files, buffers, listen)?
+  if result >> 63 != 0
+    goto fail
+  setup_transport job datagram mtu ?
+  if srtp != 0
+    result = srtp_profile(job)?
+    if result >> 63 != 0
+      report job 6 result ?
+      result = error_value(1)?
+      goto fail
+  if external == 0
+    result = url_gnutls_handshake(job)?
+    if result >> 63 != 0
+      goto fail
+  shutdown_ready job ?
+  if verify != 0
+    result = verify_peer(job)?
+    if result >> 63 != 0
+      goto fail
+  return 0
+  fail:
+  release job ?
+  return result
+
+fn url_gnutls_io job writing requested datagram -> rc
+  blocking job 0 ?
+  n = requested
+  if writing != 0 && datagram != 0
+    mtu = write_mtu(job)?
+    n = min(n, mtu)
+  value = exchange_record(job, writing, n)?
+  if value == 0 return error_value(4)?
+  if value >> 63 == 0 return value
+  return map_error(job, value)?
+
+fn url_gnutls_callback value cancelled again -> result errno_kind remember
+  if value >> 63 == 0 return value, 0, 0
+  if value == cancelled return 0, 0, 0
+  if value == again return 0xffffffffffffffff, 1, 0
+  return 0xffffffffffffffff, 2, 1

@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MP2/MP3 format probing from FFmpeg's libavformat/mp3dec.c.
+import ../frame.vive
+import ../id3.vive
+
+places: word
+arithmetic wrapping
+
+namespace mpa_demux
+
+fn stream_key header -> key
+  return header & 0xfffe0ccf
+
+# len excludes the caller's AVProbeData padding; ID3 may inspect that padding.
+# A candidate must account for both full frames and emulated syncs inside them.
+fn probe src:bytes fields:mutbytes len extension maxProbe -> score
+  end = if len >= 4 then len - 4 else 0
+  first = 0
+  while first < end
+    if src[first]
+      goto scanning
+    first += 1
+  scanning:
+  at = first
+  maxFrames, maxBytes, firstFrames, whole = 0, 0, 0, 0
+  while at < end
+    base, frames, total = at, 0, 0
+    while base < end
+      header = src.u32be[base]
+      invoke mpa_header_fields header fields size else series_end
+      if !size
+        drop size
+        goto series_end
+      available = min(size, end - base)
+      stop = base + available
+      probeAt, emulated = base + 4, 0
+      key = stream_key(header)?
+      while probeAt < stop
+        candidate = src.u32be[probeAt]
+        part = stream_key(candidate)?
+        if part == key
+          emulated += 1
+          if emulated > 2
+            drop size
+            goto series_end
+        probeAt += 1
+      frames += 1
+      total += size
+      if available < size
+        drop size
+        goto series_end
+      base = stop
+      drop size
+    series_end:
+    maxFrames = max(maxFrames, frames)
+    maxBytes = max(maxBytes, total)
+    if at == first
+      firstFrames = frames
+      whole = base == len
+    at = base + 1
+  if firstFrames >= 7 return extension + 1
+  if len < 2 * maxBytes
+    if maxFrames > 200 return extension
+    if maxFrames >= 4 return extension / 2
+  invoke mpa_id3_size src first tag else counts
+  if 2 * tag >= len
+    if len < maxProbe return extension / 4
+    return extension - 2
+  counts:
+  if firstFrames > 1 && whole return 5
+  if maxFrames && len < 10 * maxBytes return 1
+  return 0

@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import constraints.vive
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c literal job tag width low high input -> value = ff_vvcsyn_literal
+extern c cursor job -> position = ff_vvcsyn_cursor
+extern c heading job kind = ff_vvcsyn_heading
+extern c gci_of object -> address = ff_vvcsyn_gci
+extern c profile_of object index -> address = ff_vvcsyn_profile
+extern c extension_of object kind -> address = ff_vvcsyn_extension
+extern c nested_picture job object = ff_vvcsyn_picture
+extern c messages job object prefix = ff_vvcsyn_messages
+extern c bit_count job object -> count reading = ff_vvcsyn_bit_count
+extern c more job -> value = ff_vvcsyn_more
+extern c skip job = ff_vvcsyn_skip
+extern c set_length object count = ff_vvcsyn_set_length
+extern c restore job = ff_vvcsyn_restore
+extern c allocate job object count = ff_vvcsyn_allocate
+extern c data_byte object index -> value = ff_vvcsyn_byte
+extern c merge_byte object index value = ff_vvcsyn_merge_byte
+
+fn vvcsyn_padding position -> bits
+  return (8 - (position & 7)) & 7
+
+private fn pad job tag
+  position = cursor(job)?
+  bits = vvcsyn_padding(position)?
+  while bits
+    literal job tag 1 0 0 0 _ ?
+    bits -= 1
+
+# The byte-alignment and trailing-bit markers use different trace names.
+fn vvcsyn_alignment job byte_alignment
+  one = 1 + byte_alignment * 2
+  literal job one 1 1 1 1 _ ?
+  zero = one + 1
+  pad job zero ?
+
+fn vvcsyn_header job object expected
+  literal job 0 1 0 0 0 _ ?
+  nuh_reserved_zero_bit job object _ ?
+  nuh_layer_id job object _ ?
+  nal_type job object expected ?
+  nuh_temporal_id_plus1 job object _ ?
+
+fn vvcsyn_constraints job object
+  present = gci_present_flag(job, object)?
+  if present
+    vvcsyn_constraints_body job object ?
+  pad job 5 ?
+
+fn vvcsyn_tier job object present max_sub
+  if present
+    general_profile_idc job object _ ?
+    general_tier_flag job object _ ?
+  general_level_idc job object _ ?
+  ptl_frame_only_constraint_flag job object _ ?
+  ptl_multilayer_enabled_flag job object _ ?
+  if present
+    gci = gci_of(object)?
+    vvcsyn_constraints job gci ?
+  layers = if (max_sub >> 63) == 0 then max_sub else 0
+  i = layers
+  while i
+    i -= 1
+    ptl_sublayer_level_present_flag job object i _ ?
+  pos = cursor(job)?
+  bits = vvcsyn_padding(pos)?
+  while bits
+    ptl_reserved_zero_bit job object _ ?
+    bits -= 1
+  i = layers
+  scan:
+  guard i != 0 else profiles
+  i -= 1
+  has = sublayer_present(job, object, i)?
+  if has
+    sublayer_level_idc job object i _ ?
+  drop(has)
+  goto scan
+  profiles:
+  if present
+    count = ptl_num_sub_profiles(job, object)?
+    idx = 0
+    while idx < count
+      general_sub_profile_idc job object idx _ ?
+      idx += 1
+
+private fn read_extension job object -> length
+  count = 0
+  scan:
+  left = more(job)?
+  guard left != 0 else end
+  skip job ?
+  count += 1
+  drop(left)
+  goto scan
+  end:
+  set_length object count ?
+  if count
+    restore job ?
+    bytes = (count + 7) / 8
+    allocate job object bytes ?
+  return count
+
+private fn extension_bit job object pos reading
+  byte = pos >> 3
+  shift = 7 - (pos & 7)
+  if reading
+    value = literal(job, 6, 1, 0, 1, 0)?
+    mask = value << shift
+    merge_byte object byte mask ?
+  else
+    value = data_byte(object, byte)?
+    bit = (value >> shift) & 1
+    literal job 6 1 0 1 bit _ ?
+
+fn vvcsyn_ext job object
+  length, reading = bit_count(job, object)?
+  if reading
+    length = read_extension(job, object)?
+  pos = 0
+  while pos < length
+    extension_bit job object pos reading ?
+    pos += 1
+
+private fn operating_point job object
+  has_ols = opi_ols_info_present_flag(job, object)?
+  has_htid = opi_htid_info_present_flag(job, object)?
+  if has_ols
+    opi_ols_idx job object _ ?
+  if has_htid
+    opi_htid_plus1 job object _ ?
+  extended = opi_extension_flag(job, object)?
+  if extended
+    ext = extension_of(object, 12)?
+    vvcsyn_ext job ext ?
+
+private fn capability job object
+  dci_reserved_zero_4bits job object _ ?
+  last = dci_num_ptls_minus1(job, object)?
+  i = 0
+  scan:
+  guard i <= last else tail
+  tier = profile_of(object, i)?
+  vvcsyn_tier job tier 1 0 ?
+  drop(tier)
+  i += 1
+  goto scan
+  tail:
+  extended = dci_extension_flag(job, object)?
+  if extended
+    ext = extension_of(object, 13)?
+    vvcsyn_ext job ext ?
+
+fn vvcsyn_aux job object kind
+  heading job kind ?
+  vvcsyn_header job object kind ?
+  if kind == 12
+    operating_point job object ?
+  if kind == 13
+    capability job object ?
+  if kind == 19
+    nested_picture job object ?
+  if kind == 20
+    aud_irap_or_gdr_flag job object _ ?
+    aud_pic_type job object _ ?
+  if kind == 23 || kind == 24
+    prefix = kind == 23
+    messages job object prefix ?
+  vvcsyn_alignment job 0 ?

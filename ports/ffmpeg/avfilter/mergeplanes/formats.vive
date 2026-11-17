@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2013 Paul B Mahol
+import plan.vive
+
+resource MergePad address:word
+private foreign trusted nounwind proc current c ff_vive_merge_current in ctx:word i:word src?:word plane?:word ok = src plane err =
+private foreign trusted nounwind proc set_map c ff_vive_merge_set_map in ctx:word i:word src:word plane:word inputs:word ok = err =
+private foreign trusted nounwind proc pad_name c ff_vive_merge_name in i:word address?:word ok = address err =
+private foreign trusted nounwind proc append c ff_vive_merge_append in ctx:word address:word status?:word ok = status err =
+private foreign trusted nounwind proc message c ff_vive_merge_message in ctx:word reason:word ok = err =
+
+private fn append_pad(take pad:MergePad, edit ctx:word) -> status:word
+  let raw:word
+  unpack(pad, raw)
+  invoke append(ctx, raw, status) ?
+  return
+
+fn merge_init(edit ctx:word, planar components:word, edit planes mapping:word, nomem invalid:word) -> result:word
+  let i inputs next src plane chosen channel address raw:word, pad:MergePad, ret:word
+  guard planar == 0 -> bad_format, count
+  count:
+  guard components < 2 -> bad_format, start
+  start:
+  inputs = 0
+  i = planes
+  maps:
+  guard i == 0 -> build, previous
+  previous:
+  i = i -% 1
+  invoke current(ctx, i, src, plane) ?
+  invoke merge_mapping(mapping, planes, i, src, plane, chosen, channel) else bad_map
+  next = chosen +% 1
+  select.lt(inputs, inputs, next, next, inputs)
+  invoke set_map(ctx, i, chosen, channel, inputs) ?
+  drop(src)
+  drop(plane)
+  drop(chosen)
+  drop(channel)
+  goto maps
+  build:
+  i = 0
+  pads:
+  guard i < inputs else done
+  invoke pad_name(i, address) else exhausted
+  raw = address
+  pack(pad, raw)
+  invoke append_pad(pad, ctx, ret) ?
+  guard ret == 0 else failure
+  drop(address)
+  drop(ret)
+  i = i +% 1
+  goto pads
+  bad_format:
+  invoke message(ctx, 0) ?
+  result = invalid
+  return
+  bad_map:
+  invoke message(ctx, 1) ?
+  result = invalid
+  return
+  exhausted:
+  result = nomem
+  return
+  failure:
+  result = ret
+  return
+  done:
+  result = 0
+  return
+
+private foreign trusted nounwind proc descriptor c ff_vive_merge_descriptor in job:word i:word depth?:word be?:word planes?:word components?:word planar?:word ok = depth be planes components planar err =
+private foreign trusted nounwind proc add_format c ff_vive_merge_add_format in job:word i:word ret?:word ok = ret err =
+private foreign trusted nounwind proc ref_input c ff_vive_merge_ref_input in job:word i:word ret?:word ok = ret err =
+private foreign trusted nounwind proc add_output c ff_vive_merge_add_output in job:word ret?:word ok = ret err =
+private foreign trusted nounwind proc ref_output c ff_vive_merge_ref_output in job:word ret?:word ok = ret err =
+
+fn merge_formats(edit job:word, inputs:word, edit expected needed_be:word, outplanes outcomponents:word) -> result:word
+  let i depth be planes comps planar eligible ret multi:word
+  select.lt(multi, outplanes, outcomponents, 1, 0)
+  i = 0
+  next:
+  invoke descriptor(job, i, depth, be, planes, comps, planar) else install
+  invoke merge_candidate(depth, expected, be, needed_be, planes, comps, planar, multi, eligible) ?
+  guard eligible == 0 -> advance, add
+  add:
+  invoke add_format(job, i, ret) ?
+  guard ret == 0 else failure
+  drop(ret)
+  advance:
+  drop(depth)
+  drop(be)
+  drop(planes)
+  drop(comps)
+  drop(planar)
+  drop(eligible)
+  i = i +% 1
+  goto next
+  install:
+  i = 0
+  reference:
+  guard i < inputs else output
+  invoke ref_input(job, i, ret) ?
+  guard ret == 0 else failure
+  drop(ret)
+  i = i +% 1
+  goto reference
+  output:
+  invoke add_output(job, ret) ?
+  guard ret == 0 else failure
+  invoke ref_output(job, result) ?
+  return
+  failure:
+  result = ret
+  return

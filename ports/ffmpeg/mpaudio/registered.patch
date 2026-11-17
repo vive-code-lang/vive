@@ -34,23 +34,16 @@
  /* mult table for layer 2 group quantization */
  
  #define SCALE_GEN(v) \
-@@ -118,6 +122,8 @@
-     SCALE_GEN(4.0 / 5.0), /* 5 steps */
+@@ -119,6 +123,9 @@
      SCALE_GEN(4.0 / 9.0), /* 9 steps */
  };
-+
-+#endif
  
++#endif
++
++#if !CONFIG_LIBVIVE_MPAUDIO
  /**
   * Convert region offsets to region sizes and truncate
-@@ -187,6 +193,7 @@
-     }
- }
- 
-+#if !CONFIG_LIBVIVE_MPAUDIO
- /* layer 1 unscaling */
- /* n = number of bits of the mantissa minus 1 */
- static inline int l1_unscale(int n, int mant, int scale_factor)
+  * size to big_values.
 @@ -218,6 +225,8 @@
      return val;
  }
@@ -104,7 +97,7 @@
              e = -(j + 1) * ((i + 1) >> 1);
              f = exp2(e / 4.0);
              k = i & 1;
-@@ -276,6 +295,7 @@
+@@ -276,10 +295,14 @@
                      (float) is_table_lsf[j][1][i]);
          }
      }
@@ -112,7 +105,23 @@
      RENAME(ff_mpa_synth_init)();
      ff_mpegaudiodec_common_init_static();
  }
-@@ -367,10 +387,20 @@
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++static av_cold int decode_ctx_init(AVCodecContext *avctx, MPADecodeContext *s);
++#else
+ static av_cold int decode_ctx_init(AVCodecContext *avctx, MPADecodeContext *s)
+ {
+     static AVOnce init_static_once = AV_ONCE_INIT;
+@@ -314,6 +337,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static av_cold int decode_init(AVCodecContext *avctx)
+ {
+     return decode_ctx_init(avctx, avctx->priv_data);
+@@ -367,10 +392,20 @@
      out[11] = in0 + in5;
  }
  
@@ -133,7 +142,7 @@
          int sec_byte_len  = sec_len >> 3;
          int sec_rem_bits  = sec_len & 7;
          const AVCRC *crc_tab = av_crc_get_table(AV_CRC_16_ANSI);
-@@ -383,6 +413,7 @@
+@@ -383,6 +418,7 @@
                  ((s->crc << 16) >> sec_rem_bits));
  
          crc_val = av_crc(crc_tab, crc_val, tmp_buf, 3);
@@ -141,7 +150,7 @@
  
          if (crc_val) {
              av_log(s->avctx, AV_LOG_ERROR, "CRC mismatch %"PRIX32"!\n", crc_val);
-@@ -393,6 +424,17 @@
+@@ -393,6 +429,17 @@
      return 0;
  }
  
@@ -159,26 +168,29 @@
  /* return the number of decoded frames */
  static int mp_decode_layer1(MPADecodeContext *s)
  {
-@@ -656,6 +698,8 @@
+@@ -656,6 +703,9 @@
      return 3 * 12;
  }
  
 +#endif /* CONFIG_LIBVIVE_MPAUDIO */
 +
++#if !CONFIG_LIBVIVE_MPAUDIO
  #define SPLIT(dst,sf,n)             \
      if (n == 3) {                   \
          int m = (sf * 171) >> 9;    \
-@@ -722,6 +766,9 @@
+@@ -722,6 +772,11 @@
      }
  }
  
++#endif
++
 +#if CONFIG_LIBVIVE_MPAUDIO
 +static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos, int *end_pos2);
 +#else
  static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos,
                            int *end_pos2)
  {
-@@ -736,6 +783,7 @@
+@@ -736,6 +791,7 @@
          *pos      = get_bits_count(&s->gb);
      }
  }
@@ -186,93 +198,51 @@
  
  /* Following is an optimized code for
              INTFLOAT v = *src
-@@ -754,11 +802,15 @@
+@@ -753,8 +809,11 @@
+     *(dst) = (*(src) ^ v) - v;
  #endif
  
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_entropy_adapter.h"
++#else
  static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
 -                          int16_t *exponents, int end_pos2)
 +                          int16_t *exponents, int end_pos2, int use_vive)
  {
      int s_index;
      int i;
-     int last_pos, bits_left;
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    uint8_t quant[576 * 2] = { 0 };
-+    int big_pairs;
-+#endif
-     VLC *vlc;
-     int end_pos = FFMIN(end_pos2, s->gb.size_in_bits - s->extrasize * 8);
+@@ -901,10 +960,12 @@
  
-@@ -793,6 +845,19 @@
-                 if (pos >= end_pos)
-                     break;
-             }
-+#if CONFIG_LIBVIVE_MPAUDIO
-+            if (use_vive) {
-+                uint32_t values;
-+                int ret = vive_mp3_signed(s, pos, end_pos2, k, &values);
-+                if (ret < 0)
-+                    return ret;
-+                if (!ret)
-+                    values = vive_mp3_padded_pair(s, vlctab, linbits);
-+                AV_WL32(quant + 2 * s_index, values);
-+                s_index += 2;
-+                continue;
-+            }
+     return 0;
+ }
 +#endif
-             y = get_vlc2(&s->gb, vlctab, 7, 3);
  
-             if (!y) {
-@@ -846,6 +911,9 @@
-         }
+ /* Reorder short blocks from bitstream order to interleaved order. It
+    would be faster to do it in parsing, but the code would be far more
+    complicated */
++#if !CONFIG_LIBVIVE_MPAUDIO
+ static void reorder_block(MPADecodeContext *s, GranuleDef *g)
+ {
+     int i, j, len;
+@@ -937,6 +998,8 @@
+         memcpy(ptr1, tmp, len * 3 * sizeof(*ptr1));
      }
- 
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    big_pairs = s_index >> 1;
+ }
++
 +#endif
-     /* high frequencies */
-     vlc = &ff_huff_quad_vlc[g->count1table_select];
-     last_pos = 0;
-@@ -869,6 +937,20 @@
-         }
-         last_pos = pos;
  
-+#if CONFIG_LIBVIVE_MPAUDIO
-+        if (use_vive) {
-+            uint32_t values;
-+            int ret = vive_mp3_signed(s, pos, end_pos2, 32 + g->count1table_select, &values);
-+            if (ret < 0)
-+                return ret;
-+            if (!ret)
-+                values = vive_mp3_padded_quad(s, vlc);
-+            for (int j = 0; j < 4; ++j)
-+                AV_WL16(quant + 2 * (s_index + j), (int8_t)(values >> (8 * j)));
-+            s_index += 4;
-+            continue;
-+        }
-+#endif
-         code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
-         ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
-         g->sb_hybrid[s_index + 0] =
-@@ -893,7 +975,16 @@
-         av_log(s->avctx, AV_LOG_ERROR, "bits_left=%d\n", bits_left);
-         s_index = 0;
-     }
--    memset(&g->sb_hybrid[s_index], 0, sizeof(*g->sb_hybrid) * (576 - s_index));
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    if (use_vive) {
-+        int ret;
-+        memset(quant + 2 * s_index, 0, 2 * (576 - s_index));
-+        ret = vive_mp3_requant(g, quant, exponents, big_pairs);
-+        if (ret < 0)
-+            return ret;
-+    } else
-+#endif
-+        memset(&g->sb_hybrid[s_index], 0, sizeof(*g->sb_hybrid) * (576 - s_index));
-     skip_bits_long(&s->gb, bits_left);
+ #define ISQRT2 FIXR(0.70710678118654752440)
  
-     i = get_bits_count(&s->gb);
-@@ -1132,6 +1223,10 @@
+@@ -1080,7 +1143,7 @@
+ #endif /* HAVE_MIPSDSP */
+ #endif /* USE_FLOATS */
+ 
+-#ifndef compute_antialias
++#if !defined(compute_antialias) && (!CONFIG_LIBVIVE_MPAUDIO || USE_FLOATS || HAVE_MIPSDSP)
+ #if USE_FLOATS
+ #define AA(j) do {                                                      \
+         float tmp0 = ptr[-1-j];                                         \
+@@ -1132,6 +1195,10 @@
  static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
                            INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
  {
@@ -283,225 +253,56 @@
      INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
      INTFLOAT out2[12];
      int i, j, mdct_long_end, sblimit;
-@@ -1208,6 +1303,10 @@
+@@ -1208,6 +1275,10 @@
      }
  }
  
 +#if CONFIG_LIBVIVE_MPAUDIO
 +#include "vive_mpa_history_adapter.h"
-+#endif
-+
++#include "vive_mpa_decoder_adapter.h"
++#else
  /* main layer3 decoding function */
  static int mp_decode_layer3(MPADecodeContext *s)
  {
-@@ -1217,6 +1316,17 @@
-     int16_t exponents[576]; //FIXME try INTFLOAT
-     int ret;
- 
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    int use_vive = vive_mp3_admitted(s, s->gb.size_in_bits >> 3);
-+    if (use_vive) {
-+        ret = vive_mp3_granules(s, &nb_granules, &main_data_begin);
-+        if (ret < 0)
-+            return ret;
-+        goto side_ready;
-+    }
-+#else
-+    const int use_vive = 0;
-+#endif
-     /* read side info */
-     if (s->lsf) {
-         ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
-@@ -1299,6 +1409,14 @@
-         }
-     }
- 
-+#if CONFIG_LIBVIVE_MPAUDIO
-+side_ready:
-+#endif
-+#if CONFIG_LIBVIVE_MPAUDIO
-+    ret = history_begin(s, main_data_begin, nb_granules, use_vive, &gr);
-+    if (ret < 0)
-+        return ret;
-+#else
-     if (!s->adu_mode) {
-         int skip;
-         const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
-@@ -1334,11 +1452,21 @@
-         gr = 0;
-         s->extrasize = 0;
-     }
-+#endif
- 
-     for (; gr < nb_granules; gr++) {
-         for (ch = 0; ch < s->nb_channels; ch++) {
-             g = &s->granules[ch][gr];
-             bits_pos = get_bits_count(&s->gb);
-+#if CONFIG_LIBVIVE_MPAUDIO
-+            if (use_vive) {
-+                ret = vive_mp3_scales(s, g, ch, bits_pos);
-+                if (ret < 0)
-+                    return ret;
-+                if (ret)
-+                    goto scales_ready;
-+            }
-+#endif
- 
-             if (!s->lsf) {
-                 uint8_t *sc;
-@@ -1446,21 +1574,60 @@
-                     g->scale_factors[j] = 0;
-             }
- 
--            exponents_from_scale_factors(s, g, exponents);
-+#if CONFIG_LIBVIVE_MPAUDIO
-+scales_ready:
-+            if (use_vive) {
-+                ret = vive_mp3_exponents_for(s, g, exponents);
-+                if (ret < 0)
-+                    return ret;
-+            } else
-+#endif
-+                exponents_from_scale_factors(s, g, exponents);
+@@ -1449,7 +1520,7 @@
+             exponents_from_scale_factors(s, g, exponents);
  
              /* read Huffman coded residue */
 -            huffman_decode(s, g, exponents, bits_pos + g->part2_3_length);
-+            ret = huffman_decode(s, g, exponents, bits_pos + g->part2_3_length, use_vive);
-+            if (ret < 0)
-+                return ret;
++            huffman_decode(s, g, exponents, bits_pos + g->part2_3_length, 0);
          } /* ch */
  
--        if (s->mode == MPA_JSTEREO)
--            compute_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
-+        if (s->mode == MPA_JSTEREO) {
-+#if CONFIG_LIBVIVE_MPAUDIO
-+            ret = use_vive ? vive_mp3_stereo(s, &s->granules[0][gr], &s->granules[1][gr]) : 0;
-+            if (ret < 0)
-+                return ret;
-+            if (!ret)
-+#endif
-+                compute_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
-+        }
- 
-         for (ch = 0; ch < s->nb_channels; ch++) {
-             g = &s->granules[ch][gr];
- 
--            reorder_block(s, g);
--            compute_antialias(s, g);
--            compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-+#if CONFIG_LIBVIVE_MPAUDIO
-+            if (use_vive) {
-+                ret = vive_mp3_spectral(s, g);
-+                if (ret < 0)
-+                    return ret;
-+#if USE_FLOATS
-+                if (!vive_mp3_float_aa(g))
-+                    compute_antialias(s, g);
-+#elif HAVE_MIPSDSP
-+                compute_antialias(s, g);
-+#endif
-+            } else
-+#endif
-+            {
-+                reorder_block(s, g);
-+                compute_antialias(s, g);
-+            }
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
-+            if (use_vive) {
-+                ret = vive_mp3_imdct(g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-+                if (ret < 0)
-+                    return ret;
-+            } else
-+#endif
-+                compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-         }
-     } /* gr */
-     if (get_bits_count(&s->gb) < 0)
-@@ -1481,17 +1648,30 @@
-     switch(s->layer) {
-     case 1:
-         s->avctx->frame_size = 384;
-+#if CONFIG_LIBVIVE_MPAUDIO
-+        nb_frames = vive_mpa_decode_subbands(s);
-+#else
-         nb_frames = mp_decode_layer1(s);
-+#endif
-         break;
-     case 2:
-         s->avctx->frame_size = 1152;
-+#if CONFIG_LIBVIVE_MPAUDIO
-+        nb_frames = vive_mpa_decode_subbands(s);
-+#else
-         nb_frames = mp_decode_layer2(s);
-+#endif
-         break;
-     case 3:
-         s->avctx->frame_size = s->lsf ? 576 : 1152;
-     default:
-         nb_frames = mp_decode_layer3(s);
- 
-+#if CONFIG_LIBVIVE_MPAUDIO
-+        ret = history_finish(s, buf + HEADER_SIZE, buf_size - HEADER_SIZE, nb_frames);
-+        if (ret < 0)
-+            return ret;
-+#else
-         s->last_buf_size=0;
-         if (s->in_gb.buffer) {
-             align_get_bits(&s->gb);
-@@ -1517,6 +1697,7 @@
-         av_assert1(i <= buf_size - HEADER_SIZE && i >= 0);
-         memcpy(s->last_buf + s->last_buf_size, s->gb.buffer + buf_size - HEADER_SIZE - i, i);
-         s->last_buf_size += i;
-+#endif
-     }
- 
-     if(nb_frames < 0)
-@@ -1542,11 +1723,20 @@
-             sample_stride = s->nb_channels;
-         }
-         for (i = 0; i < nb_frames; i++) {
--            RENAME(ff_mpa_synth_filter)(&s->mpadsp, s->synth_buf[ch],
--                                        &(s->synth_buf_offset[ch]),
--                                        RENAME(ff_mpa_synth_window),
--                                        &s->dither_state, samples_ptr,
--                                        sample_stride, s->sb_samples[ch][i]);
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
-+            ret = vive_mp3_synthesis(s, ch, i, samples_ptr, sample_stride);
-+            if (ret < 0)
-+                return ret;
-+#else
-+#if CONFIG_LIBVIVE_MPAUDIO
-+            if (!vive_mp3_float_slot(s, ch, i, samples_ptr, sample_stride))
-+#endif
-+                RENAME(ff_mpa_synth_filter)(&s->mpadsp, s->synth_buf[ch],
-+                                            &(s->synth_buf_offset[ch]),
-+                                            RENAME(ff_mpa_synth_window),
-+                                            &s->dither_state, samples_ptr,
-+                                            sample_stride, s->sb_samples[ch][i]);
-+#endif
-             samples_ptr += 32 * sample_stride;
-         }
-     }
-@@ -1554,6 +1744,9 @@
+         if (s->mode == MPA_JSTEREO)
+@@ -1554,6 +1625,11 @@
      return nb_frames * 32 * sizeof(OUT_INT) * s->nb_channels;
  }
  
++#endif
++
 +#if CONFIG_LIBVIVE_MPAUDIO
 +#include "vive_mpa_regular.h"
 +#else
  static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
                          int *got_frame_ptr, AVPacket *avpkt)
  {
-@@ -1626,6 +1819,8 @@
+@@ -1626,6 +1702,9 @@
      return buf_size + skipped;
  }
  
 +#endif
 +
++#if !CONFIG_LIBVIVE_MPAUDIO
  static av_cold void mp_flush(MPADecodeContext *ctx)
  {
      memset(ctx->synth_buf, 0, sizeof(ctx->synth_buf));
-@@ -1639,6 +1834,9 @@
+@@ -1634,11 +1713,16 @@
+     ctx->dither_state = 0;
+ }
+ 
++#endif
++
+ static av_cold void flush(AVCodecContext *avctx)
+ {
      mp_flush(avctx->priv_data);
  }
  
@@ -511,7 +312,7 @@
  #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
  static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
                              int *got_frame_ptr, AVPacket *avpkt)
-@@ -1896,3 +2094,4 @@
+@@ -1896,3 +1980,4 @@
      return buf_size;
  }
  #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */
@@ -561,7 +362,39 @@
  #endif /* AVCODEC_MPEGAUDIODECHEADER_H */
 --- a/libavformat/mp3dec.c
 +++ b/libavformat/mp3dec.c
-@@ -489,9 +489,7 @@
+@@ -61,6 +61,9 @@
+     CHECK_SEEK_FAILED  = -2,
+ };
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_demux.h"
++#else
+ static int check(AVIOContext *pb, int64_t pos, uint32_t *header);
+ 
+ /* mp3 read */
+@@ -130,6 +133,11 @@
+     //mpegps_mp3_unrecognized_format.mpg has max_frames=3
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_demux_tags.h"
++#else
+ static void read_xing_toc(AVFormatContext *s, int64_t filesize, int64_t duration)
+ {
+     int i;
+@@ -369,6 +377,9 @@
+     return 0;
+ }
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_MPAUDIO
+ static int mp3_read_header(AVFormatContext *s)
+ {
+     FFFormatContext *const si = ffformatcontext(s);
+@@ -489,9 +500,7 @@
          return CHECK_SEEK_FAILED;
  
      header = AV_RB32(&header_buf[0]);
@@ -572,6 +405,15 @@
          return CHECK_WRONG_HEADER;
  
      if (ret_header)
+@@ -602,6 +611,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static const AVOption options[] = {
+     { "usetoc", "use table of contents", offsetof(MP3DecContext, usetoc), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, AV_OPT_FLAG_DECODING_PARAM},
+     { NULL },
 --- a/libavcodec/mpegaudiodec_common.c
 +++ b/libavcodec/mpegaudiodec_common.c
 @@ -27,6 +27,7 @@
@@ -796,3 +638,74 @@
  }
  
  av_cold void ff_mpadsp_init_x86(MPADSPContext *s)
+--- a/libavcodec/mpegaudioenc.c
++++ b/libavcodec/mpegaudioenc.c
+@@ -43,6 +43,9 @@
+ #include "mpegaudiodata.h"
+ #include "mpegaudiotab.h"
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_encoder.h"
++#else
+ /* currently, cannot change these constants (need to modify
+    quantization stage) */
+ #define MUL(a,b) (((int64_t)(a) * (int64_t)(b)) >> FRAC_BITS)
+@@ -787,6 +790,8 @@
+     return 0;
+ }
+ 
++#endif /* CONFIG_LIBVIVE_MPAUDIO */
++
+ static const FFCodecDefault mp2_defaults[] = {
+     { "b", "0" },
+     { NULL },
+--- a/libavcodec/mpegaudio_parser.c
++++ b/libavcodec/mpegaudio_parser.c
+@@ -27,6 +27,9 @@
+ #include "libavformat/apetag.h" // for APE tag.
+ #include "libavformat/id3v1.h" // for ID3v1_TAG_SIZE
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_parser.h"
++#else
+ typedef struct MpegAudioParseContext {
+     ParseContext pc;
+     int frame_size;
+@@ -137,6 +140,8 @@
+ }
+ 
+ 
++#endif /* CONFIG_LIBVIVE_MPAUDIO */
++
+ const FFCodecParser ff_mpegaudio_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_MP1, AV_CODEC_ID_MP2,
+                       AV_CODEC_ID_MP3, AV_CODEC_ID_MP3ADU),
+--- a/libavcodec/ahx_parser.c
++++ b/libavcodec/ahx_parser.c
+@@ -23,6 +23,7 @@
+  * Splits packets into individual blocks.
+  */
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ #include "parser.h"
+ #include "parser_internal.h"
+@@ -33,6 +34,9 @@
+     int size;
+ } AHXParseContext;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_ahx_parser.h"
++#else
+ static int ahx_parse(AVCodecParserContext *s1,
+                      AVCodecContext *avctx,
+                      const uint8_t **poutbuf, int *poutbuf_size,
+@@ -71,6 +75,8 @@
+     return next;
+ }
+ 
++#endif
++
+ const FFCodecParser ff_ahx_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_AHX),
+     .priv_data_size = sizeof(AHXParseContext),
