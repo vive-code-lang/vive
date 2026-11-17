@@ -9,7 +9,7 @@ places vec:ref<Vector<T>>
 
 fn vector_iter<T>(edit vec) -> iter
   first = 0
-  buffer.len(end, vec)
+  end = vec.len
   pack(iter, first, end)
 
 fn vector_iter_len<T>(vec, edit iter) -> n:word

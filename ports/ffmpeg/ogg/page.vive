@@ -39,7 +39,6 @@ fn ogg_sync(src) -> skip
 # On a prefix, need is the next exact extent and size is zero. A full page
 # can have at most 255 laces and 65,025 payload bytes.
 fn ogg_page_need(src) -> need size
-  let body last
   n = src.len
   if 27 > n
     return 27, 0
@@ -48,7 +47,7 @@ fn ogg_page_need(src) -> need size
   head = count +% 27
   if head > n
     return head, 0
-  invoke ogg_lace_table(src[27,count], body, last) ?
+  invoke ogg_lace_table(src[27,count], body, _) ?
   total = head +% body
   need = total
   if total > n
@@ -59,7 +58,7 @@ fn ogg_page_need(src) -> need size
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
 fn ogg_page_info(src, strict) -> serial sequence flags granule segments last size
-  let need extent body final
+  let need extent
   need, extent = ogg_page_need(src)?
   guard 0 < extent
   guard src[4] == 0
@@ -68,7 +67,7 @@ fn ogg_page_info(src, strict) -> serial sequence flags granule segments last siz
   crc = ogg_crc(src, extent)?
   guard stored == crc
   n = src[26]
-  invoke ogg_lace_table(src[27,n], body, final) ?
+  invoke ogg_lace_table(src[27,n], _, final) ?
   guard strict != 0 else done
   guard f <= 7
   if final == 0
@@ -114,7 +113,6 @@ fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segm
 # One returned span is contiguous in this page. idx and pos are the next
 # lace index and payload cursor, initially 0 and 27+segments.
 fn ogg_piece(src, idx pos last gp) -> next bytes complete stamp
-  let i count done
   n = src[26]
   guard idx < n
   cap = src.len

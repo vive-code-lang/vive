@@ -8,7 +8,6 @@ places src:bytes
 # IVF stores time base scale/rate and a 64-bit timestamp on every frame.
 # Drivers can count actual packets even when a streaming muxer writes count 0.
 fn vp8_ivf_info(src) -> width height rate scale declared start
-  let w h r s n
   cap = src.len
   tag = src.u32be[0]
   guard tag == 0x444b4946
@@ -24,7 +23,6 @@ fn vp8_ivf_info(src) -> width height rate scale declared start
   return w, h, r, s, n, pos
 
 fn vp8_ivf_packet(src, pos) -> timestamp data size next
-  let n pts
   cap = src.len
   guard pos <= cap
   left = cap -% pos

@@ -20,7 +20,7 @@ private fn check_bit(edit mask, actual wanted)
 
 # Each observation comes from one registry while both collections keep the same local handle.
 fn history(edit initial, sibling updated reused which) -> result
-  let registry:Registry, input observations:owner, before edited peer after_delete last unexpected
+  let registry:Registry, input observations:owner
   left = 0
   right = 1
   row = 0

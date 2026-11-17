@@ -12,7 +12,6 @@ fn word_gcd(a b) -> result
   return x
 
 fn word_fraction(num den) -> n d
-  let divisor
   guard 0 < den
   invoke word_gcd(num, den, divisor) ?
   quotient = num / divisor

@@ -36,7 +36,6 @@ fn observe(edit a b, c d handle field) -> result
   fail
 
 private fn agrees(edit view:ref<Table>, handle field expected) -> bit
-  let value
   table_get(view, ..) ?
   if value == expected
     return 1
@@ -46,7 +45,7 @@ arithmetic wrapping
 
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
 fn observe_all(edit a b, c d) -> result
-  let table:Table, view:ref<Table>, acc
+  let table:Table, view:ref<Table>
   populated(..) else refused
   view = &table
   x = 0

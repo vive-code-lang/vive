@@ -9,7 +9,7 @@ places vec:Vector<T>
 places edit:VectorExtendWithin<T>
 
 fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
-  buffer.len(len, vec)
+  len = vec.len
   guard first <= stop, stop <= len
   count = stop -% first
   invoke vector_reserve(vec, count) ?

@@ -27,6 +27,18 @@ private def refElem (d : OperandScope) (i : Nat) : Result Ty := do
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
 
+/-- Select the existing storage operation after alias and type-argument
+    resolution. Named records keep their own fields, including len and capacity. -/
+private def storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → Op) :=
+  match field, ty with
+  | "len", .slots _ | "len", .ref (.slots _) => some .slen
+  | "capacity", .slots _ | "capacity", .ref (.slots _) => some .scap
+  | "capacity", .buf _ | "capacity", .ref (.buf _) => some .capacity
+  | "len", .owner | "len", .ref .owner | "len", .span | "len", .bytes | "len", .mutbytes
+  | "len", .slice _ | "len", .buf _ | "len", .ref (.buf _)
+  | "len", .compact _ | "len", .ref (.compact _) => some .len
+  | _, _ => none
+
 private def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := d.slot record
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
@@ -159,7 +171,11 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
   | ["owner.len", a, b] => return .len (← dst a) (← d.typed b .owner)
   | (op@"borrow place") :: dstName :: srcName :: fields | (op@"read place") :: dstName :: srcName :: fields => do
     let src ← i srcName
-    let (path,t) ← FieldProjection.resolve p.records d.decl.origin (d.slot src).ty fields
+    let ty := (d.slot src).ty
+    if op == "read place" then
+      if let [field] := fields then
+        if let some read := storageProperty ty field then return read (← dst dstName) src
+    let (path,t) ← FieldProjection.resolve p.records d.decl.origin ty fields
     if op == "borrow place" then return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t
     return Op.readPlace (← d.typed dstName t) src t path

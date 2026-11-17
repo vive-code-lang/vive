@@ -72,5 +72,4 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
     fail
 
 fn utf8_matches_next(edit text pat, edit iter) -> item:Utf8Str@text
-  let index
   utf8_match_indices_next(..) ?

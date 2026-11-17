@@ -35,8 +35,7 @@ private fn lzw_write_chunk(dst, at data count)
     dst.u32le[at] = low
     guard count != 4 else done
     delta = count -% 4
-    rest = data >>% (delta <<% 3)
-    rest &= 0xffffffff
+    rest = data >>% (delta <<% 3) & 0xffffffff
     delta = at +% delta
     dst.u32le[delta] = rest
     return
@@ -73,13 +72,11 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   pt = 0
   if previous < newcodes
     pt = previous & 255
-    pm = pt <<% 12
-    pm |= 0x100000
+    pm = pt <<% 12 | 0x100000
     goto ready
   guard previous < 4096 else ready
   index = previous & 4095
-  tail_index = index <<% 3
-  tail_index +%= 16384
+  tail_index = (index <<% 3) +% 16384
   index <<%= 2
   pm = table.u32le[index]
   pt = table.u64le[tail_index]
@@ -124,8 +121,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     input_code = cache & mask
     cache >>%= width
     goto classify
-  input_code = cache >>% bits
-  input_code &= mask
+  input_code = cache >>% bits & mask
   classify:
   guard input_code != endcode else stop
   if input_code == clear
@@ -145,14 +141,12 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     goto learn
   guard input_code < newcodes else lookup
   first = input_code & 255
-  cm = first <<% 12
-  cm |= 0x100000
+  cm = first <<% 12 | 0x100000
   ct = first
   goto learn
   lookup:
   index = input_code & 4095
-  tail_index = index <<% 3
-  tail_index +%= 16384
+  tail_index = (index <<% 3) +% 16384
   index <<%= 2
   cm = table.u32le[index]
   ct = table.u64le[tail_index]
@@ -166,15 +160,13 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     av = first
     goto add_entry
   head = pm & 4095
-  av = first <<% (part <<% 3)
-  av |= pt
+  av = first <<% (part <<% 3) | pt
   add_entry:
   length +%= 1
   am = length <<% 20
   am = am | (pm & 0xff000) | head
   index = slot & 4095
-  tail_index = index <<% 3
-  tail_index +%= 16384
+  tail_index = (index <<% 3) +% 16384
   index <<%= 2
   table.u32le[index] = am
   table.u64le[tail_index] = av
@@ -204,8 +196,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   direct_parent:
   head = cm & 4095
   guard head != 0 else complete
-  tail_index = head <<% 3
-  tail_index +%= 16384
+  tail_index = (head <<% 3) +% 16384
   cm = table.u32le[head <<% 2]
   ct = table.u64le[tail_index]
   cursor -%= 8
@@ -217,8 +208,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   guard part != 8 else full_stack
   short_chunk:
   part -%= 1
-  suffix = ct >>% (part <<% 3)
-  suffix &= 255
+  suffix = ct >>% (part <<% 3) & 255
   write stack[edit pending] u8(suffix)
   guard 0 < part -> short_chunk, stack_parent
   full_stack:
@@ -226,8 +216,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   stack_parent:
   head = cm & 4095
   guard head != 0 else drain
-  tail_index = head <<% 3
-  tail_index +%= 16384
+  tail_index = (head <<% 3) +% 16384
   cm = table.u32le[head <<% 2]
   ct = table.u64le[tail_index]
   goto full_stack

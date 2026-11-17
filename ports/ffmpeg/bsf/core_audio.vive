@@ -106,8 +106,7 @@ private fn ac3_header(packet) -> kind span
   guard type < 3
   code = field >> 11 & 7
   guard code == 0
-  size = (field & 0x7ff) +% 1
-  size <<%= 1
+  size = (field & 0x7ff) +% 1 <<% 1
   guard 7 <= size
   if sr == 3
     code = ratecode >> 4 & 3

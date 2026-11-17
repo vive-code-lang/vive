@@ -30,7 +30,6 @@ fn write_u32_order(dst, offset big value)
 # A signed halfword is represented as a sign-extended word. Reject a write
 # outside [-32768, 32767] before touching the destination.
 fn read_i16_order(src, offset big) -> value
-  let bits
   read_u16_order(.., bits) ?
   sext(value, bits, 16)
 

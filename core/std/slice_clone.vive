@@ -15,7 +15,7 @@ places data source:slice<T>
 
 fn slice_to_vec<T>(edit data) -> scan
   let dest:Vector<T>
-  slice.len(count, data)
+  count = data.len
   buffer.init(dest, count) ?
   at = 0
   pack(scan, ..)
@@ -23,7 +23,7 @@ fn slice_to_vec<T>(edit data) -> scan
 # Reserve the complete suffix before the first clone. On refusal the
 # original vector and shared source are both available to the caller.
 fn vector_extend_from_slice<T>(edit data, take vec) -> scan ! vec
-  slice.len(count, data)
+  count = data.len
   invoke vector_reserve(vec, count) ?
   at = 0
   pack(scan, vec, ..)
@@ -66,7 +66,7 @@ fn slice_clone_from<T>(edit source, take dest:Vector<T>, val first stop) -> scan
   let fill:SliceFill<T>
   guard first <= stop
   count = stop - first
-  slice.len(len, source)
+  len = source.len
   guard count == len
   slice_fill_with(dest, .., fill) ?
   at = 0
@@ -98,7 +98,7 @@ fn slice_clone_from_finish<T>(source, take scan:CloneFrom<T>@source) -> dest:Vec
 # or reading the source, including when either extent is zero.
 fn slice_repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
   let item:ref<word>, value
-  slice.len(width, data)
+  width = data.len
   mulhi(high, width, copies)
   guard high == 0 else refused
   total = width * copies

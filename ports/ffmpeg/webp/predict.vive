@@ -10,12 +10,9 @@ private fn webp_gradient(mode left top corner) -> predicted
   static for field in [shift, sl, st, pixel]
     field = 0
   repeat
-    l = left >>% shift
-    l &= 255
-    t = top >>% shift
-    t &= 255
-    c = corner >>% shift
-    c &= 255
+    l = left >>% shift & 255
+    t = top >>% shift & 255
+    c = corner >>% shift & 255
     guard mode == 11 else gradient
     select:
     lo = min(l, c)
@@ -87,8 +84,7 @@ arithmetic wrapping
 fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
   stride = w << 2
   across = 1 << tile
-  across = across + w - 1
-  across >>= tile
+  across = across + w - 1 >> tile
   x = 0
   y = 0
   at = 0
@@ -105,8 +101,7 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
       if y == 0
         active = left
         goto add_residual
-      index = y >> tile
-      index *= across
+      index = (y >> tile) * across
       index += x >> tile
       index <<= 2
       index += 2

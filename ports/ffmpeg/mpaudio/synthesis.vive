@@ -115,8 +115,7 @@ private fn synth_pair(tmp:mutbytes, left right coeff shift)
   x = tmp.u32le[a]
   y = tmp.u32le[b]
   sum = x +% y & 0xffffffff
-  diff = x -% y
-  diff <<%= shift
+  diff = x -% y <<% shift
   sar(diff, diff, 0, 32)
   sar(c, coeff, 0, 32)
   diff = diff *% c >> 32
@@ -245,8 +244,7 @@ private fn synth_sample(out:mutbytes, j stride big total) -> residual
     sar(v, v, 31, 32)
     v ^= 0x7fff
   v &= 0xffff
-  at = j * stride
-  at <<= 1
+  at = j * stride << 1
   if !big
     out.u16le[at] = v
     goto done
@@ -257,7 +255,6 @@ private fn synth_sample(out:mutbytes, j stride big total) -> residual
 # One channel's DCT ring has 512 words plus its wrap copy. offset indexes
 # the first 512. FFmpeg carries the dither across channels in decode order.
 fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big) -> next residual
-  let count
   guard offset <= 480
   guard offset & 31 == 0, dither <= 0xffffffff, 1 <= stride, stride <= 2, big <= 1
   n = history.len

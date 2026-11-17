@@ -12,8 +12,8 @@ arithmetic wrapping
 # cannot go back to fill the count. Count only for this recognized encoding;
 # the ordinary plan validates every chunk again after fixing that one field.
 fn apng_pipe_count(src) -> control frames
-  let width height kind size data next
-  invoke png_file_header(src, width, height) ?
+  let kind size data next
+  invoke png_file_header(src, _, _) ?
   at = 33
   actl = 0
   count = 0
@@ -78,8 +78,7 @@ fn apng_fraction(num den) -> out_num out_den
     z = 65535 - b
     divmod(z, rem, z, e) ?
     k = min(z, k)
-  lhs = k * e
-  lhs <<= 1
+  lhs = k * e << 1
   lhs = (lhs + b) * d
   guard (n * e) < lhs else done
   c = k * c + a
@@ -101,8 +100,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   threshold = 0x0fffffffffffffff / unit
   guard next <= threshold
   p = pts * fn
-  end = duration * fn
-  end = end + p
+  end = duration * fn + p
   base = next * unit
   frames = 1
   prior = 0
@@ -226,8 +224,8 @@ fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd
 # Recognize APNG as soon as its required pre-IDAT control appears. Structural
 # and raster errors after that point belong to the selected APNG decoder.
 fn apng_probe(src) -> found
-  let width height kind size data next
-  invoke png_file_header(src, width, height) ?
+  let kind size data next
+  invoke png_file_header(src, _, _) ?
   pos = 33
   scan:
   invoke png_file_chunk(src, pos, kind, size, data, next) ?

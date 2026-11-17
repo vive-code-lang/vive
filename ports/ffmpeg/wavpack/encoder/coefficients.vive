@@ -22,7 +22,6 @@ private fn store_weight(input) -> code
   code = value & 255
 
 private fn read_weight(passes:bytes, at big) -> code
-  let value
   read_u32_order(passes, at, ..) ?
   code = store_weight(value)?
 

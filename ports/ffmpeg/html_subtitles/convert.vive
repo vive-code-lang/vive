@@ -16,7 +16,6 @@ extern c shorten(job at) = ff_vive_html_shorten
 arithmetic wrapping
 
 private fn trim_spaces(job, edit n)
-  let c
   loop:
   guard 0 < n else done
   i = n - 1
@@ -29,7 +28,6 @@ private fn trim_spaces(job, edit n)
   done:
 
 private fn finish(job)
-  let c
   invoke available(job, n) ?
   loop:
   guard 2 <= n else trim
@@ -89,7 +87,6 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
     drop next, kind, start, count, number
 
 private fn close_font(job, stack:bytes, depth)
-  let n m flags
   cur = depth * 136
   last = cur - 136
   invoke byte_find(stack[cur,128], 0, 0, n) ?

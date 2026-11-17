@@ -76,7 +76,6 @@ private fn qtre_equal(src prev, a b count) -> equal
   equal = 0
 
 private fn qtre_matching_row(src prev, row y height pitch flipped oldPitch oldFlip) -> equal
-  let a b
   qtre_offset(.., a) ?
   qtre_offset(.., oldPitch, oldFlip, b) ?
   equal = qtre_equal(src, prev, a, b, row)?

@@ -114,7 +114,7 @@ fn observe(phase selector start field filtered filter_field expected ordinal ini
 
 # Capture an equality match, delete its lower neighbor, then scan over the hole.
 fn main() -> result
-  let registry:Registry, view:ref<Registry>, handle present first after
+  let registry:Registry, view:ref<Registry>
   initial = 11
   tied = 29
   peer = 71

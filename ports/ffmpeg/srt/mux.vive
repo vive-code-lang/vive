@@ -111,7 +111,6 @@ arithmetic wrapping
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
 fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
-  let current
   guard stamp != 0x8000000000000000, 0x7fffffffffffffff >= duration else skip
   pos = 0
   width = 1

@@ -67,8 +67,7 @@ private fn ima_nibble(edit predictor index, code)
     guard index != 0 else done
     index -%= 1
     goto done
-  part = magnitude -% 3
-  part <<%= 1
+  part = magnitude -% 3 <<% 1
   index +%= part
   guard index > 88 else done
   index = 88
@@ -133,7 +132,6 @@ arithmetic wrapping
 # Decode one complete four-bit IMA WAVE block into interleaved little-endian
 # PCM. A header-only packet contains one PCM frame.
 fn decode_ima_wav_block(src, edit dst, channels) -> out
-  let n packed required
   ima_block_layout(.., n, packed) ?
   capacity = dst.len
   frame = channels << 1
@@ -149,7 +147,6 @@ fn decode_ima_wav_block(src, edit dst, channels) -> out
 # FFmpeg allocates independent S16P planes. Decode exactly the requested
 # plane, without writing a temporary interleaved block or touching its peer.
 fn decode_ima_wav_plane(src, edit dst, channels channel) -> out
-  let n packed required
   guard channel < channels
   ima_block_layout(.., n, packed) ?
   own = packed >> (channels - 1)

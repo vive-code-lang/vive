@@ -28,8 +28,7 @@ fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_st
   guard i < 10
   bytes.load(b, input, i) ?
   if b >= 128
-    chunk = b & 127
-    chunk <<%= shift
+    chunk = (b & 127) <<% shift
     version +%= chunk
     i +%= 1
     shift +%= 7

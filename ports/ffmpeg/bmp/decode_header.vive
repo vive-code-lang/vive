@@ -127,8 +127,7 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
 
 fn bmp_decode_layout(width height depth comp bytes) -> stride short
   bits = width *% depth
-  row = bits +% 31 >> 5
-  row <<%= 2
+  row = bits +% 31 >> 5 <<% 2
   missing = 0
   guard !(comp in [1, 2]) else done
   total = row *% height

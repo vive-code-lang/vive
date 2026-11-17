@@ -67,7 +67,6 @@ fn ascii_radix_digit(byte, edit value)
 
 # Require exactly one unsigned decimal field within the supplied bound.
 fn ascii_decimal(text:bytes, limit) -> value
-  let end v
   n = text.len
   invoke ascii_uint_exact(text, 0, limit, end, v) ?
   guard end == n

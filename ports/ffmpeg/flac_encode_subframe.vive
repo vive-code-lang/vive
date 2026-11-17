@@ -160,7 +160,6 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
 
 # kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
 fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
-  let s0 s1 s2 s3 s4
   enc_sums(..) ?
   if s1 == 0
     kind = 0

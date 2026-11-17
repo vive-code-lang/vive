@@ -1,8 +1,8 @@
 # Move every live element out before disposing it. The table retains its backing.
 fn sparse_clear<T>(edit cells:slots<T>)
   let pos:word, item:T
-  slots.len(remaining, cells)
-  slots.capacity(limit, cells)
+  remaining = cells.len
+  limit = cells.capacity
   start = 0
   scan:
   guard remaining != 0 else done

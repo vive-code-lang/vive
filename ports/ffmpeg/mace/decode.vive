@@ -92,8 +92,7 @@ private fn table_delta(edit index, code middle, edit value)
   reflect = code >>% shift
   reflect = 0 -% reflect
   column = (code ^ reflect) & mask
-  row = (index & 0x7f0) >> 4
-  row <<%= shift
+  row = (index & 0x7f0) >> 4 <<% shift
   delta = row +% column
   step = code
   if middle == 1

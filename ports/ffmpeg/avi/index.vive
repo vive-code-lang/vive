@@ -68,9 +68,7 @@ fn avi_write_idx1(dst, tag key pos size) -> written
 fn avi_write_leaf(dst, offset size key) -> written
   n = dst.len
   guard 8 <= n, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
-  flags = key ^ 1
-  flags <<= 31
-  flags += size
+  flags = ((key ^ 1) << 31) + size
   write dst[0] u32le(offset, flags)
   written = 8
 
@@ -102,8 +100,7 @@ fn avi_write_odml(dst, type count tag base) -> written
 fn avi_main_values(dst, bytes_per_second seekable frames) -> written
   n = dst.len
   guard 56 <= n, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
-  flags = seekable << 4
-  flags += 0x900
+  flags = (seekable << 4) + 0x900
   dst.u32le[4] = bytes_per_second
   write dst[12] u32le(flags, frames)
   written = 56

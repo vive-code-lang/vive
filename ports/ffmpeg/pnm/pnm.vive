@@ -121,8 +121,7 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
     peak = 65535
     shift = 15
   half = limit >> 1
-  factor = peak <<% shift
-  factor +%= half
+  factor = (peak <<% shift) +% half
   factor = factor / limit
   precision = 1
   guard limit > 255 else next

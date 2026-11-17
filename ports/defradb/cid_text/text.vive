@@ -16,8 +16,7 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
     index +%= 1
     if index < n
       pair |= frame[index]
-    digit = pair >>% (11 -% (bit & 7))
-    digit &= 31
+    digit = pair >>% (11 -% (bit & 7)) & 31
     if digit < 26
       digit +%= 97
       goto emit

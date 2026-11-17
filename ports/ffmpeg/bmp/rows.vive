@@ -73,8 +73,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
     at = i >> 1
     color = src[at]
     bits = i & 1
-    select.eq(shift, bits, 0, 4, 0)
-    color >>%= shift
+    color >>%= if bits then 0 else 4
     color &= 15
     write dst[edit i] u8(color)
   done:

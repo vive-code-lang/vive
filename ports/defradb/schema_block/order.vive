@@ -44,7 +44,6 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
 fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
-  let written
   size = frames.len
   divmod(n, rem, size, 36) ?
   guard rem == 0
@@ -62,8 +61,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   at = 0
   text_at = 0
   while i < n
-    invoke cid_text(frames[at,36], work[text_at,59], written) ?
-    drop(written)
+    invoke cid_text(frames[at,36], work[text_at,59], _) ?
     work.u64le[index] = i
     at += 36
     text_at += 59

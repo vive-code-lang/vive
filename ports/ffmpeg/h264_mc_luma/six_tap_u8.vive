@@ -26,7 +26,6 @@ places dst:mutbytes
 # signed horizontal sum by 4096 so subtracting the two negative taps stays
 # inside its own lane, including at the extremes of an 8-bit reference.
 private fn horizontal_u8(src, at) -> raw a b
-  let left right
   i = at -% 2
   read src[edit i] u64le(v)
   last = src[i]
@@ -192,7 +191,7 @@ private fn join_pairs(a b) -> out
 # The second six-tap sum carries 32 * 4096 from the first pass. Another
 # 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.
 private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag a b
-  let lo hi next last
+  let hi next
   i = mid -% row -% row
   invoke read_signed_pair(sums, i, outer) ?
   i +%= row
@@ -207,9 +206,7 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
   inner +%= next
   t = (lo +% hi) *% 20 +% 0x0004000000040000
   inner *%= 5
-  t = t -% inner +% outer +% rounding
-  t >>%= shift
-  t &= 0x00000fff00000fff
+  t = t -% inner +% outer +% rounding >>% shift & 0x00000fff00000fff
   min = t +% limit
   max = min -% 0x0000010000000100
   static for field in [min, max]
@@ -222,8 +219,7 @@ arithmetic wrapping
 
 fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
   let da db ha hb joined raw value
-  rounding = 1 << shift - 1
-  rounding *= 0x0000000100000001
+  rounding = (1 << shift - 1) * 0x0000000100000001
   tmp = 393216 >> shift
   limit = (0x80000000 - tmp) * 0x0000000100000001
   tmp &= 255

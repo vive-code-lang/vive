@@ -33,17 +33,17 @@ places cells:slots<K>
 
 fn set_len<K>(edit set) -> n
   with edit set as ..
-    slots.len(n, cells)
+    n = cells.len
 
 fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty
   cells = &set.cells
-  slots.len(count, cells)
+  count = cells.len
   drop(cells)
   empty = count == 0
 
 fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
   cells = &set.cells
-  slots.capacity(count, cells)
+  count = cells.capacity
   drop(cells)
 
 arithmetic wrapping
@@ -58,7 +58,7 @@ private fn set_zero_heads(edit meta, mask)
 
 fn set_clear<K>(edit set)
   unpack(set, ..)
-  slots.len(live, cells)
+  live = cells.len
   if live != 0
     sparse_clear(cells) either
     set_zero_heads(..) else broken
@@ -81,7 +81,7 @@ private fn set_chain_key<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, at) 
     slot = link - 1
     slots.borrow(key, cells, slot) else broken
     return
-  slots.capacity(cap, cells)
+  cap = cells.capacity
   guard cap == 0 else broken
   missing:
   fail
@@ -112,7 +112,7 @@ private fn set_find<K>(edit cells, edit meta, mask, edit item, hash) -> pred idx
 # preserves the relative visit order while compacting holes left by removals.
 private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   let fresh:slots<K>, nextmeta:owner, newmask prev hash, key
-  slots.capacity(cap, cells)
+  cap = cells.capacity
   if next_cap != cap
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask + 1
@@ -148,18 +148,18 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
 
 fn set_reserve<K>(edit set, additional)
   with edit set as ..
-    slots.len(live, cells)
+    live = cells.len
     need = live + additional
     guard need >= live
-    slots.capacity(cap, cells)
+    cap = cells.capacity
     chained_capacity_for(..) ?
     set_rehash(.., cap) ?
 
 fn set_shrink_to<K>(edit set, minimum)
   with edit set as ..
-    slots.capacity(cap, cells)
+    cap = cells.capacity
     if cap > minimum
-      slots.len(live, cells)
+      live = cells.len
       need = max(live, minimum)
       cap = 0
       chained_capacity_for(..) ?
@@ -194,7 +194,7 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
     at = dirs + i
     owner.load(free, meta, at) ?
     goto put
-  slots.capacity(cap, cells)
+  cap = cells.capacity
   if top >= cap
     growth = 2
     chained_capacity_grow(cap, growth) else refused
@@ -240,7 +240,7 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   # The miss already located the zero link. With spare dense storage,
   # install the key there without walking the same bucket a second time.
   guard free == 0 else insert
-  slots.capacity(cap, cells)
+  cap = cells.capacity
   guard top < cap else insert
   at = mask + 1
   at += top
@@ -348,7 +348,7 @@ private record HashSetProbe<K> scan:HashSetFilter<K> slot:word link_cell:word
 
 fn set_filter<K>(take set) -> scan ! set
   unpack(set, ..)
-  slots.len(live, cells)
+  live = cells.len
   bucket = mask + 1
   select.eq(bucket, live, 0, bucket, 0)
   pred = bucket
@@ -530,7 +530,7 @@ private fn set_parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>@set, me
   mask = set.mask
 
 private fn set_lookup<K>(edit set:ref<HashSet<K>>, edit query) -> pred idx, key:ref<K>@set
-  let cells:ref<slots<K>>, meta:ref<owner>, hash mask
+  let cells:ref<slots<K>>, meta:ref<owner>, hash
   set_parts(..) ?
   ref.hash(hash, query)
   if try set_find_ref(.., key)
@@ -558,7 +558,6 @@ private fn set_lookup_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes
   fail
 
 fn set_get<K>(edit set:ref<HashSet<K>>, edit query) -> key:ref<K>@set
-  let pred idx
   set_lookup(..) ?
 
 fn set_take_ref<K>(edit set, edit query) -> stored
@@ -573,7 +572,6 @@ fn set_erase_ref<K>(edit set, edit query)
   drop(stored)
 
 fn set_get_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes) -> key:ref<PackedBytes>@set
-  let pred idx
   set_lookup_bytes(..) ?
 
 fn set_take_bytes(edit set:HashSet<PackedBytes>, edit query:bytes) -> stored:PackedBytes
@@ -610,7 +608,7 @@ private record HashSetIter<K> anchored HashSet<K> next:word left:word
 
 fn set_iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
   cells = &set.cells
-  slots.len(left, cells)
+  left = cells.len
   drop(cells)
   next = 0
   pack(iter, ..)
@@ -636,7 +634,7 @@ fn set_into_iter<K>(take set) -> iter:HashSetIntoIter<K> ! set
 
 fn set_into_next<K>(edit iter:HashSetIntoIter<K>) -> key
   with edit iter as ..
-    slots.len(count, cells)
+    count = cells.len
     guard count != 0
     scan:
     at = next
@@ -645,7 +643,7 @@ fn set_into_next<K>(edit iter:HashSetIntoIter<K>) -> key
 
 fn set_into_len<K>(edit iter:HashSetIntoIter<K>) -> count
   with edit iter as ..
-    slots.len(count, cells)
+    count = cells.len
 
 fn set_into_release_empty<K>(take iter:HashSetIntoIter<K>) ! iter
   with move iter as ..
@@ -658,7 +656,7 @@ resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask:word initial
 fn set_drain<K>(take set) -> drain ! set
   let cells, meta, mask free, entries:HashSetIntoIter<K>
   unpack(set, ..)
-  slots.len(count, cells)
+  count = cells.len
   top = 0
   pack(entries, cells, top)
   pack(drain, .., count)
@@ -666,7 +664,7 @@ fn set_drain<K>(take set) -> drain ! set
 fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count
   entries = &drain.entries
   cells = &entries.cells
-  slots.len(count, cells)
+  count = cells.len
   drop cells, entries
 
 fn set_drain_next<K>(edit drain) -> key
@@ -677,7 +675,7 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
   let next cells
   with move drain as ..
     unpack(entries, ..)
-    slots.len(left, cells)
+    left = cells.len
     guard left == 0 else pending
     if initial != 0
       set_zero_heads(..) else pending

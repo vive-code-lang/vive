@@ -146,7 +146,6 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
 fn store_retry(past, count, row) -> position
-  let same
   store_size(past, count)?
   i = 0
   next:

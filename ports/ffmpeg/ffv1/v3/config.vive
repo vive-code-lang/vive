@@ -83,9 +83,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
   kind = 1
   while at != end
     slot = at - off
-    bank = slot & 31
-    bank <<= 5
-    bank += 64
+    bank = ((slot & 31) << 5) + 64
     if slot < 32
       pred = 128
       goto difference
@@ -132,16 +130,14 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
   model = 0
   while model != count
     contexts = ffv3_quant_io(src, edit dst, edit rc, defs, edit state, qs, write, model)?
-    pos = model << 2
-    pos += 48
+    pos = (model << 2) + 48
     cfg.u32le[pos] = contexts
     drop(contexts)
     model += 1
   init_at = 0
   model = 0
   while model != count
-    pos = model << 2
-    pos += 48
+    pos = (model << 2) + 48
     size = cfg.u32le[pos]
     size <<= 5
     ffv3_initial_io(src, edit dst, edit rc, defs, edit state, edit initial, write, init_at, size)?

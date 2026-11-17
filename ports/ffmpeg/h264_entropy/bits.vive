@@ -26,8 +26,7 @@ fn h264_code_num(src, edit pos, limit) -> value
   cap = 63
   zeros = h264_prefix(src, edit pos, limit, cap)?
   suffix = h264_field(src, edit pos, limit, zeros)?
-  base = 1 <<% zeros
-  base -%= 1
+  base = (1 <<% zeros) -% 1
   value = base +% suffix
 
 # Exported values are written little-endian; next is the first unread bit.

@@ -127,14 +127,12 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
       coeff = i + 1
       invoke mp3_csa_fixed(coeff) ?
       a = mp3_mulh(edit y, edit coeff)?
-      a = mid - a
-      a <<= 2
+      a = mid - a << 2
       mp3_native_write(hybrid, left, big, edit a)?
       coeff = i + 2
       invoke mp3_csa_fixed(coeff) ?
       b = mp3_mulh(edit x, edit coeff)?
-      b = mid + b
-      b <<= 2
+      b = mid + b << 2
       mp3_native_write(hybrid, right, big, edit b)?
       drop x, y, mid, a, b
       left -= 4

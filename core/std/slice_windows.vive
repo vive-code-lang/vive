@@ -13,7 +13,7 @@ arithmetic wrapping
 
 fn slice_windows<T>(edit data, width) -> iter
   guard 0 < width
-  slice.len(n, data)
+  n = data.len
   first = 0
   if width <= n
     end = n - width + 1

@@ -29,8 +29,7 @@ private fn six(data, at step unit) -> out
   j = at + step
   a = sample(data, at, unit)?
   b = sample(data, j, unit)?
-  total = a + b
-  total *= 20
+  total = (a + b) * 20
   drop a, b
   i = at - step
   j += step
@@ -124,8 +123,7 @@ private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
 
 private fn format(side depth) -> unit
   guard 14 >= depth
-  mask = 1 << depth
-  mask &= 0x5700
+  mask = 1 << depth & 0x5700
   guard mask != 0
   guard !(side in [4, 8]) else done
   guard side == 16
@@ -252,8 +250,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
     guard y == 2 else start
   horizontal_sums(src, sums, at, stride, unit, side)?
   start:
-  maximum = 1 << depth
-  maximum -= 1
+  maximum = (1 << depth) - 1
   i = 0
   dst = 0
   repeat

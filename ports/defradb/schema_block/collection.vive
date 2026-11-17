@@ -50,7 +50,7 @@ private fn definition_delta(previous members, edit output) -> delta
 
 # Field and collection CIDs share the anonymous link encoding and CID text order.
 private fn finish_definition(previous members, edit output, after_delta, edit work identity) -> written
-  let count next text_size
+  let count next
   if previous.len != 0
     after_head = previous_head_at(edit output, after_delta, previous, edit work)?
     goto links
@@ -71,7 +71,7 @@ private fn finish_definition(previous members, edit output, after_delta, edit wo
     i += 1
   identify:
   invoke document_block_cid(output[0,size], work, identity[0,36]) ?
-  invoke cid_text(identity[0,36], identity[36,59], text_size) ?
+  invoke cid_text(identity[0,36], identity[36,59], _) ?
   written = size
 
 fn collection_definition(has_name, name:bytes, priority, previous fields:bytes, edit output work identity) -> written

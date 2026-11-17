@@ -56,7 +56,6 @@ fn play_wave_seek_bound(target samples packet) -> actual
 # evaluates ffplay's native binary64 expression. For example at 10 fps,
 # frame 3 is after -t 0.3 in ffplay's floating clock.
 fn play_event_range(edit tick fn fd, start duration) -> decision
-  let comparison
   static for field in [fn, fd]
     guard field in 1..2147483648
   static for field in [tick, start]

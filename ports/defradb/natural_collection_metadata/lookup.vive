@@ -28,7 +28,7 @@ arithmetic wrapping
 # encoding/json emits an escaped replacement for each malformed input byte.
 # Valid text, including an actual U+FFFD, follows the usual JSON string rules.
 fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
-  let scalar width next
+  let scalar width
   pos = 0
   while pos < 83
     byte = pos

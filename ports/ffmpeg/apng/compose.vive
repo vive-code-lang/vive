@@ -32,18 +32,14 @@ private fn apng_over(front back) -> pixel
   color = alpha
   shift = 24
   repeat
-    f = front >> shift
-    f &= 255
-    b = back >> shift
-    b &= 255
+    f = front >> shift & 255
+    b = back >> shift & 255
     f *= fw
     b *= bw
     v = f + b
     if ba == 255
       v += 127
-    v = v / den
-    v &= 255
-    v <<= shift
+    v = (v / den & 255) << shift
     color += v
     shift -= 8
   until 0 >= shift
@@ -57,13 +53,11 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   guard 0 < fw, 0 < fh, fw <= w, fh <= h
   guard x <= w -% fw
   guard y <= h -% fh
-  total = w *% h
-  total <<%= 2
+  total = w *% h <<% 2
   static for field in [canvas, out]
     size = field.len
     guard size == total
-  n = fw *% fh
-  n <<%= 2
+  n = fw *% fh <<% 2
   size = patch.len
   guard size == n
   dispose = ops >> 8
@@ -73,10 +67,8 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   i = 0
   dst_at = 0
   apng_copy(canvas, i, out, edit dst_at, total)?
-  dst_at = y *% w +% x
-  dst_at <<%= 2
-  skip = w -% fw
-  skip <<%= 2
+  dst_at = y *% w +% x <<% 2
+  skip = w -% fw <<% 2
   src_at = 0
   row = 0
   repeat

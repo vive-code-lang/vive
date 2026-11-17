@@ -84,14 +84,12 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       if write == 0
         encoded = 0
         goto wire
-      off = pos <<% 1
-      off +%= gbase
+      off = (pos <<% 1) +% gbase
       prev = qs.u16le[off]
       ix = pos +% 1
       scan:
       guard ix != 128 else found
-      off = ix <<% 1
-      off +%= gbase
+      off = (ix <<% 1) +% gbase
       value = qs.u16le[off]
       guard value == prev else found
       ix +%= 1
@@ -105,21 +103,17 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       value = scale *% groups
       guard value <= 32767
       while pos != last
-        off = pos <<% 1
-        off +%= gbase
+        off = (pos <<% 1) +% gbase
         qs.u16le[off] = value
         pos +%= 1
       groups +%= 1
     j = 1
     while j != 129
       select.le(ix, j, 127, j, 127)
-      off = ix <<% 1
-      off +%= gbase
+      off = (ix <<% 1) +% gbase
       value = qs.u16le[off]
       value = 0 -% value & 65535
-      at = 256 -% j
-      at <<%= 1
-      at +%= gbase
+      at = (256 -% j <<% 1) +% gbase
       qs.u16le[at] = value
       j +%= 1
     groups <<%= 1

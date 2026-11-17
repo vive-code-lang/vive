@@ -40,7 +40,7 @@ fn ogg_sample_time(samples rate) -> out
 arithmetic wrapping
 
 private fn ogg_page_due(start end rate span) -> due
-  let a b
+  let a
   guard span != 0, end != 0xffffffffffffffff else no
   invoke ogg_sample_time(end, rate, b) ?
   if start == 0xffffffffffffffff

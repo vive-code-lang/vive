@@ -10,8 +10,7 @@ places dst:mutbytes
 signature read_signature(src, edit at, step) -> a b c d
 
 private fn write_rgb4(dst, edit at, step a b c d)
-  lo = b <<% 24
-  lo ^= a
+  lo = b <<% 24 ^ a
   lo ^= c <<% 48
   hi = c >> 16
   hi ^= d <<% 8

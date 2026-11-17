@@ -8,7 +8,7 @@ places: word
 places edit:VectorResize<T>
 
 fn vector_resize_with<T>(take vec:Vector<T>, edit target) -> edit, remaining ! vec
-  buffer.len(len, vec)
+  len = vec.len
   if len < target
     need = target -% len
     invoke vector_reserve(vec, need) ?

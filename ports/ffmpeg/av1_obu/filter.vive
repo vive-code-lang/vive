@@ -15,8 +15,7 @@ fn av1_obu_filter_next(input:bytes) -> total start
   if pos != n
     remaining = n - pos
     invoke av1_obu_header(input[pos,remaining], width, _, _, kind, _, _) ?
-    excluded = 0x8184 >> kind
-    excluded &= 1
+    excluded = 0x8184 >> kind & 1
     if excluded != 0
       pos += width
       drop width, kind

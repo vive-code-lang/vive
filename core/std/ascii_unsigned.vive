@@ -8,7 +8,6 @@ places: word
 # Overflow saturates to max and still consumes every digit. With no digits the
 # cursor stays at start, including when whitespace or a sign was examined.
 fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
-  let end large
   n = src.len
   guard start <= n
   pos = start

@@ -1,8 +1,20 @@
 # Specification changes
 
-## Draft 234 / contract 246 — enforce logical scalar readonly effects
+## Draft 237 / contract 249 — enforce logical scalar readonly effects
 
 S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Focused runtime and package/cache checks pass at their recorded source/build pins; the original production calibration exposed a genuine missing hash edit annotation and two unstaged experiment fixtures. Their follow-up remains separate.
+
+## Draft 236 / contract 248 — storage properties
+
+S-FRAME-001 resolves length and capacity on the checked receiver. A named alias, loan or exclusive child observes the same storage operation as its physical spelling. User-defined record fields retain their normal projection rules.
+
+## Draft 235 / contract 247 — conditional word operands
+
+S-FRAME-001 supports nested conditional words inside expressions. It evaluates the condition and selected arm in source order. Arithmetic and call effects follow the same Core rules as stand-alone expressions. A refused computed operand cannot publish its enclosing assignment.
+
+## Draft 234 / contract 246 — destinations introduced by direct calls
+
+S-FRAME-001 can introduce a typed local in a vacant formal position of an expanded, visible procedure frame. Existing destinations keep their types. Explicit type arguments specialize a generic result, and scoped result roots follow the supplied input places. The call’s Core exit masks govern later uses on both edges.
 
 ## Draft 233 / contract 245 — quoted byte sets
 
@@ -4309,3 +4321,9 @@ Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped 
 Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering.
 
 Interface review at `2c17e58e9fddc533d05f3ef8664f21fd2592bf56`: Reviewed integration of required logical scalar readonly effects, hash writer edit annotation, imported/scoped record fields and quoted byte sets; preserved both teams contracts, physical frames and native ABI
+
+Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explicit and forwarded result slots, generic substitution and borrow roots, including separate storage for anonymous discards on success and recovery on refusal.
+
+Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication.
+
+Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.

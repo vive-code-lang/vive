@@ -14,7 +14,6 @@ places item seed:T
 arithmetic wrapping
 
 fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
-  let len
   invoke deque_len(ring, len) ?
   if len < target
     need = target - len
@@ -48,7 +47,7 @@ fn deque_resize_finish<T>(take edit) -> ring ! ring
 resource ResizeClone<C,T> collection:C seed:T remaining:word
 
 fn vector_resize<T>(take vec:Vector<T>, edit target, take seed) -> edit:ResizeClone<Vector<T>,T>, remaining ! vec, seed
-  let growth:VectorResize<T>, need
+  let growth:VectorResize<T>
   vector_resize_with(.., growth, need) ?
   vector_resize_finish(growth, vec) -> ready, ready
   ready:
@@ -57,7 +56,7 @@ fn vector_resize<T>(take vec:Vector<T>, edit target, take seed) -> edit:ResizeCl
   return
 
 fn deque_resize<T>(take ring, edit target, take seed) -> edit:ResizeClone<Deque<T>,T>, remaining ! ring, seed
-  let growth:DequeResize<T>, need
+  let growth:DequeResize<T>
   deque_resize_with(.., growth, need) ?
   deque_resize_finish(growth, ring) -> ready, ready
   ready:
@@ -124,7 +123,7 @@ fn deque_resize_last<T>(take edit:ResizeClone<Deque<T>,T>) -> ring ! edit
 # Words have no clone or destructor effect. Reserve once, then append the value
 # directly without opening a seed loan for each destination.
 fn vector_resize_words(edit vec:Vector<word>, edit target, value)
-  buffer.len(len, vec)
+  len = vec.len
   if len < target
     needed = target - len
     invoke vector_reserve(vec, needed) else refused

@@ -27,8 +27,7 @@ fn bmp_encode_layout(fmt width height) -> row stride header packet
   invoke bmp_entries(entries) ?
   bytes = width *% bits +% 7 >> 3
   padded = bytes +% 3 & 0xfffffffffffffffc
-  start = entries <<% 2
-  start +%= 54
+  start = (entries <<% 2) +% 54
   # The original FFmpeg allocation API reserves its own packet padding.
   size = 0x7fffffbf -% start
   size = size / height

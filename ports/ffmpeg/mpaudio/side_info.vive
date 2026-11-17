@@ -103,8 +103,7 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
   raw = src.u32be[0]
   layer, rateIndex, lsf, channels, modeExt, crc = mpa_codes(raw)?
   guard layer == 3
-  start = crc <<% 1
-  start +%= 4
+  start = (crc <<% 1) +% 4
   if lsf == 0
     select.eq(side, channels, 1, 17, 32)
     rows = channels <<% 1

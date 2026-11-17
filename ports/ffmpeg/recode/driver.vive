@@ -96,7 +96,7 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   guard source_ok == 1 else upstream_error
 
 private fn rec_codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
-  let empty:EmptyPacket, shell:FrameShell, slot:PacketShell, fatal
+  let empty:EmptyPacket, shell:FrameShell, slot:PacketShell
   invoke packet_new(empty) else close_codecs
   invoke enc_frame(shell) else free_empty_codecs
   invoke enc_packet(slot) else free_shell_codecs

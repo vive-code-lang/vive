@@ -184,13 +184,23 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     h.declaration.header.words.drop 3
   return {h with declaration := {h.declaration with header := {h.declaration.header with words}}}
 
+/-- Skip delimiters belonging to conditionals nested inside this statement. -/
+private def statementBoundary (tokens : Array Token) (words : List String) : Option Nat := Id.run do
+  let mut pending := 0
+  for i in [1:tokens.size] do
+    let word := tokens[i]!.text
+    if word == "if" then pending := pending+1
+    else if word == "else" && pending != 0 then pending := pending-1
+    else if pending == 0 && words.contains word then return some i
+  return none
+
 /-- A value-producing arm has the same evaluation and publication rules as
     the corresponding statement in that branch. Tuple destinations are bound
     by the enclosing layout and assigned only in the selected arm. -/
 private def conditionalArms (path : String) (tokens assign : Array Token) : Except String (Array Token) := do
   let t := tokens[0]!
-  let some yes := tokens.findIdx? (·.text == "then") | failAt path t.toSite "S_SYNTAX" "expected then"
-  let some no := tokens.findIdx? (·.text == "else") | failAt path t.toSite "S_SYNTAX" "expected else"
+  let some yes := statementBoundary tokens ["then"] | failAt path t.toSite "S_SYNTAX" "expected then"
+  let some no := statementBoundary tokens ["else"] | failAt path t.toSite "S_SYNTAX" "expected else"
   unless yes < no && no+1 < tokens.size do failAt path t.toSite "S_SYNTAX" "expected two conditional values"
   let arm := fun (a : Array Token) =>
     let a := if assign.any (·.text == ",") && a[0]?.any (·.text == "(") && a.back?.any (·.text == ")")
@@ -279,12 +289,13 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
           #[site.token ";"] ++ line.extract 0 recovery ++ #[site.token ";",site.token "}"]
         continue
     if let some eq := line.findIdx? (·.text == "=") then
-      if line[eq+1]?.any (·.text == "if") then
+      if line[eq+1]?.any (·.text == "if") &&
+          (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
         result := result ++ (← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1)))
         pending := false
         continue
     if pending && first.text == "if" then
-      if let some at_ := line.findIdx? (fun t => ["return","fail","then"].contains t.text) then
+      if let some at_ := statementBoundary line ["return","fail","then"] then
         if line[at_]!.text == "then" then result := result ++ (← conditionalArms path line #[first.toSite.token "return"])
         else
           result := result ++ line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++

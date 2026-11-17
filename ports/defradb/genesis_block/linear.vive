@@ -21,7 +21,6 @@ fn previous_head_at(edit output:mutbytes, cursor, input:bytes, edit scratch:mutb
 
 # Advance the document independently of the field heights and link just the writes.
 fn updated_links(version old_parent:bytes, document_priority count, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written
-  let delta_end
   guard document_priority < 0xffffffffffffffff
   next = document_priority +% 1
   invoke composite_delta_block(3, version, next, 1, parent, delta_end) ?
@@ -30,7 +29,6 @@ fn updated_links(version old_parent:bytes, document_priority count, name_a frame
 
 # Finish a linear update by hashing the field and linking it in the next composite.
 fn update_composite(version name field old_parent:bytes, document_priority, edit parent work:mutbytes) -> written
-  let size
   invoke document_block_cid(field, work[0,136], work[136,36]) ?
   updated_links(.., 1, name, work[136,36], name, work[136,36], parent, work[0,136], size) ?
   invoke document_block_cid(parent[0,size], work[0,136], work[172,36]) ?

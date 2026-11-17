@@ -28,13 +28,13 @@ fn vector_into_next_back<T>(edit iter) -> item
 
 fn vector_into_len<T>(edit iter) -> n
   with edit iter as ..
-    compact.len(n, cursor)
+    n = cursor.len
 
 # Borrow only the contiguous interval between the two consuming endpoints.
 fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   let n
   cursor = &iter.cursor
-  compact.len(n, cursor)
+  n = cursor.len
   if try slice.open(view, cursor, 0, n)
     drop(cursor)
     return
@@ -49,7 +49,7 @@ fn vector_into_remaining<T>(take iter) -> vec ! vec
 fn vector_into_release_empty<T>(take iter) ! iter
   let left vec
   with move iter as ..
-    compact.len(left, cursor)
+    left = cursor.len
     guard left == 0 else retained
     compact.close(vec, cursor) else retained
     buffer.release_empty(vec) -> done, restore
@@ -65,7 +65,7 @@ resource VectorDrain<T> inner:VectorIntoIter<T>
 
 fn vector_drain<T>(take vec, first end) -> drain ! vec
   let cursor:compact<T>, inner:VectorIntoIter<T>
-  buffer.len(size, vec)
+  size = vec.len
   # [prefix, selected, tail] becomes [prefix, tail, selected].
   vector_rotate(.., end, size) ?
   keep = size -% (end -% first)
@@ -76,7 +76,7 @@ fn vector_drain<T>(take vec, first end) -> drain ! vec
 fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
   inner = &drain.inner
   cursor = &inner.cursor
-  compact.len(n, cursor)
+  n = cursor.len
   drop cursor, inner
 
 fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain

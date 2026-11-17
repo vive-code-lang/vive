@@ -4,7 +4,6 @@ import ../../../core/std/ascii_signed.vive
 # Match the signed decimal command operand, including its optional leading
 # whitespace and sign. Require at least one digit and complete consumption.
 fn i64_decimal(text:bytes) -> value:word
-  let at v overflow:word
   n = text.len
   guard 0 < n
   invoke ascii_signed(text, 0, 10, at, v, overflow) ?

@@ -116,12 +116,11 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
 # Matroska's ffprobe frame-rate limit is 30000 for both terms. Oversized
 # periods round to zero; an absent period denotes an unknown rate.
 fn probe_video_rate(nanos) -> num den
-  let exact
   if nanos != 0
     guard 60000000000000 >= nanos else zero
     second = 1000000000
     bound = 30000
-    invoke av_reduce(second, nanos, bound, num, den, exact) ?
+    invoke av_reduce(second, nanos, bound, num, den, _) ?
     return
   return 0, 0
   zero:

@@ -1021,3 +1021,72 @@
 /byte-sets-registry/suite.json
 /byte-sets-registry/word-layout-trials.py
 # end
+
+# evidence-2026-11-05/logical-surface-inferred-call-results-20261117.tar.gz
+/inferred-call-results/caller.txt
+/inferred-call-results/check-graph.lean
+/inferred-call-results/checked-procedures.json
+/inferred-call-results/conformance.txt
+/inferred-call-results/count.txt
+/inferred-call-results/discard-m5.json
+/inferred-call-results/discard-xeon.json
+/inferred-call-results/discards.json
+/inferred-call-results/frontend-scaling.json
+/inferred-call-results/frontend-scaling.py
+/inferred-call-results/initial-roots.txt
+/inferred-call-results/owned-result.vive
+/inferred-call-results/public-m5.json
+/inferred-call-results/public-xeon.json
+/inferred-call-results/roots.txt
+/inferred-call-results/selection.json
+/inferred-call-results/shipping-graph.json
+/inferred-call-results/suite-m5.json
+/inferred-call-results/suite-xeon.json
+/inferred-call-results/suite.json
+/inferred-call-results/trial.json
+# end
+
+# evidence-2026-11-05/logical-surface-conditional-operands-20261117.tar.gz
+/conditional-operands/byte-vector-caller.vive
+/conditional-operands/caller.txt
+/conditional-operands/capacity-measure-arm64.json
+/conditional-operands/capacity-measure-x86_64.json
+/conditional-operands/capacity-measure.c
+/conditional-operands/capacity-measure.py
+/conditional-operands/capacity-trial.py
+/conditional-operands/conformance.txt
+/conditional-operands/count.txt
+/conditional-operands/results-arm64.json
+/conditional-operands/results-x86_64.json
+/conditional-operands/roots.txt
+/conditional-operands/spec.txt
+/conditional-operands/suite.json
+# end
+
+# evidence-2026-11-05/logical-surface-storage-arithmetic-20261117.tar.gz
+/storage-and-arithmetic/Trial.lean
+/storage-and-arithmetic/caller.txt
+/storage-and-arithmetic/combine.py
+/storage-and-arithmetic/combined-objects-darwin.json
+/storage-and-arithmetic/combined-objects-linux.json
+/storage-and-arithmetic/combined.json
+/storage-and-arithmetic/conformance.txt
+/storage-and-arithmetic/count.txt
+/storage-and-arithmetic/dependency-holds.json
+/storage-and-arithmetic/edits.json
+/storage-and-arithmetic/export.py
+/storage-and-arithmetic/initial-report.json
+/storage-and-arithmetic/migrate.py
+/storage-and-arithmetic/opportunities.json
+/storage-and-arithmetic/properties-count.txt
+/storage-and-arithmetic/properties-roots.txt
+/storage-and-arithmetic/properties-suite.json
+/storage-and-arithmetic/report.json
+/storage-and-arithmetic/roots.txt
+/storage-and-arithmetic/selected.json
+/storage-and-arithmetic/spec.txt
+/storage-and-arithmetic/suite-objects-arm64.json
+/storage-and-arithmetic/suite-objects-x86_64.json
+/storage-and-arithmetic/suite.json
+/storage-and-arithmetic/suite_check.py
+# end

@@ -139,7 +139,7 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
 # Fill the first row with a repeating byte pattern, then copy that row to the
 # remaining disjoint rows. A zero-sized rectangle touches no byte.
 fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
-  let fits written
+  let fits
   guard width != 0, rows != 0 else done
   step = pattern.len
   guard 0 < step
@@ -154,7 +154,7 @@ fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   first = step
   if step > width
     first = width
-  invoke byte_copy(pattern[0,first], dst[start,first], written) ?
+  invoke byte_copy(pattern[0,first], dst[start,first], _) ?
   invoke byte_repeat_prefix(dst[start,width], first) ?
   left = rows
   pos = start

@@ -12,7 +12,6 @@ arithmetic wrapping
 # A declared chunk may extend to physical EOF. Return its logical size for
 # SSND offset interpretation and a separately bounded span for every read.
 private fn probe_aiff_chunk(src, pos) -> action body size available next
-  let rest
   total = src.len
   guard pos <= total
   guard 8 <= total - pos
@@ -30,7 +29,7 @@ private fn probe_aiff_chunk(src, pos) -> action body size available next
 # Publish the real codec, declared duration, visible text boundary and bounded
 # physical sound span. A zero codec means SSND preceded COMM on a pipe.
 fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align layout origin extent tagsEnd
-  let kind frameBytes action at logical count after skip n version
+  let kind frameBytes action at logical count after skip n
   total = src.len
   kind, formEnd = aiff_form(src)?
   formEnd += 12
@@ -64,8 +63,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
     metadataEnd = pos
     goto publish
   if action == 3
-    invoke aiff_version(src[at,count], version) ?
-    drop(version)
+    invoke aiff_version(src[at,count], _) ?
     goto advance
   guard action == 4 else advance
   drop(chan)

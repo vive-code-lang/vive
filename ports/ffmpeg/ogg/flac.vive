@@ -123,7 +123,6 @@ fn ogg_flac_range(packet:bytes, channels rate bits bound verify) -> pts duration
 # Compare independently rounded page endpoint times as the registered muxer
 # does. Two equal times and an unfinished page preserve insertion order.
 fn ogg_flac_earlier(a rate_a b rate_b) -> earlier
-  let left right
   guard a != 0xffffffffffffffff, b != 0xffffffffffffffff else no
   invoke ogg_sample_time(a, rate_a, left) ?
   invoke ogg_sample_time(b, rate_b, right) ?

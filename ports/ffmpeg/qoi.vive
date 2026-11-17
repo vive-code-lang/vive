@@ -29,7 +29,6 @@ private fn qoi_extent(width height) -> pixels
   return width * height
 
 private fn qoi_parse(src) -> width height channels colorspace
-  let magic w h n
   pos = 0
   qoi_be32(.., magic) ?
   guard magic == 0x716f6966 # "qoif"
@@ -47,16 +46,12 @@ private fn qoi_parse(src) -> width height channels colorspace
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
 fn qoi_header(src) -> out
-  let w h ch space
-  invoke qoi_parse(src, w, h, ch, space) ?
-  out = w << 32
-  out += h
+  invoke qoi_parse(src, w, h, _, _) ?
+  out = (w << 32) + h
 
 fn qoi_info(src) -> out
-  let w h channels space
-  invoke qoi_parse(src, w, h, channels, space) ?
-  out = channels << 8
-  out += space
+  invoke qoi_parse(src, _, _, channels, space) ?
+  out = (channels << 8) + space
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
 # The reverse flag puts logical row zero at the high end for negative linesizes.
@@ -200,14 +195,12 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   fail
 
 fn qoi_decode_frame(edit src, edit dst, stride components reverse) -> out
-  let w h channels space
   invoke qoi_parse(src, w, h, channels, space) ?
   qoi_decode_rows(src, dst, w, h, channels, ..) ?
 
 arithmetic wrapping
 
 fn qoi_decode(edit src, edit dst) -> out
-  let w h channels space
   invoke qoi_parse(src, w, h, channels, space) ?
   components = 4
   reverse = 0
@@ -217,8 +210,7 @@ fn qoi_decode(edit src, edit dst) -> out
 private fn qoi_write_be32(edit dst, edit pos, value)
   shift = 24
   write:
-  byte = value >> shift
-  byte &= 0xff
+  byte = value >> shift & 0xff
   qoi_put(..) ?
   if shift != 0
     shift -= 8
@@ -233,7 +225,6 @@ private fn qoi_flush(edit dst, edit pos run)
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
 private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
-  let slot
   qoi_hash(..) ?
   if table[slot]? == px
     qoi_put(.., slot) ?
@@ -246,8 +237,7 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     static for (source, target) in [(red, dr), (green, dg), (blue, db)]
       source = target + 2 & 0xff
     guard red < 4, green < 4, blue < 4 else try_luma
-    tag = red << 4
-    tag += 0x40
+    tag = (red << 4) + 0x40
     green <<= 2
     tag = tag + green + blue
     qoi_put(.., tag) ?
@@ -261,8 +251,7 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     guard blue < 16 else rgb
     tag = green + 0x80
     qoi_put(.., tag) ?
-    tag = red << 4
-    tag += blue
+    tag = (red << 4) + blue
     qoi_put(.., tag) ?
     return
     rgb:
@@ -279,8 +268,7 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
 fn qoi_encode_frame(edit src, edit dst, width height stride components reverse space) -> out
-  let pixels
-  let px, table:owner
+  let table:owner
   qoi_extent(..) else failed
   size = src.len
   guard space <= 1 else failed
@@ -362,7 +350,6 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
 
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
 fn qoi_encode(edit src, edit dst, width height) -> out
-  let px
   qoi_extent(.., px) ?
   n = src.len
   components = 4

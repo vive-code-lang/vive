@@ -11,8 +11,7 @@ fn bits_peek_u8(src, pos width) -> value ! value
   if width == 1
     bytes.load(window, src, at) else missing
     shift = 7 -% offset
-    value = window >>% shift
-    value &= 1
+    value = window >>% shift & 1
     return
   need = offset +% width
   complete = 1
@@ -25,8 +24,7 @@ fn bits_peek_u8(src, pos width) -> value ! value
   extract:
   shift = 16 -% need
   value = window >>% shift
-  mask = 1 <<% width
-  mask -%= 1
+  mask = (1 <<% width) -% 1
   value &= mask
   if complete == 1
     return
@@ -38,7 +36,6 @@ fn bits_peek_u8(src, pos width) -> value ! value
 # whole field fits. A zero-width field is valid at the end of the input.
 signature bits_signature(src, edit pos, width) -> value
 fn bits_read: bits_signature
-  let small_value
   on fail goto failed
   guard width <= 64
   room = 0xffffffffffffffff -% width
@@ -84,8 +81,7 @@ fn bits_read: bits_signature
     shift = take -% left
     octet >>%= shift
     take = left
-  mask = 1 <<% take
-  mask -%= 1
+  mask = (1 <<% take) -% 1
   octet &= mask
   acc <<%= take
   acc +%= octet
@@ -156,8 +152,7 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
     in_word:
     clz(leading, word)
     found:
-    bit = at <<% 3
-    bit +%= leading
+    bit = (at <<% 3) +% leading
     guard bit <= last
     delta = bit -% pos
     zeros +%= delta
@@ -175,7 +170,6 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
 fn bits_unary_bounded(src, edit pos, maximum) -> value
-  let ready
   cur = pos
   zeros = 0
   bits_unary_continue(src, cur, ..) ?

@@ -110,7 +110,7 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
   fail
 
 fn inspect(edit src scratch:mutbytes, stage, edit row, slot mode index) -> result
-  let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>, accepted
+  let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>
   scenario(..) ?
   if mode == 5
     result = accepted

@@ -20,7 +20,7 @@ fn fold_ref_word(edit key:ref<word>, edit state)
 
 fn fold_ref_owner(edit key:ref<owner>, edit state)
   let count item
-  ref.len(count, key)
+  count = key.len
   state ^= count
   state *%= 1099511628211
   index = 0
@@ -117,8 +117,8 @@ fn equal_ref_word(edit left right:ref<word>, edit order)
 
 fn equal_ref_owner(edit left right:ref<owner>, edit order)
   let n m a b
-  ref.len(n, left)
-  ref.len(m, right)
+  n = left.len
+  m = right.len
   on fail goto different
   guard n == m
   i = 0
@@ -152,8 +152,8 @@ fn compare_ref_owner(edit left right:ref<owner>, edit order)
   select.lt(order, a, b, 0, 2)
   return
   lengths:
-  ref.len(n, left)
-  ref.len(m, right)
+  n = left.len
+  m = right.len
   value.cmp(order, n, m)
 
 fn compare_owner(edit left right:owner, edit order)

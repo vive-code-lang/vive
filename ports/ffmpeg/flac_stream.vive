@@ -154,8 +154,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     remaining = partSize
     if part == 0
       remaining -%= order
-    work = 1 <<% paramBits
-    work -%= 1
+    work = (1 <<% paramBits) -% 1
     guard param == work else symbol
     stage = 6
     escape:
@@ -180,8 +179,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     guard 0 < remaining, param <= 30
     target = pos +% param
     invoke bits_read(src, pos, param, value) else need_rice
-    work = zeros <<% param
-    work +%= value
+    work = (zeros <<% param) +% value
     guard work <= 0xfffffffe
     drop(value)
     remaining -%= 1

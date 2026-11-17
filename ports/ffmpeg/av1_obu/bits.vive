@@ -18,7 +18,6 @@ fn av1_obu_payload_bits(input:bytes, kind:word) -> bits:word
     trim +%= 1
     bounded:
     guard used <= 0x0fffffff
-    bits = used <<% 3
-    bits -%= trim
+    bits = (used <<% 3) -% trim
     return
   bits = 0

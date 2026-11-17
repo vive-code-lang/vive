@@ -35,8 +35,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   v = total - 8
   write dst[4] u32le(v) u32be(0x57454250, 0x5650384c) u32le(payload)
   dst[20] = 0x2f
-  field = h - 1
-  field <<= 14
+  field = h - 1 << 14
   field += w - 1
   dst.u32le[21] = field
   i = 0
@@ -69,8 +68,7 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
       if method == 0
         val = src[at]
         goto predictor
-      offset = at << 2
-      offset += 1
+      offset = (at << 2) + 1
       val = src[offset]
       predictor:
       guard filter != 0 else write

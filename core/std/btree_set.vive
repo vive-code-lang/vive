@@ -27,7 +27,6 @@ fn btree_set_read_len<K>(edit set) -> n
   invoke btree_read_len(set.map, n) ?
 
 fn btree_set_is_empty<K>(edit set) -> empty
-  let n
   btree_set_read_len(..) ?
   empty = n == 0
 
@@ -311,7 +310,7 @@ private fn set_relation_scan<K>(edit small other:ref<BTreeMap<K,word>>, edit n m
   set_relation_merge(small, other, ..) ?
 
 private fn set_relation<K>(edit left right:ref<BTreeSet<K>>, want) -> yes
-  let a b:ref<BTreeMap<K,word>>, n m decision
+  let a b:ref<BTreeMap<K,word>>
   a = &left.map
   b = &right.map
   invoke btree_read_len(a, n) ?

@@ -34,7 +34,7 @@ places entries:slots<T>
 
 fn list_len<T>(edit list) -> count
   with edit list as ..
-    slots.len(count, entries)
+    count = entries.len
 
 # Pop in logical list order so owning elements are released in that order.
 # The list keeps its existing arena and free slots for subsequent pushes.
@@ -52,7 +52,7 @@ fn list_release_empty<T>(take list) ! list
     drop(links)
 
 private fn list_storage<T>(edit entries, edit links, capacity)
-  slots.capacity(cap, entries)
+  cap = entries.capacity
   guard capacity > cap else done
   grow:
   guard capacity <= 9223372036854775807
@@ -98,7 +98,7 @@ private fn list_neighbor(edit links, node direction, edit other)
 private fn list_insert_between<T>(edit entries, edit links, edit first last top free, left right, take item) ! item
   next_free = 0
   if free == 0
-    slots.capacity(cap, entries)
+    cap = entries.capacity
     if top >= cap
       next = top + 1
       list_storage(.., next) ?
@@ -333,7 +333,7 @@ private fn list_transfer<T>(edit src dst:LinkedList<T>, count reverse)
 # Keep the larger arena's live sequence. Moving the receiver in reverse
 # prepends it to the donor, after which exchanging roots restores both roles.
 fn list_append<T>(edit list donor:LinkedList<T>)
-  let n m
+  let n
   invoke list_len(donor, m) ?
   if m != 0
     invoke list_len(list, n) ?
@@ -351,7 +351,6 @@ fn list_append<T>(edit list donor:LinkedList<T>)
     invoke list_swap(list, donor) ?
 
 fn list_split_off<T>(edit list, at) -> suffix:LinkedList<T>
-  let n
   list_len(list, n) else refused
   guard at <= n else refused
   tail = n -% at
@@ -406,11 +405,10 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
 
 fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len
   entries = &list.entries
-  slots.len(len, entries)
+  len = entries.len
   drop(entries)
 
 fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty
-  let count
   invoke list_len_ref(list, count) ?
   empty = count == 0
 
@@ -449,7 +447,7 @@ fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
 private record ListIter<T> anchored LinkedList<T> front:word back:word left:word
 
 fn list_iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
-  let field:ref<word>, front back left
+  let field:ref<word>, front back
   field = &list.first
   ref.word(front, field)
   drop(field)
@@ -497,7 +495,7 @@ resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
 
 fn list_iter_mut<T>(take list) -> iter ! list
   unpack(list, ..)
-  slots.len(left, entries)
+  left = entries.len
   front = first
   back = last
   pack(list, ..)

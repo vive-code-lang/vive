@@ -31,7 +31,7 @@ private fn read_table(edit table:Table, handle field) -> value
 # delete, and reuse. Phase 3 checks the vacant and out-of-range refusals.
 # Phase 5 returns the updated first field after a full same-table history.
 fn point(edit target, which field phase, edit first, kept, edit next tail, reuse) -> result
-  let table:Table, input:owner, saved actual
+  let table:Table, input:owner
   outside = 2
   sibling = target ^ 1
   seeded(..) else refused

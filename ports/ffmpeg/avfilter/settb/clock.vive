@@ -84,7 +84,7 @@ private fn changed_pts(ctx pts sn sd dn dd) -> out
   fail
 
 private fn forward(take frame, raw ctx sn sd dn dd bug) -> rc
-  let pts duration next length
+  let pts duration
   fields(..) else refused
   changed_pts(.., next) else refused
   av_rescale_q_rnd(duration, .., 5, length) else refused

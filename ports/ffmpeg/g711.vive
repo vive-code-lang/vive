@@ -6,8 +6,7 @@ arithmetic wrapping
 
 private fn g711_expand(edit sample, alaw)
   sign = sample & 128
-  mask = if alaw then 0x55 else 0xff
-  bits = sample ^ mask
+  bits = sample ^ (if alaw then 0x55 else 0xff)
   segment = bits >> 4 & 7
   fraction = bits & 15
   if alaw

@@ -52,8 +52,7 @@ private fn cavlc_level(src, edit pos, limit, edit suffix, first) -> level
   if suffix == 0
     code +%= 15
   guard 15 < prefix else read
-  x = 1 <<% width
-  x -%= 4096
+  x = (1 <<% width) -% 4096
   code +%= x
   read:
   bits = h264_field(src, edit pos, limit, width)?
@@ -122,10 +121,7 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, 
     descend:
     nexti = i + 1
     packed = cavlc_levels(src, edit pos, limit, maximum, total, ones, nexti, edit suffix, edit block)?
-    offset = packed >> (i << 2)
-    offset &= 15
-    offset <<= 2
-    offset += 4
+    offset = ((packed >> (i << 2) & 15) << 2) + 4
     block.u32le[offset] = (level & 0xffffffff)
     return packed
   packed = cavlc_positions(src, edit pos, limit, maximum, total)?

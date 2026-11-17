@@ -38,7 +38,6 @@ private fn header_kind(text, edit kind)
 # Text and empty lines both try the native timestamp grammar. Even a failed
 # scan on an empty input can clear errno.
 fn subviewer_line(text, max) -> count kind pts span effect
-  let stamp duration hit state
   n = 0
   subtitle_line_length(text, edit n)?
   bytes.load(c, text, 0) else event

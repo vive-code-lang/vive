@@ -16,7 +16,6 @@ extern c threadsafe channel_end_receive_raw(id) = vv_owned_channel_end_receive
 places tx:BufferSender<T>
 
 fn buffer_channel<T>() -> tx, rx:BufferReceiver<T>
-  let id
   channel_new_raw(..) ?
   other = id
   pack(tx, id)
@@ -61,7 +60,6 @@ mobile resource WireReceiver<P> id:word
 mobile resource WireOffered<L,R> id:word right:word
 
 fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
-  let id
   channel_new_raw(..) ?
   other = id
   pack(tx, id)

@@ -29,7 +29,7 @@ private fn select_streams(edit input, mode) -> video audio
 
 # Output stream order follows the mapping request, even if audio appears first in the input.
 private fn configure(edit input, video audio) -> config:RemuxConfig, video_out audio_out
-  let setup:RemuxConfig, v
+  let setup:RemuxConfig
   invoke remux_new(setup) ?
   remux_add(input, setup, video, v) else cleanup
   if audio == 0xffffffffffffffff
@@ -46,7 +46,7 @@ private fn configure(edit input, video audio) -> config:RemuxConfig, video_out a
   fail
 
 private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_out audio_out copyinkf) -> count
-  let shell:RemuxShell, pending:RemuxPending, mapped:RemuxMapped, index key why
+  let shell:RemuxShell, pending:RemuxPending, mapped:RemuxMapped
   invoke remux_packet(shell) ?
   n = 0
   # Each output stream independently waits for a key packet unless -copyinkf allows startup.

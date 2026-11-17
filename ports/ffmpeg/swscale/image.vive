@@ -72,8 +72,7 @@ private fn sws_mono_row(src, dst, w y to lanes)
       pad:
       # The native four-lane filter repeats the last pixel before the neutral tail.
       guard x < edge else neutral
-      i = w -% 1
-      i <<%= 2
+      i = w -% 1 <<% 2
       goto sample
       neutral:
       v = 128

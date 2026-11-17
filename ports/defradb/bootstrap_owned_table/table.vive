@@ -76,7 +76,7 @@ fn table_get(edit table:ref<Table>, handle field) -> value
 fn table_next(edit table:ref<Table>, start field filtered filter_field expected) -> handle present value
   let rows:ref<slots<Document>>, doc:ref<Document>, actual
   rows = &table.rows
-  slots.capacity(capacity, rows)
+  capacity = rows.capacity
   i = start +% 0
   scan:
   guard i < capacity else exhausted

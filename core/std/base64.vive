@@ -168,9 +168,7 @@ fn base64_decode_four(src, dst, table)
   bits = c >> 8
   word |= bits
   dst.u64be[0] = word
-  word = c <<% 24
-  word |= d
-  word &= 4294967295
+  word = (c <<% 24 | d) & 4294967295
   dst.u32be[8] = word
 
 # Decode the longest prefix of valid symbols, writing only bytes that fit.

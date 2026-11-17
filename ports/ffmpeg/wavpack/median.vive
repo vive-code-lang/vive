@@ -2,16 +2,13 @@
 
 # WavPack records its three adaptive medians as unsigned 32-bit words.
 fn wv_median_at(state:mutbytes, channel index increase:word) -> threshold:word
-  off = index <<% 2
-  off +%= channel
+  off = (index <<% 2) +% channel
   raw = state.u32le[off]
   width = raw >> 4
   shift = 7 -% index
   change = raw +% (1 <<% shift)
   if increase == 0
-    change = change -% 2 & 0xffffffff
-    change >>%= shift
-    change <<%= 1
+    change = (change -% 2 & 0xffffffff) >>% shift <<% 1
     raw -%= change
     goto store
   change &= 0xffffffff

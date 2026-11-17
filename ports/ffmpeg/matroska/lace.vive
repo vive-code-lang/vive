@@ -28,8 +28,7 @@ private fn mkv_piece(src, mode index limit, edit pos size)
   if index == 0
     size = v
     goto check
-  bias = 1 << (w * 7 - 1)
-  bias -= 1
+  bias = (1 << (w * 7 - 1)) - 1
   if v < bias
     delta = bias - v
     guard delta <= size

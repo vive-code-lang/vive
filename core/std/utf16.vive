@@ -18,7 +18,7 @@ arithmetic wrapping
 
 private fn decode_utf16(edit data, val lossy) -> text
   let first, scalar:Utf8Scalar
-  slice.len(n, data)
+  n = data.len
   invoke utf8_string_with_capacity(n, text) ?
   i = 0
   while i < n

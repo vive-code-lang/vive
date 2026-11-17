@@ -18,7 +18,6 @@ private fn gif_read_colors(colors:bytes, edit dst:mutbytes, big)
     at +%= 4
 
 fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global background aspect after
-  let size
   gif_signature(src)?
   static for field in [width, height]
     bytes.read(field, src, GifScreen.field) ?
@@ -93,7 +92,6 @@ private fn gif_dimensions(body:bytes) -> left top w h flags
   return x, y, width, height, packed
 
 fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, big) -> left top read_width draw_width draw_height local interlace minimum after
-  let x y w h flags bytes
   gif_dimensions(src[start,9], x, y, ..) ?
   invoke gif_color_table_bytes(flags, bytes) ?
   at = start + 9

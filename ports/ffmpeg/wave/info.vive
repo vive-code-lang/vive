@@ -152,7 +152,7 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> 
   fail
 
 private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
-  let raw mux index, item:WaveInfoEntry, text:PackedBytes
+  let raw mux, item:WaveInfoEntry, text:PackedBytes
   raw, mux = wav_info_codes(edit id)?
   zero = 0
   view = &entries
@@ -227,7 +227,7 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
   return start, after
 
 private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
-  let value:ref<PackedBytes>, n at next byte
+  let value:ref<PackedBytes>, byte
   value = &item.text
   packed_len(value, n) else release
   guard n != 0 else done
@@ -258,7 +258,7 @@ private fn wav_info_identity(edit dst, edit pos, key)
   pos = next
 
 private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix) -> written
-  let index, item:ref<WaveInfoEntry>
+  let item:ref<WaveInfoEntry>
   pos = 12
   i = 0
   mux = 1

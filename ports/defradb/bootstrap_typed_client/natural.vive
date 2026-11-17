@@ -17,7 +17,7 @@ private fn natural_status(out, code) -> size
   size = 2
 
 private fn natural_bind(mode, edit store:slots<NaturalCollection>, edit layout, edit out) -> size
-  let mapping:PackedBytes, rows, histories, entry:NaturalCollection, ordinal
+  let mapping:PackedBytes, rows, histories, entry:NaturalCollection
   slots.has(store, 0) -> occupied, check
   check:
   invoke natural_mapping_valid(layout) else invalid
@@ -218,7 +218,6 @@ private fn natural_mutate(mode, edit rows, edit histories, edit layout, op, edit
   fault()
 
 private fn natural_piece(source:bytes, offset, edit out) -> size
-  let copied
   n = source.len
   guard offset <= n else outside
   remaining = n - offset

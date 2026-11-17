@@ -98,7 +98,7 @@ bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_pro
 # residents, so it cannot change these cursor positions.
 private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settlement)
   let cursor:compact<T>, later earlier, same
-  buffer.len(n, vec)
+  n = vec.len
   guard 1 < n else done
   compact.open(cursor, vec)
   compact.next(cursor, earlier) else finish
@@ -187,7 +187,7 @@ private fn first_shared_duplicate<P,T>(edit data:ref<Vector<T>>, edit policy) ->
   end_left:
   drop(left)
   unique:
-  buffer.len(start, data)
+  start = data.len
   return
   refused:
   drop left, right
@@ -203,7 +203,7 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   let start same, cursor:compact<T>, earlier later, earlier_view:ref<T>
   whole = &vec
   first_shared_duplicate(whole, ..) else failed_read
-  buffer.len(n, whole)
+  n = whole.len
   drop(whole)
   guard start < n else done
   compact.open(cursor, vec, start) else refused

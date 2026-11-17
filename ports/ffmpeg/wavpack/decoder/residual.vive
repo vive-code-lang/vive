@@ -146,7 +146,6 @@ private fn median(channel, index increase) -> threshold
   threshold = base & 0xffffffff
 
 private fn wv_range(edit channel, symbol) -> base addition
-  let m0 m1 m2
   select.eq(up, symbol, 0, 0, 1)
   invoke median(channel, 0, up, m0) ?
   if symbol == 0
@@ -175,7 +174,7 @@ private fn midpoint(base span) -> out
 arithmetic wrapping
 
 private fn wv_midpoint(data, edit pos, limit, edit base addend, allowed) -> value
-  let mid bit
+  let bit
   b = allowed ^ 0x80000000
   loop:
   invoke midpoint(base, addend, mid) ?
@@ -218,7 +217,6 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
   sample = ret & 0xffffffff
 
 fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
-  let unary extension decay
   pos = start
   on fail goto stop
   guard channel <= stereo, stereo <= 1

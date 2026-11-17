@@ -17,7 +17,7 @@ places part:slice<T>@data
 private fn split_open<T,D>(edit data, limit rev cap) -> it
   let bounds:SplitBounds
   first = 0
-  slice.len(end, data)
+  end = data.len
   left = limit
   reverse = rev
   capped = cap

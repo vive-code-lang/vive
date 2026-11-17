@@ -96,7 +96,7 @@ fn av_rescale_q_rnd(a sn sd dn dd rnd) -> out
   out = av_rescale_rnd(a, b, c, rnd)?
 
 fn av_compare_ts(ta an ad tb bn bd) -> out
-  let a b less later
+  let a b
   a, b = factors(an, ad, bn, bd)?
   invoke magnitude(ta, x) ?
   invoke magnitude(tb, y) ?

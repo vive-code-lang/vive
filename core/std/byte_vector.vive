@@ -16,7 +16,7 @@ places vec:ByteVector
 places part:slice<u8>
 
 fn byte_vector_with_capacity(val capacity) -> vec
-  let data:buffer<u8>, rounded
+  let data:buffer<u8>
   invoke rounded_capacity(capacity, rounded) ?
   buffer.init(data, rounded) ?
   cap = capacity
@@ -44,7 +44,7 @@ fn byte_vector_from_bytes(edit src:bytes) -> vec
 
 fn byte_vector_len(edit vec:ref<ByteVector>) -> size
   data = &vec.data
-  buffer.len(size, data)
+  size = data.len
   drop(data)
 
 fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
@@ -125,7 +125,7 @@ private fn octet_pair_mask(edit part, val pos left right) -> mask
 # traversal direction, then skip starts preceding the first possible partner.
 private fn octet_pair_position(edit part, val first second reverse) -> at
   let value lane, needle:u8
-  slice.len(size, part)
+  size = part.len
   starts = size - 1
   pos = starts - 1
   select.eq(pos, reverse, 0, 0, pos)
@@ -222,7 +222,7 @@ arithmetic checked
 
 fn byte_slice_ascii_prefix(edit part) -> prefix
   let value a b c d
-  slice.len(count, part)
+  count = part.len
   i = 0
   guard count < 8 else full
   scan:
@@ -315,7 +315,7 @@ fn byte_vector_truncate(edit vec, edit length)
 private fn reserve_bytes(edit vec, val additional exact)
   let rounded
   with edit vec as data cap
-    buffer.len(size, data)
+    size = data.len
     room = cap - size
     if additional > room
       room = 9223372036854775807 - size
@@ -341,7 +341,7 @@ fn byte_vector_reserve_exact(edit vec, val additional)
 fn byte_vector_shrink_to(edit vec, val minimum)
   let physical
   with edit vec as data cap
-    buffer.len(size, data)
+    size = data.len
     target = max(size, minimum)
     if target < cap
       invoke rounded_capacity(target, physical) ?
@@ -351,7 +351,7 @@ fn byte_vector_shrink_to(edit vec, val minimum)
 signature vector_signature(edit vec, val first stop)
 fn byte_vector_extend_within: vector_signature
   unpack(vec, data, cap)
-  buffer.len(size, data)
+  size = data.len
   guard first <= stop, stop <= size else restore
   pack(vec, data, cap)
   count = stop - first
@@ -427,7 +427,7 @@ arithmetic wrapping
 # Delete a checked half-open byte interval without shrinking the allocation.
 fn byte_vector_delete_range: vector_signature
   with edit vec as data cap
-    buffer.len(n, data)
+    n = data.len
     guard first <= stop
     buffer.copy_within(data, stop, n, first) ?
     final = n - (stop - first)
@@ -465,7 +465,7 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   byte_vector_len(view, n) else viewed
   drop(view)
   guard first <= stop, stop <= n else refused
-  slice.len(width, source)
+  width = source.len
   if width == 0
     byte_vector_delete_range(edit vec, first, stop)?
     return
@@ -553,7 +553,7 @@ fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<
 fn byte_vector_make_ascii_case_range(edit vec, val first stop upper)
   let raw, cell:ref<u8>, byte:u8
   with edit vec as data cap
-    buffer.len(n, data)
+    n = data.len
     guard first <= stop, stop <= n else refused
     select.eq(low, upper, 0, 65, 97)
     i = first
@@ -564,8 +564,7 @@ fn byte_vector_make_ascii_case_range(edit vec, val first stop upper)
       u8.to_word(raw, byte)
       drop(byte)
       distance = raw - low & 255
-      select.lt(toggle, distance, 26, 32, 0)
-      raw ^= toggle
+      raw ^= if distance < 26 then 32 else 0
       u8.from_word(byte, raw) else refused
       buffer.exchange(data, i, byte) else unplaced
       drop byte, raw

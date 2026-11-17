@@ -53,7 +53,6 @@ private fn stable_rotate_runs<T>(edit child, val first middle end)
   done:
 
 private fn stable_merge_runs<P,T>(edit child, edit policy, val first middle end)
-  let order
   guard first != middle, middle != end else done
   prior = middle -% 1
   slice_order_code_at<P,T>(.., prior, middle, order) ?
@@ -227,7 +226,7 @@ private fn stable_apply<T>(edit child, edit p, val n)
 # runs needs one comparison merge regardless of their lengths.
 fn slice_sort_by<P,T>(edit child, edit policy)
   let data, cut stop left_back right_back, p q tmp:owner
-  slice.len(n, child)
+  n = child.len
   slice.view(data, child) ?
   stable_run_end<P,T>(.., 0, n, cut, left_back) else bad_view
   if cut == n
@@ -326,7 +325,7 @@ private fn apply_cached_plan<T>(edit child, take plan)
     reverse:
     slice.reverse(child) ?
     return
-  slice.len(n, child)
+  n = child.len
   stable_apply<T>(child, indices, n) else release
   drop(indices)
   done:
@@ -339,7 +338,7 @@ arithmetic checked
 
 fn slice_sort_by_cached_key<P,T,K:ord>(edit child, edit policy)
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan
-  slice.len(n, child)
+  n = child.len
   if n > 1
     slice.view(data, child) ?
     buffer.init(keys, n) else close_view
@@ -382,7 +381,7 @@ private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit p
 # child. All keys settle before the first resident moves.
 fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child, edit policy)
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan
-  slice.len(n, child)
+  n = child.len
   if n > 1
     slice.view(data, child) ?
     buffer.init(keys, n) else close_view
@@ -421,7 +420,7 @@ arithmetic wrapping
 
 private fn cached_word_indices(edit keys) -> p
   let key index
-  buffer.len(n, keys)
+  n = keys.len
   guard n <= 9223372036854775679 else refused
   bins = n + n
   size = bins + 256
@@ -504,7 +503,6 @@ private fn cached_word_indices(edit keys) -> p
 
 # A descending run must be strict so equal projected keys keep input order.
 private fn cached_word_run(edit keys, val first n) -> stop reverse
-  let key
   stop = first + 1
   reverse = 0
   guard stop < n else done
@@ -574,7 +572,7 @@ private fn cached_word_plan(edit keys) -> plan
   let middle stop direction left_reverse right_reverse, indices:owner
   invoke vector_key_run_direction<word,CacheUnit>(keys, direction) ?
   if direction == 2
-    buffer.len(n, keys)
+    n = keys.len
     middle, left_reverse = cached_word_run(edit keys, 0, n)?
     stop, right_reverse = cached_word_run(edit keys, middle, n)?
     if stop == n

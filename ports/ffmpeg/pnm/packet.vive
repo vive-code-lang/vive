@@ -149,15 +149,13 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   w = 0
   # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
   # Reject positive prefixes too large for even one line, without waiting for EOF.
-  ceiling = 2147483646 / 1032
-  ceiling -= 128
+  ceiling = 2147483646 / 1032 - 128
   mode = 1
   packet_field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
   guard got == 1 else wait
   h = 0
   field = (w + 128) * 8
-  ceiling = 2147483646 / field
-  ceiling -= 128
+  ceiling = 2147483646 / field - 128
   packet_field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
   guard got == 1 else wait
   limit = 1

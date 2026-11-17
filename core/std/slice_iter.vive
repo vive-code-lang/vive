@@ -12,7 +12,7 @@ places data:slice<T>
 
 fn slice_iter<T>(edit data) -> iter
   first = 0
-  slice.len(stop, data)
+  stop = data.len
   pack(iter, first, stop)
 
 arithmetic wrapping

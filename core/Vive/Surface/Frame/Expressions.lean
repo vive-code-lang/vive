@@ -269,8 +269,8 @@ mutual
     | .field (.field (.name t) field) property => do
       let root ← resolve t.text
       let key := t.text ++ "." ++ field.text
-      let (view,ty,borrowed) ← if let some opened := (← get).projections[key]? then
-        pure (opened,(← placeType opened).getD "",false)
+      let (view,borrowed) ← if let some opened := (← get).projections[key]? then
+        pure (opened,false)
       else do
         let some owner ← placeType root | problem t "field access requires a typed record"
         let .ok ("ref",[record]) := Core.typeApplication owner | problem t "borrow the record or use with edit"
@@ -278,15 +278,9 @@ mutual
         let some ty := fields.lookup field.text | problem field "unknown record field"
         let tmp ← freshSlot ("ref<" ++ ty ++ ">")
         emit field.toSite ["ref.field",tmp,root,field.text]
-        pure (tmp,ty,true)
-      let (kind,_) ← liftM <| Core.typeApplication ty
-      let carrier ← match kind with
-        | "slots" => pure "slots"
-        | "Vector" | "buffer" => pure "buffer"
-        | _ => problem field "expected vector or sparse slots"
-      unless ["len","capacity"].contains property.text do problem property "expected len or capacity"
+        pure (tmp,true)
       let r ← resultPlace dest
-      emit property.toSite [carrier ++ "." ++ property.text,r,view]
+      emit property.toSite ["read place",r,view,property.text]
       if borrowed then emit property.toSite ["drop",view]
       return r
     | .field (.name t) field =>
@@ -294,11 +288,7 @@ mutual
         return ← assignWord field.toSite dest projected
       let root ← resolve t.text
       let r ← resultPlace dest
-      let ty ← placeType root
-      if field.text == "len" && ty.any (fun view => ["span","owner","ref<owner>","bytes","mutbytes"].contains view) then
-        let (_,carrier) ← viewRoot t
-        emit field.toSite [carrier ++ ".len",r,root]
-      else emit field.toSite ["read place",r,root,field.text]
+      emit field.toSite ["read place",r,root,field.text]
       return r
     | .index base s idx =>
       let r ← resultPlace dest
@@ -321,6 +311,33 @@ mutual
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
+      if t.text == "if word" then
+        let #[test,yes,no] := args | problem t "expected two conditional values"
+        let result ← resultPlace dest
+        if let .literal _ _ := yes then
+          if let .literal _ _ := no then
+            let (op,left,right,reversed) ← match test with
+              | .binary comparison a b => do
+                if let some cmp := comparison? comparison.text then
+                  let (op,left,right) := cmp.operands (← word a) (← word b)
+                  pure (op,left,right,cmp.reversed)
+                else pure ("eq",← word test,"0",true)
+              | _ => pure ("eq",← word test,"0",true)
+            let a ← word yes
+            let b ← word no
+            emit t.toSite ["select." ++ op,result,left,right,if reversed then b else a,if reversed then a else b]
+            return result
+        let selected ← freshLabel
+        let other ← freshLabel
+        let done_ ← freshLabel
+        branch test selected other
+        mark t.toSite selected
+        discard <| word yes (some result)
+        jump t.toSite done_
+        mark t.toSite other
+        discard <| word no (some result)
+        mark t.toSite done_
+        return result
       if ["in []","in ..","in bytes"].contains t.text then
         let yes ← freshLabel
         let no ← freshLabel
@@ -435,17 +452,7 @@ mutual
     for f in formals do
       if f.live then actuals := actuals.push (names.get! f.name)
       else
-        let spelling := f.type.getD "word"
-        let parts := spelling.splitOn "@"
-        let ty := if let [head,roots] := parts then Id.run do
-          -- Ordinary loans acquire their origin from the call edge. Scoped
-          -- record locals carry an explicit view as part of their type.
-          if head.startsWith "ref<" || head.startsWith "slice<" || ["bytes","mutbytes","span"].contains head then return head
-          let subst := fun (n : String) => ((names.getD n n).splitOn ".").head!
-          let roots := String.intercalate "&" ((roots.splitOn "&").map fun group =>
-            String.intercalate "|" ((group.splitOn "|").map subst))
-          return head ++ "@" ++ roots
-          else spelling
+        let ty := callPlaceType (f.type.getD "word") fun n => names.getD n n
         let dst := positions[f.name]?.bind fun idx => refusal[idx]?
         let borrowed := ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
         let tmp ← if borrowed && dst.isSome then pure dst.get! else freshSlot ty

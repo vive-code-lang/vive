@@ -67,12 +67,11 @@ fn field_collection_at(edit output, at, collection_id:bytes) -> next
   invoke cbor_text_at(output, value, collection_id, next) ?
 
 fn finish_field(edit output, after_delta, previous:bytes, edit work identity:mutbytes) -> written
-  let text_len
   if previous.len == 0
     size = after_delta
     goto identify
   size = previous_head_at(edit output, after_delta, previous, edit work)?
   identify:
   invoke document_block_cid(output[0,size], work, identity[0,36]) ?
-  invoke cid_text(identity[0,36], identity[36,59], text_len) ?
+  invoke cid_text(identity[0,36], identity[36,59], _) ?
   written = size

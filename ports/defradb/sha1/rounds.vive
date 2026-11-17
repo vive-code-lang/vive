@@ -4,13 +4,11 @@ places: word
 arithmetic wrapping
 
 private fn sha1_rotate(edit value count)
-  value = value << count | (value >> (32 - count))
-  value &= 0xffffffff
+  value = (value << count | (value >> (32 - count))) & 0xffffffff
 
 
 private fn sha1_schedule_at(ring:bytes, round, edit value)
-  offset = round & 15
-  offset <<= 2
+  offset = (round & 15) << 2
   value = ring.u32be[offset]
 
 private fn sha1_schedule(edit ring:mutbytes, edit round value)
@@ -23,8 +21,7 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
       invoke sha1_schedule_at(ring, index, part) ?
       w = w ^ part
     invoke sha1_rotate(w, 1) ?
-    offset = round & 15
-    offset <<= 2
+    offset = (round & 15) << 2
     ring.u32be[offset] = w
   value = w
 
@@ -40,25 +37,21 @@ private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
     guard round < 40 -> parity1, late
     late:
     guard round < 60 -> majority, parity2
-  f = c ^ d
-  f = f & b
-  f = f ^ d
+  f = (c ^ d) & b ^ d
   k = 0x5a827999
   goto rotate
   parity1:
   k = 0x6ed9eba1
   goto parity
   majority:
-  f = b | c
-  f = f & d
+  f = (b | c) & d
   f = f | b & c
   k = 0x8f1bbcdc
   goto rotate
   parity2:
   k = 0xca62c1d6
   parity:
-  f = b ^ c
-  f = f ^ d
+  f = b ^ c ^ d
   rotate:
   temp = a
   invoke sha1_rotate(temp, 5) ?

@@ -13,7 +13,7 @@ signature create_collection_signature(edit registry, edit scope) -> code
 private fn create_collection: create_collection_signature
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
   unpack(registry, entries)
-  slots.capacity(capacity, entries)
+  capacity = entries.capacity
   guard scope < capacity else outside
   slots.has(entries, scope) -> occupied, vacant
   vacant:
@@ -48,7 +48,7 @@ private fn drop_collection: create_collection_signature
 
 # A fresh registry starts with the original v1 collection in scope zero.
 fn typed_registry_new() -> registry
-  let entries:slots<CollectionEntry>, code
+  let entries:slots<CollectionEntry>
   slots.init(entries, 2) else failed
   pack(registry, entries)
   zero = 0
@@ -85,7 +85,7 @@ private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:C
 private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged:TypedRegistry
   let entries:ref<slots<CollectionEntry>>, target:slots<CollectionEntry>, entry:ref<CollectionEntry>, copied:CollectionEntry, scope
   entries = &source.entries
-  slots.capacity(capacity, entries)
+  capacity = entries.capacity
   slots.init(target, capacity) else failed
   at = 0
   next:

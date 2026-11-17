@@ -5,8 +5,7 @@ places: word
 
 # ISO/IEC 14495-1 initializes all 367 contexts at the start of a scan or restart.
 fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
-  step = near <<% 1
-  step +%= 1
+  step = (near <<% 1) +% 1
   n = maxval +% step -% 1
   q = n / step
   twonear = step
@@ -18,8 +17,7 @@ fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
   width = 64 -% leading
   bpp = max(width, 2)
   width = max(bpp, 8)
-  bound = bpp +% width
-  bound <<%= 1
+  bound = bpp +% width <<% 1
   limit = bound -% bits
   n = range +% 32 >> 6
   seed = max(n, 2)
@@ -53,8 +51,7 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   if large != 0
     candidate = (basic -% base) *% factor +% base +% scaled
     goto clip
-  candidate = basic / factor
-  candidate +%= scaled
+  candidate = basic / factor +% scaled
   candidate = max(candidate, base)
   clip:
   guard lower <= candidate, candidate <= maxval else fallback
@@ -65,7 +62,6 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   out = current
 
 fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
-  let one two three
   max = maximum
   a = first
   b = second
@@ -77,8 +73,7 @@ fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 p
     goto maximum_from_depth
   guard max == 0 else factor_kind
   maximum_from_depth:
-  max = 1 <<% bpp
-  max -%= 1
+  max = (1 <<% bpp) -% 1
   factor_kind:
   if max >= 128
     large = 1

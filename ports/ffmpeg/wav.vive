@@ -5,7 +5,7 @@ places: word
 # Standard WAVEFORMATEXTENSIBLE subtypes use
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
 private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
-  let valid code g1 g2 g3
+  let code g1 g2 g3
   guard 22 <= extra
   at = base +% 18
   invoke read_le16(src, at, valid) ?
@@ -34,8 +34,7 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
   guard valid != 0, valid != bits else done
   if code == 1
     guard valid <= bits
-    next = valid +% 7 >> 3
-    next <<%= 3
+    next = valid +% 7 >> 3 <<% 3
     guard next == bits
     goto done
   if code != 6
@@ -47,7 +46,6 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
 # A 4-bit Microsoft IMA block starts with one predictor per channel.
 # Each remaining four-byte channel group contributes eight more samples.
 private fn wav_ima_block(src:bytes, base extra channels bits block)
-  let samples
   guard bits == 4, 2 <= extra, channels <= 2
   group = channels *% 4
   guard group <= block
@@ -61,7 +59,6 @@ private fn wav_ima_block(src:bytes, base extra channels bits block)
   guard samples == tail
 
 fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
-  let ch hz average block subtype reading
   layout = 0
   guard 14 <= size
   invoke read_le16(src, base, code) ?
@@ -131,9 +128,7 @@ arithmetic wrapping
 # (zero when unspecified). No output is
 # written until the entire declared RIFF container and its format are valid.
 fn wav_demux(src:bytes, edit info:mutbytes) -> written
-  let riff riff_size wave
   let kind size
-  let tag channels rate align mask
   capacity = info.len
   guard 24 <= capacity
   available = src.len

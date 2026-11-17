@@ -25,7 +25,6 @@ places input:bytes
 arithmetic wrapping
 
 private fn probe_sized_obu(input, at, edit end size kind)
-  let span body tag
   room = input.len - at
   invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
   end = at + span

@@ -72,7 +72,7 @@ private fn sort_permute<K,V>(edit vec, edit p:owner, n)
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
 fn vector_key_run_direction<K,V>(edit vec) -> direction
-  buffer.len(n, vec)
+  n = vec.len
   guard n > 1 else forward
   order = 1
   invoke sort_compare(vec, 0, 1, order) ?
@@ -102,7 +102,7 @@ fn vector_key_run_direction<K,V>(edit vec) -> direction
 # Return original indices in stable key order. No resident moves.
 fn vector_key_permutation<K,V>(edit vec) -> p:owner
   let q tmp:owner
-  buffer.len(n, vec)
+  n = vec.len
   owner.new(p, n) ?
   i = 0
   while i < n
@@ -142,7 +142,7 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
 # preserves the original vector in its original order.
 fn vector_stable_sort_by_key<K,V>(edit vec)
   let p:owner
-  buffer.len(n, vec)
+  n = vec.len
   i = 1
   order = 1
   ordered:

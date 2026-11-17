@@ -19,7 +19,6 @@ places src:bytes
 
 # FFmpeg consumes the padded value on both complete and truncated fields.
 private fn av1_field(src, edit pos, cap width, edit value)
-  let field
   bits_peek_u8(.., field) else advance
   advance:
   value = field
@@ -33,9 +32,7 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   guard profile == 2, high != 0 else depth_value
   av1_field(.., 1, twelve) ?
   depth_value:
-  parsed_depth = high + twelve
-  parsed_depth <<= 1
-  parsed_depth += 8
+  parsed_depth = (high + twelve << 1) + 8
   if profile != 1
     av1_field(.., 1, parsed_mono) ?
   av1_field(.., 1, parsed_description) ?
@@ -116,8 +113,7 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   guard model != 0 else display_flag
   av1_field(.., 1, flag) ?
   guard flag != 0 else display_flag
-  n = delay_width << 1
-  n += 1
+  n = (delay_width << 1) + 1
   av1_advance(.., n) ?
   display_flag:
   guard initial_display != 0 else keep

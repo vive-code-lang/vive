@@ -68,7 +68,6 @@ fn ffv3_key(src, edit dst rc, write key) -> actual
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
 fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
-  let bit
   if cfg.u32le[8] != 0
     return 0
   micro = cfg.u32le[4]
@@ -79,7 +78,7 @@ fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
     return
   if term != 0
     prob = 129
-    invoke ffv3_get_prob(src, rc, prob, bit) ?
+    invoke ffv3_get_prob(src, rc, prob, _) ?
   at = rc.u32le[8]
   guard 1 <= at
   at -= 1
@@ -88,14 +87,13 @@ fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
 arithmetic checked
 
 fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
-  let bit
   if cfg.u32le[8] != 0
     if write != 0
       term = 1
       invoke ffv3_finish(dst, rc, term, used) ?
       return used
     prob = 129
-    invoke ffv3_get_prob(src, rc, prob, bit) ?
+    invoke ffv3_get_prob(src, rc, prob, _) ?
     at = rc.u32le[8]
     guard at == (payload +% 1)
     guard rc.u32le[20] == 0

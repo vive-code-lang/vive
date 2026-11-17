@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.234",
+  "edition": "0.1-draft.237",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 246,
-  "core_reviewed_commit": "2c17e58e9fddc533d05f3ef8664f21fd2592bf56",
+  "contract_revision": 249,
+  "core_reviewed_commit": "782360a268e7fac72ea97034b4859d71eb8a17e6",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -139,7 +139,7 @@
       },
       "logical_scalar_readonly": {
         "rule": "S-FRAME-001",
-        "status": "implemented-admission-build-and-runtime-pending",
+        "status": "implemented-finite-qualified-at-recorded-pins",
         "guide": "surface/tests/readonly-effects/CONTRACT.md",
         "scope": "Ordinary logical scalar inputs require existing checked readonly effects for direct and transitive operations on both exits. Requests never certify themselves. Core proc, physical named-frame and val/edit contracts unchanged.",
         "migration": "Rebuild older compiled images missing requiredReadOnly metadata; source compiler identity invalidates source memos. Annotate genuine logical writers edit, preserving physical frames."

@@ -12,7 +12,6 @@ fn cbor_head_size(value) -> size
 
 # Emit a CBOR data-item head for major types 0..6. No write on refusal.
 fn cbor_head(major value, output:mutbytes) -> written
-  let size
   guard major < 7
   capacity = output.len
   cbor_head_size(..) ?

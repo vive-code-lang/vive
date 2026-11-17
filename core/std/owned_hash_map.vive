@@ -49,7 +49,7 @@ places cells:slots<HmBucket<K,V>>
 
 fn map_len<K,V>(edit map) -> size
   with edit map
-    slots.len(size, map.cells)
+    size = map.cells.len
 
 fn map_is_empty<K,V>(map:ref<HashMap<K,V>>) -> empty = map.cells.len == 0
 
@@ -106,7 +106,7 @@ private fn hm_gap<K,V>(edit cells, mask hash) -> pos ! pos
 # table; after that every old bucket can move to a vacant slot without allocation.
 private fn hm_rehash<K,V>(edit cells, edit mask, next_cap)
   let next:slots<HmBucket<K,V>>, hash, bucket:ref<HmBucket<K,V>>
-  slots.capacity(cap, cells)
+  cap = cells.capacity
   if next_cap != cap
     slots.init(next, next_cap) ?
     next_mask = next_cap -% 1
@@ -129,7 +129,7 @@ private fn hm_rehash<K,V>(edit cells, edit mask, next_cap)
 
 fn map_reserve<K,V>(edit map, additional)
   with edit map
-    slots.len(live, map.cells)
+    live = map.cells.len
     need = live +% additional
     guard need >= live
     cap = map.mask +% 1
@@ -142,7 +142,7 @@ fn map_shrink_to<K,V>(edit map, minimum)
     limit = cap
     hm_live_capacity(limit) either
     if limit > minimum
-      slots.len(live, map.cells)
+      live = map.cells.len
       need = max(live, minimum)
       cap = 0
       hm_buckets(..) ?
@@ -163,7 +163,7 @@ fn map_contains<K,V>(edit map, edit key) -> found
 # A grow relocates the table but retains the key hash and both incoming owners.
 private fn hm_insert_at<K,V>(edit cells, edit mask pos, take hash, take key, take value) ! hash key value
   let bucket:HmBucket<K,V>
-  slots.len(n, cells)
+  n = cells.len
   cap = mask +% 1
   limit = cap
   hm_live_capacity(limit) either
@@ -204,7 +204,6 @@ private fn hm_write<K,V>(edit map, take key, take value, replace) -> inserted ! 
     fault()
 
 fn map_put<K,V>(edit map, take key, take value) ! key value
-  let inserted
   mode = 1
   hm_write(.., mode, inserted) ?
 
@@ -274,7 +273,6 @@ private fn hm_open<K,V>(take map, edit query:K) -> entry, value ! map, hash:word
   fail
 
 fn map_open<K,V>(take map, edit query:K) -> entry, value ! map
-  let hash pos
   hm_open(..) ?
 
 # A hit returns the original value and occupied ticket. A miss keeps the
@@ -393,7 +391,7 @@ fn map_remove_bytes<V>(edit map:HashMap<PackedBytes,V>, edit query:bytes) -> val
 fn map_scan_next<K,V>(edit map:ref<HashMap<K,V>>, edit next) -> key:ref<K>@map, value:ref<V>@map
   let pos, bucket:ref<HmBucket<K,V>>
   cells = &map.cells
-  slots.capacity(limit, cells)
+  limit = cells.capacity
   scan:
   if next < limit
     slots.find(pos, cells, next, limit)
@@ -416,7 +414,7 @@ type HashMapIter<K,V> = HashMapProjection<K,V,MapKeyValues>
 
 private fn hm_iter<K,V,M>(edit map:ref<HashMap<K,V>>) -> iter
   cells = &map.cells
-  slots.len(left, cells)
+  left = cells.len
   next_group = 0
   ready = 0
   pack(iter, ..)
@@ -438,7 +436,7 @@ private fn hm_iter_bucket<K,V,M>(edit map:ref<HashMap<K,V>>, edit iter) -> bucke
       cells = &map.cells
       scan:
       if !ready
-        slots.capacity(cap, cells)
+        cap = cells.capacity
         guard next_group < cap else exhausted
         slots.mask(ready, cells, next_group)
         next_group +%= 64
@@ -485,7 +483,7 @@ fn map_into_iter<K,V>(take map) -> iter:HashMapIntoIter<K,V> ! map
 fn map_into_next<K,V>(edit iter:HashMapIntoIter<K,V>) -> key, value
   let hash, bucket:HmBucket<K,V>
   with edit iter as ..
-    slots.len(count, cells)
+    count = cells.len
     guard count != 0
     scan:
     pos = next
@@ -495,7 +493,7 @@ fn map_into_next<K,V>(edit iter:HashMapIntoIter<K,V>) -> key, value
 
 fn map_into_len<K,V>(edit iter:HashMapIntoIter<K,V>) -> count
   with edit iter as ..
-    slots.len(count, cells)
+    count = cells.len
 
 fn map_into_release_empty<K,V>(take iter:HashMapIntoIter<K,V>) ! iter
   with move iter as ..
@@ -523,7 +521,7 @@ fn map_into_values_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyValues>)
 fn map_into_projection_len<K,V,M>(edit iter:ref<HashMapIntoProjection<K,V,M>>) -> n
   pairs = &iter.inner
   cells = &pairs.cells
-  slots.len(n, cells)
+  n = cells.len
 
 fn map_into_projection_pairs<K,V,M>(take iter:HashMapIntoProjection<K,V,M>) -> pairs:HashMapIntoIter<K,V> ! iter
   unpack(iter, pairs)
@@ -544,7 +542,7 @@ fn map_drain<K,V>(take map) -> drain ! map
 fn map_drain_len<K,V>(edit drain:ref<HashMapDrain<K,V>>) -> count
   entries = &drain.entries
   cells = &entries.cells
-  slots.len(count, cells)
+  count = cells.len
 
 fn map_drain_next<K,V>(edit drain) -> key, value
   with edit drain as ..
@@ -554,9 +552,9 @@ fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
   let cells next
   with move drain as ..
     unpack(entries, ..)
-    slots.len(count, cells)
+    count = cells.len
     if count == 0
-      slots.capacity(mask, cells)
+      mask = cells.capacity
       mask -%= 1
       pack(map, ..)
       return
@@ -576,7 +574,7 @@ resource HashMapFilterVisit<K,V> scan:HashMapFilter<K,V> hash:word key:K
 
 fn map_filter<K,V>(take map) -> scan ! map
   unpack(map, ..)
-  slots.len(left, cells)
+  left = cells.len
   pos = mask +% 1
   pack(scan, ..)
 
@@ -638,7 +636,7 @@ resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
 private fn hm_iter_mut<K,V,M>(take map) -> iter:HashMapIterMut<K,V,M> ! map
   let scan
   unpack(map, ..)
-  slots.len(left, cells)
+  left = cells.len
   # Every visit restores its own bucket. The scan can start at zero without
   # looking for the vacancy needed by a filter that may backshift residents.
   pos = 0
@@ -695,7 +693,7 @@ resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<HmDisjointKey<K>> count:wo
 
 private fn hm_disjoint_plan<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask, edit queries:slice<K>, edit positions:owner)
   let query, bucket:ref<HmBucket<K,V>>, hash pos earlier
-  slice.len(n, queries)
+  n = queries.len
   i = 0
   while i < n
     slice.get(query, queries, i) ?
@@ -720,7 +718,7 @@ private fn hm_disjoint_plan<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask, edi
 # Resolve every query and reserve both result stores before vacating a bucket.
 fn map_get_disjoint_mut<K,V>(take map, edit queries:slice<K>) -> held:MapDisjoint<K,V>, values:slots<V> ! map
   let cells, keys:slots<HmDisjointKey<K>>, positions:owner, original:HmBucket<K,V>, ticket:HmDisjointKey<K>, key, value, mask pos tag
-  slice.len(n, queries)
+  n = queries.len
   owner.new(positions, n) else refused
   unpack(map, ..)
   view = &cells
@@ -762,8 +760,8 @@ fn map_get_disjoint_mut<K,V>(take map, edit queries:slice<K>) -> held:MapDisjoin
 fn map_disjoint_close<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>) -> map ! held values
   let cells, ticket:HmDisjointKey<K>, original:HmBucket<K,V>, key, value, mask pos tag
   with move held as .. n
-    slots.len(present, keys)
-    slots.len(returned, values)
+    present = keys.len
+    returned = values.len
     guard present == returned
     i = 0
     while i < n

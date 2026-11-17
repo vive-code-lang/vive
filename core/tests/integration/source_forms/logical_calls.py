@@ -36,6 +36,74 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+type Backing<T> = slots<T>
+private record Stats len:word capacity:word
+private fn observe(table:ref<Backing<word>>, stats:ref<Stats>) -> stored reserved declared
+  return table.len, table.capacity, stats.len + stats.capacity
+fn caller(n) -> stored reserved declared
+  let table:Backing<word>, stats:Stats
+  slots.init(table, n) ?
+  if n != 0
+    value = 17
+    slots.put(table, 0, value) else cleanup
+  len, capacity = 40, 2
+  pack(stats, ..)
+  cells = &table
+  counts = &stats
+  observe(cells, counts, ..) else borrowed
+  drop counts, cells, stats, table
+  return
+  borrowed:
+  drop counts, cells, stats
+  cleanup:
+  drop(table)
+  fail
+""", [WORD])
+        for capacity in (0, 1, 8, 65):
+            assert observe(fn, capacity) == (int(capacity != 0), capacity, 42)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn tick(edit calls, x) -> value
+  calls +%= 1
+  guard x != 7
+  return x
+fn caller(x) -> calls value accepted
+  calls = 0
+  value = 91
+  on fail goto refused
+  value = 10 +% (if x then (if x == 1 then tick(edit calls, 2)? else tick(edit calls, x)?) else 3)
+  if (if x then x == 1 else true) return calls, value, 1
+  return calls, value, 2
+  refused:
+  return calls, value, 0
+""", [WORD])
+        for x, expected in [(0, (0, 13, 1)), (1, (1, 12, 1)),
+                            (3, (1, 13, 2)), (7, (1, 91, 0))]:
+            assert observe(fn, x) == expected
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+record Box<T> payload:T
+private fn open_box<T>(take box:Box<T>, x) -> result:T, next ! result
+  unpack(box, result)
+  guard x < 8
+  next = x +% 1
+private fn split(x) -> low high
+  return x & 255, x >> 8
+fn caller(val x) -> a b ok
+  let box:Box<word>
+  payload = x ^ 255
+  pack(box, payload)
+  invoke split(x, _, _) ?
+  invoke open_box<word>(box, x, resident, step) else refused
+  return resident, step, 1
+  refused:
+  return resident, 0, 0
+""", [WORD])
+        for x in (0, 7, 8, 2**64-1):
+            assert observe(fn, x) == (x ^ 255, x + 1 if x < 8 else 0, int(x < 8))
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         provider = work / "pair.vive"
         provider.write_text("mobile record Pair<K,V> key:K value:V\ntype PairOf<V> = Pair<word,V>\n")

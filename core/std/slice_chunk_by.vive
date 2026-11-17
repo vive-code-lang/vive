@@ -10,7 +10,7 @@ places data:slice<T>
 
 fn slice_chunk_by<T>(edit data) -> groups
   first = 0
-  slice.len(end, data)
+  end = data.len
   pack(groups, ..)
 
 arithmetic wrapping

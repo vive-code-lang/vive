@@ -115,7 +115,7 @@ private fn packed_extent(val size) -> words
   return whole + 1
 
 fn packed_zeroed(val size) -> key:PackedBytes
-  let data:owner, words
+  let data:owner
   packed_extent(..) ?
   owner.new(data, words) ?
   length = size
@@ -332,7 +332,7 @@ fn packed_ascii_end(edit key, start limit) -> next
   fail
 
 fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
-  let a b:ref<owner>, size n
+  let a b:ref<owner>
   packed_len(..) else refused
   packed_len(prefix, n) else refused
   guard n <= size else too_short

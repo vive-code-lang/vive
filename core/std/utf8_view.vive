@@ -349,11 +349,9 @@ fn utf8_char_indices_next_back: char_indices_next_signature
 
 signature chars_next_signature(edit text, edit chars) -> scalar
 fn utf8_chars_next: chars_next_signature
-  let index
   utf8_char_indices_next(..) ?
 
 fn utf8_chars_next_back: chars_next_signature
-  let index
   utf8_char_indices_next_back(..) ?
 
 # The byte interval remains tied to this exact string. Zero denotes no pending

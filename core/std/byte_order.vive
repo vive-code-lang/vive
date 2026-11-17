@@ -57,7 +57,6 @@ private fn byte_compare_prefix(a b:bytes) -> result
 
 
 fn byte_compare(left right:bytes) -> order
-  let relation
   n = left.len
   m = right.len
   common = min(n, m)

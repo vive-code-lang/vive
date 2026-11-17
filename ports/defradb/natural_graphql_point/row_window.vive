@@ -100,7 +100,6 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
   written = used
 
 fn point_window_list(literal:bytes, edit work out:mutbytes) -> written
-  let next used
   window_list(literal, 0, .., 1, next, used) ?
   size = literal.len
   guard next == size
