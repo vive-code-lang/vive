@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 intra prediction. FFmpeg VVC decoder, Copyright 2021–2023 Nuo Mi.
+places: word
+arithmetic wrapping
+
+# All offsets and signed row strides in these kernels count samples.
+fn vvi_load src:bytes at depth big -> value
+  if depth == 8 return src[at]
+  return src.u16(big)[at << 1]
+
+fn vvi_store dst:mutbytes at depth big value
+  if depth == 8
+    dst[at] = value
+  else
+    dst.u16(big)[at << 1] = value
+
+fn vvi_clip value depth -> sample
+  if value >> 63 return 0
+  return min(value, (1 << depth) - 1)
+
+private fn extent_log n -> shift
+  clz leading n
+  return 63 - leading
+
+fn vvc_intra_planar dst:mutbytes top left:bytes w h stride origin depth big
+  lw = extent_log(w)?
+  lh = extent_log(h)?
+  shift = lw + lh + 1
+  end_x = vvi_load(top, w, depth, big)?
+  end_y = vvi_load(left, h, depth, big)?
+  bias = w * h
+  for y in 0..h
+    edge = vvi_load(left, y, depth, big)?
+    row = origin + y * stride
+    for x in 0..w
+      t = vvi_load(top, x, depth, big)?
+      vert = ((h - 1 - y) * t + (y + 1) * end_y) << lw
+      horiz = ((w - 1 - x) * edge + (x + 1) * end_x) << lh
+      sample = (vert + horiz + bias) >> shift
+      vvi_store(dst, row + x, depth, big, sample)?
+
+fn vvc_intra_dc dst:mutbytes top left:bytes w h stride origin depth big
+  sum = 0
+  scale = max(w, h)
+  if w == h
+    scale = w << 1
+  if w >= h
+    for i in 0..w
+      sum += vvi_load(top, i, depth, big)?
+  if w <= h
+    for i in 0..h
+      sum += vvi_load(left, i, depth, big)?
+  shift = extent_log(scale)?
+  value = (sum + (scale >> 1)) >> shift
+  # The scalar FFmpeg callback stores blocks of four even on a short row.
+  written = (w + 3) & 0xfffffffffffffffc
+  for y in 0..h
+    row = origin + y * stride
+    for x in 0..written
+      vvi_store(dst, row + x, depth, big, value)?
+
+fn vvc_intra_line dst:mutbytes boundary:bytes w h stride origin depth big vertical
+  if vertical != 0
+    bytes_per = 1
+    if depth != 8
+      bytes_per = 2
+    for y in 0..h
+      at = (origin + y * stride) * bytes_per
+      for b in 0..(w * bytes_per)
+        dst[at + b] = boundary[b]
+    return
+  written = (w + 3) & 0xfffffffffffffffc
+  for y in 0..h
+    value = vvi_load(boundary, y, depth, big)?
+    row = origin + y * stride
+    for x in 0..written
+      vvi_store(dst, row + x, depth, big, value)?
