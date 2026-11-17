@@ -23,11 +23,12 @@ private def hasHeader (source : String) (pred : Substring → Bool) := Id.run do
 private def isPlaceDeclaration (s : Substring) :=
   ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
 
-private def familyHead (s : Substring) := (s.dropPrefix? "static for ".toSubstring).isSome
+private def familyHead (s : Substring) :=
+  ["static for ","family ","instantiate "].any fun k => (s.dropPrefix? k.toSubstring).isSome
 private def hasLogical (s : String) := hasHeader s (fun row => logicalHead row || familyHead row)
 
-private def expand (file : Option String) (source : String) : Except String (Option Surface.Frame.Expansion) :=
-  if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source else pure none
+private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
+  if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source families else pure none
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/
@@ -35,12 +36,14 @@ structure FrameInterface where
   calls : Surface.Frame.Callables := {}
   shapes : Surface.Frame.RecordShapes := {}
   tables : Surface.Frame.Tables := {}
+  families : Surface.Frame.DeclarationFamilies := {}
   deriving Inhabited
 
 private def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {calls := provider.calls.fold (fun m n c => m.insert n c) env.calls,
    shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
-   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables}
+   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
+   families := provider.families.fold (fun m n f => m.insert n f) env.families}
 
 private def frameHeaders (source : String) (file : Option String) (exportedOnly := false) : Except String FrameInterface := do
   let mut shapes := {}
@@ -217,9 +220,11 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
 
 private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {}) : Except String Module := do
   -- Leave existing source on the streaming parser unless it declares a family.
-  if let some expanded ← expand file source then
+  if let some expanded ← expand file source imports.families then
     let m ← parseCoreBody expanded.source file imports
-    let locate := fun (line : Line) => {line with number := expanded.origins[line.number-1]?.getD line.number}
+    let locate := fun (line : Line) => match expanded.templates[line.number-1]? with
+      | some (template,n) => {line with file := some template, number := n}
+      | none => {line with number := expanded.origins[line.number-1]?.getD line.number}
     return {m with declarations := m.declarations.map fun d =>
       {d with header := locate d.header, body := d.body.map locate}}
   parseCoreBody source file imports
@@ -358,6 +363,15 @@ private def Files.bindFrameImports (files : Files) : Except String Files := do
   let mut imported := {}
   if texts.any (fun (_,s) => hasLogical s) then
     let sources := Std.HashMap.ofList texts
+    let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
+    for (file,src) in texts do
+      if hasHeader src (fun line => (line.dropPrefix? "family ".toSubstring).isSome) then
+        available := available.insert file (← Surface.Frame.declarationFamilies file src)
+    let importedFamilies := fun (file : String) => Id.run do
+      let mut fs := {}
+      for dep in files.dependencies[file]?.getD [] do
+        if let some definitions := available[dep]? then fs := definitions.fold (fun m n f => m.insert n f) fs
+      return fs
     let mut headers : Std.HashMap String FrameInterface := {}
     for (file,s) in texts do
       unless hasLogical s do continue
@@ -367,8 +381,9 @@ private def Files.bindFrameImports (files : Files) : Except String Files := do
           | some cs => pure cs
           | none => do
             let src := sources.getD dep ""
-            let src := (← expand (some dep) src).map (·.source) |>.getD src
+            let src := (← expand (some dep) src (importedFamilies dep)).map (·.source) |>.getD src
             let cs ← frameHeaders src (some dep) true
+            let cs := {cs with families := available.getD dep {}}
             headers := headers.insert dep cs
             pure cs
         env := env.includeProvider provider

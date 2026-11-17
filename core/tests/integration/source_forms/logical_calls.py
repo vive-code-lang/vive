@@ -37,6 +37,29 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        (work / "family.vive").write_text("""family Offset(name, delta, enabled)
+  places: word
+  fn {name}_offset(val x) -> value
+    value = x
+    static for active in [enabled]
+      static if active
+        value +%= delta
+""")
+        (work / "offsets.vive").write_text("""import family.vive
+instantiate Offset(first, 2, false)
+instantiate Offset(second, 5, true)
+""")
+        fn = export(work, """import offsets.vive
+places: word
+fn caller(x) -> low high original
+  low = first_offset(x)?
+  high = second_offset(x)?
+  original = x
+""", [WORD])
+        assert observe(fn, 7) == (7, 12, 7)
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
         (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
         fn = export(work, """import data.vive
 places: word
