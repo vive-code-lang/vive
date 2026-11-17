@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg snowdec.c, copyright 2004 Michael Niedermayer.
+# Snow packet reconstruction and progressive subband scheduling.
+places: word
+arithmetic wrapping
+
+extern c packet job -> ctx debug_mc debug_intra info mvs width height = vsdf_packet
+extern c picture_type ctx key = vsdf_type
+extern c header ctx -> result = vsdf_header
+extern c discard_preview ctx = vsdf_drop_preview
+extern c get_picture ctx preview -> result = vsdf_buffer
+extern c formats ctx -> present current requested = vsdf_formats
+extern c describe ctx event = vsdf_log
+extern c common_layout ctx -> result = vsdf_common
+extern c dimensions ctx -> planes levels depth kind qlog key chroma_v refs = vsdf_dimensions
+extern c plane_size ctx plane -> width height = vsdf_plane
+extern c pool_destroy ctx = vsdf_pool_drop
+extern c pool_create ctx height capacity width -> result = vsdf_pool_new
+extern c taps ctx plane -> diagonal length a b c = vsdf_taps
+extern c fast_prediction ctx plane flag = vsdf_fast
+extern c make_blocks ctx -> mb_w mb_h = vsdf_make_blocks
+extern c rotate ctx -> result = vsdf_rotate
+extern c picture_size ctx w h = vsdf_size
+extern c motion_size count shift -> result size = vsdf_motion_size
+extern c motion_alloc ctx size -> present = vsdf_motion_alloc
+extern c motion_free ctx = vsdf_motion_free
+extern c motion_reset ctx = vsdf_motion_reset
+extern c blocks ctx -> result = vsdf_blocks
+extern c debug_zero ctx width height = vsdf_debug_zero
+extern c debug_predict ctx plane = vsdf_debug_predict
+extern c debug_copy ctx plane width height = vsdf_debug_copy
+extern c unpack ctx plane level band = vsdf_unpack
+extern c begin_inverse job width height kind levels = vsdf_begin_inverse
+extern c band_height ctx plane level band -> height = vsdf_band_height
+extern c project job plane level band mode first end = vsdf_project
+extern c inverse job width height kind levels y = vsdf_inverse
+extern c rescale ctx y width = vsdf_rescale
+extern c predict ctx plane row = vsdf_predict
+extern c release ctx row = vsdf_release
+extern c flush ctx = vsdf_flush
+extern c finish_math ctx = vsdf_finish_math
+extern c release_reference ctx index = vsdf_release_ref
+extern c frame_reference job preview -> result count = vsdf_transfer
+extern c attach_vectors job count -> present = vsdf_attach
+extern c output_ready job -> count = vsdf_ready
+extern c close_shared ctx = vsdf_close
+
+fn snow_scale_residual edit data:mutbytes width big
+  for x in 0..width
+    value = data.u16(big)[2 * x]
+    data.u16(big)[2 * x] = (value << 4) & 65535
+
+fn snow_copy_samples src:bytes edit dst:mutbytes source source_pitch target target_pitch width height
+  for y in 0..height
+    for x in 0..width
+      dst[target + y * target_pitch + x] = src[source + y * source_pitch + x]
+
+private fn subbands job ctx plane y block_height levels overlap
+  for level in 0..levels
+    depth = levels - level
+    first_band = level != 0
+    for band in first_band..4
+      h = band_height(ctx,plane,level,band)?
+      first = 0
+      if y
+        first = ((block_height * y) >> depth) + depth + 3
+      end = ((block_height * (y + 1)) >> depth) + depth + 3
+      if overlap
+        inset = block_height >> (depth + 1)
+        first = first - min(first,inset)
+        end = end - min(end,inset)
+      first,end = min(first,h),min(end,h)
+      if first != end
+        if band == 0
+          start_corr = first
+          if first
+            start_corr = min(h,first + 1)
+          stop_corr = min(h,end + 1)
+          project job plane 0 0 0 start_corr stop_corr ?
+          project job plane 0 0 2 start_corr stop_corr ?
+          project job plane 0 0 1 first end ?
+        else
+          project job plane level band 0 first end ?
+
+private fn decode_plane job ctx plane levels depth kind qlog key chroma_v mb_h debug_mc debug_intra
+  w,h = plane_size(ctx,plane)?
+  if debug_mc
+    debug_zero ctx w h ?
+    debug_predict ctx plane ?
+    debug_copy ctx plane w h ?
+  for level in 0..levels
+    first = level != 0
+    for band in first..4
+      unpack ctx plane level band ?
+  block_height = 16 >> depth
+  if plane
+    block_height >>= chroma_v
+  overlap = !(key || debug_intra)
+  begin_inverse job w h kind levels ?
+  yd,yq = 0,0
+  for y in 0..((mb_h << depth) + 1)
+    start,end = block_height * y,block_height * (y + 1)
+    if overlap
+      half = block_height >> 1
+      start = start - min(start,half)
+      end -= half
+    subbands(job,ctx,plane,y,block_height,levels,overlap)?
+    while yd < end
+      inverse job w h kind levels yd ?
+      yd += 4
+    if qlog == 0xffffff80
+      while yq < min(end,h)
+        rescale ctx yq w ?
+        yq += 1
+    predict ctx plane y ?
+    from = min(start,h)
+    to = min(end,h)
+    for row in from..to
+      release ctx row ?
+  flush ctx ?
+
+fn snow_decode_frame job oom changed -> status
+  ctx,debug_mc,debug_intra,info,mvs,width,height = packet(job)?
+  picture_type ctx 1 ?
+  rc = header(ctx)?
+  if rc & 0x80000000 return rc
+  if debug_mc
+    discard_preview ctx ?
+    rc = get_picture(ctx,1)?
+    if rc & 0x80000000 return rc
+  present,current,requested = formats(ctx)?
+  if present && current != requested
+    describe ctx 0 ?
+    return changed
+  rc = common_layout(ctx)?
+  if rc & 0x80000000 return rc
+  planes,levels,depth,kind,qlog,key,chroma_v,refs = dimensions(ctx)?
+  pw,ph = plane_size(ctx,0)?
+  pool_destroy ctx ?
+  rc = pool_create(ctx,ph,(16 >> depth) + 11 * levels + 1,pw)?
+  if rc & 0x80000000 return rc
+  for plane in 0..planes
+    diagonal,length,a,b,c = taps(ctx,plane)?
+    flag = diagonal && length == 6 && a == 40 && b == 246 && c == 2
+    fast_prediction ctx plane flag ?
+  mb_w,mb_h = make_blocks(ctx)?
+  rc = rotate(ctx)?
+  if rc & 0x80000000 return rc
+  picture_size ctx width height ?
+  rc = get_picture(ctx,0)?
+  if rc & 0x80000000 return rc
+  picture_type ctx key ?
+  if info
+    describe ctx 1 ?
+  if mvs
+    rc,bytes = motion_size(mb_w * mb_h,depth * 2)?
+    if rc return rc
+    ok = motion_alloc(ctx,bytes)?
+    if !ok return oom
+  else
+    motion_free ctx ?
+  motion_reset ctx ?
+  rc = blocks(ctx)?
+  if rc & 0x80000000 return rc
+  for plane in 0..planes
+    decode_plane(job,ctx,plane,levels,depth,kind,qlog,key,chroma_v,mb_h,debug_mc,debug_intra)?
+  finish_math ctx ?
+  release_reference(ctx,refs - 1)?
+  rc,count = frame_reference(job,debug_mc)?
+  if rc & 0x80000000 return rc
+  if count
+    ok = attach_vectors(job,count)?
+    if !ok return oom
+  used = output_ready(job)?
+  if !used
+    describe ctx 2 ?
+  return used
+
+fn snow_decoder_close ctx
+  pool_destroy ctx ?
+  close_shared ctx ?
+  motion_free ctx ?
