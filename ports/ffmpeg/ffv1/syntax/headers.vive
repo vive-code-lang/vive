@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's global FFV1 configuration record and version 0/1 frame headers.
+import quantizer.vive
+import ../rows/footer.vive
+places: word
+arithmetic wrapping
+
+extern c ff1_version ctx version = ff_vive_ff1_version
+extern c ff1_micro ctx value = ff_vive_ff1_micro
+extern c ff1_combined ctx value = ff_vive_ff1_combined
+extern c ff1_trim reader count = ff_vive_ff1_trim
+extern c ff1_coder ctx coder = ff_vive_ff1_coder
+extern c noescape ff1_transition_table ctx reader edit bank:mutbytes custom strict invalid -> error bad = ff_vive_ff1_transition_table
+extern c ff1_set_layout ctx color depth chroma hs vs alpha planes = ff_vive_ff1_set_layout
+extern c ff1_old_layout ctx -> color depth chroma hs vs alpha planes skip_alpha = ff_vive_ff1_old_layout
+extern c ff1_slices ctx columns rows = ff_vive_ff1_slices
+extern c ff1_tables ctx n = ff_vive_ff1_tables
+extern c ff1_read_table ctx reader i -> count = ff_vive_ff1_read_table
+extern c ff1_alloc ctx -> status = ff_vive_ff1_alloc
+extern c noescape ff1_set_initial ctx reader i edit models:mutbytes invalid = ff_vive_ff1_set_initial
+extern c ff1_ec ctx ec = ff_vive_ff1_ec
+extern c ff1_crc_reference ctx -> value = ff_vive_ff1_crc_reference
+extern c ff1_set_reference ctx value = ff_vive_ff1_set_reference
+extern c ff1_intra ctx value = ff_vive_ff1_intra
+extern c ff1_float ctx value = ff_vive_ff1_float
+extern c ff1_format ctx -> status = ff_vive_ff1_format
+extern c ff1_note ctx message a b = ff_vive_ff1_note
+extern c ff1_bad_crc ctx value = ff_vive_ff1_bad_crc
+extern c ff1_report ctx crc = ff_vive_ff1_report
+
+private fn uint reader edit bank:mutbytes invalid -> value
+  return ff1_symbol(reader, edit bank, 0, 0, invalid)?
+
+private fn bit0 reader edit bank:mutbytes -> flag
+  return ff1_read_flag(reader, edit bank)?
+
+private fn color_fields reader edit bank:mutbytes invalid -> chroma hs vs alpha
+  c = bit0(reader, edit bank)?
+  h = uint(reader, edit bank, invalid)?
+  v = uint(reader, edit bank, invalid)?
+  a = bit0(reader, edit bank)?
+  return c,h,v,a
+
+
+fn ff1_extra ctx reader:word src:bytes edit bank:mutbytes edit models:mutbytes width height slices_cap models_cap debug invalid unsupported -> result
+  for i in 0..32
+    bank[i] = 128
+  for i in 0..1024
+    models[i] = 128
+  version = uint(reader, edit bank, invalid)?
+  ff1_version(ctx,version)?
+  if version>>31 || version < 2
+    ff1_note(ctx,0,0,0)?
+    return invalid
+  if version > 4
+    ff1_note(ctx,1,version,0)?
+    return unsupported
+  combined = version << 16
+  ff1_combined(ctx,combined)?
+  if version > 2
+    ff1_trim(reader,4)?
+    micro = uint(reader, edit bank, invalid)?
+    ff1_micro(ctx,micro)?
+    if micro > 65535 return invalid
+    combined += micro
+    ff1_combined(ctx,combined)?
+  coder = uint(reader, edit bank, invalid)?
+  ff1_coder(ctx,coder)?
+  _, _ = ff1_transition_table(ctx,reader,edit bank,coder==2,0,invalid)?
+  color = uint(reader, edit bank, invalid)?
+  depth = uint(reader, edit bank, invalid)?
+  chroma, hs, vs, alpha = color_fields(reader,edit bank,invalid)?
+  ff1_set_layout(ctx,color,depth,chroma,hs,vs,alpha,1+(chroma || version<4)+alpha)?
+  horizontal = uint(reader, edit bank, invalid)?
+  vertical = uint(reader, edit bank, invalid)?
+  columns, rows = (horizontal+1) & 0xffffffff, (vertical+1) & 0xffffffff
+  ff1_slices(ctx,columns,rows)?
+  if hs > 4 || vs > 4
+    ff1_note(ctx,2,hs,vs)?
+    return invalid
+  if !columns || columns > width || !rows || rows > height
+    ff1_note(ctx,3,0,0)?
+    return invalid
+  if columns > slices_cap/rows
+    ff1_note(ctx,4,0,0)?
+    return unsupported
+  n = uint(reader, edit bank, invalid)?
+  ff1_tables(ctx,n)?
+  if !n || n > models_cap
+    ff1_note(ctx,5,n,0)?
+    ff1_tables(ctx,0)?
+    return invalid
+  for i in 0..n
+    count = ff1_read_table(ctx,reader,i)?
+    if count>>31
+      ff1_note(ctx,6,0,0)?
+      return invalid
+  status = ff1_alloc(ctx)?
+  if status>>31 return status
+  for i in 0..n
+    custom = bit0(reader,edit bank)?
+    if custom
+      ff1_set_initial(ctx,reader,i,edit models,invalid)?
+  checksum = 0
+  if version > 2
+    ec = uint(reader,edit bank,invalid)?
+    ff1_ec(ctx,ec)?
+    if !(ec>>31) && ec >= 2
+      ff1_set_reference(ctx,0x7a8c4079)?
+    if combined >= 0x30003
+      intra = uint(reader,edit bank,invalid)?
+      ff1_intra(ctx,intra)?
+    if combined >= 0x40004
+      flt = uint(reader,edit bank,invalid)?
+      ff1_float(ctx,flt)?
+    reference = ff1_crc_reference(ctx)?
+    got = ffv1_slice_crc(src, src.len, reference)?
+    if got != reference || src.len < 4
+      ff1_bad_crc(ctx,got)?
+      return invalid
+    checksum = Word(src.u32be[src.len-4])
+  if debug
+    ff1_report(ctx,checksum)?
+  return 0
+
+fn ff1_frame ctx reader edit bank:mutbytes previous invalid -> status
+  if !(previous>>31) && previous >= 2 return ff1_format(ctx)?
+  version = uint(reader,edit bank,invalid)?
+  if version >= 2
+    ff1_note(ctx,7,version,0)?
+    return invalid
+  ff1_version(ctx,version)?
+  coder = uint(reader,edit bank,invalid)?
+  ff1_coder(ctx,coder)?
+  error, bad = ff1_transition_table(ctx,reader,edit bank,coder==2,1,invalid)?
+  if error
+    ff1_note(ctx,8,bad,0)?
+    return error
+  old_color, old_depth, old_chroma, old_h, old_v, old_alpha, planes, skip = ff1_old_layout(ctx)?
+  color = uint(reader,edit bank,invalid)?
+  depth = old_depth
+  if version
+    depth = uint(reader,edit bank,invalid)?
+  chroma, hs, vs, alpha = color_fields(reader,edit bank,invalid)?
+  if color == 0 && skip
+    alpha = 0
+  if planes && (color != old_color || depth != old_depth || chroma != old_chroma || hs != old_h || vs != old_v || alpha != old_alpha)
+    ff1_note(ctx,9,0,0)?
+    return invalid
+  if hs > 4 || vs > 4
+    ff1_note(ctx,2,hs,vs)?
+    return invalid
+  ff1_set_layout(ctx,color,depth,chroma,hs,vs,alpha,2+alpha)?
+  return ff1_format(ctx)?
