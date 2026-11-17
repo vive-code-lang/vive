@@ -4257,3 +4257,5 @@ Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical c
 
 Interface review at `f75ca7aa5d6b494342d7cd255949a3c898827bd0`: Reviewed combined explicit lexical arithmetic and provider-alias admission; preserve checked default, both explicit wrapping scopes and the fe3 alias runtime pin
 Interface review at `65c137e4fffd885dc7c0e30bf66456ec9c8014f8`: Review declared frame calls with explicit outcomes or forwarded places.
+
+Interface review at `679d4868282634c4d4f16e3729ad4d5a79230cc4`: Reviewed integrated explicit frame-call resolution and exact owning-provider aliases; preserve all source-pinned runtime cohorts and ABI boundaries
