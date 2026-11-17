@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-cclm enable Surface VVC cross-component prediction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_cclm
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_cclm && { require libvive_vvc_cclm vive_vvc_cclm.h vive_vvc_cclm_predict -lvive_vvc_cclm;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_cclm_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/intra_template.c
++++ b/libavcodec/vvc/intra_template.c
+@@ -26,6 +26,9 @@
+ 
+ #define POS(x, y) src[(x) + stride * (y)]
+ 
++#if CONFIG_LIBVIVE_VVC_CCLM
++#include <vvc_cclm_template.h>
++#else
+ static av_always_inline void FUNC(cclm_linear_pred)(VVCFrameContext *fc, const int x0, const int y0,
+     const int w, const int h, const pixel* pdsy, const int *a, const int *b, const int *k)
+ {
+@@ -373,6 +376,7 @@
+     FUNC(cclm_get_params) (lc, x0, y0, w, h, avail_t, avail_l, a, b, k);
+     FUNC(cclm_linear_pred)(fc, x0, y0, w, h, dsy, a, b, k);
+ }
++#endif
+ 
+ static int FUNC(lmcs_sum_samples)(const pixel *start, ptrdiff_t stride, const int avail, const int target_size)
+ {

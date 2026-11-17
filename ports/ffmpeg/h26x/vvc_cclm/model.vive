@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 cross-component linear model, from FFmpeg's VVC intra prediction.
+import ../vvc_intra_pixels/pixels.vive
+places: word
+arithmetic wrapping
+
+table cclm_div_sig u8
+  0 7 6 5 5 4 4 3 3 2 2 1 1 1 1 0
+end
+
+private fn cclm_pair_mean samples:bytes base p q -> mean
+  return (samples.u64le[base + p] + samples.u64le[base + q] + 1) >> 1
+
+fn cclm_model samples:bytes plane -> a b k
+  # Keep FFmpeg's pair order and its strict comparisons for tied luma.
+  lo0 = 0
+  lo1 = 16
+  hi0 = 8
+  hi1 = 24
+  if samples.u64le[lo0] > samples.u64le[lo1]
+    lo0 = 16
+    lo1 = 0
+  if samples.u64le[hi0] > samples.u64le[hi1]
+    hi0 = 24
+    hi1 = 8
+  if samples.u64le[lo0] > samples.u64le[hi1]
+    tmp = lo0
+    lo0 = hi0
+    hi0 = tmp
+    tmp = lo1
+    lo1 = hi1
+    hi1 = tmp
+  if samples.u64le[lo1] > samples.u64le[hi0]
+    tmp = lo1
+    lo1 = hi0
+    hi0 = tmp
+
+  min_y = cclm_pair_mean(samples, 0, lo0, lo1)?
+  max_y = cclm_pair_mean(samples, 0, hi0, hi1)?
+  min_c = cclm_pair_mean(samples, plane << 5, lo0, lo1)?
+  diff = max_y - min_y
+  if diff == 0 return 0, min_c, 0
+  max_c = cclm_pair_mean(samples, plane << 5, hi0, hi1)?
+  diff_c = max_c - min_c
+  clz leading diff
+  x = 63 - leading
+  norm = ((diff << 4) >> x) & 15
+  if norm != 0
+    x += 1
+  magnitude = if diff_c >> 63 then 0 - diff_c else diff_c
+  clz leading magnitude
+  y = 64 - leading
+  v = norm
+  invoke cclm_div_sig v ?
+  rounded = diff_c * (v | 8) + ((1 << y) >> 1)
+  sar slope rounded y 64
+  shift = 1
+  if 3 + x > y
+    shift = 3 + x - y
+  else
+    if slope != 0
+      slope = if slope >> 63 then 0 - 15 else 15
+  product = slope * min_y
+  sar offset product shift 64
+  return slope, min_c - offset, shift
+
+fn cclm_apply luma a b k depth -> pixel
+  product = luma * a
+  sar scaled product k 64
+  return vvi_clip(scaled + b, depth)?
