@@ -8,8 +8,8 @@ namespace scc
 
 fn probe(decoded signature:bytes, maximum) -> score
   equal = 0
-  invoke ascii_prefix(decoded, 0, signature, 0, equal) ?
-  select.eq(score, equal, 1, maximum, 0)
+  invoke ascii_prefix decoded 0 signature 0 equal ?
+  select.eq score equal 1 maximum 0
 
 places line:bytes
 
@@ -17,7 +17,7 @@ private fn integer(line, at prior, edit next signed effect)
   raw, end = 0, at
   ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
   next = end
-  sext(signed, raw, 32)
+  sext signed raw 32
 
 arithmetic wrapping
 
@@ -26,15 +26,15 @@ arithmetic wrapping
 fn time(line, previous) -> valid stamp delta effect
   two = one = status = f = s = m = h = j = i = 0
   guard 13 < line.len else ignored
-  invoke integer(line, 0, 0, i, h, status) ?
+  invoke integer line 0 0 i h status ?
   guard 0 < i else ignored
-  bytes.load(c, line, i) else ignored
+  bytes.load c line i else ignored
   guard c == 58 else ignored
   at = i + 1
   integer(line, at, status, edit j, edit m, edit one)?
   status = one
   guard at < j else ignored
-  bytes.load(c, line, j) else ignored
+  bytes.load c line j else ignored
   guard c == 58 else ignored
   at = j + 1
   integer(line, at, status, edit i, edit s, edit two)?
@@ -42,7 +42,7 @@ fn time(line, previous) -> valid stamp delta effect
   guard at < i else ignored
   at = i
   separator:
-  bytes.load(c, line, at) else ignored
+  bytes.load c line at else ignored
   if c != 58
     guard c == 59 else frame
   at += 1
@@ -113,7 +113,7 @@ fn words(line, start, dst:mutbytes) -> next used split
   at = token + 2
   pair(line, at, edit second)?
   guard 12 < bytes, first == 148, second == 32 else write
-  bytes.read(look, line, save, u32be) else write
+  bytes.read look line save u32be else write
   look |= 32
   guard look != 0x39343263 else boundary
   write:

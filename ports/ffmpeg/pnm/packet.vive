@@ -33,11 +33,11 @@ private fn field(src, edit at, mode ceiling, edit value complete separated)
   read src[edit at] u8(byte)
   guard byte == 10 -> skip, comment
   classify:
-  space(..) ?
+  space .. ?
   guard space != 1 else skip
   phase = length = 0
   token:
-  space(..) ?
+  space .. ?
   if space != 1
     guard length != 31 else finish
     guard mode != 0, phase != 2 else advance

@@ -13,7 +13,7 @@ fn mov_seek_index(view count timestamp) -> selected
   wanted = timestamp ^ 0x8000000000000000
   left, right = 0, count
   tail = count -% 1
-  entry(view, tail, ..) ?
+  entry view tail .. ?
   guard ts ^ 0x8000000000000000 < wanted else bounds
   middle = tail
   goto key
@@ -21,18 +21,18 @@ fn mov_seek_index(view count timestamp) -> selected
   if left < right
     middle = (left +% right -% 1) >> 1
     drop ts, flags
-    entry(view, middle, ..) ?
+    entry view middle .. ?
     candidate:
     bit = flags & 2
     guard bit != 0, middle < right, middle < tail else compare
     middle +%= 1
     drop ts, flags
-    entry(view, middle, ..) ?
+    entry view middle .. ?
     guard middle == right else candidate
     guard ts ^ 0x8000000000000000 >= wanted else candidate
     middle = right -% 1
     drop ts, flags
-    entry(view, middle, ..) ?
+    entry view middle .. ?
     compare:
     norm = ts ^ 0x8000000000000000
     if norm >= wanted
@@ -44,12 +44,12 @@ fn mov_seek_index(view count timestamp) -> selected
     return 0
   middle = left -% 1
   drop ts, flags
-  entry(view, middle, ..) ?
+  entry view middle .. ?
   key:
   if flags & 1 != 1
     guard 0 < middle
     middle -%= 1
     drop ts, flags
-    entry(view, middle, ..) ?
+    entry view middle .. ?
     goto key
   selected = middle

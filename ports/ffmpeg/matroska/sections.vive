@@ -52,7 +52,7 @@ private fn indexed_section(src, base limit media cursor wanted) -> body stop
       position +%= base
       guard media <= position, cursor <= position, position < best else skip
       zero = room = field = 0
-      ebml_element(src, position, limit, field, room, zero, open) else skip
+      ebml_element src position limit field room zero open else skip
       guard field == wanted, open == 0 else skip
       best, saved, bound = position, room, zero
       skip:
@@ -73,7 +73,7 @@ fn segment_section(src, edit cursor, media seekable wanted) -> next body end
   at = limit
   ebml_element(src, at, n, edit tag, edit base, edit limit, edit open)?
   guard tag == 0x18538067, base <= media, media <= limit
-  select.eq(cursor, cursor, 0, base, cursor)
+  select.eq cursor cursor 0 base cursor
   if cursor < media
     next, body, end = child(src, edit cursor, media, wanted)?
     guard body == 0 else done

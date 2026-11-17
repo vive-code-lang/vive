@@ -17,7 +17,7 @@ fn mkv_seek_index(host count target back any) -> entry native
   next:
   if lo < hi
     m = lo +% (hi -% lo -% 1 >> 1)
-    cue_entry(host, m, time, ..) ?
+    cue_entry host m time .. ?
     guard discard == 0 else fallback
     stamp = time ^ 0x8000000000000000
     drop time, key, discard
@@ -37,7 +37,7 @@ fn mkv_seek_index(host count target back any) -> entry native
   selected = lo -% 1
   candidate:
   guard any == 0 else found
-  cue_entry(host, selected, time, ..) ?
+  cue_entry host selected time .. ?
   guard key == 0 -> fallback, found
   missing:
   selected = 0xffffffffffffffff

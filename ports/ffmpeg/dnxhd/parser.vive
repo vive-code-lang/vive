@@ -19,7 +19,7 @@ fn dnxhd_frame_end(input:bytes, edit rolling found cursor left width height) -> 
   rolling = rolling <<% 8 | byte
   i +%= 1
   prefix = rolling & 0xffffffffff00
-  dnxhd_prefix(prefix) else scan
+  dnxhd_prefix prefix else scan
   found, cursor, left = 1, 0, 0
   resume:
   if left == 0
@@ -39,7 +39,7 @@ fn dnxhd_frame_end(input:bytes, edit rolling found cursor left width height) -> 
       goto advance
     guard cursor == 42 else advance
     cid = rolling >> 32
-    dnxhd_frame_size(.., frame) -> sized, advance
+    dnxhd_frame_size .. frame -> sized, advance
     advance:
     i +%= 1
     goto fields

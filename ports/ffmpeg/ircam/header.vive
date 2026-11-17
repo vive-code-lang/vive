@@ -35,7 +35,7 @@ fn order(magic) -> little
 # A short last word has the same value as FFmpeg's zero-padded probe buffer.
 fn probe(data:bytes)
   let forward version
-  bytes.read(magic, data, 0, u32le) else padded_marker
+  bytes.read magic data 0 u32le else padded_marker
   goto identify
   padded_marker:
   magic = data.u24le[0]
@@ -60,4 +60,4 @@ fn put_header(edit dst:mutbytes, rate_bits channels tag)
   guard 0 < tag
   guard 1024 <= dst.len
   write dst[0] u32le(0x0001a364, rate_bits, channels, tag)
-  invoke byte_fill(dst, 16, 1008, 0) ?
+  invoke byte_fill dst 16 1008 0 ?

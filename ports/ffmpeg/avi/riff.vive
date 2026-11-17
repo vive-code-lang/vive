@@ -50,7 +50,7 @@ fn video(src) -> codec_out width height private_len
   extra = n -% 40
   if codec == 0x46465631
     at = 40
-    mkv_ffv1_private(src, at, extra)?
+    mkv_ffv1_private src at extra?
     goto publish
   guard codec != 0x4d4a5047 else publish
   guard codec == 0x49343230, extra == 0
@@ -96,7 +96,7 @@ fn packet(unit remaining clock) -> len duration next
   if unit == 0
     step = 1
     goto done
-  divmod(step, rem, n, unit) ?
+  divmod step rem n unit ?
   guard rem == 0
   done:
   end = clock +% step
@@ -121,7 +121,7 @@ fn rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
   static for field in [num, den]
     guard field <= 0x7fffffffffffffff
   near = 5
-  invoke av_rescale_rnd(stamp, num, den, near, result) ?
+  invoke av_rescale_rnd stamp num den near result ?
   guard result <= 0x7fffffffffffffff
   value = result
 
@@ -129,7 +129,7 @@ fn rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
 fn video_packet(src, codec width height) -> key
   let result
   if codec == 0x46465631
-    ffv1_key(src, result)?
+    ffv1_key src result?
     return result
   if codec == 0x4d4a5047
     guard src.u16be[0] == 0xffd8

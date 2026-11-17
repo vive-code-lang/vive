@@ -42,7 +42,7 @@ fn fir_window(src bank:bytes, dst:mutbytes, count taps stride phases phase fract
   n = bank.len
   n = n / unit
   guard need <= n
-  divmod(source, start, phase, phases) ?
+  divmod source start phase phases ?
 
 fn fir_step(edit source index frac, denom step remainder phases)
   frac += remainder
@@ -51,5 +51,5 @@ fn fir_step(edit source index frac, denom step remainder phases)
     frac -= denom
     index += 1
   if index >= phases
-    divmod(skipped, index, index, phases) ?
+    divmod skipped index index phases ?
     source += skipped

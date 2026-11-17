@@ -14,10 +14,10 @@ arithmetic wrapping
 private fn header_kind(text, edit kind)
   found = i = 0
   scan:
-  bytes.load(c, text, i) else header
+  bytes.load c text i else header
   if c == 91
     static for tag in ["[COLF]", "[SIZE]", "[FONT]", "[STYLE]"]
-      invoke ascii_prefix(text, i, tag, 0, found) ?
+      invoke ascii_prefix text i tag 0 found ?
       guard found != 1 else skip
   i += 1
   goto scan
@@ -26,10 +26,10 @@ private fn header_kind(text, edit kind)
   return
   header:
   static for tag in ["[END INFORMATION]", "[SUBTITLE]"]
-    invoke ascii_prefix(text, 0, tag, 0, found) ?
+    invoke ascii_prefix text 0 tag 0 found ?
     guard found != 1 else close
   invoke ascii_prefix(text, 0, "[INFORMATION]", 0, found) ?
-  select.eq(kind, found, 1, 5, 4)
+  select.eq kind found 1 5 4
   return
   close:
   kind = 6
@@ -39,20 +39,20 @@ private fn header_kind(text, edit kind)
 fn subviewer_line(text, max) -> count kind pts span effect
   n = 0
   subtitle_line_length(text, edit n)?
-  bytes.load(c, text, 0) else event
+  bytes.load c text 0 else event
   guard c == 91 else event
   br:
   found = 0
   invoke ascii_prefix(text[0,n], 0, "[br]", 0, found) ?
   guard found == 0 else event
   k = 0
-  invoke header_kind(text[0,n], k) ?
+  invoke header_kind text[0,n] k ?
   return n, k, 0, 0, 0
   event:
-  subviewer_event_clock(text[0,n], max, stamp, duration, hit, state)?
+  subviewer_event_clock text[0,n] max stamp duration hit state?
   count = n
-  select.eq(k, n, 0, 0, 1)
-  select.eq(kind, hit, 1, 2, k)
+  select.eq k n 0 0 1
+  select.eq kind hit 1 2 k
   pts, span, effect = stamp, duration, state
 
 # Demuxer metadata has a 32-byte key and 128-byte value, including the NUL.
@@ -61,21 +61,21 @@ fn subviewer_metadata(text, key value:mutbytes)
   i = 1
   key_byte:
   guard i < 31 else key_done
-  bytes.load(c, text, i) else key_done
+  bytes.load c text i else key_done
   guard c != 93 else key_done
   delta = c - 65
   lower = c | 32
-  select.lt(c, delta, 26, lower, c)
+  select.lt c delta 26 lower c
   key[i - 1] = c
   i += 1
   goto key_byte
   key_done:
   key[i - 1] = 0
-  bytes.load(c, text, i) else value_start
+  bytes.load c text i else value_start
   guard c == 93 else spaces
   i += 1
   spaces:
-  bytes.load(c, text, i) else value_start
+  bytes.load c text i else value_start
   guard c == 32 else value_start
   i += 1
   goto spaces
@@ -83,7 +83,7 @@ fn subviewer_metadata(text, key value:mutbytes)
   j = 0
   value_byte:
   guard j < 127 else done
-  bytes.load(c, text, i) else done
+  bytes.load c text i else done
   guard c != 93 else done
   value[j] = c
   i += 1
@@ -112,46 +112,46 @@ extern c free_print(job) = ff_vive_sv_free
 
 private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
   let raw kind pts duration found
-  unpack(buffer, job)
+  unpack buffer job
   fresh, start, span = 1, 0x8000000000000000, 0xffffffffffffffff
   read:
   on fail goto broken
-  line(..) ?
+  line .. ?
   if raw != 0
     if kind >= 3
       guard kind != 3 else next
-      stored(..) ?
+      stored .. ?
       if found == 1
         drop(found)
         goto next
       drop(found)
-      append(..) ?
+      append .. ?
       if kind == 6
-        invoke extradata(job, code) ?
+        invoke extradata job code ?
         guard code < 0x8000000000000000 else complete
         drop(code)
         goto next
       guard kind == 4 else next
-      metadata(..) ?
+      metadata .. ?
       goto next
     if kind == 2
       fresh, start, span = 1, pts, duration
-      tell(..) ?
+      tell .. ?
       goto next
     guard kind != 0 else next
     guard start != 0x8000000000000000
     if fresh == 0
-      insert(job, 1, 1) else allocation
-      insert(job, 0, 1) else allocation
+      insert job 1 1 else allocation
+      insert job 0 1 else allocation
       goto next
-    insert(job, 0, 0) else allocation
+    insert job 0 0 else allocation
     # The original declares pos inside the line loop. A text line starts at 0.
-    invoke stamp(job, 0, start, span) ?
+    invoke stamp job 0 start span ?
     fresh = 0
     next:
     drop raw, kind, pts, duration
     goto read
-  finish(..) ?
+  finish .. ?
   code = 0
   goto complete
   allocation:
@@ -160,30 +160,30 @@ private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
   broken:
   code = invalid
   complete:
-  pack(buffer, job)
+  pack buffer job
   status = code
 
 private fn close(take buffer:SubViewerBuffer)
-  unpack(buffer, job)
-  free_print(..) ?
+  unpack buffer job
+  free_print .. ?
 
 fn subviewer_header(job invalid nomem) -> result
   let tag status, buffer:SubViewerBuffer
-  stream(..) else allocation
-  invoke seekback(job, 3, code) ?
+  stream .. else allocation
+  invoke seekback job 3 code ?
   if code < 0x8000000000000000
-    prefix(..) ?
+    prefix .. ?
     if tag != 0xefbbbf
-      rewind(..) ?
-    invoke begin(job, 1000) ?
+      rewind .. ?
+    invoke begin job 1000 ?
     handle = job
-    pack(buffer, handle)
-    lines(..) else failed
+    pack buffer handle
+    lines .. else failed
     code = status
-    invoke close(buffer) ?
+    invoke close buffer ?
   return code
   allocation:
   return nomem
   failed:
-  close(buffer) either
+  close buffer either
   fail

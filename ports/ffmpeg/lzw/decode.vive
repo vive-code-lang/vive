@@ -18,18 +18,18 @@ namespace lzw
 fn decode_init(edit state, minimum mode)
   guard 0 < minimum, minimum < 12
   limit = state.len
-  le(LzwRead.extent, limit) ?
+  le LzwRead.extent limit ?
   width = minimum +% 1
   slot = (1 <<% minimum) +% 2
   static for field in [pos, cache, bits]
-    bytes.write(state, LzwRead.field, 0) ?
+    bytes.write state LzwRead.field 0 ?
   static for field in [width, minimum, mode]
-    bytes.write(state, LzwRead.field, field) ?
-  bytes.write(state, LzwRead.block, 0) ?
-  bytes.write(state, LzwRead.slot, slot) ?
-  bytes.write(state, LzwRead.previous, 4096) ?
+    bytes.write state LzwRead.field field ?
+  bytes.write state LzwRead.block 0 ?
+  bytes.write state LzwRead.slot slot ?
+  bytes.write state LzwRead.previous 4096 ?
   static for field in [pending, finished]
-    bytes.write(state, LzwRead.field, 0) ?
+    bytes.write state LzwRead.field 0 ?
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
@@ -58,14 +58,14 @@ private fn write_chunk(dst, at data count)
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
 private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced
-  bytes.read(finished, state, LzwRead.finished) ?
+  bytes.read finished state LzwRead.finished ?
   capacity = dst.len
   output = 0
   guard finished == 0, 0 < capacity else done
   guard 49152 <= table.len
   size = src.len
   static for field in [pos, cache, bits, width, minimum, mode, block, slot, previous, pending]
-    bytes.read(field, state, LzwRead.field) ?
+    bytes.read field state LzwRead.field ?
   clear = 1 <<% minimum
   endcode = clear +% 1
   newcodes = clear +% 2
@@ -184,7 +184,7 @@ private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produ
   guard length <= (capacity -% output) else split
   output +%= length
   cursor = output -% part
-  write_chunk(dst, cursor, ct, part)?
+  write_chunk dst cursor ct part?
   direct_parent:
   head = cm & 4095
   guard head != 0 else complete
@@ -213,13 +213,13 @@ private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produ
   save:
   cache &= 0xffffffff
   static for field in [pos, cache, bits, width, block, slot, previous, pending, finished]
-    bytes.write(state, LzwRead.field, field) ?
+    bytes.write state LzwRead.field field ?
   done:
   produced = output
 
 fn decode_tail(edit state, src) -> consumed
   static for field in [pos, block, mode]
-    bytes.read(field, state, LzwRead.field) ?
+    bytes.read field state LzwRead.field ?
   n = src.len
   guard mode != 0 else more
   pos = n
@@ -234,10 +234,10 @@ fn decode_tail(edit state, src) -> consumed
   pos, block = n, 0
   save:
   static for field in [pos, block]
-    bytes.write(state, LzwRead.field, field) ?
+    bytes.write state LzwRead.field field ?
   consumed = pos
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
 fn decode(edit state, src, edit dst) -> produced
-  decode_rows(state[0,24], state[32,49152], state[49184,4096], ..) ?
+  decode_rows state[0,24] state[32,49152] state[49184,4096] .. ?

@@ -45,7 +45,7 @@ fn cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh next_
     guard field <= 1
   guard base <= 0x7fffffffffffffff
   guard active != 0 else start
-  relative(.., delta) else start
+  relative .. delta else start
   if seekable == 1
     limit, time_limit = 5242880, 5000
     goto test
@@ -77,12 +77,12 @@ fn end_tick(prior pts duration) -> result
 fn segment_patch(edit dst:mutbytes, size) -> written
   guard size < 0xffffffffffffff
   cursor, width = 0, 8
-  invoke ebml_put_vint(dst, cursor, width, size) ?
+  invoke ebml_put_vint dst cursor width size ?
   written = cursor
 
 fn duration_patch(edit dst:mutbytes, ticks) -> written
   cursor, id = 0, 0x4489
-  invoke ebml_put_float(dst, cursor, id, ticks) ?
+  invoke ebml_put_float dst cursor id ticks ?
   written = cursor
 
 # A positive global hint takes precedence over the longest selected track.

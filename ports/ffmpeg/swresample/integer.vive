@@ -10,7 +10,7 @@ arithmetic wrapping
 namespace swr
 
 private fn int_dot(src bank:bytes, start row taps unit big) -> dot
-  select.eq(even, unit, 2, 16384, 536870912)
+  select.eq even unit 2 16384 536870912
   i = odd = 0
   repeat
     offset = i * unit
@@ -24,8 +24,8 @@ private fn int_dot(src bank:bytes, start row taps unit big) -> dot
       x = src.u16be[a]
       w = bank.u16be[b]
       short_signed:
-      sext(x, x, 16)
-      sext(w, w, 16)
+      sext x x 16
+      sext w w 16
       goto multiply
     if !big
       x = src.u32le[a]
@@ -34,8 +34,8 @@ private fn int_dot(src bank:bytes, start row taps unit big) -> dot
     x = src.u32be[a]
     w = bank.u32be[b]
     long_signed:
-    sext(x, x, 32)
-    sext(w, w, 32)
+    sext x x 32
+    sext w w 32
     multiply:
     x *= w
     if !(i & 1)
@@ -48,7 +48,7 @@ private fn int_dot(src bank:bytes, start row taps unit big) -> dot
   # The scalar common kernel sign-extends its two int32 accumulators before adding them.
   if unit == 2
     static for field in [even, odd]
-      sext(field, field, 32)
+      sext field field 32
   dot = even + odd
 
 # Signed division truncates toward zero. FFmpeg's S16 scales the unsigned
@@ -56,15 +56,15 @@ private fn int_dot(src bank:bytes, start row taps unit big) -> dot
 private fn int_interpolate(a b fraction denom unit) -> out
   delta = b - a
   if unit == 2
-    sext(delta, delta, 32)
+    sext delta delta 32
     delta *= fraction
-  sar(sign, delta, 63, 64)
+  sar sign delta 63 64
   delta ^= sign
   delta -= sign
   q = (delta / denom ^ sign) - sign
   if unit == 2
     q = a + q
-    sext(out, q, 32)
+    sext out q 32
     return
   q *= fraction
   out = a + q
@@ -93,9 +93,9 @@ fn fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases phase
     scale:
     drop(a)
     if unit == 2
-      sar(value, value, 15, 64)
+      sar value value 15 64
       if value + 32768 > 65535
-        sar(sign, value, 63, 64)
+        sar sign value 63 64
         value = sign ^ 32767
       offset = i << 1
       value &= 65535
@@ -104,9 +104,9 @@ fn fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases phase
         goto advance
       dst.u16be[offset] = value
       goto advance
-    sar(value, value, 30, 64)
+    sar value value 30 64
     if value + 0x80000000 > 0xffffffff
-      sar(sign, value, 63, 64)
+      sar sign value 63 64
       value = sign ^ 0x7fffffff
     offset = i << 2
     value &= 0xffffffff

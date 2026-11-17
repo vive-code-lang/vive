@@ -29,7 +29,7 @@ private fn line(src, start limit) -> next
   pos, count = start, 0
   read:
   guard count < limit
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   pos += 1
   count += 1
   if byte != 10
@@ -41,7 +41,7 @@ private fn number(src, edit pos, stop, edit value)
   start, value = pos, 0
   scan:
   guard pos < stop else done
-  bytes.load(digit, src, pos) ?
+  bytes.load digit src pos ?
   guard 48 <= digit, digit <= 57 else done
   digit -= 48
   value = value * 10 + digit
@@ -52,12 +52,12 @@ private fn number(src, edit pos, stop, edit value)
   guard start < pos
 
 private fn pair(src, edit pos, stop, edit num den)
-  number(.., num) ?
+  number .. num ?
   guard pos < stop
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   guard byte == 58
   pos += 1
-  number(.., den) ?
+  number .. den ?
   guard pos == stop
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
@@ -65,7 +65,7 @@ private fn token(src, edit pos, stop, edit code)
   guard (stop - pos) <= 8
   code = 0
   while pos < stop
-    bytes.load(byte, src, pos) ?
+    bytes.load byte src pos ?
     code <<= 8
     code += byte
     pos += 1
@@ -76,56 +76,56 @@ private fn token(src, edit pos, stop, edit code)
 fn header(src, edit info:mutbytes) -> first
   guard 28 <= info.len
   pos, limit = 0, 128
-  line(src, pos, ..) ?
+  line src pos .. ?
   endpos = next - 1
   guard 9 < endpos
   stop, code = 8, 0
-  token(..) ?
+  token .. ?
   guard code == 0x595556344d504547 # YUV4MPEG
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   guard byte == 50 # 2
   pos = 9
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   guard byte == 32
   an = fd = fn = height = width = 0
   ad, progressive, chroma = 2147483648, 0, 2
   skip:
   if pos < endpos
-    bytes.load(key, src, pos) ?
+    bytes.load key src pos ?
     pos += 1
     guard key != 32 else skip
     stop = start = pos
     find_end:
     guard stop < endpos else dispatch
-    bytes.load(byte, src, stop) ?
+    bytes.load byte src stop ?
     guard byte != 32 else dispatch
     stop += 1
     goto find_end
     dispatch:
     if key == 87
       guard width == 0
-      number(.., width) ?
+      number .. width ?
       guard 0 < width
       goto complete
     if key == 72
       guard height == 0
-      number(.., height) ?
+      number .. height ?
       guard 0 < height
       goto complete
     if key == 70
       guard fn == 0
-      pair(.., fn, fd) ?
+      pair .. fn fd ?
       guard 0 < fn, 0 < fd
       goto complete
     if key == 73
       guard progressive == 0
-      token(..) ?
+      token .. ?
       guard code == 112 # p
       progressive = 1
       goto complete
     if key == 65
       guard ad == 2147483648
-      pair(.., an, ad) ?
+      pair .. an ad ?
       if an == 0
         guard ad <= 1
         ad = 0
@@ -134,7 +134,7 @@ fn header(src, edit info:mutbytes) -> first
       goto complete
     if key == 67
       guard chroma == 2
-      token(..) ?
+      token .. ?
       guard code == 0x343230 -> center, jpeg # 420
       jpeg:
       guard code == 0x3432306a706567 -> center, mpeg2 # 420jpeg
@@ -152,32 +152,32 @@ fn header(src, edit info:mutbytes) -> first
     guard pos == stop
     goto skip
   guard 0 < fn, progressive == 1, chroma <= 1
-  size(..) ?
+  size .. ?
   if ad == 2147483648
     ad = 0
   static for (offset, source) in [(0, width), (4, height), (8, fn), (12, fd), (16, an), (20, ad), (24, chroma)]
     pos = offset
-    invoke write_le32(info, pos, source) ?
+    invoke write_le32 info pos source ?
   return next
 
 private fn marker(src, pos) -> payload
   limit = 80
-  line(src, pos, ..) ?
+  line src pos .. ?
   guard 6 <= (next - pos)
-  read_le32(src, pos, prefix)?
+  read_le32 src pos prefix?
   guard prefix == 0x4d415246 # FRAM
   at = pos + 4
-  bytes.load(byte, src, at) ?
+  bytes.load byte src at ?
   guard byte == 69 # E
   at += 1
-  bytes.load(byte, src, at) ?
+  bytes.load byte src at ?
   if byte != 10
     guard byte == 32 # optional frame tags follow a space
   return next
 
 fn frame(src, pos size) -> payload
   guard 0 < size
-  marker(.., next) ?
+  marker .. next ?
   cap = src.len
   cap -= next
   guard size <= cap
@@ -188,12 +188,12 @@ private fn reduce(edit num den)
   guard den != 1 else done
   a, b, q, r = num, den, 0, 0
   repeat
-    divmod(q, r, a, b) ?
+    divmod q r a b ?
     a, b = b, r
   until 0 >= b
   guard a != 1 else done
   static for field in [num, den]
-    divmod(field, r, field, a) ?
+    divmod field r field a ?
   done:
 
 # Emit FFmpeg's progressive C420jpeg / C420mpeg2 spelling, including its
@@ -249,25 +249,25 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   tag:
   guard pos < endpos else done
   key:
-  bytes.load(key, src, pos) ?
+  bytes.load key src pos ?
   pos += 1
   guard key != 32 else tag
   span:
   stop = start = pos
   scan:
   guard stop < endpos else dispatch
-  bytes.load(byte, src, stop) ?
+  bytes.load byte src stop ?
   guard byte != 32 else dispatch
   stop += 1
   goto scan
   dispatch:
   if key == 73
-    y4m_token(..) else other
+    y4m_token .. else other
     guard code == 112 else other # Ip
     progressive = 1
     goto advance
   if key == 67
-    y4m_token(..) else other
+    y4m_token .. else other
     guard !(code in [0x343230, 0x3432306a706567]) else selected_color
     guard code == 0x3432306d70656732 else other
     selected_color:
@@ -283,14 +283,14 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   # Other vendor tags have no effect on a stream's explicit C420 layout.
   guard 11 <= stop - start else advance
   prefix = start + 8
-  y4m_token(.., prefix, code) ?
+  y4m_token .. prefix code ?
   guard code == 0x434f4c4f5252414e -> color_tail, advance # COLORRAN
   color_tail:
   prefix = start + 11
-  y4m_token(.., prefix, code) ?
+  y4m_token .. prefix code ?
   guard code == 0x47453d -> range_value, advance # GE=
   range_value:
-  y4m_token(..) else other
+  y4m_token .. else other
   if code == 0x46554c4c # FULL
     range = 2
     goto advance
@@ -302,9 +302,9 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   done:
   guard progressive == 1, chroma == 1, fps == 1 else other
   guard 32 <= info.len
-  y4m_header(..) ?
+  y4m_header .. ?
   at = 28
-  invoke write_le32(info, at, range) ?
+  invoke write_le32 info at range ?
   return first
   other:
   return 0
@@ -317,13 +317,13 @@ fn range(edit dst, length range) -> written
   cap = dst.len
   guard 0 < length, length <= cap
   pos = length - 1
-  bytes.load(byte, dst, pos) ?
+  bytes.load byte dst pos ?
   guard byte == 10
   if range == 0
     return length
   guard range <= 2
   width = if range == 1 then 21 else 18
-  bytes.window(field, dst, pos, width) ?
+  bytes.window field dst pos width ?
   if range == 1
     end = field.write(0, " XCOLORRANGE=LIMITED\n")?
   else
@@ -334,7 +334,7 @@ fn range(edit dst, length range) -> written
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
 fn packet(header:bytes, base pos size) -> pts
   zero = 0
-  marker(header, zero, next)?
+  marker header zero next?
   guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
   stride = size + 6
   pts = (pos - base) / stride

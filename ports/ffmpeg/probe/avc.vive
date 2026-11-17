@@ -33,7 +33,7 @@ private fn scaling(src, edit pos, limit lists)
   while i != lists
     flag(src, edit pos, limit, edit flag)?
     guard flag != 0 else advance
-    select.lt(count, i, 6, 16, 64)
+    select.lt count i 6 16 64
     next = last = 8
     entry:
     guard count == 0 -> advance, delta
@@ -80,7 +80,7 @@ private fn depth(src, edit pos, limit profile, edit chroma depth)
   flag = 0
   flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else done
-  select.eq(lists, chroma, 3, 12, 8)
+  select.eq lists chroma 3 12 8
   scaling(src, edit pos, limit, lists)?
   done:
 
@@ -157,7 +157,7 @@ private fn sequence(src, profile, edit chroma depth reorder width height)
   trim = min = 1
   limit = h264_nal_bits(src, min, trim)?
   pos = 32
-  h264_bit_window(src, pos, limit)?
+  h264_bit_window src pos limit?
   ignored = 0
   ue(src, edit pos, limit, edit ignored)?
   guard ignored <= 31
@@ -234,7 +234,7 @@ namespace
 fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level length depth chroma reorder width height
   n = src.len
   pos = 0
-  mkv_avc_private(src, pos, n)?
+  mkv_avc_private src pos n?
   count = src[5]
   count &= 31
   guard count == 1
@@ -242,7 +242,7 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   pos = size + 8
   guard src[pos] == 1
   pos, track = 8, 0
-  h264_nal_unpack(src[pos,size], rbsp, .., used) ?
+  h264_nal_unpack src[pos,size] rbsp .. used ?
   byte = rbsp[0]
   byte &= 31
   guard byte == 7
@@ -256,7 +256,7 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   len &= 3
   len += 1
   h = w = delay = bits = ch = 0
-  invoke avc_sequence(rbsp[0,used], pf, ch, bits, delay, w, h) ?
+  invoke avc_sequence rbsp[0,used] pf ch bits delay w h ?
   profile, constraint, level, length, chroma, depth, reorder, width, height = pf, flags, lv, len, ch, bits, delay, w, h
 
 private fn avc_same(left right:bytes)

@@ -24,7 +24,7 @@ fn ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) 
   let fmt
   if mode == 0
     if size != 0xffffffffffffffff
-      fmt_size(.., fmt) ?
+      fmt_size .. fmt ?
       base = fmt +% 20
       if format != 1
         base +%= 12
@@ -36,7 +36,7 @@ fn ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) 
     # outer size at the sentinel. It still finalizes a representable data tag.
     guard size <= 0x7fffffffffffffff
     frame = (bits >> 3) *% channels
-    divmod(count, tail, size, frame) ?
+    divmod count tail size frame ?
     guard tail == 0
     empty = 0
     h = header_layout(edit dst, format, channels, rate, bits, edit mask, empty)?
@@ -56,7 +56,7 @@ fn ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) 
 
 private fn wide_header(edit dst, style tag channels rate bits, edit mask, size) -> written
   frames = 0
-  fmt_size(tag, .., fmt) ?
+  fmt_size tag .. fmt ?
   total = fmt +% 64
   guard tag != 1, size != 0xffffffffffffffff else capacity
   total +%= 12
@@ -68,7 +68,7 @@ private fn wide_header(edit dst, style tag channels rate bits, edit mask, size) 
     guard 8 <= bits, bits <= 32
     guard bits & 7 == 0
     align = channels *% (bits >> 3)
-    divmod(frames, tail, size, align) ?
+    divmod frames tail size align ?
     guard tail == 0
     pad = if style <= 2 then size & 1 else ffmpeg_pad(size)?
     guard size <= (0x7fffffffffffffff -% base -% pad)
@@ -105,7 +105,7 @@ private fn wide_header(edit dst, style tag channels rate bits, edit mask, size) 
   if size == 0xffffffffffffffff
     empty = size
   subcap = total -% 36
-  header_layout(dst[36,subcap], tag, .., empty, template_size) ?
+  header_layout dst[36,subcap] tag .. empty template_size ?
   write dst[0] u32le(rf, head32, 0x45564157, chunk, 28) u64le(body, data, count) u32le(0)
   at = total -% 4
   dst.u32le[at] = data32
@@ -135,7 +135,7 @@ fn rifx_header(dst, channels rate bits size) -> written
   if size == 0xffffffffffffffff
     data = riff = 0xffffffff
     goto write
-  divmod(frames, tail, size, align) ?
+  divmod frames tail size align ?
   guard tail == 0
   pad = size & 1
   guard size <= (0xffffffdb -% pad)

@@ -112,16 +112,16 @@ fn payload_extent(kind strict count length frame) -> size
   guard count != 0, 0 < length else aligned
   prior = length -% 1
   guard (prior & 1) == 1 else aligned
-  divmod(frames, tail, prior, frame) ?
+  divmod frames tail prior frame ?
   guard tail == 0, frames == count else aligned
   return prior
   stock:
   guard strict == 0 else aligned
   rounded:
-  divmod(frames, tail, length, frame) ?
+  divmod frames tail length frame ?
   return length -% tail
   aligned:
-  divmod(frames, tail, length, frame) ?
+  divmod frames tail length frame ?
   guard tail == 0
   size = length
 
@@ -191,12 +191,12 @@ private fn scan_info(edit src, strict pipe audio_result) -> tag ch rate align ma
   if kind != 1
     guard kind == 2 else bounded
   wide = 1
-  chunk_head(src[12,8], kind, id, raw)?
+  chunk_head src[12,8] kind id raw?
   guard id == 0x34367364
   pos = raw +% (raw & 1) +% 20
   guard pos <= cap
   drop left, dsdata, facts, rows
-  ds64(src[20,raw], raw, .., dsdata, facts, rows) ?
+  ds64 src[20,raw] raw .. dsdata facts rows ?
   table = 48
   drop id, raw
   bounded:
@@ -215,14 +215,14 @@ private fn scan_info(edit src, strict pipe audio_result) -> tag ch rate align ma
   validate_table(src[table,n], checked_count)?
   drop(n)
   init:
-  owner.new(used, marks) ?
+  owner.new used marks ?
   data_len = fmt_size = data = fmt = matched = 0
   chunk:
   guard pos != end else finish
   room = end -% pos
   on fail goto fail
   guard 8 <= room
-  chunk_head(src[pos,8], kind, id, raw)?
+  chunk_head src[pos,8] kind id raw?
   payload = pos +% 8
   room -%= 8
   if id == 0x61746164
@@ -244,7 +244,7 @@ private fn scan_info(edit src, strict pipe audio_result) -> tag ch rate align ma
   guard raw == 0xffffffff else declared
   guard wide == 1
   guard strict != 0 else literal
-  match_entry(src, table, rows, .., n) ?
+  match_entry src table rows .. n ?
   matched +%= 1
   goto sized
   declared:
@@ -261,8 +261,8 @@ private fn scan_info(edit src, strict pipe audio_result) -> tag ch rate align ma
     n, next = room, end
     goto classify
   room -%= n
-  chunk_pad(.., n, calculated_pad) ?
-  move(calculated_pad, pad)
+  chunk_pad .. n calculated_pad ?
+  move calculated_pad pad
   if pad > room
     guard wide == 1, strict == 0, id == 0x61746164
     pad = 0
@@ -286,17 +286,17 @@ private fn scan_info(edit src, strict pipe audio_result) -> tag ch rate align ma
   if strict
     guard matched == rows
   if kind == 3
-    rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers)?
+    rifx_format src fmt fmt_size strict code channels hz frame speakers?
     endian = strict
     goto frame_unit
-  format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers)?
+  format_layout src fmt fmt_size code channels hz frame speakers?
   endian = 0
   frame_unit:
   unit = if code == 17 then channels *% 4 else frame
   if audio_result == 0
     out_bytes = data_len
     goto publish
-  payload_extent(.., facts, data_len, unit, out_bytes) ?
+  payload_extent .. facts data_len unit out_bytes ?
   guard strict == 0, data_len != 0 else publish
   guard 0 < out_bytes
   publish:
@@ -315,16 +315,16 @@ private map wav_swap32 u32be u32le word_identity
 
 fn swap_pcm(src, edit dst:mutbytes, bits) -> written
   if bits == 8
-    invoke wav_swap8(src, dst, written) ?
+    invoke wav_swap8 src dst written ?
     return
   if bits == 16
-    invoke wav_swap16(src, dst, written) ?
+    invoke wav_swap16 src dst written ?
     return
   if bits == 24
-    invoke wav_swap24(src, dst, written) ?
+    invoke wav_swap24 src dst written ?
     return
   guard bits == 32
-  invoke wav_swap32(src, dst, written) ?
+  invoke wav_swap32 src dst written ?
 
 fn ds64_size(src) -> size
   guard src.u32le[0] == 0x34367364
@@ -342,7 +342,7 @@ fn table_done(table:bytes) -> entries
   while at != n
     guard table.u32le[at] == 0
     at += 12
-  divmod(entries, id, at, 12) ?
+  divmod entries id at 12 ?
 
 private fn table_find(table:mutbytes, id) -> at n
   cap = table.len
@@ -441,7 +441,7 @@ fn validate_table(table:bytes) -> entries
     guard size <= 0x7fffffffffffffff
     drop id, size
     pos += 12
-  divmod(entries, id, pos, 12) ?
+  divmod entries id pos 12 ?
 
 fn wire_audio(kind strict samples tag channels align wire) -> n unit
   if wire == 0xffffffffffffffff

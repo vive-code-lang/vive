@@ -75,12 +75,12 @@ fn duration(size, edit frames, align channels bits pipe) -> out
   guard size <= 0x1fffffffffffffff
   totalBits = size << 3
   guard pipe == 0, size != 0 else reported
-  divmod(frames, rem, size, align) ?
+  divmod frames rem size align ?
   goto finish
   reported:
   guard frames != 0 else finish
   guard channels > 1 else sanity
-  divmod(count, rem, frames, channels) ?
+  divmod count rem frames channels ?
   guard rem == 0 else sanity
   value = bits * 13
   max = 0xffffffffffffffff / value
@@ -94,8 +94,8 @@ fn duration(size, edit frames, align channels bits pipe) -> out
   frames = count
   sanity:
   guard size != 0 else finish
-  divmod(value, rem, totalBits, frames) ?
-  divmod(value, rem, value, channels) ?
+  divmod value rem totalBits frames ?
+  divmod value rem value channels ?
   guard bits + 1 < value else finish
   frames = 0
   finish:

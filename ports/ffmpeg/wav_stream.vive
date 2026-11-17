@@ -7,10 +7,10 @@ arithmetic wrapping
 namespace wav
 
 fn stream_start(src:bytes) -> remaining
-  bytes.read(tag, src, 0, u32le) ?
+  bytes.read tag src 0 u32le ?
   guard tag == 0x46464952
-  bytes.read(size, src, 4, u32le) ?
-  bytes.read(tag, src, 8, u32le) ?
+  bytes.read size src 4 u32le ?
+  bytes.read tag src 8 u32le ?
   guard tag == 0x45564157
   if size != 0xffffffff
     guard 12 <= size
@@ -27,8 +27,8 @@ fn stream_chunk(src:bytes, left seen) -> action length pad next flags
     if left != 0
       guard left == 0xffffffffffffffff
     return 3, 0, 0, 0, seen
-  bytes.read(tag, src, 0, u32le) ?
-  bytes.read(size, src, 4, u32le) ?
+  bytes.read tag src 0 u32le ?
+  bytes.read size src 4 u32le ?
   if tag == 0x20746d66
     op = 1
     goto selected
@@ -69,10 +69,10 @@ fn eof_linear(tag)
 
 fn stream_extent(tag channels align length) -> frame
   if length == 0xffffffffffffffff
-    invoke eof_linear(tag) ?
+    invoke eof_linear tag ?
     return align
   unit = if tag == 17 then channels * 4 else align
-  divmod(frames, tail, length, unit) ?
+  divmod frames tail length unit ?
   guard tail == 0
   return unit
 
@@ -94,6 +94,6 @@ fn stream_frames(align left held count) -> ready carry next
   rest = left - count
   split:
   total = held + count
-  divmod(frames, tail, total, align) ?
+  divmod frames tail total align ?
   ready = total - tail
   carry, next = tail, rest

@@ -11,7 +11,7 @@ private fn qtre_layout(width height depth) -> groups unit work bound
     guard field in 1..0x80000000
   g = width
   if depth == 40
-    divmod(g, spare, width, 4) ?
+    divmod g spare width 4 ?
     guard spare == 0
     u = 4
     goto sizes
@@ -30,7 +30,7 @@ private fn qtre_layout(width height depth) -> groups unit work bound
   limit = row * height
   guard limit <= 0x7fffffff
   limit *= 2
-  divmod(marks, spare, g, 127) ?
+  divmod marks spare g 127 ?
   limit = limit + marks + height * 2 + 16
   guard limit <= 0x7fffffff
   return g, u, scratch, limit
@@ -70,8 +70,8 @@ private fn equal(src prev, a b count) -> equal
   equal = 0
 
 private fn matching_row(src prev, row y height pitch flipped oldPitch oldFlip) -> equal
-  offset(.., a) ?
-  offset(.., oldPitch, oldFlip, b) ?
+  offset .. a ?
+  offset .. oldPitch oldFlip b ?
   equal = equal(src, prev, a, b, row)?
 
 private fn pixel(src, at unit) -> value
@@ -108,15 +108,15 @@ private fn plan(src prev, work:mutbytes, base previous width unit key)
     current:
     at = i * unit
     j = base + at
-    pixel(src, j, unit, here)?
+    pixel src j unit here?
     guard key != 1 else no_skip
     j = previous + at
-    pixel(prev, j, unit, other)?
+    pixel prev j unit other?
     j = here == other
     drop(other)
     guard j == 1 else no_skip
     skip += 1
-    select.le(skip, skip, 254, skip, 254)
+    select.le skip skip 254 skip 254
     skipcost = work.u32le[(i + skip) * 8]
     skipcost += 2
     guard i == 0 else repeated
@@ -127,7 +127,7 @@ private fn plan(src prev, work:mutbytes, base previous width unit key)
     repeated:
     guard repeat != 0, here == neighbor else one
     repeat += 1
-    select.le(repeat, repeat, 128, repeat, 128)
+    select.le repeat repeat 128 repeat 128
     goto compare
     one:
     repeat = 1
@@ -186,10 +186,10 @@ private fn emit(src work:bytes, dst:mutbytes, base width unit depth, edit pos) -
       drop(value)
       pos +%= 1
       goto advance
-    select.lt(copies, code, 128, step, 1)
+    select.lt copies code 128 step 1
     at = i *% unit +% base
     repeat
-      pixel(..) ?
+      pixel .. ?
       if depth == 40
         value ^= 0xffffffff
       if unit == 2
@@ -222,17 +222,17 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   guard scratch <= work.len
   guard bound <= dst.len
   row = groups * unit
-  qtre_plane(src, height, row, pitch, flipped)?
+  qtre_plane src height row pitch flipped?
   first, end = 0, height
   guard prev.len != 0, gop != 0 else keyframe
-  divmod(y, field, ordinal, gop) ?
+  divmod y field ordinal gop ?
   guard field == 0 else delta
   keyframe:
   intra = 1
   goto header
   delta:
   intra = 0
-  qtre_plane(prev, height, row, oldPitch, oldFlip)?
+  qtre_plane prev height row oldPitch oldFlip?
   prefix:
   guard first != height else header
   same = qtre_matching_row(src, prev, row, first, height, pitch, flipped, oldPitch, oldFlip)?
@@ -265,13 +265,13 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   rows:
   y = first
   while y != end
-    qtre_offset(.., a) ?
+    qtre_offset .. a ?
     if intra == 1
       b = 0
       goto plan
-    qtre_offset(.., oldPitch, oldFlip, b) ?
+    qtre_offset .. oldPitch oldFlip b ?
     plan:
-    qtre_plan(src, prev, work, a, b, groups, unit, intra)?
+    qtre_plan src prev work a b groups unit intra?
     newPos = qtre_emit(src, work, dst, a, groups, unit, depth, edit pos)?
     pos = newPos
     drop newPos, a, b

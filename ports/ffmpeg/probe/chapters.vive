@@ -12,18 +12,18 @@ places src:bytes
 namespace probe
 
 fn segment_section(src, edit cursor, media seekable wanted) -> next body end
-  invoke mkv_segment_section(src, cursor, media, seekable, wanted, next, body, end) ?
+  invoke mkv_segment_section src cursor media seekable wanted next body end ?
 
 # Resolve one ChapterAtom. Return a zero UID for an unusable or out-of-order
 # atom. Matroska times are nanoseconds regardless of the Segment timestamp scale.
 fn chapter_atom(src, at limit, edit previous) -> id start stop high titleAt titleSize
   let a b next
   zero, none, tag, uid = 0, 0x8000000000000000, 0x73c4, 0
-  invoke ebml_field(src, at, limit, tag, zero, uid) ?
+  invoke ebml_field src at limit tag zero uid ?
   tag, first = 0x91, 0
-  invoke ebml_field(src, at, limit, tag, none, first) ?
+  invoke ebml_field src at limit tag none first ?
   tag, last = 0x92, 0
-  invoke ebml_field(src, at, limit, tag, none, last) ?
+  invoke ebml_field src at limit tag none last ?
   length = name = 0
   guard uid != 0, first != none else skip
   if previous != 0
@@ -56,7 +56,7 @@ fn chapter_end(start next, edit formatStart, duration rate) -> out
   end = 0x7fffffffffffffff
   guard 0 < duration, duration < sign else following
   guard (formatStart ^ sign) < (0x7fffffffffffffff - duration ^ sign) else following
-  select.eq(formatStart, formatStart, sign, 0, formatStart)
+  select.eq formatStart formatStart sign 0 formatStart
   us = duration + formatStart
   guard us != 0 else following
   nearest, divisor = 5, 1000000
@@ -98,7 +98,7 @@ fn chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen) -> next fm
     size = dataSize
   guard size <= n - pos else finish
   end = pos + size
-  invoke wav_chunk_pad(kind, zero, id, size, pad) ?
+  invoke wav_chunk_pad kind zero id size pad ?
   cursor = end + pad
   cursor = min(n, cursor)
   drop(pad)
@@ -147,7 +147,7 @@ fn label(src, edit cursor, limit) -> next id text length
   read src[edit at] u32le(uid)
   room = end - at
   size -= 4
-  select.lt(size, 0x7fffffff, size, 0, size)
+  select.lt size 0x7fffffff size 0 size
   size = min(room, size)
   end = at + size
   pos = at

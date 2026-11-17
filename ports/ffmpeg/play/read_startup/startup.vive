@@ -53,33 +53,33 @@ extern c show_status(frame) = vive_ffplay_start_status
 extern c dump_format(frame) = vive_ffplay_start_dump
 
 private fn install(take owner:PendingTitle)
-  unpack(owner, address)
-  publish_title(..) either
+  unpack owner address
+  publish_title .. either
 
 fn play_read_presentation(frame)
   let address value, owner:PendingTitle
-  have_title(..) -> seek, lookup
+  have_title .. -> seek, lookup
   lookup:
-  find_title(..) else seek
-  format_title(..) else seek
-  pack(owner, address)
-  install(owner) -> seek, seek
+  find_title .. else seek
+  format_title .. else seek
+  pack owner address
+  install owner -> seek, seek
   seek:
-  seek_target(..) else classify
-  seek_input(..) -> classify, failed
+  seek_target .. else classify
+  seek_input .. -> classify, failed
   failed:
-  warn(..) -> classify, classify
+  warn .. -> classify, classify
   classify:
-  named_live(..) -> realtime, url
+  named_live .. -> realtime, url
   url:
-  url_live(..) -> realtime, local
+  url_live .. -> realtime, local
   realtime:
   live = 1
   goto publish
   local:
   live = 0
   publish:
-  set_realtime(..) either
-  show_status(..) else done
-  dump_format(..) -> done, done
+  set_realtime .. either
+  show_status .. else done
+  dump_format .. -> done, done
   done:

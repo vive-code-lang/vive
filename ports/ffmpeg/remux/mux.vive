@@ -41,53 +41,53 @@ places writer:RemuxWriter
 namespace remux
 
 fn open() -> input
-  raw_input(..) ?
-  pack(input, h)
+  raw_input .. ?
+  pack input h
 
 fn count(edit input) -> n
   with edit input as ..
-    raw_count(..) ?
+    raw_count .. ?
 
 fn kind(edit input, index) -> kind
   with edit input as ..
-    raw_kind(..) ?
+    raw_kind .. ?
 
 fn new() -> config
-  raw_output(..) ?
-  pack(config, h)
+  raw_output .. ?
+  pack config h
 
 fn add(edit input, edit config, index) -> dest
-  unpack(input, i)
-  unpack(config, o)
+  unpack input i
+  unpack config o
   if try invoke raw_add(i, o, index, dest)
-    pack(input, i)
-    pack(config, o)
+    pack input i
+    pack config o
     return
-  pack(input, i)
-  pack(config, o)
+  pack input i
+  pack config o
   fail
 
 fn header(take config) -> writer ! config
   with move config as ..
-    raw_header(..) ?
-    pack(writer, h)
+    raw_header .. ?
+    pack writer h
 
 fn packet() -> shell
-  raw_shell(..) ?
-  pack(shell, h)
+  raw_shell .. ?
+  pack shell h
 
 # av_read_frame holds a reference on success and leaves the shell blank on
 # any negative return. why is 0 at EOF, 1 on EAGAIN and 2 on a hard error.
 namespace
 
 fn remux_read(take input, take shell) -> pending, index key ! input, shell, why:word
-  unpack(input, i)
-  unpack(shell, p)
+  unpack input i
+  unpack shell p
   if try invoke raw_read(i, p, index, key, why)
-    pack(pending, i, p)
+    pack pending i p
     return
-  pack(input, i)
-  pack(shell, p)
+  pack input i
+  pack shell p
   fail
 
 arithmetic wrapping
@@ -126,32 +126,32 @@ fn dts_step(edit next, pts dts lead duration audio_frame field) -> estimate
 fn clock_packet(edit pending, edit next)
   let pts dts lead duration audio_frame field estimate
   with edit pending as i p
-    raw_clock_inputs(i, p, ..) ?
+    raw_clock_inputs i p .. ?
     following = next
-    dts_step(following, ..) ?
+    dts_step following .. ?
     if dts == 0x8000000000000000
-      invoke raw_set_dts(i, p, estimate) ?
+      invoke raw_set_dts i p estimate ?
     next = following
 
 fn discard(take pending) -> input, shell ! input shell
-  unpack(pending, i, p)
+  unpack pending i p
   if try invoke raw_drop(p)
-    pack(input, i)
-    pack(shell, p)
+    pack input i
+    pack shell p
     return
-  pack(input, i)
-  pack(shell, p)
+  pack input i
+  pack shell p
   fail
 
 fn map(take pending, take writer, dest) -> mapped:RemuxMapped ! pending writer
   let pts dts nonstrict
-  unpack(pending, i, p)
-  unpack(writer, o)
+  unpack pending i p
+  unpack writer o
   if try invoke raw_map(i, o, p, dest, pts, dts, nonstrict)
-    pack(mapped, i, o, p, ..)
+    pack mapped i o p ..
     return
-  pack(pending, i, p)
-  pack(writer, o)
+  pack pending i p
+  pack writer o
   fail
 
 # Apply the output muxer's signed DTS rules after rescaling to the output time
@@ -196,42 +196,42 @@ fn mux_times(edit previous pts dts, nonstrict)
 namespace
 
 fn remux_write(take mapped:RemuxMapped, ?input, ?writer, ?shell, edit previous) -> input writer shell ! input writer shell
-  unpack(mapped, i, o, p, ..)
+  unpack mapped i o p ..
   if try remux_mux_times(previous, pts, dts, nonstrict)
-    raw_write(o, p, ..) else failed
-    pack(input, i)
-    pack(writer, o)
-    pack(shell, p)
+    raw_write o p .. else failed
+    pack input i
+    pack writer o
+    pack shell p
     return
-  raw_drop(p) -> failed, failed
+  raw_drop p -> failed, failed
   failed:
-  pack(input, i)
-  pack(writer, o)
-  pack(shell, p)
+  pack input i
+  pack writer o
+  pack shell p
   fail
 
 fn remux_trailer(take writer) -> ended:RemuxEnded ! ended
-  unpack(writer, h)
+  unpack writer h
   if try invoke raw_trailer(h)
-    pack(ended, h)
+    pack ended h
     return
-  pack(ended, h)
+  pack ended h
   fail
 
 fn remux_free(take shell)
-  unpack(shell, h)
-  raw_free(..) ?
+  unpack shell h
+  raw_free .. ?
 
 namespace remux
 
 fn abort_setup(take config)
-  unpack(config, h)
-  raw_close_output(..) ?
+  unpack config h
+  raw_close_output .. ?
 
 fn close_output(take ended:RemuxEnded)
-  unpack(ended, h)
-  raw_close_output(..) ?
+  unpack ended h
+  raw_close_output .. ?
 
 fn close_input(take input)
-  unpack(input, h)
-  raw_close_input(..) ?
+  unpack input h
+  raw_close_input .. ?

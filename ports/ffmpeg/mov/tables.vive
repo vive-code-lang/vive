@@ -120,7 +120,7 @@ fn edit(src, index) -> duration media_time
     read src[edit at] u32be(d)
     t = src.u32be[at]
     t <<= 32
-    sar(t, t, 32, 64)
+    sar t t 32 64
     at += 4
     goto check
   guard version == 1
@@ -141,7 +141,7 @@ fn video_desc(src) -> width height
 fn avcc(src) -> length_size
   n = src.len
   zero = 0
-  mkv_avc_private(src, zero, n)?
+  mkv_avc_private src zero n?
   field = src[4]
   field &= 3
   length_size = field + 1
@@ -177,11 +177,11 @@ fn aac_config(src) -> hz channels rate_index layout
   word = src.u16be[0]
   idx = word >> 7 & 15
   rate = idx
-  invoke mov_aac_rate(rate) ?
+  invoke mov_aac_rate rate ?
   config = word >> 3 & 15
   ch = config
   if ch == 7
     ch = 8
   zero = 0
-  mkv_aac_private(src, zero, n, rate, ch)?
+  mkv_aac_private src zero n rate ch?
   return rate, ch, idx, config

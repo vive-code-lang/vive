@@ -28,18 +28,18 @@ private fn select_streams(edit input, mode) -> video audio
 # Output stream order follows the mapping request, even if audio appears first in the input.
 private fn configure(edit input, video audio) -> config:RemuxConfig, video_out audio_out
   let setup:RemuxConfig
-  remux_new(setup)?
-  remux_add(input, setup, video, v) else cleanup
+  remux_new setup?
+  remux_add input setup video v else cleanup
   if audio == 0xffffffffffffffff
     a = 0xffffffffffffffff
     goto done
-  remux_add(input, setup, audio, a) else cleanup
+  remux_add input setup audio a else cleanup
   done:
-  move(setup, config)
+  move setup config
   video_out, audio_out = v, a
   return
   cleanup:
-  remux_abort_setup(setup) either
+  remux_abort_setup setup either
   fail
 
 private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_out audio_out copyinkf) -> count
@@ -50,51 +50,51 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
   audio_started = video_started = copyinkf
   audio_last = video_last = audio_next = video_next = 0x8000000000000000
   read:
-  remux_read(..) else stopped
+  remux_read .. else stopped
   if index != video
     guard audio != 0xffffffffffffffff else skip
     guard index == audio -> audio_packet, skip
   # Demux clocks advance even for leading packets that stream-copy discards.
-  remux_clock_packet(pending, video_next) else timing_failed
+  remux_clock_packet pending video_next else timing_failed
   if video_started != 1
     video_started = key
     guard key != 0 else skip
   dest = video_out
   goto map
   audio_packet:
-  remux_clock_packet(pending, audio_next) else timing_failed
+  remux_clock_packet pending audio_next else timing_failed
   if audio_started != 1
     audio_started = key
     guard key != 0 else skip
   dest = audio_out
   map:
   drop(key)
-  remux_map(..) else abandon
+  remux_map .. else abandon
   if index == video
-    remux_write(.., video_last) else failed
+    remux_write .. video_last else failed
     goto written
-  remux_write(.., audio_last) else failed
+  remux_write .. audio_last else failed
   written:
   drop(index)
   n +%= 1
   goto read
   skip:
   drop index, key
-  remux_discard(..) -> read, failed
+  remux_discard .. -> read, failed
   timing_failed:
   drop(key)
   abandon:
   drop(index)
-  remux_discard(..) -> failed, failed
+  remux_discard .. -> failed, failed
   stopped:
   if why == 1
     drop(why)
     goto read
   guard why == 0 else failed
-  invoke remux_free(shell) ?
+  invoke remux_free shell ?
   return n
   failed:
-  remux_free(shell) either
+  remux_free shell either
   fail
 
 # Try the trailer once after a successful header, including read/write errors,
@@ -103,28 +103,28 @@ fn remux(audio_mode copyinkf) -> packets
   let input, config:RemuxConfig, writer:RemuxWriter, ended:RemuxEnded, video audio video_out audio_out
   guard audio_mode <= 2, copyinkf <= 1
   remux_open(input)?
-  select_streams(input, audio_mode, ..) else close_input
-  configure(..) else close_input
-  remux_header(..) else close_config
-  copy_packets(.., n) else interrupted
+  select_streams input audio_mode .. else close_input
+  configure .. else close_input
+  remux_header .. else close_config
+  copy_packets .. n else interrupted
   success = 1
   goto trailer
   interrupted:
   success = n = 0
   trailer:
-  remux_trailer(..) -> close_ended, trailer_failed
+  remux_trailer .. -> close_ended, trailer_failed
   trailer_failed:
   success = 0
   close_ended:
-  remux_close_output(ended) -> finish, output_failed
+  remux_close_output ended -> finish, output_failed
   output_failed:
   success = 0
   finish:
-  invoke remux_close_input(input) ?
+  invoke remux_close_input input ?
   guard success == 1
   return n
   close_config:
-  remux_abort_setup(config) -> close_input, close_input
+  remux_abort_setup config -> close_input, close_input
   close_input:
-  remux_close_input(input) either
+  remux_close_input input either
   fail

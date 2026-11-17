@@ -7,5 +7,5 @@ bytefields Vc3Picture 368 coding:u8@44 user:u8@95 reserved:u8@359 index_bytes:u1
 
 fn dnxhd_data_offset(rows:word) -> offset:word
   length = rows <<% 2
-  add(length, length, Vc3Picture.extent)
-  select.lt(offset, 68, rows, length, 0x280)
+  add length length Vc3Picture.extent
+  select.lt offset 68 rows length 0x280

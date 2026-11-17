@@ -10,20 +10,20 @@ private fn pcm(src:bytes, tracks limit track)
   cursor, zero, audio, codec, number, delay = tracks, 0, 2, 0, 0, 0
   next_track:
   id = 0xae
-  invoke mkv_child(src, cursor, limit, id, next, a, b) ?
+  invoke mkv_child src cursor limit id next a b ?
   guard 0 < a
   id = 0xd7
-  invoke ebml_field(src, a, b, id, zero, number) ?
+  invoke ebml_field src a b id zero number ?
   if number != track
     cursor = next
     drop next, a, b
     goto next_track
   id = 0x56aa
-  invoke ebml_field(src, a, b, id, zero, delay) ?
+  invoke ebml_field src a b id zero delay ?
   guard delay == 0
   id = 0x86
-  invoke mkv_child(src, a, b, id, pos, start, stop) ?
-  invoke mkv_codec(src, start, stop, audio, codec) ?
+  invoke mkv_child src a b id pos start stop ?
+  invoke mkv_codec src start stop audio codec ?
   guard codec == 2
 
 # Return the first complete, unlaced packet of an indexed PCM track from
@@ -34,11 +34,11 @@ fn packet(src seconds:bytes, track) -> position payload length timestamp
   let anchor floor dynamic
   let next stop clock tn pts key pos a b duration lace pad
   us = mkv_time_us(seconds)?
-  invoke mkv_open(src, limit, tracks, trackEnd, scale, media, width, bits) ?
-  pcm(src, tracks, trackEnd, track)?
+  invoke mkv_open src limit tracks trackEnd scale media width bits ?
+  pcm src tracks trackEnd track?
   guard us <= 9223372036854775
   nanos = us *% 1000
-  divmod(ticks, remainder, nanos, scale) ?
+  divmod ticks remainder nanos scale ?
   half = scale >> 1
   half +%= scale & 1
   if remainder >= half
@@ -49,7 +49,7 @@ fn packet(src seconds:bytes, track) -> position payload length timestamp
   cursor = anchor
   all = video = base = bound = 0
   packet:
-  invoke mkv_packet_detail(src, limit, cursor, bound, base, video, track, tracks, trackEnd, all, next, stop, clock, tn, pts, key, pos, a, b, duration, lace, pad) ?
+  invoke mkv_packet_detail src limit cursor bound base video track tracks trackEnd all next stop clock tn pts key pos a b duration lace pad ?
   if tn != 0
     guard pts != 0x8000000000000000, pts >= floor, key != 0 else advance
     guard lace == 0

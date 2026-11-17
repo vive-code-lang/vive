@@ -138,7 +138,7 @@ private fn find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
       field = &item.raw
     else
       field = &item.mux
-    ref.word(code, field)
+    ref.word code field
     drop item
     if code != key
       index += 1
@@ -152,14 +152,14 @@ private fn put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
   raw, mux = codes(edit id)?
   zero = 0
   view = &entries
-  find(view, raw, zero, index) else missing
-  vector_swap_remove(entries, ..) ?
+  find view raw zero index else missing
+  vector_swap_remove entries .. ?
   drop(item)
   goto append
   missing:
   append:
-  packed_from(src, at, len, text)?
-  pack(item, ..)
+  packed_from src at len text?
+  pack item ..
   if try vector_push(entries, item)
     return
   drop(item)
@@ -223,14 +223,14 @@ private fn field(dst, edit pos, key n) -> at next
 private fn write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
   let value:ref<PackedBytes>, byte
   value = &item.text
-  packed_len(value, n) else release
+  packed_len value n else release
   guard n != 0 else done
   field:
-  field(..) else release
+  field .. else release
   i = 0
   while i != n
-    packed_get(value, i, byte) else release
-    bytes.store(dst, at, byte) else release
+    packed_get value i byte else release
+    bytes.store dst at byte else release
     drop(byte)
     at += 1
     i += 1
@@ -254,17 +254,17 @@ private fn render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe 
   pos, i, mux, found = 12, 0, 1, 0
   keys:
   key = i
-  invoke wav_info_keys(key) else finish
+  invoke wav_info_keys key else finish
   i += 1
   if key == 0x49534654
     guard exact == 0 else keys
     identity(edit dst, edit pos, key)?
     found = 1
     goto keys
-  find(.., mux, index) else keys
-  vector_get(entries, ..) ?
+  find .. mux index else keys
+  vector_get entries .. ?
   drop(index)
-  write_value(..) else release
+  write_value .. else release
   drop(item)
   found = 1
   goto keys
@@ -287,7 +287,7 @@ arithmetic checked
 fn encode(edit src, edit dst, exact pipe prefix) -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
-  vector_init(entries, reserve)?
+  vector_init entries reserve?
   if try wav_info_read(..)
     view = &entries
     if try render(view, ..)

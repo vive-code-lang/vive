@@ -33,7 +33,7 @@ fn time_us(text:bytes) -> us
     digit -= 48
     digit *= scale
     part += digit
-    divmod(scale, digit, scale, 10) ?
+    divmod scale digit scale 10 ?
     p += 1
     seen = 1
     goto fraction_digit
@@ -54,13 +54,13 @@ private fn cue_position(src:bytes, edit p, end track base limit, edit found offs
   next, a, b = child(src, edit p, end, wanted)?
   guard a != 0 else done
   p, id = next, 0xf7
-  invoke ebml_field(src, a, b, id, none, num) ?
+  invoke ebml_field src a b id none num ?
   guard num == track else advance
   id = 0xf1
-  invoke ebml_field(src, a, b, id, none, pos) ?
+  invoke ebml_field src a b id none pos ?
   guard pos < (limit - base) else advance
   pos += base
-  invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance
+  invoke ebml_element src pos limit tag body stop open else advance
   guard tag == 0x1f43b675 else advance
   offset, found = pos, 1
   goto done
@@ -76,10 +76,10 @@ fn seek_cue(src:bytes, media track target) -> anchor floor dynamic
   let next end after a b
   n = src.len
   open = limit = base = tag = at = 0
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?
+  invoke ebml_element src at n tag base limit open ?
   guard tag == 0x1a45dfa3
   at = limit
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?
+  invoke ebml_element src at n tag base limit open ?
   guard tag == 0x18538067
   zero, one, wanted = 0, 1, 0x1c53bb6b
   next, p, end = segment_section(src, edit zero, media, one, wanted)?
@@ -94,7 +94,7 @@ fn seek_cue(src:bytes, media track target) -> anchor floor dynamic
   p = after
   total += 1
   id = 0xb3
-  invoke ebml_field(src, a, b, id, none, tick) ?
+  invoke ebml_field src a b id none tick ?
   guard tick <= 0x7fffffffffffffff
   cue_position(src, edit a, b, track, base, limit, edit found, edit offset)?
   guard found != 0 else advance

@@ -35,7 +35,7 @@ fn stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width size
     guard pos <= clusterEnd
     if pos != clusterEnd
       level = 0
-      invoke level_one(tag, level) ?
+      invoke level_one tag level ?
       guard level != 0 else inside
       guard clusterEnd == 0xffffffffffffffff
     guard stamp < 0xffffffffffffffff
@@ -71,7 +71,7 @@ fn stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width size
 fn stream_time(src:bytes) -> value
   n = src.len
   stamp = 0
-  invoke ebml_uint(src, 0, n, stamp) ?
+  invoke ebml_uint src 0 n stamp ?
   guard stamp <= 0x1fffffffffffff
   value = stamp
 

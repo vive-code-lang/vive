@@ -12,11 +12,11 @@ fn subtitle_scan_decimal(src:bytes, edit pos, signed max continues, edit state v
   if !signed
     next, number, overflow = ascii_unsigned_decimal(src, pos, max)?
     goto check
-  ascii_signed(src, pos, 10, next, number, overflow)?
+  ascii_signed src pos 10 next number overflow?
   check:
   if pos >= next
     at = pos
-    invoke ascii_skip_space(src, pos, at) ?
+    invoke ascii_skip_space src pos at ?
     if try bytes.load(c, src, at)
       guard c == 0 else error
     state = 1
@@ -28,7 +28,7 @@ fn subtitle_scan_decimal(src:bytes, edit pos, signed max continues, edit state v
     # A scanf field ending exactly at EOF caches the pre-conversion errno.
     # Reading the next literal or raw character at that EOF restores that value.
   if continues != 0
-    bytes.load(c, src, pos) else done
+    bytes.load c src pos else done
     guard c != 0 else done
   state = 2
   done:

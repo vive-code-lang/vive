@@ -32,29 +32,29 @@ extern c free_print(job) = ff_vive_rt_free
 
 private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> status
   let n kind found has_end pts end
-  unpack(buffer, job)
+  unpack buffer job
   read:
   on fail goto broken
-  chunk(..) ?
+  chunk .. ?
   if n != 0
     guard n < 0x8000000000000000 else native_error
     if kind == 2
-      present(..) ?
+      present .. ?
       guard found == 0
       drop(found)
-      invoke attr_clock(job, 0, found, span) ?
+      invoke attr_clock job 0 found span ?
       if found
-        sext(duration, span, 32)
-      save_header(..) else allocation
+        sext duration span 32
+      save_header .. else allocation
       drop found, span
       goto reset
     if kind != 1
-      insert(job, 1) else allocation
+      insert job 1 else allocation
       goto reset
-    insert(job, 0) else allocation
+    insert job 0 else allocation
     # The native demuxer reads end before begin, including their errno effects.
-    invoke attr_clock(job, 1, has_end, end) ?
-    invoke attr_clock(job, 2, found, pts) ?
+    invoke attr_clock job 1 has_end end ?
+    invoke attr_clock job 2 found pts ?
     span = duration
     guard has_end != 0 else emit
     guard (pts ^ 0x8000000000000000) < end ^ 0x8000000000000000 else emit
@@ -62,13 +62,13 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
     guard high <= 0x7fffffffffffffff else emit
     span = high
     emit:
-    stamp(.., span) ?
+    stamp .. span ?
     drop has_end, end, found, pts, span
     reset:
     clear(..) ?
     drop n, kind
     goto read
-  finish(..) ?
+  finish .. ?
   code = 0
   goto done
   native_error:
@@ -80,28 +80,28 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
   broken:
   code = invalid
   done:
-  pack(buffer, job)
+  pack buffer job
   status = code
 
 private fn close_buffer(take buffer:RealTextBuffer)
-  unpack(buffer, job)
-  free_print(..) ?
+  unpack buffer job
+  free_print .. ?
 
 fn realtext_header(job max invalid nomem) -> result
   let made duration effect status, buffer:RealTextBuffer
-  stream(..) ?
+  stream .. ?
   realtext_clock("60", max, duration, effect)?
-  scan_state(..) ?
-  reader(..) ?
+  scan_state .. ?
+  reader .. ?
   if made == 0
     return nomem
-  invoke begin(job, 100) ?
+  invoke begin job 100 ?
   handle = job
-  pack(buffer, handle)
-  events(..) else failed
+  pack buffer handle
+  events .. else failed
   code = status
-  invoke close_buffer(buffer) ?
+  invoke close_buffer buffer ?
   return code
   failed:
-  close_buffer(buffer) either
+  close_buffer buffer either
   fail

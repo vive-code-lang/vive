@@ -15,10 +15,10 @@ extern c previous(job h m s f) = ff_vive_scc_previous
 namespace scc
 
 fn writer_begin(job)
-  invoke clock(job, 1000) ?
-  signature(..) ?
-  invoke previous(job, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff) ?
-  invoke inside_field(job, 0) ?
+  invoke clock job 1000 ?
+  signature .. ?
+  invoke previous job 0xffffffffffffffff 0xffffffffffffffff 0xffffffffffffffff 0xffffffffffffffff ?
+  invoke inside_field job 0 ?
 
 # FFmpeg's write callback may inspect its muxer while a stamp or word is sent.
 fn writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm olds oldf inside oldcount)
@@ -26,25 +26,25 @@ fn writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm olds ol
   pos, count = 0, oldcount
   next, found, space, newcount = scc_word(src, pos, pts, count, word)?
   if found == 2
-    missing(..) ?
+    missing .. ?
     return
   if found
     size, h, m, s, f, close = stamp(edit stamp, pts, oldh, oldm, olds, oldf, inside)?
     guard size != 0 else emit
-    timestamp(..) ?
-    invoke inside_field(job, 1) ?
+    timestamp .. ?
+    invoke inside_field job 1 ?
     emit:
     if space != 0
-      invoke byte(job, 32) ?
-    text(..) ?
+      invoke byte job 32 ?
+    text .. ?
     count = newcount
-    invoke count_field(job, count) ?
+    invoke count_field job count ?
     pos = next
     drop next, found, space, newcount
     next, found, space, newcount = scc_word(src, pos, pts, count, word)?
     guard found == 0 else emit
     if close != 0
-      invoke byte(job, 10) ?
-      invoke count_field(job, 0) ?
-      invoke inside_field(job, 0) ?
-    previous(..) ?
+      invoke byte job 10 ?
+      invoke count_field job 0 ?
+      invoke inside_field job 0 ?
+    previous .. ?

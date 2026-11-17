@@ -17,7 +17,7 @@ private fn digits(dst, edit cursor, value width)
   pos = cursor + width
   rest = value
   while pos != cursor
-    divmod(rest, digit, rest, 10) ?
+    divmod rest digit rest 10 ?
     digit += 48
     pos -= 1
     dst[pos] = digit
@@ -36,9 +36,9 @@ fn duration_tag(edit dst, ticks) -> written
   id = 0x4487 # TagString, zero-padded UTF-8
   n = 32
   ebml_put_header(edit dst, edit cursor, id, n)?
-  divmod(seconds, millis, ticks, 1000) ?
-  divmod(minutes, seconds, seconds, 60) ?
-  divmod(hours, minutes, minutes, 60) ?
+  divmod seconds millis ticks 1000 ?
+  divmod minutes seconds seconds 60 ?
+  divmod hours minutes minutes 60 ?
   n, test = 2, hours
   while test >= 100
     test = test / 10

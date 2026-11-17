@@ -34,7 +34,7 @@ fn token(src, at, edit start stop next)
   guard start < n
   byte = src[start]
   if byte != 35
-    space(..) ?
+    space .. ?
     guard space == 1 else begin
     start += 1
     goto skip
@@ -50,7 +50,7 @@ fn token(src, at, edit start stop next)
     if byte == 35
       comment(src, stop, n, edit next)?
       return
-    space(..) ?
+    space .. ?
     guard space == 1 else scan
     next = stop + 1
     return
@@ -61,11 +61,11 @@ fn put_uint(dst:mutbytes, edit at, value)
   n, pos = value, at
   repeat
     at += 1
-    divmod(n, digit, n, 10) ?
+    divmod n digit n 10 ?
   until !n
   cursor, n = at, value
   repeat
-    divmod(n, digit, n, 10) ?
+    divmod n digit n 10 ?
     digit += 48
     cursor -= 1
     dst[cursor] = digit

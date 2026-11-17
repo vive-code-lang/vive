@@ -11,15 +11,15 @@ namespace dnxhd
 
 fn decode_rows(src:bytes, prefix width height interlaced capacity) -> columns rows picture_height data_at reason bad_row bad_offset
   n = src.len
-  bytes.read(count, src, Vc3Picture.rows) ?
+  bytes.read count src Vc3Picture.rows ?
   pixels = height
   mbh = height +% 15 >> 4
   if mbh == count
     pixels <<%= interlaced
   failure_offset = failure_row = 0
-  invoke dnxhd_data_offset(count, start) ?
+  invoke dnxhd_data_offset count start ?
   guard count > 68 else check_height
-  hr_prefix(prefix) -> check_height, classic_height
+  hr_prefix prefix -> check_height, classic_height
   classic_height:
   # A classic header refuses before establishing a new payload offset.
   start = 0
@@ -31,7 +31,7 @@ fn decode_rows(src:bytes, prefix width height interlaced capacity) -> columns ro
     guard count <= capacity else too_many
     room = n -% start
     i = 0
-    set(at, Vc3Picture.extent)
+    set at Vc3Picture.extent
     while i < count
       value = src.u32be[at]
       guard value <= room else bad_entry
@@ -57,5 +57,5 @@ fn decode_rows(src:bytes, prefix width height interlaced capacity) -> columns ro
 fn row_offset(header:bytes, row) -> offset
   guard row <= 0xffff
   at = row <<% 2
-  add(at, at, Vc3Picture.extent)
+  add at at Vc3Picture.extent
   offset = header.u32be[at]

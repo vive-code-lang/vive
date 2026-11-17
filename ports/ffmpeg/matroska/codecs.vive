@@ -56,7 +56,7 @@ fn opus_private(src, at size rate channels track end delay)
   ch, skip, inputRate, gain = opus_head(src, at, size)?
   guard ch == channels, inputRate == rate
   id, a, b = 0x56aa, 0, 0
-  invoke ebml_find(src, track, end, id, a, b) ?
+  invoke ebml_find src track end id a b ?
   guard 0 < a
   ticks = skip * 1000000000 + 24000
   ticks = ticks / 48000
@@ -164,7 +164,7 @@ fn data_views(src private:bytes, edit pos, size privateAt privateLen key started
   while pos != end
     guard width <= end - pos
     field = pos + width
-    invoke ebml_uint(src, pos, field, length) ?
+    invoke ebml_uint src pos field length ?
     guard 0 < length
     guard length <= end - field
     nal = src[field]

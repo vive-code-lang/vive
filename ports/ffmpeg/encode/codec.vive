@@ -59,42 +59,42 @@ places input:Y4MInput
 namespace
 
 fn enc_input() -> input
-  raw_input(..) ?
-  pack(input, h)
+  raw_input .. ?
+  pack input h
 
 fn enc_output() -> setup:EncodeSetup
-  raw_output(..) ?
-  pack(setup, h)
+  raw_output .. ?
+  pack setup h
 
 static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
   fn enc_{kind}() -> kind:{typeName}Shell
     let h
     invoke raw_{kind}(h) ?
-    pack(kind, h)
+    pack kind h
 
 # The fixed profile accepts progressive native YUV420P and a positive frame rate.
 fn enc_open(edit input) -> encoder
   let e w h yuv progressive num den
-  unpack(input, i)
-  raw_info(i, w, h, .., num, den) else failed
+  unpack input i
+  raw_info i w h .. num den else failed
   guard yuv == 1, progressive == 1, 0 < w, 0 < h, 0 < num, 0 < den else failed
-  raw_encoder(i, e) else failed
-  pack(input, i)
-  pack(encoder, e)
+  raw_encoder i e else failed
+  pack input i
+  pack encoder e
   return
   failed:
-  pack(input, i)
+  pack input i
   fail
 
 fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
-  unpack(encoder, e)
-  unpack(setup, o)
+  unpack encoder e
+  unpack setup o
   if try invoke raw_header(e, o)
-    pack(encoder, e)
-    pack(writer, o)
+    pack encoder e
+    pack writer o
     return
-  pack(encoder, e)
-  pack(setup, o)
+  pack encoder e
+  pack setup o
   fail
 
 # Reason on refused reads/sends/receives: 0 EOF, 1 EAGAIN, 2 hard error.
@@ -117,42 +117,42 @@ static for (operation, receiver, Device, Shell, result, worker) in [
 # send_frame never owns the caller's reference. Success leaves an accepted
 # frame that can only be released. A refusal retains the exact frame and codec.
 fn enc_send(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) -> encoder sent ! retry why
-  unpack(encoder, e)
-  unpack(frame, f)
+  unpack encoder e
+  unpack frame f
   if try invoke raw_send(e, f, why)
-    pack(encoder, e)
-    pack(sent, f)
+    pack encoder e
+    pack sent f
     return
-  pack(retry, e, f)
+  pack retry e f
   fail
 
 fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packet ! retry, empty, why:word
-  unpack(retry, e, f)
-  unpack(empty, p)
+  unpack retry e f
+  unpack empty p
   if try invoke raw_receive(e, p, why)
-    pack(encoder, e)
-    pack(frame, f)
-    pack(packet, p)
+    pack encoder e
+    pack frame f
+    pack packet p
     return
-  pack(retry, e, f)
-  pack(empty, p)
+  pack retry e f
+  pack empty p
   fail
 
 fn enc_cancel_send(take retry:RetryFrame) -> encoder, empty:FrameShell ! encoder empty
-  unpack(retry, e, f)
+  unpack retry e f
   if try invoke raw_frame_unref(f)
-    pack(encoder, e)
-    pack(empty, f)
+    pack encoder e
+    pack empty f
     return
-  pack(encoder, e)
-  pack(empty, f)
+  pack encoder e
+  pack empty f
   fail
 
 fn enc_flush(take encoder) -> draining:DrainingMpeg4 ! encoder, why:word
   let e
   with move encoder as e
     if try invoke raw_flush(e, why)
-      pack(draining, e)
+      pack draining e
       return
     fail
 
@@ -172,22 +172,22 @@ static for (operation, Input, Output, result, settle) in [
 # Each received packet carries its own reference and source time base. A mux
 # write consumes it even on failure and returns an empty shell on both exits.
 fn enc_write(edit writer, take packet) -> empty ! empty
-  unpack(writer, o)
-  unpack(packet, p)
+  unpack writer o
+  unpack packet p
   if try invoke raw_write(o, p)
-    pack(writer, o)
-    pack(empty, p)
+    pack writer o
+    pack empty p
     return
-  pack(writer, o)
-  pack(empty, p)
+  pack writer o
+  pack empty p
   fail
 
 fn enc_trailer(take writer) -> ended:EncodeEnded ! ended
-  unpack(writer, o)
+  unpack writer o
   if try invoke raw_trailer(o)
-    pack(ended, o)
+    pack ended o
     return
-  pack(ended, o)
+  pack ended o
   fail
 
 static for (operation, Kind, release) in [
@@ -216,38 +216,38 @@ extern c raw_send(e f) ! why = vr_send
 # These two endpoints require the live authority of the decoder's defining
 # module. A caller cannot invent either a decoder or an input pointer.
 fn gate_open(access:RecodeAccess, input stream:word) -> encoder
-  raw_encoder(..) ?
-  pack(encoder, e)
+  raw_encoder .. ?
+  pack encoder e
 
 fn gate_receive(access:RecodeAccess, edit d, take shell) -> picture ! shell, why:word
   let f
   with move shell as f
     if try invoke raw_receive(d, f, why)
-      pack(picture, f)
+      pack picture f
       return
     fail
 
 fn prepare_frame(edit encoder, take decoded:RecodePicture, edit index) -> frame ! shell:FrameShell
-  unpack(encoder, e)
-  unpack(decoded, f)
+  unpack encoder e
+  unpack decoded f
   if try invoke raw_prepare(e, f, index)
-    pack(encoder, e)
-    pack(frame, f)
+    pack encoder e
+    pack frame f
     return
-  raw_frame_unref(f) -> released, released
+  raw_frame_unref f -> released, released
   released:
-  pack(encoder, e)
-  pack(shell, f)
+  pack encoder e
+  pack shell f
   fail
 
 fn send_frame(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) -> encoder sent ! retry why
-  unpack(encoder, e)
-  unpack(frame, f)
+  unpack encoder e
+  unpack frame f
   if try invoke raw_send(e, f, why)
-    pack(encoder, e)
-    pack(sent, f)
+    pack encoder e
+    pack sent f
     return
-  pack(retry, e, f)
+  pack retry e f
   fail
 
 # Only a worker inside the closed role can mint ParallelAccess.
@@ -261,25 +261,25 @@ extern c write_audio(output packet:word) = ve_write_audio
 namespace
 
 fn par_gate_take_audio(access, job, take writer, take empty) -> audio:PendingAudio ! writer empty
-  unpack(writer, o)
-  unpack(empty, h)
+  unpack writer o
+  unpack empty h
   if try invoke par_raw_take_audio(job, o, h)
-    pack(writer, o)
-    pack(audio, writer, h)
+    pack writer o
+    pack audio writer h
     return
-  pack(writer, o)
-  pack(empty, h)
+  pack writer o
+  pack empty h
   fail
 
 fn enc_write_audio(take audio:PendingAudio) -> writer, empty ! writer empty
-  unpack(audio, writer, p)
-  unpack(writer, o)
+  unpack audio writer p
+  unpack writer o
   if try invoke par_raw_write_audio(o, p)
-    pack(writer, o)
-    pack(empty, p)
+    pack writer o
+    pack empty p
     return
-  pack(writer, o)
-  pack(empty, p)
+  pack writer o
+  pack empty p
   fail
 
 namespace par
@@ -287,21 +287,21 @@ namespace par
 fn gate_offer(access, job, take picture) -> shell ! picture
   let spare
   with move picture as full
-    invoke raw_offer(job, full, spare) ?
-    pack(shell, spare)
+    invoke raw_offer job full spare ?
+    pack shell spare
 
 fn gate_take(access, edit job, take shell) -> picture ! shell, why:word
   let spare full
   with move shell as spare
     if try invoke raw_take(job, spare, full, why)
-      pack(picture, full)
+      pack picture full
       return
     fail
 
 fn drop_picture(take picture) -> shell ! shell
-  unpack(picture, f)
+  unpack picture f
   if try invoke raw_frame_unref(f)
-    pack(shell, f)
+    pack shell f
     return
-  pack(shell, f)
+  pack shell f
   fail

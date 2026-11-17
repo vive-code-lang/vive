@@ -60,7 +60,7 @@ private fn layout(src, start end mode align, edit count data)
   data += 1
   span = end - data
   if mode == 2
-    divmod(size, residue, span, count) ?
+    divmod size residue span count ?
     guard residue == 0
     residue = size & mask
     guard residue == 0

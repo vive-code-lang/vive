@@ -31,7 +31,7 @@ arithmetic wrapping
 fn wave_stream(tag channels rate align big) -> codec bits batch
   static for field in [rate, channels, align]
     guard 0 < field
-  divmod(width, tail, align, channels) ?
+  divmod width tail align channels ?
   guard tail == 0
   if tag == 1
     guard 1 <= width, width <= 4
@@ -51,7 +51,7 @@ fn wave_stream(tag channels rate align big) -> codec bits batch
   target:
   # ff_pcm_default_packet_size chooses the greatest power of two up to
   # one tenth of a second, falling back to at least one complete frame.
-  divmod(limit, tail, rate, 10) ?
+  divmod limit tail rate 10 ?
   frames = 1
   next_power:
   next = frames * 2
@@ -82,9 +82,9 @@ fn mkv_clock(video picture reorder anchors pts previous dt size rate channels sc
   if video != 1
     guard dt == 0 else done
     divisor = channels * 2
-    divmod(samples, rem, size, divisor) ?
+    divmod samples rem size divisor ?
     guard rem == 0
-    divmod(max, rem, 0xffffffffffffffff, rate) ?
+    divmod max rem 0xffffffffffffffff rate ?
     guard scale <= max
     divisor = scale * rate
     mode, max = 0, 1000000000
@@ -111,7 +111,7 @@ fn video_rate(nanos) -> num den
   if nanos != 0
     guard 60000000000000 >= nanos else zero
     second, bound = 1000000000, 30000
-    invoke av_reduce(second, nanos, bound, num, den, _) ?
+    invoke av_reduce second nanos bound num den _ ?
     return
   return 0, 0
   zero:

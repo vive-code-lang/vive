@@ -18,7 +18,7 @@ fn prefix(prefix)
 
 fn header_prefix(input:bytes) -> prefix
   high = input.u32be[0]
-  bytes.read(low, input, Vc3Prefix.tag) ?
+  bytes.read low input Vc3Prefix.tag ?
   high <<%= 16
   low <<%= 8
   value = high | low
@@ -27,11 +27,11 @@ fn header_prefix(input:bytes) -> prefix
 
 fn probe(input:bytes)
   size = input.len
-  le(Vc3Prefix.extent, size) ?
+  le Vc3Prefix.extent size ?
   prefix = header_prefix(input)?
   static for field in [height, width]
-    bytes.read(field, input, Vc3Prefix.field) ?
+    bytes.read field input Vc3Prefix.field ?
     guard 0 < field
-  bytes.read(cid, input, Vc3Prefix.cid) ?
+  bytes.read cid input Vc3Prefix.cid ?
   if cid -% 1235 > 25
     guard cid -% 1270 <= 4

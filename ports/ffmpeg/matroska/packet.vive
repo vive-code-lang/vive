@@ -13,7 +13,7 @@ private fn group(src:bytes, start end, edit block stop key duration padding)
   block = open = b = a = tag = 0
   key, havePadding, padding, duration = 1, 0, 0, 0xffffffffffffffff
   while p != end
-    invoke ebml_element(src, p, end, tag, a, b, open) ?
+    invoke ebml_element src p end tag a b open ?
     guard open == 0
     if tag == 0xa1
       guard block == 0
@@ -21,7 +21,7 @@ private fn group(src:bytes, start end, edit block stop key duration padding)
       goto advance
     if tag == 0x9b
       guard duration == 0xffffffffffffffff
-      invoke ebml_uint(src, a, b, duration) ?
+      invoke ebml_uint src a b duration ?
       guard duration < 0xffffffffffffffff
       goto advance
     if tag == 0xfb
@@ -33,7 +33,7 @@ private fn group(src:bytes, start end, edit block stop key duration padding)
     guard tag == 0x75a2 else advance
     guard havePadding == 0
     havePadding = 1
-    invoke ebml_sint(src, a, b, padding) ?
+    invoke ebml_sint src a b padding ?
     goto advance
     unsupported:
     fail
@@ -56,7 +56,7 @@ fn block_detail(src:bytes, start end simple clusterTime) -> track pts key blockA
   if simple != 1
     guard simple == 0
     group(src, start, end, edit block, edit stop, edit keyval, edit dt, edit pad)?
-  invoke ebml_vint(src, block, stop, max, tn, w, ones) ?
+  invoke ebml_vint src block stop max tn w ones ?
   guard 0 < tn
   at = block +% w
   guard 3 <= stop -% at
@@ -105,7 +105,7 @@ fn packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, vide
   loop:
   if clusterEnd == 0
     guard cursor != segmentEnd else eof
-    invoke ebml_element(src, cursor, segmentEnd, tag, a, b, open) ?
+    invoke ebml_element src cursor segmentEnd tag a b open ?
     if tag != 0x1f43b675
       guard open == 0, tag != 0x1549a966, tag != 0x1654ae6b
       cursor = b
@@ -123,8 +123,8 @@ fn packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, vide
   limit = clusterEnd
   child:
   if cursor != limit
-    invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
-    invoke level_one(tag, top) ?
+    invoke ebml_element src cursor limit tag a b open ?
+    invoke level_one tag top ?
     guard top != 0 else ordinary
     guard clusterEnd == 0xffffffffffffffff
   guard clusterTime < 0xffffffffffffffff
@@ -136,7 +136,7 @@ fn packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, vide
   guard tag == 0xe7 else not_stamp
   stamp:
   guard clusterTime == 0xffffffffffffffff
-  invoke ebml_uint(src, a, b, clusterTime) ?
+  invoke ebml_uint src a b clusterTime ?
   guard clusterTime <= 0x1fffffffffffff
   goto loop
   not_stamp:

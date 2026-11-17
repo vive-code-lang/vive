@@ -8,12 +8,12 @@ extern c write_bytes(io offset count) = vive_rawenc_avio_write
 
 private fn emit_raw_view(view:bytes, io offset)
   n = view.len
-  write_bytes(.., n) ?
+  write_bytes .. n ?
 
 namespace rawenc
 
 fn write_range(pkt:bytes, io offset count) -> written
-  emit_raw_view(pkt[offset,count], ..) ?
+  emit_raw_view pkt[offset,count] .. ?
   written = count
 
 # A raw packet is one AVIO write, including on a zero-byte input. AVIO owns
@@ -60,9 +60,9 @@ fn rawenc_adx_trailer(io seekable size channels) -> patched
     count = 0 -% count
   guard 0xffffffff >= count else skip
   at = 12
-  seek(..) ?
-  invoke wb32(io, count) ?
-  invoke seek(io, size) ?
+  seek .. ?
+  invoke wb32 io count ?
+  invoke seek io size ?
   return 1
   skip:
   patched = 0

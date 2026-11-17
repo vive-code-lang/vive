@@ -21,50 +21,50 @@ places demux:Demux
 places empty:EmptyPacket
 
 fn demux_open() -> demux
-  raw_open(..) ?
-  pack(demux, handle)
+  raw_open .. ?
+  pack demux handle
 
 fn demux_info(edit demux)
   with edit demux as ..
-    raw_info(..) ?
+    raw_info .. ?
 
 fn demux_close(take demux)
-  unpack(demux, handle)
-  raw_close(..) ?
+  unpack demux handle
+  raw_close .. ?
 
 fn packet_new() -> empty
-  raw_alloc(..) ?
-  pack(empty, handle)
+  raw_alloc .. ?
+  pack empty handle
 
 # On EOF (error = 0) or a read error, the caller still owns the allocated slot.
 fn demux_read(edit demux, take empty) -> packet:Packet ! empty, error:word
-  unpack(demux, ctx)
-  unpack(empty, handle)
+  unpack demux ctx
+  unpack empty handle
   if try invoke raw_read(ctx, handle, error)
-    pack(demux, ctx)
-    pack(packet, handle)
+    pack demux ctx
+    pack packet handle
     return
-  pack(demux, ctx)
-  pack(empty, handle)
+  pack demux ctx
+  pack empty handle
   fail
 
 fn empty_free(take empty)
-  unpack(empty, handle)
-  raw_free(..) ?
+  unpack empty handle
+  raw_free .. ?
 
 # Both outcomes release the payload and return the same shell for the next read.
 fn packet_row(take packet:Packet) -> empty, row:PacketRow ! empty
   let stream pts dts duration size flags
-  unpack(packet, handle)
+  unpack packet handle
   if try invoke raw_fields(handle, stream, pts, dts, duration, size, flags)
-    raw_unref(..) else refused
-    pack(empty, handle)
-    pack(row, ..)
+    raw_unref .. else refused
+    pack empty handle
+    pack row ..
     return
-  raw_unref(..) -> refused, refused
+  raw_unref .. -> refused, refused
   refused:
-  pack(empty, handle)
+  pack empty handle
   fail
 
 fn write_row(count stream pts dts duration size flags)
-  raw_write(..) ?
+  raw_write .. ?

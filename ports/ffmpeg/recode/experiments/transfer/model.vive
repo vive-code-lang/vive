@@ -11,18 +11,18 @@ namespace fixture
 fn picture(edit id) -> picture
   let y u:owner
   v = id +% 100
-  owner.from(y, id) ?
+  owner.from y id ?
   if try owner.from(u, v)
-    pack(picture, ..)
+    pack picture ..
     return
   drop(y)
   fail
 
 fn inspect_retire(take picture) -> out
   let id buffered
-  unpack(picture, ..)
-  owner.load(id, y, 0) else failed
-  owner.load(buffered, u, 0) else failed
+  unpack picture ..
+  owner.load id y 0 else failed
+  owner.load buffered u 0 else failed
   out = id +% buffered
   drop y, u
   return
@@ -32,4 +32,4 @@ fn inspect_retire(take picture) -> out
 
 fn cancel(take picture)
   let ignored
-  inspect_retire(picture, ignored)?
+  inspect_retire picture ignored?

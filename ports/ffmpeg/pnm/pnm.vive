@@ -154,7 +154,7 @@ fn decode(src, edit dst) -> written
   kind, width, height, limit, raster, size = info(src)?
   guard size <= dst.len
   if kind == 1
-    plain_bitmap(src, raster, dst, width, height)?
+    plain_bitmap src raster dst width height?
     goto done
   if kind != 4
     out = 1

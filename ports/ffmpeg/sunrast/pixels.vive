@@ -14,8 +14,8 @@ arithmetic wrapping
 namespace sun
 
 fn index_byte(dst, index value depth)
-  select.eq(bits, depth, 1, 8, 2)
-  select.eq(mask, depth, 1, 1, 15)
+  select.eq bits depth 1 8 2
+  select.eq mask depth 1 1 15
   pixel = index * bits
   w = dst.len
   stop = pixel + bits
@@ -33,13 +33,13 @@ fn literals(src, edit dst, col len expand)
     room = len - col
     n = min(n, room)
     if expand == 0
-      invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?
+      invoke byte_copy_bulk src[0,n] dst[col,n] copied ?
       return
     i = 0
     while i != n
       value = src[i]
       index = col + i
-      index_byte(dst, index, value, expand)?
+      index_byte dst index value expand?
       i += 1
 
 fn repeats(edit dst, col len expand n value)
@@ -52,7 +52,7 @@ fn repeats(edit dst, col len expand n value)
     stop = col + count
     at = col
     while at != stop
-      index_byte(dst, at, value, expand)?
+      index_byte dst at value expand?
       at += 1
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.
@@ -62,7 +62,7 @@ fn decode_row(src, edit dst, at held seed len pitch expand rle) -> next left val
   size = src.len
   next, left, value = at, held, seed
   if rle == 0
-    literals(src[at,pitch], dst, 0, ..) ?
+    literals src[at,pitch] dst 0 .. ?
     next = at + pitch
     return
   col = 0
@@ -73,9 +73,9 @@ fn decode_row(src, edit dst, at held seed len pitch expand rle) -> next left val
       guard next < size
       other = size - next
       limit = min(limit, other)
-      byte_find(src[next,limit], 0, 128, n)?
+      byte_find src[next,limit] 0 128 n?
       if n != 0
-        literals(src[next,n], ..) ?
+        literals src[next,n] .. ?
         col += n
         next += n
         drop(n)
@@ -140,7 +140,7 @@ private fn literal_prefix(src, first) -> count
     if lanes == 0
       at +%= 8
       goto next
-    ctz(lane, lanes)
+    ctz lane lanes
     lane >>= 3
     at +%= lane
   count = at -% first
@@ -157,7 +157,7 @@ fn encode_row(src, edit dst, at value run rle) -> next saved held
   pitch = len + pad
   next, held, saved = at, run, value
   if rle == 0
-    invoke byte_copy_bulk(src, dst[next,len], copied) ?
+    invoke byte_copy_bulk src dst[next,len] copied ?
     next += len
     guard pad != 0 else done
     write dst[edit next] u8(0)
@@ -166,7 +166,7 @@ fn encode_row(src, edit dst, at value run rle) -> next saved held
   last = len - 1
   loop:
   guard i != pitch else done
-  select.lt(byte, i, len, i, last)
+  select.lt byte i len i last
   byte = src[byte]
   if held != 0
     guard saved == byte, held < 256 else emit
@@ -175,7 +175,7 @@ fn encode_row(src, edit dst, at value run rle) -> next saved held
     cap = 256 - held
     cap = min(cap, room)
     guard cap >= 8 else count
-    byte_unequal_bounds(src[i,cap], saved, equal, after)?
+    byte_unequal_bounds src[i,cap] saved equal after?
     held += equal
     i += equal
     drop equal, after
@@ -188,7 +188,7 @@ fn encode_row(src, edit dst, at value run rle) -> next saved held
   if i < len
     span = literal_prefix(src, i)?
     if span != 0
-      invoke byte_copy_bulk(src[i,span], dst[next,span], copied) ?
+      invoke byte_copy_bulk src[i,span] dst[next,span] copied ?
       next += span
       i += span
       drop copied, span

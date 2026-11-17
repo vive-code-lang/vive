@@ -7,12 +7,12 @@ fn paeth(a b c:word) -> prediction:word
   static for (source, target) in [(b, pa), (a, pb)]
     positive = source - c
     negative = c - source
-    select.le(target, c, source, positive, negative)
+    select.le target c source positive negative
   ab = a + b
   cc = c + c
   positive = ab - cc
   negative = cc - ab
-  select.le(pc, cc, ab, positive, negative)
-  select.le(nearest, pb, pc, pb, pc)
-  select.le(prediction, pb, pc, b, c)
-  select.le(prediction, pa, nearest, a, prediction)
+  select.le pc cc ab positive negative
+  select.le nearest pb pc pb pc
+  select.le prediction pb pc b c
+  select.le prediction pa nearest a prediction

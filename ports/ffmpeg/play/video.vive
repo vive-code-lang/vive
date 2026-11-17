@@ -9,14 +9,14 @@ namespace play_video
 fn stamp(edit frame fn fd) -> micros
   guard 0 < fn, 0 < fd, frame <= 0x7fffffffffffffff
   million, rounding = 1000000, 5
-  av_rescale_q_rnd(frame, fd, fn, 1, million, rounding, value)?
+  av_rescale_q_rnd frame fd fn 1 million rounding value?
   guard value <= 0x7fffffffffffffff
   micros = value
 
 fn seek_tick(edit micros fn fd) -> frame
   guard 0 < fn, 0 < fd, micros <= 0x7fffffffffffffff
   million, rounding = 1000000, 5
-  av_rescale_q_rnd(micros, 1, million, fd, fn, rounding, value)?
+  av_rescale_q_rnd micros 1 million fd fn rounding value?
   guard value <= 0x7fffffffffffffff
   frame = value
 

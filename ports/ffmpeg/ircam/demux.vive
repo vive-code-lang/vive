@@ -17,12 +17,12 @@ fn ircam_open(job, data:bytes, little channel_limit)
   # AVCodecParameters stores the rounded rate as a positive signed int.
   # Positive binary32 encodings below 2^31 are all finite and round in range.
   guard rate_bits < 0x4f000000
-  fp.from_bits(input_rate, rate_bits) ?
+  fp.from_bits input_rate rate_bits ?
   rate = ambient_f32_round_i32(edit input_rate)?
   guard 0 < rate, 0 < channels
   if channels > channel_limit
-    excessive_channels(..) ?
+    excessive_channels .. ?
     fail
-  codec(..) ?
+  codec .. ?
   alignment = bits *% channels >> 3
-  publish(.., 1008) ?
+  publish .. 1008 ?

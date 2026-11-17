@@ -16,39 +16,39 @@ fn sun_encode_frame(job w h mode rle invalid) -> code
   let len pitch raw next saved held, packet:RasterPacket
   on fail goto bad
   guard 0 < w, 0 < h, 0 < mode, mode <= 4
-  select.eq(depth, mode, 4, 24, 8)
-  select.eq(depth, mode, 1, 1, depth)
-  sun_layout(.., len, pitch) ?
-  select.eq(pal, mode, 2, 1024, 0)
-  invoke input(job, len, h, pal) ?
-  select.eq(start, pal, 0, 32, 800)
+  select.eq depth mode 4 24 8
+  select.eq depth mode 1 1 depth
+  sun_layout .. len pitch ?
+  select.eq pal mode 2 1024 0
+  invoke input job len h pal ?
+  select.eq start pal 0 32 800
   kind = rle +% 1
-  invoke byte_extent(h, pitch, 2147483583, raw) ?
+  invoke byte_extent h pitch 2147483583 raw ?
   cap = raw *% kind +% start
   guard cap <= 2147483583
-  acquire(job, cap, code) else done
+  acquire job cap code else done
   owner = job
-  pack(packet, owner)
-  header(..) else cancel
+  pack packet owner
+  header .. else cancel
   at, y, run, seed = start, 0, 0, 0
   repeat
-    row(job, y, at, seed, ..) else cancel
+    row job y at seed .. else cancel
     at, seed, run = next, saved, held
     drop next, saved, held
     y +%= 1
   until y >= h
   if run != 0
-    flush(.., seed, run, next) else cancel
+    flush .. seed run next else cancel
     at = next
     drop(next)
-  finish(.., at) else cancel
+  finish .. at else cancel
   code = 0
-  unpack(packet, owner)
-  publish(owner, at) -> done, done
+  unpack packet owner
+  publish owner at -> done, done
   cancel:
   code = invalid
-  unpack(packet, owner)
-  discard(owner) -> done, done
+  unpack packet owner
+  discard owner -> done, done
   bad:
   code = invalid
   done:

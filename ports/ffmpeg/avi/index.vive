@@ -121,11 +121,11 @@ fn index_coverage(file last total) -> covered
   let rounded lower upper
   guard file <= 0x7fffffffffffffff, last <= file, total <= file
   near = 5
-  invoke av_rescale_rnd(file, 9, 10, near, rounded) ?
+  invoke av_rescale_rnd file 9 10 near rounded ?
   guard rounded <= last else no
   near = 0
-  invoke av_rescale_rnd(total, 9, 10, near, upper) ?
-  invoke av_rescale_rnd(last, 9, 10, near, lower) ?
+  invoke av_rescale_rnd total 9 10 near upper ?
+  invoke av_rescale_rnd last 9 10 near lower ?
   guard upper <= last, lower <= total else no
   return 1
   no:
@@ -140,6 +140,6 @@ fn index_bitrate(bytes first last scale rate) -> bitrate
   den = ticks * scale
   num = rate * 8
   near = 5
-  invoke av_rescale_rnd(bytes, num, den, near, value) ?
+  invoke av_rescale_rnd bytes num den near value ?
   guard value <= 0x7fffffffffffffff
   bitrate = value

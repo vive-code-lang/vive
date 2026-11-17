@@ -82,7 +82,7 @@ private fn lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
       goto next
     guard i + 1 != count else next
     if mode == 1
-      divmod(chunks, remainder, size, 255) ?
+      divmod chunks remainder size 255 ?
       if emit == 0
         cursor = cursor + chunks + 1
         goto next
@@ -97,7 +97,7 @@ private fn lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
       goto next
     if i == 0
       value = size
-      number_width(..) ?
+      number_width .. ?
       goto encoded
     lace_delta(prev, size, edit width, edit value)?
     encoded:
@@ -116,7 +116,7 @@ fn block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
   guard 1 <= track, key <= 1
   relative = relative(pts, base)?
   width = 0
-  invoke number_width(track, width) ?
+  invoke number_width track width ?
   total = emit = table = 0
   lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
   body = width + 3 + table

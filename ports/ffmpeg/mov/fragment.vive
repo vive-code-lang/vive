@@ -52,7 +52,7 @@ fn trun(src) -> mask count offset first_flags start width
   if f & 1 != 0
     delta = src.u32be[pos]
     delta <<%= 32
-    sar(delta, delta, 32, 64)
+    sar delta delta 32 64
     pos +%= 4
   if f & 4 != 0
     guard f & 0x400 == 0
@@ -78,7 +78,7 @@ fn fragment_sample(src, mask pos default_duration default_size default_flags) ->
   t = src.u32be[at]
   guard mask & 0x01000000 != 0 else done
   t <<%= 32
-  sar(t, t, 32, 64)
+  sar t t 32 64
   done:
   return d, n, f, t
 

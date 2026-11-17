@@ -15,18 +15,18 @@ fn encode_init(edit state:mutbytes, maxbits mode little unit)
   if unit != 64
     guard unit == 32
   n = state.len
-  le(LzwWrite.extent, n) ?
+  le LzwWrite.extent n ?
   limit = (1 << maxbits) - 1
   gif = mode == 0
   static for field in [pos, cache, held]
-    bytes.write(state, LzwWrite.field, 0) ?
-  bytes.write(state, LzwWrite.width, 9) ?
+    bytes.write state LzwWrite.field 0 ?
+  bytes.write state LzwWrite.width 9 ?
   static for field in [little, gif]
-    bytes.write(state, LzwWrite.field, field) ?
-  bytes.write(state, LzwWrite.last, 4096) ?
-  bytes.write(state, LzwWrite.next, 258) ?
+    bytes.write state LzwWrite.field field ?
+  bytes.write state LzwWrite.last 4096 ?
+  bytes.write state LzwWrite.next 258 ?
   static for field in [limit, unit]
-    bytes.write(state, LzwWrite.field, field) ?
+    bytes.write state LzwWrite.field field ?
 
 # Match PutBitContext's visible complete words as well as its byte count at
 # each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
@@ -69,7 +69,7 @@ fn encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written
   n = src.len
   size = dst.len
   static for field in [pos, cache, held, width, little, gif, last, next, limit, unit]
-    bytes.read(field, state, LzwWrite.field) ?
+    bytes.read field state LzwWrite.field ?
   prior = (held >> 3) +% pos
   guard prior <= size
   room = size -% prior <<% 1
@@ -77,8 +77,8 @@ fn encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written
   i = 0
   guard last == 4096 else loop
   clear:
-  emit(.., 256, little, unit) ?
-  invoke byte_fill(table, 0, 32768, 0) ?
+  emit .. 256 little unit ?
+  invoke byte_fill table 0 32768 0 ?
   next, width = 258, 9
   loop:
   guard i < n else done
@@ -113,13 +113,13 @@ fn encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written
   guard limit <= next -> clear, loop
   done:
   static for field in [pos, cache, held, width, last, next]
-    bytes.write(state, LzwWrite.field, field) ?
+    bytes.write state LzwWrite.field field ?
   request = (held >> 3) +% pos
   written = request -% prior
 
 fn encode_flush(edit state dst:mutbytes) -> written
   static for field in [pos, cache, held, width, little, gif, last, unit]
-    bytes.read(field, state, LzwWrite.field) ?
+    bytes.read field state LzwWrite.field ?
   prior = (held >> 3) +% pos
   total = held +% width +% gif
   if last != 4096
@@ -128,11 +128,11 @@ fn encode_flush(edit state dst:mutbytes) -> written
   guard total <= dst.len
   if last != 4096
     emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
-  emit(.., 257, little, unit) ?
+  emit .. 257 little unit ?
   guard gif == 0 else gif_pad
   goto bytes
   gif_pad:
-  emit(.., 1, 0, little, unit) ?
+  emit .. 1 0 little unit ?
   bytes:
   guard held != 0 else done
   if little
@@ -150,8 +150,8 @@ fn encode_flush(edit state dst:mutbytes) -> written
   held -%= 8
   goto bytes
   done:
-  bytes.write(state, LzwWrite.pos, pos) ?
+  bytes.write state LzwWrite.pos pos ?
   static for field in [cache, held]
-    bytes.write(state, LzwWrite.field, 0) ?
-  bytes.write(state, LzwWrite.last, 4096) ?
+    bytes.write state LzwWrite.field 0 ?
+  bytes.write state LzwWrite.last 4096 ?
   written = pos -% prior

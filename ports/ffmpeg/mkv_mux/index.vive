@@ -9,9 +9,9 @@ namespace mkv
 
 fn cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start) -> written
   guard 0 < track, ticks <= 0x7fffffffffffffff
-  ebml_payload_offset(segment_size, cluster_start, cluster)?
+  ebml_payload_offset segment_size cluster_start cluster?
   guard cluster_start <= cluster_size
-  ebml_payload_offset(cluster_size, block_start, relative)?
+  ebml_payload_offset cluster_size block_start relative?
   cursor = 0
   id = 0xbb # CuePoint
   width, point = 1, 0
@@ -39,7 +39,7 @@ fn cues_prefix(edit dst, size) -> written
   written = cursor
 
 private fn seek_entry(edit dst, edit cursor, target_id segment_size target_at)
-  ebml_payload_offset(segment_size, target_at, pos)?
+  ebml_payload_offset segment_size target_at pos?
   id = 0x4dbb # Seek
   width, mark = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?

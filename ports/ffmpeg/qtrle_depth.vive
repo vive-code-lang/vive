@@ -157,7 +157,7 @@ fn depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
   x = col * group
   remain = width - x
   span = run * group
-  select.le(span, span, remain, span, remain)
+  select.le span span remain span remain
   changed += span
   guard paint != 0 else advance
   row_at = row
@@ -167,8 +167,8 @@ fn depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
   at = x * stride + row_at
   left = span
   emit:
-  select.le(visible, left, group, left, group)
-  group(src, dst, source, at, visible, bits, big)?
+  select.le visible left group left group
+  group src dst source at visible bits big?
   left -= visible
   guard left != 0 else advance
   source += step
@@ -180,7 +180,7 @@ fn depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
   finish:
   guard changed != 0 else unchanged
   area = width * height
-  select.eq(out, changed, area, 2, 1)
+  select.eq out changed area 2 1
   return
   unchanged:
   out = 0

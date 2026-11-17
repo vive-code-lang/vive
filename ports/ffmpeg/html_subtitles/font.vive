@@ -11,12 +11,12 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   n = text.len
   guard 0 < n
   scan = value = count = start = code = p = 0
-  bytes.read(magic, text, 0, u32be) else skip
+  bytes.read magic text 0 u32be else skip
   magic |= 0x20202020
   if magic != 0x73697a65
     guard magic != 0x66616365 else face_eq
     guard magic == 0x636f6c6f else skip
-    bytes.read(t, text, 4, u16be) else skip
+    bytes.read t text 4 u16be else skip
     t |= 0x2000
     guard t == 0x723d else skip
     code, p = 2, 6
@@ -26,7 +26,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   face_eq:
   code = 3
   eq_mark:
-  bytes.load(ch, text, 4) else value_bad
+  bytes.load ch text 4 else value_bad
   guard ch == 61 else value_bad
   p = 5
   quote:
@@ -39,12 +39,12 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   scan = start = p
   if code == 1
     number_pos, status = p, 0
-    subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) else refused
-    scan_state(..) ?
+    subtitle_scan_decimal text number_pos 0 max 0 status value else refused
+    scan_state .. ?
     value &= 0xffffffff
     goto skip
     refused:
-    scan_state(..) ?
+    scan_state .. ?
     value_bad:
     code = 0
     goto skip
@@ -69,7 +69,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   face_value:
   guard p < n else face_done
   ch = text[p]
-  select.eq(size, quoted, 0, 32, 34)
+  select.eq size quoted 0 32 34
   guard ch != size else face_done
   p +%= 1
   goto face_value
@@ -91,7 +91,7 @@ fn html_restore(face last:bytes, size prior_size color prior_color) -> action
   if prior_size == 0
     flags = 1
     goto colors
-  select.eq(flags, size, prior_size, 0, 2)
+  select.eq flags size prior_size 0 2
   colors:
   guard (color >> 24) != 0 else faces
   if (prior_color >> 24) == 0

@@ -65,7 +65,7 @@ fn event_range(edit tick fn fd, start duration) -> decision
   guard duration <= (0x7fffffffffffffff - start)
   end = start + duration
   million = 1000000
-  av_compare_ts(tick, fd, fn, end, 1, million, comparison)?
+  av_compare_ts tick fd fn end 1 million comparison?
   if comparison != 1
     guard comparison == 0 else inside
     decision = 2

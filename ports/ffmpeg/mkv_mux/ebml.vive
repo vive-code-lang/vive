@@ -43,7 +43,7 @@ fn vint(edit dst, edit cursor, width value)
   be(dst, edit cursor, width, encoded)?
 
 fn size(edit dst, edit cursor, value)
-  ebml_size_width(..) ?
+  ebml_size_width .. ?
   vint(edit dst, edit cursor, width, value)?
 
 fn unknown(edit dst, edit cursor, width)
@@ -107,7 +107,7 @@ fn uint_width(value) -> width
 
 signature put_signature(edit dst, edit cursor, id value)
 fn put_uint: put_signature
-  uint_width(..) ?
+  uint_width .. ?
   put_header(edit dst, edit cursor, id, width)?
   put_be(dst, edit cursor, width, value)?
 

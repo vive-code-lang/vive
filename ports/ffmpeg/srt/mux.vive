@@ -16,19 +16,19 @@ namespace srt
 
 fn header(ctx codec text subrip)
   guard codec != text, codec != subrip else accepted
-  invalid_codec(..) ?
+  invalid_codec .. ?
   fail
   accepted:
   ordinal, scale = 1, 1000
-  set_scale(..) ?
-  publish_index(..) ?
+  set_scale .. ?
+  publish_index .. ?
 
 # Signed division truncates toward zero. The remainder has the numerator's sign.
 private fn div(edit value, divisor, edit rem)
   sign = value >> 63
   if sign != 0
     value = 0 -% value
-  divmod(value, rem, value, divisor) ?
+  divmod value rem value divisor ?
   if sign != 0
     value = 0 -% value
     rem = 0 -% rem
@@ -38,7 +38,7 @@ places dst:mutbytes
 # The registered format uses printf's signed int and widths 1, 2 and 3.
 # Width includes a negative sign and never truncates larger numbers.
 private fn int(edit dst, edit pos value, width)
-  sar(value, value, 0, 32)
+  sar value value 0 32
   pad = width
   if (value >> 63) != 0
     write dst[edit pos] u8(45)
@@ -56,7 +56,7 @@ private fn int(edit dst, edit pos value, width)
 private fn minsec(edit dst, edit pos, stamp divisor)
   part, rem = stamp, 0
   div(edit part, divisor, edit rem)?
-  sar(part, part, 0, 32)
+  sar part part 0 32
   modulus = 60
   div(edit part, modulus, edit rem)?
   width = 2
@@ -87,7 +87,7 @@ private fn position(edit dst, edit pos, side:bytes)
   i, width = 0, 3
   axes:
   axis = i
-  invoke srt_axis(axis) else done
+  invoke srt_axis axis else done
   write dst[edit pos] u32be(axis)
   if n == 16
     lo = (i & 1) <<% 3
@@ -120,18 +120,18 @@ fn packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
     position(edit dst, edit pos, side)?
   write dst[edit pos] u8(10)
   dst.u16be[pos] = 0x0a0a
-  invoke write_piece(event, 0, split) ?
+  invoke write_piece event 0 split ?
   at = pos - 1
   n = at - split
   if n != 0
-    invoke write_piece(event, split, n) ?
-  invoke write_piece(event, at, 1) ?
-  write_data(..) ?
-  invoke write_piece(event, pos, 2) ?
+    invoke write_piece event split n ?
+  invoke write_piece event at 1 ?
+  write_data .. ?
+  invoke write_piece event pos 2 ?
   # An AVIO callback can write another packet before this outer cue finishes.
-  invoke live_index(ctx, current) ?
+  invoke live_index ctx current ?
   next = current + 1 & 0xffffffff
-  invoke publish_index(ctx, next) ?
+  invoke publish_index ctx next ?
   return
   skip:
-  warn_time(..) ?
+  warn_time .. ?

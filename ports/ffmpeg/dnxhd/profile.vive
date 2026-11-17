@@ -13,13 +13,13 @@ end
 
 fn dnxhd_frame_size(cid width height:word) -> size:word
   index = cid -% 1235
-  invoke dnxhd_frame_blocks(index) else hr
+  invoke dnxhd_frame_blocks index else hr
   guard 0 < index
   size = index <<% 12
   return
   hr:
   index = cid -% 1270
-  invoke dnxhr_packet_scale(index) ?
+  invoke dnxhr_packet_scale index ?
   value = (width +% 15 >> 4) *% (height +% 15 >> 4) *% index
   value = value / 255
   value = value +% 2048 & 0xfffff000

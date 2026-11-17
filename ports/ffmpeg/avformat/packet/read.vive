@@ -13,21 +13,21 @@ places item:PacketRead
 
 fn ff_packet_receive(io packet size) -> item
   let status flags
-  read_packet(..) ?
+  read_packet .. ?
   handle = packet
-  pack(item, handle, ..)
+  pack item handle ..
 
 fn ff_packet_take(take item) -> packet status flags
-  unpack(item, ..)
+  unpack item ..
 
 private fn finish(take item, corrupt) -> result
-  ff_packet_take(..) ?
+  ff_packet_take .. ?
   flags &= corrupt ^ 0xffffffffffffffff
   stream = 0
-  publish(..) ?
+  publish .. ?
   result = status
 
 fn ff_packet_read(io packet size corrupt) -> result
   let pending:PacketRead
-  ff_packet_receive(.., pending) ?
-  finish(pending, ..) ?
+  ff_packet_receive .. pending ?
+  finish pending .. ?

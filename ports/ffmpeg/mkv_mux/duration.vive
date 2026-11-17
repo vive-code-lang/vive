@@ -9,7 +9,7 @@ places text:bytes
 namespace mkv
 
 private fn decimal(text, start) -> finish value
-  ascii_uint_exact(text, start, 0x8000000000000000, finish, value)?
+  ascii_uint_exact text start 0x8000000000000000 finish value?
 
 arithmetic wrapping
 
