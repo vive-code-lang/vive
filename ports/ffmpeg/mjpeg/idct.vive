@@ -13,7 +13,9 @@ end
 
 places: word
 
-private fn jpeg_pixel(edit value, precision)
+namespace jpeg
+
+private fn pixel(edit value, precision)
   scale = Word(1) << (precision & 63)
   pixel = value +% (scale >> 1)
   if pixel < scale
@@ -30,13 +32,13 @@ arithmetic wrapping
 # Words 0..63 hold dequantized coefficients in natural order. The separable
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
-fn jpeg_idct_equation(edit block:owner, ac precision)
+fn idct_equation(edit block:owner, ac precision)
   round, shift = 2147483648, 32
   if ac == 0
     sum = block[0]?
     sum += 4
     sar(sum, sum, 3, 64)
-    invoke jpeg_pixel(sum, precision) ?
+    invoke pixel(sum, precision) ?
     i = 0
     fill:
     block[i] = sum
@@ -88,7 +90,7 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
         k += 1
       until k >= 8
       sar(sum, sum, shift, 64)
-      invoke jpeg_pixel(sum, precision) ?
+      invoke pixel(sum, precision) ?
       at = row << 3
       at += x
       block[at] = sum

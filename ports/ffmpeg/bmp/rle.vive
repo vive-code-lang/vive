@@ -9,13 +9,15 @@ places row:mutbytes
 
 # The original GetByteContext saturates at EOF. A missing escape or run value
 # reads as zero; the caller publishes the pixels written before a stream error.
-private fn bmp_rle_byte(src, edit pos value)
+namespace bmp
+
+private fn rle_byte(src, edit pos value)
   if pos < src.len
     read src[edit pos] u8(value)
     return
   value = 0
 
-private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
+private fn rle4_line(edit src, row, edit pos x move reason code)
   n = src.len
   width = row.len
   delta = value = op = 0
@@ -24,15 +26,15 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   guard pos < n else empty
   read src[edit pos] u8(code)
   if code == 0
-    bmp_rle_byte(.., op) ?
+    rle_byte(.., op) ?
     guard op == 0 -> newline, is_end
     is_end:
     guard op == 1 -> stop, is_skip
     is_skip:
     if op == 2
-      bmp_rle_byte(.., delta) ?
+      rle_byte(.., delta) ?
       x +%= delta
-      bmp_rle_byte(.., move) ?
+      rle_byte(.., move) ?
       reason = 11
       return
     guard x +% op <= width else short_copy
@@ -54,7 +56,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
     goto command
   end = x +% code
   guard end <= width +% 1 else long_run
-  bmp_rle_byte(..) ?
+  rle_byte(..) ?
   end = min(width, end)
   i = 0
   run_pixel:
@@ -89,7 +91,9 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
 
 # A short get_le32 consumes the tail and returns
 # zero. The 24-bit case in the original instead fetches three individual bytes.
-private fn bmp_rle_color(src, edit pos, unit, edit color)
+namespace bmp_rle
+
+private fn color(src, edit pos, unit, edit color)
   if unit != 1
     guard unit != 3 else triple
     n = src.len
@@ -100,19 +104,19 @@ private fn bmp_rle_color(src, edit pos, unit, edit color)
       return
     pos, color = n, 0
     return
-  bmp_rle_byte(src, edit pos, edit color)?
+  byte(src, edit pos, edit color)?
   return
   triple:
   next = 0
   static for field in [color, next]
-    bmp_rle_byte(src, edit pos, edit field)?
+    byte(src, edit pos, edit field)?
   next <<%= 8
   color |= next
-  bmp_rle_byte(src, edit pos, edit next)?
+  byte(src, edit pos, edit next)?
   next <<%= 16
   color |= next
 
-private fn bmp_rle_run(edit row, edit at, count unit big color)
+private fn run(edit row, edit at, count unit big color)
   if unit == 1
     byte_fill(edit row, at, count, color)?
     return
@@ -125,7 +129,7 @@ private fn bmp_rle_run(edit row, edit at, count unit big color)
     next:
     at +%= unit
 
-private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason code)
+private fn line(edit src, edit row, depth, edit big pos x move reason code)
   let rest copied
   if depth == 4
     bmp_rle4_line(..) ?
@@ -140,15 +144,15 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   read src[edit pos] u8(code)
   at = x *% unit
   if code == 0
-    bmp_rle_byte(.., op) ?
+    byte(.., op) ?
     guard op == 0 -> newline, is_end
     is_end:
     guard op == 1 -> stop, is_skip
     is_skip:
     if op == 2
-      bmp_rle_byte(.., count) ?
+      byte(.., count) ?
       x +%= count
-      bmp_rle_byte(.., move) ?
+      byte(.., move) ?
       guard x < width else invalid_skip
       reason = 11
       return
@@ -178,8 +182,8 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
     pos = min(n, next)
     goto command
   guard at +% code *% unit <= capacity else command
-  bmp_rle_color(..) ?
-  bmp_rle_run(row, at, code, ..) ?
+  color(..) ?
+  run(row, at, code, ..) ?
   x +%= code
   goto command
   newline:
@@ -201,7 +205,9 @@ arithmetic wrapping
 
 # An EOF or malformed RLE command ends decoding, preserving the partial frame
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
-fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at width height signed_height comp depth big) -> diagnostic consumed column line run published_first published_pitch
+namespace bmp
+
+fn decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at width height signed_height comp depth big) -> diagnostic consumed column line run published_first published_pitch
   initial, step = first, pitch
   left = prefix.len
   n = src.len
@@ -226,10 +232,10 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   at = first + at
   move = 0
   if at < left
-    bmp_rle_line(src, prefix[at,span], ..) ?
+    rle_line(src, prefix[at,span], ..) ?
     goto step
   at -= suffix_at
-  bmp_rle_line(src, suffix[at,span], ..) ?
+  rle_line(src, suffix[at,span], ..) ?
   step:
   guard reason >= 10 else publish
   guard move <= y else beyond

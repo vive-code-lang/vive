@@ -7,7 +7,9 @@ places src:bytes
 
 # H.264 section 9.2. The trie returns a symbol after consuming exactly its
 # codeword. The reserved edge rejects a bit pattern with no VLC assignment.
-private fn cavlc_symbol(src, edit pos, limit group) -> symbol
+namespace cavlc
+
+private fn symbol(src, edit pos, limit group) -> symbol
   node = cavlc_root[group]
   width = 1
   repeat
@@ -21,7 +23,7 @@ private fn cavlc_symbol(src, edit pos, limit group) -> symbol
   symbol = node -% 32768
 
 # nC selects columns of Table 9-5; the two chroma DC contexts are -1/-2.
-private fn cavlc_group(nc maximum) -> group
+private fn group(nc maximum) -> group
   match maximum
     4 =>
       guard nc == 0xffffffffffffffff
@@ -38,7 +40,7 @@ private fn cavlc_group(nc maximum) -> group
 
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
-private fn cavlc_level(src, edit pos, limit, edit suffix, first) -> level
+private fn level(src, edit pos, limit, edit suffix, first) -> level
   cap = 28
   prefix = h264_prefix(src, edit pos, limit, cap)?
   width = suffix
@@ -71,7 +73,7 @@ private fn cavlc_level(src, edit pos, limit, edit suffix, first) -> level
 arithmetic wrapping
 
 # A 4-bit scan position per nonzero coefficient fits in a single word.
-private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
+private fn positions(src, edit pos, limit maximum total) -> positions
   zeros = 0
   if total != maximum
     group = total + 5
@@ -82,7 +84,7 @@ private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
     group = total + 23
     zeros_code:
     drop(zeros)
-    zeros = cavlc_symbol(src, edit pos, limit, group)?
+    zeros = symbol(src, edit pos, limit, group)?
     index = maximum - total
     guard zeros <= index
   index = total + zeros - 1
@@ -97,7 +99,7 @@ private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
       group = min(zeros, 7)
       group += 30
       drop(run)
-      run = cavlc_symbol(src, edit pos, limit, group)?
+      run = symbol(src, edit pos, limit, group)?
       guard run <= zeros
       zeros -= run
     index = index - 1 - run
@@ -106,7 +108,7 @@ private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
 
 # At most sixteen calls hold one level apiece. No output becomes visible
 # before every level, total_zeros and run_before code has been checked.
-private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, edit block:mutbytes) -> positions
+private fn levels(src, edit pos, limit maximum total ones i, edit suffix, edit block:mutbytes) -> positions
   if i != total
     if i < ones
       width = 1
@@ -116,14 +118,14 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, 
     first = 0
     if i == ones
       select.lt(first, ones, 3, 2, 0)
-    level = cavlc_level(src, edit pos, limit, edit suffix, first)?
+    level = level(src, edit pos, limit, edit suffix, first)?
     descend:
     nexti = i + 1
-    packed = cavlc_levels(src, edit pos, limit, maximum, total, ones, nexti, edit suffix, edit block)?
+    packed = levels(src, edit pos, limit, maximum, total, ones, nexti, edit suffix, edit block)?
     offset = ((packed >> (i << 2) & 15) << 2) + 4
     block.u32le[offset] = (level & 0xffffffff)
     return packed
-  packed = cavlc_positions(src, edit pos, limit, maximum, total)?
+  packed = positions(src, edit pos, limit, maximum, total)?
   block.u32le[0] = total
   clear = 4
   repeat
@@ -132,6 +134,8 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, 
   positions = packed
 
 arithmetic checked
+
+namespace
 
 fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
   h264_bit_window(src, start, limit)?

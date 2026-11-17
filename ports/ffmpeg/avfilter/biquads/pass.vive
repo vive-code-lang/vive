@@ -124,7 +124,9 @@ fn zdf_taps(edit a, big, edit g k:f64)
   a2 = g * a1
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
 
-fn biquad_equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
+namespace biquad
+
+fn equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
   let one gain alpha trig feedback feedforward middle a0 a2 b0 b2:f64
   static for field in [a, b]
     n = field.len
@@ -144,7 +146,7 @@ fn biquad_equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
   coefficients(edit a, big, edit a0, edit middle, edit a2)?
   coefficients(edit b, big, edit b0, edit middle, edit b2)?
 
-fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
+fn equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
   let g q gain one zero k mid:f64
   static for field in [a, m]
     n = field.len
@@ -163,7 +165,7 @@ fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
   coefficients(edit m, big, edit one, edit mid, edit zero)?
 
 # Shapes select lowpass, highpass, peak bandpass, skirt bandpass, bandreject, or allpass.
-fn biquad_pass_zdf(edit a m:mutbytes, shape tangent quality big)
+fn pass_zdf(edit a m:mutbytes, shape tangent quality big)
   let g q k one m0 m1 m2:f64
   static for field in [a, m]
     n = field.len

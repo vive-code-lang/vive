@@ -76,7 +76,9 @@ private fn vertical_u8(src, at stride) -> raw a b
   biased_u8_six(.., ca, cb, raw) ?
   a, b = ca, cb
 
-fn qpel_u8_axis(src, dst, val at, stride side phase step)
+namespace qpel_u8
+
+fn axis(src, dst, val at, stride side phase step)
   let raw b value
   di = y = 0
   repeat
@@ -107,7 +109,7 @@ fn qpel_u8_axis(src, dst, val at, stride side phase step)
 
 # Both quarter coordinates are odd. The vertical filter can move one column
 # right, and the horizontal filter one row down, before their rounded mean.
-fn qpel_u8_corners(src, dst, at stride side x y)
+fn corners(src, dst, at stride side x y)
   let a b t u value
   hy = at + stride
   select.eq(hy, y, 3, hy, at)
@@ -139,6 +141,8 @@ arithmetic checked
 
 # Recreate the caller's original signed 32-bit intermediate workspace. Bias
 # each of two separate lanes into unsigned order before restoring its sign.
+namespace
+
 private fn signed_u32_pair(val raw) -> out
   x = raw & 0xffffffff
   return ((((x << 16) | x) & 0x0000ffff0000ffff) + 0x7ffff0007ffff000) ^ 0x8000000080000000

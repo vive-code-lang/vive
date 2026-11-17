@@ -3,7 +3,9 @@ places: word
 # A pass returns 0 for no pixel writes, 1 for a delta, and 2 when it replaces
 # every pixel. A dry pass validates the selected row commands without touching the frame.
 # The host applies an admitted immutable packet to the same dimensions.
-fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint) -> out
+namespace qtrle
+
+fn rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint) -> out
   static for field in [width, height]
     guard 1 <= field, field <= 0x7fffffff
   guard paint <= 1
@@ -137,11 +139,11 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
 
 # Standalone callers can update an existing plane atomically with this entry.
 # The FFmpeg adapter uses the same two passes around its refcounted allocation.
-fn qtrle_rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped) -> out
+fn rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped) -> out
   paint = 0
-  qtrle_rgb24_pass(.., kind) ?
+  rgb24_pass(.., kind) ?
   if kind != 0
     paint = 1
-    qtrle_rgb24_pass(..) ?
+    rgb24_pass(..) ?
     return
   return 0

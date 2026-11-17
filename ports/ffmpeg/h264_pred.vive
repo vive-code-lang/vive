@@ -19,7 +19,9 @@ private fn pred_write(plane, at unit val)
 arithmetic wrapping
 
 # Admit rows of width bytes without first forming (rows-1)*abs(stride).
-private fn pred_rows(plane:bytes, start stride rows width)
+namespace pred
+
+private fn rows(plane:bytes, start stride rows width)
   n = plane.len
   guard n >= width
   n -= width
@@ -32,7 +34,7 @@ private fn pred_rows(plane:bytes, start stride rows width)
     select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
     guard (room / last) >= pitch
 
-private fn pred_sum(plane:bytes, start step side unit) -> sum
+private fn sum(plane:bytes, start step side unit) -> sum
   let v
   total, i, at = 0, 0, start
   repeat
@@ -46,7 +48,7 @@ private fn pred_sum(plane:bytes, start step side unit) -> sum
 
 # Fill or copy one predicted row. A four-byte row uses one u32; all longer
 # rows are whole u64 elements. Packed accesses allow unaligned addresses.
-private fn pred_row(plane, dest top width pattern copy)
+private fn row(plane, dest top width pattern copy)
   pos, src = dest, top
   if width == 4
     v = if copy == 1 then plane.u32le[src] else pattern & 0xffffffff
@@ -61,7 +63,7 @@ private fn pred_row(plane, dest top width pattern copy)
       field += 8
   until off >= width
 
-private fn pred_gradient(plane:bytes, center step unit radius) -> slope
+private fn gradient(plane:bytes, center step unit radius) -> slope
   let lo
   total, k = 0, 1
   repeat
@@ -84,16 +86,16 @@ private fn pred_gradient(plane:bytes, center step unit radius) -> slope
 
 arithmetic checked
 
-private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
+private fn plane(edit plane, origin top left stride unit depth cols rows)
   pixel_step = unit
   rx = cols >> 1
   ry = rows >> 1
   hx = rx -% 1
   vy = ry -% 1
   at = unit *% hx +% top
-  h = pred_gradient(plane, at, pixel_step, unit, rx)?
+  h = gradient(plane, at, pixel_step, unit, rx)?
   at = stride *% vy +% left
-  v = pred_gradient(plane, at, stride, unit, ry)?
+  v = gradient(plane, at, stride, unit, ry)?
   at = cols -% 1
   at = unit *% at +% top
   pred_read(.., hi) ?
@@ -131,7 +133,7 @@ end
 
 arithmetic wrapping
 
-private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) -> u t l
+private fn layout_grid(plane:bytes, origin stride depth cols rows edges) -> u t l
   guard 14 >= depth
   bit = 1 << depth
   bit &= 0x5700
@@ -142,7 +144,7 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   guard pitch >= width
   guard unit - 1 & pitch == 0
-  pred_rows(plane, origin, stride, rows, width)?
+  rows(plane, origin, stride, rows, width)?
   left = top = origin
   guard edges & 1 != 0 else left_edge
   if stride < 0x8000000000000000
@@ -160,17 +162,19 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   if edges & 2
     guard origin >= unit
     left = origin - unit
-    pred_rows(plane, left, stride, rows, unit)?
+    rows(plane, left, stride, rows, unit)?
   return unit, top, left
 
-private fn pred_layout(plane:bytes, origin stride depth side edges) -> u t l
+private fn layout(plane:bytes, origin stride depth side edges) -> u t l
   rows = side
-  u, t, l = pred_layout_grid(plane, origin, stride, depth, side, rows, edges)?
+  u, t, l = layout_grid(plane, origin, stride, depth, side, rows, edges)?
 
 arithmetic checked
 
 # Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
 # origin is the offset of the first destination sample in the admitted plane.
+namespace
+
 fn h264_pred_square(edit plane, origin stride depth side mode) -> out
   let unit top
   if side != 16

@@ -6,7 +6,9 @@ places input:bytes
 
 # The AV1 size field contains at most eight seven-bit groups. The eighth
 # contributes its payload bits even when its continuation bit is set.
-fn av1_obu_payload_size(input, at) -> value next
+namespace av1
+
+fn obu_payload_size(input, at) -> value next
   octet = input[at]
   pos = at +% 1
   if octet < 0x80
@@ -24,7 +26,7 @@ fn av1_obu_payload_size(input, at) -> value next
   return acc, pos
 
 # The returned interval is one AV1 OBU in the input, including its header.
-fn av1_obu_header(input) -> total start payload kind temporal spatial
+fn obu_header(input) -> total start payload kind temporal spatial
   let size after
   n = input.len
   header = input[0]
@@ -40,7 +42,7 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial
     payload = n -% pos
     total = n
     goto fields
-  size, after = av1_obu_payload_size(input, pos)?
+  size, after = obu_payload_size(input, pos)?
   guard size <= (n -% after)
   start, payload = after, size
   total = after +% size
@@ -52,12 +54,12 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial
 
 # A raw packet or probe may contain only the header. Its declared span
 # includes the payload even when that payload has yet to arrive.
-fn av1_sized_obu_header(input) -> span payload kind
+fn sized_obu_header(input) -> span payload kind
   let start size
   header = input[0]
   guard header & 0x82 == 2
   pos = if header & 4 == 0 then 1 else 2
-  size, start = av1_obu_payload_size(input, pos)?
+  size, start = obu_payload_size(input, pos)?
   total = start +% size
   guard total <= 0x7fffffff
   span, payload = total, size

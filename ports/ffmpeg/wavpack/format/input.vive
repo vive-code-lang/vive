@@ -131,7 +131,9 @@ private fn inspect(h offset first samples invalid) -> status
   invoke diagnostic(h, 3, 0) ?
   status = invalid
 
-fn wv_file_open(h eof invalid unsupported external unknown) -> status
+namespace wv
+
+fn file_open(h eof invalid unsupported external unknown) -> status
   let item, pos size samples flags pts total version end tag present mark seekable count channels mask scan
   headers:
   rc = next_header(h, eof, invalid, unsupported)?
@@ -145,7 +147,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   pack(item, identity)
   drop(rc)
   on fail goto abandoned
-  wv_file_needs_metadata(flags, 0, scan)?
+  file_needs_metadata(flags, 0, scan)?
   if scan == 0
     kind, off = 2, 0
     goto stream_parameters
@@ -192,7 +194,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   external_result:
   status = external
 
-fn wv_file_read(h eof invalid unsupported external) -> status
+fn file_read(h eof invalid unsupported external) -> status
   let item, pos size samples flags pts total version off now tag
   saved(..) ?
   guard present != 0 else first
@@ -256,7 +258,7 @@ fn wv_file_read(h eof invalid unsupported external) -> status
   external_result:
   status = external
 
-fn wv_file_close(h)
+fn file_close(h)
   let present end seekable, item
   saved(..) ?
   if present

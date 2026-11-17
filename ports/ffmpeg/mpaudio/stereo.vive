@@ -19,13 +19,15 @@ end
 
 places: word
 
-private fn stereo_get(src:bytes, edit at, big)
+namespace stereo
+
+private fn get(src:bytes, edit at, big)
   if !big
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
-private fn stereo_put(dst:mutbytes, at big x)
+private fn put(dst:mutbytes, at big x)
   bits = x & 0xffffffff
   if !big
     dst.u32le[at] = bits
@@ -34,32 +36,32 @@ private fn stereo_put(dst:mutbytes, at big x)
 
 # FFmpeg MULLx first casts its input to signed 32 bits. The fixed
 # intensity and normalization coefficients are nonnegative Q23 words.
-private fn stereo_q23(edit x, coeff)
+private fn q23(edit x, coeff)
   sar(x, x, 0, 32)
   x = x *% coeff >> 23 & 0xffffffff
 
 places left right:mutbytes
 
-private fn stereo_ms(edit left right, normalized big)
+private fn ms(edit left right, normalized big)
   end = left.len
   at, coeff = 0, 0x5a827a
   repeat
     y = x = at
-    stereo_get(left, edit x, big)?
-    stereo_get(right, edit y, big)?
+    get(left, edit x, big)?
+    get(right, edit y, big)?
     sum = x +% y
     diff = x -% y
     if normalized != 0
-      stereo_q23(edit sum, coeff)?
-      stereo_q23(edit diff, coeff)?
-    stereo_put(left, at, big, sum)?
-    stereo_put(right, at, big, diff)?
+      q23(edit sum, coeff)?
+      q23(edit diff, coeff)?
+    put(left, at, big, sum)?
+    put(right, at, big, diff)?
     at +%= 4
   until at >= end
 
 # A nonzero right-channel line permanently closes this short window's
 # intensity region. An out-of-range scale factor skips only its own band.
-private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops intensity)
+private fn band(edit left right, sf lsf compress mode big bit, edit stops intensity)
   end = right.len
   guard stops & bit == 0 else fallback
   at = 0
@@ -88,18 +90,18 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
   at = 0
   intensity_line:
   x = at
-  stereo_get(left, edit x, big)?
+  get(left, edit x, big)?
   y = x
-  stereo_q23(edit x, leftGain)?
-  stereo_q23(edit y, rightGain)?
-  stereo_put(left, at, big, x)?
-  stereo_put(right, at, big, y)?
+  q23(edit x, leftGain)?
+  q23(edit y, rightGain)?
+  put(left, at, big, x)?
+  put(right, at, big, y)?
   at +%= 4
   guard at < end -> intensity_line, done
   fallback:
   guard mode & 2 != 0 else done
   normalized = 1
-  stereo_ms(edit left, edit right, normalized, big)?
+  ms(edit left, edit right, normalized, big)?
   done:
 
 arithmetic wrapping
@@ -107,6 +109,8 @@ arithmetic wrapping
 # The right granule supplies the two channels' band geometry and intensity
 # scale factors. Both 576-word native S32 spectra are mutable and distinct.
 # The result counts the lines whose right-hand value was intensity-derived.
+namespace
+
 fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compress mode big) -> intensityLines
   guard rate <= 8, block <= 3, mixed <= 1, lsf <= 1
   select.eq(max, lsf, 0, 15, 511)

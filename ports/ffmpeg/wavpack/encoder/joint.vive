@@ -10,7 +10,9 @@ arithmetic wrapping
 
 # A joint search preserves the two input planes, storing the wrapped
 # left-right difference and right + floor(difference/2) in separate planes.
-fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
+namespace wv
+
+fn joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
   let l r
   guard samples <= 0x1fffffff
   size = samples << 2
@@ -29,13 +31,13 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
     drop l, r
     at += 4
 
-fn wv_prepare_joint(job left right samples invalid nomem) -> code
+fn prepare_joint(job left right samples invalid nomem) -> code
   guard samples <= 0x1fffffff else refused
   bytes = samples << 2
-  status = wv_fit_work_plane(left, bytes, invalid, nomem)?
+  status = fit_work_plane(left, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
-  status = wv_fit_work_plane(right, bytes, invalid, nomem)?
+  status = fit_work_plane(right, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
   transform(..) else refused

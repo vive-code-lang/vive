@@ -101,8 +101,10 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     section_write(edit cache, tmp, big, s, w3)?
 
 signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big)
-fn biquad_section_f64: section_signature
+namespace biquad_section
+
+fn f64: section_signature
   section_row(.., 0) ?
 
-fn biquad_section_f32: section_signature
+fn f32: section_signature
   section_row(.., 1) ?

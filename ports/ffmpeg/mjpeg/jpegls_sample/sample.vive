@@ -10,13 +10,15 @@ extern c interruption_error(job exponent) -> errval = ff_vive_jls_interrupt
 
 arithmetic wrapping
 
-fn jls_sample_layout(channels bits width stride) -> size
+namespace jls
+
+fn sample_layout(channels bits width stride) -> size
   guard channels == 3, 2 <= bits, bits <= 8, 0 < width, width <= 0x5555555555555555
   n = width * 3
   guard n <= stride
   size = n
 
-private fn jls_gradient(a b near t1 t2 t3) -> value
+private fn gradient(a b near t1 t2 t3) -> value
   if a < b
     distance = b - a
     negative = 1
@@ -31,7 +33,7 @@ private fn jls_gradient(a b near t1 t2 t3) -> value
     return (if !negative then level else 0 - level)
   value = 0
 
-private fn jls_color_context(left above diagonal right shift near t1 t2 t3) -> ctx pred
+private fn color_context(left above diagonal right shift near t1 t2 t3) -> ctx pred
   let q0 q1 q2
   a = left >> shift
   a &= 255
@@ -42,7 +44,7 @@ private fn jls_color_context(left above diagonal right shift near t1 t2 t3) -> c
   d = right >> shift
   d &= 255
   static for (source, target, value) in [(q0, d, b), (q1, b, c), (q2, c, a)]
-    source = jls_gradient(target, value, near, t1, t2, t3)?
+    source = gradient(target, value, near, t1, t2, t3)?
   value = q0 * 81
   value += q1 * 9
   ctx = value + q2
@@ -59,12 +61,12 @@ private fn jls_color_context(left above diagonal right shift near t1 t2 t3) -> c
   pred = a + b - c
 
 
-private fn jls_clip(value maxval) -> out
+private fn clip(value maxval) -> out
   if value >= 0x8000000000000000 return 0
   if value > maxval return maxval
   return value
 
-private fn jls_reconstruct(pred error near maxval span) -> out
+private fn reconstruct(pred error near maxval span) -> out
   value = pred + error
   if value + near >= 0x8000000000000000
     value += span
@@ -75,9 +77,9 @@ private fn jls_reconstruct(pred error near maxval span) -> out
   wrap_high:
   value -= span
   clip:
-  jls_clip(..) ?
+  clip(..) ?
 
-private fn jls_regular_sample(job ctx pred near maxval span) -> out
+private fn regular_sample(job ctx pred near maxval span) -> out
   if ctx < 0x8000000000000000
     q, sign = ctx, 0
     goto read
@@ -92,12 +94,12 @@ private fn jls_regular_sample(job ctx pred near maxval span) -> out
   estimate = pred - bias
   error = 0 - decoded
   clip:
-  jls_clip(estimate, maxval, base)?
-  out = jls_reconstruct(base, error, near, maxval, span)?
+  clip(estimate, maxval, base)?
+  out = reconstruct(base, error, near, maxval, span)?
 
 arithmetic checked
 
-private fn jls_run_exponent(index) -> exponent
+private fn run_exponent(index) -> exponent
   if index < 16
     return index >> 2
   if index < 24
@@ -106,12 +108,12 @@ private fn jls_run_exponent(index) -> exponent
 
 arithmetic wrapping
 
-private fn jls_run_length(job room, edit index) -> count
+private fn run_length(job room, edit index) -> count
   let exponent bit tail
   done = 0
   symbol:
   invoke entropy_bits(job, 1, bit) ?
-  jls_run_exponent(..) ?
+  run_exponent(..) ?
   if bit != 0
     step = 1 << exponent
     guard step <= (room - done) else through_end
@@ -130,18 +132,18 @@ private fn jls_run_length(job room, edit index) -> count
   finish:
   count = done
 
-private fn jls_interrupt_sample(job left above shift exponent near maxval span) -> out
+private fn interrupt_sample(job left above shift exponent near maxval span) -> out
   a = left >> shift
   a &= 255
   b = above >> shift
   b &= 255
   interruption_error(.., decoded) ?
   error = if b < a then 0 - decoded else decoded
-  out = jls_reconstruct(b, error, near, maxval, span)?
+  out = reconstruct(b, error, near, maxval, span)?
 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
-fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
+fn sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
   let q0 q1 q2 p0 p1 p2 x y z exponent
   n = dst.len
   index, at = prior_index, 0
@@ -162,14 +164,14 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
   right = above
   contexts:
   static for (offset, source, target) in [(0, q0, p0), (8, q1, p1), (16, q2, p2)]
-    jls_color_context(left, above, diagonal, right, offset, .., source, target) ?
+    color_context(left, above, diagonal, right, offset, .., source, target) ?
   if q0 | q1 | q2
     static for (source, target, value) in [(x, q0, p0), (y, q1, p1), (z, q2, p2)]
-      source = jls_regular_sample(job, target, value, near, maxval, span)?
+      source = regular_sample(job, target, value, near, maxval, span)?
     goto store
   rest = n - at
   divmod(room, rest, rest, 3) ?
-  count = jls_run_length(job, room, edit index)?
+  count = run_length(job, room, edit index)?
   end = count * 3
   drop(count)
   end = at + end
@@ -177,9 +179,9 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
     write dst[edit at] u24le(left)
   guard at < n else finish
   above = last.u24le[at]
-  jls_run_exponent(..) ?
+  run_exponent(..) ?
   static for (offset, source) in [(0, x), (8, y), (16, z)]
-    jls_interrupt_sample(job, left, above, offset, .., source) ?
+    interrupt_sample(job, left, above, offset, .., source) ?
   drop(exponent)
   guard index != 0 else store
   index -= 1

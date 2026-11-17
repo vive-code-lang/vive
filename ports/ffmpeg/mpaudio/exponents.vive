@@ -17,7 +17,9 @@ arithmetic wrapping
 
 # The band widths are positive. Each exponent is a native signed 16-bit
 # result, replicated once per spectral line in this band and window.
-private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
+namespace mp3
+
+private fn exp_repeat(dst:mutbytes, edit pos count value, big)
   value &= 65535
   guard big == 0 else large
   little:
@@ -33,7 +35,7 @@ private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
 # gain is FFmpeg's adjusted global gain, including its possible MS-only
 # -2 adjustment. The ranges below admit -2..255 as a signed word. With a
 # mixed short block the long prefix covers 36 lines, or 72 at 8 kHz.
-fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale, pre g0 g1 g2 big) -> written
+fn exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale, pre g0 g1 g2 big) -> written
   guard rate <= 8, block <= 3, mixed <= 1
   n = gain + 2
   guard n <= 257, scale <= 1, pre <= 1
@@ -67,7 +69,7 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale,
     width = stop - last
     width <<= 1
     last = stop
-    mp3_exp_repeat(dst, edit pos, edit width, edit exponent, big)?
+    exp_repeat(dst, edit pos, edit width, edit exponent, big)?
     band += 1
     idx += 1
   short_row:
@@ -85,7 +87,7 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale,
       val <<= scale
       exponent = gain - subgain - val
       run = width
-      mp3_exp_repeat(dst, edit pos, edit run, edit exponent, big)?
+      exp_repeat(dst, edit pos, edit run, edit exponent, big)?
       idx += 1
       window += 1
     until window >= 3

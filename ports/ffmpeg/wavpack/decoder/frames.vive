@@ -49,7 +49,9 @@ private fn failed_progress(h)
       wait_previous(..) ?
     signal_current(..) ?
 
-fn wv_receive(job, packet:bytes, declared invalid external) -> result
+namespace wv
+
+fn receive(job, packet:bytes, declared invalid external) -> result
   let frame:WavPackFrame, extent valid rc coded channels pending
   total = packet.len
   if declared == total
@@ -69,7 +71,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   guard 32 < left else finish
   offset = pos +% 4
   bytes.read(field, packet, offset, u32le) else aborted
-  wv_block_extent(field, left, extent, valid) else aborted
+  block_extent(field, left, extent, valid) else aborted
   offset = pos +% 20
   guard valid == 1 else bad_size
   decode_block(job, .., rc) else aborted
@@ -115,7 +117,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
 
 # Each channel is planar. The block can contain one or two coded planes, and
 # false stereo still writes a complete second plane when duplicating the first.
-fn wv_plane_extent(samples width stereo left right)
+fn plane_extent(samples width stereo left right)
   guard samples <= 150000
   if width != 2
     guard width == 4
@@ -126,7 +128,7 @@ fn wv_plane_extent(samples width stereo left right)
 
 # Preserve the logical packet length separately from FFmpeg's physical
 # lookahead. A raw packet without an AVBufferRef has no promised padding.
-fn wv_packet_view(declared data buffered offset capacity padding) -> logical physical
+fn packet_view(declared data buffered offset capacity padding) -> logical physical
   guard declared <= 0x7fffffff, data != 0 else empty
   size = declared
   extent = size

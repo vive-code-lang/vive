@@ -99,7 +99,9 @@ private fn expand20(edit sample)
   sample <<%= 12
   sample ^= low
 
-private fn lxf_plane(src:bytes, edit dst:mutbytes, big) -> out
+namespace lxf
+
+private fn plane(src:bytes, edit dst:mutbytes, big) -> out
   length = src.len
   divmod(count, remain, length, 5) ?
   guard remain == 0
@@ -131,10 +133,10 @@ private fn lxf_plane(src:bytes, edit dst:mutbytes, big) -> out
   return written
 
 signature decode_signature(src:bytes, edit dst:mutbytes) -> out
-fn lxf_decode_l: decode_signature
+fn decode_l: decode_signature
   big = 0
-  lxf_plane(..) ?
+  plane(..) ?
 
-fn lxf_decode_b: decode_signature
+fn decode_b: decode_signature
   big = 1
-  out = lxf_plane(src, edit dst, big)?
+  out = plane(src, edit dst, big)?

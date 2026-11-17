@@ -9,7 +9,9 @@ arithmetic wrapping
 # Fixed u32le record: version, micro, coder, colorspace, depth, chroma,
 # hs, vs, alpha, columns-1, rows-1, table count, eight context counts,
 # error detection, intra. Geometry comes from the container.
-private fn ffv3_config_shape(cfg:bytes, width height)
+namespace ffv3
+
+private fn config_shape(cfg:bytes, width height)
   v = cfg.u32le[0]
   guard v == 3
   v = cfg.u32le[4]
@@ -37,7 +39,7 @@ private fn ffv3_config_shape(cfg:bytes, width height)
 places defs src:bytes
 places dst rc:mutbytes
 
-private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder)
+private fn transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder)
   if coder == 2
     i, signed, bank = 1, 1, 0
     while i != 256
@@ -51,7 +53,7 @@ private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes
 
 # The per-state probability banks used when coding nondefault initial states
 # begin at 64, one 32-byte bank per column of a context.
-private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write off size)
+private fn initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write off size)
   n = initial.len
   guard off <= n
   n -= off
@@ -83,7 +85,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     val = pred + diff & 255
     write initial[edit at] u8(val)
 
-fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
+fn config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
   let stop
   guard write <= 1
   fill, size = 128, 1088
@@ -109,13 +111,13 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
     if off == 8
       coder = cfg.u32le[off]
       guard coder <= 2
-      ffv3_transitions_io(src, edit dst, edit rc, defs, edit state, edit trans, write, coder)?
+      transitions_io(src, edit dst, edit rc, defs, edit state, edit trans, write, coder)?
     off += 4
-  ffv3_config_shape(cfg, width, height)?
+  config_shape(cfg, width, height)?
   count = cfg.u32le[44]
   model = 0
   while model != count
-    contexts = ffv3_quant_io(src, edit dst, edit rc, defs, edit state, qs, write, model)?
+    contexts = quant_io(src, edit dst, edit rc, defs, edit state, qs, write, model)?
     cfg.u32le[(model << 2) + 48] = contexts
     drop(contexts)
     model += 1
@@ -124,7 +126,7 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
     pos = (model << 2) + 48
     size = cfg.u32le[pos]
     size <<= 5
-    ffv3_initial_io(src, edit dst, edit rc, defs, edit state, edit initial, write, init_at, size)?
+    initial_io(src, edit dst, edit rc, defs, edit state, edit initial, write, init_at, size)?
     init_at += size
     model += 1
   kind, off = 0, 80

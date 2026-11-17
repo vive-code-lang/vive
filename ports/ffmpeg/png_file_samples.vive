@@ -5,7 +5,9 @@ end
 
 places: word
 
-fn png_file_bits(layout) -> bits
+namespace png_file
+
+fn bits(layout) -> bits
   depth = layout >> 8
   color = layout & 255
   channels = color
@@ -25,7 +27,7 @@ fn png_file_bits(layout) -> bits
 
 # Extract one grayscale or palette sample. Packed rows restart at bit zero
 # for every pass scanline; unused bits after the final sample are ignored.
-private fn png_file_sample(row:bytes, bit depth) -> sample
+private fn sample(row:bytes, bit depth) -> sample
   at = bit >> 3
   if depth == 16
     return row.u16be[at]
@@ -35,7 +37,7 @@ private fn png_file_sample(row:bytes, bit depth) -> sample
 
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.
-fn png_file_key(trans:bytes, layout ffmpeg) -> key
+fn key(trans:bytes, layout ffmpeg) -> key
   guard trans.len != 0 else opaque
   color = layout & 255
   guard color != 3 else opaque
@@ -64,27 +66,27 @@ fn png_file_key(trans:bytes, layout ffmpeg) -> key
   key = 0xffffffffffffffff
 
 # The gray/alpha conversion rounds the high byte and saturates pure white.
-private fn png_file_narrow(edit sample)
+private fn narrow(edit sample)
   sample = sample +% 128 >> 8
   sample = min(sample, 255)
 
 # Full-resolution RGB48/RGBA64 to RGBA8 in FFmpeg 8.1.1 passes through
 # 15-bit luma/chroma. Keep both fixed-point roundings at their source
 # positions. Y is studio-range BT.601; U and V below have zero center.
-private fn png_file_clip_rgb(edit channel)
+private fn clip_rgb(edit channel)
   negative = channel >> 63
   channel >>= 20
   channel = min(channel, 255)
   select.eq(channel, negative, 0, channel, 0)
 
-private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
+private fn rgb16(row:bytes, edit at, color key) -> pixel
   static for field in [r, g]
     read row[edit at] u16be(field)
   b = row.u16be[at]
   if color == 6
     at +%= 2
     a = row.u16be[at]
-    png_file_narrow(edit a)?
+    narrow(edit a)?
     goto convert
   t = ((r <<% 16) +% g <<% 16) +% b
   select.eq(a, t, key, 0, 255)
@@ -107,14 +109,14 @@ private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   gs -%= v *% 6660
   bs = u *% 16525 +% y
   static for field in [rs, gs, bs]
-    png_file_clip_rgb(edit field)?
+    clip_rgb(edit field)?
   static for field in [gs, bs]
     rs <<%= 8
     rs +%= field
   rs <<%= 8
   pixel = rs +% a
 
-fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
+fn pixel(row pal trans:bytes, bit layout key) -> pixel
   at = bit >> 3
   if layout == 0x0806
     return row.u32be[at]
@@ -126,9 +128,9 @@ fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
   color = layout & 255
   if color != 2
     guard color == 6 else sample
-  return png_file_rgb16(row, edit at, color, key)?
+  return rgb16(row, edit at, color, key)?
   sample:
-  raw = png_file_sample(row, bit, depth)?
+  raw = sample(row, bit, depth)?
   if color == 3
     at = raw *% 3
     if try bytes.read(rgb, pal, at, u24be)
@@ -143,14 +145,14 @@ fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
     goto emit
   if color == 4
     at = bit +% depth
-    alpha = png_file_sample(row, at, depth)?
+    alpha = sample(row, at, depth)?
     guard depth == 16 else gray
-    png_file_narrow(edit alpha)?
+    narrow(edit alpha)?
     goto gray
   select.eq(alpha, raw, key, 0, 255)
   gray:
   if depth == 16
-    png_file_narrow(edit raw)?
+    narrow(edit raw)?
     goto repeat_gray
   size = (1 <<% depth) -% 1
   raw *%= 255 / size

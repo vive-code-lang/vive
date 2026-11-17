@@ -51,7 +51,9 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
 
 # The first slice begins with a key bit at fixed probability 128 even when
 # the subsequent header and residuals use a custom transition table.
-fn ffv3_key(src, edit dst rc, write key) -> actual
+namespace ffv3
+
+fn key(src, edit dst rc, write key) -> actual
   let v
   p = 128
   if write == 0
@@ -63,7 +65,7 @@ fn ffv3_key(src, edit dst rc, write key) -> actual
 # The RAC decoder reads one byte beyond the last encoded byte. Version 3
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
-fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
+fn body_start(src, edit dst rc, cfg, write) -> pos
   if cfg.u32le[8] != 0
     return 0
   micro = cfg.u32le[4]
@@ -82,7 +84,7 @@ fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
 
 arithmetic checked
 
-fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
+fn body_end(src, edit dst rc, cfg, write bits payload) -> size
   if cfg.u32le[8] != 0
     if write != 0
       term = 1

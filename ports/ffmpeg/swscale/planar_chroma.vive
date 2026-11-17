@@ -138,7 +138,9 @@ arithmetic wrapping
 
 # The inverse matrix and chroma siting are independent. Each axis carries
 # its physical source phase, including a shifted axis with equal dimensions.
-fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
+namespace sws
+
+fn chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
   let xp, yp, xs, vstep, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
   n = w & 1
   select.eq(dw, n, 0, cw, w)
@@ -147,20 +149,20 @@ fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range 
   select.eq(hs, sub, 2, 0, 1)
   vsamp = sub == 0
   direction = 1
-  sws_chroma_position(location, hs, direction, xp)?
+  chroma_position(location, hs, direction, xp)?
   direction = 0
-  sws_chroma_position(location, vsamp, direction, yp)?
-  sws_resize_step(cw, dw, xs)?
-  sws_resize_step(ch, h, vstep)?
-  sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
+  chroma_position(location, vsamp, direction, yp)?
+  resize_step(cw, dw, xs)?
+  resize_step(ch, h, vstep)?
+  yuv_matrix(.., rv, bu, gu, gv, off) ?
   mode, unit = 2, 16384
   phase = xp << 9
   phase = xs - phase
-  sws_axis_phase(cw, dw, xs, .., xplan, px, nx) ?
+  axis_phase(cw, dw, xs, .., xplan, px, nx) ?
   unit = 4096
   phase = yp << 9
   phase = vstep - phase
-  sws_axis_phase(ch, h, vstep, .., yplan, py, ny) else drop_x
+  axis_phase(ch, h, vstep, .., yplan, py, ny) else drop_x
   n = ch * dw
   owner.new(mid, n) else drop_y
   chroma_horizontal(u, v, mid, xplan, .., px, nx) else drop_mid

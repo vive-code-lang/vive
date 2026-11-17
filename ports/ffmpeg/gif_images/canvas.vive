@@ -7,7 +7,9 @@ bytefields GifPrevious 16 method:u8@0 x:u16le@2 y:u16le@4 width:u16le@6 height:u
 
 places: word
 
-fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit saved:mutbytes, left top w h, colors:bytes, alpha global key method)
+namespace gif
+
+fn prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit saved:mutbytes, left top w h, colors:bytes, alpha global key method)
   n = canvas.len
   if key != 0
     cell = 4
@@ -52,7 +54,7 @@ fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit
     bytes.write(state, GifPrevious.source, target) ?
 
 # GIF interlace transmits the rows in four passes, even on very short images.
-private fn gif_display_y(ordinal height interlace) -> row
+private fn display_y(ordinal height interlace) -> row
   guard ordinal < height
   if interlace == 0
     return ordinal
@@ -76,7 +78,7 @@ private fn gif_display_y(ordinal height interlace) -> row
 
 arithmetic wrapping
 
-private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
+private fn expand_row(indices palette:bytes, alpha, dst:mutbytes)
   n = indices.len
   guard palette.len == 1024
   size = dst.len
@@ -104,18 +106,18 @@ private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   goto overlay
   done:
 
-fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace, indices palette:bytes, alpha)
-  y = gif_display_y(ordinal, height, interlace)?
+fn paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace, indices palette:bytes, alpha)
+  y = display_y(ordinal, height, interlace)?
   absolute = top + y
   n = canvas.len
   dx = left << 2
   bytes = width << 2
   at = byte_row_offset(first, n, pitch, absolute, dx, bytes)?
-  gif_expand_row(indices[0,width], .., canvas[at,bytes]) ?
+  expand_row(indices[0,width], .., canvas[at,bytes]) ?
 
 # Frames returned by a custom allocator may share a storage object. Their
 # active rows must remain separate while the consumer retains the old frame.
-fn gif_canvases_disjoint(left lwidth lrows lpitch right rwidth rrows rpitch)
+fn canvases_disjoint(left lwidth lrows lpitch right rwidth rrows rpitch)
   let relation
   invoke byte_rows_relation(left, lwidth, lrows, lpitch, right, rwidth, rrows, rpitch, relation) ?
   guard relation < 2

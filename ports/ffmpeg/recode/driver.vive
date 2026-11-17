@@ -8,7 +8,9 @@ places input:RecodeInput
 
 # Feed the two codecs in one process. The decoder is closed on both exits.
 # On source failure the output is still usable; fatal=1 forbids further writes.
-private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
+namespace rec
+
+private fn feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
   let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index, why, issue
   source_ok = 1
   read:
@@ -21,17 +23,17 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
     invoke discard_packet(p, empty) ?
     goto read
   drop(index)
-  rec_submit_packet(..) -> sent_packet, not_sent
+  submit_packet(..) -> sent_packet, not_sent
   sent_packet:
   invoke release_sent(sent, empty) ?
   goto read
   not_sent:
   guard why == 1 else abandon_pending
   drop(why)
-  rec_pending_frame(..) else abandon_pending
-  rec_submit_frame(.., issue) else abandon_retry
+  pending_frame(..) else abandon_pending
+  submit_frame(.., issue) else abandon_retry
   if accepted != limit
-    rec_retry_packet(..) -> sent_packet, not_sent
+    retry_packet(..) -> sent_packet, not_sent
   invoke rec_drop_retry(..) ?
   goto close_active
   abandon_pending:
@@ -50,7 +52,7 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   # decoders accept NULL even when an input packet is still buffered internally.
   ready:
   invoke rec_decode_frame(d, shell, decoded, why) else ready_stopped
-  rec_submit_frame(.., issue) else classify_active
+  submit_frame(.., issue) else classify_active
   guard accepted == limit -> close_active, ready
   ready_stopped:
   guard why == 1 -> start_flush, maybe_eof
@@ -59,56 +61,56 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   start_flush:
   drop(why)
   flush:
-  rec_decoder_flush(..) -> draining, flush_refused
+  decoder_flush(..) -> draining, flush_refused
   flush_refused:
   guard why == 1 else maybe_eof
   drop(why)
   invoke rec_decode_frame(d, shell, decoded, why) ?
-  rec_submit_frame(.., issue) else classify_active
+  submit_frame(.., issue) else classify_active
   guard accepted == limit -> close_active, flush
 
   draining:
-  rec_draining_frame(..) else drain_stopped
-  rec_submit_frame(.., issue) else classify_draining
+  draining_frame(..) else drain_stopped
+  submit_frame(.., issue) else classify_draining
   guard accepted == limit -> close_draining, draining
   drain_stopped:
   guard why == 0 -> close_draining, bad_draining
   classify_draining:
-  rec_close_draining(drain) -> classified, classified
+  close_draining(drain) -> classified, classified
   classify_active:
   invoke decoder_close(d) -> classified, classified
   classified:
   fatal = issue
   fail
   bad_draining:
-  rec_close_draining(drain) -> upstream_error, upstream_error
+  close_draining(drain) -> upstream_error, upstream_error
   bad_active:
   invoke decoder_close(d) -> upstream_error, upstream_error
   upstream_error:
   fatal = 0
   fail
   close_draining:
-  rec_close_draining(drain) else upstream_error
+  close_draining(drain) else upstream_error
   goto done
   close_active:
   invoke decoder_close(d) else upstream_error
   done:
   guard source_ok == 1 else upstream_error
 
-private fn rec_codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
+private fn codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
   let empty:EmptyPacket, shell:FrameShell, slot:PacketShell
   invoke packet_new(empty) else close_codecs
   invoke enc_frame(shell) else free_empty_codecs
   invoke enc_packet(slot) else free_shell_codecs
   n, m, success = 0, 0, 1
-  rec_feed(.., n, m, fatal) else feed_failed
+  feed(.., n, m, fatal) else feed_failed
   goto flush
   feed_failed:
   success = 0
   guard fatal != 0 else flush
   invoke enc_close_encoder(e) -> free_slots, free_slots
   flush:
-  rec_finish_encoder(.., m) -> free_slots, flush_failed
+  finish_encoder(.., m) -> free_slots, flush_failed
   flush_failed:
   success = 0
   free_slots:
@@ -134,11 +136,11 @@ private fn rec_codecs(edit input, take d, take e, edit w:EncodeWriter, stream li
   invoke decoder_close(d) either
   fail
 
-private fn rec_output(edit input, take d, take e, stream limit) -> frames packets
+private fn output(edit input, take d, take e, stream limit) -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output(setup) else close_codecs
   invoke enc_header(e, setup, w) else abort_setup
-  rec_codecs(.., n, m) else interrupted
+  codecs(.., n, m) else interrupted
   success = 1
   goto trailer
   interrupted:
@@ -158,6 +160,8 @@ private fn rec_output(edit input, take d, take e, stream limit) -> frames packet
   invoke enc_close_encoder(e) either
   invoke decoder_close(d) either
   fail
+
+namespace
 
 fn recode_mpeg4(limit) -> frames packets
   let input, stream n m, d, e

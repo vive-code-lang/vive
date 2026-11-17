@@ -97,12 +97,14 @@ private fn mc_write(edit target, at unit avg, edit value)
   target.u16le[at] = value
 
 
-private fn mc_pack_load(plane:bytes, at length) -> value
+namespace mc
+
+private fn pack_load(plane:bytes, at length) -> value
   if length == 2 return Word(plane.u16le[at])
   if length == 4 return Word(plane.u32le[at])
   return Word(plane.u64le[at])
 
-private fn mc_pack_store(plane:mutbytes, at length value)
+private fn pack_store(plane:mutbytes, at length value)
   if length == 2
     plane.u16le[at] = value
     return
@@ -113,7 +115,7 @@ private fn mc_pack_store(plane:mutbytes, at length value)
 
 # For integer motion, copy or rounded-average whole native samples in a word.
 # The lane mask blocks bits from crossing a pixel boundary during the shift.
-private fn mc_integer(source, edit target, edit so doff, stride width height unit avg)
+private fn integer(source, edit target, edit so doff, stride width height unit avg)
   let b
   bytes = width *% unit
   length = min(bytes, 8)
@@ -122,9 +124,9 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
   repeat
     x, si, di = 0, so, doff
     repeat
-      mc_pack_load(source, si, length, a)?
+      pack_load(source, si, length, a)?
       if avg != 0
-        mc_pack_load(target, di, length, b)?
+        pack_load(target, di, length, b)?
         mix = a ^ b
         a &= b
         a +%= mix
@@ -132,7 +134,7 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
         mix &= mask
         a -%= mix
         drop(b)
-      mc_pack_store(target, di, length, a)?
+      pack_store(target, di, length, a)?
       drop(a)
       si +%= length
       di +%= length
@@ -142,6 +144,8 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
     doff +%= stride
     y +%= 1
   until y >= height
+
+namespace
 
 arithmetic wrapping
 

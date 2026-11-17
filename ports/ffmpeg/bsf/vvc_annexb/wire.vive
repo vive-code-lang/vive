@@ -67,7 +67,9 @@ private fn allowed(kind)
     return
   fail
 
-fn vvc_annexb_config(src, job) -> width total status
+namespace vvc
+
+fn annexb_config(src, job) -> width total status
   let rc
   n = src.len
   header = src[0]
@@ -76,7 +78,7 @@ fn vvc_annexb_config(src, job) -> width total status
   pos = 1
   size = count = kind = arrays = used = 0
   if has_ptl
-    vvc_ptl(src, edit pos, job)?
+    ptl(src, edit pos, job)?
   octet(src, edit pos, edit arrays)?
   while arrays
     octet(src, edit pos, edit kind)?
@@ -109,13 +111,15 @@ fn vvc_annexb_config(src, job) -> width total status
   failed:
   return 0, 0, rc
 
-private fn vvc_span(src, pos width, edit body size kind)
+private fn span(src, pos width, edit body size kind)
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
   kind = src[body +% 1]
   kind >>= 3
 
 arithmetic wrapping
+
+namespace
 
 private fn has_irap(src, width) -> found
   n = src.len
@@ -135,13 +139,15 @@ extern c grow_packet(job at size extra) ! failure = ff_vive_vvc_grow_packet
 
 # When any IRAP occurs, insert before the first non-AUD, including a picture
 # header or SEI that precedes the IRAP itself. Leave all leading AUDs in place.
-fn vvc_annexb_packet(src, width extra_size job) -> status
+namespace vvc
+
+fn annexb_packet(src, width extra_size job) -> status
   let rc
   inject = has_irap(src, width)?
   n = src.len
   kind = size = body = pos = 0
   while pos < n
-    vvc_span(src, pos, width, edit body, edit size, edit kind)?
+    span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
     guard inject != 0, kind != 20 else grow
     extra, inject = extra_size, 0
@@ -153,7 +159,7 @@ fn vvc_annexb_packet(src, width extra_size job) -> status
   failed:
   status = rc
 
-fn vvc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   let copied written
   prefix = extra.len
   n = src.len + 4

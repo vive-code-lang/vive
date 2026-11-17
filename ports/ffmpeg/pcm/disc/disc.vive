@@ -23,7 +23,9 @@ private fn frame_store(dst, at bits big x)
     return
   dst.u32be[at] = x
 
-private fn dvd_s16(src, edit dst, big encode) -> size
+namespace dvd
+
+private fn s16(src, edit dst, big encode) -> size
   bits = 16
   n = src.len
   guard n <= dst.len, (n & 1) == 0
@@ -42,7 +44,7 @@ private fn dvd_s16(src, edit dst, big encode) -> size
 
 # Mono stores pairs of high words followed by their low bits. Multichannel
 # groups have four lanes in interleaved frame order.
-private fn dvd_group(channels bits) -> lanes wire native
+private fn group(channels bits) -> lanes wire native
   guard 1 <= channels, channels <= 8
   lanes = if channels == 1 then 2 else 4
   wire = lanes *% bits >> 3
@@ -51,14 +53,14 @@ private fn dvd_group(channels bits) -> lanes wire native
 signature dvd_signature(src, edit dst, bits channels big) -> written
 arithmetic wrapping
 
-fn dvd_decode: dvd_signature
+fn decode: dvd_signature
   let lanes wire native
   if bits == 16
     tail = 0
-    return dvd_s16(src, edit dst, big, tail)?
+    return s16(src, edit dst, big, tail)?
   if bits != 20
     guard bits == 24
-  lanes, wire, native = dvd_group(channels, bits)?
+  lanes, wire, native = group(channels, bits)?
   n = src.len
   room = dst.len
   divmod(groups, tail, n, wire) ?
@@ -98,13 +100,13 @@ fn dvd_decode: dvd_signature
 
 arithmetic checked
 
-fn dvd_encode: dvd_signature
+fn encode: dvd_signature
   let lanes wire native
   if bits == 16
     tail = 1
-    return dvd_s16(src, edit dst, big, tail)?
+    return s16(src, edit dst, big, tail)?
   guard bits == 24
-  lanes, wire, native = dvd_group(channels, bits)?
+  lanes, wire, native = group(channels, bits)?
   n = src.len
   room = dst.len
   divmod(groups, tail, n, native) ?
@@ -133,7 +135,9 @@ fn dvd_encode: dvd_signature
 
 # The Blu-ray header's channel assignment selects the frame lane for a
 # physical wire channel. In all odd layouts the final wire channel is padding.
-private fn bluray_lane(layout slot) -> lane
+namespace bluray
+
+private fn lane(layout slot) -> lane
   guard slot >= 3 else same
   if layout == 9
     select.eq(lane, slot, 5, 3, slot)
@@ -153,7 +157,7 @@ private fn bluray_lane(layout slot) -> lane
   same:
   lane = slot
 
-private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> written
+private fn transfer(src, edit dst, bits channels layout big encode) -> written
   guard 1 <= channels, channels <= 8
   if bits == 16
     frameWidth = wireWidth = 2
@@ -180,7 +184,7 @@ private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> wr
         guard encode != 0 else next
         sample = 0
         goto put
-      lane = bluray_lane(layout, slot)?
+      lane = lane(layout, slot)?
       at = lane *% frameWidth +% base
       drop(lane)
       if encode == 1
@@ -213,6 +217,8 @@ private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> wr
     base +%= frameStride
     frames -%= 1
   select.eq(written, encode, 1, wire, base)
+
+namespace
 
 signature bluray_signature(src, edit dst, bits channels layout big) -> written
 static for (kind, value) in [(decode, 0), (encode, 1)]

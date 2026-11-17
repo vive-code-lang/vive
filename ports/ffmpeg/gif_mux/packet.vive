@@ -8,7 +8,9 @@ places: word
 arithmetic wrapping
 
 # Only a leading sequence of extension blocks can contain the packet delay.
-fn gif_delay_position(src:bytes, at) -> offset
+namespace gif
+
+fn delay_position(src:bytes, at) -> offset
   let after
   n = src.len
   pos = at
@@ -19,7 +21,7 @@ fn gif_delay_position(src:bytes, at) -> offset
   guard pos < n else missing
   read src[edit pos] u8(tag)
   if tag != 0xf9
-    gif_subblocks_end(src, pos, after) else missing
+    subblocks_end(src, pos, after) else missing
     pos = after
     drop(after)
     goto extension
@@ -31,7 +33,7 @@ fn gif_delay_position(src:bytes, at) -> offset
 
 # Plan writes before FFmpeg releases the preceding packet. On a bad first
 # application block the original writer has already emitted the screen header.
-fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
+fn mux_layout(src:bytes, first) -> prefix body delay trailer valid
   n = src.len
   head, start, tail, status = 0, 0, 2, 1
   if 0 < n
@@ -39,7 +41,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   guard first != 0 else scan
   le(GifScreen.extent, n) else invalid
   bytes.read(flags, src, GifScreen.packed) ?
-  gif_color_table_bytes(flags, extra)?
+  color_table_bytes(flags, extra)?
   add(start, GifScreen.extent, extra)
   guard start + 2 <= n else invalid
   head = start
@@ -52,14 +54,14 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   left = n - pos
   le(GifAppId.extent, left) else invalid
   set(left, GifAppId.extent)
-  gif_loop_application_id(src[pos,left]) else scan
+  loop_application_id(src[pos,left]) else scan
   guard 19 <= n - start else invalid
   guard src.u16be[start + 14] == 0x0301 else invalid
   guard src[start + 18] == 0 else invalid
   start += 19
   guard start < n else invalid
   scan:
-  found = gif_delay_position(src, start)?
+  found = delay_position(src, start)?
   pos = found
   goto finish
   invalid:
@@ -69,7 +71,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
 
 # Input presence is supplied by the host. Signed arithmetic handles timestamps
 # across the full AVPacket time domain before reducing to centiseconds.
-fn gif_mux_duration(previous next timed final final_delay duration retained) -> ticks
+fn mux_duration(previous next timed final final_delay duration retained) -> ticks
   let bounded
   if timed != 0
     i64_saturating_sub(next, previous, delta)?
@@ -81,6 +83,6 @@ fn gif_mux_duration(previous next timed final final_delay duration retained) -> 
   select.eq(delta, duration, 0, retained, duration)
   i64_clamp(delta, 0, 65535, ticks)?
 
-fn gif_mux_loop(dst:mutbytes, repeats)
+fn mux_loop(dst:mutbytes, repeats)
   guard 19 <= dst.len, repeats <= 65535
   write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

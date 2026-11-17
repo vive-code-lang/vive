@@ -4,7 +4,9 @@ places: word
 
 places src:bytes
 
-fn vp8_alpha_info(src, w h) -> compression filter
+namespace vp8
+
+fn alpha_info(src, w h) -> compression filter
   header = src[0]
   v = header >> 4
   guard v <= 1
@@ -22,7 +24,7 @@ arithmetic wrapping
 
 # ALPH lossless data omits the VP8L header. Wrap the original entropy bytes
 # for the project's existing VP8L decoder, preserving its checked transforms.
-fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
+fn alpha_image(src, dst:mutbytes, w h) -> written
   n = src.len
   guard 1 < n
   n -= 1
@@ -47,7 +49,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
     dst[total - 1] = 0
   written = total
 
-fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
+fn alpha_restore(src, dst:mutbytes, w h method filter) -> written
   n = w * h
   guard method <= 1, filter <= 3
   cap = dst.len
@@ -77,7 +79,7 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
       offset -= 1
       corner = dst[offset]
       p = left + top - corner
-      vp8_clip(edit p, max)?
+      clip(edit p, max)?
       goto add
       horizontal:
       p = dst[at - 1]

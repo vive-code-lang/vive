@@ -19,7 +19,9 @@ private fn reorder_take(edit bits, width, edit target)
 
 # At most 52 uncompressed-header bits determine reference and display order.
 # A short packet is zero-padded once, using only its declared bytes.
-fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh reason detail
+namespace vp9_reorder
+
+fn header(src:bytes) -> profile existing slot inter shown refresh reason detail
   guard src.len <= 268435391
   bits = reorder_prefix(src)?
   bad = why = flags = visible = kind = at = show_old = p = resilient = high = low = v = 0
@@ -77,7 +79,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
   return p, show_old, at, kind, visible, flags, why, bad
 
 # Encode the two-byte show-existing frame for a previously retained slot.
-fn vp9_reorder_show(dst:mutbytes, profile slot)
+fn show(dst:mutbytes, profile slot)
   guard profile <= 3, slot <= 7
   out = (profile & 1) << 13 | (profile & 2) << 11 | 0x8000
   bits = slot | 8
@@ -88,7 +90,7 @@ fn vp9_reorder_show(dst:mutbytes, profile slot)
 
 # A raw input packet may not carry a VP9 superframe marker. FFmpeg maps the
 # empty and superframe cases to its two distinct public errors before allocation.
-fn vp9_reorder_input(packet:bytes) -> kind
+fn input(packet:bytes) -> kind
   size = packet.len
   if size == 0
     return 1

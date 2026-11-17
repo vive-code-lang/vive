@@ -43,7 +43,9 @@ end
 
 places: word
 
-private fn jpeg_weight(edit index, weights)
+namespace jpeg
+
+private fn weight(edit index, weights)
   if weights == 0
     invoke jpeg_x86_12_basis(index) ?
     sext(index, index, 16)
@@ -57,7 +59,7 @@ private fn jpeg_weight(edit index, weights)
 
 arithmetic wrapping
 
-private fn jpeg_saturate16(edit value)
+private fn saturate16(edit value)
   if (value + 32768) < 65536
     value = value
     return
@@ -72,7 +74,7 @@ private fn jpeg_saturate16(edit value)
 # Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
 # Mode 3 follows x86 SSE2/AVX, including signed row saturation and a
 # wrapping word-sized column bias. JPEG supplies its level shift before IDCT.
-fn jpeg_idct_stock(edit block:owner, method precision)
+fn idct_stock(edit block:owner, method precision)
   weights, rowshift, colshift, colbias, rowround, maximum = precision, 11, 20, 32, 1024, 255
   guard precision != 8 else offsets
   maximum, colbias = 4095, 2
@@ -83,7 +85,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
   offsets:
   value = block[0]?
   value += 4 << precision
-  invoke jpeg_saturate16(value) ?
+  invoke saturate16(value) ?
   block[0] = value
   y = 0
   repeat
@@ -123,14 +125,14 @@ fn jpeg_idct_stock(edit block:owner, method precision)
       sext(value, value, 16)
       basis = x << 3
       basis += k
-      jpeg_weight(edit basis, weights)?
+      weight(edit basis, weights)?
       value *= basis
       sum += value
       k += 1
     until k >= 8
     sar(sum, sum, rowshift, 32)
     if method == 3
-      invoke jpeg_saturate16(sum) ?
+      invoke saturate16(sum) ?
       goto row_store
     sext(sum, sum, 16)
     row_store:
@@ -158,7 +160,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
         multiply:
         basis = y << 3
         basis += k
-        jpeg_weight(edit basis, weights)?
+        weight(edit basis, weights)?
         value *= basis
         sum += value
         k += 1

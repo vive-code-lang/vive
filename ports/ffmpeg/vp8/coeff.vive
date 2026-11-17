@@ -22,30 +22,32 @@ places: word
 arithmetic wrapping
 
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
-private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
+namespace vp8
+
+private fn magnitude(src cfg:bytes, edit state, node) -> value
   p = cfg[node + 3]
-  bit = vp8_bit(src, edit state, p)?
+  bit = bit(src, edit state, p)?
   if bit == 0
     p = cfg[node + 4]
     drop(bit)
-    bit = vp8_bit(src, edit state, p)?
+    bit = bit(src, edit state, p)?
     if bit == 0
       return 2
     p = cfg[node + 5]
     drop(bit)
-    bit = vp8_bit(src, edit state, p)?
+    bit = bit(src, edit state, p)?
     return bit + 3
   p = cfg[node + 6]
   drop(bit)
-  bit = vp8_bit(src, edit state, p)?
+  bit = bit(src, edit state, p)?
   if bit == 0
     p = cfg[node + 7]
-    cat = vp8_bit(src, edit state, p)?
+    cat = bit(src, edit state, p)?
     goto extra
   p = cfg[node + 8]
-  branch = vp8_bit(src, edit state, p)?
+  branch = bit(src, edit state, p)?
   p = cfg[node + 9 + branch]
-  cat = vp8_bit(src, edit state, p)?
+  cat = bit(src, edit state, p)?
   branch <<= 1
   cat = cat + branch + 2
   extra:
@@ -55,14 +57,14 @@ private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
   repeat
     p = vp8_category_probs[at]
     drop(bit)
-    bit = vp8_bit(src, edit state, p)?
+    bit = bit(src, edit state, p)?
     acc <<= 1
     acc += bit
     at += 1
   until at >= end
   value = vp8_category_base[cat] + acc
 
-private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
+private fn coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
   n, ctx = first, context
   typebase = type * 264 + 128
   nonzero, test_eob = 0, 1
@@ -73,11 +75,11 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   node += ctx * 11
   if test_eob != 0
     p = cfg[node]
-    bit = vp8_bit(src, edit state, p)?
+    bit = bit(src, edit state, p)?
     guard bit != 0 else done
     drop(bit)
   p = cfg[node + 1]
-  bit = vp8_bit(src, edit state, p)?
+  bit = bit(src, edit state, p)?
   if bit == 0
     test_eob = ctx = 0
     drop(bit)
@@ -85,16 +87,16 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
     goto position
   p = cfg[node + 2]
   drop(bit)
-  bit = vp8_bit(src, edit state, p)?
+  bit = bit(src, edit state, p)?
   if bit == 0
     ctx = magnitude = 1
     goto sign
-  magnitude = vp8_magnitude(src, cfg, edit state, node)?
+  magnitude = magnitude(src, cfg, edit state, node)?
   ctx = 2
   sign:
   p = 128
   drop(bit)
-  bit = vp8_bit(src, edit state, p)?
+  bit = bit(src, edit state, p)?
   at = quant
   if n != 0
     at += 2
@@ -117,7 +119,7 @@ arithmetic checked
 
 # Nine top/left context slots: four Y, two U, two V, and a second-order DC
 # slot. An I4 macroblock deliberately preserves its unused Y2 context.
-fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols) -> next inner
+fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols) -> next inner
   let q nz
   at = 0
   repeat
@@ -143,7 +145,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     goto done
   if state == 0
     drop(state)
-    vp8_start(..) ?
+    start(..) ?
   if lmode != 10
     ta = top +% 8
     la = left +% 8
@@ -152,7 +154,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     sum = a +% b
     type, first = 1, 0
     quant = base +% 4
-    vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
+    coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
     context[ta] = nz
     context[la] = nz
     any = nz
@@ -182,7 +184,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     sum = a +% b
     pos = block <<% 5
     size = 32
-    vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
+    coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
     context[ta] = nz
     context[la] = nz
     any +%= nz

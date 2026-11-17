@@ -7,7 +7,9 @@ places bank dst rc:mutbytes
 
 # The seven u32 fields are low, range, cursor, deferred byte (0xffffffff if
 # absent), deferred count, virtual zero count, and exclusive physical end.
-fn ffv3_fill(dst, at size value)
+namespace ffv3
+
+fn fill(dst, at size value)
   n = dst.len
   guard at <= n
   guard size <= n -% at, value <= 255
@@ -26,9 +28,9 @@ fn ffv3_fill(dst, at size value)
 
 # Produce the exact default FFV1 n8.1.1 probability transitions. The table
 # is zero_state[256] followed by one_state[256], as in native RangeCoder.
-fn ffv3_default_table(edit dst)
+fn default_table(edit dst)
   pos, n, delta = 0, 512, 0
-  ffv3_fill(dst, pos, n, delta)?
+  fill(dst, pos, n, delta)?
   p, last, pos = 0x80000000, 0, 0
   while pos != 128
     p8 = p <<% 8
@@ -65,7 +67,7 @@ fn ffv3_default_table(edit dst)
     dst[pos] = n
     pos +%= 1
 
-fn ffv3_encoder_start(dst rc, start limit)
+fn encoder_start(dst rc, start limit)
   guard limit <= dst.len, start <= limit, limit <= 0xffffffff
   guard 28 <= rc.len
   write rc[0] u32le(0, 0xff00, start, 0xffffffff)
@@ -73,7 +75,7 @@ fn ffv3_encoder_start(dst rc, start limit)
     rc.u32le[index] = 0
   rc.u32le[24] = limit
 
-fn ffv3_decoder_start(src, rc, start limit)
+fn decoder_start(src, rc, start limit)
   guard limit <= src.len, start <= limit, limit <= 0xffffffff, 2 <= (limit -% start)
   guard 28 <= rc.len
   low = src.u16be[start]
@@ -86,7 +88,7 @@ fn ffv3_decoder_start(src, rc, start limit)
 
 # Flush a carry into the deferred byte and its pending 0xff sequence once the
 # interval is unambiguous. No write occurs past the declared end.
-private fn ffv3_emit(edit dst, rc, edit low range)
+private fn emit(edit dst, rc, edit low range)
   read rc[8] u32le(pos, deferred, count)
   limit = rc.u32le[24]
   if low >= 0xff01
@@ -108,7 +110,7 @@ private fn ffv3_emit(edit dst, rc, edit low range)
   if deferred != 0xffffffff
     dst[pos] = (deferred +% carry & 255)
     pos +%= 1
-  ffv3_fill(dst, pos, count, fill)?
+  fill(dst, pos, count, fill)?
   pos +%= count
   deferred = low >> 8
   write rc[8] u32le(pos, deferred, 0)
@@ -117,7 +119,7 @@ private fn ffv3_emit(edit dst, rc, edit low range)
   low <<%= 8
   range <<%= 8
 
-fn ffv3_put_prob(edit dst rc, probability bit)
+fn put_prob(edit dst rc, probability bit)
   guard probability in 1..256, bit <= 1
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
@@ -127,10 +129,10 @@ fn ffv3_put_prob(edit dst rc, probability bit)
     low +%= range
     range = one
   if range < 256
-    ffv3_emit(edit dst, rc, edit low, edit range)?
+    emit(edit dst, rc, edit low, edit range)?
   write rc[0] u32le(low, range)
 
-fn ffv3_get_prob(src, rc, probability) -> bit
+fn get_prob(src, rc, probability) -> bit
   guard probability in 1..256
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
@@ -160,40 +162,40 @@ fn ffv3_get_prob(src, rc, probability) -> bit
   write rc[0] u32le(low, range)
   bit = found
 
-fn ffv3_put_bit(edit dst rc, table, bank, at bit)
+fn put_bit(edit dst rc, table, bank, at bit)
   p = bank[at]
-  ffv3_put_prob(edit dst, edit rc, p, bit)?
+  put_prob(edit dst, edit rc, p, bit)?
   i = (bit <<% 8) +% p
   next = table[i]
   bank[at] = next
 
-fn ffv3_get_bit(src, edit rc, table, bank, at) -> bit
+fn get_bit(src, edit rc, table, bank, at) -> bit
   p = bank[at]
-  b = ffv3_get_prob(src, rc, p)?
+  b = get_prob(src, rc, p)?
   i = (b <<% 8) +% p
   next = table[i]
   bank[at] = next
   bit = b
 
-fn ffv3_finish(edit dst rc, termination) -> end
+fn finish(edit dst rc, termination) -> end
   guard termination <= 1
   if termination != 0
     p = 129
-    ffv3_put_prob(edit dst, edit rc, p, 0)?
+    put_prob(edit dst, edit rc, p, 0)?
   low = rc.u32le[0]
   low +%= 255
   range = 255
-  ffv3_emit(edit dst, rc, edit low, edit range)?
+  emit(edit dst, rc, edit low, edit range)?
   range = 255
-  ffv3_emit(edit dst, rc, edit low, edit range)?
+  emit(edit dst, rc, edit low, edit range)?
   write rc[0] u32le(low, range)
   end = rc.u32le[8]
 
-fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
+fn put_symbol(edit dst rc, table, edit bank, base value signed)
   guard signed <= 1
   if value == 0
     b = 1
-    ffv3_put_bit(edit dst, edit rc, table, bank, base, b)?
+    put_bit(edit dst, edit rc, table, bank, base, b)?
     return
   sign = value >> 63
   if sign != 0
@@ -204,7 +206,7 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
   exp:
   guard abs <= 0xffffffff
   b = 0
-  ffv3_put_bit(edit dst, edit rc, table, bank, base, b)?
+  put_bit(edit dst, edit rc, table, bank, base, b)?
   e, top = 0, abs
   highest:
   top >>= 1
@@ -217,28 +219,28 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
   at = at +% base +% 1
   if i != e
     bit = 1
-    ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
+    put_bit(edit dst, edit rc, table, bank, at, bit)?
     i +%= 1
     goto ones
   bit = 0
-  ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
+  put_bit(edit dst, edit rc, table, bank, at, bit)?
   i = e
   while i
     i -%= 1
     select.le(at, i, 9, i, 9)
     at = at +% base +% 22
     bit = abs >>% i & 1
-    ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
+    put_bit(edit dst, edit rc, table, bank, at, bit)?
   if signed
     select.le(at, e, 10, e, 10)
     at = at +% base +% 11
-    ffv3_put_bit(edit dst, edit rc, table, bank, at, sign)?
+    put_bit(edit dst, edit rc, table, bank, at, sign)?
 
 arithmetic wrapping
 
-fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
+fn get_symbol(src, edit rc, table, edit bank, base signed) -> value
   guard signed <= 1
-  b = ffv3_get_bit(src, edit rc, table, bank, base)?
+  b = get_bit(src, edit rc, table, bank, base)?
   if b == 1
     return 0
   drop(b)
@@ -246,7 +248,7 @@ fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
   prefix:
   select.le(at, e, 9, e, 9)
   at = at + base + 1
-  b = ffv3_get_bit(src, edit rc, table, bank, at)?
+  b = get_bit(src, edit rc, table, bank, at)?
   if b != 0
     drop(b)
     e += 1
@@ -258,14 +260,14 @@ fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
     i -= 1
     select.le(at, i, 9, i, 9)
     at = at + base + 22
-    b = ffv3_get_bit(src, edit rc, table, bank, at)?
+    b = get_bit(src, edit rc, table, bank, at)?
     mag <<= 1
     mag += b
     drop(b)
   guard signed != 0 else done
   select.le(at, e, 10, e, 10)
   at = at + base + 11
-  b = ffv3_get_bit(src, edit rc, table, bank, at)?
+  b = get_bit(src, edit rc, table, bank, at)?
   guard b != 0 else done
   mag = 0 - mag
   done:

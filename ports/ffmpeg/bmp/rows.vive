@@ -5,7 +5,9 @@ import ../../../core/std/strided_copy.vive
 
 places: word
 
-fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> result
+namespace bmp_decode
+
+fn palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> result
   invoke byte_fill(dst, 0, 1024, 0) ?
   start = dib +% 14
   available = offset -% start
@@ -41,7 +43,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   done:
   result = reason
 
-private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
+private fn row(src:bytes, edit dst:mutbytes, bpp big)
   let count
   output = dst.len
   if bpp != 1
@@ -74,7 +76,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
 
 # Work in allocation offsets until the signed rows are proven readable. The
 # mutable windows exclude the decoder's packet even if it lies in a stride gap.
-fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, suffix_at width height signed_height bpp stride big)
+fn rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, suffix_at width height signed_height bpp stride big)
   limit = src.len
   divmod(count, rem, limit, stride) ?
   guard height <= count
@@ -113,10 +115,10 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
     line = copy
     source_row:
     if first < left
-      bmp_decode_row(src[pos,line], prefix[first,copy], ..) ?
+      row(src[pos,line], prefix[first,copy], ..) ?
       goto advance
     at = first -% suffix_at
-    bmp_decode_row(src[pos,line], suffix[at,copy], ..) ?
+    row(src[pos,line], suffix[at,copy], ..) ?
     advance:
     pos +%= stride
     first +%= pitch
@@ -124,7 +126,9 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
 
 arithmetic wrapping
 
-fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
+namespace bmp
+
+fn alpha_present(src:bytes, edit first, pitch width height) -> found
   let fits
   n = src.len
   size = width << 2
@@ -147,7 +151,7 @@ fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
   absent:
   found = 0
 
-fn bmp_blank_rows(edit prefix suffix:mutbytes, edit first, pitch suffix_at height)
+fn blank_rows(edit prefix suffix:mutbytes, edit first, pitch suffix_at height)
   left = prefix.len
   right = suffix.len
   span = pitch

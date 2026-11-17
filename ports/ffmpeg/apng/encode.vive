@@ -5,7 +5,9 @@ places: word
 places dst:mutbytes
 
 # APNG fields use the same checked PNG chunk framing as the static encoder.
-fn apng_prefix(edit dst, w h frames plays adam) -> written
+namespace apng
+
+fn prefix(edit dst, w h frames plays adam) -> written
   let framed
   guard 0 < w, 0 < h
   static for field in [w, h]
@@ -22,7 +24,7 @@ fn apng_prefix(edit dst, w h frames plays adam) -> written
   invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
   written = 33 +% framed
 
-fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
+fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
   let total
   write dst[8] u32be(seq, fw, fh, x, y) u16be(num, den)
   dst[32] = dispose
@@ -35,7 +37,7 @@ fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
+fn encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
   let data stop total
   invoke png_file_chunk(src, pos, kind, n, data, stop) ?
   following = seq
@@ -45,11 +47,11 @@ fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after writ
     dst.u32be[8] = seq
     following = seq +% 1
     at, kind = 12, 0x66644154
-    apng_copy(src, data, dst, edit at, n)?
+    copy(src, data, dst, edit at, n)?
     n +%= 4
     goto frame
   at = 8
-  apng_copy(src, data, dst, edit at, n)?
+  copy(src, data, dst, edit at, n)?
   frame:
   invoke png_encode_chunk(dst, kind, n, total) ?
   return stop, following, total

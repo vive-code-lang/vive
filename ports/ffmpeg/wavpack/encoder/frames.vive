@@ -88,7 +88,9 @@ private fn finish_packet(take packet, index) -> code
   discard_packet(packet) either
   fail
 
-fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
+namespace wv
+
+fn encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
   let key present extent next flags, packet
   guard 1 <= channels, channels <= 255, samples <= 0x1fffffff else bad
   bytes = samples << 2
@@ -96,7 +98,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
   slot = 0
   while slot < scratch
     invoke frame_slot(job, slot, key) ?
-    code = wv_fit_work_plane(key, bytes, invalid, nomem)?
+    code = fit_work_plane(key, bytes, invalid, nomem)?
     drop(key)
     guard code == 0 else rejected
     drop(code)
@@ -116,7 +118,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
     channel = 0
     while channel < channels
       on fail goto malformed
-      wv_encoder_block(..) ?
+      encoder_block(..) ?
       input(.., 0, code) ?
       guard code == 0 else failed
       drop(code)

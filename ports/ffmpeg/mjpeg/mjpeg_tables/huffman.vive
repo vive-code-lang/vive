@@ -6,7 +6,9 @@ places: word
 
 # An invalid selector consumes one byte. An excessive symbol count consumes
 # the selector and all sixteen code-length counts, as in the registered decoder.
-fn jpeg_huff_header(src:bytes) -> action kind id count used
+namespace jpeg_huff
+
+fn header(src:bytes) -> action kind id count used
   n = src.len
   pos = total = table = class = code = 0
   guard n != 0 else done
@@ -32,7 +34,7 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used
 
 # The raw hardware table has 256 slots even when a DHT defines fewer
 # symbols. Publish only after both VLC replacements have succeeded.
-fn jpeg_huff_save(src:bytes, edit lengths values:mutbytes, count)
+fn save(src:bytes, edit lengths values:mutbytes, count)
   byte_copy(src[1,16], lengths, copied)?
   drop(copied)
   byte_copy(src[17,count], values, copied)?

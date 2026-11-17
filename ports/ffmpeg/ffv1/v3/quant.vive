@@ -5,7 +5,9 @@ places: word
 
 # Canonical single-pass quantizers used by n8.1.1. The file format also permits
 # other run lengths. The reader below reconstructs the tables from the wire.
-private fn ffv3_quant_level(depth shape input) -> value
+namespace ffv3
+
+private fn quant_level(depth shape input) -> value
   i = input
   if i >= 128
     i = 256 -% i
@@ -37,7 +39,7 @@ private fn ffv3_quant_level(depth shape input) -> value
   value = 0 -% level
 
 # One table has five groups of 256 signed little-endian 16-bit entries.
-fn ffv3_quant_defaults(q:mutbytes, depth model)
+fn quant_defaults(q:mutbytes, depth model)
   guard model <= 1
   select.eq(levels, depth, 8, 11, 9)
   group, at, scale = 0, 0, 1
@@ -51,7 +53,7 @@ fn ffv3_quant_defaults(q:mutbytes, depth model)
     start:
     i = 0
     while i != 256
-      val = ffv3_quant_level(depth, shape, i)?
+      val = quant_level(depth, shape, i)?
       val = val *% scale & 65535
       q.u16le[at] = val
       drop(val)
@@ -67,7 +69,7 @@ fn ffv3_quant_defaults(q:mutbytes, depth model)
 
 # The per-group bank occupies [32,64). Quantizer tables for all models are
 # contiguous, but no bitstream-provided length can overwrite the next group.
-fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model) -> contexts
+fn quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model) -> contexts
   scale, group = 1, 0
   gbase = model *% 2560
   bank, size, fill = 32, 32, 128
@@ -90,7 +92,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       found:
       encoded = ix -% pos -% 1
       wire:
-      ffv3_io(src, edit dst, edit rc, table, edit state, write, 0, bank, edit encoded)?
+      io(src, edit dst, edit rc, table, edit state, write, 0, bank, edit encoded)?
       guard encoded < (128 -% pos)
       last = pos +% (encoded +% 1)
       value = scale *% groups
@@ -117,7 +119,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
 
 # FFmpeg n8.1.1 ffv1enc.c ver2_state, the stock single-pass encoder's
 # 256-entry custom probability table, LGPL-2.1-or-later.
-fn ffv3_stock_transitions(edit table:mutbytes)
+fn stock_transitions(edit table:mutbytes)
   invoke ffv3_default_table(table) ?
   write table[256] u64le(0x1010100a0a0a0a00, 0x3114312a1d10101c, 0x21211f1b1a1a193b, 0x2727264325222221, 0x2d2d2c2b4f292828, 0x3458343332403030, 0x3c4a3a3a39374a35, 0x45444242543e3d65, 0x4b52494961475257, 0x615351574e5e4d6f, 0x635a5963565e5355, 0x6269625f865d5c6f, 0x6a6776666c666e69, 0x7d747072706d716a, 0x797d777e75757473, 0x817f837e7c917b79, 0x889187858a8482a5, 0x94908e8f8d928b89, 0x9d98969795979b93, 0xa0a1a29ea89c9a99, 0xaaa7b8a6a4a9a3ac, 0xb2b4b0b6adabaeb1, 0xb9c0b7bab5b3bdaf, 0xc4c1c5bebcbfbbc8, 0xc9c7cac6c4c3c2c5, 0xd6d0cecdcccfcbd2, 0xd8e0d7d5d4ddd3d1, 0xe1dfe4dedcdbdad9, 0xe8e7e6f0e5e3e0e2, 0xf2edefeeecebeae9, 0xf8f7f6f5f4f2f3f1, 0xfffefdfcfcfbfaf9)
-  ffv3_reflect(table)?
+  reflect(table)?

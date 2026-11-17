@@ -8,7 +8,9 @@ arithmetic wrapping
 
 # The first p/NUL pair among the 255 positions following this user-data code wins.
 # A later user-data block may replace the previous marker.
-private fn unpack_marker(src:bytes, cursor, edit marker)
+namespace unpack
+
+private fn marker(src:bytes, cursor, edit marker)
   n = src.len
   limit = cursor + 255
   position = cursor
@@ -25,7 +27,7 @@ private fn unpack_marker(src:bytes, cursor, edit marker)
   done:
 
 # Missing positions use the length, which is outside the packet.
-fn unpack_scan(src:bytes) -> marker count second ! marker count second
+fn scan(src:bytes) -> marker count second ! marker count second
   n = src.len
   marker, second, count, cursor = n, n, 0, 0
   loop:
@@ -49,9 +51,9 @@ fn unpack_scan(src:bytes) -> marker count second ! marker count second
     second = start
     goto loop
   guard byte == 178 else loop
-  unpack_marker(src, cursor, edit marker)?
+  marker(src, cursor, edit marker)?
   goto loop
   done:
 
-fn unpack_clear_marker(data:mutbytes, position)
+fn clear_marker(data:mutbytes, position)
   data[position] = 0

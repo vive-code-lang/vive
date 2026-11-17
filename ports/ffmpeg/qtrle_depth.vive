@@ -8,7 +8,9 @@ arithmetic wrapping
 # QuickTime sends an RGB555 word most-significant byte first. FFmpeg exposes
 # that word in native order. ARGB is four bytes in wire order on both hosts.
 # Indexed modes expand high-bit-first into one palette index per visible pixel.
-private fn qtrle_group(src, dst, source at visible bits big)
+namespace qtrle
+
+private fn group(src, dst, source at visible bits big)
   if bits == 16
     value = src.u16be[source]
     if !big
@@ -36,7 +38,7 @@ private fn qtrle_group(src, dst, source at visible bits big)
 # Dry and paint use the same stream parser. Unit counts for indexed pixels are
 # rounded to a whole coded group. The invisible end of the last group is
 # consumed from the packet but never stored in a frame's alignment padding.
-fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
+fn depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
   static for field in [width, height]
     guard field in 1..0x80000000
   guard paint <= 1, big <= 1
@@ -166,7 +168,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   left = span
   emit:
   select.le(visible, left, group, left, group)
-  qtrle_group(src, dst, source, at, visible, bits, big)?
+  group(src, dst, source, at, visible, bits, big)?
   left -= visible
   guard left != 0 else advance
   source += step
@@ -183,10 +185,10 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   unchanged:
   out = 0
 
-fn qtrle_depth(src, edit dst, width height pitch flipped depth big) -> out
+fn depth(src, edit dst, width height pitch flipped depth big) -> out
   paint = 0
-  kind = qtrle_depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
+  kind = depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
   if kind != 0
     paint = 1
-    return qtrle_depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
+    return depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
   out = 0

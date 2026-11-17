@@ -7,7 +7,9 @@ places input:Y4MInput
 
 # Fill the encoder until send is refused. Each retry must first receive and
 # write one packet; the checked retry ticket preserves the identical AVFrame.
-private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit) -> frames packets
+namespace encode
+
+private fn pump(edit input, take encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit) -> frames packets
   let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4
   accepted, written, input_ok = 0, 0, 1
   next:
@@ -64,11 +66,11 @@ private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit 
   refused:
   fail
 
-private fn encode_frames(edit input, take encoder, edit writer:EncodeWriter, limit) -> frames packets
+private fn frames(edit input, take encoder, edit writer:EncodeWriter, limit) -> frames packets
   let frame:FrameShell, slot:PacketShell
   enc_frame(frame) else close_encoder
   enc_packet(slot) else close_frame_encoder
-  encode_pump(.., frame, slot, limit, n, m) else free_both
+  pump(.., frame, slot, limit, n, m) else free_both
   enc_free_frame(frame) else free_packet
   invoke enc_free_packet(slot) ?
   return n, m
@@ -85,11 +87,11 @@ private fn encode_frames(edit input, take encoder, edit writer:EncodeWriter, lim
 
 # Once a header has succeeded, every result attempts one trailer and closes
 # the writer. Publish counts only after frames, packets and handles are clear.
-private fn encode_to_file(edit input, take encoder, limit) -> frames packets
+private fn to_file(edit input, take encoder, limit) -> frames packets
   let setup:EncodeSetup, writer:EncodeWriter, ended:EncodeEnded
   enc_output(setup) else close_encoder
   enc_header(..) else close_setup
-  encode_frames(.., n, m) else interrupted
+  frames(.., n, m) else interrupted
   success = 1
   goto trailer
   interrupted:
@@ -110,11 +112,11 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   fail
 
 # UINT64_MAX means all frames. Limit zero still writes a header and trailer.
-fn encode_mpeg4(limit) -> frames packets
+fn mpeg4(limit) -> frames packets
   let input, encoder
   enc_input(input)?
   enc_open(..) else close_input
-  encode_to_file(.., n, m) else close_input
+  to_file(.., n, m) else close_input
   invoke enc_close_input(input) ?
   return n, m
   close_input:

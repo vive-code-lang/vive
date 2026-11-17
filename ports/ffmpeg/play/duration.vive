@@ -4,7 +4,9 @@ arithmetic wrapping
 
 # Integer duration option. FFmpeg keeps at most six fractional digits, and
 # supports seconds, milliseconds, microseconds, MM:SS or HH:MM:SS.
-private fn play_digits(src:bytes, edit pos, stop, edit value digits)
+namespace play
+
+private fn digits(src:bytes, edit pos, stop, edit value digits)
   digits = value = 0
   scan:
   guard pos < stop else done
@@ -20,17 +22,17 @@ private fn play_digits(src:bytes, edit pos, stop, edit value digits)
   done:
   guard 0 < digits
 
-fn play_duration(src:bytes) -> micros
+fn duration(src:bytes) -> micros
   stop = src.len
   digits = first = pos = 0
-  play_digits(src, edit pos, stop, edit first, edit digits)?
+  digits(src, edit pos, stop, edit first, edit digits)?
   whole = first
   guard pos < stop else fraction
   guard src[pos] == 58 else fraction
   guard digits <= 4
   pos += 1
   second = 0
-  play_digits(src, edit pos, stop, edit second, edit digits)?
+  digits(src, edit pos, stop, edit second, edit digits)?
   guard digits <= 2, second <= 59
   if pos < stop
     guard src[pos] != 58 else hours
@@ -40,7 +42,7 @@ fn play_duration(src:bytes) -> micros
   hours:
   pos += 1
   third = 0
-  play_digits(src, edit pos, stop, edit third, edit digits)?
+  digits(src, edit pos, stop, edit third, edit digits)?
   guard digits <= 2, third <= 59
   whole = first * 3600
   second *= 60

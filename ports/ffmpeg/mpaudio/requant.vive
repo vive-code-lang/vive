@@ -4,12 +4,14 @@ private map mp3_publish_words u32le u32le word_identity
 
 places: word
 
-fn mp3_fixed_u32(buf:bytes, at big) -> out
+namespace mp3
+
+fn fixed_u32(buf:bytes, at big) -> out
   return buf.u32(big)[at]
 
 # Escape values use a normalized 31-bit mantissa and signed exponent; the
 # original fixed decoder returns zero when this shift is outside 0..31.
-fn mp3_large_value(shifts mantissas:bytes, mag exponent big) -> out
+fn large_value(shifts mantissas:bytes, mag exponent big) -> out
   i = mag <<% 2
   i +%= exponent & 3
   shift = shifts[i]
@@ -19,18 +21,18 @@ fn mp3_large_value(shifts mantissas:bytes, mag exponent big) -> out
   if shift > 31
     return 0
   i <<%= 2
-  mp3_fixed_u32(mantissas, i, big, mant)?
+  fixed_u32(mantissas, i, big, mant)?
   half = 1 <<% shift
   half >>= 1
   out = (mant +% half & 0xffffffff) >>% shift
 
 arithmetic wrapping
 
-private fn mp3_signed_sample(value sign) -> result
+private fn signed_sample(value sign) -> result
   if sign == 0 return value
   return (0 - value) & 0xffffffff
 
-private fn mp3_float_sample(integer sign) -> result
+private fn float_sample(integer sign) -> result
   if integer == 0 return 0
   polarity = sign << 16
   if integer & 0x80000000
@@ -42,6 +44,8 @@ private fn mp3_float_sample(integer sign) -> result
   fp.of_word(sample, magnitude)
   bits = sample.bits
   return bits ^ polarity
+
+namespace
 
 # Pair-coded frequencies share their first exponent. Small float samples
 # come from precomputed binary32 words. Large samples start as signed integers.

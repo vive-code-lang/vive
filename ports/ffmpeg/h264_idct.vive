@@ -54,7 +54,9 @@ private fn add_pixel(edit pixels:mutbytes, at residual)
   bytes.store(pixels, at, v) ?
 
 signature idct_signature(edit pixels block:mutbytes, stride) -> out
-fn h264_idct_add: idct_signature
+namespace h264_idct
+
+fn add: idct_signature
   let origin a b c d
   geometry(..) ?
   pos = 0
@@ -89,7 +91,7 @@ fn h264_idct_add: idct_signature
     bytes.write(block, item, u64le, 0) ?
   return 16
 
-fn h264_idct_dc_add: idct_signature
+fn dc_add: idct_signature
   geometry(..) ?
   pos = 0
   coefficient(.., dc) ?

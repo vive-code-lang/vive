@@ -7,7 +7,9 @@ places src:bytes
 
 # IVF stores time base scale/rate and a 64-bit timestamp on every frame.
 # Drivers can count actual packets even when a streaming muxer writes count 0.
-fn vp8_ivf_info(src) -> width height rate scale declared start
+namespace vp8_ivf
+
+fn info(src) -> width height rate scale declared start
   cap = src.len
   guard src.u32be[0] == 0x444b4946
   tag = src.u16le[4]
@@ -21,7 +23,7 @@ fn vp8_ivf_info(src) -> width height rate scale declared start
     guard 0 < field
   return w, h, r, s, n, pos
 
-fn vp8_ivf_packet(src, pos) -> timestamp data size next
+fn packet(src, pos) -> timestamp data size next
   cap = src.len
   guard pos <= cap
   left = cap -% pos
@@ -36,13 +38,13 @@ fn vp8_ivf_packet(src, pos) -> timestamp data size next
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-fn vp8_ivf_count(src, start, edit w h) -> frames keys shown first last pixels
+fn count(src, start, edit w h) -> frames keys shown first last pixels
   let pts data size next key ver show iw ih off part
   pos = start
   cap = src.len
   last_pts = first_pts = bytes = visible = intra = count = 0
   while pos != cap
-    pts, data, size, next = vp8_ivf_packet(src, pos)?
+    pts, data, size, next = packet(src, pos)?
     vp8_header(src[data,size], key, ver, show, iw, ih, off, part)?
     select.eq(first_pts, count, 0, pts, first_pts)
     last_pts = pts

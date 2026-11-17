@@ -123,13 +123,17 @@ fn biquad_activate(link block not_ready) -> why
 extern c ensure_frame(link slot samples) = vbi_ensure_frame
 extern c ensure_clips(link) = vbi_ensure_clips
 extern c silence(link slot) = vbi_silence
-extern c drop_slot(ctx slot) = vbi_drop_slot
-extern c drop_clips(ctx) = vbi_drop_clips
-extern c drop_layout(ctx) = vbi_drop_layout
+namespace drop
+
+extern c slot(ctx slot) = vbi_drop_slot
+extern c clips(ctx) = vbi_drop_clips
+extern c layout(ctx) = vbi_drop_layout
 
 # FFmpeg tries both ordinary cache and clipping storage before returning
 # ENOMEM. Reset clears each reused plane; a command update preserves history.
-fn biquad_storage(link reset block history no_mem) -> why
+namespace biquad
+
+fn storage(link reset block history no_mem) -> why
   slot = 0
   if try invoke ensure_frame(link, slot, history)
     ok_cache = 1
@@ -156,7 +160,7 @@ fn biquad_storage(link reset block history no_mem) -> why
 
 # Release each real AVFrame through its native slot so a finalizer sees the
 # same clearing order as the original filter: blocks, delay caches, clips, layout.
-fn biquad_uninit(ctx)
+fn uninit(ctx)
   slot = 2
   while slot < 5
     drop_slot(..) ?

@@ -101,13 +101,15 @@ private fn hevc_irap_ps(src, width) -> seen
 
 extern c grow_packet(job at size extra) ! failure = ff_vive_hevc_grow_packet
 
-fn hevc_annexb_packet(src, width extra_size job) -> status
+namespace hevc
+
+fn annexb_packet(src, width extra_size job) -> status
   let rc
-  seen = hevc_irap_ps(src, width)?
+  seen = irap_ps(src, width)?
   n = src.len
   injected = kind = size = body = pos = 0
   while pos < n
-    hevc_span(src, pos, width, edit body, edit size, edit kind)?
+    span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
     guard injected == 0 else grow
     irap(kind) -> insert, check_ps
@@ -124,7 +126,7 @@ fn hevc_annexb_packet(src, width extra_size job) -> status
   failed:
   status = rc
 
-fn hevc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   let copied written
   prefix = extra.len
   n = src.len + 4

@@ -179,7 +179,9 @@ private fn publish_block(take item:WvBlockContext, ctx index count)
   fail
   done:
 
-fn wv_add_block(ctx count error) -> code
+namespace wv
+
+fn add_block(ctx count error) -> code
   let grew raw, owner:WvBlockContext
   next = count +% 1
   invoke frame_array(ctx, next, grew) ?
@@ -192,7 +194,7 @@ fn wv_add_block(ctx count error) -> code
   failed:
   code = error
 
-fn wv_close_state(ctx count)
+fn close_state(ctx count)
   let raw, block:WvBlockContext, pool:WvProgressPool
   i = 0
   while i < count
@@ -204,4 +206,4 @@ fn wv_close_state(ctx count)
   invoke take_pool(ctx, raw) ?
   pack(pool, raw)
   invoke release_pool(pool) ?
-  wv_flush_state(ctx)?
+  flush_state(ctx)?

@@ -11,7 +11,9 @@ end
 
 places: word
 
-fn aiff_pcm(codec channels) -> bits align tag
+namespace aiff
+
+fn pcm(codec channels) -> bits align tag
   let t
   guard 1 <= channels, channels <= 8, 1 <= codec
   i = codec -% 1
@@ -26,7 +28,7 @@ places src:bytes
 
 arithmetic wrapping
 
-fn aiff_form(src) -> kind left
+fn form(src) -> kind left
   bytes.read(magic, src, AiffForm.id) ?
   guard magic == 0x464f524d
   bytes.read(size, src, AiffForm.size) ?
@@ -41,7 +43,7 @@ fn aiff_form(src) -> kind left
   left = size - 4
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
-fn aiff_chunk(src, left) -> action size pad next
+fn chunk(src, left) -> action size pad next
   read src[0] u32be(id, n)
   padding = n & 1
   span = n + padding + 8
@@ -77,7 +79,7 @@ fn aiff_chunk(src, left) -> action size pad next
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
-private fn aiff_rate(src) -> rate
+private fn rate(src) -> rate
   read src[8] u16be(exponent) u64be(mantissa)
   guard 16383 <= exponent, exponent <= 16413, 0x8000000000000000 <= mantissa
   shift = 16446 - exponent
@@ -91,10 +93,10 @@ arithmetic checked
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
-fn aiff_comm(src, kind size) -> codec channels rate frames tag
+fn comm(src, kind size) -> codec channels rate frames tag
   let rounded align default_tag
   read src[0] u16be(ch) u32be(n) u16be(depth)
-  hz = aiff_rate(src)?
+  hz = rate(src)?
   id = 0
   guard kind != 0 else integer
   guard kind == 1
@@ -122,19 +124,19 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
   guard id == 0x666c3634
   code = 8
   exact:
-  rounded, align, default_tag = aiff_pcm(code, ch)?
+  rounded, align, default_tag = pcm(code, ch)?
   guard rounded == depth
   goto publish
   integer:
   guard 1 <= depth, depth <= 32
   code = depth +% 7 >> 3
-  rounded, align, default_tag = aiff_pcm(code, ch)?
+  rounded, align, default_tag = pcm(code, ch)?
   publish:
   return code, ch, hz, n, id
 
 arithmetic wrapping
 
-fn aiff_sound(src, size) -> skip length
+fn sound(src, size) -> skip length
   read src[0] u32be(offset, block)
   guard 8 <= size
   available = size - 8
@@ -143,12 +145,12 @@ fn aiff_sound(src, size) -> skip length
   length = available - offset
 
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
-fn aiff_extent(bytes align frames) -> duration
+fn extent(bytes align frames) -> duration
   divmod(count, tail, bytes, align) ?
   guard tail == 0, count == frames
   duration = count
 
-fn aiff_packet(extent offset align) -> bytes pts duration
+fn packet(extent offset align) -> bytes pts duration
   guard offset < extent
   divmod(sample, tail, offset, align) ?
   guard tail == 0
@@ -162,7 +164,7 @@ fn aiff_packet(extent offset align) -> bytes pts duration
   bytes = count * align
   pts, duration = sample, count
 
-fn aiff_version(src) -> version
+fn version(src) -> version
   computed = Word(src.u32be[0])
   if computed != 0xa2805140
     fail
@@ -176,7 +178,7 @@ table aiff_layout_mask u32
   0 0 0 0 0x70f 0
 end
 
-fn aiff_channel(src) -> channels
+fn channel(src) -> channels
   let code bits
   read src[0] u32be(tag, mask, descriptions)
   guard descriptions == 0

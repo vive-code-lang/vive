@@ -4,7 +4,9 @@ places: word
 
 # T.81 Annex H. One signed Huffman residual reconstructs one transformed
 # sample. Coded padding remains in a small row ring until its MCU is done.
-private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
+namespace jpeg_lossless
+
+private fn address(edit state:owner, index x y, edit address)
   at = index +% 360
   offset = state[at]?
   at = index +% 364
@@ -13,7 +15,7 @@ private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
   rows = state[at]?
   address = (y % rows) *% cols +% x +% offset
 
-private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pred)
+private fn predict(edit state ring:owner, index base x y, edit pred)
   at = 0
   start_y = state[85]?
   if state[67]? != 1
@@ -26,11 +28,11 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
       pred = 1 <<% precision -% pt -% 1
       return
     rx = x -% 1
-    jpeg_lossless_address(edit state, index, rx, y, edit at)?
+    address(edit state, index, rx, y, edit at)?
     pred = ring[at]?
     return
   ry = y -% 1
-  jpeg_lossless_address(edit state, index, x, ry, edit at)?
+  address(edit state, index, x, ry, edit at)?
   b = ring[at]?
   guard x == 0 else selected
   repeat
@@ -40,7 +42,7 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
     code = state[77]?
   until code != 2
   rx = x -% 1
-  jpeg_lossless_address(edit state, index, rx, y, edit at)?
+  address(edit state, index, rx, y, edit at)?
   a = ring[at]?
   if code == 1
     pred = a
@@ -48,7 +50,7 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
   if code == 7
     pred = a +% b >> 1
     return
-  jpeg_lossless_address(edit state, index, rx, ry, edit at)?
+  address(edit state, index, rx, ry, edit at)?
   c = ring[at]?
   if code == 3
     pred = c
@@ -67,7 +69,7 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
 
 arithmetic wrapping
 
-fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos byte left)
+fn unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos byte left)
   at = base + 4
   dc = state[at]?
   category = 0
@@ -80,14 +82,14 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   jpeg_extend(src, category, edit pos, edit byte, edit left, edit delta)?
   reconstruct:
   sample = 0
-  jpeg_lossless_predict(edit state, edit ring, index, base, x, y, edit sample)?
+  predict(edit state, edit ring, index, base, x, y, edit sample)?
   precision = state[11]?
   pt = state[80]?
   mask = 1 << precision - pt
   mask -= 1
   sample = sample + delta & mask
   address = 0
-  jpeg_lossless_address(edit state, index, x, y, edit address)?
+  address(edit state, index, x, y, edit address)?
   ring[address] = sample
   at = state[3]?
   if at >= 8
@@ -111,7 +113,7 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
 
 # FFmpeg's 9-bit lossless RGB uses a reversible Y, B-G, R-G transform.
 # Its native packed views are BGR24 and ABGR. Alpha is the fourth component.
-fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
+fn color(edit state ring:owner, dst:mutbytes, x y)
   at = 0
   n = state[2]?
   width = state[0]?
@@ -121,7 +123,7 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
   if precision != 9
     i = 0
     component:
-    jpeg_lossless_address(edit state, i, x, y, edit at)?
+    address(edit state, i, x, y, edit at)?
     value = ring[at]?
     value <<= pt
     guard n == 4, precision > 8 else reverse
@@ -140,18 +142,18 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     i += 1
     guard i < n -> component, done
   i = 0
-  jpeg_lossless_address(edit state, i, x, y, edit at)?
+  address(edit state, i, x, y, edit at)?
   static for (source, offset) in [(c0, 1), (c1, 2)]
     source = ring[at]?
     i = offset
-    jpeg_lossless_address(edit state, i, x, y, edit at)?
+    address(edit state, i, x, y, edit at)?
   c2 = ring[at]?
   c0 <<= pt
   c1 <<= pt
   c2 <<= pt
   if n == 4
     i = 3
-    jpeg_lossless_address(edit state, i, x, y, edit at)?
+    address(edit state, i, x, y, edit at)?
     value = ring[at]?
     value <<= pt
     value &= 255

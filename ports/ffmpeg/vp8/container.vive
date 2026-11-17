@@ -2,7 +2,9 @@ places: word
 
 # Frame header shared by raw VP8 and container packet readers. The higher two
 # dimension bits are display scale hints; stored YUV geometry is the low 14.
-fn vp8_header(src:bytes) -> key version display width height control size
+namespace vp8
+
+fn header(src:bytes) -> key version display width height control size
   cap = src.len
   tag = src.u24le[0]
   type = tag & 1
@@ -30,7 +32,7 @@ arithmetic wrapping
 
 # The first N-1 token partition lengths precede all token partitions.
 # Emit N [offset,size] records in little-endian u32 fields.
-fn vp8_partitions(src:bytes, dst:mutbytes, start count) -> wrote
+fn partitions(src:bytes, dst:mutbytes, start count) -> wrote
   cap = src.len
   guard count in 1..9
   n = count - 1

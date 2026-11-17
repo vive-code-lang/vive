@@ -7,7 +7,9 @@ arithmetic wrapping
 
 # A still WebP has one lossy VP8 chunk. In the extended form it can carry
 # a separate ALPH chunk before the VP8 picture, with an equal canvas size.
-fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
+namespace vp8
+
+fn webp_packet(src:bytes) -> offset count alpha alpha_count
   let kind size data next key ver show iw ih body first
   cap = src.len
   guard src.u32be[0] == 0x52494646
@@ -32,7 +34,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
       goto advance
     if kind == 0x56503820
       guard vp == 0
-      vp8_header(src[data,size], key, ver, show, iw, ih, body, first)?
+      header(src[data,size], key, ver, show, iw, ih, body, first)?
       guard key == 1, show == 1
       vp, vn = data, size
       if ext != 0
@@ -70,7 +72,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
 
 # Copy a padded plane into its crop only after computing its full source and
 # destination requirements. The public host commits all three planes together.
-fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
+fn crop(src:bytes, dst:mutbytes, stride w h) -> written
   guard 0 < w, 0 < h, w <= stride
   needed = (h - 1) * stride + w
   guard needed <= src.len

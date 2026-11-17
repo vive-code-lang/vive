@@ -9,7 +9,9 @@ arithmetic wrapping
 
 # Progressive coefficients remain quantized in scan (zigzag) order until EOI.
 # Padded interleaved data units and noninterleaved scans share these block slots.
-fn jpeg_block_address(edit state, index bx by, edit start)
+namespace jpeg
+
+fn block_address(edit state, index bx by, edit start)
   at = index + 348
   stride = state[at]?
   at = index + 344
@@ -18,10 +20,10 @@ fn jpeg_block_address(edit state, index bx by, edit start)
   start <<= 6
   start += base
 
-private fn jpeg_eob(src, shift, edit pos byte left extra)
+private fn eob(src, shift, edit pos byte left extra)
   bit = n = bits = 0
   while n != shift
-    jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+    bit(src, edit pos, edit byte, edit left, edit bit)?
     bits <<= 1
     bits += bit
     n += 1
@@ -29,7 +31,7 @@ private fn jpeg_eob(src, shift, edit pos byte left extra)
   extra += bits
   extra -= 1 # current block belongs to the run
 
-private fn jpeg_progress_dc(src, edit state coeff, base start, edit pos byte left)
+private fn progress_dc(src, edit state coeff, base start, edit pos byte left)
   precision = state[11]?
   precision += 3
   ah = state[79]?
@@ -39,16 +41,16 @@ private fn jpeg_progress_dc(src, edit state coeff, base start, edit pos byte lef
     at = base + 4
     table = state[at]?
     size = 0
-    jpeg_huff(src, table, edit pos, edit byte, edit left, edit size)?
+    huff(src, table, edit pos, edit byte, edit left, edit size)?
     guard size <= precision
-    jpeg_extend(src, size, edit pos, edit byte, edit left, edit sample)?
+    extend(src, size, edit pos, edit byte, edit left, edit sample)?
     at = base + 6
     pred = state[at]?
     pred += sample
     state[at] = pred
     sample = pred << al
     goto store
-  jpeg_bit(src, edit pos, edit byte, edit left, edit sample)?
+  bit(src, edit pos, edit byte, edit left, edit sample)?
   sample <<= al
   pred = coeff[start]?
   sample += pred
@@ -62,7 +64,7 @@ private fn jpeg_progress_dc(src, edit state coeff, base start, edit pos byte lef
 signature jpeg_signature(src, edit state coeff, start table, edit pos byte left)
 arithmetic checked
 
-private fn jpeg_progress_ac: jpeg_signature
+private fn progress_ac: jpeg_signature
   precision = state[11]?
   precision +%= 2
   eob = state[81]?
@@ -76,12 +78,12 @@ private fn jpeg_progress_ac: jpeg_signature
   end = se +% 1
   value = sym = 0
   repeat
-    jpeg_huff(src, table, edit pos, edit byte, edit left, edit sym)?
+    huff(src, table, edit pos, edit byte, edit left, edit sym)?
     run = sym >> 4
     size = sym & 15
     if !size
       if run != 15
-        jpeg_eob(src, run, edit pos, edit byte, edit left, edit eob)?
+        eob(src, run, edit pos, edit byte, edit left, edit eob)?
         state[81] = eob
         return
       k +%= 16
@@ -90,7 +92,7 @@ private fn jpeg_progress_ac: jpeg_signature
     guard size <= precision
     k +%= run
     guard k <= se
-    jpeg_extend(src, size, edit pos, edit byte, edit left, edit value)?
+    extend(src, size, edit pos, edit byte, edit left, edit value)?
     value <<%= al
     limit = 1 <<% precision
     limit -%= 1
@@ -102,9 +104,9 @@ private fn jpeg_progress_ac: jpeg_signature
     more:
   until k >= end
 
-private fn jpeg_correct(src, edit coeff, at, edit value, power, edit pos byte left)
+private fn correct(src, edit coeff, at, edit value, power, edit pos byte left)
   bit = 0
-  jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+  bit(src, edit pos, edit byte, edit left, edit bit)?
   guard bit != 0 else done
   if value < 0x8000000000000000
     guard value & power == 0 else done
@@ -118,7 +120,7 @@ private fn jpeg_correct(src, edit coeff, at, edit value, power, edit pos byte le
 
 # Modes 1 and 2 count zero coefficients for a new sample or ZRL. Mode 3
 # consumes correction bits for every old nonzero through an end-of-band.
-private fn jpeg_refine_ac: jpeg_signature
+private fn refine_ac: jpeg_signature
   k = state[77]?
   end = state[78]?
   end +%= 1
@@ -131,12 +133,12 @@ private fn jpeg_refine_ac: jpeg_signature
   state[81] = eob
   goto tail
   symbol:
-  jpeg_huff(src, table, edit pos, edit byte, edit left, edit sym)?
+  huff(src, table, edit pos, edit byte, edit left, edit sym)?
   zeros = sym >> 4
   size = sym & 15
   if size
     guard size == 1
-    jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+    bit(src, edit pos, edit byte, edit left, edit bit)?
     mode = 1
     if bit == 1
       new = power
@@ -146,7 +148,7 @@ private fn jpeg_refine_ac: jpeg_signature
   if zeros == 15
     mode, zeros = 2, 16
     goto walk
-  jpeg_eob(src, zeros, edit pos, edit byte, edit left, edit eob)?
+  eob(src, zeros, edit pos, edit byte, edit left, edit eob)?
   state[81] = eob
   tail:
   mode = 3
@@ -157,7 +159,7 @@ private fn jpeg_refine_ac: jpeg_signature
   at = start +% k
   old = coeff[at]?
   if old != 0
-    jpeg_correct(src, edit coeff, at, edit old, power, edit pos, edit byte, edit left)?
+    correct(src, edit coeff, at, edit old, power, edit pos, edit byte, edit left)?
     k +%= 1
     goto walk
   if mode == 3
@@ -174,14 +176,14 @@ private fn jpeg_refine_ac: jpeg_signature
   complete:
   guard k >= end else symbol
 
-fn jpeg_progress_unit(src, edit state coeff, index base bx by, edit pos byte left)
+fn progress_unit(src, edit state coeff, index base bx by, edit pos byte left)
   start = 0
-  jpeg_block_address(edit state, index, bx, by, edit start)?
+  block_address(edit state, index, bx, by, edit start)?
   if state[77]? == 0
-    jpeg_progress_dc(src, edit state, edit coeff, base, start, edit pos, edit byte, edit left)?
+    progress_dc(src, edit state, edit coeff, base, start, edit pos, edit byte, edit left)?
     return
   table = state[base +% 5]?
   if state[79]? == 0
-    jpeg_progress_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?
+    progress_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?
     return
-  jpeg_refine_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?
+  refine_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?

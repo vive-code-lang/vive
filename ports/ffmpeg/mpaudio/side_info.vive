@@ -9,15 +9,17 @@ places: word
 
 places dst:mutbytes
 
-private fn mp3_put8(dst, edit at, val)
+namespace mp3
+
+private fn put8(dst, edit at, val)
   write dst[edit at] u8(val)
-private fn mp3_put16(dst, edit at, val)
+private fn put16(dst, edit at, val)
   write dst[edit at] u16le(val)
 
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt scfsi publish)
+private fn side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt scfsi publish)
   let prefix flags body tail
   width = 29
   invoke bits_read(src, pos, width, prefix) ?
@@ -82,18 +84,18 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
     count1 = tail & 1
     at = row *% 32
     static for field in [part, big, gain, scale]
-      mp3_put16(.., field) ?
+      put16(.., field) ?
     static for field in [block, mixed, t0, t1, t2, g0, g1, g2, pre, scaleBit, count1, scfsi]
-      mp3_put8(.., field) ?
+      put8(.., field) ?
     static for field in [r0, r1, r2]
-      mp3_put16(.., field) ?
+      put16(.., field) ?
     static for field in [shortStart, longEnd]
-      mp3_put8(.., field) ?
+      put8(.., field) ?
     dst.u32le[at] = 0
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
+fn side_info(src:bytes, edit dst) -> mainOffset backstep
   let layer rateIndex lsf channels modeExt crc
   let back
   raw = src.u32be[0]
@@ -133,7 +135,7 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
       mask >>= 4
       mask_low:
       mask &= 15
-    mp3_side_row(src, edit pos, edit dst, row, lsf, rateIndex, modeExt, mask, publish)?
+    side_row(src, edit pos, edit dst, row, lsf, rateIndex, modeExt, mask, publish)?
     row +%= 1
   until row >= rows
   if publish == 0

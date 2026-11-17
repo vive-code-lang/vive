@@ -6,7 +6,9 @@ places src:bytes
 places dst:mutbytes
 
 # Normalize one packed pixel to four unsigned 16-bit lanes in a word.
-private fn rgb_source(src, fmt pos) -> pixel
+namespace rgb
+
+private fn source(src, fmt pos) -> pixel
   if fmt == 5
     v = src.u32be[pos]
     b = src.u16be[pos +% 4]
@@ -32,7 +34,7 @@ private fn rgb_source(src, fmt pos) -> pixel
 
 arithmetic wrapping
 
-private fn rgb_chroma(r g b bias shift) -> u v
+private fn chroma(r g b bias shift) -> u v
   u = b * 14392
   u -= r * 4865
   u = u - g * 9528 + bias
@@ -44,7 +46,7 @@ private fn rgb_chroma(r g b bias shift) -> u v
 
 arithmetic checked
 
-private fn rgb_luma(p fmt) -> yy a
+private fn luma(p fmt) -> yy a
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -61,7 +63,7 @@ private fn rgb_luma(p fmt) -> yy a
   yy >>%= shift
 
 # Chroma uses adjacent source pixels when the input grid is subsampled.
-private fn rgb_uv(p next fmt half) -> u v
+private fn uv(p next fmt half) -> u v
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -85,11 +87,11 @@ private fn rgb_uv(p next fmt half) -> u v
   select.eq(bias, fmt, 5, 1073758208, 4194560)
   select.eq(shift, fmt, 5, 15, 9)
   uv:
-  u, v = rgb_chroma(r, g, b, bias, shift)?
+  u, v = chroma(r, g, b, bias, shift)?
 
 arithmetic wrapping
 
-private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
+private fn input(src, edit image:owner, fmt sw sh stride half bpp)
   let a yy
   y = 0
   while y < sh
@@ -97,16 +99,16 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
     while x < sw
       pos = y * stride
       pos += x * bpp
-      p = rgb_source(src, fmt, pos)?
-      yy, a = rgb_luma(p, fmt)?
+      p = source(src, fmt, pos)?
+      yy, a = luma(p, fmt)?
       if half != 0
         guard x & 1 == 0 else luma
         pos += bpp
-        next = rgb_source(src, fmt, pos)?
+        next = source(src, fmt, pos)?
         goto uv
       next = 0
       uv:
-      u, v = rgb_uv(p, next, fmt, half)?
+      u, v = uv(p, next, fmt, half)?
       drop(next)
       goto save
       luma:
@@ -121,7 +123,7 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
       x += 1
     y += 1
 
-private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
+private fn horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
   select.eq(shift, fmt, 5, 11, 13)
   select.eq(limit, fmt, 5, 524287, 32767)
   bit = 3 - lane << 4
@@ -149,10 +151,12 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
       x += 1
     y += 1
 
-private fn rgb_clip(edit v, shift limit)
+private fn clip(edit v, shift limit)
   sar(v, v, shift, 64)
   select.lt(v, v, 0x8000000000000000, v, 0)
   select.le(v, v, limit, v, limit)
+
+namespace
 
 private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   if fmt == 5
@@ -205,7 +209,9 @@ arithmetic checked
 
 # Nearest selects luma and chroma on independent 16.16 grids. Convert only
 # the output's selected pixels. A half-width chroma cell reads its two neighbors.
-private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
+namespace rgb
+
+private fn point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
   lastx = sw -% 1
   lastc = cw -% 1
   lasty = sh -% 1
@@ -223,8 +229,8 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
       index = xpos >> 16
       select.le(index, index, lastx, index, lastx)
       pos = index *% bpp +% row
-      p = rgb_source(src, fmt, pos)?
-      yy, a = rgb_luma(p, fmt)?
+      p = source(src, fmt, pos)?
+      yy, a = luma(p, fmt)?
       if half == 0
         c, d = p, 0
         goto chroma
@@ -232,11 +238,11 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
       select.le(index, index, lastc, index, lastc)
       index <<%= 1
       pos = index *% bpp +% row
-      c = rgb_source(src, fmt, pos)?
+      c = source(src, fmt, pos)?
       pos +%= bpp
-      d = rgb_source(src, fmt, pos)?
+      d = source(src, fmt, pos)?
       chroma:
-      u, v = rgb_uv(c, d, fmt, half)?
+      u, v = uv(c, d, fmt, half)?
       static for field in [yy, u, v, a]
         field <<%= shift
       pos = y *% ds
@@ -251,7 +257,7 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
 
 arithmetic wrapping
 
-private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
+private fn vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
   y = 0
   while y < dh
     base = y * pitch
@@ -298,6 +304,8 @@ private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch ta
     y += 1
 
 arithmetic checked
+
+namespace
 
 fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   let xplan chroma yplan image mid:owner

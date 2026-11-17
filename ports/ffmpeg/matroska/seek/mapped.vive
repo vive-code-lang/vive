@@ -3,7 +3,9 @@ import ../seek.vive
 
 places: word
 
-private fn mkv_seek_pcm(src:bytes, tracks limit track)
+namespace mkv_seek
+
+private fn pcm(src:bytes, tracks limit track)
   let next a b pos start stop
   cursor, zero, audio, codec, number, delay = tracks, 0, 2, 0, 0, 0
   next_track:
@@ -27,13 +29,13 @@ private fn mkv_seek_pcm(src:bytes, tracks limit track)
 # Return the first complete, unlaced packet of an indexed PCM track from
 # its cue. The caller lends the source bytes and receives a payload window.
 # Dynamic indexing and codec-delay adjustment belong to the registered path.
-fn mkv_seek_packet(src seconds:bytes, track) -> position payload length timestamp
+fn packet(src seconds:bytes, track) -> position payload length timestamp
   let limit tracks trackEnd scale media width bits
   let anchor floor dynamic
   let next stop clock tn pts key pos a b duration lace pad
   us = mkv_time_us(seconds)?
   invoke mkv_open(src, limit, tracks, trackEnd, scale, media, width, bits) ?
-  mkv_seek_pcm(src, tracks, trackEnd, track)?
+  pcm(src, tracks, trackEnd, track)?
   guard us <= 9223372036854775
   nanos = us *% 1000
   divmod(ticks, remainder, nanos, scale) ?
@@ -41,7 +43,7 @@ fn mkv_seek_packet(src seconds:bytes, track) -> position payload length timestam
   half +%= scale & 1
   if remainder >= half
     ticks +%= 1
-  anchor, floor, dynamic = mkv_seek_cue(src, media, track, ticks)?
+  anchor, floor, dynamic = cue(src, media, track, ticks)?
   if dynamic != 0
     guard 0 < floor, ticks == floor
   cursor = anchor

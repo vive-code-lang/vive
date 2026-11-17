@@ -7,7 +7,9 @@ places: word
 
 # Carry is zero before a new channel. Otherwise it is one plus the number
 # of bytes still needed, including the zero-byte carry at an exact boundary.
-private fn amr_frame_plan(src:bytes, wide channels start saved complete missing) -> next channel carry duration
+namespace amr
+
+private fn frame_plan(src:bytes, wide channels start saved complete missing) -> next channel carry duration
   n = src.len
   cursor, remaining = start, saved
   if complete != 0
@@ -52,7 +54,7 @@ private fn amr_frame_plan(src:bytes, wide channels start saved complete missing)
   next, channel, carry = offset, cursor, remaining
   select.eq(duration, wide, 0, 160, 320)
 
-private fn amr_running_rate(size total count) -> sum blocks rate
+private fn running_rate(size total count) -> sum blocks rate
   guard total < (0xffffffffffffffff -% size)
   bytes = total +% size
   frames = count +% 1
@@ -61,14 +63,14 @@ private fn amr_running_rate(size total count) -> sum blocks rate
 
 # The first three little-endian words return the offset, duration and bitrate.
 # The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
-fn amr_packet(src:bytes, wide channels complete missing, edit rate, state:mutbytes)
+fn packet(src:bytes, wide channels complete missing, edit rate, state:mutbytes)
   let next channel carry duration
   guard 56 <= state.len
   read state[24] u64le(cursor, saved)
-  next, channel, carry, duration = amr_frame_plan(src, wide, channels, cursor, saved, complete, missing)?
+  next, channel, carry, duration = frame_plan(src, wide, channels, cursor, saved, complete, missing)?
   guard complete == 0, next != missing else write
   read state[40] u64le(total, count)
-  amr_running_rate(next, .., updated) else write
+  running_rate(next, .., updated) else write
   rate = updated
   write state[40] u64le(sum, blocks)
   write:

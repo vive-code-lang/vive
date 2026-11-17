@@ -13,7 +13,9 @@ arithmetic wrapping
 # Find successive RIFF INFO lists. Data length comes from the admitted WAVE
 # reader and also resolves RF64's sentinel. An incomplete trailing ancillary
 # chunk cannot invalidate audio already admitted by the demuxer.
-fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
+namespace wav_info
+
+fn next(src, edit pos, dataAt dataBytes) -> start end next
   n = src.len
   magic = src.u32be[0]
   scan:
@@ -44,7 +46,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
 
 # Add the serialized LIST to the RIFF or ds64 file size. Data and fact
 # describe PCM only; their sizes are unchanged by ancillary metadata.
-fn wav_info_header(header:mutbytes, extra) -> written
+fn header(header:mutbytes, extra) -> written
   guard extra <= 0xffffffff
   id = header.u32be[0]
   if id != 0x52463634
@@ -63,7 +65,7 @@ fn wav_info_header(header:mutbytes, extra) -> written
   done:
   written = extra
 
-private fn wav_info_list(dst) -> start
+private fn list(dst) -> start
   n = dst.len
   guard 12 <= n
   length = n - 8
@@ -94,7 +96,7 @@ arithmetic checked
 
 # FFmpeg looks up input dictionary keys case-insensitively. Only its generic
 # metadata conversion table canonicalizes spelling for the case-sensitive muxer.
-private fn wav_info_codes(edit id) -> raw mux
+private fn codes(edit id) -> raw mux
   original, raw, n = id, 0, 4
   repeat
     byte = id >> 24 & 255
@@ -127,7 +129,7 @@ private fn wav_info_codes(edit id) -> raw mux
 arithmetic wrapping
 
 # Return the first matching physical entry. Missing is an ordinary lookup exit.
-private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
+private fn find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
   let item:ref<WaveInfoEntry>, field:ref<word>, code
   index = 0
   scan:
@@ -145,12 +147,12 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> 
   drop(index)
   fail
 
-private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
+private fn put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
   let raw mux, item:WaveInfoEntry, text:PackedBytes
-  raw, mux = wav_info_codes(edit id)?
+  raw, mux = codes(edit id)?
   zero = 0
   view = &entries
-  wav_info_find(view, raw, zero, index) else missing
+  find(view, raw, zero, index) else missing
   vector_swap_remove(entries, ..) ?
   drop(item)
   goto append
@@ -165,7 +167,9 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
 
 # Input consists of physical INFO payloads, each preceded by its captured
 # length. Each subchunk is admitted against the end of its own LIST.
-private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
+namespace wav
+
+private fn info_read(edit entries:Vector<WaveInfoEntry>, edit src)
   let at next
   n = src.len
   pos = 0
@@ -189,13 +193,15 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
       guard src[pos - 1] != 0 else store
       len += 1
       store:
-      wav_info_put(edit entries, edit src, edit id, at, len)?
+      info_put(edit entries, edit src, edit id, at, len)?
     drop at, len
     goto item
 
 # Write the common subchunk header and terminator. The caller fills the value
 # before the NUL. Empty recognized entries retain the LIST but emit no subchunk.
-private fn wav_info_field(dst, edit pos, key n) -> at next
+namespace wav_info
+
+private fn field(dst, edit pos, key n) -> at next
   guard n <= 0xfffffffe
   length = n + 1
   pad = length & 1
@@ -214,13 +220,13 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
     dst[end] = 0
   return start, after
 
-private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
+private fn write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
   let value:ref<PackedBytes>, byte
   value = &item.text
   packed_len(value, n) else release
   guard n != 0 else done
   field:
-  wav_info_field(..) else release
+  field(..) else release
   i = 0
   while i != n
     packed_get(value, i, byte) else release
@@ -234,16 +240,16 @@ private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoE
   release:
   fail
 
-private fn wav_info_identity(edit dst, edit pos, key)
+private fn identity(edit dst, edit pos, key)
   let next
   n = 13
-  at, next = wav_info_field(dst, edit pos, key, n)?
+  at, next = field(dst, edit pos, key, n)?
   # The pinned muxer ID is "Lavf62.12.101".
   write dst[edit at] u64be(0x4c61766636322e31) u32be(0x322e3130)
   dst[at] = 0x31
   pos = next
 
-private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix) -> written
+private fn render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix) -> written
   let item:ref<WaveInfoEntry>
   pos, i, mux, found = 12, 0, 1, 0
   keys:
@@ -252,19 +258,19 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
   i += 1
   if key == 0x49534654
     guard exact == 0 else keys
-    wav_info_identity(edit dst, edit pos, key)?
+    identity(edit dst, edit pos, key)?
     found = 1
     goto keys
-  wav_info_find(.., mux, index) else keys
+  find(.., mux, index) else keys
   vector_get(entries, ..) ?
   drop(index)
-  wav_info_write_value(..) else release
+  write_value(..) else release
   drop(item)
   found = 1
   goto keys
   finish:
   if found
-    wav_info_list(dst[0,pos], start)?
+    list(dst[0,pos], start)?
     guard pipe != 0 else sized
     # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.
     guard prefix + pos >= 32768 else sized
@@ -278,13 +284,13 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
 
 arithmetic checked
 
-fn wav_info_encode(edit src, edit dst, exact pipe prefix) -> written
+fn encode(edit src, edit dst, exact pipe prefix) -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
   vector_init(entries, reserve)?
   if try wav_info_read(..)
     view = &entries
-    if try wav_info_render(view, ..)
+    if try render(view, ..)
       drop view, entries
       return
     drop(view)

@@ -12,7 +12,9 @@ arithmetic wrapping
 
 # The cap consumes 33 one bits without a zero. An unterminated short tail
 # consumes its remaining bits before reporting refusal.
-private fn wv_unary(data, edit pos) -> value
+namespace wv
+
+private fn unary(data, edit pos) -> value
   if try bits_ones_le(data, pos, 32, value)
     return
   size = data.len
@@ -26,7 +28,7 @@ private fn wv_unary(data, edit pos) -> value
   value = 33
 
 # A unary extension stores the leading one implicitly.
-private fn wv_run(data, edit pos, limit n) -> value
+private fn run(data, edit pos, limit n) -> value
   if n < 2
     guard pos <= limit
     return n
@@ -36,7 +38,7 @@ private fn wv_run(data, edit pos, limit n) -> value
   low = bits_read_le(data, edit pos, width)?
   value = low | (1 << width)
 
-private fn wv_tail(data, edit pos, maximum) -> value
+private fn tail(data, edit pos, maximum) -> value
   let bit
   if maximum != 0
     clz(width, maximum)
@@ -53,6 +55,8 @@ private fn wv_tail(data, edit pos, maximum) -> value
 
 # Per-channel state occupies seven 32-bit words. The wire adapter installs it
 # once from the FFmpeg metadata before either channel starts reading values.
+namespace
+
 private fn level_decay(level) -> value
   x = level + 128
   sar(value, x, 8, 32)
@@ -84,14 +88,16 @@ private fn install_limit(state, at mode bitrate level)
   value = wv_exp2(input)?
   state.u32le[at +% 16] = value
 
-private fn wv_error_limits(edit state, stereo hybrid_rate)
+namespace wv
+
+private fn error_limits(edit state, stereo hybrid_rate)
   let left ll right rl
-  left, ll = wv_bitrate(state, 0)?
+  left, ll = bitrate(state, 0)?
   l = left
   if !stereo
     install_limit(state, 0, hybrid_rate, l, ll)?
     return
-  right, rl = wv_bitrate(state, 28)?
+  right, rl = bitrate(state, 28)?
   r = right
   guard hybrid_rate != 0 else save
   bal = rl -% ll +% r +% 1
@@ -116,6 +122,8 @@ private fn wv_error_limits(edit state, stereo hybrid_rate)
 
 # Updating a median divides a signed 32-bit numerator toward zero. Each
 # threshold has a power-of-two divisor (128, 64 or 32).
+namespace
+
 private fn median(channel, index increase) -> threshold
   off = index <<% 2
   raw = channel.u32le[off]
@@ -210,7 +218,9 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
     ret ^= 0xffffffff
   sample = ret & 0xffffffff
 
-fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
+namespace wv
+
+fn residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
   pos = start
   on fail goto stop
   guard channel <= stereo, stereo <= 1
@@ -227,8 +237,8 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
     zeros -= 1
     bytes.write(state, 64, u32le, zeros) ?
     guard zeros == 0 -> prefix, zero_sample
-  wv_unary(.., unary) ?
-  wv_run(.., unary, extension) ?
+  unary(.., unary) ?
+  run(.., unary, extension) ?
   zeros = extension
   bytes.write(state, 64, u32le, zeros) ?
   drop unary, extension
@@ -253,13 +263,13 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
     symbol = 0
     bytes.write(state, 56, u32le, 0) ?
     goto got_symbol
-  wv_unary(.., unary) ?
+  unary(.., unary) ?
   guard pos <= limit
   symbol = unary
   if symbol == 16
     drop(unary)
-    wv_unary(.., unary) ?
-    wv_run(.., unary, extension) ?
+    unary(.., unary) ?
+    run(.., unary, extension) ?
     symbol += extension
   bit = symbol & 1
   bytes.write(state, 60, u32le, bit) ?
@@ -269,7 +279,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   symbol = symbol + one & 0xffffffff
   got_symbol:
   guard hybrid != 0, channel == 0 else range
-  wv_error_limits(..) ?
+  error_limits(..) ?
   range:
   decode_channel(data, state[at,28], ..) ?
   publish:

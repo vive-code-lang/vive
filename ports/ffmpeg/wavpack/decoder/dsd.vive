@@ -65,7 +65,9 @@ resource WvDsdRange position:word low:word high:word code:word
 
 arithmetic checked
 
-private fn dsd_normalize(src, edit interval)
+namespace dsd
+
+private fn normalize(src, edit interval)
   with edit interval as at ..
     length = src.len
     loop:
@@ -87,7 +89,7 @@ private fn dsd_normalize(src, edit interval)
 
 arithmetic wrapping
 
-private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum) -> next
+private fn probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum) -> next
   stop = bins * 256
   guard stop <= prob.len
   n = stop << 1
@@ -139,7 +141,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
     row += 1
   next = at
 
-private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row) -> symbol
+private fn fast_code(src prob sums lookup offsets:bytes, edit interval, row) -> symbol
   unpack(interval, at, ..)
   base = row << 8
   cell = base + 255
@@ -171,14 +173,16 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row)
     low = low + bound * multiple & 0xffffffff
   high = low + occur * multiple - 1 & 0xffffffff
   pack(interval, at, ..)
-  dsd_normalize(src, edit interval)?
+  normalize(src, edit interval)?
   return value
   failed:
   pack(interval, at, ..)
   fail
 
-private fn dsd_range_done(take interval)
+private fn range_done(take interval)
   unpack(interval, at, ..)
+
+namespace
 
 fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict) -> result
   let area:WvDsdRange, symbol
@@ -226,7 +230,9 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
 
 resource WvDsdFilter first:word second:word third:word fourth:word fifth:word sixth:word factor:word prediction:word octet:word
 
-private fn dsd_filter(src, start) -> filter
+namespace dsd
+
+private fn filter(src, start) -> filter
   at = start
   static for field in [a, b, c, d, e]
     read src[edit at] u8(field)
@@ -239,10 +245,10 @@ private fn dsd_filter(src, start) -> filter
   byte = 0
   pack(filter, a, b, c, d, e, f, factor, pred, byte)
 
-private fn dsd_filter_done(take filter)
+private fn filter_done(take filter)
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
 
-private fn dsd_decay(edit value iterations)
+private fn decay(edit value iterations)
   while iterations
     step = 0x10000 - value
     sar(step, step, 8, 32)
@@ -251,12 +257,12 @@ private fn dsd_decay(edit value iterations)
 
 arithmetic checked
 
-private fn dsd_prob_table(table, initial rate_shift)
+private fn prob_table(table, initial rate_shift)
   guard 1024 <= table.len
   value = 0x808000
   rate = initial <<% 8
   count = rate +% 128 >> 8
-  dsd_decay(edit value, edit count)?
+  decay(edit value, edit count)?
   i = 0
   while i != 128
     table.u32le[i <<% 2] = value
@@ -269,10 +275,10 @@ private fn dsd_prob_table(table, initial rate_shift)
       rate +%= n
       count = rate +% 64
       sar(count, count, 7, 32)
-      dsd_decay(edit value, edit count)?
+      decay(edit value, edit count)?
     i +%= 1
 
-private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
+private fn high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   unpack(range, at, ..)
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
   index = pred >> 8 & 255
@@ -294,7 +300,7 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   if ((high ^ low) >> 24) == 0
     guard at < src.len else failed
   pack(range, at, ..)
-  dsd_normalize(src, range) else range_failed
+  normalize(src, range) else range_failed
   pred +%= f <<% 3
   byte <<%= 1
   byte = (byte | sample & 1) & 255
@@ -333,7 +339,7 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
 
 arithmetic wrapping
 
-private fn dsd_high_byte(edit filter) -> value
+private fn high_byte(edit filter) -> value
   with edit filter as a b c d e f factor pred byte
     n = factor + 512
     sar(n, n, 10, 32)
@@ -342,6 +348,8 @@ private fn dsd_high_byte(edit filter) -> value
     sar(n, n, 2, 32)
     pred = a - e + n
     value = byte
+
+namespace
 
 fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_crc strict) -> result
   let range:WvDsdRange, a b:WvDsdFilter, value

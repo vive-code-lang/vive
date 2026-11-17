@@ -15,20 +15,24 @@ type BsfWithProperties = BsfOutput<BsfPropsCopied>
 
 places: word
 
-extern c io_receive(kind) -> h size ! why = vbsf_receive_inline
-extern c io_receive_heap() -> h size ! why = vbsf_receive_heap
-extern c io_transform(h) ! why = vbsf_transform
-extern c io_chomp(h) ! why = vbsf_chomp
-extern c io_movtext(h) ! why = vbsf_movtext
-extern c io_prefix(h frequency) -> prefix ! why = vbsf_prefix
-extern c io_allocate(h size) -> allocated ! why = vbsf_allocate
-extern c io_props(input out) ! why = vbsf_props
-extern c io_fill(input out) ! why = vbsf_fill
-extern c io_text_fill(input out) ! why = vbsf_text_fill
-extern c io_imx_fill(input out) ! why = vbsf_imx_fill
-extern c io_forward(h) = vbsf_forward
-extern c io_unref_input(h) = vbsf_unref_input
-extern c io_free_input(h) = vbsf_free_input
+namespace io
+
+extern c receive(kind) -> h size ! why = vbsf_receive_inline
+extern c receive_heap() -> h size ! why = vbsf_receive_heap
+extern c transform(h) ! why = vbsf_transform
+extern c chomp(h) ! why = vbsf_chomp
+extern c movtext(h) ! why = vbsf_movtext
+extern c prefix(h frequency) -> prefix ! why = vbsf_prefix
+extern c allocate(h size) -> allocated ! why = vbsf_allocate
+extern c props(input out) ! why = vbsf_props
+extern c fill(input out) ! why = vbsf_fill
+extern c text_fill(input out) ! why = vbsf_text_fill
+extern c imx_fill(input out) ! why = vbsf_imx_fill
+extern c forward(h) = vbsf_forward
+extern c unref_input(h) = vbsf_unref_input
+extern c free_input(h) = vbsf_free_input
+namespace
+
 extern c io_unref_output(h) = vbsf_unref_output
 
 places input:BsfInput
@@ -123,15 +127,17 @@ private fn rewrite_packet<Shell>(edit input:BsfPacket<Shell>, edit size policy) 
 
 # FFmpeg returns error magnitudes to these entries, including EOF and EAGAIN.
 signature filter_signature(option) -> status
-fn bsf_filter_chomp: filter_signature
+namespace bsf_filter
+
+fn chomp: filter_signature
   policy = 0
   status = slice_packet(policy)?
 
-fn bsf_filter_mov2text: filter_signature
+fn mov2text: filter_signature
   policy = 1
   status = slice_packet(policy)?
 
-fn bsf_filter_dump(frequency) -> status
+fn dump(frequency) -> status
   let input
   kind = 1
   acquire_inline(.., status) else done
@@ -149,11 +155,11 @@ fn bsf_filter_dump(frequency) -> status
   done:
 
 # An in-place transform retains the caller-owned shell and releases the payload on error.
-fn bsf_filter_transform: filter_signature
+fn transform: filter_signature
   policy = 2
   status = slice_packet(policy)?
 
-fn bsf_filter_text2mov: filter_signature
+fn text2mov: filter_signature
   let input:BsfDetached
   acquire_heap(.., status) else done
   bsf_textmov_size(..) else invalid
@@ -171,7 +177,7 @@ fn bsf_filter_text2mov: filter_signature
 
 # The MXF writer fills the packet before FFmpeg copies side data and timestamps.
 
-fn bsf_filter_imx: filter_signature
+fn imx: filter_signature
   let input:BsfDetached, out:BsfAllocated, copied:BsfWithProperties
   acquire_heap(.., status) else done
   size +%= 20
