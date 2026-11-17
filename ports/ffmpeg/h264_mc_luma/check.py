@@ -14,7 +14,7 @@ PORT = HERE.parent
 sys.path.insert(0, str(PORT))
 from h264_idct_check import decode, link_line, run
 from h264_mc_chroma import fixtures
-from h264_mc_luma.native_build import NAMES, ROOT, library
+from h264_mc_luma.native_build import EXPORTS, NAMES, ROOT, library
 from h264_mc_luma.oracle import check_luma
 
 PIN = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
@@ -26,7 +26,7 @@ def guard(tmp, stock, build, runtime, cc):
     qpel = Path("src/libavcodec/h264qpel.c")
     sources = [(HERE / "guard.c", stock, []), (stock / qpel, stock, ["-Dff_h264qpel_init=stock_qpel_init"]),
                (build / qpel, build, [])]
-    sources.extend((build.parent / "link" / (name + ".c"), stock, []) for name in NAMES)
+    sources.extend((build.parent / "link" / (name + ".c"), stock, []) for name in EXPORTS)
     objects = []
     for i, (source, configured, defines) in enumerate(sources):
         obj = tmp / f"guard-{i}.o"
@@ -78,12 +78,17 @@ def observed(tmp, build, runtime, cc):
 
 
 def mutation(tmp, build, native, runtime, cc):
-    path = tmp / "mutation.vive"
+    root = tmp / "mutation-source"
+    path = root / HERE.relative_to(ROOT) / "qpel.vive"
+    path.parent.mkdir(parents=True)
+    (root / "core").symlink_to(ROOT / "core", target_is_directory=True)
+    for unit in HERE.glob("*.vive"):
+        if unit.name != path.name:
+            (path.parent / unit.name).symlink_to(unit)
     source = (HERE / "qpel.vive").read_text()
     marker = "fn diagonal_precision() -> shift = 10"
     assert source.count(marker) == 1
     path.write_text(source.replace(marker, "fn diagonal_precision() -> shift = 9"))
-    (tmp / "six_tap_u8.vive").write_bytes((HERE / "six_tap_u8.vive").read_bytes())
     archive = library(tmp / "mutation-link", native, cc, runtime, path)
     return relink(build, archive, tmp / "mutated-ffmpeg")
 

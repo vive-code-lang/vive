@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-/* Directly compare each installed slot with the portable FFmpeg callback. */
+/* Compare installed callbacks using FFmpeg as the independent reference. */
 #include "libavcodec/h264qpel.h"
 #include "libavutil/avassert.h"
 #include "libavutil/common.h"
@@ -20,7 +20,8 @@ static void fill(uint8_t *data, size_t bytes, unsigned depth, unsigned pattern)
         state ^= state << 13;
         state ^= state >> 17;
         state ^= state << 5;
-        unsigned v = pattern ? (state & 1 ? mask : 0) : (state & mask);
+        unsigned v = pattern == 2 ? state & 0xffff :
+                     pattern == 1 ? (state & 1 ? mask : 0) : (state & mask);
         if (unit == 2) {
             uint16_t native = v;
             memcpy(data + i, &native, sizeof(native));
@@ -41,7 +42,8 @@ static void compare(const H264QpelContext *stock, const H264QpelContext *vive,
     const size_t dn = (side-1) * pitch + side * unit;
     const int soff = (sign == 1 ? 2 * !!y : rows-1-2*!!y) * pitch + 2 * !!x * unit;
     const int doff = sign == 1 ? 0 : (side-1) * pitch;
-    uint8_t *src = malloc(sn), *original = malloc(sn);
+    /* Allow FFmpeg SIMD to load whole vectors outside the mathematical taps. */
+    uint8_t *src = malloc(sn), *padded = calloc(1, sn + 128), *original = padded + 64;
     uint8_t *dst = malloc(dn), *actual = malloc(dn);
     fill(src, sn, depth, pattern);
     fill(dst, dn, depth, pattern);
@@ -56,7 +58,7 @@ static void compare(const H264QpelContext *stock, const H264QpelContext *vive,
                 depth, side, phase, avg, stride, pattern);
         abort();
     }
-    free(src); free(original); free(dst); free(actual);
+    free(src); free(padded); free(dst); free(actual);
 }
 
 /* Snow's 2x2 put block evaluates the same filter as the top-left corner of a
@@ -112,6 +114,7 @@ int main(void)
 {
     const int depths[] = { 8, 9, 10, 12, 14, 0, 11, 16 };
     int count = 0;
+    const int native = av_get_cpu_flags();
     av_force_cpu_flags(0);
     for (unsigned d = 0; d < sizeof(depths) / sizeof(*depths); d++) {
         H264QpelContext ref, candidate;
@@ -127,7 +130,26 @@ int main(void)
                             count++;
                         }
     }
+    /* Error concealment can write byte-wide DC values into 10-bit frames.
+     * Both CPU tables must agree with their corresponding stock callbacks
+     * even when a source or destination word exceeds nominal precision. */
+    unsigned full_word = 0;
+    for (int mode = 0; mode < 2; mode++) {
+        H264QpelContext ref, candidate;
+        av_force_cpu_flags(mode ? native : 0);
+        stock_qpel_init(&ref, 10);
+        ff_h264qpel_init(&candidate, 10);
+        for (int side = 0; side < 3; side++)
+            for (int phase = 0; phase < 16; phase++)
+                for (int avg = 0; avg < 2; avg++)
+                    for (int sign = -1; sign <= 1; sign += 2) {
+                        compare(&ref, &candidate, 10, side, phase, avg, sign, 2);
+                        full_word++;
+                    }
+    }
+    av_force_cpu_flags(0);
     refusals();
-    printf("%d portable callback comparisons, %u Snow 2x2 blocks, four short-view refusals\n", count, snow_blocks());
+    printf("%d portable callback comparisons, %u full-word 10-bit callbacks, %u Snow 2x2 blocks, four short-view refusals\n",
+           count, full_word, snow_blocks());
     return 0;
 }
