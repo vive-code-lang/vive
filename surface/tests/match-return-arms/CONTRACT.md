@@ -72,5 +72,5 @@ expectation failure is preserved and a separate Bool/numeric type control passes
 Matched scalar sources cost 178/172 tokens on both tokenizers; owning composition
 costs 403/397 cl100k and 402/396 o200k. These are source-only six-token savings,
 not complete agent costs, a Core comparison or a minimum 2x result. See
-[QUALIFIED.json](QUALIFIED.json). Full regression and immutable retention are
-pending; native refinement and broader match expressions remain separate.
+[QUALIFIED.json](QUALIFIED.json). The full 2,835-test regression passes at `7b3c66b82` with actual exit 0;
+immutable retention is in progress; native refinement and broader match expressions remain separate.

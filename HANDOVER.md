@@ -22,10 +22,9 @@ save six tokens each, not a whole-agent 2x result. Preserve the preparation coun
 baseline observer-message and first constructor-diagnostic test failures.
 
 Paired D255/C267 is committed at `8335117ec`. Latest peer `dc0dc8a5c` is integrated
-without compiler/runtime-source changes after the qualified tools. A broad Surface
-regression checkpoint is next at this stable combined source; no full pass is
-claimed until its actual exit/report is inspected. Immutable retention is being
-prepared. Read .local instructions for the active guard before advancing HEAD.
+without compiler/runtime-source changes after the qualified tools. The full 2,835-test Surface checkpoint passes at `7b3c66b82` (actual exit 0,
+unchanged HEAD, 466.989s unittest / 471.096s supervised). The guard is released.
+Immutable retention is in progress; read .local instructions for any newer guard.
 
 The earlier private word-header and S-MODULE-015 stored-sum consumers are published
 with verified immutable evidence. Their original full-suite/682-root receipts
@@ -34,7 +33,7 @@ explicit returning arms. [Stored-sum evidence](docs/research/results/incoming-ow
 
 ## Next implementation
 
-Finish the stable full regression/retention and publish small #436 commits. Then
+Finish immutable retention and publish small #436 commits. Then
 consider public Source-only stored-sum policy consumers for cross-module reuse,
 subject to the actual API/authority/import checks and independent two-client
 cases. No public-profile implementation, new rule, ABI or default is selected yet.

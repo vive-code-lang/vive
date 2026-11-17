@@ -55,13 +55,19 @@ operations. [Verified evidence](../docs/research/results/incoming-owning-sums-li
 keeps first failures and corrected receipts separate. Public/native owning input,
 normal edit/freshness and complete agent costs remain independent follow-ups.
 
-Next freeze an explicit-return arm candidate, `Tag(payload) => return value;`,
-normalizing to the existing one-statement arm. Keep block arms, logical lexical
+S-OUTCOME-014 now qualifies the explicit-return arm form,
+`Tag(payload) => return value;`, normalized to the existing one-statement arm.
+Its 37 focused methods, separate scalar/owner Reference/native gates and full
+2,835-test checkpoint pass at their recorded pins. Keep block arms, logical lexical
 scope/depth, original return sites, selected-only evaluation and ordinary cleanup.
 `return;` remains refusal. This removes only redundant braces; bare-expression
 implicit return, arbitrary unbraced statements and full match expressions are
-not selected by this step. Compare actual source contexts and qualify scalar,
-refusal and owning composition before claiming benefit. Continue beyond the open
+not selected by this step. Matched scalar and equally factored owner-composition pairs save six Source
+tokens each; runtime/size/complete-task benefit is not established.
+Next baseline public Source-only stored-sum policy reuse through a shared
+public library and two scalar clients, with exact closed APIs, nominal/finalizer
+authority and native S_ENTRY. This is a bounded candidate, not a native owning
+ABI or a selected general incoming-carrier convention. Continue beyond the open
 minimum 2x whole-task goal rather than treating punctuation savings as its gate.
 
 ## Shared lowering mechanisms: next implementation

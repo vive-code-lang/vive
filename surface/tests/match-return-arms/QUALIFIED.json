@@ -75,5 +75,13 @@
     "No match expression or implicit return",
     "No new Core instruction, ABI or resource authority",
     "No native theorem, whole-agent/minimum2x or runtime-size/compile-time claim"
-  ]
+  ],
+  "full_suite": {
+    "revision": "7b3c66b82d9d283bf0188bc309dae015ec4faaa0",
+    "tests": 2835,
+    "actual_exit": 0,
+    "stable_head": true,
+    "unittest_seconds": 466.989,
+    "supervised_seconds": 471.09563443102525
+  }
 }

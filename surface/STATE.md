@@ -8,8 +8,9 @@ and separately 52 Reference / 104 native child-owner composition observations ov
 13 reused contexts. Both call modes and O0/O2 pass. Six source tokens saved per
 matched pair establish no whole-agent gain. [Qualification](tests/match-return-arms/QUALIFIED.json)
 
-Paired D255/C267 and peer `dc0dc8a5c` are integrated. Next run the stable broad
-Surface checkpoint, preserve real failures, complete retention and publish.
+Paired D255/C267 and peer `dc0dc8a5c` are integrated. The full 2,835-test
+Surface checkpoint passes at `7b3c66b82`, actual exit 0 with unchanged HEAD.
+Next complete immutable retention and publish; preserve all original failures.
 S-MODULE-015/private-header work and verified evidence are already published.
 No broader incoming/public/native owner ABI or match-expression claim follows.
 

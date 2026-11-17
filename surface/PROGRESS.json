@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0999ace92e40e8c7dd899fab5d49232480e05242",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Finish stable broad regression and retention for explicit return arms, then inspect public Source-only stored-sum policy reuse.",
+  "next_milestone": "Publish qualified explicit return arms and retained evidence, then baseline public Source-only stored-sum policy reuse.",
   "milestones": [
     {
       "id": "S0",
@@ -1114,7 +1114,7 @@
     "explicit_return_arms": {
       "issue": 436,
       "rule": "S-OUTCOME-014",
-      "status": "Finite scalar/owner composition qualified; broad checkpoint and retention pending",
+      "status": "Finite scalar/owner composition and full2835 tests passed; immutable retention in progress",
       "qualified_source": "0999ace92e40e8c7dd899fab5d49232480e05242",
       "tools_source": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
       "qualification": "surface/tests/match-return-arms/QUALIFIED.json",
@@ -1133,7 +1133,13 @@
         "commands": 288,
         "actual_exit": 0
       },
-      "limits": "Explicit return only; no match expressions, ABI/grant change or whole-agent/performance claim."
+      "limits": "Explicit return only; no match expressions, ABI/grant change or whole-agent/performance claim.",
+      "full_suite": {
+        "revision": "7b3c66b82d9d283bf0188bc309dae015ec4faaa0",
+        "tests": 2835,
+        "actual_exit": 0,
+        "stable_head": true
+      }
     }
   },
   "history": {
