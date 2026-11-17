@@ -41,7 +41,7 @@ private fn mp3_float_sample(integer sign) -> result
     magnitude = integer
   let sample:f32, bits
   fp.of_word(sample, magnitude)
-  fp.bits(bits, sample)
+  bits = sample.bits
   return bits ^ polarity
 
 # Pair-coded frequencies share their first exponent. Small float samples

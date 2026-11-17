@@ -11,10 +11,10 @@ fn mp3_aa_pair_split(upper lower cosine sine) -> low high
   fp.from_bits(cs, cosine) ?
   fp.from_bits(ca, sine) ?
   static for (source, target, value, field) in [(cs, ca, sub, low), (ca, cs, add, high)]
-    fp.mul(p, x, source)
-    fp.mul(q, y, target)
+    p = x * source
+    q = y * target
     fp.value(z, p, q)
-    fp.bits(field, z)
+    field = z.bits
 
 # The recorded Apple arm64 object rounds the right product and fuses the left.
 fn mp3_aa_pair_fused(upper lower cosine sine) -> low high
@@ -23,8 +23,8 @@ fn mp3_aa_pair_fused(upper lower cosine sine) -> low high
   fp.from_bits(y, lower) ?
   fp.from_bits(cs, cosine) ?
   fp.from_bits(ca, sine) ?
-  fp.neg(term, ca)
+  term = -ca
   static for (source, target, value) in [(term, cs, low), (cs, ca, high)]
-    fp.mul(term, y, source)
+    term = y * source
     fp.fma(z, x, target, term)
-    fp.bits(value, z)
+    value = z.bits

@@ -22,17 +22,17 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
     weight = win.u32le[coeff << 2]
     fp.from_bits(x, sample) ?
     fp.from_bits(y, weight) ?
-    fp.mul(prod, x, y)
+    prod = x * y
     if subtract == 0
-      fp.add(sum, sum, prod)
+      sum += prod
       goto advance
-    fp.sub(sum, sum, prod)
+    sum -= prod
     advance:
     i += 1
     pos += 64
     coeff += step
   until i >= 8
-  fp.bits(result, sum)
+  result = sum.bits
 
 private fn store_sample(pcm:mutbytes, sample word)
   pcm.u32le[sample << 2] = word
@@ -53,11 +53,11 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
     if dither >= 0x80000000
       n = 0x100000000 - dither
       fp.of_word(start, n)
-      fp.neg(start, start)
+      start = -start
       goto dither_ready
     fp.of_word(start, dither)
     dither_ready:
-    fp.bits(n, start)
+    n = start.bits
     a = dot8(history, dct, win, sixteen, zero, pitch, plus_flag, n)?
     b = dot8(history, dct, win, first_end, middle_base, pitch, one, a)?
     goto first_ready
@@ -66,11 +66,11 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   fp.from_bits(right, b) ?
   if path == 1
     fp.from_bits(left, zero) ?
-    fp.sub(out, left, right)
+    out = left - right
     goto zero_ready
-  fp.neg(out, right)
+  out = -right
   zero_ready:
-  fp.bits(b, out)
+  b = out.bits
   first_ready:
   store_sample(pcm, zero, b)?
   drop a, b
@@ -89,8 +89,8 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
       d = dot8(history, dct, win, p, w, pitch, one, c)?
       fp.from_bits(left, zero) ?
       fp.from_bits(right, d) ?
-      fp.add(out, left, right)
-      fp.bits(d, out)
+      out = left + right
+      d = out.bits
       goto write_pair
     a = dot8(history, dct, win, p, i, pitch, one, acc_empty)?
     w = 512 + i
@@ -102,12 +102,12 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
     d = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
     fp.from_bits(left, d) ?
     fp.from_bits(right, a) ?
-    fp.sub(out, left, right)
+    out = left - right
     fp.from_bits(left, b) ?
     fp.from_bits(right, c) ?
-    fp.bits(b, out)
-    fp.add(out, left, right)
-    fp.bits(d, out)
+    b = out.bits
+    out = left + right
+    d = out.bits
     write_pair:
     store_sample(pcm, i, b)?
     j = 32 - i

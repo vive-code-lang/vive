@@ -15,15 +15,15 @@ fn play_refresh_schedule(timer delay now remaining) -> next_timer next_remaining
   fp.from_bits(base, timer)
   fp.from_bits(step, delay)
   fp.from_bits(time, now)
-  fp.add(deadline, base, step)
-  fp.bits(due, deadline)
+  deadline = base + step
+  due = deadline.bits
   left_key, right_key = 0, 0
   invoke play_key(now, left_key) ?
   invoke play_key(due, right_key) ?
   if left_key < right_key
     refresh_finite(remaining)?
-    fp.sub(difference, deadline, time)
-    fp.bits(elapsed, difference)
+    difference = deadline - time
+    elapsed = difference.bits
     invoke play_key(remaining, left_key) ?
     invoke play_key(elapsed, right_key) ?
     select.lt(next_remaining, left_key, right_key, remaining, elapsed)
@@ -31,8 +31,8 @@ fn play_refresh_schedule(timer delay now remaining) -> next_timer next_remaining
     return
   invoke play_key(delay, left_key) ?
   if 0x8000000000000000 < left_key
-    fp.sub(difference, time, deadline)
-    fp.bits(elapsed, difference)
+    difference = time - deadline
+    elapsed = difference.bits
     invoke play_key(elapsed, left_key) ?
     # AV_SYNC_THRESHOLD_MAX, 0.1 seconds.
     guard 0xbfb999999999999a >= left_key else rebase
@@ -52,8 +52,8 @@ fn play_refresh_drop(step policy video_master now timer duration) -> drop
     refresh_finite(item)?
   fp.from_bits(base, timer)
   fp.from_bits(span, duration)
-  fp.add(deadline, base, span)
-  fp.bits(expiry, deadline)
+  deadline = base + span
+  expiry = deadline.bits
   time_key, limit_key = 0, 0
   invoke play_key(now, time_key) ?
   invoke play_key(expiry, limit_key) ?
