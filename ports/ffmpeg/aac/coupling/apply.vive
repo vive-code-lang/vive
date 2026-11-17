@@ -1,51 +1,26 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../dsp_words.vive
+places: word
+arithmetic wrapping
 
-# Independent coupling covers the complete channel after IMDCT. Dependent
-# coupling walks only transmitted nonzero bands, before or after TNS.
-fn aac_cce_dependent(dst:mutbytes, src:bytes, edit offsets:bytes, lengths:bytes, edit books gains:bytes, groups bands:word, edit width big fused:word)
-  let g band win group_base count idx book gain lo hi size at:word
-  g = 0
-  group_base = 0
-  idx = 0
-  groups_loop:
-  guard g < groups else done
-  count = lengths[g]
-  band = 0
-  bands_loop:
-  guard band < bands else next_group
-  invoke aac_band_load(books, idx, width, big, book) ?
-  guard book == 0 -> next_band, bounds
-  bounds:
-  invoke aac_swb_offset(offsets, band, big, lo) ?
-  at = band +% 1
-  invoke aac_swb_offset(offsets, at, big, hi) ?
-  size = hi -% lo
-  shl(size, size, 2)
-  shl(at, idx, 2)
-  invoke aac_dsp_load32(gains, at, big, gain) ?
-  win = 0
-  windows:
-  guard win < count else finished_band
-  at = group_base +% win
-  shl(at, at, 7)
-  at = at +% lo
-  shl(at, at, 2)
-  invoke aac_cce_span(dst[at,size], src[at,size], gain, big, fused, 0) ?
-  win = win +% 1
-  goto windows
-  finished_band:
-  drop(lo)
-  drop(hi)
-  drop(gain)
-  next_band:
-  drop(book)
-  idx = idx +% 1
-  band = band +% 1
-  goto bands_loop
-  next_group:
-  group_base = group_base +% count
-  g = g +% 1
-  goto groups_loop
-  done:
-  return
+# Spectral coupling applies a separate gain to each transmitted band.
+fn aac_cce_dependent job, dst:mutbytes, src offsets lengths books gains:bytes, groups bands width big ltp
+  if ltp
+    invoke cce_report_unsupported(job) ?
+    return
+  base = 0
+  for g in 0..groups
+    frames = lengths[g]
+    for b in 0..bands
+      index = g * bands + b
+      invoke aac_band_load(books, index, width, big, book) ?
+      if book
+        lo = aac_u16_at(offsets, b, big)?
+        hi = aac_u16_at(offsets, b + 1, big)?
+        size = (hi - lo) << 2
+        gain = aac_dsp_load32(gains, index << 2, big)?
+        for k in 0..frames
+          at = ((base + k) * 128 + lo) << 2
+          invoke cce_band dst[at,size] src[at,size] gain big ?
+      drop book
+    base += frames
