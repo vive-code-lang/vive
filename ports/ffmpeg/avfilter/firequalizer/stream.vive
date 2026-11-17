@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg FIREqualizer, Copyright (c) 2016 Muhammad Faiz.
+places: word
+arithmetic wrapping
+
+extern c plane host frame channel kernel mode = vfireq_plane
+extern c scale_time host samples -> ticks = vfireq_scale_time
+extern c frame_clock host frame pts next largest = vfireq_clock
+extern c forward host frame -> status = vfireq_forward
+extern c request host -> status left largest clock = vfireq_request
+extern c silence host samples pts -> frame = vfireq_silence
+extern c remaining host n = vfireq_remaining
+extern c filter host frame -> status = vfireq_filter
+extern c options host -> gain entries = vfireq_options
+extern c same first second -> alike = vfireq_same
+extern c skip host kind = vfireq_skip
+extern c duplicate text -> result = vfireq_strdup
+extern c dispose text = vfireq_dispose
+extern c update host kind text = vfireq_update
+extern c generate host gain entries -> status = vfireq_generate
+
+fn fireq_frame host frame channels count paired multi minimum zero fir pts missing largest -> result
+  ch = 0
+  if paired && !minimum
+    while ch + 1 < channels
+      invoke plane host frame ch 0 2 ?
+      ch += 2
+  while ch < channels
+    bank = 0
+    if multi
+      bank = ch
+    invoke plane host frame ch bank minimum ?
+    ch += 1
+  next = missing
+  shown = pts
+  if pts != missing
+    invoke scale_time host count duration ?
+    next = pts + duration
+    if zero && !minimum
+      center = fir >> 1
+      invoke scale_time host center shift ?
+      shown = pts - shift
+  maximum = largest
+  if maximum < count
+    maximum = count
+  invoke frame_clock host frame shown next maximum ?
+  invoke forward host frame result ?
+
+fn fireq_request host eof oom -> result
+  invoke request host result left largest clock ?
+  if result != eof || !left || !largest return result
+  drop result
+  n = left
+  if largest < n
+    n = largest
+  invoke silence host n clock frame else exhausted
+  after = left - n
+  invoke remaining host after ?
+  invoke filter host frame result ?
+  return result
+  exhausted:
+  return oom
+
+# Publish a replacement string only after its frequency response is complete.
+fn fireq_command host kind argument unsupported oom -> result
+  if !kind return unsupported
+  invoke options host gain entries ?
+  current = gain
+  if kind == 2
+    current = entries
+  if current
+    invoke same current argument alike ?
+    if alike
+      invoke skip host kind ?
+      return 0
+  invoke duplicate argument candidate else exhausted
+  if kind == 1
+    gain = candidate
+  else
+    entries = candidate
+  invoke generate host gain entries result ?
+  if result >> 63
+    invoke dispose candidate either
+  else
+    invoke update host kind candidate either
+  return result
+  exhausted:
+  return oom
