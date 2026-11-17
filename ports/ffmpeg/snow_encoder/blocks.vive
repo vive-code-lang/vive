@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow quadtree syntax and macroblock raster, adapted from FFmpeg by Michael Niedermayer.
+import ../snow_motion/tree.vive
+places: word
+arithmetic wrapping
+
+extern c snow_enc_node ctx at -> motion attr = vseb_node
+extern c snow_enc_node_set ctx at x y ref rgb kind level = vseb_set_node
+extern c snow_enc_code coder state at kind value = vseb_code
+extern c refine enc = vseb_refine
+extern c room enc -> bytes = vseb_room
+extern c frame_full enc = vseb_overflow
+extern c wire enc x y = vseb_wire
+extern c search_tree enc x y = vseb_search
+
+fn snow_enc_paint ctx at side stride level rgb x y ref kind
+  for row in 0..side
+    for col in 0..side
+      snow_enc_node_set(ctx,at + row*stride+col,x,y,ref,rgb,kind,level)?
+
+private fn identity_at ctx at -> value
+  motion,attr = snow_enc_node(ctx,at)?
+  return snow_tree_identity(motion,attr)?
+
+fn snow_encode_tree ctx coder state root_x root_y root_level stride depth key refs planes big:word scales:bytes
+  x,y,level = root_x,root_y,root_level
+  visit:
+  at,side,left,top,corner,diagonal = snow_tree_location(x,y,level,stride,depth)?
+  lm,la = snow_enc_node(ctx,left)?
+  pl = la & 0xffffff
+  if key
+    snow_enc_paint(ctx,at,side,stride,level,pl,0,0,0,1)?
+    return
+  tm,ta = snow_enc_node(ctx,top)?
+  rm,ra = snow_enc_node(ctx,diagonal)?
+  motion,attr = snow_enc_node(ctx,at)?
+  if level != depth
+    _,ca = snow_enc_node(ctx,corner)?
+    context = 2*(la>>32) + 2*(ta>>32) + (ca>>32) + (ra>>32)
+    self = snow_tree_identity(motion,attr)?
+    terminal = self == identity_at(ctx,at+1)? && self == identity_at(ctx,at+stride)? && self == identity_at(ctx,at+stride+1)?
+    snow_enc_code(coder,state,4+context,0,terminal)?
+    if !terminal
+      level += 1
+      x <<= 1
+      y <<= 1
+      goto visit
+  intra = (attr >> 24) & 1
+  type_context = 1 + ((la >> 24) & 1) + ((ta >> 24) & 1)
+  snow_enc_code(coder,state,type_context,0,intra)?
+  if intra
+    px,py = snow_tree_prediction(lm,tm,rm,0,refs,scales,big)?
+    count = if planes > 2 then 3 else 1
+    for p in 0..count
+      delta = ((attr >> (8*p)) & 255) - ((la >> (8*p)) & 255)
+      snow_enc_code(coder,state,32*(p+1),1,delta)?
+    snow_enc_paint(ctx,at,side,stride,level,attr & 0xffffff,px,py,0,1)?
+  else
+    ref = motion >> 32
+    px,py = snow_tree_prediction(lm,tm,rm,ref,refs,scales,big)?
+    if refs > 1
+      context = snow_tree_log(lm >> 32)? + snow_tree_log(tm >> 32)?
+      snow_enc_code(coder,state,1152 + 32*context,2,ref)?
+    lx,ly = snow_tree_axes(lm)?
+    tx,ty = snow_tree_axes(tm)?
+    vx,vy = snow_tree_axes(motion)?
+    base = 128 + 512*(ref != 0)
+    snow_enc_code(coder,state,base + 32*snow_tree_delta_log(lx,tx)?,1,vx-px)?
+    snow_enc_code(coder,state,base + 32*snow_tree_delta_log(ly,ty)?,1,vy-py)?
+    snow_enc_paint(ctx,at,side,stride,level,pl,vx,vy,ref,0)?
+  while level != root_level && (x & y & 1)
+    level -= 1
+    x >>= 1
+    y >>= 1
+  if level == root_level return
+  y += x & 1
+  x ^= 1
+  goto visit
+
+fn snow_encode_blocks enc w h key iterative search
+  if iterative && !key && search
+    refine(enc)?
+  for y in 0..h
+    bytes = room(enc)?
+    if (bytes >> 63) || bytes < w*16*16*3
+      frame_full(enc)?
+      return
+    for x in 0..w
+      if iterative || !search
+        wire(enc,x,y)?
+      else
+        search_tree(enc,x,y)?

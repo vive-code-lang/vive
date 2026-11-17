@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow quantizes signed 32-bit wavelet coefficients into its 16-bit coding plane.
+import ../snow_context/band_values.vive
+places: word
+arithmetic wrapping
+
+fn snow_quantize_band src:bytes table:bytes edit dst:mutbytes w h stride frame_q band_q bias shift big
+  mul = snow_band_multiplier(table,frame_q,band_q)? << 4
+  add = 0
+  if bias == 0
+    add = (3*mul)>>3
+  limit = ((mul-add)>>shift)-1
+  for y in 0..h
+    for x in 0..w
+      pos = y*stride+x
+      input = src.u32(big)[4*pos]
+      value = input
+      if (frame_q & 0xffffffff) != 0xffffff80
+        value = 0
+        if ((input+limit)&0xffffffff) > ((2*limit)&0xffffffff)
+          sext signed_input input 32
+          sign = 0-(signed_input>>63)
+          mag = (signed_input^sign)-sign
+          numerator = ((mag<<shift)+add)&0xffffffff
+          sext signed_num numerator 32
+          neg = 0-(signed_num>>63)
+          quotient = ((signed_num^neg)-neg)/mul
+          quotient = (quotient^neg)-neg
+          value = (quotient^sign)-sign
+      dst.u16(big)[2*pos] = value&65535
+
+fn snow_dequantize_band table:bytes edit data:mutbytes w h stride frame_q band_q bias shift big
+  if (frame_q & 0xffffffff) == 0xffffff80 return
+  mul = snow_band_multiplier(table,frame_q,band_q)?
+  raw = bias*mul
+  sext add raw 32
+  sar add add 3 64
+  active = 2*w
+  for y in 0..h
+    at = 2*y*stride
+    invoke snow_dequantize_samples(data[at,active],w,mul,add,shift,big) ?
+
+fn snow_correlate_band edit data:mutbytes w h stride reverse median big
+  for step in 0..h
+    y = step
+    if reverse
+      y = h-1-step
+    above = y != 0
+    old,current = (y-above)*stride,y*stride
+    for step_x in 0..w
+      x = step_x
+      if reverse
+        x = w-1-step_x
+      pred = snow_neighbor_prediction(data,data,old,current,w,x,above,median,big)?
+      if reverse
+        pred = 0-pred
+      offset = 2*(current+x)
+      data.u16(big)[offset] = (data.u16(big)[offset]+pred)&65535
