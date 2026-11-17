@@ -1,0 +1,321 @@
+--- a/fftools/ffmpeg_opt.c
++++ b/fftools/ffmpeg_opt.c
+@@ -493,2 +493,4 @@
+ 
++#include "ffmpeg_option_values_service.h"
++
+ static int opt_abort_on(void *optctx, const char *opt, const char *arg)
+@@ -514,16 +516,5 @@
+ {
+-    int64_t user_stats_period;
+-    int ret = av_parse_time(&user_stats_period, arg, 1);
+-    if (ret < 0)
+-        return ret;
+-
+-    if (user_stats_period <= 0) {
+-        av_log(NULL, AV_LOG_ERROR, "stats_period %s must be positive.\n", arg);
+-        return AVERROR(EINVAL);
+-    }
+-
+-    stats_period = user_stats_period;
+-    av_log(NULL, AV_LOG_INFO, "ffmpeg stats and -progress period set to %s.\n", arg);
+-
+-    return 0;
++    FFCommandOption job = { .ctx = optctx, .opt = opt, .arg = arg };
++    uint64_t status;
++    return vive_ffmpeg_option_time((uintptr_t)&job, 1, (int64_t)AVERROR(EINVAL), &status) ? (int)status : AVERROR_BUG;
+ }
+@@ -532,4 +523,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "codec:a", arg, options);
++    return ffov_alias(optctx, opt, arg, 0);
+ }
+@@ -538,4 +528,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "codec:v", arg, options);
++    return ffov_alias(optctx, opt, arg, 1);
+ }
+@@ -544,4 +533,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "codec:s", arg, options);
++    return ffov_alias(optctx, opt, arg, 2);
+ }
+@@ -550,4 +538,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "codec:d", arg, options);
++    return ffov_alias(optctx, opt, arg, 3);
+ }
+@@ -703,12 +690,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    int ret = GROW_ARRAY(o->attachments, o->nb_attachments);
+-    if (ret < 0)
+-        return ret;
+-
+-    o->attachments[o->nb_attachments - 1] = av_strdup(arg);
+-    if (!o->attachments[o->nb_attachments - 1])
+-        return AVERROR(ENOMEM);
+-
+-    return 0;
++    return ffov_text(optctx, opt, arg, 0, 1);
+ }
+@@ -784,21 +762,5 @@
+ {
+-    OptionsContext *o = optctx;
+-    char buf[128];
+-    int64_t recording_timestamp;
+-    int ret;
+-    struct tm time;
+-
+-    ret = av_parse_time(&recording_timestamp, arg, 0);
+-    if (ret < 0)
+-        return ret;
+-
+-    recording_timestamp /= 1e6;
+-    time = *gmtime((time_t*)&recording_timestamp);
+-    if (!strftime(buf, sizeof(buf), "creation_time=%Y-%m-%dT%H:%M:%S%z", &time))
+-        return -1;
+-    parse_option(o, "metadata", buf, options);
+-
+-    av_log(NULL, AV_LOG_WARNING, "%s is deprecated, set the 'creation_time' metadata "
+-                                 "tag instead.\n", opt);
+-    return 0;
++    FFCommandOption job = { .ctx = optctx, .opt = opt, .arg = arg };
++    uint64_t status;
++    return vive_ffmpeg_option_time((uintptr_t)&job, 0, (int64_t)AVERROR(EINVAL), &status) ? (int)status : AVERROR_BUG;
+ }
+@@ -886,17 +848,6 @@
+ {
+-    OptionsContext *o = optctx;
+-    char *p;
+-    char idx_str[16];
+-
+-    av_strlcpy(idx_str, arg, sizeof(idx_str));
+-    p = strchr(idx_str, ':');
+-    if (!p) {
+-        av_log(NULL, AV_LOG_FATAL,
+-               "Invalid value '%s' for option '%s', required syntax is 'index:value'\n",
+-               arg, opt);
+-        return AVERROR(EINVAL);
+-    }
+-    *p++ = '\0';
+-
+-    return av_dict_set(&o->streamid, idx_str, p, 0);
++    FFCommandOption job = { .ctx = optctx, .opt = opt, .arg = arg };
++    uint64_t status;
++    return vive_ffmpeg_option_stream_id((uintptr_t)&job, (const uint8_t *)arg, strlen(arg),
++                                       FFOV_STREAM_ID_SIZE - 1, (int64_t)AVERROR(EINVAL), &status) ? (int)status : AVERROR_BUG;
+ }
+@@ -1055,14 +1006,5 @@
+ {
+-    char filename[40];
+-    time_t today2 = time(NULL);
+-    struct tm *today = localtime(&today2);
+-
+-    if (!today) { // maybe tomorrow
+-        av_log(NULL, AV_LOG_FATAL, "Unable to get current time: %s\n", strerror(errno));
+-        return AVERROR(errno);
+-    }
+-
+-    snprintf(filename, sizeof(filename), "vstats_%02d%02d%02d.log", today->tm_hour, today->tm_min,
+-             today->tm_sec);
+-    return opt_vstats_file(NULL, opt, filename);
++    FFCommandOption job = { .ctx = optctx, .opt = opt, .arg = arg };
++    uint64_t status;
++    return vive_ffmpeg_vstats_filename((uintptr_t)&job, &status) ? (int)status : AVERROR_BUG;
+ }
+@@ -1071,4 +1013,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "frames:v", arg, options);
++    return ffov_alias(optctx, opt, arg, 4);
+ }
+@@ -1077,4 +1018,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "frames:a", arg, options);
++    return ffov_alias(optctx, opt, arg, 5);
+ }
+@@ -1083,4 +1023,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "frames:d", arg, options);
++    return ffov_alias(optctx, opt, arg, 6);
+ }
+@@ -1089,18 +1028,5 @@
+ {
+-    int ret;
+-    AVDictionary *cbak = codec_opts;
+-    AVDictionary *fbak = format_opts;
+-    codec_opts = NULL;
+-    format_opts = NULL;
+-
+-    ret = opt_default(NULL, opt, arg);
+-
+-    av_dict_copy(&o->g->codec_opts , codec_opts, 0);
+-    av_dict_copy(&o->g->format_opts, format_opts, 0);
+-    av_dict_free(&codec_opts);
+-    av_dict_free(&format_opts);
+-    codec_opts = cbak;
+-    format_opts = fbak;
+-
+-    return ret;
++    FFCommandOption job = { .ctx = o, .opt = opt, .arg = arg };
++    uint64_t status;
++    return vive_ffmpeg_default_option((uintptr_t)&job, &status) ? (int)status : AVERROR_BUG;
+ }
+@@ -1168,10 +1094,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    int ret;
+-    char *s = av_asprintf("%s:%c", opt + 1, *opt);
+-    if (!s)
+-        return AVERROR(ENOMEM);
+-    ret = parse_option(o, s, arg, options);
+-    av_free(s);
+-    return ret;
++    return ffov_alias(optctx, opt, arg, 13);
+ }
+@@ -1180,14 +1099,3 @@
+ {
+-    OptionsContext *o = optctx;
+-
+-    if(!strcmp(opt, "ab")){
+-        av_dict_set(&o->g->codec_opts, "b:a", arg, 0);
+-        return 0;
+-    } else if(!strcmp(opt, "b")){
+-        av_log(NULL, AV_LOG_WARNING, "Please use -b:a or -b:v, -b is ambiguous\n");
+-        av_dict_set(&o->g->codec_opts, "b:v", arg, 0);
+-        return 0;
+-    }
+-    av_dict_set(&o->g->codec_opts, opt, arg, 0);
+-    return 0;
++    return ffov_alias(optctx, opt, arg, 10);
+ }
+@@ -1196,15 +1104,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    char *s;
+-    int ret;
+-    if(!strcmp(opt, "qscale")){
+-        av_log(NULL, AV_LOG_WARNING, "Please use -q:a or -q:v, -qscale is ambiguous\n");
+-        return parse_option(o, "q:v", arg, options);
+-    }
+-    s = av_asprintf("q%s", opt + 6);
+-    if (!s)
+-        return AVERROR(ENOMEM);
+-    ret = parse_option(o, s, arg, options);
+-    av_free(s);
+-    return ret;
++    return ffov_alias(optctx, opt, arg, 12);
+ }
+@@ -1213,10 +1109,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    if(!strcmp(opt, "profile")){
+-        av_log(NULL, AV_LOG_WARNING, "Please use -profile:a or -profile:v, -profile is ambiguous\n");
+-        av_dict_set(&o->g->codec_opts, "profile:v", arg, 0);
+-        return 0;
+-    }
+-    av_dict_set(&o->g->codec_opts, opt, arg, 0);
+-    return 0;
++    return ffov_alias(optctx, opt, arg, 11);
+ }
+@@ -1225,4 +1114,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "filter:v", arg, options);
++    return ffov_alias(optctx, opt, arg, 7);
+ }
+@@ -1231,4 +1119,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "filter:a", arg, options);
++    return ffov_alias(optctx, opt, arg, 8);
+ }
+@@ -1245,12 +1132,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    int ret;
+-    char *tcr = av_asprintf("timecode=%s", arg);
+-    if (!tcr)
+-        return AVERROR(ENOMEM);
+-    ret = parse_option(o, "metadata:g", tcr, options);
+-    if (ret >= 0)
+-        ret = av_dict_set(&o->g->codec_opts, "gop_timecode", arg, 0);
+-    av_free(tcr);
+-    return ret;
++    return ffov_alias(optctx, opt, arg, 14);
+ }
+@@ -1259,4 +1137,3 @@
+ {
+-    OptionsContext *o = optctx;
+-    return parse_option(o, "q:a", arg, options);
++    return ffov_alias(optctx, opt, arg, 9);
+ }
+@@ -1265,18 +1142,3 @@
+ {
+-    GlobalOptionsContext *go = optctx;
+-    char *graph_desc;
+-    int ret;
+-
+-    graph_desc = av_strdup(arg);
+-    if (!graph_desc)
+-        return AVERROR(ENOMEM);
+-
+-    ret = GROW_ARRAY(go->filtergraphs, go->nb_filtergraphs);
+-    if (ret < 0) {
+-        av_freep(&graph_desc);
+-        return ret;
+-    }
+-    go->filtergraphs[go->nb_filtergraphs - 1] = graph_desc;
+-
+-    return 0;
++    return ffov_text(optctx, opt, arg, 0, 0);
+ }
+@@ -1286,21 +1148,3 @@
+ {
+-    GlobalOptionsContext *go = optctx;
+-    char *graph_desc;
+-    int ret;
+-
+-    graph_desc = read_file_to_string(arg);
+-    if (!graph_desc)
+-        return AVERROR(EINVAL);
+-
+-    av_log(NULL, AV_LOG_WARNING, "-%s is deprecated, use -/filter_complex %s instead\n",
+-           opt, arg);
+-
+-    ret = GROW_ARRAY(go->filtergraphs, go->nb_filtergraphs);
+-    if (ret < 0) {
+-        av_freep(&graph_desc);
+-        return ret;
+-    }
+-    go->filtergraphs[go->nb_filtergraphs - 1] = graph_desc;
+-
+-    return 0;
++    return ffov_text(optctx, opt, arg, 1, 0);
+ }
+@@ -1563,15 +1407,5 @@
+ {
+-    AVIOContext *avio = NULL;
+-    int ret;
+-
+-    if (!strcmp(arg, "-"))
+-        arg = "pipe:";
+-    ret = avio_open2(&avio, arg, AVIO_FLAG_WRITE, &int_cb, NULL);
+-    if (ret < 0) {
+-        av_log(NULL, AV_LOG_ERROR, "Failed to open progress URL \"%s\": %s\n",
+-               arg, av_err2str(ret));
+-        return ret;
+-    }
+-    progress_avio = avio;
+-    return 0;
++    FFCommandOption job = { .ctx = optctx, .opt = opt, .arg = arg };
++    uint64_t status;
++    return vive_ffmpeg_progress((uintptr_t)&job, (const uint8_t *)arg, strlen(arg), &status) ? (int)status : AVERROR_BUG;
+ }

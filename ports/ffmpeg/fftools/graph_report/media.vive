@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/graph/graphprint.c, Copyright (c) 2018-2025 softworkz.
+places: word
+arithmetic wrapping
+
+extern c noescape integer out, key:bytes, value optional = ffgraph_m_int
+extern c noescape string out, key:bytes, value optional = ffgraph_m_string
+extern c noescape text out, key value:bytes = ffgraph_m_text
+extern c noescape quantity out, key:bytes, value, unit:bytes = ffgraph_m_quantity
+extern c media_name kind -> name = ffgraph_m_type_name
+extern c device_type device -> name = ffgraph_m_device
+extern c frame_device frames -> device = ffgraph_m_frame_device
+extern c frame_format frames software -> name alias = ffgraph_m_frame_format
+extern c frame_size frames -> width height pool = ffgraph_m_frame_size
+extern c frames_begin out = ffgraph_m_frames_begin
+extern c section_end out = ffgraph_m_end
+extern c hardware_ref link -> ref frames = ffgraph_m_hardware_ref
+extern c unref ref = ffgraph_m_unref
+extern c media_type link -> kind = ffgraph_m_kind
+extern c units out -> show = ffgraph_m_units
+extern c size_fields link -> width height = ffgraph_m_size
+extern c size_string out width height = ffgraph_m_size_text
+extern c pixel_format link -> name = ffgraph_m_pixel
+extern c pair_format out hw sw = ffgraph_m_pixel_pair
+extern c aspect out link = ffgraph_m_aspect
+extern c colors link -> hasRange range hasSpace space = ffgraph_m_colors
+extern c audio_layout out link -> channels rate = ffgraph_m_layout
+extern c rate_khz out rate = ffgraph_m_khz
+extern c clock out link = ffgraph_m_clock
+
+fn ffmpeg_graph_device out device
+  if device
+    integer(out, "has_hw_device_context\x00", 1, 1)?
+    name = device_type(device)?
+    string(out, "hw_device_type\x00", name, 1)?
+
+private fn frames_fields out frames
+  if !frames return
+  device = frame_device(frames)?
+  if !device return
+  frames_begin(out)?
+  integer(out, "has_hw_frames_context\x00", 1, 1)?
+  name = device_type(device)?
+  string(out, "hw_device_type\x00", name, 0)?
+  static for (software, key, aliasKey) in [(0, "hw_pixel_format\x00", "hw_pixel_format_alias\x00"), (1, "sw_pixel_format\x00", "sw_pixel_format_alias\x00")]
+    pixel, alias = frame_format(frames, software)?
+    if pixel
+      string(out, key, pixel, 0)?
+      if alias
+        string(out, aliasKey, alias, 1)?
+  width, height, pool = frame_size(frames)?
+  integer(out, "width\x00", width, 1)?
+  integer(out, "height\x00", height, 1)?
+  integer(out, "initial_pool_size\x00", pool, 1)?
+  section_end(out)?
+
+private fn geometry out link show
+  width, height = size_fields(link)?
+  if width && height
+    if show
+      size_string(out, width, height)?
+    else
+      integer(out, "width\x00", width, 0)?
+      integer(out, "height\x00", height, 0)?
+
+private fn video out link frames show
+  if frames
+    hw, _ = frame_format(frames, 0)?
+    sw, _ = frame_format(frames, 1)?
+    if hw && sw
+      pair_format(out, hw, sw)?
+  else
+    pix = pixel_format(link)?
+    if pix
+      string(out, "format\x00", pix, 0)?
+    else
+      text(out, "format\x00", "?\x00")?
+  geometry(out, link, show)?
+  aspect(out, link)?
+  hasRange, range, hasSpace, space = colors(link)?
+  if hasRange
+    string(out, "color_range\x00", range, 1)?
+  if hasSpace
+    string(out, "color_space\x00", space, 0)?
+
+fn ffmpeg_graph_link out link
+  if !link return
+  ref, frames = hardware_ref(link)?
+  kind = media_type(link)?
+  media = media_name(kind)?
+  string(out, "media_type\x00", media, 1)?
+  show = units(out)?
+  if kind == 0
+    video(out, link, frames, show)?
+  if kind == 1
+    channels, rate = audio_layout(out, link)?
+    quantity(out, "channels\x00", channels, "ch\x00")?
+    if show
+      khz = if rate >> 63 then 0 - ((0 - rate) / 1000) else rate / 1000
+      rate_khz(out, khz)?
+    else
+      quantity(out, "sample_rate\x00", rate, "Hz\x00")?
+  if kind == 3
+    geometry(out, link, show)?
+  clock(out, link)?
+  if frames
+    frames_fields(out, frames)?
+  unref(ref)?

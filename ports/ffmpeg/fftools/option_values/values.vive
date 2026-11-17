@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_opt.c. Copyright (c) 2000-2003 Fabrice Bellard.
+import ../../../../core/std/byte_io.vive
+places: word
+
+# Literal option names passed to libav include their C terminator.
+extern c noescape named job:word sink:word key:bytes -> result:word = ffov_named
+extern c dynamic_name job -> result = ffov_dynamic
+extern c prepare_name job form -> allocated = ffov_prepare
+extern c free_text job = ffov_free
+extern c warning job kind = ffov_warning
+extern c put_original job -> result = ffov_original
+
+fn ffmpeg_alias job:word route:word opt:bytes noMem -> status
+  static for (index, key) in [(0,"codec:a\x00"),(1,"codec:v\x00"),(2,"codec:s\x00"),(3,"codec:d\x00"),(4,"frames:v\x00"),(5,"frames:a\x00"),(6,"frames:d\x00"),(7,"filter:v\x00"),(8,"filter:a\x00"),(9,"q:a\x00")]
+    if route == index return named(job, 0, key)?
+  if route == 10
+    if opt.len == 2 && opt.at(0,"ab")
+      named job 1 "b:a\x00" ignored?
+      return 0
+    if opt.len == 1 && opt.at(0,"b")
+      warning job 0?
+      named job 1 "b:v\x00" ignored?
+      return 0
+    put_original job ignored?
+    return 0
+  if route == 11
+    if opt.len == 7 && opt.at(0,"profile")
+      warning job 1?
+      named job 1 "profile:v\x00" ignored?
+      return 0
+    put_original job ignored?
+    return 0
+  if route == 12 && opt.len == 6
+    warning job 2?
+    return named(job, 0, "q:v\x00")?
+  if route == 14
+    prepare_name job 2 ready?
+    if !ready return noMem
+    named job 2 "metadata:g\x00" ret?
+    if !(ret >> 63)
+      named job 1 "gop_timecode\x00" written?
+      ret = written
+    free_text job?
+    return ret
+  form = route == 12
+  prepare_name job form ready?
+  if !ready return noMem
+  dynamic_name job ret?
+  free_text job?
+  return ret
+
+extern c stage_text job script -> allocated = ffov_stage_text
+extern c grow_list job attachment -> status = ffov_grow
+extern c publish_text job attachment = ffov_publish
+
+fn ffmpeg_option_text job script attachment noMem invalid -> status
+  if attachment
+    grow_list job 1 result?
+    if result >> 63 return result
+  stage_text job script ready?
+  if attachment
+    publish_text job 1?
+  if !ready
+    if script return invalid
+    return noMem
+  if !attachment
+    if script
+      warning job 3?
+    grow_list job 0 result?
+    if result >> 63
+      free_text job?
+      return result
+    publish_text job 0?
+  return 0
+
+extern c stream_id job colon length -> result = ffov_stream_id
+extern c id_error job = ffov_id_error
+
+fn ffmpeg_option_stream_id job:word arg:bytes capacity invalid -> result
+  n = min(arg.len, capacity)
+  for i in 0..n
+    if arg[i] == 58 return stream_id(job, i, n)?
+  id_error job?
+  return invalid
+
+extern c parse_time job duration -> status timestamp = ffov_time
+extern c format_date job timestamp -> ok = ffov_date
+extern c stats_period job time = ffov_period
+extern c assign_date job = ffov_set_date
+
+fn ffmpeg_option_time job duration invalid -> status
+  parse_time job duration result timestamp?
+  if result >> 63 return result
+  if duration
+    if !timestamp || timestamp >> 63
+      warning job 4?
+      return invalid
+    stats_period job timestamp?
+  else
+    format_date job timestamp ok?
+    if !ok return 0xffffffffffffffff
+    assign_date job?
+    warning job 5?
+  return 0
+
+extern c open_progress job pipe -> result = ffov_open_progress
+extern c progress_error job pipe status = ffov_progress_error
+extern c save_progress job = ffov_save_progress
+
+fn ffmpeg_progress job:word name:bytes -> status
+  isPipe = name.len == 1 && name[0] == 45
+  open_progress job isPipe code?
+  if code >> 63
+    progress_error job isPipe code?
+    return code
+  save_progress job?
+  return 0
+
+extern c save_dictionary job format = ffov_save_dict
+extern c apply_default job -> result = ffov_default
+extern c restore_dictionary job format = ffov_restore_dict
+
+fn ffmpeg_default_option job -> status
+  save_dictionary job 0?
+  save_dictionary job 1?
+  apply_default job result?
+  restore_dictionary job 0?
+  restore_dictionary job 1?
+  return result
+
+extern c stats_filename job -> result = ffov_stats_filename
+extern c save_stats_filename job = ffov_save_filename
+
+fn ffmpeg_vstats_filename job -> status
+  stats_filename job result?
+  if result >> 63
+    warning job 6?
+    return result
+  save_stats_filename job?
+  return 0
