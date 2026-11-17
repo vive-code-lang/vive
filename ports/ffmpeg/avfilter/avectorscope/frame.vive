@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio vectorscope, Copyright (c) 2013 Paul B Mahol.
+import ../../avutil/time/time.vive
+import ../../../../core/std/byte_ranges.vive
+resource VectorFrame handle:word
+places: word
+arithmetic wrapping
+
+extern c input_formats job -> status = vvs_input_formats
+extern c stereo job -> status = vvs_stereo
+extern c output_formats job -> status = vvs_output_formats
+extern c backward ctx -> status = vvs_backward
+extern c stop ctx status = vvs_stop
+extern c consume ctx count -> input status = vvs_consume
+extern c queued ctx -> count = vvs_queued
+extern c ready ctx priority = vvs_ready
+extern c forward_status ctx -> closed = vvs_forward_status
+extern c wanted ctx -> yes = vvs_wanted
+extern c request ctx = vvs_request
+extern c fits ctx -> yes = vvs_fits
+extern c allocate ctx = vvs_allocate
+extern c clear_frame ctx = vvs_clear
+extern c set_clock ctx src = vvs_clock
+extern c writable ctx -> status = vvs_writable
+extern c run_fade ctx jobs = vvs_run_fade
+extern c render ctx src = vvs_render
+extern c clone ctx -> handle = vvs_clone
+extern c release handle = vvs_release
+extern c submit ctx handle -> status = vvs_submit
+extern c fade_rows ctx begin count = vvs_fade_rows
+
+fn vector_formats job -> code
+  input_formats job first ?
+  if first >> 63 return first
+  stereo job mid ?
+  if mid >> 63 return mid
+  output_formats job code ?
+
+fn vector_hop rate num den -> samples
+  scaled = av_rescale_rnd(rate,den,num,5)?
+  return max(scaled,1)
+
+fn vector_geometry state:mutbytes width height mode
+  hw = width / 2
+  hh = if mode == 2 then height - 1 else height / 2
+  state.u64le[0] = hw
+  state.u64le[8] = hh
+  state.u64le[16] = hw
+  state.u64le[24] = hh
+
+fn vector_clear pic:mutbytes stride width height
+  count = width * 4
+  for row in 0..height
+    byte_fill(edit pic,row * stride,count,0)?
+
+fn vector_job ctx height index jobs
+  first = height * index / jobs
+  last = height * (index + 1) / jobs
+  count = last - first
+  fade_rows ctx first count ?
+
+private fn discard take frame:VectorFrame
+  unpack frame handle
+  release handle either
+
+private fn send ctx take frame:VectorFrame -> status
+  unpack frame raw
+  submit ctx raw status ?
+
+private fn picture ctx input jobs oom -> code
+  let audio out:VectorFrame
+  bits = input
+  pack audio bits
+  fits ctx match else abort
+  if !match
+    allocate ctx else no_image
+    clear_frame ctx else abort
+  set_clock ctx input else abort
+  writable ctx status else abort
+  if status >> 63
+    discard audio either
+    return status
+  run_fade ctx jobs else abort
+  render ctx input else abort
+  discard audio either
+  clone ctx cloned else no_copy
+  pack out cloned
+  send ctx out code ?
+  return
+  no_image:
+  discard audio either
+  no_copy:
+  return oom
+  abort:
+  discard audio either
+  fail
+
+fn vector_activate ctx hop height threads oom not_ready -> code
+  backward ctx stop_code ?
+  if stop_code
+    stop ctx stop_code ?
+    return 0
+  consume ctx hop input status ?
+  if status >> 63 return status
+  if status
+    jobs = min(height,threads)
+    picture ctx input jobs oom code ?
+    return
+  queued ctx remaining ?
+  if remaining >= hop
+    ready ctx 10 ?
+    return 0
+  forward_status ctx done ?
+  if done return 0
+  wanted ctx needs ?
+  if needs
+    request ctx ?
+    return 0
+  return not_ready
