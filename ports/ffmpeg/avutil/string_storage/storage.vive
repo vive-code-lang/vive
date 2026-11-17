@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/avstring.c, Copyright (c) 2000–2002 Fabrice Bellard,
+# 2007 Mans Rullgard.
+import ../../../../core/std/byte_copy.vive
+import ../strings/search.vive
+import ../overlap_view.vive
+
+places: word
+places before after src pattern replacement component:bytes
+places dst:mutbytes
+
+extern c tail_octet tail index -> byte = ff_vive_string_tail_octet
+extern c render job at size -> count = ff_vive_string_vsnprintf
+extern c allocate job size = ff_vive_string_allocate
+extern c release job = ff_vive_string_release
+extern c noescape append_span job, data:bytes = ff_vive_string_append
+
+private fn copy_octet before after dst index middle shared tail -> byte
+  end = before.len + shared + after.len
+  if index < end
+    return ff_overlap_byte(before, after, dst, middle, shared, index)?
+  return tail_octet(tail, index - end)?
+
+# strlcpy counts the unread suffix after writing the NUL. If the destination
+# aliases that suffix, the resulting length can differ from the original one.
+fn ff_av_strlcopy before after edit dst, middle shared tail original start append -> length
+  if append != 0 && dst.len <= start + 1 return start + original
+  if shared == 0
+    if start < dst.len
+      n = min(original, dst.len - start - 1)
+      invoke byte_copy_into before[0,n] dst[start,n] ?
+      dst[start + n] = 0
+    return start + original
+  pos, read = start, 0
+  while pos + 1 < dst.len
+    ch = copy_octet(before, after, dst, read, middle, shared, tail)?
+    guard ch != 0 else terminate
+    dst[pos] = ch
+    pos += 1
+    read += 1
+  terminate:
+  if pos < dst.len
+    dst[pos] = 0
+  count_tail:
+  ch = copy_octet(before, after, dst, read, middle, shared, tail)?
+  if ch == 0 return start + read
+  read += 1
+  goto count_tail
+
+# The first drive colon participates in DOS paths alongside the last slash
+# or backslash. dirname cuts after a winning colon; basename starts after it.
+fn ff_av_path_part src dos directory -> offset
+  cut = 0xffffffffffffffff
+  drive = i = 0
+  while i < src.len
+    ch = src[i]
+    if ch == 47 || (dos && ch == 92)
+      cut = i
+    else if dos && !drive && ch == 58
+      cut = i + directory
+      drive = 1
+    i += 1
+  if directory || src.len == 0 return cut
+  if cut == 0xffffffffffffffff return 0
+  return cut + 1
+
+fn ff_av_path_capacity path_size component_size both -> need
+  # FFmpeg reserves an extra byte for the separator when both inputs exist.
+  return path_size + component_size + 1 + both
+
+fn ff_av_path_join src component edit dst
+  prefix = src.len
+  if prefix != 0 && component.len != 0
+    last = src[prefix - 1]
+    first = component[0]
+    if last == 47 && first == 47
+      prefix -= 1
+    if last != 47 && first != 47
+      invoke byte_copy_into src dst[0,prefix] ?
+      dst[prefix] = 47
+      prefix += 1
+      goto suffix
+  invoke byte_copy_into src[0,prefix] dst[0,prefix] ?
+  suffix:
+  count = component.len
+  invoke byte_copy_into component dst[prefix,count] ?
+  dst[prefix + component.len] = 0
+
+# va_copy and vsnprintf stay at the platform ABI. Surface owns sizing,
+# retry, and release after a second-pass encoding failure.
+fn ff_av_format_append job used capacity -> length
+  size = if used < capacity then capacity - used else 0
+  count = render(job, used, size)?
+  return used +% count
+
+fn ff_av_format_new job
+  count = render(job, 0, 0)?
+  guard !(count >> 63) else done
+  size = count + 1
+  allocate job size else done
+  actual = render(job, 0, size)?
+  if actual >> 63
+    release job ?
+  done:
+
+fn ff_av_replace job, src pattern replacement
+  at = 0
+  while 1
+    left = src.len - at
+    invoke ff_av_search src[at,left] pattern 1 found ?
+    guard found != 0xffffffffffffffff else tail
+    invoke append_span job src[at,found] ?
+    append_span job replacement ?
+    at += found + pattern.len
+    drop found
+  tail:
+  remaining = src.len - at
+  invoke append_span job src[at,remaining] ?
