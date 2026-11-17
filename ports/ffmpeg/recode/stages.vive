@@ -18,7 +18,6 @@ fn rec_submit_packet(take d:Decoder, take p:Packet, ?sent:SentPacket, ?pending:R
 places drain:RecodeDraining
 
 fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry:RecodeRetry, decoded:RecodePicture ! pending, shell, why:word
-  let d:Decoder, p:Packet
   unpack(pending, ..)
   if try rec_decode_frame(d, shell, decoded, why)
     pack(retry, ..)
@@ -27,7 +26,6 @@ fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry
   fail
 
 fn rec_retry_packet(take retry:RecodeRetry) -> d:Decoder, sent:SentPacket ! pending:RecodePending, why:word
-  let p:Packet
   unpack(retry, ..)
   rec_submit_packet(..) ?
 
@@ -49,7 +47,6 @@ fn rec_draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePictur
     fail
 
 fn rec_close_draining(take drain)
-  let d:Decoder
   unpack(drain, d)
   invoke decoder_close(d) ?
 

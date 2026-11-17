@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 import ../../../core/std/ambient_f32.vive
-private foreign trusted nounwind proc codec c ff_vive_ircam_codec in job:word little:word tag:word id?:word bits?:word ok = id bits err =
-private foreign trusted nounwind proc excessive_channels c ff_vive_ircam_excessive_channels in job:word ok = err =
-private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word id:word channels:word rate:word bits:word alignment:word pad:word ok = err =
-
 places: word
+
+extern c codec(job little tag) -> id bits = ff_vive_ircam_codec
+extern c excessive_channels(job) = ff_vive_ircam_excessive_channels
+extern c publish(job id channels rate bits alignment pad) = ff_vive_ircam_publish
 
 fn ircam_open(job, data:bytes, little channel_limit)
   let input_rate:f32, id bits
@@ -21,8 +21,8 @@ fn ircam_open(job, data:bytes, little channel_limit)
   rate = ambient_f32_round_i32(edit input_rate)?
   guard 0 < rate, 0 < channels
   if channels > channel_limit
-    invoke excessive_channels(job) ?
+    excessive_channels(..) ?
     fail
-  invoke codec(job, little, tag, id, bits) ?
+  codec(..) ?
   alignment = bits *% channels >> 3
-  invoke publish(job, id, channels, rate, bits, alignment, 1008) ?
+  publish(.., 1008) ?

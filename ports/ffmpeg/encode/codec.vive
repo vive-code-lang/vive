@@ -17,28 +17,28 @@ resource PacketShell h:word
 resource EncodedPacket h:word
 resource PendingAudio writer:EncodeWriter packet:word
 
-private foreign trusted nounwind proc raw_input c ve_input_open in h?:word ok h err -
-private foreign trusted nounwind proc raw_info c ve_input_info in input:word width?:word height?:word yuv?:word progressive?:word fps_num?:word fps_den?:word ok = width height yuv progressive fps_num fps_den err =
-private foreign trusted nounwind proc raw_encoder c ve_encoder_open in input:word h?:word ok = h err =
-private foreign trusted nounwind proc raw_output c ve_output_new in h?:word ok h err -
-private foreign trusted nounwind proc raw_header c ve_header in encoder:word output:word ok = err =
-private foreign trusted nounwind proc raw_frame c ve_frame_new in h?:word ok h err -
-private foreign trusted nounwind proc raw_packet c ve_packet_new in h?:word ok h err -
-private foreign trusted nounwind proc raw_read c ve_read in input:word frame:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_send c ve_send in encoder:word frame:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_flush c ve_flush in encoder:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_receive c ve_receive in encoder:word packet:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_write c ve_write in output:word packet:word ok = err =
-private foreign trusted nounwind proc raw_frame_unref c ve_frame_unref in frame:word ok = err =
-private foreign trusted nounwind proc raw_packet_unref c ve_packet_unref in packet:word ok = err =
-private foreign trusted nounwind proc raw_trailer c ve_trailer in output:word ok = err =
-private foreign trusted nounwind proc raw_frame_free c ve_frame_free in h:word ok - err -
-private foreign trusted nounwind proc raw_packet_free c ve_packet_free in h:word ok - err -
-private foreign trusted nounwind proc raw_output_close c ve_output_close in h:word ok - err -
-private foreign trusted nounwind proc raw_encoder_close c ve_encoder_close in h:word ok - err -
-private foreign trusted nounwind proc raw_input_close c ve_input_close in h:word ok - err -
-
 places: word
+
+extern c raw_input() -> h = ve_input_open
+extern c raw_info(input) -> width height yuv progressive fps_num fps_den = ve_input_info
+extern c raw_encoder(input) -> h = ve_encoder_open
+extern c raw_output() -> h = ve_output_new
+extern c raw_header(encoder output) = ve_header
+extern c raw_frame() -> h = ve_frame_new
+extern c raw_packet() -> h = ve_packet_new
+extern c raw_read(input frame) ! why = ve_read
+extern c raw_send(encoder frame) ! why = ve_send
+extern c raw_flush(encoder) ! why = ve_flush
+extern c raw_receive(encoder packet) ! why = ve_receive
+extern c raw_write(output packet) = ve_write
+extern c raw_frame_unref(frame) = ve_frame_unref
+extern c raw_packet_unref(packet) = ve_packet_unref
+extern c raw_trailer(output) = ve_trailer
+extern c raw_frame_free(take h) = ve_frame_free
+extern c raw_packet_free(take h) = ve_packet_free
+extern c raw_output_close(take h) = ve_output_close
+extern c raw_encoder_close(take h) = ve_encoder_close
+extern c raw_input_close(take h) = ve_input_close
 
 places frame:EncodeFrame
 places writer:EncodeWriter
@@ -52,12 +52,12 @@ places input:Y4MInput
 
 fn enc_input() -> input
   let h
-  invoke raw_input(h) ?
+  raw_input(..) ?
   pack(input, h)
 
 fn enc_output() -> setup:EncodeSetup
   let h
-  invoke raw_output(h) ?
+  raw_output(..) ?
   pack(setup, h)
 
 static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
@@ -68,11 +68,11 @@ static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
 
 # The fixed profile accepts progressive native YUV420P and a positive frame rate.
 fn enc_open(edit input) -> encoder
-  let i e w h yuv progressive num den
+  let e w h yuv progressive num den
   unpack(input, i)
-  invoke raw_info(i, w, h, yuv, progressive, num, den) else failed
+  raw_info(i, w, h, .., num, den) else failed
   guard yuv == 1, progressive == 1, 0 < w, 0 < h, 0 < num, 0 < den else failed
-  invoke raw_encoder(i, e) else failed
+  raw_encoder(i, e) else failed
   pack(input, i)
   pack(encoder, e)
   return
@@ -81,7 +81,6 @@ fn enc_open(edit input) -> encoder
   fail
 
 fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
-  let e o
   unpack(encoder, e)
   unpack(setup, o)
   if try invoke raw_header(e, o)
@@ -94,7 +93,6 @@ fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
 
 # Reason on refused reads/sends/receives: 0 EOF, 1 EAGAIN, 2 hard error.
 fn enc_read(edit input, take empty:FrameShell) -> frame ! empty, why:word
-  let i f
   unpack(input, i)
   unpack(empty, f)
   if try invoke raw_read(i, f, why)
@@ -108,7 +106,6 @@ fn enc_read(edit input, take empty:FrameShell) -> frame ! empty, why:word
 # send_frame never owns the caller's reference. Success leaves an accepted
 # frame that can only be released. A refusal retains the exact frame and codec.
 fn enc_send(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) -> encoder sent ! retry why
-  let e f
   unpack(encoder, e)
   unpack(frame, f)
   if try invoke raw_send(e, f, why)
@@ -119,7 +116,6 @@ fn enc_send(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) 
   fail
 
 fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packet ! retry, empty, why:word
-  let e f p
   unpack(retry, e, f)
   unpack(empty, p)
   if try invoke raw_receive(e, p, why)
@@ -132,7 +128,6 @@ fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packe
   fail
 
 fn enc_cancel_send(take retry:RetryFrame) -> encoder, empty:FrameShell ! encoder empty
-  let e f
   unpack(retry, e, f)
   if try invoke raw_frame_unref(f)
     pack(encoder, e)
@@ -151,7 +146,6 @@ fn enc_flush(take encoder) -> draining:DrainingMpeg4 ! encoder, why:word
     fail
 
 fn enc_receive(edit encoder, take empty) -> packet ! empty, why:word
-  let e p
   unpack(encoder, e)
   unpack(empty, p)
   if try invoke raw_receive(e, p, why)
@@ -163,7 +157,6 @@ fn enc_receive(edit encoder, take empty) -> packet ! empty, why:word
   fail
 
 fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
-  let e p
   unpack(encoder, e)
   unpack(empty, p)
   if try invoke raw_receive(e, p, why)
@@ -185,7 +178,6 @@ static for (operation, Kind) in [(enc_release_sent, SentFrame), (enc_drop_frame,
     fail
 
 fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
-  let h
   unpack(held, h)
   if try invoke raw_packet_unref(h)
     pack(empty, h)
@@ -196,7 +188,6 @@ fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
 # Each received packet carries its own reference and source time base. A mux
 # write consumes it even on failure and returns an empty shell on both exits.
 fn enc_write(edit writer, take packet) -> empty ! empty
-  let o p
   unpack(writer, o)
   unpack(packet, p)
   if try invoke raw_write(o, p)
@@ -208,7 +199,6 @@ fn enc_write(edit writer, take packet) -> empty ! empty
   fail
 
 fn enc_trailer(take writer) -> ended:EncodeEnded ! ended
-  let o
   unpack(writer, o)
   if try invoke raw_trailer(o)
     pack(ended, o)
@@ -237,16 +227,16 @@ static for (operation, Kind, worker) in [(enc_close_draining, DrainingMpeg4, raw
 # Decoder and encoder work on one AVFrame shell. A picture is prepared once
 # before send so retries preserve its planes, time base and display timestamp.
 resource RecodePicture f:word
-private foreign trusted nounwind proc rec_raw_encoder c vr_encoder_open in input:word stream:word e?:word ok = e err =
-private foreign trusted nounwind proc rec_raw_receive c vr_receive in d:word f:word why?:word ok = err = why
-private foreign trusted nounwind proc rec_raw_prepare c vr_prepare in e:word f:word index:word ok = err =
-private foreign trusted nounwind proc rec_raw_send c vr_send in e:word f:word why?:word ok = err = why
+extern c rec_raw_encoder(input stream:word) -> e = vr_encoder_open
+extern c rec_raw_receive(d f) ! why = vr_receive
+extern c rec_raw_prepare(e f index) = vr_prepare
+extern c rec_raw_send(e f) ! why = vr_send
 
 # These two endpoints require the live authority of the decoder's defining
 # module. A caller cannot invent either a decoder or an input pointer.
 fn rec_gate_open(access:RecodeAccess, input stream:word) -> encoder
   let e
-  invoke rec_raw_encoder(input, stream, e) ?
+  rec_raw_encoder(..) ?
   pack(encoder, e)
 
 fn rec_gate_receive(access:RecodeAccess, edit d, take shell) -> picture ! shell, why:word
@@ -258,21 +248,19 @@ fn rec_gate_receive(access:RecodeAccess, edit d, take shell) -> picture ! shell,
     fail
 
 fn rec_prepare_frame(edit encoder, take decoded:RecodePicture, edit index) -> frame ! shell:FrameShell
-  let e f
   unpack(encoder, e)
   unpack(decoded, f)
   if try invoke rec_raw_prepare(e, f, index)
     pack(encoder, e)
     pack(frame, f)
     return
-  invoke raw_frame_unref(f) -> released, released
+  raw_frame_unref(f) -> released, released
   released:
   pack(encoder, e)
   pack(shell, f)
   fail
 
 fn rec_send_frame(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) -> encoder sent ! retry why
-  let e f
   unpack(encoder, e)
   unpack(frame, f)
   if try invoke rec_raw_send(e, f, why)
@@ -283,13 +271,12 @@ fn rec_send_frame(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, 
   fail
 
 # Only a worker inside the closed role can mint ParallelAccess.
-private foreign trusted nounwind proc par_raw_offer c vp_offer in job:word picture:word empty?:word ok = empty err =
-private foreign trusted nounwind proc par_raw_take c vp_take in job:word empty:word picture?:word why?:word ok = picture err = why
-private foreign trusted nounwind proc par_raw_take_audio c vp_take_audio in job:word writer:word empty:word ok = err =
-private foreign trusted nounwind proc par_raw_write_audio c ve_write_audio in output:word packet:word ok = err =
+extern c par_raw_offer(job picture:word) -> empty:word = vp_offer
+extern c par_raw_take(job empty:word) -> picture:word ! why = vp_take
+extern c par_raw_take_audio(job writer empty:word) = vp_take_audio
+extern c par_raw_write_audio(output packet:word) = ve_write_audio
 
 fn par_gate_take_audio(access, job, take writer, take empty) -> audio:PendingAudio ! writer empty
-  let h o
   unpack(writer, o)
   unpack(empty, h)
   if try invoke par_raw_take_audio(job, o, h)
@@ -301,7 +288,6 @@ fn par_gate_take_audio(access, job, take writer, take empty) -> audio:PendingAud
   fail
 
 fn enc_write_audio(take audio:PendingAudio) -> writer, empty ! writer empty
-  let o p
   unpack(audio, writer, p)
   unpack(writer, o)
   if try invoke par_raw_write_audio(o, p)
@@ -327,7 +313,6 @@ fn par_gate_take(access, edit job, take shell) -> picture ! shell, why:word
     fail
 
 fn par_drop_picture(take picture) -> shell ! shell
-  let f
   unpack(picture, f)
   if try invoke raw_frame_unref(f)
     pack(shell, f)

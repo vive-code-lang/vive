@@ -2,13 +2,13 @@
 
 # The synchronous host call borrows this packet and its AVIOContext. A slice
 # must be admitted before its offset and length reach the word-only I/O leaf.
-private foreign trusted nounwind proc write_bytes c vive_rawenc_avio_write in io:word offset:word count:word ok = err =
-
 places: word
+
+extern c write_bytes(io offset count) = vive_rawenc_avio_write
 
 private fn emit_raw_view(view:bytes, io offset)
   n = view.len
-  invoke write_bytes(io, offset, n) ?
+  write_bytes(.., n) ?
 
 fn rawenc_write_range(pkt:bytes, io offset count) -> written
   emit_raw_view(pkt[offset,count], ..) ?
@@ -40,8 +40,8 @@ fn rawenc_filter(packet:bytes, always) -> install
 
 # The pinned ADX callback ignores individual seek/patch returns. AVIO updates
 # its own position and latched I/O error at the ordinary libavformat boundary.
-private foreign trusted nounwind proc seek c vive_rawenc_avio_seek in io:word at:word ok = err =
-private foreign trusted nounwind proc wb32 c vive_rawenc_avio_wb32 in io:word value:word ok = err =
+extern c seek(io at) = vive_rawenc_avio_seek
+extern c wb32(io value) = vive_rawenc_avio_wb32
 
 fn rawenc_adx_trailer(io seekable size channels) -> patched
   guard seekable != 0 else skip
@@ -56,7 +56,7 @@ fn rawenc_adx_trailer(io seekable size channels) -> patched
     count = 0 -% count
   guard 0xffffffff >= count else skip
   at = 12
-  invoke seek(io, at) ?
+  seek(..) ?
   invoke wb32(io, count) ?
   invoke seek(io, size) ?
   return 1

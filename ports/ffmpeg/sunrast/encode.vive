@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import header.vive
 resource RasterPacket read context:word
-private foreign trusted nounwind proc input c ff_sun_input in job:word width:word height:word palette:word ok = err =
-private foreign trusted nounwind proc acquire c ff_sun_packet_get in job:word capacity:word reason?:word ok = err = reason
-private foreign trusted nounwind proc header c ff_sun_packet_header in job:word w:word h:word depth:word kind:word ok = err =
-private foreign trusted nounwind proc row c ff_sun_write_row in job:word y:word at:word value:word run:word rle:word next?:word saved?:word held?:word ok = next saved held err =
-private foreign trusted nounwind proc flush c ff_sun_write_token in job:word at:word value:word run:word next?:word ok = next err =
-private foreign trusted nounwind proc finish c ff_sun_packet_finish in job:word start:word end:word ok = err =
-private foreign trusted nounwind proc publish c ff_sun_packet_publish in job:word size:word ok = err =
-private foreign trusted nounwind proc discard c ff_sun_packet_drop in job:word ok = err =
-
 places: word
+
+extern c input(job width height palette) = ff_sun_input
+extern c acquire(job capacity) ! reason = ff_sun_packet_get
+extern c header(job w h depth kind) = ff_sun_packet_header
+extern c row(job y at value run rle) -> next saved held = ff_sun_write_row
+extern c flush(job at value run) -> next = ff_sun_write_token
+extern c finish(job start end) = ff_sun_packet_finish
+extern c publish(job size) = ff_sun_packet_publish
+extern c discard(job) = ff_sun_packet_drop
 
 fn sun_encode_frame(job w h mode rle invalid) -> code
   let len pitch raw next saved held, packet:RasterPacket
@@ -19,22 +19,22 @@ fn sun_encode_frame(job w h mode rle invalid) -> code
   select.eq(depth, mode, 1, 1, depth)
   sun_layout(.., len, pitch) else bad
   select.eq(pal, mode, 2, 1024, 0)
-  invoke input(job, len, h, pal) else bad
+  input(job, len, h, pal) else bad
   select.eq(start, pal, 0, 32, 800)
   kind = rle +% 1
   invoke byte_extent(h, pitch, 2147483583, raw) else bad
   cap = raw *% kind +% start
   guard cap <= 2147483583 else bad
-  invoke acquire(job, cap, code) else done
+  acquire(job, cap, code) else done
   owner = job
   pack(packet, owner)
-  invoke header(job, w, h, depth, kind) else cancel
+  header(..) else cancel
   at = start
   y = 0
   run = 0
   seed = 0
   repeat
-    invoke row(job, y, at, seed, run, rle, next, saved, held) else cancel
+    row(job, y, at, seed, ..) else cancel
     at = next
     seed = saved
     run = held
@@ -42,17 +42,17 @@ fn sun_encode_frame(job w h mode rle invalid) -> code
     y +%= 1
   until y >= h
   if run != 0
-    invoke flush(job, at, seed, run, next) else cancel
+    flush(.., seed, run, next) else cancel
     at = next
     drop(next)
-  invoke finish(job, start, at) else cancel
+  finish(.., at) else cancel
   code = 0
   unpack(packet, owner)
-  invoke publish(owner, at) -> done, done
+  publish(owner, at) -> done, done
   cancel:
   code = invalid
   unpack(packet, owner)
-  invoke discard(owner) -> done, done
+  discard(owner) -> done, done
   bad:
   code = invalid
   done:

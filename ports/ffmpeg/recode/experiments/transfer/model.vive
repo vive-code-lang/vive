@@ -17,7 +17,7 @@ fn fixture_picture(edit id) -> picture
   fail
 
 fn fixture_inspect_retire(take picture) -> out
-  let y u:owner, id buffered
+  let id buffered
   unpack(picture, ..)
   owner.load(id, y, 0) else failed
   owner.load(buffered, u, 0) else failed

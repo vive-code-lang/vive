@@ -2,11 +2,11 @@
 # FFmpeg 8.1.1 libavformat/aptxdec.c, Copyright (c) 2017 Aurelien Jacobs.
 import ../avformat/packet/read.vive
 
-private foreign trusted nounwind proc new_stream c ff_vive_aptx_new_stream in format:word stream?:word ok = stream err =
-private foreign trusted nounwind proc describe c ff_vive_aptx_describe in format:word stream:word codec:word channels:word block:word start:word ok = err =
-private foreign trusted nounwind proc set_flags c ff_vive_aptx_flags in packet:word flags:word ok = err =
-
 places: word
+
+extern c new_stream(format) -> stream = ff_vive_aptx_new_stream
+extern c describe(format stream codec channels block start) = ff_vive_aptx_describe
+extern c set_flags(packet flags) = ff_vive_aptx_flags
 
 fn aptx_block_size(hd) -> size
   if hd == 0 return 4
@@ -14,12 +14,12 @@ fn aptx_block_size(hd) -> size
 
 fn aptx_read_header(format codec hd nomem) -> status
   let stream block
-  invoke new_stream(format, stream) ?
+  new_stream(..) ?
   if stream != 0
     invoke aptx_block_size(hd, block) ?
     channels = 2
     start = 0
-    invoke describe(format, stream, codec, channels, block, start) ?
+    describe(..) ?
     return 0
   status = nomem
 
@@ -32,7 +32,7 @@ private fn finish(take item:PacketRead, edit block, corrupt) -> result
     divmod(full, remainder, status, block) ?
     if remainder == 0
       flags &= corrupt ^ 0xffffffffffffffff
-      invoke set_flags(packet, flags) ?
+      set_flags(..) ?
     return 0
   result = status
 

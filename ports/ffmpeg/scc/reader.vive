@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import input.vive
-private foreign trusted nounwind proc peek c ff_vive_scc_peek in job:word value?:word ok = value err =
-private foreign trusted nounwind proc take c ff_vive_scc_take in job:word ok = err =
-private foreign trusted nounwind proc prefix c ff_vive_scc_prefix in job:word score?:word ok = score err =
-private foreign trusted nounwind proc stream c ff_vive_scc_stream in job:word ticks:word ok = err =
-private foreign trusted nounwind proc line c ff_vive_scc_line in job:word pos?:word length?:word ok = pos length err =
-private foreign trusted nounwind proc eof c ff_vive_scc_eof in job:word flag?:word ok = flag err =
-private foreign trusted nounwind proc time c ff_vive_scc_time in job:word length:word prior:word valid?:word stamp?:word delta?:word ok = valid stamp delta err =
-private foreign trusted nounwind proc words c ff_vive_scc_words in job:word length:word cursor:word next?:word bytes?:word split?:word ok = next bytes split err =
-private foreign trusted nounwind proc insert c ff_vive_scc_insert in job:word pos:word stamp:word count:word ok = err =
-private foreign trusted nounwind proc duration c ff_vive_scc_duration in job:word span:word ok = err =
-private foreign trusted nounwind proc finalize c ff_vive_scc_finalize in job:word ok = err =
-
 places: word
+
+extern c peek(job) -> value = ff_vive_scc_peek
+extern c take(job) = ff_vive_scc_take
+extern c prefix(job) -> score = ff_vive_scc_prefix
+extern c stream(job ticks) = ff_vive_scc_stream
+extern c line(job) -> pos length = ff_vive_scc_line
+extern c eof(job) -> flag = ff_vive_scc_eof
+extern c time(job length prior) -> valid stamp delta = ff_vive_scc_time
+extern c words(job length cursor) -> next bytes split = ff_vive_scc_words
+extern c insert(job pos stamp count) = ff_vive_scc_insert
+extern c duration(job span) = ff_vive_scc_duration
+extern c finalize(job) = ff_vive_scc_finalize
 
 fn scc_probe_reader(job) -> score
   let c hit
@@ -22,7 +22,7 @@ fn scc_probe_reader(job) -> score
     drop(c)
     invoke peek(job, c) ?
     guard c == 10 else match
-  invoke take(job) ?
+  take(..) ?
   drop(c)
   goto poll
   match:
@@ -35,21 +35,21 @@ fn scc_read_header(job)
   last = 0
   invoke stream(job, 1000) ?
   poll:
-  invoke line(job, pos, n) ?
+  line(.., n) ?
   guard (n >> 63) == 0, 13 < n else short
-  invoke time(job, n, last, valid, stamp, delta) ?
+  time(job, n, last, ..) ?
   guard valid == 1 else unmatched
   if have == 1
     invoke duration(job, delta) ?
   cursor = 12
   packet:
-  invoke words(job, n, cursor, next, count, split) ?
-  invoke insert(job, pos, stamp, count) ?
+  words(job, n, .., count, split) ?
+  insert(..) ?
   have = 1
   last = stamp
   if split != 0
     p, t, span = scc_split(pos, stamp, count)?
-    invoke duration(job, span) ?
+    duration(..) ?
     pos = p
     stamp = t
     cursor = next
@@ -60,10 +60,10 @@ fn scc_read_header(job)
   drop valid, stamp, delta
   goto again
   short:
-  invoke eof(job, flag) ?
+  eof(..) ?
   if flag == 0
     drop(flag)
     again:
     drop pos, n
     goto poll
-  invoke finalize(job) ?
+  finalize(..) ?

@@ -123,31 +123,29 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
 # The native codec owns a reusable output shell. Once FFmpeg allocates its
 # buffer, exactly one of publish or discard must consume this obligation.
 resource BuiltPcm handle:word
-private foreign trusted nounwind proc allocate c ff_vive_codec_alloc in job:word frames:word bytes:word status?:word ok = status err =
-private foreign trusted nounwind proc transfer c ff_vive_codec_transfer in job:word index:word offset:word wire:word native:word kind:word status?:word ok = status err =
-private foreign trusted nounwind proc publish c ff_vive_codec_publish in job:word ok = err =
-private foreign trusted nounwind proc discard c ff_vive_codec_discard in job:word ok = err =
-private foreign trusted nounwind proc refuse c ff_vive_codec_refuse in job:word reason:word minimum:word code?:word ok = code err =
+extern c allocate(job frames bytes) -> status = ff_vive_codec_alloc
+extern c transfer(job index offset wire native kind) -> status = ff_vive_codec_transfer
+extern c publish(job) = ff_vive_codec_publish
+extern c discard(job) = ff_vive_codec_discard
+extern c refuse(job reason minimum) -> code = ff_vive_codec_refuse
 
 places item:BuiltPcm
 
 private fn copy_plane(edit item, index offset wire native kind) -> code
   let result
   with edit item as handle
-    invoke transfer(handle, index, offset, wire, native, kind, result) else refused
+    transfer(handle, .., result) else refused
     return result
     refused:
     fail
 
 private fn deliver(take item)
-  let handle
   unpack(item, handle)
-  invoke publish(handle) either
+  publish(handle) either
 
 private fn release(take item)
-  let handle
   unpack(item, handle)
-  invoke discard(handle) either
+  discard(handle) either
 
 arithmetic wrapping
 
@@ -179,7 +177,7 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
       goto reserve
     native_span = span
     reserve:
-    invoke allocate(job, frames, bytes, code) ?
+    allocate(.., code) ?
     guard code == 0 else failed
     handle = job
     pack(item, handle)
@@ -215,5 +213,5 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
   too_large:
   reason = 4
   invalid:
-  invoke refuse(job, reason, minimum, code) ?
+  refuse(..) ?
   status = code

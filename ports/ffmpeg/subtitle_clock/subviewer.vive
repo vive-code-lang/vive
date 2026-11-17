@@ -17,24 +17,18 @@ private fn header_kind(text, edit kind)
   scan:
   bytes.load(c, text, i) else header
   if c == 91
-    invoke ascii_prefix(text, i, "[COLF]", 0, found) ?
-    guard found != 1 else skip
-    invoke ascii_prefix(text, i, "[SIZE]", 0, found) ?
-    guard found != 1 else skip
-    invoke ascii_prefix(text, i, "[FONT]", 0, found) ?
-    guard found != 1 else skip
-    invoke ascii_prefix(text, i, "[STYLE]", 0, found) ?
-    guard found != 1 else skip
+    static for tag in ["[COLF]", "[SIZE]", "[FONT]", "[STYLE]"]
+      invoke ascii_prefix(text, i, tag, 0, found) ?
+      guard found != 1 else skip
   i += 1
   goto scan
   skip:
   kind = 3
   return
   header:
-  invoke ascii_prefix(text, 0, "[END INFORMATION]", 0, found) ?
-  guard found != 1 else close
-  invoke ascii_prefix(text, 0, "[SUBTITLE]", 0, found) ?
-  guard found != 1 else close
+  static for tag in ["[END INFORMATION]", "[SUBTITLE]"]
+    invoke ascii_prefix(text, 0, tag, 0, found) ?
+    guard found != 1 else close
   invoke ascii_prefix(text, 0, "[INFORMATION]", 0, found) ?
   select.eq(kind, found, 1, 5, 4)
   return
@@ -106,67 +100,67 @@ fn subviewer_metadata(text, key value:mutbytes)
 
 resource SubViewerBuffer job:word
 
-private foreign trusted nounwind proc stream c ff_vive_sv_stream in job:word ok = err =
-private foreign trusted nounwind proc seekback c ff_vive_sv_seekback in job:word size:word answer?:word ok = answer err =
-private foreign trusted nounwind proc prefix c ff_vive_sv_prefix in job:word tag?:word ok = tag err =
-private foreign trusted nounwind proc rewind c ff_vive_sv_rewind in job:word ok = err =
-private foreign trusted nounwind proc begin c ff_vive_sv_begin in job:word ticks:word ok = err =
-private foreign trusted nounwind proc line c ff_vive_sv_line in job:word raw?:word kind?:word pts?:word duration?:word ok = raw kind pts duration err =
-private foreign trusted nounwind proc stored c ff_vive_sv_stored in job:word found?:word ok = found err =
-private foreign trusted nounwind proc append c ff_vive_sv_append in job:word ok = err =
-private foreign trusted nounwind proc extradata c ff_vive_sv_extradata in job:word status?:word ok = status err =
-private foreign trusted nounwind proc metadata c ff_vive_sv_metadata in job:word ok = err =
-private foreign trusted nounwind proc tell c ff_vive_sv_tell in job:word ok = err =
-private foreign trusted nounwind proc insert c ff_vive_sv_insert in job:word newline:word merge:word ok = err =
-private foreign trusted nounwind proc stamp c ff_vive_sv_stamp in job:word pos:word pts:word duration:word ok = err =
-private foreign trusted nounwind proc finish c ff_vive_sv_finalize in job:word ok = err =
-private foreign trusted nounwind proc free_print c ff_vive_sv_free in job:word ok = err =
+extern c stream(job) = ff_vive_sv_stream
+extern c seekback(job size) -> answer = ff_vive_sv_seekback
+extern c prefix(job) -> tag = ff_vive_sv_prefix
+extern c rewind(job) = ff_vive_sv_rewind
+extern c begin(job ticks) = ff_vive_sv_begin
+extern c line(job) -> raw kind pts duration = ff_vive_sv_line
+extern c stored(job) -> found = ff_vive_sv_stored
+extern c append(job) = ff_vive_sv_append
+extern c extradata(job) -> status = ff_vive_sv_extradata
+extern c metadata(job) = ff_vive_sv_metadata
+extern c tell(job) = ff_vive_sv_tell
+extern c insert(job newline merge) = ff_vive_sv_insert
+extern c stamp(job pos pts duration) = ff_vive_sv_stamp
+extern c finish(job) = ff_vive_sv_finalize
+extern c free_print(job) = ff_vive_sv_free
 
 private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
-  let job raw kind pts duration found
+  let raw kind pts duration found
   unpack(buffer, job)
   fresh = 1
   start = 0x8000000000000000
   span = 0xffffffffffffffff
   read:
-  invoke line(job, raw, kind, pts, duration) else broken
+  line(..) else broken
   if raw != 0
     if kind >= 3
       guard kind != 3 else next
-      invoke stored(job, found) else broken
+      stored(..) else broken
       if found == 1
         drop(found)
         goto next
       drop(found)
-      invoke append(job) else broken
+      append(..) else broken
       if kind == 6
-        invoke extradata(job, code) else broken
+        extradata(job, code) else broken
         guard code < 0x8000000000000000 else complete
         drop(code)
         goto next
       guard kind == 4 else next
-      invoke metadata(job) else broken
+      metadata(..) else broken
       goto next
     if kind == 2
       fresh = 1
       start = pts
       span = duration
-      invoke tell(job) else broken
+      tell(..) else broken
       goto next
     guard kind != 0 else next
     guard start != 0x8000000000000000 else broken
     if fresh == 0
-      invoke insert(job, 1, 1) else allocation
-      invoke insert(job, 0, 1) else allocation
+      insert(job, 1, 1) else allocation
+      insert(job, 0, 1) else allocation
       goto next
-    invoke insert(job, 0, 0) else allocation
+    insert(job, 0, 0) else allocation
     # The original declares pos inside the line loop. A text line starts at 0.
-    invoke stamp(job, 0, start, span) else broken
+    stamp(job, 0, start, span) else broken
     fresh = 0
     next:
     drop raw, kind, pts, duration
     goto read
-  invoke finish(job) else broken
+  finish(..) else broken
   code = 0
   goto complete
   allocation:
@@ -179,18 +173,17 @@ private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
   status = code
 
 private fn close(take buffer:SubViewerBuffer)
-  let job
   unpack(buffer, job)
-  invoke free_print(job) ?
+  free_print(..) ?
 
 fn subviewer_header(job invalid nomem) -> result
   let tag status, buffer:SubViewerBuffer
-  invoke stream(job) else allocation
+  stream(..) else allocation
   invoke seekback(job, 3, code) ?
   if code < 0x8000000000000000
-    invoke prefix(job, tag) ?
+    prefix(..) ?
     if tag != 0xefbbbf
-      invoke rewind(job) ?
+      rewind(..) ?
     invoke begin(job, 1000) ?
     handle = job
     pack(buffer, handle)

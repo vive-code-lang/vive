@@ -4,16 +4,16 @@
 # The receiving format consumes the packet, flags and native read result
 # together, including a short last packet or an AVIO error.
 resource PacketRead packet:word status:word flags:word
-private foreign trusted nounwind proc read_packet c ff_vive_packet_read in io:word packet:word size:word status?:word flags?:word ok = status flags err =
-private foreign trusted nounwind proc publish c ff_vive_packet_publish in packet:word flags:word stream:word ok = err =
-
 places: word
+
+extern c read_packet(io packet size) -> status flags = ff_vive_packet_read
+extern c publish(packet flags stream) = ff_vive_packet_publish
 
 places item:PacketRead
 
 fn ff_packet_receive(io packet size) -> item
   let status flags
-  invoke read_packet(io, packet, size, status, flags) ?
+  read_packet(..) ?
   handle = packet
   pack(item, handle, ..)
 
@@ -25,7 +25,7 @@ private fn finish(take item, corrupt) -> result
   ff_packet_take(..) ?
   flags &= corrupt ^ 0xffffffffffffffff
   stream = 0
-  invoke publish(packet, flags, stream) ?
+  publish(..) ?
   result = status
 
 fn ff_packet_read(io packet size corrupt) -> result

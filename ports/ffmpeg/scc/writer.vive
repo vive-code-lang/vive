@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import output.vive
-private foreign trusted nounwind proc clock c ff_vive_scc_clock in job:word ticks:word ok = err =
-private foreign trusted nounwind proc signature c ff_vive_scc_signature in job:word ok = err =
-private foreign trusted nounwind proc missing c ff_vive_scc_missing in job:word ok = err =
-private foreign trusted nounwind proc timestamp c ff_vive_scc_timestamp in job:word size:word ok = err =
-private foreign trusted nounwind proc inside_field c ff_vive_scc_inside in job:word value:word ok = err =
-private foreign trusted nounwind proc byte c ff_vive_scc_byte in job:word value:word ok = err =
-private foreign trusted nounwind proc text c ff_vive_scc_text in job:word ok = err =
-private foreign trusted nounwind proc count_field c ff_vive_scc_count in job:word value:word ok = err =
-private foreign trusted nounwind proc previous c ff_vive_scc_previous in job:word h:word m:word s:word f:word ok = err =
-
 places: word
+
+extern c clock(job ticks) = ff_vive_scc_clock
+extern c signature(job) = ff_vive_scc_signature
+extern c missing(job) = ff_vive_scc_missing
+extern c timestamp(job size) = ff_vive_scc_timestamp
+extern c inside_field(job value) = ff_vive_scc_inside
+extern c byte(job value) = ff_vive_scc_byte
+extern c text(job) = ff_vive_scc_text
+extern c count_field(job value) = ff_vive_scc_count
+extern c previous(job h m s f) = ff_vive_scc_previous
 
 fn scc_writer_begin(job)
   invoke clock(job, 1000) ?
-  invoke signature(job) ?
+  signature(..) ?
   invoke previous(job, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff) ?
   invoke inside_field(job, 0) ?
 
@@ -25,17 +25,17 @@ fn scc_writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm old
   count = oldcount
   next, found, space, newcount = scc_word(src, pos, pts, count, word)?
   if found == 2
-    invoke missing(job) ?
+    missing(..) ?
     return
   if found != 0
     size, h, m, s, f, close = scc_stamp(edit stamp, pts, oldh, oldm, olds, oldf, inside)?
     guard size != 0 else emit
-    invoke timestamp(job, size) ?
+    timestamp(..) ?
     invoke inside_field(job, 1) ?
     emit:
     if space != 0
       invoke byte(job, 32) ?
-    invoke text(job) ?
+    text(..) ?
     count = newcount
     invoke count_field(job, count) ?
     pos = next
@@ -46,4 +46,4 @@ fn scc_writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm old
       invoke byte(job, 10) ?
       invoke count_field(job, 0) ?
       invoke inside_field(job, 0) ?
-    invoke previous(job, h, m, s, f) ?
+    previous(..) ?

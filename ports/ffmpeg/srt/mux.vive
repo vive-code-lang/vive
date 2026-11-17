@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../pnm/text.vive
 
-private foreign trusted nounwind proc set_scale c ff_vive_srt_scale in ctx:word scale:word ok = err =
-private foreign trusted nounwind proc invalid_codec c ff_vive_srt_invalid_codec in ctx:word codec:word ok = err =
-private foreign trusted nounwind proc warn_time c ff_vive_srt_warn_time in ctx:word ordinal:word ok = err =
-private foreign trusted nounwind proc write_piece c ff_vive_srt_write_piece in event:word start:word size:word ok = err =
-private foreign trusted nounwind proc write_data c ff_vive_srt_write_data in event:word ok = err =
-private foreign trusted nounwind proc live_index c ff_vive_srt_live_index in ctx:word ordinal?:word ok = ordinal err =
-private foreign trusted nounwind proc publish_index c ff_vive_srt_publish_index in ctx:word ordinal:word ok = err =
-
 places: word
+
+extern c set_scale(ctx scale) = ff_vive_srt_scale
+extern c invalid_codec(ctx codec) = ff_vive_srt_invalid_codec
+extern c warn_time(ctx ordinal) = ff_vive_srt_warn_time
+extern c write_piece(event start size) = ff_vive_srt_write_piece
+extern c write_data(event) = ff_vive_srt_write_data
+extern c live_index(ctx) -> ordinal = ff_vive_srt_live_index
+extern c publish_index(ctx ordinal) = ff_vive_srt_publish_index
 
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
 fn srt_header(ctx codec text subrip)
   guard codec != text, codec != subrip else accepted
-  invoke invalid_codec(ctx, codec) ?
+  invalid_codec(..) ?
   fail
   accepted:
   ordinal = 1
   scale = 1000
-  invoke set_scale(ctx, scale) ?
-  invoke publish_index(ctx, ordinal) ?
+  set_scale(..) ?
+  publish_index(..) ?
 
 # Signed division truncates toward zero. The remainder has the numerator's sign.
 private fn srt_div(edit value, divisor, edit rem)
@@ -133,7 +133,7 @@ fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   if n != 0
     invoke write_piece(event, split, n) ?
   invoke write_piece(event, at, 1) ?
-  invoke write_data(event) ?
+  write_data(..) ?
   invoke write_piece(event, pos, 2) ?
   # An AVIO callback can write another packet before this outer cue finishes.
   invoke live_index(ctx, current) ?
@@ -141,4 +141,4 @@ fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   invoke publish_index(ctx, next) ?
   return
   skip:
-  invoke warn_time(ctx, ordinal) ?
+  warn_time(..) ?

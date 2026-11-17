@@ -117,9 +117,9 @@ fn eightbps_palette(src:bytes, edit dst)
   let written
   invoke byte_copy(src[0,1024], dst[0,1024], written) ?
 
-private foreign trusted nounwind proc allocate c ff_vive_eightbps_buffer in job:word status?:word ok = status err =
-private foreign trusted nounwind proc decode c ff_vive_eightbps_plane in job:word plane:word pos:word next?:word ok = next err =
-private foreign trusted nounwind proc palette c ff_vive_eightbps_palette in job:word ok = err =
+extern c allocate(job) -> status = ff_vive_eightbps_buffer
+extern c decode(job plane pos) -> next = ff_vive_eightbps_plane
+extern c palette(job) = ff_vive_eightbps_palette
 
 arithmetic wrapping
 
@@ -137,12 +137,12 @@ fn eightbps_frame(job size width height planes depth invalid) -> result
     pos <<= 1
     plane = 0
     while plane < planes
-      invoke decode(job, plane, pos, next) else refuse
+      decode(..) else refuse
       pos = next
       drop(next)
       plane += 1
     if depth <= 8
-      invoke palette(job) else refuse
+      palette(..) else refuse
     return size
   return ret
   refuse:

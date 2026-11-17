@@ -3,27 +3,25 @@
 
 resource GifPacket owner:word
 
-private foreign trusted nounwind proc rewind c ff_vive_gifd_rewind in job:word ok = err =
-private foreign trusted nounwind proc advance c ff_vive_gifd_advance in job:word iters:word ok = err =
-private foreign trusted nounwind proc allocate c ff_vive_gifd_allocate in job:word capacity:word ok = err =
-private foreign trusted nounwind proc fill c ff_vive_gifd_fill in job:word size?:word ok = size err =
-private foreign trusted nounwind proc shrink c ff_vive_gifd_shrink in job:word size:word ok = err =
-private foreign trusted nounwind proc release c ff_vive_gifd_release in job:word ok = err =
-
 places: word
+
+extern c rewind(job) = ff_vive_gifd_rewind
+extern c advance(job iters) = ff_vive_gifd_advance
+extern c allocate(job capacity) = ff_vive_gifd_allocate
+extern c fill(job) -> size = ff_vive_gifd_fill
+extern c shrink(job size) = ff_vive_gifd_shrink
+extern c release(job) = ff_vive_gifd_release
 
 places item:GifPacket
 
 private fn drop_packet(take item)
-  let job
   unpack(item, job)
-  invoke release(job) ?
+  release(..) ?
 private fn return_packet(take item, size)
-  let job
   unpack(item, job)
   if try invoke shrink(job, size)
     return
-  invoke release(job) either
+  release(..) either
   fail
 private fn read_owned(job, take item)
   let size
@@ -41,7 +39,7 @@ fn gif_demux_packet(job seekable ignore ended total iter)
     select.lt(next, iter, 0x7fffffff, next, iter)
     invoke advance(job, next) ?
     guard next < total else packet
-  invoke rewind(job) -> packet, packet
+  rewind(..) -> packet, packet
   packet:
   invoke allocate(job, 1024) ?
   owner = job

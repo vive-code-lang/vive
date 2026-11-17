@@ -4,14 +4,14 @@ resource QtreVacant slot:word
 resource QtrePrevious frame:word
 resource QtreSpare frame:word
 
-private foreign trusted nounwind proc raw_new c ff_qtre_new in slot:word old?:word spare?:word ok = old spare err =
-private foreign trusted nounwind proc raw_take c ff_qtre_take in slot:word old?:word spare?:word ok = old spare err =
-private foreign trusted nounwind proc raw_put c ff_qtre_put in slot:word old:word spare:word ok - err -
-private foreign trusted nounwind proc raw_ref c ff_qtre_ref in spare:word picture:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_clear c ff_qtre_clear in old:word e?:word ok e err e
-private foreign trusted nounwind proc raw_free c ff_qtre_free in frame:word ok - err -
-
 places: word
+
+extern c raw_new(slot) -> old spare = ff_qtre_new
+extern c raw_take(slot) -> old spare = ff_qtre_take
+extern c raw_put(take slot old spare) = ff_qtre_put
+extern c raw_ref(spare picture) ! why = ff_qtre_ref
+extern c raw_clear(take old) -> e ! e = ff_qtre_clear
+extern c raw_free(take frame) = ff_qtre_free
 
 places held:QtrePrevious
 places empty:QtreSpare
@@ -24,7 +24,6 @@ private fn qth_take(take slot) -> vacant:QtreVacant, held, empty ! slot
   pack(empty, e)
 
 private fn qth_put(take vacant:QtreVacant, take held, take empty)
-  let slot p e
   unpack(vacant, slot)
   unpack(held, p)
   unpack(empty, e)
@@ -39,9 +38,9 @@ private fn qth_reference(take empty, edit picture) -> fresh:QtrePrevious ! empty
     fail
 
 private fn qth_clear(take held) -> empty ! empty
-  let p e
+  let e
   unpack(held, p)
-  invoke raw_clear(p, e) else cleared
+  raw_clear(p, e) else cleared
   cleared:
   pack(empty, e)
 
@@ -77,13 +76,13 @@ fn qtrle_history_update(take slot picture) -> status
   fail
 
 fn qtrle_history_close(take slot) -> count
-  let vacant:QtreVacant, previous:QtrePrevious, empty, p e
+  let vacant:QtreVacant, previous:QtrePrevious, empty
   qth_take(.., previous, empty) else absent
   unpack(previous, p)
-  invoke raw_free(p) else second
+  raw_free(p) else second
   second:
   unpack(empty, e)
-  invoke raw_free(e) else closed
+  raw_free(e) else closed
   closed:
   unpack(vacant, slot)
   drop(slot)
