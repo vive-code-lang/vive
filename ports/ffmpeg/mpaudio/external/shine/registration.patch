@@ -1,0 +1,29 @@
+--- a/libavcodec/libshine.c
++++ b/libavcodec/libshine.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <shine/layer3.h>
+ 
+ #include "libavutil/channel_layout.h"
+@@ -40,6 +41,9 @@
+     AudioFrameQueue afq;
+ } SHINEContext;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_shine_adapter.h"
++#else
+ static av_cold int libshine_encode_init(AVCodecContext *avctx)
+ {
+     SHINEContext *s = avctx->priv_data;
+@@ -122,6 +126,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static const int libshine_sample_rates[] = {
+     44100, 48000, 32000, 0
+ };

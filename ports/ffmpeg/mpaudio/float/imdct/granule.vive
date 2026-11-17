@@ -4,263 +4,238 @@
 # Copyright (c) 2001, 2002 Fabrice Bellard, (c) 2011 Vitor Sessak and the FFmpeg contributors.
 # See ../../../upstream/licenses/COPYING.LGPLv2.1.
 
+import ../arithmetic.vive
+import packed.vive
+import storage.vive
+
 places: word
 arithmetic wrapping
 
 namespace hybridf
 
-private fn load src:bytes index big -> value:f32
-  at = index << 2
-  bits = if big == 0 then src.u32le[at] else src.u32be[at]
-  fp.from_bits value bits ?
+# AArch64 FEAT_AFP alternate handling changes FNEG on NaNs. Recreate
+# the compiler's multiply of a genuinely negative operand in the fused path.
+private fn scalar_neg profile:word, x:f32 -> y:f32
+  if profile & 8
+    bits = x.bits
+    if (bits & 0x7fffffff) > 0x7f800000 return x
+  return mp3_math_neg(x)?
 
-private fn store dst:mutbytes index big:word, value:f32
-  at = index << 2
-  bits = value.bits
-  if big == 0
-    dst.u32le[at] = bits
+# Record the operand that supplied a NaN when both inputs carry one.
+# Executing the original arithmetic preserves signaling-NaN exceptions.
+private fn priority left right rounded:f32 second profile:word -> out:f32
+  if profile & 4 return rounded
+  a = left.bits
+  b = right.bits
+  if (a & 0x7fffffff) > 0x7f800000 && (b & 0x7fffffff) > 0x7f800000
+    take_right = second
+    if !(profile & 8) && ((profile & 3) == 1 || (profile & 3) == 2) && ((a ^ b) & 0x400000)
+      take_right = (b & 0x400000) == 0
+    bits = if take_right then b else a
+    bits |= 0x400000
+    fp.from_bits out bits ?
     return
-  dst.u32be[at] = bits
+  return rounded
+
+static for operation in [add, sub]
+  private fn scalar_{operation} a b:f32 second profile:word -> out:f32
+    let rounded:f32
+    rounded = mp3_math_{operation}(a, b)?
+    out = priority(a, b, rounded, second, profile)?
 
 # One multiply-add in the scalar reference. x, y and z have already
 # rounded to binary32 before this operation.
-private fn madd x y z:f32 fused -> result:f32
-  if fused != 0
-    fp.fma result x y z
+private fn madd x y z:f32 profile second -> result:f32
+  let contracted:f32
+  if profile & 1
+    contracted = mp3_math_fma(x, y, z)?
+    if profile & 8 return contracted
+    result = priority(x, z, contracted, second, profile)?
     return
-  result = x * y
-  result += z
+  let product:f32
+  product = mp3_math_mul(x, y)?
+  result = scalar_add(product, z, second, profile)?
 
-# The two descending additions preceding the long transform. The scalar
-# callback publishes these coefficients to the input plane; the vector
-# callbacks keep them in registers. Stage before touching either view.
-private fn prefix src:bytes work:mutbytes big column
-  let x y z zero:f32
-  fp.from_bits zero 0 ?
-  i = 0
-  repeat
-    x = load(src, i, big)?
-    if i != 0
-      y = load(src, i - 1, big)?
-      x += y
-    if i >= 3
-      if (i & 1) != 0
-        y = load(src, i - 2, big)?
-        z = load(src, i - 3, big)?
-        y += z
-        x += y
-    if column != 0
-      if (i & 1) == 0
-        x += zero
-      else
-        if i == 1
-          x += zero
-    store(work, i, 0, x)?
-    i += 1
-  until i == 18
+# The first pass reads the original input into scratch. The second descends by
+# two so each odd bin still sees its predecessor from the first pass.
+private fn prefix src:bytes work:mutbytes big profile
+  let x y:f32
+  x = mp3_hybrid_load(src, 0, big)?
+  mp3_hybrid_store(work, 0, 0, x)?
+  for i in 1..18
+    x = mp3_hybrid_load(src, i, big)?
+    y = mp3_hybrid_load(src, i - 1, big)?
+    second = ((profile & 3) == 0 && i < 4) || ((profile & 3) != 0 && i == 17) || ((profile & 3) == 3 && (i == 3 || i == 5))
+    x = scalar_add(x, y, second, profile)?
+    mp3_hybrid_store(work, i, 0, x)?
+  i = 17
+  while i >= 3
+    x = mp3_hybrid_load(work, i, 0)?
+    y = mp3_hybrid_load(work, i - 2, 0)?
+    second = (profile & 3) == 3 && (i == 7 || i == 13 || i == 17)
+    x = scalar_add(x, y, second, profile)?
+    mp3_hybrid_store(work, i, 0, x)?
+    i -= 2
 
 # Even and odd nine-point transforms produce interleaved intermediate rows.
-private fn nine src:bytes tmp:mutbytes parity fused grouped
+private fn nine src:bytes tmp:mutbytes parity profile
   let a b c d e f g h k t0 t1 t2 t3 v half c1 c2 c3 c4 c5 c7 c8:f32
   static for (field, index) in [(a, 0), (b, 2), (c, 4), (d, 6), (e, 8), (f, 10), (g, 12), (h, 14), (k, 16)]
-    field = load(src, index + parity, 0)?
+    field = mp3_hybrid_load(src, index + parity, 0)?
   static for (field, bits) in [(half, 0x3f000000), (c1, 0x3f7c1c5c), (c2, 0x3f708fb2), (c3, 0x3f5db3d7), (c4, 0xbf441b7d), (c5, 0xbf248dbb), (c7, 0xbeaf1d44), (c8, 0xbe31d0d4)]
     fp.from_bits field bits ?
-  t2 = e + k - c
-  t3 = madd(g, half, a, fused)?
-  t1 = a - g
-  v = -t2
-  v = madd(v, half, t1, fused)?
-  store(tmp, 6 + parity, 0, v)?
-  v = t1 + t2
-  store(tmp, 16 + parity, 0, v)?
+  even = 1 - parity
+  arm = (profile & 3) == 1 || (profile & 3) == 2
+  even_in_arm = even & arm
+  even_outside_x86_fma = even && (profile & 3) != 3
+  even_outside_x86_split = even && (profile & 3) != 0
+  t2 = scalar_sub(scalar_add(e, k, 1, profile)?, c, 0, profile)?
+  t3 = madd(g, half, a, profile, even && (profile & 3) == 1)?
+  t1 = scalar_sub(a, g, 0, profile)?
+  if profile & 1
+    v = scalar_neg(profile, t2)?
+    v = madd(v, half, t1, profile, even && (profile & 3) == 1)?
+    # x86 FNMADD negates the product for finite arithmetic and retains the
+    # original multiplicand's sign when that operand supplies a NaN.
+    if (profile & 3) == 3
+      payload = t2.bits
+      if (payload & 0x7fffffff) > 0x7f800000
+        payload |= 0x400000
+        fp.from_bits v payload ?
+  else
+    v = mp3_math_mul(t2, half)?
+    v = scalar_sub(t1, v, 0, profile)?
+  mp3_hybrid_store(tmp, 6 + parity, 0, v)?
+  v = scalar_add(t1, t2, (profile & 3) != 3, profile)?
+  mp3_hybrid_store(tmp, 16 + parity, 0, v)?
 
-  t0 = (c + e) * c2
-  t1 = (e - k) * c8
-  t2 = (c + k) * c4
-  static for (index, first, second, x, y) in [(10, sub, sub, t0, t2), (2, add, add, t0, t1), (14, add, sub, t2, t1)]
-    fp.first v t3 x
-    fp.second v v y
-    store(tmp, index + parity, 0, v)?
+  t0 = mp3_math_mul(scalar_add(c, e, even || (profile & 3) == 3, profile)?, c2)?
+  t1 = mp3_math_mul(scalar_sub(e, k, 0, profile)?, c8)?
+  t2 = mp3_math_mul(scalar_add(c, k, even_outside_x86_split, profile)?, c4)?
+  v = scalar_sub(scalar_sub(t3, t0, 0, profile)?, t2, 0, profile)?
+  mp3_hybrid_store(tmp, 10 + parity, 0, v)?
+  v = scalar_add(scalar_add(t3, t0, even_outside_x86_fma, profile)?, t1, even_in_arm, profile)?
+  mp3_hybrid_store(tmp, 2 + parity, 0, v)?
+  v = scalar_sub(scalar_add(t3, t2, even_outside_x86_fma, profile)?, t1, 0, profile)?
+  mp3_hybrid_store(tmp, 14 + parity, 0, v)?
 
-  v = f + h - b
-  t0 = -c3
-  v *= t0
-  if grouped != 0
-    if parity == 0
-      v = (b - (h + f)) * c3
-  store(tmp, 4 + parity, 0, v)?
-  t2 = (b + f) * c1
-  t3 = (f - h) * c7
-  t0 = d * c3
-  t1 = (b + h) * c5
-  v = t2 + t3 + t0
-  if grouped != 0
-    if parity != 0
-      v = t0 + t3 + t2
-  store(tmp, parity, 0, v)?
-  static for (index, first, second, x, y) in [(12, add, sub, t2, t1), (8, sub, sub, t3, t1)]
-    fp.first v x y
-    fp.second v v t0
-    store(tmp, index + parity, 0, v)?
-
-# The single-column transform used after a group of four factors the
-# products differently. Keep its components until the final butterfly.
-private fn column_nine src:bytes tmp:mutbytes parity
-  let a b c d e f g h k half c1 c2 c3 c4 c5 c7 c8:f32
-  static for (field, index) in [(a, 0), (b, 2), (c, 4), (d, 6), (e, 8), (f, 10), (g, 12), (h, 14), (k, 16)]
-    field = load(src, index + parity, 0)?
-  static for (field, bits) in [(half, 0x3f000000), (c1, 0x3f7c1c5c), (c2, 0x3f708fb2), (c3, 0x3f5db3d7), (c4, 0x3f441b7d), (c5, 0x3f248dbb), (c7, 0x3eaf1d44), (c8, 0x3e31d0d4)]
-    fp.from_bits field bits ?
-  let m p r t z w d4 d5 delta term zero v:f32
-  fp.from_bits zero 0 ?
-  m = (zero + d) * c3
-  p = (b + f) * c1
-  r = (h - f) * c7
-  t = a + (g * half)
-  z = (c + e) * c2
-  w = (k - e) * c8
-  d4 = (k + c) * c4
-  d5 = -(b * c5) - (h * c5)
-  delta = a - g
-
-  v = m + p + r
-  store(tmp, parity, 0, v)?
-  v = t + z + w
-  store(tmp, 2 + parity, 0, v)?
-  v = ((b - h) * c3) - (f * c3)
-  v += zero
-  store(tmp, 4 + parity, 0, v)?
-  v = delta - (e * half) + ((c - k) * half)
-  store(tmp, 6 + parity, 0, v)?
-  term = m + d5 - r
-  v = -term
-  store(tmp, 8 + parity, 0, v)?
-  v = -z + d4 + t
-  store(tmp, 10 + parity, 0, v)?
-  v = p - m + d5
-  store(tmp, 12 + parity, 0, v)?
-  v = t - d4 - w
-  store(tmp, 14 + parity, 0, v)?
-  v = delta - (c - k) + e
-  store(tmp, 16 + parity, 0, v)?
+  v = scalar_sub(scalar_add(f, h, even_outside_x86_fma, profile)?, b, 0, profile)?
+  t0 = scalar_neg(profile, c3)?
+  v = mp3_math_mul(v, t0)?
+  mp3_hybrid_store(tmp, 4 + parity, 0, v)?
+  t2 = mp3_math_mul(scalar_add(b, f, even, profile)?, c1)?
+  t3 = mp3_math_mul(scalar_sub(f, h, 0, profile)?, c7)?
+  t0 = mp3_math_mul(d, c3)?
+  t1 = mp3_math_mul(scalar_add(b, h, 0, profile)?, c5)?
+  v = scalar_add(scalar_add(t2, t3, even, profile)?, t0, even_outside_x86_split, profile)?
+  mp3_hybrid_store(tmp, parity, 0, v)?
+  v = scalar_sub(scalar_add(t2, t1, 0, profile)?, t0, 0, profile)?
+  mp3_hybrid_store(tmp, 12 + parity, 0, v)?
+  v = scalar_sub(scalar_sub(t3, t1, 0, profile)?, t0, 0, profile)?
+  mp3_hybrid_store(tmp, 8 + parity, 0, v)?
 
 private table hybridf_rotation u32
   0x3f007d2b 0x3f0483ee 0x3f0d3b7d 0x3f1c4257 0x3f3504f3
   0x3f5f2944 0x3f976fd9 0x3ff746ea 0x40b79454
 end
 
-private fn finish_sample history out:mutbytes win:bytes sample big fused:word, current next:f32
+private fn finish_sample history out:mutbytes win:bytes sample big profile:word, current next:f32
   let coeff previous result:f32
-  coeff = load(win, sample, big)?
-  previous = load(history, sample << 2, big)?
-  result = madd(current, coeff, previous, fused)?
-  store(out, sample << 5, big, result)?
-  coeff = load(win, 20 + sample, big)?
-  result = next * coeff
-  store(history, sample << 2, big, result)?
+  coeff = mp3_hybrid_load(win, sample, big)?
+  previous = mp3_hybrid_load(history, sample << 2, big)?
+  previous_first = (profile & 3) == 1 || ((profile & 3) == 2 && sample >= 9 && sample <= 13)
+  result = madd(current, coeff, previous, profile, previous_first)?
+  mp3_hybrid_store(out, sample << 5, big, result)?
+  coeff = mp3_hybrid_load(win, 20 + sample, big)?
+  result = mp3_math_mul(next, coeff)?
+  mp3_hybrid_store(history, sample << 2, big, result)?
 
-private fn long_band input history out:mutbytes win:bytes work tmp:mutbytes big order fused
+private fn long_band input history out:mutbytes win:bytes work tmp:mutbytes big profile
   let a b c d s0 s1 r current next:f32
-  column = if order == 2 then 1 else 0
-  prefix(input, work, big, column)?
-  if order == 0
-    i = 0
-    repeat
-      a = load(work, i, 0)?
-      store(input, i, big, a)?
-      i += 1
-    until i == 18
+  prefix(input, work, big, profile)?
+  for i in 0..18
+    a = mp3_hybrid_load(work, i, 0)?
+    mp3_hybrid_store(input, i, big, a)?
   static for parity in [0, 1]
-    if column != 0
-      column_nine(work, tmp, parity)?
-    else
-      nine(work, tmp, parity, fused, order)?
+    nine(work, tmp, parity, profile)?
   j = 0
   repeat
     at = j << 2
-    a = load(tmp, at, 0)?
-    b = load(tmp, at + 1, 0)?
-    c = load(tmp, at + 2, 0)?
-    d = load(tmp, at + 3, 0)?
-    s0 = c + a
-    s1 = d + b
+    a = mp3_hybrid_load(tmp, at, 0)?
+    b = mp3_hybrid_load(tmp, at + 1, 0)?
+    c = mp3_hybrid_load(tmp, at + 2, 0)?
+    d = mp3_hybrid_load(tmp, at + 3, 0)?
     bits = hybridf_rotation[j]
     fp.from_bits r bits ?
-    s1 *= r
-    current = s0 - s1
-    next = s0 + s1
-    finish_sample(history, out, win, 9 + j, big, fused, current, next)?
-    finish_sample(history, out, win, 8 - j, big, fused, current, next)?
+    s0 = scalar_add(c, a, j != 0 || (profile & 3) != 3, profile)?
+    s1 = scalar_add(d, b, 0, profile)?
+    s1 = mp3_math_mul(s1, r)?
+    current = scalar_sub(s0, s1, 0, profile)?
+    next = scalar_add(s0, s1, (profile & 3) == 3 && j == 0, profile)?
+    finish_sample(history, out, win, 9 + j, big, profile, current, next)?
+    finish_sample(history, out, win, 8 - j, big, profile, current, next)?
     bits = hybridf_rotation[8 - j]
     fp.from_bits r bits ?
-    if column != 0
-      if j >= 2
-        # The final two single-column rotations negate their difference
-        # after it rounds, which preserves the sign of exact cancellation.
-        s0 = a - c
-        s1 = (b - d) * r
-        current = s1 - s0
-        next = -s0 - s1
-        goto low_pair
-    s0 = c - a
-    s1 = (d - b) * r
-    current = s0 - s1
-    next = s0 + s1
-    low_pair:
-    finish_sample(history, out, win, 17 - j, big, fused, current, next)?
-    finish_sample(history, out, win, j, big, fused, current, next)?
+    s0 = scalar_sub(c, a, 0, profile)?
+    s1 = scalar_sub(d, b, 0, profile)?
+    s1 = mp3_math_mul(s1, r)?
+    current = scalar_sub(s0, s1, 0, profile)?
+    next = scalar_add(s0, s1, 0, profile)?
+    finish_sample(history, out, win, 17 - j, big, profile, current, next)?
+    finish_sample(history, out, win, j, big, profile, current, next)?
     j += 1
   until j == 4
-  a = load(tmp, 16, 0)?
-  b = load(tmp, 17, 0)?
+  a = mp3_hybrid_load(tmp, 16, 0)?
+  b = mp3_hybrid_load(tmp, 17, 0)?
   bits = hybridf_rotation[4]
   fp.from_bits r bits ?
-  b *= r
-  current = a - b
-  next = a + b
-  finish_sample(history, out, win, 13, big, fused, current, next)?
-  finish_sample(history, out, win, 4, big, fused, current, next)?
+  b = mp3_math_mul(b, r)?
+  current = scalar_sub(a, b, 0, profile)?
+  next = scalar_add(a, b, 0, profile)?
+  finish_sample(history, out, win, 13, big, profile, current, next)?
+  finish_sample(history, out, win, 4, big, profile, current, next)?
 
 private fn short_pair tmp:mutbytes left right:word, value:f32
-  store(tmp, left, 0, value)?
-  store(tmp, right, 0, value)?
+  mp3_hybrid_store(tmp, left, 0, value)?
+  mp3_hybrid_store(tmp, right, 0, value)?
 
 # A short window takes every third line in one subband.
-private fn short_transform src:bytes tmp:mutbytes hop big fused
+private fn short_transform src:bytes tmp:mutbytes hop big profile
   let a b c d e f t1 t2 x y v half two cos30 sqrt_half r5 r6:f32
   static for (field, pos) in [(a, 0), (b, 3), (c, 6), (d, 9), (e, 12), (f, 15)]
-    field = load(src, pos + hop, big)?
+    field = mp3_hybrid_load(src, pos + hop, big)?
   static for (field, bits) in [(half, 0x3f000000), (two, 0x40000000), (cos30, 0x3f5db3d7), (sqrt_half, 0x3f3504f3), (r5, 0x3e8483ee), (r6, 0x3f7746ea)]
     fp.from_bits field bits ?
-  f += e
-  e += d
-  d += c
-  c += b
-  b += a
-  f += d
-  d += b
-  c *= cos30
-  v = two * cos30
-  d *= v
-  t1 = a - e
-  t2 = (b - f) * sqrt_half
-  x = t1 + t2
-  y = t1 - t2
+  arm = (profile & 3) == 1 || (profile & 3) == 2
+  reversed_prefix = (profile & 3) == 0 || ((profile & 3) == 3 && hop == 2)
+  f = scalar_add(f, e, reversed_prefix, profile)?
+  e = scalar_add(e, d, 1, profile)?
+  d = scalar_add(d, c, reversed_prefix, profile)?
+  c = scalar_add(c, b, hop == 2 || (profile & 3) != 3, profile)?
+  b = scalar_add(b, a, reversed_prefix, profile)?
+  f = scalar_add(f, d, (profile & 3) != 0, profile)?
+  d = scalar_add(d, b, 0, profile)?
+  c = mp3_math_mul(c, cos30)?
+  v = mp3_math_mul(two, cos30)?
+  d = mp3_math_mul(d, v)?
+  t1 = scalar_sub(a, e, 0, profile)?
+  t2 = mp3_math_mul(scalar_sub(b, f, 0, profile)?, sqrt_half)?
+  x = scalar_add(t1, t2, 0, profile)?
+  y = scalar_sub(t1, t2, 0, profile)?
   short_pair(tmp, 7, 10, x)?
   short_pair(tmp, 1, 4, y)?
-  a = madd(e, half, a, fused)?
-  e = a + c
-  f = madd(b, two, f, fused)?
-  b = (f + d) * r5
-  x = e + b
-  y = e - b
+  a = madd(e, half, a, profile, arm)?
+  e = scalar_add(a, c, 1, profile)?
+  f = madd(b, two, f, profile, 0)?
+  b = mp3_math_mul(scalar_add(f, d, 0, profile)?, r5)?
+  x = scalar_add(e, b, (profile & 3) == 3 && hop == 2, profile)?
+  y = scalar_sub(e, b, 0, profile)?
   short_pair(tmp, 8, 9, x)?
   short_pair(tmp, 2, 3, y)?
-  a -= c
-  f = (f - d) * r6
-  x = a - f
-  y = a + f
+  a = scalar_sub(a, c, 0, profile)?
+  f = mp3_math_mul(scalar_sub(f, d, 0, profile)?, r6)?
+  x = scalar_sub(a, f, 0, profile)?
+  y = scalar_add(a, f, (profile & 3) == 0, profile)?
   short_pair(tmp, 0, 5, x)?
   short_pair(tmp, 6, 11, y)?
 
@@ -279,29 +254,30 @@ private fn drain history out:mutbytes count clear big
     i += 1
   until i == count
 
-private fn short_band input:bytes history out:mutbytes win:bytes tmp:mutbytes big fused
+private fn short_band input:bytes history out:mutbytes win:bytes tmp:mutbytes big profile
   let x y w prev next:f32
   drain(history, out, 6, 0, big)?
   hop = 0
   repeat
-    short_transform(input, tmp, hop, big, fused)?
+    short_transform(input, tmp, hop, big, profile)?
     i = 0
     repeat
-      x = load(tmp, i, 0)?
-      w = load(win, i, big)?
+      x = mp3_hybrid_load(tmp, i, 0)?
+      w = mp3_hybrid_load(win, i, big)?
       h = if hop == 2 then 0 else (hop + 1) * 6
-      prev = load(history, (h + i) << 2, big)?
-      y = madd(x, w, prev, fused)?
+      prev = mp3_hybrid_load(history, (h + i) << 2, big)?
+      previous_first = (profile & 3) == 1 || ((profile & 3) == 2 && (i == 0 || (hop == 2 && i == 5)))
+      y = madd(x, w, prev, profile, previous_first)?
       if hop == 2
-        store(history, i << 2, big, y)?
+        mp3_hybrid_store(history, i << 2, big, y)?
         history.u32le[(12 + i) << 4] = 0
       else
-        store(out, (h + i) << 5, big, y)?
-      x = load(tmp, 6 + i, 0)?
-      w = load(win, 6 + i, big)?
-      next = x * w
+        mp3_hybrid_store(out, (h + i) << 5, big, y)?
+      x = mp3_hybrid_load(tmp, 6 + i, 0)?
+      w = mp3_hybrid_load(win, 6 + i, big)?
+      next = mp3_math_mul(x, w)?
       h = if hop == 0 then 12 else (hop - 1) * 6
-      store(history, (h + i) << 2, big, next)?
+      mp3_hybrid_store(history, (h + i) << 2, big, next)?
       i += 1
     until i == 6
     hop += 1
@@ -309,10 +285,11 @@ private fn short_band input:bytes history out:mutbytes win:bytes tmp:mutbytes bi
 
 namespace
 
+# Scalar profile 0 is x86 split, 1 is AArch64 fused, 2 is AArch64 split, and 3 is x86 fused.
 # Each granule consumes the overlap left by the previous granule. Eight
 # 40-word rows supplied by FFmpeg already include the odd-band inversion.
-fn mp3_imdct_float edit input history out:mutbytes wins:bytes edit scratch:mutbytes block mixed big packed fused -> active
-  guard block <= 3, mixed <= 1, big <= 1, packed <= 1, fused <= 1
+private fn mp3_imdct_run edit input history out:mutbytes wins:bytes edit scratch:mutbytes block mixed big packed profile -> active
+  guard block <= 3, mixed <= 1, big <= 1
   static for span in [input, history, out]
     guard 2304 <= span.len
   guard 1280 <= wins.len, 144 <= scratch.len
@@ -341,17 +318,34 @@ fn mp3_imdct_float edit input history out:mutbytes wins:bytes edit scratch:mutby
           if band < 2
             kind = 0
         w = (row + kind) * 160
-        order = 0
-        contract = fused
-        if packed != 0
-          order = if band < grouped then 1 else 2
-          contract = 0
-        invoke hybridf_long_band input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,72] scratch[72,72] big order contract ?
+        if packed == 0
+          invoke hybridf_long_band input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,72] scratch[72,72] big profile ?
+        else
+          if band < grouped
+            invoke hybridf_packed_group input[h,72] history[b,276] out[o,2180] wins[w,160] big packed ?
+          else
+            invoke hybridf_packed_tail input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,72] big packed ?
       else
         w = (row + 2) * 160
-        invoke hybridf_short_band input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,48] big fused ?
+        invoke hybridf_short_band input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,48] big profile ?
     else
       invoke hybridf_drain history[b,276] out[o,2180] 18 1 big ?
     band += 1
   until band == 32
   active = limit
+
+static for (entry, max_packed, max_profile) in [(mp3_imdct_float, 1, 1), (mp3_imdct_host, 3, 15)]
+  fn entry edit input history out:mutbytes wins:bytes edit scratch:mutbytes block mixed big packed profile -> active
+    guard packed <= max_packed, profile <= max_profile
+    invoke mp3_imdct_run .. ?
+
+# One native long-transform column. Output, overlap and spectral inputs each
+# retain their native strides. Grouped SIMD paths leave the input untouched.
+fn mp3_imdct36_column_float edit input history out:mutbytes win:bytes edit scratch:mutbytes big profile grouped fused
+  if !profile
+    invoke hybridf_long_band input history out win scratch[0,72] scratch[72,72] big fused ?
+    return
+  if grouped
+    invoke hybridf_packed_group input history out win big profile ?
+    return
+  invoke hybridf_packed_tail input history out win scratch[0,72] big profile ?

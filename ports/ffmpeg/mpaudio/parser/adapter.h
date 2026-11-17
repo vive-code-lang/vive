@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "libavutil/intreadwrite.h"
 #include "parser_api.h"
+#include "vive_mpa_header_observer.h"
 
 typedef struct MpegAudioParseContext {
     ParseContext pc;
@@ -28,7 +29,7 @@ static int mpegaudio_parse(AVCodecParserContext *parser, AVCodecContext *ctx,
     const int flush = !size;
     *out = NULL;
     *out_size = 0;
-    if (!vive_mpa_parse_scan(buf, size, s->phase, sizeof(s->phase), fields, sizeof(fields),
+    if (!vive_mpa_parse_scan(VIVE_MPA_HEADER_OBSERVER, buf, size, s->phase, sizeof(s->phase), fields, sizeof(fields),
         published, sizeof(published), s->pc.state, mpa_parser_family(ctx->codec_id),
         ctx->bit_rate, parser->flags & PARSER_FLAG_COMPLETE_FRAMES, &state, &boundary, &update, &adu))
         return size;

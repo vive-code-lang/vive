@@ -1,4 +1,6 @@
-# Registered MPEG Layer III decoding
+# Layer III decoder qualification history
+
+These checkpoints describe the decoder versions that produced their linked receipts. The current module covers all three MPEG layers, their packet transports, both synthesis profiles and MP3 format I/O. [Current MPEG audio guide](README.md) · [Floating-point qualification](float/README.md)
 
 The registered fixed and binary32 decoders share the MPEG header, ordinary packet,
 ADU/MP3on4, side information, entropy and bit-reservoir paths. Both use checked

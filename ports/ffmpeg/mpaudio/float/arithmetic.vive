@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Standalone MPEG DSP uses Core's IEEE profile. Registered callbacks select
+# host_arithmetic.vive for the caller's native floating-point environment.
+places: word
+
+static for operation in [add, sub, mul]
+  fn mp3_math_{operation} a b:f32 -> value:f32
+    fp.operation value a b
+
+fn mp3_math_neg x:f32 -> value:f32 = -x
+
+fn mp3_math_fma a b c:f32 -> value:f32
+  fp.fma value a b c
+
+fn mp3_math_from_i32 raw -> value:f32
+  if raw >= 0x80000000
+    magnitude = 0x100000000 -% raw
+    fp.of_word value magnitude
+    value = -value
+    return
+  fp.of_word value raw

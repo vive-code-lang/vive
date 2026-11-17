@@ -1,0 +1,193 @@
+{
+  "upstream": "FFmpeg n8.1.1",
+  "date": "2026-11-17",
+  "surface_entries": {
+    "strict": "mp3_imdct_float",
+    "ambient": "mp3_imdct_host"
+  },
+  "surface_source": "granule.vive with packed.vive, storage.vive, and an alternate arithmetic module for the ambient entry",
+  "export": {
+    "host": "Apple M5 Max",
+    "nativeC_exit": 0,
+    "F89": "compiled the emitted C for x86_64 Linux"
+  },
+  "coverage": {
+    "rounding_modes": [
+      "nearest",
+      "toward zero",
+      "upward",
+      "downward"
+    ],
+    "subnormal_controls": "four target combinations of FZ/FIZ (AArch64) or FTZ/DAZ (x86)",
+    "comparison": "raw 32-bit spectral inputs after transformation, incoming and outgoing overlap history, output subbands, active band count, and sticky FP status including a preset divide-by-zero flag",
+    "direct_granules_across_targets_and_contraction_builds": 98240
+  },
+  "targets": [
+    {
+      "processor": "Apple M5 Max",
+      "platform": "macOS arm64",
+      "compiler": "Apple clang 21.0.0",
+      "ordinary_build": {
+        "scalar_profile": 1,
+        "contraction": "fused",
+        "direct": {
+          "exit": 0,
+          "granules_per_dispatch": 7680,
+          "dispatch": [
+            {
+              "cpu_mask": 0,
+              "packed_profile": 0,
+              "nan_position_pairs": 380
+            }
+          ],
+          "granules": 7680,
+          "nan_position_pairs": 380
+        },
+        "release_dispatcher": {
+          "decodes": 128,
+          "pcm_bytes": 19347712,
+          "granules": 8896,
+          "concealed": 320,
+          "mixed_short": 192,
+          "strict_granules": 556,
+          "ambient_granules": 8340
+        },
+        "nearest_public_media": {
+          "decodes": 40,
+          "granules": 12944,
+          "concealed": 4,
+          "mixed_short": 212,
+          "pcm_bytes": 28582720
+        }
+      },
+      "alternate_build": {
+        "scalar_profile": 2,
+        "extra_flags": [
+          "-ffp-contract=off"
+        ],
+        "direct": {
+          "exit": 0,
+          "granules_per_dispatch": 7680,
+          "dispatch": [
+            {
+              "cpu_mask": 0,
+              "packed_profile": 0,
+              "nan_position_pairs": 380
+            }
+          ],
+          "granules": 7680,
+          "nan_position_pairs": 380
+        }
+      },
+      "media_check_exit": 0
+    },
+    {
+      "processor": "Intel Xeon Platinum 8573C (F89)",
+      "platform": "Linux x86_64",
+      "compiler": "Ubuntu clang 18.1.3",
+      "ordinary_build": {
+        "scalar_profile": 0,
+        "contraction": "split",
+        "direct": {
+          "exit": 0,
+          "granules_per_dispatch": 7680,
+          "dispatch": [
+            {
+              "cpu_mask": 0,
+              "packed_profile": 0,
+              "nan_position_pairs": 380
+            },
+            {
+              "cpu_mask": 24,
+              "packed_profile": 2,
+              "nan_position_pairs": 570
+            },
+            {
+              "cpu_mask": 88,
+              "packed_profile": 1,
+              "nan_position_pairs": 570
+            },
+            {
+              "cpu_mask": 216,
+              "packed_profile": 1,
+              "nan_position_pairs": 570
+            },
+            {
+              "cpu_mask": -1,
+              "packed_profile": 3,
+              "nan_position_pairs": 570
+            }
+          ],
+          "granules": 38400,
+          "nan_position_pairs": 2660
+        },
+        "release_dispatcher": {
+          "decodes": 128,
+          "pcm_bytes": 19347712,
+          "granules": 8896,
+          "concealed": 320,
+          "mixed_short": 192,
+          "strict_granules": 278,
+          "ambient_granules": 8618
+        },
+        "nearest_public_media": {
+          "decodes": 40,
+          "granules": 12944,
+          "concealed": 4,
+          "mixed_short": 212,
+          "pcm_bytes": 28582720
+        }
+      },
+      "alternate_build": {
+        "scalar_profile": 3,
+        "extra_flags": [
+          "-mfma",
+          "-ffp-contract=fast"
+        ],
+        "direct": {
+          "exit": 0,
+          "granules_per_dispatch": 7680,
+          "dispatch": [
+            {
+              "cpu_mask": 0,
+              "packed_profile": 0,
+              "nan_position_pairs": 380
+            },
+            {
+              "cpu_mask": 24,
+              "packed_profile": 2,
+              "nan_position_pairs": 570
+            },
+            {
+              "cpu_mask": 88,
+              "packed_profile": 1,
+              "nan_position_pairs": 570
+            },
+            {
+              "cpu_mask": 216,
+              "packed_profile": 1,
+              "nan_position_pairs": 570
+            },
+            {
+              "cpu_mask": -1,
+              "packed_profile": 3,
+              "nan_position_pairs": 570
+            }
+          ],
+          "granules": 38400,
+          "nan_position_pairs": 2660
+        }
+      },
+      "exact_x86_callback_order": {
+        "generic": 0,
+        "SSE2": 2,
+        "SSE3": 1,
+        "SSSE3": 1,
+        "AVX": 3,
+        "unknown": -1
+      },
+      "media_check_exit": 0
+    }
+  ],
+  "strict_control": "Both byte orders, 520 consecutive granules per dispatch/byte-order pair, followed by an FE_UPWARD refusal preserving all three planes and the scalar output."
+}

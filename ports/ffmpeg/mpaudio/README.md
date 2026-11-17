@@ -1,6 +1,16 @@
 # MPEG audio
 
-FFmpeg 8.1.1 can use Vive in its registered `mp3` and `mp3float` decoders. The common Layer III path uses checked header, side-information, scalefactor, signed Huffman, exponent and spectral-reordering procedures. The fixed decoder also uses checked requantization, joint stereo, IMDCT and synthesis through PCM publication. The registered float decoder uses checked binary32 requantization, joint stereo, antialiasing, hybrid IMDCT, DCT32 and synthesis windows. The `mp3adu`, `mp3adufloat`, `mp3on4` and `mp3on4float` registrations use `adu/transport.vive` for MPEG-4 configuration, independent channel histories, output placement and recovery after bad member data. `mp1`, `mp1float`, `mp2` and `mp2float` use `layers/` for allocation tables, CRC coverage, scalefactors, joint stereo, and sample reconstruction. All three layers share the fixed or float synthesis callback. `windows/` builds the fixed and float MDCT and synthesis windows, including the interleaved x86 coefficients. The codebook and numerical tables in `tables/` initialize all decoder variants. Builds using FFmpeg’s precomputed tables keep those constants. The protected-frame checksum shares its CRC-16 polynomial worker with FLAC, then appends the MPEG partial field and transmitted checksum. `history/` carries the Layer III bit reservoir across frames, schedules missing-granule concealment, switches between the previous and current bit readers, and saves the next suffix. `entropy/` decodes the three pair regions and count1 tail, rewinds overshot codes and carries the selected cursor into the next granule. `decoder/` schedules the Layer III granules and synthesis slots and controls initialization, frame allocation and flushing. FFmpeg hosts packet and AVFrame storage and public timing. See the [registered decoder guide](registered.md) and [float DSP profile](float/README.md) for the build and qualification commands.
+FFmpeg 8.1.1 registers the Surface implementation through its existing codec, parser and format APIs. The decoder covers Layers I, II and III in fixed and floating point, ordinary MP3 packets, independent MP3 ADUs, grouped MPEG-4 audio, and CRI AHX. The built-in Layer II encoders are `mp2` and `mp2fixed`. The optional `libmp3lame`, `libshine` and `libtwolame` encoders use the same configured vendor libraries as stock FFmpeg.
+
+| Source | Responsibility |
+| --- | --- |
+| `parser/`, `demux/`, `mux/` | Buffer frames, read and seek MP2/MP3 streams, and write MP3 packets, metadata, VBR tags and seek tables. |
+| `packet/`, `adu/`, `decoder/` | Admit packets, maintain channel histories for grouped streams, allocate output frames and schedule each layer. |
+| `layers/`, `history/`, `entropy/` | Reconstruct Layer I/II samples and manage the Layer III reservoir, Huffman cursor, granule errors and concealment. |
+| `tables/`, `windows/`, `float/`, `synth_dsp/` | Build numerical tables, process spectral data and synthesize PCM. Musepack and QDM2 share the public synthesis callbacks. |
+| `encoder/`, `external/` | Allocate and encode Layer II packets or adapt external encoders to FFmpeg's frame, packet and timestamp APIs. |
+
+The protected-frame checksum shares its CRC-16 polynomial worker with FLAC and appends MPEG’s partial field. FFmpeg supplies packet and AVFrame storage, AVIO and caller-installed DSP callbacks. The generic timestamp queue and the CRI container have separate providers. [Audio queue](../avcodec/audio_queue/README.md) · [CRI ADX/AHX](../avformat/adx/README.md) · [Public synthesis measurements](synth_dsp/README.md) · [Float DSP](float/README.md)
 
 `frame.vive` returns physical frame size and twelve little-endian 32-bit fields in 48 bytes. They are layer, rate in Hz, bitrate in bit/s, samples per channel, channels, rate index, low-sampling-frequency flag, mode, mode extension, CRC presence, version (1/2/25), and padding. `side_info.vive` returns the first main-data byte, the reservoir backstep, and 32 bytes per granule/channel in granule-major order. The standalone `mp3_side_info` checks every row before publishing any output. `mp3_side_fields` takes separately restored header fields for ADU and MPEG-4 packets. It reports completed rows and the exact bit position of an invalid `big_values` or switched-block field to the registered decoder. On short packets the registered bit reader consumes FFmpeg’s actual backing bytes, then clamps its position after each side field, scalefactor or Huffman codebook step. This preserves nonzero borrowed padding, repeated reads at the limit, and exact error/rewind positions.
 
@@ -20,6 +30,8 @@ The framing check covers 3,240 distinct valid headers and all nine rate indices 
 
 ```sh
 python3 ports/ffmpeg/mpaudio/build.py --mode both --native-c "$NATIVE_C" --out "$BUILDS"
+# To include a configured external encoder, add its upstream flags, for example
+# --configure-arg=--enable-libmp3lame --configure-arg=--enable-encoder=libmp3lame
 python3 ports/ffmpeg/mpaudio/frame_check.py --native "$NATIVE_C" --out "$WORK/framing"
 python3 ports/ffmpeg/mpaudio/packet_check.py --native "$NATIVE_C" --out "$WORK/packets" \
   --ffprobe "$BUILDS/stock/ffprobe" --samples "$SAMPLES"

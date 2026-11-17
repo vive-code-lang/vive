@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 mpegaudiodsp_template.c, Copyright (c) Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+static for kind in [fixed, float]
+  extern c dct_{kind} slot offset = ff_vive_mpa_dct_{kind}
+  extern c window_{kind} slot offset = ff_vive_mpa_window_{kind}
+
+  fn mpa_synth_filter_{kind} slot offset -> next
+    dct_{kind}(slot, offset)?
+    window_{kind}(slot, offset)?
+    return (offset - 32) & 511

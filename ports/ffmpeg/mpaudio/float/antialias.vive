@@ -4,6 +4,8 @@
 # Fabrice Bellard, (c) 2010 Michael Niedermayer and the FFmpeg contributors.
 # GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
 
+import butterfly.vive
+
 private table aa_float_coeff u32
   0x3f5b84a8 0xbf03b5ff  0x3f61b9d8 0xbef186db
   0x3f731add 0xbea07303  0x3f7bba81 0xbe3a4774
@@ -32,52 +34,58 @@ arithmetic wrapping
 # Eight pairs straddle each active boundary. Stage every numerical result
 # before publishing so a refused leaf cannot partially change the hybrid.
 # Scratch contains 64 bytes per active boundary, for a maximum of 1,984.
-fn mp3_antialias_float edit hybrid:mutbytes scratch:mutbytes block mixed big -> boundaries
-  let x y
-  guard block <= 3, mixed <= 1, big <= 1
-  guard 2304 <= hybrid.len
-  select.eq count block 2 mixed 31
-  guard count != 0 else done
-  bound = count << 6
-  guard bound <= scratch.len
-  band, base, at = 0, 72, 0
-  repeat
-    left = base - 4
-    right, j = base, 0
+static for (pair, entry) in [
+  (aa_float_pair, mp3_antialias_float),
+  (mp3_aa_pair_split, mp3_antialias_split),
+  (mp3_aa_pair_add_split, mp3_antialias_add_split),
+  (mp3_aa_pair_fused, mp3_antialias_fused)
+]
+  fn entry edit hybrid:mutbytes scratch:mutbytes block mixed big -> boundaries
+    let x y
+    guard block <= 3, mixed <= 1, big <= 1
+    guard 2304 <= hybrid.len
+    select.eq count block 2 mixed 31
+    guard count != 0 else done
+    bound = count << 6
+    guard bound <= scratch.len
+    band, base, at = 0, 72, 0
     repeat
-      aa_float_read hybrid left big x?
-      aa_float_read hybrid right big y?
-      cs = j << 1
-      ca = cs + 1
-      invoke aa_float_coeff cs ?
-      invoke aa_float_coeff ca ?
-      aa_float_pair .. ?
-      static for field in [lo, hi]
-        write scratch[edit at] u32le(field)
-      drop x, y, lo, hi
-      left -= 4
-      right += 4
-      j += 1
-    until j >= 8
-    base += 72
-    band += 1
-  until band >= count
-  band, base, at = 0, 72, 0
-  repeat
-    left = base - 4
-    right, j = base, 0
+      left = base - 4
+      right, j = base, 0
+      repeat
+        aa_float_read hybrid left big x?
+        aa_float_read hybrid right big y?
+        cs = j << 1
+        ca = cs + 1
+        invoke aa_float_coeff cs ?
+        invoke aa_float_coeff ca ?
+        pair x y cs ca lo hi ?
+        static for field in [lo, hi]
+          write scratch[edit at] u32le(field)
+        drop x, y, lo, hi
+        left -= 4
+        right += 4
+        j += 1
+      until j >= 8
+      base += 72
+      band += 1
+    until band >= count
+    band, base, at = 0, 72, 0
     repeat
-      static for field in [lo, hi]
-        read scratch[edit at] u32le(field)
-      aa_float_write hybrid left big lo?
-      aa_float_write hybrid right big hi?
-      drop lo, hi
-      left -= 4
-      right += 4
-      j += 1
-    until j >= 8
-    base += 72
-    band += 1
-  until band >= count
-  done:
-  boundaries = count
+      left = base - 4
+      right, j = base, 0
+      repeat
+        static for field in [lo, hi]
+          read scratch[edit at] u32le(field)
+        aa_float_write hybrid left big lo?
+        aa_float_write hybrid right big hi?
+        drop lo, hi
+        left -= 4
+        right += 4
+        j += 1
+      until j >= 8
+      base += 72
+      band += 1
+    until band >= count
+    done:
+    boundaries = count

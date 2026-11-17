@@ -5,6 +5,8 @@
 # GNU LGPL 2.1 or (at your option) any later version, without warranty.
 # See ../upstream/licenses/COPYING.LGPLv2.1.
 import bands.vive
+import float/arithmetic.vive
+import float/ordered.vive
 
 # MPEG-1's right factors are the left factors in reverse order. For
 # LSF, one channel has unit gain and the other has 2^(-n/4), Q23
@@ -54,31 +56,90 @@ private fn scale_float(edit x, coeff)
   let sample gain:f32
   fp.from_bits sample x ?
   fp.from_bits gain coeff ?
-  sample *= gain
+  sample = mp3_math_mul(gain, sample)?
   x = sample.bits
 
-private fn sums_fixed x y -> sum diff
+private fn sums_fixed x y order end at -> sum diff
   sum = x +% y
   diff = x -% y
 
-private fn sums_float x y -> sum diff
+private fn sums_float x y order end at -> sum diff
   let left right total delta:f32
   fp.from_bits left x ?
   fp.from_bits right y ?
-  total = left + right
-  delta = left - right
+  total = mp3_math_add(left, right)?
+  delta = mp3_math_sub(left, right)?
   sum, diff = total.bits, delta.bits
+
+private fn nonzero_fixed raw -> yes
+  yes = raw
+
+private fn nonzero_float raw -> yes
+  yes = raw & 0x7fffffff
+
+# The registered decoder uses float comparisons under the active
+# subnormal mode and the LSF coefficients computed on first decoder use.
+private ambient test_band f32.native_expr select(x0 != bits(0), bits(0x3f800000), bits(0))
+
+private fn nonzero_registered raw -> yes
+  let x result:f32
+  fp.from_bits x raw ?
+  invoke test_band x result ?
+  yes = result.bits
+
+static for (kind, unit) in [(fixed, 0x800000), (float, 0x3f800000)]
+  private fn gains_{kind} table:bytes sf compress big -> leftGain rightGain
+    k = sf +% 1 >> 1
+    k *%= (compress & 1) +% 1
+    invoke stereo_lsf_{kind} k ?
+    flag = sf & 1
+    select.eq leftGain flag 0 unit k
+    select.eq rightGain flag 0 k unit
+
+private fn gains_registered table:bytes sf compress big -> leftGain rightGain
+  at = ((compress & 1) << 7) +% (sf << 2)
+  left = table.u32(big)[at]
+  right = table.u32(big)[at +% 64]
+  return left, right
+
+private fn scale_registered(edit x, coeff)
+  scale_float(edit x, coeff)?
+
+# The native add and subtract raise the caller's FP exceptions. When both
+# operands are NaNs, their order also determines which payload is returned.
+# In a band of n lines, the binary expansion of n gives the vector groups
+# and scalar tail. The highest differing bit of n and the lane index names
+# its group. The target build supplies one destination bit per group.
+private fn sums_registered x y order end at -> sum diff
+  totalWord, delta = sums_float(x, y, order, end, at)?
+  if !order return totalWord, delta
+  if (x & 0x7fffffff) <= 0x7f800000 || (y & 0x7fffffff) <= 0x7f800000 return totalWord, delta
+  group = 63 -% clz((end ^ at) >> 2)
+  if !(order >> group & 1) return delta, delta
+  let left right total:f32
+  fp.from_bits left x ?
+  fp.from_bits right y ?
+  total = mp3_ordered_add(right, left, 2)?
+  return total.bits, delta
+
+# Each band profile occupies one byte. The full 576-line callback uses
+# ten bits. Keep an explicit left-first selection when another phase reverses.
+private fn add_order profile shift -> order
+  if !profile return 0
+  mask = if shift == 32 then 1023 else 255
+  order = 1024 | (profile >> shift & mask)
 
 places left right:mutbytes
 
 # Keep the integer and IEEE operations monomorphic. Both representations use
 # the same bands, intensity cutoff, scalefactor indexing and channel layout.
-static for (kind, magnitude_mask, unit_gain, root_half) in [
-  (fixed, 0xffffffff, 0x800000, 0x5a827a),
-  (float, 0x7fffffff, 0x3f800000, 0x3f3504f3)
+static for (kind, table_kind, root_half) in [
+  (fixed, fixed, 0x5a827a),
+  (float, float, 0x3f3504f3),
+  (registered, float, 0x3f3504f3)
 ]
   namespace stereo
-  private fn ms_{kind}(edit left right, normalized big)
+  private fn ms_{kind}(edit left right, normalized big order)
     end = left.len
     at = 0
     repeat
@@ -86,7 +147,7 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
       get(left, edit x, big)?
       get(right, edit y, big)?
       let sum diff
-      sums_{kind} x y sum diff?
+      sums_{kind} x y order end at sum diff?
       if normalized != 0
         scale_{kind}(edit sum, root_half)?
         scale_{kind}(edit diff, root_half)?
@@ -98,14 +159,15 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
 
   # A nonzero right-channel line permanently closes this short window's
   # intensity region. An out-of-range scale factor skips only its own band.
-  private fn band_{kind} edit left right, sf lsf compress mode big bit edit stops intensity
+  private fn band_{kind} edit left right, table:bytes sf lsf compress mode big bit order edit stops intensity
     end = right.len
     guard stops & bit == 0 else fallback
     at = 0
     repeat
       word = at
       get(right, edit word, big)?
-      if (word & magnitude_mask) != 0
+      present = nonzero_{kind}(word)?
+      if present != 0
         stops +%= bit
         goto fallback
       at +%= 4
@@ -114,16 +176,11 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
     guard sf < limit else fallback
     if lsf == 0
       leftGain = sf
-      invoke stereo_mpeg1_{kind} leftGain ?
+      invoke stereo_mpeg1_{table_kind} leftGain ?
       rightGain = 6 -% sf
-      invoke stereo_mpeg1_{kind} rightGain ?
+      invoke stereo_mpeg1_{table_kind} rightGain ?
       goto apply
-    k = sf +% 1 >> 1
-    k *%= (compress & 1) +% 1
-    invoke stereo_lsf_{kind} k ?
-    flag = sf & 1
-    select.eq leftGain flag 0 unit_gain k
-    select.eq rightGain flag 0 k unit_gain
+    leftGain, rightGain = gains_{kind}(table, sf, compress, big)?
     apply:
     intensity +%= end >> 2
     at = 0
@@ -150,7 +207,7 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
   # The result counts the lines whose right-hand value was intensity-derived.
   namespace
 
-  fn mp3_stereo_{kind} edit left right, factors:bytes rate block mixed lsf compress mode big -> intensityLines
+  private fn mp3_stereo_impl_{kind} edit left right, factors table:bytes rate block mixed lsf compress mode big profile -> intensityLines
     guard rate <= 8, block <= 3, mixed <= 1, lsf <= 1
     select.eq max lsf 0 15 511
     guard compress <= max, mode <= 3, big <= 1
@@ -161,6 +218,7 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
     count = 0
     if !(mode & 1)
       guard mode != 0 else done
+      order = stereo_add_order(profile, 32)?
       stereo_ms_{kind} left[0,2304] right[0,2304] 0 .. ?
       goto done
     stops, pos, longEnd, shortStart = 0, 2304, 22, 13
@@ -170,6 +228,7 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
       select.le longEnd rate 2 8 6
       shortStart = 3
     shortRow = rate * 13
+    order = stereo_add_order(profile, 0)?
     band = 13
     short_band:
     guard band != shortStart else long_row
@@ -194,7 +253,15 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
     bit = 1
     longRow = rate * 23
     band = longEnd
+    alreadyClosed = 0
     repeat
+      # Native code can separate the search, its first closed band, and
+      # the remaining bands below the intensity cutoff.
+      shift = 8
+      if stops
+        shift = if alreadyClosed then 24 else 16
+        alreadyClosed = 1
+      order = stereo_add_order(profile, shift)?
       band -= 1
       begin = longRow + band
       invoke mp3_long_bands begin ?
@@ -207,3 +274,12 @@ static for (kind, magnitude_mask, unit_gain, root_half) in [
     until !band
     done:
     intensityLines = count
+
+
+static for kind in [fixed, float]
+  fn mp3_stereo_{kind} edit left right, factors:bytes rate block mixed lsf compress mode big -> intensityLines
+    intensityLines = mp3_stereo_impl_{kind}(edit left, edit right, factors, factors, rate, block, mixed, lsf, compress, mode, big, 0)?
+
+fn mp3_stereo_registered edit left right, factors table:bytes rate block mixed lsf compress mode big profile -> intensityLines
+  guard table.len >= 256
+  intensityLines = mp3_stereo_impl_registered(edit left, edit right, factors, table, rate, block, mixed, lsf, compress, mode, big, profile)?

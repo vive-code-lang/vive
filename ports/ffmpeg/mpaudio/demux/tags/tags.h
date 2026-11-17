@@ -194,7 +194,7 @@ static int mp3_parse_vbr_tags(AVFormatContext *s, AVStream *st, int64_t base)
     ViveMpaFields fields;
     uint8_t version[10] = {0};
     uint64_t status;
-    if (!vive_mpa_demux_vbr_tags((uintptr_t)&job, base, (uint8_t *)&fields, sizeof(fields),
+    if (!vive_mpa_demux_vbr_tags(VIVE_MPA_HEADER_OBSERVER, (uintptr_t)&job, base, (uint8_t *)&fields, sizeof(fields),
                                  version, sizeof(version), &status))
         return AVERROR_EXTERNAL;
     return (int)status;
