@@ -775,3 +775,26 @@
 /adjacent-values/xeon-check.json
 /adjacent-values/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-provider-fields-20261117.tar.gz
+/provider-fields/admission.txt
+/provider-fields/btree-retain.json
+/provider-fields/changed-workers.json
+/provider-fields/checked-differences.txt
+/provider-fields/checked.lean
+/provider-fields/cohorts.txt
+/provider-fields/count.txt
+/provider-fields/destructured-modules.txt
+/provider-fields/m5-check.json
+/provider-fields/m5-machine.txt
+/provider-fields/m5.json
+/provider-fields/map-entry.txt
+/provider-fields/provider-abi.lean
+/provider-fields/provider-abi.txt
+/provider-fields/provider-m5.txt
+/provider-fields/provider-modules.txt
+/provider-fields/provider-xeon.txt
+/provider-fields/xeon-check.json
+/provider-fields/xeon-machine.txt
+/provider-fields/xeon.json
+# end

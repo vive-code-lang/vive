@@ -3328,5 +3328,14 @@
       "bytes": 56211,
       "source_revision": "20fdfd8344d0c85d317b17a77584e988a0aeba21"
     }
+  ],
+  "logical-surface-provider-fields-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-provider-fields-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 189135,
+      "source_revision": "92de4397bb05257a9a5ab6f608aae60e59e13238"
+    }
   ]
 }
