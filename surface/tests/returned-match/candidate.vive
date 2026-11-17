@@ -1,0 +1,15 @@
+module returned_match;
+pub domain N = 0..9;
+pub domain Mode = 0..2;
+pub domain Out = 0..31;
+domain Code = 0..0;
+choose(n:N)->Result[N,Code] {
+  if n==0 { return Err(0); }
+  return Ok(n);
+}
+pub run(n:N,mode:Mode)->Out {
+  return match choose(n) {
+    Ok(value) => Out(value)+Out(mode);
+    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));
+  };
+}

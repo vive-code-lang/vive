@@ -1,0 +1,225 @@
+{
+  "schema": "explicit-returned-match-forecast-1",
+  "status": "prospective independent packet; targets unrun",
+  "treatments": [
+    "candidate",
+    "control"
+  ],
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "returned_match",
+    "domains": {
+      "N": [
+        0,
+        9
+      ],
+      "Mode": [
+        0,
+        2
+      ],
+      "Out": [
+        0,
+        31
+      ],
+      "Code": [
+        0,
+        0
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "n",
+            "N"
+          ],
+          [
+            "mode",
+            "Mode"
+          ]
+        ],
+        "result": "Out"
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "ok-base",
+      "entry": "run",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-skips-division-trap",
+      "entry": "run",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-skips-underflow-trap",
+      "entry": "run",
+      "inputs": [
+        3,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          5
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "error-zero-value",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          10
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "selected-division-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "selected-underflow-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    }
+  ],
+  "baseline_before_implementation": [
+    {
+      "id": "control-check",
+      "argv": [
+        "$ROOT/surface/vive",
+        "check",
+        "$PACKET/control.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "candidate-check",
+      "argv": [
+        "$ROOT/surface/vive",
+        "check",
+        "$PACKET/candidate.vive"
+      ],
+      "expected_exit": 2,
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "control-api",
+      "argv": [
+        "$ROOT/surface/vive",
+        "api",
+        "$PACKET/control.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-emit-inline",
+      "argv": [
+        "$ROOT/surface/vive",
+        "emit-core-export",
+        "$PACKET/control.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$OUT/control-inline.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-core-inline",
+      "argv": [
+        "$ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$OUT/control-inline.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-emit-shared",
+      "argv": [
+        "$ROOT/surface/vive",
+        "emit-core-export",
+        "$PACKET/control.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$OUT/control-shared.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-core-shared",
+      "argv": [
+        "$ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$OUT/control-shared.vive"
+      ],
+      "expected_exit": 0
+    }
+  ],
+  "baseline_limits": "Seven child commands; forecast control6zero/candidate1wrapper2. Pin actual tools/HEAD; preserve earlier failures. No targets have run.",
+  "structural_expectations": {
+    "scrutinee_occurrences": 1,
+    "arms": 2,
+    "arm_statements": "one existing ret each",
+    "derived_return_site": "distinct authored arrow per arm",
+    "expression_match_nodes": 0
+  }
+}

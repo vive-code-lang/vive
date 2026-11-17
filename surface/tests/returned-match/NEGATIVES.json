@@ -1,0 +1,65 @@
+{
+  "status": "prospective expectations; do not classify syntax failure as semantic coverage",
+  "rows": [
+    {
+      "id": "bare-match-unchanged",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  }\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "binding-expression",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Out := match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "parenthesized-expression",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return (match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  });\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "explicit-return-in-arm",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => return Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "block-arm",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => { return Out(value)+Out(mode); }\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "empty-arm",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) =>;\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "comma-arm",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => Out(value)+Out(mode),\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "missing-final-semicolon",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  }\n}\n",
+      "expected_code": "S_SYNTAX"
+    },
+    {
+      "id": "duplicate-arm",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n    Ok(error) => Out(error);\n  };\n}\n",
+      "expected_code": "S_MATCH"
+    },
+    {
+      "id": "missing-arm",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n  };\n}\n",
+      "expected_code": "S_MATCH"
+    },
+    {
+      "id": "wrong-payload-arity",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value,extra) => Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_MATCH"
+    },
+    {
+      "id": "incompatible-result",
+      "source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  return match choose(n) {\n    Ok(value) => true;\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n}\n",
+      "expected_code": "S_TYPE"
+    }
+  ]
+}
