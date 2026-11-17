@@ -72,13 +72,13 @@ bool ff_vive_cbs_invalid_data(uint64_t ref)
 static int h264_redundant_pps_init(AVBSFContext *bsf)
 {
     CBSBSFContext *s = bsf->priv_data;
-    ViveCBSJob j = { bsf, NULL, &s->input, &s->output, &s->fragment, AVERROR(EINVAL) };
+    ViveCBSJob j = ff_vive_cbs_begin(bsf, NULL, &s->input, &s->output, &s->fragment);
     return vive_cbs_pps_init((uintptr_t)&j, !!bsf->par_in->extradata) ? 0 : j.error;
 }
 
 static int h264_redundant_pps_filter(AVBSFContext *bsf, AVPacket *pkt)
 {
     CBSBSFContext *s = bsf->priv_data;
-    ViveCBSJob j = { bsf, pkt, &s->input, &s->output, &s->fragment, AVERROR(EINVAL) };
+    ViveCBSJob j = ff_vive_cbs_begin(bsf, pkt, &s->input, &s->output, &s->fragment);
     return vive_cbs_pps_packet((uintptr_t)&j) ? 0 : j.error;
 }
