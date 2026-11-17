@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Portable implementation of FFmpeg's forward DCT from Intel AP-922.
+# Copyright (c) 2001 Fabrice Bellard
+# Copyright (c) 2002–2004 Michael Niedermayer
+# Copyright (c) 2004 Denes Balatoni
+import ../../../core/std/byte_io.vive
+import ../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+private fn sat value -> lane = i64_clamp(value, 0xffffffffffff8000, 32767)?
+
+private fn shift_lane value bits -> result = (((value << bits) & 65535) ^ 32768) - 32768
+
+private fn high a b -> result
+  product = a * b
+  sar result product 16 64
+
+# The vertical pass uses saturating 16-bit butterflies. Its fixed-point
+# rotations retain the signed high half of each product. Several outputs
+# set the low bit as prescribed by the AP-922 rounding correction.
+private fn sse_column edit block:mutbytes, base big
+  let a b c d e f g h
+  static for (i, value) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
+    at = base + i * 16
+    read_i16_order block at big value?
+  let s0 s1 s2 s3 d0 d1 d2 d3
+  static for (lo, hi, combined, diff, delta_shift) in [(a, h, s0, d0, 3), (b, g, s1, d1, 4), (c, f, s2, d2, 4), (d, e, s3, d3, 3)]
+    value = sat(lo + hi)?
+    combined = shift_lane(value, 3)?
+    value = sat(lo - hi)?
+    diff = shift_lane(value, delta_shift)?
+  p = sat(s0 + s3)?
+  q = sat(s1 + s2)?
+  z0 = sat(p + q)?
+  z4 = sat(p - q)?
+  p = sat(s0 - s3)?
+  q = sat(s1 - s2)?
+  t = high(q, 27146)?
+  z2 = sat(p + t)?
+  z2 |= 1
+  t = high(p, 27146)?
+  z6 = sat(t - q)?
+  z6 |= 1
+
+  t = sat(d1 + d2)?
+  p = high(t, 23170)?
+  p |= 1
+  t = sat(d1 - d2)?
+  q = high(t, 23170)?
+  u = sat(d3 + q)?
+  v = sat(d3 - q)?
+  k = sat(d0 - p)?
+  l = sat(d0 + p)?
+  t = high(u, 13036)?
+  z1 = sat(t + l)?
+  z1 |= 1
+  t = high(v, 0 - 21746)?
+  t = sat(v + t)?
+  z3 = sat(k - t)?
+  t = high(k, 0 - 21746)?
+  t = sat(k + t)?
+  z5 = sat(t + v)?
+  t = high(l, 13036)?
+  z7 = sat(t - u)?
+  static for (i, value) in [(0, z0), (1, z1), (2, z2), (3, z3), (4, z4), (5, z5), (6, z6), (7, z7)]
+    block.u16(big)[base + i * 16] = value & 65535
+
+# Each horizontal row has its own cosine scale. Preserve the signed
+# 32-bit sum and round once after each dot product.
+private fn sse_row edit block:mutbytes, row big c1 c2 c3 c4 c5 c6 c7
+  base = row << 4
+  let a b c d e f g h
+  static for (i, value) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
+    at = base + i * 2
+    read_i16_order block at big value?
+  let s0 s1 s2 s3 d0 d1 d2 d3
+  static for (lo, hi, combined, diff) in [(a, h, s0, d0), (b, g, s1, d1), (c, f, s2, d2), (d, e, s3, d3)]
+    combined = sat(lo + hi)?
+    diff = sat(lo - hi)?
+  z0 = c4 * (s0 + s1 + s2 + s3)
+  z1 = c1 * d0 + c3 * d1 + c5 * d2 + c7 * d3
+  z2 = c2 * (s0 - s3) + c6 * (s1 - s2)
+  z3 = c3 * d0 - c7 * d1 - c1 * d2 - c5 * d3
+  z4 = c4 * (s0 - s1 - s2 + s3)
+  z5 = c5 * d0 - c1 * d1 + c7 * d2 + c3 * d3
+  z6 = c6 * (s0 - s3) - c2 * (s1 - s2)
+  z7 = c7 * d0 - c5 * d1 + c3 * d2 - c1 * d3
+  static for (i, value) in [(0, z0), (1, z1), (2, z2), (3, z3), (4, z4), (5, z5), (6, z6), (7, z7)]
+    rounded = value + 65536
+    sar rounded rounded 17 32
+    block.u16(big)[base + i * 2] = rounded & 65535
+
+fn fdct_sse2 edit block:mutbytes, big
+  for column in 0..8
+    sse_column(edit block, column << 1, big)?
+  static for (a, b, c1, c2, c3, c4, c5, c6, c7) in [
+      (0, 4, 22725, 21407, 19266, 16384, 12873, 8867, 4520),
+      (1, 7, 31521, 29692, 26722, 22725, 17855, 12299, 6270),
+      (2, 6, 29692, 27969, 25172, 21407, 16819, 11585, 5906),
+      (3, 5, 26722, 25172, 22654, 19266, 15137, 10426, 5315)]
+    sse_row(edit block, a, big, c1, c2, c3, c4, c5, c6, c7)?
+    sse_row(edit block, b, big, c1, c2, c3, c4, c5, c6, c7)?

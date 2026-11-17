@@ -1,0 +1,105 @@
+--- a/configure
++++ b/configure
+@@ -251,4 +251,5 @@
+   --enable-liblensfun      enable lensfun lens correction [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
++  --enable-libvive-fdctdsp use checked forward DCT transforms [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+@@ -2063,4 +2064,5 @@
+     libmodplug
+     libmp3lame
++    libvive_fdctdsp
+     libmysofa
+     liboapv
+@@ -7323,4 +7325,6 @@
+ 
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
++enabled libvive_fdctdsp    && { require libvive_fdctdsp fdct_vive.h vive_fdct_selection -lvive_fdctdsp;
++                               avcodec_extralibs="$avcodec_extralibs libvive_fdctdsp_extralibs"; }
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -106,5 +106,8 @@
+ OBJS-$(CONFIG_FAANDCT)                 += faandct.o
+ OBJS-$(CONFIG_FAANIDCT)                += faanidct.o
+-OBJS-$(CONFIG_FDCTDSP)                 += fdctdsp.o jfdctfst.o jfdctint.o
++OBJS-$(CONFIG_FDCTDSP)                 += fdctdsp.o
++ifneq ($(CONFIG_LIBVIVE_FDCTDSP),yes)
++OBJS-$(CONFIG_FDCTDSP)                 += jfdctfst.o jfdctint.o
++endif
+ OBJS-$(CONFIG_FMTCONVERT)              += fmtconvert.o
+ OBJS-$(CONFIG_GOLOMB)                  += golomb.o
+--- a/libavcodec/x86/Makefile
++++ b/libavcodec/x86/Makefile
+@@ -8,5 +8,7 @@
+ X86ASM-OBJS-$(CONFIG_DIRAC_DECODER)    += x86/diracdsp_init.o           \
+                                           x86/dirac_dwt_init.o
++ifneq ($(CONFIG_LIBVIVE_FDCTDSP),yes)
+ OBJS-$(CONFIG_FDCTDSP)                 += x86/fdctdsp_init.o x86/fdct.o
++endif
+ X86ASM-OBJS-$(CONFIG_FMTCONVERT)       += x86/fmtconvert_init.o
+ X86ASM-OBJS-$(CONFIG_H263DSP)          += x86/h263dsp_init.o
+--- a/libavcodec/aarch64/Makefile
++++ b/libavcodec/aarch64/Makefile
+@@ -1,5 +1,7 @@
+ # subsystems
+ OBJS-$(CONFIG_AC3DSP)                   += aarch64/ac3dsp_init_aarch64.o
++ifneq ($(CONFIG_LIBVIVE_FDCTDSP),yes)
+ OBJS-$(CONFIG_FDCTDSP)                  += aarch64/fdctdsp_init_aarch64.o
++endif
+ OBJS-$(CONFIG_FMTCONVERT)               += aarch64/fmtconvert_init.o
+ OBJS-$(CONFIG_H264CHROMA)               += aarch64/h264chroma_init_aarch64.o
+@@ -44,5 +46,7 @@
+ NEON-OBJS-$(CONFIG_AAC_ENCODER)         += aarch64/aacencdsp_neon.o
+ NEON-OBJS-$(CONFIG_AC3DSP)              += aarch64/ac3dsp_neon.o
++ifneq ($(CONFIG_LIBVIVE_FDCTDSP),yes)
+ NEON-OBJS-$(CONFIG_FDCTDSP)             += aarch64/fdctdsp_neon.o
++endif
+ NEON-OBJS-$(CONFIG_FMTCONVERT)          += aarch64/fmtconvert_neon.o
+ NEON-OBJS-$(CONFIG_H264CHROMA)          += aarch64/h264cmc_neon.o
+--- a/libavcodec/ppc/Makefile
++++ b/libavcodec/ppc/Makefile
+@@ -2,5 +2,7 @@
+ OBJS-$(CONFIG_AUDIODSP)                += ppc/audiodsp.o
+ OBJS-$(CONFIG_BLOCKDSP)                += ppc/blockdsp.o
++ifneq ($(CONFIG_LIBVIVE_FDCTDSP),yes)
+ OBJS-$(CONFIG_FDCTDSP)                 += ppc/fdctdsp.o
++endif
+ OBJS-$(CONFIG_FMTCONVERT)              += ppc/fmtconvert_altivec.o
+ OBJS-$(CONFIG_H264CHROMA)              += ppc/h264chroma_init.o
+--- a/libavcodec/fdctdsp.c
++++ b/libavcodec/fdctdsp.c
+@@ -23,4 +23,7 @@
+ #include "config.h"
+ 
++#if CONFIG_LIBVIVE_FDCTDSP
++#include "fdct_vive_adapter.h"
++#else
+ av_cold void ff_fdctdsp_init(FDCTDSPContext *c, AVCodecContext *avctx)
+ {
+@@ -51,2 +54,3 @@
+ #endif
+ }
++#endif
+--- a/libavcodec/faandct.c
++++ b/libavcodec/faandct.c
+@@ -26,4 +26,5 @@
+  */
+ 
++#include "config.h"
+ #include "faandct.h"
+ #include "libavutil/emms.h"
+@@ -31,4 +32,7 @@
+ #include "libavutil/libm.h"
+ 
++#if CONFIG_LIBVIVE_FDCTDSP
++#include "fdct_faan_adapter.h"
++#else
+ typedef float FLOAT;
+ 
+@@ -215,2 +219,3 @@
+     }
+ }
++#endif
