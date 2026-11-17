@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkl
+
+extern c compare names index table row -> order = ff_vkl_compare
+extern c capability table row -> mask = ff_vkl_capability
+extern c requirement table row -> stages extension = ff_vkl_requirement
+extern c lookup host table row spelling -> procedure = ff_vkl_lookup
+extern c install host table row procedure = ff_vkl_install
+extern c missing host table row = ff_vkl_missing
+
+private fn find names index table count -> mask
+  low = 0
+  high = count
+  while low < high
+    middle = low + ((high - low) >> 1)
+    order = compare(names, index, table, middle)?
+    if !order return capability(table, middle)?
+    if order >> 63
+      high = middle
+    else
+      low = middle + 1
+  return 0
+
+fn extensions names count table entries -> mask
+  if count >> 63 return 0
+  result = 0
+  for i in 0..count
+    bits = find(names, i, table, entries)?
+    result = result | bits
+  return result
+
+# The loader first tries the base spelling, then EXT and KHR. An unavailable
+# command leaves later entries untouched when its extension was enabled.
+fn load host table entries available enabled optional external -> result
+  required = enabled & (18446744073709551615 ^ optional)
+  for row in 0..entries
+    stages, extension = requirement(table, row)?
+    if (stages & available) == stages
+      address = 0
+      spelling = 0
+      while spelling < 3 && !address
+        address = lookup(host, table, row, spelling)?
+        spelling += 1
+      if !address && (extension & required)
+        missing host table row ?
+        return external
+      install host table row address ?
+  return 0
