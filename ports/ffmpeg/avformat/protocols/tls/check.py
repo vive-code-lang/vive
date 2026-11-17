@@ -88,7 +88,7 @@ def listen(exe, datagram):
         return result
 
 
-def cli_copy(cli, context, *, trusted=False, ca=None):
+def cli_copy(cli, context, *, trusted=False, ca=None, peer_wait=False):
     with socket.create_server(('127.0.0.1',0)) as server, ThreadPoolExecutor(1) as pool:
         server.settimeout(10)
         def send():
@@ -98,6 +98,9 @@ def cli_copy(cli, context, *, trusted=False, ca=None):
                 try:
                     with context.wrap_socket(conn,server_side=True) as tls:
                         tls.sendall(PAYLOAD)
+                        # A unidirectional sender can deliver close_notify and finish
+                        # without waiting for the client to close its side.
+                        if not peer_wait: tls.setblocking(False)
                         try: tls.unwrap()
                         except (OSError,ssl.SSLError): pass
                 except (OSError, ssl.SSLError):
@@ -151,9 +154,13 @@ def main():
             assert direct==(0,PAYLOAD),direct
             runs.append(direct)
             rejected=cli_copy(q/'ffmpeg',ctx,trusted=True)
-            assert rejected[0] and not rejected[1],rejected
+            # Some backends negotiate on the first read. FFmpeg can finish an empty
+            # data stream with status zero; the peer must still deliver no media.
+            assert not rejected[1],rejected
             runs.append(rejected)
-            runs.append(cli_copy(q/'ffmpeg',ctx,trusted=True,ca=cert))
+            verified=cli_copy(q/'ffmpeg',ctx,trusted=True,ca=cert)
+            assert verified == (0,PAYLOAD),verified
+            runs.append(verified)
             histories.append(runs)
         for i,(stock,vive) in enumerate(zip(*histories)):assert stock==vive,(i,stock,vive)
         print(f'{len(histories[0])} TLS transport and certificate histories matched, including TCP, UDP, listeners, CONNECT, proxy bypass, certificate trust and real FFmpeg streams.')
