@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 bool vive_decorrelate_config(uint8_t *rng, size_t rng_len, uint8_t *workspace, size_t workspace_len,
-        uint8_t *digest, size_t digest_len, uint64_t ctx, uint64_t seed, uint64_t channels,
+        uint64_t ctx, uint64_t seed, uint64_t channels,
         uint64_t stages, uint64_t rate, uint64_t big, uint64_t oom, uint64_t *status);
 bool vive_decorrelate_stage(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_len,
         uint8_t *mx, size_t mx_len, uint8_t *my, size_t my_len, uint64_t pos, uint64_t b0,
