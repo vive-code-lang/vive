@@ -1,0 +1,21 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "PROVENANCE.json", "bytes": 855, "mode": "0644", "sha256": "64b20a334365f6158a5f3796515423002e8305766c2286172d13ba61936bd802"},
+    {"path": "RAW-SNAPSHOT.json", "bytes": 38484, "mode": "0644", "sha256": "e32c7f1b272f5e4e512b860b2a87f264e575383983d0b750eef0c3ba8075f180"},
+    {"path": "RETENTION-CORRECTION.json", "bytes": 823, "mode": "0644", "sha256": "aecc45ab5963c301882eec2f1bf9ef5362262c8f0abfa92405bdeaccafc0fbc7"},
+    {"path": "SANITIZATION.json", "bytes": 434, "mode": "0644", "sha256": "d737e15e4410b56095d9e658c3a87210e641628f55f14f1f9599479a114f0bd5"},
+    {"path": "SOURCE-SNAPSHOT.json", "bytes": 19857, "mode": "0644", "sha256": "d13e25bb6909a1562662db8e7528965c106ef02ade38c2117037f593d4afd91d"},
+    {"path": "first-prepare-failure.exit", "bytes": 2, "mode": "0644", "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"},
+    {"path": "first-prepare-failure.log", "bytes": 1072, "mode": "0644", "sha256": "e231341841857e0467dc718a2df76b36d563b2bf6534694c0ad24cb6fc953179"},
+    {"path": "first-saved-reader-failure.exit", "bytes": 2, "mode": "0644", "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"},
+    {"path": "first-saved-reader-failure.log", "bytes": 715, "mode": "0644", "sha256": "98308e945263ab3cfa94465a497ae17a7c0f42d9ea9327f90d23a809f67bcfbd"},
+    {"path": "raw-captures.tar.gz", "bytes": 24041, "mode": "0644", "sha256": "e6dfebd0c6d597cb9ed2f41337518b1530ad3a996a34a155e51329c7c7a64cab"},
+    {"path": "review_saved.py", "bytes": 6380, "mode": "0644", "sha256": "72bf0260d7727ed003fcd6c56425a47985d95406a7279f9ee372a8f0a606f37b"},
+    {"path": "second-saved-reader-failure.exit", "bytes": 2, "mode": "0644", "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"},
+    {"path": "second-saved-reader-failure.log", "bytes": 542, "mode": "0644", "sha256": "44478ff46504aacac756ba50e604b1da0a348da0f492c3c20af8ab840a71ce48"},
+    {"path": "source-snapshot.tar.gz", "bytes": 64398, "mode": "0644", "sha256": "43a21cd781559b3e62078dc085cb94972e59693afb48d3954810cd31cd6c1f14"}
+  ]
+}
