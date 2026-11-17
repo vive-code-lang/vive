@@ -466,8 +466,12 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
       if let some inspected := byName[d.name.text]? then
         for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
   let iterationFamily := standaloneIterationFamily units types
-  return {model, byName, authored, acquires := closure incoming direct,
-    produces := closure incoming producing, terminals, directAcquires, iterationFamily}
+  return {
+    model, byName, authored
+    acquires := closure incoming direct
+    produces := closure incoming producing
+    terminals, directAcquires, iterationFamily
+  }
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
     (singleOwner : Std.HashSet String) : Except String Plan := do
@@ -503,9 +507,19 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
     if let .function fn := d.value then
       if let .statements stmts := fn.body then
         if let some sig := types.signatures[d.name.text]? then
-          let plan ← analyzeFunction {path, model, fn, result := sig.result, checked := ctx.byName[d.name.text]?, ownerLimit, selected := singleOwner.contains d.name.text, authored := ctx.authored, acquires := ctx.acquires, produces := ctx.produces,
-            terminals := ctx.terminals, directAcquires := ctx.directAcquires,
-            iterationFamily := ctx.iterationFamily} sig stmts
+          let walk : Walk := {
+            path, model, fn, ownerLimit
+            result := sig.result
+            checked := ctx.byName[d.name.text]?
+            selected := singleOwner.contains d.name.text
+            authored := ctx.authored
+            acquires := ctx.acquires
+            produces := ctx.produces
+            terminals := ctx.terminals
+            directAcquires := ctx.directAcquires
+            iterationFamily := ctx.iterationFamily
+          }
+          let plan ← analyzeFunction walk sig stmts
           funcs := funcs.insert d.name.text plan
   return ⟨model,funcs⟩
 
