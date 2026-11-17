@@ -357,8 +357,7 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
   select.eq start stereo 0 9 16
   at = start + 4
   guard at <= n else bad
-  initial = src[0]
-  rate = src[1]
+  read src[0] u8(initial, rate)
   guard rate == 20 else bad
   dsd_prob_table table initial rate?
   code = src.u32be[start]

@@ -12,8 +12,7 @@ fn record(src:bytes) -> profile level tier depth mono chroma_x chroma_y position
   size = src.len
   version = src[0]
   prefix version size?
-  syntax = src[1]
-  flags = src[2]
+  read src[1] u8(syntax, flags)
   profile = syntax >> 5
   level = syntax & 31
   tier = flags >> 7

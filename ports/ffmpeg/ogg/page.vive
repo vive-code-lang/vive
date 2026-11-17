@@ -186,9 +186,7 @@ fn mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next comp
 fn seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next
   guard total <= dst.len, count <= 255, (count + 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
   guard flags <= 7
-  dst.u32le[0] = 0x5367674f
-  dst[4] = 0
-  dst[5] = flags
+  write dst[0] u32le(0x5367674f) u8(0, flags)
   write dst[6] u64le(granule) u32le(serial, seq, 0)
   dst[26] = count
   crc = crc(dst, total)?

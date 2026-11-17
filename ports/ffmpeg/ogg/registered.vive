@@ -12,8 +12,7 @@ namespace ogg_opus
 fn ident(packet) -> channels pre
   guard 19 <= packet.len
   guard packet[8] < 16
-  ch = packet[9]
-  skip = packet.u16le[10]
+  read packet[9] u8(ch) u16le(skip)
   return ch, skip
 
 # BOS carries the identification header. Exactly one comment header follows

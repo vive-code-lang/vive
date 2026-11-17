@@ -17,9 +17,7 @@ fn idx1(src) -> tag offset size key
 
 fn odml(src, extent) -> type count tag base
   let st k
-  width = src.u16le[0]
-  subtype = src[2]
-  kind = src[3]
+  read src[0] u16le(width) u8(subtype, kind)
   read src[4] u32le(n) u32be(id)
   st, k = stream_tag(id)?
   off = src.u64le[12]
@@ -85,9 +83,7 @@ fn write_odml(dst, type count tag base) -> written
   guard type == 0, base == 0
   width = 4
   emit:
-  dst.u16le[0] = width
-  dst[2] = 0
-  dst[3] = type
+  write dst[0] u16le(width) u8(0, type)
   write dst[4] u32le(count) u32be(tag) u64le(base) u32le(0)
   written = 24
 

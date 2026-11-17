@@ -39,8 +39,7 @@ fn frame_fields(packet:bytes, tag) -> width height coded_width coded_height inte
   guard packet.u32be[0] == n
   guard packet.u32be[4] == 0x69637066
   guard 20 <= packet.u16be[8]
-  dimensions = packet.u32be[16]
-  flags = packet[20]
+  read packet[16] u32be(dimensions) u8(flags)
   alpha = packet[25]
   pixel = pixel(tag, flags, edit alpha)?
   width = dimensions >> 16

@@ -341,8 +341,7 @@ fn flac_comment_mode(native, edit dst, channels exact) -> written
   guard size <= 0x1000003
   guard size <= dst.len
   length = size - 4
-  dst[0] = 0x84
-  dst.u24be[1] = length
+  write dst[0] u8(0x84) u24be(length)
   if !exact
     dst.u32le[4] = 13
     out = 8
