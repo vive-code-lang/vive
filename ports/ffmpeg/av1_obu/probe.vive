@@ -26,7 +26,7 @@ arithmetic wrapping
 
 private fn probe_sized_obu(input, at, edit end size kind)
   room = input.len - at
-  invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
+  av1_sized_obu_header(input[at,room], span, body, tag)?
   end = at + span
   size = body
   kind = tag

@@ -51,7 +51,7 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
     a -%= b
     b = 241591896 <<% 30
     a +%= b
-  invoke weight_div(a, scale, result) ?
+  weight_div(a, scale, result)?
   out = result
   return
   zero:
@@ -210,7 +210,7 @@ private fn weight_normalize(edit table work:owner, edit src taps base one)
     j = j +% 1
   half = one >> 1
   sum = sum +% half
-  invoke weight_div(sum, one, den) ?
+  weight_div(sum, one, den)?
   select.eq(den, den, 0, 1, den)
   table[base] = start
   j = 0
@@ -222,7 +222,7 @@ private fn weight_normalize(edit table work:owner, edit src taps base one)
     rounded = v +% half
     tmp = v -% half
     select.lt(rounded, v, 0x8000000000000000, rounded, tmp)
-    invoke weight_div(rounded, den, q) ?
+    weight_div(rounded, den, q)?
     tmp = q *% den
     error = v -% tmp
     cell = base +% j

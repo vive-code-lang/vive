@@ -14,7 +14,7 @@ fn av1_obu_filter_next(input:bytes) -> total start
   scan:
   if pos != n
     remaining = n - pos
-    invoke av1_obu_header(input[pos,remaining], width, _, _, kind, _, _) ?
+    av1_obu_header(input[pos,remaining], width, _, _, kind, _, _)?
     excluded = 0x8184 >> kind & 1
     if excluded != 0
       pos += width
@@ -35,7 +35,7 @@ fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
   scan:
   guard pos != n else done
   remaining = n - pos
-  invoke av1_obu_filter_next(input[pos,remaining], end, lead) ?
+  av1_obu_filter_next(input[pos,remaining], end, lead)?
   guard end != lead else done
   at = pos + lead
   if length == 0

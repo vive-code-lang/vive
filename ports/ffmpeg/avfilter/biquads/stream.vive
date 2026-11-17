@@ -7,7 +7,7 @@ places: word
 
 private fn section_read(src:bytes, at big single) -> out
   if single == 0
-    invoke read_u64_order(src, at, big, out) ?
+    read_u64_order(src, at, big, out)?
     return
   invoke read_u32_order(src, at, big, out) ?
 
@@ -38,14 +38,14 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
   cap *= width
   guard cap <= tmp
   biquad_finite_row(src, dst, cache, n, cap, width, big)?
-  invoke section_read(a, 0, big, s, a0) ?
+  section_read(a, 0, big, s, a0)?
   a1 = section_read(a, width, big, s)?
   tmp = width << 1
   a2 = section_read(a, tmp, big, s)?
-  invoke section_read(b, 0, big, s, b0) ?
+  section_read(b, 0, big, s, b0)?
   b1 = section_read(b, width, big, s)?
   b2 = section_read(b, tmp, big, s)?
-  invoke section_read(cache, 0, big, s, w0) ?
+  section_read(cache, 0, big, s, w0)?
   w1 = section_read(cache, width, big, s)?
   w2 = 0
   w3 = 0

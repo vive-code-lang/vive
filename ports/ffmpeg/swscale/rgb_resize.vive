@@ -331,7 +331,7 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   step = 2
   cw = n
   plan:
-  invoke sws_resize_step(cw, dw, cx) ?
+  sws_resize_step(cw, dw, cx)?
   select.eq(bpp, fmt, 4, 3, 4)
   select.eq(bpp, fmt, 5, 6, bpp)
   if mode == 0

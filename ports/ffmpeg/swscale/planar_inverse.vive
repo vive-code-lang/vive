@@ -49,8 +49,8 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit
         field = field >> 2
       shift = 15
       dot:
-      invoke sws_rgb_dot(sr, sg, sb, uu, u) ?
-      invoke sws_rgb_dot(sr, sg, sb, vv, v) ?
+      sws_rgb_dot(sr, sg, sb, uu, u)?
+      sws_rgb_dot(sr, sg, sb, vv, v)?
       static for field in [u, v]
         sar(field, field, shift, 64)
       u = u +% 128
@@ -166,8 +166,8 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   vsamp = sub == 0
   mode = 2
   dir = 1
-  invoke sws_chroma_position(location, hs, dir, target) ?
-  invoke sws_resize_step(iw, cw, step) ?
+  sws_chroma_position(location, hs, dir, target)?
+  sws_resize_step(iw, cw, step)?
   phase = target *% step
   phase >>= 7
   phase -%= 65536
@@ -218,11 +218,11 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   n = src.len
   sws_plane_extent(n, ss, .., s0, se) ?
   n = y.len
-  invoke sws_plane_extent(n, ys, w, h, y0, ye) ?
+  sws_plane_extent(n, ys, w, h, y0, ye)?
   n = u.len
-  invoke sws_plane_extent(n, us, cw, ch, u0, ue) ?
+  sws_plane_extent(n, us, cw, ch, u0, ue)?
   n = v.len
-  invoke sws_plane_extent(n, vs, cw, ch, v0, ve) ?
+  sws_plane_extent(n, vs, cw, ch, v0, ve)?
   special = 0
   guard sub == 0, layout == 1 else filter
   guard range == 2 -> filter, width

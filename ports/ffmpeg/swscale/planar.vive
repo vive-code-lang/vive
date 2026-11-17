@@ -50,11 +50,11 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   ch = h +% 1 >> 1
   select.eq(ch, sub, 0, ch, h)
   n = y.len
-  invoke sws_plane_extent(n, ys, w, h, y0, ye) ?
+  sws_plane_extent(n, ys, w, h, y0, ye)?
   n = u.len
-  invoke sws_plane_extent(n, us, cw, ch, u0, ue) ?
+  sws_plane_extent(n, us, cw, ch, u0, ue)?
   n = v.len
-  invoke sws_plane_extent(n, vs, cw, ch, v0, ve) ?
+  sws_plane_extent(n, vs, cw, ch, v0, ve)?
   n = dst.len
   sws_plane_extent(n, ds, .., d0, de) ?
   guard sub == 2 else select

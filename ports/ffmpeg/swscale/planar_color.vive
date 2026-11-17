@@ -74,11 +74,11 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
     guard kind == 1 -> fast, full
   invoke planar_clip(u) ?
   invoke planar_clip(v) ?
-  invoke planar_delta(rv, v, r) ?
-  invoke planar_delta(gu, u, g) ?
-  invoke planar_delta(gv, v, t) ?
+  planar_delta(rv, v, r)?
+  planar_delta(gu, u, g)?
+  planar_delta(gv, v, t)?
   g += t
-  invoke planar_delta(bu, u, b) ?
+  planar_delta(bu, u, b)?
   static for field in [r, g, b]
     field += y
     field *= cy

@@ -10,7 +10,7 @@ private fn finite_span(data:bytes, length stride big)
   guard stride == 8 else narrow
   wide:
   guard at != length else done
-  invoke read_u64_order(data, at, big, bits) ?
+  read_u64_order(data, at, big, bits)?
   bits &= 0x7ff0000000000000
   guard bits < 0x7ff0000000000000
   drop(bits)

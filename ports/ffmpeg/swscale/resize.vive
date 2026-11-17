@@ -65,7 +65,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
     field = 0
   next:
   guard x < dw else tail
-  invoke resize_index(x, xs, sw, p) ?
+  resize_index(x, xs, sw, p)?
   raw = p >> 3
   raw = src[raw]
   shift = p & 7
@@ -94,7 +94,7 @@ private fn resize_point_row(src, edit dst, fmt sw dw xs bpp)
   let p
   x = 0
   while x < dw
-    invoke resize_index(x, xs, sw, p) ?
+    resize_index(x, xs, sw, p)?
     read = p *% bpp
     write = x *% bpp
     resize_pixel(src, dst, fmt, read, write)?
@@ -139,7 +139,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   bpp = sws_row_bytes(fmt, tmp)?
   rows:
   guard y < dh else done
-  invoke resize_index(y, ys, sh, pos) ?
+  resize_index(y, ys, sh, pos)?
   si = pos *% ss
   di = y *% ds
   resize_point_row(src[si,srow], dst[di,drow], ..) ?
@@ -148,7 +148,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   goto rows
   mono_rows:
   guard y < dh else done
-  invoke resize_index(y, ys, sh, pos) ?
+  resize_index(y, ys, sh, pos)?
   si = pos *% ss
   di = y *% ds
   resize_mono_row(src[si,srow], dst[di,drow], ..) ?

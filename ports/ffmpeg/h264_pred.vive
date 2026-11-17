@@ -80,8 +80,8 @@ private fn pred_gradient(plane:bytes, center step unit radius) -> slope
     delta = k * step
     above = center + delta
     below = center - delta
-    invoke pred_read(plane, above, unit, hi) ?
-    invoke pred_read(plane, below, unit, lo) ?
+    pred_read(plane, above, unit, hi)?
+    pred_read(plane, below, unit, lo)?
     hi = (hi - lo) * k
     total += hi
     drop hi, lo
@@ -238,7 +238,7 @@ fn h264_pred_square(edit plane, origin stride depth side mode) -> out
   repeat
     if mode == 1
       drop(value)
-      invoke pred_read(plane, left, unit, value) ?
+      pred_read(plane, left, unit, value)?
       pattern = value *% repeat
       left +%= stride
     pred_row(plane, at, top, width, pattern, copy)?
@@ -339,7 +339,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   if branch
     pos = top - unit
     drop(corner)
-    invoke pred_read(plane, pos, unit, corner) ?
+    pred_read(plane, pos, unit, corner)?
   branch = edges & 1
   guard branch != 0 else left_edge
   if unit == 1
@@ -353,7 +353,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
     pos = left
     step = 0
     repeat
-      invoke pred_read(plane, pos, unit, v) ?
+      pred_read(plane, pos, unit, v)?
       v <<= step
       leftbits += v
       drop(v)
@@ -472,7 +472,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     copy = mode == 0
     each_row:
     if mode != 0
-      invoke pred_read(plane, left, unit, a) ?
+      pred_read(plane, left, unit, a)?
       pattern = a * repeat
       drop(a)
       left += stride
@@ -721,8 +721,8 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
     sl = pred8_filter_edge(plane, taps, left, stride, unit, first, step, size, stop, corner, tl)?
   tmp = mask & 4
   if tmp
-    invoke pred_read(plane, top, unit, a) ?
-    invoke pred_read(plane, left, unit, b) ?
+    pred_read(plane, top, unit, a)?
+    pred_read(plane, left, unit, b)?
     taps.u16le[16] = (corner *% 2 +% a +% b +% 2 >> 2)
   dc = st +% sl
   if mode == 6
@@ -782,7 +782,7 @@ private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side m
   repeat
     seed = first - inner
     select.eq(seed, filtered, 0, seed, first)
-    invoke pred_read(plane, seed, unit, v) ?
+    pred_read(plane, seed, unit, v)?
     cp = base
     dest = first
     y = 0

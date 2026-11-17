@@ -36,7 +36,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
       goto advance
     if kind == 0x56503820
       guard vp == 0
-      invoke vp8_header(src[data,size], key, ver, show, iw, ih, body, first) ?
+      vp8_header(src[data,size], key, ver, show, iw, ih, body, first)?
       guard key == 1, show == 1
       vp = data
       vn = size

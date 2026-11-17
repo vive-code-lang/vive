@@ -65,7 +65,7 @@ private fn mc_weights(x y) -> a b c d
 arithmetic checked
 
 private fn mc_filter(source, at sx sy unit a b c d) -> value
-  invoke mc_load(source, at, unit, sample) ?
+  mc_load(source, at, unit, sample)?
   total = a *% sample
   drop(sample)
   if b != 0
@@ -90,7 +90,7 @@ private fn mc_filter(source, at sx sy unit a b c d) -> value
 private fn mc_write(edit target, at unit avg, edit value)
   let old
   if avg != 0
-    invoke mc_load(target, at, unit, old) ?
+    mc_load(target, at, unit, old)?
     value = value +% old +% 1 >> 1
   if unit == 1
     target[at] = value
@@ -125,9 +125,9 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
     si = so
     di = doff
     repeat
-      invoke mc_pack_load(source, si, length, a) ?
+      mc_pack_load(source, si, length, a)?
       if avg != 0
-        invoke mc_pack_load(target, di, length, b) ?
+        mc_pack_load(target, di, length, b)?
         mix = a ^ b
         a &= b
         a +%= mix

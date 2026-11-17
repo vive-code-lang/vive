@@ -184,9 +184,9 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
     si = sr
     di = dr
     repeat
-      invoke load_chunk(src, si, chunk, a) ?
+      load_chunk(src, si, chunk, a)?
       if avg != 0
-        invoke load_chunk(dst, di, chunk, b) ?
+        load_chunk(dst, di, chunk, b)?
         mix = a ^ b
         a &= b
         a +%= mix

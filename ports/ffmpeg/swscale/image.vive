@@ -66,7 +66,7 @@ private fn sws_mono_row(src, dst, w y to lanes)
       i = x <<% 2
       sample:
       pixel = src.u32be[i]
-      invoke sws_luma14(pixel, v) ?
+      sws_luma14(pixel, v)?
       v = v +% 32 >> 6
       goto choose
       pad:

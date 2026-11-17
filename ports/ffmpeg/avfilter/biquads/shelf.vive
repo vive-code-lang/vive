@@ -159,10 +159,10 @@ fn biquad_tilt_gain(edit b:mutbytes, gain_bits big)
   guard 24 <= n
   fp.from_bits(gain, gain_bits)
   static for (offset, source) in [(0, b0), (8, b1)]
-    invoke read_u64_order(b, offset, big, raw) ?
+    read_u64_order(b, offset, big, raw)?
     fp.from_bits(source, raw)
     drop(raw)
-  invoke read_u64_order(b, 16, big, raw) ?
+  read_u64_order(b, 16, big, raw)?
   fp.from_bits(b2, raw)
   static for b in [b0, b1, b2]
     fp.div(b, b, gain)

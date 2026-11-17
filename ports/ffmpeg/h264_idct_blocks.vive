@@ -62,9 +62,9 @@ private fn transform4(data, pos step unit) -> y0 y1 y2 y3
   let x0 x1 x2
   at = pos
   static for x in [x0, x1, x2]
-    invoke coeff(data, at, unit, x) ?
+    coeff(data, at, unit, x)?
     at += step
-  invoke coeff(data, at, unit, x3) ?
+  coeff(data, at, unit, x3)?
   a0 = x0 + x2
   a1 = x0 - x2
   sar(a2, x1, 1, 32)
@@ -99,9 +99,9 @@ private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7
   let x0 x1 x2 x3 x4 x5 x6
   at = pos
   static for x in [x0, x1, x2, x3, x4, x5, x6]
-    invoke coeff(data, at, unit, x) ?
+    coeff(data, at, unit, x)?
     at += step
-  invoke coeff(data, at, unit, x7) ?
+  coeff(data, at, unit, x7)?
   a0 = x0 + x4
   a2 = x0 - x4
   sar(a4, x2, 1, 32)
@@ -433,9 +433,9 @@ fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   return 16
 
 private fn dc_pair(block:bytes, at step unit) -> sum diff
-  invoke coeff(block, at, unit, a) ?
+  coeff(block, at, unit, a)?
   next = at + step
-  invoke coeff(block, next, unit, b) ?
+  coeff(block, next, unit, b)?
   sum = a + b
   diff = a - b
 

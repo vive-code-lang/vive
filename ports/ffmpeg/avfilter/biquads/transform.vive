@@ -4,7 +4,7 @@ import sample_io.vive
 places: word
 
 private fn tap(table:bytes, index big) -> value:f64
-  invoke read_u64_order(table, index, big, word) ?
+  read_u64_order(table, index, big, word)?
   fp.from_bits(value, word)
 
 private fn put_tap(edit table:mutbytes, index big, edit value:f64)
@@ -18,9 +18,9 @@ fn biquad_normalize(edit a b:mutbytes, normalize big)
     n = field.len
     guard 24 <= n
   static for (source, target, value, field) in [(a, a0, a1, a2), (b, b0, b1, b2)]
-    invoke tap(source, 0, big, target) ?
-    invoke tap(source, 8, big, value) ?
-    invoke tap(source, 16, big, field) ?
+    tap(source, 0, big, target)?
+    tap(source, 8, big, value)?
+    tap(source, 16, big, field)?
   static for field in [a1, a2, b0, b1, b2, a0]
     fp.div(field, field, a0)
   guard normalize != 0 else save
@@ -45,7 +45,7 @@ fn biquad_transform(edit a b:mutbytes, mode big)
     n = field.len
     guard 24 <= n
   static for (source, offset, target) in [(a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
-    invoke tap(source, offset, big, target) ?
+    tap(source, offset, big, target)?
   if mode == 4
     fp.from_bits(one, 0x3ff0000000000000)
     fp.add(tmp, one, a2)
@@ -83,7 +83,7 @@ fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big)
   pos = 0
   to = 0
   while pos < 24
-    invoke tap(src, pos, big, wide) ?
+    tap(src, pos, big, wide)?
     fp.convert(small, wide)
     fp.bits(bits, small)
     invoke write_u32_order(dst, to, big, bits) ?
