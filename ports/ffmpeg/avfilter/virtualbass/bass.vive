@@ -2,9 +2,9 @@
 # FFmpeg's virtual bass filter, copyright 2022 Paul B Mahol.
 places: word
 
-extern c tangent arg -> bits = vbs_tan
-extern c arctangent arg -> bits = vbs_atan
-extern c sine arg -> bits = vbs_sin
+extern c tangent arg -> bits = ff_vive_virtualbass_tan
+extern c arctangent arg -> bits = ff_vive_virtualbass_atan
+extern c sine arg -> bits = ff_vive_virtualbass_sin
 
 private ambient pole f64.expr x0 / (x0 + x1 * (x1 + x2))
 private ambient dot2 f64.expr x0 * x1 + x2 * x3
