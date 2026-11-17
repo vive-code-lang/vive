@@ -108,13 +108,6 @@ bool ff_vex_long(uint64_t raw, uint64_t *result)
     return true;
 }
 
-bool ff_vex_seed_word(uint64_t raw, uint64_t *result)
-{
-    double value = av_int2double(raw);
-    *result = isnan(value) ? 0 : value;
-    return true;
-}
-
 bool ff_vex_clock(uint64_t *micros)
 {
     *micros = av_gettime();
