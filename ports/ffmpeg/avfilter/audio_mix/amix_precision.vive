@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c noescape probe_mac dsp, src:bytes edit dst:mutbytes width gain = vam_probe_mac
+
+private fn selected_operand bits left right -> chosen
+  tag = bits & 255
+  if tag == left return 1
+  if tag == right return 2
+  return 0
+
+# FFmpeg can choose fused or separately rounded operations. Among split
+# kernels, swapping the operands of an instruction can change which NaN
+# payload it returns. Classify the selected implementation on scratch planes.
+static for (kind, layout, width, gain, negative, residual, exponent, quiet, one) in [
+  (f32, u32, 4, 0x3f800001, 0xbf800002, 0x28800000, 0x7f800000, 0x400000, 0x3f800000),
+  (f64, u64, 8, 0x3ff0000000000001, 0xbff0000000000002, 0x3970000000000000, 0x7ff0000000000000, 0x8000000000000, 0x3ff0000000000000)
+]
+  private fn probe_{kind} dsp edit src dst:mutbytes big -> profile
+    for i in 0..16
+      src.layout(big)[i * width] = gain
+      dst.layout(big)[i * width] = negative
+    probe_mac dsp src dst width gain ?
+    first = dst.layout(big)[0]?
+    # (1 + e)^2 - (1 + 2e) retains e^2 exactly when fused.
+    if first == residual return 1
+    profile = 0
+    for right in 0..2
+      factor = exponent | 2
+      if !right
+        factor |= quiet
+      for left in 0..2
+        nan = exponent
+        if !left
+          nan |= quiet
+        src.layout(big)[left * width] = nan | 1
+        dst.layout(big)[left * width] = 0
+        src.layout(big)[(left + 2) * width] = one
+        dst.layout(big)[(left + 2) * width] = nan | 3
+      probe_mac dsp src dst width factor ?
+      for left in 0..2
+        pair = left * 2 + right
+        bits = dst.layout(big)[left * width]?
+        chosen = selected_operand(bits, 1, 2)?
+        profile |= chosen << (1 + pair * 2)
+        if !right
+          bits = dst.layout(big)[(left + 2) * width]?
+          chosen = selected_operand(bits, 2, 3)?
+          profile |= chosen << (9 + left * 2)
+
+fn amix_precision dsp edit src dst:mutbytes width big -> profile
+  guard src.len == dst.len
+  if width == 4
+    guard dst.len == 64
+    probe_f32 .. ?
+    return
+  guard width == 8, dst.len == 128
+  probe_f64 .. ?

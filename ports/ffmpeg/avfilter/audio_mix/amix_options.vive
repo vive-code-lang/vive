@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio mixer, Copyright (c) 2012 Justin Ruggles.
+private ambient parse_narrow f32.from_f64
+private ambient sum_weight f32.native_expr x0 + select(x1 >= bits(0), x1, -x1)
+places: word
+
+extern c parse_one ctx offset -> bits tail separator = vam_parse_one
+extern c write_weight ctx index bits = vam_write_weight
+extern c store_sum ctx bits = vam_store_sum
+extern c append_pad ctx index -> code = vam_append_pad
+extern c prepare_dsp_weights ctx = vam_prepare_dsp_weights
+extern c prepare_storage ctx = vam_prepare_storage
+extern c allocate_fifo ctx index = vam_allocate_fifo
+extern c prepare_levels ctx = vam_prepare_levels
+extern c reset_scales ctx = vam_reset_scales
+extern c scale_inputs ctx count = vam_scale_inputs
+extern c report_format ctx = vam_report_format
+extern c has_fifos ctx -> yes = vam_has_fifos
+extern c free_fifo ctx index = vam_free_fifo
+
+# FFmpeg's numeric option parser consumes one weight; the character following
+# it separates this number from the next one. The last parsed weight repeats.
+private fn parse_weights ctx inputs
+  let value sum next narrowed zero:f32, parsed:f64
+  fp.from_bits sum 0 ?
+  fp.from_bits zero 0 ?
+  current = 0x3f800000
+  offset = 0
+  reading = 1
+  index = 0
+  while index < inputs
+    if reading
+      parse_one ctx offset bits tail separator ?
+      fp.from_bits parsed bits
+      invoke parse_narrow parsed narrowed ?
+      current = narrowed.bits
+      drop narrowed
+      reading = separator
+      offset = tail +% 1
+      drop bits, tail, separator
+    write_weight ctx index current ?
+    fp.from_bits value current ?
+    if (current & 0x7fffffff) > 0x7f800000
+      # The newest NaN weight determines the running sum's payload. Adding
+      # zero still applies the caller's quieting and default-NaN mode.
+      invoke sum_weight zero value next ?
+    else
+      invoke sum_weight sum value next ?
+    sum = next
+    drop next
+    index +%= 1
+  bits = sum.bits
+  store_sum ctx bits ?
+
+fn amix_init ctx inputs oom -> code
+  index = 0
+  while index < inputs
+    ret = append_pad(ctx, index)?
+    if (ret >> 63) != 0 return ret
+    index +%= 1
+  prepare_dsp_weights ctx else exhausted
+  parse_weights ctx inputs ?
+  return 0
+  exhausted:
+  return oom
+
+fn amix_config ctx inputs oom -> code
+  prepare_storage ctx else exhausted
+  index = 0
+  while index < inputs
+    allocate_fifo ctx index else exhausted
+    index +%= 1
+  prepare_levels ctx else exhausted
+  reset_scales ctx ?
+  scale_inputs ctx 0 ?
+  report_format ctx ?
+  return 0
+  exhausted:
+  return oom
+
+fn amix_command ctx inputs
+  parse_weights ctx inputs ?
+  reset_scales ctx ?
+  scale_inputs ctx 0 ?
+
+fn amix_release_fifos ctx inputs
+  exists = has_fifos(ctx)?
+  if exists
+    index = 0
+    while index < inputs
+      free_fifo ctx index ?
+      index +%= 1

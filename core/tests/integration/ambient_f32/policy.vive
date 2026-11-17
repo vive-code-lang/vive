@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+private ambient native_step f64.native_expr (bits(0x3f947ae147ae147b)*x0 - x1) / bits(0x3ff051eb851eb852)
+private ambient abs_sum f64.native_expr x0 + select(x1 >= bits(0), x1, -x1)
+private ambient strict_step f64.expr select(x0 >= bits(0), x0 + x1, x0 / x1)
+private ambient strict_call f64.call_expr sqrt(select(x0 < bits(0), bits(0x3ff0000000000000), x0)) + x1
+private ambient length f64.hypot
+
+fn policy which a b -> out
+  let x y result:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  if which == 0
+    invoke native_step x y result ?
+  else if which == 1
+    invoke abs_sum x y result ?
+  else if which == 2
+    invoke strict_step x y result ?
+  else if which == 3
+    invoke strict_call x y result ?
+  else
+    invoke length x y result ?
+  return result.bits

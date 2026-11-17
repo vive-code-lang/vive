@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c output_status ctx -> code = vml_output_status
+extern c stop_input ctx index code = vml_stop
+extern c state ctx index -> queued held = vml_state
+extern c available ctx index count -> yes = vml_available
+extern c consume ctx index count -> result = vml_consume
+extern c shape ctx -> samples planes = vml_shape
+extern c new_output ctx samples = vml_new
+extern c multiply ctx index = vml_channel
+extern c release_input ctx index = vml_release
+extern c discard_output ctx = vml_discard
+extern c deliver ctx -> result = vml_deliver
+extern c ack ctx index -> code pts = vml_ack
+extern c publish ctx code pts = vml_publish
+extern c wanted ctx -> yes = vml_wanted
+extern c request ctx index = vml_request
+
+private fn process_pair ctx oom -> result
+  let samples planes
+  shape .. ?
+  new_output .. else exhausted
+  index = 0
+  while index < planes
+    multiply .. else refused
+    index +%= 1
+  static for n in [0, 1]
+    release_input ctx n ?
+  deliver .. ?
+  return
+  exhausted:
+  return oom
+  refused:
+  discard_output .. either
+  fail
+
+fn amultiply_activate ctx oom -> status
+  let code queued held q1 h1 yes pts
+  output_status .. ?
+  if code
+    static for n in [0, 1]
+      stop_input ctx n code ?
+    return 0
+  state ctx 0 queued held ?
+  state ctx 1 q1 h1 ?
+  count = queued
+  if q1 < count
+    count = q1
+  if count
+    index = 0
+    while index < 2
+      if index == 0
+        saved = held
+      else
+        saved = h1
+      if !saved
+        available .. yes ?
+        if yes
+          result = consume(ctx, index, count)?
+          if (result >> 63) != 0 return result
+        drop yes
+      index +%= 1
+  drop queued, held, q1, h1
+  state ctx 0 queued held ?
+  state ctx 1 q1 h1 ?
+  if held && h1
+    result = process_pair(ctx, oom)?
+    if (result >> 63) != 0 return result
+  if !count
+    index = 0
+    drop code
+    while index < 2
+      ack ctx index code pts else another
+      publish .. ?
+      return 0
+      another:
+      index +%= 1
+  wanted .. yes ?
+  if yes
+    index = 0
+    while index < 2
+      drop queued, held
+      state .. ?
+      if !held && !queued
+        request .. ?
+        return 0
+      index +%= 1
+  return 0

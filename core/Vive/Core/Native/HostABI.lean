@@ -282,6 +282,6 @@ def exportHeader (ieee : Bool) : String :=
 
 /-- Names used by the arithmetic support header and its generated libm calls. -/
 def fpRuntimeSymbol (name : String) : Bool :=
-  name.startsWith "vv_ieee_" || ["fma", "fmaf", "sqrt", "sqrtf", "rint", "rintf"].contains name
+  name.startsWith "vv_ieee_" || IEEE.mathRuntimeSymbol name
 
 end Vive.Core.Native

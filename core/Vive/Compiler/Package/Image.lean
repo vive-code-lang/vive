@@ -119,8 +119,9 @@ deriving instance ToJson, FromJson for Core.MapCapture
 deriving instance ToJson, FromJson for Core.MapSpec
 deriving instance ToJson, FromJson for Core.ForeignMode
 deriving instance ToJson, FromJson for Core.ChildWindow
-deriving instance ToJson, FromJson for IEEE.Expression
 deriving instance ToJson, FromJson for IEEE.Comparison
+deriving instance ToJson, FromJson for IEEE.Expression
+deriving instance ToJson, FromJson for Core.ExpressionPolicy
 deriving instance ToJson, FromJson for Core.AmbientOp
 deriving instance ToJson, FromJson for Core.LinkedWorker
 deriving instance ToJson, FromJson for Core.LinkedCall

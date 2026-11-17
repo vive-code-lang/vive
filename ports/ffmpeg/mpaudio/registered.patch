@@ -3,7 +3,7 @@
 @@ -251,4 +251,5 @@
    --enable-liblensfun      enable lensfun lens correction [no]
    --enable-libmodplug      enable ModPlug via libmodplug [no]
-+  --enable-libvive-mpaudio  use checked Layer III decode stages [no]
++  --enable-libvive-mpaudio  use checked MPEG audio headers and Layer III stages [no]
    --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
    --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
 @@ -2017,4 +2018,5 @@
@@ -12,11 +12,12 @@
 +    libvive_mpaudio
  "
  
-@@ -7323,4 +7325,6 @@
+@@ -7323,4 +7325,7 @@
  
  enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
 +enabled libvive_mpaudio   && { require libvive_mpaudio vive_mpaudio.h vive_mpa_header -lvive_mpaudio;
-+                               avcodec_extralibs="$avcodec_extralibs libvive_mpaudio_extralibs"; }
++                               avcodec_extralibs="$avcodec_extralibs libvive_mpaudio_extralibs";
++                               avformat_extralibs="$avformat_extralibs libvive_mpaudio_extralibs"; }
  enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
  enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
 --- a/libavcodec/mpegaudiodec_template.c
@@ -122,7 +123,18 @@
      skip_bits_long(&s->gb, bits_left);
  
      i = get_bits_count(&s->gb);
-@@ -1217,6 +1268,17 @@
+@@ -1132,6 +1183,10 @@
+ static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
+                           INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO && USE_FLOATS
++    if (vive_mp3_float_hybrid(s, g, sb_samples, mdct_buf))
++        return;
++#endif
+     INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
+     INTFLOAT out2[12];
+     int i, j, mdct_long_end, sblimit;
+@@ -1217,6 +1272,17 @@
      int16_t exponents[576]; //FIXME try INTFLOAT
      int ret;
  
@@ -140,7 +152,7 @@
      /* read side info */
      if (s->lsf) {
          ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
-@@ -1299,6 +1361,9 @@
+@@ -1299,6 +1365,9 @@
          }
      }
  
@@ -150,7 +162,7 @@
      if (!s->adu_mode) {
          int skip;
          const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
-@@ -1318,7 +1383,14 @@
+@@ -1318,7 +1387,14 @@
                  g = &s->granules[ch][gr];
                  s->last_buf_size += g->part2_3_length;
                  memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
@@ -166,7 +178,7 @@
              }
          }
          skip = s->last_buf_size - 8 * main_data_begin;
-@@ -1339,6 +1411,15 @@
+@@ -1339,6 +1415,15 @@
          for (ch = 0; ch < s->nb_channels; ch++) {
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
@@ -182,7 +194,7 @@
  
              if (!s->lsf) {
                  uint8_t *sc;
-@@ -1446,21 +1527,61 @@
+@@ -1446,21 +1531,60 @@
                      g->scale_factors[j] = 0;
              }
  
@@ -207,12 +219,11 @@
 -        if (s->mode == MPA_JSTEREO)
 -            compute_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
 +        if (s->mode == MPA_JSTEREO) {
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
-+            if (use_vive) {
-+                ret = vive_mp3_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
-+                if (ret < 0)
-+                    return ret;
-+            } else
++#if CONFIG_LIBVIVE_MPAUDIO
++            ret = use_vive ? vive_mp3_stereo(s, &s->granules[0][gr], &s->granules[1][gr]) : 0;
++            if (ret < 0)
++                return ret;
++            if (!ret)
 +#endif
 +                compute_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
 +        }
@@ -251,7 +262,7 @@
          }
      } /* gr */
      if (get_bits_count(&s->gb) < 0)
-@@ -1531,6 +1652,9 @@
+@@ -1531,6 +1655,9 @@
          samples = (OUT_INT **)s->frame->extended_data;
      }
  
@@ -261,7 +272,7 @@
      /* apply the synthesis filter */
      for (ch = 0; ch < s->nb_channels; ch++) {
          int sample_stride;
-@@ -1542,11 +1666,20 @@
+@@ -1542,11 +1669,20 @@
              sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
@@ -287,17 +298,71 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1578,7 +1711,12 @@
+@@ -1578,7 +1714,11 @@
          av_log(avctx, AV_LOG_DEBUG, "discarding ID3 tag\n");
          return buf_size + skipped;
      }
--    ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
 +#if CONFIG_LIBVIVE_MPAUDIO
-+    if (avctx->codec_id == AV_CODEC_ID_MP3 && ((header >> 17) & 3) == 1)
-+        ret = vive_mp3_header(s, buf, buf_size);
-+    else
++    ret = vive_mpa_packet_header(s, buf, buf_size);
++#else
+     ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
 +#endif
-+        ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
      if (ret < 0) {
          av_log(avctx, AV_LOG_ERROR, "Header missing\n");
          return AVERROR_INVALIDDATA;
+--- a/libavcodec/mpegaudiodecheader.c
++++ b/libavcodec/mpegaudiodecheader.c
+@@ -31,6 +31,11 @@
+ #include "mpegaudiodecheader.h"
+ 
+ 
++#include "config.h"
++
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_header_api.h"
++#else
+ int avpriv_mpegaudio_decode_header(MPADecodeHeader *s, uint32_t header)
+ {
+     int sample_rate, frame_size, mpeg25, padding;
+@@ -150,3 +155,4 @@
+     *bit_rate = s->bit_rate;
+     return s->frame_size;
+ }
++#endif
+--- a/libavcodec/mpegaudiodecheader.h
++++ b/libavcodec/mpegaudiodecheader.h
+@@ -59,6 +59,14 @@
+                          int *channels, int *frame_size, int *bitrate, enum AVCodecID *codec_id);
+ 
+ /* fast header check for resync */
++#include "config.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpaudio.h"
++static inline int ff_mpa_check_header(uint32_t header)
++{
++    return vive_mpa_valid_header(header) ? 0 : -1;
++}
++#else
+ static inline int ff_mpa_check_header(uint32_t header){
+     /* header */
+     if ((header & 0xffe00000) != 0xffe00000)
+@@ -77,5 +85,6 @@
+         return -1;
+     return 0;
+ }
++#endif
+ 
+ #endif /* AVCODEC_MPEGAUDIODECHEADER_H */
+--- a/libavformat/mp3dec.c
++++ b/libavformat/mp3dec.c
+@@ -489,9 +489,7 @@
+         return CHECK_SEEK_FAILED;
+ 
+     header = AV_RB32(&header_buf[0]);
+-    if (ff_mpa_check_header(header) < 0)
+-        return CHECK_WRONG_HEADER;
+-    if (avpriv_mpegaudio_decode_header(&sd, header) == 1)
++    if (avpriv_mpegaudio_decode_header(&sd, header) != 0)
+         return CHECK_WRONG_HEADER;
+ 
+     if (ret_header)

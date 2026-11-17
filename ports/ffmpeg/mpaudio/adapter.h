@@ -4,27 +4,15 @@
 #include "vive_mpaudio.h"
 #include "libavutil/intreadwrite.h"
 
-static int vive_mp3_header(MPADecodeContext *s, const uint8_t *packet, int size)
+#include "vive_mpa_header_fields.h"
+
+static int vive_mpa_packet_header(MPADecodeContext *s, const uint8_t *packet, int size)
 {
-    uint8_t info[48];
+    ViveMpaFields info;
     uint64_t bytes;
-    if (!vive_mpa_header(packet, size, info, sizeof(info), &bytes))
+    if (!vive_mpa_header(packet, size, (uint8_t *)&info, sizeof(info), &bytes))
         return AVERROR_INVALIDDATA;
-    if (!bytes)
-        return 1;  /* Upstream's free-format decoder result. */
-    if (bytes < HEADER_SIZE || bytes > INT_MAX)
-        return AVERROR_EXTERNAL;
-    s->frame_size        = bytes;
-    s->layer             = AV_RL32(info);
-    s->sample_rate       = AV_RL32(info + 4);
-    s->bit_rate          = AV_RL32(info + 8);
-    s->nb_channels       = AV_RL32(info + 16);
-    s->sample_rate_index = AV_RL32(info + 20);
-    s->lsf               = AV_RL32(info + 24);
-    s->mode              = AV_RL32(info + 28);
-    s->mode_ext          = AV_RL32(info + 32);
-    s->error_protection  = AV_RL32(info + 36);
-    return 0;
+    return vive_mpa_assign_header((MPADecodeHeader *)s, &info, bytes);
 }
 
 static int vive_mp3_side_bytes(const MPADecodeContext *s)
@@ -225,18 +213,6 @@ static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *
     return written == 576 ? 0 : AVERROR_EXTERNAL;
 }
 
-static int vive_mp3_stereo(MPADecodeContext *s, GranuleDef *left, GranuleDef *right)
-{
-    uint64_t lines;
-    if (!vive_mp3_stereo_fixed((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
-                               (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
-                               right->scale_factors, sizeof(right->scale_factors), s->sample_rate_index,
-                               right->block_type, right->switch_point, s->lsf, right->scalefac_compress,
-                               s->mode_ext, HAVE_BIGENDIAN, &lines))
-        return AVERROR_INVALIDDATA;
-    return lines <= 576 ? 0 : AVERROR_EXTERNAL;
-}
-
 static int vive_mp3_imdct(GranuleDef *g, INTFLOAT *samples, INTFLOAT *overlap)
 {
     uint8_t scratch[18 * 4];
@@ -268,6 +244,18 @@ static int vive_mp3_synthesis(MPADecodeContext *s, int ch, int slot, OUT_INT *sa
     return 0;
 }
 #endif
+
+static int vive_mp3_stereo(MPADecodeContext *s, GranuleDef *left, GranuleDef *right)
+{
+    uint64_t lines;
+    if (!RENAME(vive_mp3_stereo)((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
+                               (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
+                               right->scale_factors, sizeof(right->scale_factors), s->sample_rate_index,
+                               right->block_type, right->switch_point, s->lsf, right->scalefac_compress,
+                               s->mode_ext, HAVE_BIGENDIAN, &lines))
+        return USE_FLOATS ? 0 : AVERROR_INVALIDDATA;
+    return lines <= 576 ? 1 : AVERROR_EXTERNAL;
+}
 
 static int vive_mp3_spectral(MPADecodeContext *s, GranuleDef *g)
 {

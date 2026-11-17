@@ -68,10 +68,12 @@ bool vbi_channels(uint64_t link, uint64_t input, uint64_t output, uint64_t eof, 
     AVFilterContext *ctx = vbi_link(link)->dst;
     AVFilterLink *out = ctx->outputs[0];
     BiquadsContext *s = ctx->priv;
-    ThreadData td = { vbi_frame(input), vbi_frame(output), (int)eof };
+    ThreadData td = { .in = vbi_frame(input), .out = vbi_frame(output), .eof = eof, .refused = false };
     *empty = s->pts == AV_NOPTS_VALUE;
-    ff_filter_execute(ctx, filter_channel, &td, NULL,
-                      FFMIN(out->ch_layout.nb_channels, ff_filter_get_nb_threads(ctx)));
+    if (ff_filter_execute(ctx, filter_channel, &td, NULL,
+                          FFMIN(out->ch_layout.nb_channels, ff_filter_get_nb_threads(ctx))) < 0 ||
+        atomic_load_explicit(&td.refused, memory_order_relaxed))
+        return false;
     for (int ch = 0; ch < out->ch_layout.nb_channels; ch++) {
         if (s->clip[ch] > 0)
             av_log(ctx, AV_LOG_WARNING, "Channel %d clipping %d times. Please reduce gain.\n", ch, s->clip[ch]);
@@ -96,23 +98,6 @@ bool vbi_timestamp(uint64_t link, uint64_t input, uint64_t output)
 bool vbi_ready(uint64_t link)
 {
     ff_filter_set_ready(vbi_link(link)->dst, 10);
-    return true;
-}
-
-/* Preserve the three original libm evaluations. */
-bool vbi_sine(uint64_t x, uint64_t *bits)
-{
-    *bits = av_double2int(sin(av_int2double(x)));
-    return true;
-}
-bool vbi_square_root(uint64_t x, uint64_t *bits)
-{
-    *bits = av_double2int(sqrt(av_int2double(x)));
-    return true;
-}
-bool vbi_sinh(uint64_t x, uint64_t *bits)
-{
-    *bits = av_double2int(sinh(av_int2double(x)));
     return true;
 }
 
@@ -354,7 +339,6 @@ bool vbi_filter_row(uint64_t raw, uint64_t from, uint64_t to, uint64_t offset, u
         offset > out->nb_samples || count > out->nb_samples - offset)
         return false;
     size_t at = offset * s->block_align;
-    s->filter(s, in->extended_data[job->ch] + at, out->extended_data[job->ch] + at, count,
+    return pass_filter_row(s, in->extended_data[job->ch] + at, out->extended_data[job->ch] + at, count,
               s->cache[cache]->extended_data[job->ch], s->clip + job->ch, job->ctx->is_disabled);
-    return true;
 }

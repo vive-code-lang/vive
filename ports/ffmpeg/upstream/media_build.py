@@ -42,7 +42,7 @@ from h264_mc_chroma.native_build import NAMES as CHROMA_NAMES, library as chroma
 from bsf.build import library as bsf_library
 from swresample.build import library as swr_library
 from transpose.build import library as transpose_library
-from mpaudio.build import library as mpaudio_library
+from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
@@ -72,7 +72,6 @@ PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
 DISC_FRAMING = (("dvd_header", "dvd_receive", "dvd_preserve"), ("dvd_config", "dvd_send"),
                 ("bd_header",), ("bd_config", "bd_send"))
-MP3 = ("mpa_header", "mp3_side_info", "mp3_scalefactor_bits", "mp3_scalefactors", "mp3_huff_try", "mp3_exponents", "mp3_reorder")
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be",
                               *PCM_MAPS, *PCM_CODEC_NAMES, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
            **{"libavcodec/" + unit: (entry, *framing) for unit, entry, framing in zip(DISC_CALLERS, DISC_ENTRIES, DISC_FRAMING)},
@@ -95,9 +94,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/bsf/movsub": ("bsf_filter_text2mov", "bsf_filter_mov2text"),
            "libavcodec/bsf/imx_dump_header": ("bsf_filter_imx",),
            "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write", "bsf_imx_write"),
-           "libavcodec/mpegaudiodec_fixed": (*MP3, "mp3_antialias_fixed", "mp3_requant_fixed", "mp3_stereo_fixed",
-                                         "mp3_imdct_fixed", "mp3_synth_fixed"),
-           "libavcodec/mpegaudiodec_float": (*MP3, "mp3_requant_float", "mp3_antialias_float", "mp3_float_window"),
+           **MPEG_REGISTERED_CALLERS,
            "fftools/cmdutils": ("ff_cli_key", "ff_cli_split", "ff_cli_apply", "ff_cli_flat"),
            "libswresample/resample": ("swr_fir_integer", "swr_point"), "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),

@@ -1,97 +1,126 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import real.vive
-
-# Feedback taps for direct and transposed realizations are supplied negated.
 places: word
 
-signature biquad_signature s x a1 a2 b0 b1 b2 edit w1 w2 -> out
-namespace biquad
+private fn biquad_bits_f32 bits -> value:f32
+  fp.from_bits value bits ?
 
-fn dii: biquad_signature
-  p = biquad_mul(s, a1, w1)?
-  head = biquad_add(s, x, p)?
-  term = biquad_mul(s, a2, w2)?
-  w = biquad_add(s, head, term)?
-  drop head, term
-  head = product_sum(s, b0, w, b1, w1)?
-  term = biquad_mul(s, b2, w2)?
-  out = biquad_add(s, head, term)?
-  w2, w1 = w1, w
+private fn biquad_bits_f64 bits -> value:f64
+  fp.from_bits value bits
 
-fn tdii: biquad_signature
-  p = biquad_mul(s, b0, x)?
-  y = biquad_add(s, p, w1)?
-  drop(p)
-  p = biquad_mul(s, b1, x)?
-  q = biquad_add(s, p, w2)?
-  drop(p)
-  p = biquad_mul(s, a1, y)?
-  first = biquad_add(s, q, p)?
-  second = product_sum(s, b2, x, a2, y)?
-  out, w1, w2 = y, first, second
+# Each expression has the same rounding boundaries as its C counterpart.
+# In particular, the target decides which products in one sum can contract.
+static for p in [f32, f64]
+  private ambient bq_add_{p} p.add
+  private ambient bq_sub_{p} p.sub
+  private ambient bq_mul_{p} p.mul
+  private ambient bq_madd_{p} p.expr x0 * x1 + x2
+  private ambient bq_acc_{p} p.expr x0 + x1 * x2
+  private ambient bq_msub_{p} p.expr x0 * x1 - x2
+  private ambient bq_submul_{p} p.expr x0 - x1 * x2
+  private ambient bq_dot2_{p} p.expr x0 * x1 + x2 * x3
+  private ambient bq_dot3_{p} p.expr x0 * x1 + x2 * x3 + x4 * x5
+  private ambient bq_dot5_{p} p.expr x0 * x1 + x2 * x3 + x4 * x5 + x6 * x7 + x8 * x9
+  private ambient bq_acc2_{p} p.expr x0 + x1 * x2 + x3 * x4
+  private ambient bq_mid2_{p} p.expr x0 * x1 + x2 + x3 * x4
+  private ambient bq_acc_dot_{p} p.expr x0 + (x1 * x2 + x3 * x4)
 
-# The transposed direct form I feeds its updated input into both the dry
-# mix and the disabled path; its four histories are distinct.
-fn tdi s x a1 a2 b0 b1 b2 edit h1 h2 h3 h4 -> out dry_input
-  dry_value = biquad_add(s, x, h1)?
-  p = biquad_mul(s, dry_value, a1)?
-  t1 = biquad_add(s, p, h2)?
-  t2 = biquad_mul(s, dry_value, a2)?
-  drop(p)
-  p = biquad_mul(s, dry_value, b1)?
-  t3 = biquad_add(s, p, h4)?
-  t4 = biquad_mul(s, dry_value, b2)?
-  drop(p)
-  p = biquad_mul(s, b0, dry_value)?
-  out = biquad_add(s, p, h3)?
-  dry_input, h1, h2, h3, h4 = dry_value, t1, t2, t3, t4
+  private fn bq_mix_{p} a b c d -> out
+    let u v w z mixed:p
+    static for (bits, value) in [(a, u), (b, v), (c, w), (d, z)]
+      invoke biquad_bits_{p} bits value ?
+    invoke bq_dot2_{p} u v w z mixed ?
+    out = mixed.bits
 
-fn svf s x a1 a2 b0 b1 b2 edit h0 h1 -> out
-  p = biquad_mul(s, b2, x)?
-  y = biquad_add(s, p, h0)?
-  q = product_sum(s, b0, x, a1, h0)?
-  first = biquad_add(s, q, h1)?
-  second = product_sum(s, b1, x, a2, h0)?
-  out, h0, h1 = y, first, second
+  private fn bq_difference_{p} a b -> out
+    let x y value:p
+    invoke biquad_bits_{p} a x ?
+    invoke biquad_bits_{p} b y ?
+    invoke bq_sub_{p} x y value ?
+    out = value.bits
 
-fn lattice s x k0 k1 v0 v1 v2 edit h0 h1 -> out
-  p = biquad_mul(s, k1, h0)?
-  t = biquad_sub(s, x, p)?
-  q = biquad_mul(s, t, k1)?
-  t1 = biquad_add(s, q, h0)?
-  term = biquad_mul(s, t1, v2)?
-  biquad_add s 0 term accum?
-  drop(p)
-  p = biquad_mul(s, k0, h1)?
-  t0 = biquad_sub(s, t, p)?
-  drop(q)
-  q = biquad_mul(s, t0, k0)?
-  s1 = biquad_add(s, q, h1)?
-  drop(term)
-  term = biquad_mul(s, s1, v1)?
-  drop(p)
-  p = biquad_add(s, accum, term)?
-  drop(term)
-  term = biquad_mul(s, t0, v0)?
-  out = biquad_add(s, p, term)?
-  h0, h1 = s1, t0
+fn biquad_product_sum s x a y b -> out
+  if s == 0
+    invoke bq_mix_f64 x a y b out ?
+    return
+  invoke bq_mix_f32 x a y b out ?
 
-fn zdf s x a0 a1 a2 m0 m1 m2 factor edit h0 h1 -> out
-  v3 = biquad_sub(s, x, h1)?
-  v1 = product_sum(s, a0, h0, a1, v3)?
-  p = biquad_mul(s, a1, h0)?
-  q = biquad_add(s, h1, p)?
-  drop(p)
-  p = biquad_mul(s, a2, v3)?
-  v2 = biquad_add(s, q, p)?
-  drop(p)
-  p = biquad_mul(s, factor, v1)?
-  next0 = biquad_sub(s, p, h0)?
-  drop(p)
-  p = biquad_mul(s, factor, v2)?
-  next1 = biquad_sub(s, p, h1)?
-  drop(q)
-  q = product_sum(s, m0, x, m1, v1)?
-  tail = biquad_mul(s, m2, v2)?
-  out = biquad_add(s, q, tail)?
-  h0, h1 = next0, next1
+fn biquad_sub s a b -> out
+  if s == 0
+    invoke bq_difference_f64 .. ?
+    return
+  invoke bq_difference_f32 .. ?
+
+# h0..h3 follow FFmpeg's cache order. For direct and transposed realizations
+# the caller supplies negated feedback taps. TDI mixes its updated input dry.
+signature bq_step mode odd_tail x_bits a0_bits a1_bits a2_bits b0_bits b1_bits b2_bits edit h0_bits h1_bits h2_bits h3_bits -> out_bits dry_bits
+static for (p, two_bits) in [(f32, 0x40000000), (f64, 0x4000000000000000)]
+  private fn bq_step_{p}: bq_step
+    let sample a0 a1 a2 b0 b1 b2 h0 h1 h2 h3 y dry next0 next1 next2 next3 t q r two:p
+    static for (bits, value) in [(x_bits, sample), (a0_bits, a0), (a1_bits, a1), (a2_bits, a2), (b0_bits, b0), (b1_bits, b1), (b2_bits, b2), (h0_bits, h0), (h1_bits, h1), (h2_bits, h2), (h3_bits, h3)]
+      invoke biquad_bits_{p} bits value ?
+    dry = sample
+    if mode == 0
+      if odd_tail
+        invoke bq_dot5_{p} sample b0 h0 b1 h1 b2 h2 a1 h3 a2 y ?
+        goto di_history
+      invoke bq_dot5_{p} h1 b2 h0 b1 sample b0 h3 a2 h2 a1 y ?
+      di_history:
+      next1, next0, next3, next2 = h0, sample, h2, y
+      goto four_histories
+    if mode == 1
+      invoke bq_acc2_{p} sample a1 h0 a2 h1 next0 ?
+      invoke bq_dot3_{p} b0 next0 b1 h0 b2 h1 y ?
+      next1 = h0
+      goto two_histories
+    if mode == 2
+      drop dry
+      invoke bq_add_{p} sample h0 dry ?
+      invoke bq_madd_{p} dry a1 h1 next0 ?
+      invoke bq_mul_{p} dry a2 next1 ?
+      invoke bq_madd_{p} dry b1 h3 next2 ?
+      invoke bq_mul_{p} dry b2 next3 ?
+      invoke bq_madd_{p} b0 dry h2 y ?
+      goto four_histories
+    if mode == 3
+      invoke bq_madd_{p} b0 sample h0 y ?
+      invoke bq_mid2_{p} b1 sample h1 a1 y next0 ?
+      invoke bq_dot2_{p} b2 sample a2 y next1 ?
+      goto two_histories
+    if mode == 4
+      invoke bq_submul_{p} sample a2 h0 t ?
+      invoke bq_madd_{p} t a2 h0 q ?
+      invoke bq_mul_{p} q b2 r ?
+      invoke bq_submul_{p} t a1 h1 next1 ?
+      invoke bq_madd_{p} next1 a1 h1 next0 ?
+      drop q
+      invoke bq_acc_{p} r next0 b1 q ?
+      invoke bq_acc_{p} q next1 b0 y ?
+      goto two_histories
+    if mode == 5
+      invoke bq_madd_{p} b2 sample h0 y ?
+      invoke bq_acc_dot_{p} h1 b0 sample a1 h0 next0 ?
+      invoke bq_dot2_{p} b1 sample a2 h0 next1 ?
+      goto two_histories
+    guard mode == 6
+    invoke bq_sub_{p} sample h1 t ?
+    invoke bq_dot2_{p} a0 h0 a1 t q ?
+    invoke bq_acc2_{p} h1 a1 h0 a2 t r ?
+    invoke biquad_bits_{p} two_bits two ?
+    invoke bq_msub_{p} two q h0 next0 ?
+    invoke bq_msub_{p} two r h1 next1 ?
+    invoke bq_dot3_{p} b0 sample b1 q b2 r y ?
+    goto two_histories
+    four_histories:
+    h2_bits = next2.bits
+    h3_bits = next3.bits
+    two_histories:
+    h0_bits = next0.bits
+    h1_bits = next1.bits
+    out_bits = y.bits
+    dry_bits = dry.bits
+
+fn biquad_step s mode odd_tail x_bits a0_bits a1_bits a2_bits b0_bits b1_bits b2_bits edit h0_bits h1_bits h2_bits h3_bits -> out_bits dry_bits
+  if s == 0
+    invoke bq_step_f64 .. ?
+    return
+  invoke bq_step_f32 .. ?

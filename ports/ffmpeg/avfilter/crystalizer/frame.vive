@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource AudioFrame raw:word
+places: word
+places frame:AudioFrame
+
+extern c make_history link = vcr_history
+extern c make_output link input -> raw = vcr_output
+extern c transform link input output level clip = vcr_transform
+extern c free_shell raw = vcr_release
+extern c send_shell link raw -> status = vcr_send
+
+private fn release take frame
+  unpack frame raw
+  free_shell raw either
+
+private fn send link take frame -> status
+  unpack frame raw
+  send_shell .. ?
+
+# Zero intensity implements a disabled interval. The original still clips
+# the output if requested and updates history for the next enabled frame.
+fn crystalizer_frame link input has_history writable disabled level clip oom -> status
+  let original replacement:AudioFrame, raw
+  raw = input
+  pack original raw
+  if !has_history
+    make_history .. else out_of_memory
+  mix = level
+  if disabled
+    mix = 0
+  if writable
+    transform link input input mix clip else invalid_input
+    send link original status ?
+    return
+  make_output .. raw else out_of_memory
+  output = raw
+  pack replacement raw
+  transform link input output mix clip else invalid_both
+  release original either
+  send link replacement status ?
+  return
+  out_of_memory:
+  release original either
+  return oom
+  invalid_both:
+  release replacement either
+  invalid_input:
+  release original either
+  fail
+
+extern c plane job index = vcr_plane
+
+fn crystalizer_slice job planes slice slices
+  start = planes *% slice / slices
+  end = planes *% (slice +% 1) / slices
+  for index in start..end
+    plane .. ?

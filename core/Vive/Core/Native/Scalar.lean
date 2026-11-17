@@ -13,6 +13,19 @@ private def fpBits (p : IEEE.Precision) (value : String) : String :=
 private def fpCast (p : IEEE.Precision) (value : String) : String :=
   (if p == .binary32 then "(float)" else "(double)") ++ value
 
+/-- A hexadecimal floating literal represents every finite IEEE value exactly,
+    including subnormals and signed zero. Keep special payloads as raw bits. -/
+private def fpLiteral (p : IEEE.Precision) (bits : UInt64) : String := Id.run do
+  let n := bits.toNat
+  let frac := n % 2^p.fractionBits
+  let exp := (n / 2^p.fractionBits) % 2^p.exponentBits
+  if exp == p.special then return fpLoad p s!"UINT{p.width}_C({bits})"
+  let sig := if exp == 0 then frac else frac + 2^p.fractionBits
+  let scale := (Int.ofNat (max 1 exp)) - p.bias - Int.ofNat p.fractionBits
+  let suffix := if p == .binary32 then "f" else ""
+  let value := "0x" ++ String.mk (Nat.toDigits 16 sig) ++ s!"p{scale}{suffix}"
+  return if n < 2^(p.width-1) then value else "(-" ++ value ++ ")"
+
 def placeExpression (base : String) (path : PlacePath) : String :=
   path.fieldsRev.foldr (fun field parent => s!"{parent}.f{field}")
     (if path.indirect then "(*" ++ base ++ ")" else base)
@@ -57,8 +70,9 @@ private def truncateSigned (p : IEEE.Precision) (wide : Bool) (x : String) : Lis
 
 /-- Operands and results are IEEE bit patterns. Check integer conversions before
     executing them; the host's rounding mode and sticky exceptions are observable. -/
-def ambientBody (op : AmbientOp) (prototype : String) (operand : Nat → String) : String := Id.run do
+def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : String := Id.run do
   let x := operand 0
+  let mut definition := []
   let (checks, expr) := match op with
     | .fromU32 p => ([s!"  if ({x} > UINT32_MAX) return false;"],
         fpBits p (fpCast p s!"(uint32_t){x}"))
@@ -69,15 +83,30 @@ def ambientBody (op : AmbientOp) (prototype : String) (operand : Nat → String)
     | .convert p q => ([], scalarExpression operand id (.convert p q 0))
     | .binary p fn => ([], scalarExpression operand id (.binary p fn 0 1))
     | .compare p fn => ([], s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})")
-    | .expression p formula => ([], fpBits p (formula.render fun i => fpLoad p (operand i)))
+    | .expression p formula =>
+      ([], fpBits p (formula.render p (fun i => fpLoad p (operand i)) (fpLiteral p)))
+    | .expressionCall p .. =>
+      let inputs := List.range op.inputs.length
+      ([], fpBits p ((symbol ++ "_fp_expr(") ++
+                      String.intercalate ", " (inputs.map fun i => fpLoad p (operand i)) ++ ")"))
     | .fma p => ([], scalarExpression operand id (.fma p 0 1 2))
     | .sqrt p => ([], scalarExpression operand id (.sqrt p 0))
     | .rint p => ([], fpBits p ((if p == IEEE.Precision.binary32 then "rintf(" else "rint(") ++ fpLoad p x ++ ")"))
     | .truncI32 p => truncateSigned p false x
     | .truncI64 p => truncateSigned p true x
   let body := [prototype ++ " {"] ++ checks ++ [s!"  *a{op.inputs.length} = {expr};", "  return true;", "}"]
+  if let .expressionCall p formula policy := op then
+    -- The scalar ABI gives the native compiler the original FP operands and
+    -- keeps the selected expression policy independent of its checked caller.
+    let ty := if p == .binary32 then "float" else "double"
+    let arg := fun (i : Nat) => s!"x{i}"
+    let params := (List.range op.inputs.length).map fun i => ty ++ " " ++ arg i
+    let params := if params.isEmpty then "void" else String.intercalate ", " params
+    let scope := if policy == .strictCall then "VV_IEEE_CONTRACT_" else "VV_IEEE_NATIVE_"
+    definition := [scope ++ "BEGIN", s!"static VV_IEEE_NATIVE_LEAF {ty} {symbol}_fp_expr({params}) " ++ "{",
+                   "  return " ++ formula.render p arg (fpLiteral p) ++ ";", "}", scope ++ "END"]
   if op matches .expression .. then
     return String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
-  return String.intercalate "\n" body
+  return String.intercalate "\n" (definition ++ body)
 
 end Vive.Core.Native

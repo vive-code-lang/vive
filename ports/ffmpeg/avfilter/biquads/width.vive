@@ -1,16 +1,23 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+static for op in [div, mul]
+  private ambient width_body_{op} f64.op
+  private fn width_{op} lhs rhs:f64 -> value:f64
+    invoke width_body_{op} lhs rhs value ?
+
 places: word
 
-extern c sine input -> bits = vbi_sine
-extern c square_root input -> bits = vbi_square_root
-extern c hyperbolic_sine input -> bits = vbi_sinh
+static for op in [sin, sinh, sqrt]
+  private ambient width_math_{op} f64.native_expr op(x0)
+  private fn width_{op} x:f64 -> result:f64
+    invoke width_math_{op} x result ?
 
-# Width options use the native libm sine, hyperbolic sine and square root.
-# The arithmetic between these calls is the original binary64 sequence.
-# quality = 0 produces alpha, quality = 1 the Q used by zero-delay feedback.
+private ambient slope_squared f64.expr (x0 + x1 / x0) * (x1 / x2 - x1) + x3
+private ambient octave_exponent f64.expr x0 * x1 * x2 / x3
+
+# Quality 0 produces alpha. Quality 1 produces the Q used by zero-delay feedback.
 fn biquad_width quality kind angle frequency width gain -> result
-  let raw hyper, w f theta a sinw v denom x one two scale:f64
+  let w f theta a sinw v denom x one two scale:f64
   guard quality <= 1
   fp.from_bits sinw 0
   fp.from_bits w width
@@ -24,57 +31,42 @@ fn biquad_width quality kind angle frequency width gain -> result
     return
   if quality != 0
     guard kind == 2 else kind_q
-  invoke sine angle raw ?
-  fp.from_bits sinw raw
-  drop(raw)
+  sinw = width_sin(theta)?
   kind_q:
   if kind == 3
     if quality != 0 return width
-    denom = two * w
-    v = sinw / denom
+    denom = width_mul(two, w)?
+    v = width_div(sinw, denom)?
     goto emit
   if kind != 1
     guard kind == 5 else check_octave
     fp.from_bits scale 0x408f400000000000
-    w *= scale
+    w = width_mul(w, scale)?
   if quality == 0
-    denom = two * f
-    denom /= w
-    v = sinw / denom
+    denom = width_mul(two, f)?
+    denom = width_div(denom, w)?
+    v = width_div(sinw, denom)?
     goto emit
-  v = f / w
+  v = width_div(f, w)?
   goto emit
   check_octave:
   if kind == 2
     fp.from_bits scale 0x3fd62e42fefa39ef
-    x = scale * w
-    x *= theta
-    x /= sinw
-    raw = x.bits
-    drop(x)
-    invoke hyperbolic_sine raw hyper ?
-    fp.from_bits x hyper
+    invoke octave_exponent scale w theta sinw x ?
+    x = width_sinh(x)?
     if quality == 0
-      v = sinw * x
+      v = width_mul(sinw, x)?
       goto emit
-    denom = two * x
-    v = one / denom
+    denom = width_mul(two, x)?
+    v = width_div(one, denom)?
     goto emit
   guard kind == 4
-  x = one / a
-  x = a + x
-  denom = one / w
-  denom -= one
-  x *= denom
-  x += two
-  raw = x.bits
-  drop(x)
-  invoke square_root raw hyper ?
-  fp.from_bits x hyper
+  invoke slope_squared a one w two x ?
+  x = width_sqrt(x)?
   if quality == 0
-    v = sinw / two
-    v *= x
+    v = width_div(sinw, two)?
+    v = width_mul(v, x)?
     goto emit
-  v = one / x
+  v = width_div(one, x)?
   emit:
   result = v.bits

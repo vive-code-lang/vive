@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavfilter/af_biquads.c. Filter, width and transform numbers are
+# the native option enums. Tap arrays contain three native-endian samples.
+# Filter order is raw biquad, equalizer, bass, treble, bandpass, bandreject,
+# allpass, highpass, lowpass, lowshelf, highshelf and tiltshelf.
+import width.vive
+import setup.vive
+import pass.vive
+import shelf.vive
+import transform.vive
+import user_taps.vive
+import frames.vive
+
+places: word
+places a b a32 b32:mutbytes
+places input_a input_b:bytes
+
+extern c set_bypass link flag = vbi_set_bypass
+extern c warn_frequency link = vbi_warn_frequency
+extern c trace_taps link a0 a1 a2 b0 b1 b2 = vbi_trace_taps
+extern c set_format link = vbi_set_format
+
+static for operation in [sin, cos, tan, exp, sqrt]
+  private ambient native_{operation} f64.native_expr operation(x0)
+  private fn config_{operation} input -> result
+    let source value:f64
+    fp.from_bits source input
+    invoke native_{operation} source value ?
+    result = value.bits
+
+# FFmpeg's ff_exp10 computes exp2(log2(10) * x).
+private ambient db_gain f64.native_expr exp2(bits(0x400a934f0979a371) * (x0 / x1))
+private ambient config_product f64.mul
+private ambient config_divide f64.div
+private ambient phase_ratio f64.native_expr x0 * x1 / x2
+private ambient low_shelf_phase f64.native_expr -sin(x0 / bits(0x4000000000000000) - bits(0x3fe921fb54442d18)) / sin(x0 / bits(0x4000000000000000) + bits(0x3fe921fb54442d18))
+private ambient high_shelf_phase f64.native_expr sin(x0 / bits(0x4000000000000000) - bits(0x3fe921fb54442d18)) / sin(x0 / bits(0x4000000000000000) + bits(0x3fe921fb54442d18))
+
+static for (name, op) in [(product_bits, config_product), (quotient_bits, config_divide)]
+  private fn name lhs rhs -> value
+    let x y z:f64
+    fp.from_bits x lhs
+    fp.from_bits y rhs
+    invoke op x y z ?
+    value = z.bits
+
+private fn angle_bits factor frequency rate -> value
+  let scale hz sr result:f64
+  fp.from_bits scale factor
+  fp.from_bits hz frequency
+  fp.from_bits sr rate
+  invoke phase_ratio scale hz sr result ?
+  value = result.bits
+
+private fn gain_for db divisor -> value
+  let x d linear:f64
+  fp.from_bits x db
+  fp.from_bits d divisor
+  invoke db_gain x d linear ?
+  value = linear.bits
+
+# Keep each signed sine ratio in a single native expression. The target
+# compiler can then choose where to apply the low shelf's negative sign.
+private fn shelf_ro angle high -> ro
+  let theta value:f64
+  fp.from_bits theta angle
+  if high
+    invoke high_shelf_phase theta value ?
+  else
+    invoke low_shelf_phase theta value ?
+  ro = value.bits
+
+private fn shelf_direction kind -> high
+  if kind == 3 || kind == 10 return 1
+  return 0
+
+private fn shelf_direct edit a b, kind poles angle db gain alpha big
+  high = shelf_direction(kind)?
+  if poles == 1
+    linear = gain_for(db, 0x4034000000000000)?
+    ro = shelf_ro(angle, high)?
+    biquad_shelf_one(edit a, edit b, high, linear, ro, big)?
+    return
+  cosine = config_cos(angle)?
+  if kind == 2 || kind == 3
+    beta = biquad_shelf_beta(gain)?
+  else
+    root = config_sqrt(gain)?
+    beta = product_bits(0x4000000000000000, root)?
+  biquad_shelf_two(edit a, edit b, high, gain, cosine, beta, alpha, big)?
+
+private fn direct_taps input_a input_b edit a b, kind width_kind poles csg order angle frequency width db gain big
+  if !kind
+    biquad_user_taps(input_a, input_b, edit a, edit b)?
+    return
+  alpha = biquad_width(0, width_kind, angle, frequency, width, gain)?
+  if kind == 1
+    cosine = config_cos(angle)?
+    biquad_equalizer_coefficients(edit a, edit b, cosine, alpha, gain, big)?
+    return
+  if kind == 2 || kind == 3 || kind >= 9
+    shelf_direct(edit a, edit b, kind, poles, angle, db, gain, alpha, big)?
+    return
+  if kind == 4 || kind == 5
+    cosine = config_cos(angle)?
+    shape = csg
+    if kind == 5
+      shape = 2
+    sine = 0
+    if shape == 1
+      sine = config_sin(angle)?
+    biquad_band_coefficients(edit a, edit b, shape, cosine, sine, alpha, big)?
+    return
+  if kind == 6
+    if order == 1
+      half = quotient_bits(angle, 0x4000000000000000)?
+      trig = config_tan(half)?
+    else
+      trig = config_cos(angle)?
+    biquad_allpass_coefficients(edit a, edit b, order, trig, alpha, big)?
+    return
+  # The high- and low-pass enums follow the all-pass enum.
+  high = if kind == 7 then 1 else 0
+  if poles == 1
+    negative = angle ^ 0x8000000000000000
+    trig = config_exp(negative)?
+  else
+    trig = config_cos(angle)?
+  biquad_pass_coefficients(edit a, edit b, high, poles, trig, alpha, big)?
+
+private fn log_taps link:word, a b:bytes, big:word
+  static for (storage, p, name) in [(a, 0, a0), (a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
+    name = storage.u64(big)[p]?
+  trace_taps .. ?
+
+# Zero-delay feedback has its own coefficient basis. Its width conversion
+# uses the original dB gain even when the direct tilt filter doubled it.
+private fn zdf_taps_for input_a input_b edit a b, kind width_kind csg angle frequency width db rate big
+  if !kind
+    biquad_user_taps(input_a, input_b, edit a, edit b)?
+    return
+  gain = gain_for(db, 0x4044000000000000)?
+  quality = biquad_width(1, width_kind, angle, frequency, width, gain)?
+  phase = angle_bits(0x400921fb54442d18, frequency, rate)?
+  tangent = config_tan(phase)?
+  if kind == 1
+    biquad_equalizer_zdf(edit a, edit b, tangent, quality, gain, big)?
+    return
+  if kind == 2 || kind == 3 || kind >= 9
+    shape = shelf_direction(kind)?
+    if kind == 11
+      shape = 2
+      gain = gain_for(db, 0x4034000000000000)?
+    root = config_sqrt(gain)?
+    biquad_shelf_zdf(edit a, edit b, shape, tangent, root, quality, gain, big)?
+    return
+  if kind == 4
+    shape = if csg then 3 else 2
+  else if kind == 5
+    shape = 4
+  else if kind == 6
+    shape = 5
+  else
+    shape = if kind == 7 then 1 else 0
+  biquad_pass_zdf(edit a, edit b, shape, tangent, quality, big)?
+
+fn biquad_configure input_a input_b edit a b a32 b32, link reset kind width_kind poles csg mode normalize order block rate frequency width gain_db big invalid no_mem -> why
+  angle = angle_bits(0x401921fb54442d18, frequency, rate)?
+  outcome = 0
+  if kind
+    outcome = biquad_frequency(angle, width, reset)?
+  if outcome == 1
+    set_bypass link 1 ?
+    warn_frequency link ?
+    return 0
+  set_bypass link 0 ?
+  if outcome == 2 return invalid
+  db = gain_db
+  if kind == 11
+    db = product_bits(gain_db, 0x4000000000000000)?
+  gain = gain_for(db, 0x4044000000000000)?
+  direct_taps(input_a, input_b, edit a, edit b, kind, width_kind, poles, csg, order, angle, frequency, width, db, gain, big)?
+  log_taps link a b big ?
+  biquad_normalize(edit a, edit b, normalize, big)?
+  if kind == 11
+    biquad_tilt_gain(edit b, gain, big)?
+  code = biquad_storage(link, reset, block, 32, no_mem)?
+  if code return code
+  set_format link ?
+  if mode == 4 || mode == 5
+    biquad_transform(edit a, edit b, mode, big)?
+  if mode == 6
+    zdf_taps_for(input_a, input_b, edit a, edit b, kind, width_kind, csg, angle, frequency, width, gain_db, rate, big)?
+  biquad_taps_f32(a, edit a32, big)?
+  biquad_taps_f32(b, edit b32, big)?
+  return 0

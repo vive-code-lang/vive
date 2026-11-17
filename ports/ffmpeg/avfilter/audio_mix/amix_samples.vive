@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's weighted audio mixer, Copyright (c) 2012 Justin Ruggles.
+places: word
+arithmetic wrapping
+
+private ambient gain64 f64.from_f32
+private ambient from_uint f32.from_u32
+private ambient ratio f32.div
+private ambient weight_ratio f32.native_expr x0 / select(x1 >= bits(0), x1, -x1)
+private ambient add_weight f32.native_expr x0 + select(x1 >= bits(0), x1, -x1)
+private ambient above f32.gt
+private ambient nonnegative f32.ge
+private ambient decay f32.native_expr x0 - ((x1 / select(x2 >= bits(0), x2, -x2)) / x3) * x4 / (x5 * x6)
+
+private fn single bits -> x:f32
+  fp.from_bits x bits ?
+
+private fn double bits -> x:f64
+  fp.from_bits x bits
+
+private fn gain32 edit gain:f32 -> x:f32 = gain
+
+static for (kind, layout, width, unpack, widen) in [
+  (f32, u32, 4, single, gain32),
+  (f64, u64, 8, double, gain64)
+]
+  private ambient fused_{kind} kind.fma
+  private ambient split_{kind} kind.expr x2 + x0 * x1
+
+  private fn accumulate_{kind} src:bytes edit dst:mutbytes big, edit factor:f32, fused
+    let x y weight mixed:kind
+    invoke widen factor weight ?
+    at = 0
+    while at < dst.len
+      bits = src.layout(big)[at]?
+      unpack bits x ?
+      bits = dst.layout(big)[at]?
+      unpack bits y ?
+      if fused
+        invoke fused_{kind} x weight y mixed ?
+      else
+        invoke split_{kind} x weight y mixed ?
+      dst.layout(big)[at] = mixed.bits
+      drop x, y, mixed
+      at += width
+
+fn amix_accumulate src:bytes edit dst:mutbytes width big scale fused
+  let factor:f32
+  fp.from_bits factor scale ?
+  guard src.len == dst.len
+  if width == 4
+    guard dst.len & 3 == 0
+    accumulate_f32 .. ?
+    return
+  guard width == 8, dst.len & 7 == 0
+  accumulate_f64 .. ?
+
+fn amix_reset_scales weights:bytes edit norms:mutbytes sum_bits big
+  let total w initial:f32
+  fp.from_bits total sum_bits ?
+  guard weights.len == norms.len, weights.len & 3 == 0
+  at = 0
+  while at < weights.len
+    raw = weights.u32(big)[at]?
+    fp.from_bits w raw ?
+    invoke weight_ratio total w initial ?
+    norms.u32(big)[at] = initial.bits
+    drop initial
+    at += 4
+
+fn amix_scales state weights:bytes edit norms scales:mutbytes sum_bits dropout_bits rate samples normalize big
+  let update keep positive keep_sign bits, active total w norm next target seconds timebase frames inputs zero one:f32
+  guard norms.len == weights.len, scales.len == weights.len, weights.len & 3 == 0
+  guard state.len == weights.len >> 2
+  fp.from_bits total sum_bits ?
+  fp.from_bits seconds dropout_bits ?
+  count = state.len
+  fp.from_bits zero 0 ?
+  fp.from_bits one 0x3f800000 ?
+  active = zero
+  for i in 0..count
+    if state[i]? & 1
+      raw = weights.u32(big)[i * 4]?
+      fp.from_bits w raw ?
+      invoke add_weight active w next ?
+      active = next
+      drop next
+  for i in 0..count
+    offset = i * 4
+    if state[i]? & 1
+      raw = weights.u32(big)[offset]?
+      fp.from_bits w raw ?
+      current = norms.u32(big)[offset]?
+      fp.from_bits norm current ?
+      invoke weight_ratio active w target ?
+      invoke above norm target update ?
+      if update
+        invoke from_uint rate timebase ?
+        invoke from_uint samples frames ?
+        invoke from_uint count inputs ?
+        invoke decay norm total w inputs frames seconds timebase next ?
+        invoke above next target keep ?
+        norm = target
+        if keep
+          norm = next
+        norms.u32(big)[offset] = norm.bits
+        drop next, keep, timebase, frames, inputs
+      drop target, update
+      fp.from_bits w raw ?
+      if normalize
+        invoke ratio one norm next ?
+        bits = next.bits
+        invoke above w zero positive ?
+        if !positive
+          bits ^= 0x80000000
+        drop next, positive
+      else
+        # FFABS is x >= 0 ? x : -x and preserves negative zero.
+        invoke nonnegative w zero keep_sign ?
+        bits = raw
+        if !keep_sign
+          bits ^= 0x80000000
+        drop keep_sign
+      scales.u32(big)[offset] = bits
+    else
+      scales.u32(big)[offset] = 0

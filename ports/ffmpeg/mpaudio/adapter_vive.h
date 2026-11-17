@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+bool vive_mpa_valid_header(uint64_t header);
+bool vive_mpa_header_fields(uint64_t header, uint8_t *, size_t, uint64_t *frame_bytes);
 bool vive_mpa_header(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *frame_bytes);
 bool vive_mp3_side_info(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *main_offset, uint64_t *backstep);
 bool vive_mp3_scalefactor_bits(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *bits);
@@ -18,8 +20,9 @@ bool vive_mp3_exponents(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, ui
 bool vive_mp3_requant_fixed(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
                             const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
                             uint8_t *, size_t, uint64_t, uint64_t, uint64_t *samples);
-bool vive_mp3_stereo_fixed(uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t, uint64_t,
+typedef bool ViveMp3Stereo(uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t, uint64_t,
                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *lines);
+extern ViveMp3Stereo vive_mp3_stereo_fixed, vive_mp3_stereo_float;
 bool vive_mp3_imdct_fixed(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t,
                          uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *bands);
 bool vive_mp3_synth_fixed(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
