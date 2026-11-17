@@ -84,9 +84,7 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
     slice.read(window, part, 0, u64be) else held
     drop(part)
     return
-  value = 0
-  i = 0
-  shift = 56
+  value, i, shift = 0, 0, 56
   while i < width
     octet_at(part, i, byte) else held
     byte <<= shift
@@ -276,8 +274,7 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   guard offset <= cap, size <= (cap - offset) else refused
   byte_vector_slice(vec, 0, size, part)?
   whole = size & 0xfffffffffffffff8
-  i = 0
-  pos = offset
+  i, pos = 0, offset
   on fail goto held
   while i < whole
     slice.read(byte, part, i, u64be) ?
@@ -368,8 +365,7 @@ fn byte_vector_append_word(edit vec, val wire count)
   if count != 0
     byte_vector_reserve(edit vec, count)?
     unpack(vec, data, cap)
-    remaining = count
-    value = wire
+    remaining, value = count, wire
     repeat
       raw = value >> 56
       u8.from_word(byte, raw) else restore
@@ -397,8 +393,7 @@ fn byte_vector_insert_word(edit vec, val at wire count)
   unpack(vec, data, cap)
   dest = at +% count
   buffer.copy_within(data, at, n, dest) else restore
-  pos = at
-  value = wire
+  pos, value = at, wire
   repeat
     raw = value >> 56
     u8.from_word(byte, raw) else restore

@@ -9,8 +9,7 @@ arithmetic wrapping
 
 fn deque_init<T>(?deq:Deque<T>, cap) -> deq
   let cells:slots<T>, head, size
-  head = 0
-  size = 0
+  head, size = 0, 0
   guard cap == 0 -> allocate, first
   first:
   size = 1
@@ -76,8 +75,7 @@ private fn deque_reallocate<T>(edit cells, edit head cap next, exact)
   cap = next
 
 private fn deque_grow<T>(edit cells, edit head cap)
-  next = cap
-  exact = 0
+  next, exact = cap, 0
   deque_next_capacity(edit next)?
   deque_reallocate(..) ?
 
@@ -417,14 +415,11 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
   ref.cmp(order, item, key)
   drop(item)
   guard order < limit else left
-  base = 0
-  offset = first
+  base, offset = 0, first
   size = len -% first
   goto start
   left:
-  base = head
-  offset = 0
-  size = first
+  base, offset, size = head, 0, first
   start:
   pos = base
   if size != 0
@@ -695,9 +690,7 @@ fn deque_insert<T>(edit deq, index, take item) ! item
       goto shift
     select.eq(head, head, 0, cap, head)
     head -= 1
-    hole = head
-    count = index
-    step = 1
+    hole, count, step = head, index, 1
     shift:
     deque_shift_hole(..) either
     slots.put(cells, hole, item) ?
@@ -735,8 +728,7 @@ fn deque_filter<T>(take deq) -> scan ! deq
   mask = cells.capacity
   mask -= 1
   left = cells.len
-  read = head
-  write = head
+  read, write = head, head
   pack(scan, ..)
 
 # Read an original without taking it out of its resident ring slot.
@@ -825,10 +817,7 @@ fn deque_drain<T>(take deq, first stop) -> drain ! deq
   with move deq as ..
     len = cells.len
     guard first <= stop, stop <= len
-    a = first
-    b = stop
-    front = first
-    back = stop
+    a, b, front, back = first, stop, first, stop
     pack(drain, .., a, b, front, back)
 
 fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size
@@ -886,8 +875,7 @@ fn deque_drain_finish_empty<T>(take drain) -> deq ! drain
       goto next
     source = head + stop
     dest = head + start
-    count = suffix
-    step = 1
+    count, step = suffix, 1
     next:
     guard count != 0 else done
     move:
@@ -924,9 +912,7 @@ fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
   size = cap - start
   size = min(len, size)
   back = len - size
-  offset = 0
-  found = 0
-  base = start
+  offset, found, base = 0, 0, start
   pack(scan, ..)
 
 arithmetic checked
@@ -935,8 +921,7 @@ fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, i
   let cells:ref<slots<T>>
   with move scan as ..
     if back != 0
-      middle = 0
-      remaining = size
+      middle, remaining = 0, size
       goto read
     if size != 0
       half = size >> 1
@@ -960,17 +945,10 @@ fn deque_search_answer<T>(data, take pending, order) -> scan:DequeSearch<T>@data
   found = 0
   if back != 0
     if order == 1
-      offset = remaining
-      start = 0
-      base = 0
-      remaining = 0
-      found = 1
+      offset, start, base, remaining, found = remaining, 0, 0, 0, 1
       goto selected
     guard order == 0 else selected
-    offset = remaining
-    start = 0
-    base = 0
-    remaining = back
+    offset, start, base, remaining = remaining, 0, 0, back
     selected:
     back = 0
     goto ready

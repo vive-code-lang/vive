@@ -1,7 +1,6 @@
 # Reverse the low 16 bits of a word.
 fn bits_reverse16(edit value:word)
-  rev = 0
-  rest = value
+  rev, rest = 0, value
   for i in 0..16
     rev = (rev *% 2) | (rest & 1)
     rest >>= 1

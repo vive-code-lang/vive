@@ -104,8 +104,7 @@ private fn list_insert_between<T>(edit entries, edit links, edit first last top 
       list_storage(.., next) ?
     node = top + 1
     goto attach
-  node = free
-  direction = 1
+  node, direction = free, 1
   list_neighbor(.., next_free) ?
   attach:
   list_connect(.., node) ?
@@ -196,14 +195,10 @@ fn list_cursor_insert<T>(edit cur, take item, before) ! item
       select.eq(right, before, 0, first, 0)
       goto attach
     if before == 0
-      left = node
-      right = 0
-      direction = 1
+      left, right, direction = node, 0, 1
       list_neighbor(.., right) else refused
       goto attach
-    right = node
-    left = 0
-    direction = 0
+    right, left, direction = node, 0, 0
     list_neighbor(.., left) else refused
     attach:
     list_insert_between(..) else refused
@@ -380,9 +375,7 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
   let order, needle candidate:ref<K>
   with edit list as ..
     needle = &query
-    node = first
-    direction = 1
-    next = 0
+    node, direction, next = first, 1, 0
     again:
     if node != 0
       index = node -% 1
@@ -492,8 +485,7 @@ resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
 fn list_iter_mut<T>(take list) -> iter ! list
   unpack(list, ..)
   left = entries.len
-  front = first
-  back = last
+  front, back = first, last
   pack(list, ..)
   pack(iter, ..)
 

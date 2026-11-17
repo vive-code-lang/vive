@@ -16,9 +16,7 @@ private fn chunks_new<T>(edit data, width reverse) -> iter:SliceChunks<T>@data
   divmod(count, short, stop, width) ?
   select.eq(extra, short, 0, 0, 1)
   count +%= extra
-  front = 0
-  size = width
-  direction = reverse
+  front, size, direction = 0, width, reverse
   pack(iter, .., size, short, count, direction)
 
 private fn chunks_exact_new<T>(edit data, width reverse) -> iter
@@ -27,8 +25,7 @@ private fn chunks_exact_new<T>(edit data, width reverse) -> iter
   select.eq(front, reverse, 0, 0, remainder)
   stop = n -% remainder
   select.eq(stop, reverse, 0, stop, n)
-  size = width
-  direction = reverse
+  size, direction = width, reverse
   pack(iter, .., size, remainder, count, direction)
 
 # A next_back call consumes the outstanding short chunk first. A next call

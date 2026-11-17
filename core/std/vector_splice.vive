@@ -22,8 +22,7 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   enough:
   guard added < removed -> original, exchange
   original:
-  cut = first
-  end = stop
+  cut, end = first, stop
   vector_drain(vec, cut, end, drain)?
   mode = 1
   pack(splice, drain, replacement, cut, mode)

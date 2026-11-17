@@ -82,8 +82,7 @@ private fn utf8_window(val window room) -> used ! used, error:word
   consumed = 1
   guard lead < 194 -> malformed, lead_ok
   lead_ok:
-  low = 128
-  high = 191
+  low, high = 128, 191
   if lead < 224
     width = 2
     # Eight bytes can contain four complete two-byte scalars.
@@ -153,9 +152,7 @@ arithmetic wrapping
 private fn borrowed_prefix(src, val pos end room) -> window
   if 8 <= room
     return src.u64be[pos]
-  i = pos
-  shift = 56
-  acc = 0
+  i, shift, acc = pos, 56, 0
   next:
   byte = src[i]
   byte <<= shift
@@ -539,8 +536,7 @@ fn utf8_string_get_mut(take text, val lo, val hi) -> view ! text
   ref.local(root, text)
   if try string_boundary_range(root, lo, hi)
     drop(root)
-    first = lo
-    stop = hi
+    first, stop = lo, hi
     pack(view, ..)
     return
   drop(root)

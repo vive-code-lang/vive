@@ -15,8 +15,7 @@ fn set_init<K>(?set:HashSet<K>, reserve) -> set
   cap = 0
   invoke chained_capacity_for(cap, reserve) ?
   chained_storage(cells, meta, cap, mask)?
-  top = 0
-  free = 0
+  top, free = 0, 0
   pack(set, ..)
   return
 
@@ -58,8 +57,7 @@ fn set_clear<K>(edit set)
   if live != 0
     sparse_clear(cells) either
     set_zero_heads(..) else broken
-  top = 0
-  free = 0
+  top, free = 0, 0
   pack(set, ..)
   return
   broken:
@@ -112,8 +110,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   if next_cap != cap
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask + 1
-    i = 0
-    out = 0
+    i, out = 0, 0
     on fail goto broken
     while i < top
       if try slots.take(cells, i, key)
@@ -131,9 +128,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
     drop(meta)
     move(fresh, cells)
     move(nextmeta, meta)
-    mask = newmask
-    top = out
-    free = 0
+    mask, top, free = newmask, out, 0
   return
   refused:
   fail
@@ -412,8 +407,7 @@ private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K>
 private fn set_algebra_open<K>(take left right, mode) -> iter ! left right
   let cur:HashSetCursor<K>
   set_cursor(left, cur)?
-  copy = mode
-  phase = 0
+  copy, phase = mode, 0
   pack(iter, cur, right, copy, phase)
 
 private fn set_visit_in<K>(edit item:HashSetVisit<K>, edit other:HashSet<K>) -> found
@@ -669,8 +663,7 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
     guard left == 0 else pending
     if initial != 0
       set_zero_heads(..) else pending
-    top = 0
-    free = 0
+    top, free = 0, 0
     pack(set, ..)
     return
     pending:

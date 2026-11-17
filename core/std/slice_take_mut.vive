@@ -19,8 +19,7 @@ fn slice_take_mut_range<T>(take data, val first end) -> cursor ! data
   let bounds:SliceTakeBounds
   n = data.len
   guard end >= first, n >= end
-  lo = first
-  hi = end
+  lo, hi = first, end
   pack(bounds, lo, hi)
   pack(cursor, ..)
 

@@ -13,8 +13,7 @@ fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
   guard first <= stop, stop <= len
   count = stop -% first
   invoke vector_reserve(vec, count) ?
-  pos = first
-  end = stop
+  pos, end = first, stop
   pack(edit, vec, pos, end)
   return
 

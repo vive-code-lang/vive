@@ -21,8 +21,7 @@ fn map_init(%Map.empty) -> %Map
 
 fn map_with_capacity(%Map.capacity) -> %Map
   # A group holds eight pairs; reserve at most six elements per group on average.
-  group = 1
-  tmp = 6
+  group, tmp = 1, 6
   while !(key <= tmp)
     guard group < 72057594037927936 else refused
     group = group *% 2
@@ -121,8 +120,7 @@ private fn map_grow cold(%Map)
   guard mask < 72057594037927935 else failed
   tmp = mask +% 1
   tmp *%= 36
-  saved_hash = hash
-  saved_value = value
+  saved_hash, saved_value = hash, value
   move(data, old)
   alloc(data, tmp) else restore
   mask *%= 2
@@ -152,16 +150,14 @@ private fn map_grow cold(%Map)
     scan +%= 1
     goto group_loop
   release(old)
-  hash = saved_hash
-  value = saved_value
+  hash, value = saved_hash, saved_value
   return
   discard:
   mask >>= 1
   release(data)
   restore:
   move(old, data)
-  hash = saved_hash
-  value = saved_value
+  hash, value = saved_hash, saved_value
   failed:
   fail
 

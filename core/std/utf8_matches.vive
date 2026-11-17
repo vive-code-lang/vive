@@ -55,8 +55,7 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
       base = start +% width
       select.eq(pos, direction, 0, base, pos)
       goto ready
-    start = pos
-    stop = pos
+    start, stop = pos, pos
     invoke utf8_str_step_boundary(text, hay, pos, direction, boundary) else final
     pos = boundary
     goto emit

@@ -9,15 +9,11 @@ places: word
 
 private fn chunk_bounds(n width reverse exact) -> bounds:ChunkBounds, remainder length
   divmod(count, short, n, width) ?
-  size = width
-  direction = reverse
-  front = 0
-  stop = n
+  size, direction, front, stop = width, reverse, 0, n
   if !exact
     select.eq(extra, short, 0, 0, 1)
     count +%= extra
-    remainder = n
-    length = 0
+    remainder, length = n, 0
     goto finish
   length = short
   remainder = n -% short

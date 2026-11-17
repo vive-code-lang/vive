@@ -40,9 +40,7 @@ fn bits_read: bits_signature
   guard width <= 64
   room = 0xffffffffffffffff -% width
   guard pos <= room
-  cur = pos
-  acc = 0
-  left = width
+  cur, acc, left = pos, 0, width
   if left != 0
     # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
     at = pos >> 3
@@ -170,8 +168,7 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
 fn bits_unary_bounded(src, edit pos, maximum) -> value
-  cur = pos
-  zeros = 0
+  cur, zeros = pos, 0
   bits_unary_continue(src, cur, ..) ?
   guard ready == 1
   pos = cur

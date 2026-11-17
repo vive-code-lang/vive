@@ -22,9 +22,7 @@ fn ascii_skip_space(src, at, edit next)
 private fn ascii_scan_uint(src, at limit saturate) -> next value overflow
   size = src.len
   divmod(max_prefix, last_digit, limit, 10) ?
-  pos = at
-  n = 0
-  large = 0
+  pos, n, large = at, 0, 0
   loop:
   guard pos < size else finish
   digit = (src.u8[pos]) - 48
@@ -35,8 +33,7 @@ private fn ascii_scan_uint(src, at limit saturate) -> next value overflow
   goto advance
   clamp:
   if saturate != 0
-    n = limit
-    large = 1
+    n, large = limit, 1
     advance:
     pos += 1
     goto loop
@@ -74,8 +71,7 @@ fn ascii_decimal(text:bytes, limit) -> value
 
 # Decimal width includes the single digit for zero.
 fn ascii_decimal_width(value) -> digits
-  digits = 0
-  remaining = value
+  digits, remaining = 0, value
   repeat
     digits += 1
     remaining /= 10

@@ -10,8 +10,7 @@ places: word
 fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
   n = src.len
   guard start <= n
-  pos = start
-  negative = 0
+  pos, negative = start, 0
   ascii_skip_space(src, start, edit pos)?
   bytes.load(c, src, pos) else empty
   if c == 45

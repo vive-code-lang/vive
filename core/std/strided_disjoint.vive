@@ -29,10 +29,7 @@ fn byte_rows_relation(left lwidth lrows lpitch right rwidth rrows rpitch) -> kin
   lend = grid_end(left, lwidth, lrows, lpitch)?
   rend = grid_end(right, rwidth, rrows, rpitch)?
   guard lend > right, rend > left else separate
-  a = left
-  b = right
-  an = lrows
-  bn = rrows
+  a, b, an, bn = left, right, lrows, rrows
   row:
   if a <= b
     end = a + lwidth

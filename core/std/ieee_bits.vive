@@ -37,8 +37,7 @@ fn f64_bits_ge(left right) -> yes
 # final one to three bytes, which cannot contribute an arithmetic operand.
 fn f32_view_finite(data:bytes)
   end = data.len & 0xfffffffffffffffc
-  i = 0
-  any = 0
+  i, any = 0, 0
   while i < end
     bits = data.u32le[i]
     bits &= 0x7f800000

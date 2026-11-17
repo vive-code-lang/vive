@@ -470,8 +470,7 @@ private fn set_algebra_open<K>(edit a b, request) -> cursor
   btree_set_read_len(b, m)?
   set_algebra_mode(..) ?
   if mode < 4
-    left_active = 1
-    right_active = 1
+    left_active, right_active = 1, 1
     goto start
   right_active = mode == 5
   select.eq(left_active, mode, 5, 0, 1)
@@ -500,9 +499,7 @@ fn btree_set_algebra_try_clone<K>(edit a b, edit cursor) -> copy:BTreeSetAlgebra
     set_side_try_clone(a, left, l) else refused
     set_side_try_clone(b, right, r) else bad_left
     copied:
-    kind = mode
-    x = n
-    y = m
+    kind, x, y = mode, n, m
     pack(copy, l, r, kind, x, y)
     return
     bad_left:
@@ -540,12 +537,10 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
       upper = n
       goto done
       left_bound:
-      lower = 0
-      upper = n
+      lower, upper = 0, n
       goto done
       right_bound:
-      lower = 0
-      upper = m
+      lower, upper = 0, m
       goto done
       only_left:
       lower = n
@@ -554,11 +549,9 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
       upper = lower
       goto done
       single:
-      lower = 1
-      upper = 1
+      lower, upper = 1, 1
       goto done
-    lower = 0
-    upper = 0
+    lower, upper = 0, 0
     done:
 
 # Compare the pending residents without consuming either. 0/1/2 are the

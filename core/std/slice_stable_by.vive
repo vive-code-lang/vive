@@ -14,8 +14,7 @@ places data:slice<T>
 # An upper bound retains earlier equal residents on the left of the merge.
 private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper) -> cut
   let order
-  lo = first
-  hi = end
+  lo, hi = first, end
   next:
   guard lo < hi else done
   mid = lo +% (hi -% lo >> 1)
@@ -33,8 +32,7 @@ private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper)
   cut = lo
 
 private fn stable_reverse_run<T>(edit child, val first end)
-  lo = first
-  hi = end
+  lo, hi = first, end
   next:
   guard lo < hi else done
   hi -%= 1
@@ -143,9 +141,7 @@ private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop ba
 # left input first. No element moves while comparison can still refuse.
 private fn stable_merge_indices<P,T>(edit data, edit policy, edit src dst:owner, val first middle end)
   let order
-  i = first
-  j = middle
-  out = first
+  i, j, out = first, middle, first
   next:
   if i < middle
     if j < end
@@ -426,8 +422,7 @@ private fn cached_word_indices(edit keys) -> p
   size = bins + 256
   seed = cached_word_at(edit keys, 0)?
   owner.new(p, size) ?
-  i = 0
-  variation = 0
+  i, variation = 0, 0
   on fail goto release
   while i < n
     owner.store(p, i, i) ?
@@ -436,9 +431,7 @@ private fn cached_word_indices(edit keys) -> p
     drop(key)
     variation |= differing
     i += 1
-  src = 0
-  dst = n
-  shift = 0
+  src, dst, shift = 0, n, 0
   while shift < 64
     digit = variation >> shift
     digit &= 255
@@ -460,8 +453,7 @@ private fn cached_word_indices(edit keys) -> p
         count += 1
         owner.store(p, bucket, count) ?
         i += 1
-      digit = 0
-      prefix = 0
+      digit, prefix = 0, 0
       repeat
         bucket = bins + digit
         owner.load(count, p, bucket) ?
@@ -484,8 +476,7 @@ private fn cached_word_indices(edit keys) -> p
         prefix += 1
         owner.store(p, bucket, prefix) ?
         i += 1
-      at = dst
-      dst = src
+      at, dst = dst, src
       src = at
     shift += 8
   if src != 0
@@ -530,9 +521,7 @@ private fn cached_word_run(edit keys, val first n) -> stop reverse
 private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_reverse) -> p
   let a b
   owner.new(p, n) ?
-  i = 0
-  j = 0
-  at = 0
+  i, j, at = 0, 0, 0
   end_left = middle - 1
   end_right = n - 1
   width = n - middle

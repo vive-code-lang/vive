@@ -18,10 +18,7 @@ private fn split_mut_open<P,T,D>(take data, take policy, limit reverse inclusive
   let bounds:MutableSplitBounds
   first = 0
   end = data.len
-  left = limit
-  rev = reverse
-  incl = inclusive
-  cap = capped
+  left, rev, incl, cap = limit, reverse, inclusive, capped
   pack(bounds, .., rev, incl, cap)
   pack(iter, ..)
 
@@ -99,9 +96,7 @@ private fn split_mut_take<P,T>(edit data, edit policy, edit bounds:MutableSplitB
     select.eq(end, back, 0, end, cut)
     goto done
     whole:
-    start = first
-    size = span
-    left = 0
+    start, size, left = first, span, 0
     done:
     return
     held:

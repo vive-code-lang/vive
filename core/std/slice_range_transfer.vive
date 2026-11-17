@@ -56,8 +56,7 @@ fn vector_swap_disjoint_slices<T>(edit vec, a b c d)
   if count != 0
     if b > c
       guard d <= a
-    i = a
-    j = c
+    i, j = a, c
     repeat
       buffer.swap(vec, i, j) ?
       i += 1

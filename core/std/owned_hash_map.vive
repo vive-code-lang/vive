@@ -414,8 +414,7 @@ type HashMapIter<K,V> = HashMapProjection<K,V,MapKeyValues>
 
 private fn hm_iter<K,V,M>(edit map:ref<HashMap<K,V>>) -> iter
   left = map.cells.len
-  next_group = 0
-  ready = 0
+  next_group, ready = 0, 0
   pack(iter, ..)
 
 fn map_projection_len<K,V,M>(map:ref<HashMap<K,V>>, edit iter) -> n

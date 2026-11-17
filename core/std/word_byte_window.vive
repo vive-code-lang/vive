@@ -14,8 +14,7 @@ fn word_byte_window(edit words, val logical first count) -> view
   select.eq(extra, tail, 0, 0, 1)
   needed +%= extra
   guard needed <= initialized, first <= logical, count <= (logical -% first)
-  start = first
-  size = count
+  start, size = first, count
   pack(view, start, size)
 
 fn word_byte_window_len(words, edit view) -> size
@@ -25,8 +24,7 @@ fn word_byte_window_len(words, edit view) -> size
 # The child remains anchored to the original slice after the parent is dropped.
 fn word_byte_window_sub(words, edit view, val first count) -> child:WordByteWindow@words
   unpack(view, base, length)
-  start = base
-  size = length
+  start, size = base, length
   pack(view, base, length)
   guard first <= size, count <= (size -% first)
   base = start +% first
@@ -43,8 +41,7 @@ private fn window_word(edit words, val slot) -> value
 # trailing bits, even when the backing buffer retains more initialized data.
 fn word_byte_window_prefix(edit words, edit view, val index width) -> value
   unpack(view, first, length)
-  start = first
-  size = length
+  start, size = first, length
   pack(view, first, length)
   guard width <= 8, index <= size, width <= (size -% index)
   if width == 0
@@ -75,8 +72,7 @@ fn word_byte_window_read_be64(edit words, edit view, val index) -> value = word_
 # counts locate the edge bytes that remain accessible through the window.
 fn word_byte_window_words(edit words, edit view) -> head, middle:slice<word>@words, tail
   unpack(view, ..)
-  base = first
-  size = count
+  base, size = first, count
   pack(view, ..)
   lead = 8 -% (base & 7) & 7
   lead = min(size, lead)

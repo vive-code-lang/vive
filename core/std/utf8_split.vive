@@ -22,11 +22,7 @@ private fn open_split(edit text, edit view, edit pat, edit needle, val backward 
   borrow:
   invoke utf8_str_get(text, view, 0, size, hay) ?
   if try invoke utf8_str_get(pat, needle, 0, width, pattern)
-    reverse = backward
-    kind = policy
-    remaining = limit
-    state = 0
-    pending = 0
+    reverse, kind, remaining, state, pending = backward, policy, limit, 0, 0
     pack(iter, ..)
     return
   drop(hay)

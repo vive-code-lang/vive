@@ -189,8 +189,7 @@ fn heap_pop<T>(edit heap) -> item
     n -%= 1
     buffer.swap(cells, 0, n) else empty
     buffer.take(cells, item) else restore
-    pos = 0
-    order = 0
+    pos, order = 0, 0
     parents = n >> 1
     while pos < parents
       child = pos +% pos +% 1
@@ -446,8 +445,7 @@ private fn heap_close_root<T>(take cursor:compact<T>) -> heap ! cursor
   let cells:buffer<T>
   compact.close(cells, cursor) ?
   size = cells.len
-  first = 0
-  root = 0
+  first, root = 0, 0
   repair:
   heap_sift_range(cells, .., root) else repair
   pack(heap, cells)

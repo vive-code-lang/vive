@@ -42,8 +42,7 @@ fn byte_move(edit data, src dst count)
   if src - dst >= count
     invoke byte_move_disjoint(data[src,count], data[0,src], 0, dst, count) ?
     return
-  a = src
-  b = dst
+  a, b = src, dst
   front:
   guard left != 0 else done
   value = data[a]

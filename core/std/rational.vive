@@ -3,12 +3,10 @@
 places: word
 
 fn word_gcd(a b) -> result
-  x = a
-  y = b
+  x, y = a, b
   while y
     remainder = x % y
-    x = y
-    y = remainder
+    x, y = y, remainder
   return x
 
 fn word_fraction(num den) -> n d
