@@ -1,0 +1,6 @@
+module provider_closure;
+pub domain N=0..2;
+domain Code=0..0;
+raw(x:N)->Result[N,Code] = raw_identity;
+native(x:N)->N { match raw(x) { Ok(value) => {return value;} Err(_) => {return 0;} } }
+pub run(x:N)->N { return native(x); }

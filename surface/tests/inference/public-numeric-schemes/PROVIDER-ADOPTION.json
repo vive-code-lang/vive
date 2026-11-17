@@ -1,0 +1,32 @@
+{
+  "schema": "public-scheme-provider-adoption-1",
+  "frozen_packet": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+  "core": "provider-adopted.vive",
+  "source_control": "provider-control-adopted.vive",
+  "unused_public_scheme": "pub deferred[T](n:T)->T { ignored := raw(N(0)); return n; }\n",
+  "original_failures": [
+    {
+      "recipe": "frozen PROVIDER_CORE",
+      "actual_core_exit": 1,
+      "reason": "missing end"
+    },
+    {
+      "recipe": "append end",
+      "actual_core_exit": 1,
+      "reason": "input x absent from exit mask"
+    },
+    {
+      "recipe": "correct Core exits, original scalar prototype",
+      "actual_source_exit": 2,
+      "code": "S_LIBRARY",
+      "reason": "Source result needs an Ok constructor"
+    }
+  ],
+  "qualified_prerequisite": {
+    "source_revision": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+    "tools_source_declared": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+    "actual_Core_exit": 0,
+    "actual_Source_API_exit": 0
+  },
+  "limits": "Only pure Core/provider protocol prerequisites observed; public scheme pure-scalar/provider boundary remains forecast until new tools; a nonscalar Result refusal is not an isolated provider-purity proof. Original frozen sources/CASES/CONTRACT and original failure receipts unchanged."
+}

@@ -1,0 +1,5 @@
+proc raw_identity in x:word result?:word ok x result err x
+start:
+  set result x
+  return ok
+end
