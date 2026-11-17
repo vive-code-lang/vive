@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's ARMv6 candidate search, Copyright (c) 2013 RISC OS Open Ltd.
+import ../../h264_nal.vive
+places: word
+arithmetic wrapping
+
+# Long buffers scan aligned pairs for 00 00 or 00 01. A preceding zero can
+# start the same prefix one byte earlier. The last byte of the final pair may
+# also begin a prefix that continues into the scalar tail or the next packet.
+fn ff_start_arm src:bytes head -> offset
+  size = src.len
+  if size < 223 return byte_find(src, 0, 0)?
+  pos = 0
+  while pos < head
+    if src[pos] == 0 return pos
+    pos += 1
+  end = size - ((size - head) & 3)
+  while pos < end
+    if src.u16be[pos] <= 1
+      if pos != 0
+        previous = pos - 1
+        if src[previous] == 0 return previous
+      return pos
+    pos += 2
+  return byte_find(src, end - 1, 0)?

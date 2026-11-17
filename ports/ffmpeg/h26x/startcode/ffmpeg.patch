@@ -1,0 +1,228 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-video-startcode enable checked video start-code scanning [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_video_startcode
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_video_startcode && { require libvive_video_startcode vive_video_startcode.h vive_ff_start_code -lvive_video_startcode;
++    avcodec_extralibs="$avcodec_extralibs libvive_video_startcode_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/utils.c
++++ b/libavcodec/utils.c
+@@ -932,10 +932,23 @@
+ }
+ #endif
+ 
++#if CONFIG_LIBVIVE_VIDEO_STARTCODE
++#include <vive_video_startcode.h>
++#endif
++
+ const uint8_t *avpriv_find_start_code(const uint8_t *restrict p,
+                                       const uint8_t *end,
+                                       uint32_t *restrict state)
+ {
++#if CONFIG_LIBVIVE_VIDEO_STARTCODE
++    uint64_t consumed, final_state;
++    av_assert0(p <= end);
++    if (p == end)
++        return end;
++    av_assert0(vive_ff_start_code(p, end - p, *state, &consumed, &final_state));
++    *state = final_state;
++    return p + consumed;
++#else
+     int i;
+ 
+     av_assert0(p <= end);
+@@ -963,6 +976,7 @@
+     *state = AV_RB32(p);
+ 
+     return p + 4;
++#endif
+ }
+ 
+ AVCPBProperties *av_cpb_properties_alloc(size_t *size)
+--- a/libavcodec/startcode.c
++++ b/libavcodec/startcode.c
+@@ -29,8 +29,46 @@
+ #include "startcode.h"
+ #include "config.h"
+ 
++#if CONFIG_LIBVIVE_VIDEO_STARTCODE
++#include "libavutil/avassert.h"
++#include <vive_video_startcode.h>
++
++static int checked_candidate(const uint8_t *buf, size_t logical, size_t extent, int aligned)
++{
++    uint64_t offset;
++    av_assert0(vive_ff_start_candidate(buf, extent, logical, aligned, &offset));
++    return offset;
++}
++
++#if ARCH_ARM && HAVE_ARMV6
++int ff_startcode_find_candidate_halfwords(const uint8_t *buf, int size)
++{
++    uint64_t offset;
++    av_assert0(vive_ff_start_arm(buf, size, -(uintptr_t)buf & 3, &offset));
++    return offset;
++}
++#endif
++
++int ff_startcode_find_candidate_bounded(const uint8_t *buf, int size)
++{
++    return checked_candidate(buf, size, size, 0);
++}
++
++int ff_startcode_find_candidate_aligned(const uint8_t *buf, int size)
++{
++    size_t extent = size ? (size_t)size + (-(uintptr_t)(buf + size) & (sizeof(uintptr_t) - 1)) : 0;
++    return checked_candidate(buf, size, extent, 1);
++}
++#endif
++
+ int ff_startcode_find_candidate_c(const uint8_t *buf, int size)
+ {
++#if CONFIG_LIBVIVE_VIDEO_STARTCODE
++    size_t logical = size > 0 ? size : 0;
++    size_t word = HAVE_FAST_UNALIGNED ? (HAVE_FAST_64BIT ? 8 : 4) : 1;
++    size_t extent = (logical + word - 1) & ~(word - 1);
++    return checked_candidate(buf, logical, extent, 0);
++#else
+     int i = 0;
+ #if HAVE_FAST_UNALIGNED
+     /* we check i < size instead of i + 3 / 7 because it is
+@@ -55,4 +93,5 @@
+         if (!buf[i])
+             break;
+     return i;
++#endif
+ }
+--- a/libavcodec/startcode.h
++++ b/libavcodec/startcode.h
+@@ -31,6 +31,9 @@
+                                       const uint8_t *end,
+                                       uint32_t *state);
+ 
++int ff_startcode_find_candidate_halfwords(const uint8_t *buf, int size);
++int ff_startcode_find_candidate_bounded(const uint8_t *buf, int size);
++int ff_startcode_find_candidate_aligned(const uint8_t *buf, int size);
+ int ff_startcode_find_candidate_c(const uint8_t *buf, int size);
+ 
+ #endif /* AVCODEC_STARTCODE_H */
+--- a/libavcodec/arm/h264dsp_init_arm.c
++++ b/libavcodec/arm/h264dsp_init_arm.c
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavcodec/startcode.h"
+ #include <stdint.h>
+ 
+ #include "libavutil/attributes.h"
+@@ -113,7 +114,8 @@
+ 
+ #if HAVE_ARMV6
+     if (have_setend(cpu_flags))
+-        c->startcode_find_candidate = ff_startcode_find_candidate_armv6;
++        c->startcode_find_candidate = CONFIG_LIBVIVE_VIDEO_STARTCODE
++            ? ff_startcode_find_candidate_halfwords : ff_startcode_find_candidate_armv6;
+ #endif
+     if (have_neon(cpu_flags))
+         h264dsp_init_neon(c, bit_depth, chroma_format_idc);
+--- a/libavcodec/arm/vc1dsp_init_arm.c
++++ b/libavcodec/arm/vc1dsp_init_arm.c
+@@ -16,6 +16,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavcodec/startcode.h"
+ #include <stdint.h>
+ 
+ #include "libavutil/attributes.h"
+@@ -30,7 +31,8 @@
+ 
+ #if HAVE_ARMV6
+     if (have_setend(cpu_flags))
+-        dsp->startcode_find_candidate = ff_startcode_find_candidate_armv6;
++        dsp->startcode_find_candidate = CONFIG_LIBVIVE_VIDEO_STARTCODE
++            ? ff_startcode_find_candidate_halfwords : ff_startcode_find_candidate_armv6;
+ #endif
+     if (have_neon(cpu_flags))
+         ff_vc1dsp_init_neon(dsp);
+--- a/libavcodec/riscv/h264dsp_init.c
++++ b/libavcodec/riscv/h264dsp_init.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavcodec/startcode.h"
+ #include "config.h"
+ 
+ #include <stdint.h>
+@@ -105,7 +106,8 @@
+     int flags = av_get_cpu_flags();
+ 
+     if (flags & AV_CPU_FLAG_RVB_BASIC)
+-        dsp->startcode_find_candidate = ff_startcode_find_candidate_rvb;
++        dsp->startcode_find_candidate = CONFIG_LIBVIVE_VIDEO_STARTCODE
++            ? ff_startcode_find_candidate_aligned : ff_startcode_find_candidate_rvb;
+ # if HAVE_RVV
+     if (flags & AV_CPU_FLAG_RVV_I32) {
+         const bool zvl128b = ff_rv_vlen_least(128);
+@@ -226,7 +228,8 @@
+                 dsp->add_pixels4_clear = ff_h264_add_pixels4_16_rvv;
+         }
+ 
+-        dsp->startcode_find_candidate = ff_startcode_find_candidate_rvv;
++        dsp->startcode_find_candidate = CONFIG_LIBVIVE_VIDEO_STARTCODE
++            ? ff_startcode_find_candidate_bounded : ff_startcode_find_candidate_rvv;
+     }
+ # endif
+ #endif
+--- a/libavcodec/riscv/vc1dsp_init.c
++++ b/libavcodec/riscv/vc1dsp_init.c
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavcodec/startcode.h"
+ #include <stdint.h>
+ 
+ #include "libavutil/attributes.h"
+@@ -53,7 +54,8 @@
+     }
+ # endif
+     if (flags & AV_CPU_FLAG_RVB_BASIC)
+-        dsp->startcode_find_candidate = ff_startcode_find_candidate_rvb;
++        dsp->startcode_find_candidate = CONFIG_LIBVIVE_VIDEO_STARTCODE
++            ? ff_startcode_find_candidate_aligned : ff_startcode_find_candidate_rvb;
+ # if HAVE_RVV
+     if (flags & AV_CPU_FLAG_RVV_I32) {
+         if (ff_rv_vlen_least(128)) {
+@@ -70,7 +72,8 @@
+                 dsp->vc1_inv_trans_8x4_dc = ff_vc1_inv_trans_8x4_dc_rvv;
+             }
+         }
+-        dsp->startcode_find_candidate = ff_startcode_find_candidate_rvv;
++        dsp->startcode_find_candidate = CONFIG_LIBVIVE_VIDEO_STARTCODE
++            ? ff_startcode_find_candidate_bounded : ff_startcode_find_candidate_rvv;
+         dsp->vc1_unescape_buffer = ff_vc1_unescape_buffer_rvv;
+     }
+ # endif
