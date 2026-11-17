@@ -1,30 +1,22 @@
 """Compare public FFmpeg commands and channel routing's frame ownership against stock."""
 import argparse
 from pathlib import Path
-import shlex
 import subprocess
 import tempfile
 
+from avfilter.linked_tests import linked_tests
 from . import join_check, map_check, merge_check, split_check
 
 HERE = Path(__file__).resolve().parent
 
 
 def native_checks(build, destination, selected):
-    # Borrow the configured FFmpeg link line, including its host libraries.
-    dry = subprocess.check_output(["make", "-sn", "V=1", "-W", "fftools/ffmpeg.o", "ffmpeg_g"],
-                                  cwd=build, text=True)
-    link = next(shlex.split(line) for line in dry.splitlines() if "-o ffmpeg_g " in line)
-    out = link.index("-o") + 1
-    args = [arg for arg in link[out + 1:] if not (arg.startswith("fftools/") and arg.endswith(".o"))]
     cases = ("split_frames", "join_buffers", "merge_custody") if selected else ("split_frames", "join_buffers")
-    for name in cases:
-        test = destination / name
-        subprocess.run([*link[:out], test, "-I.", "-Isrc", HERE / (name + ".c"), *args],
-                       cwd=build, check=True)
+    sources = [HERE / (name + ".c") for name in cases]
+    for test in linked_tests(build, destination, sources):
         result = subprocess.run([test])
         # Stock 8.1.1 drops a later AVBufferRef after an aliased input plane.
-        if not selected and name == "join_buffers" and result.returncode == 2:
+        if not selected and test.name == "join_buffers" and result.returncode == 2:
             print("Stock join reproduced the missing AVBufferRef (exit 2)")
         else:
             result.check_returncode()
