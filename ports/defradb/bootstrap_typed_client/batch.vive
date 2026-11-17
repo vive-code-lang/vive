@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+family StagedBatch(operation, frame, Owner, root, copy, withSchema)
+  private fn operation: frame
+    let staged:Owner
+    guard 0 < count else malformed
+    view = &root
+    copy(view, ..) -> ready, unavailable
+    unavailable:
+    return 3
+    ready:
+    size = body.len
+    at = 3
+    on fail goto bad_frame
+    while count
+      bytes.load(width, body, at) ?
+      at += 1
+      guard width <= (size - at)
+      static if withSchema
+        apply_write_member(.., body[at,width], scratch, code) else failed
+      static if !withSchema
+        scoped_write_member(staged, body[at,width], ..) else failed
+      guard code == 0 else reject
+      drop(code)
+      at += width
+      count -= 1
+    guard at == size
+    drop(root)
+    move(staged, root)
+    return 0
+    bad_frame:
+    code = 1
+    reject:
+    drop(staged)
+    return
+    failed:
+    drop(staged)
+    fail
+    malformed:
+    code = 1

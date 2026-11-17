@@ -1,3 +1,4 @@
+import batch.vive
 import commands.vive
 
 private record CollectionEntry schema:word data:TypedCollection
@@ -134,40 +135,8 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   fault()
 
 # Publish the prepared registry only after the entire cross-collection batch succeeds.
-private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> code
-  let staged:TypedRegistry
-  guard 0 < count else malformed
-  view = &registry
-  copy_registry(view, ..) -> ready, unavailable
-  unavailable:
-  return 3
-  ready:
-  size = body.len
-  at = 3
-  on fail goto bad_frame
-  while count
-    bytes.load(width, body, at) ?
-    at += 1
-    guard width <= (size - at)
-    scoped_write_member(staged, body[at,width], ..) else failed
-    guard code == 0 else reject
-    drop(code)
-    at += width
-    count -= 1
-  guard at == size
-  drop(registry)
-  move(staged, registry)
-  return 0
-  bad_frame:
-  code = 1
-  reject:
-  drop(staged)
-  return
-  failed:
-  drop(staged)
-  fail
-  malformed:
-  code = 1
+signature batch_frame(edit registry, edit body, edit count, edit scratch) -> code
+instantiate StagedBatch(cross_batch, batch_frame, TypedRegistry, registry, copy_registry, false)
 
 private fn status_reply(out, code) -> size
   out.u16be[0] = code

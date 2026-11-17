@@ -1,3 +1,4 @@
+import batch.vive
 import ../bootstrap_typed_collection/collection.vive
 import ../bootstrap_typed_input/frame.vive
 import response.vive
@@ -125,40 +126,8 @@ fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scrat
   bad_version:
   code = 5
 
-private fn apply_batch(edit collection, schema, edit body, edit count, edit scratch) -> code
-  let staged:TypedCollection
-  guard 0 < count else malformed
-  view = &collection
-  typed_collection_copy(view, ..) -> ready, unavailable
-  unavailable:
-  return 3
-  ready:
-  size = body.len
-  at = 3
-  on fail goto bad_frame
-  while count
-    bytes.load(width, body, at) ?
-    at += 1
-    guard width <= (size - at)
-    apply_write_member(.., body[at,width], scratch, code) else failed
-    guard code == 0 else reject
-    drop(code)
-    at += width
-    count -= 1
-  guard at == size
-  drop(collection)
-  move(staged, collection)
-  return 0
-  bad_frame:
-  code = 1
-  reject:
-  drop(staged)
-  return
-  failed:
-  drop(staged)
-  fail
-  malformed:
-  code = 1
+signature batch_frame(edit collection, schema, edit body, edit count, edit scratch) -> code
+instantiate StagedBatch(apply_batch, batch_frame, TypedCollection, collection, typed_collection_copy, true)
 
 fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot inclusive, edit out:mutbytes) -> code size
   let doc:ref<TypedDocument>, field:ref<Field>
