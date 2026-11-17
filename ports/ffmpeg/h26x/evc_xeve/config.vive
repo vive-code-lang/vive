@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Encoder setup from FFmpeg libxeve.c, Copyright 2021 Dawid Kozinski.
+places: word
+arithmetic wrapping
+
+extern c limits job -> bytes nomem invalid external = ff_vive_xeve_cfg_limits
+extern c allocate job size -> allocated = ff_vive_xeve_cfg_allocate
+extern c defaults job -> ret w h fn fd depth = ff_vive_xeve_cfg_defaults
+extern c video job -> w h fn fd keyint bframes = ff_vive_xeve_cfg_video
+extern c set_video job w h fn fd keyint = ff_vive_xeve_cfg_set_video
+extern c rates job -> level buffer mode qp crf avg maximum default_buffer = ff_vive_xeve_cfg_rates
+extern c set_rate_mode job bframes level buffer mode = ff_vive_xeve_cfg_set_rate_mode
+extern c set_qp job value = ff_vive_xeve_cfg_set_qp
+extern c set_bitrate job value = ff_vive_xeve_cfg_set_bitrate
+extern c set_crf job value = ff_vive_xeve_cfg_set_crf
+extern c threads job -> requested maximum = ff_vive_xeve_cfg_threads
+extern c cpu_count job -> count = ff_vive_xeve_cfg_cpu_count
+extern c pixel job -> format yuv8 yuv10 color420 unknown big = ff_vive_xeve_cfg_pixel
+extern c space color depth big -> code = ff_vive_xeve_cfg_space
+extern c set_codec job workers color cs size = ff_vive_xeve_cfg_set_codec
+extern c preset job -> ret = ff_vive_xeve_cfg_preset
+extern c check job -> ret = ff_vive_xeve_cfg_check
+extern c next_option job -> found = ff_vive_xeve_cfg_next_option
+extern c parse_option job -> ret = ff_vive_xeve_cfg_parse_option
+extern c create job -> exists = ff_vive_xeve_cfg_create
+extern c feature job signature size -> ret next_size = ff_vive_xeve_cfg_feature
+extern c shifts job -> ret horizontal vertical = ff_vive_xeve_cfg_shifts
+extern c image job cs planes = ff_vive_xeve_cfg_image
+extern c plane job i width height = ff_vive_xeve_cfg_plane
+extern c encoding job = ff_vive_xeve_cfg_encoding
+extern c note job event = ff_vive_xeve_cfg_note
+
+private fn kilos value -> result
+  if value >> 63
+    magnitude = 0 - value
+    divmod quotient remainder magnitude 1000 ?
+    return 0 - quotient
+  divmod quotient remainder value 1000 ?
+  return quotient
+
+# The codec color space uses XEVE's configured bit depth. The image color
+# space describes the AVFrame supplied through the native API.
+private fn colors job codec_depth -> format codec input
+  pix, yuv8, yuv10, color420, unknown, big = pixel(job)?
+  color = unknown
+  input_space = unknown
+  if pix == yuv8
+    color = color420
+    input_space = space(color, 8, 0)?
+  else if pix == yuv10
+    color = color420
+    input_space = space(color, 10, big)?
+  codec_space = space(color, codec_depth, big)?
+  return color, codec_space, input_space
+
+private fn configure job size -> ok width height input_space
+  rc, w, h, fnum, fden, depth = defaults(job)?
+  if rc >> 31
+    note job 1 ?
+    return 0, 0, 0, 0
+  orig_w, orig_h, num, den, keyint, bframes = video(job)?
+  if orig_w != 0 && (orig_w >> 63) == 0
+    w = orig_w
+  if orig_h != 0 && (orig_h >> 63) == 0
+    h = orig_h
+  if num != 0 && (num >> 63) == 0
+    fnum = num
+    fden = den
+  set_video job w h fnum fden keyint ?
+  # XEVE accepts zero or a full binary hierarchy of at most fifteen B frames.
+  if bframes > 15 || (bframes & (bframes + 1)) != 0
+    note job 2 ?
+    return 0, 0, 0, 0
+  level, vbv, mode, qp, crf, avg, maximum, old = rates(job)?
+  buffer = old
+  if vbv != 0
+    buffer = kilos(vbv)?
+  set_rate_mode job bframes level buffer mode ?
+  if mode == 0
+    set_qp job qp ?
+  else if mode == 1
+    kbps = kilos(avg)?
+    peak = kilos(maximum)?
+    if kbps in 0x80000000..0x8000000000000000
+      goto too_high
+    if peak in 0x80000000..0x8000000000000000
+      goto too_high
+    set_bitrate job kbps ?
+  else if mode == 2
+    set_crf job crf ?
+  else
+    note job 4 ?
+    return 0, 0, 0, 0
+  requested, limit = threads(job)?
+  if requested == 0 || (requested >> 63) != 0
+    requested = cpu_count(job)?
+  workers = min(requested, limit)
+  color, codec_cs, frame_cs = colors(job, depth)?
+  set_codec job workers color codec_cs size ?
+  rc = preset(job)?
+  if rc >> 31
+    note job 5 ?
+    return 0, 0, 0, 0
+  return 1, orig_w, orig_h, frame_cs
+  too_high:
+  note job 3 ?
+  return 0, 0, 0, 0
+
+private fn ceil_shift value shift -> result
+  negative = 0 - value
+  sar half negative shift 64
+  return 0 - half
+
+fn evc_xeve_init job -> result
+  bytes, nomem, invalid, external = limits(job)?
+  allocated = allocate(job, bytes)?
+  if allocated == 0
+    note job 0 ?
+    return nomem
+  ok, width, height, frame_cs = configure(job, bytes)?
+  if ok == 0
+    note job 6 ?
+    return invalid
+  rc = check(job)?
+  if rc != 0
+    note job 7 ?
+    return invalid
+  found = next_option(job)?
+  while found != 0
+    rc = parse_option(job)?
+    if rc >> 31
+      note job 8 ?
+    found = next_option(job)?
+  created = create(job)?
+  if created == 0
+    note job 9 ?
+    return external
+  rc, size = feature(job, 0, 4)?
+  if rc >> 31
+    note job 10 ?
+    goto extra_failed
+  rc, size = feature(job, 1, size)?
+  if rc >> 31
+    note job 11 ?
+    goto extra_failed
+  rc, sx, sy = shifts(job)?
+  if rc != 0
+    note job 13 ?
+    return invalid
+  w = ceil_shift(width, sx)?
+  h = ceil_shift(height, sy)?
+  image job frame_cs 3 ?
+  plane job 0 width height ?
+  plane job 1 w h ?
+  plane job 2 w h ?
+  encoding job ?
+  return 0
+  extra_failed:
+  note job 12 ?
+  return invalid
