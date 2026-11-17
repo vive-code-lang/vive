@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC fractional sample interpolation and weighted prediction, ITU-T H.265 8.5.3.
 # Based on FFmpeg's HEVC DSP, Copyright 2012-2014 Guillaume Martres and Pierre-Edouard Lepere.
-import ../../../../core/std/byte_io.vive
+import ../interpolation.vive
 
 places: word
 arithmetic wrapping
@@ -22,125 +22,34 @@ private table hevc_chroma_phase u8
   14 26 74 14
 end
 
-private fn filter_value taps phase tap -> weight
-  index = (phase - 1) * taps + tap
-  if taps == 4
-    invoke hevc_chroma_phase index ?
-  else
-    invoke hevc_luma_phase index ?
-  return index - 16
-
-private fn pixel src:bytes at depth big -> value
-  if depth == 8
-    return src[at]
-  return src.u16(big)[at]
-
-private fn axis src:bytes at step taps phase depth big -> value
-  k = sum = 0
+private fn coefficients taps phase -> row
+  if phase == 0
+    return 0
+  start = (phase - 1) * taps
+  k = packed = 0
   while k < taps
-    s = pixel(src, at + k * step, depth, big)?
-    c = filter_value(taps, phase, k)?
-    sum += c * s
+    if taps == 4
+      byte = hevc_chroma_phase[start + k]
+    else
+      byte = hevc_luma_phase[start + k]
+    packed |= ((byte - 16) & 255) << (8 * k)
     k += 1
-  shift = depth - 8
-  sar value sum shift 32
+  return packed
 
-# FFmpeg narrows the intermediate horizontal plane to signed 16 bits.
-# The vertical result remains wide until the caller's composition/clip.
-fn hevc_predict src:bytes edit tmp pred:mutbytes origin stride w h depth big taps mx my
-  unit = 1
-  if 8 < depth
-    unit = 2
-  if mx != 0
-    if my != 0
-      y = 0
-      while y < h + taps - 1
-        x = 0
-        while x < w
-          at = origin + y * stride + x * unit
-          v = axis(src, at, unit, taps, mx, depth, big)?
-          tmp.u16le[(y * w + x) * 2] = v & 65535
-          x += 1
-        y += 1
-      y = 0
-      while y < h
-        x = 0
-        while x < w
-          k = sum = 0
-          while k < taps
-            at = ((y + k) * w + x) * 2
-            raw = tmp.u16le[at]
-            sext s raw 16
-            c = filter_value(taps, my, k)?
-            sum += s * c
-            k += 1
-          sar v sum 6 32
-          pred.u32le[(y * w + x) * 4] = v & 0xffffffff
-          x += 1
-        y += 1
-      return
-  y = 0
-  while y < h
-    x = 0
-    while x < w
-      at = origin + y * stride + x * unit
-      if mx != 0
-        v = axis(src, at, unit, taps, mx, depth, big)?
-      else
-        if my != 0
-          v = axis(src, at, stride, taps, my, depth, big)?
-        else
-          v = pixel(src, at, depth, big)?
-          v <<= 14 - depth
-      pred.u32le[(y * w + x) * 4] = v & 0xffffffff
-      x += 1
-    y += 1
-
-# Mode 0 returns the fractional signed prediction plane. The four final
-# modes write clipped pixels with one or two predictors and optional weights.
 fn hevc_compose pred ref:bytes edit dst:mutbytes origin stride w h depth big mode denom w0 w1 o0 o1
-  scale = 14 - depth
-  shift = scale
-  if mode == 2
-    shift += denom
-  if mode == 3
-    shift += 1
-  if mode == 4
-    shift += denom + 1
-  bias = 1 << (shift - 1)
-  if mode == 4
-    bias = (((o0 + o1) << (depth - 8)) + 1) << (shift - 1)
-  offset = o1 << (depth - 8)
-  limit = (1 << depth) - 1
-  y = 0
-  while y < h
-    x = 0
-    while x < w
-      i = (y * w + x) * 4
-      raw = pred.u32le[i]
-      sext v raw 32
-      at = origin + y * stride
-      if mode == 0
-        dst.u16(big)[at + x * 2] = v & 65535
-        goto next
-      if mode == 2
-        v *= w1
-      if 3 <= mode
-        second = read_i16_order(ref, (y * 64 + x) * 2, big)?
-        if mode == 4
-          v *= w1
-          second *= w0
-        v += second
-      v += bias
-      sar v v shift 32
-      if mode == 2
-        v += offset
-      if limit < v
-        select.lt v v 0x8000000000000000 limit 0
-      if depth == 8
-        dst[at + x] = v
-      else
-        dst.u16(big)[at + x * 2] = v
-      next:
-      x += 1
-    y += 1
+  h26x_compose(pred, ref, edit dst, origin, stride, w, h, depth, big, 64, mode, denom, w0, w1, o0, o1)?
+
+fn hevc_motion_windows stride dststride w h depth taps mx my mode -> back src_size first dest dst_size ref_size
+  back, src_size, first, dest, dst_size, ref_size = h26x_motion_windows(stride, dststride, w, h, depth, taps, mx, my, 64, mode)?
+
+# The checked predictor gathers all input before composition. The binding
+# can therefore represent overlapping source and destination image regions
+# as two successive loans.
+extern c noescape finish_motion job:word prediction:bytes = ff_vive_hevc_finish_motion
+
+fn hevc_motion_block job:word src:bytes edit tmp pred:mutbytes first stride w h depth big taps mx my
+  horizontal = coefficients(taps, mx)?
+  vertical = coefficients(taps, my)?
+  h26x_predict(src, edit tmp, edit pred, first, stride, w, h, depth, big, taps, mx, my, horizontal, vertical)?
+  n = w * h * 4
+  invoke finish_motion(job, pred[0,n]) ?
