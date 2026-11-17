@@ -14,12 +14,9 @@ fn crc32_ieee_step8(edit value:word)
 fn crc32_ieee_msb_entry(edit v:word)
   tabulate(u32, 256)
   v <<%= 24
-  n = 8
-  repeat
+  repeat 8
     high = v & 0x80000000
     v <<%= 1
     if high
       v ^= 0x04c11db7
-    n -%= 1
-  until !n
   v &= 0xffffffff
