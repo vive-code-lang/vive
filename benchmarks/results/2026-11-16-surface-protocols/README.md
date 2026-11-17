@@ -360,3 +360,11 @@ On M5 the B-tree oracle compared 6,431 histories against Rust 1.88, including 53
 A second transpose experiment kept the full traversal and dispatch in one generic worker, with static policies only for the square and partial-row kernels. Sharing its three implementations saved 1,098 tokens after charging the shared module. Each build passed 18,816 pixel checks and 15 refusal checks on each host. All sixteen production cases ran faster on M5, with median time ratios ranging from 0.757 to 0.966. On Xeon the 37×29 eight-byte case took 1.096× as long. This candidate stays out of production.
 
 The full corpus uses **638,435 / 846,883 tokens (1.3265×)**, **214,994 tokens** above the target. The sixteen examples use 3,911 / 7,962 (2.04×). Restore the histories and both host measurements with `python3 scripts/artifacts.py restore logical-surface-entry-restoration-20261117 --from release`.
+
+## Floating return expressions
+
+At [ef4852be1](https://github.com/vive-code-lang/vive/tree/ef4852be139198622b706dc971ff205f0f1d4eec), logical functions return floating expressions directly. A private finite float family admits the same expression at both precisions. Simultaneous assignments to declared floating places snapshot both operands before publication. The native caller exercised an actual float swap, both concrete family instances, binary32 rounding and negative-zero preservation.
+
+The two split MP3 antialias butterflies each use one expression with two rounded products. Both biquad precisions now use an explicitly ordered sum of products. For both antialias bodies, the two biquad sums and the two complete biquad entry workers, the C or complete native object matched on M5 Max and Xeon. All 682 roots admitted and the 117-case suite's 36 workers retained their C. A different experimental rewrite introduced precision-dispatch helpers in a biquad arithmetic family. It increased the complete module from 190 to 227 eligible tokens and was discarded.
+
+The complete production corpus uses **638,327 / 846,883 (1.3267×)**, with **214,886 tokens** still needed for 2×. The sixteen examples use 3,911 / 7,962 (2.04×). Restore the checked graphs and two-host comparisons with `python3 scripts/artifacts.py restore logical-surface-float-results-20261117 --from release`.

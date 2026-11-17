@@ -3518,5 +3518,14 @@
       "bytes": 322433,
       "source_revision": "320b54cc9c36aef7eae1a7ddf9246af13a8d4a72"
     }
+  ],
+  "logical-surface-float-results-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-float-results-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 5733,
+      "source_revision": "ef4852be139198622b706dc971ff205f0f1d4eec"
+    }
   ]
 }
