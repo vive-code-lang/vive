@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavfilter/af_adrc.c.
+import ../analysis_window.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+private ambient spacing f32.native_expr from_i32(x0) * bits(0x3f000000) / from_i32(x1)
+private ambient forward_scale f32.native_expr bits(0x3f800000) / from_i32(x0)
+private ambient phase_angle f64.native_expr bits(0x401921fb54442d18) * from_i32(x0) / from_i32(x1)
+private ambient narrow f32.from_f64
+private ambient periodic_tap f32.native_expr bits(0x3f000000) * (bits(0x3f800000) - cos(x0))
+private ambient windowed f32.region_expr x0 * x1
+private ambient log_power f32.native_expr bits(0x41200000) * log10(x0 * x0 + x1 * x1)
+private ambient difference f32.native_expr x0 - x1
+private ambient follow f32.region_expr select(x0 > x1, x2 * x1 + (bits(0x3f800000) - x2) * x0, select(x0 <= x1, x3 * x1 + (bits(0x3f800000) - x3) * x0, bits(0)))
+private ambient decibel_exponent f32.native_expr x0 / bits(0x41200000)
+private ambient log2_scale f64.native_expr bits(0x400a934f0979a371) * x0
+private ambient widen f64.from_f32
+private ambient square_gain f32.native_expr sqrt(exp2(x0))
+private ambient filter_bin f32.native_expr x0 * x1
+private ambient hertz f32.native_expr from_i32(x0) * x1
+private ambient smooth_time f64.native_expr -bits(0x3ff0000000000000) / (x0 * from_i32(x1) / bits(0x408f400000000000))
+private ambient exponent f32.native_expr exp(x0)
+private ambient add_window f32.region_expr x0 + x1 * x2
+private ambient normalized f32.native_expr x0 / bits(0x3fc00000)
+
+fn adrc_plan rate -> size hop bin_hz scale
+  count = 256
+  if rate > 50000
+    count = 512
+  if rate > 100000
+    count = 1024
+  bins = count / 2 + 1
+  let hz norm:f32
+  hz = spacing(rate, bins)?
+  norm = forward_scale(count)?
+  return count, count / 4, hz.bits, norm.bits
+
+fn adrc_window window:mutbytes big
+  count = window.len / 4
+  for n in 0..count
+    let phi:f64, angle tap:f32
+    phi = phase_angle(n, count)?
+    angle = narrow(phi)?
+    tap = periodic_tap(angle)?
+    window.u32(big)[4 * n] = tap.bits
+
+fn adrc_rate rate millis -> factor
+  let ms exp_arg:f64, arg result:f32
+  fp.from_bits ms millis
+  exp_arg = smooth_time(ms, rate)?
+  arg = narrow(exp_arg)?
+  result = exponent(arg)?
+  return result.bits
+
+# A short terminal frame has only its published number of valid samples.
+# Zero extension gives it the same spectrum as a full hop of padded input.
+fn adrc_prepare input window:bytes, history output:mutbytes, hop big
+  used = window.len
+  step = hop * 4
+  analysis_window_push input history used step ?
+  for n in 0..(window.len / 4)
+    let x tap out:f32
+    at = n * 4
+    raw = history.u32(big)[at]?
+    coeff = window.u32(big)[at]?
+    fp.from_bits x raw ?
+    fp.from_bits tap coeff ?
+    out = windowed(x, tap)?
+    output.u32(big)[at] = out.bits
+
+extern c target ctx channel frequency power -> gain = vsd_target
+
+fn adrc_spectrum spectrum envelope:mutbytes ctx channel bypass bin_hz attack release big
+  let unit rise fall:f32
+  fp.from_bits unit bin_hz ?
+  fp.from_bits rise attack ?
+  fp.from_bits fall release ?
+  for n in 0..(envelope.len / 4)
+    let re im power desired freq prev delta next factor scaled_re scaled_im:f32
+    real = spectrum.u32(big)[8 * n]?
+    imag = spectrum.u32(big)[8 * n + 4]?
+    prior = envelope.u32(big)[4 * n]?
+    fp.from_bits re real ?
+    fp.from_bits im imag ?
+    fp.from_bits prev prior ?
+    power = log_power(re, im)?
+    exponent_bits = power.bits & 0x7f800000
+    if exponent_bits == 0 || exponent_bits == 0x7f800000
+      fp.from_bits power 0xc3af8000 ?
+    if bypass
+      desired = power
+    else
+      freq = hertz(n, unit)?
+      result = target(ctx, channel, freq.bits, power.bits)?
+      fp.from_bits desired result ?
+    delta = difference(desired, power)?
+    next = follow(delta, prev, rise, fall)?
+    envelope.u32(big)[4 * n] = next.bits
+    let decibels argument:f32, wide scaled:f64
+    decibels = decibel_exponent(next)?
+    wide = widen(decibels)?
+    scaled = log2_scale(wide)?
+    argument = narrow(scaled)?
+    factor = square_gain(argument)?
+    scaled_re = filter_bin(re, factor)?
+    scaled_im = filter_bin(im, factor)?
+    spectrum.u32(big)[8 * n] = scaled_re.bits
+    spectrum.u32(big)[8 * n + 4] = scaled_im.bits
+
+fn adrc_reconstruct inverse window input_history:bytes, edit history output:mutbytes, hop disabled big
+  used = window.len
+  step = hop * 4
+  keep = used - step
+  byte_move(edit history, step, 0, keep)?
+  byte_fill(edit history, keep, step, 0)?
+  for n in 0..(used / 4)
+    let x tap prev next:f32
+    at = 4 * n
+    old = history.u32(big)[at]?
+    raw = inverse.u32(big)[at]?
+    coeff = window.u32(big)[at]?
+    fp.from_bits x raw ?
+    fp.from_bits tap coeff ?
+    fp.from_bits prev old ?
+    next = add_window(prev, x, tap)?
+    history.u32(big)[at] = next.bits
+    if n < hop
+      if disabled
+        out = input_history.u32(big)[at]?
+        output.u32(big)[at] = out
+      else
+        let result:f32
+        result = normalized(next)?
+        output.u32(big)[at] = result.bits
