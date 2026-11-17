@@ -102,15 +102,20 @@ private fn plain_bitmap src pos dst width height
     write dst[edit out] u8(acc)
     y +%= 1
 
+fn sample_scale limit -> peak shift factor
+  top, bits = 255, 7
+  if limit > 255
+    top, bits = 65535, 15
+  multiplier = (top <<% bits) +% (limit >> 1)
+  return top, bits, multiplier / limit
+
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
 fn samples src edit pos, dst kind limit size check_binary
-  out, peak, shift = 0, 255, 7
-  if limit > 255
-    peak, shift = 65535, 15
+  out = 0
+  let peak shift factor
+  peak, shift, factor = sample_scale(limit)?
   half = limit >> 1
-  factor = (peak <<% shift) +% half
-  factor = factor / limit
   precision = 1
   guard limit > 255 else next
   precision = 2
@@ -164,6 +169,20 @@ fn decode src edit dst -> written
   done:
   written = size
 
+fn write_dimensions dst edit pos, magic width height
+  write dst[edit pos] u8(80)
+  write dst[edit pos] u8(magic)
+  write dst[edit pos] u8(10)
+  static for (source, offset) in [(width, 32), (height, 10)]
+    put_uint(dst, edit pos, source)?
+    write dst[edit pos] u8(offset)
+
+fn write_header dst edit pos, magic width height limit
+  write_dimensions(..)?
+  if magic != 52
+    put_uint(dst, edit pos, limit)?
+    write dst[edit pos] u8(10)
+
 # The stock encoders emit P4, P5 or P6, at the full native sample precision.
 fn encode src edit dst, kind width height bits -> written
   if kind == 4
@@ -182,18 +201,7 @@ fn encode src edit dst, kind width height bits -> written
   layout(..)?
   guard src.len == size
   pos = 0
-  dst[pos] = 80
-  pos = 1
-  dst[pos] = (kind +% 48)
-  pos = 2
-  dst[pos] = 10
-  pos = 3
-  static for (source, offset) in [(width, 32), (height, 10)]
-    put_uint(dst, edit pos, source)?
-    write dst[edit pos] u8(offset)
-  if kind != 4
-    put_uint(dst, edit pos, limit)?
-    write dst[edit pos] u8(10)
+  write_header(dst, edit pos, kind +% 48, width, height, limit)?
   cap = dst.len
   guard pos <= cap, size <= (cap -% pos)
   start = 0
