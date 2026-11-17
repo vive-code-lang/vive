@@ -278,3 +278,11 @@ The 127 modules with identical checked instructions retain the same slot positio
 On M5 Max, fresh compiler processes loaded and checked one module with 64, 256 or 1,024 call sites, each with both a normal and a partial-result continuation. Median explicit/inferred milliseconds were **28.77/28.75**, **36.56/36.14** and **71.31/69.07**, from 16 paired measurements per size. These are compiler wall times. The native object comparisons above cover execution.
 
 The eligible corpus uses **646,211 / 846,883 tokens (1.3105×)**. The sixteen design examples use **3,915 / 7,962 (2.03×)**. The full 2× target is **222,770 tokens** away. Restore the raw observations with `python3 scripts/artifacts.py restore logical-surface-inferred-call-results-20261117 --from release`.
+
+## Conditional operands and hash-map capacity planning
+
+Conditional word expressions can appear inside arithmetic, comparisons and call operands. The selected arm runs once. A native Core caller observes the old enclosing destination if an arm refuses, even when the call in that arm has already updated another place. Applying this to ASCII conversion, BMP rows, FFV1 slice footers and the G.711 codecs preserved the generated C or complete native object for all 13 tested public exports on M5 Max and Xeon. All 36 standard suite workers retained their generated C across 117 cases. All 682 production roots passed admission.
+
+A separate hash-map capacity experiment rounded the requested live count directly to the next admissible power of two. It matched 38,440 word comparisons and 26,832 owning-map comparisons per host. Large reserve requests became faster. Growing by one capacity step took 1.19× the original time on M5 Max and 1.50× on Xeon. On Xeon the owning small-map caller took 1.19×. Production retains its doubling loop.
+
+At [b6eb759c1](https://github.com/vive-code-lang/vive/tree/b6eb759c13da02fd58d5e669541f0629d139f51c), the complete eligible corpus uses **646,182 / 846,883 tokens (1.3106×)**. Its remaining gap is **222,741 tokens**. The sixteen design examples use **3,911 / 7,962 (2.04×)**. Restore both host receipts with `python3 scripts/artifacts.py restore logical-surface-conditional-operands-20261117 --from release`.

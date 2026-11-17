@@ -3437,5 +3437,14 @@
       "bytes": 66412,
       "source_revision": "133ec23055e32ee8b3d5006fde45bec14767197d"
     }
+  ],
+  "logical-surface-conditional-operands-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-conditional-operands-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 11524,
+      "source_revision": "b6eb759c13da02fd58d5e669541f0629d139f51c"
+    }
   ]
 }

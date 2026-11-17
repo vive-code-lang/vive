@@ -1045,3 +1045,20 @@
 /inferred-call-results/suite.json
 /inferred-call-results/trial.json
 # end
+
+# evidence-2026-11-05/logical-surface-conditional-operands-20261117.tar.gz
+/conditional-operands/byte-vector-caller.vive
+/conditional-operands/caller.txt
+/conditional-operands/capacity-measure-arm64.json
+/conditional-operands/capacity-measure-x86_64.json
+/conditional-operands/capacity-measure.c
+/conditional-operands/capacity-measure.py
+/conditional-operands/capacity-trial.py
+/conditional-operands/conformance.txt
+/conditional-operands/count.txt
+/conditional-operands/results-arm64.json
+/conditional-operands/results-x86_64.json
+/conditional-operands/roots.txt
+/conditional-operands/spec.txt
+/conditional-operands/suite.json
+# end
