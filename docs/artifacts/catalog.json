@@ -3446,5 +3446,14 @@
       "bytes": 11524,
       "source_revision": "b6eb759c13da02fd58d5e669541f0629d139f51c"
     }
+  ],
+  "logical-surface-storage-arithmetic-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-storage-arithmetic-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 103877,
+      "source_revision": "ebe436300bc1e6335a61ba8df16cca4e508d0f33"
+    }
   ]
 }

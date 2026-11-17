@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 roots admit at `b6eb759c1`. The eligible corpus uses 646,182 Surface tokens against 846,883 Core (1.3106×), leaving 222,741 tokens to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Conditional operands retained native objects for 13 public exports on both hosts and identical C for all 36 standard workers. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#conditional-operands-and-hash-map-capacity-planning)
+Peer production checkpoint: All 682 production roots admit at `ebe436300`. The eligible corpus uses 645,197 Surface tokens against 846,883 Core (1.3126×), leaving 221,756 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Storage-property reads retained identical checked code in all 60 affected modules. Composed scalar expressions retained complete Clang objects for 327 public exports and all 36 suite workers on M5 Max and Xeon. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#storage-properties-and-scalar-expressions)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
