@@ -5,10 +5,7 @@ places: word
 # P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
 # The packed external pixel view uses most-significant-bit first and big-endian words.
 fn pnm_layout(kind width height limit, edit size)
-  guard 0 < width
-  guard 0 < height
-  guard width <= 2147483647
-  guard height <= 2147483647
+  guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
   guard kind != 1 else bitmap
   guard kind == 4 else color
   bitmap:
@@ -16,11 +13,9 @@ fn pnm_layout(kind width height limit, edit size)
   row = width +% 7 >> 3
   goto extent
   color:
-  guard 0 < limit
-  guard limit <= 65535
+  guard 0 < limit, limit <= 65535
   row = width
-  guard kind != 3 else rgb
-  guard kind != 6 else rgb
+  guard kind != 3, kind != 6 else rgb
   guard kind != 2 else depth
   guard kind == 5
   goto depth
@@ -54,8 +49,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   guard stop == 2
   pos = 1
   k = src[pos]
-  guard 49 <= k
-  guard k <= 54
+  guard 49 <= k, k <= 54
   k -%= 48
   pos = next
   w = 0
@@ -63,8 +57,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   static for field in [w, h]
     pnm_number(src, edit pos, edit field)?
   limit = 1
-  guard k != 1 else dimensions
-  guard k != 4 else dimensions
+  guard k != 1, k != 4 else dimensions
   pnm_number(src, edit pos, edit limit)?
   dimensions:
   size = 0
@@ -225,8 +218,7 @@ fn pnm_encode(src, edit dst, kind width height bits) -> written
     dst[pos] = 10
     pos +%= 1
   cap = dst.len
-  guard pos <= cap
-  guard size <= (cap -% pos)
+  guard pos <= cap, size <= (cap -% pos)
   start = 0
   pnm_copy(src, edit start, dst, edit pos, size)?
   written = pos

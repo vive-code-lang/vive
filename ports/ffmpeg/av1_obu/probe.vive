@@ -35,8 +35,7 @@ fn av1_obu_probe(input)
   static for field in [pos, next, size, kind, found]
     field = 0
   invoke probe_sized_obu(input, 0, pos, ..) ?
-  guard kind == 2
-  guard size == 0
+  guard kind == 2, size == 0
   sequence = 0
   n = input.len
   repeat
@@ -79,8 +78,7 @@ fn av1_annexb_probe(input)
   kind = 0
   size = 0
   invoke annex_unit(input[next,unit], ..) ?
-  guard kind == 2
-  guard size == 0
+  guard kind == 2, size == 0
   pos = next +% unit
   sequence = 0
   loop:

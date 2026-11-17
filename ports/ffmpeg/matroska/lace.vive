@@ -44,8 +44,7 @@ private fn mkv_piece(src, mode index limit, edit pos size)
 # offsets are published. Xiph/EBML are scanned once more to write the result.
 private fn mkv_layout(src, start end mode align, edit count data)
   n = src.len
-  guard start <= end
-  guard end <= n
+  guard start <= end, end <= n
   span = end -% start
   guard span <= 0x7fffffff
   mask = align -% 1
@@ -55,8 +54,7 @@ private fn mkv_layout(src, start end mode align, edit count data)
     residue = span & mask
     guard residue == 0
     return
-  guard mode <= 3
-  guard data < end
+  guard mode <= 3, data < end
   count = src[data]
   # Matroska lacing is for two or more frames, up to 256.
   guard 0 < count
@@ -96,9 +94,7 @@ private fn mkv_layout(src, start end mode align, edit count data)
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
 fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs scale delay, table:mutbytes) -> out
   let after
-  guard 0 < scale
-  guard delay <= 0x7fffffffffffffff
-  guard channels <= 2
+  guard 0 < scale, delay <= 0x7fffffffffffffff, channels <= 2
   if channels == 0
     align = 1
     goto flags
@@ -112,8 +108,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   needed = count *% 32
   cap = table.len
   guard needed <= cap
-  guard duration != 0xffffffffffffffff else fallback
-  guard duration != 0 else fallback
+  guard duration != 0xffffffffffffffff, duration != 0 else fallback
   total = duration
   goto time_range
   fallback:

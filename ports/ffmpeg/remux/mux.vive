@@ -185,8 +185,7 @@ fn remux_mux_times(edit previous pts dts, nonstrict)
   bound = floor ^ 0x8000000000000000
   guard d < bound else done
   p = pts ^ 0x8000000000000000
-  guard p >= d else set_dts
-  guard p < bound else set_dts
+  guard p >= d, p < bound else set_dts
   pts = floor
   set_dts:
   dts = floor

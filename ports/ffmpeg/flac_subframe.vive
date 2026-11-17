@@ -351,10 +351,7 @@ private fn flac_lpc(edit src, edit pos, count, edit order, edit samples, bias sp
 # original cursor. The caller publishes no samples until the frame is valid.
 fn flac_subframe(edit src, edit pos, count bps, edit samples)
   let head zeroes
-  guard 1 <= count
-  guard count <= 65535
-  guard 1 <= bps
-  guard bps <= 33
+  guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   capacity = samples.len
   guard count <= capacity
   p = pos

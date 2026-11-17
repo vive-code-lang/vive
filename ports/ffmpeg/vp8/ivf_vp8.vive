@@ -15,8 +15,7 @@ fn vp8_ivf_info(src) -> width height rate scale declared start
   tag = src.u16le[4]
   guard tag == 0
   pos = src.u16le[6]
-  guard 32 <= pos
-  guard pos <= cap
+  guard 32 <= pos, pos <= cap
   drop(tag)
   invoke ivf_stream_fields(src[8,20], tag, w, h, r, s, n) ?
   guard tag == 0x30385056

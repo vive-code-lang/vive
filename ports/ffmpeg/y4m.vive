@@ -6,10 +6,7 @@ places: word
 # The padded image limit is the one used by FFmpeg's av_image_get_buffer_size.
 # For odd dimensions, each chroma plane rounds both axes up independently.
 fn y4m_size(width height) -> size
-  guard 0 < width
-  guard 0 < height
-  guard width <= 2147483647
-  guard height <= 2147483647
+  guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
   w = width +% 128
   h = height +% 128
   plane = w *% h
@@ -34,8 +31,7 @@ private fn y4m_line(src, start limit) -> next
   pos +%= 1
   count +%= 1
   if byte != 10
-    guard 32 <= byte
-    guard byte <= 126
+    guard 32 <= byte, byte <= 126
     goto read
   return pos
 
@@ -45,8 +41,7 @@ private fn y4m_number(src, edit pos, stop, edit value)
   scan:
   guard pos < stop else done
   bytes.load(digit, src, pos) ?
-  guard 48 <= digit else done
-  guard digit <= 57 else done
+  guard 48 <= digit, digit <= 57 else done
   digit -%= 48
   value = value *% 10 +% digit
   guard value <= 2147483647
@@ -128,8 +123,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
     if key == 70
       guard fn == 0
       invoke y4m_pair(.., fn, fd) ?
-      guard 0 < fn
-      guard 0 < fd
+      guard 0 < fn, 0 < fd
       goto complete
     if key == 73
       guard progressive == 0
@@ -165,9 +159,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
     complete:
     guard pos == stop
     goto skip
-  guard 0 < fn
-  guard progressive == 1
-  guard chroma <= 1
+  guard 0 < fn, progressive == 1, chroma <= 1
   invoke y4m_size(..) ?
   if ad == 2147483648
     ad = 0
@@ -302,8 +294,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     goto advance
   if key == 67
     invoke y4m_token(..) else other
-    guard code != 0x343230 else selected_color
-    guard code != 0x3432306a706567 else selected_color
+    guard code != 0x343230, code != 0x3432306a706567 else selected_color
     guard code == 0x3432306d70656732 else other
     selected_color:
     chroma = 1
@@ -312,8 +303,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     fps = 1
     goto advance
   if key != 88
-    guard key != 87 else advance
-    guard key != 72 else advance
+    guard key != 87, key != 72 else advance
     guard key == 65 else other
     goto advance
   # Other vendor tags have no effect on a stream's explicit C420 layout.
@@ -337,9 +327,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   pos = stop
   goto tag
   done:
-  guard progressive == 1 else other
-  guard chroma == 1 else other
-  guard fps == 1 else other
+  guard progressive == 1, chroma == 1, fps == 1 else other
   cap = info.len
   guard 32 <= cap
   invoke y4m_header(..) ?
@@ -353,8 +341,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
 fn y4m_range(edit dst, length range) -> written
   let field:mutbytes
   cap = dst.len
-  guard 0 < length
-  guard length <= cap
+  guard 0 < length, length <= cap
   pos = length -% 1
   bytes.load(byte, dst, pos) ?
   guard byte == 10
@@ -376,11 +363,7 @@ fn y4m_packet(header:bytes, base pos size) -> pts
   zero = 0
   invoke y4m_marker(header, zero, next) ?
   n = header.len
-  guard n == next
-  guard 0 < size
-  guard size <= 2147483641
-  guard base <= pos
-  guard pos <= 0x7fffffffffffffff
+  guard n == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
   stride = size +% 6
   delta = pos -% base
   divmod(pts, rest, delta, stride) ?
@@ -388,9 +371,7 @@ fn y4m_packet(header:bytes, base pos size) -> pts
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.
 fn y4m_seek(base size pts backward) -> position
-  guard 0 < size
-  guard size <= 2147483641
-  guard base <= 0x7fffffffffffffff
+  guard 0 < size, size <= 2147483641, base <= 0x7fffffffffffffff
   frame = pts
   if backward != 0 && pts != 0
     frame -%= 1

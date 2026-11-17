@@ -71,12 +71,7 @@ fn enc_open(edit input) -> encoder
   let i e w h yuv progressive num den
   unpack(input, i)
   invoke raw_info(i, w, h, yuv, progressive, num, den) else failed
-  guard yuv == 1 else failed
-  guard progressive == 1 else failed
-  guard 0 < w else failed
-  guard 0 < h else failed
-  guard 0 < num else failed
-  guard 0 < den else failed
+  guard yuv == 1, progressive == 1, 0 < w, 0 < h, 0 < num, 0 < den else failed
   invoke raw_encoder(i, e) else failed
   pack(input, i)
   pack(encoder, e)

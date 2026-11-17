@@ -12,8 +12,7 @@ places bank dst older q row top:mutbytes
 private fn ffv1_gray_header(dst, key) -> bits
   n = dst.len
   if key != 0
-    guard key == 1
-    guard 18 <= n
+    guard key == 1, 18 <= n
     write dst[0] u64be(0xf2fc16c606e5c3a2, 0x2afa57dd82667c34) u16be(0xcd9a)
     return 144
   dst[0] = 0
@@ -106,8 +105,7 @@ private fn ffv1_gray_top(row:bytes, top, w)
 
 fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
   let end next symbols
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   need = w *% h
@@ -144,8 +142,7 @@ fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
 
 fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> key
   let kind end next symbols
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   need = w *% h

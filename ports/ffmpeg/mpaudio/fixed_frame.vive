@@ -115,8 +115,7 @@ private fn mp3_synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots chan
 
 fn mp3_pcm_frame(sbL sbR:bytes, edit ringL ringR tmp pcm:mutbytes, groups channels offsetL offsetR dither) -> nextL nextR nextDither
   static for field in [groups, channels]
-    guard 1 <= field
-    guard field <= 2
+    guard 1 <= field, field <= 2
   slots = groups *% 18
   ch = 0
   big = 0

@@ -4,10 +4,7 @@ places: word
 # per-axis 8192 limit on legal long, narrow pictures.
 fn sws_planar_shape(w h)
   let a
-  guard 0 < w
-  guard 0 < h
-  guard w <= 2147483647
-  guard h <= 2147483647
+  guard 0 < w, 0 < h, w <= 2147483647, h <= 2147483647
   a = w +% 128
   a = a *% (h +% 128)
   guard a <= 268435455
@@ -16,8 +13,7 @@ fn sws_planar_shape(w h)
 # address. A negative stride puts logical row zero at the end of the view.
 fn sws_plane_extent(length, edit stride, row h) -> first extent
   let mag n rem rest last
-  guard 0 < h
-  guard 0 < row
+  guard 0 < h, 0 < row
   mag = stride
   guard stride < 0x8000000000000000 else negative
   goto verify
@@ -25,8 +21,7 @@ fn sws_plane_extent(length, edit stride, row h) -> first extent
   guard 0x8000000000000000 < stride
   mag = 0 -% stride
   verify:
-  guard row <= mag
-  guard row <= length
+  guard row <= mag, row <= length
   n = length -% row
   divmod(n, rem, n, mag) ?
   rest = h -% 1

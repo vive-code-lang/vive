@@ -9,8 +9,7 @@ places dst:mutbytes
 # decimal places exact, including for long-running recordings.
 private fn mkv_digits(dst, edit cursor, value width)
   cap = dst.len
-  guard cursor <= cap
-  guard width <= (cap -% cursor)
+  guard cursor <= cap, width <= (cap -% cursor)
   pos = cursor +% width
   rest = value
   while pos != cursor
@@ -92,8 +91,7 @@ private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
 private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit patch)
   patch = 0
   n = encoder.len
-  guard uid != 0 else tag
-  guard reserve != 1 else tag
+  guard uid != 0, reserve != 1 else tag
   guard n != 0 else done
   tag:
   id = 0x7373 # Tag

@@ -26,8 +26,7 @@ private fn dsd_finish(edit left right, samples stereo, edit crc, expected extra 
   if crc != expected
     code = 2
     goto damaged
-  guard extra != 0 else clean
-  guard extra_crc != 0 else clean
+  guard extra != 0, extra_crc != 0 else clean
   code = 4
   damaged:
   if strict != 0
@@ -73,8 +72,7 @@ private fn dsd_normalize(src, edit interval)
     loop:
     diff = low ^ high
     diff >>= 24
-    guard diff == 0 else done
-    guard at < length else done
+    guard diff == 0, at < length else done
     bytes.load(v, src, at) ?
     at +%= 1
     code <<%= 8

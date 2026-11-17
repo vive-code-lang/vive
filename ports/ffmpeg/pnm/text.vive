@@ -77,8 +77,7 @@ fn pnm_uint(src, start stop, edit value)
   value = 0
   repeat
     digit = src[pos]
-    guard 48 <= digit
-    guard digit <= 57
+    guard 48 <= digit, digit <= 57
     digit -%= 48
     value = value *% 10 +% digit
     guard value <= 2147483647

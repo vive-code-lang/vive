@@ -36,9 +36,7 @@ fn hevc_annexb_config(src, job) -> width total status
     pos +%= 1
     kind &= 63
     guard kind >= 32 else invalid_type
-    guard kind > 34 else read_count
-    guard kind != 39 else read_count
-    guard kind != 40 else read_count
+    guard kind > 34, kind != 39, kind != 40 else read_count
     invalid_type:
     invoke bad_type(job, kind) ?
     fail
@@ -77,12 +75,10 @@ private fn hevc_span(src, pos width, edit body size kind)
   kind = kind >> 1 & 63
 
 private fn ps(kind)
-  guard 32 <= kind
-  guard kind <= 34
+  guard 32 <= kind, kind <= 34
 
 private fn irap(kind)
-  guard 16 <= kind
-  guard kind <= 23
+  guard 16 <= kind, kind <= 23
 
 # The first pass stops at the first IRAP. A preceding VPS, SPS or PPS moves
 # the insertion point to the first such set in this packet.

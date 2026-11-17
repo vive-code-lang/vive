@@ -42,9 +42,7 @@ private fn write_weight(dst:mutbytes, pos, edit passes:mutbytes, at big)
 # the compressor's predictor so its history agrees with the decoder.
 fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   let l r value delta
-  guard count <= 16
-  guard 16 <= stride
-  guard stride <= 0xffffffff
+  guard count <= 16, 16 <= stride, stride <= 0xffffffff
   n = count *% stride
   extent = passes.len
   guard n <= extent

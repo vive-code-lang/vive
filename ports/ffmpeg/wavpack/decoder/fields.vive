@@ -64,8 +64,7 @@ fn wv_history_fields: wv_signature
   slot = terms
   pos = 0
   next:
-  guard slot != 0 else done
-  guard pos < size else done
+  guard slot != 0, pos < size else done
   slot -%= 1
   left = slot *% 80
   term = state.u32le[left +% 4]

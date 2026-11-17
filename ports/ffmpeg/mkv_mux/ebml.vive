@@ -4,11 +4,9 @@ places dst:mutbytes
 
 # Writers advance cursor only after their complete scalar field fits.
 fn ebml_put_be(dst, edit cursor, width value)
-  guard 1 <= width
-  guard width <= 8
+  guard 1 <= width, width <= 8
   size = dst.len
-  guard cursor <= size
-  guard width <= (size -% cursor)
+  guard cursor <= size, width <= (size -% cursor)
   bits = width *% 8
   if width != 8
     n = value >>% bits
@@ -37,8 +35,7 @@ fn ebml_size_width(value) -> width
 
 # Numeric VINT payloads (e.g. lace differences) can use all data bits.
 fn ebml_put_vint(edit dst, edit cursor, width value)
-  guard 1 <= width
-  guard width <= 8
+  guard 1 <= width, width <= 8
   marker = 1 <<% (width *% 7)
   guard value < marker
   encoded = value ^ marker
@@ -50,8 +47,7 @@ fn ebml_put_size(edit dst, edit cursor, value)
   ebml_put_vint(edit dst, edit cursor, width, value)?
 
 fn ebml_put_unknown(edit dst, edit cursor, width)
-  guard 1 <= width
-  guard width <= 8
+  guard 1 <= width, width <= 8
   ones = 1 <<% (width *% 7)
   ones -%= 1
   ebml_put_vint(edit dst, edit cursor, width, ones)?
@@ -128,9 +124,7 @@ fn ebml_begin(edit dst, edit cursor, id width, edit mark)
   ebml_put_vint(edit dst, edit cursor, width, zero)?
 
 fn ebml_end(edit dst, cursor width mark)
-  guard 1 <= width
-  guard width <= 8
-  guard mark <= cursor
+  guard 1 <= width, width <= 8, mark <= cursor
   size = cursor -% mark
   guard width <= size
   size -%= width
@@ -142,8 +136,7 @@ fn ebml_end(edit dst, cursor width mark)
 
 # A fixed ASCII string of up to sixteen octets, stored most significant first.
 fn ebml_put_text(edit dst, edit cursor, id n first m second)
-  guard n <= 8
-  guard m <= 8
+  guard n <= 8, m <= 8
   size = n +% m
   ebml_put_header(edit dst, edit cursor, id, size)?
   if n != 0
@@ -188,8 +181,7 @@ fn ebml_float_bits(value) -> bits
   rem = value & rem
   half = unit >> 1
   guard half >= rem else round
-  guard rem == half else pack
-  guard (mantissa & 1) == 1 else pack
+  guard rem == half, (mantissa & 1) == 1 else pack
   round:
   mantissa +%= 1
   guard mantissa == 0x20000000000000 else pack

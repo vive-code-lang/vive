@@ -3,11 +3,9 @@ places: word
 # The ABI carries the four native context fields in one word, independent of
 # host endianness: sum:u32, drift:i16, bias:i8, count:u8 (low to high).
 private fn rice_context(state bits) -> k drift bias count
-  guard 0 < bits
-  guard bits <= 19
+  guard 0 < bits, bits <= 19
   n = state >> 56
-  guard 0 < n
-  guard n <= 128
+  guard 0 < n, n <= 128
   error = state & 0xffffffff
   magnitude = n
   shift = 0
@@ -58,8 +56,7 @@ private fn rice_update(state value drift bias count) -> out
   select.le(d, a, cmp, floor, tmp)
   goto pack
   positive_at:
-  guard d != 0 else pack
-  guard d < 0x8000000000000000 else pack
+  guard d != 0, d < 0x8000000000000000 else pack
   if b != 127
     b +%= 1
   d -%= n
@@ -95,8 +92,7 @@ fn ffv1_rice_put(value bits state available) -> wire length next
   code = mapped -% 11
   n = bits +% 12
   fits:
-  guard n <= 31
-  guard n <= available
+  guard n <= 31, n <= available
   updated = rice_update(state, v, drift, bias, count)?
   return code, n, updated
 

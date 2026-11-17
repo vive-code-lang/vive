@@ -18,8 +18,7 @@ private fn marker(magic) -> forward version
   version = magic >> 8
   variant:
   version &= 255
-  guard 0 < version
-  guard version <= 4
+  guard 0 < version, version <= 4
 
 fn ircam_order(magic) -> little
   let forward version

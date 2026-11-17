@@ -77,8 +77,7 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
     lace = laces[i]
     i +%= 1
     pos +%= lace
-    guard lace != 255 else next
-    guard start != pos else next
+    guard lace != 255, start != pos else next
     len = pos -% start
     invoke opus_toc(data, start, len, extra) else advance
     total +%= extra
@@ -110,8 +109,7 @@ fn ogg_opus_clock(anchor current coded granule eos pre start) -> pts next visibl
   trim = 0
   guard eos != 0 else done
   skip = cursor -% granule +% pre
-  guard skip != 0 else done
-  guard skip < 0x8000000000000000 else done
+  guard skip != 0, skip < 0x8000000000000000 else done
   if skip < coded
     trim = skip
     visible = coded -% skip

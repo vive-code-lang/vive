@@ -67,14 +67,8 @@ private fn avc_scaling(src, edit pos, limit lists)
 private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
   chroma = 1
   depth = 8
-  guard profile != 100 else extended
-  guard profile != 110 else extended
-  guard profile != 122 else extended
-  guard profile != 244 else extended
-  guard profile != 44 else extended
-  guard profile != 83 else extended
-  guard profile != 86 else extended
-  guard profile != 118 else extended
+  guard profile != 100, profile != 110, profile != 122, profile != 244, profile != 44, profile != 83 else extended
+  guard profile != 86, profile != 118 else extended
   guard profile == 128 else done
   extended:
   avc_ue(src, edit pos, limit, edit chroma)?
@@ -87,8 +81,7 @@ private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
   other = 0
   static for field in [high, other]
     avc_ue(src, edit pos, limit, edit field)?
-  guard high <= 6
-  guard high == other
+  guard high <= 6, high == other
   depth = high +% 8
   pos +%= 1
   flag = 0
@@ -165,8 +158,7 @@ private fn avc_vui(src, edit pos, limit profile, edit reorder)
   avc_ue(src, edit pos, limit, edit reorder)?
   dpb = 0
   avc_ue(src, edit pos, limit, edit dpb)?
-  guard reorder <= dpb
-  guard dpb <= 16
+  guard reorder <= dpb, dpb <= 16
   return
   no_restriction:
   guard profile == 66
@@ -204,8 +196,7 @@ private fn avc_sequence(src, profile, edit chroma depth reorder width height)
   pos +%= 1
   static for field in [width, height]
     avc_ue(src, edit pos, limit, edit field)?
-  guard width < 0x07ffffff
-  guard height < 0x03ffffff
+  guard width < 0x07ffffff, height < 0x03ffffff
   static for field in [width, height]
     field +%= 1
     field *%= 16
@@ -334,8 +325,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
     nal_header:
     pos +%= width
     room = n -% pos
-    guard 1 <= size
-    guard size <= room
+    guard 1 <= size, size <= room
     byte = src[pos]
     guard byte < 128
     nal = byte & 31
@@ -356,8 +346,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
       goto advance
     # SEI, access-unit delimiters and filler do not themselves carry slices.
     guard nal != 6 else advance
-    guard 9 <= nal
-    guard nal <= 12
+    guard 9 <= nal, nal <= 12
     advance:
     pos +%= size
   guard saw == 1

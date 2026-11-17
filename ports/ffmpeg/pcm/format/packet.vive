@@ -6,8 +6,7 @@ import ../../avutil/time/time.vive
 places: word
 
 fn pcm_packet_size(align bits rate channels declared) -> size
-  guard 0 < align
-  guard align <= 0x7fffffff
+  guard 0 < align, align <= 0x7fffffff
   divmod(max_samples, rem, 0x7fffffff, align) ?
   bitrate = declared
   positive = bits -% 1
@@ -45,15 +44,13 @@ fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward
     goto byte_rate
   block = align
   byte_rate:
-  guard 0 < block
-  guard block <= 0x7fffffff
+  guard 0 < block, block <= 0x7fffffff
   if bitrate == 0
     bytes = block *% rate
     goto limits
   sar(bytes, bitrate, 3, 64)
   limits:
-  guard 0 < bytes
-  guard bytes <= 0x7fffffffffffffff
+  guard 0 < bytes, bytes <= 0x7fffffffffffffff
   divmod(ceiling, rem, 0x7fffffffffffffff, bytes) ?
   guard num <= ceiling
   if timestamp > 0x7fffffffffffffff

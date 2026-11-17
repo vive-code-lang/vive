@@ -28,8 +28,7 @@ private fn png_file_ihdr(src) -> width height layout interlace
   stop = 29
   png_file_crc(src, start, stop)?
   read src[16] u32be(w, h)
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   x = w *% h
@@ -56,8 +55,7 @@ fn png_file_chunk(src, pos) -> kind count data next
   guard 12 <= avail
   avail -%= 12
   n = src.u32be[pos]
-  guard n <= 0x7fffffff
-  guard n <= avail
+  guard n <= 0x7fffffff, n <= avail
   p = pos +% 4
   t = src.u32be[p]
   p +%= 4
@@ -71,8 +69,7 @@ fn png_file_name(kind)
   i = 4
   repeat
     letter = t & 0xdf
-    guard 65 <= letter
-    guard letter <= 90
+    guard 65 <= letter, letter <= 90
     t >>= 8
     i -%= 1
   until i == 0
@@ -112,10 +109,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
       guard kind == 0x74524e53 -> trns, ancillary
     static for field in [phase, pal, trns]
       guard field == 0
-    guard color != 0
-    guard color != 4
-    guard 0 < n
-    guard n <= 768
+    guard color != 0, color != 4, 0 < n, n <= 768
     divmod(entries, remainder, n, 3) ?
     guard remainder == 0
     if color == 3
@@ -124,34 +118,26 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
     pal = data
     goto advance
     trns:
-    guard phase == 0
-    guard trns == 0
+    guard phase == 0, trns == 0
     if color == 3
-      guard 0 < entries
-      guard n <= entries
+      guard 0 < entries, n <= entries
       goto keep_trns
     if color == 0
       guard n == 2
       goto keep_trns
-    guard color == 2
-    guard n == 6
+    guard color == 2, n == 6
     keep_trns:
     trns = data
     goto advance
     ancillary:
     # Unknown critical chunks and APNG controls are outside this static profile.
     v = kind & 0x20000000
-    guard v == 0x20000000
-    guard kind != 0x6163544c
-    guard kind != 0x6663544c
-    guard kind != 0x66644154
+    guard v == 0x20000000, kind != 0x6163544c, kind != 0x6663544c, kind != 0x66644154
     advance:
     pos = next
     drop kind, n, data, next
     goto chunk
-  guard n == 0
-  guard next == size
-  guard 0 < total
+  guard n == 0, next == size, 0 < total
   if color == 3
     guard 0 < entries
   width = w

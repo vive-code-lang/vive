@@ -55,8 +55,7 @@ private fn core_octet(packet, pos) -> value
   value = 0
 
 private fn ac3_size(code sr) -> total
-  guard code <= 37
-  guard sr < 3
+  guard code <= 37, sr < 3
   rate = code >> 1
   invoke ac3_rates(rate) ?
   if sr == 0

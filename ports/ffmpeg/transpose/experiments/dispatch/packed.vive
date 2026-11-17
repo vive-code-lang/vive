@@ -302,23 +302,14 @@ private fn square4_4: square8_1_signature
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
 fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
-  guard 0 < width
-  guard 0 < height
+  guard 0 < width, 0 < height
   static for field in [width, height]
     guard field <= 0x7fffffff
-  guard first <= end
-  guard end <= width
-  guard dir <= 3
-  guard srcNeg <= 1
-  guard dstNeg <= 1
+  guard first <= end, end <= width, dir <= 3, srcNeg <= 1, dstNeg <= 1
   static for field in [srcPitch, dstPitch]
     guard field <= 0x80000000
-  guard unit != 6 else shape
-  guard unit != 8 else shape
-  guard unit != 12 else shape
-  guard unit != 16 else shape
-  guard 0 < unit
-  guard unit <= 4
+  guard unit != 6, unit != 8, unit != 12, unit != 16 else shape
+  guard 0 < unit, unit <= 4
   shape:
   row = width *% unit
   guard row <= srcPitch
@@ -360,9 +351,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   dstBase = k *% dstPitch
   dstStep = 0 -% dstPitch
   begin:
-  guard unit != 2 else small_tile
-  guard unit != 3 else small_tile
-  guard unit != 4 else small_tile
+  guard unit != 2, unit != 3, unit != 4 else small_tile
   tile = 8
   goto begin_tiles
   small_tile:
@@ -382,8 +371,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
       targetRow = dstBase +% k
       y = ye -% yt
       x = xe -% xt
-      guard x == tile else rows_start
-      guard y == tile else rows_start
+      guard x == tile, y == tile else rows_start
       if unit == 1
         square8_1(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
         goto next_cols

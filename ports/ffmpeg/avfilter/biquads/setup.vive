@@ -23,8 +23,7 @@ fn biquad_frequency(angle width reset) -> outcome
   invoke invalid_frequency(angle, invalid) ?
   mag = width & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000 else angle_test
-  guard mag != 0 else bypass
-  guard (width & 0x8000000000000000) == 0 else bypass
+  guard mag != 0, (width & 0x8000000000000000) == 0 else bypass
   angle_test:
   if invalid != 0
     select.eq(outcome, reset, 0, 2, 1)

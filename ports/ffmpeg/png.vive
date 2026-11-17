@@ -5,15 +5,12 @@ places: word
 # W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
 # with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
 private fn png_row_shape(n capacity kind bpp)
-  guard kind <= 4
-  guard bpp <= n
-  guard n <= capacity
+  guard kind <= 4, bpp <= n, n <= capacity
   guard bpp == 6 -> valid, other
   other:
   guard bpp == 8 -> valid, small
   small:
-  guard 1 <= bpp
-  guard bpp <= 4
+  guard 1 <= bpp, bpp <= 4
   valid:
 
 # Paeth chooses the closer neighbour on either side of the upper-left

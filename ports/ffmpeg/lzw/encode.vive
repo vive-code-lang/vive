@@ -7,8 +7,7 @@ bytefields LzwWrite 24 pos:u32le@0 cache:u64le@4 held:u8@12 width:u8@13 little:u
 places: word
 
 fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
-  guard 9 <= maxbits
-  guard maxbits <= 12
+  guard 9 <= maxbits, maxbits <= 12
   if unit != 64
     guard unit == 32
   n = state.len

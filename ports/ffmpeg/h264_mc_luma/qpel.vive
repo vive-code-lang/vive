@@ -86,8 +86,7 @@ private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> ou
   select.eq(sy, y, 3, sy, at)
   sx = at +% unit
   select.eq(sx, x, 3, sx, at)
-  guard x != 2 else center
-  guard y != 2 else center
+  guard x != 2, y != 2 else center
   a = half(src, sy, column, unit, maximum)?
   b = half(src, sx, stride, unit, maximum)?
   goto mean
@@ -126,8 +125,7 @@ private fn format(side depth) -> unit
   mask = 1 <<% depth
   mask &= 0x5700
   guard mask != 0
-  guard side != 4 else done
-  guard side != 8 else done
+  guard side != 4, side != 8 else done
   guard side == 16
   done:
   select.eq(unit, depth, 8, 1, 2)
@@ -209,8 +207,7 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
 fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
   let unit at v
   unit = format(side, depth)?
-  guard 3 >= x
-  guard 3 >= y
+  guard 3 >= x, 3 >= y
   select.eq(cols, x, 0, 0, 5)
   select.eq(rows, y, 0, 0, 5)
   select.eq(left, x, 0, 0, 2)
@@ -249,8 +246,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
     goto done
   row = side *% 4
   mid = row *% 2
-  guard x != 0 else start
-  guard y != 0 else start
+  guard x != 0, y != 0 else start
   guard x != 2 else prepare
   guard y == 2 else start
   prepare:

@@ -16,15 +16,13 @@ private fn mkv_clock_fields(text, start first colon) -> finish seconds
   i = colon +% 1
   middle, b = mkv_decimal(text, i)?
   width = middle -% i
-  guard width <= 2
-  guard b <= 59
+  guard width <= 2, b <= 59
   guard middle < size else minutes
   ch = text[middle]
   guard ch != 58 else hours
   minutes:
   width = colon -% start
-  guard width <= 2
-  guard first <= 59
+  guard width <= 2, first <= 59
   n = first *% 60
   seconds = n +% b
   finish = middle
@@ -35,8 +33,7 @@ private fn mkv_clock_fields(text, start first colon) -> finish seconds
   i = middle +% 1
   third, c = mkv_decimal(text, i)?
   width = third -% i
-  guard width <= 2
-  guard c <= 59
+  guard width <= 2, c <= 59
   n = (first *% 60 +% b) *% 60
   seconds = n +% c
   finish = third
@@ -54,8 +51,7 @@ private fn mkv_duration_unit(text, start) -> scale fraction
   digit_loop:
   guard i < size else seconds
   ch = text[i]
-  guard 48 <= ch else unit
-  guard ch <= 57 else unit
+  guard 48 <= ch, ch <= 57 else unit
   digit = ch -% 48
   part = place *% digit
   n +%= part
@@ -95,8 +91,7 @@ private fn mkv_duration_positive(text) -> us
   space:
   ch = text[i]
   guard ch != 32 else skip
-  guard ch >= 9 else sign
-  guard ch <= 13 else sign
+  guard ch >= 9, ch <= 13 else sign
   skip:
   i +%= 1
   goto space
@@ -120,8 +115,7 @@ private fn mkv_duration_positive(text) -> us
   finish = next
   unit:
   scale, fraction = mkv_duration_unit(text, finish)?
-  guard whole != 0 else nonnegative
-  guard inner == 1 else nonnegative
+  guard whole != 0, inner == 1 else nonnegative
   guard outer == 1
   bound = 0x8000000000000000
   divmod(limit, rem, bound, scale) ?

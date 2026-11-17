@@ -20,8 +20,7 @@ fn wv_encoder_block(channels channel fmt depth hz) -> next flags
   let width planar alternate
   guard channel < channels
   width, planar, alternate = sample_info(fmt)?
-  guard planar == 1
-  guard fmt <= 8
+  guard planar == 1, fmt <= 8
   at = 0
   search:
   guard at < 15 else known
@@ -36,8 +35,7 @@ fn wv_encoder_block(channels channel fmt depth hz) -> next flags
   if fmt == 8
     header |= 128
     goto geometry
-  guard fmt == 7 else geometry
-  guard depth <= 24 else geometry
+  guard fmt == 7, depth <= 24 else geometry
   code = 2
   geometry:
   header |= code
@@ -95,9 +93,7 @@ private fn finish_packet(take packet, index) -> code
 
 fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
   let key code present extent next flags, packet
-  guard 1 <= channels else bad
-  guard channels <= 255 else bad
-  guard samples <= 0x1fffffff else bad
+  guard 1 <= channels, channels <= 255, samples <= 0x1fffffff else bad
   bytes = samples <<% 2
   select.lt(scratch, 1, channels, 2, 1)
   slot = 0

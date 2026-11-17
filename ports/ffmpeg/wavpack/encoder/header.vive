@@ -12,9 +12,7 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
   n = flags & 2048
   guard n != 0 else rate
   if order != 0
-    guard order == 1 else rate
-    guard speakers != 4 else rate
-    guard speakers != 3 else rate
+    guard order == 1, speakers != 4, speakers != 3 else rate
     n = speakers >> 32
     select.eq(mask, n, 0, speakers, 0)
   layout = 1

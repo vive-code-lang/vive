@@ -57,11 +57,7 @@ fn wav_header_bits(edit dst, format channels rate bits size) -> out
 # UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
 fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> out
   let fmt_size
-  guard 1 <= channels
-  guard channels <= 8
-  guard 1 <= rate
-  guard rate <= 2147483647
-  guard mask <= 0xffffffff
+  guard 1 <= channels, channels <= 8, 1 <= rate, rate <= 2147483647, mask <= 0xffffffff
   if mask != 0
     count = 0
     work = mask
@@ -74,15 +70,13 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> ou
   if format != 1
     if format != 6
       guard format == 7
-    guard channels <= 2
-    guard bits == 8
+    guard channels <= 2, bits == 8
     if size == 0xffffffffffffffff
       header = 28
       goto layout
     header = 40
     goto layout
-  guard 8 <= bits
-  guard bits <= 32
+  guard 8 <= bits, bits <= 32
   tail = bits & 7
   guard tail == 0
   header = 28

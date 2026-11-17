@@ -17,8 +17,7 @@ private fn rat_compare(an ad bn bd) -> out
   guard ad != 0 else unbounded
   guard bd == 0 else equal
   unbounded:
-  guard an != 0 else invalid
-  guard bn != 0 else invalid
+  guard an != 0, bn != 0 else invalid
   sar(left, an, 63, 64)
   sar(right, bn, 63, 64)
   return left -% right
@@ -68,8 +67,7 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
       sar(field, field, 32, 64)
     guard i != 0 else keep
     relative = av_nearer_q(n, d, nextN, nextD, bestN, bestD)?
-    guard relative != 0 else discard
-    guard relative < 9223372036854775808 else discard
+    guard relative != 0, relative < 9223372036854775808 else discard
     drop(relative)
     goto keep
     discard:

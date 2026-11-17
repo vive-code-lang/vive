@@ -21,8 +21,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
   while pos < cap
     kind, size, data, next = webp_chunk(src, pos)?
     if kind == 0x56503858
-      guard pos == 12
-      guard size == 10
+      guard pos == 12, size == 10
       flags = src[data]
       v = flags & 0xc3
       guard v == 0
@@ -40,27 +39,22 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
     if kind == 0x56503820
       guard vp == 0
       invoke vp8_header(src[data,size], key, ver, show, iw, ih, body, first) ?
-      guard key == 1
-      guard show == 1
+      guard key == 1, show == 1
       vp = data
       vn = size
       if ext != 0
-        guard iw == w
-        guard ih == h
+        guard iw == w, ih == h
       drop key, ver, show, iw, ih, body, first
       goto advance
     if kind == 0x414c5048
-      guard vp == 0
-      guard ap == 0
-      guard 0 < size
+      guard vp == 0, ap == 0, 0 < size
       v = flags & 16
       guard v == 16
       ap = data
       an = size
       goto advance
     if kind == 0x49434350
-      guard vp == 0
-      guard profile == 0
+      guard vp == 0, profile == 0
       profile = 32
       goto advance
     if kind == 0x45584946
@@ -71,9 +65,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
       guard xmp == 0
       xmp = 4
       goto advance
-    guard kind != 0x414e494d
-    guard kind != 0x414e4d46
-    guard kind != 0x5650384c
+    guard kind != 0x414e494d, kind != 0x414e4d46, kind != 0x5650384c
     advance:
     pos = next
     drop kind, size, data, next
@@ -89,9 +81,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
 # Copy a padded plane into its crop only after computing its full source and
 # destination requirements. The public host commits all three planes together.
 fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
-  guard 0 < w
-  guard 0 < h
-  guard w <= stride
+  guard 0 < w, 0 < h, w <= stride
   needed = (h -% 1) *% stride +% w
   cap = src.len
   guard needed <= cap

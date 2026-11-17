@@ -115,8 +115,7 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
     left = l
     return
   sar(sign, term, 31, 32)
-  guard sign == 0 else cross
-  guard term != 0 else cross
+  guard sign == 0, term != 0 else cross
   invoke ordinary(pass, 0, .., left, l) ?
   invoke ordinary(pass, 1, .., right, r) ?
   goto save
@@ -133,8 +132,7 @@ private fn absolute32(value) -> result
 
 fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> l r crc valid
   let a b
-  guard terms <= 16
-  guard pos < 8
+  guard terms <= 16, pos < 8
   end = terms *% 80
   bytes = state.len
   guard end <= bytes

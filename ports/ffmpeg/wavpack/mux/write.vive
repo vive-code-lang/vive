@@ -35,8 +35,7 @@ fn wv_mux_packet(context packet, data:bytes, declared running invalid) -> status
 # still attempts the little-endian patch, restoration and APEv2 trailer.
 fn wv_mux_trailer(context seekable samples, prefix:mutbytes)
   let pos
-  guard seekable != 0 else finish
-  guard samples != 0 else finish
+  guard seekable != 0, samples != 0 else finish
   guard (samples >> 63) != 1 else patch
   guard samples < 0xffffffff else finish
   patch:

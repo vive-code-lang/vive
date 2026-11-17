@@ -14,8 +14,7 @@ fn probe_format(src:bytes) -> format score
     if magic == 0x464f524d
       kind, bytes = aiff_form(src)?
       return 3, 100
-    guard magic != 0x52494646 else wave
-    guard magic != 0x52494658 else wave
+    guard magic != 0x52494646, magic != 0x52494658 else wave
     if magic != 0x52463634
       guard magic == 0x42573634
     return 1, 100
@@ -31,12 +30,10 @@ fn probe_wave_stream(tag channels rate align big) -> codec bits batch
   divmod(width, tail, align, channels) ?
   guard tail == 0
   if tag == 1
-    guard 1 <= width
-    guard width <= 4
+    guard 1 <= width, width <= 4
     canonical = width
     depth = width *% 8
-    guard big != 0 else target
-    guard width != 1 else target
+    guard big != 0, width != 1 else target
     canonical = width +% 5
     goto target
   guard width == 1
@@ -67,9 +64,7 @@ fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts 
   total = src.len
   guard origin <= total
   left = total -% origin
-  guard size <= left
-  guard used < size
-  guard 0 < batch
+  guard size <= left, used < size, 0 < batch
   left = size -% used
   if batch >= left
     n = left
@@ -109,8 +104,7 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
   if anchors < 2
     clock = 0
     goto done
-  guard picture != 2 else done
-  guard pts != 0x8000000000000000 else done
+  guard picture != 2, pts != 0x8000000000000000 else done
   last = pts
   if previous == 0x8000000000000000
     clock = pts -% span

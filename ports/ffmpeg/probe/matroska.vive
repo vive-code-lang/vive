@@ -19,9 +19,7 @@ fn probe_mkv_metadata(src, media) -> infoStart infoEnd
   guard id == 0x1a45dfa3
   cursor = b
   invoke ebml_element(src, cursor, n, id, a, b, open) ?
-  guard id == 0x18538067
-  guard a <= media
-  guard media <= b
+  guard id == 0x18538067, a <= media, media <= b
   section = 0x1549a966
   start = 0
   end = 0

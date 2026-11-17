@@ -97,8 +97,7 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   packed = shift <<% 24
   reduce:
   width -%= shift
-  guard wide != 0 else set_width
-  guard width > 23 else set_width
+  guard wide != 0, width > 23 else set_width
   sent = width -% 23
   packed |= sent
   shift +%= sent

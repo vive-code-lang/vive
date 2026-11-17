@@ -17,8 +17,7 @@ fn opus_head(src, at size) -> channels preSkip inputRate gain
   value = header[18]
   guard value == 0
   channels = header[9]
-  guard 0 < channels
-  guard channels <= 2
+  guard 0 < channels, channels <= 2
   read header[10] u16le(preSkip) u32le(inputRate) u16le(gain)
   sar(gain, gain, 0, 16)
 
@@ -73,8 +72,7 @@ fn opus_packet: opus_signature
   static for field in [code, count, flags, duration]
     field = 0
   opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
-  guard 0 < count
-  guard duration <= 5760
+  guard 0 < count, duration <= 5760
   guard code >= 2 else cbr
   guard code != 2 else vbr
   value = flags & 64
@@ -96,8 +94,7 @@ fn opus_packet: opus_signature
   cbr:
   room = end -% pos
   divmod(width, residue, room, count) ?
-  guard residue == 0
-  guard width <= 1275
+  guard residue == 0, width <= 1275
   goto publish
   vbr:
   sum = 0

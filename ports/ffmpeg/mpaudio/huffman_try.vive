@@ -8,8 +8,7 @@ places: word
 # position and zero lanes, permitting the caller's explicit recovery policy.
 fn mp3_huff_try(src:bytes, start limit book) -> complete next values
   let pos x
-  guard start <= limit
-  guard book < 34
+  guard start <= limit, book < 34
   if book < 32
     invoke mp3_huff_pair(.., pos, x, y) else incomplete
     x &= 65535

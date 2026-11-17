@@ -21,8 +21,7 @@ private fn rat_floor(bits) -> result
     goto signed
   shift = 1075 -% exp
   whole = frac >>% shift
-  guard sign != 0 else signed
-  guard (whole <<% shift) != frac else signed
+  guard sign != 0, (whole <<% shift) != frac else signed
   whole +%= 1
   signed:
   if sign == 0

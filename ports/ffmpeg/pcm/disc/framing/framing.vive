@@ -11,8 +11,7 @@ private fn dvd_geometry(bits channels) -> block spb
     block = channels <<% 1
     spb = 1
     return
-  guard channels != 1 else four_lanes
-  guard channels != 2 else four_lanes
+  guard channels != 1, channels != 2 else four_lanes
   guard channels == 4 else eight
   four_lanes:
   samples = 4
@@ -56,9 +55,7 @@ fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
 # init returns the bitrate and block alignment even when the bitrate is refused.
 fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bitrate block spb frame
   cap = header.len
-  guard 3 <= cap
-  guard 1 <= channels
-  guard channels <= 8
+  guard 3 <= cap, 1 <= channels, channels <= 8
   if bits == 16
     quant = 0
     goto frequency
@@ -166,11 +163,8 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   used = frames *% width
   eaten = used
   level = 3
-  guard frames != 0 else done
-  guard big != 0 else done
-  guard d == 16 else done
-  guard layout != 3 else all
-  guard layout != 6 else all
+  guard frames != 0, big != 0, d == 16 else done
+  guard layout != 3, layout != 6 else all
   guard layout == 7 else done
   all:
   eaten = body
@@ -234,8 +228,7 @@ fn bd_send(header:mutbytes, tag samples) -> packet assignment
 fn dvd_preserve(src, pending:mutbytes, offset) -> saved
   size = src.len
   cap = pending.len
-  guard offset <= cap
-  guard size <= (cap -% offset)
+  guard offset <= cap, size <= (cap -% offset)
   i = 0
   at = offset
   while i != size

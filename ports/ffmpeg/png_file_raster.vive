@@ -40,13 +40,11 @@ private fn png_file_pass_size(w h bits pass, edit size)
     size +%= n
 
 fn png_file_extent(w h bits interlace) -> filtered
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
   size = w *% h
-  guard size <= 0x4000000
-  guard interlace <= 1
+  guard size <= 0x4000000, interlace <= 1
   size = 0
   pass = interlace
   last = interlace *% 7
@@ -72,8 +70,7 @@ private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layou
 private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass, edit pos)
   let x y dx dy cols rows n count
   x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
-  guard cols != 0 else done
-  guard rows != 0 else done
+  guard cols != 0, rows != 0 else done
   invoke png_file_row_bytes(..) ?
   bpp = bits +% 7 >> 3
   stride = dx <<% 2

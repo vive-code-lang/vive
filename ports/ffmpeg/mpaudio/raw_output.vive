@@ -3,8 +3,7 @@
 # a stereo pair sent to mono uses two half-weighted terms with one rounding.
 fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChannels:word) -> written:word
   static for field in [sourceChannels, targetChannels]
-    guard 1 <= field
-    guard field <= 2
+    guard 1 <= field, field <= 2
   guard samples <= 1152
   inUnit = sourceChannels <<% 1
   outUnit = targetChannels <<% 1

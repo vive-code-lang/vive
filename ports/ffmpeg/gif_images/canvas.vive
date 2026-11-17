@@ -12,8 +12,7 @@ fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit
   n = canvas.len
   if key != 0
     cell = 4
-    guard global != 0 else init
-    guard alpha >= 256 else init
+    guard global != 0, alpha >= 256 else init
     cell = 0
     init:
     row = width <<% 2

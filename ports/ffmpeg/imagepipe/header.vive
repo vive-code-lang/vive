@@ -19,8 +19,7 @@ fn imagepipe_clock(mode nanoseconds rate_num rate_den) -> num den publish_rate
 # A forced video codec takes precedence over a forced audio codec. A named
 # pipe otherwise exposes its registered video codec and optional pixel format.
 fn imagepipe_stream(video audio registered pixel width height) -> codec is_video format w h
-  guard width != 0 else unspecified
-  guard height != 0 else unspecified
+  guard width != 0, height != 0 else unspecified
   w = width
   h = height
   goto select

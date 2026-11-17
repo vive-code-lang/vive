@@ -27,9 +27,7 @@ map wv_high_be u32be u32be wv_high_s24
 fn wv_fill_input(src:bytes, edit dst:mutbytes, samples fmt depth big)
   let width planar alt written
   width, planar, alt = sample_info(fmt)?
-  guard planar == 1
-  guard fmt <= 8
-  guard samples <= 0x1fffffff
+  guard planar == 1, fmt <= 8, samples <= 0x1fffffff
   input = samples *% width
   output = samples <<% 2
   if width == 1
@@ -44,8 +42,7 @@ fn wv_fill_input(src:bytes, edit dst:mutbytes, samples fmt depth big)
       return
     invoke wv_widen_be(src[0,input], dst[0,output], written) ?
     return
-  guard fmt == 7 else copy
-  guard depth <= 24 else copy
+  guard fmt == 7, depth <= 24 else copy
   if big == 0
     invoke wv_high_le(src[0,input], dst[0,output], written) ?
     return

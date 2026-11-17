@@ -137,8 +137,7 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     jpeg_lossless_address(edit state, i, x, y, edit at)?
     value = ring[at]?
     value <<%= pt
-    guard n == 4 else reverse
-    guard precision > 8 else reverse
+    guard n == 4, precision > 8 else reverse
     channel = i
     goto store
     reverse:

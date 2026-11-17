@@ -26,8 +26,7 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   regular:
   x0 = bx <<% 3
   y0 = by <<% 3
-  guard x0 < width else done
-  guard y0 < height else done
+  guard x0 < width, y0 < height else done
   at = state[10]?
   if at != 1
     jpeg_idct_stock(edit block, at, precision)?
@@ -122,8 +121,7 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   until i >= ns
   guard profile == 195 else done
   at = state[3]?
-  guard at >= 8 else done
-  guard at <= 11 else done
+  guard at >= 8, at <= 11 else done
   invoke jpeg_lossless_color(state, coeff, dst, mx, my) ?
   done:
 
@@ -233,8 +231,7 @@ private fn jpeg_render(src, edit state block coeff, edit dst)
         repeat
           at = start +% k
           value = coeff[at]?
-          guard k != 0 else dequant
-          guard value != 0 else dequant
+          guard k != 0, value != 0 else dequant
           ac = 1
           dequant:
           invoke jpeg_coefficient(src, quant, k, value, block) ?

@@ -142,8 +142,7 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
     mask = 0
     if row >= channels
       mask = reuse
-      guard channels == 2 else mask_low
-      guard (row & 1) == 0 else mask_low
+      guard channels == 2, (row & 1) == 0 else mask_low
       mask >>= 4
       mask_low:
       mask &= 15

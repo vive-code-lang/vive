@@ -31,8 +31,7 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
   sh +%= 1
   sw +%= sx
   sh +%= sy
-  guard sw <= nx
-  guard sh <= ny
+  guard sw <= nx, sh <= ny
   n = cfg.u32le[44]
   static for index in [16, 20]
     tmp = header.u32le[index]
@@ -54,8 +53,7 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
   divmod(h, rem, tmp, ny) ?
   w -%= x
   h -%= y
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   write header[40] u32le(x, y, w, h)
 
 # The first slice begins with a key bit at fixed probability 128 even when

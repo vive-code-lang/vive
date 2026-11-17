@@ -51,8 +51,7 @@ fn mkv_codec(src, start end type, edit codec)
   at = start +% 4
   last = src.u16be[at]
   if first != 0x415f464c
-    guard first == 0x415f4f50
-    guard last == 0x5553
+    guard first == 0x415f4f50, last == 0x5553
     codec = 7
     return
   guard last == 0x4143
@@ -63,8 +62,7 @@ fn mkv_codec(src, start end type, edit codec)
 fn mkv_opus_private(src, at size rate channels track end delay)
   let ch skip inputRate gain
   ch, skip, inputRate, gain = opus_head(src, at, size)?
-  guard ch == channels
-  guard inputRate == rate
+  guard ch == channels, inputRate == rate
   id = 0x56aa
   a = 0
   b = 0
@@ -81,8 +79,7 @@ private fn mkv_avc_sets(src, edit at, end, edit count, nalType)
     len = src.u16be[at]
     at +%= 2
     room = end -% at
-    guard 0 < len
-    guard len <= room
+    guard 0 < len, len <= room
     first = src[at]
     first &= 0x9f
     guard first == nalType
@@ -164,8 +161,7 @@ fn mkv_flac_private(src, start length rate channels, edit bits)
 # Once started, every selected packet is copied without interpreting it.
 fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key started codec) -> emit
   if codec != 3
-    guard codec == 5 else emit_packet
-    guard started == 0 else emit_packet
+    guard codec == 5, started == 0 else emit_packet
     # Initial FFV1 range is 0xff00, split at state 128 for the first key bit.
     guard 2 <= size
     nal = src.u16be[pos]
@@ -179,8 +175,7 @@ fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key sta
   n = private.len
   guard privateAt <= n
   room = n -% privateAt
-  guard privateLen <= room
-  guard 5 <= privateLen
+  guard privateLen <= room, 5 <= privateLen
   width = private[privateAt +% 4]
   width &= 3
   width +%= 1

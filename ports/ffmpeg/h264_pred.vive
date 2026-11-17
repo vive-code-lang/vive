@@ -189,8 +189,7 @@ private fn pred_layout(plane:bytes, origin stride depth side edges) -> u t l
 fn h264_pred_square(edit plane, origin stride depth side mode) -> out
   let unit top left
   guard side != 16 else mode_check
-  guard side == 4
-  guard mode != 3
+  guard side == 4, mode != 3
   mode_check:
   guard 6 >= mode
   invoke pred_edges(mode, =>, bit) ?
@@ -323,8 +322,7 @@ private fn directional_pixel(edit primary secondary extra corner, recipe, edit b
 # Its fixed native-endian representation is passed by value after copying.
 fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   let unit top left edges recipe
-  guard mode >= 7
-  guard 12 >= mode
+  guard mode >= 7, 12 >= mode
   side = 4
   invoke pred_edges(mode, =>, edges) ?
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
@@ -483,10 +481,8 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   invoke chroma_left_bands(mode, =>, flags) ?
   effective = mode
   tight = 0
-  guard height == 16 else initial_band
-  guard width == stride else initial_band
-  guard mode != 4 else split_halves
-  guard mode != 10 else split_halves
+  guard height == 16, width == stride else initial_band
+  guard mode != 4, mode != 10 else split_halves
   guard mode == 9 else initial_band
   # The reference writes the upper two left-DC bands, reads the lower
   # two, then paints over band 1. With pitch == width, row 8's left
@@ -542,8 +538,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   band +%= 1
   row = band *% four
   if row < height
-    guard tight == 1 else stripe_start
-    guard band == 2 else stripe_start
+    guard tight == 1, band == 2 else stripe_start
     drop l2, l3
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
     which = 3
@@ -662,8 +657,7 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
 fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> out
   let mask top left unit cz a b
   n = taps.len
-  guard n >= 50
-  guard mode != 3
+  guard n >= 50, mode != 3
   invoke pred_edges(mode, =>, mask) ?
   edges = mask & 3
   size = 8
@@ -813,8 +807,7 @@ fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mod
   guard 1 >= mode else failed
   if side == 4
     guard filtered == 0 -> geometry, failed
-  guard side == 8 else failed
-  guard filtered <= 1 else failed
+  guard side == 8, filtered <= 1 else failed
   geometry:
   select.eq(edges, mode, 0, 1, 2)
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
@@ -833,8 +826,7 @@ fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mod
 # origin. Its 4:2:2 form skips four offsets between the two chroma halves.
 private fn pred_add_offset(offsets plane:bytes, origin index count) -> start
   i = index
-  guard count == 8 else coordinate
-  guard i >= 4 else coordinate
+  guard count == 8, i >= 4 else coordinate
   i +%= 4
   coordinate:
   delta = offsets.u32le[i *% 4]
@@ -856,8 +848,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
   guard 1 >= mode
   n = plane.len
   guard n >= origin
-  guard count != 4 else begin
-  guard count != 8 else begin
+  guard count != 4, count != 8 else begin
   guard count == 16
   begin:
   select.eq(edges, mode, 0, 1, 2)

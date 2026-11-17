@@ -15,13 +15,11 @@ fn cyuv_width(width)
 fn cyuv_layout(width height size available) -> mode expected luma chroma
   static for field in [width, height]
     guard field <= 0x7fffffff
-  guard 0 < width
-  guard 0 < height
+  guard 0 < width, 0 < height
   cyuv_width(width)?
   groups = width >> 2
   expected = (groups *% 3) *% height +% 48
-  guard size <= 0x7fffffff else invalid
-  guard size <= available else invalid
+  guard size <= 0x7fffffff, size <= available else invalid
   if size != expected
     packed = width *% height
     packed <<%= 1
@@ -44,8 +42,7 @@ fn cyuv_layout(width height size available) -> mode expected luma chroma
 # packet may use inactive padding between rows in a shared allocation.
 fn cyuv_plane(extent first pitch width rows base packet readable) -> low step
   let fits relation
-  guard 0 < rows
-  guard 0 < width
+  guard 0 < rows, 0 < width
   fits = byte_rows_within(first, extent, width, rows, pitch)?
   guard fits == 1
   first_byte = base +% first
@@ -113,11 +110,9 @@ private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
 
 fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   let copied
-  guard 0 < width
-  guard width <= 0x7fffffff
+  guard 0 < width, width <= 0x7fffffff
   cyuv_width(width)?
-  guard height <= 0x7fffffff
-  guard line < height
+  guard height <= 0x7fffffff, line < height
   if mode == 1
     row = width <<% 1
     len = y.len

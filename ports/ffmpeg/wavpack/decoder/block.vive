@@ -86,16 +86,14 @@ fn wv_block_rate(flags custom factor) -> hz code
 # An excess channel after already-decoded blocks is ignored unless strict
 # errors were requested. The first block cannot succeed without a channel.
 fn wv_block_channel(offset stereo channels strict invalid) -> next action status
-  guard offset < channels else excess
-  guard stereo < (channels -% offset) else excess
+  guard offset < channels, stereo < (channels -% offset) else excess
   next = offset +% stereo +% 1
   action = 0
   status = 0
   return
   excess:
   next = offset
-  guard offset != 0 else refuse
-  guard strict == 0 else refuse
+  guard offset != 0, strict == 0 else refuse
   action = 1
   status = 0
   return

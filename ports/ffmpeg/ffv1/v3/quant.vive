@@ -24,8 +24,7 @@ private fn ffv3_quant_level(depth shape input) -> value
     select.le(level, i, 3, 1, level)
     select.eq(level, i, 0, 0, level)
     goto sign
-  guard 9 <= depth
-  guard depth <= 16
+  guard 9 <= depth, depth <= 16
   if shape == 1
     level = 4
     select.le(level, i, 55, 3, level)

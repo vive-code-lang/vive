@@ -21,8 +21,7 @@ fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width 
   stop = data +% size
   state:
   if phase == 0
-    guard tag == 0x1a45dfa3
-    guard unknown == 0
+    guard tag == 0x1a45dfa3, unknown == 0
     phase = 1
     action = 1
     goto publish
@@ -32,8 +31,7 @@ fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width 
     phase = 2
     action = 2
     goto publish
-  guard phase <= 3
-  guard data <= segmentEnd
+  guard phase <= 3, data <= segmentEnd
   if unknown != 1
     guard stop <= segmentEnd
   if clusterEnd != 0
@@ -58,11 +56,9 @@ fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width 
   guard tag != 0x1549a966 else invalid
   guard tag == 0x1654ae6b -> invalid, skip
   inside:
-  guard unknown == 0
-  guard stop <= clusterEnd
+  guard unknown == 0, stop <= clusterEnd
   if tag == 0xe7
-    guard stamp == 0xffffffffffffffff
-    guard size <= 8
+    guard stamp == 0xffffffffffffffff, size <= 8
     action = 5
     goto publish
   if tag == 0xa3
@@ -88,8 +84,7 @@ fn mkv_stream_time(src:bytes) -> value
 
 # An exact EOF, after complete initialized metadata and fully closed parents.
 fn mkv_stream_end(phase pos segmentEnd clusterEnd stamp) -> complete
-  guard 2 <= phase
-  guard phase <= 3
+  guard 2 <= phase, phase <= 3
   if segmentEnd != 0xffffffffffffffff
     guard pos == segmentEnd
   guard clusterEnd != 0 else done

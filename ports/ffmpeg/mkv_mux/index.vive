@@ -7,8 +7,7 @@ places dst:mutbytes
 
 fn mkv_cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start) -> written
   let cluster relative
-  guard 0 < track
-  guard ticks <= 0x7fffffffffffffff
+  guard 0 < track, ticks <= 0x7fffffffffffffff
   invoke ebml_payload_offset(segment_size, cluster_start, cluster) ?
   guard cluster_start <= cluster_size
   invoke ebml_payload_offset(cluster_size, block_start, relative) ?

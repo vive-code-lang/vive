@@ -112,14 +112,9 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
 # scale factors. Both 576-word native S32 spectra are mutable and distinct.
 # The result counts the lines whose right-hand value was intensity-derived.
 fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compress mode big) -> intensityLines
-  guard rate <= 8
-  guard block <= 3
-  guard mixed <= 1
-  guard lsf <= 1
+  guard rate <= 8, block <= 3, mixed <= 1, lsf <= 1
   select.eq(max, lsf, 0, 15, 511)
-  guard compress <= max
-  guard mode <= 3
-  guard big <= 1
+  guard compress <= max, mode <= 3, big <= 1
   static for field in [left, right]
     n = field.len
     guard 2304 <= n

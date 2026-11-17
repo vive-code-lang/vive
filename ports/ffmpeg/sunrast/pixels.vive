@@ -101,8 +101,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
 fn sun_token(dst, at value run) -> next
   stage(results)
   next = at
-  guard 2 >= run else encoded
-  guard value != 128 else encoded
+  guard 2 >= run, value != 128 else encoded
   dst[next] = value
   next +%= 1
   guard run != 1 else done
@@ -178,8 +177,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
   select.lt(byte, i, len, i, last)
   byte = src[byte]
   if held != 0
-    guard saved == byte else emit
-    guard held < 256 else emit
+    guard saved == byte, held < 256 else emit
     guard i < len else count
     room = len -% i
     cap = 256 -% held

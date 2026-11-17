@@ -42,8 +42,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
   while pos < len
     kind, size, data, next = webp_chunk(src, pos)?
     if kind == 0x56503858
-      guard pos == 12
-      guard size == 10
+      guard pos == 12, size == 10
       flags = src[data]
       v = flags & 0xc3
       guard v == 0
@@ -57,8 +56,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
       extended = 1
       goto advance
     if kind == 0x5650384c
-      guard image == 0
-      guard 5 < size
+      guard image == 0, 5 < size
       v = src[data]
       guard v == 0x2f
       at = data +% 1
@@ -71,12 +69,10 @@ fn webp_info(src:bytes) -> width height alpha payload count
       image = data
       image_n = size
       guard extended != 0 else advance
-      guard w == canvas_w
-      guard h == canvas_h
+      guard w == canvas_w, h == canvas_h
       goto advance
     if kind == 0x49434350
-      guard extended == 1
-      guard image == 0
+      guard extended == 1, image == 0
       wanted = 32
       goto flag
     if kind == 0x45584946
@@ -91,10 +87,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
       guard v == 0
       seen +%= wanted
       goto advance
-    guard kind != 0x56503820
-    guard kind != 0x414c5048
-    guard kind != 0x414e494d
-    guard kind != 0x414e4d46
+    guard kind != 0x56503820, kind != 0x414c5048, kind != 0x414e494d, kind != 0x414e4d46
     advance:
     pos = next
     drop kind, size, data, next
@@ -106,8 +99,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
 # Locate one complete RIFF packet within an image pipe. webp_info validates
 # its chunks after the demuxer selects exactly this byte span.
 fn webp_packet_size(src:bytes) -> size
-  guard src.u32be[0] == 0x52494646
-  guard src.u32be[8] == 0x57454250
+  guard src.u32be[0] == 0x52494646, src.u32be[8] == 0x57454250
   n = src.u32le[4]
   guard n >= 4
   size = n +% 8

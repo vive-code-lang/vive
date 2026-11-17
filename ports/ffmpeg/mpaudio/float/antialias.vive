@@ -32,9 +32,7 @@ private fn aa_float_write(data:mutbytes, at big value)
 # Scratch contains 64 bytes per active boundary, for a maximum of 1,984.
 fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) -> boundaries
   let x y
-  guard block <= 3
-  guard mixed <= 1
-  guard big <= 1
+  guard block <= 3, mixed <= 1, big <= 1
   n = hybrid.len
   guard 2304 <= n
   select.eq(count, block, 2, mixed, 31)

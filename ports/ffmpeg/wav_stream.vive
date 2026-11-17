@@ -39,9 +39,7 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
   guard (seen & op) == 0
   after = seen ^ op
   if size == 0xffffffff
-    guard op == 2
-    guard seen == 1
-    guard left == 0xffffffffffffffff
+    guard op == 2, seen == 1, left == 0xffffffffffffffff
     size = 0xffffffffffffffff
     padding = 0
     rest = 0
@@ -56,8 +54,7 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
   guard rest != 0 else publish
   guard 8 <= rest
   publish:
-  guard op == 2 else output
-  guard seen == 0 else output
+  guard op == 2, seen == 0 else output
   op = 4
   output:
   return op, size, padding, rest, after
@@ -65,8 +62,7 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
 fn wav_eof_linear(tag)
-  guard tag != 1 else accept
-  guard tag != 6 else accept
+  guard tag != 1, tag != 6 else accept
   guard tag == 7
   accept:
 
@@ -87,9 +83,7 @@ fn wav_stream_extent(tag channels align length) -> frame
 # read. Return only complete frames, the retained suffix, and remaining bytes.
 # A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
 fn wav_stream_frames(align left held count) -> ready carry next
-  guard 1 <= align
-  guard align <= 32
-  guard held < align
+  guard 1 <= align, align <= 32, held < align
   if count == 0
     guard held == 0
     if left != 0

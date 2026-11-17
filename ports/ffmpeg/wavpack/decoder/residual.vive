@@ -225,8 +225,7 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
 fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
   let unary extension decay
   pos = start
-  guard channel <= stereo else stop
-  guard stereo <= 1 else stop
+  guard channel <= stereo, stereo <= 1 else stop
   at = channel *% 28
   bytes.read(zero, state, 56, u32le) else stop
   bytes.read(one, state, 60, u32le) else stop
@@ -282,8 +281,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   sar(symbol, symbol, 1, 32)
   symbol = symbol +% one & 0xffffffff
   got_symbol:
-  guard hybrid != 0 else range
-  guard channel == 0 else range
+  guard hybrid != 0, channel == 0 else range
   invoke wv_error_limits(..) else stop
   range:
   invoke decode_channel(data, state[at,28], ..) else stop

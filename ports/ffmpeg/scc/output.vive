@@ -34,10 +34,7 @@ fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   invoke signed_divmod(seconds, 60, q2, ss) ?
   invoke signed_divmod(msec, 33, fd, r3) ?
   changed = 1
-  guard hours == oldh else publish
-  guard mm == oldm else publish
-  guard ss == olds else publish
-  guard fd == oldf else publish
+  guard hours == oldh, mm == oldm, ss == olds, fd == oldf else publish
   changed = 0
   publish:
   guard inside == 0 else continuation
@@ -70,8 +67,7 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
     p = start
     ch = 0
     loop:
-    guard p <= n else done
-    guard 3 <= (n -% p) else done
+    guard p <= n, 3 <= (n -% p) else done
     flags = data[p]
     i = p +% 1
     a = data[i]

@@ -6,8 +6,7 @@ places: word
 
 # The last byte of the last row must fit before any output is changed.
 private fn resize_extent(length stride active h) -> stop
-  guard active <= stride
-  guard active <= length
+  guard active <= stride, active <= length
   space = length -% active
   divmod(space, rest, space, stride) ?
   rows = h -% 1
@@ -51,8 +50,7 @@ private fn resize_pixel(src, dst, fmt read write)
   raw = src.u32be[read]
   guard fmt == 6 else put
   a = raw & 255
-  guard 128 <= a else put
-  guard a != 255 else put
+  guard 128 <= a, a != 255 else put
   raw +%= 1
   put:
   dst.u32be[write] = raw
@@ -117,8 +115,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   guard filter <= 2
   static for field in [sw, sh, dw, dh]
     guard field <= 8192
-  guard 0 < sh
-  guard 0 < dh
+  guard 0 < sh, 0 < dh
   srow = sws_row_bytes(fmt, sw)?
   drow = sws_row_bytes(fmt, dw)?
   n = src.len
@@ -126,8 +123,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   n = dst.len
   end = resize_extent(n, ds, drow, dh)?
   y = 0
-  guard sw == dw else scaling
-  guard sh == dh else scaling
+  guard sw == dw, sh == dh else scaling
   copy:
   guard y < dh else done
   si = y *% ss
@@ -176,13 +172,11 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
     tmp = dw & 7
     guard tmp == 0
     goto gray
-  guard fmt != 2 else gray
-  guard fmt != 3 else gray
+  guard fmt != 2, fmt != 3 else gray
   guard 7 <= fmt else color
   goto gray
   color:
-  guard 4 <= fmt
-  guard fmt <= 6
+  guard 4 <= fmt, fmt <= 6
   goto matrix
   gray:
   sws_gray_resize(edit src, edit dst, fmt, filter, sw, sh, dw, dh, ss, ds, xs, ys)?

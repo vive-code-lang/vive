@@ -19,8 +19,7 @@ private fn section_write(edit dst:mutbytes, at big single bits)
 
 private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s)
   let a0 a1 a2 b0 b1 b2 w0 w1 x sum dry
-  guard 0 < mode
-  guard mode <= 6
+  guard 0 < mode, mode <= 6
   select.eq(width, s, 0, 8, 4)
   mask = width -% 1
   n = dst.len

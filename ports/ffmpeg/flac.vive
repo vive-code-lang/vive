@@ -134,15 +134,10 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, chan
 fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> pcmBytes consumedBytes
   let block assignment strategy number first
   let consumed, a b:owner
-  guard 4 <= bps
-  guard bps <= 32
-  guard 1 <= channels
-  guard channels <= 8
-  guard maxBlock <= 65535
+  guard 4 <= bps, bps <= 32, 1 <= channels, channels <= 8, maxBlock <= 65535
   start = 0
   block, assignment, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
-  guard 1 <= block
-  guard block <= maxBlock
+  guard 1 <= block, block <= maxBlock
   if bps <= 16
     sampleBytes = 2
     goto size

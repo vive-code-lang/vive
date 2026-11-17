@@ -17,25 +17,21 @@ private fn ffv3_config_shape(cfg:bytes, width height)
   v = cfg.u32le[12]
   guard v == 0
   v = cfg.u32le[16]
-  guard 8 <= v
-  guard v <= 16
+  guard 8 <= v, v <= 16
   v = cfg.u32le[20]
   guard v == 1
   read cfg[24] u32le(x, y)
-  guard x <= 2
-  guard y <= 2
+  guard x <= 2, y <= 2
   v = cfg.u32le[32]
   guard v <= 1
   read cfg[36] u32le(x, y)
-  guard x < width
-  guard y < height
+  guard x < width, y < height
   x +%= 1
   y +%= 1
   v = x *% y
   guard v <= 1024
   v = cfg.u32le[44]
-  guard 0 < v
-  guard v <= 8
+  guard 0 < v, v <= 8
 
 places defs src:bytes
 places dst rc:mutbytes

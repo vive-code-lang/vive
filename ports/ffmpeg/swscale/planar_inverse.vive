@@ -209,11 +209,7 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
 fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs) -> yw uw vw
   let cw ch n bpp row s0 y0 u0 v0 se ye ue ve yy uu vv special
   invoke sws_planar_shape(..) ?
-  guard sub <= 2
-  guard layout <= 5
-  guard range <= 2
-  guard location <= 6
-  guard arithmetic <= 1
+  guard sub <= 2, layout <= 5, range <= 2, location <= 6, arithmetic <= 1
   invoke sws_rgb_matrix(..) ?
   select.le(bpp, layout, 1, 3, 4)
   row = w *% bpp
@@ -232,8 +228,7 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   n = v.len
   invoke sws_plane_extent(n, vs, cw, ch, v0, ve) ?
   special = 0
-  guard sub == 0 else filter
-  guard layout == 1 else filter
+  guard sub == 0, layout == 1 else filter
   guard range == 2 -> filter, width
   width:
   n = w & 1

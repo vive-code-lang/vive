@@ -25,9 +25,7 @@ fn wv_render_planes(job, edit left right:mutbytes, dsd mode coded stereo) -> res
     goto decoded
   invoke dsd_raw(job, coded, rc) ?
   decoded:
-  guard rc < 0x8000000000000000 else done
-  guard coded == 0 else done
-  guard stereo != 0 else done
+  guard rc < 0x8000000000000000, coded == 0, stereo != 0 else done
   written = byte_copy(left, edit right)?
   done:
   result = rc

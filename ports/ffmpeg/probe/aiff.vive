@@ -80,8 +80,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   done:
   metadataEnd = formEnd
   validate:
-  guard 0 < fmt
-  guard 0 < sound
+  guard 0 < fmt, 0 < sound
   guard chan != 0 else publish
   guard ch == chan
   publish:
@@ -124,8 +123,7 @@ fn probe_aiff_packet(extent used align) -> length pts duration
     divmod(max, rem, 4096, align) ?
     max *%= align
     length, pts, duration = aiff_packet(bounded, used, align)?
-    guard (used +% length) == bounded else done
-    guard length < max else done
+    guard (used +% length) == bounded, length < max else done
     length +%= tail
     return
   guard used == bounded

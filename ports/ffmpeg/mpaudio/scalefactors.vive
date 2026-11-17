@@ -119,12 +119,7 @@ private fn mp3_sf_bits(edit counts widths copy) -> bits
 # before choosing the pinned decoder's malformed-granule concealment path.
 private fn mp3_sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> counts widths span pre copy bits
   let c w cost
-  guard lsf <= 1
-  guard block <= 3
-  guard mixed <= 1
-  guard scfsi <= 15
-  guard intensity <= 1
-  guard initial <= 1
+  guard lsf <= 1, block <= 3, mixed <= 1, scfsi <= 15, intensity <= 1, initial <= 1
   mask = 0
   if lsf == 0
     c, w, s = mp3_mpeg1_plan(edit sf, block, mixed)?
@@ -160,8 +155,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
     raw = prev.len
     guard 40 <= raw
   raw = 0xffffffffffffffff -% pos
-  guard part <= raw
-  guard bits <= raw
+  guard part <= raw, bits <= raw
   end = pos +% bits
   limit = pos +% part
   width = 0

@@ -34,22 +34,17 @@ fn aiff_metadata(edit dst, which, src:bytes) -> written
 fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known) -> written
   let bits align field
   bits, align, tag = aiff_pcm(codec, channels)?
-  guard preferred != 0 else valid_tag
-  guard preferred != tag else valid_tag
+  guard preferred != 0, preferred != tag else valid_tag
   guard codec <= 4
   guard preferred != 0x74776f73 else preserve
   if preferred == 0x696e3234
     guard codec == 3
     goto preserve
-  guard preferred == 0x696e3332
-  guard codec == 4
+  guard preferred == 0x696e3332, codec == 4
   preserve:
   tag = preferred
   valid_tag:
-  guard 1 <= rate
-  guard rate <= 0x7fffffff
-  guard known <= 1
-  guard payload <= 0xfffffff7
+  guard 1 <= rate, rate <= 0x7fffffff, known <= 1, payload <= 0xfffffff7
   divmod(frames, rem, payload, align) ?
   guard rem == 0
   n = tags.len

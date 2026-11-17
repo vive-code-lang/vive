@@ -69,8 +69,7 @@ private fn vvc_ptl(src, edit pos, job)
 private fn allowed(kind)
   if kind >= 12
     if kind > 16
-      guard 23 <= kind
-      guard kind <= 24
+      guard 23 <= kind, kind <= 24
     return
   fail
 
@@ -156,8 +155,7 @@ fn vvc_annexb_packet(src, width extra_size job) -> status
   while pos < n
     vvc_span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
-    guard inject != 0 else grow
-    guard kind != 20 else grow
+    guard inject != 0, kind != 20 else grow
     extra = extra_size
     inject = 0
     grow:

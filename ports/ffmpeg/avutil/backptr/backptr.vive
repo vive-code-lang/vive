@@ -32,8 +32,7 @@ private fn fill_words(dst:mutbytes, edit tile)
 fn av_backptr(edit buf:mutbytes, back count) -> written
   if back != 0
     size = buf.len
-    guard back <= size
-    guard count <= (size -% back)
+    guard back <= size, count <= (size -% back)
     guard count != 0 else done
     if back != 1
       guard back != 2 else repeat2

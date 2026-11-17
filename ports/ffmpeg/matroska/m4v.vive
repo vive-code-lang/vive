@@ -17,8 +17,7 @@ fn mkv_m4v_picture(src:bytes, edit pos, length) -> kind
   if left >= 4
     word = src.u32be[pos]
     if word == 0x000001b6
-      guard type == 4
-      guard 4 < left
+      guard type == 4, 4 < left
       pos +%= 4
       word = src[pos]
       type = word >> 6
@@ -37,8 +36,7 @@ fn mkv_m4v_views(src private:bytes, at size privateAt privateLen, edit key, star
   n = private.len
   guard privateAt <= n
   room = n -% privateAt
-  guard privateLen <= room
-  guard mode <= 2
+  guard privateLen <= room, mode <= 2
   guard started != 0 else inspect
   guard mode == 1 else filter
   inspect:

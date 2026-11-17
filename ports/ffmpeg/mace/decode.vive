@@ -184,8 +184,7 @@ private fn byte6(edit dst, edit pos index level factor older previous, byte)
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
 
 fn mace_channels(channels)
-  guard 1 <= channels
-  guard channels <= 2
+  guard 1 <= channels, channels <= 2
 
 # A nonempty incomplete channel group is logged. If it contains no complete
 # group at all, the native decoder refuses the packet before allocating a frame.

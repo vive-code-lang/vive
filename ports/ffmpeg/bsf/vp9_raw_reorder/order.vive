@@ -40,5 +40,4 @@ fn vp9_reorder_next(mask) -> slot remaining
   remaining = mask -% 1 & mask
 
 fn vp9_reorder_drain(slot pending references)
-  guard 0 < pending
-  guard (1 <<% slot) == references
+  guard 0 < pending, (1 <<% slot) == references

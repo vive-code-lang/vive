@@ -28,9 +28,7 @@ fn biquad_shelf_beta(gain_bits) -> result
 fn biquad_shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
   let one zero half gain ro plus minus alpha n temp root beta0 beta1 a0 a1 b0 b1:f64, raw root_bits
   pair_room(a, b)?
-  guard high <= 1
-  guard 0 < gain_bits
-  guard gain_bits < 0x7ff0000000000000
+  guard high <= 1, 0 < gain_bits, gain_bits < 0x7ff0000000000000
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
   fp.from_bits(half, 0x3fe0000000000000)

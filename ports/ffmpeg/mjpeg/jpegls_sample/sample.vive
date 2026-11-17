@@ -9,11 +9,7 @@ private foreign trusted nounwind proc interruption_error c ff_vive_jls_interrupt
 places: word
 
 fn jls_sample_layout(channels bits width stride) -> size
-  guard channels == 3
-  guard 2 <= bits
-  guard bits <= 8
-  guard 0 < width
-  guard width <= 0x5555555555555555
+  guard channels == 3, 2 <= bits, bits <= 8, 0 < width, width <= 0x5555555555555555
   n = width *% 3
   guard n <= stride
   size = n

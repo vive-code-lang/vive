@@ -83,8 +83,7 @@ private fn scale_float(edit sample shift)
   tail = fraction & mask
   fraction >>%= shift
   guard half >= tail else up
-  guard half == tail else join
-  guard (fraction & 1) == 1 else join
+  guard half == tail, (fraction & 1) == 1 else join
   up:
   fraction +%= 1
   join:

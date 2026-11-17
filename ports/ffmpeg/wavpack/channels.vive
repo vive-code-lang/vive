@@ -8,8 +8,7 @@ fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consum
   available = data.len
   guard base <= available
   available -%= base
-  guard size <= available
-  guard 0 < size
+  guard size <= available, 0 < size
   count = data.u8[base]
   mask = 0
   recognized = 1

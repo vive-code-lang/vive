@@ -114,9 +114,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   sum = 0
   g = 0
   sample:
-  guard i != size else sampled
-  guard 500000 > sum else sampled
-  guard n != 20 else sampled
+  guard i != size, 500000 > sum, n != 20 else sampled
   t = duration[i]
   sum +%= t
   n +%= 1
@@ -132,8 +130,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   guard sum != 0 else default
   bn = 100000
   bd = 1
-  guard 15 < n else candidates
-  guard 200 < g else candidates
+  guard 15 < n, 200 < g else candidates
   bd = g
   goto choose
   candidates:
@@ -171,8 +168,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
         bd = qd
       drop cmp, v
       t = best >> 63
-      guard t != 1 else choose
-      guard best > 0x3e112e0be826d695 else choose
+      guard t != 1, best > 0x3e112e0be826d695 else choose
       phase +%= 1
     until phase >= 2
     next:

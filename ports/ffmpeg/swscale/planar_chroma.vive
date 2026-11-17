@@ -15,8 +15,7 @@ fn sws_chroma_position(location sub horizontal) -> position
   near:
   return 64
   vertical:
-  guard location != 3 else near
-  guard location != 4 else near
+  guard location != 3, location != 4 else near
   guard 5 <= location else centered
   return 192
 

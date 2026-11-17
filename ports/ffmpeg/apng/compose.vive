@@ -50,10 +50,7 @@ private fn apng_over(front back) -> pixel
 # The canvas holds the state after disposal. The separate output frame captures
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
 fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear) -> written
-  guard 0 < fw
-  guard 0 < fh
-  guard fw <= w
-  guard fh <= h
+  guard 0 < fw, 0 < fh, fw <= w, fh <= h
   size = w -% fw
   guard x <= size
   size = h -% fh
@@ -70,8 +67,7 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   dispose = ops >> 8
   guard dispose <= 2
   over = ops & 255
-  guard over <= 1
-  guard clear <= 255
+  guard over <= 1, clear <= 255
   i = 0
   dst_at = 0
   apng_copy(canvas, i, out, edit dst_at, total)?
@@ -114,12 +110,10 @@ fn apng_mode(src:bytes, first w h fw fh ops clear) -> effective
     if first == 1
       # Both the pinned decoder and demuxer require sequence zero to fill IHDR,
       # including after a separate poster.
-      guard fw == w
-      guard fh == h
+      guard fw == w, fh == h
       goto source
     if (ops & 255) != 0
-      guard fw == w else opaque
-      guard fh == h else opaque
+      guard fw == w, fh == h else opaque
       # The stock demuxer marks a full BACKGROUND frame as a key packet. Its
       # decoder consequently displays the patch as-is, even with blend OVER.
       guard (ops >> 8) != 1 else source

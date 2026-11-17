@@ -17,17 +17,13 @@ fn apng_control(src, data w h default_image)
     field = src.u32be[at]
     at +%= 4
   y = src.u32be[at]
-  guard 0 < fw
-  guard 0 < fh
-  guard fw <= w
-  guard fh <= h
+  guard 0 < fw, 0 < fh, fw <= w, fh <= h
   limit = w -% fw
   guard x <= limit
   limit = h -% fh
   guard y <= limit
   if default_image != 0
-    guard fw == w
-    guard fh == h
+    guard fw == w, fh == h
   at = data +% 24
   op = src[at]
   guard op <= 2
@@ -56,9 +52,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   end = next -% 4
   png_file_crc(src, at, end)?
   if kind == 0x49444154
-    guard 0 < expected
-    guard phase <= 1
-    guard mode <= 1
+    guard 0 < expected, phase <= 1, mode <= 1
     select.eq(default_at, default_at, 0, pos, default_at)
     default_end = next
     default_bytes +%= n
@@ -67,17 +61,14 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     goto advance
   select.eq(phase, phase, 1, 2, phase)
   if kind == 0x6163544c
-    guard expected == 0
-    guard phase == 0
-    guard n == 8
+    guard expected == 0, phase == 0, n == 8
     expected = src.u32be[data]
     guard 0 < expected
     at = data +% 4
     loops = src.u32be[at]
     goto advance
   if kind == 0x6663544c
-    guard frames < expected
-    guard n == 26
+    guard frames < expected, n == 26
     apng_sequence(src, data, edit sequence)?
     if frames == 0
       control = pos
@@ -91,8 +82,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     frames +%= 1
     goto advance
   if kind == 0x66644154
-    guard mode == 2
-    guard 4 <= n
+    guard mode == 2, 4 <= n
     apng_sequence(src, data, edit sequence)?
     tmp = n -% 4
     frame_bytes +%= tmp
@@ -100,10 +90,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   if kind == 0x504c5445
     static for field in [phase, pal, trns]
       guard field == 0
-    guard color != 0
-    guard color != 4
-    guard 0 < n
-    guard n <= 768
+    guard color != 0, color != 4, 0 < n, n <= 768
     divmod(entries, rem, n, 3) ?
     guard rem == 0
     if color == 3
@@ -112,17 +99,14 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     pal = pos
     goto advance
   if kind == 0x74524e53
-    guard phase == 0
-    guard trns == 0
+    guard phase == 0, trns == 0
     if color == 3
-      guard 0 < pal
-      guard n <= entries
+      guard 0 < pal, n <= entries
       goto keep_trans
     if color == 0
       guard n == 2
       goto keep_trans
-    guard color == 2
-    guard n == 6
+    guard color == 2, n == 6
     keep_trans:
     trns = pos
     goto advance
@@ -133,12 +117,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     pos = next
     drop kind, n, data, next
     goto chunk
-  guard n == 0
-  guard next == size
-  guard 0 < expected
-  guard frames == expected
-  guard 0 < frame_bytes
-  guard 0 < default_bytes
+  guard n == 0, next == size, 0 < expected, frames == expected, 0 < frame_bytes, 0 < default_bytes
   if color == 3
     guard 0 < pal
   # FFmpeg's native grayscale/RGB planes clear to opaque black when the
@@ -183,8 +162,7 @@ fn apng_frame(src, pos) -> next width height x y delay ops ticks
   at = pos +% 38
   scan:
   kind, n, data, stop = png_file_chunk(src, at)?
-  guard kind != 0x6663544c else done
-  guard kind != 0x49454e44 else done
+  guard kind != 0x6663544c, kind != 0x49454e44 else done
   at = stop
   drop kind, n, data, stop
   goto scan
@@ -202,8 +180,7 @@ fn apng_copy_range(src, offsets:span, width height plays limit nonkey) -> skip w
   while i != n
     pos = offsets[i]
     w, h, x, y, delay, flags = apng_frame_fields(src, pos)?
-    guard w == width else advance
-    guard h == height else advance
+    guard w == width, h == height else advance
     guard (flags & 255) != 0 else count
     dispose = flags >> 8
     guard dispose != 1 else count

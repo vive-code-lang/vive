@@ -20,8 +20,7 @@ fn bmp_encode_depth(edit fmt) -> depth
 
 fn bmp_encode_layout(fmt width height) -> row stride header packet
   static for field in [width, height]
-    guard 0 < field
-    guard field <= 0x7fffffff
+    guard 0 < field, field <= 0x7fffffff
   bits = fmt
   invoke bmp_bit_depth(bits) ?
   entries = fmt
@@ -151,8 +150,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   divmod(rows, rest, cap, stride) ?
   guard height <= rows
   pad = stride -% row
-  guard pad == 0 else init
-  guard big16 == 0 else init
+  guard pad == 0, big16 == 0 else init
   count = byte_copy_rows(prefix, suffix, edit dst, first, pitch, row, height, suffix_at)?
   return
   init:

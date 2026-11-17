@@ -19,8 +19,7 @@ fn av1_obu_payload_size(input, at) -> value next
   digit <<%= shift
   acc |= digit
   pos +%= 1
-  guard octet >= 0x80 else done
-  guard shift != 49 else done
+  guard octet >= 0x80, shift != 49 else done
   shift +%= 7
   goto group
   done:

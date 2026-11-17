@@ -5,11 +5,8 @@
 fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom increment:word) -> produced used phase tail:word
   static for field in [frames, limit, index, denom]
     guard field <= 0x7fffffff
-  guard fraction < denom
-  guard 0 < increment
-  guard increment <= 0x7fffffff
-  guard width != 2 else extent
-  guard width != 4 else extent
+  guard fraction < denom, 0 < increment, increment <= 0x7fffffff
+  guard width != 2, width != 4 else extent
   guard width == 8
   extent:
   size = frames *% width

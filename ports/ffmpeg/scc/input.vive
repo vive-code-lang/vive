@@ -122,9 +122,7 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   scc_pair(line, token, edit first)?
   at = token +% 2
   scc_pair(line, at, edit second)?
-  guard 12 < bytes else write
-  guard first == 148 else write
-  guard second == 32 else write
+  guard 12 < bytes, first == 148, second == 32 else write
   bytes.read(look, line, save, u32be) else write
   look |= 32
   guard look != 0x39343263 else boundary

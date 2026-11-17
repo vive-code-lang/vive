@@ -26,8 +26,7 @@ fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
   if n < 10
     return 0, 10
   major = src[3]
-  guard 2 <= major
-  guard major <= 4
+  guard 2 <= major, major <= 4
   minor = src[4]
   guard minor < 255
   flags = src[5]

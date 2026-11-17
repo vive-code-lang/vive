@@ -163,11 +163,8 @@ fn ff_cli_flat(host argc) -> status
   next:
   if i < argc
     invoke flat_head(host, i, a, b, c) ?
-    guard literal != 1 else operand
-    guard a == 45 else operand
-    guard b != 0 else operand
-    guard b == 45 else option
-    guard c == 0 else option
+    guard literal != 1, a == 45, b != 0 else operand
+    guard b == 45, c == 0 else option
     literal = 1
     goto advance
     option:

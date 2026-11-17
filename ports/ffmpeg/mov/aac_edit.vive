@@ -18,9 +18,7 @@ fn mov_aac_edit_bounds(start duration scale) -> preroll limit
 fn mov_aac_edit_sample(at duration start limit preroll final) -> keep discard leading last
   guard duration <= (0x7fffffffffffffff -% at)
   end = at +% duration
-  guard at < preroll else include
-  guard final != 1 else include
-  guard end <= preroll else include
+  guard at < preroll, final != 1, end <= preroll else include
   return 0, 0, 0, 0
   include:
   skip = 0

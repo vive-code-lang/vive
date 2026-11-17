@@ -40,8 +40,7 @@ fn biquad_frame(link input eof) -> status
     return why
     geometry:
     invoke geometry(link, input, writable, block) else abort_original
-    guard block == 0 else allocate
-    guard writable != 0 else allocate
+    guard block == 0, writable != 0 else allocate
     copy = input
     invoke channels(link, input, copy, eof, empty) else abort_original
   invoke forward(link, original, status) ?

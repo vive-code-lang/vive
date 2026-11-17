@@ -6,8 +6,7 @@ places: word
 
 # The packed format IDs are shared with image.h. Bit-packed rows round up independently.
 fn sws_row_bytes(format width) -> out
-  guard 0 < width
-  guard width <= 0x7fffffff
+  guard 0 < width, width <= 0x7fffffff
   guard format <= 1 else byte
   out = width +% 7 >> 3
   return
@@ -32,8 +31,7 @@ fn sws_row_bytes(format width) -> out
 
 # Check the last active row by division before multiplying an external stride.
 private fn sws_extent(length stride row height) -> out
-  guard row <= stride
-  guard row <= length
+  guard row <= stride, row <= length
   room = length -% row
   last = height -% 1
   divmod(rows, rem, room, stride) ?
@@ -221,8 +219,7 @@ fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lan
   four_lanes:
   guard lanes == 4
   dimensions:
-  guard 0 < height
-  guard height <= 0x7fffffff
+  guard 0 < height, height <= 0x7fffffff
   if from != 6
     guard to == 6
   sr = sws_row_bytes(from, width)?
@@ -232,10 +229,7 @@ fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lan
   size = dst.len
   end = sws_extent(size, dst_stride, dr, height)?
   y = 0
-  guard from > 1 else row
-  guard to > 1 else row
-  guard sr == src_stride else row
-  guard dr == dst_stride else row
+  guard from > 1, to > 1, sr == src_stride, dr == dst_stride else row
   count = width *% height
   invoke sws_row(src[0,read], dst[0,end], .., count, y, lanes) ?
   goto done

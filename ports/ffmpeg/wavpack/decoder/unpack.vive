@@ -52,9 +52,7 @@ private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edi
 # and its remaining output is concealed before the optional CRC judgement.
 fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode) -> result remaining detail_l detail_r
   let a last l r next_crc valid
-  guard samples <= 150000
-  guard mode <= 2
-  guard stereo <= 1
+  guard samples <= 150000, mode <= 2, stereo <= 1
   select.eq(bytes, mode, 0, 2, 4)
   narrow = mode == 0
   total = samples *% bytes
@@ -127,8 +125,7 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   if crc != expected
     code |= 4
     goto severity
-  guard extra != 0 else done
-  guard crc2 != expected_extra else done
+  guard extra != 0, crc2 != expected_extra else done
   code |= 8
   severity:
   other = stereo | explode

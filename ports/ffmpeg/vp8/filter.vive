@@ -75,9 +75,7 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
     vp8_signed_clip(edit prediction)?
     a +%= prediction
   vp8_signed_clip(edit a)?
-  guard simple != 1 else narrow
-  guard flat != 0 else narrow
-  guard outer != 0 else narrow
+  guard simple != 1, flat != 0, outer != 0 else narrow
   i = 0
   wide_pair:
   weight = i *% 9

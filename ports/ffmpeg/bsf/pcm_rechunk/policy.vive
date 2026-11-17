@@ -7,8 +7,7 @@ places: word
 # Validate the minimum chunk before allocating either packet shell.
 fn rechunk_setup(channels rate bits fixed num den) -> width
   static for field in [channels, rate]
-    guard 0 < field
-    guard field <= 0x7fffffff
+    guard 0 < field, field <= 0x7fffffff
   product = channels *% bits
   guard product <= 0x7fffffff
   sample = product >> 3

@@ -329,8 +329,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   i = 0
   scan_slot:
   index = i
-  guard kind == 4 else positioned
-  guard i >= 4 else positioned
+  guard kind == 4, i >= 4 else positioned
   index = i +% 4
   positioned:
   at = group_position(offsets, index, low, limit)?

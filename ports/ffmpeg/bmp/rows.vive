@@ -54,8 +54,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
   output = dst.len
   if bpp != 1
     guard bpp != 4 else indexed
-    guard bpp == 16 else bulk
-    guard big != 0 else bulk
+    guard bpp == 16, big != 0 else bulk
     invoke byte_swap16(src, dst, count) ?
     return
     bulk:
@@ -124,8 +123,7 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   y = 0
   while y < height
     line = stride
-    guard bpp != 1 else source_row
-    guard bpp != 4 else source_row
+    guard bpp != 1, bpp != 4 else source_row
     line = copy
     source_row:
     if first < left

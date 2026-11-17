@@ -149,8 +149,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard i < 128 else raw
   at = base +% i
   invoke peek(job, at, c) ?
-  guard c != 0 else raw
-  guard c != 60 else raw
+  guard c != 0, c != 60 else raw
   if c != 62
     buf[i] = c
     i +%= 1
@@ -178,9 +177,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
     guard tmp >= 10 else next_char
     lower = b | 32
     tmp = lower -% 97
-    guard tmp >= 26 else next_char
-    guard b != 95 else next_char
-    guard b != 47 else next_char
+    guard tmp >= 26, b != 95, b != 47 else next_char
     likely = 0
     next_char:
     name +%= 1
@@ -210,9 +207,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard width == 1 else br
   lower = buf[first]
   lower |= 32
-  guard lower != 98 else style
-  guard lower != 105 else style
-  guard lower != 115 else style
+  guard lower != 98, lower != 105, lower != 115 else style
   guard lower == 117 else unknown
   style:
   tmp = closing <<% 8
@@ -267,11 +262,7 @@ private fn brace(job, edit pos align missing)
   if second == 92
     guard align == 1 -> raw, find
   t = second | 32
-  guard t != 99 else colon
-  guard t != 102 else colon
-  guard t != 115 else colon
-  guard t != 121 else colon
-  guard second != 111 else colon
+  guard t != 99, t != 102, t != 115, t != 121, second != 111 else colon
   guard second == 80 else raw
   colon:
   at = pos +% 2
@@ -327,9 +318,7 @@ fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   observed:
   drop(c)
   invoke peek(job, pos, c) ?
-  guard c != 32 else step
-  guard c != 13 else step
-  guard c != 10 else step
+  guard c != 32, c != 13, c != 10 else step
   line = 0
   step:
   pos +%= 1

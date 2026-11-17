@@ -14,8 +14,7 @@ fn gif_demux_probe(data)
     goto check
   bytes.read(height, data, GifScreen.height) ?
   check:
-  guard 0 < width
-  guard 0 < height
+  guard 0 < width, 0 < height
 
 fn gif_demux_application_id(data)
   gif_loop_application_id(data)?

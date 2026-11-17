@@ -17,9 +17,7 @@ fn mkv_time_us(text:bytes) -> us
     digit = text[p]
     p +%= 1
     if digit != 46
-      guard 48 <= digit
-      guard digit <= 57
-      guard value <= 922337203684
+      guard 48 <= digit, digit <= 57, value <= 922337203684
       value *%= 10
       digit -%= 48
       value +%= digit
@@ -31,8 +29,7 @@ fn mkv_time_us(text:bytes) -> us
     guard p != n else combine
     guard 0 < scale
     digit = text[p]
-    guard 48 <= digit
-    guard digit <= 57
+    guard 48 <= digit, digit <= 57
     digit -%= 48
     digit *%= scale
     part +%= digit

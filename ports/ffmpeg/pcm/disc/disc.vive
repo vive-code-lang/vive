@@ -29,8 +29,7 @@ private fn dvd_s16(src, edit dst, big encode) -> size
   bits = 16
   n = src.len
   room = dst.len
-  guard n <= room
-  guard (n & 1) == 0
+  guard n <= room, (n & 1) == 0
   at = 0
   while at != n
     if encode == 1
@@ -47,8 +46,7 @@ private fn dvd_s16(src, edit dst, big encode) -> size
 # Mono stores pairs of high words followed by their low bits. Multichannel
 # groups have four lanes in interleaved frame order.
 private fn dvd_group(channels bits) -> lanes wire native
-  guard 1 <= channels
-  guard channels <= 8
+  guard 1 <= channels, channels <= 8
   if channels == 1
     lanes = 2
     goto sizes
@@ -162,8 +160,7 @@ private fn bluray_lane(layout slot) -> lane
 
 private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> written
   let lane
-  guard 1 <= channels
-  guard channels <= 8
+  guard 1 <= channels, channels <= 8
   if bits == 16
     wireWidth = 2
     frameWidth = 2

@@ -37,9 +37,7 @@ private fn read_owned(job, take item)
 
 fn gif_demux_packet(job seekable ignore ended total iter)
   let token:GifPacket
-  guard seekable != 0 else packet
-  guard ignore == 0 else packet
-  guard ended != 0 else packet
+  guard seekable != 0, ignore == 0, ended != 0 else packet
   guard total != 0xffffffffffffffff else replay
   next = iter +% 1
   select.lt(next, iter, 0x7fffffff, next, iter)

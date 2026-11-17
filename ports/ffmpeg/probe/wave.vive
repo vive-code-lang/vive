@@ -6,8 +6,7 @@ places: word
 # and ds64 may declare sample duration even when stdin cannot tell its size.
 fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   n = src.len
-  guard 8 <= dataAt
-  guard dataAt <= n
+  guard 8 <= dataAt, dataAt <= n
   limit = dataAt -% 8
   magic = src.u32be[0]
   pos = 12
@@ -37,15 +36,13 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
     frames = src.u64le[at +% 16]
     goto scan
   if id == 0x66616374
-    guard frames == 0 else scan
-    guard length >= 4 else scan
+    guard frames == 0, length >= 4 else scan
     if magic == 0x52494658
       frames = src.u32be[at]
       goto scan
     frames = src.u32le[at]
     goto scan
-  guard id == 0x4c495354 else scan
-  guard length >= 4 else scan
+  guard id == 0x4c495354, length >= 4 else scan
   id = src.u32be[at]
   guard id == 0x494e464f else scan
   first = at +% 4
@@ -58,8 +55,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
 # a field name. The returned value excludes its terminator and RIFF padding.
 fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
   n = src.len
-  guard limit <= n
-  guard pos <= limit
+  guard limit <= n, pos <= limit
   room = limit -% pos
   guard 8 <= room
   at = pos +% 4
@@ -89,8 +85,7 @@ fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
 fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
   guard size <= 0x1fffffffffffffff
   totalBits = size <<% 3
-  guard pipe == 0 else reported
-  guard size != 0 else reported
+  guard pipe == 0, size != 0 else reported
   divmod(frames, rem, size, align) ?
   goto finish
   reported:
@@ -106,8 +101,7 @@ fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
   value = frames *% bits
   upper = value *% 13
   test = totalBits *% 10
-  guard (value *% 7) < test else sanity
-  guard test < upper else sanity
+  guard (value *% 7) < test, test < upper else sanity
   frames = count
   sanity:
   guard size != 0 else finish

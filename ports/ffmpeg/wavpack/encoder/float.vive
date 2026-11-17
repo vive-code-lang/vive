@@ -195,8 +195,7 @@ private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum, edit 
 
 fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big) -> written
   let writer extent
-  guard samples <= 0x1fffffff
-  guard maximum <= 254
+  guard samples <= 0x1fffffff, maximum <= 254
   size = samples <<% 2
   len = left.len
   guard size <= len

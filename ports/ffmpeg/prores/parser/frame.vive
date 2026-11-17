@@ -11,10 +11,7 @@ private fn prores_pixel(tag flags, edit alpha) -> pixel
   guard 2 <= chroma else unchanged
   alpha &= 15
   guard alpha <= 2 else unchanged
-  guard tag != 0x6f637061 else ten
-  guard tag != 0x73637061 else ten
-  guard tag != 0x6e637061 else ten
-  guard tag != 0x68637061 else ten
+  guard tag != 0x6f637061, tag != 0x73637061, tag != 0x6e637061, tag != 0x68637061 else ten
   guard tag != 0x68347061 else twelve
   guard tag == 0x78347061 -> twelve, unchanged
   ten:
@@ -37,8 +34,7 @@ private fn prores_pixel(tag flags, edit alpha) -> pixel
 fn prores_frame_fields(packet:bytes, tag) -> width height coded_width coded_height interlace pixel
   stage(results)
   n = packet.len
-  guard 28 <= n
-  guard n <= 0x7fffffff
+  guard 28 <= n, n <= 0x7fffffff
   field = packet.u32be[0]
   guard field == n
   field = packet.u32be[4]

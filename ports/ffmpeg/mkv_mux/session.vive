@@ -59,8 +59,7 @@ private fn mkv_patch_extent(job pos endpos)
 private fn mkv_close_cluster(job)
   let seek endpos segment duration ticks cluster
   invoke io_extent(job, seek, endpos, segment, duration, ticks, cluster) ?
-  guard seek != 0 else done
-  guard cluster != 0 else done
+  guard seek != 0, cluster != 0 else done
   mkv_patch_extent(job, cluster, endpos)?
   invoke io_position(job, endpos) ?
   done:
@@ -74,10 +73,7 @@ private fn mkv_emit(take packet:MkvQueuedPacket, track pts base key size fresh s
     invoke io_cluster(job, base) else discard
   # The transport consumes the native reference on both exits.
   invoke io_block(job, h, track, pts, base, key, size, block_at) else refused
-  guard seek == 1 else duration
-  guard track == 1 else duration
-  guard key == 1 else duration
-  guard pts <= 0x7fffffffffffffff else duration
+  guard seek == 1, track == 1, key == 1, pts <= 0x7fffffffffffffff else duration
   invoke io_append_cue(job, track, pts, block_at) else refused
   duration:
   invoke io_duration(job, track, track_ticks, ticks) else refused
@@ -96,8 +92,7 @@ private fn mkv_one(edit writer, track)
   invoke io_take(job, track, h, pts, size, key, duration) else restore
   pack(writer, job)
   pack(packet, writer, h)
-  guard track == 2 else timestamp
-  guard size == 0 else timestamp
+  guard track == 2, size == 0 else timestamp
   invoke mkv_discard(..) ?
   return
   timestamp:
@@ -127,8 +122,7 @@ private fn mkv_drain_held(edit writer, video_done audio_done) -> completed
   loop:
   hv, ha, vd, ad, vlast, alast = mkv_heads(edit writer)?
   guard hv != 0 else newest_audio
-  guard ha != 0 else newest_video
-  guard (vlast ^ 0x8000000000000000) <= (alast ^ 0x8000000000000000) else newest_video
+  guard ha != 0, (vlast ^ 0x8000000000000000) <= (alast ^ 0x8000000000000000) else newest_video
   newest_audio:
   newest = alast
   goto choose

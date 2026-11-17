@@ -2,8 +2,7 @@
 
 # The writer already has the first octet and the remaining size.
 fn av1_config_prefix(octet available:word)
-  guard 4 <= available
-  guard octet == 0x81
+  guard 4 <= available, octet == 0x81
 
 # AV1CodecConfigurationRecord. The fourth byte is present even though these
 # sequence parameters do not use its initial-presentation-delay fields.

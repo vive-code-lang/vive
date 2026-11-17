@@ -91,8 +91,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     rounded = 0
     goto start
     general:
-    guard bytes == 2 else start
-    guard channel == 0 else start
+    guard bytes == 2, channel == 0 else start
     rounded = 8 <<% shift
     start:
     acc = 0
@@ -113,11 +112,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
         j +%= 1
       sar(value, sum, shift, 64)
       if bytes != 0
-        guard channels != 1 else clip
-        guard bytes == 2 else clip
-        guard channel == 1 else clip
-        guard taps == 1 else clip
-        guard (value & 256) == 0 else clip
+        guard channels != 1, bytes == 2, channel == 1, taps == 1, (value & 256) == 0 else clip
         value &= 65535
         goto position
         clip:
@@ -160,8 +155,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
 # 16-bit lanes per word; other formats and exceptional filters keep full words.
 private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
   let c
-  guard 4 <= taps
-  guard taps <= sw
+  guard 4 <= taps, taps <= sw
   i = taps & 3
   guard i == 0
   x = 0
@@ -266,8 +260,7 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
   owner.new(mid, n) else drop_y
   channel = 0
   while channel < channels
-    guard fmt == 2 else horizontal
-    guard dw < sw else horizontal
+    guard fmt == 2, dw < sw else horizontal
     invoke gray8_fits(xplan, .., px, nx, groups) else horizontal
     invoke gray8_pack(xplan, dw, px, groups) else drop_mid
     invoke gray8_horizontal(src, mid, xplan, .., px, groups) else drop_mid

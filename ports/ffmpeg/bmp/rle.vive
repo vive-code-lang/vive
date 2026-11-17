@@ -236,8 +236,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   code = 0
   reason = 9
   if depth != 4
-    guard depth != 8 else other
-    guard depth != 24 else other
+    guard depth != 8, depth != 24 else other
     guard depth == 32 else publish
     other:
     span = pitch
@@ -246,8 +245,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
     goto orient
   span = width
   orient:
-  guard comp == 1 else scan
-  guard signed_height >= 0x80000000 else scan
+  guard comp == 1, signed_height >= 0x80000000 else scan
   dist = y *% pitch
   first +%= dist
   pitch = 0 -% pitch
@@ -282,8 +280,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   final_bytes:
   pos = n
   publish:
-  guard comp == 2 else fields
-  guard signed_height >= 0x80000000 else fields
+  guard comp == 2, signed_height >= 0x80000000 else fields
   # A negative-height RLE4 frame is published with its rows reversed. RLE8
   # reversed the writer above and keeps the original allocation view at return.
   dist = (height -% 1) *% step

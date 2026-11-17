@@ -24,8 +24,7 @@ places dst:mutbytes
 # Both the declared block and the data length must be whole channel groups.
 # A nonempty final remainder is then large enough to hold its own predictors.
 fn ima_wav_pcm_bytes(size block channels) -> out
-  guard 1 <= channels
-  guard channels <= 2
+  guard 1 <= channels, channels <= 2
   header = channels <<% 2
   frame = channels <<% 1
   guard header <= block
@@ -113,8 +112,7 @@ private fn ima_channel(src, edit dst, channel channels n offset stride)
 # by four-byte groups for each channel. Check every index, including the other
 # plane's, before publishing a PCM sample.
 private fn ima_block_layout(src, channels) -> size data
-  guard 1 <= channels
-  guard channels <= 2
+  guard 1 <= channels, channels <= 2
   header = channels <<% 2
   n = src.len
   guard header <= n

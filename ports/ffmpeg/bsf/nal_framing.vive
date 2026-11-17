@@ -40,8 +40,7 @@ fn nal_length_span(src, pos width, edit body size)
   size +%= value
   header:
   body = pos +% width
-  guard body <= n
-  guard size <= (n -% body)
+  guard body <= n, size <= (n -% body)
 
 fn nal_copy_start4(src, edit dst:mutbytes) -> used
   let moved

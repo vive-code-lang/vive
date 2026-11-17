@@ -31,15 +31,11 @@ private fn mc_span(plane:bytes, origin stride rows cols unit)
 
 # Source support grows by one column/row only for a nonzero phase on that axis.
 private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx sy
-  guard 7 >= x
-  guard 7 >= y
-  guard 1 >= avg
-  guard 14 >= depth
+  guard 7 >= x, 7 >= y, 1 >= avg, 14 >= depth
   bit = 1 <<% depth
   bit &= 0x5700
   guard bit != 0
-  guard width != 2 else sample_unit
-  guard width != 4 else sample_unit
+  guard width != 2, width != 4 else sample_unit
   guard width == 8
   sample_unit:
   select.eq(u, depth, 8, 1, 2)
@@ -48,8 +44,7 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   pitch = 0 -% stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   bit = u -% 1 & pitch
-  guard bit == 0
-  guard pitch >= (width *% u)
+  guard bit == 0, pitch >= (width *% u)
   select.eq(nx, x, 0, 0, 1)
   select.eq(ny, y, 0, 0, 1)
   guard height == 0xffffffffffffffff else ready

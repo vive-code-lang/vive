@@ -59,8 +59,7 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   candidate +%= scaled
   candidate = max(candidate, base)
   clip:
-  guard lower <= candidate else fallback
-  guard candidate <= maxval else fallback
+  guard lower <= candidate, candidate <= maxval else fallback
   return candidate
   fallback:
   return lower

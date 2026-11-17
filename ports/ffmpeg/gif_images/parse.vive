@@ -71,8 +71,7 @@ fn gif_next_image(src, start) -> descriptor alpha disposal eof
     label = src[at]
     at +%= 1
     size = src[at]
-    guard label == 249 else skip
-    guard size == 4 else skip
+    guard label == 249, size == 4 else skip
     body = at +% 1
     invoke gif_graphics_control(src[body,4], trans, method) ?
     index = trans
@@ -107,8 +106,7 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   at +%= bytes
   has = 1
   geometry:
-  guard x < columns
-  guard y < rows
+  guard x < columns, y < rows
   width = w
   guard width != 0 else screen_w
   guard width > columns else height_check

@@ -18,8 +18,7 @@ fn imagepipe_bmp(src) -> score
   bytes.read(value, src, 0, u16be) else no
   guard value == 0x424d else no
   bytes.read(value, src, 14, u32le) else no
-  guard 12 <= value else no
-  guard value <= 255 else no
+  guard 12 <= value, value <= 255 else no
   bytes.read(value, src, 6, u32le) else no
   select.eq(score, value, 0, 51, 12)
   return
@@ -43,8 +42,7 @@ fn imagepipe_pnm(src, first second) -> score
   guard x == 10 else no
   bytes.read(x, src, at, u8) else no
   guard x != 35 else yes
-  guard 48 <= x else no
-  guard x <= 57 else no
+  guard 48 <= x, x <= 57 else no
   yes:
   return 52
   no:
@@ -71,10 +69,8 @@ fn imagepipe_jpeg(src, logical) -> score
     guard value == 255 else advance
     marker = src.u8[next]
     jpeg_probe_step(marker, edit state, repeated, edit event)?
-    guard event != 256 else no
-    guard event != 0xd8 else no
-    guard event != 0xc0 else skip
-    guard event != 0xda else skip
+    guard event != 256, event != 0xd8 else no
+    guard event != 0xc0, event != 0xda else skip
     if marker == 0xe0
       next = at +% 4
       value = src.u32be[next]
@@ -121,11 +117,8 @@ fn imagepipe_jpegls(src) -> score
     bytes.load(tag, src, pos) else no
   until tag != 255
   if tag != 0xf7
-    guard tag != 0xdd else length
-    guard tag != 0xf8 else length
-    guard tag != 0xfe else length
-    guard 0xe0 <= tag else no
-    guard tag <= 0xef else no
+    guard tag != 0xdd, tag != 0xf8, tag != 0xfe else length
+    guard 0xe0 <= tag, tag <= 0xef else no
     length:
     pos +%= 1
     bytes.read(size, src, pos, u16be) else no

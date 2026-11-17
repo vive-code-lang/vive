@@ -34,8 +34,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
   tail = p +% size
   pos = tail +% (size & 1)
   guard n >= pos else done
-  guard id == 0x4c495354 else scan
-  guard size >= 4 else scan
+  guard id == 0x4c495354, size >= 4 else scan
   id = src.u32be[p]
   guard id == 0x494e464f else scan
   start = p +% 4
@@ -102,8 +101,7 @@ private fn wav_info_codes(edit id) -> raw mux
   repeat
     byte = id >> 24 & 255
     id <<%= 8
-    guard byte >= 97 else keep
-    guard 122 >= byte else keep
+    guard byte >= 97, 122 >= byte else keep
     byte -%= 32
     keep:
     raw <<%= 8

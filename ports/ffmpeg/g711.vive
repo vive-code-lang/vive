@@ -49,8 +49,7 @@ private fn g711_compand(edit sample, alaw)
     if level >= (128 << shift)
       level >>= shift
       segment +%= shift
-  guard segment == 0 else regular
-  guard alaw != 0 else regular
+  guard segment == 0, alaw != 0 else regular
   sample = level >> 4
   goto finish
   regular:
@@ -58,8 +57,7 @@ private fn g711_compand(edit sample, alaw)
   digit &= 15
   shl(base, segment, 4)
   sample = base +% digit
-  guard level == 128 else finish
-  guard segment != 0 else finish
+  guard level == 128, segment != 0 else finish
   guard alaw != 0 else previous
   guard segment != 1 else finish
   previous:

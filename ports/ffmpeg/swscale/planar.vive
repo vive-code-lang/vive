@@ -50,10 +50,7 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
   let cw ch row bpp n y0 u0 v0 d0 ye ue ve de kind
   invoke sws_planar_shape(..) ?
-  guard sub <= 2
-  guard layout <= 5
-  guard location <= 6
-  guard arithmetic <= 1
+  guard sub <= 2, layout <= 5, location <= 6, arithmetic <= 1
   select.le(bpp, layout, 1, 3, 4)
   row = w *% bpp
   cw = w +% 1
