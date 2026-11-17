@@ -1,0 +1,279 @@
+--- a/configure
++++ b/configure
+@@ -262,6 +262,7 @@
+   --enable-libopencolorio  enable color management via OpenColorIO [no]
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-av1-vulkan use checked Vulkan AV1 picture and submission policies [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
+@@ -2070,6 +2071,7 @@
+     libopenjpeg
+     libopenmpt
+     libopenvino
++    libvive_av1_vulkan
+     libopus
+     libplacebo
+     libpulse
+@@ -7347,6 +7349,8 @@
+ enabled libopenvino       && { { check_pkg_config libopenvino openvino openvino/c/openvino.h ov_core_create && enable openvino2; } ||
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_av1_vulkan && { require libvive_av1_vulkan av1_vk_api.h vive_av1_vk_depth -lvive_av1_vulkan;
++                                avcodec_extralibs="$avcodec_extralibs libvive_av1_vulkan_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+         require_pkg_config libopus opus opus_multistream.h opus_multistream_decoder_create
+--- a/libavcodec/vulkan_av1.c
++++ b/libavcodec/vulkan_av1.c
+@@ -19,6 +19,9 @@
+ #include "av1dec.h"
+ 
+ #include "vulkan_decode.h"
++#if CONFIG_LIBVIVE_AV1_VULKAN
++#include "av1_vk_api.h"
++#endif
+ 
+ /* Maximum number of tiles specified by any defined level */
+ #define MAX_TILES 256
+@@ -84,8 +87,16 @@
+     AV1VulkanDecodePicture *hp = pic->hwaccel_picture_private;
+     FFVulkanDecodePicture *vkpic = &hp->vp;
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++    uint64_t separate, layer;
++    av_assert0(vive_av1_vk_reference_layout(has_grain, dec->dedicated_dpb, ctx->common.layered_dpb,
++                                           hp->frame_id, &separate, &layer));
++    int err = ff_vk_decode_prepare_frame(dec, pic->f, vkpic, is_current, separate);
++#else
+     int err = ff_vk_decode_prepare_frame(dec, pic->f, vkpic, is_current,
+                                          has_grain || dec->dedicated_dpb);
++#endif
++
+     if (err < 0)
+         return err;
+ 
+@@ -100,12 +111,18 @@
+     };
+ 
+     if (saved_order_hints) {
++#if CONFIG_LIBVIVE_AV1_VULKAN
++        av_assert0(vive_av1_vk_hints(saved_order_hints, STD_VIDEO_AV1_TOTAL_REFS_PER_FRAME,
++                                   vkav1_std_ref->SavedOrderHints, sizeof(vkav1_std_ref->SavedOrderHints),
++                                   dec->quirk_av1_offset));
++#else
+         if (dec->quirk_av1_offset)
+             for (int i = 1; i < STD_VIDEO_AV1_TOTAL_REFS_PER_FRAME; i++)
+                 vkav1_std_ref->SavedOrderHints[i - 1] = saved_order_hints[i];
+         else
+             for (int i = 0; i < STD_VIDEO_AV1_TOTAL_REFS_PER_FRAME; i++)
+                 vkav1_std_ref->SavedOrderHints[i] = saved_order_hints[i];
++#endif
+     }
+ 
+     *vkav1_ref = (VkVideoDecodeAV1DpbSlotInfoKHR) {
+@@ -121,8 +138,13 @@
+         .sType = VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR,
+         .codedOffset = (VkOffset2D){ 0, 0 },
+         .codedExtent = (VkExtent2D){ pic->f->width, pic->f->height },
++#if CONFIG_LIBVIVE_AV1_VULKAN
++        .baseArrayLayer = layer,
++#else
+         .baseArrayLayer = ((has_grain || dec->dedicated_dpb) && ctx->common.layered_dpb) ?
+                           hp->frame_id : 0,
++#endif
++
+         .imageViewBinding = vkpic->view.ref[0],
+     };
+ 
+@@ -156,14 +178,23 @@
+         .num_ticks_per_picture_minus_1 = seq->timing_info.num_ticks_per_picture_minus_1,
+     };
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++    uint64_t depth;
++    av_assert0(vive_av1_vk_depth(seq->color_config.high_bitdepth, seq->color_config.twelve_bit, &depth));
++#endif
+     *av1_color_config = (StdVideoAV1ColorConfig) {
+         .flags = (StdVideoAV1ColorConfigFlags) {
+             .mono_chrome = seq->color_config.mono_chrome,
+             .color_range = seq->color_config.color_range,
+             .separate_uv_delta_q = seq->color_config.separate_uv_delta_q,
+         },
++#if CONFIG_LIBVIVE_AV1_VULKAN
++        .BitDepth = depth,
++#else
+         .BitDepth = seq->color_config.twelve_bit    ? 12 :
+                     seq->color_config.high_bitdepth ? 10 : 8,
++#endif
++
+         .subsampling_x = seq->color_config.subsampling_x,
+         .subsampling_y = seq->color_config.subsampling_y,
+         .color_primaries = seq->color_config.color_primaries,
+@@ -244,19 +275,32 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++#include "av1_vk_refs.h"
++#endif
++
+ static int vk_av1_start_frame(AVCodecContext          *avctx,
+                               av_unused const AVBufferRef *buffer_ref,
+                               av_unused const uint8_t *buffer,
+                               av_unused uint32_t       size)
+ {
++#if !CONFIG_LIBVIVE_AV1_VULKAN
+     int err;
++#endif
+     int ref_count = 0;
+     AV1DecContext *s = avctx->priv_data;
+     const AV1RawSequenceHeader *seq = s->raw_seq;
+     const AV1Frame *pic = &s->cur_frame;
+     FFVulkanDecodeContext *dec = avctx->internal->hwaccel_priv_data;
++#if CONFIG_LIBVIVE_AV1_VULKAN
++    uint64_t sb_shift, apply_grain, checked_count, status;
++    uint64_t restore[3], luma_unit, uv_unit, uses_restoration;
++    int32_t names[STD_VIDEO_AV1_REFS_PER_FRAME];
++#else
+     uint32_t frame_id_alloc_mask = 0;
+     uint16_t sb_shift = seq->use_128x128_superblock ? 5 : 4;
++#endif
++
+ 
+     AV1VulkanDecodePicture *ap = pic->hwaccel_picture_private;
+     FFVulkanDecodePicture *vp = &ap->vp;
+@@ -264,6 +308,22 @@
+     const AV1RawFrameHeader *frame_header = s->raw_frame_header;
+     const AV1RawFilmGrainParams *film_grain = &s->cur_frame.film_grain;
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++    ViveVkAV1Refs job = { avctx, s, ap };
++    if (!vive_av1_vk_references((uintptr_t)&job, pic->ref_frame_sign_bias, sizeof(pic->ref_frame_sign_bias),
++                                (uint8_t *)names, sizeof(names), ap->frame_id_set,
++                                !!(avctx->export_side_data & AV_CODEC_EXPORT_DATA_FILM_GRAIN),
++                                film_grain->apply_grain, seq->use_128x128_superblock, HAVE_BIGENDIAN,
++                                &status, &checked_count, &apply_grain, &sb_shift))
++        return AVERROR_INVALIDDATA;
++    if ((int)status < 0)
++        return (int)status;
++    ref_count = checked_count;
++    av_assert0(vive_av1_vk_restoration(frame_header->lr_type[0], frame_header->lr_type[1],
++                                      frame_header->lr_type[2], frame_header->lr_unit_shift,
++                                      frame_header->lr_uv_shift, &restore[0], &restore[1], &restore[2],
++                                      &luma_unit, &uv_unit, &uses_restoration));
++#else
+     const int apply_grain = !(avctx->export_side_data & AV_CODEC_EXPORT_DATA_FILM_GRAIN) &&
+                             film_grain->apply_grain;
+     StdVideoAV1FrameRestorationType remap_lr_type[4] = { STD_VIDEO_AV1_FRAME_RESTORATION_TYPE_NONE,
+@@ -328,7 +388,7 @@
+                            pic, 1, apply_grain, NULL);
+     if (err < 0)
+         return err;
+-
++#endif
+     ap->av1_pic_info = (VkVideoDecodeAV1PictureInfoKHR) {
+         .sType = VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PICTURE_INFO_KHR,
+         .pStdPictureInfo = &ap->std_pic_info,
+@@ -338,6 +398,9 @@
+         .pTileSizes = ap->tile_sizes,
+     };
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++    memcpy(ap->av1_pic_info.referenceNameSlotIndices, names, sizeof(names));
++#else
+     for (int i = 0; i < STD_VIDEO_AV1_REFS_PER_FRAME; i++) {
+         const int idx = pic->raw_frame_header->ref_frame_idx[i];
+         const AV1Frame *ref_frame = &s->ref[idx];
+@@ -348,7 +411,7 @@
+         else
+             ap->av1_pic_info.referenceNameSlotIndices[i] = hp->frame_id;
+     }
+-
++#endif
+     vp->decode_info = (VkVideoDecodeInfoKHR) {
+         .sType = VK_STRUCTURE_TYPE_VIDEO_DECODE_INFO_KHR,
+         .pNext = &ap->av1_pic_info,
+@@ -412,12 +475,17 @@
+     };
+ 
+     ap->loop_restoration = (StdVideoAV1LoopRestoration) {
++#if CONFIG_LIBVIVE_AV1_VULKAN
++        .FrameRestorationType = { restore[0], restore[1], restore[2] },
++        .LoopRestorationSize = { luma_unit, uv_unit, uv_unit },
++#else
+         .FrameRestorationType[0] = remap_lr_type[frame_header->lr_type[0]],
+         .FrameRestorationType[1] = remap_lr_type[frame_header->lr_type[1]],
+         .FrameRestorationType[2] = remap_lr_type[frame_header->lr_type[2]],
+         .LoopRestorationSize[0] = 1 + frame_header->lr_unit_shift,
+         .LoopRestorationSize[1] = 1 + frame_header->lr_unit_shift - frame_header->lr_uv_shift,
+         .LoopRestorationSize[2] = 1 + frame_header->lr_unit_shift - frame_header->lr_uv_shift,
++#endif
+     };
+ 
+     ap->film_grain = (StdVideoAV1FilmGrain) {
+@@ -472,7 +540,12 @@
+             .segmentation_update_map = frame_header->segmentation_update_map,
+             .segmentation_temporal_update = frame_header->segmentation_temporal_update,
+             .segmentation_update_data = frame_header->segmentation_update_data,
++#if CONFIG_LIBVIVE_AV1_VULKAN
++            .UsesLr = uses_restoration,
++#else
+             .UsesLr = frame_header->lr_type[0] || frame_header->lr_type[1] || frame_header->lr_type[2],
++#endif
++
+             .apply_grain = apply_grain,
+         },
+         .frame_type = frame_header->frame_type,
+@@ -497,6 +570,22 @@
+         .pFilmGrain = apply_grain ? &ap->film_grain : NULL,
+     };
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++    if (!vive_av1_vk_axis(frame_header->width_in_sbs_minus_1, sizeof(frame_header->width_in_sbs_minus_1),
++                          frame_header->tile_start_col_sb, sizeof(frame_header->tile_start_col_sb),
++                          (uint8_t *)ap->width_in_sbs_minus1, sizeof(ap->width_in_sbs_minus1),
++                          (uint8_t *)ap->mi_col_starts, sizeof(ap->mi_col_starts), sb_shift, HAVE_BIGENDIAN) ||
++        !vive_av1_vk_axis(frame_header->height_in_sbs_minus_1, sizeof(frame_header->height_in_sbs_minus_1),
++                          frame_header->tile_start_row_sb, sizeof(frame_header->tile_start_row_sb),
++                          (uint8_t *)ap->height_in_sbs_minus1, sizeof(ap->height_in_sbs_minus1),
++                          (uint8_t *)ap->mi_row_starts, sizeof(ap->mi_row_starts), sb_shift, HAVE_BIGENDIAN) ||
++        !vive_av1_vk_segments(&frame_header->feature_enabled[0][0], sizeof(frame_header->feature_enabled),
++                              ap->segmentation.FeatureEnabled, sizeof(ap->segmentation.FeatureEnabled)) ||
++        !vive_av1_vk_hints(pic->order_hints, sizeof(pic->order_hints), ap->std_pic_info.OrderHints,
++                           sizeof(ap->std_pic_info.OrderHints), dec->quirk_av1_offset))
++        return AVERROR_INVALIDDATA;
++    memcpy(ap->segmentation.FeatureData, frame_header->feature_value, sizeof(ap->segmentation.FeatureData));
++#else
+     for (int i = 0; i < 64; i++) {
+         ap->width_in_sbs_minus1[i] = frame_header->width_in_sbs_minus_1[i];
+         ap->height_in_sbs_minus1[i] = frame_header->height_in_sbs_minus_1[i];
+@@ -518,7 +607,7 @@
+     else
+         for (int i = 0; i < STD_VIDEO_AV1_TOTAL_REFS_PER_FRAME; i++)
+             ap->std_pic_info.OrderHints[i] = pic->order_hints[i];
+-
++#endif
+     for (int i = 0; i < STD_VIDEO_AV1_TOTAL_REFS_PER_FRAME; i++) {
+         ap->loop_filter.loop_filter_ref_deltas[i] = frame_header->loop_filter_ref_deltas[i];
+         ap->global_motion.GmType[i] = s->cur_frame.gm_type[i];
+@@ -561,6 +650,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_AV1_VULKAN
++#include "av1_vk_submit.h"
++#else
+ static int vk_av1_decode_slice(AVCodecContext *avctx,
+                                const uint8_t  *data,
+                                uint32_t        size)
+@@ -641,7 +733,7 @@
+ 
+     return ff_vk_decode_frame(avctx, pic->f, vp, rav, rvp);
+ }
+-
++#endif
+ static void vk_av1_free_frame_priv(AVRefStructOpaque _hwctx, void *data)
+ {
+     AVHWDeviceContext *hwctx = _hwctx.nc;

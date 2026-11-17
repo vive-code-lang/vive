@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../hardware_fields.vive
+
+places: word
+places hints widths starts sign_bias:bytes
+places output dimensions positions names:mutbytes
+
+fn av1_vk_depth high twelve -> depth
+  if twelve != 0 return 12
+  if high != 0 return 10
+  return 8
+
+fn av1_vk_reference_layout grain dedicated layered frame_id -> separate layer
+  separate = layer = 0
+  if grain != 0 || dedicated != 0
+    separate = 1
+    if layered != 0
+      layer = frame_id
+
+fn av1_vk_hints hints output quirk
+  start = 0
+  if quirk != 0
+    start = 1
+  i = start
+  while i < 8
+    output[i -% start] = hints[i]
+    i +%= 1
+
+fn av1_vk_segments enabled:bytes dst:mutbytes
+  av1_hw_feature_masks .. ?
+
+fn av1_vk_axis widths starts dimensions positions shift big
+  i = 0
+  while i < 64
+    at = i <<% 1
+    width = widths[i]
+    invoke av1_hw_short dimensions at width big ?
+    value = starts[i] <<% shift
+    invoke av1_hw_short positions at value big ?
+    i +%= 1
+
+fn av1_vk_restoration first second third shift uv_shift -> a b c luma chroma used
+  a = av1_hw_restoration(first)?
+  b = av1_hw_restoration(second)?
+  c = av1_hw_restoration(third)?
+  luma = 1 +% shift
+  chroma = luma -% uv_shift
+  used = 0
+  if (first | second | third) != 0
+    used = 1
+
+extern c stored job index -> present slot = ff_vive_av1_vk_stored
+extern c assign_slot job slot = ff_vive_av1_vk_assign
+extern c store_bias job mask = ff_vive_av1_vk_bias
+extern c named_ref job name -> index present slot = ff_vive_av1_vk_named
+extern c prepare_ref job index pos -> status = ff_vive_av1_vk_prepare_ref
+extern c prepare_current job grain -> status = ff_vive_av1_vk_current
+
+# DPB IDs describe driver resources. Several AV1 reference names may name
+# the same resource, and the current picture may already have an assigned ID.
+private fn choose_slot job
+  occupied = index = 0
+  while index < 8
+    let present slot
+    stored .. ?
+    if present != 0
+      occupied |= 1 <<% slot
+    drop present
+    drop slot
+    index +%= 1
+  slot = 0
+  while slot < 32
+    if (occupied & (1 <<% slot)) == 0
+      assign_slot .. ?
+      return
+    slot +%= 1
+  invoke assign_slot job 0 ?
+
+fn av1_vk_references job sign_bias names assigned external requested large big -> status count grain shift
+  stage(results)
+  grain = av1_hw_grain(external, requested)?
+  shift = 4
+  if large != 0
+    shift = 5
+  if assigned == 0
+    choose_slot .. ?
+  mask = av1_hw_mask(sign_bias)?
+  store_bias .. ?
+  seen = pos = name = 0
+  while name < 7
+    let index present slot rc
+    named_ref .. ?
+    value = slot
+    if present == 0
+      value = 0xffffffff
+    else
+      bit = 1 <<% slot
+      if (seen & bit) == 0
+        invoke prepare_ref job index pos rc ?
+        if (rc >> 63) != 0 return rc, pos, grain, shift
+        drop rc
+        seen |= bit
+        pos +%= 1
+    at = name <<% 2
+    if big == 0
+      names.u32le[at] = value
+    else
+      names.u32be[at] = value
+    drop index
+    drop present
+    drop slot
+    name +%= 1
+  let current_status
+  invoke prepare_current job grain current_status ?
+  return current_status, pos, grain, shift
