@@ -31,14 +31,11 @@ places row:mutbytes
 # words. All multibyte gray/RGB/alpha samples are already in PNG byte order.
 fn png_encode_plan(frame, w h layout pred adam) -> stride
   let bits
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
   n = w *% h
-  guard n <= 0x4000000
-  guard pred <= 5
-  guard adam <= 1
+  guard n <= 0x4000000, pred <= 5, adam <= 1
   bits = png_file_bits(layout)?
   if 8 > (layout >> 8)
     guard layout == 0x0100
@@ -195,8 +192,7 @@ fn png_encode_row(frame, edit row, prior:bytes, edit scan:mutbytes, w h layout p
   let bits x y dx dy cols rows cost
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, rows = png_encode_geometry(w, h, pass)?
-  guard index < rows
-  guard pred <= 5
+  guard index < rows, pred <= 5
   stride = w *% bits +% 7 >> 3
   bytes = cols *% bits +% 7 >> 3
   actual = row.len

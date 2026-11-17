@@ -27,8 +27,7 @@ fn checked_value(val expected actual, val allow_decrement:bool, data:bytes) -> r
       i +%= 1
     until i >= width
     bool-word(allow, allow_decrement)
-    guard allow != 1 else accept
-    guard result >= sign else accept
+    guard allow != 1, result >= sign else accept
     guard expected != 0 else decrement
     # Negative zero equals zero. Negative NaNs sort above negative infinity
     # in this unsigned bit ordering, and compare false to zero in IEEE-754.

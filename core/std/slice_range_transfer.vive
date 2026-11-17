@@ -5,10 +5,7 @@ places: word
 
 # Validate both half-open ranges and their equal lengths before moving a value.
 private fn swap_count(val a b left_len c d right_len) -> count
-  guard a <= b else invalid
-  guard b <= left_len else invalid
-  guard c <= d else invalid
-  guard d <= right_len else invalid
+  guard a <= b, b <= left_len, c <= d, d <= right_len else invalid
   count = b -% a
   if count != (d -% c)
     drop(count)

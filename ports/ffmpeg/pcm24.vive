@@ -1,6 +1,6 @@
 # FFmpeg stores a signed 24-bit sample in the high bits of its S32 audio frame.
 private fn align24(edit sample:word)
-  sample = sample *% 256
+  sample *%= 256
 
 private fn pack24(edit sample:word)
   sample >>= 8

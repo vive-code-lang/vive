@@ -137,11 +137,9 @@ fn utf8_str_find_edge_byte: str_find_signature
 fn utf8_str_read_short_word(edit text, edit view, val offset count) -> value
   let lane
   with edit view as first stop
-    guard 0 < count
-    guard count <= 8
+    guard 0 < count, count <= 8
     size = stop -% first
-    guard offset <= size
-    guard count <= (size -% offset)
+    guard offset <= size, count <= (size -% offset)
     pos = first +% offset
     invoke utf8_string_prefix_word(text, pos, lane) ?
     shift = 8 -% count
@@ -156,8 +154,7 @@ fn utf8_str_pattern_key(edit text, edit view) -> width key
   if size == 1
     key = utf8_str_byte(edit text, edit view, 0)?
     goto ready
-  guard size >= 3 else other
-  guard size <= 8 else other
+  guard size >= 3, size <= 8 else other
   key = utf8_str_read_short_word(edit text, edit view, 0, size)?
   goto ready
   other:
@@ -180,8 +177,7 @@ fn utf8_str_get(edit text, edit view, lo hi) -> part
       invoke utf8_string_is_char_boundary(text, start, boundary) ?
       guard boundary == 1
       drop(boundary)
-    guard hi != size else build
-    guard hi != lo else build
+    guard hi != size, hi != lo else build
     invoke utf8_string_is_char_boundary(text, end, boundary) ?
     guard boundary == 1
     build:
@@ -559,22 +555,22 @@ private fn ascii_cached_edge(edit text, val lo hi reverse spaces, edit cache:Asc
     room = stop -% first
     if reverse == 0
       available = 8 -% lane
-      select.lt(available, room, available, room, available)
+      available = min(room, available)
       shift = lane <<% 3
       bits <<%= shift
       clz(run, bits)
       run >>= 3
-      select.lt(shift, run, available, run, available)
+      shift = min(run, available)
       first +%= shift
       guard run < available -> finish, scan
     available = lane +% 1
-    select.lt(available, room, available, room, available)
+    available = min(room, available)
     shift = 7 -% lane
     shift <<%= 3
     bits >>%= shift
     ctz(run, bits)
     run >>= 3
-    select.lt(shift, run, available, run, available)
+    shift = min(run, available)
     stop -%= shift
     guard run < available else scan
     finish:
@@ -715,7 +711,7 @@ fn utf8_lines_clone(text, edit iter) -> copy:Utf8Lines@text
 private fn line_feed(edit text, val start count reverse) -> offset
   let word
   guard count != 0
-  select.lt(width, count, 8, count, 8)
+  width = min(count, 8)
   rest = count -% width
   base = start +% rest
   select.eq(base, reverse, 0, start, base)
@@ -777,8 +773,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
   first = front
   next_back = front
   clip:
-  guard terminated != 0 else yield
-  guard first < end else yield
+  guard terminated != 0, first < end else yield
   last = end -% 1
   invoke utf8_string_byte(text, last, byte) else empty
   select.eq(end, byte, 13, last, end)
@@ -825,8 +820,7 @@ private fn unicode_space_edge(edit text, val lo hi reverse spaces) -> edge
   invoke utf8_char_indices_next_back(..) -> decoded, held
   decoded:
   invoke utf8_scalar_is_whitespace(scalar, space) else held_scalar
-  drop(scalar)
-  drop(index)
+  drop scalar, index
   unpack(chars, base, ..)
   select.eq(next, reverse, 0, front, back)
   classify:
@@ -870,8 +864,7 @@ private fn unicode_trim_edge: trim_edge_signature
   byte = utf8_string_byte(edit text, pos)?
   guard byte < 128 else scalar
   distance = byte -% 9
-  guard distance >= 5 else scan
-  guard byte != 32 else scan
+  guard distance >= 5, byte != 32 else scan
   unchanged:
   select.eq(edge, reverse, 0, first, stop)
   return
@@ -954,10 +947,8 @@ private fn unicode_word(edit text, edit iter:Utf8Whitespace@text, val reverse) -
     select.eq(back, reverse, 0, back, edge)
     guard front < back
     invoke unicode_space_edge(text, front, back, reverse, 0, inner) ?
-    select.eq(first, reverse, 0, front, inner)
-    select.eq(stop, reverse, 0, inner, back)
-    select.eq(front, reverse, 0, inner, front)
-    select.eq(back, reverse, 0, back, inner)
+    static for (source, target, value) in [(first, front, inner), (stop, inner, back), (front, inner, front), (back, back, inner)]
+      select.eq(source, reverse, 0, target, value)
     pack(item, ..)
 
 signature whitespace_next_signature(edit text, edit iter:Utf8Whitespace@text) -> item

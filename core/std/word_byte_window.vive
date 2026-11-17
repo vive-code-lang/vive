@@ -13,9 +13,7 @@ fn word_byte_window(edit words, val logical first count) -> view
   tail = logical & 7
   select.eq(extra, tail, 0, 0, 1)
   needed +%= extra
-  guard needed <= initialized
-  guard first <= logical
-  guard count <= (logical -% first)
+  guard needed <= initialized, first <= logical, count <= (logical -% first)
   start = first
   size = count
   pack(view, start, size)
@@ -30,8 +28,7 @@ fn word_byte_window_sub(words, edit view, val first count) -> child:WordByteWind
   start = base
   size = length
   pack(view, base, length)
-  guard first <= size
-  guard count <= (size -% first)
+  guard first <= size, count <= (size -% first)
   base = start +% first
   length = count
   pack(child, base, length)
@@ -50,9 +47,7 @@ fn word_byte_window_prefix(edit words, edit view, val index width) -> value
   start = first
   size = length
   pack(view, first, length)
-  guard width <= 8
-  guard index <= size
-  guard width <= (size -% index)
+  guard width <= 8, index <= size, width <= (size -% index)
   if width == 0
     return 0
   start +%= index
@@ -87,7 +82,7 @@ fn word_byte_window_words(edit words, edit view) -> head, middle:slice<word>@wor
   size = count
   pack(view, ..)
   lead = 8 -% (base & 7) & 7
-  select.lt(lead, size, lead, size, lead)
+  lead = min(size, lead)
   rest = size -% lead
   n = rest >> 3
   base = base +% lead >> 3

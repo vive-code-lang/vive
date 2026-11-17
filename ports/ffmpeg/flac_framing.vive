@@ -42,8 +42,7 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header
   width = 16
   static for field in [minBlock, bound]
     field = bits_read(src, edit p, width)?
-  guard 16 <= minBlock
-  guard minBlock <= bound
+  guard 16 <= minBlock, minBlock <= bound
   width = 24
   static for field in [minFrame, maxFrame]
     field = bits_read(src, edit p, width)?
@@ -74,22 +73,16 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
     header = src[p]
     p +%= 1
     kind = header & 127
-    guard 0 < kind
-    guard kind < 127
+    guard 0 < kind, kind < 127
     width = 3
     len = flac_uint(src, edit p, width)?
     guard len <= (n -% p)
     p +%= len
     drop(len)
     goto metadata
-  at = 0
-  write_le32(edit info, at, channels)?
-  at = 4
-  write_le32(edit info, at, rate)?
-  at = 8
-  write_le32(edit info, at, bps)?
-  at = 12
-  write_le32(edit info, at, maxBlock)?
+  static for (offset, source) in [(0, channels), (4, rate), (8, bps), (12, maxBlock)]
+    at = offset
+    write_le32(edit info, at, source)?
   out = p
 
 # After flac_stream_info admits the stream, read its 36-bit sample count.
@@ -125,8 +118,7 @@ private fn flac_crc8_entry(edit value)
 
 fn flac_crc8(src, start stop) -> out
   n = src.len
-  guard start <= stop
-  guard stop <= n
+  guard start <= stop, stop <= n
   p = start
   acc = 0
   while p != stop
@@ -156,8 +148,7 @@ private fn flac_crc16_slice(edit value)
 fn flac_crc16(src, start stop seed) -> out
   guard seed <= 65535
   n = src.len
-  guard start <= stop
-  guard stop <= n
+  guard start <= stop, stop <= n
   p = start
   acc = seed
   while (stop -% p) >= 8
@@ -312,12 +303,7 @@ end
 # Number is a frame number for fixed blocks, or a sample number otherwise.
 fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assignment strategy number first
   let count num crc
-  guard 1 <= rate
-  guard rate <= 0xfffff
-  guard 4 <= bps
-  guard bps <= 32
-  guard 16 <= maxBlock
-  guard maxBlock <= 65535
+  guard 1 <= rate, rate <= 0xfffff, 4 <= bps, bps <= 32, 16 <= maxBlock, maxBlock <= 65535
   pos = start
   width = 2
   raw = flac_uint(src, edit pos, width)?
@@ -342,8 +328,7 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
     code = mode +% 1
     guard code == channels
     goto coded_number
-  guard channels == 2
-  guard mode <= 10
+  guard channels == 2, mode <= 10
   coded_number:
   num = flac_number(src, edit pos)?
   if variable == 0
@@ -368,12 +353,9 @@ fn flac_frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) 
   n = info.len
   guard 20 <= n
   block, mode, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
-  at = 0
-  write_le32(edit info, at, block)?
-  at = 4
-  write_le32(edit info, at, mode)?
-  at = 8
-  write_le32(edit info, at, strategy)?
+  static for (offset, source) in [(0, block), (4, mode), (8, strategy)]
+    at = offset
+    write_le32(edit info, at, source)?
   at = 12
   part = number & 0xffffffff
   write_le32(edit info, at, part)?

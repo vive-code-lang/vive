@@ -126,8 +126,7 @@ fn annexb_plan(src, width job initial sps pps) -> changed total
     dirty = 1
     goto advance
     normal:
-    guard dirty == 0 else advance
-    guard size != 0 else advance
+    guard dirty == 0, size != 0 else advance
     next, sets, note = annexb_decide(kind, second, state, sps, pps)?
     state = next
     flag = sets & 1
@@ -218,8 +217,7 @@ fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total fin
     if size != 0
       next, sets, note = annexb_decide(kind, second, state, s, p)?
       state = next
-      guard emit != 0 else insert_s
-      guard note != 0 else insert_s
+      guard emit != 0, note != 0 else insert_s
       invoke warn(job, note) ?
       insert_s:
       flag = sets & 1

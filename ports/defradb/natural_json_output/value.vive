@@ -56,8 +56,7 @@ fn json_string_content: string_signature
   pos +%= 2
   goto again
   html:
-  guard ch != 38 else hex
-  guard ch != 60 else hex
+  guard ch != 38, ch != 60 else hex
   guard ch == 62 else separator
   hex:
   after = escaped_code(ch, out, pos)?
@@ -146,13 +145,10 @@ fn json_scalar_value(declared, data:bytes, edit out, at) -> next
   if declared != 3
     guard payload == width
     guard declared == 2 else integer
-    guard major == 7
-    guard 20 <= argument
+    guard major == 7, 20 <= argument
     argument -%= 20
     return json_boolean(argument, out, at)?
-  guard major == 3
-  guard argument <= 64
-  guard (payload +% argument) == width
+  guard major == 3, argument <= 64, (payload +% argument) == width
   invoke json_string(data[payload,argument], ..) ?
   return
   integer:

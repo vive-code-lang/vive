@@ -34,13 +34,9 @@ private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
 # -2 adjustment. The ranges below admit -2..255 as a signed word. With a
 # mixed short block the long prefix covers 36 lines, or 72 at 8 kHz.
 fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale, pre g0 g1 g2 big) -> written
-  guard rate <= 8
-  guard block <= 3
-  guard mixed <= 1
+  guard rate <= 8, block <= 3, mixed <= 1
   n = gain +% 2
-  guard n <= 257
-  guard scale <= 1
-  guard pre <= 1
+  guard n <= 257, scale <= 1, pre <= 1
   static for g in [g0, g1, g2]
     guard g <= 7
   guard big <= 1

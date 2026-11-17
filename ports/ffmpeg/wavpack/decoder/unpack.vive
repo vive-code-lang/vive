@@ -12,7 +12,7 @@ places: word
 private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit cap channel stereo hybrid bitrate) -> value terminal
   let v after last
   invoke wv_residual(data, state, cursor, .., bitrate, v, after, last) else stopped
-  select.lt(cursor, cap, after, cap, after)
+  cursor = min(cap, after)
   return v, last
   stopped:
   return 0, 1
@@ -52,9 +52,7 @@ private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edi
 # and its remaining output is concealed before the optional CRC judgement.
 fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode) -> result remaining detail_l detail_r
   let a last l r next_crc valid
-  guard samples <= 150000
-  guard mode <= 2
-  guard stereo <= 1
+  guard samples <= 150000, mode <= 2, stereo <= 1
   select.eq(bytes, mode, 0, 2, 4)
   narrow = mode == 0
   total = samples *% bytes
@@ -93,12 +91,10 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   drop(last)
   predict:
   l, r, next_crc, valid = wv_predict(edit prediction, terms, pos, stereo, narrow, joint, a, b, crc)?
-  drop(a)
-  drop(b)
+  drop a, b
   guard valid == 1 else too_large
   crc = next_crc
-  drop(next_crc)
-  drop(valid)
+  drop next_crc, valid
   if reconstruct == 0
     store_sample(edit left, offset, mode, big, l)?
     drop(l)
@@ -129,8 +125,7 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   if crc != expected
     code |= 4
     goto severity
-  guard extra != 0 else done
-  guard crc2 != expected_extra else done
+  guard extra != 0, crc2 != expected_extra else done
   code |= 8
   severity:
   other = stereo | explode

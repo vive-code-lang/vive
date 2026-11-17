@@ -35,19 +35,15 @@ places input:BsfInput
 
 private fn acquire_inline(edit kind) -> input, size ! why:word
   let h
-  invoke io_receive(kind, h, size, why) else failed
+  invoke io_receive(kind, h, size, why) ?
   pack(input, h)
   return
-  failed:
-  fail
 
 private fn acquire_heap() -> input:BsfDetached, size ! why:word
   let h
-  invoke io_receive_heap(h, size, why) else failed
+  invoke io_receive_heap(h, size, why) ?
   pack(input, h)
   return
-  failed:
-  fail
 
 private fn release_input(take input)
   let h

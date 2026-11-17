@@ -24,16 +24,14 @@ fn valid_utf8(src:bytes)
   remaining = 3
   tail:
   bytes.load(byte, src, i) else invalid
-  guard byte >= 128 else invalid
-  guard byte < 192 else invalid
+  guard byte >= 128, byte < 192 else invalid
   point <<%= 6
   byte &= 63
   point +%= byte
   i +%= 1
   remaining -%= 1
   guard remaining == 0 else tail
-  guard minimum <= point else invalid
-  guard point <= 0x10ffff else invalid
+  guard minimum <= point, point <= 0x10ffff else invalid
   guard point >= 0xd800 else next
   guard point < 0xe000 -> invalid, next
   done:

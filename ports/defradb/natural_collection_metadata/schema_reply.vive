@@ -38,8 +38,7 @@ fn natural_collection_name_conflict(name:bytes, edit out) -> status written
   let at width copied
   size = name.len
   invoke sdl_name(name, 0, at, width) ?
-  guard at == 0
-  guard width == size
+  guard at == 0, width == size
   invoke sdl_available(name, 0) ?
   required = width +% 46
   cap = out.len
@@ -77,18 +76,14 @@ fn natural_collection_list_append(singleton:bytes, edit out, used) -> written
   let copied
   n = singleton.len
   cap = out.len
-  guard 5 <= n
-  guard 3 <= used
-  guard used <= cap
+  guard 5 <= n, 3 <= used, used <= cap
   byte = singleton[0]
   guard byte == 91
   byte = singleton[1]
-  guard byte == 123
-  pos = n -% 2
-  byte = singleton[pos]
-  guard byte == 93
-  pos = n -% 1
-  byte = singleton[pos]
+  static for (offset, width) in [(123, 2), (93, 1)]
+    guard byte == offset
+    pos = n -% width
+    byte = singleton[pos]
   guard byte == 10
   if used == 3
     guard n <= cap

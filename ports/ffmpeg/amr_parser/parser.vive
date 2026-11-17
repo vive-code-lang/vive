@@ -72,8 +72,7 @@ fn amr_packet(src:bytes, wide channels complete missing, edit rate, state:mutbyt
   guard 56 <= capacity
   read state[24] u64le(cursor, saved)
   next, channel, carry, duration = amr_frame_plan(src, wide, channels, cursor, saved, complete, missing)?
-  guard complete == 0 else write
-  guard next != missing else write
+  guard complete == 0, next != missing else write
   read state[40] u64le(total, count)
   invoke amr_running_rate(next, .., updated) -> changed, write
   changed:

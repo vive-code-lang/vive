@@ -2,12 +2,10 @@
 fn paeth(a b c:word) -> prediction:word
   static for field in [a, b, c]
     guard field <= 255
-  positive = b -% c
-  negative = c -% b
-  select.le(pa, c, b, positive, negative)
-  positive = a -% c
-  negative = c -% a
-  select.le(pb, c, a, positive, negative)
+  static for (source, target) in [(b, pa), (a, pb)]
+    positive = source -% c
+    negative = c -% source
+    select.le(target, c, source, positive, negative)
   ab = a +% b
   cc = c +% c
   positive = ab -% cc

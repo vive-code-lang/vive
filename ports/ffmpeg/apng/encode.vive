@@ -7,13 +7,10 @@ places dst:mutbytes
 # APNG fields use the same checked PNG chunk framing as the static encoder.
 fn apng_prefix(edit dst, w h frames plays adam) -> written
   let framed
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
-  guard (w *% h) <= 0x4000000
-  guard 0 < frames
-  guard adam <= 1
+  guard (w *% h) <= 0x4000000, 0 < frames, adam <= 1
   dst.u64be[0] = 0x89504e470d0a1a0a
   write dst[16] u32be(w, h, 0x08060000)
   dst[28] = adam

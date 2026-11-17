@@ -19,7 +19,7 @@ private fn wv_unary(data, edit pos) -> value
   size <<%= 3
   guard pos < size
   room = size -% pos
-  select.lt(width, room, 33, room, 33)
+  width = min(room, 33)
   pos +%= width
   guard width == 33
   value = 33
@@ -194,8 +194,7 @@ private fn wv_midpoint(data, edit pos, limit, edit base addend, allowed) -> valu
       goto next
     addend = room -% 1 & 0xffffffff
     next:
-    drop(bit)
-    drop(mid)
+    drop bit, mid
     goto loop
   value = mid
 
@@ -226,8 +225,7 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
 fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
   let unary extension decay
   pos = start
-  guard channel <= stereo else stop
-  guard stereo <= 1 else stop
+  guard channel <= stereo, stereo <= 1 else stop
   at = channel *% 28
   bytes.read(zero, state, 56, u32le) else stop
   bytes.read(one, state, 60, u32le) else stop
@@ -246,8 +244,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   invoke wv_run(.., unary, extension) else stop
   zeros = extension
   bytes.write(state, 64, u32le, zeros) else stop
-  drop(unary)
-  drop(extension)
+  drop unary, extension
   guard zeros != 0 else prefix
   i = 0
   repeat
@@ -284,8 +281,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   sar(symbol, symbol, 1, 32)
   symbol = symbol +% one & 0xffffffff
   got_symbol:
-  guard hybrid != 0 else range
-  guard channel == 0 else range
+  guard hybrid != 0, channel == 0 else range
   invoke wv_error_limits(..) else stop
   range:
   invoke decode_channel(data, state[at,28], ..) else stop

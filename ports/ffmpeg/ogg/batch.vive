@@ -41,8 +41,7 @@ fn ogg_sample_time(samples rate) -> out
 
 private fn ogg_page_due(start end rate span) -> due
   let a b
-  guard span != 0 else no
-  guard end != 0xffffffffffffffff else no
+  guard span != 0, end != 0xffffffffffffffff else no
   invoke ogg_sample_time(end, rate, b) ?
   if start == 0xffffffffffffffff
     one = 1
@@ -67,20 +66,14 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   cap = state.len
   guard 65320 <= cap
   n = src.len
-  guard pos <= n
-  guard end <= 0x7fffffffffffffff
-  guard 1 <= rate
-  guard rate <= 0xfffff
-  guard eof <= 1
+  guard pos <= n, end <= 0x7fffffffffffffff, 1 <= rate, rate <= 0xfffff, eof <= 1
   count = state.u64le[0]
   guard count < 255
   used = state.u64le[8]
   guard used <= 65025
   left = n -% pos
   room = 65025 -% used
-  guard pos == 0 else copying
-  guard used != 0 else copying
-  guard left > room else copying
+  guard pos == 0, used != 0, left > room else copying
   return pos, 0, 1
   copying:
   divmod(q, tail, left, 255) ?
@@ -102,8 +95,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   if terminal != 0
     gp = end
   due = ogg_page_due(start, gp, rate, span)?
-  guard count == 0 else lacing
-  guard pos != 0 else lacing
+  guard count == 0, pos != 0 else lacing
   state.u64le[32] = 1
   lacing:
   i = 0
@@ -122,8 +114,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   write state[0] u64le(count, used)
   state.u64le[24] = gp
   full = 1
-  guard count != 255 else result
-  guard due != 1 else result
+  guard count != 255, due != 1 else result
   full = eof *% terminal
   result:
   next = pos +% bytes
@@ -135,13 +126,9 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
 fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granule
   let advance
   cap = state.len
-  guard 65320 <= cap
-  guard eos <= 1
-  guard serial <= 0xffffffff
-  guard seq <= 0xffffffff
+  guard 65320 <= cap, eos <= 1, serial <= 0xffffffff, seq <= 0xffffffff
   count = state.u64le[0]
-  guard 0 < count
-  guard count <= 255
+  guard 0 < count, count <= 255
   used = state.u64le[8]
   guard used <= 65025
   read state[24] u64le(gp, flags)

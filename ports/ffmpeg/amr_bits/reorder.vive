@@ -45,6 +45,5 @@ fn amr_unpack(src map:bytes, edit frame:mutbytes, width big)
       goto next
     frame.u16be[field] = value
     next:
-    drop(count)
-    drop(field)
+    drop count, field
     goto field

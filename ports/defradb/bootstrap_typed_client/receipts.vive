@@ -84,8 +84,7 @@ fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, e
   bytes.load(version, body, 0) else ordinary
   guard version == 1 else ordinary
   bytes.load(op, body, 1) else ordinary
-  guard op != 15 else named
-  guard op != 16 else named
+  guard op != 15, op != 16 else named
   ordinary:
   size, effective = apply_registry(edit registry, edit body, edit scratch, edit out)?
   return

@@ -77,8 +77,7 @@ fn qtrle_history_update(take slot picture) -> status
   drop(why)
   fail
   absent:
-  drop(slot)
-  drop(picture)
+  drop slot, picture
   fail
 
 fn qtrle_history_close(take slot) -> count

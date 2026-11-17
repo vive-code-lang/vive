@@ -34,8 +34,7 @@ fn pn_claim(cid body:bytes, edit hash frame:mutbytes)
 private fn pn_i64(body:bytes, at end) -> value
   let major arg next
   major, arg, next = read_head(body, at)?
-  guard next == end
-  guard arg <= 0x7fffffffffffffff
+  guard next == end, arg <= 0x7fffffffffffffff
   if major == 0
     return arg
   guard major == 1
@@ -65,9 +64,7 @@ private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size fr
   invoke map_value(root, item, keys[26,4], label, end) ?
   drop(end)
   major, width, text = read_head(root, label)?
-  guard major == 3
-  guard 0 < width
-  guard width <= 31
+  guard major == 3, 0 < width, width <= 31
   invoke map_value(root, item, keys[30,4], link, end) ?
   frame, length = link_frame(root, link)?
   guard length == 36

@@ -51,14 +51,12 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
       has_top:
       row = y -% 1
       u = x +% n
-      guard dim == 4 else normal
-      guard n >= 4 else normal
-      guard (x & 15) == 12 else normal
+      guard dim == 4, n >= 4, (x & 15) == 12 else normal
       row = y & 0xfffffffffffffff0
     until row != 0
     row -%= 1
     last = stride -% 1
-    select.lt(u, last, u, last, u)
+    u = min(last, u)
     normal:
     at = row *% stride +% u
     value = img[at]

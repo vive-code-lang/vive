@@ -48,8 +48,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   guard seekable != 0 else forget
   guard remaining > 4 else toc
   seenSize = remaining -% 4
-  guard seenSize > declared else toc
-  guard (seenSize -% declared) > (declared >> 4) else toc
+  guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
   forget:
   frames = 0
   toc:
@@ -62,8 +61,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
     at +%= 4
     guard at <= n
   bytes.read(marker, src, at, u32be) else vbri
-  guard marker != 0x4c414d45 else lame
-  guard marker != 0x4c617666 else lame
+  guard marker != 0x4c414d45, marker != 0x4c617666 else lame
   guard marker == 0x4c617663 else vbri
   lame:
   # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate
@@ -96,8 +94,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   guard padding <= end
   discard = end -% padding
   recognized:
-  guard frames == 0 else publish
-  guard declared == 0 else publish
+  guard frames == 0, declared == 0 else publish
   kind = 0
   publish:
   write info[0] u32le(kind, frames, declared, tagged, delay, padding, ahead, spf) u64le(duration, discard)
@@ -109,22 +106,20 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
 fn mp3_present(sample count leading firstDiscard lastDiscard) -> offset keep
   guard count <= (0xffffffffffffffff -% sample)
   end = sample +% count
-  select.lt(start, sample, leading, leading, sample)
-  select.lt(start, end, start, end, start)
-  guard firstDiscard != 0 else result
-  guard sample < lastDiscard else result
-  select.lt(end, firstDiscard, end, firstDiscard, end)
+  start = max(sample, leading)
+  start = min(end, start)
+  guard firstDiscard != 0, sample < lastDiscard else result
+  end = min(firstDiscard, end)
   result:
   offset = start -% sample
-  select.lt(end, end, start, start, end)
+  end = max(end, start)
   keep = end -% start
 
 # Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every
 # accepted MPEG sample rate divides that clock exactly, including 11,025 Hz.
 fn mp3_clock(samples rate) -> ticks
   divmod(ratio, remainder, 14112000, rate) ?
-  guard remainder == 0
-  guard 0 < ratio
+  guard remainder == 0, 0 < ratio
   divmod(maximum, remainder, 0xffffffffffffffff, ratio) ?
   guard samples <= maximum
   ticks = samples *% ratio

@@ -67,9 +67,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   color_tail:
   guard p < n else color_done
   ch = text[p]
-  guard ch != 34 else color_done
-  guard ch != 32 else color_done
-  guard ch != 62 else color_done
+  guard ch != 34, ch != 32, ch != 62 else color_done
   p +%= 1
   goto color_tail
   color_done:

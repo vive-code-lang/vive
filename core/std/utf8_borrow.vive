@@ -10,12 +10,10 @@ places data:bytes
 
 fn utf8_from_bytes(edit data) -> view ! valid:word, error:word
   let first
-  invoke utf8_validate(data, ..) else refused
+  invoke utf8_validate(data, ..) ?
   first = 0
   pack(view, first, valid)
   return
-  refused:
-  fail
 
 fn utf8_borrow_len(data, edit view) -> size
   with edit view as first stop
@@ -50,8 +48,7 @@ fn utf8_borrow_byte(data, edit view, index) -> byte
 fn utf8_borrow_get(data, edit view, lo hi) -> part:BorrowedStr@data
   let boundary
   with edit view as first stop
-    guard lo <= hi
-    guard hi <= (stop -% first)
+    guard lo <= hi, hi <= (stop -% first)
     start = first +% lo
     end = first +% hi
     invoke borrow_boundary(.., start, boundary) ?

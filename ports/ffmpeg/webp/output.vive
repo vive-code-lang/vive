@@ -4,11 +4,7 @@ places: word
 # RGBA input. This entry normalizes zero-alpha colors; the direct encoder
 # preserves them. Layouts follow output.c's raw pixel-format table.
 fn webp_frame_size(w h layout) -> size
-  guard 0 < w
-  guard 0 < h
-  guard w <= 16383
-  guard h <= 16383
-  guard layout <= 7
+  guard 0 < w, 0 < h, w <= 16383, h <= 16383, layout <= 7
   pixels = w *% h
   select.lt(channels, layout, 4, 4, 3)
   select.le(channels, 6, layout, 1, channels)

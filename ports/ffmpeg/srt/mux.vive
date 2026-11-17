@@ -13,8 +13,7 @@ places: word
 
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
 fn srt_header(ctx codec text subrip)
-  guard codec != text else accepted
-  guard codec != subrip else accepted
+  guard codec != text, codec != subrip else accepted
   invoke invalid_codec(ctx, codec) ?
   fail
   accepted:
@@ -45,13 +44,11 @@ private fn srt_int(edit dst, edit pos value, width)
     pos +%= 1
     value = 0 -% value
     pad -%= 1
-  guard 3 <= pad else tens
-  guard value < 100 else tens
+  guard 3 <= pad, value < 100 else tens
   dst[pos] = 48
   pos +%= 1
   tens:
-  guard 2 <= pad else digits
-  guard value < 10 else digits
+  guard 2 <= pad, value < 10 else digits
   dst[pos] = 48
   pos +%= 1
   digits:
@@ -120,8 +117,7 @@ private fn srt_position(edit dst, edit pos, side:bytes)
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
 fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   let current
-  guard stamp != 0x8000000000000000 else skip
-  guard 0x7fffffffffffffff >= duration else skip
+  guard stamp != 0x8000000000000000, 0x7fffffffffffffff >= duration else skip
   pos = 0
   width = 1
   at = ordinal

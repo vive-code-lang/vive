@@ -19,8 +19,7 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
   pack(pair, ..)
   return
   failed:
-  drop(a)
-  drop(b)
+  drop a, b
   refused:
   drop(view)
   fail

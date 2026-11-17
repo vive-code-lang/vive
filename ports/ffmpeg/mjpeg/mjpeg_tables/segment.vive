@@ -16,8 +16,7 @@ fn jpeg_marker_length(src:bytes) -> used declared payload valid
     goto done
   length = src.u16be[0]
   cursor = 2
-  guard length >= 2 else done
-  guard length <= n else done
+  guard length >= 2, length <= n else done
   body = length -% 2
   accepted = 1
   done:
@@ -30,8 +29,7 @@ fn jpeg_restart(src:bytes) -> used interval valid
   cursor = parsed
   value = 0
   ready = 0
-  guard accepted == 1 else done
-  guard declared == 4 else done
+  guard accepted == 1, declared == 4 else done
   value = src.u16be[2]
   ready = 1
   cursor = 4

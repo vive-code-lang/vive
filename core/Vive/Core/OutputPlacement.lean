@@ -79,7 +79,7 @@ private def creates (i : Nat) : Op → Bool
   | .move s d | .take s d | .compactNext s d | .compactNextBack s d => d == i && s != i
   | .stake s a d => d == i && s != i && !argUses i a
   | .len d s | .capacity d s | .slen d s | .scap d s => d == i && s != i
-  | .equalWordSlices d a b => d == i && a != i && b != i
+  | .equalViews d a b => d == i && a != i && b != i
   | .load d s a | .byteLoad d s a _ => d == i && s != i && !argUses i a
   | _ => false
 
@@ -102,7 +102,7 @@ private def permits (d : Proc) (full : Bool) : Op → Bool
   | .len .. | .capacity .. | .take .. | .compactClose .. | .compactNext .. | .compactNextBack ..
   | .compactKeep .. | .compactLast .. | .slen .. | .scap .. | .pack .. | .unpack .. | .store ..
   | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .openSpan .. | .openSlice ..
-  | .equalWordSlices .. | .exchange .. | .swap .. | .copyWithin .. | .smoveWithin .. | .srotate ..
+  | .equalViews .. | .exchange .. | .swap .. | .copyWithin .. | .smoveWithin .. | .srotate ..
   | .extendWithin .. | .reverseRange .. | .copyFromSlice .. | .appendSlice .. | .shas ..
   | .sput .. | .stake .. | .smove .. => true
   | _ => false

@@ -5,14 +5,12 @@ places: word
 # The host applies an admitted immutable packet to the same dimensions.
 fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint) -> out
   static for field in [width, height]
-    guard 1 <= field
-    guard field <= 0x7fffffff
+    guard 1 <= field, field <= 0x7fffffff
   guard paint <= 1
   n = src.len
   bytes.read(field, src, 0, u32be) ?
   stop = field & 0x3fffffff
-  guard 4 <= stop
-  guard stop <= n
+  guard 4 <= stop, stop <= n
   guard stop >= 8 else unchanged
   bytes.read(field, src, 4, u16be) ?
   field &= 8
@@ -35,8 +33,7 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   guard paint != 0 else line
   guard flipped <= 1
   rowbytes = width *% 3
-  guard rowbytes <= pitch
-  guard pitch <= 0x80000000
+  guard rowbytes <= pitch, pitch <= 0x80000000
   at = height -% 1
   limit = at *% pitch +% rowbytes
   n = dst.len

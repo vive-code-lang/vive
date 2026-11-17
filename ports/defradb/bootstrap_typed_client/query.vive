@@ -90,8 +90,7 @@ private fn run_query(edit collection, layout, edit frame:bytes, start project li
     invoke schema_accepts(layout, key, frame) else wrong_slot
   schema = &declared
   invoke typed_scan_open(.., mode, key, schema, operand, cursor) else wrong_type
-  drop(schema)
-  drop(declared)
+  drop schema, declared
   invoke write_matches(..) else release_cursor
   drop(cursor)
   return

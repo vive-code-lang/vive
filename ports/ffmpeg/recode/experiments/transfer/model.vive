@@ -23,12 +23,10 @@ fn fixture_inspect_retire(take picture) -> out
   owner.load(id, y, 0) else failed
   owner.load(buffered, u, 0) else failed
   out = id +% buffered
-  drop(y)
-  drop(u)
+  drop y, u
   return
   failed:
-  drop(y)
-  drop(u)
+  drop y, u
   fail
 
 fn fixture_cancel(take picture)

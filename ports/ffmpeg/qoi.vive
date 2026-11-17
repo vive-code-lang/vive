@@ -22,10 +22,7 @@ private fn qoi_be32(src, pos) -> value
 # eight bytes per pixel and 128 pixels of padding in each dimension must
 # fit below INT_MAX. Padded dimensions are multiplied only after bounding them.
 private fn qoi_extent(width height) -> pixels
-  guard 0 < width
-  guard 0 < height
-  guard width <= 0x7fffffff
-  guard height <= 0x7fffffff
+  guard 0 < width, 0 < height, width <= 0x7fffffff, height <= 0x7fffffff
   guard (width +% 128) *% (height +% 128) <= 0x0fffffff
   return width *% height
 
@@ -64,8 +61,7 @@ fn qoi_info(src) -> out
 private fn qoi_layout(w h components stride reverse cap) -> first
   if components != 3
     guard components == 4
-  guard reverse <= 1
-  guard stride <= 0x80000000
+  guard reverse <= 1, stride <= 0x80000000
   row = w *% components
   guard row <= stride
   offset = (h -% 1) *% stride
@@ -172,8 +168,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     invoke qoi_pack(..) else discard
     invoke qoi_hash(..) else discard
     owner.store(table, slot, px) else discard
-    drop(slot)
-    drop(px)
+    drop slot, px
     alpha = a
     guard ch == 3 else emit
     alpha = 0xff
@@ -184,8 +179,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
       invoke qoi_put(dst, offset, alpha) else discard
     written +%= components
     left -%= 1
-    guard left == 0 else continued
-    guard written != limit else continued
+    guard left == 0, written != limit else continued
     if reverse == 0
       row +%= stride
       goto start_row
@@ -247,12 +241,9 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     dr = r -% pr
     dg = g -% pg
     db = b -% pb
-    red = dr +% 2 & 0xff
-    green = dg +% 2 & 0xff
-    blue = db +% 2 & 0xff
-    guard red < 4 else try_luma
-    guard green < 4 else try_luma
-    guard blue < 4 else try_luma
+    static for (source, target) in [(red, dr), (green, dg), (blue, db)]
+      source = target +% 2 & 0xff
+    guard red < 4, green < 4, blue < 4 else try_luma
     tag = red <<% 4
     tag +%= 0x40
     green <<%= 2

@@ -108,7 +108,7 @@ private fn par_close_rx(take rx, success)
 # now-empty shell on either exit; only a successful transfer advances the cap.
 private fn par_publish(edit tx, take pic:RecodePicture, ?shell, edit offered) -> shell ! shell
   invoke par_offer(tx, pic, shell) else refused
-  offered = offered +% 1
+  offered +%= 1
   return
   refused:
   invoke par_drop_picture(pic, shell) -> failed, failed

@@ -13,8 +13,7 @@ private map mp3_publish_float u32le u32le word_identity
 # Small amplitudes read the actual binary32 table bit pattern directly.
 fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big) -> written
   let doneBytes
-  guard pairs <= 288
-  guard big <= 1
+  guard pairs <= 288, big <= 1
   static for field in [quant, exponents]
     n = field.len
     guard 1152 <= n

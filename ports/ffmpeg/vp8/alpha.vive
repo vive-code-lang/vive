@@ -53,8 +53,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
 
 fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
   n = w *% h
-  guard method <= 1
-  guard filter <= 3
+  guard method <= 1, filter <= 3
   cap = dst.len
   guard n <= cap
   size = src.len
@@ -77,8 +76,7 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
       guard filter != 0 else write
       if x == 0
         guard y == 0 -> write, vertical
-      guard y != 0 else horizontal
-      guard filter != 1 else horizontal
+      guard y != 0, filter != 1 else horizontal
       guard filter != 2 else vertical
       offset = at -% 1
       left = dst[offset]

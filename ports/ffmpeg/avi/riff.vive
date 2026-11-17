@@ -26,14 +26,12 @@ fn avi_track(src) -> kind scale rate start unit
   id = src.u32be[0]
   read src[20] u32le(a, b, c)
   u = src.u32le[44]
-  guard 0 < a
-  guard 0 < b
+  guard 0 < a, 0 < b
   if id == 0x76696473
     guard u == 0
     k = 1
     goto done
-  guard id == 0x61756473
-  guard 0 < u
+  guard id == 0x61756473, 0 < u
   k = 2
   done:
   return k, a, b, c, u
@@ -41,11 +39,9 @@ fn avi_track(src) -> kind scale rate start unit
 fn avi_video(src) -> codec_out width height private_len
   n = src.len
   declared = src.u32le[0]
-  guard 40 <= declared
-  guard declared <= n
+  guard 40 <= declared, declared <= n
   read src[4] u32le(w, h)
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   planes = src.u16le[12]
@@ -57,8 +53,7 @@ fn avi_video(src) -> codec_out width height private_len
     mkv_ffv1_private(src, at, extra)?
     goto publish
   guard codec != 0x4d4a5047 else publish
-  guard codec == 0x49343230
-  guard extra == 0
+  guard codec == 0x49343230, extra == 0
   publish:
   return codec, w, h, extra
 
@@ -67,8 +62,7 @@ fn avi_pcm(src, unit) -> channels rate depth
   n = src.len
   at = 0
   tag, ch, hz, align = wav_format(src, at, n)?
-  guard tag == 1
-  guard unit == align
+  guard tag == 1, unit == align
   bits = src.u16le[14]
   return ch, hz, bits
 
@@ -76,8 +70,7 @@ fn avi_stream_tag(tag) -> track kind
   a = tag >> 24
   b = tag >> 16 & 255
   static for field in [a, b]
-    guard 48 <= field
-    guard field <= 57
+    guard 48 <= field, field <= 57
   a -%= 48
   b -%= 48
   id = a *% 10 +% b

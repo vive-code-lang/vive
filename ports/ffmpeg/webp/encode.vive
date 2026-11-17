@@ -12,10 +12,7 @@ private fn webp_packing(colors) -> shift
 # granting storage, check the whole index plane and the VP8L dimension fields.
 fn webp_plan(src palette:bytes, w h) -> bound colors alpha
   let bits
-  guard 0 < w
-  guard 0 < h
-  guard w <= 16384
-  guard h <= 16384
+  guard 0 < w, 0 < h, w <= 16384, h <= 16384
   pixels = w *% h
   size = src.len
   pal = palette.len
@@ -30,8 +27,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
     guard v >= 255 else has_alpha
     at +%= 4
     guard at < size -> raw_alpha, done
-  guard 4 <= pal
-  guard pal <= 1024
+  guard 4 <= pal, pal <= 1024
   v = pal & 3
   guard v == 0
   entries = pal >> 2
@@ -67,8 +63,7 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
   if mode != 2
     at = i <<% 2
     cur = src.u32be[at]
-    guard mode != 0 else direct
-    guard i != 0 else direct
+    guard mode != 0, i != 0 else direct
     at -%= 4
     prev = src.u32be[at]
     # Each 16-bit lane has room to subtract a byte without borrowing from
@@ -100,8 +95,7 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
   packed +%= index
   n +%= 1
   x +%= 1
-  guard x != w else finish
-  guard n != per else finish
+  guard x != w, n != per else finish
   at +%= 1
   shift +%= width
   goto index

@@ -5,8 +5,7 @@ places: word
 # Calculate a byte length for positive-width elements without overflowing
 # the caller's buffer size or the limit imposed by its native API.
 fn byte_extent(count width limit) -> size
-  guard 0 < width
-  guard count <= limit / width
+  guard 0 < width, count <= limit / width
   return count *% width
 
 # The parent call split the same buffer at a shared boundary. The two
@@ -22,10 +21,8 @@ places data:mutbytes
 fn byte_move(edit data, src dst count)
   n = data.len
   static for field in [src, dst]
-    guard field <= n
-    guard count <= (n -% field)
-  guard src != dst else done
-  guard count != 0 else done
+    guard field <= n, count <= (n -% field)
+  guard src != dst, count != 0 else done
   guard count != 8 else word
   guard count == 4 -> half, direction
   word:

@@ -46,8 +46,7 @@ private fn flac_stereo(edit a b:owner, count assignment bps)
       guard (field +% bias) < span
     a[i] = left
     b[i] = right
-    drop(left)
-    drop(right)
+    drop left, right
     i +%= 1
   done:
 
@@ -121,8 +120,7 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, chan
   until channel >= channels
   invoke flac_end(.., used) else drop_packed
   invoke flac_write_plane(dst, packed, total, ..) else drop_packed
-  drop(packed)
-  drop(plane)
+  drop packed, plane
   return used
   drop_packed:
   drop(packed)
@@ -136,15 +134,10 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, chan
 fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> pcmBytes consumedBytes
   let block assignment strategy number first
   let consumed, a b:owner
-  guard 4 <= bps
-  guard bps <= 32
-  guard 1 <= channels
-  guard channels <= 8
-  guard maxBlock <= 65535
+  guard 4 <= bps, bps <= 32, 1 <= channels, channels <= 8, maxBlock <= 65535
   start = 0
   block, assignment, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
-  guard 1 <= block
-  guard block <= maxBlock
+  guard 1 <= block, block <= maxBlock
   if bps <= 16
     sampleBytes = 2
     goto size

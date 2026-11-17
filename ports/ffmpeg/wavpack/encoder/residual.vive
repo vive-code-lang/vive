@@ -107,16 +107,14 @@ private fn wv_interval(edit state, channel sample) -> ones low high
     ones = 0
     goto result
   begin = delta
-  drop(delta)
-  drop(crossed)
+  drop delta, crossed
   remain = sample -% begin & 0xffffffff
   invoke wv_interval_step(.., 1, remain, crossed, delta) ?
   if crossed == 0
     ones = 1
     goto result
   begin = begin +% delta & 0xffffffff
-  drop(delta)
-  drop(crossed)
+  drop delta, crossed
   remain = sample -% begin & 0xffffffff
   invoke wv_interval_step(.., 2, remain, crossed, delta) ?
   if crossed == 0
@@ -168,8 +166,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   guard held == 0 else value
   m0 = state.u32le[24]
   m1 = state.u32le[36]
-  guard m0 < 2 else value
-  guard m1 < 2 else value
+  guard m0 < 2, m1 < 2 else value
   zero = state.u32le[12]
   if sample == 0
     if zero == 0

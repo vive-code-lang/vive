@@ -14,7 +14,7 @@ fn wv_extra_checksum(src) -> checksum = Word(src.u32le[0])
 # logical end. The immutable byte view includes only actually backed padding.
 private fn wv_field(src, edit position, width cap) -> value
   value = bits_read_le(src, edit position, width)?
-  select.lt(position, cap, position, cap, position)
+  position = min(cap, position)
 
 # Shift the block limits into the signed 32-bit sample domain.
 fn wv_shift_bounds(edit minimum maximum, declared)
@@ -44,8 +44,7 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
   align = post -% declared
   guard extra != 0 else no_side
   guard width != 0 else extend
-  guard position <= limit else no_side
-  guard width <= (limit -% position) else no_side
+  guard position <= limit, width <= (limit -% position) else no_side
   low = bits_read_le(src, edit position, width)?
   sample <<%= width
   sample = (sample | low) & 0xffffffff
@@ -55,11 +54,9 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
     declared = declared +% width +% shift
     shift = 0
     goto extend
-  guard hybrid != 0 else extend
-  guard (flags & 3) == 3 else extend
-  guard declared < 8 else extend
+  guard hybrid != 0, (flags & 3) == 3, declared < 8 else extend
   move = 8 -% declared
-  select.lt(move, shift, move, shift, move)
+  move = min(shift, move)
   shift -%= move
   declared +%= move
   extend:

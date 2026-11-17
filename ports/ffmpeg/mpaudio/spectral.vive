@@ -41,9 +41,7 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
 # including IEEE-754 NaNs and words on a big-endian host. scratch is a
 # distinct caller-owned span of 66 spectral lines per window * 3 windows * 4 bytes.
 fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
-  guard rate <= 8
-  guard block <= 3
-  guard mixed <= 1
+  guard rate <= 8, block <= 3, mixed <= 1
   n = hybrid.len
   guard 2304 <= n
   count = 0
@@ -103,9 +101,7 @@ private fn mp3_native_write(hybrid:mutbytes, at big, edit x)
 # including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
 fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
   let x y mid
-  guard block <= 3
-  guard mixed <= 1
-  guard big <= 1
+  guard block <= 3, mixed <= 1, big <= 1
   n = hybrid.len
   guard 2304 <= n
   total = 31

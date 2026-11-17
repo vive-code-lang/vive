@@ -178,8 +178,7 @@ private fn mkv_pcm_track(edit dst, edit cursor, lacing)
 # identify the Segment size field, Duration reservation and indexed elements.
 fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing) -> written segment_size duration_pos seek_pos info_pos tracks_pos
   static for field in [width, height, fps_num, fps_den]
-    guard 1 <= field
-    guard field <= 2147483647
+    guard 1 <= field, field <= 2147483647
   static for field in [known, seekable, lacing]
     guard field <= 1
   cursor = 0

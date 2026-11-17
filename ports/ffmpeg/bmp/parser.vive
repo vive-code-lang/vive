@@ -58,15 +58,14 @@ fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state 
   guard left != 0 else publish
   # FFmpeg counts the current buffer from its beginning, including a header
   # just recognized here. On a later callback i starts at zero again.
-  select.lt(i, left, n, left, n)
+  i = min(left, n)
   left -%= i
   guard left == 0 else publish
   phase = 0
   goto restart
   publish:
   end_phase = 0
-  guard next != 0xffffffffffffff9c else done
-  guard next >= 0x8000000000000000 else done
+  guard next != 0xffffffffffffff9c, next >= 0x8000000000000000 else done
   field = i +% 1
   guard field < phase else done
   end_phase = phase -% field

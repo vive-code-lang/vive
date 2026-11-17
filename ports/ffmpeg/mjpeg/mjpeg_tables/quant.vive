@@ -53,8 +53,7 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
     guard explode == 0 else reject
     candidates:
     guard i != 1 else keep
-    guard i == 8 else advance
-    guard best < value else advance
+    guard i == 8, best < value else advance
     keep:
     best = value
     advance:

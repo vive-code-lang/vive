@@ -175,8 +175,7 @@ fn gif_demux_header(job seekable default_delay)
   invoke read(job, 7, screen, _) ?
   width = screen & 65535
   height = screen >> 16 & 65535
-  guard 0 < width
-  guard 0 < height
+  guard 0 < width, 0 < height
   flags = screen >> 32 & 255
   aspect = screen >> 48
   invoke open_stream(job) ?

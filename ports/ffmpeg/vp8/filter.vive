@@ -3,8 +3,8 @@ import control.vive
 places: word
 
 private fn vp8_absdiff(a b) -> difference
-  select.lt(high, a, b, b, a)
-  select.lt(low, a, b, a, b)
+  high = max(a, b)
+  low = min(a, b)
   difference = high -% low
 
 private fn vp8_signed_clip(edit value)
@@ -38,8 +38,7 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   dq >>= 1
   strength +%= dq
   guard strength <= threshold else done
-  drop(dp)
-  drop(dq)
+  drop dp, dq
   flat = 1
   guard simple != 1 else strong
   pp = p0
@@ -56,12 +55,11 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
     v = img[at]
     dq = vp8_absdiff(v, qq)?
     qq = v
-    select.lt(dp, dp, dq, dq, dp)
+    dp = max(dp, dq)
     guard dp <= interior else done
     if i == 1
       flat = dp <= hev
-    drop(dp)
-    drop(dq)
+    drop dp, dq
     i +%= 1
   until i > 3
   guard flat == 0 else smooth
@@ -77,9 +75,7 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
     vp8_signed_clip(edit prediction)?
     a +%= prediction
   vp8_signed_clip(edit a)?
-  guard simple != 1 else narrow
-  guard flat != 0 else narrow
-  guard outer != 0 else narrow
+  guard simple != 1, flat != 0, outer != 0 else narrow
   i = 0
   wide_pair:
   weight = i *% 9
@@ -95,12 +91,10 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   i +%= 1
   guard i < 3 -> wide_pair, done
   narrow:
-  f1 = a +% 4
-  vp8_signed_clip(edit f1)?
-  sar(f1, f1, 3, 64)
-  f2 = a +% 3
-  vp8_signed_clip(edit f2)?
-  sar(f2, f2, 3, 64)
+  static for (source, offset) in [(f1, 4), (f2, 3)]
+    source = a +% offset
+    vp8_signed_clip(edit source)?
+    sar(source, source, 3, 64)
   at = edge -% step
   vp8_adjust(img, at, f2)?
   delta = 0 -% f1
@@ -197,8 +191,8 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
   if sharp != 0
     interior >>%= sharp +% 3 >> 2
     v = 9 -% sharp
-    select.lt(interior, interior, v, interior, v)
-  select.lt(interior, interior, 1, 1, interior)
+    interior = min(interior, v)
+  interior = max(interior, 1)
   select.lt(hev, level, 15, 0, 1)
   if key == 1
     select.le(hev, 40, level, 2, hev)

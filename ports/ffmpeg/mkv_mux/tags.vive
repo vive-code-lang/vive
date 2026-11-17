@@ -9,8 +9,7 @@ places dst:mutbytes
 # decimal places exact, including for long-running recordings.
 private fn mkv_digits(dst, edit cursor, value width)
   cap = dst.len
-  guard cursor <= cap
-  guard width <= (cap -% cursor)
+  guard cursor <= cap, width <= (cap -% cursor)
   pos = cursor +% width
   rest = value
   while pos != cursor
@@ -92,8 +91,7 @@ private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
 private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit patch)
   patch = 0
   n = encoder.len
-  guard uid != 0 else tag
-  guard reserve != 1 else tag
+  guard uid != 0, reserve != 1 else tag
   guard n != 0 else done
   tag:
   id = 0x7373 # Tag
@@ -130,12 +128,10 @@ fn mkv_tags(edit dst, global video audio:bytes, seek) -> written video_pos audio
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   uid = 0
   zero = 0
-  skip = 0
-  mkv_track_tags(edit dst, edit cursor, uid, global, zero, edit skip)?
-  uid = 1
-  vpos = 0
-  mkv_track_tags(edit dst, edit cursor, uid, video, seek, edit vpos)?
-  uid = 2
+  static for (source, target, value, offset) in [(skip, global, zero, 1), (vpos, video, seek, 2)]
+    source = 0
+    mkv_track_tags(edit dst, edit cursor, uid, target, value, edit source)?
+    uid = offset
   apos = 0
   mkv_track_tags(edit dst, edit cursor, uid, audio, seek, edit apos)?
   ebml_end(edit dst, cursor, width, mark)?

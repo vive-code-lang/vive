@@ -5,11 +5,7 @@
 # coefficients: an 8x8 transform is filled by four separate residual calls.
 fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:word) -> total:word
   n = raw.len
-  guard 68 <= n
-  guard maximum <= 16
-  guard 0 < maximum
-  guard wide <= 1
-  guard big <= 1
+  guard 68 <= n, maximum <= 16, 0 < maximum, wide <= 1, big <= 1
   count = raw.u32le[0]
   guard count <= maximum
   guard count != 0 else done

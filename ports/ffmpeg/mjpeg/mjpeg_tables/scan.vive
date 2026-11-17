@@ -36,8 +36,7 @@ fn jpeg_find_marker(src) -> used marker
   guard pos < n else absent
   jpeg_scan_tag(src, edit pos, edit tag)?
   start = pos
-  guard tag >= 192 else search
-  guard tag <= 254 else search
+  guard tag >= 192, tag <= 254 else search
   marker = tag
   used = start
   return

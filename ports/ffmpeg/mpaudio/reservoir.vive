@@ -12,19 +12,18 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   let copy
   let result
   old = previous.len
-  guard old <= 511
-  guard back <= 511
+  guard old <= 511, back <= 511
   n = frame.len
   guard mainAt <= n
   payload = n -% mainAt
   room = 0xffffffffffffffff -% old
   guard payload <= room
   total = old +% payload
-  select.lt(want, old, back, old, back)
+  want = min(old, back)
   sum = want +% payload
   room = joined.len
   guard sum <= room
-  select.lt(retain, total, 511, total, 511)
+  retain = min(total, 511)
   room = following.len
   guard retain <= room
   offset = old -% want
@@ -35,7 +34,7 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   drop(copy)
   # History is maintained independently of whether the first granule needed
   # unavailable bytes. Frames after a seek can recover as new slots arrive.
-  select.lt(takeNew, payload, retain, payload, retain)
+  takeNew = min(payload, retain)
   takeOld = retain -% takeNew
   oldStart = old -% takeOld
   newStart = n -% takeNew

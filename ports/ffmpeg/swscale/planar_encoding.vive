@@ -30,11 +30,11 @@ fn sws_read_rgb(src, layout pos) -> r g b
     rgb = src.u24be[pos]
     goto split
   rgb = src.u32be[pos]
-  rgb = rgb >> 8
+  rgb >>= 8
   split:
   r = rgb >> 16
   g = rgb >> 8
-  g = g & 255
+  g &= 255
   b = rgb & 255
   guard (layout & 1) == 0 else reverse
   return
@@ -47,14 +47,11 @@ fn sws_rgb_dot(r g b, edit weights) -> value
   let weight term
   sext(weight, weights, 16)
   value = r *% weight
-  weight = weights >> 16
-  sext(weight, weight, 16)
-  term = g *% weight
-  value = value +% term
-  weight = weights >> 32
-  sext(weight, weight, 16)
-  term = b *% weight
-  value = value +% term
+  static for (offset, source) in [(16, g), (32, b)]
+    weight = weights >> offset
+    sext(weight, weight, 16)
+    term = source *% weight
+    value +%= term
 
 # Convert the signed 15-bit intermediate from limited to full range. These
 # integer factors map 16..235 luma or 16..240 chroma to 0..255.
@@ -80,31 +77,31 @@ fn sws_luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp
   y = 0
   while y < h
     rp = y *% ss
-    rp = rp +% s0
+    rp +%= s0
     wp = y *% ys
-    wp = wp +% y0
+    wp +%= y0
     x = 0
     while x < w
       invoke sws_read_rgb(src, layout, rp, ..) ?
       invoke sws_rgb_dot(.., yy, value) ?
       if special == 0
-        value = value +% 524544
+        value +%= 524544
         sar(value, value, 9, 64)
         value <<%= 1
         invoke sws_expand_range(.., zero) ?
-        value = value +% 64
+        value +%= 64
         sar(value, value, 7, 64)
         goto put
       sar(value, value, 15, 64)
-      value = value +% 16
+      value +%= 16
       put:
       invoke sws_clamp_byte(value) ?
       dst[wp] = value
       drop r, g, b, value
-      x = x +% 1
-      rp = rp +% bpp
-      wp = wp +% 1
-    y = y +% 1
+      x +%= 1
+      rp +%= bpp
+      wp +%= 1
+    y +%= 1
 
 # Packed RGB reader's effective chroma grid. On even-width 4:2:x inputs the
 # horizontal pair is combined before the Q14 chroma sample is rounded.
@@ -116,29 +113,29 @@ fn sws_rgb_samples(edit src, edit image:owner, edit layout, iw h s0 ss bpp, edit
   y = 0
   while y < h
     pos = y *% ss
-    pos = pos +% s0
+    pos +%= s0
     x = 0
     while x < iw
       invoke sws_read_rgb(..) ?
-      pos = pos +% bpp
+      pos +%= bpp
       if half != 0
         invoke sws_read_rgb(.., nr, ng, nb) ?
-        r = r +% nr
-        g = g +% ng
-        b = b +% nb
+        r +%= nr
+        g +%= ng
+        b +%= nb
         drop nr, ng, nb
-        pos = pos +% bpp
+        pos +%= bpp
       invoke sws_rgb_dot(.., uu, u) ?
       invoke sws_rgb_dot(.., vv, v) ?
       static for field in [u, v]
-        field = field +% bias
+        field +%= bias
         sar(field, field, shift, 64)
-      u = u & 65535
-      v = v & 65535
+      u &= 65535
+      v &= 65535
       v <<%= 16
-      u = u +% v
+      u +%= v
       image[index] = u
       drop r, g, b, u, v
-      index = index +% 1
-      x = x +% 1
-    y = y +% 1
+      index +%= 1
+      x +%= 1
+    y +%= 1

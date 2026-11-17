@@ -35,8 +35,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   tag = src.u64be[0]
   guard tag == 0x4f70757348656164 else output
   zero = 0
-  drop(ch)
-  drop(hz)
+  drop ch, hz
   invoke opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus
   unknown_opus:
   # The Ogg demuxer registers all minor versions/mapping families. Its
@@ -70,8 +69,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   hz = src.u32le[36]
   guard 0 < hz
   ch = src.u32le[48]
-  guard 1 <= ch
-  guard ch <= 2
+  guard 1 <= ch, ch <= 2
   type = 4
   goto output
   ogm_audio:
@@ -90,8 +88,7 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   let next len complete stamp
   cap = table.len
   divmod(slots, tail, cap, 16) ?
-  guard rows <= slots
-  guard mode <= 2
+  guard rows <= slots, mode <= 2
   i = 0
   index = 0
   take = 0

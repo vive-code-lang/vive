@@ -60,8 +60,7 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
   mask = 0
   if width != 3
     if biased == 0
-      guard width != 1 else copy
-      guard swap != 0 else copy
+      guard width != 1, swap != 0 else copy
       if width == 2
         invoke byte_swap16(src, dst, written) ?
         return

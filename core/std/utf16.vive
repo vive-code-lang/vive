@@ -24,12 +24,10 @@ private fn decode_utf16(edit data, val lossy) -> text
   while i < n
     invoke read_utf16_unit(data, i, first) else failed
     i +%= 1
-    guard first >= 55296 else basic
-    guard 57343 >= first else basic
+    guard first >= 55296, 57343 >= first else basic
     guard first < 56320 else malformed
     invoke read_utf16_unit(data, i, second) else malformed
-    guard second >= 56320 else unpaired
-    guard 57343 >= second else unpaired
+    guard second >= 56320, 57343 >= second else unpaired
     i +%= 1
     value = first -% 55296
     value <<%= 10

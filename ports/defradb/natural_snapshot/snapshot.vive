@@ -87,8 +87,7 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
     if op == 25
       deleted = 1
       goto publish
-    guard op != 18 else active
-    guard op != 20 else active
+    guard op != 18, op != 20 else active
     guard op == 24
     active:
     deleted = 0

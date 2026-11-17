@@ -6,9 +6,7 @@ places: word
 # Anchor each SDL presentation to an absolute PTS to avoid interval rounding drift.
 fn play_video_stamp(edit frame fn fd) -> micros
   let million one rounding value
-  guard 0 < fn
-  guard 0 < fd
-  guard frame <= 0x7fffffffffffffff
+  guard 0 < fn, 0 < fd, frame <= 0x7fffffffffffffff
   million = 1000000
   one = 1
   rounding = 5
@@ -18,9 +16,7 @@ fn play_video_stamp(edit frame fn fd) -> micros
 
 fn play_video_seek_tick(edit micros fn fd) -> frame
   let million one rounding value
-  guard 0 < fn
-  guard 0 < fd
-  guard micros <= 0x7fffffffffffffff
+  guard 0 < fn, 0 < fd, micros <= 0x7fffffffffffffff
   million = 1000000
   one = 1
   rounding = 5
@@ -32,8 +28,7 @@ fn play_video_seek_tick(edit micros fn fd) -> frame
 # The display rectangle includes the sample aspect ratio and rounds width
 # down to an even pixel, with a minimum of one, just like its default window.
 fn play_video_window(width aspect_n aspect_d) -> display
-  guard 0 < width
-  guard width <= 2147483647
+  guard 0 < width, width <= 2147483647
   n = aspect_n
   d = aspect_d
   guard n != 0 else square

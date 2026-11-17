@@ -29,8 +29,7 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
   invoke ebml_field(src, at, limit, tag, none, last) ?
   name = 0
   length = 0
-  guard uid != 0 else skip
-  guard first != none else skip
+  guard uid != 0, first != none else skip
   guard previous != 0 else accepted
   guard first > previous else skip
   accepted:
@@ -47,8 +46,7 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
     titleAt, titleSize = probe_mkv_text(src, a, b, text)?
     name = titleAt
     length = titleSize
-    drop(titleAt)
-    drop(titleSize)
+    drop titleAt, titleSize
     cursor = next
     drop next, a, b
     goto next_display
@@ -62,8 +60,7 @@ fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
   sign = 0x8000000000000000
   orderedStart = start ^ sign
   end = 0x7fffffffffffffff
-  guard 0 < duration else following
-  guard duration < sign else following
+  guard 0 < duration, duration < sign else following
   guard (formatStart ^ sign) < (0x7fffffffffffffff -% duration ^ sign) else following
   select.eq(formatStart, formatStart, sign, 0, formatStart)
   us = duration +% formatStart
@@ -117,14 +114,13 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   end = pos +% size
   invoke wav_chunk_pad(kind, zero, id, size, pad) ?
   cursor = end +% pad
-  select.lt(cursor, n, cursor, n, cursor)
+  cursor = min(n, cursor)
   drop(pad)
   if id == 0x20746d66
     seen = 1
     goto scan
   if id == 0x20657563
-    guard seen != 0 else scan
-    guard size >= 4 else scan
+    guard seen != 0, size >= 4 else scan
     count = src.u32le[pos]
     room = size -% 4
     divmod(max, rem, room, 24) ?
@@ -175,7 +171,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   room = end -% at
   size -%= 4
   select.lt(size, 0x7fffffff, size, 0, size)
-  select.lt(size, room, size, room, size)
+  size = min(room, size)
   end = at +% size
   pos = at
   search:
@@ -190,7 +186,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   align:
   cursor +%= cursor & 1
   count = pos -% at
-  select.lt(count, count, 511, count, 511)
+  count = min(count, 511)
   return cursor, uid, at, count
   done:
   return limit, 0, 0, 0

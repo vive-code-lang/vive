@@ -3,8 +3,7 @@ fn ordering_keys(order index:span) -> result:word ! result
   result = 0
   n = order.len
   m = index.len
-  guard n != 0 else done
-  guard n <= m else done
+  guard n != 0, n <= m else done
   a = order[0]
   b = index[0]
   polarity = a ^ b

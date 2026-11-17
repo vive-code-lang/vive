@@ -204,8 +204,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   repeat
     at = i <<% 2
     x = tmp.u32le[at]
-    guard i >= 16 else place
-    guard i != 31 else place
+    guard i >= 16, i != 31 else place
     key = i -% 16
     invoke synth_odd_partner(key) ?
     at = key <<% 2
@@ -263,11 +262,7 @@ fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stri
   let a b back count
   guard offset <= 480
   k = offset & 31
-  guard k == 0
-  guard dither <= 0xffffffff
-  guard 1 <= stride
-  guard stride <= 2
-  guard big <= 1
+  guard k == 0, dither <= 0xffffffff, 1 <= stride, stride <= 2, big <= 1
   n = history.len
   guard 4096 <= n
   n = pcm.len

@@ -14,10 +14,8 @@ fn ordering_host(val order:Order, val index:Index) -> result ! result
   len(m, fields)
   i = 0
   pathlen = 0
-  bool-set(polarity, false)
-  bool-set(delta, false)
-  bool-set(a, false)
-  bool-set(b, false)
+  static for source in [polarity, delta, a, b]
+    bool-set(source, false)
   if n == 0
     return
   guard n <= m -> loop, too_long
@@ -46,16 +44,12 @@ fn ordering_host(val order:Order, val index:Index) -> result ! result
   bad_direction:
   return
   next:
-  clear(condition)
-  clear(field)
-  clear(path)
-  clear(name)
-  clear(indexed)
-  i = i +% 1
+  clear condition, field, path, name, indexed
+  i +%= 1
   guard i < n -> loop, done
   done:
   bool-word(result, polarity)
-  result = result +% 1
+  result +%= 1
   return
   invalid_order:
   fail

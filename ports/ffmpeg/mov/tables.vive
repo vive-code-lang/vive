@@ -19,8 +19,7 @@ fn mov_box(src, left) -> type header extent
   guard n == 0 else fits
   n = left
   fits:
-  guard h <= n
-  guard n <= left
+  guard h <= n, n <= left
   return tag, h, n
 
 fn mov_media_header(src) -> scale duration
@@ -32,8 +31,7 @@ fn mov_media_header(src) -> scale duration
   guard version == 1
   read src[20] u32be(hz) u64be(ticks)
   done:
-  guard 0 < hz
-  guard hz <= 0x7fffffff
+  guard 0 < hz, hz <= 0x7fffffff
   return hz, ticks
 
 fn mov_track_id(src) -> track
@@ -65,8 +63,7 @@ fn mov_sizes(src, compact) -> count fixed bits
     goto done
   guard compact == 1
   depth = src[7]
-  guard depth != 4 else permitted
-  guard depth != 8 else permitted
+  guard depth != 4, depth != 8 else permitted
   guard depth == 16
   permitted:
   sample = 0
@@ -88,9 +85,7 @@ fn mov_stsc(src, index) -> first samples
     field = src.u32be[at]
     at +%= 4
   desc = src.u32be[at]
-  guard 0 < a
-  guard 0 < n
-  guard desc == 1
+  guard 0 < a, 0 < n, desc == 1
   return a, n
 
 fn mov_runs(src, index) -> count value
@@ -146,8 +141,7 @@ fn mov_video_desc(src) -> width height
   reference = src.u16be[6]
   guard reference == 1
   read src[24] u16be(w, h)
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   return w, h
 
 fn mov_avcc(src) -> length_size
@@ -177,8 +171,7 @@ fn mov_descriptor(src, at limit) -> tag body end
     guard 0 < remaining
     goto octet
   next = pos +% n
-  guard pos <= next
-  guard next <= limit
+  guard pos <= next, next <= limit
   return kind, pos, next
 
 table mov_aac_rate u32

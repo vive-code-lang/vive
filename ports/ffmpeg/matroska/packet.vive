@@ -29,12 +29,10 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
       goto advance
     if tag == 0xfb
       width = b -% a
-      guard 0 < width
-      guard width <= 8
+      guard 0 < width, width <= 8
       key = 0
       goto advance
-    guard tag != 0x75a1 else unsupported
-    guard tag != 0xa4 else unsupported
+    guard tag != 0x75a1, tag != 0xa4 else unsupported
     guard tag == 0x75a2 else advance
     guard havePadding == 0
     havePadding = 1
@@ -110,8 +108,7 @@ fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key bl
 
 # Skip a valid unselected track; malformed track references always refuse.
 fn mkv_pick(src:bytes, start end track video audio allTracks stamp) -> emit
-  guard track != video else selected
-  guard track != audio else selected
+  guard track != video, track != audio else selected
   found = 0
   mkv_known(src, start, end, track, edit found)?
   guard found == 1
@@ -127,10 +124,7 @@ fn mkv_pick(src:bytes, start end track video audio allTracks stamp) -> emit
 fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   let tn stamp keyval blk at stop dt mode selected pad
   n = src.len
-  guard segmentEnd <= n
-  guard cursor <= segmentEnd
-  guard allTracks <= 1
-  guard video != audio
+  guard segmentEnd <= n, cursor <= segmentEnd, allTracks <= 1, video != audio
   static for field in [tag, a, b, open, top]
     field = 0
   loop:
@@ -138,9 +132,7 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
     guard cursor != segmentEnd else eof
     invoke ebml_element(src, cursor, segmentEnd, tag, a, b, open) ?
     if tag != 0x1f43b675
-      guard open == 0
-      guard tag != 0x1549a966
-      guard tag != 0x1654ae6b
+      guard open == 0, tag != 0x1549a966, tag != 0x1654ae6b
       cursor = b
       goto loop
     cursor = a

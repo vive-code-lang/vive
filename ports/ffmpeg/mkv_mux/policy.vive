@@ -24,8 +24,7 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) ->
     which = 2
     backlog:
     last = newest_dts ^ 0x8000000000000000
-    guard head <= last else wait
-    guard 10000 < (last -% head) else wait
+    guard head <= last, 10000 < (last -% head) else wait
     return which
   which = video_done & audio_done
   guard which == 1 -> done, wait
@@ -58,8 +57,7 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   guard key_video == 1 else time
   guard 4096 >= cluster_bytes else start
   time:
-  guard pts <= 0x7fffffffffffffff else keep
-  guard base <= pts else keep
+  guard pts <= 0x7fffffffffffffff, base <= pts else keep
   guard time_limit >= (pts -% base) else start
   keep:
   return 0, base
@@ -76,8 +74,7 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
 # but never contribute a wrapped positive duration.
 fn mkv_end_tick(prior pts duration) -> result
   limit = 0x7fffffffffffffff
-  guard prior <= limit
-  guard duration <= limit
+  guard prior <= limit, duration <= limit
   if pts > limit
     if duration < (0 -% pts) return prior
   else

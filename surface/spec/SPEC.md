@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.223 / contract 235.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.225 / contract 237.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d052ab0c859ab746b21cbe3458363762ab876ebe`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -60,6 +60,8 @@ For a mutable byte view, `dst.write(at, src)?` copies bytes in ascending source 
 A field sequence reads or writes consecutive packed words beginning at a byte offset. For example, `read src[at] u16le(channels) u32le(rate, average)` reads two, four and four bytes into those places. `write dst[at] u16le(channels) u32le(rate, average)` writes the same layout. The frontend evaluates the starting offset once, even when a read later replaces that place. Each field is checked before publication. A short buffer takes the current refusal continuation and retains all earlier complete fields. A read destination must be a writable word place. An unannotated local destination acquires the word type from the layout.
 
 An operation can supply the condition of an `if`, `while` or `until` with `try`. For example, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. `if try slots.has(cells, pos)` takes the occupied branch on success and the vacant branch on refusal. Each condition executes its operation once. The Core checker validates both continuations and their live places. An explicit fault keeps its ordinary unwind behavior.
+
+A logical match over a named byte view accepts exact quoted byte strings and a final default arm. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation.
 
 A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s error exit when the test fails. `guard i < limit else exhausted;` sends failure to a local label. `guard i < limit -> inside, exhausted;` names both successors. In all three forms the operands are evaluated once. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 
@@ -275,7 +277,7 @@ frame-block = "{", { frame-statement }, "}" ;
 frame-statement = frame-local | frame-exit | frame-conditional | frame-guard | "while", expression, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
-frame-guard = "guard", expression, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
+frame-guard = "guard", expression-list, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
@@ -296,7 +298,7 @@ logical-line = ( ( "read" | "write" ), CORE-NAME, "[", expression, "]", logical-
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | place, binary-op, "=", expression
                  | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
-                 | "guard", expression, [ frame-successors ]
+                 | "guard", expression-list, [ frame-successors ]
                  | "if", logical-condition, ( "return" | "fail" ), [ expression-list ]
                  | "return", [ expression-list ] | "fail", [ expression-list ]
                  | "on", "fail", "return", [ expression-list ]
@@ -308,7 +310,7 @@ logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", CORE-NAME, {
                     | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]" ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
-logical-arm = ( INT | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-arm = ( INT | STRING | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
 frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

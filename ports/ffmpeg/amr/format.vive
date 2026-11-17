@@ -57,8 +57,7 @@ private fn raw_probe(src, wide) -> score
   pos +%= 1
   goto frame
   tally:
-  guard 100 < valid else no
-  guard invalid < (valid >> 4) else no
+  guard 100 < valid, invalid < (valid >> 4) else no
   return 26
   no:
   score = 0

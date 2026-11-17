@@ -106,7 +106,7 @@ fn policy_map_reserve<K,V,P>(edit map, extra)
     guard need >= live else refused
     slots.capacity(room, cells)
     if need > room
-      select.lt(room, room, 4, 4, room)
+      room = max(room, 4)
       invoke chained_capacity_for(room, need) else refused
       invoke policy_rehash(.., room) else refused
     pack(map, .., builder)
@@ -138,8 +138,7 @@ private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash) 
   invoke policy_equal(map.policy, cell.key, query) -> found, skip
   skip:
   pred = dirs +% i
-  drop(cell)
-  drop(i)
+  drop cell, i
   goto probe
   found:
   return

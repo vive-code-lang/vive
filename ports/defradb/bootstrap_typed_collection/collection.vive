@@ -29,8 +29,7 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
   pack(staged, ..)
   return
   refused:
-  drop(doc)
-  drop(staged)
+  drop doc, staged
   failed:
   fail
 

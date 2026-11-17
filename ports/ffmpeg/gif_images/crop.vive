@@ -9,17 +9,13 @@ places: word
 # right pixel for a wholly transparent or unchanged frame, as FFmpeg does.
 fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height transparent offsets compare image) -> left top w h disposal
   let fits hit begin end
-  guard 0 < width
-  guard 0 < height
-  guard width <= 65535
-  guard height <= 65535
+  guard 0 < width, 0 < height, width <= 65535, height <= 65535
   n = src.len
   fits = byte_rows_within(first, n, width, height, pitch)?
   guard fits == 1
   drop(fits)
   alpha = 0
-  guard image == 0 else opaque
-  guard transparent < 256 else opaque
+  guard image == 0, transparent < 256 else opaque
   y = 0
   pos = first
   find_alpha:
@@ -35,8 +31,7 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   guard offsets == 0 -> full, bounds
   opaque:
   method = 1
-  guard offsets != 0 else full
-  guard compare != 0 else full
+  guard offsets != 0, compare != 0 else full
   n = ref.len
   fits = byte_rows_within(prior, n, width, height, step)?
   guard fits == 1
@@ -64,8 +59,7 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
       ymin = y
     bottom = y +% 1
     next:
-    drop(begin)
-    drop(end)
+    drop begin, end
     pos +%= pitch
     prev +%= step
     y +%= 1

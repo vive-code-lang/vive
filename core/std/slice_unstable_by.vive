@@ -173,8 +173,7 @@ private fn child_quick<P,T>(edit child, edit policy, val base end limit)
       invoke child_quick(.., right, hi, depth) ?
     hi = left
     release:
-    drop(left)
-    drop(right)
+    drop left, right
     goto next
     small:
     invoke child_insertion(.., lo, hi, 0, complete) ?
@@ -234,7 +233,7 @@ private fn child_reverse_candidate<P,T>(edit child, edit policy, val n) -> rever
   if at != last
     prior = at
     step = last -% at
-    select.lt(step, step, stride, step, stride)
+    step = min(step, stride)
     at +%= step
     goto sample
   return seen
@@ -279,7 +278,7 @@ private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> pr
   prefix = base
   while pos < end
     width = end -% pos
-    select.lt(width, width, 5, width, 5)
+    width = min(width, 5)
     stop = pos +% width
     invoke child_insertion(.., pos, stop, 0, complete) ?
     drop(complete)
@@ -319,8 +318,7 @@ private fn child_select_range<P,T>(edit child, edit policy, val base end rank cr
   after:
   lo = right
   advance:
-  drop(left)
-  drop(right)
+  drop left, right
   goto next
   small:
   invoke child_insertion(.., lo, hi, 0, complete) ?
@@ -335,8 +333,7 @@ private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted) -> 
     slice.get(candidate, data, i) ?
     slice.get(current, data, best) else release_candidate
     invoke compare_by(policy, candidate, current, compared) else release_both
-    drop(current)
-    drop(candidate)
+    drop current, candidate
     invoke order_code(compared, tag) ?
     select.eq(best, tag, wanted, i, best)
     drop(tag)

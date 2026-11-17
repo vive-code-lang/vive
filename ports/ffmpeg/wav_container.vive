@@ -67,8 +67,7 @@ fn wav_ds64(src, size strict) -> left data samples rows
   guard 28 <= size
   entries = src.u32le[24]
   guard (entries *% 12 +% 28) <= size
-  guard riff != 0 else open
-  guard riff != 0xffffffffffffffff else open
+  guard riff != 0, riff != 0xffffffffffffffff else open
   guard riff <= 0x7fffffffffffffff
   lower = size +% (size & 1) +% 12
   guard lower <= riff
@@ -77,8 +76,7 @@ fn wav_ds64(src, size strict) -> left data samples rows
   goto done
   open:
   rem = 0xffffffffffffffff
-  guard strict != 0 else done
-  guard n == 0 else done
+  guard strict != 0, n == 0 else done
   n = 0xffffffffffffffff
   done:
   return rem, n, count, entries
@@ -118,13 +116,11 @@ fn wav_payload_extent(kind strict count length frame) -> size
   if kind != 1
     guard kind == 2 -> stock, aligned
   guard strict != 0 else rounded
-  guard count != 0 else aligned
-  guard 0 < length else aligned
+  guard count != 0, 0 < length else aligned
   prior = length -% 1
   guard (prior & 1) == 1 else aligned
   divmod(frames, tail, prior, frame) ?
-  guard tail == 0 else aligned
-  guard frames == count else aligned
+  guard tail == 0, frames == count else aligned
   return prior
   stock:
   guard strict == 0 else aligned
@@ -141,12 +137,10 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   code = src.u16be[base]
   at = base +% 2
   ch = src.u16be[at]
-  guard 1 <= ch
-  guard ch <= 8
+  guard 1 <= ch, ch <= 8
   at = base +% 4
   hz = src.u32be[at]
-  guard 1 <= hz
-  guard hz <= 0x7fffffff
+  guard 1 <= hz, hz <= 0x7fffffff
   at = base +% 8
   average = src.u32be[at]
   at = base +% 12
@@ -160,23 +154,20 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   guard size != 16 else codec
   # libavformat refuses RIFX WAVEFORMATEX. The strict parser accepts a
   # checked classic PCM extension with no private payload.
-  guard strict == 1
-  guard 18 <= size
+  guard strict == 1, 18 <= size
   at = base +% 16
   extra = src.u16be[at]
   guard extra == 0
   codec:
   if code == 1
-    guard 8 <= bits
-    guard bits <= 32
+    guard 8 <= bits, bits <= 32
     expected = bits & 7
     guard expected == 0
     width = bits >> 3
     goto framing
   if code != 6
     guard code == 7
-  guard ch <= 2
-  guard bits == 8
+  guard ch <= 2, bits == 8
   width = 1
   framing:
   expected = width *% ch
@@ -226,8 +217,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   drop left, dsdata, facts, rows
   invoke wav_ds64(src[20,raw], raw, .., dsdata, facts, rows) ?
   table = 48
-  drop(id)
-  drop(raw)
+  drop id, raw
   bounded:
   if left == 0xffffffffffffffff
     end = cap
@@ -265,8 +255,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     use_ds:
     n = dsdata
     guard n != 0xffffffffffffffff else last
-    guard n == 0 else sized
-    guard left == 0xffffffffffffffff else sized
+    guard n == 0, left == 0xffffffffffffffff else sized
     # The stock RF64 reader treats an unpatched dataSize=0 as no audio, even
     # when the bytes after the data header contain full sample frames.
     data = payload
@@ -282,8 +271,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   goto sized
   declared:
   guard raw == 0xffffffff else literal
-  guard id == 0x61746164 else fail
-  guard left == 0xffffffffffffffff else fail
+  guard id == 0x61746164, left == 0xffffffffffffffff else fail
   last:
   n = room
   next = end
@@ -292,9 +280,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   n = raw
   sized:
   if n > room
-    guard wide == 1 else fail
-    guard strict == 0 else fail
-    guard id == 0x61746164 else fail
+    guard wide == 1, strict == 0, id == 0x61746164 else fail
     n = room
     next = end
     goto classify
@@ -302,9 +288,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   invoke wav_chunk_pad(.., n, calculated_pad) else fail
   move(calculated_pad, pad)
   if pad > room
-    guard wide == 1 else fail
-    guard strict == 0 else fail
-    guard id == 0x61746164 else fail
+    guard wide == 1, strict == 0, id == 0x61746164 else fail
     pad = 0
   next = payload +% n +% pad
   classify:
@@ -324,8 +308,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   pos = next
   goto chunk
   finish:
-  guard 0 < fmt else fail
-  guard 0 < data else fail
+  guard 0 < fmt, 0 < data else fail
   if strict != 0
     guard matched == rows else fail
   if kind == 3
@@ -344,8 +327,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     out_bytes = data_len
     goto publish
   invoke wav_payload_extent(.., facts, data_len, unit, out_bytes) else fail
-  guard strict == 0 else publish
-  guard data_len != 0 else publish
+  guard strict == 0, data_len != 0 else publish
   guard 0 < out_bytes else fail
   publish:
   drop(used)
@@ -438,15 +420,13 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
     ds:
     n = data64
     guard n != 0xffffffffffffffff else open
-    guard n == 0 else sized
-    guard left == 0xffffffffffffffff else sized
+    guard n == 0, left == 0xffffffffffffffff else sized
     guard seen == 1
     op = 5
     rest = 0
     p = 0
     goto publish
-  guard raw == 0xffffffff else literal
-  guard strict != 0 else literal
+  guard raw == 0xffffffff, strict != 0 else literal
   found_slot, n = wav_table_find(table, id)?
   slot = found_slot
   matched = 1
@@ -470,9 +450,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   guard 8 <= rest
   goto classify
   open:
-  guard op == 2
-  guard seen == 1
-  guard left == 0xffffffffffffffff
+  guard op == 2, seen == 1, left == 0xffffffffffffffff
   n = 0xffffffffffffffff
   p = 0
   rest = 0
@@ -480,8 +458,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   classify:
   if id == 0x74636166
     guard 4 <= n
-  guard op == 2 else found
-  guard seen == 0 else found
+  guard op == 2, seen == 0 else found
   guard strict == 1
   op = 4
   found:
@@ -496,12 +473,10 @@ fn wav_validate_table(table:bytes) -> entries
   pos = 0
   while pos != cap
     id = table.u32le[pos]
-    guard 0 < id
-    guard id != 0x61746164
+    guard 0 < id, id != 0x61746164
     size = table.u64le[pos +% 4]
     guard size <= 0x7fffffffffffffff
-    drop(id)
-    drop(size)
+    drop id, size
     pos +%= 12
   divmod(entries, id, pos, 12) ?
 

@@ -27,12 +27,12 @@ private fn byte_compare_prefix(a b:bytes) -> result
     y = b.u64be[i]
     guard x == y -> second_of_two, order
     second_of_two:
-    i = i +% 8
+    i +%= 8
     x = a.u64be[i]
     y = b.u64be[i]
     guard x == y -> advance, order
     advance:
-    i = i +% 8
+    i +%= 8
   guard i < last -> extra, final
   extra:
   x = a.u64be[i]
@@ -49,7 +49,7 @@ private fn byte_compare_prefix(a b:bytes) -> result
   y = b[i]
   guard x == y -> next, order
   next:
-  i = i +% 1
+  i +%= 1
   goto tail
   order:
   if x < y
@@ -65,7 +65,7 @@ fn byte_compare(left right:bytes) -> order
   let n m common relation
   n = left.len
   m = right.len
-  select.lt(common, n, m, n, m)
+  common = min(n, m)
   invoke byte_compare_prefix(left[0,common], right[0,common], relation) ?
   if relation != 1
     order = relation

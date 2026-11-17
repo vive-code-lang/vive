@@ -29,8 +29,7 @@ private fn ascii_scan_uint(src, at limit saturate) -> next value overflow
   digit = (src.u8[pos]) -% 48
   guard digit < 10 else finish
   guard n >= max_prefix else decimal
-  guard n == max_prefix else clamp
-  guard digit <= last_digit else clamp
+  guard n == max_prefix, digit <= last_digit else clamp
   decimal:
   n = n *% 10 +% digit
   goto advance

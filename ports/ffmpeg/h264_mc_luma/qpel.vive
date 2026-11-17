@@ -30,8 +30,7 @@ private fn six(data, at step unit) -> out
   b = sample(data, j, unit)?
   total = a +% b
   total *%= 20
-  drop(a)
-  drop(b)
+  drop a, b
   i = at -% step
   j +%= step
   a = sample(data, i, unit)?
@@ -39,8 +38,7 @@ private fn six(data, at step unit) -> out
   a +%= b
   a *%= 5
   total -%= a
-  drop(a)
-  drop(b)
+  drop a, b
   i -%= step
   j +%= step
   a = sample(data, i, unit)?
@@ -53,7 +51,7 @@ private fn clipped(edit v, shift maximum) -> out
   bias = 1 <<% bias
   v +%= bias
   sar(v, v, shift, 32)
-  select.lt(cap, v, maximum, v, maximum)
+  cap = min(v, maximum)
   select.lt(out, v, 0x8000000000000000, cap, 0)
 
 private fn half(data, at step unit maximum) -> v
@@ -88,8 +86,7 @@ private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> ou
   select.eq(sy, y, 3, sy, at)
   sx = at +% unit
   select.eq(sx, x, 3, sx, at)
-  guard x != 2 else center
-  guard y != 2 else center
+  guard x != 2, y != 2 else center
   a = half(src, sy, column, unit, maximum)?
   b = half(src, sx, stride, unit, maximum)?
   goto mean
@@ -128,8 +125,7 @@ private fn format(side depth) -> unit
   mask = 1 <<% depth
   mask &= 0x5700
   guard mask != 0
-  guard side != 4 else done
-  guard side != 8 else done
+  guard side != 4, side != 8 else done
   guard side == 16
   done:
   select.eq(unit, depth, 8, 1, 2)
@@ -177,7 +173,7 @@ private fn store_chunk(data:mutbytes, at chunk v)
 private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
   let a b
   width = side *% unit
-  select.lt(chunk, width, 8, width, 8)
+  chunk = min(width, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
   sr = so
   dr = doff
@@ -211,12 +207,10 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
 fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
   let unit at v
   unit = format(side, depth)?
-  guard 3 >= x
-  guard 3 >= y
-  select.eq(cols, x, 0, 0, 5)
-  select.eq(rows, y, 0, 0, 5)
-  select.eq(left, x, 0, 0, 2)
-  select.eq(top, y, 0, 0, 2)
+  guard 3 >= x, 3 >= y
+  static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
+    select.eq(source, x, 0, 0, offset)
+    select.eq(target, y, 0, 0, offset)
   left *%= unit
   cols = (cols +% side) *% unit
   rows +%= side
@@ -251,8 +245,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
     goto done
   row = side *% 4
   mid = row *% 2
-  guard x != 0 else start
-  guard y != 0 else start
+  guard x != 0, y != 0 else start
   guard x != 2 else prepare
   guard y == 2 else start
   prepare:

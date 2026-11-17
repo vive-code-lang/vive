@@ -24,8 +24,7 @@ fn ogg_lace_table(laces:bytes) -> size last
 # when the packet continues onto another page. At the end there is no piece.
 fn ogg_lace_span(laces:bytes, index) -> next size complete
   n = laces.len
-  guard n <= 255
-  guard index <= n
+  guard n <= 255, index <= n
   i = index
   total = 0
   step:

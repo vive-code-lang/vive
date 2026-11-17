@@ -10,12 +10,10 @@ fn channel_scan<P>(src:bytes, row:mutbytes, val count channels)
   let n cap limit lane i left above corner sample
   n = src.len
   cap = row.len
-  guard count <= n
-  guard count <= cap
-  guard 0 < channels
+  guard count <= n, count <= cap, 0 < channels
   guard count == 0 -> done, start
   start:
-  select.lt(n, count, channels, count, channels)
+  n = min(count, channels)
   limit = count -% n
   lane = 0
   channel:
@@ -29,11 +27,10 @@ fn channel_scan<P>(src:bytes, row:mutbytes, val count channels)
   row[i] = sample
   left = sample
   corner = above
-  drop(sample)
-  drop(above)
+  drop sample, above
   if i < limit
-    i = i +% n
+    i +%= n
     goto point
-  lane = lane +% 1
+  lane +%= 1
   guard lane < n -> channel, done
   done:

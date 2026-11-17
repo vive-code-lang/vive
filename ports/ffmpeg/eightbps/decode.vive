@@ -85,16 +85,14 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
   lp = plane *% height
   lp <<%= 1
   while row < height
-    guard lp <= size
-    guard 2 <= (size -% lp)
+    guard lp <= size, 2 <= (size -% lp)
     if shared == 0
       invoke read_u16_order(packet, lp, 1, len) ?
       goto bound
     src = offset +% lp
     invoke read_u16_order(dst, src, 1, len) ?
     bound:
-    guard begin <= line
-    guard line <= capacity
+    guard begin <= line, line <= capacity
     room = capacity -% line
     scanline(packet, edit dst, shared, offset, size, edit pos, edit len, line, room, logical)?
     drop(len)

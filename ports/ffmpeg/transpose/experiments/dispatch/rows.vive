@@ -72,23 +72,14 @@ private fn pack_row(src, edit dst, initialSrc initialDst n step unit)
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
 fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
-  guard 0 < width
-  guard 0 < height
+  guard 0 < width, 0 < height
   static for field in [width, height]
     guard field <= 0x7fffffff
-  guard first <= end
-  guard end <= width
-  guard dir <= 3
-  guard srcNeg <= 1
-  guard dstNeg <= 1
+  guard first <= end, end <= width, dir <= 3, srcNeg <= 1, dstNeg <= 1
   static for field in [srcPitch, dstPitch]
     guard field <= 0x80000000
-  guard unit != 6 else shape
-  guard unit != 8 else shape
-  guard unit != 12 else shape
-  guard unit != 16 else shape
-  guard 0 < unit
-  guard unit <= 4
+  guard unit != 6, unit != 8, unit != 12, unit != 16 else shape
+  guard 0 < unit, unit <= 4
   shape:
   row = width *% unit
   guard row <= srcPitch
@@ -133,11 +124,11 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   yt = first
   while yt < end
     ye = yt +% 8
-    select.lt(ye, end, ye, end, ye)
+    ye = min(end, ye)
     xt = 0
     while xt < height
       xe = xt +% 8
-      select.lt(xe, height, xe, height, xe)
+      xe = min(height, xe)
       k = xt *% srcStep
       sourceRow = srcBase +% k +% colBase
       k = xt *% unit

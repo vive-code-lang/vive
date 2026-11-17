@@ -23,10 +23,10 @@ private fn coeff(data, pos unit) -> val
 
 private fn put_coeff(data:mutbytes, pos unit, edit val)
   if unit == 1
-    val = val & 0xffff
+    val &= 0xffff
     data.u16le[pos] = val
     return
-  val = val & 0xffffffff
+  val &= 0xffffffff
   data.u32le[pos] = val
 
 private fn add_sample(pixels, pos unit maxval delta)
@@ -37,7 +37,7 @@ private fn add_sample(pixels, pos unit maxval delta)
   clip:
   sar(clipped, delta, 6, 32)
   sample +%= clipped
-  select.lt(clipped, maxval, sample, maxval, sample)
+  clipped = min(maxval, sample)
   select.lt(sample, sample, 0x8000000000000000, clipped, 0)
   if unit == 1
     pixels[pos] = sample
@@ -329,8 +329,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   i = 0
   scan_slot:
   index = i
-  guard kind == 4 else positioned
-  guard i >= 4 else positioned
+  guard kind == 4, i >= 4 else positioned
   index = i +% 4
   positioned:
   at = group_position(offsets, index, low, limit)?
@@ -398,7 +397,7 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
 private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
   let result
   result = val *% qmul
-  result = result +% bias
+  result +%= bias
   sar(result, result, shift, 32)
   invoke put_coeff(dst, at, unit, result) ?
 
@@ -427,30 +426,22 @@ fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
   invoke pixel_size(..) ?
   step = unit *% 2
-  need = step *% 16
-  n = src.len
-  guard n >= need
-  need = step *% 241
-  n = dst.len
-  guard n >= need
+  static for (offset, source) in [(16, src), (241, dst)]
+    need = step *% offset
+    n = source.len
+    guard n >= need
   row = step *% 4
   at = 0
-  a0, a1, a2, a3 = dc_row4(src, at, unit, step)?
-  at +%= row
-  b0, b1, b2, b3 = dc_row4(src, at, unit, step)?
-  at +%= row
-  c0, c1, c2, c3 = dc_row4(src, at, unit, step)?
-  at +%= row
+  static for (source, target, value, field) in [(a0, a1, a2, a3), (b0, b1, b2, b3), (c0, c1, c2, c3)]
+    source, target, value, field = dc_row4(src, at, unit, step)?
+    at +%= row
   d0, d1, d2, d3 = dc_row4(src, at, unit, step)?
   near = step *% 16
   far = step *% 64
   base = 0
-  dc_column(edit dst, base, near, far, unit, qmul, a0, b0, c0, d0)?
-  base = step *% 32
-  dc_column(edit dst, base, near, far, unit, qmul, a1, b1, c1, d1)?
-  base = step *% 128
-  dc_column(edit dst, base, near, far, unit, qmul, a2, b2, c2, d2)?
-  base = step *% 160
+  static for (source, target, value, field, offset) in [(a0, b0, c0, d0, 32), (a1, b1, c1, d1, 128), (a2, b2, c2, d2, 160)]
+    dc_column(edit dst, base, near, far, unit, qmul, source, target, value, field)?
+    base = step *% offset
   dc_column(edit dst, base, near, far, unit, qmul, a3, b3, c3, d3)?
   return 16
 

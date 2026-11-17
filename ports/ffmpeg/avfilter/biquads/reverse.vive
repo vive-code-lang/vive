@@ -24,16 +24,12 @@ fn biquad_reverse(src:bytes, edit dst:mutbytes, width input output count:word)
   guard width == 8
   shift = 3
   range:
-  size = src.len
-  size >>%= shift
-  guard input <= size
-  remaining = size -% input
-  guard count <= remaining
-  size = dst.len
-  size >>%= shift
-  guard output <= size
-  remaining = size -% output
-  guard count <= remaining
+  static for (source, target) in [(src, input), (dst, output)]
+    size = source.len
+    size >>%= shift
+    guard target <= size
+    remaining = size -% target
+    guard count <= remaining
   begin = input <<% shift
   end = input +% count
   end <<%= shift

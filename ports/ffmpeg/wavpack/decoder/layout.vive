@@ -76,8 +76,7 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
     guard history != 0 else publish
     target = 0
     goto resize
-  guard selected == prior else initialize
-  guard different == 0 else initialize
+  guard selected == prior, different == 0 else initialize
   guard rate != old_rate else publish
   initialize:
   target = selected

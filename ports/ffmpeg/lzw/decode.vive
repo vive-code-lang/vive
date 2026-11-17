@@ -9,8 +9,7 @@ places src:bytes
 places dst state:mutbytes
 
 fn lzw_decode_init(edit state, minimum mode)
-  guard 0 < minimum
-  guard minimum < 12
+  guard 0 < minimum, minimum < 12
   limit = state.len
   le(LzwRead.extent, limit) ?
   width = minimum +% 1
@@ -62,8 +61,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   bytes.read(finished, state, LzwRead.finished) ?
   capacity = dst.len
   output = 0
-  guard finished == 0 else done
-  guard 0 < capacity else done
+  guard finished == 0, 0 < capacity else done
   index = table.len
   guard 49152 <= index
   size = src.len
@@ -145,8 +143,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     goto next
   extra = 0
   if input_code >= slot
-    guard input_code == slot else stop
-    guard previous < 4096 else stop
+    guard input_code == slot, previous < 4096 else stop
     extra = 1
     first = pm >> 12 & 255
     cm = 0
@@ -167,8 +164,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   ct = table.u64le[tail_index]
   first = cm >> 12 & 255
   learn:
-  guard slot < top else remember
-  guard previous < 4096 else remember
+  guard slot < top, previous < 4096 else remember
   length = pm >> 20
   part = length & 7
   if part == 0
@@ -197,8 +193,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   previous = input_code
   pm = cm
   pt = ct
-  guard (top -% mode) <= slot else output_word
-  guard width < 12 else output_word
+  guard (top -% mode) <= slot, width < 12 else output_word
   width +%= 1
   top <<%= 1
   mask = top -% 1
@@ -265,9 +260,7 @@ fn lzw_decode_tail(edit state, src) -> consumed
   pos = n
   goto save
   more:
-  guard 0 < block else save
-  guard block < 0x80000000 else save
-  guard pos < n else save
+  guard 0 < block, block < 0x80000000, pos < n else save
   guard block < (n -% pos) else end
   pos +%= block
   block = src[pos]

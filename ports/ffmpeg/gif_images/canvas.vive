@@ -12,8 +12,7 @@ fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit
   n = canvas.len
   if key != 0
     cell = 4
-    guard global != 0 else init
-    guard alpha >= 256 else init
+    guard global != 0, alpha >= 256 else init
     cell = 0
     init:
     row = width <<% 2
@@ -50,11 +49,8 @@ fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit
   color = colors.u32le[cell]
   bytes.write(state, GifPrevious.color, color) ?
   save:
-  bytes.write(state, GifPrevious.method, method) ?
-  bytes.write(state, GifPrevious.x, left) ?
-  bytes.write(state, GifPrevious.y, top) ?
-  bytes.write(state, GifPrevious.width, w) ?
-  bytes.write(state, GifPrevious.height, h) ?
+  static for (source, target) in [(method, method), (x, left), (y, top), (width, w), (height, h)]
+    bytes.write(state, GifPrevious.source, target) ?
 
 # GIF interlace transmits the rows in four passes, even on very short images.
 private fn gif_display_y(ordinal height interlace) -> row

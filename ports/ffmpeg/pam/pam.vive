@@ -4,22 +4,14 @@ places: word
 
 # FFmpeg's padded image-size bound also keeps the eight-byte pixel extent in range.
 private fn pam_layout(w h d m, edit pixels payload)
-  guard 0 < w
-  guard 0 < h
-  guard w <= 2147483647
-  guard h <= 2147483647
+  guard 0 < w, 0 < h, w <= 2147483647, h <= 2147483647
   x = w +% 128
-  guard (x *% (h +% 128)) <= 268435455
-  guard 0 < d
-  guard d <= 4
-  guard 0 < m
-  guard m <= 65535
+  guard (x *% (h +% 128)) <= 268435455, 0 < d, d <= 4, 0 < m, m <= 65535
   payload = w *% h *% d
   if 255 < m
     payload *%= 2
   pixels = payload
-  guard d == 1 else done
-  guard m == 1 else done
+  guard d == 1, m == 1 else done
   x = w +% 7 >> 3
   pixels = x *% h
   done:
@@ -65,8 +57,7 @@ private fn pam_check_tuple(src, start stop depth maxval)
   id = depth
   byte = src[start]
   if byte == 66
-    guard maxval == 1
-    guard depth <= 2
+    guard maxval == 1, depth <= 2
     id = depth +% 4
   static for field in [a, b, c, length]
     field = 0
@@ -99,8 +90,7 @@ private fn pam_line_end(src, at, edit next)
   guard byte != 10 else done
   guard byte != 35 else comment
   guard byte != 32 else scan
-  guard 9 <= byte
-  guard byte <= 13
+  guard 9 <= byte, byte <= 13
   goto scan
   comment:
   byte = src[next]
@@ -119,9 +109,7 @@ private fn pam_value(src, at, edit start stop next)
   repeat
     byte = src[pos]
     guard byte != 32 else advance
-    guard 9 <= byte
-    guard byte <= 13
-    guard byte != 10
+    guard 9 <= byte, byte <= 13, byte != 10
     advance:
     pos +%= 1
   until pos >= start
@@ -143,8 +131,7 @@ private fn pam_key(src, start stop, edit key)
   guard n <= 8
   repeat
     byte = src[pos]
-    guard 65 <= byte
-    guard byte <= 90
+    guard 65 <= byte, byte <= 90
     key <<%= 8
     key +%= byte
     pos +%= 1
@@ -243,8 +230,7 @@ private fn pam_pack_mono(src, edit from, dst, width height)
       byte +%= value
       from +%= 1
       x +%= 1
-      guard x != width else store
-      guard shift != 0 else store
+      guard x != width, shift != 0 else store
       shift -%= 1
       goto pixel
       store:
@@ -303,8 +289,7 @@ fn pam_decode(src, edit dst) -> written
   w, h, d, m, pos, pixels, end = pam_info(src)?
   cap = dst.len
   guard pixels <= cap
-  guard d == 1 else samples
-  guard m == 1 else samples
+  guard d == 1, m == 1 else samples
   pam_pack_mono(src, edit pos, dst, w, h)?
   goto done
   samples:

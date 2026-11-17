@@ -52,8 +52,7 @@ fn lww_history(input) -> priority head_start head_length
   major, count, at = read_head(input, 0)?
   guard major == 5
   drop(major)
-  guard 1 <= count
-  guard count <= 2
+  guard 1 <= count, count <= 2
   data = lww_literal(input, at, 0, 17)?
   data_end = lww_string_end(input, data, 2)?
   priority_at = lww_literal(input, data_end, 17, 26)?
@@ -71,6 +70,5 @@ fn lww_history(input) -> priority head_start head_length
   frame, length = link_frame(input, link)?
   guard length == 36
   prefix = input.u32be[frame]
-  guard prefix == 0x01711220
-  guard (frame +% length) == size
+  guard prefix == 0x01711220, (frame +% length) == size
   return value, frame, length

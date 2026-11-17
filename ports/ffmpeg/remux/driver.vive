@@ -18,9 +18,7 @@ private fn select_streams(edit input, mode) -> video audio
       guard v == 0xffffffffffffffff else advance
       v = position
       goto advance
-    guard kind == 2 else advance
-    guard mode != 0 else advance
-    guard a == 0xffffffffffffffff else advance
+    guard kind == 2, mode != 0, a == 0xffffffffffffffff else advance
     a = position
     advance:
     drop(kind)
@@ -90,8 +88,7 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
   n +%= 1
   goto read
   skip:
-  drop(index)
-  drop(key)
+  drop index, key
   invoke remux_discard(..) -> read, failed
   timing_failed:
   drop(key)
@@ -113,8 +110,7 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
 # then close both owners. Publish the count only if all stages succeeded.
 fn remux(audio_mode copyinkf) -> packets
   let input, config:RemuxConfig, writer:RemuxWriter, ended:RemuxEnded, video audio video_out audio_out
-  guard audio_mode <= 2
-  guard copyinkf <= 1
+  guard audio_mode <= 2, copyinkf <= 1
   invoke remux_open(input) ?
   invoke select_streams(input, audio_mode, ..) else close_input
   invoke configure(..) else close_input

@@ -13,11 +13,7 @@ fn sdl_skip(text, at) -> next
   scan:
   guard pos < size else finish
   ch = text[pos]
-  guard ch != 32 else advance
-  guard ch != 9 else advance
-  guard ch != 10 else advance
-  guard ch != 13 else advance
-  guard ch != 44 else advance
+  guard ch != 32, ch != 9, ch != 10, ch != 13, ch != 44 else advance
   guard ch != 35 else comment
   guard ch == 239 else finish
   pair = text.u16be[pos +% 1]
@@ -42,8 +38,7 @@ fn sdl_name(text, at) -> start width
   first = sdl_skip(text, at)?
   ch = text[first]
   lower = ch | 32
-  guard 97 <= lower
-  guard lower <= 122
+  guard 97 <= lower, lower <= 122
   size = text.len
   pos = first +% 1
   scan:
@@ -54,8 +49,7 @@ fn sdl_name(text, at) -> start width
   guard lower > 122 else advance
   underscore:
   guard ch != 95 else advance
-  guard 48 <= ch else finish
-  guard ch <= 57 else finish
+  guard 48 <= ch, ch <= 57 else finish
   advance:
   pos +%= 1
   goto scan
@@ -135,8 +129,7 @@ private fn sdl_not_listed(name, mask group)
     class = header & mask
     length = header & 63
     at +%= 1
-    guard class == group else skip
-    guard width == length else skip
+    guard class == group, width == length else skip
     i = 0
     compare:
     guard i < length

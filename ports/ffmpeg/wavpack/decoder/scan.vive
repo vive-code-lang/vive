@@ -85,8 +85,7 @@ private fn physical_extent(available at size padding) -> capacity
 fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid bitrate pcm_mode modulation samples, edit float_flags float_shift float_max, padding invalid) -> channels mask custom factor mode dsd status
   let raw begin size padded next code extent crc c flag why detail kept short_side
   available = data.len
-  guard logical <= available
-  guard 12 <= logical
+  guard logical <= available, 12 <= logical
   floating = pcm_mode == 2
   at = 12
   static for field in [terms, got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, got_extra, bits, shift, mask_and, mask_or, chan, speakers, rate]
@@ -161,8 +160,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   guard c == 0 else native_error
   drop(c)
   invoke install_correction(job, extent, crc) ?
-  drop(extent)
-  drop(crc)
+  drop extent, crc
   got_extra = 1
   extra_size = size
   goto advance

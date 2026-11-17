@@ -29,15 +29,15 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
   invoke document_new(cap, doc) else unavailable
   while i < size
     bytes.load(slot, body, i) else malformed
-    i = i +% 1
+    i +%= 1
     bytes.load(width, body, i) else malformed
-    i = i +% 1
+    i +%= 1
     guard width <= (size -% i) else malformed
     invoke put_entry(.., body[i,width], code) else malformed
     guard code == 0 else refused
     invoke schema_accepts(.., body[i,width]) else wrong_kind
     drop(code)
-    i = i +% width
+    i +%= width
   return
   wrong_kind:
   code = 14
@@ -65,8 +65,7 @@ private fn write_document: write_document_signature
   present:
   if op == 7
     invoke document_inherit(previous, scratch, doc) else inherit_failed
-  drop(previous)
-  drop(view)
+  drop previous, view
   guard op == 1 -> occupied, publish
   absent:
   drop(view)
@@ -93,16 +92,13 @@ private fn write_document: write_document_signature
   drop(doc)
   return
   inherit_failed:
-  drop(previous)
-  drop(view)
+  drop previous, view
   code = 3
 
 # A batch member uses the same write checks and reason codes as a single write.
 private fn mutate: write_document_signature
   guard row < 2 else missing
-  guard op != 1 else write
-  guard op != 3 else write
-  guard op != 7 else write
+  guard op != 1, op != 3, op != 7 else write
   if op != 4
     guard op == 14 else bad_opcode
   n = body.len
@@ -125,12 +121,7 @@ fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scrat
   bytes.load(version, body, 0) else malformed
   guard version == 1 else bad_version
   bytes.load(op, body, 1) else malformed
-  guard op != 8 else not_member
-  guard op != 9 else not_member
-  guard op != 10 else not_member
-  guard op != 11 else not_member
-  guard op != 12 else not_member
-  guard op != 13 else not_member
+  guard op != 8, op != 9, op != 10, op != 11, op != 12, op != 13 else not_member
   bytes.load(row, body, 2) else malformed
   return mutate(edit staged, schema, op, edit row, edit body, edit scratch)?
   not_member:
@@ -181,13 +172,11 @@ fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot i
   invoke typed_collection_get_visible(collection, row, ..) else missing_row
   invoke document_get(doc, slot, field) else missing_field
   invoke emit_value(..) else failed
-  drop(field)
-  drop(doc)
+  drop field, doc
   code = 0
   return
   failed:
-  drop(field)
-  drop(doc)
+  drop field, doc
   fail
   missing_field:
   drop(doc)
@@ -210,8 +199,7 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   bytes.load(op, body, 1) else malformed
   bytes.load(selector, body, 2) else malformed
   if op != 8
-    guard op != 5 else query
-    guard op != 13 else query
+    guard op != 5, op != 13 else query
     guard op != 6 else batch
     guard op == 2 -> get, write
   drop(next_schema)
@@ -233,8 +221,7 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   write:
   invoke mutate(.., selector, body, scratch, code) else failed
   mutation:
-  guard code == 0 else status_only
-  guard schema == 0 else status_only
+  guard code == 0, schema == 0 else status_only
   next_schema = 256
   goto status_only
   get:

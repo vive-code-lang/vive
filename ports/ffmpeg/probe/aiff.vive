@@ -20,10 +20,10 @@ private fn probe_aiff_chunk(src, pos) -> action body size available next
   invoke aiff_chunk(src[pos,header], limit, .., rest) ?
   body = pos +% 8
   room = total -% body
-  select.lt(available, room, size, room, size)
+  available = min(room, size)
   next = body +% available
   room = total -% next
-  select.lt(pad, room, pad, room, pad)
+  pad = min(room, pad)
   next +%= pad
 
 # Publish the real codec, declared duration, visible text boundary and bounded
@@ -33,7 +33,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   total = src.len
   kind, formEnd = aiff_form(src)?
   formEnd +%= 12
-  select.lt(formEnd, total, formEnd, total, formEnd)
+  formEnd = min(total, formEnd)
   static for field in [fmt, ch, hz, declared, fourcc, depth, stride, chan, sound, length]
     field = 0
   cursor = 12
@@ -48,8 +48,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
     drop fmt, ch, hz, declared, fourcc
     invoke aiff_comm(src[at,count], kind, logical, fmt, ch, hz, declared, fourcc) ?
     guard declared <= 0x7fffffff
-    drop(depth)
-    drop(stride)
+    drop depth, stride
     depth, stride, frameBytes = aiff_pcm(fmt, ch)?
     drop(frameBytes)
     guard sound == 0 -> advance, close
@@ -59,9 +58,8 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
     guard skip <= room
     sound = at +% 8 +% skip
     room = total -% sound
-    select.lt(length, room, n, room, n)
-    drop(n)
-    drop(skip)
+    length = min(room, n)
+    drop n, skip
     guard pipe != 0 else advance
     guard fmt == 0 else close
     metadataEnd = pos
@@ -82,8 +80,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   done:
   metadataEnd = formEnd
   validate:
-  guard 0 < fmt
-  guard 0 < sound
+  guard 0 < fmt, 0 < sound
   guard chan != 0 else publish
   guard ch == chan
   publish:
@@ -126,8 +123,7 @@ fn probe_aiff_packet(extent used align) -> length pts duration
     divmod(max, rem, 4096, align) ?
     max *%= align
     length, pts, duration = aiff_packet(bounded, used, align)?
-    guard (used +% length) == bounded else done
-    guard length < max else done
+    guard (used +% length) == bounded, length < max else done
     length +%= tail
     return
   guard used == bounded

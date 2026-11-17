@@ -73,8 +73,7 @@ fn table_get(edit table:ref<Table>, handle field) -> value
   drop fields, doc, rows
   return
   absent_field:
-  drop(fields)
-  drop(doc)
+  drop fields, doc
   absent:
   drop(rows)
   fail
@@ -109,8 +108,7 @@ fn table_next(edit table:ref<Table>, start field filtered filter_field expected)
   mismatch:
   drop(actual)
   skip:
-  drop(fields)
-  drop(doc)
+  drop fields, doc
   advance:
   i +%= 1
   goto scan

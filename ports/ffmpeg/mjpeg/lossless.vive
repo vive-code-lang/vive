@@ -137,8 +137,7 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     jpeg_lossless_address(edit state, i, x, y, edit at)?
     value = ring[at]?
     value <<%= pt
-    guard n == 4 else reverse
-    guard precision > 8 else reverse
+    guard n == 4, precision > 8 else reverse
     channel = i
     goto store
     reverse:
@@ -155,12 +154,10 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     guard i < n -> component, done
   i = 0
   jpeg_lossless_address(edit state, i, x, y, edit at)?
-  c0 = ring[at]?
-  i = 1
-  jpeg_lossless_address(edit state, i, x, y, edit at)?
-  c1 = ring[at]?
-  i = 2
-  jpeg_lossless_address(edit state, i, x, y, edit at)?
+  static for (source, offset) in [(c0, 1), (c1, 2)]
+    source = ring[at]?
+    i = offset
+    jpeg_lossless_address(edit state, i, x, y, edit at)?
   c2 = ring[at]?
   c0 <<%= pt
   c1 <<%= pt

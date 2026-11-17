@@ -13,7 +13,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   reason = 0
   if dib < 36
     divmod(count, end, available, 3) ?
-    select.lt(count, count, 256, count, 256)
+    count = min(count, 256)
     goto entry_width
   declared = src.u32le[46]
   if declared > count
@@ -54,8 +54,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
   output = dst.len
   if bpp != 1
     guard bpp != 4 else indexed
-    guard bpp == 16 else bulk
-    guard big != 0 else bulk
+    guard bpp == 16, big != 0 else bulk
     invoke byte_swap16(src, dst, count) ?
     return
     bulk:
@@ -116,16 +115,15 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   active = width *% bpp >> 3
   copy = stride
   clip:
-  select.lt(copy, step, copy, step, copy)
-  select.lt(copy, copy, active, active, copy)
+  copy = min(step, copy)
+  copy = max(copy, active)
   grid:
   byte_rows_readable(first, left, suffix_at, right, copy, height, pitch)?
   pos = 0
   y = 0
   while y < height
     line = stride
-    guard bpp != 1 else source_row
-    guard bpp != 4 else source_row
+    guard bpp != 1, bpp != 4 else source_row
     line = copy
     source_row:
     if first < left

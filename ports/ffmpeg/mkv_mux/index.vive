@@ -7,8 +7,7 @@ places dst:mutbytes
 
 fn mkv_cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start) -> written
   let cluster relative
-  guard 0 < track
-  guard ticks <= 0x7fffffffffffffff
+  guard 0 < track, ticks <= 0x7fffffffffffffff
   invoke ebml_payload_offset(segment_size, cluster_start, cluster) ?
   guard cluster_start <= cluster_size
   invoke ebml_payload_offset(cluster_size, block_start, relative) ?
@@ -60,12 +59,9 @@ fn mkv_seekhead(edit dst, segment_size info tracks tags cues) -> written
   width = 1
   mark = 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
-  id = 0x1549a966
-  mkv_seek_entry(edit dst, edit cursor, id, segment_size, info)?
-  id = 0x1654ae6b
-  mkv_seek_entry(edit dst, edit cursor, id, segment_size, tracks)?
-  id = 0x1254c367
-  mkv_seek_entry(edit dst, edit cursor, id, segment_size, tags)?
+  static for (offset, source) in [(0x1549a966, info), (0x1654ae6b, tracks), (0x1254c367, tags)]
+    id = offset
+    mkv_seek_entry(edit dst, edit cursor, id, segment_size, source)?
   if cues != 0
     id = 0x1c53bb6b
     mkv_seek_entry(edit dst, edit cursor, id, segment_size, cues)?

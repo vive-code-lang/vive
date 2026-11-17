@@ -26,8 +26,7 @@ private fn dsd_finish(edit left right, samples stereo, edit crc, expected extra 
   if crc != expected
     code = 2
     goto damaged
-  guard extra != 0 else clean
-  guard extra_crc != 0 else clean
+  guard extra != 0, extra_crc != 0 else clean
   code = 4
   damaged:
   if strict != 0
@@ -73,8 +72,7 @@ private fn dsd_normalize(src, edit interval)
     loop:
     diff = low ^ high
     diff >>= 24
-    guard diff == 0 else done
-    guard at < length else done
+    guard diff == 0, at < length else done
     bytes.load(v, src, at) ?
     at +%= 1
     code <<%= 8
@@ -123,7 +121,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
     goto read
   n = code -% maximum
   end = stop -% pos
-  select.lt(n, n, end, n, end)
+  n = min(n, end)
   invoke byte_fill(prob, pos, n, 0) ?
   pos +%= n
   goto read
@@ -345,15 +343,10 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   target = sample & 0x100000
   n = target -% a
   sar(n, n, 6, 32)
-  a +%= n
-  n = target -% b
-  sar(n, n, 4, 32)
-  b +%= n
-  n = b -% c
-  sar(n, n, 4, 32)
-  c +%= n
-  n = c -% d
-  sar(n, n, 4, 32)
+  static for (source, value, field) in [(a, target, b), (b, b, c), (c, c, d)]
+    source +%= n
+    n = value -% field
+    sar(n, n, 4, 32)
   d +%= n
   tmp = d -% e
   sar(tmp, tmp, 4, 32)

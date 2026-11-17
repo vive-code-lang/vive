@@ -21,19 +21,19 @@ fn main(?rows input:owner, ?at value mask:word) -> mask
   value = 0
   load(value, rows, 0) else failed_rows
   guard value == 11 else field_two
-  mask = mask +% 1
+  mask +%= 1
   field_two:
   load(value, rows, 1) else failed_rows
   guard value == 13 else field_three
-  mask = mask +% 2
+  mask +%= 2
   field_three:
   load(value, rows, 2) else failed_rows
   guard value == 29 else field_four
-  mask = mask +% 4
+  mask +%= 4
   field_four:
   load(value, rows, 3) else failed_rows
   guard value == 31 else done
-  mask = mask +% 8
+  mask +%= 8
   done:
   clear(value)
   release(rows)

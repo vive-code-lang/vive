@@ -35,8 +35,7 @@ private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch
   doc = &first
   invoke document_get(doc, at, original) else drop_doc
   invoke field_copy(original, scratch, copy) else drop_original
-  drop(original)
-  drop(doc)
+  drop original, doc
   invoke document_put(second, at, copy) else drop_copy
   document_clear(edit first, edit at)?
   return
@@ -121,7 +120,6 @@ fn inspect(edit src scratch:mutbytes, bits limit row slot mode index) -> result
   drop_doc:
   drop(doc)
   drop_view:
-  drop(view)
-  drop(rows)
+  drop view, rows
   refused:
   fail

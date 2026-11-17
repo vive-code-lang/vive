@@ -21,22 +21,18 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
       count +%= 1
     until mask == 0
     guard count == channels
-  at = base +% 24
-  invoke read_le32(src, at, code) ?
-  at = base +% 28
-  invoke read_le32(src, at, g1) ?
+  static for (offset, source) in [(24, code), (28, g1)]
+    at = base +% offset
+    invoke read_le32(src, at, source) ?
   guard g1 == 0x00100000
-  at = base +% 32
-  invoke read_le32(src, at, g2) ?
-  guard g2 == 0xaa000080
-  at = base +% 36
-  invoke read_le32(src, at, g3) ?
-  guard g3 == 0x719b3800
+  static for (offset, source, width) in [(32, g2, 0xaa000080), (36, g3, 0x719b3800)]
+    at = base +% offset
+    invoke read_le32(src, at, source) ?
+    guard source == width
   # PCM valid bits may leave low padding bits in its container. When the
   # widths round to different byte counts, FFmpeg selects a different codec
   # framing, including Cool Edit's floating-point 24-valid-in-32 form.
-  guard valid != 0 else done
-  guard valid != bits else done
+  guard valid != 0, valid != bits else done
   if code == 1
     guard valid <= bits
     next = valid +% 7 >> 3
@@ -53,9 +49,7 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
 # Each remaining four-byte channel group contributes eight more samples.
 private fn wav_ima_block(src:bytes, base extra channels bits block)
   let samples
-  guard bits == 4
-  guard 2 <= extra
-  guard channels <= 2
+  guard bits == 4, 2 <= extra, channels <= 2
   group = channels *% 4
   guard group <= block
   tail = block & group -% 1
@@ -75,12 +69,10 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   invoke read_le16(src, base, code) ?
   at = base +% 2
   invoke read_le16(src, at, ch) ?
-  guard 1 <= ch
-  guard ch <= 8
+  guard 1 <= ch, ch <= 8
   at = base +% 4
   invoke read_le32(src, at, hz) ?
-  guard 0 < hz
-  guard hz <= 2147483647
+  guard 0 < hz, hz <= 2147483647
   at = base +% 8
   invoke read_le32(src, at, average) ?
   at = base +% 12
@@ -112,23 +104,19 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   at = base +% 40
   maybe_float:
   # Cool Edit's two-byte value 1 reclassifies tagged PCM32 as float16.
-  guard code == 1 else codec
-  guard bits == 32 else codec
-  guard extra == 2 else codec
+  guard code == 1, bits == 32, extra == 2 else codec
   invoke read_le16(src, at, width) ?
   guard width != 1
   codec:
   if code == 1
-    guard 8 <= bits
-    guard bits <= 32
+    guard 8 <= bits, bits <= 32
     needed = bits & 7
     guard needed == 0
     width = bits >> 3
     goto framing
   if code != 6
     guard code == 7
-  guard ch <= 2
-  guard bits == 8
+  guard ch <= 2, bits == 8
   width = 1
   framing:
   needed = ch *% width
@@ -182,8 +170,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
       fmt_size = size
       goto advance
     if kind == 0x61746164
-      guard data_pos == 0
-      guard payload <= 0xffffffff
+      guard data_pos == 0, payload <= 0xffffffff
       data_pos = payload
       data_size = size
       goto advance
@@ -193,11 +180,9 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
     # block when its padded samples extend past this count.
     guard 4 <= size
     advance:
-    drop(kind)
-    drop(size)
+    drop kind, size
     pos = next
-  guard 0 < fmt_pos
-  guard 0 < data_pos
+  guard 0 < fmt_pos, 0 < data_pos
   invoke wav_format_layout(src, fmt_pos, fmt_size, .., mask) ?
   if tag == 17
     # Full blocks are group-aligned. A shorter final block must still contain
@@ -208,18 +193,9 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   data_alignment:
   divmod(frames, tail, data_size, unit) ?
   guard tail == 0
-  at = 0
-  invoke write_le32(info, at, tag) ?
-  at = 4
-  invoke write_le32(info, at, channels) ?
-  at = 8
-  invoke write_le32(info, at, rate) ?
-  at = 12
-  invoke write_le32(info, at, align) ?
-  at = 16
-  invoke write_le32(info, at, data_pos) ?
-  at = 20
-  invoke write_le32(info, at, data_size) ?
+  static for (offset, source) in [(0, tag), (4, channels), (8, rate), (12, align), (16, data_pos), (20, data_size)]
+    at = offset
+    invoke write_le32(info, at, source) ?
   if 28 <= capacity
     at = 24
     invoke write_le32(info, at, mask) ?

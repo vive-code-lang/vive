@@ -60,8 +60,7 @@ fn vector_push<T>(edit vec, take item) ! item
 fn vector_insert_reserved<T>(edit vec, index, take item) ! item
   buffer.len(len, vec)
   buffer.capacity(cap, vec)
-  guard index <= len
-  guard len < cap
+  guard index <= len, len < cap
   pos = index
   while pos < len
     buffer.exchange(vec, pos, item) ?
@@ -155,8 +154,7 @@ fn vector_order_at<T>(edit vec, a b, edit order)
   buffer.borrow(left, vec, a) else invalid
   buffer.borrow(right, vec, b) else release
   ref.cmp(order, left, right)
-  drop(right)
-  drop(left)
+  drop right, left
   return
   release:
   drop(left)

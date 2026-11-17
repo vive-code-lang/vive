@@ -60,11 +60,8 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
 fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
   let pixel
   static for field in [w, h]
-    guard 0 < field
-    guard field <= 16
-  guard mx < 8
-  guard my < 8
-  guard linear <= 1
+    guard 0 < field, field <= 16
+  guard mx < 8, my < 8, linear <= 1
   up = 0
   down = 0
   guard my != 0 else layout

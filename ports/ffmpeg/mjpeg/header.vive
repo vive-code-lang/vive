@@ -88,8 +88,7 @@ private fn jpeg_dht: jpeg_signature
       symbols +%= count
       at +%= 1
     until at >= last
-    guard 0 < symbols
-    guard symbols <= 256
+    guard 0 < symbols, symbols <= 256
     pos = last +% symbols
     guard pos <= end
   until pos >= end
@@ -135,8 +134,7 @@ private fn jpeg_geometry(edit state)
   check = ch <<% 1
   if mh != check
     check = ch <<% 2
-    guard mh == check
-    guard mv == cv
+    guard mh == check, mv == cv
     layout = 17
     narrow_extra:
     check = state[11]?
@@ -165,29 +163,23 @@ private fn jpeg_geometry(edit state)
     ph = state[at]?
     at = base +% 2
     pv = state[at]?
-    guard layout >= 8 else dimensions
-    guard layout <= 11 else dimensions
-    guard ph == 1
-    guard pv == 1
+    guard layout >= 8, layout <= 11 else dimensions
+    guard ph == 1, pv == 1
     dimensions:
     tmp = w *% ph +% mh -% 1
     divmod(pw, rem, tmp, mh) ?
     tmp = h *% pv +% mv -% 1
     divmod(ht, rem, tmp, mv) ?
-    at = base +% 7
-    state[at] = offset
-    at = base +% 8
-    state[at] = pw
-    at = base +% 9
-    state[at] = ht
+    static for (width, source) in [(7, offset), (8, pw), (9, ht)]
+      at = base +% width
+      state[at] = source
     offset +%= pw *% ht
     i +%= 1
   until i >= n
   check = state[11]?
   guard 16 > layout else publish
   guard 10 > layout else wide_size
-  guard 8 > layout else publish
-  guard check > 8 else publish
+  guard 8 > layout, check > 8 else publish
   wide_size:
   offset <<%= 1
   publish:
@@ -213,12 +205,9 @@ private fn jpeg_lossless_sizes(edit state)
     vf = state[at]?
     cols = nx *% hf
     ring_rows = vf +% 1
-    at = i +% 360
-    state[at] = total
-    at = i +% 364
-    state[at] = cols
-    at = i +% 368
-    state[at] = ring_rows
+    static for (offset, source) in [(360, total), (364, cols), (368, ring_rows)]
+      at = i +% offset
+      state[at] = source
     total +%= ring_rows *% cols
     i +%= 1
   until i >= n
@@ -302,20 +291,17 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   guard value == 0
   value = src[pos]
   if tag == 195
-    guard 2 <= value
-    guard value <= 16
+    guard 2 <= value, value <= 16
     goto precision
   guard value != 8 else precision
-  guard value == 12
-  guard tag != 192
+  guard value == 12, tag != 192
   precision:
   state[11] = value
   pos +%= 1
   static for field in [h, w]
     field = src.u16be[pos]
     pos +%= 2
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   x = w +% 128
   y = h +% 128
   value = x *% y
@@ -339,8 +325,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   guard value <= x
   n = src[pos]
   pos +%= 1
-  guard n != 1 else shape
-  guard n != 3 else shape
+  guard n != 1, n != 3 else shape
   guard n == 4
   shape:
   guard (n *% 3 +% pos) == end
@@ -362,8 +347,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
     x = spec >> 4
     y = spec & 15
     static for field in [x, y]
-      guard 0 < field
-      guard field <= 4
+      guard 0 < field, field <= 4
     guard n == 1 else store
     grayscale:
     # A noninterleaved grayscale MCU is one data unit regardless of its factors.
@@ -445,8 +429,7 @@ private fn jpeg_select(src, edit state, profile index base spec ss ah)
   selectors:
   dc = spec >> 4
   ac = spec & 15
-  guard dc <= 3
-  guard ac <= 3
+  guard dc <= 3, ac <= 3
   if profile == 195
     guard ac == 0
     goto dc_table
@@ -461,8 +444,7 @@ private fn jpeg_select(src, edit state, profile index base spec ss ah)
   jpeg_huffman_offset(edit state, at, edit offset)?
   at = base +% 4
   state[at] = offset
-  guard profile != 195 else done
-  guard profile != 194 else done
+  guard profile != 195, profile != 194 else done
   ac_table:
   at = ac +% 24
   jpeg_huffman_offset(edit state, at, edit offset)?
@@ -493,8 +475,7 @@ private fn jpeg_dct_color_layout(edit state, n)
       # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
       # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
       guard id == 1 else done
-      guard mode != 2 else rgb8
-      guard mode != 16 else rgb8
+      guard mode != 2, mode != 16 else rgb8
       guard mode == 6 else done
       fail
     mode = 13
@@ -629,8 +610,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   n = state[2]?
   tag = state[8]?
   ns = src[pos]
-  guard 0 < ns
-  guard ns <= n
+  guard 0 < ns, ns <= n
   pos +%= 1
   at = ns *% 2
   at = pos +% at
@@ -643,27 +623,18 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   ah = byte >> 4
   al = byte & 15
   if tag == 195
-    guard 1 <= ss
-    guard ss <= 7
-    guard se == 0
-    guard ah == 0
+    guard 1 <= ss, ss <= 7, se == 0, ah == 0
     byte = state[3]?
-    guard byte >= 8 else lossless_point
-    guard byte <= 11 else lossless_point
+    guard byte >= 8, byte <= 11 else lossless_point
     guard ns == n
     lossless_point:
     byte = state[11]?
     guard al < byte
     goto fields
   if tag != 194
-    guard ss == 0
-    guard se == 63
-    guard byte == 0
+    guard ss == 0, se == 63, byte == 0
     goto fields
-  guard ss <= se
-  guard se <= 63
-  guard al <= 13
-  guard ah <= 13
+  guard ss <= se, se <= 63, al <= 13, ah <= 13
   if ah != 0
     byte = al +% 1
     guard ah == byte
@@ -709,11 +680,9 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   state[68] = mask
   if tag == 195
     byte = state[9]?
-    guard n != 1 else done
-    guard byte != 0 else done
+    guard n != 1, byte != 0 else done
     at = state[3]?
-    guard at >= 8 else lossless_yuv
-    guard at <= 11 else lossless_yuv
+    guard at >= 8, at <= 11 else lossless_yuv
     guard byte == 1
     goto done
     lossless_yuv:
@@ -759,8 +728,7 @@ private fn jpeg_comment(src, edit state, pos end)
   at +%= 1
   byte = src[at]
   guard byte != 0 else limited
-  guard n == 10 else done
-  guard byte == 10 else done
+  guard n == 10, byte == 10 else done
   limited:
   state[87] = 1
   done:
@@ -784,9 +752,7 @@ fn jpeg_headers(src, edit state, edit pos tag)
     if tag == 196
       jpeg_dht(src, edit state, edit data, end)?
       goto next
-    guard tag != 192 else sof
-    guard tag != 193 else sof
-    guard tag != 194 else sof
+    guard tag != 192, tag != 193, tag != 194 else sof
     guard tag == 195 else check_dri
     sof:
     jpeg_sof(src, edit state, edit data, end, tag)?
@@ -807,8 +773,7 @@ fn jpeg_headers(src, edit state, edit pos tag)
     if tag == 254
       jpeg_comment(src, edit state, data, end)?
       goto next
-    guard 224 <= tag
-    guard tag <= 239
+    guard 224 <= tag, tag <= 239
     next:
     pos = end
     goto marker

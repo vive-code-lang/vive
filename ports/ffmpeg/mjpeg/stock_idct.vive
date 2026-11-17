@@ -167,8 +167,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
         guard k == 0 else multiply
         value +%= colbias
         guard method != 3 else narrow_bias
-        guard precision != 12 else multiply
-        guard method != 2 else multiply
+        guard precision != 12, method != 2 else multiply
         narrow_bias:
         sext(value, value, 16)
         multiply:

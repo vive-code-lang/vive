@@ -8,8 +8,7 @@ private fn play_digits(src:bytes, edit pos, stop, edit value digits)
   scan:
   guard pos < stop else done
   byte = src[pos]
-  guard 48 <= byte else done
-  guard byte <= 57 else done
+  guard 48 <= byte, byte <= 57 else done
   guard value <= 922337203685477580
   byte -%= 48
   value = value *% 10 +% byte
@@ -34,8 +33,7 @@ fn play_duration(src:bytes) -> micros
   pos +%= 1
   second = 0
   play_digits(src, edit pos, stop, edit second, edit digits)?
-  guard digits <= 2
-  guard second <= 59
+  guard digits <= 2, second <= 59
   guard pos < stop else minutes
   byte = src[pos]
   guard byte != 58 else hours
@@ -47,8 +45,7 @@ fn play_duration(src:bytes) -> micros
   pos +%= 1
   third = 0
   play_digits(src, edit pos, stop, edit third, edit digits)?
-  guard digits <= 2
-  guard third <= 59
+  guard digits <= 2, third <= 59
   whole = first *% 3600
   second *%= 60
   whole = whole +% second +% third
@@ -62,8 +59,7 @@ fn play_duration(src:bytes) -> micros
   fraction_digits:
   guard pos < stop else suffix
   byte = src[pos]
-  guard 48 <= byte else suffix
-  guard byte <= 57 else suffix
+  guard 48 <= byte, byte <= 57 else suffix
   byte = (byte -% 48) *% factor
   part +%= byte
   divmod(factor, rest, factor, 10) ?

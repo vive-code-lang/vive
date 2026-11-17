@@ -22,8 +22,7 @@ fn wv_block_extent(declared remaining) -> size valid
   size = n
   guard 32 < remaining else bad
   room = remaining -% 20
-  guard 0 < n else bad
-  guard n <= room else bad
+  guard 0 < n, n <= room else bad
   valid = 1
   return
   bad:
@@ -66,8 +65,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   header:
   samples = packet.u32le[20]
   invoke begin(job, samples) ?
-  guard 0 < samples else bad_samples
-  guard samples <= 150000 else bad_samples
+  guard 0 < samples, samples <= 150000 else bad_samples
   dsd = (packet.u32le[24]) >> 31
   invoke modulation(job, dsd) ?
   owner = job
@@ -140,16 +138,15 @@ fn wv_plane_extent(samples width stereo left right)
 # Preserve the logical packet length separately from FFmpeg's physical
 # lookahead. A raw packet without an AVBufferRef has no promised padding.
 fn wv_packet_view(declared data buffered offset capacity padding) -> logical physical
-  guard declared <= 0x7fffffff else empty
-  guard data != 0 else empty
+  guard declared <= 0x7fffffff, data != 0 else empty
   size = declared
   extent = size
   guard buffered != 0 else done
   guard offset <= capacity else empty
   room = capacity -% offset
   padded = size +% padding
-  select.lt(extent, room, padded, room, padded)
-  select.lt(size, size, extent, size, extent)
+  extent = min(room, padded)
+  size = min(size, extent)
   goto done
   empty:
   size = 0

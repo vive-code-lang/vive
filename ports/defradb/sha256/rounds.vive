@@ -107,11 +107,5 @@ fn sha256_compress_portable(edit context:mutbytes)
     f = d
     d = b
     b = w
-  sha256_accumulate(context, 0, edit a)?
-  sha256_accumulate(context, 4, edit b)?
-  sha256_accumulate(context, 8, edit c)?
-  sha256_accumulate(context, 12, edit d)?
-  sha256_accumulate(context, 16, edit e)?
-  sha256_accumulate(context, 20, edit f)?
-  sha256_accumulate(context, 24, edit g)?
-  sha256_accumulate(context, 28, edit h)?
+  static for (offset, source) in [(0, a), (4, b), (8, c), (12, d), (16, e), (20, f), (24, g), (28, h)]
+    sha256_accumulate(context, offset, edit source)?

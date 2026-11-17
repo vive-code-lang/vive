@@ -22,16 +22,16 @@ fn sha1_update(edit context, input:bytes)
   room = 0x1fffffffffffffff -% count
   guard size <= room
   pos = count & 63
-  pos = pos +% 28
-  count = count +% size
+  pos +%= 28
+  count +%= size
   context.u64be[20] = count
   at = 0
   next:
   guard at < size else done
   octet = input[at]
   context[pos] = octet
-  at = at +% 1
-  pos = pos +% 1
+  at +%= 1
+  pos +%= 1
   guard pos < 92 -> next, full
   full:
   invoke sha1_compress(context) ?
@@ -42,7 +42,7 @@ fn sha1_update(edit context, input:bytes)
 private fn sha1_zero(context, edit pos, limit)
   while pos < limit
     context[pos] = 0
-    pos = pos +% 1
+    pos +%= 1
 
 fn sha1_final(edit context, digest:mutbytes)
   let capacity count pos bits value

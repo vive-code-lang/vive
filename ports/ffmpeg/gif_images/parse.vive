@@ -22,9 +22,8 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
   gif_signature(src)?
   static for field in [width, height]
     bytes.read(field, src, GifScreen.field) ?
-  bytes.read(flags, src, GifScreen.packed) ?
-  bytes.read(index, src, GifScreen.background) ?
-  bytes.read(ratio, src, GifScreen.aspect) ?
+  static for (source, target) in [(flags, packed), (index, background), (ratio, aspect)]
+    bytes.read(source, src, GifScreen.target) ?
   invoke gif_color_table_bytes(flags, size) ?
   bg = 0
   found = 0
@@ -71,14 +70,12 @@ fn gif_next_image(src, start) -> descriptor alpha disposal eof
     label = src[at]
     at +%= 1
     size = src[at]
-    guard label == 249 else skip
-    guard size == 4 else skip
+    guard label == 249, size == 4 else skip
     body = at +% 1
     invoke gif_graphics_control(src[body,4], trans, method) ?
     index = trans
     kind = method
-    drop(trans)
-    drop(method)
+    drop trans, method
     skip:
     next = gif_subblocks_end(src, at)?
     at = next
@@ -108,8 +105,7 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   at +%= bytes
   has = 1
   geometry:
-  guard x < columns
-  guard y < rows
+  guard x < columns, y < rows
   width = w
   guard width != 0 else screen_w
   guard width > columns else height_check

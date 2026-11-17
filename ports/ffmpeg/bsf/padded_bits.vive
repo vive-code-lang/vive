@@ -11,7 +11,7 @@ fn bsf_read_padded(packet:bytes, edit pos, width) -> value
   limit <<%= 3
   if pos < limit
     available = limit -% pos
-    select.lt(real, available, width, available, width)
+    real = min(available, width)
     cur = pos
     raw = bits_read(packet, edit cur, real)?
     value = raw <<% (width -% real)
@@ -23,14 +23,13 @@ fn bsf_read_padded(packet:bytes, edit pos, width) -> value
 # GetBitContext reads the whole physical field before capping its next cursor.
 fn ff_read_capped(src:bytes, edit pos, cap width) -> value
   value = bsf_read_padded(src, edit pos, width)?
-  select.lt(pos, pos, cap, pos, cap)
+  pos = min(pos, cap)
 
 # One complete word covers an interior field of at most 56 bits even
 # when its initial bit is unaligned. The padded reader owns short tails.
 fn ff_read_padded_word(src:bytes, edit pos, width) -> value
   let tail
-  guard 0 < width else padded
-  guard width <= 56 else padded
+  guard 0 < width, width <= 56 else padded
   offset = pos >> 3
   bytes.read(word, src, offset, u64be) else padded
   word <<%= pos & 7

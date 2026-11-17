@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.223 / contract 235.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.225 / contract 237.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d052ab0c859ab746b21cbe3458363762ab876ebe`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1023,6 +1023,8 @@ On success the length, capacity and backing stay the same. Each destination elem
 #### Comparing two shared word slices
 
 `slice.eq_words out left right` reads two `slice<word>` descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. [Nested shared and independent views](../bench/utf8-mutate/word_equal.vive)
+
+`bytes.equal out left right` compares the lengths and contents of two byte views and writes 1 for equal or 0 for unequal. Each operand may be read-only, mutable or a quoted byte literal. Empty views compare equal. Overlapping views are valid. The operation preserves the input descriptors and backing bytes.
 
 <a id="packed-word-byte-windows"></a>
 #### Reading logical bytes of initialized words

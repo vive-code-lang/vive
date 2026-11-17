@@ -21,8 +21,7 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   room = src.len -% start
   active = len
   expand = 0
-  guard mode == 2 else packed
-  guard depth < 8 else packed
+  guard mode == 2, depth < 8 else packed
   active = w
   expand = depth
   packed:
@@ -49,8 +48,7 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   held = 0
   seed = 0
   y = 0
-  guard rle == 0 else rows
-  guard expand == 0 else rows
+  guard rle == 0, expand == 0 else rows
   invoke raw(job, start, pitch) -> raw_ok, rows
   raw_ok:
   at = h *% pitch +% start

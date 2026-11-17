@@ -215,7 +215,10 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case countZeros side d a =>
     obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_other d _
-  case bin fn d a b | equalWordSlices d a b =>
+  case equalViews d a b =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    cases done; cases known; exact set_other d _
+  case bin fn d a b =>
     obtain ⟨v,_,next⟩ := Result.bind_ok raw
     obtain ⟨w,_,done⟩ := Result.bind_ok next
     cases done; cases known; exact set_other d _

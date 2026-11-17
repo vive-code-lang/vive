@@ -21,8 +21,7 @@ fn like_pattern(text pattern:bytes) -> matched:bool ! matched
   pattern_end:
   guard i != text_len else accept
   retry:
-  guard after_percent != 0 else reject
-  guard retry_at != text_len else reject
+  guard after_percent != 0, retry_at != text_len else reject
   retry_at +%= 1
   i = retry_at
   j = after_percent

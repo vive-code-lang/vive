@@ -19,7 +19,7 @@ fn h264_field(src, edit pos, limit width) -> value = bits_read_bounded(src, edit
 fn h264_prefix(src, edit pos, limit cap) -> zeros
   guard pos < limit
   room = limit -% pos -% 1
-  select.lt(maximum, room, cap, room, cap)
+  maximum = min(room, cap)
   zeros = bits_unary_bounded(src, edit pos, maximum)?
 
 fn h264_code_num(src, edit pos, limit) -> value

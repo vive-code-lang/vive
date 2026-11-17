@@ -49,8 +49,7 @@ private fn maximal_suffix(edit text, edit view, val n reverse greater) -> cut pe
     goto release
   offset = step
   release:
-  drop(b)
-  drop(a)
+  drop b, a
   goto next
   done:
   return left, p
@@ -61,7 +60,7 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
   let a ap b bp left right
   a, ap = maximal_suffix(edit pattern, edit needle, n, reverse, 0)?
   b, bp = maximal_suffix(edit pattern, edit needle, n, reverse, 1)?
-  select.lt(split, b, a, a, b)
+  split = max(b, a)
   select.lt(period, b, a, ap, bp)
   tail = n -% split
   guard period <= tail else long
@@ -71,8 +70,7 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
     left = search_byte(edit pattern, edit needle, n, reverse, i)?
     right = search_byte(edit pattern, edit needle, n, reverse, j)?
     guard left == right else long
-    drop(left)
-    drop(right)
+    drop left, right
     i +%= 1
   cut = split
   shift = period
@@ -80,7 +78,7 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
   return
   long:
   cut = split
-  select.lt(shift, split, tail, tail, split)
+  shift = max(split, tail)
   shift +%= 1
   memory = 0
 
@@ -130,7 +128,7 @@ private fn first_possible(edit text, edit view, edit pattern, edit needle, val s
 private fn critical_pair_start(edit text, edit view, edit pattern, edit needle, val size n reverse cut lower) -> pos
   let a b hit
   i = n -% 2
-  select.lt(i, cut, i, cut, i)
+  i = min(cut, i)
   next = i +% 1
   a = search_byte(edit pattern, edit needle, n, reverse, i)?
   b = search_byte(edit pattern, edit needle, n, reverse, next)?
@@ -141,7 +139,7 @@ private fn critical_pair_start(edit text, edit view, edit pattern, edit needle, 
   select.eq(rank, reverse, 0, hit, rank)
   guard i <= rank else unchanged
   rank -%= i
-  select.lt(pos, lower, rank, rank, lower)
+  pos = max(lower, rank)
   return
   unchanged:
   pos = lower
@@ -208,19 +206,17 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
     pos +%= n
     memory = 0
     goto candidate
-  select.lt(i, cut, memory, memory, cut)
+  i = max(cut, memory)
   right:
   guard i < n else check_left
   at = pos +% i
   a = search_byte(edit text, edit view, size, reverse, at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
-    drop(a)
-    drop(b)
+    drop a, b
     i +%= 1
     goto right
-  drop(a)
-  drop(b)
+  drop a, b
   step = i -% cut +% 1
   pos +%= step
   memory = 0
@@ -234,11 +230,9 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
   a = search_byte(edit text, edit view, size, reverse, at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
-    drop(a)
-    drop(b)
+    drop a, b
     goto left
-  drop(a)
-  drop(b)
+  drop a, b
   pos +%= shift
   memory = saved
   goto candidate

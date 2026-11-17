@@ -28,9 +28,7 @@ fn avi_odml(src, extent) -> type count tag base
     guard width == 2
     size = 8
     goto fits
-  guard kind == 0
-  guard width == 4
-  guard off == 0
+  guard kind == 0, width == 4, off == 0
   size = 16
   fits:
   size = n *% size +% 24
@@ -40,31 +38,26 @@ fn avi_odml(src, extent) -> type count tag base
 fn avi_leaf(src, base) -> header size key
   read src[0] u32le(offset, len)
   pos = base +% offset
-  guard base <= pos
-  guard 8 <= pos
+  guard base <= pos, 8 <= pos
   header = pos -% 8
   size = len & 0x7fffffff
   key = (len >> 31) ^ 1
 
 fn avi_super(src) -> pos span duration
   read src[0] u64le(at) u32le(len, n)
-  guard 32 <= len
-  guard at <= 0x7fffffffffffffff
+  guard 32 <= len, at <= 0x7fffffffffffffff
   return at, len, n
 
 fn avi_write_chunk(dst, tag size) -> written
   n = dst.len
-  guard 8 <= n
-  guard size <= 0xffffffff
+  guard 8 <= n, size <= 0xffffffff
   write dst[0] u32be(tag) u32le(size)
   written = 8
 
 fn avi_write_idx1(dst, tag key pos size) -> written
   let track kind
   track, kind = avi_stream_tag(tag)?
-  guard key <= 1
-  guard pos <= 0xffffffff
-  guard size <= 0xffffffff
+  guard key <= 1, pos <= 0xffffffff, size <= 0xffffffff
   n = dst.len
   guard 16 <= n
   flag = key <<% 4
@@ -73,10 +66,7 @@ fn avi_write_idx1(dst, tag key pos size) -> written
 
 fn avi_write_leaf(dst, offset size key) -> written
   n = dst.len
-  guard 8 <= n
-  guard offset <= 0xffffffff
-  guard size <= 0x7fffffff
-  guard key <= 1
+  guard 8 <= n, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
   flags = key ^ 1
   flags <<%= 31
   flags +%= size
@@ -85,11 +75,7 @@ fn avi_write_leaf(dst, offset size key) -> written
 
 fn avi_write_super(dst, offset span ticks) -> written
   n = dst.len
-  guard 16 <= n
-  guard offset <= 0x7fffffffffffffff
-  guard 32 <= span
-  guard span <= 0xffffffff
-  guard ticks <= 0xffffffff
+  guard 16 <= n, offset <= 0x7fffffffffffffff, 32 <= span, span <= 0xffffffff, ticks <= 0xffffffff
   write dst[0] u64le(offset) u32le(span, ticks)
   written = 16
 
@@ -102,8 +88,7 @@ fn avi_write_odml(dst, type count tag base) -> written
   if type == 1
     width = 2
     goto emit
-  guard type == 0
-  guard base == 0
+  guard type == 0, base == 0
   width = 4
   emit:
   dst.u16le[0] = width
@@ -115,10 +100,7 @@ fn avi_write_odml(dst, type count tag base) -> written
 # Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
 fn avi_main_values(dst, bytes_per_second seekable frames) -> written
   n = dst.len
-  guard 56 <= n
-  guard bytes_per_second <= 0x7fffffff
-  guard frames <= 0xffffffff
-  guard seekable <= 1
+  guard 56 <= n, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
   flags = seekable <<% 4
   flags +%= 0x900
   dst.u32le[4] = bytes_per_second
@@ -127,9 +109,7 @@ fn avi_main_values(dst, bytes_per_second seekable frames) -> written
 
 fn avi_stream_values(dst, kind seekable count largest) -> written
   n = dst.len
-  guard 56 <= n
-  guard count <= 0xffffffff
-  guard largest <= 0x7fffffff
+  guard 56 <= n, count <= 0xffffffff, largest <= 0x7fffffff
   if seekable == 1
     frames = count
     suggested = largest
@@ -149,9 +129,7 @@ fn avi_stream_values(dst, kind seekable count largest) -> written
 # and indexed packet lengths explain its occupied extent.
 fn avi_index_coverage(file last total) -> covered
   let rounded lower upper
-  guard file <= 0x7fffffffffffffff
-  guard last <= file
-  guard total <= file
+  guard file <= 0x7fffffffffffffff, last <= file, total <= file
   nine = 9
   ten = 10
   near = 5
@@ -160,17 +138,14 @@ fn avi_index_coverage(file last total) -> covered
   near = 0
   invoke av_rescale_rnd(total, nine, ten, near, upper) ?
   invoke av_rescale_rnd(last, nine, ten, near, lower) ?
-  guard upper <= last else no
-  guard lower <= total else no
+  guard upper <= last, lower <= total else no
   return 1
   no:
   covered = 0
 
 fn avi_index_bitrate(bytes first last scale rate) -> bitrate
   let value
-  guard first < last
-  guard 0 < scale
-  guard rate <= 0x7fffffff
+  guard first < last, 0 < scale, rate <= 0x7fffffff
   ticks = last -% first
   divmod(cap, rem, 0x7fffffffffffffff, scale) ?
   guard ticks <= cap

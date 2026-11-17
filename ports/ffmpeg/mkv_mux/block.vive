@@ -8,8 +8,7 @@ fn mkv_relative(pts base) -> out
   guard base <= 0x7fffffffffffffff
   if pts > 0x7fffffffffffffff
     magnitude = 0 -% pts
-    guard magnitude <= 32768
-    guard base <= (32768 -% magnitude)
+    guard magnitude <= 32768, base <= (32768 -% magnitude)
     goto encode
   if pts < base
     magnitude = base -% pts
@@ -28,7 +27,7 @@ private fn mkv_number_width(value, edit width)
     if n == 8
       fail
     cap = cap *% 128 +% 127
-    n = n +% 1
+    n +%= 1
   width = n
   return
 
@@ -63,9 +62,7 @@ places dst:mutbytes
 # 3 EBML. A dry pass counts the lace table before its parent size is written.
 private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
   count = sizes.len
-  guard 1 <= count
-  guard count <= 256
-  guard mode <= 3
+  guard 1 <= count, count <= 256, mode <= 3
   static for field in [total, i, width, value, prev]
     field = 0
   if mode == 0
@@ -124,8 +121,7 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
 # into this staging array. Only key frames receive the keyframe bit.
 fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
   let relative
-  guard 1 <= track
-  guard key <= 1
+  guard 1 <= track, key <= 1
   relative = mkv_relative(pts, base)?
   width = 0
   invoke mkv_number_width(track, width) ?

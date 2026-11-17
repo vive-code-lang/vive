@@ -33,8 +33,7 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   guard why == 0 else failed
   read_varint(input, edit pos, edit c, edit why)?
   guard why == 0 else failed
-  guard v == 0x12 else versioned
-  guard c == 0x20 else versioned
+  guard v == 0x12, c == 0x20 else versioned
   v = 0
   c = 0x70
   h = 0x12
@@ -51,8 +50,7 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   read_varint(input, edit pos, edit h, edit why)?
   guard why == 0 else invalid_multihash
   read_varint(input, edit pos, edit size, edit why)?
-  guard why == 0 else invalid_multihash
-  guard size <= 64 else invalid_multihash
+  guard why == 0, size <= 64 else invalid_multihash
   why = 5
   extent:
   remaining = input.len

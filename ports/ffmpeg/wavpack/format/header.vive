@@ -19,8 +19,7 @@ fn wv_file_probe(data) -> score
   guard 32 < size else absent
   invoke declared_block(data, payload) else absent
   bytes.read(version, data, 8, u16le) else absent
-  guard 0x402 <= version else absent
-  guard version <= 0x410 else absent
+  guard 0x402 <= version, version <= 0x410 else absent
   return 100
   absent:
   score = 0
@@ -94,20 +93,16 @@ fn wv_file_parameters(data, body first flags, edit prev_rate prev_count prev_mas
   invoke wv_file_needs_metadata(flags, prev_count, needed) ?
   guard needed != 0 else resolve
   read_metadata(data, body, edit rate, edit factor, edit count, edit mask)?
-  guard 0 < rate
-  guard (rate *% factor) < 0x7fffffff
+  guard 0 < rate, (rate *% factor) < 0x7fffffff
   resolve:
   requested = rate *% factor
-  select.eq(prev_depth, prev_depth, 0, depth, prev_depth)
-  select.eq(prev_count, prev_count, 0, count, prev_count)
-  select.eq(prev_mask, prev_mask, 0, mask, prev_mask)
-  select.eq(prev_rate, prev_rate, 0, requested, prev_rate)
+  static for (source, target) in [(prev_depth, depth), (prev_count, count), (prev_mask, mask), (prev_rate, requested)]
+    select.eq(source, source, 0, target, source)
   guard flags != 0 else commit
   guard depth == prev_depth
   if multi == 0x1800
     guard count == prev_count
-  guard rate != 0 else commit
-  guard dsd == 0 else commit
+  guard rate != 0, dsd == 0 else commit
   guard requested == prev_rate
   commit:
   return prev_rate, prev_count, prev_mask, prev_depth

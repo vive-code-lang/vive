@@ -23,8 +23,7 @@ private fn ogg_crc(src, end) -> sum
   crc = 0
   p = 0
   while p != end
-    guard p >= 22 else load
-    guard p < 26 else load
+    guard p >= 22, p < 26 else load
     octet = 0
     goto fold
     load:
@@ -101,9 +100,7 @@ fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segm
   let skipped required extent
   skipped = ogg_sync(src)?
   if skipped != 0
-    guard strict == 0
-    guard scanned <= 65306
-    guard skipped <= (65306 -% scanned)
+    guard strict == 0, scanned <= 65306, skipped <= (65306 -% scanned)
     examined = scanned +% skipped
     skip = skipped
     need = 0
@@ -141,8 +138,7 @@ fn ogg_piece(src, idx pos last gp) -> next bytes complete stamp
   room = cap -% pos
   invoke ogg_lace_span(src[27,n], idx, i, count, done) ?
   reported = 0xffffffffffffffff
-  guard done != 0 else output
-  guard i == last else output
+  guard done != 0, i == last else output
   reported = gp
   output:
   guard count <= room
@@ -158,19 +154,15 @@ fn ogg_stream_page(strict expected pending ended flags seq) -> next skip eos
   if strict != 0
     guard ended == 0
     if expected == 0xffffffffffffffff
-      guard bos == 2
-      guard seq == 0
-      guard cont == 0
+      guard bos == 2, seq == 0, cont == 0
       goto done
-    guard bos == 0
-    guard expected == seq
+    guard bos == 0, expected == seq
     if pending == 0
       guard cont == 0
       goto done
     guard cont == 1
     goto done
-  guard cont == 1 else done
-  guard pending == 0 else done
+  guard cont == 1, pending == 0 else done
   out = 1
   done:
   next = (seq +% 1) & 0xffffffff
@@ -181,11 +173,7 @@ fn ogg_stream_page(strict expected pending ended flags seq) -> next skip eos
 # continued page when exactly 65,025 bytes filled the preceding lacing table.
 fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next complete next_seq written
   n = src.len
-  guard pos <= n
-  guard serial <= 0xffffffff
-  guard seq <= 0xffffffff
-  guard bos <= 1
-  guard eos <= 1
+  guard pos <= n, serial <= 0xffffffff, seq <= 0xffffffff, bos <= 1, eos <= 1
   guard granule <= 0x7fffffffffffffff
   left = n -% pos
   if left >= 65025
@@ -237,11 +225,7 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
 fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next
   let crc
   cap = dst.len
-  guard total <= cap
-  guard count <= 255
-  guard (count +% 27) <= total
-  guard serial <= 0xffffffff
-  guard seq <= 0xffffffff
+  guard total <= cap, count <= 255, (count +% 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
   guard flags <= 7
   dst.u32le[0] = 0x5367674f
   dst[4] = 0

@@ -52,14 +52,9 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   first_end = 48
   pitch = 64
   guard path <= 2
-  n = history.len
-  guard 2048 <= n
-  n = dct.len
-  guard 128 <= n
-  n = win.len
-  guard 3072 <= n
-  n = pcm.len
-  guard 128 <= n
+  static for (source, offset) in [(history, 2048), (dct, 128), (win, 3072), (pcm, 128)]
+    n = source.len
+    guard offset <= n
   zero = 0
   if path == 0
     guard dither <= 0xffffffff
@@ -86,8 +81,7 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   fp.bits(b, out)
   first_ready:
   store_sample(pcm, zero, b)?
-  drop(a)
-  drop(b)
+  drop a, b
   i = 1
   repeat
     p = 16 +% i

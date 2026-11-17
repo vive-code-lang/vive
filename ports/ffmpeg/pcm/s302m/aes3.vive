@@ -8,11 +8,7 @@ places dst:mutbytes
 # A pair consists of two samples, each followed by four V/U/C/framing bits.
 private fn aes_shape(channels bits) -> pairs stride lane align
   divmod(pairCount, rem, channels, 2) ?
-  guard rem == 0
-  guard 0 < pairCount
-  guard pairCount <= 4
-  guard 16 <= bits
-  guard bits <= 24
+  guard rem == 0, 0 < pairCount, pairCount <= 4, 16 <= bits, bits <= 24
   divmod(pairWidth, rem, bits, 4) ?
   guard rem == 0
   pairWidth +%= 1
@@ -168,8 +164,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
       invoke get_native(src, at, .., field) ?
     packed = second <<% shift
     packed ^= first
-    drop(first)
-    drop(second)
+    drop first, second
     packed ^= mark
     invoke put_pair(dst, written, stride, packed) ?
     left -%= 1
@@ -187,8 +182,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
 private fn scan_burst(bits first second, edit quiet state kind)
   if state != 1
     guard state == 0 else done
-    guard first == 0 else nonzero
-    guard second == 0 else nonzero
+    guard first == 0, second == 0 else nonzero
     quiet +%= 1
     return
     nonzero:
@@ -205,8 +199,7 @@ private fn scan_burst(bits first second, edit quiet state kind)
     a = 0x96f872
     b = 0xa54e1f
     match:
-    guard first == a else done
-    guard second == b else done
+    guard first == a, second == b else done
     state = 1
     return
   kind = first >>% (bits -% 16)

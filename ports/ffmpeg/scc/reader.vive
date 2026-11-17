@@ -37,8 +37,7 @@ fn scc_read_header(job)
   invoke stream(job, 1000) ?
   poll:
   invoke line(job, pos, n) ?
-  guard (n >> 63) == 0 else short
-  guard 13 < n else short
+  guard (n >> 63) == 0, 13 < n else short
   invoke time(job, n, last, valid, stamp, delta) ?
   guard valid == 1 else unmatched
   if have == 1
@@ -66,7 +65,6 @@ fn scc_read_header(job)
   if flag == 0
     drop(flag)
     again:
-    drop(pos)
-    drop(n)
+    drop pos, n
     goto poll
   invoke finalize(job) ?

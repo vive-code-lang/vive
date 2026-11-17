@@ -49,7 +49,7 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
     i +%= 1
     scan[i] = residual
     magnitude = 256 -% residual
-    select.lt(magnitude, residual, magnitude, residual, magnitude)
+    magnitude = min(residual, magnitude)
     cost +%= magnitude
   until i >= n
   score = cost
@@ -67,7 +67,7 @@ fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
   repeat
     cost = png_encode_filter(row, prior, scan, trial, bpp)?
     select.lt(best, cost, minimum, trial, best)
-    select.lt(minimum, cost, minimum, cost, minimum)
+    minimum = min(cost, minimum)
     drop(cost)
     trial +%= 1
   until trial >= 5

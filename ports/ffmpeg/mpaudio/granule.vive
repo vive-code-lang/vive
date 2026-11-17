@@ -41,8 +41,7 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
   let term pre words emitted
   raw = packet.u32be[0]
   invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?
-  guard layer == 3
-  guard missing <= 511
+  guard layer == 3, missing <= 511
   select.eq(groups, lsf, 0, 2, 1)
   count = groups *% channels
   need = count *% 32

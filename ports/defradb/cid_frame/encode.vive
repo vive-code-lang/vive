@@ -4,8 +4,8 @@ private fn count_varint(value, edit size)
   rest = value >> 7
   count = size +% 1
   while rest != 0
-    count = count +% 1
-    rest = rest >> 7
+    count +%= 1
+    rest >>= 7
   size = count
   return
 
@@ -30,10 +30,7 @@ fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
   capacity = output.len
   at = 0
   if version == 0
-    guard codec == 0x70
-    guard hash == 0x12
-    guard size == 32
-    guard 34 <= capacity
+    guard codec == 0x70, hash == 0x12, size == 32, 34 <= capacity
     goto multihash
   guard version == 1
   need = size +% 2

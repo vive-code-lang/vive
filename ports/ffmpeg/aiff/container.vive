@@ -13,9 +13,7 @@ places: word
 
 fn aiff_pcm(codec channels) -> bits align tag
   let n t
-  guard 1 <= channels
-  guard channels <= 8
-  guard 1 <= codec
+  guard 1 <= channels, channels <= 8, 1 <= codec
   i = codec -% 1
   invoke aiff_bits(i, =>, n) ?
   invoke aiff_tags(i, =>, t) ?
@@ -80,17 +78,14 @@ fn aiff_chunk(src, left) -> action size pad next
 # a zero rate at the top of the significand range, which it refuses.
 private fn aiff_rate(src) -> rate
   read src[8] u16be(exponent) u64be(mantissa)
-  guard 16383 <= exponent
-  guard exponent <= 16413
-  guard 0x8000000000000000 <= mantissa
+  guard 16383 <= exponent, exponent <= 16413, 0x8000000000000000 <= mantissa
   shift = 16446 -% exponent
   bit = shift -% 1
   value = 1
   bit = value <<% bit
   mantissa +%= bit
   value = mantissa >>% shift
-  guard 1 <= value
-  guard value <= 0x7fffffff
+  guard 1 <= value, value <= 0x7fffffff
   rate = value
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
@@ -107,8 +102,7 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
     name = src[22]
     name +%= 23
     guard name <= size
-  guard id != 0x4e4f4e45 else integer
-  guard id != 0x74776f73 else integer
+  guard id != 0x4e4f4e45, id != 0x74776f73 else integer
   if id == 0x736f7774
     code = 5
     goto exact
@@ -131,8 +125,7 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
   guard rounded == depth
   goto publish
   integer:
-  guard 1 <= depth
-  guard depth <= 32
+  guard 1 <= depth, depth <= 32
   code = depth +% 7 >> 3
   rounded, align, default_tag = aiff_pcm(code, ch)?
   publish:
@@ -149,8 +142,7 @@ fn aiff_sound(src, size) -> skip length
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
 fn aiff_extent(bytes align frames) -> duration
   divmod(count, tail, bytes, align) ?
-  guard tail == 0
-  guard count == frames
+  guard tail == 0, count == frames
   duration = count
 
 fn aiff_packet(extent offset align) -> bytes pts duration

@@ -9,29 +9,14 @@ places: word
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
 private fn record_action(mode op, response:bytes) -> action
-  guard mode != 0 else answer
-  guard mode != 4 else answer
+  guard mode != 0, mode != 4 else answer
   bytes.read(reason, response, 0, u16be) else failed
   guard reason == 0 else not_mutation
-  guard op != 1 else mutation
-  guard op != 3 else mutation
-  guard op != 4 else mutation
-  guard op != 6 else mutation
-  guard op != 7 else mutation
-  guard op != 8 else mutation
-  guard op != 9 else mutation
-  guard op != 11 else mutation
-  guard op != 12 else mutation
-  guard op != 14 else mutation
-  guard op != 15 else mutation
-  guard op != 17 else mutation
-  guard op != 18 else mutation
-  guard op != 20 else mutation
-  guard op != 24 else mutation
+  guard op != 1, op != 3, op != 4, op != 6, op != 7, op != 8, op != 9, op != 11, op != 12, op != 14 else mutation
+  guard op != 15, op != 17, op != 18, op != 20, op != 24 else mutation
   guard op == 25 else not_mutation
   mutation:
-  guard mode != 1 else replayed
-  guard mode != 3 else replayed
+  guard mode != 1, mode != 3 else replayed
   return 2
   not_mutation:
   guard mode != 1 else bad
@@ -119,8 +104,7 @@ fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scra
 # Framed clients use reason 7 for both absent and deleted point mutations.
 private fn frame_point_status(body:bytes, out:mutbytes)
   bytes.read(command, body, 0, u16be) else done
-  guard command != 0x0114 else retired
-  guard command != 0x0118 else retired
+  guard command != 0x0114, command != 0x0118 else retired
   guard command == 0x0119 else done
   retired:
   reason = out.u16be[0]

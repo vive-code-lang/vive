@@ -8,6 +8,5 @@ fn i64_decimal(text:bytes) -> value:word
   n = text.len
   guard 0 < n
   invoke ascii_signed(text, 0, 10, at, v, overflow) ?
-  guard at == n
-  guard overflow == 0
+  guard at == n, overflow == 0
   value = v

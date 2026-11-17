@@ -11,10 +11,8 @@ fn list_init<T>(?list:LinkedList<T>, capacity) -> list
   words = capacity +% capacity
   owner.new(links, words) else refused
   slots.init(entries, capacity) else clear
-  first = 0
-  last = 0
-  top = 0
-  free = 0
+  static for source in [first, last, top, free]
+    source = 0
   pack(list, ..)
   return
   clear:
@@ -58,8 +56,8 @@ private fn list_storage<T>(edit entries, edit links, capacity)
   guard capacity <= 9223372036854775807
   if cap <= 4611686018427387903
     next = cap +% cap
-    select.lt(next, next, 4, 4, next)
-    select.lt(next, next, capacity, capacity, next)
+    next = max(next, 4)
+    next = max(next, capacity)
     goto allocate
   next = capacity
   allocate:
@@ -361,7 +359,7 @@ fn list_split_off<T>(edit list, at) -> suffix:LinkedList<T>
   invoke list_len(list, n) else refused
   guard at <= n else refused
   tail = n -% at
-  select.lt(count, at, tail, at, tail)
+  count = min(at, tail)
   invoke list_init(suffix, count) else refused
   if at < tail
     reverse = 0

@@ -164,8 +164,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   i = 0
   previous = 8
   next:
-  guard i < alphabet else finish
-  guard 0 < tokens else finish
+  guard i < alphabet, 0 < tokens else finish
   tokens -%= 1
   symbol = webp_symbol(src, edit pos, code)?
   if symbol < 16
@@ -212,8 +211,7 @@ fn webp_bank_info(bits) -> green bank
 # Build each prefix group once, preserving the bit position of its first pixel.
 fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   let gsize bank
-  guard 0 < groups
-  guard groups <= 65536
+  guard 0 < groups, groups <= 65536
   gsize, bank = webp_bank_info(bits)?
   needed = groups *% bank
   cap = trees.len

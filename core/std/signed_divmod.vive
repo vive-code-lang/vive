@@ -11,7 +11,6 @@ fn signed_divmod(a b:word) -> quotient remainder:word
   select.eq(d, b_sign, 0, b, neg)
   divmod(q, r, n, d) ?
   q_sign = a_sign ^ b_sign
-  neg = 0 -% q
-  select.eq(quotient, q_sign, 0, q, neg)
-  neg = 0 -% r
-  select.eq(remainder, a_sign, 0, r, neg)
+  static for (source, target, value) in [(q, quotient, q_sign), (r, remainder, a_sign)]
+    neg = 0 -% source
+    select.eq(target, value, 0, source, neg)

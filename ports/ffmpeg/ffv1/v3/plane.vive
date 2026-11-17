@@ -63,13 +63,11 @@ private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit b
 # planes. start is the first byte in this slice; stride spans the whole picture.
 fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbytes, edit row top older:mutbytes, w h, edit start, stride bits coder write, edit pos, stop) -> end
   let last next syms
-  guard 0 < w
-  guard 0 < h
+  guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   if bits != 8
-    guard 9 <= bits
-    guard bits <= 16
+    guard 9 <= bits, bits <= 16
     step = 2
     goto setup
   step = 1

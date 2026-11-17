@@ -1,8 +1,15 @@
 # Specification changes
 
+## Draft 225 / contract 237 — combine independent admission additions
+
+This edition preserves both parallel draft223/contract235 changes: exact owning-provider aliases and byte-pattern/ordered-guard support. Draft224 belongs to the concurrent lexical-arithmetic workstream and is not claimed by this integration. Alias runtime stays qualified at fe3a44bec, independently from later byte-pattern source.
+
 ## Draft 223 / contract 235 — exact owning-provider aliases
 
 S-MODULE-014 admits a zero-binding forwarding declaration to an immediate public explicit provider with an existing stored owning outcome. It copies the exact checked contract and retains the one ordinary take-owner/scalar-extra gate. Bound arguments, authored-helper targets/chains and incoming owning outcomes remain excluded. Core uses the same calls, exit masks, variants and finalizers; no instruction, ABI, grant or native proof changes. Alias-specific qualification remains separate from earlier explicit-helper receipts.
+## Draft 223 / contract 235 — byte-pattern matches and ordered guards
+
+S-FRAME-001 accepts exact byte-string arms over a borrowed byte view and ordered predicates that share a guard exit. VC-007 provides equality over byte views with the same read-only effects as word-slice equality.
 
 ## Draft 222 / contract 234 — structured conditions over operation outcomes
 
@@ -4231,3 +4238,4 @@ Interface review at `7230f2f19065ad46ce45651498702a74c56b9204`: Review packed re
 Interface review at `3396ae2166b1be2bc7370b32a963152a40025a3c`: Review direct structured operation outcomes and ordered independent scalar publication
 
 Interface review at `a1f9720ad95a0e1b335f22746eb8922499cd9bdb`: Reviewed zero-binding immediate public owning-provider aliases in Resolve.Contracts; existing exact S-MODULE-014 custody, types, finalizers and Core ABI remain unchanged
+Interface review at `d052ab0c859ab746b21cbe3458363762ab876ebe`: Review checked byte-view equality, exact quoted pattern matches and ordered guards.

@@ -84,12 +84,9 @@ private fn positive_rescale(a b c mode) -> out
 
 fn av_rescale_rnd(a b c rnd) -> out
   let scaled
-  guard c != 0 else invalid
-  guard c <= 9223372036854775807 else invalid
-  guard b <= 9223372036854775807 else invalid
+  guard c != 0, c <= 9223372036854775807, b <= 9223372036854775807 else invalid
   mode = rnd & 4294959103
-  guard mode <= 5 else invalid
-  guard mode != 4 else invalid
+  guard mode <= 5, mode != 4 else invalid
   guard (rnd & 8192) != 0 else sign
   guard a != 9223372036854775808 else unchanged
   guard a == 9223372036854775807 else sign
@@ -126,10 +123,7 @@ fn av_compare_ts(ta an ad tb bn bd) -> out
   a, b = factors(an, ad, bn, bd)?
   invoke magnitude(ta, x) ?
   invoke magnitude(tb, y) ?
-  guard x <= 2147483647 else scaled
-  guard y <= 2147483647 else scaled
-  guard a <= 2147483647 else scaled
-  guard b <= 2147483647 else scaled
+  guard x <= 2147483647, y <= 2147483647, a <= 2147483647, b <= 2147483647 else scaled
   x = ta *% a
   y = tb *% b
   guard x != y else equal
@@ -197,9 +191,7 @@ fn av_add_stable(tn td ts inum iden inc) -> out
     near = 5
     old = av_rescale_q_rnd(ts, tn, td, n, d, near)?
     oldTs = av_rescale_q_rnd(old, n, d, tn, td, near)?
-    guard old != 9223372036854775807 else unchanged
-    guard old != 9223372036854775808 else unchanged
-    guard oldTs != 9223372036854775808 else unchanged
+    guard old != 9223372036854775807, old != 9223372036854775808, oldTs != 9223372036854775808 else unchanged
     old +%= 1
     next = av_rescale_q_rnd(old, n, d, tn, td, near)?
     invoke signed_sub(ts, oldTs, offset) ?

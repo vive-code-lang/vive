@@ -19,8 +19,7 @@ private fn score_sample(plane:bytes, at big limit, edit sum) -> prune
   rounded = (value >> 9) +% value
   cost = wv_log2_scaled(rounded, bits)?
   sum = sum +% cost & 0xffffffff
-  guard rounded >= 256 else keep
-  guard limit != 0 else keep
+  guard rounded >= 256, limit != 0 else keep
   guard cost < limit else stop
   keep:
   return 0

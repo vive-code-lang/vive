@@ -32,8 +32,7 @@ fn mp3_large_value(shifts mantissas:bytes, mag exponent big) -> out
 # The truncated spectral cleanup paths still produce exact integer zero.
 fn mp3_requant_fixed(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big) -> written
   let doneBytes
-  guard pairs <= 288
-  guard big <= 1
+  guard pairs <= 288, big <= 1
   static for field in [quant, exponents]
     n = field.len
     guard 1152 <= n

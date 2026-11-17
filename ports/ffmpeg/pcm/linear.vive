@@ -5,7 +5,7 @@ places: word
 # FFmpeg uses native U8, S16, S32 and S64 frame lanes. The wire sign bit
 # toggles only when the packet and frame use different signedness.
 private fn bits(edit sample, bias)
-  sample = sample ^ bias
+  sample ^= bias
 
 # A 24-bit sample occupies the high three bytes of its native S32 frame lane.
 private fn unpack24(edit sample, bias)

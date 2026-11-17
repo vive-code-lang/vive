@@ -5,8 +5,7 @@ places src:bytes
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
 fn bits_peek_u8(src, pos width) -> value ! value
-  guard 0 < width else missing
-  guard width <= 8 else missing
+  guard 0 < width, width <= 8 else missing
   at = pos >> 3
   offset = pos & 7
   if width == 1
@@ -52,7 +51,7 @@ fn bits_read: bits_signature
     n = src.len
     guard 8 <= n else fallback
     room = n -% 8
-    select.lt(at, room, at, room, at)
+    at = min(room, at)
     shift = at <<% 3
     bit = pos -% shift
     room = width +% bit
@@ -102,8 +101,7 @@ fn bits_read: bits_signature
 # padding or another field. Refusal preserves the bit cursor, including when
 # the supplied physical view ends before the logical limit.
 fn bits_read_bounded(src, edit pos, limit width) -> value
-  guard pos <= limit
-  guard width <= (limit -% pos)
+  guard pos <= limit, width <= (limit -% pos)
   value = bits_read(src, edit pos, width)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.

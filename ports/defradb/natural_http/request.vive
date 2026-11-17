@@ -35,9 +35,7 @@ private fn http_word(text, first width fold) -> same
     ch = text[i]
     expected = first +% i
     invoke http_words(expected) ?
-    guard fold != 0 else compare
-    guard 65 <= ch else compare
-    guard ch <= 90 else compare
+    guard fold != 0, 65 <= ch, ch <= 90 else compare
     ch +%= 32
     compare:
     guard ch == expected else different
@@ -54,8 +52,7 @@ private fn http_head_end(wire) -> end
   scan:
   lf = byte_find(wire, start, 10)?
   guard lf < size else incomplete
-  guard lf < 8192
-  guard start < lf
+  guard lf < 8192, start < lf
   cr = lf -% 1
   ch = wire[cr]
   guard ch == 13
@@ -70,30 +67,12 @@ private fn http_head_end(wire) -> end
   end = 0
 
 private fn http_method(text) -> method
-  let same
-  width = text.len
-  if width != 4
-    guard width != 3 else get
-    guard width == 5 -> patch, delete
-  start = 0
-  op = 1
-  goto check
-  get:
-  start = 4
-  op = 2
-  goto check
-  patch:
-  start = 7
-  op = 3
-  goto check
-  delete:
-  guard width == 6
-  start = 12
-  op = 4
-  check:
-  same = http_word(text, start, width, 0)?
-  guard same == 1
-  method = op
+  match text
+    "POST" => 1
+    "GET" => 2
+    "PATCH" => 3
+    "DELETE" => 4
+    _ => fail
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
 private fn http_route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
@@ -166,8 +145,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   invoke docid_text_valid(line[id,40]) ?
   end = id +% 40
   guard end != tail else suffix
-  guard v1 == 1
-  guard op == 2
+  guard v1 == 1, op == 2
   drop(same)
   invoke http_word(line[end,18], 116, 18, 0, same) ?
   guard same == 1
@@ -180,16 +158,11 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
 private fn http_token_byte(ch)
-  guard ((ch | 32) -% 97) >= 26 else yes
-  guard (ch -% 48) >= 10 else yes
-  guard ch != 33 else yes
+  guard ((ch | 32) -% 97) >= 26, (ch -% 48) >= 10, ch != 33 else yes
   guard 35 <= ch else star
   guard ch > 39 else yes
   star:
-  guard ch != 42 else yes
-  guard ch != 43 else yes
-  guard ch != 45 else yes
-  guard ch != 46 else yes
+  guard ch != 42, ch != 43, ch != 45, ch != 46 else yes
   guard 94 <= ch else bar
   guard ch > 96 else yes
   bar:
@@ -202,8 +175,7 @@ private fn http_field(line) -> colon value_at value_len
   let split
   size = line.len
   split = byte_find(line, 0, 58)?
-  guard 0 < split
-  guard split < size
+  guard 0 < split, split < size
   i = 0
   while i < split
     ch = line[i]
@@ -253,8 +225,7 @@ private fn http_host(host:bytes)
   ch = host[pos]
   guard ch != 58 else finish_name
   if ch == 46
-    guard 0 < label
-    guard dash == 0
+    guard 0 < label, dash == 0
     label = 0
     pos +%= 1
     goto scan
@@ -271,9 +242,7 @@ private fn http_host(host:bytes)
   pos +%= 1
   goto scan
   finish_name:
-  guard 0 < pos
-  guard pos <= 254
-  guard dash == 0
+  guard 0 < pos, pos <= 254, dash == 0
   optional_port:
   if pos != size
     ch = host[pos]
@@ -312,8 +281,7 @@ private fn http_body_length(header:bytes, start method) -> length
       guard next == count
       body = n
       has_length = 1
-      drop(next)
-      drop(n)
+      drop next, n
       goto known
     guard name == 17 else advance
     invoke http_word(header[at,name], 70, 17, 1, same) ?
@@ -384,8 +352,7 @@ private fn http_query_octet(text, at) -> next value
       ch = 32
       goto plain
     guard 32 < ch
-    guard ch != 127 else invalid
-    guard ch != 38 else invalid
+    guard ch != 127, ch != 38 else invalid
     guard ch == 59 else plain
     invalid:
     fail
@@ -423,8 +390,7 @@ private fn catalog_word(encoded:bytes, start width) -> same
     guard value == expected else different
     i = next
     j +%= 1
-    drop(next)
-    drop(value)
+    drop next, value
   return j == width
   different:
   same = 0
@@ -443,8 +409,7 @@ private fn catalog_bool(text) -> value
     bits |= octet
     used +%= 1
     pos = next
-    drop(next)
-    drop(octet)
+    drop next, octet
   if used == 1
     guard bits != 49 else yes
     guard bits != 48 else no
@@ -453,13 +418,11 @@ private fn catalog_bool(text) -> value
     guard bits == 102
     goto no
   if used == 4
-    guard bits != 0x74727565 else yes
-    guard bits != 0x54727565 else yes
+    guard bits != 0x74727565, bits != 0x54727565 else yes
     guard bits == 0x54525545
     goto yes
   guard used == 5
-  guard bits != 0x66616c7365 else no
-  guard bits != 0x46616c7365 else no
+  guard bits != 0x66616c7365, bits != 0x46616c7365 else no
   guard bits == 0x46414c5345
   no:
   return 0
@@ -522,16 +485,14 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
       goto advance
     drop(same)
     invoke catalog_word(line[at,key], 26, 13, same) ?
-    guard same == 1 else advance
-    guard collection == 0 else advance
+    guard same == 1, collection == 0 else advance
     collection = value_at
     collection_size = value_size
     advance:
     drop(same)
     skip_pair:
     at = end +% 1
-    drop(pair)
-    drop(key)
+    drop pair, key
   return 6, found, length, include, version, version_size, collection, collection_size
 
 private fn http_query_valid(text)
@@ -541,8 +502,7 @@ private fn http_query_valid(text)
   while pos < size
     next, value = http_query_octet(text, pos)?
     pos = next
-    drop(next)
-    drop(value)
+    drop next, value
 
 fn natural_http_query_name(text, out:mutbytes) -> written
   let next value
@@ -554,8 +514,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
     out[i] = value
     i +%= 1
     pos = next
-    drop(next)
-    drop(value)
+    drop next, value
   written = i
 
 # Point document paths use the stock route and the collection in that path.
@@ -605,8 +564,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   selector = 0
   count = 0
   if op == 1
-    guard v1 == 1
-    guard pos == tail
+    guard v1 == 1, pos == tail
     code = 8
     goto result
   guard op == 2

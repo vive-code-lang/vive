@@ -4,8 +4,7 @@ places: word
 # of nine fixed-point units builds an unscaled filter.
 fn sws_resize_step(src dst) -> step
   value = (src *% 65536 +% (dst >> 1)) / dst
-  guard 10 <= value
-  guard value <= 0x7fffffff
+  guard 10 <= value, value <= 0x7fffffff
   if value in 65527..65546 return 65536
   return value
 
@@ -13,8 +12,8 @@ fn sws_resize_step(src dst) -> step
 private fn weight_abs(edit v)
   let sign
   sar(sign, v, 63, 64)
-  v = v ^ sign
-  v = v -% sign
+  v ^= sign
+  v -%= sign
 
 private fn weight_div(v den) -> result
   let n d sign unused q
@@ -25,7 +24,7 @@ private fn weight_div(v den) -> result
   invoke weight_abs(n) ?
   invoke weight_abs(d) ?
   divmod(q, unused, n, d) ?
-  q = q ^ sign
+  q ^= sign
   result = q -% sign
 
 # Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
@@ -39,23 +38,23 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
   cubic:
   guard distance < 0x80000000 else zero
   dd = distance *% distance
-  dd = dd >> 30
+  dd >>= 30
   ddd = dd *% distance
-  ddd = ddd >> 30
+  ddd >>= 30
   guard distance < 0x40000000 else outer
   a = 140928618 *% ddd
   b = 241591914 *% dd
-  a = a -% b
-  a = a +% 0x180000000000000
+  a -%= b
+  a +%= 0x180000000000000
   goto rescale
   outer:
   a = 301989870 *% dd
   b = 60397974 *% ddd
-  a = a -% b
+  a -%= b
   b = 483183792 *% distance
-  a = a -% b
+  a -%= b
   b = 241591896 <<% 30
-  a = a +% b
+  a +%= b
   rescale:
   invoke weight_div(a, scale, result) ?
   out = result
@@ -268,8 +267,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   scale = 1
   scale_loop:
   tmp = scale <<% 1
-  guard tmp <= ratio else scaled
-  guard tmp <= 256 else scaled
+  guard tmp <= ratio, tmp <= 256 else scaled
   scale = tmp
   goto scale_loop
   scaled:

@@ -94,8 +94,7 @@ fn gif_mux_duration(previous next timed final final_delay duration retained) -> 
     invoke i64_saturating_sub(next, previous, delta) ?
     invoke i64_clamp(delta, 0, 65535, bounded) ?
     return bounded
-  guard final != 0 else packet
-  guard final_delay != 0xffffffffffffffff else packet
+  guard final != 0, final_delay != 0xffffffffffffffff else packet
   return final_delay
   packet:
   select.eq(delta, duration, 0, retained, duration)
@@ -103,6 +102,5 @@ fn gif_mux_duration(previous next timed final final_delay duration retained) -> 
 
 fn gif_mux_loop(dst:mutbytes, repeats)
   n = dst.len
-  guard 19 <= n
-  guard repeats <= 65535
+  guard 19 <= n, repeats <= 65535
   write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

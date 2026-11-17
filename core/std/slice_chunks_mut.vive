@@ -58,7 +58,7 @@ private fn next_chunk(edit bounds:ChunkBounds, back) -> start size
   with edit bounds as front stop width short count reverse
     if count != 0
       span = stop -% front
-      select.lt(size, span, width, span, width)
+      size = min(span, width)
       if back != 0
         select.eq(size, short, 0, size, short)
       right = reverse ^ back
@@ -103,8 +103,7 @@ fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
   bounds = &iter.bounds
   field = &bounds.left
   ref.word(length, field)
-  drop(field)
-  drop(bounds)
+  drop field, bounds
 
 private fn visit_next_exact<P,T>(edit iter, back, edit state)
   with edit iter as chunks start size

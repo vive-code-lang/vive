@@ -11,8 +11,7 @@ fn ffv3_fill(dst, at size value)
   n = dst.len
   guard at <= n
   left = n -% at
-  guard size <= left
-  guard value <= 255
+  guard size <= left, value <= 255
   block = value *% 0x0101010101010101
   pos = at
   end = at +% size
@@ -43,9 +42,7 @@ fn ffv3_default_table(edit dst)
     p8 = p8 +% 0x80000000 >> 32
     next = last +% 1
     select.le(p8, p8, last, next, p8)
-    guard last != 0 else step
-    guard p8 <= 248 else step
-    guard last < 256 else step
+    guard last != 0, p8 <= 248, last < 256 else step
     idx = last +% 256
     dst[idx] = p8
     step:
@@ -79,9 +76,7 @@ fn ffv3_default_table(edit dst)
 
 fn ffv3_encoder_start(dst rc, start limit)
   n = dst.len
-  guard limit <= n
-  guard start <= limit
-  guard limit <= 0xffffffff
+  guard limit <= n, start <= limit, limit <= 0xffffffff
   n = rc.len
   guard 28 <= n
   write rc[0] u32le(0, 0xff00, start, 0xffffffff)
@@ -91,10 +86,7 @@ fn ffv3_encoder_start(dst rc, start limit)
 
 fn ffv3_decoder_start(src, rc, start limit)
   n = src.len
-  guard limit <= n
-  guard start <= limit
-  guard limit <= 0xffffffff
-  guard 2 <= (limit -% start)
+  guard limit <= n, start <= limit, limit <= 0xffffffff, 2 <= (limit -% start)
   n = rc.len
   guard 28 <= n
   low = src.u16be[start]
@@ -141,13 +133,10 @@ private fn ffv3_emit(edit dst, rc, edit low range)
   range <<%= 8
 
 fn ffv3_put_prob(edit dst rc, probability bit)
-  guard 0 < probability
-  guard probability <= 255
-  guard bit <= 1
+  guard 0 < probability, probability <= 255, bit <= 1
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
-  guard 0 < one
-  guard one < range
+  guard 0 < one, one < range
   range -%= one
   if bit != 0
     low +%= range
@@ -157,12 +146,10 @@ fn ffv3_put_prob(edit dst rc, probability bit)
   write rc[0] u32le(low, range)
 
 fn ffv3_get_prob(src, rc, probability) -> bit
-  guard 0 < probability
-  guard probability <= 255
+  guard 0 < probability, probability <= 255
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
-  guard 0 < one
-  guard one < range
+  guard 0 < one, one < range
   range -%= one
   if low < range
     found = 0

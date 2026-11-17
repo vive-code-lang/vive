@@ -15,7 +15,7 @@ fn sun_index_byte(dst, index value depth)
   pixel = index *% bits
   w = dst.len
   stop = pixel +% bits
-  select.lt(stop, stop, w, stop, w)
+  stop = min(stop, w)
   shift = 8
   while pixel != stop
     shift -%= depth
@@ -29,7 +29,7 @@ fn sun_literals(src, edit dst, col len expand)
   guard col < len else done
   n = src.len
   room = len -% col
-  select.lt(n, n, room, n, room)
+  n = min(n, room)
   if expand == 0
     invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?
     return
@@ -44,7 +44,7 @@ fn sun_literals(src, edit dst, col len expand)
 fn sun_repeats(edit dst, col len expand n value)
   guard col < len else done
   room = len -% col
-  select.lt(count, n, room, n, room)
+  count = min(n, room)
   if expand == 0
     byte_fill(edit dst, col, count, value)?
     return
@@ -74,7 +74,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
     if left == 0
       guard next < size
       other = size -% next
-      select.lt(limit, limit, other, limit, other)
+      limit = min(limit, other)
       invoke byte_find(src[next,limit], 0, 128, n) ?
       if n != 0
         invoke sun_literals(src[next,n], ..) ?
@@ -92,7 +92,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
       value = src[next]
       next +%= 1
       goto loop
-    select.lt(take, left, limit, left, limit)
+    take = min(left, limit)
     sun_repeats(edit dst, col, len, expand, take, value)?
     left -%= take
     col +%= take
@@ -101,8 +101,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
 fn sun_token(dst, at value run) -> next
   stage(results)
   next = at
-  guard 2 >= run else encoded
-  guard value != 128 else encoded
+  guard 2 >= run, value != 128 else encoded
   dst[next] = value
   next +%= 1
   guard run != 1 else done
@@ -178,18 +177,16 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
   select.lt(byte, i, len, i, last)
   byte = src[byte]
   if held != 0
-    guard saved == byte else emit
-    guard held < 256 else emit
+    guard saved == byte, held < 256 else emit
     guard i < len else count
     room = len -% i
     cap = 256 -% held
-    select.lt(cap, cap, room, cap, room)
+    cap = min(cap, room)
     guard cap >= 8 else count
     invoke byte_unequal_bounds(src[i,cap], saved, equal, after) ?
     held +%= equal
     i +%= equal
-    drop(equal)
-    drop(after)
+    drop equal, after
     goto loop
     emit:
     k = sun_token(dst, next, saved, held)?
@@ -202,8 +199,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
       invoke byte_copy_bulk(src[i,span], dst[next,span], copied) ?
       next +%= span
       i +%= span
-      drop(copied)
-      drop(span)
+      drop copied, span
       goto loop
     drop(span)
   saved = byte

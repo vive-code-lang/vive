@@ -20,8 +20,7 @@ fn updated_lww(version name data old_field:bytes, field_priority, edit field scr
 # Append one changed LWW field and a composite linking only that new field.
 fn document_update(version name:bytes, kind number, text old_field:bytes, field_priority, old_parent:bytes, document_priority, edit data field parent work:mutbytes) -> field_size parent_size
   let value_size size total
-  guard field_priority < 0xffffffffffffffff
-  guard document_priority < 0xffffffffffffffff
+  guard field_priority < 0xffffffffffffffff, document_priority < 0xffffffffffffffff
   width = old_field.len
   guard 0 < width
   invoke scalar_value(kind, number, text, data, value_size) ?

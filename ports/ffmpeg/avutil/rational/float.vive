@@ -21,8 +21,7 @@ private fn rat_floor(bits) -> result
     goto signed
   shift = 1075 -% exp
   whole = frac >>% shift
-  guard sign != 0 else signed
-  guard (whole <<% shift) != frac else signed
+  guard sign != 0, (whole <<% shift) != frac else signed
   whole +%= 1
   signed:
   if sign == 0
@@ -74,8 +73,8 @@ private fn rat_log2_32(raw) -> out
     high = x >> step
     if high != 0
       x = high
-      answer = answer + step
-    step = step >> 1
+      answer += step
+    step >>= 1
   return answer
 
 private fn rat_scale(n d shift) -> out

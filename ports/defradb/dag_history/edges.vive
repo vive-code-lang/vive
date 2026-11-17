@@ -62,13 +62,10 @@ private fn history_major(input, at wanted)
 private fn history_delta(input, at)
   let major count pos variant payload token value endpos
   major, count, pos = read_head(input, at)?
-  guard major == 5
-  guard count == 1
+  guard major == 5, count == 1
   variant, payload = history_key(input, pos)?
-  guard 4 <= variant
-  guard variant <= 6
-  drop(major)
-  drop(count)
+  guard 4 <= variant, variant <= 6
+  drop major, count
   major, count, cursor = read_head(input, payload)?
   guard major == 5
   seen = 0
@@ -93,9 +90,7 @@ private fn history_delta(input, at)
 private fn history_groups(input) -> heads links
   let major count token val endpos
   major, count, pos = read_head(input, 0)?
-  guard major == 5
-  guard 1 <= count
-  guard count <= 3
+  guard major == 5, 1 <= count, count <= 3
   seen_delta = 0
   head_pos = 0
   link_pos = 0
@@ -110,8 +105,7 @@ private fn history_groups(input) -> heads links
       guard head_pos == 0
       head_pos = val
       goto next
-    guard token == 3
-    guard link_pos == 0
+    guard token == 3, link_pos == 0
     link_pos = val
     next:
     endpos = item_end(input, val)?
@@ -134,8 +128,7 @@ private fn history_frame: history_frame_signature
 private fn named_history_frame: history_frame_signature
   let major count token val nextpos start
   major, count, pos = read_head(input, at)?
-  guard major == 5
-  guard count == 2
+  guard major == 5, count == 2
   found = 0
   while count != 0
     token, val = history_key(input, pos)?
@@ -171,8 +164,7 @@ private fn history_array(input, at named, output:mutbytes, writing cursor) -> ne
       output.u64le[written] = frame
     written +%= 8
     pos = after
-    drop(after)
-    drop(frame)
+    drop after, frame
     count -%= 1
   done:
   next = written

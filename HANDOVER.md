@@ -7,7 +7,7 @@ Private machine configuration and credentials never enter Git or release assets.
 
 ## Logical Surface migration
 
-Production at `3396ae216` uses 699,235 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 275,794 tokens. All paired procedures use logical declarations. Positioned and recovered values preserve the physical call ABI. The 33 affected suite workloads emitted identical worker machine text on both hosts. Scalar and transpose measurements also cover private procedures outside the suite. [Corpus](surface/design/token-syntax/README.md) · [Runtime and build measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
+Production at `2f14f5f89` uses 689,023 eligible Surface tokens, including the shared transpose module, against 846,883 in Core. The 2× target remains open by 265,582 tokens. All 682 roots admit. The 36 C workers covering 117 benchmark cases matched the preceding qualified exports. B-tree set ranges passed 5,760 Rust-oracle histories and 2,144 resource and refusal traces. Actual private HTTP dispatch and three request entry points were measured separately on M5 and Xeon. Matroska keeps its previously timed decoder. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#ordered-guards-owned-ranges-and-protocol-patterns)
 
 ## Production Surface procedures
 

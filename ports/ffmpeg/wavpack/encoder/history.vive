@@ -29,9 +29,7 @@ private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
 
 fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
   let value
-  guard count <= 16
-  guard 80 <= stride
-  guard stride <= 0xffffffff
+  guard count <= 16, 80 <= stride, stride <= 0xffffffff
   n = count *% stride
   extent = passes.len
   guard n <= extent

@@ -80,12 +80,10 @@ fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
   guard extra == 0 else five
   guard t != 0 else done
   five:
-  drop(t)
-  t = ffv1_quant(q, three, ll, left, big)?
-  group +%= t
-  drop(t)
-  t = ffv1_quant(q, four, tt, top, big)?
-  group +%= t
+  static for (source, target, value) in [(three, ll, left), (four, tt, top)]
+    drop(t)
+    t = ffv1_quant(q, source, target, value, big)?
+    group +%= t
   done:
   return mid, group
 
@@ -93,11 +91,8 @@ private fn ffv1_neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
   let ll left lt above rt
   i = x +% 1
   j = x +% 2
-  ll = ffv1_sample(row, x, cell, big)?
-  left = ffv1_sample(row, i, cell, big)?
-  lt = ffv1_sample(top, x, cell, big)?
-  above = ffv1_sample(top, i, cell, big)?
-  rt = ffv1_sample(top, j, cell, big)?
+  static for (source, target, value) in [(ll, row, x), (left, row, i), (lt, top, x), (above, top, i), (rt, top, j)]
+    source = ffv1_sample(target, value, cell, big)?
   prediction, ctx = ffv1_pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
@@ -178,8 +173,7 @@ private fn ffv1_write_bits(dst, pos value n) -> end
 
 private fn ffv1_read_bits(src, pos stop n) -> value end
   left = n
-  guard pos <= stop
-  guard left <= (stop -% pos)
+  guard pos <= stop, left <= (stop -% pos)
   cursor = pos
   acc = 0
   while left != 0
@@ -394,8 +388,7 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     read_symbol:
     result0 = ffv1_ctx_get(bank, ctx, big)?
     state = result0
-    drop(result0)
-    drop(n)
+    drop result0, n
     result0, n, result2 = ffv1_rice_get(src, pos, stop, bits, state)?
     diff = result0
     drop(result0)
@@ -404,8 +397,7 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     ffv1_ctx_set(bank, ctx, big, updated)?
     pos +%= n
     count +%= 1
-    guard adjust != 0 else apply
-    guard diff < 0x8000000000000000 else apply
+    guard adjust != 0, diff < 0x8000000000000000 else apply
     diff +%= 1
     apply:
     if sign != 0

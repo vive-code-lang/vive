@@ -23,8 +23,7 @@ fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
   pos +%= 1
   read:
   invoke ascii_uint(src, pos, max, end, digits, large) else empty
-  guard large == 0 else done
-  guard negative != 0 else done
+  guard large == 0, negative != 0 else done
   digits = 0 -% digits & max
   done:
   return end, digits, large

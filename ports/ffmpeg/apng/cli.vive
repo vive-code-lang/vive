@@ -18,8 +18,7 @@ fn apng_pipe_count(src) -> control frames
   chunk:
   invoke png_file_chunk(src, at, kind, size, data, next) ?
   if kind == 0x6163544c
-    guard actl == 0
-    guard size == 8
+    guard actl == 0, size == 8
     old = src.u32be[data]
     guard old == 0xffffffff
     start = at +% 4
@@ -36,9 +35,7 @@ fn apng_pipe_count(src) -> control frames
   drop kind, size, data, next
   goto chunk
   finish:
-  guard 0 < actl
-  guard 0 < count
-  guard count <= 0xffffffff
+  guard 0 < actl, 0 < count, count <= 0xffffffff
   return actl, count
 
 fn apng_pipe_fix(edit dst, control frames) -> written
@@ -63,8 +60,7 @@ fn apng_fraction(num den) -> out_num out_den
   divmod(q, rem, n, d) ?
   x = q *% c +% a
   y = q *% e +% b
-  guard x <= 65535 else bound
-  guard y <= 65535 else bound
+  guard x <= 65535, y <= 65535 else bound
   a = c
   b = e
   c = x
@@ -80,7 +76,7 @@ fn apng_fraction(num den) -> out_num out_den
   if e != 0
     z = 65535 -% b
     divmod(z, rem, z, e) ?
-    select.lt(k, z, k, z, k)
+    k = min(z, k)
   lhs = k *% e
   lhs <<%= 1
   lhs = (lhs +% b) *% d
@@ -95,10 +91,7 @@ fn apng_fraction(num den) -> out_num out_den
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
 fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   let unit p end base delta scale threshold frames prior at rem
-  guard 0 < fn
-  guard 0 < fd
-  guard mode <= 2
-  guard fd <= 0x7fffffff
+  guard 0 < fn, 0 < fd, mode <= 2, fd <= 0x7fffffff
   unit = fd *% 100000
   # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
   divmod(threshold, rem, 0x0fffffffffffffff, fn) ?
@@ -169,11 +162,11 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
 
 # The encoder flushes the median of the last three repeat counts.
 fn apng_schedule_tail(a b c available) -> count
-  select.lt(lo, a, b, a, b)
-  select.lt(hi, a, b, b, a)
-  select.lt(mid, c, lo, lo, c)
-  select.lt(mid, hi, mid, hi, mid)
-  select.lt(count, available, mid, available, mid)
+  lo = min(a, b)
+  hi = max(a, b)
+  mid = max(c, lo)
+  mid = min(hi, mid)
+  count = min(available, mid)
 
 # Advance repeated timestamps by one tick before recording the previous delay.
 fn apng_mux_interval(last next rate scale) -> stamp num den
@@ -242,8 +235,7 @@ fn apng_probe(src) -> found
   scan:
   invoke png_file_chunk(src, pos, kind, size, data, next) ?
   if kind != 0x6163544c
-    guard kind != 0x49444154
-    guard kind != 0x49454e44
+    guard kind != 0x49444154, kind != 0x49454e44
     pos = next
     drop kind, size, data, next
     goto scan
@@ -292,10 +284,6 @@ fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
   next = pts +% packet
 
 fn apng_frame_bytes(width height bits) -> size
-  guard 0 < width
-  guard 0 < height
-  guard width <= 0x4000000
-  guard height <= 0x4000000
-  guard width *% height <= 0x4000000
+  guard 0 < width, 0 < height, width <= 0x4000000, height <= 0x4000000, width *% height <= 0x4000000
   guard bits <= 48
   return ((width *% bits +% 7) >> 3) *% height

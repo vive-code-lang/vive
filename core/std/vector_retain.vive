@@ -15,8 +15,7 @@ places visit:VectorRetainVisit<T>
 fn vector_extract_if<T>(take vec, edit first, end) -> scan ! vec
   let cursor:compact<T>
   buffer.len(n, vec)
-  guard first <= end
-  guard end <= n
+  guard first <= end, end <= n
   left = end -% first
   compact.open(cursor, vec, first) ?
   pack(scan, ..)
@@ -37,8 +36,7 @@ fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
   cursor = &scan.cursor
   slice.open(first, cursor, 0, 1) else empty
   slice.get(item, first, 0) else release
-  drop(first)
-  drop(cursor)
+  drop first, cursor
   return
   release:
   drop(first)

@@ -8,15 +8,13 @@ places: word
 
 fn deque_range_mut<T>(take deq:Deque<T>, val start, val stop) -> iter:DequeIterMut<T> ! deq
   let n first end
-  guard start <= stop else invalid
+  guard start <= stop
   invoke deque_len(deq, n) ?
-  guard stop <= n else invalid
+  guard stop <= n
   first = start
   end = stop
   pack(iter, ..)
   return
-  invalid:
-  fail
 
 places iter:DequeIterMut<T>
 places held:DequeIterMutVisit<T>
@@ -48,7 +46,7 @@ private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
   select.eq(pos, reverse, 0, first, last)
   invoke deque_open(deq, pos, entry, item) else exhausted
   if reverse == 0
-    first = first +% 1
+    first +%= 1
     goto ready
   end = last
   ready:

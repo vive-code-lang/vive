@@ -128,8 +128,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   coeff.u16le[at] = magnitude
   nonzero = 1
   test_eob = 1
-  drop(bit)
-  drop(magnitude)
+  drop bit, magnitude
   n +%= 1
   goto position
   done:

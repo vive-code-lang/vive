@@ -52,7 +52,7 @@ private fn adts_pce(packet, start, edit dst) -> consumed side
   body_bits:
   left = endpos -% pos
   if left != 0
-    select.lt(width, left, 32, left, 32)
+    width = min(left, 32)
     pce_copy(packet, edit pos, edit dst, edit out, width)?
     goto body_bits
   pos = pos +% 7 & 0xfffffffffffffff8

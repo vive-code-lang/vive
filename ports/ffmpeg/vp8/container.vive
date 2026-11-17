@@ -18,8 +18,7 @@ fn vp8_header(src:bytes) -> key version display width height control size
     w &= 0x3fff
     h = src.u16le[8]
     h &= 0x3fff
-    guard 0 < w
-    guard 0 < h
+    guard 0 < w, 0 < h
     at = 10
     goto extent
   w = 0
@@ -39,8 +38,7 @@ fn vp8_header(src:bytes) -> key version display width height control size
 # Emit N [offset,size] records in little-endian u32 fields.
 fn vp8_partitions(src:bytes, dst:mutbytes, start count) -> wrote
   cap = src.len
-  guard 0 < count
-  guard count <= 8
+  guard 0 < count, count <= 8
   n = count -% 1
   i = n & count
   guard i == 0

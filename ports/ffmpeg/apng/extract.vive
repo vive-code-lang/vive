@@ -49,8 +49,7 @@ fn apng_static(src, edit dst, start end w h pal trns) -> written
   static for field in [pal, trns]
     apng_copy_global(src, field, edit dst, edit pos)?
   at = start
-  drop(kind)
-  drop(n)
+  drop kind, n
   while at < end
     invoke png_file_chunk(src, at, kind, n, data, next) ?
     guard next <= end

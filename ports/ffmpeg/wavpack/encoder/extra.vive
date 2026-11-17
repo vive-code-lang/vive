@@ -22,9 +22,7 @@ private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, si
 fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big) -> written
   let writer:LEBitWriter, total
   if width != 0
-    guard width <= 8
-    guard preshift <= 31
-    guard samples <= 0x1fffffff
+    guard width <= 8, preshift <= 31, samples <= 0x1fffffff
     size = samples <<% 2
     len = left.len
     guard size <= len

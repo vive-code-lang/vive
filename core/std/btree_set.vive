@@ -150,38 +150,23 @@ fn btree_set_range<K>(edit set, edit lower:ref<K>, lower_strict, edit upper:ref<
 fn btree_set_range_next<K>(edit set, edit range) -> key
   let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
-  unpack(range, inner)
-  invoke btree_range_next(map, inner, pair) else empty
-  key = &pair.key
-  pack(range, inner)
-  return
-  empty:
-  pack(range, inner)
-  fail
+  with edit range as inner
+    invoke btree_range_next(map, inner, pair) ?
+    key = &pair.key
 
 fn btree_set_range_next_back<K>(edit set, edit range) -> key
   let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
-  unpack(range, inner)
-  invoke btree_range_next_back(map, inner, pair) else empty
-  key = &pair.key
-  pack(range, inner)
-  return
-  empty:
-  pack(range, inner)
-  fail
+  with edit range as inner
+    invoke btree_range_next_back(map, inner, pair) ?
+    key = &pair.key
 
 fn btree_set_range_try_clone<K>(edit set, edit range) -> copy:BTreeSetRange<K>@set
   let inner other:BTreeRange<K,word>@map
   map = &set.map
-  unpack(range, inner)
-  invoke btree_range_try_clone(map, inner, other) else refused
-  pack(copy, other)
-  pack(range, inner)
-  return
-  refused:
-  pack(range, inner)
-  fail
+  with edit range as inner
+    invoke btree_range_try_clone(map, inner, other) ?
+    pack(copy, other)
 
 private record BTreeSetIter<K> anchored BTreeSet<K> via map inner:BTreeIter<K,word>
 
@@ -194,25 +179,15 @@ fn btree_set_iter<K>(edit set) -> iter
 fn btree_set_iter_len<K>(edit set, edit iter) -> n
   let inner:BTreeIter<K,word>@map
   map = &set.map
-  unpack(iter, inner)
-  invoke btree_iter_len(map, inner, n) else refused
-  pack(iter, inner)
-  return
-  refused:
-  pack(iter, inner)
-  fail
+  with edit iter as inner
+    invoke btree_iter_len(map, inner, n) ?
 
 fn btree_set_iter_try_clone<K>(edit set, edit iter) -> copy:BTreeSetIter<K>@set
   let inner other:BTreeIter<K,word>@map
   map = &set.map
-  unpack(iter, inner)
-  invoke btree_iter_try_clone(map, inner, other) else refused
-  pack(copy, other)
-  pack(iter, inner)
-  return
-  refused:
-  pack(iter, inner)
-  fail
+  with edit iter as inner
+    invoke btree_iter_try_clone(map, inner, other) ?
+    pack(copy, other)
 
 private fn set_iter_step<K>(edit set, edit iter, val reverse) -> key
   let inner:BTreeIter<K,word>@map, pair:ref<KeyValue<K,word>>
@@ -299,8 +274,7 @@ private fn set_relation_merge<K>(edit left right:ref<BTreeMap<K,word>>, edit n m
   failed:
   yes = 0
   done:
-  drop(b)
-  drop(a)
+  drop b, a
   return
   bad_x:
   goto bad
@@ -480,8 +454,7 @@ private fn set_side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@
 # 11/12 drain the left except its first/last key, shared with the other set.
 private fn set_algebra_mode<K>(edit a b, request) -> mode
   let n m lo hi
-  guard request != 0 else ordinary
-  guard request != 3 else ordinary
+  guard request != 0, request != 3 else ordinary
   invoke btree_set_read_len(a, n) ?
   invoke btree_set_read_len(b, m) ?
   guard n != 0 else empty
@@ -490,10 +463,8 @@ private fn set_algebra_mode<K>(edit a b, request) -> mode
   right = &b.map
   invoke set_edge_order(left, 0, right, 1, lo) else bad
   invoke set_edge_order(left, 1, right, 0, hi) else bad
-  drop(right)
-  drop(left)
-  guard lo != 2 else separated
-  guard hi != 0 else separated
+  drop right, left
+  guard lo != 2, hi != 0 else separated
   if request != 1
     if lo != 1
       guard hi == 1 -> omit_last, skew
@@ -522,8 +493,7 @@ private fn set_algebra_mode<K>(edit a b, request) -> mode
   ordinary:
   return request
   bad:
-  drop(right)
-  drop(left)
+  drop right, left
   fail
 
 private fn set_algebra_open<K>(edit a b, request) -> cursor
@@ -578,8 +548,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
   with edit cursor as left right mode n m
     if mode != 7
-      guard mode != 8 else single
-      guard mode != 9 else single
+      guard mode != 8, mode != 9 else single
       if mode != 0
         guard mode != 1 else common
         guard mode != 2 else subtract
@@ -587,7 +556,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
         guard mode != 4 else left_bound
         guard mode != 5 else right_bound
         guard mode == 6 -> subtract, only_left
-      select.lt(lower, n, m, m, n)
+      lower = max(n, m)
       goto total
       either:
       lower = 0
@@ -596,7 +565,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
       goto done
       common:
       lower = 0
-      select.lt(upper, n, m, n, m)
+      upper = min(n, m)
       goto done
       subtract:
       lower = n -% m

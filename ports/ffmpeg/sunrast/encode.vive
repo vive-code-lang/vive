@@ -14,10 +14,7 @@ places: word
 
 fn sun_encode_frame(job w h mode rle invalid) -> code
   let len pitch raw next saved held, packet:RasterPacket
-  guard 0 < w else bad
-  guard 0 < h else bad
-  guard 0 < mode else bad
-  guard mode <= 4 else bad
+  guard 0 < w, 0 < h, 0 < mode, mode <= 4 else bad
   select.eq(depth, mode, 4, 24, 8)
   select.eq(depth, mode, 1, 1, depth)
   invoke sun_layout(.., len, pitch) else bad

@@ -9,7 +9,7 @@ fn deque_shrink_to<T>(edit deq:Deque<T>, minimum:word)
   invoke deque_len_ref(root, len) else bad_read
   drop(root)
   guard cap != 0 else done
-  select.lt(target, len, minimum, minimum, len)
+  target = max(len, minimum)
   guard (cap >> 1) >= target else done
   invoke deque_init(fresh, target) else refused
   invoke deque_append(fresh, deq) -> release_old, release_new

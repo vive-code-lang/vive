@@ -6,8 +6,7 @@ places prev src:bytes
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
 private fn qtre_layout(width height depth) -> groups unit work bound
   static for field in [width, height]
-    guard 0 < field
-    guard field <= 0x7fffffff
+    guard 0 < field, field <= 0x7fffffff
   g = width
   if depth == 40
     divmod(g, spare, width, 4) ?
@@ -41,9 +40,7 @@ fn qtrle_encode_sizes(width height depth) -> work bound
   groups, unit, work, bound = qtre_layout(width, height, depth)?
 
 private fn qtre_plane(src, height row pitch flipped)
-  guard flipped <= 1
-  guard row <= pitch
-  guard pitch <= 0x80000000
+  guard flipped <= 1, row <= pitch, pitch <= 0x80000000
   extent = (height -% 1) *% pitch +% row
   n = src.len
   guard extent <= n
@@ -149,8 +146,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     skip = 0
     skipcost = 0
     repeated:
-    guard repeat != 0 else one
-    guard here == neighbor else one
+    guard repeat != 0, here == neighbor else one
     repeat +%= 1
     select.le(repeat, repeat, 128, repeat, 128)
     goto compare
@@ -255,8 +251,7 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   first = 0
   end = height
   n = prev.len
-  guard n != 0 else keyframe
-  guard gop != 0 else keyframe
+  guard n != 0, gop != 0 else keyframe
   divmod(y, field, ordinal, gop) ?
   guard field == 0 else delta
   keyframe:
@@ -284,8 +279,7 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   header:
   pos = 6
   guard first != height else whole
-  guard first == 0 else partial
-  guard end == height else partial
+  guard first == 0, end == height else partial
   whole:
   dst.u16be[4] = 0
   goto rows

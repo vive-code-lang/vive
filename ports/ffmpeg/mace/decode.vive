@@ -184,8 +184,7 @@ private fn byte6(edit dst, edit pos index level factor older previous, byte)
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
 
 fn mace_channels(channels)
-  guard 1 <= channels
-  guard channels <= 2
+  guard 1 <= channels, channels <= 2
 
 # A nonempty incomplete channel group is logged. If it contains no complete
 # group at all, the native decoder refuses the packet before allocating a frame.
@@ -206,11 +205,8 @@ fn mace_packet(size channels mode3) -> used samples tail
 # five signed predictors across packets, and writes one AVFrame audio plane.
 fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
   let index factor older previous level
-  invoke read_i16_order(state, 0, 0, index) ?
-  invoke read_i16_order(state, 2, 0, factor) ?
-  invoke read_i16_order(state, 4, 0, older) ?
-  invoke read_i16_order(state, 6, 0, previous) ?
-  invoke read_i16_order(state, 8, 0, level) ?
+  static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
+    invoke read_i16_order(state, offset, 0, source) ?
   size = src.len
   pos = 0
   if mode3 == 1
@@ -233,8 +229,5 @@ fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
     byte6(edit dst, edit pos, edit index, edit level, edit factor, edit older, edit previous, byte)?
     base +%= channels
   done:
-  write_i16_order(state, 0, index, 0)?
-  write_i16_order(state, 2, factor, 0)?
-  write_i16_order(state, 4, older, 0)?
-  write_i16_order(state, 6, previous, 0)?
-  write_i16_order(state, 8, level, 0)?
+  static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
+    write_i16_order(state, offset, source, 0)?

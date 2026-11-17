@@ -242,38 +242,16 @@ private fn flac_lpc_short: lpc_signature
   let residual
   let c0 c1 c2 c3 c4 c5 c6 c7
   at = 0
-  c0, w0 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 1
-  c1, w1 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 2
-  c2, w2 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 3
-  c3, w3 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 4
-  c4, w4 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 5
-  c5, w5 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 6
-  c6, w6 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
-  at = 7
+  static for (source, target, offset) in [(c0, w0, 1), (c1, w1, 2), (c2, w2, 3), (c3, w3, 4), (c4, w4, 5), (c5, w5, 6), (c6, w6, 7)]
+    source, target = flac_lpc_tap(edit samples, edit coeffs, order, at)?
+    at = offset
   c7, w7 = flac_lpc_tap(edit samples, edit coeffs, order, at)?
   i = order
   while i < count
     sum = c0 *% w0
-    product = c1 *% w1
-    sum +%= product
-    product = c2 *% w2
-    sum +%= product
-    product = c3 *% w3
-    sum +%= product
-    product = c4 *% w4
-    sum +%= product
-    product = c5 *% w5
-    sum +%= product
-    product = c6 *% w6
-    sum +%= product
-    product = c7 *% w7
-    sum +%= product
+    static for (source, target) in [(c1, w1), (c2, w2), (c3, w3), (c4, w4), (c5, w5), (c6, w6), (c7, w7)]
+      product = source *% target
+      sum +%= product
     sar(sum, sum, shift, 64)
     residual = samples[i]?
     sum +%= residual
@@ -306,8 +284,7 @@ private fn flac_lpc_predict: lpc_signature
       coeff = coeffs[j]?
       past = samples[prev]?
       sum +%= coeff *% past
-      drop(coeff)
-      drop(past)
+      drop coeff, past
       j +%= 1
     until j >= order
     # Arithmetic right shift rounds a negative sum toward minus infinity.
@@ -352,10 +329,7 @@ private fn flac_lpc(edit src, edit pos, count, edit order, edit samples, bias sp
 # original cursor. The caller publishes no samples until the frame is valid.
 fn flac_subframe(edit src, edit pos, count bps, edit samples)
   let head zeroes
-  guard 1 <= count
-  guard count <= 65535
-  guard 1 <= bps
-  guard bps <= 33
+  guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   capacity = samples.len
   guard count <= capacity
   p = pos

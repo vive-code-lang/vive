@@ -28,8 +28,7 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   static for field in [high, parsed_description, parsed_matrix, parsed_primaries, parsed_transfer, twelve, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_range]
     field = 0
   invoke av1_field(.., 1, high) ?
-  guard profile == 2 else depth_value
-  guard high != 0 else depth_value
+  guard profile == 2, high != 0 else depth_value
   invoke av1_field(.., 1, twelve) ?
   depth_value:
   parsed_depth = high +% twelve
@@ -51,8 +50,7 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
     parsed_chroma_x = 1
     parsed_chroma_y = 1
     goto done
-  guard parsed_primaries == 1 else color_range
-  guard parsed_transfer == 13 else color_range
+  guard parsed_primaries == 1, parsed_transfer == 13 else color_range
   guard parsed_matrix != 0 else uv_delta
   color_range:
   invoke av1_field(.., 1, parsed_range) ?

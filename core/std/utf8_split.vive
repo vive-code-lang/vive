@@ -80,8 +80,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest
   with edit iter as hay pattern width key reverse kind remaining state pending
     next:
-    guard state != 2 else exhausted
-    guard remaining != 0 else exhausted
+    guard state != 2, remaining != 0 else exhausted
     guard remaining != 1 else tail
     if width == 0
       invoke utf8_str_len(text, hay, size) else exhausted
@@ -102,8 +101,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
       one_octet:
       pending = 0
       invoke utf8_str_take_ascii_segment(text, hay, key, reverse, kind, at, item) -> placed, tail
-    guard width >= 3 else literal
-    guard width <= 8 else literal
+    guard width >= 3, width <= 8 else literal
     invoke utf8_str_short_edge(text, hay, .., at) -> matched, literal
     literal:
     if reverse == 0
@@ -113,9 +111,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
     after = at +% width
     invoke utf8_str_take_split(text, hay, at, after, reverse, kind, item) else exhausted
     placed:
-    guard reverse != 0 else emit
-    guard kind == 1 else emit
-    guard state == 0 else emit
+    guard reverse != 0, kind == 1, state == 0 else emit
     invoke utf8_str_len(text, item, size) else discard
     guard size == 0 -> skip, emit
     discard:

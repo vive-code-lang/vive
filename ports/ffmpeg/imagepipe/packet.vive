@@ -8,8 +8,7 @@ places: word
 # in that last case. Its negative error and a file larger than INT_MAX both fail.
 fn imagepipe_size(eof frame_size parser queried extent) -> action size
   if eof == 0
-    guard frame_size != 0 else parse
-    guard frame_size <= 0x7fffffff else parse
+    guard frame_size != 0, frame_size <= 0x7fffffff else parse
     amount = frame_size
     goto validate
     parse:
@@ -89,8 +88,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
   if act != 2
     if act != 0
       invoke io_extent(job, extent) ?
-      drop(act)
-      drop(size)
+      drop act, size
       invoke imagepipe_size(eof, frame, parser, 1, extent, act, size) else bad
     drop(act)
     invoke allocate(job, size, code, pos) ?
@@ -118,9 +116,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
         end_of_input:
         failure = 0xffffffffdfb9b0bb
         goto abandon
-      guard count != 0x7fffffff else overflow
-      guard number != 0x7fffffff else overflow
-      guard pts != 0x7fffffffffffffff else overflow
+      guard count != 0x7fffffff, number != 0x7fffffff, pts != 0x7fffffffffffffff else overflow
       next_count = count +% 1
       next_number = number +% 1
       next_pts = pts +% 1

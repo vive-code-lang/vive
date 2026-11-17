@@ -10,8 +10,7 @@ places: word
 fn amrnb_pitch(mode subframe index previous) -> lag fraction_plus_two
   let base
   guard subframe != 0 else absolute
-  guard subframe == 2 else relative
-  guard mode > 1 else relative
+  guard subframe == 2, mode > 1 else relative
   absolute:
   if mode == 7
     if index < 463

@@ -74,7 +74,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
   ones +%= 48
   prefix:
   stop = size -% 1
-  select.lt(stop, stop, 12, stop, 12)
+  stop = min(stop, 12)
   index = 0
   while index < stop
     guard fmt < 0x8000000000000000 else header
@@ -107,8 +107,7 @@ fn sample_layout(channels samples fmt align) -> line size planes
   let width planar alt
   width, planar, alt = sample_info(fmt)?
   static for field in [channels, samples]
-    guard 0 < field
-    guard field <= 2147483647
+    guard 0 < field, field <= 2147483647
   guard align <= 2147483647
   n = samples
   boundary = align

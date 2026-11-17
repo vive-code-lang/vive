@@ -13,13 +13,10 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
   guard name == field else next
   tag_at = at +% 8
   op = conditions[tag_at]
-  guard 0 < op else next
-  guard op < 13 else next
+  guard 0 < op, op < 13 else next
   tag_at +%= 1
   wrapper = conditions[tag_at]
-  guard wrapper != 0 else found
-  guard wrapper != 19 else found
-  guard wrapper != 20 else found
+  guard wrapper != 0, wrapper != 19, wrapper != 20 else found
   next:
   at +%= 10
   goto loop
@@ -49,8 +46,7 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
     if op == 7
       membership = 4
       goto next
-    guard op >= 3 else next
-    guard op < 7 else next
+    guard op >= 3, op < 7 else next
     range = 3
     next:
     at +%= 10
@@ -126,10 +122,8 @@ fn rank_select(indexes conditions:bytes) -> selected wide
     if (flags & 4) == 0
       missing = 1
       goto next
-    guard count_ordinal != 0 else replace_count
-    guard count >= count_best else replace_count
-    guard count == count_best else next
-    guard count_shape < shape else next
+    guard count_ordinal != 0, count >= count_best else replace_count
+    guard count == count_best, count_shape < shape else next
     replace_count:
     count_best = count
     count_shape = shape

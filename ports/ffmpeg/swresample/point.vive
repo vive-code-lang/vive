@@ -5,23 +5,18 @@
 fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom increment:word) -> produced used phase tail:word
   static for field in [frames, limit, index, denom]
     guard field <= 0x7fffffff
-  guard fraction < denom
-  guard 0 < increment
-  guard increment <= 0x7fffffff
-  guard width != 2 else extent
-  guard width != 4 else extent
+  guard fraction < denom, 0 < increment, increment <= 0x7fffffff
+  guard width != 2, width != 4 else extent
   guard width == 8
   extent:
-  size = frames *% width
-  available = src.len
-  guard size <= available
-  size = limit *% width
-  available = dst.len
-  guard size <= available
+  static for (source, target) in [(frames, src), (limit, dst)]
+    size = source *% width
+    available = target.len
+    guard size <= available
   guard frames != 0 else empty
   size = frames *% denom -% fraction +% increment -% 1
   divmod(n, rem, size, increment) ?
-  select.lt(n, limit, n, limit, n)
+  n = min(limit, n)
   guard n != 0 else empty
   first = fraction <<% 32
   divmod(first, rem, first, denom) ?

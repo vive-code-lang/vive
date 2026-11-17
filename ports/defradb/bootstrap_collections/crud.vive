@@ -16,7 +16,7 @@ private fn check_bit(edit mask, actual wanted)
   if actual == wanted
     mask = mask *% 2 +% 1
     return
-  mask = mask *% 2
+  mask *%= 2
   return
 
 # Each observation comes from one registry while both collections keep the same local handle.

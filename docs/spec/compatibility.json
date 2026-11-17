@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.223",
+  "edition": "0.1-draft.225",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 235,
-  "core_reviewed_commit": "a1f9720ad95a0e1b335f22746eb8922499cd9bdb",
+  "contract_revision": 237,
+  "core_reviewed_commit": "d052ab0c859ab746b21cbe3458363762ab876ebe",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -317,14 +317,14 @@
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
       },
       "direct_owning_returns": {
-        "status": "implemented-direct-runtime-qualified-alias-qualification-pending",
+        "status": "finite-direct-and-alias-source-reference-native-pass",
         "rule": "S-MODULE-014",
         "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_returns.py",
         "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
         "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
         "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
-        "alias_qualification": "Independent component and alias-specific runtime gates pending; earlier explicit-helper receipts remain separately pinned.",
+        "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
         "qualification": "docs/research/results/owning-returns-linux-20261116.json"
       }
     },
@@ -1148,14 +1148,14 @@
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
       },
       "direct_owning_returns": {
-        "status": "implemented-direct-runtime-qualified-alias-qualification-pending",
+        "status": "finite-direct-and-alias-source-reference-native-pass",
         "rule": "S-MODULE-014",
         "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_returns.py",
         "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
         "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
         "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
-        "alias_qualification": "Independent component and alias-specific runtime gates pending; earlier explicit-helper receipts remain separately pinned.",
+        "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
         "qualification": "docs/research/results/owning-returns-linux-20261116.json"
       }
     },
@@ -6798,14 +6798,14 @@
       "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
     },
     "direct_owning_returns": {
-      "status": "implemented-direct-runtime-qualified-alias-qualification-pending",
+      "status": "finite-direct-and-alias-source-reference-native-pass",
       "rule": "S-MODULE-014",
       "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
       "source_tests": "surface/tests/component/test_public_owning_returns.py",
       "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
       "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
       "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
-      "alias_qualification": "Independent component and alias-specific runtime gates pending; earlier explicit-helper receipts remain separately pinned.",
+      "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
       "qualification": "docs/research/results/owning-returns-linux-20261116.json"
     }
   }

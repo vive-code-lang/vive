@@ -46,8 +46,7 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bi
   drop(input)
   return
   failed:
-  drop(accepted)
-  drop(input)
+  drop accepted, input
   fail
 
 private fn poison(bytes:mutbytes)
@@ -66,8 +65,7 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
   two = 2
   four = 4
   size = src.len
-  guard one < size else refused
-  guard stage <= four else refused
+  guard one < size, stage <= four else refused
   suffix = size -% one
   invoke typed_collection_new(rows) ?
   bits = 18446744073709551609
@@ -141,6 +139,5 @@ fn inspect(edit src scratch:mutbytes, stage, edit row, slot mode index) -> resul
   drop_doc:
   drop(doc)
   drop_table:
-  drop(table)
-  drop(rows)
+  drop table, rows
   fail

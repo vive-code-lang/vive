@@ -41,9 +41,8 @@ fn dnxhd_write_header(edit dst:mutbytes, cid width height rows interlaced field 
   alpf = height >>% interlaced
   alpf &= 0xffff
   value = width & 0xffff
-  bytes.write(dst, Vc3Prefix.height, alpf) ?
-  bytes.write(dst, Vc3Prefix.width, value) ?
-  bytes.write(dst, Vc3Prefix.lines, alpf) ?
+  static for (source, target) in [(height, alpf), (width, value), (lines, alpf)]
+    bytes.write(dst, Vc3Prefix.source, target) ?
   select.eq(value, depth, 10, 0x58, 0x38)
   bytes.write(dst, Vc3Prefix.depth, value) ?
   value = interlaced <<% 2

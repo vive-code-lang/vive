@@ -24,8 +24,7 @@ fn crc32(data:bytes) -> value
 fn typed_record(edit data:mutbytes, position writing) -> status
   let checksum
   length = data.len
-  guard length == 262
-  guard position <= 65535
+  guard length == 262, position <= 65535
   if writing != 0
     data.u16be[0] = position
     goto calculate
