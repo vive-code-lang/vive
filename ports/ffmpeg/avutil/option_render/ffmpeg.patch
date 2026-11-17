@@ -1,0 +1,84 @@
+--- a/configure
++++ b/configure
+@@ -245,4 +245,5 @@
+   --enable-libjack         enable JACK audio sound server [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
++  --enable-libvive-opt-render use Vive to render AVOption values [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+@@ -2057,4 +2058,5 @@
+     libjack
+     libjxl
++    libvive_opt_render
+     libklvanc
+     libkvazaar
+@@ -7283,4 +7285,6 @@
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
++enabled libvive_opt_render && { require libvive_opt_render vive_opt_render.h vive_ff_render_bool -lvive_opt_render;
++    avutil_extralibs="$avutil_extralibs libvive_opt_render_extralibs"; }
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+--- a/libavutil/opt.c
++++ b/libavutil/opt.c
+@@ -551,4 +551,15 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_OPT_RENDER
++#include <opt_render_adapter.h>
++#endif
++
+ static const char *get_bool_name(int val)
+ {
++#if CONFIG_LIBVIVE_OPT_RENDER
++    static const char *const names[] = { "false", "true", "auto" };
++    uint64_t index;
++    av_assert0(vive_ff_render_bool((unsigned)val, &index));
++    return names[index];
++#else
+     if (val < 0)
+@@ -556,2 +567,3 @@
+     return val ? "true" : "false";
++#endif
+ }
+@@ -1016,2 +1028,6 @@
+ {
++#if CONFIG_LIBVIVE_OPT_RENDER
++    uint64_t length;
++    av_assert0(size >= 25 && vive_ff_render_duration((uint8_t *)buf, size, d, &length));
++#else
+     char *e;
+@@ -1047,2 +1063,3 @@
+         *(--e) = 0;
++#endif
+ }
+@@ -1052,2 +1069,11 @@
+ {
++#if CONFIG_LIBVIVE_OPT_RENDER
++    uint64_t code, text;
++    if (!vive_ff_render_element(TYPE_BASE(o->type), (uintptr_t)o, (uintptr_t)dst, (uintptr_t)*pbuf,
++                                buf_len, (unsigned)search_flags, AVERROR(EINVAL), AVERROR(ENOMEM),
++                                &code, &text))
++        return AVERROR(EINVAL);
++    *pbuf = (uint8_t *)(uintptr_t)text;
++    return (int)code;
++#else
+     int ret;
+@@ -1152,2 +1178,3 @@
+     return ret;
++#endif
+ }
+@@ -1216,2 +1243,9 @@
+ {
++#if CONFIG_LIBVIVE_OPT_RENDER
++    uint8_t buf[128] = { 0 };
++    uint64_t code;
++    return vive_ff_render_get((uintptr_t)obj, (uintptr_t)name, (unsigned)search_flags,
++                              (uintptr_t)out_val, (uintptr_t)buf, sizeof(buf), AVERROR_OPTION_NOT_FOUND,
++                              AVERROR(EINVAL), AVERROR(ENOMEM), &code) ? (int)code : AVERROR(EINVAL);
++#else
+     void *dst, *target_obj;
+@@ -1255,2 +1289,3 @@
+     return *out_val ? 0 : AVERROR(ENOMEM);
++#endif
+ }

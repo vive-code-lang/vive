@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ascii.vive
+places: word
+arithmetic wrapping
+
+fn ff_render_bool value -> index
+  if value & 0x80000000 return 2
+  return value != 0
+
+private fn padded edit dst:mutbytes at value width -> end
+  pos = at
+  digits = ascii_decimal_width(value)?
+  while digits < width
+    dst[pos] = 48
+    pos += 1
+    digits += 1
+  return ascii_write_decimal(dst, pos, value)?
+
+fn ff_render_duration edit dst:mutbytes raw -> length
+  value = raw
+  at = 0
+  if (value >> 63) && value != 0x8000000000000000
+    dst[0] = 45
+    at = 1
+    value = 0 - value
+  if value == 0x7fffffffffffffff || value == 0x8000000000000000
+    # The two sentinels print as INT64_MAX and INT64_MIN.
+    static for (index, byte) in [(0,73), (1,78), (2,84), (3,54), (4,52), (5,95), (6,77)]
+      dst[at + index] = byte
+    dst[at + 7] = if value >> 63 then 73 else 65
+    dst[at + 8] = if value >> 63 then 78 else 88
+    dst[at + 9] = 0
+    return at + 9
+  seconds = value / 1000000
+  width = 1
+  if value > 3600000000
+    at = padded(edit dst, at, seconds / 3600, 1)?
+    dst[at] = 58
+    at += 1
+    width = 2
+  if value > 60000000
+    minutes = seconds / 60
+    if width == 2
+      minutes = minutes % 60
+    at = padded(edit dst, at, minutes, width)?
+    dst[at] = 58
+    at += 1
+    seconds = seconds % 60
+    width = 2
+  at = padded(edit dst, at, seconds, width)?
+  fraction = value % 1000000
+  if fraction
+    dst[at] = 46
+    width = 6
+    while fraction % 10 == 0
+      fraction = fraction / 10
+      width -= 1
+    at = padded(edit dst, at + 1, fraction, width)?
+  dst[at] = 0
+  return at
+
+private fn uppercase_digit value -> byte
+  if value < 10 return 48 + value
+  return 55 + value
+
+fn ff_render_hex src:bytes edit dst:mutbytes
+  i = 0
+  while i < src.len
+    byte = src[i]
+    dst[i * 2] = uppercase_digit(byte >> 4)?
+    dst[i * 2 + 1] = uppercase_digit(byte & 15)?
+    i += 1
+  dst[i * 2] = 0
