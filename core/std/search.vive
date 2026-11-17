@@ -15,15 +15,15 @@ private fn search_bound(edit data, key limit) -> pos
   if 1 < size
     half = size >> 1
     mid = pos +% half
-    span.load(value, data, mid) else broken
-    value.cmp(order, value, key)
-    select.lt(pos, order, limit, mid, pos)
+    span.load value data mid else broken
+    value.cmp order value key
+    select.lt pos order limit mid pos
     size -%= half
     goto narrow
-  span.load(value, data, pos) else broken
-  value.cmp(order, value, key)
+  span.load value data pos else broken
+  value.cmp order value key
   mid = pos +% 1
-  select.lt(pos, order, limit, mid, pos)
+  select.lt pos order limit mid pos
   done:
   return
   broken:
@@ -43,8 +43,8 @@ fn upper_bound(edit data, key) -> pos
 
 # Success returns the first equal index. A miss returns the insertion index.
 fn binary_search(edit data, key) -> pos ! pos
-  lower_bound(..) else broken
-  span.load(value, data, pos) else missing
+  lower_bound .. else broken
+  span.load value data pos else missing
   guard value == key else missing
   return
   missing:

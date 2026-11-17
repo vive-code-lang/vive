@@ -39,7 +39,7 @@ private fn reply_text(first stop, out, at) -> next
   i, pos = first, at
   while i < stop
     octet = i
-    invoke rest_text(octet) ?
+    invoke rest_text octet ?
     write out[edit pos] u8(octet)
     i += 1
   next = pos
@@ -47,7 +47,7 @@ private fn reply_text(first stop, out, at) -> next
 private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
   guard id.len == 40
   at = reply_text(first, stop, out, 0)?
-  byte_copy(id, out[at,40], copied)?
+  byte_copy id out[at,40] copied?
   end = at + copied
   written = reply_text(tail, tail_end, out, end)?
 
@@ -77,7 +77,7 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
   leading:
   guard start < n else empty
   c = body[start]
-  json_space(c) else found
+  json_space c else found
   start += 1
   goto leading
   found:
@@ -85,7 +85,7 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
   trailing:
   at = end - 1
   c = body[at]
-  json_space(c) else check
+  json_space c else check
   end = at
   goto trailing
   check:
@@ -105,11 +105,11 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
 # Render a conflict using the staged or reconstructed natural DocID.
 fn rest_create_conflict(reason, doc:bytes, edit out) -> status written
   if reason == 8
-    id_entity(5, 67, 131, 134, doc, ..) ?
+    id_entity 5 67 131 134 doc .. ?
     status = 409
     return
   guard reason == 20
-  id_entity(67, 131, 131, 134, doc, ..) ?
+  id_entity 67 131 131 134 doc .. ?
   status = 400
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
@@ -119,8 +119,8 @@ private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbyte
   cn = command.len
   layout = bn - 3
   size = cn - 1
-  natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) else rejected
-  rest_create_conflict(reason, work[1423,40], ..) ?
+  natural_genesis binding[3,layout] command[1,size] work slot a b root failure else rejected
+  rest_create_conflict reason work[1423,40] .. ?
   return
   rejected:
   fail
@@ -130,7 +130,7 @@ fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutb
   if method == 1
     if reason == 0
       guard ack.len == 109
-      id_entity(0, 2, 2, 5, ack[2,40], ..) ?
+      id_entity 0 2 2 5 ack[2,40] .. ?
       status = 200
       return
     if reason != 8
@@ -143,7 +143,7 @@ fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutb
     return 200, 0
   if reason != 7
     guard reason == 20 else internal
-    id_entity(67, 131, 131, 134, doc, ..) ?
+    id_entity 67 131 131 134 doc .. ?
     status = 400
     return
   written = reply_text(134, 193, out, 0)?

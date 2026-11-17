@@ -13,7 +13,7 @@ fn vvc_annexb_existing(src) -> pass
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.
 private fn octet(src, edit pos value)
-  bytes.load(value, src, pos) else short
+  bytes.load value src pos else short
   pos +%= 1
   return
   short:
@@ -21,7 +21,7 @@ private fn octet(src, edit pos value)
   value = 0
 
 private fn u16(src, edit pos value)
-  bytes.read(value, src, pos, u16be) else short
+  bytes.read value src pos u16be else short
   pos +%= 2
   return
   short:
@@ -40,8 +40,7 @@ extern c bad_type(job kind) = ff_vive_vvc_bad_type
 extern c grow_header(job at size used) ! failure = ff_vive_vvc_grow_header
 
 private fn vvc_ptl(src, edit pos, job)
-  static for field in [format, depth, constraints, profile, level, flags, width, height, rate, profiles]
-    field = 0
+  profiles = rate = height = width = flags = level = profile = constraints = depth = format = 0
   u16(src, edit pos, edit format)?
   static for field in [depth, constraints]
     octet(src, edit pos, edit field)?
@@ -59,7 +58,7 @@ private fn vvc_ptl(src, edit pos, job)
   skip(src, edit pos, size)?
   static for field in [width, height, rate]
     u16(src, edit pos, edit field)?
-  log_ptl(..) ?
+  log_ptl .. ?
 
 private fn allowed(kind)
   if kind >= 12
@@ -68,17 +67,18 @@ private fn allowed(kind)
     return
   fail
 
-fn vvc_annexb_config(src, job) -> width total status
+namespace vvc
+
+fn annexb_config(src, job) -> width total status
   let rc
   n = src.len
   header = src[0]
   length = (header >> 1 & 3) +% 1
   has_ptl = header & 1
   pos = 1
-  static for field in [used, arrays, kind, count, size]
-    field = 0
+  size = count = kind = arrays = used = 0
   if has_ptl
-    vvc_ptl(src, edit pos, job)?
+    ptl(src, edit pos, job)?
   octet(src, edit pos, edit arrays)?
   while arrays
     octet(src, edit pos, edit kind)?
@@ -90,20 +90,18 @@ fn vvc_annexb_config(src, job) -> width total status
     normal:
     u16(src, edit pos, edit count)?
     validate:
-    log_array(..) ?
-    allowed(kind) -> unit, invalid
+    log_array .. ?
+    allowed kind -> unit, invalid
     invalid:
-    bad_type(..) ?
+    bad_type .. ?
     fail
     unit:
     if count != 0
       u16(src, edit pos, edit size)?
       guard 0 < size
-      room = n -% pos
-      guard size <= room
-      room = 0xffffffffffffffff -% used
-      guard (size +% 68) <= room
-      grow_header(job, pos, .., rc) else failed
+      guard size <= n -% pos
+      guard (size +% 68) <= 0xffffffffffffffff -% used
+      grow_header job pos .. rc else failed
       pos +%= size
       used = used +% size +% 4
       count -%= 1
@@ -113,7 +111,7 @@ fn vvc_annexb_config(src, job) -> width total status
   failed:
   return 0, 0, rc
 
-private fn vvc_span(src, pos width, edit body size kind)
+private fn span(src, pos width, edit body size kind)
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
   kind = src[body +% 1]
@@ -121,10 +119,11 @@ private fn vvc_span(src, pos width, edit body size kind)
 
 arithmetic wrapping
 
+namespace
+
 private fn has_irap(src, width) -> found
   n = src.len
-  static for field in [pos, body, size, kind]
-    field = 0
+  kind = size = body = pos = 0
   unit:
   if pos < n
     vvc_span(src, pos, width, edit body, edit size, edit kind)?
@@ -140,29 +139,30 @@ extern c grow_packet(job at size extra) ! failure = ff_vive_vvc_grow_packet
 
 # When any IRAP occurs, insert before the first non-AUD, including a picture
 # header or SEI that precedes the IRAP itself. Leave all leading AUDs in place.
-fn vvc_annexb_packet(src, width extra_size job) -> status
+namespace vvc
+
+fn annexb_packet(src, width extra_size job) -> status
   let rc
   inject = has_irap(src, width)?
   n = src.len
-  static for field in [pos, body, size, kind]
-    field = 0
+  kind = size = body = pos = 0
   while pos < n
-    vvc_span(src, pos, width, edit body, edit size, edit kind)?
+    span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
     guard inject != 0, kind != 20 else grow
     extra, inject = extra_size, 0
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
-    grow_packet(job, body, .., rc) else failed
+    grow_packet job body .. rc else failed
     pos = body + size
   return 0
   failed:
   status = rc
 
-fn vvc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   let copied written
   prefix = extra.len
   n = src.len + 4
-  invoke byte_copy(extra, dst[0,prefix], copied) ?
-  nal_copy_start4(src, dst[prefix,n], written)?
+  invoke byte_copy extra dst[0,prefix] copied ?
+  nal_copy_start4 src dst[prefix,n] written?
   used = prefix + written

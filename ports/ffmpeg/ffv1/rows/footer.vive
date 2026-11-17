@@ -5,30 +5,30 @@ places src:bytes
 
 # FFmpeg exposes the register in byte-swapped form. The slice stores the
 # unreflected 0x04c11db7 polynomial's register in network order.
-private fn ffv1_swap32(v) -> out
+namespace ffv1
+
+private fn swap32(v) -> out
   a = (v & 255) <<% 24
   b = (v & 0xff00) <<% 8
   out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
-fn ffv1_slice_crc(src, size ref) -> out
-  len = src.len
-  guard size <= len, ref <= 0xffffffff
-  crc = ffv1_swap32(ref)?
+fn slice_crc(src, size ref) -> out
+  guard size <= src.len, ref <= 0xffffffff
+  crc = swap32(ref)?
   pos = 0
   while pos != size
     octet = src[pos]
     ix = crc >> 24 ^ octet
     crc32_ieee_msb_entry(edit ix)?
-    crc <<%= 8
-    crc = (crc ^ ix) & 0xffffffff
+    crc = (crc <<% 8 ^ ix) & 0xffffffff
     pos +%= 1
-  out = ffv1_swap32(crc)?
+  out = swap32(crc)?
 
-private fn ffv1_footer_words(index version ec) -> tag checksum
+private fn footer_words(index version ec) -> tag checksum
   guard version <= 4, ec <= 2
-  select.eq(checksum, ec, 0, 0, 5)
+  select.eq checksum ec 0 0 5
   if 2 >= version
-    select.eq(tag, index, 0, 0, 3)
+    select.eq tag index 0 0 3
     return
   tag = 3
 
@@ -36,19 +36,14 @@ arithmetic wrapping
 
 # End is the end of the still-unparsed prefix. The first slice must cover
 # the whole remaining prefix. No trailing status, CRC, or length is payload.
-fn ffv1_slice_tail(src, end index version ec) -> start total payload
+fn slice_tail(src, end index version ec) -> start total payload
   let tag checksum
-  len = src.len
-  guard end <= len
-  tag, checksum = ffv1_footer_words(index, version, ec)?
+  guard end <= src.len
+  tag, checksum = footer_words(index, version, ec)?
   footer = tag + checksum
   guard footer <= end
   at = end - footer
-  if tag == 0
-    n = at
-    goto range
-  n = src.u24be[at]
-  range:
+  n = if tag == 0 then at else src.u24be[at]
   span = n + footer
   guard span <= end
   first = end - span
@@ -56,11 +51,11 @@ fn ffv1_slice_tail(src, end index version ec) -> start total payload
     guard first == 0
   return first, span, n
 
-fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
+fn slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
   let tag checksum
   size = dst.len
   guard payload <= size, ref <= 0xffffffff
-  tag, checksum = ffv1_footer_words(index, version, ec)?
+  tag, checksum = footer_words(index, version, ec)?
   guard (tag + checksum) <= (size - payload)
   at = payload
   if tag != 0
@@ -68,20 +63,20 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
     write dst[edit at] u24be(payload)
   if checksum != 0
     write dst[edit at] u8(0)
-    crc = ffv1_slice_crc(dst, at, ref)?
+    crc = slice_crc(dst, at, ref)?
     crc ^= if ref then 0x8cd88196 else 0
     write dst[edit at] u32le(crc)
   used = at
 
 # Versions 3 and 4 locate every slice backwards, including slice zero.
-fn ffv1_slice_count(src, version ec limit) -> out
+fn slice_count(src, version ec limit) -> out
   let start size payload
   guard 2 < version
   end = src.len
   i, nonfirst = 0, 1
   while end
     guard i < limit
-    start, size, payload = ffv1_slice_tail(src, end, nonfirst, version, ec)?
+    start, size, payload = slice_tail(src, end, nonfirst, version, ec)?
     guard 0 < payload
     end = start
     drop start, size, payload

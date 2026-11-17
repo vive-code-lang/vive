@@ -4,12 +4,14 @@ import word_byte_lanes.vive
 places: word
 
 # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
-fn word_ascii_space_lanes(val value) -> mask
-  tab = word_byte_equal_lanes(value, 0x0909090909090909)?
-  lf = word_byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a)?
-  ff = word_byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c)?
-  cr = word_byte_equal_lanes(value, 0x0d0d0d0d0d0d0d0d)?
-  space = word_byte_equal_lanes(value, 0x2020202020202020)?
+namespace word
+
+fn ascii_space_lanes(val value) -> mask
+  tab = byte_equal_lanes(value, 0x0909090909090909)?
+  lf = byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a)?
+  ff = byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c)?
+  cr = byte_equal_lanes(value, 0x0d0d0d0d0d0d0d0d)?
+  space = byte_equal_lanes(value, 0x2020202020202020)?
   tab |= lf
   ff |= cr
   tab |= ff
@@ -20,12 +22,14 @@ places words:slice<word>
 
 arithmetic wrapping
 
+namespace
+
 private fn scan_edge(edit words, edit view, val first count wanted reverse) -> at
   i = 0
   next:
   guard i < count
   index = count - 1 - i
-  select.eq(index, reverse, 0, i, index)
+  select.eq index reverse 0 i index
   index = first + index
   value = word_byte_window_get(edit words, edit view, index)?
   if value != wanted
@@ -36,16 +40,16 @@ private fn scan_edge(edit words, edit view, val first count wanted reverse) -> a
 
 private fn group_has_byte(edit group:slice<word>, val count repeated) -> any
   let cell:ref<word>, value mask
-  i, bits = 0, 0
+  bits = i = 0
   while i < count
-    slice.get(cell, group, i) ?
-    ref.word(value, cell)
+    slice.get cell group i ?
+    ref.word value cell
     drop(cell)
     mask = word_byte_equal_lanes(value, repeated)?
     bits |= mask
     drop mask, value
     i += 1
-  select.eq(any, bits, 0, 0, 1)
+  select.eq any bits 0 0 1
 
 private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
   let cell:ref<word>, value mask lane
@@ -54,9 +58,9 @@ private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
   next:
   guard i < n
   slot = n - 1 - i
-  select.eq(slot, reverse, 0, i, slot)
-  slice.get(cell, group, slot) ?
-  ref.word(value, cell)
+  select.eq slot reverse 0 i slot
+  slice.get cell group slot ?
+  ref.word value cell
   drop(cell)
   mask = word_byte_equal_lanes(value, repeated)?
   drop(value)
@@ -65,8 +69,7 @@ private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
     i += 1
     goto next
   lane = word_byte_matching_lane(mask, reverse)?
-  at = slot << 3
-  at += lane
+  at = (slot << 3) + lane
 
 private fn find_words(edit words, val wanted reverse) -> at
   let group:slice<word>, any
@@ -77,19 +80,18 @@ private fn find_words(edit words, val wanted reverse) -> at
   remaining = size - used
   if remaining >= 32
     start = remaining - 32
-    select.eq(start, reverse, 0, used, start)
-    slice.open(group, words, start, 32) ?
-    group_has_byte(group, 32, ..) else held
+    select.eq start reverse 0 used start
+    slice.open group words start 32 ?
+    group_has_byte group 32 .. else held
     guard any != 1 else locate
     drop any, group
     used += 32
     goto blocks
-  select.eq(start, reverse, 0, used, 0)
-  slice.open(group, words, start, remaining) ?
+  select.eq start reverse 0 used 0
+  slice.open group words start remaining ?
   locate:
-  group_find_byte(.., index) else held
-  at = start << 3
-  at += index
+  group_find_byte .. index else held
+  at = (start << 3) + index
   drop(group)
   return
   held:
@@ -98,25 +100,26 @@ private fn find_words(edit words, val wanted reverse) -> at
 
 # Return the byte index relative to the checked window. Forward and reverse
 # search both return ordinary refusal if the byte is absent.
-fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
+namespace word_byte
+
+fn window_find(edit words, edit view, val wanted reverse) -> at
   let head tail hit, middle:slice<word>
   guard wanted < 256 else absent
-  word_byte_window_words(..) ?
-  n = middle.len
-  back = n << 3
+  window_words .. ?
+  back = middle.len << 3
   back = head + back
-  select.eq(first, reverse, 0, 0, back)
-  select.eq(count, reverse, 0, head, tail)
-  scan_edge(.., hit) -> edge_hit, scan_words
+  select.eq first reverse 0 0 back
+  select.eq count reverse 0 head tail
+  scan_edge .. hit -> edge_hit, scan_words
   scan_words:
-  find_words(middle, .., hit) else last_edge
+  find_words middle .. hit else last_edge
   at = head + hit
   drop(middle)
   return
   last_edge:
-  select.eq(first, reverse, 0, back, 0)
-  select.eq(count, reverse, 0, tail, head)
-  scan_edge(.., hit) -> edge_hit, held
+  select.eq first reverse 0 back 0
+  select.eq count reverse 0 tail head
+  scan_edge .. hit -> edge_hit, held
   edge_hit:
   at = hit
   drop(middle)
@@ -130,39 +133,38 @@ arithmetic checked
 
 # Match neighboring bytes with two overlapping reads. Their lane masks
 # describe the same candidate starts. The final mask discards padded lanes.
-fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -> at
+fn window_find_pair(edit words, edit view, val first second reverse) -> at
   guard first < 256, second < 256
-  size = word_byte_window_len(words, edit view)?
+  size = window_len(words, edit view)?
   guard 2 <= size
   positions = size -% 1
   start = size -% 2
-  select.eq(start, reverse, 0, 0, start)
-  value = word_byte_window_prefix(edit words, edit view, start, 2)?
+  select.eq start reverse 0 0 start
+  value = window_prefix(edit words, edit view, start, 2)?
   value >>= 48
-  a = first <<% 8
-  a |= second
+  a = first <<% 8 | second
   if value == a
     return start
   drop a, value
-  select.eq(lead, reverse, 0, first, second)
-  select.eq(other, reverse, 0, second, first)
-  found = word_byte_window_find(edit words, edit view, lead, reverse)?
+  select.eq lead reverse 0 first second
+  select.eq other reverse 0 second first
+  found = window_find(edit words, edit view, lead, reverse)?
   rank = positions -% found
-  select.eq(rank, reverse, 0, found, rank)
+  select.eq rank reverse 0 found rank
   guard rank < positions
   after = found +% 1
   before = found -% 1
-  select.eq(next, reverse, 0, after, before)
-  value = word_byte_window_get(edit words, edit view, next)?
+  select.eq next reverse 0 after before
+  value = window_get(edit words, edit view, next)?
   if value == other
-    select.eq(at, reverse, 0, found, before)
+    select.eq at reverse 0 found before
     return
   used = rank +% 1
   guard lead != other else masks
   drop(found)
-  found = word_byte_window_find(edit words, edit view, other, reverse)?
+  found = window_find(edit words, edit view, other, reverse)?
   rank = positions -% found
-  select.eq(rank, reverse, 0, found, rank)
+  select.eq rank reverse 0 found rank
   guard rank > used else masks
   rank -%= 1
   used = max(used, rank)
@@ -174,27 +176,25 @@ fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -
   guard remaining != 0
   width = min(remaining, 8)
   start = remaining -% width
-  select.eq(start, reverse, 0, used, start)
+  select.eq start reverse 0 used start
   next = start +% 1
-  x = word_byte_window_prefix(edit words, edit view, start, width)?
-  y = word_byte_window_prefix(edit words, edit view, next, width)?
-  a = word_byte_equal_lanes(x, left)?
-  b = word_byte_equal_lanes(y, right)?
+  x = window_prefix(edit words, edit view, start, width)?
+  y = window_prefix(edit words, edit view, next, width)?
+  a = equal_lanes(x, left)?
+  b = equal_lanes(y, right)?
   mask = a & b
-  pad = 8 -% width
-  pad <<%= 3
-  mask >>%= pad
-  mask <<%= pad
+  pad = 8 -% width <<% 3
+  mask = mask >>% pad <<% pad
   drop x, y, a, b
   if mask == 0
     used +%= width
     goto group
-  lane = word_byte_matching_lane(mask, reverse)?
+  lane = matching_lane(mask, reverse)?
   return start +% lane
 
 # Unsigned per-octet comparison. Setting each minuend's high bit prevents
 # borrow between lanes when comparing the low seven bits.
-fn word_byte_at_least_lanes(val left right) -> mask
+fn at_least_lanes(val left right) -> mask
   order = (left | 0x8080808080808080) -% (right & 0x7f7f7f7f7f7f7f7f)
   unlike = left ^ right
   return ((order & (unlike ^ 0xffffffffffffffff)) | (left & unlike)) & 0x8080808080808080

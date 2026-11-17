@@ -13,13 +13,12 @@ places key:ref<PackedBytes>
 private fn packed_tail(src, at tail) -> value
   value, pos, left = 0, at, tail
   while left
-    bytes.load(b, src, pos) else invalid
+    bytes.load b src pos else invalid
     value <<%= 8
     value +%= b
     pos +%= 1
     left -%= 1
-  shift = 8 -% tail
-  shift <<%= 3
+  shift = 8 -% tail <<% 3
   value <<%= shift
   return
   invalid:
@@ -28,24 +27,24 @@ private fn packed_tail(src, at tail) -> value
 
 fn packed_from(edit src, offset count) -> out:PackedBytes
   let part:bytes, data:owner, last
-  bytes.window(part, src, offset, count) ?
+  bytes.window part src offset count ?
   full = count >> 3
   tail = count & 7
-  select.eq(words, tail, 0, 0, 1)
+  select.eq words tail 0 0 1
   words +%= full
-  owner.new(data, words) else refused
-  i, at = 0, 0
+  owner.new data words else refused
+  at = i = 0
   on fail goto invalid
   while i < full
-    bytes.read(value, part, at, u64be) ?
-    owner.store(data, i, value) ?
+    bytes.read value part at u64be ?
+    owner.store data i value ?
     at +%= 8
     i +%= 1
   if tail
-    packed_tail(part, .., last) ?
-    owner.store(data, i, last) ?
+    packed_tail part .. last ?
+    owner.store data i last ?
   size = count
-  pack(out, ..)
+  pack out ..
   return
   invalid:
   drop(data)
@@ -53,20 +52,17 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
   fail
 
 fn packed_len(edit key) -> size
-  set(size, key.size)
+  set size key.size
 
 fn packed_get(edit key, index) -> byte
   let data:ref<owner>, size value
-  packed_len(..) else absent
+  packed_len .. else absent
   guard index < size else absent
   data = &key.data
   i = index >> 3
   if try ref.load(value, data, i)
-    shift = index & 7
-    shift = 7 -% shift
-    shift <<%= 3
-    byte = value >>% shift
-    byte &= 255
+    shift = 7 -% (index & 7) <<% 3
+    byte = value >>% shift & 255
     return
   absent:
   fail
@@ -76,17 +72,17 @@ fn packed_get(edit key, index) -> byte
 signature packed_prefix_signature(edit key, edit out:mutbytes, offset size)
 private fn write_packed_prefix: packed_prefix_signature
   let dest:mutbytes
-  bytes.window(dest, out, offset, size) ?
+  bytes.window dest out offset size ?
   data = &key.data
   full = size >> 3
-  i, pos = 0, 0
+  pos = i = 0
   while i < full
-    ref.load(value, data, i) ?
+    ref.load value data i ?
     write dest[edit pos] u64be(value)
     i +%= 1
   tail = size & 7
   if tail
-    ref.load(value, data, i) ?
+    ref.load value data i ?
     repeat
       dest[pos] = (value >> 56)
       value <<%= 8
@@ -98,50 +94,51 @@ fn packed_write(edit key, edit out:mutbytes, offset)
   size = packed_len(edit key)?
   write_packed_prefix(edit key, edit out, offset, size)?
 
-fn packed_write_prefix: packed_prefix_signature
-  limit = packed_len(edit key)?
+namespace packed
+
+fn write_prefix: packed_prefix_signature
+  limit = len(edit key)?
   guard size <= limit
   write_packed_prefix(edit key, edit out, offset, size)?
 
-private fn packed_extent(val size) -> words
+private fn extent(val size) -> words
   whole = size >> 3
   if !(size & 7) return whole
   return whole + 1
 
-fn packed_zeroed(val size) -> key:PackedBytes
+fn zeroed(val size) -> key:PackedBytes
   let data:owner
-  packed_extent(..) ?
-  owner.new(data, words) ?
+  extent .. ?
+  owner.new data words ?
   length = size
-  pack(key, data, length)
+  pack key data length
 
 # Extend a packed byte sequence with zeros. The final partial word was
 # already zero padded; owner.grow zeroes each newly added word.
-fn packed_grow(edit key:PackedBytes, size)
+fn grow(edit key:PackedBytes, size)
   let words
   with edit key as data old
     if old < size
-      packed_extent(..) ?
-      owner.grow(data, words) ?
+      extent .. ?
+      owner.grow data words ?
       old = size
 
 # Replace a fragment within one word. The caller has split the store at
 # the word boundary, so an eight-byte fragment always starts at offset zero.
+namespace
+
 private fn replace_octets(edit data:owner, val slot offset count wire)
   if count == 8
     data[slot] = wire
     return
-  shift = 8 -% count
-  shift <<%= 3
+  shift = 8 -% count <<% 3
   mask = 18446744073709551615 <<% shift
   bits = wire & mask
   shift = offset <<% 3
   bits >>%= shift
-  mask >>%= shift
-  mask ^= 18446744073709551615
+  mask = mask >>% shift ^ 18446744073709551615
   old = data[slot]?
-  old = old & mask | bits
-  data[slot] = old
+  data[slot] = old & mask | bits
 
 fn packed_store_prefix(edit key:PackedBytes, val index wire count)
   with edit key as ..
@@ -153,12 +150,12 @@ fn packed_store_prefix(edit key:PackedBytes, val index wire count)
     offset = index & 7
     room = 8 -% offset
     first = min(count, room)
-    replace_octets(.., first, wire) ?
+    replace_octets .. first wire ?
     guard first != count else done
     rest = count -% first
     tail = wire <<% (first <<% 3)
     slot +%= 1
-    replace_octets(.., 0, rest, tail) ?
+    replace_octets .. 0 rest tail ?
     done:
 
 fn packed_set(edit key:PackedBytes, index byte)
@@ -168,12 +165,14 @@ fn packed_set(edit key:PackedBytes, index byte)
 
 # Load the next one to eight bytes, left-aligned in a big-endian word.
 # Ignore every byte after the caller's logical limit, including spare space.
-fn packed_prefix_word(edit key, index limit) -> window
-  capacity = packed_len(edit key)?
+namespace packed
+
+fn prefix_word(edit key, index limit) -> window
+  capacity = len(edit key)?
   guard index < limit, limit <= capacity else refused
   data = &key.data
   slot = index >> 3
-  ref.load(value, data, slot) else invalid
+  ref.load value data slot else invalid
   room = limit -% index
   skip = index & 7
   guard skip != 0 else mask
@@ -181,16 +180,13 @@ fn packed_prefix_word(edit key, index limit) -> window
   value <<%= shift
   guard room > (8 -% skip) else mask
   slot +%= 1
-  ref.load(next, data, slot) else invalid
-  shift = 64 -% shift
-  next >>%= shift
+  ref.load next data slot else invalid
+  next >>%= 64 -% shift
   value |= next
   mask:
   if room < 8
-    shift = 8 -% room
-    shift <<%= 3
-    value >>%= shift
-    value <<%= shift
+    shift = 8 -% room <<% 3
+    value = value >>% shift <<% shift
   return value
   invalid:
   refused:
@@ -199,16 +195,14 @@ fn packed_prefix_word(edit key, index limit) -> window
 # Each end fragment occupies a single destination word. In the middle,
 # aligned sources copy whole words; a shifted source needs just one new
 # word per iteration after loading the carry.
-fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at start count)
+fn copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at start count)
   let source_size next, src:ref<owner>
-  source_size = packed_len(edit source)?
+  source_size = len(edit source)?
   guard start <= source_size else invalid
-  room = source_size -% start
-  guard count <= room else invalid
-  unpack(dest, data, capacity)
+  guard count <= source_size -% start else invalid
+  unpack dest data capacity
   guard at <= capacity else restore
-  room = capacity -% at
-  guard count <= room else restore
+  guard count <= capacity -% at else restore
   limit = start +% count
   from, to, left = start, at, count
   guard left != 0 else done
@@ -216,9 +210,9 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   if offset
     step = 8 -% offset
     step = min(left, step)
-    packed_prefix_word(source, from, limit, wire) else restore
+    prefix_word source from limit wire else restore
     write_slot = to >> 3
-    replace_octets(data, write_slot, offset, step, wire) else restore
+    replace_octets data write_slot offset step wire else restore
     drop(wire)
     from +%= step
     to +%= step
@@ -232,8 +226,8 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     guard offset == 0 else shifted
     aligned:
     on fail goto held
-    ref.load(wire, src, read_slot) ?
-    owner.store(data, write_slot, wire) ?
+    ref.load wire src read_slot ?
+    owner.store data write_slot wire ?
     drop(wire)
     read_slot +%= 1
     write_slot +%= 1
@@ -242,13 +236,12 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     shifted:
     shift = offset <<% 3
     right = 64 -% shift
-    ref.load(carry, src, read_slot) ?
+    ref.load carry src read_slot ?
     repeat
       read_slot +%= 1
-      ref.load(next, src, read_slot) ?
-      wire = carry <<% shift
-      wire |= next >>% right
-      owner.store(data, write_slot, wire) ?
+      ref.load next src read_slot ?
+      wire = carry <<% shift | (next >>% right)
+      owner.store data write_slot wire ?
       drop(wire)
       carry = next
       write_slot +%= 1
@@ -259,23 +252,23 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     from = limit -% left
     to = write_slot <<% 3
   guard left != 0 else done
-  packed_prefix_word(source, from, limit, wire) else restore
+  prefix_word source from limit wire else restore
   write_slot = to >> 3
-  replace_octets(data, write_slot, 0, left, wire) else restore
+  replace_octets data write_slot 0 left wire else restore
   done:
-  pack(dest, data, capacity)
+  pack dest data capacity
   return
   held:
   restore:
-  pack(dest, data, capacity)
+  pack dest data capacity
   invalid:
   fail
 
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
-fn packed_ascii_end(edit key, start limit) -> next
+fn ascii_end(edit key, start limit) -> next
   let other
-  capacity = packed_len(edit key)?
+  capacity = len(edit key)?
   guard start <= limit, limit <= capacity else refused
   data = &key.data
   at = start
@@ -286,20 +279,20 @@ fn packed_ascii_end(edit key, start limit) -> next
   room = limit -% at
   guard skip == 0, 32 <= room else single
   on fail goto invalid
-  ref.load(value, data, slot) ?
+  ref.load value data slot ?
   lane = slot +% 1
-  ref.load(lanes, data, lane) ?
+  ref.load lanes data lane ?
   lane +%= 1
-  ref.load(other, data, lane) ?
+  ref.load other data lane ?
   lanes |= other
   lane +%= 1
-  ref.load(other, data, lane) ?
+  ref.load other data lane ?
   lanes = (lanes | other | value) & 0x8080808080808080
   if !lanes
     at +%= 32
     goto scan
     single:
-    ref.load(value, data, slot) ?
+    ref.load value data slot ?
   value <<%= skip <<% 3
   value &= 0x8080808080808080
   if value == 0
@@ -307,7 +300,7 @@ fn packed_ascii_end(edit key, start limit) -> next
     step = min(room, step)
     at +%= step
     goto scan
-  clz(step, value)
+  clz step value
   step >>= 3
   step = min(room, step)
   at +%= step
@@ -317,10 +310,10 @@ fn packed_ascii_end(edit key, start limit) -> next
   refused:
   fail
 
-fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
+fn starts_with(edit key prefix:ref<PackedBytes>) -> found
   let a b:ref<owner>
-  packed_len(..) else refused
-  packed_len(prefix, n) else refused
+  len .. else refused
+  len prefix n else refused
   guard n <= size else too_short
   a = &key.data
   b = &prefix.data
@@ -329,15 +322,14 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
   i = 0
   on fail goto invalid
   while i < full
-    ref.load(x, a, i) ?
-    ref.load(y, b, i) ?
+    ref.load x a i ?
+    ref.load y b i ?
     guard x == y else different
     i +%= 1
   if tail
-    ref.load(x, a, i) ?
-    ref.load(y, b, i) ?
-    shift = 8 -% tail
-    shift <<%= 3
+    ref.load x a i ?
+    ref.load y b i ?
+    shift = 8 -% tail <<% 3
     x >>%= shift
     y >>%= shift
     guard x == y else different
@@ -356,52 +348,52 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
 
 # Fold the same stream as PackedBytes: owner length, packed words, byte length.
 # Callers can pass src[offset,count] to borrow an interior window.
-fn packed_bytes_hash(src) -> hash
+fn bytes_hash(src) -> hash
   let last
   n = src.len
   full = n >> 3
   tail = n & 7
-  select.eq(words, tail, 0, 0, 1)
+  select.eq words tail 0 0 1
   words = full +% words
   hash = 0
   on fail goto invalid
-  invoke hash_seed(hash) ?
-  invoke fold_word(words, hash) ?
-  i, at = 0, 0
+  invoke hash_seed hash ?
+  invoke fold_word words hash ?
+  at = i = 0
   while i < full
-    bytes.read(w, src, at, u64be) ?
-    invoke fold_word(w, hash) ?
+    bytes.read w src at u64be ?
+    invoke fold_word w hash ?
     at +%= 8
     i +%= 1
   if tail
-    packed_tail(.., last) ?
-    invoke fold_word(last, hash) ?
-  invoke fold_word(n, hash) ?
-  invoke hash_finish(hash) ?
+    tail .. last ?
+    invoke fold_word last hash ?
+  invoke fold_word n hash ?
+  invoke hash_finish hash ?
   return
   invalid:
   drop(hash)
   fail
 
-fn packed_eq_bytes(edit key, edit src) -> equal
+fn eq_bytes(edit key, edit src) -> equal
   let data:ref<owner>, size last resident
   n = src.len
-  packed_len(..) else invalid
+  len .. else invalid
   guard size == n else unequal_size
   full = n >> 3
   tail = n & 7
   data = &key.data
-  i, at = 0, 0
+  at = i = 0
   on fail goto release
   while i < full
-    bytes.read(w, src, at, u64be) ?
-    ref.load(resident, data, i) ?
+    bytes.read w src at u64be ?
+    ref.load resident data i ?
     guard resident == w else unequal
     at +%= 8
     i +%= 1
   if tail
-    packed_tail(.., last) ?
-    ref.load(resident, data, i) ?
+    tail .. last ?
+    ref.load resident data i ?
     guard resident == last else unequal
   equal = 1
   goto done

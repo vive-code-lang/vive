@@ -5,21 +5,20 @@ places src:bytes
 # RFC 7845 §5.1. The input rate is informational. All Opus durations and
 # pre-skip counts use the 48 kHz clock. This profile accepts version 1 and
 # the single-stream mono/stereo channel mapping family (family zero).
-fn opus_head(src, at size) -> channels preSkip inputRate gain
+namespace opus
+
+fn head(src, at size) -> channels preSkip inputRate gain
   let header:bytes
   stage(results)
-  bytes.window(header, src, at, size) ?
+  bytes.window header src at size ?
   guard size == 19
-  value = header.u64be[0]
-  guard value == 0x4f70757348656164
-  value = header[8]
-  guard value == 1
-  value = header[18]
-  guard value == 0
+  guard header.u64be[0] == 0x4f70757348656164
+  guard header[8] == 1
+  guard header[18] == 0
   channels = header[9]
   guard channels in 1..3
   read header[10] u16le(preSkip) u32le(inputRate) u16le(gain)
-  sar(gain, gain, 0, 16)
+  sar gain gain 0 16
 
 # RFC 6716 §3.1, configuration numbers 0..31, in 48 kHz samples.
 private table opus_frame_samples u16
@@ -30,15 +29,15 @@ end
 
 # Decode the TOC byte and the optional count byte. Container packet timing can
 # inspect this prefix without asserting that the compressed frames are valid.
-private fn opus_prefix(src, at size, edit pos end code count flags samples)
+private fn prefix(src, at size, edit pos end code count flags samples)
   let packet:bytes
-  bytes.window(packet, src, at, size) ?
+  bytes.window packet src at size ?
   guard 0 < size
   end = at +% size
   toc = packet[0]
   pos = at +% 1
   config = toc >> 3
-  invoke opus_frame_samples(config) ?
+  invoke opus_frame_samples config ?
   code = toc & 3
   flags = 0
   if !code
@@ -56,22 +55,20 @@ private fn opus_prefix(src, at size, edit pos end code count flags samples)
 # The Ogg demuxer can report coded time from this prefix even if the optional
 # padding or frame lengths would be refused by a full packet parser.
 signature opus_signature(src, at size) -> samples
-fn opus_toc: opus_signature
-  pos, end = 0, 0
-  static for field in [code, count, flags, duration]
-    field = 0
-  opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
+fn toc: opus_signature
+  end = pos = 0
+  duration = flags = count = code = 0
+  prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   samples = duration
 
 arithmetic wrapping
 
 # Validate explicit and implied frame lengths before publishing their coded
 # duration. Empty frame payloads are legal discontinuous transmission.
-fn opus_packet: opus_signature
-  pos, end = 0, 0
-  static for field in [code, count, flags, duration]
-    field = 0
-  opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
+fn packet: opus_signature
+  end = pos = 0
+  duration = flags = count = code = 0
+  prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   guard 0 < count, duration <= 5760
   if code >= 2
     guard code != 2 else vbr
@@ -87,7 +84,7 @@ fn opus_packet: opus_signature
       until value != 255
     guard flags & 128 == 0 else vbr
   room = end - pos
-  divmod(width, residue, room, count) ?
+  divmod width residue room count ?
   guard residue == 0, width <= 1275
   goto publish
   vbr:

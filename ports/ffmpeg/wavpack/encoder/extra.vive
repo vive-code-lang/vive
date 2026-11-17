@@ -6,39 +6,38 @@ places: word
 
 places dst:mutbytes
 
-private fn wv_extra_value(src:bytes, at big preshift width, edit dst, edit writer:LEBitWriter)
-  read_u32_order(src, at, ..) ?
-  sar(value, value, preshift, 32)
+namespace wv
+
+private fn extra_value(src:bytes, at big preshift width, edit dst, edit writer:LEBitWriter)
+  read_u32_order src at .. ?
+  sar value value preshift 32
   bits_le_append(edit dst, edit writer, width, value)?
 
-private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big)
+private fn extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big)
   at = 0
   while at < size
-    wv_extra_value(left, at, big, preshift, width, edit dst, edit writer)?
+    extra_value(left, at, big, preshift, width, edit dst, edit writer)?
     if !mono
-      wv_extra_value(right, at, big, preshift, width, edit dst, edit writer)?
+      extra_value(right, at, big, preshift, width, edit dst, edit writer)?
     at +%= 4
 
-fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big) -> written
+fn pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big) -> written
   let writer:LEBitWriter, total
   if width != 0
     guard width <= 8, preshift <= 31, samples <= 0x1fffffff
     size = samples <<% 2
-    len = left.len
-    guard size <= len
+    guard size <= left.len
     mono = flags & 0x40000004
-    select.eq(channels, mono, 0, 2, 1)
+    select.eq channels mono 0 2 1
     if !mono
-      len = right.len
-      guard size <= len
+      guard size <= right.len
     amount = (samples *% width *% channels) +% 7 >> 3
-    len = dst.len
-    guard amount <= len
-    bits_le_begin(0, writer)?
-    wv_extra_rows(..) else cancel
-    bits_le_finish(.., total) else cancel
+    guard amount <= dst.len
+    bits_le_begin 0 writer?
+    extra_rows .. else cancel
+    bits_le_finish .. total else cancel
     return total
   return 0
   cancel:
-  bits_le_cancel(writer) either
+  bits_le_cancel writer either
   fail

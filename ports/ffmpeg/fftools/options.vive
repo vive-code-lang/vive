@@ -10,15 +10,13 @@ fn ff_cli_key(key:bytes) -> start length
   size = key.len
   from = 0
   guard size != 0 else scan
-  byte = key[0]
-  guard byte == 47 else scan
+  guard key[0] == 47 else scan
   from = 1
   scan:
   pos = from
   next:
   guard pos != size else done
-  byte = key[pos]
-  guard byte != 58 else done
+  guard key[pos] != 58 else done
   pos += 1
   goto next
   done:
@@ -40,7 +38,7 @@ extern c diagnostic(host i missing) -> why = ffcli_error
 # add_option's value selects the next argv entry (2), true (1) or false (0).
 private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status:word
   let a b c role matched neg
-  read_token(..) else invalid
+  read_token .. else invalid
   next = i + 1
   guard a == 45 else output
   guard b == 45 else ordinary
@@ -54,37 +52,37 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   output:
   flag = 0
   on fail goto failed
-  invoke close_group(host, i, flag, status) ?
+  invoke close_group host i flag status ?
   goto one
   option:
-  lookup(..) else invalid
+  lookup .. else invalid
   if role != 0
     if role == 1
       guard next < argc else missing
       flag = 1
-      invoke close_group(host, next, flag, status) ?
+      invoke close_group host next flag status ?
       goto two
     if role == 2
       flag = 1
-      add_option(.., flag, status) ?
+      add_option .. flag status ?
       goto one
     guard role == 3 else arg
     guard next < argc -> arg, missing
     arg:
     flag = 2
-    add_option(.., flag, status) ?
+    add_option .. flag status ?
     goto two
   guard next < argc else negative
-  av_option(.., status) ?
+  av_option .. status ?
   guard matched == 1 -> two, negative
   negative:
   guard b == 110 else unknown
   guard c == 111 else unknown
-  lookup_negative(.., neg) else invalid
+  lookup_negative .. neg else invalid
   guard neg == 0 -> unknown, disable
   disable:
   flag = 0
-  add_option(.., flag, status) ?
+  add_option .. flag status ?
   goto one
   missing:
   flag = 1
@@ -92,7 +90,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   unknown:
   flag = 0
   report:
-  diagnostic(.., flag, status) else invalid
+  diagnostic .. flag status else invalid
   failed:
   fail
   invalid:
@@ -108,7 +106,7 @@ fn ff_cli_split(host argc) -> status
   i, escaped = 1, 0
   token:
   if i < argc
-    split_token(.., why) else failed
+    split_token .. why else failed
     i, escaped = out, literal
     drop out, literal
     goto token
@@ -128,15 +126,15 @@ fn ff_cli_apply(host count group) -> status
   next:
   if i != count
     if group != 0
-      option_flags(..) ?
+      option_flags .. ?
       shared = group & flags
       drop(flags)
       guard shared != 0 else refuse
-    write_option(..) else failed
+    write_option .. else failed
     i += 1
     goto next
     refuse:
-    wrong_group(.., status) ?
+    wrong_group .. status ?
     return
     failed:
     return why
@@ -152,18 +150,18 @@ fn ff_cli_flat(host argc) -> status
   i, literal = 1, 0
   next:
   if i < argc
-    flat_head(..) ?
+    flat_head .. ?
     guard literal != 1, a == 45, b != 0 else operand
     guard b == 45, c == 0 else option
     literal = 1
     goto advance
     option:
-    flat_option(..) else failed
+    flat_option .. else failed
     i += used
     drop(used)
     goto advance
     operand:
-    flat_operand(..) else failed
+    flat_operand .. else failed
     advance:
     drop a, b, c
     i += 1

@@ -4,9 +4,11 @@ places src:bytes
 
 # The range decoder carries its unread bit index, one-byte interval and code
 # value in one word. Normalization occurs when the next symbol is requested.
-fn vp8_start(src) -> state = 0x8ff00 + Word(src[0])
+namespace vp8
 
-fn vp8_bit(src, edit state, prob) -> bit
+fn start(src) -> state = 0x8ff00 + Word(src[0])
+
+fn bit(src, edit state, prob) -> bit
   pos = state >> 16
   range = state >> 8 & 255
   value = state & 255
@@ -42,10 +44,10 @@ fn vp8_bit(src, edit state, prob) -> bit
   state = state +% range +% value
 
 signature vp8_signature(src, edit state, width) -> value
-fn vp8_literal: vp8_signature
+fn literal: vp8_signature
   v, n, p = 0, width, 128
   while n
-    bit = vp8_bit(src, edit state, p)?
+    bit = bit(src, edit state, p)?
     v <<%= 1
     v +%= bit
     drop(bit)
@@ -53,12 +55,12 @@ fn vp8_literal: vp8_signature
   value = v
 
 # Conditional signed integers use a presence bit, magnitude, and sign.
-fn vp8_optional_signed: vp8_signature
+fn optional_signed: vp8_signature
   prob = 128
-  present = vp8_bit(src, edit state, prob)?
+  present = bit(src, edit state, prob)?
   if !present
     return 0
-  mag = vp8_literal(src, edit state, width)?
-  sign = vp8_bit(src, edit state, prob)?
+  mag = literal(src, edit state, width)?
+  sign = bit(src, edit state, prob)?
   neg = 0 -% mag
-  select.eq(value, sign, 0, mag, neg)
+  select.eq value sign 0 mag neg

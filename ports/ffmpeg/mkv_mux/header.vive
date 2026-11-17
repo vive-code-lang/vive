@@ -4,7 +4,9 @@ places: word
 
 places dst:mutbytes
 
-private fn mkv_document(edit dst, edit cursor)
+namespace mkv
+
+private fn document(edit dst, edit cursor)
   id = 0x1a45dfa3 # EBML
   width, mark = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
@@ -30,7 +32,7 @@ private fn mkv_document(edit dst, edit cursor)
   ebml_put_uint(edit dst, edit cursor, id, field)?
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit patch)
+private fn info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit patch)
   id = 0x1549a966 # Info
   width, mark, spare = 1, 0, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
@@ -47,8 +49,7 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   if uidlen != 0
     guard uidlen == 16
     if uid.u64be[0] == 0
-      low = uid.u64be[8]
-      guard 0 < low
+      guard 0 < uid.u64be[8]
     id = 0x73a4 # SegmentUUID
     ebml_put_blob(edit dst, edit cursor, id, uid)?
   patch = cursor
@@ -69,7 +70,7 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   width = 1
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_track_common(edit dst, edit cursor, number kind lacing)
+private fn track_common(edit dst, edit cursor, number kind lacing)
   spare = 0
   id = 0xd7 # TrackNumber
   ebml_put_uint(edit dst, edit cursor, id, number)?
@@ -86,12 +87,12 @@ private fn mkv_track_common(edit dst, edit cursor, number kind lacing)
   id = 0x83 # TrackType
   ebml_put_uint(edit dst, edit cursor, id, kind)?
 
-private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, codec_private:bytes)
+private fn video_track(edit dst, edit cursor, width height fps_num fps_den, codec_private:bytes)
   id = 0xae # TrackEntry
   extent, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
-  n, m = 1, 1
-  mkv_track_common(edit dst, edit cursor, n, m, 0)?
+  m = n = 1
+  track_common(edit dst, edit cursor, n, m, 0)?
   id = 0x86 # V_MPEG4/ISO/ASP
   n, first, m, second = 8, 0x565f4d504547342f, 7, 0x49534f2f415350
   ebml_put_text(edit dst, edit cursor, id, n, first, m, second)?
@@ -122,18 +123,17 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, 
   ebml_put_uint(edit dst, edit cursor, id, field)?
   static for field in [colour, video]
     ebml_end(edit dst, cursor, extent, field)?
-  n = codec_private.len
-  if n != 0
+  if codec_private.len != 0
     id = 0x63a2 # MPEG-4 visual object / VOL
     ebml_put_blob(edit dst, edit cursor, id, codec_private)?
   extent = 8
   ebml_end(edit dst, cursor, extent, mark)?
 
-private fn mkv_pcm_track(edit dst, edit cursor, lacing)
+private fn pcm_track(edit dst, edit cursor, lacing)
   id, extent, mark = 0xae, 1, 0
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
-  n, m = 2, 2
-  mkv_track_common(edit dst, edit cursor, n, m, lacing)?
+  m = n = 2
+  track_common(edit dst, edit cursor, n, m, lacing)?
   id = 0x86 # A_PCM/INT/LIT
   n, first, m, second = 8, 0x415f50434d2f494e, 5, 0x542f4c4954
   ebml_put_text(edit dst, edit cursor, id, n, first, m, second)?
@@ -151,13 +151,13 @@ private fn mkv_pcm_track(edit dst, edit cursor, lacing)
 
 # The host publishes the staging span only on success. The returned offsets
 # identify the Segment size field, Duration reservation and indexed elements.
-fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing) -> written segment_size duration_pos seek_pos info_pos tracks_pos
+fn header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing) -> written segment_size duration_pos seek_pos info_pos tracks_pos
   static for field in [width, height, fps_num, fps_den]
     guard 1 <= field, field <= 2147483647
   static for field in [known, seekable, lacing]
     guard field <= 1
   cursor = 0
-  mkv_document(edit dst, edit cursor)?
+  document(edit dst, edit cursor)?
   id = 0x18538067 # Segment
   ebml_put_id(edit dst, edit cursor, id)?
   segment, extent = cursor, 8
@@ -167,12 +167,12 @@ fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den kn
     seek, reserve = cursor, 128
     ebml_put_void(edit dst, edit cursor, reserve)?
   info_at, duration = cursor, 0
-  mkv_info(edit dst, edit cursor, uid, known, ticks, seekable, edit duration)?
+  info(edit dst, edit cursor, uid, known, ticks, seekable, edit duration)?
   tracks_at = cursor
   id = 0x1654ae6b # Tracks
   tracks = 0
   ebml_begin(edit dst, edit cursor, id, extent, edit tracks)?
-  mkv_video_track(edit dst, edit cursor, width, height, fps_num, fps_den, codec_private)?
-  mkv_pcm_track(edit dst, edit cursor, lacing)?
+  video_track(edit dst, edit cursor, width, height, fps_num, fps_den, codec_private)?
+  pcm_track(edit dst, edit cursor, lacing)?
   ebml_end(edit dst, cursor, extent, tracks)?
   return cursor, segment, duration, seek, info_at, tracks_at

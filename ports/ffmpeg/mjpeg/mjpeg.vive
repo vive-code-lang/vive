@@ -12,15 +12,16 @@ places block coeff state:owner
 
 arithmetic wrapping
 
-private fn jpeg_store_block(edit state block, dst, base bx by ac)
+namespace jpeg
+
+private fn store_block(edit state block, dst, base bx by ac)
   precision = state[11]?
   at = base + 8
   width = state[at]?
   at = base + 9
   height = state[at]?
   guard base == 380 else regular
-  at = state[13]?
-  guard at == 1 else regular
+  guard state[13] == 1 else regular
   # The stock resizer can expose storage from the full last decoded DCT block.
   width = state[0]?
   height = state[1]?
@@ -30,9 +31,9 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   guard x0 < width, y0 < height else done
   at = state[10]?
   if at != 1
-    jpeg_idct_stock(edit block, at, precision)?
+    idct_stock(edit block, at, precision)?
     goto copy
-  jpeg_idct_equation(edit block, ac, precision)?
+  idct_equation(edit block, ac, precision)?
   copy:
   at = base + 7
   offset = state[at]?
@@ -41,8 +42,7 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
     to = y * width + x0 + offset
     x, col = x0, 0
     repeat
-      i = row << 3
-      i += col
+      i = (row << 3) + col
       value = block[i]?
       if precision == 8
         dst[to] = value
@@ -62,7 +62,7 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   until row >= 8
   done:
 
-private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte left)
+private fn unit(src, edit state block, edit dst, base bx by, edit pos byte left)
   let quant dc ac
   precision = state[11]?
   at = base + 3
@@ -71,19 +71,19 @@ private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte 
     at = target + offset
   pred = state[at]?
   nz = 0
-  invoke jpeg_block(src, precision, quant, dc, ac, pred, pos, byte, left, block, nz) ?
+  invoke jpeg_block src precision quant dc ac pred pos byte left block nz ?
   state[at] = pred
-  jpeg_store_block(edit state, edit block, dst, base, bx, by, nz)?
+  store_block(edit state, edit block, dst, base, bx, by, nz)?
 
-private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
+private fn mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
   profile = state[8]?
   ns = state[67]?
-  i, base = 0, 0
+  base = i = 0
   repeat
     index = state[i + 356]?
-    jpeg_component(..) ?
+    component .. ?
     if ns == 1
-      hf, vf = 1, 1
+      vf = hf = 1
       goto start
     at = base + 1
     hf = state[at]?
@@ -97,12 +97,12 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
         bx = mx * hf + x
         by = my * vf + y
         if profile == 195
-          invoke jpeg_lossless_unit(src, state, coeff, dst, index, base, bx, by, pos, byte, left) ?
+          invoke jpeg_lossless_unit src state coeff dst index base bx by pos byte left ?
           goto advance
         if profile == 194
-          jpeg_progress_unit(src, edit state, edit coeff, index, base, bx, by, edit pos, edit byte, edit left)?
+          progress_unit(src, edit state, edit coeff, index, base, bx, by, edit pos, edit byte, edit left)?
           goto advance
-        jpeg_unit(src, edit state, edit block, edit dst, base, bx, by, edit pos, edit byte, edit left)?
+        unit(src, edit state, edit block, edit dst, base, bx, by, edit pos, edit byte, edit left)?
         advance:
         x += 1
       until x >= hf
@@ -113,45 +113,43 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   guard profile == 195 else done
   at = state[3]?
   guard at >= 8, at <= 11 else done
-  invoke jpeg_lossless_color(state, coeff, dst, mx, my) ?
+  invoke jpeg_lossless_color state coeff dst mx my ?
   done:
 
-private fn jpeg_grid(edit state, edit cols rows)
+private fn grid(edit state, edit cols rows)
   if state[67]? == 1
     index = state[356]?
     base = 0
-    jpeg_component(..) ?
+    component .. ?
     at = base + 8
     width = state[at]?
     at = base + 9
     height = state[at]?
-    mh, mv = 1, 1
+    mv = mh = 1
     goto grid
   width = state[0]?
   height = state[1]?
   mh = state[5]?
   mv = state[6]?
   grid:
-  at = state[8]?
-  if at != 195
+  if state[8] != 195
     mh <<= 3
     mv <<= 3
   width = width + mh - 1
-  divmod(cols, rem, width, mh) ?
+  divmod cols rem width mh ?
   height = height + mv - 1
-  divmod(rows, rem, height, mv) ?
+  divmod rows rem height mv ?
 
-private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
-  cols, rows = 0, 0
-  jpeg_grid(edit state, edit cols, edit rows)?
+private fn scan(src, edit state block coeff, edit dst, edit pos)
+  rows = cols = 0
+  grid(edit state, edit cols, edit rows)?
   state[85] = 0
   ri = state[7]?
   profile = state[8]?
   if profile == 195
-    divmod(count, x, ri, cols) ?
+    divmod count x ri cols ?
     guard x == 0 # T.81 H.1.1 requires an integral number of MCU rows per interval.
-  static for field in [rst, count, byte, left, y, marker]
-    field = 0
+  marker = y = left = byte = count = rst = 0
   repeat
     x = 0
     repeat
@@ -160,8 +158,8 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
       guard count == ri else decode
       eob = state[81]?
       guard eob == 0
-      invoke jpeg_align(byte, left) ?
-      invoke jpeg_marker(src, pos, marker) ?
+      invoke jpeg_align byte left ?
+      invoke jpeg_marker src pos marker ?
       guard marker == (rst + 208)
       rst = rst + 1 & 7
       count = 0
@@ -169,13 +167,13 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
       static for index in [38, 48, 58, 386]
         state[index] = 0
       decode:
-      jpeg_mcu(src, edit state, edit block, edit coeff, edit dst, x, y, edit pos, edit byte, edit left)?
+      mcu(src, edit state, edit block, edit coeff, edit dst, x, y, edit pos, edit byte, edit left)?
       count += 1
       x += 1
     until x >= cols
     y += 1
   until y >= rows
-  invoke jpeg_align(byte, left) ?
+  invoke jpeg_align byte left ?
   eob = state[81]?
   guard eob == 0
   profile = state[8]?
@@ -188,15 +186,14 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
 arithmetic checked
 
 # Progressive coefficients are dequantized exactly once, after the final scan.
-private fn jpeg_render(src, edit state block coeff, edit dst)
+private fn render(src, edit state block coeff, edit dst)
   n = state[2]?
-  i, base, start = 0, 0, 0
+  start = base = i = 0
   repeat
-    at = i <<% 6
-    at +%= 88
+    at = (i <<% 6) +% 88
     value = state[at]?
     guard 0 < value # Every component must have supplied its initial DC scan.
-    invoke jpeg_component(i, base) ?
+    invoke component i base ?
     at = i +% 352
     quant = state[at]?
     at = base +% 8
@@ -209,18 +206,18 @@ private fn jpeg_render(src, edit state block coeff, edit dst)
     repeat
       bx = 0
       repeat
-        jpeg_block_address(edit state, i, bx, by, edit start)?
-        ac, k = 0, 0
+        block_address(edit state, i, bx, by, edit start)?
+        k = ac = 0
         repeat
           at = start +% k
           value = coeff[at]?
           guard k != 0, value != 0 else dequant
           ac = 1
           dequant:
-          invoke jpeg_coefficient(src, quant, k, value, block) ?
+          invoke jpeg_coefficient src quant k value block ?
           k +%= 1
         until k >= 64
-        jpeg_store_block(edit state, edit block, dst, base, bx, by, ac)?
+        store_block(edit state, edit block, dst, base, bx, by, ac)?
         bx +%= 1
       until bx >= nx
       by +%= 1
@@ -228,59 +225,62 @@ private fn jpeg_render(src, edit state block coeff, edit dst)
     i +%= 1
   until i >= n
 
+namespace
+
 fn mjpeg_info(edit src) -> width height layout pixel_bytes
   let state, w h mode size
   tag = src.u16be[0]
   guard tag == 0xffd8
-  owner.new(state, 390) ?
+  owner.new state 390 ?
   on fail goto cleanup
-  invoke jpeg_defaults(state) ?
+  invoke jpeg_defaults state ?
   pos = 2
-  jpeg_headers(..) ?
+  jpeg_headers .. ?
   guard tag == 218
-  owner.load(w, state, 0) ?
-  owner.load(h, state, 1) ?
-  owner.load(mode, state, 3) ?
-  owner.load(size, state, 4) ?
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  owner.load mode state 3 ?
+  owner.load size state 4 ?
   drop(state)
   return w, h, mode, size
   cleanup:
   drop(state)
   fail
 
-private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
+namespace jpeg
+
+private fn decode_method(edit src, edit dst, method) -> written consumed
   let state block coeff, count done size amount profile
   tag = src.u16be[0]
   guard tag == 0xffd8
-  owner.new(state, 390) ?
-  invoke jpeg_defaults(state) else release_state
-  owner.store(state, 10, method) else release_state
-  owner.new(block, 128) else release_state
+  owner.new state 390 ?
+  invoke jpeg_defaults state else release_state
+  owner.store state 10 method else release_state
+  owner.new block 128 else release_state
   cap = dst.len
   pos = 2
   on fail goto release_block
-  jpeg_headers(..) ?
+  headers .. ?
   guard tag == 218
-  owner.load(size, state, 4) ?
+  owner.load size state 4 ?
   guard size <= cap
-  jpeg_prepare_alpha(..) ?
-  owner.load(amount, state, 76) ?
-  owner.new(coeff, amount) ?
+  prepare_alpha .. ?
+  owner.load amount state 76 ?
+  owner.new coeff amount ?
   repeat
-    jpeg_scan(..) else cleanup
-    jpeg_headers(..) else cleanup
+    scan .. else cleanup
+    headers .. else cleanup
   until tag != 218
-  owner.load(profile, state, 8) else cleanup
+  owner.load profile state 8 else cleanup
   if profile == 194
-    jpeg_render(..) else cleanup
+    render .. else cleanup
     goto color
-  owner.load(count, state, 2) else cleanup
-  mask = 1 <<% count
-  mask -%= 1
-  owner.load(done, state, 69) else cleanup
+  owner.load count state 2 else cleanup
+  mask = (1 <<% count) -% 1
+  owner.load done state 69 else cleanup
   guard done == mask else cleanup
   color:
-  jpeg_adobe_output(..) else cleanup
+  adobe_output .. else cleanup
   drop coeff, block, state
   return size, pos
   cleanup:
@@ -291,6 +291,8 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
   drop(state)
   fail
 
+namespace
+
 # The public command selects the pinned integer transform. The equation export
 # permits the same entropy/scan path to be checked against the mathematical IDCT.
 signature decode_signature(edit src, edit dst) -> written consumed
@@ -300,12 +302,14 @@ static for (operation, value) in [(mjpeg_decode, 0), (mjpeg_decode_equation, 1)]
     written, consumed = jpeg_decode_method(edit src, edit dst, method)?
 
 # Compare the portable simple-IDCT separately from a platform's auto selection.
-fn mjpeg_decode_scalar: decode_signature
+namespace mjpeg_decode
+
+fn scalar: decode_signature
   method = 2
   written, consumed = jpeg_decode_method(edit src, edit dst, method)?
 
 
 # FFmpeg's x86_64 auto mode uses a separate 12-bit SIMD integer transform.
-fn mjpeg_decode_x86: decode_signature
+fn x86: decode_signature
   method = 3
   written, consumed = jpeg_decode_method(edit src, edit dst, method)?

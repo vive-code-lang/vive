@@ -7,9 +7,9 @@ places dst:mutbytes
 
 # A pair consists of two samples, each followed by four V/U/C/framing bits.
 private fn aes_shape(channels bits) -> pairs stride lane align
-  divmod(pairCount, rem, channels, 2) ?
+  divmod pairCount rem channels 2 ?
   guard rem == 0, 0 < pairCount, pairCount <= 4, 16 <= bits, bits <= 24
-  divmod(pairWidth, rem, bits, 4) ?
+  divmod pairWidth rem bits 4 ?
   guard rem == 0
   pairWidth +%= 1
   if bits == 16
@@ -24,7 +24,7 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate
   let pairs stride lane align
   length = packet.len
   guard 4 < length
-  bytes.read(h, packet, 0, u32be) ?
+  bytes.read h packet 0 u32be ?
   payload = h >> 16
   guard payload +% 4 == length
   layout = (h >> 14 & 3) +% 1
@@ -32,14 +32,14 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate
   depth = h >> 4 & 3
   depth <<%= 2
   depth +%= 16
-  aes_shape(layout, depth, ..) ?
+  aes_shape layout depth .. ?
   group = pairs *% stride
-  divmod(frames, rest, payload, group) ?
+  divmod frames rest payload group ?
   visible = frames *% group
   bitrate = (depth +% 4) *% layout *% 48000
   guard frames != 0 else done
   bitrate:
-  divmod(overhead, rest, 1536000, frames) ?
+  divmod overhead rest 1536000 frames ?
   bitrate +%= overhead
   done:
   return layout, depth, frames, visible, bitrate
@@ -47,9 +47,9 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate
 arithmetic wrapping
 
 fn aes3_packet_size(samples channels bits) -> size
-  aes_shape(..) ?
+  aes_shape .. ?
   group = pairs * stride
-  divmod(limit, rem, 65535, group) ?
+  divmod limit rem 65535 group ?
   guard samples <= limit
   size = group * samples + 4
 
@@ -65,21 +65,21 @@ fn aes3_format(channels wide requested) -> bits rate
   s24:
   depth = 24
   configure:
-  aes_shape(channels, depth, ..) ?
+  aes_shape channels depth .. ?
   rate = (depth + 4) * channels * 48000
   bits = depth
 
 private fn get_native(src, edit pos, lane align big) -> sample
   if lane == 2
     if !big
-      bytes.read(sample, src, pos, u16le) ?
+      bytes.read sample src pos u16le ?
       goto got
-    bytes.read(sample, src, pos, u16be) ?
+    bytes.read sample src pos u16be ?
     goto got
   if !big
-    bytes.read(sample, src, pos, u32le) ?
+    bytes.read sample src pos u32le ?
     goto got
-  bytes.read(sample, src, pos, u32be) ?
+  bytes.read sample src pos u32be ?
   got:
   sample >>= align
   pos += lane
@@ -88,14 +88,14 @@ private fn put_native(edit dst, edit pos, lane align big, edit sample)
   sample <<= align
   if lane == 2
     if !big
-      bytes.write(dst, pos, u16le, sample) ?
+      bytes.write dst pos u16le sample ?
       goto done
-    bytes.write(dst, pos, u16be, sample) ?
+    bytes.write dst pos u16be sample ?
     goto done
   if !big
-    bytes.write(dst, pos, u32le, sample) ?
+    bytes.write dst pos u32le sample ?
     goto done
-  bytes.write(dst, pos, u32be, sample) ?
+  bytes.write dst pos u32be sample ?
   done:
   pos += lane
 
@@ -105,8 +105,8 @@ private fn put_pair(edit dst, edit pos, stride, edit value)
   count = stride
   repeat
     byte = value & 255
-    invoke bits_reverse8(byte) ?
-    bytes.store(dst, pos, byte) ?
+    invoke bits_reverse8 byte ?
+    bytes.store dst pos byte ?
     pos +%= 1
     value >>= 8
     count -%= 1
@@ -117,8 +117,8 @@ arithmetic wrapping
 private fn get_pair(src, edit pos, stride) -> value
   count, packed, shift = stride, 0, 0
   repeat
-    bytes.load(byte, src, pos) ?
-    invoke bits_reverse8(byte) ?
+    bytes.load byte src pos ?
+    invoke bits_reverse8 byte ?
     byte <<= shift
     packed ^= byte
     pos += 1
@@ -129,24 +129,20 @@ private fn get_pair(src, edit pos, stride) -> value
 
 fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
   let pairs stride lane align size first second
-  aes_shape(..) ?
+  aes_shape .. ?
   guard phase < 192
   length = src.len
   group = lane * channels
-  divmod(samples, rem, length, group) ?
+  divmod samples rem length group ?
   guard rem == 0
-  aes3_packet_size(..) ?
-  cap = dst.len
-  guard size <= cap
-  h = size - 4
-  h <<= 16
-  tmp = pairs - 1
-  tmp <<= 14
+  aes3_packet_size .. ?
+  guard size <= dst.len
+  h = size - 4 << 16
+  tmp = pairs - 1 << 14
   h ^= tmp
-  tmp = bits - 16
-  tmp <<= 2
+  tmp = bits - 16 << 2
   h ^= tmp
-  bytes.write(dst, 0, u32be, h) ?
+  bytes.write dst 0 u32be h ?
   at, written, left = 0, 4, pairs
   shift = bits + 4
   frame:
@@ -156,12 +152,11 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
     mark = 1 << bits + 3
     pair:
     static for field in [first, second]
-      get_native(src, at, .., field) ?
-    packed = second << shift
-    packed ^= first
+      get_native src at .. field ?
+    packed = second << shift ^ first
     drop first, second
     packed ^= mark
-    invoke put_pair(dst, written, stride, packed) ?
+    invoke put_pair dst written stride packed ?
     left -= 1
     guard left == 0 else pair
     left = pairs
@@ -204,17 +199,16 @@ fn aes3_unpack(src, edit dst, channels bits big mode) -> out action kind
   guard mode <= 3
   length = src.len
   group = pairs * stride
-  divmod(units, rem, length, group) ?
+  divmod units rem length group ?
   guard rem == 0
   native = dst.len
   group = channels * lane
-  divmod(cap, rem, native, group) ?
+  divmod cap rem native group ?
   guard units <= cap
   mask = 1 << bits
   mask -= 1
   shift = bits + 4
-  static for field in [at, written, quiet, state]
-    field = 0
+  state = quiet = written = at = 0
   burst = 32
   while at < length
     packed = get_pair(src, edit at, stride)?

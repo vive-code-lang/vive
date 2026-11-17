@@ -6,7 +6,9 @@ arithmetic wrapping
 
 # The timestamp in a Block is a signed 16-bit difference from the unsigned
 # Cluster Timestamp. Word inputs carry signed PTS in two's complement.
-fn mkv_relative(pts base) -> out
+namespace mkv
+
+fn relative(pts base) -> out
   guard base <= 0x7fffffffffffffff
   if pts > 0x7fffffffffffffff
     magnitude = 0 - pts
@@ -20,7 +22,7 @@ fn mkv_relative(pts base) -> out
   out = (pts - base) & 65535
 
 # The same size bits as a size VINT, but the all-ones payload is usable.
-private fn mkv_number_width(value, edit width)
+private fn number_width(value, edit width)
   n, cap = 1, 127
   while value > cap
     if n == 8
@@ -32,7 +34,7 @@ private fn mkv_number_width(value, edit width)
 
 # A signed lace VINT has a width-dependent bias: a one-byte delta fits
 # -63 through +64. The last frame is inferred from the Block payload size.
-private fn mkv_lace_delta(prev current, edit width encoded)
+private fn lace_delta(prev current, edit width encoded)
   n, bias = 1, 63
   loop:
   if current < prev
@@ -43,8 +45,7 @@ private fn mkv_lace_delta(prev current, edit width encoded)
   wider:
   guard n < 8
   n += 1
-  bias <<= 7
-  bias ^= 127
+  bias = bias << 7 ^ 127
   goto loop
   neg_done:
   encoded = bias - mag
@@ -58,11 +59,10 @@ places dst:mutbytes
 
 # mode bits follow the SimpleBlock encoding: 0 single, 1 Xiph, 2 fixed,
 # 3 EBML. A dry pass counts the lace table before its parent size is written.
-private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
+private fn lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
   count = sizes.len
   guard 1 <= count, count <= 256, mode <= 3
-  static for field in [total, i, width, value, prev]
-    field = 0
+  prev = value = width = i = total = 0
   if mode == 0
     guard count == 1
     goto loop
@@ -82,7 +82,7 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
       goto next
     guard i + 1 != count else next
     if mode == 1
-      divmod(chunks, remainder, size, 255) ?
+      divmod chunks remainder size 255 ?
       if emit == 0
         cursor = cursor + chunks + 1
         goto next
@@ -97,9 +97,9 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
       goto next
     if i == 0
       value = size
-      mkv_number_width(..) ?
+      number_width .. ?
       goto encoded
-    mkv_lace_delta(prev, size, edit width, edit value)?
+    lace_delta(prev, size, edit width, edit value)?
     encoded:
     if emit == 0
       cursor += width
@@ -112,13 +112,13 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
 
 # Produce the prefix; packet payloads follow verbatim without being copied
 # into this staging array. Only key frames receive the keyframe bit.
-fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
+fn block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
   guard 1 <= track, key <= 1
-  relative = mkv_relative(pts, base)?
+  relative = relative(pts, base)?
   width = 0
-  invoke mkv_number_width(track, width) ?
-  table, emit, total = 0, 0, 0
-  mkv_lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
+  invoke number_width track width ?
+  total = emit = table = 0
+  lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
   body = width + 3 + table
   guard body <= (0xfffffffffffffe - total)
   body += total
@@ -127,16 +127,15 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
   ebml_put_vint(edit dst, edit cursor, width, track)?
   octets = 2
   ebml_put_be(dst, edit cursor, octets, relative)?
-  flags = key << 7
-  flags ^= mode << 1
+  flags = key << 7 ^ (mode << 1)
   write dst[edit cursor] u8(flags)
   emit = 1
-  mkv_lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?
+  lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?
   written = cursor
 
 # Streaming Clusters retain the unknown length. A seekable sink replaces the
 # same eight bytes once it knows where the next Cluster or trailer begins.
-fn mkv_cluster(edit dst, base) -> written size_at
+fn cluster(edit dst, base) -> written size_at
   guard base <= 0x7fffffffffffffff
   cursor, id = 0, 0x1f43b675
   ebml_put_id(edit dst, edit cursor, id)?

@@ -17,6 +17,7 @@ inductive WordArithmetic where
   deriving BEq, Inhabited
 
 structure LogicalExits where
+  qualifier : String := ""
   floatParam : Option String := none
   arithmetic : WordArithmetic := .checked
   success : List String
@@ -58,6 +59,9 @@ def Callable.successResults (c : Callable) : List Source.Formal :=
 
 abbrev Callables := Std.HashMap String Callable
 
+/-- Immutable literal tables, with the endpoint table when rows are declared. -/
+abbrev Tables := Std.HashMap String (Option String)
+
 structure OpenRecord where
   root : String
   parts : List String
@@ -76,6 +80,7 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.d
 structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
+  tables : Tables := {}
   matchStack : List MatchContext := []
   logical : Option LogicalExits := none
   shapes : RecordShapes := {}
@@ -185,8 +190,20 @@ def placeType (name : String) : Compile (Option String) := do
 def isFloatType (ty : String) : Compile Bool := do
   return ty == "f32" || ty == "f64" || (← get).logical.bind (·.floatParam) == some ty
 
+/-- A short procedure name resolves in the active namespace before the enclosing
+    module. Preserve explicit type arguments and already qualified targets. -/
+def callTarget (name : String) : Compile String := do
+  let st ← get
+  let some scope := st.logical | return name
+  if scope.qualifier.isEmpty then return name
+  let stem := (name.splitOn "<").head!
+  if !stem.startsWith scope.qualifier && st.calls.contains (scope.qualifier ++ stem) then
+    return scope.qualifier ++ name
+  return name
+
 def lookupCall (t : Token) : Compile (Option Callable) := do
   let st ← get
+  let t := {t with text := ← callTarget t.text}
   if let some c := st.calls[t.text]? then return some c
   if !t.text.contains '<' then return none
   let (key,args) ← liftM <| Core.typeApplication t.text

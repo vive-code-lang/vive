@@ -6,7 +6,9 @@ places: word
 places alphabet src table:bytes
 places dst:mutbytes
 
-fn base64_write_span(dst, alphabet, value)
+namespace base64
+
+fn write_span(dst, alphabet, value)
   i = value >> 18 & 63
   a = alphabet[i]
   i = value >> 12 & 63
@@ -15,41 +17,38 @@ fn base64_write_span(dst, alphabet, value)
   c = alphabet[i]
   i = value & 63
   d = alphabet[i]
-  i = dst.len
-  guard 4 <= i
+  guard 4 <= dst.len
   dst[0] = a
   dst[1] = b
   dst[2] = c
   dst[3] = d
 
-fn base64_write_quad(edit dst, at, alphabet, value)
-  base64_write_span(dst[at,4], ..) ?
+fn write_quad(edit dst, at, alphabet, value)
+  write_span dst[at,4] .. ?
 
 # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
-fn base64_encode_four(src, edit dst, alphabet)
+fn encode_four(src, edit dst, alphabet)
   static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
     value = src.u32be[offset]
     value >>= 8
-    base64_write_span(dst[width,4], ..) ?
+    write_span dst[width,4] .. ?
   # The last three bytes are the low 24 bits of the word ending at byte 12.
   value = src.u32be[8]
-  base64_write_span(dst[12,4], ..) ?
+  write_span dst[12,4] .. ?
 
-fn base64_encode(src, edit dst, alphabet) -> used
+fn encode(src, edit dst, alphabet) -> used
   n = src.len
   cap = dst.len
-  letters = alphabet.len
-  guard 64 <= letters
-  divmod(groups, rest, n, 3) ?
+  guard 64 <= alphabet.len
+  divmod groups rest n 3 ?
   if rest != 0
     groups +%= 1
   fit = cap / 4
   guard groups <= fit
-  pos, out = 0, 0
+  out = pos = 0
   bulk:
-  left = n -% pos
-  guard left >= 12 else quantum
-  invoke base64_encode_four(src[pos,12], dst[out,16], alphabet[0,64]) ?
+  guard n -% pos >= 12 else quantum
+  invoke encode_four(src[pos,12], dst[out,16], alphabet[0,64]) ?
   pos +%= 12
   out +%= 16
   goto bulk
@@ -58,7 +57,7 @@ fn base64_encode(src, edit dst, alphabet) -> used
   if 3 < left
     value = src.u32be[pos]
     value >>= 8
-    base64_write_quad(edit dst, out, alphabet, value)?
+    write_quad(edit dst, out, alphabet, value)?
     pos +%= 3
     out +%= 4
     goto quantum
@@ -75,20 +74,18 @@ fn base64_encode(src, edit dst, alphabet) -> used
   small = src[next]
   value |= small
   last:
-  base64_write_quad(edit dst, out, alphabet, value)?
+  write_quad(edit dst, out, alphabet, value)?
   out +%= 4
   guard left != 3 else done
-  next = out -% 1
-  dst[next] = 61
+  dst[out -% 1] = 61
   guard left != 2 else done
-  next = out -% 2
-  dst[next] = 61
+  dst[out -% 2] = 61
   done:
   used = out
 
 # Convert four encoded bytes packed most-significant first. Count the valid
 # prefix so callers can distinguish padding from an invalid stop character.
-fn base64_read_quad(table, word, edit value count)
+fn read_quad(table, word, edit value count)
   i = word >> 24
   a = table[i]
   i = word >> 16 & 255
@@ -105,7 +102,7 @@ fn base64_read_quad(table, word, edit value count)
     value = value | i | d
     count = 4
     return
-  count, value = 0, 0
+  value = count = 0
   guard a < 64 else done
   value = a <<% 18
   count = 1
@@ -119,7 +116,7 @@ fn base64_read_quad(table, word, edit value count)
   count = 3
   done:
 
-fn base64_store_prefix(dst, edit at, value count)
+fn store_prefix(dst, edit at, value count)
   cap = dst.len
   guard at <= cap
   guard 1 < count else done
@@ -139,7 +136,7 @@ fn base64_store_prefix(dst, edit at, value count)
   write dst[edit at] u8((value & 255))
   done:
 
-fn base64_full_from_bytes(src table) -> value
+fn full_from_bytes(src table) -> value
   i = src[0]
   a = table[i]
   i = src[1]
@@ -149,42 +146,33 @@ fn base64_full_from_bytes(src table) -> value
   i = src[3]
   d = table[i]
   guard (a | b | c | d) < 64
-  value = a <<% 18
-  i = b <<% 12
-  value |= i
-  i = c <<% 6
-  value = value | i | d
+  value = a <<% 18 | (b <<% 12) | c <<% 6 | d
 
 # Four complete quanta pack into one eight-byte and one four-byte write.
-fn base64_decode_four(src, dst, table)
+fn decode_four(src, dst, table)
   let a b c d
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
-    base64_full_from_bytes(src[offset,4], table, source)?
-  word = a <<% 40
-  bits = b <<% 16
-  word |= bits
+    full_from_bytes src[offset,4] table source?
+  word = a <<% 40 | (b <<% 16)
   bits = c >> 8
   word |= bits
   dst.u64be[0] = word
-  word = (c <<% 24 | d) & 4294967295
-  dst.u32be[8] = word
+  dst.u32be[8] = (c <<% 24 | d) & 4294967295
 
 # Decode the longest prefix of valid symbols, writing only bytes that fit.
 # Consumed counts input symbols and written counts actual destination bytes.
-fn base64_decode_prefix(src, edit dst, table) -> consumed written
+fn decode_prefix(src, edit dst, table) -> consumed written
   n = src.len
   cap = dst.len
-  symbols = table.len
-  guard 256 <= symbols
-  static for field in [pos, out, value, count]
-    field = 0
+  guard 256 <= table.len
+  count = value = out = pos = 0
   groups = n >> 4
-  divmod(fit, rem, cap, 12) ?
+  divmod fit rem cap 12 ?
   groups = min(groups, fit)
   limit = groups <<% 4
   bulk:
   guard pos < limit else next
-  base64_decode_four(src[pos,16], dst[out,12], table[0,256]) else next
+  decode_four(src[pos,16], dst[out,12], table[0,256]) else next
   pos +%= 16
   out +%= 12
   goto bulk
@@ -192,7 +180,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   left = n -% pos
   if 4 <= left
     word = src.u32be[pos]
-    base64_read_quad(table[0,256], ..) ?
+    read_quad table[0,256] .. ?
     guard count == 4, 3 <= (cap -% out) else limited
     c = value >> 8
     dst.u16be[out] = c
@@ -203,7 +191,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
     out +%= 3
     goto next
     limited:
-    base64_store_prefix(dst, edit out, value, count)?
+    store_prefix(dst, edit out, value, count)?
     pos +%= count
     guard count == 4 -> next, done
   guard left != 0 else done
@@ -215,9 +203,9 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
     word |= c
     shift -%= 8
     read +%= 1
-  base64_read_quad(table, word, edit value, edit count)?
+  read_quad(table, word, edit value, edit count)?
   count = min(left, count)
-  base64_store_prefix(dst, edit out, value, count)?
+  store_prefix(dst, edit out, value, count)?
   pos +%= count
   done:
   return pos, out

@@ -6,7 +6,9 @@ arithmetic wrapping
 
 # Read the bounded pre-data metadata recognized by the WAVE demuxer. fact
 # and ds64 may declare sample duration even when stdin cannot tell its size.
-fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
+namespace probe_wave
+
+fn meta(src:bytes, dataAt) -> declared listStart listEnd
   n = src.len
   guard 8 <= dataAt, dataAt <= n
   limit = dataAt - 8
@@ -14,20 +16,14 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   pos, frames, first, last = 12, 0, 0, 0
   scan:
   guard limit > pos else finish
-  room = limit - pos
-  guard 8 <= room
+  guard 8 <= limit - pos
   id = src.u32be[pos]
   at = pos + 4
-  if magic == 0x52494658
-    length = src.u32be[at]
-    goto body
-  length = src.u32le[at]
-  body:
+  length = if magic == 0x52494658 then src.u32be[at] else src.u32le[at]
   at = pos + 8
-  room = limit - at
   # Optional metadata must not impose a stricter admission rule than the
   # checked container reader (RF64 may encode ancillary sizes in its table).
-  guard room >= length else finish
+  guard limit - at >= length else finish
   end = at + length
   pos = end + (length & 1)
   if id == 0x64733634
@@ -42,8 +38,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
     frames = src.u32le[at]
     goto scan
   guard id == 0x4c495354, length >= 4 else scan
-  id = src.u32be[at]
-  guard id == 0x494e464f else scan
+  guard src.u32be[at] == 0x494e464f else scan
   first = at + 4
   last = end
   goto scan
@@ -52,20 +47,16 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
 
 # Return one INFO pair. Only the writer interprets the public FourCC as
 # a field name. The returned value excludes its terminator and RIFF padding.
-fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
-  n = src.len
-  guard limit <= n, pos <= limit
-  room = limit - pos
-  guard 8 <= room
+fn tag(src:bytes, pos limit) -> next valueAt valueLen
+  guard limit <= src.len, pos <= limit
+  guard 8 <= limit - pos
   at = pos + 4
   length = src.u32le[at]
   at = pos + 8
-  room = limit - at
-  guard length <= room
+  guard length <= limit - at
   end = at + length
   pad = length & 1
-  room = limit - end
-  guard pad <= room
+  guard pad <= limit - end
   cur = at
   scan:
   guard cur != end else found
@@ -80,16 +71,16 @@ fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
 # A declared sample count survives on pipes only when the coded size supports
 # it. Some encoders store the count across channels. Files with exact-size
 # integer samples instead publish the physical whole-frame count.
-fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
+fn duration(size, edit frames, align channels bits pipe) -> out
   guard size <= 0x1fffffffffffffff
   totalBits = size << 3
   guard pipe == 0, size != 0 else reported
-  divmod(frames, rem, size, align) ?
+  divmod frames rem size align ?
   goto finish
   reported:
   guard frames != 0 else finish
   guard channels > 1 else sanity
-  divmod(count, rem, frames, channels) ?
+  divmod count rem frames channels ?
   guard rem == 0 else sanity
   value = bits * 13
   max = 0xffffffffffffffff / value
@@ -103,10 +94,9 @@ fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
   frames = count
   sanity:
   guard size != 0 else finish
-  divmod(value, rem, totalBits, frames) ?
-  divmod(value, rem, value, channels) ?
-  max = bits + 1
-  guard max < value else finish
+  divmod value rem totalBits frames ?
+  divmod value rem value channels ?
+  guard bits + 1 < value else finish
   frames = 0
   finish:
   if frames == 0

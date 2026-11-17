@@ -1,7 +1,9 @@
 places: word
 
 # The first byte supplies the VINT width before its remaining bytes arrive.
-private fn ebml_width(byte maximum, edit marker width)
+namespace ebml
+
+private fn width(byte maximum, edit marker width)
   guard maximum in 1..9, 0 < byte
   marker, width = 128, 1
   while byte < marker
@@ -13,11 +15,11 @@ places src:bytes
 
 # RFC 8794 section 4. Return markerless data, width, and whether all data bits
 # are one. That last pattern means unknown size only in element-size context.
-fn ebml_vint(src, pos end maximum, edit value width ones)
+fn vint(src, pos end maximum, edit value width ones)
   guard pos < end
   byte = src[pos]
-  marker, n = 0, 0
-  ebml_width(byte, maximum, edit marker, edit n)?
+  n = marker = 0
+  width(byte, maximum, edit marker, edit n)?
   guard n <= (end -% pos)
   all = marker -% 1
   acc = byte & all
@@ -25,10 +27,8 @@ fn ebml_vint(src, pos end maximum, edit value width ones)
   bits = n -% 1
   while bits
     byte = src[p]
-    acc <<%= 8
-    acc ^= byte
-    all <<%= 8
-    all ^= 255
+    acc = acc <<% 8 ^ byte
+    all = all <<% 8 ^ 255
     p +%= 1
     bits -%= 1
   value, width = acc, n
@@ -39,26 +39,25 @@ fn ebml_vint(src, pos end maximum, edit value width ones)
 
 # Decode only the element header. A finite body need not have arrived yet.
 # Element IDs retain their width marker, including the assigned ID 0x80.
-fn ebml_head(src, pos limit, edit id body size unknown)
+fn head(src, pos limit, edit id body size unknown)
   v, w, flag, max = 0, 0, 0, 4
-  ebml_vint(src, pos, limit, max, edit v, edit w, edit flag)?
+  vint(src, pos, limit, max, edit v, edit w, edit flag)?
   guard flag == 0
   mark = 1 <<% (w *% 7)
   guard ((mark >> 7) -% 1) <= v
   id = mark ^ v
   at = pos +% w
   max = 8
-  ebml_vint(src, at, limit, max, edit v, edit w, edit flag)?
+  vint(src, at, limit, max, edit v, edit w, edit flag)?
   body = at +% w
   unknown, size = flag, v
 
 arithmetic wrapping
 
-fn ebml_element(src, pos limit, edit id body end unknown)
-  n = src.len
-  guard limit <= n
+fn element(src, pos limit, edit id body end unknown)
+  guard limit <= src.len
   amount = 0
-  ebml_head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
+  head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
   if unknown == 0
     guard amount <= (limit - body)
     end = body + amount
@@ -67,6 +66,8 @@ fn ebml_element(src, pos limit, edit id body end unknown)
 
 # need is the length to read next (at most twelve bytes). A nonzero ID means
 # that this precise header is complete. Invalid markers refuse immediately.
+namespace
+
 fn mkv_head_need(src) -> need tag size unknown
   n = src.len
   required = 1
@@ -82,8 +83,7 @@ fn mkv_head_need(src) -> need tag size unknown
   required = idBytes + sizeBytes
   guard n >= required else more
   guard n == required
-  static for field in [zero, id, body, length, open]
-    field = 0
+  open = length = body = id = zero = 0
   ebml_head(src, zero, n, edit id, edit body, edit length, edit open)?
   tag, size, unknown, need = id, length, open, required
   return
@@ -92,47 +92,48 @@ fn mkv_head_need(src) -> need tag size unknown
 
 # Scan the complete finite parent. A requested element appears at most once;
 # if absent, both returned offsets are zero. A real element body starts after its ID.
-fn ebml_find(src, start limit wanted, edit body end)
+namespace ebml
+
+fn find(src, start limit wanted, edit body end)
   p, body, end = start, 0, 0
-  static for field in [tag, a, b, open, found]
-    field = 0
+  found = open = b = a = tag = 0
   while p != limit
-    ebml_element(src, p, limit, edit tag, edit a, edit b, edit open)?
+    element(src, p, limit, edit tag, edit a, edit b, edit open)?
     guard open == 0
     if tag == wanted
       guard found == 0
       found, body, end = 1, a, b
     p = b
 
-fn ebml_uint(src, start end, edit value)
+fn uint(src, start end, edit value)
   guard start <= end, (end - start) <= 8
   value, p = 0, start
   while p != end
     byte = src[p]
-    value <<= 8
-    value ^= byte
+    value = value << 8 ^ byte
     p += 1
 
-fn ebml_field(src, start end id fallback, edit value)
-  a, b = 0, 0
-  ebml_find(src, start, end, id, edit a, edit b)?
+fn field(src, start end id fallback, edit value)
+  b = a = 0
+  find(src, start, end, id, edit a, edit b)?
   if a == 0
     value = fallback
     return
-  ebml_uint(src, a, b, edit value)?
+  uint(src, a, b, edit value)?
 
 # EBML signed integers are big-endian two's-complement at their stored width.
-fn ebml_sint(src, start end, edit value)
-  ebml_uint(src, start, end, edit value)?
+fn sint(src, start end, edit value)
+  uint(src, start, end, edit value)?
   n = end - start
   if n != 0
-    n *= 8
-    n -= 1
+    n = n * 8 - 1
     sign = 1 << n
     value ^= sign
     value -= sign
 
 # Extract an integral audio sampling frequency from its 32- or 64-bit EBML Float.
+namespace
+
 fn mkv_rate(src, start end, edit rate)
   ebml_uint(src, start, end, edit rate)?
   raw = rate
@@ -153,6 +154,5 @@ fn mkv_rate(src, start end, edit rate)
     rate = mant << exp - bits
     return
   shift = bits - exp
-  mask = (1 << shift) - 1
-  guard (mant & mask) == 0
+  guard (mant & (1 << shift) - 1) == 0
   rate = mant >> shift

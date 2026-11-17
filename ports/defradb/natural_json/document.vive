@@ -9,7 +9,9 @@ places: word
 arithmetic wrapping
 
 # JSON whitespace is narrower than the standard ASCII whitespace class.
-fn json_space(src:bytes, at) -> next
+namespace json
+
+fn space(src:bytes, at) -> next
   pos = at
   while pos < Word(src.len)
     ch = Word(src[pos])
@@ -18,7 +20,7 @@ fn json_space(src:bytes, at) -> next
     pos += 1
   return pos
 
-fn json_integer(src:bytes, at) -> next bits
+fn integer(src:bytes, at) -> next bits
   let end magnitude
   ch = src[at]
   pos = at
@@ -28,8 +30,7 @@ fn json_integer(src:bytes, at) -> next bits
     goto number
   negative, limit = 0, 0x7fffffffffffffff
   number:
-  ch = src[pos]
-  if ch == 48
+  if src[pos] == 48
     next = pos + 1
     bits = 0
     return
@@ -40,25 +41,24 @@ fn json_integer(src:bytes, at) -> next bits
     return
   bits = magnitude
 
-fn json_field_slot(layout key:bytes) -> slot kind
+fn field_slot(layout key:bytes) -> slot kind
   let tag start width same
   count = layout[0]
   i = 0
   find:
   guard i < count
   tag, start, width = natural_mapping_field(layout, i)?
-  invoke byte_equal(key, layout[start,width], same) ?
+  invoke byte_equal key layout[start,width] same ?
   if same != 1
     drop tag, start, width, same
     i += 1
     goto find
   return i, tag
 
-private fn json_scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
+private fn scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
   let bits
   if src[at] == 110
-    marker = src.u32be[at]
-    guard marker == 0x6e756c6c
+    guard src.u32be[at] == 0x6e756c6c
     dst[0] = 0
     next = at + 4
     width = 1
@@ -73,72 +73,67 @@ private fn json_scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
       goto boolean_done
     guard marker == 0x66616c73
     end = at + 4
-    length = src[end]
-    guard length == 101
+    guard src[end] == 101
     dst[1] = 0
     end += 1
     boolean_done:
     width = 2
     goto done
-  json_string(src, at, dst[1,64], end, length)?
+  string src at dst[1,64] end length?
   width = length + 1
   goto done
   integer:
-  end, bits = json_integer(src, at)?
+  end, bits = integer(src, at)?
   dst.u64be[1] = bits
   width = 9
   done:
   next = end
 
 # Validate every occurrence, retaining the last scalar for each declared key.
-private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
+private fn members(src layout:bytes, edit work:mutbytes) -> first second
   let pos end slot kind key_width width
-  json_space(src, 0, pos)?
-  ch = src[pos]
-  guard ch == 123
+  space src 0 pos?
+  guard src[pos] == 123
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
-  a, b = 0, 0
-  ch = src[pos]
-  guard ch != 125 else close
+  space .. pos ?
+  b = a = 0
+  guard src[pos] != 125 else close
   member:
-  json_string(src, pos, work[130,31], end, key_width)?
-  json_field_slot(layout, work[130,key_width], ..) ?
+  string src pos work[130,31] end key_width?
+  field_slot layout work[130,key_width] .. ?
   drop key_width, pos
-  json_space(src, end, pos)?
-  ch = src[pos]
-  guard ch == 58
+  space src end pos?
+  guard src[pos] == 58
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
+  space .. pos ?
   offset = slot * 65
   drop(end)
-  json_scalar(src, pos, kind, work[offset,65], end, width)?
+  scalar src pos kind work[offset,65] end width?
   if slot == 0
     a = width
     goto delimiter
   b = width
   delimiter:
   drop slot, kind, width, pos
-  json_space(src, end, pos)?
+  space src end pos?
   drop(end)
   ch = src[pos]
   guard ch != 125 else close
   guard ch == 44
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
+  space .. pos ?
   goto member
   close:
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
-  n = src.len
-  guard pos == n
+  space .. pos ?
+  guard pos == src.len
   return a, b
 
-private fn json_emit_field(work:bytes, slot width, edit out:mutbytes, at) -> next
+private fn emit_field(work:bytes, slot width, edit out:mutbytes, at) -> next
   if width == 0
     return at
   out[at] = slot
@@ -150,20 +145,20 @@ private fn json_emit_field(work:bytes, slot width, edit out:mutbytes, at) -> nex
 
 # Consume the SDL binder's framed request and emit one framed natural mutation.
 # An empty DocID selects create. A 40-byte DocID selects a multi-field patch.
+namespace
+
 fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
   let a b copied
-  n = src.len
-  guard n <= 4096
-  invoke valid_utf8(src) ?
+  guard src.len <= 4096
+  invoke valid_utf8 src ?
   bind_len = bind.len
-  prefix = bind[0]
-  guard prefix + 1 == bind_len
+  guard bind[0] + 1 == bind_len
   guard bind.u16be[1] == 0x0111
   n = bind_len - 3
   invoke natural_mapping_valid(bind[3,n]) ?
-  json_members(src, bind[3,n], work, a, b)?
-  select.eq(count, a, 0, 0, 1)
-  select.eq(flag, b, 0, 0, 1)
+  json_members src bind[3,n] work a b?
+  select.eq count a 0 0 1
+  select.eq flag b 0 0 1
   count += flag
   out[3] = count
   doc_len = doc.len
@@ -173,11 +168,10 @@ fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
     goto emit
   guard doc_len == 40
   out.u16be[1] = 0x0118
-  byte_copy(doc, out[4,40], copied)?
+  byte_copy doc out[4,40] copied?
   at = 44
   emit:
   after = json_emit_field(work, 0, a, edit out, at)?
   end = json_emit_field(work, 1, b, edit out, after)?
-  prefix = end - 1
-  out[0] = prefix
+  out[0] = end - 1
   used = end

@@ -17,11 +17,10 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
   guard target.len == 36
   static for index in [0, 46, 113]
     state[index] = 0
-  byte_copy(target, state[10,36], copied)?
+  byte_copy target state[10,36] copied?
   at = 0
   repeat
-    key = at
-    invoke key_octet(key) ?
+    key = key_octet[at]
     state[180 + at] = key
     at += 1
   until at >= 12
@@ -30,13 +29,12 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
 private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
   let delta lww data at end copied
   guard slot[0] == 0 else done
-  width = body.len
-  guard width != 0 else done
-  map_value(body, 0, keys[0,5], delta, end)?
+  guard body.len != 0 else done
+  map_value body 0 keys[0,5] delta end?
   drop(end)
-  map_value(body, delta, keys[5,3], lww, end)?
+  map_value body delta keys[5,3] lww end?
   drop(end)
-  map_value(body, lww, keys[8,4], data, end)?
+  map_value body lww keys[8,4] data end?
   drop(end)
   at, end = embedded_value(body, data)?
   width = end - at
@@ -56,24 +54,26 @@ private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
 
 # Feed committed records newest first. Follow the actual parent CID so
 # interleaved documents or unrelated revisions cannot supply a value.
-fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal) -> finished
+namespace snapshot
+
+fn step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal) -> finished
   let same copied visible
-  invoke byte_equal(wanted_doc, doc, same) ?
+  invoke byte_equal wanted_doc doc same ?
   guard same == 1 else skip
   drop(same)
   phase = state[0]
-  invoke byte_equal(state[10,36], root, same) ?
+  invoke byte_equal state[10,36] root same ?
   if same != 1
     guard phase == 0 else skip
     drop(same)
-    invoke byte_equal(state[10,36], a_cid, same) ?
+    invoke byte_equal state[10,36] a_cid same ?
     if same != 1
       drop(same)
-      invoke byte_equal(state[10,36], b_cid, same) ?
+      invoke byte_equal state[10,36] b_cid same ?
       guard same == 1 else skip
-      field_selection(b_body, state[180,12], state[113,67], visible)?
+      field_selection b_body state[180,12] state[113,67] visible?
       goto leaf_result
-    field_selection(a_body, state[180,12], state[46,67], visible)?
+    field_selection a_body state[180,12] state[46,67] visible?
     leaf_result:
     state[0] = visible
     state[1] = 0
@@ -92,12 +92,12 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
     state[1] = deleted
     state.u64be[2] = ordinal
     state[0] = 1
-  invoke snapshot_field(a_body, state[180,12], state[46,67]) ?
-  invoke snapshot_field(b_body, state[180,12], state[113,67]) ?
+  invoke field a_body state[180,12] state[46,67] ?
+  invoke field b_body state[180,12] state[113,67] ?
   n = previous.len
   if n != 0
     guard n == 36
-    byte_copy(previous, state[10,36], copied)?
+    byte_copy previous state[10,36] copied?
     goto skip
   state[0] = 2
   complete:
@@ -105,7 +105,7 @@ fn snapshot_step(wanted_doc doc root previous command a_cid a_body b_cid b_body:
   skip:
   finished = 0
 
-fn snapshot_result(state:bytes, show_deleted, edit output:mutbytes) -> size
+fn result(state:bytes, show_deleted, edit output:mutbytes) -> size
   let copied
   guard state[0] == 2 else empty
   if state[1] != 0

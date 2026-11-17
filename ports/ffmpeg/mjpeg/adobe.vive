@@ -12,9 +12,11 @@ places state:owner
 # Upsample one Adobe component into its reserved full-size plane. The pinned
 # interpolation averages horizontal neighbors first, then vertical neighbors.
 # Write backwards so the tightly packed coded plane remains available in place.
-private fn jpeg_adobe_widen(edit state, dst, index w h)
+namespace jpeg
+
+private fn adobe_widen(edit state, dst, index w h)
   base = 0
-  jpeg_component(..) ?
+  component .. ?
   at = base +% 8
   cw = state[at]?
   at = base +% 9
@@ -27,7 +29,7 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
   repeat
     y -%= 1
     if h == ch
-      y0, y1 = y, y
+      y1 = y0 = y
       goto start_row
     y0 = y >> 1
     y1 = y +% 1 >> 1
@@ -38,7 +40,7 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
     repeat
       x -%= 1
       if w == cw
-        x0, x1 = x, x
+        x1 = x0 = x
         goto sample
       x0 = x >> 1
       x1 = x +% 1 >> 1
@@ -58,15 +60,14 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
       v = dst[at]
       b = b +% v >> 1
       v = a +% b >> 1
-      at = y *% w +% x +% offset
-      dst[at] = v
+      dst[y *% w +% x +% offset] = v
     until 0 >= x
   until 0 >= y
   done:
 
 # A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
 # the stock 16-bit fourth-plane resizer can expose bytes from the coded block.
-fn jpeg_prepare_alpha(edit state, dst)
+fn prepare_alpha(edit state, dst)
   if state[13]? != 0
     at = state[387]?
     at <<%= 1
@@ -77,7 +78,7 @@ fn jpeg_prepare_alpha(edit state, dst)
 
 # FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
 # averages only width bytes of each 2*width-byte row. Preserve that exact view.
-private fn jpeg_stock_wide_alpha(edit state, dst)
+private fn stock_wide_alpha(edit state, dst)
   w = state[0]?
   h = state[1]?
   cw = state[388]?
@@ -95,16 +96,13 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
       right = x +% 1 >> 1
       if right >= cw
         right = left
-      at = left <<% 1
-      at = row +% at
+      at = row +% (left <<% 1)
       a = dst.u16le[at]
-      at = right <<% 1
-      at = row +% at
+      at = row +% (right <<% 1)
       b = dst.u16le[at]
       value = a +% b >> 1
       at = x <<% 1
-      at = row +% at
-      dst.u16le[at] = value
+      dst.u16le[row +% at] = value
     until 0 >= x
     y +%= 1
   until y >= ch
@@ -125,8 +123,7 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
       a = dst[at]
       b = dst[right +% x]
       value = a +% b >> 1
-      at = row +% x
-      dst[at] = value
+      dst[row +% x] = value
       x +%= 1
     until x >= w
     y -%= 1
@@ -135,10 +132,9 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
 
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
-fn jpeg_adobe_output(edit state, edit dst)
-  at = state[13]?
-  if at == 1
-    jpeg_stock_wide_alpha(edit state, dst)?
+fn adobe_output(edit state, edit dst)
+  if state[13] == 1
+    stock_wide_alpha(edit state, dst)?
     return
   layout = state[3]?
   if layout == 12
@@ -148,12 +144,11 @@ fn jpeg_adobe_output(edit state, edit dst)
     w = state[0]?
     h = state[1]?
     i = 3
-    jpeg_adobe_widen(edit state, dst, i, w, h)?
+    adobe_widen(edit state, dst, i, w, h)?
     return
   if layout != 14
     guard layout == 15 else done
-    at = state[9]?
-    guard at == 3 else done
+    guard state[9] == 3 else done
   n = 4
   shape:
   w = state[0]?
@@ -161,7 +156,7 @@ fn jpeg_adobe_output(edit state, edit dst)
   area = w *% h
   i = 0
   repeat
-    jpeg_adobe_widen(edit state, dst, i, w, h)?
+    adobe_widen(edit state, dst, i, w, h)?
     i +%= 1
   until i >= n
   guard layout != 12 else done
@@ -188,7 +183,7 @@ fn jpeg_adobe_output(edit state, edit dst)
     r = (255 -% r) *% k >> 16
     static for field in [g, b]
       field = (128 -% field) *% k
-      sar(field, field, 16, 64)
+      sar field field 16 64
       field +%= 128
     dst[i] = r
     dst[p] = g

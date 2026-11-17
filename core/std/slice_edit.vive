@@ -6,31 +6,33 @@ places state:P
 places child:mutslice<T>
 
 private fn edit_resident<P,T>(edit item:T, edit state)
-  invoke edit_mut_item(state, item) ?
+  invoke edit_mut_item state item ?
 
-fn slice_get_mut<P,T>(edit child, val index:word, edit state)
+namespace slice
+
+fn get_mut<P,T>(edit child, val index:word, edit state)
   edit.call(edit_resident<P,T>, child, index, state) ?
 
-fn slice_first_mut<P,T>(edit child, edit state)
-  invoke slice_get_mut(child, 0, state) ?
+fn first_mut<P,T>(edit child, edit state)
+  invoke get_mut child 0 state ?
 
-fn slice_last_mut<P,T>(edit child, edit state)
+fn last_mut<P,T>(edit child, edit state)
   n = child.len
   if n != 0
     last = n -% 1
-    invoke slice_get_mut(child, last, state) ?
+    invoke get_mut child last state ?
     return
   fail
 
 # Stop at the first refusal. The failing resident has already been restored.
-fn slice_iter_mut<P,T>(edit child, edit state)
+fn iter_mut<P,T>(edit child, edit state)
   n = child.len
   i = 0
   while i < n
     edit.call(edit_resident<P,T>, child, i, state) ?
     i +%= 1
 
-fn slice_iter_mut_rev<P,T>(edit child, edit state)
+fn iter_mut_rev<P,T>(edit child, edit state)
   i = child.len
   while i
     edit:

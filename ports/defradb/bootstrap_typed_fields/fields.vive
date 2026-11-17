@@ -12,25 +12,25 @@ fn field_null() -> field:Field
 # Integer words carry the signed 64-bit two's-complement bit pattern.
 fn field_integer(edit bits) -> field:Field
   let value
-  dup(value, bits)
+  dup value bits
   return Integer(move value)
 
 fn field_boolean(edit flag) -> field:Field
   let value
   guard flag <= 1
-  dup(value, flag)
+  dup value flag
   return Boolean(move value)
 
 private fn packed_field(edit src:bytes) -> field:Field
   let text:PackedBytes
   size = src.len
-  packed_from(src, 0, size, text)?
+  packed_from src 0 size text?
   return Text(move text)
 
 fn field_text(edit src:bytes, limit) -> field:Field
   guard src.len <= limit
   valid_utf8(src)?
-  packed_field(..) ?
+  packed_field .. ?
 
 places field:ref<Field>
 
@@ -40,43 +40,47 @@ fn read_null(edit field)
 fn read_integer(edit field) -> value
   let bits:ref<word>
   case(field, Integer, bits) ?
-  dup(value, bits)
+  dup value bits
 
 fn read_boolean(edit field) -> value
   let flag:ref<word>
   case(field, Boolean, flag) ?
-  dup(value, flag)
+  dup value flag
 
-private fn text_ref(edit field) -> text:ref<PackedBytes>@field
+namespace text
+
+private fn ref(edit field) -> text:ref<PackedBytes>@field
   case(field, Text, text) ?
 
-fn text_length(edit field) -> size
+fn length(edit field) -> size
   let text:ref<PackedBytes>
-  text_ref(..) ?
+  ref .. ?
   size = packed_len(edit text)?
 
-fn text_byte(edit field, index) -> byte
+fn byte(edit field, index) -> byte
   let text:ref<PackedBytes>
-  text_ref(..) ?
+  ref .. ?
   byte = packed_get(edit text, index)?
 
-fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
+namespace field
+
+fn copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
   let scalar:ref<word>, value, text:ref<PackedBytes>, size
   match(source, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, clone_text)
   null:
   return Null()
   integer:
-  dup(value, scalar)
+  dup value scalar
   return Integer(move value)
   boolean:
-  dup(value, scalar)
+  dup value scalar
   return Boolean(move value)
   clone_text:
-  packed_len(text, size)?
-  invoke packed_write(text, scratch, 0) ?
-  packed_field(scratch[0,size], copy)?
+  packed_len text size?
+  invoke packed_write text scratch 0 ?
+  packed_field scratch[0,size] copy?
 
-fn field_same_kind(edit left right:ref<Field>)
+fn same_kind(edit left right:ref<Field>)
   let scalar:ref<word>, text:ref<PackedBytes>
   match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, string)
   null:
@@ -93,7 +97,7 @@ fn field_same_kind(edit left right:ref<Field>)
   fail
 
 # Comparing unlike fields refuses before publishing an equality result.
-fn field_equal(edit left right:ref<Field>) -> equal
+fn equal(edit left right:ref<Field>) -> equal
   let scalar:ref<word>, l r:ref<PackedBytes>, x y
   match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, l, ->, text)
   null:
@@ -105,10 +109,10 @@ fn field_equal(edit left right:ref<Field>) -> equal
   boolean:
   y = read_boolean(edit right)?
   words:
-  dup(x, scalar)
+  dup x scalar
   return x == y
   text:
-  text_ref(right, r)?
+  text_ref right r?
   x = packed_len(edit l)?
   y = packed_len(edit r)?
   if x == y

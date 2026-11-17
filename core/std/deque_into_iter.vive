@@ -7,20 +7,22 @@ private record DequeIntoIter<T> rest:Deque<T>
 places iter:DequeIntoIter<T>
 
 fn deque_into_iter<T>(take deq:Deque<T>) -> iter ! deq
-  pack(iter, deq)
+  pack iter deq
 
 static for (operation, worker) in [(deque_into_next, deque_pop_front), (deque_into_next_back, deque_pop_back)]
   fn operation<T>(edit iter) -> item:T
     with edit iter as deq
-      invoke worker(..) ?
+      invoke worker .. ?
 
-fn deque_into_len<T>(edit iter) -> n:word
+namespace deque
+
+fn into_len<T>(edit iter) -> n:word
   with edit iter as deq
-    deque_len(deq, n)?
+    len deq n?
 
-fn deque_into_remaining<T>(take iter) -> deq:Deque<T> ! deq
-  unpack(iter, deq)
+fn into_remaining<T>(take iter) -> deq:Deque<T> ! deq
+  unpack iter deq
 
-fn deque_into_release_empty<T>(take iter) ! iter
+fn into_release_empty<T>(take iter) ! iter
   with move iter as deq
-    invoke deque_release_empty(deq) ?
+    invoke release_empty deq ?

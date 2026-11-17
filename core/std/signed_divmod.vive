@@ -3,14 +3,14 @@
 # Divide two signed 64-bit words toward zero. The remainder follows the
 # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
 fn signed_divmod(a b:word) -> quotient remainder:word
-  sar(a_sign, a, 63, 64)
-  sar(b_sign, b, 63, 64)
+  sar a_sign a 63 64
+  sar b_sign b 63 64
   neg = 0 -% a
-  select.eq(n, a_sign, 0, a, neg)
+  select.eq n a_sign 0 a neg
   neg = 0 -% b
-  select.eq(d, b_sign, 0, b, neg)
-  divmod(q, r, n, d) ?
+  select.eq d b_sign 0 b neg
+  divmod q r n d ?
   q_sign = a_sign ^ b_sign
   static for (source, target, value) in [(q, quotient, q_sign), (r, remainder, a_sign)]
     neg = 0 -% source
-    select.eq(target, value, 0, source, neg)
+    select.eq target value 0 source neg

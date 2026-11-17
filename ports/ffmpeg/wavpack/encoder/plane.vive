@@ -11,27 +11,27 @@ extern c take(slot) -> address capacity = ff_vive_wv_slot_take
 extern c free(address) = ff_vive_wv_original_free
 
 private fn drop_work_plane(take plane:WvWorkPlane)
-  unpack(plane, ..)
-  free(..) ?
+  unpack plane ..
+  free .. ?
 
 fn wv_fit_work_plane(slot bytes invalid nomem) -> code
   let address capacity p n, plane:WvWorkPlane
-  resize(..) ?
+  resize .. ?
   if address != 0
-    pack(plane, ..)
-    unpack(plane, p, n)
+    pack plane ..
+    unpack plane p n
     guard bytes <= n else short
-    install(slot, p, n) else short
+    install slot p n else short
     return 0
     short:
-    pack(plane, p, n)
-    drop_work_plane(plane) either
+    pack plane p n
+    drop_work_plane plane either
     return invalid
   code = nomem
 
 
 fn wv_release_work_plane(slot)
   let address capacity, plane:WvWorkPlane
-  take(..) ?
-  pack(plane, ..)
-  invoke drop_work_plane(plane) ?
+  take .. ?
+  pack plane ..
+  invoke drop_work_plane plane ?

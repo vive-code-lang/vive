@@ -13,7 +13,9 @@ arithmetic wrapping
 
 # Called after a prefix with at least one following byte. Repeated FF fill
 # belongs to the prefix. A final FF is itself the last candidate tag.
-private fn jpeg_scan_tag(src, edit pos byte)
+namespace jpeg
+
+private fn scan_tag(src, edit pos byte)
   n = src.len
   repeat
     read src[edit pos] u8(byte)
@@ -23,9 +25,9 @@ private fn jpeg_scan_tag(src, edit pos byte)
 
 # MJPEG and MXPEG both call this on the remaining packet. An absent marker
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
-fn jpeg_find_marker(src) -> used marker
+fn find_marker(src) -> used marker
   n = src.len
-  start, tag = 0, 0
+  tag = start = 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -33,7 +35,7 @@ fn jpeg_find_marker(src) -> used marker
   guard pos < n else absent
   pos += 1
   guard pos < n else absent
-  jpeg_scan_tag(src, edit pos, edit tag)?
+  scan_tag(src, edit pos, edit tag)?
   start = pos
   guard tag >= 192, tag <= 254 else search
   marker, used = tag, start
@@ -44,10 +46,10 @@ fn jpeg_find_marker(src) -> used marker
 # A stuffed FF00 emits one FF. A restart marker is consumed, while the
 # following ordinary marker is left for the outer frame parser.
 signature unescape_signature(src, edit dst:mutbytes, padding) -> used written
-fn jpeg_unescape: unescape_signature
+fn unescape: unescape_signature
   let copied
   n = src.len
-  start, out, tag = 0, 0, 0
+  tag = out = start = 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -59,7 +61,7 @@ fn jpeg_unescape: unescape_signature
   byte_copy(src[start,span], dst[out,span], copied)?
   out += copied
   drop(copied)
-  jpeg_scan_tag(src, edit pos, edit tag)?
+  scan_tag(src, edit pos, edit tag)?
   start = pos
   if tag == 0
     write dst[edit out] u8(255)
@@ -75,16 +77,16 @@ fn jpeg_unescape: unescape_signature
   drop(copied)
   start = n
   finish:
-  invoke byte_fill(dst, out, padding, 0) ?
+  invoke byte_fill dst out padding 0 ?
   written, used = out, start
 
 arithmetic checked
 
 # JPEG-LS drops one stuffed bit after FF. The output can therefore be
 # unaligned when the next run of verbatim bytes arrives.
-fn jpeg_unescape_ls: unescape_signature
+fn unescape_ls: unescape_signature
   n = src.len
-  start, bits, tag = 0, 0, 0
+  tag = bits = start = 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -93,12 +95,12 @@ fn jpeg_unescape_ls: unescape_signature
   span = pos -% start
   pos +%= 1
   guard pos < n else tail
-  invoke bits_copy_bytes(src[start,span], dst, bits) ?
-  jpeg_scan_tag(src, edit pos, edit tag)?
+  invoke bits_copy_bytes src[start,span] dst bits ?
+  scan_tag(src, edit pos, edit tag)?
   start = pos
   if tag < 128
     tag |= 0x7f80
-    invoke bits_write(dst, bits, 15, tag) ?
+    invoke bits_write dst bits 15 tag ?
     goto search
   if tag >= 208
     guard tag > 215 else flush
@@ -106,11 +108,11 @@ fn jpeg_unescape_ls: unescape_signature
   goto flush
   tail:
   span = n -% start
-  invoke bits_copy_bytes(src[start,span], dst, bits) ?
+  invoke bits_copy_bytes src[start,span] dst bits ?
   start = n
   flush:
   fill = 0 -% bits & 7
-  invoke bits_write(dst, bits, fill, 0) ?
+  invoke bits_write dst bits fill 0 ?
   size = bits >> 3
-  invoke byte_fill(dst, size, padding, 0) ?
+  invoke byte_fill dst size padding 0 ?
   written, used = size, start

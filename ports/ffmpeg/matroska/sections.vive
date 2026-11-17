@@ -9,9 +9,10 @@ places src:bytes
 
 # Return a requested child and next cursor. An absent child returns a zero
 # body/end. All borrowed regions have already been bounded by their parent.
-fn mkv_child(src, edit cursor, limit wanted) -> next body stop
-  static for field in [id, a, b, open]
-    field = 0
+namespace mkv
+
+fn child(src, edit cursor, limit wanted) -> next body stop
+  open = b = a = id = 0
   scan:
   if cursor != limit
     ebml_element(src, cursor, limit, edit id, edit a, edit b, edit open)?
@@ -24,20 +25,19 @@ fn mkv_child(src, edit cursor, limit wanted) -> next body stop
 # Find the next indexed section at or beyond the cursor. Validate both the
 # segment-relative seek position and the actual element ID there. No packet
 # body is scanned while discovering header metadata.
-private fn mkv_indexed_section(src, base limit media cursor wanted) -> body stop
+private fn indexed_section(src, base limit media cursor wanted) -> body stop
   let end after a b
   heads, zero, best = base, 0, limit
-  static for field in [saved, bound, id, position, open]
-    field = 0
+  open = position = id = bound = saved = 0
   tag = 0x114d9b74
   next_head:
-  after, item, end = mkv_child(src, edit heads, media, tag)?
+  after, item, end = child(src, edit heads, media, tag)?
   if item != 0
     heads = after
     drop(after)
     field = 0x4dbb
     next_item:
-    after, a, b = mkv_child(src, edit item, end, field)?
+    after, a, b = child(src, edit item, end, field)?
     if a != 0
       item = after
       drop(after)
@@ -51,8 +51,8 @@ private fn mkv_indexed_section(src, base limit media cursor wanted) -> body stop
       guard position < room else skip
       position +%= base
       guard media <= position, cursor <= position, position < best else skip
-      field, room, zero = 0, 0, 0
-      ebml_element(src, position, limit, field, room, zero, open) else skip
+      zero = room = field = 0
+      ebml_element src position limit field room zero open else skip
       guard field == wanted, open == 0 else skip
       best, saved, bound = position, room, zero
       skip:
@@ -65,22 +65,21 @@ private fn mkv_indexed_section(src, base limit media cursor wanted) -> body stop
 
 # Matroska takes ordinary metadata before the first Cluster. A file may also
 # name a later section in SeekHead. A pipe cannot seek to that section.
-fn mkv_segment_section(src, edit cursor, media seekable wanted) -> next body end
+fn segment_section(src, edit cursor, media seekable wanted) -> next body end
   n = src.len
-  static for field in [at, tag, base, limit, open]
-    field = 0
+  open = limit = base = tag = at = 0
   ebml_element(src, at, n, edit tag, edit base, edit limit, edit open)?
   guard tag == 0x1a45dfa3
   at = limit
   ebml_element(src, at, n, edit tag, edit base, edit limit, edit open)?
   guard tag == 0x18538067, base <= media, media <= limit
-  select.eq(cursor, cursor, 0, base, cursor)
+  select.eq cursor cursor 0 base cursor
   if cursor < media
-    next, body, end = mkv_child(src, edit cursor, media, wanted)?
+    next, body, end = child(src, edit cursor, media, wanted)?
     guard body == 0 else done
     drop next, body, end
   if seekable != 0
-    body, end = mkv_indexed_section(src, base, limit, media, cursor, wanted)?
+    body, end = indexed_section(src, base, limit, media, cursor, wanted)?
     next = end
     return
   next, body, end = limit, 0, 0

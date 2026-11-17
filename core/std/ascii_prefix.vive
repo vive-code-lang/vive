@@ -22,15 +22,13 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
   guard fold == 0 else tail
   if left >= 4
     a = src.u32le[i]
-    b = pattern.u32le[i]
-    guard a == b else miss
+    guard a == pattern.u32le[i] else miss
     i += 4
     guard i != n else hit
     left = n - i
   guard left >= 2 else tail
   a = src.u16le[i]
-  b = pattern.u16le[i]
-  guard a == b else miss
+  guard a == pattern.u16le[i] else miss
   i += 2
   guard i != n else hit
   tail:
@@ -52,7 +50,7 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
 fn ascii_prefix(src:bytes, at, pattern:bytes, fold, edit yes)
   n = pattern.len
   if n != 0
-    prefix_view(src[at,n], ..) else miss
+    prefix_view src[at,n] .. else miss
     return
   yes = 1
   return

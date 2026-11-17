@@ -18,7 +18,7 @@ fn decoder_writable_plane(extent offset pitch width rows base packet readable) -
   if pitch >= 0x8000000000000000
     stride = 0 - pitch
     address -= (rows - 1) * stride
-  byte_rows_relation(address, width, rows, stride, packet, readable, 1, 0, relation)?
+  byte_rows_relation address width rows stride packet readable 1 0 relation?
   guard relation < 2
   return address, stride
 

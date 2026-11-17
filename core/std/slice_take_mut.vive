@@ -15,24 +15,28 @@ static for (operation, Kind) in [(slice_range_to, To), (slice_range_to_inclusive
   fn operation(val at) -> range
     return Kind(move at)
 
-fn slice_take_mut_range<T>(take data, val first end) -> cursor ! data
+namespace slice_take
+
+fn mut_range<T>(take data, val first end) -> cursor ! data
   let bounds:SliceTakeBounds
   n = data.len
   guard end >= first, n >= end
   lo, hi = first, end
-  pack(bounds, lo, hi)
-  pack(cursor, ..)
+  pack bounds lo hi
+  pack cursor ..
 
-fn slice_take_mut<T>(take data) -> cursor ! data
+fn mut<T>(take data) -> cursor ! data
   n = data.len
-  slice_take_mut_range(data, 0, n, cursor)?
+  mut_range data 0 n cursor?
 
-fn slice_take_mut_len<T>(edit cursor) -> len
-  sub(len, cursor.bounds.end, cursor.bounds.first)
+fn mut_len<T>(edit cursor) -> len
+  sub len cursor.bounds.end cursor.bounds.first
+
+namespace
 
 private fn take_bounds(edit bounds:SliceTakeBounds, take range) -> start size
   let span
-  sub(span, bounds.end, bounds.first)
+  sub span bounds.end bounds.first
   match(range, To, at, ->, prefix, |, Through, at, ->, inclusive, |, From, at, ->, suffix)
   inclusive:
   guard at < span
@@ -41,28 +45,28 @@ private fn take_bounds(edit bounds:SliceTakeBounds, take range) -> start size
   prefix:
   guard at <= span
   cut_prefix:
-  set(start, bounds.first)
+  set start bounds.first
   size = at
-  add(bounds.first, start, at)
+  add bounds.first start at
   return
   suffix:
   guard at <= span
-  add(start, bounds.first, at)
-  sub(size, bounds.end, start)
-  set(bounds.end, start)
+  add start bounds.first at
+  sub size bounds.end start
+  set bounds.end start
 
 fn slice_split_off_mut<P,T>(edit cursor, take range, edit visitor:P)
   let start size
   with edit cursor as ..
-    take_bounds(..) ?
-    slice_visit_mut_range(.., visitor) ?
+    take_bounds .. ?
+    slice_visit_mut_range .. visitor ?
 
 private fn edit_edge<P,T>(prefix:mutslice<T>, edit tail:mutslice<T>, edit state:P)
-  invoke slice_first_mut(tail, state) ?
+  invoke slice_first_mut tail state ?
 
 private fn take_edge<P,T>(edit cursor, edit state:P, back)
   with edit cursor as ..
-    unpack(bounds, ..)
+    unpack bounds ..
     guard first != end else refused
     if back == 0
       index = first
@@ -72,16 +76,16 @@ private fn take_edge<P,T>(edit cursor, edit state:P, back)
     index = end
     edit:
     split.call(edit_edge<P,T>, data, index, state) else refused
-    pack(bounds, ..)
+    pack bounds ..
     return
     refused:
-    pack(bounds, ..)
+    pack bounds ..
     fail
 
 static for (kind, value) in [(first, 0), (last, 1)]
   fn slice_split_off_{kind}_mut<P,T>(edit cursor, edit state:P)
-    invoke take_edge(cursor, state, value) ?
+    invoke take_edge cursor state value ?
 
 fn slice_take_mut_close<T>(take cursor) -> data, first end ! cursor
-  unpack(cursor, ..)
-  unpack(bounds, ..)
+  unpack cursor ..
+  unpack bounds ..

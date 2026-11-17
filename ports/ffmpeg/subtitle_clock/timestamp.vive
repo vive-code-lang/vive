@@ -14,12 +14,13 @@ private fn clock_field(src, edit pos, max continues, edit state value)
   subtitle_scan_decimal(src, edit pos, 0, max, continues, edit state, edit value)?
   value = (value & 0xffffffff ^ 0x80000000) - 0x80000000
 
-private fn realtext_fields(src, max fields fraction, edit state stamp)
+namespace realtext
+
+private fn fields(src, max fields fraction, edit state stamp)
   remaining = fields
-  static for field in [pos, value, total, cs]
-    field = 0
+  cs = total = value = pos = 0
   field:
-  select.eq(following, remaining, 1, fraction, 1)
+  select.eq following remaining 1 fraction 1
   clock_field(src, edit pos, max, following, edit state, edit value)?
   total = total * 60 + value
   remaining -= 1
@@ -28,26 +29,26 @@ private fn realtext_fields(src, max fields fraction, edit state stamp)
     goto field
   if fraction != 0
     subtitle_scan_literal(src, edit pos, 46)?
-    clock_field(.., 0, state, cs) ?
+    clock_field .. 0 state cs ?
   total *= 100
   stamp = total + cs
 
 # Try the same formats in the same order as the original. Conversions in a
 # failed longer format can change errno before a shorter timestamp matches.
-fn realtext_clock(src, max) -> stamp effect
+fn clock(src, max) -> stamp effect
   let next signed large
-  state, value = 0, 0
-  realtext_fields(.., 3, 1, state, value) -> done, three
+  value = state = 0
+  fields .. 3 1 state value -> done, three
   three:
-  realtext_fields(.., 3, 0, state, value) -> done, two_fraction
+  fields .. 3 0 state value -> done, two_fraction
   two_fraction:
-  realtext_fields(.., 2, 1, state, value) -> done, two
+  fields .. 2 1 state value -> done, two
   two:
-  realtext_fields(.., 2, 0, state, value) -> done, one
+  fields .. 2 0 state value -> done, one
   one:
-  realtext_fields(.., 1, 1, state, value) -> done, fallback
+  fields .. 1 1 state value -> done, fallback
   fallback:
-  invoke ascii_signed(src, 0, 10, next, signed, large) ?
+  invoke ascii_signed src 0 10 next signed large ?
   value = signed * 100
   guard large != 0 else done
   state = 2
@@ -56,48 +57,49 @@ fn realtext_clock(src, max) -> stamp effect
 
 # SubViewer's %n includes the whitespace and sign consumed by the fractional
 # field. The native reader accepts only one, two or three consumed bytes.
-private fn subviewer_clock_part(src, edit pos, max follows, edit state millis width)
-  static for field in [h, m, s, ms]
-    field = 0
+namespace subviewer
+
+private fn clock_part(src, edit pos, max follows, edit state millis width)
+  ms = s = m = h = 0
   static for field in [h, m]
-    clock_field(.., 1, state, field) ?
+    clock_field .. 1 state field ?
     subtitle_scan_literal(src, edit pos, 58)?
-  clock_field(.., 1, state, s) ?
+  clock_field .. 1 state s ?
   subtitle_scan_literal(src, edit pos, 46)?
   at = pos
   clock_field(src, edit pos, max, follows, edit state, edit ms)?
   width = pos - at
-  select.eq(factor, width, 1, 100, 1)
-  select.eq(factor, width, 2, 10, factor)
+  select.eq factor width 1 100 1
+  select.eq factor width 2 10 factor
   millis = ((h * 60 + m) * 60 + s) * 1000
   ms *= factor
   millis += ms
 
-private fn subviewer_pair(src, edit pos, max follows, edit state begin end a b)
-  subviewer_clock_part(.., 1, state, begin, a) ?
+private fn pair(src, edit pos, max follows, edit state begin end a b)
+  clock_part .. 1 state begin a ?
   subtitle_scan_literal(src, edit pos, 44)?
-  subviewer_clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
+  clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
 
-fn subviewer_event_clock(src, max) -> pts duration matched effect
-  pos, begin, end, a, b, state = 0, 0, 0, 0, 0, 0
-  subviewer_pair(src, pos, max, 0, ..) else miss
+fn event_clock(src, max) -> pts duration matched effect
+  state = b = a = end = begin = pos = 0
+  pair src pos max 0 .. else miss
   guard a <= 3, b <= 3 else miss
   duration = (end - begin & 0xffffffff ^ 0x80000000) - 0x80000000
   pts, matched = begin, 1
   goto done
   miss:
-  pts, duration, matched = 0, 0, 0
+  matched = duration = pts = 0
   done:
   effect = state
 
-fn subviewer_detect(src, max) -> score effect
-  state, pos = 0, 0
-  bytes.read(c, src, 0, u24be) else tagged
-  select.eq(pos, c, 0xefbbbf, 3, 0)
+fn detect(src, max) -> score effect
+  pos = state = 0
+  bytes.read c src 0 u24be else tagged
+  select.eq pos c 0xefbbbf 3 0
   tagged:
   start, begin, end, a, b = pos, 0, 0, 0, 0
-  subviewer_pair(src, pos, max, 1, ..) else information
-  bytes.load(c, src, pos) else information
+  pair src pos max 1 .. else information
+  bytes.load c src pos else information
   guard 0 < c else information
   score = 50
   goto done
@@ -113,7 +115,9 @@ fn subviewer_detect(src, max) -> score effect
   effect = state
 
 # The native text reader already decoded the input's BOM and byte encoding.
+namespace
+
 fn realtext_detect(src) -> score
   match = 0
   invoke ascii_prefix(src, 0, "<window", 1, match) ?
-  select.eq(score, match, 1, 50, 0)
+  select.eq score match 1 50 0

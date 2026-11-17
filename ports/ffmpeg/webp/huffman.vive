@@ -11,7 +11,9 @@ places: word
 
 arithmetic wrapping
 
-private fn webp_zero(bytes:mutbytes, size)
+namespace webp
+
+private fn zero(bytes:mutbytes, size)
   at = 0
   while 8 <= (size - at)
     write bytes[edit at] u64le(0)
@@ -20,10 +22,10 @@ private fn webp_zero(bytes:mutbytes, size)
     write bytes[edit at] u8(0)
     goto tail
 
-private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
+private fn build_tree(lens:bytes, edit tree:mutbytes, n)
   at = 64
-  webp_zero(tree, at)?
-  used, single, i = 0, 0, 0
+  zero tree at?
+  i = single = used = 0
   while i < n
     len = lens[i]
     if len != 0
@@ -57,13 +59,10 @@ private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
   while i < n
     len = lens[i]
     if len != 0
-      at = len << 1
-      at += 32
+      at = (len << 1) + 32
       cursor = tree.u16le[at]
-      count = cursor + 1
-      tree.u16le[at] = count
-      at = cursor << 1
-      at += 64
+      tree.u16le[at] = cursor + 1
+      at = (cursor << 1) + 64
       tree.u16le[at] = i
     i += 1
 
@@ -71,7 +70,7 @@ places src:bytes
 
 arithmetic checked
 
-fn webp_symbol(src, edit pos, tree:bytes) -> symbol
+fn symbol(src, edit pos, tree:bytes) -> symbol
   n = tree.u16le[0]
   if n != 0
     return n -% 1
@@ -80,8 +79,7 @@ fn webp_symbol(src, edit pos, tree:bytes) -> symbol
   at = pos >> 3
   shift = pos & 7
   bit = src[at]
-  bit >>%= shift
-  bit &= 1
+  bit = bit >>% shift & 1
   pos +%= 1
   code <<%= 1
   code +%= bit
@@ -93,21 +91,19 @@ fn webp_symbol(src, edit pos, tree:bytes) -> symbol
     len +%= 1
     guard len <= 15
     goto level
-  at = code -% first +% index
-  at <<%= 1
-  at +%= 64
+  at = (code -% first +% index <<% 1) +% 64
   symbol = tree.u16le[at]
 
 arithmetic wrapping
 
-private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
+private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   width = 1
   flag = webp_read(src, edit pos, width)?
   if flag == 1
     second = webp_read(src, edit pos, width)?
     drop(flag)
     flag = webp_read(src, edit pos, width)?
-    select.eq(width, flag, 0, 1, 8)
+    select.eq width flag 0 1 8
     a = webp_read(src, edit pos, width)?
     guard a < alphabet
     if second == 0
@@ -118,12 +114,12 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     b = webp_read(src, edit pos, width)?
     guard b < alphabet
     at = 64
-    webp_zero(tree, at)?
+    zero tree at?
     tree.u16le[2] = 2
     write tree[64] u16le(a, b)
     return
   n = 19
-  webp_zero(lens, n)?
+  zero lens n?
   width = 4
   v = webp_read(src, edit pos, width)?
   n = v + 4
@@ -131,14 +127,13 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   i, width = 0, 3
   repeat
     v = webp_read(src, edit pos, width)?
-    at = i
-    invoke webp_length_order(at) ?
+    at = webp_length_order[i]
     lens[at] = v
     drop(v)
     i += 1
   until i >= n
   n = 19
-  webp_build_tree(lens, edit code, n)?
+  build_tree(lens, edit code, n)?
   width = 1
   drop(flag)
   flag = webp_read(src, edit pos, width)?
@@ -147,30 +142,29 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     goto decode
   width = 3
   v = webp_read(src, edit pos, width)?
-  width = v << 1
-  width += 2
+  width = (v << 1) + 2
   drop(v)
   v = webp_read(src, edit pos, width)?
   tokens = v + 2
   guard tokens <= alphabet
   decode:
-  webp_zero(lens, alphabet)?
+  zero lens alphabet?
   i, previous = 0, 8
   next:
   guard i < alphabet, 0 < tokens else finish
   tokens -= 1
-  symbol = webp_symbol(src, edit pos, code)?
+  symbol = symbol(src, edit pos, code)?
   if symbol < 16
     length = symbol
-    select.eq(previous, length, 0, previous, length)
+    select.eq previous length 0 previous length
     repeat = 1
     goto emit
   if symbol == 16
     length, width, n = previous, 2, 3
     goto extra
   length = 0
-  select.eq(width, symbol, 17, 3, 7)
-  select.eq(n, symbol, 17, 3, 11)
+  select.eq width symbol 17 3 7
+  select.eq n symbol 17 3 11
   extra:
   drop(symbol)
   symbol = webp_read(src, edit pos, width)?
@@ -184,43 +178,41 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   drop(symbol)
   goto next
   finish:
-  webp_build_tree(lens, edit tree, alphabet)?
+  build_tree(lens, edit tree, alphabet)?
 
 # All trees in a group share one byte bank. Layout depends only on the cache
 # alphabet, so a tile's group can be addressed without a native pointer table.
-fn webp_bank_info(bits) -> green bank
+fn bank_info(bits) -> green bank
   guard bits <= 11
   cache = 1 << bits
-  select.eq(cache, bits, 0, 0, cache)
-  size = (cache + 280) << 1
-  size += 64
+  select.eq cache bits 0 0 cache
+  size = ((cache + 280) << 1) + 64
   green = size
   # Three 256-symbol trees of 576 bytes, and the 40-symbol distance tree (144).
   bank = size + 1872
 
 # Build each prefix group once, preserving the bit position of its first pixel.
-fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
+fn groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   let gsize bank
   guard groups in 1..65537
-  gsize, bank = webp_bank_info(bits)?
+  gsize, bank = bank_info(bits)?
   needed = groups * bank
-  cap = trees.len
-  guard needed <= cap
+  guard needed <= trees.len
   pos, at, i = start, 0, 0
   repeat
     cache = 1 << bits
-    select.eq(cache, bits, 0, 0, cache)
+    select.eq cache bits 0 0 cache
     n = cache + 280
-    webp_read_tree(.., trees[at,gsize], lens, code, n) ?
+    read_tree .. trees[at,gsize] lens code n ?
     at += gsize
     n, size, j = 256, 576, 0
     repeat
-      webp_read_tree(.., trees[at,size], lens, code, n) ?
+      read_tree .. trees[at,size] lens code n ?
       at += size
       j += 1
     until j >= 3
     n, size = 40, 144
-    webp_read_tree(.., trees[at,size], lens, code, n) ?
+    read_tree .. trees[at,size] lens code n ?
     at += size
     i += 1
   until i >= groups

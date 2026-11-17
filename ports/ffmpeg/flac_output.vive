@@ -17,7 +17,7 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
   goto u8
   check24:
   guard bits == 24
-  divmod(q, tail, n, 3) ?
+  divmod q tail n 3 ?
   guard tail == 0
   while at != n
     x = pcm.u24be[at]
@@ -29,10 +29,10 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
 # use FFmpeg's ordinary default, which differs from FLAC for 3..6 channels.
 private fn output_layout(channels, edit requested) -> mask digits
   codec = channels
-  invoke flac_layout_default(codec) ?
+  invoke flac_layout_default codec ?
   if requested == 0
     requested = channels -% 1
-    invoke wav_default_mask(requested) ?
+    invoke wav_default_mask requested ?
   if requested == codec
     return 0, 0
   guard requested <= 0x3ffff
@@ -56,16 +56,14 @@ arithmetic wrapping
 private fn output_comment(dst:mutbytes, mask, edit digits)
   field = digits + 0x84000034
   write dst[42] u32be(field) u32le(4) u32be(0x56697665) u32le(1)
-  field = digits + 36
-  dst.u32le[58] = field
+  dst.u32le[58] = digits + 36
   index = 0
   repeat
     c = index
-    invoke flac_mask_tag(c) ?
+    invoke flac_mask_tag c ?
     if c >= 97
       c -= 32
-    at = index + 62
-    dst[at] = c
+    dst[index + 62] = c
     index += 1
   until index >= 34
   dst.u16be[96] = 0x3078
@@ -85,8 +83,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
 # twice; the last frame may be shorter. Zero frame lengths/total mean unknown.
 fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit layout, block minFrame maxFrame total) -> written
   let mask digits
-  len = digest.len
-  guard 16 <= len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0xfffff, 8 <= bits, bits <= 32
+  guard 16 <= digest.len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0xfffff, 8 <= bits, bits <= 32
   guard bits & 7 == 0, 16 <= block, block <= 65535, minFrame <= maxFrame, maxFrame <= 0xffffff
   guard total <= 0xfffffffff
   mask, digits = output_layout(channels, edit layout)?
@@ -94,21 +91,16 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   if mask != 0
     size = digits + 98
     marker = 0x22
-  len = dst.len
-  guard size <= len
-  bytes.read(first, digest, 0, u64be) ?
-  bytes.read(second, digest, 8, u64be) ?
-  fields = rate << 44
-  ch = channels - 1 << 41
-  fields ^= ch
-  width = bits - 1 << 36
-  fields = fields ^ width ^ total
-  bytes.write(dst, 0, u32be, 0x664c6143) ?
-  bytes.write(dst, 4, u32be, marker) ?
+  guard size <= dst.len
+  bytes.read first digest 0 u64be ?
+  bytes.read second digest 8 u64be ?
+  fields = rate << 44 ^ (channels - 1 << 41) ^ bits - 1 << 36 ^ total
+  bytes.write dst 0 u32be 0x664c6143 ?
+  bytes.write dst 4 u32be marker ?
   static for index in [8, 10]
-    bytes.write(dst, index, u16be, block) ?
+    bytes.write dst index u16be block ?
   static for (offset, source, target) in [(12, u24be, minFrame), (15, u24be, maxFrame), (18, u64be, fields), (26, u64be, first), (34, u64be, second)]
-    bytes.write(dst, offset, source, target) ?
+    bytes.write dst offset source target ?
   if mask != 0
     output_comment(dst, mask, edit digits)?
   return size

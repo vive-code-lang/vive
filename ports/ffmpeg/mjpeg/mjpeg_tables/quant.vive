@@ -6,15 +6,14 @@ places: word
 # consumes its selector before stopping, including a truncated 16-bit table.
 fn jpeg_quant_header(src:bytes) -> action wide id
   n = src.len
-  code, precision, table = 0, 0, 0
+  table = precision = code = 0
   guard n >= 65 else done
   selector = src[0]
   precision = selector >> 4
   if precision > 1
     code = 2
     goto done
-  size = 64 <<% precision
-  size +%= 1
+  size = (64 <<% precision) +% 1
   if size <= n
     table = selector & 15
     guard table > 3 else ready
@@ -28,7 +27,7 @@ fn jpeg_quant_header(src:bytes) -> action wide id
 extern c zero(job used explode) = ff_vive_jpeg_quant_zero
 
 fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scale refused
-  pos, best, i = 0, 0, 0
+  i = best = pos = 0
   repeat
     if wide == 0
       read src[edit pos] u8(value)
@@ -42,7 +41,7 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
     dst.u16be[at] = value
     sample:
     if value == 0
-      invoke zero(job, pos, explode) ?
+      invoke zero job pos explode ?
       guard explode == 0 else reject
     if i != 1
       guard i == 8, best < value else advance

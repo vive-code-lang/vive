@@ -116,8 +116,8 @@ private fn synth_pair(tmp:mutbytes, left right coeff shift)
   y = tmp.u32le[b]
   sum = x +% y & 0xffffffff
   diff = x -% y <<% shift
-  sar(diff, diff, 0, 32)
-  sar(c, coeff, 0, 32)
+  sar diff diff 0 32
+  sar c coeff 0 32
   diff = diff *% c >> 32
   tmp.u32le[a] = sum
   tmp.u32le[b] = diff
@@ -127,8 +127,7 @@ private fn synth_add(tmp:mutbytes, left right)
   b = right <<% 2
   x = tmp.u32le[a]
   y = tmp.u32le[b]
-  x = x +% y & 0xffffffff
-  tmp.u32le[a] = x
+  tmp.u32le[a] = x +% y & 0xffffffff
 
 # Five decreasing-width butterfly passes, followed by the pinned DCT32
 # accumulation chains and bit-reversed stores. tmp is always little-endian.
@@ -139,7 +138,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   guard big <= 1
   at = 0
   repeat
-    synth_read(band, .., x) ?
+    synth_read band .. x ?
     tmp.u32le[at] = x
     drop(x)
     at +%= 4
@@ -147,20 +146,20 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   width, row = 32, 0
   repeat
     half = width >> 1
-    group, neg = 0, 0
+    neg = group = 0
     repeat
       j = 0
       repeat
         key = row +% j
         coeff = key
-        invoke synth_cos(coeff) ?
+        coeff = synth_cos[coeff]
         shift = key
-        invoke synth_shift(shift) ?
+        shift = synth_shift[shift]
         if neg != 0
           coeff = 0 -% coeff
         left = group +% j
         right = group +% width -% 1 -% j
-        synth_pair(tmp, left, right, coeff, shift)?
+        synth_pair tmp left right coeff shift?
         j +%= 1
       until j >= half
       neg ^= 1
@@ -174,11 +173,11 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     b = a +% 1
     c = a +% 2
     d = a +% 3
-    synth_add(tmp, c, d)?
+    synth_add tmp c d?
     if a & 4 != 0
-      synth_add(tmp, a, c)?
-      synth_add(tmp, c, b)?
-      synth_add(tmp, b, d)?
+      synth_add tmp a c?
+      synth_add tmp c b?
+      synth_add tmp b d?
     a +%= 4
   until a >= 32
   base = 8
@@ -187,11 +186,11 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     repeat
       left = j
       right = j +% 1
-      invoke synth_chain(left) ?
-      invoke synth_chain(right) ?
+      left = synth_chain[left]
+      right = synth_chain[right]
       left +%= base
       right +%= base
-      synth_add(tmp, left, right)?
+      synth_add tmp left right?
       j +%= 1
     until j >= 7
     base +%= 16
@@ -201,13 +200,13 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     x = tmp.u32le[i <<% 2]
     guard i >= 16, i != 31 else place
     key = i -% 16
-    invoke synth_odd_partner(key) ?
+    key = synth_odd_partner[key]
     x +%= tmp.u32le[key <<% 2]
     place:
     at = i
-    invoke synth_destination(at) ?
+    at = synth_destination[at]
     at <<%= 2
-    synth_put(out, at, big, x)?
+    synth_put out at big x?
     i +%= 1
   until i >= 32
   written = 32
@@ -219,11 +218,10 @@ private fn synth_dot(history:bytes, pos window big) -> value
   at = pos << 2
   w, k, total = window, 0, 0
   repeat
-    synth_read(history, .., x) ?
-    coeff = w
-    invoke synth_window(coeff) ?
+    synth_read history .. x ?
+    coeff = synth_window[w]
     static for field in [coeff, x]
-      sar(field, field, 0, 32)
+      sar field field 0 32
     total += x * coeff
     drop(x)
     w += 64
@@ -235,9 +233,9 @@ private fn synth_dot(history:bytes, pos window big) -> value
 # Clip the signed shifted accumulator to 16 bits and carry its 24-bit
 # residual to the next sample in the synthesis filter's publication order.
 private fn synth_sample(out:mutbytes, j stride big total) -> residual
-  sar(v, total, 24, 64)
+  sar v total 24 64
   if (v + 0x8000 & 0xffffffff) > 0xffff
-    sar(v, v, 31, 32)
+    sar v v 31 32
     v ^= 0x7fff
   v &= 0xffff
   at = j * stride << 1
@@ -250,15 +248,16 @@ private fn synth_sample(out:mutbytes, j stride big total) -> residual
 
 # One channel's DCT ring has 512 words plus its wrap copy. offset indexes
 # the first 512. FFmpeg carries the dither across channels in decode order.
-fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big) -> next residual
+namespace mp3
+
+fn synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big) -> next residual
   guard offset <= 480
   guard offset & 31 == 0, dither <= 0xffffffff, 1 <= stride, stride <= 2, big <= 1
-  n = history.len
-  guard 4096 <= n
+  guard 4096 <= history.len
   n = pcm.len
   guard (stride * 62 + 2) <= n
   src = offset << 2
-  mp3_dct32_fixed(band, history[src,128], .., count) ?
+  dct32_fixed band history[src,128] .. count ?
   dst = src + 2048
   k = 0
   repeat
@@ -268,7 +267,7 @@ fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stri
     dst += 4
     k += 1
   until k >= 32
-  sar(total, dither, 0, 32)
+  sar total dither 0 32
   j = 0
   repeat
     pos = offset + 16 + j

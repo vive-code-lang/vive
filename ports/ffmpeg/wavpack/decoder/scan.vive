@@ -24,14 +24,14 @@ extern c keep_extra(job has) = ff_vive_wv_extra_state
 places data:bytes
 
 private fn term_list(job, data, edit pred:mutbytes, edit terms present)
-  wv_term_fields(data, pred, count) else invalid
+  wv_term_fields data pred count else invalid
   terms, present = count, 1
   goto store
   invalid:
-  terms, present = 0, 0
-  invoke trace(job, 4, 0, 0) ?
+  present = terms = 0
+  invoke trace job 4 0 0 ?
   store:
-  terms_state(..) ?
+  terms_state .. ?
 
 signature weight_list_signature(job, data, edit pred:mutbytes, terms stereo got_terms, edit ready)
 static for (kind, value) in [(weight, 5), (history, 6)]
@@ -44,25 +44,25 @@ static for (kind, value) in [(weight, 5), (history, 6)]
     return
     refused:
     ready = 0
-    invoke trace(job, value, 0, 0) ?
+    invoke trace job value 0 0 ?
 
 private fn integer_record(job, data, edit bits shift mask_and mask_or)
   let b s a o why detail
   b, s, a, o, why, detail = wv_integer_fields(data, bits, shift, mask_and, mask_or)?
   bits, shift, mask_and, mask_or = b, s, a, o
-  int_state(..) ?
+  int_state .. ?
   if why != 0
     event = why +% 8
-    trace(.., detail, 0) ?
+    trace .. detail 0 ?
 
 private fn float_record(job, data, edit flags shift max_exp ready)
   let f s m r why detail
   f, s, m, r, why, detail = wv_float_fields(data, flags, shift, max_exp, ready)?
   flags, shift, max_exp, ready = f, s, m, r
-  float_state(..) ?
+  float_state .. ?
   if why != 0
     event = why +% 11
-    trace(.., detail, 0) ?
+    trace .. detail 0 ?
 
 private fn physical_extent(available at size padding) -> capacity
   room = available - at
@@ -80,12 +80,11 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   guard logical <= available, 12 <= logical
   floating = pcm_mode == 2
   at = 12
-  static for field in [terms, got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, got_extra, bits, shift, mask_and, mask_or, chan, speakers, rate]
-    field = 0
+  rate = speakers = chan = mask_or = mask_and = shift = bits = got_extra = got_dsd = got_pcm = got_float = got_hybrid = got_entropy = got_history = got_weight = got_terms = terms = 0
   multiply, kind, extra_size, rc = 1, 0, 0, 0
   record:
   guard at < logical else admitted
-  wv_record(data[0,logical], at, raw, begin, .., code) ?
+  wv_record data[0,logical] at raw begin .. code ?
   guard code == 0 else damaged_header
   tag = raw & 63
   if tag <= 6
@@ -94,31 +93,31 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
       guard tag != 4 else history
       guard tag != 5 else medians
       guard tag == 6 -> hybrid_profile, advance
-    term_list(job, data[begin,size], .., got_terms) ?
+    term_list job data[begin,size] .. got_terms ?
     goto advance
     weights:
-    invoke weight_list(job, data[begin,size], .., got_weight) ?
+    invoke weight_list job data[begin,size] .. got_weight ?
     goto advance
     history:
-    invoke history_list(job, data[begin,size], .., got_history) ?
+    invoke history_list job data[begin,size] .. got_history ?
     goto advance
     medians:
-    wv_median_fields(data[begin,size], entropy, stereo) else med_bad
+    wv_median_fields data[begin,size] entropy stereo else med_bad
     got_entropy = 1
     goto advance
     med_bad:
     got_entropy = 0
     expected = stereo + 1
     expected *= 6
-    invoke trace(job, 7, expected, size) ?
+    invoke trace job 7 expected size ?
     goto advance
     hybrid_profile:
-    wv_hybrid_fields(data[begin,size], entropy, ..) else hybrid_bad
+    wv_hybrid_fields data[begin,size] entropy .. else hybrid_bad
     got_hybrid = 1
     goto advance
     hybrid_bad:
     got_hybrid = 0
-    invoke trace(job, 8, 0, 0) ?
+    invoke trace job 8 0 0 ?
     goto advance
   if tag != 8
     if tag != 9
@@ -127,13 +126,13 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
       guard tag != 13 else channel
       guard tag != 14 else one_bit
       guard tag == 0x27 -> sample_rate, advance
-    integer_record(job, data[begin,size], ..) ?
+    integer_record job data[begin,size] .. ?
     goto advance
-  invoke float_record(job, data[begin,size], float_flags, float_shift, float_max, got_float) ?
+  invoke float_record job data[begin,size] float_flags float_shift float_max got_float ?
   goto advance
   primary:
-  physical_extent(available, begin, .., extent) ?
-  invoke pcm_plane(job, begin, size, extent, c) ?
+  physical_extent available begin .. extent ?
+  invoke pcm_plane job begin size extent c ?
   drop(extent)
   guard c == 0 else native_error
   drop(c)
@@ -141,72 +140,71 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   goto advance
   correction:
   guard 4 < size else short_correction
-  physical_extent(available, begin, .., extent) ?
+  physical_extent available begin .. extent ?
   wv_extra_checksum(data[begin,extent], crc)?
-  invoke correction_plane(job, begin, size, c) ?
+  invoke correction_plane job begin size c ?
   guard c == 0 else native_error
   drop(c)
-  invoke install_correction(job, extent, crc) ?
+  invoke install_correction job extent crc ?
   drop extent, crc
   got_extra, extra_size = 1, size
   goto advance
   short_correction:
-  invoke trace(job, 14, size, 0) ?
+  invoke trace job 14 size 0 ?
   goto advance
   channel:
-  wv_channel_info(data[begin,size], speakers, c, flag, detail, why) else channel_error
+  wv_channel_info data[begin,size] speakers c flag detail why else channel_error
   chan, speakers = c, flag
   drop c, flag, detail
   if why == 0
-    invoke trace(job, 16, size, 0) ?
+    invoke trace job 16 size 0 ?
   drop(why)
   goto advance
   channel_error:
-  invoke trace(job, 15, 0, 0) ?
+  invoke trace job 15 0 0 ?
   goto invalid_record
   one_bit:
-  wv_dsd_fields(data[begin,size], c, flag, why)?
+  wv_dsd_fields data[begin,size] c flag why?
   if why == 0
     multiply, kind = c, flag
     drop c, flag, why
     value = begin + 2
     expected = size - 2
-    invoke dsd_plane(job, value, expected) ?
+    invoke dsd_plane job value expected ?
     got_dsd = 1
     goto advance
   if why == 1
     drop c, flag, why
-    invoke trace(job, 17, size, 0) ?
+    invoke trace job 17 size 0 ?
     goto advance
   guard why == 3 else invalid_record
-  invoke trace(job, 18, flag, 0) ?
+  invoke trace job 18 flag 0 ?
   goto invalid_record
   sample_rate:
-  wv_custom_rate(data[begin,size], 1, c) else bad_rate
+  wv_custom_rate data[begin,size] 1 c else bad_rate
   rate = c
   drop(c)
   goto advance
   bad_rate:
-  invoke trace(job, 19, 0, 0) ?
+  invoke trace job 19 0 0 ?
   goto invalid_record
   advance:
   at = next
   drop raw, begin, size, padded, next, code
   goto record
   damaged_header:
-  invoke trace(job, code, raw, size) ?
+  invoke trace job code raw size ?
   admitted:
   side_bits = 0
   if got_extra != 0
-    side_bits = extra_size << 3
-    side_bits -= 32
+    side_bits = (extra_size << 3) - 32
   kept, short_side, why = wv_metadata_finish(got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, hybrid, floating, modulation, got_extra, side_bits, samples, bits, stereo)?
-  invoke keep_extra(job, kept) ?
+  invoke keep_extra job kept ?
   if short_side != 0
-    invoke trace(job, 20, 0, 0) ?
+    invoke trace job 20 0 0 ?
   guard why != 0 else finish
   value = why + 20
-  invoke trace(job, value, 0, 0) ?
+  invoke trace job value 0 0 ?
   invalid_record:
   rc = invalid
   goto finish

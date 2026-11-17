@@ -4,7 +4,9 @@ places: word
 
 # FFmpeg's P1-P6 parser recognizes four header separators. At the start of a
 # field, '#' skips through LF. Inside a field it belongs to the token.
-private fn packet_space(byte, edit space)
+namespace packet
+
+private fn space(byte, edit space)
   if byte == 32 || byte == 9 || byte == 10 || byte == 13
     space = 1
     return
@@ -17,10 +19,9 @@ arithmetic wrapping
 
 # mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.
 # pnm_get has a 31-byte token and consumes the next character as lookahead.
-private fn packet_field(src, edit at, mode ceiling, edit value complete separated)
+private fn field(src, edit at, mode ceiling, edit value complete separated)
   n = src.len
-  static for field in [complete, separated, value, space]
-    field = 0
+  space = value = separated = complete = 0
   skip:
   guard at < 2147483647
   guard at < n else wait
@@ -32,11 +33,11 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   read src[edit at] u8(byte)
   guard byte == 10 -> skip, comment
   classify:
-  packet_space(..) ?
+  space .. ?
   guard space != 1 else skip
-  length, phase = 0, 0
+  phase = length = 0
   token:
-  packet_space(..) ?
+  space .. ?
   if space != 1
     guard length != 31 else finish
     guard mode != 0, phase != 2 else advance
@@ -71,7 +72,7 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   value = 255
   wait:
 
-private fn packet_extent(k w h limit, edit size count)
+private fn extent(k w h limit, edit size count)
   pnm_layout(k, w, h, limit, edit size)?
   count = w * h
   if k != 3
@@ -81,7 +82,7 @@ private fn packet_extent(k w h limit, edit size count)
 
 # A plain packet ends at the first 'P' outside a '#' through LF comment, or
 # at EOF. The raster decoder still sees digits inside those same comments.
-private fn packet_plain_end(src, at eof, edit stop closed comment)
+private fn plain_end(src, at eof, edit stop closed comment)
   n = src.len
   stop, closed = at, 1
   while stop < n
@@ -101,8 +102,8 @@ private fn packet_plain_end(src, at eof, edit stop closed comment)
 
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
-private fn packet_digit(src, edit at, stop k limit closed, edit value got)
-  value, got = 0, 0
+private fn digit(src, edit at, stop k limit closed, edit value got)
+  got = value = 0
   skip:
   guard at < stop else done
   read src[edit at] u8(byte)
@@ -128,7 +129,7 @@ private fn packet_digit(src, edit at, stop k limit closed, edit value got)
 # status=0 is a live, potentially valid prefix. All other results in that
 # case are zero. A malformed packet, including an incomplete EOF, refuses
 # without publishing any result. A ready packet ends at exactly consumed.
-private fn packet_scan(src, eof recover) -> status kind width height maxval raster pixel_bytes consumed
+private fn scan(src, eof recover) -> status kind width height maxval raster pixel_bytes consumed
   result = 1
   guard eof <= 1
   n = src.len
@@ -138,31 +139,30 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   k = src[1]
   guard 49 <= k, k <= 54
   k -= 48
-  static for field in [at, field, got, sep, mode, ceiling]
-    field = 0
-  packet_field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
+  ceiling = mode = sep = got = field = at = 0
+  field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
   guard got == 1 else wait
   w = 0
   # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
   # Reject positive prefixes too large for even one line, without waiting for EOF.
   ceiling = 2147483646 / 1032 - 128
   mode = 1
-  packet_field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
+  field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
   guard got == 1 else wait
   h = 0
   field = (w + 128) * 8
   ceiling = 2147483646 / field - 128
-  packet_field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
+  field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
   guard got == 1 else wait
   limit = 1
   guard !(k in [1, 4]) else extent
   mode, ceiling = 2, 65535
-  packet_field(src, edit at, mode, ceiling, edit limit, edit got, edit sep)?
+  field(src, edit at, mode, ceiling, edit limit, edit got, edit sep)?
   guard got == 1 else wait
   extent:
   guard sep == 1
-  size, count = 0, 0
-  packet_extent(k, w, h, limit, edit size, edit count)?
+  count = size = 0
+  extent(k, w, h, limit, edit size, edit count)?
   if k >= 4
     stop = at + size
     guard stop <= 2147483647
@@ -170,8 +170,8 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
     guard recover == 1, eof == 1 else wait
     stop = n
     goto ready
-  stop, closed, comment = 0, 0, 0
-  packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
+  comment = closed = stop = 0
+  plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   if recover == 1
     guard closed != 1 else ready
     result = comment + 2
@@ -179,7 +179,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   cursor, i, value = at, 0, 0
   samples:
   if i < count
-    packet_digit(src, edit cursor, stop, k, limit, closed, edit value, edit got)?
+    digit(src, edit cursor, stop, k, limit, closed, edit value, edit got)?
     if got == 1
       i += 1
       goto samples
@@ -188,23 +188,23 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   guard closed == 1 else wait
   # The stock decoder also checks one decoded scanline's worth of bytes for
   # every row before reading plain samples, including 16-bit gray/RGB.
-  field = stop - at
-  guard size <= field
+  guard size <= stop - at
   ready:
   return result, k, w, h, limit, at, size, stop
   wait:
   guard eof == 0
-  static for field in [status, kind, width, height, maxval, raster, pixel_bytes, consumed]
-    field = 0
+  consumed = pixel_bytes = raster = maxval = height = width = kind = status = 0
 
-fn pnm_packet(src, eof) -> status kind width height maxval raster pixel_bytes consumed
+namespace pnm
+
+fn packet(src, eof) -> status kind width height maxval raster pixel_bytes consumed
   recover = 0
   status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(src, eof, recover)?
 
 # On an already rejected, header-valid packet, recover the framing separately
 # from sample decoding. For plain data, discard everything scanned so far and
 # retain just the comment state; raw data ends by extent or a truncated EOF.
-fn pnm_packet_recover(src, eof state) -> next_state consumed
+fn packet_recover(src, eof state) -> next_state consumed
   let status kind width height limit raster pixels
   guard eof <= 1, state <= 2
   if state == 0
@@ -214,19 +214,17 @@ fn pnm_packet_recover(src, eof state) -> next_state consumed
     next_state = status - 1
     consumed = stop
     return
-  at, stop, closed = 0, 0, 0
+  closed = stop = at = 0
   comment = state - 1
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
-  if closed == 1
-    next_state = 0
-    goto done
-  next_state = comment + 1
-  done:
+  next_state = if closed == 1 then 0 else comment + 1
   consumed = stop
 
 arithmetic checked
 
-private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height limit)
+namespace packet
+
+private fn plain_decode(src, edit at, stop, dst:mutbytes, k width height limit)
   closed, row = 1, width
   if k == 3
     row *%= 3
@@ -234,12 +232,11 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
   if limit > 255
     peak = 65535
   half = limit >> 1
-  static for field in [y, out, value, got]
-    field = 0
+  got = value = out = y = 0
   while y < height
     x, acc, mask = 0, 0, 128
     pixel:
-    packet_digit(src, edit at, stop, k, limit, closed, edit value, edit got)?
+    digit(src, edit at, stop, k, limit, closed, edit value, edit got)?
     guard got == 1
     x +%= 1
     if k == 1
@@ -262,29 +259,30 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
     guard x >= row else pixel
     y +%= 1
 
-fn pnm_packet_decode(src, edit dst:mutbytes, eof) -> written consumed
+namespace pnm
+
+fn packet_decode(src, edit dst:mutbytes, eof) -> written consumed
   let status k w h limit raster size stop
-  status, k, w, h, limit, raster, size, stop = pnm_packet(src, eof)?
+  status, k, w, h, limit, raster, size, stop = packet(src, eof)?
   guard status == 1
-  capacity = dst.len
-  guard size <= capacity
+  guard size <= dst.len
   if k < 4
     packet_plain_decode(src, edit raster, stop, dst, k, w, h, limit)?
     goto done
   if k == 4
     out = 0
-    pnm_copy(src, edit raster, dst, edit out, size)?
+    copy(src, edit raster, dst, edit out, size)?
     goto done
   # The pinned raw decoder normalizes even samples greater than MAXVAL.
   out = 0
-  pnm_samples(src, edit raster, dst, k, limit, size, out)?
+  samples(src, edit raster, dst, k, limit, size, out)?
   done:
   return size, stop
 
 # Once an image has been delivered, stock can discard an unrecognized suffix.
 # Protect a real next magic and keep a split 'P'. The initial one or two
 # unmatched bytes are still a failed packet at EOF, as in the registered parser.
-fn pnm_packet_tail(src, eof continuing) -> discarded
+fn packet_tail(src, eof continuing) -> discarded
   guard eof <= 1, continuing <= 1
   n = src.len
   guard 0 < n
@@ -294,8 +292,7 @@ fn pnm_packet_tail(src, eof continuing) -> discarded
   begin:
   pos = 0
   while pos < n
-    byte = src[pos]
-    guard byte == 80 else advance
+    guard src[pos] == 80 else advance
     next = pos +% 1
     if next >= n
       guard eof == 0 -> save, advance
@@ -314,7 +311,7 @@ fn pnm_packet_tail(src, eof continuing) -> discarded
 # output fills a gap with older and newer pixels and repeats the median of the
 # last three previous-frame counts at EOF. Leading and trailing failed packets
 # alone publish no pixels. The pin suppresses duplication above 3,240,000.
-fn pnm_packet_cadence(eof seen missed a b c) -> previous current
+fn packet_cadence(eof seen missed a b c) -> previous current
   guard eof <= 1, seen <= 1
   if eof != 1
     previous, current = 0, 1

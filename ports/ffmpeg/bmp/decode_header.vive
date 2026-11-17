@@ -5,15 +5,15 @@ places: word
 
 # The public packet supplies read padding for the original fixed-width prefix.
 # logical is the file extent. The file offsets and raster never use the padding.
-fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width height depth comp red green blue alpha status
+namespace bmp_decode
+
+fn header(src:bytes, logical) -> declared effective offset info width height depth comp red green blue alpha status
   let masks:bytes
-  static for field in [f, limit, start, dib, w, h, bpp, compression, r, g, b, a]
-    field = 0
+  a = b = g = r = compression = bpp = h = w = dib = start = limit = f = 0
   result = 1
   guard logical >= 14 else publish
   result = 2
-  word = src.u16le[0]
-  guard word == 0x4d42 else publish
+  guard src.u16le[0] == 0x4d42 else publish
   f = src.u32le[2]
   limit = min(logical, f)
   read src[10] u32le(start, dib)
@@ -38,8 +38,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   at = 22
   planes:
   result = 6
-  word = src.u16le[at]
-  guard word == 1 else publish
+  guard src.u16le[at] == 1 else publish
   at +%= 2
   bpp = src.u16le[at]
   guard dib != 12 else valid
@@ -47,7 +46,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   result = 7
   guard compression <= 3 else publish
   guard compression == 3 else valid
-  bytes.window(masks, src, 54, 12) ?
+  bytes.window masks src 54 12 ?
   read masks[0] u32le(r, g, b)
   guard 40 < dib else valid
   a = src.u32le[66]
@@ -57,7 +56,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   return f, limit, start, dib, w, h, bpp, compression, r, g, b, a, result
 
 # Numerical tags are independent of FFmpeg's native-endian pixel-format enum.
-fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
+fn format(bpp comp offset dib red green blue alpha) -> format status
   fmt, result = 14, 0
   on fail goto bad_mask
   if bpp != 32
@@ -102,7 +101,7 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
     goto done
   if red == 0xff000000
     guard green == 0x00ff0000, blue == 0x0000ff00
-    select.eq(fmt, alpha, 0, 3, 2)
+    select.eq fmt alpha 0 3 2
     goto done
   if red == 0x00ff0000
     guard green == 0x0000ff00, blue == 0x000000ff
@@ -110,10 +109,10 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
     goto done
   if red == 0x0000ff00
     guard green == 0x00ff0000, blue == 0xff000000
-    select.eq(fmt, alpha, 0, 5, 4)
+    select.eq fmt alpha 0 5 4
     goto done
   guard red == 0x000000ff, green == 0x0000ff00, blue == 0x00ff0000
-  select.eq(fmt, alpha, 0, 7, 6)
+  select.eq fmt alpha 0 7 6
   goto done
   bad_mask:
   result = 8
@@ -123,16 +122,14 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
   done:
   status, format = result, fmt
 
-fn bmp_decode_layout(width height depth comp bytes) -> stride short
+fn layout(width height depth comp bytes) -> stride short
   bits = width *% depth
   row = bits +% 31 >> 5 <<% 2
   missing = 0
   guard !(comp in [1, 2]) else done
-  total = row *% height
-  guard total > bytes else done
+  guard row *% height > bytes else done
   missing = 1
   row = bits +% 7 >> 3
-  total = row *% height
-  guard total <= bytes
+  guard row *% height <= bytes
   done:
   return row, missing

@@ -8,13 +8,14 @@ arithmetic wrapping
 
 # Merge two sorted runs of input indices. Choosing the left index on equality
 # preserves the order of equal CIDs even when they meet in different runs.
-private fn field_merge(edit work:mutbytes, source target first middle stop)
+namespace field
+
+private fn merge(edit work:mutbytes, source target first middle stop)
   let ordering
   left = first << 3
   out = target + left
   left = source + left
-  split = middle << 3
-  split = source + split
+  split = source + (middle << 3)
   right = split
   endpos = stop << 3
   limit = target + endpos
@@ -43,12 +44,12 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
-fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
+fn cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   size = frames.len
-  divmod(n, rem, size, 36) ?
+  divmod n rem size 36 ?
   guard rem == 0
   cap = work.len
-  divmod(available, rem, cap, 75) ?
+  divmod available rem cap 75 ?
   guard n <= available
   at = 0
   while at < size
@@ -58,7 +59,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   target = n * 67
   index, i, at, text_at = source, 0, 0, 0
   while i < n
-    cid_text(frames[at,36], work[text_at,59], _)?
+    cid_text frames[at,36] work[text_at,59] _?
     work.u64le[index] = i
     at += 36
     text_at += 59
@@ -78,7 +79,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
       short_right:
       stop = n
       merge_runs:
-      field_merge(edit work, source, target, first, middle, stop)?
+      merge(edit work, source, target, first, middle, stop)?
       first = stop
     swap, source = source, target
     target = swap

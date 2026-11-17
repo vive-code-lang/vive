@@ -9,18 +9,16 @@ fn hex_decode(text:bytes, dst:mutbytes) -> count:word
   size = n >> 1
   cap = dst.len
   guard size <= cap
-  static for field in [i, pos, hi, lo]
-    field = 0
+  lo = hi = pos = i = 0
   while pos != size
     c = text[i]
-    invoke ascii_radix_digit(c, hi) ?
+    invoke ascii_radix_digit c hi ?
     guard hi < 16
     i +%= 1
     c = text[i]
-    invoke ascii_radix_digit(c, lo) ?
+    invoke ascii_radix_digit c lo ?
     guard lo < 16
-    hi <<%= 4
-    hi |= lo
+    hi = hi <<% 4 | lo
     dst.u8[pos] = hi
     i +%= 1
     pos +%= 1

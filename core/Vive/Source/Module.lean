@@ -24,22 +24,39 @@ private def hasHeader (source : String) (pred : Substring → Bool) := Id.run do
 private def isPlaceDeclaration (s : Substring) :=
   ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
 
-private def familyHead (s : Substring) := (s.dropPrefix? "static for ".toSubstring).isSome
+private def isNamespace (s : Substring) :=
+  s.trimRight == "namespace".toSubstring || (s.dropPrefix? "namespace ".toSubstring).isSome
+
+private def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
+  match lineTokens s with
+  | ["namespace"] => pure ""
+  | ["namespace",name] =>
+    if Identifier.valid name then pure (name ++ "_")
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+
+private def familyHead (s : Substring) :=
+  ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
+    (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
 private def hasLogical (s : String) := hasHeader s (fun row => logicalHead row || familyHead row)
 
-private def expand (file : Option String) (source : String) : Except String (Option Surface.Frame.Expansion) :=
-  if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source else pure none
+private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
+  if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source families else pure none
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/
 structure FrameInterface where
   calls : Surface.Frame.Callables := {}
   shapes : Surface.Frame.RecordShapes := {}
+  tables : Surface.Frame.Tables := {}
+  families : Surface.Frame.DeclarationFamilies := {}
   deriving Inhabited
 
 private def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {calls := provider.calls.fold (fun m n c => m.insert n c) env.calls,
-   shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes}
+   shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
+   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
+   families := provider.families.fold (fun m n f => m.insert n f) env.families}
 
 private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
     (overlays : Std.HashMap Nat Surface.Frame.PlaceTypes) (line : Nat) : Surface.Frame.PlaceTypes :=
@@ -50,9 +67,11 @@ private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
 private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}) : Except String FrameInterface := do
   let mut shapes := {}
+  let mut tables := {}
   let mut calls := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
+  let mut qualifier := ""
   let mut pos : String.Pos := 0
   let mut line := 0
   while !source.atEnd pos do
@@ -60,17 +79,26 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     let slice : Substring := ⟨source,pos,stop⟩
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
+    if isNamespace slice then
+      qualifier ← namespacePrefix (file.getD "<source>") line slice
+      continue
     if exportedOnly && ["private ","extern "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then continue
     if exportedOnly && ["record ","mobile record ","variant ","mobile variant ","type "].any
         (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       shapes := Surface.Frame.RecordShapes.add shapes (lineTokens slice)
+    else if ["table ","private table "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
+      let raw := lineTokens slice
+      match (if raw.head? == some "private" then raw.drop 1 else raw) with
+      | ["table",n,_] => tables := tables.insert n none
+      | ["table",n,_,"offsets",offsets,_] => tables := (tables.insert n (some offsets)).insert offsets none
+      | _ => pure ()
     else if isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes (file.getD "<source>") line slice.toString defaults
     else if (slice.dropPrefix? "signature ".toSubstring).isSome then
       let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString defaults
       signatures := signatures.insert n sig
     else if logicalHead slice then
-      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures (privateDefaults defaults privateTypes line)
+      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures (privateDefaults defaults privateTypes line) qualifier
       let p := h.declaration.procedure.get!
       let d ← Core.declaredProc p.name
       calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name),some (h.outputs.map (·.name))⟩
@@ -80,7 +108,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let frame ← Signature.parse (if args.head? == some "cold" then args.drop 1 else args)
       let d ← Core.declaredProc n
       calls := calls.insert d.name ⟨d.params,frame,none,[],none⟩
-  return {calls, shapes}
+  return {calls, shapes, tables}
 
 /-- Offset zero begins the first row. Each endpoint counts elements of the
     declared width, including every decoded byte of a u8 string. -/
@@ -104,15 +132,14 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
   let path := file.getD "<source>"
   let privateTypes ← if hasHeader source (fun row => (row.dropPrefix? "private fn ".toSubstring).isSome) then
     PrivateTypes.infer path source else pure {}
-  let calls ← if hasLogical source then do
-    pure ((← frameHeaders source file false privateTypes).calls.fold (fun env name c => env.insert name c) imports.calls)
-    else pure imports.calls
+  let interface ← if hasLogical source then imports.includeProvider <$> frameHeaders source file false privateTypes else pure imports
   let mut result : Module := { file }
   let mut shapes := imports.shapes
   let mut framePlaces : Std.HashMap String (List Formal) := {}
   let mut arithmetic := Surface.Frame.WordArithmetic.checked
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
+  let mut qualifier := ""
   let mut current : Option Declaration := none
   let mut pos : String.Pos := 0
   let mut number := 0
@@ -158,6 +185,9 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         | ["arithmetic", "wrapping"] => pure .wrapping
         | _ => Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
       continue
+    if current.isNone && isNamespace slice then
+      qualifier ← namespacePrefix path number slice
+      continue
     if current.isNone && isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
       continue
@@ -167,7 +197,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
       signatures := signatures.insert n sig
       continue
     if current.isNone && logicalHead slice then
-      let header ← Surface.Frame.Logical.header path file number slice.toString signatures (privateDefaults defaults privateTypes number)
+      let header ← Surface.Frame.Logical.header path file number slice.toString signatures (privateDefaults defaults privateTypes number) qualifier
       if header.declaration.words.head? == some "foreign" then
         result := {result with declarations := result.declarations.push {header.declaration with procedure := none}}
         continue
@@ -179,7 +209,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes calls framePlaces defaults arithmetic
+      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic interface.tables qualifier
       result := {result with declarations := result.declarations.push d}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
@@ -220,9 +250,11 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
 
 private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {}) : Except String Module := do
   -- Leave existing source on the streaming parser unless it declares a family.
-  if let some expanded ← expand file source then
+  if let some expanded ← expand file source imports.families then
     let m ← parseCoreBody expanded.source file imports
-    let locate := fun (line : Line) => {line with number := expanded.origins[line.number-1]?.getD line.number}
+    let locate := fun (line : Line) => match expanded.templates[line.number-1]? with
+      | some (template,n) => {line with file := some template, number := n}
+      | none => {line with number := expanded.origins[line.number-1]?.getD line.number}
     return {m with declarations := m.declarations.map fun d =>
       {d with header := locate d.header, body := d.body.map locate}}
   parseCoreBody source file imports
@@ -361,6 +393,15 @@ private def Files.bindFrameImports (files : Files) : Except String Files := do
   let mut imported := {}
   if texts.any (fun (_,s) => hasLogical s) then
     let sources := Std.HashMap.ofList texts
+    let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
+    for (file,src) in texts do
+      if hasHeader src (fun line => ["family ","fragment "].any fun k => (line.dropPrefix? k.toSubstring).isSome) then
+        available := available.insert file (← Surface.Frame.declarationFamilies file src)
+    let importedFamilies := fun (file : String) => Id.run do
+      let mut fs := {}
+      for dep in files.dependencies[file]?.getD [] do
+        if let some definitions := available[dep]? then fs := definitions.fold (fun m n f => m.insert n f) fs
+      return fs
     let mut headers : Std.HashMap String FrameInterface := {}
     for (file,s) in texts do
       unless hasLogical s do continue
@@ -370,8 +411,9 @@ private def Files.bindFrameImports (files : Files) : Except String Files := do
           | some cs => pure cs
           | none => do
             let src := sources.getD dep ""
-            let src := (← expand (some dep) src).map (·.source) |>.getD src
+            let src := (← expand (some dep) src (importedFamilies dep)).map (·.source) |>.getD src
             let cs ← frameHeaders src (some dep) true
+            let cs := {cs with families := available.getD dep {}}
             headers := headers.insert dep cs
             pure cs
         env := env.includeProvider provider

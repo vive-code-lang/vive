@@ -21,63 +21,62 @@ places item:SavedVop
 fn unpack_config(src:bytes, edit dst:mutbytes, job)
   let marker count second
   marker, count, second = unpack_scan(src)?
-  n = src.len
-  if marker < n
-    config_notice(..) ?
-    unpack_clear_marker(dst, marker)?
+  if marker < src.len
+    config_notice .. ?
+    unpack_clear_marker dst marker?
 
 private fn pull(job) -> item
   let raw
-  take(..) ?
-  pack(item, raw)
+  take .. ?
+  pack item raw
 
 private fn save(job, take item)
-  unpack(item, raw)
-  store(..) ?
+  unpack item raw
+  store .. ?
 
 private fn discard(take item)
-  unpack(item, raw)
-  release(..) ?
+  unpack item raw
+  release .. ?
 
 fn unpack_flush(job)
   let item
-  pull(..) else empty
-  discard(item) -> empty, empty
+  pull .. else empty
+  discard item -> empty, empty
   empty:
 
 fn unpack_packet(job size marker count second) -> status
   let item, raw
   if second < size
-    pull(..) else new_tail
+    pull .. else new_tail
     event = 0
-    notice(..) either
-    discard(item) -> new_tail, new_tail
+    notice .. either
+    discard item -> new_tail, new_tail
     new_tail:
-    tail(job, second, raw, status) else failed
-    pack(item, raw)
-    save(..) ?
+    tail job second raw status else failed
+    pack item raw
+    save .. ?
     guard 2 < count else split
     event = 1
-    notice(..) -> split, split
+    notice .. -> split, split
     split:
-    invoke truncate_packet(job, second) ?
+    invoke truncate_packet job second ?
     goto done
 
   guard count == 1 else marker_check
-  pull(..) else marker_check
-  unpack(item, raw)
-  exchange(.., incoming, length) ?
-  pack(item, incoming)
+  pull .. else marker_check
+  unpack item raw
+  exchange .. incoming length ?
+  pack item incoming
   if length <= 19
     event = 2
-    notice(..) either
-    discard(item) -> done, done
-  save(..) ?
+    notice .. either
+    discard item -> done, done
+  save .. ?
   goto done
 
   marker_check:
   guard marker < size else done
-  writable(job, marker, status) -> done, failed
+  writable job marker status -> done, failed
   done:
   status = 0
   failed:

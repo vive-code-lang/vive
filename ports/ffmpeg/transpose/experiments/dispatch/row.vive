@@ -65,7 +65,7 @@ fn pack_row(src, edit dst, initialSrc initialDst n step unit)
         to += width
       return
   while count != 0
-    pixel(src, dst, at, to, unit)?
+    pixel src dst at to unit?
     count -= 1
     at += step
     to += unit

@@ -4,9 +4,11 @@ places: word
 
 # The arithmetic coder owns the per-context probability state. Both directions
 # use the same checked median and unsigned context index before accessing it.
-fn ffv1_range_predict(q:bytes, big left lt top rt ll tt) -> pred context sign
+namespace ffv1
+
+fn range_predict(q:bytes, big left lt top rt ll tt) -> pred context sign
   let signed estimate
-  estimate, signed = ffv1_pixel(q, big, left, lt, top, rt, ll, tt)?
+  estimate, signed = pixel(q, big, left, lt, top, rt, ll, tt)?
   pred = estimate
   sign = signed >> 63
   if sign == 0
@@ -14,7 +16,7 @@ fn ffv1_range_predict(q:bytes, big left lt top rt ll tt) -> pred context sign
     return
   context = 0 -% signed
 
-fn ffv1_range_difference(value pred sign bits) -> diff
+fn range_difference(value pred sign bits) -> diff
   if bits == 0 || bits > 19
     fail
   raw = value -% pred
@@ -23,7 +25,7 @@ fn ffv1_range_difference(value pred sign bits) -> diff
   bit = Word(1) << (bits - 1)
   return ((raw & (bit *% 2 -% 1)) ^ bit) -% bit
 
-fn ffv1_range_restore(residual pred sign bits) -> value
+fn range_restore(residual pred sign bits) -> value
   if bits == 0 || bits > 19
     fail
   diff = residual

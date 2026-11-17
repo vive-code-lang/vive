@@ -7,20 +7,22 @@ places src:bytes
 # Native FLAC begins with fLaC and one 34-byte STREAMINFO. The remaining
 # metadata blocks have independent 24-bit byte counts; only Vorbis comments
 # need to be retained for WAVE speaker layout.
-fn flac_stream_start(src) -> channels rate bps maxBlock declared mask last
+namespace flac
+
+fn stream_start(src) -> channels rate bps maxBlock declared mask last
   let ch hz bits block header
-  ch, hz, bits, block, header = flac_stream_fields(src)?
-  samples = flac_total_samples(src)?
+  ch, hz, bits, block, header = stream_fields(src)?
+  samples = total_samples(src)?
   layout = ch
-  invoke flac_layout_default(layout) ?
+  invoke flac_layout_default layout ?
   channels, rate, bps, maxBlock, declared, mask = ch, hz, bits, block, samples, layout
   last = header >> 7
 
-fn flac_stream_block(src) -> kind length last
+fn stream_block(src) -> kind length last
   header = src[0]
   tag = header & 127
   guard 0 < tag, tag < 127
-  bytes.read(size, src, 1, u24be) ?
+  bytes.read size src 1 u24be ?
   kind, length = tag, size
   last = header >> 7
 
@@ -28,11 +30,10 @@ fn flac_stream_block(src) -> kind length last
 # state to zero for each new frame. An incomplete frame commits its cursor
 # and gives a safe absolute lower bound for the next read. A complete frame
 # publishes its exact extent only after validating padding and the CRC.
-fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> used needed
+fn stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> used needed
   let value ready
   let strategy number first firstBlock firstMode
-  n = state.len
-  guard 128 <= n
+  guard 128 <= state.len
   n = src.len
   guard n <= 0x1fffffffffffffff
   read state[0] u64le(stage, pos, block, mode, plane, depth, kind, order, paramBits, parts, partSize, part, remaining, param, zeros)
@@ -54,7 +55,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     guard stage != 8 else remainder
     guard stage == 9
     goto footer
-  flac_parse_frame_header(.., firstBlock, firstMode, strategy, number, first) -> header_ok, header_short
+  parse_frame_header .. firstBlock firstMode strategy number first -> header_ok, header_short
   header_short:
   # Even the largest coded number and block/rate extras fit a 16-byte header.
   guard n < 16
@@ -69,7 +70,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     subheader:
     field = 8
     target = pos +% field
-    invoke bits_read(src, pos, field, value) else need_bits
+    invoke bits_read src pos field value else need_bits
     guard value < 128
     kind = value >> 1
     depth = bps
@@ -88,7 +89,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
       wasted:
       guard 2 <= depth
       cap = depth -% 2
-      invoke bits_unary_continue(src, pos, cap, zeros, ready) ?
+      invoke bits_unary_continue src pos cap zeros ready ?
       guard ready != 0 else need_prefix
       drop(ready)
       depth = depth -% zeros -% 1
@@ -112,7 +113,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     lpc:
     field = 9
     target = pos +% field
-    invoke bits_read(src, pos, field, value) else need_bits
+    invoke bits_read src pos field value else need_bits
     guard value & 31 <= 15
     work = value >> 5
     guard work < 15
@@ -123,7 +124,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     method:
     field = 6
     target = pos +% field
-    invoke bits_read(src, pos, field, value) else need_bits
+    invoke bits_read src pos field value else need_bits
     work = value >> 4
     guard work <= 1
     paramBits = work +% 4
@@ -140,7 +141,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     partition:
     guard part < parts else finish_plane
     target = pos +% paramBits
-    invoke bits_read(src, pos, paramBits, value) else need_bits
+    invoke bits_read src pos paramBits value else need_bits
     param = value
     drop(value)
     remaining = partSize
@@ -152,7 +153,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     escape:
     field = 5
     target = pos +% field
-    invoke bits_read(src, pos, field, value) else need_bits
+    invoke bits_read src pos field value else need_bits
     pos +%= value *% remaining
     drop(value)
     goto next_partition
@@ -162,14 +163,14 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     quotient:
     guard 0 < remaining, param <= 30
     cap = 0xfffffffe >>% param
-    invoke bits_unary_continue(src, pos, cap, zeros, ready) ?
+    invoke bits_unary_continue src pos cap zeros ready ?
     guard ready != 0 else need_rice
     drop(ready)
     stage = 8
     remainder:
     guard 0 < remaining, param <= 30
     target = pos +% param
-    invoke bits_read(src, pos, param, value) else need_rice
+    invoke bits_read src pos param value else need_rice
     work = (zeros <<% param) +% value
     guard work <= 0xfffffffe
     drop(value)
@@ -187,9 +188,9 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
   target = endPos +% 2
   guard target <= n else save
   field = 0 -% pos & 7
-  invoke bits_read(src, pos, field, value) ?
+  invoke bits_read src pos field value ?
   guard value == 0
-  consumed = flac_frame_footer(src, start, endPos)?
+  consumed = frame_footer(src, start, endPos)?
   return consumed, 0
   need_prefix:
   target = pos +% 1

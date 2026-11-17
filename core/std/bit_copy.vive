@@ -13,7 +13,7 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   room = cap -% at
   if !shift
     guard n <= room
-    byte_copy(src, dst[at,n], _)?
+    byte_copy src dst[at,n] _?
     goto done
   guard n < room
   guard n != 0 else done
@@ -26,8 +26,7 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   guard n -% index >= 8 else tail
   word:
   value = src.u64be[index]
-  merged = value >>% shift
-  merged |= carry <<% 56
+  merged = value >>% shift | (carry <<% 56)
   dst.u64be[at] = merged
   carry = value <<% inverse & 255
   index +%= 8
@@ -36,15 +35,13 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   tail:
   if index != n
     value = src[index]
-    merged = value >>% shift | carry
-    dst[at] = merged
+    dst[at] = value >>% shift | carry
     carry = value <<% inverse & 255
     index +%= 1
     at +%= 1
     goto tail
   value = dst[at]
-  value = value & mask | carry
-  dst[at] = value
+  dst[at] = value & mask | carry
   done:
   n <<%= 3
   pos +%= n

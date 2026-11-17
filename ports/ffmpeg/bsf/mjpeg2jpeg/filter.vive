@@ -16,35 +16,35 @@ extern c unref_output(raw) = ff_vive_jfif_unref
 extern c log_invalid(job reason) = ff_vive_jfif_log
 
 private fn free(take item:JfifInput)
-  unpack(item, raw)
-  free_input(..) ?
+  unpack item raw
+  free_input .. ?
 
 private fn discard(take item:JfifOutput)
-  unpack(item, raw)
-  unref_output(..) ?
+  unpack item raw
+  unref_output .. ?
 
 fn jfif_filter(job) -> status
   let input:JfifInput, output:JfifOutput, raw
-  fetch(.., status) else done
-  pack(input, raw)
-  shape(..) else invalid
+  fetch .. status else done
+  pack input raw
+  shape .. else invalid
   if reason != 0
-    log_invalid(..) -> invalid, invalid
+    log_invalid .. -> invalid, invalid
     invalid:
     status = 0 -% 1094995529
-    unref_output(job) -> release, release
-  reserve(.., status) else release
-  pack(output, raw)
+    unref_output job -> release, release
+  reserve .. status else release
+  pack output raw
   write(..) else inconsistent
-  copy_props(job, status) -> publish, failed
+  copy_props job status -> publish, failed
   inconsistent:
   status = 0 -% 1094995529
   failed:
-  discard(output) -> release, release
+  discard output -> release, release
   publish:
-  unpack(output, raw)
+  unpack output raw
   drop(raw)
   status = 0
   release:
-  free(input) -> done, done
+  free input -> done, done
   done:

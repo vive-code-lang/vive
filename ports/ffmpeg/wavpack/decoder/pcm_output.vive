@@ -8,35 +8,36 @@ places src:bytes
 
 # A WVX record starts with an independent four-byte checksum. It can end
 # closer to the packet’s actual boundary than a native bit-reader refill.
-fn wv_extra_checksum(src) -> checksum = Word(src.u32le[0])
+namespace wv
+
+fn extra_checksum(src) -> checksum = Word(src.u32le[0])
 
 # FFmpeg's checked bit reader saturates its cursor eight bits beyond the
 # logical end. The immutable byte view includes only actually backed padding.
-private fn wv_field(src, edit position, width cap) -> value
+private fn field(src, edit position, width cap) -> value
   value = bits_read_le(src, edit position, width)?
   position = min(cap, position)
 
 # Shift the block limits into the signed 32-bit sample domain.
-fn wv_shift_bounds(edit minimum maximum, declared)
+fn shift_bounds(edit minimum maximum, declared)
   static for field in [minimum, maximum]
-    sar(field, field, declared, 32)
+    sar field field declared 32
   minimum &= 0xffffffff
   maximum &= 0xffffffff
 
 # Hybrid blocks clip the signed sample before its final output shift.
-fn wv_clip_shift(edit value, hybrid minimum maximum post)
+fn clip_shift(edit value, hybrid minimum maximum post)
   guard hybrid != 0 else scale
   key = value & 0xffffffff ^ 0x80000000
   if key < minimum ^ 0x80000000
     value = minimum
     goto scale
   bound = maximum ^ 0x80000000
-  select.lt(value, bound, key, maximum, value)
+  select.lt value bound key maximum value
   scale:
-  value <<%= post
-  value &= 0xffffffff
+  value = value <<% post & 0xffffffff
 
-fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_and mask_or, edit shift, hybrid, edit minimum maximum post, flags, edit checksum) -> value next crc
+fn integer_sample(src, edit position, limit, edit sample, extra width mask_and mask_or, edit shift, hybrid, edit minimum maximum post, flags, edit checksum) -> value next crc
   sample &= 0xffffffff
   declared = flags >> 13 & 31
   align = post -% declared
@@ -44,8 +45,7 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
   guard width != 0 else extend
   guard position <= limit, width <= (limit -% position) else no_side
   low = bits_read_le(src, edit position, width)?
-  sample <<%= width
-  sample = (sample | low) & 0xffffffff
+  sample = (sample <<% width | low) & 0xffffffff
   goto extend
   no_side:
   if width != 0
@@ -59,8 +59,7 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
   declared +%= move
   extend:
   bit = sample & mask_and | mask_or
-  v = sample +% bit <<% shift
-  v = v -% bit & 0xffffffff
+  v = (sample +% bit <<% shift) -% bit & 0xffffffff
   if extra != 0
     bit = (v & 65535) *% 3
     bit +%= v >> 16
@@ -68,12 +67,12 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
   declared &= 31
   post = align +% declared
   if hybrid != 0
-    wv_shift_bounds(edit minimum, edit maximum, declared)?
-  wv_clip_shift(edit v, hybrid, minimum, maximum, post)?
+    shift_bounds(edit minimum, edit maximum, declared)?
+  clip_shift(edit v, hybrid, minimum, maximum, post)?
   value, next = v, position
   crc = checksum & 0xffffffff
 
-fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra flags scale max_exp, edit checksum) -> value next crc
+fn float_sample(src, edit position, limit cap padding, edit sample, extra flags scale max_exp, edit checksum) -> value next crc
   let shifted bits
   start = position
   on fail goto missing
@@ -96,17 +95,17 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
         exp &= 255
         goto trim
       exp, v = 255, 0
-      wv_field(.., 1, cap, bits) ?
+      field .. 1 cap bits ?
       guard bits != 0 else commit
       drop(bits)
-      wv_field(.., 23, cap, bits) ?
+      field .. 23 cap bits ?
       v = bits
       goto commit
     exp = max_exp
     guard exp != 0 else trim
-    clz(n, v)
+    clz n v
     n = 63 -% n
-    select.eq(n, v, 0, 0, n)
+    select.eq n v 0 0 n
     shift = 23 -% n
     if exp <= shift
       exp -%= 1
@@ -117,45 +116,42 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     guard 0 >= flags & 1 else ones
     guard extra != 0 else trim
     if flags & 2 != 0
-      wv_field(.., 1, cap, bits) ?
+      field .. 1 cap bits ?
       guard bits == 0 else ones
       drop(bits)
     guard flags & 4 != 0 else trim
-    wv_field(.., shift, cap, bits) ?
+    field .. shift cap bits ?
     v |= bits
     goto trim
     ones:
-    mask = (1 <<% shift) -% 1
-    v |= mask
+    v |= (1 <<% shift) -% 1
     trim:
     v &= 0x007fffff
     goto commit
-  sign, exp, v = 0, 0, 0
+  v = exp = sign = 0
   guard extra != 0 else commit
   guard flags & 8 != 0 else commit
-  wv_field(.., 1, cap, bits) ?
+  field .. 1 cap bits ?
   if bits != 0
     drop(bits)
-    wv_field(.., 23, cap, bits) ?
+    field .. 23 cap bits ?
     v = bits
     drop(bits)
     guard max_exp >= 25 else read_sign
-    wv_field(.., 8, cap, bits) ?
+    field .. 8 cap bits ?
     exp = bits
     drop(bits)
     goto read_sign
   drop(bits)
   guard flags & 16 != 0 else commit
   read_sign:
-  wv_field(.., 1, cap, bits) ?
+  field .. 1 cap bits ?
   sign = bits
   commit:
   checksum *%= 27
-  checksum +%= v *% 9
-  checksum = checksum +% exp *% 3 +% sign
+  checksum = checksum +% (v *% 9) +% exp *% 3 +% sign
   crc = checksum & 0xffffffff
-  tmp = sign <<% 31
-  tmp |= exp <<% 23
+  tmp = sign <<% 31 | (exp <<% 23)
   value = tmp | v
   next = position
   return

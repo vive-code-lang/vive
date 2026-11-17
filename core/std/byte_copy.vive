@@ -15,7 +15,7 @@ fn byte_copy(src:bytes, edit dst:mutbytes) -> count:word
   dst.u32le[0] = value
   return 4
   bulk:
-  invoke byte_copy_bulk(src, dst, count) ?
+  invoke byte_copy_bulk src dst count ?
 
 # Copy the same prefix when the caller only needs success or refusal.
 fn byte_copy_into(src:bytes, edit dst:mutbytes)

@@ -1,3 +1,4 @@
+import ../../tiled_slice.vive
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import row.vive
@@ -13,67 +14,4 @@ arithmetic wrapping
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
 fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
-  guard 0 < width, 0 < height
-  static for field in [width, height]
-    guard field <= 0x7fffffff
-  guard first <= end, end <= width, dir <= 3, srcNeg <= 1, dstNeg <= 1
-  static for field in [srcPitch, dstPitch]
-    guard field <= 0x80000000
-  guard !(unit in [6, 8, 12, 16]) else shape
-  guard unit in 1..5
-  shape:
-  row = width * unit
-  guard row <= srcPitch
-  span = (height - 1) * srcPitch + row
-  sourceLen = src.len
-  guard span <= sourceLen
-  row = height * unit
-  guard row <= dstPitch
-  count = end - first
-  guard count != 0 else finish
-  span = (count - 1) * dstPitch + row
-  targetLen = dst.len
-  guard span <= targetLen
-  if dir & 1 ^ srcNeg == 0
-    srcBase, srcStep = 0, srcPitch
-    goto columns
-  srcBase = (height - 1) * srcPitch
-  srcStep = 0 - srcPitch
-  columns:
-  if dir & 2 == 0
-    colBase = first * unit
-    colStep = unit
-    goto output
-  colBase = (width - 1 - first) * unit
-  colStep = 0 - unit
-  output:
-  if dstNeg == 0
-    dstBase, dstStep = 0, dstPitch
-    goto begin
-  dstBase = (count - 1) * dstPitch
-  dstStep = 0 - dstPitch
-  begin:
-  yt = first
-  while yt < end
-    ye = yt + 8
-    ye = min(end, ye)
-    xt = 0
-    while xt < height
-      xe = xt + 8
-      xe = min(height, xe)
-      sourceRow = srcBase + xt * srcStep + colBase
-      targetRow = dstBase + xt * unit
-      y = yt
-      while y < ye
-        x = xe - xt
-        pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-        sourceRow += colStep
-        targetRow += dstStep
-        y += 1
-      xt = xe
-    advance = ye - yt
-    colBase += advance * colStep
-    dstBase += advance * dstStep
-    yt = ye
-  finish:
-  written = count * row
+  expand TraverseTiles(false, false, false, 8, pack_row, square4_4)

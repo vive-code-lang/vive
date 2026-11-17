@@ -19,12 +19,12 @@ fn btree_init<K,V>(?tree:BTreeMap<K,V>, reserve) -> tree
   let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root, top_node, free_node, top, free, cap, words
   cap = max(reserve, 4)
   words = 0
-  tree_words(cap, words) else refused
-  owner.new(nodes, words) else refused
-  owner.new(links, cap) else drop_nodes
-  slots.init(entries, cap) else drop_links
+  tree_words cap words else refused
+  owner.new nodes words else refused
+  owner.new links cap else drop_nodes
+  slots.init entries cap else drop_links
   root, top_node, free_node, top, free = 20, 40, 0, 0, 0
-  pack(tree, ..)
+  pack tree ..
   return
   drop_links:
   drop(links)
@@ -50,25 +50,31 @@ places lower needle query upper:ref<K>
 places pair:ref<KeyValue<K,V>>@tree
 places entries:slots<KeyValue<K,V>>
 
-fn btree_len<K,V>(edit tree:BTreeMap<K,V>) -> size
+namespace btree
+
+fn len<K,V>(edit tree:BTreeMap<K,V>) -> size
   with edit tree
     size = tree.entries.len
 
-fn btree_read_len<K,V>(tree) -> size = tree.entries.len
+fn read_len<K,V>(tree) -> size = tree.entries.len
 
-fn btree_is_empty<K,V>(edit tree) -> empty
-  btree_read_len(tree, n)?
+fn is_empty<K,V>(edit tree) -> empty
+  read_len tree n?
   empty = n == 0
+
+namespace
 
 fn btree_drop<K,V>(take tree:BTreeMap<K,V>)
   drop(tree)
 
-private fn tree_key_order<K,V>(edit nodes, edit entries, edit needle, at, edit hit order)
+namespace tree
+
+private fn key_order<K,V>(edit nodes, edit entries, edit needle, at, edit hit order)
   let pair:ref<KeyValue<K,V>>, key:ref<K>
   hit = nodes[at]?
-  slots.borrow(pair, entries, hit) ?
+  slots.borrow pair entries hit ?
   key = &pair.key
-  ref.cmp(order, key, needle)
+  ref.cmp order key needle
   drop pair
 
 arithmetic wrapping
@@ -76,14 +82,14 @@ arithmetic wrapping
 # Check the rightmost key first. Ascending insertions and queries beyond a
 # subtree can select its last child after one comparison. On a miss, pos is
 # the child to descend into or the insertion point in a leaf.
-private fn tree_scan<K,V>(edit nodes, edit entries, edit needle, node, edit pos hit)
+private fn scan<K,V>(edit nodes, edit entries, edit needle, node, edit pos hit)
   let count
   pos = 0
   count = nodes[node]?
   guard count != 0
   at = node + count
   order = 0
-  tree_key_order(..) ?
+  key_order .. ?
   if order == 0
     pos = count
     fail
@@ -94,21 +100,20 @@ private fn tree_scan<K,V>(edit nodes, edit entries, edit needle, node, edit pos 
   again:
   guard pos < count
   at = node + 1 + pos
-  tree_key_order(..) ?
+  key_order .. ?
   if order == 0
     pos += 1
     goto again
   guard order == 1
 
-private fn tree_find<K,V>(edit nodes, edit entries, edit needle, root, edit node pos hit)
+private fn find<K,V>(edit nodes, edit entries, edit needle, root, edit node pos hit)
   let child
   node = root
   again:
-  tree_scan(..) -> found, descend
+  scan .. -> found, descend
   descend:
   at = node + 10
-  child = nodes[at]?
-  guard child != 0
+  guard nodes[at] != 0
   at += pos
   child = nodes[at]?
   guard child != 0
@@ -116,29 +121,33 @@ private fn tree_find<K,V>(edit nodes, edit entries, edit needle, root, edit node
   goto again
   found:
 
+namespace
+
 fn btree_contains<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> found
   let needle
   with edit tree as ..
-    node, pos, slot = 0, 0, 0
+    slot = pos = node = 0
     needle = &query
     if try tree_find(.., slot)
       found = 1
     else
       found = 0
 
-private fn tree_grow<K,V>(edit nodes links, edit entries, cap)
+namespace tree
+
+private fn grow<K,V>(edit nodes links, edit entries, cap)
   guard cap <= 9223372036854775807
   next = cap + cap
   next = max(next, 4)
   words = 0
-  invoke tree_words(next, words) ?
-  owner.grow(nodes, words) ?
-  owner.grow(links, next) ?
-  slots.reserve(entries, next) ?
+  invoke words next words ?
+  owner.grow nodes words ?
+  owner.grow links next ?
+  slots.reserve entries next ?
 
 # A deleted node uses its first word for the free list. Set the child-zero
 # link explicitly so a recycled leaf never inherits children from an old node.
-private fn tree_new_node(edit nodes, edit top_node free_node node)
+private fn new_node(edit nodes, edit top_node free_node node)
   if free_node == 0
     size = nodes.len
     guard top_node <= size, 20 <= (size - top_node)
@@ -152,32 +161,31 @@ private fn tree_new_node(edit nodes, edit top_node free_node node)
   nodes[node + 10] = 0
 
 # Split a full child of a non-full parent, promoting its middle entry.
-private fn tree_split(edit nodes, edit top_node free_node, parent pos child)
+private fn split(edit nodes, edit top_node free_node, parent pos child)
   let count median
   right = 0
-  tree_new_node(.., right) ?
+  new_node .. right ?
   src = child + 6
   dst = right + 1
   n = 4
-  word_copy_within(nodes, .., n) ?
+  word_copy_within nodes .. n ?
   src = child + 10
-  a = nodes[src]?
-  if a != 0
+  if nodes[src] != 0
     src = child + 15
     dst = right + 10
     n = 5
-    word_copy_within(nodes, .., n) ?
+    word_copy_within nodes .. n ?
   count = nodes[parent]?
   n = count - pos
   src = parent + 1 + pos
   dst = src + 1
-  word_copy_within(nodes, .., n) ?
+  word_copy_within nodes .. n ?
   a = child + 5
   median = nodes[a]?
   nodes[src] = median
   src = parent + 11 + pos
   dst = src + 1
-  word_copy_within(nodes, .., n) ?
+  word_copy_within nodes .. n ?
   nodes[src] = right
   nodes[child] = 4
   nodes[right] = 4
@@ -186,40 +194,40 @@ private fn tree_split(edit nodes, edit top_node free_node, parent pos child)
 
 # Descend through non-full nodes, splitting a full child before entry.
 # On success node/pos identify a leaf with room for this absent key.
-private fn tree_leaf<K,V>(edit nodes, edit entries, edit needle, edit root top_node free_node node pos)
+private fn leaf<K,V>(edit nodes, edit entries, edit needle, edit root top_node free_node node pos)
   let count child
   hit = 0
   on fail goto invalid
-  owner.load(count, nodes, root) ?
+  owner.load count nodes root ?
   if count == 9
     parent = 0
-    tree_new_node(.., parent) ?
+    new_node .. parent ?
     at = parent + 10
-    owner.store(nodes, at, root) ?
+    owner.store nodes at root ?
     zero = 0
-    tree_split(.., zero, root) ?
+    split(.., zero, root) ?
     root = parent
   node = root
   scan:
-  tree_scan(..) -> invalid, descend
+  scan .. -> invalid, descend
   descend:
   at = node + 10
-  owner.load(child, nodes, at) ?
+  owner.load child nodes at ?
   if child != 0
     at += pos
-    owner.load(child, nodes, at) ?
-    owner.load(count, nodes, child) ?
+    owner.load child nodes at ?
+    owner.load count nodes child ?
     guard count == 9 else next
-    tree_split(.., node, pos, child) ?
+    split(.., node, pos, child) ?
     # The old child spans both halves. Only its newly promoted median can
     # change the insertion's direction or expose an equal resident.
     at = node + 1 + pos
     order = 0
-    tree_key_order(..) ?
+    key_order .. ?
     guard order != 1
     guard order == 0 else next
     at = node + 11 + pos
-    owner.load(child, nodes, at) ?
+    owner.load child nodes at ?
     next:
     node = child
     goto scan
@@ -228,7 +236,7 @@ private fn tree_leaf<K,V>(edit nodes, edit entries, edit needle, edit root top_n
   fail
 
 # Insert into an already located nonfull leaf, taking the next free slot.
-private fn tree_leaf_put<K,V>(edit nodes links, edit entries, node pos, edit top free, take key, take value) ! key value
+private fn leaf_put<K,V>(edit nodes links, edit entries, node pos, edit top free, take key, take value) ! key value
   let count, pair:KeyValue<K,V>
   if free == 0
     slot = top
@@ -236,26 +244,28 @@ private fn tree_leaf_put<K,V>(edit nodes links, edit entries, node pos, edit top
     goto shift
   slot = free - 1
   on fail goto refused
-  owner.load(free, links, slot) ?
+  owner.load free links slot ?
   shift:
-  owner.load(count, nodes, node) ?
+  owner.load count nodes node ?
   src = node + 1 + pos
   dst = src + 1
   length = count - pos
-  word_copy_within(nodes, .., length) ?
-  owner.store(nodes, src, slot) ?
+  word_copy_within nodes .. length ?
+  owner.store nodes src slot ?
   count += 1
-  owner.store(nodes, node, count) ?
-  pack(pair, ..)
-  slots.put(entries, slot, pair) else refuse_pair
+  owner.store nodes node count ?
+  pack pair ..
+  slots.put entries slot pair else refuse_pair
   return
   refuse_pair:
-  unpack(pair, ..)
+  unpack pair ..
   refused:
   fail
 
 # On duplicate or refused growth, the caller retains both incoming values.
-fn btree_try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key value
+namespace btree
+
+fn try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key value
   with edit tree as ..
     let needle, node:word = 0, pos:word = 0, slot:word = 0, cap
     needle = &key
@@ -266,14 +276,14 @@ fn btree_try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key va
     cap = entries.capacity
     guard top >= cap else locate
     guard root != 0 else grow
-    tree_find(.., slot) -> refused_loan, grow
+    tree_find .. slot -> refused_loan, grow
     grow:
-    tree_grow(..) else refused_loan
+    tree_grow .. else refused_loan
     guard root == 0 else locate
     root, top_node = 20, 40
     locate:
-    tree_leaf(..) else refused_loan
-    tree_leaf_put(..) ?
+    tree_leaf .. else refused_loan
+    tree_leaf_put .. ?
     return
     refused_loan:
     fail
@@ -281,15 +291,15 @@ fn btree_try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key va
 arithmetic checked
 
 # Fast read of a word-valued mapping. The resident key never leaves its slot.
-fn btree_get_word<K>(edit tree:BTreeMap<K,word>, edit query:K) -> value:word
+fn get_word<K>(edit tree:BTreeMap<K,word>, edit query:K) -> value:word
   let needle, pair:ref<KeyValue<K,word>>, v:ref<word>
   with edit tree as ..
-    node, pos, slot = 0, 0, 0
+    slot = pos = node = 0
     needle = &query
-    tree_find(.., slot) else missing
-    slots.borrow(pair, entries, slot) else missing
+    tree_find .. slot else missing
+    slots.borrow pair entries slot else missing
     v = &pair.value
-    ref.word(value, v)
+    ref.word value v
     drop pair
     return
     missing:
@@ -298,7 +308,9 @@ fn btree_get_word<K>(edit tree:BTreeMap<K,word>, edit query:K) -> value:word
 arithmetic wrapping
 
 # Remove the first/last/internal slot in a leaf without moving any payload.
-private fn tree_leaf_erase(edit nodes, node pos, edit removed)
+namespace tree
+
+private fn leaf_erase(edit nodes, node pos, edit removed)
   let count
   count = nodes[node]?
   a = node + 1 + pos
@@ -306,27 +318,25 @@ private fn tree_leaf_erase(edit nodes, node pos, edit removed)
   b = a + 1
   count -= 1
   length = count - pos
-  invoke word_copy_within(nodes, b, a, length) ?
+  invoke word_copy_within nodes b a length ?
   nodes[node] = count
 
 # Append the separator and all of right to left, remove one parent key/edge,
 # and recycle the empty right node. The two children have four entries each.
-private fn tree_merge(edit nodes, parent pos left right, edit free_node)
+private fn merge(edit nodes, parent pos left right, edit free_node)
   let count value:word
   a = parent + 1 + pos
   value = nodes[a]?
-  b = left + 5
-  nodes[b] = value
+  nodes[left + 5] = value
   a = right + 1
   b = left + 6
   length = 4
-  invoke word_copy_within(nodes, a, b, length) ?
+  invoke word_copy_within nodes a b length ?
   a = right + 10
-  value = nodes[a]?
-  if value != 0
+  if nodes[a] != 0
     b = left + 15
     length = 5
-    invoke word_copy_within(nodes, a, b, length) ?
+    invoke word_copy_within nodes a b length ?
   nodes[left] = 9
   count = nodes[parent]?
   count -= 1
@@ -334,19 +344,19 @@ private fn tree_merge(edit nodes, parent pos left right, edit free_node)
   static for index in [1, 11]
     b = parent + index + pos
     a = b + 1
-    invoke word_copy_within(nodes, a, b, length) ?
+    invoke word_copy_within nodes a b length ?
   nodes[parent] = count
   nodes[right] = free_node
   free_node = right
 
 # Move the parent's separating key down and the left sibling's last key up.
 signature lend_signature(edit nodes, parent pos child sibling)
-private fn tree_lend_left: lend_signature
+private fn lend_left: lend_signature
   let n key child0:word
   a = child + 1
   b = a + 1
   length = 4
-  invoke word_copy_within(nodes, a, b, length) ?
+  invoke word_copy_within nodes a b length ?
   at = parent + pos
   key = nodes[at]?
   nodes[a] = key
@@ -355,11 +365,10 @@ private fn tree_lend_left: lend_signature
   key = nodes[a]?
   nodes[at] = key
   a = child + 10
-  child0 = nodes[a]?
-  if child0 != 0
+  if nodes[a] != 0
     b = a + 1
     length = 5
-    invoke word_copy_within(nodes, a, b, length) ?
+    invoke word_copy_within nodes a b length ?
     b = sibling + 10 + n
     child0 = nodes[b]?
     nodes[a] = child0
@@ -368,121 +377,111 @@ private fn tree_lend_left: lend_signature
   nodes[child] = 5
 
 # Symmetric rotation from the right sibling.
-private fn tree_lend_right: lend_signature
+private fn lend_right: lend_signature
   let n key child0:word
   at = parent + 1 + pos
   key = nodes[at]?
-  b = child + 5
-  nodes[b] = key
+  nodes[child + 5] = key
   b = sibling + 1
   key = nodes[b]?
   nodes[at] = key
   n = nodes[sibling]?
   length = n - 1
   a = b + 1
-  invoke word_copy_within(nodes, a, b, length) ?
+  invoke word_copy_within nodes a b length ?
   b = sibling + 10
   child0 = nodes[b]?
   if child0 != 0
-    a = child + 15
-    nodes[a] = child0
+    nodes[child + 15] = child0
     a = b + 1
-    invoke word_copy_within(nodes, a, b, n) ?
+    invoke word_copy_within nodes a b n ?
   nodes[sibling] = length
   nodes[child] = 5
 
 # Before descending, make sure the selected child has at least five keys.
 # This allows a leaf removal without propagating an underflow on the return.
-private fn tree_prepare(edit nodes, parent pos, edit free_node child)
+private fn prepare(edit nodes, parent pos, edit free_node child)
   let count left right n
   base = parent + 10 + pos
   child = nodes[base]?
-  n = nodes[child]?
-  if 4 >= n
+  if 4 >= nodes[child]
     guard pos != 0 else try_right
     a = base - 1
     left = nodes[a]?
-    n = nodes[left]?
-    guard 4 < n else try_right
-    tree_lend_left(.., left) ?
+    guard 4 < nodes[left] else try_right
+    lend_left .. left ?
     return
     try_right:
-    count = nodes[parent]?
-    if pos < count
+    if pos < nodes[parent]
       a = base + 1
       right = nodes[a]?
-      n = nodes[right]?
-      if 4 < n
-        tree_lend_right(.., right) ?
+      if 4 < nodes[right]
+        lend_right .. right ?
         return
-      tree_merge(.., child, right, free_node) ?
+      merge .. child right free_node ?
       return
     sep = pos - 1
     a = base - 1
     left = nodes[a]?
-    tree_merge(.., sep, left, child, free_node) ?
+    merge .. sep left child free_node ?
     child = left
 
 # Extract one extreme entry handle from a subtree with at least five keys.
-private fn tree_extreme(edit nodes, start last, edit free_node removed)
+private fn extreme(edit nodes, start last, edit free_node removed)
   let count
   node, child = start, 0
   next:
   count = nodes[node]?
   child = nodes[node + 10]?
   if child != 0
-    select.eq(pos, last, 0, 0, count)
-    tree_prepare(nodes, node, ..) ?
+    select.eq pos last 0 0 count
+    prepare nodes node .. ?
     node = child
     goto next
   pos = count - 1
-  select.eq(pos, last, 0, 0, pos)
-  tree_leaf_erase(..) ?
+  select.eq pos last 0 0 pos
+  leaf_erase .. ?
 
-private fn tree_delete<K,V>(edit nodes, edit entries, edit needle, root, edit free_node removed)
+private fn delete<K,V>(edit nodes, edit entries, edit needle, root, edit free_node removed)
   let right count
   node, pos, left, replacement = root, 0, 0, 0
   next:
-  tree_scan(.., removed) -> found, descend
+  scan .. removed -> found, descend
   descend:
   at = node + 10
   left = nodes[at]?
   guard left != 0
-  tree_prepare(nodes, node, .., left) ?
+  prepare nodes node .. left ?
   node = left
   goto next
   found:
   at = node + 10
-  left = nodes[at]?
-  if left == 0
-    tree_leaf_erase(..) ?
+  if nodes[at] == 0
+    leaf_erase .. ?
     return
   at += pos
   left = nodes[at]?
   at += 1
   right = nodes[at]?
-  count = nodes[left]?
-  if 4 >= count
-    count = nodes[right]?
-    guard 4 < count -> successor, merge
+  if 4 >= nodes[left]
+    guard 4 < nodes[right] -> successor, merge
   direction = 1
-  invoke tree_extreme(nodes, left, direction, free_node, replacement) ?
+  invoke extreme nodes left direction free_node replacement ?
   goto replace
   successor:
   direction = 0
-  invoke tree_extreme(nodes, right, direction, free_node, replacement) ?
+  invoke extreme nodes right direction free_node replacement ?
   replace:
-  at = node + 1 + pos
-  nodes[at] = replacement
+  nodes[node + 1 + pos] = replacement
   return
   merge:
-  tree_merge(nodes, node, ..) ?
+  merge nodes node .. ?
   node = left
   goto next
 
 # A deletion can empty an internal root even when its search misses. Its
 # only child becomes the next root, and the old root rejoins the free list.
-private fn tree_shrink_root(edit nodes, edit root free_node)
+private fn shrink_root(edit nodes, edit root free_node)
   let n child
   guard nodes[root]? == 0 else done
   child = nodes[root + 10]?
@@ -491,6 +490,8 @@ private fn tree_shrink_root(edit nodes, edit root free_node)
   free_node, root = root, child
   done:
 
+namespace
+
 fn btree_remove_entry<K,V>(edit tree:BTreeMap<K,V>, edit query) -> item
   with edit tree as ..
     slot = 0
@@ -498,45 +499,48 @@ fn btree_remove_entry<K,V>(edit tree:BTreeMap<K,V>, edit query) -> item
       found = 1
     else
       found = 0
-    invoke tree_shrink_root(..) ?
+    invoke tree_shrink_root .. ?
     guard found != 0
     take:
-    owner.store(links, slot, free) ?
+    owner.store links slot free ?
     free = slot + 1
-    slots.take(entries, slot, item) ?
+    slots.take entries slot item ?
 
 fn btree_remove<K,V>(edit tree:BTreeMap<K,V>, edit query) -> value
   let pair:KeyValue<K,V>, key
-  btree_remove_entry(.., pair) ?
-  unpack(pair, ..)
+  btree_remove_entry .. pair ?
+  unpack pair ..
   drop(key)
 
-fn btree_take<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> item
-  needle = &query
-  btree_remove_entry(tree, needle, item)?
+namespace btree
 
-fn btree_release_empty<K,V>(take tree:BTreeMap<K,V>) ! tree
+fn take<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> item
+  needle = &query
+  remove_entry tree needle item?
+
+fn release_empty<K,V>(take tree:BTreeMap<K,V>) ! tree
   with move tree as ..
-    slots.release_empty(entries) ?
+    slots.release_empty entries ?
     drop links, nodes
 
-private fn btree_pop_end<K,V>(edit tree:BTreeMap<K,V>, last) -> item
+private fn pop_end<K,V>(edit tree:BTreeMap<K,V>, last) -> item
   with edit tree as ..
-    n = entries.len
-    guard n != 0
+    guard entries.len != 0
     slot = 0
-    invoke tree_extreme(nodes, root, last, free_node, slot) ?
-    invoke tree_shrink_root(..) ?
-    owner.store(links, slot, free) ?
+    invoke tree_extreme nodes root last free_node slot ?
+    invoke tree_shrink_root .. ?
+    owner.store links slot free ?
     free = slot + 1
-    slots.take(entries, slot, item) ?
+    slots.take entries slot item ?
+
+namespace
 
 arithmetic checked
 
 static for (kind, value) in [(first, 0), (last, 1)]
   fn btree_pop_{kind}<K,V>(edit tree:BTreeMap<K,V>) -> item
     last = value
-    btree_pop_end(tree, last, item) -> found, absent
+    btree_pop_end tree last item -> found, absent
     found:
     return
     absent:
@@ -547,83 +551,89 @@ static for (kind, value) in [(first, 0), (last, 1)]
 private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse:word
 private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
-private fn tree_path(edit nodes:ref<owner>, root) -> path
+namespace tree
+
+private fn path(edit nodes:ref<owner>, root) -> path
   let count
   node, words = root, 0
   guard root != 0 else allocate
   repeat
-    ref.load(count, nodes, node) ?
+    ref.load count nodes node ?
     guard count != 0 else allocate
     words +%= 2
     at = node +% 10
-    ref.load(node, nodes, at) ?
+    ref.load node nodes at ?
   until !node
   allocate:
-  owner.new(path, words) ?
+  owner.new path words ?
 
-private fn tree_push_path(edit path, edit depth, node pos)
+private fn push_path(edit path, edit depth, node pos)
   static for field in [node, pos]
     path[depth] = field
     depth +%= 1
 
 # Push the spine at the requested end. Each frame is the next entry to visit.
-private fn tree_spine(edit nodes:ref<owner>, edit path, edit depth, start reverse)
+private fn spine(edit nodes:ref<owner>, edit path, edit depth, start reverse)
   let count
   node = start
   level:
   guard node != 0 else done
-  ref.load(count, nodes, node) ?
+  ref.load count nodes node ?
   guard count != 0 else done
   pos = count -% 1
-  select.eq(pos, reverse, 0, 0, pos)
-  tree_push_path(..) ?
+  select.eq pos reverse 0 0 pos
+  push_path .. ?
   at = node +% 10
-  ref.load(node, nodes, at) ?
+  ref.load node nodes at ?
   guard node != 0 else done
   guard reverse != 0 else level
   at +%= count
-  ref.load(node, nodes, at) ?
+  ref.load node nodes at ?
   goto level
   done:
 
-private fn tree_cursor_end<K,V>(take tree:BTreeMap<K,V>, reverse) -> cur ! tree
+private fn cursor_end<K,V>(take tree:BTreeMap<K,V>, reverse) -> cur ! tree
   let nodes links path, entries, root top_node free_node top free
-  unpack(tree, ..)
+  unpack tree ..
   view = &nodes
-  tree_path(view, ..) else refused
+  path view .. else refused
   depth = 0
-  tree_spine(view, .., root, reverse) else clear
-  pack(tree, ..)
+  spine view .. root reverse else clear
+  pack tree ..
   direction = reverse
-  pack(cur, .., direction)
+  pack cur .. direction
   return
   clear:
   drop(path)
   refused:
-  pack(tree, ..)
+  pack tree ..
   fail
+
+namespace
 
 static for (kind, value) in [(start, 0), (last, 1)]
   fn btree_cursor_{kind}<K,V>(take tree:BTreeMap<K,V>) -> cur ! tree
     reverse = value
-    tree_cursor_end(tree, reverse, cur)?
+    tree_cursor_end tree reverse cur?
 
 arithmetic wrapping
 
-private fn tree_cursor_bound<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusive reverse) -> cur ! tree
+namespace tree
+
+private fn cursor_bound<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusive reverse) -> cur ! tree
   let nodes links path, entries, root top_node free_node top free count child, needle
-  unpack(tree, ..)
+  unpack tree ..
   view = &nodes
-  tree_path(view, ..) else bad_view
+  path view .. else bad_view
   drop(view)
   needle = &query
   depth, node, pos, slot = 0, root, 0, 0
   guard node != 0 else ready
   scan:
-  tree_scan(.., slot) else candidate
+  scan .. slot else candidate
   on fail goto clear
   if !exclusive
-    tree_push_path(..) ?
+    push_path .. ?
     goto ready
   guard reverse == 0 else candidate
   pos += 1
@@ -631,23 +641,23 @@ private fn tree_cursor_bound<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusi
   if reverse
     guard pos != 0 else descend
     candidate_pos = pos - 1
-    tree_push_path(.., candidate_pos) ?
+    push_path .. candidate_pos ?
     goto descend
-  owner.load(count, nodes, node) ?
+  owner.load count nodes node ?
   guard pos < count else descend
-  tree_push_path(..) ?
+  push_path .. ?
   descend:
   at = node + 10
-  owner.load(child, nodes, at) ?
+  owner.load child nodes at ?
   guard child != 0 else ready
   at += pos
-  owner.load(node, nodes, at) ?
+  owner.load node nodes at ?
   goto scan
   ready:
   drop(needle)
-  pack(tree, ..)
+  pack tree ..
   direction = reverse
-  pack(cur, .., direction)
+  pack cur .. direction
   return
   clear:
   drop needle, path
@@ -655,20 +665,24 @@ private fn tree_cursor_bound<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusi
   bad_view:
   drop(view)
   refused:
-  pack(tree, ..)
+  pack tree ..
   fail
 
 # First key >= query, or > query for an exclusive bound.
-fn btree_cursor_seek<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusive) -> cur ! tree
+namespace btree_cursor
+
+fn seek<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusive) -> cur ! tree
   reverse = 0
-  tree_cursor_bound(..) ?
+  tree_cursor_bound .. ?
 
 # Last key <= query, or < query for an exclusive bound.
-fn btree_cursor_seek_back<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusive) -> cur ! tree
+fn seek_back<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusive) -> cur ! tree
   reverse = 1
-  tree_cursor_bound(..) ?
+  tree_cursor_bound .. ?
 
-private fn tree_advance(edit nodes:ref<owner>, edit path, edit depth, reverse, edit slot)
+namespace tree
+
+private fn advance(edit nodes:ref<owner>, edit path, edit depth, reverse, edit slot)
   let node pos count child
   guard depth != 0
   depth -= 2
@@ -676,78 +690,82 @@ private fn tree_advance(edit nodes:ref<owner>, edit path, edit depth, reverse, e
   at = depth + 1
   pos = path[at]?
   at = node + 1 + pos
-  ref.load(slot, nodes, at) ?
+  ref.load slot nodes at ?
   if !reverse
     pos += 1
     edge = pos
-    ref.load(count, nodes, node) ?
+    ref.load count nodes node ?
     guard pos < count -> keep, descend
   edge = pos
   guard pos != 0 else descend
   pos -= 1
   keep:
-  tree_push_path(..) ?
+  push_path .. ?
   descend:
   at = node + 10
-  ref.load(child, nodes, at) ?
+  ref.load child nodes at ?
   if child != 0
     at += edge
-    ref.load(child, nodes, at) ?
-    tree_spine(.., child, reverse) ?
+    ref.load child nodes at ?
+    spine .. child reverse ?
 
-fn btree_cursor_next<K,V>(take cur) -> visit, value ! cur
+namespace btree
+
+fn cursor_next<K,V>(take cur) -> visit, value ! cur
   let tree:BTreeMap<K,V>, nodes links path, entries, root top_node free_node top free depth reverse, item, key
-  unpack(cur, ..)
-  unpack(tree, ..)
+  unpack cur ..
+  unpack tree ..
   slot = 0
   view = &nodes
-  tree_advance(view, ..) else empty_view
-  slots.take(entries, slot, item) else empty
-  unpack(item, ..)
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(visit, cur, ..)
+  tree_advance view .. else empty_view
+  slots.take entries slot item else empty
+  unpack item ..
+  pack tree ..
+  pack cur ..
+  pack visit cur ..
   return
   empty_view:
   empty:
-  pack(tree, ..)
-  pack(cur, ..)
+  pack tree ..
+  pack cur ..
   fail
 
-fn btree_visit_key_word<V>(edit visit:BTreeVisit<word,V>) -> result
+fn visit_key_word<V>(edit visit:BTreeVisit<word,V>) -> result
   with edit visit as cur ..
     result = key
 
-fn btree_visit_cmp<K,V>(edit visit, edit query:K) -> order
+fn visit_cmp<K,V>(edit visit, edit query:K) -> order
   let a b:ref<K>
   with edit visit as cur ..
     a = &key
     b = &query
-    ref.cmp(order, a, b)
+    ref.cmp order a b
+
+namespace
 
 private fn tree_restore<K,V>(edit tree:BTreeMap<K,V>, edit slot, take key, take value) ! key value
   let item
   with edit tree as ..
-    pack(item, ..)
-    slots.put(entries, slot, item) else retained
+    pack item ..
+    slots.put entries slot item else retained
     return
     retained:
-    unpack(item, ..)
+    unpack item ..
     fail
 
 fn btree_visit_close<K,V>(take visit, take value) -> cur ! visit value
   let tree:BTreeMap<K,V>, depth reverse, path
   with move visit as cur ..
-    unpack(cur, ..)
-    tree_restore(..) else retained
-    pack(cur, ..)
+    unpack cur ..
+    tree_restore .. else retained
+    pack cur ..
     return
     retained:
-    pack(cur, ..)
+    pack cur ..
     fail
 
 fn btree_cursor_close<K,V>(take cur) -> tree:BTreeMap<K,V> ! cur
-  unpack(cur, ..)
+  unpack cur ..
   drop(path)
 
 # Entry tickets own their map. A vacant ticket can reuse the saved insertion
@@ -759,78 +777,81 @@ private record BTreeVacant<K,V> tree:BTreeMap<K,V> node:word pos:word read key:K
 # distinct resident. On a miss the vacant ticket owns the incoming key.
 fn btree_entry_recover_key<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?occupied:BTreeOccupied<K,V>, ?value, ?vacant:BTreeVacant<K,V>) -> candidate occupied value ! vacant
   let nodes, entries, links, root, top_node, free_node, top, free, needle, node, pos, slot, pair:KeyValue<K,V>, stored:K
-  unpack(tree, ..)
-  node, pos, slot = 0, 0, 0
-  ref.local(needle, candidate)
-  tree_find(nodes, entries, needle, root, node, pos, slot) else missing
-  slots.take(entries, slot, pair) else missing
+  unpack tree ..
+  slot = pos = node = 0
+  ref.local needle candidate
+  tree_find nodes entries needle root node pos slot else missing
+  slots.take entries slot pair else missing
   drop(needle)
-  unpack(pair, stored, value)
-  pack(tree, ..)
-  pack(occupied, .., stored)
+  unpack pair stored value
+  pack tree ..
+  pack occupied .. stored
   return
   missing:
   drop(needle)
-  pack(tree, ..)
-  pack(vacant, .., candidate)
+  pack tree ..
+  pack vacant .. candidate
   fail
 
 # Replace only a key that compares equal. The occupied entry owns the precise
 # vacant slot left by its take; restoring this slot needs no allocation.
 fn btree_replace_or_vacant<K,V>(take tree:BTreeMap<K,V>, take candidate:K, ?displaced:K, ?vacant:BTreeVacant<K,V>) -> tree displaced ! vacant
   let occupied:BTreeOccupied<K,V>, value
-  btree_entry_recover_key(tree, candidate, occupied, value, vacant)?
-  unpack(occupied, .., displaced)
+  btree_entry_recover_key tree candidate occupied value vacant?
+  unpack occupied .. displaced
   restore:
-  tree_restore(tree, slot, candidate, value) else restore
+  tree_restore tree slot candidate value else restore
   return
 
 fn btree_entry<K,V>(take tree:BTreeMap<K,V>, take candidate:K) -> occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
-  btree_entry_recover_key(..) ?
+  btree_entry_recover_key .. ?
   drop(candidate)
   return
 
-fn btree_occupied_close<K,V>(take entry:BTreeOccupied<K,V>, take value) -> tree:BTreeMap<K,V> ! entry value
+namespace btree
+
+fn occupied_close<K,V>(take entry:BTreeOccupied<K,V>, take value) -> tree:BTreeMap<K,V> ! entry value
   with move entry as ..
-    tree_restore(..) ?
+    tree_restore .. ?
 
-fn btree_vacant_close<K,V>(take entry:BTreeVacant<K,V>) -> tree:BTreeMap<K,V>, key ! entry
-  unpack(entry, ..)
+fn vacant_close<K,V>(take entry:BTreeVacant<K,V>) -> tree:BTreeMap<K,V>, key ! entry
+  unpack entry ..
 
-fn btree_vacant_insert<K,V>(take entry:BTreeVacant<K,V>, take value) -> tree:BTreeMap<K,V> ! entry value
+fn vacant_insert<K,V>(take entry:BTreeVacant<K,V>, take value) -> tree:BTreeMap<K,V> ! entry value
   let nodes links, entries, root top_node free_node top free count
   with move entry as ..
-    unpack(tree, ..)
+    unpack tree ..
     on fail goto locate
     guard node != 0
     guard free == 0 else leaf
     capacity:
-    cap = entries.capacity
-    guard top < cap
+    guard top < entries.capacity
     leaf:
-    owner.load(count, nodes, node) ?
+    owner.load count nodes node ?
     guard count < 9
-    tree_leaf_put(..) else repack
-    pack(tree, ..)
+    tree_leaf_put .. else repack
+    pack tree ..
     return
     locate:
-    pack(tree, ..)
-    btree_try_insert(..) else retry
+    pack tree ..
+    try_insert .. else retry
     return
     repack:
-    pack(tree, ..)
+    pack tree ..
     retry:
     node = 0
     fail
 
 # Probe a resident pair without moving or reconstructing it. Both the value and
 # its comparison are available so an equal binding can be returned in place.
+namespace
+
 private fn tree_probe_ref<K,V>(nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, query, at, ?pair:ref<KeyValue<K,V>>@entries, edit order) -> pair
   let slot, key:ref<K>
-  ref.load(slot, nodes, at) ?
-  slots.borrow(pair, entries, slot) ?
-  ref.field(key, pair, key)
-  ref.cmp(order, key, query)
+  ref.load slot nodes at ?
+  slots.borrow pair entries slot ?
+  ref.field key pair key
+  ref.cmp order key query
   drop(key)
   return
 
@@ -842,16 +863,16 @@ fn btree_get_key_value<K,V>(edit tree, edit query) -> pair
   let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, root:ref<word>, node count
   static for item in [nodes, entries, root]
     item = &tree.item
-  ref.word(node, root)
+  ref.word node root
   drop(root)
   order = 0
   scan:
   on fail goto missing
-  ref.load(count, nodes, node) ?
+  ref.load count nodes node ?
   lo = 0
   guard count != 0 else child
   at = node +% count
-  tree_probe_ref(..) ?
+  tree_probe_ref .. ?
   guard order != 1 else found
   drop(pair)
   if order == 0
@@ -862,7 +883,7 @@ fn btree_get_key_value<K,V>(edit tree, edit query) -> pair
   linear:
   guard lo < last_pos else child
   at = base +% lo
-  tree_probe_ref(..) ?
+  tree_probe_ref .. ?
   guard order != 1 else found
   drop(pair)
   guard order == 0 else child
@@ -871,10 +892,10 @@ fn btree_get_key_value<K,V>(edit tree, edit query) -> pair
   child:
   # A reused leaf can retain inactive links. Its first child is the leaf marker.
   at = node +% 10
-  ref.load(node, nodes, at) ?
+  ref.load node nodes at ?
   guard node != 0
   at +%= lo
-  ref.load(node, nodes, at) ?
+  ref.load node nodes at ?
   guard node == 0 -> missing, scan
   found:
   drop entries, nodes
@@ -890,18 +911,18 @@ fn btree_bound<K,V>(edit tree, edit query, exclusive reverse) -> pair
   let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, root:ref<word>, node count slot
   static for item in [nodes, entries, root]
     item = &tree.item
-  ref.word(node, root)
+  ref.word node root
   drop(root)
-  candidate, order = 0, 0
+  order = candidate = 0
   on fail goto missing
   repeat
-    ref.load(count, nodes, node) ?
+    ref.load count nodes node ?
     base = node +% 1
     lo = 0
     linear:
     guard lo < count else choose
     at = base +% lo
-    tree_probe_ref(..) ?
+    tree_probe_ref .. ?
     if order == 1
       guard exclusive != 0 else found
       drop(pair)
@@ -921,15 +942,15 @@ fn btree_bound<K,V>(edit tree, edit query, exclusive reverse) -> pair
     candidate = node +% lo
     child:
     at = node +% 10
-    ref.load(node, nodes, at) ?
+    ref.load node nodes at ?
     guard node != 0 else leaf
     at +%= lo
-    ref.load(node, nodes, at) ?
+    ref.load node nodes at ?
   until !node
   leaf:
   guard candidate != 0
-  ref.load(slot, nodes, candidate) ?
-  slots.borrow(pair, entries, slot) ?
+  ref.load slot nodes candidate ?
+  slots.borrow pair entries slot ?
   found:
   drop entries, nodes
   return
@@ -939,7 +960,7 @@ fn btree_bound<K,V>(edit tree, edit query, exclusive reverse) -> pair
 
 fn btree_get<K,V>(edit tree, edit query) -> value:ref<V>@tree
   let pair:ref<KeyValue<K,V>>
-  btree_get_key_value(..) ?
+  btree_get_key_value .. ?
   value = &pair.value
   drop(pair)
 
@@ -947,7 +968,7 @@ fn btree_visit_key<K,V>(edit visit:ref<BTreeVisit<K,V>>) -> key:ref<K>@visit = &
 
 static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
   fn btree_{kind}_key<K,V>(edit entry:ref<BTree{typeName}<K,V>>) -> key:ref<K>@entry
-    ref.field(key, entry, key)
+    ref.field key entry key
 
 # A range owns its two traversal stacks. Its root ties both positions to one
 # shared map without storing another tree pointer. Handles are slot+1, so zero
@@ -955,53 +976,55 @@ static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
 private record TreeSide path:owner depth:word
 private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word
 
-private fn tree_side_empty() -> side
-  let path
-  owner.new(path, 0) ?
-  depth = 0
-  pack(side, ..)
+namespace tree
 
-private fn tree_side_try_clone(edit side) -> copy:TreeSide
+private fn side_empty() -> side
+  let path
+  owner.new path 0 ?
+  depth = 0
+  pack side ..
+
+private fn side_try_clone(edit side) -> copy:TreeSide
   let other:owner, frame
   with edit side as ..
     size = path.len
-    owner.new(other, size) else refused
+    owner.new other size else refused
     i = 0
     while i < depth
-      owner.load(frame, path, i) else bad
-      owner.store(other, i, frame) else bad
+      owner.load frame path i else bad
+      owner.store other i frame else bad
       i +%= 1
     copied = depth
-    pack(copy, other, copied)
+    pack copy other copied
     return
     bad:
     drop(other)
     refused:
     fail
 
-private fn tree_side_next(edit nodes:ref<owner>, edit side, reverse, edit handle)
+private fn side_next(edit nodes:ref<owner>, edit side, reverse, edit handle)
   with edit side as ..
     slot = 0
-    tree_advance(..) else empty
+    advance .. else empty
     handle = slot +% 1
     goto ready
     empty:
     handle = 0
     ready:
 
-private fn tree_nodes<K,V>(edit tree) -> nodes:ref<owner>@tree, root
+private fn nodes<K,V>(edit tree) -> nodes:ref<owner>@tree, root
   nodes = &tree.nodes
   root = tree.root
 
-private fn tree_side_end<K,V>(edit tree, reverse) -> side, handle
+private fn side_end<K,V>(edit tree, reverse) -> side, handle
   let nodes:ref<owner>, root, path
-  tree_nodes(..) ?
-  tree_path(..) else bad_nodes
+  nodes .. ?
+  path .. else bad_nodes
   depth = 0
-  tree_spine(.., root, reverse) else bad_path
-  pack(side, ..)
+  spine .. root reverse else bad_path
+  pack side ..
   handle = 0
-  tree_side_next(..) else bad_side
+  side_next .. else bad_side
   drop(nodes)
   return
   bad_side:
@@ -1013,51 +1036,51 @@ private fn tree_side_end<K,V>(edit tree, reverse) -> side, handle
   drop(nodes)
   fail
 
-private fn tree_side_bound<K,V>(edit tree, edit query, strict reverse) -> side, handle
+private fn side_bound<K,V>(edit tree, edit query, strict reverse) -> side, handle
   let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, pair:ref<KeyValue<K,V>>, node count, path
-  tree_nodes(.., node) ?
-  tree_path(nodes, node, path) else bad_nodes
+  nodes .. node ?
+  path nodes node path else bad_nodes
   entries = &tree.entries
-  depth, order = 0, 0
+  order = depth = 0
   guard node != 0 else ready
   repeat
     on fail goto bad_path
-    ref.load(count, nodes, node) ?
+    ref.load count nodes node ?
     base = node +% 1
     pos = 0
     scan:
     guard pos < count else candidate
     at = base +% pos
-    tree_probe_ref(..) ?
+    probe_ref .. ?
     drop(pair)
     if order == 0
       pos +%= 1
       goto scan
     guard order == 1 else candidate
     if !strict
-      tree_push_path(..) ?
+      push_path .. ?
       goto ready
     guard reverse == 0 else candidate
     pos +%= 1
     candidate:
     if !reverse
       guard pos < count else descend
-      tree_push_path(..) ?
+      push_path .. ?
       goto descend
     guard pos != 0 else descend
     previous = pos -% 1
-    tree_push_path(.., previous) ?
+    push_path .. previous ?
     descend:
     at = node +% 10
-    ref.load(node, nodes, at) ?
+    ref.load node nodes at ?
     guard node != 0 else ready
     at +%= pos
-    ref.load(node, nodes, at) ?
+    ref.load node nodes at ?
   until !node
   ready:
-  pack(side, ..)
+  pack side ..
   handle = 0
-  tree_side_next(..) else bad_side
+  side_next .. else bad_side
   drop(nodes)
   return
   bad_side:
@@ -1071,27 +1094,27 @@ private fn tree_side_bound<K,V>(edit tree, edit query, strict reverse) -> side, 
 
 # Compare the two initial residents once. After that, equality of stable slot
 # handles identifies the final member regardless of which end advances.
-private fn tree_range_join<K,V>(edit tree, take front back:TreeSide, first last) -> range
+private fn range_join<K,V>(edit tree, take front back:TreeSide, first last) -> range
   let a b:ref<KeyValue<K,V>>, ka kb:ref<K>, order
   guard first != 0, last != 0 else empty
   guard first != last else use
   entries = &tree.entries
   slot = first -% 1
-  slots.borrow(a, entries, slot) else bad_entries
+  slots.borrow a entries slot else bad_entries
   slot = last -% 1
-  slots.borrow(b, entries, slot) else bad_a
+  slots.borrow b entries slot else bad_a
   ka = &a.key
   kb = &b.key
-  ref.cmp(order, ka, kb)
+  ref.cmp order ka kb
   drop b, a
   guard order != 2 else empty
   use:
   f, l = first, last
   goto done
   empty:
-  f, l = 0, 0
+  l = f = 0
   done:
-  pack(range, .., f, l)
+  pack range .. f l
   return
   bad_a:
   drop(a)
@@ -1099,181 +1122,197 @@ private fn tree_range_join<K,V>(edit tree, take front back:TreeSide, first last)
   drop front, back
   fail
 
-private fn tree_range_end<K,V>(edit tree, take front, first) -> range
+private fn range_end<K,V>(edit tree, take front, first) -> range
   let back:TreeSide
   reverse = 1
-  tree_side_end(.., back, last) else refused
-  tree_range_join(..) ?
+  side_end .. back last else refused
+  range_join .. ?
   return
   refused:
   drop(front)
   fail
 
-private fn tree_range_upper<K,V>(edit tree, take front, first, edit upper, strict) -> range
+private fn range_upper<K,V>(edit tree, take front, first, edit upper, strict) -> range
   let back:TreeSide
   reverse = 1
-  tree_side_bound(tree, upper, .., back, last) else refused
-  tree_range_join(..) ?
+  side_bound tree upper .. back last else refused
+  range_join .. ?
   return
   refused:
   drop(front)
   fail
 
 # The two extremes of the same tree are already ordered.
-fn btree_range_all<K,V>(edit tree) -> range
+namespace btree_range
+
+fn all<K,V>(edit tree) -> range
   let front back:TreeSide
   reverse = 0
-  tree_side_end(.., front, first) ?
+  tree_side_end .. front first ?
   reverse = 1
-  tree_side_end(.., back, last) else held
-  pack(range, ..)
+  tree_side_end .. back last else held
+  pack range ..
   return
   held:
   drop(front)
   fail
 
-fn btree_range_try_clone<K,V>(tree, edit range) -> copy:BTreeRange<K,V>@tree
+fn try_clone<K,V>(tree, edit range) -> copy:BTreeRange<K,V>@tree
   let new_front new_back:TreeSide
   with edit range as ..
     if first
-      tree_side_try_clone(front, new_front) else refused
-      tree_side_try_clone(back, new_back) else held
+      tree_side_try_clone front new_front else refused
+      tree_side_try_clone back new_back else held
       goto ready
-    tree_side_empty(new_front) else refused
-    tree_side_empty(new_back) else held
+    tree_side_empty new_front else refused
+    tree_side_empty new_back else held
     ready:
     lo, hi = first, last
-    pack(copy, new_front, new_back, lo, hi)
+    pack copy new_front new_back lo hi
     return
     held:
     drop(new_front)
     refused:
     fail
 
-fn btree_range_from<K,V>(edit tree, edit lower, strict) -> range
+fn from<K,V>(edit tree, edit lower, strict) -> range
   let front
   reverse = 0
-  tree_side_bound(tree, lower, .., front, first) ?
-  tree_range_end(..) ?
+  tree_side_bound tree lower .. front first ?
+  tree_range_end .. ?
 
-fn btree_range_to<K,V>(edit tree, edit upper, strict) -> range
+fn to<K,V>(edit tree, edit upper, strict) -> range
   let front
   reverse = 0
-  tree_side_end(.., front, first) ?
-  tree_range_upper(..) ?
+  tree_side_end .. front first ?
+  tree_range_upper .. ?
 
-fn btree_range<K,V>(edit tree, edit lower, lower_strict, edit upper, upper_strict) -> range
+namespace btree
+
+fn range<K,V>(edit tree, edit lower, lower_strict, edit upper, upper_strict) -> range
   let front, first order count
-  ref.cmp(order, lower, upper)
+  ref.cmp order lower upper
   guard order != 2 else invalid
   guard order == 1, lower_strict != 0 else start
   guard upper_strict == 0 else invalid
   start:
   reverse = 0
-  tree_side_bound(tree, lower, lower_strict, reverse, front, first)?
-  tree_range_upper(.., upper_strict, range) ?
+  tree_side_bound tree lower lower_strict reverse front first?
+  tree_range_upper .. upper_strict range ?
   return
   invalid:
   # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-  btree_read_len(tree, count)?
+  read_len tree count?
   guard count != 0 else start
   fail
 
 # Handles address original resident pairs without transferring either field.
-private fn tree_handle<K,V>(edit tree, handle) -> pair
+namespace tree
+
+private fn handle<K,V>(edit tree, handle) -> pair
   slot = handle -% 1
   entries = &tree.entries
-  slots.borrow(pair, entries, slot) else absent
+  slots.borrow pair entries slot else absent
   return
   absent:
   fail
 
 # Descend a single spine. A shared extremum needs neither a path stack nor a key comparison.
-private fn tree_edge_ref<K,V>(edit tree, last) -> pair
+private fn edge_ref<K,V>(edit tree, last) -> pair
   let nodes:ref<owner>, count child slot
-  tree_nodes(.., node) ?
+  nodes .. node ?
   level:
-  ref.load(count, nodes, node) else empty
+  ref.load count nodes node else empty
   guard count != 0 else empty
   at = node +% 10
-  ref.load(child, nodes, at) else empty
+  ref.load child nodes at else empty
   if child != 0
     if !last
       node = child
       goto level
     at +%= count
-    ref.load(node, nodes, at) else empty
+    ref.load node nodes at else empty
     goto level
-  select.eq(pos, last, 0, 1, count)
+  select.eq pos last 0 1 count
   at = node +% pos
-  ref.load(slot, nodes, at) else empty
+  ref.load slot nodes at else empty
   drop(nodes)
   slot +%= 1
-  tree_handle(tree, slot, pair)?
+  handle tree slot pair?
   return
   empty:
   drop(nodes)
   fail
 
+namespace
+
 static for (kind, value) in [(first, 0), (last, 1)]
   fn btree_{kind}_key_value<K,V>(edit tree) -> pair
-    tree_edge_ref(tree, value, pair)?
+    tree_edge_ref tree value pair?
 
-private fn tree_range_shift<K,V>(edit tree, edit front back:TreeSide, edit first last, reverse)
+namespace tree
+
+private fn range_shift<K,V>(edit tree, edit front back:TreeSide, edit first last, reverse)
   let nodes:ref<owner>
   if first != last
     nodes = &tree.nodes
     if !reverse
-      tree_side_next(nodes, front, reverse, first) -> ready, bad_side
-    tree_side_next(nodes, back, reverse, last) -> ready, bad_side
+      side_next nodes front reverse first -> ready, bad_side
+    side_next nodes back reverse last -> ready, bad_side
     ready:
     return
-  first, last = 0, 0
+  last = first = 0
   return
   bad_side:
   fail
 
-private fn tree_range_step<K,V>(edit tree, edit range, reverse) -> pair
+private fn range_step<K,V>(edit tree, edit range, reverse) -> pair
   with edit range as ..
     guard first != 0 else absent
     select:
-    select.eq(handle, reverse, 0, first, last)
-    tree_handle(..) else absent
-    tree_range_shift(..) else bad_pair
+    select.eq handle reverse 0 first last
+    handle .. else absent
+    range_shift .. else bad_pair
     return
     bad_pair:
     drop(pair)
     absent:
     fail
 
+namespace
+
 static for (operation, reverse) in [(btree_range_next, 0), (btree_range_next_back, 1)]
   fn operation<K,V>(edit tree, edit range) -> pair
-    tree_range_step(.., reverse, pair) ?
+    tree_range_step .. reverse pair ?
 
 # A full traversal knows its exact length without walking an arbitrary range.
 private record BTreeIter<K,V> anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
 
-fn btree_iter<K,V>(edit tree) -> iter:BTreeIter<K,V>@tree
+namespace btree
+
+fn iter<K,V>(edit tree) -> iter:BTreeIter<K,V>@tree
   let range
-  btree_read_len(tree, count)?
-  btree_range_all(..) ?
-  pack(iter, range, count)
+  read_len tree count?
+  range_all .. ?
+  pack iter range count
 
-fn btree_iter_len<K,V>(tree, edit iter:BTreeIter<K,V>@tree) -> n = iter.left
+fn iter_len<K,V>(tree, edit iter:BTreeIter<K,V>@tree) -> n = iter.left
 
-fn btree_iter_try_clone<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree) -> copy:BTreeIter<K,V>@tree
+fn iter_try_clone<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree) -> copy:BTreeIter<K,V>@tree
   let other:BTreeRange<K,V>@tree
-  btree_range_try_clone(tree, iter.range, other)?
+  range_try_clone tree iter.range other?
   count = iter.left
-  pack(copy, other, count)
+  pack copy other count
+
+namespace
 
 private fn tree_iter_step<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree, val reverse) -> pair
-  tree_range_step(tree, iter.range, reverse, pair)?
-  sub(iter.left, iter.left, 1)
+  tree_range_step tree iter.range reverse pair?
+  sub iter.left iter.left 1
 
 static for (operation, reverse) in [(btree_iter_next, 0), (btree_iter_next_back, 1)]
   fn operation<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree) -> pair
-    tree_iter_step(.., reverse, pair) ?
+    tree_iter_step .. reverse pair ?
 
 # Shared projections keep the same map loan as the underlying iterator.
 private record BTreeKeys
@@ -1281,33 +1320,37 @@ private record BTreeProjection<K,V,M> anchored BTreeMap<K,V> inner:BTreeIter<K,V
 
 private fn tree_projection<K,V,M>(edit tree) -> iter:BTreeProjection<K,V,M>@tree
   let inner:BTreeIter<K,V>@tree
-  btree_iter(tree, inner)?
-  pack(iter, inner)
+  btree_iter tree inner?
+  pack iter inner
 
 static for (operation, Kind) in [(btree_keys, BTreeKeys), (btree_values, BTreeValues)]
   fn operation<K,V>(edit tree) -> iter:BTreeProjection<K,V,Kind>@tree
-    tree_projection(..) ?
+    tree_projection .. ?
 
-fn btree_projection_len<K,V,M>(edit tree, edit iter:BTreeProjection<K,V,M>@tree) -> n
+namespace btree
+
+fn projection_len<K,V,M>(edit tree, edit iter:BTreeProjection<K,V,M>@tree) -> n
   let inner:BTreeIter<K,V>@tree
   with edit iter as ..
-    btree_iter_len(tree, inner, n)?
+    iter_len tree inner n?
 
-fn btree_projection_try_clone<K,V,M>(edit tree, edit iter:BTreeProjection<K,V,M>@tree) -> copy:BTreeProjection<K,V,M>@tree
+fn projection_try_clone<K,V,M>(edit tree, edit iter:BTreeProjection<K,V,M>@tree) -> copy:BTreeProjection<K,V,M>@tree
   let inner other:BTreeIter<K,V>@tree
   with edit iter as ..
-    btree_iter_try_clone(tree, inner, other)?
-    pack(copy, other)
+    iter_try_clone tree inner other?
+    pack copy other
+
+namespace
 
 private fn tree_projection_step<K,V,M>(edit tree, edit iter:BTreeProjection<K,V,M>@tree, val reverse) -> pair
   let inner:BTreeIter<K,V>@tree
   with edit iter as ..
-    tree_iter_step(tree, inner, ..) ?
+    tree_iter_step tree inner .. ?
 
 static for (operation, Kind, Element, reverse, field) in [(btree_keys_next, BTreeKeys, K, 0, key), (btree_keys_next_back, BTreeKeys, K, 1, key), (btree_values_next, BTreeValues, V, 0, value), (btree_values_next_back, BTreeValues, V, 1, value)]
   fn operation<K,V>(edit tree, edit iter:BTreeProjection<K,V,Kind>@tree) -> item:ref<Element>@tree
     let pair:ref<KeyValue<K,V>>
-    tree_projection_step(.., reverse, pair) ?
+    tree_projection_step .. reverse pair ?
     item = &pair.field
     drop(pair)
 
@@ -1322,8 +1365,8 @@ resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:
 resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
 
 private fn tree_mut_attach<K,V,M,S>(take tree:BTreeMap<K,V>, take position:TreeMutPosition) -> iter:BTreeIterMut<K,V,M,S> ! tree
-  btree_len(tree, left) else refused
-  pack(iter, ..)
+  btree_len tree left else refused
+  pack iter ..
   return
   refused:
   drop(position)
@@ -1334,11 +1377,11 @@ private fn tree_mut_all<K,V,M,S>(take tree:BTreeMap<K,V>) -> iter:BTreeIterMut<K
   let front back:TreeSide, first last, position:TreeMutPosition
   view = &tree
   direction = 0
-  tree_side_end(view, direction, front, first) else bad_view
+  tree_side_end view direction front first else bad_view
   direction = 1
-  tree_side_end(view, direction, back, last) else bad_front
-  pack(position, ..)
-  tree_mut_attach(..) ?
+  tree_side_end view direction back last else bad_front
+  pack position ..
+  tree_mut_attach .. ?
   return
   bad_front:
   drop(front)
@@ -1347,25 +1390,25 @@ private fn tree_mut_all<K,V,M,S>(take tree:BTreeMap<K,V>) -> iter:BTreeIterMut<K
 
 static for (kind, typeName) in [(iter, Pairs), (values, Values)]
   fn btree_{kind}_mut<K,V>(take tree:BTreeMap<K,V>) -> iter:BTreeIterMut<K,V,BTree{typeName},BTreeFull> ! tree
-    tree_mut_all(tree, iter)?
+    tree_mut_all tree iter?
 
 fn btree_range_mut_all<K,V>(take tree:BTreeMap<K,V>) -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
-  tree_mut_all(..) ?
+  tree_mut_all .. ?
 
 # Only stack storage and stable slot handles cross from the temporary shared
 # view into its owning iterator. Neither endpoint retains the caller's bound.
 private fn tree_mut_positions<K,V>(view:ref<BTreeMap<K,V>>, take range:BTreeRange<K,V>@view) -> position:TreeMutPosition
-  unpack(range, ..)
-  pack(position, ..)
+  unpack range ..
+  pack position ..
 
 static for (kind, variant) in [(from, lower), (to, upper)]
   fn btree_range_mut_{kind}<K,V>(take tree:BTreeMap<K,V>, edit variant:ref<K>, strict) -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
     let view:ref<BTreeMap<K,V>>, range:BTreeRange<K,V>@view, position:TreeMutPosition
-    ref.local(view, tree)
+    ref.local view tree
     invoke btree_range_{kind}<K,V>(view, variant, strict, range) else bad_view
-    tree_mut_positions(view, range, position) else bad_view
+    tree_mut_positions view range position else bad_view
     drop(view)
-    tree_mut_attach(tree, position, iter)?
+    tree_mut_attach tree position iter?
     return
     bad_view:
     drop(view)
@@ -1374,10 +1417,10 @@ static for (kind, variant) in [(from, lower), (to, upper)]
 fn btree_range_mut<K,V>(take tree:BTreeMap<K,V>, edit lower, lower_strict, edit upper, upper_strict) -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
   let range:BTreeRange<K,V>@view, position:TreeMutPosition
   view = &tree
-  btree_range(view, ..) else bad_view
-  tree_mut_positions(..) else bad_view
+  btree_range view .. else bad_view
+  tree_mut_positions .. else bad_view
   drop(view)
-  tree_mut_attach(..) ?
+  tree_mut_attach .. ?
   return
   bad_view:
   drop(view)
@@ -1388,91 +1431,95 @@ fn btree_iter_mut_len<K,V,M>(edit iter:ref<BTreeIterMut<K,V,M,BTreeFull>>) -> le
 
 private fn tree_mut_step<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>, reverse) -> entry, value ! iter
   let tree:BTreeMap<K,V>, position:TreeMutPosition, left first last root top_node free_node top free, front back:TreeSide, nodes links, entries, pair:KeyValue<K,V>, key
-  unpack(iter, ..)
-  unpack(position, ..)
+  unpack iter ..
+  unpack position ..
   guard first != 0 else empty
-  select.eq(slot, reverse, 0, first, last)
+  select.eq slot reverse 0 first last
   slot -%= 1
   view = &tree
-  tree_range_shift(view, ..) else bad_view
-  unpack(tree, ..)
-  slots.take(entries, slot, pair) else bad_tree
-  pack(tree, ..)
-  unpack(pair, ..)
+  tree_range_shift view .. else bad_view
+  unpack tree ..
+  slots.take entries slot pair else bad_tree
+  pack tree ..
+  unpack pair ..
   left -%= 1
-  pack(position, ..)
-  pack(iter, ..)
-  pack(entry, ..)
+  pack position ..
+  pack iter ..
+  pack entry ..
   return
   bad_tree:
-  pack(tree, ..)
+  pack tree ..
   goto empty
   bad_view:
   empty:
-  pack(position, ..)
-  pack(iter, ..)
+  pack position ..
+  pack iter ..
   fail
 
 static for (operation, reverse) in [(btree_iter_mut_next, 0), (btree_iter_mut_next_back, 1)]
   fn operation<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> entry, value ! iter
-    tree_mut_step(iter, reverse, ..) ?
+    tree_mut_step iter reverse .. ?
 
-fn btree_iter_mut_key<K,V,S>(edit entry:ref<BTreeMutEntry<K,V,BTreePairs,S>>) -> key:ref<K>@entry = &entry.key
+namespace btree_iter_mut
 
-fn btree_iter_mut_put<K,V,M,S>(take entry, take value) -> iter:BTreeIterMut<K,V,M,S> ! entry value
+fn key<K,V,S>(edit entry:ref<BTreeMutEntry<K,V,BTreePairs,S>>) -> key:ref<K>@entry = &entry.key
+
+fn put<K,V,M,S>(take entry, take value) -> iter:BTreeIterMut<K,V,M,S> ! entry value
   with move entry as ..
     with edit iter as ..
-      tree_restore(..) ?
+      tree_restore .. ?
 
-fn btree_iter_mut_close<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> tree:BTreeMap<K,V> ! iter
-  unpack(iter, ..)
+fn close<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> tree:BTreeMap<K,V> ! iter
+  unpack iter ..
   drop(position)
 
 # A directional reader reserves one stack and visits only the requested end.
 private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:word reverse:word
 
 # An already-exhausted reader holds its view without allocating a traversal path.
-fn btree_read_empty<K,V>(tree) -> cursor
+namespace btree_read
+
+fn empty<K,V>(tree) -> cursor
   let side
   tree_side_empty(side)?
-  handle, reverse = 0, 0
-  pack(cursor, ..)
+  reverse = handle = 0
+  pack cursor ..
 
-fn btree_read_try_clone<K,V>(edit tree, edit cursor) -> copy:BTreeReadCursor<K,V>@tree
+fn try_clone<K,V>(edit tree, edit cursor) -> copy:BTreeReadCursor<K,V>@tree
   let other:TreeSide
   with edit cursor as ..
     if handle != 0
-      tree_side_try_clone(side, other)?
+      tree_side_try_clone side other?
       h, r = handle, reverse
-      pack(copy, other, h, r)
+      pack copy other h r
       goto ready
-    btree_read_empty(tree, copy)?
+    empty tree copy?
     ready:
 
-fn btree_read_peek<K,V>(edit tree, edit cursor) -> pair
+fn peek<K,V>(edit tree, edit cursor) -> pair
   with edit cursor as ..
     guard handle != 0
-    tree_handle(..) ?
+    tree_handle .. ?
 
-fn btree_read_start<K,V>(edit tree, reverse) -> cursor
+fn start<K,V>(edit tree, reverse) -> cursor
   let side
-  tree_side_end(..) ?
+  tree_side_end .. ?
   direction = reverse
-  pack(cursor, .., direction)
+  pack cursor .. direction
 
-fn btree_read_from<K,V>(edit tree, edit query, strict reverse) -> cursor
+fn from<K,V>(edit tree, edit query, strict reverse) -> cursor
   let side
-  tree_side_bound(..) ?
+  tree_side_bound .. ?
   direction = reverse
-  pack(cursor, .., direction)
+  pack cursor .. direction
 
-fn btree_read_next<K,V>(edit tree, edit cursor) -> pair
+fn next<K,V>(edit tree, edit cursor) -> pair
   let nodes:ref<owner>
   with edit cursor as ..
     guard handle != 0 else absent
-    tree_handle(..) else absent
+    tree_handle .. else absent
     nodes = &tree.nodes
-    tree_side_next(..) else bad
+    tree_side_next .. else bad
     return
     bad:
     drop pair
@@ -1483,30 +1530,32 @@ fn btree_read_next<K,V>(edit tree, edit cursor) -> pair
 # Each side walks the original nodes; only slots.take changes occupancy.
 resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
 
-fn btree_into_iter<K,V>(take tree:BTreeMap<K,V>) -> iter ! tree
-  let nodes path, entries, root top_node free_node top free
-  unpack(tree, nodes, entries, path, ..)
-  capacity = path.len
-  split = capacity >> 1
-  front, back = 0, split
-  pack(iter, ..)
+namespace btree_into
 
-fn btree_into_len<K,V>(edit iter:ref<BTreeIntoIter<K,V>>) -> left
+fn iter<K,V>(take tree:BTreeMap<K,V>) -> iter ! tree
+  let nodes path, entries, root top_node free_node top free
+  unpack tree nodes entries path ..
+  split = path.len >> 1
+  front, back = 0, split
+  pack iter ..
+
+fn len<K,V>(edit iter:ref<BTreeIntoIter<K,V>>) -> left
   left = iter.entries.len
 
-private fn tree_into_step<K,V>(edit iter, reverse) -> pair:KeyValue<K,V>
+namespace tree
+
+private fn into_step<K,V>(edit iter, reverse) -> pair:KeyValue<K,V>
   let view:ref<owner>
   with edit iter as ..
-    count = entries.len
-    guard count != 0 else empty
-    select.eq(depth, reverse, 0, front, back)
-    select.eq(floor, reverse, 0, 0, split)
+    guard entries.len != 0 else empty
+    select.eq depth reverse 0 front back
+    select.eq floor reverse 0 0 split
     view = &nodes
     if depth == floor
-      tree_spine(view, .., root, reverse) else bad_view
+      spine view .. root reverse else bad_view
     slot = 0
-    tree_advance(view, ..) else bad_view
-    slots.take(entries, slot, pair) else empty
+    advance view .. else bad_view
+    slots.take entries slot pair else empty
     if !reverse
       front = depth
       goto done
@@ -1517,13 +1566,15 @@ private fn tree_into_step<K,V>(edit iter, reverse) -> pair:KeyValue<K,V>
     empty:
     fail
 
+namespace
+
 static for (operation, reverse) in [(btree_into_next, 0), (btree_into_next_back, 1)]
   fn operation<K,V>(edit iter) -> pair:KeyValue<K,V>
-    tree_into_step(iter, reverse, pair)?
+    tree_into_step iter reverse pair?
 
 fn btree_into_release_empty<K,V>(take iter) ! iter
   with move iter as ..
-    slots.release_empty(entries) ?
+    slots.release_empty entries ?
     drop path, nodes
 
 # Recover the empty map using its three original allocations. An occupied
@@ -1531,8 +1582,7 @@ fn btree_into_release_empty<K,V>(take iter) ! iter
 # its count and first child before any stale words are read.
 fn btree_into_reuse_empty<K,V>(take iter) -> tree:BTreeMap<K,V> ! iter
   with move iter as ..
-    count = entries.len
-    guard count == 0
+    guard entries.len == 0
     if root != 0
       nodes[20] = 0
       nodes[30] = 0
@@ -1540,18 +1590,17 @@ fn btree_into_reuse_empty<K,V>(take iter) -> tree:BTreeMap<K,V> ! iter
       goto empty
     top_node = 0
     empty:
-    free_node, top, free = 0, 0, 0
-    pack(tree, nodes, entries, path, ..)
+    free = top = free_node = 0
+    pack tree nodes entries path ..
 
 # Its first insertion grows the arenas and installs a root.
 private fn tree_empty<K,V>() -> tree:BTreeMap<K,V>
   let nodes links, entries
-  owner.new(nodes, 0) ?
-  owner.new(links, 0) else drop_nodes
-  slots.init(entries, 0) else drop_links
-  static for field in [root, top_node, free_node, top, free]
-    field = 0
-  pack(tree, ..)
+  owner.new nodes 0 ?
+  owner.new links 0 else drop_nodes
+  slots.init entries 0 else drop_links
+  free = top = free_node = top_node = root = 0
+  pack tree ..
   return
   drop_links:
   drop(links)
@@ -1563,9 +1612,9 @@ private fn tree_empty<K,V>() -> tree:BTreeMap<K,V>
 fn btree_clear<K,V>(edit tree:BTreeMap<K,V>)
   let empty:BTreeMap<K,V>, iter
   tree_empty(empty)?
-  btree_into_iter(..) else drop_empty
-  move(empty, tree)
-  invoke btree_into_drop(iter) ?
+  btree_into_iter .. else drop_empty
+  move empty tree
+  invoke btree_into_drop iter ?
   return
   drop_empty:
   drop(empty)
@@ -1574,25 +1623,27 @@ fn btree_clear<K,V>(edit tree:BTreeMap<K,V>)
 private fn tree_into_drain<K,V>(edit iter)
   let pair:KeyValue<K,V>, key, value
   while try btree_into_next(..)
-    unpack(pair, ..)
+    unpack pair ..
     drop key, value
 
 # Preserve the original capacity when the caller intends to refill it.
-fn btree_clear_reuse<K,V>(edit tree:BTreeMap<K,V>)
+namespace btree
+
+fn clear_reuse<K,V>(edit tree:BTreeMap<K,V>)
   let iter
-  btree_into_iter(..) ?
+  into_iter .. ?
   drain:
-  tree_into_drain(iter) either
-  btree_into_reuse_empty(..) else drain
+  tree_into_drain iter either
+  into_reuse_empty .. else drain
 
 # Disposal follows the same ascending order as repeated next. The resource
 # declaration requires clients to choose this operation or empty-only release.
-fn btree_into_drop<K,V>(take iter)
+fn into_drop<K,V>(take iter)
   let nodes path, entries, root split front back:word
-  tree_into_drain(iter) else remaining
-  btree_into_release_empty(iter) -> done, remaining
+  tree_into_drain iter else remaining
+  into_release_empty iter -> done, remaining
   remaining:
-  unpack(iter, ..)
+  unpack iter ..
   drop entries, path, nodes
   fail
   done:
@@ -1600,52 +1651,58 @@ fn btree_into_drop<K,V>(take iter)
 # The projection owns the pair iterator, including every unread resident.
 resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
 
-fn btree_into_keys<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTreeKeys> ! table
-  btree_into_iter(table, iter.inner)?
+fn into_keys<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTreeKeys> ! table
+  into_iter table iter.inner?
+
+namespace
 
 private fn tree_into_keys_step<K,V>(edit iter:BTreeIntoProjection<K,V,BTreeKeys>, val reverse) -> item:K
   let pair:KeyValue<K,V>, other:V
-  tree_into_step(iter.inner, ..) ?
-  unpack(pair, item, other)
+  tree_into_step iter.inner .. ?
+  unpack pair item other
   drop(other)
 
 static for (operation, reverse) in [(btree_into_keys_next, 0), (btree_into_keys_next_back, 1)]
   fn operation<K,V>(edit iter:BTreeIntoProjection<K,V,BTreeKeys>) -> item:K
-    tree_into_keys_step(iter, reverse, item)?
+    tree_into_keys_step iter reverse item?
 
 fn btree_into_values<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTreeValues> ! table
-  btree_into_iter(table, iter.inner)?
+  btree_into_iter table iter.inner?
 
 private fn tree_into_values_step<K,V>(edit iter:BTreeIntoProjection<K,V,BTreeValues>, val reverse) -> item:V
   let pair:KeyValue<K,V>, other:K
-  tree_into_step(iter.inner, ..) ?
-  unpack(pair, other, item)
+  tree_into_step iter.inner .. ?
+  unpack pair other item
   drop(other)
 
 static for (operation, reverse) in [(btree_into_values_next, 0), (btree_into_values_next_back, 1)]
   fn operation<K,V>(edit iter:BTreeIntoProjection<K,V,BTreeValues>) -> item:V
-    tree_into_values_step(iter, reverse, item)?
+    tree_into_values_step iter reverse item?
 
-fn btree_into_projection_len<K,V,M>(edit iter:ref<BTreeIntoProjection<K,V,M>>) -> n
+namespace btree_into
+
+fn projection_len<K,V,M>(edit iter:ref<BTreeIntoProjection<K,V,M>>) -> n
   pairs = &iter.inner
-  btree_into_len(pairs, n)?
+  len pairs n?
 
-fn btree_into_projection_pairs<K,V,M>(take iter:BTreeIntoProjection<K,V,M>) -> pairs:BTreeIntoIter<K,V> ! iter
-  unpack(iter, pairs)
+fn projection_pairs<K,V,M>(take iter:BTreeIntoProjection<K,V,M>) -> pairs:BTreeIntoIter<K,V> ! iter
+  unpack iter pairs
 
-fn btree_into_projection_release_empty<K,V,M>(take iter:BTreeIntoProjection<K,V,M>) ! iter
+fn projection_release_empty<K,V,M>(take iter:BTreeIntoProjection<K,V,M>) ! iter
   with move iter as pairs
-    invoke btree_into_release_empty(pairs) ?
+    invoke release_empty pairs ?
 
-fn btree_into_projection_drop<K,V,M>(take iter:BTreeIntoProjection<K,V,M>)
-  unpack(iter, pairs)
-  invoke btree_into_drop(pairs) ?
+fn projection_drop<K,V,M>(take iter:BTreeIntoProjection<K,V,M>)
+  unpack iter pairs
+  invoke btree_into_drop pairs ?
 
 arithmetic wrapping
 
 # Rebuild in descending key order. Each pending child stores its entry count,
 # unit and next separator in its own vacant node. Each pending separator points
 # to its left child until the separator receives its permanent entry handle.
+namespace
+
 private fn tree_repack(edit nodes links, edit head, count, edit root top)
   unit = 1
   height:
@@ -1658,34 +1715,31 @@ private fn tree_repack(edit nodes links, edit head, count, edit root top)
   visit:
   if unit == 1
     nodes[node] = n
-    at = node + 10
-    nodes[at] = 0
+    nodes[node + 10] = 0
     i = n
     leaf_next:
     guard i != 0 else resume
     handle = head - 1
     head = links[handle]?
-    at = node + i
-    nodes[at] = handle
+    nodes[node + i] = handle
     i -= 1
     goto leaf_next
   total = n + 1
-  divmod(children, rem, total, unit) ?
+  divmod children rem total unit ?
   if rem != 0
     children += 1
-  select.eq(minimum, node, root, 2, 5)
+  select.eq minimum node root 2 5
   children = max(children, minimum)
   keys = children - 1
   nodes[node] = keys
   total = n - keys
-  divmod(base, extra, total, children) ?
-  divmod(child_unit, rem, unit, 10) ?
+  divmod base extra total children ?
+  divmod child_unit rem unit 10 ?
   i, separator = 0, after
   child_next:
   child = top
   top += 20
-  at = node + 10 + i
-  nodes[at] = child
+  nodes[node + 10 + i] = child
   plus = i < extra
   nodes[child] = (base + plus)
   at = child + 1
@@ -1719,175 +1773,181 @@ private fn tree_repack(edit nodes links, edit head, count, edit root top)
 private record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head:word removed:word
 private record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head:word removed:word
 
-fn btree_retain<K,V>(take tree:BTreeMap<K,V>) -> scan ! tree
-  let cur head removed
-  invoke btree_cursor_start(..) ?
-  head, removed = 0, 0
-  pack(scan, cur, ..)
+namespace btree
 
-fn btree_retain_next<K,V>(take scan) -> visit:BTreeRetainVisit<K,V>, value ! scan
+fn retain<K,V>(take tree:BTreeMap<K,V>) -> scan ! tree
+  let cur head removed
+  invoke btree_cursor_start .. ?
+  removed = head = 0
+  pack scan cur ..
+
+fn retain_next<K,V>(take scan) -> visit:BTreeRetainVisit<K,V>, value ! scan
   let pos:BTreeVisit<K,V>
-  unpack(scan, cur, ..)
-  btree_cursor_next(cur, pos, value) else end_of_tree
-  pack(visit, pos, ..)
+  unpack scan cur ..
+  cursor_next cur pos value else end_of_tree
+  pack visit pos ..
   return
   end_of_tree:
-  pack(scan, cur, ..)
+  pack scan cur ..
   fail
 
-fn btree_retain_key<K,V>(edit visit:ref<BTreeRetainVisit<K,V>>) -> key:ref<K>@visit
+fn retain_key<K,V>(edit visit:ref<BTreeRetainVisit<K,V>>) -> key:ref<K>@visit
   pos = &visit.position
-  btree_visit_key(pos, key) else failed
+  visit_key pos key else failed
   return
   failed:
   fail
 
-fn btree_retain_keep<K,V>(take visit:BTreeRetainVisit<K,V>, take value) -> scan ! visit value
+namespace btree_retain
+
+fn keep<K,V>(take visit:BTreeRetainVisit<K,V>, take value) -> scan ! visit value
   let item:KeyValue<K,V>
   with move visit as pos ..
     with move pos as cur ..
       with edit cur as ..
         with edit tree as ..
-          owner.store(links, slot, head) ?
-          pack(item, ..)
+          owner.store links slot head ?
+          pack item ..
           if try slots.put(entries, slot, item)
             head = slot + 1
           else
-            unpack(item, ..)
+            unpack item ..
             fail
-      pack(scan, cur, ..)
+      pack scan cur ..
 
 # The caller already holds the current V. Return the precise original K;
 # each can require explicit settlement.
-fn btree_retain_remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
+fn remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
   with move visit as pos ..
     with move pos as cur ..
       with edit cur as ..
         with edit tree as ..
-          owner.store(links, slot, free) ?
+          owner.store links slot free ?
           free = slot + 1
           removed = 1
-      pack(scan, cur, ..)
+      pack scan cur ..
 
-fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
+fn finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
   let path depth reverse slot count build_head
-  unpack(scan, cur, ..)
+  unpack scan cur ..
   if removed == 0
-    unpack(cur, ..)
+    unpack cur ..
     drop(path)
     return
-  unpack(cur, ..)
-  unpack(tree, ..)
+  unpack cur ..
+  unpack tree ..
   view = &nodes
   slot = 0
   while try tree_advance(view, ..)
     link:
-    owner.store(links, slot, head) else link
+    owner.store links slot head else link
     head = slot + 1
   count = entries.len
   build_head = head
-  tree_repack(.., build_head, count, root, top_node) else retry
+  tree_repack .. build_head count root top_node else retry
   free_node = 0
   drop(path)
-  pack(tree, ..)
+  pack tree ..
   return
   retry:
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
+  pack tree ..
+  pack cur ..
+  pack scan cur ..
   fail
 
 # A read-only predicate leaves the whole pair in its slot until removal.
 private record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 
-fn btree_retain_read_next<K,V>(take scan) -> visit:BTreeReadVisit<K,V> ! scan
+fn read_next<K,V>(take scan) -> visit:BTreeReadVisit<K,V> ! scan
   let slot
-  unpack(scan, cur, ..)
-  unpack(cur, ..)
+  unpack scan cur ..
+  unpack cur ..
   slot = 0
   view = &tree
   nodes = &view.nodes
-  tree_advance(..) else exhausted
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  pack(visit, ..)
+  tree_advance .. else exhausted
+  pack cur ..
+  pack scan cur ..
+  pack visit ..
   return
   exhausted:
-  pack(cur, ..)
-  pack(scan, cur, ..)
+  pack cur ..
+  pack scan cur ..
   fail
 
 arithmetic checked
 
-fn btree_retain_read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>@visit
+fn read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>@visit
   let item:ref<KeyValue<K,V>>, slot
   slot = visit.slot
   scan = &visit.scan
   cur = &scan.cursor
   tree = &cur.tree
   entries = &tree.entries
-  slots.borrow(item, entries, slot) else missing
+  slots.borrow item entries slot else missing
   key = &item.key
   drop item
   return
   missing:
   fail
 
-fn btree_retain_read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
+fn read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
   with move visit as ..
     with edit scan as cur ..
       with edit cur as ..
         with edit tree as ..
-          owner.store(links, slot, head) ?
+          owner.store links slot head ?
           head = slot +% 1
 
-fn btree_retain_read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
+fn read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
   with move visit as ..
     with edit scan as cur ..
       with edit cur as ..
         with edit tree as ..
-          owner.store(links, slot, free) ?
-          slots.take(entries, slot, item) ?
+          owner.store links slot free ?
+          slots.take entries slot item ?
           free = slot +% 1
           removed = 1
 
 # A leaf contributes its whole key count in one load. Internal nodes add
 # their separators and visit children without borrowing any payload.
-private fn tree_subtree_size(edit nodes:ref<owner>, val node, edit size)
+namespace tree
+
+private fn subtree_size(edit nodes:ref<owner>, val node, edit size)
   let count child
-  ref.load(count, nodes, node) ?
+  ref.load count nodes node ?
   size +%= count
   children = node +% 10
-  ref.load(child, nodes, children) ?
+  ref.load child nodes children ?
   guard child != 0 else done
   i = 0
   next:
-  tree_subtree_size(edit nodes, child, edit size)?
+  subtree_size(edit nodes, child, edit size)?
   guard i != count else done
   i +%= 1
   at = children +% i
-  ref.load(child, nodes, at) ?
+  ref.load child nodes at ?
   goto next
   done:
 
 # Follow one lower-bound search. At each level, count complete sibling
 # subtrees on the chosen side of that path. The root separator selects the
 # side to count; the total number of residents gives the other side exactly.
-private fn tree_split_count<K,V>(edit tree, edit query) -> count high_side
+private fn split_count<K,V>(edit tree, edit query) -> count high_side
   let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, pair:ref<KeyValue<K,V>>, root len child
-  tree_nodes(..) ?
+  nodes .. ?
   entries = &tree.entries
   total = entries.len
   if total != 0
     node, size, high, order = root, 0, 0, 0
     level:
     on fail goto failed
-    ref.load(len, nodes, node) ?
+    ref.load len nodes node ?
     pos = 0
     scan:
     guard pos < len else choose
     at = node +% 1 +% pos
-    tree_probe_ref(..) ?
+    probe_ref .. ?
     drop(pair)
     guard order == 0 else choose
     pos +%= 1
@@ -1897,10 +1957,10 @@ private fn tree_split_count<K,V>(edit tree, edit query) -> count high_side
       other = len -% pos
       high = other < pos
     other = len -% pos
-    select.eq(other, high, 0, pos, other)
+    select.eq other high 0 pos other
     size +%= other
     children = node +% 10
-    ref.load(child, nodes, children) ?
+    ref.load child nodes children ?
     if child != 0
       if !high
         i, stop = 0, pos
@@ -1910,16 +1970,16 @@ private fn tree_split_count<K,V>(edit tree, edit query) -> count high_side
       sibling:
       guard i < stop else descend
       at = children +% i
-      ref.load(child, nodes, at) ?
-      invoke tree_subtree_size(nodes, child, size) ?
+      ref.load child nodes at ?
+      invoke subtree_size nodes child size ?
       i +%= 1
       goto sibling
       descend:
       at = children +% pos
-      ref.load(node, nodes, at) ?
+      ref.load node nodes at ?
       goto level
     other = total -% size
-    select.eq(lower, high, 0, size, other)
+    select.eq lower high 0 size other
     upper = total -% lower
     high_side = upper < lower
     count = min(upper, lower)
@@ -1935,22 +1995,22 @@ private fn tree_split_count<K,V>(edit tree, edit query) -> count high_side
 # pop_end already visits the smaller partition in key order. Its j-th
 # resident goes straight to its final slot, without an insertion search.
 # Fill the links of the new sorted arena and build its node index once.
-private fn tree_collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
+private fn collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
   let pair:KeyValue<K,V>, key, value
   with edit small as ..
     taken = 0
     take:
     if taken != count
-      btree_pop_end(tree, high, pair) else rollback
+      btree_pop_end tree high pair else rollback
       at = taken
       if high != 0
         at = count -% taken -% 1
-      owner.store(links, at, at) else restore
-      slots.put(entries, at, pair) else restore
+      owner.store links at at else restore
+      slots.put entries at pair else restore
       taken +%= 1
       goto take
     head = count
-    tree_repack(.., top_node) else rollback
+    repack .. top_node else rollback
     top = count
     return
     rollback:
@@ -1960,20 +2020,20 @@ private fn tree_collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
       guard high != 0 else recover
       at = count -% taken -% 1
       recover:
-      slots.take(entries, at, pair) -> restore, recover
+      slots.take entries at pair -> restore, recover
       restore:
-      unpack(pair, ..)
+      unpack pair ..
       restore_key:
-      btree_try_insert(..) -> rollback, restore_key
+      btree_try_insert .. -> rollback, restore_key
     top = 0
     fail
 
 # The old index remains intact while the traversal writes descending chains
 # of occupied slot handles. Vacant slots keep their original free-list links.
-private fn tree_chain_handles(edit nodes:ref<owner>, edit path, edit depth, edit links, val count, edit head)
-  i, slot, forward = 0, 0, 0
+private fn chain_handles(edit nodes:ref<owner>, edit path, edit depth, edit links, val count, edit head)
+  forward = slot = i = 0
   while i < count
-    tree_advance(edit nodes, edit path, edit depth, forward, edit slot)?
+    advance(edit nodes, edit path, edit depth, forward, edit slot)?
     links[slot] = head
     head = slot +% 1
     i +%= 1
@@ -1983,104 +2043,105 @@ private fn tree_chain_handles(edit nodes:ref<owner>, edit path, edit depth, edit
 # The new node storage temporarily holds the traversal spine; no later
 # allocation can split the transaction. Each moved pair records its exact
 # old slot until all transfers succeed.
-private fn tree_bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high total)
+private fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high total)
   let nodes links other_nodes other_links:owner, entries other_entries:slots<KeyValue<K,V>>, root top_node top other_root other_node_top other_free_node other_free next, pair:KeyValue<K,V>
-  unpack(tree, ..)
-  unpack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free)
+  unpack tree ..
+  unpack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
   kept = total -% count
-  select.eq(low, high, 0, count, kept)
+  select.eq low high 0 count kept
   upper = total -% low
-  static for field in [depth, forward, lo_head, hi_head]
-    field = 0
+  hi_head = lo_head = forward = depth = 0
   view = &nodes
   on fail goto bad_view
-  invoke tree_spine(view, other_nodes, depth, root, forward) ?
-  tree_chain_handles(view, other_nodes, .., low, lo_head) ?
-  tree_chain_handles(view, other_nodes, .., upper, hi_head) ?
-  select.eq(moving, high, 0, lo_head, hi_head)
-  select.eq(staying, high, 0, hi_head, lo_head)
+  invoke spine view other_nodes depth root forward ?
+  chain_handles view other_nodes .. low lo_head ?
+  chain_handles view other_nodes .. upper hi_head ?
+  select.eq moving high 0 lo_head hi_head
+  select.eq staying high 0 hi_head lo_head
   # Build the reserved destination index before moving a single resident.
   dst = 0
   while dst < count
-    owner.store(other_links, dst, dst) else failed
+    owner.store other_links dst dst else failed
     dst +%= 1
   head = count
-  tree_repack(other_nodes, other_links, .., other_root, other_node_top) else failed
+  repack other_nodes other_links .. other_root other_node_top else failed
   saved = 0
   transfer:
   guard saved < count else rebuild
   dst = count -% saved -% 1
   src = moving -% 1
-  owner.load(next, links, src) else undo
-  owner.store(other_links, dst, src) else undo
-  slots.take(entries, src, pair) else undo
-  slots.put(other_entries, dst, pair) else restore_current
+  owner.load next links src else undo
+  owner.store other_links dst src else undo
+  slots.take entries src pair else undo
+  slots.put other_entries dst pair else restore_current
   moving = next
   saved +%= 1
   goto transfer
   restore_current:
-  slots.put(entries, src, pair) -> undo, restore_current
+  slots.put entries src pair -> undo, restore_current
   undo:
   guard saved != 0 else failed
   undo_slot:
   dst = count -% saved
-  owner.load(src, other_links, dst) -> undo_take, undo_slot
+  owner.load src other_links dst -> undo_take, undo_slot
   undo_take:
-  slots.take(other_entries, dst, pair) -> undo_put, undo_take
+  slots.take other_entries dst pair -> undo_put, undo_take
   undo_put:
-  slots.put(entries, src, pair) else undo_put
+  slots.put entries src pair else undo_put
   saved -%= 1
   goto undo
   rebuild:
   # The retained count cannot exceed the old index's original capacity.
   head = staying
-  tree_repack(.., kept, root, top_node) else rebuild
-  free_node, dst = 0, 0
+  repack .. kept root top_node else rebuild
+  dst = free_node = 0
   while dst < count
     original:
-    owner.load(src, other_links, dst) else original
+    owner.load src other_links dst else original
     recycle:
-    owner.store(links, src, free) else recycle
+    owner.store links src free else recycle
     free = src +% 1
     dst +%= 1
   other_top = count
-  pack(tree, ..)
-  pack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free)
+  pack tree ..
+  pack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
   return
   bad_view:
   failed:
-  pack(tree, ..)
-  pack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free)
+  pack tree ..
+  pack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
   fail
 
 # Keep keys below query in tree and transfer keys at or above query into upper.
 # Reserve for the exact number of residents that cross between the two arenas.
-fn btree_split_off<K,V>(edit tree:BTreeMap<K,V>, edit query) -> upper:BTreeMap<K,V>
+namespace btree
+
+fn split_off<K,V>(edit tree:BTreeMap<K,V>, edit query) -> upper:BTreeMap<K,V>
   let small:BTreeMap<K,V>, count high_side total
   view = &tree
-  tree_split_count(view, ..) else close_view
+  tree_split_count view .. else close_view
   if count == 0
-    tree_empty(small) else refused
+    tree_empty small else refused
     goto partition
-  btree_init(small, count) else refused
+  init small count else refused
   guard count >= 64 else incremental
   # Rebuild both indexes only when the smaller partition is near the middle.
-  btree_len(tree, total) else release
+  len tree total else release
   guard count < ((total >> 3) *% 3) else bulk
   incremental:
-  tree_collect_split(.., high_side) else release
+  tree_collect_split .. high_side else release
   goto partition
   bulk:
-  tree_bulk_split(.., high_side, total) else release
+  tree_bulk_split .. high_side total else release
   partition:
   if high_side == 0
-    move(tree, upper)
-    move(small, tree)
+    move tree upper
+    move small tree
     return
-  move(small, upper)
+  move small upper
   return
   release:
-  btree_release_empty(small) -> refused, release
+  release_empty small -> refused, release
   close_view:
   refused:
   fail
@@ -2089,84 +2150,88 @@ fn btree_split_off<K,V>(edit tree:BTreeMap<K,V>, edit query) -> upper:BTreeMap<K
 # their predecessors for tree_repack's descending input.
 # Append consumes both inputs forward. Their spines are initialized once and
 # the native call passes just the fields used by each step.
-private fn tree_append_next<K,V>(edit nodes:ref<owner>, edit entries, edit path, edit depth) -> pair:KeyValue<K,V>
-  slot = 0
-  tree_advance(.., 0, slot) ?
-  slots.take(entries, slot, pair) ?
+namespace tree
 
-private fn tree_append_put<K,V>(edit entries, edit links, edit next, take pair:KeyValue<K,V>) ! pair
+private fn append_next<K,V>(edit nodes:ref<owner>, edit entries, edit path, edit depth) -> pair:KeyValue<K,V>
+  slot = 0
+  advance .. 0 slot ?
+  slots.take entries slot pair ?
+
+private fn append_put<K,V>(edit entries, edit links, edit next, take pair:KeyValue<K,V>) ! pair
   links[next] = next
-  slots.put(entries, next, pair) ?
+  slots.put entries next pair ?
   next +%= 1
 
 # Reserve before consuming either input. Once both iterators are open, every
 # output slot and node fits the reserved destination. Equal keys keep the
 # complete pair from other, including its original key.
+namespace
+
 fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
   let left right:BTreeIntoIter<K,V>, result:BTreeMap<K,V>, a b:KeyValue<K,V>, pa pb:ref<KeyValue<K,V>>, ka kb:ref<K>, nodes links left_nodes left_path right_nodes right_path:owner, entries left_entries right_entries:slots<KeyValue<K,V>>, root top_node free_node free n m left_root left_split left_depth left_back right_root right_split right_depth right_back, left_view right_view:ref<owner>
-  btree_len(other, m)?
+  btree_len other m?
   if m != 0
-    btree_len(tree, n)?
+    btree_len tree n?
     if n == 0
-      move(tree, result)
-      move(other, tree)
-      move(result, other)
+      move tree result
+      move other tree
+      move result other
       return
     cap = n +% m
     guard cap >= n
-    btree_init(result, cap)?
+    btree_init result cap?
     left_iter:
-    btree_into_iter(tree, left) -> right_iter, left_iter
+    btree_into_iter tree left -> right_iter, left_iter
     right_iter:
-    btree_into_iter(other, right) else right_iter
-    unpack(result, ..)
-    unpack(left, left_nodes, left_entries, left_path, left_root, left_split, left_depth, left_back)
-    unpack(right, right_nodes, right_entries, right_path, right_root, right_split, right_depth, right_back)
+    btree_into_iter other right else right_iter
+    unpack result ..
+    unpack left left_nodes left_entries left_path left_root left_split left_depth left_back
+    unpack right right_nodes right_entries right_path right_root right_split right_depth right_back
     left_view = &left_nodes
     right_view = &right_nodes
     seed_left:
-    tree_spine(left_view, left_path, left_depth, left_root, 0) -> seed_right, seed_left
+    tree_spine left_view left_path left_depth left_root 0 -> seed_right, seed_left
     seed_right:
-    tree_spine(right_view, right_path, right_depth, right_root, 0) else seed_right
-    next, order = 0, 0
+    tree_spine right_view right_path right_depth right_root 0 else seed_right
+    order = next = 0
     both:
-    tree_append_next(left_view, left_entries, left_path, left_depth, a) else right_rest
-    tree_append_next(right_view, right_entries, right_path, right_depth, b) else flush_left
+    tree_append_next left_view left_entries left_path left_depth a else right_rest
+    tree_append_next right_view right_entries right_path right_depth b else flush_left
     compare:
     pa = &a
     pb = &b
     ka = &pa.key
     kb = &pb.key
-    ref.cmp(order, ka, kb)
+    ref.cmp order ka kb
     guard order != 0 else put_left
     guard order == 1 -> equal, put_right
     put_left:
-    tree_append_put(.., a) else put_left
-    tree_append_next(left_view, left_entries, left_path, left_depth, a) -> compare, flush_right
+    tree_append_put .. a else put_left
+    tree_append_next left_view left_entries left_path left_depth a -> compare, flush_right
     put_right:
-    tree_append_put(.., b) else put_right
-    tree_append_next(right_view, right_entries, right_path, right_depth, b) -> compare, flush_left
+    tree_append_put .. b else put_right
+    tree_append_next right_view right_entries right_path right_depth b -> compare, flush_left
     equal:
     drop(a)
     equal_right:
-    tree_append_put(.., b) -> both, equal_right
+    tree_append_put .. b -> both, equal_right
     left_rest:
-    tree_append_next(left_view, left_entries, left_path, left_depth, a) else index
+    tree_append_next left_view left_entries left_path left_depth a else index
     flush_left:
-    tree_append_put(.., a) -> left_rest, flush_left
+    tree_append_put .. a -> left_rest, flush_left
     right_rest:
-    tree_append_next(right_view, right_entries, right_path, right_depth, b) else index
+    tree_append_next right_view right_entries right_path right_depth b else index
     flush_right:
-    tree_append_put(.., b) -> right_rest, flush_right
+    tree_append_put .. b -> right_rest, flush_right
     index:
-    pack(left, left_nodes, left_entries, left_path, left_root, left_split, left_depth, left_back)
-    pack(right, right_nodes, right_entries, right_path, right_root, right_split, right_depth, right_back)
+    pack left left_nodes left_entries left_path left_root left_split left_depth left_back
+    pack right right_nodes right_entries right_path right_root right_split right_depth right_back
     release_left:
-    btree_into_release_empty(left) -> empty_other, release_left
+    btree_into_release_empty left -> empty_other, release_left
     empty_other:
-    btree_into_reuse_empty(right, other) else empty_other
+    btree_into_reuse_empty right other else empty_other
     head = next
     repack:
-    tree_repack(.., next, root, top_node) else repack
+    tree_repack .. next root top_node else repack
     top = next
-    pack(tree, ..)
+    pack tree ..

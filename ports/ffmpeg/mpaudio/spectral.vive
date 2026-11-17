@@ -13,7 +13,9 @@ arithmetic wrapping
 
 # A band starts as three adjacent windows. Interleave one word from each
 # window in scratch before overwriting any of the original words.
-private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
+namespace mp3
+
+private fn reorder_band(hybrid scratch:mutbytes, edit pos width)
   span = width << 2
   a = pos
   b = a + span
@@ -39,24 +41,21 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
 # hybrid contains one 576-word granule. Raw bit patterns move unchanged,
 # including IEEE-754 NaNs and words on a big-endian host. scratch is a
 # distinct caller-owned span of 66 spectral lines per window * 3 windows * 4 bytes.
-fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
+fn reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
   guard rate <= 8, block <= 3, mixed <= 1
-  n = hybrid.len
-  guard 2304 <= n
+  guard 2304 <= hybrid.len
   count = 0
   if block == 2
-    n = scratch.len
-    guard 792 <= n
-    band, pos = 0, 0
+    guard 792 <= scratch.len
+    pos = band = 0
     if mixed != 0
       band = 3
-      select.eq(pos, rate, 8, 288, 144)
+      select.eq pos rate 8 288 144
     count = 13 - band
     row = rate * 13
     repeat
-      width = row + band
-      invoke mp3_short_band(width) ?
-      mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
+      width = mp3_short_band[row + band]
+      reorder_band(hybrid, scratch, edit pos, edit width)?
       band += 1
     until band >= 13
   bands = count
@@ -77,17 +76,17 @@ arithmetic checked
 
 # MULH converts both arguments to signed 32-bit words, multiplies in 64
 # bits and returns the high word. In particular, the sum can wrap before MULH.
-private fn mp3_mulh(edit x coefficient) -> product
+private fn mulh(edit x coefficient) -> product
   static for field in [x, coefficient]
-    sar(field, field, 0, 32)
+    sar field field 0 32
   x *%= coefficient
   product = x >> 32
 
-private fn mp3_native_read(hybrid:bytes, at big) -> x
+private fn native_read(hybrid:bytes, at big) -> x
   if !big return Word(hybrid.u32le[at])
   return Word(hybrid.u32be[at])
 
-private fn mp3_native_write(hybrid:mutbytes, at big, edit x)
+private fn native_write(hybrid:mutbytes, at big, edit x)
   x &= 0xffffffff
   if !big
     hybrid.u32le[at] = x
@@ -99,11 +98,10 @@ arithmetic wrapping
 # Antialias the two groups of eight lines which face each subband boundary.
 # A pure short block has no such boundary. Mixed short blocks have one,
 # including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
-fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
+fn antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
   let x y
   guard block <= 3, mixed <= 1, big <= 1
-  n = hybrid.len
-  guard 2304 <= n
+  guard 2304 <= hybrid.len
   total = 31
   if block == 2
     total = mixed
@@ -113,22 +111,19 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
     left = base - 4
     right, j, i = base, 0, 0
     repeat
-      mp3_native_read(hybrid, left, ..) ?
-      mp3_native_read(hybrid, right, big, y)?
+      native_read hybrid left .. ?
+      native_read hybrid right big y?
       sum = x + y
-      coeff = i
-      invoke mp3_csa_fixed(coeff) ?
-      mid = mp3_mulh(edit sum, edit coeff)?
-      coeff = i + 1
-      invoke mp3_csa_fixed(coeff) ?
-      a = mp3_mulh(edit y, edit coeff)?
+      coeff = mp3_csa_fixed[i]
+      mid = mulh(edit sum, edit coeff)?
+      coeff = mp3_csa_fixed[i + 1]
+      a = mulh(edit y, edit coeff)?
       a = mid - a << 2
-      mp3_native_write(hybrid, left, big, edit a)?
-      coeff = i + 2
-      invoke mp3_csa_fixed(coeff) ?
-      b = mp3_mulh(edit x, edit coeff)?
+      native_write(hybrid, left, big, edit a)?
+      coeff = mp3_csa_fixed[i + 2]
+      b = mulh(edit x, edit coeff)?
       b = mid + b << 2
-      mp3_native_write(hybrid, right, big, edit b)?
+      native_write(hybrid, right, big, edit b)?
       drop x, y, mid, a, b
       left -= 4
       right += 4

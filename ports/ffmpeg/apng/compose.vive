@@ -7,7 +7,9 @@ arithmetic wrapping
 # FFmpeg rounds the opaque-background case to nearest /255. With two partial
 # alpha values its straight-alpha color division truncates, using rounded
 # output alpha. Fully transparent source pixels preserve all background bytes.
-private fn apng_over(front back) -> pixel
+namespace apng
+
+private fn over(front back) -> pixel
   fa = front & 255
   if fa != 255
     guard fa == 0 -> background, weights
@@ -46,7 +48,7 @@ arithmetic checked
 
 # The canvas holds the state after disposal. The separate output frame captures
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
-fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear) -> written
+fn compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear) -> written
   guard 0 < fw, 0 < fh, fw <= w, fh <= h
   guard x <= w -% fw
   guard y <= h -% fh
@@ -55,30 +57,29 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
     size = field.len
     guard size == total
   n = fw *% fh <<% 2
-  size = patch.len
-  guard size == n
+  guard patch.len == n
   dispose = ops >> 8
   guard dispose <= 2
   over = ops & 255
   guard over <= 1, clear <= 255
-  i, dst_at = 0, 0
-  apng_copy(canvas, i, out, edit dst_at, total)?
+  dst_at = i = 0
+  copy(canvas, i, out, edit dst_at, total)?
   dst_at = y *% w +% x <<% 2
   skip = w -% fw <<% 2
-  src_at, row = 0, 0
+  row = src_at = 0
   repeat
     col = 0
     repeat
       front = patch.u32be[src_at]
       if over
         back = canvas.u32be[dst_at]
-        pixel = apng_over(front, back)?
+        pixel = over(front, back)?
         goto show
       pixel = front
       show:
       out.u32be[dst_at] = pixel
       if dispose != 2
-        select.eq(pixel, dispose, 1, clear, pixel)
+        select.eq pixel dispose 1 clear pixel
         canvas.u32be[dst_at] = pixel
       drop(pixel)
       src_at +%= 4
@@ -92,7 +93,7 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
 
 # The first frame and opaque planes do not need alpha arithmetic. The pinned
 # decoder accepts 16-bit alpha for SOURCE and refuses a later blended frame.
-fn apng_mode(src:bytes, first w h fw fh ops clear) -> effective
+fn mode(src:bytes, first w h fw fh ops clear) -> effective
   mode = src.u16be[24]
   # FFmpeg has no APNG raster format for a one-bit grayscale sample plane.
   if mode != 0x0100
@@ -115,7 +116,7 @@ fn apng_mode(src:bytes, first w h fw fh ops clear) -> effective
     return mode
   fail
 
-fn apng_reset(canvas:mutbytes, clear) -> written
+fn reset(canvas:mutbytes, clear) -> written
   size = canvas.len
   pos = 0
   while pos < size

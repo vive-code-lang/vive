@@ -4,7 +4,9 @@ places: word
 
 # Image sequences may use file timestamps. Named image pipes use the supplied
 # frame rate. FFmpeg publishes the reciprocal as the stream's time base.
-fn imagepipe_clock(mode nanoseconds rate_num rate_den) -> num den publish_rate
+namespace imagepipe
+
+fn clock(mode nanoseconds rate_num rate_den) -> num den publish_rate
   if mode == 0
     return rate_den, rate_num, 1
   if mode != 2
@@ -17,12 +19,12 @@ fn imagepipe_clock(mode nanoseconds rate_num rate_den) -> num den publish_rate
 
 # A forced video codec takes precedence over a forced audio codec. A named
 # pipe otherwise exposes its registered video codec and optional pixel format.
-fn imagepipe_stream(video audio registered pixel width height) -> codec is_video format w h
+fn stream(video audio registered pixel width height) -> codec is_video format w h
   guard width != 0, height != 0 else unspecified
   w, h = width, height
   goto select
   unspecified:
-  w, h = 0, 0
+  h = w = 0
   select:
   if video != 0
     codec = video
@@ -35,5 +37,5 @@ fn imagepipe_stream(video audio registered pixel width height) -> codec is_video
   codec, is_video, format = audio, 0, 0xffffffffffffffff
 
 # Named pipe streams begin at image zero and use the full packet parser.
-fn imagepipe_initial() -> count number pipe parsing
+fn initial() -> count number pipe parsing
   return 0, 0, 1, 1

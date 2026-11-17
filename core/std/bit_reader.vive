@@ -9,23 +9,19 @@ fn bits_peek_u8(src, pos width) -> value ! value
   at = pos >> 3
   offset = pos & 7
   if width == 1
-    bytes.load(window, src, at) else missing
-    shift = 7 -% offset
-    value = window >>% shift & 1
+    bytes.load window src at else missing
+    value = window >>% 7 -% offset & 1
     return
   need = offset +% width
   complete = 1
-  bytes.read(window, src, at, u16be) else last
+  bytes.read window src at u16be else last
   goto extract
   last:
-  bytes.load(window, src, at) else missing
+  bytes.load window src at else missing
   window <<%= 8
   complete = need <= 8
   extract:
-  shift = 16 -% need
-  value = window >>% shift
-  mask = (1 <<% width) -% 1
-  value &= mask
+  value = window >>% 16 -% need & ((1 <<% width) -% 1)
   if complete == 1
     return
     missing:
@@ -52,7 +48,7 @@ fn bits_read: bits_signature
     bit = pos -% shift
     room = width +% bit
     guard room <= 64 else fallback
-    bytes.read(octet, src, at, u64be) else fallback
+    bytes.read octet src at u64be else fallback
     octet <<%= bit
     shift = 64 -% width
     value = octet >>% shift
@@ -66,13 +62,13 @@ fn bits_read: bits_signature
   guard bit == 0 -> done, failed
   fallback:
   guard width <= 8 else next
-  bits_peek_u8(.., small_value) ?
+  bits_peek_u8 .. small_value ?
   value = small_value
   pos +%= width
   return
   next:
   at = cur >> 3
-  bytes.load(octet, src, at) ?
+  bytes.load octet src at ?
   bit = cur & 7
   take = 8 -% bit
   if take > left
@@ -95,22 +91,24 @@ fn bits_read: bits_signature
 # Read one field within a logical substream. The containing byte may also hold
 # padding or another field. Refusal preserves the bit cursor, including when
 # the supplied physical view ends before the logical limit.
-fn bits_read_bounded(src, edit pos, limit width) -> value
+namespace bits
+
+fn read_bounded(src, edit pos, limit width) -> value
   guard pos <= limit, width <= (limit -% pos)
   value = bits_read(src, edit pos, width)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
-fn bits_signed: bits_signature
-  bits_read(.., raw) ?
+fn signed: bits_signature
+  bits_read .. raw ?
   shift = 64 -% width
   raw <<%= shift
-  sar(value, raw, shift, 64)
+  sar value raw shift 64
 
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
-fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
+fn unary_continue(src, edit pos, maximum, edit zeros) -> ready
   guard zeros <= maximum
   n = src.len
   at = pos >> 3
@@ -119,41 +117,34 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
 
   # last is the final bit where a one can be consumed without wrapping.
   room = maximum -% zeros
-  if room <= (0xfffffffffffffffe -% pos)
-    last = pos +% room
-    goto physical
-  last = 0xfffffffffffffffe
-  physical:
+  last = if room <= (0xfffffffffffffffe -% pos) then pos +% room else 0xfffffffffffffffe
   stop = (last >> 3) +% 1
   if stop > n
     stop = n
-  bytes.load(octet, src, at) ?
-  used = pos & 7
-  octet &= 255 >>% used
+  bytes.load octet src at ?
+  octet &= 255 >>% (pos & 7)
   guard octet == 0 else in_octet
   next_byte:
   at +%= 1
   scan:
-  delta = stop -% at
-  if 8 <= delta
-    bytes.read(word, src, at, u64be) ?
+  if 8 <= stop -% at
+    bytes.read word src at u64be ?
     guard word == 0 else in_word
     at +%= 8
     goto scan
   if at != stop
-    bytes.load(octet, src, at) ?
+    bytes.load octet src at ?
     guard octet != 0 else next_byte
     in_octet:
-    clz(leading, octet)
+    clz leading octet
     leading -%= 56
     goto found
     in_word:
-    clz(leading, word)
+    clz leading word
     found:
     bit = (at <<% 3) +% leading
     guard bit <= last
-    delta = bit -% pos
-    zeros +%= delta
+    zeros +%= bit -% pos
     pos = bit +% 1
     return 1
   guard n <= 0x1fffffffffffffff
@@ -167,16 +158,16 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
 
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
-fn bits_unary_bounded(src, edit pos, maximum) -> value
+fn unary_bounded(src, edit pos, maximum) -> value
   cur, zeros = pos, 0
-  bits_unary_continue(src, cur, ..) ?
+  unary_continue src cur .. ?
   guard ready == 1
   pos = cur
   return zeros
 
-fn bits_unary(src, edit pos) -> value
+fn unary(src, edit pos) -> value
   maximum = 0xffffffffffffffff
-  bits_unary_bounded(..) else failed
+  unary_bounded .. else failed
   return
   failed:
   fail

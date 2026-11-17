@@ -4,16 +4,14 @@
 # Check the complete view before writing, and touch only nonzero entropy
 # coefficients: an 8x8 transform is filled by four separate residual calls.
 fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:word) -> total:word
-  n = raw.len
-  guard 68 <= n, maximum <= 16, 0 < maximum, wide <= 1, big <= 1
+  guard 68 <= raw.len, maximum <= 16, 0 < maximum, wide <= 1, big <= 1
   count = raw.u32le[0]
   guard count <= maximum
   guard count != 0 else done
-  n = scan.len
-  guard maximum <= n
-  select.eq(unit, wide, 0, 2, 4)
+  guard maximum <= scan.len
+  select.eq unit wide 0 2 4
   bytes = plane.len
-  select.eq(cap, wide, 0, 1, 2)
+  select.eq cap wide 0 1 2
   cap = bytes >>% cap
   fs = factors.len
   if fs != 0
@@ -21,8 +19,7 @@ fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:wor
     guard cap <= n
   i = 0
   repeat
-    index = scan[i]
-    guard index < cap
+    guard scan[i] < cap
     i +%= 1
   until i >= maximum
   i = 0
@@ -34,14 +31,10 @@ fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:wor
     off = index *% unit
     if fs != 0
       at = index <<% 2
-      if !big
-        factor = factors.u32le[at]
-        goto scale
-      factor = factors.u32be[at]
-      scale:
+      factor = if !big then factors.u32le[at] else factors.u32be[at]
       # Stock applies the multiplication/add in uint32, then shifts signed int32.
       value = value *% factor +% 32
-      sar(value, value, 6, 32)
+      sar value value 6 32
     if wide == 0
       value &= 65535
       if !big

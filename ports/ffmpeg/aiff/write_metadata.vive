@@ -9,11 +9,11 @@ extern c write_chunk(format tag value stored) = ff_vive_aiff_write_chunk
 
 private fn write_field(format which)
   let value n tag stored
-  lookup(..) ?
+  lookup .. ?
   if value != 0
     tag, stored = aiff_metadata_fields(which, n)?
-    write_chunk(..) ?
+    write_chunk .. ?
 
 fn aiff_write_metadata(format)
   static for item in [0, 1, 2, 3]
-    invoke write_field(format, item) ?
+    invoke write_field format item ?

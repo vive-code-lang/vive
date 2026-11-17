@@ -33,25 +33,27 @@ fn ebml_size_width(value) -> width
 arithmetic wrapping
 
 # Numeric VINT payloads (e.g. lace differences) can use all data bits.
-fn ebml_put_vint(edit dst, edit cursor, width value)
+namespace ebml_put
+
+fn vint(edit dst, edit cursor, width value)
   guard 1 <= width, width <= 8
   marker = 1 << (width * 7)
   guard value < marker
   encoded = value ^ marker
-  ebml_put_be(dst, edit cursor, width, encoded)?
+  be(dst, edit cursor, width, encoded)?
 
-fn ebml_put_size(edit dst, edit cursor, value)
-  ebml_size_width(..) ?
-  ebml_put_vint(edit dst, edit cursor, width, value)?
+fn size(edit dst, edit cursor, value)
+  ebml_size_width .. ?
+  vint(edit dst, edit cursor, width, value)?
 
-fn ebml_put_unknown(edit dst, edit cursor, width)
+fn unknown(edit dst, edit cursor, width)
   guard 1 <= width, width <= 8
   ones = (1 << (width * 7)) - 1
-  ebml_put_vint(edit dst, edit cursor, width, ones)?
+  vint(edit dst, edit cursor, width, ones)?
 
 # An element ID already includes its VINT marker. Reject the reserved
 # all-ones identifier as well as wider encodings of a shorter identifier.
-fn ebml_put_id(edit dst, edit cursor, id)
+fn id(edit dst, edit cursor, id)
   width, marker, low = 1, 128, 0
   select:
   past = marker << 1
@@ -64,29 +66,28 @@ fn ebml_put_id(edit dst, edit cursor, id)
   guard marker + low <= id
   past -= 1
   guard id < past
-  ebml_put_be(dst, edit cursor, width, id)?
+  be(dst, edit cursor, width, id)?
 
-fn ebml_put_header(edit dst, edit cursor, id size)
-  ebml_put_id(edit dst, edit cursor, id)?
-  ebml_put_size(edit dst, edit cursor, size)?
+fn header(edit dst, edit cursor, id size)
+  id(edit dst, edit cursor, id)?
+  size(edit dst, edit cursor, size)?
 
 # Fill an exact number of bytes with one Void. The size field itself can
 # grow by a byte at a VINT boundary, including when it is not minimal.
-fn ebml_put_void(edit dst, edit cursor, total)
+fn void(edit dst, edit cursor, total)
   guard 2 <= total
   rest = total - 1
   width = 1
   choose:
   guard width <= rest
   size = rest - width
-  cap = (1 << (width * 7)) - 1
-  if size >= cap
+  if size >= (1 << (width * 7)) - 1
     guard width < 8
     width += 1
     goto choose
   id = 0xec
-  ebml_put_id(edit dst, edit cursor, id)?
-  ebml_put_vint(edit dst, edit cursor, width, size)?
+  id(edit dst, edit cursor, id)?
+  vint(edit dst, edit cursor, width, size)?
   zero = 0
   while size
     write dst[edit cursor] u8(zero)
@@ -94,7 +95,9 @@ fn ebml_put_void(edit dst, edit cursor, total)
 
 arithmetic checked
 
-fn ebml_uint_width(value) -> width
+namespace ebml
+
+fn uint_width(value) -> width
   computed = 1
   bits = value >> 8
   while bits
@@ -103,43 +106,46 @@ fn ebml_uint_width(value) -> width
   return computed
 
 signature put_signature(edit dst, edit cursor, id value)
-fn ebml_put_uint: put_signature
-  ebml_uint_width(..) ?
-  ebml_put_header(edit dst, edit cursor, id, width)?
-  ebml_put_be(dst, edit cursor, width, value)?
+fn put_uint: put_signature
+  uint_width .. ?
+  put_header(edit dst, edit cursor, id, width)?
+  put_be(dst, edit cursor, width, value)?
 
 # Known-size masters are assembled once in a caller-owned staging span.
 # Keep the reserved size width when closing, which EBML explicitly permits.
-fn ebml_begin(edit dst, edit cursor, id width, edit mark)
-  ebml_put_id(edit dst, edit cursor, id)?
+fn begin(edit dst, edit cursor, id width, edit mark)
+  put_id(edit dst, edit cursor, id)?
   mark = cursor
-  ebml_put_vint(edit dst, edit cursor, width, 0)?
+  put_vint(edit dst, edit cursor, width, 0)?
 
 arithmetic wrapping
+
+namespace
 
 fn ebml_end(edit dst, cursor width mark)
   guard 1 <= width, width <= 8, mark <= cursor
   size = cursor - mark
   guard width <= size
   size -= width
-  limit = (1 << (width * 7)) - 1
-  guard size < limit
+  guard size < (1 << (width * 7)) - 1
   at = mark
   ebml_put_vint(edit dst, edit at, width, size)?
 
 # A fixed ASCII string of up to sixteen octets, stored most significant first.
-fn ebml_put_text(edit dst, edit cursor, id n first m second)
+namespace ebml_put
+
+fn text(edit dst, edit cursor, id n first m second)
   guard n <= 8, m <= 8
   size = n + m
-  ebml_put_header(edit dst, edit cursor, id, size)?
+  header(edit dst, edit cursor, id, size)?
   if n != 0
-    ebml_put_be(dst, edit cursor, n, first)?
+    be(dst, edit cursor, n, first)?
   if m != 0
-    ebml_put_be(dst, edit cursor, m, second)?
+    be(dst, edit cursor, m, second)?
 
-fn ebml_put_blob(edit dst, edit cursor, id, data:bytes)
+fn blob(edit dst, edit cursor, id, data:bytes)
   size = data.len
-  ebml_put_header(edit dst, edit cursor, id, size)?
+  header(edit dst, edit cursor, id, size)?
   room = dst.len
   guard cursor <= room
   room -= cursor
@@ -155,7 +161,9 @@ arithmetic checked
 
 # Convert an unsigned integer to IEEE binary64 bits. Duration ticks and PCM
 # sampling frequency use the same conversion. Ties round to even.
-fn ebml_float_bits(value) -> bits
+namespace ebml
+
+fn float_bits(value) -> bits
   if value == 0
     return 0
   e, scan = 0, value
@@ -170,8 +178,7 @@ fn ebml_float_bits(value) -> bits
   shift = e -% 52
   mantissa = value >>% shift
   unit = 1 <<% shift
-  rem = unit -% 1
-  rem = value & rem
+  rem = value & unit -% 1
   half = unit >> 1
   if half >= rem
     guard rem == half, (mantissa & 1) == 1 else pack
@@ -181,11 +188,10 @@ fn ebml_float_bits(value) -> bits
   e +%= 1
   pack:
   mantissa &= 0xfffffffffffff
-  biased = e +% 1023 <<% 52
-  bits = biased ^ mantissa
+  bits = e +% 1023 <<% 52 ^ mantissa
 
-fn ebml_put_float: put_signature
+fn put_float: put_signature
   width = 8
-  bits = ebml_float_bits(value)?
-  ebml_put_header(edit dst, edit cursor, id, width)?
-  ebml_put_be(dst, edit cursor, width, bits)?
+  bits = float_bits(value)?
+  put_header(edit dst, edit cursor, id, width)?
+  put_be(dst, edit cursor, width, bits)?

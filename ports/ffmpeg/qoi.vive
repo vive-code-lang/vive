@@ -7,10 +7,12 @@ arithmetic wrapping
 
 # QOI v1 (https://qoiformat.org/qoi-specification.pdf). Color words are
 # RGBA in big-endian channel order; byte views need no alignment or padding.
-private fn qoi_be32(src, pos) -> value
+namespace qoi
+
+private fn be32(src, pos) -> value
   i, count, acc = pos, 0, 0
   repeat
-    bytes.load(byte, src, i) ?
+    bytes.load byte src i ?
     acc <<= 8
     acc += byte
     i += 1
@@ -21,39 +23,39 @@ private fn qoi_be32(src, pos) -> value
 # Match FFmpeg's default image-size admission for an unknown pixel format:
 # eight bytes per pixel and 128 pixels of padding in each dimension must
 # fit below INT_MAX. Padded dimensions are multiplied only after bounding them.
-private fn qoi_extent(width height) -> pixels
+private fn extent(width height) -> pixels
   guard 0 < width, 0 < height, width <= 0x7fffffff, height <= 0x7fffffff
   guard (width + 128) * (height + 128) <= 0x0fffffff
   return width * height
 
-private fn qoi_parse(src) -> width height channels colorspace
+private fn parse(src) -> width height channels colorspace
   pos = 0
-  qoi_be32(.., magic) ?
+  be32 .. magic ?
   guard magic == 0x716f6966 # "qoif"
   pos = 4
-  qoi_be32(.., w) ?
+  be32 .. w ?
   pos = 8
-  qoi_be32(.., h) ?
-  bytes.load(ch, src, 12) ?
-  bytes.load(space, src, 13) ?
+  be32 .. h ?
+  bytes.load ch src 12 ?
+  bytes.load space src 13 ?
   guard space <= 1
   if ch != 3
     guard ch == 4
-  qoi_extent(w, h, n)?
+  extent w h n?
   return w, h, ch, space
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
-fn qoi_header(src) -> out
-  qoi_parse(src, w, h, _, _)?
+fn header(src) -> out
+  parse src w h _ _?
   out = (w << 32) + h
 
-fn qoi_info(src) -> out
-  qoi_parse(src, _, _, channels, space)?
+fn info(src) -> out
+  parse src _ _ channels space?
   out = (channels << 8) + space
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
 # The reverse flag puts logical row zero at the high end for negative linesizes.
-private fn qoi_layout(w h components stride reverse cap) -> first
+private fn layout(w h components stride reverse cap) -> first
   if components != 3
     guard components == 4
   guard reverse <= 1, stride <= 0x80000000
@@ -61,57 +63,59 @@ private fn qoi_layout(w h components stride reverse cap) -> first
   guard row <= stride
   offset = (h - 1) * stride
   guard (offset + row) <= cap
-  if !reverse
-    return 0
-  return offset
+  return (if !reverse then 0 else offset)
+
+namespace
 
 private fn qoi_pack(r g b a) -> px
   return (((r * 256 + g) * 256 + b) * 256) + a
 
-private fn qoi_hash(r g b a) -> slot
+namespace qoi
+
+private fn hash(r g b a) -> slot
   return (r * 3 + g * 5 + b * 7 + a * 11) & 63
 
 # The marker is never an operand. Advance the cursor only after a checked read.
-private fn qoi_next(src, edit pos, end, edit byte)
+private fn next(src, edit pos, end, edit byte)
   guard pos < end
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   pos += 1
 
-private fn qoi_put(edit dst, edit pos, byte)
-  bytes.store(dst, pos, byte) ?
+private fn put(edit dst, edit pos, byte)
+  bytes.store dst pos byte ?
   pos += 1
 
-private fn qoi_marker(src, end)
+private fn marker(src, end)
   i = end
   stop = i + 7
   repeat
-    bytes.load(byte, src, i) ?
+    bytes.load byte src i ?
     guard byte == 0
     i += 1
   until i >= stop
-  bytes.load(byte, src, i) ?
+  bytes.load byte src i ?
   guard byte == 1
 
 arithmetic checked
 
 # Decode directly into the caller's scanlines. RGB-declared frames expand
 # to opaque RGBA; internal alpha always participates in decoding and hashing.
-private fn qoi_decode_rows(edit src, edit dst, width height ch stride components reverse) -> out
+private fn decode_rows(edit src, edit dst, width height ch stride components reverse) -> out
   let slot px, table:owner
   size = src.len
   guard 23 <= size else failed
   end = size -% 8
-  qoi_marker(..) else failed
+  marker .. else failed
   limit = (width *% height) *% components
   cap = dst.len
-  qoi_layout(width, height, .., row) else failed
+  layout width height .. row else failed
   offset, left = row, width
-  owner.new(table, 64) else failed
+  owner.new table 64 else failed
   r, g, b, a, op, byte, written, pos = 0, 0, 0, 0xff, 0, 0, 0, 14
   chunk:
   on fail goto discard
   if written < limit
-    qoi_next(.., op) ?
+    next .. op ?
     run = 1
     if op != 0xfe
       guard op != 0xff else rgba
@@ -119,14 +123,14 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
       guard op >= 0x80 else diff
       guard op < 0xc0 -> luma, repeated
     static for item in [r, g, b]
-      qoi_next(.., item) ?
+      next .. item ?
     goto ready
     rgba:
     static for item in [r, g, b, a]
-      qoi_next(.., item) ?
+      next .. item ?
     goto ready
     index:
-    owner.load(tmp, table, op) ?
+    owner.load tmp table op ?
     r = tmp >> 24
     g = tmp >> 16 & 0xff
     b = tmp >> 8 & 0xff
@@ -140,7 +144,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     b = b +% (op & 0x03) -% 2 & 0xff
     goto ready
     luma:
-    qoi_next(..) ?
+    next .. ?
     dg = (op & 0x3f) -% 32
     tmp = byte >> 4
     r = r +% dg +% tmp -% 8 & 0xff
@@ -151,18 +155,18 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     run = op -% 0xbf
     ready:
     guard run *% components +% written <= limit
-    qoi_pack(..) ?
-    qoi_hash(..) ?
-    owner.store(table, slot, px) ?
+    qoi_pack .. ?
+    hash .. ?
+    owner.store table slot px ?
     drop slot, px
     alpha = a
     guard ch == 3 else emit
     alpha = 0xff
     emit:
     static for field in [r, g, b]
-      invoke qoi_put(dst, offset, field) ?
+      invoke put dst offset field ?
     if components != 3
-      invoke qoi_put(dst, offset, alpha) ?
+      invoke put dst offset alpha ?
     written +%= components
     left -%= 1
     guard left == 0, written != limit else continued
@@ -183,39 +187,39 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   failed:
   fail
 
-fn qoi_decode_frame(edit src, edit dst, stride components reverse) -> out
-  qoi_parse(src, w, h, channels, space)?
-  qoi_decode_rows(src, dst, w, h, channels, ..) ?
+fn decode_frame(edit src, edit dst, stride components reverse) -> out
+  parse src w h channels space?
+  decode_rows src dst w h channels .. ?
 
 arithmetic wrapping
 
-fn qoi_decode(edit src, edit dst) -> out
-  qoi_parse(src, w, h, channels, space)?
+fn decode(edit src, edit dst) -> out
+  parse src w h channels space?
   components, reverse = 4, 0
   stride = w * components
-  qoi_decode_rows(src, dst, w, h, channels, ..) ?
+  decode_rows src dst w h channels .. ?
 
-private fn qoi_write_be32(edit dst, edit pos, value)
+private fn write_be32(edit dst, edit pos, value)
   shift = 24
   write:
   byte = value >> shift & 0xff
-  qoi_put(..) ?
+  put .. ?
   if shift != 0
     shift -= 8
     goto write
 
-private fn qoi_flush(edit dst, edit pos run)
+private fn flush(edit dst, edit pos run)
   if run != 0
     tag = run + 0xbf
-    qoi_put(.., tag) ?
+    put .. tag ?
     run = 0
 
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
-private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
-  qoi_hash(..) ?
+private fn changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
+  hash .. ?
   if table[slot]? == px
-    qoi_put(.., slot) ?
+    put .. slot ?
     return
   table[slot] = px
   if a == pa
@@ -228,7 +232,7 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     tag = (red << 4) + 0x40
     green <<= 2
     tag = tag + green + blue
-    qoi_put(.., tag) ?
+    put .. tag ?
     return
     try_luma:
     green = dg + 32 & 0xff
@@ -238,54 +242,53 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     blue = db - dg + 8 & 0xff
     guard blue < 16 else rgb
     tag = green + 0x80
-    qoi_put(.., tag) ?
+    put .. tag ?
     tag = (red << 4) + blue
-    qoi_put(.., tag) ?
+    put .. tag ?
     return
     rgb:
     tag = 0xfe
-    qoi_put(.., tag) ?
+    put .. tag ?
     goto color
   tag = 0xff
-  qoi_put(.., tag) ?
+  put .. tag ?
   color:
   static for field in [r, g, b]
-    qoi_put(.., field) ?
+    put .. field ?
   if tag != 0xfe
-    qoi_put(.., a) ?
+    put .. a ?
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
-fn qoi_encode_frame(edit src, edit dst, width height stride components reverse space) -> out
+fn encode_frame(edit src, edit dst, width height stride components reverse space) -> out
   let table:owner
-  qoi_extent(..) else failed
+  extent .. else failed
   size = src.len
   guard space <= 1 else failed
-  qoi_layout(width, height, .., size, row) else failed
-  cap = dst.len
-  guard 23 <= cap else failed
-  owner.new(table, 64) else failed
+  layout width height .. size row else failed
+  guard 23 <= dst.len else failed
+  owner.new table 64 else failed
   pos, tag = 0, 0x716f6966
   on fail goto discard
   static for item in [tag, width, height]
-    qoi_write_be32(.., item) ?
-  qoi_put(.., components) ?
-  qoi_put(.., space) ?
+    write_be32 .. item ?
+  put .. components ?
+  put .. space ?
   r, g, b, a, pr, pg, pb, pa, prev, run, done, cursor, left = 0, 0, 0, 0xff, 0, 0, 0, 0xff, 0x000000ff, 0, 0, row, width
   next:
   guard done < pixels else last_run
   static for item in [r, g, b]
-    invoke qoi_next(src, cursor, size, item) ?
+    invoke next src cursor size item ?
   if components != 3
-    invoke qoi_next(src, cursor, size, a) ?
-  qoi_pack(..) ?
+    invoke next src cursor size a ?
+  qoi_pack .. ?
   if prev == px
     drop(px)
     run += 1
     guard run == 62 else advance
-    qoi_flush(..) ?
+    flush .. ?
     goto advance
-  qoi_flush(..) ?
-  qoi_changed(..) ?
+  flush .. ?
+  changed .. ?
   prev = px
   drop(px)
   pr, pg, pb, pa = r, g, b, a
@@ -302,14 +305,14 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   cursor, left = row, width
   goto next
   last_run:
-  qoi_flush(..) ?
-  tag, i = 0, 0
+  flush .. ?
+  i = tag = 0
   repeat
-    qoi_put(.., tag) ?
+    put .. tag ?
     i += 1
   until i >= 7
   tag = 1
-  qoi_put(.., tag) ?
+  put .. tag ?
   drop(table)
   return pos
   discard:
@@ -319,11 +322,11 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
 
 
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
-fn qoi_encode(edit src, edit dst, width height) -> out
-  qoi_extent(.., px) ?
+fn encode(edit src, edit dst, width height) -> out
+  extent .. px ?
   n = src.len
   components = 4
   guard n == (px * components)
   stride = width * components
-  reverse, space = 0, 0
-  out = qoi_encode_frame(edit src, edit dst, width, height, stride, components, reverse, space)?
+  space = reverse = 0
+  out = encode_frame(edit src, edit dst, width, height, stride, components, reverse, space)?

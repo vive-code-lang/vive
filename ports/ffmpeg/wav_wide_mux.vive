@@ -7,37 +7,39 @@ places dst:mutbytes
 
 # The strict writer uses RF64/BW64 data sizes excluding the even-byte pad.
 # kind is 1 (RF64) or 2 (BW64). BW64's third ds64 word is reserved.
-fn wav_rf64_header(edit dst, kind channels rate bits, edit mask, size) -> written
+namespace wav
+
+fn rf64_header(edit dst, kind channels rate bits, edit mask, size) -> written
   guard 1 <= kind, kind <= 2
   tag = 1
-  written = wav_wide_header(edit dst, kind, tag, channels, rate, bits, edit mask, size)?
+  written = wide_header(edit dst, kind, tag, channels, rate, bits, edit mask, size)?
 
 # FFmpeg '-rf64': 0 never, 1 always, 2 auto. Auto reserves ds64 space in
 # JUNK if a seekable file still fits the regular 32-bit RIFF size.
-fn wav_ffmpeg_header(edit dst, mode channels rate bits, edit mask, size) -> written
+fn ffmpeg_header(edit dst, mode channels rate bits, edit mask, size) -> written
   format = 1
-  written = wav_ffmpeg_tag_header(edit dst, mode, format, channels, rate, bits, edit mask, size)?
+  written = ffmpeg_tag_header(edit dst, mode, format, channels, rate, bits, edit mask, size)?
 
-fn wav_ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) -> written
+fn ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, size) -> written
   let fmt
   if mode == 0
     if size != 0xffffffffffffffff
-      wav_fmt_size(.., fmt) ?
+      fmt_size .. fmt ?
       base = fmt +% 20
       if format != 1
         base +%= 12
-      pad = wav_ffmpeg_pad(size)?
+      pad = ffmpeg_pad(size)?
       guard size <= (0xffffffff -% base -% pad) else overflow
-    return wav_header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
+    return header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
     overflow:
     # With RF64 disabled the muxer logs an oversized RIFF and leaves its
     # outer size at the sentinel. It still finalizes a representable data tag.
     guard size <= 0x7fffffffffffffff
     frame = (bits >> 3) *% channels
-    divmod(count, tail, size, frame) ?
+    divmod count tail size frame ?
     guard tail == 0
     empty = 0
-    h = wav_header_layout(edit dst, format, channels, rate, bits, edit mask, empty)?
+    h = header_layout(edit dst, format, channels, rate, bits, edit mask, empty)?
     dst.u32le[4] = 0xffffffff
     data32 = 0xffffffff
     if size < data32
@@ -50,11 +52,11 @@ fn wav_ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, si
     return h
   guard mode <= 2
   style = mode +% 2
-  written = wav_wide_header(edit dst, style, format, channels, rate, bits, edit mask, size)?
+  written = wide_header(edit dst, style, format, channels, rate, bits, edit mask, size)?
 
-private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, size) -> written
+private fn wide_header(edit dst, style tag channels rate bits, edit mask, size) -> written
   frames = 0
-  wav_fmt_size(tag, .., fmt) ?
+  fmt_size tag .. fmt ?
   total = fmt +% 64
   guard tag != 1, size != 0xffffffffffffffff else capacity
   total +%= 12
@@ -66,17 +68,13 @@ private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, si
     guard 8 <= bits, bits <= 32
     guard bits & 7 == 0
     align = channels *% (bits >> 3)
-    divmod(frames, tail, size, align) ?
+    divmod frames tail size align ?
     guard tail == 0
-    if style <= 2
-      pad = size & 1
-      goto file_size
-    pad = wav_ffmpeg_pad(size)?
-    file_size:
+    pad = if style <= 2 then size & 1 else ffmpeg_pad(size)?
     guard size <= (0x7fffffffffffffff -% base -% pad)
     bytes = size +% pad
     body = base +% bytes
-    head32, data32 = 0xffffffff, 0xffffffff
+    data32 = head32 = 0xffffffff
     guard style == 4, body <= 0xffffffff else wide
     head32, data32 = body, size
     goto junk
@@ -107,7 +105,7 @@ private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, si
   if size == 0xffffffffffffffff
     empty = size
   subcap = total -% 36
-  wav_header_layout(dst[36,subcap], tag, .., empty, template_size) ?
+  header_layout dst[36,subcap] tag .. empty template_size ?
   write dst[0] u32le(rf, head32, 0x45564157, chunk, 28) u64le(body, data, count) u32le(0)
   at = total -% 4
   dst.u32le[at] = data32
@@ -127,18 +125,17 @@ private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, si
 # RIFX stores header words and PCM samples in big-endian order. FFmpeg has
 # no RIFX muxer; callers of this strict interface can use wav_swap_pcm on
 # each input block to write the corresponding big-endian PCM data.
-fn wav_rifx_header(dst, channels rate bits size) -> written
-  cap = dst.len
-  guard 44 <= cap, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0x7fffffff, 8 <= bits
+fn rifx_header(dst, channels rate bits size) -> written
+  guard 44 <= dst.len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0x7fffffff, 8 <= bits
   guard bits <= 32
   guard bits & 7 == 0
   align = (bits >> 3) *% channels
   average = align *% rate
   guard average <= 0xffffffff
   if size == 0xffffffffffffffff
-    riff, data = 0xffffffff, 0xffffffff
+    data = riff = 0xffffffff
     goto write
-  divmod(frames, tail, size, align) ?
+  divmod frames tail size align ?
   guard tail == 0
   pad = size & 1
   guard size <= (0xffffffdb -% pad)

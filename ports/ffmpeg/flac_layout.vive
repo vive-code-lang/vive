@@ -17,7 +17,9 @@ places src:bytes
 arithmetic wrapping
 
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
-private fn flac_string(src, edit pos, stop) -> text
+namespace flac
+
+private fn string(src, edit pos, stop) -> text
   guard pos <= stop
   guard 4 <= stop - pos
   n = read_le32(src, pos)?
@@ -30,7 +32,7 @@ private fn flac_string(src, edit pos, stop) -> text
 # accepted. Match ASCII case only in the tag. An unusable comment leaves
 # the codec's default in place.
 signature mask_signature(src, edit at, stop channels) -> mask
-private fn flac_mask_comment: mask_signature
+private fn mask_comment: mask_signature
   guard 34 < stop - at
   i = 0
   repeat
@@ -39,17 +41,17 @@ private fn flac_mask_comment: mask_signature
     c += 32
     compare:
     want = i
-    invoke flac_mask_tag(want) ?
+    invoke flac_mask_tag want ?
     guard want == c
     at += 1
     i += 1
   until i >= 34
-  flac_mask_number(..) -> matched, invalid_value
+  mask_number .. -> matched, invalid_value
   invalid_value:
   mask = 0
   matched:
 
-private fn flac_mask_number: mask_signature
+private fn mask_number: mask_signature
   leading:
   guard at < stop
   c = src[at]
@@ -98,17 +100,17 @@ private fn flac_mask_number: mask_signature
   guard count == channels
   mask = value
 
-private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
+private fn comment_layout(src, edit pos, stop channels, edit mask)
   let candidate
-  item = flac_string(src, edit pos, stop)?
+  item = string(src, edit pos, stop)?
   drop(item)
   guard 4 <= (stop - pos)
   count = read_le32(src, pos)?
   pos += 4
   next:
   guard count != 0 else done
-  item = flac_string(src, edit pos, stop)?
-  flac_mask_comment(src, item, pos, channels, candidate) else skip
+  item = string(src, edit pos, stop)?
+  mask_comment src item pos channels candidate else skip
   # FFmpeg joins duplicate comment values with a semicolon; its integer
   # parser therefore sees only the first nonempty mask value.
   guard candidate != 0 else done
@@ -122,10 +124,10 @@ private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
 
 # Call after flac_stream_info. Unknown or malformed optional comment fields
 # leave the codec layout intact. Bound every metadata block against src.
-fn flac_channel_mask(src, channels) -> out
+fn channel_mask(src, channels) -> out
   guard 1 <= channels, channels <= 8
   mask = channels
-  invoke flac_layout_default(mask) ?
+  invoke flac_layout_default mask ?
   n = src.len
   guard 42 <= n
   header = src[4]
@@ -133,21 +135,21 @@ fn flac_channel_mask(src, channels) -> out
   next:
   if !(header & 128)
     read src[edit pos] u8(header)
-    bytes.read(len, src, pos, u24be) ?
+    bytes.read len src pos u24be ?
     pos += 3
     guard len <= (n - pos)
     endPos = pos + len
     guard (header & 127) == 4 else skip
-    flac_comment_layout(.., endPos, channels, mask) -> skip, skip
+    comment_layout .. endPos channels mask -> skip, skip
     skip:
     pos = endPos
     goto next
   return mask
 
 # Read one complete optional VorbisComment payload independently of the file.
-fn flac_stream_layout(src, channels prior) -> mask
+fn stream_layout(src, channels prior) -> mask
   guard 1 <= channels, channels <= 8
   endPos = src.len
   pos, layout = 0, prior
-  flac_comment_layout(.., endPos, channels, layout) either
+  comment_layout .. endPos channels layout either
   mask = layout

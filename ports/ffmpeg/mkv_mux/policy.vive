@@ -8,7 +8,9 @@ arithmetic wrapping
 # Select one of the two stream heads by signed DTS in millisecond ticks.
 # 0 needs more input; 1 video; 2 audio; 3 finished. At equal DTS the lower
 # stream index wins. A ten-second backlog can drain before the other arrives.
-fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) -> action
+namespace mkv
+
+fn next(video audio video_done audio_done video_dts audio_dts newest_dts) -> action
   static for field in [video, audio, video_done, audio_done]
     guard field <= 1
   v = video_dts ^ 0x8000000000000000
@@ -38,12 +40,12 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) ->
 
 # Choose when to open a Cluster, using the same time/size thresholds as the
 # normal Matroska profile. Signed 16-bit PTS representability wins over both.
-fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh next_base
+fn cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh next_base
   static for field in [active, key_video, seekable]
     guard field <= 1
   guard base <= 0x7fffffffffffffff
   guard active != 0 else start
-  mkv_relative(.., delta) else start
+  relative .. delta else start
   if seekable == 1
     limit, time_limit = 5242880, 5000
     goto test
@@ -57,17 +59,13 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   keep:
   return 0, base
   start:
-  if pts > 0x7fffffffffffffff
-    candidate = 0
-    goto validate
-  candidate = pts
-  validate:
-  first_delta = mkv_relative(pts, candidate)?
+  candidate = if pts > 0x7fffffffffffffff then 0 else pts
+  first_delta = relative(pts, candidate)?
   return 1, candidate
 
 # End timestamp in the current output time base. Negative starts are valid,
 # but never contribute a wrapped positive duration.
-fn mkv_end_tick(prior pts duration) -> result
+fn end_tick(prior pts duration) -> result
   limit = 0x7fffffffffffffff
   guard prior <= limit, duration <= limit
   if pts > limit
@@ -76,25 +74,25 @@ fn mkv_end_tick(prior pts duration) -> result
     guard duration <= limit - pts
   return max(prior, pts + duration)
 
-fn mkv_segment_patch(edit dst:mutbytes, size) -> written
+fn segment_patch(edit dst:mutbytes, size) -> written
   guard size < 0xffffffffffffff
   cursor, width = 0, 8
-  invoke ebml_put_vint(dst, cursor, width, size) ?
+  invoke ebml_put_vint dst cursor width size ?
   written = cursor
 
-fn mkv_duration_patch(edit dst:mutbytes, ticks) -> written
+fn duration_patch(edit dst:mutbytes, ticks) -> written
   cursor, id = 0, 0x4489
-  invoke ebml_put_float(dst, cursor, id, ticks) ?
+  invoke ebml_put_float dst cursor id ticks ?
   written = cursor
 
 # A positive global hint takes precedence over the longest selected track.
-fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks
-  global_us = mkv_tag_microseconds(global_text)?
+fn duration_hint(global_text video_text audio_text:bytes) -> known ticks
+  global_us = tag_microseconds(global_text)?
   if 0 < global_us
     use = global_us
     goto scale
-  video_us = mkv_tag_microseconds(video_text)?
-  audio_us = mkv_tag_microseconds(audio_text)?
+  video_us = tag_microseconds(video_text)?
+  audio_us = tag_microseconds(audio_text)?
   if video_us < audio_us
     use = audio_us
     goto scale
@@ -108,4 +106,4 @@ fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks
     return
   return 0, 0
 
-fn mkv_clock() -> denom = 1000
+fn clock() -> denom = 1000

@@ -11,7 +11,9 @@ places src:bytes
 
 arithmetic wrapping
 
-private fn json_hex4(src, at) -> unit
+namespace json
+
+private fn hex4(src, at) -> unit
   end = at + 4
   pos, value = at, 0
   repeat
@@ -22,15 +24,14 @@ private fn json_hex4(src, at) -> unit
       digit = ch - 97
       guard digit < 6
       digit += 10
-    value <<= 4
-    value |= digit
+    value = value << 4 | digit
     pos += 1
   until pos >= end
   unit = value
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
-private fn json_unicode(src, at) -> next scalar
-  first = json_hex4(src, at)?
+private fn unicode(src, at) -> next scalar
+  first = hex4(src, at)?
   pos = at + 4
   high = first - 0xd800
   if high >= 0x400
@@ -39,7 +40,7 @@ private fn json_unicode(src, at) -> next scalar
     goto done
   guard src.u16be[pos] == 0x5c75
   pos += 2
-  second = json_hex4(src, pos)?
+  second = hex4(src, pos)?
   low = second - 0xdc00
   guard low < 0x400
   high <<= 10
@@ -51,7 +52,7 @@ private fn json_unicode(src, at) -> next scalar
 
 arithmetic checked
 
-private fn json_utf8_write(dst:mutbytes, at point) -> next
+private fn utf8_write(dst:mutbytes, at point) -> next
   if point < 128
     dst[at] = point
     return at +% 1
@@ -68,8 +69,7 @@ private fn json_utf8_write(dst:mutbytes, at point) -> next
   tail:
   pos -%= 1
   if pos != at
-    tail = bits & 63 | 128
-    dst[pos] = tail
+    dst[pos] = bits & 63 | 128
     bits >>= 6
     goto tail
   bits |= prefix
@@ -79,10 +79,9 @@ private fn json_utf8_write(dst:mutbytes, at point) -> next
 arithmetic wrapping
 
 # The enclosing document has already checked the raw input's UTF-8.
-fn json_string(src, start, edit dst:mutbytes) -> next width
+fn string(src, start, edit dst:mutbytes) -> next width
   let end point
-  ch = src[start]
-  guard ch == 34
+  guard src[start] == 34
   at = start + 1
   out = 0
   read:
@@ -93,15 +92,14 @@ fn json_string(src, start, edit dst:mutbytes) -> next width
     read src[edit at] u8(ch)
     guard !(ch in [34, 47, 92]) else write
     if ch != 117
-      index = ch - 98
-      invoke json_control_escape(index) ?
+      index = json_control_escape[ch - 98]
       guard 0 < index
       ch = index
       write:
       write dst[edit out] u8(ch)
       goto read
-    end, point = json_unicode(src, at)?
-    after = json_utf8_write(dst, out, point)?
+    end, point = unicode(src, at)?
+    after = utf8_write(dst, out, point)?
     at, out = end, after
     drop end, point, after
     goto read

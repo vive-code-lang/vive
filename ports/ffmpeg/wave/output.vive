@@ -4,7 +4,7 @@ import ../wav_wide_mux.vive
 fn wav_cli_header(edit dst:mutbytes, mode tag channels rate bits mask size:word) -> written:word
   if mask == 0xffffffffffffffff
     layout = channels -% 1
-    invoke wav_default_mask(layout) ?
+    invoke wav_default_mask layout ?
     goto selected
   layout = mask
   selected:

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.242",
-  "contract_revision": 254,
+  "edition": "0.1-draft.250",
+  "contract_revision": 262,
   "passed": true,
-  "git_base": "ef4852be139198622b706dc971ff205f0f1d4eec",
-  "reviewed_core_revision": "ef4852be139198622b706dc971ff205f0f1d4eec",
+  "git_base": "206ecef573dd86fe04b448b4b9b5da53df6f8e89",
+  "reviewed_core_revision": "206ecef573dd86fe04b448b4b9b5da53df6f8e89",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -252,7 +252,10 @@
     "core/bench/vector-dedup-by/shared-owners.vive",
     "core/bench/vector-dedup-by/rejected-shared-resident.vive",
     "surface/tests/resources/buffered-writer/uncertainty/custody-provider.vive",
-    "core/tests/integration/source_forms/frame_places.vive"
+    "core/tests/integration/source_forms/frame_places.vive",
+    "surface/tests/readonly-effects/generic-swap/readonly.vive",
+    "surface/tests/readonly-effects/generic-swap/edit.vive",
+    "surface/tests/readonly-effects/generic-swap/Core.vive"
   ],
   "fixtures": [
     {
@@ -1734,6 +1737,24 @@
     {
       "id": "surface-frame-places",
       "profile": "surface-physical-frame",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "logical-generic-readonly-swap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "logical-generic-edit-swap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "logical-generic-core-swap",
+      "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
     }

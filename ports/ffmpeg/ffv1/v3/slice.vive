@@ -13,7 +13,7 @@ arithmetic wrapping
 # is derived in words 10..13, never taken from an unchecked packet offset.
 fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit header:mutbytes, write width height)
   zero, size, fill = 0, 32, 128
-  invoke ffv3_fill(state, zero, size, fill) ?
+  invoke ffv3_fill state zero size fill ?
   alpha = cfg.u32le[32]
   off = 0
   while off != 40
@@ -37,10 +37,8 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
     tmp = header.u32le[index]
     guard tmp < n
   if alpha != 0
-    tmp = header.u32le[24]
-    guard tmp < n
-  tmp = header.u32le[28]
-  guard tmp <= 3
+    guard header.u32le[24] < n
+  guard header.u32le[28] <= 3
   static for field in [width, height]
     guard field <= 0x7fffffff
   static for (source, target, value, field) in [(width, sx, x, nx), (height, sy, y, ny), (width, sw, w, nx), (height, sh, h, ny)]
@@ -53,30 +51,32 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
 
 # The first slice begins with a key bit at fixed probability 128 even when
 # the subsequent header and residuals use a custom transition table.
-fn ffv3_key(src, edit dst rc, write key) -> actual
+namespace ffv3
+
+fn key(src, edit dst rc, write key) -> actual
   let v
   p = 128
   if write == 0
-    invoke ffv3_get_prob(src, rc, p, v) ?
+    invoke ffv3_get_prob src rc p v ?
     return v
-  invoke ffv3_put_prob(dst, rc, p, key) ?
+  invoke ffv3_put_prob dst rc p key ?
   actual = key
 
 # The RAC decoder reads one byte beyond the last encoded byte. Version 3
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
-fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
+fn body_start(src, edit dst rc, cfg, write) -> pos
   if cfg.u32le[8] != 0
     return 0
   micro = cfg.u32le[4]
-  select.le(term, micro, 1, 0, 1)
+  select.le term micro 1 0 1
   if write != 0
-    invoke ffv3_finish(dst, rc, term, at) ?
+    invoke ffv3_finish dst rc term at ?
     pos = at << 3
     return
   if term != 0
     prob = 129
-    invoke ffv3_get_prob(src, rc, prob, _) ?
+    invoke ffv3_get_prob src rc prob _ ?
   at = rc.u32le[8]
   guard 1 <= at
   at -= 1
@@ -84,16 +84,15 @@ fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
 
 arithmetic checked
 
-fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
+fn body_end(src, edit dst rc, cfg, write bits payload) -> size
   if cfg.u32le[8] != 0
     if write != 0
       term = 1
-      invoke ffv3_finish(dst, rc, term, used) ?
+      invoke ffv3_finish dst rc term used ?
       return used
     prob = 129
-    invoke ffv3_get_prob(src, rc, prob, _) ?
-    at = rc.u32le[8]
-    guard at == (payload +% 1)
+    invoke ffv3_get_prob src rc prob _ ?
+    guard rc.u32le[8] == (payload +% 1)
     guard rc.u32le[20] == 0
     return payload
   used = bits +% 7 >> 3
@@ -102,9 +101,7 @@ fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
   rem = bits & 7
   guard rem != 0 else written
   octet = src[used -% 1]
-  mask = 1
-  mask <<%= 8 -% rem
-  mask -%= 1
+  mask = (1 <<% (8 -% rem)) -% 1
   octet &= mask
   guard octet == 0
   written:

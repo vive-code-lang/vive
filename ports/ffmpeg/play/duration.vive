@@ -4,8 +4,10 @@ arithmetic wrapping
 
 # Integer duration option. FFmpeg keeps at most six fractional digits, and
 # supports seconds, milliseconds, microseconds, MM:SS or HH:MM:SS.
-private fn play_digits(src:bytes, edit pos, stop, edit value digits)
-  value, digits = 0, 0
+namespace play
+
+private fn digits(src:bytes, edit pos, stop, edit value digits)
+  digits = value = 0
   scan:
   guard pos < stop else done
   byte = src[pos]
@@ -20,29 +22,27 @@ private fn play_digits(src:bytes, edit pos, stop, edit value digits)
   done:
   guard 0 < digits
 
-fn play_duration(src:bytes) -> micros
+fn duration(src:bytes) -> micros
   stop = src.len
-  pos, first, digits = 0, 0, 0
-  play_digits(src, edit pos, stop, edit first, edit digits)?
+  digits = first = pos = 0
+  digits(src, edit pos, stop, edit first, edit digits)?
   whole = first
   guard pos < stop else fraction
-  byte = src[pos]
-  guard byte == 58 else fraction
+  guard src[pos] == 58 else fraction
   guard digits <= 4
   pos += 1
   second = 0
-  play_digits(src, edit pos, stop, edit second, edit digits)?
+  digits(src, edit pos, stop, edit second, edit digits)?
   guard digits <= 2, second <= 59
   if pos < stop
-    byte = src[pos]
-    guard byte != 58 else hours
+    guard src[pos] != 58 else hours
   guard first <= 59
   whole = first * 60 + second
   goto fraction
   hours:
   pos += 1
   third = 0
-  play_digits(src, edit pos, stop, edit third, edit digits)?
+  digits(src, edit pos, stop, edit third, edit digits)?
   guard digits <= 2, third <= 59
   whole = first * 3600
   second *= 60
@@ -50,8 +50,7 @@ fn play_duration(src:bytes) -> micros
   fraction:
   part, factor = 0, 100000
   guard pos < stop else suffix
-  byte = src[pos]
-  guard byte == 46 else suffix
+  guard src[pos] == 46 else suffix
   pos += 1
   fraction_digits:
   guard pos < stop else suffix
@@ -73,8 +72,7 @@ fn play_duration(src:bytes) -> micros
       guard byte == 117
       unit, part = 1, 0
       last_s:
-      byte = src[pos]
-      guard byte == 115
+      guard src[pos] == 115
       pos += 1
     guard pos == stop
   room = 0x7fffffffffffffff - part

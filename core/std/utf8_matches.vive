@@ -11,13 +11,13 @@ places pat text:ref<Utf8String>
 
 private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat, val reverse) -> iter
   let size width key, hay:Utf8Str@text, pattern:Utf8Str@pat
-  invoke utf8_str_len(text, view, size) ?
-  invoke utf8_str_pattern_key(pat, needle, width, key) ?
-  invoke utf8_str_get(text, view, 0, size, hay) ?
+  invoke utf8_str_len text view size ?
+  invoke utf8_str_pattern_key pat needle width key ?
+  invoke utf8_str_get text view 0 size hay ?
   if try invoke utf8_str_get(pat, needle, 0, width, pattern)
-    select.eq(pos, reverse, 0, 0, size)
+    select.eq pos reverse 0 0 size
     direction = reverse
-    pack(iter, ..)
+    pack iter ..
     return
   drop(hay)
   fail
@@ -25,7 +25,7 @@ private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle
 signature str_signature(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat) -> iter
 static for (kind, value) in [(match, 0), (rmatch, 1)]
   fn utf8_str_{kind}_indices: str_signature
-    open_matches(text, view, pat, needle, value, iter)?
+    open_matches text view pat needle value iter?
 
 static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
   fn utf8_str_{kind}: str_signature
@@ -33,36 +33,38 @@ static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
 
 # Nonempty matches advance past the whole match. Empty matches visit every
 # scalar boundary once, including the final boundary of an empty string.
-fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
+namespace utf8
+
+fn match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary
   with edit iter as ..
     guard direction != 2 else exhausted
     if width != 0
       if width == 1
-        invoke utf8_str_take_ascii_match(text, hay, key, direction, relative, item) -> position, exhausted
+        invoke utf8_str_take_ascii_match text hay key direction relative item -> position, exhausted
       guard width >= 3, width <= 8 else literal
-      utf8_str_short_edge(text, hay, .., direction, relative) -> matched, literal
+      str_short_edge text hay .. direction relative -> matched, literal
       literal:
       if direction == 0
-        utf8_str_find(text, hay, pat, pattern, relative) -> matched, exhausted
-      utf8_str_rfind(text, hay, pat, pattern, relative) -> matched, exhausted
+        utf8_str_find text hay pat pattern relative -> matched, exhausted
+      utf8_str_rfind text hay pat pattern relative -> matched, exhausted
       matched:
       stop = relative +% width
-      invoke utf8_str_take_range(text, hay, relative, stop, direction, item) else exhausted
+      invoke utf8_str_take_range text hay relative stop direction item else exhausted
       position:
-      select.eq(base, direction, 0, pos, 0)
+      select.eq base direction 0 pos 0
       start = base +% relative
       base = start +% width
-      select.eq(pos, direction, 0, base, pos)
+      select.eq pos direction 0 base pos
       goto ready
-    start, stop = pos, pos
-    invoke utf8_str_step_boundary(text, hay, pos, direction, boundary) else final
+    stop = start = pos
+    invoke utf8_str_step_boundary text hay pos direction boundary else final
     pos = boundary
     goto emit
     final:
     direction = 2
     emit:
-    invoke utf8_str_get(text, hay, start, stop, item) else exhausted
+    invoke utf8_str_get text hay start stop item else exhausted
     ready:
     index = start
     return
@@ -70,5 +72,5 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
     direction = 2
     fail
 
-fn utf8_matches_next(edit text pat, edit iter) -> item:Utf8Str@text
-  utf8_match_indices_next(..) ?
+fn matches_next(edit text pat, edit iter) -> item:Utf8Str@text
+  match_indices_next .. ?

@@ -8,15 +8,15 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from bsf.annexb_controls import actual_config, archive, registration, relink
+from bsf.annexb_controls import actual_config, archive, registration, relink, refuse_abandoned_resources
 from bsf.hevc_annexb.check import send, unit, units
 
 CHANGES = {
-    "length_width": ("wire.vive", "add length length 1", "add length length 0"),
-    "start_code": ("../nal_framing.vive", "bytes.write dst 0 u32be 1", "bytes.write dst 0 u32be 2"),
-    "irap_insertion": ("wire.vive", "candidate: call irap kind -> insert check_ps", "candidate: call irap kind -> grow check_ps"),
-    "earlier_parameter_set": ("wire.vive", "found: set seen prior", "found: set seen 0"),
-    "prefix_sei_array": ("wire.vive", "sei: eq kind 39", "sei: eq kind 38"),
+    "length_width": ("wire.vive", "length += 1", "length += 0"),
+    "start_code": ("../nal_framing.vive", "dst.u32be[0] = 1", "dst.u32be[0] = 2"),
+    "irap_insertion": ("wire.vive", "irap(kind) -> insert, check_ps", "irap(kind) -> grow, check_ps"),
+    "earlier_parameter_set": ("wire.vive", "return prior", "return 0"),
+    "prefix_sei_array": ("wire.vive", "kind != 39, kind != 40", "kind != 38, kind != 40"),
 }
 
 
@@ -47,7 +47,7 @@ def grade(build, source, core, film, work, local):
         pkg.mkdir(parents=True, exist_ok=True)
         for item in ("build.py","filter.vive","wire.vive","hevc_annexb_adapter.h","hevc_annexb_vive.h"):
             shutil.copyfile(source/item, pkg/item)
-        for item in ("annexb_build.py","nal_framing.vive"):
+        for item in ("annexb_build.py","nal_framing.vive","annexb_filter.vive"):
             shutil.copyfile(source.parent/item, pkg.parent/item)
         std = scratch/"src/core/std"
         std.parent.mkdir(exist_ok=True)
@@ -81,14 +81,8 @@ def grade(build, source, core, film, work, local):
                       for exe in (original/"client",scratch/"client")]
             assert traces[0]!=traces[1],label
             results[label]=dict(stock=traces[0].decode(),changed=traces[1].decode())
-    ownership = (("abandoned_config","hevc_annexb_install","refuse: call discard_header header -> failed failed","refuse: jump failed"),
-                 ("abandoned_output","hevc_annexb_filter","failed: call release_output out -> discard_in discard_in","failed: jump discard_in"))
-    for label, name, old, new in ownership:
-        path = work/(label+".vive")
-        path.write_text(changed(source/"filter.vive", old, new))
-        refusal = subprocess.run([native,"export",path,name,"vive_refusal","--trust-foreign-module",path],capture_output=True)
-        assert refusal.returncode and not refusal.stdout, (label,refusal.stderr)
-        results[label] = refusal.stderr.decode()
+    failures = refuse_abandoned_resources(source, work, native, "hevc")
+    results.update({f"abandoned_{kind}": message for kind, message in failures.items()})
     return results
 
 

@@ -11,11 +11,11 @@ fn word_byte_window(edit words, val logical first count) -> view
   initialized = words.len
   needed = logical >> 3
   tail = logical & 7
-  select.eq(extra, tail, 0, 0, 1)
+  select.eq extra tail 0 0 1
   needed +%= extra
   guard needed <= initialized, first <= logical, count <= (logical -% first)
   start, size = first, count
-  pack(view, start, size)
+  pack view start size
 
 fn word_byte_window_len(words, edit view) -> size
   with edit view as ..
@@ -23,26 +23,28 @@ fn word_byte_window_len(words, edit view) -> size
 
 # The child remains anchored to the original slice after the parent is dropped.
 fn word_byte_window_sub(words, edit view, val first count) -> child:WordByteWindow@words
-  unpack(view, base, length)
+  unpack view base length
   start, size = base, length
-  pack(view, base, length)
+  pack view base length
   guard first <= size, count <= (size -% first)
   base = start +% first
   length = count
-  pack(child, base, length)
+  pack child base length
 
 private fn window_word(edit words, val slot) -> value
   let cell:ref<word>
-  slice.get(cell, words, slot) ?
-  ref.word(value, cell)
+  slice.get cell words slot ?
+  ref.word value cell
   drop(cell)
 
 # Return up to eight bytes left-aligned in a word. A short read masks the
 # trailing bits, even when the backing buffer retains more initialized data.
-fn word_byte_window_prefix(edit words, edit view, val index width) -> value
-  unpack(view, first, length)
+namespace word_byte_window
+
+fn prefix(edit words, edit view, val index width) -> value
+  unpack view first length
   start, size = first, length
-  pack(view, first, length)
+  pack view first length
   guard width <= 8, index <= size, width <= (size -% index)
   if width == 0
     return 0
@@ -55,30 +57,27 @@ fn word_byte_window_prefix(edit words, edit view, val index width) -> value
   if width > (8 -% skip)
     slot +%= 1
     next = window_word(edit words, slot)?
-    shift = 64 -% shift
-    first_word |= next >>% shift
-  pad = 8 -% width
-  pad <<%= 3
-  value = first_word >>% pad
-  value <<%= pad
+    first_word |= next >>% 64 -% shift
+  pad = 8 -% width <<% 3
+  value = first_word >>% pad <<% pad
 
-fn word_byte_window_get(edit words, edit view, val index) -> byte
-  prefix = word_byte_window_prefix(edit words, edit view, index, 1)?
+fn get(edit words, edit view, val index) -> byte
+  prefix = prefix(edit words, edit view, index, 1)?
   byte = prefix >> 56
 
-fn word_byte_window_read_be64(edit words, edit view, val index) -> value = word_byte_window_prefix(edit words, edit view, index, 8)?
+fn read_be64(edit words, edit view, val index) -> value = prefix(edit words, edit view, index, 8)?
 
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
-fn word_byte_window_words(edit words, edit view) -> head, middle:slice<word>@words, tail
-  unpack(view, ..)
+fn words(edit words, edit view) -> head, middle:slice<word>@words, tail
+  unpack view ..
   base, size = first, count
-  pack(view, ..)
+  pack view ..
   lead = 8 -% (base & 7) & 7
   lead = min(size, lead)
   rest = size -% lead
   n = rest >> 3
   base = base +% lead >> 3
-  slice.open(middle, words, base, n) ?
+  slice.open middle words base n ?
   head = lead
   tail = rest & 7

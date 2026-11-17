@@ -4,27 +4,27 @@ import frame.vive
 # Modes are null, integer bits, boolean, text length, and text byte.
 fn observe(edit doc:ref<TypedDocument>, slot mode index:word) -> out:word
   let field:ref<Field>
-  invoke document_get(doc, slot, field) else absent
+  invoke document_get doc slot field else absent
   if mode != 0
     guard mode != 1 else integer
     guard mode != 2 else boolean
     guard mode != 3 else length
     guard mode == 4 -> byte, release
   on fail goto release
-  invoke read_null(field) ?
+  invoke read_null field ?
   out = 1
   goto read
   integer:
-  invoke read_integer(field, out) ?
+  invoke read_integer field out ?
   goto read
   boolean:
-  invoke read_boolean(field, out) ?
+  invoke read_boolean field out ?
   goto read
   length:
-  invoke text_length(field, out) ?
+  invoke text_length field out ?
   goto read
   byte:
-  invoke text_byte(field, index, out) ?
+  invoke text_byte field index out ?
   read:
   drop(field)
   return

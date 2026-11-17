@@ -5,25 +5,25 @@ places: word
 # The first physical Layer III frame can describe the following audio frames.
 # remaining is the file length measured from this frame's first byte, when
 # seekable=1. A pipe has no known size. Return 0 bytes to skip for ordinary audio.
-fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
+namespace mp3
+
+fn stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   let layer index lsf channels modeExt crc
   guard seekable <= 1
-  size = info.len
-  guard 48 <= size
+  guard 48 <= info.len
   n = src.len
   raw = src.u32be[0]
   layer, index, lsf, channels, modeExt, crc = mpa_codes(raw)?
   guard layer == 3
-  select.eq(spf, lsf, 0, 1152, 576)
-  static for field in [kind, frames, declared, tagged, delay, padding]
-    field = 0
+  select.eq spf lsf 0 1152 576
+  padding = delay = tagged = declared = frames = kind = 0
   # The Xing offset used by the raw demuxer depends on version and channels.
   # It does not add the protection word even in a CRC-protected header.
-  select.eq(at, channels, 1, 17, 32)
+  select.eq at channels 1 17 32
   if lsf != 0
-    select.eq(at, channels, 1, 9, 17)
+    select.eq at channels 1 9 17
   at +%= 4
-  bytes.read(marker, src, at, u32be) else vbri
+  bytes.read marker src at u32be else vbri
   if marker != 0x58696e67
     guard marker == 0x496e666f -> cbr, vbri
   kind = 1
@@ -52,7 +52,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   if flags & 8 != 0
     at +%= 4
     guard at <= n
-  bytes.read(marker, src, at, u32be) else vbri
+  bytes.read marker src at u32be else vbri
   guard !(marker in [0x4c414d45, 0x4c617666]) else lame
   guard marker == 0x4c617663 else vbri
   lame:
@@ -64,14 +64,13 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   padding = raw & 4095
   tagged = 1
   vbri:
-  bytes.read(marker, src, 36, u32be) else totals
+  bytes.read marker src 36 u32be else totals
   guard marker == 0x56425249 else totals
-  raw = src.u16be[40]
-  guard raw == 1 else totals
+  guard src.u16be[40] == 1 else totals
   read src[46] u32be(declared, frames)
   kind = 3
   totals:
-  ahead, discard, duration = 0, 0, 0
+  duration = discard = ahead = 0
   if tagged != 0
     ahead = delay +% 529
   total = frames *% spf
@@ -88,14 +87,14 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   kind = 0
   publish:
   write info[0] u32le(kind, frames, declared, tagged, delay, padding, ahead, spf) u64le(duration, discard)
-  select.eq(skip, kind, 0, 0, n)
+  select.eq skip kind 0 0 n
 
 arithmetic wrapping
 
 # Intersect a decoded frame with the presentation interval. FFmpeg can skip
 # more than a complete 576-sample MPEG-2 frame at the start. The last tag
 # frame count only trims packets that overlap the declared stream's end.
-fn mp3_present(sample count leading firstDiscard lastDiscard) -> offset keep
+fn present(sample count leading firstDiscard lastDiscard) -> offset keep
   guard count <= (0xffffffffffffffff - sample)
   end = sample + count
   start = max(sample, leading)
@@ -109,17 +108,17 @@ fn mp3_present(sample count leading firstDiscard lastDiscard) -> offset keep
 
 # Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every
 # accepted MPEG sample rate divides that clock exactly, including 11,025 Hz.
-fn mp3_clock(samples rate) -> ticks
-  divmod(ratio, remainder, 14112000, rate) ?
+fn clock(samples rate) -> ticks
+  divmod ratio remainder 14112000 rate ?
   guard remainder == 0, 0 < ratio
-  divmod(maximum, remainder, 0xffffffffffffffff, ratio) ?
+  divmod maximum remainder 0xffffffffffffffff ratio ?
   guard samples <= maximum
   ticks = samples * ratio
 
 # The raw MPEG parser keeps its last public packet duration during a rate or
 # version transition. The fourth consecutive new header confirms the change.
 # PCM still carries its actual current rate. No packet payload is inspected.
-fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> shape nextWait active following
+fn parser_clock(packet:bytes, samples rate prior waiting duration tick) -> shape nextWait active following
   guard waiting <= 3
   header = (packet.u32be[0]) & 0xfffe0c00
   wait, frame = waiting, duration
@@ -130,7 +129,7 @@ fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> s
   wait -= 1
   goto advance
   confirmed:
-  clock = mp3_clock(samples, rate)?
+  clock = clock(samples, rate)?
   frame = clock
   advance:
   guard frame <= (0xffffffffffffffff - tick)

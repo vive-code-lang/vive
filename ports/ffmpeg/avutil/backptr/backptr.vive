@@ -10,7 +10,7 @@ places: word
 # share an owner, including when the source count comes from a caller.
 private fn copy_prefix(history:bytes, edit output:mutbytes, count)
   let copied
-  invoke copy_octets(history[0,count], output, copied) ?
+  invoke copy_octets history[0,count] output copied ?
 
 # Periods of one, two or four bytes fit in one repeated 64-bit word.
 private fn fill_words(dst:mutbytes, edit tile)
@@ -49,13 +49,13 @@ fn av_backptr(edit buf:mutbytes, back count) -> written
     tile = buf.u32le[0]
     tile *= 0x0000000100000001
     fill:
-    invoke fill_words(buf[back,count], tile) ?
+    invoke fill_words buf[back,count] tile ?
     goto done
     grow:
     prefix, left = back, count
     while left
       chunk = min(left, prefix)
-      invoke copy_prefix(buf[0,prefix], buf[prefix,chunk], chunk) ?
+      invoke copy_prefix buf[0,prefix] buf[prefix,chunk] chunk ?
       prefix += chunk
       left -= chunk
     done:

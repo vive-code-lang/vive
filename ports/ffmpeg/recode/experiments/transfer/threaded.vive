@@ -4,56 +4,56 @@ places: word
 
 fn producer(mode) -> sent
   let tx:TxFixture, first second:RecodePicture
-  invoke claim_tx(tx) ?
+  invoke claim_tx tx ?
   id, wait = 7, 0
-  invoke fixture_picture(id, first) else fail_tx
-  invoke send_t(tx, first, wait) else fail_first
+  invoke fixture_picture id first else fail_tx
+  invoke send_t tx first wait else fail_first
   id = 18
-  invoke fixture_picture(id, second) else fail_tx
-  invoke send_t(tx, second, wait) -> unexpected, full
+  invoke fixture_picture id second else fail_tx
+  invoke send_t tx second wait -> unexpected, full
   full:
   wait = 1
-  invoke send_t(tx, second, wait) else cancelled
+  invoke send_t tx second wait else cancelled
   n = 2
   goto finish
   cancelled:
-  invoke fixture_cancel(second) else fail_tx
+  invoke fixture_cancel second else fail_tx
   n = 1
   finish:
-  invoke close_t(tx) ?
+  invoke close_t tx ?
   return n
   fail_first:
-  invoke fixture_cancel(first) -> fail_tx, fail_tx
+  invoke fixture_cancel first -> fail_tx, fail_tx
   unexpected:
   fail_tx:
-  invoke close_t(tx) either
+  invoke close_t tx either
   fail
 
 fn consumer(mode) -> received
   let rx:RxFixture, p:RecodePicture, n
-  invoke claim_rx(rx) ?
+  invoke claim_rx rx ?
   if mode != 2
     guard mode == 1 -> cancel, first
-  invoke cancel_rx(rx, p) -> unexpected, empty
+  invoke cancel_rx rx p -> unexpected, empty
   empty:
   return 0
   first:
-  invoke receive_t(rx, p) else bad
-  invoke fixture_inspect_retire(p, n) else bad
+  invoke receive_t rx p else bad
+  invoke fixture_inspect_retire p n else bad
   sum = n
   drop(n)
-  invoke receive_t(rx, p) else bad
-  invoke fixture_inspect_retire(p, n) else bad
+  invoke receive_t rx p else bad
+  invoke fixture_inspect_retire p n else bad
   sum +%= n
-  invoke cancel_rx(rx, p) -> unexpected, ended
+  invoke cancel_rx rx p -> unexpected, ended
   cancel:
-  invoke cancel_rx(rx, p) else failed
-  invoke fixture_inspect_retire(p, sum) ?
+  invoke cancel_rx rx p else failed
+  invoke fixture_inspect_retire p sum ?
   ended:
   return sum
   bad:
-  invoke cancel_rx(rx, p) -> unexpected, failed
+  invoke cancel_rx rx p -> unexpected, failed
   unexpected:
-  invoke fixture_cancel(p) -> failed, failed
+  invoke fixture_cancel p -> failed, failed
   failed:
   fail

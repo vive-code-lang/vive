@@ -6,7 +6,9 @@ arithmetic wrapping
 
 # One byte conveys the channel count without assigning any speakers. The
 # extended representation stores count minus one and a separate stream count.
-fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consumed known
+namespace wv_channel
+
+fn fields(data:bytes, base size previous) -> channels speakers consumed known
   available = data.len
   guard base <= available
   available -= base
@@ -26,7 +28,7 @@ fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consum
   start = 3
   mask:
   width = size - start
-  n, level = 0, 0
+  level = n = 0
   read_mask:
   guard n != width else done
   top = start + n + base
@@ -41,6 +43,6 @@ fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consum
   done:
   return count, mask, used, recognized
 
-fn wv_channel_info(data:bytes, previous) -> channels speakers consumed known
+fn info(data:bytes, previous) -> channels speakers consumed known
   size = data.len
-  channels, speakers, consumed, known = wv_channel_fields(data, 0, size, previous)?
+  channels, speakers, consumed, known = fields(data, 0, size, previous)?

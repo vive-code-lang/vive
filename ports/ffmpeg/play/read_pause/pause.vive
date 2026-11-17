@@ -28,18 +28,18 @@ extern c delay(frame) = vive_ffplay_pause_delay
 # change it while av_read_pause waits for a response from the remote server.
 fn play_read_pause(frame current previous) -> defer
   guard current != previous else wait_policy
-  remember(..) either
-  paused(..) else resume
-  pause(..) -> wait_policy, wait_policy
+  remember .. either
+  paused .. else resume
+  pause .. -> wait_policy, wait_policy
   resume:
-  play(..) -> wait_policy, wait_policy
+  play .. -> wait_policy, wait_policy
   wait_policy:
-  can_wait(..) else read
-  rtsp(..) -> sleep, url
+  can_wait .. else read
+  rtsp .. -> sleep, url
   url:
-  mmsh(..) -> sleep, read
+  mmsh .. -> sleep, read
   sleep:
-  delay(..) either
+  delay .. either
   return 1
   read:
   defer = 0

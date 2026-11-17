@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+import tiled_slice.vive
 import tiles.vive
 
 places: word
@@ -10,8 +11,7 @@ places dst:mutbytes
 signature read_signature(src, edit at, step) -> a b c d
 
 private fn write_rgb4(dst, edit at, step a b c d)
-  lo = b <<% 24 ^ a
-  lo ^= c <<% 48
+  lo = b <<% 24 ^ a ^ (c <<% 48)
   hi = c >> 16
   hi ^= d <<% 8
   write dst[0] u64le(lo) u32le(hi)
@@ -21,16 +21,7 @@ private fn write_rgb4(dst, edit at, step a b c d)
 signature square8_1_signature(src, edit dst, s0 d0 srcStep colStep dstStep)
 
 # Name the sixteen pixels by input row and column; emit one column per output row.
-private fn square4_3: square8_1_signature
-  let p00 p01 p02 p03 p10 p11 p12 p13
-  let p20 p21 p22 p23 p30 p31 p32 p33
-  let s d step
-  last = 3
-  s, d, step = transpose_tile_origin(s0, d0, colStep, dstStep, last)?
-  static for (source, target, value, field) in [(p00, p01, p02, p03), (p10, p11, p12, p13), (p20, p21, p22, p23), (p30, p31, p32, p33)]
-    source, target, value, field = transpose_read_rgb4(src, edit s, srcStep)?
-  static for (source, target, value, field) in [(p00, p10, p20, p30), (p01, p11, p21, p31), (p02, p12, p22, p32), (p03, p13, p23, p33)]
-    invoke write_rgb4(dst[d,12], d, step, source, target, value, field) ?
+instantiate Rgb24Tile(true)
 
 private fn write_rgba_row(dst, a b c d)
   write dst[0] u64le(a, b, c, d)
@@ -55,8 +46,8 @@ private fn rgba_pair_rows: square8_1_signature
   shift, mask = 32, 0xffffffff
   static for (source, target) in [(r0, r1), (r2, r3), (r4, r5), (r6, r7)]
     transpose_pair(edit source, edit target, shift, mask)?
-  invoke write_rgba_row(dst[d,32], r0, r2, r4, r6) ?
-  invoke write_rgba_row(dst[next,32], r1, r3, r5, r7) ?
+  invoke write_rgba_row dst[d,32] r0 r2 r4 r6 ?
+  invoke write_rgba_row dst[next,32] r1 r3 r5 r7 ?
 
 private fn rgba_tile: square8_1_signature
   s, d = s0, d0
@@ -75,89 +66,4 @@ private fn rgba_tile: square8_1_signature
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
 fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
-  guard 0 < width, 0 < height
-  static for field in [width, height]
-    guard field <= 0x7fffffff
-  guard first <= end, end <= width, dir <= 3, srcNeg <= 1, dstNeg <= 1
-  static for field in [srcPitch, dstPitch]
-    guard field <= 0x80000000
-  guard !(unit in [6, 8, 12, 16]) else shape
-  guard unit in 1..5
-  shape:
-  row = width * unit
-  guard row <= srcPitch
-  span = (height - 1) * srcPitch + row
-  sourceLen = src.len
-  guard span <= sourceLen
-  row = height * unit
-  guard row <= dstPitch
-  count = end - first
-  guard count != 0 else finish
-  span = (count - 1) * dstPitch + row
-  targetLen = dst.len
-  guard span <= targetLen
-  if dir & 1 ^ srcNeg == 0
-    srcBase, srcStep = 0, srcPitch
-    goto columns
-  srcBase = (height - 1) * srcPitch
-  srcStep = 0 - srcPitch
-  columns:
-  if dir & 2 == 0
-    colBase = first * unit
-    colStep = unit
-    goto output
-  colBase = (width - 1 - first) * unit
-  colStep = 0 - unit
-  output:
-  if dstNeg == 0
-    dstBase, dstStep = 0, dstPitch
-    goto begin
-  dstBase = (count - 1) * dstPitch
-  dstStep = 0 - dstPitch
-  begin:
-  if unit != 1
-    guard !(unit in [2, 3]) else small_tile
-  tile = 8
-  goto begin_tiles
-  small_tile:
-  tile = 4
-  begin_tiles:
-  yt = first
-  while yt < end
-    ye = yt + tile
-    ye = min(end, ye)
-    xt = 0
-    while xt < height
-      xe = xt + tile
-      xe = min(height, xe)
-      sourceRow = srcBase + xt * srcStep + colBase
-      targetRow = dstBase + xt * unit
-      guard xe - xt == tile, ye - yt == tile else rows_start
-      if unit == 1
-        transpose_square8_1(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-        goto next_cols
-      if unit == 2
-        transpose_square4_2(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-        goto next_cols
-      if unit == 3
-        square4_3(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-        goto next_cols
-      guard unit == 4 else rows_start
-      rgba_tile(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-      goto next_cols
-      rows_start:
-      y = yt
-      while y < ye
-        x = xe - xt
-        transpose_pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-        sourceRow += colStep
-        targetRow += dstStep
-        y += 1
-      next_cols:
-      xt = xe
-    advance = ye - yt
-    colBase += advance * colStep
-    dstBase += advance * dstStep
-    yt = ye
-  finish:
-  written = count * row
+  expand TraverseTiles(false, true, false, tile, transpose_pack_row, rgba_tile)

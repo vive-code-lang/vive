@@ -9,7 +9,9 @@ places src:bytes
 arithmetic wrapping
 
 # RFC 9639 sections 8 and 9. Byte and bit positions are relative to src.
-private fn flac_uint(src, edit pos, octets) -> value
+namespace flac
+
+private fn uint(src, edit pos, octets) -> value
   at, left, acc = pos, octets, 0
   repeat
     raw = src[at]
@@ -21,17 +23,16 @@ private fn flac_uint(src, edit pos, octets) -> value
   pos, value = at, acc
 
 # Read the independently bounded 42-byte magic and mandatory first STREAMINFO.
-fn flac_stream_fields(src) -> channels rate bps maxBlock header
+fn stream_fields(src) -> channels rate bps maxBlock header
   let minBlock bound minFrame maxFrame
-  n = src.len
-  guard 42 <= n
+  guard 42 <= src.len
   at = 0
   raw = read_le32(src, at)?
   guard raw == 0x43614c66
   firstHeader = src[4]
   guard (firstHeader & 127) == 0
   p, width = 5, 3
-  len = flac_uint(src, edit p, width)?
+  len = uint(src, edit p, width)?
   guard len == 34
   drop(len)
   # STREAMINFO's sample rate, channel count and depth straddle byte boundaries.
@@ -57,11 +58,10 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header
   return ch, hz, bits, bound, firstHeader
 
 # This entry checks all metadata boundaries before publishing the four words.
-fn flac_stream_info(src, edit info:mutbytes) -> out
+fn stream_info(src, edit info:mutbytes) -> out
   let maxBlock rate channels bps
-  n = info.len
-  guard 16 <= n
-  channels, rate, bps, maxBlock, header = flac_stream_fields(src)?
+  guard 16 <= info.len
+  channels, rate, bps, maxBlock, header = stream_fields(src)?
   n = src.len
   p = 42
   metadata:
@@ -70,7 +70,7 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
     kind = header & 127
     guard 0 < kind, kind < 127
     width = 3
-    len = flac_uint(src, edit p, width)?
+    len = uint(src, edit p, width)?
     guard len <= (n - p)
     p += len
     drop(len)
@@ -82,38 +82,37 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
 
 # After flac_stream_info admits the stream, read its 36-bit sample count.
 # Encoders that cannot determine the total use zero.
-fn flac_total_samples(src) -> out
+fn total_samples(src) -> out
   pos, width = 172, 36
   out = bits_read(src, edit pos, width)?
 
 # Advance a CRC remainder by one byte using the RFC polynomial.
-private fn flac_remainder(edit state, top mask polynomial)
+private fn remainder(edit state, top mask polynomial)
   count = 8
   repeat
     carry = state & top
-    state <<= 1
-    state &= mask
+    state = state << 1 & mask
     if carry != 0
       state ^= polynomial
     count -= 1
   until !count
 
-private fn flac_crc8_entry(edit value)
-  tabulate(u8, 256)
+private fn crc8_entry(edit value)
+  tabulate u8 256
   top, mask, polynomial = 128, 255, 0x07
-  flac_remainder(value, ..) else failed
+  remainder value .. else failed
   return
   failed:
   fail
 
 
-fn flac_crc8(src, start stop) -> out
+fn crc8(src, start stop) -> out
   n = src.len
   guard start <= stop, stop <= n
   p, acc = start, 0
   while p != stop
     acc ^= src[p]
-    flac_crc8_entry(edit acc)?
+    crc8_entry(edit acc)?
     p += 1
   out = acc
 
@@ -121,20 +120,20 @@ arithmetic checked
 
 # The high bits select how many more zero bytes follow after this byte.
 # One checked table covers all eight positions in a slicing-by-eight update.
-private fn flac_crc16_slice(edit value)
-  tabulate(u16, 2048)
+private fn crc16_slice(edit value)
+  tabulate u16 2048
   count = value >> 8
   value &= 255
   value <<%= 8
   top, mask, polynomial = 32768, 65535, 0x8005
   next:
-  flac_remainder(edit value, top, mask, polynomial)?
+  remainder(edit value, top, mask, polynomial)?
   if count != 0
     count -%= 1
     goto next
 
 # The previous result can seed the next nonoverlapping chunk of a frame.
-fn flac_crc16(src, start stop seed) -> out
+fn crc16(src, start stop seed) -> out
   guard seed <= 65535
   n = src.len
   guard start <= stop, stop <= n
@@ -142,44 +141,43 @@ fn flac_crc16(src, start stop seed) -> out
   while (stop -% p) >= 8
     read src[edit p] u8(octet)
     lane7 = (acc >> 8 ^ octet) +% 0x700
-    flac_crc16_slice(edit lane7)?
+    crc16_slice(edit lane7)?
     read src[edit p] u8(octet)
     lane6 = (acc & 255 ^ octet) +% 0x600
-    flac_crc16_slice(edit lane6)?
+    crc16_slice(edit lane6)?
     read src[edit p] u8(lane5)
     lane5 +%= 0x500
-    flac_crc16_slice(edit lane5)?
+    crc16_slice(edit lane5)?
     read src[edit p] u8(lane4)
     lane4 +%= 0x400
-    flac_crc16_slice(edit lane4)?
+    crc16_slice(edit lane4)?
     read src[edit p] u8(lane3)
     lane3 +%= 0x300
-    flac_crc16_slice(edit lane3)?
+    crc16_slice(edit lane3)?
     read src[edit p] u8(lane2)
     lane2 +%= 0x200
-    flac_crc16_slice(edit lane2)?
+    crc16_slice(edit lane2)?
     read src[edit p] u8(lane1)
     lane1 +%= 0x100
-    flac_crc16_slice(edit lane1)?
+    crc16_slice(edit lane1)?
     read src[edit p] u8(lane0)
-    flac_crc16_slice(edit lane0)?
+    crc16_slice(edit lane0)?
     acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
   next:
   if p != stop
     octet = src[p]
     lane7 = acc >> 8 ^ octet
-    flac_crc16_slice(edit lane7)?
-    acc <<%= 8
-    acc = acc & 65535 ^ lane7
+    crc16_slice(edit lane7)?
+    acc = acc <<% 8 & 65535 ^ lane7
     p +%= 1
     goto next
   out = acc
 
-fn flac_frame_footer(src, start footer) -> out
+fn frame_footer(src, start footer) -> out
   pos, width = footer, 2
-  stored = flac_uint(src, edit pos, width)?
+  stored = uint(src, edit pos, width)?
   seed = 0
-  crc = flac_crc16(src, start, footer, seed)?
+  crc = crc16(src, start, footer, seed)?
   guard crc == stored
   out = pos
 
@@ -189,7 +187,7 @@ private table flac_number_min u32
   0 0 128 2048 65536 2097152 67108864 2147483648
 end
 
-private fn flac_number(src, edit pos) -> value
+private fn number(src, edit pos) -> value
   cur = pos
   read src[edit cur] u8(first)
   if first < 128
@@ -216,8 +214,7 @@ private fn flac_number(src, edit pos) -> value
     left -%= 1
   until !left
   limit = count
-  invoke flac_number_min(limit) ?
-  guard limit <= raw
+  guard flac_number_min[limit] <= raw
   done:
   pos, value = cur, raw
 
@@ -229,28 +226,27 @@ private table flac_rate_code u32
   0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
 end
 
-private fn flac_block_size(src, edit pos, code) -> samples
+private fn block_size(src, edit pos, code) -> samples
   guard 0 < code
   if code != 6
     guard code != 7 else extra_word
-    count = code
-    invoke flac_block_code(count) ?
+    count = flac_block_code[code]
     goto done
   width = 1
   goto extra
   extra_word:
   width = 2
   extra:
-  count = flac_uint(src, edit pos, width)?
+  count = uint(src, edit pos, width)?
   count +%= 1
   done:
   samples = count
 
-private fn flac_check_rate(src, edit pos, code rate)
+private fn check_rate(src, edit pos, code rate)
   if code != 0
     if code < 12
       actual = code
-      invoke flac_rate_code(actual) ?
+      invoke flac_rate_code actual ?
       goto match
     if code == 12
       width, scale = 1, 1000
@@ -263,7 +259,7 @@ private fn flac_check_rate(src, edit pos, code rate)
     word:
     width = 2
     extra:
-    actual = flac_uint(src, edit pos, width)?
+    actual = uint(src, edit pos, width)?
     actual *%= scale
     match:
     guard actual == rate
@@ -275,10 +271,10 @@ end
 
 # This scalar form lets the packet decoder validate before it touches PCM.
 # Number is a frame number for fixed blocks, or a sample number otherwise.
-fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assignment strategy number first
+fn parse_frame_header(src, start channels rate bps maxBlock) -> block assignment strategy number first
   guard 1 <= rate, rate <= 0xfffff, 4 <= bps, bps <= 32, 16 <= maxBlock, maxBlock <= 65535
   pos, width = start, 2
-  raw = flac_uint(src, edit pos, width)?
+  raw = uint(src, edit pos, width)?
   variable = raw & 1
   code = raw >> 1
   guard code == 0x7ffc
@@ -290,7 +286,7 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
   guard depth & 1 == 0
   if depth
     depth >>= 1
-    invoke flac_depth_code(depth) ?
+    invoke flac_depth_code depth ?
     guard depth == bps
   mode = raw >> 4
   if mode < 8
@@ -298,26 +294,24 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
     goto coded_number
   guard channels == 2, mode <= 10
   coded_number:
-  num = flac_number(src, edit pos)?
+  num = number(src, edit pos)?
   if !variable
     guard num <= 0x7fffffff
-  count = flac_block_size(src, edit pos, bcode)?
+  count = block_size(src, edit pos, bcode)?
   guard count <= maxBlock
-  flac_check_rate(src, edit pos, rcode, rate)?
-  crc = flac_crc8(src, start, pos)?
-  stored = src[pos]
-  guard crc == stored
+  check_rate(src, edit pos, rcode, rate)?
+  crc = crc8(src, start, pos)?
+  guard crc == src[pos]
   block, assignment, strategy, number = count, mode, variable, num
   first = pos +% 1
 
 # info contains little-endian words: block samples, channel assignment,
 # blocking strategy, followed by the low and high words of the coded number.
 # Return the byte position of the first subframe.
-fn flac_frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) -> out
+fn frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) -> out
   let block mode strategy number first
-  n = info.len
-  guard 20 <= n
-  block, mode, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
+  guard 20 <= info.len
+  block, mode, strategy, number, first = parse_frame_header(src, start, channels, rate, bps, maxBlock)?
   static for (offset, source) in [(0, block), (4, mode), (8, strategy)]
     at = offset
     write_le32(edit info, at, source)?

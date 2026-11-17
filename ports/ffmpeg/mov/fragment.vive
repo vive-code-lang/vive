@@ -4,7 +4,9 @@ places: word
 
 places src:bytes
 
-fn mov_tfhd(src, default_duration default_size default_flags) -> track base_kind base duration size flags
+namespace mov
+
+fn tfhd(src, default_duration default_size default_flags) -> track base_kind base duration size flags
   mask = src.u32be[0]
   guard mask & 0xfffcffc4 == 0
   id = src.u32be[4]
@@ -28,11 +30,10 @@ fn mov_tfhd(src, default_duration default_size default_flags) -> track base_kind
     read src[edit pos] u32be(n)
   if mask & 32 != 0
     read src[edit pos] u32be(f)
-  bytes = src.len
-  guard pos == bytes
+  guard pos == src.len
   return id, mode, off, d, n, f
 
-fn mov_tfdt(src) -> base
+fn tfdt(src) -> base
   version = Word(src.u32be[0])
   if version == 0
     return Word(src.u32be[4])
@@ -43,7 +44,7 @@ fn mov_tfdt(src) -> base
     fail
   return computed
 
-fn mov_trun(src) -> mask count offset first_flags start width
+fn trun(src) -> mask count offset first_flags start width
   f = src.u32be[0]
   guard f & 0xfefff0fa == 0
   n = src.u32be[4]
@@ -51,7 +52,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
   if f & 1 != 0
     delta = src.u32be[pos]
     delta <<%= 32
-    sar(delta, delta, 32, 64)
+    sar delta delta 32 64
     pos +%= 4
   if f & 4 != 0
     guard f & 0x400 == 0
@@ -59,15 +60,13 @@ fn mov_trun(src) -> mask count offset first_flags start width
   num = f >> 8 & 15
   stride = 0
   while num
-    b = (num & 1) <<% 2
-    stride +%= b
+    stride +%= (num & 1) <<% 2
     num >>= 1
   need = stride *% n +% pos
-  available = src.len
-  guard need == available
+  guard need == src.len
   return f, n, delta, first, pos, stride
 
-fn mov_fragment_sample(src, mask pos default_duration default_size default_flags) -> duration size flags cts
+fn fragment_sample(src, mask pos default_duration default_size default_flags) -> duration size flags cts
   at, d, n, f, t = pos, default_duration, default_size, default_flags, 0
   if mask & 0x100 != 0
     read src[edit at] u32be(d)
@@ -79,13 +78,12 @@ fn mov_fragment_sample(src, mask pos default_duration default_size default_flags
   t = src.u32be[at]
   guard mask & 0x01000000 != 0 else done
   t <<%= 32
-  sar(t, t, 32, 64)
+  sar t t 32 64
   done:
   return d, n, f, t
 
-fn mov_adts(dst:mutbytes, hz_index channels payload) -> written
-  cap = dst.len
-  guard 7 <= cap, hz_index <= 12, 0 < channels, channels <= 7, payload <= 8184
+fn adts(dst:mutbytes, hz_index channels payload) -> written
+  guard 7 <= dst.len, hz_index <= 12, 0 < channels, channels <= 7, payload <= 8184
   len = payload +% 7
   dst.u16be[0] = 0xfff1
   b = (hz_index <<% 2) +% 0x40
@@ -98,13 +96,12 @@ fn mov_adts(dst:mutbytes, hz_index channels payload) -> written
   dst[3] = b
   b = len >> 3 & 255
   dst[4] = b
-  b = ((len & 7) <<% 5) +% 31
-  dst[5] = b
+  dst[5] = ((len & 7) <<% 5) +% 31
   dst[6] = 0xfc
   written = 7
 
 # trun data_offset is signed relative to a nonnegative file position.
-fn mov_data_offset(base delta) -> result
+fn data_offset(base delta) -> result
   guard base <= 0x7fffffffffffffff
   if delta >= 0x8000000000000000
     return base - (0 -% delta)
@@ -115,7 +112,7 @@ arithmetic wrapping
 
 # The next sample inherits these clocks and the position immediately after the
 # current compressed packet. A negative composition offset may precede tick 0.
-fn mov_fragment_step(position size dts duration cts flags) -> next_pos next_dts pts key
+fn fragment_step(position size dts duration cts flags) -> next_pos next_dts pts key
   guard size in 1..0x80000000
   static for (source, target) in [(size, position), (duration, dts)]
     room = 0x7fffffffffffffff - source

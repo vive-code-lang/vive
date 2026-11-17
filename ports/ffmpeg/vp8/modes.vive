@@ -7,73 +7,69 @@ end
 
 places: word
 
-private fn vp8_block_mode(src:bytes, edit state, top left) -> mode
+namespace vp8
+
+private fn block_mode(src:bytes, edit state, top left) -> mode
   let bit
   base = (top *% 10 +% left) *% 9
   node = 0
   repeat
     p = base +% node
-    invoke vp8_intra4_probs(p) ?
-    invoke vp8_bit(src, state, p, bit) ?
-    pos = (node <<% 1) +% bit
-    invoke vp8_btree(pos) ?
+    invoke vp8_intra4_probs p ?
+    invoke vp8_bit src state p bit ?
+    pos = vp8_btree[(node <<% 1) +% bit]
     drop(bit)
     node = pos
   until node >= 128
   mode = node -% 128
 
-fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
+fn key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
   state, mx, my, mb = start, 0, 0, 0
   while my < rows
     column:
     if mx < cols
       at = mb <<% 5
-      offset = at +% 21
-      modes.u16le[offset] = 0
-      v = cfg[1]
-      if v == 0
+      modes.u16le[at +% 21] = 0
+      if cfg[1] == 0
         a = 0
         goto save_segment
       p = cfg[32]
-      invoke vp8_bit(src, state, p, a) ?
+      invoke vp8_bit src state p a ?
       p = cfg[a +% 33]
-      invoke vp8_bit(src, state, p, b) ?
+      invoke vp8_bit src state p b ?
       a <<%= 1
       a +%= b
       drop(b)
       save_segment:
       modes[at] = a
       drop(a)
-      v = cfg[7]
-      if v == 0
+      if cfg[7] == 0
         b = 0
         goto save_skip
       p = cfg[8]
-      invoke vp8_bit(src, state, p, b) ?
+      invoke vp8_bit src state p b ?
       save_skip:
-      offset = at +% 1
-      modes[offset] = b
+      modes[at +% 1] = b
       drop(b)
       p = 145
-      invoke vp8_bit(src, state, p, a) ?
+      invoke vp8_bit src state p a ?
       if a == 0
         mode = 10
         goto luma
       p = 156
-      invoke vp8_bit(src, state, p, b) ?
-      select.eq(p, b, 0, 163, 128)
+      invoke vp8_bit src state p b ?
+      select.eq p b 0 163 128
       drop(a)
-      invoke vp8_bit(src, state, p, a) ?
+      invoke vp8_bit src state p a ?
       if b == 0
-        select.eq(mode, a, 0, 0, 2)
+        select.eq mode a 0 0 2
         drop(b)
         goto luma
-      select.eq(mode, a, 0, 3, 1)
+      select.eq mode a 0 3 1
       drop(b)
       luma:
       drop(a)
-      offset = at +% 2
-      modes[offset] = mode
+      modes[at +% 2] = mode
       i = 0
       repeat
         if mode != 10
@@ -96,33 +92,31 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
           goto decide
         l = modes[at -% 32 +% i +% 7]
         decide:
-        k = vp8_block_mode(src, edit state, t, l)?
+        k = block_mode(src, edit state, t, l)?
         save_mode:
-        offset = at +% i +% 4
-        modes[offset] = k
+        modes[at +% i +% 4] = k
         drop(k)
         i +%= 1
       until i >= 16
       p = 142
-      invoke vp8_bit(src, state, p, a) ?
+      invoke vp8_bit src state p a ?
       if a == 0
         uv = 0
         goto save_uv
       p = 114
-      invoke vp8_bit(src, state, p, b) ?
+      invoke vp8_bit src state p b ?
       if b == 0
         uv = 2
         drop(b)
         goto save_uv
       p = 183
       drop(b)
-      invoke vp8_bit(src, state, p, b) ?
-      select.eq(uv, b, 0, 3, 1)
+      invoke vp8_bit src state p b ?
+      select.eq uv b 0 3 1
       drop(b)
       save_uv:
       drop(a)
-      offset = at +% 3
-      modes[offset] = uv
+      modes[at +% 3] = uv
       mx +%= 1
       mb +%= 1
       goto column

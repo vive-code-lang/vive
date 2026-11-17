@@ -4,11 +4,13 @@ arithmetic wrapping
 
 # The outer RIFF size counts everything after its size field, including WAVE.
 # An all-ones word denotes a stream whose boundary is physical EOF.
-fn wav_stream_start(src:bytes) -> remaining
-  bytes.read(tag, src, 0, u32le) ?
+namespace wav
+
+fn stream_start(src:bytes) -> remaining
+  bytes.read tag src 0 u32le ?
   guard tag == 0x46464952
-  bytes.read(size, src, 4, u32le) ?
-  bytes.read(tag, src, 8, u32le) ?
+  bytes.read size src 4 u32le ?
+  bytes.read tag src 8 u32le ?
   guard tag == 0x45564157
   if size != 0xffffffff
     guard 12 <= size
@@ -19,14 +21,14 @@ fn wav_stream_start(src:bytes) -> remaining
 # and 4 saves a finite out-of-order data chunk until its format arrives.
 # seen is a bitset in the same order. A finite RIFF must contain each
 # complete chunk, including its mandatory padding, before the next header.
-fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
+fn stream_chunk(src:bytes, left seen) -> action length pad next flags
   if src.len == 0
     guard seen == 3
     if left != 0
       guard left == 0xffffffffffffffff
     return 3, 0, 0, 0, seen
-  bytes.read(tag, src, 0, u32le) ?
-  bytes.read(size, src, 4, u32le) ?
+  bytes.read tag src 0 u32le ?
+  bytes.read size src 4 u32le ?
   if tag == 0x20746d66
     op = 1
     goto selected
@@ -60,28 +62,24 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
 
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
-fn wav_eof_linear(tag)
+fn eof_linear(tag)
   guard !(tag in [1, 6]) else accept
   guard tag == 7
   accept:
 
-fn wav_stream_extent(tag channels align length) -> frame
+fn stream_extent(tag channels align length) -> frame
   if length == 0xffffffffffffffff
-    invoke wav_eof_linear(tag) ?
+    invoke eof_linear tag ?
     return align
-  if tag == 17
-    unit = channels * 4
-    goto check
-  unit = align
-  check:
-  divmod(frames, tail, length, unit) ?
+  unit = if tag == 17 then channels * 4 else align
+  divmod frames tail length unit ?
   guard tail == 0
   return unit
 
 # Join an incomplete interleaved sample frame from the previous read to this
 # read. Return only complete frames, the retained suffix, and remaining bytes.
 # A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
-fn wav_stream_frames(align left held count) -> ready carry next
+fn stream_frames(align left held count) -> ready carry next
   guard 1 <= align, align <= 32, held < align
   if count == 0
     guard held == 0
@@ -96,6 +94,6 @@ fn wav_stream_frames(align left held count) -> ready carry next
   rest = left - count
   split:
   total = held + count
-  divmod(frames, tail, total, align) ?
+  divmod frames tail total align ?
   ready = total - tail
   carry, next = tail, rest

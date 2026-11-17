@@ -12,21 +12,23 @@ extern c live_index(ctx) -> ordinal = ff_vive_srt_live_index
 extern c publish_index(ctx ordinal) = ff_vive_srt_publish_index
 
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
-fn srt_header(ctx codec text subrip)
+namespace srt
+
+fn header(ctx codec text subrip)
   guard codec != text, codec != subrip else accepted
-  invalid_codec(..) ?
+  invalid_codec .. ?
   fail
   accepted:
   ordinal, scale = 1, 1000
-  set_scale(..) ?
-  publish_index(..) ?
+  set_scale .. ?
+  publish_index .. ?
 
 # Signed division truncates toward zero. The remainder has the numerator's sign.
-private fn srt_div(edit value, divisor, edit rem)
+private fn div(edit value, divisor, edit rem)
   sign = value >> 63
   if sign != 0
     value = 0 -% value
-  divmod(value, rem, value, divisor) ?
+  divmod value rem value divisor ?
   if sign != 0
     value = 0 -% value
     rem = 0 -% rem
@@ -35,8 +37,8 @@ places dst:mutbytes
 
 # The registered format uses printf's signed int and widths 1, 2 and 3.
 # Width includes a negative sign and never truncates larger numbers.
-private fn srt_int(edit dst, edit pos value, width)
-  sar(value, value, 0, 32)
+private fn int(edit dst, edit pos value, width)
+  sar value value 0 32
   pad = width
   if (value >> 63) != 0
     write dst[edit pos] u8(45)
@@ -51,52 +53,51 @@ private fn srt_int(edit dst, edit pos value, width)
   pnm_put_uint(dst, edit pos, value)?
 
 # Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
-private fn srt_minsec(edit dst, edit pos, stamp divisor)
+private fn minsec(edit dst, edit pos, stamp divisor)
   part, rem = stamp, 0
-  srt_div(edit part, divisor, edit rem)?
-  sar(part, part, 0, 32)
+  div(edit part, divisor, edit rem)?
+  sar part part 0 32
   modulus = 60
-  srt_div(edit part, modulus, edit rem)?
+  div(edit part, modulus, edit rem)?
   width = 2
-  srt_int(edit dst, edit pos, edit rem, width)?
+  int(edit dst, edit pos, edit rem, width)?
 
-private fn srt_time(edit dst, edit pos, stamp)
+private fn time(edit dst, edit pos, stamp)
   part, rem, divisor = stamp, 0, 3600000
-  srt_div(edit part, divisor, edit rem)?
+  div(edit part, divisor, edit rem)?
   width = 2
-  srt_int(edit dst, edit pos, edit part, width)?
+  int(edit dst, edit pos, edit part, width)?
   static for index in [60000, 1000]
     write dst[edit pos] u8(58)
     divisor = index
-    srt_minsec(edit dst, edit pos, stamp, divisor)?
+    minsec(edit dst, edit pos, stamp, divisor)?
   write dst[edit pos] u8(44)
   part = stamp
-  srt_div(edit part, divisor, edit rem)?
+  div(edit part, divisor, edit rem)?
   width = 3
-  srt_int(edit dst, edit pos, edit rem, width)?
+  int(edit dst, edit pos, edit rem, width)?
 
 private table srt_axis u32
   0x2058313a 0x2058323a 0x2059313a 0x2059323a # " X1:", " X2:", " Y1:", " Y2:"
 end
 
-private fn srt_position(edit dst, edit pos, side:bytes)
+private fn position(edit dst, edit pos, side:bytes)
   n = side.len
   write dst[edit pos] u8(32)
   i, width = 0, 3
   axes:
   axis = i
-  invoke srt_axis(axis) else done
+  invoke srt_axis axis else done
   write dst[edit pos] u32be(axis)
   if n == 16
-    lo = i & 1
-    lo <<%= 3
+    lo = (i & 1) <<% 3
     hi = i >> 1
     hi <<%= 2
     value = side.u32le[lo +% hi]
     goto write
   value = 0xffffffff
   write:
-  srt_int(edit dst, edit pos, edit value, width)?
+  int(edit dst, edit pos, edit value, width)?
   i +%= 1
   goto axes
   done:
@@ -105,32 +106,32 @@ arithmetic wrapping
 
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
-fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
+fn packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   guard stamp != 0x8000000000000000, 0x7fffffffffffffff >= duration else skip
   pos, width, at = 0, 1, ordinal
-  srt_int(edit dst, edit pos, edit at, width)?
+  int(edit dst, edit pos, edit at, width)?
   write dst[edit pos] u8(10)
-  srt_time(edit dst, edit pos, stamp)?
+  time(edit dst, edit pos, stamp)?
   write dst[edit pos] u32be(0x202d2d3e) u8(32)
   end = stamp + duration
-  srt_time(edit dst, edit pos, end)?
+  time(edit dst, edit pos, end)?
   split = pos
   if present
-    srt_position(edit dst, edit pos, side)?
+    position(edit dst, edit pos, side)?
   write dst[edit pos] u8(10)
   dst.u16be[pos] = 0x0a0a
-  invoke write_piece(event, 0, split) ?
+  invoke write_piece event 0 split ?
   at = pos - 1
   n = at - split
   if n != 0
-    invoke write_piece(event, split, n) ?
-  invoke write_piece(event, at, 1) ?
-  write_data(..) ?
-  invoke write_piece(event, pos, 2) ?
+    invoke write_piece event split n ?
+  invoke write_piece event at 1 ?
+  write_data .. ?
+  invoke write_piece event pos 2 ?
   # An AVIO callback can write another packet before this outer cue finishes.
-  invoke live_index(ctx, current) ?
+  invoke live_index ctx current ?
   next = current + 1 & 0xffffffff
-  invoke publish_index(ctx, next) ?
+  invoke publish_index ctx next ?
   return
   skip:
-  warn_time(..) ?
+  warn_time .. ?

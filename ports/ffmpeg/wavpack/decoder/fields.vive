@@ -26,7 +26,7 @@ signature weight_signature(data, edit pos, state, dest)
 private fn weight: weight_signature
   value = data.u8[pos]
   pos +%= 1
-  sext(value, value, 8)
+  sext value value 8
   value <<%= 3
   if (value >> 63) == 0
     value +%= value +% 64 >> 7
@@ -52,7 +52,9 @@ private fn sample: weight_signature
   value = wv_exp2(packed)?
   state.u32le[dest] = value
 
-fn wv_history_fields: wv_signature
+namespace wv
+
+fn history_fields: wv_signature
   size = data.len
   slot, pos = terms, 0
   next:
@@ -92,10 +94,10 @@ arithmetic wrapping
 
 # Residual decoding consumes two 28-byte channel records and three shared
 # words. Their medians, slow levels and rates arrive in two on-wire records.
-fn wv_median_fields(data, edit state, stereo)
+fn median_fields(data, edit state, stereo)
   channels = stereo + 1
   guard data.len == channels * 6
-  ch, pos = 0, 0
+  pos = ch = 0
   while ch < channels
     at = ch * 28
     i = 0
@@ -106,10 +108,10 @@ fn wv_median_fields(data, edit state, stereo)
     until i >= 3
     ch += 1
 
-fn wv_hybrid_fields(data, edit state, stereo bitrate)
+fn hybrid_fields(data, edit state, stereo bitrate)
   size = data.len
   channels = stereo + 1
-  pos, ch = 0, 0
+  ch = pos = 0
   if bitrate != 0
     repeat
       at = ch * 28 + 12
@@ -132,8 +134,7 @@ fn wv_hybrid_fields(data, edit state, stereo bitrate)
   ch += 1
   guard ch < channels -> delta, done
   clear:
-  at = ch * 28 + 24
-  state.u32le[at] = 0
+  state.u32le[ch * 28 + 24] = 0
   ch += 1
   guard ch >= channels else clear
   done:

@@ -10,11 +10,8 @@ fn webp_read(src:bytes, edit pos, width) -> value
     byte = src[pos >> 3]
     take = 8 -% offset
     take = min(left, take)
-    mask = 1 <<% take
-    mask -%= 1
-    bits = byte >>% offset
-    bits &= mask
-    bits <<%= shift
+    mask = (1 <<% take) -% 1
+    bits = (byte >>% offset & mask) <<% shift
     result +%= bits
     pos +%= take
     shift +%= take

@@ -5,25 +5,27 @@ bytefields RasterHeader 32 magic:u32be@0 width:u32be@4 height:u32be@8 depth:u32b
 
 places: word
 
-fn sun_layout(w depth) -> row pitch
+namespace sun
+
+fn layout(w depth) -> row pitch
   guard w <= 0x7fffffff
   row = w *% depth +% 7 >> 3
   pitch = (row & 1) +% row
 
-fn sun_header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors start ! reason:word
+fn header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors start ! reason:word
   let spare
   stage(results)
   size = src.len
   reason = invalid
-  le(RasterHeader.extent, size) else bad
-  bytes.read(tag, src, RasterHeader.magic) else bad
+  le RasterHeader.extent size else bad
+  bytes.read tag src RasterHeader.magic else bad
   guard tag == 0x59a66a95 else bad
-  bytes.read(w, src, RasterHeader.width) else bad
-  bytes.read(h, src, RasterHeader.height) else bad
-  bytes.read(depth, src, RasterHeader.depth) else bad
-  bytes.read(kind, src, RasterHeader.type) else bad
-  bytes.read(cmap, src, RasterHeader.map) else bad
-  bytes.read(n, src, RasterHeader.palette) else bad
+  bytes.read w src RasterHeader.width else bad
+  bytes.read h src RasterHeader.height else bad
+  bytes.read depth src RasterHeader.depth else bad
+  bytes.read kind src RasterHeader.type else bad
+  bytes.read cmap src RasterHeader.map else bad
+  bytes.read n src RasterHeader.palette else bad
   guard kind == 65535 -> feature, code
   code:
   guard kind <= 5 else bad
@@ -32,27 +34,27 @@ fn sun_header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors
   guard cmap < 2 else bad
   guard kind < 4 else feature
   guard n <= 768 else bad
-  add(start, RasterHeader.extent, n)
+  add start RasterHeader.extent n
   guard start <= size else bad
   colors = 0
   if !(8 < depth)
-    divmod(colors, spare, n, 3) else bad
+    divmod colors spare n 3 else bad
     guard spare == 0 else bad
     if depth == 1
-      select.eq(mode, n, 0, 1, 2)
+      select.eq mode n 0 1 2
       goto ok
     if depth == 4
       guard 0 < colors else bad
       mode = 2
       goto ok
     guard depth == 8 else bad
-    select.eq(mode, n, 0, 3, 2)
+    select.eq mode n 0 3 2
     goto ok
   if depth == 24
-    select.eq(mode, kind, 3, 5, 4)
+    select.eq mode kind 3 5 4
     goto ok
   guard depth == 32 else bad
-  select.eq(mode, kind, 3, 7, 6)
+  select.eq mode kind 3 7 6
   ok:
   drop(reason)
   return
@@ -61,7 +63,7 @@ fn sun_header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors
   bad:
   fail
 
-fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big)
+fn read_palette(src:bytes, edit dest:mutbytes, colors big)
   i = 0
   while i != colors
     r = src[i]
@@ -81,39 +83,34 @@ fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big)
     i +%= 1
   pos = colors <<% 2
   value = 1024 -% pos
-  invoke byte_fill(dest, pos, value, 0) ?
+  invoke byte_fill dest pos value 0 ?
 
-fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
+fn write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   n = palette.len
   if n == 0
-    map, colors = 0, 0
+    colors = map = 0
     goto head
   guard n == 1024
   map, colors = 1, 768
   head:
-  bytes.write(dst, RasterHeader.magic, 0x59a66a95) ?
+  bytes.write dst RasterHeader.magic 0x59a66a95 ?
   static for (source, target) in [(width, w), (height, h), (depth, depth), (type, kind), (map, map), (palette, colors)]
-    bytes.write(dst, RasterHeader.source, target) ?
+    bytes.write dst RasterHeader.source target ?
   guard n != 0 else done
   i = 0
   repeat
     pos = i <<% 2
-    if !big
-      val = palette.u32le[pos]
-      goto channels
-    val = palette.u32be[pos]
-    channels:
-    add(pos, RasterHeader.extent, i)
+    val = if !big then palette.u32le[pos] else palette.u32be[pos]
+    add pos RasterHeader.extent i
     static for index in [16, 8]
       byte = val >> index & 255
       dst[pos] = byte
       pos +%= 256
-    byte = val & 255
-    dst[pos] = byte
+    dst[pos] = val & 255
     i +%= 1
   until i >= 256
   done:
 
-fn sun_finish(edit dst:mutbytes, start, edit end)
+fn finish(edit dst:mutbytes, start, edit end)
   end -%= start
-  bytes.write(dst, RasterHeader.length, end) ?
+  bytes.write dst RasterHeader.length end ?

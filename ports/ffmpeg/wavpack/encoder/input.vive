@@ -9,7 +9,7 @@ private fn wv_center_u8(edit value)
 
 static for (operation, flag, width) in [(wv_widen_s16, 0, 16), (wv_high_s24, 8, 32)]
   private fn operation(edit value)
-    sar(value, value, flag, width)
+    sar value value flag width
     value &= 0xffffffff
 
 map wv_center_le u8 u32le wv_center_u8
@@ -29,21 +29,21 @@ fn wv_fill_input(src:bytes, edit dst:mutbytes, samples fmt depth big)
   output = samples <<% 2
   if width == 1
     if !big
-      invoke wv_center_le(src[0,input], dst[0,output], written) ?
+      invoke wv_center_le src[0,input] dst[0,output] written ?
       return
-    invoke wv_center_be(src[0,input], dst[0,output], written) ?
+    invoke wv_center_be src[0,input] dst[0,output] written ?
     return
   if width == 2
     if !big
-      invoke wv_widen_le(src[0,input], dst[0,output], written) ?
+      invoke wv_widen_le src[0,input] dst[0,output] written ?
       return
-    invoke wv_widen_be(src[0,input], dst[0,output], written) ?
+    invoke wv_widen_be src[0,input] dst[0,output] written ?
     return
   guard fmt == 7, depth <= 24 else copy
   if !big
-    invoke wv_high_le(src[0,input], dst[0,output], written) ?
+    invoke wv_high_le src[0,input] dst[0,output] written ?
     return
-  invoke wv_high_be(src[0,input], dst[0,output], written) ?
+  invoke wv_high_be src[0,input] dst[0,output] written ?
   return
   copy:
   byte_copy(src[0,input], dst[0,output], written)?

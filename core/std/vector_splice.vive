@@ -7,7 +7,9 @@ resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut:word install
 
 places: word
 
-fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Vector<T>) -> splice:VectorSplice<T> ! vec, replacement
+namespace vector
+
+fn splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Vector<T>) -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
   length = vec.len
   guard first <= stop, stop <= length
@@ -15,7 +17,7 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   added = replacement.len
   if !(added <= removed)
     growth = added -% removed
-    invoke vector_reserve(vec, growth) ?
+    invoke vector_reserve vec growth ?
   guard stop == length -> original, interior
   interior:
   guard removed == 0 -> original, enough
@@ -23,72 +25,76 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   guard added < removed -> original, exchange
   original:
   cut, end = first, stop
-  vector_drain(vec, cut, end, drain)?
+  drain vec cut end drain?
   mode = 1
-  pack(splice, drain, replacement, cut, mode)
+  pack splice drain replacement cut mode
   return
   exchange:
   index = first
-  compact.open(donor, replacement)
+  compact.open donor replacement
   overlap:
   guard index < stop else extras
-  compact.next(donor, item) else overlap
+  compact.next donor item else overlap
   put:
-  buffer.exchange(vec, index, item) else put
+  buffer.exchange vec index item else put
   keep:
-  compact.keep(donor, item) else keep
+  compact.keep donor item else keep
   index = index +% 1
   goto overlap
   extras:
-  compact.next(donor, item) else seal
+  compact.next donor item else seal
   append:
-  buffer.put(vec, item) -> extras, append
+  buffer.put vec item -> extras, append
   seal:
-  compact.close(replacement, donor) else seal
+  compact.close replacement donor else seal
   end = vec.len
   rotate:
-  invoke vector_rotate(vec, stop, length, end) else rotate
+  invoke vector_rotate vec stop length end else rotate
   drain:
   cut = 0
-  vector_drain(replacement, cut, removed, drain) else drain
+  drain replacement cut removed drain else drain
   mode = 0
-  pack(splice, drain, vec, cut, mode)
+  pack splice drain vec cut mode
   return
 
-fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
+fn splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
   drain = &splice.removed
-  if try vector_drain_len(drain, count)
+  if try drain_len(drain, count)
     return
   fail
+
+namespace
 
 places splice:VectorSplice<T>
 
 static for (operation, worker) in [(vector_splice_next, vector_drain_next), (vector_splice_next_back, vector_drain_next_back)]
   fn operation<T>(edit splice) -> item:T
     with edit splice as drain .. mode
-      worker(..) ?
+      worker .. ?
 
-fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
+namespace vector
+
+fn splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
   let recovered:Vector<T>
   with move splice as drain .. mode
-    vector_drain_finish_empty(drain, recovered)?
+    drain_finish_empty drain recovered?
     if mode == 0
-      move(other, vec)
-      move(recovered, other)
+      move other vec
+      move recovered other
       goto release
-    move(recovered, vec)
+    move recovered vec
     middle = vec.len
     append:
-    vector_append(vec, other) else append
+    append vec other else append
     end = vec.len
     rotate:
-    invoke vector_rotate(vec, cut, middle, end) else rotate
+    invoke vector_rotate vec cut middle end else rotate
     release:
-    buffer.release_empty(other) else release
+    buffer.release_empty other else release
 
 # A caller with mandatory elements must consume the removed owners itself.
-fn vector_splice_close<T>(take splice) -> vec:Vector<T> ! splice
+fn splice_close<T>(take splice) -> vec:Vector<T> ! splice
   let item:T
   while try vector_splice_next(..)
     drop(item)
-  vector_splice_finish_empty(..) ?
+  splice_finish_empty .. ?

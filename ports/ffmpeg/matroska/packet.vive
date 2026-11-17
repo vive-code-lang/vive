@@ -6,13 +6,14 @@ places: word
 
 # A BlockGroup has one Block. Each ReferenceBlock makes it a dependent
 # picture, independently of where the reference sits in the group.
-private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
+namespace mkv
+
+private fn group(src:bytes, start end, edit block stop key duration padding)
   p = start
-  static for field in [tag, a, b, open, block]
-    field = 0
+  block = open = b = a = tag = 0
   key, havePadding, padding, duration = 1, 0, 0, 0xffffffffffffffff
   while p != end
-    invoke ebml_element(src, p, end, tag, a, b, open) ?
+    invoke ebml_element src p end tag a b open ?
     guard open == 0
     if tag == 0xa1
       guard block == 0
@@ -20,7 +21,7 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
       goto advance
     if tag == 0x9b
       guard duration == 0xffffffffffffffff
-      invoke ebml_uint(src, a, b, duration) ?
+      invoke ebml_uint src a b duration ?
       guard duration < 0xffffffffffffffff
       goto advance
     if tag == 0xfb
@@ -32,7 +33,7 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
     guard tag == 0x75a2 else advance
     guard havePadding == 0
     havePadding = 1
-    invoke ebml_sint(src, a, b, padding) ?
+    invoke ebml_sint src a b padding ?
     goto advance
     unsupported:
     fail
@@ -41,7 +42,7 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
   guard 0 < block
 
 # Only a Cluster of unknown size is terminated by a new level-one element.
-fn mkv_level_one(tag, edit out)
+fn level_one(tag, edit out)
   if tag == 0x1f43b675 || tag == 0x114d9b74 || tag == 0x1549a966 || tag == 0x1654ae6b || tag == 0x1c53bb6b || tag == 0x1254c367 || tag == 0x1941a469 || tag == 0x1043a770
     out = 1
     return
@@ -50,12 +51,12 @@ fn mkv_level_one(tag, edit out)
 
 # All returned offsets index this immutable element body. A missing Cluster
 # timestamp is checked after track selection, as in the full source reader.
-fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
+fn block_detail(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   pad, block, stop, keyval, dt, tn, w, ones, max = 0, start, end, 0, 0xffffffffffffffff, 0, 0, 0, 8
   if simple != 1
     guard simple == 0
-    mkv_group(src, start, end, edit block, edit stop, edit keyval, edit dt, edit pad)?
-  invoke ebml_vint(src, block, stop, max, tn, w, ones) ?
+    group(src, start, end, edit block, edit stop, edit keyval, edit dt, edit pad)?
+  invoke ebml_vint src block stop max tn w ones ?
   guard 0 < tn
   at = block +% w
   guard 3 <= stop -% at
@@ -83,10 +84,10 @@ fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key bl
   discardNs = pad
 
 # Skip a valid unselected track; malformed track references always refuse.
-fn mkv_pick(src:bytes, start end track video audio allTracks stamp) -> emit
+fn pick(src:bytes, start end track video audio allTracks stamp) -> emit
   guard track != video, track != audio else selected
   found = 0
-  mkv_known(src, start, end, track, edit found)?
+  known(src, start, end, track, edit found)?
   guard found == 1
   guard allTracks == 1 else skip
   selected:
@@ -97,16 +98,14 @@ fn mkv_pick(src:bytes, start end track video audio allTracks stamp) -> emit
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
+fn packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   let tn stamp keyval blk at stop dt mode pad
-  n = src.len
-  guard segmentEnd <= n, cursor <= segmentEnd, allTracks <= 1, video != audio
-  static for field in [tag, a, b, open, top]
-    field = 0
+  guard segmentEnd <= src.len, cursor <= segmentEnd, allTracks <= 1, video != audio
+  top = open = b = a = tag = 0
   loop:
   if clusterEnd == 0
     guard cursor != segmentEnd else eof
-    invoke ebml_element(src, cursor, segmentEnd, tag, a, b, open) ?
+    invoke ebml_element src cursor segmentEnd tag a b open ?
     if tag != 0x1f43b675
       guard open == 0, tag != 0x1549a966, tag != 0x1654ae6b
       cursor = b
@@ -124,8 +123,8 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
   limit = clusterEnd
   child:
   if cursor != limit
-    invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
-    invoke mkv_level_one(tag, top) ?
+    invoke ebml_element src cursor limit tag a b open ?
+    invoke level_one tag top ?
     guard top != 0 else ordinary
     guard clusterEnd == 0xffffffffffffffff
   guard clusterTime < 0xffffffffffffffff
@@ -137,7 +136,7 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
   guard tag == 0xe7 else not_stamp
   stamp:
   guard clusterTime == 0xffffffffffffffff
-  invoke ebml_uint(src, a, b, clusterTime) ?
+  invoke ebml_uint src a b clusterTime ?
   guard clusterTime <= 0x1fffffffffffff
   goto loop
   not_stamp:
@@ -147,8 +146,8 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
   guard tag == 0xa0 else loop
   simple = 0
   parse:
-  tn, stamp, keyval, blk, at, stop, dt, mode, pad = mkv_block_detail(src, a, b, simple, clusterTime)?
-  selected = mkv_pick(src, tracksStart, tracksEnd, tn, video, audio, allTracks, clusterTime)?
+  tn, stamp, keyval, blk, at, stop, dt, mode, pad = block_detail(src, a, b, simple, clusterTime)?
+  selected = pick(src, tracksStart, tracksEnd, tn, video, audio, allTracks, clusterTime)?
   if selected != 1
     drop selected, tn, stamp, keyval, blk, at, stop, dt, mode, pad
     goto loop
@@ -157,10 +156,10 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
   eof:
   return segmentEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0xffffffffffffffff, 0, 0
 
-fn mkv_block(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+fn block(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
-  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = mkv_block_detail(src, start, end, simple, clusterTime)?
+  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = block_detail(src, start, end, simple, clusterTime)?
 
-fn mkv_packet(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+fn packet(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
-  next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = mkv_packet_detail(src, segmentEnd, edit cursor, edit clusterEnd, edit clusterTime, video, audio, tracksStart, tracksEnd, allTracks)?
+  next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = packet_detail(src, segmentEnd, edit cursor, edit clusterEnd, edit clusterTime, video, audio, tracksStart, tracksEnd, allTracks)?

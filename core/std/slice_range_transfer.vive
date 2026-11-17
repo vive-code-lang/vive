@@ -16,56 +16,58 @@ private fn swap_count(val a b left_len c d right_len) -> count
 
 # Each compaction cursor takes and refills one original slot per pair. The
 # two buffers retain their original allocations, lengths and capacities.
-fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a, b, edit right:Vector<T>, edit c, d)
+namespace vector
+
+fn swap_with_slice<T>(edit left:Vector<T>, edit a, b, edit right:Vector<T>, edit c, d)
   let lc rc:compact<T>, x y:T
   ln = left.len
   rn = right.len
-  swap_count(.., ln, c, d, rn, count) else invalid
+  swap_count .. ln c d rn count else invalid
   guard count != 0 else done
   open:
-  compact.open(lc, left, a) else invalid
-  compact.open(rc, right, c) else restore_left
+  compact.open lc left a else invalid
+  compact.open rc right c else restore_left
   repeat
-    compact.next(lc, x) else restore_both
-    compact.next(rc, y) else replace_left
+    compact.next lc x else restore_both
+    compact.next rc y else replace_left
     put_left:
-    compact.keep(lc, y) else put_left
+    compact.keep lc y else put_left
     put_right:
-    compact.keep(rc, x) else put_right
+    compact.keep rc x else put_right
     count -= 1
   until !count
-  compact_finish(lc, left) either
-  compact_finish(rc, right) -> done, done
+  compact_finish lc left either
+  compact_finish rc right -> done, done
   done:
   return
   replace_left:
-  compact.keep(lc, x) else replace_left
+  compact.keep lc x else replace_left
   restore_both:
-  compact_finish(rc, right) -> restore_left, restore_left
+  compact_finish rc right -> restore_left, restore_left
   restore_left:
-  compact_finish(lc, left) -> invalid, invalid
+  compact_finish lc left -> invalid, invalid
   invalid:
   fail
 
 places vec:Vector<T>
 
 # Two ranges of a single owning vector may be swapped only when disjoint.
-fn vector_swap_disjoint_slices<T>(edit vec, a b c d)
+fn swap_disjoint_slices<T>(edit vec, a b c d)
   n = vec.len
-  swap_count(.., n, c, d, n, count) ?
+  swap_count .. n c d n count ?
   if count != 0
     if b > c
       guard d <= a
     i, j = a, c
     repeat
-      buffer.swap(vec, i, j) ?
+      buffer.swap vec i j ?
       i += 1
       j += 1
     until i >= b
 
 # Overwriting an initialized element requires both copying and forgetting it.
-fn vector_copy_within<T>(edit vec, first end dst)
-  buffer.copy_within(vec, first, end, dst) ?
+fn copy_within<T>(edit vec, first end dst)
+  buffer.copy_within vec first end dst ?
 
-fn vector_copy_from<T>(edit vec, val first stop, edit source:slice<T>)
-  buffer.copy_from_slice(vec, first, stop, source) ?
+fn copy_from<T>(edit vec, val first stop, edit source:slice<T>)
+  buffer.copy_from_slice vec first stop source ?

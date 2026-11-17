@@ -54,18 +54,18 @@ places packet:ImagePacket
 private fn read_packet(edit packet, size) -> count
   let got
   with edit packet as job
-    read_bytes(.., got) else failed
+    read_bytes .. got else failed
     return got
     failed:
     fail
 
 private fn publish_packet(take packet, size pos count number pts)
-  unpack(packet, job)
-  publish(.., 0, 1, count, number, pts) either
+  unpack packet job
+  publish .. 0 1 count number pts either
 
 private fn discard_packet(take packet)
-  unpack(packet, job)
-  dispose(..) either
+  unpack packet job
+  dispose .. either
 
 fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) -> status
   let packet, pos extent act size code got actual
@@ -73,35 +73,35 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
   if !eof_set
     eof = 0
     goto size_packet
-  io_eof(..) ?
+  io_eof .. ?
   guard eof != 0 else size_packet
   if loop != 0
-    io_seek(..) ?
+    io_seek .. ?
     drop(pos)
   drop(eof)
-  io_eof(..) ?
+  io_eof .. ?
   size_packet:
-  imagepipe_size(eof, frame, parser, 0, 0, act, size) else bad
+  imagepipe_size eof frame parser 0 0 act size else bad
   if act != 2
     if act != 0
-      invoke io_extent(job, extent) ?
+      invoke io_extent job extent ?
       drop act, size
-      imagepipe_size(eof, frame, parser, 1, extent, act, size) else bad
+      imagepipe_size eof frame parser 1 extent act size else bad
     drop(act)
-    allocate(..) ?
+    allocate .. ?
     if code == 0
       handle = job
-      pack(packet, handle)
+      pack packet handle
       packet_pos, retry, failure = pos, loop, invalid
       read:
-      read_packet(.., got) else abandon
-      imagepipe_finish(got, retry, act, actual) else abandon
+      read_packet .. got else abandon
+      imagepipe_finish got retry act actual else abandon
       if act != 0
         if act == 1
           drop(pos)
-          io_seek(..) else abandon
+          io_seek .. else abandon
           guard pos <= 0x7fffffffffffffff else end_of_input
-          packet_pos, retry = 0, 0
+          retry = packet_pos = 0
           drop got, actual, act
           goto read
         guard act != 2 else end_of_input
@@ -114,12 +114,12 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
       next_count = count +% 1
       next_number = number +% 1
       next_pts = pts +% 1
-      publish_packet(packet, actual, packet_pos, next_count, next_number, next_pts) either
+      publish_packet packet actual packet_pos next_count next_number next_pts either
       return 0
       overflow:
       failure = range
       abandon:
-      discard_packet(packet) either
+      discard_packet packet either
       return failure
     return code
   return 0xffffffffdfb9b0bb

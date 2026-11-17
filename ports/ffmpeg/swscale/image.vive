@@ -5,7 +5,9 @@ import matrix.vive
 places: word
 
 # The packed format IDs are shared with image.h. Bit-packed rows round up independently.
-fn sws_row_bytes(format width) -> out
+namespace sws
+
+fn row_bytes(format width) -> out
   guard width in 1..0x80000000
   guard format <= 1 else byte
   out = width +% 7 >> 3
@@ -30,7 +32,7 @@ fn sws_row_bytes(format width) -> out
   out = width <<% 1
 
 # Check the last active row by division before multiplying an external stride.
-private fn sws_extent(length stride row height) -> out
+private fn extent(length stride row height) -> out
   guard row <= stride, row <= length
   room = length -% row
   last = height -% 1
@@ -49,22 +51,22 @@ end
 places src:bytes
 places dst:mutbytes
 
-private fn sws_mono_row(src, dst, w y to lanes)
+private fn mono_row(src, dst, w y to lanes)
   edge = w
   guard lanes == 4 else ready
   edge = w +% 3 & 0xfffffffffffffffc
   ready:
-  x, d = 0, 0
+  d = x = 0
   phase = y & 7
-  invoke sws_bayer_rows(phase) ?
+  invoke sws_bayer_rows phase ?
   while x < w
-    col, byte = 0, 0
+    byte = col = 0
     repeat
       guard x < w else pad
       i = x <<% 2
       sample:
       pixel = src.u32be[i]
-      sws_luma14(pixel, v)?
+      luma14 pixel v?
       v = v +% 32 >> 6
       goto choose
       pad:
@@ -76,7 +78,7 @@ private fn sws_mono_row(src, dst, w y to lanes)
       v = 128
       choose:
       rank = col
-      invoke sws_bayer_columns(rank) ?
+      invoke sws_bayer_columns rank ?
       rank = (rank ^ phase) *% 220 +% 32 >> 6
       v +%= rank
       byte <<%= 1
@@ -93,23 +95,20 @@ private fn sws_mono_row(src, dst, w y to lanes)
     write dst[edit d] u8(byte)
 
 
-private fn sws_expand_mono(src, dst, from w)
+private fn expand_mono(src, dst, from w)
   x = 0
   while x < w
     i = x >> 3
     v = src[i]
-    shift = x & 7
-    v >>%= 7 -% shift
+    v >>%= 7 -% (x & 7)
     v &= 1
     guard from == 0 else write
     v ^= 1
     write:
-    v = v *% 0xffffff00 +% 255
-    i = x <<% 2
-    dst.u32be[i] = v
+    dst.u32be[x <<% 2] = v *% 0xffffff00 +% 255
     x +%= 1
 
-private fn sws_rgb48_rgba(src, dst, w)
+private fn rgb48_rgba(src, dst, w)
   x, wide = 0, 1
   while x < w
     i = x *% 6
@@ -118,43 +117,41 @@ private fn sws_rgb48_rgba(src, dst, w)
     g &= 65535
     i +%= 4
     b = src.u16be[i]
-    p = sws_wide_rgb(r, g, b, wide)?
-    i = x <<% 2
-    dst.u32be[i] = p
+    p = wide_rgb(r, g, b, wide)?
+    dst.u32be[x <<% 2] = p
     drop(p)
     x +%= 1
 
-private fn sws_rgba_rgb48(src, dst, w)
-  x, wide = 0, 0
+private fn rgba_rgb48(src, dst, w)
+  wide = x = 0
   while x < w
     raw = src.u32be[x <<% 2]
     r = raw >> 24
     g = raw >> 16 & 255
     b = raw >> 8 & 255
-    p = sws_wide_rgb(r, g, b, wide)?
+    p = wide_rgb(r, g, b, wide)?
     i = x *% 6
     raw = p >> 16
     write dst[edit i] u32be(raw)
-    raw = p & 65535
-    dst.u16be[i] = raw
+    dst.u16be[i] = p & 65535
     drop(p)
     x +%= 1
 
 # Fixed-width conversions use the checked byte-map loop. One map handles all
 # contiguous pixels, or a single active row when external strides include padding.
-private fn sws_row(src, edit dst, from to w y lanes)
+private fn row(src, edit dst, from to w y lanes)
   let n
   if from != 6
     guard from <= 1 else gray
-    sws_expand_mono(src, dst, from, w)?
+    expand_mono src dst from w?
     return
     gray:
     guard from == 2 else gray16
-    invoke sws_gray_rgba(src, dst, n) ?
+    invoke sws_gray_rgba src dst n ?
     return
     gray16:
     guard from == 3 else rgb
-    invoke sws_gray16_rgba(src, dst, n) ?
+    invoke sws_gray16_rgba src dst n ?
     return
     rgb:
     guard from == 4 else rgb48
@@ -162,25 +159,25 @@ private fn sws_row(src, edit dst, from to w y lanes)
     return
     rgb48:
     guard from == 5 else ya
-    sws_rgb48_rgba(src, dst, w)?
+    rgb48_rgba src dst w?
     return
     ya:
     guard from == 7 else ya16
-    invoke sws_ya_rgba(src, dst, n) ?
+    invoke sws_ya_rgba src dst n ?
     return
     ya16:
-    invoke sws_ya16_rgba(src, dst, n) ?
+    invoke sws_ya16_rgba src dst n ?
     return
   guard to <= 1 else to_gray
-  sws_mono_row(src, dst, w, y, to, lanes)?
+  mono_row src dst w y to lanes?
   return
   to_gray:
   guard to == 2 else to_gray16
-  invoke sws_rgba_gray(src, dst, n) ?
+  invoke sws_rgba_gray src dst n ?
   return
   to_gray16:
   guard to == 3 else to_rgb
-  invoke sws_rgba_gray16(src, dst, n) ?
+  invoke sws_rgba_gray16 src dst n ?
   return
   to_rgb:
   guard to == 4 else to_rgb48
@@ -188,20 +185,20 @@ private fn sws_row(src, edit dst, from to w y lanes)
   return
   to_rgb48:
   guard to == 5 else copy
-  sws_rgba_rgb48(src, dst, w)?
+  rgba_rgb48 src dst w?
   return
   copy:
   guard to == 6 else to_ya
-  invoke sws_rgba_copy(src, dst, n) ?
+  invoke sws_rgba_copy src dst n ?
   return
   to_ya:
   guard to == 7 else to_ya16
-  invoke sws_rgba_ya(src, dst, n) ?
+  invoke sws_rgba_ya src dst n ?
   return
   to_ya16:
-  invoke sws_rgba_ya16(src, dst, n) ?
+  invoke sws_rgba_ya16 src dst n ?
 
-fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lanes) -> written
+fn image_lanes(src, edit dst, from to width height src_stride dst_stride lanes) -> written
   guard lanes == 1 else four_lanes
   goto dimensions
   four_lanes:
@@ -210,26 +207,26 @@ fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lan
   guard height in 1..0x80000000
   if from != 6
     guard to == 6
-  sr = sws_row_bytes(from, width)?
-  dr = sws_row_bytes(to, width)?
+  sr = row_bytes(from, width)?
+  dr = row_bytes(to, width)?
   size = src.len
-  read = sws_extent(size, src_stride, sr, height)?
+  read = extent(size, src_stride, sr, height)?
   size = dst.len
-  end = sws_extent(size, dst_stride, dr, height)?
+  end = extent(size, dst_stride, dr, height)?
   y = 0
   guard from > 1, to > 1, sr == src_stride, dr == dst_stride else row
   count = width *% height
-  sws_row(src[0,read], dst[0,end], .., count, y, lanes) ?
+  row src[0,read] dst[0,end] .. count y lanes ?
   goto done
   row:
   guard y < height else done
   sb = y *% src_stride
   db = y *% dst_stride
-  sws_row(src[sb,sr], dst[db,dr], .., width, y, lanes) ?
+  row src[sb,sr] dst[db,dr] .. width y lanes ?
   y +%= 1
   goto row
   done:
   written = end
 
-fn sws_image(src, edit dst, from to width height src_stride dst_stride) -> written
-  sws_image_lanes(.., 1, written) ?
+fn image(src, edit dst, from to width height src_stride dst_stride) -> written
+  image_lanes .. 1 written ?

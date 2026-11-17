@@ -20,39 +20,39 @@ private fn check_bit(edit mask, actual wanted)
 fn history(edit initial, sibling updated reused which) -> result
   let registry:Registry, input observations:owner
   left, right, row = 0, 1, 0
-  registry_create(registry) else failed
-  collection_create(registry, left) else drop_registry
-  collection_create(registry, right) else drop_registry
-  owner.from(input, initial) else drop_registry
+  registry_create registry else failed
+  collection_create registry left else drop_registry
+  collection_create registry right else drop_registry
+  owner.from input initial else drop_registry
   on fail goto drop_both
-  invoke collection_insert(registry, left, row, input) ?
-  owner.store(input, 0, sibling) ?
-  invoke collection_insert(registry, right, row, input) ?
-  first_field(registry, left, row, before)?
-  owner.store(input, 0, updated) ?
-  invoke collection_update(registry, left, row, input) ?
-  owner.store(input, 0, reused) ?
-  first_field(registry, left, row, edited)?
-  first_field(registry, right, row, peer)?
-  invoke collection_delete(registry, right, row) ?
-  first_field(registry, right, row, unexpected) -> drop_both, absent
+  invoke collection_insert registry left row input ?
+  owner.store input 0 sibling ?
+  invoke collection_insert registry right row input ?
+  first_field registry left row before?
+  owner.store input 0 updated ?
+  invoke collection_update registry left row input ?
+  owner.store input 0 reused ?
+  first_field registry left row edited?
+  first_field registry right row peer?
+  invoke collection_delete registry right row ?
+  first_field registry right row unexpected -> drop_both, absent
   absent:
-  collection_update(registry, right, row, input) -> drop_both, still_absent
+  collection_update registry right row input -> drop_both, still_absent
   still_absent:
-  collection_delete(registry, right, row) -> drop_both, reusable
+  collection_delete registry right row -> drop_both, reusable
   reusable:
-  first_field(registry, left, row, after_delete)?
-  invoke collection_insert(registry, right, row, input) ?
+  first_field registry left row after_delete?
+  invoke collection_insert registry right row input ?
   drop(input)
-  first_field(registry, right, row, last) else drop_registry
+  first_field registry right row last else drop_registry
   drop(registry)
   mask = 0
-  check_bit(mask, before, initial) else failed
-  check_bit(mask, edited, updated) else failed
-  check_bit(mask, peer, sibling) else failed
-  check_bit(mask, after_delete, updated) else failed
-  check_bit(mask, last, reused) else failed
-  owner.from(observations, before, edited, peer, after_delete, last, mask) else failed
+  check_bit mask before initial else failed
+  check_bit mask edited updated else failed
+  check_bit mask peer sibling else failed
+  check_bit mask after_delete updated else failed
+  check_bit mask last reused else failed
+  owner.from observations before edited peer after_delete last mask else failed
   if try owner.load(result, observations, which)
     drop(observations)
     return

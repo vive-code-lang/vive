@@ -6,17 +6,19 @@
 # The qualified arm64 FFmpeg object negates ca for the low right-hand
 # product, rounds that product, then accumulates x*cs with one FMA.
 signature aa_signature(edit x y cs ca:f32) -> out:f32
-fn mp3_aa_arm_low: aa_signature
+namespace mp3_aa
+
+fn arm_low: aa_signature
   let nca right:f32
   nca = -ca
   right = y * nca
-  fp.fma(out, x, cs, right)
+  fp.fma out x cs right
 
-fn mp3_aa_arm_high: aa_signature
+fn arm_high: aa_signature
   let right:f32
   right = y * cs
-  fp.fma(out, x, ca, right)
+  fp.fma out x ca right
 
 # The two-rounding FFmpeg control compiles the original with FP_CONTRACT off.
-fn mp3_aa_split_low: aa_signature = x * cs - y * ca
-fn mp3_aa_split_high: aa_signature = x * ca + y * cs
+fn split_low: aa_signature = x * cs - y * ca
+fn split_high: aa_signature = x * ca + y * cs

@@ -8,21 +8,21 @@ fn amrnb_gains(mode subframe pitch fixed even0 even2:word) -> pitch_bits fixed_b
   if mode != 5
     guard mode == 7 else joint
   quant, code = pitch, fixed
-  invoke amrnb_gain_pitch(quant) ?
-  invoke amrnb_gain_code(code) ?
+  invoke amrnb_gain_pitch quant ?
+  invoke amrnb_gain_code code ?
   return quant, code
   joint:
   row = pitch
   if mode == 0
-    select.lt(row, subframe, 2, even0, even2)
+    select.lt row subframe 2 even0 even2
     row <<%= 1
     row +%= subframe & 1
-    invoke amrnb_gain_pair_475(row) ?
+    invoke amrnb_gain_pair_475 row ?
     goto unpack_row
   if mode < 3
-    invoke amrnb_gain_low(row) ?
+    invoke amrnb_gain_low row ?
     goto unpack_row
-  invoke amrnb_gain_high(row) ?
+  invoke amrnb_gain_high row ?
   unpack_row:
   pitch_bits = row & 0xffffffff
   fixed_bits = row >> 32

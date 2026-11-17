@@ -5,12 +5,14 @@ places: word
 
 # A multi-block packet must agree on its frame length and output sample
 # class. All alignments, predictor modes and clip bounds come from flags.
-fn wv_block_header(data:bytes, expected) -> samples flags crc code
+namespace wv_block
+
+fn header(data:bytes, expected) -> samples flags crc code
   n = 0
-  bytes.read(n, data, 0, u32le) else short
+  bytes.read n data 0 u32le else short
   guard n == expected else mismatch
-  bytes.read(mode, data, 4, u32le) else short
-  bytes.read(checksum, data, 8, u32le) else short
+  bytes.read mode data 4 u32le else short
+  bytes.read checksum data 8 u32le else short
   return n, mode, checksum, 0
   short:
   code = 1
@@ -20,7 +22,7 @@ fn wv_block_header(data:bytes, expected) -> samples flags crc code
   invalid:
   samples, flags, crc = n, 0, 0
 
-fn wv_block_mode(flags later previous s16 s32 flt) -> format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode
+fn mode(flags later previous s16 s32 flt) -> format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode
   bits = (flags & 3) +% 1 <<% 3
   if flags & 0x80000080 != 0
     fmt, storage, bpp = flt, 2, 4
@@ -33,16 +35,15 @@ fn wv_block_mode(flags later previous s16 s32 flt) -> format bytes depth multi s
   if later != 0
     guard fmt == previous
   field = flags >> 13 & 31
-  shift = bpp <<% 3
-  shift = shift -% bits +% field
+  shift = (bpp <<% 3) -% bits +% field
   guard shift <= 31
   mode, format, bytes, depth, post = storage, fmt, bpp, bits, shift
   field = flags & 0x1800
-  select.eq(multi, field, 0x1800, 0, 1)
+  select.eq multi field 0x1800 0 1
   st = flags & 4 == 0
   stereo = st
   field = flags & 0x40000000
-  select.eq(stereo_in, field, 0, st, 0)
+  select.eq stereo_in field 0 st 0
   joint = flags & 16
   hybrid = flags & 8
   bitrate = flags & 0x200
@@ -50,7 +51,7 @@ fn wv_block_mode(flags later previous s16 s32 flt) -> format bytes depth multi s
   minclip = (0 -% bound) & 0xffffffff
   maxclip = bound -% 1
 
-fn wv_block_rate(flags custom factor) -> hz code
+fn rate(flags custom factor) -> hz code
   rate = flags >> 23 & 15
   if rate != 15
     wv_standard_rate(edit rate)?
@@ -68,10 +69,10 @@ fn wv_block_rate(flags custom factor) -> hz code
 
 # An excess channel after already-decoded blocks is ignored unless strict
 # errors were requested. The first block cannot succeed without a channel.
-fn wv_block_channel(offset stereo channels strict invalid) -> next action status
+fn channel(offset stereo channels strict invalid) -> next action status
   guard offset < channels, stereo < (channels -% offset) else excess
   next = offset +% stereo +% 1
-  action, status = 0, 0
+  status = action = 0
   return
   excess:
   next = offset

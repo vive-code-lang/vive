@@ -6,7 +6,9 @@ arithmetic wrapping
 
 # Parse one transform and derive both the entropy subimage dimensions and the
 # width of the image encoded after it. Kind four marks the end of the list.
-fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
+namespace webp
+
+fn transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h encoded_w next
   pos, width = start, 1
   v = webp_read(src, edit pos, width)?
   tile, x, y, encoded = 0, 0, 0, w
@@ -37,8 +39,8 @@ fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h en
   x = v + 1
   y = 1
   tile = x <= 16
-  select.le(tile, x, 4, 2, tile)
-  select.le(tile, x, 2, 3, tile)
+  select.le tile x 4 2 tile
+  select.le tile x 2 3 tile
   unit = 1 << tile
   unit -= 1
   encoded = w + unit
@@ -50,18 +52,14 @@ arithmetic checked
 
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
-private fn webp_delta(factor channel) -> delta
-  a = ((factor & 255) ^ 128) -% 128
-  b = ((channel & 255) ^ 128) -% 128
-  return ((a *% b) >> 5) & 255
+private fn delta(factor channel) -> delta
+  return (((((factor & 255) ^ 128) -% 128) *% (((channel & 255) ^ 128) -% 128)) >> 5) & 255
 
 
-fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
+fn restore_color(img:mutbytes, map:bytes, w h tile) -> written
   let dr db extra
   count = w *% h
-  across = 1 <<% tile
-  across = across +% w -% 1
-  across >>%= tile
+  across = (1 <<% tile) +% w -% 1 >>% tile
   i = 0
   while i < count
     at = i <<% 2
@@ -73,63 +71,54 @@ fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
       r +%= g
       b +%= g
       goto store
-    divmod(y, x, i, w) ?
+    divmod y x i w ?
     y >>%= tile
     x >>%= tile
-    index = y *% across +% x
-    index <<%= 2
+    index = y *% across +% x <<% 2
     coeff = map.u32be[index]
     factor = coeff
-    webp_delta(factor, g, dr)?
+    delta factor g dr?
     r = r +% dr & 255
     factor = coeff >> 8
-    webp_delta(factor, g, db)?
+    delta factor g db?
     factor = coeff >> 16
-    webp_delta(factor, r, extra)?
+    delta factor r extra?
     b = b +% db +% extra
     drop dr, db, extra
     store:
     b &= 255
     r &= 255
     img[offset] = b
-    offset = at +% 1
-    img[offset] = r
+    img[at +% 1] = r
     i +%= 1
   written = count <<% 2
 
 arithmetic wrapping
 
-fn webp_restore_palette(palette:mutbytes) -> written
+fn restore_palette(palette:mutbytes) -> written
   size = palette.len
   at = 4
   while at < size
     prior = palette[at - 4]
-    v = palette[at]
-    v = v + prior & 255
+    v = palette[at] + prior & 255
     write palette[edit at] u8(v)
   written = size
 
-fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
+fn expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   guard packing <= 3
   per = 1 << packing
-  stride = w + per - 1
-  stride >>= packing
+  stride = w + per - 1 >> packing
   width = 8 >> packing
-  mask = 1 << width
-  mask -= 1
+  mask = (1 << width) - 1
   palette_n = palette.len
-  y, n = 0, 0
+  n = y = 0
   while y < h
     row:
     row = y * stride
     x = 0
     while x < w
-      at = x >> packing
-      at += row
-      at <<= 2
-      at += 2
-      packed = src[at]
-      index = packed >> (x & per - 1) * width
+      at = ((x >> packing) + row << 2) + 2
+      index = src[at] >> (x & per - 1) * width
       index &= mask
       index <<= 2
       if index < palette_n
@@ -144,10 +133,9 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
 
 arithmetic checked
 
-fn webp_rgba(src:bytes, dst:mutbytes) -> written
+fn rgba(src:bytes, dst:mutbytes) -> written
   size = src.len
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   guard size & 3 == 0
   at = 0
   while at < size

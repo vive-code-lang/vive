@@ -6,7 +6,9 @@ places src:bytes
 places dst:mutbytes
 
 # Normalize one packed pixel to four unsigned 16-bit lanes in a word.
-private fn rgb_source(src, fmt pos) -> pixel
+namespace rgb
+
+private fn source(src, fmt pos) -> pixel
   if fmt == 5
     v = src.u32be[pos]
     b = src.u16be[pos +% 4]
@@ -32,23 +34,15 @@ private fn rgb_source(src, fmt pos) -> pixel
 
 arithmetic wrapping
 
-private fn rgb_chroma(r g b bias shift) -> u v
-  u = b * 14392
-  tmp = r * 4865
-  u -= tmp
-  tmp = g * 9528
-  u = u - tmp + bias
-  sar(u, u, shift, 64)
-  v = r * 14392
-  tmp = g * 12061
-  v -= tmp
-  tmp = b * 2332
-  v = v - tmp + bias
-  sar(v, v, shift, 64)
+private fn chroma(r g b bias shift) -> u v
+  u = b * 14392 - (r * 4865) - g * 9528 + bias
+  sar u u shift 64
+  v = r * 14392 - (g * 12061) - b * 2332 + bias
+  sar v v shift 64
 
 arithmetic checked
 
-private fn rgb_luma(p fmt) -> yy a
+private fn luma(p fmt) -> yy a
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -56,18 +50,13 @@ private fn rgb_luma(p fmt) -> yy a
   tmp = a >> 2
   a <<%= 6
   a +%= tmp
-  yy = r *% 8414
-  tmp = g *% 16519
-  yy +%= tmp
-  tmp = b *% 3208
-  yy +%= tmp
-  select.eq(bias, fmt, 5, 134234112, 524544)
-  select.eq(shift, fmt, 5, 15, 9)
-  yy +%= bias
-  yy >>%= shift
+  yy = r *% 8414 +% (g *% 16519) +% (b *% 3208)
+  select.eq bias fmt 5 134234112 524544
+  select.eq shift fmt 5 15 9
+  yy = yy +% bias >>% shift
 
 # Chroma uses adjacent source pixels when the input grid is subsampled.
-private fn rgb_uv(p next fmt half) -> u v
+private fn uv(p next fmt half) -> u v
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -88,37 +77,34 @@ private fn rgb_uv(p next fmt half) -> u v
   bias, shift = 8389120, 10
   goto uv
   full:
-  select.eq(bias, fmt, 5, 1073758208, 4194560)
-  select.eq(shift, fmt, 5, 15, 9)
+  select.eq bias fmt 5 1073758208 4194560
+  select.eq shift fmt 5 15 9
   uv:
-  u, v = rgb_chroma(r, g, b, bias, shift)?
+  u, v = chroma(r, g, b, bias, shift)?
 
 arithmetic wrapping
 
-private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
+private fn input(src, edit image:owner, fmt sw sh stride half bpp)
   let a yy
   y = 0
   while y < sh
     x = 0
     while x < sw
-      pos = y * stride
-      tmp = x * bpp
-      pos += tmp
-      p = rgb_source(src, fmt, pos)?
-      yy, a = rgb_luma(p, fmt)?
+      pos = y * stride + (x * bpp)
+      p = source(src, fmt, pos)?
+      yy, a = luma(p, fmt)?
       if half != 0
-        tmp = x & 1
-        guard tmp == 0 else luma
+        guard x & 1 == 0 else luma
         pos += bpp
-        next = rgb_source(src, fmt, pos)?
+        next = source(src, fmt, pos)?
         goto uv
       next = 0
       uv:
-      u, v = rgb_uv(p, next, fmt, half)?
+      u, v = uv(p, next, fmt, half)?
       drop(next)
       goto save
       luma:
-      u, v = 0, 0
+      v = u = 0
       save:
       p = yy << 48
       u <<= 32
@@ -129,9 +115,9 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
       x += 1
     y += 1
 
-private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
-  select.eq(shift, fmt, 5, 11, 13)
-  select.eq(limit, fmt, 5, 524287, 32767)
+private fn horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
+  select.eq shift fmt 5 11 13
+  select.eq limit fmt 5 524287 32767
   bit = 3 - lane << 4
   y = 0
   while y < sh
@@ -139,57 +125,53 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
     while x < dw
       base = x * pitch
       first = plan[base]?
-      j, sum = 0, 0
+      sum = j = 0
       while j < taps
         cell = base + j + 1
         weight = plan[cell]?
         if weight != 0
-          pos = (first + j) * step
-          cell = y * sw
-          pos = cell + pos
+          pos = y * sw + (first + j) * step
           value = image[pos]?
           value >>= bit
-          value = (value & 65535) * weight
-          sum += value
+          sum += (value & 65535) * weight
         j += 1
-      sar(value, sum, shift, 64)
+      sar value sum shift 64
       if value < 0x8000000000000000
-        select.le(value, value, limit, value, limit)
-      pos = (y * dw + x << 2) + lane
-      mid[pos] = value
+        select.le value value limit value limit
+      mid[(y * dw + x << 2) + lane] = value
       x += 1
     y += 1
 
-private fn rgb_clip(edit v, shift limit)
-  sar(v, v, shift, 64)
-  select.lt(v, v, 0x8000000000000000, v, 0)
-  select.le(v, v, limit, v, limit)
+private fn clip(edit v, shift limit)
+  sar v v shift 64
+  select.lt v v 0x8000000000000000 v 0
+  select.le v v limit v limit
+
+namespace
 
 private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   if fmt == 5
-    sar(yy, yy, 14, 64)
+    sar yy yy 14 64
     u -= 1073741824
     v -= 1073741824
     static for field in [u, v]
-      sar(field, field, 14, 64)
+      sar field field 14 64
     yy = (yy - 8192) * 9539 + 8192
     shift, limit = 14, 65535
     goto inverse
   yy += bias
-  sar(yy, yy, 10, 64)
+  sar yy yy 10 64
   yy = (yy - 8192) * 9539 + 2097152
   u += bias
   v += bias
   u -= 67108864
   v -= 67108864
   static for field in [u, v]
-    sar(field, field, 10, 64)
+    sar field field 10 64
   shift, limit = 22, 255
   inverse:
   r = v * 13075 + yy
-  g = u * 3209
-  g = yy - g
-  g -= v * 6660
+  g = yy - u * 3209 - (v * 6660)
   b = u * 16525 + yy
   static for field in [r, g, b]
     rgb_clip(edit field, shift, limit)?
@@ -216,42 +198,43 @@ arithmetic checked
 
 # Nearest selects luma and chroma on independent 16.16 grids. Convert only
 # the output's selected pixels. A half-width chroma cell reads its two neighbors.
-private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
+namespace rgb
+
+private fn point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
   lastx = sw -% 1
   lastc = cw -% 1
   lasty = sh -% 1
-  select.eq(shift, fmt, 5, 15, 13)
-  zero, y = 0, 0
+  select.eq shift fmt 5 15 13
+  y = zero = 0
   ypos = ys >> 1
   while y < dh
     row = ypos >> 16
-    select.le(row, row, lasty, row, lasty)
+    select.le row row lasty row lasty
     row *%= ss
     xpos = xs >> 1
     cpos = cx >> 1
     x = 0
     while x < dw
       index = xpos >> 16
-      select.le(index, index, lastx, index, lastx)
+      select.le index index lastx index lastx
       pos = index *% bpp +% row
-      p = rgb_source(src, fmt, pos)?
-      yy, a = rgb_luma(p, fmt)?
+      p = source(src, fmt, pos)?
+      yy, a = luma(p, fmt)?
       if half == 0
         c, d = p, 0
         goto chroma
       index = cpos >> 16
-      select.le(index, index, lastc, index, lastc)
+      select.le index index lastc index lastc
       index <<%= 1
       pos = index *% bpp +% row
-      c = rgb_source(src, fmt, pos)?
+      c = source(src, fmt, pos)?
       pos +%= bpp
-      d = rgb_source(src, fmt, pos)?
+      d = source(src, fmt, pos)?
       chroma:
-      u, v = rgb_uv(c, d, fmt, half)?
+      u, v = uv(c, d, fmt, half)?
       static for field in [yy, u, v, a]
         field <<%= shift
-      pos = y *% ds
-      pos +%= x *% bpp
+      pos = y *% ds +% (x *% bpp)
       rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
       drop p, c, d, yy, u, v, a
       xpos +%= xs
@@ -262,7 +245,7 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
 
 arithmetic wrapping
 
-private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
+private fn vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
   y = 0
   while y < dh
     base = y * pitch
@@ -281,8 +264,7 @@ private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch ta
     start:
     x = 0
     while x < dw
-      static for field in [yy, u, v, a, j]
-        field = 0
+      j = a = v = u = yy = 0
       while j < taps
         cell = base + j + 1
         w = plan[cell]?
@@ -303,13 +285,14 @@ private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch ta
         a += val
         advance:
         j += 1
-      pos = y * stride
-      pos += x * bpp
+      pos = y * stride + (x * bpp)
       rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
       x += 1
     y += 1
 
 arithmetic checked
+
+namespace
 
 fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   let xplan chroma yplan image mid:owner
@@ -320,33 +303,33 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   guard dw <= n else plan
   half, step, cw = 1, 2, n
   plan:
-  sws_resize_step(cw, dw, cx)?
-  select.eq(bpp, fmt, 4, 3, 4)
-  select.eq(bpp, fmt, 5, 6, bpp)
+  sws_resize_step cw dw cx?
+  select.eq bpp fmt 4 3 4
+  select.eq bpp fmt 5 6 bpp
   if mode == 0
     rgb_point(src, edit dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp)?
     return
   unit = 16384
-  sws_axis(sw, dw, xs, .., xplan, px, nx) ?
-  sws_axis(cw, dw, cx, .., chroma, pc, nc) else drop_x
+  sws_axis sw dw xs .. xplan px nx ?
+  sws_axis cw dw cx .. chroma pc nc else drop_x
   unit = 4096
-  sws_axis(sh, dh, ys, .., yplan, py, ny) else drop_c
+  sws_axis sh dh ys .. yplan py ny else drop_c
   n = sw *% sh
-  owner.new(image, n) else drop_y
-  rgb_input(.., ss, half, bpp) else drop_image
+  owner.new image n else drop_y
+  rgb_input .. ss half bpp else drop_image
   n = dw *% sh <<% 2
-  owner.new(mid, n) else drop_image
+  owner.new mid n else drop_image
   lane, unit = 0, 1
   on fail goto drop_mid
-  rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) ?
+  rgb_horizontal image mid xplan .. px nx unit lane fmt ?
   lane = 1
-  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) ?
+  rgb_horizontal image mid chroma .. pc nc step lane fmt ?
   lane = 2
-  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) ?
+  rgb_horizontal image mid chroma .. pc nc step lane fmt ?
   if fmt == 6
     lane = 3
-    rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) ?
-  rgb_vertical(dst, mid, yplan, .., ds, py, ny, bpp) ?
+    rgb_horizontal image mid xplan .. px nx unit lane fmt ?
+  rgb_vertical dst mid yplan .. ds py ny bpp ?
   drop mid, image, yplan, chroma, xplan
   return
   drop_mid:

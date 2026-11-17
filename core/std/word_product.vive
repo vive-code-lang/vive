@@ -1,4 +1,4 @@
 # The high and low words reconstruct the unsigned 128-bit product.
 fn product(a b:word) -> hi lo:word
-  mulhi(hi, a, b)
+  mulhi hi a b
   lo = a *% b

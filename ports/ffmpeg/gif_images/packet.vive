@@ -9,7 +9,9 @@ places dst:mutbytes
 
 arithmetic wrapping
 
-fn gif_screen_write(edit dst, palette:bytes, big width height global background num den) -> size
+namespace gif
+
+fn screen_write(edit dst, palette:bytes, big width height global background num den) -> size
   aspect = 0
   guard den != 0 else header
   divided = num * 64
@@ -20,31 +22,30 @@ fn gif_screen_write(edit dst, palette:bytes, big width height global background 
   packed, extent = 112, 13
   if global != 0
     packed, extent = 247, 781
-  n = dst.len
-  guard extent <= n
-  bytes.write(dst, GifSignature.prefix, 0x47494638) ?
-  bytes.write(dst, GifSignature.edition, 0x3961) ?
+  guard extent <= dst.len
+  bytes.write dst GifSignature.prefix 0x47494638 ?
+  bytes.write dst GifSignature.edition 0x3961 ?
   static for field in [width, height, packed, background, aspect]
-    bytes.write(dst, GifScreen.field, field) ?
+    bytes.write dst GifScreen.field field ?
   if global != 0
-    invoke gif_write_palette(dst[13,768], palette, 256, 256, big) ?
+    invoke write_palette dst[13,768] palette 256 256 big ?
   size = extent
 
-private fn gif_control_write(edit dst, disposal index)
+private fn control_write(edit dst, disposal index)
   flags = disposal << 2
   color = 31
   if index < 256
     flags |= 1
     color = index
-  bytes.write(dst, GifControlBody.packed, flags) ?
-  bytes.write(dst, GifControlBody.delay, 5) ?
-  bytes.write(dst, GifControlBody.transparent, color) ?
+  bytes.write dst GifControlBody.packed flags ?
+  bytes.write dst GifControlBody.delay 5 ?
+  bytes.write dst GifControlBody.transparent color ?
 
-private fn gif_descriptor_write(edit dst, left top width height packed)
+private fn descriptor_write(edit dst, left top width height packed)
   static for field in [left, top, width, height, packed]
-    bytes.write(dst, GifImageBody.field, field) ?
+    bytes.write dst GifImageBody.field field ?
 
-fn gif_image_write(edit dst, colors:bytes, count big left top width height disposal delta_index alpha, map:bytes, delta changed image) -> size
+fn image_write(edit dst, colors:bytes, count big left top width height disposal delta_index alpha, map:bytes, delta changed image) -> size
   # An independent GIF image must advertise its active palette's alpha even
   # when it has no previous frame and uses the global color table.
   transparent = delta_index
@@ -53,11 +54,10 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
     guard changed | image != 0 else table
   transparent = alpha
   guard alpha < 256 else table
-  n = map.len
-  guard n != 0 else table
+  guard map.len != 0 else table
   transparent = map[alpha]
   table:
-  packed, slots = 0, 0
+  slots = packed = 0
   if count != 0
     guard count <= 256
     minimum = count
@@ -75,28 +75,27 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
   bytes = slots * 3
   at = bytes + 18
   extent = at + 1
-  n = dst.len
-  guard extent <= n
+  guard extent <= dst.len
   dst.u24be[0] = 0x21f904
-  invoke gif_control_write(dst[3,4], disposal, transparent) ?
+  invoke control_write dst[3,4] disposal transparent ?
   dst[7] = 0
   dst[8] = 44
-  gif_descriptor_write(dst[9,9], ..) ?
+  descriptor_write dst[9,9] .. ?
   if slots != 0
-    gif_write_palette(dst[18,bytes], colors, ..) ?
+    write_palette dst[18,bytes] colors .. ?
   dst[at] = 8
   size = extent
 
-fn gif_write_subblocks(src:bytes, edit dst) -> size
+fn write_subblocks(src:bytes, edit dst) -> size
   n = src.len
-  divmod(blocks, rem, n, 255) ?
+  divmod blocks rem n 255 ?
   if rem != 0
     blocks += 1
   capacity = dst.len
   guard blocks < capacity
   capacity -= blocks
   guard n < capacity
-  at, out = 0, 0
+  out = at = 0
   while at != n
     take = n - at
     if take > 255
@@ -108,10 +107,9 @@ fn gif_write_subblocks(src:bytes, edit dst) -> size
   dst[out] = 0
   size = out + 1
 
-fn gif_transform_row(cur ref map:bytes, transparent, dst)
+fn transform_row(cur ref map:bytes, transparent, dst)
   n = cur.len
-  room = dst.len
-  guard n <= room
+  guard n <= dst.len
   tables = map.len
   if tables != 0
     guard tables == 256

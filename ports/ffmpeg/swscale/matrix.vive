@@ -1,6 +1,8 @@
 places: word
 
-private fn sws_clip_channel(edit value, shift maximum)
+namespace sws
+
+private fn clip_channel(edit value, shift maximum)
   if (value >> 63) == 0
     value >>%= shift
     if value <= maximum
@@ -12,16 +14,10 @@ private fn sws_clip_channel(edit value, shift maximum)
 # Stock RGB48BE ↔ RGBA crosses a limited-range BT.601 intermediate even at the
 # original size. Keeping both roundings matters near output code boundaries.
 # wide is 1 for a 16-bit source, 0 for an 8-bit source.
-fn sws_wide_rgb(r g b wide) -> pixel
-  y = r *% 8414
-  y +%= g *% 16519
-  y +%= b *% 3208
-  u = b *% 14392
-  u -%= r *% 4865
-  u -%= g *% 9528
-  v = r *% 14392
-  v -%= g *% 12061
-  v -%= b *% 2332
+fn wide_rgb(r g b wide) -> pixel
+  y = r *% 8414 +% (g *% 16519) +% (b *% 3208)
+  u = b *% 14392 -% (r *% 4865) -% (g *% 9528)
+  v = r *% 14392 -% (g *% 12061) -% (b *% 2332)
 
   if wide == 0
     # 8→16 uses 14-bit samples, then scales them by eight for the RGB matrix.
@@ -36,14 +32,12 @@ fn sws_wide_rgb(r g b wide) -> pixel
     field = (field +% 1073758208 >> 16) -% 16384 <<% 2
   shift, max, bits = 22, 255, 8
   inverse:
-  y = (y -% 8192) *% 9539
-  y +%= 1 <<% shift -% 1
+  y = (y -% 8192) *% 9539 +% (1 <<% shift -% 1)
   red = v *% 13075 +% y
   blue = u *% 16525 +% y
-  green = y -% u *% 3209
-  green -%= v *% 6660
+  green = y -% u *% 3209 -% (v *% 6660)
   static for field in [red, green, blue]
-    sws_clip_channel(edit field, shift, max)?
+    clip_channel(edit field, shift, max)?
   pixel = ((red <<% bits) +% green <<% bits) +% blue
   if wide == 0
     return

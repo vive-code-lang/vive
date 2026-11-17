@@ -4,13 +4,15 @@ places: word
 
 places src:bytes
 
-private fn apng_sequence(src, data, edit sequence)
+namespace apng
+
+private fn sequence(src, data, edit sequence)
   guard src.u32be[data] == sequence
   sequence +%= 1
 
 # Check the frame rectangle and operation bytes before reserving any image
 # storage. Only an fcTL attached to the default IDAT image must fill IHDR.
-fn apng_control(src, data w h default_image)
+fn control(src, data w h default_image)
   at = data +% 4
   static for field in [fw, fh, x]
     read src[edit at] u32be(field)
@@ -21,16 +23,14 @@ fn apng_control(src, data w h default_image)
   if default_image != 0
     guard fw == w, fh == h
   at = data +% 24
-  op = src[at]
-  guard op <= 2
+  guard src[at] <= 2
   at +%= 1
-  op = src[at]
-  guard op <= 1
+  guard src[at] <= 1
 
 # Validate the entire immutable datastream. All fcTL/fdAT records share one
 # gapless sequence. The IDAT image occurs exactly once, possibly as a poster
 # preceding the first animation frame. Only the frame controls count in acTL.
-fn apng_plan(src) -> width height count plays first idat idat_end palette trans clear
+fn plan(src) -> width height count plays first idat idat_end palette trans clear
   let w h
   let kind n data next
   w, h = png_file_header(src)?
@@ -38,24 +38,23 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   color = layout & 255
   depth = layout >> 8
   size = src.len
-  static for field in [expected, loops, frames, sequence, control, mode, frame_bytes, default_at, default_end, default_bytes, phase, pal, trns, entries]
-    field = 0
+  entries = trns = pal = phase = default_bytes = default_end = default_at = frame_bytes = mode = control = sequence = frames = loops = expected = 0
   pos = 33
   chunk:
   kind, n, data, next = png_file_chunk(src, pos)?
   png_file_name(kind)?
   at = pos +% 4
   end = next -% 4
-  png_file_crc(src, at, end)?
+  png_file_crc src at end?
   if kind == 0x49444154
     guard 0 < expected, phase <= 1, mode <= 1
-    select.eq(default_at, default_at, 0, pos, default_at)
+    select.eq default_at default_at 0 pos default_at
     default_end = next
     default_bytes +%= n
     frame_bytes +%= n
     phase = 1
     goto advance
-  select.eq(phase, phase, 1, 2, phase)
+  select.eq phase phase 1 2 phase
   if kind == 0x6163544c
     guard expected == 0, phase == 0, n == 8
     expected = src.u32be[data]
@@ -64,28 +63,28 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
     goto advance
   if kind == 0x6663544c
     guard frames < expected, n == 26
-    apng_sequence(src, data, edit sequence)?
+    sequence(src, data, edit sequence)?
     if frames == 0
       control = pos
       goto open_frame
     guard 0 < frame_bytes
     open_frame:
     tmp = phase == 0
-    apng_control(src, data, w, h, tmp)?
-    select.eq(mode, phase, 0, 1, 2)
+    control src data w h tmp?
+    select.eq mode phase 0 1 2
     frame_bytes = 0
     frames +%= 1
     goto advance
   if kind == 0x66644154
     guard mode == 2, 4 <= n
-    apng_sequence(src, data, edit sequence)?
+    sequence(src, data, edit sequence)?
     frame_bytes +%= n -% 4
     goto advance
   if kind == 0x504c5445
     static for field in [phase, pal, trns]
       guard field == 0
     guard color != 0, color != 4, 0 < n, n <= 768
-    divmod(entries, rem, n, 3) ?
+    divmod entries rem n 3 ?
     guard rem == 0
     if color == 3
       guard entries <= 1 <<% depth
@@ -122,12 +121,12 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   publish:
   return w, h, frames, loops, control, default_at, default_end, pal, trns, alpha
 
-fn apng_info(src) -> width height count plays
+fn info(src) -> width height count plays
   let first idat end pal trns clear
-  width, height, count, plays, first, idat, end, pal, trns, clear = apng_plan(src)?
+  width, height, count, plays, first, idat, end, pal, trns, clear = plan(src)?
 
 # Fixed fcTL fields shared by frame decoding and compressed packet selection.
-private fn apng_frame_fields(src, pos) -> w h left top time flags
+private fn frame_fields(src, pos) -> w h left top time flags
   at = pos +% 12
   static for field in [width, height, x, y, delay]
     read src[edit at] u32be(field)
@@ -137,12 +136,12 @@ private fn apng_frame_fields(src, pos) -> w h left top time flags
 # After plan accepts the stream, one fcTL and its data end at the next fcTL
 # or IEND. The encoded delay is preserved as two 16-bit fields; the default
 # FFmpeg demux clock rounds to nearest at 100,000 ticks/second.
-fn apng_frame(src, pos) -> next width height x y delay ops ticks
+fn frame(src, pos) -> next width height x y delay ops ticks
   let w h left top time flags kind n data stop
-  w, h, left, top, time, flags = apng_frame_fields(src, pos)?
+  w, h, left, top, time, flags = frame_fields(src, pos)?
   num = time >> 16
   den = time & 65535
-  select.eq(den, den, 0, 100, den)
+  select.eq den den 0 100 den
   if num == 0
     num, den = 1, 15
   num *%= 100000
@@ -160,7 +159,7 @@ fn apng_frame(src, pos) -> next width height x y delay ops ticks
 
 # Plan a stream copy over the already indexed frame controls. Zero plays
 # means unlimited repeats; skip applies only to the first play.
-fn apng_copy_range(src, offsets:span, width height plays limit nonkey) -> skip wanted
+fn copy_range(src, offsets:span, width height plays limit nonkey) -> skip wanted
   let w h x y delay flags
   n = offsets.len
   i = 0
@@ -168,7 +167,7 @@ fn apng_copy_range(src, offsets:span, width height plays limit nonkey) -> skip w
   guard nonkey == 0 else count
   while i != n
     pos = offsets[i]
-    w, h, x, y, delay, flags = apng_frame_fields(src, pos)?
+    w, h, x, y, delay, flags = frame_fields(src, pos)?
     guard w == width, h == height else advance
     guard (flags & 255) != 0 else count
     dispose = flags >> 8

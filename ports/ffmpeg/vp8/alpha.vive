@@ -4,7 +4,9 @@ places: word
 
 places src:bytes
 
-fn vp8_alpha_info(src, w h) -> compression filter
+namespace vp8
+
+fn alpha_info(src, w h) -> compression filter
   header = src[0]
   v = header >> 4
   guard v <= 1
@@ -22,15 +24,14 @@ arithmetic wrapping
 
 # ALPH lossless data omits the VP8L header. Wrap the original entropy bytes
 # for the project's existing VP8L decoder, preserving its checked transforms.
-fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
+fn alpha_image(src, dst:mutbytes, w h) -> written
   n = src.len
   guard 1 < n
   n -= 1
   payload = n + 5
   pad = payload & 1
   total = payload + 20 + pad
-  cap = dst.len
-  guard total <= cap
+  guard total <= dst.len
   dst.u32be[0] = 0x52494646
   v = total - 8
   write dst[4] u32le(v) u32be(0x57454250, 0x5650384c) u32le(payload)
@@ -41,23 +42,21 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   i = 0
   repeat
     v = src[i + 1]
-    at = i + 25
-    dst[at] = v
+    dst[i + 25] = v
     i += 1
   until i >= n
   if pad
-    at = total - 1
-    dst[at] = 0
+    dst[total - 1] = 0
   written = total
 
-fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
+fn alpha_restore(src, dst:mutbytes, w h method filter) -> written
   n = w * h
   guard method <= 1, filter <= 3
   cap = dst.len
   guard n <= cap
   size = src.len
   required = n << 2
-  select.eq(required, method, 0, n, required)
+  select.eq required method 0 n required
   guard required == size
   max, y, at = 255, 0, 0
   while y < h
@@ -80,7 +79,7 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
       offset -= 1
       corner = dst[offset]
       p = left + top - corner
-      vp8_clip(edit p, max)?
+      clip(edit p, max)?
       goto add
       horizontal:
       p = dst[at - 1]

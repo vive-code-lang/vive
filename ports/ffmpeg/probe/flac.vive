@@ -4,13 +4,15 @@ import ../flac_layout.vive
 
 places: word
 
-fn probe_flac_info(extra:bytes, edit channels) -> maxBlock mask
+namespace probe_flac
+
+fn info(extra:bytes, edit channels) -> maxBlock mask
   guard extra.len == 34
   limit = extra.u16be[2]
-  invoke flac_layout_default(channels) ?
+  invoke flac_layout_default channels ?
   return limit, channels
 
-fn probe_flac_samples(packet:bytes, channels rate depth maxBlock) -> samples
+fn samples(packet:bytes, channels rate depth maxBlock) -> samples
   let block mode strategy number first
   block, mode, strategy, number, first = flac_parse_frame_header(packet, 0, channels, rate, depth, maxBlock)?
   samples = block

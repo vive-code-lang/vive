@@ -9,20 +9,22 @@ arithmetic wrapping
 # A tag's duration is expressed in decimal hours, minutes and seconds. The
 # input ticks are milliseconds. Integer formatting keeps the final nine
 # decimal places exact, including for long-running recordings.
-private fn mkv_digits(dst, edit cursor, value width)
+namespace mkv
+
+private fn digits(dst, edit cursor, value width)
   cap = dst.len
   guard cursor <= cap, width <= (cap - cursor)
   pos = cursor + width
   rest = value
   while pos != cursor
-    divmod(rest, digit, rest, 10) ?
+    divmod rest digit rest 10 ?
     digit += 48
     pos -= 1
     dst[pos] = digit
   guard rest == 0
   cursor += width
 
-fn mkv_duration_tag(edit dst, ticks) -> written
+fn duration_tag(edit dst, ticks) -> written
   guard ticks <= 0x7fffffffffffffff
   cursor = 0
   id = 0x67c8 # SimpleTag
@@ -34,32 +36,32 @@ fn mkv_duration_tag(edit dst, ticks) -> written
   id = 0x4487 # TagString, zero-padded UTF-8
   n = 32
   ebml_put_header(edit dst, edit cursor, id, n)?
-  divmod(seconds, millis, ticks, 1000) ?
-  divmod(minutes, seconds, seconds, 60) ?
-  divmod(hours, minutes, minutes, 60) ?
+  divmod seconds millis ticks 1000 ?
+  divmod minutes seconds seconds 60 ?
+  divmod hours minutes minutes 60 ?
   n, test = 2, hours
   while test >= 100
     test = test / 10
     n += 1
-  mkv_digits(dst, edit cursor, hours, n)?
+  digits(dst, edit cursor, hours, n)?
   ch = 58
   write dst[edit cursor] u8(ch)
   n = 2
-  mkv_digits(dst, edit cursor, minutes, n)?
+  digits(dst, edit cursor, minutes, n)?
   write dst[edit cursor] u8(ch)
-  mkv_digits(dst, edit cursor, seconds, n)?
+  digits(dst, edit cursor, seconds, n)?
   ch = 46
   write dst[edit cursor] u8(ch)
   frac = millis * 1000000
   n = 9
-  mkv_digits(dst, edit cursor, frac, n)?
+  digits(dst, edit cursor, frac, n)?
   while cursor != 49
     guard cursor < 49
     write dst[edit cursor] u8(zero)
   ebml_end(edit dst, cursor, width, mark)?
   written = cursor
 
-private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
+private fn encoder_tag(edit dst, edit cursor, text:bytes)
   id, width, mark = 0x67c8, 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   id, n = 0x45a3, 7
@@ -67,8 +69,7 @@ private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
   spare = 0
   ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
   id = 0x4487
-  n = text.len
-  if n == 0
+  if text.len == 0
     n = 4
     value = 0x56697665 # Vive
     ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
@@ -77,7 +78,7 @@ private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
   close:
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit patch)
+private fn track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit patch)
   patch = 0
   n = encoder.len
   guard uid != 0, reserve != 1 else tag
@@ -95,7 +96,7 @@ private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, ed
   ebml_end(edit dst, cursor, width, target)?
   if uid != 0
     guard n != 0 else duration
-  mkv_encoder_tag(edit dst, edit cursor, encoder)?
+  encoder_tag(edit dst, edit cursor, encoder)?
   duration:
   if reserve != 0
     patch = cursor
@@ -105,18 +106,18 @@ private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, ed
   ebml_end(edit dst, cursor, width, mark)?
   done:
 
-fn mkv_tags(edit dst, global video audio:bytes, seek) -> written video_pos audio_pos
+fn tags(edit dst, global video audio:bytes, seek) -> written video_pos audio_pos
   guard seek <= 1
   cursor = 0
   id = 0x1254c367 # Tags
   width, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
-  uid, zero = 0, 0
+  zero = uid = 0
   static for (source, target, value, offset) in [(skip, global, zero, 1), (vpos, video, seek, 2)]
     source = 0
-    mkv_track_tags(edit dst, edit cursor, uid, target, value, edit source)?
+    track_tags(edit dst, edit cursor, uid, target, value, edit source)?
     uid = offset
   apos = 0
-  mkv_track_tags(edit dst, edit cursor, uid, audio, seek, edit apos)?
+  track_tags(edit dst, edit cursor, uid, audio, seek, edit apos)?
   ebml_end(edit dst, cursor, width, mark)?
   return cursor, vpos, apos

@@ -8,9 +8,11 @@ places src:bytes
 # Books 0, 4 and 14 consume no bits and yield (0,0), as in the FFmpeg tables.
 # A pair symbol is its two unsigned magnitude nibbles; book 32/33 instead
 # returns a four-bit count1 presence mask. pos is committed only at the leaf.
-private fn mp3_huff_tree(src, edit pos, limit book) -> symbol
+namespace mp3
+
+private fn huff_tree(src, edit pos, limit book) -> symbol
   at, node = pos, book
-  invoke mp3_huff_root(node) ?
+  invoke mp3_huff_root node ?
   width = 0
   bit = bits_read_bounded(src, edit at, limit, width)?
   drop(bit)
@@ -20,19 +22,19 @@ private fn mp3_huff_tree(src, edit pos, limit book) -> symbol
     node <<%= 1
     node +%= bit
     drop(bit)
-    invoke mp3_huff_edge(node) ?
+    invoke mp3_huff_edge node ?
   pos = at
   symbol = node -% 32768
 
 # Registered GetBitContext adapters advance only after receiving both outputs.
-fn mp3_huff_code(src, start limit book) -> next symbol
+fn huff_code(src, start limit book) -> next symbol
   pos = start
-  raw = mp3_huff_tree(src, edit pos, limit, book)?
+  raw = huff_tree(src, edit pos, limit, book)?
   return pos, raw
 
 # An escaped magnitude adds linbits *before* that value's sign bit. Zeroes
 # have no sign, and the maximum magnitude of 8206 fits a signed 16-bit sample.
-private fn mp3_signed_magnitude(src, edit pos, limit linbits, edit magnitude) -> signed
+private fn signed_magnitude(src, edit pos, limit linbits, edit magnitude) -> signed
   at = pos
   if magnitude == 15
     extra = bits_read_bounded(src, edit at, limit, linbits)?
@@ -46,31 +48,31 @@ private fn mp3_signed_magnitude(src, edit pos, limit linbits, edit magnitude) ->
   pos, signed = at, magnitude
 
 # Decode the complete pair, preserving all public scalar outputs on refusal.
-fn mp3_huff_pair(src, start limit book) -> next x y
+fn huff_pair(src, start limit book) -> next x y
   let sx sy
   guard book < 32
   pos = start
-  raw = mp3_huff_tree(src, edit pos, limit, book)?
+  raw = huff_tree(src, edit pos, limit, book)?
   linbits = book
-  invoke mp3_huff_linbits(linbits) ?
+  invoke mp3_huff_linbits linbits ?
   a = raw >> 4
   b = raw & 15
   static for (source, target) in [(sx, a), (sy, b)]
-    source = mp3_signed_magnitude(src, edit pos, limit, linbits, edit target)?
+    source = signed_magnitude(src, edit pos, limit, linbits, edit target)?
   return pos, sx, sy
 
 # Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first
 # frequency in the low byte, only after every required sign bit has arrived.
-fn mp3_huff_quad(src, start limit book) -> next values
+fn huff_quad(src, start limit book) -> next values
   guard book < 2
   table = book +% 32
   pos = start
-  raw = mp3_huff_tree(src, edit pos, limit, table)?
+  raw = huff_tree(src, edit pos, limit, table)?
   mask, shift, width, word = 8, 0, 1, 0
   repeat
     if raw & mask != 0
       sign = bits_read_bounded(src, edit pos, limit, width)?
-      select.eq(value, sign, 0, 1, 255)
+      select.eq value sign 0 1 255
       drop(sign)
       value <<%= shift
       word +%= value

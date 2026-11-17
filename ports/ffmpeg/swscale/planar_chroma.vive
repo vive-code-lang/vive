@@ -1,6 +1,12 @@
 import weights.vive
 import planar_color.vive
 
+fragment ClipChroma()
+  if su < 0x8000000000000000
+    select.le su su 32767 su 32767
+  if sv < 0x8000000000000000
+    select.le sv sv 32767 sv 32767
+
 places: word
 
 # A 256th-of-sample source position includes a half sample from the ideal edge.
@@ -24,7 +30,7 @@ arithmetic wrapping
 # Keep U and V together in one word, with the signed 15-bit intermediate
 # used by stock's horizontal pass. Zero border taps need no source access.
 private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps)
-  idx, y = 0, 0
+  y = idx = 0
   while y < ch
     ru = y * us
     ru = ru + u0
@@ -35,7 +41,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
       base = x * pitch
       first = plan[base]?
       cell = base + 1
-      j, su, sv = 0, 0, 0
+      sv = su = j = 0
       while j < taps
         c = plan[cell]?
         if c != 0
@@ -44,23 +50,17 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
           a = u[a]
           b = pos + rv
           b = v[b]
-          a = a * c
-          su = su + a
-          b = b * c
-          sv = sv + b
+          su = su + a * c
+          sv = sv + b * c
         j = j + 1
         cell = cell + 1
       static for field in [su, sv]
-        sar(field, field, 7, 64)
-      if su < 0x8000000000000000
-        select.le(su, su, 32767, su, 32767)
-      if sv < 0x8000000000000000
-        select.le(sv, sv, 32767, sv, 32767)
+        sar field field 7 64
+      expand ClipChroma()
       su = su & 65535
       sv = sv & 65535
       sv <<= 16
-      a = su + sv
-      mid[idx] = a
+      mid[idx] = su + sv
       idx = idx + 1
       x = x + 1
     y = y + 1
@@ -78,7 +78,7 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
     base = y *% pitch
     first = plan[base]?
     # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
-    select.le(bias, taps, 2, 0, 512)
+    select.le bias taps 2 0 512
     guard taps == 2 else start
     cell = base +% 2
     c = plan[cell]?
@@ -94,8 +94,8 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
     x = 0
     while x < width
       col = x >> 1
-      select.eq(col, kind, 2, x, col)
-      su, sv, j = 0, 0, 0
+      select.eq col kind 2 x col
+      j = sv = su = 0
       cell = base +% 1
       while j < taps
         c = plan[cell]?
@@ -104,9 +104,9 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
           pos *%= cw
           pos +%= col
           both = mid[pos]?
-          sext(a, both, 16)
+          sext a both 16
           b = both >> 16
-          sext(b, b, 16)
+          sext b b 16
           a *%= c
           su +%= a
           b *%= c
@@ -122,17 +122,17 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
         su +%= bias
         sv +%= bias
         static for field in [su, sv]
-          sar(field, field, 10, 64)
+          sar field field 10 64
         goto output
       su +%= 262144
       sv +%= 262144
       static for field in [su, sv]
-        sar(field, field, 19, 64)
+        sar field field 19 64
       output:
-      sws_yuv_rgb(kind, luma, su, sv, ..) ?
+      sws_yuv_rgb kind luma su sv .. ?
       pos = x *% bpp
       pos +%= dr
-      sws_rgb_write(..) ?
+      sws_rgb_write .. ?
       drop(rgb)
       x +%= 1
     y +%= 1
@@ -141,33 +141,35 @@ arithmetic wrapping
 
 # The inverse matrix and chroma siting are independent. Each axis carries
 # its physical source phase, including a shifted axis with equal dimensions.
-fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
+namespace sws
+
+fn chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
   let xp, yp, xs, vstep, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
   n = w & 1
-  select.eq(dw, n, 0, cw, w)
-  select.eq(kind, n, 0, 0, 2)
-  select.eq(kind, sub, 2, 2, kind)
-  select.eq(hs, sub, 2, 0, 1)
+  select.eq dw n 0 cw w
+  select.eq kind n 0 0 2
+  select.eq kind sub 2 2 kind
+  select.eq hs sub 2 0 1
   vsamp = sub == 0
   direction = 1
-  sws_chroma_position(location, hs, direction, xp)?
+  chroma_position location hs direction xp?
   direction = 0
-  sws_chroma_position(location, vsamp, direction, yp)?
-  sws_resize_step(cw, dw, xs)?
-  sws_resize_step(ch, h, vstep)?
-  sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
+  chroma_position location vsamp direction yp?
+  resize_step cw dw xs?
+  resize_step ch h vstep?
+  yuv_matrix .. rv bu gu gv off ?
   mode, unit = 2, 16384
   phase = xp << 9
   phase = xs - phase
-  sws_axis_phase(cw, dw, xs, .., xplan, px, nx) ?
+  axis_phase cw dw xs .. xplan px nx ?
   unit = 4096
   phase = yp << 9
   phase = vstep - phase
-  sws_axis_phase(ch, h, vstep, .., yplan, py, ny) else drop_x
+  axis_phase ch h vstep .. yplan py ny else drop_x
   n = ch * dw
-  owner.new(mid, n) else drop_y
-  chroma_horizontal(u, v, mid, xplan, .., px, nx) else drop_mid
-  chroma_vertical(y, dst, mid, yplan, layout, kind, w, h, dw, y0, d0, ys, ds, py, ny, ..) else drop_mid
+  owner.new mid n else drop_y
+  chroma_horizontal u v mid xplan .. px nx else drop_mid
+  chroma_vertical y dst mid yplan layout kind w h dw y0 d0 ys ds py ny .. else drop_mid
   drop mid, yplan, xplan
   return
   drop_mid:

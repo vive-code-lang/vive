@@ -5,16 +5,15 @@ places: word
 # Metadata lengths count 16-bit units. The odd flag excludes one padding
 # byte from the logical payload, while the following record stays aligned.
 fn wv_record(src:bytes, pos) -> id start size padded next status
-  static for field in [tag, units, bytes, count]
-    field = 0
-  at, end = pos, pos
+  count = bytes = units = tag = 0
+  end = at = pos
   limit = src.len
-  bytes.read(tag, src, at, u8) else short
+  bytes.read tag src at u8 else short
   at +%= 1
-  bytes.read(units, src, at, u8) else short
+  bytes.read units src at u8 else short
   at +%= 1
   if tag & 0x80
-    bytes.read(high, src, at, u16le) else short
+    bytes.read high src at u16le else short
     high <<%= 8
     units |= high
     at +%= 2
@@ -41,6 +40,5 @@ fn wv_record(src:bytes, pos) -> id start size padded next status
 fn wv_short_record(dst:mutbytes, at kind bytes)
   odd = (bytes & 1) <<% 6
   header = (bytes +% 1 >> 1) <<% 8
-  header = header | kind | odd
-  dst.u16le[at] = header
+  dst.u16le[at] = header | kind | odd
 

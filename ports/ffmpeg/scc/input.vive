@@ -4,52 +4,52 @@ import ../../../core/std/ascii_prefix.vive
 
 places: word
 
-fn scc_probe(decoded signature:bytes, maximum) -> score
+namespace scc
+
+fn probe(decoded signature:bytes, maximum) -> score
   equal = 0
-  invoke ascii_prefix(decoded, 0, signature, 0, equal) ?
-  select.eq(score, equal, 1, maximum, 0)
+  invoke ascii_prefix decoded 0 signature 0 equal ?
+  select.eq score equal 1 maximum 0
 
 places line:bytes
 
-private fn scc_integer(line, at prior, edit next signed effect)
+private fn integer(line, at prior, edit next signed effect)
   raw, end = 0, at
   ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
   next = end
-  sext(signed, raw, 32)
+  sext signed raw 32
 
 arithmetic wrapping
 
 # Timestamp fields use FFmpeg's own %d conversion. The third separator is
 # a nonempty scanset of colons or semicolons, not a drop-frame time formula.
-fn scc_time(line, previous) -> valid stamp delta effect
-  static for field in [i, j, h, m, s, f, status, one, two]
-    field = 0
-  n = line.len
-  guard 13 < n else ignored
-  invoke scc_integer(line, 0, 0, i, h, status) ?
+fn time(line, previous) -> valid stamp delta effect
+  two = one = status = f = s = m = h = j = i = 0
+  guard 13 < line.len else ignored
+  invoke integer line 0 0 i h status ?
   guard 0 < i else ignored
-  bytes.load(c, line, i) else ignored
+  bytes.load c line i else ignored
   guard c == 58 else ignored
   at = i + 1
-  scc_integer(line, at, status, edit j, edit m, edit one)?
+  integer(line, at, status, edit j, edit m, edit one)?
   status = one
   guard at < j else ignored
-  bytes.load(c, line, j) else ignored
+  bytes.load c line j else ignored
   guard c == 58 else ignored
   at = j + 1
-  scc_integer(line, at, status, edit i, edit s, edit two)?
+  integer(line, at, status, edit i, edit s, edit two)?
   status = two
   guard at < i else ignored
   at = i
   separator:
-  bytes.load(c, line, at) else ignored
+  bytes.load c line at else ignored
   if c != 58
     guard c == 59 else frame
   at += 1
   goto separator
   frame:
   guard i < at else ignored
-  scc_integer(line, at, status, edit j, edit f, edit one)?
+  integer(line, at, status, edit j, edit f, edit one)?
   status = one
   guard at < j else ignored
   time = h * 3600
@@ -65,7 +65,7 @@ fn scc_time(line, previous) -> valid stamp delta effect
   return 0, 0, 0, status
 
 # The original byte converter accepts every byte, including non-hex input.
-private fn scc_nibble(c, edit value)
+private fn nibble(c, edit value)
   if c >= 97
     value = c - 87
     goto finish
@@ -76,47 +76,44 @@ private fn scc_nibble(c, edit value)
   finish:
   value &= 255
 
-private fn scc_pair(text:bytes, at, edit byte)
-  hi, lo = 0, 0
+private fn pair(text:bytes, at, edit byte)
+  lo = hi = 0
   c = text[at]
-  scc_nibble(c, edit hi)?
+  nibble(c, edit hi)?
   c = text[at + 1]
-  scc_nibble(c, edit lo)?
+  nibble(c, edit lo)?
   hi <<= 4
   byte = (hi | lo) & 255
 
 # One original queue event. At a split the same word starts the next event.
-fn scc_words(line, start, dst:mutbytes) -> next used split
+fn words(line, start, dst:mutbytes) -> next used split
   limit = line.len
-  n = dst.len
-  guard 4095 <= n
+  guard 4095 <= dst.len
   p, bytes, first, second = start, 0, 0, 0
   words:
   guard bytes < 4095 else done
   space:
   guard p < limit else done
-  c = line[p]
-  if c == 32
+  if line[p] == 32
     p += 1
     goto space
   token = p
   walk:
   p += 1
   if p < limit
-    c = line[p]
-    guard c == 32 -> delimiter, walk
-  end, save = p, p
+    guard line[p] == 32 -> delimiter, walk
+  save = end = p
   goto word_size
   delimiter:
   end = p
   save = p + 1
   word_size:
   guard 4 <= (end - token) else done
-  scc_pair(line, token, edit first)?
+  pair(line, token, edit first)?
   at = token + 2
-  scc_pair(line, at, edit second)?
+  pair(line, at, edit second)?
   guard 12 < bytes, first == 148, second == 32 else write
-  bytes.read(look, line, save, u32be) else write
+  bytes.read look line save u32be else write
   look |= 32
   guard look != 0x39343263 else boundary
   write:
@@ -133,7 +130,7 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   done:
   return limit, bytes, 0
 
-fn scc_split(pos ts bytes) -> nextpos nextpts duration
+fn split(pos ts bytes) -> nextpos nextpts duration
   d = bytes * 11
   nextpos = pos + bytes
   nextpts = ts + d

@@ -2,7 +2,9 @@ import bits.vive
 
 places: word
 
-private fn webp_packing(colors) -> shift
+namespace webp
+
+private fn packing(colors) -> shift
   if colors <= 2 return 3
   if colors <= 4 return 2
   if colors <= 16 return 1
@@ -10,39 +12,34 @@ private fn webp_packing(colors) -> shift
 
 # The optional RGBA table selects indexed input (one byte per pixel). Before
 # granting storage, check the whole index plane and the VP8L dimension fields.
-fn webp_plan(src palette:bytes, w h) -> bound colors alpha
+fn plan(src palette:bytes, w h) -> bound colors alpha
   guard 0 < w, 0 < h, w <= 16384, h <= 16384
   pixels = w *% h
   size = src.len
   pal = palette.len
-  entries, transparent = 0, 0
+  transparent = entries = 0
   if pal == 0
     max = pixels <<% 2
     guard max == size
     at = 3
     raw_alpha:
-    v = src[at]
-    guard v >= 255 else has_alpha
+    guard src[at] >= 255 else has_alpha
     at +%= 4
     guard at < size -> raw_alpha, done
   guard 4 <= pal, pal <= 1024
-  v = pal & 3
-  guard v == 0
+  guard pal & 3 == 0
   entries = pal >> 2
   guard size == pixels
   at = 0
   repeat
-    v = src[at]
-    guard v < entries
+    guard src[at] < entries
     at +%= 1
   until at >= size
-  webp_packing(entries, bits)?
-  stride = w +% (1 <<% bits) -% 1 >>% bits
-  max = stride *% h +% pal
+  packing entries bits?
+  max = (w +% (1 <<% bits) -% 1 >>% bits) *% h +% pal
   at = 3
   pal_alpha:
-  v = palette[at]
-  guard v >= 255 else has_alpha
+  guard palette[at] >= 255 else has_alpha
   at +%= 4
   guard at < pal -> pal_alpha, done
   has_alpha:
@@ -55,7 +52,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
 # Return one RRGGBBAA word for any of the three entropy image roles. The
 # palette table encodes per-channel differences. The indexed image bundles
 # adjacent indexes into the green byte and restarts at each row boundary.
-private fn webp_sample(src:bytes, i mode w packing) -> pixel
+private fn sample(src:bytes, i mode w packing) -> pixel
   if mode != 2
     at = i <<% 2
     cur = src.u32be[at]
@@ -75,12 +72,12 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
     return cur
   per = 1 <<% packing
   stride = w +% per -% 1 >>% packing
-  divmod(y, block, i, stride) ?
+  divmod y block i stride ?
   at = y *% w
   x = block <<% packing
   at +%= x
   width = 8 >>% packing
-  shift, packed, n = 0, 0, 0
+  n = packed = shift = 0
   index:
   index = src[at]
   index <<%= shift
@@ -97,42 +94,41 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
 
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
-private fn webp_image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
+private fn image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
   i = 0
-  first = webp_sample(src, i, mode, w, packing)?
+  first = sample(src, i, mode, w, packing)?
   i, variable = 1, 0
   while i < count
-    pixel = webp_sample(src, i, mode, w, packing)?
+    pixel = sample(src, i, mode, w, packing)?
     changed = pixel ^ first
     variable = variable ^ changed ^ (variable & changed)
     drop(pixel)
     i +%= 1
   zero = 0
   # Only the top-level image has a meta-prefix flag after color-cache control.
-  select.eq(fields, mode, 1, 1, 2)
-  webp_put(dst, edit pos, zero, fields)?
+  select.eq fields mode 1 1 2
+  put(dst, edit pos, zero, fields)?
   static for index in [16, 24, 8, 0]
     shift = index
-    webp_tree(edit dst, edit pos, first, variable, shift)?
+    tree(edit dst, edit pos, first, variable, shift)?
   fields = 0
-  webp_tree(edit dst, edit pos, zero, fields, shift)?
+  tree(edit dst, edit pos, zero, fields, shift)?
   guard variable != 0 else done
   i = 0
   repeat
-    pixel = webp_sample(src, i, mode, w, packing)?
+    pixel = sample(src, i, mode, w, packing)?
     static for index in [16, 24, 8, 0]
       shift = index
-      webp_literal(edit dst, edit pos, pixel, variable, shift)?
+      literal(edit dst, edit pos, pixel, variable, shift)?
     drop(pixel)
     i +%= 1
   until i >= count
   done:
 
-fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
+fn encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   let bound colors alpha
-  bound, colors, alpha = webp_plan(src, palette, w, h)?
-  capacity = dst.len
-  guard bound <= capacity
+  bound, colors, alpha = plan(src, palette, w, h)?
+  guard bound <= dst.len
   dst.u32be[0] = 0x52494646
   write dst[8] u32be(0x57454250, 0x5650384c)
   dst[20] = 0x2f
@@ -145,27 +141,27 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   pos, packing = 200, 0
   if colors == 0
     v, bits = 0, 1
-    webp_put(dst, edit pos, v, bits)?
+    put(dst, edit pos, v, bits)?
     mode = 0
     pixels = w *% h
     goto image
   # Transform-present flag and type 3 (color indexing), then table length.
   v, bits = 7, 3
-  webp_put(dst, edit pos, v, bits)?
+  put(dst, edit pos, v, bits)?
   v = colors -% 1
   bits = 8
-  webp_put(dst, edit pos, v, bits)?
+  put(dst, edit pos, v, bits)?
   mode = 1
-  webp_image(palette, edit dst, edit pos, colors, mode, w, packing)?
+  image(palette, edit dst, edit pos, colors, mode, w, packing)?
   v, bits = 0, 1
-  webp_put(dst, edit pos, v, bits)?
+  put(dst, edit pos, v, bits)?
   drop(packing)
-  webp_packing(colors, packing)?
+  packing colors packing?
   stride = w +% (1 <<% packing) -% 1 >>% packing
   pixels = stride *% h
   mode = 2
   image:
-  webp_image(src, edit dst, edit pos, pixels, mode, w, packing)?
+  image(src, edit dst, edit pos, pixels, mode, w, packing)?
   n = pos +% 7 >> 3
   size = n -% 20
   dst.u32le[16] = size

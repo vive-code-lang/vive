@@ -20,7 +20,7 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   guard image == 0, transparent < 256 else opaque
   y, pos = 0, first
   find_alpha:
-  byte_find(src[pos,width], 0, transparent, hit)?
+  byte_find src[pos,width] 0 transparent hit?
   if hit >= width
     drop(hit)
     pos += pitch
@@ -40,9 +40,9 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   xmin, ymin, right, bottom, y, pos, prev = width, height, 0, 0, 0, first, prior
   repeat
     if alpha == 0
-      byte_difference_bounds(src[pos,width], ref[prev,width], begin, end)?
+      byte_difference_bounds src[pos,width] ref[prev,width] begin end?
       goto include
-    byte_unequal_bounds(src[pos,width], transparent, begin, end)?
+    byte_unequal_bounds src[pos,width] transparent begin end?
     include:
     if begin < end
       if begin < xmin
@@ -60,7 +60,7 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   if right == 0
     xmin = width - 1
     ymin = height - 1
-    columns, rows = 1, 1
+    rows = columns = 1
     return xmin, ymin, columns, rows, method
   columns = right - xmin
   rows = bottom - ymin
@@ -87,8 +87,7 @@ fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes
   index = 0
   slot:
   guard index < 256 else done
-  value = seen[index]
-  guard value != 0 else done
+  guard seen[index] != 0 else done
   index += 1
   goto slot
   done:

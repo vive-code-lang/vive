@@ -7,6 +7,6 @@ fn biquad_user_taps(input_a input_b:bytes, edit a b:mutbytes)
   static for field in [input_a, input_b, a, b]
     n = field.len
     guard 24 <= n
-  invoke byte_copy(input_a[0,24], a[0,24], copied) ?
+  invoke byte_copy input_a[0,24] a[0,24] copied ?
   drop(copied)
-  invoke byte_copy(input_b[0,24], b[0,24], copied) ?
+  invoke byte_copy input_b[0,24] b[0,24] copied ?

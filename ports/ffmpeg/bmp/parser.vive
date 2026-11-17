@@ -3,13 +3,15 @@
 places: word
 
 # The parser keeps the last eight bytes across arbitrary packet fragments.
-private fn bmp_reverse32(edit value)
+namespace bmp
+
+private fn reverse32(edit value)
   value = ((value & 255) << 24) | ((value >> 24) & 255) | ((value >> 8) & 0xff00) | ((value & 0xff00) << 8)
   return
 
 # before_join is published even when ff_combine_frame saves a partial packet.
 # after_join accounts for the bytes ff_combine_frame keeps on a negative split.
-fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state before_join after_join file_size remaining boundary
+fn parse_frame(src:bytes, index, edit state phase size left) -> saved_state before_join after_join file_size remaining boundary
   n = src.len
   rolling, i, next = state, 0, 0xffffffffffffff9c
   restart:
@@ -17,13 +19,12 @@ fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state 
   scan:
   guard i < n else save
   octet = src[i]
-  rolling <<%= 8
-  rolling |= octet
+  rolling = rolling <<% 8 | octet
   if phase == 0
     field = rolling >> 48
     guard field == 0x424d else advance
     size = rolling >> 16
-    invoke bmp_reverse32(size) ?
+    invoke reverse32 size ?
     guard 17 < size else advance
     phase = 1
     goto advance
@@ -31,7 +32,7 @@ fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state 
     phase +%= 1
     goto advance
   field = rolling & 0xffffffff
-  invoke bmp_reverse32(field) ?
+  invoke reverse32 field ?
   if field >= 12
     guard 200 < field else accepted
   phase = 0

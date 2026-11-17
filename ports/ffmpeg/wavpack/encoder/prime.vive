@@ -7,9 +7,11 @@ places: word
 # FFmpeg's optional priming estimate uses signed medians. On representable
 # updates the shared on-wire update agrees. At its signed boundary the C
 # division truncates toward zero before storing a wrapped 32-bit word.
-private fn wv_prime_update(edit state:mutbytes, lane, edit raw, grow)
+namespace wv
+
+private fn prime_update(edit state:mutbytes, lane, edit raw, grow)
   if raw < 0x7fffff00
-    ignored = wv_median_at(state, 0, lane, grow)?
+    ignored = median_at(state, 0, lane, grow)?
     return
   shift = 7 -% lane
   change = raw +% (1 <<% shift)
@@ -31,14 +33,12 @@ private fn wv_prime_update(edit state:mutbytes, lane, edit raw, grow)
 
 # The encoder primes the same three medians that the lossless word reader
 # and writer update later. Its predictor examines the last sample first.
-fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
+fn prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   let raw
   guard samples <= 0x1fffffff
   needed = samples <<% 2
-  input = src.len
-  guard needed <= input
-  n = state.len
-  guard 12 <= n
+  guard needed <= src.len
+  guard 12 <= state.len
   guard samples != 0 else done
   if !reverse
     at, step = 0, 4
@@ -48,20 +48,20 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   count:
   i = 0
   repeat
-    read_u32_order(src, at, big, raw)?
+    read_u32_order src at big raw?
     value = raw
     drop(raw)
     n = value >> 31
     if n != 0
       value = 0 -% value & 0xffffffff
-    begin, lane = 0, 0
+    lane = begin = 0
     median:
     current = state.u32le[lane <<% 2]
-    sar(width, current, 4, 32)
+    sar width current 4 32
     width = width +% 1 & 0xffffffff
     remain = value -% begin & 0xffffffff
-    select.lt(grow, remain, width, 0, 1)
-    wv_prime_update(edit state, lane, edit current, grow)?
+    select.lt grow remain width 0 1
+    prime_update(edit state, lane, edit current, grow)?
     guard grow != 0, lane != 2 else advance
     begin = begin +% width & 0xffffffff
     lane +%= 1

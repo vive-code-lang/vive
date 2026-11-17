@@ -6,7 +6,9 @@ places: word
 places src:bytes
 
 # Tags are written here as wire-order ASCII and little-endian lengths as words.
-fn avi_chunk(src, left) -> tag size span
+namespace avi
+
+fn chunk(src, left) -> tag size span
   read src[0] u32be(id) u32le(n)
   guard 8 <= left
   if n == 0xffffffff
@@ -20,9 +22,8 @@ fn avi_chunk(src, left) -> tag size span
   done:
   return id, n, extent
 
-fn avi_track(src) -> kind scale rate start unit
-  n = src.len
-  guard 56 <= n
+fn track(src) -> kind scale rate start unit
+  guard 56 <= src.len
   id = src.u32be[0]
   read src[20] u32le(a, b, c)
   u = src.u32le[44]
@@ -36,7 +37,7 @@ fn avi_track(src) -> kind scale rate start unit
   done:
   return k, a, b, c, u
 
-fn avi_video(src) -> codec_out width height private_len
+fn video(src) -> codec_out width height private_len
   n = src.len
   declared = src.u32le[0]
   guard 40 <= declared, declared <= n
@@ -49,14 +50,14 @@ fn avi_video(src) -> codec_out width height private_len
   extra = n -% 40
   if codec == 0x46465631
     at = 40
-    mkv_ffv1_private(src, at, extra)?
+    mkv_ffv1_private src at extra?
     goto publish
   guard codec != 0x4d4a5047 else publish
   guard codec == 0x49343230, extra == 0
   publish:
   return codec, w, h, extra
 
-fn avi_pcm(src, unit) -> channels rate depth
+fn pcm(src, unit) -> channels rate depth
   let tag ch hz align
   n = src.len
   at = 0
@@ -65,7 +66,7 @@ fn avi_pcm(src, unit) -> channels rate depth
   bits = src.u16le[14]
   return ch, hz, bits
 
-fn avi_stream_tag(tag) -> track kind
+fn stream_tag(tag) -> track kind
   a = tag >> 24
   b = tag >> 16 & 255
   static for field in [a, b]
@@ -85,21 +86,17 @@ fn avi_stream_tag(tag) -> track kind
   return id, k
 
 # Match avidec's PCM splitting. A zero-byte video chunk advances one frame.
-fn avi_packet(unit remaining clock) -> len duration next
+fn packet(unit remaining clock) -> len duration next
   n = remaining
   guard unit > 1 else length
-  if unit < 32
-    cap = unit *% 1024
-    goto clamp
-  cap = unit
-  clamp:
+  cap = if unit < 32 then unit *% 1024 else unit
   guard n > cap else length
   n = cap
   length:
   if unit == 0
     step = 1
     goto done
-  divmod(step, rem, n, unit) ?
+  divmod step rem n unit ?
   guard rem == 0
   done:
   end = clock +% step
@@ -107,12 +104,12 @@ fn avi_packet(unit remaining clock) -> len duration next
   return n, step, end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
-private fn avi_ffv1_key(src) -> key
+private fn ffv1_key(src) -> key
   if Word(src.u16be[0]) < 0x7f80 return 0
   return 1
 
 # Convert clocks across streams using libavutil's near-inf rounding rule.
-fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
+fn rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
   let result
   guard stamp <= 0x7fffffffffffffff
   static for field in [source_scale, source_rate, dest_scale, dest_rate]
@@ -124,15 +121,15 @@ fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
   static for field in [num, den]
     guard field <= 0x7fffffffffffffff
   near = 5
-  invoke av_rescale_rnd(stamp, num, den, near, result) ?
+  invoke av_rescale_rnd stamp num den near result ?
   guard result <= 0x7fffffffffffffff
   value = result
 
 # MJPEG and I420 are intra-only. AVI carries complete raw planar pictures.
-fn avi_video_packet(src, codec width height) -> key
+fn video_packet(src, codec width height) -> key
   let result
   if codec == 0x46465631
-    avi_ffv1_key(src, result)?
+    ffv1_key src result?
     return result
   if codec == 0x4d4a5047
     guard src.u16be[0] == 0xffd8

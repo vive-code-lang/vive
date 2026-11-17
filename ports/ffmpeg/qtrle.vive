@@ -3,23 +3,25 @@ places: word
 # A pass returns 0 for no pixel writes, 1 for a delta, and 2 when it replaces
 # every pixel. A dry pass validates the selected row commands without touching the frame.
 # The host applies an admitted immutable packet to the same dimensions.
-fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint) -> out
+namespace qtrle
+
+fn rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint) -> out
   static for field in [width, height]
     guard 1 <= field, field <= 0x7fffffff
   guard paint <= 1
   n = src.len
-  bytes.read(field, src, 0, u32be) ?
+  bytes.read field src 0 u32be ?
   stop = field & 0x3fffffff
   guard 4 <= stop, stop <= n
   guard stop >= 8 else unchanged
-  bytes.read(field, src, 4, u16be) ?
+  bytes.read field src 4 u16be ?
   field &= 8
   if field == 0
     start, lines, pos = 0, height, 6
     goto rows
   guard 14 <= stop
-  bytes.read(start, src, 6, u16be) ?
-  bytes.read(lines, src, 10, u16be) ?
+  bytes.read start src 6 u16be ?
+  bytes.read lines src 10 u16be ?
   pos = 14
   rows:
   end = start +% lines
@@ -31,12 +33,11 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   rowbytes = width *% 3
   guard rowbytes <= pitch, pitch <= 0x80000000
   limit = (height -% 1) *% pitch +% rowbytes
-  n = dst.len
-  guard limit <= n
+  guard limit <= dst.len
   line:
   guard row != end else finish
   guard pos < stop
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   pos +%= 1
   # A zero in place of the initial skip is the pixel-stream terminator.
   if byte == 0
@@ -51,12 +52,12 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   row_at = at *% pitch
   command:
   guard pos < stop
-  bytes.load(byte, src, pos) ?
+  bytes.load byte src pos ?
   pos +%= 1
   if byte != 255
     if byte == 0
       guard pos < stop
-      bytes.load(byte, src, pos) ?
+      bytes.load byte src pos ?
       pos +%= 1
       guard 0 < byte
       byte -%= 1
@@ -86,21 +87,21 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
       copies = pixels
       if copies >= 8
         repeat
-          bytes.read(color, src, source, u64le) ?
-          bytes.write(dst, at, u64le, color) ?
+          bytes.read color src source u64le ?
+          bytes.write dst at u64le color ?
           source +%= 8
           at +%= 8
           copies -%= 8
         until 8 > copies
       guard copies != 0 else advance
       literal_byte:
-      bytes.load(color, src, source) ?
-      bytes.store(dst, at, color) ?
+      bytes.load color src source ?
+      bytes.store dst at color ?
       source +%= 1
       at +%= 1
       copies -%= 1
       guard copies == 0 -> advance, literal_byte
-    bytes.read(color, src, source, u24le) ?
+    bytes.read color src source u24le ?
     guard copies >= 8 else repeat_pixel
     # Two RGB copies occupy the low 48 bits. Eight pixels fill three words
     # beginning with R, B, then G.
@@ -113,13 +114,13 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
     third +%= two
     repeat
       static for field in [first, second, third]
-        bytes.write(dst, at, u64le, field) ?
+        bytes.write dst at u64le field ?
         at +%= 8
       copies -%= 8
     until 8 > copies
     guard copies != 0 else advance
     repeat_pixel:
-    bytes.write(dst, at, u24le, color) ?
+    bytes.write dst at u24le color ?
     at +%= 3
     copies -%= 1
     guard copies == 0 else repeat_pixel
@@ -131,18 +132,18 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   finish:
   guard changed != 0 else unchanged
   area = width *% height
-  select.eq(out, changed, area, 2, 1)
+  select.eq out changed area 2 1
   return
   unchanged:
   return 0
 
 # Standalone callers can update an existing plane atomically with this entry.
 # The FFmpeg adapter uses the same two passes around its refcounted allocation.
-fn qtrle_rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped) -> out
+fn rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped) -> out
   paint = 0
-  qtrle_rgb24_pass(.., kind) ?
+  rgb24_pass .. kind ?
   if kind != 0
     paint = 1
-    qtrle_rgb24_pass(..) ?
+    rgb24_pass .. ?
     return
   return 0

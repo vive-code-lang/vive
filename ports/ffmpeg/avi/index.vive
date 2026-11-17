@@ -5,21 +5,23 @@ places: word
 places src:bytes
 places dst:mutbytes
 
-fn avi_idx1(src) -> tag offset size key
+namespace avi
+
+fn idx1(src) -> tag offset size key
   let st kind
   id = src.u32be[0]
-  st, kind = avi_stream_tag(id)?
+  st, kind = stream_tag(id)?
   read src[4] u32le(flags, pos, n)
   key = (flags & 16) >> 4
   tag, offset, size = id, pos, n
 
-fn avi_odml(src, extent) -> type count tag base
+fn odml(src, extent) -> type count tag base
   let st k
   width = src.u16le[0]
   subtype = src[2]
   kind = src[3]
   read src[4] u32le(n) u32be(id)
-  st, k = avi_stream_tag(id)?
+  st, k = stream_tag(id)?
   off = src.u64le[12]
   guard subtype == 0
   if kind == 1
@@ -32,7 +34,7 @@ fn avi_odml(src, extent) -> type count tag base
   guard n *% size +% 24 <= extent
   return kind, n, id, off
 
-fn avi_leaf(src, base) -> header size key
+fn leaf(src, base) -> header size key
   read src[0] u32le(offset, len)
   pos = base +% offset
   guard base <= pos, 8 <= pos
@@ -40,47 +42,42 @@ fn avi_leaf(src, base) -> header size key
   size = len & 0x7fffffff
   key = (len >> 31) ^ 1
 
-fn avi_super(src) -> pos span duration
+fn super(src) -> pos span duration
   read src[0] u64le(at) u32le(len, n)
   guard 32 <= len, at <= 0x7fffffffffffffff
   return at, len, n
 
-fn avi_write_chunk(dst, tag size) -> written
-  n = dst.len
-  guard 8 <= n, size <= 0xffffffff
+fn write_chunk(dst, tag size) -> written
+  guard 8 <= dst.len, size <= 0xffffffff
   write dst[0] u32be(tag) u32le(size)
   written = 8
 
 arithmetic wrapping
 
-fn avi_write_idx1(dst, tag key pos size) -> written
+fn write_idx1(dst, tag key pos size) -> written
   let track kind
-  track, kind = avi_stream_tag(tag)?
+  track, kind = stream_tag(tag)?
   guard key <= 1, pos <= 0xffffffff, size <= 0xffffffff
-  n = dst.len
-  guard 16 <= n
+  guard 16 <= dst.len
   flag = key << 4
   write dst[0] u32be(tag) u32le(flag, pos, size)
   written = 16
 
-fn avi_write_leaf(dst, offset size key) -> written
-  n = dst.len
-  guard 8 <= n, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
+fn write_leaf(dst, offset size key) -> written
+  guard 8 <= dst.len, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
   flags = ((key ^ 1) << 31) + size
   write dst[0] u32le(offset, flags)
   written = 8
 
-fn avi_write_super(dst, offset span ticks) -> written
-  n = dst.len
-  guard 16 <= n, offset <= 0x7fffffffffffffff, 32 <= span, span <= 0xffffffff, ticks <= 0xffffffff
+fn write_super(dst, offset span ticks) -> written
+  guard 16 <= dst.len, offset <= 0x7fffffffffffffff, 32 <= span, span <= 0xffffffff, ticks <= 0xffffffff
   write dst[0] u64le(offset) u32le(span, ticks)
   written = 16
 
-fn avi_write_odml(dst, type count tag base) -> written
+fn write_odml(dst, type count tag base) -> written
   let st kind
-  n = dst.len
-  guard 24 <= n
-  st, kind = avi_stream_tag(tag)?
+  guard 24 <= dst.len
+  st, kind = stream_tag(tag)?
   guard count <= 0xffffffff
   if type == 1
     width = 2
@@ -95,17 +92,15 @@ fn avi_write_odml(dst, type count tag base) -> written
   written = 24
 
 # Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
-fn avi_main_values(dst, bytes_per_second seekable frames) -> written
-  n = dst.len
-  guard 56 <= n, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
+fn main_values(dst, bytes_per_second seekable frames) -> written
+  guard 56 <= dst.len, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
   flags = (seekable << 4) + 0x900
   dst.u32le[4] = bytes_per_second
   write dst[12] u32le(flags, frames)
   written = 56
 
-fn avi_stream_values(dst, kind seekable count largest) -> written
-  n = dst.len
-  guard 56 <= n, count <= 0xffffffff, largest <= 0x7fffffff
+fn stream_values(dst, kind seekable count largest) -> written
+  guard 56 <= dst.len, count <= 0xffffffff, largest <= 0x7fffffff
   if seekable == 1
     frames, suggested = count, largest
     goto emit
@@ -122,21 +117,21 @@ fn avi_stream_values(dst, kind seekable count largest) -> written
 
 # avidec estimates a missing codec bitrate only when the index covers the file
 # and indexed packet lengths explain its occupied extent.
-fn avi_index_coverage(file last total) -> covered
+fn index_coverage(file last total) -> covered
   let rounded lower upper
   guard file <= 0x7fffffffffffffff, last <= file, total <= file
   near = 5
-  invoke av_rescale_rnd(file, 9, 10, near, rounded) ?
+  invoke av_rescale_rnd file 9 10 near rounded ?
   guard rounded <= last else no
   near = 0
-  invoke av_rescale_rnd(total, 9, 10, near, upper) ?
-  invoke av_rescale_rnd(last, 9, 10, near, lower) ?
+  invoke av_rescale_rnd total 9 10 near upper ?
+  invoke av_rescale_rnd last 9 10 near lower ?
   guard upper <= last, lower <= total else no
   return 1
   no:
   covered = 0
 
-fn avi_index_bitrate(bytes first last scale rate) -> bitrate
+fn index_bitrate(bytes first last scale rate) -> bitrate
   let value
   guard first < last, 0 < scale, rate <= 0x7fffffff
   ticks = last - first
@@ -145,6 +140,6 @@ fn avi_index_bitrate(bytes first last scale rate) -> bitrate
   den = ticks * scale
   num = rate * 8
   near = 5
-  invoke av_rescale_rnd(bytes, num, den, near, value) ?
+  invoke av_rescale_rnd bytes num den near value ?
   guard value <= 0x7fffffffffffffff
   bitrate = value

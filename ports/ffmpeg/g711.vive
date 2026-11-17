@@ -46,11 +46,11 @@ private fn g711_compand(edit sample, alaw)
 # Each byte or 14-bit PCM bucket has one checked scalar result.
 static for (law, flag) in [(mulaw,0),(alaw,1)]
   private fn expand_{law}(edit sample)
-    tabulate(u16, 256)
+    tabulate u16 256
     g711_expand(edit sample, flag)?
 
   private fn compand_{law}(edit sample)
-    tabulate(u8, 16384)
+    tabulate u8 16384
     sample <<= 2
     g711_compand(edit sample, flag)?
 

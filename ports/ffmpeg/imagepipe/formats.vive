@@ -28,7 +28,9 @@ static for (format, magic) in [
   fn imagepipe_{format}: imagepipe_signatures = imagepipe_signature(src, magic)?
 
 # DDS header size is 124, with nonzero flags and height.
-fn imagepipe_dds: imagepipe_signatures
+namespace imagepipe
+
+fn dds: imagepipe_signatures
   on fail return 0
   guard src.u64be[0]? == 0x444453207c000000
   static for index in [8, 12]
@@ -36,34 +38,34 @@ fn imagepipe_dds: imagepipe_signatures
   return 99
 
 # Accept the JP2 signature box or a JPEG 2000 SOC/SIZ codestream.
-fn imagepipe_j2k: imagepipe_signatures
+fn j2k: imagepipe_signatures
   if src.at(0,"\x00\x00\x00\x0cjP  ") || src.at(0,"\xff\x4f\xff\x51") then 51 else 0
 
 # The TIFF byte-order mark selects the encoding of magic 42.
-fn imagepipe_tiff: imagepipe_signatures
+fn tiff: imagepipe_signatures
   if src.at(0,"II*\x00") || src.at(0,"MM\x00*") then 51 else 0
 
 # GIF87a and GIF89a require a nonempty logical screen.
-fn imagepipe_gif: imagepipe_signatures
+fn gif: imagepipe_signatures
   on fail return 0
   guard (src.at(0,"GIF87a") || src.at(0,"GIF89a")) && src.u16le[6]? != 0 && src.u16le[8]? != 0
   99
 
 # QOI requires nonzero image size, three or four channels, and a known color space.
-fn imagepipe_qoi: imagepipe_signatures
+fn qoi: imagepipe_signatures
   on fail return 0
   guard src.at(0,"qoif") && src.u32be[4]? != 0 && src.u32be[8]? != 0
   guard src[12]? in [3,4] && src[13]? <= 1
   99
 
 # SGI magic, compression flag, component size, and dimension count.
-fn imagepipe_sgi: imagepipe_signatures
+fn sgi: imagepipe_signatures
   on fail return 0
   guard src.u16be[0]? == 474 && src[2]? <= 1 && src[3]? in 1..4 && src.u16be[4]? in 1..8
   51
 
 # DPX accepts either byte order and positive signed 32-bit dimensions.
-fn imagepipe_dpx: imagepipe_signatures
+fn dpx: imagepipe_signatures
   on fail return 0
   guard logical >= 780
   magic = src.u32be[0]?
@@ -73,16 +75,16 @@ fn imagepipe_dpx: imagepipe_signatures
   51
 
 # Check PCD_OPA at the start or PCD_IPI on the next sector.
-fn imagepipe_photocd: imagepipe_signatures
+fn photocd: imagepipe_signatures
   if src.at(0,"PCD_OPA") || logical >= 2055 && src.at(2048,"PCD_IPI") then 99 else 0
 
 # The X10 comment scores higher than the ordinary #define prefix.
-fn imagepipe_xbm: imagepipe_signatures
+fn xbm: imagepipe_signatures
   if src.at(0,"/* XBM X10 format */") return 100
   if src.at(0,"#define") then 99 else 0
 
 # PCX reserved bytes 74–127 can lower the score of an otherwise valid header.
-fn imagepipe_pcx: imagepipe_signatures
+fn pcx: imagepipe_signatures
   on fail return 0
   guard logical >= 128 && src[0]? == 10 && src[1]? <= 5 && src[2]? <= 1 && src[3]? in [1,2,4,8]
   guard src.u16le[4]? <= src.u16le[8]? && src.u16le[6]? <= src.u16le[10]? && src[64]? == 0
@@ -90,14 +92,14 @@ fn imagepipe_pcx: imagepipe_signatures
     if src[i]? != 0 return 12
   51
 
-private fn imagepipe_qdraw_marker(src: bytes, base: word) -> yes: word
+private fn qdraw_marker(src: bytes, base: word) -> yes: word
   on fail return 0
   guard src.u16be[base +% 6]? != 0
   v = src.u64be[base +% 8]?
   return v >> 48 != 0 && v & 0xffffffffffff == 0x001102ff0c00
 
 # PSD version one earns two further points for zero reserved bytes and an admitted color mode.
-fn imagepipe_psd: imagepipe_signatures
+fn psd: imagepipe_signatures
   on fail return 0
   guard src.at(0,"8BPS\x00\x01")
   reserved = src.u32be[6]? == 0 && src.u16be[10]? == 0
@@ -105,12 +107,12 @@ fn imagepipe_psd: imagepipe_signatures
   52 + word(reserved) + word(mode <= 9 && mode != 5 && mode != 6)
 
 # A PICT header after a 512-byte file prefix scores higher than its bare form.
-fn imagepipe_qdraw: imagepipe_signatures
-  if logical >= 528 && imagepipe_qdraw_marker(src,512)? != 0 return 75
-  if imagepipe_qdraw_marker(src,0)? != 0 then 12 else 0
+fn qdraw: imagepipe_signatures
+  if logical >= 528 && qdraw_marker(src,512)? != 0 return 75
+  if qdraw_marker(src,0)? != 0 then 12 else 0
 
 # GEM version/dimensions/plane count admit the header. Extended tags STTT, TIMG or XIMG raise its score.
-fn imagepipe_gem: imagepipe_signatures
+fn gem: imagepipe_signatures
   on fail goto miss
   v = src.u16be[0]
   guard 0 < v, v <= 3
@@ -131,7 +133,7 @@ fn imagepipe_gem: imagepipe_signatures
   return 0
 
 # SVG admits a direct tag or one at the start of a line following an XML declaration or comment.
-fn imagepipe_svg: imagepipe_signatures
+fn svg: imagepipe_signatures
   on fail return 0
   i = 0
   while i < logical && src[i]? in [9,10,11,12,13,32]
@@ -161,11 +163,11 @@ fn imagepipe_svg: imagepipe_signatures
   guard src.u32be[i]? == 0x3c737667 else line # <svg
   51
 
-private fn imagepipe_xwd_unit(value)
+private fn xwd_unit(value)
   guard value in [8, 16, 32]
 
 # Use the full-width padded scanline size so a forged width cannot wrap to zero.
-fn imagepipe_xwd: imagepipe_signatures
+fn xwd: imagepipe_signatures
   on fail goto miss
   guard logical >= 100, src.u32be[0] >= 100, src.u32be[4] == 7, src.u32be[8] == 2
   v = src.u32be[12]
@@ -173,20 +175,19 @@ fn imagepipe_xwd: imagepipe_signatures
   width = src.u32be[16]
   guard 0 < width, 0 < src.u32be[20], src.u32be[28] <= 1
   v = src.u32be[32]
-  invoke imagepipe_xwd_unit(v) ?
+  invoke xwd_unit v ?
   guard src.u32be[36] <= 1
   pad = src.u32be[40]
-  invoke imagepipe_xwd_unit(pad) ?
+  invoke xwd_unit pad ?
   bpp = src.u32be[44]
   guard 0 < bpp, bpp <= 32, src.u32be[68] <= 256
   line = src.u32be[48]
-  bits = width *% bpp +% pad -% 1
-  guard ((bits & (0 -% pad)) >> 3) <= line
+  guard ((width *% bpp +% pad -% 1 & (0 -% pad)) >> 3) <= line
   51
   miss:
   return 0
 
 # WebP is a RIFF container with the WEBP type at byte eight.
-fn imagepipe_webp: imagepipe_signatures
+fn webp: imagepipe_signatures
   if src.at(0,"RIFF") && src.at(8,"WEBP") then 99 else 0
 

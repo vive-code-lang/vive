@@ -5,12 +5,12 @@ places: word
 # Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
 fn f32_bits_is_finite(bits) -> yes
   exponent = bits & 2139095040
-  select.eq(yes, exponent, 2139095040, 0, 1)
+  select.eq yes exponent 2139095040 0 1
 
 # The all-ones binary64 exponent covers both infinities and all NaN payloads.
 fn f64_bits_is_finite(bits) -> yes
   exponent = bits & 9218868437227405312
-  select.eq(yes, exponent, 9218868437227405312, 0, 1)
+  select.eq yes exponent 9218868437227405312 0 1
 
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.
@@ -37,7 +37,7 @@ fn f64_bits_ge(left right) -> yes
 # final one to three bytes, which cannot contribute an arithmetic operand.
 fn f32_view_finite(data:bytes)
   end = data.len & 0xfffffffffffffffc
-  i, any = 0, 0
+  any = i = 0
   while i < end
     bits = data.u32le[i]
     bits &= 0x7f800000

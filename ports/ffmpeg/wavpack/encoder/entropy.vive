@@ -11,10 +11,10 @@ private fn entropy_channel(dst:mutbytes, at, edit state:mutbytes, big)
   let median
   offset, pos = 0, at
   while offset < 12
-    read_u32_order(state, .., median) ?
+    read_u32_order state .. median ?
     packed = wv_log2(median)?
     restored = wv_exp2(packed)?
-    write_u32_order(state, offset, big, restored)?
+    write_u32_order state offset big restored?
     dst.u16le[pos] = packed
     drop median, packed, restored
     pos +%= 2
@@ -22,17 +22,14 @@ private fn entropy_channel(dst:mutbytes, at, edit state:mutbytes, big)
 
 fn wv_entropy_record(edit dst left right:mutbytes, flags big) -> used
   mask = flags & 0x40000004
-  select.eq(channels, mask, 0, 2, 1)
+  select.eq channels mask 0 2 1
   size = channels *% 6
   total = size +% 2
-  extent = dst.len
-  guard total <= extent
-  extent = left.len
-  guard 12 <= extent
+  guard total <= dst.len
+  guard 12 <= left.len
   if channels != 1
-    extent = right.len
-    guard 12 <= extent
-  wv_short_record(dst, 0, 5, size)?
+    guard 12 <= right.len
+  wv_short_record dst 0 5 size?
   entropy_channel(dst, 2, edit left, big)?
   if channels != 1
     entropy_channel(dst, 8, edit right, big)?

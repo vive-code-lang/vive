@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.244",
+  "edition": "0.1-draft.251",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 256,
-  "core_reviewed_commit": "19f672263a59e06c211435d1b124bb18af5ebc8d",
+  "contract_revision": 263,
+  "core_reviewed_commit": "206ecef573dd86fe04b448b4b9b5da53df6f8e89",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -146,7 +146,7 @@
       },
       "logical_private_word_inference": {
         "rule": "S-FRAME-001",
-        "status": "implemented-build-and-candidate-gates-pending",
+        "status": "implemented-finite-qualified-at-recorded-pins",
         "guide": "surface/tests/inference/private-package/ebml/CONTRACT.md",
         "scope": "Private local monomorphic call-free word-input holes from explicit positional physical caller constraints, same overlay at both headers; public/modes/results/exits and body defaults unchanged",
         "limits": "No imports/foreign/generic or ambiguous selected helpers; no significant annotation, whole-agent or compiler-cost gain established"

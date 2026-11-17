@@ -1,14 +1,15 @@
 places: word
 
 # Average all four channels independently, rounding down.
-private fn webp_average(edit a, b)
+namespace webp
+
+private fn average(edit a, b)
   a = (a & b) +% ((a ^ b) >> 1 & 0x7f7f7f7f)
 
 # Modes 11..13 use all four channels for the select decision, or clamp the
 # full/half gradient independently for every channel.
-private fn webp_gradient(mode left top corner) -> predicted
-  static for field in [shift, sl, st, pixel]
-    field = 0
+private fn gradient(mode left top corner) -> predicted
+  pixel = st = sl = shift = 0
   repeat
     l = left >>% shift & 255
     t = top >>% shift & 255
@@ -44,48 +45,47 @@ private fn webp_gradient(mode left top corner) -> predicted
     shift +%= 8
   until shift >= 32
   if mode == 11
-    select.lt(predicted, st, sl, left, top)
+    select.lt predicted st sl left top
     return
   predicted = pixel
 
-private fn webp_prediction(mode left top corner right) -> pred
+private fn prediction(mode left top corner right) -> pred
   if mode == 0
     return 0xff000000
   if mode <= 4
-    select.eq(a, mode, 1, left, top)
-    select.eq(a, mode, 3, right, a)
-    select.eq(pred, mode, 4, corner, a)
+    select.eq a mode 1 left top
+    select.eq a mode 3 right a
+    select.eq pred mode 4 corner a
     return
   if mode > 10
     guard mode <= 13
-    a = webp_gradient(mode, left, top, corner)?
+    a = gradient(mode, left, top, corner)?
     return a
   if mode == 10
     a = left
-    webp_average(edit a, corner)?
+    average(edit a, corner)?
     b = top
-    webp_average(edit b, right)?
+    average(edit b, right)?
     goto mean
   if mode == 5
     a = left
-    webp_average(edit a, right)?
+    average(edit a, right)?
     b = top
     goto mean
-  select.lt(a, mode, 8, left, top)
-  select.eq(a, mode, 8, corner, a)
-  select.eq(b, mode, 6, corner, top)
-  select.eq(b, mode, 9, right, b)
+  select.lt a mode 8 left top
+  select.eq a mode 8 corner a
+  select.eq b mode 6 corner top
+  select.eq b mode 9 right b
   mean:
-  webp_average(edit a, b)?
+  average(edit a, b)?
   pred = a
 
 arithmetic wrapping
 
-fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
+fn restore_predict(img:mutbytes, map:bytes, w h tile) -> written
   stride = w << 2
-  across = 1 << tile
-  across = across + w - 1 >> tile
-  x, y, at = 0, 0, 0
+  across = (1 << tile) + w - 1 >> tile
+  at = y = x = 0
   while y < h
     column:
     if x < w
@@ -99,27 +99,22 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
       if y == 0
         active = left
         goto add_residual
-      index = (y >> tile) * across
-      index += x >> tile
-      index <<= 2
-      index += 2
+      index = ((y >> tile) * across + (x >> tile) << 2) + 2
       mode = map[index]
       prior = at - stride
       top = img.u32be[prior]
       corner = img.u32be[prior - 4]
       # At the right edge this is the first reconstructed pixel of the current row.
       right = img.u32be[prior + 4]
-      pred = webp_prediction(mode, left, top, corner, right)?
+      pred = prediction(mode, left, top, corner, right)?
       active = pred
       drop(pred)
       add_residual:
       residual = img.u32be[at]
-      low = residual & 0x00ff00ff
-      low = low + (active & 0x00ff00ff) & 0x00ff00ff
+      low = (residual & 0x00ff00ff) + (active & 0x00ff00ff) & 0x00ff00ff
       high = residual & 0xff00ff00
       active &= 0xff00ff00
-      high = high + active & 0xff00ff00
-      high = low + high
+      high = low + (high + active & 0xff00ff00)
       write img[edit at] u32be(high)
       x += 1
       goto column

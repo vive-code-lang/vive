@@ -182,7 +182,7 @@ fn syntax_printable(point:word) -> printable:word
   guard low < high else done
   mid = low +% high >> 1
   edge = mid
-  invoke print_boundary(edge) ?
+  invoke print_boundary edge ?
   if edge <= point
     low = mid +% 1
     goto search

@@ -31,7 +31,7 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   room = room / step
   guard (n -% 1) <= room
   advance = n *% increment +% fraction
-  divmod(consumed, frac, advance, denom) ?
+  divmod consumed frac advance denom ?
   consumed +%= index
   guard consumed <= 0x7fffffff
   i = 0

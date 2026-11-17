@@ -17,7 +17,7 @@ fn lww_delta_block(entries, field version data:bytes, priority, edit output:mutb
   size = version.len
   rest = cbor_item_room(after_field, size, size)?
 
-  cbor_head_at(output, 0, 5, entries, cursor)?
+  cbor_head_at output 0 5 entries cursor?
   delta_at = cbor_delta_key_at(edit output, cursor)?
   # { "lww": { ...four entries... } }
   write output[edit delta_at] u32be(0xa1636c77) u16be(0x77a4)
@@ -27,4 +27,4 @@ fn lww_delta_block(entries, field version data:bytes, priority, edit output:mutb
   written = cbor_version_at(edit output, field_end, version)?
 
 fn genesis_lww(field version data:bytes, priority, edit output:mutbytes) -> written
-  lww_delta_block(1, ..) ?
+  lww_delta_block 1 .. ?

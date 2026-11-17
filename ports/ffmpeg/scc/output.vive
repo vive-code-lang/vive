@@ -16,20 +16,20 @@ private fn scc_field(edit out, pos val, edit next)
   out.u8[p] = 48
   p +%= 1
   emit:
-  ff_decimal(out, p, mag, sign, end)?
+  ff_decimal out p mag sign end?
   next = end
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
 fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   let hd md sd msec r1 r2
   static for (offset, source, target) in [(3600000, hd, r1), (60000, md, r2), (1000, sd, msec)]
-    signed_divmod(pts, offset, source, target)?
-  sext(hours, hd, 32)
-  sext(minutes, md, 32)
-  sext(seconds, sd, 32)
-  signed_divmod(minutes, 60, _, mm)?
-  signed_divmod(seconds, 60, _, ss)?
-  signed_divmod(msec, 33, fd, _)?
+    signed_divmod pts offset source target?
+  sext hours hd 32
+  sext minutes md 32
+  sext seconds sd 32
+  signed_divmod minutes 60 _ mm?
+  signed_divmod seconds 60 _ ss?
+  signed_divmod msec 33 fd _?
   changed = 1
   guard hours == oldh, mm == oldm, ss == olds, fd == oldf else publish
   changed = 0
@@ -38,10 +38,10 @@ fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   out.u8[0] = 10
   cursor, p = 1, 0
   static for field in [hours, mm, ss]
-    invoke scc_field(out, cursor, field, p) ?
+    invoke scc_field out cursor field p ?
     out.u8[p] = 58
     cursor = p +% 1
-  invoke scc_field(out, cursor, fd, p) ?
+  invoke scc_field out cursor fd p ?
   out.u8[p] = 9
   cursor = p +% 1
   goto finished
@@ -79,13 +79,9 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
       scc_hex(lo, edit ch)?
       out.u8[width] = ch
     next, found = p, 1
-    if (count & 0xffffffff) -% 1 < 0x7fffffff
-      space = 1
-      goto advance
-    space = 0
-    advance:
+    space = if (count & 0xffffffff) -% 1 < 0x7fffffff then 1 else 0
     i = count +% 1
-    sext(nextcount, i, 32)
+    sext nextcount i 32
     return
   return start, 2, 0, count
   done:

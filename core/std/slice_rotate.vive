@@ -1,19 +1,21 @@
 private fn reverse_rotation_halves<T>(edit left right:mutslice<T>)
-  slice.reverse(left) ?
-  slice.reverse(right) ?
+  slice.reverse left ?
+  slice.reverse right ?
 
 # Both outer bounds belong to the current child, even inside another split.
 # An invalid amount refuses before an original resident moves.
-fn slice_rotate_left_mut<T>(edit child:mutslice<T>, val amount:word)
+namespace slice_rotate
+
+fn left_mut<T>(edit child:mutslice<T>, val amount:word)
   guard amount != 0 else done
   n = child.len
   guard amount != n else done
   split.call(reverse_rotation_halves<T>, child, amount) ?
-  slice.reverse(child) ?
+  slice.reverse child ?
   done:
 
-fn slice_rotate_right_mut<T>(edit child:mutslice<T>, val amount:word)
+fn right_mut<T>(edit child:mutslice<T>, val amount:word)
   n = child.len
   guard amount <= n
   cut = n -% amount
-  invoke slice_rotate_left_mut(child, cut) ?
+  invoke left_mut child cut ?

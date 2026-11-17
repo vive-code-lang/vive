@@ -9,7 +9,7 @@ fn limit_action(frame:span) -> action:word
   return 0
   offset_check:
   row +%= 1
-  select.le(action, row, offset, 1, 2)
+  select.le action row offset 1 2
 
 # Rust retains the deque. The generated entry returns its next action.
 fn backward_next(frame:span) -> action:word
@@ -21,6 +21,6 @@ fn backward_next(frame:span) -> action:word
     return indexed == 0
   if state != 1
     guard state == 0
-    select.eq(action, count, 0, 3, 2)
+    select.eq action count 0 3 2
     return
   return 3

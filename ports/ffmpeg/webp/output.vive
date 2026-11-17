@@ -3,35 +3,35 @@ places: word
 # Convert one FFmpeg packed rawvideo frame to the independent encoder's
 # RGBA input. This entry normalizes zero-alpha colors; the direct encoder
 # preserves them. Layouts follow output.c's raw pixel-format table.
-fn webp_frame_size(w h layout) -> size
+namespace webp
+
+fn frame_size(w h layout) -> size
   guard 0 < w, 0 < h, w <= 16383, h <= 16383, layout <= 7
   pixels = w *% h
-  select.lt(channels, layout, 4, 4, 3)
-  select.le(channels, 6, layout, 1, channels)
+  select.lt channels layout 4 4 3
+  select.le channels 6 layout 1 channels
   needed = pixels *% channels
   if layout == 7
     needed +%= 1024
   size = needed
 
-fn webp_output_plan(length w h layout) -> bound
-  needed = webp_frame_size(w, h, layout)?
+fn output_plan(length w h layout) -> bound
+  needed = frame_size(w, h, layout)?
   guard length == needed
   bound = ((w *% h) <<% 2) +% 128
 
-fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
+fn output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
   raw = src.len
-  needed = webp_output_plan(raw, w, h, layout)?
+  needed = output_plan(raw, w, h, layout)?
   needed -%= 128
   pixels = w *% h
-  select.lt(channels, layout, 4, 4, 3)
-  select.le(channels, 6, layout, 1, channels)
-  capacity = dst.len
-  guard needed <= capacity
-  at, to = 0, 0
+  select.lt channels layout 4 4 3
+  select.le channels 6 layout 1 channels
+  guard needed <= dst.len
+  to = at = 0
   repeat
     if layout == 6
-      v = src[at]
-      rgb = v *% 0x010101
+      rgb = src[at] *% 0x010101
       a = 255
       goto compose
     if layout == 7
@@ -58,9 +58,8 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
     r = (rgb & 255) <<% 16
     rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
     compose:
-    select.eq(rgb, a, 0, 0, rgb)
-    result = (rgb <<% 8) +% a
-    dst.u32be[to] = result
+    select.eq rgb a 0 0 rgb
+    dst.u32be[to] = (rgb <<% 8) +% a
     at +%= channels
     to +%= 4
   until to >= needed

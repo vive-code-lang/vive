@@ -18,7 +18,9 @@ private fn marker(magic) -> forward version
   version &= 255
   guard version in 1..5
 
-fn ircam_order(magic) -> little
+namespace ircam
+
+fn order(magic) -> little
   let forward version
   forward, version = marker(magic)?
   parity = version & 1
@@ -31,9 +33,9 @@ fn ircam_order(magic) -> little
 # padding. A three-byte input can therefore identify this family.
 # For the trailing marker, a nonzero rate and channel word are required.
 # A short last word has the same value as FFmpeg's zero-padded probe buffer.
-fn ircam_probe(data:bytes)
+fn probe(data:bytes)
   let forward version
-  bytes.read(magic, data, 0, u32le) else padded_marker
+  bytes.read magic data 0 u32le else padded_marker
   goto identify
   padded_marker:
   magic = data.u24le[0]
@@ -41,12 +43,10 @@ fn ircam_probe(data:bytes)
   forward, version = marker(magic)?
   guard forward != 1 else found
   guard version <= 3
-  rate = data.u32le[4]
-  guard 0 < rate
+  guard 0 < data.u32le[4]
   size = data.len
   if 12 <= size
-    count = data.u32le[8]
-    guard 0 < count
+    guard 0 < data.u32le[8]
     goto found
   i = 8
   loop:
@@ -56,9 +56,8 @@ fn ircam_probe(data:bytes)
   goto loop
   found:
 
-fn ircam_put_header(edit dst:mutbytes, rate_bits channels tag)
+fn put_header(edit dst:mutbytes, rate_bits channels tag)
   guard 0 < tag
-  size = dst.len
-  guard 1024 <= size
+  guard 1024 <= dst.len
   write dst[0] u32le(0x0001a364, rate_bits, channels, tag)
-  invoke byte_fill(dst, 16, 1008, 0) ?
+  invoke byte_fill dst 16 1008 0 ?

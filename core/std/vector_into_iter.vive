@@ -13,25 +13,27 @@ places vec:Vector<T>
 places drain:VectorDrain<T>
 places iter:VectorIntoIter<T>
 
-fn vector_into_iter<T>(take vec) -> iter ! vec
+namespace vector_into
+
+fn iter<T>(take vec) -> iter ! vec
   let cursor:compact<T>
-  compact.open(cursor, vec)
-  pack(iter, cursor)
+  compact.open cursor vec
+  pack iter cursor
 
-fn vector_into_next<T>(edit iter) -> item
+fn next<T>(edit iter) -> item
   with edit iter as ..
-    compact.next(cursor, item) ?
+    compact.next cursor item ?
 
-fn vector_into_next_back<T>(edit iter) -> item
+fn next_back<T>(edit iter) -> item
   with edit iter as ..
-    compact.next_back(cursor, item) ?
+    compact.next_back cursor item ?
 
-fn vector_into_len<T>(edit iter) -> n
+fn len<T>(edit iter) -> n
   with edit iter as ..
     n = cursor.len
 
 # Borrow only the contiguous interval between the two consuming endpoints.
-fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
+fn slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   let n
   cursor = &iter.cursor
   n = cursor.len
@@ -40,19 +42,18 @@ fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   fail
 
 # Recover the remaining owners in their original order and capacity.
-fn vector_into_remaining<T>(take iter) -> vec ! vec
-  unpack(iter, cursor)
-  compact_finish(cursor, vec) either
+fn remaining<T>(take iter) -> vec ! vec
+  unpack iter cursor
+  compact_finish cursor vec either
 
-fn vector_into_release_empty<T>(take iter) ! iter
+fn release_empty<T>(take iter) ! iter
   let left vec
   with move iter as ..
-    left = cursor.len
-    guard left == 0 else retained
-    compact.close(vec, cursor) else retained
-    buffer.release_empty(vec) -> done, restore
+    guard cursor.len == 0 else retained
+    compact.close vec cursor else retained
+    buffer.release_empty vec -> done, restore
     restore:
-    compact.open(cursor, vec)
+    compact.open cursor vec
     retained:
     fail
     done:
@@ -61,41 +62,47 @@ fn vector_into_release_empty<T>(take iter) ! iter
 # inner cursor can reach only the selected interval, in either direction.
 resource VectorDrain<T> inner:VectorIntoIter<T>
 
-fn vector_drain<T>(take vec, first end) -> drain ! vec
+namespace vector
+
+fn drain<T>(take vec, first end) -> drain ! vec
   let cursor:compact<T>, inner:VectorIntoIter<T>
   size = vec.len
   # [prefix, selected, tail] becomes [prefix, tail, selected].
-  vector_rotate(.., end, size) ?
+  rotate .. end size ?
   keep = size -% (end -% first)
-  compact.open(cursor, vec, keep) ?
-  pack(inner, cursor)
-  pack(drain, inner)
+  compact.open cursor vec keep ?
+  pack inner cursor
+  pack drain inner
 
-fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
+fn drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
   inner = &drain.inner
   cursor = &inner.cursor
   n = cursor.len
 
-fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
+fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner
-  if try vector_into_slice(inner, view)
+  if try into_slice(inner, view)
     return
   fail
+
+namespace
 
 static for (operation, worker) in [(vector_drain_next, vector_into_next), (vector_drain_next_back, vector_into_next_back)]
   fn operation<T>(edit drain) -> item
     with edit drain as ..
-      invoke worker(inner, item) ?
+      invoke worker inner item ?
 
-fn vector_drain_finish_empty<T>(take drain) -> vec ! drain
+namespace vector_drain
+
+fn finish_empty<T>(take drain) -> vec ! drain
   let count
   with move drain as ..
-    vector_into_len(inner, count)?
+    vector_into_len inner count?
     guard count == 0
-    vector_into_remaining(inner, vec) either
+    vector_into_remaining inner vec either
 
-fn vector_drain_close<T>(take drain) -> vec ! drain
+fn close<T>(take drain) -> vec ! drain
   let item
   while try vector_drain_next(..)
     drop(item)
-  vector_drain_finish_empty(..) ?
+  finish_empty .. ?

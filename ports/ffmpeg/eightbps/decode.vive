@@ -14,8 +14,8 @@ fn eightbps_layout(depth pal gbr alpha, map:mutbytes) -> planes format
   map[0] = 2
   map[1] = 0
   map[2] = 1
-  select.eq(planes, depth, 24, 3, 4)
-  select.eq(format, depth, 24, gbr, alpha)
+  select.eq planes depth 24 3 4
+  select.eq format depth 24 gbr alpha
 
 places packet:bytes
 places dst:mutbytes
@@ -38,8 +38,7 @@ private fn scanline(packet, edit dst, shared offset size, edit pos left, base ro
   run:
   guard left != 0 else done
   guard pos < size
-  available = size - pos
-  guard 1 < available
+  guard 1 < size - pos
   ctrl = packet_byte(packet, dst, pos, shared, offset)?
   pos += 1
   if ctrl <= 127
@@ -47,11 +46,10 @@ private fn scanline(packet, edit dst, shared offset size, edit pos left, base ro
     end = put + n
     guard end <= stride else done
     guard end <= room
-    available = size - pos
-    guard n <= available
+    guard n <= size - pos
     at = base + put
     if shared == 0
-      invoke byte_copy(packet[pos,n], dst[at,n], copied) ?
+      invoke byte_copy packet[pos,n] dst[at,n] copied ?
       drop(copied)
       goto literal_done
     src = offset + pos
@@ -83,16 +81,15 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
   let len
   row, pos, line = 0, start, origin
   signed = stride >> 63
-  select.eq(logical, signed, 0, stride, 0)
-  lp = plane *% height
-  lp <<%= 1
+  select.eq logical signed 0 stride 0
+  lp = plane *% height <<% 1
   while row < height
     guard lp <= size, 2 <= (size -% lp)
     if shared == 0
-      invoke read_u16_order(packet, lp, 1, len) ?
+      invoke read_u16_order packet lp 1 len ?
       goto bound
     src = offset +% lp
-    invoke read_u16_order(dst, src, 1, len) ?
+    invoke read_u16_order dst src 1 len ?
     bound:
     guard begin <= line, line <= capacity
     room = capacity -% line
@@ -106,14 +103,14 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
 fn eightbps_plane(packet, edit dst, origin stride height plane start) -> next
   size = packet.len
   cap = dst.len
-  decode_plane(packet, dst, 0, 0, size, 0, cap, ..) ?
+  decode_plane packet dst 0 0 size 0 cap .. ?
 
 fn eightbps_owned_plane(empty:bytes, edit dst, offset size begin capacity origin stride height plane start) -> next
-  decode_plane(empty, dst, 1, ..) ?
+  decode_plane empty dst 1 .. ?
 
 fn eightbps_palette(src:bytes, edit dst)
   let written
-  invoke byte_copy(src[0,1024], dst[0,1024], written) ?
+  invoke byte_copy src[0,1024] dst[0,1024] written ?
 
 extern c allocate(job) -> status = ff_vive_eightbps_buffer
 extern c decode(job plane pos) -> next = ff_vive_eightbps_plane
@@ -125,22 +122,19 @@ fn eightbps_frame(job size width height planes depth invalid) -> result
   let next ret
   blocks = width + 128
   blocks = blocks / 129
-  limit = blocks + 1
-  limit <<= 1
-  limit = limit * height * planes & 0xffffffff
-  guard limit <= size else refuse
-  invoke allocate(job, ret) ?
+  limit = blocks + 1 << 1
+  guard limit * height * planes & 0xffffffff <= size else refuse
+  invoke allocate job ret ?
   if ret < 0x8000000000000000
-    pos = planes * height
-    pos <<= 1
+    pos = planes * height << 1
     plane = 0
     while plane < planes
-      decode(..) else refuse
+      decode .. else refuse
       pos = next
       drop(next)
       plane += 1
     if depth <= 8
-      palette(..) else refuse
+      palette .. else refuse
     return size
   return ret
   refuse:

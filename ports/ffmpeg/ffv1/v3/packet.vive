@@ -6,40 +6,41 @@ places: word
 
 # A call uses either a physical input slice (including its trailer) or an
 # output buffer. Its first byte belongs to one range coder throughout.
-fn ffv3_model(edit q:mutbytes, depth model) -> used
-  invoke ffv3_quant_defaults(q, depth, model) ?
+namespace ffv3
+
+fn model(edit q:mutbytes, depth model) -> used
+  invoke ffv3_quant_defaults q depth model ?
   used = 2560
 
-fn ffv3_tables(edit defs trans:mutbytes, custom) -> ready
-  invoke ffv3_default_table(defs) ?
+fn tables(edit defs trans:mutbytes, custom) -> ready
+  invoke ffv3_default_table defs ?
   if custom == 1
-    invoke ffv3_stock_transitions(trans) ?
+    invoke ffv3_stock_transitions trans ?
     goto done
-  invoke ffv3_default_table(trans) ?
+  invoke ffv3_default_table trans ?
   done:
   ready = 1
 
-fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload) -> actual pos
+fn open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload) -> actual pos
   let crc
   if write == 0
     n = src.len
     if cfg.u32le[80] != 0
       error = payload +% 3
-      error = src[error]
-      guard error == 0
+      guard src[error] == 0
       ref = 0
-      invoke ffv1_slice_crc(src, n, ref, crc) ?
+      invoke ffv1_slice_crc src n ref crc ?
       guard crc == ref
-    invoke ffv3_decoder_start(src, rc, 0, n) ?
+    invoke ffv3_decoder_start src rc 0 n ?
     goto keyflag
   n = dst.len
-  invoke ffv3_encoder_start(dst, rc, 0, n) ?
+  invoke ffv3_encoder_start dst rc 0 n ?
   keyflag:
   if first == 1
-    frame_key = ffv3_key(src, edit dst, edit rc, write, key)?
+    frame_key = key(src, edit dst, edit rc, write, key)?
     goto header_fields
   frame_key = key
   header_fields:
-  ffv3_header(src, edit dst, edit rc, table, edit state, cfg, edit header, write, width, height)?
-  pos = ffv3_body_start(src, edit dst, edit rc, cfg, write)?
+  header(src, edit dst, edit rc, table, edit state, cfg, edit header, write, width, height)?
+  pos = body_start(src, edit dst, edit rc, cfg, write)?
   actual = frame_key

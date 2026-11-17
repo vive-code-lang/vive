@@ -17,31 +17,33 @@ end
 
 places: word
 
-fn webp_entropy_header(src:bytes, start main) -> cache_bits tile_bits next
+namespace webp
+
+fn entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   let flag v
   pos, width = start, 1
-  invoke webp_read(src, pos, width, flag) ?
-  cache, tile = 0, 0
+  invoke webp_read src pos width flag ?
+  tile = cache = 0
   if flag != 0
     width = 4
-    invoke webp_read(src, pos, width, v) ?
+    invoke webp_read src pos width v ?
     guard v in 1..12
     cache = v
     drop(v)
   guard main != 0 else complete
   width = 1
   drop(flag)
-  invoke webp_read(src, pos, width, flag) ?
+  invoke webp_read src pos width flag ?
   guard flag != 0 else complete
   width = 3
-  invoke webp_read(src, pos, width, v) ?
+  invoke webp_read src pos width v ?
   tile = v +% 2
   complete:
   next, cache_bits, tile_bits = pos, cache, tile
 
-fn webp_meta_count(meta:bytes) -> groups
+fn meta_count(meta:bytes) -> groups
   size = meta.len
-  at, maximum = 0, 0
+  maximum = at = 0
   while at < size
     n = (meta.u32be[at]) >> 8
     n &= 65535
@@ -49,61 +51,55 @@ fn webp_meta_count(meta:bytes) -> groups
     at +%= 4
   groups = maximum +% 1
 
-private fn webp_prefix(src:bytes, edit pos, code) -> value
+private fn prefix(src:bytes, edit pos, code) -> value
   let extra
   if code < 4
     return code +% 1
   n = code -% 2 >> 1
-  offset = (code & 1) +% 2
-  offset <<%= n
-  invoke webp_read(src, pos, n, extra) ?
+  offset = (code & 1) +% 2 <<% n
+  invoke webp_read src pos n extra ?
   offset +%= extra
   value = offset +% 1
 
-private fn webp_distance(code width) -> distance
+private fn distance(code width) -> distance
   let offset
   if code > 120
     return code -% 120
   index = code -% 1
-  invoke webp_offsets(index) ?
+  invoke webp_offsets index ?
   biased = (index >> 5) *% width +% (index & 31)
   biased = max(biased, 9)
   distance = biased -% 8
 
 # Decode one entropy image into private ARGB pixels. The five canonical
 # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
-fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
+fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
   let green bank symbol b a
-  green, bank = webp_bank_info(bits)?
+  green, bank = bank_info(bits)?
   pos = start
   guard 0 < w, 0 < h, w <= 16384, h <= 16384, tile <= 9
   pixels = w *% h
   span = pixels <<% 2
-  capacity = dst.len
-  guard span <= capacity
-  across = 1 <<% tile
-  across = across +% w -% 1
-  across >>%= tile
-  group, i, reference = 0, 0, 0
+  guard span <= dst.len
+  across = (1 <<% tile) +% w -% 1 >>% tile
+  reference = i = group = 0
   repeat
     if tile != 0
-      divmod(y, x, i, w) ?
+      divmod y x i w ?
       x >>%= tile
       y >>%= tile
-      at = y *% across +% x
-      at <<%= 2
-      group = meta.u32be[at]
-      group = group >> 8 & 65535
+      at = y *% across +% x <<% 2
+      group = meta.u32be[at] >> 8 & 65535
     base = group *% bank
-    webp_symbol(.., trees[base,green], symbol) ?
+    symbol .. trees[base,green] symbol ?
     if symbol < 256
       g = symbol
       at = base +% green
       tree_size = 576
       static for field in [r, b]
-        webp_symbol(.., trees[at,tree_size], field) ?
+        symbol .. trees[at,tree_size] field ?
         at +%= tree_size
-      webp_symbol(.., trees[at,tree_size], a) ?
+      symbol .. trees[at,tree_size] a ?
       pixel = a <<% 24
       r <<%= 16
       pixel +%= r
@@ -114,20 +110,19 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
       goto emit
     if symbol >= 280
       guard 0 < bits
-      at = symbol -% 280
-      at <<%= 2
+      at = symbol -% 280 <<% 2
       pixel = cache.u32be[at]
       pending = 0
       goto emit
     code = symbol -% 256
-    count = webp_prefix(src, edit pos, code)?
+    count = prefix(src, edit pos, code)?
     guard count <= (pixels -% i)
     at = base +% green +% 1728
     tree_size = 144
     drop(symbol)
-    webp_symbol(.., trees[at,tree_size], symbol) ?
-    distance = webp_prefix(src, edit pos, symbol)?
-    decoded_distance = webp_distance(distance, w)?
+    symbol .. trees[at,tree_size] symbol ?
+    distance = prefix(src, edit pos, symbol)?
+    decoded_distance = distance(distance, w)?
     guard decoded_distance <= i
     reference = i -% decoded_distance
     drop(decoded_distance)
@@ -138,12 +133,9 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
       reference +%= 1
       pending -%= 1
       emit:
-      at = i <<% 2
-      dst.u32be[at] = pixel
+      dst.u32be[i <<% 2] = pixel
       if bits != 0
-        hash = 0x1e35a7bd *% pixel & 0xffffffff
-        hash >>%= 32 -% bits
-        hash <<%= 2
+        hash = (0x1e35a7bd *% pixel & 0xffffffff) >>% (32 -% bits) <<% 2
         cache.u32be[hash] = pixel
       i +%= 1
     until 0 >= pending

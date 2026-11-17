@@ -6,17 +6,17 @@ places: word
 private fn make_row(edit text:bytes, bits flag, edit null_slot) -> doc:TypedDocument
   let field:Field
   capacity, zero, one, three = 5, 0, 1, 3
-  invoke document_new(capacity, doc) ?
-  invoke field_integer(bits, field) else discard
+  invoke document_new capacity doc ?
+  invoke field_integer bits field else discard
   on fail goto discard_field
-  invoke document_put(doc, zero, field) ?
-  invoke field_boolean(flag, field) else discard
-  invoke document_put(doc, one, field) ?
-  invoke field_null(field) else discard
-  invoke document_put(doc, null_slot, field) ?
+  invoke document_put doc zero field ?
+  invoke field_boolean flag field else discard
+  invoke document_put doc one field ?
+  invoke field_null field else discard
+  invoke document_put doc null_slot field ?
   size = text.len
-  invoke field_text(text, size, field) else discard
-  invoke document_put(doc, three, field) ?
+  invoke field_text text size field else discard
+  invoke document_put doc three field ?
   return
   discard_field:
   drop(field)
@@ -28,11 +28,11 @@ private fn make_row(edit text:bytes, bits flag, edit null_slot) -> doc:TypedDocu
 private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bits flag, edit null_slot, edit scratch:mutbytes, update) -> accepted
   let input:TypedDocument, view:ref<TypedDocument>
   three = 3
-  make_row(.., input) ?
+  make_row .. input ?
   view = &input
   if update == 0
-    typed_collection_insert(rows, handle, view, scratch) -> success, refusal
-  typed_collection_update(rows, handle, view, scratch) -> success, refusal
+    typed_collection_insert rows handle view scratch -> success, refusal
+  typed_collection_update rows handle view scratch -> success, refusal
   success:
   accepted = 1
   goto release
@@ -61,33 +61,33 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
   typed_collection_new(rows)?
   bits, flag, update = 18446744073709551609, 0, 0
   on fail goto discard
-  write_row(rows, zero, src[1,suffix], .., two, scratch, update, changed) ?
+  write_row rows zero src[1,suffix] .. two scratch update changed ?
   guard changed == 1
   drop(changed)
   bits, flag = 0, 1
-  write_row(rows, one, src[0,one], .., four, scratch, update, changed) ?
+  write_row rows one src[0,one] .. four scratch update changed ?
   guard changed == 1
   status = changed
   drop(changed)
   guard stage != 0 else finish
   bits, update = 18446744073709551607, 1
   if stage == 1
-    write_row(rows, zero, src, .., four, scratch[0,zero], update, changed) ?
+    write_row rows zero src .. four scratch[0,zero] update changed ?
     goto observed
-  write_row(rows, zero, src, .., four, scratch, update, changed) ?
+  write_row rows zero src .. four scratch update changed ?
   observed:
   status = changed
   guard stage >= 3 else finish
-  invoke typed_collection_delete(rows, zero) ?
+  invoke typed_collection_delete rows zero ?
   status = 1
   guard stage != 3 else finish
   drop(changed)
   bits, flag, update = 83, 0, 0
-  write_row(rows, zero, src[0,zero], .., two, scratch, update, changed) ?
+  write_row rows zero src[0,zero] .. two scratch update changed ?
   status = changed
   finish:
-  invoke poison(src) ?
-  invoke poison(scratch) ?
+  invoke poison src ?
+  invoke poison scratch ?
   accepted = status
   return
   discard:
@@ -97,26 +97,26 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
 
 fn inspect(edit src scratch:mutbytes, stage, edit row, slot mode index) -> result
   let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>
-  scenario(..) ?
+  scenario .. ?
   if mode == 5
     result = accepted
     drop(rows)
     return
   table = &rows
-  typed_collection_get(table, row, doc) else drop_table
-  invoke document_get(doc, slot, field) else drop_doc
+  typed_collection_get table row doc else drop_table
+  invoke document_get doc slot field else drop_doc
   if mode == 0
-    invoke read_integer(field, result) -> found, absent
+    invoke read_integer field result -> found, absent
   if mode == 1
-    invoke read_boolean(field, result) -> found, absent
+    invoke read_boolean field result -> found, absent
   if mode == 2
-    invoke read_null(field) else absent
+    invoke read_null field else absent
     result = 1
     goto found
   if mode == 3
-    invoke text_length(field, result) -> found, absent
+    invoke text_length field result -> found, absent
   guard mode == 4 else absent
-  invoke text_byte(field, index, result) -> found, absent
+  invoke text_byte field index result -> found, absent
   found:
   drop field, doc, table, rows
   return

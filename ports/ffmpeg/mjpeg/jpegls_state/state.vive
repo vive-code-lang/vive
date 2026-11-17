@@ -4,25 +4,26 @@ import ../../../../core/std/byte_ranges.vive
 places: word
 
 # ISO/IEC 14495-1 initializes all 367 contexts at the start of a scan or restart.
-fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
+namespace jls
+
+fn parameters(maxval near) -> twonear range qbpp bpp limit seed
   step = (near <<% 1) +% 1
   n = maxval +% step -% 1
   q = n / step
   twonear = step
-  clz(leading, q)
+  clz leading q
   bits = 64 -% leading
   qbpp = bits
   range = q +% 1
-  clz(leading, maxval)
+  clz leading maxval
   width = 64 -% leading
   bpp = max(width, 2)
   width = max(bpp, 8)
-  bound = bpp +% width <<% 1
-  limit = bound -% bits
+  limit = (bpp +% width <<% 1) -% bits
   n = range +% 32 >> 6
   seed = max(n, 2)
 
-private fn jls_fill32(dst:mutbytes, big value)
+private fn fill32(dst:mutbytes, big value)
   n = dst.len
   at = 0
   guard big == 0 else native_big
@@ -36,16 +37,16 @@ private fn jls_fill32(dst:mutbytes, big value)
   goto native_big
   done:
 
-fn jls_contexts(edit sums biases corrections counts runs:mutbytes, big seed)
-  jls_fill32(sums, big, seed)?
-  jls_fill32(counts, big, 1)?
+fn contexts(edit sums biases corrections counts runs:mutbytes, big seed)
+  fill32 sums big seed?
+  fill32 counts big 1?
   static for field in [biases, corrections, runs]
     n = field.len
-    invoke byte_fill(field, 0, n, 0) ?
+    invoke byte_fill field 0 n 0 ?
 
 # An out-of-range default threshold falls back to the lower bound, even
 # when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
-private fn jls_threshold(current large factor base basic slope near lower maxval) -> out
+private fn threshold(current large factor base basic slope near lower maxval) -> out
   guard current == 0 else keep
   scaled = slope *% near
   if large != 0
@@ -61,11 +62,10 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   keep:
   out = current
 
-fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
+fn reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
   max, a, b, c, frequency = maximum, first, second, third, reset
   if all != 0
-    static for field in [a, b, c, frequency]
-      field = 0
+    frequency = c = b = a = 0
     goto maximum_from_depth
   guard max == 0 else factor_kind
   maximum_from_depth:
@@ -79,11 +79,11 @@ fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 p
     goto thresholds
   large = 0
   n = max +% 1
-  divmod(factor, unused, 256, n) ?
+  divmod factor unused 256 n ?
   thresholds:
   low = near +% 1
-  jls_threshold(a, .., 2, 3, 3, near, low, max, one) ?
-  jls_threshold(b, .., 3, 7, 5, near, one, max, two) ?
-  jls_threshold(c, .., 4, 21, 7, near, two, max, three) ?
+  threshold a .. 2 3 3 near low max one ?
+  threshold b .. 3 7 5 near one max two ?
+  threshold c .. 4 21 7 near two max three ?
   maxval, t1, t2, t3 = max, one, two, three
-  select.eq(period, frequency, 0, 64, frequency)
+  select.eq period frequency 0 64 frequency

@@ -23,34 +23,32 @@ extern c comment_end(job keep) = ff_vive_gifd_comment_end
 
 private fn signature(job) -> begin
   let b pos
-  invoke seekback(job, GifScreen.extent) ?
+  invoke seekback job GifScreen.extent ?
   window = 0
   repeat
-    invoke next(job, b) ?
-    window <<%= 8
-    window |= b
-    window &= 0xffffffffffff
+    invoke next job b ?
+    window = (window <<% 8 | b) & 0xffffffffffff
     drop(b)
     guard window != 0x474946383761 else found
   until window == 0x474946383961
   found:
-  position(..) ?
-  sub(begin, pos, GifSignature.extent)
+  position .. ?
+  sub begin pos GifSignature.extent
 
 private fn palette(job flags)
   let size
-  gif_color_table_bytes(flags, size)?
+  gif_color_table_bytes flags size?
   if size != 0
-    invoke skip(job, size, _) ?
+    invoke skip job size _ ?
 
 private fn blocks(job)
   let pending ended reached
   again:
-  block_window(..) ?
+  block_window .. ?
   guard ended != 1 else done
   drop(ended)
   if pending != 0
-    invoke skip(job, pending, reached) ?
+    invoke skip job pending reached ?
     guard reached != 0 else done
     drop(reached)
   drop(pending)
@@ -59,38 +57,38 @@ private fn blocks(job)
 
 resource Comment owner:word
 private fn close_comment(take token:Comment, keep)
-  unpack(token, job)
-  comment_end(..) ?
+  unpack token job
+  comment_end .. ?
 private fn finish_comment(job, take token:Comment)
   let size
   block:
   read(job, 1, size, _) else stop
   if size != 0
-    comment_read(..) else stop
+    comment_read .. else stop
     drop(size)
     goto block
-  invoke close_comment(token, 1) ?
+  invoke close_comment token 1 ?
   return
   stop:
-  close_comment(token, 0) either
+  close_comment token 0 either
   fail
 private fn comment(job)
   let token:Comment
-  comment_start(..) ?
+  comment_start .. ?
   owner = job
-  pack(token, owner)
-  finish_comment(..) ?
+  pack token owner
+  finish_comment .. ?
 
 private fn graphic_control(job default_delay) -> elapsed
   let n data
   invoke read(job, 1, n, _) ?
-  eq(n, GifControlBody.extent) else other
+  eq n GifControlBody.extent else other
   invoke read(job, 4, data, _) ?
   delay = data >> 8 & 65535
-  select.eq(delay, delay, 0, default_delay, delay)
+  select.eq delay delay 0 default_delay delay
   goto tail
   other:
-  invoke skip(job, n, _) ?
+  invoke skip job n _ ?
   delay = 0
   tail:
   blocks(job)?
@@ -102,13 +100,13 @@ private fn application(job) -> stop
   let n recognized got payload size
   invoke read(job, 1, n, _) ?
   guard n != 0 else end_record
-  eq(n, GifAppId.extent) -> identifier, discard
+  eq n GifAppId.extent -> identifier, discard
   discard:
-  invoke skip(job, n, _) ?
+  invoke skip job n _ ?
   goto tail
   identifier:
-  app_id(..) ?
-  eq(got, GifAppId.extent) else end_record
+  app_id .. ?
+  eq got GifAppId.extent else end_record
   guard recognized == 1 else tail
   drop(n)
   invoke read(job, 1, n, _) ?
@@ -118,8 +116,8 @@ private fn application(job) -> stop
   guard size == 3 else end_record
   guard (payload & 255) == 1 else tail
   count = payload >> 8
-  select.eq(iters, count, 0, 0xffffffffffffffff, count)
-  invoke loop_count(job, count, iters) ?
+  select.eq iters count 0 0xffffffffffffffff count
+  invoke loop_count job count iters ?
   tail:
   blocks(job)?
   return 0
@@ -128,16 +126,16 @@ private fn application(job) -> stop
 
 private fn scan(job default_delay gflags) -> frames ticks
   let type subtype flags
-  images, duration = 0, 0
-  palette(job, gflags)?
+  duration = images = 0
+  palette job gflags?
   record:
   invoke read(job, 1, type, _) ?
   if type != 0x21
     guard type == 0x2c else done
-    invoke skip(job, 8, _) ?
+    invoke skip job 8 _ ?
     invoke read(job, 1, flags, _) ?
-    palette(job, flags)?
-    invoke skip(job, 1, _) ?
+    palette job flags?
+    invoke skip job 1 _ ?
     blocks(job)?
     images +%= 1
     drop(flags)
@@ -174,13 +172,13 @@ fn gif_demux_header(job seekable default_delay)
   guard 0 < width, 0 < height
   flags = screen >> 32 & 255
   aspect = screen >> 48
-  open_stream(..) ?
+  open_stream .. ?
   if seekable == 0
-    frames, duration = 0, 0
+    duration = frames = 0
     goto describe
   frames, duration = scan(job, default_delay, flags)?
   describe:
-  invoke seek(job, begin) ?
+  invoke seek job begin ?
   if aspect != 0
     aspect +%= 15
   if 1 < frames
@@ -188,7 +186,7 @@ fn gif_demux_header(job seekable default_delay)
     num, reduce = 100, 1
     goto store
   den = duration
-  select.eq(num, duration, 0, 0, 100)
+  select.eq num duration 0 0 100
   reduce = 0
   store:
-  publish(.., num, den, reduce) ?
+  publish .. num den reduce ?

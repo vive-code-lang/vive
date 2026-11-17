@@ -36,6 +36,169 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        fn = export(work, """places: word
+private fn fold(edit acc, x)
+  acc +%= x
+private fn touch(x) -> y ! y
+  y = 19
+  guard x != 0
+  y = x
+fn caller(x) -> packed acc accepted
+  lo, high, acc, accepted = 0, 0, 1, 0
+  static for (dst, factor) in [(lo, 2), (high, 3)]
+    select.eq dst x 0 1 factor
+  pack:
+  packed = lo *% 10 +% high
+  invoke fold acc packed ?
+  touch x y else refusal
+  accepted = y
+  return
+  refusal:
+  accepted = y
+""", [WORD])
+        assert observe(fn, 0) == (11, 12, 19)
+        assert observe(fn, 5) == (23, 24, 5)
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "walk.vive").write_text("""fragment Next(position)
+  position +%= 1
+fragment Read(source, position, output)
+  output = source[position]
+  expand Next(position)
+""")
+        fn = export(work, """import walk.vive
+places: word
+fn caller(src:bytes) -> first second cursor
+  first, second, cursor = 91, 92, 0
+  on fail goto done
+  expand Read(src, cursor, first)
+  expand Read(src, cursor, second)
+  done:
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 2)(3, 7)
+        assert [observe(fn, data, size) for size in range(3)] == [
+            (91, 92, 0), (3, 92, 1), (3, 7, 2)]
+        (work / "cycle.vive").write_text("""fragment Cycle()
+  expand Cycle()
+fn cycle()
+  expand Cycle()
+""")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", work / "cycle.vive"],
+                                text=True, capture_output=True)
+        assert result.returncode == 1 and "recursive statement fragment" in result.stderr
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "numbers.vive").write_text("""places: word
+fn step(x) -> out = x +% 20
+namespace lane
+private fn step(x) -> out = x +% 2
+fn advance(x) -> out = step(x)?
+fn total(step) -> out = advance(step)? +% step
+namespace
+fn ordinary(x) -> out = step(x)?
+""")
+        fn = export(work, """import numbers.vive
+places: word
+fn caller(x) -> named regular total
+  a = lane_advance(x)?
+  b = ordinary(x)?
+  c = lane_total(x)?
+  return a, b, c
+""", [WORD])
+        assert observe(fn, 3) == (5, 23, 8)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn step(edit calls, x) -> next ! next
+  calls +%= 1
+  next = 51
+  guard x < 8
+  return x +% calls
+fn caller(x) -> left right calls
+  left, right, calls = 41, 42, 0
+  on fail goto done
+  if x == 0
+    lo = hi = 3
+  else
+    lo = hi = x
+  right = left = step(edit calls, lo)?
+  done:
+""", [WORD])
+        for x, expected in [(0, (4, 4, 1)), (5, (6, 6, 1)), (8, (41, 42, 1))]:
+            assert observe(fn, x) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "family.vive").write_text("""family Offset(name, delta, enabled)
+  places: word
+  fn {name}_offset(val x) -> value
+    value = x
+    static for active in [enabled]
+      static if active
+        value +%= delta
+""")
+        (work / "offsets.vive").write_text("""import family.vive
+instantiate Offset(first, 2, false)
+instantiate Offset(second, 5, true)
+""")
+        fn = export(work, """import offsets.vive
+places: word
+fn caller(x) -> low high original
+  low = first_offset(x)?
+  high = second_offset(x)?
+  original = x
+""", [WORD])
+        assert observe(fn, 7) == (7, 12, 7)
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
+        fn = export(work, """import data.vive
+places: word
+private table letters u8 offsets boundaries u8
+  "x"
+  ""
+  "ab"
+end
+private fn visit(index, edit seen total)
+  for value in values.rows[index]
+    seen +%= 1
+    if value == 2
+      continue
+    total +%= value
+private fn read(index, edit byte)
+  byte = letters[index]
+fn caller(index) -> seen total byte
+  seen, total, byte = 0, 0, 99
+  on fail goto done
+  visit(index, edit seen, edit total)?
+  for value in letters.rows[index]
+    total +%= value
+  read(index *% 4, edit byte)?
+  done:
+""", [WORD])
+        for index, expected in [(0, (2, 377, 120)), (1, (3, 26, 99)),
+                                (2, (0, 0, 99)), (2**64 - 1, (0, 0, 99))]:
+            assert observe(fn, index) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+fn caller(xb yb) -> sum difference input
+  let x y result:f64
+  fp.from_bits(x, xb)
+  fp.from_bits(y, yb)
+  static for (op, dst) in [(fp.add, sum), (fp.sub, difference)]
+    op(result, x, y)
+    dst = result.bits
+  input = y.bits
+""", [WORD, WORD])
+        assert observe(fn, 0x4008000000000000, 0x3ff0000000000000) == (
+            0x4010000000000000, 0x4000000000000000, 0x3ff0000000000000)
+
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 private fn product<T:float>(x y:T) -> out:T = x * y
 private fn compute(val xb yb:word) -> out:f32

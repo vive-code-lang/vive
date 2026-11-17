@@ -5,10 +5,11 @@ places: word
 arithmetic wrapping
 
 # Compare equal-length views. The last word can overlap because all earlier bytes match.
-private fn byte_compare_prefix(a b:bytes) -> result
+namespace byte
+
+private fn compare_prefix(a b:bytes) -> result
   limit = a.len
-  m = b.len
-  guard limit == m
+  guard limit == b.len
   i = 0
   guard limit < 8 -> tail, first
   first:
@@ -56,26 +57,25 @@ private fn byte_compare_prefix(a b:bytes) -> result
   result = 2
 
 
-fn byte_compare(left right:bytes) -> order
+fn compare(left right:bytes) -> order
   n = left.len
   m = right.len
   common = min(n, m)
-  byte_compare_prefix(left[0,common], right[0,common], relation)?
+  compare_prefix(left[0,common], right[0,common], relation)?
   if relation != 1
     order = relation
     return
   if n != m
-    select.lt(order, n, m, 0, 2)
+    select.lt order n m 0 2
     return
   order = 1
 
 # Unequal lengths cannot compare equal, even if their shared prefix matches.
-fn byte_equal(left right:bytes) -> equal
+fn equal(left right:bytes) -> equal
   let order
   n = left.len
-  m = right.len
-  if n == m
-    byte_compare(..) ?
+  if n == right.len
+    compare .. ?
     equal = order == 1
     return
   equal = 0

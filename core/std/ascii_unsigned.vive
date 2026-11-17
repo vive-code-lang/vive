@@ -8,11 +8,10 @@ places: word
 # Overflow saturates to max and still consumes every digit. With no digits the
 # cursor stays at start, including when whitespace or a sign was examined.
 fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
-  n = src.len
-  guard start <= n
+  guard start <= src.len
   pos, negative = start, 0
   ascii_skip_space(src, start, edit pos)?
-  bytes.load(c, src, pos) else empty
+  bytes.load c src pos else empty
   if c == 45
     negative = 1
     goto sign
@@ -20,7 +19,7 @@ fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
   sign:
   pos +%= 1
   read:
-  ascii_uint(src, pos, max, end, digits, large) else empty
+  ascii_uint src pos max end digits large else empty
   guard large == 0, negative != 0 else done
   digits = 0 -% digits & max
   done:

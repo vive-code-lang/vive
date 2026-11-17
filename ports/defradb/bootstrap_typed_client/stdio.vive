@@ -8,7 +8,7 @@ extern c append_record() = typed_append_record
 extern c reject_record() = typed_reject_record
 
 fn record_source() -> mode
-  begin_record(..) ?
+  begin_record .. ?
 
 fn save_record()
   invoke append_record() ?
@@ -18,10 +18,10 @@ fn invalid_record()
   fail
 
 fn next_octet() -> byte
-  read_octet(..) ?
+  read_octet .. ?
 
 fn send_reply(response:bytes)
-  write_reply(..) ?
+  write_reply .. ?
 
 # A bounded transfer area is shared with the canonical store host. Byte spans
 # stay in that area. Only lengths, decisions and ordinals cross the foreign ABI.
@@ -29,22 +29,22 @@ extern c commit_blocks(op a b root) -> decision ordinal = typed_commit_blocks
 extern c fetch_blocks(op offset) -> reason total width ordinal = typed_fetch_blocks
 
 fn store_commit_blocks(op a b root) -> decision ordinal
-  commit_blocks(..) ?
+  commit_blocks .. ?
 
 fn store_fetch_blocks(op offset) -> reason total width ordinal
-  fetch_blocks(..) ?
+  fetch_blocks .. ?
 
 # Internal store fetches 0 and 1 select an identity and stream its commands.
 # The first 40 transfer bytes hold the DocID. The separate 255-byte buffer
 # receives one command at a time; length zero ends the projection.
 fn store_select_document() -> changed
-  fetch_blocks(0, 0, .., changed, ordinal) ?
+  fetch_blocks 0 0 .. changed ordinal ?
 
 fn store_next_document() -> length
-  fetch_blocks(1, 0, .., length, ordinal) ?
+  fetch_blocks 1 0 .. length ordinal ?
 
 
 extern c group_control(op count) -> reason = typed_group_control
 
 fn store_group_control(op count) -> reason
-  group_control(..) ?
+  group_control .. ?

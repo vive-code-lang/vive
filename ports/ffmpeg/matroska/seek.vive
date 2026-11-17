@@ -9,9 +9,11 @@ arithmetic wrapping
 
 # FFmpeg takes decimal seconds here. Keep the public CLI profile unambiguous
 # at its microsecond precision, including .125, 1. and whole seconds.
-fn mkv_time_us(text:bytes) -> us
+namespace mkv
+
+fn time_us(text:bytes) -> us
   n = text.len
-  p, value, seen = 0, 0, 0
+  seen = value = p = 0
   whole:
   if p != n
     read text[edit p] u8(digit)
@@ -31,36 +33,34 @@ fn mkv_time_us(text:bytes) -> us
     digit -= 48
     digit *= scale
     part += digit
-    divmod(scale, digit, scale, 10) ?
+    divmod scale digit scale 10 ?
     p += 1
     seen = 1
     goto fraction_digit
   part = 0
   combine:
   guard seen == 1
-  value *= 1000000
-  value += part
+  value = value * 1000000 + part
   guard value <= 0x7fffffffffffffff
   us = value
 
 # One CuePoint can carry separate positions for several tracks. Validate the
 # claimed relative offset against the actual Cluster ID before borrowing it.
-private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found offset)
+private fn cue_position(src:bytes, edit p, end track base limit, edit found offset)
   let next a b
   wanted, none = 0xb7, 0xffffffffffffffff
-  static for field in [num, pos, tag, body, stop, open, found]
-    field = 0
+  found = open = stop = body = tag = pos = num = 0
   scan:
-  next, a, b = mkv_child(src, edit p, end, wanted)?
+  next, a, b = child(src, edit p, end, wanted)?
   guard a != 0 else done
   p, id = next, 0xf7
-  invoke ebml_field(src, a, b, id, none, num) ?
+  invoke ebml_field src a b id none num ?
   guard num == track else advance
   id = 0xf1
-  invoke ebml_field(src, a, b, id, none, pos) ?
+  invoke ebml_field src a b id none pos ?
   guard pos < (limit - base) else advance
   pos += base
-  invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance
+  invoke ebml_element src pos limit tag body stop open else advance
   guard tag == 0x1f43b675 else advance
   offset, found = pos, 1
   goto done
@@ -72,33 +72,31 @@ private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found 
 # Return the eligible CuePoint and whether the remaining physical packets
 # must extend the index (a missing or last cue). FFmpeg indexes clusters by
 # CueTime, even when the first delay-adjusted packet falls before that time.
-fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
+fn seek_cue(src:bytes, media track target) -> anchor floor dynamic
   let next end after a b
   n = src.len
-  static for field in [at, tag, base, limit, open]
-    field = 0
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?
+  open = limit = base = tag = at = 0
+  invoke ebml_element src at n tag base limit open ?
   guard tag == 0x1a45dfa3
   at = limit
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?
+  invoke ebml_element src at n tag base limit open ?
   guard tag == 0x18538067
   zero, one, wanted = 0, 1, 0x1c53bb6b
-  next, p, end = mkv_segment_section(src, edit zero, media, one, wanted)?
+  next, p, end = segment_section(src, edit zero, media, one, wanted)?
   chosen = media
-  static for field in [cut, seen, later, total]
-    field = 0
+  total = later = seen = cut = 0
   none, tick, found, offset = 0xffffffffffffffff, 0, 0, 0
   guard p != 0 else finish
   scan:
   wanted = 0xbb
-  after, a, b = mkv_child(src, edit p, end, wanted)?
+  after, a, b = child(src, edit p, end, wanted)?
   guard a != 0 else finish
   p = after
   total += 1
   id = 0xb3
-  invoke ebml_field(src, a, b, id, none, tick) ?
+  invoke ebml_field src a b id none tick ?
   guard tick <= 0x7fffffffffffffff
-  mkv_cue_position(src, edit a, b, track, base, limit, edit found, edit offset)?
+  cue_position(src, edit a, b, track, base, limit, edit found, edit offset)?
   guard found != 0 else advance
   if tick <= target
     if seen != 0

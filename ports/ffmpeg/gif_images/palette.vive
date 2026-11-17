@@ -8,7 +8,9 @@ places palette:bytes
 arithmetic wrapping
 
 # FFmpeg AV_PIX_FMT_PAL8 uses 256 native-order ARGB words. GIF uses RGB triplets.
-fn gif_palette_alpha(palette, big) -> index
+namespace gif
+
+fn palette_alpha(palette, big) -> index
   guard palette.len == 1024
   chosen, least, i = 256, 128, 0
   if !big
@@ -28,23 +30,19 @@ fn gif_palette_alpha(palette, big) -> index
 
 # Keep equal ARGB entries mapped to their first occurrence. Alpha affects
 # identity even though the GIF table carries only RGB.
-fn gif_compact_palette(palette, map colors:mutbytes) -> count
+fn compact_palette(palette, map colors:mutbytes) -> count
   let index
-  n = palette.len
-  guard n == 1024
-  n = colors.len
-  guard 1024 <= n
-  n = map.len
-  guard 256 <= n
-  i, used = 0, 0
+  guard palette.len == 1024
+  guard 1024 <= colors.len
+  guard 256 <= map.len
+  used = i = 0
   repeat
     color = palette.u32le[i << 2]
     j = 0
     while j != used
       guard colors.u32le[j << 2] != color else mapped
       j += 1
-    offset = j << 2
-    colors.u32le[offset] = color
+    colors.u32le[j << 2] = color
     used += 1
     mapped:
     map[i] = j
@@ -52,19 +50,17 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
   until i >= 256
   count = used
 
-fn gif_write_palette(dst:mutbytes, palette, count slots big)
+fn write_palette(dst:mutbytes, palette, count slots big)
   guard count <= slots, slots <= 256
   limit = count << 2
-  n = palette.len
-  guard limit <= n
+  guard limit <= palette.len
   limit = slots * 3
-  n = dst.len
-  guard limit <= n
-  i, out = 0, 0
+  guard limit <= dst.len
+  out = i = 0
   while i < count
     color:
     at = i << 2
-    read_u32_order(palette, at, big, color)?
+    read_u32_order palette at big color?
     color &= 0xffffff
     dst.u24be[out] = color
     drop(color)

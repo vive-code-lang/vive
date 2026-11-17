@@ -7,27 +7,28 @@ places src:bytes
 
 # IVF stores time base scale/rate and a 64-bit timestamp on every frame.
 # Drivers can count actual packets even when a streaming muxer writes count 0.
-fn vp8_ivf_info(src) -> width height rate scale declared start
+namespace vp8_ivf
+
+fn info(src) -> width height rate scale declared start
   cap = src.len
-  tag = src.u32be[0]
-  guard tag == 0x444b4946
+  guard src.u32be[0] == 0x444b4946
   tag = src.u16le[4]
   guard tag == 0
   pos = src.u16le[6]
   guard 32 <= pos, pos <= cap
   drop(tag)
-  ivf_stream_fields(src[8,20], tag, w, h, r, s, n)?
+  ivf_stream_fields src[8,20] tag w h r s n?
   guard tag == 0x30385056
   static for field in [w, h, r, s]
     guard 0 < field
   return w, h, r, s, n, pos
 
-fn vp8_ivf_packet(src, pos) -> timestamp data size next
+fn packet(src, pos) -> timestamp data size next
   cap = src.len
   guard pos <= cap
   left = cap -% pos
   guard 12 <= left
-  ivf_packet_fields(src[pos,12], n, pts)?
+  ivf_packet_fields src[pos,12] n pts?
   guard 0 < n
   left -%= 12
   guard n <= left
@@ -37,28 +38,26 @@ fn vp8_ivf_packet(src, pos) -> timestamp data size next
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-fn vp8_ivf_count(src, start, edit w h) -> frames keys shown first last pixels
+fn count(src, start, edit w h) -> frames keys shown first last pixels
   let pts data size next key ver show iw ih off part
   pos = start
   cap = src.len
-  static for field in [count, intra, visible, bytes, first_pts, last_pts]
-    field = 0
+  last_pts = first_pts = bytes = visible = intra = count = 0
   while pos != cap
-    pts, data, size, next = vp8_ivf_packet(src, pos)?
-    vp8_header(src[data,size], key, ver, show, iw, ih, off, part)?
-    select.eq(first_pts, count, 0, pts, first_pts)
+    pts, data, size, next = packet(src, pos)?
+    vp8_header src[data,size] key ver show iw ih off part?
+    select.eq first_pts count 0 pts first_pts
     last_pts = pts
     count +%= 1
     intra +%= key
     visible +%= show
-    select.eq(w, key, 1, iw, w)
-    select.eq(h, key, 1, ih, h)
+    select.eq w key 1 iw w
+    select.eq h key 1 ih h
     if show != 0
       y = w *% h
       u = w +% 1 >> 1
       tmp = h +% 1 >> 1
-      u *%= tmp
-      u <<%= 1
+      u = u *% tmp <<% 1
       y +%= u
       tmp = bytes +% y
       guard bytes <= tmp

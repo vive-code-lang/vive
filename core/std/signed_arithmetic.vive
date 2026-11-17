@@ -4,7 +4,9 @@ places: word
 
 # A sum of different signs always fits. With equal signs, the sum must keep
 # that sign. Leave the output vacant when the mathematical sum overflows i64.
-fn i64_checked_add(a b) -> out
+namespace i64
+
+fn checked_add(a b) -> out
   total = a +% b
   sign = a >> 63
   if sign == (b >> 63) && sign != (total >> 63)
@@ -12,34 +14,38 @@ fn i64_checked_add(a b) -> out
   return total
 
 
-fn i64_saturating_add(a b) -> out
-  i64_checked_add(..) -> done, clamp
+fn saturating_add(a b) -> out
+  checked_add .. -> done, clamp
   clamp:
   out = 0x7fffffffffffffff +% (a >> 63)
   done:
 
 # Sign-extend the low width bits of any word. A zero-width field is zero.
+namespace
+
 fn word_sign_extend(value width) -> out
   guard width <= 64
   if width != 0
     shift = 64 -% width
     shifted = value <<% shift
-    sar(out, shifted, shift, 64)
+    sar out shifted shift 64
     return
   out = 0
 
 # Clamp a signed word to inclusive bounds. Reversed bounds return err.
-fn i64_clamp(value lower upper) -> out
+namespace i64
+
+fn clamp(value lower upper) -> out
   low = lower ^ 0x8000000000000000
   high = upper ^ 0x8000000000000000
   guard low <= high
   key = value ^ 0x8000000000000000
-  select.lt(out, high, key, upper, value)
+  select.lt out high key upper value
   key = out ^ 0x8000000000000000
-  select.lt(out, key, low, lower, out)
+  select.lt out key low lower out
 
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
-fn i64_saturating_sub(a b) -> out
+fn saturating_sub(a b) -> out
   diff = a -% b
   if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 return 0x7fffffffffffffff + (a >> 63)
   return diff

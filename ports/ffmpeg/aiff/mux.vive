@@ -7,7 +7,9 @@ places dst:mutbytes
 
 arithmetic wrapping
 
-private fn aiff_copy(dst, at, src:bytes)
+namespace aiff
+
+private fn copy(dst, at, src:bytes)
   n = src.len
   i = 0
   while i != n
@@ -15,17 +17,16 @@ private fn aiff_copy(dst, at, src:bytes)
     dst[at + i] = b
     i += 1
 
-fn aiff_metadata(edit dst, which, src:bytes) -> written
+fn metadata(edit dst, which, src:bytes) -> written
   let tag stored
   n = src.len
   guard n <= 0xfffffffe
-  tag, stored = aiff_metadata_fields(which, n)?
+  tag, stored = metadata_fields(which, n)?
   size = stored + 8
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   write dst[0] u32be(tag, stored)
   at = 8
-  aiff_copy(dst, at, src)?
+  copy dst at src?
   if stored != n
     at += n
     dst[at] = 0
@@ -33,9 +34,9 @@ fn aiff_metadata(edit dst, which, src:bytes) -> written
 
 # Known sizes produce seekable file bytes. Unknown sizes reproduce FFmpeg's
 # zero FORM/COMM/SSND placeholders on a nonseekable output.
-fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known) -> written
+fn header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known) -> written
   let bits align field
-  bits, align, tag = aiff_pcm(codec, channels)?
+  bits, align, tag = pcm(codec, channels)?
   guard preferred != 0, preferred != tag else valid_tag
   guard codec <= 4
   guard preferred != 0x74776f73 else preserve
@@ -47,7 +48,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   tag = preferred
   valid_tag:
   guard 1 <= rate, rate <= 0x7fffffff, known <= 1, payload <= 0xfffffff7
-  divmod(frames, rem, payload, align) ?
+  divmod frames rem payload align ?
   guard rem == 0
   n = tags.len
   guard n <= 0xffffffb0
@@ -67,16 +68,15 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   chan_chunk = 1
   header += 20
   lengths:
-  cap = dst.len
-  guard header <= cap
+  guard header <= dst.len
   form = header + payload + (payload & 1) - 8
   guard form <= 0xffffffff
   sound = payload + 8
   if known != 1
-    form, frames, sound = 0, 0, 0
-  bytes.write(dst, AiffForm.id, 0x464f524d) ?
-  bytes.write(dst, AiffForm.size, form) ?
-  bytes.write(dst, AiffForm.kind, version) ?
+    sound = frames = form = 0
+  bytes.write dst AiffForm.id 0x464f524d ?
+  bytes.write dst AiffForm.size form ?
+  bytes.write dst AiffForm.kind version ?
   pos = 12
   if version != 0x41494646
     write dst[12] u32be(0x46564552, 4, 0xa2805140)
@@ -84,8 +84,8 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   if chan_chunk != 0
     layout = channels - 3
     mask = layout
-    invoke aiff_layout_tag(layout) ?
-    invoke aiff_layout_mask(mask) ?
+    invoke aiff_layout_tag layout ?
+    invoke aiff_layout_mask mask ?
     write dst[edit pos] u32be(0x4348414e)
     dst.u32be[pos] = 12
     static for field in [layout, mask]
@@ -93,7 +93,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
       dst.u32be[pos] = field
     pos += 4
     write dst[edit pos] u32be(0)
-  aiff_copy(dst, pos, tags)?
+  copy dst pos tags?
   pos += n
   dst.u32be[pos] = 0x434f4d4d
   size = 18

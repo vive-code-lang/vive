@@ -16,7 +16,7 @@ private fn map_entry(map:bytes, at width big) -> value
 # field's source-bit positions. Its zero bit count ends the map.
 fn amr_unpack(src map:bytes, edit frame:mutbytes, width big)
   size = frame.len
-  invoke byte_fill(frame, 0, size, 0) ?
+  invoke byte_fill frame 0 size 0 ?
   at = 0
   field:
   count = map_entry(map, at, width, big)?
@@ -30,10 +30,8 @@ fn amr_unpack(src map:bytes, edit frame:mutbytes, width big)
       at +%= width
       shift = position & 7
       selected = src[position >> 3]
-      selected >>%= shift
-      selected &= 1
-      value <<%= 1
-      value |= selected
+      selected = selected >>% shift & 1
+      value = value <<% 1 | selected
       count -%= 1
       drop(position)
     until !count

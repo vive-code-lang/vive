@@ -10,7 +10,9 @@ arithmetic wrapping
 
 # A joint search preserves the two input planes, storing the wrapped
 # left-right difference and right + floor(difference/2) in separate planes.
-fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
+namespace wv
+
+fn joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
   let l r
   guard samples <= 0x1fffffff
   size = samples << 2
@@ -19,26 +21,26 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
     guard size <= length
   at = 0
   while at < size
-    read_u32_order(left, at, big, l)?
-    read_u32_order(right, at, big, r)?
+    read_u32_order left at big l?
+    read_u32_order right at big r?
     difference = l - r & 0xffffffff
-    sar(half, difference, 1, 32)
+    sar half difference 1 32
     average = r + half & 0xffffffff
-    write_u32_order(delta, at, big, difference)?
-    write_u32_order(mid, at, big, average)?
+    write_u32_order delta at big difference?
+    write_u32_order mid at big average?
     drop l, r
     at += 4
 
-fn wv_prepare_joint(job left right samples invalid nomem) -> code
+fn prepare_joint(job left right samples invalid nomem) -> code
   guard samples <= 0x1fffffff else refused
   bytes = samples << 2
-  status = wv_fit_work_plane(left, bytes, invalid, nomem)?
+  status = fit_work_plane(left, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
-  status = wv_fit_work_plane(right, bytes, invalid, nomem)?
+  status = fit_work_plane(right, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
-  transform(..) else refused
+  transform .. else refused
   return 0
   failure:
   return status

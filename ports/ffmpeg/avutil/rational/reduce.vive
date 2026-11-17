@@ -9,11 +9,11 @@ places: word
 # C's signed quotient rounds towards zero. A word retains the magnitude of
 # INT64_MIN without invoking a signed negation in the native adapter.
 private fn rat_divmod(a b) -> q r
-  sar(am, a, 63, 64)
-  sar(bm, b, 63, 64)
+  sar am a 63 64
+  sar bm b 63 64
   n = (a ^ am) -% am
   d = (b ^ bm) -% bm
-  divmod(q, r, n, d) ?
+  divmod q r n d ?
   sign = am ^ bm
   q ^= sign
   q -%= sign
@@ -24,11 +24,11 @@ private fn rat_divmod(a b) -> q r
 private fn rat_gcd(a b) -> g
   if a != 0
     if b != 0
-      sar(sign, a, 63, 64)
+      sar sign a 63 64
       x = (a ^ sign) -% sign
-      sar(sign, b, 63, 64)
+      sar sign b 63 64
       y = (b ^ sign) -% sign
-      word_gcd(x, y, g)?
+      word_gcd x y g?
       return
     return a
   g = b
@@ -39,9 +39,9 @@ fn av_reduce(num den max) -> rn rd exact
   let quo residue
   limitKey = max ^ 9223372036854775808
   s = (num ^ den) >> 63
-  sar(p, num, 63, 64)
+  sar p num 63 64
   n = (num ^ p) -% p
-  sar(p, den, 63, 64)
+  sar p den 63 64
   d = (den ^ p) -% p
   gcdValue = rat_gcd(n, d)?
   p = gcdValue
@@ -71,7 +71,7 @@ fn av_reduce(num den max) -> rn rd exact
   oldN, oldD = curN, curD
   static for (source, target) in [(curN, newN), (curD, newD)]
     source = target <<% 32
-    sar(source, source, 32, 64)
+    sar source source 32 64
   n, d = d, rem
   goto convergent
   limit:
@@ -89,8 +89,7 @@ fn av_reduce(num den max) -> rn rd exact
   guard bound < cap else choose
   cap = bound
   choose:
-  left = cap *% curD <<% 1
-  guard (left +% oldD) *% d > (n *% curD) else best
+  guard ((cap *% curD <<% 1) +% oldD) *% d > (n *% curD) else best
   curN = curN *% cap +% oldN
   curD = curD *% cap +% oldD
   best:

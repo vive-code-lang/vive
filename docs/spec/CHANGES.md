@@ -1,6 +1,6 @@
 # Specification changes
 
-## Draft 244 / contract 256 — bounded private word headers
+## Draft 251 / contract 263 — bounded private word headers
 
 S-FRAME-001 resolves local monomorphic call-free private word-input holes from
 explicit physical caller places. The same per-line overlay feeds both header
@@ -10,6 +10,34 @@ Unsupported or conflicting evidence requires annotations. The Core companion
 continues checking resolved declarations without a new type, ABI or permission.
 Integrated candidate qualification is pending; no meaningful or whole-agent
 efficiency improvement is established by the small annotation comparison.
+
+## Draft 250 / contract 262 — standalone frame operands
+
+S-FRAME-001 permits whitespace-separated place operands on standalone operations and calls. Explicit outputs, error payloads, forwarded ranges and the originating frame are unchanged.
+
+## Draft 249 / contract 261 — statement fragments
+
+S-FRAME-001 admits local and imported statement fragments in the caller’s lexical scope. Expansion preserves the caller’s ownership and failure obligations and rejects recursive references.
+
+## Draft 248 / contract 260 — procedure namespaces
+
+S-FRAME-001 resolves short procedure names in the active namespace and publishes ordinary qualified Core symbols. Place and label lookup keep their own scopes.
+
+## Draft 247 / contract 259 — shared scalar assignment
+
+S-FRAME-001 evaluates the expression in a chained word assignment once and publishes the resulting word to each named place on success. A refusal leaves the destinations at their values before publication.
+
+## Draft 246 / contract 258 — reusable declaration families
+
+S-FRAME-001 allows a module to instantiate a directly imported family and select procedure statements using static booleans. Host leaves keep the instantiating module’s grant. The family definition remains a source dependency for incremental package builds.
+
+## Draft 245 / contract 257 — value access to immutable tables
+
+S-FRAME-001 admits immutable table indexing and row iteration from a declared offset table. Core lookup, destination publication on success, and ordered failure behavior apply to local and imported tables.
+
+## Draft 244 / contract 256 — qualified family operations
+
+S-FRAME-001 accepts dotted operation names as symbols in static family rows. Vector and deque resize share one source protocol while retaining their distinct append operations, exit frames and ownership behavior.
 
 ## Draft 243 / contract 255 — enforce logical scalar readonly effects
 
@@ -4386,3 +4414,17 @@ Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating 
 Interface review at `820a8547c4d8616c93e65c0ec84a8fb6312837ce`: Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups
 
 Interface review at `19f672263a59e06c211435d1b124bb18af5ebc8d`: Reviewed bounded private word-input equality inference at both Source.Module header passes, call-free local profile, explicit public/mode/result/exit policy and unchanged checked Core authority
+
+Interface review at `3b79ca631c6b15cad2031a3af117295479060fae`: Review qualified symbols in static families and collection resize calls alongside readonly effects
+
+Interface review at `b6fd3bc49316029cd0662464bfecf211abd35797`: S-FRAME-001 admits immutable table indexing and ordered iteration over declared rows with existing Core lookup and refusal behavior
+
+Interface review at `cde9d46ba4425bd73b2baa11eac9d14712505dd9`: S-FRAME-001 qualifies imported declaration families, nested static selection, FFmpeg host custody and exact tiled transposes
+
+Interface review at `223926a284c920b774468355e7977d194cefa700`: S-FRAME-001 evaluates a chained word assignment once and preserves every destination on refusal
+
+Interface review at `ab0b244bb357c9f950c5d6995668775f6507c7da`: Reviewed S-FRAME-001 lexical procedure namespaces, Core caller linkage and 383 production modules
+
+Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME-001 statement fragments, nested caller recovery and native ownership
+
+Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering

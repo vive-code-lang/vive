@@ -62,9 +62,8 @@ def model(case,deny):
             if len(slots)==cap:
                 allocate()
                 allocate()
-                for i,live in enumerate(slots):
-                    change("-",i,live)
-                    change("+",i,live)
+                # Dense growth preserves each occupied slot. Only the inserted
+                # key creates a new ownership transition.
                 cap = backing.grow(cap)
             i=len(slots)
             slots.append(item)

@@ -10,13 +10,17 @@ resource RemuxMapped input:word writer:word packet:word pts:word dts:word nonstr
 
 places: word
 
-extern c raw_input() -> h = vm_input_open
-extern c raw_count(h) -> n = vm_input_streams
-extern c raw_kind(h index) -> kind = vm_stream_kind
-extern c raw_output() -> h = vm_output_new
-extern c raw_add(input output index) -> dest = vm_add_stream
-extern c raw_header(h) = vm_header
-extern c raw_shell() -> h = vm_packet_new
+namespace raw
+
+extern c input() -> h = vm_input_open
+extern c count(h) -> n = vm_input_streams
+extern c kind(h index) -> kind = vm_stream_kind
+extern c output() -> h = vm_output_new
+extern c add(input output index) -> dest = vm_add_stream
+extern c header(h) = vm_header
+extern c shell() -> h = vm_packet_new
+namespace
+
 extern c raw_read(input packet) -> index key ! why = vm_read
 extern c raw_clock_inputs(input packet) -> pts dts lead duration audio_frame field = vm_clock_inputs
 extern c raw_set_dts(input packet estimated) = vm_set_dts
@@ -34,59 +38,65 @@ places pending:RemuxPending
 places shell:RemuxShell
 places writer:RemuxWriter
 
-fn remux_open() -> input
-  raw_input(..) ?
-  pack(input, h)
+namespace remux
 
-fn remux_count(edit input) -> n
+fn open() -> input
+  raw_input .. ?
+  pack input h
+
+fn count(edit input) -> n
   with edit input as ..
-    raw_count(..) ?
+    raw_count .. ?
 
-fn remux_kind(edit input, index) -> kind
+fn kind(edit input, index) -> kind
   with edit input as ..
-    raw_kind(..) ?
+    raw_kind .. ?
 
-fn remux_new() -> config
-  raw_output(..) ?
-  pack(config, h)
+fn new() -> config
+  raw_output .. ?
+  pack config h
 
-fn remux_add(edit input, edit config, index) -> dest
-  unpack(input, i)
-  unpack(config, o)
+fn add(edit input, edit config, index) -> dest
+  unpack input i
+  unpack config o
   if try invoke raw_add(i, o, index, dest)
-    pack(input, i)
-    pack(config, o)
+    pack input i
+    pack config o
     return
-  pack(input, i)
-  pack(config, o)
+  pack input i
+  pack config o
   fail
 
-fn remux_header(take config) -> writer ! config
+fn header(take config) -> writer ! config
   with move config as ..
-    raw_header(..) ?
-    pack(writer, h)
+    raw_header .. ?
+    pack writer h
 
-fn remux_packet() -> shell
-  raw_shell(..) ?
-  pack(shell, h)
+fn packet() -> shell
+  raw_shell .. ?
+  pack shell h
 
 # av_read_frame holds a reference on success and leaves the shell blank on
 # any negative return. why is 0 at EOF, 1 on EAGAIN and 2 on a hard error.
+namespace
+
 fn remux_read(take input, take shell) -> pending, index key ! input, shell, why:word
-  unpack(input, i)
-  unpack(shell, p)
+  unpack input i
+  unpack shell p
   if try invoke raw_read(i, p, index, key, why)
-    pack(pending, i, p)
+    pack pending i p
     return
-  pack(input, i)
-  pack(shell, p)
+  pack input i
+  pack shell p
   fail
 
 arithmetic wrapping
 
 # Input clock in microseconds. AV_NOPTS_VALUE is the vacant clock and timestamp.
 # Known DTS resets the estimate; missing DTS continues from the preceding packet.
-fn remux_dts_step(edit next, pts dts lead duration audio_frame field) -> estimate
+namespace remux
+
+fn dts_step(edit next, pts dts lead duration audio_frame field) -> estimate
   if dts != 0x8000000000000000
     current = dts
     goto increment
@@ -97,8 +107,7 @@ fn remux_dts_step(edit next, pts dts lead duration audio_frame field) -> estimat
   if pts != 0x8000000000000000
     current = pts
   # Sign-bit bias orders signed times as unsigned and reserves INT64_MIN.
-  biased = current ^ 0x8000000000000000
-  guard lead < biased
+  guard lead < current ^ 0x8000000000000000
   current -= lead
   increment:
   if audio_frame != 0x8000000000000000
@@ -110,45 +119,44 @@ fn remux_dts_step(edit next, pts dts lead duration audio_frame field) -> estimat
   step = duration
   advance:
   guard step <= 0x7fffffffffffffff
-  biased = current ^ 0x8000000000000000
-  guard step <= (0xffffffffffffffff - biased)
+  guard step <= (0xffffffffffffffff - (current ^ 0x8000000000000000))
   next = current + step
   estimate = current
 
-fn remux_clock_packet(edit pending, edit next)
+fn clock_packet(edit pending, edit next)
   let pts dts lead duration audio_frame field estimate
   with edit pending as i p
-    raw_clock_inputs(i, p, ..) ?
+    raw_clock_inputs i p .. ?
     following = next
-    remux_dts_step(following, ..) ?
+    dts_step following .. ?
     if dts == 0x8000000000000000
-      invoke raw_set_dts(i, p, estimate) ?
+      invoke raw_set_dts i p estimate ?
     next = following
 
-fn remux_discard(take pending) -> input, shell ! input shell
-  unpack(pending, i, p)
+fn discard(take pending) -> input, shell ! input shell
+  unpack pending i p
   if try invoke raw_drop(p)
-    pack(input, i)
-    pack(shell, p)
+    pack input i
+    pack shell p
     return
-  pack(input, i)
-  pack(shell, p)
+  pack input i
+  pack shell p
   fail
 
-fn remux_map(take pending, take writer, dest) -> mapped:RemuxMapped ! pending writer
+fn map(take pending, take writer, dest) -> mapped:RemuxMapped ! pending writer
   let pts dts nonstrict
-  unpack(pending, i, p)
-  unpack(writer, o)
+  unpack pending i p
+  unpack writer o
   if try invoke raw_map(i, o, p, dest, pts, dts, nonstrict)
-    pack(mapped, i, o, p, ..)
+    pack mapped i o p ..
     return
-  pack(pending, i, p)
-  pack(writer, o)
+  pack pending i p
+  pack writer o
   fail
 
 # Apply the output muxer's signed DTS rules after rescaling to the output time
 # base. For an inverted pair, clamp previous+1 between PTS and DTS (the median).
-fn remux_mux_times(edit previous pts dts, nonstrict)
+fn mux_times(edit previous pts dts, nonstrict)
   guard dts != 0x8000000000000000 else done
   guard pts != 0x8000000000000000 else monotonic
   p = pts ^ 0x8000000000000000
@@ -165,7 +173,7 @@ fn remux_mux_times(edit previous pts dts, nonstrict)
   pts = dts
   goto monotonic
   middle:
-  pts, dts = floor, floor
+  dts = pts = floor
   monotonic:
   guard previous != 0x8000000000000000 else done
   floor = previous
@@ -185,41 +193,45 @@ fn remux_mux_times(edit previous pts dts, nonstrict)
 
 # av_interleaved_write_frame blanks the packet even on error. Only the empty
 # shell comes back; there is no remaining payload for a caller to retry or drop.
+namespace
+
 fn remux_write(take mapped:RemuxMapped, ?input, ?writer, ?shell, edit previous) -> input writer shell ! input writer shell
-  unpack(mapped, i, o, p, ..)
+  unpack mapped i o p ..
   if try remux_mux_times(previous, pts, dts, nonstrict)
-    raw_write(o, p, ..) else failed
-    pack(input, i)
-    pack(writer, o)
-    pack(shell, p)
+    raw_write o p .. else failed
+    pack input i
+    pack writer o
+    pack shell p
     return
-  raw_drop(p) -> failed, failed
+  raw_drop p -> failed, failed
   failed:
-  pack(input, i)
-  pack(writer, o)
-  pack(shell, p)
+  pack input i
+  pack writer o
+  pack shell p
   fail
 
 fn remux_trailer(take writer) -> ended:RemuxEnded ! ended
-  unpack(writer, h)
+  unpack writer h
   if try invoke raw_trailer(h)
-    pack(ended, h)
+    pack ended h
     return
-  pack(ended, h)
+  pack ended h
   fail
 
 fn remux_free(take shell)
-  unpack(shell, h)
-  raw_free(..) ?
+  unpack shell h
+  raw_free .. ?
 
-fn remux_abort_setup(take config)
-  unpack(config, h)
-  raw_close_output(..) ?
+namespace remux
 
-fn remux_close_output(take ended:RemuxEnded)
-  unpack(ended, h)
-  raw_close_output(..) ?
+fn abort_setup(take config)
+  unpack config h
+  raw_close_output .. ?
 
-fn remux_close_input(take input)
-  unpack(input, h)
-  raw_close_input(..) ?
+fn close_output(take ended:RemuxEnded)
+  unpack ended h
+  raw_close_output .. ?
+
+fn close_input(take input)
+  unpack input h
+  raw_close_input .. ?

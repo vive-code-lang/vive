@@ -34,8 +34,8 @@ fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
     goto multihash
   guard version == 1
   need = size + 2
-  invoke count_varint(codec, need) ?
-  invoke count_varint(hash, need) ?
+  invoke count_varint codec need ?
+  invoke count_varint hash need ?
   guard need <= capacity
   write output[edit at] u8(1)
   put_varint(output, edit at, codec)?

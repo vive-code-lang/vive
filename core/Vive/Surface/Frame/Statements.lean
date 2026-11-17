@@ -269,6 +269,36 @@ private def tupleAssign : Compile Unit := do
       emit n.toSite ["clear",tmp]
     else emit n.toSite ["set",dst,tmp]
 
+/-- A chained assignment evaluates its word once. The rightmost place receives
+    it first after successful evaluation. The refusal continuation sees no chained writes. -/
+private def assignLocals : Compile Unit := do
+  let first ← name
+  let declaration ← accept ":="
+  unless declaration do expect "="
+  let mut targets := #[first]
+  if !declaration && (← get).logical.isSome then
+    while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
+      targets := targets.push (← name)
+      expect "="
+  let e ← syntaxP Surface.expression
+  let mut destinations := #[]
+  for n in targets.reverse do
+    if (← get).logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
+    let inferred := (← get).logical.isSome && (← placeType n.text).isNone
+    let dst ← if declaration || inferred then declare n (← bindingType e) else resolve n.text
+    if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
+    destinations := destinations.push dst
+  if targets.size == 1 then expressionTo destinations[0]! e
+  else
+    let simple := match e with | .name _ | .literal .. | .boolean .. => true | _ => false
+    let value ← if simple then expressionValue e else do
+      let staged ← freshWord
+      expressionTo staged e
+      pure staged
+    for (n,dst) in targets.reverse.zip destinations do
+      emit n.toSite ["set",dst,value]
+  expect ";"
+
 /-- Literal alternatives in one arm share its body and continuation. -/
 private def patterns : Compile (Array Token) := do
   let mut members := #[← take]
@@ -342,13 +372,7 @@ mutual
         Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
-      let n ← name; discard take
-      if logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
-      let inferred := logical.isSome && !(← get).types.contains (← resolve n.text)
-      let e ← syntaxP Surface.expression
-      let dst ← if next == ":=" || inferred then declare n (← bindingType e) else resolve n.text
-      expressionTo dst e
-      expect ";"
+      assignLocals
     else if logical.isSome && next == "." && (← peekAt 3).text == "=" then
       discard take; discard take
       let field ← name
@@ -471,8 +495,8 @@ mutual
         contents
         if !consume && (← fallsThrough) then emit t.toSite record.pack
         modify fun s => {s with opened := st.opened, projections := st.projections}
-    else if logical.isSome && ["(","<"].contains next && (← get).calls.contains t.text then
-      if ← physicalArguments ((← get).calls.get! t.text) then operation
+    else if logical.isSome && ["(","<"].contains next && (← get).calls.contains (← callTarget t.text) then
+      if ← physicalArguments ((← get).calls.get! (← callTarget t.text)) then operation
       else
         discard <| expressionValue (← syntaxP Surface.expression)
         expect ";"
@@ -498,7 +522,7 @@ end
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (signature : Source.Signature)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array Token := #[])
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) : Except String (Array Source.Line) := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Line) := do
   let formals := signature.formals ++ groupFormals
   let scope := inferred.foldl (fun s n => s.insert n.text) (Std.HashSet.ofList (formals.map (·.name)))
   let types := inferred.foldl (fun s n => s.insert n.text "word")
@@ -525,7 +549,7 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         for n in l.clearFailure do emit start ["clear",n]
         emit start ["return","err"]
   let inferredAt := inferred.foldl (fun m n => m.insert n.text n.line) ({} : Std.HashMap String Nat)
-  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,inferredAt}
+  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes,inferredAt}
   let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":word") else none) ++ s.locals
   if locals.isEmpty then return s.lines
   return #[⟨start.line,"locals" :: locals.toList,file,start.column⟩] ++ s.lines

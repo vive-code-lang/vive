@@ -5,7 +5,7 @@ places: word
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
 fn slice_equal_words(edit data other:slice<word>) -> same
-  slice.eq_words(same, data, other)
+  slice.eq_words same data other
 
 fn slice_contains<T>(edit data:slice<T>, edit needle:ref<T>) -> found
   let item:ref<T>, same
@@ -13,8 +13,8 @@ fn slice_contains<T>(edit data:slice<T>, edit needle:ref<T>) -> found
   i = 0
   next:
   if i < len
-    slice.get(item, data, i) ?
-    ref.eq(same, item, needle)
+    slice.get item data i ?
+    ref.eq same item needle
     drop(item)
     if same != 1
       i +%= 1
@@ -28,13 +28,13 @@ private fn slice_edge_match<T>(edit data pattern:slice<T>, back) -> same
   k = pattern.len
   guard k <= n else absent
   first = n -% k
-  select.eq(first, back, 0, 0, first)
+  select.eq first back 0 0 first
   i = 0
   while i < k
     at = first +% i
-    slice.get(a, data, at) else invalid
-    slice.get(b, pattern, i) else release
-    ref.eq(equal, a, b)
+    slice.get a data at else invalid
+    slice.get b pattern i else release
+    ref.eq equal a b
     drop a, b
     guard equal != 0 else absent
     i +%= 1
@@ -48,20 +48,20 @@ private fn slice_edge_match<T>(edit data pattern:slice<T>, back) -> same
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
   fn slice_{kind}_with<T>(edit data pattern:slice<T>) -> same
-    slice_edge_match(data, pattern, value, same)?
+    slice_edge_match data pattern value same?
 
 private fn slice_strip_edge<T>(edit data pattern:slice<T>, back) -> rest:slice<T>@data
-  slice_edge_match(..) ?
+  slice_edge_match .. ?
   guard same == 1
   len = data.len
   k = pattern.len
   len -%= k
-  select.eq(first, back, 0, k, 0)
-  slice.open(rest, data, first, len) ?
+  select.eq first back 0 k 0
+  slice.open rest data first len ?
 
 static for (kind, value) in [(prefix, 0), (suffix, 1)]
   fn slice_strip_{kind}<T>(edit data pattern:slice<T>) -> rest:slice<T>@data
-    slice_strip_edge(data, pattern, value, rest)?
+    slice_strip_edge data pattern value rest?
 
 fn slice_is_sorted<T>(edit data:slice<T>) -> sorted
   let previous item:ref<T>, order
@@ -70,9 +70,9 @@ fn slice_is_sorted<T>(edit data:slice<T>) -> sorted
   next:
   guard i < len else ordered
   j = i -% 1
-  slice.get(previous, data, j) else invalid
-  slice.get(item, data, i) else release
-  ref.cmp(order, previous, item)
+  slice.get previous data j else invalid
+  slice.get item data i else release
+  ref.cmp order previous item
   drop previous, item
   if order != 2
     i +%= 1

@@ -3,167 +3,163 @@ import tables.vive
 
 places: word
 
-fn vp8_clip(edit value, maximum)
+namespace vp8
+
+fn clip(edit value, maximum)
   sign = value >> 63
   value = min(maximum, value)
-  select.eq(value, sign, 0, value, 0)
+  select.eq value sign 0 value 0
 
 # Parse keyframe segmentation, preserving signed values in configuration slots.
 signature vp8_signature(src:bytes, cfg:mutbytes, edit state)
 arithmetic wrapping
 
-private fn vp8_segments: vp8_signature
+private fn segments: vp8_signature
   p = 128
-  enabled = vp8_bit(src, edit state, p)?
+  enabled = bit(src, edit state, p)?
   cfg[0] = enabled
   guard enabled != 0 else done
-  map = vp8_bit(src, edit state, p)?
+  map = bit(src, edit state, p)?
   cfg[1] = map
-  change = vp8_bit(src, edit state, p)?
+  change = bit(src, edit state, p)?
   if change != 0
-    absolute = vp8_bit(src, edit state, p)?
+    absolute = bit(src, edit state, p)?
     cfg[2] = absolute
     i = 0
     repeat
-      select.lt(width, i, 4, 7, 6)
-      value = vp8_optional_signed(src, edit state, width)?
+      select.lt width i 4 7 6
+      value = optional_signed(src, edit state, width)?
       value &= 65535
-      at = (i << 1) + 16
-      cfg.u16le[at] = value
+      cfg.u16le[(i << 1) + 16] = value
       drop(value)
       i += 1
     until i >= 8
   guard map != 0 else done
   i, width = 0, 8
   repeat
-    flag = vp8_bit(src, edit state, p)?
+    flag = bit(src, edit state, p)?
     if flag == 0
       value = 255
       goto store
-    value = vp8_literal(src, edit state, width)?
+    value = literal(src, edit state, width)?
     store:
-    at = i + 32
-    cfg[at] = value
+    cfg[i + 32] = value
     drop value, flag
     i += 1
   until i >= 3
   done:
 
-private fn vp8_filter_header: vp8_signature
+private fn filter_header: vp8_signature
   static for (source, offset, target, width) in [(p, 128, vp8_bit, 3), (width, 6, vp8_literal, 4), (width, 3, vp8_literal, 5)]
     source = offset
     v = target(src, edit state, source)?
     cfg[width] = v
     drop(v)
-  v = vp8_bit(src, edit state, p)?
+  v = bit(src, edit state, p)?
   cfg[6] = v
   guard v != 0 else done
-  flag = vp8_bit(src, edit state, p)?
+  flag = bit(src, edit state, p)?
   guard flag != 0 else done
   i, width = 0, 6
   repeat
     drop(v)
-    v = vp8_optional_signed(src, edit state, width)?
+    v = optional_signed(src, edit state, width)?
     v &= 65535
-    at = (i << 1) + 36
-    cfg.u16le[at] = v
+    cfg.u16le[(i << 1) + 36] = v
     i += 1
   until i >= 8
   done:
 
-private fn vp8_quantizers: vp8_signature
+private fn quantizers: vp8_signature
   let ydc y2dc y2ac uvdc uvac
   width = 7
-  base = vp8_literal(src, edit state, width)?
+  base = literal(src, edit state, width)?
   width = 4
   static for field in [ydc, y2dc, y2ac, uvdc, uvac]
-    field = vp8_optional_signed(src, edit state, width)?
+    field = optional_signed(src, edit state, width)?
   enabled = cfg[0]
   absolute = cfg[2]
   s = 0
   repeat
     at = (s << 1) + 16
     q = cfg.u16le[at]
-    sext(q, q, 16)
-    select.eq(index, absolute, 0, base, 0)
+    sext q q 16
+    select.eq index absolute 0 base 0
     q += index
-    select.eq(q, enabled, 0, base, q)
+    select.eq q enabled 0 base q
     at = s * 12 + 64
     max = 127
     index = q + ydc
-    vp8_clip(edit index, max)?
-    invoke vp8_dc_quant(index) ?
+    clip(edit index, max)?
+    index = vp8_dc_quant[index]
     write cfg[edit at] u16le(index)
     index = q
-    vp8_clip(edit index, max)?
-    invoke vp8_ac_quant(index) ?
+    clip(edit index, max)?
+    index = vp8_ac_quant[index]
     write cfg[edit at] u16le(index)
     index = q + y2dc
-    vp8_clip(edit index, max)?
-    invoke vp8_dc_quant(index) ?
+    clip(edit index, max)?
+    index = vp8_dc_quant[index]
     index <<= 1
     write cfg[edit at] u16le(index)
     index = q + y2ac
-    vp8_clip(edit index, max)?
-    invoke vp8_ac_quant(index) ?
+    clip(edit index, max)?
+    index = vp8_ac_quant[index]
     index *= 155
     factor = 100
-    divmod(index, width, index, factor) ?
+    divmod index width index factor ?
     index = max(index, 8)
     static for (source, offset, target) in [(uvdc, 117, vp8_dc_quant), (uvac, 127, vp8_ac_quant)]
       write cfg[edit at] u16le(index)
       index = q + source
       max = offset
-      vp8_clip(edit index, max)?
-      invoke target(index) ?
+      clip(edit index, max)?
+      invoke target index ?
     cfg.u16le[at] = index
     s += 1
   until s >= 4
 
 # The first 128 bytes hold frame parameters; the next 1056 are token-tree
 # probabilities. The returned packed range state continues at macroblock modes.
-fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
-  cap = cfg.len
-  guard 1184 <= cap
+fn key_config(src:bytes, edit cfg:mutbytes) -> next parts
+  guard 1184 <= cfg.len
   i = 0
   repeat
     write cfg[edit i] u64le(0)
   until i >= 128
   cfg[2] = 1
   cfg.u24le[32] = 0xffffff
-  vp8_start(..) ?
+  start .. ?
   width = 2
-  v = vp8_literal(src, edit state, width)?
-  vp8_segments(src, cfg, edit state)?
-  vp8_filter_header(src, cfg, edit state)?
+  v = literal(src, edit state, width)?
+  segments(src, cfg, edit state)?
+  filter_header(src, cfg, edit state)?
   drop(v)
-  v = vp8_literal(src, edit state, width)?
+  v = literal(src, edit state, width)?
   count = 1 << v
   cfg[9] = count
-  vp8_quantizers(src, cfg, edit state)?
+  quantizers(src, cfg, edit state)?
   p = 128
   drop(v)
-  v = vp8_bit(src, edit state, p)?
+  v = bit(src, edit state, p)?
   cfg[10] = v
   drop(v)
   i, width = 0, 8
   repeat
-    probability = i
-    invoke vp8_update_coeff(probability) ?
-    flag = vp8_bit(src, edit state, probability)?
+    probability = vp8_update_coeff[i]
+    flag = bit(src, edit state, probability)?
     if flag == 0
-      v = i
-      invoke vp8_default_coeff(v) ?
+      v = vp8_default_coeff[i]
       goto write
-    v = vp8_literal(src, edit state, width)?
+    v = literal(src, edit state, width)?
     write:
     cfg[i + 128] = v
     drop v, flag
     i += 1
   until i >= 1056
-  flag = vp8_bit(src, edit state, p)?
+  flag = bit(src, edit state, p)?
   cfg[7] = flag
   if flag != 0
-    v = vp8_literal(src, edit state, width)?
+    v = literal(src, edit state, width)?
     cfg[8] = v
   return state, count

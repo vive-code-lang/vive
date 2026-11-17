@@ -25,42 +25,42 @@ extern c deliver(job samples) = ff_vive_rechunk_deliver
 places item:StagedChunk
 
 private fn discard(take item)
-  unpack(item, raw)
-  release(raw) either
+  unpack item raw
+  release raw either
 
 private fn copy_properties(edit item, edit job) ! status:word
-  unpack(item, raw)
-  properties(job, raw, status) else refused
-  pack(item, raw)
+  unpack item raw
+  properties job raw status else refused
+  pack item raw
   return
   refused:
-  pack(item, raw)
+  pack item raw
   fail
 
 private fn commit(take item)
-  unpack(item, raw)
-  clear_size(raw) -> done, broken
+  unpack item raw
+  clear_size raw -> done, broken
   broken:
-  release(raw) either
+  release raw either
   fail
   done:
 
 # A newly allocated chunk must either acquire its packet properties or be unreferenced.
 private fn begin_chunk(job size) -> status
   let raw rc, item
-  allocate(.., raw, rc) else report
-  pack(item, raw)
-  copy_properties(.., rc) else abandon
-  invoke commit(item) ?
+  allocate .. raw rc else report
+  pack item raw
+  copy_properties .. rc else abandon
+  invoke commit item ?
   return 0
   abandon:
-  discard(item) -> report, report
+  discard item -> report, report
   report:
   status = rc
 
 private fn publish(take item:ReadyChunk, samples) -> status
-  unpack(item, handle)
-  invoke deliver(handle, samples) ?
+  unpack item handle
+  invoke deliver handle samples ?
   status = 0
 
 # On success ready owns exactly one output reference. The input slice or the
@@ -70,60 +70,60 @@ fn rechunk_filter(job samples width pad silence_class eof) -> status
   let fill, ready:ReadyChunk
   target = samples *% width
   loop:
-  invoke sizes(job, inbytes, staged) ?
+  invoke sizes job inbytes staged ?
   op, count = rechunk_plan(inbytes, staged, target)?
   if op != 0
     guard op != 1 else allocate_kind
     guard op != 2 else append
     guard op == 3 -> split, whole
 
-  clear_input(..) ?
+  clear_input .. ?
   goto fetch_input
   allocate_kind:
   rc = begin_chunk(job, target)?
   guard rc < 0x8000000000000000 else failed
   drop(rc)
   append:
-  copy_bytes(..) ?
+  copy_bytes .. ?
   drained = count / width
-  drain(.., drained) ?
+  drain .. drained ?
   if (inbytes -% count) == 0
-    clear_input(..) ?
+    clear_input .. ?
   guard (staged +% count) == target -> send_staged, fetch_input
 
   split:
-  reference(job, target, rc) else failed
-  invoke drain(job, target, samples) ?
+  reference job target rc else failed
+  invoke drain job target samples ?
   goto emit
   whole:
-  move_input(..) ?
+  move_input .. ?
   goto emit
 
   fetch_input:
   drop inbytes, staged, op, count
-  fetch(..) -> scale, fetch_error
+  fetch .. -> scale, fetch_error
   fetch_error:
   guard rc == eof -> eof_stage, failed
   scale:
-  rescale(..) ?
+  rescale .. ?
   goto loop
   eof_stage:
-  invoke sizes(job, inbytes, staged) ?
+  invoke sizes job inbytes staged ?
   guard staged != 0 else failed
   if pad == 0
     duration = staged / width
-    move_staged(..) ?
+    move_staged .. ?
     goto finish
-  rechunk_silence(silence_class, fill)?
-  silence(.., fill) ?
+  rechunk_silence silence_class fill?
+  silence .. fill ?
   send_staged:
-  move_staged(..) ?
+  move_staged .. ?
   emit:
   duration = samples
   finish:
   handle = job
-  pack(ready, handle)
-  publish(ready, duration, status)?
+  pack ready handle
+  publish ready duration status?
   return
   failed:
   status = rc

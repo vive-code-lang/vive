@@ -5,21 +5,23 @@ places dst:mutbytes
 
 # FFmpeg probes the fixed IVF signature. For an explicitly selected demuxer
 # it skips that signature and accepts the stream fields independently.
-fn ivf_probe(src) -> matched
+namespace ivf
+
+fn probe(src) -> matched
   if Word(src.len) >= 8 && Word(src.u64le[0]) == 0x0020000046494b44 return 1
   return 0
 
-fn ivf_stream_fields(src) -> codec width height rate scale declared
+fn stream_fields(src) -> codec width height rate scale declared
   read src[0] u32le(tag) u16le(w, h) u32le(r, s, n)
   return tag, w, h, r, s, n
 
-fn ivf_packet_fields(src) -> size pts
+fn packet_fields(src) -> size pts
   read src[0] u32le(n) u64le(t)
   return n, t
 
 # Select the packet preparation required by the public muxer registry.
 # VP8 is passed through, VP9 merges superframes, AV1 inserts temporal delimiters.
-fn ivf_mux_mode(tag) -> mode
+fn mux_mode(tag) -> mode
   if tag != 0x30385056
     if tag != 0x30395056
       guard tag == 0x31305641
@@ -27,20 +29,20 @@ fn ivf_mux_mode(tag) -> mode
     return 1
   mode = 0
 
-fn ivf_write_header(dst, tag, edit w h, rate scale) -> written
+fn write_header(dst, tag, edit w h, rate scale) -> written
   write dst[0] u64le(0x0020000046494b44) u32le(tag)
   w &= 65535
   h &= 65535
   write dst[12] u16le(w, h) u32le(rate, scale, 0xffffffff, 0)
   written = 32
 
-fn ivf_write_packet(dst, size pts count) -> next
+fn write_packet(dst, size pts count) -> next
   write dst[0] u32le(size) u64le(pts)
   next = count +% 1 & 0xffffffff
 
 # A seekable trailer replaces the unknown count at byte 24. A pipe keeps
 # the original 0xffffffff field. FFmpeg owns the AVIO position.
-fn ivf_trailer(dst, seekable count) -> written
+fn trailer(dst, seekable count) -> written
   if seekable == 0
     return 0
   dst.u32le[0] = count

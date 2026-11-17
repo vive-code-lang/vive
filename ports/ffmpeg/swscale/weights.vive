@@ -9,23 +9,25 @@ fn sws_resize_step(src dst) -> step
   return value
 
 
-private fn weight_abs(edit v)
-  sar(sign, v, 63, 64)
+namespace weight
+
+private fn abs(edit v)
+  sar sign v 63 64
   v ^= sign
   v -%= sign
 
-private fn weight_div(v den) -> result
+private fn div(v den) -> result
   sign = v ^ den
-  sar(sign, sign, 63, 64)
+  sar sign sign 63 64
   n, d = v, den
-  invoke weight_abs(n) ?
-  invoke weight_abs(d) ?
+  invoke abs n ?
+  invoke abs d ?
   q = n / d
   q ^= sign
   result = q -% sign
 
 # Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
-private fn weight_kernel(distance mode fone, edit scale) -> out
+private fn kernel(distance mode fone, edit scale) -> out
   let result
   if mode == 1
     guard distance < 0x40000000 else zero
@@ -38,19 +40,10 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
   ddd = dd *% distance
   ddd >>= 30
   if distance < 0x40000000
-    a = 140928618 *% ddd
-    b = 241591914 *% dd
-    a -%= b
-    a +%= 0x180000000000000
+    a = 140928618 *% ddd -% (241591914 *% dd) +% 0x180000000000000
   else
-    a = 301989870 *% dd
-    b = 60397974 *% ddd
-    a -%= b
-    b = 483183792 *% distance
-    a -%= b
-    b = 241591896 <<% 30
-    a +%= b
-  weight_div(a, scale, result)?
+    a = 301989870 *% dd -% (60397974 *% ddd) -% (483183792 *% distance) +% (241591896 <<% 30)
+  div a scale result?
   out = result
   return
   zero:
@@ -58,6 +51,8 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
 
 
 # The table stores a source position and up to a four-word-aligned support per destination.
+namespace
+
 private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   if mode == 0
     fs, pitch = 1, 5
@@ -68,15 +63,13 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   guard mode == 2
   factor = 4
   size:
-  size = factor *% src
-  size = size +% dst
-  size = size -% 1
+  size = factor *% src +% dst -% 1
   size = size / dst
-  select.le(size, step, 65536, factor, size)
+  select.le size step 65536 factor size
   size = size +% 1
-  select.lt(limit, src, 3, 3, src)
+  select.lt limit src 3 3 src
   limit = limit -% 2
-  select.le(size, size, limit, size, limit)
+  select.le size size limit size limit
   align = size +% 3
   align = align >> 2
   align <<%= 2
@@ -89,7 +82,9 @@ arithmetic wrapping
 
 # Build and trim one raw set of high-precision coefficients. Rows are prepared
 # from right to left because the next row limits how far a position may move.
-private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i, edit fone scale, cutoff) -> used
+namespace weight
+
+private fn raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i, edit fone scale, cutoff) -> used
   let coef unused
   base = i * pitch
   center = i * step
@@ -98,21 +93,21 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
   v = fs - 2
   v <<= 16
   first = center - v
-  sar(v, first, 63, 64)
+  sar v first 63 64
   v = v & 131071
   first = first + v
-  sar(first, first, 17, 64)
+  sar first first 17 64
   j = 0
   while j < fs
     v = first + j
     v <<= 17
     diff = v - center
-    invoke weight_abs(diff) ?
+    invoke abs diff ?
     diff <<= 13
     if !(step <= 65536)
       diff = diff * dst
-      divmod(diff, unused, diff, src) ?
-    weight_kernel(diff, .., coef) ?
+      divmod diff unused diff src ?
+    kernel diff .. coef ?
     cell = base + j
     cell = cell + 1
     table[cell] = coef
@@ -124,13 +119,13 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
     maxpos = table[cell]?
   else
     maxpos = 0x7fffffffffffffff
-  lo, accumulated = 0, 0
+  accumulated = lo = 0
   trim_left:
   guard lo < fs else left_done
   cell = base + lo
   cell = cell + 1
   v = table[cell]?
-  invoke weight_abs(v) ?
+  invoke abs v ?
   accumulated = accumulated + v
   guard accumulated <= cutoff else left_done
   # Signed comparison for the candidate and successor source positions.
@@ -165,7 +160,7 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
   guard 1 < tail else done
   cell = base + tail
   v = table[cell]?
-  invoke weight_abs(v) ?
+  invoke abs v ?
   accumulated = accumulated + v
   guard accumulated <= cutoff else done
   tail = tail - 1
@@ -177,55 +172,53 @@ arithmetic checked
 
 # Collapse coefficients that select a sample beyond either image border before
 # quantization. Carry quantization error to the next tap as libswscale does.
-private fn weight_normalize(edit table work:owner, edit src taps base one)
+private fn normalize(edit table work:owner, edit src taps base one)
   let q
   orig = table[base]?
   maxpos = src -% taps
-  select.lt(maxpos, src, taps, 0, maxpos)
-  select.lt(start, orig, 0x8000000000000000, orig, 0)
-  select.le(start, start, maxpos, start, maxpos)
+  select.lt maxpos src taps 0 maxpos
+  select.lt start orig 0x8000000000000000 orig 0
+  select.le start start maxpos start maxpos
   j = 0
   while j < taps
     work[j] = 0
     j = j +% 1
-  j, sum = 0, 0
+  sum = j = 0
   while j < taps
     pos = orig +% j
-    select.lt(pos, pos, 0x8000000000000000, pos, 0)
+    select.lt pos pos 0x8000000000000000 pos 0
     tmp = src -% 1
-    select.le(pos, pos, tmp, pos, tmp)
+    select.le pos pos tmp pos tmp
     idx = pos -% start
-    cell = base +% j
-    cell = cell +% 1
+    cell = base +% j +% 1
     v = table[cell]?
     prev = work[idx]?
-    prev = prev +% v
-    work[idx] = prev
+    work[idx] = prev +% v
     sum = sum +% v
     j = j +% 1
   half = one >> 1
   sum = sum +% half
-  weight_div(sum, one, den)?
-  select.eq(den, den, 0, 1, den)
+  div sum one den?
+  select.eq den den 0 1 den
   table[base] = start
-  j, error = 0, 0
-  sar(half, den, 1, 64)
+  error = j = 0
+  sar half den 1 64
   while j < taps
     v = work[j]?
     v = v +% error
     rounded = v +% half
     tmp = v -% half
-    select.lt(rounded, v, 0x8000000000000000, rounded, tmp)
-    weight_div(rounded, den, q)?
-    tmp = q *% den
-    error = v -% tmp
+    select.lt rounded v 0x8000000000000000 rounded tmp
+    div rounded den q?
+    error = v -% q *% den
     cell = base +% j
-    cell = cell +% 1
-    table[cell] = q
+    table[cell +% 1] = q
     drop(q)
     j = j +% 1
 
-private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one phase) -> taps
+namespace sws
+
+private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) -> taps
   let j, rem, count, work:owner
   guard step == 65536 else choose
   guard phase == 0 -> point, choose
@@ -240,9 +233,9 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
     cell <<%= 1
     cell = cell +% phase
     cell = cell +% 65536
-    sar(cell, cell, 17, 64)
-    select.lt(cell, cell, 0x8000000000000000, cell, 0)
-    select.le(tmp, cell, tmp, cell, tmp)
+    sar cell cell 17 64
+    select.lt cell cell 0x8000000000000000 cell 0
+    select.le tmp cell tmp cell tmp
     table[base] = tmp
     cell = base +% 1
     table[cell] = one
@@ -250,7 +243,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   taps = 1
   return
   filtered:
-  divmod(ratio, rem, src, dst) ?
+  divmod ratio rem src dst ?
   scale = 1
   scale_loop:
   tmp = scale <<% 1
@@ -259,13 +252,13 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   goto scale_loop
   scaled:
   tmp = 0x40000000000000
-  divmod(fone, rem, tmp, scale) ?
-  divmod(cutoff, rem, fone, 500) ?
+  divmod fone rem tmp scale ?
+  divmod cutoff rem fone 500 ?
   largest, i = 1, dst
   while i
     i = i -% 1
-    weight_raw(.., count) ?
-    select.lt(largest, largest, count, count, largest)
+    weight_raw .. count ?
+    select.lt largest largest count count largest
     drop(count)
   if one == 16384
     largest = largest +% 3
@@ -278,11 +271,11 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   largest = largest >> 1
   largest <<%= 1
   work:
-  owner.new(work, largest) ?
+  owner.new work largest ?
   i = 0
   while i < dst
     base = i *% pitch
-    weight_normalize(.., largest, base, one) else release
+    weight_normalize .. largest base one else release
     i = i +% 1
   drop(work)
   taps = largest
@@ -293,18 +286,18 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
 
 # An axis owns its coefficient table. Allocation or construction refuses
 # before publishing either the table or its dimensions.
-fn sws_axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
+fn axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
   let fs, row, count, working:owner
-  sws_weight_shape(.., row) ?
+  weight_shape .. row ?
   n = dst *% row
-  owner.new(working, n) ?
-  if try sws_weights(working, .., row, unit, phase, count)
-    move(working, plan)
+  owner.new working n ?
+  if try weights(working, .., row, unit, phase, count)
+    move working plan
     pitch, taps = row, count
     return
   drop(working)
   fail
 # Centered pixel coordinates, used by the ordinary packed resize.
-fn sws_axis(edit src dst step mode unit) -> plan:owner, pitch taps
+fn axis(edit src dst step mode unit) -> plan:owner, pitch taps
   phase = step -% 65536
-  sws_axis_phase(..) ?
+  axis_phase .. ?

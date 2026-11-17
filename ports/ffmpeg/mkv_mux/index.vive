@@ -5,11 +5,13 @@ places: word
 
 places dst:mutbytes
 
-fn mkv_cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start) -> written
+namespace mkv
+
+fn cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start) -> written
   guard 0 < track, ticks <= 0x7fffffffffffffff
-  ebml_payload_offset(segment_size, cluster_start, cluster)?
+  ebml_payload_offset segment_size cluster_start cluster?
   guard cluster_start <= cluster_size
-  ebml_payload_offset(cluster_size, block_start, relative)?
+  ebml_payload_offset cluster_size block_start relative?
   cursor = 0
   id = 0xbb # CuePoint
   width, point = 1, 0
@@ -29,15 +31,15 @@ fn mkv_cue_point(edit dst, track ticks segment_size cluster_start cluster_size b
     ebml_end(edit dst, cursor, width, field)?
   written = cursor
 
-fn mkv_cues_prefix(edit dst, size) -> written
+fn cues_prefix(edit dst, size) -> written
   guard 0 < size
   cursor = 0
   id = 0x1c53bb6b # Cues
   ebml_put_header(edit dst, edit cursor, id, size)?
   written = cursor
 
-private fn mkv_seek_entry(edit dst, edit cursor, target_id segment_size target_at)
-  ebml_payload_offset(segment_size, target_at, pos)?
+private fn seek_entry(edit dst, edit cursor, target_id segment_size target_at)
+  ebml_payload_offset segment_size target_at pos?
   id = 0x4dbb # Seek
   width, mark = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
@@ -49,17 +51,17 @@ private fn mkv_seek_entry(edit dst, edit cursor, target_id segment_size target_a
   ebml_put_uint(edit dst, edit cursor, id, pos)?
   ebml_end(edit dst, cursor, width, mark)?
 
-fn mkv_seekhead(edit dst, segment_size info tracks tags cues) -> written
+fn seekhead(edit dst, segment_size info tracks tags cues) -> written
   cursor = 0
   id = 0x114d9b74 # SeekHead
   width, mark = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   static for (offset, source) in [(0x1549a966, info), (0x1654ae6b, tracks), (0x1254c367, tags)]
     id = offset
-    mkv_seek_entry(edit dst, edit cursor, id, segment_size, source)?
+    seek_entry(edit dst, edit cursor, id, segment_size, source)?
   if cues != 0
     id = 0x1c53bb6b
-    mkv_seek_entry(edit dst, edit cursor, id, segment_size, cues)?
+    seek_entry(edit dst, edit cursor, id, segment_size, cues)?
   ebml_end(edit dst, cursor, width, mark)?
   guard cursor <= 126
   left = 128 -% cursor

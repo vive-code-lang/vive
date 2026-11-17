@@ -12,7 +12,7 @@ fn read_le16(src, offset) -> value = src.u16le[offset]?
 fn read_le32(src, offset) -> value = src.u32le[offset]?
 
 fn write_le16(edit dst, offset value)
-  bytes.write(dst, offset, u16le, value) ?
+  bytes.write dst offset u16le value ?
 
 fn write_le32(edit dst, offset value)
   dst.u32le[offset]? = value
@@ -30,11 +30,11 @@ fn write_u32_order(dst, offset big value)
 # A signed halfword is represented as a sign-extended word. Reject a write
 # outside [-32768, 32767] before touching the destination.
 fn read_i16_order(src, offset big) -> value
-  read_u16_order(.., bits) ?
-  sext(value, bits, 16)
+  read_u16_order .. bits ?
+  sext value bits 16
 
 fn write_i16_order(dst, offset value big)
-  sext(bits, value, 16)
+  sext bits value 16
   guard bits == value
   bits &= 65535
   dst.u16(big)[offset] = bits

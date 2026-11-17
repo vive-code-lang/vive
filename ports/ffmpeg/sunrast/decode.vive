@@ -15,9 +15,9 @@ extern c discard(job) = ff_sun_frame_drop
 
 fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   let w h depth mode kind n start len pitch next left value, frame:RasterFrame
-  sun_header(.., n, start, code) else done
-  configure(.., code) else done
-  sun_layout(.., len, pitch) else bad
+  sun_header .. n start code else done
+  configure .. code else done
+  sun_layout .. len pitch else bad
   room = src.len -% start
   active, expand = len, 0
   guard mode == 2, depth < 8 else packed
@@ -28,28 +28,27 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
     limit = len *% h *% 3 >> 8
     guard limit <= room else bad
     goto get
-  limit = pitch *% h
-  guard limit <= room else bad
+  guard pitch *% h <= room else bad
   get:
-  acquire(job, code) else done
+  acquire job code else done
   owner = job
-  pack(frame, owner)
+  pack frame owner
   on fail goto cancel
-  project(job, 0, ..) ?
+  project job 0 .. ?
   if mode != 2
-    writable(job, 1, code) else drop_error
+    writable job 1 code else drop_error
     goto setup
-  invoke project(job, 1, 1024, 1) ?
-  writable(job, 2, code) else drop_error
-  invoke colors(job, n) ?
+  invoke project job 1 1024 1 ?
+  writable job 2 code else drop_error
+  invoke colors job n ?
   setup:
   at, held, seed, y = start, 0, 0, 0
   guard rle == 0, expand == 0 else rows
-  raw(..) else rows
+  raw .. else rows
   at = h *% pitch +% start
   goto finish
   rows:
-  row(..) ?
+  row .. ?
   at, held, seed = next, left, value
   drop next, left, value
   y +%= 1
@@ -57,13 +56,13 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   finish:
   guard held == 0
   code = at
-  unpack(frame, owner)
-  publish(owner) -> done, done
+  unpack frame owner
+  publish owner -> done, done
   cancel:
   code = invalid
   drop_error:
-  unpack(frame, owner)
-  discard(owner) -> done, done
+  unpack frame owner
+  discard owner -> done, done
   bad:
   code = invalid
   done:

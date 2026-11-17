@@ -24,8 +24,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   extract:
   acc = window >>% skip
   guard width != 64 else done
-  mask = (1 <<% width) -% 1
-  acc &= mask
+  acc &= (1 <<% width) -% 1
   goto done
   scan:
   acc, used, left = 0, 0, width
@@ -34,8 +33,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   byte >>%= skip
   take = 8 -% skip
   take = min(left, take)
-  mask = (1 <<% take) -% 1
-  byte &= mask
+  byte &= (1 <<% take) -% 1
   byte <<%= used
   acc |= byte
   left -%= take
@@ -64,9 +62,8 @@ fn bits_ones_le(src:bytes, edit pos, maximum) -> value
   bits = src[at]
   width = 8
   count_run:
-  bits >>%= skip
-  bits ^= 0xffffffffffffffff
-  ctz(count, bits)
+  bits = bits >>% skip ^ 0xffffffffffffffff
+  ctz count bits
   width -%= skip
   if count >= width
     cur +%= width

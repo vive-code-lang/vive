@@ -8,36 +8,38 @@ places input:RecodeInput
 
 # Feed the two codecs in one process. The decoder is closed on both exits.
 # On source failure the output is still usable; fatal=1 forbids further writes.
-private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
+namespace rec
+
+private fn feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
   let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index, why, issue
   source_ok = 1
   read:
   guard accepted == limit -> close_active, read_packet
   read_packet:
-  invoke rec_read_packet(input, empty, p, index, why) else read_event
+  invoke rec_read_packet input empty p index why else read_event
   on fail goto bad_active
   if index != stream
     drop(index)
-    invoke discard_packet(p, empty) ?
+    invoke discard_packet p empty ?
     goto read
   drop(index)
-  rec_submit_packet(..) -> sent_packet, not_sent
+  submit_packet .. -> sent_packet, not_sent
   sent_packet:
-  invoke release_sent(sent, empty) ?
+  invoke release_sent sent empty ?
   goto read
   not_sent:
   guard why == 1 else abandon_pending
   drop(why)
-  rec_pending_frame(..) else abandon_pending
-  rec_submit_frame(.., issue) else abandon_retry
+  pending_frame .. else abandon_pending
+  submit_frame .. issue else abandon_retry
   if accepted != limit
-    rec_retry_packet(..) -> sent_packet, not_sent
-  invoke rec_drop_retry(..) ?
+    retry_packet .. -> sent_packet, not_sent
+  invoke rec_drop_retry .. ?
   goto close_active
   abandon_pending:
-  rec_drop_pending(..) -> bad_active, bad_active
+  rec_drop_pending .. -> bad_active, bad_active
   abandon_retry:
-  rec_drop_retry(..) -> classify_active, classify_active
+  rec_drop_retry .. -> classify_active, classify_active
   read_event:
   if why == 1
     drop(why)
@@ -49,8 +51,8 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   # Drain already-available pictures before the decoder NULL. Some registered
   # decoders accept NULL even when an input packet is still buffered internally.
   ready:
-  invoke rec_decode_frame(d, shell, decoded, why) else ready_stopped
-  rec_submit_frame(.., issue) else classify_active
+  invoke rec_decode_frame d shell decoded why else ready_stopped
+  submit_frame .. issue else classify_active
   guard accepted == limit -> close_active, ready
   ready_stopped:
   guard why == 1 -> start_flush, maybe_eof
@@ -59,116 +61,118 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   start_flush:
   drop(why)
   flush:
-  rec_decoder_flush(..) -> draining, flush_refused
+  decoder_flush .. -> draining, flush_refused
   flush_refused:
   guard why == 1 else maybe_eof
   drop(why)
-  invoke rec_decode_frame(d, shell, decoded, why) ?
-  rec_submit_frame(.., issue) else classify_active
+  invoke rec_decode_frame d shell decoded why ?
+  submit_frame .. issue else classify_active
   guard accepted == limit -> close_active, flush
 
   draining:
-  rec_draining_frame(..) else drain_stopped
-  rec_submit_frame(.., issue) else classify_draining
+  draining_frame .. else drain_stopped
+  submit_frame .. issue else classify_draining
   guard accepted == limit -> close_draining, draining
   drain_stopped:
   guard why == 0 -> close_draining, bad_draining
   classify_draining:
-  rec_close_draining(drain) -> classified, classified
+  close_draining drain -> classified, classified
   classify_active:
-  invoke decoder_close(d) -> classified, classified
+  invoke decoder_close d -> classified, classified
   classified:
   fatal = issue
   fail
   bad_draining:
-  rec_close_draining(drain) -> upstream_error, upstream_error
+  close_draining drain -> upstream_error, upstream_error
   bad_active:
-  invoke decoder_close(d) -> upstream_error, upstream_error
+  invoke decoder_close d -> upstream_error, upstream_error
   upstream_error:
   fatal = 0
   fail
   close_draining:
-  rec_close_draining(drain) else upstream_error
+  close_draining drain else upstream_error
   goto done
   close_active:
-  invoke decoder_close(d) else upstream_error
+  invoke decoder_close d else upstream_error
   done:
   guard source_ok == 1 else upstream_error
 
-private fn rec_codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
+private fn codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
   let empty:EmptyPacket, shell:FrameShell, slot:PacketShell
-  invoke packet_new(empty) else close_codecs
-  invoke enc_frame(shell) else free_empty_codecs
-  invoke enc_packet(slot) else free_shell_codecs
+  invoke packet_new empty else close_codecs
+  invoke enc_frame shell else free_empty_codecs
+  invoke enc_packet slot else free_shell_codecs
   n, m, success = 0, 0, 1
-  rec_feed(.., n, m, fatal) else feed_failed
+  feed .. n m fatal else feed_failed
   goto flush
   feed_failed:
   success = 0
   guard fatal != 0 else flush
-  invoke enc_close_encoder(e) -> free_slots, free_slots
+  invoke enc_close_encoder e -> free_slots, free_slots
   flush:
-  rec_finish_encoder(.., m) -> free_slots, flush_failed
+  finish_encoder .. m -> free_slots, flush_failed
   flush_failed:
   success = 0
   free_slots:
-  invoke enc_free_packet(slot) else slot_error
+  invoke enc_free_packet slot else slot_error
   goto free_shell
   slot_error:
   success = 0
   free_shell:
-  invoke enc_free_frame(shell) else shell_error
+  invoke enc_free_frame shell else shell_error
   goto free_empty
   shell_error:
   success = 0
   free_empty:
-  invoke packet_free(empty) ?
+  invoke packet_free empty ?
   guard success == 1
   return n, m
   free_shell_codecs:
-  invoke enc_free_frame(shell) -> free_empty_codecs, free_empty_codecs
+  invoke enc_free_frame shell -> free_empty_codecs, free_empty_codecs
   free_empty_codecs:
-  invoke packet_free(empty) -> close_codecs, close_codecs
+  invoke packet_free empty -> close_codecs, close_codecs
   close_codecs:
-  invoke enc_close_encoder(e) either
-  invoke decoder_close(d) either
+  invoke enc_close_encoder e either
+  invoke decoder_close d either
   fail
 
-private fn rec_output(edit input, take d, take e, stream limit) -> frames packets
+private fn output(edit input, take d, take e, stream limit) -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
-  invoke enc_output(setup) else close_codecs
-  invoke enc_header(e, setup, w) else abort_setup
-  rec_codecs(.., n, m) else interrupted
+  invoke enc_output setup else close_codecs
+  invoke enc_header e setup w else abort_setup
+  codecs .. n m else interrupted
   success = 1
   goto trailer
   interrupted:
-  success, n, m = 0, 0, 0
+  m = n = success = 0
   trailer:
-  invoke enc_trailer(w, ended) else trailer_failed
+  invoke enc_trailer w ended else trailer_failed
   goto finish
   trailer_failed:
   success = 0
   finish:
-  invoke enc_close_output(ended) ?
+  invoke enc_close_output ended ?
   guard success == 1
   return n, m
   abort_setup:
-  invoke enc_abort_setup(setup) -> close_codecs, close_codecs
+  invoke enc_abort_setup setup -> close_codecs, close_codecs
   close_codecs:
-  invoke enc_close_encoder(e) either
-  invoke decoder_close(d) either
+  invoke enc_close_encoder e either
+  invoke decoder_close d either
   fail
+
+namespace
 
 fn recode_mpeg4(limit) -> frames packets
   let input, stream n m, d, e
-  invoke rec_input(input) ?
-  invoke rec_select_decoder(input, stream, d) else close_input
-  invoke rec_encoder(input, stream, e) else close_decoder
-  rec_output(.., n, m) else close_input
-  invoke rec_close_input(input) ?
+  invoke rec_input input ?
+  invoke rec_select_decoder input stream d else close_input
+  invoke rec_encoder input stream e else close_decoder
+  rec_output .. n m else close_input
+  invoke rec_close_input input ?
   return n, m
   close_decoder:
-  invoke decoder_close(d) -> close_input, close_input
+  invoke decoder_close d -> close_input, close_input
   close_input:
-  invoke rec_close_input(input) either
+  invoke rec_close_input input either
   fail

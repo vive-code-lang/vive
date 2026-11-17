@@ -3537,5 +3537,86 @@
       "bytes": 5733,
       "source_revision": "ef4852be139198622b706dc971ff205f0f1d4eec"
     }
+  ],
+  "logical-surface-production-runtime-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-production-runtime-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 2255023,
+      "source_revision": "f0a4af2533da7c7fe3089d4f5e24bf900a29ceb9"
+    }
+  ],
+  "logical-surface-protocol-families-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-protocol-families-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 9554,
+      "source_revision": "3b79ca631c6b15cad2031a3af117295479060fae"
+    }
+  ],
+  "logical-surface-table-place-reads-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-table-place-reads-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 227961,
+      "source_revision": "195d4f1cc834c52021d619ad591943efa30c8fbd"
+    }
+  ],
+  "logical-surface-declaration-families-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-declaration-families-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 806013,
+      "source_revision": "f330386946300d2c6b9c91f132c4d55035f9a936"
+    }
+  ],
+  "logical-surface-production-136910671-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-production-136910671-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 1720446,
+      "source_revision": "7bf75076d2cc763fcf7e0b2a2c6d8a9c781b573e"
+    }
+  ],
+  "logical-surface-namespaces-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-namespaces-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 135858,
+      "source_revision": "ab0b244bb357c9f950c5d6995668775f6507c7da"
+    }
+  ],
+  "logical-surface-dense-growth-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-dense-growth-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 114445,
+      "source_revision": "73539cef8bc2b9bf5641ec74b47eb8a84a1c7d61"
+    }
+  ],
+  "logical-surface-fragments-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-fragments-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 13242,
+      "source_revision": "9aa4c44f47062a647a9d7d027e6869d5246a6d83"
+    }
+  ],
+  "logical-surface-place-statements-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-place-statements-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 67096,
+      "source_revision": "206ecef573dd86fe04b448b4b9b5da53df6f8e89"
+    }
   ]
 }

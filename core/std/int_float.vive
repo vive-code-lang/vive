@@ -5,8 +5,8 @@
 fn i64_to_f64(value:word) -> result:f64
   let positive:f64
   if value < 0x8000000000000000
-    fp.of_word(result, value)
+    fp.of_word result value
     return
   magnitude = 0 -% value
-  fp.of_word(positive, magnitude)
+  fp.of_word positive magnitude
   result = -positive

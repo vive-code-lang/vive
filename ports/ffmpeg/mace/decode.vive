@@ -86,26 +86,25 @@ places: word
 places dst:mutbytes
 
 private fn table_delta(edit index, code middle, edit value)
-  select.eq(shift, middle, 1, 1, 2)
-  select.eq(mask, middle, 1, 1, 3)
+  select.eq shift middle 1 1 2
+  select.eq mask middle 1 1 3
   # High codes traverse the table backwards and complement its positive value.
-  reflect = code >>% shift
-  reflect = 0 -% reflect
+  reflect = 0 -% (code >>% shift)
   column = (code ^ reflect) & mask
   row = (index & 0x7f0) >> 4 <<% shift
   delta = row +% column
   step = code
   if middle == 1
-    invoke middle_delta(delta) ?
-    invoke middle_step(step) ?
+    invoke middle_delta delta ?
+    invoke middle_step step ?
     goto update
-  invoke outer_delta(delta) ?
-  invoke outer_step(step) ?
+  invoke outer_delta delta ?
+  invoke outer_step step ?
   update:
-  sar(decay, index, 5, 64)
+  sar decay index 5 64
   index = index +% step -% 18 -% decay
-  sext(index, index, 16)
-  select.lt(index, index, 0x8000000000000000, index, 0)
+  sext index index 16
+  select.lt index index 0x8000000000000000 index 0
   value = delta ^ reflect
 
 # MACE clamps below -32768 to -32767. Exactly -32768 remains representable.
@@ -129,7 +128,7 @@ private fn emit_sample(edit dst, edit pos sample)
 private fn chomp3(edit dst, edit pos level current)
   current +%= level
   mace_clip(edit current)?
-  sar(decay, current, 3, 64)
+  sar decay current 3 64
   level = current -% decay
   emit_sample(edit dst, edit pos, edit current)?
 
@@ -143,11 +142,11 @@ private fn chomp6(edit dst, edit pos level factor older previous current)
   current +%= level
   mace_clip(edit current)?
   level = current *% factor
-  sar(level, level, 15, 64)
-  sext(level, level, 16)
-  sar(current, current, 1, 64)
+  sar level level 15 64
+  sext level level 16
+  sar current current 1 64
   delta = older -% current
-  sar(delta, delta, 2, 64)
+  sar delta delta 2 64
   first = previous +% older -% delta
   emit_sample(edit dst, edit pos, edit first)?
   second = previous +% current +% delta
@@ -159,25 +158,25 @@ private fn chomp6(edit dst, edit pos level factor older previous current)
 private fn byte3(edit dst, edit pos index level, byte)
   current = 0
   code = byte & 7
-  table_delta(.., 0, current) ?
+  table_delta .. 0 current ?
   chomp3(edit dst, edit pos, edit level, edit current)?
   code = byte >> 3 & 3
-  table_delta(.., 1, current) ?
+  table_delta .. 1 current ?
   chomp3(edit dst, edit pos, edit level, edit current)?
   code = byte >> 5
-  table_delta(.., 0, current) ?
+  table_delta .. 0 current ?
   chomp3(edit dst, edit pos, edit level, edit current)?
 
 private fn byte6(edit dst, edit pos index level factor older previous, byte)
   current = 0
   code = byte >> 5
-  table_delta(.., 0, current) ?
+  table_delta .. 0 current ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
   code = byte >> 3 & 3
-  table_delta(.., 1, current) ?
+  table_delta .. 1 current ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
   code = byte & 7
-  table_delta(.., 0, current) ?
+  table_delta .. 0 current ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
 
 fn mace_channels(channels)
@@ -189,13 +188,13 @@ arithmetic wrapping
 # group at all, the native decoder refuses the packet before allocating a frame.
 fn mace_packet(size channels mode3) -> used samples tail
   group = channels << mode3
-  divmod(count, rest, size, group) ?
+  divmod count rest size group ?
   consumed = size - rest
   total = count * 6
   if rest == 0
     tail = 0
     goto publish
-  select.eq(tail, consumed, 0, 2, 1)
+  select.eq tail consumed 0 2 1
   publish:
   used, samples = consumed, total
 
@@ -204,7 +203,7 @@ fn mace_packet(size channels mode3) -> used samples tail
 fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
   let index factor older previous level
   static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
-    read_i16_order(state, offset, 0, source)?
+    read_i16_order state offset 0 source?
   size = src.len
   pos = 0
   if mode3 == 1
@@ -228,4 +227,4 @@ fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
     base += channels
   done:
   static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
-    write_i16_order(state, offset, source, 0)?
+    write_i16_order state offset source 0?

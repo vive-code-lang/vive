@@ -26,7 +26,7 @@ private fn annexb_put(src, edit dst, edit at, prefix emit)
     write dst[edit at] u16be(0)
     dst[at] = 1
     copy:
-    invoke byte_copy(src, dst[padded,size], copied) ?
+    invoke byte_copy src dst[padded,size] copied ?
   at = next
 
 # FFmpeg grows the partially built header after each validated SPS/PPS.
@@ -52,7 +52,7 @@ fn annexb_config(src, job) -> width split total status
     guard size <= remaining
     if part == 0
       guard size < remaining
-    invoke grow_config(job, cursor, size, at, rc) ?
+    invoke grow_config job cursor size at rc ?
     guard rc < 0x8000000000000000 else failed
     drop(rc)
     at += 4
@@ -73,7 +73,7 @@ fn annexb_config(src, job) -> width split total status
 private fn annexb_span(src, pos width, edit body size kind second)
   nal_length_span(src, pos, width, edit body, edit size)?
   n = src.len
-  kind, second = 0, 0
+  second = kind = 0
   guard size != 0 else done
   kind = src[body]
   kind &= 31
@@ -86,7 +86,9 @@ extern c save_set(job kind first at size) = ff_vive_annexb_save
 extern c warn(job kind) = ff_vive_annexb_warn
 
 # In-band parameter sets and the first output NAL carry a four-byte start code.
-private fn annexb_prefix(kind at, edit prefix)
+namespace annexb
+
+private fn prefix(kind at, edit prefix)
   if kind == 7 || kind == 8 || at == 0
     prefix = 4
     return
@@ -96,33 +98,32 @@ private fn annexb_prefix(kind at, edit prefix)
 # Scan and size together while no in-band parameter set has changed the
 # per-packet cache. When a group changes, finish caching it and request a
 # second size pass with the final SPS/PPS, including those later in the packet.
-fn annexb_plan(src, width job initial sps pps) -> changed total
+fn plan(src, width job initial sps pps) -> changed total
   let next sets note
   n = src.len
-  static for field in [pos, body, size, kind, second]
-    field = 0
+  second = kind = size = body = pos = 0
   first_s, first_p, state, dirty, prefix, at = 1, 1, initial, 0, 0, 0
   repeat
-    annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
+    span(src, pos, width, edit body, edit size, edit kind, edit second)?
     if kind != 7
       guard kind == 8 -> save_p, normal
-    save_set(.., first_s, body, size) ?
+    save_set .. first_s body size ?
     first_s, dirty = 0, 1
     goto advance
     save_p:
-    save_set(.., first_p, body, size) ?
+    save_set .. first_p body size ?
     first_p, dirty = 0, 1
     goto advance
     normal:
     guard dirty == 0, size != 0 else advance
-    next, sets, note = annexb_decide(kind, second, state, sps, pps)?
+    next, sets, note = decide(kind, second, state, sps, pps)?
     state = next
     flag = sets & 1
-    select.eq(add_s, flag, 0, 0, sps)
+    select.eq add_s flag 0 0 sps
     flag = sets & 2
-    select.eq(add_p, flag, 0, 0, pps)
+    select.eq add_p flag 0 0 pps
     at = at + add_s + add_p
-    annexb_prefix(..) ?
+    prefix .. ?
     at = at + prefix + size
     drop next, sets, note
     advance:
@@ -132,11 +133,11 @@ fn annexb_plan(src, width job initial sps pps) -> changed total
 
 # State bits are new IDR, SPS seen and PPS seen. Insertion bits name the cached
 # groups to prepend. An IDR after an SPS can require the cached PPS repeatedly.
-fn annexb_decide(kind second state have_s have_p) -> next insert warning
+fn decide(kind second state have_s have_p) -> next insert warning
   idr = state & 1
   s = state & 2
   p = state & 4
-  sets, note = 0, 0
+  note = sets = 0
   if kind == 7
     s, idr = 2, 1
     goto finish
@@ -166,7 +167,7 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
       idr = 1
     guard p == 0
     if s == 0
-      select.eq(sets, have_s, 0, 0, 1)
+      select.eq sets have_s 0 0 1
       if have_p != 0
         sets += 2
       idr = 0
@@ -182,30 +183,29 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
   next = idr + s + p
   insert, warning = sets, note
 
-fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total final
+fn walk(src sps pps:bytes, edit dst, width initial emit job) -> total final
   let next sets note
   n = src.len
   s = sps.len
   p = pps.len
-  static for field in [pos, body, size, kind, second]
-    field = 0
+  second = kind = size = body = pos = 0
   state, zero, prefix, at = initial, 0, 0, 0
   repeat
-    annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
+    span(src, pos, width, edit body, edit size, edit kind, edit second)?
     if size != 0
-      next, sets, note = annexb_decide(kind, second, state, s, p)?
+      next, sets, note = decide(kind, second, state, s, p)?
       state = next
       guard emit != 0, note != 0 else insert_s
-      invoke warn(job, note) ?
+      invoke warn job note ?
       insert_s:
       flag = sets & 1
       if flag
-        annexb_put(sps, edit dst, edit at, zero, emit)?
+        put(sps, edit dst, edit at, zero, emit)?
       flag = sets & 2
       if flag
-        annexb_put(pps, edit dst, edit at, zero, emit)?
-      annexb_prefix(..) ?
-      annexb_put(src[body,size], ..) ?
+        put(pps, edit dst, edit at, zero, emit)?
+      prefix .. ?
+      put src[body,size] .. ?
       drop next, sets, note
     pos = body + size
   until pos >= n

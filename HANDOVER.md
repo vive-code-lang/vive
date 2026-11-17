@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: All 682 roots admit at `ef4852be1`. The eligible production count is 638,327 Surface / 846,883 Core (1.3267×), with 214,886 tokens still needed for 2×. The sixteen examples use 3,911 / 7,962. Direct floating results in MP3 and biquad kernels retained the C or full objects for six specialized bodies on M5 and Xeon. All 36 suite workers retained their C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#floating-return-expressions)
+Peer production checkpoint: All 682 roots pass at `206ecef57`. Direct operands removed 24,779 tokens without changing the lowered declarations of the 589 migrated modules or the C of any benchmark worker. Surface uses 594,388 eligible tokens against 846,883 in Core (1.4248×), leaving 170,947 for 2×. [Corpus](surface/design/token-syntax/README.md) · [Direct operands and compiler costs](benchmarks/results/2026-11-16-surface-protocols/README.md#direct-frame-operands)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run

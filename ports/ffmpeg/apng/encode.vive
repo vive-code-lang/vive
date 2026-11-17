@@ -5,7 +5,9 @@ places: word
 places dst:mutbytes
 
 # APNG fields use the same checked PNG chunk framing as the static encoder.
-fn apng_prefix(edit dst, w h frames plays adam) -> written
+namespace apng
+
+fn prefix(edit dst, w h frames plays adam) -> written
   let framed
   guard 0 < w, 0 < h
   static for field in [w, h]
@@ -15,29 +17,29 @@ fn apng_prefix(edit dst, w h frames plays adam) -> written
   write dst[16] u32be(w, h, 0x08060000)
   dst[28] = adam
   kind, n = 0x49484452, 13
-  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?
+  invoke png_encode_chunk dst[8,25] kind n framed ?
   drop(framed)
   write dst[41] u32be(frames, plays)
   kind, n = 0x6163544c, 8
-  invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
+  invoke png_encode_chunk dst[33,20] kind n framed ?
   written = 33 +% framed
 
-fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
+fn encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image) -> written
   let total
   write dst[8] u32be(seq, fw, fh, x, y) u16be(num, den)
   dst[32] = dispose
   dst[33] = blend
   data = 8
-  invoke apng_control(dst, data, w, h, default_image) ?
+  invoke apng_control dst data w h default_image ?
   kind, n = 0x6663544c, 26
-  invoke png_encode_chunk(dst, kind, n, total) ?
+  invoke png_encode_chunk dst kind n total ?
   written = total
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
+fn encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
   let data stop total
-  invoke png_file_chunk(src, pos, kind, n, data, stop) ?
+  invoke png_file_chunk src pos kind n data stop ?
   following = seq
   if kind != 0x49444154
     return stop, following, 0
@@ -45,11 +47,11 @@ fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after writ
     dst.u32be[8] = seq
     following = seq +% 1
     at, kind = 12, 0x66644154
-    apng_copy(src, data, dst, edit at, n)?
+    copy(src, data, dst, edit at, n)?
     n +%= 4
     goto frame
   at = 8
-  apng_copy(src, data, dst, edit at, n)?
+  copy(src, data, dst, edit at, n)?
   frame:
-  invoke png_encode_chunk(dst, kind, n, total) ?
+  invoke png_encode_chunk dst kind n total ?
   return stop, following, total

@@ -111,11 +111,11 @@ end
 fn crc32_ieee_update(src:bytes, edit crc:word)
   let used value:word
   size = src.len
-  invoke checksum(src, crc, used, value) else portable
+  invoke checksum src crc used value else portable
   crc = value
   if size != used
     size -%= used
-    invoke crc32_ieee_update_portable(src[used,size], crc) ?
+    invoke crc32_ieee_update_portable src[used,size] crc ?
   return
   portable:
   crc32_ieee_update_portable(src, edit crc)?

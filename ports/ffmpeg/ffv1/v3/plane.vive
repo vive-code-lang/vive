@@ -10,7 +10,9 @@ arithmetic wrapping
 
 # Rice begins each context at {error_sum=4, drift=0, bias=0, count=1}.
 # Range contexts instead copy the particular table's initial probabilities.
-fn ffv3_reset(bank, initial:bytes, coder contexts) -> used
+namespace ffv3
+
+fn reset(bank, initial:bytes, coder contexts) -> used
   if coder == 0
     size = contexts << 3
     i = 0
@@ -28,7 +30,7 @@ fn ffv3_reset(bank, initial:bytes, coder contexts) -> used
 
 # Both directions traverse columns in the same order. For decode, row[x]
 # still contains the second previous line until this column is reconstructed.
-private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, row:mutbytes, top older:bytes, w bits write)
+private fn range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, row:mutbytes, top older:bytes, w bits write)
   let pred ctx sign
   x, big, signed = 0, 0, 1
   while x != w
@@ -40,24 +42,24 @@ private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit b
     read top[edit at] u16le(t)
     rt = top.u16le[at]
     static for field in [left, lt, t, rt, ll, tt]
-      sext(field, field, 16)
+      sext field field 16
     pred, ctx, sign = ffv1_range_predict(q, big, left, lt, t, rt, ll, tt)?
     base = ctx << 5
     if write == 0
-      diff = ffv3_get_symbol(src, edit rc, table, edit bank, base, signed)?
-      ffv1_range_restore(diff, .., val) ?
+      diff = get_symbol(src, edit rc, table, edit bank, base, signed)?
+      ffv1_range_restore diff .. val ?
       row.u16le[at] = val
       goto advance
     val = row.u16le[at]
-    ffv1_range_difference(val, ..) ?
-    ffv3_put_symbol(edit dst, edit rc, table, edit bank, base, diff, signed)?
+    ffv1_range_difference val .. ?
+    put_symbol(edit dst, edit rc, table, edit bank, base, diff, signed)?
     advance:
     drop val, diff, pred, sign, ctx
     x += 1
 
 # Input and reconstructed planar samples live in caller-owned, little-endian
 # planes. start is the first byte in this slice; stride spans the whole picture.
-fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbytes, edit row top older:mutbytes, w h, edit start, stride bits coder write, edit pos, stop) -> end
+fn plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:mutbytes, edit row top older:mutbytes, w h, edit start, stride bits coder write, edit pos, stop) -> end
   let last next syms
   guard 0 < w, 0 < h
   static for field in [w, h]
@@ -71,10 +73,10 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
   max = 1 << bits
   zero, origin, cell, big, run, y = 0, 0, 2, 0, 0, 0
   size = w << 1
-  ffv3_fill(older, origin, size, zero)?
+  fill older origin size zero?
   size += 4
   static for field in [row, top]
-    ffv3_fill(field, origin, size, zero)?
+    fill field origin size zero?
   size = w * step
   guard size <= stride
   n = (h - 1) * stride + size
@@ -103,12 +105,12 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
       x += 1
     entropy:
     if coder != 0
-      ffv3_range_row(src, edit dst, edit rc, table, q, edit bank, row, top, older, w, bits, write)?
+      range_row(src, edit dst, edit rc, table, q, edit bank, row, top, older, w, bits, write)?
       goto store
     if write == 0
-      invoke ffv1_line_get(row, top, q, bank, src, w, cell, big, bits, pos, stop, run, last, next, syms) ?
+      invoke ffv1_line_get row top q bank src w cell big bits pos stop run last next syms ?
       goto cursor
-    invoke ffv1_line_put(row, top, older, q, bank, dst, w, cell, big, bits, pos, run, last, next, syms) ?
+    invoke ffv1_line_put row top older q bank dst w cell big bits pos run last next syms ?
     cursor:
     pos, run = last, next
     drop last, next, syms

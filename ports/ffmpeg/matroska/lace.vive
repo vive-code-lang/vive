@@ -9,7 +9,9 @@ arithmetic wrapping
 
 # Consume one explicit Xiph or EBML lace descriptor. For EBML each value after
 # the first is a biased signed difference from the previous frame's length.
-private fn mkv_piece(src, mode index limit, edit pos size)
+namespace mkv
+
+private fn piece(src, mode index limit, edit pos size)
   if mode == 1
     size = 0
     xiph_byte:
@@ -31,15 +33,14 @@ private fn mkv_piece(src, mode index limit, edit pos size)
     guard delta <= size
     size -= delta
     goto check
-  delta = v - bias
-  size += delta
+  size += v - bias
   check:
   guard size <= 0x7fffffff
   done:
 
 # Confirm every size (including the inferred final size) before any frame
 # offsets are published. Xiph/EBML are scanned once more to write the result.
-private fn mkv_layout(src, start end mode align, edit count data)
+private fn layout(src, start end mode align, edit count data)
   n = src.len
   guard start <= end, end <= n
   span = end - start
@@ -59,7 +60,7 @@ private fn mkv_layout(src, start end mode align, edit count data)
   data += 1
   span = end - data
   if mode == 2
-    divmod(size, residue, span, count) ?
+    divmod size residue span count ?
     guard residue == 0
     residue = size & mask
     guard residue == 0
@@ -67,7 +68,7 @@ private fn mkv_layout(src, start end mode align, edit count data)
   position, total, size, index = data, 0, 0, 0
   last = count - 1
   while index != last
-    mkv_piece(src, mode, index, end, edit position, edit size)?
+    piece(src, mode, index, end, edit position, edit size)?
     residue = size & mask
     guard residue == 0
     room = end - position
@@ -86,20 +87,15 @@ private fn mkv_layout(src, start end mode align, edit count data)
 # UINT64_MAX denotes absent BlockDuration; INT64_MIN denotes no PTS. The fixed
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
-fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs scale delay, table:mutbytes) -> out
+fn laced_frames(src, start end mode channels allow time duration defaultNs scale delay, table:mutbytes) -> out
   guard 0 < scale, delay <= 0x7fffffffffffffff, channels <= 2
-  if channels == 0
-    align = 1
-    goto flags
-  align = channels * 2
-  flags:
+  align = if channels == 0 then 1 else channels * 2
   if mode != 0
     guard allow == 1
-  count, data = 0, 0
-  mkv_layout(src, start, end, mode, align, edit count, edit data)?
+  data = count = 0
+  layout(src, start, end, mode, align, edit count, edit data)?
   needed = count * 32
-  cap = table.len
-  guard needed <= cap
+  guard needed <= table.len
   guard !(duration in [0xffffffffffffffff, 0]) else fallback
   total = duration
   goto time_range
@@ -115,8 +111,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
     guard time <= (0x7fffffffffffffff - total)
   rnd, at = 0, data
   read = start + 1
-  static for field in [size, index, pos, before]
-    field = 0
+  before = pos = index = size = 0
   last = count - 1
   while index != count
     if index == last
@@ -126,7 +121,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
       size = end - data
       size = size / count
       goto emit
-    mkv_piece(src, mode, index, data, edit read, edit size)?
+    piece(src, mode, index, data, edit read, edit size)?
     emit:
     # Floor the cumulative duration in source ticks, even when its product is wide.
     step = index + 1
@@ -150,18 +145,18 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
     index += 1
   out = count
 
-fn mkv_laces(src, start end mode channels allow time duration defaultNs scale, edit table:mutbytes) -> out
+fn laces(src, start end mode channels allow time duration defaultNs scale, edit table:mutbytes) -> out
   noDelay = 0
-  out = mkv_laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, noDelay, table)?
+  out = laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, noDelay, table)?
 
 arithmetic checked
 
 # Convert a signed BlockGroup DiscardPadding to the packet's two sample trims.
 # Stock demux applies a group's value to each lace. Initial codec priming
 # replaces either block trim on the first packet of that track.
-fn mkv_lace_trim(padding rate initial) -> skip discard present
+fn lace_trim(padding rate initial) -> skip discard present
   guard initial <= 0xffffffff
-  lead, tail, side = 0, 0, 0
+  side = tail = lead = 0
   guard padding != 0 else priming
   side, billion, near = 1, 1000000000, 5
   scaled = av_rescale_rnd(padding, rate, billion, near)?

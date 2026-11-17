@@ -2,4 +2,4 @@
 import rounds.vive
 
 fn sha1_compress(edit context:mutbytes)
-  invoke sha1_compress_portable(context) ?
+  invoke sha1_compress_portable context ?

@@ -1,20 +1,22 @@
 places: word
 
-private fn sws_down16(edit value)
+namespace sws
+
+private fn down16(edit value)
   value = value +% 128 >> 8
   if value <= 255
     return
   value = 255
 
 # Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.
-fn sws_luma14(pixel) -> value
+fn luma14(pixel) -> value
   r = pixel >> 24
   g = (pixel >> 16) & 255
   b = (pixel >> 8) & 255
   return (r *% 8414 +% g *% 16519 +% b *% 3208 +% 524544) >> 9
 
 # The black endpoint can lie just below zero. Clamp before unsigned subtraction.
-private fn sws_gray8(edit value)
+private fn gray8(edit value)
   value *%= 38156
   if 39084288 <= value
     value = (value -% 39084288 >> 14) +% 64 >> 7
@@ -25,7 +27,7 @@ private fn sws_gray8(edit value)
   white:
   value = 255
 
-private fn sws_gray16(edit value, round)
+private fn gray16(edit value, round)
   value *%= 9805728
   if 10041161728 <= value
     value = (value -% 10041161728 >> 18) +% round >> 3
@@ -36,65 +38,65 @@ private fn sws_gray16(edit value, round)
   white:
   value = 65535
 
-private fn sws_opaque_gray(edit v)
+private fn opaque_gray(edit v)
   v = v *% 0x01010100 +% 255
 
-private fn sws_gray16_pixel(edit v)
-  sws_down16(edit v)?
-  sws_opaque_gray(edit v)?
+private fn gray16_pixel(edit v)
+  down16(edit v)?
+  opaque_gray(edit v)?
 
-private fn sws_opaque_rgb(edit v)
+private fn opaque_rgb(edit v)
   v <<%= 8
   v +%= 255
 
-private fn sws_ya_pixel(edit v)
+private fn ya_pixel(edit v)
   v = (v >> 8) *% 0x01010100 +% (v & 255)
 
-private fn sws_ya16_pixel(edit v)
+private fn ya16_pixel(edit v)
   a = v & 65535
   v >>= 16
-  sws_down16(edit a)?
-  sws_down16(edit v)?
+  down16(edit a)?
+  down16(edit v)?
   v = v *% 0x01010100 +% a
 
-private fn sws_keep_rgb(edit v)
+private fn keep_rgb(edit v)
   v >>= 8
 
-private fn sws_keep_rgba(v)
+private fn keep_rgba(v)
   return
 
-private fn sws_to_gray(edit v)
-  sws_luma14(v, y)?
-  sws_gray8(edit y)?
+private fn to_gray(edit v)
+  luma14 v y?
+  gray8(edit y)?
   v = y
 
-private fn sws_to_gray16(edit v)
-  sws_luma14(v, y)?
+private fn to_gray16(edit v)
+  luma14 v y?
   round = 4
-  sws_gray16(edit y, round)?
+  gray16(edit y, round)?
   v = y
 
 arithmetic wrapping
 
-private fn sws_alpha16(edit v)
+private fn alpha16(edit v)
   v &= 255
   low = v & 252
   v <<= 8
   v += low
 
-private fn sws_to_ya(edit v)
-  sws_luma14(v, y)?
-  sws_gray8(edit y)?
-  sws_alpha16(edit v)?
-  sws_down16(edit v)?
+private fn to_ya(edit v)
+  luma14 v y?
+  gray8(edit y)?
+  alpha16(edit v)?
+  down16(edit v)?
   y <<= 8
   v = y + v
 
-private fn sws_to_ya16(edit v)
-  sws_luma14(v, y)?
+private fn to_ya16(edit v)
+  luma14 v y?
   round = 0
-  sws_gray16(edit y, round)?
-  sws_alpha16(edit v)?
+  gray16(edit y, round)?
+  alpha16(edit v)?
   y <<= 16
   v = y + v
 

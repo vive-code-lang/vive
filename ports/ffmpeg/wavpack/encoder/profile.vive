@@ -34,7 +34,7 @@ fn wv_encoder_profile(channels rate requested level previous:word) -> frames set
     index = min(level, 8)
     lookup:
     entry = index
-    invoke wv_search_levels(entry) ?
+    invoke wv_search_levels entry ?
     guard 4 > index else success
     entry |= previous & 0xffff0000
     goto success

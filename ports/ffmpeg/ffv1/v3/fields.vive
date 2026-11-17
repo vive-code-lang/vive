@@ -5,34 +5,34 @@ places: word
 
 # Read and write share the same field order and probability bank. Public entry
 # points always select one direction and keep input and output storage distinct.
-fn ffv3_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at, edit value)
+namespace ffv3
+
+fn io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at, edit value)
   if kind != 2
     signed = kind
     if write == 0
-      v = ffv3_get_symbol(src, edit rc, table, edit state, at, signed)?
+      v = get_symbol(src, edit rc, table, edit state, at, signed)?
       value = v
       return
-    ffv3_put_symbol(edit dst, edit rc, table, edit state, at, value, signed)?
+    put_symbol(edit dst, edit rc, table, edit state, at, value, signed)?
     return
   if write == 0
-    v = ffv3_get_bit(src, edit rc, table, state, at)?
+    v = get_bit(src, edit rc, table, state, at)?
     value = v
     return
-  ffv3_put_bit(edit dst, edit rc, table, state, at, value)?
+  put_bit(edit dst, edit rc, table, state, at, value)?
 
-fn ffv3_field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, record:mutbytes, write kind off)
+fn field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, record:mutbytes, write kind off)
   at = 0
   value = record.u32le[off]
-  ffv3_io(src, edit dst, edit rc, table, edit state, write, kind, at, edit value)?
+  io(src, edit dst, edit rc, table, edit state, write, kind, at, edit value)?
   record.u32le[off] = value
 
 # Fill both halves of a custom transition table. Its producer supplies one
 # probability for each state; the complementary transitions are fixed by FFV1.
-fn ffv3_reflect(table:mutbytes)
+fn reflect(table:mutbytes)
   i = 1
   while i != 256
     value = table[i +% 256]
-    value = 256 -% value & 255
-    at = 256 -% i
-    table[at] = value
+    table[256 -% i] = 256 -% value & 255
     i +%= 1

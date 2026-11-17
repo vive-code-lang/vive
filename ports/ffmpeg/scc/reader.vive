@@ -17,37 +17,37 @@ extern c finalize(job) = ff_vive_scc_finalize
 fn scc_probe_reader(job) -> score
   let c hit
   poll:
-  invoke peek(job, c) ?
+  invoke peek job c ?
   if c != 13
     drop(c)
-    invoke peek(job, c) ?
+    invoke peek job c ?
     guard c == 10 else match
-  take(..) ?
+  take .. ?
   drop(c)
   goto poll
   match:
-  invoke prefix(job, hit) ?
+  invoke prefix job hit ?
   score = hit
 
 fn scc_read_header(job)
   let n flag valid delta next count split p t span
-  have, last = 0, 0
-  invoke stream(job, 1000) ?
+  last = have = 0
+  invoke stream job 1000 ?
   poll:
-  line(.., n) ?
+  line .. n ?
   guard (n >> 63) == 0, 13 < n else short
-  time(job, n, last, ..) ?
+  time job n last .. ?
   guard valid == 1 else unmatched
   if have == 1
-    invoke duration(job, delta) ?
+    invoke duration job delta ?
   cursor = 12
   packet:
-  words(job, n, .., count, split) ?
-  insert(..) ?
+  words job n .. count split ?
+  insert .. ?
   have, last = 1, stamp
   if split != 0
     p, t, span = scc_split(pos, stamp, count)?
-    duration(..) ?
+    duration .. ?
     pos, stamp, cursor = p, t, next
     drop p, t, span, next, count, split
     goto packet
@@ -56,10 +56,10 @@ fn scc_read_header(job)
   drop valid, stamp, delta
   goto again
   short:
-  eof(..) ?
+  eof .. ?
   if flag == 0
     drop(flag)
     again:
     drop pos, n
     goto poll
-  finalize(..) ?
+  finalize .. ?

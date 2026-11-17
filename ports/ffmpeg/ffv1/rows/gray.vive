@@ -9,7 +9,9 @@ places bank dst older q row top:mutbytes
 # header. The 18 key bytes encode the profile and five quantization tables.
 # Their bytes are independently re-derived with FFmpeg's unmodified range
 # encoder in the oracle. Geometry always comes from the container.
-private fn ffv1_gray_header(dst, key) -> bits
+namespace ffv1_gray
+
+private fn header(dst, key) -> bits
   n = dst.len
   if key != 0
     guard key == 1, 18 <= n
@@ -18,32 +20,23 @@ private fn ffv1_gray_header(dst, key) -> bits
   dst[0] = 0
   bits = 8
 
-fn ffv1_gray_kind(src) -> key bits
-  v = src[0]
-  if v != 0
-    v = src.u64be[0]
-    guard v == 0xf2fc16c606e5c3a2
-    v = src.u64be[8]
-    guard v == 0x2afa57dd82667c34
-    v = src.u16be[16]
-    guard v == 0xcd9a
+fn kind(src) -> key bits
+  if src[0] != 0
+    guard src.u64be[0] == 0xf2fc16c606e5c3a2
+    guard src.u64be[8] == 0x2afa57dd82667c34
+    guard src.u16be[16] == 0xcd9a
     return 1, 144
   return 0, 8
 
-private fn ffv1_gray_init(q bank row top older, w key)
+private fn init(q bank row top older, w key)
   let cell
-  n = q.len
-  guard 2560 <= n
-  n = bank.len
-  guard 5328 <= n
+  guard 2560 <= q.len
+  guard 5328 <= bank.len
   end = w +% 2 <<% 1
-  n = row.len
-  guard end <= n
-  n = top.len
-  guard end <= n
+  guard end <= row.len
+  guard end <= top.len
   n = end -% 4
-  off = older.len
-  guard n <= off
+  guard n <= older.len
   i = 0
   while i != end
     static for field in [row, top]
@@ -64,50 +57,47 @@ private fn ffv1_gray_init(q bank row top older, w key)
     scale:
     v = 5
     static for (offset, width) in [(34, 4), (11, 3), (4, 2), (1, 1)]
-      select.le(v, ix, offset, width, v)
-    select.eq(v, ix, 0, 0, v)
+      select.le v ix offset width v
+    select.eq v ix 0 0 v
     if signed
       v = 0 -% v
     ix = i >> 8
     mul = 0
     static for (offset, width) in [(0, 1), (1, 11), (2, 121)]
-      select.eq(mul, ix, offset, width, mul)
-    v = v *% mul & 65535
-    off = i <<% 1
-    q.u16le[off] = v
+      select.eq mul ix offset width mul
+    q.u16le[i <<% 1] = v *% mul & 65535
     i +%= 1
   i = 0
   while i != 5328
     write bank[edit i] u64le(0x0100000000000004)
   done:
 
-private fn ffv1_gray_edges(row top, w)
+private fn edges(row top, w)
   v = top.u16le[2]
   row.u16le[2] = v
   off = w <<% 1
   read top[edit off] u16le(v)
   top.u16le[off] = v
 
-private fn ffv1_gray_top(row:bytes, top, w)
+private fn top(row:bytes, top, w)
   off = 0
   end = w +% 1 <<% 1
   while off != end
     v = row.u16le[off +% 2]
     write top[edit off] u16le(v)
 
-fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
+fn encode(src, edit dst row top older q bank, w h key) -> used
   let end next symbols
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   need = w *% h
-  n = src.len
-  guard need == n
-  ffv1_gray_init(q, bank, row, top, older, w, key)?
-  pos = ffv1_gray_header(dst, key)?
+  guard need == src.len
+  init q bank row top older w key?
+  pos = header(dst, key)?
   y, input, run, cell, big, bits = 0, 0, 0, 2, 0, 8
   while y != h
-    ffv1_gray_edges(row, top, w)?
+    edges row top w?
     x = 0
     while x != w
       v = src[input]
@@ -118,33 +108,32 @@ fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
     end, next, symbols = ffv1_line_put(row, top, older, q, edit bank, edit dst, w, cell, big, bits, pos, edit run)?
     pos, run = end, next
     drop end, next, symbols
-    ffv1_gray_top(row, top, w)?
+    top row top w?
     y +%= 1
   used = pos >> 3
   n = pos & 7
-  select.eq(n, n, 0, 0, 1)
+  select.eq n n 0 0 1
   used +%= n
 
 arithmetic wrapping
 
-fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> key
+fn decode(src, dst, edit row top older q bank, w h has_previous) -> key
   let kind end next symbols
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   need = w * h
-  n = dst.len
-  guard need == n
+  guard need == dst.len
   n = src.len
   guard n <= 0x1fffffffffffffff
   stop = n << 3
-  kind, pos = ffv1_gray_kind(src)?
+  kind, pos = kind(src)?
   if kind != 1
     guard has_previous == 1
-  ffv1_gray_init(q, bank, row, top, older, w, kind)?
+  init q bank row top older w kind?
   y, output, run, cell, big, bits = 0, 0, 0, 2, 0, 8
   while y != h
-    ffv1_gray_edges(row, top, w)?
+    edges row top w?
     end, next, symbols = ffv1_line_get(edit row, top, q, edit bank, src, w, cell, big, bits, pos, stop, edit run)?
     pos, run = end, next
     drop end, next, symbols
@@ -155,14 +144,13 @@ fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> ke
       dst[output] = v
       x += 1
       output += 1
-    ffv1_gray_top(row, top, w)?
+    top row top w?
     y += 1
   unused = stop - pos
   guard unused < 8
   if unused != 0
     n -= 1
     v = src[n]
-    need = (1 << unused) - 1
-    v &= need
+    v &= (1 << unused) - 1
     guard v == 0
   key = kind

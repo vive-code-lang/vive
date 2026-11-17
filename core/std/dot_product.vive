@@ -6,7 +6,7 @@ fn dot_i16(a b:bytes, big:word) -> sum:word
   n = a.len
   guard b.len == n
   guard n & 1 == 0, big <= 1
-  total, at = 0, 0
+  at = total = 0
   guard n >= 2 else done
   last = n -% 2
   while at <= last
@@ -17,8 +17,8 @@ fn dot_i16(a b:bytes, big:word) -> sum:word
     x = a.u16be[at]
     y = b.u16be[at]
     accumulate:
-    sext(x, x, 16)
-    sext(y, y, 16)
+    sext x x 16
+    sext y y 16
     total +%= x *% y
     at +%= 2
   done:

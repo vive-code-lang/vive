@@ -8,22 +8,23 @@ places: word
 
 places writer:LEBitWriter
 
-fn bits_le_begin(start) -> writer
-  next, cache, held = start, 0, 0
-  pack(writer, ..)
+namespace bits_le
 
-fn bits_le_position(edit writer) -> pos
+fn begin(start) -> writer
+  next, cache, held = start, 0, 0
+  pack writer ..
+
+fn position(edit writer) -> pos
   with edit writer as ..
     guard held <= 31
     n = 0xffffffffffffffff -% held >> 3
     guard next <= n
-    n = next <<% 3
-    n +%= held
+    n = (next <<% 3) +% held
     return n
 
 # Append at most 32 low bits. On success, write a complete little-endian word
 # whenever available. The remaining bits are owned by the writer.
-fn bits_le_append(edit dst:mutbytes, edit writer, width value)
+fn append(edit dst:mutbytes, edit writer, width value)
   with edit writer as ..
     guard width <= 32, held <= 31
     n = dst.len
@@ -31,14 +32,12 @@ fn bits_le_append(edit dst:mutbytes, edit writer, width value)
     total = held +% width
     bytes = total +% 7 >> 3
     guard bytes <= (n -% next)
-    mask = 1 <<% width
-    mask -%= 1
-    field = value & mask
-    field <<%= held
+    mask = (1 <<% width) -% 1
+    field = (value & mask) <<% held
     joined = cache | field
     if total >= 32
       low = joined & 0xffffffff
-      bytes.write(dst, next, u32le, low) ?
+      bytes.write dst next u32le low ?
       next +%= 4
       joined >>= 32
       total -%= 32
@@ -46,7 +45,7 @@ fn bits_le_append(edit dst:mutbytes, edit writer, width value)
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.
-fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes ! writer
+fn finish(edit dst:mutbytes, take writer) -> bytes ! writer
   with move writer as ..
     guard held <= 31
     size = dst.len
@@ -55,11 +54,11 @@ fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes ! writer
     guard count <= (size -% next)
     while count
       b = cache & 255
-      bytes.store(dst, next, b) ?
+      bytes.store dst next b ?
       cache >>= 8
       next +%= 1
       count -%= 1
     return next
 
-fn bits_le_cancel(take writer)
-  unpack(writer, ..)
+fn cancel(take writer)
+  unpack writer ..

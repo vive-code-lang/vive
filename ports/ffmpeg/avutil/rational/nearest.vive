@@ -10,29 +10,30 @@ private fn rat_compare(an ad bn bd) -> out
   diff = an * bd - bn * ad
   if diff != 0
     diff = diff ^ ad ^ bd
-    sar(out, diff, 63, 64)
+    sar out diff 63 64
     out <<= 1
     out += 1
     return
   if ad != 0
     guard bd == 0 else equal
   guard an != 0, bn != 0 else invalid
-  sar(left, an, 63, 64)
-  sar(right, bn, 63, 64)
+  sar left an 63 64
+  sar right bn 63 64
   return left - right
   equal:
   return 0
   invalid:
   out = 18446744071562067968
 
-fn av_nearer_q(n d an ad bn bd) -> near
-  top = an * bd
-  top += bn * ad
+namespace av
+
+fn nearer_q(n d an ad bn bd) -> near
+  top = an * bd + (bn * ad)
   bottom = ad * bd << 1
   mode = 3
-  up = av_rescale_rnd(top, d, bottom, mode)?
+  up = rescale_rnd(top, d, bottom, mode)?
   mode = 2
-  down = av_rescale_rnd(top, d, bottom, mode)?
+  down = rescale_rnd(top, d, bottom, mode)?
   y = down ^ 9223372036854775808
   key = n ^ 9223372036854775808
   direction = 0
@@ -45,10 +46,9 @@ fn av_nearer_q(n d an ad bn bd) -> near
 
 # The public ABI uses zero-denominator termination. Its adapter borrows the
 # preceding AVRational elements as bytes; each native-endian field is bounded.
-fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
+fn find_nearest_q_idx(n d, items:bytes, big) -> index
   length = items.len
-  static for field in [i, off, choice, bestN, bestD]
-    field = 0
+  bestD = bestN = choice = off = i = 0
   while off != length
     dt = off + 4
     if !big
@@ -60,9 +60,9 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
     unpack:
     static for field in [nextN, nextD]
       field <<= 32
-      sar(field, field, 32, 64)
+      sar field field 32 64
     guard i != 0 else keep
-    relative = av_nearer_q(n, d, nextN, nextD, bestN, bestD)?
+    relative = nearer_q(n, d, nextN, nextD, bestN, bestD)?
     guard relative != 0, relative < 9223372036854775808 else discard
     drop(relative)
     goto keep

@@ -4,23 +4,25 @@ import ../gif_wire/fields.vive
 
 places data:bytes
 
-fn gif_demux_probe(data)
+namespace gif_demux
+
+fn probe(data)
   gif_signature(data)?
-  bytes.read(width, data, GifScreen.width) ?
+  bytes.read width data GifScreen.width ?
   if data.len == 9
     # The registered AVProbeData convention pads the missing high byte with zero.
     height = data[8]
     goto check
-  bytes.read(height, data, GifScreen.height) ?
+  bytes.read height data GifScreen.height ?
   check:
   guard 0 < width, 0 < height
 
-fn gif_demux_application_id(data)
+fn application_id(data)
   gif_loop_application_id(data)?
 
 # Describe one available AVIO window without consuming part of a split payload.
 # The caller can issue the original seek from the byte following its length.
-fn gif_demux_block_window(data) -> used pending ended:word
+fn block_window(data) -> used pending ended:word
   size = data.len
   pos = 0
   record:

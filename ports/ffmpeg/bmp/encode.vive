@@ -14,17 +14,19 @@ end
 
 places: word
 
-fn bmp_encode_depth(edit fmt) -> depth
-  invoke bmp_bit_depth(fmt) ?
+namespace bmp
+
+fn encode_depth(edit fmt) -> depth
+  fmt = bmp_bit_depth[fmt]
   depth = fmt
 
-fn bmp_encode_layout(fmt width height) -> row stride header packet
+fn encode_layout(fmt width height) -> row stride header packet
   static for field in [width, height]
     guard field in 1..0x80000000
   bits = fmt
-  invoke bmp_bit_depth(bits) ?
+  bits = bmp_bit_depth[bits]
   entries = fmt
-  invoke bmp_entries(entries) ?
+  entries = bmp_entries[entries]
   bytes = width *% bits +% 7 >> 3
   padded = bytes +% 3 & 0xfffffffffffffffc
   start = (entries <<% 2) +% 54
@@ -37,11 +39,10 @@ fn bmp_encode_layout(fmt width height) -> row stride header packet
 
 places dst:mutbytes
 
-fn bmp_encode_header(dst, fmt width height header total)
-  bits = fmt
-  invoke bmp_bit_depth(bits) ?
-  select.eq(compression, fmt, 2, 3, 0)
-  select.eq(compression, fmt, 4, 3, compression)
+fn encode_header(dst, fmt width height header total)
+  bits = bmp_bit_depth[fmt]
+  select.eq compression fmt 2 3 0
+  select.eq compression fmt 4 3 compression
   image = total -% header
   write dst[0] u16le(0x4d42) u32le(total, 0, header, 40, width, height) u16le(1, bits) u32le(compression, image)
   static for index in [38, 46]
@@ -49,7 +50,7 @@ fn bmp_encode_header(dst, fmt width height header total)
 
 # Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
 # RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
-private fn bmp_systematic(fmt index) -> color
+private fn systematic(fmt index) -> color
   if fmt != 5
     guard fmt != 6 else bgr8
     guard fmt != 7 else rgb4
@@ -74,14 +75,14 @@ private fn bmp_systematic(fmt index) -> color
   green = (index >> 1 & 3) *% 85
   goto pack
   gray:
-  red, green, blue = index, index, index
+  blue = green = red = index
   pack:
   red <<%= 16
   green <<%= 8
   color = red +% green +% blue & 0xffffff
 
 # Stored palette words are always little-endian BGR0, regardless of host order.
-private fn bmp_palette_color(edit element)
+private fn palette_color(edit element)
   element &= 0xffffff
 
 map bmp_palette_le u32le u32le bmp_palette_color
@@ -91,7 +92,7 @@ arithmetic wrapping
 
 # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
 # The mono palette and 16-bit masks are format data.
-fn bmp_encode_palette(src:bytes, edit dst, fmt big)
+fn encode_palette(src:bytes, edit dst, fmt big)
   let count
   if fmt == 10
     # Write every complete available entry before reporting a short palette.
@@ -103,30 +104,30 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     avail = min(avail, 1024)
     avail &= 0xfffffffffffffffc
     if !big
-      invoke bmp_palette_le(src[0,avail], dst[54,avail], count) ?
+      invoke bmp_palette_le src[0,avail] dst[54,avail] count ?
       goto complete
-    invoke bmp_palette_be(src[0,avail], dst[54,avail], count) ?
+    invoke bmp_palette_be src[0,avail] dst[54,avail] count ?
     complete:
     guard avail == 1024
     return
   n = fmt
-  invoke bmp_entries(n) ?
+  n = bmp_entries[n]
   i, offset = 0, 54
   while i < n
     if fmt != 2
       guard fmt != 4 else rgb444
       guard fmt != 11 else mono
-      color = bmp_systematic(fmt, i)?
+      color = systematic(fmt, i)?
       goto store
-    select.eq(color, i, 0, 0xf800, 0x001f)
-    select.eq(color, i, 1, 0x07e0, color)
+    select.eq color i 0 0xf800 0x001f
+    select.eq color i 1 0x07e0 color
     goto store
     rgb444:
-    select.eq(color, i, 0, 0x0f00, 0x000f)
-    select.eq(color, i, 1, 0x00f0, color)
+    select.eq color i 0 0x0f00 0x000f
+    select.eq color i 1 0x00f0 color
     goto store
     mono:
-    select.eq(color, i, 0, 0, 0xffffff)
+    select.eq color i 0 0 0xffffff
     store:
     dst.u32le[offset] = color
     drop(color)
@@ -135,12 +136,12 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
-fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
+fn encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
   first = origin + ((height - 1) * pitch)
   pitch = 0 - pitch
   left = prefix.len
   right = suffix.len
-  byte_rows_readable(first, left, suffix_at, right, row, height, pitch)?
+  byte_rows_readable first left suffix_at right row height pitch?
   guard row <= stride
   rows = dst.len / stride
   guard height <= rows
@@ -149,13 +150,13 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   count = byte_copy_rows(prefix, suffix, edit dst, first, pitch, row, height, suffix_at)?
   return
   init:
-  y, pos = 0, 0
+  pos = y = 0
   while y < height
     if first < left
-      invoke byte_copy_bulk(prefix[first,row], dst[pos,row], count) ?
+      invoke byte_copy_bulk prefix[first,row] dst[pos,row] count ?
       goto copied
     at = first - suffix_at
-    invoke byte_copy_bulk(suffix[at,row], dst[pos,row], count) ?
+    invoke byte_copy_bulk suffix[at,row] dst[pos,row] count ?
     copied:
     drop(count)
     end = pos + row
@@ -172,11 +173,10 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
     guard pad <= 3 else wider
     if pad != 1
       dst.u16le[end] = 0
-    at = pos + stride - 1
-    dst[at] = 0
+    dst[pos + stride - 1] = 0
     goto next
     wider:
-    invoke byte_fill(dst, end, pad, 0) ?
+    invoke byte_fill dst end pad 0 ?
     next:
     first += pitch
     pos += stride

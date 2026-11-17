@@ -309,8 +309,14 @@ mutual
       let r ← resultPlace dest
       match base with
       | .name t =>
-        let (root,carrier) ← viewRoot t
-        emit s [carrier ++ ".load",r,root,← word idx,"?"]
+        if (← placeType t.text).isNone && (← get).tables.contains t.text then
+          let index ← word idx
+          -- An out-of-range lookup preserves the index. Other destinations publish on success.
+          if index == r then emit s ["call",t.text,r,"?"]
+          else emit s ["call",t.text,index,"=>",r,"?"]
+        else
+          let (root,carrier) ← viewRoot t
+          emit s [carrier ++ ".load",r,root,← word idx,"?"]
       | .field (.name t) format =>
         let (root,carrier) ← viewRoot t
         unless carrier == "bytes" do problem format "packed layouts require a byte view"
@@ -374,6 +380,7 @@ mutual
             if (← get).calls.contains target then
               let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
               return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
+      let t := {t with text := ← callTarget t.text}
       if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← get).calls.contains t.text then
         let operands ← args.mapM fun arg => word arg
         let r ← resultPlace dest
@@ -427,6 +434,7 @@ mutual
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
   partial def callResults (t : Token) (args : Array Expr) (callee : Callable) (refusal : List String := []) : Compile (Array String) := do
+    let t := {t with text := ← callTarget t.text}
     let formals := callee.frame.formals
     let inputs := formals.filter (·.live)
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
@@ -777,7 +785,31 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     discard take
     let index ← name
     expect "in"
-    let lower ← operand
+    let source ← syntaxP Surface.expression
+    if let some (table,rowIndex) := (match source with
+        | .index (.field (.name t) field) _ row => if field.text == "rows" then some (t,row) else none
+        | _ => none) then
+      if (← placeType table.text).isSome then problem table "expected an immutable table"
+      let some (some offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
+      let row ← expressionValue rowIndex
+      let i ← freshWord
+      let end_ ← freshWord
+      emit s ["set",i,row]; emit s ["call",offsets,i,"?"]
+      emit s ["add",end_,row,"1"]; emit s ["call",offsets,end_,"?"]
+      withScope do
+        let value ← declare index "word"
+        let head ← freshLabel
+        let stop ← freshLabel
+        let advance ← freshLabel
+        mark s head; emit s ["lt",i,end_,"else",stop]
+        emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
+        let outer := (← get).loopTargets
+        modify fun st => {st with loopTargets := (stop,advance)::outer}
+        block
+        modify fun st => {st with loopTargets := outer}
+        mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
+      return true
+    let lower ← expressionValue source
     let indexed ← accept ".."
     let upper ← freshWord
     let span ← if indexed then do expressionInto upper; pure false else do

@@ -15,7 +15,9 @@ places src:bytes
 
 # Position points to the next physical byte. An entropy FF consumes its
 # stuffed zero; a real marker may only be taken between complete intervals.
-fn jpeg_bit(src, edit pos byte left bit)
+namespace jpeg
+
+fn bit(src, edit pos byte left bit)
   guard left == 0 else take
   read src[edit pos] u8(byte)
   left = 8
@@ -24,10 +26,9 @@ fn jpeg_bit(src, edit pos byte left bit)
   pos +%= 1
   take:
   left -%= 1
-  bit = byte >>% left
-  bit &= 1
+  bit = byte >>% left & 1
 
-fn jpeg_align(byte, edit left)
+fn align(byte, edit left)
   mask = (Word(1) << (left & 63)) -% 1
   if (byte & mask) != mask
     fail
@@ -36,7 +37,7 @@ fn jpeg_align(byte, edit left)
 
 arithmetic wrapping
 
-fn jpeg_marker(src, edit pos tag)
+fn marker(src, edit pos tag)
   tag = src[pos]
   guard tag == 255
   repeat
@@ -48,15 +49,14 @@ fn jpeg_marker(src, edit pos tag)
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
-fn jpeg_huff(src, table, edit pos byte left symbol)
-  static for field in [length, code, first, bit, count]
-    field = 0
+fn huff(src, table, edit pos byte left symbol)
+  count = bit = first = code = length = 0
   symbols = 16
   level:
-  jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+  bit(src, edit pos, edit byte, edit left, edit bit)?
   code <<= 1
   code += bit
-  jpeg_table_byte(src, table, length, edit count)?
+  table_byte(src, table, length, edit count)?
   delta = code - first
   if delta >= count
     symbols += count
@@ -66,15 +66,15 @@ fn jpeg_huff(src, table, edit pos byte left symbol)
     guard length < 16
     goto level
   at = symbols + delta
-  jpeg_table_byte(src, table, at, edit symbol)?
+  table_byte(src, table, at, edit symbol)?
 
 arithmetic checked
 
-fn jpeg_extend(src, width, edit pos byte left value)
-  count, bit, value = 0, 0, 0
+fn extend(src, width, edit pos byte left value)
+  value = bit = count = 0
   guard width != 0 else done
   repeat
-    jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+    bit(src, edit pos, edit byte, edit left, edit bit)?
     value <<%= 1
     value +%= bit
     count +%= 1
@@ -86,42 +86,40 @@ fn jpeg_extend(src, width, edit pos byte left value)
   value -%= threshold
   done:
 
-fn jpeg_coefficient(src, table k, edit value, edit block:owner)
+fn coefficient(src, table k, edit value, edit block:owner)
   at = table -% 1
   if src[at] < 16
     at = table +% k
     quant = src[at]
     goto store
-  at = k <<% 1
-  at +%= table
+  at = (k <<% 1) +% table
   quant = src.u16be[at]
   store:
   value *%= quant
-  natural = k
-  invoke jpeg_zigzag(natural) ?
+  natural = jpeg_zigzag[k]
   block[natural] = value
 
-fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)
-  zero, k = 0, 0
+fn block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)
+  k = zero = 0
   repeat
     block[k] = zero
     k +%= 1
   until k >= 64
-  symbol, value = 0, 0
-  jpeg_huff(src, dc, edit pos, edit byte, edit left, edit symbol)?
+  value = symbol = 0
+  huff(src, dc, edit pos, edit byte, edit left, edit symbol)?
   limit = precision +% 3
   guard symbol <= limit
-  jpeg_extend(src, symbol, edit pos, edit byte, edit left, edit value)?
+  extend(src, symbol, edit pos, edit byte, edit left, edit value)?
   predictor +%= value
   magnitude = 1 <<% limit
   bound = predictor +% magnitude
   magnitude <<%= 1
   guard bound < magnitude
   k, value = 0, predictor
-  jpeg_coefficient(src, quant, k, edit value, edit block)?
+  coefficient(src, quant, k, edit value, edit block)?
   nonzero, k = 0, 1
   repeat
-    jpeg_huff(src, ac, edit pos, edit byte, edit left, edit symbol)?
+    huff(src, ac, edit pos, edit byte, edit left, edit symbol)?
     guard symbol != 0 else done
     if symbol == 240
       k +%= 16
@@ -130,12 +128,11 @@ fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit blo
     run = symbol >> 4
     width = symbol & 15
     guard width
-    limit = precision +% 2
-    guard width <= limit
+    guard width <= precision +% 2
     k +%= run
     guard k < 64
-    jpeg_extend(src, width, edit pos, edit byte, edit left, edit value)?
-    jpeg_coefficient(src, quant, k, edit value, edit block)?
+    extend(src, width, edit pos, edit byte, edit left, edit value)?
+    coefficient(src, quant, k, edit value, edit block)?
     nonzero = 1
     k +%= 1
     next:

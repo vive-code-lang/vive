@@ -7,25 +7,26 @@ places: word
 signature av_signature(a b c d) -> n den
 arithmetic wrapping
 
-fn av_mul_q: av_signature
+namespace av
+
+fn mul_q: av_signature
   let exact
   num = a * c
   prod = b * d
   max = 2147483647
-  n, den, exact = av_reduce(num, prod, max)?
+  n, den, exact = reduce(num, prod, max)?
 
-fn av_div_q(a b c d) -> n den
-  n, den = av_mul_q(a, b, d, c)?
+fn div_q(a b c d) -> n den
+  n, den = mul_q(a, b, d, c)?
 
-fn av_add_q: av_signature
+fn add_q: av_signature
   let exact
-  num = a * d
-  num += c * b
+  num = a * d + (c * b)
   prod = b * d
   max = 2147483647
-  n, den, exact = av_reduce(num, prod, max)?
+  n, den, exact = reduce(num, prod, max)?
 
-fn av_sub_q(a b c d) -> n den
+fn sub_q(a b c d) -> n den
   neg = 0 - c << 32
-  sar(neg, neg, 32, 64)
-  n, den = av_add_q(a, b, neg, d)?
+  sar neg neg 32 64
+  n, den = add_q(a, b, neg, d)?

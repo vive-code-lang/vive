@@ -10,7 +10,7 @@ private fn reorder_prefix(src:bytes) -> bits
   if try bytes.read(bits, src, 0, u64be)
     return
   pos = 0
-  bsf_read_padded(src, pos, 56, tail)?
+  bsf_read_padded src pos 56 tail?
   bits = tail << 8
 
 private fn reorder_take(edit bits, width, edit target)
@@ -19,33 +19,34 @@ private fn reorder_take(edit bits, width, edit target)
 
 # At most 52 uncompressed-header bits determine reference and display order.
 # A short packet is zero-padded once, using only its declared bytes.
-fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh reason detail
+namespace vp9_reorder
+
+fn header(src:bytes) -> profile existing slot inter shown refresh reason detail
   guard src.len <= 268435391
   bits = reorder_prefix(src)?
-  static for field in [v, low, high, resilient, p, show_old, at, kind, visible, flags, why, bad]
-    field = 0
-  invoke reorder_take(bits, 2, v) ?
+  bad = why = flags = visible = kind = at = show_old = p = resilient = high = low = v = 0
+  invoke reorder_take bits 2 v ?
   if v != 2
     why, bad = 1, v
     goto publish
   static for field in [low, high]
-    invoke reorder_take(bits, 1, field) ?
+    invoke reorder_take bits 1 field ?
   high <<= 1
   p = high | low
   guard p == 3 else presentation
-  invoke reorder_take(bits, 1, v) ?
+  invoke reorder_take bits 1 v ?
   guard v != 0 else presentation
   why = 2
   goto publish
   presentation:
-  invoke reorder_take(bits, 1, show_old) ?
+  invoke reorder_take bits 1 show_old ?
   if show_old != 0
-    invoke reorder_take(bits, 3, at) ?
+    invoke reorder_take bits 3 at ?
     goto publish
   static for item in [kind, visible, resilient]
-    invoke reorder_take(bits, 1, item) ?
+    invoke reorder_take bits 1 item ?
   if kind == 0
-    invoke reorder_take(bits, 24, v) ?
+    invoke reorder_take bits 24 v ?
     guard v == 0x498342 else bad_sync
     flags = 255
     goto publish
@@ -54,16 +55,16 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
     goto publish
   intra = 0
   if visible == 0
-    invoke reorder_take(bits, 1, intra) ?
+    invoke reorder_take bits 1 intra ?
   if resilient == 0
     bits <<= 2
   guard intra != 0 else read_flags
-  invoke reorder_take(bits, 24, v) ?
+  invoke reorder_take bits 24 v ?
   guard v == 0x498342 else bad_sync
   guard p != 0 else read_flags
   if 2 <= p
     bits <<= 1
-  invoke reorder_take(bits, 3, v) ?
+  invoke reorder_take bits 3 v ?
   low = p & 1
   if v == 7
     guard low != 0 else read_flags
@@ -73,28 +74,26 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
   guard low != 0 else read_flags
   bits <<= 3
   read_flags:
-  invoke reorder_take(bits, 8, flags) ?
+  invoke reorder_take bits 8 flags ?
   publish:
   return p, show_old, at, kind, visible, flags, why, bad
 
 # Encode the two-byte show-existing frame for a previously retained slot.
-fn vp9_reorder_show(dst:mutbytes, profile slot)
+fn show(dst:mutbytes, profile slot)
   guard profile <= 3, slot <= 7
-  low = (profile & 1) << 13
-  high = (profile & 2) << 11
-  out = low | high | 0x8000
+  out = (profile & 1) << 13 | (profile & 2) << 11 | 0x8000
   bits = slot | 8
-  select.eq(low, profile, 3, 7, 8)
+  select.eq low profile 3 7 8
   bits <<= low
   out |= bits
   dst.u16be[0] = out
 
 # A raw input packet may not carry a VP9 superframe marker. FFmpeg maps the
 # empty and superframe cases to its two distinct public errors before allocation.
-fn vp9_reorder_input(packet:bytes) -> kind
+fn input(packet:bytes) -> kind
   size = packet.len
   if size == 0
     return 1
   marker = packet[size - 1]
   marker &= 0xe0
-  select.eq(kind, marker, 0xc0, 2, 0)
+  select.eq kind marker 0xc0 2 0

@@ -4,24 +4,25 @@ import ./select.vive
 places: word
 
 # Return the next sequence or metadata OBU, preserving their order.
-fn av1_config_next(input:bytes, seen) -> end begin payload_at payload_bytes sequence
+namespace av1
+
+fn config_next(input:bytes, seen) -> end begin payload_at payload_bytes sequence
   let kind
-  select.eq(forbidden, seen, 0, 0, 0x2)
-  end, begin, payload_at, payload_bytes, kind = av1_select_config_obu(input, 0x22, forbidden)?
+  select.eq forbidden seen 0 0 0x2
+  end, begin, payload_at, payload_bytes, kind = select_config_obu(input, 0x22, forbidden)?
   sequence = kind == 1
 
 arithmetic wrapping
 
 # Pack fields supplied by the checked sequence reader into an AV1CodecConfigurationRecord.
-fn av1_config_header(profile level tier depth mono chroma_x chroma_y position) -> header
+fn config_header(profile level tier depth mono chroma_x chroma_y position) -> header
   syntax = (profile << 5 | level) << 16
   flags = tier << 7
-  select.lt(bit, 8, depth, 0x40, 0)
+  select.lt bit 8 depth 0x40 0
   flags |= bit
-  select.eq(bit, depth, 12, 0x20, 0)
+  select.eq bit depth 12 0x20 0
   static for (source, offset) in [(mono, 4), (chroma_x, 3), (chroma_y, 2)]
     flags |= bit
     bit = source << offset
-  flags = (flags | bit | position) << 8
-  syntax |= flags
+  syntax |= (flags | bit | position) << 8
   header = syntax | 0x81000000

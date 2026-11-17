@@ -10,7 +10,9 @@ places dst:mutbytes
 arithmetic wrapping
 
 # Fixed-block frame numbers use FLAC's canonical one- through six-byte coding.
-private fn enc_number_size(number) -> size
+namespace enc
+
+private fn number_size(number) -> size
   if number < 128
     return 1
   n, limit = 2, 2048
@@ -19,9 +21,9 @@ private fn enc_number_size(number) -> size
     n += 1
   size = n
 
-private fn enc_number(edit dst, edit at, number width)
+private fn number(edit dst, edit at, number width)
   if width == 1
-    bytes.store(dst, at, number) ?
+    bytes.store dst at number ?
     at += 1
     return
   left = width - 1
@@ -31,21 +33,21 @@ private fn enc_number(edit dst, edit at, number width)
   prefix &= 255
   octet = number >> shift
   octet ^= prefix
-  bytes.store(dst, at, octet) ?
+  bytes.store dst at octet ?
   repeat
     at += 1
     shift -= 6
     octet = number >> shift
     octet &= 63
     octet += 128
-    bytes.store(dst, at, octet) ?
+    bytes.store dst at octet ?
     left -= 1
   until !left
   at += 1
 
 # Use the short codes for common media rates. Other representable rates carry
 # their value explicitly; rates outside those fields are inherited from STREAMINFO.
-private fn enc_rate(rate) -> code width payload
+private fn rate(rate) -> code width payload
   if rate == 44100
     code = 9
     goto known
@@ -55,17 +57,17 @@ private fn enc_rate(rate) -> code width payload
   if rate == 96000
     code = 11
     known:
-    width, payload = 0, 0
+    payload = width = 0
     return
   unit = 1000
-  divmod(q, r, rate, unit) ?
+  divmod q r rate unit ?
   guard r == 0, q <= 255 else hz
   return 12, 1, q
   hz:
   if rate <= 65535
     return 13, 2, rate
   unit = 10
-  divmod(q, r, rate, unit) ?
+  divmod q r rate unit ?
   guard r == 0, q <= 65535 else inherit
   return 14, 2, q
   inherit:
@@ -74,14 +76,14 @@ private fn enc_rate(rate) -> code width payload
 
 arithmetic checked
 
-private fn enc_extra(edit dst, edit at, width value)
+private fn extra(edit dst, edit at, width value)
   if width != 0
     if width == 2
       high = value >> 8
-      bytes.store(dst, at, high) ?
+      bytes.store dst at high ?
       at +%= 1
     low = value & 255
-    bytes.store(dst, at, low) ?
+    bytes.store dst at low ?
     at +%= 1
 
 # Low header nibble (including the zero reserved bit) by PCM byte width.
@@ -89,29 +91,31 @@ private table enc_depth_nibble u8
   0 2 8 12 14
 end
 
-private fn enc_header(edit dst, count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode)
-  bytes.store(dst, 0, 255) ?
-  bytes.store(dst, 1, 248) ?
+private fn header(edit dst, count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode)
+  bytes.store dst 0 255 ?
+  bytes.store dst 1 248 ?
   octet = blockWidth +% 5
   octet <<%= 4
   octet +%= rateCode
-  bytes.store(dst, 2, octet) ?
+  bytes.store dst 2 octet ?
   octet = assignment <<% 4
   octet +%= depthCode
-  bytes.store(dst, 3, octet) ?
+  bytes.store dst 3 octet ?
   at = 4
-  enc_number(.., numberWidth) ?
+  number .. numberWidth ?
   extra = count -% 1
-  enc_extra(.., blockWidth, extra) ?
-  enc_extra(.., rateWidth, rateArg) ?
+  extra .. blockWidth extra ?
+  extra .. rateWidth rateArg ?
   start = 0
-  flac_crc8(dst, start, at, crc)?
-  bytes.store(dst, at, crc) ?
+  flac_crc8 dst start at crc?
+  bytes.store dst at crc ?
 
 # Encode one independently decodable frame. The returned extents describe
 # packed signed little-endian PCM consumed and FLAC bytes produced. Preflight
 # every subframe before writing the first destination byte. No heap is needed.
-fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requested) -> pcmBytes frameBytes
+namespace flac_encode
+
+fn frame_mode(pcm, edit dst, channels rate bps count number requested) -> pcmBytes frameBytes
   let kindA riceA lowA bitsA
   let low bits
   let rateCode rateWidth rateArg numberWidth
@@ -123,14 +127,13 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   widthA = unit <<% 3
   guard bps == widthA
   depthCode = unit
-  invoke enc_depth_nibble(depthCode) ?
+  invoke enc_depth_nibble depthCode ?
   stride = channels *% unit
   needed = count *% stride
-  n = pcm.len
-  guard needed <= n
-  enc_number_size(number, numberWidth)?
-  enc_rate(rate, rateCode, rateWidth, rateArg)?
-  select.le(blockWidth, count, 256, 1, 2)
+  guard needed <= pcm.len
+  enc_number_size number numberWidth?
+  enc_rate rate rateCode rateWidth rateArg?
+  select.le blockWidth count 256 1 2
   header = numberWidth +% 5 +% blockWidth +% rateWidth
   if requested == 0
     guard channels <= 2 -> pair, many
@@ -148,30 +151,29 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   modeA = 8
   widthA = bps +% 1
   plan_pair:
-  flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA)?
-  flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB)?
+  plan pcm stride modeA unit count widthA kindA riceA lowA bitsA?
+  plan pcm stride modeB unit count widthB kindB riceB lowB bitsB?
   goto measured
   pair:
   modeA, widthA = 0, bps
-  flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA)?
+  plan pcm stride modeA unit count widthA kindA riceA lowA bitsA?
   modeB, widthB = 1, bps
-  static for field in [kindB, riceB, bitsB, lowB, assignment]
-    field = 0
+  assignment = lowB = bitsB = riceB = kindB = 0
   guard channels != 1 else measured
-  flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+  plan pcm stride modeB unit count widthB .. low bits ?
   kindB, riceB, bitsB, lowB = kind, rice, bits, low
   drop low, kind, rice, bits
   modeB = 8
   widthB = bps +% 1
-  flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+  plan pcm stride modeB unit count widthB .. low bits ?
   # Choose from the intervals when they are disjoint. The original tie
   # rule keeps the independent right channel on equal exact sizes.
   if bits >= lowB
     guard bitsB > low else independent
     rightMode, rightWidth = 1, bps
-    invoke flac_encode_resolve(pcm, stride, rightMode, unit, count, rightWidth, kindB, riceB, lowB, bitsB) ?
+    invoke resolve pcm stride rightMode unit count rightWidth kindB riceB lowB bitsB ?
     guard bitsB > low else independent
-    flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+    resolve pcm stride modeB unit count widthB .. low bits ?
     guard bits < bitsB else independent
   assignment, kindB, riceB, bitsB, lowB = 8, kind, rice, bits, low
   goto measured
@@ -190,25 +192,25 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
     # destination must accommodate the true count, including final padding.
     guard tried == 0
     tried = 1
-    invoke flac_encode_resolve(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA) ?
+    invoke resolve pcm stride modeA unit count widthA kindA riceA lowA bitsA ?
     guard channels != 1 else preflight
-    invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB) ?
+    invoke resolve pcm stride modeB unit count widthB kindB riceB lowB bitsB ?
     goto preflight
-  enc_header(..) ?
-  flac_encode_subframe(pcm, .., modeA, unit, count, widthA, kindA, riceA) ?
+  enc_header .. ?
+  subframe pcm .. modeA unit count widthA kindA riceA ?
   guard channels != 1 else finish
-  flac_encode_subframe(pcm, .., modeB, unit, count, widthB, kindB, riceB) ?
+  subframe pcm .. modeB unit count widthB kindB riceB ?
   goto finish
   many:
   # Keep each selected kind and Rice parameter in one of eight slots within
   # two scalar words. Interleaved input is read directly; no plane is copied.
   assignment = channels -% 1
-  modeA, kinds, rices = 0, 0, 0
+  rices = kinds = modeA = 0
   pos = header <<% 3
   total = pos
   repeat
     static for field in [flac_encode_plan, flac_encode_resolve]
-      invoke field(pcm, stride, modeA, unit, count, bps, kind, rice, low, bits) ?
+      invoke field pcm stride modeA unit count bps kind rice low bits ?
     total +%= bits
     shift = modeA *% 4
     value = kind <<% shift
@@ -221,14 +223,13 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   until modeA >= channels
   footer = total +% 7 >> 3
   total = footer +% 2
-  n = dst.len
-  guard total <= n
-  enc_header(..) ?
+  guard total <= dst.len
+  enc_header .. ?
   modeA = 0
   repeat
     kind = kinds & 15
     rice = rices & 31
-    flac_encode_subframe(pcm, .., modeA, unit, count, bps, kind, rice) ?
+    subframe pcm .. modeA unit count bps kind rice ?
     drop kind, rice
     kinds >>= 4
     rices >>= 5
@@ -237,23 +238,23 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   finish:
   pad = 0 -% pos & 7
   zero = 0
-  bits_write(.., pad, zero) ?
+  bits_write .. pad zero ?
   footer = pos >> 3
   total = footer +% 2
   start = 0
-  flac_crc16(dst, start, footer, zero, crc)?
+  flac_crc16 dst start footer zero crc?
   n, pad = footer, 2
-  invoke enc_extra(dst, n, pad, crc) ?
+  invoke enc_extra dst n pad crc ?
   return needed, total
 
 # Default compression chooses independent channels, or left/side for stereo
 # when that representation is smaller. Explicit stereo assignments use the
 # same planner, and produce all four RFC stereo layouts.
-fn flac_encode_frame_bits(pcm, edit dst, channels rate bps count number) -> pcmBytes frameBytes
+fn frame_bits(pcm, edit dst, channels rate bps count number) -> pcmBytes frameBytes
   requested = 0
-  pcmBytes, frameBytes = flac_encode_frame_mode(pcm, edit dst, channels, rate, bps, count, number, requested)?
+  pcmBytes, frameBytes = frame_mode(pcm, edit dst, channels, rate, bps, count, number, requested)?
 
 # The registered PCM16 profile uses this entry with the same named results.
-fn flac_encode_frame(pcm, edit dst, channels rate count number) -> pcmBytes frameBytes
+fn frame(pcm, edit dst, channels rate count number) -> pcmBytes frameBytes
   bps = 16
-  pcmBytes, frameBytes = flac_encode_frame_bits(pcm, edit dst, channels, rate, bps, count, number)?
+  pcmBytes, frameBytes = frame_bits(pcm, edit dst, channels, rate, bps, count, number)?

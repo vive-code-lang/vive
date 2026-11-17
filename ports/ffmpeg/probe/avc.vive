@@ -10,43 +10,41 @@ places: word
 places src:bytes
 
 signature avc_signature(src, edit pos, limit, edit out)
-private fn avc_flag: avc_signature
+namespace avc
+
+private fn flag: avc_signature
   one = 1
   bit = h264_field(src, edit pos, limit, one)?
   out = bit
 
-private fn avc_ue: avc_signature
+private fn ue: avc_signature
   v = h264_code_num(src, edit pos, limit)?
   out = v
 
 # A signed Exp-Golomb value advances the same cursor as an unsigned field.
-private fn avc_skip_codes(src, edit pos, limit, edit count)
+private fn skip_codes(src, edit pos, limit, edit count)
   v = 0
   while count
-    avc_ue(src, edit pos, limit, edit v)?
+    ue(src, edit pos, limit, edit v)?
     count -%= 1
 
-private fn avc_scaling(src, edit pos, limit lists)
-  i, flag, raw = 0, 0, 0
+private fn scaling(src, edit pos, limit lists)
+  raw = flag = i = 0
   while i != lists
-    avc_flag(src, edit pos, limit, edit flag)?
+    flag(src, edit pos, limit, edit flag)?
     guard flag != 0 else advance
-    select.lt(count, i, 6, 16, 64)
-    last, next = 8, 8
+    select.lt count i 6 16 64
+    next = last = 8
     entry:
     guard count == 0 -> advance, delta
     new_delta:
-    avc_ue(src, edit pos, limit, edit raw)?
+    ue(src, edit pos, limit, edit raw)?
     guard raw <= 256
     if raw == 255
       fail
     sign = raw & 1
     raw >>= 1
-    if !sign
-      next = last -% raw
-      goto mask
-    next = last +% raw +% 1
-    mask:
+    next = if !sign then last -% raw else last +% raw +% 1
     next &= 255
     guard next != 0 else step
     last = next
@@ -61,40 +59,40 @@ private fn avc_scaling(src, edit pos, limit lists)
 arithmetic wrapping
 
 # Prefix shared by all high profiles supported by the admitted AVC record.
-private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
+private fn depth(src, edit pos, limit profile, edit chroma depth)
   chroma, depth = 1, 8
   guard !(profile in [100, 110, 122, 244, 44, 83]) else extended
   guard !(profile in [86, 118]) else extended
   guard profile == 128 else done
   extended:
-  avc_ue(src, edit pos, limit, edit chroma)?
+  ue(src, edit pos, limit, edit chroma)?
   guard chroma <= 3
   if chroma == 3
     flag = 0
-    avc_flag(src, edit pos, limit, edit flag)?
+    flag(src, edit pos, limit, edit flag)?
     guard flag == 0
-  high, other = 0, 0
+  other = high = 0
   static for field in [high, other]
-    avc_ue(src, edit pos, limit, edit field)?
+    ue(src, edit pos, limit, edit field)?
   guard high <= 6, high == other
   depth = high + 8
   pos += 1
   flag = 0
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else done
-  select.eq(lists, chroma, 3, 12, 8)
-  avc_scaling(src, edit pos, limit, lists)?
+  select.eq lists chroma 3 12 8
+  scaling(src, edit pos, limit, lists)?
   done:
 
-private fn avc_hrd(src, edit pos, limit)
+private fn hrd(src, edit pos, limit)
   count = 0
-  avc_ue(src, edit pos, limit, edit count)?
+  ue(src, edit pos, limit, edit count)?
   guard count < 32
   count += 1
   pos += 8
   while count
     two = 2
-    avc_skip_codes(src, edit pos, limit, edit two)?
+    skip_codes(src, edit pos, limit, edit two)?
     pos += 1
     count -= 1
   pos += 20
@@ -102,115 +100,114 @@ private fn avc_hrd(src, edit pos, limit)
 
 # VUI bitstream restrictions state exactly how many reordered pictures a
 # parser buffers. A baseline sequence admits no B slices even without VUI.
-private fn avc_vui(src, edit pos, limit profile, edit reorder)
-  flag, data, reorder = 0, 0, 0
-  avc_flag(src, edit pos, limit, edit flag)?
+private fn vui(src, edit pos, limit profile, edit reorder)
+  reorder = data = flag = 0
+  flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else no_restriction
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else overscan
   n = 8
   count = h264_field(src, edit pos, limit, n)?
   guard count == 255 else overscan
   pos += 32
   overscan:
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   if flag != 0
     pos += 1
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else chroma
   pos += 4
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else chroma
   pos += 24
   chroma:
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   if flag != 0
     n = 2
-    avc_skip_codes(src, edit pos, limit, edit n)?
-  avc_flag(src, edit pos, limit, edit flag)?
+    skip_codes(src, edit pos, limit, edit n)?
+  flag(src, edit pos, limit, edit flag)?
   if flag != 0
     pos += 65
   hrd = 0
-  avc_flag(src, edit pos, limit, edit hrd)?
+  flag(src, edit pos, limit, edit hrd)?
   if hrd != 0
-    avc_hrd(src, edit pos, limit)?
+    hrd(src, edit pos, limit)?
   second = 0
-  avc_flag(src, edit pos, limit, edit second)?
+  flag(src, edit pos, limit, edit second)?
   if second != 0
-    avc_hrd(src, edit pos, limit)?
+    hrd(src, edit pos, limit)?
   hrd += second
   if hrd != 0
     pos += 1
   pos += 1
-  avc_flag(src, edit pos, limit, edit flag)?
+  flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else no_restriction
   pos += 1
   n = 4
-  avc_skip_codes(src, edit pos, limit, edit n)?
-  avc_ue(src, edit pos, limit, edit reorder)?
+  skip_codes(src, edit pos, limit, edit n)?
+  ue(src, edit pos, limit, edit reorder)?
   dpb = 0
-  avc_ue(src, edit pos, limit, edit dpb)?
+  ue(src, edit pos, limit, edit dpb)?
   guard reorder <= dpb, dpb <= 16
   return
   no_restriction:
   guard profile == 66
 
-private fn avc_sequence(src, profile, edit chroma depth reorder width height)
-  min, trim = 1, 1
+private fn sequence(src, profile, edit chroma depth reorder width height)
+  trim = min = 1
   limit = h264_nal_bits(src, min, trim)?
   pos = 32
-  h264_bit_window(src, pos, limit)?
+  h264_bit_window src pos limit?
   ignored = 0
-  avc_ue(src, edit pos, limit, edit ignored)?
+  ue(src, edit pos, limit, edit ignored)?
   guard ignored <= 31
-  avc_depth(src, edit pos, limit, profile, edit chroma, edit depth)?
-  avc_ue(src, edit pos, limit, edit ignored)?
+  depth(src, edit pos, limit, profile, edit chroma, edit depth)?
+  ue(src, edit pos, limit, edit ignored)?
   guard ignored <= 12
   mode = 0
-  avc_ue(src, edit pos, limit, edit mode)?
+  ue(src, edit pos, limit, edit mode)?
   if mode == 0
-    avc_ue(src, edit pos, limit, edit ignored)?
+    ue(src, edit pos, limit, edit ignored)?
     guard ignored <= 12
     goto refs
   guard mode <= 2
   guard mode != 2 else refs
   pos += 1
   n = 2
-  avc_skip_codes(src, edit pos, limit, edit n)?
+  skip_codes(src, edit pos, limit, edit n)?
   count = 0
-  avc_ue(src, edit pos, limit, edit count)?
+  ue(src, edit pos, limit, edit count)?
   guard count <= 255
-  avc_skip_codes(src, edit pos, limit, edit count)?
+  skip_codes(src, edit pos, limit, edit count)?
   refs:
-  avc_ue(src, edit pos, limit, edit ignored)?
+  ue(src, edit pos, limit, edit ignored)?
   pos += 1
   static for field in [width, height]
-    avc_ue(src, edit pos, limit, edit field)?
+    ue(src, edit pos, limit, edit field)?
   guard width < 0x07ffffff, height < 0x03ffffff
   static for field in [width, height]
     field += 1
     field *= 16
   frame = 0
-  avc_flag(src, edit pos, limit, edit frame)?
+  flag(src, edit pos, limit, edit frame)?
   if frame == 0
     pos += 1
     height *= 2
   pos += 1
-  avc_flag(src, edit pos, limit, edit ignored)?
+  flag(src, edit pos, limit, edit ignored)?
   if ignored != 0
+    bottom = top = right = left = 0
     static for field in [left, right, top, bottom]
-      field = 0
-    static for field in [left, right, top, bottom]
-      avc_ue(src, edit pos, limit, edit field)?
+      ue(src, edit pos, limit, edit field)?
     if chroma != 1
       guard chroma == 2 -> horizontal, full
-    x, y = 2, 2
+    y = x = 2
     goto frame_unit
     horizontal:
     x, y = 2, 1
     goto frame_unit
     full:
-    x, y = 1, 1
+    y = x = 1
     frame_unit:
     if frame != 1
       y *= 2
@@ -228,23 +225,24 @@ private fn avc_sequence(src, profile, edit chroma depth reorder width height)
     top *= y
     guard top < height
     height -= top
-  avc_vui(src, edit pos, limit, profile, edit reorder)?
+  vui(src, edit pos, limit, profile, edit reorder)?
 
 # Use the first and only SPS in the admitted track. Refuse multiple parameter
 # sets until slice-to-SPS association is part of the probe.
+namespace
+
 fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level length depth chroma reorder width height
   n = src.len
   pos = 0
-  mkv_avc_private(src, pos, n)?
+  mkv_avc_private src pos n?
   count = src[5]
   count &= 31
   guard count == 1
   size = src.u16be[6]
   pos = size + 8
-  count = src[pos]
-  guard count == 1
+  guard src[pos] == 1
   pos, track = 8, 0
-  h264_nal_unpack(src[pos,size], rbsp, .., used) ?
+  h264_nal_unpack src[pos,size] rbsp .. used ?
   byte = rbsp[0]
   byte &= 31
   guard byte == 7
@@ -257,25 +255,24 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   len = src[4]
   len &= 3
   len += 1
-  static for field in [ch, bits, delay, w, h]
-    field = 0
-  invoke avc_sequence(rbsp[0,used], pf, ch, bits, delay, w, h) ?
+  h = w = delay = bits = ch = 0
+  invoke avc_sequence rbsp[0,used] pf ch bits delay w h ?
   profile, constraint, level, length, chroma, depth, reorder, width, height = pf, flags, lv, len, ch, bits, delay, w, h
 
 private fn avc_same(left right:bytes)
   a = left.len
-  b = right.len
-  guard a == b
+  guard a == right.len
   pos = 0
   while pos != a
     x = left[pos]
-    y = right[pos]
-    guard x == y
+    guard x == right[pos]
     pos += 1
 
 # One coded picture per packet. Repeated SPS/PPS must match the checked
 # decoder configuration. NAL lengths are validated before reading the header.
-fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
+namespace probe_avc
+
+fn packet(src extra:bytes, width physicalKey) -> key
   n = src.len
   sps = extra.u16be[6]
   ppsAt = sps + 8
@@ -324,11 +321,10 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
 
 # Matroska AVC supplies presentation timestamps. The demuxer determines DTS
 # from the earliest PTS in its decoder-delay window. Missing slots sort first.
-fn probe_avc_clock(queue:mutbytes, initial delay stamp) -> dts
+fn clock(queue:mutbytes, initial delay stamp) -> dts
   guard delay <= 16
   need = (delay + 1) * 8
-  n = queue.len
-  guard need <= n
+  guard need <= queue.len
   pos = 0
   if initial != 0
     while pos != need

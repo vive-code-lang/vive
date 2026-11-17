@@ -7,14 +7,16 @@ arithmetic wrapping
 
 # Find the first requested configuration OBU. An empty payload or a
 # forbidden kind is invalid. Exhaustion returns the input length in both positions.
-fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at payload_bytes tag
+namespace av1
+
+fn select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at payload_bytes tag
   let width lead body kind
   n = input.len
   pos = 0
   scan:
   if pos != n
     room = n - pos
-    av1_obu_header(input[pos,room], width, lead, body, kind, _, _)?
+    obu_header input[pos,room] width lead body kind _ _?
     flag = 1 << kind
     if kinds & flag == 0
       pos += width
@@ -28,5 +30,5 @@ fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at p
     return
   return n, n, n, 0, 0
 
-fn av1_sequence_unit(input:bytes) -> payload_at payload_bytes
-  av1_select_config_obu(input, 0x2, 0, _, _, .., _) ?
+fn sequence_unit(input:bytes) -> payload_at payload_bytes
+  select_config_obu input 0x2 0 _ _ .. _ ?

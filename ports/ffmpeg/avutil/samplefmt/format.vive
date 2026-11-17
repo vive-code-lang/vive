@@ -9,19 +9,21 @@ end
 
 places: word
 
-fn sample_info(fmt) -> width planar alt
+namespace sample
+
+fn info(fmt) -> width planar alt
   entry = fmt
-  invoke sample_formats(entry) ?
+  entry = sample_formats[entry]
   width = entry & 15
   planar = entry >> 4 & 1
   alt = entry >> 8
 
-fn sample_alt(fmt requested) -> result
+fn alt(fmt requested) -> result
   let width planar alt
-  width, planar, alt = sample_info(fmt)?
-  select.eq(result, planar, requested, fmt, alt)
+  width, planar, alt = info(fmt)?
+  select.eq result planar requested fmt alt
 
-fn sample_name_offset(fmt) -> offset
+fn name_offset(fmt) -> offset
   if fmt >= 12
     fail
   return fmt * 5
@@ -29,7 +31,7 @@ fn sample_name_offset(fmt) -> offset
 
 arithmetic wrapping
 
-fn sample_find(names input:bytes) -> fmt
+fn find(names input:bytes) -> fmt
   n = input.len
   guard n < 5
   i = 0
@@ -39,11 +41,9 @@ fn sample_find(names input:bytes) -> fmt
   j = 0
   while j < n
     left = names[at + j]
-    right = input[j]
-    guard left == right else next
+    guard left == input[j] else next
     j += 1
-  left = names[at + n]
-  guard left == 0 else next
+  guard names[at + n] == 0 else next
   return i
   next:
   i += 1
@@ -54,16 +54,16 @@ private table sample_header u8
 end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
-fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
+fn format_text(names:bytes, dst:mutbytes, fmt) -> written
   size = dst.len
   guard size != 0 else no_write
   if fmt >= 0x8000000000000000
-    at, tens, ones = 0, 0, 0
+    ones = tens = at = 0
     goto prefix
-  sample_info(..) else no_write
+  info .. else no_write
   at = fmt * 5
   bits = width << 3
-  divmod(tens, ones, bits, 10) ?
+  divmod tens ones bits 10 ?
   tens += 48
   if tens == 48
     tens = 32
@@ -88,8 +88,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
     ch = 32
     goto store
     header:
-    ch = index
-    invoke sample_header(ch) ?
+    ch = sample_header[index]
     store:
     write dst[edit index] u8(ch)
   ch = 0
@@ -98,9 +97,9 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
   no_write:
   written = 0
 
-fn sample_layout(channels samples fmt align) -> line size planes
+fn layout(channels samples fmt align) -> line size planes
   let width planar alt
-  width, planar, alt = sample_info(fmt)?
+  width, planar, alt = info(fmt)?
   static for field in [channels, samples]
     guard field in 1..2147483648
   guard align <= 2147483647
@@ -115,21 +114,21 @@ fn sample_layout(channels samples fmt align) -> line size planes
   limit = limit / width
   product = channels * n
   guard product <= limit
-  select.eq(source, planar, 1, n, product)
+  select.eq source planar 1 n product
   source *= width
   mask = boundary - 1
   line = word_round_mask(source, mask)?
-  select.eq(planes, planar, 1, channels, 1)
+  select.eq planes planar 1 channels 1
   size = line * planes
 
 arithmetic checked
 
 # Table length is supplied by the native AVAudioData array's public ABI.
-fn sample_fill(slots:mutbytes, base planes line) -> filled
+fn fill(slots:mutbytes, base planes line) -> filled
   cap = slots.len
   cap >>= 3
   guard planes <= cap
-  select.eq(step, base, 0, 0, line)
+  select.eq step base 0 0 line
   i, address = 0, base
   while i < planes
     slots.u64le[i <<% 3] = address
@@ -139,9 +138,9 @@ fn sample_fill(slots:mutbytes, base planes line) -> filled
 
 # Used by the low-level copy/silence routines, including the stock zero-width
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
-fn sample_range(fmt channels offset count) -> planes block start bytes silence
+fn range(fmt channels offset count) -> planes block start bytes silence
   let planar alt
-  if try sample_info(..)
+  if try info(..)
     guard planar == 1 -> separate, packed
   width = 0
   packed:
@@ -149,7 +148,7 @@ fn sample_range(fmt channels offset count) -> planes block start bytes silence
   block = width *% channels
   goto range
   separate:
-  select.lt(planes, channels, 0x8000000000000000, channels, 0)
+  select.lt planes channels 0x8000000000000000 channels 0
   block = width
   range:
   start = offset *% block

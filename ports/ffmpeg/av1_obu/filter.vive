@@ -7,34 +7,34 @@ arithmetic wrapping
 
 # Skip excluded units and return the end and start of the next retained unit.
 # Equal positions mean the entire remaining input can be skipped.
-fn av1_obu_filter_next(input:bytes) -> total start
+namespace av1_obu
+
+fn filter_next(input:bytes) -> total start
   let width kind
   n = input.len
   pos = 0
   scan:
   if pos != n
     remaining = n - pos
-    av1_obu_header(input[pos,remaining], width, _, _, kind, _, _)?
-    excluded = 0x8184 >> kind & 1
-    if excluded != 0
+    header input[pos,remaining] width _ _ kind _ _?
+    if 0x8184 >> kind & 1 != 0
       pos += width
       drop width, kind
       goto scan
     start = pos
     total = pos + width
     return
-  start, total = n, n
+  total = start = n
 
 # MOV borrows when all retained units occupy one contiguous region.
-fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
+fn filter_plan(input:bytes) -> size offset fragmented
   let end lead
   n = input.len
-  static for field in [pos, length, first_at, gap_seen]
-    field = 0
+  gap_seen = first_at = length = pos = 0
   scan:
   guard pos != n else done
   remaining = n - pos
-  av1_obu_filter_next(input[pos,remaining], end, lead)?
+  filter_next input[pos,remaining] end lead?
   guard end != lead else done
   at = pos + lead
   if length == 0

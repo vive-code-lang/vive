@@ -11,20 +11,22 @@ places data:mutbytes
 
 arithmetic wrapping
 
-fn record_span_mut(data, val first count width) -> span
+namespace record
+
+fn span_mut(data, val first count width) -> span
   n = data.len
   guard first <= n, width != 0
   limit = (n - first) / width
   guard count <= limit
   base, size, stride = first, count, width
-  pack(span, base, size, stride)
+  pack span base size stride
 
-fn record_span_close(data, take span) ! span
-  unpack(span, ..)
+fn span_close(data, take span) ! span
+  unpack span ..
 
 # The two records are either identical or disjoint. Both indices are validated
 # before the first write and every byte, including native padding, is exchanged.
-private fn record_swap_bytes(data, edit a b left)
+private fn swap_bytes(data, edit a b left)
   while 8 <= left
     x = data.u64le[a]
     y = data.u64le[b]
@@ -44,30 +46,30 @@ private fn record_swap_bytes(data, edit a b left)
     b += 1
     goto tail
 
-private fn record_exchange(edit data, val base width i j)
+private fn exchange(edit data, val base width i j)
   a = i * width + base
   b = j * width + base
   left = width
-  record_swap_bytes(data, edit a, edit b, edit left)?
+  swap_bytes(data, edit a, edit b, edit left)?
 
-fn record_span_swap(edit data, edit span, val i j)
+fn span_swap(edit data, edit span, val i j)
   with edit span as ..
     guard i < count, j < count
     if i != j
-      record_exchange(..) ?
+      exchange .. ?
 
 # Row construction checks a whole window. Its byte offsets are relative to the
 # row, and its lifetime is tied to the caller's original descriptor.
-fn record_span_row(edit data, edit span, val i) -> row:bytes@data
-  lt(i, span.count) ?
-  set(width, span.width)
+fn span_row(edit data, edit span, val i) -> row:bytes@data
+  lt i span.count ?
+  set width span.width
   at = i * width
-  add(at, at, span.base)
-  bytes.window(row, data, at, width) ?
+  add at at span.base
+  bytes.window row data at width ?
 
-fn record_span_u32le(edit data, edit span, val i field) -> value
+fn span_u32le(edit data, edit span, val i field) -> value
   let row:bytes
-  record_span_row(..) ?
+  span_row .. ?
   value = row.u32le[field]
 
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).
@@ -78,36 +80,36 @@ private record RecordOrder anchored mutbytes base:word count:word width:word pro
 private record RecordCompare anchored mutbytes base:word count:word width:word progress:RecordProgress left:word right:word
 
 # Reverse only a strictly descending prefix. Equal rows never change order here.
-private fn record_reverse(edit data, val base width count)
+private fn reverse(edit data, val base width count)
   lo, hi = 0, count
   next:
   guard lo < hi else done
   hi -= 1
   guard lo < hi else done
-  record_exchange(edit data, base, width, lo, hi)?
+  exchange(edit data, base, width, lo, hi)?
   lo += 1
   goto next
   done:
 
-fn record_sort_begin(data, take span) -> order ! span
+fn sort_begin(data, take span) -> order ! span
   let progress:RecordProgress
-  unpack(span, ..)
+  unpack span ..
   limit, best, next, root, step = count, 0, 1, 0, 5
-  pack(progress, ..)
-  pack(order, ..)
+  pack progress ..
+  pack order ..
 
 arithmetic checked
 
-fn record_sort_probe(edit data, take order) -> compare ! order
+fn sort_probe(edit data, take order) -> compare ! order
   with move order as ..
-    unpack(progress, ..)
+    unpack progress ..
     if 5 <= step
       if next < count
         left = next -% 1
         right = next
         goto request
       guard step == 7 else complete
-      record_reverse(..) else pending
+      reverse .. else pending
       goto complete
     guard step == 0 else large
     insertion:
@@ -128,7 +130,7 @@ fn record_sort_probe(edit data, take order) -> compare ! order
       goto children
     guard limit > 1 else complete
     boundary = limit -% 1
-    record_exchange(.., 0, boundary) else pending
+    exchange .. 0 boundary else pending
     limit, root, step = boundary, 0, 2
     goto children
     sift:
@@ -146,29 +148,29 @@ fn record_sort_probe(edit data, take order) -> compare ! order
     parent:
     left, right = root, best
     request:
-    pack(progress, ..)
-    pack(compare, ..)
+    pack progress ..
+    pack compare ..
     return
     complete:
     step = 4
     pending:
-    pack(progress, ..)
+    pack progress ..
     fail
 
 # The caller can lend these exact windows to a noescape byte comparator.
-fn record_compare_windows(data, edit compare) -> a b size
+fn compare_windows(data, edit compare) -> a b size
   with edit compare as ..
     a = left *% width +% base
     b = right *% width +% base
     size = width
 
-fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
+fn sort_answer(edit data, take compare, val relation) -> order ! compare
   guard relation <= 2 else invalid
-  unpack(compare, ..)
-  unpack(progress, ..)
+  unpack compare ..
+  unpack progress ..
   if 5 <= step
     if step == 5
-      select.eq(step, relation, 2, 7, 6)
+      select.eq step relation 2 7 6
       goto extend_run
     if step == 6
       guard relation > 1 else extend_run
@@ -177,7 +179,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
       goto swap_neighbor
     guard relation != 2 else extend_run
     guard count <= 16 else start_heap
-    record_reverse(.., next) else refused
+    reverse .. next else refused
     root, step = next, 0
     goto ready
     extend_run:
@@ -193,45 +195,45 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
     root = next
     goto ready
     swap_neighbor:
-    record_exchange(.., left, right) else refused
+    exchange .. left right else refused
     root = left
     goto ready
   if step == 2
-    select.eq(best, relation, 0, right, left)
+    select.eq best relation 0 right left
     step = 3
     goto ready
   if relation != 0
     step = 1
     goto ready
-  record_exchange(.., left, right) else refused
+  exchange .. left right else refused
   root, step = right, 2
   ready:
-  pack(progress, ..)
-  pack(order, ..)
+  pack progress ..
+  pack order ..
   return
   refused:
-  pack(progress, ..)
-  pack(compare, ..)
+  pack progress ..
+  pack compare ..
   invalid:
   fail
 
 signature sort_signature(data, take order) -> span ! order
-fn record_sort_finish: sort_signature
+fn sort_finish: sort_signature
   let limit next root best step
   with move order as ..
-    unpack(progress, ..)
+    unpack progress ..
     if step == 4
-      pack(span, ..)
+      pack span ..
       return
-    pack(progress, ..)
+    pack progress ..
     fail
 
-fn record_sort_cancel: sort_signature
-  unpack(order, ..)
+fn sort_cancel: sort_signature
+  unpack order ..
   drop(progress)
-  pack(span, ..)
+  pack span ..
 
-fn record_sort_cancel_compare(data, take compare) -> span ! compare
-  unpack(compare, ..)
+fn sort_cancel_compare(data, take compare) -> span ! compare
+  unpack compare ..
   drop(progress)
-  pack(span, ..)
+  pack span ..

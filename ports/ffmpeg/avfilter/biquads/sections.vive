@@ -5,18 +5,20 @@ import real.vive
 places: word
 
 signature biquad_signature(s x a1 a2 b0 b1 b2, edit w1 w2) -> out
-fn biquad_dii: biquad_signature
+namespace biquad
+
+fn dii: biquad_signature
   p = biquad_mul(s, a1, w1)?
   head = biquad_add(s, x, p)?
   term = biquad_mul(s, a2, w2)?
   w = biquad_add(s, head, term)?
   drop head, term
-  head = biquad_product_sum(s, b0, w, b1, w1)?
+  head = product_sum(s, b0, w, b1, w1)?
   term = biquad_mul(s, b2, w2)?
   out = biquad_add(s, head, term)?
   w2, w1 = w1, w
 
-fn biquad_tdii: biquad_signature
+fn tdii: biquad_signature
   p = biquad_mul(s, b0, x)?
   y = biquad_add(s, p, w1)?
   drop(p)
@@ -25,12 +27,12 @@ fn biquad_tdii: biquad_signature
   drop(p)
   p = biquad_mul(s, a1, y)?
   first = biquad_add(s, q, p)?
-  second = biquad_product_sum(s, b2, x, a2, y)?
+  second = product_sum(s, b2, x, a2, y)?
   out, w1, w2 = y, first, second
 
 # The transposed direct form I feeds its updated input into both the dry
 # mix and the disabled path; its four histories are distinct.
-fn biquad_tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
+fn tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
   dry_value = biquad_add(s, x, h1)?
   p = biquad_mul(s, dry_value, a1)?
   t1 = biquad_add(s, p, h2)?
@@ -44,21 +46,21 @@ fn biquad_tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
   out = biquad_add(s, p, h3)?
   dry_input, h1, h2, h3, h4 = dry_value, t1, t2, t3, t4
 
-fn biquad_svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
+fn svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
   p = biquad_mul(s, b2, x)?
   y = biquad_add(s, p, h0)?
-  q = biquad_product_sum(s, b0, x, a1, h0)?
+  q = product_sum(s, b0, x, a1, h0)?
   first = biquad_add(s, q, h1)?
-  second = biquad_product_sum(s, b1, x, a2, h0)?
+  second = product_sum(s, b1, x, a2, h0)?
   out, h0, h1 = y, first, second
 
-fn biquad_lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
+fn lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
   p = biquad_mul(s, k1, h0)?
   t = biquad_sub(s, x, p)?
   q = biquad_mul(s, t, k1)?
   t1 = biquad_add(s, q, h0)?
   term = biquad_mul(s, t1, v2)?
-  biquad_add(s, 0, term, accum)?
+  biquad_add s 0 term accum?
   drop(p)
   p = biquad_mul(s, k0, h1)?
   t0 = biquad_sub(s, t, p)?
@@ -74,9 +76,9 @@ fn biquad_lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
   out = biquad_add(s, p, term)?
   h0, h1 = s1, t0
 
-fn biquad_zdf(s x a0 a1 a2 m0 m1 m2 factor, edit h0 h1) -> out
+fn zdf(s x a0 a1 a2 m0 m1 m2 factor, edit h0 h1) -> out
   v3 = biquad_sub(s, x, h1)?
-  v1 = biquad_product_sum(s, a0, h0, a1, v3)?
+  v1 = product_sum(s, a0, h0, a1, v3)?
   p = biquad_mul(s, a1, h0)?
   q = biquad_add(s, h1, p)?
   drop(p)
@@ -89,7 +91,7 @@ fn biquad_zdf(s x a0 a1 a2 m0 m1 m2 factor, edit h0 h1) -> out
   p = biquad_mul(s, factor, v2)?
   next1 = biquad_sub(s, p, h1)?
   drop(q)
-  q = biquad_product_sum(s, m0, x, m1, v1)?
+  q = product_sum(s, m0, x, m1, v1)?
   tail = biquad_mul(s, m2, v2)?
   out = biquad_add(s, q, tail)?
   h0, h1 = next0, next1

@@ -44,7 +44,7 @@ fn transpose_pack_row(src, edit dst, initialSrc initialDst n step unit)
         to += width
       return
   while count != 0
-    copy_wide(src, dst, at, to, unit)?
+    copy_wide src dst at to unit?
     count -= 1
     at += step
     to += unit

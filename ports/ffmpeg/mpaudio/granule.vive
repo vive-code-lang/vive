@@ -10,10 +10,12 @@ places: word
 # Read a frame's authenticated side bytes and assemble its true Layer III main
 # data. Both output byte views are scratch; the caller exchanges its old
 # history for following only when the packet has been accepted.
-fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> length kept missing
+namespace mp3
+
+fn prepare(packet previous:bytes, edit side main following:mutbytes) -> length kept missing
   let at back n k gap
-  at, back = mp3_side_info(packet, edit side)?
-  n, k, gap = mp3_join(previous, packet, at, back, edit main, edit following)?
+  at, back = side_info(packet, edit side)?
+  n, k, gap = join(previous, packet, at, back, edit main, edit following)?
   return n, k, gap
 
 arithmetic wrapping
@@ -21,7 +23,7 @@ arithmetic wrapping
 # end is the first bit of the following granule, including any stuffing bits
 # left after its last complete count1 symbol. Factors and work are private
 # scratch; the 576 output coefficients are published together.
-fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start, lsf intensity) -> end preflag terms
+fn read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start, lsf intensity) -> end preflag terms
   let pos pre used coded
   part = row.u16le[0]
   guard part <= (0xffffffffffffffff - start)
@@ -31,37 +33,34 @@ fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edi
   mixed = row[9]
   scfsi = row[19]
   initial = row[16]
-  pos, pre = mp3_scalefactors(main, previous, factors, edit start, part, lsf, edit sf, block, mixed, scfsi, intensity, initial)?
-  used, coded = mp3_quantized(main, row, pos, stop, edit work, edit out)?
+  pos, pre = scalefactors(main, previous, factors, edit start, part, lsf, edit sf, block, mixed, scfsi, intensity, initial)?
+  used, coded = quantized(main, row, pos, stop, edit work, edit out)?
   return stop, pre, used
 
 # Incomplete initial reservoir history conceals *whole* granules across all
 # channels, as in the original decoder. The bit cursor still advances by each
 # row's part2_3_length. A later granule can resume in this same packet.
-fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mutbytes, missing) -> rows concealed
+fn entropy_rows(packet main:bytes, edit side first second work staged out:mutbytes, missing) -> rows concealed
   let layer rateIndex lsf channels modeExt crc
   let term pre words emitted
   raw = packet.u32be[0]
-  invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?
+  invoke mpa_codes raw layer rateIndex lsf channels modeExt crc ?
   guard layer == 3, missing <= 511
-  select.eq(groups, lsf, 0, 2, 1)
+  select.eq groups lsf 0 2 1
   count = groups * channels
   need = count * 32
-  n = side.len
-  guard need <= n
+  guard need <= side.len
   need = channels * 40
   static for field in [first, second]
     n = field.len
     guard need <= n
-  n = work.len
-  guard 1152 <= n
+  guard 1152 <= work.len
   need = count * 1152
   static for field in [staged, out]
     n = field.len
     guard need <= n
   gap = missing << 3
-  static for field in [grp, row, bits, skipped]
-    field = 0
+  skipped = bits = row = grp = 0
   repeat
     skip = bits < gap
     ch = 0
@@ -79,11 +78,11 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
         guard zeroAt < zeroEnd -> zero_band, advance
       pos = bits - gap
       intensity = modeExt & 1
-      select.eq(intensity, ch, 1, intensity, 0)
+      select.eq intensity ch 1 intensity 0
       if grp == 0
-        mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+        read_granule main side[at,32] second[bank,40] first[bank,40] work staged[dest,1152] pos .. term pre words ?
         goto remember
-      mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+      read_granule main side[at,32] first[bank,40] second[bank,40] work staged[dest,1152] pos .. term pre words ?
       remember:
       side[at + 16] = pre
       drop pre, words, term
@@ -94,5 +93,5 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
     until ch >= channels
     grp += 1
   until grp >= groups
-  invoke mp3_emit_spectra(staged[0,need], out[0,need], emitted) ?
+  invoke mp3_emit_spectra staged[0,need] out[0,need] emitted ?
   return count, skipped

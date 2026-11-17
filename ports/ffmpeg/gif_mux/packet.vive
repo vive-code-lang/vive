@@ -8,19 +8,20 @@ places: word
 arithmetic wrapping
 
 # Only a leading sequence of extension blocks can contain the packet delay.
-fn gif_delay_position(src:bytes, at) -> offset
+namespace gif
+
+fn delay_position(src:bytes, at) -> offset
   let after
   n = src.len
   pos = at
   extension:
   guard pos < n else missing
-  tag = src[pos]
-  guard tag == 0x21 else missing
+  guard src[pos] == 0x21 else missing
   pos += 1
   guard pos < n else missing
   read src[edit pos] u8(tag)
   if tag != 0xf9
-    gif_subblocks_end(src, pos, after) else missing
+    subblocks_end src pos after else missing
     pos = after
     drop(after)
     goto extension
@@ -32,61 +33,56 @@ fn gif_delay_position(src:bytes, at) -> offset
 
 # Plan writes before FFmpeg releases the preceding packet. On a bad first
 # application block the original writer has already emitted the screen header.
-fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
+fn mux_layout(src:bytes, first) -> prefix body delay trailer valid
   n = src.len
   head, start, tail, status = 0, 0, 2, 1
   if 0 < n
-    tag = src[n - 1]
-    tail = tag == 0x3b
+    tail = src[n - 1] == 0x3b
   guard first != 0 else scan
-  le(GifScreen.extent, n) else invalid
-  bytes.read(flags, src, GifScreen.packed) ?
-  gif_color_table_bytes(flags, extra)?
-  add(start, GifScreen.extent, extra)
+  le GifScreen.extent n else invalid
+  bytes.read flags src GifScreen.packed ?
+  color_table_bytes flags extra?
+  add start GifScreen.extent extra
   guard start + 2 <= n else invalid
   head = start
-  tag = src.u16be[start]
-  guard tag == 0x21ff else scan
+  guard src.u16be[start] == 0x21ff else scan
   pos = start + 2
   guard pos < n else invalid
   tag = src[pos]
-  eq(tag, GifAppId.extent) else scan
+  eq tag GifAppId.extent else scan
   pos += 1
   left = n - pos
-  le(GifAppId.extent, left) else invalid
-  set(left, GifAppId.extent)
-  gif_loop_application_id(src[pos,left]) else scan
+  le GifAppId.extent left else invalid
+  set left GifAppId.extent
+  loop_application_id(src[pos,left]) else scan
   guard 19 <= n - start else invalid
-  tag = src.u16be[start + 14]
-  guard tag == 0x0301 else invalid
-  tag = src[start + 18]
-  guard tag == 0 else invalid
+  guard src.u16be[start + 14] == 0x0301 else invalid
+  guard src[start + 18] == 0 else invalid
   start += 19
   guard start < n else invalid
   scan:
-  found = gif_delay_position(src, start)?
+  found = delay_position(src, start)?
   pos = found
   goto finish
   invalid:
-  status, pos = 0, 0
+  pos = status = 0
   finish:
   return head, start, pos, tail, status
 
 # Input presence is supplied by the host. Signed arithmetic handles timestamps
 # across the full AVPacket time domain before reducing to centiseconds.
-fn gif_mux_duration(previous next timed final final_delay duration retained) -> ticks
+fn mux_duration(previous next timed final final_delay duration retained) -> ticks
   let bounded
   if timed != 0
-    i64_saturating_sub(next, previous, delta)?
-    i64_clamp(delta, 0, 65535, bounded)?
+    i64_saturating_sub next previous delta?
+    i64_clamp delta 0 65535 bounded?
     return bounded
   guard final != 0, final_delay != 0xffffffffffffffff else packet
   return final_delay
   packet:
-  select.eq(delta, duration, 0, retained, duration)
-  i64_clamp(delta, 0, 65535, ticks)?
+  select.eq delta duration 0 retained duration
+  i64_clamp delta 0 65535 ticks?
 
-fn gif_mux_loop(dst:mutbytes, repeats)
-  n = dst.len
-  guard 19 <= n, repeats <= 65535
+fn mux_loop(dst:mutbytes, repeats)
+  guard 19 <= dst.len, repeats <= 65535
   write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

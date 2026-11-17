@@ -19,30 +19,30 @@ private fn trim_spaces(job, edit n)
   loop:
   guard 0 < n else done
   i = n - 1
-  invoke out_byte(job, i, c) ?
+  invoke out_byte job i c ?
   guard c == 32 else done
-  invoke shorten(job, i) ?
+  invoke shorten job i ?
   n = i
   drop(c)
   goto loop
   done:
 
 private fn finish(job)
-  invoke available(job, n) ?
+  invoke available job n ?
   loop:
   guard 2 <= n else trim
   at = n - 1
-  out_byte(.., c) ?
+  out_byte .. c ?
   guard c == 78 else trim
   drop(c)
   at = n - 2
-  out_byte(.., c) ?
+  out_byte .. c ?
   guard c == 92 else trim
   n = at
   drop(c)
   goto loop
   trim:
-  invoke shorten(job, n) ?
+  invoke shorten job n ?
   trim_spaces(job, edit n)?
 
 # Stack entries hold the active face (128 bytes), size and RGB state. Only
@@ -51,24 +51,21 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
   let next kind start count number rgb
   old = depth * 136
   dst = old + 136
-  invoke byte_move(stack, old, dst, 136) ?
+  invoke byte_move stack old dst 136 ?
   i = 0
   while i < n
     j = n - i
-    html_attr(params[i,j], .., start, count, number) ?
+    html_attr params[i,j] .. start count number ?
     off = i + start
     if kind == 1
-      at = dst + 128
-      stack.u32le[at] = number
-      invoke output(job, 2, number, 0) ?
+      stack.u32le[dst + 128] = number
+      invoke output job 2 number 0 ?
       goto advance
     if kind == 2
       at = n - off + 1
-      invoke color(job, params[off,at], count, rgb) else advance
-      at = dst + 132
-      c = rgb | 0xff000000
-      stack.u32le[at] = c
-      invoke output(job, 4, rgb, 0) ?
+      invoke color job params[off,at] count rgb else advance
+      stack.u32le[dst + 132] = rgb | 0xff000000
+      invoke output job 4 rgb 0 ?
       drop(rgb)
       goto advance
     guard kind == 3 else advance
@@ -76,12 +73,10 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
     while j < count
       at = off + j
       c = params[at]
-      at = dst + j
-      stack[at] = c
+      stack[dst + j] = c
       j += 1
-    at = dst + count
-    stack[at] = 0
-    invoke output(job, 6, 0, dst) ?
+    stack[dst + count] = 0
+    invoke output job 6 0 dst ?
     advance:
     i += next
     drop next, kind, start, count, number
@@ -89,34 +84,34 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
 private fn close_font(job, stack:bytes, depth)
   cur = depth * 136
   last = cur - 136
-  byte_find(stack[cur,128], 0, 0, n)?
-  byte_find(stack[last,128], 0, 0, m)?
+  byte_find stack[cur,128] 0 0 n?
+  byte_find stack[last,128] 0 0 m?
   at = cur + 128
   static for (source, target, offset) in [(size, last, 128), (prior, cur, 132), (rgb, last, 132)]
     source = stack.u32le[at]
     at = target + offset
   prior_rgb = stack.u32le[at]
-  html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags)?
+  html_restore stack[cur,n] stack[last,m] size prior rgb prior_rgb flags?
   t = flags & 1
   if t
-    invoke output(job, 3, 0, 0) ?
+    invoke output job 3 0 0 ?
   t = flags & 2
   if t
-    invoke output(job, 8, prior, 0) ?
+    invoke output job 8 prior 0 ?
   t = flags & 4
   if t
-    invoke output(job, 5, 0, 0) ?
+    invoke output job 5 0 0 ?
   t = flags & 8
   if t
     t = prior_rgb & 0xffffff
-    invoke output(job, 4, t, 0) ?
+    invoke output job 4 t 0 ?
   t = flags & 16
   if t
-    invoke output(job, 7, 0, 0) ?
+    invoke output job 7 0 0 ?
   t = flags & 32
   if !t
     return
-  invoke output(job, 6, 0, last) ?
+  invoke output job 6 0 last ?
 
 # FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.
 # The name is split at its first space so the public warning retains its %s.
@@ -125,9 +120,9 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   likely = 1
   less:
   at = pos + 1
-  peek(.., c) ?
+  peek .. c ?
   guard c == 60 else slash
-  invoke character(job, 60) ?
+  invoke character job 60 ?
   pos, likely = at, 0
   drop(c)
   goto less
@@ -141,7 +136,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   scan:
   guard i < 128 else raw
   at = base + i
-  peek(.., c) ?
+  peek .. c ?
   guard !(c in [0, 60]) else raw
   if c != 62
     buf[i] = c
@@ -151,11 +146,10 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   buf[i] = 0
   end, len, first = at, i, 0
   while first < len
-    b = buf[first]
-    guard b == 32 else name_begin
+    guard buf[first] == 32 else name_begin
     likely = 0
     first += 1
-  name, param = first, first
+  param = name = first
   goto classify
   name_begin:
   name = first
@@ -187,11 +181,11 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
       guard depth < 15 else eaten
       tmp = len - param
       width = tmp + 1
-      open_font(.., buf[param,width], tmp, max) ?
+      open_font .. buf[param,width] tmp max ?
       depth += 1
       goto eaten
     guard 0 < depth else eaten
-    close_font(job, stack, depth)?
+    close_font job stack depth?
     depth -= 1
     goto eaten
   guard width == 1 else br
@@ -200,51 +194,48 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard !(lower in [98, 105, 115]) else style
   guard lower == 117 else unknown
   style:
-  tmp = closing << 8
-  tmp = lower | tmp
-  invoke output(job, 9, tmp, 0) ?
+  tmp = lower | closing << 8
+  invoke output job 9 tmp 0 ?
   goto eaten
   br:
   if width != 2
     guard width == 3 else unknown
     tmp = first + 2
-    tmp = buf[tmp]
-    guard tmp == 47 else unknown
+    guard buf[tmp] == 47 else unknown
   tmp = buf.u16be[first]
   tmp |= 0x2020
   guard tmp == 0x6272 else unknown
-  invoke output(job, 1, 0, 0) ?
+  invoke output job 1 0 0 ?
   goto eaten
   unknown:
   guard likely != 0 else raw
   guard closing == 0 else eaten
   tmp = width + 1
-  invoke output(job, 10, 0, first) ?
+  invoke output job 10 0 first ?
   eaten:
   pos = end
   return
   raw:
-  invoke character(job, 60) ?
+  invoke character job 60 ?
 
 private fn brace(job, edit pos align missing)
   let second third c colon_byte look
   at = pos + 1
-  peek(.., second) ?
+  peek .. second ?
   guard second == 92 else candidate
   at = pos + 2
-  peek(.., third) ?
+  peek .. third ?
   guard third == 97 else candidate
   at = pos + 3
-  peek(.., c) ?
+  peek .. c ?
   guard c == 110 else candidate
   drop(c)
   at = pos + 4
-  peek(.., c) ?
-  t = c - 48
-  guard t < 10 else candidate
+  peek .. c ?
+  guard c - 48 < 10 else candidate
   drop(c)
   at = pos + 5
-  peek(.., c) ?
+  peek .. c ?
   guard c == 125 else candidate
   align += 1
   candidate:
@@ -256,12 +247,12 @@ private fn brace(job, edit pos align missing)
   guard second == 80 else raw
   colon:
   at = pos + 2
-  peek(.., colon_byte) ?
+  peek .. colon_byte ?
   guard colon_byte == 58 else raw
   find:
   at = pos + 2
   scan:
-  peek(.., look) ?
+  peek .. look ?
   if look != 125
     if look != 0
       at += 1
@@ -269,25 +260,25 @@ private fn brace(job, edit pos align missing)
       goto scan
     missing = 1
     raw:
-    invoke character(job, 123) ?
+    invoke character job 123 ?
     return
   pos = at
 
 fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   let i c used
-  invoke byte_fill(fonts, 0, 136, 0) ?
+  invoke byte_fill fonts 0 136 0 ?
   pos, line, align, missing, depth = 0, 1, 0, 0, 0
   loop:
-  invoke peek(job, pos, c) ?
+  invoke peek job pos c ?
   guard c != 0 else done
   guard c != 13 else step
   if c == 10
     guard line != 1 else done
-    available(..) else write_break
+    available .. else write_break
     trim_spaces(job, edit used)?
     drop(used)
     write_break:
-    invoke output(job, 1, 0, 0) ?
+    invoke output job 1 0 0 ?
     line = 1
     goto step
   if c == 32
@@ -299,10 +290,10 @@ fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   tag(job, edit pos, edit tagbuf, edit fonts, edit depth, max)?
   goto observed
   literal:
-  invoke character(job, c) ?
+  invoke character job c ?
   observed:
   drop(c)
-  invoke peek(job, pos, c) ?
+  invoke peek job pos c ?
   guard !(c in [32, 13, 10]) else step
   line = 0
   step:

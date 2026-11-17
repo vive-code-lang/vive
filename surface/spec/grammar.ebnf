@@ -1,11 +1,18 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
-                    | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
-                    | "signature", CORE-NAME, logical-signature, NEWLINE
+logical-declaration = "namespace", [ CORE-NAME ], NEWLINE
+                    | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
+                      INDENT, logical-line, { logical-line }, DEDENT
+                    | family-member
+                    | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
+                      INDENT, family-member, { family-member }, DEDENT
+                    | "instantiate", CORE-NAME, "(", family-constant, { ",", family-constant }, ")", NEWLINE
                     | "static", "for", family-parameters, "in", family-rows,
                       NEWLINE, INDENT, logical-program, DEDENT ;
+family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
+                    | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
+                    | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
@@ -137,8 +144,11 @@ logical-value = expression ;
 logical-field-offset = "edit", CORE-NAME | expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
 logical-condition = expression | "try", [ "invoke" ], frame-word, frame-arguments ;
-logical-line = ( ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
+logical-line = ( [ "invoke" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
+                 | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
+                 | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
+                 | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, expression
                  | place, binary-op, "=", expression
                  | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression-list, [ frame-successors ]
@@ -150,7 +160,8 @@ logical-line = ( ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]"
 logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ expression ] | "if", logical-condition | "else" | "while", logical-condition
                     | "for", CORE-NAME, "in", expression
-                    | "static", "for", family-parameters, "in", family-rows ),
+                    | "static", "for", family-parameters, "in", family-rows
+                    | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;

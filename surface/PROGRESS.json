@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "19f672263a59e06c211435d1b124bb18af5ebc8d",
+  "reviewed_core_revision": "206ecef573dd86fe04b448b4b9b5da53df6f8e89",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Integrate bounded private word header overlays at both Source.Module header passes, then qualify untouched EBML type-hole Source/package/runtime and complete costs.",
   "milestones": [
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.244",
-    "contract_revision": 256,
+    "edition": "0.1-draft.251",
+    "contract_revision": 263,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "19f672263a59e06c211435d1b124bb18af5ebc8d",
+    "reviewed_core_revision": "206ecef573dd86fe04b448b4b9b5da53df6f8e89",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -1045,7 +1045,7 @@
       "issue": 434,
       "packet": "surface/tests/inference/private-package/ebml/CONTRACT.md",
       "packet_revision": "1b3946f3613427f4fde4b39c1674d8b891965850",
-      "status": "Implemented19f672263; standalone module typecheck0, integrated build/candidate gates pending",
+      "status": "Finite Source/Core/package/Reference/native/cache/full/production gates pass at49bfa and47df; later peer source keeps its own evidence.",
       "controls": {
         "source": "e65641ee24ba9116be1f190a6461870ffec123ad",
         "tools": "b10f7f36cff56e9c659539bd2e3553098742393e",

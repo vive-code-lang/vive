@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # The writer already has the first octet and the remaining size.
-fn av1_config_prefix(octet available:word)
+namespace av1_config
+
+fn prefix(octet available:word)
   guard 4 <= available, octet == 0x81
 
 # AV1CodecConfigurationRecord. The fourth byte is present even though these
 # sequence parameters do not use its initial-presentation-delay fields.
-fn av1_config_record(src:bytes) -> profile level tier depth mono chroma_x chroma_y position:word
+fn record(src:bytes) -> profile level tier depth mono chroma_x chroma_y position:word
   size = src.len
   version = src[0]
-  av1_config_prefix(version, size)?
+  prefix version size?
   syntax = src[1]
   flags = src[2]
   profile = syntax >> 5

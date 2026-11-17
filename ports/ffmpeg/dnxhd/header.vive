@@ -4,32 +4,34 @@ import fields.vive
 places: word
 
 # DNxHR stores a four-byte-aligned data offset before its format marker.
-fn dnxhd_hr_prefix(prefix)
+namespace dnxhd
+
+fn hr_prefix(prefix)
   guard (prefix & 0xffff0000ffff) == 0x0300
   offset = prefix >> 16
   guard 0x0280 <= offset, offset <= 0x2170, (offset & 3) == 0
 
-fn dnxhd_prefix(prefix)
+fn prefix(prefix)
   guard !(prefix in [0x000002800100, 0x000002800200]) else matched
-  dnxhd_hr_prefix(prefix)?
+  hr_prefix(prefix)?
   matched:
 
-fn dnxhd_header_prefix(input:bytes) -> prefix
+fn header_prefix(input:bytes) -> prefix
   high = input.u32be[0]
-  bytes.read(low, input, Vc3Prefix.tag) ?
+  bytes.read low input Vc3Prefix.tag ?
   high <<%= 16
   low <<%= 8
   value = high | low
-  dnxhd_prefix(value)?
+  prefix(value)?
   prefix = value
 
-fn dnxhd_probe(input:bytes)
+fn probe(input:bytes)
   size = input.len
-  le(Vc3Prefix.extent, size) ?
-  prefix = dnxhd_header_prefix(input)?
+  le Vc3Prefix.extent size ?
+  prefix = header_prefix(input)?
   static for field in [height, width]
-    bytes.read(field, input, Vc3Prefix.field) ?
+    bytes.read field input Vc3Prefix.field ?
     guard 0 < field
-  bytes.read(cid, input, Vc3Prefix.cid) ?
+  bytes.read cid input Vc3Prefix.cid ?
   if cid -% 1235 > 25
     guard cid -% 1270 <= 4

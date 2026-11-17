@@ -5,8 +5,10 @@ places: word
 
 # The four masks describe all input values. The WVX checksum observes left,
 # then right at each position, before either plane is normalized.
-private fn wv_integer_sample(sample wide, edit mag any every unlike crc)
-  sar(sign, sample, 31, 32)
+namespace wv
+
+private fn integer_sample(sample wide, edit mag any every unlike crc)
+  sar sign sample 31 32
   mag |= (sample ^ sign) & 0xffffffff
   any |= sample
   every &= sample
@@ -20,39 +22,37 @@ private fn wv_integer_sample(sample wide, edit mag any every unlike crc)
 
 arithmetic wrapping
 
-fn wv_shift_plane(edit plane:mutbytes, size shift big)
+fn shift_plane(edit plane:mutbytes, size shift big)
   at = 0
   while at < size
-    read_u32_order(plane, at, ..) ?
-    sar(value, value, shift, 32)
+    read_u32_order plane at .. ?
+    sar value value shift 32
     value &= 0xffffffff
-    write_u32_order(plane, at, big, value)?
+    write_u32_order plane at big value?
     drop(value)
     at += 4
 
 # Field bytes, low first, are extra bits, common zeroes, common ones and
 # duplicated low bits. Early narrow blocks keep their previous magnitude.
-fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc) -> header checksum fields
+fn scan_integer(edit left right:mutbytes, samples flags wide big previous_crc) -> header checksum fields
   let sample
   guard samples <= 0x1fffffff
   size = samples << 2
-  n = left.len
-  guard size <= n
+  guard size <= left.len
   mono = flags & 0x40000004
   if !mono
-    n = right.len
-    guard size <= n
+    guard size <= right.len
   crc = previous_crc
   if wide != 0
     crc = 0xffffffff
   at, mag, any, every, unlike, result, packed = 0, 0, 0, 0xffffffff, 0, flags, 0
   while at < size
-    read_u32_order(left, at, big, sample)?
-    wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+    read_u32_order left at big sample?
+    integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
     drop(sample)
     if !mono
-      read_u32_order(right, at, big, sample)?
-      wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+      read_u32_order right at big sample?
+      integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
       drop(sample)
     guard wide == 0 else next
     guard any & 1 != 0 else next
@@ -65,20 +65,20 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
     guard wide != 0 else done
     result &= 0xfffffeff
     goto done
-  clz(width, mag)
+  clz width mag
   width = 64 - width
   shift = 0
   if any & 1 == 0
-    ctz(shift, any)
+    ctz shift any
     packed = shift << 8
     goto reduce
   if every & 1 != 0
     test = every ^ 0xffffffff
-    ctz(shift, test)
+    ctz shift test
     packed = shift << 16
     goto reduce
   guard unlike & 2 == 0 else reduce
-  ctz(shift, unlike)
+  ctz shift unlike
   shift -= 1
   packed = shift << 24
   reduce:
@@ -93,8 +93,8 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   result |= width
   guard shift != 0 else done
   result |= 256
-  wv_shift_plane(edit left, size, shift, big)?
+  shift_plane(edit left, size, shift, big)?
   guard mono == 0 else done
-  wv_shift_plane(edit right, size, shift, big)?
+  shift_plane(edit right, size, shift, big)?
   done:
   return result, crc, packed

@@ -10,8 +10,7 @@ arithmetic wrapping
 # 0 = missing scan, 1 = write the directory, 2 = existing MJPEG-A packet.
 fn mjpega_plan(src:bytes) -> action quant huff frame scan data ! action quant huff frame scan data
   n = src.len
-  static for field in [action, quant, huff, frame, scan, data, cursor]
-    field = 0
+  cursor = data = scan = frame = huff = quant = action = 0
   loop:
   pos = byte_find(src, cursor, 255)?
   at = pos
@@ -53,7 +52,7 @@ fn mjpega_size(n) -> size = n + 44
 
 fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data)
   n = src.len
-  mjpega_size(..) ?
+  mjpega_size .. ?
   write dst[0] u32be(0xffd8ffe1) u16be(42) u32be(0, 0x6d6a7067)
   static for index in [14, 18]
     dst.u32be[index] = size

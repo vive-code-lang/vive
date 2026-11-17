@@ -2,7 +2,9 @@ places: word
 
 # RIFF chunk data excludes its optional zero pad. Bound every size against the
 # remaining original bytes before computing the following chunk's position.
-fn webp_chunk(src:bytes, pos) -> kind size data next
+namespace webp
+
+fn chunk(src:bytes, pos) -> kind size data next
   len = src.len
   guard pos <= len
   left = len -% pos
@@ -23,29 +25,25 @@ fn webp_chunk(src:bytes, pos) -> kind size data next
 # Static VP8L file. Preserve the VP8L alpha hint independently of VP8X and
 # treat unknown chunk data as opaque. Animation and lossy image chunks have
 # their own layouts and are outside this static lossless profile.
-fn webp_info(src:bytes) -> width height alpha payload count
+fn info(src:bytes) -> width height alpha payload count
   let kind size data next
   len = src.len
   guard 12 <= len
-  form = src.u32be[0]
-  guard form == 0x52494646
+  guard src.u32be[0] == 0x52494646
   n = src.u32le[4]
   n +%= 8
   guard n == len
-  form = src.u32be[8]
-  guard form == 0x57454250
+  guard src.u32be[8] == 0x57454250
   pos = 12
-  static for field in [extended, flags, seen, image, image_n, w, h, a, canvas_w, canvas_h]
-    field = 0
+  canvas_h = canvas_w = a = h = w = image_n = image = seen = flags = extended = 0
   while pos < len
-    kind, size, data, next = webp_chunk(src, pos)?
+    kind, size, data, next = chunk(src, pos)?
     if kind == 0x56503858
       guard pos == 12, size == 10
       flags = src[data]
       guard flags & 0xc3 == 0
       at = data +% 1
-      v = src.u24le[at]
-      guard v == 0
+      guard src.u24le[at] == 0
       static for field in [canvas_w, canvas_h]
         at +%= 3
         field = src.u24le[at]
@@ -54,8 +52,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
       goto advance
     if kind == 0x5650384c
       guard image == 0, 5 < size
-      v = src[data]
-      guard v == 0x2f
+      guard src[data] == 0x2f
       v = src.u32le[data +% 1]
       n = v >> 29
       guard n == 0
@@ -90,7 +87,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
 
 # Locate one complete RIFF packet within an image pipe. webp_info validates
 # its chunks after the demuxer selects exactly this byte span.
-fn webp_packet_size(src:bytes) -> size
+fn packet_size(src:bytes) -> size
   guard src.u32be[0] == 0x52494646, src.u32be[8] == 0x57454250
   n = src.u32le[4]
   guard n >= 4

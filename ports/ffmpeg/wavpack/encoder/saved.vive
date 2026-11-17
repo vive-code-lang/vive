@@ -15,27 +15,27 @@ fn wv_copy_saved_samples(src:bytes, edit dst:mutbytes, count)
   byte_copy(src[0,count], dst[0,count], written)?
 
 private fn discard_original(take plane:WvOriginalPlane)
-  unpack(plane, ..)
-  free_original(..) ?
+  unpack plane ..
+  free_original .. ?
 
 private fn fill_original(take plane:WvOriginalPlane, ctx channel bytes) -> plane
-  unpack(plane, ..)
-  copy_original(..) else fail
-  pack(plane, ..)
+  unpack plane ..
+  copy_original .. else fail
+  pack plane ..
   return
   fail:
-  pack(plane, ..)
-  discard_original(plane) -> refused, refused
+  pack plane ..
+  discard_original plane -> refused, refused
   refused:
   fail
 
 private fn retain_original(take plane:WvOriginalPlane, ctx channel)
-  unpack(plane, ..)
-  keep_original(..) else fail
+  unpack plane ..
+  keep_original .. else fail
   return
   fail:
-  pack(plane, ..)
-  discard_original(plane) either
+  pack plane ..
+  discard_original plane either
   fail
 
 fn wv_save_originals(ctx flags samples invalid nomem) -> code
@@ -43,15 +43,15 @@ fn wv_save_originals(ctx flags samples invalid nomem) -> code
   guard samples <= 0x1fffffff else invalid_size
   size = samples <<% 2
   mono = flags & 0x40000004
-  select.eq(channels, mono, 0, 2, 1)
+  select.eq channels mono 0 2 1
   channel = 0
   next:
   guard channel < channels else done
-  resize_original(.., size, address, capacity) ?
+  resize_original .. size address capacity ?
   if address != 0
-    pack(plane, ..)
-    fill_original(.., size) else invalid_size
-    retain_original(..) else invalid_size
+    pack plane ..
+    fill_original .. size else invalid_size
+    retain_original .. else invalid_size
     channel +%= 1
     goto next
     done:

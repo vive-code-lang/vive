@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../../core/std/byte_io.vive
 
+fragment RequireCoefficients()
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
+
 places: word
 
 fn read_u64_order(src:bytes, offset big) -> value

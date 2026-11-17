@@ -10,7 +10,7 @@ fn ascii_prefix_length(data:bytes) -> count:word
   if bits == 0
     i +%= 8
     goto word
-  ctz(bits, bits)
+  ctz bits bits
   bits >>= 3
   return i +% bits
   tail:
@@ -28,8 +28,7 @@ fn byte_common_prefix(a b:bytes) -> count:word
   i = 0
   guard n != 0 else done
   x = a[0]
-  y = b[0]
-  guard x == y else done
+  guard x == b[0] else done
   word:
   guard (n -% i) >= 8 else tail
   x = a.u64le[i]
@@ -38,14 +37,13 @@ fn byte_common_prefix(a b:bytes) -> count:word
   if x == 0
     i +%= 8
     goto word
-  ctz(x, x)
+  ctz x x
   x >>= 3
   return i +% x
   tail:
   guard i != n else done
   x = a[i]
-  y = b[i]
-  guard x == y else done
+  guard x == b[i] else done
   i +%= 1
   goto tail
   done:

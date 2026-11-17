@@ -15,15 +15,15 @@ extern c dsd_high(job coded_stereo) -> code = ff_vive_wv_render_high
 fn wv_render_planes(job, edit left right:mutbytes, dsd mode coded stereo) -> result
   let rc
   if dsd == 0
-    invoke pcm(job, coded, rc) ?
+    invoke pcm job coded rc ?
     goto decoded
   if mode == 3
-    invoke dsd_high(job, coded, rc) ?
+    invoke dsd_high job coded rc ?
     goto decoded
   if mode == 1
-    invoke dsd_fast(job, coded, rc) ?
+    invoke dsd_fast job coded rc ?
     goto decoded
-  invoke dsd_raw(job, coded, rc) ?
+  invoke dsd_raw job coded rc ?
   decoded:
   guard rc < 0x8000000000000000, coded == 0, stereo != 0 else done
   written = byte_copy(left, edit right)?

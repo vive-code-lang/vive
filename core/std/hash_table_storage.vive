@@ -5,14 +5,16 @@ arithmetic wrapping
 # An owning chained table reserves two bucket heads and one link per slot.
 # Grow before transferring any resident. The directory is always a power of
 # two, so hashing into it requires only its mask.
-fn chained_storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
+namespace chained
+
+fn storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
   dirs = cap + cap
   words = dirs + cap
   if try slots.init(cells, cap)
     if try owner.new(meta, words)
       mask = dirs - 1
       return
-    slots.release_empty(cells) else broken
+    slots.release_empty cells else broken
   fail
   broken:
   fault()
@@ -20,13 +22,13 @@ fn chained_storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta ma
 # Shift by one for the smallest adequate reservation. On an insertion miss
 # a shift of two buys more room before the next whole-table relocation.
 # Each limit is derived from the three metadata words per resident.
-fn chained_capacity_grow(edit cap, val shift)
+fn capacity_grow(edit cap, val shift)
   max_slots = 0xffffffffffffffff / 3
   guard cap <= (max_slots >> shift)
   cap <<= shift
   cap = max(cap, 4)
 
-fn chained_capacity_for(edit cap, need)
+fn capacity_for(edit cap, need)
   shift = 1
   while need > cap
-    chained_capacity_grow(edit cap, shift)?
+    capacity_grow(edit cap, shift)?

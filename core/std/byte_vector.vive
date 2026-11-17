@@ -15,75 +15,81 @@ private fn rounded_capacity(val requested) -> bytes
 places vec:ByteVector
 places part:slice<u8>
 
-fn byte_vector_with_capacity(val capacity) -> vec
+namespace byte_vector
+
+fn with_capacity(val capacity) -> vec
   let data:buffer<u8>
-  rounded_capacity(capacity, rounded)?
-  buffer.init(data, rounded) ?
+  rounded_capacity capacity rounded?
+  buffer.init data rounded ?
   cap = capacity
-  pack(vec, data, cap)
+  pack vec data cap
 
 arithmetic wrapping
 
-fn byte_vector_from_bytes(edit src:bytes) -> vec
+fn from_bytes(edit src:bytes) -> vec
   let data:buffer<u8>, physical, byte:u8
   size = src.len
-  rounded_capacity(size, physical)?
-  buffer.init(data, physical) ?
+  rounded_capacity size physical?
+  buffer.init data physical ?
   i = 0
   while i < size
-    bytes.load(value, src, i) else held
-    u8.from_word(byte, value) else held
-    buffer.put(data, byte) else held
+    bytes.load value src i else held
+    u8.from_word byte value else held
+    buffer.put data byte else held
     drop(value)
     i += 1
-  pack(vec, data, size)
+  pack vec data size
   return
   held:
   drop(data)
   fail
 
-fn byte_vector_len(edit vec:ref<ByteVector>) -> size
+fn len(edit vec:ref<ByteVector>) -> size
   size = vec.data.len
 
-fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
+fn capacity(edit vec:ref<ByteVector>) -> capacity
   capacity = vec.capacity
 
-fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
+fn slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
   data = &vec.data
-  slice.open(part, data, first, count) else refused
+  slice.open part data first count else refused
   return
   refused:
   fail
 
-private fn octet_at(edit part, val index) -> value
-  slice.read(value, part, index, u8) ?
+namespace
 
-fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
+private fn octet_at(edit part, val index) -> value
+  slice.read value part index u8 ?
+
+namespace byte_vector
+
+fn get(edit vec:ref<ByteVector>, index) -> byte
   let cell:ref<u8>, value:u8
   data = &vec.data
   if try buffer.borrow(cell, data, index)
-    ref.u8(value, cell)
+    ref.u8 value cell
     drop cell
-    u8.to_word(byte, value)
+    u8.to_word byte value
     return
   fail
 
 # The numeric result is big-endian and left-aligned. A short suffix is
 # padded with zero bits without reading past the end of its borrowed slice.
-fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
+fn prefix_word(edit vec:ref<ByteVector>, index) -> window
   let part
-  size = byte_vector_len(edit vec)?
+  size = len(edit vec)?
   guard index < size else refused
   width = size - index
   width = min(width, 8)
-  byte_vector_slice(vec, index, width, part)?
+  slice vec index width part?
   if width == 8
-    slice.read(window, part, 0, u64be) else held
+    slice.read window part 0 u64be else held
     drop(part)
     return
   value, i, shift = 0, 0, 56
   while i < width
-    octet_at(part, i, byte) else held
+    octet_at part i byte else held
     byte <<= shift
     value |= byte
     drop(byte)
@@ -96,55 +102,55 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   refused:
   fail
 
-private fn octet_position(edit part, edit needle:u8, val reverse) -> at
+namespace octet
+
+private fn position(edit part, edit needle:u8, val reverse) -> at
   if !reverse
-    slice.find_byte(at, part, needle) ?
+    slice.find_byte at part needle ?
     return
-  slice.rfind_byte(at, part, needle) ?
+  slice.rfind_byte at part needle ?
 
 # Two overlapping reads describe the same eight candidate starts.
-private fn octet_pair_mask(edit part, val pos left right) -> mask
+private fn pair_mask(edit part, val pos left right) -> mask
   let x y a b
-  slice.read(x, part, pos, u64be) ?
+  slice.read x part pos u64be ?
   next = pos + 1
-  slice.read(y, part, next, u64be) ?
-  invoke word_byte_equal_lanes(x, left, a) ?
-  invoke word_byte_equal_lanes(y, right, b) ?
+  slice.read y part next u64be ?
+  invoke word_byte_equal_lanes x left a ?
+  invoke word_byte_equal_lanes y right b ?
   mask = a & b
 
 # A candidate must contain both octets. Search for the leading one in the
 # traversal direction, then skip starts preceding the first possible partner.
-private fn octet_pair_position(edit part, val first second reverse) -> at
+private fn pair_position(edit part, val first second reverse) -> at
   let value lane, needle:u8
-  size = part.len
-  starts = size - 1
+  starts = part.len - 1
   pos = starts - 1
-  select.eq(pos, reverse, 0, 0, pos)
-  expected = first << 8
-  expected |= second
-  slice.read(value, part, pos, u16be) ?
+  select.eq pos reverse 0 0 pos
+  expected = first << 8 | second
+  slice.read value part pos u16be ?
   guard value != expected else found
   drop(value)
-  select.eq(lead, reverse, 0, first, second)
-  select.eq(other, reverse, 0, second, first)
-  u8.from_word(needle, lead) ?
-  anchor = octet_position(edit part, edit needle, reverse)?
+  select.eq lead reverse 0 first second
+  select.eq other reverse 0 second first
+  u8.from_word needle lead ?
+  anchor = position(edit part, edit needle, reverse)?
   drop(needle)
   rank = starts - anchor
-  select.eq(rank, reverse, 0, anchor, rank)
+  select.eq rank reverse 0 anchor rank
   guard rank < starts
   pos = anchor - 1
-  select.eq(pos, reverse, 0, anchor, pos)
-  slice.read(value, part, pos, u16be) ?
+  select.eq pos reverse 0 anchor pos
+  slice.read value part pos u16be ?
   guard value != expected else found
   drop(value)
   used = rank + 1
   guard lead != other else masks
   drop(anchor)
-  u8.from_word(needle, other) ?
-  anchor = octet_position(edit part, edit needle, reverse)?
+  u8.from_word needle other ?
+  anchor = position(edit part, edit needle, reverse)?
   rank = starts - anchor
-  select.eq(rank, reverse, 0, anchor, rank)
+  select.eq rank reverse 0 anchor rank
   guard rank > used else masks
   rank -= 1
   used = max(used, rank)
@@ -155,18 +161,18 @@ private fn octet_pair_position(edit part, val first second reverse) -> at
   remaining = starts - used
   if remaining >= 8
     pos = remaining - 8
-    select.eq(pos, reverse, 0, used, pos)
-    mask = octet_pair_mask(edit part, pos, left, right)?
+    select.eq pos reverse 0 used pos
+    mask = pair_mask(edit part, pos, left, right)?
     if mask == 0
       drop(mask)
       used += 8
       goto scan
-    invoke word_byte_matching_lane(mask, reverse, lane) ?
+    invoke word_byte_matching_lane mask reverse lane ?
     return pos + lane
   guard remaining != 0
   pos = remaining - 1
-  select.eq(pos, reverse, 0, used, pos)
-  slice.read(value, part, pos, u16be) ?
+  select.eq pos reverse 0 used pos
+  slice.read value part pos u16be ?
   guard value != expected else found
   drop(value)
   used += 1
@@ -174,31 +180,33 @@ private fn octet_pair_position(edit part, val first second reverse) -> at
   found:
   return pos
 
-fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted second width reverse) -> at
+namespace byte
+
+fn vector_find_octets(edit vec:ref<ByteVector>, val first count wanted second width reverse) -> at
   let part, needle:u8, value
   guard wanted <= 255 else refused
   if width != 1
     guard width == 2, second <= 255 else refused
   guard width <= count else refused
-  byte_vector_slice(..) ?
+  vector_slice .. ?
   on fail goto held
   if width == 1
     pos = count - 1
-    select.eq(pos, reverse, 0, 0, pos)
-    slice.read(value, part, pos, u8) ?
+    select.eq pos reverse 0 0 pos
+    slice.read value part pos u8 ?
     if value != wanted
       guard count != 1
       drop(value)
       pos = count - 2
-      select.eq(pos, reverse, 0, 1, pos)
-      slice.read(value, part, pos, u8) ?
+      select.eq pos reverse 0 1 pos
+      slice.read value part pos u8 ?
       guard value == wanted else distant
     at = pos
     goto found
     distant:
-    u8.from_word(needle, wanted) ?
-    octet_position(..) -> found, held
-  octet_pair_position(part, wanted, ..) ?
+    u8.from_word needle wanted ?
+    octet_position .. -> found, held
+  octet_pair_position part wanted .. ?
   found:
   drop(part)
   return
@@ -207,11 +215,11 @@ fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted seco
   refused:
   fail
 
-fn byte_vector_find_byte(edit vec:ref<ByteVector>, val first count wanted reverse) -> at = byte_vector_find_octets(edit vec, first, count, wanted, 0, 1, reverse)?
+fn vector_find_byte(edit vec:ref<ByteVector>, val first count wanted reverse) -> at = vector_find_octets(edit vec, first, count, wanted, 0, 1, reverse)?
 
 arithmetic checked
 
-fn byte_slice_ascii_prefix(edit part) -> prefix
+fn slice_ascii_prefix(edit part) -> prefix
   let value a b c d
   count = part.len
   i = 0
@@ -220,9 +228,9 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
   remaining = count -% i
   if remaining >= 32
     static for (source, target, offset) in [(a, i, 8), (b, j, 16), (c, j, 24)]
-      slice.read(source, part, target, u64le) ?
+      slice.read source part target u64le ?
       j = i +% offset
-    slice.read(d, part, j, u64le) ?
+    slice.read d part j u64le ?
     high = (a | b | c | d) & 0x8080808080808080
     drop a, b, c, d
     guard high == 0 else full
@@ -230,19 +238,19 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
     goto scan
   guard remaining >= 8 else tail
   full:
-  slice.read(value, part, i, u64be) ?
+  slice.read value part i u64be ?
   high = value & 0x8080808080808080
   drop(value)
   if !high
     i +%= 8
     goto scan
-  clz(lane, high)
+  clz lane high
   lane >>= 3
   i +%= lane
   goto found
   tail:
   guard remaining != 0 else found
-  slice.read(value, part, i, u8) ?
+  slice.read value part i u8 ?
   guard value < 128 else found
   drop(value)
   i +%= 1
@@ -252,37 +260,37 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
 
 arithmetic wrapping
 
-fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
+fn vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
   let prefix, part
-  size = byte_vector_len(edit vec)?
+  size = vector_len(edit vec)?
   if start <= size
     count = size - start
-    byte_vector_slice(vec, start, ..) ?
-    if try byte_slice_ascii_prefix(..)
+    vector_slice vec start .. ?
+    if try slice_ascii_prefix(..)
       drop(part)
       return start + prefix
     drop(part)
   fail
 
-fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
+fn vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   let byte, part
-  size = byte_vector_len(edit vec)?
+  size = vector_len(edit vec)?
   cap = out.len
   guard offset <= cap, size <= (cap - offset) else refused
-  byte_vector_slice(vec, 0, size, part)?
+  vector_slice vec 0 size part?
   whole = size & 0xfffffffffffffff8
   i, pos = 0, offset
   on fail goto held
   while i < whole
-    slice.read(byte, part, i, u64be) ?
-    bytes.write(out, pos, u64be, byte) ?
+    slice.read byte part i u64be ?
+    bytes.write out pos u64be byte ?
     drop(byte)
     i += 8
     pos += 8
   tail:
   guard i < size else ready
-  slice.read(byte, part, i, u8) ?
-  bytes.store(out, pos, byte) ?
+  slice.read byte part i u8 ?
+  bytes.store out pos byte ?
   drop(byte)
   i += 1
   pos += 1
@@ -295,9 +303,11 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   refused:
   fail
 
+namespace
+
 fn byte_vector_truncate(edit vec, edit length)
   with edit vec as data cap
-    vector_truncate(data, length) else refused
+    vector_truncate data length else refused
     return
     refused:
     fail
@@ -306,10 +316,8 @@ private fn reserve_bytes(edit vec, val additional exact)
   let rounded
   with edit vec as data cap
     size = data.len
-    room = cap - size
-    if additional > room
-      room = 9223372036854775807 - size
-      guard additional <= room
+    if additional > cap - size
+      guard additional <= 9223372036854775807 - size
       needed = size + additional
       if exact == 1
         next = needed
@@ -318,91 +326,93 @@ private fn reserve_bytes(edit vec, val additional exact)
       next = max(next, needed)
       next = max(next, 8)
       grow:
-      rounded_capacity(next, rounded)?
-      buffer.reserve(data, rounded) ?
+      rounded_capacity next rounded?
+      buffer.reserve data rounded ?
       cap = next
 
-fn byte_vector_reserve(edit vec, val additional)
+namespace byte_vector
+
+fn reserve(edit vec, val additional)
   reserve_bytes(edit vec, additional, 0)?
 
-fn byte_vector_reserve_exact(edit vec, val additional)
+fn reserve_exact(edit vec, val additional)
   reserve_bytes(edit vec, additional, 1)?
 
-fn byte_vector_shrink_to(edit vec, val minimum)
+fn shrink_to(edit vec, val minimum)
   let physical
   with edit vec as data cap
     size = data.len
     target = max(size, minimum)
     if target < cap
-      rounded_capacity(target, physical)?
-      buffer.shrink_to(data, physical) ?
+      rounded_capacity target physical?
+      buffer.shrink_to data physical ?
       cap = target
 
 signature vector_signature(edit vec, val first stop)
-fn byte_vector_extend_within: vector_signature
-  unpack(vec, data, cap)
+fn extend_within: vector_signature
+  unpack vec data cap
   size = data.len
   guard first <= stop, stop <= size else restore
-  pack(vec, data, cap)
+  pack vec data cap
   count = stop - first
-  byte_vector_reserve(edit vec, count)?
-  unpack(vec, data, cap)
-  buffer.extend_within(data, first, stop) else restore
-  pack(vec, data, cap)
+  reserve(edit vec, count)?
+  unpack vec data cap
+  buffer.extend_within data first stop else restore
+  pack vec data cap
   return
   restore:
-  pack(vec, data, cap)
+  pack vec data cap
   fail
 
 arithmetic checked
 
-fn byte_vector_append_word(edit vec, val wire count)
+fn append_word(edit vec, val wire count)
   let data:buffer<u8>, cap, byte:u8
   guard count <= 8 else refused
   if count != 0
-    byte_vector_reserve(edit vec, count)?
-    unpack(vec, data, cap)
+    reserve(edit vec, count)?
+    unpack vec data cap
     remaining, value = count, wire
     repeat
       raw = value >> 56
-      u8.from_word(byte, raw) else restore
-      buffer.put(data, byte) else restore
+      u8.from_word byte raw else restore
+      buffer.put data byte else restore
       value <<%= 8
       remaining -%= 1
     until !remaining
-    pack(vec, data, cap)
+    pack vec data cap
   return
   restore:
-  pack(vec, data, cap)
+  pack vec data cap
   refused:
   fail
 
 # Insert up to one left-aligned wire word. Reserve and publish the new length
 # before moving the original suffix; all remaining writes are in that extent.
-fn byte_vector_insert_word(edit vec, val at wire count)
+fn insert_word(edit vec, val at wire count)
   let n, byte:u8
   view = &vec
-  byte_vector_len(view, n) else held
+  len view n else held
   guard at <= n else refused
-  byte_vector_append_word(edit vec, wire, count)?
+  append_word(edit vec, wire, count)?
   guard at != n, count != 0 else done
-  unpack(vec, data, cap)
+  unpack vec data cap
   dest = at +% count
-  buffer.copy_within(data, at, n, dest) else restore
+  buffer.copy_within data at n dest else restore
   pos, value = at, wire
   repeat
     raw = value >> 56
-    u8.from_word(byte, raw) else restore
-    buffer.exchange(data, pos, byte) else restore
+    u8.from_word byte raw else restore
+    buffer.exchange data pos byte else restore
     drop(byte)
     value <<%= 8
     pos +%= 1
   until pos >= dest
-  pack(vec, data, cap)
+  pack vec data cap
   done:
   return
   restore:
-  pack(vec, data, cap)
+  pack vec data cap
   fail
   held:
   refused:
@@ -411,111 +421,114 @@ fn byte_vector_insert_word(edit vec, val at wire count)
 arithmetic wrapping
 
 # Delete a checked half-open byte interval without shrinking the allocation.
-fn byte_vector_delete_range: vector_signature
+fn delete_range: vector_signature
   with edit vec as data cap
     n = data.len
     guard first <= stop
-    buffer.copy_within(data, stop, n, first) ?
+    buffer.copy_within data stop n first ?
     final = n - (stop - first)
-    invoke vector_truncate(data, final) ?
+    invoke vector_truncate data final ?
 
 # The final length fits the reserved backing. Append the replacement bytes that
 # land beyond the old end, then append the original tail bytes that move there.
 # The remaining tail shifts once and the remaining replacement fits in the gap.
+namespace
+
 private fn grow_byte_replacement(edit data:buffer<u8>, edit source:slice<u8>, val first stop n width added)
   let part
   tail = n - stop
-  select.le(copied, added, tail, added, tail)
+  select.le copied added tail added tail
   extra = added - copied
   prefix = width - extra
   if extra != 0
-    slice.open(part, source, prefix, extra) ?
-    buffer.extend_from_slice(data, part) else held
+    slice.open part source prefix extra ?
+    buffer.extend_from_slice data part else held
     drop(part)
   start = n - copied
-  buffer.extend_within(data, start, n) ?
+  buffer.extend_within data start n ?
   dest = stop + added
-  buffer.copy_within(data, stop, start, dest) ?
-  slice.open(part, source, 0, prefix) ?
+  buffer.copy_within data stop start dest ?
+  slice.open part source 0 prefix ?
   limit = first + prefix
-  buffer.copy_from_slice(data, first, limit, part) else held
+  buffer.copy_from_slice data first limit part else held
   drop(part)
   return
   held:
   drop(part)
   fail
 
-fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
+namespace byte_vector
+
+fn replace_range(edit vec, val first stop, edit source:slice<u8>)
   let data:buffer<u8>, cap n
   view = &vec
-  byte_vector_len(view, n) else viewed
+  len view n else viewed
   guard first <= stop, stop <= n else refused
   width = source.len
   if width == 0
-    byte_vector_delete_range(edit vec, first, stop)?
+    delete_range(edit vec, first, stop)?
     return
   removed = stop - first
   if removed < width
     extent = width - removed
-    byte_vector_reserve(edit vec, extent)?
-    unpack(vec, data, cap)
-    grow_byte_replacement(.., extent) -> ready, restore
-  unpack(vec, data, cap)
+    reserve(edit vec, extent)?
+    unpack vec data cap
+    grow_byte_replacement .. extent -> ready, restore
+  unpack vec data cap
   dest = first + width
-  buffer.copy_from_slice(data, first, dest, source) else restore
+  buffer.copy_from_slice data first dest source else restore
   guard dest != stop else ready
-  buffer.copy_within(data, stop, n, dest) else restore
-  extent = stop - dest
-  extent = n - extent
-  vector_truncate(data, extent) else restore
+  buffer.copy_within data stop n dest else restore
+  extent = n - (stop - dest)
+  vector_truncate data extent else restore
   ready:
-  pack(vec, data, cap)
+  pack vec data cap
   return
   restore:
-  pack(vec, data, cap)
+  pack vec data cap
   fail
   viewed:
   refused:
   fail
 
-fn byte_vector_push(edit vec, byte)
+fn push(edit vec, byte)
   guard byte <= 255
   wire = byte << 56
-  byte_vector_append_word(edit vec, wire, 1)?
+  append_word(edit vec, wire, 1)?
 
-fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start count)
+fn extend_range(edit vec, edit source:ref<ByteVector>, val start count)
   let part
-  byte_vector_slice(source, start, ..) ?
-  byte_vector_reserve(vec, count) else held
-  unpack(vec, data, cap)
-  buffer.extend_from_slice(data, part) else restore
-  pack(vec, data, cap)
+  slice source start .. ?
+  reserve vec count else held
+  unpack vec data cap
+  buffer.extend_from_slice data part else restore
+  pack vec data cap
   drop(part)
   return
   restore:
-  pack(vec, data, cap)
+  pack vec data cap
   held:
   drop(part)
   fail
 
-fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<ByteVector>, val from count) -> equal
+fn equal_range(edit left:ref<ByteVector>, val start, edit right:ref<ByteVector>, val from count) -> equal
   let a b:slice<u8>, x y
-  byte_vector_slice(left, start, count, a)?
-  byte_vector_slice(right, from, count, b) else held_left
+  slice left start count a?
+  slice right from count b else held_left
   i = 0
   next:
   remaining = count - i
   on fail goto held
   if remaining >= 8
-    slice.read(x, a, i, u64be) ?
-    slice.read(y, b, i, u64be) ?
+    slice.read x a i u64be ?
+    slice.read y b i u64be ?
     guard x == y else different
     drop x, y
     i += 8
     goto next
   if remaining != 0
-    slice.read(x, a, i, u8) ?
-    slice.read(y, b, i, u8) ?
+    slice.read x a i u8 ?
+    slice.read y b i u8 ?
     guard x == y else different
     drop x, y
     i += 1
@@ -534,23 +547,23 @@ fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<
   fail
 
 # Change ASCII letters in the original allocation. Other octets keep their bit pattern.
-fn byte_vector_make_ascii_case_range(edit vec, val first stop upper)
+fn make_ascii_case_range(edit vec, val first stop upper)
   let raw, cell:ref<u8>, byte:u8
   with edit vec as data cap
     n = data.len
     guard first <= stop, stop <= n else refused
-    select.eq(low, upper, 0, 65, 97)
+    select.eq low upper 0 65 97
     i = first
     while i < stop
-      buffer.borrow(cell, data, i) else refused
-      ref.u8(byte, cell)
+      buffer.borrow cell data i else refused
+      ref.u8 byte cell
       drop(cell)
-      u8.to_word(raw, byte)
+      u8.to_word raw byte
       drop(byte)
       distance = raw - low & 255
       raw ^= if distance < 26 then 32 else 0
-      u8.from_word(byte, raw) else refused
-      buffer.exchange(data, i, byte) else unplaced
+      u8.from_word byte raw else refused
+      buffer.exchange data i byte else unplaced
       drop byte, raw
       i += 1
     return

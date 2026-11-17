@@ -6,17 +6,19 @@ import ../../../core/std/strided_range.vive
 places: word
 
 # Both original registrations require a multiple of four.
-fn cyuv_width(width)
+namespace cyuv
+
+fn width(width)
   guard (width & 3) == 0
 
 # Mode 0 is planar prediction, mode 1 is packed bottom-up UYVY, and mode 2
 # reports the original compressed-size diagnostic. The AVPacket size is
 # signed, while its backing AVBufferRef supplies an independent byte extent.
-fn cyuv_layout(width height size available) -> mode expected luma chroma
+fn layout(width height size available) -> mode expected luma chroma
   static for field in [width, height]
     guard field <= 0x7fffffff
   guard 0 < width, 0 < height
-  cyuv_width(width)?
+  width(width)?
   groups = width >> 2
   expected = (groups *% 3) *% height +% 48
   guard size <= 0x7fffffff, size <= available else invalid
@@ -35,7 +37,7 @@ fn cyuv_layout(width height size available) -> mode expected luma chroma
 
 # Prove a complete writable row grid in one original AVBufferRef. The
 # packet may use inactive padding between rows in a shared allocation.
-fn cyuv_plane(extent first pitch width rows base packet readable) -> low step
+fn plane(extent first pitch width rows base packet readable) -> low step
   guard 0 < rows, 0 < width
   fits = byte_rows_within(first, extent, width, rows, pitch)?
   guard fits == 1
@@ -45,23 +47,22 @@ fn cyuv_plane(extent first pitch width rows base packet readable) -> low step
   if pitch >= 0x8000000000000000
     stride = 0 -% pitch
     first_byte -%= (rows -% 1) *% stride
-  byte_rows_relation(first_byte, width, rows, stride, packet, readable, 1, 0, relation)?
+  byte_rows_relation first_byte width rows stride packet readable 1 0 relation?
   guard relation < 2
   return first_byte, stride
 
-fn cyuv_disjoint(left lwidth lpitch right rwidth rpitch rows)
+fn disjoint(left lwidth lpitch right rwidth rpitch rows)
   relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
   guard relation < 2
 
 # The tables contain signed deltas. Addition followed by truncation to
 # eight bits gives the same byte for each original signed representation.
-private fn cyuv_delta(table:bytes, index, edit pred)
+private fn delta(table:bytes, index, edit pred)
   delta = table.u8[index]
   pred = pred +% delta & 255
 
-private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
-  static for field in [at, ly, group, ypred, upred, vpred]
-    field = 0
+private fn planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
+  vpred = upred = ypred = group = ly = at = 0
   repeat
     read packed[edit at] u24le(triple)
     first = triple & 255
@@ -73,42 +74,40 @@ private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
       ypred = (first & 15) <<% 4
       goto write_first
     nibble = first >> 4
-    cyuv_delta(ut, nibble, edit upred)?
+    delta(ut, nibble, edit upred)?
     nibble = second >> 4
-    cyuv_delta(vt, nibble, edit vpred)?
+    delta(vt, nibble, edit vpred)?
     nibble = first & 15
-    cyuv_delta(yt, nibble, edit ypred)?
+    delta(yt, nibble, edit ypred)?
     write_first:
     u.u8[group] = upred
     v.u8[group] = vpred
     pixels = ypred
     static for (source, offset) in [(second, 8), (third, 16)]
       nibble = source & 15
-      cyuv_delta(yt, nibble, edit ypred)?
+      delta(yt, nibble, edit ypred)?
       shifted = ypred <<% offset
       pixels |= shifted
     nibble = third >> 4
-    cyuv_delta(yt, nibble, edit ypred)?
+    delta(yt, nibble, edit ypred)?
     pixels |= ypred <<% 24
     write y[edit ly] u32le(pixels)
     group +%= 1
   until group >= groups
 
-fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
+fn row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   let copied
   guard width in 1..0x80000000
-  cyuv_width(width)?
+  width(width)?
   guard height <= 0x7fffffff, line < height
   if mode == 1
     row = width <<% 1
-    len = y.len
-    guard len == row
+    guard y.len == row
     at = (height -% 1 -% line) *% row
-    invoke byte_copy_bulk(packet[at,row], y, copied) ?
+    invoke byte_copy_bulk packet[at,row] y copied ?
     return
   guard mode == 0
-  len = y.len
-  guard len == width
+  guard y.len == width
   groups = width >> 2
   static for field in [u, v]
     len = field.len
@@ -121,4 +120,4 @@ fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   guard aura == 1
   ytable, utable = 16, 32
   expand:
-  cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], ..) ?
+  planar packet[at,row] packet[ytable,16] packet[utable,16] packet[32,16] .. ?

@@ -26,14 +26,13 @@ arithmetic wrapping
 
 private fn probe_sized_obu(input, at, edit end size kind)
   room = input.len - at
-  av1_sized_obu_header(input[at,room], span, body, tag)?
+  av1_sized_obu_header input[at,room] span body tag?
   end = at + span
   size, kind = body, tag
 
 fn av1_obu_probe(input)
-  static for field in [pos, next, size, kind, found]
-    field = 0
-  probe_sized_obu(input, 0, pos, ..) ?
+  found = kind = size = next = pos = 0
+  probe_sized_obu input 0 pos .. ?
   guard kind == 2, size == 0
   sequence = 0
   n = input.len
@@ -60,9 +59,8 @@ private fn annex_unit(input, edit kind size)
   kind, size = tag, body
 
 fn av1_annexb_probe(input)
-  static for field in [temporal, frame, unit, pos, next, found]
-    field = 0
-  invoke annex_length(input, 0, temporal, pos) ?
+  found = next = pos = unit = frame = temporal = 0
+  invoke annex_length input 0 temporal pos ?
   annex_length(input, pos, edit frame, edit next)?
   guard next - pos + frame <= temporal
   pos = next
@@ -70,15 +68,15 @@ fn av1_annexb_probe(input)
   count = next - pos + unit
   guard count < frame
   frame -= count
-  kind, size = 0, 0
-  annex_unit(input[next,unit], ..) ?
+  size = kind = 0
+  annex_unit input[next,unit] .. ?
   guard kind == 2, size == 0
   pos = next + unit
   sequence = 0
   loop:
   annex_length(input, pos, edit unit, edit next)?
   guard next - pos + unit <= frame
-  annex_unit(input[next,unit], ..) ?
+  annex_unit input[next,unit] .. ?
   probe_kind(kind, edit sequence, edit found)?
   if found != 1
     pos = next + unit

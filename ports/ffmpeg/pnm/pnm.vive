@@ -4,7 +4,9 @@ places: word
 
 # P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
 # The packed external pixel view uses most-significant-bit first and big-endian words.
-fn pnm_layout(kind width height limit, edit size)
+namespace pnm
+
+fn layout(kind width height limit, edit size)
   guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
   if kind != 1
     guard kind == 4 else color
@@ -31,17 +33,16 @@ fn pnm_layout(kind width height limit, edit size)
 places src:bytes
 places dst:mutbytes
 
-private fn pnm_number(src, edit pos value)
-  start, stop, next = 0, 0, 0
-  pnm_token(src, pos, edit start, edit stop, edit next)?
-  pnm_uint(src, start, stop, edit value)?
+private fn number(src, edit pos value)
+  next = stop = start = 0
+  token(src, pos, edit start, edit stop, edit next)?
+  uint(src, start, stop, edit value)?
   pos = next
 
-fn pnm_info(src) -> kind width height maxval raster pixel_bytes
-  static for field in [pos, start, stop, next]
-    field = 0
+fn info(src) -> kind width height maxval raster pixel_bytes
+  next = stop = start = pos = 0
   guard src[pos] == 80
-  pnm_token(src, pos, edit start, edit stop, edit next)?
+  token(src, pos, edit start, edit stop, edit next)?
   guard stop == 2
   pos = 1
   k = src[pos]
@@ -49,13 +50,13 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   k -%= 48
   pos, w, h = next, 0, 0
   static for field in [w, h]
-    pnm_number(src, edit pos, edit field)?
+    number(src, edit pos, edit field)?
   limit = 1
   guard !(k in [1, 4]) else dimensions
-  pnm_number(src, edit pos, edit limit)?
+  number(src, edit pos, edit limit)?
   dimensions:
   size = 0
-  pnm_layout(k, w, h, limit, edit size)?
+  layout(k, w, h, limit, edit size)?
   n = src.len
   guard pos < n
   span = n -% pos
@@ -68,7 +69,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   guard minimum <= span
   return k, w, h, limit, pos, size
 
-fn pnm_copy(src, edit pos, dst, edit out, n)
+fn copy(src, edit pos, dst, edit out, n)
   i = 0
   while i < n
     byte = src[pos]
@@ -77,15 +78,14 @@ fn pnm_copy(src, edit pos, dst, edit out, n)
       field +%= 1
 
 # Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
-private fn pnm_plain_bitmap(src, pos, dst, width height)
-  static for field in [start, stop, following, following_next]
-    field = pos
-  y, out = 0, 0
+private fn plain_bitmap(src, pos, dst, width height)
+  following_next = following = stop = start = pos
+  out = y = 0
   while y < height
     x, acc, mask = 0, 0, 128
     pixel:
     if start >= stop
-      pnm_token(src, following, edit start, edit stop, edit following_next)?
+      token(src, following, edit start, edit stop, edit following_next)?
       following = following_next
     digit = src[start]
     digit -%= 48
@@ -105,7 +105,7 @@ private fn pnm_plain_bitmap(src, pos, dst, width height)
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
-fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
+fn samples(src, edit pos, dst, kind limit size check_binary)
   out, peak, shift = 0, 255, 7
   if limit > 255
     peak, shift = 65535, 15
@@ -119,7 +119,7 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
   if out < size
     if kind < 4
       sample = 0
-      pnm_number(src, edit pos, edit sample)?
+      number(src, edit pos, edit sample)?
       guard sample <= limit
       value = sample *% peak +% half
       value = value / limit
@@ -149,25 +149,24 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
     out +%= precision
     goto next
 
-fn pnm_decode(src, edit dst) -> written
+fn decode(src, edit dst) -> written
   let kind width height limit raster size
-  kind, width, height, limit, raster, size = pnm_info(src)?
-  capacity = dst.len
-  guard size <= capacity
+  kind, width, height, limit, raster, size = info(src)?
+  guard size <= dst.len
   if kind == 1
-    pnm_plain_bitmap(src, raster, dst, width, height)?
+    plain_bitmap src raster dst width height?
     goto done
   if kind != 4
     out = 1
-    pnm_samples(src, edit raster, dst, kind, limit, size, out)?
+    samples(src, edit raster, dst, kind, limit, size, out)?
     goto done
   out = 0
-  pnm_copy(src, edit raster, dst, edit out, size)?
+  copy(src, edit raster, dst, edit out, size)?
   done:
   written = size
 
 # The stock encoders emit P4, P5 or P6, at the full native sample precision.
-fn pnm_encode(src, edit dst, kind width height bits) -> written
+fn encode(src, edit dst, kind width height bits) -> written
   if kind == 4
     guard bits == 1
     limit = 1
@@ -181,7 +180,7 @@ fn pnm_encode(src, edit dst, kind width height bits) -> written
   limit = 65535
   extent:
   size = 0
-  pnm_layout(kind, width, height, limit, edit size)?
+  layout(kind, width, height, limit, edit size)?
   guard src.len == size
   pos = 0
   dst[pos] = 80
@@ -191,14 +190,14 @@ fn pnm_encode(src, edit dst, kind width height bits) -> written
   dst[pos] = 10
   pos = 3
   static for (source, offset) in [(width, 32), (height, 10)]
-    pnm_put_uint(dst, edit pos, source)?
+    put_uint(dst, edit pos, source)?
     write dst[edit pos] u8(offset)
   if kind != 4
-    pnm_put_uint(dst, edit pos, limit)?
+    put_uint(dst, edit pos, limit)?
     write dst[edit pos] u8(10)
   cap = dst.len
   guard pos <= cap, size <= (cap -% pos)
   start = 0
-  pnm_copy(src, edit start, dst, edit pos, size)?
+  copy(src, edit start, dst, edit pos, size)?
   written = pos
 

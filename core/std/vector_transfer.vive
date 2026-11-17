@@ -7,39 +7,41 @@ places vec:Vector<T>
 private fn move_reserved<T>(take cursor:compact<T>, edit dst:Vector<T>) -> src:Vector<T> ! src
   let item:T
   next:
-  compact.next(cursor, item) else close
+  compact.next cursor item else close
   put:
-  buffer.put(dst, item) -> next, put
+  buffer.put dst item -> next, put
   close:
-  compact.close(src, cursor) else close
+  compact.close src cursor else close
 
-fn vector_append<T>(edit vec donor:Vector<T>)
+namespace vector
+
+fn append<T>(edit vec donor:Vector<T>)
   let cursor:compact<T>
   count = donor.len
   guard count != 0 else done
-  invoke vector_reserve(vec, count) ?
-  compact.open(cursor, donor)
-  move_reserved(cursor, vec, donor) -> done, done
+  invoke reserve vec count ?
+  compact.open cursor donor
+  move_reserved cursor vec donor -> done, done
   done:
 
-fn vector_split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
+fn split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
   let cursor:compact<T>
   len = vec.len
   guard at <= len else refused
   count = len -% at
-  buffer.init(suffix, count) else refused
-  compact.open(cursor, vec, at) else release
-  move_reserved(cursor, suffix, vec) either
+  buffer.init suffix count else refused
+  compact.open cursor vec at else release
+  move_reserved cursor suffix vec either
   return
   release:
-  buffer.release_empty(suffix) -> refused, release
+  buffer.release_empty suffix -> refused, release
   refused:
   fail
 
 # A refused contraction preserves the original backing and every live owner.
-fn vector_shrink_to<T>(edit vec, edit minimum:word)
-  buffer.shrink_to(vec, minimum) ?
+fn shrink_to<T>(edit vec, edit minimum:word)
+  buffer.shrink_to vec minimum ?
 
-fn vector_shrink_to_fit<T>(edit vec)
+fn shrink_to_fit<T>(edit vec)
   zero = 0
-  invoke vector_shrink_to(vec, zero) ?
+  invoke shrink_to vec zero ?

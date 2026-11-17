@@ -6,20 +6,22 @@ private record ListIntoIter<T> rest:LinkedList<T>
 places iter:ListIntoIter<T>
 
 fn list_into_iter<T>(take list:LinkedList<T>) -> iter ! list
-  pack(iter, list)
+  pack iter list
 
 static for (operation, worker) in [(list_into_next, list_pop_front), (list_into_next_back, list_pop_back)]
   fn operation<T>(edit iter) -> item:T
     with edit iter as list
-      invoke worker(..) ?
+      invoke worker .. ?
 
-fn list_into_len<T>(edit iter) -> n:word
+namespace list
+
+fn into_len<T>(edit iter) -> n:word
   with edit iter as list
-    list_len(list, n)?
+    len list n?
 
-fn list_into_remaining<T>(take iter) -> list:LinkedList<T> ! list
-  unpack(iter, list)
+fn into_remaining<T>(take iter) -> list:LinkedList<T> ! list
+  unpack iter list
 
-fn list_into_release_empty<T>(take iter) ! iter
+fn into_release_empty<T>(take iter) ! iter
   with move iter as list
-    invoke list_release_empty(list) ?
+    invoke release_empty list ?

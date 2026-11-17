@@ -22,7 +22,7 @@ private fn collection_token(output, at first stop) -> next
   pos, i = at, first
   while i < stop
     value = i
-    invoke collection_octet(value) ?
+    invoke collection_octet value ?
     output[pos] = value
     i += 1
     pos += 1
@@ -44,8 +44,8 @@ private fn definition_delta(previous members, edit output) -> delta
   add_links:
   entries += 1
   begin:
-  invoke cbor_head_at(output, 0, 5, entries, at) ?
-  invoke cbor_delta_key_at(output, at, delta) ?
+  invoke cbor_head_at output 0 5 entries at ?
+  invoke cbor_delta_key_at output at delta ?
 
 # Field and collection CIDs share the anonymous link encoding and CID text order.
 private fn finish_definition(previous members, edit output, after_delta, edit work identity) -> written
@@ -59,17 +59,17 @@ private fn finish_definition(previous members, edit output, after_delta, edit wo
     size = after_head
     goto identify
   count, index_at = field_cid_order(members, edit work)?
-  invoke cbor_links_at(output, after_head, count, size) ?
+  invoke cbor_links_at output after_head count size ?
   i = 0
   while i < count
     member_at = (work.u64le[index_at]) * 36
-    invoke cbor_named_link_at(output, size, members[0,0], members[member_at,36], next) ?
+    invoke cbor_named_link_at output size members[0,0] members[member_at,36] next ?
     size = next
     drop(next)
     index_at += 8
     i += 1
   identify:
-  invoke document_block_cid(output[0,size], work, identity[0,36]) ?
+  invoke document_block_cid output[0,size] work identity[0,36] ?
   invoke cid_text(identity[0,36], identity[36,59], _) ?
   written = size
 
@@ -79,14 +79,14 @@ fn collection_definition(has_name, name:bytes, priority, previous fields:bytes, 
   delta = definition_delta(previous, fields, edit output)?
   variant = collection_token(output, delta, 0, 22)?
   properties = has_name + 1
-  invoke cbor_head_at(output, variant, 5, properties, item) ?
+  invoke cbor_head_at output variant 5 properties item ?
   if has_name == 1
     name_at = collection_token(output, item, 22, 27)?
-    invoke cbor_text_at(output, name_at, name, priority_at) ?
+    invoke cbor_text_at output name_at name priority_at ?
     goto priority_key
   priority_at = item
   priority_key:
-  invoke cbor_priority_at(output, priority_at, priority, after_priority) ?
+  invoke cbor_priority_at output priority_at priority after_priority ?
   written = finish_definition(previous, fields, edit output, after_priority, edit work, edit identity)?
 
 # A circular schema group is identified by its collection-version CIDs.
@@ -94,5 +94,5 @@ fn collection_set(priority, previous members, edit output work identity) -> writ
   let after_priority
   delta = definition_delta(previous, members, edit output)?
   priority_at = collection_token(output, delta, 27, 43)?
-  invoke cbor_priority_at(output, priority_at, priority, after_priority) ?
+  invoke cbor_priority_at output priority_at priority after_priority ?
   written = finish_definition(previous, members, edit output, after_priority, edit work, edit identity)?

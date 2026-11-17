@@ -4,18 +4,18 @@ places: word
 # right shift extracts an all-zero or all-one sign mask for the saturation.
 private fn clip_s16(edit sample)
   if (sample +% 0x8000 & 0xffffffff) > 0xffff
-    sar(sample, sample, 31, 32)
+    sar sample sample 31 32
     sample ^= 0x7fff
   sample &= 0xffff
 
 static for (kind, width) in [(small, 32), (wide, 64)]
   private fn scale_{kind}(edit sample gain)
-    sext(sample, sample, 16)
-    sext(gain, gain, 32)
+    sext sample sample 16
+    sext gain gain 32
     sample *%= gain
     sample +%= 128
-    sar(sample, sample, 8, width)
-    invoke clip_s16(sample) ?
+    sar sample sample 8 width
+    invoke clip_s16 sample ?
 
 private map narrow inplace u16le scale_small with word
 private map wide inplace u16le scale_wide with word
@@ -23,6 +23,6 @@ private map wide inplace u16le scale_wide with word
 fn volume_s16le(edit plane:mutbytes, gain) -> out
   guard gain <= 0x7fffffff
   if gain < 65536
-    invoke narrow(plane, gain, out) ?
+    invoke narrow plane gain out ?
     return
-  invoke wide(plane, gain, out) ?
+  invoke wide plane gain out ?

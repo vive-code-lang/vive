@@ -9,25 +9,19 @@ arithmetic wrapping
 
 # Sample rows and quantization tables belong to the caller. Rows use native
 # signed 16- or 32-bit elements. Quantization entries are signed 16-bit.
-private fn ffv1_sample(src, i cell big) -> value
+namespace ffv1
+
+private fn sample(src, i cell big) -> value
   off = i * cell
   if cell == 2
-    if !big
-      raw = src.u16le[off]
-      goto signed16
-    raw = src.u16be[off]
-    signed16:
-    sext(value, raw, 16)
+    raw = if !big then src.u16le[off] else src.u16be[off]
+    sext value raw 16
     return
   guard cell == 4
-  if !big
-    raw = src.u32le[off]
-    goto signed32
-  raw = src.u32be[off]
-  signed32:
-  sext(value, raw, 32)
+  raw = if !big then src.u32le[off] else src.u32be[off]
+  sext value raw 32
 
-private fn ffv1_store_sample(dst, i cell big, edit v)
+private fn store_sample(dst, i cell big, edit v)
   off = i * cell
   if cell == 2
     v &= 65535
@@ -43,54 +37,54 @@ private fn ffv1_store_sample(dst, i cell big, edit v)
     return
   dst.u32be[off] = v
 
-private fn ffv1_quant(q, group a b big) -> v
+private fn quant(q, group a b big) -> v
   two = 2
   slot = a - b & 255
   slot += group << 8
-  v = ffv1_sample(q, slot, two, big)?
+  v = sample(q, slot, two, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
-fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
+fn pixel(q, big left lt top rt ll tt) -> prediction context
   zero, one, two, three, four, q3flag, q4flag = 0, 1, 2, 3, 4, 895, 1151
   a = left ^ 0x8000000000000000
   b = top ^ 0x8000000000000000
-  select.le(low, a, b, left, top)
-  select.le(high, a, b, top, left)
+  select.le low a b left top
+  select.le high a b top left
   mid = left + top - lt
   key = mid ^ 0x8000000000000000
   a = low ^ 0x8000000000000000
-  select.le(mid, key, a, low, mid)
+  select.le mid key a low mid
   key = mid ^ 0x8000000000000000
   b = high ^ 0x8000000000000000
-  select.le(mid, key, b, mid, high)
-  group = ffv1_quant(q, zero, left, lt, big)?
-  t = ffv1_quant(q, one, lt, top, big)?
+  select.le mid key b mid high
+  group = quant(q, zero, left, lt, big)?
+  t = quant(q, one, lt, top, big)?
   group += t
   drop(t)
-  t = ffv1_quant(q, two, top, rt, big)?
+  t = quant(q, two, top, rt, big)?
   group += t
-  extra = ffv1_sample(q, q3flag, two, big)?
+  extra = sample(q, q3flag, two, big)?
   drop(t)
-  t = ffv1_sample(q, q4flag, two, big)?
+  t = sample(q, q4flag, two, big)?
   if extra == 0
     guard t != 0 else done
   static for (source, target, value) in [(three, ll, left), (four, tt, top)]
     drop(t)
-    t = ffv1_quant(q, source, target, value, big)?
+    t = quant(q, source, target, value, big)?
     group += t
   done:
   return mid, group
 
-private fn ffv1_neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
+private fn neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
   let ll left lt above rt
   i = x + 1
   j = x + 2
   static for (source, target, value) in [(ll, row, x), (left, row, i), (lt, top, x), (above, top, i), (rt, top, j)]
-    source = ffv1_sample(target, value, cell, big)?
-  prediction, ctx = ffv1_pixel(q, big, left, lt, above, rt, ll, tt)?
+    source = sample(target, value, cell, big)?
+  prediction, ctx = pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
-private fn ffv1_ctx_get(bank:bytes, context big) -> value
+private fn ctx_get(bank:bytes, context big) -> value
   off = context << 3
   if !big
     return bank.u64le[off]
@@ -110,7 +104,7 @@ private fn ffv1_ctx_get(bank:bytes, context big) -> value
 
 arithmetic checked
 
-private fn ffv1_ctx_set(bank, context big state)
+private fn ctx_set(bank, context big state)
   off = context <<% 3
   if !big
     bank.u64le[off] = state
@@ -124,7 +118,7 @@ private fn ffv1_ctx_set(bank, context big state)
   part = state >> 56
   bank[off] = part
 
-private fn ffv1_run_log(index) -> log
+private fn run_log(index) -> log
   if index > 40
     fail
   if index < 16
@@ -135,7 +129,7 @@ private fn ffv1_run_log(index) -> log
 
 # A new partial byte starts at zero. When appending to a partial byte keep
 # only its already-written high bits. This also zeroes final alignment padding.
-private fn ffv1_write_bits(dst, pos value n) -> end
+private fn write_bits(dst, pos value n) -> end
   left = n
   size = dst.len
   cursor = pos
@@ -144,69 +138,59 @@ private fn ffv1_write_bits(dst, pos value n) -> end
     guard at < size
     offset = cursor & 7
     free = 8 -% offset
-    select.le(count, left, free, left, free)
-    shift = left -% count
-    part = value >>% shift
-    mask = 1
-    mask <<%= count
-    mask -%= 1
+    select.le count left free left free
+    part = value >>% left -% count
+    mask = (1 <<% count) -% 1
     part &= mask
-    shift = free -% count
-    part <<%= shift
+    part <<%= free -% count
     if offset
       prefix = dst[at]
-      prefix >>%= free
-      prefix <<%= free
+      prefix = prefix >>% free <<% free
       part ^= prefix
     dst[at] = part
     cursor +%= count
     left -%= count
   end = cursor
 
-private fn ffv1_read_bits(src, pos stop n) -> value end
+private fn read_bits(src, pos stop n) -> value end
   left = n
   guard pos <= stop, left <= (stop -% pos)
   cursor, acc = pos, 0
   while left
     octet = src[cursor >> 3]
-    free = cursor & 7
-    free = 8 -% free
-    select.le(count, left, free, left, free)
+    free = 8 -% (cursor & 7)
+    select.le count left free left free
     octet >>%= free -% count
-    mask = 1
-    mask <<%= count
-    mask -%= 1
+    mask = (1 <<% count) -% 1
     octet &= mask
-    acc <<%= count
-    acc ^= octet
+    acc = acc <<% count ^ octet
     left -%= count
     cursor +%= count
   return acc, cursor
 
-private fn ffv1_emit_run(edit dst, pos, edit index run, interrupted) -> end next
+private fn emit_run(edit dst, pos, edit index run, interrupted) -> end next
   one, p = 1, pos
   again:
-  log = ffv1_run_log(index)?
-  step = 1
-  step <<%= log
+  log = run_log(index)?
+  step = 1 <<% log
   if step <= run
-    p = ffv1_write_bits(dst, p, 1, 1)?
+    p = write_bits(dst, p, 1, 1)?
     run -%= step
     index +%= 1
     goto again
   if interrupted != 0
     n = log +% 1
-    p = ffv1_write_bits(dst, p, run, n)?
+    p = write_bits(dst, p, run, n)?
     guard index != 0 else done
     index -%= 1
     goto done
   guard run != 0 else done
-  p = ffv1_write_bits(dst, p, 1, 1)?
+  p = write_bits(dst, p, 1, 1)?
   done:
   return p, index
 
 # The immutable encoder rows start at sample[-2], top[-1], and older[0].
-fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit run_index) -> end next symbols
+fn line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit run_index) -> end next symbols
   let result1 result2
   zero, one, bound = 0, 1, 31
   guard bits <= 19
@@ -214,23 +198,20 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
     guard cell == 4
   x, pos, run, mode, count = 0, start, 0, 0, 0
   guard bits != 0 else done
-  sign = 1
-  key = bits -% 1
-  sign <<%= key
-  mask = sign <<% 1
-  mask -%= 1
+  sign = 1 <<% (bits -% 1)
+  mask = (sign <<% 1) -% 1
   while x != w
-    result0 = ffv1_sample(older, x, cell, big)?
+    result0 = sample(older, x, cell, big)?
     sample = result0
     drop(result0)
-    result0, result1 = ffv1_neighbors(row, top, x, cell, big, q, sample)?
+    result0, result1 = neighbors(row, top, x, cell, big, q, sample)?
     pred = result0
     drop(result0)
     ctx = result1
     drop(result1)
     off = x +% 2
     drop(sample)
-    sample = ffv1_sample(row, off, cell, big)?
+    sample = sample(row, off, cell, big)?
     diff = sample -% pred
     key = ctx >> 63
     if key != 0
@@ -243,34 +224,34 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
     if diff == 0
       run +%= 1
       goto advance
-    result0, result1 = ffv1_emit_run(edit dst, pos, edit run_index, edit run, one)?
+    result0, result1 = emit_run(edit dst, pos, edit run_index, edit run, one)?
     pos = result0
     drop(result0)
     run_index = result1
     drop(result1)
-    run, mode = 0, 0
+    mode = run = 0
     guard diff < 0x8000000000000000 else emit
     diff -%= 1
     emit:
-    result0 = ffv1_ctx_get(bank, ctx, big)?
+    result0 = ctx_get(bank, ctx, big)?
     state = result0
     drop(result0)
-    result0, result1, result2 = ffv1_rice_put(diff, bits, state, bound)?
+    result0, result1, result2 = rice_put(diff, bits, state, bound)?
     wire = result0
     drop(result0)
     n = result1
     drop(result1)
     updated = result2
     drop(result2)
-    result0 = ffv1_write_bits(dst, pos, wire, n)?
+    result0 = write_bits(dst, pos, wire, n)?
     pos = result0
     drop(result0)
-    ffv1_ctx_set(bank, ctx, big, updated)?
+    ctx_set bank ctx big updated?
     count +%= 1
     advance:
     x +%= 1
   guard mode != 0 else done
-  result0, result1 = ffv1_emit_run(edit dst, pos, edit run_index, edit run, zero)?
+  result0, result1 = emit_run(edit dst, pos, edit run_index, edit run, zero)?
   pos = result0
   drop(result0)
   run_index = result1
@@ -280,7 +261,7 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
 
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
-fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop, edit run_index) -> end next symbols
+fn line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop, edit run_index) -> end next symbols
   let pred ctx flag diff updated n
   one, two = 1, 2
   guard bits <= 19
@@ -290,7 +271,7 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
   physical = src.len
   n = stop >> 3
   k = stop & 7
-  select.eq(k, k, 0, 0, 1)
+  select.eq k k 0 0 1
   n +%= k
   guard n <= physical
   x, pos, run, mode, count, mask = 0, start, 0, 0, 0, 1
@@ -301,8 +282,8 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     if bits == 0
       sample = 0
       goto store
-    sample = ffv1_sample(row, i, cell, big)?
-    pred, ctx = ffv1_neighbors(row, top, x, cell, big, q, sample)?
+    sample = sample(row, i, cell, big)?
+    pred, ctx = neighbors(row, top, x, cell, big, q, sample)?
     sign = ctx >> 63
     if sign != 0
       ctx = 0 -% ctx
@@ -312,17 +293,15 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     guard mode != 0 else residual
     guard run == 0 else length
     guard mode == 1 else interrupted
-    log = ffv1_run_log(run_index)?
-    flag, pos = ffv1_read_bits(src, pos, stop, one)?
+    log = run_log(run_index)?
+    flag, pos = read_bits(src, pos, stop, one)?
     if flag != 0
-      run = 1
-      run <<%= log
-      k = w -% x
-      guard run <= k else length
+      run = 1 <<% log
+      guard run <= w -% x else length
       run_index +%= 1
       goto length
     drop(run)
-    run, pos = ffv1_read_bits(src, pos, stop, log)?
+    run, pos = read_bits(src, pos, stop, log)?
     mode = 2
     guard run_index != 0 else length
     run_index -%= 1
@@ -337,10 +316,10 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     residual:
     adjust = 0
     read_symbol:
-    state = ffv1_ctx_get(bank, ctx, big)?
+    state = ctx_get(bank, ctx, big)?
     drop(n)
-    diff, n, updated = ffv1_rice_get(src, pos, stop, bits, state)?
-    ffv1_ctx_set(bank, ctx, big, updated)?
+    diff, n, updated = rice_get(src, pos, stop, bits, state)?
+    ctx_set bank ctx big updated?
     pos +%= n
     count +%= 1
     guard adjust != 0, diff < 0x8000000000000000 else apply
@@ -350,6 +329,6 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
       diff = 0 -% diff
     sample = pred +% diff & mask
     store:
-    ffv1_store_sample(row, i, cell, big, edit sample)?
+    store_sample(row, i, cell, big, edit sample)?
     x +%= 1
   return pos, run_index, count

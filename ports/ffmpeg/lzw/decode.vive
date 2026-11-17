@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg LZW decoder, Copyright (c) 2003 Fabrice Bellard and 2006 Konstantin Shishkov.
 
+fragment ReadDictionaryEntry()
+  tail_index = (head <<% 3) +% 16384
+  cm = table.u32le[head <<% 2]
+  ct = table.u64le[tail_index]
+
 bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
 
 places: word
@@ -8,43 +13,40 @@ places: word
 places src:bytes
 places dst state:mutbytes
 
-fn lzw_decode_init(edit state, minimum mode)
+namespace lzw
+
+fn decode_init(edit state, minimum mode)
   guard 0 < minimum, minimum < 12
   limit = state.len
-  le(LzwRead.extent, limit) ?
+  le LzwRead.extent limit ?
   width = minimum +% 1
   slot = (1 <<% minimum) +% 2
   static for field in [pos, cache, bits]
-    bytes.write(state, LzwRead.field, 0) ?
+    bytes.write state LzwRead.field 0 ?
   static for field in [width, minimum, mode]
-    bytes.write(state, LzwRead.field, field) ?
-  bytes.write(state, LzwRead.block, 0) ?
-  bytes.write(state, LzwRead.slot, slot) ?
-  bytes.write(state, LzwRead.previous, 4096) ?
+    bytes.write state LzwRead.field field ?
+  bytes.write state LzwRead.block 0 ?
+  bytes.write state LzwRead.slot slot ?
+  bytes.write state LzwRead.previous 4096 ?
   static for field in [pending, finished]
-    bytes.write(state, LzwRead.field, 0) ?
+    bytes.write state LzwRead.field 0 ?
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
-private fn lzw_write_chunk(dst, at data count)
+private fn write_chunk(dst, at data count)
   if count == 8
     dst.u64le[at] = data
     return
   if 4 <= count
-    low = data & 0xffffffff
-    dst.u32le[at] = low
+    dst.u32le[at] = data & 0xffffffff
     guard count != 4 else done
     delta = count -% 4
-    rest = data >>% (delta <<% 3) & 0xffffffff
-    delta = at +% delta
-    dst.u32le[delta] = rest
+    dst.u32le[at +% delta] = data >>% (delta <<% 3) & 0xffffffff
     return
   if count == 1
-    low = data & 255
-    dst[at] = low
+    dst[at] = data & 255
     return
-  low = data & 65535
-  dst.u16le[at] = low
+  dst.u16le[at] = data & 65535
   guard count != 2 else done
   delta = at +% 2
   low = data >> 16 & 255
@@ -55,20 +57,19 @@ private fn lzw_write_chunk(dst, at data count)
 # gives the complete length, first byte, and the preceding full chunk. A word
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
-private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced
-  bytes.read(finished, state, LzwRead.finished) ?
+private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced
+  bytes.read finished state LzwRead.finished ?
   capacity = dst.len
   output = 0
   guard finished == 0, 0 < capacity else done
-  index = table.len
-  guard 49152 <= index
+  guard 49152 <= table.len
   size = src.len
   static for field in [pos, cache, bits, width, minimum, mode, block, slot, previous, pending]
-    bytes.read(field, state, LzwRead.field) ?
+    bytes.read field state LzwRead.field ?
   clear = 1 <<% minimum
   endcode = clear +% 1
   newcodes = clear +% 2
-  pm, pt = 0, 0
+  pt = pm = 0
   if previous < newcodes
     pt = previous & 255
     pm = pt <<% 12 | 0x100000
@@ -109,8 +110,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     octet = 0
     if pos < size
       read src[edit pos] u8(octet)
-    cache <<%= 8
-    cache |= octet
+    cache = cache <<% 8 | octet
     available:
     bits +%= 8
   until bits >= width
@@ -134,7 +134,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     guard input_code == slot, previous < 4096 else stop
     extra = 1
     first = pm >> 12 & 255
-    cm, ct = 0, 0
+    ct = cm = 0
     goto learn
   guard input_code < newcodes else lookup
   first = input_code & 255
@@ -159,8 +159,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   av = first <<% (part <<% 3) | pt
   add_entry:
   length +%= 1
-  am = length <<% 20
-  am = am | (pm & 0xff000) | head
+  am = length <<% 20 | (pm & 0xff000) | head
   index = slot & 4095
   tail_index = (index <<% 3) +% 16384
   index <<%= 2
@@ -185,13 +184,11 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   guard length <= (capacity -% output) else split
   output +%= length
   cursor = output -% part
-  lzw_write_chunk(dst, cursor, ct, part)?
+  write_chunk dst cursor ct part?
   direct_parent:
   head = cm & 4095
   guard head != 0 else complete
-  tail_index = (head <<% 3) +% 16384
-  cm = table.u32le[head <<% 2]
-  ct = table.u64le[tail_index]
+  expand ReadDictionaryEntry()
   cursor -%= 8
   dst.u64le[cursor] = ct
   goto direct_parent
@@ -209,22 +206,20 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   stack_parent:
   head = cm & 4095
   guard head != 0 else drain
-  tail_index = (head <<% 3) +% 16384
-  cm = table.u32le[head <<% 2]
-  ct = table.u64le[tail_index]
+  expand ReadDictionaryEntry()
   goto full_stack
   stop:
   finished = 1
   save:
   cache &= 0xffffffff
   static for field in [pos, cache, bits, width, block, slot, previous, pending, finished]
-    bytes.write(state, LzwRead.field, field) ?
+    bytes.write state LzwRead.field field ?
   done:
   produced = output
 
-fn lzw_decode_tail(edit state, src) -> consumed
+fn decode_tail(edit state, src) -> consumed
   static for field in [pos, block, mode]
-    bytes.read(field, state, LzwRead.field) ?
+    bytes.read field state LzwRead.field ?
   n = src.len
   guard mode != 0 else more
   pos = n
@@ -239,10 +234,10 @@ fn lzw_decode_tail(edit state, src) -> consumed
   pos, block = n, 0
   save:
   static for field in [pos, block]
-    bytes.write(state, LzwRead.field, field) ?
+    bytes.write state LzwRead.field field ?
   consumed = pos
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
-fn lzw_decode(edit state, src, edit dst) -> produced
-  lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], ..) ?
+fn decode(edit state, src, edit dst) -> produced
+  decode_rows state[0,24] state[32,49152] state[49184,4096] .. ?

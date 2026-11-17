@@ -33,43 +33,43 @@ extern c free_block(value) = ff_vive_wv_free_block
 extern c end_blocks(ctx) = ff_vive_wv_end_blocks
 
 private fn release_ref(take item:WvReference)
-  unpack(item, value)
-  unref(..) ?
+  unpack item value
+  unref .. ?
 
 
 private fn publish_ref(take item:WvReference, ctx slot)
-  unpack(item, value)
-  store_ref(..) -> done, undo
+  unpack item value
+  store_ref .. -> done, undo
   undo:
-  unref(..) either
+  unref .. either
   fail
   done:
 
 private fn clear_ref(ctx slot)
   let raw, owner:WvReference
-  take_ref(.., raw) ?
-  pack(owner, raw)
-  invoke release_ref(owner) ?
+  take_ref .. raw ?
+  pack owner raw
+  invoke release_ref owner ?
 
 private fn initialize_history(take item:WvReference, count) -> item
-  unpack(item, address)
+  unpack item address
   index = 0
   while index < count
-    seed_channel(address, index, 0x69) else discard
+    seed_channel address index 0x69 else discard
     index +%= 1
-  pack(item, address)
+  pack item address
   return
   discard:
-  pack(item, address)
-  release_ref(item) -> refused, refused
+  pack item address
+  release_ref item -> refused, refused
   refused:
   fail
 
 fn wv_flush_state(ctx)
-  invoke set_channels(ctx, 0) ?
+  invoke set_channels ctx 0 ?
   static for index in [0, 1, 2]
     slot = index
-    clear_ref(ctx, slot)?
+    clear_ref ctx slot?
 
 # Slot 0 is DSD history, 1 is the current thread epoch and 2 is its predecessor.
 # A failed reset also leaves every prior slot empty, as does a zero-channel flush.
@@ -79,14 +79,14 @@ fn wv_reset_refs(ctx channels max_channels stride invalid nomem) -> code
   if channels != 0
     guard channels <= max_channels else too_many
     size = channels *% stride
-    invoke new_dsd(size, raw) ?
+    invoke new_dsd size raw ?
     guard raw != 0 else failed
-    pack(owner, raw)
-    invoke initialize_history(owner, channels) ?
+    pack owner raw
+    invoke initialize_history owner channels ?
     slot = 0
-    publish_ref(owner, ..) ?
-    set_channels(..) ?
-    dsd_table(..) ?
+    publish_ref owner .. ?
+    set_channels .. ?
+    dsd_table .. ?
   return 0
   failed:
   return nomem
@@ -95,23 +95,23 @@ fn wv_reset_refs(ctx channels max_channels stride invalid nomem) -> code
 
 private fn copy_ref(dst src slot)
   let before after fresh, owner:WvReference
-  invoke peek_ref(src, slot, after) ?
-  invoke peek_ref(dst, slot, before) ?
+  invoke peek_ref src slot after ?
+  invoke peek_ref dst slot before ?
   if before != after
-    invoke ref(after, fresh) ?
-    pack(owner, fresh)
-    clear_ref(dst, slot) else undo
-    invoke publish_ref(owner, dst, slot) ?
+    invoke ref after fresh ?
+    pack owner fresh
+    clear_ref dst slot else undo
+    invoke publish_ref owner dst slot ?
   return
   undo:
-  release_ref(owner) either
+  release_ref owner either
   fail
 
 fn wv_copy_thread(dst src channels)
   static for index in [1, 0]
     slot = index
-    copy_ref(dst, src, slot)?
-  invoke set_channels(dst, channels) ?
+    copy_ref dst src slot?
+  invoke set_channels dst channels ?
 
 # A fresh pool entry becomes current only after its predecessor is released.
 # Current is then moved into the previous slot. PCM frame threads need only
@@ -122,86 +122,88 @@ fn wv_finish_thread(ctx pool dsd nomem) -> made code
   if pool != 0
     if dsd != 0
       slot = 2
-      clear_ref(ctx, slot)?
-      invoke get_epoch(ctx, raw) ?
+      clear_ref ctx slot?
+      invoke get_epoch ctx raw ?
       guard raw != 0 else failed
-      pack(epoch, raw)
-      take_ref(ctx, 1, raw) else discard
-      pack(previous, raw)
+      pack epoch raw
+      take_ref ctx 1 raw else discard
+      pack previous raw
       slot = 2
-      publish_ref(previous, ..) else discard
+      publish_ref previous .. else discard
       slot = 1
-      publish_ref(epoch, ..) ?
+      publish_ref epoch .. ?
       state = 1
-    finish_thread(..) ?
+    finish_thread .. ?
   return state, 0
   failed:
   return 0, nomem
   discard:
-  release_ref(epoch) either
+  release_ref epoch either
   fail
 
 private fn release_pool(take item:WvProgressPool)
-  unpack(item, raw)
-  invoke end_pool(raw) ?
+  unpack item raw
+  invoke end_pool raw ?
 
 private fn publish_pool(take item:WvProgressPool, ctx)
-  unpack(item, value)
-  store_pool(..) -> done, undo
+  unpack item value
+  store_pool .. -> done, undo
   undo:
-  pack(item, value)
-  release_pool(item) either
+  pack item value
+  release_pool item either
   fail
   done:
 
 fn wv_open_pool(ctx av nomem) -> code
   let raw first, pool:WvProgressPool
-  open_context(.., 0, first) ?
+  open_context .. 0 first ?
   if first
-    invoke new_pool(ctx, raw) ?
+    invoke new_pool ctx raw ?
     guard raw != 0 else failed
-    pack(pool, raw)
-    invoke publish_pool(pool, ctx) ?
+    pack pool raw
+    invoke publish_pool pool ctx ?
   return 0
   failed:
   code = nomem
 
 private fn release_block(take item:WvBlockContext)
-  unpack(item, raw)
-  invoke free_block(raw) ?
+  unpack item raw
+  invoke free_block raw ?
 
 private fn publish_block(take item:WvBlockContext, ctx index count)
-  unpack(item, value)
-  store_block(..) -> done, undo
+  unpack item value
+  store_block .. -> done, undo
   undo:
-  pack(item, value)
-  release_block(item) either
+  pack item value
+  release_block item either
   fail
   done:
 
-fn wv_add_block(ctx count error) -> code
+namespace wv
+
+fn add_block(ctx count error) -> code
   let grew raw, owner:WvBlockContext
   next = count +% 1
-  invoke frame_array(ctx, next, grew) ?
+  invoke frame_array ctx next grew ?
   guard grew != 0 else failed
-  invoke new_block(ctx, raw) ?
+  invoke new_block ctx raw ?
   guard raw != 0 else failed
-  pack(owner, raw)
-  invoke publish_block(owner, ctx, count, next) ?
+  pack owner raw
+  invoke publish_block owner ctx count next ?
   return 0
   failed:
   code = error
 
-fn wv_close_state(ctx count)
+fn close_state(ctx count)
   let raw, block:WvBlockContext, pool:WvProgressPool
   i = 0
   while i < count
-    invoke take_block(ctx, i, raw) ?
-    pack(block, raw)
-    invoke release_block(block) ?
+    invoke take_block ctx i raw ?
+    pack block raw
+    invoke release_block block ?
     i +%= 1
-  end_blocks(..) ?
-  invoke take_pool(ctx, raw) ?
-  pack(pool, raw)
-  invoke release_pool(pool) ?
-  wv_flush_state(ctx)?
+  end_blocks .. ?
+  invoke take_pool ctx raw ?
+  pack pool raw
+  invoke release_pool pool ?
+  flush_state(ctx)?

@@ -35,25 +35,23 @@ arithmetic wrapping
 fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) -> boundaries
   let x y
   guard block <= 3, mixed <= 1, big <= 1
-  n = hybrid.len
-  guard 2304 <= n
-  select.eq(count, block, 2, mixed, 31)
+  guard 2304 <= hybrid.len
+  select.eq count block 2 mixed 31
   guard count != 0 else done
   bound = count << 6
-  n = scratch.len
-  guard bound <= n
+  guard bound <= scratch.len
   band, base, at = 0, 72, 0
   repeat
     left = base - 4
     right, j = base, 0
     repeat
-      aa_float_read(hybrid, left, big, x)?
-      aa_float_read(hybrid, right, big, y)?
+      aa_float_read hybrid left big x?
+      aa_float_read hybrid right big y?
       cs = j << 1
       ca = cs + 1
-      invoke aa_float_coeff(cs) ?
-      invoke aa_float_coeff(ca) ?
-      aa_float_pair(..) ?
+      invoke aa_float_coeff cs ?
+      invoke aa_float_coeff ca ?
+      aa_float_pair .. ?
       static for field in [lo, hi]
         write scratch[edit at] u32le(field)
       drop x, y, lo, hi
@@ -71,8 +69,8 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
     repeat
       static for field in [lo, hi]
         read scratch[edit at] u32le(field)
-      aa_float_write(hybrid, left, big, lo)?
-      aa_float_write(hybrid, right, big, hi)?
+      aa_float_write hybrid left big lo?
+      aa_float_write hybrid right big hi?
       drop lo, hi
       left -= 4
       right += 4

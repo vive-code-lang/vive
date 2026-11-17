@@ -8,15 +8,31 @@ structure Family where
   names : Array String
   rows : Array (Array String)
 
-def familyHeader : Parse Family := do
-  Surface.expect "static"; Surface.expect "for"
+private def familyValue : Parse String := do
+  let t ← Surface.take
+  if t.text.startsWith "\"" then
+    if let .error e := Core.ByteLiterals.decode t.text then Surface.syntaxError t e
+    return t.text
+  if Identifier.valid t.text then
+    let mut symbol := t.text
+    while ← Surface.accept "." do symbol := symbol ++ "." ++ (← Surface.identifier).text
+    return symbol
+  if t.text.front.isDigit then return t.text
+  Surface.syntaxError t "expected a symbol, integer, or byte literal"
+
+private def parameters (tuple : Bool) : Parse (Array String) := do
   let mut names := #[]
-  let tuple ← Surface.accept "("
   repeat
     names := names.push (← Surface.identifier).text
     if !tuple || !(← Surface.accept ",") then break
   if tuple then Surface.expect ")"
   unless Vive.allDistinct names.toList do Surface.syntaxError (← Surface.peek) "duplicate family parameter"
+  return names
+
+def familyHeader : Parse Family := do
+  Surface.expect "static"; Surface.expect "for"
+  let tuple ← Surface.accept "("
+  let names ← parameters tuple
   Surface.expect "in"; Surface.expect "["
   let mut rows := #[]
   unless ← Surface.accept "]" do
@@ -25,12 +41,7 @@ def familyHeader : Parse Family := do
       let mut row := #[]
       for i in [:names.size] do
         if i > 0 then Surface.expect ","
-        let t ← Surface.take
-        if t.text.startsWith "\"" then
-          if let .error e := Core.ByteLiterals.decode t.text then Surface.syntaxError t e
-        else unless Identifier.valid t.text || t.text.front.isDigit do
-          Surface.syntaxError t "expected a symbol, integer, or byte literal"
-        row := row.push t.text
+        row := row.push (← familyValue)
       if tuple then Surface.expect ")"
       rows := rows.push row
       if ← Surface.accept "]" then break
@@ -69,21 +80,110 @@ private partial def instantiate (row : String) (bindings : Std.HashMap String St
     else out := out.push c
   return out
 
+structure DeclarationFamily where
+  parameters : Array String
+  body : Array String
+  file : String
+  firstLine : Nat
+  indent : Nat
+  statements : Bool
+
+abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
+
+private def bodyEnd (lines : Array String) (first : Nat) : Nat := Id.run do
+  let mut stop := first
+  while stop < lines.size && (lines[stop]!.trim.isEmpty || lines[stop]!.front.isWhitespace) do stop := stop+1
+  return stop
+
+private def bodyIndent (path : String) (first : Nat) (body : Array String) : Except String Nat := do
+  let some initial := body.find? (!·.trim.isEmpty) | failAt path (Site.atPosition first 1) "S_SYNTAX" "empty declaration family"
+  let indent := initial.length - initial.trimLeft.length
+  for j in [:body.size] do
+    let line := body[j]!
+    if !line.trim.isEmpty && line.length-line.trimLeft.length < indent then
+      failAt path (Site.atPosition (first+j) 1) "S_SYNTAX" "inconsistent family indentation"
+  return indent
+
+/-- A declaration family contributes code only when instantiated in a module.
+    Its parameters occupy complete symbols or explicit name interpolations. -/
+def declarationFamilies (path source : String) : Except String DeclarationFamilies := do
+  let lines := (source.splitOn "\n").toArray
+  let mut families := {}
+  let mut i := 0
+  while i < lines.size do
+    let header := lines[i]!
+    i := i+1
+    let statements := header.startsWith "fragment "
+    unless statements || header.startsWith "family " do continue
+    let read := do
+      Surface.expect (if statements then "fragment" else "family")
+      let n ← Surface.identifier
+      Surface.expect "("
+      let args ← if ← Surface.accept ")" then pure #[] else parameters true
+      Surface.expect "<eof>"
+      return (n,args)
+    let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
+    if families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
+    let stop := bodyEnd lines i
+    let body := lines.extract i stop
+    let indent ← bodyIndent path (i+1) body
+    for j in [:body.size] do
+      let line := body[j]!.drop indent
+      if ["import ","family ","fragment ","instantiate "].any line.startsWith ||
+          (!statements && line.startsWith "static for ") then
+        failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
+    families := families.insert n.text ⟨args,body,path,i+1,indent,statements⟩
+    i := stop
+  return families
+
+private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
+  let read := do
+    Surface.expect (if statements then "expand" else "instantiate")
+    let name ← Surface.identifier
+    let some family := families[name.text]? | Surface.syntaxError name s!"unknown declaration family '{name.text}'"
+    if family.statements != statements then Surface.syntaxError name "template used in the wrong context"
+    Surface.expect "("
+    let mut bindings := {}
+    for i in [:family.parameters.size] do
+      if i > 0 then Surface.expect ","
+      bindings := bindings.insert family.parameters[i]! (← familyValue)
+    Surface.expect ")"; Surface.expect "<eof>"
+    return (name.text,family,bindings)
+  return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
+
 structure Expansion where
   source : String
   origins : Array Nat
+  templates : Std.HashMap Nat (String × Nat) := {}
 
 /-- Each expanded declaration is parsed normally; map its instruction and
     header locations back to the template before returning the module. -/
-def expandFamilies (path source : String) : Except String (Option Expansion) := do
+def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
   let mut rows := #[]
   let mut origins := #[]
   let lines := (source.splitOn "\n").toArray
+  let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
+  let families ← if lines.any defines then do
+    let own ← declarationFamilies path source
+    pure (own.fold (fun env n f => env.insert n f) imports)
+    else pure imports
+  let mut templates := {}
   let mut expanded := false
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
-    if !line.startsWith "static for " then
+    if defines line then
+      expanded := true
+      i := bodyEnd lines (i+1)
+    else if line.startsWith "instantiate " then
+      let (_,family,bindings) ← application path line (i+1) families
+      for j in [:family.body.size] do
+        templates := templates.insert rows.size (family.file,family.firstLine+j)
+        origins := origins.push (i+1)
+        rows := rows.push (instantiate (family.body[j]!.drop family.indent) bindings)
+      expanded := true
+      i := i+1
+    else if !line.startsWith "static for " then
       rows := rows.push line; origins := origins.push (i+1); i := i+1
     else
       let lineNumber := i+1
@@ -100,16 +200,38 @@ def expandFamilies (path source : String) : Except String (Option Expansion) := 
       i := first
       while i < lines.size && (lines[i]!.trim.isEmpty || lines[i]!.front.isWhitespace) do i := i+1
       let content := lines.extract first i
-      let some initial := content.find? (!·.trim.isEmpty) | failAt path (Site.atPosition first 1) "S_SYNTAX" "empty declaration family"
-      let indent := initial.length - initial.trimLeft.length
+      let indent ← bodyIndent path (first+1) content
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do
           let body := lines[j]!
-          if !body.trim.isEmpty && body.length-body.trimLeft.length < indent then
-            failAt path (Site.atPosition (j+1) 1) "S_SYNTAX" "inconsistent family indentation"
           rows := rows.push (instantiate (body.drop indent) bindings)
           origins := origins.push (j+1)
-  return if expanded then some ⟨String.intercalate "\n" rows.toList,origins⟩ else none
+  if rows.any (fun row => row.front.isWhitespace && row.trimLeft.startsWith "expand ") then
+    let mut output := #[]
+    let mut sites := #[]
+    let mut templateSites := {}
+    for j in [:rows.size] do
+      let row := rows[j]!
+      let origin := origins[j]!
+      let at_ := templates[j]?.getD (path,origin)
+      let mut stack := [(row,at_,([] : List String))]
+      while !stack.isEmpty do
+        let (text,site,active) := stack.head!
+        stack := stack.tail!
+        if text.front.isWhitespace && text.trimLeft.startsWith "expand " then
+          let (n,fragment,bindings) ← application site.1 text site.2 families true
+          if active.contains n then
+            failAt site.1 (Site.atPosition site.2 1) "S_SYNTAX" s!"recursive statement fragment '{n}'"
+          let indentation := text.take (text.length-text.trimLeft.length)
+          for k in (Array.range fragment.body.size).reverse do
+            let part := instantiate (fragment.body[k]!.drop fragment.indent) bindings
+            stack := (indentation ++ part,(fragment.file,fragment.firstLine+k),n::active) :: stack
+        else
+          if !active.isEmpty || templates.contains j then templateSites := templateSites.insert output.size site
+          output := output.push text
+          sites := sites.push origin
+    return some ⟨String.intercalate "\n" output.toList,sites,templateSites⟩
+  return if expanded then some ⟨String.intercalate "\n" rows.toList,origins,templates⟩ else none
 
 end Vive.Surface.Frame

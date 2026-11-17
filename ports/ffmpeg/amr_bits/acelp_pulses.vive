@@ -10,26 +10,24 @@ places indices:bytes
 places x y:mutbytes
 
 # The other pulse flips the base sign when it precedes the base position.
-private fn acelp_write_pair(edit x y, big base_at other_at base other negative)
-  if !negative
-    base_y = 0x3f800000
-    goto polarity
-  base_y = 0xbf800000
-  polarity:
+namespace acelp
+
+private fn write_pair(edit x y, big base_at other_at base other negative)
+  base_y = if !negative then 0x3f800000 else 0xbf800000
   other_y = base_y
   if other < base
     other_y ^= 0x80000000
   static for (source, target, value) in [(other_at, other, other_y), (base_at, base, base_y)]
-    write_u32_order(x, source, big, target)?
-    write_u32_order(y, source, big, value)?
+    write_u32_order x source big target?
+    write_u32_order y source big value?
 
 arithmetic wrapping
 
-private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_bit)
+private fn track(indices gray:bytes, edit x y, big track field_mask sign_bit)
   at = track << 2
-  read_u16_order(indices, at, big, even)?
+  read_u16_order indices at big even?
   at += 2
-  read_u16_order(indices, at, big, odd)?
+  read_u16_order indices at big odd?
   e = even & field_mask
   e = gray[e]
   e += track
@@ -39,16 +37,16 @@ private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_b
   negative = odd & sign_bit
   at = track << 3
   base_at = at + 4
-  acelp_write_pair(edit x, edit y, big, base_at, at, o, e, negative)?
+  write_pair(edit x, edit y, big, base_at, at, o, e, negative)?
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
-fn acelp_five_tracks(indices gray:bytes, bits big, edit x y)
+fn five_tracks(indices gray:bytes, bits big, edit x y)
   sign_bit = 1 << bits
   field_mask = sign_bit - 1
   track = 0
   repeat
-    acelp_track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
+    track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
     track += 1
   until track >= 5
 
@@ -56,12 +54,14 @@ arithmetic checked
 
 # The low bits select parity. The upper seven encode three base-five digits;
 # FFmpeg's reserved entries 125..127 contain zero digits.
-private fn amrnb_pulse_triplet(code) -> low middle high
+namespace amrnb
+
+private fn pulse_triplet(code) -> low middle high
   digits = code >> 3
   if digits >= 125
     digits = 0
-  divmod(high, rest, digits, 25) ?
-  divmod(middle, low, rest, 5) ?
+  divmod high rest digits 25 ?
+  divmod middle low rest 5 ?
   low <<%= 1
   low +%= code & 1
   middle <<%= 1
@@ -71,9 +71,9 @@ private fn amrnb_pulse_triplet(code) -> low middle high
   bit = code >> 2 & 1
   high +%= bit
 
-private fn amrnb_last_pair(code) -> low high
+private fn last_pair(code) -> low high
   bin = (code >> 2) *% 25 +% 12 >> 5
-  divmod(high, low, bin, 5) ?
+  divmod high low bin 5 ?
   if high & 1 != 0
     low = 4 -% low
   low <<%= 1
@@ -84,9 +84,9 @@ private fn amrnb_last_pair(code) -> low high
 
 arithmetic wrapping
 
-private fn amrnb_eight_track(indices, edit x y, big track, edit base other)
+private fn eight_track(indices, edit x y, big track, edit base other)
   at = track << 1
-  read_u16_order(indices, at, big, negative)?
+  read_u16_order indices at big negative?
   static for field in [base, other]
     field <<= 2
     field += track
@@ -96,16 +96,16 @@ private fn amrnb_eight_track(indices, edit x y, big track, edit base other)
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
 # subframe. The first four input words carry the base signs.
-fn amrnb_eight_pulses(indices, big, edit x y)
+fn eight_pulses(indices, big, edit x y)
   let p0 p1 p2 p3 p4 p5 p6 p7
   at = 8
-  read_u16_order(indices, at, big, code)?
+  read_u16_order indices at big code?
   static for (source, target, value) in [(p0, p4, p1), (p2, p6, p5)]
-    source, target, value = amrnb_pulse_triplet(code)?
+    source, target, value = pulse_triplet(code)?
     drop(code)
     at += 2
-    read_u16_order(indices, at, big, code)?
-  p3, p7 = amrnb_last_pair(code)?
+    read_u16_order indices at big code?
+  p3, p7 = last_pair(code)?
   static for (offset, source, target) in [(0, p0, p4), (1, p1, p5), (2, p2, p6), (3, p3, p7)]
     track = offset
-    amrnb_eight_track(indices, edit x, edit y, big, track, edit source, edit target)?
+    eight_track(indices, edit x, edit y, big, track, edit source, edit target)?

@@ -9,28 +9,30 @@ places: word
 
 places pair:DequeMutSlices<T>
 
-fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
+namespace deque
+
+fn as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
   let a b:DequeRun<T>@view, first second
   view = &deq
-  deque_runs(view, a, b) else refused
-  deque_run_len(view, a, first) else failed
-  deque_run_len(view, b, second) else failed
+  runs view a b else refused
+  run_len view a first else failed
+  run_len view b second else failed
   drop a, b
-  pack(pair, ..)
+  pack pair ..
   return
   failed:
   drop a, b
   refused:
   fail
 
-fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
+fn mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
   let field:ref<word>
   static for item in [first, second]
     item = pair.item
 
-private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
+private fn mut_slice_open<T>(take pair, val side, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
   let pos, entry:DequeEntry<T>
-  unpack(pair, ..)
+  unpack pair ..
   if side == 0
     guard index < first else refused
     pos = index
@@ -38,23 +40,27 @@ private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:Deque
   guard index < second else refused
   pos = first +% index
   open:
-  deque_open(deq, pos, entry, item) else refused
-  pack(held, ..)
+  open deq pos entry item else refused
+  pack held ..
   return
   refused:
-  pack(pair, ..)
+  pack pair ..
   fail
+
+namespace
 
 static for (operation, value) in [(deque_mut_first_open, 0), (deque_mut_second_open, 1)]
   fn operation<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-    deque_mut_slice_open(pair, value, index, held, item)?
+    deque_mut_slice_open pair value index held item?
     return
 
-fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item
+namespace deque_mut
+
+fn slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item
   let deq:Deque<T>
   with move held as ..
-    deque_close(..) ?
-    pack(pair, ..)
+    deque_close .. ?
+    pack pair ..
 
-fn deque_mut_slices_close<T>(take pair) -> deq:Deque<T> ! pair
-  unpack(pair, ..)
+fn slices_close<T>(take pair) -> deq:Deque<T> ! pair
+  unpack pair ..

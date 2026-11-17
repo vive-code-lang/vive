@@ -1,0 +1,50 @@
+# Lower and upper bounds use the same comparison limit on one contiguous run.
+family OrderedBound(operation, ring, read, storage)
+  private fn operation<T>(edit data, edit key:ref<T>, limit) -> pos
+    static if ring
+      let head order, item:ref<T>
+      cells = &data.cells
+      len = cells.len
+      cap = cells.capacity
+      head = data.head
+      first = cap -% head
+      first = min(len, first)
+      guard first != len else left
+      zero = 0
+      slots.borrow item cells zero else invalid
+      ref.cmp order item key
+      drop(item)
+      guard order < limit else left
+      base, offset = 0, first
+      size = len -% first
+      goto start
+      left:
+      base, offset, size = head, 0, first
+      start:
+      pos = base
+    static if !ring
+      let order, item:ref<T>
+      size = data.len
+      pos = 0
+    if size != 0
+      while 1 < size
+        half = size >> 1
+        mid = pos +% half
+        read(item, storage, mid) else refused
+        ref.cmp order item key
+        drop(item)
+        select.lt pos order limit mid pos
+        size -%= half
+      read(item, storage, pos) else refused
+      ref.cmp order item key
+      drop(item)
+      mid = pos +% 1
+      select.lt pos order limit mid pos
+    static if ring
+      pos = pos -% base +% offset
+    return
+    refused:
+    drop(pos)
+    static if ring
+      invalid:
+    fail

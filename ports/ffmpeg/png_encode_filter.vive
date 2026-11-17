@@ -2,25 +2,27 @@ places: word
 
 # Squaring a signed byte difference in wrapping words gives its nonnegative
 # square. The largest distance is 510, so the ordering is exact.
-private fn png_encode_paeth(left up corner, edit value)
+namespace png_encode
+
+private fn paeth(left up corner, edit value)
   dl = up -% corner
   du = left -% corner
   dc = dl +% du
   dl *%= dl
   du *%= du
   dc *%= dc
-  select.le(best, dl, du, left, up)
-  select.le(closest, dl, du, dl, du)
-  select.lt(value, dc, closest, corner, best)
+  select.le best dl du left up
+  select.le closest dl du dl du
+  select.lt value dc closest corner best
 
-private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
+private fn filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
   n = row.len
   scan[0] = kind
   cost, i = kind, 0
   repeat
     source = row[i]
     if kind != 0
-      left, corner = 0, 0
+      corner = left = 0
       guard i >= bpp else upper
       at = i -% bpp
       left = row[at]
@@ -38,7 +40,7 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
         prediction = left +% up >> 1
         goto diff
       prediction = 0
-      png_encode_paeth(left, up, corner, edit prediction)?
+      paeth(left, up, corner, edit prediction)?
       diff:
       residual = source -% prediction & 255
       goto store
@@ -55,15 +57,15 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
 # Mixed mode minimizes the sum of absolute signed residuals, counting the
 # filter byte. The first filter wins ties. Reuse one scan buffer for trials
 # and regenerate the winner, keeping workspace independent of filter mode.
-fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
+fn choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
   if mode != 5
-    return png_encode_filter(row, prior, scan, mode, bpp)?
+    return filter(row, prior, scan, mode, bpp)?
   trial, best, minimum = 0, 0, 0xffffffffffffffff
   repeat
-    cost = png_encode_filter(row, prior, scan, trial, bpp)?
-    select.lt(best, cost, minimum, trial, best)
+    cost = filter(row, prior, scan, trial, bpp)?
+    select.lt best cost minimum trial best
     minimum = min(cost, minimum)
     drop(cost)
     trial +%= 1
   until trial >= 5
-  score = png_encode_filter(row, prior, scan, best, bpp)?
+  score = filter(row, prior, scan, best, bpp)?

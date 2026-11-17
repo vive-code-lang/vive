@@ -6,44 +6,42 @@ places: word
 places src:bytes
 
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
-fn png_file_crc(src, start end)
+namespace png_file
+
+fn crc(src, start end)
   crc = 0xffffffff
   if start < end
     size = end -% start
-    invoke crc32_ieee_update(src[start,size], crc) ?
+    invoke crc32_ieee_update src[start,size] crc ?
   crc ^= 0xffffffff
   guard src.u32be[end] == crc
 
-private fn png_file_ihdr(src) -> width height layout interlace
-  x = src.u64be[0]
-  guard x == 0x89504e470d0a1a0a
-  x = src.u32be[8]
-  guard x == 13
-  x = src.u32be[12]
-  guard x == 0x49484452
+private fn ihdr(src) -> width height layout interlace
+  guard src.u64be[0] == 0x89504e470d0a1a0a
+  guard src.u32be[8] == 13
+  guard src.u32be[12] == 0x49484452
   start, stop = 12, 29
-  png_file_crc(src, start, stop)?
+  crc src start stop?
   read src[16] u32be(w, h)
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
   guard w *% h <= 0x4000000
   format = src.u16be[24]
-  invoke png_file_bits(format, _) ?
-  x = src.u16be[26]
-  guard x == 0
+  invoke png_file_bits format _ ?
+  guard src.u16be[26] == 0
   inter = src[28]
   guard inter <= 1
   return w, h, format, inter
 
 # Read just the first IHDR, so a caller may determine allocation size.
-fn png_file_header(src) -> width height
+fn header(src) -> width height
   let layout inter
-  width, height, layout, inter = png_file_ihdr(src)?
+  width, height, layout, inter = ihdr(src)?
 
 # Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
 # of a byte view. Both the data and the four-byte CRC must fit.
-fn png_file_chunk(src, pos) -> kind count data next
+fn chunk(src, pos) -> kind count data next
   size = src.len
   guard pos <= size
   avail = size -% pos
@@ -56,7 +54,7 @@ fn png_file_chunk(src, pos) -> kind count data next
   kind, count, data = t, n, p
   next = (p +% n) +% 4
 
-fn png_file_name(kind)
+fn name(kind)
   t, i = kind, 4
   repeat
     letter = t & 0xdf
@@ -67,25 +65,24 @@ fn png_file_name(kind)
 
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
-fn png_file_plan(src) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT
+fn plan(src) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT
   let w h format inter bits stride
   let kind n data next
-  w, h, format, inter = png_file_ihdr(src)?
-  invoke png_file_bits(format, bits) ?
-  limit = png_file_extent(w, h, bits, inter)?
-  png_file_row_bytes(w, bits, stride)?
+  w, h, format, inter = ihdr(src)?
+  invoke png_file_bits format bits ?
+  limit = extent(w, h, bits, inter)?
+  row_bytes w bits stride?
   depth = format >> 8
   color = format & 255
   size = src.len
-  static for field in [trns, total, last, pal, entries, phase]
-    field = 0
+  phase = entries = pal = last = total = trns = 0
   pos = 33
   chunk:
-  kind, n, data, next = png_file_chunk(src, pos)?
-  png_file_name(kind)?
+  kind, n, data, next = chunk(src, pos)?
+  name(kind)?
   p = pos +% 4
   end = next -% 4
-  png_file_crc(src, p, end)?
+  crc src p end?
   if kind == 0x49444154
     guard phase <= 1
     phase, last = 1, total
@@ -100,7 +97,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
     static for field in [phase, pal, trns]
       guard field == 0
     guard color != 0, color != 4, 0 < n, n <= 768
-    divmod(entries, remainder, n, 3) ?
+    divmod entries remainder n 3 ?
     guard remainder == 0
     if color == 3
       guard entries <= 1 <<% depth
@@ -134,12 +131,12 @@ arithmetic wrapping
 
 # Collect the consecutive IDAT ranges after plan accepted this same immutable
 # file. The destination is private scratch and has exactly the granted length.
-fn png_file_collect(src, dst:mutbytes) -> written
+fn collect(src, dst:mutbytes) -> written
   let kind n data next
   cap = dst.len
   pos, offset = 33, 0
   chunk:
-  kind, n, data, next = png_file_chunk(src, pos)?
+  kind, n, data, next = chunk(src, pos)?
   if kind != 0x49454e44
     guard kind == 0x49444154 else advance
     at, left = data, n

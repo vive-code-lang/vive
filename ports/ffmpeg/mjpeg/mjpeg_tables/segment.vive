@@ -6,8 +6,7 @@ places: word
 # the bytes in the marker view, including when the length is invalid.
 fn jpeg_marker_length(src:bytes) -> used declared payload valid
   n = src.len
-  static for field in [length, cursor, body, accepted]
-    field = 0
+  accepted = body = cursor = length = 0
   if n < 2
     guard n != 0 else done
     length = src[0]

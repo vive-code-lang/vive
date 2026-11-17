@@ -10,36 +10,32 @@ fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChanne
   inUnit = sourceChannels << 1
   outUnit = targetChannels << 1
   need = samples * inUnit
-  n = src.len
-  guard need <= n
+  guard need <= src.len
   bytes = samples * outUnit
-  n = dst.len
-  guard bytes <= n
-  pos, at, used = 0, 0, 0
+  guard bytes <= dst.len
+  used = at = pos = 0
   while used < samples
     left = src.u16le[pos]
     if sourceChannels == targetChannels
       dst.u16le[at] = left
       guard sourceChannels != 1 else advance
       right = src.u16le[pos + 2]
-      second = at + 2
-      dst.u16le[second] = right
+      dst.u16le[at + 2] = right
       goto advance
-    sext(left, left, 16)
+    sext left left 16
     if sourceChannels == 2
       right = src.u16le[pos + 2]
-      sext(right, right, 16)
+      sext right right 16
       value = left + right + 1
-      sar(value, value, 1, 64)
+      sar value value 1 64
       value &= 65535
       dst.u16le[at] = value
       goto advance
     value = left * 23170 + 16384
-    sar(value, value, 15, 64)
+    sar value value 15 64
     value &= 65535
     dst.u16le[at] = value
-    second = at + 2
-    dst.u16le[second] = value
+    dst.u16le[at + 2] = value
     advance:
     pos += inUnit
     at += outUnit

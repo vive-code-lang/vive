@@ -6,40 +6,39 @@ arithmetic wrapping
 # Copyright (c) 2004-2011 Michael Niedermayer. LGPL-2.1-or-later.
 # pixels starts at the lowest-address row. stride is a signed byte displacement.
 private fn geometry(pixels block:bytes, stride) -> origin
-  n = block.len
-  guard n >= 32
+  guard block.len >= 32
   n = pixels.len
   guard n >= 4
   n -= 4
   limit = n / 3
   magnitude = 0 - stride
-  select.lt(magnitude, stride, 0x8000000000000000, stride, magnitude)
+  select.lt magnitude stride 0x8000000000000000 stride magnitude
   guard limit >= magnitude
   span = magnitude * 3
-  select.lt(origin, stride, 0x8000000000000000, 0, span)
+  select.lt origin stride 0x8000000000000000 0 span
 
 private fn coefficient(block:bytes, pos) -> value
   return (Word(block.u16le[pos]) ^ 0x8000) - 0x8000
 
 private fn store_i16(edit block:mutbytes, pos value)
   bits = value & 0xffff
-  bytes.write(block, pos, u16le, bits) ?
+  bytes.write block pos u16le bits ?
 
 # Both passes use the same transform. The first pass stores its results in
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
 private fn transform(block:bytes, pos step) -> a b c d
   let x1 x2
-  coefficient(.., x0) ?
+  coefficient .. x0 ?
   at = pos + step
   static for x in [x1, x2]
-    coefficient(block, at, x)?
+    coefficient block at x?
     at += step
-  coefficient(block, at, x3)?
+  coefficient block at x3?
   z0 = x0 + x2
   z1 = x0 - x2
-  sar(z2, x1, 1, 16)
+  sar z2 x1 1 16
   z2 -= x3
-  sar(z3, x3, 1, 16)
+  sar z3 x3 1 16
   z3 = x1 + z3
   a = z0 + z3
   b = z1 + z2
@@ -47,62 +46,64 @@ private fn transform(block:bytes, pos step) -> a b c d
   d = z0 - z3
 
 private fn add_pixel(edit pixels:mutbytes, at residual)
-  bytes.load(v, pixels, at) ?
-  sar(delta, residual, 6, 32)
+  bytes.load v pixels at ?
+  sar delta residual 6 32
   v += delta
-  select.lt(delta, v, 256, v, 255)
-  select.lt(v, v, 0x8000000000000000, delta, 0)
-  bytes.store(pixels, at, v) ?
+  select.lt delta v 256 v 255
+  select.lt v v 0x8000000000000000 delta 0
+  bytes.store pixels at v ?
 
 signature idct_signature(edit pixels block:mutbytes, stride) -> out
-fn h264_idct_add: idct_signature
+namespace h264_idct
+
+fn add: idct_signature
   let origin a b c d
-  geometry(..) ?
+  geometry .. ?
   pos = 0
-  coefficient(.., bias) ?
+  coefficient .. bias ?
   bias += 32
-  store_i16(.., bias) ?
+  store_i16 .. bias ?
   step = 8
   repeat
-    transform(..) ?
-    store_i16(.., a) ?
+    transform .. ?
+    store_i16 .. a ?
     at = pos + 8
     static for field in [b, c]
-      invoke store_i16(block, at, field) ?
+      invoke store_i16 block at field ?
       at += 8
-    invoke store_i16(block, at, d) ?
+    invoke store_i16 block at d ?
     drop a, b, c, d
     pos += 2
   until pos >= 8
   col, step = 0, 2
   repeat
     pos = col * 8
-    transform(..) ?
+    transform .. ?
     at = origin + col
     static for field in [a, b, c]
-      add_pixel(.., field) ?
+      add_pixel .. field ?
       at += stride
-    add_pixel(.., d) ?
+    add_pixel .. d ?
     drop a, b, c, d
     col += 1
   until col >= 4
   static for item in [0, 8, 16, 24]
-    bytes.write(block, item, u64le, 0) ?
+    bytes.write block item u64le 0 ?
   return 16
 
-fn h264_idct_dc_add: idct_signature
-  geometry(..) ?
+fn dc_add: idct_signature
+  geometry .. ?
   pos = 0
-  coefficient(.., dc) ?
+  coefficient .. dc ?
   dc += 32
   static for index in [0, 1]
-    bytes.store(block, index, 0) ?
+    bytes.store block index 0 ?
   row = 0
   repeat
     col = 0
     repeat
       at = origin + col
-      add_pixel(.., dc) ?
+      add_pixel .. dc ?
       col += 1
     until col >= 4
     origin += stride

@@ -4,7 +4,9 @@ places: word
 
 # Return the smallest half-open range containing every unequal byte.
 # Equal strings return [length,length]. A repeated byte needs no backing span.
-private fn byte_difference_range(src other:bytes, repeated fill) -> first after
+namespace byte
+
+private fn difference_range(src other:bytes, repeated fill) -> first after
   n = src.len
   if repeated == 0
     guard other.len == n
@@ -12,27 +14,19 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
   left:
   guard n -% p >= 8 else left_tail
   a = src.u64le[p]
-  if repeated == 0
-    b = other.u64le[p]
-    goto left_compare
-  b = fill
-  left_compare:
+  b = if repeated == 0 then other.u64le[p] else fill
   different = a ^ b
   if different == 0
     p +%= 8
     goto left
-  ctz(lanes, different)
+  ctz lanes different
   lanes >>= 3
   p +%= lanes
   goto found
   left_tail:
   if p != n
     a = src[p]
-    if repeated == 0
-      b = other[p]
-      goto left_test
-    b = fill & 255
-    left_test:
+    b = if repeated == 0 then other[p] else fill & 255
     guard a == b else found
     p +%= 1
     goto left_tail
@@ -42,16 +36,12 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
     guard stop -% p >= 8 else right_tail
     available = stop -% 8
     a = src.u64le[available]
-    if repeated == 0
-      b = other.u64le[available]
-      goto right_compare
-    b = fill
-    right_compare:
+    b = if repeated == 0 then other.u64le[available] else fill
     different = a ^ b
     if different == 0
       stop = available
       goto right
-    clz(lanes, different)
+    clz lanes different
     lanes >>= 3
     first = p
     after = stop -% lanes
@@ -59,21 +49,17 @@ private fn byte_difference_range(src other:bytes, repeated fill) -> first after
     right_tail:
     available = stop -% 1
     a = src[available]
-    if repeated == 0
-      b = other[available]
-      goto right_test
-    b = fill & 255
-    right_test:
+    b = if repeated == 0 then other[available] else fill & 255
     if a == b
       stop = available
       goto right_tail
     return p, stop
   return n, n
 
-fn byte_difference_bounds(left right:bytes) -> first after
-  first, after = byte_difference_range(left, right, 0, 0)?
+fn difference_bounds(left right:bytes) -> first after
+  first, after = difference_range(left, right, 0, 0)?
 
-fn byte_unequal_bounds(src:bytes, value) -> first after
+fn unequal_bounds(src:bytes, value) -> first after
   guard value < 256
   fill = value *% 0x0101010101010101
-  first, after = byte_difference_range(src, src, 1, fill)?
+  first, after = difference_range(src, src, 1, fill)?

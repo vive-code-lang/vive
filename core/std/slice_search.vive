@@ -1,44 +1,24 @@
+import ordered_bound.vive
 import slice.vive
 
 places: word
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
-private fn slice_bound<T>(edit data:slice<T>, edit key:ref<T>, limit) -> pos
-  let order, item:ref<T>
-  size = data.len
-  pos = 0
-  if size != 0
-    while 1 < size
-      half = size >> 1
-      mid = pos +% half
-      slice.get(item, data, mid) else refused
-      ref.cmp(order, item, key)
-      drop(item)
-      select.lt(pos, order, limit, mid, pos)
-      size -%= half
-    slice.get(item, data, pos) else refused
-    ref.cmp(order, item, key)
-    drop(item)
-    mid = pos +% 1
-    select.lt(pos, order, limit, mid, pos)
-  return
-  refused:
-  drop(pos)
-  fail
+places data:slice<T>
+instantiate OrderedBound(slice_bound, false, slice.get, data)
 
 static for (kind, value) in [(lower, 1), (upper, 2)]
   fn slice_{kind}_bound<T>(edit data:slice<T>, edit key:ref<T>) -> pos
     limit = value
-    slice_bound(data, key, limit, pos)?
+    slice_bound data key limit pos?
 
 # The position is the first equal key or its insertion index.
 fn slice_binary_search<T>(edit data:slice<T>, edit key:ref<T>) -> pos found
   let item:ref<T>
-  slice_lower_bound(..) else invalid
-  size = data.len
-  if pos < size
-    slice.get(item, data, pos) else bad_pos
-    ref.cmp(found, item, key)
+  slice_lower_bound .. else invalid
+  if pos < data.len
+    slice.get item data pos else bad_pos
+    ref.cmp found item key
     found = found == 1
     drop(item)
     return

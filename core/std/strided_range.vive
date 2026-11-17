@@ -75,17 +75,17 @@ fn byte_row_offset(origin capacity stride y x width) -> offset
     room = limit - origin
     guard x <= room
     room -= x
-    divmod(q, r, room, step) ?
+    divmod q r room step ?
     guard rows <= q
     travel = rows * step
     start = origin + x + travel
     goto done
-  divmod(q, r, x, step) ?
+  divmod q r x step ?
   if rows <= q
     travel = rows * step
     goto gain
   rows -= q
-  divmod(available, tail, origin, step) ?
+  divmod available tail origin step ?
   if rows <= available
     travel = rows * step
     start = origin - travel + r

@@ -15,29 +15,28 @@ end
 
 places: word
 
-private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
+namespace vp8
+
+private fn subpixel(plane:bytes, pos step phase linear) -> sample
   if phase == 0
     return plane[pos]
   if linear != 0
     v = plane[pos]
     at = pos +% step
     b = plane[at]
-    weight = 8 -% phase
-    v *%= weight
+    v *%= 8 -% phase
     b *%= phase
-    v = v +% b +% 4
-    return v >> 3
+    return v +% b +% 4 >> 3
   odd = phase & 1
   i = odd
   end = 6 -% odd
-  at = (2 -% odd) *% step
-  at = pos -% at
+  at = pos -% (2 -% odd) *% step
   table = phase *% 6
   acc = 64
   repeat
     v = plane[at]
     weight = table +% i
-    invoke vp8_mc_weights(weight) ?
+    invoke vp8_mc_weights weight ?
     v *%= weight
     if i != 1
       guard i == 4 else add
@@ -49,20 +48,20 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
     at +%= step
     i +%= 1
   until i >= end
-  sar(acc, acc, 7, 64)
+  sar acc acc 7 64
   max = 255
-  vp8_clip(edit acc, max)?
+  clip(edit acc, max)?
   sample = acc
 
 arithmetic wrapping
 
 # src and dst are strided native plane spans with explicit origins. tmp holds
 # the clipped horizontal pass, including the support of the vertical pass.
-fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
+fn motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
   static for field in [w, h]
     guard field in 1..17
   guard mx < 8, my < 8, linear <= 1
-  up, down = 0, 0
+  down = up = 0
   guard my != 0 else layout
   if linear == 0
     halo = my & 1
@@ -81,7 +80,7 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
   repeat
     x = 0
     repeat
-      pixel = vp8_subpixel(src, sp, one, mx, linear)?
+      pixel = subpixel(src, sp, one, mx, linear)?
       tmp[tp] = pixel
       drop(pixel)
       static for field in [sp, tp, x]
@@ -95,7 +94,7 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
   repeat
     x = 0
     repeat
-      pixel = vp8_subpixel(tmp, tp, w, my, linear)?
+      pixel = subpixel(tmp, tp, w, my, linear)?
       dst[dp] = pixel
       drop(pixel)
       static for field in [tp, dp, x]

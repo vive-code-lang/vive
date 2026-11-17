@@ -6,7 +6,9 @@ places data:bytes
 
 # The three integer shift encodings can coexist in a record. Later forms
 # replace the shift while retaining the mask set by the earlier forms.
-fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra shift mask_and mask_or code detail
+namespace wv
+
+fn integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra shift mask_and mask_or code detail
   bits, move, a, o = prior_extra, prior_shift, prior_and, prior_or
   size = data.len
   guard size == 4 else bad_size
@@ -14,7 +16,7 @@ fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra 
   guard v <= 30 else bad_extra
   bits = v
   v = data.u8[1]
-  select.eq(move, v, 0, move, v)
+  select.eq move v 0 move v
   v = data.u8[2]
   if v != 0
     a, o, move = 1, 1, v
@@ -22,7 +24,7 @@ fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra 
   if v != 0
     a, move = 1, v
   guard move <= 31 else bad_shift
-  why, note = 0, 0
+  note = why = 0
   goto done
   bad_size:
   why, note = 1, size
@@ -35,7 +37,7 @@ fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra 
   done:
   return bits, move, a, o, why, note
 
-fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags shift max_exp ready code detail
+fn float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags shift max_exp ready code detail
   f, s, m, valid = prior_flags, prior_shift, prior_max, prior_ready
   size = data.len
   guard size == 4 else bad_size
@@ -51,10 +53,9 @@ fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags
   done:
   return f, s, m, valid, why, note
 
-fn wv_dsd_fields(data) -> factor mode code
-  scale, kind = 0, 0
-  size = data.len
-  guard 2 <= size else short
+fn dsd_fields(data) -> factor mode code
+  kind = scale = 0
+  guard 2 <= data.len else short
   exponent = data.u8[0]
   guard exponent <= 30 else bad_rate
   scale = 1 <<% exponent
@@ -77,7 +78,7 @@ fn wv_dsd_fields(data) -> factor mode code
 # PCM requires its corresponding predictor, entropy and sample properties.
 # An insufficient integer correction plane can be ignored while retaining
 # the primary samples. Mixed PCM and DSD blocks invalidate the packet.
-fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo) -> kept short_extra code
+fn metadata_finish(terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo) -> kept short_extra code
   usable, warning, why = extra, 0, 0
   guard pcm != 0 else packed
   guard 0 < terms else no_terms

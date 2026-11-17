@@ -28,7 +28,7 @@ fn hevc_annexb_config(src, job) -> width total status
   arrays = src[22]
   used, pos = 0, 23
   while arrays
-    bytes.load(kind, src, pos) -> have_type, missing_type
+    bytes.load kind src pos -> have_type, missing_type
     missing_type:
     kind = 0
     goto invalid_type
@@ -38,10 +38,10 @@ fn hevc_annexb_config(src, job) -> width total status
     guard kind >= 32 else invalid_type
     guard kind > 34, kind != 39, kind != 40 else read_count
     invalid_type:
-    bad_type(..) ?
+    bad_type .. ?
     fail
     read_count:
-    bytes.read(count, src, pos, u16be) -> count_ok, short_count
+    bytes.read count src pos u16be -> count_ok, short_count
     short_count:
     count, pos = 0, n
     goto next_array
@@ -51,14 +51,11 @@ fn hevc_annexb_config(src, job) -> width total status
       size = src.u16be[pos]
       guard 0 < size
       pos += 2
-      room = n - pos
-      guard size <= room
-      room = 0xffffffffffffffff - used
-      guard (size + 68) <= room
-      grow_header(job, pos, .., rc) else failed
+      guard size <= n - pos
+      guard (size + 68) <= 0xffffffffffffffff - used
+      grow_header job pos .. rc else failed
       pos += size
-      used += size
-      used += 4
+      used = used + size + 4
       count -= 1
     next_array:
     arrays -= 1
@@ -86,14 +83,13 @@ arithmetic wrapping
 # the insertion point to the first such set in this packet.
 private fn hevc_irap_ps(src, width) -> seen
   n = src.len
-  static for field in [pos, prior, body, size, kind]
-    field = 0
+  kind = size = body = prior = pos = 0
   unit:
   if pos < n
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
-    irap(kind) -> found, check_ps
+    irap kind -> found, check_ps
     check_ps:
-    ps(kind) else next
+    ps kind else next
     prior = 1
     next:
     pos = body + size
@@ -104,34 +100,35 @@ private fn hevc_irap_ps(src, width) -> seen
 
 extern c grow_packet(job at size extra) ! failure = ff_vive_hevc_grow_packet
 
-fn hevc_annexb_packet(src, width extra_size job) -> status
+namespace hevc
+
+fn annexb_packet(src, width extra_size job) -> status
   let rc
-  seen = hevc_irap_ps(src, width)?
+  seen = irap_ps(src, width)?
   n = src.len
-  static for field in [pos, body, size, kind, injected]
-    field = 0
+  injected = kind = size = body = pos = 0
   while pos < n
-    hevc_span(src, pos, width, edit body, edit size, edit kind)?
+    span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
     guard injected == 0 else grow
-    irap(kind) -> insert, check_ps
+    irap kind -> insert, check_ps
     check_ps:
     guard seen != 0 else grow
-    ps(kind) -> insert, grow
+    ps kind -> insert, grow
     insert:
     extra, injected = extra_size, 1
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
-    grow_packet(job, body, .., rc) else failed
+    grow_packet job body .. rc else failed
     pos = body + size
   return 0
   failed:
   status = rc
 
-fn hevc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   let copied written
   prefix = extra.len
   n = src.len + 4
-  invoke byte_copy(extra, dst[0,prefix], copied) ?
-  nal_copy_start4(src, dst[prefix,n], written)?
+  invoke byte_copy extra dst[0,prefix] copied ?
+  nal_copy_start4 src dst[prefix,n] written?
   used = prefix + written

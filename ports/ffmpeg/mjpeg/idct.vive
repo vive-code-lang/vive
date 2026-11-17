@@ -13,7 +13,9 @@ end
 
 places: word
 
-private fn jpeg_pixel(edit value, precision)
+namespace jpeg
+
+private fn pixel(edit value, precision)
   scale = Word(1) << (precision & 63)
   pixel = value +% (scale >> 1)
   if pixel < scale
@@ -30,13 +32,13 @@ arithmetic wrapping
 # Words 0..63 hold dequantized coefficients in natural order. The separable
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
-fn jpeg_idct_equation(edit block:owner, ac precision)
+fn idct_equation(edit block:owner, ac precision)
   round, shift = 2147483648, 32
   if ac == 0
     sum = block[0]?
     sum += 4
-    sar(sum, sum, 3, 64)
-    invoke jpeg_pixel(sum, precision) ?
+    sar sum sum 3 64
+    invoke pixel sum precision ?
     i = 0
     fill:
     block[i] = sum
@@ -46,15 +48,13 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
   repeat
     x = 0
     repeat
-      k, sum = 0, 0
+      sum = k = 0
       repeat
-        at = row << 3
-        at += k
+        at = (row << 3) + k
         term = block[at]?
-        basis = x << 3
-        basis += k
-        invoke jpeg_basis(basis) ?
-        sext(basis, basis, 16)
+        basis = (x << 3) + k
+        invoke jpeg_basis basis ?
+        sext basis basis 16
         term *= basis
         sum += term
         k += 1
@@ -62,11 +62,10 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
       if precision != 8
         # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
         sum += 16
-        sar(sum, sum, 5, 64)
+        sar sum sum 5 64
         round, shift = 67108864, 27
       at = row << 3
-      at = at + x + 64
-      block[at] = sum
+      block[at + x + 64] = sum
       x += 1
     until x >= 8
     row += 1
@@ -77,21 +76,18 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
     repeat
       k, sum = 0, round
       repeat
-        at = k << 3
-        at = at + x + 64
+        at = (k << 3) + x + 64
         term = block[at]?
-        basis = row << 3
-        basis += k
-        invoke jpeg_basis(basis) ?
-        sext(basis, basis, 16)
+        basis = (row << 3) + k
+        invoke jpeg_basis basis ?
+        sext basis basis 16
         term *= basis
         sum += term
         k += 1
       until k >= 8
-      sar(sum, sum, shift, 64)
-      invoke jpeg_pixel(sum, precision) ?
-      at = row << 3
-      at += x
+      sar sum sum shift 64
+      invoke pixel sum precision ?
+      at = (row << 3) + x
       block[at] = sum
       x += 1
     until x >= 8
