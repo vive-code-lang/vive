@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# JPEG 2000 Annex A main and tile-part marker ordering and tile stream setup.
+places: word
+arithmetic wrapping
+
+extern c header_state ctx -> components tile_allocated has_tile ppm ht heterogeneous roi = ff_vive_j2km_header_state
+extern c header_note ctx reason marker a b = ff_vive_j2km_header_note
+extern c size_marker ctx pos -> code next = ff_vive_j2km_size_marker
+extern c capabilities ctx pos -> code next = ff_vive_j2km_capabilities
+extern c default_coding ctx pos -> code next = ff_vive_j2km_default_coding
+extern c component_coding ctx pos -> code next = ff_vive_j2km_component_coding
+extern c region ctx pos length -> code next = ff_vive_j2km_region
+extern c default_quant ctx pos length -> code next = ff_vive_j2km_default_quant
+extern c component_quant ctx pos length -> code next = ff_vive_j2km_component_quant
+extern c progression ctx pos length -> code next = ff_vive_j2km_progression
+extern c tile_start ctx pos length -> code next = ff_vive_j2km_tile_start
+extern c extra_marker ctx pos marker length -> code next = ff_vive_j2km_extra_marker
+extern c packed_append ctx pos length in_tile -> code next = ff_vive_j2km_packed_append
+extern c packed_open ctx tile = ff_vive_j2km_packed_open
+extern c tile_part ctx -> end part ppt = ff_vive_j2km_tile_part
+extern c packed_count ctx -> wanted available = ff_vive_j2km_packed_count
+extern c packed_view ctx len = ff_vive_j2km_packed_view
+extern c tile_view ctx pos len = ff_vive_j2km_tile_view
+
+fn j2km_headers ctx:word data:bytes start strict invalid -> status cursor
+  pos = start
+  in_tile = 0
+  scan:
+  if pos+2 > data.len
+    header_note(ctx,0,0,0,0)?
+    return 0,pos
+  marker = Word(data.u16be[pos])
+  pos += 2
+  if marker >= 0xff30 && marker <= 0xff3f
+    goto scan
+  if marker == 0xffd9 return 0,pos
+  components,allocated,current,ppm,ht,heterogeneous,roi = header_state(ctx)?
+  if marker == 0xff93
+    if !allocated
+      header_note(ctx,1,marker,0,0)?
+      return invalid,pos
+    if !current
+      header_note(ctx,2,marker,0,0)?
+      return invalid,pos
+    end,part,ppt = tile_part(ctx)?
+    if end>>63 || end < pos
+      header_note(ctx,3,marker,0,0)?
+      return invalid,pos
+    if ppm
+      want,available = packed_count(ctx)?
+      if want > available return invalid,pos
+      packed_view(ctx,want)?
+    if ppt && !part
+      packed_open(ctx,1)?
+    tile_view(ctx,pos,end-pos)?
+    pos = min(end,data.len)
+    goto scan
+
+  oldpos = pos
+  length = 0
+  if pos+2 <= data.len
+    length = Word(data.u16be[pos])
+    pos += 2
+  else
+    pos = data.len
+  if length < 2 || data.len-pos < length-2
+    if strict
+      header_note(ctx,4,marker,length,data.len-pos)?
+      return invalid,pos
+    header_note(ctx,5,marker,0,0)?
+    return 0,pos
+
+  if in_tile && ht && !heterogeneous
+    if marker in [0xff52,0xff53,0xff5c,0xff5d,0xff5e,0xff5f]
+      header_note(ctx,8,marker,0,0)?
+      return invalid,pos
+  rc = 0
+  if marker == 0xff51
+    if components
+      header_note(ctx,6,marker,0,0)?
+      return invalid,pos
+    rc,pos = size_marker(ctx,pos)?
+  else if marker == 0xff50
+    if !components
+      header_note(ctx,7,marker,0,0)?
+      return invalid,pos
+    rc,pos = capabilities(ctx,pos)?
+  else if marker == 0xff52
+    rc,pos = default_coding(ctx,pos)?
+  else if marker == 0xff53
+    rc,pos = component_coding(ctx,pos)?
+  else if marker == 0xff5e
+    rc,pos = region(ctx,pos,length)?
+    if ht && !roi
+      header_note(ctx,9,marker,0,0)?
+      return invalid,pos
+  else if marker == 0xff5c
+    rc,pos = default_quant(ctx,pos,length)?
+  else if marker == 0xff5d
+    rc,pos = component_quant(ctx,pos,length)?
+  else if marker == 0xff5f
+    rc,pos = progression(ctx,pos,length)?
+  else if marker == 0xff90
+    if !in_tile
+      in_tile = 1
+      if ppm
+        packed_open(ctx,0)?
+    rc,pos = tile_start(ctx,pos,length)?
+  else if marker == 0xff60
+    if in_tile
+      header_note(ctx,10,marker,0,0)?
+      return invalid,pos
+    if length < 3
+      header_note(ctx,11,marker,0,0)?
+      rc = invalid
+    else
+      rc,pos = packed_append(ctx,pos+1,length-3,0)?
+  else if marker == 0xff61
+    if ppm
+      header_note(ctx,12,marker,0,0)?
+      return invalid,pos
+    if !heterogeneous && ht
+      header_note(ctx,8,marker,0,0)?
+      return invalid,pos
+    if length < 3
+      header_note(ctx,11,marker,0,0)?
+      rc = invalid
+    else if !current
+      rc = invalid
+    else
+      _,part,_ = tile_part(ctx)?
+      if part
+        header_note(ctx,13,marker,0,0)?
+        rc = invalid
+      else
+        rc,pos = packed_append(ctx,pos+1,length-3,1)?
+  else if marker in [0xff63,0xff59,0xff55,0xff58]
+    rc,pos = extra_marker(ctx,pos,marker,length)?
+  else
+    if marker != 0xff57 && marker != 0xff64
+      header_note(ctx,14,marker,pos-4,0)?
+    pos += length-2
+  if rc || pos-oldpos != length
+    header_note(ctx,15,marker,0,0)?
+    if rc return rc,pos
+    return 0xffffffff,pos
+  goto scan
