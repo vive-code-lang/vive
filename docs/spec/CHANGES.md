@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 232 / contract 244 — scoped record field bindings
+
+S-FRAME-001 accepts one forwarded field range in an ordered `with edit` or `with move` pattern. A declared field supplies its name and instantiated type. Explicit prefix and suffix bindings occupy their usual positions. Field publication and cleanup follow VC-005 on both exits.
+
 ## Draft 231 / contract 243 — imported record fields and shared failure handlers
 
 S-FRAME-001 uses the directly imported provider’s field names and substituted types for packing, destructuring and scoped edits. A public alias can expose the same open representation. Private records and resources keep their Core visibility. Captured source replay reads the same provider interface. A block can route propagated refusal to one named handler with the field cleanup required at its entry. VC-005 retains its existing ownership and loan rules.
@@ -4289,3 +4293,5 @@ Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical p
 Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked offset tables derived from source rows
 
 Interface review at `e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d`: Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets.
+
+Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped record field ranges, inference sites and both cleanup paths against explicit positional bindings.

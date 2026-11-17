@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d",
+  "reviewed_commit": "c5be0c4123df95e308ca7e7f309c6c761a15dcf1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets."
+  "review_reason": "Reviewed scoped record field ranges, inference sites and both cleanup paths against explicit positional bindings."
 }
