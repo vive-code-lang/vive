@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "773f6726cee0a7ff7923ada9784d5373d62e6f17",
+  "reviewed_commit": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2608,5 +2608,5 @@
       "path": "core/std/crc_msb.vive"
     }
   ],
-  "review_reason": "Reviewed incoming shared std/crc16.vive and crc_msb.vive after ports-only773f merge; 4 actual library/consumer admissions0 on unchanged3555tools. No compiler/runtime/IR/ABI or language rule change; preserve D269/C281 and premerge3555 full2883/privatephase runtime pins, no new native/performance claim."
+  "review_reason": "Review designated using finalizer complete Result linearity at 40b77: early Source refusal on either owning arm, explicit transfer and copyable payload controls, unchanged Core IR ABI and phase classifier"
 }

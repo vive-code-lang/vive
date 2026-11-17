@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.269 / contract 281.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `773f6726cee0a7ff7923ada9784d5373d62e6f17`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.270 / contract 282.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2997,6 +2997,21 @@ snapshots, and scalar Result payloads retain both-exit guards and explicit
 singleton reconstruction. The selected trap finalizer MUST take only this owner
 and consume it on both exits; retained-custody refusal is not total cleanup.
 
+The designated finalizer's complete checked Source result MUST be non-linear:
+neither `Result` arm may contain an owned resource, owning sum or owned product.
+This is checked for every `resource ... using ...` declaration after its exact
+taking-input and `Result` requirements, at the designated finalizer token.
+`S_RESOURCE` reports “resource finalizer must consume its owner without returning
+an owned value on either exit”. Consuming the original input alone does not make
+an operation terminal when it publishes a fresh owned output place. Supported
+copyable cleanup payloads are not banned; this global condition is not the
+stricter scalar/physical-output phase-map gate of S-OWNER-016.
+
+An owner-producing operation remains legal as an explicitly called transfer:
+match its result and settle or transfer the returned duty. To migrate an invalid
+designation, select a genuinely non-owning terminal for `using` and call the
+owned transfer explicitly. No recursive implicit cleanup chain is introduced.
+
 Ordinary finalization and error combination use explicit Surface calls and
 matches unless a binding selects S-OWNER-012. All continuing branches MUST agree on owner custody; terminal branches
 may consume and return while another branch retains its own live path. A live
@@ -3018,6 +3033,30 @@ still finalizes the live owner. Once the consuming call returns, even a failing
 returned-payload guard MUST NOT finalize it again. Core Fault, native faults,
 process death, asynchronous cancellation and remote protocol completion are
 outside this guarantee. Ordinary exit metadata does not certify fault freedom.
+
+The [finalizer-output packet](../tests/resources/finalizer-owned-results/CONTRACT.md)
+separates owned success/error designations from the exact same explicit repack
+operation and a copyable nonzero cleanup payload5. At `1f3b8a577`, old tools
+`3555c8cd6` actually admit all four Source APIs and the provider. Both invalid
+cleanup clients emit but fail Core admission in both call modes; no invalid
+native program is run. Both positives pass Core admission. An initial Reference
+invocation from the wrong working directory fails `unknown module Vive`; the
+corrected four Core-directory invocations pass eight literal observations.
+
+Tools `40b77eb07d6d6feaad83a194d2c19f59936ca043` build successfully in55.558
+seconds; focused96 passes0 (10.698 unittest/10.807885758 supervised seconds).
+At `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`, the [runtime receiver](../tests/resources/finalizer-owned-results/check.py)
+passes55 expected statuses (49zero/six Source refusals2), eight Reference and
+16 native observations across four positive cells. Eight executable ELFs are
+retired (125408 logical/131072 allocated bytes). Complete word frames, false-path
+sentinels, output canaries and actual C prototypes are checked; invalid Source
+API/emission requests refuse before artifact publication. Only the scalar
+Payload5 control is qualified here; copyable record/named payload positives
+remain unrun. The [adoption sidecar](../tests/resources/finalizer-owned-results/ADOPTION.json)
+preserves the S-OWNER-016 `FINALIZER-OUTPUTS.json` and `01d127` baseline; current
+bad-using and unused-bad-member recipes now refuse at `using` even when unrolled.
+The last full2883 remains at pre-guard `3555c8cd6`; no fresh full suite, invalid
+native execution, general native proof or external-resource guarantee is claimed.
 
 Both emitters use existing typed Core calls and nominal local slots. Complete
 linked source MUST still pass Core checking; the generated client retains its

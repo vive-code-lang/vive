@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.269",
+  "edition": "0.1-draft.270",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 281,
-  "core_reviewed_commit": "773f6726cee0a7ff7923ada9784d5373d62e6f17",
+  "contract_revision": 282,
+  "core_reviewed_commit": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -545,6 +545,24 @@
           "evidence_limits": "Normal transaction: 39 expected statuses, 37 zero/two E_STALE wrapper2; both client APIs unchanged, narrowed policy API refreshed, stale applies preserve files, fresh A-only edit and exact restoration. Actual saved phases: 258 expected statuses, 242 zero/16 trust1; 32 Reference/64 native observations across 16 cells, 32 executable ELFs retired (983040 allocated bytes), process/outer0. Four real snapshots and 16 pre-target frozen publication values, not old unflushed control/fresh substitute. Old publication file originates7172ddcf0, not old normal producer9e6d4027c; additive PROVENANCE preserves distinction. Main S020/full2856 retain original e7be/tools9d5 pins. No new histories, post-match/helper-entry credit, fresh full suite, complete cost or native theorem."
         }
       },
+      "designated_finalizer_results": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OWNER-001",
+        "guide": "surface/tests/resources/finalizer-owned-results/CONTRACT.md",
+        "cases": "surface/tests/resources/finalizer-owned-results/CASES.json",
+        "adoption": "surface/tests/resources/finalizer-owned-results/ADOPTION.json",
+        "source_tests": "surface/tests/component/test_finalizer_owned_results.py",
+        "runtime": "surface/tests/resources/finalizer-owned-results/check.py",
+        "implementation_tools": "40b77eb07d6d6feaad83a194d2c19f59936ca043",
+        "runtime_revision": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
+        "condition": "After existing exact resource take-input and Result requirements, Model.linear of the complete designated finalizer result must be false. Both Result arms are covered. Every designation, including unused resources, is checked at its using function token with S_RESOURCE.",
+        "diagnostic": "resource finalizer must consume its owner without returning an owned value on either exit",
+        "compatibility": "Explicit owned-output transfers remain legal. Select a non-owning terminal for using; call and match/settle owner-producing transfers explicitly. No global scalar-only/no-box requirement; S016 phase-map restrictions remain separate. No recursive cleanup chain, Core IR/ABI/grant/proof change.",
+        "baseline": "At1f3b8a577cd5401891074c1ef31b77f25acb2ed2/tools3555 provider0 and all4SourceAPI0. Bad2 emit0/Core1 both modes; no invalid native run. Good2 Core0 both modes. Initial4 Reference commands fail wrongcwd unknownVive; corrected4 Corecwd0 observe8 literals.",
+        "qualification": "Build40b77 all5exit0/55.558s; focused96pass0/10.698 unittest/10.807885758 supervised. Runtimed0de5 expected55statuses49zero6Source2/8Reference16native/fourcells/eightELFs125408logical131072allocated retired and absent. Full words/sentinels/canaries/prototypes checked; invalid API/emission refuses without artifact.",
+        "historical_migration": "Preserve S016 FINALIZER-OUTPUTS.json, original ADOPTION and01d127 oldunrolled API/emit acceptance/Coreownedjoin failure. Separate new ADOPTION migrates bad_using and unused_bad_member unrolled/count/while to global using-site refusal, without rewriting original packets or oracles.",
+        "limits": "Only existing copyable scalar Payload5 positive qualified; copyable record/named positives unrun. Lastfull2883at3555 predates this guard, no freshfull, invalid-native result, general lifecycle/native theorem or performance claim."
+      },
       "iteration_local_phase_transfers": {
         "status": "finite-source-core-reference-native-qualified",
         "rule": "S-OWNER-016",
@@ -751,6 +769,24 @@
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
+      },
+      "designated_finalizer_results": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OWNER-001",
+        "guide": "surface/tests/resources/finalizer-owned-results/CONTRACT.md",
+        "cases": "surface/tests/resources/finalizer-owned-results/CASES.json",
+        "adoption": "surface/tests/resources/finalizer-owned-results/ADOPTION.json",
+        "source_tests": "surface/tests/component/test_finalizer_owned_results.py",
+        "runtime": "surface/tests/resources/finalizer-owned-results/check.py",
+        "implementation_tools": "40b77eb07d6d6feaad83a194d2c19f59936ca043",
+        "runtime_revision": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
+        "condition": "After existing exact resource take-input and Result requirements, Model.linear of the complete designated finalizer result must be false. Both Result arms are covered. Every designation, including unused resources, is checked at its using function token with S_RESOURCE.",
+        "diagnostic": "resource finalizer must consume its owner without returning an owned value on either exit",
+        "compatibility": "Explicit owned-output transfers remain legal. Select a non-owning terminal for using; call and match/settle owner-producing transfers explicitly. No global scalar-only/no-box requirement; S016 phase-map restrictions remain separate. No recursive cleanup chain, Core IR/ABI/grant/proof change.",
+        "baseline": "At1f3b8a577cd5401891074c1ef31b77f25acb2ed2/tools3555 provider0 and all4SourceAPI0. Bad2 emit0/Core1 both modes; no invalid native run. Good2 Core0 both modes. Initial4 Reference commands fail wrongcwd unknownVive; corrected4 Corecwd0 observe8 literals.",
+        "qualification": "Build40b77 all5exit0/55.558s; focused96pass0/10.698 unittest/10.807885758 supervised. Runtimed0de5 expected55statuses49zero6Source2/8Reference16native/fourcells/eightELFs125408logical131072allocated retired and absent. Full words/sentinels/canaries/prototypes checked; invalid API/emission refuses without artifact.",
+        "historical_migration": "Preserve S016 FINALIZER-OUTPUTS.json, original ADOPTION and01d127 oldunrolled API/emit acceptance/Coreownedjoin failure. Separate new ADOPTION migrates bad_using and unused_bad_member unrolled/count/while to global using-site refusal, without rewriting original packets or oracles.",
+        "limits": "Only existing copyable scalar Payload5 positive qualified; copyable record/named positives unrun. Lastfull2883at3555 predates this guard, no freshfull, invalid-native result, general lifecycle/native theorem or performance claim."
       },
       "iteration_local_phase_transfers": {
         "status": "finite-source-core-reference-native-qualified",
@@ -1704,6 +1740,24 @@
           "provenance": "surface/tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json",
           "evidence_limits": "Normal transaction: 39 expected statuses, 37 zero/two E_STALE wrapper2; both client APIs unchanged, narrowed policy API refreshed, stale applies preserve files, fresh A-only edit and exact restoration. Actual saved phases: 258 expected statuses, 242 zero/16 trust1; 32 Reference/64 native observations across 16 cells, 32 executable ELFs retired (983040 allocated bytes), process/outer0. Four real snapshots and 16 pre-target frozen publication values, not old unflushed control/fresh substitute. Old publication file originates7172ddcf0, not old normal producer9e6d4027c; additive PROVENANCE preserves distinction. Main S020/full2856 retain original e7be/tools9d5 pins. No new histories, post-match/helper-entry credit, fresh full suite, complete cost or native theorem."
         }
+      },
+      "designated_finalizer_results": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OWNER-001",
+        "guide": "surface/tests/resources/finalizer-owned-results/CONTRACT.md",
+        "cases": "surface/tests/resources/finalizer-owned-results/CASES.json",
+        "adoption": "surface/tests/resources/finalizer-owned-results/ADOPTION.json",
+        "source_tests": "surface/tests/component/test_finalizer_owned_results.py",
+        "runtime": "surface/tests/resources/finalizer-owned-results/check.py",
+        "implementation_tools": "40b77eb07d6d6feaad83a194d2c19f59936ca043",
+        "runtime_revision": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
+        "condition": "After existing exact resource take-input and Result requirements, Model.linear of the complete designated finalizer result must be false. Both Result arms are covered. Every designation, including unused resources, is checked at its using function token with S_RESOURCE.",
+        "diagnostic": "resource finalizer must consume its owner without returning an owned value on either exit",
+        "compatibility": "Explicit owned-output transfers remain legal. Select a non-owning terminal for using; call and match/settle owner-producing transfers explicitly. No global scalar-only/no-box requirement; S016 phase-map restrictions remain separate. No recursive cleanup chain, Core IR/ABI/grant/proof change.",
+        "baseline": "At1f3b8a577cd5401891074c1ef31b77f25acb2ed2/tools3555 provider0 and all4SourceAPI0. Bad2 emit0/Core1 both modes; no invalid native run. Good2 Core0 both modes. Initial4 Reference commands fail wrongcwd unknownVive; corrected4 Corecwd0 observe8 literals.",
+        "qualification": "Build40b77 all5exit0/55.558s; focused96pass0/10.698 unittest/10.807885758 supervised. Runtimed0de5 expected55statuses49zero6Source2/8Reference16native/fourcells/eightELFs125408logical131072allocated retired and absent. Full words/sentinels/canaries/prototypes checked; invalid API/emission refuses without artifact.",
+        "historical_migration": "Preserve S016 FINALIZER-OUTPUTS.json, original ADOPTION and01d127 oldunrolled API/emit acceptance/Coreownedjoin failure. Separate new ADOPTION migrates bad_using and unused_bad_member unrolled/count/while to global using-site refusal, without rewriting original packets or oracles.",
+        "limits": "Only existing copyable scalar Payload5 positive qualified; copyable record/named positives unrun. Lastfull2883at3555 predates this guard, no freshfull, invalid-native result, general lifecycle/native theorem or performance claim."
       },
       "iteration_local_phase_transfers": {
         "status": "finite-source-core-reference-native-qualified",
@@ -7736,6 +7790,24 @@
         "provenance": "surface/tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json",
         "evidence_limits": "Normal transaction: 39 expected statuses, 37 zero/two E_STALE wrapper2; both client APIs unchanged, narrowed policy API refreshed, stale applies preserve files, fresh A-only edit and exact restoration. Actual saved phases: 258 expected statuses, 242 zero/16 trust1; 32 Reference/64 native observations across 16 cells, 32 executable ELFs retired (983040 allocated bytes), process/outer0. Four real snapshots and 16 pre-target frozen publication values, not old unflushed control/fresh substitute. Old publication file originates7172ddcf0, not old normal producer9e6d4027c; additive PROVENANCE preserves distinction. Main S020/full2856 retain original e7be/tools9d5 pins. No new histories, post-match/helper-entry credit, fresh full suite, complete cost or native theorem."
       }
+    },
+    "designated_finalizer_results": {
+      "status": "finite-source-core-reference-native-qualified",
+      "rule": "S-OWNER-001",
+      "guide": "surface/tests/resources/finalizer-owned-results/CONTRACT.md",
+      "cases": "surface/tests/resources/finalizer-owned-results/CASES.json",
+      "adoption": "surface/tests/resources/finalizer-owned-results/ADOPTION.json",
+      "source_tests": "surface/tests/component/test_finalizer_owned_results.py",
+      "runtime": "surface/tests/resources/finalizer-owned-results/check.py",
+      "implementation_tools": "40b77eb07d6d6feaad83a194d2c19f59936ca043",
+      "runtime_revision": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
+      "condition": "After existing exact resource take-input and Result requirements, Model.linear of the complete designated finalizer result must be false. Both Result arms are covered. Every designation, including unused resources, is checked at its using function token with S_RESOURCE.",
+      "diagnostic": "resource finalizer must consume its owner without returning an owned value on either exit",
+      "compatibility": "Explicit owned-output transfers remain legal. Select a non-owning terminal for using; call and match/settle owner-producing transfers explicitly. No global scalar-only/no-box requirement; S016 phase-map restrictions remain separate. No recursive cleanup chain, Core IR/ABI/grant/proof change.",
+      "baseline": "At1f3b8a577cd5401891074c1ef31b77f25acb2ed2/tools3555 provider0 and all4SourceAPI0. Bad2 emit0/Core1 both modes; no invalid native run. Good2 Core0 both modes. Initial4 Reference commands fail wrongcwd unknownVive; corrected4 Corecwd0 observe8 literals.",
+      "qualification": "Build40b77 all5exit0/55.558s; focused96pass0/10.698 unittest/10.807885758 supervised. Runtimed0de5 expected55statuses49zero6Source2/8Reference16native/fourcells/eightELFs125408logical131072allocated retired and absent. Full words/sentinels/canaries/prototypes checked; invalid API/emission refuses without artifact.",
+      "historical_migration": "Preserve S016 FINALIZER-OUTPUTS.json, original ADOPTION and01d127 oldunrolled API/emit acceptance/Coreownedjoin failure. Separate new ADOPTION migrates bad_using and unused_bad_member unrolled/count/while to global using-site refusal, without rewriting original packets or oracles.",
+      "limits": "Only existing copyable scalar Payload5 positive qualified; copyable record/named positives unrun. Lastfull2883at3555 predates this guard, no freshfull, invalid-native result, general lifecycle/native theorem or performance claim."
     },
     "iteration_local_phase_transfers": {
       "status": "finite-source-core-reference-native-qualified",

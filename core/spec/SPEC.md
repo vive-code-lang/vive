@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.269 / contract 281.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `773f6726cee0a7ff7923ada9784d5373d62e6f17`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.270 / contract 282.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1814,6 +1814,27 @@ remain outside this connector. This bounded [Surface replay](../../docs/spec/res
 is separate from Core's model theorems and does not establish general native
 refinement or external protocol completion.
 
+
+Surface's [S-OWNER-001](../../surface/spec/SPEC.md#s-owner-001) additionally
+requires every designated `using` finalizer's complete Source Result to be
+non-linear on both arms, after the existing exact take-input/Result checks.
+A transfer that consumes its input but publishes an owned output is still a
+legal explicit Core operation; it is unsuitable as implicit terminal cleanup.
+Supported copyable payloads are not globally restricted to scalar or zero.
+S-OWNER-016's stricter phase terminal map remains separate. This changes no Core
+operation, occupancy rule, IR, ABI, grant, proof or recursive disposal policy.
+
+Old tools3555 actually admit all four frozen Source APIs; the two invalid
+implicit-cleanup emissions fail ordinary Core admission in both modes, without
+native execution. Tool40b77 build0/focused96pass0 and qualificationd0de5 pass55
+expected statuses (49zero/six Source refusals2),8 Reference/16native positive
+observations, full words/sentinels/canaries/prototypes, eight retired executable
+ELFs131072 allocated bytes. The positive nonzero copyable cleanup payload is5;
+record/named positives remain unrun. Historical phase-only unrolled acceptance
+and wrong-working-directory Reference failure remain distinct from corrected
+qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
+unsafe-native observation or general native theorem is asserted. See the
+[packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
 Surface's [S-LIBRARY-002](../../surface/spec/SPEC.md#s-library-002) separately selects
 explicit private public-Core instances at `word`. Its selected terminal operation

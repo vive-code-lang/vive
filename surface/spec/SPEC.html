@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.269 / contract 281<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/773f6726cee0a7ff7923ada9784d5373d62e6f17">773f672</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.270 / contract 282<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d0de5b37286ce69458e55a4a105a8dca83ef1f9c">d0de5b3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -2625,6 +2625,19 @@ custody, not a promise of read-only behavior. Scalar inputs are still value
 snapshots, and scalar Result payloads retain both-exit guards and explicit
 singleton reconstruction. The selected trap finalizer MUST take only this owner
 and consume it on both exits; retained-custody refusal is not total cleanup.</p>
+<p>The designated finalizer's complete checked Source result MUST be non-linear:
+neither <code>Result</code> arm may contain an owned resource, owning sum or owned product.
+This is checked for every <code>resource ... using ...</code> declaration after its exact
+taking-input and <code>Result</code> requirements, at the designated finalizer token.
+<code>S_RESOURCE</code> reports “resource finalizer must consume its owner without returning
+an owned value on either exit”. Consuming the original input alone does not make
+an operation terminal when it publishes a fresh owned output place. Supported
+copyable cleanup payloads are not banned; this global condition is not the
+stricter scalar/physical-output phase-map gate of S-OWNER-016.</p>
+<p>An owner-producing operation remains legal as an explicitly called transfer:
+match its result and settle or transfer the returned duty. To migrate an invalid
+designation, select a genuinely non-owning terminal for <code>using</code> and call the
+owned transfer explicitly. No recursive implicit cleanup chain is introduced.</p>
 <p>Ordinary finalization and error combination use explicit Surface calls and
 matches unless a binding selects S-OWNER-012. All continuing branches MUST agree on owner custody; terminal branches
 may consume and return while another branch retains its own live path. A live
@@ -2645,6 +2658,28 @@ still finalizes the live owner. Once the consuming call returns, even a failing
 returned-payload guard MUST NOT finalize it again. Core Fault, native faults,
 process death, asynchronous cancellation and remote protocol completion are
 outside this guarantee. Ordinary exit metadata does not certify fault freedom.</p>
+<p>The <a href="../tests/resources/finalizer-owned-results/CONTRACT.md">finalizer-output packet</a>
+separates owned success/error designations from the exact same explicit repack
+operation and a copyable nonzero cleanup payload5. At <code>1f3b8a577</code>, old tools
+<code>3555c8cd6</code> actually admit all four Source APIs and the provider. Both invalid
+cleanup clients emit but fail Core admission in both call modes; no invalid
+native program is run. Both positives pass Core admission. An initial Reference
+invocation from the wrong working directory fails <code>unknown module Vive</code>; the
+corrected four Core-directory invocations pass eight literal observations.</p>
+<p>Tools <code>40b77eb07d6d6feaad83a194d2c19f59936ca043</code> build successfully in55.558
+seconds; focused96 passes0 (10.698 unittest/10.807885758 supervised seconds).
+At <code>d0de5b37286ce69458e55a4a105a8dca83ef1f9c</code>, the <a href="../tests/resources/finalizer-owned-results/check.py">runtime receiver</a>
+passes55 expected statuses (49zero/six Source refusals2), eight Reference and
+16 native observations across four positive cells. Eight executable ELFs are
+retired (125408 logical/131072 allocated bytes). Complete word frames, false-path
+sentinels, output canaries and actual C prototypes are checked; invalid Source
+API/emission requests refuse before artifact publication. Only the scalar
+Payload5 control is qualified here; copyable record/named payload positives
+remain unrun. The <a href="../tests/resources/finalizer-owned-results/ADOPTION.json">adoption sidecar</a>
+preserves the S-OWNER-016 <code>FINALIZER-OUTPUTS.json</code> and <code>01d127</code> baseline; current
+bad-using and unused-bad-member recipes now refuse at <code>using</code> even when unrolled.
+The last full2883 remains at pre-guard <code>3555c8cd6</code>; no fresh full suite, invalid
+native execution, general native proof or external-resource guarantee is claimed.</p>
 <p>Both emitters use existing typed Core calls and nominal local slots. Complete
 linked source MUST still pass Core checking; the generated client retains its
 imports and requires any foreign grant for the original declaring module. No
@@ -6541,5 +6576,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 773f6726cee0a7ff7923ada9784d5373d62e6f17 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d0de5b37286ce69458e55a4a105a8dca83ef1f9c -->
 </body></html>

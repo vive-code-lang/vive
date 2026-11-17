@@ -1,5 +1,26 @@
 # Specification changes
 
+## Draft 270 / contract 282 — designated finalizers cannot return owners
+
+S-OWNER-001 clarifies global terminal designation: after exact take-input and
+Result validation, the complete Source result MUST be non-linear on both arms.
+Source rejects at the using finalizer token even for unused resources. Explicit
+owned-output operations remain legal; migrate by designating a non-owning
+terminal and explicitly matching/settling the owned transfer. Supported copyable
+payloads are not banned. S-OWNER-016's narrower phase terminal gate stays separate.
+No recursive cleanup chain, Core IR, ABI, grant or proof change.
+
+Old1f3b/tools3555 admit provider/all4SourceAPI; bad2 emit then Core-refuse both
+modes with no native execution, while good2Core admit both. Wrongcwd Reference
+failure is retained separately from corrected4commands/eight observations.
+Tool40b77 build0/focused96pass0. Runtimed0de5 passes55 expected statuses
+(49zero/six Source refusals2),8 Reference/16native positive observations, eight
+executables retired131072 allocated bytes. Full word/sentinel/canary/prototype
+checks do not imply general native correctness. Only copyable Payload5 is
+qualified; record/named positive controls remain unrun. Historical S016 counter-
+examples/receipts are preserved with additive active-refusal migration. The last
+full2883 remains3555 pre-guard; no fresh full suite is claimed.
+
 ## Draft 269 / contract 281 — checked private ordinary phase transfers
 
 S-OWNER-016 projects each active private provider's checked split/stored owner
@@ -4790,3 +4811,5 @@ Interface review at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`: Reviewed S015 Co
 Interface review at `21aaed9e78386811ede612034815d23f5b37c102`: Reviewed S016 actual producer split/stored projections and exact Source resource/finalizer maps in new Ownership/Iteration, consumed-input versus returned-formal masks, scalar/nonproducing terminal eligibility, whole-map validity and preliminary owning-outcome count deferral with legacy S015 fallback. Corrected3555 build/focused93/runtime197expected32Reference64native/full2883 pass; preserve050564 first failures, dde3 explicitByte fixture correction,9probes and original five blobs. No CoreIR/ABI/proof change.
 
 Interface review at `773f6726cee0a7ff7923ada9784d5373d62e6f17`: Reviewed incoming shared std/crc16.vive and crc_msb.vive after ports-only773f merge; 4 actual library/consumer admissions0 on unchanged3555tools. No compiler/runtime/IR/ABI or language rule change; preserve D269/C281 and premerge3555 full2883/privatephase runtime pins, no new native/performance claim.
+
+Interface review at `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`: Review designated using finalizer complete Result linearity at 40b77: early Source refusal on either owning arm, explicit transfer and copyable payload controls, unchanged Core IR ABI and phase classifier
