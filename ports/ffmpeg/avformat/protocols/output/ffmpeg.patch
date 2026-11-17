@@ -1,0 +1,111 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-outputs use checked tee and MD5 URL output [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_outputs
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_outputs && { require libvive_url_outputs vive_protocol_outputs.h vive_url_tee_token -lvive_url_outputs;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_outputs_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/md5proto.c
++++ b/libavformat/md5proto.c
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <stdio.h>
+ #include "libavutil/avstring.h"
+ #include "libavutil/md5.h"
+@@ -31,6 +32,9 @@
+     struct AVMD5 *md5;
+ };
+ 
++#if CONFIG_LIBVIVE_URL_OUTPUTS
++#include <md5_protocol.h>
++#else
+ static int md5_open(URLContext *h, const char *filename, int flags)
+ {
+     struct MD5Context *c = h->priv_data;
+@@ -86,6 +90,8 @@
+ }
+ 
+ 
++#endif
++
+ const URLProtocol ff_md5_protocol = {
+     .name                = "md5",
+     .url_open            = md5_open,
+--- a/libavformat/teeproto.c
++++ b/libavformat/teeproto.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ 
+ #include "libavutil/avstring.h"
+@@ -37,6 +38,9 @@
+     ChildContext *child;
+ } TeeContext;
+ 
++#if CONFIG_LIBVIVE_URL_OUTPUTS
++#include <tee_protocol.h>
++#else
+ static const char *const child_delim = "|";
+ 
+ static int tee_write(URLContext *h, const unsigned char *buf, int size)
+@@ -136,6 +140,8 @@
+     tee_close(h);
+     return ret;
+ }
++#endif
++
+ const URLProtocol ff_tee_protocol = {
+     .name                = "tee",
+     .url_open            = tee_open,
+--- a/libavformat/tee_common.c
++++ b/libavformat/tee_common.c
+@@ -19,6 +19,7 @@
+  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ 
+ #include "libavutil/log.h"
+@@ -26,6 +27,9 @@
+ 
+ #include "tee_common.h"
+ 
++#if CONFIG_LIBVIVE_URL_OUTPUTS
++#include <tee_options.h>
++#else
+ static const char *const slave_opt_open  = "[";
+ static const char *const slave_opt_close = "]";
+ static const char *const slave_opt_delim = ":]"; /* must have the close too */
+@@ -67,3 +71,5 @@
+     av_dict_free(options);
+     return ret;
+ }
++#endif
++
