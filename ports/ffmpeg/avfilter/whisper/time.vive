@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# AVOption durations are nonnegative microseconds. The audio queue and VAD
+# use FFmpeg's nearest-integer rescaling, with half ticks rounded upward.
+fn whisper_ticks microseconds units base -> value
+  value = (microseconds * units + (base >> 1)) / base
