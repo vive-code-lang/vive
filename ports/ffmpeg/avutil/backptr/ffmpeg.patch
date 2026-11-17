@@ -16,20 +16,12 @@
      libvpx
      libvvenc
      libwebp
-@@ -4300,7 +4302,7 @@
- avfilter_suggest="libm stdatomic zlib spirv_library"
- avformat_deps="avcodec avutil"
- avformat_suggest="libm network zlib stdatomic"
--avutil_suggest="clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
-+avutil_suggest="libvive_backptr clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
- swresample_deps="avutil"
- swresample_suggest="libm libsoxr stdatomic"
- swscale_deps="avutil"
-@@ -7397,6 +7399,7 @@
+@@ -7397,6 +7399,8 @@
  
  enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
  
-+enabled libvive_backptr   && require libvive_backptr vive_backptr.h vive_av_backptr -lvive_backptr
++enabled libvive_backptr && { require libvive_backptr vive_backptr.h vive_av_backptr -lvive_backptr;
++                         avutil_extralibs="$avutil_extralibs libvive_backptr_extralibs"; }
  enabled libvpx            && {
      enabled libvpx_vp8_decoder && {
          check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
