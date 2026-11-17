@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: MIT
+# FFmpeg libavformat/oggparsevorbis.c, copyright 2005 Michael Ahlberg and Måns Rullgård.
+import ../../../../core/std/ascii_prefix.vive
+import ../../../../core/std/ascii.vive
+
+places: word
+places src:mutbytes
+places key value_text text:bytes
+arithmetic wrapping
+
+extern c vc_new_chapter job id start = ff_vive_vcr_chapter
+extern c vc_chapters job -> count = ff_vive_vcr_chapters
+extern c vc_chapter_id job index -> id = ff_vive_vcr_id
+extern c noescape vc_set_title job index value_text = ff_vive_vcr_title
+extern c noescape vc_exists job key -> found = ff_vive_vcr_exists
+extern c noescape vc_separate job key = ff_vive_vcr_separate
+extern c noescape vc_append job key value_text = ff_vive_vcr_append
+extern c vc_alloc_picture job size -> ok = ff_vive_vcr_alloc
+extern c noescape vc_b64 job value_text cap -> result = ff_vive_vcr_b64
+extern c vc_read_picture job length -> result = ff_vive_vcr_picture
+extern c vc_free_picture job = ff_vive_vcr_free
+extern c vc_picture_log job allocation = ff_vive_vcr_picture_log
+extern c vc_bytes_left job size = ff_vive_vcr_left
+extern c vc_entries_left job count = ff_vive_vcr_missing
+extern c vc_convert job = ff_vive_vcr_convert
+extern c vc_event job = ff_vive_vcr_event
+
+namespace vorbis_comments
+
+# scanf's width includes the optional sign, and excludes leading whitespace.
+private fn signed_field text start width -> end value
+  cursor = 0
+  ascii_skip_space(text, start, edit cursor)?
+  stop = min(text.len, cursor + width)
+  sign = text[cursor]
+  if sign == 43 || sign == 45
+    cursor += 1
+  digits, number = cursor, 0
+  while cursor < stop
+    octet = text[cursor] - 48
+    if octet > 9
+      goto done
+    number = 10 * number + octet
+    cursor += 1
+  done:
+  guard digits < cursor
+  if sign == 45 return cursor, 0 - number
+  return cursor, number
+
+private fn timestamp value_text -> millis
+  at, h = signed_field(value_text, 0, 2)?
+  guard value_text[at] == 58
+  at, m = signed_field(value_text, at + 1, 2)?
+  guard value_text[at] == 58
+  at, s = signed_field(value_text, at + 1, 2)?
+  guard value_text[at] == 46
+  end, ms = signed_field(value_text, at + 1, 3)?
+  return ms + 1000 * (s + 60 * (m + 60 * h))
+
+private fn c_length text -> length
+  for i in 0..text.len
+    if text[i] == 0 return i
+  return text.len
+
+private fn chapter job key value_text -> used
+  n = c_length(key)?
+  if n < 9 return 0
+  prefix = 0
+  ascii_prefix(key, 0, "CHAPTER", 1, edit prefix)?
+  if !prefix return 0
+  signed_field(key, 7, 3, at, id) else ordinary
+  if n <= 10
+    timestamp(value_text, start) else ordinary
+    vc_new_chapter(job, id, start)?
+    return 1
+  ascii_prefix(key, n - 4, "NAME", 1, edit prefix)?
+  if prefix
+    count = vc_chapters(job)?
+    for i in 0..count
+      actual = vc_chapter_id(job, i)?
+      if actual == id
+        vc_set_title(job, i, value_text)?
+        return 1
+  ordinary:
+  return 0
+
+private fn picture job value_text size
+  cap = (size * 3) >> 2
+  ok = vc_alloc_picture(job, cap)?
+  if !ok
+    vc_picture_log(job, 1)?
+    return
+  err = vc_b64(job, value_text, cap)?
+  if err != 0
+    if !(err >> 63)
+      err = vc_read_picture(job, err)?
+  vc_free_picture(job)?
+  if err >> 63
+    vc_picture_log(job, 0)?
+
+private fn entry job key value_text pictures size -> update
+  if pictures
+    n = c_length(key)?
+    if n == 22
+      match = 0
+      ascii_prefix(key, 0, "METADATA_BLOCK_PICTURE", 1, edit match)?
+      if match
+        picture(job, value_text, size)?
+        return 0
+  used = chapter(job, key, value_text)?
+  if used return 0
+  exists = vc_exists(job, key)?
+  if exists
+    vc_separate(job, key)?
+  vc_append(job, key, value_text)?
+  return 1
+
+# The padded caller buffer is borrowed mutably for precisely the two temporary
+# NUL terminators required by the dictionary ABI. Restore its original bytes on
+# every entry, including unknown tags and failed cover pictures.
+private fn single job edit src, size pictures -> update
+  for eq in 0..size
+    if src[eq] == 61
+      value_at = eq + 1
+      if eq == 0 return 0
+      if size == value_at return 0
+      backup = src[size]
+      src[eq] = 0
+      src[size] = 0
+      length = size - value_at
+      extent = length + 1
+      invoke entry job src[0,value_at] src[value_at,extent] pictures length found ?
+      src[size] = backup
+      src[eq] = 61
+      return found
+  return 0
+
+fn header text -> first count
+  guard 8 <= text.len
+  vendor = text.u32le[0]
+  guard vendor <= text.len - 8
+  at = vendor + 4
+  count = text.u32le[at]
+  return at + 4, count
+
+fn read job edit src, pictures -> updates
+  guard 0 < src.len
+  n = src.len - 1
+  invoke header src[0,n] cursor count ?
+  changes = 0
+  while count
+    if n - cursor < 4
+      goto done
+    size = src.u32le[cursor]
+    cursor += 4
+    if n - cursor < size
+      goto done
+    extent = size + 1
+    invoke single job src[cursor,extent] size pictures change ?
+    changes += change
+    drop change
+    cursor += size
+    count -= 1
+  done:
+  if n != cursor
+    vc_bytes_left(job, n - cursor)?
+  if count
+    vc_entries_left(job, count)?
+  vc_convert(job)?
+  return changes
+
+fn stream job edit src -> updates
+  changed = read(job, edit src, 1)?
+  if 0 < changed
+    vc_event(job)?
+  return changed
