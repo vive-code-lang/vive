@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg oscilloscope, Copyright (c) 2016 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+extern c pixel job x y invert -> values = vds_pixel
+extern c write_pixel job plane y offset wide value = vds_write_pixel
+extern c ink job color plane lane wide -> value = vds_ink
+extern c fill_rect job color x y width height = vds_fill
+extern c blend job color x y width height = vds_blend
+extern c report job letter x y mean minimum maximum = vds_osc_report
+
+private ambient diagonal f64.native_expr hypot(from_i32(x0),from_i32(x1))
+private ambient angle f64.native_expr (from_f32(x0) - bits(0x3fe0000000000000)) * bits(0x400921fb54442d18)
+private ambient sincos f64.native_expr [cos(x0),sin(x0)]
+private ambient endpoints f64.native_expr [from_i32(x0) - from_i32(x1) / bits(0x4000000000000000) * x2, from_i32(x0) + from_i32(x1) / bits(0x4000000000000000) * x2]
+private ambient scaled f32.native_expr from_i32(x0) * x1
+private ambient trunc32 f32.trunc_i32
+private ambient trunc64 f64.trunc_i32
+private ambient add_sample f32.native_expr x0 + from_u32(x1)
+private ambient mean f32.native_expr x0 / from_i32(x1)
+
+private fn scale n raw -> value
+  let ratio product:f32
+  fp.from_bits ratio raw ?
+  invoke scaled n ratio product ?
+  invoke trunc32 product value ?
+
+fn oscilloscope_capacity width height -> length
+  let d:f64
+  invoke diagonal width height d ?
+  invoke trunc64 d length ?
+
+fn oscilloscope_geometry geom:mutbytes width height xp yp tx ty tw th size tilt
+  radius = scale(oscilloscope_capacity(width,height)?,size)?
+  cx = scale(width - 1,xp)?
+  cy = scale(height - 1,yp)?
+  let direction:f32
+  let theta cos sin x1 x2 y1 y2:f64
+  fp.from_bits direction tilt ?
+  invoke angle direction theta ?
+  invoke sincos theta cos sin ?
+  invoke endpoints cx radius cos x1 x2 ?
+  invoke endpoints cy radius sin y1 y2 ?
+  geom.u64le[0] = trunc64(x1)?
+  geom.u64le[8] = trunc64(y1)?
+  geom.u64le[16] = trunc64(x2)?
+  geom.u64le[24] = trunc64(y2)?
+  w = scale(width,tw)?
+  h = scale(height,th)?
+  geom.u64le[32] = scale(width - w,tx)?
+  geom.u64le[40] = scale(height - h,ty)?
+  geom.u64le[48] = w
+  geom.u64le[56] = h
+
+private fn less a b -> yes = (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+private fn magnitude x -> absolute = if x >> 63 then 0 - x else x
+
+# The packed 16-bit drawing path in FFmpeg advances the lane address by a byte.
+# Sampling packed lanes still advances by two bytes per sample.
+private fn paint shape:bytes job group x y marker flashing max_value
+  planes = shape[0]
+  comps = shape[1]
+  step = shape[2]
+  for plane in 0..planes
+    if marker && plane != 0 return
+    wide = shape[12 + plane] != 8
+    if planes == 1
+      for lane in 0..comps
+        if marker
+          value = if wide then (max_value - 1) * flashing else 255 * flashing
+          write_pixel(job,0,y,x * step + lane,wide,value)?
+        else
+          value = ink(job,group,0,lane,wide)?
+          write_pixel(job,0,y,x * step + lane,wide,value)?
+    else
+      hs = shape[4 + plane]
+      vs = shape[8 + plane]
+      if marker
+        value = if wide then (max_value - 1) * flashing else 255 * flashing
+        write_pixel(job,0,y,x << wide,wide,value)?
+      else
+        value = ink(job,group,plane,0,wide)?
+        write_pixel(job,plane,y >> vs,(x >> hs) << wide,wide,value)?
+
+private fn line hist:mutbytes shape:bytes job width height ax ay bx by capture marker phase maximum group -> length
+  x, y = ax, ay
+  dx = magnitude(bx - ax)?
+  dy = magnitude(by - ay)?
+  sx = if less(ax,bx)? then 1 else 0xffffffffffffffff
+  sy = if less(ay,by)? then 1 else 0xffffffffffffffff
+  error = if dx > dy then dx / 2 else 0 - dy / 2
+  n = 0
+  next:
+  if x < width && y < height
+    if capture
+      samples = pixel(job,x,y,0)?
+      hist.u64le[n << 3] = samples
+      n += 1
+      if marker
+        paint(shape,job,group,x,y,1,(n + phase) & 1,maximum)?
+    else
+      paint(shape,job,group,x,y,0,0,maximum)?
+  if x == bx && y == by return n
+  prior = error
+  if less(0 - dx,prior)?
+    error -= dy
+    x += sx
+  if less(prior,dy)?
+    error += dx
+    y += sy
+  goto next
+
+private fn grid job ox oy w h
+  fill_rect(job,2,ox,oy,w - 1,1)?
+  for i in 1..5
+    fill_rect(job,2,ox,oy + i * (h - 1) / 4,w,1)?
+  for i in 0..10
+    fill_rect(job,2,ox + i * (w - 1) / 10,oy,1,h)?
+  fill_rect(job,2,ox + w - 1,oy,1,h)?
+
+private fn draw_trace hist:mutbytes shape:bytes job width height n ox oy w h mask mapping maximum
+  comps = shape[1]
+  for i in 1..n
+    cur = hist.u64le[i << 3]
+    prev = hist.u64le[(i - 1) << 3]
+    x = ox + i * w / n
+    px = ox + (i - 1) * w / n
+    for c in 0..comps
+      if mask & (1 << c)
+        shift = ((mapping >> (c * 8)) & 255) << 4
+        a = (prev >> shift) & 65535
+        b = (cur >> shift) & 65535
+        py = oy + h - a * h / maximum
+        y = oy + h - b * h / maximum
+        ignored = line(hist,shape,job,width,height,x,y,px,py,0,0,0,maximum,c + 6)?
+
+private fn statistics hist:bytes job n mask mapping rgb ox oy w h comps
+  population = 0
+  for c in 0..4
+    population += (mask >> c) & 1
+  if h <= 10 || w <= 280 * population return
+  at = 0
+  for c in 0..comps
+    if mask & (1 << c)
+      shift = ((mapping >> (c * 8)) & 255) << 4
+      low, high = 0x7fffffff, 0
+      sum = 0
+      for i in 0..n
+        value = (hist.u64le[i << 3]? >> shift) & 65535
+        low = min(low,value)
+        high = max(high,value)
+        let prev next:f32
+        fp.from_bits prev sum ?
+        invoke add_sample prev value next ?
+        sum = next.bits
+        drop prev, next
+      let total avg:f32
+      fp.from_bits total sum ?
+      invoke mean total n avg ?
+      chars = if rgb then 0x41424752 else 0x41565559
+      letter = (chars >> (c * 8)) & 255
+      report(job,letter,ox + 2 + 280 * at,oy + h + 4,avg.bits,low,high)?
+      at += 1
+      drop total, avg
+
+fn oscilloscope_frame hist:mutbytes geom shape:bytes job width height phase marker with_grid with_stats mask mapping rgb
+  ax = geom.u64le[0]
+  ay = geom.u64le[8]
+  bx = geom.u64le[16]
+  by = geom.u64le[24]
+  ox = geom.u64le[32]
+  oy = geom.u64le[40]
+  w = geom.u64le[48]
+  h = geom.u64le[56]
+  maximum = 1 << shape[12]?
+  n = line(hist,shape,job,width,height,ax,ay,bx,by,1,marker,phase,maximum,0)?
+  blend(job,0,ox,oy,w,h + 20 * with_stats)?
+  if with_grid && height >= 10
+    grid job ox oy w h ?
+  draw_trace hist shape job width height n ox oy w h mask mapping maximum ?
+  if with_stats
+    comps = shape[1]
+    statistics hist job n mask mapping rgb ox oy w h comps ?

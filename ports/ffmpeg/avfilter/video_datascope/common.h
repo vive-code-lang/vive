@@ -5,8 +5,7 @@
 typedef struct {
     FFDrawContext *draw;
     AVFrame *input, *output;
-    FFDrawColor *palette[6];
-    int *values;
+    FFDrawColor *palette[10];
     AVFilterContext *ctx;
 } VDSPicture;
 
@@ -41,8 +40,6 @@ bool vds_save_color(uint64_t job, uint64_t p, uint64_t i, uint64_t wide, uint64_
         color->comp[p].u16[i] = value;
     else
         color->comp[p].u8[i] = value;
-    if (pic->values)
-        pic->values[p + i] = value;
     return true;
 }
 
@@ -71,32 +68,6 @@ bool vds_fill(uint64_t job, uint64_t ink, uint64_t x, uint64_t y, uint64_t w, ui
     ff_fill_rectangle(pic->draw, pic->palette[ink], pic->output->data, pic->output->linesize,
                       x, y, w, h);
     return true;
-}
-
-static void draw_text(FFDrawContext *draw, AVFrame *frame, FFDrawColor *color,
-                      int x, int y, const uint8_t *text, int vertical)
-{
-    VDSPicture pic = { .draw = draw, .output = frame, .palette = { color } };
-    av_assert0(vive_datascope_text(text, strlen((const char *)text), (uintptr_t)&pic, 0, x, y, vertical));
-}
-
-static void vds_pick(FFDrawContext *draw, FFDrawColor *color, AVFrame *input,
-                     int x, int y, int *value, int wide)
-{
-    VDSPicture pic = { .draw = draw, .input = input, .palette = { [4] = color }, .values = value };
-    uint64_t packed;
-    color->rgba[3] = 255;
-    av_assert0(vive_datascope_pick((uintptr_t)&pic, x, y, draw->nb_planes, draw->pixelstep[0], wide, &packed));
-}
-
-static void pick_color8(FFDrawContext *draw, FFDrawColor *color, AVFrame *input, int x, int y, int *value)
-{
-    vds_pick(draw, color, input, x, y, value, 0);
-}
-
-static void pick_color16(FFDrawContext *draw, FFDrawColor *color, AVFrame *input, int x, int y, int *value)
-{
-    vds_pick(draw, color, input, x, y, value, 1);
 }
 
 bool vds_pixel(uint64_t job, uint64_t x, uint64_t y, uint64_t invert, uint64_t *values)

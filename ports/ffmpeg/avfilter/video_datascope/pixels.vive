@@ -26,3 +26,9 @@ fn datascope_reverse color:bytes edit reverse:mutbytes depth wide big
     else
       v = color[i]
       reverse[i] = if v > threshold then 0 else 255
+
+fn oscilloscope_store row:mutbytes offset wide value big
+  if wide
+    row.u16(big)[offset] = value
+  else
+    row[offset] = value
