@@ -1,0 +1,270 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg UDP socket setup and teardown, Copyright (c) 2000–2002 Fabrice Bellard.
+import ../../../../../core/std/byte_search.vive
+import ../../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+extern c begin_open job initial coverage = ff_vive_udp_begin
+extern c parse_options job index -> status = ff_vive_udp_query
+extern c input_options job -> overrun rate packets source block packet_size = ff_vive_udp_input_options
+extern c unavailable job kind = ff_vive_udp_unavailable
+extern c parse_sources job include -> status = ff_vive_udp_parse_sources
+extern c prepare_url job capacity max_packet -> first port = ff_vive_udp_prepare_url
+extern c set_remote job -> status = ff_vive_udp_set_remote
+extern c bind_options job -> multicast local_port has_local = ff_vive_udp_bind_options
+extern c set_port job port = ff_vive_udp_set_port
+extern c resolve_local job host -> found = ff_vive_udp_resolve_local
+extern c create_socket job -> descriptor = ff_vive_udp_create_socket
+extern c next_address job -> more = ff_vive_udp_next_address
+extern c addresses_done job selected = ff_vive_udp_addresses_done
+extern c socket_options job -> reuse broadcast coverage dscp buffer ttl = ff_vive_udp_socket_options
+extern c save_reuse job = ff_vive_udp_save_reuse
+extern c set_option job kind value -> status = ff_vive_udp_set_option
+extern c socket_log job kind = ff_vive_udp_socket_log
+extern c bind_socket job destination -> status = ff_vive_udp_bind_socket
+extern c publish_port job = ff_vive_udp_publish_port
+extern c time_to_live job value narrow -> status = ff_vive_udp_ttl
+extern c membership job join -> status = ff_vive_udp_membership
+extern c filter_counts job -> includes excludes = ff_vive_udp_filter_counts
+extern c supported_groups job -> ipv4 source4 source6 = ff_vive_udp_group_modes
+extern c source_family job include index -> ipv4 = ff_vive_udp_source_family
+extern c apply_source job include index -> status = ff_vive_udp_apply_source
+extern c source_notice job kind include index = ff_vive_udp_source_notice
+extern c receive_capacity job -> status bytes = ff_vive_udp_receive_capacity
+extern c buffer_notice job short actual requested = ff_vive_udp_buffer_notice
+extern c nonblocking job = ff_vive_udp_nonblocking
+extern c finish_connect job -> connected = ff_vive_udp_connected
+extern c socket_connect job -> status = ff_vive_udp_connect_remote
+extern c publish_fd job = ff_vive_udp_publish_fd
+extern c queue_alloc job output capacity -> status = ff_vive_udp_queue_alloc
+extern c start_mutex job -> status = ff_vive_udp_start_mutex
+extern c start_condition job -> status = ff_vive_udp_start_condition
+extern c start_worker job output -> status = ff_vive_udp_start_worker
+extern c worker_started job = ff_vive_udp_worker_started
+extern c worker_notice job kind code = ff_vive_udp_worker_notice
+extern c end_condition job = ff_vive_udp_end_condition
+extern c end_mutex job = ff_vive_udp_end_mutex
+extern c close_fd job = ff_vive_udp_close_fd
+extern c release job = ff_vive_udp_release
+extern c close_request job = ff_vive_udp_close_request
+extern c close_lock job = ff_vive_udp_lock
+extern c close_signal job = ff_vive_udp_signal
+extern c close_unlock job = ff_vive_udp_unlock
+extern c cancel_worker job = ff_vive_udp_cancel_worker
+extern c join_worker job -> status = ff_vive_udp_join_worker
+
+private fn configure_sources job include count invalid unsupported -> status
+  supported_groups job ipv4 source4 source6 ?
+  if ipv4 != 0 && source4 == 0 return unsupported
+  if ipv4 == 0 && source6 == 0
+    source_notice job 0 include 0 ?
+    return invalid
+  i = 0
+  while i < count
+    if ipv4 != 0
+      matches = source_family(job, include, i)?
+      if matches == 0
+        source_notice job 1 include i ?
+        return invalid
+    result = apply_source(job, include, i)?
+    if result != 0 return result
+    i += 1
+  return 0
+
+private fn setup_groups job flags ttl invalid unsupported -> status
+  if flags & 2 != 0
+    ttl_status = time_to_live(job, ttl, 0)?
+    if ttl_status >> 63 != 0
+      socket_log job 1 ?
+      ttl_status = time_to_live(job, ttl, 1)?
+      if ttl_status >> 63 != 0
+        socket_log job 2 ?
+        return ttl_status
+  if flags & 1 == 0 return 0
+  filter_counts job includes excludes ?
+  if includes == 0
+    joined = membership(job, 1)?
+  else
+    joined = configure_sources(job, 1, includes, invalid, unsupported)?
+  if joined != 0 return joined
+  if excludes == 0 return 0
+  return configure_sources(job, 0, excludes, invalid, unsupported)?
+
+private fn setup_socket job flags multicast output invalid unsupported -> status
+  socket_options job reuse broadcast coverage dscp buffer ttl ?
+  if reuse == 1 || (multicast != 0 && reuse >> 63 != 0)
+    save_reuse job ?
+    result = set_option(job, 0, 1)?
+    if result != 0 return result
+  if broadcast != 0
+    result = set_option(job, 1, broadcast)?
+    if result != 0 return result
+  if coverage != 0
+    send_status = set_option(job, 2, coverage)?
+    if send_status != 0
+      socket_log job 3 ?
+    recv_status = set_option(job, 3, coverage)?
+    if recv_status != 0
+      socket_log job 4 ?
+  if dscp >> 63 == 0
+    result = set_option(job, 4, dscp << 2)?
+    if result != 0 return result
+  bound = 0xffffffffffffffff
+  if multicast != 0 && (flags & 1) != 0
+    bound = bind_socket(job, 1)?
+  if bound >> 63 != 0
+    bound = bind_socket(job, 0)?
+    if bound >> 63 != 0
+      socket_log job 5 ?
+      return bound
+  publish_port job ?
+  if multicast != 0
+    grouped = setup_groups(job, flags, ttl, invalid, unsupported)?
+    if grouped != 0 return grouped
+  if output != 0
+    result = set_option(job, 5, buffer)?
+    if result != 0
+      socket_log job 6 ?
+      return result
+  else
+    result = set_option(job, 6, buffer)?
+    if result != 0
+      socket_log job 7 ?
+    code, actual = receive_capacity(job)?
+    if code != 0
+      socket_log job 8 ?
+    else
+      buffer_notice job 0 actual buffer ?
+      if actual < buffer && (buffer >> 63) == 0
+        buffer_notice job 1 actual buffer ?
+    nonblocking job ?
+  connected = finish_connect(job)?
+  if connected != 0
+    result = socket_connect(job)?
+    if result != 0
+      socket_log job 9 ?
+      return result
+  publish_fd job ?
+  return 0
+
+private fn start_queue job output capacity -> status
+  code = queue_alloc(..)?
+  if code != 0 return code
+  initialized = start_mutex(job)?
+  if initialized != 0
+    worker_notice job 0 initialized ?
+    return 0 - initialized
+  cond = start_condition(job)?
+  if cond != 0
+    worker_notice job 1 cond ?
+    end_mutex job ?
+    return 0 - cond
+  started = start_worker(job, output)?
+  if started != 0
+    worker_notice job 2 started ?
+    end_condition job ?
+    end_mutex job ?
+    return 0 - started
+  worker_started job ?
+  return 0
+
+# FFmpeg's fifo_size unit is the 188-byte MPEG transport packet. The AVOption
+# and the field consumed by av_fifo_alloc2 are both signed C ints.
+fn udp_queue_capacity packets -> capacity
+  return word_sign_extend(packets * 188, 32)?
+
+fn url_udp_open job, uri:bytes flags buffer lite threads invalid io_error unsupported -> status
+  output = if (flags & 1) == 0 then 1 else 0
+  initial = buffer
+  if initial >> 63 != 0
+    initial = if output != 0 then 32768 else 393216
+  begin_open job initial lite ?
+  index = byte_find(uri, 0, 63)?
+  if index < uri.len
+    outcome = parse_options(job, index)?
+    if outcome >> 63 != 0
+      goto failed
+  input_options job overrun rate packets has_sources has_block packet_size ?
+  if threads == 0
+    if overrun != 0
+      unavailable job 0 ?
+    if rate != 0
+      unavailable job 1 ?
+    if packets != 0
+      unavailable job 2 ?
+  if has_sources != 0
+    outcome = parse_sources(job, 1)?
+    if outcome >> 63 != 0
+      goto failed
+  if has_block != 0
+    outcome = parse_sources(job, 0)?
+    if outcome >> 63 != 0
+      goto failed
+  capacity = udp_queue_capacity(packets)?
+  packet = if (flags & 2) != 0 then packet_size else 65536
+  first, port = prepare_url(job, capacity, packet)?
+  if first == 0 || first == 63
+    if output != 0
+      outcome = invalid
+      goto failed
+  else
+    outcome = set_remote(job)?
+    if outcome >> 63 != 0
+      goto failed
+  bind_options job multicast local_port has_local ?
+  if output == 0 && (multicast != 0 || local_port >> 63 != 0)
+    set_port job port ?
+  host = if multicast == 0 && has_local == 0 && flags == 1 then 1 else 0
+  found = resolve_local(job, host)?
+  if found == 0
+    outcome = io_error
+    goto failed
+  address:
+  fd = create_socket(job)?
+  if fd == 0xffffffffffffffff
+    socket_log job 0 ?
+    more = next_address(job)?
+    if more != 0
+      goto address
+  if fd >> 63 != 0
+    addresses_done job 0 ?
+    outcome = io_error
+    goto failed
+  addresses_done job 1 ?
+  outcome = setup_socket(job, flags, multicast, output, invalid, unsupported)?
+  if outcome >> 63 != 0
+    goto close
+  if threads != 0
+    if output != 0 && rate != 0 && capacity == 0
+      unavailable job 3 ?
+    if capacity != 0 && (output == 0 || rate != 0)
+      outcome = start_queue(job, output, capacity)?
+      if outcome >> 63 != 0
+        goto close
+  return 0
+  close:
+  close_fd job ?
+  failed:
+  release job ?
+  return outcome
+
+fn url_udp_close job reading multicast started
+  if started != 0 && reading == 0
+    close_lock job ?
+    close_request job ?
+    close_signal job ?
+    close_unlock job ?
+  if multicast != 0 && reading != 0
+    ignored = membership(job, 0)?
+  if started != 0
+    if reading != 0
+      cancel_worker job ?
+    joined = join_worker(job)?
+    if joined != 0
+      worker_notice job 3 joined ?
+    end_mutex job ?
+    end_condition job ?
+  close_fd job ?
+  release job ?

@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+#ifndef FFMPEG_VIVE_UDP_H
+#define FFMPEG_VIVE_UDP_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+bool vive_udp_queue_capacity(uint64_t, uint64_t *);
+bool vive_url_ip_filter(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_url_ip_parse(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_url_udp_close(uint64_t, uint64_t, uint64_t, uint64_t);
+bool vive_url_udp_open(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_url_udp_read(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_url_udp_remote_addr(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_url_udp_remote_url(uint64_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+bool vive_url_udp_rx_task(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool vive_url_udp_tx_task(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool vive_url_udp_write(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_ip_append(uint64_t, uint64_t);
+bool ff_vive_ip_conflict(uint64_t);
+bool ff_vive_ip_counts(uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_ip_entry(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_ip_resolve_token(uint64_t, uint64_t *);
+bool ff_vive_ip_token(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_addresses_done(uint64_t, uint64_t);
+bool ff_vive_udp_apply_source(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_begin(uint64_t, uint64_t, uint64_t);
+bool ff_vive_udp_bind_options(uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_udp_bind_socket(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_blocking(uint64_t, uint64_t *);
+bool ff_vive_udp_buffer_notice(uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_vive_udp_cancel_worker(uint64_t);
+bool ff_vive_udp_cancellable(uint64_t);
+bool ff_vive_udp_classify(uint64_t);
+bool ff_vive_udp_clock(uint64_t *);
+bool ff_vive_udp_close_fd(uint64_t);
+bool ff_vive_udp_close_request(uint64_t);
+bool ff_vive_udp_connect_error(uint64_t);
+bool ff_vive_udp_connect_remote(uint64_t, uint64_t *);
+bool ff_vive_udp_connect_tag(uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
+bool ff_vive_udp_connected(uint64_t, uint64_t *);
+bool ff_vive_udp_copy_remote(uint64_t, uint64_t);
+bool ff_vive_udp_create_socket(uint64_t, uint64_t *);
+bool ff_vive_udp_deliver(uint64_t, uint64_t, uint64_t);
+bool ff_vive_udp_end_condition(uint64_t);
+bool ff_vive_udp_end_mutex(uint64_t);
+bool ff_vive_udp_enqueue(uint64_t, uint64_t, uint64_t);
+bool ff_vive_udp_filter_counts(uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_udp_filtered(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_group_modes(uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_udp_input_options(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_udp_io_notice(uint64_t, uint64_t);
+bool ff_vive_udp_join_worker(uint64_t, uint64_t *);
+bool ff_vive_udp_lock(uint64_t);
+bool ff_vive_udp_membership(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_next(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_next_address(uint64_t, uint64_t *);
+bool ff_vive_udp_nonblocking(uint64_t);
+bool ff_vive_udp_parse_sources(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_prepare_url(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_udp_publish_fd(uint64_t);
+bool ff_vive_udp_publish_port(uint64_t);
+bool ff_vive_udp_query(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_queue_alloc(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_queue_error(uint64_t, uint64_t);
+bool ff_vive_udp_queue_room(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_queue_state(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_udp_receive(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_receive_capacity(uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_udp_release(uint64_t);
+bool ff_vive_udp_remote_mode(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_resolve_local(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_resolve_remote(uint64_t, uint64_t *);
+bool ff_vive_udp_save_reuse(uint64_t);
+bool ff_vive_udp_send(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_set_option(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_set_port(uint64_t, uint64_t);
+bool ff_vive_udp_set_remote(uint64_t, uint64_t *);
+bool ff_vive_udp_signal(uint64_t);
+bool ff_vive_udp_sleep(uint64_t);
+bool ff_vive_udp_socket_log(uint64_t, uint64_t);
+bool ff_vive_udp_socket_options(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_udp_source_family(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_source_notice(uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_vive_udp_start_condition(uint64_t, uint64_t *);
+bool ff_vive_udp_start_mutex(uint64_t, uint64_t *);
+bool ff_vive_udp_start_worker(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_ttl(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_unavailable(uint64_t, uint64_t);
+bool ff_vive_udp_unlock(uint64_t);
+bool ff_vive_udp_wait_ready(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_wait_socket(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_udp_worker_notice(uint64_t, uint64_t, uint64_t);
+bool ff_vive_udp_worker_started(uint64_t);
+#endif

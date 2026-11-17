@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/ascii_signed.vive
+import ../../../../../core/std/byte_search.vive
+
+places: word
+arithmetic wrapping
+
+extern c resolve_remote job -> length = ff_vive_udp_resolve_remote
+extern c copy_remote job size = ff_vive_udp_copy_remote
+extern c multicast job = ff_vive_udp_classify
+extern c remote_mode job mode -> previous = ff_vive_udp_remote_mode
+extern c connect_remote job -> status = ff_vive_udp_connect_remote
+extern c connect_error job = ff_vive_udp_connect_error
+extern c noescape connect_tag job at edit dst:mutbytes -> found = ff_vive_udp_connect_tag
+
+private fn change job mode io_error -> status
+  was = remote_mode(..)?
+  if mode != 0 && was == 0
+    ret = connect_remote(job)?
+    if ret != 0
+      ignored = remote_mode(job, 0)?
+      connect_error job ?
+      return io_error
+  return 0
+
+fn url_udp_remote_url job, uri:bytes edit tag:mutbytes io_error -> status
+  length = resolve_remote(job)?
+  if length >> 63 != 0 return io_error
+  multicast job ?
+  at = byte_find(uri, 0, 63)?
+  if at == uri.len return 0
+  found = connect_tag(job, at, edit tag)?
+  if found == 0 return 0
+  # av_find_info_tag supplies at most nine characters plus its terminator.
+  next, mode, overflow = ascii_signed(tag, 0, 10)?
+  return change(..)?
+
+fn url_udp_remote_addr job size capacity mode io_error -> status
+  if size > capacity return io_error
+  copy_remote .. ?
+  multicast job ?
+  if mode >> 63 != 0 return 0
+  return change(..)?
