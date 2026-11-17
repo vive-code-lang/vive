@@ -1,0 +1,20 @@
+{
+  "schema": "iteration-crc-integration-retained/1",
+  "status": "retained-postS016-CRC-library-and-consumer-admissions",
+  "group": "iteration-crc-integration-linux-20261117",
+  "source_revision": "773f6726cee0a7ff7923ada9784d5373d62e6f17",
+  "tools_source_declared": "3555c8cd607d0821991dcd46264e910bf81bec75",
+  "checks": {"commands": 4, "actual_exit0": 4, "paths": ["core/std/crc16.vive", "core/std/crc_msb.vive", "ports/ffmpeg/flac_framing.vive", "ports/ffmpeg/mpaudio/crc.vive"], "scope": "Two new shared CRC libraries and two actual consumers; Core admission only on existing prebuilt tools"},
+  "compatibility": "Incoming library/port source changes have no compiler/runtime/IR/spec-source or public language/ABI change; no new tool build claimed. Draft269/contract281 unaffected by these admissions.",
+  "provenance": "Saved revision/tool-source/argv/stdout/stderr/statuses retained; exact four Git bodies and four dependency Git references. No unsaved toolhash/guard/clean-room attestation invented.",
+  "prior_full": "Earlier full2883 remains producing3555 PREMERGE evidence in iteration-local-phases-linux-20261117; no duplication/relabeling.",
+  "limits": "No fresh compiler/fullsuite/native/application, checksum correctness/security, Core theorem, performance/token/cost/whole-agent claim. Reported per-command durations are process receipts, not benchmark comparisons.",
+  "licensing": "Original source headers preserved; LGPL-2.1-or-later mpaudio port accompanied by exact COPYING.LGPLv2.1 plus repository LICENSE/NOTICE. Original notices/terms retained, no relicensing.",
+  "cleanup": {"original_summary": "preserved", "Core_cache": "untouched", "retention_Rust_outputs": 0, "temporary_products": "None built by retention; no cleanup performed"},
+  "packaging": {"raw_files": 1, "primary_Git_objects": 4, "dependency_Git_references": 4, "scope": "Small exact source/summary+restore reader, no SDK/cache/ELF bundle", "sanitation": "Summary account/checkout/private-tool prefixes normalized with original/retained hashes/bytes/modes; no secrets/private config"},
+  "replay": "Original commands/results and immutable Git inputs retained; original/restored saved inspection only, no targets/compiler/tokenizer runs by retention.",
+  "tracked_writes": 0,
+  "Git_mutations": 0,
+  "targets_builds_tokenizers": 0,
+  "publication": {"group": "iteration-crc-integration-linux-20261117", "tag": "evidence-2026-11-05", "asset": "iteration-crc-integration-linux-20261117.tar.gz", "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/iteration-crc-integration-linux-20261117.tar.gz", "sha256": "1ee178043828912e4e27051a7a0960548155e77fdd00b6c650409a894f6dc3d2", "files": 11, "bytes": 51544, "compressed_bytes": 22718, "inventory": "docs/artifacts/inventories/iteration-crc-integration-linux-20261117.json", "restore_directory": ".research-cache/evidence/pattern-in-scope/iteration-crc-integration-linux-20261117", "restore_command": "python3 scripts/artifacts.py restore iteration-crc-integration-linux-20261117 --from release", "reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT", "actual_verification_exits": {"private-repo-check": 0, "unused-asset-check": 0, "prepare": 0, "package": 0, "saved-reader": 0, "upload": 0, "download": 0, "download-inventory": 0, "standard-restore": 0, "restored-inspection": 0, "final-inventory-check": 0}, "retention_target_build_tokenizer_executions": 0, "prior_groups_preserved": 355}
+}

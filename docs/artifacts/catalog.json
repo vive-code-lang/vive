@@ -3919,5 +3919,15 @@
       "inventory": "docs/artifacts/inventories/iteration-local-phases-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "iteration-crc-integration-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "iteration-crc-integration-linux-20261117.tar.gz",
+      "bytes": 51544,
+      "directory": ".research-cache/evidence/pattern-in-scope/iteration-crc-integration-linux-20261117",
+      "inventory": "docs/artifacts/inventories/iteration-crc-integration-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
