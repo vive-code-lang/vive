@@ -4,7 +4,13 @@ import dsp.vive
 
 places: word
 private ambient widen_sample f64.from_f32
-extern c platform_cos bits -> result = vive_lpc_cos
+private ambient native_cos f64.cos
+
+private fn platform_cos bits -> out
+  let x y:f64
+  fp.from_bits x bits
+  invoke native_cos x y ?
+  out = y.bits
 
 # Schur recursion updates two generating vectors and the prediction error.
 # Callers requesting the signal/error ratio accumulate the same successive

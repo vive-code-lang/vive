@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #ifndef VIVE_AVCODEC_LPC_ADAPTER_H
 #define VIVE_AVCODEC_LPC_ADAPTER_H
+#include <math.h>
+#include <string.h>
 #include "libavutil/error.h"
 #include "lpc_arithmetic.h"
 #include "vive_lpc.h"

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <fenv.h>
 #include <stdio.h>
+#include <string.h>
 #include "libavcodec/lpc.h"
 #include "lpc_arithmetic.h"
 #include "vive_lpc.h"

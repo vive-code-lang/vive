@@ -88,3 +88,26 @@ fn lpc_sqrt_pivot raw -> out
   fp.from_bits x raw
   invoke host_pivot x result ?
   out = result.bits
+
+
+# Keep each scalar C expression intact so the native compiler can choose
+# the same contraction and sign placement under the caller's rounding mode.
+private ambient prediction_error f64.native_expr x0 * (bits(0x3ff0000000000000) - x1*x1)
+private ambient add_product f64.native_expr x0 + x1*x2
+private ambient sub_product f64.native_expr x0 - x1*x2
+
+fn lpc_next_error raw coefficient -> bits
+  let error r next:f64
+  fp.from_bits error raw
+  fp.from_bits r coefficient
+  invoke prediction_error error r next ?
+  bits = next.bits
+
+static for (name, op) in [(lpc_sub_product, sub_product), (lpc_add_product, add_product)]
+  fn name acc a b -> bits
+    let total x y next:f64
+    fp.from_bits total acc
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke op total x y next ?
+    bits = next.bits

@@ -110,7 +110,8 @@ def check(stock, out, native, cc, emitted, roundings):
                         if got_flags != ref_flags:
                             pair = f"{ref_flags}/{got_flags}"
                             flag_differences[pair] = flag_differences.get(pair, 0) + 1
-                        if not ok or ref_order != order.value or bytes(expected) != bytes(actual) or bytes(ref_shifts) != bytes(got_shifts):
+                        if (not ok or got_flags != ref_flags or ref_order != order.value or
+                                bytes(expected) != bytes(actual) or bytes(ref_shifts) != bytes(got_shifts)):
                             mismatches = [(i // 32 + 1, i % 32, a, b) for i, (a, b) in
                                           enumerate(zip(expected, actual)) if a != b]
                             shifts = [(i + 1, a, b) for i, (a, b) in
