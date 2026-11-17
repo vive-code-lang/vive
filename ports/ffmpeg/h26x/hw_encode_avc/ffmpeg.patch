@@ -1,0 +1,58 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hw-encode-avc use Surface AVC hardware encoder parameter construction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hw_encode_avc
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hw_encode_avc && { require libvive_hw_encode_avc vive_hw_encode_avc.h vive_hwa_hrd_quantize -lvive_hw_encode_avc;
++    avcodec_extralibs="$avcodec_extralibs libvive_hw_encode_avc_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hw_base_encode_h264.c
++++ b/libavcodec/hw_base_encode_h264.c
+@@ -24,4 +24,8 @@
+ #include "libavutil/pixdesc.h"
+ 
++#if CONFIG_LIBVIVE_HW_ENCODE_AVC
++#include <avc_encode_adapter.h>
++#endif
++
+ int ff_hw_base_encode_init_params_h264(FFHWBaseEncodeContext *base_ctx,
+                                        AVCodecContext *avctx,
+@@ -29,4 +33,20 @@
+                                        FFHWBaseEncodeH264Opts *opts)
+ {
++#if CONFIG_LIBVIVE_HW_ENCODE_AVC
++    uint64_t status;
++    HWAParameters job = { base_ctx, avctx, common, opts };
++    memset(&common->raw_sps, 0, sizeof(common->raw_sps));
++    memset(&common->raw_pps, 0, sizeof(common->raw_pps));
++    job.fmt = av_pix_fmt_desc_get(base_ctx->input_frames->sw_format);
++    av_assert0(job.fmt);
++    if (!vive_hwa_parameters((uintptr_t)&job, &status))
++        return AVERROR_BUG;
++    if (status) {
++        av_log(avctx, AV_LOG_ERROR, "Chroma format of input pixel format "
++               "%s is not supported.\n", job.fmt->name);
++        return AVERROR(EINVAL);
++    }
++    return 0;
++#else
+     H264RawSPS *sps = &common->raw_sps;
+     H264RawPPS *pps = &common->raw_pps;
+@@ -263,3 +283,4 @@
+ 
+     return 0;
++#endif
+ }
