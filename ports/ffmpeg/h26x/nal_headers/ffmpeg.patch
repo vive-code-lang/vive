@@ -21,6 +21,40 @@
                                 require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
 --- a/libavcodec/h2645_parse.c
 +++ b/libavcodec/h2645_parse.c
+@@ -151,2 +151,5 @@
+ 
++#if CONFIG_LIBVIVE_NAL_HEADERS
++#include <nal_header_names.h>
++#else
+ static const char *const lcevc_nal_type_name[32] = {
+@@ -185,2 +188,3 @@
+ };
++#endif
+ 
+@@ -192,2 +196,3 @@
+ 
++#if !CONFIG_LIBVIVE_NAL_HEADERS
+ static const char *const vvc_nal_type_name[32] = {
+@@ -226,2 +231,3 @@
+ };
++#endif
+ 
+@@ -233,2 +239,3 @@
+ 
++#if !CONFIG_LIBVIVE_NAL_HEADERS
+ static const char *const hevc_nal_type_name[64] = {
+@@ -299,2 +306,3 @@
+ };
++#endif
+ 
+@@ -306,2 +314,3 @@
+ 
++#if !CONFIG_LIBVIVE_NAL_HEADERS
+ static const char *const h264_nal_type_name[32] = {
+@@ -340,2 +349,3 @@
+ };
++#endif
+ 
 @@ -376,4 +376,8 @@
  }
  
