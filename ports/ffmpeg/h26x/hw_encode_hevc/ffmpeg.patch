@@ -1,0 +1,49 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hw-encode-hevc use Surface HEVC hardware encoder parameter construction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hw_encode_hevc
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hw_encode_hevc && { require libvive_hw_encode_hevc vive_hw_encode_hevc.h vive_hwe_chroma_format -lvive_hw_encode_hevc;
++    avcodec_extralibs="$avcodec_extralibs libvive_hw_encode_hevc_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hw_base_encode_h265.c
++++ b/libavcodec/hw_base_encode_h265.c
+@@ -24,4 +24,8 @@
+ #include "libavutil/pixdesc.h"
+ 
++#if CONFIG_LIBVIVE_HW_ENCODE_HEVC
++#include <hevc_encode_adapter.h>
++#endif
++
+ int ff_hw_base_encode_init_params_h265(FFHWBaseEncodeContext *base_ctx,
+                                        AVCodecContext *avctx,
+@@ -29,4 +33,11 @@
+                                        FFHWBaseEncodeH265Opts *opts)
+ {
++#if CONFIG_LIBVIVE_HW_ENCODE_HEVC
++    HWEParameters job = { base_ctx, avctx, common, opts };
++    uint64_t status;
++    if (!vive_hwe_parameters((uintptr_t)&job, &status))
++        return AVERROR_BUG;
++    return status ? AVERROR(EINVAL) : 0;
++#else
+     H265RawVPS                        *vps = &common->raw_vps;
+     H265RawSPS                        *sps = &common->raw_sps;
+@@ -349,3 +360,4 @@
+ 
+     return 0;
++#endif
+ }
