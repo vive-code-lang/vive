@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 Matroska Block and SimpleBlock dispatch.
+import timing.vive
+places: word
+arithmetic wrapping
+extern c track_number host -> width number = ff_vive_mkv_b_number
+extern c select_track host number -> found stream discard = ff_vive_mkv_b_select
+extern c clock_fields host -> subtitle scale delay end = ff_vive_mkv_b_clock
+extern c index_entry host position time = ff_vive_mkv_b_index
+extern c seek_state host -> needed threshold stream_needs_key = ff_vive_mkv_b_seek
+extern c clear_skip host = ff_vive_mkv_b_clear_skip
+extern c read_laces host offset remaining mode -> status laces = ff_vive_mkv_b_laces
+extern c duration_fields host -> default sample_rate ac3 codec_rate frame_size timescale = ff_vive_mkv_b_durations
+extern c save_end host value = ff_vive_mkv_b_end
+extern c frame_kind host -> decode real_audio webvtt = ff_vive_mkv_b_frame_kind
+extern c select_lace host index -> size = ff_vive_mkv_b_lace_size
+extern c decode_lace host -> status = ff_vive_mkv_b_decode
+extern c detach host = ff_vive_mkv_b_detach
+extern c real_packet host time -> status = ff_vive_mkv_b_real
+extern c text_packet host time duration -> status = ff_vive_mkv_b_text
+extern c normal_packet host time duration key -> status = ff_vive_mkv_b_frame
+extern c free_lace host = ff_vive_mkv_b_free
+extern c advance host size = ff_vive_mkv_b_advance
+extern c diagnostic host event number = ff_vive_mkv_b_log
+
+namespace mkv_block
+
+private fn after_seek host subtitle tick key -> keep
+  if subtitle != 0 return 1
+  let needed threshold stream_key
+  seek_state host needed threshold stream_key ?
+  if needed == 0 return 1
+  if (tick ^ 0x8000000000000000) < (threshold ^ 0x8000000000000000) return 0
+  if key != 0
+    clear_skip host ?
+  if key == 0 && stream_key == 0
+    diagnostic host 1 0 ?
+    clear_skip host ?
+  return 1
+
+private fn dispatch host laces duration tick key shared -> status
+  let decoding real text
+  frame_kind host decoding real text ?
+  n = 0
+  now, borrowed = tick, shared
+  while n < laces
+    let size
+    select_lace host n size ?
+    width = mkv_block_lace_duration(duration, n, laces)?
+    if decoding != 0
+      let decoded
+      decode_lace host decoded ?
+      if decoded >= 0x8000000000000000 return decoded
+      detach host ?
+      borrowed = 0
+      drop(decoded)
+    let sent
+    if real != 0
+      real_packet host now sent ?
+    else if text != 0
+      text_packet host now width sent ?
+    else
+      normal_packet host now width key sent ?
+    if borrowed == 0 && (real != 0 || text != 0)
+      free_lace host ?
+    if sent != 0 return sent
+    if now != 0x8000000000000000
+      now = if width != 0 then now + width else 0x8000000000000000
+    advance host size ?
+    drop size, sent, width
+    n += 1
+  return 0
+
+fn read host:word wire:bytes cluster declared marked position shared invalid -> status
+  let prefix number
+  track_number host prefix number ?
+  if prefix >= 0x8000000000000000 return prefix
+  let found stream discard
+  select_track host number found stream discard ?
+  if found == 0 || wire.len < (prefix + 3) return invalid
+  if stream == 0
+    diagnostic host 0 number ?
+    return 0
+  if discard != 0 return 0
+  bound = min(declared, 0x7fffffffffffffff)
+  short = wire.u16be[prefix]
+  delta = if short >= 32768 then short | 0xffffffffffff0000 else short
+  flags = wire[prefix + 2]
+  key = marked
+  if marked == 0xffffffffffffffff
+    key = (flags >> 7) & 1
+  let subtitle scale delay end
+  clock_fields host subtitle scale delay end ?
+  let valid tick
+  mkv_block_timecode cluster delta scale delay valid tick ?
+  if valid != 0
+    if subtitle != 0 && tick < end
+      key = 0
+    if key != 0
+      index_entry host position tick ?
+  keep = after_seek(host, subtitle, tick, key)?
+  if keep == 0 return 0
+  body = prefix + 3
+  remaining = wire.len - body
+  mode = (flags & 6) >> 1
+  let code laces
+  read_laces host body remaining mode code laces ?
+  if code >= 0x8000000000000000
+    diagnostic host 2 0 ?
+    return code
+  let default rate ac3 codec_rate frame_size timescale
+  duration_fields host default rate ac3 codec_rate frame_size timescale ?
+  total = mkv_block_duration(bound, default, rate, ac3, codec_rate, frame_size, laces, timescale)?
+  if valid != 0
+    close = max(end, tick + total)
+    save_end host close ?
+  return dispatch(host, laces, total, tick, key, shared)?
