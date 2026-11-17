@@ -103,33 +103,35 @@ class IterationLocalPhases(unittest.TestCase):
                 ('S_RESOURCE','S_SCOPE','S_TYPE','S_LIBRARY','S_SIGNATURE','S_UNSUPPORTED','S_VISIBILITY'))
             self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
 
-    def test_owner_producing_terminal_cannot_qualify_a_whole_phase_group(self):
+    def test_owned_finalizer_designation_has_separate_global_refusal(self):
+        adoption = json.loads((ROOT/'surface/tests/resources/finalizer-owned-results/ADOPTION.json').read_text())
+        historical = json.loads((ROOT/adoption['historical']['path']).read_text())
+        # Preserve the old unrolled Source/API-positive forecast: issue450 adds
+        # an earlier global designation rule, not a correction to that receipt.
+        self.assertIn('May admit', historical['current_baseline_hypotheses']['unrolled_Source_API'])
         controls = ADOPTION['finalizer_controls']
-        for kind in ('bad_using','unused_bad_member'):
+        self.assertIn('must admit', controls['bad_using']['baseline'])
+        self.assertIn('must admit', controls['unused_bad_member']['baseline'])
+        expected = adoption['new_expectation']
+        for kind in expected['recipes']:
             def source(treatment):
                 if kind=='bad_using':
                     return sources.correct(finalizers.source(treatment, repo=ROOT))
                 return sources.source(treatment)+controls[kind]['source_append']
-            with self.subTest(control=kind, treatment='unrolled'), \
-                    self.checked(source('unrolled'), bad_provider=True) as (checked, _):
-                self.assert_api(checked)
-                name = 'bad_close_source' if kind=='bad_using' else 'bad_unused'
-                self.assertEqual(checked.functions[name]['result'], {'Result':['WriterDirty','Code']})
-                plan = checked.observation['providers'][name]
-                self.assertEqual(plan['callee'], 'bad_close')
-                incoming = [f for f in plan['formals'] if f['entry']]
-                self.assertEqual([(f['type'],f['ok'],f['err']) for f in incoming], [('Clean',False,False)])
-                self.assertTrue(any(f['type']=='Dirty' and not f['entry'] and f['ok'] for f in plan['formals']))
-                if kind=='unused_bad_member':
-                    self.assertEqual(checked.observation['owner_types']['WriterUnused'], 'Clean')
-                    self.assertEqual(checked.observation['owner_types']['WriterClean'], 'Clean')
-                # No Core-positive requirement: implicit bad cleanup may produce
-                # an unhandled Dirty. This test isolates the Source phase gate.
-            for treatment in ('count','while'):
-                with self.subTest(control=kind, treatment=treatment), self.assertRaises(Diagnostic) as caught:
-                    with self.checked(source(treatment), bad_provider=True):
+            name = 'bad_close_source' if kind=='bad_using' else 'bad_unused'
+            resource = 'WriterClean' if kind=='bad_using' else 'WriterUnused'
+            for treatment in expected['treatments']:
+                text = source(treatment)
+                lines = text.splitlines()
+                line = next(i for i,value in enumerate(lines,1)
+                            if value==f'resource {resource} using {name};')
+                column = lines[line-1].index(name)+1
+                with self.subTest(control=kind,treatment=treatment), self.assertRaises(Diagnostic) as caught:
+                    with self.checked(text, bad_provider=True):
                         pass
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+                self.assertEqual(caught.exception.code, expected['code'])
+                self.assertEqual(caught.exception.message, expected['message'])
+                self.assertEqual((caught.exception.token.line,caught.exception.token.column), (line,column))
 
 
 if __name__ == '__main__':

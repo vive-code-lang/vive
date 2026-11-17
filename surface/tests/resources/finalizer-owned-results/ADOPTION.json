@@ -1,0 +1,31 @@
+{
+  "schema": "finalizer-owned-results-adoption-1",
+  "issue": 450,
+  "status": "Additive active test expectation; no targets or qualification claimed by this sidecar",
+  "historical": {
+    "path": "surface/tests/resources/iteration-local-phases/FINALIZER-OUTPUTS.json",
+    "phase_adoption": "surface/tests/resources/iteration-local-phases/ADOPTION.json",
+    "baseline": "01d127: actual Core provider0, unrolled Source/API0 and emission0, emitted Core owned-join refusal1; count/while old profile refusal2",
+    "preserved": "Historical packets, raw receipts and original expected values are unchanged. The unrolled API-positive control describes the old boundary only."
+  },
+  "new_expectation": {
+    "recipes": [
+      "bad_using",
+      "unused_bad_member"
+    ],
+    "treatments": [
+      "unrolled",
+      "count",
+      "while"
+    ],
+    "code": "S_RESOURCE",
+    "message": "resource finalizer must consume its owner without returning an owned value on either exit",
+    "site": "exact designated finalizer token following resource using",
+    "reason": "A global typed designation check supersedes the old phase-only unrolled acceptance. Both Result arms must be non-linear. An unused bad designation is invalid too; no implicit recursive cleanup is introduced."
+  },
+  "limits": [
+    "Explicit owner-producing Core/Source operations remain legal; ordinary-repack is the separate positive.",
+    "No all-scalar cleanup requirement: the existing nonzero copyable scalar5 payload remains positive.",
+    "No new runtime, ABI, output representation, numeric semantics or lifecycle theorem is claimed."
+  ]
+}

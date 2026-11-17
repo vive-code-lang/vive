@@ -577,6 +577,10 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
         sig.params.size == 1 && sig.params[0]?.any (fun p => p.2 == t) && sig.modes[0]? == some .take &&
           (sig.result matches .result ..)) do
         failAt path close.toSite "S_RESOURCE" "resource finalizer must consume exactly this resource on both exits"
+      if let some sig := types.signatures[close.text]? then
+        if model.linear sig.result then
+          failAt path close.toSite "S_RESOURCE"
+            "resource finalizer must consume its owner without returning an owned value on either exit"
   if types.resources.isEmpty then return ⟨model,funcs⟩
   for d in m.declarations do
     if let .function fn := d.value then
