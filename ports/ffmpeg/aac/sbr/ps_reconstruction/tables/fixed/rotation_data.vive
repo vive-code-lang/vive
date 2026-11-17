@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later AND BSD-3-Clause
+# Copyright (c) 2012
+#      MIPS Technologies, Inc., California.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+# 3. Neither the name of the MIPS Technologies, Inc., nor the names of is
+#    contributors may be used to endorse or promote products derived from
+#    this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE MIPS TECHNOLOGIES, INC. ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE MIPS TECHNOLOGIES, INC. BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+# OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+# HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+# OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+# SUCH DAMAGE.
+#
+# Author:  Stanislav Ocovaj (stanislav.ocovaj imgtec com)
+#
+# Integer trigonometric interpolation constants, from FFmpeg libavutil/softfloat_tables.h.
+
+table ps_table_coarse_cos u32
+  0x40000000 0x3ec52fa0 0x3b20d79e 0x3536cc52 0x2d413ccd 0x238e7673 0x187de2a7 0x0c7c5c1e
+  0x00000000 0xf383a3e3 0xe7821d5a 0xdc71898e 0xd2bec334 0xcac933af 0xc4df2863 0xc13ad061
+end
+
+table ps_table_rotations u32
+  0x40000000 0x00000000 0x3fffb10b 0x006487c4 0x3ffec42d 0x00c90e90 0x3ffd3969 0x012d936c
+  0x3ffb10c1 0x0192155f 0x3ff84a3c 0x01f69373 0x3ff4e5e0 0x025b0caf 0x3ff0e3b6 0x02bf801a
+  0x3fec43c7 0x0323ecbe 0x3fe7061f 0x038851a2 0x3fe12acb 0x03ecadcf 0x3fdab1d9 0x0451004d
+  0x3fd39b5a 0x04b54825 0x3fcbe75e 0x0519845e 0x3fc395f9 0x057db403 0x3fbaa740 0x05e1d61b
+  0x3fb11b48 0x0645e9af 0x3fa6f228 0x06a9edc9 0x3f9c2bfb 0x070de172 0x3f90c8da 0x0771c3b3
+  0x3f84c8e2 0x07d59396 0x3f782c30 0x08395024 0x3f6af2e3 0x089cf867 0x3f5d1d1d 0x09008b6a
+  0x3f4eaafe 0x09640837 0x3f3f9cab 0x09c76dd8 0x3f2ff24a 0x0a2abb59 0x3f1fabff 0x0a8defc3
+  0x3f0ec9f5 0x0af10a22 0x3efd4c54 0x0b540982 0x3eeb3347 0x0bb6ecef 0x3ed87efc 0x0c19b374
+  0x40000000 0x00000000 0x3fffffec 0x0003243f 0x3fffffb1 0x0006487f 0x3fffff4e 0x00096cbe
+  0x3ffffec4 0x000c90fe 0x3ffffe13 0x000fb53d 0x3ffffd39 0x0012d97c 0x3ffffc39 0x0015fdbb
+  0x3ffffb11 0x001921fb 0x3ffff9c1 0x001c463a 0x3ffff84a 0x001f6a79 0x3ffff6ac 0x00228eb8
+  0x3ffff4e6 0x0025b2f7 0x3ffff2f8 0x0028d736 0x3ffff0e3 0x002bfb74 0x3fffeea7 0x002f1fb3
+  0x3fffec43 0x003243f1 0x3fffe9b7 0x00356830 0x3fffe705 0x00388c6e 0x3fffe42a 0x003bb0ac
+  0x3fffe128 0x003ed4ea 0x3fffddff 0x0041f928 0x3fffdaae 0x00451d66 0x3fffd736 0x004841a3
+  0x3fffd396 0x004b65e1 0x3fffcfcf 0x004e8a1e 0x3fffcbe0 0x0051ae5b 0x3fffc7ca 0x0054d297
+  0x3fffc38c 0x0057f6d4 0x3fffbf27 0x005b1b10 0x3fffba9b 0x005e3f4c 0x3fffb5e7 0x00616388
+  0x40000000 0x00000000 0x40000000 0x00001922 0x40000000 0x00003244 0x40000000 0x00004b66
+  0x40000000 0x00006488 0x40000000 0x00007daa 0x3fffffff 0x000096cc 0x3fffffff 0x0000afee
+  0x3fffffff 0x0000c910 0x3ffffffe 0x0000e232 0x3ffffffe 0x0000fb54 0x3ffffffe 0x00011476
+  0x3ffffffd 0x00012d98 0x3ffffffd 0x000146ba 0x3ffffffc 0x00015fdc 0x3ffffffc 0x000178fe
+  0x3ffffffb 0x00019220 0x3ffffffa 0x0001ab42 0x3ffffffa 0x0001c464 0x3ffffff9 0x0001dd86
+  0x3ffffff8 0x0001f6a8 0x3ffffff7 0x00020fca 0x3ffffff7 0x000228ec 0x3ffffff6 0x0002420e
+  0x3ffffff5 0x00025b30 0x3ffffff4 0x00027452 0x3ffffff3 0x00028d74 0x3ffffff2 0x0002a696
+  0x3ffffff1 0x0002bfb7 0x3ffffff0 0x0002d8d9 0x3fffffef 0x0002f1fb 0x3fffffed 0x00030b1d
+  0x3fffffec 0x0003243f
+end

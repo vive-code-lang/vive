@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import samples_fixed.vive
+import kernels.vive
+import mixing.vive
+import hybrid.vive
+import quantize.vive
+instantiate PSDSP(fixed)
+instantiate PSMixing(fixed, ps_fixed_add)
+instantiate PSHybridFilter(fixed, fixed, psd_fixed_wide)
+places: word
+arithmetic wrapping
+
+table psd_fixed_coefficient u32
+  0x53625b00 0x4848af00 0x3ea94d00
+end
+
+fn psd_fixed_filter_add sum a b c d -> result
+  p = psd_fixed_wide(a, b)?
+  q = psd_fixed_wide(c, d)?
+  return sum + (p + q)
+
+fn psd_fixed_filter_sub sum a b c d -> result
+  p = psd_fixed_wide(a, b)?
+  q = psd_fixed_wide(c, d)?
+  return sum + (p - q)
+
+fn psd_fixed_allpass previous coefficient current -> result
+  return ps_fixed_add(previous, ps_fixed_mul31(coefficient, current)?)?
+
+fn psd_fixed_mix_add a b c d e f g h -> result
+  p = psd_fixed_wide(a, b)?
+  q = psd_fixed_wide(c, d)?
+  r = psd_fixed_wide(e, f)?
+  s = psd_fixed_wide(g, h)?
+  return psd_fixed_quantize(p + q + r + s, 30)?
+
+fn psd_fixed_mix_sub a b c d e f g h -> result
+  p = psd_fixed_wide(a, b)?
+  q = psd_fixed_wide(c, d)?
+  r = psd_fixed_wide(e, f)?
+  s = psd_fixed_wide(g, h)?
+  return psd_fixed_quantize(p + q - r - s, 30)?

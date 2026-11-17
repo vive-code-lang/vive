@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Products accumulate as signed 64-bit values before the AAC Q-format rounding.
+places: word
+arithmetic wrapping
+
+fn psd_fixed_wide x y -> product
+  sext(a, x, 32)
+  sext(b, y, 32)
+  return a * b
+
+fn psd_fixed_quantize value fraction -> result
+  rounded = value + (1 << (fraction - 1))
+  sar(result, rounded, fraction, 64)
+  return result & 0xffffffff
+
+fn psd_fixed_mul x y fraction -> result
+  return psd_fixed_quantize(psd_fixed_wide(x, y)?, fraction)?
+
+fn psd_fixed_dot a b c d fraction -> result
+  p = psd_fixed_wide(a, b)?
+  q = psd_fixed_wide(c, d)?
+  return psd_fixed_quantize(p + q, fraction)?
+
+fn psd_fixed_cross a b c d -> result
+  p = psd_fixed_wide(a, b)?
+  q = psd_fixed_wide(c, d)?
+  return psd_fixed_quantize(p - q, 30)?

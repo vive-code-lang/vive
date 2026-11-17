@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2010 Alex Converse.
+family PSHybridFilter(kind, order, product)
+  places: word
+  arithmetic wrapping
+
+  # Fold the two ends of the symmetric 13-sample window once. Each filter
+  # row has eight complex coefficients, with its centre at coefficient six.
+  fn aac_psdsp_filter_{order} dst pairs:mutbytes, src filter:bytes, start stride count big
+    for j in 0..6
+      a = src.u32(big)[j * 8]
+      b = src.u32(big)[j * 8 + 4]
+      c = src.u32(big)[(12 - j) * 8]
+      d = src.u32(big)[(12 - j) * 8 + 4]
+      pairs.u32(big)[j * 16] = ps_{kind}_add(a, c)?
+      pairs.u32(big)[j * 16 + 4] = ps_{kind}_sub(b, d)?
+      pairs.u32(big)[j * 16 + 8] = ps_{kind}_add(b, d)?
+      pairs.u32(big)[j * 16 + 12] = ps_{kind}_sub(a, c)?
+    cre = src.u32(big)[48]
+    cim = src.u32(big)[52]
+    for i in 0..count
+      base = i * 64
+      centre = filter.u32(big)[base + 48]
+      re = product(centre, cre)?
+      im = product(centre, cim)?
+      for j in 0..6
+        f = filter.u32(big)[base + j * 8]
+        g = filter.u32(big)[base + j * 8 + 4]
+        a = pairs.u32(big)[j * 16]
+        b = pairs.u32(big)[j * 16 + 4]
+        c = pairs.u32(big)[j * 16 + 8]
+        d = pairs.u32(big)[j * 16 + 12]
+        re = psd_{order}_filter_sub(re, f, a, g, b)?
+        im = psd_{order}_filter_add(im, f, c, g, d)?
+      at = (start + i * stride) * 8
+      dst.u32(big)[at] = ps_{kind}_round(re)?
+      dst.u32(big)[at + 4] = ps_{kind}_round(im)?

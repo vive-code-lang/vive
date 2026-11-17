@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import samples_float.vive
+import kernels.vive
+import mixing.vive
+import hybrid.vive
+instantiate PSDSP(float)
+instantiate PSMixing(float, ps_float_add)
+instantiate PSHybridFilter(float, float, ps_float_mul31)
+places: word
+
+table psd_float_coefficient u32
+  0x3f26c4b6 0x3f10915e 0x3efaa534
+end
+
+fn psd_float_mul x y fraction -> result = ps_float_mul31(x, y)?
+
+private ambient psd_dot f32.native_expr x0*x1 + x2*x3
+fn psd_float_dot a b c d fraction -> result
+  let af bf cf df z:f32
+  fp.from_bits af a ?
+  fp.from_bits bf b ?
+  fp.from_bits cf c ?
+  fp.from_bits df d ?
+  invoke psd_dot af bf cf df z ?
+  return z.bits
+
+private ambient psd_cross f32.native_expr x0*x1 - x2*x3
+fn psd_float_cross a b c d -> result
+  let af bf cf df z:f32
+  fp.from_bits af a ?
+  fp.from_bits bf b ?
+  fp.from_bits cf c ?
+  fp.from_bits df d ?
+  invoke psd_cross af bf cf df z ?
+  return z.bits
+
+private ambient psd_filter_add f32.native_expr x0 + (x1*x2 + x3*x4)
+fn psd_float_filter_add sum a b c d -> result
+  let sumf af bf cf df z:f32
+  fp.from_bits sumf sum ?
+  fp.from_bits af a ?
+  fp.from_bits bf b ?
+  fp.from_bits cf c ?
+  fp.from_bits df d ?
+  invoke psd_filter_add sumf af bf cf df z ?
+  return z.bits
+
+private ambient psd_filter_sub f32.native_expr x0 + (x1*x2 - x3*x4)
+fn psd_float_filter_sub sum a b c d -> result
+  let sumf af bf cf df z:f32
+  fp.from_bits sumf sum ?
+  fp.from_bits af a ?
+  fp.from_bits bf b ?
+  fp.from_bits cf c ?
+  fp.from_bits df d ?
+  invoke psd_filter_sub sumf af bf cf df z ?
+  return z.bits
+
+private ambient psd_allpass f32.native_expr x0 + x1*x2
+fn psd_float_allpass previous coefficient current -> result
+  let previousf coefficientf currentf z:f32
+  fp.from_bits previousf previous ?
+  fp.from_bits coefficientf coefficient ?
+  fp.from_bits currentf current ?
+  invoke psd_allpass previousf coefficientf currentf z ?
+  return z.bits
+
+private ambient psd_mix_add f32.native_expr x0*x1 + x2*x3 + x4*x5 + x6*x7
+fn psd_float_mix_add a b c d e f g h -> result
+  let af bf cf df ef ff gf hf z:f32
+  fp.from_bits af a ?
+  fp.from_bits bf b ?
+  fp.from_bits cf c ?
+  fp.from_bits df d ?
+  fp.from_bits ef e ?
+  fp.from_bits ff f ?
+  fp.from_bits gf g ?
+  fp.from_bits hf h ?
+  invoke psd_mix_add af bf cf df ef ff gf hf z ?
+  return z.bits
+
+private ambient psd_mix_sub f32.native_expr x0*x1 + x2*x3 - x4*x5 - x6*x7
+fn psd_float_mix_sub a b c d e f g h -> result
+  let af bf cf df ef ff gf hf z:f32
+  fp.from_bits af a ?
+  fp.from_bits bf b ?
+  fp.from_bits cf c ?
+  fp.from_bits df d ?
+  fp.from_bits ef e ?
+  fp.from_bits ff f ?
+  fp.from_bits gf g ?
+  fp.from_bits hf h ?
+  invoke psd_mix_sub af bf cf df ef ff gf hf z ?
+  return z.bits
