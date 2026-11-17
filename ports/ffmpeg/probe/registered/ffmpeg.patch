@@ -1,0 +1,149 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-ffprobe use checked Surface FFprobe report control [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_ffprobe
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_ffprobe && { require libvive_ffprobe vive_ffprobe.h vive_ffprobe_read_plan -lvive_ffprobe;
++                            ffprobe_extralibs="$ffprobe_extralibs libvive_ffprobe_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/fftools/ffprobe.c
++++ b/fftools/ffprobe.c
+@@ -333,4 +333,8 @@
+ static EntrySelection selected_entries[FF_ARRAY_ELEMS(sections)] = { 0 };
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <section_adapter.h>
++#endif
++
+ static const OptionDef *options;
+ 
+@@ -1591,4 +1595,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <read_adapter.h>
++#endif
++
+ static int read_interval_packets(AVTextFormatContext *tfc, InputFile *ifile,
+                                  const ReadInterval *interval, int64_t *cur_ts)
+@@ -1638,4 +1646,13 @@
+         goto end;
+     }
++#if CONFIG_LIBVIVE_FFPROBE
++    FFProbeRead read = { .tfc = tfc, .file = ifile, .frame = frame, .pkt = pkt };
++    uint64_t clock, status;
++    unsigned flags = !!interval->has_end | (!!interval->end_is_offset << 1) | (!!interval->duration_frames << 2);
++    av_assert0(vive_ffprobe_packets((uintptr_t)&read, flags, interval->end, *cur_ts, do_read_packets, do_show_packets,
++                                   do_read_frames, do_show_frames, do_analyze_frames, &clock, &status));
++    *cur_ts = (int64_t)clock;
++    ret = (int64_t)status;
++#else
+     while (!av_read_frame(fmt_ctx, pkt)) {
+         if (fmt_ctx->nb_streams > nb_streams) {
+@@ -1705,4 +1722,5 @@
+         }
+     }
++#endif
+ 
+ end:
+@@ -2555,4 +2573,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <file_adapter.h>
++#endif
++
+ static int probe_file(AVTextFormatContext *tfc, const char *filename,
+                       const char *print_filename)
+@@ -2562,8 +2584,17 @@
+     int section_id;
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++    uint64_t scan, frames, packets;
++    av_assert0(vive_ffprobe_read_plan(do_show_streams, do_show_frames, do_count_frames, do_analyze_frames,
++                                     do_show_packets, do_count_packets, &scan, &frames, &packets));
++    do_analyze_frames = scan;
++    do_read_frames = frames;
++    do_read_packets = packets;
++#else
+     do_analyze_frames = do_analyze_frames && do_show_streams;
+     do_read_frames = do_show_frames || do_count_frames || do_analyze_frames;
+     do_read_packets = do_show_packets || do_count_packets;
+ 
++#endif
+     ret = open_input_file(&ifile, filename, print_filename);
+     if (ret < 0)
+@@ -2579,4 +2610,14 @@
+     REALLOCZ_ARRAY_STREAM(streams_with_film_grain,0,ifile.fmt_ctx->nb_streams);
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++    FFProbeReport report = { tfc, &ifile };
++    uint64_t wrap, status;
++    av_assert0(vive_ffprobe_media_section(do_show_packets, do_show_frames,
++               !!(tfc->formatter->flags & AV_TEXTFORMAT_FLAG_SUPPORTS_MIXED_ARRAY_CONTENT), &wrap));
++    av_assert0(vive_ffprobe_report((uintptr_t)&report, nb_streams, stream_specifier != NULL,
++                                  do_read_frames || do_read_packets, wrap, do_show_programs, do_show_stream_groups,
++                                  do_show_streams, do_show_chapters, do_show_format, &status));
++    ret = (int64_t)status;
++#else
+     for (i = 0; i < ifile.fmt_ctx->nb_streams; i++) {
+         if (stream_specifier) {
+@@ -2633,4 +2674,5 @@
+         CHECK_END;
+     }
++#endif
+ 
+ end:
+@@ -2782,4 +2824,8 @@
+                                              int show_all_entries, AVDictionary *entries)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    uint8_t stack[sizeof(ffprobe_projection) * 8];
++    av_assert0(vive_ffprobe_mark_section(stack, sizeof(stack), section_id, show_all_entries, (uintptr_t)entries));
++#else
+     EntrySelection *selection = &selected_entries[section_id];
+ 
+@@ -2792,4 +2838,5 @@
+         av_dict_copy(&selection->entries_to_show, entries, 0);
+     }
++#endif
+ }
+ 
+@@ -3214,4 +3261,7 @@
+ static inline int check_section_show_entries(int section_id)
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    return ffprobe_projection[section_id] == 2;
++#else
+     const EntrySelection *selection = &selected_entries[section_id];
+ 
+@@ -3224,4 +3274,5 @@
+             return 1;
+     return 0;
++#endif
+ }
+ 
+@@ -3264,4 +3315,10 @@
+         av_log_set_callback(log_callback);
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++    {
++        uint8_t stack[sizeof(ffprobe_projection) * 8];
++        av_assert0(vive_ffprobe_resolve_sections(ffprobe_projection, sizeof(ffprobe_projection), stack, sizeof(stack)));
++    }
++#endif
+     /* mark things to show, based on -show_entries */
+     SET_DO_SHOW(CHAPTERS, chapters);
