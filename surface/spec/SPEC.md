@@ -4880,6 +4880,22 @@ helper-entry timing, allocator counts and general native correctness remain
 unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
 merge has a separate 33-method pass. No whole-agent cost or performance gain follows.
 
+The separate [normal-editor follow-up](../tests/modules/public-envelope-returns/normal-tools/CONTRACT.md)
+passes at `be4925d9a`: 39 expected statuses (37 zero, two `E_STALE` refusals2).
+It narrows the imported policy Guard, preserves both client APIs, rejects old
+revisions without file changes, publishes a fresh A-only body edit and restores
+the original graph. The edit intentionally changes A's runtime guard policy.
+Actual saved-phase replay at `0d0baf562` / tools `9d5c39fa4` passes 32 Reference /
+64 native observations across 16 cells; 258 statuses are expected (242 zero,
+16 trust refusals1). It consumes the four real snapshots, not an old unflushed
+control or newly materialized substitute. All 16 publication values were frozen
+before these targets. Their old-file revision is `7172ddcf0`, distinct from old
+normal producer `9e6d4027c`; the additive
+[provenance clarification](../tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json)
+preserves that distinction. These are finite saved-phase/editor observations,
+not new histories, a fresh full suite, complete task cost or a native theorem.
+Different guard failure locations still do not independently prove helper entry.
+
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked

@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Public-nominal exact-formal returns (#442) pass full/runtime/focused gates with verified evidence; paired S-MODULE-020 D260/C272 publication is being finalized.",
+    "status": "Public-envelope normal editor and actual saved-snapshot integration (#443) passes with verified evidence; nested owning call arguments remain the next prospective mechanism.",
     "current_Core": {
       "source_revision": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
       "build": "All five developer tools build exit0,64.869804132 seconds, stable HEAD.",
@@ -688,10 +688,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish qualified #442 with paired specs/evidence, then run the frozen public-envelope normal editor transaction and actual saved-phase runtime.",
-      "prepared": "surface/tests/modules/public-envelope-returns/normal-tools/",
-      "later_candidate": "surface/design/owning-call-arguments.md",
-      "constraints": "Preserve independent phase expectations, actual snapshots, complete actors, custody/closure/finalizer authority and original failed receipts. No source-cost claim."
+      "task": "Publish #443 checkpoint, integrate Jeff ambient FP compiler/paired edition when landed, then freeze bounded nested owning-call argument behavior before implementing typed temporary duties.",
+      "design": "surface/design/owning-call-arguments.md",
+      "constraints": "Preserve exact left-to-right single evaluation, selected cleanup before later arguments, Source ownership/type/origin authority and existing private/public/refusal controls. No new grammar or ABI selected."
     },
     "retention": {
       "verified": [
@@ -1288,6 +1287,32 @@
       },
       "evidence": "docs/research/results/public-envelope-returns-linux-20261117.json",
       "limits": "Reused complete actor histories with finite event/count observations and output guards; no independent helper-entry timing, generic allocator/OS/native theorem, performance or whole-agent gain. Gate1 failures are prefinish, not postmatch despite historical row IDs."
+    },
+    "public_envelope_editor": {
+      "issue": 443,
+      "normal_revision": "be4925d9a1c49a5c070c62ffed8aec879bb6d542",
+      "runtime_revision": "0d0baf562eb1d77c0e680b9de9bef44c4fadc039",
+      "tools_source": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
+      "normal": {
+        "exit": 0,
+        "commands": 39,
+        "zero": 37,
+        "E_STALE": 2,
+        "snapshots": 4
+      },
+      "runtime": {
+        "exit": 0,
+        "commands": 258,
+        "zero": 242,
+        "missing_trust": 16,
+        "reference": 32,
+        "native": 64,
+        "cells": 16,
+        "executables": 32,
+        "retired_allocated_bytes": 983040
+      },
+      "evidence": "docs/research/results/public-envelope-editor-linux-20261117.json",
+      "limits": "Actual four candidate snapshots,16pre-target publications,two reused actor stimuli; no old unflushed control, new history, entry timing, fresh full, cost or native theorem."
     }
   },
   "history": {

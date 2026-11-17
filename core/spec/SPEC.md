@@ -381,6 +381,13 @@ At `e7be1a941` / tools `9d5c39fa4`, finite main observations pass 104 Reference 
 observes finite file/event/terminal counts and supplemented host canaries; this is
 not independent helper-entry/allocator evidence or a general native theorem.
 Corrected focused33, full2856 and postmerge focused33 retain separate provenance.
+The separate S-MODULE-020 normal-editor transaction at `be4925d9a` records
+39 expected statuses, including two `E_STALE` refusals. Its actual saved-phase
+replay at `0d0baf562` / tools `9d5c39fa4` corroborates 32 Reference / 64 native
+observations over 16 cells, with all 258 statuses expected. This finite replay
+uses the four checked snapshots and retained candidate actor; it changes no Core
+contract, instruction, ABI or grant. It adds no fresh full-suite, cost or native
+correspondence claim and is not evidence from an old unflushed control.
 [Surface public-nominal rule](../../surface/spec/SPEC.md#s-module-020).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)

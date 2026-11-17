@@ -4192,6 +4192,21 @@ file/event/terminal counts; supplemented host canaries are checked. Independent
 helper-entry timing, allocator counts and general native correctness remain
 unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
 merge has a separate 33-method pass. No whole-agent cost or performance gain follows.</p>
+<p>The separate <a href="../tests/modules/public-envelope-returns/normal-tools/CONTRACT.md">normal-editor follow-up</a>
+passes at <code>be4925d9a</code>: 39 expected statuses (37 zero, two <code>E_STALE</code> refusals2).
+It narrows the imported policy Guard, preserves both client APIs, rejects old
+revisions without file changes, publishes a fresh A-only body edit and restores
+the original graph. The edit intentionally changes A's runtime guard policy.
+Actual saved-phase replay at <code>0d0baf562</code> / tools <code>9d5c39fa4</code> passes 32 Reference /
+64 native observations across 16 cells; 258 statuses are expected (242 zero,
+16 trust refusals1). It consumes the four real snapshots, not an old unflushed
+control or newly materialized substitute. All 16 publication values were frozen
+before these targets. Their old-file revision is <code>7172ddcf0</code>, distinct from old
+normal producer <code>9e6d4027c</code>; the additive
+<a href="../tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json">provenance clarification</a>
+preserves that distinction. These are finite saved-phase/editor observations,
+not new histories, a fresh full suite, complete task cost or a native theorem.
+Different guard failure locations still do not independently prove helper entry.</p>
 <p><a id="s-module-006"></a>
 <strong>S-MODULE-006 - Bounded read-only byte libraries.</strong> The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked

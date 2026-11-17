@@ -2,35 +2,32 @@
 
 Continue autonomously on shared main; read [HANDOVER](../HANDOVER.md) and local guards.
 
-Public-nominal exact-formal returns (#442, S-MODULE-020) are implemented at
-`9d5c39fa4` with all five tools built there (exit0). First focused33 failed on
-four harness import-directory assertions and one root-local name lookup; test-only
-`6c49d1297` corrects those assumptions and passes33. Preserve both original logs.
+The #443 normal editor transaction passes39 expected statuses at `be4925d9a`:
+37success/two E_STALE refusals without writes, A-only edit, restoration and four
+actual saved phases. Replay at `0d0baf562` / tools `9d5c39fa4` passes258 statuses
+(242success/16trust refusals),32 Reference/64 entire native actor observations
+across16cells. All32 executable ELFs were retired (983040 allocated bytes).
+[Verified evidence](../docs/research/results/public-envelope-editor-linux-20261117.json)
 
-Runtime/full checkpoint `e7be1a941` / tools `9d5c39fa4` passes629 expected statuses
-(615success/10trust refusals/4public S_ENTRY), main104 Reference/208 native plus a
-separate local6/12 subset. Complete actor outputs and guarded-host canaries match;
-20 executable ELFs retired (614400 allocated bytes). Full2856 passes at that same
-revision. [Verified evidence](../docs/research/results/public-envelope-returns-linux-20261117.json)
-No helper-entry timing or general native/OS/allocator/performance theorem follows.
-Gate1 traps precede finish; historical post-match row IDs are not location evidence.
+The16publication values predate new targets; actual snapshots match recorded
+bytes/hashes/recipes. Native execution binds the original tracked provider and
+uses the guarded host. No old unflushed control is included. The intentional
+A-only constant conversion changes runtime policy while preserving API; no entry
+marker, new histories, fresh full suite, whole-agent cost or native theorem follows.
+Old normal producer9e6 and publication-file commit7172 are clarified separately.
 
-The public nominal may be returned by a private or public helper. Exact mapped
-input/result, original formal, one take, scalar work/extras, public closure,
-resource-owner binding and declaring finalizers remain checked. Public-nominal
-direct Source-call returns, constructors and inferred outputs remain closed.
+S-MODULE-020/D260/C272 public-nominal formal returns is pushed at `66a7bc114`, with
+verified main104 Reference/208native +local6/12 and full2856 at `e7be1a941`.
+Original failed/corrected33-method harness runs and later port-merge33 checks stay
+separate. Existing S018/019 private profiles, closure/finalizer/import authority
+and native owning-entry refusal remain unchanged.
 
-Jeff's published ports and additive std/adler32 merge at `5a8add6f0` cleanly, with
-no core/Vive/runtime difference from the tools source. New AdlerCorecheck0 and
-postmerge33focused0 are separate from the full checkpoint. Preserve all peer commits.
+Next publish the editor checkpoint and finish #443. Integrate Jeff's ambient FP
+compiler/paired edition when landed: D260 is published; FP follows D261/C273,
+preserving S020 clauses. No active build or guarded run. Fetch before publication.
 
-Paired D260/C272 and both HTML editions pass static checks. Publish the qualified
-#442 checkpoint, then integrate the prepared normal
-editor transaction:39statuses and four actual candidate snapshots, with frozen
-16publication values. Replay only the actual candidate phases; the old unflushed
-control actor is invalid here. Nested owning call actuals remain an unimplemented
-prospective mechanism in [the design](design/owning-call-arguments.md).
-
-Jeff/Ambient FP's edition order was updated publicly: qualified #442 uses
-D260/C272; FP follows D261/C273 if not already frozen. Fetch before landing and
-reconcile any newer peer edition. No active build/runtime/HEAD hold.
+Then freeze independent behavior for [nested owning call arguments](design/owning-call-arguments.md).
+No syntax/admission change is implemented there. Checker and lowering need typed
+per-call temporary duties before later arguments; neither naive takeNamed loosening
+nor blanket tracking/AST hoisting is selected. Preserve exact order, cleanup,
+primary traps, old-use refusals and an independent observable ordering trace.
