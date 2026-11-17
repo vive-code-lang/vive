@@ -18,10 +18,7 @@ fn write_span(dst, alphabet, value)
   i = value & 63
   d = alphabet[i]
   guard 4 <= dst.len
-  dst[0] = a
-  dst[1] = b
-  dst[2] = c
-  dst[3] = d
+  write dst[0] u8(a, b, c, d)
 
 fn write_quad(edit dst, at, alphabet, value)
   write_span dst[at,4] .. ?
