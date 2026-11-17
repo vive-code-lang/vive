@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 231 / contract 243 — imported record fields and shared failure handlers
+
+S-FRAME-001 uses the directly imported provider’s field names and substituted types for packing, destructuring and scoped edits. A public alias can expose the same open representation. Private records and resources keep their Core visibility. Captured source replay reads the same provider interface. A block can route propagated refusal to one named handler with the field cleanup required at its entry. VC-005 retains its existing ownership and loan rules.
+
 ## Draft 230 / contract 242 — offsets for literal table rows
 
 VC-016 admits a companion offset table for variable-length literal rows. It starts at zero and records the cumulative element count after each data row. It has the same visibility and checked lookup behavior as an ordinary table. S-FRAME-001 can call either declaration through its ordinary frame.
@@ -4283,3 +4287,5 @@ Interface review at `9789c2d0edae185538fdbc4f323ad06bf5c378f8`: Review field pro
 Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical provider frames, typed destructuring and static byte families
 
 Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked offset tables derived from source rows
+
+Interface review at `e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d`: Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets.

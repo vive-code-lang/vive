@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "41c528589dd5f2d05d374ebde87e9b65946236d4",
+  "reviewed_commit": "e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review checked offset tables derived from source rows"
+  "review_reason": "Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets."
 }

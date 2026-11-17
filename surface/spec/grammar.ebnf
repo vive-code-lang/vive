@@ -144,7 +144,7 @@ logical-line = ( ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]"
                  | "guard", expression-list, [ frame-successors ]
                  | "if", logical-condition, ( "return" | "fail" ), [ expression-list ]
                  | "return", [ expression-list ] | "fail", [ expression-list ]
-                 | "on", "fail", "return", [ expression-list ]
+                 | "on", "fail", ( "return", [ expression-list ] | "goto", CORE-NAME )
                  | ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", CORE-NAME, { CORE-NAME } ]
