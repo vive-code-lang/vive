@@ -1,0 +1,57 @@
+{
+  "status": "post-model controls frozen after first positive solver execution; not new runtime histories",
+  "rows": [
+    {
+      "id": "unresolved",
+      "kind": "helper-only",
+      "exit": 1,
+      "diagnostic": "S_INFERENCE"
+    },
+    {
+      "id": "conflicting-call",
+      "kind": "conflicting-call",
+      "exit": 1,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "nonword",
+      "kind": "nonword-caller",
+      "exit": 1,
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "unknown-place",
+      "old": "call tree_words cap words",
+      "new": "call tree_words missing words",
+      "exit": 1,
+      "diagnostic": "S_INFERENCE"
+    },
+    {
+      "id": "public-hole",
+      "old": "private fn tree_words",
+      "new": "fn tree_words",
+      "exit": 1,
+      "diagnostic": "S_SYNTAX"
+    },
+    {
+      "id": "readonly-mode-preserved",
+      "old": "edit words",
+      "new": "words",
+      "exit": 0,
+      "Core_exit": 1,
+      "Core_diagnostic": "assignment requires an edit parameter"
+    },
+    {
+      "id": "explicit-idempotence",
+      "kind": "explicit",
+      "exit": 0
+    },
+    {
+      "id": "existing-output",
+      "kind": "existing-output",
+      "exit": 2,
+      "diagnostic": "output already exists"
+    }
+  ],
+  "owner_caller": "proc extra in cap:owner words:word ok = err =\n  call tree_words cap words -> same same\nsame:\n  return ok\nend\n"
+}
