@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.265 / contract 277<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/60c8cdd4414224be45f11816b62b74755ee983fc">60c8cdd</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.266 / contract 278<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/656f99cc947bf87b48d4ab44b83a1f7c376206fe">656f99c</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3268,7 +3268,8 @@ module with no Source imports and exactly one private ordinary finalized resourc
 family MAY directly match a checked acquisition Result in an outermost loop body.
 The enclosing function MUST have scalar value inputs, no incoming owner, and a
 scalar or <code>Result</code> of scalar contracts as its output. A named copyable report is
-not a scalar Result for this boundary. Both the loop-entry and current duty tuples
+not a scalar Result for this baseline; the separate S-OWNER-014 profile admits
+only named all-scalar outcomes. Both the loop-entry and current duty tuples
 MUST be empty at acquisition; no new owner is carried between iterations.</p>
 <p>The full-match scrutinee MUST be one direct checked provider/prototype call
 returning exactly <code>Result[Owner,Code]</code>, with Owner equal to that private family,
@@ -3302,8 +3303,9 @@ was frozen at <code>112518708ac64f2e81d1721285791b66cdfad5ce</code>. Its explici
 bodies and finite no-loop control are independent of compiler outputs. The separate
 <a href="../tests/resources/iteration-local-owners/ADDITIONS.json">additive nested-body refusal</a>
 was frozen at <code>6b035</code>; it is not a runtime observation or a rewritten original
-negative. The old named-Report <code>acquire-without-entry-owner-in-loop</code> refusal remains
-unchanged. Corrected tools at <code>c04400e97</code> build successfully; 76 focused methods
+negative. The old named-Report <code>acquire-without-entry-owner-in-loop</code> refusal
+forecast and receipts remain unchanged; S-OWNER-014 supplies separate additive
+admission for that exact Source. Corrected tools at <code>c04400e97</code> build successfully; 76 focused methods
 pass at <code>76c9108d3</code>. Actual cyclic Core admission precedes the independent runtime
 at <code>41100bd28</code>: 308 expected statuses (302 success/six missing-trust refusals1),
 54 Reference and 108 native observations across count/while/no-loop controls,
@@ -3315,6 +3317,62 @@ Twelve executables were retired (270336 allocated bytes).
 retains the interrupted compiler-growth attempt, bounded probes, corrected build
 and first test-category failure separately. No fresh full suite, real-file/OS/
 allocator guarantee, termination, task-cost or general native theorem follows.</p>
+<p><a id="s-owner-014"></a>
+<strong>S-OWNER-014 - Scalar named outcomes around iteration-local owners.</strong> An
+S-OWNER-013 function MAY additionally return an already declared named outcome
+whose every alternative contains only scalar fields. The resolved nominal MUST
+identify an actual entry in the checked sum environment. A missing lookup MUST
+refuse; an empty fallback or general copyability test cannot select this profile.
+Each field MUST independently satisfy the existing scalar predicate. The
+original scalar and scalar-Result enclosing outputs remain supported unchanged.</p>
+<p>This is only an enclosing publication-boundary extension. Records, including
+scalar-only records, Result-of-record, nested named outcomes, hosts/views and
+owning payloads do not gain admission. No flattening or <code>not linear</code> shortcut
+is permitted. All original family, direct-match, body-position, empty-duty,
+input-mode, effect and explicit-settlement requirements remain unchanged. In
+particular, public/imported families, nested-body and acquiring helper/header
+permissions are not widened. Ordinary represented errors may be distinct scalar
+report alternatives; a primary trap still publishes no value and preserves
+all output sentinels, even when cleanup consumes with Err7.</p>
+<pre><code class="language-vive">pub sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+</code></pre>
+<p>The existing named-outcome word transport carries that declaration's tag and
+selected scalar payload, with its established inactive-word padding. This
+extension introduces no Core representation, calling convention, grant, native
+owning ABI, normal-exit finalization, resource phase transition or proof change.
+S-OWNER-013 remains the separately qualified scalar-output baseline.</p>
+<p>The <a href="../tests/resources/iteration-local-outcomes/CONTRACT.md">independent packet</a>
+was frozen at <code>60c8cdd4414224be45f11816b62b74755ee983fc</code>. It retains five existing
+actor contexts and one new simultaneous read error 6 / consuming close error 7 context; expected
+Report words and the new actor are literal contracts. The old exact Report
+<code>acquire-without-entry-owner-in-loop</code> refusal and initial S013 forecast stay
+frozen; a separate active admission test adopts that unchanged Source. No raw
+receipt or oracle value is rewritten.</p>
+<p>Tools <code>bd085</code> build successfully in 34.283 seconds. All positive Source/API and
+emitted Core checks pass in the first focused run, but that 79-method run exits with code 1:
+two frozen negative recipes omit a required record-field semicolon. The additive
+<a href="../tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json">test-only correction</a>
+records original diagnostics and exact fixes at <code>d1252c2f0</code>, preserving the old
+Source recipes. It changes no compiler, positive Source, oracle or runtime packet.
+The corrected 79-method run at <code>d1252c2f0</code> passes in 4.575 unittest seconds.
+At <code>ee5bd8167d978c1ecba2879c34334d83fcdf4464</code>, tools
+<code>bd085b1ca40c81b4933780f2207b4f03aa29bcd9</code> pass 24 Reference / 48 native
+observations over count/no-loop controls: all 148 statuses are expected
+(144 zero, four missing-trust refusals1). The six contexts comprise five reused
+actors and one new Both 6/7 actor, repeated through four cells; while retains
+Source/API/Core coverage only. Full Report words, trap sentinels, output guards
+and complete finite actor observations match. Eight executable ELFs were retired
+(148640 logical / 180224 allocated bytes).</p>
+<p>The first full run at that same pin executes 2,874 methods and exits with code 1
+only on the stale R3 <code>R01-constructor-inside-owner-free-zero-loop</code> Report refusal.
+The separate <a href="../tests/collections/counted/cases.json">R3 adoption</a> preserves
+its frozen JSON and checks the exact old Source/API and both Core modes at
+<code>d127a8aee36d48590ab9e5060bdab8a24575cddb</code>. Its corrected eight-method gate
+passes after two retained test-only failures involving provider output-directory
+setup; no compiler or oracle change is involved. That adoption has no separate
+native-runtime credit. Corrected full2874 passes at <code>d127a8aee</code> with tools <code>bd085</code> in 462.163 unittest seconds; HEAD remains stable.
+General native correctness, physical resource behavior, performance and
+whole-task cost are not claimed.</p>
 <p><a id="vc-005"></a></p>
 <h3 id="vc-005-loans-refer-to-actual-backing"><a class="rule-id" href="#vc-005">VC-005</a>Loans refer to actual backing</h3>
 <p>A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.</p>
@@ -6332,5 +6390,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 60c8cdd4414224be45f11816b62b74755ee983fc -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 656f99cc947bf87b48d4ab44b83a1f7c376206fe -->
 </body></html>

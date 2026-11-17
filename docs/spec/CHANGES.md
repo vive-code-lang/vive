@@ -1,5 +1,28 @@
 # Specification changes
 
+## Draft 266 / contract 278 — scalar named iteration outcomes
+
+S-OWNER-014 adds only an enclosing named outcome with an actual canonical sum
+entry and scalar fields in every arm. Scalar/scalar-Result behavior and all
+S-OWNER-013 family/body/custody/mode/effect limits remain. Records, Result-record,
+nested/owning outcomes and general copyability remain excluded. Core tag/payload
+word transport, cyclic checks, ABI, grants and proof scope are unchanged.
+The old Report refusal remains frozen beside separate exact-Source adoption.
+Packet `60c8` retains five old actor contexts plus one new simultaneous read error 6 / close error 7 context.
+Tools `bd085` build with exit 0 in 34.283 seconds; positive Source/API/Core checks
+pass, but the first focused run of 79 methods exits with code 1 on two missing
+record semicolons. Additive test-only correction
+`d1252c2f0` preserves original recipes/diagnostics and all oracle values;
+corrected 79 passes in 4.575 seconds. Runtime at `ee5bd8167` / tools `bd085b1ca`
+passes 24 Reference / 48 native observations and 148 expected statuses
+(144 zero/four trust refusals1), retiring eight executables (180224 allocated
+bytes). While remains Source/API/Core only. First full 2874 exits with code 1
+on stale R3 R01 Report refusal; test-only `d127a8aee` adds exact old Source/API
+and both-Core adoption without editing JSON. Its corrected eight-method check
+passes after two retained provider-setup test failures. Corrected full2874 at `d127a8aee` passes in 462.163 unittest seconds
+(465.678 supervised seconds), with stable HEAD and tools `bd085`. No grammar migration, resource-phase, performance, whole-task
+cost or native theorem claim.
+
 ## Draft 265 / contract 277 — iteration-local ordinary acquisition
 
 S-OWNER-013 permits one direct checked acquisition Result full match in an
@@ -4699,3 +4722,5 @@ after merge; those checks do not requalify earlier lifecycle histories.
 Interface review at `9855f0f61afafd1a3cddda47d060771392a611f0`: Reviewed conditional RISC-V rounding/status CSR path0431 and six std source additions; std admission and host GCC fixture pass separately, RISC-V execution/cross-build unrun; retain earlier S013 and full2867 qualification pins
 
 Interface review at `60c8cdd4414224be45f11816b62b74755ee983fc`: Reviewed 906670 typed logical ambient calls/shared parser and6fe09 input-kind inference, exact signatures/range guards/native casts/serialization; all5tools, GCC/Clang ambient and affected76 pass separately at60c8; prior S013 lifecycle/full2867 pins preserved
+
+Interface review at `656f99cc947bf87b48d4ab44b83a1f7c376206fe`: Reviewed S-OWNER-014 exact canonical sum and every-arm scalar publication predicate; S013 custody/body/family gates and existing Core lowering/ABI unchanged; corrected focused79, runtime148 expected/24Reference48native and corrected full2874 retain distinct source pins and first failures

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `60c8cdd4414224be45f11816b62b74755ee983fc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.266 / contract 278.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `656f99cc947bf87b48d4ab44b83a1f7c376206fe`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -616,6 +616,26 @@ has no host-event claim. Twelve executables retired270336allocated bytes.
 [Retained evidence](../../docs/research/results/iteration-local-owners-linux-20261117.json)
 keeps interrupted/corrected compile and test attempts distinct. This is not a
 fresh full suite, native or external-resource lifecycle theorem. [Surface iteration-local rule](../../surface/spec/SPEC.md#s-owner-013).
+
+Surface S-OWNER-014 extends only the enclosing output of an iteration-local
+ordinary-owner function to an actual checked named sum with all fields scalar.
+Core receives the existing padded tag/payload word frame and unchanged cyclic
+call/terminal graph. Exact custody, empty iteration boundaries and selected
+cleanup remain frontend and ordinary Core admission obligations; records,
+nested/owning outcomes and general copyability are not new permissions.
+No instruction, representation, ABI, grant, disposal policy or proof changes.
+Tools build and positive Source/API/Core checks pass; the first focused run of 79 methods exits with code 1
+on two malformed exclusion fixtures, with a separate test-only correction retained.
+Corrected focused 79 passes at `d1252c2f0`. At `ee5bd8167` / tools `bd085b1ca`,
+24 Reference / 48 native observations and all 148 expected statuses pass over
+count/no-loop controls; while execution and R3 native output are not credited.
+The first full 2,874-method run fails only on a stale R3 Report-refusal forecast;
+separate exact-Source/API/both-Core adoption and corrected eight-method checks
+pass at `d127a8aee`. Two earlier provider-setup test failures are preserved.
+Corrected full2874 passes at `d127a8aee` with tools `bd085` in 462.163 unittest
+seconds (465.678 supervised seconds); finite actor agreement is
+not general native correctness or external-resource safety.
+[Surface scalar-report rule](../../surface/spec/SPEC.md#s-owner-014).
 
 Every allocation identity in the modeled history has one live holder or a release receipt. Calls, saved caller frames, running children and returned children all participate in that accounting. A move transfers identity; copying a descriptor does not mint ownership. The System executable boundary rejects either return with a live heap owner.
 

@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+  "reviewed_core_revision": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
   "milestones": [
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.265",
-    "contract_revision": 277,
+    "edition": "0.1-draft.266",
+    "contract_revision": 278,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+    "reviewed_core_revision": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-OWNER-013 iteration-local ordinary acquisition qualifies through corrected build, focused76, cyclic Core and finite lifecycle replay; next named scalar-payload loop outcomes.",
+    "status": "S-OWNER-014 named all-scalar loop reports qualify through focused79, 24Reference/48native and corrected full2874; next bounded consuming same-family transition intake.",
     "current_Core": {
-      "source_revision": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
-      "build": "All five tools build0 in54.994694667s, stable HEAD after imperative eligibility/syntax corrections.",
-      "limits": "Corrected76 focused methods0; actual cyclic Core and54Reference/108native pass at41100bd. Original interrupted254, bounded probes, imperative syntax errors and first focusedcategory failure remain distinct. Latest full2867 remains cd266 before this extension.",
-      "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
+      "source_revision": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+      "build": "Fresh all five tools0/34.28315754799405s; exact known sum/every-arm scalar output eligibility only.",
+      "limits": "No Core IR/ABI, family/body/custody or native owning-entry widening; full/runtime pins remain separate.",
+      "evidence": "docs/research/results/iteration-local-outcomes-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -624,16 +624,26 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "cd266a079c41250b524ec7e28da0834bf8618ba3",
-      "head_after": "cd266a079c41250b524ec7e28da0834bf8618ba3",
-      "stable_head": true,
       "actual_exit": 0,
-      "methods": 2867,
-      "test_seconds": 386.214,
-      "seconds": 389.2112132770126,
-      "tools_source_owner_declared": "5e3266e100a9a083c51a0b824da6cabd89470508",
-      "evidence": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
-      "scope": "Before retained-input5b1/new arithmetic integration; warnings and historical timeout text retained, no cause inferred."
+      "seconds": 465.6779864769778,
+      "revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+      "head_after": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "surface/tests",
+        "-p",
+        "test_*.py"
+      ],
+      "methods": 2874,
+      "test_seconds": 462.163,
+      "stable_head": true,
+      "tools_source_owner_declared": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+      "evidence": "docs/research/results/iteration-local-outcomes-linux-20261117.json",
+      "scope": "Corrected historical R3 Report assertion; first2874failure at ee5bd retained. Includes S013/S014/typed ambient integration; not a native proof or complete task-cost gate."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -679,9 +689,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
+      "task": "Freeze independent same-family consuming-transition loop controls after exact Counts/Ownership/provider mapping review; preserve direct acquisition and original resource restrictions.",
       "design_intake": "surface/STATE.md",
-      "constraints": "Actual known env.sums lookup/everyarmfieldscalar; no !linear/allcopyable fallback, records/Resultrecords/hosts/owners remain separate. Preserve oldReportrefusalbytes, qualify additiveadmission. Phase transitions need broader family/match gates and fresh writer observer."
+      "constraints": "No blanket stored-sum/copyability exemption. Exact consumed original owner, checked provider mapping, selected same-family owner, explicit terminal settlement before every loop edge; records/multifamily/imported/pending/carried-owner expansions separate."
     },
     "retention": {
       "verified": [
@@ -1380,6 +1390,33 @@
       "affected_methods": 76,
       "affected_actual_exit": 0,
       "scope": "Separate integration after6fe typed positional operands/906 shared ambient parser; no new lifecycle/full/RISC-V hardware qualification."
+    },
+    "iteration_local_scalar_outcomes": {
+      "rule": "S-OWNER-014",
+      "edition": "0.1-draft.266",
+      "contract_revision": 278,
+      "packet": "60c8cdd4414224be45f11816b62b74755ee983fc",
+      "tools": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+      "qualification": "ee5bd8167d978c1ecba2879c34334d83fcdf4464",
+      "test_correction": "d1252c2f0bdeaef5d7f036952aa4406e54d28a92",
+      "historical_R3_adoption": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+      "focused": 79,
+      "focused_actual_exit": 0,
+      "Reference": 24,
+      "native": 48,
+      "commands": 148,
+      "expected_exits": {
+        "0": 144,
+        "1": 4
+      },
+      "contexts": 6,
+      "reused_contexts": 5,
+      "new_contexts": 1,
+      "retired_executables": 8,
+      "retired_logical_bytes": 148640,
+      "retired_allocated_bytes": 180224,
+      "evidence": "docs/research/results/iteration-local-outcomes-linux-20261117.json",
+      "limits": "Count/unrolled runtime only; whileSource/Core-only. Complete native actor trace/publication/sentinels/canaries, pureReferencepublicationheld0. Preserve original negative syntax and firstfullR3 failures; no physicalresource/native theorem/performance/taskcost claim."
     }
   },
   "history": {

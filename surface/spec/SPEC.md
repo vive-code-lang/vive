@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `60c8cdd4414224be45f11816b62b74755ee983fc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.266 / contract 278.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `656f99cc947bf87b48d4ab44b83a1f7c376206fe`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3739,7 +3739,8 @@ module with no Source imports and exactly one private ordinary finalized resourc
 family MAY directly match a checked acquisition Result in an outermost loop body.
 The enclosing function MUST have scalar value inputs, no incoming owner, and a
 scalar or `Result` of scalar contracts as its output. A named copyable report is
-not a scalar Result for this boundary. Both the loop-entry and current duty tuples
+not a scalar Result for this baseline; the separate S-OWNER-014 profile admits
+only named all-scalar outcomes. Both the loop-entry and current duty tuples
 MUST be empty at acquisition; no new owner is carried between iterations.
 
 The full-match scrutinee MUST be one direct checked provider/prototype call
@@ -3777,8 +3778,9 @@ was frozen at `112518708ac64f2e81d1721285791b66cdfad5ce`. Its explicit count/whi
 bodies and finite no-loop control are independent of compiler outputs. The separate
 [additive nested-body refusal](../tests/resources/iteration-local-owners/ADDITIONS.json)
 was frozen at `6b035`; it is not a runtime observation or a rewritten original
-negative. The old named-Report `acquire-without-entry-owner-in-loop` refusal remains
-unchanged. Corrected tools at `c04400e97` build successfully; 76 focused methods
+negative. The old named-Report `acquire-without-entry-owner-in-loop` refusal
+forecast and receipts remain unchanged; S-OWNER-014 supplies separate additive
+admission for that exact Source. Corrected tools at `c04400e97` build successfully; 76 focused methods
 pass at `76c9108d3`. Actual cyclic Core admission precedes the independent runtime
 at `41100bd28`: 308 expected statuses (302 success/six missing-trust refusals1),
 54 Reference and 108 native observations across count/while/no-loop controls,
@@ -3790,6 +3792,70 @@ Twelve executables were retired (270336 allocated bytes).
 retains the interrupted compiler-growth attempt, bounded probes, corrected build
 and first test-category failure separately. No fresh full suite, real-file/OS/
 allocator guarantee, termination, task-cost or general native theorem follows.
+
+<a id="s-owner-014"></a>
+**S-OWNER-014 - Scalar named outcomes around iteration-local owners.** An
+S-OWNER-013 function MAY additionally return an already declared named outcome
+whose every alternative contains only scalar fields. The resolved nominal MUST
+identify an actual entry in the checked sum environment. A missing lookup MUST
+refuse; an empty fallback or general copyability test cannot select this profile.
+Each field MUST independently satisfy the existing scalar predicate. The
+original scalar and scalar-Result enclosing outputs remain supported unchanged.
+
+This is only an enclosing publication-boundary extension. Records, including
+scalar-only records, Result-of-record, nested named outcomes, hosts/views and
+owning payloads do not gain admission. No flattening or `not linear` shortcut
+is permitted. All original family, direct-match, body-position, empty-duty,
+input-mode, effect and explicit-settlement requirements remain unchanged. In
+particular, public/imported families, nested-body and acquiring helper/header
+permissions are not widened. Ordinary represented errors may be distinct scalar
+report alternatives; a primary trap still publishes no value and preserves
+all output sentinels, even when cleanup consumes with Err7.
+
+```vive
+pub sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+```
+
+The existing named-outcome word transport carries that declaration's tag and
+selected scalar payload, with its established inactive-word padding. This
+extension introduces no Core representation, calling convention, grant, native
+owning ABI, normal-exit finalization, resource phase transition or proof change.
+S-OWNER-013 remains the separately qualified scalar-output baseline.
+
+The [independent packet](../tests/resources/iteration-local-outcomes/CONTRACT.md)
+was frozen at `60c8cdd4414224be45f11816b62b74755ee983fc`. It retains five existing
+actor contexts and one new simultaneous read error 6 / consuming close error 7 context; expected
+Report words and the new actor are literal contracts. The old exact Report
+`acquire-without-entry-owner-in-loop` refusal and initial S013 forecast stay
+frozen; a separate active admission test adopts that unchanged Source. No raw
+receipt or oracle value is rewritten.
+
+Tools `bd085` build successfully in 34.283 seconds. All positive Source/API and
+emitted Core checks pass in the first focused run, but that 79-method run exits with code 1:
+two frozen negative recipes omit a required record-field semicolon. The additive
+[test-only correction](../tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json)
+records original diagnostics and exact fixes at `d1252c2f0`, preserving the old
+Source recipes. It changes no compiler, positive Source, oracle or runtime packet.
+The corrected 79-method run at `d1252c2f0` passes in 4.575 unittest seconds.
+At `ee5bd8167d978c1ecba2879c34334d83fcdf4464`, tools
+`bd085b1ca40c81b4933780f2207b4f03aa29bcd9` pass 24 Reference / 48 native
+observations over count/no-loop controls: all 148 statuses are expected
+(144 zero, four missing-trust refusals1). The six contexts comprise five reused
+actors and one new Both 6/7 actor, repeated through four cells; while retains
+Source/API/Core coverage only. Full Report words, trap sentinels, output guards
+and complete finite actor observations match. Eight executable ELFs were retired
+(148640 logical / 180224 allocated bytes).
+
+The first full run at that same pin executes 2,874 methods and exits with code 1
+only on the stale R3 `R01-constructor-inside-owner-free-zero-loop` Report refusal.
+The separate [R3 adoption](../tests/collections/counted/cases.json) preserves
+its frozen JSON and checks the exact old Source/API and both Core modes at
+`d127a8aee36d48590ab9e5060bdab8a24575cddb`. Its corrected eight-method gate
+passes after two retained test-only failures involving provider output-directory
+setup; no compiler or oracle change is involved. That adoption has no separate
+native-runtime credit. Corrected full2874 passes at `d127a8aee` with tools `bd085` in 462.163 unittest seconds; HEAD remains stable.
+General native correctness, physical resource behavior, performance and
+whole-task cost are not claimed.
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing

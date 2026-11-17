@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.265",
+  "edition": "0.1-draft.266",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 277,
-  "core_reviewed_commit": "60c8cdd4414224be45f11816b62b74755ee983fc",
+  "contract_revision": 278,
+  "core_reviewed_commit": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -259,6 +259,39 @@
           "limits": "Retained declaration metadata only at this checkpoint. Fresh provider/Core/Reference/native, normal tools/edit and complete-agent costs remain separate gates. Transition/owning-variant producer closure controls are metadata-only."
         }
       },
+      "iteration_local_scalar_outcomes": {
+        "status": "finite-source-core-reference-native-full-qualified",
+        "rule": "S-OWNER-014",
+        "guide": "surface/tests/resources/iteration-local-outcomes/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_outcomes.py",
+        "cases": "surface/tests/resources/iteration-local-outcomes/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-outcomes/NEGATIVES.json",
+        "test_corrections": "surface/tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json",
+        "packet_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+        "implementation_revision": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+        "qualification_revision": "ee5bd8167d978c1ecba2879c34334d83fcdf4464",
+        "tools_source": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+        "R3_adoption_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+        "corrected_full_status": "pending; active run not inspected",
+        "test_correction_revision": "d1252c2f0bdeaef5d7f036952aa4406e54d28a92",
+        "scope": "Only the enclosing output additionally accepts an actual canonical named env.sums entry whose every arm field satisfies the scalar predicate. Preserve original scalar/Result-scalar branches and every S-OWNER-013 family/body/direct-match/custody/mode/effect limit. Missing sum lookup refuses; no empty fallback, not-linear or all-copyable permission.",
+        "limits": "No scalar record, Result-record, nested named outcome, host/view/owning payload, resource-phase transition, additional family/input/body/helper/header/import/public or native owning-ABI widening. Existing selected trap cleanup and explicit normal settlement remain.",
+        "historical_adoption": {
+          "path": "surface/tests/resources/count-iteration/rejections/cases.json",
+          "id": "acquire-without-entry-owner-in-loop",
+          "disposition": "Preserve original frozen Source/forecast and S-OWNER-013 ADDITIONS/receipts; separate actual Source/API/Core positive adopts the exact old row, not an implicit skip or raw-oracle rewrite."
+        },
+        "R3_historical_adoption": {
+          "path": "surface/tests/collections/counted/cases.json",
+          "id": "R01-constructor-inside-owner-free-zero-loop",
+          "disposition": "Preserve frozen R3 JSON/receipts; d127a8aee separately checks exact old Source, Report API and both Core modes. No R3 native-runtime credit."
+        },
+        "core_compatibility": "Existing padded tag/scalar-payload transport, cyclic vacancy checks and selected terminal cleanup. No new Core IR, representation, calling convention, ABI, grant, normal disposal or proof.",
+        "evidence_limits": "Tools bd085 build with exit 0 in 34.283 seconds; positive Source/API/emitted-Core checks pass. The first focused run of 79 methods exits with code 1 because record-payload/result-record frozen recipes miss a field semicolon, not a compiler error. Additive test-only correction d1252c2f0 preserves old strings/diagnostics and oracle/runtime inputs; corrected 79 methods pass in 4.575 unittest seconds. Runtime ee5bd8167 with tools bd085b1ca passes 24 Reference / 48 native observations, 148 expected statuses (144 zero/four trust refusals1), six contexts (five reused/one new Both 6/7) over four cells. Eight executable ELFs retired 148640 logical/180224 allocated bytes. While Source/API/Core only. First full 2874 at ee5bd exits with code 1 only on stale R3 R01 Report refusal; d127a8aee exact old Source/API/both-Core adoption preserves old JSON. Two eight-method provider-setup test failures are retained; corrected eight-method gate passes. Corrected full2874 passes at d127a8aee with tools bd085: 462.163 unittest seconds, 465.677986477 supervised seconds and stable HEAD. No R3 native-runtime credit or general native/physical-resource/performance/task-cost claim.",
+        "full_qualification_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+        "full_methods": 2874,
+        "full_actual_exit": 0
+      },
       "iteration_local_ordinary_owners": {
         "status": "finite-source-cyclic-Core-reference-native-qualified",
         "rule": "S-OWNER-013",
@@ -271,7 +304,7 @@
         "additive_revision": "6b035",
         "implementation_revision": "01c3c2e13",
         "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
-        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "limits": "S-OWNER-013 remains the scalar-output baseline; named all-scalar outcomes require separate S-OWNER-014. Nested-body, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior is unchanged. Original named-Report acquire-without-entry-owner-in-loop forecast/receipts remain frozen beside S-OWNER-014 additive admission.",
         "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
         "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
         "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
@@ -591,6 +624,39 @@
         "prechange": "docs/research/results/module-failure-loops/normal-prechange.json",
         "qualification": "116 Reference/348 native normal observations;80/240 explicit controls;12/36 admitted wrong-program observations;96 public tool commands and68 freshness/grant commands;8 matched artifacts with no text regression and unchanged16336-byte ELF files. Individual receipts retain their actual source/tool revisions."
       },
+      "iteration_local_scalar_outcomes": {
+        "status": "finite-source-core-reference-native-full-qualified",
+        "rule": "S-OWNER-014",
+        "guide": "surface/tests/resources/iteration-local-outcomes/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_outcomes.py",
+        "cases": "surface/tests/resources/iteration-local-outcomes/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-outcomes/NEGATIVES.json",
+        "test_corrections": "surface/tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json",
+        "packet_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+        "implementation_revision": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+        "qualification_revision": "ee5bd8167d978c1ecba2879c34334d83fcdf4464",
+        "tools_source": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+        "R3_adoption_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+        "corrected_full_status": "pending; active run not inspected",
+        "test_correction_revision": "d1252c2f0bdeaef5d7f036952aa4406e54d28a92",
+        "scope": "Only the enclosing output additionally accepts an actual canonical named env.sums entry whose every arm field satisfies the scalar predicate. Preserve original scalar/Result-scalar branches and every S-OWNER-013 family/body/direct-match/custody/mode/effect limit. Missing sum lookup refuses; no empty fallback, not-linear or all-copyable permission.",
+        "limits": "No scalar record, Result-record, nested named outcome, host/view/owning payload, resource-phase transition, additional family/input/body/helper/header/import/public or native owning-ABI widening. Existing selected trap cleanup and explicit normal settlement remain.",
+        "historical_adoption": {
+          "path": "surface/tests/resources/count-iteration/rejections/cases.json",
+          "id": "acquire-without-entry-owner-in-loop",
+          "disposition": "Preserve original frozen Source/forecast and S-OWNER-013 ADDITIONS/receipts; separate actual Source/API/Core positive adopts the exact old row, not an implicit skip or raw-oracle rewrite."
+        },
+        "R3_historical_adoption": {
+          "path": "surface/tests/collections/counted/cases.json",
+          "id": "R01-constructor-inside-owner-free-zero-loop",
+          "disposition": "Preserve frozen R3 JSON/receipts; d127a8aee separately checks exact old Source, Report API and both Core modes. No R3 native-runtime credit."
+        },
+        "core_compatibility": "Existing padded tag/scalar-payload transport, cyclic vacancy checks and selected terminal cleanup. No new Core IR, representation, calling convention, ABI, grant, normal disposal or proof.",
+        "evidence_limits": "Tools bd085 build with exit 0 in 34.283 seconds; positive Source/API/emitted-Core checks pass. The first focused run of 79 methods exits with code 1 because record-payload/result-record frozen recipes miss a field semicolon, not a compiler error. Additive test-only correction d1252c2f0 preserves old strings/diagnostics and oracle/runtime inputs; corrected 79 methods pass in 4.575 unittest seconds. Runtime ee5bd8167 with tools bd085b1ca passes 24 Reference / 48 native observations, 148 expected statuses (144 zero/four trust refusals1), six contexts (five reused/one new Both 6/7) over four cells. Eight executable ELFs retired 148640 logical/180224 allocated bytes. While Source/API/Core only. First full 2874 at ee5bd exits with code 1 only on stale R3 R01 Report refusal; d127a8aee exact old Source/API/both-Core adoption preserves old JSON. Two eight-method provider-setup test failures are retained; corrected eight-method gate passes. Corrected full2874 passes at d127a8aee with tools bd085: 462.163 unittest seconds, 465.677986477 supervised seconds and stable HEAD. No R3 native-runtime credit or general native/physical-resource/performance/task-cost claim.",
+        "full_qualification_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+        "full_methods": 2874,
+        "full_actual_exit": 0
+      },
       "iteration_local_ordinary_owners": {
         "status": "finite-source-cyclic-Core-reference-native-qualified",
         "rule": "S-OWNER-013",
@@ -603,7 +669,7 @@
         "additive_revision": "6b035",
         "implementation_revision": "01c3c2e13",
         "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
-        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "limits": "S-OWNER-013 remains the scalar-output baseline; named all-scalar outcomes require separate S-OWNER-014. Nested-body, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior is unchanged. Original named-Report acquire-without-entry-owner-in-loop forecast/receipts remain frozen beside S-OWNER-014 additive admission.",
         "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
         "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
         "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
@@ -1300,6 +1366,39 @@
         "evidence": "docs/research/results/surface-projection-catalog/summary.json",
         "cost_guide": "surface/tests/projection-catalog/accounting/README.md"
       },
+      "iteration_local_scalar_outcomes": {
+        "status": "finite-source-core-reference-native-full-qualified",
+        "rule": "S-OWNER-014",
+        "guide": "surface/tests/resources/iteration-local-outcomes/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_outcomes.py",
+        "cases": "surface/tests/resources/iteration-local-outcomes/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-outcomes/NEGATIVES.json",
+        "test_corrections": "surface/tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json",
+        "packet_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+        "implementation_revision": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+        "qualification_revision": "ee5bd8167d978c1ecba2879c34334d83fcdf4464",
+        "tools_source": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+        "R3_adoption_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+        "corrected_full_status": "pending; active run not inspected",
+        "test_correction_revision": "d1252c2f0bdeaef5d7f036952aa4406e54d28a92",
+        "scope": "Only the enclosing output additionally accepts an actual canonical named env.sums entry whose every arm field satisfies the scalar predicate. Preserve original scalar/Result-scalar branches and every S-OWNER-013 family/body/direct-match/custody/mode/effect limit. Missing sum lookup refuses; no empty fallback, not-linear or all-copyable permission.",
+        "limits": "No scalar record, Result-record, nested named outcome, host/view/owning payload, resource-phase transition, additional family/input/body/helper/header/import/public or native owning-ABI widening. Existing selected trap cleanup and explicit normal settlement remain.",
+        "historical_adoption": {
+          "path": "surface/tests/resources/count-iteration/rejections/cases.json",
+          "id": "acquire-without-entry-owner-in-loop",
+          "disposition": "Preserve original frozen Source/forecast and S-OWNER-013 ADDITIONS/receipts; separate actual Source/API/Core positive adopts the exact old row, not an implicit skip or raw-oracle rewrite."
+        },
+        "R3_historical_adoption": {
+          "path": "surface/tests/collections/counted/cases.json",
+          "id": "R01-constructor-inside-owner-free-zero-loop",
+          "disposition": "Preserve frozen R3 JSON/receipts; d127a8aee separately checks exact old Source, Report API and both Core modes. No R3 native-runtime credit."
+        },
+        "core_compatibility": "Existing padded tag/scalar-payload transport, cyclic vacancy checks and selected terminal cleanup. No new Core IR, representation, calling convention, ABI, grant, normal disposal or proof.",
+        "evidence_limits": "Tools bd085 build with exit 0 in 34.283 seconds; positive Source/API/emitted-Core checks pass. The first focused run of 79 methods exits with code 1 because record-payload/result-record frozen recipes miss a field semicolon, not a compiler error. Additive test-only correction d1252c2f0 preserves old strings/diagnostics and oracle/runtime inputs; corrected 79 methods pass in 4.575 unittest seconds. Runtime ee5bd8167 with tools bd085b1ca passes 24 Reference / 48 native observations, 148 expected statuses (144 zero/four trust refusals1), six contexts (five reused/one new Both 6/7) over four cells. Eight executable ELFs retired 148640 logical/180224 allocated bytes. While Source/API/Core only. First full 2874 at ee5bd exits with code 1 only on stale R3 R01 Report refusal; d127a8aee exact old Source/API/both-Core adoption preserves old JSON. Two eight-method provider-setup test failures are retained; corrected eight-method gate passes. Corrected full2874 passes at d127a8aee with tools bd085: 462.163 unittest seconds, 465.677986477 supervised seconds and stable HEAD. No R3 native-runtime credit or general native/physical-resource/performance/task-cost claim.",
+        "full_qualification_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+        "full_methods": 2874,
+        "full_actual_exit": 0
+      },
       "iteration_local_ordinary_owners": {
         "status": "finite-source-cyclic-Core-reference-native-qualified",
         "rule": "S-OWNER-013",
@@ -1312,7 +1411,7 @@
         "additive_revision": "6b035",
         "implementation_revision": "01c3c2e13",
         "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
-        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "limits": "S-OWNER-013 remains the scalar-output baseline; named all-scalar outcomes require separate S-OWNER-014. Nested-body, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior is unchanged. Original named-Report acquire-without-entry-owner-in-loop forecast/receipts remain frozen beside S-OWNER-014 additive admission.",
         "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
         "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
         "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
@@ -5711,6 +5810,39 @@
         "retention": "191files;verified download/isolatedrestore/savedreader0;firstfailures retained"
       }
     },
+    "iteration_local_scalar_outcomes": {
+      "status": "finite-source-core-reference-native-full-qualified",
+      "rule": "S-OWNER-014",
+      "guide": "surface/tests/resources/iteration-local-outcomes/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_iteration_local_outcomes.py",
+      "cases": "surface/tests/resources/iteration-local-outcomes/CASES.json",
+      "negative_cases": "surface/tests/resources/iteration-local-outcomes/NEGATIVES.json",
+      "test_corrections": "surface/tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json",
+      "packet_revision": "60c8cdd4414224be45f11816b62b74755ee983fc",
+      "implementation_revision": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+      "qualification_revision": "ee5bd8167d978c1ecba2879c34334d83fcdf4464",
+      "tools_source": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
+      "R3_adoption_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+      "corrected_full_status": "pending; active run not inspected",
+      "test_correction_revision": "d1252c2f0bdeaef5d7f036952aa4406e54d28a92",
+      "scope": "Only the enclosing output additionally accepts an actual canonical named env.sums entry whose every arm field satisfies the scalar predicate. Preserve original scalar/Result-scalar branches and every S-OWNER-013 family/body/direct-match/custody/mode/effect limit. Missing sum lookup refuses; no empty fallback, not-linear or all-copyable permission.",
+      "limits": "No scalar record, Result-record, nested named outcome, host/view/owning payload, resource-phase transition, additional family/input/body/helper/header/import/public or native owning-ABI widening. Existing selected trap cleanup and explicit normal settlement remain.",
+      "historical_adoption": {
+        "path": "surface/tests/resources/count-iteration/rejections/cases.json",
+        "id": "acquire-without-entry-owner-in-loop",
+        "disposition": "Preserve original frozen Source/forecast and S-OWNER-013 ADDITIONS/receipts; separate actual Source/API/Core positive adopts the exact old row, not an implicit skip or raw-oracle rewrite."
+      },
+      "R3_historical_adoption": {
+        "path": "surface/tests/collections/counted/cases.json",
+        "id": "R01-constructor-inside-owner-free-zero-loop",
+        "disposition": "Preserve frozen R3 JSON/receipts; d127a8aee separately checks exact old Source, Report API and both Core modes. No R3 native-runtime credit."
+      },
+      "core_compatibility": "Existing padded tag/scalar-payload transport, cyclic vacancy checks and selected terminal cleanup. No new Core IR, representation, calling convention, ABI, grant, normal disposal or proof.",
+      "evidence_limits": "Tools bd085 build with exit 0 in 34.283 seconds; positive Source/API/emitted-Core checks pass. The first focused run of 79 methods exits with code 1 because record-payload/result-record frozen recipes miss a field semicolon, not a compiler error. Additive test-only correction d1252c2f0 preserves old strings/diagnostics and oracle/runtime inputs; corrected 79 methods pass in 4.575 unittest seconds. Runtime ee5bd8167 with tools bd085b1ca passes 24 Reference / 48 native observations, 148 expected statuses (144 zero/four trust refusals1), six contexts (five reused/one new Both 6/7) over four cells. Eight executable ELFs retired 148640 logical/180224 allocated bytes. While Source/API/Core only. First full 2874 at ee5bd exits with code 1 only on stale R3 R01 Report refusal; d127a8aee exact old Source/API/both-Core adoption preserves old JSON. Two eight-method provider-setup test failures are retained; corrected eight-method gate passes. Corrected full2874 passes at d127a8aee with tools bd085: 462.163 unittest seconds, 465.677986477 supervised seconds and stable HEAD. No R3 native-runtime credit or general native/physical-resource/performance/task-cost claim.",
+      "full_qualification_revision": "d127a8aee36d48590ab9e5060bdab8a24575cddb",
+      "full_methods": 2874,
+      "full_actual_exit": 0
+    },
     "iteration_local_ordinary_owners": {
       "status": "finite-source-cyclic-Core-reference-native-qualified",
       "rule": "S-OWNER-013",
@@ -5723,7 +5855,7 @@
       "additive_revision": "6b035",
       "implementation_revision": "01c3c2e13",
       "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
-      "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+      "limits": "S-OWNER-013 remains the scalar-output baseline; named all-scalar outcomes require separate S-OWNER-014. Nested-body, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior is unchanged. Original named-Report acquire-without-entry-owner-in-loop forecast/receipts remain frozen beside S-OWNER-014 additive admission.",
       "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
       "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
       "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "60c8cdd4414224be45f11816b62b74755ee983fc",
+  "reviewed_commit": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2593,5 +2593,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed 906670 typed logical ambient calls/shared parser and6fe09 input-kind inference, exact signatures/range guards/native casts/serialization; all5tools, GCC/Clang ambient and affected76 pass separately at60c8; prior S013 lifecycle/full2867 pins preserved"
+  "review_reason": "Reviewed S-OWNER-014 exact canonical sum and every-arm scalar publication predicate; S013 custody/body/family gates and existing Core lowering/ABI unchanged; corrected focused79, runtime148 expected/24Reference48native and corrected full2874 retain distinct source pins and first failures"
 }
