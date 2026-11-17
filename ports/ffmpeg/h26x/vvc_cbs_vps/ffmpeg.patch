@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-cbs-vps use Surface VVC video parameter set syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_cbs_vps
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_cbs_vps && { require libvive_vvc_cbs_vps vive_vvc_cbs_vps.h vive_vvps_multilayer -lvive_vvc_cbs_vps;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_cbs_vps_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h266.c
++++ b/libavcodec/cbs_h266.c
+@@ -54,4 +54,8 @@
+ } \
+ static int FUNC_H266(name) args
++
++#if CONFIG_LIBVIVE_VVC_CBS_VPS
++#include <vvc_vps_adapter.h>
++#endif
+ 
+ #define SUBSCRIPTS(subs, ...) (subs > 0 ? ((int[subs + 1]){ subs, __VA_ARGS__ }) : NULL)
+--- a/libavcodec/cbs_h266_syntax_template.c
++++ b/libavcodec/cbs_h266_syntax_template.c
+@@ -695,4 +695,7 @@
+                      H266RawVPS *current)
+ {
++#if CONFIG_LIBVIVE_VVC_CBS_VPS
++    FFV_CBS_SYNTAX_ENTRY(ctx, rw, vive_vvps_vps, (uintptr_t)current);
++#else
+     int err, i, j, k;
+     uint16_t total_num_olss = 0;
+@@ -1035,4 +1038,5 @@
+ 
+     return 0;
++#endif
+ }
+ 

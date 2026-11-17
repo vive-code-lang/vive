@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import layers.vive
+places: word
+arithmetic wrapping
+
+extern c begin job object = ff_vvp_begin
+extern c invalid_data job = ff_vvp_invalid
+extern c bit_position job -> pos = ff_vvp_position
+extern c alignment_zero job = ff_vvp_alignment
+extern c profile job object i present tid = ff_vvp_profile
+extern c dpb job object i tid all = ff_vvp_dpb
+extern c general_timing job object = ff_vvp_general
+extern c reserve_timing job object additional = ff_vvp_reserve_timing
+extern c timing job object i first last = ff_vvp_timing
+extern c extra job object = ff_vvp_extra
+extern c stop_bits job = ff_vvp_end
+
+static for member in [vps_ols_ptl_idx, vps_ols_dpb_params_idx, vps_ols_timing_hrd_idx]
+  private fn select_{member} job object i entries total
+    if entries == 1
+      infer_{member} job object i 0 _ ?
+    else
+      if entries == total
+        infer_{member} job object i i _ ?
+      else
+        high = entries - 1
+        {member} job object i high _ ?
+
+private fn profile_limits job object i last_tid use_default
+  if i
+    vps_pt_present_flag job object i _ ?
+  else
+    infer_vps_pt_present_flag job object i 1 _ ?
+  if use_default
+    infer_vps_ptl_max_tid job object i last_tid _ ?
+  else
+    vps_ptl_max_tid job object i last_tid _ ?
+
+private fn one_profile job object i
+  present = get_vps_pt_present_flag(job, object, i)?
+  tid = get_vps_ptl_max_tid(job, object, i)?
+  profile job object i present tid ?
+
+private fn profiles job object last_layer last_tid use_default each total multi
+  if last_layer
+    high = (total - 1) & 0xffffffff
+    last = vps_num_ptls_minus1(job, object, high)?
+  else
+    last = infer_vps_num_ptls_minus1(job, object, 0)?
+  i = 0
+  while i <= last
+    profile_limits job object i last_tid use_default ?
+    i += 1
+  pos = bit_position(job)?
+  pad = (8 - (pos & 7)) & 7
+  while pad
+    alignment_zero job ?
+    pad -= 1
+  if each == 0 && multi == 0
+    invalid_data job ?
+    fail
+  i = 0
+  while i <= last
+    one_profile job object i ?
+    i += 1
+  count = last + 1
+  i = 0
+  while i < total
+    select_vps_ols_ptl_idx job object i count total ?
+    i += 1
+
+private fn one_buffer job object i last_tid use_default all
+  if use_default
+    tid = infer_vps_dpb_max_tid(job, object, i, last_tid)?
+  else
+    tid = vps_dpb_max_tid(job, object, i, last_tid)?
+  dpb job object i tid all ?
+
+private fn buffers job object multi last_tid use_default
+  highest = multi - 1
+  last = vps_num_dpb_params_minus1(job, object, highest)?
+  count = last + 1
+  if last_tid
+    all = vps_sublayer_dpb_params_present_flag(job, object)?
+  else
+    all = infer_vps_sublayer_dpb_params_present_flag(job, object, 0)?
+  i = 0
+  while i < count
+    one_buffer job object i last_tid use_default all ?
+    i += 1
+  i = 0
+  while i < multi
+    vps_ols_dpb_pic_width job object i _ ?
+    vps_ols_dpb_pic_height job object i _ ?
+    vps_ols_dpb_chroma_format job object i _ ?
+    vps_ols_dpb_bitdepth_minus8 job object i _ ?
+    select_vps_ols_dpb_params_idx job object i count multi ?
+    i += 1
+
+private fn one_clock job object i last_tid use_default all
+  if use_default
+    tid = infer_vps_hrd_max_tid(job, object, i, last_tid)?
+  else
+    tid = vps_hrd_max_tid(job, object, i, last_tid)?
+  first = if all then 0 else tid
+  timing job object i first last_tid ?
+
+private fn clocks job object multi last_tid use_default
+  present = vps_timing_hrd_params_present_flag(job, object)?
+  if present == 0
+    return
+  general_timing job object ?
+  if last_tid
+    all = vps_sublayer_cpb_params_present_flag(job, object)?
+  else
+    all = infer_vps_sublayer_cpb_params_present_flag(job, object, 0)?
+  high = multi - 1
+  last = vps_num_ols_timing_hrd_params_minus1(job, object, high)?
+  if last
+    reserve_timing job object last ?
+  i = 0
+  while i <= last
+    one_clock job object i last_tid use_default all ?
+    i += 1
+  count = last + 1
+  i = 0
+  while i < multi
+    select_vps_ols_timing_hrd_idx job object i count multi ?
+    i += 1
+
+fn vvps_vps job object
+  begin job object ?
+  vps_video_parameter_set_id job object _ ?
+  last_layer = vps_max_layers_minus1(job, object)?
+  last_tid = vps_max_sublayers_minus1(job, object)?
+  if last_layer && last_tid
+    use_default = vps_default_ptl_dpb_hrd_max_tid_flag(job, object)?
+  else
+    use_default = infer_vps_default_ptl_dpb_hrd_max_tid_flag(job, object, 1)?
+  if last_layer
+    independent = vps_all_independent_layers_flag(job, object)?
+  else
+    independent = infer_vps_all_independent_layers_flag(job, object, 1)?
+  dependent = vvps_layers(job, object, last_layer, last_tid, independent)?
+  each, total, multi = vvps_sets(job, object, last_layer, independent, dependent)?
+  profiles job object last_layer last_tid use_default each total multi ?
+  if each == 0
+    buffers job object multi last_tid use_default ?
+    clocks job object multi last_tid use_default ?
+  extended = vps_extension_flag(job, object)?
+  if extended
+    extra job object ?
+  stop_bits job ?
