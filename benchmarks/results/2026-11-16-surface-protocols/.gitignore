@@ -1380,3 +1380,45 @@
 /declaration-families/transpose/timed-m5.json
 /declaration-families/transpose/timed-xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-production-136910671-20261117.tar.gz
+/shared-initialization/initialization/conformance.txt
+/shared-initialization/initialization/count.txt
+/shared-initialization/initialization/final-order.json
+/shared-initialization/initialization/final-order.txt
+/shared-initialization/initialization/final-suite.json
+/shared-initialization/initialization/order-caller.txt
+/shared-initialization/initialization/roots.txt
+/shared-initialization/initialization/spec.txt
+/shared-initialization/initialization/staging-caller.txt
+/shared-initialization/search/by-reference-qualified/qualification.json
+/shared-initialization/search/count.txt
+/shared-initialization/search/mandatory-reference/qualification.json
+/shared-initialization/search/refusal-checked/results.json
+/shared-initialization/search/roots.txt
+/shared-initialization/search/suite.json
+/shared-initialization/search/trial.py
+/shared-initialization/search/workers.json
+/shared-initialization/timing/m5-diagnosis.txt
+/shared-initialization/timing/m5-hash-set-owned-singleton-crossover.json
+/shared-initialization/timing/m5-objects.json
+/shared-initialization/timing/m5/build.json
+/shared-initialization/timing/m5/results.json
+/shared-initialization/timing/m5/verification.json
+/shared-initialization/timing/paired/manifest.json
+/shared-initialization/timing/qualification-scope.txt
+/shared-initialization/timing/xeon-defradb-sha256-parent-native-crossover.json
+/shared-initialization/timing/xeon-diagnosis.txt
+/shared-initialization/timing/xeon-hash-map-owned-grow-crossover.json
+/shared-initialization/timing/xeon-hash-set-owned-reserved-crossover.json
+/shared-initialization/timing/xeon-objects.json
+/shared-initialization/timing/xeon/build.json
+/shared-initialization/timing/xeon/results.json
+/shared-initialization/timing/xeon/verification.json
+/shared-initialization/transactions/count.txt
+/shared-initialization/transactions/paths.json
+/shared-initialization/transactions/roots.txt
+/shared-initialization/transactions/suite.json
+/shared-initialization/transactions/trial.py
+/shared-initialization/transactions/worker-c.json
+# end

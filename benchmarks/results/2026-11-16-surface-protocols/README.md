@@ -419,3 +419,24 @@ The owning-collection sanitizer gate passed 11 misuse refusals, allocation denia
 A further 58 procedures in 52 modules bind the value on both sides of a branch directly at its join. These migrations removed 256 source lines and 693 eligible tokens. All 58 native witnesses reproduced their preceding objects on both hosts. All 36 standard workers reproduced their preceding C.
 
 The four shared implementation modules count once, at 3,152 tokens together. The eligible corpus is **631,611 / 846,883 (1.3408×)**, still **208,170 tokens** above 2×. The original sixteen examples use 3,906 / 7,962. Restore the host-grant controls, package results and runtime samples with `python3 scripts/artifacts.py restore logical-surface-declaration-families-20261117 --from release`.
+
+## Shared initialization, transactional batches and ordered search
+
+At [136910671](https://github.com/vive-code-lang/vive/tree/13691067167fe9a38e2ad32d12791b14d7634ee9), 501 chains across 241 production modules evaluate a word once and publish it right to left. A refused expression preserves the destinations and retains explicit edits performed during evaluation. All 241 modules reproduced the previous checked instruction order, slot types, occupancy and unwind graph. All 36 standard workers reproduced their previous C. The DefraDB collection and registry now share the staged batch loop, rollback and final publication. FFmpeg shares the RGB24 tile and H.264 chroma traversal while preserving the fast disjoint plane loop and ordered writes to overlapping planes. Seven complete C exports matched their predecessors.
+
+The runtime sample compared these production sources with original Core at `5829dba0b`. All 117 workloads passed checksum verification for Core, Surface, Clang C++ and Rust on M5 Max and Xeon Platinum 8573C. The median of the 117 per-workload Surface/Core runtime ratios was **0.9969 on M5 and 0.9996 on Xeon** over 12 paired blocks. Eighteen of 36 complete native objects on M5 and 21 on Xeon matched original Core byte for byte. The prepared compiler records a dirty Core directory because the two specification editions were pending. Its compiler and runtime sources matched the named revision.
+
+Four first-pass intervals placed Surface above Core on workers with changed objects. For each, six 32-block runs compared the same binaries with three seeds and both arm orders. The table reports candidate/Core, with reversed arms normalized before taking the median.
+
+| Workload | Host | Median of six ratios | Lowest–highest |
+| --- | --- | ---: | ---: |
+| Owning hash-set singleton | M5 Max | 0.8953 | 0.8626–1.1326 |
+| Native SHA-256 parent | Xeon | 1.0004 | 0.9993–1.0022 |
+| Owning hash-map growth | Xeon | 0.9980 | 0.9924–1.0041 |
+| Reserved owning hash set | Xeon | 0.9891 | 0.9781–0.9962 |
+
+The earlier four-crossovers study still has two Xeon hash-set growth results near 1.01×. Each workload has a separate timing record. The aggregate supplies no per-workload guarantee. Compiler and rebuild timings from earlier frontend studies remain under their named revisions.
+
+At [7bf75076d](https://github.com/vive-code-lang/vive/tree/7bf75076d2cc763fcf7e0b2a2c6d8a9c781b573e), the deque and slice bisect the same contiguous run. The ring supplies its run selection and converts the physical index back to a logical index. Ordinary and mandatory projected keys share traversal and retain their respective settlement operations. The complete slice, word deque, owning deque and simple projected-key C exports matched. Rust replay covered 9,948 search cases and 51,185 comparisons. Mandatory projection replay covered 3,753 ordinary histories, 1,354 denials, 1,083 membership cases and 199 reference queries. Two wrong-origin uses refused during checking and export. All 682 roots passed at this revision. All 36 suite workers reproduced the C used in the two-host timing run.
+
+The six shared implementation modules cost 4,070 eligible tokens. The production total is **628,597 Surface / 846,883 Core (1.3473×)**. The 16 example modules use 3,903 / 7,962. Restore the traces, checked-graph results, per-host timings and candidate comparisons with `python3 scripts/artifacts.py restore logical-surface-production-136910671-20261117 --from release`.
