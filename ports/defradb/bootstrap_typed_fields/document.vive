@@ -33,7 +33,7 @@ fn document_clear(edit doc, edit index)
 fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDocument) -> draft
   let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity, next, pos
   ref.field(fields, source, fields)
-  slots.capacity(capacity, fields)
+  capacity = fields.capacity
   unpack(draft, owned)
   next = 0
   scan:
@@ -66,7 +66,7 @@ fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft
 fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
   let fields:ref<slots<Field>>
   fields = &source.fields
-  slots.capacity(capacity, fields)
+  capacity = fields.capacity
   drop(fields)
   invoke document_new(capacity, copy) ?
   document_inherit(.., copy) ?

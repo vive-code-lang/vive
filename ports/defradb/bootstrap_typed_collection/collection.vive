@@ -123,7 +123,7 @@ fn typed_collection_get(edit collection, edit handle) -> doc
 # Borrow the first visible row in physical handle order at or after start.
 fn typed_collection_next_visible(edit collection, start inclusive) -> handle, doc
   rows = &collection.rows
-  slots.capacity(capacity, rows)
+  capacity = rows.capacity
   at = start
   seek:
   guard at < capacity else empty
