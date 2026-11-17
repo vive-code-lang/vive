@@ -65,7 +65,7 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     if top != 0
       while bucket < old_dirs
         owner.load(cursor, meta, bucket) ?
-        while cursor != 0
+        while cursor
           i = cursor -% 1
           at = old_dirs +% i
           owner.load(cursor, meta, at) ?

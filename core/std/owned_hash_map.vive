@@ -437,7 +437,7 @@ private fn hm_iter_bucket<K,V,M>(edit map:ref<HashMap<K,V>>, edit iter) -> bucke
     if left != 0
       cells = &map.cells
       scan:
-      if ready == 0
+      if !ready
         slots.capacity(cap, cells)
         guard next_group < cap else exhausted
         slots.mask(ready, cells, next_group)

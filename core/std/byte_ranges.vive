@@ -56,7 +56,7 @@ fn byte_move(edit data, src dst count)
   backward:
   a = src + count
   b = dst + count
-  while left != 0
+  while left
     a -= 1
     b -= 1
     value = data[a]

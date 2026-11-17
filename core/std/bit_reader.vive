@@ -5,7 +5,7 @@ places src:bytes
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
 fn bits_peek_u8(src, pos width) -> value ! value
-  guard 0 < width, width <= 8 else missing
+  guard width in 1..9 else missing
   at = pos >> 3
   offset = pos & 7
   if width == 1

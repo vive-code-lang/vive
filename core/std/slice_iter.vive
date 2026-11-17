@@ -36,7 +36,7 @@ fn slice_iter_clone<T>(data, edit iter) -> copy:SliceIter<T>@data
 private fn slice_iter_take<T>(edit data, edit iter, skip reverse) -> item
   with edit iter as first stop
     guard skip < (stop - first) else exhausted
-    if reverse == 0
+    if !reverse
       index = first + skip
       slice.get(item, data, index) else invalid
       first = index + 1

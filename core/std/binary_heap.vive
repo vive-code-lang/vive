@@ -99,7 +99,7 @@ private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val revers
   let inner:VectorIter<T>@cells
   cells = &heap.cells
   unpack(iter, inner)
-  if reverse == 0
+  if !reverse
     vector_iter_next(cells, inner, item) -> found, empty
   vector_iter_next_back(cells, inner, item) -> found, empty
   found:
@@ -240,7 +240,7 @@ private fn heap_sift_range<T>(edit vec, first size start)
 
 private fn heap_build_range<T>(edit vec, first size)
   parent = size >> 1
-  while parent != 0
+  while parent
     parent -%= 1
     heap_sift_range(.., parent) ?
 

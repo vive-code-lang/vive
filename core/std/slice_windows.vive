@@ -32,7 +32,7 @@ private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
     index = end - 1
     select.eq(index, reverse, 0, front, index)
     slice.open(view, data, index, width) ?
-    if reverse == 0
+    if !reverse
       front += 1
       goto done
     end = index

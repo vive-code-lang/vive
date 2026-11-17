@@ -157,7 +157,7 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
     b = utf8_str_byte(edit pattern, edit needle, 1)?
     return utf8_str_find_pair(edit text, edit view, a, b, reverse)?
   last = size - n
-  if reverse == 0
+  if !reverse
     equal = utf8_str_starts_with(edit text, edit view, edit pattern, edit needle)?
     goto edge_result
   equal = utf8_str_ends_with(edit text, edit view, edit pattern, edit needle)?

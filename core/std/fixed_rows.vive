@@ -31,7 +31,7 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
 private fn next_width<W>(edit width, val bit) -> n
   let old
   invoke fixed_width(width, old) ?
-  guard 0 < old, old <= 9223372036854775807
+  guard old in 1..9223372036854775808
   n = old <<% 1
   n +%= bit
 

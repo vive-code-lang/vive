@@ -13,7 +13,7 @@ private fn chunk_bounds(n width reverse exact) -> bounds:ChunkBounds, remainder 
   direction = reverse
   front = 0
   stop = n
-  if exact == 0
+  if !exact
     select.eq(extra, short, 0, 0, 1)
     count +%= extra
     remainder = n

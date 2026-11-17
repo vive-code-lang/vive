@@ -23,7 +23,7 @@ fn bits_write(edit dst, edit pos, width value)
   guard width <= 64
   bits_output_fits(.., width) ?
   left = width
-  while left != 0
+  while left
     at = pos >> 3
     used = pos & 7
     take = 8 -% used

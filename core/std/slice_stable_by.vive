@@ -518,7 +518,7 @@ private fn cached_word_run(edit keys, val first n) -> stop reverse
   stop += 1
   guard stop < n else done
   cached_word_at(keys, stop, key) else refused
-  if reverse == 0
+  if !reverse
     guard previous <= key -> advance, done
   guard key >= previous else advance
   done:

@@ -45,7 +45,7 @@ private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
   last = end -% 1
   select.eq(pos, reverse, 0, first, last)
   deque_open(deq, pos, entry, item) else exhausted
-  if reverse == 0
+  if !reverse
     first +%= 1
     goto ready
   end = last

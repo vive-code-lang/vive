@@ -310,7 +310,7 @@ private fn list_swap<T>(edit a b:LinkedList<T>)
 # refuses, the just-vacated source slot can always accept its item back.
 private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse)
   let item
-  if reverse == 0
+  if !reverse
     invoke list_pop_front(src, item) else absent
     invoke list_push_back(dst, item) -> done, restore_front
     restore_front:
@@ -326,7 +326,7 @@ private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse)
 
 private fn list_transfer<T>(edit src dst:LinkedList<T>, count reverse)
   remaining = count
-  while remaining != 0
+  while remaining
     list_transfer_one(..) ?
     remaining -%= 1
 

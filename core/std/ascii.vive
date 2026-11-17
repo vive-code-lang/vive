@@ -80,7 +80,7 @@ fn ascii_decimal_width(value) -> digits
   repeat
     digits += 1
     remaining /= 10
-  until remaining == 0
+  until !remaining
 
 # Write digits from right to left. A failed store can leave the suffix
 # already written by earlier iterations in the destination.
@@ -89,11 +89,11 @@ fn ascii_write_decimal(dst:mutbytes, at value) -> end
   repeat
     stop += 1
     remaining /= 10
-  until remaining == 0
+  until !remaining
   pos, remaining = stop, value
   repeat
     divmod(remaining, digit, remaining, 10) ?
     pos -= 1
     dst[pos] = digit + 48
-  until remaining == 0
+  until !remaining
   return stop

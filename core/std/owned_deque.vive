@@ -145,7 +145,7 @@ private fn deque_reserve_policy<T>(edit deq, additional exact)
     slots.capacity(cap, cells)
     if required > cap
       guard required <= 9223372036854775808
-      if exact == 0
+      if !exact
         next = cap
         round:
         guard required > next else allocate
@@ -293,7 +293,7 @@ private fn deque_rotate<T>(edit deq, count reverse)
     slots.len(len, cells)
     guard count <= len
     guard count != 0 else done
-    if reverse == 0
+    if !reverse
       left = count
       right = len - count
       goto choose
@@ -502,7 +502,7 @@ private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> ite
   let cells:ref<slots<T>>
   with edit iter as front cap left
     if left != 0
-      if reverse == 0
+      if !reverse
         index = front
         goto borrow
       index = left -% 1
@@ -513,7 +513,7 @@ private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> ite
       if try slots.borrow(item, cells, index)
         drop(cells)
         left -%= 1
-        if reverse == 0
+        if !reverse
           front +%= 1
           select.eq(front, front, cap, 0, front)
         return
@@ -663,7 +663,7 @@ arithmetic wrapping
 
 # Walk a vacancy through an occupied run and return its final position in hole.
 private fn deque_shift_hole<T>(edit cells, edit hole, step, edit count, cap)
-  while count != 0
+  while count
     source = hole + step
     deque_wrap(source, cap) either
     slots.move(cells, source, cells, hole) -> moved, moved
@@ -822,7 +822,7 @@ fn deque_filter_close<T>(take scan) -> deq ! scan
   with move scan as cells head mask read write left
     cap = mask + 1
     guard read != write else done
-    while left != 0
+    while left
       slots.move(cells, read, cells, write) ?
       static for field in [read, write]
         field += 1
@@ -856,7 +856,7 @@ private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
   unpack(drain, ..)
   guard front == back -> empty, select_end
   select_end:
-  if reverse == 0
+  if !reverse
     pos = front
     goto take
   pos = back - 1
@@ -866,7 +866,7 @@ private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
   deque_wrap(pos, cap) -> pos_wrapped, pos_wrapped
   pos_wrapped:
   slots.take(cells, pos, item) else empty
-  if reverse == 0
+  if !reverse
     front += 1
     goto done
   back -= 1

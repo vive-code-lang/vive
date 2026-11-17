@@ -103,7 +103,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
     guard width >= 3, width <= 8 else literal
     utf8_str_short_edge(text, hay, .., at) -> matched, literal
     literal:
-    if reverse == 0
+    if !reverse
       invoke utf8_str_find(text, hay, pat, pattern, at) -> matched, tail
     invoke utf8_str_rfind(text, hay, pat, pattern, at) -> matched, tail
     matched:
@@ -126,7 +126,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
     tail:
     invoke utf8_str_len(text, hay, size) ?
     guard size == 0 else final
-    if reverse == 0
+    if !reverse
       guard kind == 0 -> final, exhausted
     guard kind == 1 else final
     guard state != 0

@@ -14,7 +14,7 @@ private fn packed_tail(src, at tail) -> value
   value = 0
   pos = at
   left = tail
-  while left != 0
+  while left
     bytes.load(b, src, pos) else invalid
     value <<%= 8
     value +%= b
@@ -44,7 +44,7 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
     owner.store(data, i, value) ?
     at +%= 8
     i +%= 1
-  if tail != 0
+  if tail
     packed_tail(part, .., last) ?
     owner.store(data, i, last) ?
   size = count
@@ -91,14 +91,14 @@ private fn write_packed_prefix: packed_prefix_signature
     write dest[edit pos] u64be(value)
     i +%= 1
   tail = size & 7
-  if tail != 0
+  if tail
     ref.load(value, data, i) ?
     repeat
       dest[pos] = (value >> 56)
       value <<%= 8
       pos +%= 1
       tail -%= 1
-    until tail == 0
+    until !tail
 
 fn packed_write(edit key, edit out:mutbytes, offset)
   size = packed_len(edit key)?
@@ -111,7 +111,7 @@ fn packed_write_prefix: packed_prefix_signature
 
 private fn packed_extent(val size) -> words
   whole = size >> 3
-  if (size & 7) == 0 return whole
+  if !(size & 7) return whole
   return whole + 1
 
 fn packed_zeroed(val size) -> key:PackedBytes
@@ -223,7 +223,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   left = count
   guard left != 0 else done
   offset = to & 7
-  if offset != 0
+  if offset
     step = 8 -% offset
     step = min(left, step)
     packed_prefix_word(source, from, limit, wire) else restore
@@ -263,7 +263,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
       carry = next
       write_slot +%= 1
       words -%= 1
-    until words == 0
+    until !words
     release:
     drop(src)
     left &= 7
@@ -307,7 +307,7 @@ fn packed_ascii_end(edit key, start limit) -> next
   lane +%= 1
   ref.load(other, data, lane) ?
   lanes = (lanes | other | value) & 0x8080808080808080
-  if lanes == 0
+  if !lanes
     at +%= 32
     goto scan
     single:
@@ -347,7 +347,7 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
     ref.load(y, b, i) ?
     guard x == y else different
     i +%= 1
-  if tail != 0
+  if tail
     ref.load(x, a, i) ?
     ref.load(y, b, i) ?
     shift = 8 -% tail
@@ -390,7 +390,7 @@ fn packed_bytes_hash(src) -> hash
     invoke fold_word(w, hash) ?
     at +%= 8
     i +%= 1
-  if tail != 0
+  if tail
     packed_tail(.., last) ?
     invoke fold_word(last, hash) ?
   invoke fold_word(n, hash) ?
@@ -417,7 +417,7 @@ fn packed_eq_bytes(edit key, edit src) -> equal
     guard resident == w else unequal
     at +%= 8
     i +%= 1
-  if tail != 0
+  if tail
     packed_tail(.., last) ?
     ref.load(resident, data, i) ?
     guard resident == last else unequal

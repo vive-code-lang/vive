@@ -106,7 +106,7 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   fail
 
 private fn octet_position(edit part, edit needle:u8, val reverse) -> at
-  if reverse == 0
+  if !reverse
     slice.find_byte(at, part, needle) ?
     return
   slice.rfind_byte(at, part, needle) ?
@@ -242,7 +242,7 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
   slice.read(value, part, i, u64be) ?
   high = value & 0x8080808080808080
   drop(value)
-  if high == 0
+  if !high
     i +%= 8
     goto scan
   clz(lane, high)
@@ -380,7 +380,7 @@ fn byte_vector_append_word(edit vec, val wire count)
       buffer.put(data, byte) else restore
       value <<%= 8
       remaining -%= 1
-    until remaining == 0
+    until !remaining
     pack(vec, data, cap)
   return
   restore:

@@ -73,13 +73,13 @@ private record BTreeSetCursor<K> inner:BTreeCursor<K,word>
 private record BTreeSetVisit<K> read entry:BTreeVisit<K,word>
 
 fn btree_set_cursor<K>(take set:BTreeSet<K>, reverse) -> cur ! set
-  if reverse == 0
+  if !reverse
     invoke btree_cursor_start(set.map, cur.inner) ?
     return
   invoke btree_cursor_last(set.map, cur.inner) ?
 
 fn btree_set_cursor_bound<K>(take set:BTreeSet<K>, edit query, exclusive reverse) -> cur ! set
-  if reverse == 0
+  if !reverse
     btree_cursor_seek(set.map, .., cur.inner) ?
     return
   btree_cursor_seek_back(set.map, .., cur.inner) ?
@@ -103,7 +103,7 @@ fn btree_set_get<K>(edit set, edit query:ref<K>) -> key
 
 private fn set_map_edge<K>(edit map:ref<BTreeMap<K,word>>, last) -> key:ref<K>@map
   let pair:ref<KeyValue<K,word>>
-  if last == 0
+  if !last
     invoke btree_first_key_value(map, pair) ?
     goto resident
   invoke btree_last_key_value(map, pair) ?
@@ -185,7 +185,7 @@ private fn set_iter_step<K>(edit set, edit iter, val reverse) -> key
   let inner:BTreeIter<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
   unpack(iter, inner)
-  if reverse == 0
+  if !reverse
     btree_iter_next(map, inner, pair) -> found, empty
   btree_iter_next_back(map, inner, pair) -> found, empty
   found:
@@ -392,7 +392,7 @@ private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right
 private fn set_side_open<K>(edit set, active) -> side
   let inner:BTreeReadCursor<K,word>@map
   map = &set.map
-  if active != 0
+  if active
     direction = 0
     invoke btree_read_start(map, direction, inner) ?
     goto ready

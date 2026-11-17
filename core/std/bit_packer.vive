@@ -56,7 +56,7 @@ fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes ! writer
     guard next <= size
     count = held +% 7 >> 3
     guard count <= (size -% next)
-    while count != 0
+    while count
       b = cache & 255
       bytes.store(dst, next, b) ?
       cache >>= 8

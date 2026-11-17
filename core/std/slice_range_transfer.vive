@@ -33,7 +33,7 @@ fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a, b, edit right:Vector<T
     put_right:
     compact.keep(rc, x) else put_right
     count -= 1
-  until count == 0
+  until !count
   compact_finish(lc, left) either
   compact_finish(rc, right) -> done, done
   done:
