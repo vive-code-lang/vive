@@ -82,6 +82,8 @@ def counts (g : Graph) : Except String Unit := do
   if resources.isEmpty then return
   let group := resources[0]!
   if g.units.size > 1 || !group.source.imports.isEmpty || group.resources.any (·.1.isPublic) then return ← opaqueOwners g site
+  if group.resources.size > 1 && !group.sums.any (mentionsOwner g group) then
+    entry.fail s "S_RESOURCE" "private phase count graphs require a resource-bearing outcome"
   unless localTransitionSums g group do
     entry.fail s "S_RESOURCE" "owner/count stored sums require private ordinary owner-first scalar arms"
   for f in group.functions do

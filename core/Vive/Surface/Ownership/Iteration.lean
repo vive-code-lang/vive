@@ -154,6 +154,7 @@ private def privateProvider (d : Decl) : Bool :=
     let some plan := plans[d.name.text]? | continue
     if let some fact := transfer? unit types resources d plan then
       transfers := transfers.insert d.name.text fact
+  unless !transfers.isEmpty do return {}
   return {resources, transfers}
 
 end Vive.Surface.Ownership.Iteration
