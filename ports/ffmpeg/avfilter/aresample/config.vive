@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg af_aresample, Copyright (c) 2011 Stefano Sabatini and Mina Nagy Zaki.
+places: word
+places state:mutbytes
+arithmetic wrapping
+
+private ambient sample_ratio f64.native_expr from_i32(x0) / from_i32(x1)
+extern c allocate ctx = vars_alloc
+extern c dispose ctx = vars_dispose
+extern c set_rate ctx rate = vars_rate
+extern c options ctx -> hz fmt = vars_options
+extern c formats job output kind fixed value -> code = vars_formats
+extern c layout_option job -> valid = vars_layout_option
+extern c layout job output fixed -> code = vars_layout
+extern c connect ctx -> code = vars_connect
+extern c downmix ctx -> present kind center surround center_ltrt surround_ltrt lfe = vars_downmix
+extern c mix ctx center surround lfe matrix = vars_mix
+extern c remove_link_downmix ctx = vars_remove_link_downmix
+extern c initialize ctx -> code = vars_swr_init
+extern c publish_config ctx = vars_publish_config
+
+fn ars_open ctx state no_pts oom -> code
+  state.u64le[8] = no_pts
+  allocate ctx else memory
+  return 0
+  memory:
+  return oom
+
+fn ars_close ctx
+  dispose ctx ?
+
+fn ars_formats ctx job requested none -> code
+  if requested
+    set_rate ctx requested ?
+  options ctx rate format ?
+  formats job 0 0 0 0 input_formats ?
+  if input_formats >> 63 return input_formats
+  formats job 0 1 0 0 input_rates ?
+  if input_rates >> 63 return input_rates
+  layout job 0 0 input_channels ?
+  if input_channels >> 63 return input_channels
+  fixed = rate != 0 && !(rate >> 63)
+  formats job 1 1 fixed rate output_rates ?
+  if output_rates >> 63 return output_rates
+  chosen = format != none
+  formats job 1 0 chosen format output_formats ?
+  if output_formats >> 63 return output_formats
+  layout_option job specified ?
+  layout job 1 specified result ?
+  return result
+
+fn ars_config ctx state in_rate out_rate ltrt dpl2 none dolby surround_ii -> code
+  connect ctx connected ?
+  if connected >> 63 return connected
+  downmix ctx present choice center surround left_total right_total lfe ?
+  if present
+    encoding = none
+    if choice == ltrt || choice == dpl2
+      center, surround = left_total, right_total
+      encoding = if choice == ltrt then dolby else surround_ii
+    mix ctx center surround lfe encoding ?
+    remove_link_downmix ctx ?
+  initialize ctx ok ?
+  if ok >> 63 return ok
+  publish_config ctx ?
+  let ratio:f64
+  invoke sample_ratio out_rate in_rate ratio ?
+  state.u64le[0] = ratio.bits
+  return 0
