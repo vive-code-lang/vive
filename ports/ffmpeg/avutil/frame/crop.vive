@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace frame
+
+extern c crop_box job -> width height left right top bottom = ff_vive_crop_box
+extern c crop_format job -> known opaque palette xs ys components = ff_vive_crop_format
+extern c crop_plane job i -> present stride = ff_vive_crop_plane
+extern c crop_component job j -> i step = ff_vive_crop_component
+extern c save_offset job i offset = ff_vive_crop_save
+extern c shift_plane job i = ff_vive_crop_shift
+extern c set_left job x = ff_vive_crop_left
+extern c commit_box job width height left top = ff_vive_crop_commit
+extern c crop_error kind -> code = ff_vive_f_error
+
+private fn trailing value -> count
+  if value == 0 return 2147483647
+  ctz count value
+
+private fn offsets job x y palette xs ys components maximum -> least planes
+  i = 0
+  low = 2147483647
+  loop:
+  present, stride = crop_plane(job, i)?
+  if present == 0 return low, i
+  if palette != 0
+    if i == 1
+      save_offset job i 0 ?
+      return low, 2
+  # A video pixel descriptor has at most four component planes.
+  guard i < 4
+  col, row = x, y
+  if i == 1
+    goto chroma
+  if i == 2
+    chroma:
+    col = x >> xs
+    row = y >> ys
+  j = 0
+  scan:
+  guard j < components
+  index, step = crop_component(job, j)?
+  if index != i
+    j += 1
+    goto scan
+  offset = (row * stride + col * step) & maximum
+  save_offset job i offset ?
+  bits = trailing(offset)?
+  low = min(low, bits)
+  i += 1
+  goto loop
+
+fn crop job unaligned maximum -> status
+  width, height, x, right, y, bottom = crop_box(job)?
+  guard width != 0, width < 0x8000000000000000, height != 0, height < 0x8000000000000000 else invalid
+  guard x < ((2147483647 - right) & maximum), y < ((2147483647 - bottom) & maximum) else range
+  wide = (x + right) & maximum
+  tall = (y + bottom) & maximum
+  guard wide < width, tall < height else range
+  known, opaque, palette, xs, ys, components = crop_format(job)?
+  guard known != 0 else bug
+  if opaque != 0
+    w, h = width - right, height - bottom
+    commit_box job w h x y ?
+    return 0
+  offsets job x y palette xs ys components maximum least planes else bug
+  if unaligned == 0
+    bits = trailing(x)?
+    guard least <= bits else bug
+    if least < 5
+      if x != 0
+        n = 5 + bits - least
+        x &= 0 - (1 << n)
+        set_left job x ?
+        drop(least)
+        drop(planes)
+        offsets job x y palette xs ys components maximum least planes else bug
+  i = 0
+  while i < planes
+    shift_plane job i ?
+    i += 1
+  w, h = width - x - right, height - y - bottom
+  commit_box job w h 0 0 ?
+  return 0
+  invalid:
+  status = crop_error(1)?
+  return
+  range:
+  status = crop_error(2)?
+  return
+  bug:
+  status = crop_error(3)?

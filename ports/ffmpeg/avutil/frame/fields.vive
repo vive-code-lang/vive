@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# These public AVFrame fields can be assigned directly at the C ABI. The
+# refcounted buffers, side-data dictionaries and channel maps need custody
+# operations and are handled separately by the Surface lifetime code.
+table frame_property_fields u8
+  "pict_type sample_aspect_ratio crop_top crop_bottom crop_left crop_right "
+  "pts duration repeat_pict sample_rate opaque pkt_dts time_base quality "
+  "best_effort_timestamp flags decode_error_flags color_primaries color_trc "
+  "colorspace color_range chroma_location alpha_mode"
+end
+
+table frame_shape_fields u8
+  "format width height nb_samples"
+end

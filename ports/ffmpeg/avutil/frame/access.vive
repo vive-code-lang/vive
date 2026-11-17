@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+namespace frame
+
+extern c view_shape f -> format width height samples channels = ff_vive_f_dimensions
+extern c sound_layout f -> valid = ff_vive_f_valid_layout
+extern c sound_planar f -> planar = ff_vive_f_planar
+extern c extended_view f i -> address = ff_vive_f_extended_view
+extern c fixed_view f i -> address = ff_vive_f_data_at
+extern c buffer_shape f -> fixed extra array = ff_vive_f_shape
+extern c buffer_at f i -> ref = ff_vive_f_buffer_at
+extern c extent ref -> start size = ff_vive_f_ref_extent
+extern c buffer_writable ref -> writable = ff_vive_f_buffer_writable
+extern c access_error kind -> code = ff_vive_f_error
+extern c hardware f -> ref = ff_vive_f_hardware
+extern c transfer_hardware dst src -> code = ff_vive_f_transfer_hw
+extern c image_planes f -> count = ff_vive_f_image_planes
+extern c image_copy dst src = ff_vive_f_image_copy
+extern c samples_copy dst src = ff_vive_f_samples_copy
+extern c layouts_compare dst src -> different = ff_vive_f_layout_compare
+extern c create_side_buffer size -> ref = ff_vive_f_create_side_buffer
+extern c append_side f kind ref -> item = ff_vive_f_append_side
+extern c side_by_kind f kind -> item = ff_vive_f_side_by_kind
+extern c remove_kind f kind = ff_vive_f_remove_kind
+extern c release_buffer ref = ff_vive_f_release
+
+fn copy_bytes src:bytes edit dst:mutbytes -> written
+  written = byte_copy(src, edit dst)?
+
+fn new_side_ref f kind ref -> value
+  value = append_side(f, kind, ref)?
+
+fn new_side f kind size -> value
+  ref = create_side_buffer(size)?
+  item = append_side(f, kind, ref)?
+  if item == 0
+    release_buffer ref ?
+  return item
+
+fn side f kind -> value
+  value = side_by_kind(f, kind)?
+
+fn remove_side f kind -> value
+  remove_kind f kind ?
+  return 0
+
+fn writable f -> value
+  first = buffer_at(f, 0)?
+  if first == 0 return 0
+  fixed, extra, array = buffer_shape(f)?
+  i = 0
+  result = 1
+  stop = fixed + extra
+  while i < stop
+    ref = buffer_at(f, i)?
+    if ref != 0
+      yes = buffer_writable(ref)?
+      result &= yes
+    i += 1
+  return result
+
+private fn contains ref address -> yes
+  start, size = extent(ref)?
+  if address < start return 0
+  if address >= (start + size) return 0
+  return 1
+
+fn plane_buffer f plane -> value
+  format, width, height, samples, channels = view_shape(f)?
+  planes = 4
+  if samples != 0
+    if channels == 0 return 0
+    planar = sound_planar(f)?
+    planes = 1
+    if planar != 0
+      if channels >= 0x8000000000000000 return 0
+      planes = channels
+  if plane >= planes return 0
+  address = extended_view(f, plane)?
+  if address == 0 return 0
+  fixed, extra, array = buffer_shape(f)?
+  i = 0
+  while i < fixed
+    ref = buffer_at(f, i)?
+    if ref == 0
+      goto extended
+    yes = contains(ref, address)?
+    if yes != 0 return ref
+    i += 1
+  extended:
+  i = fixed
+  stop = fixed + extra
+  while i < stop
+    ref = buffer_at(f, i)?
+    yes = contains(ref, address)?
+    if yes != 0 return ref
+    i += 1
+  return 0
+
+fn copy dst src -> status
+  fmt, w, h, n, ch = view_shape(dst)?
+  other, sw, sh, sn, sch = view_shape(src)?
+  guard fmt == other, fmt < 0x8000000000000000 else invalid
+  if w != 0
+    if h != 0
+      if w < 0x8000000000000000
+        if h < 0x8000000000000000
+          goto video
+  guard n != 0, n < 0x8000000000000000 else invalid
+  valid = sound_layout(dst)?
+  guard valid != 0, n == sn else invalid
+  cmp = layouts_compare(dst, src)?
+  guard cmp == 0 else invalid
+  planar = sound_planar(dst)?
+  planes = 1
+  if planar != 0
+    planes = ch
+  i = 0
+  while i < planes
+    a = extended_view(dst, i)?
+    b = extended_view(src, i)?
+    guard a != 0, b != 0 else invalid
+    i += 1
+  samples_copy dst src ?
+  return 0
+  video:
+  if sw < 0x8000000000000000
+    guard sw <= w else invalid
+  if sh < 0x8000000000000000
+    guard sh <= h else invalid
+  a = hardware(dst)?
+  b = hardware(src)?
+  if (a | b) != 0
+    status = transfer_hardware(dst, src)?
+    return
+  planes = image_planes(dst)?
+  i = 0
+  if planes < 0x8000000000000000
+    while i < planes
+      a = fixed_view(dst, i)?
+      b = fixed_view(src, i)?
+      guard a != 0, b != 0 else invalid
+      i += 1
+  image_copy dst src ?
+  return 0
+  invalid:
+  status = access_error(1)?
+
+extern c can_write f -> yes = ff_vive_f_can_write
+extern c copy_frame_shape dst src = ff_vive_f_copy_basic
+extern c copy_frame_layout dst src -> code = ff_vive_f_copy_layout
+extern c get_frame_buffer f -> code = ff_vive_f_get_buffer
+extern c get_hardware_buffer ctx f -> code = ff_vive_f_get_hw_buffer
+extern c copy_frame_pixels dst src -> code = ff_vive_f_copy_pixels
+extern c copy_frame_props dst src -> code = ff_vive_f_copy_props
+extern c discard_owned f = ff_vive_f_discard
+extern c ext_table f -> yes = ff_vive_f_external_data
+extern c move_image dst src = ff_vive_f_move_fields
+extern c fix_inline f = ff_vive_f_set_inline
+
+fn make_writable f temp -> status
+  yes = can_write(f)?
+  if yes != 0 return 0
+  copy_frame_shape temp f ?
+  code = copy_frame_layout(temp, f)?
+  if code != 0
+    goto discard
+  hw = hardware(f)?
+  if hw == 0
+    code = get_frame_buffer(temp)?
+  else
+    code = get_hardware_buffer(hw, temp)?
+  if code != 0
+    goto discard
+  code = copy_frame_pixels(temp, f)?
+  if code != 0
+    goto discard
+  code = copy_frame_props(temp, f)?
+  if code != 0
+    goto discard
+  discard_owned f ?
+  ext = ext_table(temp)?
+  move_image f temp ?
+  if ext == 0
+    fix_inline f ?
+  return 0
+  discard:
+  discard_owned temp ?
+  return code
