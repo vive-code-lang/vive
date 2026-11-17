@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Polyphase FIR bank construction from FFmpeg 8.1.1, Michael Niedermayer.
+import ../ambient.vive
+import window.vive
+
+places: word
+
+private ambient sine f64.sin
+extern c round_single bits -> integer = vswr_bank_near_f32
+extern c round_double bits -> integer = vswr_bank_near_f64
+
+private fn bank_encode format, value:f64 -> raw
+  let narrow:f32
+  bits = value.bits
+  if format == 9 return bits
+  if format == 7
+    n = round_double(bits)?
+    signed_key = n ^ 0x8000000000000000
+    if signed_key > 0x800000007fffffff return 0x7fffffff
+    if signed_key < 0x7fffffff80000000 return 0x80000000
+    return n & 0xffffffff
+  narrow = swr_f32_from_f64(value)?
+  bits = narrow.bits
+  if format == 8 return bits
+  n = round_single(bits)?
+  # av_clip_int16 takes a signed int. A zero normalization sum can make lrintf
+  # return a full-width exceptional value before that intermediate narrowing.
+  sext n n 32
+  signed_key = n ^ 0x8000000000000000
+  if signed_key > 0x8000000000007fff return 0x7fff
+  if signed_key < 0x7fffffffffff8000 return 0x8000
+  return n & 0xffff
+
+private fn bank_store dst:mutbytes pos unit big raw
+  if unit == 2
+    dst.u16(big)[pos] = raw
+    return
+  if unit == 4
+    dst.u32(big)[pos] = raw
+    return
+  if big
+    dst.u64be[pos] = raw
+    return
+  dst.u64le[pos] = raw
+
+private fn bank_coeff kind fused factor_bits sinbits, diff factor pi beta tap_den:f64 -> value:f64
+  let arg x sinc angle:f64
+  if kind == 0
+    arg = swr_f64_mul(diff, factor)?
+    value = bank_cubic(fused, arg)?
+    return
+  x = swr_f64_mul(pi, diff)?
+  x = swr_f64_mul(x, factor)?
+  arg_bits = x.bits
+  fp.from_bits sinc 0x3ff0000000000000
+  if (arg_bits & 0x7fffffffffffffff)
+    if factor_bits == 0x3ff0000000000000
+      fp.from_bits sinc sinbits
+    else
+      sinc = sine(x)?
+    sinc = swr_f64_div(sinc, x)?
+  if kind == 1
+    value = bank_blackman(fused, x, tap_den, sinc)?
+    return
+  angle = swr_f64_mul(tap_den, pi)?
+  value = bank_kaiser(fused, x, angle, beta, sinc)?
+
+# Each computed row is normalized by the same zero-phase sum. Even banks use
+# the reflected row in-place when the phase lies exactly at the midpoint.
+fn swr_bank_build edit bank tab sines:mutbytes factor_bits beta_bits taps stride phases count scale format unit big kind fused
+  let pi factor beta denom factor_taps pfrac ifloat sample angle norm coefficient scaled scale_f delta:f64
+  fp.from_bits pi 0x400921fb54442d18
+  fp.from_bits norm 0
+  fp.from_bits factor factor_bits
+  fp.from_bits beta beta_bits
+  denom = swr_f64_from_u32(phases)?
+  scale_f = swr_f64_from_u32(scale)?
+  ifloat = swr_f64_from_u32(taps)?
+  factor_taps = swr_f64_mul(factor, ifloat)?
+  center = (taps -% 1) >> 1
+  if factor_bits == 0x3ff0000000000000
+    for ph in 0..count
+      ifloat = swr_f64_from_u32(ph)?
+      angle = swr_f64_mul(pi, ifloat)?
+      angle = swr_f64_div(angle, denom)?
+      sample = sine(angle)?
+      source = sample.bits
+      if !(center & 1)
+        source ^= 0x8000000000000000
+      sines.u64le[ph <<% 3] = source
+  for ph in 0..count
+    ifloat = swr_f64_from_u32(ph)?
+    pfrac = swr_f64_div(ifloat, denom)?
+    sinbits = 0
+    if factor_bits == 0x3ff0000000000000
+      sinbits = sines.u64le[ph <<% 3]
+    for i in 0..taps
+      signed_i = i -% center
+      ifloat = swr_f64_from_i32(signed_i)?
+      delta = swr_f64_sub(ifloat, pfrac)?
+      coefficient = bank_coeff(kind, fused, factor_bits, sinbits, delta, factor, pi, beta, factor_taps)?
+      bits = coefficient.bits
+      tab.u64le[i <<% 3] = bits
+      if !ph
+        norm = swr_f64_add(norm, coefficient)?
+      sinbits ^= 0x8000000000000000
+    row = ph *% stride *% unit
+    for i in 0..taps
+      raw = tab.u64le[i <<% 3]
+      fp.from_bits sample raw
+      scaled = swr_f64_mul(sample, scale_f)?
+      scaled = swr_f64_div(scaled, norm)?
+      value = bank_encode(format, scaled)?
+      bank_store(bank, row +% i *% unit, unit, big, value)?
+    if !(phases & 1)
+      mirror = (phases -% ph) *% stride *% unit
+      for i in 0..taps
+        src = row +% i *% unit
+        dst = mirror +% (taps -% 1 -% i) *% unit
+        for byte in 0..unit
+          octet = bank[src +% byte]
+          bank[dst +% byte] = octet
+  # The last interpolating phase is the first row rotated by one element.
+  final = phases *% stride *% unit
+  for i in 0..stride
+    source = (i +% stride -% 1) % stride
+    for byte in 0..unit
+      raw = bank[source *% unit +% byte]
+      bank[final +% i *% unit +% byte] = raw
