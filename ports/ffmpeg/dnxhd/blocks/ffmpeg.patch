@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-dnxhd-blocks use checked VC-3 block geometry [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_dnxhd_blocks
+     libgme
+@@ -7276,2 +7278,4 @@
+ fi
++enabled libvive_dnxhd_blocks && { require libvive_dnxhd_blocks dnxhd_blocks_vive.h vive_dnxhd_component -lvive_dnxhd_blocks;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_dnxhd_blocks_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+--- a/libavcodec/dnxhdenc.c
++++ b/libavcodec/dnxhdenc.c
+@@ -80,2 +80,5 @@
+ 
++#if CONFIG_LIBVIVE_DNXHD_BLOCKS
++#include <dnxhd_blocks_adapter.h>
++#else
+ static void dnxhd_8bit_get_pixels_8x4_sym(int16_t *restrict block,
+@@ -117,2 +120,4 @@
+ }
++
++#endif
+ 
+@@ -673,2 +678,3 @@
+ 
++#if !CONFIG_LIBVIVE_DNXHD_BLOCKS
+ static av_always_inline
+@@ -815,2 +821,4 @@
+ 
++#endif
++
+ static int dnxhd_calc_bits_thread(AVCodecContext *avctx, void *arg,
+@@ -1365,3 +1373,3 @@
+ {
+-#if ARCH_X86 && HAVE_X86ASM
++#if ARCH_X86 && HAVE_X86ASM && !CONFIG_LIBVIVE_DNXHD_BLOCKS
+     ff_dnxhdenc_init_x86(ctx);
