@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.267 / contract 279.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5aea28fa3f8ffd33d186d213790f4dc7e217db1b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.268 / contract 280.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3856,6 +3856,87 @@ setup; no compiler or oracle change is involved. That adoption has no separate
 native-runtime credit. Corrected full2874 passes at `d127a8aee` with tools `bd085` in 462.163 unittest seconds; HEAD remains stable.
 General native correctness, physical resource behavior, performance and
 whole-task cost are not claimed.
+
+
+<a id="s-owner-015"></a>
+**S-OWNER-015 — Direct stored transitions inside an iteration.** Within the
+S-OWNER-013 outermost body, a full match MAY consume the one currently live
+ordinary owner through a checked stored-result provider. The enclosing function
+MUST have only scalar value inputs and an S-OWNER-014-compatible return type.
+Its loop-entry custody MUST be empty. The current duty MUST be one nonretained
+named owner of the standalone private finalized resource, without a pending
+policy, operand temporary or another live owner.
+
+The call MUST resolve to one private provider/signature declaration whose
+prepared provider plan actually has a stored result. The Pipeline supplies that
+checked identity; source spelling, preliminary count shapes and the existence
+of some other mapped provider cannot grant this authority. The first formal
+MUST take the exact resource, with an actual naming the original live binding.
+Other formals MUST be scalar value inputs. The checked expression and signature
+MUST have the same result and exact arity. The named result MUST be a private
+actual mapped sum. Every arm MUST contain that same resource FIRST, followed by
+at most one scalar. Empty, other-family, scalar-first, record and nested-owning
+arms remain outside this profile.
+
+```vive
+sum Step { Data(Reader,Byte), End(Reader), Fault(Reader,Code) }
+step_reader(take reader:Reader,kind:Kind)->Step = iteration_step;
+```
+
+Argument evaluation precedes transfer. A guard trap during scalar arguments
+settles the original duty. After transfer, the old name is unavailable. The
+stored carrier remains opaque until selected destructuring; its owner field is
+tracked before any following scalar refinement. A selected invalid scalar
+settles that returned duty. Every ordinary branch MUST explicitly consume its
+selected owner before leaving the match arm or taking a loop back, break,
+continue or return edge. A consuming terminal error does not restore the owner.
+Represented operation errors remain distinct from a physical provider refusal
+without a result. This profile adds no implicit normal-exit finalization.
+
+Count preflight recognizes only private same-family owner-first scalar-tail sum
+shapes; this is declaration eligibility, not permission to call a provider. The
+exact historical unused `Carried` declaration therefore gains separate admission,
+while its frozen R1 refusal forecast remains intact. A Source relay, ordinary
+split provider, stored binding, constructor, nested operand, unpack, using scope,
+header, nested-loop body, public/imported family, incoming or loop-carried owner
+receives no new permission. Core's existing stored variant, call, selected match
+and vacancy checks are unchanged; no IR, ABI, native owning entry, grant or proof
+is introduced.
+
+The [independent packet](../tests/resources/iteration-local-transitions/CONTRACT.md)
+was frozen at `5aea28fa3`. Old tools `6bcb48a289` actually admit the unrolled form
+and refuse count/while before implementation. Tools `46f96b69b` build successfully
+in 58.792 seconds. First focused87 fails only on the old unused-sum assertion;
+the separate [adoption](../tests/resources/iteration-local-transitions/ADOPTION.json)
+preserves frozen source/JSON and checks exact Source/API/both-Core admission.
+Corrected88 passes at `cfee87803` in 8.915 unittest seconds. Its runtime passes
+197 expected statuses (193 zero/four missing-trust refusals1), 32 Reference and
+64 native observations over count/unrolled, both call modes and O0/O2. Six initial
+contexts and two additive malformed callback contexts retain literal full result,
+sentinel, canary and actor expectations. The actor actually emits and logs
+success256/refusal64; pure Reference observes publication/held0 only. Eight native
+executables were retired (149544 logical/180224 allocated bytes). An earlier
+receiver invocation failed exact-pin preflight before any target; it is not a
+semantic runtime failure or a passed history.
+
+The separate [split-provider discriminator](../tests/resources/iteration-local-transitions/SPLIT-DISCRIMINATOR.json)
+at `0833dc8d7` passes with the 89-method gate (9.293 unittest seconds). Its
+unrolled positive checks the actual ordinary split plan has no stored slot and
+no mapped Step carrier, then checks Core in both call modes. Count and while
+refuse at the loop match. This is Source/Core authority evidence, not another
+native cohort.
+
+A second [producer discriminator](../tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json)
+at `cb9ef9315` passes the 90-method gate in 9.404 unittest seconds. Another
+unused provider supplies an actual stored mapping for the same Step type, while
+the active split provider has no stored slot. Its unrolled form and both Core
+modes admit; count and while still refuse. Type-wide mapping therefore supplies
+no permission to the different active producer. Neither discriminator adds a
+native runtime history.
+
+While has Source/API/Core admission only. The last full2874 predates this slice;
+there is no new full-suite, physical I/O, general native-correctness, termination,
+performance or complete task-cost claim.
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing

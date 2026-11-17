@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+  "reviewed_commit": "98fc3a415b40ec241448c22cdfb62fbd32ce48f7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2599,5 +2599,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed dff9 native Region Plan/Emit and WorkerBody dispatch: explicit region policy, geometry preflight/structured rank checks/original-worker fallback with unchanged IR/ABI/grants/proof. Merged6bcb build0, subsequent GCC region/default+off-contract and ambient0, affected20 pass0 at5aea; old full/conformance pins remain separate"
+  "review_reason": "Reviewed S015 Counts preliminary private owner-first shape deferral, Pipeline actual stored-provider identity projection and Ownership exact private prototype/result/original named take-duty eligibility. Existing lowering/IR/ABI and S013 entry/body/settlement remain; tools46f96,88focus/runtime197expected32Reference64native atcfee and separate0833/cb9 authority89/90 pass. Full2874 remains pre-slice; preserve failures/adoptions and nominal/finalizer origins"
 }

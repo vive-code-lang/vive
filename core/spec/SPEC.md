@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.267 / contract 279.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5aea28fa3f8ffd33d186d213790f4dc7e217db1b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.268 / contract 280.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -636,6 +636,25 @@ Corrected full2874 passes at `d127a8aee` with tools `bd085` in 462.163 unittest
 seconds (465.678 supervised seconds); finite actor agreement is
 not general native correctness or external-resource safety.
 [Surface scalar-report rule](../../surface/spec/SPEC.md#s-owner-014).
+
+Surface [S-OWNER-015](../../surface/spec/SPEC.md#s-owner-015) composes a direct
+checked stored-provider transition inside an outermost iteration body. One
+original named ordinary owner is taken; every selected private arm returns the
+same nominal owner first plus at most one scalar, which must be explicitly
+settled before each ordinary edge. Pipeline projects actual prepared stored-plan
+identities; preliminary count syntax, a split provider or a Source relay grants
+no stored transition authority. Arguments retain the original duty until call
+transfer; selected scalar refinement follows tracking of the returned owner.
+Core uses the existing calls, stored variant/match and cyclic vacancy admission;
+no IR, ABI, grant, native owning entry, disposal policy or theorem changes.
+Tools46f96 build0, corrected88 atcfee, separate89 at0833 and exact-producer90
+atcb9 pass; runtimecfee
+passes197 expected statuses,32 Reference/64native with two real malformed
+callback stimuli among eight contexts. Reference observes pure publication/held0;
+native checks full finite handle/event/count/frame/sentinels. While Source/Core
+only; the earlier full2874 predates this slice. Original unused-sum forecast and
+first failed assertion, exact-pin preflight failure and later checks stay distinct.
+No physical I/O, termination, performance, complete task-cost or native proof follows.
 
 Every allocation identity in the modeled history has one live holder or a release receipt. Calls, saved caller frames, running children and returned children all participate in that accounting. A move transfers identity; copying a descriptor does not mint ownership. The System executable boundary rejects either return with a live heap owner.
 

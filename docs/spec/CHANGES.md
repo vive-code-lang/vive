@@ -1,5 +1,23 @@
 # Specification changes
 
+## Draft 268 / contract 280 — checked iteration-local stored transitions
+
+S-OWNER-015 adds only direct full matches of actual checked stored providers,
+consuming one original named ordinary owner and returning that same nominal first
+in every private arm, plus at most one scalar. Preliminary count shape admission
+is separate from typed provider authority. Arguments and selected payload guards
+retain their existing cleanup timing; every ordinary edge explicitly settles.
+No Core IR/ABI/grant/proof or normal-exit finalization change.
+
+Frozen5aea baseline0/2/2, tools46f96 build0, corrected88 and197expected-status
+runtime atcfee pass (32Reference/64native, eight finite contexts including real
+Byte256/Code64 callbacks). Separate0833 split-provider discriminator passes89
+focused methods; the later cb9 exact-producer discriminator passes90 with another
+provider mapping the same Step. Unchanged old unused-sum JSON and its additive admission remain
+distinct from original87failure. A receiver exact-pin preflight mistake failed
+before targets. While Source/Core only; last full2874 predates this slice. No
+physical-I/O, termination, performance, whole-agent or native-theorem claim.
+
 ## Draft 267 / contract 279 — bounded native floating regions
 
 VC-013 records the new qualified route for explicit region-policy floating
@@ -4743,3 +4761,5 @@ Interface review at `60c8cdd4414224be45f11816b62b74755ee983fc`: Reviewed 906670 
 Interface review at `656f99cc947bf87b48d4ab44b83a1f7c376206fe`: Reviewed S-OWNER-014 exact canonical sum and every-arm scalar publication predicate; S013 custody/body/family gates and existing Core lowering/ABI unchanged; corrected focused79, runtime148 expected/24Reference48native and corrected full2874 retain distinct source pins and first failures
 
 Interface review at `5aea28fa3f8ffd33d186d213790f4dc7e217db1b`: Reviewed dff9 native Region Plan/Emit and WorkerBody dispatch: explicit region policy, geometry preflight/structured rank checks/original-worker fallback with unchanged IR/ABI/grants/proof. Merged6bcb build0, subsequent GCC region/default+off-contract and ambient0, affected20 pass0 at5aea; old full/conformance pins remain separate
+
+Interface review at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`: Reviewed S015 Counts preliminary private owner-first shape deferral, Pipeline actual stored-provider identity projection and Ownership exact private prototype/result/original named take-duty eligibility. Existing lowering/IR/ABI and S013 entry/body/settlement remain; tools46f96,88focus/runtime197expected32Reference64native atcfee and separate0833/cb9 authority89/90 pass. Full2874 remains pre-slice; preserve failures/adoptions and nominal/finalizer origins

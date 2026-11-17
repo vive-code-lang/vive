@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+  "reviewed_core_revision": "98fc3a415b40ec241448c22cdfb62fbd32ce48f7",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
   "milestones": [
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.267",
-    "contract_revision": 279,
+    "edition": "0.1-draft.268",
+    "contract_revision": 280,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+    "reviewed_core_revision": "98fc3a415b40ec241448c22cdfb62fbd32ce48f7",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-OWNER-014 named all-scalar loop reports qualify through focused79, 24Reference/48native and corrected full2874; next bounded consuming same-family transition intake.",
+    "status": "S-OWNER-015 same-family stored loop transitions: build, corrected88,32Reference/64native and separate exact-producer90 pass; paired D268/evidence publication pending.",
     "current_Core": {
-      "source_revision": "bd085b1ca40c81b4933780f2207b4f03aa29bcd9",
-      "build": "Fresh all five tools0/34.28315754799405s; exact known sum/every-arm scalar output eligibility only.",
-      "limits": "No Core IR/ABI, family/body/custody or native owning-entry widening; full/runtime pins remain separate.",
-      "evidence": "docs/research/results/iteration-local-outcomes-linux-20261117.json"
+      "source_revision": "46f96b69b9016301c4bc74990a3747891c9350e6",
+      "build": "Fresh all five tools0/58.792036982s stable46f96.",
+      "limits": "S015 exact actual stored-producer/name/type/custody selection plus preliminary private owner-first count shapes; no lowering/IR/ABI change. Lastfull2874 pre-S015.",
+      "evidence": "docs/research/results/iteration-local-transitions-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -689,9 +689,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Freeze independent same-family consuming-transition loop controls after exact Counts/Ownership/provider mapping review; preserve direct acquisition and original resource restrictions.",
-      "design_intake": "surface/STATE.md",
-      "constraints": "No blanket stored-sum/copyability exemption. Exact consumed original owner, checked provider mapping, selected same-family owner, explicit terminal settlement before every loop edge; records/multifamily/imported/pending/carried-owner expansions separate."
+      "task": "Freeze bounded private phase-loop common checked-transfer facts for split and stored providers, exact resource/finalizer origins and fresh multiinstance writer observer before implementation.",
+      "design_intake": "surface/PLAN.md",
+      "constraints": "No nominal equivalence or new family syntax inferred from physical layouts. One current duty, empty loop-entry, explicit settlement. No helper/storage/header/nested/import/public/pending/carried-owner widening."
     },
     "retention": {
       "verified": [
@@ -1428,6 +1428,37 @@
       "affected_methods": 20,
       "affected_actual_exit": 0,
       "scope": "Explicit .region-policy loop path only, structured preflight/fallback and existing ABI; no local Clang-region/hardware/performance/proof. Earlier full/conformance predate this integration."
+    },
+    "iteration_local_stored_transitions": {
+      "rule": "S-OWNER-015",
+      "edition": "0.1-draft.268",
+      "contract_revision": 280,
+      "packet": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+      "tools": "46f96b69b9016301c4bc74990a3747891c9350e6",
+      "runtime_revision": "cfee87803ce3343b72f614e8d5adfc930fad12eb",
+      "adoption_revision": "48352408d63a85fb8ddfbc51cf01918586d339ec",
+      "focused": 88,
+      "focused_actual_exit": 0,
+      "split_authority_revision": "0833dc8d7b6faaa7dae359aa5129088c3744e7a7",
+      "split_focused": 89,
+      "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd",
+      "producer_focused": 90,
+      "producer_actual_exit": 0,
+      "Reference": 32,
+      "native": 64,
+      "commands": 197,
+      "expected_exits": {
+        "0": 193,
+        "1": 4
+      },
+      "contexts": 8,
+      "initial_contexts": 6,
+      "real_fault_contexts": 2,
+      "retired_executables": 8,
+      "retired_logical_bytes": 149544,
+      "retired_allocated_bytes": 180224,
+      "evidence": "docs/research/results/iteration-local-transitions-linux-20261117.json",
+      "limits": "Count/unrolled runtime; whileSourceAPI/Core-only. Refpurepubheld0, nativefullframe/sentinels/canaries/finiteactorJSON with actual256/64. First87unusedsumfailure and badpinpreflight1retained. Separate89/90sourceauthoritycontrols notnewruntime. Lastfull2874 pre-slice; no realresource/nativeproof/termination/performance/whole-task claim."
     }
   },
   "history": {
