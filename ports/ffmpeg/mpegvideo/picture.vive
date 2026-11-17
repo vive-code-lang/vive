@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG picture discard levels used by the packet and residual decoders.
+places: word
+arithmetic wrapping
+
+fn mpv_skip_picture level picture -> skip
+  if level >> 63 return 0
+  return (level >= 8 && picture == 3) || (level >= 32 && picture != 1) || level >= 48

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Four half-pel candidates are selected from the full-pixel neighborhood.
+import metric.vive
+places: word
+places penalty scores:bytes
+places state:mutbytes
+arithmetic wrapping
+
+fn me_half job penalty scores state mode mx my px py factor full_factor big
+  index = 8*my+mx
+  t,l = sub_score(scores,index-8,big)?,sub_score(scores,index-1,big)?
+  r,b = sub_score(scores,index+1,big)?,sub_score(scores,index+8,big)?
+  x,y = 2*mx,2*my
+  if mode == 2
+    t += sub_rate(penalty,x,y-2,px,py,full_factor)?
+    l += sub_rate(penalty,x-2,y,px,py,full_factor)?
+    r += sub_rate(penalty,x+2,y,px,py,full_factor)?
+    b += sub_rate(penalty,x,y+2,px,py,full_factor)?
+  # The SAD-only path indexes the penalty table with the positive predictor.
+  pred_x = if mode == 1 then 0-px else px
+  pred_y = if mode == 1 then 0-py else py
+  above = sub_cost(t)? <= sub_cost(b)?
+  left = sub_cost(l)? <= sub_cost(r)?
+  side = if left then 0-1 else 1
+  near = if left then l else r
+  far = if left then r else l
+  if above
+    sub_visit(job,penalty,state,mode,x,y-1,pred_x,pred_y,factor)?
+    sub_visit(job,penalty,state,mode,x+side,y-1,pred_x,pred_y,factor)?
+    if sub_cost(t+far)? <= sub_cost(b+near)?
+      sub_visit(job,penalty,state,mode,x-side,y-1,pred_x,pred_y,factor)?
+    else
+      sub_visit(job,penalty,state,mode,x+side,y+1,pred_x,pred_y,factor)?
+    sub_visit(job,penalty,state,mode,x+side,y,pred_x,pred_y,factor)?
+  else
+    if sub_cost(t+near)? <= sub_cost(b+far)?
+      sub_visit(job,penalty,state,mode,x+side,y-1,pred_x,pred_y,factor)?
+    else
+      sub_visit(job,penalty,state,mode,x-side,y+1,pred_x,pred_y,factor)?
+    sub_visit(job,penalty,state,mode,x+side,y,pred_x,pred_y,factor)?
+    sub_visit(job,penalty,state,mode,x+side,y+1,pred_x,pred_y,factor)?
+    sub_visit(job,penalty,state,mode,x,y+1,pred_x,pred_y,factor)?

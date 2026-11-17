@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-mpv-me-parts use Surface field and four-vector motion search [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2088,4 +2089,5 @@
+     libspeex
+     libsrt
++    libvive_mpv_me_parts
+     libssh
+     libsvtav1
+@@ -7372,4 +7374,6 @@
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
++enabled libvive_mpv_me_parts && { require libvive_mpv_me_parts vive_mpv_me_parts.h vive_mpv_me_part_finish -lvive_mpv_me_parts;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpv_me_parts_extralibs"; }
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/libavcodec/motion_est.c
++++ b/libavcodec/motion_est.c
+@@ -579,4 +579,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MPV_ME_PARTS
++#include <mpv_me_parts_adapter.h>
++#else
+ static inline void init_mv4_ref(MotionEstContext *c){
+     const int stride= c->stride;
+@@ -864,4 +867,6 @@
+     }
+ }
++
++#endif
+ 
+ static inline int get_penalty_factor(int lambda, int lambda2, int type){

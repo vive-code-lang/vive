@@ -1,0 +1,69 @@
+--- a/configure
++++ b/configure
+@@ -277,6 +277,7 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-mpv-search use Surface MPEG motion estimation [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2084,6 +2085,7 @@
+     libshine
+     libsmbclient
+     libsnappy
++    libvive_mpv_search
+     libsoxr
+     libspeex
+     libsrt
+@@ -7370,6 +7372,8 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_mpv_search && { require libvive_mpv_search vive_mpv_search.h vive_mpv_me_limits -lvive_mpv_search;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpv_search_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/libavcodec/motion_est_template.c
++++ b/libavcodec/motion_est_template.c
+@@ -358,6 +358,9 @@
+ }
+ 
+ 
++#if CONFIG_LIBVIVE_MPV_SEARCH
++#include <mpv_search_adapter.h>
++#else
+ #define CHECK_MV(x,y)\
+ {\
+     const unsigned key = ((unsigned)(y)<<ME_MAP_MV_BITS) + (x) + map_generation;\
+@@ -1046,3 +1049,4 @@
+ 
+     return dmin;
+ }
++#endif
+--- a/libavcodec/motion_est.c
++++ b/libavcodec/motion_est.c
+@@ -545,6 +545,14 @@
+ static inline void get_limits(MPVEncContext *const s, int x, int y, int bframe)
+ {
+     MotionEstContext *const c = &s->me;
++#if CONFIG_LIBVIVE_MPV_SEARCH
++    uint64_t xmin, xmax, ymin, ymax;
++    av_assert0(vive_mpv_me_limits(x, y, s->c.width, s->c.height, s->c.mb_width, s->c.mb_height,
++               c->unrestricted_mv, !(av_builtin_constant_p(bframe) && bframe) && s->c.out_format == FMT_H261,
++               c->avctx->me_range, MAX_MV, !!(c->flags & FLAG_QPEL), &xmin, &xmax, &ymin, &ymax));
++    c->xmin = xmin; c->xmax = xmax;
++    c->ymin = ymin; c->ymax = ymax;
++#else
+     int range= c->avctx->me_range >> (1 + !!(c->flags&FLAG_QPEL));
+     int max_range = MAX_MV >> (1 + !!(c->flags&FLAG_QPEL));
+ /*
+@@ -576,6 +584,7 @@
+         c->ymin = FFMAX(c->ymin,-range);
+         c->ymax = FFMIN(c->ymax, range);
+     }
++#endif
+ }
+ 
+ static inline void init_mv4_ref(MotionEstContext *c){

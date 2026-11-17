@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fractional sample coordinates and edge selection for the MPEG video family.
+places: word
+arithmetic wrapping
+
+# C division truncates toward zero. Signed shifts in MPEG syntax floor.
+fn mpv_trunc_pow2 x bits -> q
+  add = ((1 << bits) - 1) * (x >> 63)
+  return sar(x + add, bits, 32)
+
+private fn outside value edge fraction footprint -> emulated
+  if value >> 63 return 1
+  return edge <= fraction + footprint || value >= edge - fraction - footprint
+
+private fn clipped value lower upper -> result
+  sign = 0x8000000000000000
+  if (value ^ sign) < (lower ^ sign) return lower
+  if (value ^ sign) > (upper ^ sign) return upper
+  return value
+
+# Eight-pixel luma tiles use half- or quarter-pel phases. At the last
+# column or row, the corresponding fractional component is discarded.
+fn mpv_eight_pel x y vx vy width height hedge vedge shift -> sx sy sample emulate
+  mask = (1 << shift) - 1
+  dx = vx & mask
+  dy = vy & mask
+  left = clipped(x + sar(vx, shift, 32), 0xfffffffffffffff0, width)?
+  top = clipped(y + sar(vy, shift, 32), 0xfffffffffffffff0, height)?
+  edge = outside(left, hedge, dx, 7)? || outside(top, vedge, dy, 7)?
+  if left == width
+    dx = 0
+  if top == height
+    dy = 0
+  return left, top, (dy << shift) | dx, edge
+
+private fn quarter_chroma v field vertical bugs -> half
+  q = mpv_trunc_pow2(v, 1)?
+  if field
+    if vertical
+      q = sar(v, 1, 32)
+  else if bugs & 256
+    q = sar(v, 1, 32) + ((0x8c >> (v & 7)) & 1)
+  else if bugs & 64
+    q = sar(v, 1, 32) | (v & 1)
+  return sar(q, 1, 32) | (q & 1)
+
+# The plane pointers may begin in frame padding. Signed coordinates are
+# computed here, while the host binds the selected AVFrame storage.
+fn mpv_motion_geometry state:mutbytes mbx mby vx vy field half16 h quarter family cx cy bugs hedge vedge reject -> edge
+  shift = 1 + quarter
+  mask = (1 << shift) - 1
+  partial = field | half16
+  sx = (mbx << 4) + sar(vx, shift, 32)
+  sy = (mby << (4 - partial)) + sar(vy, shift, 32)
+  dx, dy = vx & mask, vy & mask
+  phase = (dy << shift) | dx
+  ux, uy, uvphase = sx, sy, phase
+  if quarter
+    mx = quarter_chroma(vx, field, 0, bugs)?
+    my = quarter_chroma(vy, field, 1, bugs)?
+    uvphase = (mx & 1) | ((my & 1) << 1)
+    ux = (mbx << 3) + sar(mx, 1, 32)
+    uy = (mby << (3 - field)) + sar(my, 1, 32)
+  else if family == 2
+    if (bugs & 2048) && field
+      mx = sar(vx, 1, 32) | (vx & 1)
+      my = sar(vy, 1, 32)
+      uvphase = (mx & 1) | ((my & 1) << 1)
+      ux = (mbx << 3) + sar(mx, 1, 32)
+      uy = (mby << (3 - partial)) + sar(my, 1, 32)
+    else
+      uvphase |= (vy & 2) | ((vx & 2) >> 1)
+      ux, uy = sar(sx, 1, 32), sar(sy, 1, 32)
+  else if family == 1
+    uvphase = 0
+    ux = (mbx << 3) + mpv_trunc_pow2(vx, 2)?
+    uy = (mby << 3) + mpv_trunc_pow2(vy, 2)?
+  else if cy || cx
+    mx = mpv_trunc_pow2(vx, 1)?
+    uvphase = ((vy & 1) << 1) | (mx & 1)
+    ux = (mbx << 3) + sar(mx, 1, 32)
+    if cy
+      my = mpv_trunc_pow2(vy, 1)?
+      uvphase = ((my & 1) << 1) | (mx & 1)
+      uy = (mby << (3 - partial)) + sar(my, 1, 32)
+  action = 0
+  if outside(sx, hedge, dx, 15)? || outside(sy, vedge >> field, dy, h - 1)?
+    action = 1 + (quarter == 0 && reject != 0)
+  write state[0] u64le(sx, sy, ux, uy, phase, uvphase)
+  return action
+
+fn mpv_prefetch vx vy x y luma chroma quarter -> luma_at chroma_at
+  shift = 1 + quarter
+  mx = sar(vx, shift, 32) + (x << 4) + 8
+  my = sar(vy, shift, 32) + (y << 4)
+  return mx + (my + ((x & 3) << 2)) * luma + 64, sar(mx, 1, 32) + (sar(my, 1, 32) + (x & 7)) * chroma + 64
+
+# H.263 rounds the sum of four luma vectors before chroma interpolation.
+fn mpv_round_chroma v -> rounded
+  return sar(v, 3, 32) + ((0xc0f8 >> (v & 15)) & 1)
+
+fn mpv_chroma_four x y vx vy width height hedge vedge -> sx sy sample emulate
+  mx = mpv_round_chroma(vx)?
+  my = mpv_round_chroma(vy)?
+  dx, dy = mx & 1, my & 1
+  w, h = width >> 1, height >> 1
+  left = clipped((x << 3) + sar(mx, 1, 32), 0xfffffffffffffff8, w)?
+  top = clipped((y << 3) + sar(my, 1, 32), 0xfffffffffffffff8, h)?
+  if left == w
+    dx = 0
+  if top == h
+    dy = 0
+  edge = outside(left, hedge >> 1, dx, 7)? || outside(top, vedge >> 1, dy, 7)?
+  return left, top, dx | (dy << 1), edge
+
+fn mpv_eight_tiles vectors:bytes tiles:mutbytes dir quarter x y width height hedge vedge stride big -> xsum ysum
+  mx, my = 0, 0
+  for i in 0..4
+    loc = dir * 32 + i * 8
+    vx = sext(vectors.u32(big)[loc]?, 32)
+    vy = sext(vectors.u32(big)[loc + 4]?, 32)
+    dx, dy = (i & 1) << 3, (i >> 1) << 3
+    sx, sy, phase, edge = mpv_eight_pel((x << 4) + dx, (y << 4) + dy, vx, vy, width, height, hedge, vedge, 1 + quarter)?
+    at = i * 40
+    write tiles[at] u64le(sx, sy, phase, edge, dy * stride + dx)
+    if quarter
+      mx += mpv_trunc_pow2(vx, 1)?
+      my += mpv_trunc_pow2(vy, 1)?
+    else
+      mx += vx
+      my += vy
+  return mx, my
