@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Cepstral FIR phase conversion, (c) 2008-2009 Rob Sykes and (c) 2017 Paul B Mahol.
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape transform edit data:mutbytes host inverse = vsinc_transform
+extern c atan_pair y x -> value = vsinc_atan2f
+extern c log_bits bits -> value = vsinc_magnitude_log
+extern c sqrt_bits bits -> value = vsinc_sqrtf
+extern c exp_bits bits -> value = vsinc_expf
+extern c wide_exp_bits bits -> value = vsinc_exp
+extern c trig_pair radians -> sine cosine = vsinc_sincosf
+
+private ambient magnitude2 f32.native_expr x0 * x0 + x1 * x1
+private ambient phase_mix f32.native_expr x0 * x1 + (bits(0x3f800000) - x2) * (x3 + x4) - x4
+private ambient left_extent f32.native_expr (bits(0x3f7f3b64) - (bits(0x40000000) - x0) * bits(0x3e6147ae)) * x1 + bits(0x3f000000)
+private ambient right_extent f32.native_expr (bits(0x3f7f3b64) + (bits(0) - x0) * bits(0x3e6147ae)) * x1 + bits(0x3f000000)
+private ambient peak_limit f64.native_expr x0 / bits(0x400921fb54442d18) + bits(0x3fe0000000000000)
+private ambient truncate f32.trunc_i32
+private ambient truncate64 f64.trunc_i32
+private ambient widen f64.from_f32
+private ambient less f32.lt
+private ambient greater f32.gt
+
+private fn unwrap delta detect:f32 -> adjust:f32
+  let below above, threshold scale negative:f32
+  fp.from_bits scale 0x3f333333 ?
+  threshold = detect * scale
+  negative = -threshold
+  invoke less delta negative below ?
+  if below
+    adjust = detect
+    return
+  invoke greater delta threshold above ?
+  if above
+    adjust = -detect
+    return
+  fp.from_bits adjust 0 ?
+
+private fn log_spectrum edit work wraps:mutbytes size big
+  let previous2 previous1 sum2 sum1 two_pi pi angle delta change x y mag:f32
+  static for initial in [previous2, previous1, sum2, sum1]
+    fp.from_bits initial 0 ?
+  fp.from_bits pi 0x40490fdb ?
+  fp.from_bits two_pi 0x40c90fdb ?
+  bin = 0
+  while bin <= (size >> 1)
+    at = bin << 3
+    real = work.u32(big)[at]
+    imag = work.u32(big)[at + 4]
+    radians = atan_pair(imag, real)?
+    fp.from_bits angle radians ?
+    delta = angle - previous2
+    change = unwrap(delta, two_pi)?
+    previous2 = angle
+    sum2 += change
+    angle += sum2
+    delta = angle - previous1
+    change = unwrap(delta, pi)?
+    previous1 = angle
+    absolute = change.bits & 0x7fffffff
+    fp.from_bits change absolute ?
+    sum1 += change
+    wraps.u32(big)[bin << 2] = sum1.bits
+    fp.from_bits x real ?
+    fp.from_bits y imag ?
+    invoke magnitude2 x y mag ?
+    root = sqrt_bits(mag.bits)?
+    logarithm = 0xc1d00000
+    if root & 0x7fffffff
+      logarithm = log_bits(root)?
+    work.u32(big)[at] = logarithm
+    work.u32(big)[at + 4] = 0
+    drop mag
+    bin += 1
+
+private fn normalize edit work:mutbytes size big
+  let factor denominator x:f32
+  fp.of_word factor 2
+  fp.of_word denominator size
+  factor /= denominator
+  for i in 0..size
+    b = work.u32(big)[i << 2]
+    fp.from_bits x b ?
+    x *= factor
+    work.u32(big)[i << 2] = x.bits
+
+private fn causal edit work:mutbytes size big
+  let x two:f32
+  fp.of_word two 2
+  for i in 1..(size >> 1)
+    raw = work.u32(big)[i << 2]
+    fp.from_bits x raw ?
+    x *= two
+    work.u32(big)[i << 2] = x.bits
+    work.u32(big)[(i + (size >> 1)) << 2] = 0
+
+private fn interpolate edit work:mutbytes wraps:bytes size big, phase:f32
+  let sb cb, last n angle weight back position phi radius sine cosine:f32
+  final = wraps.u32(big)[(size >> 1) << 2]
+  fp.from_bits last final ?
+  fp.of_word n size
+  # DC and Nyquist are real and packed separately by AVTX.
+  for j in 0..2
+    at = j << 2
+    raw = work.u32(big)[at]
+    exp_dc = wide_exp_bits(raw)?
+    work.u32(big)[at] = exp_dc
+  for bin in 1..(size >> 1)
+    i = bin << 1
+    at = i << 2
+    raw = work.u32(big)[at + 4]
+    fp.from_bits angle raw ?
+    raw = wraps.u32(big)[bin << 2]
+    fp.from_bits back raw ?
+    fp.of_word position i
+    weight = phase * position / n
+    invoke phase_mix weight last phase angle back phi ?
+    real = work.u32(big)[at]
+    magnitude = exp_bits(real)?
+    fp.from_bits radius magnitude ?
+    radians = phi.bits
+    invoke trig_pair radians sb cb ?
+    fp.from_bits sine sb ?
+    fp.from_bits cosine cb ?
+    cosine *= radius
+    sine *= radius
+    work.u32(big)[at] = cosine.bits
+    work.u32(big)[at + 4] = sine.bits
+    drop phi, sb, cb
+
+# Select the largest absolute running sum, keeping the first on ties.
+# For the debug diagnostic also retain the largest single positive sample.
+private fn peak_position work:bytes turns big -> pos total highest maximum
+  let end larger same_sign, wraps64 limit:f64
+  let wraps sum best sample value last product zero:f32
+  fp.from_bits wraps turns ?
+  invoke widen wraps wraps64 ?
+  invoke peak_limit wraps64 limit ?
+  invoke truncate64 limit end ?
+  fp.from_bits best 0 ?
+  fp.from_bits sum 0 ?
+  fp.from_bits zero 0 ?
+  max_bits = work.u32(big)[0]
+  fp.from_bits value max_bits ?
+  peak = peak_sample = 0
+  for i in 0..(end + 1)
+    raw = work.u32(big)[i << 2]
+    fp.from_bits sample raw ?
+    sum += sample
+    if (sum.bits & 0x7fffffff) > (best.bits & 0x7fffffff)
+      best = sum
+      peak = i
+    invoke greater sample value larger ?
+    if larger
+      value = sample
+      peak_sample = i
+    drop larger
+  while peak
+    prev = work.u32(big)[(peak - 1) << 2]
+    here = work.u32(big)[peak << 2]
+    if (prev & 0x7fffffff) <= (here & 0x7fffffff)
+      goto done
+    fp.from_bits sample here ?
+    fp.from_bits last prev ?
+    product = sample * last
+    invoke greater product zero same_sign ?
+    if !same_sign
+      goto done
+    drop same_sign
+    peak -= 1
+  done:
+  return peak, best.bits, peak_sample, value.bits
+
+# FFmpeg initializes a forward and inverse AVTX plan for this window.
+# The checked pass owns the four transform calls and all intervening samples.
+fn sinc_phase src:bytes edit work wraps:mutbytes host size degrees big -> begin length post peak peak_sum highest maximum turns
+  let copied pre tail peak_index sum_bits largest max_bits
+  nbytes = src.len
+  invoke byte_copy src[0,nbytes] work[0,nbytes] copied ?
+  count = src.len >> 2
+  let phase hundred fifty impulse left right:f32
+  fp.from_bits phase degrees ?
+  fp.of_word hundred 100
+  fp.of_word fifty 50
+  reverse = (degrees & 0x7fffffff) > 0x42480000
+  if reverse
+    phase = hundred - phase
+  phase /= fifty
+  invoke transform work host 0 ?
+  invoke log_spectrum work wraps size big ?
+  invoke transform work host 1 ?
+  invoke normalize work size big ?
+  invoke causal work size big ?
+  invoke transform work host 0 ?
+  invoke interpolate work wraps size big phase ?
+  invoke transform work host 1 ?
+  invoke normalize work size big ?
+  turn_bits = wraps.u32(big)[(size >> 1) << 2]
+  invoke peak_position work turn_bits big peak_index sum_bits largest max_bits ?
+  count_out = count
+  offset = 0
+  if phase.bits & 0x7fffffff
+    if phase.bits == 0x3f800000
+      offset = peak_index - (count >> 1)
+    else
+      fp.of_word impulse count
+      invoke left_extent phase impulse left ?
+      invoke right_extent phase impulse right ?
+      invoke truncate left pre ?
+      invoke truncate right tail ?
+      offset = peak_index - (pre & 0xfffffffffffffffc)
+      end = peak_index + 1 + ((tail + 3) & 0xfffffffffffffffc)
+      count_out = end - offset
+  if reverse
+    post_samples = peak_index - offset
+  else
+    post_samples = offset + count_out - (peak_index + 1)
+  return offset, count_out, post_samples, peak_index, sum_bits, largest, max_bits, turn_bits
+
+# The output buffer is pre-zeroed by av_calloc. Copy the selected interval
+# in the public phase direction and preserve every raw float payload.
+fn sinc_extract src:bytes edit dst:mutbytes begin count mask reverse big
+  for i in 0..count
+    step = if reverse then count - 1 - i else i
+    where = (begin + step) & mask
+    raw = src.u32(big)[where << 2]
+    dst.u32(big)[i << 2] = raw

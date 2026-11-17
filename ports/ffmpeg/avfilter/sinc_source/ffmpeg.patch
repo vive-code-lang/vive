@@ -1,0 +1,51 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-sinc-source use checked sinc coefficient generation [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_sinc_source
+     libsnappy
+     libsoxr
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_sinc_source && { require libvive_sinc_source sinc_source.h vive_sinc_sizes -lvive_sinc_source;
++                                avfilter_extralibs="$avfilter_extralibs libvive_sinc_source_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavfilter/asrc_sinc.c
++++ b/libavfilter/asrc_sinc.c
+@@ -47,4 +47,7 @@
+ } SincContext;
+ 
++#if CONFIG_LIBVIVE_SINC_SOURCE
++#include "sinc_adapter.h"
++#else
+ static int activate(AVFilterContext *ctx)
+ {
+@@ -389,4 +392,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+@@ -433,6 +438,11 @@
+     .priv_size     = sizeof(SincContext),
+     .uninit        = uninit,
++    FILTER_OUTPUTS(sinc_outputs),
++#if CONFIG_LIBVIVE_SINC_SOURCE
++    .activate      = sincsrc_fir_activate,
++    FILTER_QUERY_FUNC2(sincsrc_fir_query),
++#else
+     .activate      = activate,
+-    FILTER_OUTPUTS(sinc_outputs),
+     FILTER_QUERY_FUNC2(query_formats),
++#endif
+ };
