@@ -1,0 +1,27 @@
+{
+  "schema": "finalizer-owned-results-origins-1",
+  "new_authorship": [
+    "one-nominal pure Core fixture and four Source files",
+    "independent global refusal/copyable-preservation forecasts"
+  ],
+  "prior_evidence": "S016/S015 remain unchanged; prior 01d127 badCloseSource counterexample is motivation, not a newly run baseline or relabeled evidence",
+  "license": "Apache-2.0 WITH LLVM-exception; repository LICENSE and NOTICE apply",
+  "references": {
+    "surface/tests/resources/iteration-local-phases/finalizer_outputs.py": {
+      "git_blob": "f3688190bff0389c314d6aaa6dbf66470dd67a01",
+      "sha256": "218dc5ecec7e6046c856bcc005eaa12acedba08532163b9a934314b2c3061885"
+    },
+    "core/Vive/Surface/Ownership/Check.lean": {
+      "git_blob": "147279216b44a6bcc5596683f45ed48798a92251",
+      "sha256": "a56aab8c94aa5eb6be86d7ea119feed25298043e2638b86a97971774ae122842"
+    },
+    "core/Vive/Surface/Ownership/Model.lean": {
+      "git_blob": "b1742dec9f145f878356a16052c7229fb3f76114",
+      "sha256": "870f0bb583e8ee119890e12633851b11b1433cbc13daddde81de29eca1323cca"
+    },
+    "core/Vive/Surface/Provider/Prepare.lean": {
+      "git_blob": "6722acb04bc291a6a12a62c09105762b05e625b5",
+      "sha256": "cba86925fde2945d1d9f67d3d022caf7213d6ec6e21c4381355f71ea66e44820"
+    }
+  }
+}

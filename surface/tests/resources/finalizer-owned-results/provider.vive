@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# New pure test fixture: one ordinary nominal, no host or allocation claim.
+resource R handle:word
+proc acquire in owner?:R code?:word ok owner code err code
+  locals handle:word
+  set handle 100
+  pack owner handle
+  set code 0
+  return ok
+end
+proc good_stop in owner:R data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  drop handle
+  set data 0
+  return ok
+end
+# Same physical handle is repacked into a fresh output FORMAL, not allocated.
+proc repack_ok in owner:R next?:R code?:word ok next err code
+  locals handle:word
+  unpack owner handle
+  pack next handle
+  return ok
+end
+proc repack_error in owner:R next?:R data?:word ok data err next
+  locals handle:word
+  unpack owner handle
+  pack next handle
+  return err
+end
+# Copyable, nonzero payload is deliberately legitimate cleanup output.
+proc payload_stop in owner:R data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  drop handle
+  set data 5
+  return ok
+end

@@ -1,0 +1,15 @@
+{
+ "schema":"finalizer-owned-results-1",
+ "status":"independent literal pre-target proposals; all baseline hypotheses unrun",
+ "provider":"provider.vive", "entry":"run", "call_modes":["inline","shared"],
+ "api_literal":{"module":"finalizer_owned_results","profile":"scalar-0","domains":{"Gate":[0,1],"Done":[0,0],"Code":[0,63]},"functions":{"run":{"parameters":[["gate","Gate"]],"result":{"Result":["Done","Code"]}}}},
+ "core_provider_expected":"admit all five procedures; unrun",
+ "cases":[
+  {"id":"owner-on-ok","source":"owner-on-ok.vive","designated":"bad_fin","result":{"Result":["R","Code"]},"linear_arm":"Ok","current_baseline_hypothesis":{"Source":"admit","emitted_Core":"refuse: implicit cleanup publishes an unconsumed R output formal"},"proposed_Source":"refuse before Core emission"},
+  {"id":"owner-on-error","source":"owner-on-error.vive","designated":"bad_fin","result":{"Result":["Done","R"]},"linear_arm":"Err","current_baseline_hypothesis":{"Source":"admit; verify actual provider/profile gates first","emitted_Core":"refuse if emitted: implicit cleanup publishes an unconsumed R output formal"},"proposed_Source":"refuse before Core emission"},
+  {"id":"ordinary-repack","source":"ordinary-repack.vive","designated":"good_stop","result":{"Result":["Done","Code"]},"ordinary_owned_result":"repack is EXACT repack_ok target used by owner-on-ok, explicitly called, matched and settled","current_baseline_hypothesis":{"Source":"admit","emitted_Core":"admit"},"proposed_Source":"admit","future_Reference_literals":[{"inputs":[0],"ok":true,"words":[0,0],"elements_held":0},{"inputs":[1],"ok":false,"words":[],"elements_held":0}]},
+  {"id":"copyable-nonzero-payload","source":"copyable-nonzero-payload.vive","designated":"cleanup","result":{"Result":["Payload","Code"]},"current_baseline_hypothesis":{"Source":"admit","emitted_Core":"admit"},"proposed_Source":"admit","future_Reference_literals":[{"inputs":[0],"ok":true,"words":[0,0],"elements_held":0},{"inputs":[1],"ok":false,"words":[],"elements_held":0}]}
+ ],
+ "diagnostic_proposal":{"category":"S_RESOURCE if existing policy selects it here; exact code/priority unqualified","site":"designated using function token","message":"resource finalizer must consume its owner without returning an owned value on either exit"},
+ "limits":["One ordinary private resource; scalar entry, no loops/imports/native/async/recursive cleanup.","Gate0 explicitly uses good_stop; dynamic gate1 exposes implicit designated cleanup path.","Successful/error owned results are negative ONLY as designated cleanup, not banned operations.","Nonzero copyable scalar cleanup output remains admitted. Copyable record/named payloads need separate positive controls before any wider restriction.","Baseline and future Reference forecasts are independent literals, not observed target results."]
+}
