@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SMPTE 377M component layout descriptors and 326M content-package rates.
+places: word
+arithmetic wrapping
+
+# FFmpeg's struct stores AVPixelFormat followed by its 16-byte component string.
+# The data is the native descriptor array. unknown formats leave the output alone.
+fn mxf_pixel_layout src entries:bytes stride offset -> found slot
+  count = entries.len / stride
+  for i in 0..count
+    at = i * stride + offset
+    if src.u64be[0] == entries.u64be[at] && src.u64be[8] == entries.u64be[at + 8]
+      return 1, i
+  return 0, 0
+
+private table rates u32
+   2    1     24    3 1001  24000    4    1     25    6    1     30
+   7 1001  30000    8    1     48    9 1001  48000   10    1     50
+  12    1     60   13 1001  60000   14    1     72   15 1001  72000
+  16    1     75   18    1     90   19 1001  90000   20    1     96
+  21 1001  96000   22    1    100   24    1    120   25 1001 120000
+end
+
+fn mxf_content_rate numerator denominator -> rate
+  if denominator == 0 return 0
+  for i in 0..20
+    a = rates[3 * i + 1]
+    b = rates[3 * i + 2]
+    if numerator * b == denominator * a return rates[3 * i]
+  return 0

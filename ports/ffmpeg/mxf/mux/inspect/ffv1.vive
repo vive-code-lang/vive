@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Read the FFV1 version pair using the codec's default probability transitions.
+import ../../../range_coder/probability.vive
+places: word
+arithmetic wrapping
+
+extern c ffv1_fields job -> order width height sar_num sar_den rgb = ff_vive_mxfi_ffv1_fields
+extern c ffv1_finish job version micro has_micro ordered dominance num den rgba = ff_vive_mxfi_ffv1_finish
+
+private fn rac src:bytes edit work:mutbytes, at -> bit
+  lp = Word(work.u32le[0])
+  width = Word(work.u32le[4])
+  state = Word(work[16 + at])
+  lower, upper = rac_partition(width, state)?
+  b = lp >= lower
+  if b
+    lp -= lower
+    width = upper
+  else
+    width = lower
+  work[16 + at] = work[49 + 256 * b + state]
+  if width < 256
+    width <<= 8
+    lp <<= 8
+    pos = Word(work.u32le[8])
+    if pos < Word(work.u32le[12])
+      lp += Word(src[pos])
+      work.u32le[8] = pos + 1
+  work.u32le[0] = lp
+  work.u32le[4] = width
+  return b
+
+private fn symbol src:bytes edit work:mutbytes invalid -> value
+  if rac(src, edit work, 0)? return 0
+  e = 0
+  while rac(src, edit work, 1 + min(e, 9))?
+    e += 1
+    if e > 31 return invalid
+  v = 1
+  while e
+    e -= 1
+    v = 2 * v + rac(src, edit work, 22 + min(e, 9))?
+  return v & 0xffffffff
+
+fn mxfi_ffv1 src:bytes size written config edit work:mutbytes invalid job -> status version
+  if written return 1, 0
+  lp = Word(src.u16be[0])
+  limit = size
+  if lp >= 0xff00
+    lp = 0xff00
+    limit = 2
+  write work[0] u32le(lp, 0xff00, 2, limit)
+  for i in 0..33
+    work[16 + i] = 128
+  rac_probabilities(edit work, 49, 305, 214748364, 248)?
+  if config == 0
+    key = rac(src, edit work, 32)?
+    drop key
+  v = symbol(src, edit work, invalid)?
+  if config
+    if v < 2 return 2, v
+    if v > 4 return 0, v
+    m = symbol(src, edit work, invalid)?
+  else
+    if v >= 2 return 2, v
+    m = 0
+  order, w, h, sn, sd, rgb = ffv1_fields(job)?
+  # The pinned muxer records lower field first for every nonprogressive order.
+  ffv1_finish(job, v, m, config, order > 1, 2, (w * sn) & 0xffffffff, (h * sd) & 0xffffffff, rgb)?
+  return 1, v

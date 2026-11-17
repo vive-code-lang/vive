@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The primer declares the local tags permitted by the actual stream descriptors.
+import io.vive
+places: word
+arithmetic wrapping
+extern c features ctx i -> avc sub rgba mastering ffv1 jpeg = ff_vive_mxf_mux_features
+extern c tag_number i -> tag = ff_vive_mxf_mux_tag_number
+extern c tag_ul io i = ff_vive_mxf_mux_tag_ul
+extern c mapping i -> id kind = ff_vive_mxf_mux_mapping
+extern c entry table i -> end id = ff_vive_mxf_mux_codec_entry
+extern c seq ctx i -> n = ff_vive_mxf_mux_element_number
+
+private fn needed tag features comments -> yes
+  if tag == 0x4406 || tag == 0x5001 || tag == 0x5003 return comments
+  if tag == 0x8100 return features & 2
+  if tag == 0x3401 || tag == 0x3406 || tag == 0x3407 return features & 4
+  if tag >= 0x8200 && tag <= 0x8202 return features & 1
+  if tag >= 0x8301 && tag <= 0x8304 return features & 8
+  if tag >= 0xdfd9 && tag <= 0xdfdb return features & 16
+  if tag >= 0x8401 && tag <= 0x840c return features & 32
+  return 1
+
+fn mxf_mux_primer ctx io, unused:mutbytes, streams comments
+  flags = 0
+  i = 0
+  while i < streams
+    avc, sub, rgba, mastering, ffv1, jpeg = features(ctx, i)?
+    flags |= (avc && sub) | (sub << 1) | (rgba << 2) | (mastering << 3) | (ffv1 << 4) | (jpeg << 5)
+    i += 1
+  count = 0
+  i = 0
+  while i < unused.len
+    if needed(tag_number(i)?, flags, comments)? == 0
+      unused[i] = 1
+    if unused[i] == 0
+      count += 1
+    i += 1
+  mxf_ul(io, 12)? # primer pack
+  mxf_ber(io, 0, count * 18 + 8)?
+  mxf_be(io, 4, count)?
+  mxf_be(io, 4, 18)?
+  i = 0
+  while i < unused.len
+    if unused[i] == 0
+      mxf_be(io, 2, tag_number(i)?)?
+      tag_ul(io, i)?
+    i += 1
+
+fn mxf_mux_local_tag io, unused:bytes, tag length -> valid
+  i = 0
+  while i < unused.len
+    if tag_number(i)? == tag
+      if unused[i] return 0
+      mxf_be(io, 2, tag)?
+      mxf_be(io, 2, length)?
+      return 1
+    i += 1
+  return 0
+
+fn mxf_mux_essence_index id -> index
+  i = 0
+  candidate, kind = mapping(i)?
+  while candidate
+    if candidate == id return kind
+    i += 1
+    candidate, kind = mapping(i)?
+  return 0 - 1
+
+fn mxf_mux_codec_ul table id -> index
+  i = 0
+  last, key = entry(table, i)?
+  while last == 0 && key != id
+    i += 1
+    last, key = entry(table, i)?
+  return i
+
+fn mxf_mux_refs io count
+  mxf_be(io, 4, count)?
+  mxf_be(io, 4, 16)?
+
+fn mxf_mux_containers ctx io streams count
+  refs = count + (count > 1)
+  mxf_mux_refs(io, refs)?
+  i = 0
+  while i < streams
+    if seq(ctx, i)? == 0
+      mxf_stream_ul(ctx, io, i, 0)?
+      if count == 1 return
+    i += 1
+  if count > 1
+    mxf_ul(io, 2)?
+
+fn mxf_mux_metadata_key io value
+  mxf_ul(io, 13)? # metadata key prefix, thirteen bytes
+  mxf_be(io, 3, value)?

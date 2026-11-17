@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Emit a complete MXF edit unit in stream order, including partial flushes.
+places: word
+arithmetic wrapping
+
+extern c queued ctx i -> last = ff_vive_mxf_mux_queued
+extern c set_last ctx i item = ff_vive_mxf_mux_set_last
+extern c head ctx -> first = ff_vive_mxf_mux_head
+extern c node item -> stream next = ff_vive_mxf_mux_node
+extern c discard item = ff_vive_mxf_mux_discard
+extern c truncate_queue ctx last = ff_vive_mxf_mux_truncate_queue
+extern c pop ctx packet = ff_vive_mxf_mux_pop
+extern c sequence ctx packet -> number = ff_vive_mxf_mux_sequence
+extern c stamp ctx packet timestamp next = ff_vive_mxf_mux_stamp
+extern c enqueue ctx packet -> status = ff_vive_mxf_mux_enqueue
+extern c release ctx which = ff_vive_mxf_mux_release
+
+fn mxf_mux_compare next_dts dts next_order order -> yes
+  sign = 0x8000000000000000
+  return (next_dts ^ sign) > (dts ^ sign) || (next_dts == dts && (order ^ sign) < (next_order ^ sign))
+
+fn mxf_mux_interleave ctx packet flush has tracks -> result
+  if has
+    n = sequence(ctx, packet)?
+    stamp(ctx, packet, n, n + 1)?
+    rc = enqueue(ctx, packet)?
+    if rc >> 63 return rc
+  active = 0
+  for i in 0..tracks
+    active += queued(ctx, i)? != 0
+  if active == 0 || (active != tracks && flush == 0) return 0
+  item = head(ctx)?
+  if active != tracks
+    last = 0
+    while item && active
+      stream, next = node(item)?
+      if stream == 0
+        goto discard_tail
+      if queued(ctx, stream)? != item
+        set_last(ctx, stream, item)?
+      last, item = item, next
+      active -= 1
+    discard_tail:
+    while item
+      stream, next = node(item)?
+      drop stream
+      discard(item)?
+      item = next
+    truncate_queue(ctx, last)?
+    if last == 0 return 0
+    item = head(ctx)?
+  stream, next = node(item)?
+  drop next
+  if queued(ctx, stream)? == item
+    set_last(ctx, stream, 0)?
+  pop(ctx, packet)?
+  return 1
+
+fn mxf_mux_deinit ctx
+  for owner in 0..3
+    release(ctx, owner)?

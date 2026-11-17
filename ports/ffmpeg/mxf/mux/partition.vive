@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MXF partitions, header/footer rewrites and OP-Atom's clip-wrapped essence element.
+import io.vive
+places: word
+arithmetic wrapping
+
+extern c append_partition ctx position -> status = ff_vive_mxf_mux_append_partition
+extern c containers ctx = ff_vive_mxf_mux_containers
+extern c primer ctx = ff_vive_mxf_mux_primer
+extern c header_sets ctx = ff_vive_mxf_mux_header_sets
+extern c marker io = ff_vive_mxf_mux_marker
+extern c partition_call ctx body index key metadata -> status = ff_vive_mxf_mux_partition_call
+extern c index_call ctx -> status = ff_vive_mxf_mux_index_call
+extern c duration ctx value = ff_vive_mxf_mux_duration
+extern c footer_position ctx value = ff_vive_mxf_mux_footer_position
+extern c random_index ctx = ff_vive_mxf_mux_write_random
+extern c atom_body ctx -> status = ff_vive_mxf_mux_write_atom_body
+
+fn mxf_mux_partition ctx io, key:bytes, sid index metadata fixed units tracks essence_count bodies footer body_offset atom -> status
+  position = mxf_tell(io)?
+  index_bytes = 0
+  if fixed == 0 && units
+    index_bytes = 85 + 12 + (tracks + 1) * 6 + 12 + units * 15
+  else if fixed && index
+    index_bytes = 80
+  if index_bytes
+    index_bytes = (index_bytes + 20) & 0xffffffff
+    index_bytes = (index_bytes + mxf_mux_padding(index_bytes)?) & 0xffffffff
+  is_body, is_footer = 0, 0
+  n_partitions = bodies
+  if key.len
+    if key.u64be[0] == 0x060e2b3402050101
+      suffix = Word(key.u64be[8])
+      is_body, is_footer = suffix == 0x0d01020101030400, suffix == 0x0d01020101040400
+    if is_body
+      rc = append_partition(ctx, position)?
+      if rc >> 63 return rc
+      n_partitions += 1
+    mxf_bytes(io, key, 16)?
+  else
+    mxf_ul(io, 6)? # body partition
+  descriptors = essence_count + (essence_count > 1)
+  mxf_ber(io, 3, 88 + 16 * descriptors)?
+  mxf_be(io, 2, 1)?
+  mxf_be(io, 2, 3)?
+  mxf_be(io, 4, 512)?
+  mxf_be(io, 8, position)?
+  previous = 0
+  if is_body && n_partitions > 1
+    previous = mxf_body_at(ctx, n_partitions - 2)?
+  else if is_footer && n_partitions
+    previous = mxf_body_at(ctx, n_partitions - 1)?
+  mxf_be(io, 8, previous)?
+  mxf_be(io, 8, footer)?
+  count_offset = mxf_tell(io)?
+  mxf_be(io, 8, 0)?
+  mxf_be(io, 8, index_bytes)?
+  mxf_be(io, 4, if index_bytes then index else 0)?
+  has_body = sid && units && n_partitions && atom == 0
+  mxf_be(io, 8, if has_body then body_offset else 0)?
+  mxf_be(io, 4, sid)?
+  mxf_ul(io, 10 + atom)? # OP1a or OP-Atom
+  containers(ctx)?
+  if metadata
+    mxf_mux_align(io)?
+    start = mxf_tell(io)?
+    primer(ctx)?
+    mxf_mux_align(io)?
+    header_sets(ctx)?
+    end = mxf_tell(io)?
+    header_size = (end - start + mxf_mux_padding(end)?) & 0xffffffff
+    mxf_seek(io, count_offset)?
+    mxf_be(io, 8, header_size)?
+    mxf_seek(io, end)?
+  if key.len
+    marker(io)?
+  return 0
+
+fn mxf_mux_atom_body ctx io written size -> status
+  key = if written then 0 else 1
+  rc = partition_call(ctx, 1, 0, key, 0)?
+  if rc >> 63 return rc
+  mxf_mux_align(io)?
+  mxf_stream_ul(ctx, io, 0, 1)?
+  mxf_ber(io, 8, size)?
+  return 0
+
+fn mxf_mux_footer ctx io written atom has_body fixed indexed count body_count seekable unknown -> status
+  if written == 0 || (atom && has_body == 0) return unknown
+  duration(ctx, (indexed + count) & 0xffffffff)?
+  mxf_mux_align(io)?
+  footer = mxf_tell(io)?
+  footer_position(ctx, footer)?
+  repeat_index = fixed == 0 || atom
+  rc = partition_call(ctx, 0, if repeat_index then 2 else 0, 2, 0)?
+  if rc >> 63 return rc
+  if repeat_index
+    mxf_mux_align(io)?
+    rc = index_call(ctx)?
+    if rc >> 63 return rc
+  mxf_mux_align(io)?
+  random_index(ctx)?
+  if seekable
+    if atom
+      mxf_seek(io, mxf_body_at(ctx, 0)?)?
+      rc = atom_body(ctx)?
+      if rc >> 63 return rc
+    mxf_seek(io, 0)?
+    if repeat_index
+      rc = partition_call(ctx, 0, 0, 4, 1)?
+    else
+      rc = partition_call(ctx, 1, 2, 4, 1)?
+    if rc >> 63 return rc
+    if repeat_index == 0
+      mxf_mux_align(io)?
+      rc = index_call(ctx)?
+      if rc >> 63 return rc
+    for i in 0..body_count
+      mxf_seek(io, mxf_body_at(ctx, i)? + 44)?
+      mxf_be(io, 8, footer)?
+  return 0

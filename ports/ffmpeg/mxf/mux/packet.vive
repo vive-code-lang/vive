@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MXF content packages, OP-Atom clip wrapping and edit-unit boundaries.
+import io.vive
+places: word
+arithmetic wrapping
+
+extern c packet_state ctx -> written fixed units body cbr = ff_vive_mxf_mux_packet_state
+extern c reserve ctx count -> result = ff_vive_mxf_mux_reserve
+extern c inspect job kind -> valid flags = ff_vive_mxf_mux_inspect
+extern c frame_size job -> size = ff_vive_mxf_mux_packet_frame_size
+extern c layout ctx = ff_vive_mxf_mux_layout
+extern c part ctx body index key metadata -> status = ff_vive_mxf_mux_partition_call
+extern c index_segment ctx -> status = ff_vive_mxf_mux_index_call
+extern c atom_part ctx -> status = ff_vive_mxf_mux_write_atom_body
+extern c opened ctx = ff_vive_mxf_mux_opened
+extern c save_entry job index offset = ff_vive_mxf_mux_save_entry
+extern c set_units ctx count = ff_vive_mxf_mux_set_units
+extern c set_body ctx offset = ff_vive_mxf_mux_set_body
+extern c system_item ctx = ff_vive_mxf_mux_system_item
+extern c slice_base ctx index -> base = ff_vive_mxf_mux_slice_base
+extern c set_slice ctx index offset = ff_vive_mxf_mux_set_slice
+extern c d10_packet job = ff_vive_mxf_mux_d10_packet
+extern c report job event kind = ff_vive_mxf_mux_report
+
+private fn atom_packet ctx io job, bytes:bytes, written fixed units body -> result
+  if written == 0
+    rc = part(ctx, 0, 0, 3, 1)? # open header
+    if rc >> 63 return rc
+    mxf_mux_align(io)?
+    rc = atom_part(ctx)?
+    if rc >> 63 return rc
+    opened(ctx)?
+  if fixed == 0
+    save_entry(job, units, body)?
+  set_units(ctx, units + 1)?
+  mxf_bytes(io, bytes, bytes.len)?
+  set_body(ctx, body + bytes.len)?
+  return 0
+
+fn mxf_mux_packet ctx io job, bytes:bytes, packet_index track kind video audio atom d10 invalid unsupported -> status
+  written, fixed, units, body, cbr = packet_state(ctx)?
+  if written == 0 && packet_index != 0 && atom == 0
+    report(job, 0, kind)?
+    return invalid
+  if cbr == 0 && fixed == 0 && units % 250 == 0
+    rc = reserve(ctx, units + 250)?
+    if rc >> 63
+      set_units(ctx, 0)?
+      report(job, 1, kind)?
+      return rc
+  flags = 0
+  if kind
+    ok, bits = inspect(job, kind)?
+    if ok == 0
+      report(job, 2, kind)?
+      return 0 - 1
+    flags = bits
+  written, fixed, units, body, cbr = packet_state(ctx)?
+  if cbr
+    if video && bytes.len != frame_size(job)?
+      report(job, 3, kind)?
+      return 0 - 1
+    if written == 0
+      layout(ctx)?
+      written, fixed, units, body, cbr = packet_state(ctx)?
+  if atom return atom_packet(ctx, io, job, bytes, written, fixed, units, body)?
+  if written == 0
+    if fixed
+      rc = part(ctx, 1, 2, 3, 1)?
+      if rc >> 63 return rc
+      mxf_mux_align(io)?
+      rc = index_segment(ctx)?
+    else
+      rc = part(ctx, 0, 0, 3, 1)?
+    if rc >> 63 return rc
+    opened(ctx)?
+  if track == 0
+    if fixed == 0 && (units == 0 || units > 250) && (flags & 0x33) == 0
+      mxf_mux_align(io)?
+      rc = part(ctx, 1, 2, 1, 0)?
+      if rc >> 63 return rc
+      mxf_mux_align(io)?
+      rc = index_segment(ctx)?
+      if rc >> 63 return rc
+      written, fixed, units, body, cbr = packet_state(ctx)?
+    mxf_mux_align(io)?
+    system_item(ctx)?
+    if fixed == 0
+      save_entry(job, units, body)?
+      body += 512
+      set_body(ctx, body)?
+    set_units(ctx, units + 1)?
+  else if fixed == 0 && track == 1
+    if units == 0
+      report(job, 4, kind)?
+      return unsupported
+    set_slice(ctx, units - 1, body - slice_base(ctx, units - 1)?)?
+  mxf_mux_align(io)?
+  mxf_stream_ul(ctx, io, track, 1)?
+  if d10 && audio
+    d10_packet(job)?
+  else
+    mxf_ber(io, 3, bytes.len)?
+    mxf_bytes(io, bytes, bytes.len)?
+    size = 20 + bytes.len
+    set_body(ctx, body + size + mxf_mux_padding(size)?)?
+  return 0
+
+fn mxf_mux_annexb data:bytes h264 -> need
+  if h264 == 0 || data.len < 5 return 0
+  prefix = Word(data.u32be[0])
+  return prefix != 1 && (prefix >> 8) != 1
