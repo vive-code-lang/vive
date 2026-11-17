@@ -1,0 +1,56 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-svq3-macroblock enable Surface Sorenson Video 3 macroblock decoding [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_svq3_macroblock
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_svq3_macroblock && { require libvive_svq3_macroblock svq3_macroblock.h vive_svq3_mb_precision -lvive_svq3_macroblock;
++    avcodec_extralibs="$avcodec_extralibs libvive_svq3_macroblock_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/svq3.c
++++ b/libavcodec/svq3.c
+@@ -177,4 +177,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_SVQ3_MACROBLOCK
++#include <svq3_macroblock_adapter.h>
++#else
+ static const uint8_t svq3_pred_0[25][2] = {
+     { 0, 0 },
+@@ -203,4 +206,5 @@
+       { 4,  2,  0,  1,  3 }, { 2, 0,  1,  4,  3 }, { 4, 2,  1,  0,  3 } },
+ };
++#endif
+ 
+ static const struct {
+@@ -714,4 +718,7 @@
+ static int svq3_decode_mb(SVQ3Context *s, unsigned int mb_type)
+ {
++#if CONFIG_LIBVIVE_SVQ3_MACROBLOCK
++    return ff_vive_svmb_decode(s, mb_type);
++#else
+     int i, j, k, m, dir, mode;
+     int cbp = 0;
+@@ -1003,9 +1010,10 @@
+     s->cur_pic->mb_type[mb_xy] = mb_type;
+ 
+     if (IS_INTRA(mb_type))
+         s->chroma_pred_mode = ff_h264_check_intra_pred_mode(s->avctx, s->top_samples_available,
+                                                             s->left_samples_available, DC_PRED8x8, 1);
++#endif
+ 
+     return 0;
+ }
+ 

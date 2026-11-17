@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Macroblock syntax, motion scheduling and residual selection in FFmpeg svq3.c.
+places: word
+arithmetic wrapping
+
+extern c availability ctx top left = ff_vive_svmb_availability
+extern c colocated ctx -> value = ff_vive_svmb_colocated
+extern c precision ctx -> mode = ff_vive_svmb_precision
+extern c neighbors ctx dir = ff_vive_svmb_neighbors
+extern c zero_motion ctx dir = ff_vive_svmb_zero_motion
+extern c direct ctx x y dir = ff_vive_svmb_direct
+extern c motion ctx size mode dir avg -> status = ff_vive_svmb_motion
+extern c small ctx raw -> fault detail = ff_vive_svmb_small
+extern c check_small ctx = ff_vive_svmb_check_small
+extern c large ctx dir -> checked = ff_vive_svmb_large
+extern c reset ctx kind = ff_vive_svmb_reset
+extern c code ctx signed -> value = ff_vive_svmb_code
+extern c set_qp ctx qp = ff_vive_svmb_set_qp
+extern c coeff ctx slot separate mark first kind -> status = ff_vive_svmb_coeff
+extern c commit ctx kind cbp = ff_vive_svmb_commit
+extern c chroma_mode ctx = ff_vive_svmb_chroma_mode
+extern c report ctx reason detail = ff_vive_svmb_report
+
+private fn predict_motion ctx raw x y pict -> kind status
+  if raw == 0
+    prior = 0xffffffff
+    if pict != 2
+      prior = colocated(ctx)?
+    if prior == 0xffffffff
+      direct(ctx, 16 * x, 16 * y, 0)?
+      if pict == 3
+        direct(ctx, 16 * x, 16 * y, 1)?
+      return 0x20000, 0
+    size = min(prior, 6)
+    res = motion(ctx, size, 4, 0, 0)?
+    if res >> 63 return 0, 0xffffffffffffffff
+    res = motion(ctx, size, 4, 1, 1)?
+    if res >> 63 return 0, 0xffffffffffffffff
+    return 8, 0
+  mode = precision(ctx)?
+  neighbors(ctx, 0)?
+  if pict == 3
+    neighbors(ctx, 1)?
+  if pict == 2
+    res = motion(ctx, raw - 1, mode, 0, 0)?
+    if res >> 63 return 0, 0xffffffffffffffff
+    return 8, 0
+  if raw == 2
+    zero_motion(ctx, 0)?
+  else
+    res = motion(ctx, 0, mode, 0, 0)?
+    if res >> 63 return 0, 0xffffffffffffffff
+  if raw == 1
+    zero_motion(ctx, 1)?
+  else
+    res = motion(ctx, 0, mode, 1, raw == 3)?
+    if res >> 63 return 0, 0xffffffffffffffff
+  return 8, 0
+
+private fn residuals ctx kind mask qp -> status
+  if kind == 2
+    res = coeff(ctx, 0, 1, 0, 0, 1)?
+    if res != 0
+      report(ctx, 5, 0)?
+      return 0xffffffffffffffff
+  first = kind == 2
+  type = if qp < 24 && kind == 1 then 2 else 1
+  for i in 0..4
+    if mask & (1 << i)
+      for j in 0..4
+        slot = 4 * i + j
+        if first
+          slot = (j & 1) + 2 * (i & 1) + 2 * (j & 2) + 4 * (i & 2)
+        res = coeff(ctx, slot, 0, 1, first, type)?
+        if res != 0
+          report(ctx, 6, 0)?
+          return 0xffffffffffffffff
+  if mask & 0x30
+    for p in 1..3
+      res = coeff(ctx, 16 * p, 0, 0, 0, 3)?
+      if res != 0
+        report(ctx, 7, 0)?
+        return 0xffffffffffffffff
+    if mask & 0x20
+      for p in 1..3
+        for n in 0..4
+          res = coeff(ctx, 16 * p + n, 0, 1, 1, 1)?
+          if res != 0
+            report(ctx, 8, 0)?
+            return 0xffffffffffffffff
+  return 0
+
+fn svq3_macroblock ctx, intra_cbp inter_cbp:bytes raw x y pict adaptive initial_qp -> result
+  top = if y == 0 then 0x33ff else 0xffff
+  left = if x == 0 then 0x5f5f else 0xffff
+  availability(ctx, top, left)?
+  mask = 0
+  let category
+  if raw < 8
+    category, res = predict_motion(ctx, raw, x, y, pict)?
+    if res != 0 return res
+  else
+    if raw == 8 || raw == 33
+      fault, detail = small(ctx, raw)?
+      if fault != 0
+        report(ctx, fault, detail)?
+        return 0xffffffffffffffff
+      if raw == 8
+        check_small(ctx)?
+        availability(ctx, top, left)?
+      category = 1
+    else
+      # The 24 intra16 codes cycle through four predictors at each CBP.
+      group = raw - 9
+      dir = ((group & 1) << 1) | ((group >> 1) & 1)
+      checked = large(ctx, dir)?
+      if checked >> 63
+        report(ctx, 9, 0)?
+        return checked
+      mask = ((group / 4) % 3) * 16 + (group / 12) * 15
+      category = 2
+  if category != 8 && pict != 1
+    zero_motion(ctx, 0)?
+    if pict == 3
+      zero_motion(ctx, 1)?
+  reset(ctx, category)?
+  if category != 2 && (category != 0x20000 || pict == 3)
+    n = code(ctx, 0)?
+    if n >= 48
+      report(ctx, 3, n)?
+      return 0xffffffffffffffff
+    if category == 1
+      mask = Word(intra_cbp[n])
+    else
+      mask = Word(inter_cbp[n])
+  qp = initial_qp
+  if category == 2 || (pict != 1 && adaptive != 0 && mask != 0)
+    delta = code(ctx, 1)?
+    qp = (qp + delta) & 0xffffffff
+    set_qp(ctx, qp)?
+    if qp > 31
+      report(ctx, 4, qp)?
+      return 0xffffffffffffffff
+  status = residuals(ctx, category, mask, qp)?
+  if status != 0 return status
+  commit(ctx, category, mask)?
+  if category == 1 || category == 2
+    chroma_mode(ctx)?
+  return 0
