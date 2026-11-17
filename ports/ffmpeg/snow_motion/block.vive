@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow block prediction and overlapped motion compensation, adapted from
+# FFmpeg's snow.c, copyright 2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c snow_reference job left top w h plane_w plane_h edge = ff_vive_snow_reference
+extern c snow_fraction job dx dy = ff_vive_snow_fraction
+extern c snow_tile job table phase x y = ff_vive_snow_tile
+extern c overlap_line job y = ff_vive_snow_overlap_line
+
+fn snow_predict job edit dst:mutbytes target pitch x y w h intra color plane chroma_shift scale vx vy plane_w plane_h fast
+  if intra != 0
+    for row in 0..h
+      for col in 0..w
+        dst[target + row*pitch + col] = color
+    return
+  factor = 2*scale
+  if plane != 0
+    factor >>= chroma_shift
+  mx, my = vx*factor, vy*factor
+  dx, dy = mx & 15, my & 15
+  sar mx mx 4 32
+  sar my my 4 32
+  left, top = x + mx - 3, y + my - 3
+  limit_x = if plane_w > w+6 then plane_w-w-6 else 0
+  limit_y = if plane_h > h+6 then plane_h-h-6 else 0
+  edge = 0
+  if left >= limit_x || top >= limit_y
+    edge = 1
+  snow_reference(job,left,top,w,h,plane_w,plane_h,edge)?
+  use_table = fast
+  if ((dx | dy) & 3) != 0 || (w & (w-1)) != 0 || w == 1 || h == 1
+    use_table = 0
+  if !(w == h || 2*w == h || 2*h == w)
+    use_table = 0
+  if use_table == 0
+    snow_fraction(job,dx,dy)?
+    return
+  side = min(min(w,h),16)
+  table = 3 - (side>>2) + (side>>4)
+  phase = dy + (dx>>2)
+  row = 0
+  while row < h
+    col = 0
+    while col < w
+      snow_tile(job,table,phase,col,row)?
+      col += side
+    row += side
+
+# Acquire each transform row before using it so lazily loaded rows preserve
+# the slice buffer's allocation order.
+fn snow_overlap job height
+  for y in 0..height
+    overlap_line(job,y)?
+
+fn snow_blend_row weights p0 p1 p2 p3:bytes edit residual dst:mutbytes width os add big
+  half = os>>1
+  lower = half*os
+  for x in 0..width
+    value = Word(weights[x])*Word(p3[x]) + Word(weights[x+half])*Word(p2[x])
+    value += Word(weights[x+lower])*Word(p1[x]) + Word(weights[x+lower+half])*Word(p0[x])
+    value >>= 4
+    bits = residual.u16(big)[x*2]
+    sext prev bits 16
+    if add == 0
+      residual.u16(big)[x*2] = (prev-value) & 65535
+    else
+      biased = value + prev + 8
+      sar pixel biased 4 32
+      if pixel > 255
+        select.lt pixel pixel 0x8000000000000000 255 0
+      dst[x] = pixel
