@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RealAudio 14.4 fixed-point model from FFmpeg's libavcodec/ra144.c.
+import ../../../../core/std/signed_divmod.vive
+
+places: word
+places src refl coefs:bytes
+places state rms scratch:mutbytes
+arithmetic wrapping
+namespace ra144
+
+# The reference first discards low bits in pairs, then takes the integer
+# square root of a Q20 radicand. The discarded bits affect the answer.
+fn sqrt value -> root
+  x = value & 0xffffffff
+  scale = 2
+  while x > 4095
+    x >>= 2
+    scale += 1
+  x <<= 20
+  step = 0x40000000
+  acc = 0
+  while step
+    trial = acc + step
+    acc >>= 1
+    if x >= trial
+      x -= trial
+      acc += step
+    step >>= 2
+  return (acc << scale) & 0xffffffff
+
+fn irms src -> inverse
+  sum = 0
+  for i in 0..40
+    sample = sext(src.u16le[i*2], 16)
+    sum += sample * sample
+  sum &= 0xffffffff
+  if !sum return 0
+  magnitude = sqrt(sum)?
+  return 0x20000000 / (magnitude >> 8)
+
+private fn reflection_rms refl -> result
+  acc = 0x10000
+  shift = 10
+  for i in 0..10
+    x = Word(refl.u32le[i*4])
+    factor = sar(0x1000000 - x*x, 12, 32)
+    acc = ((factor * acc) & 0xffffffff) >> 12
+    if !acc return 0
+    while acc <= 0x3fff
+      acc <<= 2
+      shift += 1
+  root = sqrt(acc)?
+  return root >> shift
+
+# Work backwards from the highest predictor coefficient. An unstable top
+# coefficient triggers the decoder's diagnostic; a lower one only selects
+# the previous or current stable filter.
+fn eval_refl coefs edit refl:mutbytes scratch, trap -> reason
+  old = 0
+  new = 40
+  for i in 0..10
+    value = sext(coefs.u16le[2*i], 16)
+    scratch.u32le[4*i] = value & 0xffffffff
+  k = Word(scratch.u32le[36])
+  refl.u32le[36] = k
+  if ((k + 4096) & 0xffffffff) > 8191 return 1
+  order = 9
+  while order
+    order -= 1
+    denom = 4096 - sar(k*k, 12, 32)
+    if !denom
+      denom = 0 - 2
+    scale, unused = signed_divmod(0x1000000, denom)?
+    for j in 0..order + 1
+      left = Word(scratch.u32le[old + 4*j])
+      right = Word(scratch.u32le[old + 4*(order-j)])
+      a = sext(left - sar(k*right, 12, 32), 32)
+      prod = a * scale
+      if trap && sext(prod,32) != prod return 2
+      scratch.u32le[new + j*4] = sar(prod,12,32) & 0xffffffff
+    k = Word(scratch.u32le[new + 4*order])
+    if ((k + 4096) & 0xffffffff) > 8191 return 2
+    refl.u32le[4*order] = k
+    old, new = new, old
+  return 0
+
+# Build the current ten predictor coefficients in the first work plane.
+# The second plane lets each order see all coefficients of its predecessor.
+private fn coefficients refl edit scratch
+  old, new = 0, 40
+  for i in 0..10
+    k = Word(refl.u32le[4*i])
+    scratch.u32le[new + 4*i] = (k << 4) & 0xffffffff
+    for j in 0..i
+      left = Word(scratch.u32le[old + 4*j])
+      right = Word(scratch.u32le[old + 4*(i-j-1)])
+      scratch.u32le[new + 4*j] = (left + sar(k*right,12,32)) & 0xffffffff
+    old, new = new, old
+  for i in 0..10
+    x = Word(scratch.u32le[4*i])
+    scratch.u32le[4*i] = sar(x,4,32) & 0xffffffff
+
+fn prepare state:mutbytes refl:bytes energy:word coefs rms:mutbytes edit scratch, trap -> warning_mask
+  coefficients(..)?
+  current = reflection_rms(refl)?
+  previous = Word(state.u32le[4])
+  prior_energy = Word(state.u32le[0])
+  middle = sqrt((energy * prior_energy) & 0xffffffff)?
+  warnings = 0
+  for n in 0..3
+    a = n + 1
+    base = 20*n
+    for j in 0..10
+      x = Word(scratch.u32le[j*4])
+      y = Word(state.u32le[8+j*4])
+      blend = a*x + (4-a)*y
+      coefs.u16le[base+2*j] = sar(blend,2,32) & 0xffff
+    let reason
+    invoke eval_refl coefs[base,20] scratch[40,40] scratch[80,80] trap reason ?
+    gain = energy
+    if n == 0
+      gain = prior_energy
+    if n == 1
+      gain = middle >> 12
+    level = current
+    if reason
+      if reason == 1
+        warnings |= 1 << n
+      old = n == 0 || (n == 1 && energy <= prior_energy)
+      if old
+        level = previous
+      for j in 0..10
+        x = Word(scratch.u32le[4*j])
+        if old
+          x = Word(state.u32le[8+4*j])
+        coefs.u16le[base+2*j] = x & 0xffff
+    else
+      invoke reflection_rms scratch[40,40] interpolated ?
+      level = interpolated
+      drop(interpolated)
+    rms.u32le[4*n] = ((level*gain) & 0xffffffff) >> 10
+    drop(reason)
+  for j in 0..10
+    x = Word(scratch.u32le[4*j])
+    state.u32le[8+4*j] = x
+    coefs.u16le[60+2*j] = x & 0xffff
+  rms.u32le[12] = ((current*energy) & 0xffffffff) >> 10
+  state.u32le[0] = energy
+  state.u32le[4] = current
+  return warnings
