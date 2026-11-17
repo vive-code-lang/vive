@@ -1,146 +1,97 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../dsp_words.vive
-import window.vive
 import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
 
-# Build the 2048 time-domain samples read by FFmpeg's window and forward MDCT.
-fn aac_ltp_prepare(edit history:bytes, edit time:mutbytes, lag:word, edit coefficient big:word) -> written:word
-  let i at src_at first samples x value fraction bytes zero:word
-  first = 2048 -% lag
-  samples = lag +% 1024
-  select.lt(samples, lag, 1024, samples, 2048)
-  fraction = 30
-  i = 0
-  loop:
-  guard i < samples else tail
-  src_at = first +% i
-  shl(src_at, src_at, 2)
-  invoke aac_dsp_load32(history, src_at, big, x) ?
-  invoke ltp_product(x, coefficient, fraction, value) ?
-  shl(at, i, 2)
-  invoke aac_dsp_store32(time, at, big, value) ?
-  i = i +% 1
-  drop(at)
-  drop(src_at)
-  drop(x)
-  drop(value)
-  goto loop
-  tail:
-  shl(at, samples, 2)
-  bytes = 8192 -% at
-  zero = 0
-  invoke byte_fill(time, at, bytes, zero) ?
-  written = samples
-  return
+private fn taper data:mutbytes, window:bytes, start count reverse big
+  for i in 0..count
+    at = (start + i) << 2
+    index = i
+    if reverse
+      index = count - 1 - i
+    x = aac_dsp_load32(data, at, big)?
+    y = aac_dsp_load32(window, index << 2, big)?
+    z = ltp_product(x, y, 31)?
+    invoke aac_dsp_store32(data, at, big, z) ?
 
-# Only the transmitted scale-factor bands receive predicted coefficients.
-# The public spectrum changes only once the whole addition has succeeded.
-fn aac_ltp_mix(edit spectrum:mutbytes, edit prediction:bytes, used:bytes, edit offsets:bytes, max_sfb:word, edit big:word, edit staged:mutbytes) -> written:word
-  let bands band flag i end_at at x y z n copied:word
-  select.lt(bands, max_sfb, 40, max_sfb, 40)
-  band = 0
-  n = 0
-  invoke byte_copy(spectrum[0,4096], staged[0,4096], copied) ?
-  drop(copied)
-  band_loop:
-  guard band < bands else publish
-  flag = used[band]
-  guard flag == 0 -> next, selected
-  selected:
-  invoke aac_swb_offset(offsets, band, big, i) ?
-  at = band +% 1
-  invoke aac_swb_offset(offsets, at, big, end_at) ?
-  drop(at)
-  sample:
-  guard i < end_at else band_done
-  shl(at, i, 2)
-  invoke aac_dsp_load32(spectrum, at, big, x) ?
-  invoke aac_dsp_load32(prediction, at, big, y) ?
-  invoke ltp_sum(x, y, z) ?
-  invoke aac_dsp_store32(staged, at, big, z) ?
-  n = n +% 1
-  i = i +% 1
-  drop(at)
-  drop(x)
-  drop(y)
-  drop(z)
-  goto sample
-  band_done:
-  drop(i)
-  drop(end_at)
-  next:
-  drop(flag)
-  band = band +% 1
-  goto band_loop
-  publish:
-  invoke byte_copy(staged[0,4096], spectrum[0,4096], copied) ?
-  written = n
-  return
+fn ltp_time history:bytes, time:mutbytes, lag coefficient big
+  first = 2048 - lag
+  count = min(2048, 1024 + lag)
+  for i in 0..count
+    x = aac_dsp_load32(history, (first + i) << 2, big)?
+    y = ltp_product(x, coefficient, 30)?
+    dst = i << 2
+    invoke aac_dsp_store32(time, dst, big, y) ?
+  at = count << 2
+  length = 8192 - at
+  invoke byte_fill(time, at, length, 0) ?
 
-# The short and long windows use the same two butterflies, with 64 or 512
-# samples on each side of the saved spectrum's center respectively.
-private fn ltp_window_tail(edit mdct window:bytes, half:word, edit staged:mutbytes, edit big:word)
-  let i mdct_at win_at target:word
-  i = 0
-  loop:
-  guard i < half else done
-  mdct_at = 1024 -% half
-  mdct_at = mdct_at +% i
-  shl(win_at, half, 1)
-  win_at = win_at -% 1
-  win_at = win_at -% i
-  target = 512 -% half
-  target = target +% i
-  invoke ltp_window_product(mdct, mdct_at, window, win_at, staged, target, big) ?
-  mdct_at = 1023 -% i
-  win_at = half -% 1
-  win_at = win_at -% i
-  target = 512 +% i
-  invoke ltp_window_product(mdct, mdct_at, window, win_at, staged, target, big) ?
-  i = i +% 1
-  drop(mdct_at)
-  drop(win_at)
-  drop(target)
-  goto loop
-  done:
-  return
+fn ltp_taper time:mutbytes, left_long left_short right_long right_short:bytes, mode big
+  if mode == 3
+    invoke byte_fill(time, 0, 1792, 0) ?
+    taper time left_short 448 128 0 big ?
+  else
+    taper time left_long 0 1024 0 big ?
+  if mode == 1
+    taper time right_short 1472 128 1 big ?
+    invoke byte_fill(time, 6400, 1792, 0) ?
+  else
+    taper time right_long 1024 1024 1 big ?
 
-private fn ltp_commit_history(edit tail output:bytes, edit history coeffs:mutbytes)
-  let src dst block count:word
-  src = 4096
-  dst = 0
-  block = 4096
-  invoke byte_move(history, src, dst, block) ?
-  invoke byte_copy(output, history[4096,4096], count) ?
-  drop(count)
-  invoke byte_copy(tail, history[8192,4096], count) ?
-  drop(count)
-  invoke byte_copy(tail, coeffs, count) ?
-  return
+fn ltp_add spectrum:mutbytes, prediction used offsets:bytes, max_sfb big
+  bands = min(max_sfb, 40)
+  for band in 0..bands
+    if used[band]
+      first = aac_u16_at(offsets, band, big)?
+      last = aac_u16_at(offsets, band + 1, big)?
+      for i in first..last
+        at = i << 2
+        x = aac_dsp_load32(spectrum, at, big)?
+        y = aac_dsp_load32(prediction, at, big)?
+        z = ltp_sum(x, y)?
+        invoke aac_dsp_store32(spectrum, at, big, z) ?
 
-fn aac_ltp_update(saved:bytes, edit mdct long_window short_window:bytes, output:bytes, sequence:word, history coeffs:mutbytes, edit staged:mutbytes, edit big:word) -> written:word
-  let half count zero_at zero_bytes zero:word
-  guard sequence == 2 -> short_saved, other
-  other:
-  guard sequence == 1 -> long_start, long_windowed
-  short_saved:
-  invoke byte_copy(saved[0,1792], staged[0,1792], count) ?
-  goto short_windowed
-  long_start:
-  invoke byte_copy(mdct[2048,1792], staged[0,1792], count) ?
-  short_windowed:
-  drop(count)
-  zero_at = 2304
-  zero_bytes = 1792
-  zero = 0
-  invoke byte_fill(staged, zero_at, zero_bytes, zero) ?
-  half = 64
-  invoke ltp_window_tail(mdct, short_window, half, staged, big) ?
-  goto commit
-  long_windowed:
-  half = 512
-  invoke ltp_window_tail(mdct, long_window, half, staged, big) ?
-  commit:
-  invoke ltp_commit_history(staged[0,4096], output[0,4096], history[0,12288], coeffs[0,4096]) ?
-  written = 1024
-  return
+private fn tail output:mutbytes, mdct window:bytes, half big
+  for i in 0..half
+    a = aac_dsp_load32(mdct, (1024 - half + i) << 2, big)?
+    wa = aac_dsp_load32(window, (2 * half - 1 - i) << 2, big)?
+    left = ltp_product(a, wa, 31)?
+    l = (512 - half + i) << 2
+    invoke aac_dsp_store32(output, l, big, left) ?
+    b = aac_dsp_load32(mdct, (1023 - i) << 2, big)?
+    wb = aac_dsp_load32(window, (half - 1 - i) << 2, big)?
+    right = ltp_product(b, wb, 31)?
+    r = (512 + i) << 2
+    invoke aac_dsp_store32(output, r, big, right) ?
+
+# The discarded coefficient bank is the new 1024-sample prediction tail.
+fn aac_ltp_update saved mdct long_window short_window output:bytes, mode, history coeffs:mutbytes, big
+  if mode == 2 || mode == 1
+    if mode == 2
+      invoke byte_copy_into saved[0,1792] coeffs[0,1792] ?
+    else
+      invoke byte_copy_into mdct[2048,1792] coeffs[0,1792] ?
+    invoke byte_fill(coeffs, 2304, 1792, 0) ?
+    tail coeffs mdct short_window 64 big ?
+  else
+    tail coeffs mdct long_window 512 big ?
+  byte_move(edit history, 4096, 0, 4096)?
+  invoke byte_copy_into output[0,4096] history[4096,4096] ?
+  invoke byte_copy_into coeffs[0,4096] history[8192,4096] ?
+
+family AACLongPrediction(kind)
+  places: word
+  arithmetic wrapping
+
+  extern c noescape transform job, prediction:mutbytes, time:bytes = ff_aac_{kind}_ltp_transform
+  extern c noescape shape job, prediction:mutbytes = ff_aac_{kind}_ltp_shape
+
+  fn aac_ltp_channel_{kind} job, history:bytes, time prediction spectrum:mutbytes, left_long left_short right_long right_short used offsets:bytes, mode lag coefficient max_sfb tns big
+    if mode == 2 return
+    ltp_time history time lag coefficient big ?
+    ltp_taper time left_long left_short right_long right_short mode big ?
+    transform job prediction time ?
+    if tns
+      shape job prediction ?
+    ltp_add spectrum prediction used offsets max_sfb big ?
