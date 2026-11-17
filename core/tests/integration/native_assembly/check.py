@@ -27,6 +27,15 @@ def check():
             subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
                             *flags, "-x", "c", "-", "-o", exe], input=generated, check=True)
             assert int(subprocess.check_output([exe])) == answer
+        conversion = CORE / "std/native/float_to_int.vive"
+        code = subprocess.check_output([ISSUER, "export", HERE / "conversions.vive", "convert", "vive_convert",
+                                        "--trust-foreign-module", conversion, "--trust-asm-module", conversion])
+        for flags in ([], ["-DVIVE_DISABLE_ASM"]):
+            exe = tmp / "conversions"
+            subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
+                            *flags, "-x", "c", "-", HERE / "conversions.c", "-lm", "-o", exe],
+                           input=code, check=True)
+            subprocess.run([exe], check=True)
         bad = tmp / "bad.vive"
         bad.write_text(SOURCE.read_text().replace("bswapq %[y]", "bswapq %[absent]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)

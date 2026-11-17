@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/native/float_to_int.vive
+
+places: word
+
+fn convert width kind bits -> result
+  if width == 32
+    let f:f32
+    fp.from_bits f bits ?
+    if kind == 0 return native_f32_trunc_i32(f)?
+    if kind == 1 return native_f32_trunc_i64(f)?
+    return native_f32_rint_i64(f)?
+  let d:f64
+  fp.from_bits d bits
+  if kind == 0 return native_f64_trunc_i32(d)?
+  if kind == 1 return native_f64_trunc_i64(d)?
+  if kind == 2 return native_f64_rint_i64(d)?
+  return native_f64_floor_i64(d)?

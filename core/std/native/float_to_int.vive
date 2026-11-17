@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# The host instructions publish their own result and floating exception flags.
+# C leaves an out-of-range float-to-integer cast undefined. These conversions
+# instead expose the CPU behavior for NaN, infinities and range overflow.
+# x86 signed overflow yields its signed minimum, while AArch64 saturates
+# infinities and finite overflow and maps NaN to zero. i32 outputs are sign
+# extended. rint follows the caller's rounding mode. x86 floor uses SSE4.1.
+# Grant this module assembly and foreign authority when exporting a caller.
+places: word
+
+private asm proc machine_f32_trunc_i32 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov s16, %w[bits]
+  | fcvtzs %w[result], s16
+  | sxtw %[result], %w[result]
+  target x86_64
+  clobber xmm0
+  | movd %k[bits], %%xmm0
+  | cvttss2si %%xmm0, %k[result]
+  | movslq %k[result], %[result]
+end
+
+private asm proc machine_f32_trunc_i64 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov s16, %w[bits]
+  | fcvtzs %[result], s16
+  target x86_64
+  clobber xmm0
+  | movd %k[bits], %%xmm0
+  | cvttss2si %%xmm0, %[result]
+end
+
+private asm proc machine_f32_rint_i64 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov s16, %w[bits]
+  | frintx s16, s16
+  | fcvtzs %[result], s16
+  target x86_64
+  clobber xmm0
+  | movd %k[bits], %%xmm0
+  | cvtss2si %%xmm0, %[result]
+end
+
+private asm proc machine_f64_trunc_i32 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[bits]
+  | fcvtzs %w[result], d16
+  | sxtw %[result], %w[result]
+  target x86_64
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | cvttsd2si %%xmm0, %k[result]
+  | movslq %k[result], %[result]
+end
+
+private asm proc machine_f64_trunc_i64 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[bits]
+  | fcvtzs %[result], d16
+  target x86_64
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | cvttsd2si %%xmm0, %[result]
+end
+
+private asm proc machine_f64_rint_i64 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[bits]
+  | frintx d16, d16
+  | fcvtzs %[result], d16
+  target x86_64
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | cvtsd2si %%xmm0, %[result]
+end
+
+private asm proc machine_f64_floor_i64 in bits:word result?:word ok = result err =
+  target aarch64
+  clobber v16
+  | fmov d16, %[bits]
+  | fcvtms %[result], d16
+  target x86_64 __SSE4_1__.1.ecx.19
+  clobber xmm0
+  | movq %[bits], %%xmm0
+  | roundsd $9, %%xmm0, %%xmm0
+  | cvttsd2si %%xmm0, %[result]
+end
+
+static for precision in [f32, f64]
+  private ambient checked_{precision}_i32 precision.trunc_i32
+  private ambient checked_{precision}_i64 precision.trunc_i64
+  private ambient rounded_{precision} precision.rint
+
+private ambient from_integer f64.from_i64
+private ambient below_integer f64.lt
+
+# Targets without a machine variant can still convert representable values.
+static for (precision, width) in [(f32, i32), (f32, i64), (f64, i32), (f64, i64)]
+  fn native_{precision}_trunc_{width} value:precision -> result
+    bits = value.bits
+    invoke machine_{precision}_trunc_{width} bits result else portable
+    return
+    portable:
+    invoke checked_{precision}_{width} value result ?
+
+static for precision in [f32, f64]
+  fn native_{precision}_rint_i64 value:precision -> result
+    bits = value.bits
+    invoke machine_{precision}_rint_i64 bits result else portable
+    return
+    portable:
+    let whole:precision
+    invoke rounded_{precision} value whole ?
+    invoke checked_{precision}_i64 whole result ?
+
+fn native_f64_floor_i64 value:f64 -> result
+  bits = value.bits
+  invoke machine_f64_floor_i64 bits result else portable
+  return
+  portable:
+  let lower truncated, whole:f64
+  invoke checked_f64_i64 value truncated ?
+  invoke from_integer truncated whole ?
+  invoke below_integer value whole lower ?
+  result = truncated -% lower
