@@ -18,8 +18,7 @@ private fn fill_words(dst:mutbytes, edit tile)
   full = size & 0xfffffffffffffff8
   pos = 0
   while pos < full
-    dst.u64le[pos] = tile
-    pos +%= 8
+    write dst[edit pos] u64le(tile)
   tail:
   guard pos < size else done
   dst[pos] = (tile & 255)

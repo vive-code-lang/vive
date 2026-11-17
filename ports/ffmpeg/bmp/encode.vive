@@ -171,8 +171,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
     pair:
     guard at < end else padding
     value = dst.u16be[at]
-    dst.u16le[at] = value
-    at += 2
+    write dst[edit at] u16le(value)
     goto pair
     # BMP alignment leaves at most three trailing bytes. Fill just that suffix.
     padding:

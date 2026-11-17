@@ -24,14 +24,12 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   skip:
   guard at < 2147483647
   guard at < n else wait
-  byte = src[at]
-  at += 1
+  read src[edit at] u8(byte)
   guard byte == 35 else classify
   comment:
   guard at < 2147483647
   guard at < n else wait
-  byte = src[at]
-  at += 1
+  read src[edit at] u8(byte)
   guard byte == 10 -> skip, comment
   classify:
   packet_space(..) ?
@@ -61,8 +59,7 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
     length += 1
     guard at < 2147483647
     guard at < n else wait
-    byte = src[at]
-    at += 1
+    read src[edit at] u8(byte)
     goto token
   separated = 1
   finish:
@@ -112,8 +109,7 @@ private fn packet_digit(src, edit at, stop k limit closed, edit value got)
   got = 0
   skip:
   guard at < stop else done
-  byte = src[at]
-  at += 1
+  read src[edit at] u8(byte)
   guard 48 <= byte, byte <= 57 else skip
   if k == 1
     value = byte & 1
@@ -125,8 +121,7 @@ private fn packet_digit(src, edit at, stop k limit closed, edit value got)
   guard value <= limit
   digits += 1
   if at < stop
-    byte = src[at]
-    at += 1
+    read src[edit at] u8(byte)
     guard digits != 5, 48 <= byte else ready
     guard byte <= 57 -> decimal, ready
   guard closed == 1 else done
@@ -271,20 +266,17 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
       mask >>= 1
       if mask != 0
         guard x == row else pixel
-      dst[out] = acc
-      out +%= 1
+      write dst[edit out] u8(acc)
       mask = 128
       acc = 0
       goto next
     value = value *% peak +% half
     value = value / limit
     guard peak == 255 else word
-    dst[out] = value
-    out +%= 1
+    write dst[edit out] u8(value)
     goto next
     word:
-    dst.u16be[out] = value
-    out +%= 2
+    write dst[edit out] u16be(value)
     next:
     guard x >= row else pixel
     y +%= 1

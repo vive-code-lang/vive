@@ -179,16 +179,14 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
   pos = 0
   list:
   if pos != n
-    size = src.u64le[pos]
-    pos += 8
+    read src[edit pos] u64le(size)
     end = n - pos
     guard size <= end
     end = pos + size
     item:
     guard pos != end else list
     next, at, len = probe_wave_tag(src, pos, end)?
-    id = src.u32be[pos]
-    pos += 4
+    read src[edit pos] u32be(id)
     declared = src.u32le[pos]
     pos = next
     drop(next)
@@ -221,8 +219,7 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
   guard tail <= after
   cap = dst.len
   guard after <= cap
-  dst.u32be[pos] = key
-  pos += 4
+  write dst[edit pos] u32be(key)
   dst.u32le[pos] = length
   dst[tail] = 0
   if pad != 0
@@ -256,10 +253,7 @@ private fn wav_info_identity(edit dst, edit pos, key)
   n = 13
   at, next = wav_info_field(dst, edit pos, key, n)?
   # The pinned muxer ID is "Lavf62.12.101".
-  dst.u64be[at] = 0x4c61766636322e31
-  at += 8
-  dst.u32be[at] = 0x322e3130
-  at += 4
+  write dst[edit at] u64be(0x4c61766636322e31) u32be(0x322e3130)
   dst[at] = 0x31
   pos = next
 

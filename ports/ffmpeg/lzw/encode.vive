@@ -38,12 +38,10 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
     left = unit - held
     cache = code >> left
     if unit == 64
-      dst.u64le[pos] = bits
-      pos += 8
+      write dst[edit pos] u64le(bits)
       goto advance
     bits &= 0xffffffff
-    dst.u32le[pos] = bits
-    pos += 4
+    write dst[edit pos] u32le(bits)
     goto advance
   guard total < unit else finish_high
   bits = cache << width
@@ -62,12 +60,10 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   mask -= 1
   cache = code & mask
   if unit == 64
-    dst.u64be[pos] = bits
-    pos += 8
+    write dst[edit pos] u64be(bits)
     goto advance
   bits &= 0xffffffff
-  dst.u32be[pos] = bits
-  pos += 4
+  write dst[edit pos] u32be(bits)
   advance:
   held = total - unit
 
@@ -95,8 +91,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   width = 9
   loop:
   guard i < n else done
-  octet = src[i]
-  i +%= 1
+  read src[edit i] u8(octet)
   if last == 4096
     last = octet
     goto loop
@@ -168,8 +163,7 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written
   b = cache <<% shift
   b &= 255
   store:
-  dst[pos] = b
-  pos +%= 1
+  write dst[edit pos] u8(b)
   guard held > 8 else done
   held -%= 8
   goto bytes

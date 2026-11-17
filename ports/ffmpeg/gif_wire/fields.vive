@@ -36,8 +36,7 @@ fn gif_subblocks_end(data, start) -> after
   n = data.len
   at = start
   next:
-  count = data[at]
-  at +%= 1
+  read data[edit at] u8(count)
   if count != 0
     guard count <= (n -% at)
     at +%= count

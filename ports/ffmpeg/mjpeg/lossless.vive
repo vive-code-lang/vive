@@ -165,17 +165,14 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     value = ring[at]?
     value <<= pt
     value &= 255
-    dst[address] = value
-    address += 1
+    write dst[edit address] u8(value)
   value = c1 + c2 - 512
   sar(value, value, 2, 64)
   green = c0 - value
   value = c1 + green & 255
-  dst[address] = value
-  address += 1
+  write dst[edit address] u8(value)
   value = green & 255
-  dst[address] = value
-  address += 1
+  write dst[edit address] u8(value)
   value = c2 + green & 255
   dst[address] = value
   done:

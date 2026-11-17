@@ -14,8 +14,7 @@ private fn mkv_piece(src, mode index limit, edit pos size)
     size = 0
     xiph_byte:
     guard pos < limit
-    byte = src[pos]
-    pos += 1
+    read src[edit pos] u8(byte)
     size += byte
     guard size <= 0x7fffffff
     guard byte == 255 -> xiph_byte, done
@@ -153,8 +152,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
     stamp = 0x8000000000000000
     publish:
     static for field in [at, size, stamp, dt]
-      table.u64le[pos] = field
-      pos += 8
+      write table[edit pos] u64le(field)
     at += size
     before = after
     drop(after)

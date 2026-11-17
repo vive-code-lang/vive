@@ -112,8 +112,7 @@ fn webp_restore_palette(palette:mutbytes) -> written
     prior = palette[at - 4]
     v = palette[at]
     v = v + prior & 255
-    palette[at] = v
-    at += 1
+    write palette[edit at] u8(v)
   written = size
 
 fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
@@ -147,8 +146,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
         goto write
       pixel = 0
       write:
-      dst.u32be[n] = pixel
-      n += 4
+      write dst[edit n] u32be(pixel)
       x += 1
     y += 1
   written = n
@@ -166,6 +164,5 @@ fn webp_rgba(src:bytes, dst:mutbytes) -> written
     v = src.u32be[at]
     pixel = v <<% 8
     pixel = pixel +% (v >> 24) & 0xffffffff
-    dst.u32be[at] = pixel
-    at +%= 4
+    write dst[edit at] u32be(pixel)
   written = size

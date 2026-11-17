@@ -100,8 +100,7 @@ private fn ffv1_ctx_get(bank:bytes, context big) -> value
   off = context << 3
   if big == 0
     return bank.u64le[off]
-  acc = bank.u32be[off]
-  off += 4
+  read bank[edit off] u32be(acc)
   d = bank.u16be[off]
   d <<= 32
   acc ^= d
@@ -123,14 +122,11 @@ private fn ffv1_ctx_set(bank, context big state)
     bank.u64le[off] = state
     return
   part = state & 0xffffffff
-  bank.u32be[off] = part
-  off +%= 4
+  write bank[edit off] u32be(part)
   part = state >> 32 & 65535
-  bank.u16be[off] = part
-  off +%= 2
+  write bank[edit off] u16be(part)
   part = state >> 48 & 255
-  bank[off] = part
-  off +%= 1
+  write bank[edit off] u8(part)
   part = state >> 56
   bank[off] = part
 

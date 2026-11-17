@@ -375,8 +375,7 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
 private fn ogg_vendor(dst, at)
   dst.u64be[at] = 0x4c61766636322e31
   pos = at + 8
-  dst.u32be[pos] = 0x322e3130
-  pos += 4
+  write dst[edit pos] u32be(0x322e3130)
   dst[pos] = 0x31
 
 fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
@@ -422,10 +421,7 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
     entries -= 1
     goto entry
   if exact == 0
-    dst.u32le[out] = 21
-    out += 4
-    dst.u64be[out] = 0x656e636f6465723d
-    out += 8
+    write dst[edit out] u32le(21) u64be(0x656e636f6465723d)
     ogg_vendor(dst, out)?
     out += 13
   written = out

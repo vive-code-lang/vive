@@ -40,17 +40,14 @@ private fn srt_int(edit dst, edit pos value, width)
   sar(value, value, 0, 32)
   pad = width
   if (value >> 63) != 0
-    dst[pos] = 45
-    pos +%= 1
+    write dst[edit pos] u8(45)
     value = 0 -% value
     pad -%= 1
   guard 3 <= pad, value < 100 else tens
-  dst[pos] = 48
-  pos +%= 1
+  write dst[edit pos] u8(48)
   tens:
   guard 2 <= pad, value < 10 else digits
-  dst[pos] = 48
-  pos +%= 1
+  write dst[edit pos] u8(48)
   digits:
   pnm_put_uint(dst, edit pos, value)?
 
@@ -73,12 +70,10 @@ private fn srt_time(edit dst, edit pos, stamp)
   width = 2
   srt_int(edit dst, edit pos, edit part, width)?
   static for index in [60000, 1000]
-    dst[pos] = 58
-    pos +%= 1
+    write dst[edit pos] u8(58)
     divisor = index
     srt_minsec(edit dst, edit pos, stamp, divisor)?
-  dst[pos] = 44
-  pos +%= 1
+  write dst[edit pos] u8(44)
   part = stamp
   srt_div(edit part, divisor, edit rem)?
   width = 3
@@ -90,15 +85,13 @@ end
 
 private fn srt_position(edit dst, edit pos, side:bytes)
   n = side.len
-  dst[pos] = 32
-  pos +%= 1
+  write dst[edit pos] u8(32)
   i = 0
   width = 3
   axes:
   axis = i
   invoke srt_axis(axis) else done
-  dst.u32be[pos] = axis
-  pos +%= 4
+  write dst[edit pos] u32be(axis)
   if n == 16
     lo = i & 1
     lo <<%= 3
@@ -124,20 +117,15 @@ fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   width = 1
   at = ordinal
   srt_int(edit dst, edit pos, edit at, width)?
-  dst[pos] = 10
-  pos += 1
+  write dst[edit pos] u8(10)
   srt_time(edit dst, edit pos, stamp)?
-  dst.u32be[pos] = 0x202d2d3e
-  pos += 4
-  dst[pos] = 32
-  pos += 1
+  write dst[edit pos] u32be(0x202d2d3e) u8(32)
   end = stamp + duration
   srt_time(edit dst, edit pos, end)?
   split = pos
   if present != 0
     srt_position(edit dst, edit pos, side)?
-  dst[pos] = 10
-  pos += 1
+  write dst[edit pos] u8(10)
   dst.u16be[pos] = 0x0a0a
   invoke write_piece(event, 0, split) ?
   at = pos - 1

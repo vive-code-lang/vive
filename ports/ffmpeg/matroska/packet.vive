@@ -72,10 +72,7 @@ fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key bl
   at = block +% w
   room = stop -% at
   guard 3 <= room
-  raw = src.u16be[at]
-  at +%= 2
-  flags = src[at]
-  at +%= 1
+  read src[edit at] u16be(raw) u8(flags)
   room = flags & 0x70
   guard room == 0
   if simple == 0

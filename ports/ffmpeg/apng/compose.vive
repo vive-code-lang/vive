@@ -135,6 +135,5 @@ fn apng_reset(canvas:mutbytes, clear) -> written
   size = canvas.len
   pos = 0
   while pos < size
-    canvas.u32be[pos] = clear
-    pos +%= 4
+    write canvas[edit pos] u32be(clear)
   written = size

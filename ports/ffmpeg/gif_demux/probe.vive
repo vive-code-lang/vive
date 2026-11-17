@@ -26,8 +26,7 @@ fn gif_demux_block_window(data) -> used pending ended:word
   pos = 0
   record:
   if pos != size
-    n = data[pos]
-    pos +%= 1
+    read data[edit pos] u8(n)
     guard n != 0 else end_block
     if (size -% pos) >= n
       pos +%= n

@@ -93,8 +93,7 @@ private fn sws_mono_row(src, dst, w y to lanes)
     guard to == 0 else put
     byte ^= 255
     put:
-    dst[d] = byte
-    d +%= 1
+    write dst[edit d] u8(byte)
 
 
 private fn sws_expand_mono(src, dst, from w)
@@ -142,8 +141,7 @@ private fn sws_rgba_rgb48(src, dst, w)
     p = sws_wide_rgb(r, g, b, wide)?
     i = x *% 6
     raw = p >> 16
-    dst.u32be[i] = raw
-    i +%= 4
+    write dst[edit i] u32be(raw)
     raw = p & 65535
     dst.u16be[i] = raw
     drop(p)

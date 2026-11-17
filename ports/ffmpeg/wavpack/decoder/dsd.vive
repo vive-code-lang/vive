@@ -117,12 +117,10 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   pos = 0
   read:
   guard pos < stop else terminator
-  code = src[at]
-  at += 1
+  read src[edit at] u8(code)
   if maximum >= code
     guard 0 < code
-    prob[pos] = code
-    pos += 1
+    write prob[edit pos] u8(code)
     goto read
   n = code - maximum
   end = stop - pos
@@ -257,8 +255,7 @@ resource WvDsdFilter first:word second:word third:word fourth:word fifth:word si
 private fn dsd_filter(src, start) -> filter
   at = start
   static for field in [a, b, c, d, e]
-    field = src[at]
-    at += 1
+    read src[edit at] u8(field)
   factor = src.u16le[at]
   sext(factor, factor, 16)
   static for field in [a, b, c, d, e]

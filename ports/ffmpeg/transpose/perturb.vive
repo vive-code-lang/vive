@@ -18,8 +18,7 @@ fn transpose_perturbed(src:bytes, edit dst:mutbytes, w h first last unit sp dp s
       while x < h
         sample = dst[pos]
         sample ^= 1
-        dst[pos] = sample
-        pos += 1
+        write dst[edit pos] u8(sample)
         x += 1
       y += 1
   out = written

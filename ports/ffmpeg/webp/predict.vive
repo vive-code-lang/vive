@@ -133,8 +133,7 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
       active &= 0xff00ff00
       high = high + active & 0xff00ff00
       high = low + high
-      img.u32be[at] = high
-      at += 4
+      write img[edit at] u32be(high)
       x += 1
       goto column
     y += 1

@@ -32,16 +32,13 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   kind = 2
   read_flags:
   at +%= 4
-  flags = src.u32be[at]
-  at +%= 4
+  read src[edit at] u32be(flags)
   flag = flags & 1
   if flag != 0
-    frames = src.u32be[at]
-    at +%= 4
+    read src[edit at] u32be(frames)
   flag = flags & 2
   guard flag != 0 else toc
-  declared = src.u32be[at]
-  at +%= 4
+  read src[edit at] u32be(declared)
   guard declared != 0 else toc
   # FFmpeg loses the declared frame count for a concatenated stream and on a
   # pipe with a size-bearing Xing tag. It still applies the encoder delay.

@@ -13,8 +13,7 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
   guard at != n else done
   x = pcm[at]
   x ^= 128
-  pcm[at] = x
-  at +%= 1
+  write pcm[edit at] u8(x)
   goto u8
   check24:
   guard bits == 24
@@ -22,8 +21,7 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
   guard tail == 0
   while at != n
     x = pcm.u24be[at]
-    pcm.u24le[at] = x
-    at +%= 3
+    write pcm[edit at] u24le(x)
   done:
   written = n
 
@@ -83,8 +81,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
       goto store
     c += 87
     store:
-    dst[at] = c
-    at += 1
+    write dst[edit at] u8(c)
   until digits == 0
 
 # RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size

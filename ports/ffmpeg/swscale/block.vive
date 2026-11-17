@@ -19,18 +19,14 @@ fn block_rgb_rgba(src:bytes, edit dst:mutbytes, w)
   i = 0
   o = 0
   while groups != 0
-    a = src.u64le[i]
-    i +%= 8
-    b = src.u32le[i]
-    i +%= 4
+    read src[edit i] u64le(a) u32le(b)
     t = a >> 48
     b <<%= 16
     b +%= t
     block_pad_pair(edit a)?
     block_pad_pair(edit b)?
     static for field in [a, b]
-      dst.u64le[o] = field
-      o +%= 8
+      write dst[edit o] u64le(field)
     groups -%= 1
   if tail != 0
     si = tail *% 3
@@ -44,18 +40,15 @@ fn block_rgba_rgb(src:bytes, edit dst:mutbytes, w)
   o = 0
   while groups != 0
     static for field in [a, b]
-      field = src.u64le[i]
-      i +%= 8
+      read src[edit i] u64le(field)
     block_remove_pair(edit a)?
     block_remove_pair(edit b)?
     t = b & 65535
     t <<%= 48
     a +%= t
-    dst.u64le[o] = a
-    o +%= 8
+    write dst[edit o] u64le(a)
     b >>= 16
-    dst.u32le[o] = b
-    o +%= 4
+    write dst[edit o] u32le(b)
     groups -%= 1
   if tail != 0
     si = tail <<% 2

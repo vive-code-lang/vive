@@ -35,11 +35,9 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
   i = 0
   repeat
     if wide == 0
-      value = src[pos]
-      pos +%= 1
+      read src[edit pos] u8(value)
       goto store
-    value = src.u16be[pos]
-    pos +%= 2
+    read src[edit pos] u16be(value)
     store:
     at = i <<% 1
     if big == 0

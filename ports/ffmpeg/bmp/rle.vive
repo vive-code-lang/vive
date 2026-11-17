@@ -12,8 +12,7 @@ places row:mutbytes
 private fn bmp_rle_byte(src, edit pos value)
   n = src.len
   if pos < n
-    value = src[pos]
-    pos +%= 1
+    read src[edit pos] u8(value)
     return
   value = 0
 
@@ -26,8 +25,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   command:
   guard x <= width else outside
   guard pos < n else empty
-  code = src[pos]
-  pos +%= 1
+  read src[edit pos] u8(code)
   if code == 0
     bmp_rle_byte(.., op) ?
     guard op == 0 -> newline, is_end
@@ -55,8 +53,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
       select.eq(shift, shift, 0, 4, 0)
       shr(nibble, value, shift)
       nibble &= 15
-      row[x] = nibble
-      x +%= 1
+      write row[edit x] u8(nibble)
       i +%= 1
     i = count & 1
     end +%= i
@@ -153,8 +150,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   color = 0
   command:
   guard pos < n else exhausted
-  code = src[pos]
-  pos +%= 1
+  read src[edit pos] u8(code)
   at = x *% unit
   if code == 0
     bmp_rle_byte(.., op) ?

@@ -190,8 +190,7 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
   drop(count)
   end = at + end
   while at < end
-    dst.u24le[at] = left
-    at += 3
+    write dst[edit at] u24le(left)
   guard at < n else finish
   above = last.u24le[at]
   jls_run_exponent(..) ?

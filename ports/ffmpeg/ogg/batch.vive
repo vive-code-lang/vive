@@ -20,14 +20,12 @@ private fn ogg_copy(src:bytes, dst:mutbytes, n)
   left = n
   while 8 <= left
     v = src.u64le[p]
-    dst.u64le[p] = v
-    p +%= 8
+    write dst[edit p] u64le(v)
     left -%= 8
   tail:
   if left != 0
     v = src[p]
-    dst[p] = v
-    p +%= 1
+    write dst[edit p] u8(v)
     left -%= 1
     goto tail
 
@@ -104,8 +102,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   lace:
   i += 1
   if i != put
-    state[at] = 255
-    at += 1
+    write state[edit at] u8(255)
     goto lace
   state[at] = final
   to = used + 295

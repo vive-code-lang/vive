@@ -80,7 +80,6 @@ fn gif_write_palette(dst:mutbytes, palette, count slots big)
     i += 1
   pad:
   if i < slots
-    dst.u24be[out] = 0xffffff
-    out += 3
+    write dst[edit out] u24be(0xffffff)
     i += 1
     goto pad

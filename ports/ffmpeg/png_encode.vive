@@ -132,13 +132,11 @@ private fn png_encode_copy_row(src:bytes, row)
   i = 0
   while 8 <= (size -% i)
     value = src.u64le[i]
-    row.u64le[i] = value
-    i +%= 8
+    write row[edit i] u64le(value)
   tail:
   if i != size
     value = src[i]
-    row[i] = value
-    i +%= 1
+    write row[edit i] u8(value)
     goto tail
 
 # Select pixels from the original raw row. Packed monochrome is MSB first;
@@ -178,8 +176,7 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   x +%= dx
   if bit != 8
     guard i >= cols else mono_pixel
-  row[dest] = packed
-  dest +%= 1
+  write row[edit dest] u8(packed)
   packed = 0
   bit = 0
   guard i >= cols else mono_pixel

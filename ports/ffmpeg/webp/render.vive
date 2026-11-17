@@ -35,11 +35,9 @@ fn webp_pack(src:bytes, dst:mutbytes, layout:word) -> written:word
       a <<%= 24
       v +%= a
       four:
-      dst.u32be[to] = v
-      to +%= 4
+      write dst[edit to] u32be(v)
       goto advance
-    dst.u24be[to] = v
-    to +%= 3
+    write dst[edit to] u24be(v)
     advance:
     at +%= 4
   written = to

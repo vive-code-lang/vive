@@ -16,8 +16,7 @@ fn mkv_time_us(text:bytes) -> us
   seen = 0
   whole:
   if p != n
-    digit = text[p]
-    p += 1
+    read text[edit p] u8(digit)
     if digit != 46
       guard 48 <= digit, digit <= 57, value <= 922337203684
       value *= 10

@@ -85,8 +85,7 @@ private fn png_file_clip_rgb(edit channel)
 
 private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   static for field in [r, g]
-    field = row.u16be[at]
-    at +%= 2
+    read row[edit at] u16be(field)
   b = row.u16be[at]
   if color == 6
     at +%= 2

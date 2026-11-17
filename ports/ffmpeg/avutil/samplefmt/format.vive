@@ -96,8 +96,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
     ch = index
     invoke sample_header(ch) ?
     store:
-    dst[index] = ch
-    index += 1
+    write dst[edit index] u8(ch)
   ch = 0
   dst[stop] = ch
   return stop + 1

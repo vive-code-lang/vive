@@ -28,8 +28,7 @@ places dst:mutbytes
 private fn horizontal_u8(src, at) -> raw a b
   let left right
   i = at -% 2
-  v = src.u64le[i]
-  i +%= 8
+  read src[edit i] u64le(v)
   last = src[i]
   t = v & 0xffffffff
   invoke widen_u8(t, left) ?

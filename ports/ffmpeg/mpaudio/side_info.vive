@@ -10,11 +10,9 @@ places: word
 places dst:mutbytes
 
 private fn mp3_put8(dst, edit at, val)
-  dst[at] = val
-  at +%= 1
+  write dst[edit at] u8(val)
 private fn mp3_put16(dst, edit at, val)
-  dst.u16le[at] = val
-  at +%= 2
+  write dst[edit at] u16le(val)
 
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only

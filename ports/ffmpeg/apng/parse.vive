@@ -14,8 +14,7 @@ private fn apng_sequence(src, data, edit sequence)
 fn apng_control(src, data w h default_image)
   at = data +% 4
   static for field in [fw, fh, x]
-    field = src.u32be[at]
-    at +%= 4
+    read src[edit at] u32be(field)
   y = src.u32be[at]
   guard 0 < fw, 0 < fh, fw <= w, fh <= h
   limit = w -% fw
@@ -138,8 +137,7 @@ fn apng_info(src) -> width height count plays
 private fn apng_frame_fields(src, pos) -> w h left top time flags
   at = pos +% 12
   static for field in [width, height, x, y, delay]
-    field = src.u32be[at]
-    at +%= 4
+    read src[edit at] u32be(field)
   ops = src.u16be[at]
   return width, height, x, y, delay, ops
 

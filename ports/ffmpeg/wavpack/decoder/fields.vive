@@ -18,8 +18,7 @@ fn wv_term_fields(data, state) -> terms
     at = slot *% 80
     packed = data.u8[i]
     term = (packed & 31) -% 5 & 0xffffffff
-    state.u32le[at] = (packed >> 5)
-    at +%= 4
+    write state[edit at] u32le((packed >> 5))
     state.u32le[at] = term
     i +%= 1
   terms = n
@@ -53,8 +52,7 @@ fn wv_weight_fields: wv_signature
     i +%= 1
 
 private fn sample: weight_signature
-  packed = data.u16le[pos]
-  pos +%= 2
+  read data[edit pos] u16le(packed)
   value = wv_exp2(packed)?
   state.u32le[dest] = value
 
@@ -130,8 +128,7 @@ fn wv_hybrid_fields(data, edit state, stereo bitrate)
   ch = 0
   repeat
     at = ch * 28 + 20
-    code = data.u16le[pos]
-    pos += 2
+    read data[edit pos] u16le(code)
     code <<= 16
     state.u32le[at] = code
     ch += 1

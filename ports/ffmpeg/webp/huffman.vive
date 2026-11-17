@@ -14,12 +14,10 @@ arithmetic wrapping
 private fn webp_zero(bytes:mutbytes, size)
   at = 0
   while 8 <= (size - at)
-    bytes.u64le[at] = 0
-    at += 8
+    write bytes[edit at] u64le(0)
   tail:
   if at < size
-    bytes[at] = 0
-    at += 1
+    write bytes[edit at] u8(0)
     goto tail
 
 private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
@@ -193,8 +191,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   end = i + repeat
   guard end <= alphabet
   repeat
-    lens[i] = length
-    i += 1
+    write lens[edit i] u8(length)
   until i >= end
   drop(symbol)
   goto next

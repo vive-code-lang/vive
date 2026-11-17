@@ -303,8 +303,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
   count = extra[ppsAt]
   guard count == 1
   ppsAt += 1
-  pps = extra.u16be[ppsAt]
-  ppsAt += 2
+  read extra[edit ppsAt] u16be(pps)
   pos = 0
   saw = 0
   mark = physicalKey
@@ -357,8 +356,7 @@ fn probe_avc_clock(queue:mutbytes, initial delay stamp) -> dts
   pos = 0
   if initial != 0
     while pos != need
-      queue.u64le[pos] = 0x8000000000000000
-      pos += 8
+      write queue[edit pos] u64le(0x8000000000000000)
   if stamp != 0x8000000000000000
     pos = 0
     queue.u64le[pos] = stamp

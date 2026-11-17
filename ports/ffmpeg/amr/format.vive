@@ -125,8 +125,7 @@ private fn write_magic(dst:mutbytes, magic:bytes) -> length
   i = 0
   while i < n
     byte = magic[i]
-    dst[i] = byte
-    i +%= 1
+    write dst[edit i] u8(byte)
   return n
 
 fn amr_write_magic(kind, edit dst:mutbytes) -> length

@@ -69,8 +69,7 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
     guard p <= n, 3 <= (n -% p) else done
     flags = data[p]
     i = p +% 1
-    a = data[i]
-    i +%= 1
+    read data[edit i] u8(a)
     b = data[i]
     p +%= 3
     guard flags == 252 else loop

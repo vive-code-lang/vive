@@ -87,16 +87,14 @@ arithmetic wrapping
 private fn pam_line_end(src, at, edit next)
   next = at
   scan:
-  byte = src[next]
-  next += 1
+  read src[edit next] u8(byte)
   guard byte != 10 else done
   guard byte != 35 else comment
   guard byte != 32 else scan
   guard 9 <= byte, byte <= 13
   goto scan
   comment:
-  byte = src[next]
-  next += 1
+  read src[edit next] u8(byte)
   guard byte == 10 else comment
   done:
 
@@ -235,8 +233,7 @@ private fn pam_pack_mono(src, edit from, dst, width height)
       shift -= 1
       goto pixel
       store:
-      dst[to] = byte
-      to += 1
+      write dst[edit to] u8(byte)
     until x >= width
     y += 1
   until y >= height
@@ -302,8 +299,7 @@ fn pam_decode(src, edit dst) -> written
 
 private fn pam_put(dst, edit at text n)
   while n != 0
-    dst[at] = (text & 255)
-    at +%= 1
+    write dst[edit at] u8((text & 255))
     text >>= 8
     n -%= 1
 
@@ -347,13 +343,11 @@ private fn pam_write_header(edit dst, edit at, w h d m id)
   n = 8
   pam_put(dst, edit at, edit text, edit n)?
   pnm_put_uint(dst, edit at, m)?
-  dst[at] = 10
-  at += 1
+  write dst[edit at] u8(10)
   text = 0x455059544c505554 # TUPLTYPE
   n = 8
   pam_put(dst, edit at, edit text, edit n)?
-  dst[at] = 32
-  at += 1
+  write dst[edit at] u8(32)
   pam_write_tuple(edit dst, edit at, id)?
   text = 0x0a524448444e450a # LF ENDHDR LF
   n = 8
@@ -365,14 +359,12 @@ private fn pam_unpack_mono(src, dst, edit to, width height)
   repeat
     x = 0
     group:
-    byte = src[from]
-    from += 1
+    read src[edit from] u8(byte)
     shift = 7
     pixel:
     value = byte >> shift
     value &= 1
-    dst[to] = value
-    to += 1
+    write dst[edit to] u8(value)
     x += 1
     if x != width
       guard shift != 0 else group

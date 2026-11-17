@@ -75,8 +75,7 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   n = laces.len
   next:
   if i != n
-    lace = laces[i]
-    i += 1
+    read laces[edit i] u8(lace)
     pos += lace
     guard lace != 255, start != pos else next
     len = pos - start

@@ -81,8 +81,7 @@ fn opus_packet: opus_signature
     if value != 0
       repeat
         guard pos < end
-        value = src[pos]
-        pos += 1
+        read src[edit pos] u8(value)
         width = value
         if value == 255
           width = 254
@@ -101,12 +100,10 @@ fn opus_packet: opus_signature
   explicit = count - 1
   while explicit != 0
     guard pos < end
-    width = src[pos]
-    pos += 1
+    read src[edit pos] u8(width)
     if width >= 252
       guard pos < end
-      value = src[pos]
-      pos += 1
+      read src[edit pos] u8(value)
       value <<= 2
       width += value
     sum += width

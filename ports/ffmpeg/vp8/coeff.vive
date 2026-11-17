@@ -142,8 +142,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
   let q nz
   at = 0
   repeat
-    coeff.u64le[at] = 0
-    at +%= 8
+    write coeff[edit at] u64le(0)
   until at >= 800
   top = mx *% 9
   left = cols *% 9

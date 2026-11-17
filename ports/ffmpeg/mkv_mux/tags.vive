@@ -48,23 +48,19 @@ fn mkv_duration_tag(edit dst, ticks) -> written
     n += 1
   mkv_digits(dst, edit cursor, hours, n)?
   ch = 58
-  dst[cursor] = ch
-  cursor += 1
+  write dst[edit cursor] u8(ch)
   n = 2
   mkv_digits(dst, edit cursor, minutes, n)?
-  dst[cursor] = ch
-  cursor += 1
+  write dst[edit cursor] u8(ch)
   mkv_digits(dst, edit cursor, seconds, n)?
   ch = 46
-  dst[cursor] = ch
-  cursor += 1
+  write dst[edit cursor] u8(ch)
   frac = millis * 1000000
   n = 9
   mkv_digits(dst, edit cursor, frac, n)?
   while cursor != 49
     guard cursor < 49
-    dst[cursor] = zero
-    cursor += 1
+    write dst[edit cursor] u8(zero)
   ebml_end(edit dst, cursor, width, mark)?
   written = cursor
 

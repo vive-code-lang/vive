@@ -21,13 +21,11 @@ private fn mp3_exp_repeat(dst:mutbytes, edit pos count value, big)
   value &= 65535
   guard big == 0 else large
   little:
-  dst.u16le[pos] = value
-  pos += 2
+  write dst[edit pos] u16le(value)
   count -= 1
   guard count == 0 -> done, little
   large:
-  dst.u16be[pos] = value
-  pos += 2
+  write dst[edit pos] u16be(value)
   count -= 1
   guard count == 0 else large
   done:

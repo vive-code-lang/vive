@@ -98,8 +98,7 @@ fn ebml_put_void(edit dst, edit cursor, total)
   ebml_put_vint(edit dst, edit cursor, width, size)?
   zero = 0
   while size != 0
-    dst[cursor] = zero
-    cursor += 1
+    write dst[edit cursor] u8(zero)
     size -= 1
 
 arithmetic checked

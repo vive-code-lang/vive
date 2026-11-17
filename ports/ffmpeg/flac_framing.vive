@@ -71,8 +71,7 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
   p = 42
   metadata:
   if (header & 128) == 0
-    header = src[p]
-    p += 1
+    read src[edit p] u8(header)
     kind = header & 127
     guard 0 < kind, kind < 127
     width = 3
@@ -154,36 +153,28 @@ fn flac_crc16(src, start stop seed) -> out
   p = start
   acc = seed
   while (stop -% p) >= 8
-    octet = src[p]
-    p +%= 1
+    read src[edit p] u8(octet)
     lane7 = (acc >> 8 ^ octet) +% 0x700
     flac_crc16_slice(edit lane7)?
-    octet = src[p]
-    p +%= 1
+    read src[edit p] u8(octet)
     lane6 = (acc & 255 ^ octet) +% 0x600
     flac_crc16_slice(edit lane6)?
-    lane5 = src[p]
-    p +%= 1
+    read src[edit p] u8(lane5)
     lane5 +%= 0x500
     flac_crc16_slice(edit lane5)?
-    lane4 = src[p]
-    p +%= 1
+    read src[edit p] u8(lane4)
     lane4 +%= 0x400
     flac_crc16_slice(edit lane4)?
-    lane3 = src[p]
-    p +%= 1
+    read src[edit p] u8(lane3)
     lane3 +%= 0x300
     flac_crc16_slice(edit lane3)?
-    lane2 = src[p]
-    p +%= 1
+    read src[edit p] u8(lane2)
     lane2 +%= 0x200
     flac_crc16_slice(edit lane2)?
-    lane1 = src[p]
-    p +%= 1
+    read src[edit p] u8(lane1)
     lane1 +%= 0x100
     flac_crc16_slice(edit lane1)?
-    lane0 = src[p]
-    p +%= 1
+    read src[edit p] u8(lane0)
     flac_crc16_slice(edit lane0)?
     acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
   next:
@@ -214,8 +205,7 @@ end
 
 private fn flac_number(src, edit pos) -> value
   cur = pos
-  first = src[cur]
-  cur +%= 1
+  read src[edit cur] u8(first)
   if first < 128
     raw = first
     goto done
@@ -310,12 +300,10 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
   variable = raw & 1
   code = raw >> 1
   guard code == 0x7ffc
-  raw = src[pos]
-  pos +%= 1
+  read src[edit pos] u8(raw)
   bcode = raw >> 4
   rcode = raw & 15
-  raw = src[pos]
-  pos +%= 1
+  read src[edit pos] u8(raw)
   depth = raw & 15
   code = depth & 1
   guard code == 0

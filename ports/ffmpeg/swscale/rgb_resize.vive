@@ -204,8 +204,7 @@ private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   if fmt == 5
     r <<= 16
     r += g
-    dst.u32be[pos] = r
-    pos += 4
+    write dst[edit pos] u32be(r)
     dst.u16be[pos] = b
     return
   static for field in [g, b]

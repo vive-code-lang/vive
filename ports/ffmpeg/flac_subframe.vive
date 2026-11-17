@@ -44,8 +44,7 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
   held = 0
   used = pos & 7
   guard used != 0 else load
-  cache = src[next]
-  next +%= 1
+  read src[edit next] u8(cache)
   shift = used +% 56
   cache <<%= shift
   held = 8 -% used
@@ -53,8 +52,7 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
   if 32 > held
     at = next +% 3
     guard at < n else tail
-    word4 = src[next]
-    next +%= 1
+    read src[edit next] u8(word4)
     octet = src[next]
     word4 <<%= 8
     word4 +%= octet

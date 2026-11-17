@@ -132,8 +132,7 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, 
   block.u32le[0] = total
   clear = 4
   repeat
-    block.u32le[clear] = 0
-    clear += 4
+    write block[edit clear] u32le(0)
   until clear >= 68
   positions = packed
 
@@ -158,8 +157,7 @@ fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
     goto done
   clear = 0
   repeat
-    block.u32le[clear] = 0
-    clear +%= 4
+    write block[edit clear] u32le(0)
   until clear >= 68
   done:
   next = pos

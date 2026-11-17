@@ -176,8 +176,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
     remaining -%= 1
     guard remaining == 0 -> advance, read
     zero:
-    dst[at] = 0
-    at +%= 1
+    write dst[edit at] u8(0)
     remaining -%= 1
     guard remaining == 0 -> advance, zero
     repeat_previous:
@@ -195,7 +194,6 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
   until groups == 0
   padding:
   if at < span
-    dst[at] = 0
-    at +%= 1
+    write dst[edit at] u8(0)
     goto padding
   return pos, pre

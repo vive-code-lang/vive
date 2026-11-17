@@ -18,8 +18,7 @@ fn ffv3_fill(dst, at size value)
   wide:
   left = end -% pos
   guard left >= 8 else tail
-  dst.u64le[pos] = block
-  pos +%= 8
+  write dst[edit pos] u64le(block)
   goto wide
   tail:
   if pos != end

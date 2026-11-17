@@ -58,8 +58,7 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
       invoke aa_float_coeff(ca) ?
       invoke aa_float_pair(x, y, cs, ca, lo, hi) ?
       static for field in [lo, hi]
-        scratch.u32le[at] = field
-        at += 4
+        write scratch[edit at] u32le(field)
       drop x, y, lo, hi
       left -= 4
       right += 4
@@ -77,8 +76,7 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
     j = 0
     repeat
       static for field in [lo, hi]
-        field = scratch.u32le[at]
-        at += 4
+        read scratch[edit at] u32le(field)
       aa_float_write(hybrid, left, big, lo)?
       aa_float_write(hybrid, right, big, hi)?
       drop lo, hi

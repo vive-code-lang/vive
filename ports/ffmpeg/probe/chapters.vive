@@ -164,8 +164,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   end = src.len
   room = end - at
   guard room >= 4 else done
-  uid = src.u32le[at]
-  at += 4
+  read src[edit at] u32le(uid)
   room = end - at
   size -= 4
   select.lt(size, 0x7fffffff, size, 0, size)

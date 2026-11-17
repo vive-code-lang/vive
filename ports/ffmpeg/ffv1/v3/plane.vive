@@ -16,15 +16,13 @@ fn ffv3_reset(bank, initial:bytes, coder contexts) -> used
     i = 0
     rice_loop:
     guard i != size else done
-    bank.u64le[i] = 0x0100000000000004
-    i += 8
+    write bank[edit i] u64le(0x0100000000000004)
     goto rice_loop
   size = contexts << 5
   i = 0
   while i != size
     state = initial.u64le[i]
-    bank.u64le[i] = state
-    i += 8
+    write bank[edit i] u64le(state)
   done:
   used = size
 
@@ -39,11 +37,9 @@ private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit b
     at = x << 1
     ll = row.u16le[at]
     lt = top.u16le[at]
-    tt = older.u16le[at]
-    at += 2
+    read older[edit at] u16le(tt)
     left = row.u16le[at]
-    t = top.u16le[at]
-    at += 2
+    read top[edit at] u16le(t)
     rt = top.u16le[at]
     static for field in [left, lt, t, rt, ll, tt]
       sext(field, field, 16)
@@ -98,8 +94,7 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
     val = top.u16le[2]
     row.u16le[2] = val
     off = w << 1
-    val = top.u16le[off]
-    off += 2
+    read top[edit off] u16le(val)
     top.u16le[off] = val
     guard write != 0 else entropy
     x = 0
@@ -136,8 +131,7 @@ fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank, image:m
     while x != w
       off = x << 1
       off += 2
-      prev = top.u16le[off]
-      off += 2
+      read top[edit off] u16le(prev)
       val = row.u16le[off]
       row.u16le[off] = prev
       off -= 2

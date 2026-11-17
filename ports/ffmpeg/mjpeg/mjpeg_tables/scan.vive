@@ -16,8 +16,7 @@ arithmetic wrapping
 private fn jpeg_scan_tag(src, edit pos byte)
   n = src.len
   repeat
-    byte = src[pos]
-    pos += 1
+    read src[edit pos] u8(byte)
     guard byte == 255 else done
   until pos >= n
   done:
@@ -68,8 +67,7 @@ fn jpeg_unescape: unescape_signature
   jpeg_scan_tag(src, edit pos, edit tag)?
   start = pos
   if tag == 0
-    dst[out] = 255
-    out += 1
+    write dst[edit out] u8(255)
     goto search
   if tag >= 208
     guard tag > 215 else finish

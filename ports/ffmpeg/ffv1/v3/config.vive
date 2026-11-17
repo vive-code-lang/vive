@@ -97,8 +97,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     sext(diff, diff, 8)
     invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, diff) ?
     val = pred + diff & 255
-    initial[at] = val
-    at += 1
+    write initial[edit at] u8(val)
 
 fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
   let stop

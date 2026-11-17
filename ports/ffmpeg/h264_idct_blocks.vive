@@ -252,8 +252,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   clear:
   at = 0
   repeat
-    block.u64le[at] = 0
-    at += 8
+    write block[edit at] u64le(0)
   until at >= blocklen
   done:
   return count

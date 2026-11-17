@@ -86,8 +86,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   scan = p
   skip:
   if scan < n
-    ch = text[scan]
-    scan +%= 1
+    read text[edit scan] u8(ch)
     guard ch == 32 else skip
   return scan, code, start, count, value
 

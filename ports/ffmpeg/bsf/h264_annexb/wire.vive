@@ -23,8 +23,7 @@ private fn annexb_put(src, edit dst, edit at, prefix emit)
     if prefix == 4
       dst.u32be[at] = 1
       goto copy
-    dst.u16be[at] = 0
-    at += 2
+    write dst[edit at] u16be(0)
     dst[at] = 1
     copy:
     invoke byte_copy(src, dst[padded,size], copied) ?
@@ -51,8 +50,7 @@ fn annexb_config(src, job) -> width split total status
   part = 0
   group:
   if count != 0
-    size = src.u16be[cursor]
-    cursor += 2
+    read src[edit cursor] u16be(size)
     remaining = n - cursor
     guard size <= remaining
     if part == 0
@@ -67,8 +65,7 @@ fn annexb_config(src, job) -> width split total status
     goto group
   if part == 0
     boundary = at
-    count = src[cursor]
-    cursor += 1
+    read src[edit cursor] u8(count)
     part = 1
     goto group
   return length, boundary, at, 0

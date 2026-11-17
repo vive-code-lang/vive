@@ -137,8 +137,7 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   take = 1
   store:
   at = rows << 4
-  table.u64le[at] = serial
-  at += 8
+  write table[edit at] u64le(serial)
   table.u64le[at] = kind
   new_rows = rows + 1
   output:

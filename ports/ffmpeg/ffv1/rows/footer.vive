@@ -79,16 +79,13 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
   at = payload
   if tag != 0
     guard payload <= 0xffffff
-    dst.u24be[at] = payload
-    at += 3
+    write dst[edit at] u24be(payload)
   if checksum != 0
-    dst[at] = 0
-    at += 1
+    write dst[edit at] u8(0)
     crc = ffv1_slice_crc(dst, at, ref)?
     select.eq(mask, ref, 0, 0, 0x8cd88196)
     crc ^= mask
-    dst.u32le[at] = crc
-    at += 4
+    write dst[edit at] u32le(crc)
   used = at
 
 # Versions 3 and 4 locate every slice backwards, including slice zero.

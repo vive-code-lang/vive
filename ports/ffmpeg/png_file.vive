@@ -56,8 +56,7 @@ fn png_file_chunk(src, pos) -> kind count data next
   n = src.u32be[pos]
   guard n <= 0x7fffffff, n <= avail
   p = pos +% 4
-  t = src.u32be[p]
-  p +%= 4
+  read src[edit p] u32be(t)
   kind = t
   count = n
   data = p

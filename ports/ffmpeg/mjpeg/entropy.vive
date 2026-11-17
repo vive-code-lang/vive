@@ -17,8 +17,7 @@ places src:bytes
 # stuffed zero; a real marker may only be taken between complete intervals.
 fn jpeg_bit(src, edit pos byte left bit)
   guard left == 0 else take
-  byte = src[pos]
-  pos +%= 1
+  read src[edit pos] u8(byte)
   left = 8
   guard byte == 255 else take
   stuffed = src[pos]

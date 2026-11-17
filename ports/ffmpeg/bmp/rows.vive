@@ -69,8 +69,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
   shift = 7 -% bits
   color >>%= shift
   color &= 1
-  dst[i] = color
-  i +%= 1
+  write dst[edit i] u8(color)
   goto bit
   indexed:
   i = 0
@@ -81,8 +80,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
     select.eq(shift, bits, 0, 4, 0)
     color >>%= shift
     color &= 15
-    dst[i] = color
-    i +%= 1
+    write dst[edit i] u8(color)
   done:
 
 # Work in allocation offsets until the signed rows are proven readable. The
