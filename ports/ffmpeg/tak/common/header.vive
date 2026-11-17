@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# TAK stream and frame headers, FFmpeg, copyright 2012 Paul B Mahol.
+import ../../bitstream/lsb.vive
+places: word
+places src:bytes
+places state fields:mutbytes
+arithmetic wrapping
+
+private table frame_quanta u16
+  3 4 6 8 4096 8192 16384 512 1024 2048
+end
+
+private fn frame_samples rate duration -> samples
+  guard duration < 10
+  quant = duration
+  invoke frame_quanta quant ?
+  if duration <= 3
+    n = (rate * quant) >> 5
+    guard n != 0, n <= 16384
+    return n
+  guard quant <= (rate >> 2)
+  return quant
+
+# Effects bit 1 commits STREAMINFO and bit 2 commits its valid frame size.
+fn tak_streaminfo src edit state fields -> effects reason
+  codec = av_lsb_get(src, edit state, 6)?
+  av_lsb_skip(src, edit state, 4)?
+  duration = av_lsb_get(src, edit state, 4)?
+  samples = av_lsb_wide(src, edit state, 35)?
+  kind = av_lsb_get(src, edit state, 3)?
+  value = av_lsb_get(src, edit state, 18)?
+  rate = value + 6000
+  precision = av_lsb_get(src, edit state, 5)?
+  bits = precision + 8
+  size = av_lsb_get(src, edit state, 4)?
+  channels = size + 1
+  mask = 0
+  extra = av_lsb_bit(src, edit state)?
+  if extra != 0
+    av_lsb_skip(src, edit state, 5)?
+    mapped = av_lsb_bit(src, edit state)?
+    if mapped != 0
+      for i in 0..channels
+        id = av_lsb_get(src, edit state, 6)?
+        if id != 0 && id <= 18
+          mask |= 1 << (id - 1)
+  fields.u32le[12] = codec
+  fields.u32le[16] = kind
+  fields.u32le[20] = rate
+  fields.u32le[24] = bits
+  fields.u32le[28] = channels
+  fields.u64le[32] = samples
+  fields.u64le[40] = mask
+  let count
+  invoke frame_samples rate duration count else invalid_size
+  fields.u32le[48] = count
+  return 6, 0
+  invalid_size:
+  return 2, 2
+
+# Bit 0 commits flags, sequence number and final-frame length after sync.
+fn tak_frame_header src edit state fields -> effects reason
+  sync = av_lsb_get(src, edit state, 16)?
+  if sync != 0xa0ff return 0, 1
+  flags = av_lsb_get(src, edit state, 3)?
+  number = av_lsb_get(src, edit state, 21)?
+  final = 0
+  if flags & 1 != 0
+    count = av_lsb_get(src, edit state, 14)?
+    final = count + 1
+    av_lsb_skip(src, edit state, 2)?
+  fields.u32le[0] = flags
+  fields.u32le[4] = number
+  fields.u32le[8] = final
+  writes = 1
+  if flags & 2 != 0
+    updates, error = tak_streaminfo(src, edit state, edit fields)?
+    writes |= updates
+    if error != 0 return writes, error
+    extension = av_lsb_get(src, edit state, 6)?
+    if extension != 0
+      av_lsb_skip(src, edit state, 25)?
+    position = av_lsb_tell(state)?
+    padding = (0 - position) & 7
+    if padding != 0
+      av_lsb_skip(src, edit state, padding)?
+  if flags & 4 != 0 return writes, 2
+  used = av_lsb_tell(state)?
+  limit = state.u32le[16]
+  left = (limit - used) & 0xffffffff
+  if left < 24 || left >> 31 != 0 return writes, 2
+  av_lsb_skip(src, edit state, 24)?
+  return writes, 0
