@@ -193,6 +193,12 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
     versions["rust_llvm"] = next(line.split(": ", 1)[1] for line in rust_details if line.startswith("LLVM version: "))
     if any("clang" not in versions[k].lower() for k in ("clang", "clang++")):
         raise ValueError("the Vive C and C++ controls require Clang")
+    # rustc links with -nodefaultlibs. Linked Clang providers can depend on
+    # compiler builtins, including the ELF CPU-feature initialization object.
+    provider_runtime = []
+    if not darwin and any(meta["kernels"][case.kernel]["support"] for case in cases):
+        builtins = command([cc, "-print-libgcc-file-name"]).strip()
+        provider_runtime = [f"-Clink-arg={builtins}"]
     runtime_objects = {}
     setup_commands = []
     for arm in meta["compilers"]:
@@ -236,6 +242,7 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
                 else:
                     command([rustc, *rust_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
                              "--emit", f"obj={obj},link={lib}", *(f"-Clink-arg={o}" for o in support),
+                             *(provider_runtime if support else []),
                              "-Clink-arg=-pthread"], log=log)
             elif arm == "cpp":
                 defines = ["-DVIVE_NATIVE_PROVIDERS"] if spec.get("module_choices") else []
