@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: All 682 roots pass at `9aa4c44f4`. Surface uses 619,167 eligible tokens against 846,883 in Core (1.3678×), leaving 195,726 for 2×. Search, transpose and SHA fragments preserve all 36 benchmark C workers. Dense hash-set growth retains the separately qualified M5 and Xeon improvements. [Corpus](surface/design/token-syntax/README.md) · [Statement-fragment qualification](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-statements-in-search-codecs-and-assembly)
+Peer production checkpoint: All 682 roots pass at `206ecef57`. Direct operands removed 24,779 tokens without changing the lowered declarations of the 589 migrated modules or the C of any benchmark worker. Surface uses 594,388 eligible tokens against 846,883 in Core (1.4248×), leaving 170,947 for 2×. [Corpus](surface/design/token-syntax/README.md) · [Direct operands and compiler costs](benchmarks/results/2026-11-16-surface-protocols/README.md#direct-frame-operands)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run

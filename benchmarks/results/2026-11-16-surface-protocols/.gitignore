@@ -1480,3 +1480,17 @@
 /fragments/roots.txt
 /fragments/workers.json
 # end
+
+# evidence-2026-11-05/logical-surface-place-statements-20261117.tar.gz
+/place-statements/calls.txt
+/place-statements/candidates.json
+/place-statements/conformance.txt
+/place-statements/declarations.json
+/place-statements/final-count.txt
+/place-statements/package.json
+/place-statements/package.py
+/place-statements/package.txt
+/place-statements/roots.txt
+/place-statements/suite.json
+/place-statements/transfer.txt
+# end
