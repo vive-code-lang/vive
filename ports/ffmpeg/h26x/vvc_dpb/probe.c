@@ -93,6 +93,7 @@ static void histories(void)
             f->needs_fg = (n >> (i & 7)) & 1;
             f->flags = (n * 7 + i * 5 + 1) & 31;
         }
+        fc->ref = n & 2 ? &fc->DPB[n % 8] : NULL;
         for (int i = 0; i < 8; i++) {
             int exact = (n + i) & 1;
             int target = exact ? poc[i] : ((uint32_t)poc[i] & 255);

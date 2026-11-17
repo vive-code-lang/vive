@@ -46,7 +46,8 @@ def run(native, checked, samples):
         tape = compare(programs, [])
         print(f"384 DPB histories; {len(tape.splitlines()):,} matching lookup, bump, output and failure observations")
         for src in ("vvc-conformance/BUMP_A_2.bit", "vvc-conformance/CROP_B_4.bit",
-                    "vvc-conformance/RPR_A_4.bit", "vvc/vvc_frames_with_ltr.vvc", "vvc/Hierarchical.bit"):
+                    "vvc-conformance/RPR_A_4.bit", "vvc/vvc_frames_with_ltr.vvc",
+                    "vvc/curr-ltrp-alias.vvc", "vvc/Hierarchical.bit"):
             counts = [len(compare(programs, [samples / src, str(n)]).splitlines()) for n in (1, 4)]
             print(f"{src}: picture types, flags, crops and timestamps match on {counts} emitted frames")
         decoded_references(checked, samples, w / "fate")

@@ -7,12 +7,12 @@ extern c read_row job i -> flags poc sequence occupied = ff_vdp_row
 fn vdp_row job i -> flags poc sequence occupied
   flags, poc, sequence, occupied = read_row(job, i)?
 
-fn vdp_find job slots sequence poc modulus full -> index
+fn vdp_find job slots sequence poc modulus full exclude -> index
   mask = if full then 0xffffffff else modulus - 1
   i = 0
   while i < slots
-    flags, number, owner, occupied = read_row(job, i)?
-    if occupied && owner == sequence && (number & mask) == (poc & 0xffffffff)
+    flags, number, owner, frame = read_row(job, i)?
+    if frame && frame != exclude && owner == sequence && (number & mask) == (poc & 0xffffffff)
       return i
     i += 1
   return slots

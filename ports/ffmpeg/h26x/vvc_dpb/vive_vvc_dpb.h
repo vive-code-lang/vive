@@ -22,7 +22,7 @@ bool ff_vdp_commit(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, u
 
 bool vive_vdp_ctb(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_vdp_mark(uint64_t, uint64_t, uint64_t *);
-bool vive_vdp_find(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_vdp_find(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_vdp_new(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                   uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_vdp_bump(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);

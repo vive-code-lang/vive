@@ -29,7 +29,7 @@ private fn picture_kind job irap inter units -> kind
   return best
 
 fn vdp_new job slots seq poc nal inter units suppress recovered output nonref -> status
-  index = vdp_find(job, slots, seq, poc, 0, 1)?
+  index = vdp_find(job, slots, seq, poc, 0, 1, 0)?
   if index != slots
     duplicate job poc ?
     return 1

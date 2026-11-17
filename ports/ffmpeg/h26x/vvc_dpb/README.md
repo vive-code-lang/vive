@@ -4,6 +4,8 @@
 selects the I/P/B picture type from the coded slices, and records recovery,
 output and cropping state. [entries.vive](entries.vive) resolves both full
 and low-bit picture order counts and maps a sample to its coding tree block.
+Reference lookup excludes the current picture, whose low bits can match an older
+long-term reference. New-picture admission still detects any duplicate full POC.
 
 [output.vive](output.vive) holds pictures until the sequence's reorder limit
 allows output, finds the smallest signed picture order count, and advances

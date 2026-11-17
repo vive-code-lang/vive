@@ -17,7 +17,7 @@ bool ff_vdp_row(uint64_t h, uint64_t i, uint64_t *flags, uint64_t *poc, uint64_t
     *flags = f->flags;
     *poc = (uint32_t)f->poc;
     *sequence = f->sequence;
-    *occupied = f->frame && f->frame->buf[0];
+    *occupied = f->frame && f->frame->buf[0] ? (uintptr_t)f : 0;
     return true;
 }
 
@@ -180,6 +180,6 @@ static VVCFrame *ff_vdp_find(VVCContext *s, VVCFrameContext *fc, int poc, int ms
     VDPJob j = { .s = s, .fc = fc };
     uint64_t index;
     vive_vdp_find((uintptr_t)&j, FF_ARRAY_ELEMS(fc->DPB), s->seq_decode, (uint32_t)poc,
-                  fc->ps.sps->max_pic_order_cnt_lsb, msb, &index);
+                  fc->ps.sps->max_pic_order_cnt_lsb, msb, (uintptr_t)fc->ref, &index);
     return index == FF_ARRAY_ELEMS(fc->DPB) ? NULL : &fc->DPB[index];
 }
