@@ -24,7 +24,7 @@ arithmetic wrapping
 # Every claimed CID must digest the complete submitted body. The checked edge
 # decoder rejects malformed or trailing CBOR, including malformed later links.
 private fn check_block(row, slot, edit work)
-  let cid start n count
+  let cid start n
   cid, start, n = block_slot(row, slot)?
   select.eq(cap, slot, 2, 384, 320)
   pad = start + n
@@ -35,7 +35,7 @@ private fn check_block(row, slot, edit work)
     return
   invoke document_block_cid(row[start,n], work[0,136], work[136,36]) ?
   invoke same_bytes(work[136,36], row[cid,36]) ?
-  invoke dependency_offsets(row[start,n], work[172,24], count) ?
+  invoke dependency_offsets(row[start,n], work[172,24], _) ?
 
 # Rebuild the old complete generation from the last write to each slot.
 # Its 30-byte header is the native producer's existing generation_at layout.

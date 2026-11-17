@@ -16,7 +16,7 @@ arithmetic wrapping
 private fn schema_record(edit records, at size, identity:bytes) -> next
   records.u16be[at] = size
   frame = at + 2
-  invoke byte_copy(identity[0,36], records[frame,36], copied) ?
+  invoke byte_copy(identity[0,36], records[frame,36], _) ?
   next = (at + 38) + size
 
 private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch identity member:mutbytes) -> next

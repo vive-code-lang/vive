@@ -80,7 +80,7 @@ fn graphql_put_name(name:bytes, edit out, at) -> next
   size = name.len
   out.u16le[at] = size
   pos = at + 2
-  invoke byte_copy(name, out[pos,size], copied) ?
+  invoke byte_copy(name, out[pos,size], _) ?
   next = pos + size
 
 fn graphql_open_gap(out, at end width)

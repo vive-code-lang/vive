@@ -52,9 +52,9 @@ private fn metadata_field(layout records, ordinal, edit out, at) -> next
   invoke metadata_literal(9, out, after, next) ?
 
 private fn metadata_user_order(layout) -> first second
-  let t0 t1 p0 p1 n0 n1 order
-  invoke natural_mapping_field(layout, 0, t0, p0, n0) ?
-  invoke natural_mapping_field(layout, 1, t1, p1, n1) ?
+  let p0 p1 n0 n1 order
+  invoke natural_mapping_field(layout, 0, _, p0, n0) ?
+  invoke natural_mapping_field(layout, 1, _, p1, n1) ?
   invoke byte_compare(layout[p0,n0], layout[p1,n1], order) ?
   select.eq(first, order, 2, 2, 1)
   select.eq(second, order, 2, 1, 2)

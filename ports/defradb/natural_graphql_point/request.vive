@@ -132,7 +132,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
 # Entries retain every source occurrence for validation, including ties. Order
 # by response key for JSON and preserve source order among identical keys.
 private fn point_insert(key field:bytes, ordinal, edit out, first end) -> next
-  let order after_key after_field
+  let order after_key
   key_size = key.len
   field_size = field.len
   extent = key_size + field_size + 6
@@ -153,7 +153,7 @@ private fn point_insert(key field:bytes, ordinal, edit out, first end) -> next
   out.u16le[pos] = ordinal
   at = pos + 2
   invoke graphql_put_name(key, out, at, after_key) ?
-  invoke graphql_put_name(field, out, after_key, after_field) ?
+  invoke graphql_put_name(field, out, after_key, _) ?
   next = end + extent
 
 private fn point_fields(src, at, edit out, first) -> next written
