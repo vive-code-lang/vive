@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AHX framing follows FFmpeg's ahx_to_mp2 by Paul B Mahol.
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+resource AudioBsfPacket handle:word
+
+extern c receive ctx out -> size ! error = ff_vive_audio_bsf_receive
+extern c grow handle count ! error = ff_vive_ahx_grow
+extern c pad handle original = ff_vive_ahx_pad
+extern c release handle = ff_vive_ahx_unref
+extern c set_mp2 parameters = ff_vive_ahx_set_mp2
+
+private fn acquire ctx out -> packet:AudioBsfPacket, size ! error:word
+  receive .. ?
+  handle = out
+  pack packet handle
+
+# The received reference already occupies the caller's output shell.
+private fn forward take packet:AudioBsfPacket
+  unpack packet handle
+
+fn bsf_ahx_init parameters
+  set_mp2 .. ?
+
+fn bsf_ahx_packet ctx out -> status
+  let packet:AudioBsfPacket
+  acquire ctx out packet size status else done
+  if size < 1044
+    count = 1044 -% size
+    grow packet.handle count status else refused
+    pad packet.handle size else invalid
+  invoke forward packet ?
+  return 0
+  invalid:
+  unpack packet h
+  release h either
+  fail
+  refused:
+  unpack packet handle
+  release handle either
+  done:
+
+# Borrow the post-growth packet and leave the original prefix intact.
+fn bsf_ahx_pad data:mutbytes original
+  count = data.len - original
+  invoke byte_fill data original count 0 ?
+
+fn bsf_opus_init header:mutbytes gain
+  guard header.len >= 19
+  header.u16le[16] = gain & 0xffff
+
+fn bsf_opus_packet ctx out -> status
+  let packet:AudioBsfPacket
+  acquire ctx out packet size status else done
+  invoke forward packet ?
+  return 0
+  done:
