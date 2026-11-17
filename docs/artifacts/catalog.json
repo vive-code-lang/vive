@@ -3809,5 +3809,15 @@
       "inventory": "docs/artifacts/inventories/public-envelope-editor-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "ambient-fp-integration-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ambient-fp-integration-linux-20261117.tar.gz",
+      "bytes": 283824,
+      "directory": ".research-cache/evidence/pattern-in-scope/ambient-fp-integration-linux-20261117",
+      "inventory": "docs/artifacts/inventories/ambient-fp-integration-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
