@@ -462,26 +462,37 @@ The [complete plan at `55943b26e`](https://github.com/vive-code-lang/vive/blob/5
 
 The [decision ledger](DECISIONS.md), [paired specifications](../docs/spec/README.md), and machine-readable [PROGRESS](PROGRESS.json) remain authoritative for their respective contracts and checkpoint fields.
 
-## Next: numeric usability and bounded private generics
+## Next: template authoring and package composition
 
-The [private phase mechanism](design/private-phase-loops.md) is implemented in
-S-OWNER-016. Its [qualification](tests/resources/iteration-local-phases/QUALIFIED.md)
-keeps logical Source transfer distinct from physical split retention. The global
-[#450 terminal diagnostic](tests/resources/finalizer-owned-results/QUALIFIED.md)
-now rejects either owned Result arm at `using`, preserving explicit transfers
-and copyable cleanup payloads. No recursive cleanup or Core transfer ban applies.
+The [private phase mechanism](design/private-phase-loops.md) and global
+[terminal-output diagnostic](tests/resources/finalizer-owned-results/QUALIFIED.md)
+are delivered at their own pins. The existing shorter numeric form is also
+[qualified](tests/numeric/conversion-operands/QUALIFIED.md); no inference rule or
+phase recipe changed.
 
-First independently qualify the existing shorter numeric operand form from the
-[conversion finding](../docs/research/domain-conversion-operands.md). Preserve the
-delivered explicit recipe, intermediate guards, nominal types and intentional
-traps. Existing inspection facts precede new syntax/tool policy; an inference
-change or impossible-range rejection needs a separate compatibility decision.
+[Bounded private numeric templates](tests/inference/private-numeric-generics/QUALIFIED.md)
+now pass297runtime commands,48Reference/96native observations and full2906 at
+9d626/toolsb427. Exact nominal instances use existing Core workers. The
+[design](design/private-domain-generics.md) preserves unmarked monomorphic helpers,
+all requested body checks, original origins and explicit finite budgets. The
+Core control's auxiliary domain changes its full inventory, while actual selected
+callable contracts agree; keep both API histories and complete source accounting.
+No complete-agent, speed or binary-size gain follows.
 
-Then develop [bounded private numeric templates](design/private-domain-generics.md):
-fresh constraints per call, exact closed nominal instances, ordinary checked
-bodies and existing inline/shared workers. Preserve unmarked monomorphic helper
-meaning. Freeze independent behavior and instance/origin budgets before changing
-grammar; public generics, resources and automatic cross-instance native sharing
-remain separate. Standalone success does not establish editor/package freshness.
-Use focused checks during implementation and broader regression at stable
-checkpoints; the minimum2x full-task target remains open.
+Next qualify ordinary authored-template body edits using the existing source
+revision/atomic publication path: reject a body invalid for one instance without
+publication, apply a valid behavior change, refuse stale edits and restore exact
+bytes. Keep rich-context/public entry refusal for original/generated templates
+distinct from permission to edit the one authored body. This may reuse existing
+tools rather than require another editor implementation.
+
+Package composition has two source-level barriers: implementation-role parsing
+and lexical binder resolution. Align those private definitions with the same
+instance pipeline, keeping interfaces/public generics excluded. Freeze cold/warm,
+body-change, caller-domain and restore controls before changing those gates;
+qualify binary archive reuse only after Source/cache behavior. Do not introduce a
+second generic backend or count standalone success as package evidence.
+
+Automatic cross-instance sharing, owning/host/public generics and complete costs
+remain separate. Use focused checks during implementation and full regression
+at stable checkpoints; continue beyond the open minimum2x whole-task gate.
