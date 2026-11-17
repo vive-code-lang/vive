@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg network waits, Copyright (c) 2007 The FFmpeg Project.
+places: word
+arithmetic wrapping
+
+extern c host_net_clock -> stamp = ff_vive_net_clock
+extern c net_sleep usec = ff_vive_net_sleep
+extern c host_net_interrupt job -> stop = ff_vive_net_interrupt
+extern c net_poll job count delay -> result = ff_vive_net_poll
+extern c host_net_revents job index -> events = ff_vive_net_revents
+
+fn net_revents job index -> events
+  return host_net_revents(job, index)?
+
+fn net_interrupt job -> stop
+  return host_net_interrupt(job)?
+
+fn net_clock  -> stamp
+  return host_net_clock()?
+
+fn net_wait_once job interval mask again -> status
+  syscall = net_poll(job, 1, interval)?
+  if syscall >> 63 != 0 return syscall
+  events = net_revents(job, 0)?
+  if (events & mask) != 0 return 0
+  return again
+
+fn net_wait_timeout job timeout interval mask again expired aborted -> status
+  start = 0
+  wait:
+  stop = net_interrupt(job)?
+  if stop != 0 return aborted
+  polled = net_wait_once(job, interval, mask, again)?
+  if polled != again return polled
+  if timeout != 0 && timeout >> 63 == 0
+    now = net_clock()?
+    if start == 0
+      start = now
+    else if now - start > timeout
+      return expired
+  goto wait
+
+fn net_sleep_interruptible job timeout interval expired aborted -> status
+  start = net_clock()?
+  pause:
+  stop = net_interrupt(job)?
+  if stop != 0 return aborted
+  now = net_clock()?
+  remaining = timeout - (now - start)
+  if remaining == 0 || remaining >> 63 != 0 return expired
+  net_sleep(min(interval * 1000, remaining))?
+  goto pause
+
+# FFmpeg counts poll iterations in whole intervals. An interrupted poll
+# consumes an iteration and is returned if the last permitted poll was EINTR.
+fn net_poll_interrupt job count timeout interval intr expired aborted -> status
+  runs = timeout / interval
+  loop:
+  stop = net_interrupt(job)?
+  if stop != 0 return aborted
+  ready = net_poll(job, count, interval)?
+  if ready != 0 && ready != intr return ready
+  if timeout != 0 && timeout >> 63 == 0
+    if runs == 0
+      if ready == 0 return expired
+      return ready
+    runs -= 1
+  goto loop

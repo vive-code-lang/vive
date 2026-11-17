@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Major synchronization headers in the MLP and TrueHD stream grammar.
+import checksum.vive
+import layout.vive
+import ../../../../core/std/bit_count.vive
+
+places: word
+arithmetic wrapping
+
+private fn quant code -> bits
+  if code >= 3 return 0
+  return 16 + code * 4
+
+# Each slot is a little-endian u64 in MLPHeaderInfo declaration order.
+# Leave format-specific fields belonging to the other dialect untouched.
+fn mlp_major src:bytes fields:mutbytes -> consumed reason
+  guard fields.len >= 184
+  if src.len < 28 return 0, 1
+  sync = src.u32be[0]
+  size = 28
+  if sync == 0xf8726fba && src[25] & 1 != 0
+    size = 30 + ((src[26] >> 4) << 1)
+  if size > src.len return 0, 1
+  end = size - 2
+  let calculated
+  invoke mlp_checksum16 src[0,end] calculated ?
+  checksum = src.u16le[end]
+  if checksum != calculated return 0, 2
+  if (sync >> 8) != 0xf8726f return 24, 3
+  kind = sync & 255
+  fields.u64le[0] = kind
+  fields.u64le[8] = size
+  if kind == 0xbb
+    pair = src[4]
+    one = quant(pair >> 4)?
+    two = quant(pair & 15)?
+    rates = src[5]
+    code = rates >> 4
+    rate = mlp_samplerate(code)?
+    second = mlp_samplerate(rates & 15)?
+    arrangement = src[7] & 31
+    layout = mlp_channel_layout(arrangement)?
+    channels = bits_count_ones(layout)?
+    fields.u64le[80] = channels
+    fields.u64le[104] = layout
+  else
+    if kind != 0xba return 32, 4
+    one, two, second = 24, 0, 0
+    code = src[4] >> 4
+    rate = mlp_samplerate(code)?
+    description = src.u24be[5]
+    fields.u64le[56] = description >> 22
+    fields.u64le[64] = (description >> 20) & 3
+    fields.u64le[72] = (description >> 13) & 3
+    arrangement = (description >> 15) & 31
+    full = description & 8191
+    first_mask = mlp_truehd_layout(arrangement)?
+    full_mask = mlp_truehd_layout(full)?
+    first_count = bits_count_ones(first_mask)?
+    full_count = bits_count_ones(full_mask)?
+    fields.u64le[88] = first_count
+    fields.u64le[96] = full_count
+    fields.u64le[112] = first_mask
+    fields.u64le[120] = full_mask
+  fields.u64le[16] = one
+  fields.u64le[24] = two
+  fields.u64le[32] = rate
+  fields.u64le[40] = second
+  fields.u64le[48] = arrangement
+  exponent = code & 7
+  fields.u64le[128] = 40 << exponent
+  fields.u64le[136] = 64 << exponent
+  peak = src.u16be[14]
+  fields.u64le[144] = peak >> 15
+  fields.u64le[152] = (((peak & 32767) * rate + 8) & 0xffffffff) >> 4
+  descriptors = src[16]
+  fields.u64le[160] = descriptors >> 4
+  fields.u64le[168] = descriptors & 3
+  fields.u64le[176] = src[17]
+  return size << 3, 0

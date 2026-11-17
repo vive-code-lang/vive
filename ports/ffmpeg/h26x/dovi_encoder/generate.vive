@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import bits.vive
+import ../dovi/levels.vive
+places: word
+arithmetic wrapping
+
+extern c input job -> present flags = ff_vive_dve_input
+extern c empty job = ff_vive_dve_empty
+extern c parts job -> pb hdr mapping color id count configured profile = ff_vive_dve_parts
+extern c header_fields hdr -> kind format profile level chroma coeff shift normalized full = ff_vive_dve_header
+extern c header_depths hdr -> base enhancement vdr ext_low ext_high spatial el_spatial residual = ff_vive_dve_depths
+extern c slot job family id -> storage = ff_vive_dve_slot
+extern c alloc_slot job family id -> storage = ff_vive_dve_alloc_slot
+extern c drop_slot job family id = ff_vive_dve_drop
+extern c mapping_equal old mapping -> equal = ff_vive_dve_mapping_equal
+extern c color_default color -> equal = ff_vive_dve_color_default
+extern c same_rational old color group i -> equal = ff_vive_dve_same_rational
+extern c same_signal old color -> equal = ff_vive_dve_same_signal
+extern c ext_record job i -> block level = ff_vive_dve_ext_record
+extern c static_count ext -> count = ff_vive_dve_static_count
+extern c match_static ext index block -> equal = ff_vive_dve_match_static
+extern c swap_static ext found desired = ff_vive_dve_swap_static
+extern c log_failure job field value = ff_vive_dve_invalid
+extern c mapping_budget mapping -> bytes = ff_vive_dve_mapping_budget
+extern c start_buffer job size -> ok = ff_vive_dve_start
+extern c publish_header job hdr = ff_vive_dve_publish_header
+extern c select_mapping job old = ff_vive_dve_select_mapping
+extern c write_mapping pb hdr mapping = ff_vive_dve_write_mapping
+extern c store_mapping old mapping = ff_vive_dve_store_mapping
+extern c write_color pb color profile compressed = ff_vive_dve_write_color
+extern c store_color job color = ff_vive_dve_store_color
+extern c write_extension pb block version = ff_vive_dve_write_extension
+extern c clear_records ext family = ff_vive_dve_clear_records
+extern c append_record job ext family block = ff_vive_dve_append_record
+extern c set_default job = ff_vive_dve_default
+extern c finish_packet job pb flags -> status = ff_vive_dve_finish
+
+private fn ensure_slot job family index -> storage
+  p = slot(job, family, index)?
+  if p == 0
+    p = alloc_slot(job, family, index)?
+  return p
+
+private fn same_color old color -> equal
+  group = 0
+  while group < 3
+    length = 9
+    if group == 1
+      length = 3
+    i = 0
+    while i < length
+      same = same_rational(old, color, group, i)?
+      if same == 0
+        return 0
+      i += 1
+    group += 1
+  return same_signal(old, color)?
+
+# Matching permutes the retained prefix in wire order, even if a later block is missing.
+private fn reuse_static job ext count -> equal
+  previous = 0
+  if ext != 0
+    previous = static_count(ext)?
+  next = i = 0
+  while i < count
+    block, level = ext_record(job, i)?
+    retained = dovi_static_level(level)?
+    if retained != 0
+      j = next
+      while j < previous
+        same = match_static(ext, j, block)?
+        if same != 0
+          goto found
+        j += 1
+      return 0
+      found:
+      if j != next
+        swap_static ext j next ?
+      next += 1
+    i += 1
+  equal = next == previous
+
+private fn block_counts job count compressed -> valid first second
+  i = n1 = n2 = 0
+  while i < count
+    block, level = ext_record(job, i)?
+    retained = dovi_static_level(level)?
+    if compressed == 0 || retained == 0
+      version = dovi_level_version(level)?
+      if version == 1
+        n1 += 1
+      else if version == 2
+        n2 += 1
+      else
+        log_failure job 1 level ?
+        return 0, 0, 0
+    i += 1
+  return 1, n1, n2
+
+private fn write_header pb hdr compressed
+  kind, format, profile, level, chroma, coeff, shift, norm, full = header_fields(hdr)?
+  dv_write pb 6 kind ?
+  dv_write pb 11 format ?
+  dv_write pb 4 profile ?
+  dv_write pb 4 level ?
+  dv_write pb 1 1 ?
+  dv_write pb 1 chroma ?
+  dv_write pb 2 coeff ?
+  if coeff == 0
+    dv_ue pb shift ?
+  dv_write pb 2 norm ?
+  dv_write pb 1 full ?
+  if (format & 0x700) == 0
+    base, enhancement, vdr, low, high, spatial, el_spatial, residual = header_depths(hdr)?
+    mapping = ((high << 5) | low) << 8
+    dv_ue(pb, base - 8)?
+    dv_ue(pb, mapping | (enhancement - 8))?
+    dv_ue(pb, vdr - 8)?
+    dv_write pb 1 spatial ?
+    dv_write pb 3 compressed ?
+    dv_write pb 1 el_spatial ?
+    dv_write pb 1 residual ?
+
+private fn write_blocks job pb count version total compressed
+  dv_ue pb total ?
+  dv_align pb ?
+  i = 0
+  while i < count
+    block, level = ext_record(job, i)?
+    retained = dovi_static_level(level)?
+    if compressed == 0 || retained == 0
+      write_extension pb block version ?
+    i += 1
+
+private fn remember_blocks job ext count compressed
+  clear_records ext 0 ?
+  if compressed == 0
+    clear_records ext 1 ?
+  i = 0
+  while i < count
+    block, level = ext_record(job, i)?
+    retained = dovi_static_level(level)?
+    if compressed == 0 || retained == 0
+      append_record job ext retained block ?
+    i += 1
+
+fn dovi_encode_generate job -> status
+  provided, flags = input(job)?
+  if provided == 0
+    empty job ?
+    return 0
+  pb, hdr, mapping, color, id, count, configured, profile = parts(job)?
+  mode = 0
+  if (flags & 4) != 0
+    mode = configured
+    if mode == 2
+      return 1
+  kind, format, vprofile, level, chroma, coeff, shift, norm, full = header_fields(hdr)?
+  if kind != 2
+    log_failure job 0 kind ?
+    return 2
+  old = ensure_slot(job, 0, id)?
+  if old == 0
+    return 3
+  previous = 0
+  if mode == 3 || (mode == 1 && id == 0)
+    previous = mapping_equal(old, mapping)?
+  if configured != 3
+    i = 0
+    while i < 16
+      if i != id
+        drop_slot job 0 i ?
+      i += 1
+  ext = slot(job, 2, 0)?
+  if count != 0 && ext == 0
+    ext = alloc_slot(job, 2, 0)?
+    if ext == 0
+      return 3
+  is_default = color_default(color)?
+  present = is_default == 0 || count != 0
+  old_color = slot(job, 1, 0)?
+  if present != 0 && old_color == 0
+    old_color = alloc_slot(job, 1, 0)?
+    if old_color == 0
+      return 3
+  compressed = 0
+  if mode != 0 && old_color != 0
+    same = same_color(old_color, color)?
+    if same != 0
+      compressed = reuse_static(job, ext, count)?
+  ok, first, second = block_counts(job, count, compressed)?
+  if ok == 0
+    return 2
+  budget = 17 + first * 13 + second * 28
+  if previous == 0
+    extra = mapping_budget(mapping)?
+    budget += extra
+  if present != 0
+    budget += 67
+  allocated = start_buffer(job, budget)?
+  if allocated == 0
+    return 3
+
+  write_header pb hdr compressed ?
+  publish_header job hdr ?
+  dv_write pb 1 present ?
+  dv_write pb 1 previous ?
+  dv_ue pb id ?
+  select_mapping job old ?
+  if previous == 0
+    write_mapping pb hdr mapping ?
+    store_mapping old mapping ?
+  if present != 0
+    write_color pb color profile compressed ?
+    store_color job color ?
+    write_blocks job pb count 1 first compressed ?
+    if second != 0
+      write_blocks job pb count 2 second compressed ?
+    if ext != 0
+      remember_blocks job ext count compressed ?
+  else
+    set_default job ?
+    drop_slot job 2 0 ?
+  return finish_packet(job, pb, flags)?

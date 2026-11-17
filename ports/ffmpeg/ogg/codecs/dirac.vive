@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+# Once the sequence description is installed, every subsequent packet is data.
+fn ogg_dirac_header(packet:bytes, configured:word) -> status:word, offset:word, size:word
+  let n:word
+  offset = 0
+  size = 0
+  guard configured == 0 -> header, data
+  data:
+  status = 0
+  return
+  header:
+  n = packet.len
+  guard n < 13 -> short, sequence
+  short:
+  status = 2
+  return
+  sequence:
+  offset = 13
+  size = n -% 13
+  status = 1
+  return
+
+# Ogg Dirac clocks always count fields, even for progressive decoded video.
+fn ogg_dirac_timebase(rateNum rateDen:word) -> num:word, den:word
+  num = rateDen
+  shl(den, rateNum, 1)
+  den = den & 0xffffffff
+  return
+
+# Dirac is the signed Ogg granule mapping. Its packet reordering delay and
+# distance from the last keyframe are stored separately from the decode time.
+fn ogg_dirac_granule(granule flags keyMask:word) -> pts:word, dts:word, packetFlags:word
+  let decode delay high low distance:word
+  sar(decode, granule, 31, 64)
+  shr(delay, granule, 9)
+  delay = delay & 0x1fff
+  pts = decode +% delay
+  dts = decode
+  shr(high, granule, 14)
+  high = high & 0xff00
+  low = granule & 255
+  distance = high | low
+  guard distance == 0 -> key, inter
+  key:
+  packetFlags = flags | keyMask
+  return
+  inter:
+  packetFlags = flags
+  return
+
+fn ogg_dirac_old_fields(src:bytes) -> header:word, num:word, den:word
+  let tag scale rate:word
+  tag = src.u8[0]
+  guard tag == 75 -> clock, data
+  clock:
+  rate = src.u32be[8]
+  scale = src.u32be[12]
+  header = 1
+  num = scale
+  den = rate
+  return
+  data:
+  header = 0
+  num = 0
+  den = 0
+  return
+
+# The original mapping reads a 16-byte prefix even when the laced packet
+# ends earlier. Its last bytes come from a following packet or Ogg's padding.
+fn ogg_dirac_old_header(edit packet window:bytes) -> header:word, num:word, den:word
+  let n:word
+  n = packet.len
+  guard n < 16 -> backing, complete
+  complete:
+  invoke ogg_dirac_old_fields(packet, header, num, den) ?
+  return
+  backing:
+  invoke ogg_dirac_old_fields(window, header, num, den) ?
+  return
+
+# This unsigned layout has no decode timestamp. Only a zero inter-frame
+# distance adds the key flag.
+fn ogg_dirac_old_granule(granule flags keyMask:word) -> pts:word, packetFlags:word
+  let base distance:word
+  shr(base, granule, 30)
+  distance = granule & 0x3fffffff
+  pts = base +% distance
+  guard distance == 0 -> key, inter
+  key:
+  packetFlags = flags | keyMask
+  return
+  inter:
+  packetFlags = flags
+  return

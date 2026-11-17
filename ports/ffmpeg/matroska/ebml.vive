@@ -3,6 +3,15 @@ places: word
 # The first byte supplies the VINT width before its remaining bytes arrive.
 namespace ebml
 
+# A carried ID has already consumed ceil(floor(log2(id)) / 8) bytes.
+fn stored_id_width id -> bytes
+  if id < 2 return 0
+  v, width = id >> 1, 1
+  while v > 255
+    v >>= 8
+    width += 1
+  return width
+
 fn prefix byte maximum -> marker width
   guard maximum in 1..9, 0 < byte
   bit, n = 128, 1

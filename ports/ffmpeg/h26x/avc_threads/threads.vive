@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AVC frame-thread handoff, Copyright (c) 2003 Michael Niedermayer.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c shape job source -> init sps w h mbw mbh depth chroma matrix = vvath_shape
+extern c block_offsets job = vvath_blocks
+extern c layout job -> sps pps pictures base dest size short long delayed = vvath_layout
+extern c parameter_item job role index = vvath_parameter
+extern c active_parameters job = vvath_active
+extern c rebuild_geometry job = vvath_geometry
+extern c init_header job -> status = vvath_header
+extern c header_error job = vvath_header_error
+extern c frame_structure job = vvath_structure
+extern c replace_picture job index -> status = vvath_replace
+extern c read_picture job role index -> pointer = vvath_read
+extern c write_picture job role index address = vvath_write
+extern c copy_decoder job = vvath_decoder
+extern c framing job -> avc length = vvath_framing
+extern c set_framing job avc length = vvath_set_framing
+extern c stream_recovery job = vvath_stream_recovery
+extern c copy_sei job -> status = vvath_sei
+extern c sei_build job = vvath_sei_build
+extern c pending job -> active droppable = vvath_pending
+extern c marking job -> status = vvath_marking
+extern c prev_poc job = vvath_prev_poc
+extern c complete job = vvath_complete
+
+fn avc_thread_rebase picture base dest count size -> address
+  if !picture return 0
+  offset = picture - base
+  if offset >= count * size return 0
+  return dest + (offset / size) * size
+
+fn avc_thread_bytes src:bytes edit dst:mutbytes
+  byte_copy_into(src, edit dst)?
+
+fn avc_thread_user job -> status
+  avc, length = framing(job)?
+  set_framing job avc length ?
+  return 0
+
+private fn map_range job role n pictures base dest bytes
+  for i in 0..n
+    old = read_picture(job, role, i)?
+    address = avc_thread_rebase(old, base, dest, pictures, bytes)?
+    write_picture job role i address ?
+
+fn avc_thread_update job same -> status
+  if same return 0
+  init, has, w, h, mw, mh, depth, chroma, matrix = shape(job, 0)?
+  src_init, src_has, sw, sh, smw, smh, sd, sc, sm = shape(job, 1)?
+  if init && !src_has return 0xffffffffbebbb1b7
+  rebuild = !init || !has || w != sw || h != sh || mw != smw || mh != smh || depth != sd || chroma != sc || matrix != sm
+  block_offsets job ?
+  sps, pps, pictures, base, dest, bytes, short, long, delayed = layout(job)?
+  for i in 0..sps
+    parameter_item job 0 i ?
+  for i in 0..pps
+    parameter_item job 1 i ?
+  active_parameters job ?
+  if rebuild
+    rebuild_geometry job ?
+    if init || src_init
+      rc = init_header(job)?
+      if rc >= 0x8000000000000000
+        header_error job ?
+        return rc
+    block_offsets job ?
+  frame_structure job ?
+  for i in 0..pictures
+    rc = replace_picture(job, i)?
+    if rc >= 0x8000000000000000 return rc
+  map_range job 0 1 pictures base dest bytes ?
+  rc = replace_picture(job, pictures)?
+  if rc >= 0x8000000000000000 return rc
+  copy_decoder job ?
+  rc = avc_thread_user(job)?
+  map_range job 1 short pictures base dest bytes ?
+  map_range job 2 long pictures base dest bytes ?
+  map_range job 3 delayed pictures base dest bytes ?
+  stream_recovery job ?
+  rc = copy_sei(job)?
+  if rc >= 0x8000000000000000 return rc
+  sei_build job ?
+  live, droppable = pending(job)?
+  if !live return 0
+  rc = 0
+  if !droppable
+    rc = marking(job)?
+    prev_poc job ?
+  complete job ?
+  return rc

@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import bits.vive
+places: word
+arithmetic wrapping
+
+extern c crc_ieee job size -> crc = ff_vive_dve_crc
+extern c output_buffer job capacity t35 -> present = ff_vive_dve_output_buffer
+extern c aligned_payload job size = ff_vive_dve_payload_bits
+extern c escape_payload job size capacity -> written = ff_vive_dve_payload_ebsp
+extern c finish_output job length = ff_vive_dve_size
+extern c move_raw job length = ff_vive_dve_move_raw
+
+fn dovi_encode_escape src:bytes edit dst:mutbytes -> written
+  dst[0] = 25
+  at = 1
+  run = index = 0
+  while index < src.len
+    byte = src[index]
+    if run == 2
+      if byte <= 3
+        dst[at] = 3
+        at += 1
+      run = 0
+    if byte == 0
+      run += 1
+    else
+      run = 0
+    dst[at] = byte
+    at += 1
+    index += 1
+  return at
+
+fn dovi_encode_wrap job pb flags -> status
+  dv_flush pb ?
+  pos = dv_position(pb)?
+  crc = crc_ieee(job, pos >> 3)?
+  i = 0
+  while i < 4
+    dv_write pb 8 crc ?
+    crc >>= 8
+    i += 1
+  dv_write pb 8 128 ?
+  dv_flush pb ?
+  pos = dv_position(pb)?
+  size = pos >> 3
+  if (flags & 2) != 0
+    present = output_buffer(job, size + 15, 1)?
+    if present == 0
+      return 3
+    dv_write pb 8 0xb5 ?
+    dv_write pb 16 0x3b ?
+    dv_write pb 32 0x800 ?
+    dv_write pb 27 0x01be6841 ?
+    if size > 255
+      high = (size >> 8) - 1
+      dv_write pb 8 high ?
+      dv_write pb 1 1 ?
+    dv_write pb 8 size ?
+    dv_write pb 1 0 ?
+    aligned_payload job size ?
+    dv_write pb 17 0x400 ?
+    pos = dv_position(pb)?
+    width = (0 - pos) & 7
+    ones = (1 << width) - 1
+    dv_write pb width ones ?
+    dv_flush pb ?
+    pos = dv_position(pb)?
+    length = pos >> 3
+    finish_output job length ?
+  else if (flags & 1) != 0
+    cap = 4 + ((size * 3) >> 1)
+    present = output_buffer(job, cap, 0)?
+    if present == 0
+      return 3
+    length = escape_payload(job, size, cap)?
+    finish_output job length ?
+  else
+    move_raw job size ?
+  return 0

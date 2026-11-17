@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../golomb.vive
+import ../reader.vive
+import ../../bsf/padded_bits.vive
+places: word
+places src:bytes
+arithmetic wrapping
+
+fn evc_bits src edit pos, cap n -> value
+  return ff_read_capped(src, edit pos, cap, n)?
+
+fn evc_flag src edit pos, cap -> value
+  return ff_read_capped(src, edit pos, cap, 1)?
+
+fn evc_short src edit pos, cap -> value
+  return h26x_ue(src, edit pos, cap, 0xbebbb1b7)?
+
+fn evc_ue31 src edit pos, cap -> value
+  return h26x_golomb31(src, edit pos, cap)?
+
+fn evc_long src edit pos, cap -> value
+  return h26x_ue_long(src, edit pos, cap)?
+
+fn evc_signed src edit pos, cap -> value
+  code = h26x_ue_long(src, edit pos, cap)?
+  sign = (code & 1) - 1
+  return ((code >> 1) ^ sign) + 1

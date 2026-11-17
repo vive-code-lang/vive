@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/avr.c, Paul B Mahol.
+places: word
+arithmetic wrapping
+
+extern c new_stream job -> status = ff_vive_avr_stream
+extern c skip job count = ff_vive_avr_skip
+extern c read_field job bytes -> value = ff_vive_avr_get
+extern c set_field job member value = ff_vive_avr_field
+extern c codec job depth signs -> supported = ff_vive_avr_codec
+extern c request job cause a b = ff_vive_avr_request
+extern c finish job rate align = ff_vive_avr_finish
+
+# AVProbeData contributes real zero padding after the supplied probe bytes.
+fn avr_probe data:bytes strength -> score
+  if data.u32be[0] != 0x32424954 return 0
+  channels = data.u16be[12]
+  if !channels || channels > 256 || data.u16be[14] > 256 return strength >> 1
+  return strength
+
+fn avr_header job invalid unsupported -> status
+  result = new_stream(job)?
+  if result return result
+  skip(job, 12)?
+  raw = read_field(job, 2)?
+  if !raw
+    channels = 1
+  else if raw == 65535
+    channels = 2
+  else
+    request(job, 0, raw, 0)?
+    return unsupported
+  set_field(job, 0, channels)?
+  depth = read_field(job, 2)?
+  set_field(job, 1, depth)?
+  signs = read_field(job, 2)?
+  skip(job, 5)?
+  rate = read_field(job, 3)?
+  set_field(job, 2, rate)?
+  if !rate return invalid
+  skip(job, 102)?
+  supported = codec(job, depth, signs)?
+  if !supported
+    request(job, 1, depth, signs)?
+    return unsupported
+  finish(job, rate, (depth * channels) >> 3)?
+  return 0

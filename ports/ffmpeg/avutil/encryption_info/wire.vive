@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+namespace enc
+
+fn copy_bytes src:bytes dst:mutbytes
+  byte_copy_into(src, edit dst)?
+
+# Subsamples have two native unsigned-int fields. The wire has two u32be
+# fields. Direction changes their descriptors, never the record traversal.
+fn subsamples src:bytes dst:mutbytes count inwidth clearin encin inbig outwidth clearout encout outbig
+  for i in 0..count
+    a = i * inwidth
+    b = i * outwidth
+    c = Word(src.u32(inbig)[a + clearin])
+    e = Word(src.u32(inbig)[a + encin])
+    dst.u32(outbig)[b + clearout] = c
+    dst.u32(outbig)[b + encout] = e

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC decoder frame acquisition, FFmpeg 8.1.1. Copyright (c) 2003 Michael Niedermayer.
+import storage.vive
+import ../partition_cache.vive
+places: word
+arithmetic wrapping
+
+extern c dpb_count job -> size = vvaff_dpb_count
+extern c dpb job i -> live ref current = vvaff_dpb
+extern c release job i = vvaff_release
+extern c admissible job -> yes = vvaff_admissible
+extern c fail_start job reason -> code = vvaff_fail_start
+extern c clear_current job = vvaff_clear_current
+extern c select_slot job index = vvaff_slot
+extern c start_inputs job -> drop structure frame grain hardware export high = vvaff_start_inputs
+extern c set_picture job ref field frame grain = vvaff_set_picture
+extern c reset_buffers job -> result = vvaff_reset_buffers
+extern c frame_layout job -> contexts y uv er = vvaff_layout
+extern c slice_pitch job i y uv = vvaff_slice_pitch
+extern c error_frame job = vvaff_error_frame
+extern c put_offset job i y yf uv uvf = vvaff_put_offset
+extern c final_inputs job -> mbaff structure build = vvaff_final_inputs
+extern c final_picture job mba = vvaff_final_picture
+extern c set_encoder job build = vvaff_encoder
+
+fn avc_frame_release job remove
+  size = dpb_count(job)?
+  for i in 0..size
+    live, ref, current = dpb(job, i)?
+    if live && !ref && (remove || !current)
+      release job i ?
+
+private fn free_slot job -> slot
+  size = dpb_count(job)?
+  for i in 0..size
+    live, ref, current = dpb(job, i)?
+    if !live return i
+  return 0xffffffffffffffff
+
+fn avc_frame_start job -> status
+  yes = admissible(job)?
+  if !yes
+    rc = fail_start(job, 0)?
+    return rc
+  avc_frame_release job 1 ?
+  clear_current job ?
+  slot = free_slot(job)?
+  if slot == 0xffffffffffffffff
+    rc = fail_start(job, 1)?
+    return rc
+  select_slot job slot ?
+  droppable, structure, frame, grain, hardware, exported, high = start_inputs(job)?
+  reference = if droppable then 0 else structure
+  set_picture(job, reference, structure != 3, frame, grain && !hardware && !exported)?
+  rc = avc_frame_allocate(job)?
+  if rc >= 0x8000000000000000 return rc
+  rc = reset_buffers(job)?
+  if rc >= 0x8000000000000000 return rc
+  count, ystride, uvstride, er = frame_layout(job)?
+  for i in 0..count
+    slice_pitch job i ystride uvstride ?
+  if er
+    error_frame job ?
+  for i in 0..16
+    src = avc_partition_slot(i)?
+    coord = src - 12
+    x = (4 * (coord & 7)) << high
+    row = 4 * (coord >> 3)
+    yoff, coff = row * ystride, row * uvstride
+    put_offset(job, i, x + yoff, x + yoff * 2, x + coff, x + coff * 2)?
+  mbaff, structure, build = final_inputs(job)?
+  final_picture(job, mbaff && structure == 3)?
+  if build < 0x8000000000000000
+    set_encoder job build ?
+  return 0

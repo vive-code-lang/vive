@@ -1,0 +1,158 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-mkv-stream read registered Matroska streams in checked Vive [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_mkv_stream
+     gmp
+     libaribb24
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_mkv_stream  && { require libvive_mkv_stream mkv_stream.h vive_mkv_stream_probe -lvive_mkv_stream;
++                                avformat_extralibs="$avformat_extralibs libvive_mkv_stream_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -228,4 +228,8 @@
+     MatroskaTrackVideoProjection projection;
+ } MatroskaTrackVideo;
++
++#if CONFIG_LIBVIVE_MKV_STREAM
++#include "mkv_stream.h"
++#endif
+ 
+ typedef struct MatroskaTrackAudio {
+@@ -846,4 +850,10 @@
+                                  uint32_t id, int64_t position)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t status;
++    if (!vive_mkv_stream_reset((uintptr_t)matroska, id, position, &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#else
+     int64_t err = 0;
+     if (position >= 0) {
+@@ -862,8 +872,15 @@
+ 
+     return err;
++#endif
+ }
+ 
+ static int matroska_resync(MatroskaDemuxContext *matroska, int64_t last_pos)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t status;
++    if (!vive_mkv_stream_resync((uintptr_t)matroska, last_pos, AVERROR_EOF, &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#else
+     AVIOContext *pb = matroska->ctx->pb;
+     uint32_t id;
+@@ -901,4 +918,5 @@
+     matroska->done = 1;
+     return pb->error ? pb->error : AVERROR_EOF;
++#endif
+ }
+ 
+@@ -1614,4 +1632,10 @@
+ static int matroska_probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t score;
++    if (!vive_mkv_stream_probe(p->buf, p->buf_size, AVPROBE_SCORE_MAX, AVPROBE_SCORE_EXTENSION, &score))
++        return 0;
++    return score;
++#else
+     uint64_t total = 0;
+     int len_mask = 0x80, size = 1, n = 1, i;
+@@ -1657,4 +1681,5 @@
+     // probably valid EBML header but no recognized doctype
+     return AVPROBE_SCORE_EXTENSION;
++#endif
+ }
+ 
+@@ -1662,4 +1687,10 @@
+                                                  uint64_t num)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t row;
++    if (!vive_mkv_stream_track((uintptr_t)matroska, matroska->tracks.nb_elem, num, &row))
++        return NULL;
++    return (MatroskaTrack *)(uintptr_t)row;
++#else
+     MatroskaTrack *tracks = matroska->tracks.elem;
+     int i;
+@@ -1671,4 +1702,5 @@
+     av_log(matroska->ctx, AV_LOG_ERROR, "Invalid track number %"PRIu64"\n", num);
+     return NULL;
++#endif
+ }
+ 
+@@ -4259,4 +4291,11 @@
+ static int matroska_parse_cluster(MatroskaDemuxContext *matroska)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t status;
++    av_assert0(matroska->num_levels <= 2U);
++    if (!vive_mkv_stream_cluster((uintptr_t)matroska, AVERROR_EOF, AVERROR_INVALIDDATA, &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#else
+     MatroskaCluster *cluster = &matroska->current_cluster;
+     MatroskaBlock     *block = &cluster->block;
+@@ -4309,8 +4348,15 @@
+ 
+     return res;
++#endif
+ }
+ 
+ static int matroska_read_packet(AVFormatContext *s, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t status;
++    if (!vive_mkv_stream_packet((uintptr_t)s->priv_data, (uintptr_t)pkt, AVERROR_EOF, &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#else
+     MatroskaDemuxContext *matroska = s->priv_data;
+     int ret = 0;
+@@ -4327,5 +4373,5 @@
+             ret = matroska_resync(matroska, matroska->resync_pos);
+     }
+-
++#endif
+     return 0;
+ }
+@@ -4401,4 +4447,11 @@
+ static int matroska_read_close(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MKV_STREAM
++    uint64_t status;
++    MatroskaDemuxContext *m = s->priv_data;
++    if (!vive_mkv_stream_close((uintptr_t)m, m->tracks.nb_elem, &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#else
+     MatroskaDemuxContext *matroska = s->priv_data;
+     MatroskaTrack *tracks = matroska->tracks.elem;
+@@ -4413,5 +4466,10 @@
+ 
+     return 0;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_MKV_STREAM
++#include "mkv_stream_adapter.h"
++#endif
+ 
+ #if CONFIG_WEBM_DASH_MANIFEST_DEMUXER

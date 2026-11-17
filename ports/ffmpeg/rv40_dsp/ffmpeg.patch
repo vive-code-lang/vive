@@ -3,7 +3,7 @@
 @@ -239,4 +239,5 @@
    --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
    --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
-+  --enable-libvive-rv40-dsp enable Surface RealVideo 4 motion interpolation [no]
++  --enable-libvive-rv40-dsp enable Surface RealVideo 4 pixel DSP [no]
    --enable-libgme          enable Game Music Emu via libgme [no]
    --enable-libgsm          enable GSM de/encoding via libgsm [no]
 @@ -2051,4 +2052,5 @@
@@ -46,18 +46,14 @@
  #define RV40_CHROMA_MC(OPNAME, OP)\
  static void OPNAME ## rv40_chroma_mc4_c(uint8_t *dst /*align 8*/,\
                                          const uint8_t *src /*align 1*/,\
-@@ -406,6 +410,9 @@
+@@ -617,11 +621,15 @@
+     return rv40_loop_filter_strength(src, 1, stride, beta, beta2, edge, p1, q1);
+ }
  
- RV40_WEIGHT_FUNC(16)
- RV40_WEIGHT_FUNC(8)
 +#else
 +#include <rv40_dsp_adapter.h>
 +#endif
- 
- /**
-  * dither values for deblocking filter - left/top values
-@@ -619,9 +626,9 @@
- 
++
  av_cold void ff_rv40dsp_init(RV34DSPContext *c)
  {
 +    ff_rv34dsp_init(c);
@@ -68,20 +64,21 @@
      ff_h264qpel_init(&qpel, 8);
  
      c->put_pixels_tab[0][ 0] = qpel.put_h264_qpel_pixels_tab[0][0];
-@@ -699,6 +706,7 @@
-     c->rv40_weight_pixels_tab[1][0] = rv40_weight_func_nornd_16;
-     c->rv40_weight_pixels_tab[1][1] = rv40_weight_func_nornd_8;
- 
+@@ -705,6 +713,7 @@
+     c->rv40_strong_loop_filter[1]   = rv40_v_strong_loop_filter;
+     c->rv40_loop_filter_strength[0] = rv40_h_loop_filter_strength;
+     c->rv40_loop_filter_strength[1] = rv40_v_loop_filter_strength;
 +#endif
-     c->rv40_weak_loop_filter[0]     = rv40_h_weak_loop_filter;
-     c->rv40_weak_loop_filter[1]     = rv40_v_weak_loop_filter;
-     c->rv40_strong_loop_filter[0]   = rv40_h_strong_loop_filter;
-@@ -715,4 +723,7 @@
+ 
+ #if ARCH_AARCH64
+     ff_rv40dsp_init_aarch64(c);
+@@ -715,4 +724,8 @@
  #elif ARCH_X86 && HAVE_X86ASM
      ff_rv40dsp_init_x86(c);
  #endif
 -}
 +#if CONFIG_LIBVIVE_RV40_DSP
 +    rv40_install_mc(c);
++    rv40_install_filter(c);
 +#endif
 +}

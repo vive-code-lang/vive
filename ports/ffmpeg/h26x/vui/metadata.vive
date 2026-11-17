@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264/HEVC VUI (FFmpeg h2645_vui.c, Michael Niedermayer, Guillaume Martres,
+# Mickael Raulet, Gildas Cocherel and Vittorio Giovara).
+import ../reader.vive
+import ../../bsf/padded_bits.vive
+
+places: word
+places src:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# High and low halves hold the H.264 Table E-1 numerator and denominator.
+private table pixel_aspect u32
+  0x00000001 0x00010001 0x000c000b 0x000a000b 0x0010000b 0x00280021
+  0x0018000b 0x0014000b 0x0020000b 0x00500021 0x0012000b 0x000f000b
+  0x00400021 0x00a00063 0x00040003 0x00030002 0x00020001
+end
+
+private fn field dst edit mask, index value
+  dst.u32le[index << 2] = value
+  mask |= 1 << index
+
+private fn aspects src dst edit pos mask, cap -> warning
+  present = ff_read_capped(src, edit pos, cap, 1)?
+  field(dst, edit mask, 3, present)?
+  if present == 0
+    num, den = 0, 1
+    goto dimensions
+  index = ff_read_capped(src, edit pos, cap, 8)?
+  field(dst, edit mask, 2, index)?
+  if index < 17
+    pair = index
+    invoke pixel_aspect pair ?
+    num = pair >> 16
+    den = pair & 65535
+    goto dimensions
+  if index != 255
+    return index
+  num = ff_read_capped(src, edit pos, cap, 16)?
+  den = ff_read_capped(src, edit pos, cap, 16)?
+  dimensions:
+  field(dst, edit mask, 0, num)?
+  field(dst, edit mask, 1, den)?
+  return 0
+
+private fn signal_info src dst edit pos mask, cap
+  overscan = ff_read_capped(src, edit pos, cap, 1)?
+  field(dst, edit mask, 4, overscan)?
+  if overscan != 0
+    suitable = ff_read_capped(src, edit pos, cap, 1)?
+    field(dst, edit mask, 5, suitable)?
+  present = ff_read_capped(src, edit pos, cap, 1)?
+  field(dst, edit mask, 6, present)?
+  if present == 0
+    return
+  format = ff_read_capped(src, edit pos, cap, 3)?
+  full = ff_read_capped(src, edit pos, cap, 1)?
+  color = ff_read_capped(src, edit pos, cap, 1)?
+  field(dst, edit mask, 7, format)?
+  field(dst, edit mask, 8, full)?
+  field(dst, edit mask, 9, color)?
+  if color != 0
+    pri = ff_read_capped(src, edit pos, cap, 8)?
+    trc = ff_read_capped(src, edit pos, cap, 8)?
+    matrix = ff_read_capped(src, edit pos, cap, 8)?
+    if pri == 0 || pri == 3 || (12 < pri && pri != 22)
+      pri = 2
+    if trc == 0 || trc == 3 || 18 < trc
+      trc = 2
+    if matrix == 3 || 17 < matrix
+      matrix = 2
+    field(dst, edit mask, 10, pri)?
+    field(dst, edit mask, 11, trc)?
+    field(dst, edit mask, 12, matrix)?
+
+# The field mask preserves existing values when an optional group is absent.
+# cap is the configured GetBitContext cursor limit; src includes its padding.
+fn h26x_vui src dst start cap -> next fields unknown_sar
+  pos, mask = start, 0
+  warn = aspects(src, dst, edit pos, edit mask, cap)?
+  signal_info(src, dst, edit pos, edit mask, cap)?
+  chroma = ff_read_capped(src, edit pos, cap, 1)?
+  field(dst, edit mask, 13, chroma)?
+  location = 1
+  if chroma != 0
+    top = h26x_golomb31(src, edit pos, cap)?
+    bottom = h26x_golomb31(src, edit pos, cap)?
+    field(dst, edit mask, 14, top)?
+    field(dst, edit mask, 15, bottom)?
+    location = if top <= 5 then (top + 1) else 0
+  field(dst, edit mask, 16, location)?
+  return pos, mask, warn

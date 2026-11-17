@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Picture parameter sets. Native byte fields narrow before their range checks.
+import bits.vive
+places: word
+places src:bytes
+arithmetic wrapping
+
+extern c put_pps_base job pps_pic_parameter_set_id pps_seq_parameter_set_id num_ref_idx_default_active_minus10 num_ref_idx_default_active_minus11 additional_lt_poc_lsb_len rpl1_idx_present_flag single_tile_in_pic_flag = ff_vive_evcps_pps_base
+extern c put_tile_grid job num_tile_columns_minus1 num_tile_rows_minus1 uniform_tile_spacing_flag = ff_vive_evcps_tile_grid
+extern c put_column job i tile_column_width_minus1 = ff_vive_evcps_column
+extern c put_row job i tile_row_height_minus1 = ff_vive_evcps_row
+extern c put_tile_filter job loop_filter_across_tiles_enabled_flag tile_offset_len_minus1 = ff_vive_evcps_tile_filter
+extern c put_tile_format job tile_id_len_minus1 explicit_tile_id_flag = ff_vive_evcps_tile_format
+extern c put_tile_id job y x tile_id_val = ff_vive_evcps_tile_id
+extern c put_pps_tools job pic_dra_enabled_flag pic_dra_aps_id arbitrary_slice_present_flag constrained_intra_pred_flag cu_qp_delta_enabled_flag log2_cu_qp_delta_area_minus6 = ff_vive_evcps_pps_tools
+
+fn evc_pps_fields src edit pos, cap job id -> ok
+  sps = evc_short(src, edit pos, cap)?
+  sps &= 255
+  if sps >= 16
+    return 0
+  ref0 = evc_short(src, edit pos, cap)?
+  ref1 = evc_short(src, edit pos, cap)?
+  lt = evc_short(src, edit pos, cap)?
+  rpl = evc_flag(src, edit pos, cap)?
+  single = evc_flag(src, edit pos, cap)?
+  put_pps_base job id sps ref0 ref1 lt rpl single ?
+  cols = rows = 0
+  if single == 0
+    cols = evc_short(src, edit pos, cap)?
+    rows = evc_short(src, edit pos, cap)?
+    if cols >= 20 || rows >= 22
+      return 0
+    uniform = evc_flag(src, edit pos, cap)?
+    put_tile_grid job cols rows uniform ?
+    if uniform == 0
+      i = 0
+      while i < cols
+        width = evc_short(src, edit pos, cap)?
+        put_column job i width ?
+        i += 1
+      i = 0
+      while i < rows
+        height = evc_short(src, edit pos, cap)?
+        put_row job i height ?
+        i += 1
+    across = evc_flag(src, edit pos, cap)?
+    offset = evc_short(src, edit pos, cap)?
+    put_tile_filter job across offset ?
+  length = evc_short(src, edit pos, cap)?
+  length &= 255
+  if length > 15
+    return 0
+  explicit = evc_flag(src, edit pos, cap)?
+  put_tile_format job length explicit ?
+  if explicit != 0
+    row = 0
+    while row <= rows
+      col = 0
+      while col <= cols
+        tile = evc_bits(src, edit pos, cap, length + 1)?
+        put_tile_id job row col tile ?
+        col += 1
+      row += 1
+  dra = evc_flag(src, edit pos, cap)?
+  aps = area = 0
+  if dra != 0
+    aps = evc_bits(src, edit pos, cap, 5)?
+  arbitrary = evc_flag(src, edit pos, cap)?
+  intra = evc_flag(src, edit pos, cap)?
+  delta = evc_flag(src, edit pos, cap)?
+  if delta != 0
+    area = evc_short(src, edit pos, cap)?
+  put_pps_tools job dra aps arbitrary intra delta area ?
+  return 1

@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -292,6 +292,7 @@
+   --enable-libtorch        enable Torch as one DNN backend [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++  --enable-libvive-mlp-format enable the Vive MLP and TrueHD demuxers [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_mlp_format
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7386,6 +7388,8 @@
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
++enabled libvive_mlp_format && { require libvive_mlp_format mlp_format_exports.h vive_mlp_format_probe -lvive_mlp_format;
++                                avformat_extralibs="$avformat_extralibs libvive_mlp_format_extralibs"; }
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavformat/mlpdec.c
++++ b/libavformat/mlpdec.c
+@@ -32,6 +32,9 @@
+ #include "libavcodec/mlp.h"
+ #include "libavcodec/mlp_parse.h"
+ 
++#if CONFIG_LIBVIVE_MLP_FORMAT
++#include "mlp_format_registered.h"
++#else
+ static int av_always_inline mlp_thd_probe(const AVProbeData *p, uint32_t sync)
+ {
+     const uint8_t *buf, *last_buf = p->buf, *end = p->buf + p->buf_size;
+@@ -90,6 +93,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ #if CONFIG_MLP_DEMUXER
+ static int mlp_probe(const AVProbeData *p)
+ {

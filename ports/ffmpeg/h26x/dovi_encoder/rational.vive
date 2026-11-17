@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Convert Dolby Vision chromaticities and matrix values to their wire denominator.
+import ../../avutil/rational/rational.vive
+places: word
+arithmetic wrapping
+
+fn dovi_encode_q2den numerator denominator scale -> result
+  if denominator == 0 || denominator == scale
+    return numerator
+  n, d = av_mul_q(numerator, denominator, scale, 1)?
+  # av_q2den adds half the reduced denominator before C's signed division.
+  narrow = (n + (d >> 1)) << 32
+  sar sum narrow 32 64
+  sar sign sum 63 64
+  magnitude = (sum ^ sign) - sign
+  let quotient remainder
+  divmod quotient remainder magnitude d ?
+  return (quotient ^ sign) - sign

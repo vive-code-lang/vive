@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# TrueHD noise sequence from libavcodec/mlpdec.c, copyright 2007–2008 Ian Caulfield.
+places: word
+arithmetic wrapping
+namespace mlp
+
+private table noise_values u8
+  30 51 22 54 3 7 252 38 14 55 46 81 22 58 253 2
+  52 31 249 51 15 44 74 30 85 239 10 33 18 80 28 62
+  10 32 23 69 72 26 35 17 73 60 8 56 2 6 254 251
+  51 4 11 50 66 76 21 44 33 47 1 26 64 48 57 40
+  38 16 246 228 92 22 238 29 246 5 243 49 19 24 70 34
+  61 48 30 14 250 25 58 33 42 60 67 17 54 17 22 30
+  67 44 247 50 245 43 40 32 59 82 13 49 242 55 60 36
+  48 49 31 47 15 12 4 65 1 23 29 39 45 254 84 69
+  0 72 37 57 27 41 241 240 35 31 14 61 24 0 27 24
+  16 41 55 34 53 9 56 12 25 29 53 5 20 236 248 20
+  13 28 253 78 38 16 11 62 46 29 21 24 46 65 43 233
+  89 18 74 21 38 244 19 12 237 8 15 33 4 57 9 248
+  36 35 26 28 7 83 63 79 75 11 3 87 37 47 34 40
+  39 19 20 42 27 34 39 77 13 42 59 64 45 255 32 37
+  45 251 53 250 7 36 50 23 6 32 9 235 18 71 27 52
+  231 31 35 42 255 68 63 52 26 43 66 37 41 25 40 70
+end
+
+fn noise_channels samples:mutbytes count last initial shift -> result
+  seed = initial
+  for i in 0..count
+    middle = (seed >> 7) & 65535
+    low = seed >> 15
+    sext low low 8
+    high = middle
+    sext high high 8
+    at = (i << 5) + (last << 2)
+    samples.u32le[at + 4] = (low << shift) & 0xffffffff
+    samples.u32le[at + 8] = (high << shift) & 0xffffffff
+    seed = ((seed << 16) ^ middle ^ (middle << 5)) & 0xffffffff
+  return seed
+
+fn noise_block dst:mutbytes size initial -> result
+  seed = initial
+  for i in 0..size
+    byte = (seed >> 15) & 255
+    dst[i] = noise_values[byte]
+    seed = ((seed << 8) ^ byte ^ (byte << 5)) & 0xffffffff
+  return seed

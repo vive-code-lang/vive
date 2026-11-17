@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg raw EVC demuxer, Copyright 2021 Dawid Kozinski.
+import ../evc_mux/framing.vive
+places: word
+arithmetic wrapping
+
+extern c find_filter job -> status = ff_vive_evcdemux_find
+extern c new_stream job -> status = ff_vive_evcdemux_stream
+extern c stream_params job pts_bits num den = ff_vive_evcdemux_parameters
+extern c allocate_filter job -> status = ff_vive_evcdemux_alloc
+extern c copy_params job -> status = ff_vive_evcdemux_copy
+extern c init_filter job -> status = ff_vive_evcdemux_init
+extern c at_eof job -> end = ff_vive_evcdemux_eof
+extern c retain_prefix job n -> status = ff_vive_evcdemux_seekback
+extern c read_prefix job n -> status = ff_vive_evcdemux_prefix
+extern c rewind_prefix job n = ff_vive_evcdemux_rewind
+extern c read_nal job n -> status = ff_vive_evcdemux_nal
+extern c send_packet job -> status = ff_vive_evcdemux_send
+extern c receive_packet job -> status again end = ff_vive_evcdemux_receive
+extern c log_failure job sending = ff_vive_evcdemux_log
+extern c close_filter job = ff_vive_evcdemux_free
+
+fn evc_demux_probe src:bytes -> matched
+  end = src.len
+  at = sps = pps = idr = nonidr = 0
+  while at < end
+    length, kind = evc_container_unit(src, at, end)?
+    if length == 0
+      goto result
+    if kind == 24
+      sps = 1
+    else if kind == 25
+      pps = 1
+    else if kind == 1
+      idr = 1
+    else if kind == 0
+      nonidr += 1
+    at += 4 + length
+  result:
+  if sps != 0 && pps != 0
+    if idr != 0 || nonidr > 3
+      return 1
+  return 0
+
+fn evc_demux_header job -> result
+  ret = find_filter(job)?
+  if ret != 0
+    return ret
+  ret = new_stream(job)?
+  if ret != 0
+    return ret
+  stream_params job 64 1 1200000 ?
+  ret = allocate_filter(job)?
+  if ret != 0
+    return ret
+  ret = copy_params(job)?
+  if ret != 0
+    return ret
+  return init_filter(job)?
+
+fn evc_demux_packet job:word, prefix:bytes -> result
+  retry:
+  eof = at_eof(job)?
+  if eof == 0
+    ret = retain_prefix(job, 4)?
+    if ret >= 0x80000000
+      return ret
+    ret = read_prefix(job, 4)?
+    if ret >= 0x80000000
+      return ret
+    if ret != 4
+      goto invalid
+    n = prefix.u32be[0]
+    if n == 0 || n > 0x7fffffff
+      goto invalid
+    rewind_prefix job 4 ?
+    size = n + 4
+    ret = read_nal(job, size)?
+    if ret >= 0x80000000
+      return ret
+    if ret != size
+      goto invalid
+  ret = send_packet(job)?
+  if ret >= 0x80000000
+    log_failure job 1 ?
+    return ret
+  ret, again, end = receive_packet(job)?
+  if again != 0
+    goto retry
+  if ret >= 0x80000000 && end == 0
+    log_failure job 0 ?
+  return ret
+  invalid:
+  return 0xbebbb1b7
+
+fn evc_demux_close job -> result
+  close_filter job ?
+  return 0

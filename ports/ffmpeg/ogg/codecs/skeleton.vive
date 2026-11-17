@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/rational/reduce.vive
+
+# A recognized header returns either a reduced presentation clock or a target
+# stream serial number and granule. Other extension packets are consumed.
+fn ogg_skeleton_header(packet:bytes, eos:word) -> action:word, first:word, second:word
+  let n magic major minor num den rn rd a b exact kind:word
+  kind = 0
+  a = 0
+  b = 0
+  n = packet.len
+  guard n == 0 -> empty, present
+  empty:
+  guard eos == 0 -> short, done
+  present:
+  guard n < 8 -> short, identify
+  identify:
+  magic = packet.u64le[0]
+  guard magic == 0x64616568736966 -> head, bone_test
+  bone_test:
+  guard magic == 0x656e6f62736966 -> bone, done
+  head:
+  guard n < 64 -> short, version
+  version:
+  major = packet.u16le[8]
+  minor = packet.u16le[10]
+  guard major == 3 -> clock, version4
+  version4:
+  guard major == 4 -> clock, unsupported
+  unsupported:
+  kind = 4
+  a = major
+  b = minor
+  goto done
+  clock:
+  num = packet.u64le[12]
+  den = packet.u64le[20]
+  guard num == 0 -> done, positive_num
+  positive_num:
+  guard num < 0x8000000000000000 -> denominator, done
+  denominator:
+  guard den == 0 -> done, positive_den
+  positive_den:
+  guard den < 0x8000000000000000 -> reduce, done
+  reduce:
+  invoke av_reduce(num, den, 0x7fffffff, rn, rd, exact) ?
+  a = rn
+  b = rd
+  kind = 1
+  goto done
+  bone:
+  guard n < 52 -> short, target
+  target:
+  a = packet.u32le[12]
+  b = packet.u64le[36]
+  kind = 2
+  goto done
+  short:
+  kind = 3
+  done:
+  action = kind
+  first = a
+  second = b
+  return
+
+# A known target accepts its first known granule. A missing target or a
+# second fisbone reports the corresponding native diagnostic.
+fn ogg_skeleton_bone(found prior granule:word) -> action:word
+  guard found == 0 -> missing, present
+  missing:
+  action = 1
+  return
+  present:
+  guard prior == 0xffffffffffffffff -> first, duplicate
+  duplicate:
+  action = 2
+  return
+  first:
+  select.eq(action, granule, 0xffffffffffffffff, 0, 3)
+  return

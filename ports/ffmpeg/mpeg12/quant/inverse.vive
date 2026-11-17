@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/mpegvideo_unquantize.c, Fabrice Bellard and Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+fn mpv_scan_table permutation scan:bytes order ends:mutbytes
+  high = 0
+  for i in 0..64
+    j = scan[i]?
+    at = permutation[j]?
+    order[i] = at
+    if high < at
+      high = at
+    ends[i] = high
+
+private fn scale_dc block:mutbytes scale big
+  dc = block.u16(big)[0]?
+  block.u16(big)[0] = (dc * scale) & 0xffff
+
+# MPEG-1 oddifies nonzero AC coefficients. MPEG-2 optionally enforces odd
+# parity across the reconstructed block by changing the low bit of bin 63.
+fn mpv_inverse_quant block:mutbytes order matrix:bytes count qscale dc intra mpeg2 nonlinear mismatch big
+  scale = qscale
+  if mpeg2
+    scale = qscale << 1
+    if nonlinear
+      scale = ((8 + (qscale & 7)) << (qscale >> 3)) - 8
+  first = 0
+  parity = 1
+  if intra
+    scale_dc(block, dc, big)?
+    first = 1
+    parity ^= block.u16(big)[0]?
+  shift = 4 + mpeg2 - intra
+  for i in first..count
+    j = order[i]?
+    raw = block.u16(big)[j << 1]?
+    if raw
+      level = raw
+      negative = raw >> 15
+      if negative
+        level = 0x10000 - raw
+      if intra == 0
+        level = (level << 1) + 1
+      weight = matrix.u16(big)[j << 1]?
+      level = sar(level * scale * weight, shift, 32)
+      if mpeg2 == 0
+        level = (level - 1) | 1
+      if negative
+        level = 0 - level
+      block.u16(big)[j << 1] = level & 0xffff
+      parity ^= level
+  if mismatch
+    last = block.u16(big)[126]?
+    block.u16(big)[126] = last ^ (parity & 1)
+
+fn mpv_h263_quant block:mutbytes ends:bytes last qscale dc intra advanced predict big
+  count = 64
+  if predict == 0
+    count = ends[last]? + 1
+  first = 0
+  bias = (qscale - 1) | 1
+  if intra
+    first = 1
+    if advanced
+      bias = 0
+    else
+      scale_dc(block, dc, big)?
+  for i in first..count
+    raw = block.u16(big)[i << 1]?
+    if raw
+      level = raw * (qscale << 1)
+      if raw >> 15
+        level -= bias
+      else
+        level += bias
+      block.u16(big)[i << 1] = level & 0xffff

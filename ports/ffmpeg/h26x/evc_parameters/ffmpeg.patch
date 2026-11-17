@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-evc-parameters    enable Surface EVC sequence and picture parameters [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_evc_parameters
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_evc_parameters && { require libvive_evc_parameters vive_evc_parameters.h vive_evc_ps_capacity -lvive_evc_parameters;
++    avcodec_extralibs="$avcodec_extralibs libvive_evc_parameters_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/evc_ps.c
++++ b/libavcodec/evc_ps.c
+@@ -17,4 +17,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/mem.h"
+ #include "get_bits.h"
+@@ -23,4 +24,7 @@
+ #include "evc_ps.h"
+ 
++#if CONFIG_LIBVIVE_EVC_PARAMETERS
++#include <evc_parameters_adapter.h>
++#else
+ #define EXTENDED_SAR 255
+ 
+@@ -442,2 +446,3 @@
+         av_freep(&ps->pps[i]);
+ }
++#endif

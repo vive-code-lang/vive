@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MLP/TrueHD packet checksums from FFmpeg's MLP core.
+import ../../../../core/std/crc_msb.vive
+places: word
+arithmetic wrapping
+
+private fn byte16 edit value
+  tabulate u16 256
+  value <<= 8
+  crc_msb_remainder(edit value, 32768, 65535, 0x2d)?
+
+private fn byte63 edit value
+  tabulate u8 256
+  crc_msb_remainder(edit value, 128, 255, 0x63)?
+
+private fn byte1d edit value
+  tabulate u8 256
+  crc_msb_remainder(edit value, 128, 255, 0x1d)?
+
+fn mlp_checksum16 src:bytes -> value
+  guard src.len >= 2
+  end = src.len - 2
+  crc = 0
+  for i in 0..end
+    index = (crc >> 8) ^ src[i]
+    byte16(edit index)?
+    crc = ((crc << 8) & 65535) ^ index
+  swapped = ((crc & 255) << 8) | (crc >> 8)
+  tail = src.u16le[end]
+  return swapped ^ tail
+
+fn mlp_checksum8 src:bytes -> value
+  guard src.len != 0
+  end = src.len - 1
+  crc = 0x3c
+  for i in 0..end
+    crc ^= src[i]
+    byte63(edit crc)?
+  return crc ^ src[end]
+
+fn mlp_restart_checksum src:bytes bit_size -> value
+  count = (bit_size + 2) >> 3
+  remaining = (bit_size + 2) & 7
+  guard count != 0, count <= src.len
+  crc = src[0] & 0xc0
+  end = count - 1
+  for i in 0..end
+    crc ^= src[i]
+    byte1d(edit crc)?
+  crc ^= src[end]
+  if remaining != 0
+    tail = src[count]
+    for i in 0..remaining
+      crc <<= 1
+      if crc & 256 != 0
+        crc ^= 0x11d
+      crc ^= (tail >> (7 - i)) & 1
+  return crc
+
+fn mlp_parity src:bytes -> value
+  parity = 0
+  for byte in src
+    parity ^= byte
+  return parity

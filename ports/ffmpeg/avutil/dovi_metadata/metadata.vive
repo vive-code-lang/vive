@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Public Dolby Vision metadata blocks, FFmpeg libavutil/dovi_meta.c.
+places: word
+arithmetic wrapping
+
+extern c zero_object bytes -> object = ff_vive_dvm_alloc
+extern c object_size address bytes = ff_vive_dvm_size
+extern c initialize_offsets object = ff_vive_dvm_layout
+
+fn dovi_metadata_allocate bytes size_out with_blocks -> address
+  object = zero_object(bytes)?
+  if object != 0
+    if size_out != 0
+      object_size size_out bytes ?
+    if with_blocks != 0
+      initialize_offsets object ?
+  return object
+
+# A metadata object describes its own stride. Different instances of the
+# same level are valid; callers receive the earliest one in record order.
+fn dovi_metadata_level blocks:bytes count stride field level -> index
+  i = 0
+  while i < count
+    key = blocks[field + stride * i]
+    if key == level
+      return i
+    i += 1
+  return count

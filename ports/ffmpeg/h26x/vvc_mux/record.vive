@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ISO/IEC 14496-15 VVC configuration and Annex B sample packaging.
+import ../mux_nal.vive
+places: word
+arithmetic wrapping
+
+extern c open_unit job at n -> status type = ff_vive_vmux_open_unit
+extern c free_unit job = ff_vive_vmux_free_unit
+extern c count_group job group -> n = ff_vive_vmux_count
+extern c alloc_pointers job group n -> status = ff_vive_vmux_pointers
+extern c alloc_lengths job group n -> status = ff_vive_vmux_lengths
+extern c store_unit job group index at n type = ff_vive_vmux_store
+extern c set_complete job group complete = ff_vive_vmux_set_complete
+extern c count_array job = ff_vive_vmux_count_array
+extern c parse_vps job -> status = ff_vive_vmux_vps
+extern c parse_sps job -> status = ff_vive_vmux_sps
+extern c parse_pps job -> status = ff_vive_vmux_pps
+
+extern c init_record job length frame_only multilayer = ff_vive_vmux_init
+extern c release_array job group = ff_vive_vmux_release_array
+extern c clear_count job = ff_vive_vmux_clear_count
+extern c serialize job -> status = ff_vive_vmux_write
+extern c copy_record job = ff_vive_vmux_copy
+extern c invalid -> status = ff_vive_vmux_invalid
+extern c normalize_units job -> status = ff_vive_vmux_normalize
+extern c visit job complete collect -> status count = ff_vive_vmux_visit
+extern c release_input job = ff_vive_vmux_release_input
+extern c passthrough job -> status = ff_vive_vmux_passthrough
+extern c write_unit job at n = ff_vive_vmux_write_unit
+extern c dynamic_open job -> status = ff_vive_vmux_dyn_open
+extern c package_sample job filter -> status = ff_vive_vmux_package
+extern c dynamic_abort job = ff_vive_vmux_dyn_abort
+extern c dynamic_close job = ff_vive_vmux_dyn_close
+
+fn vvc_mux_group type -> group
+  if type == 12
+    return 0
+  if type >= 14 && type <= 16
+    return type - 13
+  if type == 23 || type == 24
+    return type - 19
+  return 6
+
+private fn add_nal job group at n complete -> status
+  ret, type = open_unit(job, at, n)?
+  guard ret < 0x80000000 else release
+  index = count_group(job, group)?
+  ret = alloc_pointers(job, group, index + 1)?
+  guard ret < 0x80000000 else release
+  ret = alloc_lengths(job, group, index + 1)?
+  guard ret < 0x80000000 else release
+  store_unit job group index at n type ?
+  if type >= 13 && type <= 16
+    set_complete job group complete ?
+  if index == 0
+    count_array job ?
+  if type == 14
+    ret = parse_vps(job)?
+  else if type == 15
+    ret = parse_sps(job)?
+  else if type == 16
+    ret = parse_pps(job)?
+  release:
+  free_unit job ?
+  return ret
+
+fn vvc_mux_units src:bytes job complete collect -> status removed
+  pos = 0
+  written = 0
+  count = 0
+  end = src.len
+  while (end - pos) > 4
+    pos, n, type = mux_nal_span(src, pos, 1, 3, 31)?
+    if collect != 0
+      group = vvc_mux_group(type)?
+      if group < 6
+        ret = add_nal(job, group, pos, n, complete)?
+        if ret >= 0x80000000
+          return ret, count
+    else if type >= 14 && type <= 16
+      count += 1
+    else
+      write_unit job pos n ?
+      written += 4 + n
+    pos += n
+  return written, count
+
+fn vvc_mux_configuration src:bytes job complete -> status
+  if src.len < 6
+    goto refused
+  first = src[0]
+  if (first & 0xf8) == 0xf8
+    copy_record job ?
+    return 0
+  prefix = mux_annexb_prefix(src)?
+  guard prefix != 0 else refused
+  ret = normalize_units(job)?
+  guard ret < 0x80000000 else done
+  init_record job 3 1 1 ?
+  ret, count = visit(job, complete, 1)?
+  if ret < 0x80000000
+    ret = serialize(job)?
+  group = 0
+  while group < 6
+    release_array job group ?
+    group += 1
+  clear_count job ?
+  release_input job ?
+  done:
+  return ret
+  refused:
+  ret = invalid()?
+  return ret
+
+fn vvc_mux_sample job filter -> status removed
+  count = 0
+  if filter == 0
+    ret = passthrough(job)?
+  else
+    ret = normalize_units(job)?
+    if ret < 0x80000000
+      ret, count = visit(job, 0, 0)?
+  release_input job ?
+  return ret, count
+
+fn vvc_mux_sample_buffer job filter -> status
+  ret = dynamic_open(job)?
+  guard ret < 0x80000000 else done
+  ret = package_sample(job, filter)?
+  if ret >= 0x80000000
+    dynamic_abort job ?
+    return ret
+  dynamic_close job ?
+  return 0
+  done:
+  return ret

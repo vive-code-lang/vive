@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MLP encoder sample analysis from FFmpeg, copyright 2008 Ramiro Polla.
+places: word
+arithmetic wrapping
+
+fn mlp_signed_width raw -> bits
+  if !raw return 1
+  sext value raw 32
+  if value >> 63
+    value = 0 - value
+  clz zeros value
+  return 65 - zeros
+
+fn mlp_encode_plane src:bytes edit dst:mutbytes, count frames wide channel big -> bits check
+  guard count <= frames
+  max_bits = checksum = 0
+  for i in 0..count
+    if wide
+      sample = src.u32(big)[i << 2]
+      sar sample sample 8 32
+    else
+      half = src.u16(big)[i << 1]
+      sext sample half 16
+      sample <<= 8
+    raw = sample & 0xffffffff
+    width = mlp_signed_width(raw)?
+    max_bits = max(max_bits, width)
+    checksum ^= (raw & 0xffffff) << channel
+    dst.u32(big)[i << 2] = raw
+  for i in count..frames
+    dst.u32(big)[i << 2] = 0
+  return max_bits, checksum
+
+fn mlp_plane_mask src:bytes big -> mask
+  value = 0
+  count = src.len >> 2
+  for i in 0..count
+    x = src.u32(big)[i << 2]
+    value |= x
+  return value
+
+fn mlp_zero_shift mask maximum fallback -> shift
+  if !mask return fallback
+  ctz n mask
+  return min(n, maximum)
+
+fn mlp_shift_plane edit dst:mutbytes, shift big
+  count = dst.len >> 2
+  for i in 0..count
+    at = i << 2
+    x = dst.u32(big)[at]
+    sar x x shift 32
+    dst.u32(big)[at] = x & 0xffffffff
+
+fn mlp_coeff_width coeff:bytes big -> bits shift
+  count = coeff.len >> 2
+  mask = width = 0
+  for i in 0..count
+    value = coeff.u32(big)[i << 2]
+    mask |= value
+    n = mlp_signed_width(value)?
+    width = max(width, n)
+  removed = mlp_zero_shift(mask, 7, 0)?
+  b = max(1, width - removed)
+  return b, min(removed, 16 - b)
+
+fn mlp_encode_noise edit first second:mutbytes, count shift start big -> next
+  seed = start
+  for i in 0..count
+    shr7 = (seed >> 7) & 65535
+    high_byte = seed >> 15
+    sext hi high_byte 8
+    sext lo shr7 8
+    first.u32(big)[i << 2] = (lo << shift) & 0xffffffff
+    second.u32(big)[i << 2] = (hi << shift) & 0xffffffff
+    seed = ((seed << 16) ^ shr7 ^ (shr7 << 5)) & 0xffffffff
+  return seed

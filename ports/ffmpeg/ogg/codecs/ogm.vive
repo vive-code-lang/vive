@@ -1,0 +1,288 @@
+# SPDX-License-Identifier: MIT
+import integer.vive
+
+# Kinds are data, ignored header, video, audio, text and Vorbis comment.
+# The offset/size pair borrows the four-byte WAV tag or the comment body.
+fn ogg_ogm_header(packet:bytes) -> kind:word, tag:word, offset:word, size:word
+  let n first bit letter have which four start length:word
+  which = 0
+  four = 0
+  start = 0
+  length = 0
+  n = packet.len
+  guard n == 0 -> done, read
+  read:
+  first = packet.u8[0]
+  bit = first & 1
+  guard bit == 0 -> done, odd
+  odd:
+  guard first == 1 -> ident, not_ident
+  not_ident:
+  guard first == 3 -> comment, skip
+  skip:
+  which = 1
+  goto done
+  comment:
+  which = 5
+  guard n < 9 -> done, body
+  body:
+  start = 7
+  length = n -% 8
+  goto done
+  ident:
+  guard n < 2 -> audio, letter
+  letter:
+  letter = packet.u8[1]
+  guard letter == 118 -> video, text_test
+  text_test:
+  guard letter == 116 -> text, audio
+  text:
+  which = 4
+  goto done
+  video:
+  which = 2
+  guard n < 13 -> done, fourcc
+  fourcc:
+  four = packet.u32le[9]
+  goto done
+  audio:
+  which = 3
+  guard n <= 9 -> done, wav_tag
+  wav_tag:
+  start = 9
+  have = n -% 9
+  guard have < 4 -> partial, full
+  partial:
+  length = have
+  goto done
+  full:
+  length = 4
+  done:
+  kind = which
+  tag = four
+  offset = start
+  size = length
+  return
+
+fn ogg_ogm_audio_tag(edit field:bytes) -> tag:word
+  let next value overflow:word
+  invoke ff_integer_base(field, 0, 0x7fffffffffffffff, 0, 16, next, value, overflow) ?
+  tag = value & 0xffffffff
+  return
+
+# OGM asks the MPEG-4 parser to inspect only headers. AAC packets already
+# have frame boundaries, and the full AAC parser changes their delivery.
+fn ogg_ogm_parser(kind codec mpeg4 aac prior headers full:word) -> mode:word, isAac:word
+  let selected is:word
+  selected = prior
+  select.eq(is, codec, aac, 1, 0)
+  guard kind == 2 -> video, audio_test
+  video:
+  select.eq(selected, codec, mpeg4, headers, prior)
+  goto done
+  audio_test:
+  guard kind == 3 -> audio, done
+  audio:
+  select.eq(selected, is, 0, full, prior)
+  done:
+  mode = selected
+  isAac = is
+  return
+
+# Both timing fields are mandatory. FFmpeg's timestamp API accepts a pair
+# of unsigned 32-bit fields, while the multiplication is unsigned 64-bit.
+fn ogg_ogm_clock(packet:bytes, kind:word) -> num:word, den:word, rate:word
+  let n unit samples scale hz rem:word
+  n = packet.len
+  guard 33 <= n
+  unit = packet.u64le[17]
+  samples = packet.u64le[25]
+  guard unit == 0 -> invalid, sample
+  sample:
+  guard samples == 0 -> invalid, convert
+  invalid:
+  fail
+  convert:
+  scale = samples *% 10000000
+  guard kind == 2 -> video, audio
+  video:
+  num = unit & 0xffffffff
+  den = scale & 0xffffffff
+  rate = 0
+  return
+  audio:
+  divmod(hz, rem, scale, unit) ?
+  rate = hz & 0xffffffff
+  num = 1
+  den = rate
+  return
+
+# The native bytestream reader returns zero for a truncated fixed-width
+# field. Audio and text use the same variable-size codec-initialization rule.
+fn ogg_ogm_format(packet:bytes, kind aac:word) -> first:word, second:word, at:word, extra:word, invalid:word
+  let n declared pos count v a b off length bad:word
+  a = 0
+  b = 0
+  off = 0
+  length = 0
+  bad = 0
+  n = packet.len
+  guard kind == 2 -> video, audio
+  video:
+  guard n < 49 -> done, width
+  width:
+  a = packet.u32le[45]
+  guard n < 53 -> done, height
+  height:
+  b = packet.u32le[49]
+  goto done
+  audio:
+  guard n < 47 -> extra_size, channels
+  channels:
+  a = packet.u16le[45]
+  guard n < 53 -> extra_size, bitrate
+  bitrate:
+  v = packet.u32le[49]
+  shl(v, v, 3)
+  b = v & 0xffffffff
+  extra_size:
+  declared = packet.u32le[13]
+  guard n < declared -> clamp, choose
+  clamp:
+  declared = n
+  choose:
+  pos = 53
+  guard aac == 0 -> tail, aac_size
+  aac_size:
+  guard declared < 56 -> tail, config
+  config:
+  pos = 57
+  declared = declared -% 4
+  tail:
+  guard declared <= 52 -> done, check
+  check:
+  count = declared -% 52
+  guard n < pos -> short, length
+  length:
+  v = n -% pos
+  guard v < count -> short, publish
+  publish:
+  off = pos
+  length = count
+  goto done
+  short:
+  bad = 1
+  done:
+  first = a
+  second = b
+  at = off
+  extra = length
+  invalid = bad
+  return
+
+# The shared packet prefix applies to OGM audio, video, text and DirectShow.
+fn ogg_ogm_packet(packet:bytes, flags keyMask prior:word) -> skip:word, packetFlags:word, duration:word, invalid:word
+  let n tag bit count high i shift b total head updated visible bad:word
+  head = 0
+  updated = flags
+  visible = prior
+  bad = 0
+  n = packet.len
+  guard n == 0 -> short, header
+  header:
+  tag = packet.u8[0]
+  bit = tag & 8
+  guard bit == 0 -> length, key
+  key:
+  updated = flags | keyMask
+  length:
+  count = tag & 2
+  shl(count, count, 1)
+  shr(high, tag, 6)
+  count = count | high
+  head = count +% 1
+  guard n < head -> short, begin
+  begin:
+  i = 0
+  total = prior
+  loop:
+  guard i < count -> read, publish
+  read:
+  b = i +% 1
+  b = packet.u8[b]
+  shl(shift, i, 3)
+  shl(b, b, shift)
+  total = total +% b
+  i = i +% 1
+  goto loop
+  publish:
+  visible = total & 0xffffffff
+  goto done
+  short:
+  bad = 1
+  done:
+  skip = head
+  packetFlags = updated
+  duration = visible
+  invalid = bad
+  return
+
+# The older DirectShow layout stores a media GUID selector at byte 96.
+fn ogg_ogm_dshow(packet:bytes) -> kind:word, tag:word, first:word, second:word, clock:word, bits:word
+  let n b id v which four a bfield stamp br:word
+  which = 0
+  four = 0
+  a = 0
+  bfield = 0
+  stamp = 0
+  br = 0
+  n = packet.len
+  guard n == 0 -> done, read
+  read:
+  b = packet.u8[0]
+  v = b & 1
+  guard v == 0 -> done, odd
+  odd:
+  guard b == 1 -> ident, skip
+  skip:
+  which = 1
+  goto done
+  ident:
+  guard n < 100 -> short, guid
+  guid:
+  id = packet.u32le[96]
+  guard id == 0x05589f80 -> video, audio_test
+  audio_test:
+  guard id == 0x05589f81 -> audio, skip
+  video:
+  guard n < 184 -> short, video_fields
+  video_fields:
+  which = 2
+  four = packet.u32le[68]
+  v = packet.u64le[164]
+  stamp = v & 0xffffffff
+  br = 10000000
+  a = packet.u32le[176]
+  bfield = packet.u32le[180]
+  goto done
+  audio:
+  guard n < 136 -> short, audio_fields
+  audio_fields:
+  which = 3
+  four = packet.u16le[124]
+  a = packet.u16le[126]
+  bfield = packet.u32le[128]
+  v = packet.u32le[132]
+  shl(v, v, 3)
+  br = v & 0xffffffff
+  goto done
+  short:
+  which = 6
+  done:
+  kind = which
+  tag = four
+  first = a
+  second = bfield
+  clock = stamp
+  bits = br
+  return

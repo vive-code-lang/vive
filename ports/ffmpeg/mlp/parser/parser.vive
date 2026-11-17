@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg MLP and TrueHD parser, copyright 2007 Ian Caulfield.
+places: word
+arithmetic wrapping
+
+extern c combine ctx boundary -> status size = ff_vive_mlp_combine
+extern c rolling ctx value = ff_vive_mlp_rolling
+extern c restore ctx -> buffered first second = ff_vive_mlp_restore
+extern c log_combine ctx = ff_vive_mlp_combine_warning
+extern c log_parity ctx = ff_vive_mlp_parity_warning
+extern c major ctx -> status kind bits rate frame channels2 mlp first second vbr peak streams = ff_vive_mlp_parser_major
+extern c publish ctx bits wide rate frame layout cbr peak = ff_vive_mlp_parser_metadata
+
+# These indices can overlap. Copy in increasing order, following ParseContext's
+# overread convention when another packet starts in the previous buffer.
+fn mlp_overread backing:mutbytes base origin count
+  for i in 0..count
+    backing[base + i] = backing[origin + i]
+
+private fn append_input ctx -> used
+  code, size = combine(ctx, 0 - 100)?
+  if code != 0 - 1
+    log_combine(ctx)?
+  return size
+
+fn mlp_parser ctx, src:bytes, complete sync edit left, saved state -> used output new_sync new_left
+  size = src.len
+  if size == 0 return 0, 0, sync, left
+  if complete != 0 return size, 1, sync, left
+  if sync == 0
+    window = state
+    for at in 0..size
+      window = ((window << 8) | src[at]) & 0xffffffff
+      if window & 0xfffffffe == 0xf8726fba && saved + at >= 7
+        rolling(ctx, window)?
+        boundary = at - 7
+        code, out_size = combine(ctx, boundary)?
+        if code >> 63 != 0
+          log_combine(ctx)?
+          return code, 0, 1, 0
+        return boundary, 0, 1, 0
+    rolling(ctx, window)?
+    used_size = append_input(ctx)?
+    return used_size, 0, 0, left
+  if left == 0
+    buffered, hi, lo = restore(ctx)?
+    if buffered + size < 2
+      used_size = append_input(ctx)?
+      return used_size, 0, sync, left
+    if buffered == 0
+      hi = src[0]
+    if buffered < 2
+      lo = src[1 - buffered]
+    packet = (((hi << 8) | lo) & 4095) << 1
+    if packet == 0 return 1, 0, 0, 0
+    left = packet - buffered
+  boundary = left
+  if left >> 63 == 0 && left > size
+    boundary = 0 - 100
+  code, out_size = combine(ctx, boundary)?
+  if code >> 63 != 0 return out_size, 0, sync, left - out_size
+  return boundary, 2, sync, 0
+
+# Padding is part of the caller's byte view. For very short packets FFmpeg's
+# parity calculation includes those bytes, just as its other bit readers do.
+fn mlp_packet ctx, src:bytes, size streams -> valid count
+  if size >= 8 && (src.u32be[4] & 0xfffffffe) == 0xf8726fba
+    status, kind, bits, rate, frame, channels2, mlp, first, second, vbr, peak, subs = major(ctx)?
+    if status >> 63 != 0 return 0, streams
+    layout = mlp
+    if kind != 0xbb
+      select.eq layout channels2 0 first second
+    select.lt wide 16 bits 1 0
+    select.eq cbr vbr 0 1 0
+    publish(ctx, bits, wide, rate, frame, layout, cbr, peak)?
+    return 1, subs
+  at = parity = 0
+  for header in 0..streams + 1
+    byte = src[at]
+    parity ^= byte ^ src[at + 1]
+    at += 2
+    if header == 0 || byte & 128 != 0
+      parity ^= src[at] ^ src[at + 1]
+      at += 2
+  if ((parity >> 4) ^ parity) & 15 != 15
+    log_parity(ctx)?
+    return 0, streams
+  return 1, streams

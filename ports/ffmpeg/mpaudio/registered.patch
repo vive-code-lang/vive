@@ -22,7 +22,7 @@
  enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
 --- a/libavcodec/mpegaudiodec_template.c
 +++ b/libavcodec/mpegaudiodec_template.c
-@@ -107,6 +107,9 @@
+@@ -107,7 +107,11 @@
  static INTFLOAT is_table_lsf[2][2][16];
  
  /* [i][j]:  2^(-j/3) * FRAC_ONE * 2^(i+2) / (2^(i+2) - 1) */
@@ -30,19 +30,58 @@
 +#include "layers_api.h"
 +#endif
  static int32_t scale_factor_mult[15][3];
++#if !CONFIG_LIBVIVE_MPAUDIO
  /* mult table for layer 2 group quantization */
  
-@@ -242,6 +245,9 @@
- {
-     int i, j;
+ #define SCALE_GEN(v) \
+@@ -118,6 +122,8 @@
+     SCALE_GEN(4.0 / 5.0), /* 5 steps */
+     SCALE_GEN(4.0 / 9.0), /* 9 steps */
+ };
++
++#endif
  
+ /**
+  * Convert region offsets to region sizes and truncate
+@@ -187,6 +193,7 @@
+     }
+ }
+ 
++#if !CONFIG_LIBVIVE_MPAUDIO
+ /* layer 1 unscaling */
+ /* n = number of bits of the mantissa minus 1 */
+ static inline int l1_unscale(int n, int mant, int scale_factor)
+@@ -218,6 +225,8 @@
+     return val;
+ }
+ 
++#endif
++
+ /* compute value^(4/3) * 2^(exponent/4). It normalized to FRAC_BITS */
+ static inline int l3_unscale(int value, int exponent)
+ {
+@@ -238,12 +247,17 @@
+     return m;
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "tables_api.h"
++#endif
++
+ static av_cold void decode_init_static(void)
+ {
+-    int i, j;
+-
 +#if CONFIG_LIBVIVE_MPAUDIO
 +    av_assert0(vive_mpa_layer_factors((uint8_t *)scale_factor_mult, sizeof(scale_factor_mult), USE_FLOATS, HAVE_BIGENDIAN));
 +#else
      /* scale factor multiply for layer 1 */
-     for (i = 0; i < 15; i++) {
+-    for (i = 0; i < 15; i++) {
++    for (int i = 0; i < 15; i++) {
          int n, norm;
-@@ -257,6 +263,8 @@
+         n = i + 2;
+         norm = ((INT64_C(1) << n) * FRAC_ONE) / ((1 << n) - 1);
+@@ -257,15 +271,20 @@
                  scale_factor_mult[i][2]);
      }
  
@@ -51,7 +90,58 @@
      /* compute n ^ (4/3) and store it in mantissa/exp format */
  
      mpegaudio_tableinit();
-@@ -393,6 +401,17 @@
+ 
+-    for (i = 0; i < 16; i++) {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_table_intensity((uint8_t *)is_table_lsf, sizeof(is_table_lsf), USE_FLOATS, HAVE_BIGENDIAN));
++#else
++    for (int i = 0; i < 16; i++) {
+         double f;
+         int e, k;
+ 
+-        for (j = 0; j < 2; j++) {
++        for (int j = 0; j < 2; j++) {
+             e = -(j + 1) * ((i + 1) >> 1);
+             f = exp2(e / 4.0);
+             k = i & 1;
+@@ -276,6 +295,7 @@
+                     (float) is_table_lsf[j][1][i]);
+         }
+     }
++#endif
+     RENAME(ff_mpa_synth_init)();
+     ff_mpegaudiodec_common_init_static();
+ }
+@@ -367,10 +387,20 @@
+     out[11] = in0 + in5;
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpaudio.h"
++#endif
+ static int handle_crc(MPADecodeContext *s, int sec_len)
+ {
+     if (s->error_protection && (s->err_recognition & AV_EF_CRCCHECK)) {
+         const uint8_t *buf = s->gb.buffer - HEADER_SIZE;
++#if CONFIG_LIBVIVE_MPAUDIO
++        uint64_t residue;
++        if (!vive_mpa_protected_crc(buf, HEADER_SIZE + get_bits_bytesize(&s->gb, 1) + AV_INPUT_BUFFER_PADDING_SIZE,
++                                    sec_len, s->crc, &residue))
++            return AVERROR_INVALIDDATA;
++        const uint32_t crc_val = residue;
++#else
+         int sec_byte_len  = sec_len >> 3;
+         int sec_rem_bits  = sec_len & 7;
+         const AVCRC *crc_tab = av_crc_get_table(AV_CRC_16_ANSI);
+@@ -383,6 +413,7 @@
+                 ((s->crc << 16) >> sec_rem_bits));
+ 
+         crc_val = av_crc(crc_tab, crc_val, tmp_buf, 3);
++#endif
+ 
+         if (crc_val) {
+             av_log(s->avctx, AV_LOG_ERROR, "CRC mismatch %"PRIX32"!\n", crc_val);
+@@ -393,6 +424,17 @@
      return 0;
  }
  
@@ -69,7 +159,7 @@
  /* return the number of decoded frames */
  static int mp_decode_layer1(MPADecodeContext *s)
  {
-@@ -656,6 +675,8 @@
+@@ -656,6 +698,8 @@
      return 3 * 12;
  }
  
@@ -78,7 +168,25 @@
  #define SPLIT(dst,sf,n)             \
      if (n == 3) {                   \
          int m = (sf * 171) >> 9;    \
-@@ -754,11 +775,15 @@
+@@ -722,6 +766,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos, int *end_pos2);
++#else
+ static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos,
+                           int *end_pos2)
+ {
+@@ -736,6 +783,7 @@
+         *pos      = get_bits_count(&s->gb);
+     }
+ }
++#endif
+ 
+ /* Following is an optimized code for
+             INTFLOAT v = *src
+@@ -754,11 +802,15 @@
  #endif
  
  static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
@@ -95,7 +203,7 @@
      VLC *vlc;
      int end_pos = FFMIN(end_pos2, s->gb.size_in_bits - s->extrasize * 8);
  
-@@ -793,6 +818,19 @@
+@@ -793,6 +845,19 @@
                  if (pos >= end_pos)
                      break;
              }
@@ -115,7 +223,7 @@
              y = get_vlc2(&s->gb, vlctab, 7, 3);
  
              if (!y) {
-@@ -846,6 +884,9 @@
+@@ -846,6 +911,9 @@
          }
      }
  
@@ -125,7 +233,7 @@
      /* high frequencies */
      vlc = &ff_huff_quad_vlc[g->count1table_select];
      last_pos = 0;
-@@ -869,6 +910,20 @@
+@@ -869,6 +937,20 @@
          }
          last_pos = pos;
  
@@ -146,7 +254,7 @@
          code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
          ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
          g->sb_hybrid[s_index + 0] =
-@@ -893,7 +948,16 @@
+@@ -893,7 +975,16 @@
          av_log(s->avctx, AV_LOG_ERROR, "bits_left=%d\n", bits_left);
          s_index = 0;
      }
@@ -164,7 +272,7 @@
      skip_bits_long(&s->gb, bits_left);
  
      i = get_bits_count(&s->gb);
-@@ -1132,6 +1196,10 @@
+@@ -1132,6 +1223,10 @@
  static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
                            INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
  {
@@ -175,7 +283,18 @@
      INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
      INTFLOAT out2[12];
      int i, j, mdct_long_end, sblimit;
-@@ -1217,6 +1285,17 @@
+@@ -1208,6 +1303,10 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_history_adapter.h"
++#endif
++
+ /* main layer3 decoding function */
+ static int mp_decode_layer3(MPADecodeContext *s)
+ {
+@@ -1217,6 +1316,17 @@
      int16_t exponents[576]; //FIXME try INTFLOAT
      int ret;
  
@@ -193,33 +312,28 @@
      /* read side info */
      if (s->lsf) {
          ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
-@@ -1299,6 +1378,9 @@
+@@ -1299,6 +1409,14 @@
          }
      }
  
 +#if CONFIG_LIBVIVE_MPAUDIO
 +side_ready:
 +#endif
++#if CONFIG_LIBVIVE_MPAUDIO
++    ret = history_begin(s, main_data_begin, nb_granules, use_vive, &gr);
++    if (ret < 0)
++        return ret;
++#else
      if (!s->adu_mode) {
          int skip;
          const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
-@@ -1318,7 +1400,14 @@
-                 g = &s->granules[ch][gr];
-                 s->last_buf_size += g->part2_3_length;
-                 memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
--                compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
-+                if (use_vive) {
-+                    ret = vive_mp3_imdct(g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-+                    if (ret < 0)
-+                        return ret;
-+                } else
+@@ -1334,11 +1452,21 @@
+         gr = 0;
+         s->extrasize = 0;
+     }
 +#endif
-+                    compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-             }
-         }
-         skip = s->last_buf_size - 8 * main_data_begin;
-@@ -1339,6 +1428,15 @@
+ 
+     for (; gr < nb_granules; gr++) {
          for (ch = 0; ch < s->nb_channels; ch++) {
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
@@ -235,7 +349,7 @@
  
              if (!s->lsf) {
                  uint8_t *sc;
-@@ -1446,21 +1544,60 @@
+@@ -1446,21 +1574,60 @@
                      g->scale_factors[j] = 0;
              }
  
@@ -303,7 +417,7 @@
          }
      } /* gr */
      if (get_bits_count(&s->gb) < 0)
-@@ -1481,11 +1618,19 @@
+@@ -1481,17 +1648,30 @@
      switch(s->layer) {
      case 1:
          s->avctx->frame_size = 384;
@@ -323,7 +437,26 @@
          break;
      case 3:
          s->avctx->frame_size = s->lsf ? 576 : 1152;
-@@ -1542,11 +1687,20 @@
+     default:
+         nb_frames = mp_decode_layer3(s);
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++        ret = history_finish(s, buf + HEADER_SIZE, buf_size - HEADER_SIZE, nb_frames);
++        if (ret < 0)
++            return ret;
++#else
+         s->last_buf_size=0;
+         if (s->in_gb.buffer) {
+             align_get_bits(&s->gb);
+@@ -1517,6 +1697,7 @@
+         av_assert1(i <= buf_size - HEADER_SIZE && i >= 0);
+         memcpy(s->last_buf + s->last_buf_size, s->gb.buffer + buf_size - HEADER_SIZE - i, i);
+         s->last_buf_size += i;
++#endif
+     }
+ 
+     if(nb_frames < 0)
+@@ -1542,11 +1723,20 @@
              sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
@@ -349,7 +482,7 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1554,6 +1708,9 @@
+@@ -1554,6 +1744,9 @@
      return nb_frames * 32 * sizeof(OUT_INT) * s->nb_channels;
  }
  
@@ -359,7 +492,7 @@
  static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
                          int *got_frame_ptr, AVPacket *avpkt)
  {
-@@ -1626,6 +1783,8 @@
+@@ -1626,6 +1819,8 @@
      return buf_size + skipped;
  }
  
@@ -368,7 +501,7 @@
  static av_cold void mp_flush(MPADecodeContext *ctx)
  {
      memset(ctx->synth_buf, 0, sizeof(ctx->synth_buf));
-@@ -1639,6 +1798,9 @@
+@@ -1639,6 +1834,9 @@
      mp_flush(avctx->priv_data);
  }
  
@@ -378,7 +511,7 @@
  #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
  static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
                              int *got_frame_ptr, AVPacket *avpkt)
-@@ -1896,3 +2058,4 @@
+@@ -1896,3 +2094,4 @@
      return buf_size;
  }
  #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */
@@ -439,3 +572,227 @@
          return CHECK_WRONG_HEADER;
  
      if (ret_header)
+--- a/libavcodec/mpegaudiodec_common.c
++++ b/libavcodec/mpegaudiodec_common.c
+@@ -27,6 +27,7 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/libm.h"
+ #include "libavutil/thread.h"
+@@ -35,6 +36,7 @@
+ 
+ #include "mpegaudiodec_common_tablegen.h"
+ 
++#if !CONFIG_LIBVIVE_MPAUDIO
+ uint16_t ff_scale_factor_modshift[64];
+ 
+ static int16_t division_tab3[1 << 6 ];
+@@ -45,6 +47,8 @@
+     division_tab3, division_tab5, NULL, division_tab9
+ };
+ 
++
++#endif
+ 
+ /*******************************************************/
+ /* layer 3 tables */
+@@ -399,12 +403,22 @@
+     { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 0 },
+ };
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "common_adapter.h"
++
++static av_cold void mpegaudiodec_common_init_static(void)
++{
++    vive_mpa_common_layout();
++    mpegaudiodec_common_tableinit();
++}
++#else
+ static av_cold void mpegaudiodec_common_init_static(void)
+ {
+     VLCInitState state = VLC_INIT_STATE(huff_vlc_tables);
+     const uint8_t *huff_sym = mpa_huffsymbols, *huff_lens = mpa_hufflens;
+     int offset;
+ 
++#if !CONFIG_LIBVIVE_MPAUDIO
+     /* scale factors table for layer 1/2 */
+     for (int i = 0; i < 64; i++) {
+         int shift, mod;
+@@ -413,6 +427,8 @@
+         mod   = i % 3;
+         ff_scale_factor_modshift[i] = mod | (shift << 2);
+     }
++
++#endif
+ 
+     /* huffman decode tables */
+     for (int i = 0; i < 15;) {
+@@ -456,6 +472,7 @@
+         ff_band_index_long[i][22] = k;
+     }
+ 
++#if !CONFIG_LIBVIVE_MPAUDIO
+     for (int i = 0; i < 4; i++) {
+         if (ff_mpa_quant_bits[i] < 0) {
+             for (int j = 0; j < (1 << (-ff_mpa_quant_bits[i] + 1)); j++) {
+@@ -470,8 +487,11 @@
+             }
+         }
+     }
++#endif
+     mpegaudiodec_common_tableinit();
+ }
++
++#endif
+ 
+ av_cold void ff_mpegaudiodec_common_init_static(void)
+ {
+--- a/libavcodec/mpegaudio_tablegen.h
++++ b/libavcodec/mpegaudio_tablegen.h
+@@ -45,6 +45,14 @@
+ 
+ #define IMDCT_SCALAR 1.759
+ 
++#if defined(CONFIG_LIBVIVE_MPAUDIO) && CONFIG_LIBVIVE_MPAUDIO && !defined(AVUTIL_TABLEGEN_H)
++#include "tables_api.h"
++static av_cold void mpegaudio_tableinit(void)
++{
++    av_assert0(vive_mpa_table_small((uint8_t *)RENAME(expval_table), sizeof(RENAME(expval_table)),
++                                    (uint8_t *)RENAME(exp_table), sizeof(RENAME(exp_table)), USE_FLOATS, HAVE_BIGENDIAN));
++}
++#else
+ static av_cold void mpegaudio_tableinit(void)
+ {
+     int i, value, exponent;
+@@ -82,6 +90,7 @@
+ #endif
+     }
+ }
++#endif
+ #undef FLOAT_TABLE
+ #undef FIXED_TABLE
+ #endif /* CONFIG_HARDCODED_TABLES */
+--- a/libavcodec/mpegaudiodec_common_tablegen.h
++++ b/libavcodec/mpegaudiodec_common_tablegen.h
+@@ -41,6 +41,14 @@
+ #define FRAC_BITS 23
+ #define IMDCT_SCALAR 1.759
+ 
++#if defined(CONFIG_LIBVIVE_MPAUDIO) && CONFIG_LIBVIVE_MPAUDIO && !defined(AVUTIL_TABLEGEN_H)
++#include "tables_api.h"
++static av_cold void mpegaudiodec_common_tableinit(void)
++{
++    av_assert0(vive_mpa_table_escape((uint8_t *)ff_table_4_3_exp, sizeof(ff_table_4_3_exp),
++                                     (uint8_t *)ff_table_4_3_value, sizeof(ff_table_4_3_value), HAVE_BIGENDIAN));
++}
++#else
+ static av_cold void mpegaudiodec_common_tableinit(void)
+ {
+     static const double exp2_lut[4] = {
+@@ -67,6 +75,7 @@
+         ff_table_4_3_exp  [i] = -e;
+     }
+ }
++#endif
+ 
+ #endif /* CONFIG_HARDCODED_TABLES */
+ #endif /* AVCODEC_MPEGAUDIODEC_COMMON_TABLEGEN_H */
+--- a/libavcodec/mpegaudiodsp.c
++++ b/libavcodec/mpegaudiodsp.c
+@@ -24,11 +24,20 @@
+ #include "mpegaudio.h"
+ #include "mpegaudiodsp.h"
+ #include "dct32.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "libavutil/avassert.h"
++#include "vive_mpa_windows.h"
++#endif
+ 
+ static AVOnce mpadsp_table_init = AV_ONCE_INIT;
+ 
+ static av_cold void mpadsp_init_tabs(void)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_windows_mdct((uint8_t *)ff_mdct_win_fixed, sizeof(ff_mdct_win_fixed),
++                                     (uint8_t *)ff_mdct_win_float, sizeof(ff_mdct_win_float),
++                                     HAVE_BIGENDIAN));
++#else
+     int i, j;
+     /* compute mdct windows */
+     for (i = 0; i < 36; i++) {
+@@ -72,6 +81,7 @@
+             ff_mdct_win_fixed[j + 4][i + 1] = -ff_mdct_win_fixed[j][i + 1];
+         }
+     }
++#endif
+ 
+ #if ARCH_X86
+     ff_mpadsp_init_x86_tabs();
+--- a/libavcodec/mpegaudiodsp_template.c
++++ b/libavcodec/mpegaudiodsp_template.c
+@@ -25,6 +25,10 @@
+ #include "libavutil/thread.h"
+ 
+ #include "dct32.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "libavutil/avassert.h"
++#include "vive_mpa_windows.h"
++#endif
+ #include "mathops.h"
+ #include "mpegaudiodsp.h"
+ #include "mpegaudio.h"
+@@ -196,6 +200,10 @@
+ 
+ static av_cold void mpa_synth_init(MPA_INT *window)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_windows_synthesis((uint8_t *)window, sizeof(RENAME(ff_mpa_synth_window)),
++                                          HAVE_BIGENDIAN, USE_FLOATS));
++#else
+     int i, j;
+ 
+     /* max = 18760, max sum over all 16 coefs : 44736 */
+@@ -221,6 +229,7 @@
+     for(i=0; i < 8; i++)
+         for(j=0; j < 16; j++)
+             window[512+128+16*i+j] = window[64*i+48-j];
++#endif
+ }
+ 
+ static av_cold void mpa_synth_window_init(void)
+--- a/libavcodec/x86/mpegaudiodsp.c
++++ b/libavcodec/x86/mpegaudiodsp.c
+@@ -28,6 +28,10 @@
+ #include "libavutil/x86/asm.h"
+ #include "libavutil/x86/cpu.h"
+ #include "libavcodec/mpegaudiodsp.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "libavutil/avassert.h"
++#include "vive_mpa_windows.h"
++#endif
+ 
+ #define DECL(CPU)\
+ static void imdct36_blocks_ ## CPU(float *out, float *buf, float *in, int count, int switch_point, int block_type);\
+@@ -241,6 +245,10 @@
+ 
+ av_cold void ff_mpadsp_init_x86_tabs(void)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    av_assert0(vive_mpa_windows_packed((const uint8_t *)ff_mdct_win_float, sizeof(ff_mdct_win_float),
++                                       (uint8_t *)mdct_win_sse, sizeof(mdct_win_sse)));
++#else
+     int i, j;
+     for (j = 0; j < 4; j++) {
+         for (i = 0; i < 40; i ++) {
+@@ -254,6 +262,7 @@
+             mdct_win_sse[1][j][4*i + 3] = ff_mdct_win_float[j + 4][i];
+         }
+     }
++#endif
+ }
+ 
+ av_cold void ff_mpadsp_init_x86(MPADSPContext *s)

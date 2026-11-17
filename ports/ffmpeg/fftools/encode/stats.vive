@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_enc.c.
+places: word
+arithmetic wrapping
+
+private ambient native_signed f64.from_i64
+private ambient native_unsigned f64.from_u64
+private ambient native_mul f64.mul
+private ambient native_div f64.div
+private ambient native_log f64.native_expr log10(x0)
+private ambient native_q f32.from_i32
+private ambient native_qdiv f32.div
+private ambient native_widen f64.from_f32
+
+private fn signed_real word -> bits
+  let x:f64
+  invoke native_signed word x ?
+  return x.bits
+
+private fn unsigned_real word -> bits
+  let x:f64
+  invoke native_unsigned word x ?
+  return x.bits
+
+static for (name, op) in [(product, native_mul), (quotient, native_div)]
+  private fn name left right -> bits
+    let x y out:f64
+    fp.from_bits x left
+    fp.from_bits y right
+    invoke op x y out ?
+    return out.bits
+
+private fn rational num den -> bits
+  n = signed_real(num)?
+  d = signed_real(den)?
+  return quotient(n, d)?
+
+private fn seconds ticks num den -> bits
+  t = signed_real(ticks)?
+  base = rational(num, den)?
+  return product(t, base)?
+
+private fn quantizer quality scale -> bits
+  let n d q:f32, wide:f64
+  invoke native_q quality n ?
+  invoke native_q scale d ?
+  invoke native_qdiv n d q ?
+  invoke native_widen q wide ?
+  return wide.bits
+
+private fn psnr_bits error -> value
+  let x logarithm:f64
+  fp.from_bits x error
+  invoke native_log x logarithm ?
+  return product(0xc024000000000000, logarithm.bits)?
+
+extern c frame_clock frame -> pts n d data = venc_stat_frame_clock
+extern c packet_clock pkt -> pts n d data = venc_stat_packet_clock
+extern c input_clock data -> pts n d = venc_stat_input_clock
+extern c io_context stats -> io = venc_stat_io_context
+extern c lock_record stats acquire = venc_stat_lock
+extern c component_count stats -> n = venc_stat_component_count
+extern c component stats i -> handle kind = venc_stat_component
+extern c literal io component = venc_stat_literal
+extern c file_index ost -> i = venc_stat_file_index
+extern c stream_index ost -> i = venc_stat_stream_index
+extern c decoded_frame data -> seq = venc_stat_decoded_frame
+extern c sample_total ost -> n = venc_stat_sample_total
+extern c frame_samples frame -> n = venc_stat_frame_samples
+extern c dts_of pkt -> ts = venc_stat_dts
+extern c size_of pkt -> size = venc_stat_size
+extern c duration_of pkt -> duration = venc_stat_duration
+extern c key_flag pkt -> yes = venc_stat_key_flag
+extern c total_size ost -> bytes = venc_stat_total_size
+extern c write_i32 io value = venc_stat_write_i32
+extern c write_i64 io value = venc_stat_write_i64
+extern c write_u64 io value = venc_stat_write_u64
+extern c write_timebase io n d = venc_stat_write_timebase
+extern c write_double io bits = venc_stat_write_double
+extern c write_key io key = venc_stat_write_key
+extern c invalid_field() = venc_stat_invalid
+extern c end_line io = venc_stat_end_line
+
+# EncStatsType values come from fftools/ffmpeg.h. Fetch phase-specific
+# values only for directives which use them; a mux record can have no encoder.
+private fn field ost io component kind frame pkt sequence pts n d data ipts ni di
+  if kind == 0
+    literal(io, component)?
+    return
+  if kind == 1
+    v = file_index(ost)?
+    write_i32(io, v)?
+    return
+  if kind == 2
+    v = stream_index(ost)?
+    write_i32(io, v)?
+    return
+  if kind == 3
+    write_u64(io, sequence)?
+    return
+  if kind == 4
+    v = 0xffffffffffffffff
+    if data
+      v = decoded_frame(data)?
+    write_u64(io, v)?
+    return
+  if kind == 5
+    write_timebase(io, n, d)?
+    return
+  if kind == 6
+    write_timebase(io, ni, di)?
+    return
+  if kind == 7
+    write_i64(io, pts)?
+    return
+  if kind == 8
+    v = seconds(pts, n, d)?
+    write_double(io, v)?
+    return
+  if kind == 9
+    write_i64(io, ipts)?
+    return
+  if kind == 10
+    v = 0x7ff0000000000000
+    if ipts != 0x7fffffffffffffff
+      v = seconds(ipts, ni, di)?
+    write_double(io, v)?
+    return
+  if frame
+    if kind == 13
+      v = sample_total(ost)?
+      write_u64(io, v)?
+      return
+    if kind == 14
+      v = frame_samples(frame)?
+      write_i32(io, v)?
+      return
+    invalid_field()?
+    return
+  if kind == 11
+    v = dts_of(pkt)?
+    write_i64(io, v)?
+    return
+  if kind == 12
+    ts = dts_of(pkt)?
+    v = seconds(ts, n, d)?
+    write_double(io, v)?
+    return
+  if kind == 15
+    v = size_of(pkt)?
+    write_i32(io, v)?
+    return
+  if kind == 18
+    v = key_flag(pkt)?
+    write_key(io, v)?
+    return
+  if kind == 16
+    dur = duration_of(pkt)?
+    if (dur >> 63) || dur == 0
+      dur = 1
+    elapsed = seconds(dur, n, d)?
+    size = size_of(pkt)?
+    real = signed_real(size)?
+    bits = product(0x4020000000000000, real)?
+    rate = quotient(bits, elapsed)?
+    write_double(io, rate)?
+    return
+  if kind == 17
+    ts = dts_of(pkt)?
+    elapsed = seconds(ts, n, d)?
+    rate = 0xbff0000000000000
+    if elapsed != 0 && elapsed <= 0x7ff0000000000000
+      size = total_size(ost)?
+      real = unsigned_real(size)?
+      bits = product(0x4020000000000000, real)?
+      rate = quotient(bits, elapsed)?
+    write_double(io, rate)?
+    return
+  invalid_field()?
+
+fn ffmpeg_enc_stat_write ost stats frame pkt sequence
+  let pts n d data
+  if frame
+    pts, n, d, data = frame_clock(frame)?
+  else
+    pts, n, d, data = packet_clock(pkt)?
+  ipts, ni, di = 0x7fffffffffffffff, 0, 1
+  if data
+    ipts, ni, di = input_clock(data)?
+  io = io_context(stats)?
+  lock_record(stats, 1)?
+  count = component_count(stats)?
+  i = 0
+  while i < count
+    handle, kind = component(stats, i)?
+    field(ost, io, handle, kind, frame, pkt, sequence, pts, n, d, data, ipts, ni, di)?
+    i += 1
+  end_line(io)?
+  lock_record(stats, 0)?
+
+extern c quality_data pkt -> sd = venc_stat_quality_data
+extern c quality_fields sd -> quality picture = venc_stat_quality_fields
+extern c store_quality ost q = venc_stat_store_quality
+extern c psnr_enabled ost -> yes = venc_stat_psnr_enabled
+extern c errors_present sd -> n = venc_stat_errors_present
+extern c picture_error sd -> sum = venc_stat_picture_error
+extern c dimensions ost -> width height = venc_stat_dimensions
+extern c vstats_opened() -> file = venc_stat_vstats_opened
+extern c open_vstats() -> code = venc_stat_open_vstats
+extern c version() -> v = venc_stat_version
+extern c packet_number ost -> number = venc_stat_packet_number
+extern c header_v1 number q = venc_stat_header_v1
+extern c header_v2 file stream number q = venc_stat_header_v2
+extern c print_psnr value = venc_stat_print_psnr
+extern c print_size size = venc_stat_print_size
+extern c packet_timebase pkt -> n d = venc_stat_packet_timebase
+extern c encoder_timebase ost -> n d = venc_stat_encoder_timebase
+extern c print_rates size elapsed rate average = venc_stat_print_rates
+extern c print_picture picture = venc_stat_print_picture
+
+fn ffmpeg_enc_stat_video ost pkt write_stats quant_scale -> result
+  sd = quality_data(pkt)?
+  quality, picture = 0xffffffffffffffff, 0
+  if sd
+    quality, picture = quality_fields(sd)?
+  store_quality(ost, quality)?
+  psnr = 0xbff0000000000000
+  enabled = psnr_enabled(ost)?
+  if enabled != 0 && sd != 0
+    present = errors_present(sd)?
+    if present
+      sum = picture_error(sd)?
+      width, height = dimensions(ost)?
+      area32 = width * height
+      sext area area32 32
+      denom = signed_real(area)?
+      denom = product(denom, 0x406fe00000000000)?
+      denom = product(denom, 0x406fe00000000000)?
+      total = unsigned_real(sum)?
+      e = quotient(total, denom)?
+      if e <= 0x3ff0000000000000 || e == 0x8000000000000000
+        psnr = psnr_bits(e)?
+  if write_stats == 0 return 0
+  file = vstats_opened()?
+  if file == 0
+    code = open_vstats()?
+    if code >> 63 return code
+  number = packet_number(ost)?
+  v = version()?
+  q = quantizer(quality, quant_scale)?
+  if v <= 1 || (v >> 63)
+    header_v1(number, q)?
+  else
+    fi = file_index(ost)?
+    si = stream_index(ost)?
+    header_v2(fi, si, number, q)?
+  if psnr <= 0x7ff0000000000000 || psnr == 0x8000000000000000
+    print_psnr(psnr)?
+  size = size_of(pkt)?
+  print_size(size)?
+  ts = dts_of(pkt)?
+  n, d = packet_timebase(pkt)?
+  elapsed = seconds(ts, n, d)?
+  # Compare as double, including negative zero and unordered NaNs.
+  magnitude = elapsed & 0x7fffffffffffffff
+  if elapsed < 0x3f847ae147ae147b || ((elapsed >> 63) && magnitude <= 0x7ff0000000000000)
+    elapsed = 0x3f847ae147ae147b
+  n, d = encoder_timebase(ost)?
+  base = rational(n, d)?
+  bits32 = size * 8
+  sext pktbits bits32 32
+  real = signed_real(pktbits)?
+  rate = quotient(real, base)?
+  rate = quotient(rate, 0x408f400000000000)?
+  total = total_size(ost)?
+  bits = unsigned_real(total * 8)?
+  avg = quotient(bits, elapsed)?
+  avg = quotient(avg, 0x408f400000000000)?
+  real = unsigned_real(total)?
+  kib = quotient(real, 0x4090000000000000)?
+  print_rates(kib, elapsed, rate, avg)?
+  print_picture(picture)?
+  return 0

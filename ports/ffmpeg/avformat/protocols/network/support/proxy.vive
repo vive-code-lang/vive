@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Commas and spaces separate case-sensitive host suffixes in FFmpeg no_proxy.
+places: word
+arithmetic wrapping
+
+private fn host_match patterns host:bytes, begin end -> yes
+  start = begin
+  if end - start == 1 && patterns[start] == 42 return 1
+  if start < end && patterns[start] == 42
+    start += 1
+  if start < end && patterns[start] == 46
+    start += 1
+  n = end - start
+  if n > host.len return 0
+  offset = host.len - n
+  if offset != 0 && host[offset - 1] != 46 return 0
+  i = 0
+  while i < n
+    if patterns[start + i] != host[offset + i] return 0
+    i += 1
+  return 1
+
+fn net_no_proxy patterns host:bytes -> yes
+  pos = 0
+  token:
+  while pos < patterns.len
+    ch = patterns[pos]
+    if ch != 32 && ch != 44
+      goto word
+    pos += 1
+  word:
+  begin = pos
+  while pos < patterns.len
+    ch = patterns[pos]
+    if ch == 32 || ch == 44
+      goto match
+    pos += 1
+  match:
+  found = host_match(patterns, host, begin, pos)?
+  if found != 0 return 1
+  if pos == patterns.len return 0
+  pos += 1
+  goto token

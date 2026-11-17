@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg TAK parser, copyright 2012 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+# The parser owns frame assembly. Its callbacks borrow FFmpeg's reallocating
+# ParseContext only for the duration of a read, append, or delivery.
+extern c append ctx offset count -> code used buffered = ff_vive_tak_append
+extern c candidate ctx cursor needed -> next found = ff_vive_tak_candidate
+extern c header ctx offset whole store -> code bytes final standard flags = ff_vive_tak_probe_header
+extern c checksum ctx offset count -> valid = ff_vive_tak_probe_crc
+extern c metadata ctx duration key set_key = ff_vive_tak_parser_metadata
+extern c deliver ctx boundary offset remaining -> code size = ff_vive_tak_deliver
+extern c overread ctx count = ff_vive_tak_parser_overread
+
+fn tak_sync src:bytes cursor needed -> next found
+  at = cursor
+  while at + needed <= src.len
+    if src.u16le[at] == 0xa0ff return at, 1
+    at += 1
+  return at, 0
+
+private fn set_duration ctx final standard flags set_key
+  select.eq duration final 0 standard final
+  key = (flags >> 1) & 1
+  metadata(ctx, duration, key, set_key)?
+
+fn tak_parser ctx size complete maximum available edit cursor started -> used output next_cursor next_started
+  if complete != 0
+    status, count, final, standard, flags = header(ctx, 0, 1, 0)?
+    if status == 0
+      set_duration(ctx, final, standard, flags, 0)?
+    return size, 1, cursor, started
+  remaining = size
+  consumed = 0
+  buffered = available
+  boundary = 0 - 100
+  select.eq needed size 0 8 maximum
+  scan:
+  if remaining == 0 && cursor + needed > buffered
+    goto finish
+  if remaining != 0 && cursor + maximum > buffered
+    select.lt amount remaining maximum remaining maximum
+    code, appended, new_size = append(ctx, consumed, amount)?
+    if code != 0 - 1 return remaining + consumed, 0, cursor, started
+    consumed += appended
+    remaining -= appended
+    buffered = new_size
+  search:
+  at, present = candidate(ctx, cursor, needed)?
+  cursor = at
+  if present == 0
+    goto scan
+  store = started ^ 1
+  status, count, final, standard, flags = header(ctx, at, 0, store)?
+  if status == 2 return remaining + consumed, 0, cursor, started
+  if status == 0
+    valid = checksum(ctx, at, count)?
+    if valid != 0
+      if started == 0
+        started = 1
+        set_duration(ctx, final, standard, flags, 1)?
+      else
+        started = 0
+        boundary = at - buffered
+        cursor = 0
+        goto finish
+  cursor += 1
+  goto search
+
+  finish:
+  if consumed != 0 && remaining == 0 && boundary == 0 - 100 return consumed, 0, cursor, started
+  status, emitted = deliver(ctx, boundary, consumed, remaining)?
+  if status >> 63 != 0 return emitted + consumed, 0, cursor, started
+  if boundary != 0 - 100
+    boundary += consumed
+    extra = 0
+    if boundary >> 63 != 0
+      extra = 0 - boundary
+    overread(ctx, extra)?
+  return boundary, 2, cursor, started

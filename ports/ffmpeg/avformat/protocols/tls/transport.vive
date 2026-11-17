@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg TLS/DTLS transport selection, Copyright (c) 2011 Martin Storsjo,
+# Copyright (c) 2025 Jack Lau.
+import ../../../../../core/std/byte_search.vive
+
+places: word
+arithmetic wrapping
+
+extern c parse_options job offset -> status = ff_vive_tls_query
+extern c url_fields job -> port datagram listener mtu host_given = ff_vive_tls_fields
+extern c has_listen job offset -> found = ff_vive_tls_query_listen
+extern c set_listen job = ff_vive_tls_set_listen
+extern c classify_host job = ff_vive_tls_numeric_host
+extern c set_host job = ff_vive_tls_default_host
+extern c proxy_settings job -> bypass http = ff_vive_tls_proxy_settings
+extern c direct_route job datagram wildcard query_offset synthetic = ff_vive_tls_direct
+extern c proxy_route job = ff_vive_tls_proxy
+extern c set_number job field value = ff_vive_tls_number
+extern c set_local_address job = ff_vive_tls_local_address
+extern c open_transport job datagram -> status = ff_vive_tls_open_child
+
+fn url_tls_http_proxy value:bytes -> yes
+  if value.len < 7 return 0
+  if value.u32be[0] != 0x68747470 || value[4] != 58 || value.u16be[5] != 0x2f2f return 0
+  return 1
+
+fn url_tls_underlying job, uri:bytes no_memory -> status
+  at = byte_find(uri, 0, 63)?
+  if at != uri.len
+    result = parse_options(job, at)?
+    if result >> 63 != 0 return result
+  port, datagram, listener, mtu, host_given = url_fields(job)?
+  synthetic = 0
+  if at == uri.len
+    if listener != 0 && datagram == 0
+      synthetic = 1
+  else if has_listen(job, at)? != 0
+    set_listen job ?
+    listener = 1
+  wildcard = if datagram != 0 && listener != 0 then 1 else 0
+  direct_route job datagram wildcard at synthetic ?
+  classify_host job ?
+  if host_given == 0
+    set_host job else allocation
+  bypass, http = proxy_settings(job)?
+  if datagram == 0 && bypass == 0 && http != 0
+    proxy_route job ?
+  if datagram != 0
+    if listener != 0
+      set_number job 0 port ?
+      set_local_address job ?
+    else
+      set_number job 0 0 ?
+      set_number job 1 1 ?
+    set_number job 2 0 ?
+    set_number job 3 mtu ?
+  return open_transport(job, datagram)?
+  allocation:
+  return no_memory
+
+extern c open_input job -> status = ff_vive_tls_input_open
+extern c noescape read_input job edit scratch:mutbytes -> count = ff_vive_tls_input_read
+extern c noescape append_text job, data:bytes = ff_vive_tls_append
+extern c input_notice job kind length = ff_vive_tls_input_notice
+extern c close_input job = ff_vive_tls_input_close
+
+# FFmpeg appends certificate text up to the first NUL in each read. The outer
+# AVBPrint owns its storage and reports whether its caller's capacity sufficed.
+fn url_tls_read_all job edit scratch:mutbytes, eof io_error -> status
+  result = open_input(job)?
+  if result >> 63 != 0
+    input_notice job 0 0 ?
+    goto done
+  again:
+  got = read_input(job, edit scratch)?
+  if got == eof
+    result = 0
+    goto done
+  if got == 0 || got >> 63 != 0
+    result = got
+    input_notice job 1 0 ?
+    goto done
+  invoke byte_find(scratch[0,got], 0, 0, prefix) ?
+  invoke append_text(job, scratch[0,prefix]) else full
+  drop prefix
+  goto again
+  full:
+  input_notice job 2 got ?
+  result = io_error
+  done:
+  close_input job ?
+  return result
