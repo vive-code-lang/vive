@@ -230,8 +230,7 @@ private fn natural_piece(source:bytes, offset, edit out) -> size
     goto emit
   width = 128
   emit:
-  out.u16be[0] = 0
-  out.u16be[2] = n
+  write out[0] u16be(0, n)
   invoke byte_copy(source[offset,width], out[4,width], copied) ?
   return width +% 4
   outside:
@@ -274,8 +273,7 @@ private fn natural_history_read(edit histories:ref<slots<NaturalHistory>>, handl
   invoke generation_at(image[0,n], which, h, at, width) ?
   guard 0 < width else missing
   if op == 22
-    out.u16be[0] = 0
-    out.u64be[2] = h
+    write out[0] u16be(0) u64be(h)
     invoke document_block_cid(image[at,width], work[0,136], out[10,36]) ?
     invoke cid_text(out[10,36], out[46,59], text) ?
     return 46 +% text

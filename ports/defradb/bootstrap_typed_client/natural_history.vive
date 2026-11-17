@@ -35,12 +35,7 @@ private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, ed
   n = first.len
   m = second.len
   p = parent.len
-  image.u64be[0] = a
-  image.u64be[8] = b
-  image.u64be[16] = h
-  image.u16be[24] = n
-  image.u16be[26] = m
-  image.u16be[28] = p
+  write image[0] u64be(a, b, h) u16be(n, m, p)
   invoke byte_copy(first, image[30,n], copied) ?
   drop(copied)
   at = 30 +% n

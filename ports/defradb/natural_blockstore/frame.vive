@@ -61,9 +61,7 @@ fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
   n = docid.len
   guard n == 40
   common:
-  row.u8[2] = 246
-  row.u8[3] = 2
-  row.u8[4] = kind
+  write row[2] u8(246, 2, kind)
   invoke byte_copy_into(docid, row[258,40]) ?
 
 private fn store_size(past, count)
@@ -226,8 +224,7 @@ fn store_record_header(row) -> command width doc previous
 fn store_counter_fields(row) -> kind doc version name width
   family = row.u8[3]
   guard family == 2
-  k = row.u8[4]
-  n = row.u8[5]
+  read row[4] u8(k, n)
   kind = k
   doc = 258
   version = 6

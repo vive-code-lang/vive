@@ -92,8 +92,7 @@ private fn point_name(name:bytes, quoted, edit out, at) -> next
 
 private fn point_message_object(raw:bytes, edit out) -> written
   let end
-  out.u64be[0] = 0x7b226d6573736167
-  out.u16be[8] = 0x6522
+  write out[0] u64be(0x7b226d6573736167) u16be(0x6522)
   out[10] = 58
   end = json_string(raw, edit out, 11)?
   out[end] = 125

@@ -10,12 +10,7 @@ fn sha1_start(context)
   let capacity
   capacity = context.len
   guard 92 <= capacity
-  context.u32be[0] = 0x67452301
-  context.u32be[4] = 0xefcdab89
-  context.u32be[8] = 0x98badcfe
-  context.u32be[12] = 0x10325476
-  context.u32be[16] = 0xc3d2e1f0
-  context.u64be[20] = 0
+  write context[0] u32be(0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0) u64be(0)
 
 fn sha1_update(edit context, input:bytes)
   let capacity size count room pos at octet

@@ -115,8 +115,7 @@ fn canonical_scan_ids(request, edit transfer out) -> size
   drop reason, count, width, operation
   guard pos >= 250 else row
   finish:
-  out.u16be[0] = 0
-  out.u64be[2] = cursor
+  write out[0] u16be(0) u64be(cursor)
   return pos
   malformed:
   out.u16be[0] = 1

@@ -77,11 +77,7 @@ private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
 
 fn sha1_compress_portable(edit context:mutbytes)
   let a b c d e round
-  a = context.u32be[0]
-  b = context.u32be[4]
-  c = context.u32be[8]
-  d = context.u32be[12]
-  e = context.u32be[16]
+  read context[0] u32be(a, b, c, d, e)
   # Five rounds rotate the working words back to their original positions.
   round = 0
   next:

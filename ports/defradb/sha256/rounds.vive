@@ -80,14 +80,7 @@ private fn sha256_round(kw a b c, edit d, e f g, edit h)
   h = t1 +% t2 & 0xffffffff
 
 fn sha256_compress_portable(edit context:mutbytes)
-  a = context.u32be[0]
-  b = context.u32be[4]
-  c = context.u32be[8]
-  d = context.u32be[12]
-  e = context.u32be[16]
-  f = context.u32be[20]
-  g = context.u32be[24]
-  h = context.u32be[28]
+  read context[0] u32be(a, b, c, d, e, f, g, h)
   # Two rounds share the schedule cursor. Rotate the working words as two groups.
   round = 0
   w = 0
