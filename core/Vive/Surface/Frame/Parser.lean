@@ -17,6 +17,7 @@ inductive WordArithmetic where
   deriving BEq, Inhabited
 
 structure LogicalExits where
+  floatParam : Option String := none
   arithmetic : WordArithmetic := .checked
   success : List String
   failure : List String
@@ -179,6 +180,10 @@ def resolve (name : String) : Compile String := return (← get).bindings.getD n
 
 def placeType (name : String) : Compile (Option String) := do
   return (← get).types[← resolve name]?
+
+/-- A finite floating family is checked at both native precisions by Core. -/
+def isFloatType (ty : String) : Compile Bool := do
+  return ty == "f32" || ty == "f64" || (← get).logical.bind (·.floatParam) == some ty
 
 def lookupCall (t : Token) : Compile (Option Callable) := do
   let st ← get
