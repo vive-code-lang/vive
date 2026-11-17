@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "05c8773435f4444f39c76ec30e01cbaf4c617c2b",
+  "reviewed_commit": "f75ca7aa5d6b494342d7cd255949a3c898827bd0",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review lexical checked and wrapping word arithmetic in logical Surface procedures."
+  "review_reason": "Reviewed combined explicit lexical arithmetic and provider-alias admission; preserve checked default, both explicit wrapping scopes and the fe3 alias runtime pin"
 }

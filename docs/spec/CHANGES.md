@@ -4246,3 +4246,5 @@ Interface review at `d052ab0c859ab746b21cbe3458363762ab876ebe`: Review checked b
 
 Interface review at `d6665cdd90e952819fb08e087b04e98a2c2e8023`: Reviewed merged byte-view equality/ordered-guard source and exact provider aliases; preserve independently pinned runtime cohorts and unchanged alias Core ABI
 Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical checked and wrapping word arithmetic in logical Surface procedures.
+
+Interface review at `f75ca7aa5d6b494342d7cd255949a3c898827bd0`: Reviewed combined explicit lexical arithmetic and provider-alias admission; preserve checked default, both explicit wrapping scopes and the fe3 alias runtime pin
