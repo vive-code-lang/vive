@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Microsoft ADPCM WAVEFORMATEX coefficient array.
+import ../voice/ms_math.vive
+
+places: word
+arithmetic wrapping
+
+fn enc_ms_extradata edit dst:mutbytes, frames
+  write dst[0] u16le(frames, 7)
+  index, pos = 0, 4
+  while index < 7
+    first, second = ms_coefficients(index)?
+    write dst[edit pos] u16le((first * 4) & 65535, (second * 4) & 65535)
+    index += 1

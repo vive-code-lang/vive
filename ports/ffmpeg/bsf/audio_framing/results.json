@@ -1,0 +1,32 @@
+{
+  "ffmpeg": "8.1.1",
+  "host": "Darwin arm64",
+  "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "caller_imports": {
+    "stock": {
+      "ahx_to_mp2": [],
+      "opus_metadata": []
+    },
+    "checked": {
+      "ahx_to_mp2": [
+        "vive_bsf_ahx_init",
+        "vive_bsf_ahx_packet",
+        "vive_bsf_ahx_pad"
+      ],
+      "opus_metadata": [
+        "vive_bsf_opus_init",
+        "vive_bsf_opus_packet"
+      ]
+    }
+  },
+  "avbsf_client": {
+    "both_filters": {
+      "summary": "43 input packets, 41 outputs, 2 allocation refusals, 19 short headers",
+      "matching_trace_bytes": 52192
+    },
+    "opus_only": {
+      "summary": "21 input packets, 21 outputs, 0 allocation refusals, 19 short headers",
+      "matching_trace_bytes": 4270
+    }
+  }
+}

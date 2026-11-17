@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Frame and packet lengths of the block IMA decoders in FFmpeg 8.1.1.
+places: word
+arithmetic wrapping
+
+# The WAV families interleave four input bytes from each channel at a time.
+fn ima_wav_group bits -> bytes frames
+  match bits
+    2 => return 4, 16
+    3 => return 12, 32
+    4 => return 4, 8
+    5 => return 20, 32
+    _ => fail
+
+# Kind follows enum ViveIMABlock in decode.h. Count is the allocation size.
+# Xbox fills the last decoded sample but omits it from the published frame.
+fn ima_block_packet src:bytes, kind bits channels align -> count published used
+  size = src.len
+  guard size <= 0x3fffffff
+  header = channels << 2
+  limit = size
+  if align && (kind <= 1 || kind == 3 || kind == 4 || kind == 6)
+    limit = min(align, size)
+  match kind
+    0 | 1 =>
+      guard limit >= header
+      bytes, frames = ima_wav_group(bits)?
+      group = bytes * channels
+      body = limit - header
+      divmod groups tail body group ?
+      n = 1 + groups * frames
+      consume = header + groups * group
+      if bits != 4
+        consume = limit
+      if kind == 1 return n, n - 1, consume
+      return n, n, consume
+    2 =>
+      guard size >= 34 * channels
+      return 64, 64, 34 * channels
+    3 =>
+      guard limit > 16
+      packed = (limit - 16) << 1
+      divmod groups leftover packed 3 ?
+      guard groups != 0
+      n = (groups << 2) >> (channels - 1)
+      bytes = (groups * 3 + 1) >> 1
+      consumed = 16 + ((bytes + 1) & 0xfffffffffffffffe)
+      return n, n, min(size, consumed)
+    9 =>
+      guard size > 8
+      n = src.u32le[4]
+      guard n != 0, n <= ((size - 8) << 1)
+      return n, n, 8 + ((n + 1) >> 1)
+    _ =>
+      guard limit >= header
+      packed = (limit - header) << 1
+      divmod n tail packed channels ?
+      if kind == 4 return n + 1, n + 1, limit
+      guard n != 0
+      if kind == 5
+        # DAT4 decodes a complete byte for an odd final logical sample.
+        lane_bytes = (n + 1) >> 1
+        consumed = header + channels * lane_bytes
+        # The header skip stops at the end. The final byte reads can pass it.
+        return n, n, min(consumed, size + lane_bytes)
+      if kind == 6 || kind == 10
+        # RAD and 4XM consume whole byte pairs across all channels.
+        consumed = header + channels * (n >> 1)
+        return n, n, consumed
+      return n, n, limit

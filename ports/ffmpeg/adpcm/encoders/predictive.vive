@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from the Microsoft, Yamaha and Argonaut Games encoders in FFmpeg.
+import ../voice/ms_math.vive
+import ../yamaha.vive
+import argo_math.vive
+
+places: word
+arithmetic wrapping
+
+# Microsoft writes one field for every channel before starting the next
+# field. Its first two samples seed predictor zero. Yamaha carries state
+# between packets and starts its first packet at zero with step 127.
+fn enc_predictive_header src:bytes edit dst:mutbytes, mode lane channels frame_size big first second scale -> start count history previous step
+  stage(results)
+  if mode == 0
+    history = src.u16(big)[channels * 2] ^ 0x8000
+    previous = src.u16(big)[0] ^ 0x8000
+    step = max(scale, 16)
+    dst[lane] = 0
+    dst.u16le[channels + lane * 2] = step
+    dst.u16le[channels * 3 + lane * 2] = history ^ 0x8000
+    dst.u16le[channels * 5 + lane * 2] = previous ^ 0x8000
+    return 2, frame_size - 2, history, previous, step
+  if scale == 0 return 0, frame_size, 32768, second, 127
+  return 0, frame_size, first, second, scale
+
+# The Microsoft encoder chooses predictor zero (coefficients 64 and 0).
+# Apply its half-step bias before signed quantization. Yamaha truncates the
+# magnitude and reserves bit 3 for the sign, including negative zero.
+fn enc_predictive_greedy src:bytes edit codes:mutbytes, mode big offset stride count first second step -> last previous next_step
+  stage(results)
+  last, previous, next_step = first, second, step
+  at, i = offset, 0
+  while i < count
+    sample = src.u16(big)[at] ^ 0x8000
+    distance = max(sample, last) - min(sample, last)
+    if mode == 0
+      magnitude = (distance + (next_step >> 1)) / next_step
+      previous = last
+      if sample < last
+        magnitude = min(magnitude, 8)
+        code = (0 - magnitude) & 15
+        last -= min(last, magnitude * next_step)
+      else
+        code = min(magnitude, 7)
+        last = min(65535, last + code * next_step)
+      next_step = ms_scale(code, next_step)?
+    else
+      code = min(7, (distance << 2) / next_step)
+      if sample < last
+        code += 8
+      invoke yamaha_advance last next_step code ?
+    codes[i] = code
+    at += stride
+    i += 1
+
+fn enc_predictive_pack codes:bytes edit dst:mutbytes, mode lane channels count
+  header = 0
+  if mode == 0
+    header = 7 * channels
+  pos, i = lane, 0
+  while i < count
+    at = header + (pos >> 1)
+    half = pos & 1
+    if mode == 0
+      half ^= 1
+    shift = half << 2
+    part = codes[i] << shift
+    if (pos & 1) == 0
+      dst[at] = part
+    else
+      dst[at] = dst[at] | part
+    pos += channels
+    i += 1
+
+private fn argo_block src:bytes edit dst:mutbytes, lane big first second shift flag emit -> error last previous
+  stage(results)
+  error, last, previous = 0, first, second
+  base = lane * 17
+  if emit
+    dst[base] = ((shift - 2) << 4) | (flag << 2)
+  i = 0
+  while i < 32
+    sample = src.u16(big)[i * 2] ^ 0x8000
+    prediction = argo_prediction(last, previous, flag)?
+    code = ((sample - prediction) >> (shift - 2)) & 15
+    previous = last
+    last = argo_reconstruct(prediction, code, shift)?
+    error += max(sample, last) - min(sample, last)
+    if emit
+      at = base + 1 + (i >> 1)
+      if (i & 1) == 0
+        dst[at] = code << 4
+      else
+        dst[at] = dst[at] | code
+    i += 1
+
+# Try both prediction modes at every shift. The first candidate with a
+# given absolute sample error wins, and zero error ends the search.
+fn enc_argo_plane src:bytes edit dst:mutbytes, lane big first second -> last previous
+  stage(results)
+  trial, best_trial, best = 0, 0, 0x7fffffffffffffff
+  while trial < 32 && best != 0
+    shift = 2 + (trial >> 1)
+    flag = trial & 1
+    let error x y
+    invoke argo_block src dst lane big first second shift flag 0 error x y ?
+    if error < best
+      best, best_trial = error, trial
+    drop error, x, y
+    trial += 1
+  shift = 2 + (best_trial >> 1)
+  flag = best_trial & 1
+  let error
+  invoke argo_block src dst lane big first second shift flag 1 error last previous ?

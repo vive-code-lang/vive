@@ -122,19 +122,6 @@ fn layout channels samples fmt align -> line size planes
 
 arithmetic checked
 
-# Table length is supplied by the native AVAudioData array's public ABI.
-fn fill slots:mutbytes base planes line -> filled
-  cap = slots.len
-  cap >>= 3
-  guard planes <= cap
-  select.eq step base 0 0 line
-  i, address = 0, base
-  while i < planes
-    slots.u64le[i <<% 3] = address
-    address +%= step
-    i +%= 1
-  filled = planes
-
 # Used by the low-level copy/silence routines, including the stock zero-width
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
 fn range fmt channels offset count -> planes block start bytes silence

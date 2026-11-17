@@ -1,0 +1,29 @@
+# Four-bit IMA WAV stripes shared by the standalone and registered decoders.
+import common.vive
+
+places: word
+arithmetic wrapping
+
+fn ima_wav4_channel src:bytes edit dst:mutbytes, lane channels size offset stride big -> last next
+  header = lane << 2
+  initial = src.u16le[header]
+  index = src[header + 2]
+  if index > 88 return initial, index
+  to = offset
+  dst.u16(big)[to] = initial
+  predictor = initial ^ 0x8000
+  period = channels << 2
+  pos = period + header
+  while pos < size
+    end = pos + 4
+    repeat
+      octet = src[pos]
+      static for shift in [0, 4]
+        code = octet >> shift & 15
+        ima_quicktime(edit predictor, edit index, code)?
+        to += stride
+        dst.u16(big)[to] = predictor ^ 0x8000
+      pos += 1
+    until pos >= end
+    pos += period - 4
+  return predictor ^ 0x8000, index

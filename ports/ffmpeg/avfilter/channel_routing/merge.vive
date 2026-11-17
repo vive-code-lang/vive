@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2011 Nicolas George <nicolas.george@normalesup.org>
+# Audio stream merge, derived from FFmpeg amerge, Copyright (c) 2011 Nicolas George.
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+# IDs beyond FFmpeg's native 64-bit mask share the sentinel 255. The
+# original channel descriptors, including custom names, stay in AVChannelLayout.
+fn amerge_routes ids:bytes edit route:mutbytes mode -> layout mask
+  n = ids.len
+  guard n <= 64, n == route.len
+  seen = 0
+  overlap = 0
+  for i in 0..n
+    route[i] = i
+    id = ids[i]?
+    if id < 64
+      bit = 1 << id
+      if seen & bit
+        overlap = 1
+      seen |= bit
+    else
+      overlap = 1
+  if mode == 2 return 3, seen
+  if mode == 1 return 2, seen
+  if overlap return 1, seen
+  for i in 0..n
+    id = ids[i]?
+    lower = (1 << id) - 1
+    lower &= seen
+    rank = 0
+    while lower != 0
+      lower &= lower - 1
+      rank += 1
+    route[i] = rank
+  return 0, seen
+
+# One packed input contributes its routed channels to every sample in dst.
+# All streams come from separate frame buffers. Copy arbitrary sample bits.
+fn amerge_samples src:bytes edit dst:mutbytes route:bytes channels width
+  if src.len == 0 return
+  guard route.len != 0, width != 0
+  first = 0
+  from = 0
+  stride = channels * width
+  while from < src.len
+    for i in 0..route.len
+      target = route[i]?
+      to = first + target * width
+      let copied
+      invoke byte_copy src[from,width] dst[to,width] copied ?
+      drop copied
+      from += width
+    first += stride
+
+extern c query_input job index -> channels ! why = vma_query_input
+extern c too_many job -> why = vma_too_many
+extern c custom_layout job total ! why = vma_custom_layout
+extern c input_width job index -> channels = vma_input_width
+extern c add_channel job index ch flat = vma_add_channel
+extern c plan job total mode -> layout mask = vma_plan
+extern c native_layout job mask ! why = vma_native_layout
+extern c default_layout job total -> known = vma_default_layout
+extern c unspecified_layout job total = vma_unspecified_layout
+extern c canonical_layout job ! why = vma_canonical_layout
+extern c set_formats job ! why = vma_set_formats
+extern c set_input job index ! why = vma_set_input
+extern c set_output job ! why = vma_set_output
+
+fn amerge_query job inputs mode -> result
+  let why, channels
+  total = 0
+  for i in 0..inputs
+    query_input job i channels why else failed
+    total += channels
+    drop channels
+  if total > 64
+    too_many job result ?
+    return
+  custom_layout job total why else failed
+  flat = 0
+  for i in 0..inputs
+    input_width job i channels ?
+    for ch in 0..channels
+      add_channel job i ch flat ?
+      flat += 1
+    drop channels
+  let layout mask
+  plan .. ?
+  if layout == 0
+    native_layout job mask why else failed
+  if layout == 1
+    let known
+    default_layout job total known ?
+    if !known && total != 0
+      low = 0xffffffffffffffff >> (64 - total)
+      native_layout job low why else failed
+  if layout == 2
+    unspecified_layout job total ?
+  if layout == 3
+    canonical_layout job why else failed
+  set_formats job why else failed
+  for i in 0..inputs
+    set_input job i why else failed
+  set_output job why else failed
+  return 0
+  failed:
+  result = why
+
+extern c alloc_inputs job ! why = vma_alloc_inputs
+extern c append_input job index ! why = vma_append_input
+
+fn amerge_init job inputs -> result
+  let why
+  alloc_inputs job why else failed
+  for i in 0..inputs
+    append_input job i why else failed
+  return 0
+  failed:
+  result = why
+
+extern c use_clock job index = vma_use_clock
+extern c describe_input job index = vma_describe_input
+extern c describe_output job = vma_describe_output
+
+fn amerge_config job inputs
+  use_clock job 0 ?
+  for index in 0..inputs
+    describe_input .. ?
+  describe_output .. ?
+
+extern c downstream job -> status = vma_downstream
+extern c stop job index status = vma_stop
+extern c queued job index -> samples = vma_queued
+extern c consume job index samples ! why = vma_consume
+extern c allocate_frame job samples clock -> raw ! why = vma_allocate_frame
+extern c frame_layout job raw ! why = vma_frame_layout
+extern c copy_input job raw index offset -> width ! why = vma_copy_input
+extern c release_input job index = vma_release_input
+extern c release_output raw = vma_release_output
+extern c send_output job raw -> why = vma_send_output
+extern c acknowledge job index -> status pts = vma_acknowledge
+extern c publish job status pts = vma_publish
+extern c wanted job = vma_wanted
+extern c request job index = vma_request
+
+resource MergeOutput shell:word
+places frame:MergeOutput
+
+private fn drop_inputs job count
+  for index in 0..count
+    release_input .. either
+
+private fn send job take frame -> why
+  unpack frame raw
+  send_output .. ?
+
+private fn push_frame job inputs samples -> result
+  let why raw, output:MergeOutput
+  acquired = 0
+  while acquired < inputs
+    consume job acquired samples why else failed_inputs
+    acquired += 1
+  allocate_frame job samples 0 raw why else failed_inputs
+  pointer = raw
+  pack output raw
+  frame_layout job pointer why else failed_layout
+  offset = 0
+  for index in 0..inputs
+    let width
+    copy_input job pointer index offset width why else failed_layout
+    offset += width
+    drop width
+  drop_inputs job acquired either
+  send job output result ?
+  return
+  failed_layout:
+  drop_inputs job acquired either
+  unpack output raw
+  release_output raw either
+  return why
+  failed_inputs:
+  drop_inputs job acquired either
+  result = why
+
+fn amerge_activate job inputs -> result
+  let status
+  downstream job status ?
+  if status
+    for index in 0..inputs
+      stop .. ?
+    return 0
+  drop status
+  let samples
+  queued job 0 samples ?
+  index = 1
+  while index < inputs
+    if !samples
+      goto ready
+    let available
+    queued job index available ?
+    if available < samples
+      samples = available
+    drop available
+    index += 1
+  ready:
+  if samples
+    why = push_frame(job, inputs, samples)?
+    if why >> 63 return why
+  for i in 0..inputs
+    let left
+    queued job i left ?
+    if !left
+      let pts
+      acknowledge job i status pts else ask
+      publish job status pts ?
+      return 0
+      ask:
+      wanted job else next
+      request job i ?
+      return 0
+    next:
+    drop left
+  return 0

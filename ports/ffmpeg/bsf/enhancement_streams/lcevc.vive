@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c global_position job -> position = ff_vive_lcevc_position
+extern c add_vui job position presence overscan format full primaries transfer matrix chroma = ff_vive_lcevc_add
+extern c delete_filler job = ff_vive_lcevc_delete
+
+private fn option value fallback -> result
+  if value == 0xffffffffffffffff return fallback
+  return value
+
+# Flags describe presence, so setting an option to zero still inserts the VUI.
+fn enh_lcevc_fragment job overscan format full primaries transfer matrix chroma remove
+  absent = 0xffffffffffffffff
+  presence = 0
+  if overscan != absent
+    presence |= 1
+  if format != absent
+    presence |= 2
+  if full != absent
+    presence |= 2
+  if primaries != absent
+    presence |= 6
+  if transfer != absent
+    presence |= 6
+  if matrix != absent
+    presence |= 6
+  if chroma != absent
+    presence |= 8
+  if presence != 0
+    position = global_position(job)?
+    if position != absent
+      o = option(overscan, 0)?
+      f = option(format, 5)?
+      r = option(full, 0)?
+      p = option(primaries, 2)?
+      t = option(transfer, 2)?
+      m = option(matrix, 2)?
+      c = option(chroma, 0)?
+      add_vui job position presence o f r p t m c ?
+  if remove != 0
+    delete_filler job ?

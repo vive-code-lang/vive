@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# CRI ADX ADPCM. Copyright (c) 2001,2003 BERO and 2011 Justin Ruggles.
+places: word
+arithmetic wrapping
+
+extern c adx_cos raw -> result = vive_adx_cosine
+extern c adx_round raw -> result = vive_adx_lrintf
+
+fn adx_coefficients cutoff rate bits -> first second
+  let angle freq sr root two one b a c tmp scale:f64, narrow:f32
+  fp.of_word freq cutoff
+  fp.of_word sr rate
+  fp.from_bits angle 0x401921fb54442d18
+  angle = angle * freq / sr
+  raw = angle.bits
+  raw = adx_cos(raw)?
+  fp.from_bits angle raw
+  fp.from_bits root 0x3ff6a09e667f3bcd
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
+  scale_word = 1 << bits
+  fp.of_word scale scale_word
+  a = root - angle
+  b = root - one
+  tmp = (a + b) * (a - b)
+  fp.sqrt tmp tmp
+  c = (a - tmp) / b
+  tmp = c * two * scale
+  fp.convert narrow tmp
+  raw = narrow.bits
+  q1 = adx_round(raw)?
+  tmp = c * c
+  tmp = -tmp
+  tmp *= scale
+  fp.convert narrow tmp
+  raw = narrow.bits
+  q2 = adx_round(raw)?
+  return q1, q2
+
+# status 1 retains FFmpeg's request-sample diagnostic. Status 2 is an
+# invalid rate after the decoder has already published its channel layout.
+fn adx_header src:bytes -> status offset channels rate bitrate cutoff
+  guard 24 <= src.len, src.u16be[0] == 0x8000
+  start = src.u16be[2] + 4
+  if 6 <= start && start <= src.len
+    p = start - 6
+    guard src.u32be[p] == 0x28632943, src.u16be[p + 4] == 0x5249
+  if src[4] != 3 || src[5] != 18 || src[6] != 4 return 1, start, 0, 0, 0, 0
+  ch = src[7]
+  guard 1 <= ch, ch <= 6
+  sr = src.u32be[8]
+  if sr == 0 || 0x7fffffff / (ch * 144) < sr return 2, start, ch, sr, 0, 0
+  cut = src.u16be[16]
+  return 0, start, ch, sr, sr * ch * 144 / 32, cut
+
+# Reserve all declared channel groups before decoding. An end marker may
+# occur in any channel, leaving valid history in the preceding channels.
+fn adx_packet src:bytes channels -> allocated complete blocks eof
+  stride = channels * 18
+  size = src.len
+  divmod groups remainder size stride ?
+  if groups == 0 || remainder != 0
+    guard 4 <= src.len, 0x8000 <= src.u16be[0]
+    return 0, 0, 0, 1
+  p, count, ended = 0, 0, 0
+  while p < src.len
+    if 0x8000 <= src.u16be[p]
+      ended = 1
+      break
+    count += 1
+    p += 18
+  return groups * 32, (count / channels) * 32, count, ended
+
+private fn predict first second s1 s2 negative -> predicted
+  total = first * s1 + second * s2
+  if negative
+    total = 0 - total
+  sar predicted total 12 32
+
+fn adx_decode_plane src:bytes edit dst:mutbytes, big channels lane blocks first second history1 history2 -> last older
+  s1, s2 = history1, history2
+  index = lane
+  out = 0
+  while index < blocks
+    p = index * 18
+    scale = src.u16be[p]
+    for n in 0..32
+      octet = src[p + 2 + (n >> 1)]
+      shift = (1 - (n & 1)) << 2
+      code = octet >> shift
+      delta = ((code & 15) ^ 8) - 8
+      base = predict(first, second, s1, s2, 0)?
+      sample = base + delta * scale
+      biased = sample + 0x8000
+      if biased >> 63
+        biased = 0
+      s2 = s1
+      s1 = min(biased, 65535) - 0x8000
+      dst.u16(big)[out] = s1 & 65535
+      out += 2
+    index += channels
+  return s1, s2
+
+fn adx_write_header edit dst:mutbytes, channels rate cutoff
+  dst.u32be[0] = 0x80000020
+  dst.u16be[4] = 0x0312
+  dst[6] = 4
+  dst[7] = channels
+  dst.u32be[8] = rate
+  dst.u32be[12] = 0
+  dst.u16be[16] = cutoff
+  dst.u16be[18] = 0x0300
+  dst.u64be[20] = 0
+  dst.u16be[28] = 0
+  dst.u32be[30] = 0x28632943
+  dst.u16be[34] = 0x5249
+
+fn adx_write_eof edit dst:mutbytes
+  dst.u32be[0] = 0x8001000e
+  dst.u64be[4] = 0
+  dst.u32be[12] = 0
+  dst.u16be[16] = 0
+
+fn adx_encode_plane src:bytes edit dst:mutbytes, big channels lane first second history1 history2 -> last older
+  s1, s2 = history1, history2
+  high, low = 0, 0
+  newer, old = s1, s2
+  for n in 0..32
+    raw = src.u16(big)[(n * channels + lane) * 2]
+    sext sample raw 16
+    base = predict(first, second, newer, old, 1)?
+    delta = sample + base
+    if delta >> 63
+      low = max(low, 0 - delta)
+    else
+      high = max(high, delta)
+    old, newer = newer, sample
+  if high == 0 && low == 0
+    dst.u64be[0] = 0
+    dst.u64be[8] = 0
+    dst.u16be[16] = 0
+    return newer, old
+  scale = max(1, max(high / 7, low / 8))
+  dst.u16be[0] = scale
+  octet = 0
+  for n in 0..32
+    raw = src.u16(big)[(n * channels + lane) * 2]
+    sext sample raw 16
+    base = predict(first, second, s1, s2, 1)?
+    delta = sample + base
+    if delta >> 63
+      mag = (0 - delta + (scale >> 1)) / scale
+      code = 0 - min(8, mag)
+    else
+      mag = (delta + (scale >> 1)) / scale
+      code = min(7, mag)
+    if n & 1
+      dst[2 + (n >> 1)] = octet | (code & 15)
+    else
+      octet = (code & 15) << 4
+    base = predict(first, second, s1, s2, 0)?
+    s2, s1 = s1, base + code * scale
+  return s1, s2
+
+# END_NOT_FOUND is -100 in FFmpeg's frame combiner. A matching header can
+# start seven bytes before this input chunk because the scanner retains state.
+fn adx_parse src:bytes, known sync header block remaining -> state h b left boundary
+  current, hs, bs, rest, cut = sync, header, block, remaining, 0xffffffffffffff9c
+  if hs == 0
+    for i in 0..src.len
+      current = (current << 8) | src[i]
+      if (current & 0xffff0000ffffff00) == 0x8000000003120400
+        channels = current & 255
+        size = ((current >> 32) & 65535) + 4
+        if channels && 8 <= size
+          hs, bs = size, channels * 18
+          rest = i - 7 + hs + bs
+          break
+  if hs == 0
+    if known == 0 return current, hs, bs, rest, cut
+    if bs == 0
+      bs = known * 18
+  if rest == 0
+    rest = bs
+  if rest <= src.len
+    cut, rest = rest, 0
+  else
+    rest -= src.len
+  return current, hs, bs, rest, cut
+
+fn adx_encoder_setup channels -> samples cutoff
+  guard channels <= 2
+  return 32, 500
+
+# The first frame carries the header. Draining emits one 18-byte marker,
+# including when the encoder receives no audio before the drain.
+fn adx_encode_packet input header eof channels -> bytes prefix
+  if input
+    if header return channels * 18, 0
+    return channels * 18 + 36, 36
+  if eof return 0, 0
+  return 18, 0
+
+# Action 0 consumes input after EOF, 1 consumes blocks, 2 parses an inline
+# header. New packet extradata clears EOF before this decision.
+fn adx_start_packet src:bytes, parsed eof -> action
+  if eof return 0
+  if parsed return 1
+  guard 2 <= src.len, src.u16be[0] == 0x8000
+  return 2

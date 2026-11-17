@@ -1,0 +1,213 @@
+--- a/configure
++++ b/configure
+@@ -218,4 +218,5 @@
+   --enable-libaribb24      enable ARIB text and caption decoding via libaribb24 [no]
+   --enable-libaribcaption  enable ARIB text and caption decoding via libaribcaption [no]
++  --enable-libvive-adx      use checked ADX codec and parser [no]
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
+@@ -2037,4 +2038,5 @@
+     libaom
+     libaribcaption
++    libvive_adx
+     libass
+     libbluray
+@@ -7241,4 +7243,6 @@
+ enabled lv2               && require_pkg_config lv2 lilv-0 "lilv/lilv.h" lilv_world_new
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
++enabled libvive_adx && { require libvive_adx adx_surface.h vive_adx_header -lvive_adx;
++                          avcodec_extralibs="$avcodec_extralibs libvive_adx_extralibs"; }
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+--- a/libavcodec/adx.c
++++ b/libavcodec/adx.c
+@@ -23,6 +23,35 @@
+ #include "adx.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_ADX
++#include <adx_surface.h>
++
++bool vive_adx_cosine(uint64_t raw, uint64_t *result)
++{
++    double x;
++    memcpy(&x, &raw, sizeof(x));
++    x = cos(x);
++    memcpy(result, &x, sizeof(x));
++    return true;
++}
++
++bool vive_adx_lrintf(uint64_t raw, uint64_t *result)
++{
++    uint32_t bits = raw;
++    float x;
++    memcpy(&x, &bits, sizeof(x));
++    *result = lrintf(x);
++    return true;
++}
++#endif
++
+ void ff_adx_calculate_coeffs(int cutoff, int sample_rate, int bits, int *coeff)
+ {
++#if CONFIG_LIBVIVE_ADX
++    uint64_t first, second;
++    vive_adx_coefficients(cutoff, sample_rate, bits, &first, &second);
++    coeff[0] = first;
++    coeff[1] = second;
++#else
+     double a, b, c;
+ 
+@@ -33,3 +62,4 @@
+     coeff[0] = lrintf(c * 2.0  * (1 << bits));
+     coeff[1] = lrintf(-(c * c) * (1 << bits));
++#endif
+ }
+--- a/libavcodec/adxdec.c
++++ b/libavcodec/adxdec.c
+@@ -24,4 +24,5 @@
+ #include "avcodec.h"
+ #include "adx.h"
++#include "config.h"
+ #include "codec_internal.h"
+ #include "decode.h"
+@@ -37,4 +38,8 @@
+  */
+ 
++#if CONFIG_LIBVIVE_ADX
++#define VIVE_ADX_DECODER
++#include <adx_adapter.h>
++#else
+ /**
+  * Decode ADX stream header.
+@@ -99,4 +104,5 @@
+     return 0;
+ }
++#endif
+ 
+ static av_cold int adx_decode_init(AVCodecContext *avctx)
+@@ -121,4 +127,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_ADX
+ /**
+  * Decode 32 samples from 18 bytes.
+@@ -157,4 +164,5 @@
+     return 0;
+ }
++#endif
+ 
+ static int adx_decode_frame(AVCodecContext *avctx, AVFrame *frame,
+@@ -163,9 +171,11 @@
+     int buf_size        = avpkt->size;
+     ADXContext *c       = avctx->priv_data;
++    const uint8_t *buf  = avpkt->data;
++    int ret;
++#if !CONFIG_LIBVIVE_ADX
+     int16_t **samples;
+-    int samples_offset;
+-    const uint8_t *buf  = avpkt->data;
++    int samples_offset, num_blocks, ch;
+     const uint8_t *buf_end = buf + avpkt->size;
+-    int num_blocks, ch, ret;
++#endif
+     size_t new_extradata_size;
+     uint8_t *new_extradata;
+@@ -185,10 +195,21 @@
+     }
+ 
++#if CONFIG_LIBVIVE_ADX
++    uint64_t action;
++    if (!vive_adx_start_packet(buf, buf_size, c->header_parsed, c->eof, &action))
++        return AVERROR_INVALIDDATA;
++    if (action == 0) {
++#else
+     if (c->eof) {
++#endif
+         *got_frame_ptr = 0;
+         return buf_size;
+     }
+ 
++#if CONFIG_LIBVIVE_ADX
++    if (action == 2) {
++#else
+     if (!c->header_parsed && buf_size >= 2 && AV_RB16(buf) == 0x8000) {
++#endif
+         int header_size;
+         if ((ret = adx_decode_header(avctx, buf, buf_size, &header_size,
+@@ -204,7 +225,12 @@
+         buf_size -= header_size;
+     }
++#if !CONFIG_LIBVIVE_ADX
+     if (!c->header_parsed)
+         return AVERROR_INVALIDDATA;
+-
++#endif
++
++#if CONFIG_LIBVIVE_ADX
++    return adx_decode_body(avctx, frame, got_frame_ptr, buf, buf_size, avpkt->size);
++#else
+     /* calculate number of blocks in the packet */
+     num_blocks = buf_size / (BLOCK_SIZE * c->channels);
+@@ -246,4 +272,5 @@
+ 
+     return buf - avpkt->data;
++#endif
+ }
+ 
+--- a/libavcodec/adxenc.c
++++ b/libavcodec/adxenc.c
+@@ -22,4 +22,5 @@
+ #include "avcodec.h"
+ #include "adx.h"
++#include "config.h"
+ #include "bytestream.h"
+ #include "codec_internal.h"
+@@ -36,4 +37,8 @@
+  */
+ 
++#if CONFIG_LIBVIVE_ADX
++#define VIVE_ADX_ENCODER
++#include <adx_adapter.h>
++#else
+ static void adx_encode(ADXContext *c, uint8_t *adx, const int16_t *wav,
+                        ADXChannelState *prev, int channels)
+@@ -187,4 +192,5 @@
+     return 0;
+ }
++#endif
+ 
+ const FFCodec ff_adpcm_adx_encoder = {
+--- a/libavcodec/adx_parser.c
++++ b/libavcodec/adx_parser.c
+@@ -29,4 +29,8 @@
+ #include "adx.h"
+ #include "parser_internal.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_ADX
++#include <adx_surface.h>
++#endif
+ 
+ typedef struct ADXParseContext {
+@@ -45,4 +49,16 @@
+     ParseContext *pc = &s->pc;
+     int next = END_NOT_FOUND;
++#if CONFIG_LIBVIVE_ADX
++    uint64_t state, header, block, left, cut;
++    if (!vive_adx_parse(buf, buf_size, avctx->ch_layout.nb_channels, pc->state64,
++                        s->header_size, s->block_size, s->remaining,
++                        &state, &header, &block, &left, &cut))
++        return AVERROR_BUG;
++    pc->state64 = state;
++    s->header_size = header;
++    s->block_size = block;
++    s->remaining = left;
++    next = cut;
++#else
+     int i;
+     uint64_t state = pc->state64;
+@@ -85,4 +101,5 @@
+             s->remaining -= buf_size;
+     }
++#endif
+ 
+     if (ff_combine_frame(pc, next, &buf, &buf_size) < 0 || !buf_size) {

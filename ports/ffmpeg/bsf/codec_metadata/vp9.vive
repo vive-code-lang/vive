@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c frame fragment index -> profile frame_type intra space range = ff_vive_vp9_md_frame
+extern c set_color fragment index space range = ff_vive_vp9_md_color
+extern c warning bsf kind = ff_vive_vp9_md_warning
+
+fn vp9_metadata bsf fragment count requested_space requested_range previous -> warnings
+  seen = previous
+  i = 0
+  next:
+  guard i < count else done
+  profile, frame_type, intra, space, range = frame(fragment, i)?
+  if frame_type == 0 || (intra != 0 && profile != 0)
+    if requested_space != 0xffffffffffffffff
+      if (profile & 1) == 0 && requested_space == 7
+        if (seen & 2) == 0
+          warning bsf 2 ?
+          seen |= 2
+      else
+        space = requested_space
+    if requested_range != 0xffffffffffffffff
+      range = requested_range
+    if space == 7
+      if (seen & 1) == 0 && range == 0
+        warning bsf 1 ?
+        seen |= 1
+      range = 1
+    set_color fragment i space range ?
+  else
+    if (seen & 4) == 0 && intra != 0 && profile == 0 && requested_space != 0xffffffffffffffff && requested_space != 1
+      warning bsf 4 ?
+      seen |= 4
+  i += 1
+  goto next
+  done:
+  return seen

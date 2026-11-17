@@ -1,0 +1,109 @@
+--- a/configure
++++ b/configure
+@@ -226,4 +226,5 @@
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
+   --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
++  --enable-libvive-codec-metadata use checked VP9, MPEG-2, AV1 and APV metadata filters [no]
+   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
+   --enable-libdavs2        enable AVS2 decoding via libdavs2 [no]
+@@ -2043,4 +2044,5 @@
+     libcelt
+     libcodec2
++    libvive_codec_metadata
+     libdav1d
+     libdc1394
+@@ -7249,4 +7251,6 @@
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
++enabled libvive_codec_metadata && { require libvive_codec_metadata vive_codec_metadata.h vive_mpeg2_metadata_invalid -lvive_codec_metadata
++                                    avcodec_extralibs="$avcodec_extralibs libvive_codec_metadata_extralibs"; }
+ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
+ enabled libdavs2          && require_pkg_config libdavs2 "davs2 >= 1.6.0" davs2.h davs2_decoder_open
+--- a/libavcodec/bsf/vp9_metadata.c
++++ b/libavcodec/bsf/vp9_metadata.c
+@@ -36,4 +36,8 @@
+ 
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_CODEC_METADATA
++#include <vp9_metadata_adapter.h>
++#else
+ static int vp9_metadata_update_fragment(AVBSFContext *bsf, AVPacket *pkt,
+                                         CodedBitstreamFragment *frag)
+@@ -80,4 +84,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static const CBSBSFType vp9_metadata_type = {
+--- a/libavcodec/bsf/mpeg2_metadata.c
++++ b/libavcodec/bsf/mpeg2_metadata.c
+@@ -45,4 +45,8 @@
+ 
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_CODEC_METADATA
++#include <mpeg2_metadata_adapter.h>
++#else
+ static int mpeg2_metadata_update_fragment(AVBSFContext *bsf,
+                                           AVPacket *pkt,
+@@ -169,4 +173,6 @@
+ }
+ 
++#endif
++
+ static const CBSBSFType mpeg2_metadata_type = {
+     .codec_id        = AV_CODEC_ID_MPEG2VIDEO,
+@@ -178,4 +184,9 @@
+ static int mpeg2_metadata_init(AVBSFContext *bsf)
+ {
++#if CONFIG_LIBVIVE_CODEC_METADATA
++    int err = mpeg2_metadata_check_options(bsf);
++    if (err < 0)
++        return err;
++#else
+     MPEG2MetadataContext *ctx = bsf->priv_data;
+ 
+@@ -192,4 +203,5 @@
+ #undef VALIDITY_CHECK
+ 
++#endif
+     return ff_cbs_bsf_generic_init(bsf, &mpeg2_metadata_type);
+ }
+--- a/libavcodec/bsf/av1_metadata.c
++++ b/libavcodec/bsf/av1_metadata.c
+@@ -46,4 +46,8 @@
+ 
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_CODEC_METADATA
++#include <av1_metadata_adapter.h>
++#else
+ static int av1_metadata_update_sequence_header(AVBSFContext *bsf,
+                                                AV1RawSequenceHeader *seq)
+@@ -144,4 +148,6 @@
+ }
+ 
++#endif
++
+ static const CBSBSFType av1_metadata_type = {
+     .codec_id        = AV_CODEC_ID_AV1,
+--- a/libavcodec/bsf/apv_metadata.c
++++ b/libavcodec/bsf/apv_metadata.c
+@@ -36,4 +36,8 @@
+ 
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_CODEC_METADATA
++#include <apv_metadata_adapter.h>
++#else
+ static int apv_metadata_update_frame_header(AVBSFContext *bsf,
+                                             APVRawFrameHeader *hdr)
+@@ -76,4 +80,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static const CBSBSFType apv_metadata_type = {

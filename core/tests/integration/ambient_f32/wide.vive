@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/ambient_f32.vive
+import ../../../std/ambient_f64.vive
+
+places: word
+private ambient dot f64.expr x0*x1 + x2*x3
+private ambient subtract_product f64.expr x0 - x1 * (x2 + -x3)
+private ambient fused f64.fma
+private ambient compare f64.le
+private ambient square_root f64.sqrt
+
+fn evaluate64 op a b c d -> out
+  let w x y z result:f64
+  let small:f32
+  static for (code, leaf) in [(0, ambient_f64_from_i32), (1, ambient_f64_from_u32), (2, ambient_f64_from_i64), (3, ambient_f64_from_u64)]
+    if op == code
+      invoke leaf a result ?
+      return result.bits
+  if op == 4
+    fp.from_bits small a ?
+    invoke ambient_f64_from_f32 small result ?
+    return result.bits
+  fp.from_bits w a
+  fp.from_bits x b
+  fp.from_bits y c
+  fp.from_bits z d
+  if op == 5
+    invoke ambient_f32_from_f64 w small ?
+    return small.bits
+  static for (code, leaf) in [(6, ambient_f64_add), (7, ambient_f64_sub), (8, ambient_f64_mul), (9, ambient_f64_div)]
+    if op == code
+      invoke leaf w x result ?
+      return result.bits
+  if op == 10
+    invoke fused w x y result ?
+    return result.bits
+  if op == 11
+    invoke dot w x y z result ?
+    return result.bits
+  if op == 12
+    invoke subtract_product w x y z result ?
+    return result.bits
+  if op == 13
+    invoke square_root w result ?
+    return result.bits
+  if op == 14
+    invoke ambient_f64_rint w result ?
+    return result.bits
+  if op == 15
+    invoke compare w x out ?
+    return
+  if op == 16
+    invoke ambient_f64_trunc_i32 w out ?
+    return
+  invoke ambient_f64_trunc_i64 w out ?

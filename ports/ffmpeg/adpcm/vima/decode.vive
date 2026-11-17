@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# LucasArts VIMA decoding, adapted from FFmpeg libavcodec/vima.c.
+# Copyright (c) 2012 Paul B Mahol
+import ../ima_blocks/common.vive
+
+places: word
+arithmetic wrapping
+
+# Each row is the upper half of the magnitudes for a 4-, 5-, 6- or 7-bit
+# code. The lower half always decreases the index by one.
+private table vima_increments u8
+  1 2 4 6
+  1 1 1 2 2 4 5 6
+  1 1 1 1 1 2 2 2 2 4 4 4 5 5 6 6
+  1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 4 4 4 4 4 4 5 5 5 5 6 6 6 6
+end
+
+# The host lends the zero-padded AVPacket. The bit reader may reach eight
+# bits past size, as in FFmpeg's safe GetBitContext.
+fn vima_header src:bytes, size -> hints samples channels
+  guard 13 <= size, size <= 268435391
+  offset = 4
+  count = src.u32be[0]
+  if count == 0xffffffff
+    offset = 12
+    count = src.u32be[8]
+  guard count <= size * 2
+  lanes = 1 + (src[offset] >> 7)
+  return offset, count, lanes
+
+private fn read_code src:bytes, edit pos, limit width -> value
+  window = src.u32be[pos >> 3]
+  value = (window >> (32 - (pos & 7) - width)) & ((1 << width) - 1)
+  pos = min(limit, pos + width)
+
+private fn variable_plane src:bytes edit dst:mutbytes, edit pos, limit samples channels lane hints big
+  initial = src[hints + 3 * lane]
+  if lane == 0 && channels == 2
+    initial ^= 255
+  index = if initial < 128 then min(initial, 88) else 0
+  predictor = src.u16be[hints + 3 * lane + 1] ^ 32768
+  for n in 0..samples
+    width = 4
+    if 45 <= index
+      width = 5
+    if 59 <= index
+      width = 6
+    if 74 <= index
+      width = 7
+    code = read_code(src, edit pos, limit, width)?
+    sign = 1 << (width - 1)
+    magnitude = code & (sign - 1)
+    if magnitude == sign - 1
+      raw = read_code(src, edit pos, limit, 16)?
+      predictor = raw ^ 32768
+    else
+      if magnitude != 0
+        step = ima_step_size(index)?
+        delta = step >> (width - 1)
+        mask = sign >> 1
+        while mask != 0
+          if magnitude & mask
+            delta += step
+          step >>= 1
+          mask >>= 1
+        ima_apply_delta(edit predictor, delta, code & sign)?
+    dst.u16(big)[(n * channels + lane) * 2] = predictor ^ 32768
+    if magnitude < (sign >> 1)
+      index -= min(index, 1)
+    else
+      index = min(88, index + vima_increments[magnitude - 4])
+
+fn vima_decode src:bytes edit dst:mutbytes, size hints samples channels big
+  payload = hints + 3 * channels
+  limit = size * 8 + 8
+  pos = min(limit, payload * 8)
+  if src.u32be[pos >> 3] == 0x494d4134
+    pos = min(limit, pos + 32)
+    # get_xbits_le uses MPEG's inverted negative representation. The
+    # int16_t assignment wraps the decoded value before the first nibble.
+    seed = src.u16le[pos >> 3]
+    if seed < 32768
+      seed += 1
+    predictor = seed ^ 32768
+    pos = min(limit, pos + 16)
+    index = read_code(src, edit pos, limit, 8)?
+    index = min(88, index)
+    for n in 0..samples
+      code = read_code(src, edit pos, limit, 4)?
+      ima_quicktime(edit predictor, edit index, code)?
+      for lane in 0..channels
+        dst.u16(big)[(n * channels + lane) * 2] = predictor ^ 32768
+  else
+    for lane in 0..channels
+      variable_plane(src, edit dst, edit pos, limit, samples, channels, lane, hints, big)?

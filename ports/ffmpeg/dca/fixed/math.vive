@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/dcamath.h, Copyright (C) 2016 foo86;
+# libavutil/common.h, Copyright (c) 2006 Michael Niedermayer.
+import ../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+# DCA represents signed samples as sign-extended words. Round ties toward
+# positive infinity, then keep the signed low 32 bits of the result.
+fn dca_normalize a bits -> out
+  if bits != 0 && bits < 0x8000000000000000
+    half = 1 << (bits - 1)
+    return sext(sar(a + half, bits, 64), 32)
+  return sext(a, 32)
+
+fn dca_multiply a b bits -> out
+  return dca_normalize(a * b, bits)?
+
+static for shift in [13, 16, 20, 21, 23]
+  fn dca_norm{shift} a -> out
+    return dca_normalize(a, shift)?
+
+static for shift in [15, 16, 17, 22, 23, 31, 32]
+  fn dca_mul{shift} a b -> out
+    return dca_multiply(a, b, shift)?
+
+fn dca_clip23 a -> out
+  return i64_clamp(a, 0xffffffffff800000, 0x7fffff)?

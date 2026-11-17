@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg 8.1.1 libavcodec/bsf/extract_extradata.c.
+import prefix.vive
+
+places: word
+arithmetic wrapping
+
+extern c split_obus job -> count = ff_vive_ed_obus
+extern c split_nals job -> count = ff_vive_ed_nals
+extern c obu job index -> tag length = ff_vive_ed_obu
+extern c nal job index -> tag length = ff_vive_ed_nal
+extern c metadata job index -> global = ff_vive_ed_metadata
+extern c lcevc job index pass offset -> written error = ff_vive_ed_lcevc
+extern c reserve_side job size = ff_vive_ed_reserve_side
+extern c reserve_packet job size = ff_vive_ed_reserve_packet
+extern c copy_prefix job size = ff_vive_ed_copy_prefix
+extern c trim job size = ff_vive_ed_trim
+extern c append job index target offset prefix = ff_vive_ed_append
+extern c start_code job target offset = ff_vive_ed_start_code
+extern c replace_packet job size = ff_vive_ed_replace
+extern c attach job size = ff_vive_ed_attach
+extern c reject job error = ff_vive_ed_reject
+extern c discard job = ff_vive_ed_discard
+
+# Classify the native parser's units. The bits record SPS (1) and VPS (2).
+private fn classify job family index -> length global sets
+  if family == 1
+    obu job index tag size?
+    if tag == 1 return size, 1, 1
+    if tag == 5
+      metadata job index is_global?
+      return size, is_global, 0
+    return size, 0, 0
+  nal job index tag size?
+  width = size + 3
+  match family
+    5 =>
+      if tag == 7 return width, 1, 1
+      return width, tag == 8, 0
+    6 =>
+      if tag == 32 return width, 1, 2
+      if tag == 33 return width, 1, 1
+      return width, tag == 34, 0
+    7 =>
+      if tag == 15 return width, 1, 1
+      return width, tag in [14, 16], 0
+    _ =>
+      return width, tag in [28, 29], 0
+
+private fn rewrite job index pass capacity edit offset
+  if 3 <= capacity - offset
+    start_code job pass offset ?
+    offset += 3
+  lcevc job index pass offset written error?
+  if error != 0
+    reject job error ?
+    fail
+  offset += written
+
+private fn extract_units job family remove
+  let count
+  if family == 1
+    split_obus job count ?
+  else
+    split_nals job count ?
+  index = side = filtered = seen = 0
+  measure:
+  guard index < count else measured
+  classify job family index length global sets?
+  if family == 8
+    filtered += length
+    if global != 0
+      lcevc job index 0 0 _ error?
+      if error == 0
+        side += length
+      drop(error)
+  else
+    seen |= sets
+    if global != 0
+      side += length
+    else
+      filtered += length
+  drop length, global, sets
+  index += 1
+  goto measure
+  measured:
+  if side == 0 return
+  if family != 8
+    if seen & 1 == 0 return
+    if family == 6
+      if seen & 2 == 0 return
+  if remove != 0
+    reserve_packet job filtered ?
+  reserve_side job side ?
+  index = bytes_side = bytes_packet = 0
+  prefix = if family == 1 then 0 else 3
+  render:
+  guard index < count else publish
+  classify job family index length global _ ?
+  if family == 8
+    if global != 0
+      rewrite(job, index, 1, side, edit bytes_side)?
+      if remove != 0
+        rewrite(job, index, 2, filtered, edit bytes_packet)?
+      goto next
+  if global != 0
+    append job index 1 bytes_side prefix ?
+    bytes_side += length
+  else
+    if remove != 0
+      append job index 2 bytes_packet prefix ?
+      bytes_packet += length
+  next:
+  drop length, global
+  index += 1
+  goto render
+  publish:
+  if remove != 0
+    replace_packet job bytes_packet ?
+  attach job bytes_side ?
+
+# A reference-backed packet can be sliced in-place for prefix codecs. NAL
+# and OBU extraction reserve independently owned buffers before replacing it.
+private fn extract_packet job, packet:bytes, family remove
+  if family in [2, 3, 4]
+    size = extra_prefix(packet, family)?
+    if size == 0 return
+    reserve_side job size ?
+    copy_prefix job size ?
+    if remove != 0
+      trim job size ?
+    attach job size ?
+    return
+  extract_units job family remove ?
+
+fn extra_extract job, packet:bytes, family remove
+  extract_packet job packet family remove else refused
+  return
+  refused:
+  discard job ?
+  fail

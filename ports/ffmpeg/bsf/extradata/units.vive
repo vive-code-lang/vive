@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg 8.1.1 libavcodec/bsf/extract_extradata.c.
+import ../../../../core/std/bit_reader.vive
+
+places: word
+arithmetic wrapping
+
+# GetBitContext lets its cursor advance eight bits beyond the meaningful
+# payload. The caller supplies the packet-backed bytes including padding.
+fn extra_metadata src:bytes bits reader_limit -> global
+  if bits >= reader_limit return 0
+  pos = value = shift = 0
+  repeat
+    bits_peek_u8 src pos 8 octet ?
+    if shift <= 28
+      value |= (octet & 127) << shift
+    pos = min(pos + 8, bits + 8)
+    shift += 7
+    guard octet >= 128 else done
+    drop(octet)
+  until shift == 56
+  done:
+  value &= 0xffffffff
+  return value in [1, 2]
+
+extern c skipped nal index -> offset = ff_vive_ed_skipped
+
+# FFmpeg gives us two views of the same NAL. Block sizes count decoded
+# RBSP bytes. The output preserves the original emulation-prevention bytes.
+# Pass 0 measures eligibility, 1 extracts configuration, 2 keeps picture data.
+fn extra_lcevc nal, raw clean:bytes, dst:mutbytes, skip_count pass -> written error
+  at = raw_at = out = 2
+  skip_index = has_config = 0
+  if pass != 0
+    if dst.len >= 2
+      if clean.len >= 2
+        dst[0] = clean[0]
+        dst[1] = clean[1]
+      else
+        dst[0] = 0
+        dst[1] = 0
+  block:
+  guard at + 1 < clean.len else alignment
+  header = clean[at]
+  tag = header & 31
+  size = header >> 5
+  if size == 6 return 0, 2
+  pos = at + 1
+  if size == 7
+    size = digits = 0
+    repeat
+      guard pos < clean.len else invalid
+      octet = clean[pos]
+      size = size << 7 | (octet & 127)
+      pos += 1
+      digits += 1
+      guard octet >= 128 else extent
+    until digits == 10
+  extent:
+  guard size < clean.len - pos else invalid
+  end = pos + size
+  count = end - at
+  while skip_index < skip_count
+    skipped nal skip_index offset?
+    if offset >= end
+      drop(offset)
+      goto classified
+    drop(offset)
+    skip_index += 1
+    count += 1
+  classified:
+  global = tag in [0, 1, 5]
+  if tag in [0, 1]
+    has_config = 1
+  if pass != 0
+    if global == (pass == 1)
+      if out < dst.len
+        copied = min(count, dst.len - out)
+        i = 0
+        while i < copied
+          dst[out + i] = raw[raw_at + i]
+          i += 1
+      out += count
+  raw_at += count
+  at = end
+  goto block
+  alignment:
+  if pass != 2
+    guard has_config != 0 else invalid
+  if pass != 0
+    if out < dst.len
+      dst[out] = 128
+    return min(out + 1, dst.len), 0
+  return 0, 0
+  invalid:
+  return 0, 1

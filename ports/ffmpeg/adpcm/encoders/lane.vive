@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg ADPCM channel workflow, copyright 2001–2003 the FFmpeg project.
+import ima.vive
+import predictive.vive
+import trellis.vive
+
+places: word
+arithmetic wrapping
+
+fn enc_write_lane src:bytes edit dst codes paths nodes hash:mutbytes, mode lane channels frames big stride frontier first second scale -> last previous next_step
+  stage(results)
+  if mode == 10
+    last, previous = enc_argo_plane(src, edit dst, lane, big, first, second)?
+    return last, previous, scale
+
+  let start count history older step
+  if mode < 8
+    start, count, history, step = enc_ima_header(src, edit dst, mode, lane, channels, frames, big, first, scale)?
+    older = second
+  else
+    start, count, history, older, step = enc_predictive_header(src, edit dst, mode - 8, lane, channels, frames, big, first, second, scale)?
+  offset = start * stride
+
+  if frontier
+    searched = count
+    kind = 0
+    if mode == 2
+      searched &= 0xfffffffffffffffe
+    if mode == 8
+      kind = 1
+      if channels == 1
+        count >>= 1
+        searched = count
+    if mode == 9
+      kind = 2
+    last, previous, next_step = enc_trellis(src, edit codes, edit paths, edit nodes, edit hash, kind, frontier, big, offset, stride, searched, history, older, step)?
+    # AMV searches whole byte pairs. Its odd tail follows the stock greedy
+    # path with the header predictor and the step found by the search.
+    if searched < count
+      last = history
+      sample = src.u16(big)[offset + searched * stride] ^ 32768
+      code = enc_ima_sample(edit last, edit next_step, mode, sample)?
+      codes[searched] = code
+  else
+    if mode < 8
+      last, next_step = enc_ima_greedy(src, edit codes, mode, big, offset, stride, count, history, step)?
+      previous = older
+    else
+      last, previous, next_step = enc_predictive_greedy(src, edit codes, mode - 8, big, offset, stride, count, history, older, step)?
+
+  if mode < 8
+    enc_ima_pack(codes, edit dst, mode, lane, channels, count)?
+  else
+    enc_predictive_pack(codes, edit dst, mode - 8, lane, channels, count)?

@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg libavcodec/adpcm.c, copyright 2001–2003 the FFmpeg project.
+places: word
+arithmetic wrapping
+
+# Framing 0 is headerless, 1 is Acorn, 2 is EACS, 3 is Magix, 4 is
+# MOFLEX and 5 is Playdate. EACS carries both an allocation and a coded
+# sample count. Some codecs leave an incomplete final group in the packet.
+fn game_ima_packet src:bytes, channels block framing group whole -> allocated samples header count used
+  size = src.len
+  guard 1 <= channels, channels <= 2, size <= 0x3fffffff
+  if framing == 3
+    guard channels == 2
+  if framing in [3, 5] && block
+    size = min(size, block)
+  prefix = 0
+  if framing != 0
+    prefix = channels * 4
+  if framing == 2
+    prefix = 4 + channels * 8
+  guard prefix < size
+  capacity = (size - prefix) << 1 >> (channels - 1)
+  reported = capacity
+  if framing == 2
+    reported = src.u32le[0]
+    guard 0 < reported, reported <= capacity
+  quantum = group
+  if group == 0 || channels == 1
+    quantum = max(2, group)
+  written = reported & (0 - quantum)
+  consumed = prefix + (written * channels >> 1)
+  if whole
+    consumed = size
+  return capacity, reported, prefix, written, consumed
+
+fn game_ima_header src:bytes, channels lane framing -> history index error
+  at = lane * 4
+  if framing == 2
+    # libavcodec stores the 32-bit EACS index in a signed 16-bit field.
+    step = src.u32le[at + 4] & 65535
+    p = sext(src.u32le[at + 4 + channels * 4], 32)
+    if step > 88 return p, step, 1
+    if p > 65536 && p < 0xffffffffffff0000 return p, step, 2
+    return p, step, 0
+  if framing == 4
+    step = src.u16le[at]
+    p = src.u16le[at + 2]
+  else
+    p = src.u16le[at]
+    step = src.u16le[at + 2]
+    if framing != 3
+      step &= 255
+  return sext(p, 16), step, (step > 88)

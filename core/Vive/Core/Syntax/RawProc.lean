@@ -1,6 +1,7 @@
 import Vive.Source.Signature
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
+import Vive.Surface.Syntax
 
 /-! Raw procedure declarations collected before linked names and layouts are resolved. -/
 namespace Vive.Core.Syntax
@@ -65,8 +66,44 @@ where
   make (name symbol : String) (sig : List String) (mode : ForeignMode) : RawProc :=
     { header, name, sig, isPrivate := true, nativeLeaf := some (.external symbol), foreignMode := mode }
 
-def RawProc.ambient (header : Line) (name spelling : String) : Result RawProc := do
-  let some op := AmbientF32.operation? spelling | throw s!"unknown ambient instruction '{spelling}'"
+private def ambientExpr : Vive.Surface.Expr → Result IEEE.Expression
+  | .name t => do
+    let some n := (t.text.drop 1).toNat? | throw "expected a positional floating input such as x0"
+    unless t.text == "x" ++ toString n do throw "expected a positional floating input such as x0"
+    return .input n
+  | .unary t arg => do
+    unless t.text == "-" do throw "expected unary minus"
+    return .neg (← ambientExpr arg)
+  | .binary t l r => do
+    let op : IEEE.Binary ← match t.text with
+      | "+" => pure .add | "-" => pure .sub | "*" => pure .mul | "/" => pure .div
+      | _ => throw "expected floating addition, subtraction, multiplication or division"
+    return .binary op (← ambientExpr l) (← ambientExpr r)
+  | _ => throw "expected an arithmetic expression over positional floating inputs"
+
+private def ambientFormula (source : List String) : Result IEEE.Expression := do
+  let parse := do
+    let e ← Vive.Surface.expression
+    Vive.Surface.expect "<eof>"
+    return e
+  let tokens ← Vive.Surface.lexFrame "<ambient>" (String.intercalate " " source) 1
+  let formula ← ambientExpr (← Vive.Surface.Pass.finish parse {path := "<ambient>",tokens}).1
+  let inputs := formula.inputs
+  let mut used := Array.replicate inputs.length false
+  for i in inputs do
+    if i >= used.size then throw "ambient expression inputs must be numbered consecutively from x0"
+    used := used.set! i true
+  if (used.toList.dropWhile id).contains true then throw "ambient expression inputs must be numbered consecutively from x0"
+  return formula
+
+def RawProc.ambient (header : Line) (name spelling : String) (expr : List String) : Result RawProc := do
+  let op : AmbientOp ← match spelling with
+    | "f32.expr" => do pure (.expression .binary32 (← ambientFormula expr))
+    | "f64.expr" => do pure (.expression .binary64 (← ambientFormula expr))
+    | _ => do
+      let some op := AmbientOp.operation? spelling | throw s!"unknown ambient instruction '{spelling}'"
+      unless expr.isEmpty do throw s!"unexpected operands after '{spelling}'"
+      pure op
   let sig := ["in"] ++ op.signature ++ ["ok", "=", "result", "err", "="]
   return { header, name := ← identifier name, sig, isPrivate := true, nativeLeaf := some (.ambient op) }
 
