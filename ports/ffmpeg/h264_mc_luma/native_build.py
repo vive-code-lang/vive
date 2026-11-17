@@ -11,13 +11,14 @@ sys.path.insert(0, str(HERE.parent / "upstream"))
 from build import CACHE, prepare
 from h264_idct_build import FLAGS
 
-NAMES = ("h264_qpel_predict", "h264_qpel_write")
+NAMES = ("h264_qpel_filter", "h264_qpel_write")
+EXPORTS = (*NAMES, "h264_qpel_predict")
 
 
 def library(link, native, cc, runtime=None, source=None):
     link.mkdir(parents=True, exist_ok=True)
     objects = []
-    for name in NAMES:
+    for name in EXPORTS:
         c = link / (name + ".c")
         with c.open("w") as output:
             subprocess.run([native, "export", source or HERE / "qpel.vive", name, "vive_" + name],
