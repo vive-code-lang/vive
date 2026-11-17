@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MSB-first Exp-Golomb readers from the FFmpeg H.26x parser.
+import reader.vive
+import ../bsf/padded_bits.vive
+
+places: word
+arithmetic wrapping
+
+# The short reader forms its cache from the four bytes at the current byte
+# address, then shifts to the bit position. Its last up to seven bits are zero.
+private fn h26x_short_cache src:bytes pos -> word
+  peek = pos & 0xfffffffffffffff8
+  high = bsf_read_padded(src, edit peek, 32)?
+  return (high << (pos & 7)) & 0xffffffff
+
+private fn h26x_prefix_zeros word -> zeros
+  clz leading word
+  return min(31, leading - 32)
+
+# cap is the maximum reader cursor. An unchecked FFmpeg reader passes the
+# maximum word and a checked reader passes its declared length plus eight.
+fn h26x_ue src:bytes edit pos, cap invalid -> value
+  high = h26x_short_cache(src, pos)?
+  zeros = h26x_prefix_zeros(high)?
+  width = (zeros << 1) + 1
+  pos = min(cap, pos + width)
+  guard zeros <= 12 else invalid_code
+  return (high >> (32 - width)) - 1
+  invalid_code:
+  return invalid
+
+fn h26x_ue_long src:bytes edit pos, cap -> value
+  peek = pos
+  high = bsf_read_padded(src, edit peek, 32)?
+  zeros = h26x_prefix_zeros(high)?
+  pos = min(cap, pos + zeros)
+  raw = ff_read_capped(src, edit pos, cap, zeros + 1)?
+  return (raw - 1) & 0xffffffff
+
+fn h26x_se src:bytes edit pos, cap -> value
+  high = h26x_short_cache(src, pos)?
+  zeros = h26x_prefix_zeros(high)?
+  if zeros <= 4
+    width = (zeros << 1) + 1
+    encoded = high >> (32 - width)
+    pos = min(cap, pos + width)
+    goto sign
+  # FFmpeg refreshes its four-byte cache after the zero prefix. This also
+  # determines the signed result on long or truncated malformed codewords.
+  pos = min(cap, pos + zeros)
+  tail = h26x_short_cache(src, pos)?
+  encoded = tail >> (31 - zeros)
+  pos = min(cap, pos + zeros + 1)
+  sign:
+  magnitude = encoded >> 1
+  if (encoded & 1) != 0
+    return 0 - magnitude
+  return magnitude
