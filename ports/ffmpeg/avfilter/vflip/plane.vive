@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavfilter/vf_vflip.c, Copyright (c) 2007 Bobby Bingham.
+import ../../../../core/std/byte_copy.vive
+
+# A nonzero kind is also the number of bytes per Bayer sample.
+fn vflip_kind(flags bayer_flag component_step:word) -> kind:word
+  let selected:word
+  selected = flags & bayer_flag
+  guard selected == 0 -> ordinary, bayer
+  ordinary:
+  kind = 0
+  return
+  bayer:
+  guard 1 < component_step -> wide, narrow
+  wide:
+  kind = 2
+  return
+  narrow:
+  kind = 1
+  return
+
+# The last row of a chroma plane has index (h-1) >> log2_chroma_h.
+# low and high are inclusive backing bounds. Opaque hardware planes use
+# their address range only. No memory behind an ordinary plane is read.
+fn vflip_view(index h vsub origin stride low high:word) -> flipped:word, pitch:word
+  let last step room delta:word
+  guard 0 < h else invalid
+  guard h <= 0x7fffffff else invalid
+  guard low <= origin else invalid
+  guard origin <= high else invalid
+  guard stride == 0 -> stationary, rows
+  stationary:
+  flipped = origin
+  pitch = 0
+  return
+  rows:
+  last = h -% 1
+  guard index == 1 -> chroma, second
+  second:
+  guard index == 2 -> chroma, distance
+  chroma:
+  guard vsub < 64 else invalid
+  shr(last, last, vsub)
+  distance:
+  guard stride <= 0x7fffffff -> forward, backward
+  forward:
+  room = high -% origin
+  delta = last *% stride
+  guard delta <= room else invalid
+  flipped = origin +% delta
+  pitch = 0 -% stride
+  return
+  backward:
+  step = 0 -% stride
+  guard step <= 0x7fffffff else invalid
+  room = origin -% low
+  delta = last *% step
+  guard delta <= room else invalid
+  flipped = origin -% delta
+  pitch = step
+  return
+  invalid:
+  fail
+
+private fn vflip_row(src:bytes, dst:mutbytes, origin stride out pitch row to width:word)
+  let a b written:word
+  a = row *% stride
+  a = origin +% a
+  b = to *% pitch
+  b = out +% b
+  invoke byte_copy(src[a,width], dst[b,width], written) ?
+  return
+
+# Bayer colors alternate every two rows. Reverse the pairs but keep the
+# two members of each pair in their original order.
+fn vflip_bayer(edit src:bytes, edit dst:mutbytes, edit origin stride out pitch width:word, h:word) -> rows_done:word
+  let row to second other odd:word
+  odd = h & 1
+  guard odd == 0 else invalid
+  row = 0
+  next:
+  guard row < h -> pair, done
+  pair:
+  to = h -% row
+  to = to -% 2
+  invoke vflip_row(src, dst, origin, stride, out, pitch, row, to, width) ?
+  second = row +% 1
+  other = to +% 1
+  invoke vflip_row(src, dst, origin, stride, out, pitch, second, other, width) ?
+  row = row +% 2
+  goto next
+  done:
+  rows_done = row
+  return
+  invalid:
+  fail

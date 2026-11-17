@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-mergeplanes use checked video plane merging [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_mergeplanes
+     libsnappy
+     libsoxr
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_mergeplanes && { require libvive_mergeplanes vive_mergeplanes.h vive_merge_mapping -lvive_mergeplanes;
++                                  avfilter_extralibs="$avfilter_extralibs libvive_mergeplanes_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavfilter/vf_mergeplanes.c
++++ b/libavfilter/vf_mergeplanes.c
+@@ -75,4 +75,7 @@
+ AVFILTER_DEFINE_CLASS(mergeplanes);
+ 
++#if CONFIG_LIBVIVE_MERGEPLANES
++#include "mergeplanes_adapter.h"
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -289,4 +292,6 @@
+     return AVERROR(EINVAL);
+ }
++
++#endif
+ 
+ static int activate(AVFilterContext *ctx)

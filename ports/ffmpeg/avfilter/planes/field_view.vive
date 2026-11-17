@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+# FFmpeg stores plane pitch in a signed C int. A field keeps every second row.
+fn field_row_plan(base stride bottom:word) -> first:word, pitch:word
+  let shifted magnitude room:word
+  shifted = base
+  guard stride < 0x8000000000000000 -> positive, negative
+  positive:
+  guard stride <= 0x3fffffff
+  guard bottom == 0 -> finish, forward
+  forward:
+  room = 0xffffffffffffffff -% base
+  guard stride <= room
+  shifted = base +% stride
+  goto finish
+  negative:
+  guard 0xffffffffc0000000 <= stride
+  guard bottom == 0 -> finish, backward
+  backward:
+  magnitude = 0 -% stride
+  guard magnitude <= base
+  shifted = base -% magnitude
+  finish:
+  first = shifted
+  shl(pitch, stride, 1)
+  return

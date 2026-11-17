@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-split use checked audio and video split filters [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_split
+     libsnappy
+     libsoxr
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_split     && { require libvive_split vive_split.h vive_split_eof -lvive_split;
++                             avfilter_extralibs="$avfilter_extralibs libvive_split_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavfilter/split.c
++++ b/libavfilter/split.c
+@@ -41,4 +41,7 @@
+ } SplitContext;
+ 
++#if CONFIG_LIBVIVE_SPLIT
++#include "split_adapter.h"
++#else
+ static av_cold int split_init(AVFilterContext *ctx)
+ {
+@@ -116,4 +119,6 @@
+ }
+ 
++#endif
++
+ #define OFFSET(x) offsetof(SplitContext, x)
+ #define FLAGS (AV_OPT_FLAG_AUDIO_PARAM | AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_FILTERING_PARAM)

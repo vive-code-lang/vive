@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavfilter/vf_setparams.c, Copyright (c) 2012 Stefano Sabatini.
+
+
+# The smaller registrations expose only one option. All other parameters
+# default to automatic even though the common private context starts zeroed.
+fn setparams_init(fieldonly mode range:word) -> field:word, color:word, other:word
+  other = 0xffffffffffffffff
+  guard fieldonly == 0 -> setrange, setfield
+  setrange:
+  field = other
+  color = range
+  return
+  setfield:
+  field = mode
+  color = other
+  return
+
+# Bit positions follow the upstream query order: colorspace, range, alpha.
+fn setparams_query(space range alpha:word) -> mask:word
+  mask = 0
+  guard space < 0x8000000000000000 -> space_out, range_test
+  space_out:
+  mask = mask +% 1
+  range_test:
+  guard range < 0x8000000000000000 -> range_out, alpha_test
+  range_out:
+  mask = mask +% 2
+  alpha_test:
+  guard alpha < 0x8000000000000000 -> alpha_out, done
+  alpha_out:
+  mask = mask +% 4
+  done:
+  return
+
+private fn setparams_value(requested original:word) -> result:word
+  guard requested < 0x8000000000000000 -> override, preserve
+  override:
+  result = requested
+  return
+  preserve:
+  result = original
+  return
+
+private fn setparams_flag(flags bit enable:word) -> out:word
+  let inverse:word
+  inverse = bit ^ 0xffffffffffffffff
+  out = flags & inverse
+  guard enable == 0 -> done, setbit
+  setbit:
+  out = out ^ bit
+  done:
+  return
+
+fn setparams_frame(edit mode flags interlace topfirst orng rng opri pri otrc trc ospc spc oloc loc oalpha alpha:word) -> newflags:word, newrange:word, newpri:word, newtrc:word, newspc:word, newloc:word, newalpha:word
+  let ordered zero one f r p t s l a:word
+  zero = 0
+  one = 1
+  guard mode == 2 -> progressive, field
+  progressive:
+  invoke setparams_flag(flags, interlace, zero, f) ?
+  goto color
+  field:
+  guard mode == 0xffffffffffffffff -> keep, interlaced
+  keep:
+  f = flags
+  goto color
+  interlaced:
+  invoke setparams_flag(flags, interlace, one, ordered) ?
+  invoke setparams_flag(ordered, topfirst, mode, f) ?
+  color:
+  invoke setparams_value(orng, rng, r) ?
+  invoke setparams_value(opri, pri, p) ?
+  invoke setparams_value(otrc, trc, t) ?
+  invoke setparams_value(ospc, spc, s) ?
+  invoke setparams_value(oloc, loc, l) ?
+  invoke setparams_value(oalpha, alpha, a) ?
+  newflags = f
+  newrange = r
+  newpri = p
+  newtrc = t
+  newspc = s
+  newloc = l
+  newalpha = a
+  return

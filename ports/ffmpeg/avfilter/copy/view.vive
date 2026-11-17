@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Validate the real AVFrame plane used by FFmpeg's generic pixel copy.
+import ../../../../core/std/strided_range.vive
+
+fn video_copy_span(edit offset capacity bytes rows stride:word) -> valid:word
+  let magnitude one zero:word
+  guard rows == 0 -> empty, geometry
+  geometry:
+  guard bytes == 0 -> palette, image
+  # The palette is one contiguous block; its FFmpeg linesize is zero.
+  palette:
+  one = 1
+  zero = 0
+  invoke byte_rows_within(offset, capacity, rows, one, zero, valid) ?
+  return
+  image:
+  guard stride < 0x8000000000000000 -> forward, backward
+  forward:
+  magnitude = stride
+  goto pitch
+  backward:
+  magnitude = 0 -% stride
+  pitch:
+  guard bytes <= magnitude else invalid
+  invoke byte_rows_within(offset, capacity, bytes, rows, stride, valid) ?
+  return
+  empty:
+  valid = 1
+  return
+  invalid:
+  valid = 0
+  return
