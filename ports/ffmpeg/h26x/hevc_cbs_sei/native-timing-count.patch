@@ -1,0 +1,9 @@
+--- a/libavcodec/cbs_h265_syntax_template.c
++++ b/libavcodec/cbs_h265_syntax_template.c
+@@ -1991,5 +1991,5 @@
+             hrd->sub_pic_cpb_params_in_pic_timing_sei_flag) {
+             // Each decoding unit must contain at least one slice segment.
+-            ue(num_decoding_units_minus1, 0, HEVC_MAX_SLICE_SEGMENTS);
++            ue(num_decoding_units_minus1, 0, HEVC_MAX_SLICE_SEGMENTS - 1);
+             flag(du_common_cpb_removal_delay_flag);
+ 

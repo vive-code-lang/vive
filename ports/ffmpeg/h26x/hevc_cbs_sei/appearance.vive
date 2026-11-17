@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import state.vive
+places: word
+arithmetic wrapping
+
+fn hsei_pan_scan job
+  skip_pan_scan_rect_id job ?
+  cancel = pan_scan_rect_cancel_flag(job)?
+  if cancel == 0
+    last = pan_scan_cnt_minus1(job)?
+    i = 0
+    while i <= last
+      skip_pan_scan_rect_left_offset job i ?
+      skip_pan_scan_rect_right_offset job i ?
+      skip_pan_scan_rect_top_offset job i ?
+      skip_pan_scan_rect_bottom_offset job i ?
+      i += 1
+    skip_pan_scan_rect_persistence_flag job ?
+
+fn hsei_recovery job
+  skip_recovery_poc_cnt job ?
+  skip_exact_match_flag job ?
+  skip_broken_link_flag job ?
+
+fn hsei_orientation job
+  cancel = display_orientation_cancel_flag(job)?
+  if cancel == 0
+    skip_hor_flip job ?
+    skip_ver_flip job ?
+    skip_anticlockwise_rotation job ?
+    skip_display_orientation_persistence_flag job ?
+
+fn hsei_alpha job
+  cancel = alpha_channel_cancel_flag(job)?
+  if cancel
+    infer_alpha_channel_use_idc job 2 ?
+    infer_alpha_channel_incr_flag job 0 ?
+    infer_alpha_channel_clip_flag job 0 ?
+    return
+  skip_alpha_channel_use_idc job ?
+  depth = alpha_channel_bit_depth_minus8(job)?
+  width = depth + 9
+  skip_alpha_transparent_value job width ?
+  skip_alpha_opaque_value job width ?
+  skip_alpha_channel_incr_flag job ?
+  clip = alpha_channel_clip_flag(job)?
+  if clip
+    skip_alpha_channel_clip_type_flag job ?
+
+private fn grain_colour job -> luma_minus8 chroma_minus8
+  separate = separate_colour_description_present_flag(job)?
+  if separate
+    luma = film_grain_bit_depth_luma_minus8(job)?
+    chroma = film_grain_bit_depth_chroma_minus8(job)?
+    skip_film_grain_full_range_flag job ?
+    skip_film_grain_colour_primaries job ?
+    skip_film_grain_transfer_characteristics job ?
+    skip_film_grain_matrix_coeffs job ?
+  else
+    require_active_sps job 4 ?
+    luma, chroma, full, primary, transfer, matrix = colour_info(job)?
+    infer_film_grain_bit_depth_luma_minus8 job luma ?
+    infer_film_grain_bit_depth_chroma_minus8 job chroma ?
+    infer_film_grain_full_range_flag job full ?
+    infer_film_grain_colour_primaries job primary ?
+    infer_film_grain_transfer_characteristics job transfer ?
+    infer_film_grain_matrix_coeffs job matrix ?
+  return luma, chroma
+
+private fn grain_component job c depth model
+  intervals = num_intensity_intervals_minus1(job, c)?
+  values = num_model_values_minus1(job, c)?
+  half = 1 << (depth - 1)
+  low = 0 - model * half
+  high = (1 << depth) - 1 + low
+  i = 0
+  while i <= intervals
+    pair = c | (i << 16)
+    skip_intensity_interval_lower_bound job pair ?
+    skip_intensity_interval_upper_bound job pair ?
+    j = 0
+    while j <= values
+      indices = pair | (j << 32)
+      skip_comp_model_value job indices low high ?
+      j += 1
+    i += 1
+
+fn hsei_film_grain job
+  cancel = film_grain_characteristics_cancel_flag(job)?
+  if cancel
+    return
+  model = film_grain_model_id(job)?
+  luma, chroma = grain_colour(job)?
+  skip_blending_mode_id job ?
+  skip_log2_scale_factor job ?
+  i = 0
+  while i < 3
+    skip_comp_model_present_flag job i ?
+    i += 1
+  c = 0
+  while c < 3
+    present = stored_comp_model_present_flag(job, c)?
+    if present
+      depth = 8 + (if c == 0 then luma else chroma)
+      grain_component job c depth model ?
+    c += 1
+  skip_film_grain_characteristics_persistence_flag job ?
