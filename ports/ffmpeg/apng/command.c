@@ -3,6 +3,7 @@
 #include "command.h"
 #include "apng.h"
 #include "../media.h"
+#include "../standalone/input.h"
 #include "../png_output.h"
 #include "../png_file.h"
 #include "../swscale/image_buffer.h"
@@ -57,11 +58,7 @@ static bool extension(const char *s) {
 
 static bool probe_file(const char *path) {
     if (!path) return false;
-    if (stdin_path(path)) {
-        int ch = fgetc(stdin);
-        if (ch != EOF) ungetc(ch,stdin);
-        return ch == 0x89;
-    }
+    if (stdin_path(path)) return ff_cli_peek_stdin() == 0x89;
     struct stat st;
     if (stat(path,&st) || !S_ISREG(st.st_mode)) return false;
     struct Input in = {.file=fopen(path,"rb")};

@@ -23,6 +23,8 @@ struct ViveMediaInput {
     bool input_claimed;
     bool output_open;
     struct ViveFileIdentity output;
+    AVIOContext *replay, *replay_source;
+    int prefix;
 };
 
 int vive_open_media_input(AVFormatContext **ctx, struct ViveMediaInput *input,

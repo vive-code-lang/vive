@@ -282,6 +282,7 @@ def build_native_probe(libraries, host_source, app, sanitize, probe, exe, cc=Non
                                             "recode/parallel.c", "recode/pipe_reader.c", "media_io.c")]
     checked = [app.parent / f"{entry}.o" for entry in
                ("transcode", "encode_mpeg4", "range_luma", "range_chroma", "hflip_row", "parallel_decode", "parallel_encode")]
+    checked += list(app.parent.glob("libvive_media_io.a"))
     link = client_link(libraries)
     if cc:
         link[0] = cc
