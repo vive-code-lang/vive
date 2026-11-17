@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 explicitly coded motion vectors, from FFmpeg.
+import ../vvc_mvs/field.vive
+places: word
+arithmetic wrapping
+
+extern c greater_zero job -> yes = ff_vci_abs0
+extern c greater_one job -> yes = ff_vci_abs1
+extern c remainder job -> extension = ff_vci_abs_more
+extern c sign_bit job -> neg = ff_vci_sign
+extern c features job -> b_slice affine six_params symmetric zero_l1 amvr affine_amvr bcw = ff_vci_features
+extern c syntax_state job -> affine sym = ff_vci_syntax_state
+extern c reference_config job list -> active symmetric = ff_vci_ref_config
+extern c ibc_limit job -> count = ff_vci_ibc_limit
+extern c read_pred job b_slice -> flag = ff_vci_pred_flag
+extern c set_pred job value = ff_vci_set_pred
+extern c read_affine job -> yes = ff_vci_affine_flag
+extern c set_affine job value = ff_vci_set_affine
+extern c model_type job -> value = ff_vci_affine_type
+extern c set_model job value = ff_vci_set_model
+extern c read_sym job -> yes = ff_vci_sym_flag
+extern c set_sym job value = ff_vci_set_sym
+extern c read_ref job count -> index = ff_vci_ref_idx
+extern c set_reference job list index = ff_vci_set_reference
+extern c read_predictor job -> flag = ff_vci_mvp_flag
+extern c read_amvr job affine mode enable -> shift = ff_vci_amvr
+extern c set_halfpel job value = ff_vci_halfpel
+extern c picture_weight_source job -> value = ff_vci_pic_weights
+extern c weight_flag job source list group -> value = ff_vci_weight
+extern c no_backward job -> yes = ff_vci_no_backward
+extern c read_bcw job no_backward_pred -> weight = ff_vci_bcw
+extern c set_bcw job value = ff_vci_set_bcw
+extern c prediction job flag0 flag1 shift = ff_vci_predict
+extern c affine_prediction job flag0 flag1 shift = ff_vci_predict_affine
+extern c get_mv job list cp -> x y = ff_vci_get_mv
+extern c put_mv job list cp x y = ff_vci_put_mv
+extern c ibc_prediction job flag shift -> status = ff_vci_predict_ibc
+extern c subblocks job columns rows = ff_vci_subblocks
+extern c store_vectors job = ff_vci_store_motion
+extern c store_subblocks job = ff_vci_store_subblocks
+
+# CABAC codes both greater-zero flags and then both greater-one flags before
+# interleaving each axis's remaining magnitude and sign.
+private fn signed_component job magnitude -> value
+  if magnitude == 0 return 0
+  n = magnitude
+  if n == 2
+    n += remainder(job)?
+  sign = sign_bit(job)?
+  return if sign != 0 then 0 - n else n
+
+private fn read_difference job -> x y
+  ax = greater_zero(job)?
+  ay = greater_zero(job)?
+  if ax != 0
+    ax += greater_one(job)?
+  if ay != 0
+    ay += greater_one(job)?
+  vx = signed_component(job, ax)?
+  vy = signed_component(job, ay)?
+  return vx, vy
+
+private fn differences job edit dst:mutbytes list count symmetric force_zero big -> nonzero
+  first = list * 24
+  if list == 1 && force_zero != 0
+    for cp in 0..count
+      dst.u64le[first + cp * 8] = 0
+    return 0
+  x0 = 0
+  y0 = 0
+  if list == 1 && symmetric != 0
+    px, py = vvc_mv_vector(dst, 0, 0, big)?
+    x0 = 0 - px
+    y0 = 0 - py
+  else
+    x0, y0 = read_difference(job)?
+  vvc_mv_put_vector(edit dst, first, 0, x0, y0, big)?
+  any = (x0 | y0) != 0
+  for cp in 1..count
+    x, y = read_difference(job)?
+    dx = x0 + x
+    dy = y0 + y
+    vvc_mv_put_vector(edit dst, first + cp * 8, 0, dx, dy, big)?
+    any |= (dx | dy) != 0
+  return any
+
+private fn ibc job mode amvr -> status
+  set_pred(job, 5)?
+  subblocks(job, 1, 1)?
+  x, y = read_difference(job)?
+  put_mv(job, 0, 0, x, y)?
+  flag = 0
+  if ibc_limit(job)? > 1
+    flag = read_predictor(job)?
+  shift = 4
+  if amvr != 0 && (x | y) != 0
+    affine, _ = syntax_state(job)?
+    shift = read_amvr(job, affine, mode, 1)?
+  return ibc_prediction(job, flag, shift)?
+
+private fn weight job enabled pred width height -> bcw
+  if enabled == 0 || pred != 3 || width * height < 256 return 0
+  source = picture_weight_source(job)?
+  for list in 0..2
+    for group in 0..2
+      if weight_flag(job, source, list, group)? != 0 return 0
+  backward = no_backward(job)?
+  return read_bcw(job, backward)?
+
+fn vci_coded_data job:word edit scratch:mutbytes mode width height big -> status
+  b_slice, allow_affine, six, allow_symmetric, zero_l1, amvr, affine_amvr, bcw_enabled = features(job)?
+  if mode == 4
+    rc = ibc(job, mode, amvr)?
+    if rc != 0 return rc
+    store_vectors(job)?
+    return 0
+  pred = read_pred(job, b_slice)?
+  set_pred(job, pred)?
+  aff, sym = syntax_state(job)?
+  kind = 0
+  if allow_affine != 0 && width >= 16 && height >= 16
+    aff = read_affine(job)?
+    set_affine(job, aff)?
+    if six != 0 && aff != 0
+      kind = model_type(job)?
+  model = aff + kind
+  set_model(job, model)?
+  count = model + 1
+  if allow_symmetric != 0 && zero_l1 == 0 && pred == 3 && aff == 0
+    _, a = reference_config(job, 0)?
+    _, b = reference_config(job, 1)?
+    if ((a | b) >> 63) == 0
+      sym = read_sym(job)?
+      set_sym(job, sym)?
+  flags = 0
+  any = 0
+  for list in 0..2
+    opposite = 2 - list
+    if pred != opposite
+      active, sym_ref = reference_config(job, list)?
+      index = 0
+      if active > 1 && sym == 0
+        index = read_ref(job, active)?
+      else if sym != 0
+        index = sym_ref
+      set_reference(job, list, index)?
+      any |= differences(job, edit scratch, list, count, sym, zero_l1 != 0 && pred == 3, big)?
+      flags |= read_predictor(job)? << list
+  precision = if model == 0 then amvr else affine_amvr
+  shift = read_amvr(job, aff, mode, precision & any)?
+  set_halfpel(job, shift == 3)?
+  bcw = weight(job, bcw_enabled, pred, width, height)?
+  set_bcw(job, bcw)?
+  if model != 0
+    affine_prediction(job, flags & 1, flags >> 1, shift)?
+  else
+    prediction(job, flags & 1, flags >> 1, shift)?
+  for list in 0..2
+    if (pred & (1 << list)) != 0
+      for cp in 0..count
+        x, y = get_mv(job, list, cp)?
+        dx, dy = vvc_mv_vector(scratch, (list * 3 + cp) * 8, 0, big)?
+        put_mv(job, list, cp, x + (dx << shift), y + (dy << shift))?
+  if model != 0
+    store_subblocks(job)?
+  else
+    store_vectors(job)?
+  return 0

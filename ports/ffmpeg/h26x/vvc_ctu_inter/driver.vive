@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 inter-coded coding units, from FFmpeg, Copyright 2021 Nuo Mi.
+import merge.vive
+import coded.vive
+import ../../../../core/std/strided_copy.vive
+places: word
+arithmetic wrapping
+
+extern c shape job -> mode skip w h = ff_vci_shape
+extern c read_general_merge job -> value = ff_vci_read_general
+extern c set_general_merge job value = ff_vci_set_general
+extern c kinds job -> gpm affine subblock = ff_vci_kinds
+extern c refine_state job -> pred poc ciip bcw model sym mmvd dmvr forbid_bdof forbid_dmvr picture_weights = ff_vci_refine_state
+extern c ref_meta job list -> poc longterm scaled = ff_vci_ref
+extern c has_weight job from_picture list group -> yes = ff_vci_weight
+extern c set_refinement job dmvr bdof = ff_vci_set_refine
+extern c set_subblocks job columns rows = ff_vci_subblocks
+extern c update_history job = ff_vci_history
+extern c dmvr_enabled job -> yes = ff_vci_dmvr
+extern c fill_intra job pred_flag = ff_vci_fill_intra
+extern c copy_grid job = ff_vci_copy_grid
+
+private fn equal_distance job poc source -> yes
+  before, long0, scaled0 = ref_meta(job, 0)?
+  after, long1, scaled1 = ref_meta(job, 1)?
+  if long0 != 0 || long1 != 0 || scaled0 != 0 || scaled1 != 0 return 0
+  if (poc - before) != (after - poc) return 0
+  for list in 0..2
+    for group in 0..2
+      if has_weight(job, source, list, group)? != 0 return 0
+  return 1
+
+# Optical flow and decoder-side refinement share the same biprediction
+# eligibility rule. Their slice and prediction-mode gates differ.
+private fn refine job width height general
+  pred, poc, ciip, bcw, model, sym, mmvd, previous_dmvr, forbid_bdof, forbid_dmvr, weights = refine_state(job)?
+  dmvr = previous_dmvr
+  bdof = 0
+  if pred == 3 && ciip == 0 && bcw == 0 && width >= 8 && height >= 8 && width * height >= 128
+    if equal_distance(job, poc, weights)? != 0
+      bdof = forbid_bdof == 0 && model == 0 && sym == 0
+      if forbid_dmvr == 0 && general != 0 && mmvd == 0
+        dmvr = 1
+  set_refinement(job, dmvr, bdof)?
+  if dmvr != 0 || bdof != 0
+    set_subblocks(job, max(1, width >> 4), max(1, height >> 4))?
+
+fn vvc_ctu_inter_data job:word edit scratch:mutbytes big -> result
+  mode, skip, w, h = shape(job)?
+  general = 1
+  if skip == 0
+    general = read_general_merge(job)?
+  set_general_merge(job, general)?
+  rc = 0
+  if general != 0
+    rc = vci_merge_data(job, w, h, mode, skip)?
+  else
+    rc = vci_coded_data(job, edit scratch, mode, w, h, big)?
+  if rc != 0 return rc
+  if mode == 4
+    update_history(job)?
+  else
+    gpm, affine, subblock = kinds(job)?
+    if gpm == 0 && affine == 0 && subblock == 0
+      refine(job, w, h, general)?
+      update_history(job)?
+  if dmvr_enabled(job)? == 0
+    if mode == 4 || mode == 3
+      pred = if mode == 4 then 5 else 8
+      fill_intra(job, pred)?
+    else
+      copy_grid(job)?
+  return 0
+
+fn vvc_ctu_inter_copy src:bytes edit dst:mutbytes x y w h stride
+  from = ((y >> 2) * stride + (x >> 2)) * 24
+  rows = ((y + h) >> 2) - (y >> 2)
+  pitch = stride * 24
+  byte_blit_rows(src, edit dst, from, pitch, from, pitch, (w >> 2) * 24, rows)?
