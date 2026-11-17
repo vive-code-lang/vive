@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg silence removal, Heikki Leinonen, Chris Bagwell, Donnie Smith and Paul B Mahol.
+import detectors.vive
+import ../../../../core/std/ambient_f32.vive
+
+places: word
+places src:bytes
+places dst history windows queue cache cursors:mutbytes
+arithmetic wrapping
+
+# State words are local to one phase: queue position, window position,
+# window fill, periods found, qualifying samples, retained silence, and
+# whether stop detection has yet seen a non-silent sample.
+fn remove_stage src dst history windows queue cache cursors, samples channels width big stop restart periods duration keep mode detection threshold disabled -> produced
+  let raw
+  bytes = width * channels
+  capacity = queue.len / bytes
+  window = windows.len / bytes
+  cache_size = cache.len / channels
+  qpos = history.u64le[0]?
+  wpos = history.u64le[8]?
+  fill = history.u64le[16]?
+  found = history.u64le[24]?
+  ticks = history.u64le[32]?
+  held = history.u64le[40]?
+  sounded = history.u64le[48]?
+  active = threshold
+  if width == 4
+    let wide:f64, narrow:f32
+    fp.from_bits wide threshold
+    ambient_f32_from_f64 wide narrow ?
+    active = narrow.bits
+  output = 0
+  for frame in 0..samples
+    q = qpos
+    w = wpos
+    qpos += 1
+    if qpos == capacity
+      qpos = 0
+    wpos += 1
+    if wpos == window
+      wpos = 0
+    fill = min(fill + 1, window)
+    n = fill
+    if detection >= 2 && detection <= 4
+      n = window
+    met = mode
+    for ch in 0..channels
+      at = frame * bytes + ch * width
+      if src.len
+        raw = sr_word(src, at, width, big)?
+      else
+        raw = sr_word(dst, at, width, big)?
+      position = q * bytes + ch * width
+      sr_put queue position width big raw ?
+      if stop || found != 0xffffffffffffffff
+        window_at = w * bytes + ch * width
+        old = sr_word(windows, window_at, width, big)?
+        sr_put windows window_at width big raw ?
+        cp = ch * 16
+        front = cursors.u64le[cp]?
+        back = cursors.u64le[cp + 8]?
+        measure, f, b = remove_stat(cache, ch * cache_size, width, big, detection, raw, old, n, front, back)?
+        cursors.u64le[cp] = f
+        cursors.u64le[cp + 8] = b
+        if stop
+          hit = sr_le(width, measure, active)?
+        else
+          hit = sr_gt(width, measure, active)?
+        if mode
+          met &= hit
+        else
+          met |= hit
+      drop raw
+    emit = 0
+    if !stop
+      if found != 0xffffffffffffffff
+        held = min(held + 1, keep)
+        ticks += met
+        if ticks > duration
+          found += 1
+          if found >= periods
+            if !disabled
+              flush_queue dst queue qpos capacity bytes held output ?
+              output += held
+            held = 0
+            found = 0xffffffffffffffff
+          ticks = 0
+      if found == 0xffffffffffffffff || disabled
+        emit = 1
+    else
+      if !met
+        sounded = 1
+        if restart
+          found = 0
+      if found != 0xffffffffffffffff || disabled
+        if sounded
+          ticks = (ticks + met) * met
+      else
+        if held
+          emit = 1
+          held -= 1
+      if ticks > duration
+        found += 1
+        if found >= periods
+          found = 0xffffffffffffffff
+          held = keep
+        ticks = 0
+      if found != 0xffffffffffffffff || disabled
+        emit += 1
+    for i in 0..emit
+      to = output * bytes
+      from = q * bytes
+      copy_sample dst queue to from bytes ?
+      output += 1
+  history.u64le[0] = qpos
+  history.u64le[8] = wpos
+  history.u64le[16] = fill
+  history.u64le[24] = found
+  history.u64le[32] = ticks
+  history.u64le[40] = held
+  history.u64le[48] = sounded
+  return output
+
+private fn copy_sample dst, source:bytes, to from bytes
+  for offset in 0..bytes
+    dst[to + offset] = source[from + offset]?
+
+# Flush backwards from FFmpeg's next queue position. This retains the same
+# initial padding and wrap order when the requested silence exceeds history.
+private fn flush_queue dst queue q capacity bytes count output
+  source_pos = q
+  remaining = count
+  while remaining
+    remaining -= 1
+    to = (output + remaining) * bytes
+    from = source_pos * bytes
+    copy_sample dst queue to from bytes ?
+    if !source_pos
+      source_pos = capacity
+    source_pos -= 1
