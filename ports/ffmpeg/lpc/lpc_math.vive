@@ -81,14 +81,14 @@ fn lpc_quant_integer a -> result
 
 # Keep the original pivot expression under the configured C floating policy.
 # A target may speculate the square root of a discarded negative pivot.
-private ambient host_pivot f64.native_expr sqrt(select(x0 < bits(0x3f50624dd2f1a9fc), bits(0x3ff0000000000000), x0))
+private ambient host_pivot f64.native_expr sqrt(select(x0 < x1, bits(0x3ff0000000000000), x0))
 
-fn lpc_sqrt_pivot raw -> out
-  let x result:f64
+fn lpc_sqrt_pivot raw limit -> out
+  let x threshold result:f64
   fp.from_bits x raw
-  invoke host_pivot x result ?
+  fp.from_bits threshold limit
+  invoke host_pivot x threshold result ?
   out = result.bits
-
 
 # Keep each scalar C expression intact so the native compiler can choose
 # the same contraction and sign placement under the caller's rounding mode.
