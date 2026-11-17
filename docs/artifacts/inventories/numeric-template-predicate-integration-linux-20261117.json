@@ -1,0 +1,19 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "PROVENANCE.json", "bytes": 752, "mode": "0644", "sha256": "b8fead57580192a592fc5f00178809f4ad7ddc553a769c43ea5d79479c50f36c"},
+    {"path": "RAW-SNAPSHOT.json", "bytes": 4936, "mode": "0644", "sha256": "73bfe17076eff6920c05240c74fc4d7bcac1bf410c5e8453a1faec9f17263bf6"},
+    {"path": "RETENTION-CORRECTION.json", "bytes": 574, "mode": "0644", "sha256": "6d47100d6b26aea8e139c1f0e07d64d109d0a2a8f0e35abcd09f46ba3d6759d5"},
+    {"path": "SANITIZATION.json", "bytes": 359, "mode": "0644", "sha256": "2cfb4b3074073875e5f37447f811baaccd2adb2730d85eab99a78c13ec5ac137"},
+    {"path": "SOURCE-SNAPSHOT.json", "bytes": 14897, "mode": "0644", "sha256": "04d1a0d6b696d2fa9c062ca138931d0d5525a8b46c502572a5fbda2cae815e92"},
+    {"path": "first-prepare-failure.exit", "bytes": 2, "mode": "0644", "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"},
+    {"path": "first-prepare-failure.log", "bytes": 1836, "mode": "0644", "sha256": "db26c51bc4aee8e93d8c790cf380bdf9613f296a4365a687a132f7eb0cbefcfb"},
+    {"path": "first-saved-reader-failure.exit", "bytes": 2, "mode": "0644", "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"},
+    {"path": "first-saved-reader-failure.log", "bytes": 844, "mode": "0644", "sha256": "633c412d35dd274ca51cbe70ffbab0c2515c60b7a1e47697592f7824b7f49807"},
+    {"path": "raw-captures.tar.gz", "bytes": 6015, "mode": "0644", "sha256": "e83ff89931b58eebd2855b713f300dad694ec0fc34fc8e06fe82ee82373cbdfa"},
+    {"path": "review_saved.py", "bytes": 4061, "mode": "0644", "sha256": "47b302a47913bb26dac2d0fbd907eb7c3d92c81f12f256478dd020e7d02127ba"},
+    {"path": "source-snapshot.tar.gz", "bytes": 53622, "mode": "0644", "sha256": "9fab358cb97ea33edac1825fb827230b5f92168e9dee245292e90b84d14ec588"}
+  ]
+}
