@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Resolve Android content URLs and adopt their ParcelFileDescriptor.
+places: word
+arithmetic wrapping
+
+extern c environment job = ff_vive_android_env
+extern c bindings job -> status = ff_vive_android_bindings
+extern c application job = ff_vive_android_application
+extern c strings job field mode = ff_vive_android_string
+extern c method job part -> status = ff_vive_android_method
+extern c descriptor job -> present = ff_vive_android_descriptor
+extern c detach job -> status fd = ff_vive_android_detach
+extern c stat_fd job fd -> status seekable = ff_vive_android_stat
+extern c close_fd fd = ff_vive_android_close
+extern c publish job fd seekable = ff_vive_android_publish
+extern c cleanup job = ff_vive_android_release
+extern c note job event = ff_vive_android_notice
+
+fn url_android_mode flags read_flag write_flag -> mode
+  if (flags & write_flag) == 0 return 0
+  if (flags & read_flag) == 0 return 1
+  return 2
+
+fn url_android_open job mode invalid external -> status
+  environment job else no_vm
+  ret = bindings(job)?
+  if ret >> 63 != 0
+    note job 0 ?
+    return ret
+  ret = external
+  application job else no_context
+  strings job 0 mode else done
+  strings job 1 mode else done
+  static for step in [0,1,2]
+    ret = method(job, step)?
+    if ret >> 63 != 0
+      goto done
+  if descriptor(job)? == 0
+    note job 2 ?
+    ret = external
+    goto done
+  ret, fd = detach(job)?
+  if ret >> 63 != 0
+    goto done
+  ret, seekable = stat_fd(job, fd)?
+  if ret >> 63 != 0
+    close_fd fd ?
+    goto done
+  publish job fd seekable ?
+  done:
+  cleanup job ?
+  return ret
+  no_context:
+  note job 1 ?
+  goto done
+  no_vm:
+  return invalid
