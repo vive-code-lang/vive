@@ -21,16 +21,23 @@
  enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
 --- a/libavcodec/mpegaudiodec_template.c
 +++ b/libavcodec/mpegaudiodec_template.c
-@@ -393,4 +393,8 @@
+@@ -392,6 +392,14 @@
+     }
      return 0;
  }
 +
 +#if CONFIG_LIBVIVE_MPAUDIO
++#define VIVE_FLOAT_REQUANT 1
 +#include "vive_mpaudio_adapter.h"
++#if USE_FLOATS
++#include "vive_mpaudio_float.h"
++#endif
 +#endif
  
  /* return the number of decoded frames */
-@@ -755,9 +759,13 @@
+ static int mp_decode_layer1(MPADecodeContext *s)
+@@ -754,11 +762,15 @@
+ #endif
  
  static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
 -                          int16_t *exponents, int end_pos2)
@@ -39,13 +46,15 @@
      int s_index;
      int i;
      int last_pos, bits_left;
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
++#if CONFIG_LIBVIVE_MPAUDIO
 +    uint8_t quant[576 * 2] = { 0 };
 +    int big_pairs;
 +#endif
      VLC *vlc;
      int end_pos = FFMIN(end_pos2, s->gb.size_in_bits - s->extrasize * 8);
-@@ -794,4 +802,26 @@
+ 
+@@ -793,6 +805,19 @@
+                 if (pos >= end_pos)
                      break;
              }
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -54,33 +63,28 @@
 +                int ret = vive_mp3_signed(s, pos, end_pos2, k, &values);
 +                if (ret < 0)
 +                    return ret;
-+#if USE_FLOATS
-+                if (ret) {
-+                    vive_mp3_pair_value(g->sb_hybrid + s_index, (int16_t)values, exponents[s_index]);
-+                    vive_mp3_pair_value(g->sb_hybrid + s_index + 1, (int16_t)(values >> 16), exponents[s_index]);
-+                    s_index += 2;
-+                    continue;
-+                }
-+#else
 +                if (!ret)
 +                    values = vive_mp3_padded_pair(s, vlctab, linbits);
 +                AV_WL32(quant + 2 * s_index, values);
 +                s_index += 2;
 +                continue;
-+#endif
 +            }
 +#endif
              y = get_vlc2(&s->gb, vlctab, 7, 3);
  
-@@ -847,4 +877,7 @@
+             if (!y) {
+@@ -846,6 +871,9 @@
+         }
      }
  
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
++#if CONFIG_LIBVIVE_MPAUDIO
 +    big_pairs = s_index >> 1;
 +#endif
      /* high frequencies */
      vlc = &ff_huff_quad_vlc[g->count1table_select];
-@@ -870,4 +903,32 @@
+     last_pos = 0;
+@@ -869,6 +897,20 @@
+         }
          last_pos = pos;
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -89,35 +93,23 @@
 +            int ret = vive_mp3_signed(s, pos, end_pos2, 32 + g->count1table_select, &values);
 +            if (ret < 0)
 +                return ret;
-+#if USE_FLOATS
-+            if (ret) {
-+                for (int j = 0; j < 4; ++j) {
-+                    int v = (int8_t)(values >> (8 * j));
-+                    if (v)
-+                        vive_mp3_small(g->sb_hybrid + s_index + j, RENAME(exp_table) + exponents[s_index + j], v < 0);
-+                    else
-+                        g->sb_hybrid[s_index + j] = 0;
-+                }
-+                s_index += 4;
-+                continue;
-+            }
-+#else
 +            if (!ret)
 +                values = vive_mp3_padded_quad(s, vlc);
 +            for (int j = 0; j < 4; ++j)
 +                AV_WL16(quant + 2 * (s_index + j), (int8_t)(values >> (8 * j)));
 +            s_index += 4;
 +            continue;
-+#endif
 +        }
 +#endif
          code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
          ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
-@@ -894,5 +955,14 @@
+         g->sb_hybrid[s_index + 0] =
+@@ -893,7 +935,16 @@
+         av_log(s->avctx, AV_LOG_ERROR, "bits_left=%d\n", bits_left);
          s_index = 0;
      }
 -    memset(&g->sb_hybrid[s_index], 0, sizeof(*g->sb_hybrid) * (576 - s_index));
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
++#if CONFIG_LIBVIVE_MPAUDIO
 +    if (use_vive) {
 +        int ret;
 +        memset(quant + 2 * s_index, 0, 2 * (576 - s_index));
@@ -129,7 +121,9 @@
 +        memset(&g->sb_hybrid[s_index], 0, sizeof(*g->sb_hybrid) * (576 - s_index));
      skip_bits_long(&s->gb, bits_left);
  
-@@ -1218,4 +1288,15 @@
+     i = get_bits_count(&s->gb);
+@@ -1217,6 +1268,17 @@
+     int16_t exponents[576]; //FIXME try INTFLOAT
      int ret;
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -145,7 +139,9 @@
 +#endif
      /* read side info */
      if (s->lsf) {
-@@ -1300,4 +1381,7 @@
+         ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
+@@ -1299,6 +1361,9 @@
+         }
      }
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -153,7 +149,9 @@
 +#endif
      if (!s->adu_mode) {
          int skip;
-@@ -1319,5 +1403,12 @@
+         const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
+@@ -1318,7 +1383,14 @@
+                 g = &s->granules[ch][gr];
                  s->last_buf_size += g->part2_3_length;
                  memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
 -                compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
@@ -167,7 +165,9 @@
 +                    compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
              }
          }
-@@ -1340,4 +1431,13 @@
+         skip = s->last_buf_size - 8 * main_data_begin;
+@@ -1339,6 +1411,15 @@
+         for (ch = 0; ch < s->nb_channels; ch++) {
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -181,7 +181,9 @@
 +#endif
  
              if (!s->lsf) {
-@@ -1447,19 +1547,56 @@
+                 uint8_t *sc;
+@@ -1446,21 +1527,61 @@
+                     g->scale_factors[j] = 0;
              }
  
 -            exponents_from_scale_factors(s, g, exponents);
@@ -226,7 +228,10 @@
 +                ret = vive_mp3_spectral(s, g);
 +                if (ret < 0)
 +                    return ret;
-+#if USE_FLOATS || HAVE_MIPSDSP
++#if USE_FLOATS
++                if (!vive_mp3_float_aa(g))
++                    compute_antialias(s, g);
++#elif HAVE_MIPSDSP
 +                compute_antialias(s, g);
 +#endif
 +            } else
@@ -245,15 +250,19 @@
 +                compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
          }
      } /* gr */
-@@ -1532,4 +1669,7 @@
+     if (get_bits_count(&s->gb) < 0)
+@@ -1531,6 +1652,9 @@
+         samples = (OUT_INT **)s->frame->extended_data;
      }
  
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
++#if CONFIG_LIBVIVE_MPAUDIO
 +    int use_vive_synthesis = vive_mp3_admitted(s, buf_size - HEADER_SIZE);
 +#endif
      /* apply the synthesis filter */
      for (ch = 0; ch < s->nb_channels; ch++) {
-@@ -1543,9 +1683,16 @@
+         int sample_stride;
+@@ -1542,11 +1666,20 @@
+             sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
 -            RENAME(ff_mpa_synth_filter)(&s->mpadsp, s->synth_buf[ch],
@@ -261,7 +270,9 @@
 -                                        RENAME(ff_mpa_synth_window),
 -                                        &s->dither_state, samples_ptr,
 -                                        sample_stride, s->sb_samples[ch][i]);
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
++#if CONFIG_LIBVIVE_MPAUDIO && USE_FLOATS
++            if (!use_vive_synthesis || !vive_mp3_float_slot(s, ch, i, samples_ptr, sample_stride))
++#elif CONFIG_LIBVIVE_MPAUDIO
 +            if (use_vive_synthesis) {
 +                ret = vive_mp3_synthesis(s, ch, i, samples_ptr, sample_stride);
 +                if (ret < 0)
@@ -275,7 +286,9 @@
 +                                            sample_stride, s->sb_samples[ch][i]);
              samples_ptr += 32 * sample_stride;
          }
-@@ -1579,5 +1726,10 @@
+     }
+@@ -1578,7 +1711,12 @@
+         av_log(avctx, AV_LOG_DEBUG, "discarding ID3 tag\n");
          return buf_size + skipped;
      }
 -    ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
@@ -287,3 +300,4 @@
 +        ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
      if (ret < 0) {
          av_log(avctx, AV_LOG_ERROR, "Header missing\n");
+         return AVERROR_INVALIDDATA;

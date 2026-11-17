@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-/* Included by the registered x86-64 float decoder, after MPADecodeContext. */
-#if !ARCH_X86_64 || HAVE_BIGENDIAN
-#error "The registered float DSP profile requires the qualified little-endian x86-64 target"
-#endif
+/* Included after FFmpeg defines the decoder and its DSP callback table. */
 #include "libavutil/mem_internal.h"
+#include "mp3_window_order.h"
 
 bool vive_mp3_antialias_float(uint8_t *, size_t, uint8_t *, size_t, uint64_t,
                               uint64_t, uint64_t, uint64_t *);
@@ -43,11 +41,13 @@ static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *
 
 static int vive_mp3_float_aa(GranuleDef *g)
 {
+    if (!MP3_KNOWN_SCALAR_ORDER)
+        return 0;
     uint8_t scratch[31 * 64];
     uint64_t boundaries;
     return vive_mp3_antialias_float((uint8_t *)g->sb_hybrid, sizeof(g->sb_hybrid),
                                     scratch, sizeof(scratch), g->block_type,
-                                    g->switch_point, 0, &boundaries);
+                                    g->switch_point, HAVE_BIGENDIAN, &boundaries);
 }
 
 static int vive_mp3_float_slot(MPADecodeContext *s, int ch, int slot, float *pcm, int stride)
@@ -59,12 +59,15 @@ static int vive_mp3_float_slot(MPADecodeContext *s, int ch, int slot, float *pcm
     const int scalar = s->mpadsp.apply_window_float == ff_mpadsp_apply_window_float;
     uint64_t samples;
 
+    const int path = mp3_window_order(scalar, stride);
+    if (path < 0)
+        return 0;
     s->mpadsp.dct32_float(dct, s->sb_samples[ch][slot]);
     if (!vive_mp3_float_window((const uint8_t *)history, 512 * sizeof(float),
                                (const uint8_t *)dct, 32 * sizeof(float),
                                (const uint8_t *)ff_mpa_synth_window_float, 768 * sizeof(float),
                                (uint8_t *)output, sizeof(output),
-                               scalar ? 0 : stride == 1 ? 1 : 2,
+                               path,
                                (uint32_t)s->dither_state, &samples))
         return 0;
     /* Publish the DCT history and the matching output only after admission. */

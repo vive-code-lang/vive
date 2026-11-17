@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from ports.ffmpeg.mpaudio.build import HERE, ROOT, OUT, EXPORTS
 from ports.ffmpeg.mpaudio.reference import CASES, FATE, MINIMP3, MINIMP3_REV
+from ports.ffmpeg.mpaudio.spectral_registered_check import compile_command
 from ports.ffmpeg.upstream.build import PIN
 
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
@@ -30,16 +31,14 @@ def link_flags(build):
     return sum((entries["EXTRALIBS-" + lib] for lib in ("avformat", "avcodec", "avutil")), [])
 
 
-def decoder_object(build, temp, name, mode):
+def decoder_object(build, temp, name, mode, flags=()):
     target = f"libavcodec/mpegaudiodec_{name}.o"
-    source = "src/" + target[:-2] + ".c"
-    dry = run("make", "-sn", "-W", source, "V=1", target, cwd=build, capture_output=True, text=True)
-    command = shlex.split(next(line for line in dry.stdout.splitlines() if line.rstrip().endswith(source)))
+    command, _ = compile_command(build, target[:-2] + ".c")
     obj = temp / (mode + "-" + Path(target).name)
     for flag, path in [("-MF", obj.with_suffix(".d")), ("-MT", obj), ("-o", obj)]:
         command[command.index(flag) + 1] = str(path)
-    flags = SAN if mode == "sanitize" else []
-    run(command[0], "-I"+str(temp/"include"), *command[1:], *flags, cwd=build)
+    sanitizer = SAN if mode == "sanitize" else ()
+    run(command[0], "-I"+str(temp/"include"), *command[1:], *flags, *sanitizer, cwd=build)
     return obj
 
 
