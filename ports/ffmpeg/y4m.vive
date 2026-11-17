@@ -298,8 +298,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     guard key == 65 else other
     goto advance
   # Other vendor tags have no effect on a stream's explicit C420 layout.
-  span = stop - start
-  guard 11 <= span else advance
+  guard 11 <= stop - start else advance
   prefix = start + 8
   y4m_token(.., prefix, code) ?
   guard code == 0x434f4c4f5252414e -> color_tail, advance # COLORRAN

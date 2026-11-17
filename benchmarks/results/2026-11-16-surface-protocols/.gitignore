@@ -798,3 +798,44 @@
 /provider-fields/xeon-machine.txt
 /provider-fields/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-retain-20261117.tar.gz
+/owned-retain/btree.json
+/owned-retain/changed-workers.json
+/owned-retain/checked-differences.txt
+/owned-retain/cohorts.txt
+/owned-retain/count.txt
+/owned-retain/m5-check.json
+/owned-retain/m5-machine.txt
+/owned-retain/m5.json
+/owned-retain/owning-map.json
+/owned-retain/owning-set.json
+/owned-retain/roots.txt
+/owned-retain/scalar-modules.txt
+/owned-retain/ssa-uses.lean
+/owned-retain/xeon-check.json
+/owned-retain/xeon-machine.txt
+/owned-retain/xeon.json
+# end
+
+# evidence-2026-11-05/logical-surface-layer3-20261117.tar.gz
+/layer3/admission.txt
+/layer3/control.c
+/layer3/count.txt
+/layer3/elapsed-frontend-m5.json
+/layer3/fixed-oracle.json
+/layer3/fixed-sanitized.json
+/layer3/float-oracle.json
+/layer3/float-probe.c
+/layer3/float-sanitized.json
+/layer3/initial-m5.txt
+/layer3/initial-xeon.txt
+/layer3/m5.txt
+/layer3/mutations.txt
+/layer3/paired-m5.json
+/layer3/paired-xeon.json
+/layer3/run.py
+/layer3/xeon.txt
+/layer3/zero-lanes-m5.txt
+/layer3/zero-lanes-xeon.txt
+# end

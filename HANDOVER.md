@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: At `92de4397b`, the 682 eligible roots use 656,053 Surface tokens against 846,883 Core tokens, or 1.291×. The 2× target is still open by 232,612 tokens. All 568 C providers use logical signatures. Fresh record fields can acquire their types from destructuring. All roots passed admission. The two benchmark workers with changed C retained identical M5 and Xeon machine text and passed 13 paired cases. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#logical-c-providers-and-record-fields)
+Peer production checkpoint: All 682 roots admit at `c0089d3b1`. They use 655,318 eligible Surface tokens against 846,883 Core tokens, leaving 231,877 tokens to reach 2×. Layer III fixed and float decoding now share the requantizer. All 28 targeted workloads improved on M5 and Xeon, and all other suite workers reproduced their prior C. The preceding B-tree and provider qualifications are recorded alongside the new measurement. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-mpeg-layer-iii-requantization)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

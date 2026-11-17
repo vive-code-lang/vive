@@ -1810,48 +1810,31 @@ fn btree_retain_key<K,V>(edit visit:ref<BTreeRetainVisit<K,V>>) -> key:ref<K>@vi
   fail
 
 fn btree_retain_keep<K,V>(take visit:BTreeRetainVisit<K,V>, take value) -> scan ! visit value
-  let cur, pos:BTreeVisit<K,V>, head, removed, tree:BTreeMap<K,V>, path, depth, reverse, slot, key, item, nodes, entries, links, root, top_node, free_node, top, free
-  unpack(visit, pos, ..)
-  unpack(pos, cur, ..)
-  unpack(cur, ..)
-  unpack(tree, ..)
-  owner.store(links, slot, head) else failed
-  pack(item, key, value)
-  slots.put(entries, slot, item) else refused
-  head = slot + 1
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  return
-  refused:
-  unpack(item, key, value)
-  failed:
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(pos, cur, ..)
-  pack(visit, pos, ..)
-  fail
+  let item:KeyValue<K,V>
+  with move visit as pos head removed
+    with move pos as cur slot key
+      with edit cur as tree path depth reverse
+        with edit tree as nodes entries links root top_node free_node top free
+          owner.store(links, slot, head) ?
+          pack(item, key, value)
+          if try slots.put(entries, slot, item)
+            head = slot + 1
+          else
+            unpack(item, key, value)
+            fail
+      pack(scan, cur, head, removed)
 
 # The caller already holds the current V. Return the precise original K;
 # each can require explicit settlement.
 fn btree_retain_remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
-  unpack(visit, pos, ..)
-  unpack(pos, cur, ..)
-  unpack(cur, ..)
-  unpack(tree, ..)
-  owner.store(links, slot, free) else failed
-  free = slot + 1
-  removed = 1
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  return
-  failed:
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(pos, cur, ..)
-  pack(visit, pos, ..)
-  fail
+  with move visit as pos head removed
+    with move pos as cur slot key
+      with edit cur as tree path depth reverse
+        with edit tree as nodes entries links root top_node free_node top free
+          owner.store(links, slot, free) ?
+          free = slot + 1
+          removed = 1
+      pack(scan, cur, head, removed)
 
 fn btree_retain_finish<K,V>(take scan) -> tree:BTreeMap<K,V> ! scan
   let path depth reverse slot count build_head
@@ -1924,44 +1907,22 @@ fn btree_retain_read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>
   fail
 
 fn btree_retain_read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
-  let cur, head, removed, path, depth, reverse, slot, tree:BTreeMap<K,V>, nodes, entries, links, root, top_node, free_node, top, free
-  unpack(visit, ..)
-  unpack(scan, cur, ..)
-  unpack(cur, ..)
-  unpack(tree, ..)
-  owner.store(links, slot, head) else failed
-  head = slot +% 1
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  return
-  failed:
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  pack(visit, ..)
-  fail
+  with move visit as scan slot
+    with edit scan as cur head removed
+      with edit cur as tree path depth reverse
+        with edit tree as nodes entries links root top_node free_node top free
+          owner.store(links, slot, head) ?
+          head = slot +% 1
 
 fn btree_retain_read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
-  let cur, head, removed, path, depth, reverse, slot, tree:BTreeMap<K,V>, nodes, entries, links, root, top_node, free_node, top, free
-  unpack(visit, ..)
-  unpack(scan, cur, ..)
-  unpack(cur, ..)
-  unpack(tree, ..)
-  owner.store(links, slot, free) else failed
-  slots.take(entries, slot, item) else failed
-  free = slot +% 1
-  removed = 1
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  return
-  failed:
-  pack(tree, ..)
-  pack(cur, ..)
-  pack(scan, cur, ..)
-  pack(visit, ..)
-  fail
+  with move visit as scan slot
+    with edit scan as cur head removed
+      with edit cur as tree path depth reverse
+        with edit tree as nodes entries links root top_node free_node top free
+          owner.store(links, slot, free) ?
+          slots.take(entries, slot, item) ?
+          free = slot +% 1
+          removed = 1
 
 # A leaf contributes its whole key count in one load. Internal nodes add
 # their separators and visit children without borrowing any payload.

@@ -76,10 +76,13 @@ def mutant(build, work, core, cc, filename, before, after):
         module.mkdir(parents=True, exist_ok=True)
         (tree / "core").mkdir(exist_ok=True)
         shutil.copytree(MPA.parents[2] / "core/std", tree / "core/std", dirs_exist_ok=True)
-        shutil.copyfile(MPA / "requant.vive", module.parent / "requant.vive")
-        source = module / filename.name
+        shutil.copyfile(HERE / "requant.vive", module / filename.name)
+        source = module.parent / filename.name
+        entry = module / filename.name
+    else:
+        entry = source
     source.write_text(text.replace(before, after))
-    compiled = objects(dest, core, cc, **{filename.stem: source})
+    compiled = objects(dest, core, cc, **{filename.stem: entry})
     link = make_command(build, "ffmpeg_g", "-W", "libavcodec/libavcodec.a")
     exe = dest / "ffmpeg"
     link[link.index("ffmpeg_g")] = exe
@@ -157,9 +160,9 @@ def main():
     assert denied[0][:3] == denied[1][:3] == denied[2][:3] and denied[0][0] == 23 and not denied[0][2]
     stock_pcm = decode(stock / "ffmpeg", example, "mp3float")
     mutations = []
-    for source, before, after in ((HERE / "butterfly.vive", "fp.sub z p q", "fp.add z p q"),
-                                  (HERE / "window.vive", "fp.sub sum sum prod", "fp.add sum sum prod"),
-                                  (HERE / "requant.vive", "fp.of_word value magnitude", "fp.of_word value magnitude\n  fp.neg value value")):
+    for source, before, after in ((HERE / "butterfly.vive", "(cs, ca, sub, low)", "(cs, ca, add, low)"),
+                                  (HERE / "window.vive", "fp.sub(sum, sum, prod)", "fp.add(sum, sum, prod)"),
+                                  (MPA / "requant.vive", "fp.of_word(sample, magnitude)", "fp.of_word(sample, magnitude)\n  fp.neg(sample, sample)")):
         exe = mutant(checked, work, core, args.cc, source, before, after)
         changed = decode(exe, example, "mp3float")
         different = sum(x != y for x, y in zip(changed, stock_pcm))
