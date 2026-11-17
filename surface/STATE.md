@@ -19,9 +19,12 @@ provider factories, alias actuals, constructors and inferred outputs stay closed
 The original S-MODULE-018 direct-call refusal packet remains historical; its
 additive admission is tested separately without rewriting those frozen bytes.
 
-Next publish #441, then inspect public exact stored-envelope formal returns with
-actual imported-library clients and existing public/finalizer/native boundaries.
-Do not infer cross-module authority from a one-file public declaration.
+The #441 checkpoint and verified evidence are pushed at `b0816a8e7`; issue closed.
+Next #442 freezes public-nominal exact-formal returns through two imported writer
+clients, with private/public helpers and existing public/finalizer/native boundaries.
+Do not infer cross-module authority from a one-file public declaration. No #442
+implementation or target run exists yet. Jeff reserves D260/C272 for ambient FP;
+coordinate the following Surface edition after pulling that qualified checkpoint.
 
 Earlier #440 private formal returns are pushed at `94d4da864` with verified
 baseline/build/focused/runtime evidence. Optional-owner #439 retains its own

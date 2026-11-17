@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Direct private returned-call composition passes focused, Source cycle/depth and Reference/native gates; paired S-MODULE-019 specification and immutable evidence are being finalized.",
+    "status": "Private returned-call composition (#441) is published with verified evidence; #442 public-nominal exact-formal returns is in independent-packet and implementation preparation, unimplemented.",
     "current_Core": {
       "source_revision": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed",
       "build": "All five developer tools build exit 0, 61.829472109 seconds, stable HEAD.",
@@ -688,8 +688,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish #441, then inspect public exact stored-envelope formal returns with actual imported-library clients.",
-      "constraints": "Reuse existing public closure, finalizer origins, stored mapping and native S_ENTRY; preserve private composition and ordinary acyclic/depth authority."
+      "task": "Freeze #442 two-client buffered-writer packet, record actual baseline, then implement public-nominal exact-formal returns from private/public helpers.",
+      "constraints": "Preserve exact type/mapping/formal origin/one-take/scalar checks, public closure, resource-owner binding authority, declaring finalizers and native S_ENTRY. Public direct-call returns remain closed.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/442",
+      "coordination": "Jeff/Ambient FP reserves D260/C272; use following edition after qualified peer integration."
     },
     "retention": {
       "verified": [
