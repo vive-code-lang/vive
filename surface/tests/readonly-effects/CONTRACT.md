@@ -71,3 +71,15 @@ Generated wrapper argument remaps must preserve scalar obligations; a moved
 resident is still checked in its retained original callback. Older compiled
 images lacking the mandatory field must be re-admitted or refused. Build,
 production-writer and package/runtime qualification remain pending.
+
+## Concrete ordinary generics
+
+The generic resident follow-up found a separate admission gap: the method-only
+instance visitor returned no instances for an empty method table. The checker
+now visits ordinary concrete roots when abstract logical readonly obligations
+need scalar views. Programs without those obligations keep their prior path.
+The [generic swap controls](generic-swap/CASES.json) freeze the distinction:
+original check admitted the readonly swap, while run already refused it during
+entry specialization. That baseline demonstrates an admission discrepancy,
+not a wrong executed value. Explicit edit and physical Core controls keep their
+existing swap behavior. Corrected build and gate results remain separate.

@@ -41,7 +41,7 @@ private def inspect (path kind : String) : IO Json := do
   let mut concrete := false
   if kind == "generic" then
     require (original.decl.params == ["T"]) "generic source parameter missing"
-    let instances ← IO.ofExcept graph.methodInstances
+    let instances ← IO.ofExcept (graph.methodInstances (visitOrdinary := true))
     let names := AdmissionInstances.nameInstances graph instances
     let some concreteName := names.lookup ⟨resident.target,[.word]⟩ |
       throw (IO.userError "missing actual concrete-word callback instance")
