@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "8a244dfc3cbac3df68c10d1e8385cc3881533454",
+  "reviewed_core_revision": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
   "milestones": [
@@ -257,15 +257,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.274",
-    "contract_revision": 286,
+    "edition": "0.1-draft.275",
+    "contract_revision": 287,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "8a244dfc3cbac3df68c10d1e8385cc3881533454",
+    "reviewed_core_revision": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,7 +602,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Closed scalar auxiliaries implemented and qualified locally; paired D275/main publication waits for canonical peer D273/D274. Continue independent work and preserve local commits.",
+    "status": "Closed scalar auxiliaries qualified; paired D275/C287 ready for publication after independent reviewed D273/D274 numerical updates. Continue #458 bounded public Source schemes after frozen fixtures.",
     "current_Core": {
       "source_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
       "build_exit": 0,
@@ -688,9 +688,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/457",
-      "constraints": "Preserve all source/tool pins, old all-T adoption and peer history. No new native proof, open generic ABI or whole-agent gain."
+      "task": "Publish qualified D275 checkpoint; freeze and implement bounded public Source numeric schemes with deferred dependent typing and fail-closed definition preflight.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/458",
+      "design": "surface/design/public-numeric-schemes.md",
+      "constraints": "Preserve every requested instance check, canonical public authority, private unused refusal, exact nominal identity and concrete native ABI. No universal all-domain body or whole-agent gain."
     },
     "retention": {
       "verified": [

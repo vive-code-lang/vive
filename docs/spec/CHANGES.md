@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 275 / contract 287 — closed scalar numeric-template parameters
+
+S-INFER-003 admits explicit value parameters typed by T or closed Bool/numeric
+domains, keeping the result exactly T. Fresh per-call T cells cover only binder
+positions/result; closed positions keep their own exact contracts in ordinary
+constraints and private input discovery. Unknown/nonscalar contracts retain
+S_TYPE/S_UNSUPPORTED. Existing zero-argument/result-only, monomorphic, purity,
+instance-key, graph and budget policies remain unchanged.
+
+Both references and four manifest mirrors record this Source admission extension.
+Core instructions, ABI, grants and theorem boundaries do not change. The
+[independent auxiliary packet](../../surface/tests/inference/private-numeric-generics/auxiliary/CONTRACT.md)
+and [auxiliary guide](../../surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md) retain separate qualification; prior arithmetic/
+effect results keep their original pins. No new evidence counts are supplied here.
+
 ## Draft 274 / contract 286 — checked unsigned floating conversions
 
 VC-013 documents checked binary32/64 trunc_u32 alongside trunc_u64 and signed
@@ -4891,3 +4906,5 @@ Interface review at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`: Review closed pr
 Interface review at `283d2808bda409c3a2c6d9516323dc6dea100801`: Reviewed b824 native integer-result typing, ambient parser and C word rendering; local Linux GCC conversion/grouped checks retained separately
 
 Interface review at `8a244dfc3cbac3df68c10d1e8385cc3881533454`: Reviewed e659 checked unsigned32 truncation,6676 signed native exponent inputs and existing i32 word guards; corrected Surface region fallback description, retained RV64D scope, added existing scale oracle to source review
+
+Interface review at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`: Reviewed45a7 closed scalar auxiliary contracts, distinct T/closed constraint cells, private input discovery and exact nominal keys; expanded review coverage to three existing inference files. Finite runtime/full/package/archive evidence stays separately pinned

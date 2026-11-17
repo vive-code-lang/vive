@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.274 / contract 286.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8a244dfc3cbac3df68c10d1e8385cc3881533454`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.275 / contract 287.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2666,8 +2666,9 @@ For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper
 <a id="s-infer-003"></a>
 **S-INFER-003 — Bounded private numeric templates.** A private Source function
 MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
-parameter MUST explicitly use that binder with value access; its result MUST
-be exactly the binder. The body MUST be ordinary pure scalar Source code.
+parameter MUST have an explicit value contract: the binder, Bool or a closed
+declared numeric domain. Its result MUST be exactly the binder. The body MUST
+be ordinary pure scalar Source code.
 Templates MUST NOT be public, provider, framed or forwarding declarations and
 MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
 boundaries receive no permission. Existing signed-domain/profile restrictions
@@ -2683,16 +2684,26 @@ max[T](a:T,b:T)->T {
 
 The binder is lexical, even beside an unrelated domain named `T`; free names
 retain normal module resolution and visibility. Each call MUST allocate its own
-fresh inference variable, shared by that occurrence's arguments and result
-context. Only a closed declared NumericDomain satisfies it; Bool is not a numeric
-domain. Later ordinary context MAY determine the result. Unresolved calls refuse
+fresh numeric T inference variable, shared only by that occurrence's binder-
+typed argument positions and result context. Closed auxiliary positions MUST
+retain cells anchored to their own exact declared Bool/domain contracts and MUST
+NOT share the T cell. Private input discovery MUST preserve the same distinction.
+Only a closed declared NumericDomain satisfies T; a closed Bool slot does not
+make Bool a NumericDomain. Later ordinary context MAY determine the result.
+Unresolved calls refuse
 S_INFERENCE; incompatible nominals refuse S_TYPE even when bounds are equal.
 There is no implicit conversion, type choice from a body literal or first-call
-specialization. Actual arguments retain ordinary eager source-order evaluation.
+specialization. Closed names use ordinary module resolution and visibility:
+unknown closed contracts refuse S_TYPE; known non-scalar auxiliary contracts
+refuse S_UNSUPPORTED. Closed actuals retain exact nominal checks, even when
+bounds coincide. No binder-typed input is required: existing zero-argument and
+result-only schemes remain valid when T is determined. Actual arguments retain
+ordinary eager source-order evaluation.
 
 After caller constraints settle, intern each exact defining-declaration/closed-
 nominal key and check every demanded instance as an ordinary closed body before
-publication. One valid instance MUST NOT mask another invalid body. Repeated
+publication. Closed auxiliary contracts are fixed by the declaration and do not
+add per-call instance-key choices. One valid instance MUST NOT mask another invalid body. Repeated
 same-key requests reuse a checked instance but remain separate authored calls.
 This is finite closed instantiation, not a proof for every possible future
 domain. An unused template refuses because it has no checked closed instance.
@@ -2722,6 +2733,14 @@ context entry. Normal authored-body editing and the bounded private package
 route follow the separate qualifications below; generated clones gain neither
 authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
 provider grant, semantic cross-nominal code sharing or proof is introduced.
+
+The [closed scalar auxiliary packet](../tests/inference/private-numeric-generics/auxiliary/CONTRACT.md)
+adds explicit Bool/numeric-domain value positions without changing the binder,
+result, monomorphic helpers, purity, graph or budgets. Its independent expectations
+were frozen before implementation. Qualification is recorded separately in the
+[auxiliary guide](../../surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md). Existing all-T, arithmetic and effectful-actual
+results retain their original revisions and do not automatically qualify this
+extension. No Core IR, ABI, grant or native-proof change follows.
 
 The [independent packet](../tests/inference/private-numeric-generics/CONTRACT.md)
 and [selected decisions](../tests/inference/private-numeric-generics/DECISIONS.md)

@@ -44,13 +44,18 @@ claim is needed from that Source-only intake. Earlier all-T, editor, arithmetic,
 argument-order and package/archive qualifications retain their owning guides and
 verified evidence360–367. Source-only Reference stubs never observe native events.
 
-NEXT: merge Jeff's canonical D273/C285 then D274/C286; both are qualified and
-queued with his publisher. Carrier's `/tmp/vive-template-auxiliary-spec-20261117/prepare.py`
-requires real274 before producing an unapplied275 patch. Update both specs and
-four manifest mirrors, add three existing inference files to source review
-coverage, refresh deliberately, regenerate/check both HTML editions and publish.
-#457 remains open until paired specs and main publication are complete.
-Do not duplicate peer attachment commits or rewrite published history.
+Paired D273/C285 and D274/C286 now document the reviewed native numeric
+contracts using our own saved Linux/GCC evidence. The peer gzip attachment was
+unavailable, so these are independent authored spec updates, not imported peer
+patches. D275/C287 records closed scalar auxiliaries, unchanged Core IR/ABI and
+three additional existing inference files in source review coverage. Both
+HTML editions are regenerated and static checks must pass before publication.
+
+NEXT: publish the qualified checkpoint, close #456/#457 with bounded evidence,
+then freeze and implement #458 Source-only public numeric schemes. Read
+[surface design](design/public-numeric-schemes.md) for explicit deferred
+checking, canonical visibility, purity/name preflight and freshness. The compact
+plan preserves the disproved literal forecast. No public scheme is implemented.
 
 Last verified remote checkpoint:76bc924e2. Preserve all newer local main commits.
 Previous detailed history is retained in Git and owning qualification guides.

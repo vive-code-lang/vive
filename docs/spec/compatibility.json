@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.274",
+  "edition": "0.1-draft.275",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 286,
-  "core_reviewed_commit": "8a244dfc3cbac3df68c10d1e8385cc3881533454",
+  "contract_revision": 287,
+  "core_reviewed_commit": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -172,8 +172,8 @@
         "implementation_revision": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
         "qualification_revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
         "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json",
-        "scope": "One explicit lexical private NumericDomain binder, all explicitly binder-typed value parameters and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
-        "inference": "Fresh variable per call shared by its actuals/result context; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
+        "scope": "One explicit lexical private NumericDomain binder, explicit value parameters typed by T or closed Bool/numeric domains and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
+        "inference": "Fresh numeric T variable per call shared only by T positions/result context; closed Bool/numeric positions anchor to their own exact contracts, including private input discovery; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
         "budgets": {
           "instances_per_template": 16,
           "instances_per_checked_graph": 64,
@@ -209,7 +209,21 @@
           "cleanup": "Two owned caches1690664logical1695744allocated retired and absent.",
           "limits": "Source/Core/Reference/cache only: no nativepackage/archive/corruption/performance/newfull. Standalone2906 remains9d626, not a package/editor/later-Core full qualification."
         },
-        "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim."
+        "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim.",
+        "closed_scalar_auxiliaries": {
+          "status": "qualification-in-explicitly-reviewed-guide",
+          "rule": "S-INFER-003",
+          "guide": "surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md",
+          "design": "surface/design/private-template-auxiliaries.md",
+          "cases": "surface/tests/inference/private-numeric-generics/auxiliary/CASES.json",
+          "packet_revision": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+          "scope": "Explicit value parameters use T or closed Bool/declared numeric domains; exact T result. No at-least-one-T-input rule; existing zero-argument/result-only/monomorphic policies remain.",
+          "inference": "Fresh numeric T cell only for T positions/result; closed positions anchor to their own exact declared types, including private input discovery. Unknown closed names S_TYPE; known non-scalar auxiliaries S_UNSUPPORTED; exact nominal checks and ordinary visibility remain.",
+          "limits": "Unchanged declaration/T instance key, body checks, purity, acyclicity/depth and all caps. No public/provider/framed/forwarding/owner/record/outcome/host/view/effect authority; no new Core IR/ABI/grant/native proof. Old evidence pins remain separate; no new qualification counts supplied.",
+          "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+          "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
+          "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+        }
       },
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-stored-nominal-outcomes",
@@ -1100,8 +1114,8 @@
         "implementation_revision": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
         "qualification_revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
         "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json",
-        "scope": "One explicit lexical private NumericDomain binder, all explicitly binder-typed value parameters and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
-        "inference": "Fresh variable per call shared by its actuals/result context; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
+        "scope": "One explicit lexical private NumericDomain binder, explicit value parameters typed by T or closed Bool/numeric domains and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
+        "inference": "Fresh numeric T variable per call shared only by T positions/result context; closed Bool/numeric positions anchor to their own exact contracts, including private input discovery; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
         "budgets": {
           "instances_per_template": 16,
           "instances_per_checked_graph": 64,
@@ -1137,7 +1151,21 @@
           "cleanup": "Two owned caches1690664logical1695744allocated retired and absent.",
           "limits": "Source/Core/Reference/cache only: no nativepackage/archive/corruption/performance/newfull. Standalone2906 remains9d626, not a package/editor/later-Core full qualification."
         },
-        "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim."
+        "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim.",
+        "closed_scalar_auxiliaries": {
+          "status": "qualification-in-explicitly-reviewed-guide",
+          "rule": "S-INFER-003",
+          "guide": "surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md",
+          "design": "surface/design/private-template-auxiliaries.md",
+          "cases": "surface/tests/inference/private-numeric-generics/auxiliary/CASES.json",
+          "packet_revision": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+          "scope": "Explicit value parameters use T or closed Bool/declared numeric domains; exact T result. No at-least-one-T-input rule; existing zero-argument/result-only/monomorphic policies remain.",
+          "inference": "Fresh numeric T cell only for T positions/result; closed positions anchor to their own exact declared types, including private input discovery. Unknown closed names S_TYPE; known non-scalar auxiliaries S_UNSUPPORTED; exact nominal checks and ordinary visibility remain.",
+          "limits": "Unchanged declaration/T instance key, body checks, purity, acyclicity/depth and all caps. No public/provider/framed/forwarding/owner/record/outcome/host/view/effect authority; no new Core IR/ABI/grant/native proof. Old evidence pins remain separate; no new qualification counts supplied.",
+          "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+          "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
+          "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+        }
       },
       "title": "Values compose their duties",
       "surface_status": "stored-nominal-payload-custody",
@@ -1500,8 +1528,8 @@
         "implementation_revision": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
         "qualification_revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
         "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json",
-        "scope": "One explicit lexical private NumericDomain binder, all explicitly binder-typed value parameters and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
-        "inference": "Fresh variable per call shared by its actuals/result context; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
+        "scope": "One explicit lexical private NumericDomain binder, explicit value parameters typed by T or closed Bool/numeric domains and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
+        "inference": "Fresh numeric T variable per call shared only by T positions/result context; closed Bool/numeric positions anchor to their own exact contracts, including private input discovery; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
         "budgets": {
           "instances_per_template": 16,
           "instances_per_checked_graph": 64,
@@ -1537,7 +1565,21 @@
           "cleanup": "Two owned caches1690664logical1695744allocated retired and absent.",
           "limits": "Source/Core/Reference/cache only: no nativepackage/archive/corruption/performance/newfull. Standalone2906 remains9d626, not a package/editor/later-Core full qualification."
         },
-        "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim."
+        "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim.",
+        "closed_scalar_auxiliaries": {
+          "status": "qualification-in-explicitly-reviewed-guide",
+          "rule": "S-INFER-003",
+          "guide": "surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md",
+          "design": "surface/design/private-template-auxiliaries.md",
+          "cases": "surface/tests/inference/private-numeric-generics/auxiliary/CASES.json",
+          "packet_revision": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+          "scope": "Explicit value parameters use T or closed Bool/declared numeric domains; exact T result. No at-least-one-T-input rule; existing zero-argument/result-only/monomorphic policies remain.",
+          "inference": "Fresh numeric T cell only for T positions/result; closed positions anchor to their own exact declared types, including private input discovery. Unknown closed names S_TYPE; known non-scalar auxiliaries S_UNSUPPORTED; exact nominal checks and ordinary visibility remain.",
+          "limits": "Unchanged declaration/T instance key, body checks, purity, acyclicity/depth and all caps. No public/provider/framed/forwarding/owner/record/outcome/host/view/effect authority; no new Core IR/ABI/grant/native proof. Old evidence pins remain separate; no new qualification counts supplied.",
+          "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+          "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
+          "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+        }
       },
       "title": "Public contracts are closed",
       "surface_status": "bounded-value-and-opaque-resource-modules",
@@ -5961,8 +6003,8 @@
       "implementation_revision": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
       "qualification_revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
       "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json",
-      "scope": "One explicit lexical private NumericDomain binder, all explicitly binder-typed value parameters and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
-      "inference": "Fresh variable per call shared by its actuals/result context; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
+      "scope": "One explicit lexical private NumericDomain binder, explicit value parameters typed by T or closed Bool/numeric domains and exact binder result; ordinary pure scalar Source body and explicitly typed ordinary callee inputs. Unmarked private helpers remain monomorphic. Public/provider/framed/forwarding/effectful and owning/host/view/record/outcome generic boundaries excluded.",
+      "inference": "Fresh numeric T variable per call shared only by T positions/result context; closed Bool/numeric positions anchor to their own exact contracts, including private input discovery; close to one exact declared nominal NumericDomain after ordinary constraints, never Bool/body-default/first-call selection. Check every demanded exact declaration/nominal instance; equal bounds do not merge identity; unused/unresolved/conflicting requests refuse.",
       "budgets": {
         "instances_per_template": 16,
         "instances_per_checked_graph": 64,
@@ -5998,7 +6040,21 @@
         "cleanup": "Two owned caches1690664logical1695744allocated retired and absent.",
         "limits": "Source/Core/Reference/cache only: no nativepackage/archive/corruption/performance/newfull. Standalone2906 remains9d626, not a package/editor/later-Core full qualification."
       },
-      "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim."
+      "limits": "Original-template rich context E_ENTRY and callable API S_ENTRY refusals qualified; generated instances refuse authored edit. Source-only normal edit/private package cache gates separately pinned; no native-package/archive claim. No later Core-integration full/SDK provenance, argument-order/entry-timing observer, native overflow matrix, binary/performance/whole-agent/native-theorem claim.",
+      "closed_scalar_auxiliaries": {
+        "status": "qualification-in-explicitly-reviewed-guide",
+        "rule": "S-INFER-003",
+        "guide": "surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md",
+        "design": "surface/design/private-template-auxiliaries.md",
+        "cases": "surface/tests/inference/private-numeric-generics/auxiliary/CASES.json",
+        "packet_revision": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+        "scope": "Explicit value parameters use T or closed Bool/declared numeric domains; exact T result. No at-least-one-T-input rule; existing zero-argument/result-only/monomorphic policies remain.",
+        "inference": "Fresh numeric T cell only for T positions/result; closed positions anchor to their own exact declared types, including private input discovery. Unknown closed names S_TYPE; known non-scalar auxiliaries S_UNSUPPORTED; exact nominal checks and ordinary visibility remain.",
+        "limits": "Unchanged declaration/T instance key, body checks, purity, acyclicity/depth and all caps. No public/provider/framed/forwarding/owner/record/outcome/host/view/effect authority; no new Core IR/ABI/grant/native proof. Old evidence pins remain separate; no new qualification counts supplied.",
+        "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+        "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
+        "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+      }
     },
     "id": "scalar-0",
     "entry": "surface/vive",

@@ -523,7 +523,8 @@ closed contracts. The [qualified extension](tests/inference/private-numeric-gene
 passes53focused methods,164runtime commands/32Reference64native and full2917 at
 its recorded pins. Source/cache13 and native/archive20 gates are separately
 qualified. The frozen56f6 old-tools refusal remains the pre-change baseline.
-Next finish pairedD275 after canonical peer273/274 and publish the checkpoint.
+Paired D275/C287 records this extension after the reviewed native-numeric
+D273/D274 updates. Publish the qualified checkpoint, then continue #458 below.
 No open generic ABI/kind system, performance or whole-agent gain follows.
 
 ## Following slice: reusable public Source schemes

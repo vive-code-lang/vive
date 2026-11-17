@@ -2,7 +2,7 @@
 
 This bounded extension is implemented and qualified in the development compiler
 at45a7. Read the [qualification](../tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md).
-Paired draft275 publication is pending. The independent [packet](../tests/inference/private-numeric-generics/auxiliary/CONTRACT.md)
+Paired draft275/contract287 records the extension. The independent [packet](../tests/inference/private-numeric-generics/auxiliary/CONTRACT.md)
 is frozen at `56f6bb86b9cadd00b1ef9f02898e35e3f9230405` before implementation.
 
 Allow one NumericDomain binder T and result exactly T, with explicitly typed

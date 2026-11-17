@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8a244dfc3cbac3df68c10d1e8385cc3881533454",
+  "reviewed_commit": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2645,7 +2645,16 @@
     },
     {
       "path": "core/tests/integration/ambient_groups/scale_oracle.c"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Solver.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Expressions.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/PrivateInputs.lean"
     }
   ],
-  "review_reason": "Reviewed e659 checked unsigned32 truncation,6676 signed native exponent inputs and existing i32 word guards; corrected Surface region fallback description, retained RV64D scope, added existing scale oracle to source review"
+  "review_reason": "Reviewed45a7 closed scalar auxiliary contracts, distinct T/closed constraint cells, private input discovery and exact nominal keys; expanded review coverage to three existing inference files. Finite runtime/full/package/archive evidence stays separately pinned"
 }
