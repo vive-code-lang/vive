@@ -423,8 +423,8 @@ inductive AmbientOp where
   | binary (p : IEEE.Precision) (op : IEEE.Binary)
   | compare (p : IEEE.Precision) (op : IEEE.Comparison)
   | expression (p : IEEE.Precision) (formula : IEEE.Expression)
-  | expressionCall (p : IEEE.Precision) (first : IEEE.Expression) (rest : List IEEE.Expression)
-      (policy : ExpressionPolicy)
+  | expressionCall (p : IEEE.Precision) (formula : IEEE.Expression) (policy : ExpressionPolicy)
+  | expressionGroup (p : IEEE.Precision) (first second : IEEE.Expression) (rest : List IEEE.Expression)
   | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
   | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision)
   deriving Repr, Inhabited
@@ -466,7 +466,7 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
     else none
 
 def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
-  | .expressionCall p formula [] .region => do
+  | .expressionCall p formula .region => do
     let kinds ← (formula.argumentKinds p).toOption
     guard (kinds.all (· == .fp p))
     return (p,formula)
@@ -476,8 +476,8 @@ def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
   | .fromU32 _ => pure #[.u32] | .fromI32 _ => pure #[.i32]
   | .fromU64 _ => pure #[.u64] | .fromI64 _ => pure #[.i64]
   | .binary p _ | .compare p _ => pure #[.fp p, .fp p]
-  | .expression p e => e.argumentKinds p
-  | .expressionCall p first rest _ => first.argumentKinds p rest
+  | .expression p e | .expressionCall p e _ => e.argumentKinds p
+  | .expressionGroup p first second rest => first.argumentKinds p (second :: rest)
   | .fma p => pure #[.fp p, .fp p, .fp p]
   | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => pure #[.fp p]
 
@@ -489,10 +489,10 @@ def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
 def AmbientOp.result : AmbientOp → Ty
   | .truncI32 _ | .truncI64 _ | .compare .. => .word
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
-    .expression p _ | .expressionCall p .. | .fma p | .sqrt p | .rint p => .fp p
+    .expression p _ | .expressionCall p .. | .expressionGroup p .. | .fma p | .sqrt p | .rint p => .fp p
 
 def AmbientOp.outputNames : AmbientOp → List String
-  | .expressionCall _ _ (_ :: rest) _ => (List.range (rest.length + 2)).map fun i => s!"result{i}"
+  | .expressionGroup _ _ _ rest => (List.range (rest.length + 2)).map fun i => s!"result{i}"
   | _ => ["result"]
 
 def AmbientOp.signature (op : AmbientOp) : Result (List String) := do

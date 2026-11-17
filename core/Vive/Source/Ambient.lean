@@ -69,7 +69,9 @@ def operation (spelling : String) (expr : List String) : Result AmbientOp := do
       let policy := if spelling.endsWith ".call_expr" then ExpressionPolicy.strictCall
                     else if spelling.endsWith ".region_expr" then .region else .nativeCall
       let (first, rest) ← ambientFormulas p expr (policy == .nativeCall)
-      return .expressionCall p first rest policy
+      match rest with
+      | [] => return .expressionCall p first policy
+      | second :: more => return .expressionGroup p first second more
     | _ => do
       let some op := AmbientOp.operation? spelling | throw s!"unknown ambient instruction '{spelling}'"
       unless expr.isEmpty do throw s!"unexpected operands after '{spelling}'"

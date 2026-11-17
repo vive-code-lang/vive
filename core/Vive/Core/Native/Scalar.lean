@@ -120,8 +120,10 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body
   match op with
-  | .expressionCall p first rest policy =>
-    return expressionCallBody p first rest policy symbol prototype kinds input guards.reverse
+  | .expressionCall p formula policy =>
+    return expressionCallBody p formula [] policy symbol prototype kinds input guards.reverse
+  | .expressionGroup p first second rest =>
+    return expressionCallBody p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     return emit [] (fpBits p (fpCast p (input 0)))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
