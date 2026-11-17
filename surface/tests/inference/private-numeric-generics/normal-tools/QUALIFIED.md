@@ -40,9 +40,10 @@ complete words, initialized publication storage and two canaries are checked.
 All runtime literals succeed; native false-publication behavior is untested here.
 
 All forty owned executables are retired and absent: 627584 logical/655360
-allocated bytes. Raw report and plan are saved under
-`/tmp/vive-private-template-editor-runtime-first-20261117`; durable release
-retention is pending. This extends edited Source/Core/Reference/native evidence,
+allocated bytes. [Verified release evidence and restore inventory](../../../../../docs/research/results/private-template-editor-runtime-linux-20261117.json)
+retain the raw report/plan, actual snapshots, generated Core/C and original
+inputs. Restore group `private-template-editor-runtime-linux-20261117` and run
+its saved reader to inspect this qualification without rerunning targets. This extends edited Source/Core/Reference/native evidence,
 without changing editor authority, Core semantics, the ABI or D272/C284 rules.
 No order/lifecycle/package-native, performance, native proof or whole-agent cost
 claim follows. The earlier standalone full2906 is not a fresh full at this pin.

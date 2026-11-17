@@ -1622,7 +1622,7 @@
         "retired_ELFs": 40,
         "retired_allocated_bytes": 655360,
         "source_restored": true,
-        "retention": "pending363"
+        "retention": "docs/research/results/private-template-editor-runtime-linux-20261117.json"
       }
     }
   },

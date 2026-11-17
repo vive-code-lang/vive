@@ -21,7 +21,7 @@ The normal authored-body editor separately passes2 Source-only methods0 at
 restore and generated-name authority refusals. Its later actual-runtime gate at e8b597/tools1cd passes193 expected commands
 (191zero/two expected2),32Reference64native across min/restored snapshots in both
 call modes/O0/O2. Exact restore/API and actual arity0/2 publication/canaries pass.
-Forty ELF outputs retire655360allocated bytes. Retention363 pending. Earlier
+Forty ELF outputs retire655360allocated bytes. Verified release evidence363 retained. Earlier
 Source-only and reused max histories stay separate; no newfull/nativeproofclaim.
 
 Private package implementation templates now use the same pipeline. Corrected
