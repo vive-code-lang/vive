@@ -601,10 +601,10 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Optional-owner incoming helpers (S-MODULE-017, D257/C269) pass focused admission and frozen Reference/native qualification; exact private envelope passthrough is next. Preserve historical inference/readonly/public-policy/editor pins.",
+    "status": "Private exact stored-envelope returns pass focused and Reference/native gates; paired S-MODULE-018 specification and immutable evidence are being finalized.",
     "current_Core": {
-      "source_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
-      "build": "All five developer tools build exit 0, 83.343975734 seconds, stable HEAD.",
+      "source_revision": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+      "build": "All five developer tools build exit 0, 62.488184495 seconds, stable HEAD.",
       "limits": "Selected local incremental tools; no clean-room/native theorem or whole-agent claim."
     },
     "constraints": [
@@ -688,9 +688,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Finish #439 publication, then qualify exact private stored-envelope passthrough through one explicit taking helper.",
-      "status": "Reuse existing Delivery/provider and transfer/cleanup; freeze independent normal and guard-trap contexts before changing admission.",
-      "constraints": "Exact stored nominal, private Source body, one explicit take and scalar extras; preserve public owning-return exclusions, finalizer authority and native S_ENTRY."
+      "task": "Publish #440 exact private envelope-return checkpoint, then inspect direct returned helper calls as a separate composability slice.",
+      "constraints": "Preserve exact mapping/nominal, explicit one take, private visibility, cleanup and scalar extras. No constructor/public-return/inference/native ABI permission."
     },
     "retention": {
       "verified": [
@@ -1203,6 +1202,22 @@
       "limits": "Repetitions of14 placement/refinement contexts, not independent histories. Native words/sentinels/canaries only; exact native finalizer/free/OS counts unobserved. No new owning ABI, theorem, performance or whole-agent gain.",
       "evidence": "docs/research/results/optional-owning-consumers-linux-20261117.json",
       "retention": "Runtime and separate full regression immutable private Releases/downloads/restores verified"
+    },
+    "private_envelope_returns": {
+      "issue": 440,
+      "rule": "S-MODULE-018",
+      "packet_revision": "8f9c76005b8b084f87493c021f057ccec3eb846a",
+      "implementation_and_tools": "f3ba2aeab8cf8f94941e7d2240ea0db2c846d9fc",
+      "qualification_revision": "df50ab3a5e561f49deb37d4fe75ddb020de174a1",
+      "baseline": "Six expected command statuses: control Source/Core succeeds in both modes; candidate S_UNSUPPORTED2 at old scalar-output gate",
+      "focused_methods": 23,
+      "runtime_commands": 26,
+      "reference": 36,
+      "native": 72,
+      "compile_cells": 4,
+      "actual_exit": 0,
+      "guide": "surface/tests/modules/private-envelope-returns/CONTRACT.md",
+      "limits": "Nine contexts reuse three normal stimuli plus separate guard positions. Native words/sentinels/canaries do not measure exact finalizer/free/helper-entry/OS counts. No fresh full or cost/performance claim."
     }
   },
   "history": {

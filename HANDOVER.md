@@ -1,33 +1,32 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared main; no owner pause. Root owns HEAD/index;
-helpers use /tmp. Read root/Surface AGENTS and .local/LOCAL_AGENTS.md for guards.
-Never publish private configuration or credentials.
+Continue autonomously; no owner pause. Root owns HEAD/index; helpers use /tmp.
+Read AGENTS.md and .local/LOCAL_AGENTS.md for active guards. Never publish credentials.
 
-Latest details: [Surface state](surface/STATE.md).
+Private exact stored-envelope return (#440, S-MODULE-018) is implemented at
+`f3ba2aeab`, with all five tools built there (exit 0) and 23 focused methods passing.
+At `df50ab3a5` / tools `f3ba2aeab`, all 26 runtime commands pass: 36 Reference /
+72 native observations across four cells, both call modes and O0/O2. The frozen
+nine contexts distinguish helper-before-return and caller-after-return guard traps.
+Both Result words, raw sentinels and canaries match; eight owned libraries were
+closed and retired (131,072 allocated bytes). No exact native finalizer/free,
+helper-entry or OS observer exists in this gate.
 
-S-MODULE-017 (D257/C269) admits exact stored outcomes with optional ownership:
-empty/scalar-only arms coexist with at most one ordinary finalized resource per
-arm. One explicit take, exact mapping and existing closure/finalizer authority
-remain required. All-scalar sums stay copyable; potentially owning envelopes
-stay linear even when Empty. No new Core operation or native owning ABI.
+The helper explicitly takes and returns the exact mapped private envelope by its
+original formal name after scalar work. Existing custody and lowering transfer
+it intact. Public returns, constructors, direct returned calls, aliases and inferred
+results remain excluded. Paired D258/C270 and immutable evidence are being finalized.
 
-At `87b71c89c` / tools `67ae26ef9`, the frozen runtime passes 206 expected command
-statuses, 112 Reference / 224 native observations, 32 cells and both call modes.
-Both Result words, trap sentinels and canaries match. All 64 owned libraries were
-closed and retired (1 MiB allocated). Native finalizer/free/OS counts are unobserved.
-The separate 20 focused methods pass; full regression status is recorded below.
+Next publish #440, then inspect direct returned helper calls as a bounded reuse
+improvement. Keep expected behavior independent; reuse Delivery/provider rather
+than inventing a new carrier. Preserve public/finalizer authority and native S_ENTRY.
 
-Next finish the optional-owner checkpoint (#439), then qualify exact private
-stored-envelope passthrough through a taking helper. Reuse Delivery and existing
-transfer/cleanup; freeze guard failures before and after transfer. Public/native
-owning returns, general carrier composition and whole-agent costs stay separate.
+Earlier optional-owner S-MODULE-017 (#439) is pushed at `0cf8e8f0f` and closed.
+Its 20 focused methods, 112 Reference/224 native observations and separate full
+2,843-test pass at `87b71c89c` retain their own pins and verified releases. Do not
+relabel that full suite as fresh qualification of #440. See the evidence summaries
+under docs/research/results/optional-owning-consumers*.json. Minimum 2x whole-agent
+cost, broader resources/concurrency and native/application parity remain open.
 
-Earlier #435/#436/#437 and normal editor #438 retain their original evidence and
-pins. The 2x whole-agent minimum remains open; continue pursuing greater gains.
-
-Full regression: 2843 methods pass (exit 0) at `87b71c89c`.
-
-Active Core Lean cache (~2.6 GiB) is retained for continuing builds. No owned Rust
-outputs. Optional runtime retired all 64 owned native libraries (1 MiB allocated).
-Fable’s second consultation is complete; no quota retry remains pending.
+Active Core Lean cache (~2.6 GiB) is retained for continuing builds; no owned Rust
+outputs. Fable’s second consultation is complete.
