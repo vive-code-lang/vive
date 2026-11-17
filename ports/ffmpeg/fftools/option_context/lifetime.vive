@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_opt.c
+places: word
+arithmetic wrapping
+
+extern c option index -> name flags type offset = voc_option
+extern c items list -> array count = voc_items
+extern c free_specifier array i = voc_free_specifier
+extern c free_parsed array i = voc_free_parsed
+extern c free_string array i = voc_free_string
+extern c clear_list list = voc_clear_list
+extern c free_at place = voc_free_at
+extern c stream_maps context -> count = voc_stream_maps
+extern c free_map context index = voc_free_map
+extern c free_maps context = voc_free_maps
+extern c attachments context -> count = voc_attachments
+extern c free_attachment context index = voc_free_attachment
+extern c free_attachments context = voc_free_attachments
+extern c free_ids context = voc_free_ids
+
+fn ffmpeg_oc_uninit context offset_flag spec_flag per_stream string_type
+  i = 0
+  while 1
+    name, flags, type, offset = option(i)?
+    if name == 0
+      break
+    i += 1
+    if (flags & offset_flag) == 0
+      continue
+    place = context + offset
+    if flags & spec_flag
+      array, count = items(place)?
+      j = 0
+      while j < count
+        free_specifier(array, j)?
+        if flags & per_stream
+          free_parsed(array, j)?
+        if type == string_type
+          free_string(array, j)?
+        j += 1
+      clear_list(place)?
+    else
+      if type == string_type
+        free_at(place)?
+  count = stream_maps(context)?
+  i = 0
+  while i < count
+    free_map(context, i)?
+    i += 1
+  free_maps(context)?
+  count = attachments(context)?
+  i = 0
+  while i < count
+    free_attachment(context, i)?
+    i += 1
+  free_attachments(context)?
+  free_ids(context)?
