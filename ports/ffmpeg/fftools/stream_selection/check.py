@@ -68,6 +68,13 @@ def check(stock, checked, folder):
         ("explicit-subtitle-encoder", [first], ["-map", "0:s:1"], (0, 0, 1)),
         ("invalid-stream", [first], ["-map", "0:400"], None),
         ("missing-label", [first], ["-map", "[missing]"], None),
+        ("disable-unmatched-prior-map", [first], ["-map", "0:v:0", "-map", "-0:a"], (8, 0, 0)),
+        ("negative-before-map", [first], ["-map", "-0:a", "-map", "0:v"], None),
+        ("negative-optional-before-map", [first], ["-map", "-0:a?", "-map", "0:v:1"], (16, 0, 0)),
+        ("nonexistent-input-index", [first], ["-map", "2:v"], None),
+        ("invalid-stream-specifier", [first], ["-map", "0:bad-specifier"], None),
+        ("one-labeled-output-used-twice", [first], ["-filter_complex", "[0:v:0]null[once]",
+                                                  "-map", "[once]", "-map", "[once]"], None),
     ]
     rows = []
     for label, files, args, expected in cases:
