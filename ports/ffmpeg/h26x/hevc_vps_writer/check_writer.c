@@ -11,6 +11,9 @@
 #include "libavcodec/qsvenc_hevc.c"
 #else
 typedef struct QSVEncContext QSVEncContext;
+#if defined(CONFIG_LIBVIVE_HEVC_QSV_HEADER) && CONFIG_LIBVIVE_HEVC_QSV_HEADER
+#include <qsv_header_adapter.h>
+#endif
 #include "qsv-vps-helper.inc"
 #endif
 
