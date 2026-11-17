@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c surface job index current -> present id width height = ff_vive_vp9_dxva_surface
+
+# D3D12 records each referenced resource while obtaining its slot. Resolve
+# the three prediction references through that same device service.
+fn vp9_dxva_references out:mutbytes, refs bias:bytes, job -> accepted
+  for i in 0..8
+    present, id, w, h = surface(job, i, 0)?
+    if present != 0
+      if id >= 128 return 0
+      out[16 + i] = id
+      out.u32le[24 + 4 * i] = w
+      out.u32le[56 + 4 * i] = h
+    else
+      out[16 + i] = 255
+  for i in 0..3
+    present, id, w, h = surface(job, refs[i], 0)?
+    if present != 0
+      if id >= 128 return 0
+    out[88 + i] = if present != 0 then id else 255
+    out[92 + i] = bias[i]
+  present, id, w, h = surface(job, 0, 1)?
+  if id >= 128 return 0
+  out[0] = id
+  return 1

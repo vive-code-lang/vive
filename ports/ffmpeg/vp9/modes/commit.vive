@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Above and left carry the same fields. Their partition masks encode the
+# successive split levels by subtracting the extent in 4-pixel units from 16.
+fn vp9_mode_edge skip tx partition intra comp mode refs filters:mutbytes, dim4 frame_intra skipped transform is_intra compound pred ref switching filter
+  for i in 0..skip.len
+    skip[i] = skipped
+    tx[i] = transform
+    partition[i] = 16 - dim4
+    if frame_intra == 0
+      intra[i] = is_intra
+      comp[i] = compound
+      mode[i] = pred
+      if is_intra == 0
+        refs[i] = ref
+        if switching != 0
+          filters[i] = filter
+
+# The neighboring 4x4 prediction contexts retain both native vector words.
+fn vp9_motion_edge vectors:bytes, edge:mutbytes, shape first
+  value = vectors.u64le[24]
+  for i in 0..edge.len / 8
+    edge.u64le[8 * i] = value
+  if shape > 9
+    edge.u64le[0] = vectors.u64le[8 * first]
+
+fn vp9_store_mvmap vectors refs:bytes, map:mutbytes, width height stride entry vector_at ref_at intra compound
+  for y in 0..height
+    for x in 0..width
+      p = entry * (y * stride + x)
+      map[p + ref_at] = if intra != 0 then 255 else refs[0]
+      map[p + ref_at + 1] = if intra != 0 || compound == 0 then 255 else refs[1]
+      if intra == 0
+        map.u32le[p + vector_at] = vectors.u32le[24]
+        if compound != 0
+          map.u32le[p + vector_at + 4] = vectors.u32le[28]

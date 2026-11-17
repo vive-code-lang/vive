@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c limits job vertical index -> first last = ff_vive_vp9_grid_limits
+extern c open_range job worker coder offset size -> status = ff_vive_vp9_open_range
+extern c column job worker first = ff_vive_vp9_start_column
+extern c range job worker coder = ff_vive_vp9_select_range
+extern c reset job worker = ff_vive_vp9_reset_left
+extern c block job worker row col filter yoff uvoff mask replay check -> status = ff_vive_vp9_run_superblock
+extern c border job plane dest source width = ff_vive_vp9_keep_border
+extern c filter_block job row col filter yoff uvoff = ff_vive_vp9_deblock_superblock
+extern c report job tile row = ff_vive_vp9_complete_row
+extern c wait_row job row workers = ff_vive_vp9_wait_row
+
+# The final tile consumes the remaining packet. Earlier tiles carry a
+# four-byte length that precedes the signed range decoder's padded input.
+private fn packet_row packet:bytes, job sliced row tile_rows tile_cols offset invalid -> next status
+  at = offset
+  for col in 0..tile_cols
+    n = packet.len - at
+    if col + 1 != tile_cols || row + 1 != tile_rows
+      if n < 4 return at, invalid
+      n = packet.u32be[at]
+      at += 4
+      if n > packet.len - at return at, invalid
+    worker = if sliced != 0 then col else 0
+    coder = if sliced != 0 then row else col
+    error = open_range(job, worker, coder, at, n)?
+    if error != 0 return at, error
+    at += n
+  return at, 0
+
+fn vp9_tile_packets packet:bytes, job tile_rows tile_cols invalid -> status
+  at = 0
+  for y in 0..tile_rows
+    at, rc = packet_row(packet, job, 1, y, tile_rows, tile_cols, at, invalid)?
+    if rc != 0 return rc
+  return 0
+
+private fn decode_span job worker row first stop filter_base yrow uvrow unit sx pass serial -> status
+  col = first
+  while col < stop
+    xoff = 8 * col * unit
+    fy, fu = yrow + xoff, uvrow + (xoff >> sx)
+    index = filter_base + (col >> 3)
+    rc = block(job, worker, row, col, index, fy, fu, pass != 1, pass == 2, serial != 0 && pass != 2)?
+    if rc != 0 return rc
+    col += 8
+  return 0
+
+private fn keep_last_line job first stop yrow uvrow unit sx sy y_pitch uv_pitch
+  for p in 0..3
+    h = if p != 0 then sx else 0
+    v = if p != 0 then sy else 0
+    offset = (8 * first * unit) >> h
+    width = (8 * (stop - first) * unit) >> h
+    base = if p != 0 then uvrow else yrow
+    pitch = if p != 0 then uv_pitch else y_pitch
+    src = base + ((64 >> v) - 1) * pitch + offset
+    border job p offset src width?
+
+private fn filter_line job row cols filter_base yrow uvrow unit sx
+  col = 0
+  while col < cols
+    xoff = 8 * col * unit
+    index, yoff, uvoff = filter_base + (col >> 3), yrow + xoff, uvrow + (xoff >> sx)
+    filter_block job row col index yoff uvoff?
+    col += 8
+
+# Serial decoding interleaves tile-row headers with the rows they cover.
+# The second pass replays recorded blocks, retaining the same packet errors.
+fn vp9_serial_tiles packet:bytes, job tile_rows tile_cols rows cols pass filter unit sx sy y_pitch uv_pitch invalid -> status
+  at = 0
+  for ty in 0..tile_rows
+    first_y, stop_y = limits(job, 1, ty)?
+    at, rc = packet_row(packet, job, 0, ty, tile_rows, tile_cols, at, invalid)?
+    if rc != 0 return rc
+    row = first_y
+    while row < stop_y
+      yrow, uvrow = 8 * row * y_pitch, (8 >> sy) * row * uv_pitch
+      for tx in 0..tile_cols
+        first, stop = limits(job, 0, tx)?
+        column job 0 first?
+        if pass != 2
+          reset job 0?
+          range job 0 tx?
+        rc = decode_span(job, 0, row, first, stop, 0, yrow, uvrow, unit, sx, pass, 1)?
+        if rc != 0 return rc
+      if pass != 1
+        if row + 8 < rows
+          keep_last_line job 0 cols yrow uvrow unit sx sy y_pitch uv_pitch?
+        if filter != 0
+          filter_line job row cols 0 yrow uvrow unit sx?
+        progress = row >> 3
+        report job 0 progress?
+      row += 8
+  return 0
+
+# Each column writes its own predictor border and publishes one completion
+# per superblock row. The filter worker waits for every column on that row.
+fn vp9_slice_column job worker tile_rows rows sb_cols unit sx sy y_pitch uv_pitch -> status
+  first, stop = limits(job, 0, worker)?
+  column job worker first?
+  for ty in 0..tile_rows
+    first_y, stop_y = limits(job, 1, ty)?
+    range job worker ty?
+    row = first_y
+    while row < stop_y
+      yrow, uvrow = 8 * row * y_pitch, (8 >> sy) * row * uv_pitch
+      reset job worker?
+      filter_base = sb_cols * (row >> 3)
+      rc = decode_span(job, worker, row, first, stop, filter_base, yrow, uvrow, unit, sx, 0, 0)?
+      if rc != 0 return rc
+      if row + 8 < rows
+        keep_last_line job first stop yrow uvrow unit sx sy y_pitch uv_pitch?
+      progress = row >> 3
+      report job 1 progress?
+      row += 8
+  return 0
+
+fn vp9_filter_worker job sb_rows sb_cols cols workers filter unit sx sy y_pitch uv_pitch
+  for i in 0..sb_rows
+    wait_row job i workers?
+    if filter != 0
+      row = i << 3
+      yrow, uvrow = 8 * row * y_pitch, (8 >> sy) * row * uv_pitch
+      base = i * sb_cols
+      filter_line job row cols base yrow uvrow unit sx?

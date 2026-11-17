@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c reference job index -> has_private has_frame id = ff_vive_vp9_vk_reference
+extern c identify job id = ff_vive_vp9_vk_identify
+extern c prepare job index slot current layer -> rc = ff_vive_vp9_vk_prepare
+extern c describe job count = ff_vive_vp9_vk_describe
+extern c bind job index = ff_vive_vp9_vk_bind
+extern c submit job -> rc = ff_vive_vp9_vk_submit
+
+# The DPB's eight named references may point to the same picture. Vulkan
+# takes one slot per distinct picture and a separate three-entry name map.
+fn vp9_vk_start named:bytes, bank slots:mutbytes, job existing current_id dedicated layered -> status
+  used = 0
+  for i in 0..8
+    allocated, present, id = reference(job, i)?
+    if allocated != 0
+      used |= 1 << id
+    bank[i] = if present != 0 then id else 255
+  id = current_id
+  if existing == 0
+    id = 0
+    while (used & (1 << id)) != 0
+      id += 1
+    identify job id?
+  taken, count = 0, 0
+  layered_dpb = dedicated != 0 && layered != 0
+  for i in 0..named.len
+    ref = named[i]
+    n = bank[ref]
+    slots[i] = n
+    if n != 255 && (taken & (1 << n)) == 0
+      layer = if layered_dpb != 0 then n else 0
+      rc = prepare(job, ref, count, 0, layer)?
+      if (rc >> 63) != 0 return rc
+      taken |= 1 << n
+      count += 1
+  layer = if layered_dpb != 0 then id else 0
+  rc = prepare(job, 0, 0, 1, layer)?
+  if (rc >> 63) != 0 return rc
+  describe job count?
+  return 0
+
+fn vp9_vk_finish job count -> status
+  for i in 0..count
+    bind job i?
+  return submit(job)?

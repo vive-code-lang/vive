@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import parameters.vive
+places: word
+arithmetic wrapping
+
+private fn sync_code job
+  fixed_frame_sync_byte_0 job?
+  fixed_frame_sync_byte_1 job?
+  fixed_frame_sync_byte_2 job?
+
+private fn color job profile
+  depth = 8
+  if profile >= 2
+    high = syntax_ten_or_twelve_bit(job)?
+    depth = 10 + 2 * high
+  store_ctx_bit_depth job 0 0 depth?
+  space = syntax_color_space(job)?
+  if space != 7
+    ignored = syntax_color_range(job)?
+    if (profile & 1) != 0
+      ignored = syntax_subsampling_x(job)?
+      ignored = syntax_subsampling_y(job)?
+      fixed_reserved_zero job?
+    else
+      ignored = infer_subsampling_x(job, 0, 0, 1)?
+      ignored = infer_subsampling_y(job, 0, 0, 1)?
+  else
+    ignored = infer_color_range(job, 0, 0, 1)?
+    if (profile & 1) != 0
+      ignored = infer_subsampling_x(job, 0, 0, 0)?
+      ignored = infer_subsampling_y(job, 0, 0, 0)?
+      fixed_reserved_zero job?
+  v = get_subsampling_x(job, 0, 0)?
+  store_ctx_subsampling_x job 0 0 v?
+  v = get_subsampling_y(job, 0, 0)?
+  store_ctx_subsampling_y job 0 0 v?
+
+private fn geometry job
+  size = load_ctx_frame_width(job, 0, 0)?
+  units = (size + 7) >> 3
+  superblocks = (units + 7) >> 3
+  store_ctx_mi_cols job 0 0 units?
+  store_ctx_sb64_cols job 0 0 superblocks?
+  size = load_ctx_frame_height(job, 0, 0)?
+  units = (size + 7) >> 3
+  superblocks = (units + 7) >> 3
+  store_ctx_mi_rows job 0 0 units?
+  store_ctx_sb64_rows job 0 0 superblocks?
+
+private fn frame_size job
+  w = syntax_frame_width_minus_1(job)?
+  h = syntax_frame_height_minus_1(job)?
+  w += 1
+  h += 1
+  store_ctx_frame_width job 0 0 w?
+  store_ctx_frame_height job 0 0 h?
+  geometry job?
+
+private fn render_size job
+  differs = syntax_render_and_frame_size_different(job)?
+  if differs != 0
+    ignored = syntax_render_width_minus_1(job)?
+    ignored = syntax_render_height_minus_1(job)?
+
+private fn size_with_refs job
+  used = 0
+  for i in 0..3
+    found = syntax_found_ref(job, i)?
+    if found != 0
+      ref = get_ref_frame_idx(job, i, 0)?
+      value = load_ref_frame_width(job, ref, 0)?
+      store_ctx_frame_width job 0 0 value?
+      value = load_ref_frame_height(job, ref, 0)?
+      store_ctx_frame_height job 0 0 value?
+      value = load_ref_subsampling_x(job, ref, 0)?
+      store_ctx_subsampling_x job 0 0 value?
+      value = load_ref_subsampling_y(job, ref, 0)?
+      store_ctx_subsampling_y job 0 0 value?
+      value = load_ref_bit_depth(job, ref, 0)?
+      store_ctx_bit_depth job 0 0 value?
+      used = 1
+      break
+  if used == 0
+    frame_size job?
+  else
+    geometry job?
+  render_size job?
+
+private fn header job
+  ignored = syntax_frame_marker(job)?
+  low = syntax_profile_low_bit(job)?
+  high = syntax_profile_high_bit(job)?
+  profile = low + (high << 1)
+  store_ctx_profile job 0 0 profile?
+  if profile == 3
+    fixed_reserved_zero job?
+  existing = syntax_show_existing_frame(job)?
+  if existing != 0
+    ignored = syntax_frame_to_show_map_idx(job)?
+    ignored = infer_header_size_in_bytes(job, 0, 0, 0)?
+    ignored = infer_refresh_frame_flags(job, 0, 0, 0)?
+    ignored = infer_loop_filter_level(job, 0, 0, 0)?
+    return
+  kind = syntax_frame_type(job)?
+  show = syntax_show_frame(job)?
+  resilient = syntax_error_resilient_mode(job)?
+  if kind == 0
+    sync_code job?
+    color job profile?
+    frame_size job?
+    render_size job?
+    ignored = infer_refresh_frame_flags(job, 0, 0, 255)?
+  else
+    if show == 0
+      intra = syntax_intra_only(job)?
+    else
+      intra = infer_intra_only(job, 0, 0, 0)?
+    if resilient == 0
+      ignored = syntax_reset_frame_context(job)?
+    else
+      ignored = infer_reset_frame_context(job, 0, 0, 0)?
+    if intra == 1
+      sync_code job?
+      if profile != 0
+        color job profile?
+      else
+        ignored = infer_color_space(job, 0, 0, 1)?
+        sx = infer_subsampling_x(job, 0, 0, 1)?
+        sy = infer_subsampling_y(job, 0, 0, 1)?
+        store_ctx_bit_depth job 0 0 8?
+        store_ctx_subsampling_x job 0 0 sx?
+        store_ctx_subsampling_y job 0 0 sy?
+      ignored = syntax_refresh_frame_flags(job)?
+      frame_size job?
+      render_size job?
+    else
+      ignored = syntax_refresh_frame_flags(job)?
+      for i in 0..3
+        ignored = syntax_ref_frame_idx(job, i)?
+        ignored = syntax_ref_frame_sign_bias(job, i + 1)?
+      size_with_refs job?
+      ignored = syntax_allow_high_precision_mv(job)?
+      switchable = syntax_is_filter_switchable(job)?
+      if switchable == 0
+        ignored = syntax_raw_interpolation_filter_type(job)?
+  if resilient == 0
+    ignored = syntax_refresh_frame_context(job)?
+    ignored = syntax_frame_parallel_decoding_mode(job)?
+  else
+    ignored = infer_refresh_frame_context(job, 0, 0, 0)?
+    ignored = infer_frame_parallel_decoding_mode(job, 0, 0, 1)?
+  ignored = syntax_frame_context_idx(job)?
+  cbs_vp9_loop_filter job?
+  cbs_vp9_quantization job?
+  cbs_vp9_segmentation job?
+  cbs_vp9_tiles job?
+  ignored = syntax_header_size_in_bytes(job)?
+  cbs_vp9_persist job?
+  ignored = event(job, 3)?
+
+fn vp9_cbs_frame job
+  ignored = event(job, 0)?
+  header job?
+  trailing = event(job, 2)?
+  for i in 0..trailing
+    fixed_zero_bit job?
+
+fn vp9_cbs_index job
+  ignored = event(job, 1)?
+  ignored = syntax_superframe_marker(job)?
+  mag = syntax_bytes_per_framesize_minus_1(job)?
+  frames = syntax_frames_in_superframe_minus_1(job)?
+  width = 8 * (mag + 1)
+  for i in 0..frames + 1
+    syntax_frame_size_le job i width?
+  ignored = syntax_superframe_marker(job)?
+  ignored = syntax_bytes_per_framesize_minus_1(job)?
+  ignored = syntax_frames_in_superframe_minus_1(job)?

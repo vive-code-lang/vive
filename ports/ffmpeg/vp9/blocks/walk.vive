@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The VP9 decoder traverses the same superblock geometry while consuming
+# entropy or replaying the block descriptions from its first pass.
+import ../counts.vive
+
+places: word
+arithmetic wrapping
+
+extern c neighbors job row col -> above left = ff_vive_vp9_partition_neighbors
+extern c decide job chance -> bit = ff_vive_vp9_partition_decide
+extern c recorded job -> depth shape = ff_vive_vp9_partition_recorded
+extern c block job row col yoff uvoff depth shape = ff_vive_vp9_partition_block
+
+private fn event x y level -> packed
+  return x | (y << 3) | (level << 6)
+
+private fn account counts:mutbytes, big level context shape
+  slot = (level * 4 + context) * 4 + shape
+  vp9_note counts slot big?
+
+private fn wire_partition job row col level right below, probs:bytes -> shape context
+  above, left = neighbors(job, row, col)?
+  shift = 3 - level
+  which = ((above >> shift) & 1) | (((left >> shift) & 1) << 1)
+  base = 3 * (level * 4 + which)
+  if level == 3 || (right != 0 && below != 0)
+    for i in 0..3
+      bit = decide(job, probs[base + i])?
+      if bit == 0 return i, which
+    return 3, which
+  if right != 0
+    split = decide(job, probs[base + 1])?
+    return if split == 0 then 1 else 3, which
+  if below != 0
+    split = decide(job, probs[base + 2])?
+    return if split == 0 then 2 else 3, which
+  return 3, which
+
+# A subdivision leaves at most three siblings and a pending count per level.
+# Emit leaves in raster quadrant order and apply counts after their children.
+fn vp9_superblock job, probs:bytes, counts stack:mutbytes, big replay rows cols root_row root_col first_y first_uv y_stride uv_stride unit ss_h ss_v initial
+  stack.u16le[0] = initial << 6
+  size = 1
+  while size != 0
+    size -= 1
+    task = stack.u16le[size * 2]
+    dx, dy, level = task & 7, (task >> 3) & 7, (task >> 6) & 3
+    if (task & 256) != 0
+      previous = (task >> 9) & 3
+      account counts big level previous 3?
+      continue
+    row, col = root_row + dy, root_col + dx
+    half = 4 >> level
+    right, below = col + half < cols, row + half < rows
+    part, which, stored = 3, 0, level
+    if replay == 0
+      part, which = wire_partition(job, row, col, level, right, below, probs)?
+    else
+      stored, recorded_part = recorded(job)?
+      if stored == level || level == 3
+        part = recorded_part
+    split = if replay == 0 then part == 3 else stored != level
+    if split != 0 && level < 3
+      if replay == 0
+        stack.u16le[2 * size] = task | 256 | (which << 9)
+        size += 1
+      for back in 0..4
+        child = 3 - back
+        east, south = child & 1, child >> 1
+        if (east == 0 || right != 0) && (south == 0 || below != 0)
+          sub = event(dx + east * half, dy + south * half, level + 1)?
+          stack.u16le[2 * size] = sub
+          size += 1
+    else
+      yoff = first_y + 8 * (dx * unit + dy * y_stride)
+      ox, oy = (8 >> ss_h) * dx * unit, (8 >> ss_v) * dy * uv_stride
+      uvoff = first_uv + ox + oy
+      block job row col yoff uvoff stored part?
+      if level < 3
+        if part == 1 && below != 0
+          next_row = row + half
+          next_y = yoff + 8 * half * y_stride
+          next_uv = uvoff + (8 >> ss_v) * half * uv_stride
+          block job next_row col next_y next_uv stored part?
+        if part == 2 && right != 0
+          next_col = col + half
+          next_y = yoff + 8 * half * unit
+          next_uv = uvoff + (8 >> ss_h) * half * unit
+          block job row next_col next_y next_uv stored part?
+      if replay == 0
+        account counts big level which part?
+
+fn vp9_tile_bounds index log_tiles superblocks -> start stop
+  left = (index * superblocks) >> log_tiles
+  right = ((index + 1) * superblocks) >> log_tiles
+  return min(superblocks, left) << 3, min(superblocks, right) << 3

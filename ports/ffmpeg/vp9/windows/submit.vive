@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c map_buffer job -> status = ff_vive_vp9_dxva_map
+extern c copy_payload job padded -> status size = ff_vive_vp9_dxva_copy
+extern c unmap_buffer job -> status = ff_vive_vp9_dxva_unmap
+extern c publish job size -> status = ff_vive_vp9_dxva_publish
+
+# Every successful mapping is released, including a short driver buffer.
+# Submit the slice descriptor only after the writable mapping is closed.
+fn vp9_dxva_submit job padded -> result
+  opened = map_buffer(job)?
+  if opened != 0 return opened
+  copied, size = copy_payload(job, padded)?
+  closed = unmap_buffer(job)?
+  if copied != 0 return copied
+  if closed != 0 return closed
+  return publish(job, size)?

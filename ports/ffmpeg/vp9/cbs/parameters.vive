@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import ../geometry.vive
+places: word
+arithmetic wrapping
+
+fn cbs_vp9_loop_filter job
+  ignored = syntax_loop_filter_level(job)?
+  ignored = syntax_loop_filter_sharpness(job)?
+  enabled = syntax_loop_filter_delta_enabled(job)?
+  if enabled == 0
+    ignored = infer_loop_filter_delta_update(job, 0, 0, 0)?
+    return
+  update = syntax_loop_filter_delta_update(job)?
+  if update == 0 return
+  for i in 0..4
+    present = syntax_update_ref_delta(job, i)?
+    if present != 0
+      ignored = syntax_loop_filter_ref_deltas(job, i)?
+  for i in 0..2
+    present = syntax_update_mode_delta(job, i)?
+    if present != 0
+      ignored = syntax_loop_filter_mode_deltas(job, i)?
+
+fn cbs_vp9_quantization job
+  ignored = syntax_base_q_idx(job)?
+  ignored = syntax_delta_q_y_dc(job)?
+  ignored = syntax_delta_q_uv_dc(job)?
+  ignored = syntax_delta_q_uv_ac(job)?
+
+fn cbs_vp9_segmentation job
+  enabled = syntax_segmentation_enabled(job)?
+  if enabled == 0
+    ignored = infer_segmentation_update_data(job, 0, 0, 0)?
+    return
+  maps = syntax_segmentation_update_map(job)?
+  if maps != 0
+    for i in 0..7
+      ignored = syntax_segmentation_tree_probs(job, i)?
+    predicted = syntax_segmentation_temporal_update(job)?
+    for i in 0..3
+      if predicted != 0
+        ignored = syntax_segmentation_pred_prob(job, i)?
+      else
+        ignored = infer_segmentation_pred_prob(job, i, 0, 255)?
+  data = syntax_segmentation_update_data(job)?
+  if data == 0 return
+  ignored = syntax_segmentation_abs_or_delta_update(job)?
+  for i in 0..8
+    for j in 0..4
+      present = syntax_feature_enabled(job, i, j)?
+      if present != 0 && j < 3
+        width = if j == 0 then 8 else (if j == 1 then 6 else 2)
+        syntax_feature_value job i j width?
+        if j < 2
+          ignored = syntax_feature_sign(job, i, j)?
+        else
+          ignored = infer_feature_sign(job, i, j, 0)?
+      else
+        ignored = infer_feature_value(job, i, j, 0)?
+        ignored = infer_feature_sign(job, i, j, 0)?
+
+fn cbs_vp9_tiles job
+  cols = load_ctx_sb64_cols(job, 0, 0)?
+  lo, hi = vp9_column_limits(cols)?
+  ignored = syntax_tile_cols_log2(job, lo, hi)?
+  ignored = syntax_tile_rows_log2(job, 0, 2)?
+
+fn cbs_vp9_persist job
+  refresh = get_refresh_frame_flags(job, 0, 0)?
+  for i in 0..8
+    if ((refresh >> i) & 1) != 0
+      v = load_ctx_frame_width(job, 0, 0)?
+      store_ref_frame_width job i 0 v?
+      v = load_ctx_frame_height(job, 0, 0)?
+      store_ref_frame_height job i 0 v?
+      v = load_ctx_subsampling_x(job, 0, 0)?
+      store_ref_subsampling_x job i 0 v?
+      v = load_ctx_subsampling_y(job, 0, 0)?
+      store_ref_subsampling_y job i 0 v?
+      v = load_ctx_bit_depth(job, 0, 0)?
+      store_ref_bit_depth job i 0 v?
+  frame_type = get_frame_type(job, 0, 0)?
+  intra = get_intra_only(job, 0, 0)?
+  resilient = get_error_resilient_mode(job, 0, 0)?
+  if frame_type == 0 || intra != 0 || resilient != 0
+    store_ctx_loop_filter_ref_deltas job 0 0 1?
+    store_ctx_loop_filter_ref_deltas job 1 0 0?
+    store_ctx_loop_filter_ref_deltas job 2 0 255?
+    store_ctx_loop_filter_ref_deltas job 3 0 255?
+    for i in 0..2
+      store_ctx_loop_filter_mode_deltas job i 0 0?
+    for i in 0..8
+      for j in 0..4
+        store_ctx_feature_enabled job i j 0?
+        store_ctx_feature_value job i j 0?
+        store_ctx_feature_sign job i j 0?
+  updated = get_loop_filter_delta_update(job, 0, 0)?
+  if updated != 0
+    for i in 0..4
+      selected = get_update_ref_delta(job, i, 0)?
+      if selected != 0
+        v = get_loop_filter_ref_deltas(job, i, 0)?
+        store_ctx_loop_filter_ref_deltas job i 0 v?
+    for i in 0..2
+      selected = get_update_mode_delta(job, i, 0)?
+      if selected != 0
+        v = get_loop_filter_mode_deltas(job, i, 0)?
+        store_ctx_loop_filter_mode_deltas job i 0 v?
+  changed = get_segmentation_update_data(job, 0, 0)?
+  if changed != 0
+    for i in 0..8
+      for j in 0..4
+        v = get_feature_enabled(job, i, j)?
+        store_ctx_feature_enabled job i j v?
+        v = get_feature_value(job, i, j)?
+        store_ctx_feature_value job i j v?
+        v = get_feature_sign(job, i, j)?
+        store_ctx_feature_sign job i j v?
+    maps = get_segmentation_update_map(job, 0, 0)?
+    if maps != 0
+      for i in 0..7
+        v = get_segmentation_tree_probs(job, i, 0)?
+        store_ctx_segmentation_tree_probs job i 0 v?
+      for i in 0..3
+        v = get_segmentation_pred_prob(job, i, 0)?
+        store_ctx_segmentation_pred_prob job i 0 v?

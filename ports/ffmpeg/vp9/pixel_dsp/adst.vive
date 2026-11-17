@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fixed-point VP9 asymmetric sine rotation networks from FFmpeg’s native decoder.
+import transform_words.vive
+
+places: word
+arithmetic wrapping
+
+fn vp9_adst4 src:bytes, dst:mutbytes, start step base high big
+  width = 2 << high
+  let v0 v1 v2 v3
+  static for (i, v) in [(0, v0), (1, v1), (2, v2), (3, v3)]
+    v = vp9_coefficient(src, start + i * step, high, big)?
+
+  t0 = 5283 * v0 + 15212 * v2 + 9929 * v3
+  t1 = 9929 * v0 - 5283 * v2 - 15212 * v3
+  t2 = 13377 * (v0 - v2 + v3)
+  t3 = 13377 * v1
+
+  o0 = vp9_round14(t0 + t3, high)?
+  o1 = vp9_round14(t1 + t3, high)?
+  o2 = vp9_round14(t2, high)?
+  o3 = vp9_round14(t0 + t1 - t3, high)?
+  static for (i, v) in [(0, o0), (1, o1), (2, o2), (3, o3)]
+    at = base + i * width
+    vp9_put_coefficient dst at high big v?
+
+fn vp9_adst8 src:bytes, dst:mutbytes, start step base high big
+  width = 2 << high
+  let v0 v1 v2 v3 v4 v5 v6 v7
+  static for (i, v) in [(0, v0), (1, v1), (2, v2), (3, v3), (4, v4), (5, v5), (6, v6), (7, v7)]
+    v = vp9_coefficient(src, start + i * step, high, big)?
+
+  t0a = 16305 * v7 + 1606 * v0
+  t1a = 1606 * v7 - 16305 * v0
+  t2a = 14449 * v5 + 7723 * v2
+  t3a = 7723 * v5 - 14449 * v2
+  t4a = 10394 * v3 + 12665 * v4
+  t5a = 12665 * v3 - 10394 * v4
+  t6a = 4756 * v1 + 15679 * v6
+  t7a = 15679 * v1 - 4756 * v6
+
+  t0 = vp9_round14(t0a + t4a, high)?
+  t1 = vp9_round14(t1a + t5a, high)?
+  t2 = vp9_round14(t2a + t6a, high)?
+  t3 = vp9_round14(t3a + t7a, high)?
+  t4 = vp9_round14(t0a - t4a, high)?
+  t5 = vp9_round14(t1a - t5a, high)?
+  t6 = vp9_round14(t2a - t6a, high)?
+  t7 = vp9_round14(t3a - t7a, high)?
+
+  t4a = 15137 * t4 + 6270 * t5
+  t5a = 6270 * t4 - 15137 * t5
+  t6a = 15137 * t7 - 6270 * t6
+  t7a = 6270 * t7 + 15137 * t6
+
+  o0 = t0 + t2
+  o7 = (0 - (t1 + t3))
+  t2 = t0 - t2
+  t3 = t1 - t3
+
+  c0 = vp9_round14(t4a + t6a, high)?
+  o1 = 0 - c0
+  o6 = vp9_round14(t5a + t7a, high)?
+  t6 = vp9_round14(t4a - t6a, high)?
+  t7 = vp9_round14(t5a - t7a, high)?
+
+  c1 = vp9_round14((t2 + t3) * 11585, high)?
+  o3 = 0 - c1
+  o4 = vp9_round14((t2 - t3) * 11585, high)?
+  o2 = vp9_round14((t6 + t7) * 11585, high)?
+  c2 = vp9_round14((t6 - t7) * 11585, high)?
+  o5 = 0 - c2
+  static for (i, v) in [(0, o0), (1, o1), (2, o2), (3, o3), (4, o4), (5, o5), (6, o6), (7, o7)]
+    at = base + i * width
+    vp9_put_coefficient dst at high big v?
+
+fn vp9_adst16 src:bytes, dst:mutbytes, start step base high big
+  width = 2 << high
+  let v0 v1 v2 v3 v4 v5 v6 v7
+  static for (i, v) in [(0, v0), (1, v1), (2, v2), (3, v3), (4, v4), (5, v5), (6, v6), (7, v7)]
+    v = vp9_coefficient(src, start + i * step, high, big)?
+  let v8 v9 v10 v11 v12 v13 v14 v15
+  static for (i, v) in [(8, v8), (9, v9), (10, v10), (11, v11), (12, v12), (13, v13), (14, v14), (15, v15)]
+    v = vp9_coefficient(src, start + i * step, high, big)?
+
+  t0 = v15 * 16364 + v0 * 804
+  t1 = v15 * 804 - v0 * 16364
+  t2 = v13 * 15893 + v2 * 3981
+  t3 = v13 * 3981 - v2 * 15893
+  t4 = v11 * 14811 + v4 * 7005
+  t5 = v11 * 7005 - v4 * 14811
+  t6 = v9 * 13160 + v6 * 9760
+  t7 = v9 * 9760 - v6 * 13160
+  t8 = v7 * 11003 + v8 * 12140
+  t9 = v7 * 12140 - v8 * 11003
+  t10 = v5 * 8423 + v10 * 14053
+  t11 = v5 * 14053 - v10 * 8423
+  t12 = v3 * 5520 + v12 * 15426
+  t13 = v3 * 15426 - v12 * 5520
+  t14 = v1 * 2404 + v14 * 16207
+  t15 = v1 * 16207 - v14 * 2404
+
+  t0a = vp9_round14(t0 + t8, high)?
+  t1a = vp9_round14(t1 + t9, high)?
+  t2a = vp9_round14(t2 + t10, high)?
+  t3a = vp9_round14(t3 + t11, high)?
+  t4a = vp9_round14(t4 + t12, high)?
+  t5a = vp9_round14(t5 + t13, high)?
+  t6a = vp9_round14(t6 + t14, high)?
+  t7a = vp9_round14(t7 + t15, high)?
+  t8a = vp9_round14(t0 - t8, high)?
+  t9a = vp9_round14(t1 - t9, high)?
+  t10a = vp9_round14(t2 - t10, high)?
+  t11a = vp9_round14(t3 - t11, high)?
+  t12a = vp9_round14(t4 - t12, high)?
+  t13a = vp9_round14(t5 - t13, high)?
+  t14a = vp9_round14(t6 - t14, high)?
+  t15a = vp9_round14(t7 - t15, high)?
+
+  t8 = t8a * 16069 + t9a * 3196
+  t9 = t8a * 3196 - t9a * 16069
+  t10 = t10a * 9102 + t11a * 13623
+  t11 = t10a * 13623 - t11a * 9102
+  t12 = t13a * 16069 - t12a * 3196
+  t13 = t13a * 3196 + t12a * 16069
+  t14 = t15a * 9102 - t14a * 13623
+  t15 = t15a * 13623 + t14a * 9102
+
+  t0 = t0a + t4a
+  t1 = t1a + t5a
+  t2 = t2a + t6a
+  t3 = t3a + t7a
+  t4 = t0a - t4a
+  t5 = t1a - t5a
+  t6 = t2a - t6a
+  t7 = t3a - t7a
+  t8a = vp9_round14(t8 + t12, high)?
+  t9a = vp9_round14(t9 + t13, high)?
+  t10a = vp9_round14(t10 + t14, high)?
+  t11a = vp9_round14(t11 + t15, high)?
+  t12a = vp9_round14(t8 - t12, high)?
+  t13a = vp9_round14(t9 - t13, high)?
+  t14a = vp9_round14(t10 - t14, high)?
+  t15a = vp9_round14(t11 - t15, high)?
+
+  t4a = t4 * 15137 + t5 * 6270
+  t5a = t4 * 6270 - t5 * 15137
+  t6a = t7 * 15137 - t6 * 6270
+  t7a = t7 * 6270 + t6 * 15137
+  t12 = t12a * 15137 + t13a * 6270
+  t13 = t12a * 6270 - t13a * 15137
+  t14 = t15a * 15137 - t14a * 6270
+  t15 = t15a * 6270 + t14a * 15137
+
+  o0 = t0 + t2
+  o15 = (0 - (t1 + t3))
+  t2a = t0 - t2
+  t3a = t1 - t3
+  c0 = vp9_round14(t4a + t6a, high)?
+  o3 = 0 - c0
+  o12 = vp9_round14(t5a + t7a, high)?
+  t6 = vp9_round14(t4a - t6a, high)?
+  t7 = vp9_round14(t5a - t7a, high)?
+  o1 = (0 - (t8a + t10a))
+  o14 = t9a + t11a
+  t10 = t8a - t10a
+  t11 = t9a - t11a
+  o2 = vp9_round14(t12 + t14, high)?
+  c1 = vp9_round14(t13 + t15, high)?
+  o13 = 0 - c1
+  t14a = vp9_round14(t12 - t14, high)?
+  t15a = vp9_round14(t13 - t15, high)?
+
+  o7 = vp9_round14((0 - (t2a + t3a)) * 11585, high)?
+  o8 = vp9_round14((t2a - t3a) * 11585, high)?
+  o4 = vp9_round14((t7 + t6) * 11585, high)?
+  o11 = vp9_round14((t7 - t6) * 11585, high)?
+  o6 = vp9_round14((t11 + t10) * 11585, high)?
+  o9 = vp9_round14((t11 - t10) * 11585, high)?
+  o5 = vp9_round14((0 - (t14a + t15a)) * 11585, high)?
+  o10 = vp9_round14((t14a - t15a) * 11585, high)?
+  static for (i, v) in [(0, o0), (1, o1), (2, o2), (3, o3), (4, o4), (5, o5), (6, o6), (7, o7)]
+    at = base + i * width
+    vp9_put_coefficient dst at high big v?
+  static for (i, v) in [(8, o8), (9, o9), (10, o10), (11, o11), (12, o12), (13, o13), (14, o14), (15, o15)]
+    at = base + i * width
+    vp9_put_coefficient dst at high big v?

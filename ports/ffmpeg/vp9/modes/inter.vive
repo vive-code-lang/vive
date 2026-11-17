@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../vpx_range/cursor.vive
+import ../counts.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape motion job index sub mode, state vectors:mutbytes = ff_vive_vp9_block_motion
+
+private fn mode_context a b -> context
+  if a < 10 || b < 10 return 5 + (a < 10 && b < 10)
+  if a == 13 || b == 13 return 3 + (a == 13 && b == 13)
+  return (a != 12) + (b != 12)
+
+private fn read_mode src tree model:bytes, state counts:mutbytes, a b big -> mode
+  c = mode_context(a, b)?
+  m = vpx_cursor_tree(src, state, tree, model, 3 * c)?
+  slot = 4 * c + m - 10
+  vp9_note counts slot big?
+  return m
+
+# Decode the filter between the whole-block and subblock modes. Motion vector
+# deltas consume this same range stream immediately after each coded mode.
+fn vp9_inter_modes src mode_tree filter_tree mode_model filter_model above left:bytes, state modes vectors mode_counts filter_counts:mutbytes, job shape skip filter_mode has_above has_left above_filter left_filter big -> coded_filter
+  small = shape > 9
+  if small == 0
+    m = 12
+    if skip == 0
+      offset = if shape == 0 then 3 else (shape == 3)
+      m = read_mode(src, mode_tree, mode_model, state, mode_counts, above[offset], left[offset], big)?
+    for i in 0..4
+      modes[i] = m
+  filter = 0
+  if filter_mode == 4
+    c = 3
+    a, b = has_above != 0 && above[0] >= 10, has_left != 0 && left[0] >= 10
+    if a != 0 && (b == 0 || above_filter == left_filter)
+      c = above_filter
+    else
+      if a == 0 && b != 0
+        c = left_filter
+    filter = vpx_cursor_tree(src, state, filter_tree, filter_model, 2 * c)?
+    slot = 3 * c + filter
+    vp9_note filter_counts slot big?
+  if small == 0
+    motion job 0 0xffffffff modes[0] state vectors?
+    for i in 1..4
+      vectors.u64le[8 * i] = vectors.u64le[0]
+    return filter
+  for i in 0..4
+    source = i
+    if shape == 11 && i >= 2
+      source = i - 2
+    if shape == 10 && (i & 1) != 0
+      source = i - 1
+    if source == i
+      m = read_mode(src, mode_tree, mode_model, state, mode_counts, above[0], left[0], big)?
+      modes[i] = m
+      motion job i i m state vectors?
+    else
+      modes[i] = modes[source]
+      vectors.u64le[8 * i] = vectors.u64le[8 * source]
+  return filter

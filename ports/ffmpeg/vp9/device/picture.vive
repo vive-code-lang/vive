@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+# FFmpeg's color-space values are not the three-bit values the VP9 drivers
+# accept. Unspecified and unrepresented spaces use the codec's unknown value.
+private fn color_code space -> value
+  if space == 0 return 7
+  if space == 1 return 2
+  if space == 3 return 6
+  if space == 5 return 1
+  if space == 6 return 3
+  if space == 7 return 4
+  if space == 9 return 5
+  return 0
+
+# The layout records the source offset, byte width and signedness of each
+# header member. The destination record uses native 32-bit fields throughout.
+fn vp9_device_picture header layout:bytes, fields:mutbytes, big width height key invisible high filter space luma chroma -> macro_cols macro_rows inter show precision interpolation color luma_extra chroma_extra
+  for i in 0..layout.len / 4
+    at = layout.u16(big)[4 * i]
+    kind = layout.u16(big)[4 * i + 2]
+    bytes = kind & 255
+    v = header[at]
+    if bytes == 2
+      v = header.u16(big)[at]
+    if bytes == 4
+      v = header.u32(big)[at]
+    if kind > 255
+      if bytes == 1
+        sext v v 8
+      if bytes == 2
+        sext v v 16
+    fields.u32(big)[4 * i] = v & 0xffffffff
+  c = color_code(space)?
+  return (width + 15) >> 4, (height + 15) >> 4, key == 0, invisible == 0, if key == 0 then high else 0, filter ^ (filter <= 1), c, luma - 8, chroma - 8
+
+# The three prediction roles refer to eight device reference slots. The
+# intra role precedes their sign bits and always has zero bias.
+fn vp9_device_references slots bias handles:bytes, active signs selected:mutbytes, big
+  signs[0] = 0
+  for i in 0..3
+    id = slots[i]
+    active[i] = id
+    signs[i + 1] = bias[i]
+    selected.u32(big)[4 * i] = handles.u32(big)[4 * id]
+
+fn vp9_device_probabilities tree predicted ref mode:bytes, tree_out pred_out ref_out mode_out:mutbytes, include_predictions
+  invoke byte_copy_into(tree, tree_out) ?
+  invoke byte_copy_into(ref, ref_out) ?
+  invoke byte_copy_into(mode, mode_out) ?
+  for i in 0..3
+    pred_out[i] = if include_predictions != 0 then predicted[i] else 255
+
+# NVDEC and VDPAU take four enabled/value pairs per segment. VAAPI also
+# consumes each segment's luma/chroma dequantizers and eight filter levels.
+fn vp9_device_segments feature layout:bytes, enabled values quant levels:mutbytes, stride big
+  for s in 0..8
+    row, out = s * stride, s * 4
+    for f in 0..4
+      enabled[out + f] = feature[row + layout.u16(big)[2 * f]]
+      v = 0
+      if f == 0
+        v = feature.u16(big)[row + layout.u16(big)[8]]
+      if f == 1
+        raw = feature[row + layout.u16(big)[10]]
+        sext v raw 8
+      if f == 2
+        v = feature[row + layout.u16(big)[12]]
+      values.u16(big)[2 * (out + f)] = v & 65535
+      if quant.len != 0
+        quant.u16(big)[2 * (out + f)] = feature.u16(big)[row + layout.u16(big)[14] + 2 * f]
+    if levels.len != 0
+      levels.u64le[8 * s] = feature.u64le[row + layout.u16(big)[16]]
+
+# Vendor headers expose the same byte-valued VP9 arrays as bytes, shorts or
+# 32-bit words. Widen signed loop-filter deltas before storing a device word.
+fn vp9_device_array src:bytes, dst:mutbytes, width signed big
+  for i in 0..src.len
+    value = src[i]
+    if signed != 0
+      sext value value 8
+    if width == 1
+      dst[i] = value & 255
+    else
+      if width == 2
+        dst.u16(big)[2 * i] = value & 65535
+      else
+        dst.u32(big)[4 * i] = value & 0xffffffff

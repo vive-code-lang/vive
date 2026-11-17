@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import tokens.vive
+
+places: word
+arithmetic wrapping
+
+# Adjacent 4×4 nonzero contexts form one transform context. Merge the padded
+# transform support, then distribute the decoded value only over visible cells.
+private fn merge context:mutbytes, extent step
+  at = 0
+  while at < extent
+    any = 0
+    for i in 0..step
+      any |= context[at + i]
+    context[at] = any != 0
+    at += step
+
+private fn splat context:mutbytes, extent step
+  for i in 1..extent
+    context[i] = context[i - (i % step)]
+
+fn vp9_residual_plane src model scan0 nb0 scan1 nb1 scan2 nb2 modes transforms:bytes, state cache output counts ends above left eobs:mutbytes, big depth tx subblock chroma width8 height8 cols rows ss_h ss_v dc ac -> nonempty
+  step = 1 << tx
+  width = (2 * min(width8, cols)) >> ss_h
+  height = (2 * min(height8, rows)) >> ss_v
+  if step != 1
+    merge above width step?
+    merge left height step?
+  y, slot, any = 0, 0, 0
+  unit = if depth == 8 then 2 else 4
+  while y < height
+    x = 0
+    while x < width
+      order = 0
+      if chroma == 0
+        selector = if subblock != 0 && tx == 0 then slot else 0
+        enum_bytes = transforms.len / 14
+        order = transforms[enum_bytes * modes[selector] + big * (enum_bytes - 1)]
+      initial = above[x] + left[y]
+      origin = slot * 16 * unit
+      large = tx == 3
+      n = 0
+      if order == 1
+        n = vp9_read_tokens(src, model, scan1, nb1, cache, state, output, counts, ends, big, depth, large, initial, dc, ac, origin)?
+      else
+        if order == 2
+          n = vp9_read_tokens(src, model, scan2, nb2, cache, state, output, counts, ends, big, depth, large, initial, dc, ac, origin)?
+        else
+          n = vp9_read_tokens(src, model, scan0, nb0, cache, state, output, counts, ends, big, depth, large, initial, dc, ac, origin)?
+      present = n != 0
+      above[x] = present
+      left[y] = present
+      any |= present
+      if step >= 4
+        eobs.u16(big)[slot] = n
+      else
+        eobs[slot] = n
+      slot += step * step
+      x += step
+    y += step
+  if step != 1
+    splat above width step?
+    splat left height step?
+  return any

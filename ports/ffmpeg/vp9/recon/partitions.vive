@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c compensate job slot chroma x y pw ph bw bh worker vector scaled = ff_vive_vp9_compensate
+
+private fn vector_at vectors:bytes, sub slot axis big -> displacement
+  p = 8 * sub + 4 * slot + 2 * axis
+  val = vectors.u16(big)[p]
+  sext v val 16
+  return v
+
+private fn average vectors:bytes, slot axis big a b c d count -> component
+  sum = vector_at(vectors, a, slot, axis, big)?
+  if count > 1
+    sum += vector_at(vectors, b, slot, axis, big)?
+  if count == 4
+    sum += vector_at(vectors, c, slot, axis, big)?
+    sum += vector_at(vectors, d, slot, axis, big)?
+  neg = sum >> 63
+  magnitude = if neg != 0 then 0 - sum else sum
+  rounded = (magnitude + (count >> 1)) / count
+  return (if neg != 0 then 0 - rounded else rounded) & 65535
+
+# A chroma prediction covers the luma vectors which share its 4x4 sample
+# grid. The lower row of 4:2:2 uses the VP9 reference decoder's pairing.
+private fn choose_vector vectors:bytes, shape split_scaled chroma x y sx sy slot big -> vector
+  i, j, k, l, count = 0, 0, 0, 0, 1
+  if shape > 9
+    i = 2 * (y >> 2) + (x >> 2)
+    if chroma != 0
+      if split_scaled == 0 && shape == 10
+        i = y >> 1
+        if sy != 0 || (sx != 0 && y != 0)
+          i, j, count = 0, 2, 2
+      else
+        if split_scaled == 0 && shape == 11
+          i = x >> 2
+          if sx != 0
+            i, j, count = 0, 1, 2
+        else
+          if sx != 0 && sy != 0
+            i, j, k, l, count = 0, 1, 2, 3, 4
+          else
+            if sx != 0
+              i = y >> 2
+              j, count = i + 1, 2
+            if sy != 0
+              i = x >> 2
+              j, count = i + 2, 2
+  mvx = average(vectors, slot, 0, big, i, j, k, l, count)?
+  mvy = average(vectors, slot, 1, big, i, j, k, l, count)?
+  return mvx | (mvy << 16)
+
+fn vp9_recon_predict sizes vectors ref_ids scales:bytes, job shape compound sub_x sub_y big -> admitted
+  any_scaled = 0
+  for slot in 0..compound + 1
+    ref = ref_ids[slot]
+    factor = scales.u16(big)[4 * ref]
+    if factor == 65535 return 0
+    any_scaled |= factor != 0
+  for slot in 0..compound + 1
+    for chroma in 0..2
+      sx, sy = chroma * sub_x, chroma * sub_y
+      pw, ph = 4 * sizes[2 * shape], 4 * sizes[2 * shape + 1]
+      if shape > 9
+        pw, ph = 8, 8
+      pw, ph = pw >> sx, ph >> sy
+      bw, bh = pw, ph
+      if shape > 9
+        bw, bh = 4, 4
+        if any_scaled == 0 && shape == 10
+          bw = 8 >> sx
+        if any_scaled == 0 && shape == 11
+          bh = 8 >> sy
+      worker = (bw < 64) + (bw < 32) + (bw < 16) + (bw < 8)
+      y = 0
+      while y < ph
+        x = 0
+        while x < pw
+          mv = choose_vector(vectors, shape, any_scaled, chroma, x, y, sx, sy, slot, big)?
+          compensate job slot chroma x y pw ph bw bh worker mv any_scaled?
+          x += bw
+        y += bh
+  return 1

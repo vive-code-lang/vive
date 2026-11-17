@@ -1,0 +1,115 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp9-windows use checked VP9 Windows picture and bitstream submission [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp9_windows"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_vp9_windows && { require libvive_vp9_windows vp9_windows.h vive_vp9_dxva_picture -lvive_vp9_windows;
++                            avcodec_extralibs="$avcodec_extralibs libvive_vp9_windows_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/dxva2_vp9.c
++++ b/libavcodec/dxva2_vp9.c
+@@ -37,4 +37,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_VP9_WINDOWS
++#include <vp9_dxva_host.h>
++#else
+ static void fill_picture_entry(DXVA_PicEntry_VPx *pic,
+                                unsigned index, unsigned flag)
+@@ -252,5 +255,5 @@
+                                   &ctx_pic->slice, sizeof(ctx_pic->slice), 0);
+ }
+-
++#endif
+ 
+ static int dxva2_vp9_start_frame(AVCodecContext *avctx,
+@@ -282,4 +285,7 @@
+     const VP9SharedContext *h = avctx->priv_data;
+     struct vp9_dxva2_picture_context *ctx_pic = h->frames[CUR_FRAME].hwaccel_picture_private;
++#if CONFIG_LIBVIVE_VP9_WINDOWS
++    return vp9_windows_slice(&ctx_pic->slice, &ctx_pic->bitstream, &ctx_pic->bitstream_size, buffer, size);
++#else
+     unsigned position;
+ 
+@@ -292,4 +298,7 @@
+ 
+     return 0;
++#endif
++
++
+ }
+ 
+--- a/libavcodec/d3d12va_vp9.c
++++ b/libavcodec/d3d12va_vp9.c
+@@ -38,4 +38,7 @@
+ } VP9DecodePictureContext;
+ 
++#if CONFIG_LIBVIVE_VP9_WINDOWS
++#include <vp9_d3d12_host.h>
++#else
+ static void fill_slice_short(DXVA_Slice_VPx_Short *slice, unsigned position, unsigned size)
+ {
+@@ -45,4 +48,5 @@
+     slice->wBadSliceChopping     = 0;
+ }
++#endif
+ 
+ static int d3d12va_vp9_start_frame(AVCodecContext *avctx,
+@@ -75,4 +79,7 @@
+     const VP9SharedContext  *h       = avctx->priv_data;
+     VP9DecodePictureContext *ctx_pic = h->frames[CUR_FRAME].hwaccel_picture_private;
++#if CONFIG_LIBVIVE_VP9_WINDOWS
++    return vp9_windows_slice(&ctx_pic->slice, &ctx_pic->bitstream, &ctx_pic->bitstream_size, buffer, size);
++#else
+     unsigned position;
+ 
+@@ -85,6 +92,10 @@
+ 
+     return 0;
++#endif
++
++
+ }
+ 
++#if !CONFIG_LIBVIVE_VP9_WINDOWS
+ static int update_input_arguments(AVCodecContext *avctx, D3D12_VIDEO_DECODE_INPUT_STREAM_ARGUMENTS *input_args, ID3D12Resource *buffer)
+ {
+@@ -117,4 +128,5 @@
+     return 0;
+ }
++#endif
+ 
+ static int d3d12va_vp9_end_frame(AVCodecContext *avctx)
+@@ -135,4 +147,10 @@
+     DXVA_PicParams_VP9 pp;
+ 
++#if CONFIG_LIBVIVE_VP9_WINDOWS
++    uint64_t high_depth, slots;
++    av_assert0(vive_vp9_d3d12_profile((uint32_t)avctx->profile, FF_ARRAY_ELEMS(pp.ref_frame_map), &high_depth, &slots));
++    ctx->cfg.DecodeProfile = high_depth ? D3D12_VIDEO_DECODE_PROFILE_VP9_10BIT_PROFILE2 : D3D12_VIDEO_DECODE_PROFILE_VP9;
++    ctx->max_num_ref = slots;
++#else
+     switch (avctx->profile) {
+     case AV_PROFILE_VP9_2:
+@@ -149,4 +167,5 @@
+ 
+     ctx->max_num_ref = FF_ARRAY_ELEMS(pp.ref_frame_map) + 1;
++#endif
+ 
+     return ff_d3d12va_decode_init(avctx);
