@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The four-byte Dolby Vision configuration prefix is common to ISO files
+# and transport stream descriptors. The latter may insert a 13-bit dependency PID.
+places: word
+arithmetic wrapping
+
+fn dovi_config_fields src:bytes transport -> maj minver prof lvl rp ep bp compat method used pid
+  major = src[0]
+  minor = src[1]
+  fields = (src[2] << 8) | src[3]
+  profile = fields >> 9
+  level = (fields >> 3) & 63
+  rpu = (fields >> 2) & 1
+  el = (fields >> 1) & 1
+  bl = fields & 1
+  at = 4
+  dependency = 0xffffffff
+  if transport != 0 && bl == 0 && 6 <= src.len
+    dependency = ((src[4] << 8) | src[5]) >> 3
+    at = 6
+  extension = 0
+  if at < src.len
+    extension = src[at]
+    at += 1
+  compatibility = extension >> 4
+  compression = (extension >> 2) & 3
+  return major, minor, profile, level, rpu, el, bl, compatibility, compression, at, dependency
