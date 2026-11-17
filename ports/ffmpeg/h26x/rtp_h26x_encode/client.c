@@ -7,13 +7,17 @@
 #include "libavutil/bprint.h"
 #include "libavutil/intreadwrite.h"
 #include "libavutil/mem.h"
+#ifdef RTP_H26X_ENCODER_FIXTURES
+#include "encode.h"
+#endif
 
 static AVBPrint *diagnostics;
 
 static void capture_log(void *ctx, int level, const char *fmt, va_list args)
 {
     if (diagnostics && (!strncmp(fmt, "Sending NAL ", 12) || !strncmp(fmt, "NAL size ", 9) ||
-                        !strncmp(fmt, "rtp_send_data size=", 19)))
+                        !strncmp(fmt, "rtp_send_data size=", 19) || !strncmp(fmt, "RTP/H.261 packet", 16) ||
+                        !strncmp(fmt, "Unable to split H.263", 21)))
         av_vbprintf(diagnostics, fmt, args);
 }
 
@@ -27,11 +31,15 @@ static int datagram(void *opaque, const uint8_t *data, int size)
     return size;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     uint8_t header[8];
     av_log_set_level(AV_LOG_TRACE);
     av_log_set_callback(capture_log);
+#ifdef RTP_H26X_ENCODER_FIXTURES
+    if (argc == 2)
+        return encode_sample(!strcmp(argv[1], "h261") ? AV_CODEC_ID_H261 : AV_CODEC_ID_H263);
+#endif
     while (fread(header, 1, sizeof(header), stdin) == sizeof(header)) {
         int capacity = AV_RB16(header), flags = header[2], hevc = flags & 1, width = header[3];
         unsigned packets = AV_RB16(header + 4), initial_seq = AV_RB16(header + 6);
@@ -50,7 +58,14 @@ int main(void)
         AVStream *st = avformat_new_stream(f, NULL);
         if (!st)
             return 1;
-        st->codecpar->codec_id = hevc ? AV_CODEC_ID_HEVC : AV_CODEC_ID_H264;
+        if (flags & 8) {
+            st->codecpar->codec_id = AV_CODEC_ID_H261;
+            f->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;
+        } else if (flags & 16) {
+            st->codecpar->codec_id = flags & 32 ? AV_CODEC_ID_H263P : AV_CODEC_ID_H263;
+        } else {
+            st->codecpar->codec_id = hevc ? AV_CODEC_ID_HEVC : AV_CODEC_ID_H264;
+        }
         st->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
         st->codecpar->width = st->codecpar->height = 64;
         st->time_base = (AVRational){ 1, 90000 };
@@ -63,6 +78,8 @@ int main(void)
         }
         RTPMuxContext *s = f->priv_data;
         s->flags = FF_RTP_FLAG_SKIP_RTCP | (flags & 2 ? FF_RTP_FLAG_H264_MODE0 : 0);
+        if (flags & 64)
+            s->flags |= FF_RTP_FLAG_RFC2190;
         s->seq = initial_seq;
         s->ssrc = 0x1234abcd;
         s->payload_type = 105;
@@ -81,6 +98,14 @@ int main(void)
             AVPacket *pkt = av_packet_alloc();
             if (av_new_packet(pkt, size) < 0 || fread(pkt->data, 1, size, stdin) != size)
                 return 1;
+            if (flags & 16) {
+                if (fread(length, 1, sizeof(length), stdin) != sizeof(length))
+                    return 1;
+                unsigned side = AV_RB32(length);
+                if (side && fread(av_packet_new_side_data(pkt, AV_PKT_DATA_H263_MB_INFO, side),
+                                   1, side, stdin) != side)
+                    return 1;
+            }
             pkt->pts = pkt->dts = 10 + 7 * i;
             if (flags & 4) {
                 s->cur_timestamp = s->base_timestamp + pkt->pts;

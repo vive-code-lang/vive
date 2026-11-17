@@ -1,0 +1,86 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-rtp-h261-h263 use Surface H.261 and H.263 RTP packetization [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_rtp_h261_h263
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_rtp_h261_h263 && { require libvive_rtp_h261_h263 vive_rtp_h261_h263.h vive_rtp_h263_boundary -lvive_rtp_h261_h263;
++    avformat_extralibs="$avformat_extralibs libvive_rtp_h261_h263_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/rtpenc_h261.c
++++ b/libavformat/rtpenc_h261.c
+@@ -19,9 +19,13 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "rtpenc.h"
+ 
++#if CONFIG_LIBVIVE_RTP_H261_H263
++#include <rtp_h261_adapter.h>
++#else
+ #define RTP_H261_HEADER_SIZE 4
+ 
+ static const uint8_t *find_resync_marker_reverse(const uint8_t *restrict start,
+@@ -100,3 +104,4 @@
+         frame_size -= cur_frame_size;
+     }
+ }
++#endif
+--- a/libavformat/rtpenc_h263.c
++++ b/libavformat/rtpenc_h263.c
+@@ -20,9 +20,13 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "rtpenc.h"
+ 
++#if CONFIG_LIBVIVE_RTP_H261_H263
++#include <rtp_h263_adapter.h>
++#else
+ const uint8_t *ff_h263_find_resync_marker_reverse(const uint8_t *restrict start,
+                                                   const uint8_t *restrict end)
+ {
+@@ -79,3 +83,4 @@
+         size -= len;
+     }
+ }
++#endif
+--- a/libavformat/rtpenc_h263_rfc2190.c
++++ b/libavformat/rtpenc_h263_rfc2190.c
+@@ -19,11 +19,15 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "rtpenc.h"
+ #include "libavcodec/put_bits.h"
+ #include "libavcodec/get_bits.h"
+ 
++#if CONFIG_LIBVIVE_RTP_H261_H263
++#include <rtp_h263_rfc2190_adapter.h>
++#else
+ struct H263Info {
+     int src;
+     int i;
+@@ -192,3 +196,4 @@
+         ebits = 0;
+     }
+ }
++#endif
