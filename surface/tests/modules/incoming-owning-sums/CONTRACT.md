@@ -156,5 +156,6 @@ The first runtime launch used an incorrectly entered Git revision and refused
 before any target command; the corrected launch obtains its pins from Git/build
 metadata. None of these earlier receipts is relabeled as a passing run.
 
-Release retention is in progress. Complete normal edit/freshness transactions,
+[Release/download/restore-verified evidence](../../../../docs/research/results/incoming-owning-sums-linux-20261117.json) preserves the
+original and corrected receipts independently. Complete normal edit/freshness transactions,
 agent costs, general incoming sums and native refinement remain separate gates.

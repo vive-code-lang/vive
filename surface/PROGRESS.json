@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish qualified private stored-owning-sum consumers, then compare bounded expression-arm authoring with existing statement lowering.",
+  "next_milestone": "Freeze and qualify explicit returning match arms through existing statement/return lowering; broader match expressions remain separate.",
   "milestones": [
     {
       "id": "S0",
@@ -1097,7 +1097,7 @@
     },
     "incoming_owning_sums": {
       "issue": 435,
-      "status": "Qualified bounded S-MODULE-015, retention pending",
+      "status": "Qualified bounded S-MODULE-015, immutable Release/download/restore verified",
       "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
       "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
       "tools_source": "7e9e230ade5a6457d5539c509aa7cc00a584656a",
@@ -1108,7 +1108,8 @@
       "native": 104,
       "contexts": 13,
       "actual_exit": 0,
-      "limits": "Private exact one take stored nominal; scalar extras/result; selected finalizer authority unchanged; no public/native ABI, inference or task-cost gain."
+      "limits": "Private exact one take stored nominal; scalar extras/result; selected finalizer authority unchanged; no public/native ABI, inference or task-cost gain.",
+      "evidence": "docs/research/results/incoming-owning-sums-linux-20261117.json"
     }
   },
   "history": {

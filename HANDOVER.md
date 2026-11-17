@@ -20,7 +20,8 @@ At source `c1db61819` / tools `7e9e230ad`, the runner and supervisor exit 0:
 and native O0/O2 pass. The 65-test focused ownership/contract/#431 suite separately
 passes. Eight owned native executables were retired after consumers. Preserve
 first Code/Score fixture refusal, obsolete-exclusion assertion and wrong-pin
-launch failure separately. Release retention is in progress.
+launch failure separately. Release/download/restore-verified evidence is in
+[the retained summary](docs/research/results/incoming-owning-sums-linux-20261117.json).
 
 The earlier private word-header inference is published at `9f2102193`, with
 [verified evidence](docs/research/results/private-ebml-header-linux-20261117.json).

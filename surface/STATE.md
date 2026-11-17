@@ -10,11 +10,11 @@ and O0/O2 pass. Exact one take stored nominal, selected finalizer authority and
 native S_ENTRY remain intact. [Contract](tests/modules/incoming-owning-sums/CONTRACT.md)
 
 Preserve original control nominal-conversion, obsolete-refusal assertion and
-wrong-revision launch failures. Retention is pending. Private header inference
+wrong-revision launch failures. Release retention is verified. Private header inference
 was published at `9f2102193`; its full-suite/682-root and runtime/cache evidence
 keeps earlier exact pins. No general inference or whole-agent 2x claim follows.
 
-Next: finish release retention and paired D254/C266 publication, preserving peer
-production changes. Then freeze a bounded expression-arm candidate through the
+Paired D254/C266 and the implementation are published at `14311b4ae`.
+Next: qualify the bounded explicit-return arm candidate, preserving peer changes. Then freeze a bounded expression-arm candidate through the
 existing statement lowering; no new spelling is selected yet. Broader resources,
 concurrency, edit/task costs and deployment parity remain open.
