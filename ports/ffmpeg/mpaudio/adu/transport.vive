@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG audio transport from FFmpeg 8.1.1 (Fabrice Bellard and the FFmpeg contributors).
+import ../frame.vive
+import ../../../../core/std/bit_reader.vive
+
+places: word
+arithmetic wrapping
+
+extern c report job reason detail = ff_vive_mpa_packet_report
+extern c start_group job count layout routes sync -> status = ff_vive_adu_start
+extern c clone_member job i = ff_vive_adu_clone
+extern c flush_member job i = ff_vive_adu_flush
+extern c get_output job samples -> status = ff_vive_adu_output
+extern c noescape bind_header job i cap nominal, fields:bytes -> bitrate = ff_vive_mpa_packet_bind
+extern c noescape decode_member job i offset channels, packet:bytes -> status = ff_vive_mpa_packet_decode
+extern c silence job offset channels samples = ff_vive_adu_silence
+extern c set_bitrate job bitrate = ff_vive_adu_bitrate
+
+namespace mpa_adu
+
+private fn invalid job reason detail -> status
+  report(job, reason, detail)?
+  return 0 - 1094995529
+
+# AudioSpecificConfig uses a zero-padded bit reader. Fields may reach into
+# that padding when an escaped object type or an explicit rate is truncated.
+private fn read src:bytes edit pos, width -> value
+  end = src.len << 3
+  bits = 0
+  if pos < end
+    real = min(width, end - pos)
+    cursor = pos
+    invoke bits_read src cursor real prefix ?
+    bits = prefix << (width - real)
+  pos += width
+  return bits
+
+private fn object src:bytes edit pos -> kind
+  invoke read src pos 5 key ?
+  if key == 31
+    invoke read src pos 6 extra ?
+    key = extra + 32
+  return key
+
+private table asc_rate u32
+  96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350 0 0
+end
+
+private fn freq src:bytes edit pos -> rate
+  invoke read src pos 4 index ?
+  if index == 15
+    invoke read src pos 24 rate ?
+    return
+  invoke asc_rate index ?
+  return index
+
+# Read the ASC fields used by MP3on4. A trailing sync extension describes
+# SBR/PS playback and never changes the transport's primary rate or channels.
+private fn configuration job, src:bytes -> chan rate
+  pos = 0
+  invoke object src pos kind ?
+  invoke freq src pos hz ?
+  invoke read src pos 4 channel ?
+  if channel == 15
+    report(job, 2, channel)?
+    return channel, hz
+  sbr = kind == 5
+  if kind == 29
+    peek = pos
+    invoke read src peek 3 short ?
+    short &= 3
+    peek = pos
+    invoke read src peek 9 long ?
+    long &= 63
+    # Preserve the draft MP3-on-MP4 object-type encoding.
+    sbr = (short == 0) | (long != 0)
+  if sbr
+    invoke freq src pos _ ?
+    invoke object src pos extended ?
+    kind = extended
+  if kind == 36
+    pos += 5
+    peek = pos
+    invoke read src peek 24 magic ?
+    if magic != 0x414c53
+      pos += 24
+    if pos + 112 <= (src.len << 3)
+      invoke read src pos 32 tag ?
+      if tag == 0x414c5300
+        invoke read src pos 32 als_rate ?
+        hz = als_rate
+        if !hz || hz >> 31
+          report(job, 3, hz)?
+        else
+          # ALS supplies an explicit speaker count instead of chan_config.
+          channel = 0
+  return channel, hz
+
+# Each channel configuration packs its member count, speaker mask, and
+# first output plane per member (three bits apiece, low member first).
+private table member_count u8
+  0 1 1 2 3 3 4 5
+end
+private table speaker_mask u16
+  0 4 3 7 263 1543 1551 1599
+end
+private table plane_routes u16
+  0 0 0 2 194 194 1794 14722
+end
+
+fn open job, src:bytes -> status
+  if src.len < 2 return invalid(job, 0, 0)?
+  chan, rate = configuration(job, src)?
+  if !chan || chan > 7 return invalid(job, 1, 0)?
+  count, layout, routes = chan, chan, chan
+  invoke member_count count ?
+  invoke speaker_mask layout ?
+  invoke plane_routes routes ?
+  sync = 0xfff00000
+  if rate < 16000 || rate >> 31
+    sync = 0xffe00000
+  rc = start_group(job, count, layout, routes, sync)?
+  if rc >> 63 return rc
+  i = 1
+  while i < count
+    clone_member(job, i)?
+    i += 1
+  return 0
+
+fn flush job count
+  i = 0
+  while i < count
+    flush_member(job, i)?
+    i += 1
+
+# The ADU cap is the decoder's nominal frame size. The complete packet,
+# including any extra main data, belongs to the decoder and is consumed.
+fn single job, src:bytes fields:mutbytes -> status
+  if src.len < 4 return invalid(job, 4, 0)?
+  raw = src.u32be[0] | 0xffe00000
+  invoke mpa_header_fields raw fields nominal else bad_header
+  cap = min(src.len, 1792)
+  invoke bind_header job 0 cap nominal fields[0,48] bitrate ?
+  channels = fields.u32le[16]
+  rc = decode_member(job, 0, 0, channels, src)?
+  if rc >> 63
+    report(job, 6, 0)?
+    return rc
+  return src.len
+  bad_header:
+  report(job, 5, 0)?
+  return 0xffffffffffffffff
+
+# Each member has independent transform history and owns one or two planes.
+# An undecodable member is concealed. A bad layout invalidates the block.
+fn group job, src:bytes fields:mutbytes count routes sync speakers width -> status rate samples
+  hz = 0
+  rc = get_output(job, 1152)?
+  if rc >> 63 return rc, 0, 0
+  if src.len < 4 return 0 - 1094995529, 0, 0
+  bitrate, bytes, channels, at, i = 0, 0, 0, 0, 0
+  plan = routes
+  set_bitrate(job, bitrate)?
+  while i < count
+    left = src.len - at
+    if left < 4
+      goto short_frame
+    size = src.u16be[at] >> 4
+    size = min(size, min(left, 1792))
+    if size < 4
+      goto short_frame
+    raw = (src.u32be[at] & 0xfffff) | sync
+    invoke mpa_header_fields raw fields nominal else bad_header
+    invoke bind_header job i size nominal fields[0,48] member_rate ?
+    n = fields.u32le[16]
+    offset = plan & 7
+    if channels + n > speakers || offset + n > speakers
+      error = invalid(job, 9, 0)?
+      return error, 0, 0
+    channels += n
+    if !i
+      hz = fields.u32le[4]
+    invoke decode_member job i offset n src[at,size] output ?
+    if output >> 63
+      report(job, 10, channels)?
+      silence(job, offset, n, 1152)?
+      output = 1152 * n * width
+    bytes += output
+    at += size
+    bitrate += member_rate
+    set_bitrate(job, bitrate)?
+    drop nominal, member_rate, output
+    plan >>= 3
+    i += 1
+  if channels != speakers
+    error = invalid(job, 11, 0)?
+    return error, 0, 0
+  return src.len, hz, bytes / (speakers * width)
+  short_frame:
+  size_error = invalid(job, 7, 0)?
+  return size_error, 0, 0
+  bad_header:
+  header_error = invalid(job, 8, 0)?
+  return header_error, 0, 0

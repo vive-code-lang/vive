@@ -11,10 +11,11 @@ ROOT = HERE.parents[2]
 sys.path.insert(0,str(ROOT))
 from ports.ffmpeg.upstream.build import CACHE, prepare
 from ports.ffmpeg.mpaudio.float.build import REGISTERED as FLOAT_DSP, append as add_float_dsp
+from ports.ffmpeg.mpaudio.adu.build import ENTRIES as ADU, objects as adu_objects
 
 OUT = CACHE/"mpaudio-registered/full-fixed"
 COMMON = {
-    "mpa_header": "frame", "mp3_side_info": "side_info", "mp3_reorder": "spectral",
+    "mpa_header": "frame", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
     "mp3_scalefactor_bits": "scalefactors", "mp3_scalefactors": "scalefactors",
     "mp3_huff_try": "huffman_try", "mp3_exponents": "exponents",
 }
@@ -23,11 +24,11 @@ FIXED_DSP = {
     "mp3_stereo_fixed": "stereo", "mp3_imdct_fixed": "imdct", "mp3_synth_fixed": "synthesis",
 }
 HEADER = {"mpa_header_fields": "frame", "mpa_valid_header": "frame"}
-EXPORTS = COMMON | FIXED_DSP | HEADER
+EXPORTS = COMMON | FIXED_DSP | HEADER | {"mp3_side_info": "side_info"}
 
 MPEG_REGISTERED_CALLERS = {
-    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP),
-    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP),
+    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU),
+    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU),
     "libavcodec/mpegaudiodecheader": ("mpa_header_fields",),
     "libavformat/mov": ("mpa_valid_header",),
 }
@@ -50,6 +51,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
         subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",runtime,"-include",inc/"vive_mpaudio.h",
                         "-c",source,"-o",obj],check=True)
         objects.append(obj)
+    objects.extend(adu_objects(out, native, cc, runtime))
     archive = out / "libvive_mpaudio.a"
     subprocess.run(["ar", "rcs", archive, *objects], check=True)
     if float_core:
@@ -68,7 +70,8 @@ def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None):
     target.mkdir(exist_ok=True)
     flags = ["--disable-everything","--disable-autodetect","--disable-doc","--disable-debug","--disable-ffplay",
              "--enable-ffmpeg","--enable-ffprobe","--enable-protocol=file,pipe","--enable-demuxer=mp3,wav,pcm_s16le,pcm_f32le",
-             "--enable-muxer=pcm_s16le,pcm_f32le","--enable-decoder=mp3,mp3float,pcm_s16le,pcm_f32le",
+             "--enable-muxer=pcm_s16le,pcm_f32le",
+             "--enable-decoder=mp1,mp1float,mp2,mp2float,mp3,mp3float,mp3adu,mp3adufloat,mp3on4,mp3on4float,pcm_s16le,pcm_f32le",
              "--enable-encoder=pcm_s16le,pcm_f32le","--enable-parser=mpegaudio","--enable-filter=atrim,aresample,aformat,anull",
              "--cc="+cc]
     env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
