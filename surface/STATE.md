@@ -30,8 +30,18 @@ editor gates remain delivered at their saved pins. Typed ambient integration60c8
 has separate build/GCC/Clang/affected76 receipts. RISC-V conditional source remains
 locally unrun; region tag at4a is scalarfallback, not fused-loop/hardware evidence.
 
-NEXT: freeze bounded same-family consuming-transition loop histories before
-implementation. Inspect Counts early profiles and Ownership exact checked-call
+Post-checkpoint integration: paired D267/C279 records bounded native regions.
+Merged6bcb all5tools build0/52.157s; frozen5aea GCC region/default+off-contraction
+and ambient fixtures0, affected20pass0. New865-source inventory includes Region
+Plan/Emit. Earlier full2874 and Core conformance255fixtures/23bounded/58native
+storage/fourRust-host observations predate this merge. Default Clang conformance
+firstfailed on missing stdbool.h; GCCretry0, isolated25libraryfiles retired
+48866logical/102400allocated bytes. No localClangregion/performance/proof claim.
+
+NEXT #448: same-family transition packet5aea is frozen in
+`surface/tests/resources/iteration-local-transitions/`; baseline at5aea using
+6bcbtools actuallyadmitsunrolled0 and refusescount/while2 as expected. Implement
+the bounded selector after reading its existing design and negative contracts. Inspect Counts early profiles and Ownership exact checked-call
 permission; reuse checked stored-variant mapping without all-owning-sum waiver.
 One original named take owner, selected same-family owner first and scalar tail,
 explicit settlement before every edge, no carried owner/import/multifamily/
