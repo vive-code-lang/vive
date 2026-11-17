@@ -12,6 +12,7 @@ sys.path.insert(0,str(ROOT))
 from ports.ffmpeg.upstream.build import CACHE, prepare
 from ports.ffmpeg.mpaudio.float.build import REGISTERED as FLOAT_DSP, append as add_float_dsp
 from ports.ffmpeg.mpaudio.layers.build import objects as layer_objects
+from ports.ffmpeg.mpaudio.tables.build import objects as table_objects
 from ports.ffmpeg.mpaudio.adu.build import ENTRIES as ADU, objects as adu_objects
 
 OUT = CACHE/"mpaudio-registered/full-fixed"
@@ -29,10 +30,17 @@ EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info":
 
 LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
-    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS),
-    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS),
+    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, "mpa_table_intensity"),
+    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS, "mpa_table_intensity"),
+    "libavcodec/mpegaudiodec_common": ("mpa_table_common",),
     "libavcodec/mpegaudiodecheader": ("mpa_header_fields",),
     "libavformat/mov": ("mpa_valid_header",),
+}
+MPEG_CALLER_CONDITIONS = {}
+MPEG_CONFIGURED_ROOTS = {
+    "libavcodec/mpegaudiodec_common": (("!CONFIG_HARDCODED_TABLES", "mpa_table_escape"),),
+    "libavcodec/mpegaudiodec_fixed": (("!CONFIG_HARDCODED_TABLES", "mpa_table_small"),),
+    "libavcodec/mpegaudiodec_float": (("!CONFIG_HARDCODED_TABLES", "mpa_table_small"),),
 }
 
 
@@ -57,6 +65,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
                         "-c",source,"-o",obj],check=True)
         objects.append(obj)
     objects.extend(layer_objects(out, native, ROOT / "core", cc, runtime=runtime))
+    objects.extend(table_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(adu_objects(out, native, cc, runtime))
     archive = out / "libvive_mpaudio.a"
     subprocess.run(["ar", "rcs", archive, *objects], check=True)
