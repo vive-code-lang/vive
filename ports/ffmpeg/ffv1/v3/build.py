@@ -55,18 +55,21 @@ if __name__ == "__main__":
     args = p.parse_args()
     source = HERE
     if args.mutate_range:
-        source = args.out.resolve() / "source/ffv1/v3"
+        root = args.out.resolve() / "source"
+        source = root / HERE.relative_to(ROOT)
         source.mkdir(parents=True, exist_ok=True)
         for path in HERE.glob("*.vive"):
             shutil.copyfile(path, source / path.name)
-        (source.parent / "rows").mkdir(exist_ok=True)
-        for path in (HERE.parent / "rows").glob("*.vive"):
-            shutil.copyfile(path, source.parent / "rows" / path.name)
-        shutil.copyfile(HERE.parent / "rice.vive", source.parent / "rice.vive")
+        for dependency in (HERE.parent / "rows", HERE.parent / "rice.vive",
+                           HERE.parents[1] / "range_coder/probability.vive", ROOT / "core/std"):
+            target = root / dependency.relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                target.symlink_to(dependency, target_is_directory=dependency.is_dir())
         target = source / "plane.vive"
         text = target.read_text()
-        branch = "  call ffv1_range_restore diff pred sign bits val ?"
+        branch = "      ffv1_range_restore diff .. val ?"
         if text.count(branch) != 1:
             raise ValueError("range reconstruction control is ambiguous")
-        target.write_text(text.replace(branch, "  add diff diff 1\n" + branch))
+        target.write_text(text.replace(branch, "      add diff diff 1\n" + branch))
     print(build(args.out, args.native_c, args.cc, args.runtime, source, args.sanitize))
