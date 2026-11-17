@@ -21,6 +21,11 @@ split = importlib.util.module_from_spec(split_spec)
 split_spec.loader.exec_module(split)
 
 
+producer_spec = importlib.util.spec_from_file_location('iteration_producer_discriminator', PACKET/'producer_discriminator.py')
+producer = importlib.util.module_from_spec(producer_spec)
+producer_spec.loader.exec_module(producer)
+
+
 class IterationLocalTransitions(unittest.TestCase):
     @contextmanager
     def checked(self, text, *, legacy=False, provider_source=None):
@@ -128,6 +133,35 @@ class IterationLocalTransitions(unittest.TestCase):
         for treatment in ('count','while'):
             with self.subTest(treatment=treatment), self.assertRaises(Diagnostic) as caught:
                 with self.checked(split.source(treatment, repo=ROOT), provider_source=provider):
+                    pass
+            expected = packet['expectations'][treatment]
+            self.assertEqual(caught.exception.code, expected['code'])
+            self.assertIn(expected['message_contains'], str(caught.exception))
+
+
+    def test_other_mapped_producer_does_not_authorize_the_active_split_call(self):
+        packet = json.loads((PACKET/'PRODUCER-DISCRIMINATOR.json').read_text())
+        provider = producer.provider(repo=ROOT)
+        with self.checked(producer.source('unrolled', repo=ROOT), provider_source=provider) as (checked, graph):
+            active = checked.observation['providers'][packet['active_split']['source']]
+            other = checked.observation['providers'][packet['other_stored']['source']]
+            self.assertEqual(active['callee'], packet['active_split']['callee'])
+            self.assertIsNone(active['stored'])
+            self.assertEqual(other['callee'], packet['other_stored']['callee'])
+            self.assertIsNotNone(other['stored'])
+            self.assertEqual(other['stored']['type'], packet['other_stored']['stored_type'])
+            self.assertEqual(other['stored']['copyable'], packet['other_stored']['copyable'])
+            self.assertEqual(checked.functions['mapped_step']['result'], packet['other_stored']['source_result'])
+            self.assertEqual(checked.functions['step_reader']['result'], packet['other_stored']['source_result'])
+            for name, physical in packet['owner_types'].items():
+                self.assertEqual(checked.observation['owner_types'][name], physical)
+            self.assertEqual(checked.api('run')['functions']['run'], {
+                'parameters':[['limit','Count'],['mode','Mode']],
+                'result':{'Result':['Total','Code']}})
+            self.core_admits(checked, graph)
+        for treatment in ('count','while'):
+            with self.subTest(treatment=treatment), self.assertRaises(Diagnostic) as caught:
+                with self.checked(producer.source(treatment, repo=ROOT), provider_source=provider):
                     pass
             expected = packet['expectations'][treatment]
             self.assertEqual(caught.exception.code, expected['code'])

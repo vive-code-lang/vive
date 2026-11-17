@@ -1,0 +1,19 @@
+{
+  "schema": "iteration-exact-producer-discriminator-1",
+  "status": "Independent additive Source/Core expectations frozen before these targets; original split discriminator unchanged",
+  "purpose": "The Source Step has a real checked stored mapping supplied by another unused producer; that mapping alone cannot authorize active split step_reader in a loop",
+  "recipe": "producer_discriminator.source(treatment); producer_discriminator.provider()",
+  "active_split": {"source":"step_reader","callee":"iteration_split","stored":null},
+  "other_stored": {"source":"mapped_step","callee":"iteration_mapped","stored_type":"ReaderSplitStep","copyable":false,"source_result":"Step"},
+  "owner_types": {"Step":"ReaderSplitStep"},
+  "expectations": {
+    "unrolled":{"Source":"admit","Core":["inline admit","shared admit"],"metadata":"active stored=null, other stored=some, real owner_types.Step mapping present"},
+    "count":{"Source":"refuse","code":"S_RESOURCE","message_contains":"acquisition inside a loop requires a separate profile"},
+    "while":{"Source":"refuse","code":"S_RESOURCE","message_contains":"acquisition inside a loop requires a separate profile"}
+  },
+  "limits": [
+    "Validate real unrolled Source/API/both-Core positive and both provider identities before crediting loop refusals.",
+    "No new callbacks, actor stimuli, runtime observations, public/native ABI or production mechanism; ordinary split and stored wrappers both delegate to existing retaining iteration_read.",
+    "Original SPLIT-DISCRIMINATOR, eight neighbors and all frozen Source/runtime oracles stay unchanged. Save first actual checked attempts without weakening expected categories."
+  ]
+}
