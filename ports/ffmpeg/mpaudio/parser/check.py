@@ -35,8 +35,8 @@ def fixtures(work):
 
 def records(path):
     with path.open('rb') as stream:
-        while header := stream.read(21*8):
-            values = struct.unpack('=21q', header)
+        while header := stream.read(22*8):
+            values = struct.unpack('=22q', header)
             yield values, stream.read(values[6])
 
 
@@ -44,15 +44,25 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('stock','checked','work'):
         p.add_argument('--'+name, type=Path, required=True)
+    p.add_argument('--family', choices=('mpeg','ahx'), default='mpeg')
     p.add_argument('--object', type=Path, action='append', default=[])
     p.add_argument('--sample', type=Path, action='append', default=[])
     args = p.parse_args()
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    names = [*fixtures(work), *(p.resolve() for p in args.sample)]
+    if args.family == 'ahx':
+        marker = bytes.fromhex('fff5e0c0')
+        names = []
+        for label, data in [('short',marker[:3]), ('one',marker+b'abc'),
+                            ('repeat', (marker+b'payload'+marker[:3])*19), ('zero',bytes(41)),
+                            ('split',marker+b'x'*257+marker+bytes(18)+marker)]:
+            sample = work/('ahx-'+label+'.bit');sample.write_bytes(data);names.append(sample)
+    else:
+        names = list(fixtures(work))
+    names.extend(p.resolve() for p in args.sample)
     responses = []
     for name, build, objects in [('stock',args.stock,()),('checked',args.checked,args.object)]:
-        exe = compile_client(build, HERE/'check.c', work/name, flags=tuple(str(o.resolve()) for o in objects))
+        exe = compile_client(build, HERE/'check.c', work/name, flags=tuple(str(o.resolve()) for o in objects) + (('-DVIVE_AHX_PARSER',) if args.family == 'ahx' else ()))
         response = exe.with_suffix('.trace')
         with response.open('wb') as out:
             subprocess.run([exe,*names], stdout=out, check=True)
@@ -74,7 +84,8 @@ def main():
     report = dict(fixtures=len(names), counts=dict(counts), first=first)
     print(json.dumps(report))
     (work/'results.json').write_text(json.dumps(report,indent=2)+'\n')
-    return int(bool(first) or not all(counts[k] for k in ('input_borrows','buffered_outputs','calls_after_adu_report')))
+    required = ('input_borrows','buffered_outputs') if args.family == 'ahx' else ('input_borrows','buffered_outputs','calls_after_adu_report')
+    return int(bool(first) or not all(counts[k] for k in required))
 
 
 if __name__=='__main__':

@@ -680,3 +680,32 @@
  const FFCodecParser ff_mpegaudio_parser = {
      PARSER_CODEC_LIST(AV_CODEC_ID_MP1, AV_CODEC_ID_MP2,
                        AV_CODEC_ID_MP3, AV_CODEC_ID_MP3ADU),
+--- a/libavcodec/ahx_parser.c
++++ b/libavcodec/ahx_parser.c
+@@ -23,6 +23,7 @@
+  * Splits packets into individual blocks.
+  */
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ #include "parser.h"
+ #include "parser_internal.h"
+@@ -33,6 +34,9 @@
+     int size;
+ } AHXParseContext;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_ahx_parser.h"
++#else
+ static int ahx_parse(AVCodecParserContext *s1,
+                      AVCodecContext *avctx,
+                      const uint8_t **poutbuf, int *poutbuf_size,
+@@ -71,6 +75,8 @@
+     return next;
+ }
+ 
++#endif
++
+ const FFCodecParser ff_ahx_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_AHX),
+     .priv_data_size = sizeof(AHXParseContext),

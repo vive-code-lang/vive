@@ -17,7 +17,7 @@ static void capture(void *ctx, int level, const char *fmt, va_list ap)
 }
 
 static int step(AVCodecParserContext *p, AVCodecContext *c, const uint8_t *src, int size,
-                int input, int scenario, int start, int serial)
+                int input, int scenario, int start, int serial, int *published)
 {
     uint8_t *output = NULL;
     int n = -1;
@@ -26,7 +26,8 @@ static int step(AVCodecParserContext *p, AVCodecContext *c, const uint8_t *src, 
     int64_t alias=!output ? -2 : (size && addr>=base && addr<base+size ? (int64_t)(addr-base) : -1);
     const int64_t row[] = {input,scenario,serial,start,size,consumed,n,alias,c->codec_id,c->sample_rate,
         c->ch_layout.nb_channels,c->ch_layout.order,c->bit_rate,p->duration,p->frame_offset,
-        p->next_frame_offset,p->cur_offset,p->pts,p->dts,p->pos,missing};
+        p->next_frame_offset,p->cur_offset,p->pts,p->dts,p->pos,missing,p->key_frame};
+    *published = n;
     if (fwrite(row,sizeof(row),1,stdout)!=1 || (n && fwrite(output,1,n,stdout)!=(size_t)n)) exit(2);
     return consumed;
 }
@@ -35,7 +36,11 @@ static void trace(const uint8_t *bytes, int size, int input, int scenario)
 {
     const enum AVCodecID ids[] = {AV_CODEC_ID_MP1,AV_CODEC_ID_MP2,AV_CODEC_ID_MP3,AV_CODEC_ID_MP3ADU};
     const int chunks[] = {1,2,3,4,5,17,31,257};
+#ifdef VIVE_AHX_PARSER
+    enum AVCodecID id=AV_CODEC_ID_AHX;
+#else
     enum AVCodecID id=ids[scenario%4];
+#endif
     AVCodecParserContext *p=av_parser_init(id);
     AVCodecContext *c=avcodec_alloc_context3(NULL);
     if (!p || !c) exit(2);
@@ -43,7 +48,7 @@ static void trace(const uint8_t *bytes, int size, int input, int scenario)
     c->bit_rate=scenario%3==0 ? 96234 : 0;
     av_channel_layout_default(&c->ch_layout,6);
     if ((scenario/4)&1) p->flags |= PARSER_FLAG_COMPLETE_FRAMES;
-    int serial=0,pos=0,chunk=0;
+    int serial=0,pos=0,chunk=0, published;
     missing=0;
     while (pos<size) {
         int n=scenario<8 ? size-pos : chunks[chunk++ % 8];
@@ -54,15 +59,15 @@ static void trace(const uint8_t *bytes, int size, int input, int scenario)
         int offset=0;
         while (offset<n) {
             if (serial==7 && scenario==10) c->bit_rate=INT64_C(2500000000);
-            int used=step(p,c,piece+offset,n-offset,input,scenario,pos+offset,serial++);
-            if (used<=0 || used>n-offset) exit(3);
+            int used=step(p,c,piece+offset,n-offset,input,scenario,pos+offset,serial++, &published);
+            if (used < 0 || used > n-offset || (!used && !published)) exit(3);
             offset+=used;
         }
         free(piece);
         pos+=n;
     }
     for (int i=0;i<2;i++)
-        if (step(p,c,NULL,0,input,scenario,pos,serial++)!=0) exit(3);
+        if (step(p,c,NULL,0,input,scenario,pos,serial++, &published)!=0) exit(3);
     av_parser_close(p);
     avcodec_free_context(&c);
 }

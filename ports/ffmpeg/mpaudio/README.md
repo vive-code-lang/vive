@@ -8,6 +8,8 @@ FFmpeg 8.1.1 can use Vive in its registered `mp3` and `mp3float` decoders. The c
 
 `demux/` probes raw MPEG audio, reads packets, indexes the first pair of matching headers and resynchronizes timestamp seeks. Its checked tag reader handles Xing/Info/VBRI sizes, the seek table, gapless delay, and CRC-gated ReplayGain and encoder metadata.
 
+In FFmpeg’s optional GPL build (`build.py --gpl`), the CRI AHX parser recognizes recurring four-byte markers across input fragments. The registered `ahx` decoder uses Layer II float synthesis and honors the container’s own playback rate.
+
 `parser/` scans MPEG audio headers across byte fragments and publishes parsed frames through FFmpeg’s parser buffer API.
 
 `packet/regular.vive` implements the registered ordinary decoder packet boundary. It skips zero padding, discards terminal ID3 tags, applies the public header, and feeds at most one declared frame to the decoder. A damaged frame inside a larger packet can be consumed independently. Hosts publish sample counts and channel layouts through the AVFrame API.

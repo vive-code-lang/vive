@@ -13,7 +13,7 @@ from ports.ffmpeg.upstream.build import CACHE, prepare
 from ports.ffmpeg.mpaudio.float.build import REGISTERED as FLOAT_DSP, append as add_float_dsp
 from ports.ffmpeg.mpaudio.layers.build import objects as layer_objects
 from ports.ffmpeg.mpaudio.encoder.build import ENCODER, objects as encoder_objects
-from ports.ffmpeg.mpaudio.parser.build import PARSER, objects as parser_objects
+from ports.ffmpeg.mpaudio.parser.build import AHX as AHX_PARSER, PARSER, objects as parser_objects
 from ports.ffmpeg.mpaudio.decoder.build import ENTRIES as DECODER, objects as decoder_objects
 from ports.ffmpeg.mpaudio.entropy.build import ENTRY as ENTROPY, objects as entropy_objects
 from ports.ffmpeg.mpaudio.demux.build import ENTRIES as DEMUX, objects as demux_objects
@@ -39,6 +39,7 @@ EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info":
 
 LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
+    "libavcodec/ahx_parser": AHX_PARSER,
     "libavformat/mp3dec": DEMUX,
     "libavcodec/mpegaudio_parser": PARSER,
     "libavcodec/mpegaudioenc": ENCODER,
@@ -52,7 +53,10 @@ MPEG_REGISTERED_CALLERS = {
     "libavcodec/mpegaudiodecheader": ("mpa_header_fields",),
     "libavformat/mov": ("mpa_valid_header",),
 }
-MPEG_CALLER_CONDITIONS = {"libavcodec/x86/mpegaudiodsp": "ARCH_X86"}
+MPEG_CALLER_CONDITIONS = {
+    "libavcodec/x86/mpegaudiodsp": "ARCH_X86",
+    "libavcodec/ahx_parser": "CONFIG_AHX_PARSER",
+}
 MPEG_CONFIGURED_ROOTS = {
     "libavcodec/mpegaudiodec_common": (("!CONFIG_HARDCODED_TABLES", "mpa_table_escape"),),
     "libavcodec/mpegaudiodec_fixed": (("!CONFIG_HARDCODED_TABLES", "mpa_table_small"),),
@@ -99,7 +103,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     return archive
 
 
-def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None):
+def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None, *, gpl=False):
     out.mkdir(parents=True,exist_ok=True)
     src, target = out/("src-"+mode), out/mode
     if src.is_symlink() or target.is_symlink():
@@ -108,10 +112,12 @@ def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None):
     target.mkdir(exist_ok=True)
     flags = ["--disable-everything","--disable-autodetect","--disable-doc","--disable-debug","--disable-ffplay",
              "--enable-ffmpeg","--enable-ffprobe","--enable-protocol=file,pipe","--enable-demuxer=mp3,wav,pcm_s16le,pcm_f32le",
-             "--enable-muxer=pcm_s16le,pcm_f32le",
+             "--enable-muxer=mp2,mp3,pcm_s16le,pcm_f32le",
              "--enable-decoder=mp1,mp1float,mp2,mp2float,mp3,mp3float,mp3adu,mp3adufloat,mp3on4,mp3on4float,pcm_s16le,pcm_f32le",
              "--enable-encoder=mp2,mp2fixed,pcm_s16le,pcm_f32le","--enable-parser=mpegaudio","--enable-filter=atrim,aresample,aformat,anull",
              "--cc="+cc]
+    if gpl:
+        flags += ["--enable-gpl", "--enable-version3", "--enable-decoder=ahx", "--enable-parser=ahx", "--enable-demuxer=adx"]
     env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
     if mode == "vive":
         link = out/"link"
@@ -135,10 +141,11 @@ if __name__ == "__main__":
     p.add_argument("--runtime",type=Path,help="runtime headers for the fixed-point compiler")
     p.add_argument("--mode",choices=("stock","vive","both"),default="both")
     p.add_argument("--float-core",type=Path, help="use a separate Core toolchain for binary32 DSP")
+    p.add_argument("--gpl", action="store_true", help="also build CRI AHX in FFmpeg’s GPL comparison profile")
     p.add_argument("--cc",default=os.environ.get("CC","cc"))
     p.add_argument("-j",type=int,default=8)
     args=p.parse_args()
     for mode in (("stock","vive") if args.mode=="both" else (args.mode,)):
         build(args.out.resolve(),mode,args.native_c.resolve(),args.cc,args.archive.resolve(),args.j,
               args.float_core.resolve() if args.float_core else None,
-              args.runtime.resolve() if args.runtime else None)
+              args.runtime.resolve() if args.runtime else None, gpl=args.gpl)
