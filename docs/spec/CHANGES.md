@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 267 / contract 279 — bounded native floating regions
+
+VC-013 records the new qualified route for explicit region-policy floating
+arithmetic in checked worker loops. Preserve the earlier `4a131e840` scalar
+fallback as history. Shape-only geometry/access preflight precedes native data
+execution; declining retains the original worker and its partial-write/refusal
+semantics. Ordinary expression/portable policies, public ABI, grants, Core IR
+and proof boundaries are unchanged. Two Region planner/emitter paths join the
+reviewed source inventory. No source migration is required.
+
+Merged source `6bcb48a289` builds all five tools with exit 0 in 52.157192 seconds.
+At fixture `5aea28fa3`, GCC region checks pass under two contraction settings,
+including four rounding modes, flags, partial writes and alias refusal. GCC
+ambient checks and 20 affected Surface methods pass (1.310 seconds). No
+Clang-region, other-target, speed or general native-proof claim follows; D266
+S-OWNER-014 runtime and full-suite evidence is not relabeled as this integration.
+
 ## Draft 266 / contract 278 — scalar named iteration outcomes
 
 S-OWNER-014 adds only an enclosing named outcome with an actual canonical sum
@@ -4724,3 +4741,5 @@ Interface review at `9855f0f61afafd1a3cddda47d060771392a611f0`: Reviewed conditi
 Interface review at `60c8cdd4414224be45f11816b62b74755ee983fc`: Reviewed 906670 typed logical ambient calls/shared parser and6fe09 input-kind inference, exact signatures/range guards/native casts/serialization; all5tools, GCC/Clang ambient and affected76 pass separately at60c8; prior S013 lifecycle/full2867 pins preserved
 
 Interface review at `656f99cc947bf87b48d4ab44b83a1f7c376206fe`: Reviewed S-OWNER-014 exact canonical sum and every-arm scalar publication predicate; S013 custody/body/family gates and existing Core lowering/ABI unchanged; corrected focused79, runtime148 expected/24Reference48native and corrected full2874 retain distinct source pins and first failures
+
+Interface review at `5aea28fa3f8ffd33d186d213790f4dc7e217db1b`: Reviewed dff9 native Region Plan/Emit and WorkerBody dispatch: explicit region policy, geometry preflight/structured rank checks/original-worker fallback with unchanged IR/ABI/grants/proof. Merged6bcb build0, subsequent GCC region/default+off-contract and ambient0, affected20 pass0 at5aea; old full/conformance pins remain separate

@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
+  "reviewed_core_revision": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
   "milestones": [
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.266",
-    "contract_revision": 278,
+    "edition": "0.1-draft.267",
+    "contract_revision": 279,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "656f99cc947bf87b48d4ab44b83a1f7c376206fe",
+    "reviewed_core_revision": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -1417,6 +1417,17 @@
       "retired_allocated_bytes": 180224,
       "evidence": "docs/research/results/iteration-local-outcomes-linux-20261117.json",
       "limits": "Count/unrolled runtime only; whileSource/Core-only. Complete native actor trace/publication/sentinels/canaries, pureReferencepublicationheld0. Preserve original negative syntax and firstfullR3 failures; no physicalresource/native theorem/performance/taskcost claim."
+    },
+    "native_region_integration": {
+      "source_tools": "6bcb48a2899466bb7667afe003211f53050cd835",
+      "build_actual_exit": 0,
+      "build_seconds": 52.1571921579889,
+      "checks_revision": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+      "region_gcc_actual_exit": 0,
+      "ambient_gcc_actual_exit": 0,
+      "affected_methods": 20,
+      "affected_actual_exit": 0,
+      "scope": "Explicit .region-policy loop path only, structured preflight/fallback and existing ABI; no local Clang-region/hardware/performance/proof. Earlier full/conformance predate this integration."
     }
   },
   "history": {
