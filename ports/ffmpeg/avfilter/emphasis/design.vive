@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Emphasis filter by Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen,
+# Damien Zammit and the FFmpeg contributors.
+places: word
+places taps:mutbytes
+
+private ambient turn f64.native_expr x0 * bits(0x4000000000000000) * bits(0x400921fb54442d18)
+private ambient frequency_from_tau f64.native_expr bits(0x3ff0000000000000) / (bits(0x4000000000000000) * bits(0x400921fb54442d18) * x0)
+private ambient inverse f64.native_expr bits(0x3ff0000000000000) / x0
+private ambient phase f64.native_expr [sin(x0), cos(x0)]
+private ambient amplitude f64.native_expr hypot(x0, x1)
+private ambient kf_gain f64.native_expr sqrt(bits(0x3ff0000000000000) + x0*x0/(x1*x1))
+private ambient kf_frequency f64.native_expr sqrt((x0-bits(0x3ff0000000000000))*x1*x1)
+private ambient kf_q f64.native_expr pow(x0 / x1 + bits(0x4033800000000000), bits(0xbfd0000000000000))
+private ambient root f64.native_expr sqrt(x0)
+private ambient low_omega f64.native_expr bits(0x4000000000000000) * bits(0x400921fb54442d18) * x0 / x1
+private ambient brick_corner f64.native_expr select(bits(0x3fdccccccccccccd) * x0 < bits(0x40d4820000000000), bits(0x3fdccccccccccccd) * x0, bits(0x40d4820000000000))
+private ambient brick_alpha f64.native_expr x0/(bits(0x4000000000000000)*bits(0x3fe69fbe76c8b439))
+private ambient brick_inv f64.native_expr bits(0x3ff0000000000000)/(bits(0x3ff0000000000000)+x0)
+private ambient brick_taps f64.native_expr [x0*(bits(0x3ff0000000000000)-x1)*bits(0x3fe0000000000000), -bits(0x4000000000000000)*x1*x0, (bits(0x3ff0000000000000)-x2)*x0]
+private ambient shelf_omega f64.native_expr x0 * bits(0x4000000000000000) * bits(0x400921fb54442d18) / x1
+private ambient shelf_alpha f64.native_expr x0/(bits(0x4000000000000000)*x1)
+private ambient shelf_term f64.native_expr bits(0x4000000000000000) * sqrt(x0) * x1
+private ambient shelf_a f64.native_expr [x0*((x0+bits(0x3ff0000000000000))+(x0-bits(0x3ff0000000000000))*x1+x2), -bits(0x4000000000000000)*x0*((x0-bits(0x3ff0000000000000))+(x0+bits(0x3ff0000000000000))*x1), x0*((x0+bits(0x3ff0000000000000))+(x0-bits(0x3ff0000000000000))*x1-x2)]
+private ambient shelf_b f64.native_expr [(x0+bits(0x3ff0000000000000))-(x0-bits(0x3ff0000000000000))*x1+x2, bits(0x4000000000000000)*((x0-bits(0x3ff0000000000000))-(x0+bits(0x3ff0000000000000))*x1), (x0+bits(0x3ff0000000000000))-(x0-bits(0x3ff0000000000000))*x1-x2]
+private ambient poles f64.native_expr [bits(0x4010000000000000)+bits(0x4000000000000000)*x0*x2+bits(0x4000000000000000)*x1*x2+x0*x1*x2*x2, bits(0xc020000000000000)+bits(0x4000000000000000)*x0*x1*x2*x2, bits(0x4010000000000000)-bits(0x4000000000000000)*x0*x2-bits(0x4000000000000000)*x1*x2+x0*x1*x2*x2]
+private ambient zeros f64.native_expr [bits(0x4000000000000000)*x1+x0*x1*x1, bits(0x4000000000000000)*x0*x1*x1, -bits(0x4000000000000000)*x1+x0*x1*x1]
+private ambient gain_omega f64.native_expr bits(0x408f400000000000) * (bits(0x4000000000000000) * bits(0x400921fb54442d18) / x0)
+private ambient response f64.native_expr [x0+x1*x3+x2*(x3*x3-x4*x4), x1*x4+bits(0x4000000000000000)*x2*x3*x4]
+
+# The historical disc curves give turnover frequencies in Hz. RIAA, CD and
+# broadcast curves give time constants. Convert Hz to radians in both cases.
+private fn corners kind -> i j k:f64
+  let ia ib ic ra rb rc, a b c:f64
+  if kind < 3
+    if kind == 0
+      ia, ib, ic = 100, 500, 1590
+    else
+      if kind == 1
+        ia, ib, ic = 70, 500, 2500
+      else
+        ia, ib, ic = 50, 353, 3180
+    fp.of_word a ia
+    fp.of_word b ib
+    fp.of_word c ic
+  else
+    if kind == 3
+      ra, rb, rc = 0x3f6a0cf1800a7c5b, 0x3f34d72799a1fd15, 0x3f13a92a30553261
+    else
+      if kind == 4
+        ra, rb, rc = 0x3f0a36e2eb1c432d, 0x3eef75104d551d69, 0x3e7ad7f29abcaf48
+      else
+        ra = if kind == 5 then 0x3f0a36e2eb1c432d else 0x3f13a92a30553261
+        let twenty fifty t short tiny:f64
+        fp.from_bits t ra
+        fp.of_word twenty 20
+        fp.of_word fifty 50
+        short = t / twenty
+        tiny = t / fifty
+        rb, rc = short.bits, tiny.bits
+    let ta tb tc:f64
+    fp.from_bits ta ra
+    fp.from_bits tb rb
+    fp.from_bits tc rc
+    a = frequency_from_tau(ta)?
+    b = frequency_from_tau(tb)?
+    c = frequency_from_tau(tc)?
+  let aa bb cc:f64
+  aa = turn(a)?
+  bb = turn(b)?
+  cc = turn(c)?
+  return aa, bb, cc
+
+private fn save taps, offset big, a0 a1 a2 b1 b2:f64
+  static for (source, index) in [(a0,0),(a1,8),(a2,16),(b1,24),(b2,32)]
+    taps.u64(big)[offset +% index] = source.bits
+
+private fn lowpass taps, rate:f64 big
+  let cf omega sn cs alpha inv a0 a1 b1 b2:f64
+  cf = brick_corner(rate)?
+  omega = low_omega(cf, rate)?
+  invoke phase omega sn cs ?
+  alpha = brick_alpha(sn)?
+  inv = brick_inv(alpha)?
+  invoke brick_taps inv cs alpha a0 b1 b2 ?
+  a1 = a0 + a0
+  invoke save taps 40 big a0 a1 a0 b1 b2 ?
+
+private fn shelf taps, rate:f64 kind mode big
+  let tau f nyq gain cutoff denom q peak a omega sn cs alpha tmp a0 a1 a2 b0 b1 b2 inv half:f64
+  fp.from_bits half 0x3fe0000000000000
+  raw = if kind == 7 then 0x3f0a36e2eb1c432d else 0x3f13a92a30553261
+  fp.from_bits tau raw
+  f = frequency_from_tau(tau)?
+  nyq = rate * half
+  gain = kf_gain(nyq, f)?
+  cutoff = kf_frequency(gain, f)?
+  fit = if kind == 7 then 4750 else 3269
+  fp.of_word denom fit
+  q = kf_q(rate, denom)?
+  peak = gain
+  if !mode
+    peak = inverse(gain)?
+  a = root(peak)?
+  omega = shelf_omega(cutoff, rate)?
+  invoke phase omega sn cs ?
+  alpha = shelf_alpha(sn, q)?
+  tmp = shelf_term(a, alpha)?
+  invoke shelf_a a cs tmp a0 a1 a2 ?
+  invoke shelf_b a cs tmp b0 b1 b2 ?
+  inv = inverse(b0)?
+  static for x in [a0,a1,a2,b1,b2]
+    x *= inv
+  invoke save taps 0 big a0 a1 a2 b1 b2 ?
+
+private fn normalized taps, rate:f64 kind mode big
+  let i j k t p0 p1 p2 z0 z1 z2 g a0 a1 a2 b1 b2:f64
+  invoke corners kind i j k ?
+  t = inverse(rate)?
+  invoke poles i k t p0 p1 p2 ?
+  invoke zeros j t z0 z1 z2 ?
+  if !mode
+    g = inverse(p0)?
+    a0 = z0 * g
+    a1 = z1 * g
+    a2 = z2 * g
+    b1 = p1 * g
+    b2 = p2 * g
+  else
+    g = inverse(z0)?
+    a0 = p0 * g
+    a1 = p1 * g
+    a2 = p2 * g
+    b1 = z1 * g
+    b2 = z2 * g
+  # Normalize the numerator at 1 kHz in both modes, including FM.
+  let omega sn zr zi num_re num_im den_re den_im one num den scale:f64
+  omega = gain_omega(rate)?
+  invoke phase omega sn zr ?
+  zi = -sn
+  fp.of_word one 1
+  invoke response a0 a1 a2 zr zi num_re num_im ?
+  invoke response one b1 b2 zr zi den_re den_im ?
+  num = amplitude(num_re, num_im)?
+  den = amplitude(den_re, den_im)?
+  scale = num / den
+  scale = inverse(scale)?
+  a0 *= scale
+  a1 *= scale
+  a2 *= scale
+  invoke save taps 0 big a0 a1 a2 b1 b2 ?
+
+fn emphasis_design taps rate_hz kind mode big -> brickwall
+  let rate:f64
+  fp.of_word rate rate_hz
+  if kind < 7
+    invoke normalized taps rate kind mode big ?
+  else
+    invoke shelf taps rate kind mode big ?
+  invoke lowpass taps rate big ?
+  if kind < 7 return 1
+  return 0

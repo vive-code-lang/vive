@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../transform_frame.vive
+instantiate TransformAudioFrame(emphasis_frame, vem)
+places: word
+
+extern c reserve link = vem_reserve
+extern c coefficients link = vem_coefficients
+extern c apply_option command -> status = vem_apply
+extern c configure command -> status = vem_configure
+extern c plane run channel = vem_plane
+
+fn emphasis_config link has_state oom -> status
+  if !has_state
+    reserve link else failed
+  coefficients link ?
+  return 0
+  failed:
+  return oom
+
+fn emphasis_command command -> status
+  result = apply_option(command)?
+  if result >> 63 return result
+  status = configure(command)?
+
+fn emphasis_slice run channels index jobs
+  first = channels *% index / jobs
+  last = channels *% (index +% 1) / jobs
+  for ch in first..last
+    plane run ch ?
