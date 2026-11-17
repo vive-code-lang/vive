@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's VVC coding-tree reconstruction, Copyright (c) 2021 Nuo Mi.
+import copy.vive
+import ../vvc_quant.vive
+places: word
+arithmetic wrapping
+
+extern c begin_ctu job rs -> cu log chroma ibc = ff_vive_vrc_begin
+extern c ctu_neighbours job x y rx ry rs = ff_vive_vrc_neighbours
+extern c coding_unit job cu -> mode tree coded ciip tu x y w h = ff_vive_vrc_cu
+extern c next_unit cu -> next = ff_vive_vrc_next_cu
+extern c transform_unit tu -> x y w h = ff_vive_vrc_tu
+extern c next_tu tu -> next = ff_vive_vrc_next_tu
+extern c partitions cu -> split count chroma_mode = ff_vive_vrc_partitions
+extern c cu_rectangle cu -> x y w h = ff_vive_vrc_rectangle
+extern c area_state job ch -> count capacity hs vs = ff_vive_vrc_area_state
+extern c publish_area job ch index x y w h = ff_vive_vrc_area
+extern c available job x y w h = ff_vive_vrc_available
+extern c predict_plane job x y w h component = ff_vive_vrc_predict
+extern c predict_cclm job x y w h = ff_vive_vrc_cclm
+extern c inverse job tu channel = ff_vive_vrc_inverse
+extern c predict_ciip job = ff_vive_vrc_ciip
+extern c free_units job rs = ff_vive_vrc_free
+
+private fn record_area job channel x y w h invalid -> status
+  index, capacity, hs, vs = area_state(job, channel)?
+  if index >= capacity return invalid
+  publish_area(job, channel, index, x >> hs, y >> vs, w >> hs, h >> vs)?
+  return 0
+
+private fn predict_unit job cu tu index channel mode tree invalid -> status
+  x, y, w, h = transform_unit(tu)?
+  if mode != 1 return record_area(job, channel, x, y, w, h, invalid)?
+  split, count, chroma_mode = partitions(cu)?
+  if channel == 0
+    if tree == 2 return 0
+    if split == 2 && w < 4
+      if (index % (4 / w)) != 0 return 0
+      w = 4
+    available(job, x, y, w, h)?
+    predict_plane(job, x, y, w, h, 0)?
+  else
+    if tree == 1 return 0
+    if split != 0
+      if index + 1 != count return 0
+      x, y, w, h = cu_rectangle(cu)?
+    available(job, x, y, w, h)?
+    if 81 <= chroma_mode && chroma_mode <= 83
+      predict_cclm(job, x, y, w, h)?
+    else
+      predict_plane(job, x, y, w, h, 1)?
+      predict_plane(job, x, y, w, h, 2)?
+  return record_area(job, channel, x, y, w, h, invalid)?
+
+private fn residual_units job cu first_tu mode tree chroma invalid -> status
+  channel = if tree == 2 then 1 else 0
+  last = if chroma != 0 && tree != 1 then 1 else 0
+  while channel <= last
+    tu = first_tu
+    index = 0
+    while tu != 0
+      ret = predict_unit(job, cu, tu, index, channel, mode, tree, invalid)?
+      if ret != 0 return ret
+      inverse(job, tu, channel)?
+      tu = next_tu(tu)?
+      index += 1
+    channel += 1
+  return 0
+
+fn vvc_reconstruct_ctu job rs rx ry invalid -> status
+  cu, log, chroma, ibc = begin_ctu(job, rs)?
+  ctu_neighbours(job, rx << log, ry << log, rx, ry, rs)?
+  ret = 0
+  while cu != 0
+    mode, tree, coded, ciip, tu, x, y, w, h = coding_unit(job, cu)?
+    if ciip != 0
+      predict_ciip job ?
+    else if mode == 4
+      vvc_ibc_plane(job, 0, 0, x, y, w, h)?
+      if tree == 0 && chroma != 0
+        vvc_ibc_plane(job, 1, 0, x, y, w, h)?
+        vvc_ibc_plane(job, 2, 0, x, y, w, h)?
+    else if mode == 3
+      vvc_palette_pixels(job, tu, x, y)?
+    if coded != 0
+      ret = residual_units(job, cu, tu, mode, tree, chroma, invalid)?
+    else
+      if tree != 2
+        ret = record_area(job, 0, x, y, w, h, invalid)?
+        if ret != 0 return ret
+      if chroma != 0 && tree != 1
+        ret = record_area(job, 1, x, y, w, h, invalid)?
+        if ret != 0 return ret
+    if ibc != 0
+      component = if tree == 2 then 1 else 0
+      end = if chroma != 0 && tree != 1 then 3 else 1
+      while component < end
+        vvc_ibc_plane(job, component, 1, x, y, w, h)?
+        component += 1
+    cu = next_unit(cu)?
+  free_units(job, rs)?
+  return ret
+
+fn vvc_palette_scale qp minimum -> scale
+  low = 4 + 6 * minimum
+  value = if (qp >> 63) != 0 || qp < low then low else qp
+  return vvc_qp_scale(value, 0)?
