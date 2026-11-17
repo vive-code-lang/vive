@@ -9,6 +9,11 @@ fn pair(?low, val x, ?high) -> low high ! low high
 fn observe(val x) -> first second ! first second
   first, second = pair(x)?
 
+fn observe_choice(val x) -> first second ! first second
+  if try invoke pair(first, x, second)
+    return
+  fail
+
 private record WordPair a:word b:word
 
 fn bump(edit pair:WordPair) -> marker:word
