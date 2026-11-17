@@ -3889,5 +3889,15 @@
       "inventory": "docs/artifacts/inventories/iteration-local-outcomes-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "native-region-integration-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "native-region-integration-linux-20261117.tar.gz",
+      "bytes": 252503,
+      "directory": ".research-cache/evidence/pattern-in-scope/native-region-integration-linux-20261117",
+      "inventory": "docs/artifacts/inventories/native-region-integration-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
