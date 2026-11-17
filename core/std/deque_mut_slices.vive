@@ -48,13 +48,10 @@ private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:Deque
   pack(pair, ..)
   fail
 
-fn deque_mut_first_open<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-  invoke deque_mut_slice_open(pair, 0, index, held, item) ?
-  return
-
-fn deque_mut_second_open<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-  invoke deque_mut_slice_open(pair, 1, index, held, item) ?
-  return
+static for (operation, value) in [(deque_mut_first_open, 0), (deque_mut_second_open, 1)]
+  fn operation<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
+    invoke deque_mut_slice_open(pair, value, index, held, item) ?
+    return
 
 fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item
   let deq:Deque<T>

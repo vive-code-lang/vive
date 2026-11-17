@@ -489,11 +489,9 @@ private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>
     empty:
     fail
 
-fn list_iter_next<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
-  list_iter_step(.., 0, item) ?
-
-fn list_iter_next_back<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
-  list_iter_step(.., 1, item) ?
+static for (operation, reverse) in [(list_iter_next, 0), (list_iter_next_back, 1)]
+  fn operation<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
+    list_iter_step(.., reverse, item) ?
 
 # The two ends share a remaining count. Each visit holds the list until the
 # caller fills the vacated slot, so mixed ends cannot yield a value twice.
@@ -536,11 +534,9 @@ private fn list_iter_mut_step<T>(take iter, reverse) -> held, item ! iter
       pack(list, ..)
     fail
 
-fn list_iter_mut_next<T>(take iter) -> held, item ! iter
-  list_iter_mut_step(iter, 0, ..) ?
-
-fn list_iter_mut_next_back<T>(take iter) -> held, item ! iter
-  list_iter_mut_step(iter, 1, ..) ?
+static for (operation, reverse) in [(list_iter_mut_next, 0), (list_iter_mut_next_back, 1)]
+  fn operation<T>(take iter) -> held, item ! iter
+    list_iter_mut_step(iter, reverse, ..) ?
 
 fn list_iter_mut_put<T>(take held, take item) -> iter ! held item
   let cur list node

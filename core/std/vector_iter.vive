@@ -34,8 +34,6 @@ private fn vector_iter_step<T>(edit vec, edit iter, reverse:word) -> item
     end = index
     done:
 
-fn vector_iter_next<T>(edit vec, edit iter) -> item
-  vector_iter_step(.., 0, item) ?
-
-fn vector_iter_next_back<T>(edit vec, edit iter) -> item
-  vector_iter_step(.., 1, item) ?
+static for (operation, reverse) in [(vector_iter_next, 0), (vector_iter_next_back, 1)]
+  fn operation<T>(edit vec, edit iter) -> item
+    vector_iter_step(.., reverse, item) ?

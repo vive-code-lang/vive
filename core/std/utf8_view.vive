@@ -441,11 +441,9 @@ private fn utf8_byte_step(edit text, edit iter:Utf8ByteIter@text, reverse) -> va
     done:
 
 signature bytes_next_signature(edit text, edit iter:Utf8ByteIter@text) -> value
-fn utf8_bytes_next: bytes_next_signature
-  utf8_byte_step(.., 0, value) ?
-
-fn utf8_bytes_next_back: bytes_next_signature
-  utf8_byte_step(.., 1, value) ?
+static for (operation, reverse) in [(utf8_bytes_next, 0), (utf8_bytes_next_back, 1)]
+  fn operation: bytes_next_signature
+    utf8_byte_step(.., reverse, value) ?
 
 # The iterator supplies the scalar and the last character boundary before
 # either borrow is released. The owner then shrinks without reallocating.
@@ -609,14 +607,9 @@ private fn trim_ascii_edges: ascii_edges_signature
   pack(part, lo, hi)
 
 signature str_trim_signature(edit text, edit view) -> part
-fn utf8_str_trim_ascii_start: str_trim_signature
-  trim_ascii_edges(.., 1, 0, part) ?
-
-fn utf8_str_trim_ascii_end: str_trim_signature
-  trim_ascii_edges(.., 0, 1, part) ?
-
-fn utf8_str_trim_ascii: str_trim_signature
-  trim_ascii_edges(.., 1, 1, part) ?
+static for (operation, value, flag) in [(utf8_str_trim_ascii_start, 1, 0), (utf8_str_trim_ascii_end, 0, 1), (utf8_str_trim_ascii, 1, 1)]
+  fn operation: str_trim_signature
+    trim_ascii_edges(.., value, flag, part) ?
 
 private record Utf8AsciiWords anchored Utf8String front:word back:word forward:AsciiLaneCache backward:AsciiLaneCache
 
@@ -659,11 +652,9 @@ private fn ascii_words_step(edit text, edit iter:Utf8AsciiWords@text, val revers
     fail
 
 signature ascii_words_next_signature(edit text, edit iter:Utf8AsciiWords@text) -> item
-fn utf8_ascii_words_next: ascii_words_next_signature
-  ascii_words_step(.., 0, item) ?
-
-fn utf8_ascii_words_next_back: ascii_words_next_signature
-  ascii_words_step(.., 1, item) ?
+static for (operation, reverse) in [(utf8_ascii_words_next, 0), (utf8_ascii_words_next_back, 1)]
+  fn operation: ascii_words_next_signature
+    ascii_words_step(.., reverse, item) ?
 
 fn utf8_str_as_bytes(edit text, edit view) -> part:slice<u8>@text
   with edit view as first stop
@@ -898,14 +889,9 @@ private fn unicode_trim: ascii_edges_signature
     lo = first
   pack(part, lo, hi)
 
-fn utf8_str_trim_start: str_trim_signature
-  unicode_trim(.., 1, 0, part) ?
-
-fn utf8_str_trim_end: str_trim_signature
-  unicode_trim(.., 0, 1, part) ?
-
-fn utf8_str_trim: str_trim_signature
-  unicode_trim(.., 1, 1, part) ?
+static for (operation, value, flag) in [(utf8_str_trim_start, 1, 0), (utf8_str_trim_end, 0, 1), (utf8_str_trim, 1, 1)]
+  fn operation: str_trim_signature
+    unicode_trim(.., value, flag, part) ?
 
 static for (kind, variant) in [(left, start), (right, end)]
   fn utf8_str_trim_{kind}: str_trim_signature

@@ -17,14 +17,9 @@ fn order_refs<T>(edit left right:ref<T>) -> result
   ref.cmp(tag, left, right)
   pack(result, tag)
 
-fn order_less() -> result
-  invoke order_words(0, 1, result) ?
-
-fn order_equal() -> result
-  invoke order_words(0, 0, result) ?
-
-fn order_greater() -> result
-  invoke order_words(1, 0, result) ?
+static for (operation, value, flag) in [(order_less, 0, 1), (order_equal, 0, 0), (order_greater, 1, 0)]
+  fn operation() -> result
+    invoke order_words(value, flag, result) ?
 
 fn order_code(take result) -> tag
   unpack(result, tag)

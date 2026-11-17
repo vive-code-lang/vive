@@ -38,8 +38,6 @@ private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
     end = index
     done:
 
-fn slice_windows_next<T>(edit data, edit iter) -> view
-  slice_windows_step(.., 0, view) ?
-
-fn slice_windows_next_back<T>(edit data, edit iter) -> view
-  slice_windows_step(.., 1, view) ?
+static for (operation, reverse) in [(slice_windows_next, 0), (slice_windows_next_back, 1)]
+  fn operation<T>(edit data, edit iter) -> view
+    slice_windows_step(.., reverse, view) ?

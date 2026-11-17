@@ -156,11 +156,9 @@ private fn deque_reserve_policy<T>(edit deq, additional exact)
       allocate:
       deque_reallocate(..) ?
 
-fn deque_reserve<T>(edit deq, additional)
-  deque_reserve_policy(.., 0) ?
-
-fn deque_reserve_exact<T>(edit deq, additional)
-  deque_reserve_policy(.., 1) ?
+static for (operation, value) in [(deque_reserve, 0), (deque_reserve_exact, 1)]
+  fn operation<T>(edit deq, additional)
+    deque_reserve_policy(.., value) ?
 
 # Move count consecutive occupied slots into a reserved vacant run. The two
 # rings have independent capacities, so either run can straddle its physical end.
@@ -525,11 +523,9 @@ private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> ite
       drop(cells)
     fail
 
-fn deque_iter_next<T>(edit deq:ref<Deque<T>>, edit iter) -> item:ref<T>@deq
-  deque_iter_step(.., 0, item) ?
-
-fn deque_iter_next_back<T>(edit deq:ref<Deque<T>>, edit iter) -> item:ref<T>@deq
-  deque_iter_step(.., 1, item) ?
+static for (operation, reverse) in [(deque_iter_next, 0), (deque_iter_next_back, 1)]
+  fn operation<T>(edit deq:ref<Deque<T>>, edit iter) -> item:ref<T>@deq
+    deque_iter_step(.., reverse, item) ?
 
 arithmetic wrapping
 
@@ -889,11 +885,9 @@ private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
   pack(drain, ..)
   fail
 
-fn deque_drain_next<T>(edit drain) -> item
-  deque_drain_end(.., 0) ?
-
-fn deque_drain_next_back<T>(edit drain) -> item
-  deque_drain_end(.., 1) ?
+static for (operation, reverse) in [(deque_drain_next, 0), (deque_drain_next_back, 1)]
+  fn operation<T>(edit drain) -> item
+    deque_drain_end(.., reverse) ?
 
 # Move the shorter surviving side into the range's vacancies. Prefix moves
 # run backward and shift the head; suffix moves run forward from the old end.

@@ -35,15 +35,11 @@ private fn next_width<W>(edit width, val bit) -> n
   n = old <<% 1
   n +%= bit
 
-fn width_even<W>(edit width) -> result:FixedWidth<WidthEven<W>>
-  let n
-  invoke next_width(width, 0, n) ?
-  pack(result, n)
-
-fn width_odd<W>(edit width) -> result:FixedWidth<WidthOdd<W>>
-  let n
-  invoke next_width(width, 1, n) ?
-  pack(result, n)
+static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
+  fn operation<W>(edit width) -> result:FixedWidth<Kind<W>>
+    let n
+    invoke next_width(width, value, n) ?
+    pack(result, n)
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
   let n

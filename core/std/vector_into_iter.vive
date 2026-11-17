@@ -88,13 +88,10 @@ fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   drop(inner)
   fail
 
-fn vector_drain_next<T>(edit drain) -> item
-  with edit drain as inner
-    invoke vector_into_next(inner, item) ?
-
-fn vector_drain_next_back<T>(edit drain) -> item
-  with edit drain as inner
-    invoke vector_into_next_back(inner, item) ?
+static for (operation, worker) in [(vector_drain_next, vector_into_next), (vector_drain_next_back, vector_into_next_back)]
+  fn operation<T>(edit drain) -> item
+    with edit drain as inner
+      invoke worker(inner, item) ?
 
 fn vector_drain_finish_empty<T>(take drain) -> vec ! drain
   let count

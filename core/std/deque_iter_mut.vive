@@ -56,11 +56,9 @@ private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
   pack(iter, ..)
   fail
 
-fn deque_iter_mut_next<T>(take iter) -> held, item ! iter
-  deque_mut_step(iter, 0, ..) ?
-
-fn deque_iter_mut_next_back<T>(take iter) -> held, item ! iter
-  deque_mut_step(iter, 1, ..) ?
+static for (operation, reverse) in [(deque_iter_mut_next, 0), (deque_iter_mut_next_back, 1)]
+  fn operation<T>(take iter) -> held, item ! iter
+    deque_mut_step(iter, reverse, ..) ?
 
 fn deque_iter_mut_put<T>(take held, take item) -> iter ! held item
   let deq:Deque<T>

@@ -30,13 +30,10 @@ private fn inclusive_start<T>(data, take it, take back) -> scan ! it back
       return
     fail
 
-fn slice_split_inclusive_next<T>(edit data, take it) -> scan ! it
-  back = 0
-  inclusive_start(..) ?
-
-fn slice_split_inclusive_next_back<T>(edit data, take it) -> scan ! it
-  back = 1
-  inclusive_start(..) ?
+static for (operation, reverse) in [(slice_split_inclusive_next, 0), (slice_split_inclusive_next_back, 1)]
+  fn operation<T>(edit data, take it) -> scan ! it
+    back = reverse
+    inclusive_start(..) ?
 
 # A backwards search skips the final element. It already belongs to the
 # returned suffix regardless of whether the caller would mark it a separator.

@@ -74,11 +74,9 @@ private fn chunks_step<T>(edit data, edit iter:SliceChunks<T>@data, back) -> vie
     empty:
     fail
 
-fn slice_chunks_next<T>(edit data, edit iter:SliceChunks<T>@data) -> view
-  chunks_step(.., 0, view) ?
-
-fn slice_chunks_next_back<T>(edit data, edit iter:SliceChunks<T>@data) -> view
-  chunks_step(.., 1, view) ?
+static for (operation, reverse) in [(slice_chunks_next, 0), (slice_chunks_next_back, 1)]
+  fn operation<T>(edit data, edit iter:SliceChunks<T>@data) -> view
+    chunks_step(.., reverse, view) ?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact<T>(edit data, width) -> iter
@@ -96,8 +94,6 @@ private fn chunks_exact_step<T>(edit data, edit iter, back) -> view
     empty:
     fail
 
-fn slice_chunks_exact_next<T>(edit data, edit iter) -> view
-  chunks_exact_step(.., 0, view) ?
-
-fn slice_chunks_exact_next_back<T>(edit data, edit iter) -> view
-  chunks_exact_step(.., 1, view) ?
+static for (operation, reverse) in [(slice_chunks_exact_next, 0), (slice_chunks_exact_next_back, 1)]
+  fn operation<T>(edit data, edit iter) -> view
+    chunks_exact_step(.., reverse, view) ?

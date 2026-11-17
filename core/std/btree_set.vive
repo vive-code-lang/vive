@@ -145,19 +145,13 @@ fn btree_set_range<K>(edit set, edit lower:ref<K>, lower_strict, edit upper:ref<
   btree_range(map, .., inner) ?
   pack(range, inner)
 
-fn btree_set_range_next<K>(edit set, edit range) -> key
-  let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
-  map = &set.map
-  with edit range as inner
-    invoke btree_range_next(map, inner, pair) ?
-    key = &pair.key
-
-fn btree_set_range_next_back<K>(edit set, edit range) -> key
-  let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
-  map = &set.map
-  with edit range as inner
-    invoke btree_range_next_back(map, inner, pair) ?
-    key = &pair.key
+static for (operation, worker) in [(btree_set_range_next, btree_range_next), (btree_set_range_next_back, btree_range_next_back)]
+  fn operation<K>(edit set, edit range) -> key
+    let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
+    map = &set.map
+    with edit range as inner
+      invoke worker(map, inner, pair) ?
+      key = &pair.key
 
 fn btree_set_range_try_clone<K>(edit set, edit range) -> copy:BTreeSetRange<K>@set
   let inner other:BTreeRange<K,word>@map
@@ -202,11 +196,9 @@ private fn set_iter_step<K>(edit set, edit iter, val reverse) -> key
   pack(iter, inner)
   fail
 
-fn btree_set_iter_next<K>(edit set, edit iter) -> key
-  set_iter_step(.., 0, key) ?
-
-fn btree_set_iter_next_back<K>(edit set, edit iter) -> key
-  set_iter_step(.., 1, key) ?
+static for (operation, reverse) in [(btree_set_iter_next, 0), (btree_set_iter_next_back, 1)]
+  fn operation<K>(edit set, edit iter) -> key
+    set_iter_step(.., reverse, key) ?
 
 private fn set_read_key<K>(edit map:ref<BTreeMap<K,word>>, edit cursor:BTreeReadCursor<K,word>@map) -> key:ref<K>@map
   let pair:ref<KeyValue<K,word>>
@@ -366,17 +358,12 @@ fn btree_set_into_len<K>(edit iter:ref<BTreeSetIntoIter<K>>) -> n
   inner = &iter.inner
   invoke btree_into_len(inner, n) ?
 
-fn btree_set_into_next<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
-  let pair:KeyValue<K,word>, unit
-  with edit iter as inner
-    invoke btree_into_next(inner, pair) ?
-    unpack(pair, key, unit)
-
-fn btree_set_into_next_back<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
-  let pair:KeyValue<K,word>, unit
-  with edit iter as inner
-    invoke btree_into_next_back(inner, pair) ?
-    unpack(pair, key, unit)
+static for (operation, worker) in [(btree_set_into_next, btree_into_next), (btree_set_into_next_back, btree_into_next_back)]
+  fn operation<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
+    let pair:KeyValue<K,word>, unit
+    with edit iter as inner
+      invoke worker(inner, pair) ?
+      unpack(pair, key, unit)
 
 fn btree_set_into_release_empty<K>(take iter:BTreeSetIntoIter<K>) ! iter
   with move iter as inner
@@ -388,13 +375,10 @@ fn btree_set_into_reuse_empty<K>(take iter:BTreeSetIntoIter<K>) -> set:BTreeSet<
     invoke btree_into_reuse_empty(inner, tree) ?
     pack(set, tree)
 
-fn btree_set_clear<K>(edit set:BTreeSet<K>)
-  with edit set as tree
-    invoke btree_clear(tree) ?
-
-fn btree_set_clear_reuse<K>(edit set:BTreeSet<K>)
-  with edit set as tree
-    invoke btree_clear_reuse(tree) ?
+static for (operation, worker) in [(btree_set_clear, btree_clear), (btree_set_clear_reuse, btree_clear_reuse)]
+  fn operation<K>(edit set:BTreeSet<K>)
+    with edit set as tree
+      invoke worker(tree) ?
 
 fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
   let inner:BTreeIntoIter<K,word>

@@ -91,25 +91,16 @@ fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail
   pack(rx, id)
   fail
 
-fn wire_left<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<L> ! tx
-  let id
-  unpack(tx, id)
-  right = 0
-  if try invoke channel_select_raw(id, right, wait)
-    pack(next, id)
-    return
-  pack(tx, id)
-  fail
-
-fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<R> ! tx
-  let id
-  unpack(tx, id)
-  right = 1
-  if try invoke channel_select_raw(id, right, wait)
-    pack(next, id)
-    return
-  pack(tx, id)
-  fail
+static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
+  fn operation<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<Kind> ! tx
+    let id
+    unpack(tx, id)
+    right = value
+    if try invoke channel_select_raw(id, right, wait)
+      pack(next, id)
+      return
+    pack(tx, id)
+    fail
 
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
 fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireOffered<L,R> ! rx

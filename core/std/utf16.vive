@@ -55,10 +55,7 @@ private fn decode_utf16(edit data, val lossy) -> text
   drop(text)
   fail
 
-fn utf8_string_from_utf16(edit data) -> text
-  lossy = 0
-  decode_utf16(..) ?
-
-fn utf8_string_from_utf16_lossy(edit data) -> text
-  lossy = 1
-  decode_utf16(..) ?
+static for (operation, value) in [(utf8_string_from_utf16, 0), (utf8_string_from_utf16_lossy, 1)]
+  fn operation(edit data) -> text
+    lossy = value
+    decode_utf16(..) ?

@@ -111,19 +111,14 @@ private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val revers
   drop(cells)
   fail
 
-fn heap_iter_next<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> item:ref<T>@heap
-  heap_iter_step(.., 0, item) ?
+static for (operation, reverse) in [(heap_iter_next, 0), (heap_iter_next_back, 1)]
+  fn operation<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> item:ref<T>@heap
+    heap_iter_step(.., reverse, item) ?
 
-fn heap_iter_next_back<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> item:ref<T>@heap
-  heap_iter_step(.., 1, item) ?
-
-fn heap_reserve<T>(edit heap, additional)
-  with edit heap as cells
-    invoke vector_reserve(cells, additional) ?
-
-fn heap_reserve_exact<T>(edit heap, additional)
-  with edit heap as cells
-    invoke vector_reserve_exact(cells, additional) ?
+static for (operation, worker) in [(heap_reserve, vector_reserve), (heap_reserve_exact, vector_reserve_exact)]
+  fn operation<T>(edit heap, additional)
+    with edit heap as cells
+      invoke worker(cells, additional) ?
 
 # Preserving vector order also preserves the heap, without comparing any key.
 fn heap_shrink_to<T>(edit heap, edit minimum)
@@ -158,27 +153,19 @@ fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count
   drop(inner)
   fail
 
-fn heap_drain_next<T>(edit drain) -> item
-  with edit drain as inner
-    invoke vector_drain_next(inner, item) ?
-
-fn heap_drain_next_back<T>(edit drain) -> item
-  with edit drain as inner
-    invoke vector_drain_next_back(inner, item) ?
+static for (operation, worker) in [(heap_drain_next, vector_drain_next), (heap_drain_next_back, vector_drain_next_back)]
+  fn operation<T>(edit drain) -> item
+    with edit drain as inner
+      invoke worker(inner, item) ?
 
 # Mandatory resources may be transferred out individually. Finishing early
 # returns the still-live drain, including every remaining element.
-fn heap_drain_finish_empty<T>(take drain) -> heap ! drain
-  let cells:Vector<T>
-  with move drain as inner
-    invoke vector_drain_finish_empty(inner, cells) ?
-    pack(heap, cells)
-
-fn heap_drain_close<T>(take drain) -> heap ! drain
-  let cells:Vector<T>
-  with move drain as inner
-    invoke vector_drain_close(inner, cells) ?
-    pack(heap, cells)
+static for (operation, worker) in [(heap_drain_finish_empty, vector_drain_finish_empty), (heap_drain_close, vector_drain_close)]
+  fn operation<T>(take drain) -> heap ! drain
+    let cells:Vector<T>
+    with move drain as inner
+      invoke worker(inner, cells) ?
+      pack(heap, cells)
 
 private fn heap_sift_up<T>(edit cells:buffer<T>, edit pos)
   order = 0

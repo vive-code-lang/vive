@@ -10,25 +10,16 @@ bind compare_by<NaturalSliceOrder,_> natural_compare
 places child:mutslice<T>
 
 # These operations move complete residents and compare only their declared order.
-fn slice_sort<T:ord>(edit child)
-  let state:NaturalSliceOrder
-  pack(state)
-  policy = &state
-  if try slice_sort_by(..)
+static for (operation, worker) in [(slice_sort, slice_sort_by), (slice_sort_unstable, slice_sort_unstable_by)]
+  fn operation<T:ord>(edit child)
+    let state:NaturalSliceOrder
+    pack(state)
+    policy = &state
+    if try worker(..)
+      drop(state)
+      return
     drop(state)
-    return
-  drop(state)
-  fail
-
-fn slice_sort_unstable<T:ord>(edit child)
-  let state:NaturalSliceOrder
-  pack(state)
-  policy = &state
-  if try slice_sort_unstable_by(..)
-    drop(state)
-    return
-  drop(state)
-  fail
+    fail
 
 fn slice_select_nth_unstable<T:ord>(edit child, val rank:word)
   let state:NaturalSliceOrder

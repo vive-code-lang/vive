@@ -52,14 +52,10 @@ private fn slice_iter_take<T>(edit data, edit iter, skip reverse) -> item
     invalid:
     fail
 
-fn slice_iter_nth<T>(edit data, edit iter, skip) -> item
-  slice_iter_take(.., 0, item) ?
+static for (operation, reverse) in [(slice_iter_nth, 0), (slice_iter_nth_back, 1)]
+  fn operation<T>(edit data, edit iter, skip) -> item
+    slice_iter_take(.., reverse, item) ?
 
-fn slice_iter_nth_back<T>(edit data, edit iter, skip) -> item
-  slice_iter_take(.., 1, item) ?
-
-fn slice_iter_next<T>(edit data, edit iter) -> item
-  slice_iter_nth(.., 0, item) ?
-
-fn slice_iter_next_back<T>(edit data, edit iter) -> item
-  slice_iter_nth_back(.., 0, item) ?
+static for (operation, worker) in [(slice_iter_next, slice_iter_nth), (slice_iter_next_back, slice_iter_nth_back)]
+  fn operation<T>(edit data, edit iter) -> item
+    worker(.., 0, item) ?

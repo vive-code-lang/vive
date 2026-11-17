@@ -8,13 +8,10 @@ places iter:ListIntoIter<T>
 fn list_into_iter<T>(take list:LinkedList<T>) -> iter ! list
   pack(iter, list)
 
-fn list_into_next<T>(edit iter) -> item:T
-  with edit iter as list
-    invoke list_pop_front(..) ?
-
-fn list_into_next_back<T>(edit iter) -> item:T
-  with edit iter as list
-    invoke list_pop_back(..) ?
+static for (operation, worker) in [(list_into_next, list_pop_front), (list_into_next_back, list_pop_back)]
+  fn operation<T>(edit iter) -> item:T
+    with edit iter as list
+      invoke worker(..) ?
 
 fn list_into_len<T>(edit iter) -> n:word
   with edit iter as list

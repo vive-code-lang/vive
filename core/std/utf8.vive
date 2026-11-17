@@ -332,19 +332,13 @@ fn utf8_string_truncate(edit text, val length)
   drop(view)
   fail
 
-fn utf8_string_reserve(edit text, val additional)
-  with edit text as encoded
-    byte_vector_reserve(encoded, additional) else refused
-    return
-    refused:
-    fail
-
-fn utf8_string_reserve_exact(edit text, val additional)
-  with edit text as encoded
-    byte_vector_reserve_exact(encoded, additional) else refused
-    return
-    refused:
-    fail
+static for (operation, worker) in [(utf8_string_reserve, byte_vector_reserve), (utf8_string_reserve_exact, byte_vector_reserve_exact)]
+  fn operation(edit text, val additional)
+    with edit text as encoded
+      worker(encoded, additional) else refused
+      return
+      refused:
+      fail
 
 fn utf8_string_shrink_to(edit text, val minimum)
   let cap size, encoded:ByteVector
