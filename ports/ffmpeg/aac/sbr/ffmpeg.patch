@@ -35,6 +35,31 @@
 +#endif
  
  static int array_min_int16(const int16_t *array, int nel)
+@@ -622,4 +626,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_spectral_adapter.h>
++#else
+ static av_always_inline void get_bits1_vector(GetBitContext *gb, uint8_t *vec,
+                                               int elements)
+@@ -963,5 +970,9 @@
+     return 0;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_frame_adapter.h>
++#else
+ static void read_sbr_extension(AACDecContext *ac, SpectralBandReplication *sbr,
+                                GetBitContext *gb,
+@@ -1354,4 +1365,5 @@
+ }
+ #endif
++#endif
+ 
+ /**
 --- a/libavcodec/aacps_common.c
 +++ b/libavcodec/aacps_common.c
 @@ -61,4 +61,7 @@

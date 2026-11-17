@@ -13,6 +13,9 @@ def check(stock, checked, link, cc):
         original = (source / 'libavcodec/aacsbr_template.c').read_text()
         a, b = original.index('static unsigned int read_sbr_header('), original.index('static int array_min_int16(')
         (work / 'stock_header.inc').write_text(original[a:b])
+        a = original.index('static av_always_inline void get_bits1_vector(')
+        b = original.index('static void read_sbr_extension(', a)
+        (work / 'stock_spectral.inc').write_text(original[a:b])
         flags = [cc, '-std=c17', '-O2', '-DHAVE_AV_CONFIG_H', '-I', stock, '-I', source, '-I', work, '-I', link]
         ps = work / 'stock_ps.o'
         subprocess.run([*flags, '-Dff_ps_read_data=stock_ps', '-Dff_ps_init_common=stock_ps_init',

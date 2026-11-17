@@ -10,4 +10,23 @@ bool vive_aac_sbr_header(const uint8_t *, size_t, uint8_t *, size_t,
                          uint64_t *, uint64_t *, uint64_t *, uint64_t *,
                          uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool vive_aac_ps_read(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_aac_sbr_extension_float(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_aac_sbr_extension_fixed(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_aac_sbr_usac(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_aac_sbr_grid(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                       uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                       uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *,
+                       uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_aac_sbr_copy_grid(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                            const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                            uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool vive_aac_sbr_deltas(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_aac_sbr_inverse(const uint8_t *, size_t, uint8_t *, size_t,
+                          uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_aac_sbr_levels(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                         uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                         uint64_t *, uint64_t *, uint64_t *);
 #endif

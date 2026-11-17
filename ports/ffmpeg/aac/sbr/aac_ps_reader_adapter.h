@@ -1,5 +1,18 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_aac_sbr.h>
+#include "libavcodec/aac/aacdec_tab.h"
+
+bool ff_vive_aac_sbr_symbol(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_aac_sbr_symbol(uint64_t reader, uint64_t pos, uint64_t table, uint64_t depth,
+                            uint64_t *next, uint64_t *delta)
+{
+    GetBitContext gb = *(const GetBitContext *)(uintptr_t)reader;
+    skip_bits_long(&gb, (int)pos - get_bits_count(&gb));
+    *delta = depth == 2 ? (int64_t)get_vlc2(&gb, ff_aac_sbr_vlc[table], 9, 2)
+                        : (int64_t)get_vlc2(&gb, ff_aac_sbr_vlc[table], 9, 3);
+    *next = get_bits_count(&gb);
+    return true;
+}
 
 typedef struct FFVivePSReader {
     PSCommonContext *ps;
