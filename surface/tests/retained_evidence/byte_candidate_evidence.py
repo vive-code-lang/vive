@@ -3,7 +3,7 @@ from surface.tests.retained_evidence.core_source import admitted, declarations
 import json
 import hashlib
 from pathlib import Path
-import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/libraries/borrowed-bytes/admission'
@@ -20,8 +20,9 @@ def validate(data):
     identity = json.loads((HERE / 'resource-identity.json').read_text())
     assert data['status'] == 'passed' and data['route'] == 'private-source-byte-profile-v1'
     assert data['normal_byte_admission'] is data['source_dirty'] is False
-    for key in ('source_revision', 'core_tools_built_from'):
-        assert re.fullmatch('[0-9a-f]{40}', data[key])
+    # This reader qualifies one retained run, not whichever provider is current.
+    assert data['source_revision'] == 'dff3f2cf144d440ff5d52e54efac1141777b320f'
+    assert data['core_tools_built_from'] == 'dc3324d2e0e733162716b658426a4657037643fd'
     assert data['freezes'] == {'candidate.json': 'a735e6604ecc5410a05663705625d20c88a84948',
         **dict.fromkeys(['candidate-corrections.json', 'resource-identity.json', 'resource-identity.vive',
                         'resource-identity-provider.vive'], 'fb0f83b30f7b4958b6d93f0921a8951351ab48af'),
@@ -52,8 +53,10 @@ def validate(data):
         assert admitted(
             command(name + '-provider-check', [CORE + 'vive', 'check', path]))
         assert json.loads(command(name + '-query', [CORE + 'declarations', path])) == providers[name]['interface']
-        local = ROOT / path.removeprefix('$VIVE_ROOT/')
-        assert declarations(providers[name]['source']) == local.read_text()
+        relative = path.removeprefix('$VIVE_ROOT/')
+        historical = subprocess.check_output(
+            ['git', 'show', data['source_revision'] + ':' + relative], cwd=ROOT, text=True)
+        assert declarations(providers[name]['source']) == declarations(historical)
     artifacts = {a['subject']: a for a in data['artifacts']}
     assert len(artifacts) == len(data['artifacts']) == 48
     wanted, observations = set(), []
