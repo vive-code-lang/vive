@@ -17,6 +17,16 @@ class ByteCandidateEvidence(unittest.TestCase):
     def test_complete_candidate_and_legacy_receipts(self):
         evidence.validate(deepcopy(self.original))
 
+    def test_provider_edits_and_revision_substitution_are_rejected(self):
+        for defect in ('provider', 'source_revision', 'core_tools_built_from'):
+            data = deepcopy(self.original)
+            if defect == 'provider':
+                data['providers'][0]['source'] += '\n# substituted provider\n'
+            else:
+                data[defect] = '0' * 40
+            with self.subTest(defect=defect), self.assertRaises(AssertionError):
+                evidence.validate(data)
+
     def test_missing_work_or_changed_freezes_are_rejected(self):
         for defect in ('commands', 'artifacts', 'observations', 'refusals', 'legacy', 'freeze'):
             data = deepcopy(self.original)

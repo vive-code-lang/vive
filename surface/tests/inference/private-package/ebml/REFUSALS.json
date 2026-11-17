@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "status": "Prospective semantic refusals, unrun; exact diagnostic policy to be assigned by implementation owner",
+  "cases": [
+    {
+      "id": "N01-conflicting-call",
+      "source": "refused/conflicting-call.vive",
+      "expected": "refuse",
+      "reason": "maximum is constrained to word by normal callers and bool by the extra explicit physical caller; no coercion or special last-call choice."
+    },
+    {
+      "id": "N02-underdetermined",
+      "source": "refused/underdetermined.vive",
+      "expected": "refuse",
+      "reason": "No known call frame constrains private holes; body constants/name spellings do not select an implicit word default."
+    },
+    {
+      "id": "N03-public-hole",
+      "source": "refused/public-hole.vive",
+      "expected": "refuse",
+      "reason": "Public missing types remain explicit-boundary errors even if local physical callers would determine word."
+    },
+    {
+      "id": "N04-readonly-raw",
+      "source": "refused/readonly-raw.vive",
+      "expected": "refuse",
+      "type_phase": "May solve the private parameter as word; subsequent effect checking must still refuse.",
+      "reason": "Omitted mode remains readonly; raw add writes its scalar parameter and type inference cannot add edit."
+    }
+  ],
+  "exactness_limits": [
+    "Only monomorphic physical word holes are proposed. Nominal, bool, loan/custody, generic and ABI distinctions are never erased into word.",
+    "No refusal is a runtime history; no exact stable diagnostic is newly allocated here."
+  ]
+}

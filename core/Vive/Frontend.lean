@@ -88,7 +88,8 @@ private def header (resolve : Resolve) (imports : List Vive.Std.Library) (loc or
   let capabilities ← Frontend.parseCapabilities imports signature
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
            origin, isPrivate, keyParams := declaration.keyParams, orderParams := declaration.orderParams,
-           floatFamily := declaration.floatFamily, valueInputs }
+           floatFamily := declaration.floatFamily, valueInputs,
+           requiredReadOnly := signature.requiredReadOnly }
 
 private structure RecordSource where
   location : String
@@ -319,8 +320,9 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
       let decl ← problemAt loc (RawProc.assembly ln args body)
       doc := {doc with procs := doc.procs.push decl}
     | "private" :: "foreign" :: args =>
-      let decl ← problemAt loc (RawProc.foreign ln args)
-      doc := { doc with procs := doc.procs.push decl }
+      let raw ← problemAt loc (RawProc.foreign ln args)
+      -- Logical extern headers retain their mode obligations; plain Core does not invent them.
+      doc := { doc with procs := doc.procs.push {raw with frame := decl.procedure.map (·.frame)} }
     | "method" :: name :: sig =>
       doc := { doc with procs := doc.procs.push { header := ln, name, sig, isPrivate := false, isMethod := true } }
     | "private" :: "method" :: name :: sig =>

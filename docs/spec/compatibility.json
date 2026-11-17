@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.242",
+  "edition": "0.1-draft.243",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 254,
-  "core_reviewed_commit": "ef4852be139198622b706dc971ff205f0f1d4eec",
+  "contract_revision": 255,
+  "core_reviewed_commit": "820a8547c4d8616c93e65c0ec84a8fb6312837ce",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -136,6 +136,13 @@
         "guarded_baseline": "Sourcec95bbff53/Corebuildd849:432actors50Reference150native96retired; changed compiler output requires its own qualification.",
         "limits": "Trusted frontend construction; no general Core fact/native proof, no equal arbitrary Reference fuel, no performance/size/token claim.",
         "evidence": "docs/research/results/surface-for-latch/summary.json"
+      },
+      "logical_scalar_readonly": {
+        "rule": "S-FRAME-001",
+        "status": "implemented-finite-qualified-at-recorded-pins",
+        "guide": "surface/tests/readonly-effects/CONTRACT.md",
+        "scope": "Ordinary logical scalar inputs require existing checked readonly effects for direct and transitive operations on both exits. Requests never certify themselves. Core proc, physical named-frame and val/edit contracts unchanged.",
+        "migration": "Rebuild older compiled images missing requiredReadOnly metadata; source compiler identity invalidates source memos. Annotate genuine logical writers edit, preserving physical frames."
       }
     },
     {
@@ -4952,6 +4959,40 @@
         "VC-004",
         "VC-005",
         "VC-012"
+      ]
+    },
+    {
+      "id": "logical-generic-readonly-swap",
+      "path": "surface/tests/readonly-effects/generic-swap/readonly.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "requires edit"
+    },
+    {
+      "id": "logical-generic-edit-swap",
+      "path": "surface/tests/readonly-effects/generic-swap/edit.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ]
+    },
+    {
+      "id": "logical-generic-core-swap",
+      "path": "surface/tests/readonly-effects/generic-swap/Core.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
       ]
     }
   ],

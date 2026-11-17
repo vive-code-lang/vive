@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ef4852be139198622b706dc971ff205f0f1d4eec",
+  "reviewed_commit": "820a8547c4d8616c93e65c0ec84a8fb6312837ce",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review floating expression results and private finite floating families in logical frames"
+  "review_reason": "Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups"
 }

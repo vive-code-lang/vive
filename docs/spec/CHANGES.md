@@ -1,5 +1,11 @@
 # Specification changes
 
+## Draft 243 / contract 255 — enforce logical scalar readonly effects
+
+Correction: concrete readonly checking also visits ordinary generic roots when the method table is empty. The frozen generic swap distinguishes source admission from the run path that already rejected it; explicit edit and Core controls remain unchanged. Three affected conformance entries retain that boundary.
+
+S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Focused runtime and package/cache checks pass at their recorded source/build pins; the original production calibration exposed a genuine missing hash edit annotation and two unstaged experiment fixtures. Their follow-up remains separate.
+
 ## Draft 242 / contract 254 — floating results and families
 
 S-FRAME-001 accepts floating expressions in return positions and snapshots a tuple of declared floating places before assignment. A private finite float family checks the same arithmetic at both Core precisions.
@@ -4332,17 +4338,25 @@ Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical p
 
 Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked offset tables derived from source rows
 
+Interface review at `e907c5dbd9cf8dfccf87b5d374affa444921fb23`: Reviewed required logical scalar readonly obligations through resolved effects, strict argument remaps, retained resident callbacks and mandatory package metadata; raw Core and native ABI unchanged
+
 Interface review at `e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d`: Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets.
 
 Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped record field ranges, inference sites and both cleanup paths against explicit positional bindings.
 
 Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering.
 
+Interface review at `2c17e58e9fddc533d05f3ef8664f21fd2592bf56`: Reviewed integration of required logical scalar readonly effects, hash writer edit annotation, imported/scoped record fields and quoted byte sets; preserved both teams contracts, physical frames and native ABI
+
 Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explicit and forwarded result slots, generic substitution and borrow roots, including separate storage for anonymous discards on success and recovery on refusal.
 
 Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication.
 
 Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.
+
+Interface review at `4141cf81d84c8deb37980e80bf112f0515883799`: Reviewed readonly obligations integrated with direct-call vacant locals, conditional operands and checked storage properties; original physical frames and both teams semantic clauses retained
+
+Interface review at `c21fdb5c946b9f5222c213362b4c12af51bcd501`: Reviewed ordinary concrete-root traversal for generic readonly obligations without method bindings; preserved default instance fast path, physical frames and defensive runtime admission
 
 Interface review at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`: Review nested field and storage-property resolution from original and opened record places.
 
@@ -4354,4 +4368,8 @@ Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure
 
 Interface review at `85c46ef24447e5e4d43b046ff7baf8594318bfcb`: Review typed floating expressions and bit-preserving copies in logical frames
 
+Interface review at `9a74408a178e1391d2cb8f78ac6207ff549016a8`: Reviewed readonly obligations and ordinary generic roots alongside retained nested fields, literal alternatives, complete calls, scalar tuples and typed floating expressions; both teams clauses preserved
+
 Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating expression results and private finite floating families in logical frames
+
+Interface review at `820a8547c4d8616c93e65c0ec84a8fb6312837ce`: Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups

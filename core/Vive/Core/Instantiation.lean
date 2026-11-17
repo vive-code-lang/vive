@@ -35,9 +35,10 @@ def Checked.methodCallees (p : Checked) (inst : ProcInstance) : Result (List Pro
   (p.selectCallees callees).mapError fun msg => s!"{d.decl.location}: {msg}"
 
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
-    caller must have implementations for its reachable concrete instances. -/
-def Checked.methodInstances (p : Checked) : Result (List ProcInstance) := do
-  if p.methods.isEmpty then return []
+    caller must have implementations for its reachable concrete instances. Logical
+    scalar obligations also visit ordinary generic instances without methods. -/
+def Checked.methodInstances (p : Checked) (visitOrdinary := false) : Result (List ProcInstance) := do
+  if p.methods.isEmpty && !visitOrdinary then return []
   let roots := p.procs.filterMap fun q =>
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
   ProcInstance.reachableFromRoots roots p.methodCallees

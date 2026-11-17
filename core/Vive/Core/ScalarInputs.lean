@@ -20,6 +20,19 @@ def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat) : Bool := Id.
     | some (.linked w) => w.readOnly.contains pair.2
     | _ => validates p formals pair
 
+/-- Ordinary logical scalar inputs retain their entry values on both exits.
+    Explicit Core procedures carry no requests. Non-scalars keep their existing
+    resource/view rules; abstract parameters are checked again in concrete views. -/
+def checkRequiredReadOnly (program : Checked) : Result Unit := do
+  for proc in program.procs do
+    for i in proc.decl.requiredReadOnly do
+      let some input := proc.decl.args[i]? |
+        throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
+      unless input.live do
+        throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
+      if input.ty.isScalar && !acceptsReadOnly program proc i then
+        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit; '{proc.decl.name}' may write its entry value"
+
 private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
   let accepted := acceptsReadOnly p target position
   if accepted then .ok ()

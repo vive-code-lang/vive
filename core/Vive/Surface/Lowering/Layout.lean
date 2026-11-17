@@ -32,7 +32,10 @@ def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (is
     inputs := inputs.push arg
     next := next+arg.size
   for n in outputs do fields := fields.push (.slot {name := n, type := some (Lowering.coreKind types fn.result), live := false})
-  let frame := ⟨fields.toList,⟨false,(retained++outputs).toList⟩,⟨false,retained.toList⟩⟩
+  let frame : Source.Signature := {
+    entry := fields.toList
+    ok := ⟨false,(retained++outputs).toList⟩
+    err := ⟨false,retained.toList⟩ }
   return {name := symbol, frame, inputs, outputs, isPrivate}
 
 private def fieldWords : Field → List String

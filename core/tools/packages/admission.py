@@ -16,7 +16,11 @@ def contracts(image):
     index = {}
     bound = {target for _, row in image["methods"] for target in method_targets(row)}
     for m in image["members"]:
+        if "requiredReadOnly" not in m["signature"]:
+            raise ValueError("package lacks logical readonly admission metadata; rebuild it with the current compiler")
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
+        if "requiredReadOnly" not in s:
+            raise ValueError("client signature lacks logical readonly admission metadata; rebuild it with the current compiler")
         if s["isPrivate"] and s["name"] not in bound:
             continue
         for field in ("body", "labels", "locals", "location", "cold"):

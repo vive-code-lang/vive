@@ -30,6 +30,8 @@ structure Signature where
   entry : List Field
   ok : Exit
   err : Exit
+  /-- Ordinary logical inputs. This is a checked obligation, not readonly evidence. -/
+  requiredReadOnly : List Nat := []
   deriving Repr, Inhabited
 
 private abbrev Result := Except String
@@ -70,7 +72,7 @@ def Signature.parse (words : List String) : Result Signature := do
   let "in" :: rest := words | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (args, rest) ← splitClause "ok" rest
   let (yes, no) ← splitClause "err" rest
-  return ⟨← fields (← items args), ← exit yes, ← exit no⟩
+  return {entry := ← fields (← items args), ok := ← exit yes, err := ← exit no}
 
 def Signature.formals (s : Signature) := s.entry.filterMap fun
   | .slot f => some f

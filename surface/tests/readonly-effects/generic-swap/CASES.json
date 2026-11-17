@@ -1,0 +1,70 @@
+{
+  "status": "Frozen semantic decisions before empty-method-table fix",
+  "negative": {
+    "source": "readonly.vive",
+    "expected_check_exit": 1,
+    "diagnostic": "requires edit",
+    "reason": "Generic swap changes both ordinary scalar inputs at concrete word instance; no method declarations."
+  },
+  "controls": [
+    {
+      "source": "edit.vive",
+      "expected_check_exit": 0,
+      "rows": [
+        {
+          "inputs": [
+            17,
+            29
+          ],
+          "expected": {
+            "status": "ok",
+            "result": 29
+          }
+        },
+        {
+          "inputs": [
+            18446744073709551615,
+            9223372036854775808
+          ],
+          "expected": {
+            "status": "ok",
+            "result": 9223372036854775808
+          }
+        }
+      ]
+    },
+    {
+      "source": "Core.vive",
+      "expected_check_exit": 0,
+      "rows": [
+        {
+          "inputs": [
+            17,
+            29
+          ],
+          "expected": {
+            "status": "ok",
+            "result": 29
+          }
+        },
+        {
+          "inputs": [
+            18446744073709551615,
+            9223372036854775808
+          ],
+          "expected": {
+            "status": "ok",
+            "result": 9223372036854775808
+          }
+        }
+      ]
+    }
+  ],
+  "baseline": {
+    "tools": "494fc30d8bc4a6d369b202ed342a762123242c9b",
+    "check_exit": 0,
+    "run_exit": 1,
+    "limit": "Actual run already rejects defensively; not a demonstrated wrong runtime output. Preserve static admission discrepancy."
+  },
+  "limits": "Two reused scalar inputs in two algorithms, finite admission/Reference controls; not native theorem or performance evidence."
+}

@@ -1,0 +1,14 @@
+{
+  "helper_source_revision": "26d387a3c220bb95a4f206b7011743b7f5121229",
+  "helper_source_path": "ports/ffmpeg/matroska/ebml.vive",
+  "helper_source_blob": "6ab0e81a497d5a55087d896bafda576e4e8d7975",
+  "helper_source_lines": "1-12; first places:word and complete ebml_width helper",
+  "license": "Apache-2.0 WITH LLVM-exception; original Vive port fixture, not an unchanged retained upstream FFmpeg translation unit",
+  "retained": "Original helper body statements unchanged in explicit/type-holes/default; default also retains original grouped header and places declaration.",
+  "authored": "Explicit comma-separated helper header, physical callers, refusal controls and independent literal expectations. Not generated Core.",
+  "loader_source_revision": "26d387a3c220bb95a4f206b7011743b7f5121229",
+  "loader_source_path": "core/Vive/Source/Module.lean",
+  "loader_source_blob": "e0257c2b20453f86ba01a385467d90a5b988e758",
+  "dialect": "Plain Core-facing logical Surface through [[module]].core; no frame module preamble.",
+  "state": "Frozen before any new adapter/compiler or runtime invocation; existing tree_words qualification is historical separate evidence."
+}

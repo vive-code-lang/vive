@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "ef4852be139198622b706dc971ff205f0f1d4eec",
+  "reviewed_core_revision": "820a8547c4d8616c93e65c0ec84a8fb6312837ce",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify exact owning-provider forwarding aliases, then bounded private package helper inference under #434.",
+  "next_milestone": "Integrate bounded private word header overlays at both Source.Module header passes, then qualify untouched EBML type-hole Source/package/runtime and complete costs.",
   "milestones": [
     {
       "id": "S0",
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.242",
-    "contract_revision": 254,
+    "edition": "0.1-draft.243",
+    "contract_revision": 255,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "ef4852be139198622b706dc971ff205f0f1d4eec",
+    "reviewed_core_revision": "820a8547c4d8616c93e65c0ec84a8fb6312837ce",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -1035,9 +1035,37 @@
     "readonly_effects": {
       "corpus": "surface/tests/readonly-effects/CONTRACT.md",
       "packet_revision": "dbf0b3666",
-      "state": "Independent corpus frozen; prebuiltfe3 baseline observes5missing refusals, not a passing target gate. Implementation review complete; source patch/build unrun.",
+      "state": "Finite gates passed at tools b10f / source e656; original failed full2819 and14focused support corrections remain distinct.",
       "owner": "Shahzad/Codex",
-      "trust": "Source requests must be checked by existing ScalarInputs.acceptsReadOnly, never become proof/compiled permissions. Explicit Core proc and val ABI remain unchanged."
+      "trust": "Source requests must be checked by existing ScalarInputs.acceptsReadOnly, never become proof/compiled permissions. Explicit Core proc and val ABI remain unchanged.",
+      "qualification": "docs/research/results/readonly-effects-linux-20261117.json",
+      "retention": "Verified immutable private Release/download/isolated restore/optimized saved reader"
+    },
+    "private_header_overlay": {
+      "issue": 434,
+      "packet": "surface/tests/inference/private-package/ebml/CONTRACT.md",
+      "packet_revision": "1b3946f3613427f4fde4b39c1674d8b891965850",
+      "status": "Implementation prepared locally, not activated or qualified",
+      "controls": {
+        "source": "e65641ee24ba9116be1f190a6461870ffec123ad",
+        "tools": "b10f7f36cff56e9c659539bd2e3553098742393e",
+        "explicit": "Core/package0,24Reference/48native",
+        "default": "Core/package0,24Reference/48native",
+        "type_holes": "Original Core admission1 missing byte type"
+      },
+      "cost": {
+        "tokenizers": [
+          "cl100k_base",
+          "o200k_base"
+        ],
+        "declaration_context": {
+          "explicit": 23,
+          "declared_default": 16,
+          "type_holes": 15
+        },
+        "limits": "Authored fixture context only, no whole-agent/minimum2x result"
+      },
+      "next": "Use per-private-header solved named types in collector and body header; keep body defaults/public/modes/results/refusal policy explicit"
     }
   },
   "history": {

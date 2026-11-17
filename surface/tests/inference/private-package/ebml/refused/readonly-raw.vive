@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# A solved word type must not grant edit authority to this readonly input.
+private fn raw_bump(value)
+  add(value, value, 1)
+
+proc readonly_probe in val seed:word out?:word ok = out err =
+  locals value:word
+  set value seed
+  call raw_bump value -> observed observed
+observed:
+  set out value
+  drop value
+  return ok
+end
