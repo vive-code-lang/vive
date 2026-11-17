@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.262 / contract 274.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `82150a15f61c8881e9b9337051e61655427b2a88`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.264 / contract 276.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `112518708ac64f2e81d1721285791b66cdfad5ce`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -372,8 +372,8 @@ remain historical, not fresh composition evidence or a native theorem.
 Surface S-MODULE-020 separately returns an exact public stored nominal from its
 original take formal in a private or public authored helper. Public closure,
 canonical origin, provider mapping, one take and scalar-prefix/extra conditions
-remain frontend obligations. Private visibility stays private; public-nominal
-returned Source calls and provider rebinding are not admitted. Core retains the
+remain frontend obligations. Private visibility stays private; returned Source
+calls require separate S-MODULE-022, and provider rebinding remains excluded. Core retains the
 same moves, consumed input masks, success-only stored output and selected cleanup;
 no instruction, representation, ABI, grant or proof changes.
 At `e7be1a941` / tools `9d5c39fa4`, finite main observations pass 104 Reference /
@@ -406,6 +406,23 @@ The finite gate at `82150a15f` / tools `69fc44e9b` passes 176 Reference and
 Core admission precedes execution. This is not general native correspondence,
 a fresh full suite, performance or complete-task cost evidence.
 [Surface nested-argument rule](../../surface/spec/SPEC.md#s-module-021).
+
+Surface S-MODULE-022 additionally composes exact public stored-envelope returns
+through ordinarily visible public Source targets or checked same-unit private
+Source targets. Explicit take/original formal origin, exact nominal mapping,
+scalar extras, scalar prefix work, public closure and acyclic per-function
+ownership remain frontend obligations. Core receives the same consumed input,
+success-only nominal output and ordinary call/match/cleanup graph; instructions,
+representation, ABI, foreign grants and proof scope are unchanged. Opaque transfer
+adds no eager payload refinement. Native owning entries remain excluded; this
+standalone linked-Source profile does not qualify mixed-package public-return
+composition. Tools build and 44 focused methods pass at `5e3266e10`.
+The representative public/imported runtime at `cd266a079` passes 48 Reference /
+96 native observations, with all 310 statuses expected; private/local/chain
+runtime is not credited. Full 2867 passes at that original stable pin. Later FP
+integration remains separate. This finite corroboration changes no Core proof
+or ABI and provides no general native correspondence or performance claim.
+[Surface public returned-call rule](../../surface/spec/SPEC.md#s-module-022).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

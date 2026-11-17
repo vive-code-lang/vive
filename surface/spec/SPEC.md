@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.262 / contract 274.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `82150a15f61c8881e9b9337051e61655427b2a88`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.264 / contract 276.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `112518708ac64f2e81d1721285791b66cdfad5ce`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4820,9 +4820,11 @@ Existing argument evaluation, take transfer, consumed refusal, success-only type
 output and conditional cleanup rules apply at each call. A failed stage publishes
 no carrier; successful composition transfers the complete selected envelope for
 later caller matching. There is no implicit normal settlement or native owner ABI.
-Public helper/result promotion, output inference, returned aliases, constructors,
-extra owners and nested/pending payloads remain excluded. S-MODULE-014 and the
-product/Result-return profiles retain their separate boundaries.
+Public helper/result promotion remains outside S-MODULE-019; the separate
+S-MODULE-022 profile covers bounded public-nominal Source call composition.
+Output inference, returned aliases, constructors, extra owners and nested/pending
+payloads remain excluded. S-MODULE-014 and product/Result returns retain their
+separate boundaries.
 
 The [additive packet](../tests/modules/private-envelope-call-returns/CONTRACT.md)
 retains the earlier S-MODULE-018 returned-call refusal as historical evidence,
@@ -4865,10 +4867,11 @@ ownership checks remain authority. Success transfers the complete envelope once;
 a trap uses only the current selected cleanup and publishes no envelope. Empty
 arms introduce no resource duty but do not make the carrier copyable.
 
-S-MODULE-018/019 private-nominal profiles remain separate. Public helpers returning
-private nominals, public-nominal direct returned Source calls, returned aliases,
-constructors, output inference, extra owners and nested/pending payloads remain
-excluded. Existing direct public PROVIDER returns retain S-MODULE-014's distinct
+S-MODULE-018/019 private-nominal profiles remain separate. S-MODULE-020 does not
+itself admit public-nominal direct returned Source calls; those require the
+separate S-MODULE-022 profile. Public helpers returning private nominals,
+returned aliases, constructors, output inference, extra owners and nested/pending
+payloads remain excluded. Existing direct public PROVIDER returns retain S-MODULE-014's distinct
 authority. No provider rebinding, finalizer replacement, native owning ABI,
 representation or new automatic settlement is granted.
 
@@ -4952,6 +4955,68 @@ prefixes. These are repetitions of ten reused writer contexts and four controlle
 trace rows, not additional independent histories. Forty executables were retired
 (1,261,568 allocated bytes). No fresh full suite, complete-task token benefit,
 performance gain or general native theorem follows.
+
+<a id="s-module-022"></a>
+**S-MODULE-022 - Public-nominal returned Source calls.** A private or public
+Source helper MAY directly return a checked Source procedure call that transfers
+its original taken envelope. The helper MUST declare one explicit named `take`
+input and the same exact public stored named sum result, with explicit scalar
+value extras. The result MUST retain the existing bounded owner shape and
+checked provider storage mapping. Only a final direct call after checked scalar
+bind/assign work qualifies; arbitrary prefix control flow is not introduced.
+Every prefix value MUST be scalar; this profile does not add copyable record
+or outcome prefix work.
+
+The callee MUST be either an ordinarily visible public Source function, including
+an imported public function, or a private Source function in the caller's checked
+unit. Original defining-module public visibility remains authoritative when
+linking hides imported function declarations for emission. Path equality alone
+is insufficient. The resolved procedure, full checked signature and modes MUST
+agree; its one taking envelope input and result MUST have the caller's exact
+Source nominal. The actual at that taking position MUST name the original caller
+formal with its checked binding origin. All other callee inputs MUST be scalar
+value contracts. Ordinary typing, prior-take/old-name checks and cleanup remain
+mandatory; physical layout equality cannot supply authority.
+
+A callee MAY itself return another checked Source call. Its ending form MUST NOT
+be inspected to impose a leaf requirement. Existing callgraph validation rejects
+cycles and enforces the ordinary call-height limit of 12. Each checked function remains
+responsible for its own body, consumed input, refusal cleanup and success-only
+stored result. Opaque returns do not add scalar payload refinement before the
+existing selected match bindings. Public closure, private import visibility and
+finalizer origins are unchanged. Public selected APIs retain exact qualified
+nominals, explicit take access and `surface_only`.
+
+S-MODULE-014's direct explicit-provider return, S-MODULE-019's private-nominal
+composition and S-MODULE-020's original formal return remain separate profiles.
+This rule grants no private-nominal public signature, returned alias, constructor,
+output/ownership inference, additional owner, provider rebinding or private
+finalizer invocation. Native owning entries still refuse `S_ENTRY`; no new ABI,
+representation, grammar or implicit settlement is introduced. This linked Source
+module profile does not qualify mixed-package public-return composition; package
+visibility metadata requires its own admission evidence.
+
+The [new packet](../tests/modules/public-envelope-call-returns/CONTRACT.md)
+retains explicit controls and independent publications. The old S020
+`public-source-call-return` [frozen refusal](../tests/modules/public-envelope-returns/NEGATIVES.json)
+and its private-wrapper mutation are superseded only for admission by this
+separate profile; their original bytes and receipts remain historical. New
+additive tests check them without rewriting the old packet. Implementation and
+tests are recorded at `5e3266e10`; all five tools build successfully in
+34.974328577 seconds and 44 focused methods pass. The
+[finite qualification](../../docs/research/results/public-envelope-call-returns-linux-20261117.json)
+at `cd266a079` / tools `5e3266e10` records 48 Reference / 96 native observations
+for the representative public-caller/imported-target profile only. All 310
+statuses are expected (294 zero, eight trust refusals1, eight `S_ENTRY` refusals2).
+Private/local/chain profiles have focused Source/API/Core coverage, not this
+native-runtime credit. Six reused contexts repeat through two clients,
+treatments, call modes and O0/O2; these are not new independent histories.
+Complete actor/publication/sentinel and guarded-output comparisons pass; all
+16 executable ELFs were retired (472256 logical / 512000 allocated bytes).
+Full 2,867 methods pass at stable `cd266a079` in 386.214 unittest seconds
+(389.211213277 supervised). Later FP integration is a separate checkpoint and
+MUST NOT inherit these earlier receipts. No independent helper-entry timing,
+whole-agent cost, performance gain or general native theorem follows.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

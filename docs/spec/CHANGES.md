@@ -1,5 +1,27 @@
 # Specification changes
 
+## Draft 264 / contract 276 — public-nominal returned Source calls
+
+S-MODULE-022 extends checked Source return composition to the exact public stored
+nominal, through ordinarily visible imported public or same-unit private Source
+targets. One original take formal, exact resolved signatures/modes/origins,
+scalar extras, scalar bind/assign prefix and existing acyclic ownership checks
+remain mandatory; no leaf-ending rule is introduced. Provider S014, private S019
+and formal-return S020 boundaries remain distinct. The frozen S020
+public-source-call-return refusal is preserved and superseded by a separate
+additive admission test, including its old private-wrapper mutation. No alias,
+constructor, inference, extra owner, provider/private-finalizer authority,
+native owning ABI or mixed-package public-return qualification is granted.
+Core instructions, representation, ABI, grants and proof scope are unchanged;
+existing programs need no grammar migration. Tools5e3266e10 build0 in
+34.974328577 seconds; focused44 pass0. At cd266a079, the representative
+public/imported gate passes 48 Reference/96 native observations and 310 expected
+statuses (294 zero/eight trust1/eight S_ENTRY2), retiring16 executables
+(512000 allocated bytes). Full2867 passes at the same stable pin in386.214s
+(389.211213277 supervised). Private/local/chain runtime and later FP integration
+are not inferred. See the [finite evidence](../research/results/public-envelope-call-returns-linux-20261117.json);
+no history inflation, helper-entry timing, performance, cost or native theorem claim.
+
 ## Draft 262 / contract 274 — nested stored owning call arguments
 
 S-MODULE-021 permits a direct checked procedure-call result in an existing
@@ -4619,3 +4641,5 @@ Interface review at `71188affb74724e1adf06cf2445fa10b6fa7849f`: Reviewed S-MODUL
 Interface review at `f3c0b31ec48d5437bccb89efe6f5c0555266efa7`: Reviewed S-MODULE-020 public-nominal formal return deferral and exact typed custody authority; retained private profiles and reviewed additive std/adler32 from the port merge
 
 Interface review at `82150a15f61c8881e9b9337051e61655427b2a88`: Reviewed S-MODULE-021 checker operand identities, immediate selected cleanup and shared lowering plans in both Source routes; unchanged Core representation and ABI; focused37 and independent runtime1034 pass at recorded pins
+
+Interface review at `112518708ac64f2e81d1721285791b66cdfad5ce`: Reviewed S-MODULE-022 exact Source return composition plus 4a/5b1 ambient AST, parser, serialization, native ABI/runtime and retained floating inputs; local GCC/Clang ambient, collision admission and affected44 checks pass at048d; original full2867/runtime48/96 remain separately pinned

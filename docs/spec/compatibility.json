@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.262",
+  "edition": "0.1-draft.264",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 274,
-  "core_reviewed_commit": "82150a15f61c8881e9b9337051e61655427b2a88",
+  "contract_revision": 276,
+  "core_reviewed_commit": "112518708ac64f2e81d1721285791b66cdfad5ce",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -428,6 +428,28 @@
         "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
         "tools_source": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed"
       },
+      "public_nominal_returned_source_calls": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-MODULE-022",
+        "guide": "surface/tests/modules/public-envelope-call-returns/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_public_envelope_call_returns.py",
+        "cases": "surface/tests/modules/public-envelope-call-returns/CASES.json",
+        "negative_cases": "surface/tests/modules/public-envelope-call-returns/NEGATIVES.json",
+        "implementation_revision": "5e3266e100a9a083c51a0b824da6cabd89470508",
+        "qualification_revision": "cd266a079c41250b524ec7e28da0834bf8618ba3",
+        "tools_source": "5e3266e100a9a083c51a0b824da6cabd89470508",
+        "qualification": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
+        "scope": "Exact PUBLIC stored named envelope input/result, one explicit take from original caller formal, scalar value extras and checked scalar bind/assign prefix ending in a direct resolved Source call. Target is canonical originally-public Source declaration (including imported) or same checked unit/private Source function, with exact checked signature/modes/result and original actual origin. No leaf-ending restriction; ordinary per-function ownership, acyclicity and depth limits remain. S014 provider, S019 private-nominal and S020 named-formal profiles remain separate.",
+        "authority_limits": "No private-nominal public signature, returned alias/constructor, output or ownership inference, additional owner, provider rebind, private-finalizer call or native owning ABI. Source-only/native S_ENTRY remains. No mixed-package public-return qualification inferred where public visibility metadata is absent.",
+        "historical_additive_admission": {
+          "path": "surface/tests/modules/public-envelope-returns/NEGATIVES.json",
+          "id": "public-source-call-return",
+          "disposition": "Keep frozen old refusal and receipts unchanged; separate S022 additive test admits exact public row and old private-forward mutation."
+        },
+        "payload_refinement": "Opaque stored return adds no early scalar validation; retain selected match-binding guards and stored-payload causal correction.",
+        "core_compatibility": "Existing calls, typed nominal input/result slots, consumed-input masks and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof scope.",
+        "evidence_limits": "Independent explicit controls/publications/refusals frozen before targets; historical S020 row retained unchanged beside additive admission. All5tools build0 in34.974328577s and focused44pass0 at5e3266e10. Representative PUBLIC caller/IMPORTED target only:48 Reference/96 native,310 expected statuses294zero/8trust1/8S_ENTRY2 atcd266a079, six reused contexts repeated through clients/treatments/modes/O0O2.16 executable ELFs retired472256logical512000allocated. Private/local/chain have focused Source/API/Core evidence, not native runtime credit. Full2867actual0 stablecd266 in386.214unittest/389.211213277supervised seconds. Subsequent FP integration separate, no relabeling old receipts. No independent histories/helper-entry timing/performance/whole-agent cost/general native theorem."
+      },
       "nested_owning_call_arguments": {
         "status": "finite-source-core-reference-native-qualified",
         "rule": "S-MODULE-021",
@@ -457,7 +479,7 @@
         "implementation_revision": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
         "qualification_revision": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
         "tools_source": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
-        "scope": "Exact PUBLIC stored nominal formal return from a private or public Source helper: one explicit take, same mapped Source input/result, original formal origin and scalar prefix/extras. Public closure/API and private import visibility remain. No public-nominal returned Source-call composition, alias/constructor/output inference, extra owner, provider rebind, private-finalizer or native owning ABI permission.",
+        "scope": "Exact PUBLIC stored nominal formal return from a private or public Source helper: one explicit take, same mapped Source input/result, original formal origin and scalar prefix/extras. Public closure/API and private import visibility remain. S020 itself adds no public-nominal returned Source-call composition; use separate S-MODULE-022. No alias/constructor/output inference, extra owner, provider rebind, private-finalizer or native owning ABI permission.",
         "core_compatibility": "Existing typed moves, consumed inputs, success-only stored outputs and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. Private S-MODULE-018/019 and explicit-provider S-MODULE-014 remain separate.",
         "evidence_limits": "First focused33 failed with four harness import assertions/one root-name KeyError; test-only6c49 corrected33 passes, no compiler change. Runtime629 expected statuses:615 zero/10 trust1/4 public S_ENTRY2; main104 Reference/208 native plus separate local6/12 over retained contexts, process/outer0. Writer file/event/terminal counts and new host canaries observed; no independent helper-entry/allocator/general-native proof. Twenty executable ELFs retired614400 allocated bytes. Full2856 passes at e7be/tools9d5; ports/adler32-only merge5a8 has separate33 focused pass and adler Core check0. No history inflation, whole-agent cost or performance claim.",
         "normal_editor_followup": {
@@ -1374,6 +1396,28 @@
         "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
         "tools_source": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed"
       },
+      "public_nominal_returned_source_calls": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-MODULE-022",
+        "guide": "surface/tests/modules/public-envelope-call-returns/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_public_envelope_call_returns.py",
+        "cases": "surface/tests/modules/public-envelope-call-returns/CASES.json",
+        "negative_cases": "surface/tests/modules/public-envelope-call-returns/NEGATIVES.json",
+        "implementation_revision": "5e3266e100a9a083c51a0b824da6cabd89470508",
+        "qualification_revision": "cd266a079c41250b524ec7e28da0834bf8618ba3",
+        "tools_source": "5e3266e100a9a083c51a0b824da6cabd89470508",
+        "qualification": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
+        "scope": "Exact PUBLIC stored named envelope input/result, one explicit take from original caller formal, scalar value extras and checked scalar bind/assign prefix ending in a direct resolved Source call. Target is canonical originally-public Source declaration (including imported) or same checked unit/private Source function, with exact checked signature/modes/result and original actual origin. No leaf-ending restriction; ordinary per-function ownership, acyclicity and depth limits remain. S014 provider, S019 private-nominal and S020 named-formal profiles remain separate.",
+        "authority_limits": "No private-nominal public signature, returned alias/constructor, output or ownership inference, additional owner, provider rebind, private-finalizer call or native owning ABI. Source-only/native S_ENTRY remains. No mixed-package public-return qualification inferred where public visibility metadata is absent.",
+        "historical_additive_admission": {
+          "path": "surface/tests/modules/public-envelope-returns/NEGATIVES.json",
+          "id": "public-source-call-return",
+          "disposition": "Keep frozen old refusal and receipts unchanged; separate S022 additive test admits exact public row and old private-forward mutation."
+        },
+        "payload_refinement": "Opaque stored return adds no early scalar validation; retain selected match-binding guards and stored-payload causal correction.",
+        "core_compatibility": "Existing calls, typed nominal input/result slots, consumed-input masks and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof scope.",
+        "evidence_limits": "Independent explicit controls/publications/refusals frozen before targets; historical S020 row retained unchanged beside additive admission. All5tools build0 in34.974328577s and focused44pass0 at5e3266e10. Representative PUBLIC caller/IMPORTED target only:48 Reference/96 native,310 expected statuses294zero/8trust1/8S_ENTRY2 atcd266a079, six reused contexts repeated through clients/treatments/modes/O0O2.16 executable ELFs retired472256logical512000allocated. Private/local/chain have focused Source/API/Core evidence, not native runtime credit. Full2867actual0 stablecd266 in386.214unittest/389.211213277supervised seconds. Subsequent FP integration separate, no relabeling old receipts. No independent histories/helper-entry timing/performance/whole-agent cost/general native theorem."
+      },
       "nested_owning_call_arguments": {
         "status": "finite-source-core-reference-native-qualified",
         "rule": "S-MODULE-021",
@@ -1403,7 +1447,7 @@
         "implementation_revision": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
         "qualification_revision": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
         "tools_source": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
-        "scope": "Exact PUBLIC stored nominal formal return from a private or public Source helper: one explicit take, same mapped Source input/result, original formal origin and scalar prefix/extras. Public closure/API and private import visibility remain. No public-nominal returned Source-call composition, alias/constructor/output inference, extra owner, provider rebind, private-finalizer or native owning ABI permission.",
+        "scope": "Exact PUBLIC stored nominal formal return from a private or public Source helper: one explicit take, same mapped Source input/result, original formal origin and scalar prefix/extras. Public closure/API and private import visibility remain. S020 itself adds no public-nominal returned Source-call composition; use separate S-MODULE-022. No alias/constructor/output inference, extra owner, provider rebind, private-finalizer or native owning ABI permission.",
         "core_compatibility": "Existing typed moves, consumed inputs, success-only stored outputs and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. Private S-MODULE-018/019 and explicit-provider S-MODULE-014 remain separate.",
         "evidence_limits": "First focused33 failed with four harness import assertions/one root-name KeyError; test-only6c49 corrected33 passes, no compiler change. Runtime629 expected statuses:615 zero/10 trust1/4 public S_ENTRY2; main104 Reference/208 native plus separate local6/12 over retained contexts, process/outer0. Writer file/event/terminal counts and new host canaries observed; no independent helper-entry/allocator/general-native proof. Twenty executable ELFs retired614400 allocated bytes. Full2856 passes at e7be/tools9d5; ports/adler32-only merge5a8 has separate33 focused pass and adler Core check0. No history inflation, whole-agent cost or performance claim.",
         "normal_editor_followup": {
@@ -7245,6 +7289,28 @@
       "qualification_revision": "71188affb74724e1adf06cf2445fa10b6fa7849f",
       "tools_source": "bd7b613d8f67a6eeabb270fbc87bf9954735f3ed"
     },
+    "public_nominal_returned_source_calls": {
+      "status": "finite-source-core-reference-native-qualified",
+      "rule": "S-MODULE-022",
+      "guide": "surface/tests/modules/public-envelope-call-returns/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_public_envelope_call_returns.py",
+      "cases": "surface/tests/modules/public-envelope-call-returns/CASES.json",
+      "negative_cases": "surface/tests/modules/public-envelope-call-returns/NEGATIVES.json",
+      "implementation_revision": "5e3266e100a9a083c51a0b824da6cabd89470508",
+      "qualification_revision": "cd266a079c41250b524ec7e28da0834bf8618ba3",
+      "tools_source": "5e3266e100a9a083c51a0b824da6cabd89470508",
+      "qualification": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
+      "scope": "Exact PUBLIC stored named envelope input/result, one explicit take from original caller formal, scalar value extras and checked scalar bind/assign prefix ending in a direct resolved Source call. Target is canonical originally-public Source declaration (including imported) or same checked unit/private Source function, with exact checked signature/modes/result and original actual origin. No leaf-ending restriction; ordinary per-function ownership, acyclicity and depth limits remain. S014 provider, S019 private-nominal and S020 named-formal profiles remain separate.",
+      "authority_limits": "No private-nominal public signature, returned alias/constructor, output or ownership inference, additional owner, provider rebind, private-finalizer call or native owning ABI. Source-only/native S_ENTRY remains. No mixed-package public-return qualification inferred where public visibility metadata is absent.",
+      "historical_additive_admission": {
+        "path": "surface/tests/modules/public-envelope-returns/NEGATIVES.json",
+        "id": "public-source-call-return",
+        "disposition": "Keep frozen old refusal and receipts unchanged; separate S022 additive test admits exact public row and old private-forward mutation."
+      },
+      "payload_refinement": "Opaque stored return adds no early scalar validation; retain selected match-binding guards and stored-payload causal correction.",
+      "core_compatibility": "Existing calls, typed nominal input/result slots, consumed-input masks and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof scope.",
+      "evidence_limits": "Independent explicit controls/publications/refusals frozen before targets; historical S020 row retained unchanged beside additive admission. All5tools build0 in34.974328577s and focused44pass0 at5e3266e10. Representative PUBLIC caller/IMPORTED target only:48 Reference/96 native,310 expected statuses294zero/8trust1/8S_ENTRY2 atcd266a079, six reused contexts repeated through clients/treatments/modes/O0O2.16 executable ELFs retired472256logical512000allocated. Private/local/chain have focused Source/API/Core evidence, not native runtime credit. Full2867actual0 stablecd266 in386.214unittest/389.211213277supervised seconds. Subsequent FP integration separate, no relabeling old receipts. No independent histories/helper-entry timing/performance/whole-agent cost/general native theorem."
+    },
     "nested_owning_call_arguments": {
       "status": "finite-source-core-reference-native-qualified",
       "rule": "S-MODULE-021",
@@ -7274,7 +7340,7 @@
       "implementation_revision": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
       "qualification_revision": "e7be1a941da72b834ac4b4aabd2001db4f85de1a",
       "tools_source": "9d5c39fa4151e58df505fb5544531f21ce1c2600",
-      "scope": "Exact PUBLIC stored nominal formal return from a private or public Source helper: one explicit take, same mapped Source input/result, original formal origin and scalar prefix/extras. Public closure/API and private import visibility remain. No public-nominal returned Source-call composition, alias/constructor/output inference, extra owner, provider rebind, private-finalizer or native owning ABI permission.",
+      "scope": "Exact PUBLIC stored nominal formal return from a private or public Source helper: one explicit take, same mapped Source input/result, original formal origin and scalar prefix/extras. Public closure/API and private import visibility remain. S020 itself adds no public-nominal returned Source-call composition; use separate S-MODULE-022. No alias/constructor/output inference, extra owner, provider rebind, private-finalizer or native owning ABI permission.",
       "core_compatibility": "Existing typed moves, consumed inputs, success-only stored outputs and selected cleanup; unchanged Core instructions, representation, ABI, grants and proof boundary. Private S-MODULE-018/019 and explicit-provider S-MODULE-014 remain separate.",
       "evidence_limits": "First focused33 failed with four harness import assertions/one root-name KeyError; test-only6c49 corrected33 passes, no compiler change. Runtime629 expected statuses:615 zero/10 trust1/4 public S_ENTRY2; main104 Reference/208 native plus separate local6/12 over retained contexts, process/outer0. Writer file/event/terminal counts and new host canaries observed; no independent helper-entry/allocator/general-native proof. Twenty executable ELFs retired614400 allocated bytes. Full2856 passes at e7be/tools9d5; ports/adler32-only merge5a8 has separate33 focused pass and adler Core check0. No history inflation, whole-agent cost or performance claim.",
       "normal_editor_followup": {
