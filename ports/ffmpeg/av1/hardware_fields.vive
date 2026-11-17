@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AV1 wire values shared by hardware picture descriptors.
+places: word
+
+fn av1_hw_grain external requested -> enabled
+  if external == 0 && requested != 0 return 1
+  return 0
+
+# The syntax represents eight separate flags where hardware APIs use a byte.
+fn av1_hw_mask flags:bytes -> mask
+  value = bit = 0
+  while bit < 8
+    value |= flags[bit] <<% bit
+    bit +%= 1
+  return value & 255
+
+fn av1_hw_feature_masks enabled:bytes dst:mutbytes
+  let mask
+  row = 0
+  while row < 8
+    at = row <<% 3
+    invoke av1_hw_mask enabled[at,8] mask ?
+    dst[row] = mask
+    drop mask
+    row +%= 1
+
+# The AV1 syntax orders switchable restoration before Wiener and SGRPROJ.
+# Both CUVID and StdVideo number the three filters Wiener, SGRPROJ, switchable.
+fn av1_hw_restoration raw -> kind
+  if raw == 0 return 0
+  if raw == 1 return 3
+  return raw -% 1
+
+fn av1_hw_short dst:mutbytes at value big
+  if big == 0
+    dst.u16le[at] = value & 65535
+  else
+    dst.u16be[at] = value & 65535
