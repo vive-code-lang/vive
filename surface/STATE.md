@@ -93,11 +93,12 @@ outer arguments pass by value with no host-input mutation claim. Broader
 ownership/aliasing and the three new assignment fault families remain open.
 
 The local build is source-pinned and passed after the tool-session reset; it is
-not a clean-room SDK or a native theorem. Paired draft217/contract229 is the
-integrated reference. New upstream `1557a58f5`/draft218 is awaiting intake after
-this pinned checkpoint. Raw Source/control/adapter receipts are being retained.
+not a clean-room SDK or a native theorem. Paired draft219/contract231 is now integrated from peer `176ea42e1` at
+`890450543`. Protocol/borrowed-result improvements retain their peer evidence;
+the local qualifying compiler remains pinned to2aa. Source/control/adapter
+receipts are release/download/restore verified.
 [Issue #433](https://github.com/vive-code-lang/vive/issues/433) has its finite
-acceptance met; publish the exact evidence before closing it. Source ratios and
+acceptance met; closing it does not close broader language requirements. Source ratios and
 complete agent costs remain separate open gates.
 
 ## Frontend qualification

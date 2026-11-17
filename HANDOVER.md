@@ -59,8 +59,9 @@ Read both [qualifications](surface/tests/logical-signatures/QUALIFIED.json) and
 is verified and committed at `2e0dbdca8`, including original/corrected old-tool
 adapter controls. All helpers are idle; Root owns source/HEAD/index. No hold.
 Publish the evidence and close finite acceptance [#433](https://github.com/vive-code-lang/vive/issues/433);
-then intake peer1557a58f5/D218C230. Avoid restarting pinned builds for each peer
-push. Broader language guarantees, authored/whole-agent minimum2x, native proofs
+latest peer176ea42e1/D219C231 is already merged at890450543. Localtools remain
+2aa; rebuild before qualifying the new loan forms. Avoid restarting pinned
+builds for each peer push. Broader language guarantees, authored/whole-agent minimum2x, native proofs
 and full database parity remain open. No production numeric default is chosen.
 
 ## Delivered and integrated

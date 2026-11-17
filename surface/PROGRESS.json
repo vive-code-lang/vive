@@ -676,7 +676,7 @@
     },
     "next": {
       "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
-      "status": "Finite #433 Source acceptance and verified evidence complete; publish/close the narrow issue, then intake latest upstream. Assignment fault controls and broader language/min2x remain open.",
+      "status": "Finite #433 Source/control acceptance and verified evidence complete. Latest upstream176ea42e1 merged at890450543, pairedD219/C231; local qualifying compiler stays2aa. Assignment fault controls and broader language/min2x remain open.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
@@ -709,7 +709,7 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 275,
+      "catalog_groups": 279,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
@@ -1003,7 +1003,15 @@
       "stdlib_reduction": 1.63,
       "limits": "Disclosed comment/fixed-table exclusions; complete-file and whole-agent counts remain separate. No selected new default."
     },
-    "logical_exit_issue": "https://github.com/vive-code-lang/vive/issues/433"
+    "logical_exit_issue": "https://github.com/vive-code-lang/vive/issues/433",
+    "latest_peer_intake": {
+      "revision": "176ea42e1",
+      "merge": "890450543",
+      "edition": "0.1-draft.219",
+      "contract_revision": 231,
+      "local_fresh_build": false,
+      "scope": "Borrowed-result projection/protocol changes imported; prior qualified Source results remain at2aa."
+    }
   },
   "history": {
     "index": "surface/history/README.md",
