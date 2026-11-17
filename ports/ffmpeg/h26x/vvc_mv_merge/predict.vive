@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 translational motion-vector prediction, from FFmpeg.
+import access.vive
+import ../vvc_mvs/field.vive
+import ../vvc_mvs/spatial.vive
+import ../vvc_mv_temporal/vector.vive
+places: word
+arithmetic wrapping
+
+extern c reference_poc ctx list ref -> poc = ff_vive_vmm_poc
+extern c neighbour_id order i -> id = ff_vive_vmm_id
+extern c noescape affine ctx x y list ref0 ref1 count at edit dest:mutbytes -> yes = ff_vive_vmm_affine
+
+private table mvp_order u8
+  0 1 3 4 5
+end
+
+private fn matches ctx:word fields:bytes at list poc -> yes
+  if (Word(fields[at + 20]) & (1 << list)) == 0 return 0
+  actual = reference_poc(ctx, list, Word(fields[at + 16 + list]))?
+  return poc == actual
+
+private fn store_rounded edit dest:mutbytes at x y shift big
+  rx = vvc_mv_round_component(x, shift, shift)?
+  ry = vvc_mv_round_component(y, shift, shift)?
+  vvc_mv_put_vector(edit dest, at, 0, rx, ry, big)?
+
+# Ordinary and affine predictors search the same ordered neighbours. The latter
+# derives two or three control points before applying the precision adjustment.
+private fn try_neighbour ctx:word fields:bytes edit dest:mutbytes at id list ref0 ref1 count shift stride big -> yes
+  found, x, y = vvc_merge_neighbour_info(ctx, id, 0)?
+  if found == 0 return 0
+  if count > 1
+    derived = affine(ctx, x, y, list, ref0, ref1, count, at, edit dest)?
+    if derived == 0 return 0
+    for i in 0..count
+      pos = at + i * 8
+      ax = Word(dest.u32(big)[pos])
+      ay = Word(dest.u32(big)[pos + 4])
+      store_rounded(edit dest, pos, ax, ay, shift, big)?
+    return 1
+  offset = vvc_mv_index(x, y, 2, stride)? * 24
+  ref = if list == 0 then ref0 else ref1
+  target = reference_poc(ctx, list, ref)?
+  for j in 0..2
+    lane = list ^ j
+    if matches(ctx, fields, offset, lane, target)? != 0
+      vx, vy = vvc_mv_vector(fields, offset, lane, big)?
+      store_rounded(edit dest, at, vx, vy, shift, big)?
+      return 1
+  return 0
+
+fn vvc_mvp_from_neighbours ctx:word fields:bytes edit dest:mutbytes order n list ref0 ref1 count shift stride big -> yes
+  for i in 0..n
+    id = neighbour_id(order, i)?
+    if try_neighbour(ctx, fields, edit dest, 0, id, list, ref0, ref1, count, shift, stride, big)? != 0 return 1
+  return 0
+
+private fn predictor_side ctx:word fields:bytes edit out:mutbytes at start end list ref0 ref1 shift stride big -> found
+  for i in start..end
+    id = Word(mvp_order[i])
+    if try_neighbour(ctx, fields, edit out, at, id, list, ref0, ref1, 1, shift, stride, big)? != 0 return 1
+  return 0
+
+private fn predictor ctx:word fields history:bytes edit out:mutbytes at wanted list ref0 ref1 shift stride big
+  count = predictor_side(ctx, fields, edit out, at, 0, 2, list, ref0, ref1, shift, stride, big)?
+  if count != 0 && wanted == 0 return
+  first = 0
+  if count != 0
+    first = out.u64le[at]
+  second = predictor_side(ctx, fields, edit out, at, 2, 5, list, ref0, ref1, shift, stride, big)?
+  if second != 0 && (count == 0 || first != out.u64le[at])
+    if wanted == count return
+    count += 1
+  ref = if list == 0 then ref0 else ref1
+  found, x, y = vvc_merge_temporal(ctx, list, ref)?
+  if found != 0
+    if wanted == count
+      store_rounded(edit out, at, x, y, shift, big)?
+      return
+    count += 1
+  target = reference_poc(ctx, list, ref)?
+  records = min(4, history.len / 24)
+  for i in 0..records
+    for j in 0..2
+      lane = list ^ j
+      source = i * 24
+      if matches(ctx, history, source, lane, target)? != 0
+        if wanted == count
+          vx, vy = vvc_mv_vector(history, source, lane, big)?
+          store_rounded(edit out, at, vx, vy, shift, big)?
+          return
+        count += 1
+  out.u64le[at] = 0
+
+fn vvc_mv_mvp ctx:word fields history flags refs:bytes edit out:mutbytes stride pred shift big -> subblocks
+  for list in 0..2
+    if (list == 0 && pred != 2) || (list == 1 && pred != 1)
+      wanted = Word(flags.u32(big)[list * 4])
+      ref = Word(refs[list])
+      predictor(ctx, fields, history, edit out, list * 24, wanted, list, ref, ref, shift, stride, big)?
+  return 1
