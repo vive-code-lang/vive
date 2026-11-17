@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4141cf81d84c8deb37980e80bf112f0515883799",
+  "reviewed_commit": "c21fdb5c946b9f5222c213362b4c12af51bcd501",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed readonly obligations integrated with direct-call vacant locals, conditional operands and checked storage properties; original physical frames and both teams semantic clauses retained"
+  "review_reason": "Reviewed ordinary concrete-root traversal for generic readonly obligations without method bindings; preserved default instance fast path, physical frames and defensive runtime admission"
 }

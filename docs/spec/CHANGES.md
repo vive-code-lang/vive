@@ -2,6 +2,8 @@
 
 ## Draft 237 / contract 249 — enforce logical scalar readonly effects
 
+Correction: concrete readonly checking also visits ordinary generic roots when the method table is empty. The frozen generic swap distinguishes source admission from the run path that already rejected it; explicit edit and Core controls remain unchanged. Three affected conformance entries retain that boundary.
+
 S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Focused runtime and package/cache checks pass at their recorded source/build pins; the original production calibration exposed a genuine missing hash edit annotation and two unstaged experiment fixtures. Their follow-up remains separate.
 
 ## Draft 236 / contract 248 — storage properties
@@ -4329,3 +4331,5 @@ Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditi
 Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.
 
 Interface review at `4141cf81d84c8deb37980e80bf112f0515883799`: Reviewed readonly obligations integrated with direct-call vacant locals, conditional operands and checked storage properties; original physical frames and both teams semantic clauses retained
+
+Interface review at `c21fdb5c946b9f5222c213362b4c12af51bcd501`: Reviewed ordinary concrete-root traversal for generic readonly obligations without method bindings; preserved default instance fast path, physical frames and defensive runtime admission

@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 249,
-  "core_reviewed_commit": "4141cf81d84c8deb37980e80bf112f0515883799",
+  "core_reviewed_commit": "c21fdb5c946b9f5222c213362b4c12af51bcd501",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -4959,6 +4959,40 @@
         "VC-004",
         "VC-005",
         "VC-012"
+      ]
+    },
+    {
+      "id": "logical-generic-readonly-swap",
+      "path": "surface/tests/readonly-effects/generic-swap/readonly.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "requires edit"
+    },
+    {
+      "id": "logical-generic-edit-swap",
+      "path": "surface/tests/readonly-effects/generic-swap/edit.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ]
+    },
+    {
+      "id": "logical-generic-core-swap",
+      "path": "surface/tests/readonly-effects/generic-swap/Core.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
       ]
     }
   ],

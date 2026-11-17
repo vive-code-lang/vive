@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.237 / contract 249.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4141cf81d84c8deb37980e80bf112f0515883799`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.237 / contract 249.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c21fdb5c946b9f5222c213362b4c12af51bcd501`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -255,7 +255,8 @@ Logical Surface ordinary-input requests additionally require Core's existing
 verified readonly scalar permission after concrete type resolution. The request
 is an admission obligation, never its own evidence. The check includes direct
 operations, transitive callees and trusted linked-worker permissions on both
-ordinary exits. Explicit Core procedures carry no new request by default; their
+ordinary exits. Abstract requests trigger ordinary concrete-root visits even
+when the method table is empty. Explicit Core procedures carry no new request by default; their
 writeback semantics and native ABI remain unchanged. Compiled images preserve
 the required positions and reject older images lacking the mandatory field.
 The conservative effect rule can refuse identity writes and restoration; it is

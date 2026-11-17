@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.237 / contract 249.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4141cf81d84c8deb37980e80bf112f0515883799`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.237 / contract 249.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c21fdb5c946b9f5222c213362b4c12af51bcd501`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -50,8 +50,8 @@ readonly permission. A `val` input retains its independent local-copy rule.
 Explicit Core `proc` and physical named-frame contracts retain their semantics.
 
 The frontend carries requested readonly positions to Core admission; those
-requests MUST NOT count as evidence. Concrete generic instances and imported
-worker permissions use the existing checked scalar-effect boundary. Older
+requests MUST NOT count as evidence. Concrete generic instances, including programs without a method table, and
+imported worker permissions use the existing checked scalar-effect boundary. Older
 compiled images without the mandatory metadata require rebuilding. Genuine
 logical writers must declare `edit`; this changes no physical argument layout.
 [Independent effect controls](../tests/readonly-effects/CONTRACT.md)
