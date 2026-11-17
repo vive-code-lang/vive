@@ -1,0 +1,1379 @@
+{
+  "upstream": "FFmpeg 8.1.1",
+  "upstream_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "Darwin arm64",
+  "combined_packages": [
+    "ffmpeg_mux_open",
+    "ffmpeg_mux_queue_plan",
+    "ffmpeg_stream_selection",
+    "ffmpeg_scheduler",
+    "ffmpeg_sync_queue",
+    "ffmpeg_decode",
+    "ffmpeg_encode",
+    "ffmpeg_filtergraph",
+    "ffmpeg_hw"
+  ],
+  "checks": [
+    {
+      "gate": "media-build",
+      "exit_code": 0
+    },
+    {
+      "gate": "default-build",
+      "exit_code": 0
+    },
+    {
+      "gate": "combined-build",
+      "exit_code": 0
+    },
+    {
+      "gate": "patch-orders",
+      "exit_code": 0,
+      "result": [
+        {
+          "order": [
+            "mux_open",
+            "stream_selection",
+            "mux_queue_plan"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "mux_open",
+            "mux_queue_plan",
+            "stream_selection"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "stream_selection",
+            "mux_open",
+            "mux_queue_plan"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "stream_selection",
+            "mux_queue_plan",
+            "mux_open"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "mux_queue_plan",
+            "mux_open",
+            "stream_selection"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "order": [
+            "mux_queue_plan",
+            "stream_selection",
+            "mux_open"
+          ],
+          "exit_codes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "gate": "media-output-open",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "stdout-url",
+          "exit_code": 0,
+          "file_bytes": [],
+          "stdout_bytes": 1152
+        },
+        {
+          "case": "selected-stop",
+          "exit_code": 0,
+          "file_bytes": [
+            1152
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "duration-priority",
+          "exit_code": 0,
+          "file_bytes": [
+            768
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-stop",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "refuse-overwrite",
+          "exit_code": 0,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "missing-destination",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unknown-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "stream-id",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stream-id",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "filter-streamcopy",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "graph-streamcopy",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "demux-timebase",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "filter-timebase",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-timebase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-encoder-timebase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "fps-conflict",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "sync-conflict",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-pixel-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-aspect",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-matrix",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "quant-matrix",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-overrides",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "rate-controls",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "encoder-preset",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "generic-preset",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-preset",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unknown-preset",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "escaped-stats",
+          "exit_code": 0,
+          "file_bytes": [
+            6361,
+            268
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stats-phase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unfinished-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-bsf",
+          "exit_code": 8,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-keyframe",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-chapter-offset",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        }
+      ]
+    },
+    {
+      "gate": "default-output-open",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "stdout-url",
+          "exit_code": 0,
+          "file_bytes": [],
+          "stdout_bytes": 1152
+        },
+        {
+          "case": "selected-stop",
+          "exit_code": 0,
+          "file_bytes": [
+            1152
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "duration-priority",
+          "exit_code": 0,
+          "file_bytes": [
+            768
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-stop",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "refuse-overwrite",
+          "exit_code": 0,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "missing-destination",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unknown-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "stream-id",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stream-id",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "filter-streamcopy",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "graph-streamcopy",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "demux-timebase",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "filter-timebase",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-timebase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-encoder-timebase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "fps-conflict",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "sync-conflict",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-pixel-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-aspect",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-matrix",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "quant-matrix",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-overrides",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "rate-controls",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "encoder-preset",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "generic-preset",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-preset",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unknown-preset",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "escaped-stats",
+          "exit_code": 0,
+          "file_bytes": [
+            6361,
+            268
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stats-phase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unfinished-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-bsf",
+          "exit_code": 8,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-keyframe",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-chapter-offset",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "explicit-audio-settings",
+          "exit_code": 0,
+          "file_bytes": [
+            51200
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-layout",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-sample-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "subtitle-encoding",
+          "exit_code": 0,
+          "file_bytes": [
+            1079
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "subtitle-type-mismatch",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "attachment",
+          "exit_code": 0,
+          "file_bytes": [
+            6464
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-attachment",
+          "exit_code": 183,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "missing-attachment",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "copy-aspect",
+          "exit_code": 0,
+          "file_bytes": [
+            6455
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "pixel-alias",
+          "exit_code": 0,
+          "file_bytes": [
+            1536
+          ],
+          "stdout_bytes": 0
+        }
+      ]
+    },
+    {
+      "gate": "combined-output-open",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "stdout-url",
+          "exit_code": 0,
+          "file_bytes": [],
+          "stdout_bytes": 1152
+        },
+        {
+          "case": "selected-stop",
+          "exit_code": 0,
+          "file_bytes": [
+            1152
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "duration-priority",
+          "exit_code": 0,
+          "file_bytes": [
+            768
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-stop",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "refuse-overwrite",
+          "exit_code": 0,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "missing-destination",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unknown-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "stream-id",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stream-id",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "filter-streamcopy",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "graph-streamcopy",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "demux-timebase",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "filter-timebase",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-timebase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-encoder-timebase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "fps-conflict",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "sync-conflict",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-pixel-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-aspect",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-matrix",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "quant-matrix",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-overrides",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "rate-controls",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "encoder-preset",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "generic-preset",
+          "exit_code": 0,
+          "file_bytes": [
+            6361
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-preset",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unknown-preset",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "escaped-stats",
+          "exit_code": 0,
+          "file_bytes": [
+            6361,
+            268
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stats-phase",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "invalid-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "unfinished-stats-directive",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-bsf",
+          "exit_code": 8,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-keyframe",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-chapter-offset",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "explicit-audio-settings",
+          "exit_code": 0,
+          "file_bytes": [
+            51200
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-layout",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "bad-sample-format",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "subtitle-encoding",
+          "exit_code": 0,
+          "file_bytes": [
+            1079
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "subtitle-type-mismatch",
+          "exit_code": 234,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "attachment",
+          "exit_code": 0,
+          "file_bytes": [
+            6464
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "empty-attachment",
+          "exit_code": 183,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "missing-attachment",
+          "exit_code": 254,
+          "file_bytes": [],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "copy-aspect",
+          "exit_code": 0,
+          "file_bytes": [
+            6455
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "pixel-alias",
+          "exit_code": 0,
+          "file_bytes": [
+            1536
+          ],
+          "stdout_bytes": 0
+        }
+      ]
+    },
+    {
+      "gate": "default-metadata",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "chapter-import",
+          "status": 0,
+          "bytes": 48611
+        },
+        {
+          "case": "chapter-clip",
+          "status": 0,
+          "bytes": 48612
+        },
+        {
+          "case": "map-from-stream",
+          "status": 0,
+          "bytes": 48577
+        },
+        {
+          "case": "disable-metadata",
+          "status": 0,
+          "bytes": 48475
+        },
+        {
+          "case": "default-disposition",
+          "status": 0,
+          "bytes": 47940
+        },
+        {
+          "case": "manual-disposition",
+          "status": 0,
+          "bytes": 47944
+        },
+        {
+          "case": "program",
+          "status": 0,
+          "bytes": 14476
+        },
+        {
+          "case": "manual-iamf",
+          "status": 0,
+          "bytes": 23723
+        },
+        {
+          "case": "map-iamf",
+          "status": 0,
+          "bytes": 23723
+        },
+        {
+          "case": "submix-missing-group",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "layer-unknown-key",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "input-map-bad-group",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "missing-layer",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "group-reuse-extra-options",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "program-unknown-key",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "invalid-chapter",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "invalid-map-file",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "unmatched-input-stream",
+          "status": 234,
+          "bytes": 0
+        }
+      ]
+    },
+    {
+      "gate": "combined-metadata",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "chapter-import",
+          "status": 0,
+          "bytes": 48611
+        },
+        {
+          "case": "chapter-clip",
+          "status": 0,
+          "bytes": 48612
+        },
+        {
+          "case": "map-from-stream",
+          "status": 0,
+          "bytes": 48577
+        },
+        {
+          "case": "disable-metadata",
+          "status": 0,
+          "bytes": 48475
+        },
+        {
+          "case": "default-disposition",
+          "status": 0,
+          "bytes": 47940
+        },
+        {
+          "case": "manual-disposition",
+          "status": 0,
+          "bytes": 47944
+        },
+        {
+          "case": "program",
+          "status": 0,
+          "bytes": 14476
+        },
+        {
+          "case": "manual-iamf",
+          "status": 0,
+          "bytes": 23723
+        },
+        {
+          "case": "map-iamf",
+          "status": 0,
+          "bytes": 23723
+        },
+        {
+          "case": "submix-missing-group",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "layer-unknown-key",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "input-map-bad-group",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "missing-layer",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "group-reuse-extra-options",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "program-unknown-key",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "invalid-chapter",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "invalid-map-file",
+          "status": 234,
+          "bytes": 0
+        },
+        {
+          "case": "unmatched-input-stream",
+          "status": 234,
+          "bytes": 0
+        }
+      ]
+    },
+    {
+      "gate": "default-parameters",
+      "exit_code": 0,
+      "result": {
+        "chapter_timestamps": [
+          -125000,
+          0,
+          150000,
+          525000,
+          2000000,
+          2000000,
+          2750000,
+          3125000
+        ],
+        "streamcopy_cases": 128,
+        "matched_bytes": 7352
+      }
+    },
+    {
+      "gate": "combined-parameters",
+      "exit_code": 0,
+      "result": {
+        "chapter_timestamps": [
+          -125000,
+          0,
+          150000,
+          525000,
+          2000000,
+          2000000,
+          2750000,
+          3125000
+        ],
+        "streamcopy_cases": 128,
+        "matched_bytes": 7352
+      }
+    },
+    {
+      "gate": "combined-encoder",
+      "exit_code": 0,
+      "result": [
+        {
+          "case": "raw",
+          "exit_code": 0,
+          "bytes": [
+            19584
+          ]
+        },
+        {
+          "case": "recording-time",
+          "exit_code": 0,
+          "bytes": [
+            4608
+          ]
+        },
+        {
+          "case": "frame-limit",
+          "exit_code": 0,
+          "bytes": [
+            3456
+          ]
+        },
+        {
+          "case": "delayed-frames",
+          "exit_code": 0,
+          "bytes": [
+            7256,
+            488,
+            904
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0
+          ]
+        },
+        {
+          "case": "vstats",
+          "exit_code": 0,
+          "bytes": [
+            9283,
+            2465
+          ]
+        },
+        {
+          "case": "loopback",
+          "exit_code": 0,
+          "bytes": [
+            7256,
+            97920
+          ]
+        },
+        {
+          "case": "open-error",
+          "exit_code": 234,
+          "bytes": []
+        },
+        {
+          "case": "stats-open-error",
+          "exit_code": 254,
+          "bytes": []
+        },
+        {
+          "case": "timestamps",
+          "exit_code": 0,
+          "bytes": [
+            10213,
+            903
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            3,
+            8
+          ]
+        },
+        {
+          "case": "expression",
+          "exit_code": 0,
+          "bytes": [
+            11222,
+            906
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            4,
+            8,
+            12,
+            16
+          ]
+        },
+        {
+          "case": "source",
+          "exit_code": 0,
+          "bytes": [
+            16904,
+            910
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        },
+        {
+          "case": "scene-metadata",
+          "exit_code": 0,
+          "bytes": [
+            9283,
+            904
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "gate": "combined-selection",
+      "exit_code": 0,
+      "cases": 18
+    },
+    {
+      "gate": "sensitivity",
+      "exit_code": 0,
+      "result": {
+        "stop_duration": {
+          "mutation": "use absolute stop time as the recording duration",
+          "stock_checked_mutant_bytes": [
+            1152,
+            1152,
+            1920
+          ],
+          "process_exit_codes": [
+            0,
+            0,
+            0
+          ]
+        },
+        "mp3_block_alignment": {
+          "mutation": "invert MP3 selection for block alignment normalization",
+          "fixture_mutant_exit": -6,
+          "fixture_observer_exit": 1
+        }
+      }
+    },
+    {
+      "gate": "registered-caller",
+      "exit_code": 0,
+      "registered": 41,
+      "referenced": 41,
+      "missing": [],
+      "unexpected": []
+    }
+  ],
+  "upstream_routines": {
+    "total": 50,
+    "checked_in_package": 41,
+    "checked_in_stream_selection": [
+      "map_auto_video",
+      "map_auto_audio",
+      "map_auto_subtitle",
+      "map_auto_data",
+      "map_manual",
+      "create_streams"
+    ],
+    "checked_in_mux_queue_plan": [
+      "setup_sync_queues"
+    ],
+    "native_object_name_callbacks": [
+      "output_stream_item_name",
+      "output_file_item_name"
+    ]
+  }
+}

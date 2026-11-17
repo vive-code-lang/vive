@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c
+places: word
+arithmetic wrapping
+
+extern c filters_match_filter_scripts state = vmo_filters_match_filter_scripts
+extern c filters_has_ost_ist state -> value = vmo_filters_has_ost_ist
+extern c filters_has_filters_script state -> value = vmo_filters_has_filters_script
+extern c filters_has_filters state -> value = vmo_filters_has_filters
+extern c filters_log_was_specified_for_a_stream_fed_from state = vmo_filters_log_was_specified_for_a_stream_fed_from
+extern c filters_log_both_filter_and_filter_script_set state = vmo_filters_log_both_filter_and_filter_script_set
+extern c filters_read_file_to_string state = vmo_filters_read_file_to_string
+extern c filters_strdup state = vmo_filters_strdup
+extern c filters_strdup_2 state = vmo_filters_strdup_2
+extern c filters_has_dst_value state -> value = vmo_filters_has_dst_value
+extern c audio_ms_from_ost state = vmo_audio_ms_from_ost
+extern c audio_has_ost_enc state -> value = vmo_audio_has_ost_enc
+extern c audio_match_audio_channels state = vmo_audio_match_audio_channels
+extern c audio_has_channels state -> value = vmo_audio_has_channels
+extern c audio_set_audio_enc_ch_layout_order state = vmo_audio_set_audio_enc_ch_layout_order
+extern c audio_match_audio_ch_layouts state = vmo_audio_match_audio_ch_layouts
+extern c audio_has_layout state -> value = vmo_audio_has_layout
+extern c audio_read_channel_layout_from_string state -> value = vmo_audio_read_channel_layout_from_string
+extern c audio_log_unknown_channel_layout state = vmo_audio_log_unknown_channel_layout
+extern c audio_match_sample_fmts state = vmo_audio_match_sample_fmts
+extern c audio_has_sample_fmt state -> value = vmo_audio_has_sample_fmt
+extern c audio_read_get_sample_fmt state -> value = vmo_audio_read_get_sample_fmt
+extern c audio_log_invalid_sample_format state = vmo_audio_log_invalid_sample_format
+extern c audio_match_audio_sample_rate state = vmo_audio_match_audio_sample_rate
+extern c sub_set_st state = vmo_sub_set_st
+extern c sub_has_ost_enc state -> value = vmo_sub_has_ost_enc
+extern c sub_avcodec_descriptor_get state = vmo_sub_avcodec_descriptor_get
+extern c sub_has_frame_size state -> value = vmo_sub_has_frame_size
+extern c sub_parse_video_size state = vmo_sub_parse_video_size
+extern c sub_read_ret state -> value = vmo_sub_read_ret
+extern c sub_log_invalid_frame_size state = vmo_sub_log_invalid_frame_size
+extern c sub_has_input_descriptor state -> value = vmo_sub_has_input_descriptor
+extern c sub_set_input_props state = vmo_sub_set_input_props
+extern c sub_has_output_descriptor state -> value = vmo_sub_has_output_descriptor
+extern c sub_set_output_props state = vmo_sub_set_output_props
+extern c sub_has_input_props state -> value = vmo_sub_has_input_props
+extern c sub_has_output_props state -> value = vmo_sub_has_output_props
+extern c sub_read_input_props state -> value = vmo_sub_read_input_props
+extern c sub_read_output_props state -> value = vmo_sub_read_output_props
+extern c sub_log_subtitle_encoding_currently_only_possible_from_text state = vmo_sub_log_subtitle_encoding_currently_only_possible_from_text
+extern c bind_snprintf state = vmo_bind_snprintf
+extern c bind_read_ost_type state -> value = vmo_bind_read_ost_type
+extern c bind_has_keep_pix_fmt state -> value = vmo_bind_has_keep_pix_fmt
+extern c bind_query_supported_formats state = vmo_bind_query_supported_formats
+extern c bind_read_ret state -> value = vmo_bind_read_ret
+extern c bind_has_ms_force_fps state -> value = vmo_bind_has_ms_force_fps
+extern c bind_query_supported_formats_2 state = vmo_bind_query_supported_formats_2
+extern c bind_query_supported_formats_3 state = vmo_bind_query_supported_formats_3
+extern c bind_query_supported_formats_4 state = vmo_bind_query_supported_formats_4
+extern c bind_query_supported_formats_5 state = vmo_bind_query_supported_formats_5
+extern c bind_query_supported_formats_6 state = vmo_bind_query_supported_formats_6
+extern c bind_query_supported_formats_7 state = vmo_bind_query_supported_formats_7
+extern c bind_query_supported_formats_8 state = vmo_bind_query_supported_formats_8
+extern c bind_has_threads_manual state -> value = vmo_bind_has_threads_manual
+extern c bind_opt_get_int_threads state = vmo_bind_opt_get_int_threads
+extern c bind_ost_get_filters state = vmo_bind_ost_get_filters
+extern c bind_has_ofilter state -> value = vmo_bind_has_ofilter
+extern c bind_assert0 state = vmo_bind_assert0
+extern c bind_fg_create_simple state = vmo_bind_fg_create_simple
+extern c bind_set_ost_filter state = vmo_bind_set_ost_filter
+extern c bind_sch_enc state = vmo_bind_sch_enc
+extern c copy_ms_from_ost state = vmo_copy_ms_from_ost
+extern c copy_has_filters_script state -> value = vmo_copy_has_filters_script
+extern c copy_has_filters state -> value = vmo_copy_has_filters
+extern c copy_log_was_specified_but_codec_copy_was_selected state = vmo_copy_log_was_specified_but_codec_copy_was_selected
+extern c copy_avcodec_alloc_context3 state = vmo_copy_avcodec_alloc_context3
+extern c copy_has_codec_ctx state -> value = vmo_copy_has_codec_ctx
+extern c copy_avcodec_parameters_to_context state = vmo_copy_avcodec_parameters_to_context
+extern c copy_read_ret state -> value = vmo_copy_read_ret
+extern c copy_opt_set_dict state = vmo_copy_opt_set_dict
+extern c copy_log_error_setting_up_codec_context_options state = vmo_copy_log_error_setting_up_codec_context_options
+extern c copy_avcodec_parameters_from_context state = vmo_copy_avcodec_parameters_from_context
+extern c copy_log_error_getting_reference_codec_parameters state = vmo_copy_log_error_getting_reference_codec_parameters
+extern c copy_has_codec_tag state -> value = vmo_copy_has_codec_tag
+extern c copy_init_ct state = vmo_copy_init_ct
+extern c copy_has_ct state -> value = vmo_copy_has_ct
+extern c copy_read_codec_get_id state -> value = vmo_copy_read_codec_get_id
+extern c copy_read_par_codec_id state -> value = vmo_copy_read_par_codec_id
+extern c copy_codec_get_tag2 state -> value = vmo_copy_codec_get_tag2
+extern c copy_set_codec_tag state = vmo_copy_set_codec_tag
+extern c copy_set_par_codec_tag state = vmo_copy_set_par_codec_tag
+extern c copy_has_fr_num state -> value = vmo_copy_has_fr_num
+extern c copy_set_fr state = vmo_copy_set_fr
+extern c copy_set_ost_st_avg_frame_rate state = vmo_copy_set_ost_st_avg_frame_rate
+extern c copy_set_ost_st_avg_frame_rate_2 state = vmo_copy_set_ost_st_avg_frame_rate_2
+extern c copy_ost_st_time_base_num_at_most_0 state -> value = vmo_copy_ost_st_time_base_num_at_most_0
+extern c copy_ost_st_time_base_den_at_most_0 state -> value = vmo_copy_ost_st_time_base_den_at_most_0
+extern c copy_inv_q state = vmo_copy_inv_q
+extern c copy_add_q state = vmo_copy_add_q
+extern c copy_has_ms_copy_prior_start state -> value = vmo_copy_has_ms_copy_prior_start
+extern c copy_read_mux_of_start_time state -> value = vmo_copy_read_mux_of_start_time
+extern c copy_set_ms_ts_copy_start_0 state = vmo_copy_set_ms_ts_copy_start_0
+extern c copy_set_ms_ts_copy_start_mux_of_start_time state = vmo_copy_set_ms_ts_copy_start_mux_of_start_time
+extern c copy_has_copy_ts state -> value = vmo_copy_has_copy_ts
+extern c copy_read_ifile_start_time state -> value = vmo_copy_read_ifile_start_time
+extern c copy_ffmax state = vmo_copy_ffmax
+extern c copy_init_i state = vmo_copy_init_i
+extern c copy_i_below_ist_st_codecpar_nb_coded_side_data state -> value = vmo_copy_i_below_ist_st_codecpar_nb_coded_side_data
+extern c copy_packet_side_data_new state = vmo_copy_packet_side_data_new
+extern c copy_has_sd_dst state -> value = vmo_copy_has_sd_dst
+extern c copy_averror state = vmo_copy_averror
+extern c copy_memcpy state = vmo_copy_memcpy
+extern c copy_advance_i state = vmo_copy_advance_i
+extern c copy_read_par_codec_type state -> value = vmo_copy_read_par_codec_type
+extern c copy_read_par_block_align state -> value = vmo_copy_read_par_block_align
+extern c copy_set_par_block_align state = vmo_copy_set_par_block_align
+extern c copy_has_ost_frame_aspect_ratio_num state -> value = vmo_copy_has_ost_frame_aspect_ratio_num
+extern c copy_mul_q state = vmo_copy_mul_q
+extern c copy_has_ist_st_sample_aspect_ratio_num state -> value = vmo_copy_has_ist_st_sample_aspect_ratio_num
+extern c copy_set_sar state = vmo_copy_set_sar
+extern c copy_set_sar_2 state = vmo_copy_set_sar_2
+extern c copy_set_ost_st_sample_aspect_ratio state = vmo_copy_set_ost_st_sample_aspect_ratio
+extern c copy_avcodec_free_context state = vmo_copy_avcodec_free_context
+
+fn ffmpeg_mo_get_filters state invalid no_memory -> result
+  filters_match_filter_scripts(state)?
+  if !filters_has_ost_ist(state)?
+    if (filters_has_filters_script(state)? || filters_has_filters(state)?)
+      filters_log_was_specified_for_a_stream_fed_from(state)?
+      return invalid
+    return 0
+  if (filters_has_filters_script(state)? && filters_has_filters(state)?)
+    filters_log_both_filter_and_filter_script_set(state)?
+    return invalid
+  if filters_has_filters_script(state)?
+    filters_read_file_to_string(state)?
+  else
+    if filters_has_filters(state)?
+      filters_strdup(state)?
+    else
+      filters_strdup_2(state)?
+  if filters_has_dst_value(state)?
+    selected = 0
+  else
+    selected = no_memory
+  return selected
+
+fn ffmpeg_mo_audio state invalid av_sample_fmt_none -> result
+  audio_ms_from_ost(state)?
+  if audio_has_ost_enc(state)?
+    audio_match_audio_channels(state)?
+    if audio_has_channels(state)?
+      audio_set_audio_enc_ch_layout_order(state)?
+    audio_match_audio_ch_layouts(state)?
+    if (audio_has_layout(state)? && (audio_read_channel_layout_from_string(state)? >> 63))
+      audio_log_unknown_channel_layout(state)?
+      return invalid
+    audio_match_sample_fmts(state)?
+    if (audio_has_sample_fmt(state)? && (audio_read_get_sample_fmt(state)? == av_sample_fmt_none))
+      audio_log_invalid_sample_format(state)?
+      return invalid
+    audio_match_audio_sample_rate(state)?
+  return 0
+
+fn ffmpeg_mo_subtitle state invalid -> result
+  sub_set_st(state)?
+  if sub_has_ost_enc(state)?
+    sub_avcodec_descriptor_get(state)?
+    if sub_has_frame_size(state)?
+      sub_parse_video_size(state)?
+      if (sub_read_ret(state)? >> 63)
+        sub_log_invalid_frame_size(state)?
+        return sub_read_ret(state)?
+    if sub_has_input_descriptor(state)?
+      sub_set_input_props(state)?
+    if sub_has_output_descriptor(state)?
+      sub_set_output_props(state)?
+    if ((sub_has_input_props(state)? && sub_has_output_props(state)?) && (sub_read_input_props(state)? != sub_read_output_props(state)?))
+      sub_log_subtitle_encoding_currently_only_possible_from_text(state)?
+      return invalid
+  return 0
+
+fn ffmpeg_mo_bind_filter state avmedia_type_video -> result
+  bind_snprintf(state)?
+  if (bind_read_ost_type(state)? == avmedia_type_video)
+    if !bind_has_keep_pix_fmt(state)?
+      bind_query_supported_formats(state)?
+      if (bind_read_ret(state)? >> 63)
+        return bind_read_ret(state)?
+    if !bind_has_ms_force_fps(state)?
+      bind_query_supported_formats_2(state)?
+      if (bind_read_ret(state)? >> 63)
+        return bind_read_ret(state)?
+    bind_query_supported_formats_3(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+    bind_query_supported_formats_4(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+    bind_query_supported_formats_5(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+  else
+    bind_query_supported_formats_6(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+    bind_query_supported_formats_7(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+    bind_query_supported_formats_8(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+  if bind_has_threads_manual(state)?
+    bind_opt_get_int_threads(state)?
+    if (bind_read_ret(state)? >> 63)
+      return bind_read_ret(state)?
+  bind_ost_get_filters(state)?
+  if (bind_read_ret(state)? >> 63)
+    return bind_read_ret(state)?
+  if bind_has_ofilter(state)?
+    bind_assert0(state)?
+  else
+    bind_fg_create_simple(state)?
+    if ((bind_read_ret(state)? >> 63) == 0)
+      bind_set_ost_filter(state)?
+  if (bind_read_ret(state)? >> 63)
+    return bind_read_ret(state)?
+  bind_sch_enc(state)?
+  return 0
+
+fn ffmpeg_mo_streamcopy state invalid no_memory no_pts avmedia_type_audio av_codec_id_mp3 av_codec_id_ac3 avmedia_type_video -> result
+  copy_ms_from_ost(state)?
+  if (copy_has_filters_script(state)? || copy_has_filters(state)?)
+    copy_log_was_specified_but_codec_copy_was_selected(state)?
+    return invalid
+  copy_avcodec_alloc_context3(state)?
+  if !copy_has_codec_ctx(state)?
+    return no_memory
+  copy_avcodec_parameters_to_context(state)?
+  if ((copy_read_ret(state)? >> 63) == 0)
+    copy_opt_set_dict(state)?
+  if (copy_read_ret(state)? >> 63)
+    copy_log_error_setting_up_codec_context_options(state)?
+    goto fail
+  copy_avcodec_parameters_from_context(state)?
+  if (copy_read_ret(state)? >> 63)
+    copy_log_error_getting_reference_codec_parameters(state)?
+    goto fail
+  if !copy_has_codec_tag(state)?
+    copy_init_ct(state)?
+    if ((!copy_has_ct(state)? || (copy_read_codec_get_id(state)? == copy_read_par_codec_id(state)?)) || !copy_codec_get_tag2(state)?)
+      copy_set_codec_tag(state)?
+  copy_set_par_codec_tag(state)?
+  if !copy_has_fr_num(state)?
+    copy_set_fr(state)?
+  if copy_has_fr_num(state)?
+    copy_set_ost_st_avg_frame_rate(state)?
+  else
+    copy_set_ost_st_avg_frame_rate_2(state)?
+  if (copy_ost_st_time_base_num_at_most_0(state)? || copy_ost_st_time_base_den_at_most_0(state)?)
+    if copy_has_fr_num(state)?
+      copy_inv_q(state)?
+    else
+      copy_add_q(state)?
+  if !copy_has_ms_copy_prior_start(state)?
+    if (copy_read_mux_of_start_time(state)? == no_pts)
+      copy_set_ms_ts_copy_start_0(state)?
+    else
+      copy_set_ms_ts_copy_start_mux_of_start_time(state)?
+    if (copy_has_copy_ts(state)? && (copy_read_ifile_start_time(state)? != no_pts))
+      copy_ffmax(state)?
+  copy_init_i(state)?
+  while copy_i_below_ist_st_codecpar_nb_coded_side_data(state)?
+    copy_packet_side_data_new(state)?
+    if !copy_has_sd_dst(state)?
+      copy_averror(state)?
+      goto fail
+    copy_memcpy(state)?
+    copy_advance_i(state)?
+  media_type = copy_read_par_codec_type(state)?
+  if media_type == avmedia_type_audio
+    block = copy_read_par_block_align(state)?
+    codec = copy_read_par_codec_id(state)?
+    if (codec == av_codec_id_mp3 && (block == 1 || block == 1152 || block == 576)) || codec == av_codec_id_ac3
+      copy_set_par_block_align(state)?
+    goto after_media_type
+  if media_type == avmedia_type_video
+    if copy_has_ost_frame_aspect_ratio_num(state)?
+      copy_mul_q(state)?
+    else
+      if copy_has_ist_st_sample_aspect_ratio_num(state)?
+        copy_set_sar(state)?
+      else
+        copy_set_sar_2(state)?
+    copy_set_ost_st_sample_aspect_ratio(state)?
+    goto after_media_type
+  after_media_type:
+  fail:
+  copy_avcodec_free_context(state)?
+  return copy_read_ret(state)?

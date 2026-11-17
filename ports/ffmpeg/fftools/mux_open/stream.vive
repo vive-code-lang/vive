@@ -1,0 +1,393 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c
+places: word
+arithmetic wrapping
+
+extern c ost_allocate_avstream state = vmo_ost_allocate_avstream
+extern c ost_has_st state -> value = vmo_ost_has_st
+extern c ost_mux_stream_alloc state = vmo_ost_mux_stream_alloc
+extern c ost_has_ms state -> value = vmo_ost_has_ms
+extern c ost_has_ist state -> value = vmo_ost_has_ist
+extern c ost_has_ofilter state -> value = vmo_ost_has_ofilter
+extern c ost_grow_array state = vmo_ost_grow_array
+extern c ost_read_ret state -> value = vmo_ost_read_ret
+extern c ost_add_scheduler_stream state = vmo_ost_add_scheduler_stream
+extern c ost_bind_scheduler_stream state = vmo_ost_bind_scheduler_stream
+extern c ost_set_ost state = vmo_ost_set_ost
+extern c ost_has_o_streamid state -> value = vmo_ost_has_o_streamid
+extern c ost_find_stream_id state = vmo_ost_find_stream_id
+extern c ost_has_e state -> value = vmo_ost_has_e
+extern c ost_strtol state = vmo_ost_strtol
+extern c ost_e_value_at state -> value = vmo_ost_e_value_at
+extern c ost_has_p_value state -> value = vmo_ost_has_p_value
+extern c ost_log_invalid_stream_id state = vmo_ost_log_invalid_stream_id
+extern c ost_allocate_parameters state = vmo_ost_allocate_parameters
+extern c ost_has_ms_par_in state -> value = vmo_ost_has_ms_par_in
+extern c ost_choose_encoder state = vmo_ost_choose_encoder
+extern c ost_log_error_selecting_an_encoder state = vmo_ost_log_error_selecting_an_encoder
+extern c ost_has_enc state -> value = vmo_ost_has_enc
+extern c ost_sch_add_enc state = vmo_ost_sch_add_enc
+extern c ost_allocate_encoder state = vmo_ost_allocate_encoder
+extern c ost_strlcat_value state = vmo_ost_strlcat_value
+extern c ost_log_streamcopy_requested_for_output_stream_fed state = vmo_ost_log_streamcopy_requested_for_output_stream_fed
+extern c ost_strlcat_copy state = vmo_ost_strlcat_copy
+extern c ost_log_created_stream_from state = vmo_ost_log_created_stream_from
+extern c ost_log_input_stream state = vmo_ost_log_input_stream
+extern c ost_log_complex_filtergraph state = vmo_ost_log_complex_filtergraph
+extern c ost_read_type state -> value = vmo_ost_read_type
+extern c ost_log_attached_file state = vmo_ost_log_attached_file
+extern c ost_assert0 state = vmo_ost_assert0
+extern c ost_allocate_packet state = vmo_ost_allocate_packet
+extern c ost_has_ms_pkt state -> value = vmo_ost_has_ms_pkt
+extern c ost_has_ost_enc state -> value = vmo_ost_has_ost_enc
+extern c ost_filter_codec_opts state = vmo_ost_filter_codec_opts
+extern c ost_match_presets state = vmo_ost_match_presets
+extern c ost_has_preset state -> value = vmo_ost_has_preset
+extern c ost_get_preset_file_2 state -> value = vmo_ost_get_preset_file_2
+extern c ost_bprint_init state = vmo_ost_bprint_init
+extern c ost_read_preset_line state = vmo_ost_read_preset_line
+extern c ost_has_buf state -> value = vmo_ost_has_buf
+extern c ost_averror state = vmo_ost_averror
+extern c ost_buf_at state -> value = vmo_ost_buf_at
+extern c ost_read_buf_at state -> value = vmo_ost_read_buf_at
+extern c ost_has_s_eof_reached state -> value = vmo_ost_has_s_eof_reached
+extern c ost_strchr state -> value = vmo_ost_strchr
+extern c ost_log_invalid_line_found_in_the_preset_file state = vmo_ost_log_invalid_line_found_in_the_preset_file
+extern c ost_set_advance_arg_value state = vmo_ost_set_advance_arg_value
+extern c ost_bprint_finalize state = vmo_ost_bprint_finalize
+extern c ost_has_ret state -> value = vmo_ost_has_ret
+extern c ost_log_preset_specified_but_could_not_be_opened state = vmo_ost_log_preset_specified_but_could_not_be_opened
+extern c ost_match_enc_stats_pre state = vmo_ost_match_enc_stats_pre
+extern c ost_has_enc_stats_pre state -> value = vmo_ost_has_enc_stats_pre
+extern c ost_initialize_statistics state = vmo_ost_initialize_statistics
+extern c ost_match_enc_stats_post state = vmo_ost_match_enc_stats_post
+extern c ost_has_enc_stats_post state -> value = vmo_ost_has_enc_stats_post
+extern c ost_initialize_statistics_2 state = vmo_ost_initialize_statistics_2
+extern c ost_match_mux_stats state = vmo_ost_match_mux_stats
+extern c ost_has_mux_stats state -> value = vmo_ost_has_mux_stats
+extern c ost_initialize_statistics_3 state = vmo_ost_initialize_statistics_3
+extern c ost_match_enc_time_bases state = vmo_ost_match_enc_time_bases
+extern c ost_has_enc_time_base state -> value = vmo_ost_has_enc_time_base
+extern c ost_log_enc_time_base_not_supported_for_subtitles_ignoring state = vmo_ost_log_enc_time_base_not_supported_for_subtitles_ignoring
+extern c ost_strcmp_demux state -> value = vmo_ost_strcmp_demux
+extern c ost_set_q state = vmo_ost_set_q
+extern c ost_strcmp_filter state -> value = vmo_ost_strcmp_filter
+extern c ost_set_q_2 state = vmo_ost_set_q_2
+extern c ost_parse_ratio state = vmo_ost_parse_ratio
+extern c ost_q_den_at_most_0 state -> value = vmo_ost_q_den_at_most_0
+extern c ost_log_invalid_time_base state = vmo_ost_log_invalid_time_base
+extern c ost_set_ret_ret state = vmo_ost_set_ret_ret
+extern c ost_set_ret_averror state = vmo_ost_set_ret_averror
+extern c ost_read_q_num state -> value = vmo_ost_read_q_num
+extern c ost_log_enc_time_base_1_is_deprecated state = vmo_ost_log_enc_time_base_1_is_deprecated
+extern c ost_set_enc_tb state = vmo_ost_set_enc_tb
+extern c ost_apply_encoder_options state = vmo_ost_apply_encoder_options
+extern c ost_log_error_applying_encoder_options state = vmo_ost_log_error_applying_encoder_options
+extern c ost_check_avoptions state = vmo_ost_check_avoptions
+extern c ost_has_threads_manual state -> value = vmo_ost_has_threads_manual
+extern c ost_set_ost_enc_enc_ctx_thread_count state = vmo_ost_set_ost_enc_enc_ctx_thread_count
+extern c ost_filter_codec_opts_2 state = vmo_ost_filter_codec_opts_2
+extern c ost_has_o_bitexact state -> value = vmo_ost_has_o_bitexact
+extern c ost_set_ost_bitexact state = vmo_ost_set_ost_bitexact
+extern c ost_set_ost_bitexact_2 state = vmo_ost_set_ost_bitexact_2
+extern c ost_set_encoder_id state = vmo_ost_set_encoder_id
+extern c ost_match_time_bases state = vmo_ost_match_time_bases
+extern c ost_has_time_base state -> value = vmo_ost_has_time_base
+extern c ost_read_parse_ratio state -> value = vmo_ost_read_parse_ratio
+extern c ost_q_num_at_most_0 state -> value = vmo_ost_q_num_at_most_0
+extern c ost_q_den_at_most_0_2 state -> value = vmo_ost_q_den_at_most_0_2
+extern c ost_log_invalid_time_base_2 state = vmo_ost_log_invalid_time_base_2
+extern c ost_set_st_time_base state = vmo_ost_set_st_time_base
+extern c ost_set_ms_max_frames state = vmo_ost_set_ms_max_frames
+extern c ost_init_i state = vmo_ost_init_i
+extern c ost_i_below_o_max_frames_nb_opt state -> value = vmo_ost_i_below_o_max_frames_nb_opt
+extern c ost_init_p state = vmo_ost_init_p
+extern c ost_has_p_value_2 state -> value = vmo_ost_has_p_value_2
+extern c ost_log_applying_unspecific_frames_to_non_video_streams state = vmo_ost_log_applying_unspecific_frames_to_non_video_streams
+extern c ost_advance_i state = vmo_ost_advance_i
+extern c ost_set_ms_copy_prior_start state = vmo_ost_set_ms_copy_prior_start
+extern c ost_has_bsfs state -> value = vmo_ost_has_bsfs
+extern c ost_has_bsfs_value state -> value = vmo_ost_has_bsfs_value
+extern c ost_parse_bitstream_filters state = vmo_ost_parse_bitstream_filters
+extern c ost_log_error_parsing_bitstream_filter_sequence state = vmo_ost_log_error_parsing_bitstream_filter_sequence
+extern c ost_match_codec_tags state = vmo_ost_match_codec_tags
+extern c ost_has_codec_tag state -> value = vmo_ost_has_codec_tag
+extern c ost_strtol_2 state = vmo_ost_strtol_2
+extern c ost_has_next_value state -> value = vmo_ost_has_next_value
+extern c ost_memcpy state = vmo_ost_memcpy
+extern c ost_set_ost_st_codecpar_codec_tag state = vmo_ost_set_ost_st_codecpar_codec_tag
+extern c ost_set_ost_enc_enc_ctx_codec_tag state = vmo_ost_set_ost_enc_enc_ctx_codec_tag
+extern c ost_match_qscale state = vmo_ost_match_qscale
+extern c ost_qscale_at_least_0 state -> value = vmo_ost_qscale_at_least_0
+extern c ost_apply_quality_scale state = vmo_ost_apply_quality_scale
+extern c ost_read_ms_sch_idx state -> value = vmo_ost_read_ms_sch_idx
+extern c ost_match_max_muxing_queue_size state = vmo_ost_match_max_muxing_queue_size
+extern c ost_match_bits_per_raw_sample state = vmo_ost_match_bits_per_raw_sample
+extern c ost_oc_oformat_flags_has_avfmt_globalheader state -> value = vmo_ost_oc_oformat_flags_has_avfmt_globalheader
+extern c ost_set_ost_enc_enc_ctx_flags state = vmo_ost_set_ost_enc_enc_ctx_flags
+extern c ost_match_copy_initial_nonkeyframes state = vmo_ost_match_copy_initial_nonkeyframes
+extern c ost_new_stream_video state = vmo_ost_new_stream_video
+extern c ost_new_stream_audio state = vmo_ost_new_stream_audio
+extern c ost_new_stream_subtitle state = vmo_ost_new_stream_subtitle
+extern c ost_ost_bind_filter state = vmo_ost_ost_bind_filter
+extern c ost_has_ost_ist state -> value = vmo_ost_has_ost_ist
+extern c ost_ist_use state = vmo_ost_ist_use
+extern c ost_log_error_binding_an_input_stream state = vmo_ost_log_error_binding_an_input_stream
+extern c ost_set_ms_sch_idx_src state = vmo_ost_set_ms_sch_idx_src
+extern c ost_sch_connect state = vmo_ost_sch_connect
+extern c ost_sch_enc state = vmo_ost_sch_enc
+extern c ost_read_src_type state -> value = vmo_ost_read_src_type
+extern c ost_sch_connect_2 state = vmo_ost_sch_connect_2
+extern c ost_assert0_2 state = vmo_ost_assert0_2
+extern c ost_streamcopy_init state = vmo_ost_streamcopy_init
+extern c ost_ost_ist_st_duration_above_0 state -> value = vmo_ost_ost_ist_st_duration_above_0
+extern c ost_set_ms_stream_duration state = vmo_ost_set_ms_stream_duration
+extern c ost_has_post state -> value = vmo_ost_has_post
+extern c ost_set_post_value state = vmo_ost_set_post_value
+extern c ost_set_ret state = vmo_ost_set_ret
+extern c ost_dict_free state = vmo_ost_dict_free
+extern c encid_set_encoder_string_len state = vmo_encid_set_encoder_string_len
+extern c encid_has_encoder_string state -> value = vmo_encid_has_encoder_string
+extern c encid_has_ost_file_bitexact state -> value = vmo_encid_has_ost_file_bitexact
+extern c encid_has_ost_bitexact state -> value = vmo_encid_has_ost_bitexact
+extern c encid_strlcpy_value state = vmo_encid_strlcpy_value
+extern c encid_strlcpy_lavc state = vmo_encid_strlcpy_lavc
+extern c encid_strlcat state = vmo_encid_strlcat
+
+fn ffmpeg_mo_add_stream state no_memory invalid avmedia_type_attachment avmedia_type_video avmedia_type_audio avmedia_type_subtitle sch_node_type_none -> result
+  ost_allocate_avstream(state)?
+  if !ost_has_st(state)?
+    return no_memory
+  ost_mux_stream_alloc(state)?
+  if !ost_has_ms(state)?
+    return no_memory
+  if (ost_has_ist(state)? || ost_has_ofilter(state)?)
+    ost_grow_array(state)?
+    if (ost_read_ret(state)? >> 63)
+      return ost_read_ret(state)?
+    ost_add_scheduler_stream(state)?
+    if (ost_read_ret(state)? >> 63)
+      return ost_read_ret(state)?
+    ost_bind_scheduler_stream(state)?
+  ost_set_ost(state)?
+  if ost_has_o_streamid(state)?
+    ost_find_stream_id(state)?
+    if ost_has_e(state)?
+      ost_strtol(state)?
+      if (!ost_e_value_at(state)? || ost_has_p_value(state)?)
+        ost_log_invalid_stream_id(state)?
+        return invalid
+  ost_allocate_parameters(state)?
+  if !ost_has_ms_par_in(state)?
+    return no_memory
+  ost_choose_encoder(state)?
+  if (ost_read_ret(state)? >> 63)
+    ost_log_error_selecting_an_encoder(state)?
+    return ost_read_ret(state)?
+  if ost_has_enc(state)?
+    ost_sch_add_enc(state)?
+    if (ost_read_ret(state)? >> 63)
+      return ost_read_ret(state)?
+    ost_allocate_encoder(state)?
+    if (ost_read_ret(state)? >> 63)
+      return ost_read_ret(state)?
+    ost_strlcat_value(state)?
+  else
+    if ost_has_ofilter(state)?
+      ost_log_streamcopy_requested_for_output_stream_fed(state)?
+      return invalid
+    ost_strlcat_copy(state)?
+  ost_log_created_stream_from(state)?
+  if ost_has_ist(state)?
+    ost_log_input_stream(state)?
+  else
+    if ost_has_ofilter(state)?
+      ost_log_complex_filtergraph(state)?
+    else
+      if (ost_read_type(state)? == avmedia_type_attachment)
+        ost_log_attached_file(state)?
+      else
+        ost_assert0(state)?
+  ost_allocate_packet(state)?
+  if !ost_has_ms_pkt(state)?
+    return no_memory
+  if ost_has_ost_enc(state)?
+    ost_filter_codec_opts(state)?
+    if (ost_read_ret(state)? >> 63)
+      goto fail
+    ost_match_presets(state)?
+    if (ost_has_preset(state)? && !ost_get_preset_file_2(state)?)
+      ost_bprint_init(state)?
+      while 1
+        ost_read_preset_line(state)?
+        if !ost_has_buf(state)?
+          ost_averror(state)?
+          break
+        if (!ost_buf_at(state)? || (ost_read_buf_at(state)? == 35))
+          if (!ost_has_s_eof_reached(state)?) == 0
+            break
+          continue
+        if !ost_strchr(state)?
+          ost_log_invalid_line_found_in_the_preset_file(state)?
+          break
+        ost_set_advance_arg_value(state)?
+        if (!ost_has_s_eof_reached(state)?) == 0
+          break
+      ost_bprint_finalize(state)?
+    if ost_has_ret(state)?
+      ost_log_preset_specified_but_could_not_be_opened(state)?
+      goto fail
+    ost_match_enc_stats_pre(state)?
+    if (ost_has_enc_stats_pre(state)? && ((ost_read_type(state)? == avmedia_type_video) || (ost_read_type(state)? == avmedia_type_audio)))
+      ost_initialize_statistics(state)?
+      if (ost_read_ret(state)? >> 63)
+        goto fail
+    ost_match_enc_stats_post(state)?
+    if (ost_has_enc_stats_post(state)? && ((ost_read_type(state)? == avmedia_type_video) || (ost_read_type(state)? == avmedia_type_audio)))
+      ost_initialize_statistics_2(state)?
+      if (ost_read_ret(state)? >> 63)
+        goto fail
+    ost_match_mux_stats(state)?
+    if (ost_has_mux_stats(state)? && ((ost_read_type(state)? == avmedia_type_video) || (ost_read_type(state)? == avmedia_type_audio)))
+      ost_initialize_statistics_3(state)?
+      if (ost_read_ret(state)? >> 63)
+        goto fail
+    ost_match_enc_time_bases(state)?
+    if (ost_has_enc_time_base(state)? && (ost_read_type(state)? == avmedia_type_subtitle))
+      ost_log_enc_time_base_not_supported_for_subtitles_ignoring(state)?
+    else
+      if ost_has_enc_time_base(state)?
+        if !ost_strcmp_demux(state)?
+          ost_set_q(state)?
+        else
+          if !ost_strcmp_filter(state)?
+            ost_set_q_2(state)?
+          else
+            ost_parse_ratio(state)?
+            if ((ost_read_ret(state)? >> 63) || ost_q_den_at_most_0(state)?)
+              ost_log_invalid_time_base(state)?
+              if (ost_read_ret(state)? >> 63)
+                ost_set_ret_ret(state)?
+              else
+                ost_set_ret_averror(state)?
+              goto fail
+            if (ost_read_q_num(state)? >> 63)
+              ost_log_enc_time_base_1_is_deprecated(state)?
+        ost_set_enc_tb(state)?
+    ost_apply_encoder_options(state)?
+    if (ost_read_ret(state)? >> 63)
+      ost_log_error_applying_encoder_options(state)?
+      goto fail
+    ost_check_avoptions(state)?
+    if (ost_read_ret(state)? >> 63)
+      goto fail
+    if !ost_has_threads_manual(state)?
+      ost_set_ost_enc_enc_ctx_thread_count(state)?
+  else
+    ost_filter_codec_opts_2(state)?
+    if (ost_read_ret(state)? >> 63)
+      goto fail
+  if ost_has_o_bitexact(state)?
+    ost_set_ost_bitexact(state)?
+  else
+    if ost_has_ost_enc(state)?
+      ost_set_ost_bitexact_2(state)?
+  if ost_has_enc(state)?
+    ost_set_encoder_id(state)?
+    if (ost_read_ret(state)? >> 63)
+      return ost_read_ret(state)?
+  ost_match_time_bases(state)?
+  if ost_has_time_base(state)?
+    if (((ost_read_parse_ratio(state)? >> 63) || ost_q_num_at_most_0(state)?) || ost_q_den_at_most_0_2(state)?)
+      ost_log_invalid_time_base_2(state)?
+      goto fail
+    ost_set_st_time_base(state)?
+  ost_set_ms_max_frames(state)?
+  ost_init_i(state)?
+  while ost_i_below_o_max_frames_nb_opt(state)?
+    ost_init_p(state)?
+    if (!ost_has_p_value_2(state)? && (ost_read_type(state)? != avmedia_type_video))
+      ost_log_applying_unspecific_frames_to_non_video_streams(state)?
+      break
+    ost_advance_i(state)?
+  ost_set_ms_copy_prior_start(state)?
+  if (ost_has_bsfs(state)? && ost_has_bsfs_value(state)?)
+    ost_parse_bitstream_filters(state)?
+    if (ost_read_ret(state)? >> 63)
+      ost_log_error_parsing_bitstream_filter_sequence(state)?
+      goto fail
+  ost_match_codec_tags(state)?
+  if ost_has_codec_tag(state)?
+    ost_strtol_2(state)?
+    if ost_has_next_value(state)?
+      ost_memcpy(state)?
+    ost_set_ost_st_codecpar_codec_tag(state)?
+    if ost_has_ost_enc(state)?
+      ost_set_ost_enc_enc_ctx_codec_tag(state)?
+  ost_match_qscale(state)?
+  if (ost_has_ost_enc(state)? && ost_qscale_at_least_0(state)?)
+    ost_apply_quality_scale(state)?
+  if ((ost_read_ms_sch_idx(state)? >> 63) == 0)
+    ost_match_max_muxing_queue_size(state)?
+  ost_match_bits_per_raw_sample(state)?
+  if (ost_oc_oformat_flags_has_avfmt_globalheader(state)? && ost_has_ost_enc(state)?)
+    ost_set_ost_enc_enc_ctx_flags(state)?
+  ost_match_copy_initial_nonkeyframes(state)?
+  media_type = ost_read_type(state)?
+  if media_type == avmedia_type_video
+    ost_new_stream_video(state)?
+    goto after_media_type
+  if media_type == avmedia_type_audio
+    ost_new_stream_audio(state)?
+    goto after_media_type
+  if media_type == avmedia_type_subtitle
+    ost_new_stream_subtitle(state)?
+    goto after_media_type
+  after_media_type:
+  if (ost_read_ret(state)? >> 63)
+    goto fail
+  if (ost_has_ost_enc(state)? && ((ost_read_type(state)? == avmedia_type_video) || (ost_read_type(state)? == avmedia_type_audio)))
+    ost_ost_bind_filter(state)?
+    if (ost_read_ret(state)? >> 63)
+      goto fail
+  else
+    if ost_has_ost_ist(state)?
+      ost_ist_use(state)?
+      if (ost_read_ret(state)? >> 63)
+        ost_log_error_binding_an_input_stream(state)?
+        goto fail
+      ost_set_ms_sch_idx_src(state)?
+      if ost_has_ost_enc(state)?
+        ost_sch_connect(state)?
+        if (ost_read_ret(state)? >> 63)
+          goto fail
+        ost_sch_enc(state)?
+  if (ost_read_src_type(state)? != sch_node_type_none)
+    ost_sch_connect_2(state)?
+    if (ost_read_ret(state)? >> 63)
+      goto fail
+  else
+    ost_assert0_2(state)?
+  if (ost_has_ost_ist(state)? && !ost_has_ost_enc(state)?)
+    ost_streamcopy_init(state)?
+    if (ost_read_ret(state)? >> 63)
+      goto fail
+  if (ost_has_ost_ist(state)? && ost_ost_ist_st_duration_above_0(state)?)
+    ost_set_ms_stream_duration(state)?
+  if ost_has_post(state)?
+    ost_set_post_value(state)?
+  ost_set_ret(state)?
+  fail:
+  ost_dict_free(state)?
+  return ost_read_ret(state)?
+
+fn ffmpeg_mo_encoder_id state no_memory -> result
+  encid_set_encoder_string_len(state)?
+  if !encid_has_encoder_string(state)?
+    return no_memory
+  if (!encid_has_ost_file_bitexact(state)? && !encid_has_ost_bitexact(state)?)
+    encid_strlcpy_value(state)?
+  else
+    encid_strlcpy_lavc(state)?
+  encid_strlcat(state)?
+  return 0

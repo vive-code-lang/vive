@@ -306,7 +306,7 @@
  
  static int of_add_attachments(Muxer *mux, const OptionsContext *o)
  {
-@@ -1984,126 +1687,9 @@
+@@ -1984,125 +1687,8 @@
  
  static int create_streams(Muxer *mux, const OptionsContext *o)
  {
@@ -435,4 +435,3 @@
 +    return vive_ffmpeg_create_streams((uintptr_t)&job, &status) ? (int)status : AVERROR_BUG;
  }
  
- static int setup_sync_queues(Muxer *mux, AVFormatContext *oc,

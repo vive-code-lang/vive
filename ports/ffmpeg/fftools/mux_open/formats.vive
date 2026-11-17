@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_mux_init.c
+places: word
+arithmetic wrapping
+
+extern c pixfmt_get_pix_fmt state = vmo_pixfmt_get_pix_fmt
+extern c pixfmt_read_fmt state -> value = vmo_pixfmt_read_fmt
+extern c pixfmt_log_unknown_pixel_format_requested state = vmo_pixfmt_log_unknown_pixel_format_requested
+extern c pixfmt_query_supported_formats state = vmo_pixfmt_query_supported_formats
+extern c pixfmt_read_ret state -> value = vmo_pixfmt_read_ret
+extern c pixfmt_has_fmts state -> value = vmo_pixfmt_has_fmts
+extern c pixfmt_pixfmt_in_list state -> value = vmo_pixfmt_pixfmt_in_list
+extern c pixfmt_get_pix_fmt_name state = vmo_pixfmt_get_pix_fmt_name
+extern c pixfmt_strcmp state -> value = vmo_pixfmt_strcmp
+extern c pixfmt_strcmp_le state -> value = vmo_pixfmt_strcmp_le
+extern c pixfmt_strcmp_be state -> value = vmo_pixfmt_strcmp_be
+extern c pixfmt_snprintf state = vmo_pixfmt_snprintf
+extern c pixfmt_read_fmt_other state -> value = vmo_pixfmt_read_fmt_other
+extern c pixfmt_pixfmt_in_list_2 state -> value = vmo_pixfmt_pixfmt_in_list_2
+extern c pixfmt_log_mapping_pixel_format state = vmo_pixfmt_log_mapping_pixel_format
+extern c pixfmt_choose_pixel_fmt state = vmo_pixfmt_choose_pixel_fmt
+
+fn ffmpeg_mo_parse_pixel_format state av_pix_fmt_none -> result
+  pixfmt_get_pix_fmt(state)?
+  if (pixfmt_read_fmt(state)? == av_pix_fmt_none)
+    pixfmt_log_unknown_pixel_format_requested(state)?
+    return av_pix_fmt_none
+  pixfmt_query_supported_formats(state)?
+  if (pixfmt_read_ret(state)? >> 63)
+    return av_pix_fmt_none
+  if (pixfmt_has_fmts(state)? && !pixfmt_pixfmt_in_list(state)?)
+    pixfmt_get_pix_fmt_name(state)?
+    if (pixfmt_strcmp(state)? && (!pixfmt_strcmp_le(state)? || !pixfmt_strcmp_be(state)?))
+      pixfmt_snprintf(state)?
+      if ((pixfmt_read_fmt_other(state)? != av_pix_fmt_none) && pixfmt_pixfmt_in_list_2(state)?)
+        pixfmt_log_mapping_pixel_format(state)?
+  if (pixfmt_has_fmts(state)? && !pixfmt_pixfmt_in_list(state)?)
+    pixfmt_choose_pixel_fmt(state)?
+  return pixfmt_read_fmt(state)?
