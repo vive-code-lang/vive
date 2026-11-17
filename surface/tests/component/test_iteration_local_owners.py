@@ -78,8 +78,10 @@ class IterationLocalOwners(unittest.TestCase):
             with self.subTest(case=kind),self.assertRaises(Diagnostic) as caught:
                 with self.checked(sources.negative_source(kind)):
                     pass
-            self.assertIn(caught.exception.code,('S_RESOURCE','S_SCOPE','S_OPERATION',
-                          'S_TYPE','S_UNSUPPORTED','S_VISIBILITY','S_SIGNATURE','S_INFERENCE'),str(caught.exception))
+            categories = (('S_LIBRARY',) if kind == 'value-mode' else
+                          ('S_RESOURCE','S_SCOPE','S_OPERATION','S_TYPE','S_UNSUPPORTED',
+                           'S_VISIBILITY','S_SIGNATURE','S_INFERENCE'))
+            self.assertIn(caught.exception.code,categories,str(caught.exception))
             # A broken fixture/parser refusal must not count as semantic rejection.
             self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
