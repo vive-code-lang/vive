@@ -603,17 +603,17 @@
     "continue_after_checkpoint": true,
     "status": "Private numeric templates, actual edited snapshots, private package/cache and native/archive reuse qualified at separate pins. Continue arithmetic guards and whole-task development.",
     "current_Core": {
-      "source_revision": "1cd60a03f8f2c80027c01a7afa76aa401e311ec4",
+      "source_revision": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b",
       "build_exit": 0,
-      "build_seconds": 281.1285628300393,
+      "build_seconds": 356.79641776002245,
       "affected_checks": {
-        "ambient_integer_rounding": 0,
-        "grouped_predicates": 0,
+        "ambient_checked_conversion": 0,
+        "grouped_signed_exponent": 0,
         "Surface_methods": 16,
         "Surface_exit": 0,
-        "Surface_seconds": 2.552
+        "Surface_seconds": 1.757
       },
-      "scope": "Merged canonical b824 integer rounding; local Linux/GCC finite checks only. Historical standalone full2906 pin remains9d626."
+      "scope": "Merged e659 unsigned32 conversion and6676 signed exponents. Local Linux/GCC finite checks; full2906 stays9d626."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -1609,7 +1609,7 @@
         "archive_sha256": "7428dbc7366602a5947162405c88207c617f8d2458a554b1f3b51b543d7b51f5",
         "source_restored": true,
         "retired_allocated_bytes": 1175552,
-        "retention": "pending364"
+        "retention": "docs/research/results/private-template-native-archive-linux-20261117.json"
       }
     },
     "private_numeric_template_editor": {

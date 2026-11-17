@@ -52,9 +52,10 @@ release/O3 profile, with O2 observer hosts; no native dev-profile result follows
 
 Provider source is restored exactly. Four hosts, two shared libraries, the
 archive and two owned caches are retired and absent: 1168921 logical/1175552
-allocated bytes. Raw plan/report/C/source receipts are saved under
-`/tmp/vive-private-template-native-archive-first-20261117`; release retention is
-pending. Source/cache qualification above and this native/archive gate remain
+allocated bytes. [Verified release evidence and restore inventory](../../../../../docs/research/results/private-template-native-archive-linux-20261117.json)
+retain the plan, report, C, Source and archive metadata. Consumed binary/archive
+bytes were retired after their final users; saved inspection checks receipts,
+not fresh execution of the original archive. Source/cache qualification above and this native/archive gate remain
 separate pins. Existing Core/Surface semantics and D272/C284 rules are unchanged.
 
 Adversarial cache/archive corruption, new template instantiation from an archive,
