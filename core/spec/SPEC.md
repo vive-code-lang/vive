@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.272 / contract 284.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.273 / contract 285.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `283d2808bda409c3a2c6d9516323dc6dea100801`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2140,6 +2140,20 @@ under the chosen policy. For example, `f64.native_expr [x0 < x1, x0*x1]`
 returns a word and a binary64 value. Strict and native-driver evaluation can
 raise different exception flags on a quiet NaN.
 [Grouped expressions and predicates](../tests/integration/ambient_groups/groups.vive)
+
+Integer-valued native expressions use `lrint(x)` or `llrint(x)` with a
+floating operand. Direct `f32.lrint`, `f64.lrint`, `f32.llrint` and `f64.llrint`
+operations use the native-call policy. `lrint` selects C `long`; `llrint` selects
+C `long long`. Both return the signed native result encoded in a Core word,
+sign-extended where necessary. Their ranges therefore depend on the target C
+integer widths. They observe the active rounding mode. Out-of-range results,
+exceptions and errno follow the native driver and math library; these calls do
+not inherit the checked truncation refusal contract. Formula result typing keeps
+integer results distinct from floating values and normalized predicates; a
+floating arithmetic operand cannot silently accept an integer-valued result.
+The private expression carrier transports integer results as `uint64_t`; the
+public word/status ABI and declaring-module grants are unchanged.
+[Native integer rounding](../tests/integration/ambient_f32/wide.vive)
 
 Core raw declarations and logical-frame headers share the checked
 `Vive.Source.Ambient` operation parser and typed signature. After

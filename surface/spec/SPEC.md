@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.272 / contract 284.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.273 / contract 285.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `283d2808bda409c3a2c6d9516323dc6dea100801`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -6914,6 +6914,13 @@ The GCC region/ambient fixtures and 20 affected Surface methods at fixture
 `5aea28fa3` are finite integration evidence, not a translation/native theorem,
 Clang-region result or performance claim. Preserve S-OWNER-014's separate D266
 qualification. [Core region policy](../../core/spec/SPEC.md#vc-013)
+
+Core private native expressions additionally distinguish integer-valued
+`lrint`/`llrint` results from floating values and predicates. They observe the
+native rounding environment and target C integer widths; they are not checked
+truncation operations. This adds no Surface scalar-0 floating family, implicit
+numeric conversion, provider grant or new public word ABI.
+[Core integer rounding](../../core/spec/SPEC.md#vc-013)
 
 Core separately supports native module selection and private typed assembly
 leaves under declaring-module authority. The Surface compiler supplies no

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.272",
+  "edition": "0.1-draft.273",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 284,
-  "core_reviewed_commit": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
+  "contract_revision": 285,
+  "core_reviewed_commit": "283d2808bda409c3a2c6d9516323dc6dea100801",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -2131,6 +2131,18 @@
           "guard": "__riscv && __riscv_flen >= 64",
           "admission": "frrm mode equals0; separate fsrm rounding and frflags/fsflags accrued-state transport",
           "qualification": "Source reviewed; local x86 GCC fixture does not execute this conditional branch. No RISC-V cross-build/hardware evidence recorded here."
+        },
+        "integer_rounding": {
+          "implementation_commit": "b824039dba2942dc369f847e1bb8d9bed11c7d81",
+          "operations": [
+            "lrint",
+            "llrint"
+          ],
+          "results": "Distinct integer formula kind; target C signed long/long long encoded in Core word, sign-extended as necessary",
+          "policy": "Direct ambient instructions use native-call; nested expressions retain their declared policy; native library controls out-of-range results, flags and errno",
+          "evidence": "core/tests/integration/ambient_f32/check.py",
+          "local_qualification": "At 1cd60a03f8f2c80027c01a7afa76aa401e311ec4 all five tools build exit0/281.128563s; Linux GCC ambient integer rounding, grouped expressions and sixteen affected Source methods each exit0. Original logs retained with artifact group364.",
+          "limits": "Finite Linux/GCC integration; no new full-suite, local ILP32 or cross-target execution, native theorem or Surface floating-family claim"
         }
       }
     },

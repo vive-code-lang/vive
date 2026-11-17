@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
+  "reviewed_commit": "283d2808bda409c3a2c6d9516323dc6dea100801",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2644,5 +2644,5 @@
       "path": "core/std/crc_msb.vive"
     }
   ],
-  "review_reason": "Review closed private numeric template schemes, per-call constraints, guarded closed bodies, metadata, package lexical binders and encoded workers; preserve monomorphic and public ABI authority. Include canonical D271 grouped floating predicates and unsigned conversion source plus focused integration receipts."
+  "review_reason": "Reviewed b824 native integer-result typing, ambient parser and C word rendering; local Linux GCC conversion/grouped checks retained separately"
 }

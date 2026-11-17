@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 273 / contract 285 — typed native integer rounding
+
+VC-013 records integer-valued lrint/llrint expressions and direct native calls.
+C long and long long retain target-dependent ranges and native library behavior;
+checked truncation remains separate. Public word transport, module grants and
+Surface scalar-0 numeric families remain unchanged. Linux/GCC qualification is
+recorded separately from peer platform reports and the earlier full-suite run.
+This edition independently documents reviewed b824 source because the peer
+attachment was unavailable; it does not import or claim the peer patch/checks.
+
 ## Draft 272 / contract 284 — bounded private numeric templates
 
 S-INFER-003 selects explicit private `[T]` numeric-domain schemes with fresh
@@ -4866,3 +4876,5 @@ Interface review at `773f6726cee0a7ff7923ada9784d5373d62e6f17`: Reviewed incomin
 Interface review at `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`: Review designated using finalizer complete Result linearity at 40b77: early Source refusal on either owning arm, explicit transfer and copyable payload controls, unchanged Core IR ABI and phase classifier
 
 Interface review at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`: Review closed private numeric template schemes, per-call constraints, guarded closed bodies, metadata, package lexical binders and encoded workers; preserve monomorphic and public ABI authority. Include canonical D271 grouped floating predicates and unsigned conversion source plus focused integration receipts.
+
+Interface review at `283d2808bda409c3a2c6d9516323dc6dea100801`: Reviewed b824 native integer-result typing, ambient parser and C word rendering; local Linux GCC conversion/grouped checks retained separately
