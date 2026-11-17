@@ -20,24 +20,24 @@
  enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
  enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
  enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
-+enabled libvive_aac_classic && { require libvive_aac_classic vive_aac_ics.h vive_aac_ics_window -lvive_aac_classic
++enabled libvive_aac_classic && { require libvive_aac_classic vive_aac_ics.h vive_aac_ics_table -lvive_aac_classic
 +                                 avcodec_extralibs="$avcodec_extralibs libvive_aac_classic_extralibs"; }
  enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
  enabled libcelt           && require libcelt celt/celt.h celt_decode -lcelt0 &&
                               { check_lib libcelt celt/celt.h celt_decoder_create_custom -lcelt0 ||
 --- a/libavcodec/aac/aacdec.c
 +++ b/libavcodec/aac/aacdec.c
-@@ -760,6 +760,10 @@
-     }
- }
- 
+@@ -766,6 +766,10 @@
+  *
+  * @param type speaker type/position for these channels
+  */
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +#include "vive_aac_pce.h"
 +#include "pce_vive.h"
 +#else
- /**
-  * Decode an array of 4 bit element IDs, optionally interleaved with a
-  * stereo/mono switching bit.
+ static void decode_channel_map(uint8_t layout_map[][3],
+                                enum ChannelPosition type,
+                                GetBitContext *gb, int n)
 @@ -869,6 +873,8 @@
      skip_bits_long(gb, comment_len);
      return tags;
@@ -47,7 +47,7 @@
  
  /**
   * Decode GA "General Audio" specific configuration; reference: table 4.1.
-@@ -1287,10 +1293,19 @@
+@@ -1287,10 +1293,17 @@
      return 0;
  }
  
@@ -60,9 +60,7 @@
  {
      int sfb;
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    int status;
-+    if (vive_read_main_prediction(ac, ics, gb, &status))
-+        return status;
++    return vive_read_main_prediction(ac, ics, gb);
 +#endif
      if (get_bits1(gb)) {
          ics->predictor_reset_group = get_bits(gb, 5);
@@ -81,8 +79,8 @@
      int sfb;
 +
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (vive_read_ltp(ac, ltp, gb, max_sfb))
-+        return;
++    vive_read_ltp(ac, ltp, gb, max_sfb);
++    return;
 +#endif
  
      ltp->lag  = get_bits(gb, 11);
@@ -193,7 +191,7 @@
  /**
   * Decode Mid/Side data; reference: table 4.54.
   *
-@@ -1657,6 +1720,23 @@
+@@ -1657,6 +1720,22 @@
      } else if (ms_present == 2) {
          memset(cpe->ms_mask, 1, max_idx * sizeof(cpe->ms_mask[0]));
      }
@@ -205,15 +203,14 @@
 +
 +static int read_stereo_mode(ChannelElement *cpe, GetBitContext *gb)
 +{
-+    int mode;
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (vive_stereo_mode(cpe, gb, &mode))
-+        return mode;
-+#endif
-+    mode = get_bits(gb, 2);
++    return vive_stereo_mode(cpe, gb);
++#else
++    int mode = get_bits(gb, 2);
 +    if (mode == 1 || mode == 2)
 +        decode_mid_side_stereo(cpe, gb, mode);
 +    return mode;
++#endif
  }
  
  static void decode_gain_control(SingleChannelElement * sce, GetBitContext * gb)
@@ -286,8 +283,8 @@
      const int *sfo = sce->sfo;
      INTFLOAT *sf = sce->AAC_RENAME(sf);
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_dequant)(sce))
-+        return;
++    AAC_RENAME(vive_dequant)(sce);
++    return;
 +#endif
  
      int idx = 0;
@@ -306,8 +303,8 @@
  static void AAC_RENAME(apply_mid_side_stereo)(AACDecContext *ac, ChannelElement *cpe)
  {
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_stereo)(ac, cpe, 0, 0))
-+        return;
++    AAC_RENAME(vive_stereo)(ac, cpe, 0, 0);
++    return;
 +#endif
      const IndividualChannelStream *ics = &cpe->ch[0].ics;
      INTFLOAT *ch0 = cpe->ch[0].AAC_RENAME(coeffs);
@@ -317,8 +314,8 @@
                                                 ChannelElement *cpe, int ms_present)
  {
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_stereo)(ac, cpe, 1, ms_present))
-+        return;
++    AAC_RENAME(vive_stereo)(ac, cpe, 1, ms_present);
++    return;
 +#endif
      const IndividualChannelStream *ics = &cpe->ch[1].ics;
      SingleChannelElement         *sce1 = &cpe->ch[1];
@@ -339,102 +336,32 @@
      UINTFLOAT *coef = coef_param;
  
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_apply_tns)(_coef_param, tns, ics, decode))
-+        return;
++    AAC_RENAME(vive_apply_tns)(_coef_param, tns, ics, decode);
++    return;
 +#endif
      if(!mmm)
          return;
  
-@@ -218,6 +246,10 @@
+@@ -218,6 +246,9 @@
      }
  }
  
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +#include "ltp_dsp_vive.h"
-+#endif
-+
++#else
  /**
   *  Apply windowing and MDCT to obtain the spectral
   *  coefficient from the predicted sample by LTP.
-@@ -231,17 +263,22 @@
-     const INTFLOAT *lwindow_prev = ics->use_kb_window[1] ? AAC_RENAME2(aac_kbd_long_1024) : AAC_RENAME2(sine_1024);
-     const INTFLOAT *swindow_prev = ics->use_kb_window[1] ? AAC_RENAME2(aac_kbd_short_128) : AAC_RENAME2(sine_128);
- 
--    if (ics->window_sequence[0] != LONG_STOP_SEQUENCE) {
--        ac->fdsp->vector_fmul(in, in, lwindow_prev, 1024);
--    } else {
--        memset(in, 0, 448 * sizeof(*in));
--        ac->fdsp->vector_fmul(in + 448, in + 448, swindow_prev, 128);
--    }
--    if (ics->window_sequence[0] != LONG_START_SEQUENCE) {
--        ac->fdsp->vector_fmul_reverse(in + 1024, in + 1024, lwindow, 1024);
--    } else {
--        ac->fdsp->vector_fmul_reverse(in + 1024 + 448, in + 1024 + 448, swindow, 128);
--        memset(in + 1024 + 576, 0, 448 * sizeof(*in));
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (!AAC_RENAME(vive_window_ltp)(ics, in, lwindow_prev, swindow_prev, lwindow, swindow))
-+#endif
-+    {
-+        if (ics->window_sequence[0] != LONG_STOP_SEQUENCE) {
-+            ac->fdsp->vector_fmul(in, in, lwindow_prev, 1024);
-+        } else {
-+            memset(in, 0, 448 * sizeof(*in));
-+            ac->fdsp->vector_fmul(in + 448, in + 448, swindow_prev, 128);
-+        }
-+        if (ics->window_sequence[0] != LONG_START_SEQUENCE) {
-+            ac->fdsp->vector_fmul_reverse(in + 1024, in + 1024, lwindow, 1024);
-+        } else {
-+            ac->fdsp->vector_fmul_reverse(in + 1024 + 448, in + 1024 + 448, swindow, 128);
-+            memset(in + 1024 + 576, 0, 448 * sizeof(*in));
-+        }
-     }
-     ac->mdct_ltp_fn(ac->mdct_ltp, out, in, sizeof(INTFLOAT));
+@@ -318,6 +349,8 @@
+     memcpy(sce->AAC_RENAME(ltp_state) + 2048, saved_ltp,
+            1024 * sizeof(*sce->AAC_RENAME(ltp_state)));
  }
-@@ -260,17 +297,26 @@
-         INTFLOAT *predFreq = ac->AAC_RENAME(buf_mdct);
-         int16_t num_samples = 2048;
- 
--        if (ltp->lag < 1024)
--            num_samples = ltp->lag + 1024;
--        for (i = 0; i < num_samples; i++)
--            predTime[i] = AAC_MUL30(sce->AAC_RENAME(ltp_state)[i + 2048 - ltp->lag], ltp->AAC_RENAME(coef));
--        memset(&predTime[i], 0, (2048 - i) * sizeof(*predTime));
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+        if (!AAC_RENAME(vive_prepare_ltp)(sce, predTime))
-+#endif
-+        {
-+            if (ltp->lag < 1024)
-+                num_samples = ltp->lag + 1024;
-+            for (i = 0; i < num_samples; i++)
-+                predTime[i] = AAC_MUL30(sce->AAC_RENAME(ltp_state)[i + 2048 - ltp->lag], ltp->AAC_RENAME(coef));
-+            memset(&predTime[i], 0, (2048 - i) * sizeof(*predTime));
-+        }
- 
-         AAC_RENAME(windowing_and_mdct_ltp)(ac, predFreq, predTime, &sce->ics);
- 
-         if (sce->tns.present)
-             AAC_RENAME(apply_tns)(predFreq, &sce->tns, &sce->ics, 0);
- 
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+        if (AAC_RENAME(vive_mix_ltp)(sce, predFreq))
-+            return;
-+#endif
-         for (sfb = 0; sfb < FFMIN(sce->ics.max_sfb, MAX_LTP_LONG_SFB); sfb++)
-             if (ltp->used[sfb])
-                 for (i = offsets[sfb]; i < offsets[sfb + 1]; i++)
-@@ -289,6 +335,11 @@
-     const INTFLOAT *lwindow = ics->use_kb_window[0] ? AAC_RENAME2(aac_kbd_long_1024) : AAC_RENAME2(sine_1024);
-     const INTFLOAT *swindow = ics->use_kb_window[0] ? AAC_RENAME2(aac_kbd_short_128) : AAC_RENAME2(sine_128);
-     int i;
 +
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_update_ltp)(ac, sce, lwindow, swindow))
-+        return;
 +#endif
  
-     if (ics->window_sequence[0] == EIGHT_SHORT_SEQUENCE) {
-         memcpy(saved_ltp,       saved, 512 * sizeof(*saved_ltp));
-@@ -616,6 +667,10 @@
+ /**
+  * Conduct IMDCT and windowing.
+@@ -616,6 +649,10 @@
  #endif
  }
  
@@ -445,86 +372,58 @@
  static inline void reset_all_predictors(PredictorState *ps)
  {
      int i;
-@@ -636,6 +691,11 @@
+@@ -636,6 +673,11 @@
  static void AAC_RENAME(apply_prediction)(AACDecContext *ac, SingleChannelElement *sce)
  {
      int sfb, k;
 +
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_main_prediction)(ac, sce))
-+        return;
++    AAC_RENAME(vive_main_prediction)(ac, sce);
++    return;
 +#endif
  
      if (!sce->ics.predictor_initialized) {
          reset_all_predictors(sce->AAC_RENAME(predictor_state));
 --- a/libavcodec/aac/aacdec_fixed_coupling.h
 +++ b/libavcodec/aac/aacdec_fixed_coupling.h
-@@ -33,6 +33,9 @@
+@@ -33,6 +33,10 @@
  #define AVCODEC_AAC_AACDEC_FIXED_COUPLING_H
  
  #include "aacdec.h"
++
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +#include "coupling_dsp_vive.h"
-+#endif
++#else
  
  /**
   * Apply dependent channel coupling (applied before IMDCT).
-@@ -53,6 +56,10 @@
-                "Dependent coupling is not supported together with LTP\n");
-         return;
+@@ -134,4 +138,6 @@
      }
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_bands)(target, cce, index))
-+        return;
-+#endif
-     for (g = 0; g < ics->num_window_groups; g++) {
-         for (i = 0; i < ics->max_sfb; i++, idx++) {
-             if (cce->ch[0].band_type[idx] != ZERO_BT) {
-@@ -113,6 +120,10 @@
-     unsigned int *dest = target->output_fixed;
-     const int len = 1024 << (ac->oc[1].m4ac.sbr == 1);
+ }
  
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_output)(ac, target, cce, index))
-+        return;
 +#endif
-     c = cce_scale_fixed[gain & 7];
-     shift = (gain-1024) >> 3;
-     if (shift < -31) {
++
+ #endif /* AVCODEC_AAC_AACDEC_FIXED_COUPLING_H */
 --- a/libavcodec/aac/aacdec_float_coupling.h
 +++ b/libavcodec/aac/aacdec_float_coupling.h
-@@ -33,6 +33,9 @@
+@@ -33,6 +33,10 @@
  #define AVCODEC_AAC_AACDEC_FLOAT_COUPLING_H
  
  #include "aacdec.h"
++
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +#include "coupling_dsp_vive.h"
-+#endif
++#else
  
  /**
   * Apply dependent channel coupling (applied before IMDCT).
-@@ -53,6 +56,10 @@
-                "Dependent coupling is not supported together with LTP\n");
-         return;
-     }
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_bands)(target, cce, index))
-+        return;
-+#endif
-     for (g = 0; g < ics->num_window_groups; g++) {
-         for (i = 0; i < ics->max_sfb; i++, idx++) {
-             if (cce->ch[0].band_type[idx] != ZERO_BT) {
-@@ -84,6 +91,10 @@
-     float *dest = target->output;
-     const int len = 1024 << (ac->oc[1].m4ac.sbr == 1);
- 
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_output)(ac, target, cce, index))
-+        return;
-+#endif
+@@ -87,4 +91,6 @@
      ac->fdsp->vector_fmac_scalar(dest, src, gain, len);
  }
  
++#endif
++
+ #endif /* AVCODEC_AAC_AACDEC_FLOAT_COUPLING_H */
 --- a/libavcodec/aac/aacdec_latm.h
 +++ b/libavcodec/aac/aacdec_latm.h
 @@ -44,6 +44,16 @@
@@ -572,6 +471,48 @@
  
      if (!latmctx->initialized) {
          if (!avctx->extradata) {
+--- a/libavcodec/aac/aacdec_float.c
++++ b/libavcodec/aac/aacdec_float.c
+@@ -85,4 +85,5 @@
+ 
+ #include "config.h"
++#if !CONFIG_LIBVIVE_AAC_CLASSIC
+ #if ARCH_ARM
+ #include "libavcodec/arm/aac.h"
+@@ -157,4 +158,6 @@
+ #endif
+ 
++#endif /* !CONFIG_LIBVIVE_AAC_CLASSIC */
++
+ #include "aacdec_float_coupling.h"
+ #include "aacdec_float_prediction.h"
+--- a/libavcodec/aac/aacdec_fixed_dequant.h
++++ b/libavcodec/aac/aacdec_fixed_dequant.h
+@@ -35,4 +35,5 @@
+ #include "aacdec_tab.h"
+ 
++#if !CONFIG_LIBVIVE_AAC_CLASSIC
+ static void inline vector_pow43(int *coefs, int len)
+ {
+@@ -48,4 +49,6 @@
+     }
+ }
++
++#endif
+ 
+ /* 2^0, 2^0.25, 2^0.5, 2^0.75 */
+@@ -87,4 +90,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_AAC_CLASSIC
+ static void noise_scale(int *coefs, int scale, int band_energy, int len)
+ {
+@@ -172,3 +176,5 @@
+ }
+ 
++#endif /* !CONFIG_LIBVIVE_AAC_CLASSIC */
++
+ #endif /* AVCODEC_AAC_AACDEC_FIXED_DEQUANT_H */
 --- a/libavcodec/aac/aacdec_proc_template.c
 +++ b/libavcodec/aac/aacdec_proc_template.c
 @@ -36,6 +36,9 @@
@@ -579,124 +520,32 @@
   * @return  Returns a 32-bit pseudorandom integer
   */
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+#include "noise_dsp_vive.h"
-+#endif
++#include "spectral_block_vive.h"
++#else
  static av_always_inline int lcg_random(unsigned previous_val)
  {
      union { unsigned u; int s; } v = { previous_val * 1664525u + 1013904223 };
-@@ -54,6 +57,10 @@
-  *
-  * @return  Returns error status. 0 - OK, !0 - error
-  */
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+#include "spectral_vive.h"
+@@ -433,6 +436,8 @@
+     return 0;
+ }
+ 
 +#endif
 +
- static int AAC_RENAME(decode_spectrum_and_dequant)(AACDecContext *ac,
-                                                    GetBitContext *gb,
-                                                    const Pulse *pulse,
-@@ -87,6 +94,13 @@
-                 }
-             } else if (cbt_m1 == NOISE_BT - 1) {
-                 for (group = 0; group < (AAC_SIGNE)g_len; group++, cfo+=128) {
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+                    int ret = AAC_RENAME(vive_noise_window)(ac, cfo, off_len, sf[idx]);
-+                    if (ret < 0)
-+                        return ret;
-+                    if (ret)
-+                        continue;
-+#endif
-                     INTFLOAT band_energy;
- #if USE_FIXED
-                     for (k = 0; k < off_len; k++) {
-@@ -111,6 +125,11 @@
- #endif /* USE_FIXED */
-                 }
-             } else {
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+                int ret = AAC_RENAME(vive_spectral_band)(ac, gb, cfo, g_len, off_len, cbt_m1, sf[idx]);
-+                if (ret < 0) return ret;
-+                if (ret) continue;
-+#endif
- #if !USE_FIXED
-                 const float *vq = ff_aac_codebook_vector_vals[cbt_m1];
- #endif /* !USE_FIXED */
-@@ -301,6 +320,15 @@
-         coef += g_len << 7;
-     }
- 
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (pulse) {
-+        int ret = AAC_RENAME(vive_apply_pulses)(pulse, sce);
-+        if (ret < 0)
-+            return ret;
-+        if (ret)
-+            pulse = NULL;
-+    }
-+#endif
-     if (pulse) {
-         idx = 0;
-         for (i = 0; i < pulse->num_pulse; i++) {
-@@ -338,8 +366,13 @@
- 
-             if (cbt_m1 < NOISE_BT - 1) {
-                 for (group = 0; group < (int)g_len; group++, cfo+=128) {
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+                    int ret = vive_spectral_dequant(ac, cfo, off_len, sf[idx]);
-+                    if (ret < 0) return ret;
-+#else
-                     vector_pow43(cfo, off_len);
-                     subband_scale(cfo, cfo, sf[idx], 34, off_len, ac->avctx);
-+#endif
-                 }
-             }
-         }
-@@ -354,6 +387,10 @@
-  *
-  * @return  Returns error status. 0 - OK, !0 - error
-  */
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+#include "gain_cce_vive.h"
-+#endif
-+
- static int AAC_RENAME(decode_cce)(AACDecContext *ac, GetBitContext *gb, ChannelElement *che)
+ static av_cold void AAC_RENAME(aac_proc_init)(AACDecProc *aac_proc)
  {
-     int num_gain = 0;
-@@ -363,6 +400,11 @@
-     SingleChannelElement *sce = &che->ch[0];
-     ChannelCoupling     *coup = &che->coup;
- 
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    ret = AAC_RENAME(vive_cce_header)(gb, coup, &num_gain, &sign, &scale);
-+    if (ret < 0)
-+        return ret;
-+#else
-     coup->coupling_point = 2 * get_bits1(gb);
-     coup->num_coupled = get_bits(gb, 3);
-     for (c = 0; c <= coup->num_coupled; c++) {
-@@ -384,10 +426,14 @@
- #else
-     scale = cce_scale[get_bits(gb, 2)];
- #endif
-+#endif
- 
-     if ((ret = ff_aac_decode_ics(ac, sce, gb, 0, 0)))
-         return ret;
- 
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    return AAC_RENAME(vive_coupling_gains)(gb, che, num_gain, sign, scale);
-+#endif
-     for (c = 0; c < num_gain; c++) {
-         int idx  = 0;
-         int cge  = 1;
+ #define SET(member) aac_proc->member = AAC_RENAME(member)
 --- a/libavcodec/aac/aacdec_tab.c
 +++ b/libavcodec/aac/aacdec_tab.c
-@@ -110,6 +110,9 @@
+@@ -110,6 +110,13 @@
  
  VLCElem ff_vlc_scalefactors[352];
  const VLCElem *ff_vlc_spectral[11];
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +unsigned ff_vive_aac_spectral_table_bytes[11];
++static void ff_vive_aac_publish_spectral_extent(unsigned i, const VLCElem *end)
++{
++    ff_vive_aac_spectral_table_bytes[i] = (end - ff_vlc_spectral[i]) * sizeof(*end);
++}
 +#endif
  
  /// Huffman tables for SBR
@@ -706,7 +555,7 @@
                                        TAB_WRAP_SIZE(ff_aac_codebook_vector_idx),
                                        0);
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+        ff_vive_aac_spectral_table_bytes[i] = (state.table - ff_vlc_spectral[i]) * sizeof(*state.table);
++        ff_vive_aac_publish_spectral_extent(i, state.table);
 +#endif
      }
  
@@ -745,13 +594,12 @@
      for (int g = 0; g < ics->num_window_groups; g++) {
          for (int sfb = 0; sfb < ics->max_sfb; sfb++) {
              if (g || sfb)
-@@ -711,6 +718,10 @@
+@@ -711,6 +718,9 @@
      int delta_code_time;
      IndividualChannelStream *ics = &cpe->ch[0].ics;
  
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (vive_usac_complex(us, cpe, gb, num_window_groups, prev_num_window_groups, indep_flag))
-+        return 0;
++    return vive_usac_complex(us, cpe, gb, num_window_groups, prev_num_window_groups, indep_flag);
 +#endif
      if (!get_bits1(gb)) { /* cplx_pred_all */
          for (int g = 0; g < num_window_groups; g++) {
@@ -784,26 +632,3 @@
  
  const uint16_t *const ff_aac_codebook_vector_idx[] = {
      codebook_vector02_idx, codebook_vector02_idx,
---- a/libavutil/float_dsp.c
-+++ b/libavutil/float_dsp.c
-@@ -23,6 +23,9 @@
- #include "attributes.h"
- #include "float_dsp.h"
- #include "mem.h"
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+#include "noise_profile.h"
-+#endif
- 
- static void vector_fmul_c(float *dst, const float *src0, const float *src1,
-                           int len)
-@@ -47,6 +50,10 @@
-     for (i = 0; i < len; i++)
-         dst[i] += src[i] * mul;
- }
-+
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+#include "coupling_fmac_profile.h"
-+#endif
- 
- static void vector_dmac_scalar_c(double *dst, const double *src, double mul,
-                                  int len)
