@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+# Match libavformat's identification checks and its two public change errors.
+# Zero or signed-negative sample rates leave the previous stream rate intact.
+fn ogg_vorbis_ident(packet:bytes, oldCh oldRate:word) -> status:word, ch:word, rate:word, bitrate:word, small:word, large:word
+  let n version channels hz br packed a b frame code:word
+  n = packet.len
+  guard n == 30
+  version = packet.u32le[7]
+  guard version == 0
+  channels = packet[11]
+  hz = packet.u32le[12]
+  br = packet.u32le[20]
+  packed = packet[28]
+  frame = packet[29]
+  a = packed & 15
+  shr(b, packed, 4)
+  code = 0
+  guard oldCh == 0 -> blocks, channel
+  channel:
+  guard oldCh == channels -> blocks, change_ch
+  change_ch:
+  code = 1
+  goto publish
+  blocks:
+  guard a <= b
+  guard 6 <= a
+  guard b <= 13
+  guard frame == 1
+  guard hz == 0 -> retain, signed_rate
+  signed_rate:
+  guard hz < 0x80000000 -> positive, retain
+  retain:
+  hz = oldRate
+  goto publish
+  positive:
+  guard oldRate == 0 -> publish, match_rate
+  match_rate:
+  guard oldRate == hz -> publish, change_rate
+  change_rate:
+  code = 2
+  publish:
+  status = code
+  ch = channels
+  rate = hz
+  bitrate = br
+  shl(small, 1, a)
+  shl(large, 1, b)
+  return
+
+# Header actions: 0 deliver data, 1 identification, 2 comment, 3 setup,
+# 4 ignore an unknown odd type. Pending holds bits for retained headers.
+fn ogg_vorbis_header(page:bytes, size pending initialized:word) -> action:word
+  let n kind bit index mask have need:word
+  n = page.len
+  guard size <= n
+  guard n == 0 -> data, read
+  read:
+  kind = page[0]
+  bit = kind & 1
+  guard bit == 0 -> data, odd
+  odd:
+  guard kind <= 5 -> numbered, ignore
+  ignore:
+  action = 4
+  return
+  numbered:
+  guard 0 < size
+  shr(index, kind, 1)
+  shl(mask, 1, index)
+  have = pending & mask
+  guard have == 0
+  need = mask -% 1
+  have = pending & need
+  guard have == need -> accept, data
+  accept:
+  action = index +% 1
+  return
+  data:
+  guard initialized == 1
+  action = 0
+  return
+
+# The Vorbis comment body contains a vendor length+bytes, an unsigned count,
+# and individual length-prefixed tags. Size/count truncation after a valid
+# vendor stops the list and retains complete tags already published.
+fn ogg_vorbis_comment_trim(header:mutbytes) -> stored:word
+  let n len size at:word
+  n = header.len
+  guard 11 <= n
+  len = header.u32le[7]
+  size = len +% 16
+  size = size & 0xffffffff
+  guard 16 <= size -> bound, keep
+  bound:
+  guard size < n -> shorten, keep
+  shorten:
+  at = size -% 5
+  header.u32le[at] = 0
+  at = size -% 1
+  header[at] = 1
+  stored = size
+  return
+  keep:
+  stored = n
+  return

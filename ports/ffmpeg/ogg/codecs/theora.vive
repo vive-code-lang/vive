@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/bit_reader.vive
+import ../../../../core/std/byte_copy.vive
+import lace_count.vive
+
+# FFmpeg's buffered MSB reader permits padding reads and clamps its cursor
+# to one byte past the logical bitstream. The physical Ogg borrow includes
+# the same AV_INPUT_BUFFER_PADDING_SIZE bytes, even for truncated headers.
+private fn theora_bits(edit src:bytes, edit pos:word, limit:word, edit width:word) -> out:word
+  invoke bits_read(src, pos, width, out) ?
+  select.lt(pos, pos, limit, pos, limit)
+  return
+
+private fn theora_skip(edit pos:word, limit width:word)
+  pos = pos +% width
+  select.lt(pos, pos, limit, pos, limit)
+  return
+
+# Header action 0 is data, 1 identification, 2 metadata/setup, 3 no
+# prior identification and 4 an unknown header. Comments precede the
+# version check in the native registration, so retain their own action.
+fn ogg_theora_header(packet:bytes, size version:word) -> action:word, commentAt:word
+  let offset first:word
+  first = packet[0]
+  offset = 0
+  guard first < 128 -> data, high
+  high:
+  guard first == 128 -> ident, comment
+  comment:
+  guard first == 129 -> comment_size, setup
+  comment_size:
+  select.lt(offset, size, 7, 0, 7)
+  goto require_id
+  setup:
+  guard first == 130 -> require_id, unknown
+  require_id:
+  select.eq(action, version, 0, 3, 2)
+  commentAt = offset
+  return
+  data:
+  action = 0
+  commentAt = 0
+  return
+  ident:
+  action = 1
+  commentAt = 0
+  return
+  unknown:
+  action = 4
+  commentAt = 0
+  return
+
+fn ogg_theora_ident(edit src:bytes, size:word) -> status:word, version:word, width:word, height:word, fpsNum:word, fpsDen:word, sarNum:word, sarDen:word, shift:word, mask:word
+  let pos limit v w h cropW cropH delta rate scale aspectW aspectH gp code m:word
+  guard size <= 0x0fffffbf
+  shl(limit, size, 3)
+  limit = limit +% 8
+  pos = 0
+  invoke theora_skip(pos, limit, 56) ?
+  invoke theora_bits(src, pos, limit, 24, v) ?
+  guard v < 0x030100 -> old, geometry
+  old:
+  status = 1
+  version = v
+  width = 0
+  height = 0
+  fpsNum = 0
+  fpsDen = 0
+  sarNum = 0
+  sarDen = 0
+  shift = 0
+  mask = 0
+  return
+  geometry:
+  invoke theora_bits(src, pos, limit, 16, w) ?
+  invoke theora_bits(src, pos, limit, 16, h) ?
+  shl(w, w, 4)
+  shl(h, h, 4)
+  guard v < 0x030400 -> visible, future
+  future:
+  invoke theora_skip(pos, limit, 100) ?
+  visible:
+  guard v < 0x030200 -> rate_field, crop
+  crop:
+  invoke theora_bits(src, pos, limit, 24, cropW) ?
+  invoke theora_bits(src, pos, limit, 24, cropH) ?
+  invoke theora_skip(pos, limit, 16) ?
+  delta = w -% cropW
+  guard delta < 16 -> crop_h, rate_field
+  crop_h:
+  delta = h -% cropH
+  guard delta < 16 -> use_crop, rate_field
+  use_crop:
+  w = cropW
+  h = cropH
+  rate_field:
+  invoke theora_bits(src, pos, limit, 32, rate) ?
+  invoke theora_bits(src, pos, limit, 32, scale) ?
+  code = 0
+  delta = rate -% 1
+  guard delta < 0x7fffffff -> scale_valid, fallback
+  scale_valid:
+  delta = scale -% 1
+  guard delta < 0x7fffffff -> aspect, fallback
+  fallback:
+  rate = 25
+  scale = 1
+  code = 2
+  aspect:
+  invoke theora_bits(src, pos, limit, 24, aspectW) ?
+  invoke theora_bits(src, pos, limit, 24, aspectH) ?
+  guard v < 0x030200 -> future_flags, color
+  color:
+  invoke theora_skip(pos, limit, 38) ?
+  future_flags:
+  guard v < 0x304000 -> granule, reserved
+  reserved:
+  invoke theora_skip(pos, limit, 2) ?
+  granule:
+  invoke theora_bits(src, pos, limit, 5, gp) ?
+  shl(m, 1, gp)
+  m = m -% 1
+  status = code
+  version = v
+  width = w
+  height = h
+  fpsNum = rate
+  fpsDen = scale
+  sarNum = aspectW
+  sarDen = aspectH
+  shift = gp
+  mask = m
+  return
+
+fn ogg_theora_extra_size(old size:word) -> total:word
+  let n:word
+  guard old <= 0x7fffffbf
+  guard size <= 0x7fffffbf
+  n = old +% size
+  n = n +% 2
+  guard n <= 0x7fffffbf
+  total = n
+  return
+
+fn ogg_theora_extra(dst:mutbytes, old:word, edit packet:bytes) -> written:word
+  let n low at copied:word
+  n = packet.len
+  low = n & 0xffff
+  dst.u16be[old] = low
+  at = old +% 2
+  invoke byte_copy(packet, dst[at,n], copied) ?
+  written = at +% copied
+  return
+
+fn ogg_theora_granule(gp shift mask version:word) -> stamp:word, key:word
+  let intra delta:word
+  guard shift <= 31
+  shr(intra, gp, shift)
+  delta = gp & mask
+  guard version < 0x030201 -> old, current
+  old:
+  intra = intra +% 1
+  current:
+  stamp = intra +% delta
+  select.eq(key, delta, 0, 1, 0)
+  return
+
+private fn theora_sub_sat(a b:word) -> result:word
+  let value signs changed:word
+  value = a -% b
+  signs = a ^ b
+  changed = a ^ value
+  changed = changed & signs
+  guard changed < 0x8000000000000000 -> done, clamp
+  clamp:
+  select.lt(value, a, 0x8000000000000000, 0x7fffffffffffffff, 0x8000000000000000)
+  done:
+  result = value
+  return
+
+# A packet needs a new anchor only at the initial unknown/zero clock. Keep
+# the ordinary packet decision independent of any page buffer or codec data.
+fn ogg_theora_packet(last eos size priorDuration:word) -> active:word, packetDuration:word
+  let need:word
+  need = 0
+  guard eos == 0 -> first, done
+  first:
+  guard last == 0 -> anchor, missing
+  missing:
+  guard last == 0x8000000000000000 -> anchor, done
+  anchor:
+  need = 1
+  done:
+  active = need
+  select.eq(packetDuration, size, 0, priorDuration, 1)
+  return
+
+fn ogg_theora_anchor(edit laces:bytes, edit gp:word, has:word, edit shift mask version start length:word) -> stamp:word, key:word, origin:word, remaining:word
+  let time flag pieces span value:word
+  guard has == 0 -> absent, clock
+  absent:
+  time = 0x8000000000000000
+  flag = 0
+  goto finish
+  clock:
+  invoke ogg_lace_count(laces, pieces) ?
+  span = pieces +% 1
+  invoke ogg_theora_granule(gp, shift, mask, version, time, flag) ?
+  guard time == 0x8000000000000000 -> finish, subtract
+  subtract:
+  invoke theora_sub_sat(time, span, value) ?
+  time = value
+  guard start == 0x8000000000000000 -> known, finish
+  known:
+  guard time == 0x8000000000000000 -> finish, set_start
+  set_start:
+  start = time
+  value = length -% 1
+  guard value < 0x7fffffffffffffff -> adjust, finish
+  adjust:
+  drop(value)
+  invoke theora_sub_sat(length, start, value) ?
+  length = value
+  finish:
+  stamp = time
+  key = flag
+  origin = start
+  remaining = length
+  return

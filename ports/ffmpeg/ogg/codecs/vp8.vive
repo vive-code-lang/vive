@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../lacing.vive
+import tag.vive
+
+# Action 0 is data, 1 the identification header and 2 a Vorbis comment.
+# The remaining actions carry the pinned reader's diagnostics.
+fn ogg_vp8_header(packet:bytes) -> action:word, width:word, height:word, sarNum:word, sarDen:word, rateNum:word, rateDen:word
+  let n first kind version status w h a b r d:word
+  status = 0
+  w = 0
+  h = 0
+  a = 0
+  b = 0
+  r = 0
+  d = 0
+  n = packet.len
+  guard n < 7 -> finish, magic
+  magic:
+  first = packet[0]
+  guard first == 0x4f -> header, finish
+  header:
+  kind = packet[5]
+  version = packet[6]
+  guard kind == 1 -> identification, comment
+  identification:
+  guard n < 26 -> short, major
+  short:
+  status = 3
+  goto finish
+  major:
+  guard version == 1 -> fields, unsupported
+  unsupported:
+  status = 4
+  goto finish
+  fields:
+  w = packet.u16be[8]
+  h = packet.u16be[10]
+  a = packet.u24be[12]
+  b = packet.u24be[15]
+  r = packet.u32be[18]
+  d = packet.u32be[22]
+  status = 1
+  goto finish
+  comment:
+  guard kind == 2 -> text, unknown
+  text:
+  select.eq(status, version, 0x20, 2, 5)
+  goto finish
+  unknown:
+  status = 6
+  finish:
+  action = status
+  width = w
+  height = h
+  sarNum = a
+  sarDen = b
+  rateNum = r
+  rateDen = d
+  return
+
+fn ogg_vp8_granule(granule:word) -> stamp:word, key:word
+  let distance invisible adjust:word
+  shr(invisible, granule, 30)
+  invisible = invisible & 3
+  select.eq(adjust, invisible, 0, 1, 0)
+  shr(stamp, granule, 32)
+  stamp = stamp -% adjust
+  shr(distance, granule, 3)
+  distance = distance & 0x07ffffff
+  select.eq(key, distance, 0, 1, 0)
+  return
+
+# Even an empty packet can start an anchored page. Its show bit comes from
+# the byte at that physical cursor, as it does in the original Ogg reader.
+fn ogg_vp8_packet(packet:bytes, size last eos previous:word) -> active:word, visible:word, duration:word
+  let first need show:word
+  need = 0
+  show = 0
+  guard eos == 0 -> clock, read_tag
+  clock:
+  guard last == 0 -> anchor, missing
+  missing:
+  guard last == 0x8000000000000000 -> anchor, read_tag
+  anchor:
+  need = 1
+  read_tag:
+  guard size == 0 -> empty, read
+  empty:
+  guard need == 0 -> finish, read
+  read:
+  first = packet[0]
+  drop(show)
+  invoke vp8_tag_show(first, show) ?
+  finish:
+  active = need
+  visible = show
+  select.eq(duration, size, 0, previous, show)
+  return
+
+# Each remaining completed packet contributes the show bit at its start.
+# A zero lace advances the segment cursor without advancing the byte cursor.
+fn ogg_vp8_anchor(packet:bytes, edit laces:bytes, size visible:word, edit granule start length:word) -> stamp:word, key:word, origin:word, remaining:word
+  let n i next bytes complete at octet show count pts mark:word
+  n = laces.len
+  i = 0
+  at = size
+  count = visible
+  loop:
+  guard i == n -> clock, span
+  span:
+  invoke ogg_lace_span(laces, i, next, bytes, complete) ?
+  guard complete == 0 -> clock, tag
+  tag:
+  octet = packet[at]
+  invoke vp8_tag_show(octet, show) ?
+  count = count +% show
+  at = at +% bytes
+  i = next
+  drop(next)
+  drop(bytes)
+  drop(complete)
+  drop(octet)
+  drop(show)
+  goto loop
+  clock:
+  invoke ogg_vp8_granule(granule, pts, mark) ?
+  pts = pts -% count
+  guard start == 0x8000000000000000 -> first, finish
+  first:
+  start = pts
+  guard length == 0 -> finish, known
+  known:
+  guard length == 0x8000000000000000 -> finish, adjust
+  adjust:
+  length = length -% start
+  finish:
+  stamp = pts
+  key = mark
+  origin = start
+  remaining = length
+  return
